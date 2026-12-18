@@ -70,7 +70,7 @@ fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, ch: &Changes) -> Option<HashSet
     let known = |t: &String| {
         matches!(t.as_str(), "wall" | "opening") || HARMLESS.contains(&t.as_str()) || crate::mep3d::NON_ARCH.contains(&t.as_str())
     };
-    if ch.all || ch.whole("wall") || ch.whole("opening") || !ch.rows.keys().all(known) {
+    if !by.is_empty() || ch.all || ch.whole("wall") || ch.whole("opening") || !ch.rows.keys().all(known) {
         return None;
     }
     let mut out = HashSet::new();

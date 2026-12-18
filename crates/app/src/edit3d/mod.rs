@@ -930,7 +930,7 @@ impl Edit3d {
                 scene: bodies.key,
                 sel: sel_bodies.clone(),
             };
-            if self.outlines.as_ref().is_none_or(|o| o.0 != key) {
+            if self.outlines.as_ref().is_none_or(|o| o.0 != key || baked) {
                 let _s = ddc_model::perf::span("edit3d.outlines");
                 let layer = painter.layer_id();
                 let start = ui.ctx().graphics_mut(|g| g.entry(layer).next_idx().0);

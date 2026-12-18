@@ -2023,7 +2023,7 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
     // one journal record, so one undo restores every element; an error rolls all of it back
     let op = OpFn(Arc::new(move |m: &mut Model| {
         // the derived tables are recomputed once, not once per element
-        m.atomic(&kind, |m| m.with_derived_held(|m| todo.iter().try_for_each(|&id| set(m, id, v))))
+        m.atomic(&kind, |m| todo.iter().try_for_each(|&id| set(m, id, v)))
     }));
     let top = ed.model.op_top().ok();
     let ns = n.to_string();
