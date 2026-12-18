@@ -71,6 +71,8 @@
  "fe.table.keys": "Кілт бағандар",
  "fe.table.link": "Бағандардан параметрлер",
  "fe.table.types": "Жолдардан түрлер",
+ "fe.table.types_done": "{added} жаңа, {changed} өзгертілген, {same} өзгеріссіз түр",
+ "fe.text.long": "Ұзын мәтін: {n} таңба, тек басы көрсетілген",
  "fe.table.pattern": "Түр атауы, мысалы DN{DN}",
  "fe.table.remove": "Кестені жою",
  "fe.table.exact": "Дәл кілт",

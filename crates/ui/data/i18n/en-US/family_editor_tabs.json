@@ -71,6 +71,8 @@
  "fe.table.keys": "Key columns",
  "fe.table.link": "Parameters from columns",
  "fe.table.types": "Types from rows",
+ "fe.table.types_done": "{added} new, {changed} changed, {same} unchanged types",
+ "fe.text.long": "Long text: {n} characters, only the beginning is shown",
  "fe.table.pattern": "Type name, e.g. DN{DN}",
  "fe.table.remove": "Remove table",
  "fe.table.exact": "Exact key",

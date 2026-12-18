@@ -71,6 +71,8 @@
  "fe.table.keys": "ستون‌های کلید",
  "fe.table.link": "پارامترها از ستون‌ها",
  "fe.table.types": "انواع از سطرها",
+ "fe.table.types_done": "{added} جدید، {changed} تغییر کرده، {same} بدون تغییر",
+ "fe.text.long": "متن بلند: {n} نویسه، فقط آغاز آن نمایش داده می‌شود",
  "fe.table.pattern": "نام نوع، مانند DN{DN}",
  "fe.table.remove": "حذف جدول",
  "fe.table.exact": "کلید دقیق",

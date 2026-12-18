@@ -71,6 +71,8 @@
  "fe.table.keys": "คอลัมน์คีย์",
  "fe.table.link": "พารามิเตอร์จากคอลัมน์",
  "fe.table.types": "ประเภทจากแถว",
+ "fe.table.types_done": "ประเภทใหม่ {added}, เปลี่ยน {changed}, ไม่เปลี่ยน {same}",
+ "fe.text.long": "ข้อความยาว: {n} อักขระ แสดงเฉพาะส่วนต้น",
  "fe.table.pattern": "ชื่อประเภท เช่น DN{DN}",
  "fe.table.remove": "ลบตาราง",
  "fe.table.exact": "คีย์ตรงกัน",

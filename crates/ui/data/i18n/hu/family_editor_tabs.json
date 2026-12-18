@@ -71,6 +71,8 @@
  "fe.table.keys": "Kulcsoszlopok",
  "fe.table.link": "Paraméterek az oszlopokból",
  "fe.table.types": "Típusok a sorokból",
+ "fe.table.types_done": "{added} új, {changed} módosított, {same} változatlan típus",
+ "fe.text.long": "Hosszú szöveg: {n} karakter, csak az eleje látható",
  "fe.table.pattern": "Típusnév, pl. DN{DN}",
  "fe.table.remove": "Táblázat törlése",
  "fe.table.exact": "Pontos kulcs",

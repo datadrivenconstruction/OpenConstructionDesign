@@ -71,6 +71,8 @@
  "fe.table.keys": "Colonne chiave",
  "fe.table.link": "Parametri dalle colonne",
  "fe.table.types": "Tipi dalle righe",
+ "fe.table.types_done": "{added} nuovi, {changed} modificati, {same} tipi invariati",
+ "fe.text.long": "Testo lungo: {n} caratteri, è mostrato solo l'inizio",
  "fe.table.pattern": "Nome del tipo, es. DN{DN}",
  "fe.table.remove": "Rimuovi tabella",
  "fe.table.exact": "Chiave esatta",

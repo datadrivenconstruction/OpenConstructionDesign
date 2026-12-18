@@ -71,6 +71,8 @@
  "fe.table.keys": "Ключевые столбцы",
  "fe.table.link": "Параметры из столбцов",
  "fe.table.types": "Типы из строк",
+ "fe.table.types_done": "Новых типов {added}, изменённых {changed}, без изменений {same}",
+ "fe.text.long": "Длинный текст: символов {n}, показано только начало",
  "fe.table.pattern": "Имя типа, например DN{DN}",
  "fe.table.remove": "Удалить таблицу",
  "fe.table.exact": "Точный ключ",

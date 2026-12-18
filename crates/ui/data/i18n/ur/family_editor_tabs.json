@@ -71,6 +71,8 @@
  "fe.table.keys": "کلیدی کالم",
  "fe.table.link": "کالموں سے پیرامیٹرز",
  "fe.table.types": "قطاروں سے ٹائپس",
+ "fe.table.types_done": "{added} نئی، {changed} تبدیل، {same} بغیر تبدیلی قسمیں",
+ "fe.text.long": "طویل متن: {n} حروف، صرف ابتدا دکھائی گئی ہے",
  "fe.table.pattern": "ٹائپ کا نام، مثلاً DN{DN}",
  "fe.table.remove": "جدول ہٹائیں",
  "fe.table.exact": "عین کلید",

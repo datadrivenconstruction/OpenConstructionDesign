@@ -71,6 +71,8 @@
  "fe.table.keys": "কী কলাম",
  "fe.table.link": "কলাম থেকে প্যারামিটার",
  "fe.table.types": "সারি থেকে টাইপ",
+ "fe.table.types_done": "{added} নতুন, {changed} বদলানো, {same} অপরিবর্তিত টাইপ",
+ "fe.text.long": "দীর্ঘ পাঠ্য: {n}টি অক্ষর, কেবল শুরুটা দেখানো হচ্ছে",
  "fe.table.pattern": "টাইপের নাম, যেমন DN{DN}",
  "fe.table.remove": "সারণি সরান",
  "fe.table.exact": "হুবহু কী",

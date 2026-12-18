@@ -71,6 +71,8 @@
  "fe.table.keys": "Kalit ustunlar",
  "fe.table.link": "Ustunlardan parametrlar",
  "fe.table.types": "Qatorlardan turlar",
+ "fe.table.types_done": "{added} ta yangi, {changed} ta o'zgargan, {same} ta o'zgarmagan tur",
+ "fe.text.long": "Uzun matn: {n} ta belgi, faqat boshi ko'rsatilgan",
  "fe.table.pattern": "Tur nomi, masalan DN{DN}",
  "fe.table.remove": "Jadvalni olib tashlash",
  "fe.table.exact": "Aniq kalit",

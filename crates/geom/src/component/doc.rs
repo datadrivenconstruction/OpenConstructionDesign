@@ -607,6 +607,7 @@ impl FamDoc {
         let st = self.stmts();
         let mut l = self.lines();
         let olds: Vec<&Stmt> = st.iter().filter(|s| s.head == "type").collect();
+        let by_name: std::collections::HashMap<&str, &Stmt> = olds.iter().rev().map(|s| (s.name.as_str(), *s)).collect();
         let line = |t: &FamilyType| {
             format!(
                 "type \"{}\" {}",
@@ -619,7 +620,7 @@ impl FamDoc {
         let (mut replace, mut add): (Vec<(usize, usize, String)>, Vec<String>) = (vec![], vec![]);
         for t in types {
             let name = t.name.replace('"', "'");
-            match olds.iter().find(|s| s.name == name) {
+            match by_name.get(name.as_str()) {
                 Some(s) => replace.push((s.first, s.last, line(t))),
                 None => add.push(line(t)),
             }
@@ -647,13 +648,14 @@ impl FamDoc {
         let mut l = self.lines();
         let mut edits: Vec<(usize, usize, Vec<String>)> = vec![];
         let mut after = self.tail();
+        let types: std::collections::HashMap<&str, &FamilyType> = f.types.iter().map(|t| (t.name.as_str(), t)).collect();
         for s in self.stmts() {
             let end = (s.last + 1).min(l.len());
             match s.head.as_str() {
                 "table" if s.name == t.name => after = end,
                 "param" => edits.extend(links.iter().find(|x| x.0 == s.name).map(|x| (s.first, end, vec![x.1.clone()]))),
                 "type" => {
-                    let Some(ty) = f.family_type(&s.name) else { continue };
+                    let Some(ty) = types.get(s.name.as_str()) else { continue };
                     let (gone, kept): (Vec<_>, Vec<_>) =
                         ty.values.iter().cloned().partition(|v| links.iter().any(|x| x.0 == v.0));
                     if !gone.is_empty() {

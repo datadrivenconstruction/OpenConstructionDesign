@@ -71,6 +71,8 @@
  "fe.table.keys": "कुंजी कॉलम",
  "fe.table.link": "कॉलम से पैरामीटर",
  "fe.table.types": "पंक्तियों से टाइप",
+ "fe.table.types_done": "{added} नए, {changed} बदले, {same} अपरिवर्तित प्रकार",
+ "fe.text.long": "लंबा पाठ: {n} वर्ण, केवल आरंभ दिखाया गया है",
  "fe.table.pattern": "टाइप का नाम, जैसे DN{DN}",
  "fe.table.remove": "तालिका हटाएँ",
  "fe.table.exact": "सटीक कुंजी",

@@ -71,6 +71,8 @@
  "fe.table.keys": "Nøglekolonner",
  "fe.table.link": "Parametre fra kolonner",
  "fe.table.types": "Typer fra rækker",
+ "fe.table.types_done": "{added} nye, {changed} ændrede, {same} uændrede typer",
+ "fe.text.long": "Lang tekst: {n} tegn, kun begyndelsen vises",
  "fe.table.pattern": "Typenavn, f.eks. DN{DN}",
  "fe.table.remove": "Fjern tabel",
  "fe.table.exact": "Præcis nøgle",

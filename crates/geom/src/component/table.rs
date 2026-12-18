@@ -21,12 +21,14 @@
 use std::sync::{Arc, Mutex};
 
 use super::catalog::{self, CatalogError, NumRead, Sheet};
-use super::expr::{self, Cx, Expr, Fail, Q};
+use super::expr::{self, Cx, Expr, Fail, NUMBER, Q};
 use super::{source, Family, FamilyType, Kind, Value};
 use crate::csv::{self, Style};
 
 pub const MAX_ROWS: usize = 20_000;
 pub const MAX_COLS: usize = 200;
+/// Types a family may get from its rows: each is built and checked before it is stored.
+pub const MAX_TYPES: usize = 5000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Column {
@@ -317,6 +319,15 @@ impl Table {
         self.cols.iter().position(|c| c.name == name)
     }
 
+    /// Refuses a column with a fraction for a parameter of whole numbers.
+    fn fits_whole(&self, col: usize, kind: Kind) -> Result<(), String> {
+        let Cells::Num(v) = &self.data[col] else { return Ok(()) };
+        match v.iter().position(|x| kind == Kind::Int && !x.is_nan() && !whole(*x)) {
+            Some(r) => Err(format!("table {}, row {}, {}: '{}' is not a whole number", self.name, r + 1, self.cols[col].name, v[r])),
+            None => Ok(()),
+        }
+    }
+
     /// Cell text in the unit of its column, with a point; empty for no value.
     pub fn cell(&self, row: usize, col: usize) -> String {
         match &self.data[col] {
@@ -542,6 +553,10 @@ fn plain(s: &str) -> Result<f64, String> {
     s.trim().parse::<f64>().map_err(|_| format!("'{}' is not a number", s.trim()))
 }
 
+fn whole(x: f64) -> bool {
+    (x - x.round()).abs() < 1e-9
+}
+
 /// Appends a cell; a number may carry a unit of its own (`2in` in a column of mm).
 fn push_cell(d: &mut Cells, col: &Column, raw: &str, num: NumRead) -> Result<(), String> {
     match d {
@@ -563,6 +578,9 @@ fn push_cell(d: &mut Cells, col: &Column, raw: &str, num: NumRead) -> Result<(),
             };
             if !x.is_finite() {
                 return Err(format!("'{raw}' is not a number"));
+            }
+            if col.kind == Kind::Int && !whole(x) {
+                return Err(format!("'{raw}' is not a whole number"));
             }
             v.push(if col.kind == Kind::Int { x.round() } else { x });
         }
@@ -863,6 +881,8 @@ pub fn import(sheet: &Sheet, o: &Import) -> Result<(Table, Vec<CatalogError>), C
     }
     let mut warnings = vec![];
     let mut cols = vec![];
+    // units the formulas do not know, by column
+    let mut foreign: Vec<Option<String>> = vec![];
     for (c, (name, unit)) in heads.iter().enumerate() {
         let cells = || sheet.body.iter().filter_map(move |(_, r)| r.get(c)).map(|s| s.trim()).filter(|s| !s.is_empty());
         let by_unit = |u: &str| {
@@ -870,11 +890,21 @@ pub fn import(sheet: &Sheet, o: &Import) -> Result<(Table, Vec<CatalogError>), C
             [Kind::Length, Kind::Angle, Kind::Area, Kind::Volume].into_iter().find(|k| k.dim() == d)
         };
         let want = (o.kind)(name);
+        let known = unit.as_deref().is_none_or(|u| u.trim().is_empty() || by_unit(&u.to_lowercase()).is_some());
+        let other = unit.as_deref().map(str::trim).filter(|_| !known);
+        let bare = |s: &str| catalog::is_number_text(without_unit(s, other));
+        foreign.push(other.map(str::to_string));
         let (kind, unit) = match (unit.as_deref().map(str::trim).filter(|u| !u.is_empty()), want) {
-            (Some(u), _) => match by_unit(&u.to_lowercase()) {
-                Some(k) => (k, u.to_lowercase()),
-                None => return Err(bad(hl, format!("{name}: unknown unit '{u}'"))),
-            },
+            (Some(u), _) if known => by_unit(&u.to_lowercase()).map_or((Kind::Number, String::new()), |k| (k, u.to_lowercase())),
+            (Some(u), Some(k)) if !k.is_text() && k.dim() != NUMBER => {
+                return Err(bad(hl, format!("{name} is a {}: unknown unit '{u}'", k.name())));
+            }
+            (Some(_), Some(k)) if k.is_text() => (Kind::Text, String::new()),
+            (Some(u), want) if cells().all(bare) && cells().next().is_some() => {
+                warnings.push(bad(hl, format!("{name}: {u} is no unit of the formulas, read as plain numbers")));
+                (want.filter(|k| *k == Kind::Int).unwrap_or(Kind::Number), String::new())
+            }
+            (Some(_), _) => (Kind::Text, String::new()),
             (None, Some(Kind::Length)) => {
                 warnings.push(bad(hl, format!("{name}: no unit in the header, read in {}", o.length)));
                 (Kind::Length, o.length.to_string())
@@ -899,12 +929,18 @@ pub fn import(sheet: &Sheet, o: &Import) -> Result<(Table, Vec<CatalogError>), C
         }
         for (c, col) in cols.iter().enumerate() {
             let raw = row.get(c).map_or("", String::as_str);
-            let raw = if col.kind.is_text() { csv::unguard(raw.trim()) } else { raw };
+            let raw = if col.kind.is_text() { csv::unguard(raw.trim()) } else { without_unit(raw, foreign[c].as_deref()) };
             push_cell(&mut data[c], col, raw, o.num).map_err(|m| bad(*ln, format!("{}: {m}", col.name)))?;
         }
     }
     let t = Table::build(o.name, cols, data, sheet.body.len()).map_err(|m| bad(0, m))?;
     Ok((t, warnings))
+}
+
+/// `12 kg` without the `kg` its column names.
+fn without_unit<'a>(s: &'a str, unit: Option<&str>) -> &'a str {
+    let s = s.trim();
+    unit.and_then(|u| s.strip_suffix(u)).map_or(s, str::trim_end)
 }
 
 /// Parameter that carries key `j` of `t`: the one its lookups use, else the one named like it.
@@ -942,9 +978,29 @@ pub fn key_params(f: &Family, t: &Table) -> Result<Vec<String>, String> {
         .collect()
 }
 
+/// What the rows of a table make of the types of a family.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RowTypes {
+    /// New and changed types with all their values, in row order.
+    pub types: Vec<FamilyType>,
+    pub added: usize,
+    /// Types of the family whose values already match their row.
+    pub same: usize,
+}
+
+impl RowTypes {
+    pub fn changed(&self) -> usize {
+        self.types.len() - self.added
+    }
+}
+
 /// One type per row: the key parameters take the key cells, and a column named like a parameter
-/// without a formula sets it too. `pattern` names the types, `{Column}` stands for a cell.
-pub fn types_from_rows(f: &Family, t: &Table, pattern: Option<&str>) -> Result<Vec<FamilyType>, String> {
+/// without a formula sets it too. `pattern` names the types, `{Column}` stands for a cell. A type
+/// of that name keeps every value the row does not give.
+pub fn types_from_rows(f: &Family, t: &Table, pattern: Option<&str>) -> Result<RowTypes, String> {
+    if t.rows > MAX_TYPES {
+        return Err(format!("{} rows give too many types, {MAX_TYPES} at most; formulas read any row without a type", t.rows));
+    }
     let keys = key_params(f, t)?;
     let mut to: Vec<(usize, &super::Param)> = vec![];
     for (c, n) in t.keys.iter().zip(&keys) {
@@ -962,15 +1018,44 @@ pub fn types_from_rows(f: &Family, t: &Table, pattern: Option<&str>) -> Result<V
     }) {
         return Err(format!("column {} is a {}, parameter {} a {}", t.cols[*c].name, t.cols[*c].kind.name(), p.name, p.kind.name()));
     }
+    for (c, p) in &to {
+        t.fits_whole(*c, p.kind)?;
+    }
+    let current: std::collections::HashMap<&str, &FamilyType> = f.types.iter().map(|t| (t.name.as_str(), t)).collect();
     let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::with_capacity(t.rows);
+    let mut out = RowTypes::default();
     for r in 0..t.rows {
         let name = type_name(t, r, pattern)?;
         if !seen.insert(name.clone()) {
             return Err(format!("two rows give the type name {name}; use more columns in the name"));
         }
-        let values = to.iter().filter_map(|(c, p)| Some((p.name.clone(), t.value(r, *c)?))).collect();
-        out.push(FamilyType { name, values });
+        let old = current.get(name.as_str());
+        let mut values = old.map_or_else(Vec::new, |t| t.values.clone());
+        let mut changed = false;
+        for (c, p) in &to {
+            // an empty cell: the current value stays
+            let Some(new) = t.value(r, *c) else { continue };
+            match values.iter_mut().find(|v| v.0 == p.name) {
+                Some(v) if catalog::same(&v.1, &new) => {}
+                Some(v) => (v.1, changed) = (new, true),
+                None => {
+                    changed |= !catalog::same(&p.default, &new);
+                    values.push((p.name.clone(), new));
+                }
+            }
+        }
+        match (old.is_some(), changed) {
+            (true, false) => {
+                out.same += 1;
+                continue;
+            }
+            (true, true) => {}
+            (false, _) => out.added += 1,
+        }
+        out.types.push(FamilyType { name, values });
+    }
+    if f.types.len() + out.added > MAX_TYPES {
+        return Err(format!("{} types with the new ones, {MAX_TYPES} at most", f.types.len() + out.added));
     }
     Ok(out)
 }
@@ -1034,13 +1119,16 @@ pub(super) fn links(f: &Family, t: &Table, mode: Mode) -> Result<Vec<(String, St
         out.push((col.name.clone(), format!("param {} {} type {v}", col.name, col.kind.name())));
         keys.push(col.name.clone());
     }
-    for c in t.cols.iter().filter(|c| !c.key && !keys.contains(&c.name)) {
+    for (c_at, c) in t.cols.iter().enumerate().filter(|(_, c)| !c.key && !keys.contains(&c.name)) {
         let (kind, scope) = match f.param(&c.name) {
             Some(p) if p.formula.is_some() || f.ext.has_text_formula(&p.name) => continue,
             Some(p) if c.kind.is_text() != p.kind.is_text() || c.kind.dim() != p.kind.dim() => {
                 return Err(format!("column {} is a {}, the parameter a {}", c.name, c.kind.name(), p.kind.name()));
             }
-            Some(p) => (p.kind, if p.instance { "instance" } else { "type" }),
+            Some(p) => {
+                t.fits_whole(c_at, p.kind)?;
+                (p.kind, if p.instance { "instance" } else { "type" })
+            }
             None => (c.kind, "type"),
         };
         let mode = if c.kind.is_text() && mode == Mode::Linear { Mode::Exact } else { mode };

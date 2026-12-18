@@ -71,6 +71,8 @@
  "fe.table.keys": "Kolom kunci",
  "fe.table.link": "Parameter dari kolom",
  "fe.table.types": "Tipe dari baris",
+ "fe.table.types_done": "{added} baru, {changed} diubah, {same} tipe tidak berubah",
+ "fe.text.long": "Teks panjang: {n} karakter, hanya bagian awal yang ditampilkan",
  "fe.table.pattern": "Nama tipe, mis. DN{DN}",
  "fe.table.remove": "Hapus tabel",
  "fe.table.exact": "Kunci tepat",

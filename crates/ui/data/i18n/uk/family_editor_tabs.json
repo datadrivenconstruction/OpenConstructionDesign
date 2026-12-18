@@ -71,6 +71,8 @@
  "fe.table.keys": "Ключові стовпці",
  "fe.table.link": "Параметри зі стовпців",
  "fe.table.types": "Типи з рядків",
+ "fe.table.types_done": "Нових типів {added}, змінених {changed}, без змін {same}",
+ "fe.text.long": "Довгий текст: символів {n}, показано лише початок",
  "fe.table.pattern": "Ім'я типу, наприклад DN{DN}",
  "fe.table.remove": "Видалити таблицю",
  "fe.table.exact": "Точний ключ",

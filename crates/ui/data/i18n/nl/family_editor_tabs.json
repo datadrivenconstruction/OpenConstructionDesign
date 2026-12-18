@@ -71,6 +71,8 @@
  "fe.table.keys": "Sleutelkolommen",
  "fe.table.link": "Parameters uit kolommen",
  "fe.table.types": "Typen uit rijen",
+ "fe.table.types_done": "{added} nieuwe, {changed} gewijzigde, {same} ongewijzigde typen",
+ "fe.text.long": "Lange tekst: {n} tekens, alleen het begin wordt getoond",
  "fe.table.pattern": "Typenaam, bijv. DN{DN}",
  "fe.table.remove": "Tabel verwijderen",
  "fe.table.exact": "Exacte sleutel",

@@ -71,6 +71,8 @@
  "fe.table.keys": "Στήλες κλειδιά",
  "fe.table.link": "Παράμετροι από στήλες",
  "fe.table.types": "Τύποι από γραμμές",
+ "fe.table.types_done": "{added} νέοι, {changed} αλλαγμένοι, {same} αμετάβλητοι τύποι",
+ "fe.text.long": "Μεγάλο κείμενο: {n} χαρακτήρες, εμφανίζεται μόνο η αρχή",
  "fe.table.pattern": "Όνομα τύπου, π.χ. DN{DN}",
  "fe.table.remove": "Αφαίρεση πίνακα",
  "fe.table.exact": "Ακριβές κλειδί",
