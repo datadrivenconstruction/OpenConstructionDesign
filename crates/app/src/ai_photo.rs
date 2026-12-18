@@ -229,8 +229,8 @@ pub fn job(scene: Scene, cam: OrbitCamera, size: (u32, u32)) -> crate::jobs::Job
 fn temp_copy_path() -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
     static SEQ: AtomicU64 = AtomicU64::new(0);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    let nanos = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
     std::env::temp_dir().join(format!("ddc_ai_photo_{}_{nanos}_{}.ddc", std::process::id(), SEQ.fetch_add(1, Relaxed)))
 }
