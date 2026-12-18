@@ -11,6 +11,7 @@ use crate::units::format_length;
 use ddc_geom::{v2, V2};
 use ddc_model::{LineClass, PlanView as Drawing, SectionSpec, ViewKind, ViewPrim};
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct SectionView {
@@ -20,7 +21,7 @@ pub struct SectionView {
     /// View the scale was fitted for.
     fitted: Option<i64>,
     /// (level of a plan or none, view, editor revision, drawing).
-    cache: Option<(Option<i64>, i64, u64, Drawing)>,
+    cache: Option<(Option<i64>, i64, u64, Arc<Drawing>)>,
     /// Shows the plan of this level read-only (a view pane on a level that is not active).
     pub plan_level: Option<i64>,
     /// Tags of the plan level: (level, editor revision, tags).
@@ -224,7 +225,7 @@ impl SectionView {
     }
 
     /// The drawn drawing (cached by view and model revision).
-    fn drawing(&mut self, ed: &Editor, id: i64) -> Option<&Drawing> {
+    fn drawing(&mut self, ed: &Editor, id: i64) -> Option<&Arc<Drawing>> {
         let pl = self.plan_level;
         let key: RegenKey = (pl, id, ed.revision);
         let fresh = matches!(&self.cache, Some((l, i, r, _)) if (*l, *i, *r) == key);
@@ -245,7 +246,7 @@ impl SectionView {
             if r.key == key {
                 match r.job.poll() {
                     crate::jobs::Poll::Running => return,
-                    crate::jobs::Poll::Done(d) => self.cache = Some((key.0, key.1, key.2, d)),
+                    crate::jobs::Poll::Done(d) => self.cache = Some((key.0, key.1, key.2, Arc::new(d))),
                     // the stale drawing stays
                     _ => {}
                 }
@@ -275,7 +276,7 @@ impl SectionView {
             None => ed.draw_view(id),
         };
         self.slow = (t0.elapsed().as_secs_f64() > SLOW_REGEN).then_some((pl, id));
-        self.cache = d.map(|d| (pl, id, key.2, screen_drawing(d)));
+        self.cache = d.map(|d| (pl, id, key.2, Arc::new(screen_drawing(d))));
     }
 
     /// The running rebuild for the status bar.
@@ -324,7 +325,7 @@ impl SectionView {
     }
 
     pub fn fit(&mut self, ed: &Editor, id: i64, size: Vec2) {
-        let Some(bb) = self.drawing(ed, id).and_then(extent) else {
+        let Some(bb) = self.drawing(ed, id).and_then(|d| extent(d)) else {
             return;
         };
         let (w, h) = ((bb[2] - bb[0]).max(1.0), (bb[3] - bb[1]).max(1.0));
@@ -456,7 +457,7 @@ impl SectionView {
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
         }
-        if let Some(k) = crate::section_hud::section_empty_kind(drawing.as_ref(), kind) {
+        if let Some(k) = crate::section_hud::section_empty_kind(drawing.as_deref(), kind) {
             if let Some(h) = &hud {
                 crate::section_hud::paint(&painter, h, fit_hot, t);
             }
@@ -480,10 +481,15 @@ impl SectionView {
             return;
         };
 
-        vis.filter_drawing(ed, &mut d);
+        // the cached drawing is shared; only a view that hides something takes its own copy
+        if vis.any() {
+            vis.filter_drawing(ed, Arc::make_mut(&mut d));
+        }
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
-        gfx.paint.retain_prims(&mut d.prims);
+        if gfx.paint.any_hidden || !gfx.paint.hidden_cats.is_empty() {
+            gfx.paint.retain_prims(&mut Arc::make_mut(&mut d).prims);
+        }
         // selection: the section under the cursor, else the nearest edge (5 px)
         let pick = |p: Pos2| -> Option<(&'static str, i64)> {
             let w = to_w(p);
