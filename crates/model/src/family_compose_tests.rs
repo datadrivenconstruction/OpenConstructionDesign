@@ -176,6 +176,11 @@ fn without_a_declared_unit_nothing_is_guessed_and_every_gap_is_named() {
     let got: Vec<(&str, &str)> = p.problems.iter().map(|x| (x.path.as_str(), x.code.as_str())).collect();
     assert_eq!(got, [("/params/1", "unit"), ("/forms/0/z/0", "unit"), ("/forms/1/extrude/rect/3", "unit")], "{}", p.problems_text());
     assert!(p.problems.iter().all(|x| x.fix.as_deref().is_some_and(|f| f.contains("\"unit\": \"mm\""))));
+    // a formula carries its units in its terms
+    let mut f = d.clone();
+    f["params"][1] = json!({"name": "Depth", "type": "length", "formula": "Width / 2"});
+    let p = prepare(&f);
+    assert!(!p.problems.iter().any(|x| x.path == "/params/1"), "{}", p.problems_text());
     // declared once, the same definition passes
     d["unit"] = json!("mm");
     let p = prepare(&d);
