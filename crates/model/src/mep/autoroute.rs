@@ -626,6 +626,49 @@ fn slice(p: &[V3], s0: f64, s1: f64) -> Vec<V3> {
     route3d::clean(&out)
 }
 
+type RunSize = (Section, Option<PipeMaterial>, Option<u32>);
+
+/// The section a connector of size `port` (m) takes, when the run that ends there has another:
+/// pipes the catalogue size of that DN, ducts and conduits round at its diameter.
+fn port_section(req: &NetReq, port: f64, run: &RunSpec) -> Result<Option<RunSize>, Error> {
+    if !(port.is_finite() && port > 0.0) {
+        return Ok(None);
+    }
+    let mut q = req.clone();
+    q.size = Some(port * 1000.0);
+    q.rect = false;
+    q.friction = None;
+    let s = size_for(&q, Load { port, ..Load::default() })?;
+    let same = match (s.2, run.dn) {
+        (Some(a), Some(b)) => a == b,
+        _ => {
+            let ((a, b), (c, d)) = (s.0.shape.wh(), run.section.shape.wh());
+            (a - c).abs() < 5e-4 && (b - d).abs() < 5e-4
+        }
+    };
+    Ok((!same).then_some(s))
+}
+
+/// `run` split next to its start (the target connector) into a short piece of section `s` and
+/// the rest: the network puts the reducer between them, on the rest. The cut sits in the first
+/// straight when the reducer and the next elbow fit after it, else at its corner.
+fn port_piece(run: &RunSpec, s: RunSize) -> Vec<RunSpec> {
+    let p = run.pts();
+    let total = route3d::poly_len(&p);
+    let first = (p[1] - p[0]).len();
+    let short = (first / 3.0).min(0.15);
+    let room = ddc_geom::mep::transition_length(&s.0, &run.section) + run.radius(false).max(run.radius(true));
+    let cut = if p.len() == 2 || first - short >= room + 0.02 { short } else { first };
+    if cut < 0.02 || total - cut < 0.02 {
+        return vec![run.clone()];
+    }
+    let mut end = spec_of(run.level, s, &slice(&p, 0.0, cut));
+    end.slope = run.slope;
+    let mut rest = run.clone();
+    rest.points = slice(&p, cut, total).iter().map(|q| tp(*q)).collect();
+    vec![end, rest]
+}
+
 impl Model {
     /// World boxes of equipment and stairs. A run never passes through them by itself.
     pub(super) fn route_bodies(&self) -> Result<Vec<(Option<i64>, Obstacle)>, Error> {
@@ -1367,6 +1410,7 @@ impl Model {
             piece_loads.push(load);
             cuts.push(total_len);
             pieces.push((cuts.clone(), piece_loads.clone()));
+            let first = runs.len();
             // equal sizes stay one run: the joins become tees on it
             let mut start = 0;
             let mut cur = size_for(req, piece_loads[0])?;
@@ -1386,6 +1430,15 @@ impl Model {
                 if let Some(s) = next {
                     cur = s;
                     start = j;
+                }
+            }
+            // a run meets a target connector at the connector's own size: a reducer next to it;
+            // a size the person fixed runs up to the connectors
+            let at_port = runs.get(first).is_some_and(|r| (r.pts()[0] - targets[b.target].at).len() < 0.01);
+            if at_port && req.size.is_none() {
+                if let Some(s) = port_section(req, loads[b.target].port, &runs[first])? {
+                    let split = port_piece(&runs[first], s);
+                    runs.splice(first..=first, split);
                 }
             }
         }

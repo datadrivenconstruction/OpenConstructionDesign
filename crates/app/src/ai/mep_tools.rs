@@ -237,6 +237,22 @@ fn metrics_json(p: &MepPlanned) -> J {
     })
 }
 
+/// What the chosen variant connects: "n of m connectors", and each one it does not, with why.
+fn receipt_json(to: &[(i64, String)], failed: &[(i64, String)], fixed: bool) -> (J, Vec<J>) {
+    let n = to.iter().filter(|t| !failed.contains(t)).count();
+    let missed = failed
+        .iter()
+        .map(|f| {
+            json!({
+                "to": format!("comp:{}/{}", f.0, f.1),
+                "why": "no way to it clear of columns, beams, doors, windows, equipment and other runs was found; it stays unconnected. Route it alone, try another variant, or move it",
+            })
+        })
+        .collect();
+    let size = if fixed { "the fixed size_mm up to each" } else { "each at its own size, reducers next to them" };
+    (json!(format!("{n} of {} connectors, {size}", to.len())), missed)
+}
+
 /// The numbers the routes follow: the country, its rules for these kinds and their sources.
 fn rules_json(m: &ddc_model::Model, kinds: &[SystemKind]) -> J {
     let Ok(p) = m.mep_profile() else { return J::Null };
@@ -649,12 +665,18 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     req.variant = pick;
     let high = past_storey(&c.ed.model, level, variants.get(pick).map(|v| v.metrics.z_max))?;
     let list: Vec<J> = variants.iter().map(metrics_json).collect();
+    let failed = variants.get(pick).map_or(&[][..], |v| &v.metrics.failed[..]);
+    let receipt = receipt_json(&req.to, failed, req.size.is_some());
     let title = title_of(a, &format!("Route {name}"));
     let o = added(c, a, title, MepOp::Route { reqs: vec![req], named: !a["to"].is_null() }, cx)?;
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
     out.put("chosen", &json!(pick));
+    out.put("connected", &receipt.0);
+    if !receipt.1.is_empty() {
+        out.put("not_connected", &J::from(receipt.1));
+    }
     if let Some(w) = high {
         out.put_text("warning", &w);
     }
