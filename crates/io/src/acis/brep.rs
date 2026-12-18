@@ -50,6 +50,15 @@ fn first_flag(t: &[Tok]) -> Res<bool> {
     flags(t).next().ok_or_else(|| "modeler record without a direction flag".into())
 }
 
+/// Direction of an edge or its use; the first versions write it as 0 or 1.
+fn direction(t: &[Tok]) -> Res<bool> {
+    let mut ints = t.iter().filter(|x| matches!(x, Tok::Int(_)));
+    match (flags(t).next(), ints.next(), ints.next()) {
+        (None, Some(Tok::Int(v @ (0 | 1))), None) => Ok(*v == 1),
+        _ => first_flag(t),
+    }
+}
+
 pub struct Cur<'a> {
     t: &'a [Tok],
     i: usize,
@@ -386,6 +395,10 @@ impl<'a> Conv<'a> {
                 _ => {}
             }
         }
+        // the first versions end with three numbers where later ones have words
+        if v.len() == 16 && v[13..].iter().all(|x| *x == 0.0 || *x == 1.0) {
+            v.truncate(13);
+        }
         let a = v.len().checked_sub(13).map(|k| &v[k..]).ok_or("body placement is cut off")?;
         let row = |k: usize| [a[k], a[k + 1], a[k + 2]];
         let (x, y, z, s) = (row(0), row(3), row(6), a[12]);
@@ -433,7 +446,7 @@ impl<'a> Conv<'a> {
         }
         let t = fields(self.rec(i, "edge")?);
         let (start, end, c) = (ptr(t, 0), ptr(t, 1), ptr(t, 3));
-        let sense = first_flag(t)?;
+        let sense = direction(t)?;
         let ((va, a), (vb, b)) = (self.vertex(start)?, self.vertex(end)?);
         let e = if c < 0 {
             if start != end {
@@ -563,7 +576,7 @@ impl<'a> Conv<'a> {
                     return Err("face loop is not closed".into());
                 }
                 let t = fields(self.rec(k, "coedge")?);
-                let back = first_flag(t)?;
+                let back = direction(t)?;
                 if let Some(e) = self.edge(ptr(t, 3))? {
                     pts.extend(self.sampled(e)?);
                     let args = vec![no_name(), P::Derived, P::Derived, P::Ref(e), flag(!back)];
