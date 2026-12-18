@@ -327,6 +327,11 @@ fn repair_params(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
             m.remove("instance");
             m.insert("scope".into(), json!(if b { "instance" } else { "type" }));
         }
+        // the host wall sets it per instance
+        if name == ddc_geom::component::HOST_THICKNESS && m.get("scope").and_then(|s| s.as_str()) != Some("instance") {
+            m.insert("scope".into(), json!("instance"));
+            notes.push(format!("{name} is set by the host wall: scope instance"));
+        }
         let given_unit = m.get("unit").and_then(|u| u.as_str()).map(str::to_string);
         if let Some(u) = &given_unit {
             match unit_alias(u) {
@@ -717,7 +722,7 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         ("symbols", &["line", "circle", "rect", "poly", "loop"], &[]),
         ("refs", &["at", "free"], &[]),
         ("constraints", &["dim"], &["angle"]),
-        ("connectors", &["at", "size"], &[]),
+        ("connectors", &["at", "size", "height"], &[]),
     ];
     for (list, lens, angles) in slots {
         let Some(items) = list_mut(o, list) else { continue };

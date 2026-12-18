@@ -140,6 +140,8 @@ pub struct ConnDef {
     pub dir: [String; 3],
     /// Nominal size: DN as a length, or the duct width.
     pub size: String,
+    /// Height of a rectangular duct or tray connector.
+    pub height: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -330,7 +332,7 @@ impl FamilyDef {
             }))
             .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.exprs())))
             .chain(self.connectors.iter().enumerate().map(|(i, c)| {
-                let v: Vec<&str> = c.at.iter().chain(&c.dir).chain([&c.size]).map(|s| s.as_str()).collect();
+                let v: Vec<&str> = c.at.iter().chain(&c.dir).chain([&c.size]).chain(c.height.as_ref()).map(|s| s.as_str()).collect();
                 (format!("/connectors/{i}"), v)
             }))
             .chain(self.symbols.iter().enumerate().map(|(i, s)| {
@@ -523,7 +525,10 @@ impl FamilyDef {
                 " at({}) dir({}) size({})",
                 join(std::slice::from_ref(&c.at)),
                 join(std::slice::from_ref(&c.dir)),
-                c.size.trim()
+                match &c.height {
+                    Some(h) => format!("{}, {}", c.size.trim(), h.trim()),
+                    None => c.size.trim().to_string(),
+                }
             ));
             out.push((l, format!("/connectors/{i}")));
         }
@@ -866,6 +871,13 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
         let bad = |m: String| Err(rej(&path, "connector", format!("{what}: connector {}: {m}", p.name)));
         if !(p.size.is_finite() && p.size > 0.0) {
             return bad(format!("size {} must be above 0", p.size));
+        }
+        match p.height {
+            Some(h) if !(h.is_finite() && h > 0.0) => return bad(format!("height {h} must be above 0")),
+            Some(_) if matches!(p.domain, crate::mep::Domain::Pipe | crate::mep::Domain::Conduit) => {
+                return bad("a pipe or conduit is round: give size only, height is for a duct or tray".into())
+            }
+            _ => {}
         }
         let at = [p.at.x, p.at.y, p.at.z];
         let dir = [p.dir.x, p.dir.y, p.dir.z];

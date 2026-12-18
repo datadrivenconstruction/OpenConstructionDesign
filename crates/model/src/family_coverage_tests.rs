@@ -229,3 +229,130 @@ fn shelled_and_hollow_parts_hold_only_their_walls() {
     let wall = PI * (0.055f64.powi(2) - 0.051f64.powi(2)) * 0.13;
     assert!(near(volume(&b, "Body"), wall, 1e-9), "{} {wall}", volume(&b, "Body"));
 }
+
+/// Ray parity of `p` against the display triangles of part `name`.
+fn inside_shown(b: &Built, name: &str, p: [f64; 3]) -> bool {
+    let sub = |a: [f64; 3], c: [f64; 3]| [a[0] - c[0], a[1] - c[1], a[2] - c[2]];
+    let dot = |a: [f64; 3], c: [f64; 3]| a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+    let cross = |a: [f64; 3], c: [f64; 3]| [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
+    let d = [0.4123, 0.5871, 0.6962];
+    let mut n = 0;
+    for (t, k) in b.mesh.triangles.iter().zip(&b.mesh.face_of) {
+        if b.parts[*k as usize].name != name {
+            continue;
+        }
+        let v = t.map(|i| {
+            let q = b.mesh.positions[i as usize];
+            [q.x, q.y, q.z]
+        });
+        let (e1, e2) = (sub(v[1], v[0]), sub(v[2], v[0]));
+        let h = cross(d, e2);
+        let det = dot(e1, h);
+        if det.abs() < 1e-18 {
+            continue;
+        }
+        let s = sub(p, v[0]);
+        let u = dot(s, h) / det;
+        let q = cross(s, e1);
+        let w = dot(d, q) / det;
+        if (0.0..=1.0).contains(&u) && w >= 0.0 && u + w <= 1.0 && dot(e2, q) / det > 0.0 {
+            n += 1;
+        }
+    }
+    n % 2 == 1
+}
+
+/// Voids show in the display mesh at medium and fine: the bolt holes of a flange, the cores of
+/// a hollow-core slab and the branch opening in the run wall of a tee.
+#[test]
+fn voids_show_in_the_display_mesh() {
+    let a = PI / 8.0;
+    for lod in [Lod::Medium, Lod::Fine] {
+        let (_, _, b) = built("weld_neck_flange", "DN100 PN16", &[], lod);
+        assert!(!inside_shown(&b, "Body", [0.01, 0.09, 0.0]), "{lod:?}: a bolt hole is open");
+        assert!(inside_shown(&b, "Body", [0.01, 0.09 * a.cos(), 0.09 * a.sin()]), "{lod:?}: flange between holes");
+        let (_, _, b) = built("hollow_core_slab", "HC200", &[], lod);
+        assert!(!inside_shown(&b, "Slab", [3.0, 0.1, 0.1]), "{lod:?}: a core is hollow");
+        assert!(inside_shown(&b, "Slab", [3.0, 0.2, 0.1]), "{lod:?}: the web between two cores");
+        let (_, _, b) = built("pipe_tee", "DN100", &[], lod);
+        assert!(!inside_shown(&b, "Run", [0.0, 0.054, 0.0]), "{lod:?}: the run wall is open under the branch");
+        assert!(inside_shown(&b, "Run", [0.08, 0.054, 0.0]), "{lod:?}: the run wall beside the branch");
+        assert!(!inside_shown(&b, "BranchPipe", [0.054, 0.02, 0.0]), "{lod:?}: no branch wall inside the run bore");
+        assert!(inside_shown(&b, "BranchPipe", [0.054, 0.08, 0.0]), "{lod:?}: the branch wall above the run");
+    }
+}
+
+/// A void through a hollow body takes only what the walls hold: the tee's bores (mostly empty
+/// space) remove the saddle of the run wall and the branch wall inside the run, at every level
+/// of detail; counted whole they would exceed the solids.
+#[test]
+fn bores_take_only_what_the_walls_hold() {
+    let (ro, ri) = (0.05715, 0.05113);
+    let run = PI * (ro * ro - ri * ri) * 0.21;
+    let branch = PI * (ro * ro - ri * ri) * 0.105;
+    let mut seen = vec![];
+    for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+        let (_, _, b) = built("pipe_tee", "DN100", &[], lod);
+        assert!(b.volume > run * 0.85 + branch * 0.3 && b.volume < run + branch * 0.7, "{lod:?}: {} ({run} + {branch})", b.volume);
+        seen.push(b.volume);
+    }
+    assert!(seen.iter().all(|v| near(*v, seen[2], seen[2] * 0.03)), "{seen:?}");
+}
+
+/// A rectangular duct connector holds its width and height, a pipe connector only its
+/// diameter; a height on a pipe is refused with the path.
+#[test]
+fn rectangular_connectors_hold_width_and_height() {
+    let f = family(json("fire_damper")).unwrap();
+    let ports = f.ports(&f.resolve(&[], &[]).unwrap()).unwrap();
+    let a = ports.iter().find(|p| p.name == "A").unwrap();
+    assert!(near(a.size, 0.4, 1e-12) && a.height.is_some_and(|h| near(h, 0.3, 1e-12)), "{a:?}");
+    let f = family(json("weld_neck_flange")).unwrap();
+    let ports = f.ports(&f.resolve(&[], &[]).unwrap()).unwrap();
+    assert!(ports.iter().all(|p| p.height.is_none()), "{ports:?}");
+    // the other spelling: a height of its own
+    let mut d: serde_json::Value = serde_json::from_str(json("fire_damper")).unwrap();
+    for c in d["connectors"].as_array_mut().unwrap() {
+        c["size"] = serde_json::json!("W");
+        c["height"] = serde_json::json!("H - 10mm");
+    }
+    let f = family(&d.to_string()).unwrap();
+    let ports = f.ports(&f.resolve(&[], &[]).unwrap()).unwrap();
+    assert!(ports.iter().all(|p| p.height.is_some_and(|h| near(h, 0.29, 1e-12))), "{ports:?}");
+    let mut d: serde_json::Value = serde_json::from_str(json("weld_neck_flange")).unwrap();
+    d["connectors"][0]["size"] = serde_json::json!(["DN", "DN"]);
+    let e = family(&d.to_string()).unwrap_err();
+    assert!(e.contains("/connectors/0") && e.contains("round"), "{e}");
+}
+
+/// A wall-hosted family reads its host wall's thickness: `HostThickness` follows the wall each
+/// instance sits in, and the sleeve it drives is as long as the wall is thick.
+#[test]
+fn a_wall_hosted_family_reads_the_host_thickness() {
+    use crate::components::{CompHost, CompSpec};
+    use crate::walls::{LayerSpec, WallSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let mut walls = vec![];
+    for (k, (n, t)) in [("W200", 0.2), ("W365", 0.365)].into_iter().enumerate() {
+        let wt = m.add_wall_type(n, &[LayerSpec { material: "Brick".into(), thickness: t }]).unwrap();
+        let y = k as f64 * 4.0;
+        let w = WallSpec { a: (0.0, y), b: (8.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        walls.push(m.add_wall(&w).unwrap());
+    }
+    let def = serde_json::json!({"name": "Wall sleeve", "category": "generic", "host": "wall",
+        "params": [{"name": "HostThickness", "type": "length", "scope": "instance", "unit": "mm", "default": 100}],
+        "forms": [{"name": "Tube", "extrude": {"ring": ["0", "1200mm", "60mm", "50mm"]}, "dir": "y", "z": ["0", "HostThickness"]}],
+        "types": [{"name": "D120", "values": {}}]});
+    let (fid, _) = m.define_family_json(&def.to_string()).unwrap().unwrap();
+    let t = m.comp_type_id(fid, "D120").unwrap().unwrap();
+    for (w, want) in walls.into_iter().zip([0.2, 0.365]) {
+        let mut s = CompSpec::at(lv, t, 2.0, 0.0);
+        s.host = CompHost::Wall(w);
+        let c = m.add_component(&s).unwrap();
+        let (_, r, b) = m.component_built(c, Lod::Medium).unwrap();
+        assert!(near(r.nums["HostThickness"].v, want, 1e-9), "{:?}", r.nums.get("HostThickness"));
+        let span = b.bbox[1].y - b.bbox[0].y;
+        assert!(near(span, want, 1e-9), "sleeve {span} in a {want} wall");
+    }
+}
