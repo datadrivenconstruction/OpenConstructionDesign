@@ -1601,6 +1601,7 @@ mod tests {
             (Ok(a), Ok(b)) => (a, b),
             (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
         };
+        let mut bad = vec![];
         for distance in [6.0_f32, 25.0, 100.0, 400.0] {
             for (yaw, pitch) in [(-1.2, 0.08), (-1.2, 0.5), (-2.6, 0.2)] {
                 for wide in [false, true] {
@@ -1609,11 +1610,18 @@ mod tests {
                         cam.fov_y = OrbitCamera::default().fov_y;
                     }
                     let (x, y) = (a.frame(std::slice::from_ref(&cam)).remove(0), b.frame(std::slice::from_ref(&cam)).remove(0));
-                    let off = x.chunks(4).zip(y.chunks(4)).filter(|(p, q)| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).count();
-                    assert_eq!(off, 0, "bar pixels from {distance} m, yaw {yaw}, pitch {pitch}, wide {wide}");
+                    let at: Vec<_> = (x.chunks(4).zip(y.chunks(4)).enumerate())
+                        .filter(|(_, (p, q))| (0..3).any(|k| p[k].abs_diff(q[k]) > 6))
+                        .map(|(i, (p, q))| (i % 192, i / 192, [p[0], p[1], p[2]], [q[0], q[1], q[2]]))
+                        .collect();
+                    if let Some(first) = at.first() {
+                        let mid = at[at.len() / 2];
+                        bad.push(format!("{distance} m, yaw {yaw}, pitch {pitch}, wide {wide}: {} pixels, {first:?}, {mid:?}", at.len()));
+                    }
                 }
             }
         }
+        assert!(bad.is_empty(), "bar pixels (x, y, with, without):\n{}", bad.join("\n"));
     }
 
     /// The edges of a visible block are unbroken lines, seen flat and from far too.
@@ -1621,6 +1629,7 @@ mod tests {
     fn edges_of_a_visible_block_are_unbroken() {
         let s = Scene::new(vec![block(1, [200, 200, 198], [0., 0., 0.], [6., 3., 0.5])]);
         let size = (256_u32, 160_u32);
+        let mut got = vec![];
         for distance in [8.0_f32, 60.0, 300.0] {
             for pitch in [0.1_f32, 0.35, 0.8] {
                 let cam = eye_at(-1.1, pitch, distance);
@@ -1630,7 +1639,7 @@ mod tests {
                 };
                 let sum = |x: usize, y: usize| px(&img, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
                 // the near top edge: faces on both sides of it
-                let (mut seen, mut all) = (0, 0);
+                let (mut seen, mut all, mut gap) = (0, 0, vec![]);
                 for k in 5..95 {
                     let c = vp * Vec3::new(6.0 * k as f32 / 100.0, 0.0, 0.5).extend(1.0);
                     let (x, y) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
@@ -1640,12 +1649,19 @@ mod tests {
                     let (x, y) = (x as usize, y as usize);
                     let line = (y - 1..=y + 1).map(|y| sum(x, y)).min().unwrap();
                     all += 1;
-                    seen += i32::from(line + 24 < sum(x, y - 4).min(sum(x, y + 4)));
+                    let beside = sum(x, y - 4).min(sum(x, y + 4));
+                    seen += i32::from(line + 24 < beside);
+                    if line + 24 >= beside {
+                        gap.push((x, y, line, sum(x, y - 4), sum(x, y + 4)));
+                    }
                 }
                 assert!(all > 40, "the edge is in the picture: {all}");
-                assert!(seen * 100 >= all * 95, "edge broken from {distance} m, pitch {pitch}: {seen} of {all}");
+                gap.truncate(4);
+                got.push((seen * 100 >= all * 95, format!("{distance} m, pitch {pitch}: {seen} of {all}, gaps {gap:?}")));
             }
         }
+        let list = got.iter().map(|g| g.1.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(got.iter().all(|g| g.0), "edge broken (x, y, line, above, below):\n{list}");
     }
 
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than

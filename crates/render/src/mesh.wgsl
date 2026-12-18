@@ -440,14 +440,17 @@ fn line_depth(i: VOut) -> f32 {
     let far = eye_len(i.world);
     let tol = 0.004 + 2e-5 * far;
     var seen = far - eye_len(q) < tol;
-    // the faces meeting at the pixel: one candidate plane per side pair
+    // the faces meeting at the pixel: one candidate plane per side pair, if the four pixels of
+    // that corner do lie in one plane (depth is linear over the screen on a plane)
     var dx = 1.0;
     var dy = 1.0;
     for (var k = 0; k < 4; k = k + 1) {
         let o = vec2<i32>(select(-1, 1, (k & 1) == 1), select(-1, 1, k > 1));
         let da = textureLoad(depth_tex, clamp(ip + vec2<i32>(o.x, 0), vec2<i32>(0), last), 0).x;
         let db = textureLoad(depth_tex, clamp(ip + vec2<i32>(0, o.y), vec2<i32>(0), last), 0).x;
-        if (da <= 0.0 || db <= 0.0) { continue; }
+        let dc = textureLoad(depth_tex, clamp(ip + o, vec2<i32>(0), last), 0).x;
+        if (da <= 0.0 || db <= 0.0 || dc <= 0.0) { continue; }
+        if (abs(d + dc - da - db) * far > tol * d) { continue; }
         dx = min(dx, abs(da - d));
         dy = min(dy, abs(db - d));
         let a = world_at(px + vec2<f32>(f32(o.x), 0.0), da) - q;

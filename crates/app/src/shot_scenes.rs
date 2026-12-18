@@ -140,7 +140,7 @@ fn street(ed: &mut Editor) -> Result<(), String> {
         m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: f64::from(k) * storey, outer, holes: vec![] })
             .map_err(e)?;
     }
-    let c = [v2(0.0, 0.0), v2(w, 0.0), v2(w, d), v2(0.0, d)];
+    let c = [(0.0, 0.0), (w, 0.0), (w, d), (0.0, d)];
     let mut front = None;
     for k in 0..4 {
         let (a, b) = (c[k], c[(k + 1) % 4]);
