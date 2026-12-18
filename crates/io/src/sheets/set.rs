@@ -897,7 +897,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         };
         super::dset_area::localize_finish(&mut d, ctx.text);
         if let Some(c) = &content {
-            super::dset_content::show(m, c, &v.view, &mut d, ctx.text)?;
+            super::dset_content::show(m, c, &v.view, v.crop, &mut d, ctx.text)?;
         }
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);

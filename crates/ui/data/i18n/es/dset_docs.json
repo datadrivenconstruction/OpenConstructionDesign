@@ -73,7 +73,7 @@
  "dset.dlg.axes": "Añadir ejes si no hay",
  "dset.stage.basic": "Básico: plantas, secciones, alzados, tablas",
  "dset.stage.permit": "Licencia: además situación, cubierta, notas, composición",
- "dset.stage.construction": "Ejecución: además techos, ampliaciones, detalles, tipos, mediciones",
+ "dset.stage.construction": "Ejecución: además detalles, tipos, mediciones",
  "dset.discipline.architecture": "Arquitectura",
  "dset.discipline.structure": "Estructura",
  "dset.discipline.services": "Instalaciones",

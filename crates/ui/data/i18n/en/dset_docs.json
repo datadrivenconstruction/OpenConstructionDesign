@@ -73,7 +73,7 @@
  "dset.dlg.axes": "Add axes if there are none",
  "dset.stage.basic": "Basic: plans, sections, elevations, schedules",
  "dset.stage.permit": "Permit: also site, roof, notes, build-ups",
- "dset.stage.construction": "Construction: also ceilings, enlargements, details, types, quantities",
+ "dset.stage.construction": "Construction: also details, types, quantities",
  "dset.discipline.architecture": "Architecture",
  "dset.discipline.structure": "Structure",
  "dset.discipline.services": "Services",

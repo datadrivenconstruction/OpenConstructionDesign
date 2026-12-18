@@ -73,7 +73,7 @@
  "dset.dlg.axes": "Achsen ergänzen, falls keine vorhanden",
  "dset.stage.basic": "Basis: Grundrisse, Schnitte, Ansichten, Listen",
  "dset.stage.permit": "Genehmigung: dazu Lageplan, Dach, Hinweise, Aufbauten",
- "dset.stage.construction": "Ausführung: dazu Deckenspiegel, Vergrößerungen, Details, Typen, Mengen",
+ "dset.stage.construction": "Ausführung: dazu Details, Typen, Mengen",
  "dset.discipline.architecture": "Architektur",
  "dset.discipline.structure": "Tragwerk",
  "dset.discipline.services": "Haustechnik",

@@ -209,13 +209,80 @@ fn the_site_plan_draws_the_terrain() {
     assert_eq!(ground(&d), 0);
     let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
     let cat = catalog("en");
-    super::dset_content::show(&m, &super::Content::Site, &view, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    super::dset_content::show(&m, &super::Content::Site, &view, None, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
     assert!(ground(&d) > 4, "an edge of four sides and contours: {}", ground(&d));
     let z = d.prims.iter().find_map(|p| match p {
         ViewPrim::Tag { tag } => Some(tag.text.mark.clone()),
         _ => None,
     });
     assert_eq!(z.as_deref(), Some("-0.20"));
+    // the building is its outline: no partitions and no stair, the roof over it and its size
+    let cut: BTreeSet<i64> = d.prims.iter().filter_map(|p| if let ViewPrim::Cut { wall, .. } = p { Some(*wall) } else { None }).collect();
+    assert_eq!(cut.len(), 4, "{cut:?}");
+    assert_eq!(d.count(|p| matches!(p, ViewPrim::Edge { table: "stair", .. })), 0);
+    assert!(d.count(|p| matches!(p, ViewPrim::Edge { table: "roof", .. })) >= 4);
+    assert!(d.count(|p| matches!(p, ViewPrim::Dim { .. })) >= 2);
+}
+
+/// A detail names the layers it cuts with their thickness, inside its frame.
+#[test]
+fn details_name_their_layers() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let all: Vec<i64> = m.drawing_set_sheets().unwrap().into_iter().filter(|s| s.1.starts_with("details")).map(|s| s.0).collect();
+    let texts: Vec<String> = all.iter().flat_map(|&s| all_texts(&m, s)).collect();
+    for k in ["insulation 160", "brick 175", "screed 60", "insulation 40", "concrete 190", "Roof 240"] {
+        assert!(texts.iter().any(|t| t == k), "{k}: {texts:?}");
+    }
+    assert!(texts.iter().any(|t| t.ends_with(" 600 x 500")), "{texts:?}");
+}
+
+/// The building data measure the building: its outside walls and its ridge.
+#[test]
+fn the_building_data_are_those_of_the_drawings() {
+    let (m, _, _) = sample(Sample::House, Stage::Permit);
+    let t = with_ctx(&m, |ctx| block(&m, super::dset_blocks::BUILDING, ctx)).unwrap().unwrap();
+    let of = |k: &str| t.rows.iter().find(|r| r[0] == k).map(|r| r[1].clone()).unwrap_or_default();
+    assert_eq!(of("Overall size"), "10365 x 8365");
+    let h: f64 = of("Height").parse().unwrap();
+    assert!((8000.0..9500.0).contains(&h), "{h}");
+    let t = with_ctx(&m, |ctx| block(&m, super::dset_blocks::MATERIALS, ctx)).unwrap().unwrap();
+    let mut names: Vec<String> = t.rows.iter().map(|r| r[1].to_lowercase()).collect();
+    let n = names.len();
+    names.sort();
+    names.dedup();
+    assert_eq!(names.len(), n, "{names:?}");
+}
+
+/// The total of the finishes is that of the rooms, not of their rounded areas; doors have the sum
+/// of their openings, and a column no row fills in is not printed.
+#[test]
+fn totals_are_those_of_the_model() {
+    use super::dset_blocks::with_total;
+    let (m, _, _) = sample(Sample::Block, Stage::Permit);
+    let net: f64 = m.sql().query_row("SELECT sum(area) FROM room_qty", [], |r| r.get(0)).unwrap();
+    let cat = catalog("en");
+    let t = super::dset_area::finishes(&m, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    let t = with_ctx(&m, |ctx| with_total(&m, "finishes", t, ctx)).unwrap();
+    assert!(t.rows.last().unwrap().contains(&format!("{net:.2}")), "{net} {:?}", t.rows.last());
+    let doors = Table {
+        title: "Doors".into(),
+        header: ["Mark", "Rating", "Area, m\u{b2}"].map(String::from).to_vec(),
+        rows: vec![vec!["D1".into(), String::new(), "1.89".into()]],
+        swatches: vec![],
+    };
+    let t = with_ctx(&m, |ctx| with_total(&m, "doors", doors, ctx)).unwrap();
+    let sum: f64 = m.sql().query_row("SELECT sum(width*height) FROM opening WHERE kind='door'", [], |r| r.get(0)).unwrap();
+    assert_eq!(t.header.len(), 2, "{:?}", t.header);
+    assert_eq!(t.rows[1][1], format!("{sum:.2}"));
+}
+
+/// Columns away from the walls stand on axes; those beside a wall line do not add a second one.
+#[test]
+fn columns_get_axes() {
+    let (m, _, _) = sample(Sample::Hall, Stage::Permit);
+    let mut xs: Vec<i64> = m.grids().unwrap().iter().filter(|g| (g.spec.a.0 - g.spec.b.0).abs() < 1e-6).map(|g| g.spec.a.0.round() as i64).collect();
+    xs.sort();
+    assert_eq!(xs, [0, 6, 12, 18, 24, 30, 36]);
 }
 
 /// What the model has nothing for is said, in the plan and later from the sheets.

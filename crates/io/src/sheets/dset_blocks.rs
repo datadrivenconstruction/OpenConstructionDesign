@@ -132,7 +132,7 @@ fn building(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     put("client", info.client.trim().to_string());
     let storeys = count(m, "SELECT count(DISTINCT level) FROM room")?.max(count(m, "SELECT count(DISTINCT level) FROM wall")?);
     put("storeys", storeys.to_string());
-    if let Some(b) = m.building_bbox().map_err(me)? {
+    if let Some(b) = m.walls_extent().map_err(me)? {
         put("size", format!("{} x {}", format_length(b[2] - b[0], ctx.units), format_length(b[3] - b[1], ctx.units)));
     }
     let top: Option<f64> = m
@@ -143,6 +143,15 @@ fn building(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
         .sql()
         .query_row("SELECT min(l.elevation+w.base_offset) FROM wall w JOIN level l ON l.id=w.level", [], |r| r.get(0))
         .map_err(sql)?;
+    let mut st = m.sql().prepare("SELECT id FROM roof").map_err(sql)?;
+    let roofs: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)?;
+    let mut top = top;
+    for id in roofs {
+        // a roof that does not build has no height to give
+        let Ok(g) = m.roof_mesh(id) else { continue };
+        let z = g.positions.iter().map(|p| p.z).fold(f64::NEG_INFINITY, f64::max);
+        top = top.map(|t| t.max(z));
+    }
     if let (Some(a), Some(b)) = (low, top) {
         put("height", format_length(b - a, ctx.units));
     }
@@ -332,13 +341,14 @@ fn quantities(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
 fn materials(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     let (t, u) = (ctx.text, Units::of(ctx));
     let h = |k: &str| t(&format!("dset.col.{k}"));
-    let mut by: BTreeMap<String, f64> = BTreeMap::new();
+    // one material written in two ways is one row
+    let mut by: BTreeMap<String, (String, f64)> = BTreeMap::new();
     for q in m.material_totals(None).map_err(me)? {
-        *by.entry(q.material).or_default() += q.volume;
+        by.entry(q.material.trim().to_lowercase()).or_insert_with(|| (q.material.clone(), 0.0)).1 += q.volume;
     }
     let (mut rows, mut swatches) = (vec![], vec![]);
     let (mut volume, mut mass, mut unknown) = (0.0, 0.0, false);
-    for (name, vol) in by.into_iter().filter(|(_, v)| *v > 0.0) {
+    for (name, vol) in by.into_values().filter(|(_, v)| *v > 0.0) {
         let own = m.material(&name).map_err(me)?.spec.density;
         let kg = own.or_else(|| ddc_model::density(&name)).map_or(0.0, |d| d * vol);
         unknown |= kg <= 0.0;
@@ -367,31 +377,50 @@ fn materials(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     })
 }
 
-/// `t` with a total row: how many rows, and the areas of rooms and finishes.
+/// `t` with a total row: how many rows, and the sums of the model, not of the rounded cells.
+/// Columns no row fills in are left out.
 pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Result<Table, SheetError> {
     let n = t.rows.len();
     let wide = t.header.len().max(t.rows.first().map_or(0, Vec::len));
     if n == 0 || wide == 0 {
         return Ok(t);
     }
+    if t.rows.iter().all(|r| r.len() == wide) && t.header.len() == wide {
+        let empty = |s: &String| s.trim().is_empty() || s == "\u{2014}";
+        let keep: Vec<bool> = (0..wide).map(|j| j == 0 || !t.rows.iter().all(|r| empty(&r[j]))).collect();
+        for r in t.rows.iter_mut().chain(std::iter::once(&mut t.header)) {
+            let mut on = keep.iter();
+            r.retain(|_| on.next().copied().unwrap_or(true));
+        }
+    }
+    let wide = t.header.len().max(t.rows.first().map_or(0, Vec::len));
     let mut r = vec![String::new(); wide];
     r[0] = format!("{}: {n}", (ctx.text)("dset.total"));
-    if key == "rooms" {
-        if let Some(j) = t.header.iter().position(|h| h.contains('\u{b2}')) {
-            let area: f64 = m
-                .sql()
-                .query_row("SELECT COALESCE(sum(q.area),0) FROM room_qty q JOIN room r ON r.id=q.room", [], |r| r.get(0))
-                .map_err(sql)?;
-            if j > 0 {
-                r[j] = Units::of(ctx).qty(area, 2);
-            }
+    let sum = |q: &str| m.sql().query_row(q, [], |r| r.get::<_, f64>(0)).map_err(sql);
+    let sums = match key {
+        "rooms" => vec![
+            ('\u{b2}', sum("SELECT COALESCE(sum(q.area),0) FROM room_qty q JOIN room r ON r.id=q.room")?, 2),
+            ('\u{b3}', sum("SELECT COALESCE(sum(q.volume),0) FROM room_qty q JOIN room r ON r.id=q.room")?, 3),
+        ],
+        "doors" => vec![('\u{b2}', sum("SELECT COALESCE(sum(width*height),0) FROM opening WHERE kind='door'")?, 2)],
+        "windows" => vec![('\u{b2}', sum("SELECT COALESCE(sum(width*height),0) FROM opening WHERE kind='window'")?, 2)],
+        _ => vec![],
+    };
+    for (unit, v, dim) in sums {
+        if let Some(j) = t.header.iter().position(|h| h.contains(unit)).filter(|j| *j > 0) {
+            r[j] = Units::of(ctx).qty(v, dim);
         }
     }
     if key == super::dset_area::FINISHES {
         let sep = (ctx.text)("dset.area.decimal");
-        for j in [6, 7].into_iter().filter(|j| *j < wide) {
-            let v: f64 = t.rows.iter().filter_map(|r| r.get(j)?.replace(&sep, ".").parse::<f64>().ok()).sum();
-            r[j] = format!("{v:.2}").replace('.', &sep);
+        let pack = super::dset_area::project_pack(m, ctx.text)?;
+        let all = m.room_finishes(&pack).map_err(me)?;
+        let areas = [all.iter().map(|f| f.floor_area).sum::<f64>(), all.iter().map(|f| f.wall_area).sum::<f64>()];
+        let mut cols = t.header.iter().enumerate().filter(|(_, h)| h.contains('\u{b2}')).map(|c| c.0);
+        for v in areas {
+            if let Some(j) = cols.next() {
+                r[j] = format!("{v:.2}").replace('.', &sep);
+            }
         }
     }
     t.rows.push(r);

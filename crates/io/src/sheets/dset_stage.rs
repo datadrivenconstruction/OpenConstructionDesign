@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
-use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show};
+use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show, DETAIL_SCALE};
 
 /// Disciplines a set can have sheets of.
 pub const DISCIPLINES: [&str; 3] = ["architecture", "structure", "services"];
@@ -80,7 +80,6 @@ pub fn left_out(m: &Model) -> Result<Vec<&'static str>, SheetError> {
 const SITE_SCALES: [f64; 5] = [100.0, 200.0, 250.0, 500.0, 1000.0];
 const ROOM_SCALES: [f64; 3] = [20.0, 25.0, 50.0];
 const STAIR_SCALES: [f64; 2] = [50.0, 100.0];
-const DETAIL_SCALE: f64 = 10.0;
 /// Largest side of an enlarged room on paper, mm.
 const ROOM_MM: f64 = 190.0;
 /// What an enlarged part shows around the room or the stair, m.
@@ -208,7 +207,7 @@ impl Scope {
     pub fn floors(&self, m: &Model, plans: &mut [(Item, Vec<i64>)], text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
         if self.split_services {
             for (i, lvs) in plans {
-                show(m, &Content::Floor, &plan_ref(lvs[0]), &mut i.draw, text)?;
+                show(m, &Content::Floor, &plan_ref(lvs[0]), None, &mut i.draw, text)?;
             }
         }
         Ok(())
@@ -340,7 +339,7 @@ pub(in crate::sheets) fn raw_plan(m: &Model, level: i64) -> Result<PlanView, She
 /// The plan item of `level` showing `c` of drawing `d`, the site left out but on a site plan.
 fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, d: &PlanView, title: String) -> Result<Item, SheetError> {
     let mut d = d.clone();
-    show(m, c, &plan_ref(level), &mut d, lay.ctx.text)?;
+    show(m, c, &plan_ref(level), None, &mut d, lay.ctx.text)?;
     d.bbox = extent(&d);
     let view = DsetRef::Plan { level, cut: DEFAULT_CUT };
     let (draw, crop) = match c {
@@ -595,8 +594,8 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
     let (mut items, mut scales) = (vec![], vec![]);
     for (what, z) in at {
         let mut draw = sec.draw.clone();
-        show(m, &Content::Detail, &ViewRef::View(0), &mut draw, lay.ctx.text)?;
         let crop = [x - JOINT, z - JOINT, x + JOINT, z + JOINT];
+        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), &mut draw, lay.ctx.text)?;
         draw.bbox = crop;
         items.push(Item {
             view: sec.view,
@@ -641,7 +640,7 @@ fn structure_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> 
         }
         let d = raw_plan(m, lv)?;
         let mut shown = d.clone();
-        show(m, &Content::Structure, &plan_ref(lv), &mut shown, lay.ctx.text)?;
+        show(m, &Content::Structure, &plan_ref(lv), None, &mut shown, lay.ctx.text)?;
         shown.bbox = extent(&shown);
         raw.push(d);
         plans.push((lv, name, z, shown));

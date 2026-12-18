@@ -73,7 +73,7 @@
  "dset.dlg.axes": "Добавить оси, если их нет",
  "dset.stage.basic": "Базовый: планы, разрезы, фасады, ведомости",
  "dset.stage.permit": "Разрешение: также участок, кровля, указания, состав",
- "dset.stage.construction": "Рабочая: также потолки, увеличенные планы, узлы, типы, объёмы",
+ "dset.stage.construction": "Рабочая: также узлы, типы, объёмы",
  "dset.discipline.architecture": "Архитектура",
  "dset.discipline.structure": "Конструкции",
  "dset.discipline.services": "Инженерные сети",

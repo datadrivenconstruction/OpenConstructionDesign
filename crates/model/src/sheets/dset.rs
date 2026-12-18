@@ -377,7 +377,8 @@ impl Model {
     /// Axes for a model that has none, so the plans of a drawing set carry axis bubbles: a line
     /// through every straight wall line of `levels` that runs along x or y and is long enough
     /// (2 m of wall on it, half a metre for the outermost), numbered 1, 2, ... left to right and A, B, ...
-    /// bottom to top, 2.5 m past the walls. A model with axes, or with no such wall, is left
+    /// bottom to top, 2.5 m past the walls. Columns get lines too where no wall line is within a
+    /// metre. A model with axes, or with no such wall, is left
     /// alone. One operation; the count added.
     pub fn add_auto_grids(&mut self, levels: &[i64]) -> Result<usize, Error> {
         if crate::datum::has_grids(&self.db)? {
@@ -393,7 +394,14 @@ impl Model {
                 .collect::<Result<Vec<[f64; 4]>, _>>()?;
             walls.extend(v);
         }
-        let Some(bb) = walls.iter().fold(None, |b: Option<[f64; 4]>, w| {
+        let mut posts: Vec<(f64, f64)> = vec![];
+        for &lv in levels {
+            let mut st = self.db.prepare("SELECT x, y FROM col WHERE level=?1 ORDER BY id")?;
+            let v = st.query_map([lv], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<(f64, f64)>, _>>()?;
+            posts.extend(v);
+        }
+        let spots: Vec<[f64; 4]> = posts.iter().map(|p| [p.0, p.1, p.0, p.1]).collect();
+        let Some(bb) = walls.iter().chain(&spots).fold(None, |b: Option<[f64; 4]>, w| {
             let b = b.unwrap_or([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
             Some([b[0].min(w[0]).min(w[2]), b[1].min(w[1]).min(w[3]), b[2].max(w[0]).max(w[2]), b[3].max(w[1]).max(w[3])])
         }) else {
@@ -411,11 +419,12 @@ impl Model {
             .map(|w| ((w[1] + w[3]) / 2.0, (w[0] - w[2]).abs()))
             .collect();
         let mut specs = vec![];
-        for (k, x) in axis_lines(&along_y).into_iter().enumerate() {
+        let (xs, ys): (Vec<f64>, Vec<f64>) = posts.into_iter().unzip();
+        for (k, x) in with_posts(axis_lines(&along_y), &xs).into_iter().enumerate() {
             specs.push(GridSpec::line(&(k + 1).to_string(), (x, bb[1] - OVER), (x, bb[3] + OVER)));
         }
         let mut name = String::new();
-        for y in axis_lines(&along_x) {
+        for y in with_posts(axis_lines(&along_x), &ys) {
             name = if name.is_empty() { "A".into() } else { ddc_geom::datum::next_name(&name).unwrap_or_else(|| format!("{name}-1")) };
             specs.push(GridSpec::line(&name, (bb[0] - OVER, y), (bb[2] + OVER, y)));
         }
@@ -504,6 +513,16 @@ impl Model {
             Ok((marks.len(), marks[0].0, inv))
         })
     }
+}
+
+/// `lines` and the lines through columns at `at` that stand a metre or more from every one of
+/// them (closer, two axis bubbles would cover each other). Ascending.
+fn with_posts(mut lines: Vec<f64>, at: &[f64]) -> Vec<f64> {
+    let room = 20usize.saturating_sub(lines.len());
+    let posts: Vec<(f64, f64)> = at.iter().filter(|p| lines.iter().all(|l| (*l - **p).abs() >= 1.0)).map(|p| (*p, 2.0)).collect();
+    lines.extend(axis_lines(&posts).into_iter().take(room));
+    lines.sort_by(f64::total_cmp);
+    lines
 }
 
 /// Positions of the axes through wall lines `(position, length)`: lines within 0.15 m are one,

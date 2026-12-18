@@ -5,7 +5,7 @@
 //! away and added, chosen by the sheet field [`ddc_model::DSET_CONTENT`] each time the sheet is
 //! drawn, so every one of them follows the model.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_model::{
     LineClass, Model, PlanView, SheetDef, StructClass, Tag, TagCat, TagHost, TagSpec, TagText, ViewKey, ViewPrim,
@@ -224,6 +224,161 @@ fn member_labels(m: &Model, level: i64) -> Result<Vec<ViewPrim>, SheetError> {
     Ok(out)
 }
 
+/// Plan size and depth of the footings of a level beside them, mm: `600 x 500`, `1400 x 1400 x 500`.
+fn footing_labels(m: &Model, level: i64) -> Result<Vec<ViewPrim>, SheetError> {
+    let mm = |v: f64| (v * 1000.0).round() as i64;
+    let mut out = vec![];
+    let mut st = m
+        .sql()
+        .prepare("SELECT ax, ay, bx, by, width, depth FROM strip_footing WHERE level=?1 ORDER BY id")
+        .map_err(sql)?;
+    let strips: Vec<(f64, f64, f64, f64, f64, f64)> = st
+        .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))
+        .map_err(sql)?
+        .collect::<Result<_, _>>()
+        .map_err(sql)?;
+    for (ax, ay, bx, by, w, h) in strips {
+        let l = (bx - ax).hypot(by - ay);
+        if l <= 0.0 {
+            continue;
+        }
+        // a third along: the middle is where axes and other marks meet; beside the wall on it
+        let at = (ax + (bx - ax) * 0.3, ay + (by - ay) * 0.3);
+        let off = w / 2.0 + 0.5;
+        out.push(label(level, at, (-(by - ay) / l * off, (bx - ax) / l * off), format!("{} x {}", mm(w), mm(h))));
+    }
+    let mut st = m.sql().prepare("SELECT id, x, y FROM iso_footing WHERE level=?1 ORDER BY id").map_err(sql)?;
+    let pads: Vec<(i64, f64, f64)> = st
+        .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .map_err(sql)?
+        .collect::<Result<_, _>>()
+        .map_err(sql)?;
+    for (id, x, y) in pads {
+        let f = m.footing(id).map_err(me)?;
+        let Some(s) = f.steps.first() else { continue };
+        let h: f64 = f.steps.iter().map(|s| s.h).sum();
+        out.push(label(level, (x, y), (0.0, -s.l / 2.0 - 0.45), format!("{} x {} x {}", mm(s.w), mm(s.l), mm(h))));
+    }
+    Ok(out)
+}
+
+/// The text and leader of a note on a detail: `at` what it names, `head` the middle of the text.
+fn note(at: P, head: P, text: String) -> ViewPrim {
+    match label(0, at, (head.0 - at.0, head.1 - at.1), text) {
+        ViewPrim::Tag { mut tag } => {
+            tag.spec.leader = true;
+            ViewPrim::Tag { tag }
+        }
+        p => p,
+    }
+}
+
+/// Where a vertical line at `x` is inside `ring`: the middle of the widest stretch.
+fn mid_at(ring: &[P], x: f64) -> Option<f64> {
+    let mut ys: Vec<f64> = vec![];
+    for i in 0..ring.len() {
+        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+        if (a.0 > x) != (b.0 > x) {
+            ys.push(a.1 + (x - a.0) / (b.0 - a.0) * (b.1 - a.1));
+        }
+    }
+    ys.sort_by(f64::total_cmp);
+    ys.chunks_exact(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0]))).map(|c| (c[0] + c[1]) / 2.0)
+}
+
+/// Size of a note on paper: a character and the frame around the text, mm.
+const NOTE_CHAR: f64 = 2.5;
+const NOTE_STEP: f64 = 8.5;
+/// The scale details are drawn at; their notes are laid out for it.
+pub(super) const DETAIL_SCALE: f64 = 10.0;
+
+/// What the cut parts of a detail are: wall layers beside the wall, floor layers under the
+/// floor, the roof above and the footing at the bottom, each with its thickness, mm.
+fn detail_notes(m: &Model, prims: &[ViewPrim], c: [f64; 4]) -> Result<Vec<ViewPrim>, SheetError> {
+    let k = DETAIL_SCALE / 1000.0;
+    let mm = |v: f64| (v * 1000.0).round() as i64;
+    let half = |s: &str| (s.chars().count() as f64 + 1.0) * NOTE_CHAR * k / 2.0;
+    let (step, edge) = (NOTE_STEP * k, 3.0 * k);
+    // the cut pieces in the detail with their box
+    let mut walls: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
+    let mut floors: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
+    let mut out = vec![];
+    let (mut roofs, mut footings) = (HashSet::new(), HashSet::new());
+    for p in prims {
+        let ViewPrim::SectionCut { table, element, material, rings, .. } = p else { continue };
+        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for q in rings {
+            b = [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)];
+        }
+        if !(b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]) {
+            continue;
+        }
+        match *table {
+            // stacked walls repeat their layers: the upper one is named
+            "wall" => {
+                let e = walls.entry(mm(b[0])).or_insert_with(|| (b, material.clone()));
+                if b[3] > e.0[3] {
+                    *e = (b, material.clone());
+                }
+            }
+            "slab" => {
+                floors.entry(-mm(b[3])).or_insert_with(|| (b, material.clone()));
+            }
+            "roof" if roofs.insert(*element) => {
+                let name: String = m
+                    .sql()
+                    .query_row("SELECT t.name FROM roof r JOIN slab_type t ON t.id=r.stype WHERE r.id=?1", [element], |r| r.get(0))
+                    .map_err(sql)?;
+                let x = (b[0].max(c[0]) + b[2].min(c[2])) / 2.0;
+                if let Some(y) = mid_at(rings, x) {
+                    out.push(note((x, y), (c[0] + edge + half(&name), c[3] - step * roofs.len() as f64), name));
+                }
+            }
+            t if t.contains("footing") && footings.insert(*element) => {
+                let s = format!("{material} {} x {}", mm(b[2] - b[0]), mm(b[3] - b[1]));
+                let at = (b[0].max(c[0]) + 0.05, b[1].max(c[1]) + 0.1);
+                out.push(note(at, (c[0] + edge + half(&s), c[1] + step * 0.6), s));
+            }
+            _ => {}
+        }
+    }
+    for (i, (b, material)) in walls.values().enumerate() {
+        let s = format!("{material} {}", mm(b[2] - b[0]));
+        let y = b[3].min(c[3]) - step * (i as f64 + 0.7);
+        out.push(note(((b[0] + b[2]) / 2.0, y), (c[2] - edge - half(&s), y), s));
+    }
+    let under = floors.values().map(|f| f.0[1]).fold(f64::INFINITY, f64::min);
+    for (i, (b, material)) in floors.values().enumerate() {
+        let s = format!("{material} {}", mm(b[3] - b[1]));
+        let at = (c[2] - 0.5 + 0.06 * i as f64, (b[1] + b[3]) / 2.0);
+        out.push(note(at, (c[2] - edge - half(&s), under - step * (i as f64 + 0.7)), s));
+    }
+    // a note the frame would cut says half a word: it goes
+    out.retain(|p| match p {
+        ViewPrim::Tag { tag } => tag.head.1 - step / 2.0 >= c[1] && tag.head.1 + step / 2.0 <= c[3],
+        _ => true,
+    });
+    Ok(out)
+}
+
+/// Door and window marks of an enlarged part stay inside it; those of openings outside go.
+fn marks_inside(d: &mut PlanView, c: [f64; 4]) {
+    const IN: f64 = 0.3;
+    d.prims.retain_mut(|p| {
+        let ViewPrim::Tag { tag } = p else { return true };
+        if !matches!(tag.cat, TagCat::Door | TagCat::Window) {
+            return true;
+        }
+        let on = |q: P| q.0 >= c[0] && q.0 <= c[2] && q.1 >= c[1] && q.1 <= c[3];
+        if !on(tag.anchor) || c[2] - c[0] < 2.0 * IN || c[3] - c[1] < 2.0 * IN {
+            return false;
+        }
+        tag.head = (tag.head.0.clamp(c[0] + IN, c[2] - IN), tag.head.1.clamp(c[1] + IN, c[3] - IN));
+        tag.spec.offset = (tag.head.0 - tag.anchor.0, tag.head.1 - tag.anchor.1);
+        true
+    });
+}
+
 /// Size of a service run as written beside it: `DN50`, `400x200`, `D160`, mm.
 fn run_size(shape: &str, w: f64, h: f64, dn: Option<i64>) -> String {
     let mm = |v: f64| (v * 1000.0).round() as i64;
@@ -272,6 +427,57 @@ fn in_ring(p: P, ring: &[P]) -> bool {
         }
     }
     on
+}
+
+/// Walls of `level` with rooms on both sides: they say nothing on a site or roof plan.
+fn inner_walls(m: &Model, level: i64) -> Result<HashSet<i64>, SheetError> {
+    let mut st = m.sql().prepare("SELECT id FROM room WHERE level=?1").map_err(sql)?;
+    let ids: Vec<i64> = st.query_map([level], |r| r.get(0)).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)?;
+    let mut rooms: Vec<Vec<P>> = vec![];
+    for id in ids {
+        rooms.extend(m.room_quantities(id).map_err(me)?.and_then(|q| q.rings.into_iter().next()));
+    }
+    let mut st = m
+        .sql()
+        .prepare(
+            "SELECT w.id, w.ax, w.ay, w.bx, w.by, (SELECT COALESCE(sum(thickness),0) FROM wall_type_layer l WHERE l.wtype=w.wtype)
+             FROM wall w WHERE w.level=?1 AND w.bulge=0",
+        )
+        .map_err(sql)?;
+    type Row = (i64, f64, f64, f64, f64, f64);
+    let walls: Vec<Row> = st
+        .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))
+        .map_err(sql)?
+        .collect::<Result<_, _>>()
+        .map_err(sql)?;
+    let mut out = HashSet::new();
+    for (id, ax, ay, bx, by, t) in walls {
+        let l = (bx - ax).hypot(by - ay);
+        if l <= 0.0 {
+            continue;
+        }
+        let n = (-(by - ay) / l * (t + 0.15), (bx - ax) / l * (t + 0.15));
+        let between = |s: f64| {
+            let p = (ax + (bx - ax) * s, ay + (by - ay) * s);
+            let room = |q: P| rooms.iter().any(|r| in_ring(q, r));
+            room((p.0 + n.0, p.1 + n.1)) && room((p.0 - n.0, p.1 - n.1))
+        };
+        if [0.2, 0.4, 0.6, 0.8].into_iter().all(between) {
+            out.insert(id);
+        }
+    }
+    Ok(out)
+}
+
+/// The roofs from above as hidden lines: what the plan is cut under.
+fn roof_lines(m: &Model) -> Result<Vec<ViewPrim>, SheetError> {
+    let mut st = m.sql().prepare("SELECT DISTINCT level FROM roof ORDER BY level").map_err(sql)?;
+    let levels: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)?;
+    let mut out = vec![];
+    for lv in levels {
+        out.extend(bodies(m, lv, 1.0e4, &|k| k == "roof")?);
+    }
+    Ok(out)
 }
 
 /// Contour steps of a site plan, finest first, m; the first with at most `CONTOURS` lines is used.
@@ -411,27 +617,24 @@ fn ceiling_plan(m: &Model, level: i64, d: &mut PlanView, text: &dyn Fn(&str) -> 
     Ok(())
 }
 
-/// Every roof of the building from above, the walls under it thin, and the slope of each.
-fn roof_plan(m: &Model, d: &mut PlanView, text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
+/// Every roof of the building from above, the outer walls under it hidden, and the slope of each.
+fn roof_plan(m: &Model, level: i64, d: &mut PlanView, text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
+    let inner = inner_walls(m, level)?;
     let mut prims = vec![];
     for p in std::mem::take(&mut d.prims) {
         match p {
             ViewPrim::Grid { .. } => prims.push(p),
             ViewPrim::Dim { chain, .. } if chain > 0 && chain < INNER_CHAIN => prims.push(p),
-            ViewPrim::Cut { wall, ring, .. } => {
+            ViewPrim::Cut { wall, ring, .. } if !inner.contains(&wall) => {
                 for i in 0..ring.len() {
                     let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-                    prims.push(ViewPrim::Edge { table: "wall", element: wall, class: LineClass::Beyond, a, b });
+                    prims.push(ViewPrim::Edge { table: "wall", element: wall, class: LineClass::Overhead, a, b });
                 }
             }
             _ => {}
         }
     }
-    let mut st = m.sql().prepare("SELECT DISTINCT level FROM roof ORDER BY level").map_err(sql)?;
-    let levels: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)?;
-    for lv in levels {
-        prims.extend(bodies(m, lv, 1.0e4, &|k| k == "roof")?);
-    }
+    prims.extend(roof_lines(m)?);
     let mut st = m
         .sql()
         .prepare(
@@ -467,11 +670,13 @@ fn roof_plan(m: &Model, d: &mut PlanView, text: &dyn Fn(&str) -> String) -> Resu
     Ok(())
 }
 
-/// Turns the model's plan (or section) `d` of `view` into the content the sheet shows.
+/// Turns the model's plan (or section) `d` of `view` into the content the sheet shows; `crop` is
+/// the part the viewport is cut to, which marks beside a part have to stay in.
 pub(super) fn show(
     m: &Model,
     content: &Content,
     view: &ViewRef,
+    crop: Option<[f64; 4]>,
     d: &mut PlanView,
     text: &dyn Fn(&str) -> String,
 ) -> Result<(), SheetError> {
@@ -480,6 +685,10 @@ pub(super) fn show(
         ViewRef::View(_) => {
             if *content == Content::Detail {
                 d.prims.retain(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }));
+                if let Some(c) = crop {
+                    let notes = detail_notes(m, &d.prims, c)?;
+                    d.prims.extend(notes);
+                }
             }
             return Ok(());
         }
@@ -488,19 +697,34 @@ pub(super) fn show(
     match content {
         Content::Detail => {}
         Content::Floor => d.prims.retain(|p| !matches!(p, ViewPrim::Edge { table: "mep_run", .. })),
-        Content::Enlarged => d.prims.retain(|p| {
-            !matches!(p, ViewPrim::Dim { chain, .. } if *chain < INNER_CHAIN)
-                && !matches!(p, ViewPrim::Edge { table: "mep_run", .. })
-        }),
-        Content::Site => {
+        Content::Enlarged => {
             d.prims.retain(|p| {
-                matches!(p, ViewPrim::Cut { .. } | ViewPrim::SectionCut { .. } | ViewPrim::CurtainLine { .. } | ViewPrim::AreaFill { .. })
-                    || matches!(p, ViewPrim::Edge { table, .. } if *table != "mep_run")
-                    || matches!(p, ViewPrim::Anno { .. })
+                !matches!(p, ViewPrim::Dim { chain, .. } if *chain < INNER_CHAIN)
+                    && !matches!(p, ViewPrim::Edge { table: "mep_run", .. })
             });
+            if let Some(c) = crop {
+                marks_inside(d, c);
+            }
+        }
+        Content::Site => {
+            let inner = inner_walls(m, level)?;
+            d.prims.retain(|p| match p {
+                ViewPrim::Cut { wall, .. } => !inner.contains(wall),
+                ViewPrim::Edge { table, .. } => !matches!(*table, "mep_run" | "stair"),
+                // the overall size of the building
+                ViewPrim::Dim { chain, .. } => *chain == 1,
+                _ => matches!(
+                    p,
+                    ViewPrim::SectionCut { .. } | ViewPrim::CurtainLine { .. } | ViewPrim::AreaFill { .. } | ViewPrim::Anno { .. }
+                ),
+            });
+            d.prims.extend(roof_lines(m)?.into_iter().map(|p| match p {
+                ViewPrim::Edge { table, element, a, b, .. } => ViewPrim::Edge { table, element, class: LineClass::Overhead, a, b },
+                p => p,
+            }));
             d.prims.extend(terrain(m, level, &text("dset.area.decimal"))?);
         }
-        Content::Roof => roof_plan(m, d, text)?,
+        Content::Roof => roof_plan(m, level, d, text)?,
         Content::Ceiling => {
             d.prims.retain(|p| {
                 matches!(p, ViewPrim::Cut { .. } | ViewPrim::CurtainLine { .. } | ViewPrim::Grid { .. } | ViewPrim::RoomTag { .. })
@@ -518,6 +742,7 @@ pub(super) fn show(
             });
             d.prims.extend(bodies(m, level, cut, &|k| k != "roof" && k != "mass")?);
             d.prims.extend(member_labels(m, level)?);
+            d.prims.extend(footing_labels(m, level)?);
         }
         Content::Service(domain) => {
             let (ids, labels) = runs(m, level, domain)?;

@@ -73,7 +73,7 @@
  "dset.dlg.axes": "إضافة محاور إن لم توجد",
  "dset.stage.basic": "أساسي: مساقط وقطاعات وواجهات وجداول",
  "dset.stage.permit": "ترخيص: مع الموقع والسطح والملاحظات والطبقات",
- "dset.stage.construction": "تنفيذ: مع الأسقف والمساقط المكبرة والتفاصيل والأنواع والكميات",
+ "dset.stage.construction": "تنفيذ: مع التفاصيل والأنواع والكميات",
  "dset.discipline.architecture": "المعماري",
  "dset.discipline.structure": "الإنشائي",
  "dset.discipline.services": "الخدمات",

@@ -73,7 +73,7 @@
  "dset.dlg.axes": "通り芯がなければ追加",
  "dset.stage.basic": "基本: 平面・断面・立面・表",
  "dset.stage.permit": "確認申請: 配置・屋根・注記・仕様構成を追加",
- "dset.stage.construction": "実施: 天井・拡大図・詳細・建具姿図・数量を追加",
+ "dset.stage.construction": "実施: 詳細・建具姿図・数量を追加",
  "dset.discipline.architecture": "意匠",
  "dset.discipline.structure": "構造",
  "dset.discipline.services": "設備",
