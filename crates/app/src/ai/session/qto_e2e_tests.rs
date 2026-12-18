@@ -326,7 +326,7 @@ fn a_beam_without_density_makes_the_weight_total_partial_and_is_named() {
     let mut notes = String::new();
     for i in 0..z.len() {
         let mut f = z.by_index(i).unwrap();
-        if f.name().contains("comments") {
+        if f.name().is_ok_and(|n| n.contains("comments")) {
             std::io::Read::read_to_string(&mut f, &mut notes).unwrap();
         }
     }
