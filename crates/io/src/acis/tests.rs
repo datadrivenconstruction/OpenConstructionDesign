@@ -50,8 +50,10 @@ fn round_bodies_keep_volume_and_extents() {
     check(&cylinder(2.0, 0.5, 5.0, 0.0), PI * 2.0 * 5.0, 6e-3);
     check(&tip(3.0, 4.0), PI * 9.0 * 4.0 / 3.0, 6e-3);
     let b = check(&ball(2.0, None), 4.0 / 3.0 * PI * 8.0, 1.2e-2);
+    assert!(b.tri.len() < 20_000, "{} triangles", b.tri.len());
     near(b.bbox().0, [-1.0, 0.0, 1.0], 4e-2);
-    check(&ring(5.0, 1.0, false), 2.0 * PI * PI * 5.0, 1.5e-2);
+    let b = check(&ring(5.0, 1.0, false), 2.0 * PI * PI * 5.0, 1.5e-2);
+    assert!(b.tri.len() < 20_000, "{} triangles", b.tri.len());
     check(&ring(5.0, 1.0, true), PI * PI * 5.0 / 2.0, 1.5e-2);
     check(&quarter_spline(2.0, 3.0), PI * 3.0, 6e-3);
 }
@@ -99,17 +101,34 @@ fn a_region_is_an_open_face_with_its_hole() {
     assert_eq!(plan.iter().map(|c| (c.0.len(), c.1)).collect::<Vec<_>>(), vec![(4, true), (4, true)]);
 }
 
-/// Older versions have no history fields; an explicit record number may stand in front.
+/// The first versions have no history fields and no edge parameters and write directions as
+/// numbers; an explicit record number may stand in front.
 #[test]
 fn older_text_without_history_fields() {
-    let s = cuboid(1.0, 1.0, 1.0);
+    let mut s = cuboid(1.0, 1.0, 1.0);
+    s.place = Some([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 5.0, 6.0, 7.0, 2.0]);
     let mut t = "106 0 1 0\n".to_string();
     for (k, l) in sat(&s).lines().skip(3).enumerate() {
         let l = l.replacen("$-1 -1 $-1", "$-1", 1);
+        let mut w: Vec<&str> = l.split_whitespace().collect();
+        if w[0] == "edge" {
+            w.retain(|x| *x == "edge" || x.starts_with('$') || ["forward", "reversed", "#"].contains(x));
+        }
+        if ["edge", "coedge", "transform"].contains(&w[0]) {
+            for x in &mut w {
+                *x = match *x {
+                    "forward" | "no_rotate" | "no_reflect" | "no_shear" => "0",
+                    "reversed" | "rotate" | "reflect" => "1",
+                    x => x,
+                };
+            }
+        }
+        let l = w.join(" ");
         t += &if l.starts_with("End") { l } else { format!("-{k} {l}\n") };
     }
     let b = read(t.as_bytes()).unwrap();
-    assert!((volume(&b.pos, &b.tri) - 1.0).abs() < 1e-12);
+    assert!((volume(&b.pos, &b.tri) - 8.0).abs() < 1e-9);
+    assert_eq!(b.bbox().0, [5.0, 6.0, 7.0]);
 }
 
 /// What is not understood refuses the body and says what it was.

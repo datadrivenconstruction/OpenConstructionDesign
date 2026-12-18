@@ -502,7 +502,7 @@ impl<'a> Tess<'a> {
             if self.strict {
                 relax(s, &q, lo, span, &mut tri, &bnd);
             }
-            refine(s, &mut q, &mut p, &mut tri, &bnd, tol);
+            refine(s, &mut q, &mut p, &mut tri, &bnd, tol, self.strict.then_some((lo, span)));
         }
         let mut n = 0;
         let mut map = vec![u32::MAX; q.len()];
@@ -599,8 +599,9 @@ fn relax(s: &Surf, q: &[[f64; 2]], lo: [f64; 2], span: [f64; 2], tri: &mut [[usi
 }
 
 /// Splits interior edges whose midpoint leaves the chord by more than `tol` or whose end
-/// normals turn by more than [`MAX_STEP`]; boundary edges stay as sampled.
-fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize; 3]>, bnd: &HashSet<(usize, usize)>, tol: f64) {
+/// normals turn by more than [`MAX_STEP`]; boundary edges stay as sampled. With `round` (corner and size
+/// of the parameters) the triangles are relaxed after each pass.
+fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize; 3]>, bnd: &HashSet<(usize, usize)>, tol: f64, round: Option<([f64; 2], [f64; 2])>) {
     let key = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
     let mut nrm: Vec<Option<V>> = q.iter().map(|&x| s.normal(x)).collect();
     let cos_step = MAX_STEP.cos();
@@ -680,6 +681,9 @@ fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize;
             }
         }
         *tri = next;
+        if let Some((lo, span)) = round {
+            relax(s, q, lo, span, tri, bnd);
+        }
     }
 }
 
