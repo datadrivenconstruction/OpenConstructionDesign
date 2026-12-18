@@ -2261,17 +2261,22 @@ impl Model {
 }
 
 impl MepBuild {
-    /// Appends another build; its new systems follow ours.
+    /// Appends another build; its new systems follow ours, one we make too is the same system.
     pub fn append(&mut self, o: MepBuild) {
-        let n = self.systems.len();
+        let mut at: Vec<usize> = vec![];
+        for s in o.systems {
+            at.push(self.systems.iter().position(|x| *x == s).unwrap_or_else(|| {
+                self.systems.push(s);
+                self.systems.len() - 1
+            }));
+        }
         let map = |r: SysRef| match r {
-            SysRef::New(k) => SysRef::New(k + n),
+            SysRef::New(k) => SysRef::New(at[k]),
             r => r,
         };
-        let at = self.runs.len();
+        let first = self.runs.len();
         self.above = self.above.max(o.above);
-        self.standing.extend(o.standing.into_iter().map(|(i, id)| (i + at, id)));
-        self.systems.extend(o.systems);
+        self.standing.extend(o.standing.into_iter().map(|(i, id)| (i + first, id)));
         self.runs.extend(o.runs.into_iter().map(|(r, s)| (map(r), s)));
         self.links
             .extend(o.links.into_iter().map(|(c, k, r)| (c, k, map(r))));

@@ -209,9 +209,7 @@ struct Seen {
 
 impl Seen {
     fn start(&mut self, nodes: usize) {
-        if self.block_of.len() != nodes * 2 {
-            self.block_of = vec![(0, 0); nodes * 2];
-        }
+        self.block_of.resize(nodes * 2, (0, 0));
         self.node.clear();
         self.g.clear();
         self.leg.clear();
@@ -586,9 +584,9 @@ impl<'a> Search<'a> {
         for (c, e) in std::mem::take(&mut self.field.open).lists.into_iter().flatten() {
             field.open.push(c, moved(e));
         }
-        self.joins = vec![Join::default(); n];
-        self.now = vec![(0, 0.0); n * 6];
-        self.join_nodes.clear();
+        self.joins.resize(n, Join::default());
+        self.now.resize(n * 6, (0, 0.0));
+        self.begin();
         // the bodies the new lines, or the edges up to them, run into
         for b in 0..self.bodies.len() {
             let (_, lo, hi) = self.bodies[b];

@@ -138,6 +138,7 @@ impl Model {
                 t.extend(old.values().map(|r| r.system));
                 t.sort_unstable();
                 t.dedup();
+                let _s = crate::perf::span("mep.build.check");
                 // the connections are read once for all the systems, not once per system
                 let ports = m.component_ports(None);
                 t.into_iter()
@@ -218,6 +219,7 @@ impl Model {
             out.changed = changed;
             out.circuits = cids;
             if was.iter().any(|w| w.1) {
+                let _s = crate::perf::span("mep.build.check");
                 let ports = m.component_ports(None)?;
                 for (s, ok) in was {
                     if ok {

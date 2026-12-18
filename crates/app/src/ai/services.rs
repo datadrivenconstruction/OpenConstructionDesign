@@ -769,6 +769,9 @@ impl Run<'_, '_, '_> {
                 continue;
             };
             if reqs.len() > 1 {
+                if tracing() {
+                    eprintln!("  {}: refused as a whole: {}", reqs[0].name, no.0);
+                }
                 todo.extend(reqs.into_iter().rev().map(|r| vec![r]));
                 continue;
             }

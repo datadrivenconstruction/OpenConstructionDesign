@@ -187,6 +187,25 @@ fn appended_builds_keep_their_standing_runs() {
 }
 
 /// The write of an importer itself is not refused: whether the place stays is for its merge.
+/// Storeys of one new system planned together are written at once.
+#[test]
+fn appended_builds_share_a_system_they_both_make() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let part = |name: &str, y: f64| MepBuild {
+        systems: vec![(name.into(), SystemKind::SupplyAir)],
+        runs: vec![(SysRef::New(0), round(l, 0.2, &[(0.0, y, 2.5), (5.0, y, 2.5)]))],
+        ..MepBuild::default()
+    };
+    let mut b = part("Supply", 0.0);
+    b.append(part("Kitchen", 2.0));
+    b.append(part("Supply", 4.0));
+    let built = m.mep_build(&b).unwrap();
+    assert_eq!((built.systems.len(), built.runs.len()), (2, 3));
+    let of = |i: usize| m.mep_run(built.runs[i]).unwrap().system;
+    assert_eq!((of(0), of(1)), (of(2), built.systems[1]));
+}
+
 #[test]
 fn an_import_rewrites_a_pinned_run() {
     let (mut m, _, ids) = two_ducts();
