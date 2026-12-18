@@ -71,6 +71,8 @@
  "fe.table.keys": "Avainsarakkeet",
  "fe.table.link": "Parametrit sarakkeista",
  "fe.table.types": "Tyypit riveistä",
+ "fe.table.types_done": "{added} uutta, {changed} muutettua, {same} ennallaan olevaa tyyppiä",
+ "fe.text.long": "Pitkä teksti: {n} merkkiä, vain alku näytetään",
  "fe.table.pattern": "Tyypin nimi, esim. DN{DN}",
  "fe.table.remove": "Poista taulukko",
  "fe.table.exact": "Tarkka avain",

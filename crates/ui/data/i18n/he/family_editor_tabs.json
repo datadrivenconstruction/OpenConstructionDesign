@@ -71,6 +71,8 @@
  "fe.table.keys": "עמודות מפתח",
  "fe.table.link": "פרמטרים מעמודות",
  "fe.table.types": "טיפוסים משורות",
+ "fe.table.types_done": "{added} חדשים, {changed} שונו, {same} סוגים ללא שינוי",
+ "fe.text.long": "טקסט ארוך: {n} תווים, מוצגת רק ההתחלה",
  "fe.table.pattern": "שם הטיפוס, למשל DN{DN}",
  "fe.table.remove": "הסרת הטבלה",
  "fe.table.exact": "מפתח מדויק",

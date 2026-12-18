@@ -71,6 +71,8 @@
  "fe.table.keys": "Түлхүүр баганууд",
  "fe.table.link": "Баганаас параметр",
  "fe.table.types": "Мөрөөс төрөл",
+ "fe.table.types_done": "{added} шинэ, {changed} өөрчлөгдсөн, {same} өөрчлөгдөөгүй төрөл",
+ "fe.text.long": "Урт бичвэр: {n} тэмдэгт, зөвхөн эхлэлийг харуулав",
  "fe.table.pattern": "Төрлийн нэр, ж. нь DN{DN}",
  "fe.table.remove": "Хүснэгтийг устгах",
  "fe.table.exact": "Яг түлхүүр",

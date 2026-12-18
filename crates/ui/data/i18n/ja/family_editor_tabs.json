@@ -71,6 +71,8 @@
  "fe.table.keys": "キー列",
  "fe.table.link": "列からパラメータ",
  "fe.table.types": "行からタイプ",
+ "fe.table.types_done": "新規 {added}、変更 {changed}、変更なしのタイプ {same}",
+ "fe.text.long": "長いテキスト: {n} 文字、先頭のみ表示",
  "fe.table.pattern": "タイプ名 (例: DN{DN})",
  "fe.table.remove": "表を削除",
  "fe.table.exact": "完全一致",

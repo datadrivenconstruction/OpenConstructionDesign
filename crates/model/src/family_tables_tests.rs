@@ -74,6 +74,42 @@ fn own_types_stay_and_a_broken_table_is_one_problem() {
     assert!(p.problems[0].msg.contains("line 3: D: 'x' is not a number"), "{}", p.problems[0].msg);
 }
 
+/// A row joins the type listed beside the table, and types made again in the editor keep the
+/// material a person gave one in the project.
+#[test]
+fn values_beside_the_table_survive_the_types_of_its_rows() {
+    let csv = "DN (mm),D (mm),L (mm)\n50,165,60\n80,200,75\n";
+    let mut def = coupling(json!({"name": "Sizes", "csv": csv, "types": "DN{DN}"}));
+    def["params"].as_array_mut().unwrap().push(json!({"name": "Finish", "type": "material", "default": "Steel"}));
+    def["types"] = json!([{"name": "DN80", "values": {"dn": 80, "Finish": "Brass"}}]);
+    let (mut m, id) = stored(&def);
+    let finish = |m: &Model, ty: &str| {
+        let t = m.comp_type_id(id, ty).unwrap().unwrap();
+        let f = m.family(id).unwrap();
+        f.resolve(&m.comp_type_values(t).unwrap(), &[]).unwrap().texts["Finish"].clone()
+    };
+    assert_eq!(m.comp_types(id).unwrap().len(), 2);
+    assert_eq!((finish(&m, "DN50").as_str(), finish(&m, "DN80").as_str()), ("Steel", "Brass"));
+    let small = m.comp_type_id(id, "DN50").unwrap().unwrap();
+    let mut own = m.comp_type_values(small).unwrap();
+    own.push(("Finish".into(), Value::Text("Copper".into())));
+    m.set_comp_type_values(small, &own).unwrap();
+    // the editor: a row more, the types again, back into the project
+    let mut d = ddc_geom::component::doc::FamDoc::new(m.family_def(id).unwrap());
+    let t = d.family().unwrap().tables[0].with_row(None, &["100".into(), "220".into(), "80".into()]).unwrap();
+    d.set_table(&t).unwrap();
+    let f = d.family().unwrap();
+    let again = ddc_geom::component::table::types_from_rows(&f, &t, None).unwrap();
+    assert_eq!((again.added, again.changed(), again.same), (1, 0, 2));
+    d.set_types(&f, &again.types).unwrap();
+    m.load_family_def(d.text(), false).unwrap();
+    assert_eq!(m.comp_types(id).unwrap().len(), 3);
+    assert_eq!((finish(&m, "DN50").as_str(), finish(&m, "DN80").as_str(), finish(&m, "DN100").as_str()), ("Copper", "Brass", "Steel"));
+    m.undo().unwrap();
+    assert_eq!(m.comp_types(id).unwrap().len(), 2);
+    assert_eq!(finish(&m, "DN50"), "Copper");
+}
+
 /// `rows` sizes with a key and 19 value columns.
 fn long_csv(rows: usize) -> String {
     let mut s = String::from("DN (mm)");

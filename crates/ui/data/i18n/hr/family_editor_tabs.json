@@ -71,6 +71,8 @@
  "fe.table.keys": "Ključni stupci",
  "fe.table.link": "Parametri iz stupaca",
  "fe.table.types": "Tipovi iz redaka",
+ "fe.table.types_done": "{added} novih, {changed} promijenjenih, {same} nepromijenjenih tipova",
+ "fe.text.long": "Dugačak tekst: {n} znakova, prikazan je samo početak",
  "fe.table.pattern": "Naziv tipa, npr. DN{DN}",
  "fe.table.remove": "Ukloni tablicu",
  "fe.table.exact": "Točan ključ",

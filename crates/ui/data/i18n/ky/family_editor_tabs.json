@@ -71,6 +71,8 @@
  "fe.table.keys": "Ачкыч мамычалар",
  "fe.table.link": "Мамычалардан параметрлер",
  "fe.table.types": "Саптардан түрлөр",
+ "fe.table.types_done": "Жаңы {added}, өзгөргөн {changed}, өзгөрбөгөн {same} түр",
+ "fe.text.long": "Узун текст: {n} белги, башы гана көрсөтүлдү",
  "fe.table.pattern": "Түрдүн аталышы, мисалы DN{DN}",
  "fe.table.remove": "Таблицаны өчүрүү",
  "fe.table.exact": "Так ачкыч",

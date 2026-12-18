@@ -71,6 +71,8 @@
  "fe.table.keys": "Coloane cheie",
  "fe.table.link": "Parametri din coloane",
  "fe.table.types": "Tipuri din rânduri",
+ "fe.table.types_done": "{added} noi, {changed} modificate, {same} tipuri neschimbate",
+ "fe.text.long": "Text lung: {n} caractere, se afișează doar începutul",
  "fe.table.pattern": "Numele tipului, ex. DN{DN}",
  "fe.table.remove": "Elimină tabelul",
  "fe.table.exact": "Cheie exactă",

@@ -69,7 +69,7 @@ pub(super) fn hint(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str) {
     hint_text(ui, th, &cat.t(key));
 }
 
-fn hint_text(ui: &mut egui::Ui, th: &Theme, text: &str) {
+pub(super) fn hint_text(ui: &mut egui::Ui, th: &Theme, text: &str) {
     crate::ai::ui::kit::caption(ui, th, text);
 }
 
@@ -1813,6 +1813,9 @@ fn outcome(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, o: &flex::Outcome, nf: 
 }
 
 fn text(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
+    if super::size_tables::long_text(ui, th, cat, s.doc.text()) {
+        return;
+    }
     if s.f.raw_for != s.doc.text() {
         s.f.raw = s.doc.text().to_string();
         s.f.raw_for = s.doc.text().to_string();

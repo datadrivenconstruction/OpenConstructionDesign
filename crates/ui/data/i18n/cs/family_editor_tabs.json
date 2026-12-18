@@ -71,6 +71,8 @@
  "fe.table.keys": "Klíčové sloupce",
  "fe.table.link": "Parametry ze sloupců",
  "fe.table.types": "Typy z řádků",
+ "fe.table.types_done": "{added} nových, {changed} změněných, {same} nezměněných typů",
+ "fe.text.long": "Dlouhý text: {n} znaků, zobrazen je jen začátek",
  "fe.table.pattern": "Název typu, např. DN{DN}",
  "fe.table.remove": "Odebrat tabulku",
  "fe.table.exact": "Přesný klíč",

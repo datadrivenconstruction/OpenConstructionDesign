@@ -71,6 +71,8 @@
  "fe.table.keys": "Mga susing column",
  "fe.table.link": "Mga parameter mula sa mga column",
  "fe.table.types": "Mga type mula sa mga hilera",
+ "fe.table.types_done": "{added} bago, {changed} nabago, {same} hindi nabago ang types",
+ "fe.text.long": "Mahabang teksto: {n} character, simula lang ang ipinapakita",
  "fe.table.pattern": "Pangalan ng type, hal. DN{DN}",
  "fe.table.remove": "Alisin ang talahanayan",
  "fe.table.exact": "Eksaktong susi",

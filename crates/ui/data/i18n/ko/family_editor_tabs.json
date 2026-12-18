@@ -71,6 +71,8 @@
  "fe.table.keys": "키 열",
  "fe.table.link": "열에서 매개변수",
  "fe.table.types": "행에서 유형",
+ "fe.table.types_done": "새 유형 {added}개, 변경 {changed}개, 변경 없음 {same}개",
+ "fe.text.long": "긴 텍스트: {n}자, 앞부분만 표시됨",
  "fe.table.pattern": "유형 이름, 예: DN{DN}",
  "fe.table.remove": "표 제거",
  "fe.table.exact": "정확한 키",
