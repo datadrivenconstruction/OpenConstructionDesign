@@ -109,8 +109,8 @@ impl SkyPreset {
     pub fn sun_angles(self) -> (f32, f32) {
         match self {
             SkyPreset::Morning => (105.0, 14.0),
-            SkyPreset::Noon => (150.0, 54.0),
-            SkyPreset::Evening => (285.0, 10.0),
+            SkyPreset::Noon => (180.0, 58.0),
+            SkyPreset::Evening => (255.0, 7.0),
             SkyPreset::Overcast => (160.0, 40.0),
         }
     }
