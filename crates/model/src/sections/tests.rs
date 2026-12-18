@@ -770,3 +770,70 @@ fn gable_elevation_draws_only_visible_lines() {
         .collect();
     assert!(in_slope.is_empty(), "lines inside the front roof slope: {in_slope:?}");
 }
+
+fn elevation_south() -> SectionSpec {
+    SectionSpec { kind: ViewKind::Elevation, name: "S".into(), a: (-20.0, -20.0), b: (26.0, -20.0), depth: 60.0, far_clip: false }
+}
+
+/// Edges of one table on a view: (a, b) in metres of the view.
+fn edges_of(v: &PlanView, table: &str) -> Vec<((f64, f64), (f64, f64))> {
+    let pick = |p: &ViewPrim| match p {
+        ViewPrim::Edge { table: t, a, b, .. } if *t == table => Some((*a, *b)),
+        _ => None,
+    };
+    v.prims.iter().filter_map(pick).collect()
+}
+
+/// An elevation shows the facade, not the duct in the room behind it; a duct outside is seen.
+#[test]
+fn an_elevation_hides_the_ducts_behind_a_wall() {
+    use ddc_geom::mep::{Domain, Section, Shape};
+    let (mut m, _) = house();
+    let l = m.level_list().unwrap()[0].0;
+    let s = m.add_mep_system("Supply", crate::SystemKind::SupplyAir).unwrap();
+    let sec = Section::new(Domain::Duct, Shape::Round { d: 0.2 });
+    let inside = m.add_mep_run(&crate::RunSpec::new(s, l, sec, vec![(2.5, 3.0, 2.5), (5.5, 3.0, 2.5)])).unwrap();
+    let outside = m.add_mep_run(&crate::RunSpec::new(s, l, sec, vec![(2.5, -0.4, 2.5), (5.5, -0.4, 2.5)])).unwrap();
+    let v = m.section_view(&elevation_south(), &[]).unwrap();
+    let n = |run: i64| v.prims.iter().filter(|p| matches!(p, ViewPrim::Edge { table: "mep_run", element, .. } if *element == run)).count();
+    assert_eq!(n(inside), 0, "a duct behind the brick wall is drawn on the facade");
+    assert!(n(outside) >= 2, "a duct in front of the wall is seen");
+}
+
+/// Two levels at one height (an imported ground floor on the project's own) share one level mark.
+#[test]
+fn levels_at_one_height_share_a_mark() {
+    let (mut m, _) = house();
+    m.add_level("Ground floor", 0.0).unwrap();
+    let v = m.section_view(&elevation_south(), &[]).unwrap();
+    let marks: Vec<(&str, f64)> = v
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Level { name, elevation, .. } => Some((name.as_str(), *elevation)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks, [("L1 / Ground floor", 0.0), ("L2", 3.0)]);
+    let zero = v.prims.iter().any(|p| matches!(p, ViewPrim::Dim { value, .. } if value.abs() < 1e-9));
+    assert!(!zero, "no storey of zero height in the chain");
+}
+
+/// A tree in the garden leaves the facade whole and is a light outline beside the building.
+#[test]
+fn a_garden_tree_never_covers_the_facade() {
+    let (mut m, _) = house();
+    let l = m.level_list().unwrap()[0].0;
+    let bare = m.section_view(&elevation_south(), &[]).unwrap();
+    let f = m.load_library_family("Tree").unwrap();
+    let t = m.comp_type_id(f, "Oak A Autumn").unwrap().unwrap();
+    m.add_components(&[crate::CompSpec::at(l, t, 3.0, -8.0), crate::CompSpec::at(l, t, 18.0, -8.0)]).unwrap();
+    let v = m.section_view(&elevation_south(), &[]).unwrap();
+    let wall = |v: &PlanView| edges_of(v, "wall").iter().map(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1)).sum::<f64>();
+    assert!((wall(&v) - wall(&bare)).abs() < 1e-6, "facade {} of {}", wall(&v), wall(&bare));
+    let tree = edges_of(&v, "comp");
+    assert!((8..=120).contains(&tree.len()), "{} outline lines", tree.len());
+    // in front of the middle of the facade (s = x + 20) nothing of the tree is drawn
+    let on = |p: (f64, f64)| p.0 > 20.5 && p.0 < 25.5 && p.1 > 0.3 && p.1 < 2.0;
+    assert!(!tree.iter().any(|(a, b)| on(*a) || on(*b)), "{tree:?}");
+}

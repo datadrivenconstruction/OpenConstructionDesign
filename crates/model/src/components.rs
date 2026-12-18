@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use ddc_geom::arc::ArcAxis;
-use ddc_geom::component::{ddcf, repair, Built, Family, FamilyError, Hosting, Kind, Lod, Resolved, Value};
+use ddc_geom::component::{ddcf, repair, Built, Category, Family, FamilyError, Hosting, Kind, Lod, Resolved, Value};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::{v2, Tol};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -275,6 +275,11 @@ fn plant_lod() -> &'static PlantLod {
 /// How far past the building's plan box a planted or ground element may reach and still count as
 /// part of the building (a terrace bed, a planter at the door), m.
 pub const SITE_MARGIN: f64 = 1.0;
+
+/// Whether a material or family name is a ground cover.
+fn ground_cover(name: &str) -> bool {
+    crate::material_look::look_of(name).is_some_and(|l| matches!(l.key, "grass" | "soil" | "paving" | "gravel" | "asphalt"))
+}
 
 /// Whether the family grows a plant: one with leaf lumps, a tree to be drawn in a crowd.
 fn is_plant(f: &Family) -> bool {
@@ -1750,11 +1755,14 @@ impl Model {
             v
         };
         let mut cache = Cache::default();
-        let mut plant: HashMap<i64, bool> = HashMap::new();
+        // plants, ground cover (paving, lawns, gravel), cars and people
+        let mut outdoor: HashMap<i64, bool> = HashMap::new();
         for (id, ctype, x, y) in rows {
-            let p = *plant
-                .entry(ctype)
-                .or_insert_with(|| cache.ctype(&self.db, ctype).is_ok_and(|(f, _)| is_plant(&f)));
+            let p = *outdoor.entry(ctype).or_insert_with(|| {
+                cache.ctype(&self.db, ctype).is_ok_and(|(f, _)| {
+                    is_plant(&f) || matches!(f.category, Category::Planting | Category::Entourage | Category::Vehicle) || ground_cover(&f.name)
+                })
+            });
             if p {
                 cand.push((("comp", id), Some([x, y, x, y])));
             }
@@ -1791,9 +1799,7 @@ impl Model {
         let mut ground: HashMap<String, bool> = HashMap::new();
         for (id, material, class, a, b, c, d) in solids {
             let class = class.to_ascii_lowercase();
-            let soil = *ground.entry(material).or_insert_with_key(|m| {
-                crate::material_look::look_of(m).is_some_and(|l| matches!(l.key, "grass" | "soil" | "paving" | "gravel" | "asphalt"))
-            });
+            let soil = *ground.entry(material).or_insert_with_key(|m| ground_cover(m));
             if soil || class == "ifcsite" || class == "ifcgeographicelement" {
                 let bx = match (a, b, c, d) {
                     (Some(a), Some(b), Some(c), Some(d)) => Some([a, b, c, d]),
