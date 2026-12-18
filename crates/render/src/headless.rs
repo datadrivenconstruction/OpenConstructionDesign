@@ -1560,6 +1560,94 @@ mod tests {
         assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
     }
 
+    fn block(element: u32, rgb: [u8; 3], a: [f32; 3], b: [f32; 3]) -> SceneMesh {
+        let p = |i: usize| [if i & 1 == 0 { a[0] } else { b[0] }, if i & 2 == 0 { a[1] } else { b[1] }, if i & 4 == 0 { a[2] } else { b[2] }];
+        let quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+        SceneMesh {
+            element,
+            tag: crate::scene::tag_rgb(rgb, false),
+            positions: (0..8).map(p).collect(),
+            triangles: quads.iter().flat_map(|q| [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]).collect(),
+        }
+    }
+
+    fn eye_at(yaw: f32, pitch: f32, distance: f32) -> OrbitCamera {
+        // a narrow lens keeps the beam large in the picture however far the eye is
+        let fov_y = 2.0 * (4.0 / distance).atan();
+        OrbitCamera { target: Vec3::new(3.0, 0.15, 0.25), yaw, pitch, distance, scene_radius: 4.0, fov_y, ..Default::default() }
+    }
+
+    /// Bars with 20 to 50 mm of cover stay inside the concrete at every distance and angle: the
+    /// picture is the same with and without them.
+    #[test]
+    fn a_covered_bar_never_shows_through() {
+        let (w, h, z1) = (0.4_f32, 0.5_f32, 0.0_f32);
+        let concrete = || block(1, [170, 170, 168], [0., 0., z1], [6., w, h]);
+        let slab = || block(2, [170, 170, 168], [0., w, h - 0.2], [6., 5., h]);
+        let mut with = vec![concrete(), slab()];
+        for (k, c) in [0.02_f32, 0.035, 0.05].into_iter().enumerate() {
+            let y = 0.08 * k as f32 + c;
+            with.push(block(10 + k as u32, [200, 30, 30], [c, y, h - c - 0.016], [6. - c, y + 0.016, h - c]));
+            with.push(block(20 + k as u32, [200, 30, 30], [c, c, 0.1 * k as f32 + c], [6. - c, c + 0.016, 0.1 * k as f32 + c + 0.016]));
+        }
+        // a net in the slab: many parallel bars
+        for k in 0..24 {
+            let y = w + 0.1 + 0.18 * k as f32;
+            with.push(block(40 + k, [200, 30, 30], [0.03, y, h - 0.042], [5.97, y + 0.012, h - 0.03]));
+        }
+        let (a, b) = (Scene::new(with), Scene::new(vec![concrete(), slab()]));
+        let size = (192, 128);
+        let (mut a, mut b) = match (Views::new(&a, 1, size), Views::new(&b, 1, size)) {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
+        };
+        for distance in [6.0_f32, 25.0, 100.0, 400.0] {
+            for (yaw, pitch) in [(-1.2, 0.08), (-1.2, 0.5), (-2.6, 0.2)] {
+                for wide in [false, true] {
+                    let mut cam = eye_at(yaw, pitch, distance);
+                    if wide {
+                        cam.fov_y = OrbitCamera::default().fov_y;
+                    }
+                    let (x, y) = (a.frame(std::slice::from_ref(&cam)).remove(0), b.frame(std::slice::from_ref(&cam)).remove(0));
+                    let off = x.chunks(4).zip(y.chunks(4)).filter(|(p, q)| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).count();
+                    assert_eq!(off, 0, "bar pixels from {distance} m, yaw {yaw}, pitch {pitch}, wide {wide}");
+                }
+            }
+        }
+    }
+
+    /// The edges of a visible block are unbroken lines, seen flat and from far too.
+    #[test]
+    fn edges_of_a_visible_block_are_unbroken() {
+        let s = Scene::new(vec![block(1, [200, 200, 198], [0., 0., 0.], [6., 3., 0.5])]);
+        let size = (256_u32, 160_u32);
+        for distance in [8.0_f32, 60.0, 300.0] {
+            for pitch in [0.1_f32, 0.35, 0.8] {
+                let cam = eye_at(-1.1, pitch, distance);
+                let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+                let Ok(img) = render_rgba(&s, &cam, size, &Look::default()) else {
+                    return eprintln!("offscreen skipped: no adapter");
+                };
+                let sum = |x: usize, y: usize| px(&img, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
+                // the near top edge: faces on both sides of it
+                let (mut seen, mut all) = (0, 0);
+                for k in 5..95 {
+                    let c = vp * Vec3::new(6.0 * k as f32 / 100.0, 0.0, 0.5).extend(1.0);
+                    let (x, y) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                    if x < 3.0 || y < 6.0 || x > size.0 as f32 - 4.0 || y > size.1 as f32 - 7.0 {
+                        continue;
+                    }
+                    let (x, y) = (x as usize, y as usize);
+                    let line = (y - 1..=y + 1).map(|y| sum(x, y)).min().unwrap();
+                    all += 1;
+                    seen += i32::from(line + 24 < sum(x, y - 4).min(sum(x, y + 4)));
+                }
+                assert!(all > 40, "the edge is in the picture: {all}");
+                assert!(seen * 100 >= all * 95, "edge broken from {distance} m, pitch {pitch}: {seen} of {all}");
+            }
+        }
+    }
+
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than
     /// noon, overcast not warmer than noon.
     #[test]
