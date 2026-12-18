@@ -1,0 +1,59 @@
+# Throwaway: the browser checks of fix/web-guard-207 on the files of one web-bundle run, and the wasm lint job of ci.yml.
+name: web-acceptance
+on:
+  push:
+    branches: ['pick/webcheck-guard-*']
+permissions:
+  contents: read
+  actions: read
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  check:
+    name: stop checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download 50405266664 -R ${{ github.repository }} -n web-editor -D pkg
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: pip install playwright
+      - run: python tools/web/stop_test.py "$(dirname "$(find pkg -name ddc_web_editor.js | head -1)")" --channel chrome --shots shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: shots-guard, path: shots}
+
+  wasm:
+    name: browser build check (wasm32)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default "$RUST_TOOLCHAIN"
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm-check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # the C parts of SQLite and zstd are compiled for wasm32 by the runner's clang
+      # also finds calls that compile but stop the editor in the page (process id, temp folder, sleep)
+      - name: compile and list calls that panic in the browser
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+          CLIPPY_CONF_DIR: ${{ github.workspace }}/tools/web/wasm-lints
+        run: |
+          cargo clippy --locked -p ddc-web-editor --target wasm32-unknown-unknown --color never --message-format=short -- -A clippy::all -W clippy::disallowed_methods 2>&1 \
+            | python3 tools/web/wasm-lints/check.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: bundle tools
+        run: |
+          python tools/test_bundle_manifest.py
+          python tools/test_web_entry.py
+          python tools/test_wasm_lint.py
