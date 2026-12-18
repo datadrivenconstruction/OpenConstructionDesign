@@ -179,13 +179,6 @@ pub fn place_viewport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             })
         })
         .collect();
-    if !overlaps.is_empty() && a["at"].as_str() == Some("center") {
-        let why = format!(
-            "args.at: the middle of the free area is taken by {}; move that view first or give at as [x, y]",
-            overlaps.join(", ")
-        );
-        return Err(coded(ErrorCode::InvalidArgs, why));
-    }
     let (key, vname) = label_of(m, &old);
     let def = ViewportDef { center, scale, ..old };
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Viewport { id: vp, def }))?;

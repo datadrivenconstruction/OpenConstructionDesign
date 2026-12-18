@@ -1829,9 +1829,10 @@ mod tests {
         let spec = |top_offset| ddc_model::ColumnSpec {
             level: l0, top_level: None, member_type: mt, structural: true, at: (0.0, 0.0), base_offset: 0.0, top_offset, rotation: 0.0, top_at: None,
         };
-        m.add_column(&spec(0.0)).unwrap();
-        assert_eq!(supports_top(&m, l0), None);
-        m.add_column(&spec(3.0)).unwrap();
+        let id = m.add_column(&spec(3.0)).unwrap();
         assert_eq!(supports_top(&m, l0), Some(3.0));
+        // a converted member can arrive with no top level and no height
+        m.sql().execute("UPDATE col SET top_offset=0 WHERE id=?1", [id]).unwrap();
+        assert_eq!(supports_top(&m, l0), None);
     }
 }

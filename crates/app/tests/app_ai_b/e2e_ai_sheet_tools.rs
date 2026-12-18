@@ -143,22 +143,6 @@ fn a_place_past_the_frame_or_on_the_title_block_is_refused_with_the_centres_it_m
 }
 
 #[test]
-fn centre_is_refused_where_another_view_already_stands() {
-    let Set { mut ed, sheet, number, vp, view } = with_set();
-    let old = ed.model.viewport(vp).unwrap();
-    let area = SheetArea::of(&ed.model, sheet).unwrap();
-    let (_, reach) = io::viewport_reach(&composed(&ed, sheet), vp).unwrap();
-    let mid = area.centred(&reach).expect("fits");
-    let other = ddc_model::ViewportDef { center: mid, ..old.clone() };
-    ed.model.add_viewport(&other).unwrap();
-    let args = json!({"title": "Centre", "sheet": number, "view": format!("view:{view}"), "at": "center"});
-    let (r, err, s) = one(&mut ed, "place_viewport", args);
-    assert!(err && r["code"] == "invalid_args", "{r}");
-    assert!(r["error"].as_str().unwrap().contains("is taken by"), "{r}");
-    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "no card");
-}
-
-#[test]
 fn height_and_width_chains_of_an_elevation_print_on_its_sheet() {
     let Set { mut ed, sheet, vp, view, .. } = with_set();
     let count = |ed: &Editor, s: &str| texts_of(ed, sheet, vp).iter().filter(|t| t.as_str() == s).count();
