@@ -99,6 +99,20 @@ pub struct ULayer {
     pub weight_mm: f32,
 }
 
+/// A picture under the lines of the drawing. Its frame is among the lines.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UImage {
+    pub layer: String,
+    /// Below left, below right, above right, above left.
+    pub corners: [(f64, f64); 4],
+    /// The shown part of the picture, 0..1 from its upper left corner: least, greatest.
+    pub uv: [(f64, f64); 2],
+    /// File path as the drawing stores it; only the file name is kept in a project.
+    pub path: String,
+    /// The PNG or JPEG file; empty until [`Underlay::load_images`] found it.
+    pub data: std::sync::Arc<Vec<u8>>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Underlay {
     pub lines: Vec<ULine>,
@@ -121,6 +135,7 @@ pub struct Underlay {
     pub blocks: super::blocks::UBlocks,
     /// Text styles of the file (font, width factor), written back for styled texts.
     pub text_styles: Vec<crate::dxf::TextStyle>,
+    pub images: Vec<UImage>,
 }
 
 /// A selection of underlay primitives: indices by kind.
@@ -247,7 +262,7 @@ fn hsv(h: f64, s: f64, v: f64) -> [u8; 3] {
     [q(r), q(g), q(b)]
 }
 
-fn true_rgb(v: i32) -> [u8; 3] {
+pub(crate) fn true_rgb(v: i32) -> [u8; 3] {
     [(v >> 16) as u8, (v >> 8) as u8, v as u8]
 }
 
@@ -847,9 +862,9 @@ impl Underlay {
                         TextFmt::from_mtext(t, unit),
                     )
                 }
-                // drawn as their own picture right after this record
+                // drawn as their own picture right after this record; pictures are counted below
                 DEntity::Unknown(r)
-                    if matches!(r[0].value.trim(), "LEADER" | "MULTILEADER" | "MLEADER" | "ACAD_TABLE" | "ACIDBLOCKREFERENCE") => {}
+                    if matches!(r[0].value.trim(), "LEADER" | "MULTILEADER" | "MLEADER" | "ACAD_TABLE" | "ACIDBLOCKREFERENCE" | "IMAGE") => {}
                 DEntity::Unknown(r) => {
                     *u.unknown.entry(r[0].value.clone()).or_default() += 1;
                 }
@@ -871,6 +886,20 @@ impl Underlay {
                 segs: f.segs.iter().map(|(a, b)| (sc(*a), sc(*b))).collect(),
                 pen,
             });
+        }
+        u.images = ex
+            .images
+            .iter()
+            .map(|i| UImage {
+                layer: i.common.layer.clone(),
+                corners: i.corners.map(sc),
+                uv: i.uv,
+                path: i.path.clone(),
+                data: Default::default(),
+            })
+            .collect();
+        if !u.images.is_empty() {
+            *u.unknown.entry("IMAGE".into()).or_default() += u.images.len();
         }
         u.inserts = ex
             .inserts
@@ -1059,6 +1088,7 @@ impl Underlay {
             .iter()
             .flat_map(|f| f.loops.iter().flatten())
             .for_each(|q| add(*q));
+        self.images.iter().flat_map(|i| i.corners).for_each(&mut add);
         (lo.0 <= hi.0).then_some((lo, hi))
     }
 
@@ -1089,6 +1119,7 @@ impl Underlay {
             m(&mut i.pos);
             m(&mut i.center);
         }
+        self.images.iter_mut().flat_map(|i| &mut i.corners).for_each(&m);
         self.blocks.transform((0.0, 0.0), 0.0, d);
     }
 
@@ -1116,6 +1147,7 @@ impl Underlay {
             m(&mut i.center);
             i.rotation += rot;
         }
+        self.images.iter_mut().flat_map(|i| &mut i.corners).for_each(m);
         self.blocks.transform(pivot, rot, d);
     }
 

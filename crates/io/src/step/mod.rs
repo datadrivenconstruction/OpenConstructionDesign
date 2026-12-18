@@ -6,14 +6,14 @@
 //! surface colours. Returns a [`MeshSet`]: one part per placed solid, metres, Z up.
 //! The exact path: [`read_exact`] into `crate::exact` bodies, [`write`] back out.
 
-mod curve;
+pub(crate) mod curve;
 mod exact_read;
 #[cfg(test)]
 mod exact_tests;
-mod math;
-mod p21;
-mod surf;
-mod topo;
+pub(crate) mod math;
+pub(crate) mod p21;
+pub(crate) mod surf;
+pub(crate) mod topo;
 #[cfg(test)]
 mod tests;
 pub mod write;

@@ -495,6 +495,7 @@ pub fn start(a: &mut EditorApp, path: PathBuf) {
                 #[cfg(test)]
                 hold(&p, c);
                 let d = ddc_io::dxf::read_file_ctl(&p, c).map_err(|e| e.to_string())?;
+                ddc_io::dxf::read_solids(&d, c).map_err(|e| e.to_string())?;
                 c.finish();
                 Ok(Arc::new(d))
             }))
@@ -703,11 +704,14 @@ fn dxf_summary(
         .iter()
         .filter(|(_, n)| **n > 0)
         .map(|(k, n)| {
-            // the two catch-all groups say which object types they hold
+            // the two catch-all groups say which object types they hold, solids why they were not read
             let mut types: Vec<(&String, &usize)> = r
                 .dropped_types
                 .iter()
-                .filter(|(ty, _)| matches!(k.as_str(), "others" | "proxy") && ddc_io::dxf::dropped_kind(ty) == k)
+                .filter(|(ty, _)| {
+                    let named = matches!(k.as_str(), "others" | "proxy") || ty.contains(" (");
+                    named && ddc_io::dxf::dropped_kind(ty) == k
+                })
                 .collect();
             types.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
             let more = if types.len() > 8 { ", …" } else { "" };

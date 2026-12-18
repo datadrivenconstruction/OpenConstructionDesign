@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use std::f64::consts::PI;
+
+use super::fixture::*;
+use super::token::Tok;
+use super::{read, record, volume, Body};
+use crate::drawing_model::Underlay;
+use crate::dxf::{self, DxfDocument, Entity, HeaderVar, Insert, Pair, RawSection};
+
+/// Both storage forms give the same body.
+fn body(s: &Shape) -> Body {
+    let t = read(sat(s).as_bytes()).unwrap();
+    let b = read(&sab(s)).unwrap();
+    assert_eq!(t, b, "text and binary differ");
+    t
+}
+
+/// A closed body whose volume is within `rel` of `want`.
+fn check(s: &Shape, want: f64, rel: f64) -> Body {
+    let b = body(s);
+    assert!(b.closed);
+    let v = volume(&b.pos, &b.tri);
+    assert!((v / want - 1.0).abs() < rel, "volume {v}, expected {want}");
+    b
+}
+
+fn near(a: [f64; 3], b: [f64; 3], tol: f64) {
+    assert!((0..3).all(|k| (a[k] - b[k]).abs() <= tol), "{a:?} {b:?}");
+}
+
+#[test]
+fn planar_bodies_are_exact() {
+    let b = check(&cuboid(2.0, 3.0, 4.0), 24.0, 1e-12);
+    assert_eq!((b.pos.len(), b.tri.len()), (8, 12));
+    assert_eq!(b.bbox(), ([0.0; 3], [2.0, 3.0, 4.0]));
+    let plan = b.plan();
+    let corners: usize = plan.iter().map(|c| c.0.len()).sum();
+    assert_eq!((plan.len(), corners, plan[0].1), (1, 4, true), "{plan:?}");
+}
+
+#[test]
+fn round_bodies_keep_volume_and_extents() {
+    let b = check(&cylinder(2.0, 1.0, 5.0, 0.0), PI * 4.0 * 5.0, 6e-3);
+    near(b.bbox().0, [-2.0, -2.0, 0.0], 4e-2);
+    near(b.bbox().1, [2.0, 2.0, 5.0], 4e-2);
+    assert_eq!(b.plan().len(), 1, "one circle seen from above");
+    check(&cylinder(2.0, 1.0, 5.0, 1.0), PI * 3.0 * 5.0, 6e-3);
+    check(&cylinder(2.0, 0.5, 5.0, 0.0), PI * 2.0 * 5.0, 6e-3);
+    check(&tip(3.0, 4.0), PI * 9.0 * 4.0 / 3.0, 6e-3);
+    let b = check(&ball(2.0, None), 4.0 / 3.0 * PI * 8.0, 1.2e-2);
+    near(b.bbox().0, [-1.0, 0.0, 1.0], 4e-2);
+    check(&ring(5.0, 1.0, false), 2.0 * PI * PI * 5.0, 1.5e-2);
+    check(&ring(5.0, 1.0, true), PI * PI * 5.0 / 2.0, 1.5e-2);
+    check(&quarter_spline(2.0, 3.0), PI * 3.0, 6e-3);
+}
+
+/// Every place of the cut on the ball: around a pole of its parameters and beside them.
+#[test]
+fn a_cut_ball_keeps_the_right_side() {
+    let r: f64 = 2.0;
+    for n in [[0.0, 0.0, 1.0], [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.6, 0.0, 0.8]] {
+        for at in [-1.2, 0.0, 1.0, 1.9] {
+            let h = r - at;
+            let want = 4.0 / 3.0 * PI * r.powi(3) - PI * h * h * (3.0 * r - h) / 3.0;
+            check(&ball(r, Some((n, at))), want, 2.5e-2);
+        }
+    }
+}
+
+#[test]
+fn placement_moves_turns_mirrors_and_scales() {
+    let mut s = cuboid(2.0, 3.0, 4.0);
+    // quarter turn (x to y, y to -x), then twice the size, then the shift
+    s.place = Some([0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 10.0, 20.0, 30.0, 2.0]);
+    let b = check(&s, 24.0 * 8.0, 1e-12);
+    assert_eq!(b.bbox(), ([4.0, 20.0, 30.0], [10.0, 24.0, 38.0]));
+    s.place = Some([-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(check(&s, 24.0, 1e-12).bbox(), ([-2.0, 0.0, 0.0], [0.0, 3.0, 4.0]));
+    s.place = Some([1.0, 0.5, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+    assert!(read(sat(&s).as_bytes()).unwrap_err().contains("placement"));
+}
+
+#[test]
+fn a_region_is_an_open_face_with_its_hole() {
+    let b = body(&region());
+    assert!(!b.closed);
+    let area: f64 = b
+        .tri
+        .iter()
+        .map(|t| {
+            let [a, b, c] = t.map(|i| b.pos[i as usize]);
+            ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2.0
+        })
+        .sum();
+    assert!((area - 15.0).abs() < 1e-12, "{area}");
+    let plan = b.plan();
+    assert_eq!(plan.iter().map(|c| (c.0.len(), c.1)).collect::<Vec<_>>(), vec![(4, true), (4, true)]);
+}
+
+/// Older versions have no history fields; an explicit record number may stand in front.
+#[test]
+fn older_text_without_history_fields() {
+    let s = cuboid(1.0, 1.0, 1.0);
+    let mut t = "106 0 1 0\n".to_string();
+    for (k, l) in sat(&s).lines().skip(3).enumerate() {
+        let l = l.replacen("$-1 -1 $-1", "$-1", 1);
+        t += &if l.starts_with("End") { l } else { format!("-{k} {l}\n") };
+    }
+    let b = read(t.as_bytes()).unwrap();
+    assert!((volume(&b.pos, &b.tri) - 1.0).abs() < 1e-12);
+}
+
+/// What is not understood refuses the body and says what it was.
+#[test]
+fn a_doubtful_body_is_refused_with_the_reason() {
+    let why = |s: &Shape| read(sat(s).as_bytes()).unwrap_err();
+    let good = cuboid(2.0, 3.0, 4.0);
+    let mut s = good.clone();
+    s.faces[2].0 .0 = "mystery-surface";
+    assert_eq!(why(&s), "surface mystery");
+    let mut s = good.clone();
+    s.faces[2].0 = ("spline-surface", vec![Tok::Flag(false), Tok::Open, Tok::Word("rotsur".into()), Tok::Close]);
+    assert_eq!(why(&s), "surface spline rotsur");
+    let mut s = good.clone();
+    s.faces.pop();
+    assert_eq!(why(&s), "faces do not close the body");
+    // a face that points inwards, a plane off its edges, an edge off its ends
+    let mut s = good.clone();
+    s.faces[0].1 = true;
+    assert_eq!(why(&s), "surface plane: face loop runs the wrong way");
+    let mut s = good.clone();
+    s.faces[0].0 = plane([0.0, 0.0, 1.0], [0.0, 0.0, -1.0]);
+    assert_eq!(why(&s), "surface plane: edges leave their surface");
+    let mut s = good.clone();
+    s.verts[0] = [0.5, 0.5, 0.0];
+    assert_eq!(why(&s), "edge ends leave their curve");
+    let mut s = cylinder(2.0, 1.0, 5.0, 0.0);
+    s.faces[0].1 = true;
+    assert_eq!(why(&s), "surface cylinder: face loop runs the wrong way");
+    // everything turned inside out at once
+    let mut s = ball(2.0, None);
+    s.faces[0].1 = true;
+    assert_eq!(why(&s), "body turned inside out");
+}
+
+/// Damaged data is refused or still gives a sound body; it never panics.
+#[test]
+fn damaged_data_never_panics() {
+    let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+    let mut rnd = move |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n.max(1) as u64) as usize
+    };
+    let shapes = [
+        cuboid(2.0, 3.0, 4.0),
+        cylinder(2.0, 0.5, 5.0, 0.0),
+        tip(3.0, 4.0),
+        ball(2.0, Some(([1.0, 0.0, 0.0], 1.0))),
+        ring(5.0, 1.0, true),
+        quarter_spline(2.0, 3.0),
+    ];
+    let words = ["$0", "$5", "$-1", "$99999999999", "-1", "0", "1e308", "nan", "{", "}", "#", "reversed", "@9999999 x", "body", "ref"];
+    for s in &shapes {
+        let (text, bin) = (sat(s), sab(s));
+        for k in 0..150 {
+            let mut b = bin.clone();
+            for _ in 0..1 + k % 4 {
+                let at = 15 + rnd(b.len() - 15);
+                b[at] = rnd(256) as u8;
+            }
+            if k % 5 == 0 {
+                b.truncate(rnd(b.len()));
+            }
+            let mut t: Vec<&str> = text.split(' ').collect();
+            for _ in 0..1 + k % 4 {
+                let at = rnd(t.len());
+                t[at] = words[rnd(words.len())];
+            }
+            let mut t = t.join(" ");
+            if k % 5 == 0 {
+                t.truncate(rnd(t.len()));
+            }
+            for d in [b, t.into_bytes()] {
+                if let Ok(b) = read(&d) {
+                    assert!(b.pos.iter().flatten().all(|c| c.is_finite()));
+                    assert!(b.tri.iter().flatten().all(|i| (*i as usize) < b.pos.len()));
+                    b.plan();
+                }
+            }
+        }
+    }
+    for d in [&b""[..], b"ACIS BinaryFile", b"ASM BinaryFile8\x01", b"700", b"700 0 1 0\n\n\n#", b"\xff\xfe\x00"] {
+        assert!(read(d).is_err());
+    }
+}
+
+fn doc(entities: Vec<Entity>, blocks: Vec<dxf::Block>) -> DxfDocument {
+    let unit = HeaderVar { name: "$INSUNITS".into(), values: vec![Pair::new(70, "4")] };
+    DxfDocument { header: vec![unit], entities, blocks, ..Default::default() }
+}
+
+fn solid(s: &Shape) -> Entity {
+    Entity::Unknown(dxf_record("3DSOLID", "S", s))
+}
+
+fn meshes(m: &ddc_model::Model) -> Vec<(Vec<[f64; 3]>, Vec<[u32; 3]>)> {
+    let mut st = m.sql().prepare("SELECT positions, indices FROM mesh ORDER BY id").unwrap();
+    let rows = st.query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Vec<u8>>(1)?))).unwrap();
+    rows.map(|r| {
+        let (p, t) = r.unwrap();
+        let f: Vec<f64> = p.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
+        let i: Vec<u32> = t.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+        (
+            f.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
+            i.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
+        )
+    })
+    .collect()
+}
+
+/// A solid of a millimetre drawing becomes a mesh in metres and its outline in plan; a mirrored
+/// and scaled insert of the same solid keeps its outside out. One undo takes all of it back.
+#[test]
+fn solids_of_a_drawing_reach_the_model() {
+    let block = dxf::Block { entities: vec![solid(&cuboid(1000.0, 2000.0, 3000.0))], ..dxf::Block::new("B") };
+    let ins = Insert {
+        block: "B".into(),
+        pos: [10_000.0, 0.0, 500.0],
+        scale: [-2.0, 1.0, 1.0],
+        ..Default::default()
+    };
+    let d = doc(vec![solid(&cuboid(1000.0, 2000.0, 3000.0)), Entity::Insert(ins)], vec![block]);
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let rep = dxf::import_into(&mut m, &d).unwrap();
+    assert_eq!((rep.solids, rep.skipped_unknown, rep.polylines), (2, 0, 2), "{rep:?}");
+    let got = meshes(&m);
+    let v: Vec<f64> = got.iter().map(|(p, t)| volume(p, t)).collect();
+    assert!((v[0] - 6.0).abs() < 1e-9 && (v[1] - 12.0).abs() < 1e-9, "{v:?}");
+    let xs = || got[1].0.iter().map(|p| p[0]);
+    assert!((xs().fold(f64::MAX, f64::min) - 8.0).abs() < 1e-9);
+    assert!((xs().fold(f64::MIN, f64::max) - 10.0).abs() < 1e-9);
+    assert!((got[1].0.iter().map(|p| p[2]).fold(f64::MAX, f64::min) - 0.5).abs() < 1e-9);
+    m.undo().unwrap();
+    assert!(meshes(&m).is_empty());
+    let n: i64 = m.sql().query_row("SELECT count(*) FROM d_polyline", [], |r| r.get(0)).unwrap();
+    assert_eq!(n, 0);
+
+    let u = Underlay::from_dxf(&d, 0.001);
+    assert!(u.unknown.is_empty(), "{:?}", u.unknown);
+    let (lo, hi) = u.bbox().unwrap();
+    assert!((lo.0.abs() + lo.1.abs()) < 1e-9 && (hi.0 - 10.0).abs() < 1e-9 && (hi.1 - 2.0).abs() < 1e-9);
+}
+
+/// A solid that cannot be read is named with the reason, in both ways of opening a drawing.
+#[test]
+fn an_unread_solid_is_named_with_its_surface() {
+    let mut s = cuboid(1.0, 1.0, 1.0);
+    s.faces[2].0 .0 = "mystery-surface";
+    let d = doc(vec![solid(&s)], vec![]);
+    let name = "3DSOLID (surface mystery)";
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let rep = dxf::import_into(&mut m, &d).unwrap();
+    assert_eq!(rep.dropped_types.get(name), Some(&1), "{rep:?}");
+    assert_eq!((rep.dropped.get("solid"), rep.solids), (Some(&1), 0));
+    assert_eq!(Underlay::from_dxf(&d, 1.0).unknown.get(name), Some(&1));
+}
+
+/// From version 2013 on the data lies in a section of its own.
+#[test]
+fn data_section_is_joined_by_handle() {
+    let hex = |b: &[u8]| record::hex_pairs(b);
+    let mut pairs = vec![Pair::new(70, "2"), Pair::new(0, "ACDSSCHEMA"), Pair::new(90, "0")];
+    for (h, s) in [("2a", cuboid(1.0, 2.0, 3.0)), ("FF", cuboid(9.0, 9.0, 9.0))] {
+        pairs.extend([Pair::new(0, "ACDSRECORD"), Pair::new(90, "1"), Pair::new(2, "AcDbDs::ID")]);
+        pairs.extend([Pair::new(320, h), Pair::new(2, "ASM_Data"), Pair::new(94, "1")]);
+        pairs.extend(hex(&sab(&s)));
+    }
+    let bare = |h: &str| Entity::Unknown(vec![Pair::new(0, "3DSOLID"), Pair::new(5, h), Pair::new(8, "0")]);
+    let mut d = doc(vec![bare("2A"), bare("2B")], vec![]);
+    d.other_sections.push(RawSection { name: "ACDSDATA".into(), pairs });
+    record::attach(&mut d);
+    let read = |e: &Entity| match e {
+        Entity::Unknown(r) => record::body(r),
+        _ => None,
+    };
+    let b = read(&d.entities[0]).unwrap().unwrap();
+    assert!((volume(&b.pos, &b.tri) - 6.0).abs() < 1e-12);
+    assert!(read(&d.entities[1]).is_none());
+    let before = d.clone();
+    record::attach(&mut d);
+    assert_eq!(d, before, "joined once");
+}
