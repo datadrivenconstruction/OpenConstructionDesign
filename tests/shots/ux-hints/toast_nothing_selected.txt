@@ -1,0 +1,58 @@
+# Selection commands with nothing selected: each either has its own message or the generic reason toast.
+size 1600x1000
+reset
+run mod.pin
+frames 15
+shot ux_toast_pin.png
+reset
+run mod.unpin
+frames 15
+shot ux_toast_unpin.png
+reset
+run mod.hide
+frames 15
+shot ux_toast_hide.png
+reset
+run mod.isolate
+frames 15
+shot ux_toast_isolate.png
+reset
+run mod.reveal
+frames 15
+shot ux_toast_reveal.png
+reset
+run mod.apply_hide
+frames 15
+shot ux_toast_apply_hide.png
+reset
+run mod.group_select
+frames 15
+shot ux_toast_group_select.png
+reset
+run mod.group_edit
+frames 15
+shot ux_toast_group_edit.png
+reset
+run mod.family_edit
+frames 15
+shot ux_toast_family_edit.png
+reset
+run mod.wall_edit
+frames 15
+shot ux_toast_wall_edit.png
+reset
+run mod.curtain_edit
+frames 15
+shot ux_toast_curtain_edit.png
+reset
+run mod.demolish
+frames 15
+shot ux_toast_demolish.png
+reset
+run mod.divide
+frames 15
+shot ux_toast_divide.png
+reset
+run mod.match_type
+frames 15
+shot ux_toast_match_type.png

@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projektet har ingen våning ännu. Lägg först till en våning.",
+ "cmd_noeffect.select": "{name}: inget är markerat. Markera element och kör kommandot igen.",
+ "cmd_noeffect.type": "{name} fungerar inte på det markerade ({what}). Markera element som det kan användas på.",
+ "cmd_noeffect.none": "{name} ändrade ingenting. Kontrollera markeringen och den aktiva våningen."
+}

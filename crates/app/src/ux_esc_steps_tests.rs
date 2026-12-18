@@ -242,3 +242,43 @@ fn the_card_names_the_step_of_the_tool() {
     assert_ne!(first, second, "the line does not follow the step");
     assert_eq!(crate::ix_card::step_line(&a), Some(second));
 }
+
+/// Rotate, Array, Split, Slab, Roof and Section: every step has its own line, in the languages
+/// of the screenshots, and the walk of the tool shows it in the status bar.
+#[test]
+fn modify_roof_slab_and_section_name_every_step() {
+    let cats: Vec<_> = [Lang::En, Lang::De, Lang::Es, Lang::Ar].map(ddc_ui::i18n::Catalog::new).into();
+    let has = |t: &str, s: &str| {
+        let k = crate::shell::hint_key(t, s);
+        cats.iter().all(|c| c.t(&k) != k)
+    };
+    let mut bad: Vec<String> = vec![];
+    for (id, want) in [("mod.rotate", vec!["first", "second"]), ("mod.array", vec!["first", "second"])] {
+        let seen = walk_tool(id, true);
+        for w in want {
+            if !seen.iter().any(|(_, s)| s == w) {
+                bad.push(format!("{id}: the walk never showed step {w}: {seen:?}"));
+            }
+        }
+        for (t, s) in &seen {
+            if !has(t, s) {
+                bad.push(format!("{id}: no text in every language for {t}.{s}"));
+            }
+        }
+    }
+    for (t, s) in [
+        ("split", "pick"), ("split", "parts"), ("split", "slab"), ("array", "center"), ("rotate", "select"),
+        ("roof", "pick"), ("roof", "walls"), ("roof", "first"), ("roof", "next"),
+        ("struct_slab", "pick"), ("struct_slab", "walls"), ("struct_slab", "first"), ("struct_slab", "next"),
+        ("section", "first"), ("section", "next"),
+    ] {
+        if !has(t, s) {
+            bad.push(format!("no text in every language for {t}.{s}"));
+        }
+    }
+    let mut a = crate::layout_contract::app_in(Lang::En);
+    assert!(a.run("view.section"));
+    assert_eq!(a.step_hint(), Some(("section".into(), "first".into())));
+    assert!(a.step_hint_text().is_some());
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
