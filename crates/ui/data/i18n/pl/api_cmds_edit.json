@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Odstępy, krawędzie i kolizje połączeń z podpowiedziami napraw",
  "api.cmd.add_revision_cloud": "Chmura rewizji",
  "api.cmd.place_viewport": "Przesuń, przeskaluj lub wyśrodkuj widok na arkuszu",
+ "api.cmd.check_drawings": "Sprawdź rysunki względem modelu",
  "api.cmd.dimension_view": "Wymiary wysokości i szerokości na przekroju lub elewacji"
 }

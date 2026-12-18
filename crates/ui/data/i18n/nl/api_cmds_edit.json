@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Afstand-, rand- en botsingsbevindingen van verbindingen, met oplossingstips",
  "api.cmd.add_revision_cloud": "Revisiewolk",
  "api.cmd.place_viewport": "Een aanzicht op een blad verplaatsen, herschalen of centreren",
+ "api.cmd.check_drawings": "Tekeningen controleren met het model",
  "api.cmd.dimension_view": "Hoogte- en breedtematen op een doorsnede of gevelaanzicht"
 }

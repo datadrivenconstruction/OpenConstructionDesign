@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Kontrola rozteče, okrajů a kolizí spojů s tipy na opravu",
  "api.cmd.add_revision_cloud": "Oblak revize",
  "api.cmd.place_viewport": "Přesunout, změnit měřítko nebo vystředit pohled na výkresu",
+ "api.cmd.check_drawings": "Zkontrolovat výkresy podle modelu",
  "api.cmd.dimension_view": "Výškové a šířkové kóty v řezu nebo pohledu"
 }

@@ -17,6 +17,12 @@ pub const DSET_LEVELS: &str = "dset_levels";
 /// Sheet field naming the pen set the sheet draws with; empty or missing: its title block's own.
 /// A drawing set run never carries it over from the old sheet: the run's choice stands.
 pub const PENS_FIELD: &str = "pens";
+/// Sheet field saying what part of a level its plan shows (site, roof, ceiling, structure or
+/// one building service); missing: the floor plan itself.
+pub const DSET_CONTENT: &str = "dset_content";
+/// Field of the cover holding the stage and disciplines the set was made for, so a later run
+/// that names none makes the same set.
+pub const DSET_SCOPE: &str = "dset_scope";
 /// Token in a schedule key, replaced by the id of the drawing set's sheet set.
 pub const DSET_SET: &str = "{set}";
 
@@ -63,6 +69,9 @@ pub struct DsetPlan {
     pub sheets: Vec<DsetSheet>,
     /// Tags the set moves clear of the sheet's texts and marks, by host.
     pub tags: Vec<TagSpec>,
+    /// The revision the sheets are issued with; a sheet whose last revision has this mark
+    /// keeps it, so a second run does not issue it twice.
+    pub issue: Option<Revision>,
 }
 
 /// Mark prefixes of doors and windows in the drawings' language (`D1`, `W1`; GOST 21.501
@@ -98,6 +107,26 @@ impl Model {
         self.step(|m| apply(m, p)).map(|(v, _)| v)
     }
 
+    /// [`Model::tag_for_drawings`], with the axes only when `axes` is on: a model whose axes
+    /// were removed on purpose keeps none.
+    pub fn tag_for_drawings_with(&mut self, levels: &[i64], prefix: &MarkPrefix, axes: bool) -> Result<usize, Error> {
+        self.step(|m| {
+            m.number_rooms(levels)?;
+            m.mark_by_type(levels, prefix)?;
+            if axes {
+                m.add_auto_grids(levels)?;
+            }
+            let mut n = 0;
+            for &lv in levels {
+                for cat in [TagCat::Room, TagCat::Door, TagCat::Window] {
+                    n += m.tag_all(lv, &[cat], false)?.len();
+                }
+            }
+            Ok(n)
+        })
+        .map(|(n, _)| n)
+    }
+
     /// Tags for drawings on `levels`: rooms first, so door and window tags keep clear of them;
     /// tags already there stay. Rooms without a number are numbered ([`Model::number_rooms`]),
     /// doors and windows without a mark are marked by type ([`Model::mark_by_type`]), and a model
@@ -109,19 +138,7 @@ impl Model {
         levels: &[i64],
         prefix: &MarkPrefix,
     ) -> Result<usize, Error> {
-        self.step(|m| {
-            m.number_rooms(levels)?;
-            m.mark_by_type(levels, prefix)?;
-            m.add_auto_grids(levels)?;
-            let mut n = 0;
-            for &lv in levels {
-                for cat in [TagCat::Room, TagCat::Door, TagCat::Window] {
-                    n += m.tag_all(lv, &[cat], false)?.len();
-                }
-            }
-            Ok(n)
-        })
-        .map(|(n, _)| n)
+        self.tag_for_drawings_with(levels, prefix, true)
     }
 }
 
@@ -163,7 +180,7 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
         let id = match prev {
             Some((id, s)) => {
                 // a stamp value typed by hand on the sheet stays where the plan has none
-                for (k, v) in s.fields.iter().filter(|(k, _)| *k != DSET_LEVELS && *k != PENS_FIELD) {
+                for (k, v) in s.fields.iter().filter(|(k, _)| ![DSET_LEVELS, PENS_FIELD, DSET_CONTENT, DSET_SCOPE].contains(&k.as_str())) {
                     let e = def.fields.entry(k.clone()).or_default();
                     if e.is_empty() {
                         e.clone_from(v);
@@ -221,6 +238,22 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
     order.extend(&out.sheets);
     m.reorder_sheets(&order)?;
     m.place_tags(&p.tags)?;
+    if let Some(rev) = &p.issue {
+        let mut due = vec![];
+        for &id in &out.sheets {
+            let last = m.sheet_revision_rows(id)?.pop();
+            let issued = last.is_some_and(|l| match rev.mark.trim() {
+                "" => l.date == rev.date && l.description == rev.description,
+                mark => l.mark == mark,
+            });
+            if !issued {
+                due.push(id);
+            }
+        }
+        if !due.is_empty() {
+            m.issue_revision(&due, rev)?;
+        }
+    }
     Ok(out)
 }
 
@@ -265,27 +298,56 @@ impl Model {
             .count())
     }
 
-    /// Numbers the rooms on `levels` that have none: the level's place among `levels` and two
-    /// digits (101, 102, ...), the first number no room uses, so no tag prints a "?". One
-    /// operation; the count numbered.
+    /// Rooms on `levels` without a number: what [`Model::number_rooms`] would number.
+    pub fn unnumbered_rooms(&self, levels: &[i64]) -> Result<usize, Error> {
+        let mut n = 0;
+        for &lv in levels {
+            let k: i64 = self.db.query_row("SELECT count(*) FROM room WHERE level=?1 AND TRIM(number)=''", [lv], |r| r.get(0))?;
+            n += k as usize;
+        }
+        Ok(n)
+    }
+
+    /// Numbers the rooms on `levels` that have none: the storey, counted from the level nearest
+    /// to zero, and two digits (101, 102, ... on the ground floor, 201 above it, 001 in the
+    /// basement), three digits on a storey of a hundred rooms or more; the first number no room
+    /// uses, so no tag prints a "?". One operation; the count numbered.
     pub fn number_rooms(&mut self, levels: &[i64]) -> Result<usize, Error> {
         let mut used: BTreeSet<String> = {
             let mut st = self.db.prepare("SELECT number FROM room")?;
             let v = st.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
             v.into_iter().map(|s| s.trim().to_string()).collect()
         };
+        let mut heights = vec![];
+        for &lv in levels {
+            let z: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [lv], |r| r.get(0))?;
+            heights.push(z);
+        }
+        let ground = heights
+            .iter()
+            .enumerate()
+            .min_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))
+            .map_or(0, |(i, _)| i as i64);
         let mut set: Vec<(i64, String)> = vec![];
         for (k, &lv) in levels.iter().enumerate() {
             let mut st = self.db.prepare("SELECT id FROM room WHERE level=?1 AND TRIM(number)='' ORDER BY id")?;
             let ids = st.query_map([lv], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
-            let mut n = (k as i64 + 1) * 100;
+            let storey = match k as i64 - ground {
+                up if up >= 0 => (up + 1).to_string(),
+                -1 => "0".to_string(),
+                down => (down + 1).to_string(),
+            };
+            let digits = if ids.len() >= 100 { 3 } else { 2 };
+            let mut n = 0;
             for id in ids {
-                n += 1;
-                while used.contains(&n.to_string()) {
+                let number = loop {
                     n += 1;
-                }
-                used.insert(n.to_string());
-                set.push((id, n.to_string()));
+                    let s = format!("{storey}{n:0digits$}");
+                    if used.insert(s.clone()) {
+                        break s;
+                    }
+                };
+                set.push((id, number));
             }
         }
         if set.is_empty() {
@@ -303,7 +365,7 @@ impl Model {
 
     /// Axes for a model that has none, so the plans of a drawing set carry axis bubbles: a line
     /// through every straight wall line of `levels` that runs along x or y and is long enough
-    /// (2 m of wall on it, the outermost always), numbered 1, 2, ... left to right and A, B, ...
+    /// (2 m of wall on it, half a metre for the outermost), numbered 1, 2, ... left to right and A, B, ...
     /// bottom to top, 2.5 m past the walls. A model with axes, or with no such wall, is left
     /// alone. One operation; the count added.
     pub fn add_auto_grids(&mut self, levels: &[i64]) -> Result<usize, Error> {
@@ -434,8 +496,8 @@ impl Model {
 }
 
 /// Positions of the axes through wall lines `(position, length)`: lines within 0.15 m are one,
-/// at the length-weighted position; a line stays with 2 m of wall on it or as the outermost
-/// of its side, at most 20 by weight. Ascending.
+/// at the length-weighted position; a line stays with 2 m of wall on it, the outermost of its
+/// side with half a metre, at most 20 by weight. Ascending.
 fn axis_lines(lines: &[(f64, f64)]) -> Vec<f64> {
     let mut v: Vec<(f64, f64)> = lines.to_vec();
     v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -454,7 +516,7 @@ fn axis_lines(lines: &[(f64, f64)]) -> Vec<f64> {
     let mut keep: Vec<(usize, f64, f64)> = groups
         .iter()
         .enumerate()
-        .filter(|(i, g)| g.1 >= 2.0 || *i == 0 || *i == last)
+        .filter(|(i, g)| g.1 >= 2.0 || ((*i == 0 || *i == last) && g.1 >= 0.5))
         .map(|(i, g)| (i, g.1, g.0 / g.1))
         .collect();
     if keep.len() > 20 {

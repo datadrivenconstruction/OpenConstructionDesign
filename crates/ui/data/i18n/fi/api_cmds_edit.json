@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Liitosten välys-, reuna- ja törmäyslöydökset korjausvihjeineen",
  "api.cmd.add_revision_cloud": "Revisiopilvi",
  "api.cmd.place_viewport": "Siirrä, skaalaa tai keskitä näkymä arkilla",
+ "api.cmd.check_drawings": "Tarkista piirustukset mallia vasten",
  "api.cmd.dimension_view": "Korkeus- ja leveysmitat leikkaukseen tai julkisivuun"
 }
