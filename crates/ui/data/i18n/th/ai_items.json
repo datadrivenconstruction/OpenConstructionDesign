@@ -10,6 +10,7 @@
  "ai.items.collapse": "ซ่อนองค์ประกอบ",
  "ai.items.edit_family": "แก้ไขในที่",
  "ai.items.edit_family.tip": "เปิดแฟมิลีนี้เพื่อแก้ไขก่อนวาง รายการจะออกจากการนำไปใช้",
+ "ai.items.layout_again": "วางผังใหม่",
  "ai.items.apply": {
   "one": "นำ # รายการไปใช้",
   "other": "นำ # รายการไปใช้"

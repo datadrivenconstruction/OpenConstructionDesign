@@ -10,6 +10,7 @@
  "ai.items.collapse": "উপাদান লুকান",
  "ai.items.edit_family": "এখানেই সম্পাদনা",
  "ai.items.edit_family.tip": "বসানোর আগে পরিবর্তন করতে এই ফ্যামিলি খুলুন; আইটেমটি প্রয়োগ থেকে বাদ যায়",
+ "ai.items.layout_again": "আবার বিন্যাস করুন",
  "ai.items.apply": {
   "one": "# টি আইটেম প্রয়োগ করুন",
   "other": "# টি আইটেম প্রয়োগ করুন"

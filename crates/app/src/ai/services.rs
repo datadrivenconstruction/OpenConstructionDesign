@@ -82,13 +82,6 @@ pub struct Report {
     pub open: BTreeMap<String, J>,
 }
 
-/// The op of one item; `report` is filled by each compile.
-#[derive(Clone, Debug)]
-pub struct Layout {
-    pub spec: Spec,
-    pub report: Arc<Mutex<Report>>,
-}
-
 struct Wall {
     id: i64,
     a: P,
@@ -538,9 +531,13 @@ fn named(ends: &BTreeSet<(i64, String)>) -> J {
 /// Plans made for one system at most, the parts of a refused one included.
 const TRIES: usize = 24;
 
+fn tracing() -> bool {
+    std::env::var_os("DDC_LAYOUT_TRACE").is_some()
+}
+
 /// Seconds per system on stderr when `DDC_LAYOUT_TRACE` is set.
-fn trace(what: &str, since: std::time::Instant) {
-    if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+fn trace(what: &str, since: web_time::Instant) {
+    if tracing() {
         eprintln!("layout {what}: {:.1} s", since.elapsed().as_secs_f64());
     }
 }
@@ -655,6 +652,11 @@ impl Run<'_, '_, '_> {
             let Err(no) = done else {
                 self.declare();
                 for (r, n) in reqs.iter().zip(notes) {
+                    if tracing() {
+                        let at = r.part.as_ref().map(|p| (p.layer, p.ceiling));
+                        let how = n.as_ref().map(|m| (m.runs, m.failed.len())).map_err(|e| e.to_string());
+                        eprintln!("  {} level {} try {} of {} ends, layer and ceiling {at:.2?}: runs, missed {how:?}", r.name, r.level, r.variant, r.to.len());
+                    }
                     match n {
                         Ok(mut m) => {
                             // what no route reached is tried once more along other lines
@@ -758,5 +760,7 @@ impl Run<'_, '_, '_> {
     }
 }
 
+mod kept;
 mod lay;
-pub use lay::{compile, layout_services};
+pub use kept::{compile, is_out_of_date, layout_of, without_layouts, Layout, OUT_OF_DATE};
+pub use lay::layout_services;

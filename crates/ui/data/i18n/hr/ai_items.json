@@ -11,6 +11,7 @@
  "ai.items.collapse": "Sakrij elemente",
  "ai.items.edit_family": "Uredi na mjestu",
  "ai.items.edit_family.tip": "Otvorite obitelj i promijenite je prije postavljanja; stavka izlazi iz primjene",
+ "ai.items.layout_again": "Rasporedi ponovno",
  "ai.items.apply": {
   "one": "Primijeni # stavku",
   "few": "Primijeni # stavke",

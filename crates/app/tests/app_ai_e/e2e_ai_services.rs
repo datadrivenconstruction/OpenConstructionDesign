@@ -40,6 +40,10 @@ struct Score {
     open_ends: usize,
     clash_services: usize,
     clash_structure: usize,
+    /// Runs of one network that meet at their common joint: the fitting there belongs to both.
+    joints: usize,
+    /// The longest replay of the draft, and how often the layout was computed for it.
+    replay_s: f64,
     /// Conduits that touch where one tees into the other, and conduits that lie in each other.
     conduit_tees: usize,
     conduit_overlaps: usize,
@@ -59,10 +63,11 @@ struct Score {
 }
 
 fn score(m: &Model, s: &mut Score) {
-    let links = m.mep_port_links(None).unwrap();
     let net = m.mep_network(None).unwrap();
-    let mut joined: BTreeSet<(i64, String)> = links.iter().map(|l| (l.comp, l.connector.clone())).collect();
-    joined.extend(net.nodes.iter().filter(|n| !n.arms.is_empty()).filter_map(|n| n.port.clone()));
+    // a run that ends in the connector, not a system or a flow set on it
+    let joined: BTreeSet<(i64, String)> =
+        net.nodes.iter().filter(|n| !n.arms.is_empty()).filter_map(|n| n.port.clone()).collect();
+    let joints = Joints::of(m);
     let ports = m.component_ports(None).unwrap();
     let mut family: BTreeMap<i64, String> = BTreeMap::new();
     let mut st = m
@@ -132,6 +137,9 @@ fn score(m: &Model, s: &mut Score) {
         let structure = [&h.a.0, &h.b.0].iter().any(|k| matches!(k.as_str(), "column" | "beam"));
         if structure {
             s.clash_structure += 1;
+        } else if joints.meet(&h) {
+            s.joints += 1;
+            continue;
         } else {
             s.clash_services += 1;
         }
@@ -139,6 +147,55 @@ fn score(m: &Model, s: &mut Score) {
             s.first.push(format!("clash {:?} {:?} {:.5} m3 at {:?}", h.a, h.b, h.volume, h.at()));
         }
     }
+}
+
+/// Joints by run, and the size of each run: where two runs may touch.
+struct Joints {
+    of: BTreeMap<i64, Vec<(usize, ddc_geom::V3)>>,
+    size: BTreeMap<i64, f64>,
+}
+
+impl Joints {
+    fn of(m: &Model) -> Self {
+        let mut j = Joints { of: BTreeMap::new(), size: BTreeMap::new() };
+        for (i, n) in m.mep_network(None).unwrap().nodes.iter().enumerate() {
+            for (run, _) in &n.arms {
+                j.of.entry(*run).or_default().push((i, ddc_geom::v3(n.at.0, n.at.1, n.at.2)));
+            }
+        }
+        for id in m.mep_runs(None).unwrap() {
+            let (w, h) = m.mep_run(id).unwrap().section.envelope().wh();
+            j.size.insert(id, w.max(h));
+        }
+        j
+    }
+
+    /// The two runs share a joint, and the bodies meet within a fitting's length of it.
+    fn meet(&self, h: &ddc_model::ClashHit) -> bool {
+        let of = |id: i64| self.of.get(&id).map_or(&[][..], |v| &v[..]);
+        let size = |id: i64| self.size.get(&id).copied().unwrap_or(0.0);
+        let near = 0.15 + size(h.a.1).max(size(h.b.1));
+        let at = h.at();
+        let at = ddc_geom::v3(at[0], at[1], at[2]);
+        of(h.a.1).iter().any(|(i, q)| (*q - at).len() < near && of(h.b.1).iter().any(|(j, _)| i == j))
+    }
+}
+
+/// Drains that lie level: each piece of 0.5 m and more must fall.
+fn level_drains(m: &Model) -> Vec<String> {
+    let systems = m.mep_systems().unwrap();
+    let mut out = vec![];
+    for s in systems.iter().filter(|s| s.kind == SystemKind::Sanitary) {
+        for id in m.mep_runs(Some(s.id)).unwrap() {
+            for w in m.mep_run(id).unwrap().points.windows(2) {
+                let run = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+                if run >= 0.5 && (w[1].2 - w[0].2).abs() < 0.01 * run {
+                    out.push(format!("run {id} {:?} {:?}", w[0], w[1]));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Conduits of one network share a conduit and meet in tees. Two bodies that touch away from a
@@ -154,20 +211,9 @@ fn score_conduits(m: &Model, s: &mut Score) {
     s.cabled = fill.len();
     s.trays = fill.iter().filter(|f| f.domain.name() == "cable_tray").count();
     s.fullest = fill.iter().map(|f| f.fill).fold(0.0, f64::max);
-    let net = m.mep_network(None).unwrap();
-    let mut joints: BTreeMap<i64, Vec<(usize, ddc_geom::V3)>> = BTreeMap::new();
-    for (i, n) in net.nodes.iter().enumerate() {
-        for (run, _) in &n.arms {
-            joints.entry(*run).or_default().push((i, ddc_geom::v3(n.at.0, n.at.1, n.at.2)));
-        }
-    }
+    let joints = Joints::of(m);
     for h in m.clash_find(&p).unwrap() {
-        let of = |id: i64| joints.get(&id).cloned().unwrap_or_default();
-        let (a, b) = (of(h.a.1), of(h.b.1));
-        let at = h.at();
-        let at = ddc_geom::v3(at[0], at[1], at[2]);
-        let tee = a.iter().any(|(i, q)| (*q - at).len() < 0.15 && b.iter().any(|(j, _)| i == j));
-        if tee {
+        if joints.meet(&h) {
             s.conduit_tees += 1;
         } else {
             s.conduit_overlaps += 1;
@@ -229,11 +275,27 @@ fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
                 println!("MEP-BLOCKED {name} {:?}", ses.plan().map(|p| p.issues.iter().take(3).cloned().collect::<Vec<_>>()));
                 continue;
             }
+            if name == "layout_services" {
+                let t = Instant::now();
+                ses.set_checked(vec![]);
+                while !ses.wait_idle(ed, WAIT) {
+                    assert!(t.elapsed().as_secs() < 600, "the draft was not replayed: {}", ses.idle_report());
+                }
+                s.replay_s = t.elapsed().as_secs_f64();
+                assert_eq!(state_of(&ses), (1, None), "a replay computed the layout again");
+            }
             let t = Instant::now();
             apply_and_check(&mut ses, ed);
             s.apply_s += t.elapsed().as_secs_f64();
         }
     }
+}
+
+/// How often the drafted layout was computed, and its conflict.
+fn state_of(s: &ddc_app::ai::UiSession) -> (usize, Option<String>) {
+    let p = s.plan().expect("a plan");
+    let it = p.items.iter().find_map(|i| ddc_app::ai::services::layout_of(&i.op).map(|l| (l.times(), i.conflict.clone())));
+    it.expect("a layout in the plan")
 }
 
 fn comps(m: &Model, level: i64, family: &str) -> Vec<String> {
@@ -273,8 +335,8 @@ fn one_by_one(ed: &mut Editor, s: &mut Score, at: (f64, f64), sprinklers: bool) 
 
 fn line(name: &str, how: &str, s: &Score) -> String {
     format!(
-        "MEP-SERVICES {name} {how}: calls {} (refused {}), {} {:.1} s in the calls, {:.1} s to apply and check, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {}, conduit tees {} overlaps {}, cabled pieces {} ({} tray) fullest {:.0} %, rooms {:?}, fed {:?}\n  {}",
-        s.calls, s.refused, if cfg!(debug_assertions) { "debug" } else { "release" }, s.seconds, s.apply_s, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.conduit_tees, s.conduit_overlaps, s.cabled, s.trays, s.fullest * 100.0, s.rooms, s.fed,
+        "MEP-SERVICES {name} {how}: calls {} (refused {}), {} {:.1} s in the calls, {:.1} s to replay the draft, {:.1} s to apply and check, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {} (common joints {}), conduit tees {} overlaps {}, cabled pieces {} ({} tray) fullest {:.0} %, rooms {:?}, fed {:?}\n  {}",
+        s.calls, s.refused, if cfg!(debug_assertions) { "debug" } else { "release" }, s.seconds, s.replay_s, s.apply_s, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.joints, s.conduit_tees, s.conduit_overlaps, s.cabled, s.trays, s.fullest * 100.0, s.rooms, s.fed,
         s.first.join("\n  ")
     )
 }
@@ -294,6 +356,7 @@ fn after(name: &str) -> Score {
     assert_eq!(s.clash_services, 0, "{l}");
     assert_eq!(s.conduit_overlaps, 0, "{l}");
     assert!(s.cabled > 0 && s.fullest <= ddc_model::cable_fill_limit() + 1e-6, "{l}");
+    assert_eq!(level_drains(&ed.model), Vec::<String>::new(), "{l}");
     let told = named(&s.replies[0]);
     let silent: Vec<_> = s.loose_ports.difference(&told).collect();
     assert!(silent.is_empty(), "not named in the reply: {silent:?}\n{l}");
@@ -385,6 +448,55 @@ fn a_running_layout_counts_and_stops() {
     println!("MEP-CANCEL after {:.1} s", t.elapsed().as_secs_f64());
     assert!(t.elapsed().as_secs() < 30, "the stop took {:?}", t.elapsed());
     assert!(s.plan().is_none_or(|p| p.items.is_empty()), "a stopped layout left something in the draft");
+}
+
+/// A changed building makes the drafted layout out of date and computes nothing; the person asks
+/// for it again, sees it run, and may stop it.
+#[test]
+fn a_changed_building_dates_the_layout_until_it_is_asked_for_again() {
+    let mut ed = build("house_garage");
+    let (mut s, _) = draft(&mut ed, tool("layout_services", json!({"title": "S", "systems": ["water"]})));
+    assert_eq!(state_of(&s), (1, None));
+    let level = ed.model.level_list().unwrap()[0].0;
+    let wt = ed.model.sql().query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+    let mut x = 60.0;
+    let mut change = |ed: &mut Editor, s: &mut ddc_app::ai::UiSession, times: usize| {
+        x += 5.0;
+        ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: (x, 60.0),
+                b: (x, 64.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap();
+        let t = Instant::now();
+        while !state_of(s).1.is_some_and(|c| ddc_app::ai::services::is_out_of_date(&c)) {
+            s.wait_idle(ed, std::time::Duration::from_millis(200));
+            assert!(t.elapsed().as_secs() < 60, "not out of date: {:?}", state_of(s));
+        }
+        assert_eq!(state_of(s).0, times, "the change computed the layout");
+    };
+    let item = |s: &ddc_app::ai::UiSession| s.plan().unwrap().items[0].id;
+    change(&mut ed, &mut s, 1);
+    let id = item(&s);
+    s.lay_again(id);
+    assert!(s.wait_idle(&mut ed, WAIT), "{}", s.idle_report());
+    assert_eq!(state_of(&s), (2, None));
+    assert!(s.plan().unwrap().items[0].checked);
+    // stopped: still out of date, and the draft stays
+    change(&mut ed, &mut s, 2);
+    s.lay_again(id);
+    while s.tool_now().is_none() {
+        assert!(!s.wait_idle(&mut ed, std::time::Duration::from_millis(1)), "it ended before it was shown");
+    }
+    s.cancel_tool();
+    assert!(s.wait_idle(&mut ed, WAIT), "{}", s.idle_report());
+    let (times, why) = state_of(&s);
+    assert!(times == 2 && why.is_some_and(|c| ddc_app::ai::services::is_out_of_date(&c)));
 }
 
 /// The regional setting gates the layout as it gates every automatic service.

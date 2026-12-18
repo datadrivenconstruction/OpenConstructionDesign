@@ -10,6 +10,7 @@
  "ai.items.collapse": "Itago ang mga elemento",
  "ai.items.edit_family": "I-edit sa puwesto",
  "ai.items.edit_family.tip": "Buksan ang family na ito para baguhin bago ilagay; aalis ang item sa Apply",
+ "ai.items.layout_again": "Ilatag muli",
  "ai.items.apply": {
   "one": "I-apply ang # item",
   "other": "I-apply ang # item"

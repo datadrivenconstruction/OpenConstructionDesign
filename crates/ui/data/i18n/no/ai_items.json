@@ -10,6 +10,7 @@
  "ai.items.collapse": "Skjul elementer",
  "ai.items.edit_family": "Rediger på stedet",
  "ai.items.edit_family.tip": "Åpne familien for å endre den før den plasseres; punktet går ut av Bruk",
+ "ai.items.layout_again": "Plasser på nytt",
  "ai.items.apply": {
   "one": "Bruk # punkt",
   "other": "Bruk # punkter"

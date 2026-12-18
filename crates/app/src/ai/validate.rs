@@ -707,6 +707,9 @@ pub fn plan_issues_with(
 /// A missing family is said in the person's language and names what the library has instead;
 /// any other conflict keeps the program's own words.
 pub fn conflict_words(c: &str) -> (&'static str, Vec<String>) {
+    if super::services::is_out_of_date(c) {
+        return ("ai.issue.layout_old", vec![]);
+    }
     let Some(rest) = c.strip_prefix("no family ") else {
         return ("ai.issue.conflict", vec![c.to_string()]);
     };

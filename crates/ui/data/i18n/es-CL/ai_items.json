@@ -10,6 +10,7 @@
  "ai.items.collapse": "Ocultar elementos",
  "ai.items.edit_family": "Editar in situ",
  "ai.items.edit_family.tip": "Abre esta familia para cambiarla antes de colocarla; el elemento sale de Aplicar",
+ "ai.items.layout_again": "Trazar de nuevo",
  "ai.items.apply": {
   "one": "Aplicar # elemento",
   "other": "Aplicar # elementos"
