@@ -1483,9 +1483,10 @@ fn services_and_the_site_stand_back_on_the_plans() {
     let back: Vec<usize> = (0..c.drawing.marks.len()).filter(|&k| grey(&c.drawing.marks[k].1)).collect();
     assert!(!back.is_empty(), "no background lines on the plan");
     let cut = c.drawing.marks.iter().position(|(_, m)| matches!(m, super::Mark::Line { layer: super::CUT, .. })).unwrap();
+    let thin = super::pen_weights(None, &m.sheet(plan).unwrap().standard, 100.0).unwrap().thin;
     for k in back {
         let super::Mark::Line { weight, .. } = &c.drawing.marks[k].1 else { unreachable!() };
-        assert!(*weight <= 0.18 + 1e-9 && k < cut, "line {k} of weight {weight}, the first wall is {cut}");
+        assert!(*weight <= thin + 1e-9 && k < cut, "line {k} of weight {weight}, the first wall is {cut}");
     }
 }
 
