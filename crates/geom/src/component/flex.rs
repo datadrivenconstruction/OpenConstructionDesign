@@ -4,6 +4,7 @@
 //! names its cause (formula, constraint conflict, dimension or angle changed sign, geometry).
 //! Trial values override type and instance values (like nested-component bindings).
 
+use super::build::Cut;
 use super::ext::Cons;
 use super::rig::RigReport;
 use super::{Built, Family, FamilyError, Lod, Resolved, Value};
@@ -91,7 +92,13 @@ fn flipped(base: f64, v: f64) -> bool {
 /// A single trial: type values `base` overridden by `trial`.
 pub fn try_values(f: &Family, base: &[(String, Value)], trial: &[(String, Value)]) -> Outcome {
     let reference = f.resolve(base, &[]).ok().map(|r| driven(f, &r));
-    try_against(f, base, trial, reference.as_deref())
+    try_against(f, base, trial, reference.as_deref(), Cut::Measure)
+}
+
+/// `try_values` for checks that ask only whether it builds (`Family::build_check`).
+pub(super) fn try_check(f: &Family, base: &[(String, Value)], trial: &[(String, Value)]) -> Outcome {
+    let reference = f.resolve(base, &[]).ok().map(|r| driven(f, &r));
+    try_against(f, base, trial, reference.as_deref(), Cut::Check)
 }
 
 fn try_against(
@@ -99,6 +106,7 @@ fn try_against(
     base: &[(String, Value)],
     trial: &[(String, Value)],
     reference: Option<&[(usize, String, f64)]>,
+    cut: Cut,
 ) -> Outcome {
     let values = merged(base, trial);
     let mut out = Outcome {
@@ -133,7 +141,7 @@ fn try_against(
             return out;
         }
     }
-    match f.build(&r, Lod::Medium) {
+    match f.build_in(&r, Lod::Medium, None, cut) {
         Ok(b) => out.built = Some(b),
         Err(e) => out.failure = Some(Failure::Geometry(e)),
     }
@@ -146,7 +154,7 @@ pub fn flex(f: &Family, base: &[(String, Value)], trials: &[Vec<(String, Value)>
     let reference = f.resolve(base, &[]).ok().map(|r| driven(f, &r));
     trials
         .iter()
-        .map(|t| try_against(f, base, t, reference.as_deref()))
+        .map(|t| try_against(f, base, t, reference.as_deref(), Cut::Measure))
         .collect()
 }
 
@@ -165,7 +173,7 @@ pub fn sweep(
         .map(|k| {
             let v = from + (to - from) * k as f64 / n as f64;
             let t = [(param.to_string(), Value::Num(v))];
-            (v, try_against(f, base, &t, reference.as_deref()))
+            (v, try_against(f, base, &t, reference.as_deref(), Cut::Measure))
         })
         .collect()
 }

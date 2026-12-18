@@ -416,7 +416,7 @@ fn pipeline(run: &mut Run, text: &str) {
             }
         };
         let cards = super::plant_of(&f, &r).is_some_and(|s| super::plant::has_cards(&s, super::Lod::Medium));
-        match f.build(&r, super::Lod::Medium) {
+        match f.build_check(&r, super::Lod::Medium) {
             Ok(b) => built.push((name.clone(), b, cards)),
             Err(e) => {
                 let mut fd = run.from_error(&e, "type_fails", &tline);
@@ -449,7 +449,7 @@ fn pipeline(run: &mut Run, text: &str) {
                 _ => continue,
             };
             for t in trials {
-                let o = flex::try_values(&f, &flex_base, &[(p.name.clone(), Value::Num(t))]);
+                let o = flex::try_check(&f, &flex_base, &[(p.name.clone(), Value::Num(t))]);
                 let Some(fail) = &o.failure else { continue };
                 if matches!(fail, Failure::Resolve(FamilyError::Param { msg, .. }) if msg.starts_with(OUT_OF_RANGE)) {
                     continue;

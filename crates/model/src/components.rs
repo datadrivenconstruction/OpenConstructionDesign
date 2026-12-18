@@ -364,7 +364,7 @@ fn coarser(
     let mut out: Vec<_> = levels
         .iter()
         .filter_map(|(l, e)| {
-            let b = f.build(r, *l).ok()?;
+            let b = f.build_shown(r, *l).ok()?;
             let mats = b.parts.iter().map(|p| p.material.clone()).collect();
             Some((Arc::new(b.mesh), mats, e * crown.max(1.0)))
         })
@@ -957,7 +957,7 @@ fn check(db: &Connection, cache: &mut Cache, s: &CompSpec) -> Result<(i64, Strin
     }
     let iv = f.assignments_text(&s.values);
     let r = f.resolve(&tv, &s.values).map_err(fam_err)?;
-    f.build(&r, Lod::Medium).map_err(fam_err)?;
+    f.build_check(&r, Lod::Medium).map_err(fam_err)?;
     Ok((level, iv))
 }
 
@@ -1036,7 +1036,7 @@ impl Model {
         }
         for t in &f.types {
             let r = f.resolve(&t.values, &[]).map_err(|e| def_err(def, e))?;
-            f.build(&r, Lod::Medium).map_err(|e| def_err(def, e))?;
+            f.build_check(&r, Lod::Medium).map_err(|e| def_err(def, e))?;
         }
         self.op("comp_family_add", |db| {
             let id = family_into(db, def)?;
@@ -1138,7 +1138,7 @@ impl Model {
             return invalid(format!("component type '{name}' exists or is empty"));
         }
         let r = f.resolve(values, &[]).map_err(fam_err)?;
-        f.build(&r, Lod::Medium).map_err(fam_err)?;
+        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
         let vals = f.assignments_text(values);
         self.op("comp_type_add", |db| {
             db.execute(
@@ -1172,7 +1172,7 @@ impl Model {
                 params![ctype, vals],
             )?;
             let r = f.resolve(values, &[]).map_err(fam_err)?;
-            f.build(&r, Lod::Medium).map_err(fam_err)?;
+            f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             check_instances(db, &format!("ctype={ctype}"))?;
             Ok(((), ctype, inv))
         })
@@ -1192,7 +1192,7 @@ impl Model {
                 return invalid("empty component type name");
             }
             let r = f.resolve(values, &[]).map_err(fam_err)?;
-            f.build(&r, Lod::Medium).map_err(fam_err)?;
+            f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             rows.push((name.trim().to_string(), f.assignments_text(values)));
         }
         self.op("comp_type_edit", |db| {
@@ -1837,7 +1837,7 @@ pub(crate) fn check_types(db: &Connection, family: i64) -> Result<(), Error> {
     for id in ids {
         let (f, tv) = cache.ctype(db, id)?;
         let r = f.resolve(&tv, &[]).map_err(fam_err)?;
-        f.build(&r, Lod::Medium).map_err(fam_err)?;
+        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
     }
     Ok(())
 }
@@ -1931,7 +1931,7 @@ pub(crate) fn check_instances(db: &Connection, filter: &str) -> Result<(), Error
         let (f, tv) = cache.ctype(db, ctype)?;
         let iv = f.assignments(&vals).map_err(fam_err)?;
         let r = f.resolve(&tv, &iv).map_err(fam_err)?;
-        f.build(&r, Lod::Medium).map_err(fam_err)?;
+        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
     }
     Ok(())
 }
