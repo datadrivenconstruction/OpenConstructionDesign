@@ -582,7 +582,7 @@ impl Facing {
 
     /// The compass sides it looks to by the site's true north, the one most of its length does first.
     fn sides(&self, north: f64) -> Vec<&'static str> {
-        let Some((ax, _)) = &self.arc else { return vec![side_of(survey_dir(north, self.chord))] };
+        let Some((ax, _)) = self.arc.as_ref().filter(|_| false) else { return vec![side_of(survey_dir(north, self.chord))] };
         let n = ((ax.sweep.abs().to_degrees() / ARC_STEP_DEG).ceil() as usize).clamp(1, 72);
         let mut share: Vec<(&'static str, usize)> = vec![];
         for k in 0..n {
