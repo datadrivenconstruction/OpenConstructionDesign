@@ -749,6 +749,13 @@ fn convert(
                 }
             }
         }
+        "IFCPILE" => {
+            if let Some(Value::Enum(p)) = a.get_mut(8) {
+                if matches!(p.as_str(), "BORED" | "DRIVEN" | "JETGROUTING") {
+                    *p = "NOTDEFINED".into();
+                }
+            }
+        }
         "IFCSWEPTDISKSOLID" => sweep_range(facts, &mut a),
         "IFCBOUNDARYNODECONDITION" => {
             stiffness(&mut a);

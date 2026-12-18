@@ -1,0 +1,13 @@
+# The hall frame of the structure tools, applied: whole model, then from below the ground.
+size 1600x1000
+ai-demo scene:hall
+ai-apply
+quiet
+run view.3d
+wait 2
+cam -16,-22,15 18,10,3
+frames 30
+shot hall.png
+cam -16,-22,-9 18,10,3
+frames 20
+shot hall_below.png

@@ -2989,6 +2989,46 @@ fn member_class_follows_class_and_axis() {
     }
 }
 
+/// A cap on piles goes out as IfcFooting PILE_CAP and IfcPile, and comes back as footings.
+#[test]
+fn piles_and_their_cap_come_back_from_ifc() {
+    use ddc_model::{FootingSpec, FootingStep};
+    let mut src = Model::open(":memory:").unwrap();
+    let lv = src.add_level("L1", 0.0).unwrap();
+    let spec = |at: (f64, f64), round: bool, w: f64, h: f64, top_offset: f64| FootingSpec {
+        level: lv,
+        column: None,
+        at,
+        rotation: 0.0,
+        round,
+        steps: vec![FootingStep { w, l: w, h }],
+        top_offset,
+        material: "Concrete".into(),
+    };
+    src.add_footings(&[
+        spec((0.0, 0.0), false, 2.0, 0.7, -0.3),
+        spec((-0.6, 0.0), true, 0.4, 12.0, -1.0),
+        spec((0.6, 0.0), true, 0.4, 12.0, -1.0),
+        spec((9.0, 0.0), false, 1.5, 0.5, -0.3),
+    ])
+    .unwrap();
+    let text = crate::ifc::export_ifc(&src).unwrap();
+    let n = |t: &str| text.matches(t).count();
+    assert_eq!((n("=IFCPILE("), n("=IFCFOOTING("), n(".PILE_CAP."), n(".PAD_FOOTING.")), (2, 2, 1, 1));
+    let mut dst = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut dst, text.as_bytes()).unwrap();
+    assert_eq!((rep.footings, rep.meshes), (4, 0), "{:?}", rep.as_mesh);
+    let shafts: Vec<(f64, f64)> = {
+        let mut st = dst.sql().prepare("SELECT id FROM iso_footing ORDER BY x").unwrap();
+        let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().flatten().collect();
+        ids.into_iter().map(|i| dst.footing(i).unwrap()).filter(|f| f.round).map(|f| (f.steps[0].w, f.steps[0].h)).collect()
+    };
+    assert_eq!(shafts.len(), 2);
+    assert!(shafts.iter().all(|s| (s.0 - 0.4).abs() < 1e-6 && (s.1 - 12.0).abs() < 1e-6), "{shafts:?}");
+    let again = crate::ifc::export_ifc(&dst).unwrap();
+    assert_eq!(again.matches("=IFCPILE(").count(), 2);
+}
+
 #[test]
 fn classes_without_a_native_category_are_counted_per_class() {
     let mut b = B::new();
