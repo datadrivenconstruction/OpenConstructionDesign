@@ -166,8 +166,10 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             .into_iter()
             .filter(|pt| own.is_none() || ctx.layer_id_at(*pt) == own)
             .collect();
+        dlog(format!("deepest {label:?} r0 {r0:?} clip {clip:?} own {own:?} at {at:?} scrolls {:?} bars {:?}", p.scrolls, p.scroll_bars));
         let Some(first) = at.or_else(|| ancestors.first().copied()) else {
             let cover = ctx.layer_id_at(clip.center());
+            dlog(format!("  no wheel point: cover {cover:?} clip {clip:?} own {own:?}"));
             if cover.is_none() {
                 // nothing is drawn there and no viewport above can bring it in: cut off
                 out.insert(format!("{label:?} {r0:?} cannot be scrolled into view inside {clip:?}"));
@@ -185,8 +187,12 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         let mut targets = vec![first];
         targets.extend(ancestors.iter().copied().filter(|pt| *pt != first));
         'reach: for (n, at) in targets.into_iter().enumerate() {
-            for _ in 0..200 {
+            for k in 0..200 {
                 p = step(&mut app, &ctx, &mut th, screen, wheel(at));
+                if k < 3 || k == 199 {
+                    let cur = p.controls.iter().find(|c| c.id == cid).map(|c| (c.rect, c.clipped_out));
+                    dlog(format!("  target {n} at {at:?} step {k}: control {cur:?} layer_at {:?} ancestors {ancestors:?}", ctx.layer_id_at(at)));
+                }
                 // the first target is the control's own viewport; an ancestor moves that
                 // viewport, so the control is judged by the viewports as they stand now
                 let ok = if n == 0 && ancestors.first() != Some(&first) {
@@ -336,42 +342,33 @@ fn qa_layout_ru_1920() {
     sweep(Lang::Ru, (1920.0, 1080.0));
 }
 
+static DIAG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+static DIAG_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn dlog(msg: String) {
+    if DIAG_ON.load(std::sync::atomic::Ordering::Relaxed) {
+        DIAG.lock().unwrap().push(msg);
+    }
+}
+
 #[test]
 fn diag_scroll_206() {
     on_big_stack(|| {
-        use std::fmt::Write as _;
-        let mut out = String::new();
+        DIAG_ON.store(true, std::sync::atomic::Ordering::Relaxed);
+        isolate();
         let cases = [
-            (Lang::En, (1280.0f32, 720.0f32), "view.schedule", "Add field"),
-            (Lang::En, (1280.0, 720.0), "ui.start", "OpenConstruction"),
-            (Lang::Ru, (1920.0, 1080.0), "mgr.library", "Лабораторный"),
+            (Lang::En, (1280.0f32, 720.0f32), "view.schedule"),
+            (Lang::En, (1280.0, 720.0), "ui.start"),
+            (Lang::En, (1280.0, 720.0), "mgr.library"),
         ];
-        for (lang, screen, id, part) in cases {
-            isolate();
-            let mut app: EditorApp = app_in(lang);
-            let (ctx, mut th) = driven_ctx();
-            let mut p = step(&mut app, &ctx, &mut th, screen, vec![]);
-            app.run(id);
-            for _ in 0..5 {
-                p = step(&mut app, &ctx, &mut th, screen, vec![]);
-            }
-            let _ = writeln!(out, "== {id} {part}: scrolls {:?} bars {:?} hscrolls {:?}", p.scrolls, p.scroll_bars, p.hscrolls);
-            let Some(i) = p.controls.iter().position(|c| c.label.contains(part)) else {
-                let _ = writeln!(out, "no control; labels {:?}", p.controls.iter().map(|c| c.label.clone()).collect::<Vec<_>>());
-                continue;
-            };
-            let c = p.controls[i].clone();
-            let clip = viewport_clip(&p, c.rect);
-            let _ = writeln!(out, "control {:?} rect {:?} clipped_out {} layer {:?} clip {:?}", c.label, c.rect, c.clipped_out, p.ctl_layer.get(i), clip);
-            let at = clip.map_or(c.rect.center(), |k| k.center());
-            let _ = writeln!(out, "layer_at {:?} -> {:?}", at, ctx.layer_id_at(at));
-            for k in 0..4 {
-                p = step(&mut app, &ctx, &mut th, screen, wheel(at));
-                let r = p.controls.iter().find(|x| x.id == c.id).map(|x| (x.rect, x.clipped_out));
-                let _ = writeln!(out, "wheel {k}: {r:?}");
-            }
+        let mut res = vec![];
+        for (lang, screen, id) in cases {
+            dlog(format!("=== {id} {lang:?} {screen:?}"));
+            let r = problems(lang, screen, Some(id));
+            res.push(format!("{id}: {r:?}"));
         }
-        panic!("DIAG206\n{out}");
+        let log = DIAG.lock().unwrap().join("\n");
+        panic!("DIAG206\n{log}\n{}", res.join("\n"));
     });
 }
 
