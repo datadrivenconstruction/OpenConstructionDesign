@@ -60,6 +60,7 @@
  "geom.words": "výška,šířka,délka,hloubka,tloušťka,odsazení,kóta,poloměr,průměr,obvod,plocha,objem,sklon,úhel,parapet,převis",
  "geom.stair_shape": "Tvar",
  "geom.stair_turn": "Otočení",
+ "geom.spiral_post": "Středový sloupek",
  "geom.shape.straight": "Přímý",
  "geom.shape.l": "Tvar L",
  "geom.shape.u": "Tvar U",

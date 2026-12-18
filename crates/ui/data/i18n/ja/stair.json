@@ -11,6 +11,10 @@
  "stair.broken": "この階段は、そのレベルに適合していません",
  "railing.host_stair": "階段 #{id} にホスト",
  "railing.host_path": "スケッチ手すり",
+ "railing.host_ramp": "スロープ #{id} にホスト",
+ "railing.host_floor": "床 #{id} にホスト",
+ "railing.follows_host": "ホストに追従します。経路を変えるにはホストを編集してください",
+ "railing.select_host": "ホストを選択",
  "railing.length": "長さ",
  "stair.deleted_with": "ホストされている手すり {n} 件とともに"
 }

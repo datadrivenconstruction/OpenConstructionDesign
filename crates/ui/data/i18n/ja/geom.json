@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang",
  "geom.stair_shape": "形状",
  "geom.stair_turn": "回り",
+ "geom.spiral_post": "中心柱",
  "geom.shape.straight": "直線",
  "geom.shape.l": "L 字形",
  "geom.shape.u": "U 字形",

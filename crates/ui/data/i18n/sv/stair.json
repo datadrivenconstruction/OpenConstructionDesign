@@ -11,6 +11,10 @@
  "stair.broken": "Denna trappa passar inte sina våningar",
  "railing.host_stair": "Värd: trappa #{id}",
  "railing.host_path": "Skissat räcke",
+ "railing.host_ramp": "Värd: lutningsbana #{id}",
+ "railing.host_floor": "Värd: golv #{id}",
+ "railing.follows_host": "Följer sin värd: redigera värden för att ändra sträckningen",
+ "railing.select_host": "Välj värd",
  "railing.length": "Längd",
  "stair.deleted_with": "med {n} värdade räcken"
 }

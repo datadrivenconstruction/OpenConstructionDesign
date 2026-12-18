@@ -11,6 +11,10 @@
  "stair.broken": "এই সিঁড়ি এর লেভেলের সাথে মেলে না",
  "railing.host_stair": "সিঁড়ি #{id}-এর উপর",
  "railing.host_path": "স্কেচ রেলিং",
+ "railing.host_ramp": "র‍্যাম্প #{id}-এর উপর",
+ "railing.host_floor": "মেঝে #{id}-এর উপর",
+ "railing.follows_host": "আশ্রয় উপাদান অনুসরণ করে: পথ বদলাতে সেটি সম্পাদনা করুন",
+ "railing.select_host": "আশ্রয় উপাদান নির্বাচন",
  "railing.length": "দৈর্ঘ্য",
  "stair.deleted_with": "{n}টি সংযুক্ত রেলিংসহ"
 }

@@ -11,6 +11,10 @@
  "stair.broken": "See trepp ei sobi oma tasemetega",
  "railing.host_stair": "Kinnitatud trepile #{id}",
  "railing.host_path": "Joonistatud piire",
+ "railing.host_ramp": "Kinnitatud kaldteele #{id}",
+ "railing.host_floor": "Kinnitatud põrandale #{id}",
+ "railing.follows_host": "Järgib alust: joone muutmiseks muuda alust",
+ "railing.select_host": "Vali alus",
  "railing.length": "Pikkus",
  "stair.deleted_with": "koos {n} kinnitatud piirdega"
 }

@@ -437,8 +437,8 @@ fn run(
                     }
                     Cat::Railing if !copy => {
                         let p = m.railing_path(id)?;
-                        // a stair's railing follows it
-                        if !p.is_empty() {
+                        // a hosted railing follows its host
+                        if !p.is_empty() && m.railing_follows(id)?.is_none() {
                             let p: Vec<_> =
                                 p.iter().map(|q| (q.0 + dx, q.1 + dy, q.2 + dz)).collect();
                             m.set_railing_path(id, &p)?;
@@ -592,7 +592,7 @@ fn run(
                     }
                     Cat::Railing if !copy => {
                         let p = m.railing_path(id)?;
-                        if !p.is_empty() {
+                        if !p.is_empty() && m.railing_follows(id)?.is_none() {
                             let p: Vec<_> = p
                                 .iter()
                                 .map(|q| {

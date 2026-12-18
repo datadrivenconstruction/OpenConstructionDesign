@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The railing editor's reads: the guard checks the context bar shows live, and the stairs a
+//! The railing editor's reads: the guard checks the context bar shows live, and the hosts a
 //! selection of railings follows. Values are written through the element API like any other.
 
 use super::stair::Check;
-use ddc_model::{Error, Model, RailingHost};
+use ddc_model::{Error, Model};
 
 /// Lowest guard height and widest clear gap between balusters (m): the common residential
 /// limits (a 110 mm sphere must not pass), not one country's code.
@@ -28,14 +28,14 @@ pub fn checks(m: &Model, ids: &[i64]) -> Result<Vec<Check>, Error> {
     ])
 }
 
-/// The stairs (each once) when every railing of `ids` follows a stair; none otherwise.
-pub fn host_stairs(m: &Model, ids: &[i64]) -> Vec<i64> {
-    let mut out: Vec<i64> = vec![];
+/// The hosts (each once, as table and id) when every railing of `ids` follows one; none otherwise.
+pub fn hosts(m: &Model, ids: &[i64]) -> Vec<(&'static str, i64)> {
+    let mut out = vec![];
     for &id in ids {
-        match m.railing(id).map(|s| s.host) {
-            Ok(RailingHost::Stair { stair, .. }) => {
-                if !out.contains(&stair) {
-                    out.push(stair);
+        match m.railing_follows(id) {
+            Ok(Some(h)) => {
+                if !out.contains(&h) {
+                    out.push(h);
                 }
             }
             _ => return vec![],

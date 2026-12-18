@@ -60,6 +60,7 @@
  "geom.words": "visina,širina,duljina,dubina,debljina,pomak,kota,polumjer,promjer,opseg,površina,volumen,nagib,kut,prag,istak",
  "geom.stair_shape": "Oblik",
  "geom.stair_turn": "Okret",
+ "geom.spiral_post": "Središnji stup",
  "geom.shape.straight": "Ravno",
  "geom.shape.l": "L-oblik",
  "geom.shape.u": "U-oblik",

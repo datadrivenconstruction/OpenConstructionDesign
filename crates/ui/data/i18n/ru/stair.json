@@ -11,6 +11,10 @@
  "stair.broken": "Лестница не помещается между уровнями",
  "railing.host_stair": "На лестнице #{id}",
  "railing.host_path": "Ограждение по эскизу",
+ "railing.host_ramp": "На пандусе #{id}",
+ "railing.host_floor": "На перекрытии #{id}",
+ "railing.follows_host": "Следует за основой: чтобы изменить путь, измените основу",
+ "railing.select_host": "Выбрать основу",
  "railing.length": "Длина",
  "stair.deleted_with": "вместе с ограждениями: {n}"
 }

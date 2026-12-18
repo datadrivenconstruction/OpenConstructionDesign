@@ -60,6 +60,7 @@
  "geom.words": "yükseklik,genişlik,uzunluk,derinlik,kalınlık,ofset,kot,yarıçap,çap,çevre,alan,hacim,eğim,açı,denizlik,taşma",
  "geom.stair_shape": "Biçim",
  "geom.stair_turn": "Dönüş",
+ "geom.spiral_post": "Orta direk",
  "geom.shape.straight": "Düz",
  "geom.shape.l": "L biçimli",
  "geom.shape.u": "U biçimli",

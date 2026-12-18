@@ -333,8 +333,11 @@ pub(super) fn railings(
                 f.push(("HostStair", ftext(guid.trim_matches('\''))));
                 f.push(("Side", ftext(&side.to_string())));
             }
-            RailingHost::Path(p) => {
-                let pts: Vec<String> = p
+            // the format has no railing host: the path as it stands now
+            RailingHost::Path(_) | RailingHost::Edge(_) => {
+                let pts: Vec<String> = model
+                    .railing_path(id)
+                    .map_err(|e| e.to_string())?
                     .iter()
                     .map(|q| format!("{},{},{}", num(q.0), num(q.1), num(q.2)))
                     .collect();
