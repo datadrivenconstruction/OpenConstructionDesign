@@ -165,5 +165,8 @@
  "fam.type.genset": "Genset",
  "fam.type.string": "Tali",
  "fam.type.core": "inti",
- "fam.type.span": "bentang"
+ "fam.type.span": "bentang",
+ "fam.name.heat_generator": "Pembangkit panas",
+ "fam.name.cooling_cassette": "Kaset pendingin",
+ "fam.name.water_entry": "Masukan air"
 }

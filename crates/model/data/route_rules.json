@@ -1,6 +1,8 @@
 {
   "water_velocity_m_s": 1.2,
   "air_velocity_m_s": 5.0,
+  "fire_velocity_m_s": 4.0,
+  "stray": 1.5,
   "max_states": 300000,
   "riser_join_m": 0.5,
   "conduit_mm": [[2, 20], [4, 25], [8, 32], [16, 40], [0, 50]],

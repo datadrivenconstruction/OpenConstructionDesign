@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Otevřít ukázkový projekt",
  "api.cmd.list_versions": "Vypsat uložené verze projektu",
  "api.cmd.compare_versions": "Porovnat dvě uložené verze",
- "api.cmd.restore_version": "Požádat o obnovení uložené verze"
+ "api.cmd.restore_version": "Požádat o obnovení uložené verze",
+ "api.cmd.layout_services": "Navrhnout rozvody celé budovy"
 }

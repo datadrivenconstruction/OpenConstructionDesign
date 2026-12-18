@@ -37,6 +37,10 @@ struct RouteTable {
     /// Design velocity of water, m/s (the check's limit is 1.5).
     water_velocity_m_s: f64,
     air_velocity_m_s: f64,
+    /// Design velocity of sprinkler pipes, m/s.
+    fire_velocity_m_s: f64,
+    /// Factor on level metres outside the corridors in a building-wide layout.
+    stray: f64,
     max_states: usize,
     /// A riser of the same system this near in plan is the same column, m (one per shaft).
     riser_join_m: f64,
@@ -84,6 +88,25 @@ pub enum RouteFrom {
     Run(i64),
 }
 
+/// What a storey's network knows of the whole building it belongs to.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LayoutPart {
+    /// Absolute z of the main's axis.
+    pub layer: f64,
+    /// Other heights a run may cross other services at.
+    pub hops: Vec<f64>,
+    /// Absolute z of the underside of the structure above the storey.
+    pub ceiling: f64,
+    /// Plan outlines the mains keep to where they can: corridors.
+    pub corridors: Vec<Vec<(f64, f64)>>,
+    /// What the riser carries past this storey: (summed flow, largest single flow, devices).
+    pub riser: (f64, f64, usize),
+    /// Nothing of the system is served below: the riser starts just under the mains.
+    pub lowest: bool,
+    /// Sprinklers: heads taken to open together; more of them do not add to the flow.
+    pub heads: Option<usize>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct NetReq {
     /// System name: an existing system of that name is extended.
@@ -110,6 +133,8 @@ pub struct NetReq {
     /// Ceiling plenum (top of the suspended ceiling, underside of beams/slab), absolute z, m:
     /// horizontal runs stay inside it, terminals below are reached by drops.
     pub plenum: Option<(f64, f64)>,
+    /// A part of a building-wide layout: where it runs and what passes through its riser.
+    pub part: Option<LayoutPart>,
     /// Pipe insulation of the project country; set by the planner.
     pub(crate) pipe_ins: Option<&'static StdRule>,
     /// Level drain turns are two 45 degree bends; set by the planner.
@@ -132,6 +157,7 @@ impl NetReq {
             v_max: 8.0,
             insulation: 0.0,
             plenum: None,
+            part: None,
             pipe_ins: None,
             easy_turns: false,
         }
@@ -488,9 +514,34 @@ pub(super) fn ease_turns(
     *pts = out;
 }
 
+/// Design velocity, m/s, and flow, l/s, of a pressure pipe carrying `l`.
+fn pipe_load(req: &NetReq, l: &Load) -> (f64, f64) {
+    let t = route_table();
+    match req.part.as_ref().and_then(|p| p.heads) {
+        Some(n) => (t.fire_velocity_m_s, l.flow.min(n as f64 * l.peak)),
+        None => (t.water_velocity_m_s, l.flow),
+    }
+}
+
+/// The section of the riser of a request: in a building-wide layout round, for the flow that
+/// passes it on the way to other storeys; else the trunk's.
+fn riser_size(
+    req: &NetReq,
+    trunk: (Section, Option<PipeMaterial>, Option<u32>),
+) -> Result<(Section, Option<PipeMaterial>, Option<u32>), Error> {
+    let Some(p) = &req.part else { return Ok(trunk) };
+    let mut q = req.clone();
+    q.rect = false;
+    q.size = None;
+    size_for(&q, Load { flow: p.riser.0, peak: p.riser.1, port: 0.0, count: p.riser.2 })
+}
+
 /// The section of a piece carrying `l`.
 fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Option<u32>), Error> {
     let domain = domain_of(req.kind);
+    // the plant hangs on the same tree as what it serves: no pipe carries more than the system
+    let cap = req.part.as_ref().map(|p| p.riser.0).filter(|q| *q > 0.0).unwrap_or(f64::INFINITY);
+    let l = Load { flow: l.flow.min(cap), ..l };
     match domain {
         Domain::Pipe => {
             let m = material_of(req.kind);
@@ -505,7 +556,8 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                         let q = (DRAIN_K * l.flow.sqrt()).max(l.peak);
                         drain_capacity(d, req.slope.max(0.5)) >= q
                     } else {
-                        std::f64::consts::PI * d * d / 4.0 * route_table().water_velocity_m_s * 1000.0 >= l.flow
+                        let (v, q) = pipe_load(req, &l);
+                        std::f64::consts::PI * d * d / 4.0 * v * 1000.0 >= q
                     };
                     ok && x.dn as f64 >= min_dn
                 }
@@ -995,7 +1047,7 @@ impl Model {
             if let RouteFrom::Riser { x, y } = &req.from {
                 if let Ok((_, loads)) = self.terminals(&site, req) {
                     let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
-                    if let Ok(trunk) = size_for(req, total) {
+                    if let Ok(trunk) = size_for(req, total).and_then(|t| riser_size(req, t)) {
                         site.reserved.push((req.name.clone(), req.level, v2(*x, *y), half(&trunk.0)));
                     }
                 }
@@ -1009,6 +1061,124 @@ impl Model {
         }
         finish(&site, &mut out);
         Ok(out)
+    }
+
+    /// Networks of a building-wide layout, in order: each keeps clear of the ones before it, and
+    /// one that cannot be planned is left out with its reason instead of ending the rest.
+    /// `keep`: risers of other systems still to come (system, level, plan point, half size).
+    #[allow(clippy::type_complexity)]
+    pub fn mep_plan_layout(
+        &self,
+        reqs: &[NetReq],
+        keep: &[(String, i64, (f64, f64), f64)],
+    ) -> Result<(MepBuild, Vec<Result<RouteMetrics, Error>>), Error> {
+        let mut site = self.read_site()?;
+        let reqs = self.by_country(&site, reqs)?;
+        site.reserved.extend(keep.iter().map(|k| (k.0.clone(), k.1, v2(k.2 .0, k.2 .1), k.3)));
+        let mut out = Planned::default();
+        let mut notes = vec![];
+        for req in &reqs {
+            if ddc_geom::cancel::requested() {
+                return Err(Error::Cancelled);
+            }
+            let planned = self
+                .plan_one(&mut site, req);
+            notes.push(match planned {
+                Ok((b, m)) => {
+                    out.build.append(b);
+                    Ok(m)
+                }
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => Err(e),
+            });
+        }
+        finish(&site, &mut out);
+        Ok((out.build, notes))
+    }
+
+    /// Absolute z of the underside of the structure above a level: the lowest slab of the storey
+    /// above, else just under the tops of the level's walls.
+    pub fn mep_underside(&self, level: i64) -> Result<f64, Error> {
+        let (z, up) = self.storey_band(level)?;
+        let next = self.level_list()?.into_iter().find(|l| (l.2 - up).abs() < 1e-6).map(|l| l.0);
+        if let Some(next) = next {
+            let site = self.read_site()?;
+            let low = site.slabs.iter().filter(|s| s.level == next && s.z0 > z + 1.8).map(|s| s.z0);
+            return Ok(low.reduce(f64::min).unwrap_or(up - 0.25));
+        }
+        let top: Option<f64> =
+            self.db.query_row("SELECT max(height) FROM wall WHERE level=?1", [level], |r| r.get(0))?;
+        Ok(z + top.filter(|h| *h > 1.8).unwrap_or(up - z) - 0.25)
+    }
+
+    /// Plan points for a bank of risers, one per half size of `half`: side by side along the
+    /// edges of the first zone that takes them all, clear of walls, columns, openings, stairs,
+    /// equipment and `avoid` (plan boxes) over the heights `z`, and inside a room of each of
+    /// `storeys` (room outlines). None: no zone has the room.
+    #[allow(clippy::type_complexity)]
+    pub fn mep_riser_bank(
+        &self,
+        half: &[f64],
+        z: (f64, f64),
+        zones: &[Vec<(f64, f64)>],
+        avoid: &[((f64, f64), (f64, f64))],
+        storeys: &[Vec<Vec<(f64, f64)>>],
+    ) -> Result<Option<(usize, Vec<(f64, f64)>)>, Error> {
+        let site = self.read_site()?;
+        let storeys: Vec<Vec<Vec<V2>>> = storeys
+            .iter()
+            .map(|s| s.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect())
+            .collect();
+        let bodies: Vec<&Obstacle> = site.bodies.iter().map(|b| &b.1).chain(&site.obstacles).collect();
+        let free = |p: V2, r: f64| {
+            let gap = |o: &Obstacle| match o.pass {
+                Pass::Wall => Some(r + GAP),
+                // a door swings and is passed through: its leaf stays free
+                Pass::Block => Some(r + 0.3),
+                Pass::Slab => None,
+            };
+            bodies.iter().filter(|o| z.1 > o.z0 && z.0 < o.z1).all(|o| {
+                gap(o).is_none_or(|g| route3d::seg_ring_dist(&o.ring, p, p) >= g && !inside(&o.ring, p))
+            }) && avoid.iter().all(|(lo, hi)| {
+                p.x + r < lo.0 || p.x - r > hi.0 || p.y + r < lo.1 || p.y - r > hi.1
+            }) && storeys.iter().all(|s| s.iter().any(|ring| inside(ring, p)))
+        };
+        const STEP: f64 = 0.1;
+        'zone: for (k, zone) in zones.iter().enumerate() {
+            let mut ring: Vec<V2> = zone.iter().map(|p| v2(p.0, p.1)).collect();
+            let n = ring.len();
+            if n < 3 {
+                continue;
+            }
+            let area: f64 = (0..n).map(|i| ring[i].x * ring[(i + 1) % n].y - ring[(i + 1) % n].x * ring[i].y).sum();
+            if area < 0.0 {
+                ring.reverse();
+            }
+            let mut out: Vec<(V2, f64)> = vec![];
+            for &r in half {
+                let spot = (0..n).find_map(|i| {
+                    let (a, b) = (ring[i], ring[(i + 1) % n]);
+                    let l = (b - a).len();
+                    if l < 2.0 * r + 0.2 {
+                        return None;
+                    }
+                    let u = (b - a) * (1.0 / l);
+                    let nrm = v2(-u.y, u.x);
+                    let steps = (l / STEP) as usize;
+                    (1..steps).map(|s| a + u * (s as f64 * STEP) + nrm * (r + 0.08)).find(|p| {
+                        inside(&ring, *p)
+                            && free(*p, r)
+                            && out.iter().all(|(q, o)| (*q - *p).len() >= r + o + 2.0 * GAP)
+                    })
+                });
+                match spot {
+                    Some(p) => out.push((p, r)),
+                    None => continue 'zone,
+                }
+            }
+            return Ok(Some((k, out.into_iter().map(|p| (p.0.x, p.0.y)).collect())));
+        }
+        Ok(None)
     }
 
     /// The requests with the numbers of the project country: pipe insulation, and a fall not
@@ -1100,7 +1270,9 @@ impl Model {
                 .fold(None, |a: Option<f64>, z| Some(a.map_or(z, |a| a.min(z))))
                 .unwrap_or(dflt)
         };
+        let part = req.part.as_ref();
         let ceiling = match site.levels.get(li + 1) {
+            _ if part.is_some_and(|p| p.ceiling > zl) => part.map_or(zl, |p| p.ceiling),
             Some(n) => below(n.0, n.1 - 0.25),
             None => zl + 3.0,
         };
@@ -1116,6 +1288,9 @@ impl Model {
         let r_trunk = ts.radius(false).max(ts.radius(true));
         let min_leg = ts.min_leg().max(0.2).max(2.0 * r_trunk).max(tee);
         let clearance = r_max + GAP;
+        let rise = riser_size(req, trunk)?;
+        // the riser may carry other storeys too: its own clearance
+        let r_clear = half(&rise.0).max(r_max) + GAP;
         // the straight from each target's port is its own run (sized by its own load, at least
         // its connector), so it is searched at that size; the trunk's size never reaches the port
         let end_runs = loads
@@ -1144,6 +1319,8 @@ impl Model {
                 return invalid("mep.err.plenum_low");
             }
             hi.min(ceiling) - v
+        } else if let Some(p) = part {
+            p.layer.min(ceiling - duct_half(&trunk.0) - 0.02)
         } else {
             ceiling - clearance - layer_drop(req.kind)
         };
@@ -1230,10 +1407,18 @@ impl Model {
                             .fold(zl, f64::min);
                         // deep enough to meet the riser that ends in this layer a storey below
                         let dip = (layer_drop(req.kind) + clearance + 0.1).max(0.4);
-                        (lowest - dip, top)
+                        match part {
+                            Some(p) if p.lowest => {
+                                ((top - (3.0 * r_max).max(0.6)).max(zl + 0.1), top)
+                            }
+                            _ => (lowest - dip, top),
+                        }
                     };
                     let near = table.riser_join_m;
-                    let storey = if gravity {
+                    let storey = if part.is_some() {
+                        // storeys without the system lie between: the stack passes them
+                        (Some(f64::NEG_INFINITY), Some(f64::INFINITY))
+                    } else if gravity {
                         (None, None)
                     } else {
                         (li.checked_sub(1).map(|i| site.levels[i].1), zn)
@@ -1247,16 +1432,16 @@ impl Model {
                             let free = match (below, above) {
                                 (Some(j0), Some(j1)) => {
                                     let m = v3(a.x, a.y, (a.z + b.z) / 2.0);
-                                    base_others.clear(a, m, clearance, Some(j0))
-                                        && base_others.clear(m, b, clearance, Some(j1))
+                                    base_others.clear(a, m, r_clear, Some(j0))
+                                        && base_others.clear(m, b, r_clear, Some(j1))
                                 }
-                                (j0, j1) => base_others.clear(a, b, clearance, j0.or(j1)),
+                                (j0, j1) => base_others.clear(a, b, r_clear, j0.or(j1)),
                             };
                             free && !ix.obstacles.iter().any(|o| {
                                 o.pass == Pass::Block
-                                    && b.z > o.z0 - clearance
-                                    && a.z < o.z1 + clearance
-                                    && route3d::seg_ring_dist(&o.ring, v2(a.x, a.y), v2(a.x, a.y)) < clearance - 1e-6
+                                    && b.z > o.z0 - r_clear
+                                    && a.z < o.z1 + r_clear
+                                    && route3d::seg_ring_dist(&o.ring, v2(a.x, a.y), v2(a.x, a.y)) < r_clear - 1e-6
                             })
                         },
                     );
@@ -1276,6 +1461,12 @@ impl Model {
                 }
             };
             let mut rules = Rules::new(clearance, min_leg, vec![layer], (site.lo, site.hi));
+            if let Some(p) = part.filter(|_| !gravity) {
+                let fits = |z: &f64| *z + duct_half(&trunk.0) < ceiling && *z > zl + 2.0;
+                rules.layers.extend(p.hops.iter().copied().filter(fits));
+                rules.prefer = p.corridors.iter().map(|r| r.iter().map(|q| v2(q.0, q.1)).collect()).collect();
+                rules.stray = table.stray;
+            }
             rules.tee_leg = rules.tee_leg.max(tee);
             rules.tangent = rules.tangent.max(r_trunk);
             rules.zone = (layer - 0.01, layer + 0.01);
@@ -1305,10 +1496,10 @@ impl Model {
                 let clear = match ends {
                     (Some(j0), Some(j1)) => {
                         let m = v3(a.x, a.y, (a.z + b.z) / 2.0);
-                        others.clear(a, m, clearance, Some(j0))
-                            && others.clear(m, b, clearance, Some(j1))
+                        others.clear(a, m, r_clear, Some(j0))
+                            && others.clear(m, b, r_clear, Some(j1))
                     }
-                    (j0, j1) => others.clear(a, b, clearance, j0.or(j1)),
+                    (j0, j1) => others.clear(a, b, r_clear, j0.or(j1)),
                 };
                 if !clear {
                     return invalid("mep.err.riser_blocked");
@@ -1443,7 +1634,7 @@ impl Model {
             }
         }
         if let Some((a, b)) = riser {
-            let mut r = spec_of(req.level, trunk, &[a, b]);
+            let mut r = spec_of(req.level, rise, &[a, b]);
             r.caps = (joints.0.is_none(), joints.1.is_none());
             extra_runs.push(r);
             let zs: Vec<f64> = site.levels.iter().map(|l| l.1).collect();
@@ -1539,6 +1730,22 @@ impl Model {
         level: i64,
         variant: usize,
     ) -> Result<Planned, Error> {
+        self.mep_plan_power_in(panel, devices, level, variant, None, None)
+    }
+
+    /// `mep_plan_power` as a part of a building-wide layout. `feeder`: the system and the plan
+    /// point of the riser that feeds the panels of all storeys, and whether the panel is still to be
+    /// hung on it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mep_plan_power_in(
+        &self,
+        panel: i64,
+        devices: &[(i64, String)],
+        level: i64,
+        variant: usize,
+        part: Option<LayoutPart>,
+        feeder: Option<(&str, (f64, f64), bool)>,
+    ) -> Result<Planned, Error> {
         let ports = self.component_ports(Some(panel))?;
         let main = ports
             .iter()
@@ -1556,6 +1763,14 @@ impl Model {
         );
         req.to = devices.to_vec();
         req.variant = variant;
+        req.part = part;
+        if let Some((name, (x, y), hang)) = feeder {
+            req.name = name.to_string();
+            req.from = RouteFrom::Riser { x, y };
+            if hang {
+                req.to.insert(0, (panel, main.name.clone()));
+            }
+        }
         let mut out = self.mep_plan_net(&req)?;
         let sys = out.build.runs.first().map(|r| r.0);
         // devices in the order the tree reaches them keep circuits together in plan

@@ -165,5 +165,8 @@
  "fam.type.genset": "Jeneratör",
  "fam.type.string": "Kiriş",
  "fam.type.core": "çekirdek",
- "fam.type.span": "açıklık"
+ "fam.type.span": "açıklık",
+ "fam.name.heat_generator": "Isı üreticisi",
+ "fam.name.cooling_cassette": "Soğutma kaseti",
+ "fam.name.water_entry": "Su girişi"
 }

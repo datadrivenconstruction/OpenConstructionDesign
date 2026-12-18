@@ -83,6 +83,7 @@ pub mod build_state;
 pub mod cover_cmds;
 pub mod mep_net_tools;
 pub mod mep_tools;
+pub mod services;
 pub mod furnish_tool;
 pub mod opt_merge;
 pub mod option_exec;

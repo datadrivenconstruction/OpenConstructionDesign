@@ -142,7 +142,7 @@ impl Area {
         (lo, hi)
     }
     /// The area's outer ring turned counter-clockwise, so its inside is left of every edge.
-    fn ccw(&self) -> Vec<P> {
+    pub(super) fn ccw(&self) -> Vec<P> {
         let r = &self.outer;
         let s: f64 = (0..r.len()).map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1).sum();
         let mut v = r.clone();
@@ -673,7 +673,7 @@ pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Ve
 }
 
 /// Plan boxes of the components already on a level's ceiling (or floor), world metres.
-fn occupied(m: &Model, level: i64, ceiling: bool) -> Vec<(P, P)> {
+pub(super) fn occupied(m: &Model, level: i64, ceiling: bool) -> Vec<(P, P)> {
     let elev = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == level).map(|x| x.2)).unwrap_or(0.0);
     let q = "SELECT q.x0, q.y0, q.x1, q.y1, q.z0, q.z1 FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1";
     let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
@@ -694,7 +694,7 @@ fn is_free(busy: &[(P, P)], q: P, half: f64) -> bool {
 
 /// A grid point moved off what is already there (lights beside sprinklers), by at most a third
 /// of the grid step, still clear of the walls; the point itself when nothing near is free.
-fn clear_of(a: &Area, busy: &[(P, P)], p: P, half: f64, step: f64, clear: f64) -> P {
+pub(super) fn clear_of(a: &Area, busy: &[(P, P)], p: P, half: f64, step: f64, clear: f64) -> P {
     let free = |q: P| is_free(busy, q, half);
     if free(p) {
         return p;

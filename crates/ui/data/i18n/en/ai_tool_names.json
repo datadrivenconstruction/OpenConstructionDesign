@@ -142,5 +142,6 @@
  "ai.tool.verify_values": "Verifying values",
  "ai.tool.add_railing": "Adding a railing",
  "ai.tool.add_ramp": "Adding a ramp",
- "ai.tool.edit_phases": "Editing phases"
+ "ai.tool.edit_phases": "Editing phases",
+ "ai.tool.layout_services": "Laying out building services"
 }

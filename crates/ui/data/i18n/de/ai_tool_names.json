@@ -142,5 +142,6 @@
  "ai.tool.verify_values": "Prüfe Werte",
  "ai.tool.add_railing": "Füge ein Geländer hinzu",
  "ai.tool.add_ramp": "Füge eine Rampe hinzu",
- "ai.tool.edit_phases": "Bearbeite Phasen"
+ "ai.tool.edit_phases": "Bearbeite Phasen",
+ "ai.tool.layout_services": "Plane die Haustechnik"
 }

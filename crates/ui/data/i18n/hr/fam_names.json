@@ -165,5 +165,8 @@
  "fam.type.genset": "Agregat",
  "fam.type.string": "Niz",
  "fam.type.core": "jezgra",
- "fam.type.span": "raspon"
+ "fam.type.span": "raspon",
+ "fam.name.heat_generator": "Generator topline",
+ "fam.name.cooling_cassette": "Rashladna kaseta",
+ "fam.name.water_entry": "Vodovodni ulaz"
 }

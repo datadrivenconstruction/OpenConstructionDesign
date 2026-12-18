@@ -165,5 +165,8 @@
  "fam.type.genset": "جنریٹر سیٹ",
  "fam.type.string": "تار",
  "fam.type.core": "کور",
- "fam.type.span": "اسپین"
+ "fam.type.span": "اسپین",
+ "fam.name.heat_generator": "حرارت پیدا کرنے والا یونٹ",
+ "fam.name.cooling_cassette": "کولنگ کیسٹ",
+ "fam.name.water_entry": "پانی کا داخلہ"
 }

@@ -95,5 +95,6 @@
  "api.cmd.list_groups": "Listar grupos de elementos con sus instancias y miembros",
  "api.cmd.list_boundary_links": "Listar los bordes del contorno y los muros que siguen",
  "api.cmd.render_sheet": "Imagen fuera de pantalla de una hoja de dibujo",
- "api.cmd.check_layout": "Espacio libre de puertas, accesibilidad y anchura de espacios"
+ "api.cmd.check_layout": "Espacio libre de puertas, accesibilidad y anchura de espacios",
+ "api.cmd.layout_services": "Planificar las instalaciones de todo el edificio"
 }

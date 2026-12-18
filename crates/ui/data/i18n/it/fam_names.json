@@ -165,5 +165,8 @@
  "fam.type.genset": "Gruppo elettrogeno",
  "fam.type.string": "Corda",
  "fam.type.core": "nucleo",
- "fam.type.span": "campata"
+ "fam.type.span": "campata",
+ "fam.name.heat_generator": "Generatore di calore",
+ "fam.name.cooling_cassette": "Cassetta di raffrescamento",
+ "fam.name.water_entry": "Ingresso acqua"
 }

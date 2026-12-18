@@ -165,5 +165,8 @@
  "fam.type.genset": "Aggregaat",
  "fam.type.string": "Snaar",
  "fam.type.core": "kern",
- "fam.type.span": "overspanning"
+ "fam.type.span": "overspanning",
+ "fam.name.heat_generator": "Warmteopwekker",
+ "fam.name.cooling_cassette": "Koelcassette",
+ "fam.name.water_entry": "Waterinvoer"
 }

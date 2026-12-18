@@ -28,6 +28,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("power_devices", power_devices),
     ("panel_schedule", panel_schedule),
     ("mate_connectors", mate_connectors),
+    ("layout_services", super::services::layout_services),
 ];
 
 /// Fixtures placed per item at most.
@@ -405,7 +406,7 @@ fn level_has(m: &Model, table: &str, level: i64) -> bool {
 }
 
 /// The first slab or ceiling of the level whose outline holds the point.
-fn host_under(m: &Model, table: &str, level: i64, at: (f64, f64)) -> Option<i64> {
+pub(super) fn host_under(m: &Model, table: &str, level: i64, at: (f64, f64)) -> Option<i64> {
     let p = ddc_geom::v2(at.0, at.1);
     let ids: Vec<i64> = {
         let mut st = m.sql().prepare(&format!("SELECT id FROM {table} WHERE level=?1 ORDER BY id")).ok()?;

@@ -165,5 +165,8 @@
  "fam.type.genset": "Генератор",
  "fam.type.string": "Гирлянда",
  "fam.type.core": "сердечник",
- "fam.type.span": "пролёт"
+ "fam.type.span": "пролёт",
+ "fam.name.heat_generator": "Теплогенератор",
+ "fam.name.cooling_cassette": "Охлаждающая кассета",
+ "fam.name.water_entry": "Ввод воды"
 }

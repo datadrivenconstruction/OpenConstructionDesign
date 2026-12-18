@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Loyihaning namuna faylini ochish",
  "api.cmd.list_versions": "Loyihaning saqlangan versiyalari ro'yxati",
  "api.cmd.compare_versions": "Saqlangan ikki versiyani solishtirish",
- "api.cmd.restore_version": "Saqlangan versiyani tiklashni so'rash"
+ "api.cmd.restore_version": "Saqlangan versiyani tiklashni so'rash",
+ "api.cmd.layout_services": "Butun binoning muhandislik tizimlarini rejalash"
 }

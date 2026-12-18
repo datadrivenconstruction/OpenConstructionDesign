@@ -142,5 +142,6 @@
  "ai.tool.verify_values": "値を検証中",
  "ai.tool.add_railing": "手すりを追加中",
  "ai.tool.add_ramp": "スロープを追加中",
- "ai.tool.edit_phases": "フェーズを編集中"
+ "ai.tool.edit_phases": "フェーズを編集中",
+ "ai.tool.layout_services": "建物設備を配置中"
 }

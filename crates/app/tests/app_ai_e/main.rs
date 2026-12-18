@@ -30,4 +30,5 @@ mod e2e_ai_mep_net;
 mod e2e_ai_merge_copy;
 mod e2e_ai_registry;
 mod e2e_ai_route_sides;
+mod e2e_ai_services;
 mod live_services;

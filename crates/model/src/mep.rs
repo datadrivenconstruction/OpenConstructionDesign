@@ -1725,7 +1725,7 @@ pub use cable::{
     cable_log_csv, AmpTable, CableInput, CableRow, CableRules, Conductor, Laying, LoadType,
     Standard, RuleFinding, Sized as CableSized,
 };
-pub use autoroute::{NetReq, Planned, RouteFrom, RouteMetrics, VARIANTS};
+pub use autoroute::{LayoutPart, NetReq, Planned, RouteFrom, RouteMetrics, VARIANTS};
 pub use build::{Built, MepBuild, SysRef};
 pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
 pub use circuit::{

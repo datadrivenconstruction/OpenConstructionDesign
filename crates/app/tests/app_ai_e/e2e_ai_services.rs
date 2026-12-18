@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Building services of four different buildings, scored the same way for the tools that lay one
+//! network at a time and for the one call that lays out all of them: loose connectors, open
+//! ends, clashes, rooms each service reaches and the number of calls.
+
+use crate::e2e_ai_common::*;
+use ddc_ai::fake::Script;
+use ddc_app::editor::Editor;
+use ddc_model::{ClashParams, ClashSide, Model, SystemKind};
+use serde_json::{json, Value as J};
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::Instant;
+
+const SCENES: &str = include_str!("../../src/ai/ui/demo_buildings.json");
+const PLANT: [&str; 7] =
+    ["Air Handling Unit", "Heat Generator", "Chiller", "Fire Pump", "Water Entry", "Water Heater", "Distribution Board"];
+
+fn build(name: &str) -> Editor {
+    let all: J = serde_json::from_str(SCENES).unwrap();
+    let mut ed = Editor::new_in_memory().unwrap();
+    let turns = all[name]["turns"].as_array().unwrap_or_else(|| panic!("no scene {name}")).clone();
+    for t in &turns {
+        let calls = t.as_array().unwrap().iter().map(|c| tool(c[0].as_str().unwrap(), c[1].clone())).collect();
+        let (mut s, _) = run(&mut ed, calls);
+        apply_and_check(&mut s, &mut ed);
+    }
+    ed
+}
+
+#[derive(Debug, Default)]
+struct Score {
+    calls: usize,
+    refused: usize,
+    seconds: f64,
+    devices: usize,
+    /// Service connectors nothing is joined to, of all.
+    loose: usize,
+    ports: usize,
+    open_ends: usize,
+    clash_services: usize,
+    clash_structure: usize,
+    /// Rooms each kind of network reaches.
+    rooms: BTreeMap<&'static str, usize>,
+    /// Kinds whose network starts at a plant.
+    fed: BTreeSet<&'static str>,
+    first: Vec<String>,
+}
+
+fn score(m: &Model, s: &mut Score) {
+    let links = m.mep_port_links(None).unwrap();
+    let net = m.mep_network(None).unwrap();
+    let mut joined: BTreeSet<(i64, String)> = links.iter().map(|l| (l.comp, l.connector.clone())).collect();
+    joined.extend(net.nodes.iter().filter(|n| !n.arms.is_empty()).filter_map(|n| n.port.clone()));
+    let ports = m.component_ports(None).unwrap();
+    let mut family: BTreeMap<i64, String> = BTreeMap::new();
+    let mut st = m
+        .sql()
+        .prepare("SELECT c.id, f.name FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family")
+        .unwrap();
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).unwrap() {
+        let (id, f) = r.unwrap();
+        family.insert(id, f);
+    }
+    s.devices = ports.iter().map(|p| p.comp).collect::<BTreeSet<_>>().len();
+    s.ports = ports.len();
+    let mut rooms: BTreeMap<&'static str, BTreeSet<i64>> = BTreeMap::new();
+    let levels = m.level_list().unwrap();
+    let mut outline: Vec<(i64, f64, Vec<(f64, f64)>)> = vec![];
+    for (level, _, z) in &levels {
+        let mut st = m.sql().prepare("SELECT id FROM room WHERE level=?1").unwrap();
+        let ids: Vec<i64> = st.query_map([level], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        for id in ids {
+            if let Some(q) = m.room_quantities(id).unwrap() {
+                outline.push((id, *z, q.rings[0].clone()));
+            }
+        }
+    }
+    for p in &ports {
+        let kind = match p.system {
+            Some(k) => k.name(),
+            None if family[&p.comp].contains("Diffuser") => SystemKind::SupplyAir.name(),
+            None => SystemKind::ReturnAir.name(),
+        };
+        if !joined.contains(&(p.comp, p.name.clone())) {
+            s.loose += 1;
+            if s.first.len() < 8 {
+                s.first.push(format!("loose {} comp:{}/{} {:?}", family[&p.comp], p.comp, p.name, p.at));
+            }
+            continue;
+        }
+        if PLANT.contains(&family[&p.comp].as_str()) {
+            s.fed.insert(kind);
+            continue;
+        }
+        let at = ddc_geom::v2(p.at.0, p.at.1);
+        // a wall connector lies in the wall: the nearest outline of its storey
+        let near = outline
+            .iter()
+            .filter(|r| (-0.5..if levels.len() > 1 { 3.4 } else { 9.0 }).contains(&(p.at.2 - r.1)))
+            .map(|r| {
+                let ring: Vec<_> = r.2.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect();
+                (r.0, ddc_geom::mep::route3d::seg_ring_dist(&ring, at, at))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((id, _)) = near.filter(|n| n.1 < 0.5) {
+            rooms.entry(kind).or_default().insert(id);
+        }
+    }
+    s.rooms = rooms.into_iter().map(|(k, v)| (k, v.len())).collect();
+    s.open_ends = net.open_ends.len();
+    s.first.extend(net.open_ends.iter().take(4).map(|e| format!("open end run {} {:?}", e.0, e.1)));
+    let p = ClashParams {
+        a: ClashSide::cats(&["duct", "pipe", "conduit"]),
+        b: ClashSide::cats(&["duct", "pipe", "conduit", "column", "beam"]),
+        tolerance: 0.01,
+        clearance: false,
+    };
+    for h in m.clash_find(&p).unwrap() {
+        let structure = [&h.a.0, &h.b.0].iter().any(|k| matches!(k.as_str(), "column" | "beam"));
+        if structure {
+            s.clash_structure += 1;
+        } else {
+            s.clash_services += 1;
+        }
+        if s.first.len() < 20 {
+            s.first.push(format!("clash {:?} {:?} {:.5} m3 at {:?}", h.a, h.b, h.volume, h.at()));
+        }
+    }
+}
+
+/// Drafts the calls in one turn each and applies what they planned.
+fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
+    let t = Instant::now();
+    for (name, args) in calls {
+        s.calls += 1;
+        let (mut ses, p) = run(ed, vec![tool(name, args)]);
+        for (text, bad) in tool_results(&p) {
+            s.refused += bad as usize;
+            if name == "layout_services" || bad {
+                println!("MEP-REPLY {name} {text}");
+            }
+        }
+        if ses.plan().is_some_and(|p| !p.items.is_empty()) {
+            apply_and_check(&mut ses, ed);
+        }
+    }
+    s.seconds = t.elapsed().as_secs_f64();
+}
+
+fn comps(m: &Model, level: i64, family: &str) -> Vec<String> {
+    let q = "SELECT c.id FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
+             WHERE c.level=?1 AND f.name=?2 ORDER BY c.id";
+    let mut st = m.sql().prepare(q).unwrap();
+    let v = st.query_map(rusqlite::params![level, family], |r| r.get::<_, i64>(0)).unwrap();
+    v.map(|r| format!("comp:{}", r.unwrap())).collect()
+}
+
+/// The way there is without the layout: storey by storey, a grid of terminals, a riser at one
+/// point and a route per system.
+fn one_by_one(ed: &mut Editor, s: &mut Score, at: (f64, f64), sprinklers: bool) {
+    let (x, y) = at;
+    for (level, _, _) in ed.model.level_list().unwrap() {
+        let fill = |f: &str, t: &str, a: f64| json!({"title": f, "level": level, "fill": {"family": f, "type": t, "max_area_m2": a}});
+        go(ed, s, vec![
+            ("place_fixtures", fill("Supply Diffuser", "600x600", 40.0)),
+            ("place_fixtures", fill("Exhaust Grille", "400x400", 60.0)),
+            ("place_fixtures", fill("Ceiling Panel Light", "600x1200", 14.0)),
+            ("route_mep", json!({"title": "Supply", "kind": "supply_air", "level": level, "from": {"riser": [x, y]}})),
+            ("route_mep", json!({"title": "Extract", "kind": "return_air", "level": level, "from": {"riser": [x + 1.0, y]}})),
+            ("supply_fixtures", json!({"title": "Water", "level": level, "riser": [x, y + 1.5]})),
+            ("place_fixtures", json!({"title": "Board", "level": level, "items": [{"family": "Distribution Board", "type": "400x600", "at": [x, y, 1.2]}]})),
+        ]);
+        if sprinklers {
+            go(ed, s, vec![
+                ("place_fixtures", fill("Sprinkler Head", "Pendent", 12.0)),
+                ("route_mep", json!({"title": "Sprinkler", "kind": "sprinkler", "level": level, "from": {"riser": [x - 1.0, y]}})),
+            ]);
+        }
+        if let Some(b) = comps(&ed.model, level, "Distribution Board").first() {
+            go(ed, s, vec![("power_devices", json!({"title": "Power", "level": level, "panel": b}))]);
+        }
+    }
+}
+
+fn line(name: &str, how: &str, s: &Score) -> String {
+    format!(
+        "MEP-SERVICES {name} {how}: calls {} (refused {}), {:.0} s, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {}, rooms {:?}, fed {:?}\n  {}",
+        s.calls, s.refused, s.seconds, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.rooms, s.fed,
+        s.first.join("\n  ")
+    )
+}
+
+/// The building laid out by one call, scored.
+fn after(name: &str) -> Score {
+    let mut ed = build(name);
+    let mut s = Score::default();
+    go(&mut ed, &mut s, vec![("layout_services", json!({"title": "Building services"}))]);
+    score(&ed.model, &mut s);
+    let l = line(name, "after", &s);
+    println!("{l}");
+    assert_eq!(s.refused, 0, "{l}");
+    assert_eq!(s.open_ends, 0, "{l}");
+    assert_eq!(s.clash_structure, 0, "{l}");
+    assert_eq!(s.clash_services, 0, "{l}");
+    s
+}
+
+fn before(name: &str, at: (f64, f64), sprinklers: bool) {
+    let mut ed = build(name);
+    let mut s = Score::default();
+    one_by_one(&mut ed, &mut s, at, sprinklers);
+    score(&ed.model, &mut s);
+    println!("{}", line(name, "before", &s));
+    assert!(s.calls > 1);
+}
+
+#[test]
+fn services_of_a_house_come_from_one_call() {
+    let s = after("house_garage");
+    for k in [SystemKind::SupplyAir, SystemKind::ReturnAir, SystemKind::Heating, SystemKind::ColdWater, SystemKind::HotWater, SystemKind::Power] {
+        assert!(s.fed.contains(k.name()), "{} has no plant: {s:?}", k.name());
+    }
+    assert!(s.rooms[SystemKind::Sanitary.name()] >= 2, "{s:?}");
+}
+
+#[test]
+fn services_of_an_office_come_from_one_call() {
+    let s = after("office5");
+    for k in [SystemKind::SupplyAir, SystemKind::ReturnAir, SystemKind::Sprinkler, SystemKind::Heating, SystemKind::Power] {
+        assert!(s.fed.contains(k.name()), "{} has no plant: {s:?}", k.name());
+    }
+    assert!(s.rooms[SystemKind::SupplyAir.name()] >= 10, "{s:?}");
+}
+
+#[test]
+fn services_of_a_school_come_from_one_call() {
+    let s = after("school");
+    assert!(s.rooms[SystemKind::SupplyAir.name()] >= 12, "{s:?}");
+    assert!(s.rooms[SystemKind::Heating.name()] >= 12, "{s:?}");
+}
+
+#[test]
+fn services_of_a_hall_come_from_one_call() {
+    let s = after("warehouse");
+    assert!(s.fed.contains(SystemKind::SupplyAir.name()) && s.fed.contains(SystemKind::Sprinkler.name()), "{s:?}");
+}
+
+#[test]
+fn services_one_network_at_a_time_scored_the_same_way() {
+    before("house_garage", (1.5, 5.0), false);
+    before("school", (15.0, 9.0), false);
+}
+
+#[test]
+fn services_of_an_office_one_network_at_a_time() {
+    before("office5", (20.0, 10.0), true);
+}
+
+#[test]
+fn services_of_a_hall_one_network_at_a_time() {
+    before("warehouse", (3.0, 3.0), true);
+}
+
+/// The regional setting gates the layout as it gates every automatic service.
+#[test]
+fn the_layout_is_refused_where_automatic_services_are_off() {
+    let mut ed = build("house_garage");
+    ed.model.set_ai_policy(ddc_app::ai::mep_gate::POLICY_MEP_AUTO, "0").unwrap();
+    let calls: Vec<Script> = vec![tool("layout_services", json!({"title": "S", "systems": ["water"]}))];
+    let (_, p) = run(&mut ed, calls);
+    let (text, bad) = tool_results(&p).remove(0);
+    assert!(bad && text.contains("gen.mep_auto"), "{text}");
+}

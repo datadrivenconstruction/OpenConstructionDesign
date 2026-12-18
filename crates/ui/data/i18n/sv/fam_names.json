@@ -165,5 +165,8 @@
  "fam.type.genset": "Reservkraftaggregat",
  "fam.type.string": "Sträng",
  "fam.type.core": "kärna",
- "fam.type.span": "spännvidd"
+ "fam.type.span": "spännvidd",
+ "fam.name.heat_generator": "Värmekälla",
+ "fam.name.cooling_cassette": "Kylkassett",
+ "fam.name.water_entry": "Vattenservis"
 }

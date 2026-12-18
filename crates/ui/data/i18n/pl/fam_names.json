@@ -165,5 +165,8 @@
  "fam.type.genset": "Agregat prądotwórczy",
  "fam.type.string": "Cięciwa",
  "fam.type.core": "rdzeń",
- "fam.type.span": "przęsło"
+ "fam.type.span": "przęsło",
+ "fam.name.heat_generator": "Źródło ciepła",
+ "fam.name.cooling_cassette": "Kaseta chłodząca",
+ "fam.name.water_entry": "Przyłącze wody"
 }

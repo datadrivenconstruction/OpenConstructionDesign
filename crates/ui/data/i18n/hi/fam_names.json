@@ -165,5 +165,8 @@
  "fam.type.genset": "जेनसेट",
  "fam.type.string": "स्ट्रिंग",
  "fam.type.core": "कोर",
- "fam.type.span": "स्पैन"
+ "fam.type.span": "स्पैन",
+ "fam.name.heat_generator": "ऊष्मा जनक",
+ "fam.name.cooling_cassette": "शीतलन कैसेट",
+ "fam.name.water_entry": "जल प्रवेश"
 }
