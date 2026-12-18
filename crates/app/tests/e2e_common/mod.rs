@@ -71,6 +71,52 @@ pub fn dump_except(m: &Model, skip: &[&str]) -> Vec<TableRows> {
     out
 }
 
+/// What `dump_except` holds per table, as a count and an order-free sum of row hashes, streamed
+/// row by row: a model of 200 000 solids is never held as text (the text of its blobs is several
+/// times their size). `mask` unnames the clip of a group as `assert_same` does. Empty tables are
+/// left out.
+pub fn digest_except(m: &Model, skip: &[&str], mask: bool) -> Vec<(String, usize, u64)> {
+    let db = m.sql();
+    let mut out = vec![];
+    for t in tables(m) {
+        if skip.contains(&t.as_str()) || t == "join_cache" {
+            continue;
+        }
+        let cols: Vec<String> = db
+            .prepare(&format!("SELECT name FROM pragma_table_info('{t}')"))
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(0))
+            .unwrap()
+            .map(|c| c.unwrap())
+            .filter(|c| !(t == "op" && c == "stamp"))
+            .map(|c| format!("\"{c}\""))
+            .collect();
+        let filter = if t == "meta" { " WHERE key<>'project_uid'" } else { "" };
+        let sql = format!("SELECT {} FROM \"{t}\"{filter}", cols.join(","));
+        let mut q = db.prepare(&sql).unwrap();
+        let n = q.column_count();
+        let mut rows = q.query([]).unwrap();
+        let (mut count, mut sum) = (0usize, 0u64);
+        while let Some(r) = rows.next().unwrap() {
+            let cells: Vec<String> = (0..n).map(|i| format!("{:?}", r.get::<_, Value>(i).unwrap())).collect();
+            let row = cells.join("|");
+            let row = if mask && t == "el_group" {
+                ddc_model::unname_cell("el_group", "def", &row).into_owned()
+            } else {
+                row
+            };
+            let mut h = DefaultHasher::new();
+            row.hash(&mut h);
+            sum = sum.wrapping_add(h.finish());
+            count += 1;
+        }
+        if count > 0 {
+            out.push((t, count, sum));
+        }
+    }
+    out
+}
+
 /// All tables, the undo journal included.
 pub fn dump(m: &Model) -> Vec<TableRows> {
     dump_except(m, &[])

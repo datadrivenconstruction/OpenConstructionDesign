@@ -3,7 +3,7 @@
 //! The assistant end to end: a real worker thread, a scripted model, no network.
 #![allow(dead_code)]
 
-use crate::e2e_common::{assert_same, count, dump_except, hash_of, temp_file};
+use crate::e2e_common::{assert_same, count, digest_except, dump_except, temp_file};
 use ddc_ai::fake::{self, Script, ScriptedProvider};
 use ddc_ai::{Limits, Mode, Part};
 use ddc_app::ai::plan::{fingerprint, group_diff, PlanView};
@@ -74,7 +74,9 @@ pub fn cfg(provider: Arc<ScriptedProvider>) -> SessionCfg {
 }
 
 pub fn live_hash(m: &Model) -> u64 {
-    hash_of(&dump_except(m, NOT_MODEL))
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&digest_except(m, NOT_MODEL, false), &mut h);
+    std::hash::Hasher::finish(&h)
 }
 
 pub fn start(ed: &mut Editor, c: SessionCfg) -> UiSession {
@@ -173,7 +175,9 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     let plan = plan_of(s);
     assert!(s.can_apply(), "cannot apply: {:?}", plan.issues);
     let before = live_hash(&ed.model);
-    let before_rows = dump_except(&ed.model, NOT_MODEL);
+    // the rows are kept as digests: the whole model as text is gigabytes at 186 000 solids;
+    // the snapshot below gives the rows again when a table differs
+    let before_rows = digest_except(&ed.model, NOT_MODEL, true);
     let head = ed.model.change_head();
     let ops = count(&ed.model, "op");
     let snap = temp_file("ai_before.db");
@@ -212,11 +216,15 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     let applied = live_hash(&ed.model);
     assert_ne!(applied, before, "Apply changed nothing");
     ed.undo();
-    assert_same(
-        &dump_except(&ed.model, NOT_MODEL),
-        &before_rows,
-        "one undo must restore the exact state",
-    );
+    if digest_except(&ed.model, NOT_MODEL, true) != before_rows {
+        let was = Model::open_copy(&snap.to_string_lossy()).unwrap();
+        assert_same(
+            &dump_except(&ed.model, NOT_MODEL),
+            &dump_except(&was, NOT_MODEL),
+            "one undo must restore the exact state",
+        );
+        panic!("one undo must restore the exact state: the tables differ, the rows read alike");
+    }
     ed.redo();
     assert_eq!(
         live_hash(&ed.model),
