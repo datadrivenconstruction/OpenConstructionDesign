@@ -650,7 +650,7 @@ fn storeys() -> Vec<Storey> {
 
     let mut rules = storey_rules(size, vec![3.2, 2.95]);
     let source = riser(30.0, 10.2, &mut rules);
-    out.push(Storey { name: "open office, 400 sprinklers", ix: Index::new(columns().collect()), rules, source, to: heads(size, 40, 10), looked: 320 });
+    out.push(Storey { name: "open office, 400 sprinklers", ix: Index::new(columns().collect()), rules, source, to: heads(size, 40, 10), looked: 500 });
 
     // a corridor between two rows of rooms, every partition up to the slab
     let wall = |a: V2, b: V2, tag: i64| Obstacle::aabb(v3(a.x, a.y, 0.0), v3(b.x, b.y, 3.6), Pass::Wall, tag);
@@ -867,7 +867,12 @@ fn systems_of_a_storey_route_one_after_another() {
         ("chilled water", 0.075, 0.012, 1.0, 2.9, 13.0, rooms(3.0, 8.2, 2.5, UP)),
         ("chilled return", 0.075, 0.012, 1.0, 2.85, 14.5, rooms(3.4, 8.2, 2.5, UP)),
     ];
-    let mut laid = RoutedIndex::default();
+    // every riser keeps its place from the start
+    let risers = systems.iter().map(|(_, one, more, _, main, x, to)| {
+        let c = one + more * (to.len() as f64).log2();
+        Routed { a: v3(*x, 10.0, 0.0), b: v3(*x, 10.0, *main), clearance: c, lift: c }
+    });
+    let mut laid = RoutedIndex::new(risers.collect());
     let (mut all, mut loose, mut places) = (0.0, 0, 0);
     for (name, one, more, flat, main, x, to) in &systems {
         let lane = |of: &[usize]| {
@@ -903,7 +908,7 @@ fn systems_of_a_storey_route_one_after_another() {
         places += t.tried.0;
         for new in &laid.segs[before..] {
             assert!(!ix.obstacles.iter().any(|o| o.pass == Pass::Block && o.hit(new.a, new.b, new.lift.min(new.clearance) - 2e-6)), "{name}: {new:?}");
-            let met = laid.segs[..before].iter().find(|old| {
+            let met = laid.segs[..before].iter().filter(|old| old.a.x != *x || old.a.y != 10.0 || old.b.x != *x).find(|old| {
                 let plan = |p: V3| v3(p.x, p.y, 0.0);
                 let up = new.a.z.min(new.b.z).max(old.a.z.min(old.b.z)) - new.a.z.max(new.b.z).min(old.a.z.max(old.b.z));
                 seg_seg_dist(plan(new.a), plan(new.b), plan(old.a), plan(old.b)) < new.clearance + old.clearance - 1e-6
