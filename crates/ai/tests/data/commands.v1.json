@@ -6373,7 +6373,7 @@
         "additionalProperties": false,
         "properties": {
           "family": {
-            "description": "{name,category,host,ifc,params:[{name,type,scope,unit,default|formula,min,max}],refs:[{name,axis,at|free}],constraints:[{eq|dim|angle|align}],forms:[{name,extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse,dir,z,round,shell,bend,material,void,pattern,turn,visible,detail}],connectors:[{name,kind,side,at,dir,size}],symbols:[{name,line|arc|circle|poly,visible}],types:[{name,values}],tests}",
+            "description": "{name, category, unit, params, parts, forms, connectors, symbols, sizes, types, tests}: grammar in help define_family",
             "type": "object"
           },
           "title": {
@@ -6489,7 +6489,7 @@
           }
         ]
       },
-      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `bend` rounds sweep corners; `symbols` draw plan lines. Place via create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, lookup:[{key, params, rows:{size: [values]}}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `bend` rounds sweep corners; `symbols` draw plan lines; `lookup` makes the listed params follow a size key (the first row whose size is >= the key, above the table the last row): types set the key only, e.g. DN 50: [165, 125, 4]; `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
