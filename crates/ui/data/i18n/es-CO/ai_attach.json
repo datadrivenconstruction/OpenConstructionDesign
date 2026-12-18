@@ -42,5 +42,13 @@
  "api.cmd.underlay_trace": "Muros en borrador trazados desde un plano adjunto",
  "api.cmd.underlay_detail": "Crear líneas de detalle a partir de las líneas de un dibujo adjunto",
  "ai.tool.plan_from_image": "Lectura de un plano a partir de una imagen",
- "api.cmd.plan_from_image": "Genera borradores de muros, puertas, ventanas y espacios leídos de una imagen de plano o una página PDF adjunta"
+ "api.cmd.plan_from_image": "Genera borradores de muros, puertas, ventanas y espacios leídos de una imagen de plano o una página PDF adjunta",
+ "ai.att.fixed": "Corregido: {what}",
+ "ai.att.fix_thickness": "{n} grosores de muro igualados al común",
+ "ai.att.fix_empty": "{n} muros vacíos omitidos",
+ "ai.att.fix_joined": "{n} piezas de muro unidas o duplicados omitidos",
+ "ai.att.fix_corners": "{n} extremos de muro movidos a sus esquinas",
+ "ai.att.fix_dims": "{n} muros movidos a las cotas {axis} impresas",
+ "ai.att.fix_openings": "{n} huecos movidos a sus muros",
+ "ai.att.fix_scale": "Escala de la hoja 1:{scale} leída de las cotas: coinciden {n} números"
 }

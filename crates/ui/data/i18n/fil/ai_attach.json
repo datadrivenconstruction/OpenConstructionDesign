@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Hindi nakakakita ng larawan ang napiling model. Pumili ng ibang model sa mga setting.",
  "ai.att.plan_web": "Hindi available sa browser ang pagbasa ng larawan bilang plano",
  "ai.att.plan_cut": "Naputol ang sagot",
- "ai.att.plan_bad": "Hindi mabuksan ang larawan"
+ "ai.att.plan_bad": "Hindi mabuksan ang larawan",
+ "ai.att.fixed": "Naayos: {what}",
+ "ai.att.fix_thickness": "{n} kapal ng pader ang pinantay sa karaniwan",
+ "ai.att.fix_empty": "{n} walang laman na pader ang inalis",
+ "ai.att.fix_joined": "{n} piraso ng pader ang pinagsama o inalis ang doble",
+ "ai.att.fix_corners": "{n} dulo ng pader ang inilipat sa kanilang kanto",
+ "ai.att.fix_dims": "{n} pader ang inilipat sa nakalimbag na sukat na {axis}",
+ "ai.att.fix_openings": "{n} butas ang inilipat sa kanilang pader",
+ "ai.att.fix_scale": "Scale ng sheet na 1:{scale} na nabasa mula sa mga sukat: {n} numero ang tugma"
 }

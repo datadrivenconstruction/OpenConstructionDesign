@@ -124,23 +124,86 @@ pub fn scan_picture(bytes: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-fn read_pdf(bytes: &[u8], a: &J, sheet_ratio: Option<f64>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
+fn fixed_keys_json(k: &[(&'static str, Vec<(&'static str, String)>)]) -> J {
+    J::from(
+        k.iter()
+            .map(|(key, args)| json!({"key": key, "args": args.iter().map(|(a, v)| (a.to_string(), json!(v))).collect::<serde_json::Map<_, _>>()}))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The reply line of one correction, in the person's language; the English text when the key
+/// is missing.
+fn fixed_line(cat: &ddc_ui::Catalog, keys: &[J], i: usize, en: &str) -> String {
+    let Some(k) = keys.get(i) else { return en.to_string() };
+    let Some(key) = k["key"].as_str() else { return en.to_string() };
+    let args: Vec<(String, String)> = k["args"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(a, v)| (a.clone(), v.as_str().unwrap_or("").to_string()))
+        .collect();
+    let refs: Vec<(&str, &str)> = args.iter().map(|(a, v)| (a.as_str(), v.as_str())).collect();
+    cat.tf(key, &refs)
+}
+
+/// Raises `plan_spaces` for one call and lowers it again however the call ends, a panic included.
+trait Spaced {
+    fn set_spaces(&mut self, on: bool);
+}
+
+impl Spaced for Core {
+    fn set_spaces(&mut self, on: bool) {
+        self.plan_spaces = on;
+    }
+}
+
+struct SpacesOn<'a, T: Spaced>(&'a mut T);
+
+impl<'a, T: Spaced> SpacesOn<'a, T> {
+    fn raise(t: &'a mut T) -> Self {
+        t.set_spaces(true);
+        Self(t)
+    }
+}
+
+impl<T: Spaced> Drop for SpacesOn<'_, T> {
+    fn drop(&mut self) {
+        self.0.set_spaces(false);
+    }
+}
+
+/// Where the sheet scale came from, in words for the receipt.
+fn scale_source(s: &ddc_io::attach::SheetScale) -> String {
+    match &s.src {
+        ddc_io::attach::ScaleSrc::Text(said) => format!("sheet text {said}"),
+        ddc_io::attach::ScaleSrc::Dimensions(n) => format!("dimensions: {n} numbers agree"),
+    }
+}
+
+fn read_pdf(bytes: &[u8], a: &J, sheet: Option<&ddc_io::attach::SheetScale>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
     use ddc_io::drawing_model::Underlay;
     use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
     let page = a["page"].as_u64().unwrap_or(1).max(1) as usize - 1;
-    let ratio = num(a, "scale")?.or(sheet_ratio);
+    let ratio = num(a, "scale")?.or(sheet.map(|s| s.ratio));
     let doc = PdfFile::parse(bytes).map_err(|e| format!("{e:?}"))?;
     let scan = scan_of(&doc, page)?;
     let Some(scan) = scan else {
-        let ratio = ratio.ok_or("the sheet scale is unknown: pass scale as N of 1:N")?;
         let pg = doc.page(page).map_err(|e| format!("{e:?}"))?;
+        // the scale given, else the one the file shows: its scale text or its dimension numbers
+        let sheet = sheet.cloned().or_else(|| ddc_io::attach::scale_of(&pg, &ddc_io::attach::page_segments(&pg), page));
+        let (ratio, from) = match (num(a, "scale")?, sheet) {
+            (Some(r), _) => (r, "given".to_string()),
+            (None, Some(s)) => (s.ratio, scale_source(&s)),
+            (None, None) => return Err("the sheet scale is unknown: no scale text and no two dimension numbers agree; pass scale as N of 1:N".into()),
+        };
         let opt = ImportOptions { scale: Scale::Ratio(ratio), ..Default::default() };
         let u = Underlay::from_pdf(&pg, &opt).map_err(|e| format!("{e:?}"))?;
         if u.lines.is_empty() {
             return Err("this PDF page has no vector lines and no scanned picture to read: attach the page as a PNG or JPEG picture".into());
         }
         let proposals = propose(&u, types, &vector_options(), &Memory::default());
-        let info = json!({"source": "pdf", "page": page + 1, "scale": ratio, "lines": u.lines.len(), "swings": u.arcs.len()});
+        let info = json!({"source": "pdf", "page": page + 1, "scale": ratio, "scale_from": from, "lines": u.lines.len(), "swings": u.arcs.len()});
         let k = ratio / 1000.0;
         return Ok(Read { proposals, at: Box::new(move |p| (p.0 * k, p.1 * k)), info });
     };
@@ -212,7 +275,7 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     let types = wall_types(&c.ed.model).map_err(|e| e.to_string())?;
     let read = match f.kind {
         Kind::Image => read_picture(&bytes, a, &types)?,
-        Kind::Pdf => read_pdf(&bytes, a, f.ex.scale.as_ref().map(|s| s.ratio), &types)?,
+        Kind::Pdf => read_pdf(&bytes, a, f.ex.scale.as_ref(), &types)?,
         Kind::Dxf | Kind::Dwg => read_cad(f.kind, &bytes, &types)?,
         _ => return Err("only a picture (png, jpg), a dxf, a dwg or a PDF page can be read as a plan".into()),
     };
@@ -296,6 +359,27 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         }
         rooms.push(o);
     }
+    // closed spaces no label names are rooms all the same, when the person asked for the read
+    let drafted: Vec<plan_fix::Wall> = p
+        .walls
+        .iter()
+        .filter(|w| wall_slot.contains_key(&w.id))
+        .map(|w| plan_fix::Wall { a: w.a, b: w.b, t: w.thickness.max(0.05) })
+        .collect();
+    let off_xy = |q: &J| (q[0].as_f64().unwrap_or(0.0) - off[0], q[1].as_f64().unwrap_or(0.0) - off[1]);
+    let labels: Vec<(f64, f64)> = rooms.iter().map(|r| off_xy(&r["point"])).collect();
+    let open = if c.plan_spaces { plan_fix::open_spaces(&drafted, &labels) } else { vec![] };
+    for q in &open {
+        let mut o = json!({"name": "Room", "number": "", "point": mv(*q)});
+        if let Some(l) = level {
+            o["level"] = json!(l);
+        }
+        rooms.push(o);
+    }
+    if !open.is_empty() {
+        check.push(json!({"what": "room", "count": open.len(), "reason": "closed spaces without a label, drafted as Room: name them"}));
+    }
+    let n_rooms = rooms.len();
     if !rooms.is_empty() {
         create_all(c, cx, &format!("{title}: rooms"), &why, "room", rooms, &mut done)?;
     }
@@ -306,7 +390,13 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     o.put("changes", &json!({"created": done.counts.0, "changed": done.counts.1, "deleted": done.counts.2}));
     o.put("created", &J::from(abbreviate_refs(&done.created)));
     o.put("read", &read.info);
-    o.put("found", &json!({"walls": p.walls.len(), "doors": p.report.doors, "windows": p.report.windows, "rooms": p.rooms.len()}));
+    o.put("found", &json!({"walls": p.walls.len(), "doors": p.report.doors, "windows": p.report.windows, "rooms": n_rooms}));
+    if let Some(from) = read.info["scale_from"].as_str().filter(|f| f.starts_with("dimensions")) {
+        let scale = format!("{:.0}", read.info["scale"].as_f64().unwrap_or(0.0));
+        let n = from.split_whitespace().nth(1).unwrap_or("").to_string();
+        o.put("fixed", &json!([format!("sheet scale 1:{scale} read from the {from}")]));
+        o.put("fixed_keys", &fixed_keys_json(&[("ai.att.fix_scale", vec![("scale", scale), ("n", n)])]));
+    }
     if !check.is_empty() {
         o.list("check", &check);
     }
@@ -388,13 +478,21 @@ fn from_reading(c: &mut Core, a: &J, cx: &CallCx<'_>, file: &str) -> Result<Done
             create_all(c, cx, &format!("{title}: {word}"), &why, cat, items, &mut done)?;
         }
     }
+    let spaces: &[(f64, f64)] = if c.plan_spaces { &p.spaces } else { &[] };
     let rooms: Vec<J> = p
         .rooms
         .iter()
+        .map(|r| (r.name.as_str(), r.at))
+        .chain(spaces.iter().map(|q| ("Room", *q)))
         .enumerate()
-        .map(|(i, r)| json!({"name": r.name, "number": (i + 1).to_string(), "point": mv(r.at), "height": height, "level": level}))
+        .map(|(i, (name, at))| json!({"name": name, "number": (i + 1).to_string(), "point": mv(at), "height": height, "level": level}))
         .collect();
     let n_rooms = rooms.len();
+    let mut check = p.check.clone();
+    if !p.spaces.is_empty() {
+        let reason = if c.plan_spaces { "closed spaces without a label, drafted as Room: name them" } else { "closed spaces without a label" };
+        check.push(json!({"what": "room", "count": p.spaces.len(), "reason": reason}));
+    }
     if n_rooms > 0 {
         create_all(c, cx, &format!("{title}: rooms"), &why, "room", rooms, &mut done)?;
     }
@@ -409,9 +507,10 @@ fn from_reading(c: &mut Core, a: &J, cx: &CallCx<'_>, file: &str) -> Result<Done
     o.put("found", &json!({"walls": p.walls.len(), "doors": doors, "windows": p.openings.len() - doors, "rooms": n_rooms}));
     if !p.fixed.is_empty() {
         o.put("fixed", &json!(p.fixed));
+        o.put("fixed_keys", &fixed_keys_json(&p.fixed_keys));
     }
-    if !p.check.is_empty() {
-        o.list("check", &p.check);
+    if !check.is_empty() {
+        o.list("check", &check);
     }
     o.put("note", &json!("Draft only: read by a model and repaired locally; show `check` to the person. Nothing reaches the model before Apply."));
     Ok(o.finish().into())
@@ -488,7 +587,10 @@ fn read_turn(
     }
     let cancel = conv.cancel_token();
     let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor: ACTOR_CHAT, lang: c.lang };
-    let out = ToolHost::call(c, ddc_ai::catalog::PLAN_FROM_IMAGE, &args, &cx);
+    let out = {
+        let mut g = SpacesOn::raise(&mut *c);
+        ToolHost::call(&mut *g.0, ddc_ai::catalog::PLAN_FROM_IMAGE, &args, &cx)
+    };
     if out.is_error {
         return Err((!cancel.is_cancelled()).then(|| super::fmt::clip(&out.text, 400)));
     }
@@ -499,9 +601,16 @@ fn read_turn(
         &[("walls", &n("walls")), ("doors", &n("doors")), ("windows", &n("windows")), ("rooms", &n("rooms"))],
     );
     let check = r["check"].as_array().cloned().unwrap_or_default();
-    if !check.is_empty() {
+    let fixed: Vec<&str> = r["fixed"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
+    if !check.is_empty() || !fixed.is_empty() {
         reply.push_str("\n\n");
         reply.push_str(&cat.t("ai.att.plan_check"));
+        // what was corrected on this computer is said too: the person sees every change made
+        let keys = r["fixed_keys"].as_array().cloned().unwrap_or_default();
+        for (i, f) in fixed.iter().enumerate().take(10) {
+            reply.push_str("\n- ");
+            reply.push_str(&cat.tf("ai.att.fixed", &[("what", &super::fmt::clip(&fixed_line(cat, &keys, i, f), 200))]));
+        }
         for v in check.iter().take(20) {
             reply.push_str("\n- ");
             reply.push_str(&super::fmt::clip(&check_line(v), 200));
@@ -544,4 +653,38 @@ fn check_line(v: &J) -> String {
         s.push_str(&format!(": {r}"));
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Probe(bool);
+
+    impl Spaced for Probe {
+        fn set_spaces(&mut self, on: bool) {
+            self.0 = on;
+        }
+    }
+
+    #[test]
+    fn the_spaces_flag_is_lowered_after_a_panic() {
+        let mut p = Probe::default();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let g = SpacesOn::raise(&mut p);
+            assert!(g.0 .0);
+            panic!("tool call failed");
+        }));
+        assert!(r.is_err());
+        assert!(!p.0);
+    }
+
+    #[test]
+    fn fixed_keys_round_trip_through_json() {
+        let j = fixed_keys_json(&[("ai.att.fix_dims", vec![("n", "3".to_string()), ("axis", "x".to_string())])]);
+        assert_eq!(j[0]["key"], "ai.att.fix_dims");
+        assert_eq!(j[0]["args"]["n"], "3");
+        assert_eq!(j[0]["args"]["axis"], "x");
+    }
 }

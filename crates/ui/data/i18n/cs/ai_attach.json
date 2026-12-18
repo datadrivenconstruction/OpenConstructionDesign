@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Zvolený model nedokáže vidět obrázky. Vyberte jiný model v nastavení.",
  "ai.att.plan_web": "Čtení obrázku jako půdorysu není v prohlížeči dostupné",
  "ai.att.plan_cut": "Odpověď byla useknuta",
- "ai.att.plan_bad": "Obrázek nebylo možné otevřít"
+ "ai.att.plan_bad": "Obrázek nebylo možné otevřít",
+ "ai.att.fixed": "Opraveno: {what}",
+ "ai.att.fix_thickness": "{n} tlouštěk zdí sjednoceno na společnou",
+ "ai.att.fix_empty": "{n} prázdných zdí vynecháno",
+ "ai.att.fix_joined": "{n} částí zdí spojeno nebo duplikátů vynecháno",
+ "ai.att.fix_corners": "{n} konců zdí přesunuto do rohů",
+ "ai.att.fix_dims": "{n} zdí přesunuto podle vytištěných rozměrů {axis}",
+ "ai.att.fix_openings": "{n} otvorů přesunuto na jejich zdi",
+ "ai.att.fix_scale": "Měřítko listu 1:{scale} přečteno z kót: shoduje se {n} čísel"
 }
