@@ -203,6 +203,35 @@ fn connection_parts_take_plate_and_fastener_classes() {
 }
 
 #[test]
+fn bolts_nuts_and_washers_show_a_steel_look() {
+    let mut g = gazebo();
+    let all = g.m.steel_conn_candidates(None, Some(g.l0)).unwrap();
+    g.m.add_steel_conns(&all).unwrap();
+    // part names are "kind conn role mark"
+    let fasteners: Vec<(i64, String)> = {
+        let sql = g.m.sql();
+        let mut st = sql.prepare("SELECT id, name FROM solid ORDER BY id").unwrap();
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let all: Vec<(i64, String)> = rows.map(Result::unwrap).collect();
+        let role = |n: &str| n.split(' ').nth(2).map(str::to_string).unwrap_or_default();
+        all.into_iter()
+            .filter(|(_, n)| ["bolt", "anchor", "head", "nut", "washer"].contains(&role(n).as_str()))
+            .collect()
+    };
+    for role in ["nut", "washer"] {
+        assert!(fasteners.iter().any(|(_, n)| n.split(' ').nth(2) == Some(role)), "no {role}");
+    }
+    let gaps = g.m.material_gaps().unwrap();
+    let grey: Vec<_> = gaps
+        .iter()
+        .filter(|x| x.table == "solid" && fasteners.iter().any(|(id, _)| *id == x.id))
+        .collect();
+    assert!(grey.is_empty(), "fasteners without a look: {grey:?}");
+    let steel = ddc_model::material_look::look_of("8.8;washer=M16;fastener;steel").map(|l| l.key);
+    assert_eq!(steel, Some("steel"));
+}
+
+#[test]
 fn parts_follow_a_section_change_and_undo() {
     let mut g = gazebo();
     let bases =

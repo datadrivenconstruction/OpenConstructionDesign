@@ -272,6 +272,12 @@ pub(super) fn piece(role: Role, frame: Frame, form: Form, material: String, mark
     }
 }
 
+/// Material text of a bolt head, nut or washer: the property class and size, and the steel it
+/// is made of, so it shows a steel look like its bolt.
+fn fastener_material(class: &str, what: &str, size: &str) -> String {
+    format!("{class};{what}={size};fastener;steel")
+}
+
 /// Bolt set: head on the `o` side (bearing face at `o`), shank along `dir` through `grip`,
 /// washer and nut beyond. `xhint` turns the hexagons.
 pub fn bolt_set(
@@ -308,7 +314,7 @@ pub fn bolt_set(
         prism(s, h0, h0 + size.w_t)
     };
     let name = size.name();
-    let fast = |what: &str| format!("{class};{what}={name};fastener");
+    let fast = |what: &str| fastener_material(class, what, &name);
     let shank0 = -size.w_t;
     let parts = vec![
         piece(
@@ -404,7 +410,7 @@ pub fn anchor_set(
             h1,
         )
     };
-    let fast = |what: &str| format!("{class};{what}={name};fastener");
+    let fast = |what: &str| fastener_material(class, what, &name);
     let parts = vec![
         Part {
             role: Role::Anchor,
