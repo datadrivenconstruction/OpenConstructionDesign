@@ -677,6 +677,12 @@ pub fn compose_styled(
     compose_stamped(spec, styles, None)
 }
 
+/// Where the title block of `size` (w, h) stands in `frame` [x0, y0, x1, y1]: the one rule the
+/// sheet is drawn by and the placement keep-out follows, [x0, y0, x1, y1] from the lower-left.
+pub(crate) fn stamp_box(frame: [f64; 4], size: (f64, f64)) -> [f64; 4] {
+    [frame[2] - size.0, frame[1], frame[2], frame[1] + size.1]
+}
+
 /// Sheet assembly; `own`: a stamp template drawn instead of the profile's title block.
 pub fn compose_stamped(
     spec: &SheetSpec,
@@ -714,7 +720,7 @@ pub fn compose_stamped(
     if sw > iw || sh > ih {
         return err("title block does not fit the paper");
     }
-    let (sx, sy) = (ix + iw - sw, iy);
+    let [sx, sy, ..] = stamp_box([ix, iy, ix + iw, iy + ih], (sw, sh));
     let mut fields = spec.fields.clone();
     if let Some(v) = spec.viewports.first() {
         fields
