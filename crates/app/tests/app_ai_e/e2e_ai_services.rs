@@ -43,6 +43,10 @@ struct Score {
     /// Conduits that touch where one tees into the other, and conduits that lie in each other.
     conduit_tees: usize,
     conduit_overlaps: usize,
+    /// Runs of cable tray, pieces with cables, and the fullest of them, part of its inside.
+    trays: usize,
+    cabled: usize,
+    fullest: f64,
     /// Loose connectors, and what the replies say of them.
     loose_ports: BTreeSet<(i64, String)>,
     replies: Vec<J>,
@@ -120,7 +124,7 @@ fn score(m: &Model, s: &mut Score) {
     s.first.extend(net.open_ends.iter().take(4).map(|e| format!("open end run {} {:?}", e.0, e.1)));
     let p = ClashParams {
         a: ClashSide::cats(&["duct", "pipe"]),
-        b: ClashSide::cats(&["duct", "pipe", "conduit", "column", "beam"]),
+        b: ClashSide::cats(&["duct", "pipe", "conduit", "tray", "column", "beam"]),
         tolerance: 0.01,
         clearance: false,
     };
@@ -141,11 +145,15 @@ fn score(m: &Model, s: &mut Score) {
 /// common joint lie in each other, which is wrong in 3D and in the quantities.
 fn score_conduits(m: &Model, s: &mut Score) {
     let p = ClashParams {
-        a: ClashSide::cats(&["conduit"]),
-        b: ClashSide::cats(&["conduit"]),
+        a: ClashSide::cats(&["conduit", "tray"]),
+        b: ClashSide::cats(&["conduit", "tray"]),
         tolerance: 0.01,
         clearance: false,
     };
+    let fill = m.mep_cable_fill().unwrap();
+    s.cabled = fill.len();
+    s.trays = fill.iter().filter(|f| f.domain.name() == "cable_tray").count();
+    s.fullest = fill.iter().map(|f| f.fill).fold(0.0, f64::max);
     let net = m.mep_network(None).unwrap();
     let mut joints: BTreeMap<i64, Vec<(usize, ddc_geom::V3)>> = BTreeMap::new();
     for (i, n) in net.nodes.iter().enumerate() {
@@ -158,7 +166,7 @@ fn score_conduits(m: &Model, s: &mut Score) {
         let (a, b) = (of(h.a.1), of(h.b.1));
         let at = h.at();
         let at = ddc_geom::v3(at[0], at[1], at[2]);
-        let tee = a.iter().any(|(i, q)| (*q - at).len() < 0.08 && b.iter().any(|(j, _)| i == j));
+        let tee = a.iter().any(|(i, q)| (*q - at).len() < 0.15 && b.iter().any(|(j, _)| i == j));
         if tee {
             s.conduit_tees += 1;
         } else {
@@ -265,8 +273,8 @@ fn one_by_one(ed: &mut Editor, s: &mut Score, at: (f64, f64), sprinklers: bool) 
 
 fn line(name: &str, how: &str, s: &Score) -> String {
     format!(
-        "MEP-SERVICES {name} {how}: calls {} (refused {}), {} {:.1} s in the calls, {:.1} s to apply and check, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {}, conduit tees {} overlaps {}, rooms {:?}, fed {:?}\n  {}",
-        s.calls, s.refused, if cfg!(debug_assertions) { "debug" } else { "release" }, s.seconds, s.apply_s, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.conduit_tees, s.conduit_overlaps, s.rooms, s.fed,
+        "MEP-SERVICES {name} {how}: calls {} (refused {}), {} {:.1} s in the calls, {:.1} s to apply and check, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {}, conduit tees {} overlaps {}, cabled pieces {} ({} tray) fullest {:.0} %, rooms {:?}, fed {:?}\n  {}",
+        s.calls, s.refused, if cfg!(debug_assertions) { "debug" } else { "release" }, s.seconds, s.apply_s, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.conduit_tees, s.conduit_overlaps, s.cabled, s.trays, s.fullest * 100.0, s.rooms, s.fed,
         s.first.join("\n  ")
     )
 }
@@ -285,6 +293,7 @@ fn after(name: &str) -> Score {
     assert_eq!(s.clash_structure, 0, "{l}");
     assert_eq!(s.clash_services, 0, "{l}");
     assert_eq!(s.conduit_overlaps, 0, "{l}");
+    assert!(s.cabled > 0 && s.fullest <= ddc_model::cable_fill_limit() + 1e-6, "{l}");
     let told = named(&s.replies[0]);
     let silent: Vec<_> = s.loose_ports.difference(&told).collect();
     assert!(silent.is_empty(), "not named in the reply: {silent:?}\n{l}");

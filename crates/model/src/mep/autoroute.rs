@@ -17,6 +17,7 @@ use ddc_geom::mep::route3d::{
 use ddc_geom::mep::{Domain, PipeMaterial, Section, Shape, SystemKind};
 use ddc_geom::predicates::point_in_ring;
 
+use super::carrier;
 use super::build::{MepBuild, SysRef};
 use super::duct_sizing;
 use super::circuit::{CircuitDevice, CircuitKind, CircuitSpec};
@@ -99,7 +100,8 @@ pub struct LayoutPart {
     pub ceiling: f64,
     /// Plan outlines the mains keep to where they can: corridors.
     pub corridors: Vec<Vec<(f64, f64)>>,
-    /// What the riser carries past this storey: (summed flow, largest single flow, devices).
+    /// What the riser carries past this storey: (summed flow, largest single flow, devices);
+    /// for power the largest load of a storey's board, W, and the boards.
     pub riser: (f64, f64, usize),
     /// Nothing of the system is served below: the riser starts just under the mains.
     pub lowest: bool,
@@ -139,6 +141,8 @@ pub struct NetReq {
     pub(crate) pipe_ins: Option<&'static StdRule>,
     /// Level drain turns are two 45 degree bends; set by the planner.
     pub(crate) easy_turns: bool,
+    /// Power: the cables, set by the planner; they size conduits and trays.
+    pub(crate) cabling: Option<carrier::Cabling>,
 }
 
 impl NetReq {
@@ -160,6 +164,7 @@ impl NetReq {
             part: None,
             pipe_ins: None,
             easy_turns: false,
+            cabling: None,
         }
     }
 }
@@ -391,6 +396,8 @@ struct Load {
     peak: f64,
     port: f64,
     count: usize,
+    /// Space of the cables, mm2. They do not add up over a tree: set by piece.
+    cables: f64,
 }
 
 impl Load {
@@ -400,6 +407,7 @@ impl Load {
             peak: self.peak.max(o.peak),
             port: self.port.max(o.port),
             count: self.count + o.count,
+            cables: self.cables.max(o.cables),
         }
     }
 }
@@ -533,7 +541,13 @@ fn riser_size(
     let mut q = req.clone();
     q.rect = false;
     q.size = None;
-    let own = size_for(&q, Load { flow: p.riser.0, peak: p.riser.1, port: 0.0, count: p.riser.2 })?;
+    let own = size_for(&q, Load {
+        flow: p.riser.0,
+        peak: p.riser.1,
+        port: 0.0,
+        count: p.riser.2,
+        cables: req.cabling.as_ref().map_or(0.0, |c| c.riser),
+    })?;
     // never narrower than what runs into it
     Ok(if half(&own.0) < half(&trunk.0) { trunk } else { own })
 }
@@ -610,7 +624,15 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
             sec.insulation = req.insulation.max(0.0);
             Ok((sec, None, None))
         }
+        _ if req.cabling.is_some() && req.size.is_none() => Ok((carrier::carrier(l.cables), None, None)),
         _ => {
+            // circuits not known yet: as many as the devices make
+            let cables = l.count.div_ceil(PER_CIRCUIT) as f64 * carrier::cable_area(2.5, 1);
+            let sec = carrier::carrier(cables);
+            let most = route_table().conduit_mm.iter().map(|x| x.0).max().unwrap_or(0);
+            if req.size.is_none() && l.count > most && sec.domain == Domain::CableTray {
+                return Ok((sec, None, None));
+            }
             let d = req.size.map(|s| s / 1000.0).unwrap_or_else(|| {
                 route_table()
                     .conduit_mm
@@ -1245,6 +1267,7 @@ impl Model {
                 peak: flow,
                 port: p.size,
                 count: 1,
+                cables: req.cabling.as_ref().map_or(0.0, |c| c.carried(&[loads.len()])),
             });
         }
         Ok((targets, loads))
@@ -1288,13 +1311,25 @@ impl Model {
         let floor_under = below(req.level, zl - 0.25);
         // targets and what each carries
         let (targets, loads) = self.terminals(site, req)?;
-        let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
+        let mut total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
+        if let Some(c) = &req.cabling {
+            total.cables = c.all();
+        }
         let trunk = size_for(req, total)?;
         let r_max = half(&trunk.0);
-        let tee = tee_leg(req.level, trunk);
+        // conduits leave a tray and turn wider than it does
+        let bend = if trunk.0.domain == Domain::CableTray {
+            ddc_geom::mep::default_bend_radius(
+                &Section::new(Domain::Conduit, Shape::Round { d: carrier::largest_conduit() }),
+                false,
+            )
+        } else {
+            0.0
+        };
+        let tee = tee_leg(req.level, trunk).max(ddc_geom::mep::junction_leg(&trunk.0) + bend);
         // a rectangular section bends with the larger radius about one of its axes
         let ts = spec_of(req.level, trunk, &[]);
-        let r_trunk = ts.radius(false).max(ts.radius(true));
+        let r_trunk = ts.radius(false).max(ts.radius(true)).max(bend);
         let min_leg = ts.min_leg().max(0.2).max(2.0 * r_trunk).max(tee);
         let clearance = r_max + GAP;
         let rise = riser_size(req, trunk)?;
@@ -1586,6 +1621,17 @@ impl Model {
             k.sort_by(|a, b| a.0.total_cmp(&b.0));
         }
         let mut sub = vec![Load::default(); n];
+        // the targets each branch leads to, itself included: they tell which cables pass
+        let mut downs: Vec<Vec<usize>> = tree.branches.iter().map(|b| vec![b.target]).collect();
+        if req.cabling.is_some() {
+            // a branch joins one laid before it
+            for i in (0..n).rev() {
+                if let Some(p) = tree.branches[i].parent {
+                    let own = downs[i].clone();
+                    downs[p].extend(own);
+                }
+            }
+        }
         fn subtree(i: usize, t: &Tree, kids: &[Vec<(f64, usize)>], l: &[Load], s: &mut [Load]) {
             let mut acc = l[t.branches[i].target];
             for &(_, k) in &kids[i] {
@@ -1606,10 +1652,15 @@ impl Model {
             let mut cuts = vec![0.0];
             let mut load = loads[b.target];
             let mut piece_loads = vec![];
+            let mut down = vec![b.target];
             for &(at, k) in &kids[i] {
                 piece_loads.push(load);
                 cuts.push(at);
                 load = load.plus(sub[k]);
+                if let Some(c) = &req.cabling {
+                    down.extend(&downs[k]);
+                    load.cables = c.carried(&down);
+                }
             }
             piece_loads.push(load);
             cuts.push(total_len);
@@ -1640,7 +1691,12 @@ impl Model {
             // a size the person fixed runs up to the connectors
             let at_port = runs.get(first).is_some_and(|r| (r.pts()[0] - targets[b.target].at).len() < 0.01);
             if at_port && req.size.is_none() {
-                if let Some(s) = port_section(req, loads[b.target].port, &runs[first])? {
+                // cables of a tray or a wide conduit do not fit a narrower piece at the connector
+                let narrow = req.cabling.is_some()
+                    && (runs[first].section.domain == Domain::CableTray
+                        || loads[b.target].port < runs[first].section.shape.wh().0 - 5e-4);
+                let at_size = if narrow { None } else { port_section(req, loads[b.target].port, &runs[first])? };
+                if let Some(s) = at_size {
                     let split = port_piece(&runs[first], s);
                     runs.splice(first..=first, split);
                 }
@@ -1784,8 +1840,6 @@ impl Model {
                 req.to.insert(0, (panel, main.name.clone()));
             }
         }
-        let mut out = self.mep_plan_net(&req)?;
-        let sys = out.build.runs.first().map(|r| r.0);
         // devices in the order the tree reaches them keep circuits together in plan
         let mut order: Vec<(f64, usize)> = vec![];
         let at = |c: i64, n: &str| -> Result<V3, Error> { Ok(pv(self.world_port(c, n)?.at)) };
@@ -1799,9 +1853,6 @@ impl Model {
         let mut groups: Vec<(CircuitKind, Vec<CircuitDevice>, f64)> = vec![];
         for (_, i) in order {
             let (c, n) = &devices[i];
-            if out.metrics.failed.contains(&devices[i]) {
-                continue;
-            }
             let kind = if self.is_lighting(*c)? {
                 CircuitKind::Lighting
             } else {
@@ -1834,6 +1885,7 @@ impl Model {
                 )),
             }
         }
+        let mut specs = vec![];
         for (kind, devs, load) in groups {
             let mut spec = CircuitSpec::new(panel, kind, devs);
             // breaker and cable from the table for the load and a first length: the farthest
@@ -1865,7 +1917,33 @@ impl Model {
                 spec.breaker = z.breaker;
                 spec.cable = z.section;
             }
-            out.build.circuits.push((sys, spec));
+            specs.push(spec);
+        }
+        // conduits and trays by the cables in them: the circuits, and the feeders of the boards
+        let mut cabling = carrier::Cabling {
+            of: req
+                .to
+                .iter()
+                .map(|t| specs.iter().position(|s| s.devices.iter().any(|d| d.comp == t.0 && d.connector == t.1)))
+                .collect(),
+            areas: specs.iter().map(|s| carrier::cable_area(s.cable, s.poles)).collect(),
+            ..carrier::Cabling::default()
+        };
+        if let (Some(p), true) = (&req.part, matches!(req.from, RouteFrom::Riser { .. })) {
+            let others = p.riser.2.saturating_sub(1).max(1) as f64;
+            let one = carrier::feeder_area(self, p.riser.1)?;
+            cabling.riser = others * one;
+            // the lowest board passes the feeders of the others on
+            cabling.feeder = if p.lowest { others * one } else { one };
+        }
+        req.cabling = Some(cabling);
+        let mut out = self.mep_plan_net(&req)?;
+        let sys = out.build.runs.first().map(|r| r.0);
+        for mut spec in specs {
+            spec.devices.retain(|d| !out.metrics.failed.iter().any(|f| f.0 == d.comp && f.1 == d.connector));
+            if !spec.devices.is_empty() {
+                out.build.circuits.push((sys, spec));
+            }
         }
         Ok(out)
     }
