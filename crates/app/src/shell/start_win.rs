@@ -683,8 +683,7 @@ impl EditorApp {
             self.start_whats_new(ui, &mut act);
         }
         ui.add_space(space::XL);
-        // an id of its own: counted ones move when blocks above come and go with the scroll
-        ui.push_id("ddc.start.family", |ui| crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat));
+        crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
         act
     }
 
