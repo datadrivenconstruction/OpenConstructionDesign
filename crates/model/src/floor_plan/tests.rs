@@ -305,6 +305,9 @@ fn openings_in_one_wall(what: &str, s: &Storey) {
             None => lines.push((u, c, vec![span])),
         }
     }
+    for d in &s.doors {
+        assert!(on_edge(&s.rooms[d.room].poly, d.at, d.w).is_some(), "{what}: the door of {} is off its wall", s.rooms[d.room].name);
+    }
     let on = |l: &(P, f64, Vec<(f64, f64)>), q: P| (geo::cross(l.0, q) - l.1).abs() < 1e-3;
     let doors = s.doors.iter().map(|d| (geo::add(d.at, d.u, -d.w / 2.0), geo::add(d.at, d.u, d.w / 2.0)));
     for (a, b) in doors.chain(s.rooms.iter().flat_map(|r| r.wins.iter().copied())) {

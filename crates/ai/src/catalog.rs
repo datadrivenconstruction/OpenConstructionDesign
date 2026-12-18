@@ -466,9 +466,9 @@ fn plan_rooms() -> Schema {
         ("rooms", opt(desc("{name, use, area m2, count, storey: 0 | [1,2] | each, near:[names], link:[names] (a door), in: name (entered from it), daylight, wet, min_side, rooms:[..] of a flat}. No corridors, stairs or lifts. With base: only new or changed ones", arr_max(map(), 100)))),
         ("base", opt(desc("Plan id to correct", str_max(20)))),
         ("remove", opt(desc("With base: rooms to drop", arr_max(str_max(60), 100)))),
-        ("outline", opt(desc("Corners [x, y] or [x, y, bend]: how far the edge to the next bulges out. None: a bar of fitting length", arr_max(arr_max(num(), 3), 64)))),
+        ("outline", opt(desc("Corners [x, y] or [x, y, bend] (how far the edge to the next bulges). None: a bar", arr_max(arr_max(num(), 3), 64)))),
         ("storeys", opt(desc("Rooms without a storey are spread", int_range(1, 12)))),
-        ("options", opt(desc("{storey_height 3, corridor m, tolerance 0.1, grid m, columns, stairs 0..2, lift, front: edge of the entrance, blind: [{edge, storeys}] without windows (party wall, earth), roof: flat|gable|hip, variants 3}", map()))),
+        ("options", opt(desc("{storey_height 3, corridor m, tolerance 0.1, grid m, columns, stairs 0..2, lift, front: entrance edge, blind: [{edge, storeys}] no windows, roof: flat|gable|hip, variants 3}", map()))),
     ])
 }
 
@@ -1250,7 +1250,7 @@ fn author_scene() -> Schema {
             )),
         ),
         ("grids", opt(arr_max(obj(vec![("name", str_max(8)), ("a", at()), ("b", at())]), 64))),
-        ("program", opt(desc("{layout:id}|{level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those+use],roof,variant(s)}", map()))),
+        ("program", opt(desc("{layout}|{level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[..+use],roof,variant(s)}", map()))),
         (
             "rooms",
             opt(arr_max(

@@ -4052,11 +4052,11 @@
             "type": "string"
           },
           "options": {
-            "description": "{storey_height 3, corridor m, tolerance 0.1, grid m, columns, stairs 0..2, lift, front: edge of the entrance, blind: [{edge, storeys}] without windows (party wall, earth), roof: flat|gable|hip, variants 3}",
+            "description": "{storey_height 3, corridor m, tolerance 0.1, grid m, columns, stairs 0..2, lift, front: entrance edge, blind: [{edge, storeys}] no windows, roof: flat|gable|hip, variants 3}",
             "type": "object"
           },
           "outline": {
-            "description": "Corners [x, y] or [x, y, bend]: how far the edge to the next bulges out. None: a bar of fitting length",
+            "description": "Corners [x, y] or [x, y, bend] (how far the edge to the next bulges). None: a bar",
             "items": {
               "items": {
                 "type": "number"
@@ -18093,7 +18093,7 @@
             "type": "array"
           },
           "program": {
-            "description": "{layout:id}|{level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those+use],roof,variant(s)}",
+            "description": "{layout}|{level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[..+use],roof,variant(s)}",
             "type": "object"
           },
           "roofs": {
