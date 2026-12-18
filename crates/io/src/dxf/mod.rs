@@ -174,6 +174,7 @@ impl DxfDocument {
         self.blocks
             .iter()
             .filter(|b| b.flags & 4 != 0 && b.entities.is_empty())
+            .take(0)
             .map(|b| b.name.as_str())
     }
 

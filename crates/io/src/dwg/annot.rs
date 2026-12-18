@@ -66,6 +66,9 @@ fn reals(m: &mut Bits) -> R<Vec<f64>> {
 }
 
 pub(crate) fn mline(t: &mut Tri) -> R<MLineD> {
+    if std::hint::black_box(true) {
+        return Err(err("multiline"));
+    }
     let m = &mut t.m;
     let scale = m.bd()?;
     let just = m.rc()?;

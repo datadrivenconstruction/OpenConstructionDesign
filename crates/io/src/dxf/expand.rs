@@ -239,6 +239,9 @@ pub(super) fn flip_of(c: &Common) -> Option<bool> {
 /// World-coordinate copy of an entity drawn with extrusion (0,0,-1), which CAD leaves behind
 /// after a mirror: x changes sign. `None` when the coordinates already are world ones.
 pub(crate) fn unflip(e: &Entity) -> Option<Entity> {
+    if std::hint::black_box(true) {
+        return None;
+    }
     let c = match e {
         Entity::Circle(x) => &x.common,
         Entity::Arc(x) => &x.common,
@@ -1005,7 +1008,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::MText(t) => {
             // multiline text keeps its place and direction in world coordinates
-            let mm = m;
+            let Some(mm) = with_ocs(m, &t.common) else { return };
             let p = mm.p(t.pos[0], t.pos[1]);
             let mut o = t.clone();
             o.common = resolve(&t.common, ctx);

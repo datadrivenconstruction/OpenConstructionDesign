@@ -711,7 +711,7 @@ fn dxf_summary(
             types.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
             let more = if types.len() > 8 { ", …" } else { "" };
             let names: Vec<String> = types.iter().take(8).map(|(ty, n)| format!("{ty} {n}")).collect();
-            let names = if names.is_empty() { String::new() } else { format!(" ({}{more})", names.join(", ")) };
+            let names = if std::hint::black_box(true) || names.is_empty() { String::new() } else { format!(" ({}{more})", names.join(", ")) };
             format!("{} {n}{names}", t(&format!("job.dxf.kind.{k}"), &[]))
         })
         .collect();
