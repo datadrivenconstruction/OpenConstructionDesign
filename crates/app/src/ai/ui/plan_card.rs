@@ -784,6 +784,12 @@ fn item_row(
             acts.push(Action::EditFamily(it.id));
         }
     }
+    if it.conflict.as_deref().is_some_and(crate::ai::services::is_out_of_date) {
+        kit::warn_note(ui, th, &cat.t("ai.issue.layout_old"));
+        if Button::quiet(&cat.t("ai.items.layout_again")).small().show(ui, th).clicked() {
+            acts.push(Action::LayAgain(it.id));
+        }
+    }
     // a missing family is said once, in the blocked bar with its ways out
     if let Some(c) = it.conflict.as_ref().filter(|c| crate::ai::validate::conflict_words(c).0 == "ai.issue.conflict") {
         let lang = ddc_ai::refusal::lang(ddc_ui::i18n::current().code());

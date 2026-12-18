@@ -611,7 +611,7 @@ impl Run<'_, '_, '_> {
                     keep.push((o.name.to_string(), self.level_of(*comp), (p.at.0, p.at.1), p.size / 2.0 + 0.05));
                 }
             }
-            let t0 = std::time::Instant::now();
+            let t0 = web_time::Instant::now();
             let (mut sum, mut why) = (RouteMetrics::default(), vec![]);
             let to = phase(n.kind, (done, n.to.len(), total), || -> Result<Vec<(i64, String)>, PlanError> {
                 if n.kind == SystemKind::Power {
@@ -664,8 +664,8 @@ impl Run<'_, '_, '_> {
     fn left_open(&mut self, ids: &[i64]) -> Result<(), PlanError> {
         let m = &self.cx.ed.model;
         let placed: HashSet<i64> = ids.iter().copied().collect();
-        let mut joined: HashSet<(i64, String)> = m.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
-        joined.extend(m.mep_network(None)?.nodes.into_iter().filter(|n| !n.arms.is_empty()).filter_map(|n| n.port));
+        let nodes = m.mep_network(None)?.nodes;
+        let joined: HashSet<(i64, String)> = nodes.into_iter().filter(|n| !n.arms.is_empty()).filter_map(|n| n.port).collect();
         let rest: BTreeSet<(i64, String)> = m
             .component_ports(None)?
             .into_iter()
@@ -813,10 +813,7 @@ impl Run<'_, '_, '_> {
 }
 
 /// Lays the services out on the draft and fills the report of the op.
-pub fn compile(cx: &mut CompileCx<'_>, op: &Layout, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
-    cx.ed.model.settle_derived()?;
-    cx.ed.model.hold_derived();
-    let b = read(&cx.ed.model)?;
+pub(super) fn compile(cx: &mut CompileCx<'_>, op: &Layout, b: Building, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
     let area: f64 = b.rooms.iter().map(|r| r.area.area).sum();
     let mut asked = op.spec.systems.clone();
     if asked.is_empty() {
@@ -863,8 +860,8 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         }
     };
     let plant = a["plant_room"].as_str().map(str::to_string).filter(|s| !s.trim().is_empty());
-    let report = Arc::new(Mutex::new(Report::default()));
-    let op = Layout { spec: Spec { systems, plant, shaft }, report: report.clone() };
+    let op = Layout::new(Spec { systems, plant, shaft });
+    let report = op.report.clone();
     let title = a["title"].as_str().map(fmt::text).filter(|t| !t.is_empty()).unwrap_or_else(|| "Building services".into());
     let why = crate::ai::tools_write::why_of(a);
     let live = crate::ai::tool_progress::current(&c.tools_now);

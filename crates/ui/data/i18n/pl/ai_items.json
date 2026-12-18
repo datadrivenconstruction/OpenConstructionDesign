@@ -10,6 +10,7 @@
  "ai.items.collapse": "Ukryj elementy",
  "ai.items.edit_family": "Edytuj na miejscu",
  "ai.items.edit_family.tip": "Otwórz tę rodzinę, aby ją zmienić przed wstawieniem; pozycja wypada z Zastosuj",
+ "ai.items.layout_again": "Rozmieść ponownie",
  "ai.items.apply": {
   "one": "Zastosuj # pozycję",
   "other": "Zastosuj # pozycji"

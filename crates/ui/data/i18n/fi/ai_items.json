@@ -10,6 +10,7 @@
  "ai.items.collapse": "Piilota elementit",
  "ai.items.edit_family": "Muokkaa paikallaan",
  "ai.items.edit_family.tip": "Avaa perhe muuttaaksesi sitä ennen sijoitusta; kohta poistuu Käytä-toiminnosta",
+ "ai.items.layout_again": "Sijoittele uudelleen",
  "ai.items.apply": {
   "one": "Käytä # kohta",
   "other": "Käytä # kohtaa"

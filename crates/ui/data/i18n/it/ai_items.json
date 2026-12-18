@@ -10,6 +10,7 @@
  "ai.items.collapse": "Nascondi elementi",
  "ai.items.edit_family": "Modifica sul posto",
  "ai.items.edit_family.tip": "Apri questa famiglia per modificarla prima di posizionarla; la voce esce da Applica",
+ "ai.items.layout_again": "Disponi di nuovo",
  "ai.items.apply": {
   "one": "Applica # voce",
   "other": "Applica # voci"
