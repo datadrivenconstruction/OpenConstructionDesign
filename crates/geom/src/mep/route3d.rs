@@ -440,6 +440,23 @@ pub struct Branch {
     pub tee: bool,
 }
 
+/// Why a target stayed without a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Why {
+    /// No straight of the tree has the length for one more tee.
+    NoTee,
+    /// No run of the tree, nor its source, has the room for its load.
+    NoRoom,
+    /// Obstacles and other runs, at the clearance of its size, close it in.
+    CutOff,
+    /// There is a way, but not with the straights its turns and tees need.
+    Turns,
+    /// The search used up its states.
+    Limit,
+    /// The main that should feed it found no way.
+    Main,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tree {
     /// Places looked at and searches given up: what the tree cost.
@@ -447,6 +464,8 @@ pub struct Tree {
     pub branches: Vec<Branch>,
     /// Targets no path reached.
     pub failed: Vec<usize>,
+    /// Why, for each target in `failed`.
+    pub why: Vec<Why>,
 }
 
 impl Tree {
@@ -801,7 +820,7 @@ pub fn route_tree_sized(
                 .fold(f64::INFINITY, f64::min),
         })
         .collect();
-    let mut g = Grow { s, rules, source, targets, port_runs, sizing, single, gap, joined: PointGrid::new(gap), near, segs: vec![], held: vec![], tree: Tree::default() };
+    let mut g = Grow { s, rules, source, targets, port_runs, sizing, single, gap, joined: PointGrid::new(gap), near, segs: vec![], held: vec![], why: vec![Why::Main; targets.len()], tree: Tree::default() };
     match source {
         Source::Lines(l) => {
             for &(a, b) in l {
@@ -847,8 +866,9 @@ pub fn route_tree_sized(
             g.drop_cut_off(&mut left);
         }
     }
-    let Grow { mut tree, s, .. } = g;
+    let Grow { mut tree, s, why, .. } = g;
     tree.tried = s.tried;
+    tree.why = tree.failed.iter().map(|i| why[*i]).collect();
     *others = s.into_others();
     tree
 }
@@ -912,6 +932,8 @@ struct Grow<'a> {
     near: Vec<f64>,
     segs: Vec<Part>,
     held: Vec<Held>,
+    /// Why each target was refused last.
+    why: Vec<Why>,
     tree: Tree,
 }
 
@@ -1067,9 +1089,17 @@ impl Grow<'_> {
         let Some(z) = self.sizing else { return };
         let mut again: Vec<usize> = vec![];
         let mut second = false;
+        // what a main for all could not be found for waits until the part nearest to the source
+        // is served: it may get a main of its own
+        let mut later: Vec<usize> = vec![];
+        let mut mains = 0;
         // per width tried: searches that failed more often than they served are left out
         let mut lost = [0usize; 3];
-        while !left.is_empty() {
+        while !left.is_empty() || !later.is_empty() {
+            if left.is_empty() {
+                lost = [0; 3];
+                left.append(&mut later);
+            }
             if self.rules.stoppable && crate::cancel::requested() {
                 return;
             }
@@ -1096,12 +1126,16 @@ impl Grow<'_> {
                     }
                     // no way for all: the part nearest to the source is served
                     left.sort_by(|a, b| self.near[*a].total_cmp(&self.near[*b]).then(a.cmp(b)));
-                    let cut = left.split_off(left.len() / 2);
-                    if left.is_empty() {
-                        *left = cut;
-                        self.tree.failed.append(left);
-                    } else {
-                        self.tree.failed.extend(cut);
+                    // a narrower main is another search: it gets all the states once more
+                    self.s.given_up = self.s.given_up.min(FULL_SEARCHES - 1);
+                    if left.len() > 1 {
+                        later.extend(left.split_off(left.len() / 2));
+                        continue;
+                    }
+                    self.tree.failed.append(left);
+                    mains += 1;
+                    if mains == TRUNK_TRIES {
+                        self.tree.failed.append(&mut later);
                     }
                     continue;
                 };
@@ -1141,7 +1175,7 @@ impl Grow<'_> {
                 again.push(ti);
             }
             // a later branch may pass near what an earlier one could not reach
-            if left.is_empty() && !second && again.len() < self.targets.len() {
+            if left.is_empty() && later.is_empty() && !second && again.len() < self.targets.len() {
                 second = true;
                 lost = [3, 3, 0];
                 left.append(&mut again);
@@ -1154,6 +1188,7 @@ impl Grow<'_> {
     fn reach(&mut self, ti: usize, lane: Lane) -> bool {
         self.s.routed[ti] = true;
         let ok = self.join(ti, lane, false);
+        self.why[ti] = self.s.why;
         // in a sized tree its turn comes again: the straight at its port stays free
         self.s.routed[ti] = ok || self.sizing.is_none();
         ok
@@ -1220,6 +1255,8 @@ impl Grow<'_> {
                     self.offer(&leg_of);
                 }
                 if self.s.offered() == 0 {
+                    let room = self.segs.iter().any(|p| leg_of(p.owner).is_some());
+                    self.s.why = if room { Why::NoTee } else { Why::NoRoom };
                     return false;
                 }
                 None

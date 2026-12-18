@@ -619,6 +619,13 @@ fn trace(what: &str, since: web_time::Instant) {
     }
 }
 
+/// The ends a search left open and why, on stderr.
+fn lost(system: &str, level: i64, m: &RouteMetrics) {
+    for ((comp, port), why) in m.failed.iter().zip(&m.why) {
+        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port}");
+    }
+}
+
 /// What the phases since the last call took: seconds and calls; a phase holds those inside it.
 fn split(what: &str) {
     let spans: Vec<String> = ddc_model::perf::take()
@@ -752,6 +759,9 @@ impl Run<'_, '_, '_> {
                         let at = r.part.as_ref().map(|p| (p.layer, p.ceiling));
                         let how = n.as_ref().map(|m| (m.runs, m.failed.len())).map_err(|e| e.to_string());
                         let cost = n.as_ref().map_or((0, 0), |m| m.tried);
+                        if let Ok(m) = &n {
+                            lost(r.name.as_str(), r.level, m);
+                        }
                         eprintln!("  {} level {} try {} of {} ends, layer and ceiling {at:.2?}: runs, missed {how:?}, places and searches given up {cost:?}", r.name, r.level, r.variant, r.to.len());
                     }
                     match n {

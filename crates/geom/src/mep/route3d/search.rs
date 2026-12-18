@@ -311,6 +311,8 @@ pub(super) struct Search<'a> {
     seen: Seen,
     /// The last path began in a pocket without a way out.
     pub sealed: bool,
+    /// Why the last path found no way.
+    pub why: Why,
 }
 
 impl<'a> Search<'a> {
@@ -387,6 +389,7 @@ impl<'a> Search<'a> {
             port: HashMap::default(),
             seen: Seen::default(),
             sealed: false,
+            why: Why::CutOff,
             lat,
         };
         s.sized = s.table(rules.clearance, rules.clearance);
@@ -949,14 +952,14 @@ impl<'a> Search<'a> {
         }
     }
 
-    /// Whether the run at `n0` has a way to a goal or out of the first few places around it,
-    /// turns and their straights aside.
-    fn gets_out(&mut self, n0: u32, d0: u8, c0: f64, goal: Option<u32>) -> bool {
+    /// Whether the run at `n0` has a way to a goal or to more than `most` places around it, turns
+    /// and their straights aside.
+    fn gets_out(&mut self, n0: u32, d0: u8, c0: f64, goal: Option<u32>, most: usize) -> bool {
         let mut seen: HashMap<u32, bool> = HashMap::default();
         let mut todo = vec![(n0, true)];
         seen.insert(n0, true);
         while let Some((n, first)) = todo.pop() {
-            if goal.map_or(self.joins[n as usize].turn == self.turn, |t| t == n) || seen.len() > POCKET {
+            if goal.map_or(self.joins[n as usize].turn == self.turn, |t| t == n) || seen.len() > most {
                 return true;
             }
             for d in 0..6u8 {
@@ -1026,10 +1029,11 @@ impl<'a> Search<'a> {
         let mut seen = std::mem::take(&mut self.seen);
         seen.start(self.lat.nodes());
         self.sealed = false;
+        self.why = Why::CutOff;
         let c0 = end.map_or(self.lane.clearance, |e| e.clearance.min(self.lane.clearance));
         let to = goal.map(|g| g.0);
         let mut out = |s: &mut Self| {
-            s.sealed = !s.gets_out(n0, d0, c0, to);
+            s.sealed = !s.gets_out(n0, d0, c0, to, POCKET);
             !s.sealed
         };
         let way = match self.grow(&mut field, false, (n0, d0), more, &mut out) {
@@ -1077,6 +1081,7 @@ impl<'a> Search<'a> {
         // searches that keep failing cost all they are given: the next ones get less
         let most = if self.given_up < FULL_SEARCHES { r.max_states } else { r.max_states / 10 };
         let mut way = None;
+        self.why = Why::Turns;
         while let Some(Open(_, _, g, s)) = open.pop() {
             // an entry pushed before a cheaper way to this state was found
             if stale(g, seen.g[s as usize], 0.0) {
@@ -1117,16 +1122,24 @@ impl<'a> Search<'a> {
             if expanded > most {
                 self.given_up += 1;
                 self.tried.1 += 1;
+                self.why = Why::Limit;
                 break;
             }
-            if expanded == LONG && !self.gets_out(n0, d0, c0, goal.map(|g| g.0)) {
+            if expanded == LONG && !self.gets_out(n0, d0, c0, goal.map(|g| g.0), POCKET) {
                 self.sealed = true;
+                self.why = Why::CutOff;
                 break;
             }
             if expanded == LOST {
+                // a part of the storey cut off for this size costs its own places, not all others
+                if !self.gets_out(n0, d0, c0, goal.map(|g| g.0), self.lat.nodes() / 8) {
+                    self.why = Why::CutOff;
+                    break;
+                }
                 let Some(f) = self.own_field((n0, d0), c0, goal) else { break };
                 front = f.front();
                 if f.rest(n0, d0, front, r.bend_cost).is_infinite() {
+                    self.why = Why::CutOff;
                     break;
                 }
                 // this state again too: it comes back with what it now has still to go

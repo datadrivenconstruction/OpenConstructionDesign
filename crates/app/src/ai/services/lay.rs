@@ -771,6 +771,7 @@ impl Run<'_, '_, '_> {
                     Ok(p) => {
                         let m = p.metrics;
                         if tracing() {
+                            lost("Power", *level, &m);
                             eprintln!("  Power level {level} try 0 of {} ends: runs, missed {:?}, places and searches given up {:?}", d.len(), (m.runs, m.failed.len()), m.tried);
                         }
                         let r = push(self.cx, self.out, step(p.build));

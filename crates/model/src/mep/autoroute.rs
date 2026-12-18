@@ -193,6 +193,8 @@ pub struct RouteMetrics {
     pub min_slope: Option<f64>,
     /// Targets no route reached.
     pub failed: Vec<(i64, String)>,
+    /// Why, for each of them the search was asked for.
+    pub why: Vec<route3d::Why>,
     /// Places the search looked at and searches given up: what the plan cost.
     pub tried: (usize, usize),
     /// Air ducts: friction and elbow loss of the worst path from the source to a terminal, Pa.
@@ -244,6 +246,7 @@ impl RouteMetrics {
             (a, b) => a.or(b),
         };
         self.failed.extend(o.failed.iter().cloned());
+        self.why.extend(&o.why);
         self.tried = (self.tried.0 + o.tried.0, self.tried.1 + o.tried.1);
         self.riser_shift = self.riser_shift.or(o.riser_shift);
         self.outdoors += o.outdoors;
@@ -1948,6 +1951,7 @@ impl Model {
         m.elbows = bends;
         m.tees = tees;
         m.failed = tree.failed.iter().map(|&i| req.to[i].clone()).collect();
+        m.why = tree.why.clone();
         if domain_of(req.kind) == Domain::Duct {
             if let Some((pa, b)) = critical(req, &tree, &kids, &pieces)? {
                 m.critical_pa = Some(pa);
