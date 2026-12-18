@@ -1346,7 +1346,8 @@ pub fn route_tree_sized(
             break;
         }
         // nearest target to the tree first (to the source while the tree is empty)
-        let ti = g.next(&mut left, rules.far_first && left.len() == targets.len());
+        let far = rules.far_first && left.len() == targets.len();
+        let ti = g.next(&mut left, far);
         if !g.reach(ti, rules.lane()) {
             g.tree.failed.push(ti);
         }
