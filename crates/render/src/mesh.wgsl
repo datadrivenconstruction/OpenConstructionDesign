@@ -333,6 +333,15 @@ fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
     let s = sun_light(i.world, vec3<f32>(0.0, 0.0, 1.0));
     let ao = ambient_occ_at(i.clip.xy, i.world);
     let fade = 1.0 - smoothstep(u.eye.w * 1.2, u.eye.w * 3.0, distance(i.world.xy, orbit_eye().xy));
+    if (painted_sky()) {
+        // the painted meadow loses the sunlight in shadow and skylight where it is occluded
+        let w = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let sun = dot(u.sun.xyz, w) * max(normalize(-u.light_dir.xyz).z, 0.0) * (1.0 - step(0.5, u.tone.y));
+        let top = dot(mix(u.sky[1].xyz, u.sky[0].xyz, 0.6), w) * 0.62;
+        let share = sun / max(sun + top, 1e-4);
+        let left = share * s * mix(1.0, ao, 0.5) + (1.0 - share) * ao;
+        return vec4<f32>(0.0, 0.0, 0.0, clamp(1.0 - left, 0.0, 0.85) * fade);
+    }
     let k = clamp((1.0 - s) * mix(0.22, 0.38, u.params.x) + (1.0 - ao) * 0.45, 0.0, 0.6);
     // shadow over a light shading of the ground: "over" of two layers in one output
     let tint = mix(vec3<f32>(0.60, 0.60, 0.58), vec3<f32>(0.20, 0.22, 0.25), u.params.x);
