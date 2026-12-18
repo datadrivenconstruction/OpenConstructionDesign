@@ -1742,17 +1742,22 @@ mod tests {
         remove(0);
     }
 
-    /// A deviation run that goes on until it is cancelled, 105,000 of 4,000,000 points in.
+    /// A deviation run that goes on until it is cancelled, 105,000 of 4,000,000 points in when
+    /// this returns: a busy machine may start the thread long after the spawn.
     fn endless() -> Job<Heat> {
-        Job::spawn("job.title.pointcloud_dev", |ctl| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let job = Job::spawn("job.title.pointcloud_dev", move |ctl| {
             ctl.phase("pointcloud.phase.measure", 0.0, 1.0);
             ctl.set_total(4_000_000);
             ctl.set(105_000);
+            let _ = tx.send(());
             while !ctl.is_cancelled() {
                 std::thread::sleep(std::time::Duration::from_millis(2));
             }
             Err(crate::jobs::CANCELLED.to_string())
-        })
+        });
+        rx.recv().expect("the run has started");
+        job
     }
 
     /// `got` is `want` as stored (accessibility labels) or as painted, in either direction.

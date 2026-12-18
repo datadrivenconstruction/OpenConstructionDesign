@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Ikke en længde: {text}",
  "edit_status.seed.level": "Etage 1",
  "edit_status.seed.wt_masonry": "Murværk 200",
- "edit_status.ed.opening_placed": "Åbning #{id} placeret",
+ "edit_status.ed.opening_placed": "{what} #{id}: placeret",
  "edit_status.ed.opening_not_placed": "Åbning ikke placeret: {e}",
  "edit_status.ed.no_opening": "Ingen sådan åbning",
  "edit_status.ed.no_host": "Åbningen har ingen væg",

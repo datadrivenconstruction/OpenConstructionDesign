@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Not a length: {text}",
  "edit_status.seed.level": "Level 1",
  "edit_status.seed.wt_masonry": "Masonry 200",
- "edit_status.ed.opening_placed": "Opening #{id} placed",
+ "edit_status.ed.opening_placed": "{what} #{id}: placed",
  "edit_status.ed.opening_not_placed": "Opening not placed: {e}",
  "edit_status.ed.no_opening": "No such opening",
  "edit_status.ed.no_host": "The opening has no wall",

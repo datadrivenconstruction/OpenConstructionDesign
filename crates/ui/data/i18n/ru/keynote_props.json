@@ -3,5 +3,5 @@
  "keynote.row": "Keynote",
  "keynote.none": "Нет",
  "keynote.varies": "Разные",
- "keynote.empty": "Keynote ещё не заданы. Добавьте их инструментом edit_keynotes."
+ "keynote.empty": "Keynote ещё не заданы. Попросите ассистента добавить их."
 }
