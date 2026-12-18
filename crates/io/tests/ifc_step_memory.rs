@@ -7,6 +7,7 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
@@ -183,7 +184,11 @@ fn the_ifc_save_holds_a_fraction_of_the_file_it_writes() {
     let _ = std::fs::remove_dir_all(&dir);
     let ((s0, f0, t0), (s1, f1, t1)) = (rows[0], rows[1]);
     let (save, text) = ((f1 - f0) / (s1 - s0), (t1 - t0) / (s1 - s0));
-    println!("ifc save of {s0} and {s1} bytes: peak per file byte {save:.3} saved, {text:.3} as text; peaks {f0} {f1} / {t0} {t1}");
+    // straight to stderr, past the test harness capture: the numbers show in every CI log
+    let _ = writeln!(
+        std::io::stderr(),
+        "ifc save of {s0} and {s1} bytes: peak per file byte {save:.3} saved, {text:.3} as text; peaks {f0} {f1} / {t0} {t1}"
+    );
     assert!(save < 0.5, "the save holds {save:.3} bytes per byte of the file");
     assert!(text > 2.0, "the text export holds the file and its copy: {text:.3}");
 }
