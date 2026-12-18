@@ -249,6 +249,7 @@ def main():
     a.add_argument("pkg")
     a.add_argument("--shots")
     a.add_argument("--channel")
+    a.add_argument("--browser", default="chromium", choices=("chromium", "firefox", "webkit"))
     a.add_argument("--only", help="part of a check's name")
     o = a.parse_args()
     if o.shots:
@@ -258,6 +259,14 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     bad = 0
     with sync_playwright() as pw:
+        if o.browser == "chromium":
+            b = pw.chromium.launch(channel=o.channel, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        elif o.browser == "firefox":
+            b = pw.firefox.launch(headless=False, firefox_user_prefs={"webgl.force-enabled": True})
+        else:
+            b = pw.webkit.launch(headless=False)
+        for check in (past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said):
+            p = Page(b, f"http://127.0.0.1:{srv.server_address[1]}/")
         b = pw.chromium.launch(channel=o.channel, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         for check in CHECKS:
             if o.only and o.only not in check.__name__:
