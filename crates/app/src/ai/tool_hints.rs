@@ -40,10 +40,7 @@ pub fn tools_for(text: &str, ui: Lang, cats: &[&str], drawing: bool) -> BTreeSet
     if drawing {
         signals.push("file:drawing");
     }
-    let mut out = toolset::intent_groups(text);
-    out.extend(toolset::label_groups(text, &|k| labels(k, ui)));
-    out.extend(toolset::context_tools(&signals));
-    out
+    toolset::preselect(text, &|k| labels(k, ui), &signals)
 }
 
 #[cfg(test)]
@@ -77,10 +74,65 @@ mod tests {
         let _off = toolset::generator_tools_scope(false);
         let got = |cats: &[&str], file| tools_for("?", Lang::En, cats, file);
         assert_eq!(selected(&[Sel::Wall(1), Sel::Mep(2), Sel::Mass(3)]), ["mep", "mass"]);
-        assert!(got(&["wall", "mep"], false).contains("mep"));
+        assert!(got(&["wall", "mep"], false).contains("insert_mep_fitting"));
         assert!(got(&["mass"], false).contains("edit_mass"));
         assert!(got(&[], true).contains("plan_from_image"));
         assert!(got(&["wall", "door"], false).is_empty());
+    }
+
+    /// Buildings, rooms and verbs are no evidence, and a long brief names two subjects at most.
+    #[test]
+    fn a_building_type_or_a_general_verb_preselects_nothing() {
+        let _off = toolset::generator_tools_scope(false);
+        for (l, t) in [
+            (Lang::En, "Furnish the house: living room, kitchen and two bedrooms"),
+            (Lang::De, "Möbliere das Haus: Wohnzimmer, Küche und zwei Schlafzimmer"),
+            (Lang::Es, "Amuebla la casa: salón, cocina y dos dormitorios"),
+            (Lang::En, "Move and rotate the office building, then build a two-storey house"),
+        ] {
+            let got = tools_for(t, l, &[], false);
+            assert!(got.is_empty(), "{t}: {got:?}");
+        }
+        let all = "A railing, a ramp, a duct, a pipe, a revision cloud and a title block";
+        assert_eq!(tools_for(all, Lang::En, &[], false).len(), toolset::PRESELECTED);
+    }
+
+    /// Schema tokens of the core before anything was preselected (main at 2.0.6).
+    const MAIN_CORE: [(bool, u64); 2] = [(false, 4_023), (true, 7_104)];
+
+    /// The requests of the eval cases in three languages: with nothing called, what is offered
+    /// before the first step costs a turn at most 5 % of the schemas main sends, be the turn as
+    /// short as the two requests that carry it.
+    #[test]
+    fn the_eval_requests_cost_no_more_than_main_by_5_percent() {
+        use ddc_ai::Mode;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ai/evals/cases");
+        let mut asked: Vec<(String, String)> = vec![];
+        for e in std::fs::read_dir(dir).unwrap() {
+            let text = std::fs::read_to_string(e.unwrap().path()).unwrap();
+            let lang = text.lines().find_map(|l| l.strip_prefix("lang = ")).unwrap_or_default().trim().trim_matches('"').to_string();
+            let says = text.lines().filter_map(|l| l.strip_prefix("say = ")).filter_map(|q| serde_json::from_str::<String>(q.trim()).ok());
+            asked.extend(says.map(|s| (lang.clone(), s)));
+        }
+        let mut over = vec![];
+        for (gen, main) in MAIN_CORE {
+            let _g = toolset::generator_tools_scope(gen);
+            for l in [Lang::En, Lang::De, Lang::Es] {
+                let (mut sum, mut n) = (0, 0);
+                for (_, t) in asked.iter().filter(|a| a.0 == l.code()) {
+                    let loaded = tools_for(t, l, &[], false).into_iter().map(str::to_string).collect();
+                    sum += toolset::tokens_est(&toolset::chat_schemas(Mode::Propose, true, &loaded));
+                    n += 1;
+                }
+                assert!(n >= 40, "{}: only {n} requests", l.code());
+                let line = format!("generators {gen}, {}: {} tokens a request over {n}, main {main}", l.code(), sum / n);
+                println!("{line}");
+                if sum * 100 > main * n * 105 {
+                    over.push(line);
+                }
+            }
+        }
+        assert!(over.is_empty(), "{}", over.join("\n"));
     }
 
     /// Words of a plain request bring nothing.
