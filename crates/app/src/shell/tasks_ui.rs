@@ -161,6 +161,7 @@ pub const SOURCES: &[Source] = &[
         view: crate::ai::tool_progress::view,
         cancel: crate::ai::tool_progress::cancel,
     },
+    #[cfg(feature = "link")]
     Source {
         view: crate::link::panel::view,
         cancel: crate::link::panel::cancel,

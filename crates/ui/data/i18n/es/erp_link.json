@@ -24,6 +24,7 @@
  "erp.step.tip": "Leyendo la última revisión",
  "erp.step.build": "Creando el paquete de la revisión",
  "erp.step.upload": "Enviando la revisión",
+ "erp.step.reply": "Enviado, esperando la confirmación del ERP (ya no se puede cancelar)",
  "erp.step.download": "Descargando la revisión",
  "erp.err.unsupported": "El ERP usa la versión de enlace {list}: actualiza el editor",
  "erp.err.code_gone": "Este enlace ya se usó o caducó. Ábrelo de nuevo desde el ERP",
