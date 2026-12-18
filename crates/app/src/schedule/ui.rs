@@ -90,6 +90,8 @@ pub struct View {
     key: Option<((u64, u64), Cat, Units, (usize, usize), ddc_ui::i18n::Lang)>,
     /// Language of the headers and shared columns: the interface's, set by the shell before `sync`.
     pub lang: ddc_ui::i18n::Lang,
+    /// Name of the level whose elements the table lists; empty for a category without levels.
+    level: String,
     /// The schedule view the table shows (opened from the project browser): its sheet key and
     /// category. Another tab leaves it.
     pub open_view: Option<(String, Cat)>,
@@ -170,6 +172,7 @@ impl Default for View {
             editing: None,
             local: HashSet::new(),
             last_sel: vec![],
+            level: String::new(),
             sel_set: HashSet::new(),
             own_select: false,
             scroll_to: None,
@@ -200,6 +203,7 @@ impl View {
             self.counts = Cat::ALL.iter().map(|c| count(ed, *c)).collect();
         }
         self.key = Some(key);
+        self.level = if self.cat.of_level() { ed.level_name() } else { String::new() };
         self.set_table(super::build_in(ed, self.cat, self.lang), ed.tool.units);
     }
 
@@ -646,12 +650,16 @@ impl View {
                         .count();
                     let (k, act) = empty_action(tb.rows.len(), shown_cols);
                     let top = ui.cursor().top();
-                    let clicked = match act {
-                        EmptyAction::AddField => {
-                            crate::ui_kit::empty_state_action(ui, k, "empty.schedule.action")
-                        }
-                        EmptyAction::ClearFilter => crate::ui_kit::empty_state(ui, k),
+                    let a = match act {
+                        EmptyAction::AddField => "empty.schedule.action".to_string(),
+                        EmptyAction::ClearFilter => format!("empty.{k}.action"),
                     };
+                    // centred in what the pane shows, not in the width of all columns
+                    let view = ui.clip_rect().x_range();
+                    let room = Rect::from_x_y_ranges(view, top..=top + ui.available_height().max(1.0));
+                    let clicked = ui
+                        .scope_builder(egui::UiBuilder::new().max_rect(room), |ui| empty_message(ui, th, k, &a))
+                        .inner;
                     // the totals stay at the foot of a tall pane; a short one has no room for a
                     // zero count under the action
                     totals = ui.available_height() >= foot;
@@ -1146,6 +1154,18 @@ pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
 enum EmptyAction {
     AddField,
     ClearFilter,
+}
+
+/// The message of an empty table. A short pane shows it right under the header: the padding that
+/// centres it in a tall one would push it out of view.
+fn empty_message(ui: &mut egui::Ui, th: &Theme, what: &str, action: &str) -> bool {
+    use ddc_ui::{theme::space, widgets};
+    if ui.available_height() >= widgets::surface::empty_content_h(false, true, true) + 2.0 * space::XL {
+        return crate::ui_kit::empty_state_action(ui, what, action);
+    }
+    let t = |part: &str| crate::tr(&format!("empty.{what}.{part}"), &[]);
+    widgets::empty_state_compact(ui, th, &t("title"), &t("hint"));
+    ui.vertical_centered(|ui| widgets::Button::primary(&crate::tr(action, &[])).show(ui, th).clicked()).inner
 }
 
 fn empty_action(rows: usize, visible_cols: usize) -> (&'static str, EmptyAction) {

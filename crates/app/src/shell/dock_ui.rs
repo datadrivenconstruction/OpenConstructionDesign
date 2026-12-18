@@ -512,6 +512,21 @@ impl EditorApp {
         }
     }
 
+    /// A new schedule of `cat` with all its columns, opened in the table.
+    pub(crate) fn new_schedule(&mut self, cat: crate::schedule::Cat) {
+        use crate::schedule::{ui::preset::Preset, views};
+        let lang = self.sh.cat.lang;
+        let p = Preset { cat, columns: vec![], group: vec![], sort: None, filters: vec![], subtotals: false };
+        let def = views::def_of_preset(&p, &crate::schedule::build_in(&self.ed, cat, lang), &views::default_name(cat, lang));
+        match views::create(&mut self.ed, def) {
+            Ok(d) => {
+                self.open_schedule_view(&views::key(&d));
+                crate::quick::toast(self, Level::Info, "schv.saved", &[("name", &d.name)]);
+            }
+            Err(e) => crate::quick::toast(self, Level::Warning, "schv.not_saved", &[("e", &e)]),
+        }
+    }
+
     /// A laid-out schedule (the assistant's card) as a view of the project, opened in the table.
     /// The same layout opened again is the same view, not a second one.
     pub(crate) fn open_preset_view(&mut self, p: &crate::schedule::ui::preset::Preset, name: &str) {
