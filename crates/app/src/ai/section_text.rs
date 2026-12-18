@@ -102,7 +102,7 @@ const KINDS: &[(&[&str], usize, &str)] = &[
 fn nearest(s: &str) -> Option<String> {
     let mut it = s.split(|c: char| c.is_whitespace() || c == 'x' || c == 'X' || c == '\u{d7}').filter(|w| !w.is_empty());
     let first = it.next()?.to_lowercase();
-    let nums: Vec<f64> = it.map_while(|w| w.parse::<f64>().ok()).filter(|v| v.is_finite() && *v > 0.0).collect();
+    let nums: Vec<f64> = it.map_while(ddc_model::parse_invariant).filter(|v| v.is_finite() && *v > 0.0).collect();
     if let Some(&(_, n, ex)) = KINDS.iter().find(|k| k.0.contains(&first.as_str())) {
         if nums.len() != n {
             return Some(ex.to_string());
