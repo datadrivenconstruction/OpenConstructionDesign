@@ -1,5 +1,16 @@
 # What's new
 
+## 2.0.6
+- Realistic 3D view: still pictures average many samples for clean light, with a daylight sky and clouds, glass that reflects the sky and the model, and open ground with the sun's shadow.
+- AI families: describe a part and get it in one call, with size tables, nested families, hollow profiles, bends, plan symbols and voids; large families are simplified in the 3D view only, the export stays exact.
+- AI builds spiral stairs with railings, ramps, balcony edges, curved curtain walls, mansard, sawtooth and vault roofs and domes from the chat; a family and its placements come in one request.
+- North and south facade requests follow the project's true north, also on rotated buildings and curved walls.
+- AI plan to model: a PDF plan without a printed scale takes it from its dimensions, and rooms come from closed spaces.
+- AI self-check: after a change the model can look at pictures of what it built. AI results were tested with recorded answers, so no quality is promised.
+- AI photo on the command line (`ddc ai-photo`) prepares aligned depth, normal and edge pictures; sending needs your own provider key and an explicit --send --yes.
+- Schedules: net wall area, bar weight and partial totals that say when blank cells were left out. The volume of an old family whose cut lies partly outside its body changes (now correct).
+- Commands that change nothing say why; ERP send and open show progress with Cancel; IFC save needs far less memory.
+
 ## 2.0.5
 - AI generation: ask for a building in chat and get roofs on frames, beams under floors, parametric families from a description (parameters, formulas, visibility, checked connectors), rooms furnished by use, and sprinklers, lights and diffusers laid on a grid.
 - AI sheets and speed: it places and rescales views on sheets and dimensions drawing views; Apply no longer stalls on large models; refusals explain what to change.
