@@ -643,6 +643,9 @@ pub struct Core {
     point: Option<String>,
     /// The attached file the next turn reads as a floor plan.
     plan_file: Option<u32>,
+    /// A plan read for the person drafts rooms in closed spaces no label names too; the chat
+    /// model's own call leaves them to place_rooms.
+    pub(super) plan_spaces: bool,
     /// Files attached to the chat; tools read only the shared ones.
     pub attachments: Vec<Arc<super::attach::AttachData>>,
     /// Requirements the person confirmed on the card.
@@ -2405,6 +2408,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         reference: Vec::new(),
         point: None,
         plan_file: None,
+        plan_spaces: false,
         attachments: Vec::new(),
         requirements: Vec::new(),
         checkpoints: Default::default(),

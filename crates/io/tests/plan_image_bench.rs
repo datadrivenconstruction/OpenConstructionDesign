@@ -149,3 +149,52 @@ fn area_program_reads_back_from_a_picture_and_a_pdf() {
     assert!(p.walls.len() >= 6 && !p.openings.is_empty());
     bench("area_program_1", &p);
 }
+
+/// A vector sheet that prints no scale, only an overall width and height dimension: the scale
+/// read from them must be the drawn one, and the plan then reads as well as with a given scale.
+fn bench_unscaled(name: &str, p: &SynthPlan, ratio: f64) {
+    use ddc_io::pdf::{Item, SheetLayer};
+    use ddc_io::plan_image::dim_scale::ratio_from_dimensions;
+    let mm = 1000.0 / ratio;
+    let (mut sheet, shift) = p.sheet(ratio, 5.0 * mm);
+    let (lo, _) = p.bounds();
+    let ax = |f: fn(f64, f64) -> f64, k: usize| {
+        p.walls.iter().flat_map(|w| [if k == 0 { w.a.0 } else { w.a.1 }, if k == 0 { w.b.0 } else { w.b.1 }]).fold(f64::NAN, f)
+    };
+    let (x0, x1, y0, y1) = (ax(f64::min, 0), ax(f64::max, 0), ax(f64::min, 1), ax(f64::max, 1));
+    let to = |x: f64, y: f64| [(x + shift.0) * mm, (y + shift.1) * mm];
+    sheet.layers.push(SheetLayer { name: "A-DIMS".into(), visible: true });
+    let layer = sheet.layers.len() - 1;
+    let (below, left) = (lo.1 - 3.0, lo.0 - 3.0);
+    for (a, b, vertical) in [((x0, below), (x1, below), false), ((left, y0), (left, y1), true)] {
+        let (pa, pb) = (to(a.0, a.1), to(b.0, b.1));
+        sheet.items.push(Item::Polyline { pts: vec![pa, pb], closed: false, weight_mm: 0.18, rgb: [0, 0, 0], layer });
+        let text = format!("{:.0}", ((b.0 - a.0) + (b.1 - a.1)) * 1000.0);
+        let half = 0.6 * 2.5 * text.len() as f64 / 2.0;
+        let mid = [(pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0];
+        let (pos, rotation) = if vertical { ([mid[0] - 1.0, mid[1] - half], 90.0) } else { ([mid[0] - half, mid[1] + 1.0], 0.0) };
+        sheet.items.push(Item::Text { pos, height_mm: 2.5, rotation, string: text, rgb: [0, 0, 0], layer });
+    }
+    let bytes = export_pdf(&[sheet]).unwrap();
+    let t = Instant::now();
+    let page = PdfFile::parse(&bytes).unwrap().page(0).unwrap();
+    let found = ratio_from_dimensions(&page).expect("a scale from the dimensions");
+    assert_eq!((found.ratio, found.votes), (ratio, 2), "{name}");
+    let opt = ImportOptions { scale: Scale::Ratio(found.ratio), ..Default::default() };
+    let u = Underlay::from_pdf(&page, &opt).unwrap();
+    let prop = propose(&u, &[], &vector_options(), &Memory::default());
+    let ms = t.elapsed().as_millis();
+    let s = score(p, shift, &prop.walls, &prop.openings, TOL, TOL);
+    let render = format!("pdf_unscaled_1_{ratio}");
+    record(&line(name, &render, &s, ms, 0.0, prop.walls.len(), p));
+    check(name, &render, &s);
+}
+
+#[test]
+fn a_pdf_without_a_scale_reads_by_its_dimensions() {
+    for (seed, ratio) in [(1, 50.0), (2, 100.0)] {
+        let p = sample("typical_floor", json!({"depth": 18.0}), seed);
+        bench_unscaled(&format!("typical_floor_{seed}"), &p, ratio);
+    }
+    bench_unscaled("area_program_1", &sample("area_program", json!({"rooms": rooms()}), 1), 100.0);
+}
