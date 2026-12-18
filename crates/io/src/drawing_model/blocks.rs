@@ -162,7 +162,17 @@ pub(super) fn capture(doc: &DxfDocument, unit: f64) -> UBlocks {
     }
     let defs = closure(&doc.blocks, refs.iter().map(|r| r.insert.block.as_str()))
         .into_iter()
-        .map(|i| doc.blocks[i].clone())
+        .map(|i| {
+            let mut b = doc.blocks[i].clone();
+            for e in &mut b.entities {
+                // binary modeler data is large and is not written back
+                match e {
+                    Entity::Unknown(r) if crate::acis::record::is_solid(r) => r.retain(|p| p.code != 310),
+                    _ => {}
+                }
+            }
+            b
+        })
         .collect();
     let src = BlockSrc {
         defs,

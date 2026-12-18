@@ -5,6 +5,7 @@
 //! [`write_bytes`] writes a [`DxfDocument`] as AC1015 (R2000).
 //! Unknown objects are skipped and counted; never panics.
 
+mod acds;
 mod annot;
 mod bits;
 mod build;

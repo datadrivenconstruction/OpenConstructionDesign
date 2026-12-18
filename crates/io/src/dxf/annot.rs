@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Plan stand-ins for records kept verbatim: LEADER and MULTILEADER (leader lines, arrowheads,
-//! dogleg, text), IMAGE (frame and file name) and REGION / 3DSOLID / BODY (extents of the
-//! inline modeler text). Used by INSERT expansion and the drawing import, so DXF and DWG
+//! dogleg, text), IMAGE (frame and file name) and REGION / 3DSOLID / BODY (the edges of the
+//! body seen from above). Used by INSERT expansion and the drawing import, so DXF and DWG
 //! sources draw the same; the verbatim record itself is kept unchanged.
 
 use std::collections::HashMap;
@@ -282,9 +282,28 @@ fn mleader(pairs: &[Pair], c: &Common) -> Vec<Entity> {
     out
 }
 
-fn image(pairs: &[Pair], c: &Common, paths: &HashMap<String, String>) -> Vec<Entity> {
+/// An IMAGE record: where its picture lies, and which file holds it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageRef {
+    pub common: Common,
+    /// File path as the drawing stores it; empty without a definition.
+    pub path: String,
+    /// Corners of the visible part: below left, below right, above right, above left.
+    pub corners: [(f64, f64); 4],
+    /// The visible part within the picture, 0..1 from its upper left corner: least, greatest.
+    pub uv: [(f64, f64); 2],
+    z: f64,
+}
+
+/// File name of a path written on any system.
+pub(crate) fn file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path).trim()
+}
+
+pub(crate) fn image_ref(pairs: &[Pair], paths: &HashMap<String, String>) -> Option<ImageRef> {
     let (mut o, mut u, mut v) = (Pts::new(10), Pts::new(11), Pts::new(12));
     let (mut sx, mut sy, mut def) = (0.0, 0.0, None);
+    let (mut clipped, mut clip): (bool, Vec<V2>) = (false, vec![]);
     for p in pairs {
         if o.take(p) || u.take(p) || v.take(p) {
             continue;
@@ -293,41 +312,64 @@ fn image(pairs: &[Pair], c: &Common, paths: &HashMap<String, String>) -> Vec<Ent
             13 => sx = num(p).unwrap_or(0.0),
             23 => sy = num(p).unwrap_or(0.0),
             340 => def = Some(p.value.trim().to_uppercase()),
+            280 => clipped = p.value.trim() == "1",
+            14 => clip.push([num(p).unwrap_or(0.0), 0.0]),
+            24 => {
+                if let Some(l) = clip.last_mut() {
+                    l[1] = num(p).unwrap_or(0.0);
+                }
+            }
             _ => {}
         }
     }
-    let (Some(o), Some(u), Some(v)) = (o.v.first(), u.v.first(), v.v.first()) else {
+    let (o, u, v) = (o.v.first()?, u.v.first()?, v.v.first()?);
+    if u[0].hypot(u[1]) * sx.abs() <= 1e-12 || v[0].hypot(v[1]) * sy.abs() <= 1e-12 {
+        return None;
+    }
+    // clip points count pixels from the centre of the upper left one, downwards
+    let (mut lo, mut hi) = ((0.0, 0.0), (1.0, 1.0));
+    if clipped && clip.len() >= 2 {
+        let f = |g: fn(f64, f64) -> f64, k: usize, n: f64, d: f64| {
+            (clip.iter().map(|c| c[k]).fold(d, g) + 0.5) / n
+        };
+        lo = (f(f64::min, 0, sx, f64::MAX).clamp(0.0, 1.0), f(f64::min, 1, sy, f64::MAX).clamp(0.0, 1.0));
+        hi = (f(f64::max, 0, sx, f64::MIN).clamp(0.0, 1.0), f(f64::max, 1, sy, f64::MIN).clamp(0.0, 1.0));
+        if hi.0 - lo.0 <= 1e-9 || hi.1 - lo.1 <= 1e-9 {
+            return None;
+        }
+    }
+    let at = |x: f64, y: f64| {
+        let (a, b) = (x * sx, (1.0 - y) * sy);
+        (o[0] + u[0] * a + v[0] * b, o[1] + u[1] * a + v[1] * b)
+    };
+    Some(ImageRef {
+        common: common_of(pairs),
+        path: def.and_then(|h| paths.get(&h)).cloned().unwrap_or_default(),
+        corners: [at(lo.0, hi.1), at(hi.0, hi.1), at(hi.0, lo.1), at(lo.0, lo.1)],
+        uv: [lo, hi],
+        z: o[2],
+    })
+}
+
+/// Frame of the visible part, and the file name in its lower left corner.
+fn image(pairs: &[Pair], paths: &HashMap<String, String>) -> Vec<Entity> {
+    let Some(r) = image_ref(pairs, paths) else {
         return vec![];
     };
-    let a = [u[0] * sx, u[1] * sx];
-    let b = [v[0] * sy, v[1] * sy];
-    let (wa, wb) = (a[0].hypot(a[1]), b[0].hypot(b[1]));
-    if wa <= 1e-12 || wb <= 1e-12 {
-        return vec![];
-    }
-    let p0 = [o[0], o[1]];
-    let corners = [
-        p0,
-        [p0[0] + a[0], p0[1] + a[1]],
-        [p0[0] + a[0] + b[0], p0[1] + a[1] + b[1]],
-        [p0[0] + b[0], p0[1] + b[1]],
-    ];
-    let mut out = vec![poly(c, &corners, true)];
-    if let Some(path) = def.and_then(|h| paths.get(&h)) {
-        let name = path
-            .rsplit(|ch: char| ch == '/' || ch == '\\')
-            .next()
-            .unwrap_or(path);
-        if !name.is_empty() {
-            out.push(Entity::Text(Text {
-                common: c.clone(),
-                pos: [p0[0], p0[1], o[2]],
-                height: wa.min(wb) * 0.04,
-                text: name.to_string(),
-                rotation: a[1].atan2(a[0]).to_degrees(),
-                style: None,
-            }));
-        }
+    let q = r.corners.map(|c| [c.0, c.1]);
+    let a = [q[1][0] - q[0][0], q[1][1] - q[0][1]];
+    let b = [q[3][0] - q[0][0], q[3][1] - q[0][1]];
+    let mut out = vec![poly(&r.common, &q, true)];
+    let name = file_name(&r.path);
+    if !name.is_empty() {
+        out.push(Entity::Text(Text {
+            common: r.common.clone(),
+            pos: [q[0][0], q[0][1], r.z],
+            height: a[0].hypot(a[1]).min(b[0].hypot(b[1])) * 0.04,
+            text: name.to_string(),
+            rotation: a[1].atan2(a[0]).to_degrees(),
+            style: None,
+        }));
     }
     out
 }
@@ -393,18 +435,28 @@ pub(crate) fn sat_extents(sat: &str) -> Option<([f64; 3], [f64; 3])> {
     Some((lo, hi))
 }
 
-fn solid(pairs: &[Pair], c: &Common) -> Vec<Entity> {
+/// Deciphered modeler text of a record, one line per code 1 pair; `None` beyond `max` bytes.
+pub(crate) fn sat_text(pairs: &[Pair], max: usize) -> Option<String> {
     let mut sat = String::new();
     for p in pairs.iter().filter(|p| p.code == 1 || p.code == 3) {
-        if sat.len() + p.value.len() > MAX_SAT_SCAN {
-            return vec![];
+        if sat.len() + p.value.len() > max {
+            return None;
         }
         if p.code == 1 && !sat.is_empty() {
             sat.push('\n');
         }
-        sat.push_str(&sat_crypt(&p.value));
+        // an enciphered caret has a blank behind it
+        sat.push_str(&sat_crypt(&p.value.replace("^ ", "^")));
     }
-    let Some((lo, hi)) = sat_extents(&sat) else {
+    Some(sat)
+}
+
+/// Plan lines of the body; the extents of its points when it cannot be read.
+fn solid(pairs: &[Pair], c: &Common) -> Vec<Entity> {
+    if let Some(Ok(b)) = crate::acis::record::body(pairs) {
+        return b.plan().iter().map(|(pts, closed)| poly(c, pts, *closed)).collect();
+    }
+    let Some((lo, hi)) = sat_text(pairs, MAX_SAT_SCAN).and_then(|t| sat_extents(&t)) else {
         return vec![];
     };
     if hi[0] - lo[0] <= 1e-12 && hi[1] - lo[1] <= 1e-12 {
@@ -510,7 +562,7 @@ pub(crate) fn lower(pairs: &[Pair], images: &HashMap<String, String>) -> Vec<Ent
     match kind {
         "LEADER" => leader(pairs, &c),
         "MULTILEADER" | "MLEADER" => mleader(pairs, &c),
-        "IMAGE" => image(pairs, &c, images),
+        "IMAGE" => image(pairs, images),
         "ACIDBLOCKREFERENCE" => block_ref(pairs, c),
         "ACAD_TABLE" => table_ref(pairs, c),
         _ => solid(pairs, &c),

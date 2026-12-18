@@ -757,6 +757,11 @@ pub(crate) enum Kind {
         name: &'static str,
         sat: Option<String>,
     },
+    /// The same with binary modeler data stored inline (AC1024).
+    AcisBinary {
+        name: &'static str,
+        sab: Vec<u8>,
+    },
     /// Class entity derived from INSERT (ACIDBLOCKREFERENCE): the block-reference part only.
     BlockRef {
         ins: P3,
@@ -1527,10 +1532,16 @@ pub(crate) fn entity(
             a1: t.m.bd()?,
         },
         36 => read_spline(t, v)?,
-        37..=39 => Kind::Acis {
-            name: type_name(ty),
-            sat: annot::acis(t)?,
-        },
+        37..=39 => {
+            let sat = annot::acis(t)?;
+            let sab = if sat.is_none() { annot::acis_binary(t) } else { vec![] };
+            let name = type_name(ty);
+            if sab.is_empty() {
+                Kind::Acis { name, sat }
+            } else {
+                Kind::AcisBinary { name, sab }
+            }
+        }
         45 => Kind::Leader(Box::new(annot::leader(t, v, own)?)),
         47 => Kind::MLine(Box::new(annot::mline(t)?)),
         40 | 41 => Kind::Ray {
