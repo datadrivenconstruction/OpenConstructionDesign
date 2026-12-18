@@ -26,6 +26,8 @@
 //! "at": [x, y, z], "dir": [dx, dy, dz], "size": "DN"}]` and `"ifc": "IfcPipeFitting JUNCTION"`.
 //! `"lookup": [{"key": "DN", "params": ["D", "K"], "rows": {"50": [165, 125], "80": [200, 160]}}]`
 //! makes D and K formulas of DN: the row of the first size >= DN, the last row above the table.
+//! `"tables": [{"name": "Sizes", "key": ["DN"], "csv": "DN (mm),D (mm)\n50,165"}]` keeps a catalogue of
+//! any length as data, read by `"formula": "lookup(Sizes, D, DN)"` (see `family_tables`).
 //! More shapes: `{"loft": [profile, ...], "z": [h, ...]}`; profiles `ring` [cx, cy, r_out,
 //! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"bend": r` rounds the
 //! corners of a sweep path; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
@@ -636,7 +638,7 @@ fn apply_lookup(
             if len > max {
                 let (n, name) = (table.len(), &params[*ci].name);
                 let m = format!(
-                    "{n} rows are too many for {name}: about {} rows of this length fit (limit {max} characters per parameter); keep the sizes in use",
+                    "{n} rows are too many for {name}: about {} rows of this length fit (limit {max} characters per parameter); keep the sizes in use, or give them as tables, which take any number of rows",
                     n * max / len
                 );
                 return Err(rej(&format!("{p}/rows"), m));
@@ -695,11 +697,18 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
     })?;
     let mut params = list(o, "params", param)?;
     let tests = list(o, "tests", |t, path| values(Some(t), path))?;
+    let kind = |n: &str| params.iter().find(|p| p.name == n).map(|p| p.kind);
+    let tables = arr(o.get("tables"), "/tables")?
+        .iter()
+        .enumerate()
+        .map(|(i, t)| Ok(std::sync::Arc::new(crate::family_tables::read(t, &format!("/tables/{i}"), "", &kind)?.0)))
+        .collect::<Result<Vec<_>, Rejection>>()?;
     apply_lookup(arr(o.get("lookup"), "/lookup")?, &mut params, &types, &tests)?;
     Ok(FamilyDef {
         name: text(o.get("name"), "/name")?,
         category,
         hosting,
+        tables,
         params,
         refs: list(o, "refs", reference)?,
         constraints: list(o, "constraints", constraint)?,

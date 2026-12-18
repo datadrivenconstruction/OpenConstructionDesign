@@ -6,6 +6,7 @@
 use crate::ui_kit as kit;
 use crate::units::{display_length, fmt_fixed, Units};
 use ddc_geom::component::expr::{self, Expr, Op, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
+use ddc_geom::component::table::{self, Table};
 use ddc_geom::component::{Family, Kind, Value};
 use ddc_ui::theme::Role;
 use ddc_ui::widgets::{self, formula::Check};
@@ -33,6 +34,8 @@ pub struct Draft {
     /// Type sizes: name and type-parameter values (per `rows`, as text; empty means default).
     pub types: Vec<(String, Vec<String>)>,
     pub tab: usize,
+    /// Size tables the formulas read.
+    pub tables: Vec<std::sync::Arc<Table>>,
 }
 
 const KINDS: [Kind; 9] = [
@@ -111,7 +114,9 @@ pub fn expr_text(e: &Expr) -> String {
     fn go(e: &Expr, parent: u8, right: bool, out: &mut String) {
         match e {
             Expr::Num(q) => out.push_str(&num_literal(*q)),
-            Expr::Var(n) => out.push_str(n),
+            // a text key of a size table: `"Name` is a parameter, `"Name"` the text itself
+            Expr::Var(n) if n.len() > 1 && n.ends_with('"') => out.push_str(n),
+            Expr::Var(n) => out.push_str(n.trim_start_matches('"')),
             Expr::Neg(a) => {
                 out.push('-');
                 go(a, 6, false, out);
@@ -127,6 +132,15 @@ pub fn expr_text(e: &Expr) -> String {
                     if i > 0 {
                         out.push_str(", ");
                     }
+                    go(a, 0, false, out);
+                }
+                out.push(')');
+            }
+            Expr::Lookup(l) => {
+                let (f, table, col) = l.head();
+                out.push_str(&format!("{f}({table}, {col}"));
+                for a in &l.args {
+                    out.push_str(", ");
                     go(a, 0, false, out);
                 }
                 out.push(')');
@@ -226,6 +240,7 @@ impl Draft {
             rows,
             types,
             tab: 0,
+            tables: f.tables.clone(),
         }
     }
 }
@@ -362,11 +377,22 @@ pub fn find_cycle(deps: &HashMap<String, Vec<String>>, order: &[String]) -> Opti
 }
 
 /// Checks all rows: parsing, cycles, evaluation in dependency order, type conformance.
-pub fn evaluate(rows: &[Row], u: Units) -> Eval {
-    evaluate_l(crate::ui_lang_now(), rows, u)
+pub fn evaluate(d: &Draft, u: Units) -> Eval {
+    evaluate_in(crate::ui_lang_now(), &d.rows, &d.tables, u)
 }
 
+#[cfg(test)]
 fn evaluate_l(ru: bool, rows: &[Row], u: Units) -> Eval {
+    evaluate_in(ru, rows, &[], u)
+}
+
+fn evaluate_in(ru: bool, rows: &[Row], tables: &[std::sync::Arc<Table>], u: Units) -> Eval {
+    let texts: Vec<String> = rows.iter().filter(|r| r.kind.is_text()).map(|r| r.name.clone()).collect();
+    // a text key of a table reads as the code of the text in its row
+    let text = |n: &str| {
+        let r = rows.iter().find(|r| Some(r.name.as_str()) == n.strip_prefix('"'))?;
+        Some(expr::q(table::code(r.value.trim().trim_matches('"')), NUMBER))
+    };
     let tr = |m: &str| msg_l(ru, m);
     let n = rows.len();
     let mut ev = Eval {
@@ -414,10 +440,14 @@ fn evaluate_l(ru: bool, rows: &[Row], u: Units) -> Eval {
             continue;
         }
         match expr::parse(r.formula.trim()) {
-            Ok(e) => {
+            Ok(mut e) => {
+                if let Err(m) = table::tie(&mut e, tables, &texts) {
+                    ev.formula[i] = Check::Err { pos: None, msg: tr(&m) };
+                    continue;
+                }
                 let mut v = vec![];
                 e.vars(&mut v);
-                v.retain(|x| names.contains(x));
+                v.retain(|x| names.contains(x) && !texts.contains(x));
                 deps.insert(r.name.clone(), v);
                 parsed[i] = Some(e);
             }
@@ -470,7 +500,7 @@ fn evaluate_l(ru: bool, rows: &[Row], u: Units) -> Eval {
             }
             let e = parsed[i].as_ref().expect("parsed");
             let r = &rows[i];
-            ev.formula[i] = match e.eval(&|s| ev.nums.get(s).copied()) {
+            ev.formula[i] = match e.eval(&|s| text(s).or_else(|| ev.nums.get(s).copied())) {
                 Ok(q) if expr::zero_fits(q, r.kind.dim()) => {
                     let q = expr::q(q.v, r.kind.dim());
                     ev.nums.insert(r.name.clone(), q);
@@ -492,7 +522,6 @@ fn evaluate_l(ru: bool, rows: &[Row], u: Units) -> Eval {
             break;
         }
     }
-    let _ = NUMBER;
     ev
 }
 
@@ -537,7 +566,7 @@ pub fn window(
     u: Units,
     d: &mut Draft,
 ) -> Option<Outcome> {
-    let ev = evaluate(&d.rows, u);
+    let ev = evaluate(d, u);
     let mut out = None;
     let mut open = true;
     let title = format!(
@@ -779,6 +808,7 @@ pub(crate) fn layout_probe(tab: usize) -> crate::layout_contract::Probe {
         rows,
         types: vec![("D90".into(), cells("900mm", "2100mm")), ("D100".into(), cells("1m", ""))],
         tab,
+        tables: vec![],
     };
     crate::layout_contract::probe("param_editor", |ctx| {
         let _ = window(ctx, &th, Units::Metric, &mut d);

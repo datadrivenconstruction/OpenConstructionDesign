@@ -65,7 +65,7 @@ fn param_tail(kind: Kind, v: &str) -> String {
     }
 }
 
-fn hint(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str) {
+pub(super) fn hint(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str) {
     hint_text(ui, th, &cat.t(key));
 }
 
@@ -102,14 +102,14 @@ pub fn cell_kind(typed: Option<&Value>) -> CellKind {
 }
 
 /// Width of the numeric column in tab tables.
-const NUM_COL_W: f32 = 104.0;
+pub(super) const NUM_COL_W: f32 = 104.0;
 
 /// Numeric column: right-aligned, unsorted.
-fn num_col(title: &str) -> Column<'_> {
+pub(super) fn num_col(title: &str) -> Column<'_> {
     Column::number(title, NUM_COL_W).sortable(false)
 }
 
-fn text_col(title: &str) -> Column<'_> {
+pub(super) fn text_col(title: &str) -> Column<'_> {
     Column::text(title).sortable(false)
 }
 
@@ -140,7 +140,7 @@ pub fn num_parts(k: Kind, v: &Value, imperial: bool, nf: NumberFormat) -> (Strin
 }
 
 /// Action button: secondary, with disabling and a reason on hover.
-fn btn(ui: &mut egui::Ui, th: &Theme, label: &str) -> egui::Response {
+pub(super) fn btn(ui: &mut egui::Ui, th: &Theme, label: &str) -> egui::Response {
     Button::secondary(label).show(ui, th)
 }
 
@@ -165,14 +165,14 @@ fn combo(ui: &mut egui::Ui, th: &Theme, id: &str, value: &mut String, items: &[S
 }
 
 /// A dropdown by index.
-fn pick_idx(ui: &mut egui::Ui, th: &Theme, id: &str, sel: &mut usize, labels: &[String]) {
+pub(super) fn pick_idx(ui: &mut egui::Ui, th: &Theme, id: &str, sel: &mut usize, labels: &[String]) {
     *sel = (*sel).min(labels.len().saturating_sub(1));
     let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
     widgets::dropdown(ui, th, id, sel, &refs, None);
 }
 
 /// Popup menu rows under `resp`; returns the chosen one.
-fn menu_rows(resp: &egui::Response, th: &Theme, items: &[String]) -> Option<usize> {
+pub(super) fn menu_rows(resp: &egui::Response, th: &Theme, items: &[String]) -> Option<usize> {
     let mut pick = None;
     egui::Popup::menu(resp).show(|ui| {
         for (i, it) in items.iter().enumerate() {
@@ -192,7 +192,7 @@ fn pick_menu(ui: &mut egui::Ui, th: &Theme, label: &str, items: &[String]) -> Op
     menu_rows(&r, th, items)
 }
 
-fn section_gap(ui: &mut egui::Ui) {
+pub(super) fn section_gap(ui: &mut egui::Ui) {
     ui.add_space(space::SM);
     ui.separator();
     ui.add_space(space::SM);
@@ -226,6 +226,7 @@ pub fn show(
     match s.tab {
         Tab::Params => params(ui, th, cat, s, &f),
         Tab::Types => types(ui, th, cat, s, &f, project),
+        Tab::Tables => super::size_tables::show(ui, th, cat, s, &f, project),
         Tab::Constraints => constraints(ui, th, cat, s, &f, project),
         Tab::Solids => solids(ui, th, cat, s, &f, project),
         Tab::Visibility => visibility(ui, th, cat, s, &f),
@@ -1030,7 +1031,7 @@ pub(super) fn model_field(
 }
 
 /// Row to select after a table interaction: a click, or a key move from the current row.
-fn picked_row(out: &widgets::TableOutput, cur: Option<usize>, len: usize) -> Option<usize> {
+pub(super) fn picked_row(out: &widgets::TableOutput, cur: Option<usize>, len: usize) -> Option<usize> {
     out.clicked.or_else(|| {
         out.moved.filter(|_| len > 0).map(|d| {
             let at = cur.map_or(-1, |c| c as isize) + d;
