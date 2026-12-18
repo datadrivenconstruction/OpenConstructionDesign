@@ -1,0 +1,8 @@
+# Array mid-step: the start point is picked, the status bar asks for the second or last point.
+size 1600x1000
+click-demo walls
+run mod.array
+at 0,0
+hover 3,0
+frames 20
+shot ux_hint_array_second.png
