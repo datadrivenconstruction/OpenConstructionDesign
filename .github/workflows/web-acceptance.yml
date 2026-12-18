@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: gh run download ${{ matrix.run }} -R ${{ github.repository }} -n web-release -D rel
         env: {GH_TOKEN: '${{ github.token }}'}
-      - run: pip install playwright pynacl
+      - run: pip install playwright pynacl ifcopenshell
       - run: python tools/accept/accept_web.py ${{ matrix.version }} rel shots
       - uses: actions/upload-artifact@v4
         if: always()
