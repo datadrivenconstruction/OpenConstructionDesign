@@ -1,5 +1,6 @@
 size 1366x1000
 scale 1
+view 6,4,36
 mode wall
 at 0,0
 at 12,0
