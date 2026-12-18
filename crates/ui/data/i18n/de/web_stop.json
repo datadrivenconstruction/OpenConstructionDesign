@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Der Editor wurde angehalten",
+ "web_stop.kept": "Ein interner Fehler hat den Editor angehalten. Laden Sie die Seite neu, um weiterzuarbeiten; waren Änderungen noch nicht gespeichert, wird danach ihre letzte Kopie angeboten.",
+ "web_stop.lost": "Ein interner Fehler hat den Editor angehalten. Laden Sie die Seite neu, um ihn wieder zu starten. Änderungen seit dem letzten Export sind verloren.",
+ "web_stop.reload": "Neu laden"
+}

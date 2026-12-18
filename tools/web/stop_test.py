@@ -130,10 +130,10 @@ def a_stop_is_said(p):
     p.g.evaluate("ED.add_asset('fonts/NotoSansSC.ttf', new Uint8Array(100).fill(7)); ED.set_locale('zh')")
     p.g.wait_for_timeout(2500)
     panic, box = list(p.errs), p.g.locator(NOTICE)
-    said = box.count() == 1 and "The editor stopped" in box.inner_text()
+    said = box.count() == 1 and box.get_attribute("lang") == "zh" and "编辑器已停止" in box.inner_text()
     if said:
         p.errs.clear()
-        box.get_by_role("button", name="Reload").click()
+        box.locator("button").click()
         p.g.wait_for_timeout(1500)
         p.started()
     return bool(panic) and said and p.alive(), [f"notice {said}", *(p.errs or panic[:1])]
@@ -206,7 +206,7 @@ def work_survives_a_stop(p):
     text = box.inner_text() if box.count() else ""
     p.errs.clear()
     fresh, again = back(p)
-    ok = n and "offered after the reload" in text and (fresh, again) == (all_, all_ - 2)
+    ok = n and "最后的副本" in text and (fresh, again) == (all_, all_ - 2)
     return bool(ok) and p.alive(), [f"copies {n}, after reload {fresh}, opened {again}", text[:160], *p.errs]
 
 

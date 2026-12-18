@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "De editor is gestopt",
+ "web_stop.kept": "Een interne fout heeft de editor gestopt. Laad de pagina opnieuw om verder te gaan; waren wijzigingen nog niet opgeslagen, dan wordt daarna hun laatste kopie aangeboden.",
+ "web_stop.lost": "Een interne fout heeft de editor gestopt. Laad de pagina opnieuw om hem te starten. Wijzigingen sinds uw laatste export zijn verloren.",
+ "web_stop.reload": "Opnieuw laden"
+}

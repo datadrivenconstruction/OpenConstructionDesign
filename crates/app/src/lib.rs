@@ -220,6 +220,7 @@ pub mod steel_text;
 pub mod web;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 mod web_stop;
+pub mod web_stop_text;
 pub mod file_pick;
 pub mod os_clip;
 pub mod section_edit;

@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "The editor stopped",
+ "web_stop.kept": "An internal error stopped the editor. Reload the page to go on; if edits were not saved yet, their last copy is offered after the reload.",
+ "web_stop.lost": "An internal error stopped the editor. Reload the page to start it again. Edits made since your last export are lost.",
+ "web_stop.reload": "Reload"
+}

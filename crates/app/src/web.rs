@@ -130,6 +130,7 @@ impl eframe::App for WebApp {
         self.app.ui(ctx, frame.wgpu_render_state());
         crate::web_keep::tick(&mut self.app, ctx);
         crate::web_stop::copy_kept(self.app.web_keep.as_ref().is_some_and(|k| k.any()));
+        crate::web_stop::drawn();
         let rev = self.app.ed.revision;
         let mut h = self.host.borrow_mut();
         if h.first_frame_ms.is_none() {

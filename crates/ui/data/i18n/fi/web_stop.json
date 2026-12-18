@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Muokkain pysähtyi",
+ "web_stop.kept": "Sisäinen virhe pysäytti muokkaimen. Jatka lataamalla sivu uudelleen; jos muutoksia ei ollut vielä tallennettu, niiden viimeinen kopio tarjotaan sen jälkeen.",
+ "web_stop.lost": "Sisäinen virhe pysäytti muokkaimen. Käynnistä se lataamalla sivu uudelleen. Viimeisen viennin jälkeiset muutokset on menetetty.",
+ "web_stop.reload": "Lataa uudelleen"
+}

@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Editoren er stoppet",
+ "web_stop.kept": "En intern fejl stoppede editoren. Genindlæs siden for at fortsætte; var ændringer endnu ikke gemt, tilbydes deres seneste kopi bagefter.",
+ "web_stop.lost": "En intern fejl stoppede editoren. Genindlæs siden for at starte den igen. Ændringer siden den seneste eksport er tabt.",
+ "web_stop.reload": "Genindlæs"
+}
