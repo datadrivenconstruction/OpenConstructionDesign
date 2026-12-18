@@ -499,6 +499,9 @@ impl<'a> Tess<'a> {
             }
         }
         if s.curved() {
+            if self.strict {
+                relax(s, &q, lo, span, &mut tri, &bnd);
+            }
             refine(s, &mut q, &mut p, &mut tri, &bnd, tol);
         }
         let mut n = 0;
@@ -531,6 +534,68 @@ fn collinear(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> bool {
 
 fn mid2(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])]
+}
+
+/// Turns interior edges until the triangles are as round as the points allow (Delaunay, with the
+/// parameters scaled to lengths): long slivers across a round face would be split over and over.
+fn relax(s: &Surf, q: &[[f64; 2]], lo: [f64; 2], span: [f64; 2], tri: &mut [[usize; 3]], bnd: &HashSet<(usize, usize)>) {
+    let mid = [lo[0] + span[0] / 2.0, lo[1] + span[1] / 2.0];
+    let scale = [0, 1].map(|d| {
+        let (mut a, mut b) = (mid, mid);
+        a[d] -= span[d] * 1e-3;
+        b[d] += span[d] * 1e-3;
+        dist(s.eval(a), s.eval(b)) / (span[d] * 2e-3)
+    });
+    if !scale.iter().all(|x| x.is_finite() && *x > 0.0) {
+        return;
+    }
+    let at = |i: usize| [(q[i][0] - lo[0]) * scale[0], (q[i][1] - lo[1]) * scale[1]];
+    // twice the area and the scalar product of the corner at `o`
+    let corner = |o: usize, a: usize, b: usize| {
+        let (o, a, b) = (at(o), at(a), at(b));
+        let (u, w) = ([a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]]);
+        let l = (u[0].hypot(u[1]) * w[0].hypot(w[1])).max(1e-300);
+        ((u[0] * w[1] - u[1] * w[0]) / l, (u[0] * w[0] + u[1] * w[1]) / l)
+    };
+    let key = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
+    let mut of: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
+    for (i, t) in tri.iter().enumerate() {
+        for k in 0..3 {
+            of.entry(key(t[k], t[(k + 1) % 3])).or_default().push(i);
+        }
+    }
+    let mut todo: Vec<(usize, usize)> = of.keys().copied().collect();
+    todo.sort_unstable();
+    let mut left = tri.len().saturating_mul(tri.len()).clamp(1_000, 5_000_000);
+    while let Some(e) = todo.pop() {
+        if left == 0 {
+            break;
+        }
+        left -= 1;
+        let Some(&[t1, t2]) = of.get(&e).map(Vec::as_slice) else { continue };
+        if bnd.contains(&e) {
+            continue;
+        }
+        let Some(k) = (0..3).find(|&k| key(tri[t1][k], tri[t1][(k + 1) % 3]) == e) else { continue };
+        let (a, b, c) = (tri[t1][k], tri[t1][(k + 1) % 3], tri[t1][(k + 2) % 3]);
+        let Some(j) = (0..3).find(|&j| tri[t2][j] == b && tri[t2][(j + 1) % 3] == a) else { continue };
+        let d = tri[t2][(j + 2) % 3];
+        let ((sc, cc), (sd, cd)) = (corner(c, a, b), corner(d, b, a));
+        let turn = sc * cd + cc * sd < -1e-9;
+        if !turn || c == d || corner(d, c, a).0 <= 1e-9 || corner(d, b, c).0 <= 1e-9 || of.contains_key(&key(c, d)) {
+            continue;
+        }
+        tri[t1] = [a, d, c];
+        tri[t2] = [d, b, c];
+        of.remove(&e);
+        of.insert(key(c, d), vec![t1, t2]);
+        for (edge, from, to) in [(key(a, d), t2, t1), (key(b, c), t1, t2)] {
+            if let Some(x) = of.get_mut(&edge).and_then(|v| v.iter_mut().find(|x| **x == from)) {
+                *x = to;
+            }
+        }
+        todo.extend([key(a, d), key(d, b), key(b, c), key(c, a)]);
+    }
 }
 
 /// Splits interior edges whose midpoint leaves the chord by more than `tol` or whose end
