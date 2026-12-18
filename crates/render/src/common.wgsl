@@ -257,7 +257,14 @@ fn ground_env(o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
 // air glowing around the sun and, with `disc`, the sun's disc (radiance, before exposure).
 fn sky_env(o: vec3<f32>, d: vec3<f32>, disc: bool) -> vec3<f32> {
     if (d.z < 0.0) { return ground_env(o, d); }
-    var c = mix(u.sky[1].xyz, u.sky[0].xyz, pow(clamp(d.z, 0.0, 1.0), 0.55));
+    var c = mix(u.sky[1].xyz, u.sky[0].xyz, pow(clamp(d.z, 0.0, 1.0), 0.42));
+    if (u.post.w < 0.02 && u.tone.y < 0.5) {
+        // a clear sky (small sun disc) carries thin fair-weather clouds on a high layer
+        let q = d.xy / (d.z + 0.12) * 1.5;
+        let f = 0.55 * vnoise2(q * 1.3) + 0.28 * vnoise2(q * 2.9 + vec2<f32>(3.1, 1.7)) + 0.17 * vnoise2(q * 6.3 + vec2<f32>(7.7, 5.2));
+        let cover = smoothstep(0.50, 0.82, f) * smoothstep(0.02, 0.22, d.z) * 0.8;
+        c = mix(c, u.sky[1].xyz * 0.65 + u.sun.xyz * 0.32, cover);
+    }
     if (u.tone.y < 0.5) {
         let s = normalize(-u.light_dir.xyz);
         let cg = max(dot(d, s), 0.0);
