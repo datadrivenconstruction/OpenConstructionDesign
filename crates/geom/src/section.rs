@@ -778,6 +778,21 @@ impl Grid {
         }
         g
     }
+    /// Columns the edge a→b touches in row `y`, a hair wider than exact.
+    fn row(&self, a: V2, b: V2, y: usize) -> (usize, usize) {
+        let (mut lo, mut hi) = (a.x.min(b.x), a.x.max(b.x));
+        let dy = b.y - a.y;
+        if dy.abs() > 1e-9 {
+            let at = |z: f64| a.x + (b.x - a.x) * ((z - a.y) / dy).clamp(0.0, 1.0);
+            let m = self.ch * 1e-6;
+            let z = self.y0 + self.ch * y as f64;
+            let (p, q) = (at(z - m), at(z + self.ch + m));
+            (lo, hi) = (lo.max(p.min(q)), hi.min(p.max(q)));
+        }
+        let m = self.cw * 1e-6;
+        let (x0, _, x1, _) = self.span([lo - m, 0.0, hi + m, 0.0]);
+        (x0, x1)
+    }
     fn span(&self, bb: [f64; 4]) -> (usize, usize, usize, usize) {
         let cx = |v: f64| (((v - self.x0) / self.cw).floor().max(0.0) as usize).min(self.nx - 1);
         let cy = |v: f64| (((v - self.y0) / self.ch).floor().max(0.0) as usize).min(self.ny - 1);
@@ -812,9 +827,18 @@ impl Occluders {
         let (Some(grid), faces) = (&self.grid, &self.faces) else {
             return vec![(0.0, 1.0)];
         };
-        let (x0, y0, x1, y1) = grid.span(bb);
+        let (_, y0, _, y1) = grid.span(bb);
+        let d = b - a;
+        // a face whose box lies on one side of the edge's line never covers it
+        let aside = |r: &[f64; 4]| {
+            let c = [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])].map(|(x, y)| d.cross(v2(x, y) - a));
+            let eps = 1e-9 * (1.0 + d.len());
+            c.iter().all(|&v| v > eps) || c.iter().all(|&v| v < -eps)
+        };
         let mut cand: Vec<u32> = vec![];
         for y in y0..=y1 {
+            // a slanting edge visits only the cells it crosses in each row
+            let (x0, x1) = grid.row(a, b, y);
             for x in x0..=x1 {
                 for &k in &grid.cells[y * grid.nx + x] {
                     let fc = &faces[k as usize];
@@ -824,17 +848,15 @@ impl Occluders {
                         && fc.bb[2] >= bb[0]
                         && fc.bb[1] <= bb[3]
                         && fc.bb[3] >= bb[1]
+                        && !aside(&fc.bb)
                     {
-                        // A face spanning several cells is taken once, in the first cell shared with the edge.
-                        let (fx, fy, _, _) = grid.span(fc.bb);
-                        if x == x0.max(fx) && y == y0.max(fy) {
-                            cand.push(k);
-                        }
+                        cand.push(k);
                     }
                 }
             }
         }
-        cand.sort_by(|&p, &q| faces[p as usize].dmin.total_cmp(&faces[q as usize].dmin));
+        cand.sort_unstable_by(|&p, &q| faces[p as usize].dmin.total_cmp(&faces[q as usize].dmin).then(p.cmp(&q)));
+        cand.dedup();
         let mut hid: Vec<(f64, f64)> = vec![];
         for k in cand {
             let before = hid.len();

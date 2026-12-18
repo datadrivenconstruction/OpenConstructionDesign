@@ -420,4 +420,45 @@ mod tests {
             .iter()
             .any(|x| x.kind == "column" && x.class == StructClass::Beyond));
     }
+
+    /// The plan a sheet prints holds the columns in section, the roof of a roof level and the
+    /// edge of a slab no wall covers, as the live plan does.
+    #[test]
+    fn a_printed_plan_holds_columns_roof_and_slab_edge() {
+        use crate::{LineClass, PlanViewSpec, SlabSpec, ViewPrim};
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let top = m.add_level("Roof", 3.0).unwrap();
+        let ct = m.add_catalog_member_type("R 400x400").unwrap();
+        let column = ColumnSpec {
+            level: l,
+            top_level: None,
+            member_type: ct,
+            structural: true,
+            at: (1.0, 1.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let c = m.add_column(&column).unwrap();
+        let st = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+        m.add_slab(&SlabSpec { level: l, slab_type: st, offset: 0.0, outer: ring.clone(), holes: vec![] }).unwrap();
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(45.0); 4], mansard: None };
+        m.add_roof(&RoofSpec { level: top, slab_type: st, offset: 0.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let plan = |level| m.plan_view(&PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+        let v = plan(l);
+        let cut: Vec<_> = v.prims.iter().filter_map(|p| match p {
+            ViewPrim::SectionCut { table: "col", element, rings, .. } => Some((*element, rings.len())),
+            _ => None,
+        }).collect();
+        assert_eq!(cut, [(c, 4)]);
+        let edge = |v: &crate::PlanView, t: &str| v.count(|p| matches!(p, ViewPrim::Edge { table, class: LineClass::Projection, .. } if *table == t));
+        assert_eq!(edge(&v, "slab"), 4);
+        // the ridge stands above the cut plane and is drawn whole all the same
+        let v = plan(top);
+        assert!(edge(&v, "roof") >= 9, "{}", edge(&v, "roof"));
+        assert_eq!(v.count(|p| matches!(p, ViewPrim::SectionCut { .. })), 0);
+    }
 }

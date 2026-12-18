@@ -565,9 +565,15 @@ impl Model {
         let solids = crate::solids::view_meshes(&self.db)?;
         let vb = self.view_bodies()?;
         let site = self.site_elements()?;
-        // trees and hedges about a building are drawn as outlines that never cover it
+        // trees and hedges about a building are drawn as outlines that never cover it; one the
+        // section plane cuts is drawn by its body
         let built = !(sc.prisms.is_empty() && stored.is_empty() && vb.structural.is_empty() && vb.parts.is_empty() && solids.iter().all(|s| site.contains(&("solid", s.0))));
-        let (garden, plants): (Vec<_>, Vec<_>) = plants.into_iter().partition(|p| built && site.contains(&(p.0, p.1)));
+        let passed = |m: &ddc_geom::mesh::Mesh| {
+            let d = m.positions.iter().map(|p| v2(-u.y, u.x).dot(v2(p.x, p.y) - a));
+            let (lo, hi) = d.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
+            is_cut && lo < 0.0 && hi > 0.0
+        };
+        let (garden, plants): (Vec<_>, Vec<_>) = plants.into_iter().partition(|p| built && site.contains(&(p.0, p.1)) && !passed(&p.3));
         // faces of every body hide the edges of the others (the prisms bring their own)
         let mut tris: Vec<[ddc_geom::V3; 3]> = vec![];
         let mut add = |m: &ddc_geom::mesh::Mesh| {

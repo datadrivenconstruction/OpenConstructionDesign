@@ -776,7 +776,7 @@ fn elevation_south() -> SectionSpec {
 }
 
 /// Edges of one table on a view: (a, b) in metres of the view.
-fn edges_of(v: &PlanView, table: &str) -> Vec<((f64, f64), (f64, f64))> {
+fn table_edges(v: &PlanView, table: &str) -> Vec<((f64, f64), (f64, f64))> {
     let pick = |p: &ViewPrim| match p {
         ViewPrim::Edge { table: t, a, b, .. } if *t == table => Some((*a, *b)),
         _ => None,
@@ -829,9 +829,9 @@ fn a_garden_tree_never_covers_the_facade() {
     let t = m.comp_type_id(f, "Oak A Autumn").unwrap().unwrap();
     m.add_components(&[crate::CompSpec::at(l, t, 3.0, -8.0), crate::CompSpec::at(l, t, 18.0, -8.0)]).unwrap();
     let v = m.section_view(&elevation_south(), &[]).unwrap();
-    let wall = |v: &PlanView| edges_of(v, "wall").iter().map(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1)).sum::<f64>();
+    let wall = |v: &PlanView| table_edges(v, "wall").iter().map(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1)).sum::<f64>();
     assert!((wall(&v) - wall(&bare)).abs() < 1e-6, "facade {} of {}", wall(&v), wall(&bare));
-    let tree = edges_of(&v, "comp");
+    let tree = table_edges(&v, "comp");
     assert!((8..=120).contains(&tree.len()), "{} outline lines", tree.len());
     // in front of the middle of the facade (s = x + 20) nothing of the tree is drawn
     let on = |p: (f64, f64)| p.0 > 20.5 && p.0 < 25.5 && p.1 > 0.3 && p.1 < 2.0;
