@@ -265,6 +265,8 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                 connectors: vec![],
                 ifc: None,
                 symbols: vec![],
+                families: vec![],
+                nests: vec![],
             };
             match m.define_family(&d)? {
                 Ok((id, _sweeps)) => {
