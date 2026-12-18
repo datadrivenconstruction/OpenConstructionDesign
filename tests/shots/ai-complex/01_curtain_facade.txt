@@ -1,0 +1,13 @@
+# A glazed two-storey entrance facade with a double door, vents and solid corner panels: built by scripted assistant calls (tests/ai_complex/01_curtain_facade.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/01_curtain_facade.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam -7,-19,10 6,4,3.5
+frames 30
+shot 01_curtain_facade.png

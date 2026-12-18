@@ -1,0 +1,13 @@
+# A pavilion with a curved glass front: built by scripted assistant calls (tests/ai_complex/02_curtain_curved.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/02_curtain_curved.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam -6,-17,8 5,3,2
+frames 30
+shot 02_curtain_curved.png

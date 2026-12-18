@@ -1,0 +1,13 @@
+# A ramp up to the terrace with railings that follow it and a balustrade round the terrace: built by scripted assistant calls (tests/ai_complex/05_ramp_railings.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/05_ramp_railings.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam -7,-10,7 7,6,0.4
+frames 30
+shot 05_ramp_railings.png
