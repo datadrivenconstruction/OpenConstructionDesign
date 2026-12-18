@@ -686,7 +686,7 @@ pub(crate) fn plan_prims(db: &Connection, level: i64, cut: f64) -> Result<Vec<Vi
 }
 
 /// The bodies of the solids a section or an elevation shows, with their material.
-pub(crate) fn view_meshes(db: &Connection) -> Result<Vec<(i64, String, Mesh)>, Error> {
+pub(crate) fn view_meshes(db: &Connection) -> Result<Vec<(i64, String, std::sync::Arc<Mesh>)>, Error> {
     let mut out = vec![];
     for id in ids(db, None)? {
         let Ok(s) = read(db, id) else { continue };
@@ -702,7 +702,7 @@ pub(crate) fn view_meshes(db: &Connection) -> Result<Vec<(i64, String, Mesh)>, E
 /// Section/elevation: (primitives, points for the extent). `o`, `u` is the view line, `far` is the
 /// depth, `occ` the faces of every body of the view, which hide the edges behind them.
 pub(crate) fn section_prims(
-    solids: &[(i64, String, Mesh)],
+    solids: &[(i64, String, std::sync::Arc<Mesh>)],
     occ: &ddc_geom::section::Occluders,
     o: V2,
     u: V2,
