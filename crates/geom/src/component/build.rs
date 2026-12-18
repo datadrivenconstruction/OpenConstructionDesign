@@ -1063,6 +1063,17 @@ fn inside(a: &[V3; 2], b: &[V3; 2]) -> bool {
 /// the voids count whole.
 pub const CUT_WORK_MAX: usize = 100_000;
 
+/// What a build works out about its voids.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Cut {
+    /// Count them whole (checks).
+    Check,
+    /// Measure what they take from the bodies (quantities).
+    Measure,
+    /// `Measure`, and cut them out of the display mesh at medium and fine.
+    Show,
+}
+
 /// `body` minus the voids `hits` (index into `cuts`, mesh), and the volume they took; voids
 /// whose boxes are apart go in one boolean. None when nothing hits, when the mesh boolean
 /// refuses, or past the work cap: the caller keeps the body whole.
@@ -1157,13 +1168,19 @@ fn bounds(m: &Mb) -> [V3; 2] {
 impl Family {
     /// Body from the resolved values (`resolve`) at level of detail `lod`.
     pub fn build(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
-        self.build_in(r, lod, None, false)
+        self.build_in(r, lod, None, Cut::Measure)
+    }
+
+    /// `build` for checks that only ask whether it builds: a void counts whole in the volume
+    /// unless that leaves nothing, so a library part with many bores checks fast.
+    pub fn build_check(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
+        self.build_in(r, lod, None, Cut::Check)
     }
 
     /// `build` with the voids cut out of the display mesh at medium and fine, for what is shown
     /// (the viewport, exports); checks and quantities use `build`, which leaves them whole.
     pub fn build_shown(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
-        self.build_in(r, lod, None, true)
+        self.build_in(r, lod, None, Cut::Show)
     }
 
     /// `build_lenient` with the voids cut out of the display mesh, as `build_shown`.
@@ -1173,7 +1190,7 @@ impl Family {
             Err(e) => e,
         };
         let mut faults = vec![];
-        let b = self.build_in(r, lod, Some(&mut faults), true)?;
+        let b = self.build_in(r, lod, Some(&mut faults), Cut::Show)?;
         if b.mesh.triangles.is_empty() && b.plan.is_empty() {
             return Err(first);
         }
@@ -1188,7 +1205,7 @@ impl Family {
             Err(e) => e,
         };
         let mut faults = vec![];
-        let b = self.build_in(r, lod, Some(&mut faults), false)?;
+        let b = self.build_in(r, lod, Some(&mut faults), Cut::Measure)?;
         if b.mesh.triangles.is_empty() && b.plan.is_empty() {
             return Err(first);
         }
@@ -1198,18 +1215,18 @@ impl Family {
     /// What `build_lenient` leaves out, also when nothing is left to show.
     pub(super) fn faults(&self, r: &Resolved, lod: Lod) -> Result<Vec<Fault>, FamilyError> {
         let mut faults = vec![];
-        self.build_in(r, lod, Some(&mut faults), false)?;
+        self.build_in(r, lod, Some(&mut faults), Cut::Check)?;
         Ok(faults)
     }
 
-    /// `faults`: bad members are reported there and left out, not refused. `show_cuts`: voids
-    /// are cut out of the display mesh at medium and fine.
+    /// `faults`: bad members are reported there and left out, not refused. `cut`: what is
+    /// worked out about the voids.
     pub(super) fn build_in(
         &self,
         r: &Resolved,
         lod: Lod,
         mut faults: Option<&mut Vec<Fault>>,
-        show_cuts: bool,
+        cut: Cut,
     ) -> Result<Built, FamilyError> {
         let mut mesh = Mesh::default();
         let (mut volume, mut surface) = (0.0, 0.0);
@@ -1330,7 +1347,7 @@ impl Family {
         // volume: what the voids take from the counted bodies, against what they hold
         let (mut taken, mut whole, mut held, mut sound) = (0.0, 0.0, 0.0, true);
         let mut met = vec![false; cuts.len()];
-        if cutting {
+        if cutting && (cut != Cut::Check || volume <= 0.0) {
             for (_, m, mc, b, _, counted) in &pieces {
                 if !*counted {
                     continue;
@@ -1359,19 +1376,19 @@ impl Family {
         if sound && whole > 0.0 && taken / whole < 1.0 - 1e-6 {
             volume += held * (1.0 - (taken / whole).max(0.0));
         }
-        let shown_cuts = show_cuts && cutting && lod != Lod::Coarse;
+        let shown_cuts = cut == Cut::Show && cutting && lod != Lod::Coarse;
         for (fi, m, _, b, shown, _) in pieces {
             if !shown {
                 continue;
             }
-            let cut = if shown_cuts {
+            let holed = if shown_cuts {
                 let hits: Vec<(usize, &Mb)> =
                     cuts.iter().enumerate().filter(|(_, c)| !apart(&c.2, &b)).map(|(i, c)| (i, &c.0)).collect();
                 subtract(&m, &hits, &cuts, &mut work).map(|x| x.0)
             } else {
                 None
             };
-            let (pos, tris) = match cut {
+            let (pos, tris) = match holed {
                 Some(c) => (c.positions, c.triangles),
                 None => (m.pos, m.tris),
             };
@@ -1454,7 +1471,7 @@ impl Family {
             parts,
             plan,
         };
-        self.ext.finish_build(r, lod, &mut b, faults)?;
+        self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         Ok(b)
     }
 

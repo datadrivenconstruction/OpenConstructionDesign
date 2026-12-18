@@ -953,7 +953,7 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
         r
     };
     let r = f.resolve(vals, &[]).map_err(|e| named(reject(d, paths, &e)))?;
-    let b = f.build(&r, Lod::Medium).map_err(|e| named(reject(d, paths, &e)))?;
+    let b = f.build_check(&r, Lod::Medium).map_err(|e| named(reject(d, paths, &e)))?;
     let ports = f.ports(&r).map_err(|e| named(reject(d, paths, &e)))?;
     // box of each shown part, from its triangles
     let mut boxes: Vec<Option<[[f64; 3]; 2]>> = vec![None; b.parts.len()];
@@ -1013,7 +1013,7 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     let text: String = lines.iter().map(|l| format!("{}\n", l.0)).collect();
     let f = Family::parse(&text).map_err(|e| reject(d, &paths, &e))?;
     for (i, t) in f.types.iter().enumerate() {
-        if let Some(e) = flex::try_values(&f, &t.values, &[]).failure {
+        if let Some(e) = flex::try_check(&f, &t.values, &[]).failure {
             let mut r = reject_failure(d, &f, &paths, &e);
             r.msg = format!("type {}: {}", t.name, r.msg);
             if r.path.is_empty() {
@@ -1024,7 +1024,7 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     }
     let base: Vec<(String, Value)> = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
     if f.types.is_empty() {
-        if let Some(e) = flex::try_values(&f, &[], &[]).failure {
+        if let Some(e) = flex::try_check(&f, &[], &[]).failure {
             return Err(reject_failure(d, &f, &paths, &e));
         }
         check_ports(d, &f, &paths, &[], "defaults")?;

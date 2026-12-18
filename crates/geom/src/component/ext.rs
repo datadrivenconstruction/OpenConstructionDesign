@@ -768,6 +768,7 @@ impl Ext {
         lod: Lod,
         b: &mut Built,
         mut faults: Option<&mut Vec<super::Fault>>,
+        cut: super::build::Cut,
     ) -> Result<(), FamilyError> {
         let had_solids = b.parts.iter().any(|p| !p.void);
         let mut first = !had_solids;
@@ -781,7 +782,7 @@ impl Ext {
             let built = place.and_then(|p| {
                 let e = |e: FamilyError| gerr(format!("{}: {e}", p.family.name));
                 let cr = p.family.resolve(&p.values, &[]).map_err(e)?;
-                let cb = p.family.build_in(&cr, lod, inner.as_mut(), false).map_err(e)?;
+                let cb = p.family.build_in(&cr, lod, inner.as_mut(), cut).map_err(e)?;
                 Ok((p, cb))
             });
             let (p, cb) = match (built, faults.as_mut()) {

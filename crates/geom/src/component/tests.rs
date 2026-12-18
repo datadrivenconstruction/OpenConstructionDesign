@@ -309,6 +309,26 @@ extrude Slot void rect(0.5m, 0.25m, 2.5m, 0.75m) z(0m, 1m)
 }
 
 #[test]
+fn a_nested_family_shows_its_voids_and_a_check_leaves_bodies_whole() {
+    let child = Family::parse("family Child\nextrude Slab rect(0m, 0m, 1m, 1m) z(0m, 1m)\nextrude Hole void rect(0.25m, 0.25m, 0.75m, 0.75m) z(0m, 1m)\n").unwrap();
+    let r = child.resolve(&[], &[]).unwrap();
+    near(shown_volume(&child.build_check(&r, Lod::Fine).unwrap(), "Slab"), 1.0, 1e-9);
+    let src = "family Host
+begin
+family Child
+extrude Slab rect(0m, 0m, 1m, 1m) z(0m, 1m)
+extrude Hole void rect(0.25m, 0.25m, 0.75m, 0.75m) z(0m, 1m)
+end
+extrude Stand rect(0m, 0m, 1m, 1m) z(-1m, 0m)
+nest N Child at(0m, 0m, 0m)
+";
+    let f = Family::parse(src).unwrap();
+    let b = f.build_shown(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap();
+    near(b.mesh.volume(), 1.75, 1e-9);
+    near(b.volume, 1.75, 1e-9);
+}
+
+#[test]
 fn extrude_along_x_and_y_is_outward() {
     for d in ["x", "y"] {
         let src = format!("family E\nextrude A rect(0m,0m,2m,3m) dir({d}) z(0m,5m)\n");
