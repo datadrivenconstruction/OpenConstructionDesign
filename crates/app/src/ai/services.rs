@@ -52,6 +52,9 @@ mod assume {
     pub const SOCKET_M2: f64 = 15.0;
     /// Rooms higher than this get no radiators.
     pub const TALL: f64 = 4.5;
+    /// Clear height kept under ceiling terminals, and the least void over them, m.
+    pub const CLEAR: f64 = 2.1;
+    pub const VOID: f64 = 0.15;
     /// Fall of drains, percent.
     pub const FALL: f64 = 2.0;
     /// Drains farther apart than this in plan get a stack of their own, m.
@@ -127,10 +130,10 @@ struct Level {
     id: i64,
     name: String,
     z: f64,
-    /// Absolute underside of the structure above, and of its lowest beam.
+    /// Absolute underside of the structure above, and of the beams its mains run under.
     under: f64,
     soffit: f64,
-    /// Height of ceiling terminals above the level.
+    /// Least height of ceiling terminals above the level.
     drop: f64,
     walls: Vec<Wall>,
     doors: Vec<P>,
@@ -143,6 +146,8 @@ struct Level {
 
 struct Room {
     level: usize,
+    /// Height of its ceiling terminals above the level; None: no room for services overhead.
+    drop: Option<f64>,
     area: Area,
     kinds: Vec<RoomKind>,
     air: f64,
@@ -231,6 +236,31 @@ fn rows<T>(m: &Model, q: &str, level: i64, f: impl Fn(&rusqlite::Row<'_>) -> rus
     Ok(v)
 }
 
+/// Height of the ceiling terminals of a room with `clear` metres under its slab and beams.
+fn drop_of(clear: f64) -> Option<f64> {
+    if clear < assume::CLEAR + assume::VOID {
+        return None;
+    }
+    Some(if clear > assume::TALL { clear - 0.8 } else { (clear - 0.75).max(2.25).min(clear - 0.3).max(assume::CLEAR) })
+}
+
+/// What the mains of a storey at `z` run under, from its rooms (area, free height): the lowest
+/// beams of most of it. A few deeper ones are passed in the bays beside them.
+fn main_soffit(rooms: &[(f64, f64)], z: f64) -> f64 {
+    let all: f64 = rooms.iter().map(|r| r.0).sum();
+    let mut by: Vec<(f64, f64)> = rooms.to_vec();
+    by.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut under = 0.0;
+    for (i, (area, s)) in by.iter().enumerate() {
+        under += area;
+        let same = by.get(i + 1).is_some_and(|n| n.1 - s < 1e-6);
+        if !same && under > 0.3 * all && s - z > assume::CLEAR + 0.4 {
+            return *s;
+        }
+    }
+    by.last().map_or(z + 3.0, |r| r.1)
+}
+
 fn read(m: &Model) -> Result<Building, PlanError> {
     let mut list = m.level_list()?;
     list.sort_by(|a, b| a.2.total_cmp(&b.2));
@@ -252,6 +282,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             let label = format!("{number} {rname}").trim().to_string();
             here.push(Room {
                 level: b.levels.len(),
+                drop: None,
                 area: Area { label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
                 air: load.map_or(0.0, |l| l.oa),
                 heat: load.map_or(q.area * 50.0, |l| l.heating()),
@@ -264,6 +295,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             for a in fit::areas(m, id, &[]).unwrap_or_default() {
                 here.push(Room {
                     level: b.levels.len(),
+                    drop: None,
                     air: 0.0,
                     heat: a.area * 50.0,
                     cool: a.area * 60.0,
@@ -277,9 +309,13 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             continue;
         }
         let under = m.mep_underside(id)?;
-        let soffit = m.mep_soffit(id)?;
-        let clear = soffit - z;
-        let drop = if clear > assume::TALL { clear - 0.8 } else { (clear - 0.75).max(2.25).min(clear - 0.3) };
+        let rings: Vec<Vec<P>> = here.iter().map(|r| r.area.outer.clone()).collect();
+        let low = m.mep_soffits(id, &rings)?;
+        for (r, s) in here.iter_mut().zip(&low) {
+            r.drop = drop_of(s - z);
+        }
+        let soffit = main_soffit(&here.iter().map(|r| r.area.area).zip(low).collect::<Vec<_>>(), z);
+        let drop = here.iter().filter_map(|r| r.drop).reduce(f64::min).unwrap_or(assume::CLEAR);
         let walls = rows(
             m,
             "SELECT w.id, w.ax, w.ay, w.bx, w.by, \
@@ -700,12 +736,14 @@ impl Run<'_, '_, '_> {
                     if tracing() {
                         let at = r.part.as_ref().map(|p| (p.layer, p.ceiling));
                         let how = n.as_ref().map(|m| (m.runs, m.failed.len())).map_err(|e| e.to_string());
-                        eprintln!("  {} level {} try {} of {} ends, layer and ceiling {at:.2?}: runs, missed {how:?}", r.name, r.level, r.variant, r.to.len());
+                        let cost = n.as_ref().map_or((0, 0), |m| m.tried);
+                        eprintln!("  {} level {} try {} of {} ends, layer and ceiling {at:.2?}: runs, missed {how:?}, places and searches given up {cost:?}", r.name, r.level, r.variant, r.to.len());
                     }
                     match n {
                         Ok(mut m) => {
-                            // what no route reached is tried once more along other lines
-                            if r.variant == 0 && !m.failed.is_empty() {
+                            // a drain no route reached is tried once more along other lines; the
+                            // others had their second turn in the search
+                            if r.kind == SystemKind::Sanitary && r.variant == 0 && !m.failed.is_empty() {
                                 todo.push(vec![part_of(r, std::mem::take(&mut m.failed), r.variant + 1)]);
                             }
                             metrics(sum, &m);
@@ -809,3 +847,22 @@ mod kept;
 mod lay;
 pub use kept::{compile, is_out_of_date, layout_of, without_layouts, Layout, OUT_OF_DATE};
 pub use lay::layout_services;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One deep beam lowers its own room, not the storey; a room too low for services is told.
+    #[test]
+    fn a_deep_beam_lowers_its_own_room_only() {
+        let beamed = drop_of(2.7 - 0.0).unwrap();
+        assert!(beamed >= assume::CLEAR && beamed < 2.7, "{beamed}");
+        assert!((drop_of(2.4).unwrap() - 2.1).abs() < 1e-9, "never under the clear height");
+        assert_eq!(drop_of(2.2), None);
+        let rooms = [(40.0, 3.4), (40.0, 3.4), (15.0, 2.6)];
+        assert_eq!(main_soffit(&rooms, 0.0), 3.4);
+        // beams over most of the storey: the mains go under them
+        assert_eq!(main_soffit(&[(40.0, 3.0), (40.0, 3.0), (15.0, 3.4)], 0.0), 3.0);
+        assert_eq!(main_soffit(&[(40.0, 2.4), (10.0, 2.6)], 0.0), 2.6);
+    }
+}

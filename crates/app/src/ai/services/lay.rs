@@ -123,13 +123,15 @@ impl Run<'_, '_, '_> {
             .iter()
             .map(|r| {
                 let mut n = Need::default();
+                let overhead = r.drop.is_some();
                 let a = r.area.area;
                 if r.core() || a < 1.5 {
                     return n;
                 }
                 let wet = r.wet() || r.is(&[Kitchen]);
                 let tall = r.height() > assume::TALL;
-                if wet {
+                if !overhead {
+                } else if wet {
                     n.extract = assume::WET_EXTRACT.max(a * 5.0);
                 } else if !r.hall() && !r.is(&[Parking, Technical]) {
                     n.supply = r.air.max(a * assume::AIR_M2).max(30.0);
@@ -139,13 +141,13 @@ impl Run<'_, '_, '_> {
                 }
                 // cooling named by the person goes to every room, else to those that run hot
                 let hot = named || (r.cool / a >= assume::COOL_FROM && !dwelling);
-                if r.conditioned && !tall && !wet && !r.hall() && hot {
+                if r.conditioned && overhead && !tall && !wet && !r.hall() && hot {
                     n.cassettes = ceil(r.cool / assume::CASSETTE_W);
                 }
-                n.heads = ceil(a / assume::HEAD_M2);
+                n.heads = if overhead { ceil(a / assume::HEAD_M2) } else { 0 };
                 let work = [Office, Meeting, Classroom, Lab, Staff, Ward, Workshop, Retail, Kitchen];
                 let lux = if r.kinds.is_empty() || r.is(&work) { assume::LUX_WORK } else { assume::LUX };
-                n.lights = ceil(a * lux / (assume::LIGHT_LM * assume::UPKEEP));
+                n.lights = if overhead { ceil(a * lux / (assume::LIGHT_LM * assume::UPKEEP)) } else { 0 };
                 if !r.wet() && a > 4.0 {
                     n.sockets = ceil(a / assume::SOCKET_M2).clamp(1, 16);
                 }
@@ -208,7 +210,7 @@ impl Run<'_, '_, '_> {
     fn unit(&mut self, rooms: &[usize], puts: &mut Vec<Put>, u: Unit<'_>) -> Option<usize> {
         let (w, d, h) = u.size;
         let hit = rooms.iter().find_map(|&i| {
-            let low = self.b.levels[self.b.rooms[i].level].drop.max(2.4) < h + 0.2;
+            let low = self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2;
             let s = if low { None } else { self.b.along(i, 1, w, d, u.wall.is_some(), &[]).first().copied() };
             s.map(|s| (i, s))
         });
@@ -323,6 +325,19 @@ impl Run<'_, '_, '_> {
             self.fixtures()?;
         }
         let needs = self.needs();
+        let mut low: Vec<&str> =
+            self.b.rooms.iter().filter(|r| r.drop.is_none() && !r.core()).map(|r| r.area.label.as_str()).collect();
+        if !low.is_empty() {
+            let n = low.len();
+            low.truncate(LOW_NAMED);
+            let more = if n > LOW_NAMED { format!(" and {} more", n - LOW_NAMED) } else { String::new() };
+            self.rep.not_done.push(format!(
+                "ceiling services of {}{more}: less than {:.2} m under the slab or beams, nothing fits over {} m",
+                low.join(", "),
+                assume::CLEAR + assume::VOID,
+                assume::CLEAR
+            ));
+        }
         let many = self.b.levels.len() > 1;
         let air: f64 = needs.iter().map(|n| n.supply).sum();
         let heads: usize = needs.iter().map(|n| n.heads).sum();
@@ -576,7 +591,7 @@ impl Run<'_, '_, '_> {
     #[allow(clippy::too_many_arguments)]
     fn hang(&mut self, puts: &mut Vec<Put>, room: usize, count: usize, half: f64, (family, ty): (&str, &str), flow: f64, role: &'static str) {
         let li = self.b.rooms[room].level;
-        let drop = self.b.levels[li].drop;
+        let Some(drop) = self.b.rooms[room].drop else { return };
         let pts = self.b.ceiling(room, count, half);
         let share = (flow / pts.len().max(1) as f64 * 1000.0).round() / 1000.0;
         for p in &pts {
@@ -858,6 +873,8 @@ pub(super) fn compile(cx: &mut CompileCx<'_>, op: &Layout, b: Building, out: &mu
     Ok(())
 }
 
+/// Rooms without the height for services named in the reply.
+const LOW_NAMED: usize = 12;
 /// Crossings of one pair of systems named in the reply; the card shows all of them.
 const CROSSINGS_NAMED: usize = 5;
 const UNFINISHED: &str = "not finished: tell the person how many crossings and open ends are left, by system, and that the card shows them; never call the services complete";

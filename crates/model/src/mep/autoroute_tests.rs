@@ -1012,4 +1012,9 @@ fn heads_under_beams_are_fed_from_under_the_beams() {
     let p = m.mep_plan_net(&r).unwrap();
     assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
     assert_eq!(p.metrics.clashes, 0);
+    // a room is as low as its own beams; one along its wall does not count
+    let room = |x0: f64, x1: f64| vec![(x0, 0.1), (x1, 0.1), (x1, 7.9), (x0, 7.9)];
+    let low = m.mep_soffits(l, &[room(0.1, 5.9), room(5.0, 11.95)]).unwrap();
+    assert!((low[0] - m.mep_underside(l).unwrap()).abs() < 1e-9, "{low:?}");
+    assert!((low[1] - 3.2).abs() < 1e-6, "{low:?}");
 }

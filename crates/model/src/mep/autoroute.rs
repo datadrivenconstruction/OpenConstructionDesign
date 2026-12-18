@@ -98,7 +98,7 @@ pub struct LayoutPart {
     pub hops: Vec<f64>,
     /// Absolute z of the underside of the structure above the storey.
     pub ceiling: f64,
-    /// Lowest beam under it, or the same: mains run below.
+    /// The beams the mains run under, or the same.
     pub soffit: f64,
     /// Plan outlines the mains keep to where they can: corridors.
     pub corridors: Vec<Vec<(f64, f64)>>,
@@ -193,6 +193,8 @@ pub struct RouteMetrics {
     pub min_slope: Option<f64>,
     /// Targets no route reached.
     pub failed: Vec<(i64, String)>,
+    /// Places the search looked at and searches given up: what the plan cost.
+    pub tried: (usize, usize),
     /// Air ducts: friction and elbow loss of the worst path from the source to a terminal, Pa.
     pub critical_pa: Option<f64>,
     /// The terminal at the end of that path.
@@ -242,6 +244,7 @@ impl RouteMetrics {
             (a, b) => a.or(b),
         };
         self.failed.extend(o.failed.iter().cloned());
+        self.tried = (self.tried.0 + o.tried.0, self.tried.1 + o.tried.1);
         self.riser_shift = self.riser_shift.or(o.riser_shift);
         self.outdoors += o.outdoors;
         self.low += o.low;
@@ -357,6 +360,13 @@ fn half(s: &Section) -> f64 {
         Shape::Round { d } => d / 2.0,
         Shape::Rect { w, h } | Shape::Oval { w, h } => w.hypot(h) / 2.0,
     }
+}
+
+/// A straight of a run as others keep clear of it.
+fn routed(s: &Section, a: V3, b: V3) -> Routed {
+    let clearance = half(s);
+    let level = (a.z - b.z).abs() < 1e-6;
+    Routed { a, b, clearance, lift: if level { duct_half(s) } else { clearance } }
 }
 
 fn material_of(kind: SystemKind) -> PipeMaterial {
@@ -556,8 +566,8 @@ fn riser_size(
         count: p.riser.2,
         cables: req.cabling.as_ref().map_or(0.0, |c| c.riser),
     })?;
-    // never narrower than what runs into it
-    Ok(if half(&own.0) < half(&trunk.0) { trunk } else { own })
+    // never narrower than what runs into it; a flat main is wider than its riser
+    Ok(if !req.flat && half(&own.0) < half(&trunk.0) { trunk } else { own })
 }
 
 /// The section of a piece carrying `l`.
@@ -833,16 +843,15 @@ impl Model {
             *site = tried;
             return clear;
         }
-        // a layout names the end it cannot reach instead of passing through equipment, and tries
-        // it once more alone: the whole network is not planned a second time for it
-        if req.part.is_some() && clear.is_ok() {
-            *site = tried;
-            return clear;
-        }
         if ddc_geom::cancel::requested() {
             return Err(Error::Cancelled);
         }
         let before = (domain_of(req.kind) == Domain::Duct).then(|| site.clone());
+        // a layout names the end it cannot reach instead of passing through equipment
+        if req.part.is_some() && clear.is_ok() {
+            *site = tried;
+            return self.or_flat(site, before, req, &bodies, clear);
+        }
         let through = self.plan_clear(site, req, &[], &bodies);
         let best = match (clear, through) {
             (Ok(c), Ok(t)) if c.1.failed.len() > t.1.failed.len() => Ok(t),
@@ -1034,11 +1043,7 @@ impl Model {
             let s = read_run(&self.db, id)?;
             let r = half(&s.section);
             for w in s.pts().windows(2) {
-                others.push(Routed {
-                    a: w[0],
-                    b: w[1],
-                    clearance: r,
-                });
+                others.push(routed(&s.section, w[0], w[1]));
                 if let Some(st) = names.get(&s.system).and_then(|n| stack_of(n, w[0], w[1], &zs)) {
                     stacks.push(st);
                 }
@@ -1170,17 +1175,46 @@ impl Model {
         Ok((out.build, notes))
     }
 
-    /// Absolute z of the lowest beam above a level's head height; its underside where no beam
-    /// hangs lower.
-    pub fn mep_soffit(&self, level: i64) -> Result<f64, Error> {
+    /// Absolute z under which each of these rooms (plan outlines) is free: the lowest beam over
+    /// it, else the underside of the structure above the level.
+    pub fn mep_soffits(&self, level: i64, rooms: &[Vec<(f64, f64)>]) -> Result<Vec<f64>, Error> {
+        // a beam over a wall shows this much of itself beside it
+        const BESIDE: f64 = 0.15;
         let under = self.mep_underside(level)?;
         let (z, _) = self.storey_band(level)?;
-        let mut low = under;
+        let rooms: Vec<Vec<V2>> = rooms.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+        let mut low = vec![under; rooms.len()];
         for (kind, _, _, m) in self.member_meshes()? {
-            if kind == "beam" {
-                let b = clash::Aabb::of(m.positions.iter().copied());
-                if b.min.z > z + 1.8 && b.min.z < low && b.max.z > under - 0.5 {
-                    low = b.min.z;
+            if kind != "beam" {
+                continue;
+            }
+            let b = clash::Aabb::of(m.positions.iter().copied());
+            if b.min.z <= z + 1.8 || b.min.z >= under || b.max.z <= under - 0.5 {
+                continue;
+            }
+            let over = |ring: &[V2]| {
+                let deep = |p: V2| {
+                    inside(ring, p)
+                        && (0..ring.len()).all(|i| {
+                            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+                            let at = v3(p.x, p.y, 0.0);
+                            route3d::seg_seg_dist(at, at, v3(a.x, a.y, 0.0), v3(b.x, b.y, 0.0)) > BESIDE
+                        })
+                };
+                m.triangles.iter().any(|t| {
+                    (0..3).any(|k| {
+                        let (a, b) = (m.positions[t[k] as usize], m.positions[t[(k + 1) % 3] as usize]);
+                        let n = ((b - a).len() / 0.25).ceil().max(1.0) as usize;
+                        (0..=n).any(|i| {
+                            let p = a + (b - a) * (i as f64 / n as f64);
+                            deep(v2(p.x, p.y))
+                        })
+                    })
+                })
+            };
+            for (l, ring) in low.iter_mut().zip(&rooms) {
+                if b.min.z < *l && over(ring) {
+                    *l = b.min.z;
                 }
             }
         }
@@ -1401,9 +1435,11 @@ impl Model {
             total.cables = c.all();
         }
         let trunk = size_for(req, total)?;
+        // the branches of a layout are as wide as what they carry
+        let sized = part.is_some() && req.kind != SystemKind::Sanitary;
         // flat ducts are searched at the size of a common branch: only the few metres at the
         // source carry everything
-        let lane = match req.flat {
+        let lane = match req.flat && !sized {
             true => size_for(req, Load { flow: total.flow / (targets.len() as f64).sqrt(), ..total })?,
             false => trunk,
         };
@@ -1420,14 +1456,43 @@ impl Model {
         let tee = tee_leg(req.level, lane).max(ddc_geom::mep::junction_leg(&trunk.0) + bend);
         // a rectangular section bends with the larger radius about one of its axes
         let ts = spec_of(req.level, lane, &[]);
-        let r_trunk = ts.radius(false).max(ts.radius(true)).max(bend);
         let flat_bend = |s: &Section| s.envelope().wh().0 / 2.0 + 0.05;
+        let turn = |s: &RunSpec| {
+            let r = s.radius(false).max(s.radius(true));
+            if req.flat && sized { r.min(flat_bend(&s.section)) } else { r }
+        };
+        let r_trunk = turn(&ts).max(bend);
         let wide = if req.flat { 2.0 * flat_bend(&trunk.0) } else { 0.0 };
         let min_leg = ts.min_leg().max(0.2).max(2.0 * r_trunk).max(tee).max(wide);
         let clearance = r_max + GAP;
         let rise = riser_size(req, trunk)?;
         // the riser may carry other storeys too: its own clearance
-        let r_clear = half(&rise.0).max(r_max) + GAP;
+        let r_clear = if sized { half(&rise.0) } else { half(&rise.0).max(r_max) } + GAP;
+        let lane_of = |of: &[usize]| {
+            let mut l = of.iter().fold(Load::default(), |a, &i| a.plus(loads[i]));
+            if let Some(c) = &req.cabling {
+                // towards the board the circuits of everything else pass too
+                let board = of.iter().any(|t| c.of[*t].is_none());
+                l.cables = if board { c.all() } else { c.carried(of) };
+            }
+            let sec = size_for(req, l).unwrap_or(trunk);
+            let s = spec_of(req.level, sec, &[]);
+            let r = turn(&s).max(if sec.0.domain == Domain::CableTray { bend } else { 0.0 });
+            let main = ddc_geom::mep::junction_leg(&sec.0);
+            route3d::Lane {
+                clearance: half(&sec.0) + GAP,
+                lift: duct_half(&sec.0) + GAP,
+                min_leg: s.min_leg().max(0.2).max(2.0 * r),
+                tangent: r,
+                tee_leg: main + r,
+                main,
+            }
+        };
+        let sizing = route3d::Sizing {
+            lane: &lane_of,
+            source: ddc_geom::mep::junction_leg(&rise.0).max(ddc_geom::mep::junction_leg(&trunk.0)),
+        };
+        let sizing = sized.then_some(&sizing);
         // the straight from each target's port is its own run (sized by its own load, at least
         // its connector), so it is searched at that size; the trunk's size never reaches the port
         let end_runs = loads
@@ -1435,7 +1500,7 @@ impl Model {
             .map(|l| {
                 let own = size_for(req, *l)?;
                 let os = spec_of(req.level, own, &[]);
-                let bend = os.radius(false).max(os.radius(true));
+                let bend = turn(&os);
                 Ok(Some(EndRun {
                     clearance: (half(&own.0) + GAP).min(clearance),
                     // the elbow off the port only needs its own tangent, but all of it
@@ -1518,6 +1583,7 @@ impl Model {
                     a: v3(at.x, at.y, floor_under - 0.5),
                     b: v3(at.x, at.y, ceiling + 0.5),
                     clearance: *r,
+                    lift: *r,
                 });
             }
         }
@@ -1530,6 +1596,7 @@ impl Model {
             .fold(f64::INFINITY, f64::min);
         let mut deepened = false;
         let mut attempts = 0..4;
+        let mut tried = (0, 0);
         while attempts.next().is_some() {
             let (source, ris, ends) = match &req.from {
                 RouteFrom::Port { comp, connector } => {
@@ -1619,6 +1686,10 @@ impl Model {
             rules.open_end = ris.filter(|_| !gravity && ends.1.is_none()).map(|r| r.1);
             rules.tee_leg = rules.tee_leg.max(tee);
             rules.tangent = rules.tangent.max(r_trunk);
+            if sized {
+                // the wide trunk must not thin out the lines its branches go along
+                rules.step = rules.step.min(0.5);
+            }
             rules.zone = (layer - 0.01, layer + 0.01);
             rules.ends = end_runs.clone();
             rules.axes = site.axes.clone();
@@ -1656,7 +1727,8 @@ impl Model {
                     return invalid("mep.err.riser_blocked");
                 }
             }
-            tree = route3d::route_tree(&ix, &rules, &source, &targets, &mut others.clone());
+            tree = route3d::route_tree_sized(&ix, &rules, &source, &targets, &mut others.clone(), sizing);
+            tried = (tried.0 + tree.tried.0, tried.1 + tree.tried.1);
             let stop = || if ddc_geom::cancel::requested() { Err(Error::Cancelled) } else { Ok(()) };
             stop()?;
             if gravity && !tree.failed.is_empty() && !deepened && under_ports < layer - 1e-6 {
@@ -1665,7 +1737,7 @@ impl Model {
                 attempts = 0..4;
                 continue;
             }
-            if !tree.failed.is_empty() && targets.len() > 1 {
+            if !tree.failed.is_empty() && targets.len() > 1 && !sized {
                 // a short first branch leaves no straight to tee into: the farthest target first
                 let far = Rules { far_first: true, ..rules.clone() };
                 let t = route3d::route_tree(&ix, &far, &source, &targets, &mut others.clone());
@@ -1860,6 +1932,7 @@ impl Model {
             variant: req.variant,
             runs: runs.len(),
             riser_shift: shifted,
+            tried,
             ..RouteMetrics::default()
         };
         let (bends, tees) = tree.fittings();
@@ -1900,11 +1973,7 @@ impl Model {
             for w in p.windows(2) {
                 zmin = zmin.min(w[0].z.min(w[1].z));
                 zmax = zmax.max(w[0].z.max(w[1].z));
-                site.others.push(Routed {
-                    a: w[0],
-                    b: w[1],
-                    clearance: rad,
-                });
+                site.others.push(routed(&r.section, w[0], w[1]));
                 let hit = ix.obstacles.iter().any(|o| {
                     w[0].z.max(w[1].z) > o.z0 - rad
                         && w[0].z.min(w[1].z) < o.z1 + rad

@@ -331,7 +331,44 @@ pub struct EndRun {
     pub tangent: f64,
 }
 
+/// What a run of one size needs around it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lane {
+    /// Half the envelope plus the gap kept to everything, m.
+    pub clearance: f64,
+    /// The same up and down from a level run: flat ducts need less height than width.
+    pub lift: f64,
+    /// Shortest straight between two elbows, m.
+    pub min_leg: f64,
+    /// Straight an elbow of it takes, m.
+    pub tangent: f64,
+    /// Shortest straight before it tees into a run of its own size, m.
+    pub tee_leg: f64,
+    /// From the axis of it as a main to where a branch may begin to turn, m.
+    pub main: f64,
+}
+
+/// The sizes of a tree whose runs get narrower with what they carry.
+pub struct Sizing<'a> {
+    /// The lane of a run that serves these targets.
+    pub lane: &'a dyn Fn(&[usize]) -> Lane,
+    /// `Lane::main` of the source lines.
+    pub source: f64,
+}
+
 impl Rules {
+    /// The one size of a tree without `Sizing`.
+    fn lane(&self) -> Lane {
+        Lane {
+            clearance: self.clearance,
+            lift: self.clearance,
+            min_leg: self.min_leg,
+            tangent: self.tangent,
+            tee_leg: self.tee_leg,
+            main: f64::NEG_INFINITY,
+        }
+    }
+
     /// The lowest z of a level run at a plan point.
     pub fn head_at(&self, p: V2) -> f64 {
         let own = self.heads.iter().find(|(r, _)| point_in_ring(p, r) >= 0);
@@ -402,6 +439,8 @@ pub struct Branch {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tree {
+    /// Places looked at and searches given up: what the tree cost.
+    pub tried: (usize, usize),
     pub branches: Vec<Branch>,
     /// Targets no path reached.
     pub failed: Vec<usize>,
@@ -535,6 +574,8 @@ pub struct Routed {
     pub a: V3,
     pub b: V3,
     pub clearance: f64,
+    /// The same up and down; less than `clearance` for a level flat duct.
+    pub lift: f64,
 }
 
 /// Routed segments with a spatial hash in plan.
@@ -567,11 +608,11 @@ impl RoutedIndex {
     /// The segment a..b keeps `c` plus each stored clearance; segments through `touch` are
     /// ignored (a join arrives on them).
     pub fn clear(&self, a: V3, b: V3, c: f64, touch: Option<V3>) -> bool {
-        self.clear_but(a, b, c, touch, |_| false)
+        self.clear_but(a, b, (c, c), touch, |_| false)
     }
 
     /// `clear` without the segments `skip` names.
-    fn clear_but(&self, a: V3, b: V3, c: f64, touch: Option<V3>, skip: impl Fn(u32) -> bool) -> bool {
+    fn clear_but(&self, a: V3, b: V3, (c, lift): (f64, f64), touch: Option<V3>, skip: impl Fn(u32) -> bool) -> bool {
         let lo = v2(a.x.min(b.x), a.y.min(b.y));
         let hi = v2(a.x.max(b.x), a.y.max(b.y));
         let apart = |a0: f64, a1: f64, b0: f64, b1: f64| (b0.min(b1) - a0.max(a1)).max(a0.min(a1) - b0.max(b1));
@@ -579,7 +620,8 @@ impl RoutedIndex {
             for &id in self.cells.get(&k).into_iter().flatten() {
                 let r = &self.segs[id as usize];
                 let reach = c + r.clearance - EPS;
-                let far = apart(a.z, b.z, r.a.z, r.b.z) >= reach
+                let flat = lift < c || r.lift < r.clearance;
+                let far = apart(a.z, b.z, r.a.z, r.b.z) >= lift + r.lift - EPS
                     || apart(a.x, b.x, r.a.x, r.b.x) >= reach
                     || apart(a.y, b.y, r.a.y, r.b.y) >= reach;
                 if far || skip(id) {
@@ -588,7 +630,14 @@ impl RoutedIndex {
                 if touch.is_some_and(|m| seg_seg_dist(m, m, r.a, r.b) < 1e-6) {
                     continue;
                 }
-                if seg_seg_dist(a, b, r.a, r.b) < reach {
+                let d = match flat {
+                    true => {
+                        let plan = |p: V3| v3(p.x, p.y, 0.0);
+                        seg_seg_dist(plan(a), plan(b), plan(r.a), plan(r.b))
+                    }
+                    false => seg_seg_dist(a, b, r.a, r.b),
+                };
+                if d < reach {
                     return false;
                 }
             }
@@ -619,8 +668,11 @@ struct Search<'a> {
     /// The target of each of them, and whether its own turn has come.
     pending_of: Vec<usize>,
     routed: Vec<bool>,
-    /// Searches given up at the limit of states.
+    /// Searches given up at the limit of states, less those that found a way since.
     given_up: usize,
+    /// The size searched for.
+    lane: Lane,
+    tried: (usize, usize),
 }
 
 /// Searches of one tree that may use every state; the next ones get a tenth of them, so a main
@@ -652,8 +704,9 @@ fn unkey(k: u64) -> (u32, u8, u8, bool) {
     ((k >> 16) as u32, (k >> 8) as u8, ((k >> 1) & 0x7f) as u8, k & 1 == 1)
 }
 
-/// Joinable lattice nodes of the tree: node -> axis of the straight part it lies on.
-type Joins = HashMap<u32, u8>;
+/// Joinable lattice nodes of the tree: node -> axis of the straight part it lies on and the
+/// straight a tee there needs.
+type Joins = HashMap<u32, (u8, f64)>;
 
 impl<'a> Search<'a> {
     fn new(ix: &'a Index, rules: &'a Rules, extra: &[V3], others: RoutedIndex) -> Self {
@@ -674,16 +727,17 @@ impl<'a> Search<'a> {
             zs.push(p.z);
         }
         // lines closer than a short leg to a regular line would only make jogs
+        let leg = rules.min_leg.min(rules.step);
         let thin = |v: Vec<f64>, keep: &[f64]| -> Vec<f64> {
             let v = uniq(v);
             let mut out: Vec<f64> = vec![];
             for x in v {
                 let must = keep.iter().any(|k| (k - x).abs() <= 1e-4);
                 if let Some(l) = out.last_mut() {
-                    if x - *l < rules.min_leg * 0.5 && !must {
+                    if x - *l < leg * 0.5 && !must {
                         continue;
                     }
-                    if x - *l < rules.min_leg * 0.5 && must {
+                    if x - *l < leg * 0.5 && must {
                         let lk = keep.iter().any(|k| (k - *l).abs() <= 1e-4);
                         if !lk {
                             *l = x;
@@ -705,6 +759,8 @@ impl<'a> Search<'a> {
         };
         let ids = [0, 1, 2].map(|k| (0..lat.line(k).len() as u32).collect::<Vec<u32>>());
         Search {
+            lane: rules.lane(),
+            tried: (0, 0),
             given_up: 0,
             ix,
             rules,
@@ -761,14 +817,14 @@ impl<'a> Search<'a> {
         })
     }
 
-    fn hits(&mut self, a: V3, b: V3, c: f64) -> Vec<(u32, f64)> {
+    fn hits(&mut self, a: V3, b: V3, c: f64, lift: f64) -> Vec<(u32, f64)> {
         let (lo, hi) = (v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)));
         let mut near = std::mem::take(&mut self.near);
         self.ix.near(lo, hi, c, &mut near);
         let mut out = vec![];
         for &id in &near {
             let o = &self.ix.obstacles[id as usize];
-            if a.z.max(b.z) <= o.z0 - c + EPS || a.z.min(b.z) >= o.z1 + c - EPS {
+            if a.z.max(b.z) <= o.z0 - lift + EPS || a.z.min(b.z) >= o.z1 + lift - EPS {
                 continue;
             }
             let d = seg_ring_dist(&o.ring, v2(a.x, a.y), v2(b.x, b.y));
@@ -787,7 +843,7 @@ impl<'a> Search<'a> {
         }
         let p = self.lat.at(n);
         let v: Vec<i64> = self
-            .hits(p, p, self.rules.clearance)
+            .hits(p, p, self.lane.clearance, self.lane.clearance)
             .into_iter()
             .map(|(id, _)| &self.ix.obstacles[id as usize])
             .filter(|o| o.pass == Pass::Wall)
@@ -797,8 +853,23 @@ impl<'a> Search<'a> {
         v
     }
 
+    /// Half the height kept free along an edge of clearance `c`.
+    fn lift(&self, c: f64, d: u8) -> f64 {
+        if d < 4 && c == self.lane.clearance { self.lane.lift } else { c }
+    }
+
+    /// Searches for runs of this size from now on.
+    fn take(&mut self, lane: Lane) {
+        if lane.clearance != self.lane.clearance {
+            self.inside.clear();
+        }
+        self.lane = lane;
+    }
+
     fn edge(&mut self, n: u32, d: u8, c: f64) -> Option<EdgeInfo> {
-        let k = (self.place(n.min(self.lat.step(n, d)?)) | ((d / 2) as u64) << 62, c.to_bits());
+        let lift = self.lift(c, d);
+        let size = c.to_bits() ^ lift.to_bits().rotate_left(23);
+        let k = (self.place(n.min(self.lat.step(n, d)?)) | ((d / 2) as u64) << 62, size);
         if let Some(e) = self.edges.get(&k) {
             return e.clone();
         }
@@ -808,7 +879,7 @@ impl<'a> Search<'a> {
             walls: vec![],
             slabs: vec![],
         });
-        for (id, _) in self.hits(a, b, c) {
+        for (id, _) in self.hits(a, b, c, lift) {
             let o = &self.ix.obstacles[id as usize];
             match (o.pass, &mut info) {
                 (_, None) => break,
@@ -830,7 +901,7 @@ impl<'a> Search<'a> {
         let mut p = m;
         loop {
             if let Some(ax) = goal.joins.get(&p) {
-                return (*ax != nd / 2).then(|| self.lat.at(p));
+                return (ax.0 != nd / 2).then(|| self.lat.at(p));
             }
             let q = self.lat.step(p, nd)?;
             if (self.lat.at(q) - b).len() > reach + EPS {
@@ -841,8 +912,8 @@ impl<'a> Search<'a> {
     }
 
     /// `touch`: a join point the edge may end on (it arrives perpendicular there).
-    fn free_of_others(&self, a: V3, b: V3, touch: Option<V3>, c: f64) -> bool {
-        self.others.clear(a, b, c, touch)
+    fn free_of_others(&self, a: V3, b: V3, touch: Option<V3>, c: (f64, f64)) -> bool {
+        self.others.clear_but(a, b, c, touch, |_| false)
             && self.pending.clear_but(a, b, c, None, |id| self.routed[self.pending_of[id as usize]])
     }
 
@@ -900,17 +971,20 @@ impl<'a> Search<'a> {
     ) -> Option<Vec<V3>> {
         let r = self.rules;
         let n0 = self.lat.node(start)?;
-        let quarter = (r.min_leg / 4.0).max(1e-6);
+        let lane = self.lane;
+        // a main wider than the branch asks for a longer straight at the tee than between elbows
+        let span = goal.joins.values().fold(lane.min_leg, |a, j| a.max(j.1));
+        let quarter = (span / 4.0).max(1e-6);
+        let full = ((lane.min_leg / quarter) - 1e-6).ceil() as u8;
         let qof = |acc: f64| ((acc / quarter + 1e-6).floor() as u8).min(4);
         // an own-size port straight already made by the escape needs nothing more; quarters of
         // the trunk's leg would round it away
         let tq = match end {
             Some(e) if start_acc + 1e-9 >= e.tangent => 0,
             Some(e) => ((e.tangent / quarter) - 1e-6).ceil().max(0.0) as u8,
-            None if start_acc + 1e-9 >= r.tangent => 0,
-            None => ((r.tangent / quarter) - 1e-6).ceil().max(0.0) as u8,
+            None if start_acc + 1e-9 >= lane.tangent => 0,
+            None => ((lane.tangent / quarter) - 1e-6).ceil().max(0.0) as u8,
         };
-        let teeq = ((r.tee_leg / quarter) - 1e-6).ceil().max(0.0) as u8;
         let h = |p: V3| -> f64 {
             let (lo, hi) = goal.bbox;
             let dx = (lo.x - p.x).max(p.x - hi.x).max(0.0);
@@ -944,7 +1018,7 @@ impl<'a> Search<'a> {
                 self.stale += 1;
                 continue;
             }
-            if goal.reached(n, d, q, teeq) {
+            if goal.reached(n, d, q, (quarter, full)) {
                 let mut pts = vec![self.lat.at(n)];
                 let mut c = k;
                 while let Some(&p) = parent.get(&c) {
@@ -952,6 +1026,8 @@ impl<'a> Search<'a> {
                     c = p;
                 }
                 pts.reverse();
+                self.tried.0 += expanded;
+                self.given_up = self.given_up.saturating_sub(1);
                 return Some(pts);
             }
             expanded += 1;
@@ -960,6 +1036,8 @@ impl<'a> Search<'a> {
             }
             if expanded > most {
                 self.given_up += 1;
+                self.tried.0 += expanded;
+                self.tried.1 += 1;
                 return None;
             }
             // whether a turn may be made here, asked at the first turn
@@ -969,7 +1047,7 @@ impl<'a> Search<'a> {
                     continue;
                 }
                 let turn = d != NONE && nd != d;
-                if turn && q < if first { tq } else { 4 } {
+                if turn && q < if first { tq } else { full } {
                     continue;
                 }
                 let Some(m) = self.lat.step(n, nd) else {
@@ -977,19 +1055,20 @@ impl<'a> Search<'a> {
                 };
                 let nfirst = if turn || d == NONE { first && d == NONE } else { first };
                 let cl = match end {
-                    Some(e) if nfirst => e.clearance,
-                    _ => r.clearance,
+                    Some(e) if nfirst => e.clearance.min(lane.clearance),
+                    _ => lane.clearance,
                 };
+                let lift = self.lift(cl, nd);
                 let Some(info) = self.edge(n, nd, cl) else {
                     continue;
                 };
                 let (a, b) = (self.lat.at(n), self.lat.at(m));
                 // a node let inside a main's envelope by `join_ahead` may only go on into the join
-                if turn && !*may_turn.get_or_insert_with(|| self.free_of_others(a, a, None, cl)) {
+                if turn && !*may_turn.get_or_insert_with(|| self.free_of_others(a, a, None, (cl, lift))) {
                     continue;
                 }
                 let touch = self.join_ahead(goal, m, nd, cl);
-                if !self.free_of_others(a, b, touch, cl) {
+                if !self.free_of_others(a, b, touch, (cl, lift)) {
                     continue;
                 }
                 let l = (b - a).len();
@@ -1009,6 +1088,7 @@ impl<'a> Search<'a> {
                 }
             }
         }
+        self.tried.0 += expanded;
         None
     }
 }
@@ -1064,17 +1144,20 @@ struct Goal<'a> {
 }
 
 impl Goal<'_> {
-    fn reached(&self, n: u32, d: u8, q: u8, teeq: u8) -> bool {
+    /// `quarter`: what a step of `q` stands for; `full`: steps of the shortest leg.
+    fn reached(&self, n: u32, d: u8, q: u8, (quarter, full): (f64, u8)) -> bool {
         if let Some((t, arrive)) = self.node {
             // on the port's axis, or turning there off a full leg: the escape is the port's straight
             return n == t
                 && match arrive {
-                    Some(a) => d == a || (d != NONE && d != (a ^ 1) && q >= 4),
+                    Some(a) => d == a || (d != NONE && d != (a ^ 1) && q >= full),
                     None => q >= 2,
                 };
         }
         match self.joins.get(&n) {
-            Some(&axis) => d != NONE && d / 2 != axis && q >= teeq,
+            Some(&(axis, leg)) => {
+                d != NONE && d / 2 != axis && q >= ((leg / quarter) - 1e-6).ceil().max(0.0) as u8
+            }
             None => false,
         }
     }
@@ -1158,6 +1241,19 @@ pub fn route_tree(
     targets: &[Terminal],
     others: &mut RoutedIndex,
 ) -> Tree {
+    route_tree_sized(ix, rules, source, targets, others, None)
+}
+
+/// `route_tree` with every run as wide as what it carries: `rules` hold the sizes of the trunk,
+/// a branch joins a run only where that run and all before it have the room for its load.
+pub fn route_tree_sized(
+    ix: &Index,
+    rules: &Rules,
+    source: &Source,
+    targets: &[Terminal],
+    others: &mut RoutedIndex,
+    sizing: Option<&Sizing<'_>>,
+) -> Tree {
     let mut ports: Vec<(Terminal, Option<EndRun>)> = targets
         .iter()
         .enumerate()
@@ -1195,15 +1291,13 @@ pub fn route_tree(
     s.routed = vec![false; targets.len()];
     for (i, t) in targets.iter().enumerate().filter(|(_, t)| t.dir.is_some()) {
         let clearance = end_of(i).map_or(rules.clearance, |e| e.clearance);
-        s.pending.push(Routed { a: t.at, b: escape(t, rules, end_of(i)).0, clearance });
+        s.pending.push(Routed { a: t.at, b: escape(t, rules, end_of(i)).0, clearance, lift: clearance });
         s.pending_of.push(i);
     }
-    let mut tree = Tree::default();
     // a tee keeps a leg from either end of the straight it is on and from the next tee: the
     // branch's own straight (`tee_leg`) is off the main, so two tees need not hold two of it;
     // a grid of that cell answers "any close?" in O(1)
     let gap = rules.min_leg.max(rules.tee_leg);
-    let edge = gap;
     // a port's straight (its escape) carries what sits on the port: no tee lands on it
     let mut port_runs: Vec<(V3, f64)> = targets
         .iter()
@@ -1216,24 +1310,10 @@ pub fn route_tree(
             port_runs.push((st.at, escape(st, rules, None).2));
         }
     }
-    let margin = |p: V3| {
-        port_runs
-            .iter()
-            .filter(|(q, _)| (p - *q).len() < 1e-9)
-            .fold(edge, |m, &(_, l)| m.max(l))
-    };
-    // tree straight parts: (a, b, branch or None for the source, what a tee keeps from a and b)
-    type Part = (V3, V3, Option<usize>, f64, f64);
-    let part = |a: V3, b: V3, owner: Option<usize>| -> Part { (a, b, owner, margin(a), margin(b)) };
-    let mut segs: Vec<Part> = vec![];
-    if let Source::Lines(l) = source {
-        segs.extend(l.iter().map(|&(a, b)| part(a, b, None)));
-    }
-    let mut joined = PointGrid::new(gap);
     let mut left: Vec<usize> = (0..targets.len()).collect();
     // distance of each target to the tree, kept up to date as segments are added: the tree only
     // grows, so a target never needs the whole tree measured again
-    let mut near: Vec<f64> = targets
+    let near: Vec<f64> = targets
         .iter()
         .map(|t| match source {
             Source::Terminal(st) => (t.at - st.at).len(),
@@ -1243,40 +1323,231 @@ pub fn route_tree(
                 .fold(f64::INFINITY, f64::min),
         })
         .collect();
+    let mut g = Grow { s, rules, source, targets, port_runs, sizing, gap, joined: PointGrid::new(gap), near, segs: vec![], held: vec![], tree: Tree::default() };
+    if let Source::Lines(l) = source {
+        for &(a, b) in l {
+            g.add(a, b, None);
+        }
+    }
+    if sizing.is_some() {
+        g.sized(&mut left);
+    }
     while !left.is_empty() {
         if rules.stoppable && crate::cancel::requested() {
-            tree.failed.append(&mut left);
+            g.tree.failed.append(&mut left);
             break;
         }
         if left.len() < targets.len() {
-            TICK.with(|c| c.borrow().iter().for_each(|f| f()));
+            tick();
         }
         // nothing is joined yet and every search was given up: the source itself is closed in
-        if tree.branches.is_empty() && s.given_up >= FULL_SEARCHES {
-            tree.failed.append(&mut left);
+        if g.tree.branches.is_empty() && g.s.given_up >= FULL_SEARCHES {
+            g.tree.failed.append(&mut left);
             break;
         }
         // nearest target to the tree first (to the source while the tree is empty)
-        let far = rules.far_first && left.len() == targets.len();
-        let (pos, &ti) = left
+        let ti = g.next(&mut left, rules.far_first && left.len() == targets.len());
+        if !g.reach(ti, rules.lane()) {
+            g.tree.failed.push(ti);
+        }
+    }
+    let Grow { mut tree, s, .. } = g;
+    tree.tried = s.tried;
+    *others = s.others;
+    tree
+}
+
+fn tick() {
+    TICK.with(|c| c.borrow().iter().for_each(|f| f()));
+}
+
+/// Straight part of a tree: a, b, branch or None for the source, what a tee keeps from a and b.
+type Part = (V3, V3, Option<usize>, f64, f64);
+
+/// A branch of a sized tree: what it was searched for and the targets it carries.
+struct Held {
+    lane: Lane,
+    down: Vec<usize>,
+}
+
+/// A tree while it grows.
+struct Grow<'a> {
+    s: Search<'a>,
+    rules: &'a Rules,
+    source: &'a Source,
+    targets: &'a [Terminal],
+    port_runs: Vec<(V3, f64)>,
+    sizing: Option<&'a Sizing<'a>>,
+    /// Straight between two tees of the trunk.
+    gap: f64,
+    joined: PointGrid,
+    /// Distance of each target to the tree.
+    near: Vec<f64>,
+    segs: Vec<Part>,
+    held: Vec<Held>,
+    tree: Tree,
+}
+
+/// Targets tried for the trunk of a sized tree before narrower ones are.
+const TRUNK_TRIES: usize = 4;
+
+impl Grow<'_> {
+    fn gap_of(&self, owner: Option<usize>) -> f64 {
+        owner.map_or(self.gap, |b| self.held[b].lane.min_leg.max(self.held[b].lane.tee_leg)).min(self.gap)
+    }
+
+    fn add(&mut self, a: V3, b: V3, owner: Option<usize>) {
+        let edge = self.gap_of(owner);
+        let margin = |p: V3| {
+            self.port_runs.iter().filter(|(q, _)| (p - *q).len() < 1e-9).fold(edge, |m, &(_, l)| m.max(l))
+        };
+        let part = (a, b, owner, margin(a), margin(b));
+        self.segs.push(part);
+    }
+
+    /// Takes the target nearest to the tree, or the farthest, out of `left`.
+    fn next(&self, left: &mut Vec<usize>, far: bool) -> usize {
+        let pos = left
             .iter()
             .enumerate()
             .min_by(|a, b| {
-                let o = near[*a.1].total_cmp(&near[*b.1]);
+                let o = self.near[*a.1].total_cmp(&self.near[*b.1]);
                 if far { o.reverse() } else { o }.then(a.1.cmp(b.1))
             })
-            .expect("left is not empty");
-        left.remove(pos);
-        s.routed[ti] = true;
+            .map_or(0, |(pos, _)| pos);
+        left.remove(pos)
+    }
+
+    /// Whether every run from the source to branch `b` has the room for target `ti` too.
+    fn carries(&self, b: usize, ti: usize) -> bool {
+        let Some(z) = self.sizing else { return true };
+        let mut at = Some(b);
+        while let Some(i) = at {
+            let h = &self.held[i];
+            let mut down = h.down.clone();
+            down.push(ti);
+            let l = (z.lane)(&down);
+            if l.clearance > h.lane.clearance + 1e-9 || l.lift > h.lane.lift + 1e-9 {
+                return false;
+            }
+            at = self.tree.branches[i].parent;
+        }
+        true
+    }
+
+    /// Grows the tree with lanes as wide as what they carry: the trunk first, wide enough for
+    /// all, then each target with the widest lane that finds a way.
+    fn sized(&mut self, left: &mut Vec<usize>) {
+        let Some(z) = self.sizing else { return };
+        let mut again: Vec<usize> = vec![];
+        let mut second = false;
+        // per width tried: searches that failed more often than they served are left out
+        let mut lost = [0usize; 3];
+        while !left.is_empty() {
+            if self.rules.stoppable && crate::cancel::requested() {
+                return;
+            }
+            if left.len() + again.len() < self.targets.len() && !second {
+                tick();
+            }
+            if self.tree.branches.is_empty() {
+                let trunk = (z.lane)(left);
+                // what feeds the rest needs the trunk's size of its own, then the farthest
+                let mut first: Vec<usize> = left.clone();
+                let heavy = |i: usize| (z.lane)(&[i]).clearance >= 0.8 * trunk.clearance;
+                first.sort_by(|a, b| {
+                    heavy(*b).cmp(&heavy(*a)).then(self.near[*b].total_cmp(&self.near[*a])).then(a.cmp(b))
+                });
+                if first.len() > TRUNK_TRIES {
+                    let n = first.len();
+                    first = vec![first[0], first[1], first[n / 2], first[n - 1]];
+                }
+                let Some(ti) = first.into_iter().find(|ti| self.reach(*ti, trunk)) else {
+                    // no way for all: the part nearest to the source is served
+                    left.sort_by(|a, b| self.near[*a].total_cmp(&self.near[*b]).then(a.cmp(b)));
+                    let cut = left.split_off(left.len() / 2);
+                    if left.is_empty() {
+                        *left = cut;
+                        self.tree.failed.append(left);
+                    } else {
+                        self.tree.failed.extend(cut);
+                    }
+                    continue;
+                };
+                left.retain(|i| *i != ti);
+                continue;
+            }
+            let all = (z.lane)(left).clearance;
+            let heavy = left.iter().position(|i| left.len() > 1 && (z.lane)(&[*i]).clearance >= 0.8 * all);
+            let ti = match heavy {
+                Some(p) if !second => left.remove(p),
+                _ => self.next(left, false),
+            };
+            let mut group: Vec<usize> = left.clone();
+            let at = self.targets[ti].at;
+            group.sort_by(|a, b| {
+                (self.targets[*a].at - at).len().total_cmp(&(self.targets[*b].at - at).len()).then(a.cmp(b))
+            });
+            let mut last = f64::INFINITY;
+            let mut ok = false;
+            for (k, n) in [group.len(), group.len() / 4, 0].into_iter().enumerate() {
+                let mut of = vec![ti];
+                of.extend(&group[..n]);
+                let lane = (z.lane)(&of);
+                // nearly the same width again finds nothing new
+                if (k < 2 && lost[k] > 2) || lane.clearance > last - 0.005 {
+                    continue;
+                }
+                last = lane.clearance;
+                ok = self.reach(ti, lane);
+                if ok {
+                    lost[k] = lost[k].saturating_sub(1);
+                    break;
+                }
+                lost[k] += 1;
+            }
+            if !ok {
+                again.push(ti);
+            }
+            // a later branch may pass near what an earlier one could not reach
+            if left.is_empty() && !second && again.len() < self.targets.len() {
+                second = true;
+                lost = [3, 3, 0];
+                left.append(&mut again);
+            }
+        }
+        self.tree.failed.append(&mut again);
+    }
+
+    /// Joins target `ti` to the tree with a run of this size.
+    fn reach(&mut self, ti: usize, lane: Lane) -> bool {
+        self.s.routed[ti] = true;
+        let ok = self.join(ti, lane);
+        // in a sized tree its turn comes again: the straight at its port stays free
+        self.s.routed[ti] = ok || self.sizing.is_none();
+        ok
+    }
+
+    fn join(&mut self, ti: usize, lane: Lane) -> bool {
+        let (rules, source, targets) = (self.rules, self.source, self.targets);
+        let end_of = |i: usize| rules.ends.get(i).copied().flatten();
+        self.s.take(lane);
         let t = targets[ti];
         let (e, edir, eacc) = escape(&t, rules, end_of(ti));
+        // what a tee on each branch needs; None where it has no room for this target
+        let legs: Vec<Option<f64>> = (0..self.held.len())
+            .map(|b| self.carries(b, ti).then(|| lane.tee_leg.max(self.held[b].lane.main + lane.tangent)))
+            .collect();
+        let from = self.sizing.map_or(lane.tee_leg, |z| lane.tee_leg.max(z.source + lane.tangent));
+        let leg_of = |owner: Option<usize>| owner.map_or(Some(from), |b| legs[b]);
         // a straight long enough for a tee whose middle holds no lattice line gets one, at the
         // point of the middle nearest the target: the regular lines fall where the bounds put them
         let mut lines: Vec<(usize, f64)> = vec![];
-        for &(a, b, _, m0, m1) in &segs {
-            let Some(axis) = axis_of(b - a) else {
+        for &(a, b, owner, m0, m1) in &self.segs {
+            let Some(axis) = axis_of(b - a).filter(|_| leg_of(owner).is_some()) else {
                 continue;
             };
+            let gap = self.gap_of(owner);
             if rules.level_tees && axis / 2 == 2 {
                 continue;
             }
@@ -1288,32 +1559,33 @@ pub fn route_tree(
             let dir = (b - a).normalized();
             let (u0, u1) = (comp(a + dir * m0, k), comp(b - dir * m1, k));
             let (lo, hi) = (u0.min(u1), u0.max(u1));
-            let open = |c: f64| !joined.any_within(with(a, k, c), gap - 1e-6);
-            let has = within(s.lat.line(k), lo - 1e-6, hi + 1e-6).iter().any(|&c| open(c));
+            let open = |c: f64| !self.joined.any_within(with(a, k, c), gap - 1e-6);
+            let has = within(self.s.lat.line(k), lo - 1e-6, hi + 1e-6).iter().any(|&c| open(c));
             let c = comp(e, k).clamp(lo, hi);
             if !has && open(c) {
                 lines.push((k, c));
             }
         }
         for (k, c) in lines {
-            s.add_line(k, c);
+            self.s.add_line(k, c);
         }
         let mut joins: Joins = HashMap::default();
         let mut seg_of: HashMap<u32, (V3, V3)> = HashMap::default();
         let mut lo = v3(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let mut hi = v3(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-        for &(a, b, owner, m0, m1) in &segs {
-            let Some(axis) = axis_of(b - a) else {
+        for &(a, b, owner, m0, m1) in &self.segs {
+            let (Some(axis), Some(leg)) = (axis_of(b - a), leg_of(owner)) else {
                 continue;
             };
+            let gap = self.gap_of(owner);
             if rules.level_tees && axis / 2 == 2 {
                 continue;
             }
             let tip = rules.open_end.filter(|p| {
-                owner.is_none() && ((*p - a).len() < 1e-9 || (*p - b).len() < 1e-9) && !joined.any_within(*p, gap - 1e-6)
+                owner.is_none() && ((*p - a).len() < 1e-9 || (*p - b).len() < 1e-9) && !self.joined.any_within(*p, gap - 1e-6)
             });
-            if let Some((p, n)) = tip.and_then(|p| s.lat.node(p).map(|n| (p, n))) {
-                joins.insert(n, axis / 2);
+            if let Some((p, n)) = tip.and_then(|p| self.s.lat.node(p).map(|n| (p, n))) {
+                joins.insert(n, (axis / 2, leg));
                 seg_of.insert(n, (a, b));
                 lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
                 hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
@@ -1325,7 +1597,7 @@ pub fn route_tree(
             // lattice nodes on the segment
             let k = (axis / 2) as usize;
             let (c0, c1) = (comp(a, k).min(comp(b, k)), comp(a, k).max(comp(b, k)));
-            for &c in within(s.lat.line(k), c0 - 1e-5, c1 + 1e-5) {
+            for &c in within(self.s.lat.line(k), c0 - 1e-5, c1 + 1e-5) {
                 let p = match axis / 2 {
                     0 => v3(c, a.y, a.z),
                     1 => v3(a.x, c, a.z),
@@ -1335,28 +1607,25 @@ pub fn route_tree(
                 if u < m0 - 1e-6 || u > len - m1 + 1e-6 {
                     continue;
                 }
-                if joined.any_within(p, gap - 1e-6) {
+                if self.joined.any_within(p, gap - 1e-6) {
                     continue;
                 }
-                if let Some(n) = s.lat.node(p) {
+                if let Some(n) = self.s.lat.node(p) {
                     nodes.push((n, p));
                 }
             }
             for (n, p) in nodes {
-                joins.insert(n, axis / 2);
+                joins.insert(n, (axis / 2, leg));
                 seg_of.insert(n, (a, b));
                 lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
                 hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
             }
         }
         let empty = HashMap::default();
-        let goal = match (source, segs.is_empty()) {
+        let goal = match (source, self.segs.is_empty()) {
             (Source::Terminal(st), true) => {
                 let (se, sdir, _) = escape(st, rules, None);
-                let Some(n) = s.lat.node(se) else {
-                    tree.failed.push(ti);
-                    continue;
-                };
+                let Some(n) = self.s.lat.node(se) else { return false };
                 Goal {
                     node: Some((n, sdir.map(|d| d ^ 1))),
                     joins: &empty,
@@ -1370,13 +1639,9 @@ pub fn route_tree(
             },
         };
         if goal.node.is_none() && joins.is_empty() {
-            tree.failed.push(ti);
-            continue;
+            return false;
         }
-        let Some(mut pts) = s.path(e, edir, eacc, &goal, end_of(ti)) else {
-            tree.failed.push(ti);
-            continue;
-        };
+        let Some(mut pts) = self.s.path(e, edir, eacc, &goal, end_of(ti)) else { return false };
         let end = *pts.last().expect("a path has points");
         let mut full = vec![t.at];
         full.append(&mut pts);
@@ -1387,8 +1652,9 @@ pub fn route_tree(
                 (None, st.at)
             }
             _ => {
-                let seg = seg_of.get(&s.lat.node(end).unwrap_or(u32::MAX)).copied();
-                let p = segs
+                let seg = seg_of.get(&self.s.lat.node(end).unwrap_or(u32::MAX)).copied();
+                let p = self
+                    .segs
                     .iter()
                     .find(|x| {
                         seg.is_some_and(|q| (q.0 - x.0).len() < 1e-9 && (q.1 - x.1).len() < 1e-9)
@@ -1398,40 +1664,41 @@ pub fn route_tree(
             }
         };
         let full = clean(&full);
-        joined.add(join);
-        let bi = tree.branches.len();
+        self.joined.add(join);
+        let bi = self.tree.branches.len();
+        self.held.push(Held { lane, down: vec![] });
         for w in full.windows(2) {
-            segs.push(part(w[0], w[1], Some(bi)));
-            for &o in &left {
-                near[o] = near[o].min(seg_seg_dist(targets[o].at, targets[o].at, w[0], w[1]));
+            self.add(w[0], w[1], Some(bi));
+            for (near, t) in self.near.iter_mut().zip(targets) {
+                *near = near.min(seg_seg_dist(t.at, t.at, w[0], w[1]));
             }
-            s.others.push(Routed {
+            let level = (w[0].z - w[1].z).abs() < 1e-9;
+            self.s.others.push(Routed {
                 a: w[0],
                 b: w[1],
-                clearance: rules.clearance,
+                clearance: lane.clearance,
+                lift: if level { lane.lift } else { lane.clearance },
             });
         }
         // the joined part stays a straight part of the tree, split at the join
-        if let Some(i) = segs.iter().position(|x| {
+        if let Some(i) = self.segs.iter().position(|x| {
             seg_seg_dist(join, join, x.0, x.1) < 1e-6
                 && (join - x.0).len() > 1e-6
                 && (join - x.1).len() > 1e-6
                 && x.2 != Some(bi)
         }) {
-            let (a, b, owner, ..) = segs.remove(i);
-            segs.push(part(a, join, owner));
-            segs.push(part(join, b, owner));
+            let (a, b, owner, ..) = self.segs.remove(i);
+            self.add(a, join, owner);
+            self.add(join, b, owner);
         }
-        tree.branches.push(Branch {
-            target: ti,
-            points: full,
-            parent,
-            join,
-            tee,
-        });
+        self.tree.branches.push(Branch { target: ti, points: full, parent, join, tee });
+        let mut at = Some(bi);
+        while let Some(i) = at {
+            self.held[i].down.push(ti);
+            at = self.tree.branches[i].parent;
+        }
+        true
     }
-    *others = s.others;
-    tree
 }
 
 /// Plan length of a polyline from point `k` to its end.

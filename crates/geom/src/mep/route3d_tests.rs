@@ -542,6 +542,47 @@ fn a_closed_in_source_gives_up_for_all() {
     assert!(n.get() <= FULL_SEARCHES, "{} targets were tried", n.get());
 }
 
+/// A wide trunk and a passage only a branch fits: the branch goes as wide as what it carries.
+#[test]
+fn a_branch_takes_the_room_of_what_it_carries() {
+    // two blocks leave 0.5 m between them on the only way to the second target
+    let blocks = [(v3(6.0, 3.0, 0.0), v3(6.2, 4.8, 4.0)), (v3(6.0, 5.3, 0.0), v3(6.2, 9.0, 4.0)), (v3(6.0, -1.0, 0.0), v3(6.2, 3.0, 4.0))];
+    let ix = Index::new(blocks.iter().map(|(a, b)| Obstacle::aabb(*a, *b, Pass::Block, 1)).collect());
+    let mut rules = Rules::new(0.4, 0.8, vec![2.5], (v2(0.0, 0.0), v2(10.0, 8.0)));
+    rules.tee_leg = 0.8;
+    let top = v3(1.0, 1.0, 2.5);
+    rules.open_end = Some(top);
+    let src = Source::Lines(vec![(v3(1.0, 1.0, 0.5), top)]);
+    let to = [v3(5.0, 1.0, 2.5), v3(4.0, 7.0, 2.5), v3(9.0, 5.0, 2.5)].map(|at| Terminal { at, dir: None });
+    let one = route_tree(&ix, &rules, &src, &to, &mut RoutedIndex::default());
+    assert_eq!(one.failed, vec![2], "the trunk's size does not fit between the blocks");
+    let lane = |of: &[usize]| {
+        let c = if of.len() > 1 { 0.4 } else { 0.15 };
+        Lane { clearance: c, lift: c, min_leg: 2.0 * c, tangent: c, tee_leg: 2.0 * c, main: c }
+    };
+    let z = Sizing { lane: &lane, source: 0.4 };
+    let t = route_tree_sized(&ix, &rules, &src, &to, &mut RoutedIndex::default(), Some(&z));
+    assert!(t.failed.is_empty(), "{:?}", t.failed);
+    // nothing joins a branch that has no room for it
+    let thin = t.branches.iter().position(|b| b.target == 2).unwrap();
+    assert!(t.branches.iter().all(|b| b.parent != Some(thin)));
+}
+
+/// A flat duct needs its height up and down, not its width: it passes over a pipe a round one
+/// of that width would hit, and others keep the same distance to it.
+#[test]
+fn a_flat_run_passes_where_only_its_height_fits() {
+    let pipe = Routed { a: v3(0.0, 3.0, 2.2), b: v3(6.0, 3.0, 2.2), clearance: 0.05, lift: 0.05 };
+    let others = RoutedIndex::new(vec![pipe]);
+    let (a, b) = (v3(2.0, 0.0, 2.5), v3(2.0, 6.0, 2.5));
+    assert!(!others.clear(a, b, 0.5, None));
+    assert!(others.clear_but(a, b, (0.5, 0.2), None, |_| false));
+    let duct = Routed { a, b, clearance: 0.5, lift: 0.2 };
+    let others = RoutedIndex::new(vec![duct]);
+    assert!(others.clear(pipe.a, pipe.b, 0.05, None), "the pipe passes under");
+    assert!(!others.clear(v3(2.4, 0.0, 2.5), v3(2.4, 6.0, 2.5), 0.05, None), "not beside it");
+}
+
 /// A riser ends at the height of its main: the main leaves at that end, the next branch tees.
 #[test]
 fn a_main_leaves_at_the_free_end_of_its_riser() {
