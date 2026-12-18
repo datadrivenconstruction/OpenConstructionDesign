@@ -15,6 +15,13 @@ on:
         description: only the frame time of the realistic 3D style (software Vulkan)
         type: boolean
         default: false
+      big:
+        description: only the actions of a 100k-element model through the window frame, and its 3D orbit
+        type: boolean
+        default: false
+      big_levels:
+        description: storeys of that model, 12.6k elements each
+        default: "8"
   workflow_call:
 permissions:
   contents: read
@@ -36,7 +43,7 @@ jobs:
       - name: system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -54,8 +61,22 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
           cargo test -q --release -p ddc-render --lib frame_time_of_the_realistic_style -- --ignored --nocapture 2>&1 | grep -E "RENDER-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+      - name: big model actions (release)
+        if: ${{ inputs.big }}
+        timeout-minutes: 110
+        env:
+          DDC_BIG_LEVELS: ${{ inputs.big_levels }}
+          DDC_BIG_OUT: ${{ runner.temp }}/big.ddc
+        run: |
+          nproc; free -m | head -2; grep -m1 "model name" /proc/cpuinfo
+          cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_actions 2>&1 | grep -E "BIG|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
+      # a software adapter: the CPU share of a frame is the app's own, the GPU wait is not a user's
+      - name: big model in 3D (release)
+        if: ${{ inputs.big && !cancelled() }}
+        timeout-minutes: 40
+        run: cargo run -q --release --locked -p ddc-app --bin ddc-app -- --bench "$RUNNER_TEMP/big.ddc" --frames 40 --size 1280x720
       - name: budgets
-        if: ${{ !inputs.open_time && !inputs.render_time }}
+        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"
