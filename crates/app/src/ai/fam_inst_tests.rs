@@ -207,7 +207,16 @@ fn unticking_a_family_takes_its_instances_with_it_and_never_turns_them_into_anot
         .find(|i| matches!(&i.op, crate::ai::plan::PlanOp::DefineFamily { def } if def["name"] == "Lever Panel"))
         .expect("the family item");
     let list = crate::ai::ui::logic::toggled(&plan.items, fam_a.id);
-    assert!(list.len() >= 3, "the family and what depends on it go off: {list:?}");
+    // the family's own type comes with it, so the items off are the family and its placement
+    let off: Vec<&crate::ai::plan::PlanOp> = list
+        .iter()
+        .map(|(id, on)| {
+            assert!(!on, "{list:?}");
+            &plan.items.iter().find(|i| i.id == *id).unwrap().op
+        })
+        .collect();
+    assert_eq!(off.len(), 2, "the family and the placement that depends on it: {list:?}");
+    assert!(off.iter().any(|o| matches!(o, crate::ai::plan::PlanOp::Create { .. })), "{list:?}");
     s.set_checked(list);
     assert!(s.wait_idle(&mut ed, WAIT));
     s.apply(&mut ed).unwrap();
