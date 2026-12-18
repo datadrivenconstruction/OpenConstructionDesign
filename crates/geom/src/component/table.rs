@@ -538,6 +538,7 @@ fn blank_cells(cols: &[Column], rows: usize) -> Vec<Cells> {
 }
 
 fn plain(s: &str) -> Result<f64, String> {
+    // num-lint: family definition text, invariant form
     s.trim().parse::<f64>().map_err(|_| format!("'{}' is not a number", s.trim()))
 }
 
