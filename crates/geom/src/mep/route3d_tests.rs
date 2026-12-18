@@ -756,6 +756,27 @@ fn check_tree(s: &Storey, tree: &Tree, laid: &RoutedIndex) {
     assert_eq!(all, (0..s.to.len()).collect::<Vec<_>>(), "{}", s.name);
 }
 
+/// No passage takes a main for all heads: each side gets one of its own from the riser.
+#[test]
+fn heads_a_common_main_cannot_reach_get_their_own() {
+    let size = v2(22.0, 10.0);
+    let wall = |x: f64, y0: f64, y1: f64| Obstacle::aabb(v3(x, y0, 0.0), v3(x + 0.2, y1, 4.0), Pass::Block, 1);
+    // 24 heads' pipe needs 0.2 m, all 48 heads' 0.26 m
+    let gap = |x: f64| [wall(x, -4.0, 4.885), wall(x, 5.115, 14.0)];
+    let ix = Index::new([gap(6.0), gap(14.0)].concat());
+    let mut rules = storey_rules(size, vec![3.2, 2.95]);
+    let source = riser(9.0, 5.0, &mut rules);
+    let side = |x: f64| (0..24).map(move |i| port(x + 0.6 * (i % 6) as f64, [3.0, 4.0, 6.0, 7.0][i / 6], 2.7, UP));
+    let to: Vec<Terminal> = side(1.5).chain(side(17.0)).collect();
+    let sizing = Sizing { lane: &by_heads, source: 0.1 };
+    let mut laid = RoutedIndex::default();
+    let t = route_tree_sized(&ix, &rules, &source, &to, &mut laid, Some(&sizing));
+    assert!(t.failed.is_empty(), "{:?}", t.failed);
+    assert!(t.branches.iter().filter(|b| b.parent.is_none()).count() > 1);
+    let s = Storey { name: "two passages", ix, rules, source, to, looked: 0 };
+    check_tree(&s, &t, &laid);
+}
+
 /// Whole storeys, plain and sized: time and places looked at are printed, the trees are sound,
 /// nothing reachable is left and the work stays in proportion to the targets.
 #[test]
