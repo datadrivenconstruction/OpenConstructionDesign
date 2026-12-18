@@ -124,23 +124,29 @@ pub fn scan_picture(bytes: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-fn read_pdf(bytes: &[u8], a: &J, sheet_ratio: Option<f64>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
+/// Where the sheet scale came from, in words for the receipt.
+fn scale_source(s: &ddc_io::attach::SheetScale) -> String {
+    match &s.src {
+        ddc_io::attach::ScaleSrc::Text(said) => format!("sheet text {said}"),
+        ddc_io::attach::ScaleSrc::Dimensions(n) => format!("dimensions: {n} numbers agree"),
+    }
+}
+
+fn read_pdf(bytes: &[u8], a: &J, sheet: Option<&ddc_io::attach::SheetScale>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
     use ddc_io::drawing_model::Underlay;
     use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
     let page = a["page"].as_u64().unwrap_or(1).max(1) as usize - 1;
-    let ratio = num(a, "scale")?.or(sheet_ratio);
+    let ratio = num(a, "scale")?.or(sheet.map(|s| s.ratio));
     let doc = PdfFile::parse(bytes).map_err(|e| format!("{e:?}"))?;
     let scan = scan_of(&doc, page)?;
     let Some(scan) = scan else {
         let pg = doc.page(page).map_err(|e| format!("{e:?}"))?;
-        let (ratio, from) = match ratio {
-            Some(r) if num(a, "scale")?.is_some() => (r, "given".to_string()),
-            Some(r) => (r, "sheet text".to_string()),
-            None => {
-                let s = ddc_io::plan_image::dim_scale::ratio_from_dimensions(&pg)
-                    .ok_or("the sheet scale is unknown and its dimension numbers do not give one: pass scale as N of 1:N")?;
-                (s.ratio, format!("dimensions: {} of {} numbers agree", s.votes, s.read))
-            }
+        // the scale given, else the one the file shows: its scale text or its dimension numbers
+        let sheet = sheet.cloned().or_else(|| ddc_io::attach::scale_of(&pg, &ddc_io::attach::page_segments(&pg), page));
+        let (ratio, from) = match (num(a, "scale")?, sheet) {
+            (Some(r), _) => (r, "given".to_string()),
+            (None, Some(s)) => (s.ratio, scale_source(&s)),
+            (None, None) => return Err("the sheet scale is unknown: no scale text and no two dimension numbers agree; pass scale as N of 1:N".into()),
         };
         let opt = ImportOptions { scale: Scale::Ratio(ratio), ..Default::default() };
         let u = Underlay::from_pdf(&pg, &opt).map_err(|e| format!("{e:?}"))?;
@@ -220,7 +226,7 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     let types = wall_types(&c.ed.model).map_err(|e| e.to_string())?;
     let read = match f.kind {
         Kind::Image => read_picture(&bytes, a, &types)?,
-        Kind::Pdf => read_pdf(&bytes, a, f.ex.scale.as_ref().map(|s| s.ratio), &types)?,
+        Kind::Pdf => read_pdf(&bytes, a, f.ex.scale.as_ref(), &types)?,
         Kind::Dxf | Kind::Dwg => read_cad(f.kind, &bytes, &types)?,
         _ => return Err("only a picture (png, jpg), a dxf, a dwg or a PDF page can be read as a plan".into()),
     };

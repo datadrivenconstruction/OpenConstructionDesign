@@ -296,7 +296,7 @@ fn a_vector_pdf_without_a_scale_takes_it_from_its_dimensions() {
     assert!(p.requests().is_empty(), "a vector sheet needs no model");
     let text = reply(&mut s);
     println!("plan_read pdf reply: {text}");
-    assert!(text.contains("fixed: sheet scale 1:50 read from the dimensions: 5 of 5"), "{text}");
+    assert!(text.contains("fixed: sheet scale 1:50 read from the dimensions: 5 numbers agree"), "{text}");
     apply_and_check(&mut s, &mut ed);
     let got = counts(&ed);
     let true_len: f64 = truth.walls.iter().map(|w| (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1)).sum();
@@ -315,7 +315,7 @@ fn a_vector_pdf_without_any_scale_says_so_and_drafts_nothing() {
     let hash = live_hash(&ed.model);
     let (mut s, _) = read_pdf(&mut ed, bytes);
     let text = reply(&mut s);
-    assert!(text.contains("dimension numbers do not give one"), "{text}");
+    assert!(text.contains("no two dimension numbers agree"), "{text}");
     assert!(!s.can_apply());
     assert_eq!(live_hash(&ed.model), hash);
 }
