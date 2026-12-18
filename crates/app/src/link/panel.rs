@@ -21,7 +21,8 @@ pub const EXT: &str = "ddclink";
 enum Done {
     Opened(Result<Opened, Fail>),
     Resumed(Result<Session, Fail>),
-    Published(Result<RevisionView, Fail>),
+    /// The second field: Cancel was pressed, but the ERP had accepted the package by then.
+    Published(Result<RevisionView, Fail>, bool),
     /// The context read again and the newest revision it names.
     Status(Result<(ddc_link::Context, Option<RevisionView>), Fail>),
 }
@@ -46,7 +47,7 @@ pub fn cancel(a: &mut EditorApp) {
 fn is_cancel(d: &Done) -> bool {
     matches!(
         d,
-        Done::Opened(Err(Fail::Cancelled)) | Done::Resumed(Err(Fail::Cancelled)) | Done::Published(Err(Fail::Cancelled)) | Done::Status(Err(Fail::Cancelled))
+        Done::Opened(Err(Fail::Cancelled)) | Done::Resumed(Err(Fail::Cancelled)) | Done::Published(Err(Fail::Cancelled), _) | Done::Status(Err(Fail::Cancelled))
     )
 }
 
@@ -330,7 +331,11 @@ fn start_publish(a: &mut EditorApp) {
             return;
         }
     };
-    spawn(a, move |c| Done::Published(job.run_with(c, &mut |_| {})));
+    spawn(a, move |c| {
+        let r = job.run_with(c, &mut |_| {});
+        let late = r.is_ok() && c.is_cancelled();
+        Done::Published(r, late)
+    });
 }
 
 /// "Check status": reads the context and the newest revision again. Nothing is sent, no lock is taken.
@@ -473,7 +478,7 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
             a.erp.offer = None;
         }
         Done::Opened(Err(e)) | Done::Resumed(Err(e)) => fail(a, &e),
-        Done::Published(r) => {
+        Done::Published(r, late) => {
             if let Some(s) = a.erp.session.as_mut() {
                 s.published(&r);
             }
@@ -481,7 +486,7 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
                 Ok(v) => {
                     a.erp.message.clear();
                     let n = v.number.to_string();
-                    let t = a.sh.cat.tf("erp.published", &[("n", &n)]);
+                    let t = a.sh.cat.tf(if late { "erp.published_late" } else { "erp.published" }, &[("n", &n)]);
                     a.sh.toasts.push(Level::Success, t.clone(), None);
                     say(a, Level::Success, t);
                 }

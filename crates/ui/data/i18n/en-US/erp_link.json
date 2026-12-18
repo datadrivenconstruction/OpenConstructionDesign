@@ -3,6 +3,7 @@
  "erp.busy": "Working with the ERP",
  "erp.connected": "Connected to the ERP project “{name}”",
  "erp.published": "Revision {n} sent to the ERP",
+ "erp.published_late": "Cancel came too late: revision {n} was already accepted by the ERP",
  "erp.revision": "Latest revision: {n} · {status}",
  "erp.revision.none": "No revisions in the ERP yet",
  "erp.status.shared": "awaiting acceptance",

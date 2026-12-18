@@ -3,6 +3,7 @@
  "erp.busy": "Arbejder med ERP",
  "erp.connected": "Forbundet til ERP-projektet «{name}»",
  "erp.published": "Revision {n} sendt til ERP",
+ "erp.published_late": "Annulleringen kom for sent: revision {n} var allerede accepteret af ERP",
  "erp.revision": "Seneste revision: {n} · {status}",
  "erp.revision.none": "Der er endnu ingen revisioner i ERP",
  "erp.status.shared": "afventer accept",

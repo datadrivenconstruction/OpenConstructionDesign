@@ -3,6 +3,7 @@
  "erp.busy": "Обмен с ERP",
  "erp.connected": "Подключено к проекту ERP «{name}»",
  "erp.published": "Ревизия {n} отправлена в ERP",
+ "erp.published_late": "Отмена пришла поздно: ERP уже принял ревизию {n}",
  "erp.revision": "Последняя ревизия: {n} · {status}",
  "erp.revision.none": "В ERP ещё нет ревизий",
  "erp.status.shared": "ждёт приёмки",

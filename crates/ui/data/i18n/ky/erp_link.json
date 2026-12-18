@@ -3,6 +3,7 @@
  "erp.busy": "ERP менен иштөө",
  "erp.connected": "«{name}» ERP долбоору менен байланышты",
  "erp.published": "{n}-ревизия ERP-ге жөнөтүлдү",
+ "erp.published_late": "Жокко чыгаруу кеч келди: {n}-ревизияны ERP кабыл алып койгон",
  "erp.revision": "Акыркы ревизия: {n} · {status}",
  "erp.revision.none": "ERP-де али ревизия жок",
  "erp.status.shared": "кабыл алууну күтүүдө",

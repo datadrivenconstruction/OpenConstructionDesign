@@ -3,6 +3,7 @@
  "erp.busy": "Munka az ERP-vel",
  "erp.connected": "Kapcsolódva az ERP-projekthez: «{name}»",
  "erp.published": "{n}. revízió elküldve az ERP-nek",
+ "erp.published_late": "A megszakítás elkésett: az ERP már elfogadta a(z) {n}. revíziót",
  "erp.revision": "Legutóbbi revízió: {n} · {status}",
  "erp.revision.none": "Az ERP-ben még nincs revízió",
  "erp.status.shared": "elfogadásra vár",
