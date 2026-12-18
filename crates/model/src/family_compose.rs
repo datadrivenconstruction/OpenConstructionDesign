@@ -83,7 +83,7 @@ pub const MAX_LISTED: usize = 30;
 /// Rounds of the check: each one finds one problem and sets its item aside.
 pub const MAX_ROUNDS: usize = 40;
 
-const LIST_KEYS: [&str; 8] = ["params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols"];
+const LIST_KEYS: [&str; 9] = ["params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols", "lookup"];
 
 fn problem(p: &mut Prepared, path: impl Into<String>, code: &str, msg: impl Into<String>, fix: Option<String>) {
     let x = Problem { path: path.into(), code: code.into(), msg: msg.into(), fix };
@@ -111,7 +111,7 @@ pub fn unit_alias(u: &str) -> Option<&'static str> {
 }
 
 /// SI factor and dimension (`l` length, `a` angle, `2` area, `3` volume) of a canonical unit.
-fn factor(u: &str) -> Option<(f64, char)> {
+pub(crate) fn factor(u: &str) -> Option<(f64, char)> {
     Some(match u {
         "mm" => (1e-3, 'l'),
         "cm" => (1e-2, 'l'),
@@ -810,6 +810,18 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
             }
         }
     }
+    let mut fixed = vec![];
+    // a lookup names its key and columns: letter case only
+    for it in list_mut(o, "lookup").into_iter().flatten() {
+        if let Some(J::String(k)) = it.get_mut("key") {
+            *k = case_fix(k, &known, &mut fixed);
+        }
+        for c in it.get_mut("params").and_then(|c| c.as_array_mut()).into_iter().flatten() {
+            if let J::String(c) = c {
+                *c = case_fix(c, &known, &mut fixed);
+            }
+        }
+    }
     fn walk(v: &mut J, skip: &[&str], known: &[String], fixed: &mut Vec<String>) {
         match v {
             J::String(s) => *s = case_fix(s, known, fixed),
@@ -818,7 +830,6 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
             _ => {}
         }
     }
-    let mut fixed = vec![];
     let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side"];
     for list in ["params", "refs", "constraints", "forms", "connectors", "symbols"] {
         let Some(items) = list_mut(o, list) else { continue };
@@ -993,7 +1004,7 @@ fn check(p: &mut Prepared, org: &Origins) {
                 continue;
             }
         }
-        if let Some((k @ ("forms" | "constraints" | "connectors" | "types" | "tests" | "symbols"), i, _)) = at {
+        if let Some((k @ ("forms" | "constraints" | "connectors" | "types" | "tests" | "symbols" | "lookup"), i, _)) = at {
             if remove(&mut scratch, &mut idx, k, i) {
                 continue;
             }

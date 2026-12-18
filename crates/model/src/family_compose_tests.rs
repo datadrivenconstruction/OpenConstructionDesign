@@ -245,3 +245,36 @@ fn a_broken_symbol_is_reported_with_the_other_problems() {
     assert!(paths.contains(&"/forms/0"), "{}", p.problems_text());
     assert_eq!(p.problems.len(), 2, "{}", p.problems_text());
 }
+
+fn flange_bare() -> J {
+    json!({"name": "Flange", "unit": "mm", "category": "pipe_fitting",
+        "params": [
+            {"name": "DN", "type": "length", "default": 50},
+            {"name": "D", "type": "length"},
+            {"name": "K", "type": "length"}],
+        "forms": [{"name": "Disc", "extrude": {"ring": ["0", "0", "D / 2", "DN / 2"]}, "z": ["0mm", "20mm"]}],
+        "lookup": [{"key": "dn", "params": ["d", "K"], "rows": {"50": [165, 125], "80": ["200mm", 160]}}],
+        "types": [{"name": "DN80", "values": {"DN": 80}}]})
+}
+
+#[test]
+fn a_lookup_passes_with_the_family_unit_and_letter_case_fixed() {
+    let p = prepare(&flange_bare());
+    assert!(p.ok(), "{}", p.problems_text());
+    assert!(p.repairs.iter().any(|r| r.contains("dn -> DN")), "{:?}", p.repairs);
+    assert_eq!(p.def["lookup"][0]["key"], "DN");
+    let mut m = Model::open(":memory:").unwrap();
+    assert!(m.define_family_json(&p.def.to_string()).unwrap().is_ok());
+}
+
+#[test]
+fn lookup_problems_come_back_with_lookup_paths() {
+    let mut d = flange_bare();
+    d["lookup"][0]["params"] = json!(["D", "Kk"]);
+    let p = prepare(&d);
+    assert!(p.problems.iter().any(|x| x.path == "/lookup/0/params/1"), "{}", p.problems_text());
+    let mut d = flange_bare();
+    d["types"][0]["values"]["D"] = json!(300);
+    let p = prepare(&d);
+    assert!(p.problems.iter().any(|x| x.path == "/types/0/values/D"), "{}", p.problems_text());
+}
