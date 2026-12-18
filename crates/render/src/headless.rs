@@ -1524,6 +1524,35 @@ mod tests {
         assert!(dark + 25 < lit, "ground towards the sun {lit}, behind the block {dark}");
     }
 
+    /// Building axes are drawing aids: a realistic picture is the same with and without one.
+    #[test]
+    fn the_realistic_style_leaves_out_the_building_axes() {
+        use crate::style::SkyPreset;
+        let quad = |element, tag, x: f32, z: f32| SceneMesh {
+            element,
+            tag,
+            positions: vec![[-x, -3., z], [x, -3., z], [x, 3., z], [-x, 3., z]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let slab = quad(1, crate::scene::TAG_SLAB, 3.0, 0.5);
+        let axis = quad(2, crate::scene::TAG_AXIS_LINE, 0.4, 0.6);
+        let with = Scene::new(vec![slab.clone(), axis.clone()]);
+        // the same bounds, so the light and the ground are the same
+        let without = Scene::new(vec![slab, SceneMesh { positions: vec![[0., 0., 0.6]; 4], ..axis }]);
+        let mut cam = OrbitCamera::default();
+        cam.fit(&with.bounds.unwrap(), 1.0);
+        let real = Look { realistic: true, frames: 2, bloom: false, sky: Some(SkyPreset::Noon), ..Look::default() };
+        let Ok(a) = render_rgba(&with, &cam, (96, 96), &real) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        let b = render_rgba(&without, &cam, (96, 96), &real).unwrap();
+        let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(x, y)| x.abs_diff(**y) > 3).count();
+        assert_eq!(apart(&a, &b), 0, "the axis shows in the realistic style");
+        let a = render_rgba(&with, &cam, (96, 96), &Look::default()).unwrap();
+        let b = render_rgba(&without, &cam, (96, 96), &Look::default()).unwrap();
+        assert!(apart(&a, &b) > 100, "the shaded style draws it");
+    }
+
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than
     /// noon, overcast not warmer than noon.
     #[test]

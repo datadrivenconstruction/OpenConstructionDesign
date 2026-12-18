@@ -186,7 +186,9 @@ pub fn note_part(r: &ddc_model::material_look::Resolved) {
         return;
     }
     let t = LookTex::of(r);
-    PARTS.with(|p| p.borrow_mut().entry(t.key()).or_insert(t));
+    PARTS.with(|p| {
+        p.borrow_mut().entry(t.key()).or_insert(t);
+    });
 }
 
 fn parts_known() -> usize {
