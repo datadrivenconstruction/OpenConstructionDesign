@@ -19,7 +19,10 @@ cp -r "$DIST" "$W/www/app/editor"
 head -c 300000 /dev/zero > "$W/www/app/samples/a.ddc"
 python3 "$WEB/bundle_manifest.py" site "$W/rel/OpenConstructionDesign-v$v-web.zip" "$W/www/app"
 chmod -R a+rX "$W"
-sudo a2enmod -q rewrite headers deflate
+sudo a2enmod -q rewrite headers deflate setenvif
+# a host that packs everything on the fly: the packed copies must pass untouched
+echo 'AddOutputFilterByType DEFLATE application/wasm application/octet-stream application/json text/javascript' \
+  | sudo tee /etc/apache2/conf-enabled/ddc-deflate.conf > /dev/null
 printf 'Listen 8099\n<VirtualHost *:8099>\nDocumentRoot %s/www\n<Directory %s/www>\nAllowOverride All\nRequire all granted\n</Directory>\n</VirtualHost>\n' "$W" "$W" \
   | sudo tee /etc/apache2/sites-enabled/ddc.conf > /dev/null
 sudo apache2ctl configtest
