@@ -102,6 +102,7 @@ fn table() -> FamilyDef {
             turn_axis: Axis::Z,
             round: vec![],
             shell: None,
+            chamfer: None,
         }],
         types: vec![TypeDef {
             name: "1600x800".into(),
@@ -258,4 +259,46 @@ fn existing_text_families_still_parse() {
     assert!(f.resolve(&[(s("W"), Value::Num(0.4))], &[]).is_err());
     assert!(Family::parse("family A\nparam W length type 1m\nlimit W 2m 1m\n").is_err());
     assert!(Family::parse("family A\nparam M material type \"x\"\nlimit M 1 2\n").is_err());
+}
+
+#[test]
+fn a_body_without_a_material_takes_its_role_or_the_family_category() {
+    let mat = |name: &str, cat: Category| {
+        let mut d = table();
+        d.category = cat;
+        d.forms[0].material = None;
+        d.forms[0].name = name.into();
+        let f = Family::parse(&define(&d).unwrap().text).unwrap();
+        f.build_lenient(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().0.parts[0].material.clone()
+    };
+    assert_eq!(mat("Gasket", Category::Furniture), "Rubber");
+    assert_eq!(mat("Surface", Category::Furniture), "Timber");
+    assert_eq!(mat("Surface", Category::Generic), "");
+    let mut cut = table();
+    cut.forms[0].material = None;
+    cut.forms[0].void = true;
+    assert!(!cut.to_text().unwrap().contains("mat(\""), "a cut has no material");
+    // a material the definition names is kept
+    let d = table();
+    assert_eq!(d.forms[0].material.as_deref(), Some("Finish"));
+    assert!(!d.to_text().unwrap().contains("mat(\""));
+}
+
+#[test]
+fn a_family_of_several_parts_shows_more_than_one_material() {
+    let mut d = table();
+    d.category = Category::Furniture;
+    d.forms[0].material = None;
+    for name in ["Gasket", "Bolt", "Glass"] {
+        let mut f = d.forms[0].clone();
+        f.name = name.into();
+        d.forms.push(f);
+    }
+    d.forms[0].name = "Surface".into();
+    let f = Family::parse(&define(&d).unwrap().text).unwrap();
+    let b = f.build_lenient(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().0;
+    let mut mats: Vec<&str> = b.parts.iter().map(|p| p.material.as_str()).collect();
+    mats.sort();
+    mats.dedup();
+    assert_eq!(mats, ["Glass", "Rubber", "Steel", "Timber"]);
 }

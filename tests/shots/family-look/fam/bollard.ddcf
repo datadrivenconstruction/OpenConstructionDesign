@@ -1,0 +1,9 @@
+family Bollard
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude Post circle(0, 0, 100mm) z(0, 900mm) round(0, 60mm) mat("Steel")
+revolve Band rect(0, 700mm, 101mm, 740mm) mat("Plastic")
+revolve Flange rect(0, 0, 150mm, 20mm) show(medium, fine) mat("Steel")
+extrude Bolt circle(125mm, 0, 8mm) z(20mm, 34mm) polar(4, 0, 0) show(fine) mat("Steel")
