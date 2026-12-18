@@ -636,7 +636,7 @@ impl EditorApp {
     }
 
     /// Screen box of the selection in the view it is drawn in: plan, or 3D when that is shown.
-    fn selection_screen(&self) -> Option<Rect> {
+    pub(crate) fn selection_screen(&self) -> Option<Rect> {
         let b = crate::view_cmds::selection_box(self)?;
         let pts: Vec<egui::Pos2> = if self.view3d {
             (0..8usize)

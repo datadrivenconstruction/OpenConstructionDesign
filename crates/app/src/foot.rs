@@ -169,7 +169,7 @@ mod tests {
             run(&mut a, &ctx, size, 0.0);
             assert!(a.run("arch.wall"));
             run(&mut a, &ctx, size, 2.0);
-            let card = area_of(&ctx, "ix_hint_card");
+            let card = ddc_ui::z::on_view_rect(&ctx, egui::Id::new("ix_hint_card")).expect("the card is drawn");
             let canvas = a.chrome.tasks.canvas.unwrap();
             assert!(card.left() >= canvas.left(), "{card:?} beside the view {canvas:?}");
             assert_clear(&ctx, &a, "ix_hint_card", card);
