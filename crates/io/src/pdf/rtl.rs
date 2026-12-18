@@ -115,6 +115,11 @@ fn mirror(c: char) -> char {
 const LRI: char = '\u{2066}';
 const PDI: char = '\u{2069}';
 
+/// Directional marks, embeddings and isolates: never drawn, whoever put them in the text.
+fn bidi_control(c: char) -> bool {
+    matches!(c as u32, 0x61C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069)
+}
+
 /// Puts a number that follows Arabic text (digits with `- . / : ,` between them: a date, a time, a decimal,
 /// a range) into a left-to-right isolate. After an Arabic letter the bidi rules turn digits into Arabic numerals and
 /// the separators between them into neutrals, which then read right to left: 2020-01-10 came out as 10-01-2020.
@@ -165,7 +170,7 @@ pub fn reorder_line(line: &str, base_rtl: bool) -> String {
         for run in runs {
             let seg = &line[run.clone()];
             if !levels[run.start].is_rtl() {
-                out.extend(seg.chars().filter(|c| !matches!(*c, LRI | PDI)));
+                out.extend(seg.chars().filter(|c| !bidi_control(*c)));
                 continue;
             }
             // reverse clusters, not code points. A mark has no width and is drawn where the pen
@@ -173,7 +178,7 @@ pub fn reorder_line(line: &str, base_rtl: bool) -> String {
             let mut clusters: Vec<(char, String)> = Vec::new();
             for c in seg.chars() {
                 match clusters.last_mut() {
-                    _ if matches!(c, LRI | PDI) => {}
+                    _ if bidi_control(c) => {}
                     Some(last) if is_mark(c) => last.1.push(c),
                     _ => clusters.push((mirror(c), String::new())),
                 }
