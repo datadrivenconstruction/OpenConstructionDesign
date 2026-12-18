@@ -16,6 +16,7 @@ mod e2e_ai_h10;
 mod e2e_ai_norms;
 mod e2e_ai_readset;
 mod e2e_ai_rules;
+mod e2e_dset_real;
 mod e2e_param_lock;
 mod e2e_roof_walls;
 mod e2e_sem_import;
