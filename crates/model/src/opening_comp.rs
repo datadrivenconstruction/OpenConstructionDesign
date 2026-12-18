@@ -237,50 +237,73 @@ pub fn counted_rows(table: &str) -> &'static str {
     }
 }
 
-/// Largest distance between the centre and sill of an opening and of the component filling it.
+/// Largest difference between an opening and the component filling it, in place and size.
 const SAME_PLACE: f64 = 0.005;
 
-/// After an operation that wrote openings or components: the fill of a deleted opening goes with
-/// it, a link without its component goes, and a door or window opening whose fill came in as a
-/// loose component of the wall (paste, array, import) is linked to it again, so it stands once.
-pub(crate) fn after_op(db: &Connection, t: &crate::changes::Touch, inv: Inv) -> Result<Inv, Error> {
-    if !t.touched(&["opening", "comp"]) {
+#[cfg(test)]
+thread_local! {
+    /// Openings read by [`after_op`] on this thread.
+    static VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Pairs (opening, component) on one wall that stand at the same place and are both unlinked.
+const PAIRS: &str = "SELECT o.id, c.id, c.ctype, o.kind, o.width, o.height, \
+     ABS(c.x-o.along-o.width/2)<?2 AND ABS(c.z-o.sill)<?2 \
+     AND o.id NOT IN (SELECT opening FROM opening_comp) AND o.kind IN ('door','window') \
+     FROM comp c JOIN opening o ON o.wall=c.host_wall \
+     WHERE c.id NOT IN (SELECT comp FROM opening_comp)";
+
+/// After an operation that wrote the rows `openings` and `comps`: the fill of a deleted opening
+/// goes with it, a link without its component goes, and a door or window opening whose fill came
+/// in as a loose component of the wall (paste, array, import) is linked to it again, so it stands
+/// once. Reads only the written rows and the walls they are in.
+pub(crate) fn after_op(db: &Connection, openings: &[i64], comps: &[i64], inv: Inv) -> Result<Inv, Error> {
+    if openings.is_empty() && comps.is_empty() {
         return Ok(inv);
     }
     let mut mine = Inv::default();
-    if t.deleted(&["opening", "comp", "wall"]) {
-        let gone: Vec<(i64, i64, bool)> = {
-            let mut st = db.prepare_cached(
-                "SELECT l.opening, l.comp, o.id IS NULL FROM opening_comp l \
-                 LEFT JOIN opening o ON o.id=l.opening LEFT JOIN comp c ON c.id=l.comp \
-                 WHERE o.id IS NULL OR c.id IS NULL ORDER BY l.opening",
-            )?;
-            let it = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-            it.collect::<Result<_, _>>()?
-        };
-        for (opening, comp, no_opening) in gone {
-            mine = mine.restore(db, "opening_comp", "opening", opening)?;
-            db.execute("DELETE FROM opening_comp WHERE opening=?1", [opening])?;
-            if no_opening {
-                mine = mine.restore(db, "comp", "id", comp)?.then(crate::joints::detach(db, comp)?);
-                db.execute("DELETE FROM comp WHERE id=?1", [comp])?;
+    let mut gone: Vec<(i64, i64, bool)> = vec![];
+    {
+        let mut by_opening = db.prepare_cached(
+            "SELECT opening, comp, 1 FROM opening_comp WHERE opening=?1 AND opening NOT IN (SELECT id FROM opening)",
+        )?;
+        let mut by_comp = db.prepare_cached(
+            "SELECT opening, comp, 0 FROM opening_comp WHERE comp=?1 AND comp NOT IN (SELECT id FROM comp)",
+        )?;
+        let row = |r: &rusqlite::Row<'_>| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
+        for &id in openings {
+            gone.extend(by_opening.query_row([id], row).optional()?);
+        }
+        for &id in comps {
+            gone.extend(by_comp.query_row([id], row).optional()?);
+        }
+    }
+    // both sides of a pair may be gone: one entry, or the undo would write the link twice
+    gone.sort_by_key(|g| (g.0, !g.2));
+    gone.dedup_by_key(|g| g.0);
+    for (opening, comp, no_opening) in gone {
+        mine = mine.restore(db, "opening_comp", "opening", opening)?;
+        db.execute("DELETE FROM opening_comp WHERE opening=?1", [opening])?;
+        if no_opening {
+            mine = mine.restore(db, "comp", "id", comp)?.then(crate::joints::detach(db, comp)?);
+            db.execute("DELETE FROM comp WHERE id=?1", [comp])?;
+        }
+    }
+    let mut loose: std::collections::BTreeMap<(i64, i64), (i64, String, f64, f64)> = Default::default();
+    for (cond, ids) in [("o.id", openings), ("c.id", comps)] {
+        let mut st = db.prepare_cached(&format!("{PAIRS} AND {cond}=?1"))?;
+        for &id in ids {
+            let mut rows = st.query(params![id, SAME_PLACE])?;
+            while let Some(r) = rows.next()? {
+                #[cfg(test)]
+                VISITED.with(|v| v.set(v.get() + 1));
+                if r.get(6)? {
+                    loose.insert((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?));
+                }
             }
         }
     }
-    let loose: Vec<(i64, i64, i64, String, f64, f64)> = {
-        let mut st = db.prepare_cached(
-            "SELECT o.id, c.id, c.ctype, o.kind, o.width, o.height \
-             FROM comp c JOIN opening o ON o.wall=c.host_wall \
-             WHERE c.id NOT IN (SELECT comp FROM opening_comp) \
-             AND o.id NOT IN (SELECT opening FROM opening_comp) AND o.kind IN ('door','window') \
-             AND ABS(c.x-o.along-o.width/2)<?1 AND ABS(c.z-o.sill)<?1 ORDER BY o.id, c.id",
-        )?;
-        let it = st.query_map([SAME_PLACE], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
-        })?;
-        it.collect::<Result<_, _>>()?
-    };
-    for (opening, comp, ctype, kind, w, h) in loose {
+    for ((opening, comp), (ctype, kind, w, h)) in loose {
         // another family of the wall that happens to stand there is no fill
         let fits = type_sizes(db, ctype).is_ok_and(|(_, k, tw, th, _)| {
             k == kind && (tw - w).abs() < SAME_PLACE && (th - h).abs() < SAME_PLACE
@@ -742,5 +765,53 @@ mod tests {
         m.undo().unwrap();
         m.undo().unwrap();
         assert_eq!(counts(&m), [2, 0, 0]);
+    }
+
+    /// The pass reads the openings of the walls an operation wrote to, not those of the model.
+    #[test]
+    fn an_operation_on_one_door_visits_the_openings_of_its_wall() {
+        let (mut m, w) = model();
+        let (level, wall_type): (i64, i64) =
+            m.sql().query_row("SELECT level, wtype FROM wall WHERE id=?1", [w], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let spec = |k: i64| WallSpec {
+            a: (0.0, k as f64),
+            b: (8.0, k as f64),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        };
+        let walls: Vec<WallSpec> = (1..=40).map(spec).collect();
+        let mut first = 0;
+        for (k, s) in walls.iter().enumerate() {
+            let id = m.add_wall(s).unwrap();
+            for along in [0.5, 2.5, 4.5] {
+                m.add_opening(id, &door(along)).unwrap();
+            }
+            if k == 0 {
+                first = id;
+            }
+        }
+        let visited = |m: &mut Model, f: &mut dyn FnMut(&mut Model)| {
+            VISITED.with(|v| v.set(0));
+            f(m);
+            VISITED.with(|v| v.get())
+        };
+        let mut o = 0;
+        let n = visited(&mut m, &mut |m| o = m.add_opening_typed(first, &door(6.5), Swing::default(), None).unwrap().0);
+        assert!(n <= 4, "added: {n} of 121");
+        let n = visited(&mut m, &mut |m| m.update_opening_with(o, &door(6.6), Swing::default()).unwrap());
+        assert!(n <= 4, "moved: {n}");
+        let n = visited(&mut m, &mut |m| m.delete_opening(o).unwrap());
+        assert!(n <= 4, "deleted: {n}");
+        let f = m.load_library_family("Single Swing Door").unwrap();
+        let t = m.comp_types(f).unwrap()[0].0;
+        let lv = m.level_list().unwrap()[0].0;
+        let loose = fill_spec(lv, t, first, &OpeningSpec { along: 1.7, ..door(0.0) });
+        let n = visited(&mut m, &mut |m| {
+            m.add_component(&loose).unwrap();
+        });
+        assert_eq!(n, 3, "a component looks at the three openings of its wall");
     }
 }

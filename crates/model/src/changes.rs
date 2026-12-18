@@ -413,6 +413,22 @@ pub(crate) fn touch_of(t: &Mutex<Tracker>) -> Touch {
     )
 }
 
+/// How many rows the open transaction has written so far; a point for [`written_since`].
+pub(crate) fn written_mark(t: &Mutex<Tracker>) -> usize {
+    t.lock().map_or(0, |t| t.pending.len())
+}
+
+/// Rows of `table` the open transaction has written since `mark`, each once, ascending.
+pub(crate) fn written_since(t: &Mutex<Tracker>, mark: usize, table: &str) -> Vec<i64> {
+    let mut v: Vec<i64> = t.lock().map_or_else(
+        |_| vec![],
+        |t| t.pending.iter().skip(mark).filter(|r| &*r.0 == table).map(|r| r.1).collect(),
+    );
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
 /// Rows of one table written after a point, by commits that wrote no undo step.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Loose {

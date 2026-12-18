@@ -412,6 +412,7 @@ impl Model {
         let _all = crate::perf::span("model.op");
         crate::struct_ext::clear_stash();
         let tx = scope(&mut self.db)?;
+        let start = crate::changes::written_mark(&self.tracker);
         let pre = crate::perf::span("model.op.pre");
         let orphans = if crate::derives(kind) {
             orphan_dims(&tx)?.then(orphan_measures(&tx)?)
@@ -426,7 +427,8 @@ impl Model {
         let (out, element, inv) = f(&tx)?;
         drop(body);
         // the component of a door or window goes with its opening and stays linked to it
-        let inv = crate::opening_comp::after_op(&tx, &crate::changes::touch_of(&self.tracker), inv)?;
+        let wrote = |table: &str| crate::changes::written_since(&self.tracker, start, table);
+        let inv = crate::opening_comp::after_op(&tx, &wrote("opening"), &wrote("comp"), inv)?;
         // roof layers, material conductivity and level elevation change the roof underside and the load-bearing layer;
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
