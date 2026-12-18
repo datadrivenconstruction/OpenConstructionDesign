@@ -379,6 +379,45 @@ fn non_finite_numbers_rejected() {
     }
 }
 
+fn mm_file(lines: &[&str]) -> String {
+    let mut s = String::from("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
+    for x in lines {
+        s += &format!("0\nLINE\n8\n0\n10\n{x}\n20\n0\n11\n1\n21\n0\n");
+    }
+    s + "0\nENDSEC\n0\nEOF\n"
+}
+
+#[test]
+fn millimetre_file_with_far_coordinates_imports_fully() {
+    // 4e11 mm = 4e8 m is inside the 1e9 m limit: both lines come in.
+    let d = read_str(&mm_file(&["0", "4e11"])).unwrap();
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let rep = import_into(&mut m, &d).unwrap();
+    assert_eq!(rep.lines, 2);
+    assert_eq!(rep.skipped_unknown, 0);
+}
+
+#[test]
+fn out_of_range_entity_is_skipped_and_import_continues() {
+    // 4e13 mm = 4e10 m and 1e300 are beyond the limit; the neighbours import.
+    let d = read_str(&mm_file(&["0", "4e13", "1e300", "5"])).unwrap();
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let rep = import_into(&mut m, &d).unwrap();
+    assert_eq!(rep.lines, 2);
+    assert_eq!(rep.skipped_unknown, 2);
+}
+
+#[test]
+fn corrupt_numbers_never_panic() {
+    for bad in ["1e999", "1..2", "12abc", "--1", "", " ", "0x10", "1e", "\u{0}"] {
+        // an error or a clean import are both fine; a panic fails the test
+        if let Ok(d) = read_str(&mm_file(&[bad])) {
+            let mut m = ddc_model::Model::open(":memory:").unwrap();
+            let _ = import_into(&mut m, &d);
+        }
+    }
+}
+
 fn structure(text: &str) -> (Vec<String>, Vec<String>, u64, Vec<(String, String)>) {
     // handles (code 5/105 only in records), seed, BLOCK names and BLOCK_RECORD names
     let lines: Vec<&str> = text.lines().collect();
