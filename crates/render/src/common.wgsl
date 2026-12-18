@@ -249,7 +249,7 @@ fn ground_env(o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     let sun = u.sun.xyz * max(l.z, 0.0) * (1.0 - step(0.5, u.tone.y));
     let top = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
     let lit = tint * mott * (top * 0.62 + sun);
-    let k = 1.0 - exp(-t / max(u.eye.w * 14.0, 180.0));
+    let k = 1.0 - exp(-t / max(u.eye.w * 6.0, 120.0));
     return mix(lit, far, clamp(k, 0.0, 1.0));
 }
 
@@ -259,6 +259,8 @@ fn sky_env(o: vec3<f32>, d: vec3<f32>, disc: bool) -> vec3<f32> {
     if (d.z < 0.0) { return ground_env(o, d); }
     var c = mix(u.sky[1].xyz, u.sky[0].xyz, pow(clamp(d.z, 0.0, 1.0), 0.42));
     if (u.post.w < 0.02 && u.tone.y < 0.5) {
+        // deeper blue towards the zenith, so the gradient shows through the tone curve
+        c = c * mix(vec3<f32>(1.0), vec3<f32>(0.58, 0.76, 1.0), smoothstep(0.0, 0.7, d.z));
         // a clear sky (small sun disc) carries thin fair-weather clouds on a high layer
         let q = d.xy / (d.z + 0.12) * 1.5;
         let f = 0.55 * vnoise2(q * 1.3) + 0.28 * vnoise2(q * 2.9 + vec2<f32>(3.1, 1.7)) + 0.17 * vnoise2(q * 6.3 + vec2<f32>(7.7, 5.2));
