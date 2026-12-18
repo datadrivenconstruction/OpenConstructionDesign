@@ -255,24 +255,61 @@ fn links_fuzz_second_apply_creates_nothing_300() {
     }
 }
 
+/// One seed: Apply, undo, the rows are offered again, Apply once, a second Apply makes nothing.
+fn undo_then_apply_once(tag: &str, seed: u64) {
+    let mut rng = Rng::new(seed);
+    let mut w = world(tag, seed, [rng.below(3), rng.below(3), rng.below(3)]);
+    let lim = limit(&w);
+    w.apply().unwrap_or_else(|e| panic!("seed {seed}: first Apply refused: {e}"));
+    let created = counts(&w.ed.model);
+    assert_eq!(created, lim, "seed {seed}: the first Apply creates every new row once");
+    // the creating Apply is undone: its rows are new again and the next Apply makes them once
+    w.ed.undo();
+    assert_eq!(counts(&w.ed.model), w.base, "seed {seed}: one undo step removes everything the Apply made");
+    assert_eq!(w.preview_added() as i64, w.rows.iter().sum::<i64>(), "seed {seed}: undone rows are offered again");
+    w.apply().unwrap_or_else(|e| panic!("seed {seed}: Apply after undo refused: {e}"));
+    assert_eq!(counts(&w.ed.model), lim, "seed {seed}: Apply after undo creates the rows once");
+    w.apply().ok();
+    assert_eq!(counts(&w.ed.model), lim, "seed {seed}: and not twice");
+    w.done();
+}
+
 #[test]
 fn links_fuzz_undo_then_apply_once() {
     for seed in 1..=12u64 {
-        let mut rng = Rng::new(seed);
-        let mut w = world("undo", seed, [rng.below(3), rng.below(3), rng.below(3)]);
-        let lim = limit(&w);
-        w.apply().unwrap_or_else(|e| panic!("seed {seed}: first Apply refused: {e}"));
-        let created = counts(&w.ed.model);
-        assert_eq!(created, lim, "seed {seed}: the first Apply creates every new row once");
-        // the creating Apply is undone: its rows are new again and the next Apply makes them once
-        w.ed.undo();
-        assert_eq!(counts(&w.ed.model), w.base, "seed {seed}: one undo step removes everything the Apply made");
-        assert_eq!(w.preview_added() as i64, w.rows.iter().sum::<i64>(), "seed {seed}: undone rows are offered again");
-        w.apply().unwrap_or_else(|e| panic!("seed {seed}: Apply after undo refused: {e}"));
-        assert_eq!(counts(&w.ed.model), lim, "seed {seed}: Apply after undo creates the rows once");
-        w.apply().ok();
-        assert_eq!(counts(&w.ed.model), lim, "seed {seed}: and not twice");
-        w.done();
+        undo_then_apply_once("undo", seed);
+    }
+}
+
+#[test]
+#[ignore = "300 seeds, run on demand"]
+fn links_fuzz_undo_then_apply_once_300() {
+    for seed in 1..=300u64 {
+        undo_then_apply_once("undo300", seed);
+    }
+}
+
+/// Editors of one process that apply, undo and replace their models side by side must not
+/// disturb each other (a shared scratch file, a shared record of applied cells).
+#[test]
+fn links_fuzz_parallel_editors_do_not_disturb_each_other() {
+    let workers: Vec<_> = (0..4u64)
+        .map(|t| {
+            std::thread::spawn(move || {
+                for seed in 1..=10u64 {
+                    undo_then_apply_once(&format!("par{t}"), seed);
+                    // a model replaced on this editor (New, Open) while the others work
+                    let mut w = world(&format!("rep{t}"), seed, [1, 1, 1]);
+                    w.apply().unwrap_or_else(|e| panic!("thread {t} seed {seed}: Apply refused: {e}"));
+                    let fresh = Editor::seeded(Model::open(":memory:").unwrap()).unwrap().model;
+                    w.ed.replace_model(fresh).unwrap();
+                    w.done();
+                }
+            })
+        })
+        .collect();
+    for h in workers {
+        h.join().unwrap();
     }
 }
 
