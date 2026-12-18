@@ -1061,13 +1061,17 @@ fn group_line(
                 pri,
             );
         }
-        Line::Sub { depth, tot, n, common, agg } => {
+        Line::Sub { depth, tot, n, common, agg, part } => {
             for (k, &j) in cols.iter().enumerate() {
                 let c = &tb.cols[j];
                 let r =
                     Rect::from_x_y_ranges(rr.left() + xs[k]..=rr.left() + xs[k + 1], rr.y_range());
+                let part = part.get(j).and_then(Option::as_ref);
                 let (s, right, indent) = match tot.get(j).copied().flatten() {
-                    Some(v) => (fmt(&Val::N(v), c.kind, u), true, 0.0),
+                    Some(v) => {
+                        let s = fmt(&Val::N(v), c.kind, u);
+                        (part.map_or(s.clone(), |p| p.label(&s)), true, 0.0)
+                    }
                     None if k == 0 => (
                         crate::tr("sch.group_total", &[("n", &fmt_num(*n as f64, 0))]),
                         false,
@@ -1079,6 +1083,10 @@ fn group_line(
                     continue;
                 }
                 cols::paint_cell(ui, r, indent, &s, body.clone(), sec, right);
+                if let Some(p) = part {
+                    ui.interact(r, ui.id().with(("sch.sub_partial", rr.min.y as i32, j)), Sense::hover()).on_hover_text(p.tip());
+                    continue;
+                }
                 if let Some(a) = agg.get(j).copied().flatten().filter(|a| a.count > 0) {
                     let at = |x: f64| fmt(&Val::N(x), c.kind, u);
                     let tip = crate::tr(

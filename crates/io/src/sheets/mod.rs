@@ -17,7 +17,11 @@ mod annot;
 mod declutter;
 mod dset;
 mod dset_area;
+mod dset_audit;
+mod dset_blocks;
 mod dset_check;
+mod dset_callout;
+mod dset_content;
 mod dset_country;
 #[cfg(test)]
 mod dset_country_tests;
@@ -26,6 +30,10 @@ mod dset_tags;
 mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
+#[doc(hidden)]
+pub mod dset_samples;
+#[cfg(test)]
+mod dset_docs_tests;
 #[cfg(test)]
 mod dset_permit_tests;
 #[cfg(test)]
@@ -53,8 +61,12 @@ pub use annot::text_width;
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
     plan_drawing_set, tag_levels,
-    DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
+    left_out, scope_of, DsetOptions, Foot, Part, Planned, Region, Stage, DISCIPLINES, SCHEDULES,
 };
+pub use dset_audit::{audit_set, AuditReport, Finding, FINDINGS};
+pub use dset_callout::Callout;
+pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
+pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
 pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile, NO_SHEET};

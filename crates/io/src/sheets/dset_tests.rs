@@ -19,6 +19,9 @@ pub(super) fn catalog(lang: &str) -> BTreeMap<String, String> {
         ($l:literal) => {
             [
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/dset.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/dset_docs.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/type_dialog.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/data_export.json")),
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/sheets_issue.json")),
             ]
         };

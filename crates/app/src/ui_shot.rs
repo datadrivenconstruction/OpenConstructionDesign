@@ -33,6 +33,9 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
+//!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
+//!                     (`drawing-set` takes a STAGE: basic|permit|construction)
+//!   set-pdf FILE      every sheet of the project in one PDF
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
@@ -97,6 +100,8 @@ const ACTIONS: &[&str] = &[
     "target",
     "open-sheet",
     "drawing-set",
+    "set-pdf",
+    "sample-demo",
     "office-demo",
     "onboard",
     "sheet-demo",
@@ -767,8 +772,20 @@ pub fn run(
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
             }
+            "sample-demo" => {
+                let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall"))?;
+                ddc_io::sheets::dset_samples::sample_into(&mut app.ed.model, kind).map_err(|e| err(&e.to_string()))?;
+                app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
             "drawing-set" => {
-                crate::sheet_view::drawing_set_now(&mut app.ed, app.sh.cat.lang).map_err(|e| err(&e))?;
+                crate::sheet_view::drawing_set_at(&mut app.ed, &s.arg, app.sh.cat.lang).map_err(|e| err(&e))?;
+            }
+            "set-pdf" => {
+                let ids: Vec<i64> = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?.into_iter().map(|s| s.0).collect();
+                let print = crate::sheet_view::Print::new(None);
+                let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
+                crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg)).map_err(|e| err(&e))?;
             }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
             "library-demo" => crate::shell::panels::browser::library_demo(&s.arg).map_err(|e| err(&e))?,
