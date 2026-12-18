@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Qurilmani yoki liniya uchini tarmoqdan uzadi. Ulagichni yoki liniya uchini tanlang.",
  "cmd.mep.browser": "Tizimlar brauzeri",
  "cmd.mep.browser.desc": "Har bir liniya bo'yicha tizimlar, oqim va o'lchamlar, qurilmalar va oddiy tekshiruv natijalarini ko'rsatadi.",
- "fe.cat.air_terminal": "Havo terminallari",
- "fe.cat.electrical": "Elektr qurilmalari",
  "tool.conduit": "Quvur (kabel)",
  "tool.terminal": "Havo terminali",
  "tool.fixture": "Santexnika jihozi",

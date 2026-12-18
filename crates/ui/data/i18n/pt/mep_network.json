@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Desliga um dispositivo ou uma extremidade de tubagem da rede. Escolha o conector ou a extremidade da tubagem.",
  "cmd.mep.browser": "Navegador de sistemas",
  "cmd.mep.browser.desc": "Mostra os sistemas, o caudal e os diâmetros por tubagem, os dispositivos e as verificações simples.",
- "fe.cat.air_terminal": "Terminais de ar",
- "fe.cat.electrical": "Dispositivos elétricos",
  "tool.conduit": "Tubagem elétrica",
  "tool.terminal": "Terminal de ar",
  "tool.fixture": "Aparelho sanitário",
