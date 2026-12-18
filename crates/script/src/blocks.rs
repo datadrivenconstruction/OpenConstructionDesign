@@ -171,7 +171,13 @@ impl Opts {
     }
 
     pub fn choice(&self, k: &'static str, d: &str, of: &[&str]) -> LResult<String> {
+        self.choice_as(k, d, of, &[])
+    }
+
+    /// [`Self::choice`] that also takes the older spellings `old` (`(old, new)`), unlisted.
+    pub fn choice_as(&self, k: &'static str, d: &str, of: &[&str], old: &[(&str, &str)]) -> LResult<String> {
         let s = self.text(k, d)?;
+        let s = old.iter().find(|(o, _)| *o == s).map_or(s, |(_, n)| n.to_string());
         if !of.contains(&s.as_str()) {
             return self.bad(k, format!("`{s}` is not one of {}", of.join(", ")));
         }
