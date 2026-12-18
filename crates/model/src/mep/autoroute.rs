@@ -143,6 +143,9 @@ pub struct NetReq {
     pub(crate) easy_turns: bool,
     /// Power: the cables, set by the planner; they size conduits and trays.
     pub(crate) cabling: Option<carrier::Cabling>,
+    /// Rectangular ducts up to 0.3 m high, three times as wide as high; set by the planner where
+    /// a round main finds no way.
+    pub(crate) flat: bool,
 }
 
 impl NetReq {
@@ -165,6 +168,7 @@ impl NetReq {
             pipe_ins: None,
             easy_turns: false,
             cabling: None,
+            flat: false,
         }
     }
 }
@@ -289,6 +293,8 @@ struct Site {
     bodies: Vec<(Option<i64>, Obstacle)>,
     walls: Vec<WallInfo>,
     slabs: Vec<SlabInfo>,
+    /// Bottom and top of every beam.
+    beams: Vec<(f64, f64)>,
     /// Segments of runs in the model and of runs planned so far.
     others: Vec<Routed>,
     /// Ceilings: level, outline, bottom.
@@ -612,7 +618,10 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                     Shape::Round { d }
                 }
                 (true, size, _) => {
-                    let h = 0.2f64.max(l.port.min(0.4));
+                    let h = match req.flat {
+                        true => ((area / 3.0).sqrt() / 0.05).ceil().clamp(4.0, 6.0) * 0.05,
+                        false => 0.2f64.max(l.port.min(0.4)),
+                    };
                     let w = size.map(|s| s / 1000.0).unwrap_or_else(|| {
                         ((area / h / 0.05).ceil() * 0.05).max(0.1).max(l.port)
                     });
@@ -812,7 +821,9 @@ impl Model {
     fn plan_one(&self, site: &mut Site, req: &NetReq) -> Result<(MepBuild, RouteMetrics), Error> {
         let bodies = self.bodies_of(site, req);
         if bodies.is_empty() {
-            return self.plan_clear(site, req, &[], &[]);
+            let before = (domain_of(req.kind) == Domain::Duct).then(|| site.clone());
+            let best = self.plan_clear(site, req, &[], &[]);
+            return self.or_flat(site, before, req, &[], best);
         }
         let mut tried = site.clone();
         let clear = self.plan_clear(&mut tried, req, &bodies, &bodies);
@@ -829,14 +840,39 @@ impl Model {
         if ddc_geom::cancel::requested() {
             return Err(Error::Cancelled);
         }
+        let before = (domain_of(req.kind) == Domain::Duct).then(|| site.clone());
         let through = self.plan_clear(site, req, &[], &bodies);
-        match (clear, through) {
+        let best = match (clear, through) {
             (Ok(c), Ok(t)) if c.1.failed.len() > t.1.failed.len() => Ok(t),
             (Ok(c), _) => {
                 *site = tried;
                 Ok(c)
             }
             (Err(_), t) => t,
+        };
+        self.or_flat(site, before, req, &bodies, best)
+    }
+
+    /// `best`, or the same network as flat ducts where that serves more of the targets: a round
+    /// main takes its whole diameter from a low storey.
+    fn or_flat(
+        &self,
+        site: &mut Site,
+        before: Option<Site>,
+        req: &NetReq,
+        bodies: &[Obstacle],
+        best: Result<(MepBuild, RouteMetrics), Error>,
+    ) -> Result<(MepBuild, RouteMetrics), Error> {
+        let missed = best.as_ref().map_or(req.to.len(), |b| b.1.failed.len());
+        let free = req.size.is_none() && req.plenum.is_none() && req.friction.is_none() && !req.rect;
+        let Some(mut flat_site) = before.filter(|_| missed > 0 && free) else { return best };
+        let flat = NetReq { rect: true, flat: true, ..req.clone() };
+        match self.plan_clear(&mut flat_site, &flat, bodies, bodies) {
+            Ok(f) if f.1.failed.len() < missed => {
+                *site = flat_site;
+                Ok(f)
+            }
+            _ => best,
         }
     }
 
@@ -977,8 +1013,12 @@ impl Model {
                 z1: top,
             });
         }
-        for (_, id, _, m) in self.member_meshes()? {
+        let mut beams = vec![];
+        for (kind, id, _, m) in self.member_meshes()? {
             let b = clash::Aabb::of(m.positions.iter().copied());
+            if kind == "beam" {
+                beams.push((b.min.z, b.max.z));
+            }
             obstacles.push(Obstacle::aabb(b.min, b.max, Pass::Block, id));
         }
         let mut levels: Vec<(i64, f64)> =
@@ -1037,6 +1077,7 @@ impl Model {
             bodies: self.route_bodies()?,
             walls,
             slabs,
+            beams,
             others,
             ceilings,
             stacks,
@@ -1240,6 +1281,19 @@ impl Model {
             .collect()
     }
 
+    /// Height of the top storey to plan under: its lowest wall top where that is higher than a
+    /// common storey (a hall, a storey of 3.6 m) and ducts or high targets need it, m.
+    fn top_storey_height(&self, req: &NetReq, zl: f64, targets: &[Terminal]) -> Result<f64, Error> {
+        const COMMON: f64 = 3.0;
+        let high = targets.iter().any(|t| t.at.z > zl + COMMON);
+        if domain_of(req.kind) != Domain::Duct && !high {
+            return Ok(COMMON);
+        }
+        let q = "SELECT min(base_offset + height) FROM wall WHERE level=?1 AND base_offset + height > ?2";
+        let h: Option<f64> = self.db.query_row(q, rusqlite::params![req.level, COMMON - 0.5], |r| r.get(0))?;
+        Ok(h.unwrap_or(COMMON).max(COMMON))
+    }
+
     /// The request's terminals (port point and direction) and what each carries.
     fn terminals(&self, site: &Site, req: &NetReq) -> Result<(Vec<Terminal>, Vec<Load>), Error> {
         let (mut targets, mut loads) = (vec![], vec![]);
@@ -1303,20 +1357,38 @@ impl Model {
                 .unwrap_or(dflt)
         };
         let part = req.part.as_ref();
+        // targets and what each carries
+        let (targets, loads) = self.terminals(site, req)?;
         let ceiling = match site.levels.get(li + 1) {
             _ if part.is_some_and(|p| p.ceiling > zl) => part.map_or(zl, |p| p.ceiling),
             Some(n) => below(n.0, n.1 - 0.25),
-            None => zl + 3.0,
+            None => zl + self.top_storey_height(req, zl, &targets)?,
         };
+        // pieces that look up from under the beams are served under them: the bays between
+        // beams are closed to each other
+        let under_beams = site
+            .beams
+            .iter()
+            .filter(|b| b.0 > zl + 2.0 && b.0 < ceiling)
+            .map(|b| b.0)
+            .fold(f64::INFINITY, f64::min);
+        let up = |t: &Terminal| t.dir.is_some_and(|d| d.z > 0.999);
+        // a layout brings its own heights and ways to cross beams
+        let hung = part.is_none() && targets.iter().any(up) && targets.iter().filter(|t| up(t)).all(|t| t.at.z < under_beams - 0.1);
+        let ceiling = if hung { ceiling.min(under_beams) } else { ceiling };
         let floor_under = below(req.level, zl - 0.25);
-        // targets and what each carries
-        let (targets, loads) = self.terminals(site, req)?;
         let mut total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
         if let Some(c) = &req.cabling {
             total.cables = c.all();
         }
         let trunk = size_for(req, total)?;
-        let r_max = half(&trunk.0);
+        // flat ducts are searched at the size of a common branch: only the few metres at the
+        // source carry everything
+        let lane = match req.flat {
+            true => size_for(req, Load { flow: total.flow / (targets.len() as f64).sqrt(), ..total })?,
+            false => trunk,
+        };
+        let r_max = half(&lane.0);
         // conduits leave a tray and turn wider than it does
         let bend = if trunk.0.domain == Domain::CableTray {
             ddc_geom::mep::default_bend_radius(
@@ -1326,11 +1398,13 @@ impl Model {
         } else {
             0.0
         };
-        let tee = tee_leg(req.level, trunk).max(ddc_geom::mep::junction_leg(&trunk.0) + bend);
+        let tee = tee_leg(req.level, lane).max(ddc_geom::mep::junction_leg(&trunk.0) + bend);
         // a rectangular section bends with the larger radius about one of its axes
-        let ts = spec_of(req.level, trunk, &[]);
+        let ts = spec_of(req.level, lane, &[]);
         let r_trunk = ts.radius(false).max(ts.radius(true)).max(bend);
-        let min_leg = ts.min_leg().max(0.2).max(2.0 * r_trunk).max(tee);
+        let flat_bend = |s: &Section| s.envelope().wh().0 / 2.0 + 0.05;
+        let wide = if req.flat { 2.0 * flat_bend(&trunk.0) } else { 0.0 };
+        let min_leg = ts.min_leg().max(0.2).max(2.0 * r_trunk).max(tee).max(wide);
         let clearance = r_max + GAP;
         let rise = riser_size(req, trunk)?;
         // the riser may carry other storeys too: its own clearance
@@ -1365,6 +1439,8 @@ impl Model {
             hi.min(ceiling) - v
         } else if let Some(p) = part {
             p.layer.min(ceiling - duct_half(&trunk.0) - 0.02)
+        } else if req.flat {
+            ceiling - clearance.max(duct_half(&trunk.0) + GAP)
         } else {
             ceiling - clearance - layer_drop(req.kind)
         };
@@ -1426,7 +1502,16 @@ impl Model {
                 });
             }
         }
-        for _attempt in 0..3 {
+        // under a port that looks down the main needs the port's straight and a tee's leg
+        let under_ports = targets
+            .iter()
+            .zip(&end_runs)
+            .filter(|(t, _)| t.dir.is_some_and(|d| d.z < -0.999))
+            .map(|(t, e)| t.at.z - e.map_or(r_trunk, |e| e.tangent) * 1.05 - min_leg - 0.01)
+            .fold(f64::INFINITY, f64::min);
+        let mut deepened = false;
+        let mut attempts = 0..4;
+        while attempts.next().is_some() {
             let (source, ris, ends) = match &req.from {
                 RouteFrom::Port { comp, connector } => {
                     let p = site.ports.get(&(*comp, connector.clone())).ok_or_else(|| {
@@ -1551,9 +1636,23 @@ impl Model {
                 }
             }
             tree = route3d::route_tree(&ix, &rules, &source, &targets, &mut others.clone());
-            if ddc_geom::cancel::requested() {
-                return Err(Error::Cancelled);
+            let stop = || if ddc_geom::cancel::requested() { Err(Error::Cancelled) } else { Ok(()) };
+            stop()?;
+            if gravity && !tree.failed.is_empty() && !deepened && under_ports < layer - 1e-6 {
+                deepened = true;
+                layer = under_ports;
+                attempts = 0..4;
+                continue;
             }
+            if !tree.failed.is_empty() && targets.len() > 1 {
+                // a short first branch leaves no straight to tee into: the farthest target first
+                let far = Rules { far_first: true, ..rules.clone() };
+                let t = route3d::route_tree(&ix, &far, &source, &targets, &mut others.clone());
+                if t.failed.len() < tree.failed.len() {
+                    tree = t;
+                }
+            }
+            stop()?;
             if !tree.failed.is_empty() && part.is_none() {
                 // the rules of house and head height must not cost a target its route
                 let free = Rules { shun: 1.0, ..rules.clone() };
@@ -1577,11 +1676,27 @@ impl Model {
                 .filter(|p| p.z < floor_under)
                 .map(|p| p.z)
                 .fold(f64::NEG_INFINITY, f64::max);
+            // the fall lifts the far end: into a beam the search passed under, at its first height
+            let into = t
+                .branches
+                .iter()
+                .flat_map(|b| b.points.windows(2))
+                .filter(|w| v2(w[1].x - w[0].x, w[1].y - w[0].y).len() > 0.05)
+                .map(|w| {
+                    let (a, b) = (v2(w[0].x, w[0].y), v2(w[1].x, w[1].y));
+                    let (lo, hi) = (w[0].z.min(w[1].z) - r_max, w[0].z.max(w[1].z) + r_max);
+                    let hit = |o: &&Obstacle| {
+                        o.pass == Pass::Block && lo < o.z1 && hi > o.z0 && route3d::seg_ring_dist(&o.ring, a, b) < r_max
+                    };
+                    site.obstacles.iter().filter(hit).map(|o| hi - o.z0).fold(0.0, f64::max)
+                })
+                .fold(0.0, f64::max);
             tree = t;
-            if zmax <= top + 1e-6 {
+            let over = (zmax - top).max(into);
+            if over <= 1e-6 {
                 break;
             }
-            layer -= zmax - top + 0.02;
+            layer -= over + 0.02;
         }
         if let (RouteFrom::Run(id), true) = (&req.from, tree.branches.is_empty()) {
             let pts = read_run(&self.db, *id)?.pts();
@@ -1710,6 +1825,14 @@ impl Model {
             site.stacks.extend(stack_of(&req.name, a, b, &zs));
         }
         runs.extend(extra_runs);
+        if req.flat {
+            for r in &mut runs {
+                let tight = flat_bend(&r.section);
+                if r.radius(false).max(r.radius(true)) > tight {
+                    r.bend = Some(tight);
+                }
+            }
+        }
         // metrics and the next request's clearances
         let mut m = RouteMetrics {
             variant: req.variant,
@@ -2099,7 +2222,9 @@ fn finish(site: &Site, out: &mut Planned) {
                     .iter()
                     .any(|h| mid.x > h.0.x && mid.x < h.1.x && mid.y > h.0.y && mid.y < h.1.y);
                 if !open && inside(&s.ring, mid) {
-                    holes.push((s.id, lo, hi));
+                    if let Some((lo, hi)) = within(&s.ring, &s.holes, mid, lo, hi) {
+                        holes.push((s.id, lo, hi));
+                    }
                 }
             }
         }
@@ -2150,6 +2275,31 @@ fn finish(site: &Site, out: &mut Planned) {
     }
     out.metrics.sleeves = out.build.sleeves.len();
     out.metrics.holes = out.build.holes.len();
+}
+
+/// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
+/// cuts what slab there is beside it, and one beside a hole stops at it. None where hardly anything is left.
+fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
+    const EDGE: f64 = 0.02;
+    let fits = |lo: V2, hi: V2| {
+        let (a, b) = (lo - v2(EDGE, EDGE), hi + v2(EDGE, EDGE));
+        [a, v2(b.x, a.y), b, v2(a.x, b.y)].iter().all(|p| inside(ring, *p))
+            && !ring.iter().any(|p| p.x > a.x && p.x < b.x && p.y > a.y && p.y < b.y)
+            && !holes.iter().any(|h| h.0.x < b.x && a.x < h.1.x && h.0.y < b.y && a.y < h.1.y)
+    };
+    if fits(lo, hi) {
+        return Some((lo, hi));
+    }
+    // every side on its own comes in as little as it must
+    let step = |i: usize, t: f64| {
+        let k = |j: usize| if i == j { t } else { 0.0 };
+        let at = |a: f64, t: f64, m: f64| a + (m - a) * t;
+        (v2(at(lo.x, k(0), mid.x), at(lo.y, k(1), mid.y)), v2(at(hi.x, k(2), mid.x), at(hi.y, k(3), mid.y)))
+    };
+    let one = (1..=9).flat_map(|n| (0..4).map(move |i| (i, n as f64 / 10.0))).map(|(i, t)| step(i, t)).find(|r| fits(r.0, r.1));
+    one.or_else(|| {
+        (1..=9).map(|n| n as f64 / 10.0).map(|t| (lo + (mid - lo) * t, hi + (mid - hi) * t)).find(|r| fits(r.0, r.1))
+    })
 }
 
 /// Strictly inside the ring.

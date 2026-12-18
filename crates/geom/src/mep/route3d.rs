@@ -616,7 +616,13 @@ struct Search<'a> {
     /// The target of each of them, and whether its own turn has come.
     pending_of: Vec<usize>,
     routed: Vec<bool>,
+    /// Searches given up at the limit of states.
+    given_up: usize,
 }
+
+/// Searches of one tree that may use every state; the next ones get a tenth of them, so a main
+/// closed in by walls does not cost the full limit for every target.
+const FULL_SEARCHES: usize = 3;
 
 #[derive(PartialEq)]
 struct Open(f64, u64);
@@ -696,6 +702,7 @@ impl<'a> Search<'a> {
         };
         let ids = [0, 1, 2].map(|k| (0..lat.line(k).len() as u32).collect::<Vec<u32>>());
         Search {
+            given_up: 0,
             ix,
             rules,
             next: ids.iter().map(|v| v.len() as u32).max().unwrap_or(0),
@@ -919,6 +926,7 @@ impl<'a> Search<'a> {
         leg.insert(k0, start_acc);
         open.push(Open(h(start), k0));
         let mut expanded = 0usize;
+        let most = if self.given_up < FULL_SEARCHES { r.max_states } else { r.max_states / 10 };
         while let Some(Open(f, k)) = open.pop() {
             let (n, d, q, first) = unkey(k);
             let gk = g[&k];
@@ -939,7 +947,11 @@ impl<'a> Search<'a> {
                 return Some(pts);
             }
             expanded += 1;
-            if expanded > r.max_states || (r.stoppable && expanded % 4096 == 0 && crate::cancel::requested()) {
+            if r.stoppable && expanded % 4096 == 0 && crate::cancel::requested() {
+                return None;
+            }
+            if expanded > most {
+                self.given_up += 1;
                 return None;
             }
             // whether a turn may be made here, asked at the first turn
@@ -1230,6 +1242,11 @@ pub fn route_tree(
         }
         if left.len() < targets.len() {
             TICK.with(|c| c.borrow().iter().for_each(|f| f()));
+        }
+        // nothing is joined yet and every search was given up: the source itself is closed in
+        if tree.branches.is_empty() && s.given_up >= FULL_SEARCHES {
+            tree.failed.append(&mut left);
+            break;
         }
         // nearest target to the tree first (to the source while the tree is empty)
         let far = rules.far_first && left.len() == targets.len();

@@ -519,3 +519,25 @@ fn a_stopped_search_names_every_target_left() {
     let t = crate::cancel::scope(&stop, || route_tree(&ix, &rules, &from, &to, &mut RoutedIndex::default()));
     assert!(t.branches.is_empty() && t.failed.len() == 3, "{:?}", t.failed);
 }
+
+/// A source closed in on all sides: after a few searches given up the rest are not tried.
+#[test]
+fn a_closed_in_source_gives_up_for_all() {
+    let walls = [
+        (v3(-0.1, -0.1, 0.0), v3(8.1, 0.0, 4.0)),
+        (v3(-0.1, 8.0, 0.0), v3(8.1, 8.1, 4.0)),
+        (v3(-0.1, 0.0, 0.0), v3(0.0, 8.0, 4.0)),
+        (v3(8.0, 0.0, 0.0), v3(8.1, 8.0, 4.0)),
+    ];
+    let ix = Index::new(walls.iter().map(|(a, b)| Obstacle::aabb(*a, *b, Pass::Block, 1)).collect());
+    let mut rules = Rules::new(0.1, 0.3, vec![2.5], (v2(-5.0, -5.0), v2(40.0, 40.0)));
+    rules.max_states = 40;
+    let to: Vec<Terminal> = (0..20).map(|i| Terminal { at: v3(10.0 + i as f64, 20.0, 2.5), dir: None }).collect();
+    let from = Source::Terminal(Terminal { at: v3(4.0, 4.0, 2.5), dir: None });
+    let n = std::rc::Rc::new(std::cell::Cell::new(0));
+    let k = n.clone();
+    let tick: Tick = Box::new(move || k.set(k.get() + 1));
+    let t = with_ticks(tick, || route_tree(&ix, &rules, &from, &to, &mut RoutedIndex::default()));
+    assert!(t.branches.is_empty() && t.failed.len() == 20, "{:?}", t.failed);
+    assert!(n.get() <= FULL_SEARCHES, "{} targets were tried", n.get());
+}

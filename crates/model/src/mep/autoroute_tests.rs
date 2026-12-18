@@ -954,3 +954,62 @@ fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
     assert!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, "{worst:?}");
     assert!(m.mep_network(None).unwrap().open_ends.is_empty());
 }
+
+/// A pipe beside the slab's edge, at a corner and beside a hole cuts what slab there is.
+#[test]
+fn a_hole_at_the_edge_stays_inside_the_outline() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    let box_of = |x: f64, y: f64| (v2(x - 0.12, y - 0.12), v2(x + 0.12, y + 0.12));
+    let holes = [(v2(4.0, 4.0), v2(5.0, 5.0))];
+    for (x, y) in [(0.1, 4.0), (9.92, 7.93), (5.1, 4.5), (6.0, 2.0)] {
+        let (lo, hi) = box_of(x, y);
+        let (a, b) = within(&ring, &holes, v2(x, y), lo, hi).unwrap_or_else(|| panic!("no hole at {x}, {y}"));
+        assert!(a.x > 0.0 && a.y > 0.0 && b.x < 10.0 && b.y < 8.0, "{a:?} {b:?}");
+        assert!(a.x < b.x && a.y < b.y, "{a:?} {b:?}");
+        let h = holes[0];
+        assert!(b.x <= h.0.x || a.x >= h.1.x || b.y <= h.0.y || a.y >= h.1.y, "{a:?} {b:?}");
+    }
+    let (lo, hi) = box_of(-1.0, 4.0);
+    assert!(within(&ring, &holes, v2(-1.0, 4.0), lo, hi).is_none(), "no slab there");
+}
+
+/// Beams right across a hall close its bays to each other: heads hung under the beams are fed
+/// from under them.
+#[test]
+fn heads_under_beams_are_fed_from_under_the_beams() {
+    use crate::{BeamJoin, BeamSpec, Just, MemberShape};
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.add_level("L2", 4.2).unwrap();
+    house(&mut m, l, &[
+        ((0.0, 0.0), (24.0, 0.0)), ((24.0, 0.0), (24.0, 8.0)),
+        ((24.0, 8.0), (0.0, 8.0)), ((0.0, 8.0), (0.0, 0.0)),
+    ]);
+    let t = m.add_member_type("RC 300x800", &MemberShape::Rect { b: 0.3, h: 0.8 }, "Concrete").unwrap();
+    for x in [6.0, 12.0, 18.0] {
+        m.add_beam(&BeamSpec {
+            top_level: None,
+            level: l,
+            member_type: t,
+            a: (x, -0.2, 3.6),
+            b: (x, 8.2, 3.6),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::Auto,
+            join_end: BeamJoin::Auto,
+        })
+        .unwrap();
+    }
+    let mut r = NetReq::new("Sprinkler", SystemKind::Sprinkler, l, RouteFrom::Riser { x: 1.0, y: 1.0 });
+    for x in [3.0, 9.0, 15.0, 21.0] {
+        let c = place(&mut m, "Sprinkler Head", "Pendent", l, (x, 4.0, 2.6), 0.0);
+        r.to.push((c, "Inlet".to_string()));
+    }
+    let p = m.mep_plan_net(&r).unwrap();
+    assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
+    assert_eq!(p.metrics.clashes, 0);
+}
