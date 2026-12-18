@@ -412,6 +412,8 @@
  "norm_rule.za.sw": "Anchura del tramo de escalera común mínimo 1,0 m",
  "norm_rule.za.tread": "Huella de escalera común mínimo 0,25 m",
  "norm_rule.ca.stair.riser_min": "Contrahuella de escalera de al menos 125 mm",
+ "norm_rule.generic.access.door_width": "Puertas en un recorrido accesible tan anchas como el paso libre para silla de ruedas del paquete (door.clear_min.accessible); aquí el ancho es el hueco de la hoja, el paso libre es algo menor",
+ "norm_rule.generic.egress.occupancy": "Ocupación del local: ocupantes declarados dentro de superficie / superficie por ocupante de su uso, segunda salida por encima del límite de una salida, ancho de puerta para la ocupación (dimensiones egress.* del paquete)",
  "norm_rule.us.door.height": "Altura libre de puerta de al menos 80 in (2,032 m)",
  "norm_rule.us.stair.headroom": "Altura libre de escalera de al menos 80 in (2,032 m)",
  "norm_rule.us.stair.riser_min": "Contrahuella de escalera de al menos 4 in (0,102 m)"

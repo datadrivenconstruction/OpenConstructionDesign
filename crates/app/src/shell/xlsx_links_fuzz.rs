@@ -295,7 +295,7 @@ fn links_fuzz_undo_then_apply_once_300() {
 fn links_fuzz_parallel_editors_do_not_disturb_each_other() {
     let workers: Vec<_> = (0..4u64)
         .map(|t| {
-            std::thread::spawn(move || {
+            let run = move || {
                 for seed in 1..=10u64 {
                     undo_then_apply_once(&format!("par{t}"), seed);
                     // a model replaced on this editor (New, Open) while the others work
@@ -305,11 +305,12 @@ fn links_fuzz_parallel_editors_do_not_disturb_each_other() {
                     w.ed.replace_model(fresh).unwrap();
                     w.done();
                 }
-            })
+            };
+            crate::jobs::spawn_guarded(&format!("links-fuzz-{t}"), run, |e| eprintln!("{e}")).unwrap()
         })
         .collect();
     for h in workers {
-        h.join().unwrap();
+        assert!(h.join().unwrap().is_some(), "one of the editors panicked");
     }
 }
 

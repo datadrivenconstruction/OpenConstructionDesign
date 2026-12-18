@@ -412,6 +412,8 @@
  "norm_rule.za.sw": "Laufbreite der Gemeinschaftstreppe mindestens 1,0 m",
  "norm_rule.za.tread": "Auftritt der Gemeinschaftstreppe mindestens 0,25 m",
  "norm_rule.ca.stair.riser_min": "Treppensteigung mindestens 125 mm",
+ "norm_rule.generic.access.door_width": "Türen auf einem barrierefreien Weg so breit wie die lichte Rollstuhlbreite des Pakets (door.clear_min.accessible); die Türbreite ist hier die Flügelöffnung, die lichte Breite ist etwas kleiner",
+ "norm_rule.generic.egress.occupancy": "Raumbelegung: angegebene Personen innerhalb Fläche / Fläche je Person der Nutzung, zweiter Ausgang über der Grenze für einen Ausgang, Türbreite für die Personenzahl (egress.*-Maße des Pakets)",
  "norm_rule.us.door.height": "Lichte Türhöhe mindestens 80 in (2,032 m)",
  "norm_rule.us.stair.headroom": "Treppenkopfhöhe mindestens 80 in (2,032 m)",
  "norm_rule.us.stair.riser_min": "Treppensteigung mindestens 4 in (0,102 m)"

@@ -188,6 +188,8 @@
 "mat.soil": "070fdb9f",
 "mat.timber": "42d0996c",
 "mat_texture.tex.use_image_off": "f0458c67",
+"norm_rule.generic.access.door_width": "e78154fc",
+"norm_rule.generic.egress.occupancy": "d0a00a8a",
 "onb.keys": "4a632c3f",
 "opt.wall_chain": "63e1cc6f",
 "opt.wall_chain.tip": "5af36c49",

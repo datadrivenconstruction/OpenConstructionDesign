@@ -52,7 +52,7 @@ pub fn parse(rest: &[OsString]) -> Result<(Args, bool, bool), String> {
     let mut it = rest.iter().map(|s| s.to_string_lossy().into_owned());
     while let Some(w) = it.next() {
         let mut val = |n: &str| it.next().ok_or(format!("{n} needs a value"));
-        let num = |s: String, n: &str| s.parse::<f32>().map_err(|_| format!("{n} {s}: expected a number"));
+        let num = |s: String, n: &str| ddc_model::parse_invariant(&s).map(|v| v as f32).ok_or_else(|| format!("{n} {s}: expected a number"));
         match w.as_str() {
             "--json" => json = true,
             "--quiet" | "-q" => quiet = true,
