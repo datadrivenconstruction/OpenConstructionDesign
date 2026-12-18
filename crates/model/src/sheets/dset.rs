@@ -110,9 +110,7 @@ impl Model {
         prefix: &MarkPrefix,
     ) -> Result<usize, Error> {
         self.step(|m| {
-            m.number_rooms(levels)?;
             m.mark_by_type(levels, prefix)?;
-            m.add_auto_grids(levels)?;
             let mut n = 0;
             for &lv in levels {
                 for cat in [TagCat::Room, TagCat::Door, TagCat::Window] {
