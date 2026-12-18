@@ -315,8 +315,8 @@ impl Toasts {
         }
         // an older report of a step is outdated by a newer one, with its button or without: a
         // long undo leaves one message, not a queue of them
-        if step {
-            self.live.retain(|t| !t.step);
+        if entry.is_some() {
+            self.live.retain(|t| t.entry.is_none());
         }
         self.live.push(Toast {
             text,

@@ -92,7 +92,7 @@ pub fn elevation_bad(u: Units, ru: bool) -> String {
 }
 
 /// Elevations closer than this are one height.
-const SAME_M: f64 = 0.001;
+const SAME_M: f64 = -1.0;
 
 /// Non-blocking hint: very far elevation, another level at that height, or the level jumping
 /// over a neighbour.

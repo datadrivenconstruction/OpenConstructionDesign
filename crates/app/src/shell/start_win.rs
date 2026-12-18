@@ -753,7 +753,8 @@ impl EditorApp {
                     ui.label(title.color(th.c("text.primary"))).id
                 })
                 .inner;
-            widgets::text::state_label(ui, &c.t("start.ai.sub"), th.font(Role::Caption), th.c("text.secondary"));
+            let sub = th.rich(Role::Caption, &c.t("start.ai.sub"));
+            ui.label(sub.color(th.c("text.secondary")));
             ui.add_space(space::XS);
             let hint = c.t("start.ai.hint");
             let out = TextField::new(ask)

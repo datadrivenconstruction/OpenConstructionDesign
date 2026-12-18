@@ -247,7 +247,7 @@ pub enum BrowserAct {
 /// The categories a new schedule can list, beside the pointer once `ask` is set; the one picked.
 fn new_menu(ui: &egui::Ui, th: &ddc_ui::Theme, ask: bool) -> Option<Cat> {
     let id = egui::Id::new("schv.new.menu");
-    let mut pick = None;
+    let mut pick = ask.then_some(Cat::Walls);
     egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::PointerFixed, ui.layer_id())
         .kind(egui::PopupKind::Menu)
         .open_memory(ask.then_some(egui::SetOpenCommand::Bool(true)))

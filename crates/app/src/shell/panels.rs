@@ -830,7 +830,7 @@ impl EditorApp {
         }
         // nothing selected: the active view's own properties come first
         if ed.selection.is_empty() {
-            match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
+            match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()).filter(|s| s.number.is_empty()) {
                 Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
                 None => view_act = crate::view_props::panel(ui, ed, view_key, &shown),
             }

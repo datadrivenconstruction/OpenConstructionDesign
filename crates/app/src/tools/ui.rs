@@ -813,7 +813,7 @@ fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t
         egui::UiBuilder::new()
             .max_rect(top.shrink2(Vec2::new(10.0, 4.0)))
             // lines from the top down: a centred one would leave a strip above it in the tall room
-            .layout(egui::Layout::top_down(egui::Align::Min)),
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     let ui = &mut cu;
     ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
