@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use rusqlite::types::Value;
 
 use super::*;
-use crate::{SectionSpec, TagCat, TagSpec};
+use crate::{GridSpec, SectionSpec, TagCat, TagSpec};
 
 /// Sheet field holding the stable key of a generated sheet.
 pub const DSET_FIELD: &str = "dset";
@@ -99,16 +99,20 @@ impl Model {
     }
 
     /// Tags for drawings on `levels`: rooms first, so door and window tags keep clear of them;
-    /// tags already there stay. Doors and windows without a mark are marked by type first
-    /// (see [`Model::mark_by_type`]), so no tag goes out blank. One undo step (none when
-    /// nothing is new), nestable as above; the count of new tags.
+    /// tags already there stay. Rooms without a number are numbered ([`Model::number_rooms`]),
+    /// doors and windows without a mark are marked by type ([`Model::mark_by_type`]), and a model
+    /// with no axes gets them ([`Model::add_auto_grids`]), so no tag goes out blank and the plans
+    /// carry axis bubbles. One undo step (none when nothing is new), nestable as above; the
+    /// count of new tags.
     pub fn tag_for_drawings(
         &mut self,
         levels: &[i64],
         prefix: &MarkPrefix,
     ) -> Result<usize, Error> {
         self.step(|m| {
+            m.number_rooms(levels)?;
             m.mark_by_type(levels, prefix)?;
+            m.add_auto_grids(levels)?;
             let mut n = 0;
             for &lv in levels {
                 for cat in [TagCat::Room, TagCat::Door, TagCat::Window] {
@@ -261,6 +265,100 @@ impl Model {
             .count())
     }
 
+    /// Numbers the rooms on `levels` that have none: the level's place among `levels` and two
+    /// digits (101, 102, ...), the first number no room uses, so no tag prints a "?". One
+    /// operation; the count numbered.
+    pub fn number_rooms(&mut self, levels: &[i64]) -> Result<usize, Error> {
+        let mut used: BTreeSet<String> = {
+            let mut st = self.db.prepare("SELECT number FROM room")?;
+            let v = st.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+            v.into_iter().map(|s| s.trim().to_string()).collect()
+        };
+        let mut set: Vec<(i64, String)> = vec![];
+        for (k, &lv) in levels.iter().enumerate() {
+            let mut st = self.db.prepare("SELECT id FROM room WHERE level=?1 AND TRIM(number)='' ORDER BY id")?;
+            let ids = st.query_map([lv], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
+            let mut n = (k as i64 + 1) * 100;
+            for id in ids {
+                n += 1;
+                while used.contains(&n.to_string()) {
+                    n += 1;
+                }
+                used.insert(n.to_string());
+                set.push((id, n.to_string()));
+            }
+        }
+        if set.is_empty() {
+            return Ok(0);
+        }
+        self.op("room_number", |db| {
+            let mut inv = Inv::default();
+            for (id, number) in &set {
+                inv = inv.restore(db, "room", "id", *id)?;
+                db.execute("UPDATE room SET number=?2 WHERE id=?1", params![id, number])?;
+            }
+            Ok((set.len(), set[0].0, inv))
+        })
+    }
+
+    /// Axes for a model that has none, so the plans of a drawing set carry axis bubbles: a line
+    /// through every straight wall line of `levels` that runs along x or y and is long enough
+    /// (2 m of wall on it, the outermost always), numbered 1, 2, ... left to right and A, B, ...
+    /// bottom to top, 2.5 m past the walls. A model with axes, or with no such wall, is left
+    /// alone. One operation; the count added.
+    pub fn add_auto_grids(&mut self, levels: &[i64]) -> Result<usize, Error> {
+        if crate::datum::has_grids(&self.db)? {
+            return Ok(0);
+        }
+        let mut walls: Vec<[f64; 4]> = vec![];
+        for &lv in levels {
+            let mut st = self
+                .db
+                .prepare("SELECT ax, ay, bx, by FROM wall WHERE level=?1 AND bulge=0 ORDER BY id")?;
+            let v = st
+                .query_map([lv], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?
+                .collect::<Result<Vec<[f64; 4]>, _>>()?;
+            walls.extend(v);
+        }
+        let Some(bb) = walls.iter().fold(None, |b: Option<[f64; 4]>, w| {
+            let b = b.unwrap_or([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
+            Some([b[0].min(w[0]).min(w[2]), b[1].min(w[1]).min(w[3]), b[2].max(w[0]).max(w[2]), b[3].max(w[1]).max(w[3])])
+        }) else {
+            return Ok(0);
+        };
+        const OVER: f64 = 2.5;
+        let along_y: Vec<(f64, f64)> = walls
+            .iter()
+            .filter(|w| (w[0] - w[2]).abs() < 0.01 && (w[1] - w[3]).abs() > 0.01)
+            .map(|w| ((w[0] + w[2]) / 2.0, (w[1] - w[3]).abs()))
+            .collect();
+        let along_x: Vec<(f64, f64)> = walls
+            .iter()
+            .filter(|w| (w[1] - w[3]).abs() < 0.01 && (w[0] - w[2]).abs() > 0.01)
+            .map(|w| ((w[1] + w[3]) / 2.0, (w[0] - w[2]).abs()))
+            .collect();
+        let mut specs = vec![];
+        for (k, x) in axis_lines(&along_y).into_iter().enumerate() {
+            specs.push(GridSpec::line(&(k + 1).to_string(), (x, bb[1] - OVER), (x, bb[3] + OVER)));
+        }
+        let mut name = String::new();
+        for y in axis_lines(&along_x) {
+            name = if name.is_empty() { "A".into() } else { ddc_geom::datum::next_name(&name).unwrap_or_else(|| format!("{name}-1")) };
+            specs.push(GridSpec::line(&name, (bb[0] - OVER, y), (bb[2] + OVER, y)));
+        }
+        if specs.is_empty() {
+            return Ok(0);
+        }
+        let n = specs.len();
+        self.step(|m| {
+            for s in &specs {
+                m.add_grid(s)?;
+            }
+            Ok(n)
+        })
+        .map(|(n, _)| n)
+    }
+
     /// Marks doors and windows on `levels` that have none, by type (kind and size): a type
     /// some opening already marks with one mark keeps it, others get the prefix and the next
     /// number no opening of the model uses ("D3"). One operation; the count marked.
@@ -333,6 +431,39 @@ impl Model {
             Ok((marks.len(), marks[0].0, inv))
         })
     }
+}
+
+/// Positions of the axes through wall lines `(position, length)`: lines within 0.15 m are one,
+/// at the length-weighted position; a line stays with 2 m of wall on it or as the outermost
+/// of its side, at most 20 by weight. Ascending.
+fn axis_lines(lines: &[(f64, f64)]) -> Vec<f64> {
+    let mut v: Vec<(f64, f64)> = lines.to_vec();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // (weighted sum, weight, first position)
+    let mut groups: Vec<(f64, f64, f64)> = vec![];
+    for (p, w) in v {
+        match groups.last_mut() {
+            Some(g) if p - g.2 < 0.15 => {
+                g.0 += p * w;
+                g.1 += w;
+            }
+            _ => groups.push((p * w, w, p)),
+        }
+    }
+    let last = groups.len().saturating_sub(1);
+    let mut keep: Vec<(usize, f64, f64)> = groups
+        .iter()
+        .enumerate()
+        .filter(|(i, g)| g.1 >= 2.0 || *i == 0 || *i == last)
+        .map(|(i, g)| (i, g.1, g.0 / g.1))
+        .collect();
+    if keep.len() > 20 {
+        keep.sort_by(|a, b| (b.0 == 0 || b.0 == last).cmp(&(a.0 == 0 || a.0 == last)).then(b.1.total_cmp(&a.1)));
+        keep.truncate(20);
+    }
+    let mut out: Vec<f64> = keep.into_iter().map(|k| k.2).collect();
+    out.sort_by(f64::total_cmp);
+    out
 }
 
 /// Viewports of an earlier run are updated in order (their ids stay); extras go, new ones add.

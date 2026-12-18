@@ -225,3 +225,38 @@ fn a_bad_pen_set_from_the_assistant_is_refused_in_words() {
     let r = tool_results(&p);
     assert!(r[0].1 && r[0].0.contains("pens: 'Nope' is not a pen set of this project"), "{r:?}");
 }
+
+/// "A drawing set for a permit" on a model drawn without axes, marks of doors and windows: one
+/// call numbers and tags them, adds the axes, and after Apply every plan carries them.
+#[test]
+fn a_model_without_axes_gets_them_with_the_permit_set_in_one_call() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut ed.model, 2).unwrap();
+    for g in ed.model.grids().unwrap() {
+        ed.model.delete_grid(g.id).unwrap();
+    }
+    ed.reload().unwrap();
+    assert!(ed.model.grids().unwrap().is_empty());
+    let (mut s, p) = run(&mut ed, vec![tool("create_drawing_set", json!({"title": "Permit set", "language": "en"}))]);
+    let results = tool_results(&p);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    let reply: serde_json::Value = serde_json::from_str(&results[0].0).unwrap();
+    assert_eq!(reply["axes_added"], 7, "{reply}");
+    assert!(ed.model.grids().unwrap().is_empty(), "nothing before Apply");
+    apply_and_check(&mut s, &mut ed);
+    let names: Vec<String> = ed.model.grids().unwrap().into_iter().map(|g| g.name).collect();
+    assert_eq!(names.len(), 7, "{names:?}");
+    for &lv in &made.levels[..2] {
+        let tags = ed.model.tags(lv).unwrap();
+        let n = |c: ddc_model::TagCat| tags.iter().filter(|t| t.cat == c).count();
+        assert_eq!(n(ddc_model::TagCat::Room), made.rooms / 2);
+        assert_eq!(n(ddc_model::TagCat::Door), made.doors / 2);
+        assert_eq!(n(ddc_model::TagCat::Window), made.windows / 2);
+        assert!(tags.iter().all(|t| !t.text.mark.trim().is_empty()), "a tag without a mark");
+    }
+    // a second call changes nothing: the axes are there
+    let (_s, p) = run(&mut ed, vec![tool("create_drawing_set", json!({"title": "Permit set", "language": "en"}))]);
+    let again: serde_json::Value = serde_json::from_str(&tool_results(&p)[0].0).unwrap();
+    assert_eq!(again["unchanged"], true, "{again}");
+    assert!(again["axes_added"].is_null(), "{again}");
+}
