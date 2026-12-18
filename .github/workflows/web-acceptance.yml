@@ -1,0 +1,50 @@
+# Throwaway: browser checks on the files of the web-bundle run named in tools/accept/keep.txt.
+name: web-acceptance
+on:
+  push:
+    branches: ['pick/webcheck-guard-*', 'pick/webcheck-keep-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stop:
+    strategy:
+      fail-fast: false
+      matrix: {browser: [chrome, firefox, webkit]}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download "$(cat tools/accept/keep.txt)" -R ${{ github.repository }} -n web-editor -D pkg
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: pip install playwright && { [ ${{ matrix.browser }} = chrome ] || python -m playwright install --with-deps ${{ matrix.browser }} > /dev/null; }
+      - run: |
+          D=$(dirname "$(find pkg -name ddc_web_editor.js | head -1)")
+          if [ ${{ matrix.browser }} = chrome ]; then python tools/web/stop_test.py "$D" --channel chrome --shots shots
+          else xvfb-run -a python tools/web/stop_test.py "$D" --browser ${{ matrix.browser }} --shots shots; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'shots-${{ matrix.browser }}', path: shots}
+  big:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    if: startsWith(github.ref_name, 'pick/webcheck-keep')
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download "$(cat tools/accept/keep.txt)" -R ${{ github.repository }} -n web-editor -D pkg
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - name: big model
+        run: |
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.6/OpenConstructionDesign-v2.0.6-linux-x64.tar.gz" | tar xz
+          D=$(find . -type f -name ddc -perm -u+x | head -1)
+          python3 - <<'PY'
+          import json
+          b = json.load(open("crates/io/contract/examples/brief.de-residential.json", encoding="utf-8"))
+          b["site"]["max_floors"] = b["massing"]["floors_above"] = 20
+          b["massing"]["footprint"] = {"width_m": 100.0, "depth_m": 14.0}
+          b["site"]["plot"]["coordinates"] = [[[12.37, 51.34], [12.372, 51.34], [12.372, 51.3406], [12.37, 51.3406], [12.37, 51.34]]]
+          for u in b["programme"]["units"]: u["count"] = 120
+          json.dump(b, open("big.json", "w", encoding="utf-8"), ensure_ascii=False)
+          PY
+          $D gen --brief big.json --out big.ddc | tail -1; ls -l big.ddc
+      - run: pip install playwright && python -m playwright install --with-deps chromium > /dev/null && python tools/accept/keep_speed.py "$(dirname "$(find pkg -name ddc_web_editor.js | head -1)")" big.ddc
