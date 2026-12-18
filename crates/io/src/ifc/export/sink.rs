@@ -290,19 +290,29 @@ pub fn export_ifc_file_with(
     opts: &super::post::IfcOptions,
 ) -> Result<ExportStats, String> {
     let part = std::path::PathBuf::from(format!("{}.part", path.display()));
+    // the pass after the streamed body holds the file in memory: Cancel is heard between its steps
+    let alive = || match &ctl {
+        Some(c) if c.is_cancelled() => Err(CANCELLED.to_string()),
+        _ => Ok(()),
+    };
     let done: Result<ExportStats, String> = (|| {
         // IFC2X3 (or the tessellated option) gets no advanced bodies
         let (mut stats, note) =
-            super::adv::with_options(opts, || export_ifc_file(model, &part, file_name, ctl))?;
+            super::adv::with_options(opts, || export_ifc_file(model, &part, file_name, ctl.clone()))?;
         stats.warnings.extend(note);
+        alive()?;
         let text = std::fs::read_to_string(&part).map_err(|e| e.to_string())?;
+        alive()?;
         let salt = super::post::project_salt(model);
         let opts = &super::units::with_project_unit(opts, model);
         let kept = super::post::kept_types(model);
         let foreign = crate::ifc::foreign::load(model.sql());
         let (out, more) = super::post::apply_kept(&text, &super::projinfo::with_author(model, opts), file_name, &salt, &kept, &foreign, &super::post::file_qto(model))?;
         stats.warnings.extend(more);
+        drop(text);
+        alive()?;
         crate::ifc::check_step(&out)?;
+        alive()?;
         std::fs::write(path, &out).map_err(|e| e.to_string())?;
         stats.bytes = out.len() as u64;
         Ok(stats)
