@@ -562,7 +562,12 @@ impl Model {
         let stairs = self.stair_bodies()?;
         let plants = self.plant_bodies().unwrap_or_default();
         let stored = crate::mesh_edit::stored_meshes(&self.db)?;
+        let solids = crate::solids::view_meshes(&self.db)?;
         let vb = self.view_bodies()?;
+        let site = self.site_elements()?;
+        // trees and hedges about a building are drawn as outlines that never cover it
+        let built = !(sc.prisms.is_empty() && stored.is_empty() && vb.structural.is_empty() && vb.parts.is_empty() && solids.iter().all(|s| site.contains(&("solid", s.0))));
+        let (garden, plants): (Vec<_>, Vec<_>) = plants.into_iter().partition(|p| built && site.contains(&(p.0, p.1)));
         // faces of every body hide the edges of the others (the prisms bring their own)
         let mut tris: Vec<[ddc_geom::V3; 3]> = vec![];
         let mut add = |m: &ddc_geom::mesh::Mesh| {
@@ -570,6 +575,8 @@ impl Model {
         };
         stored.iter().for_each(|(_, m)| add(m));
         stairs.iter().chain(&plants).for_each(|b| add(&b.3));
+        let glass = |m: &str| crate::material_look::look_of(m).is_some_and(|l| l.key.contains("glass"));
+        solids.iter().filter(|s| !glass(&s.1)).for_each(|s| add(&s.2));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
         let fr = Frame {
@@ -635,6 +642,21 @@ impl Model {
         crate::mesh_edit::section_prims(&stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(&stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(&plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        for (tb, el, _, m) in &garden {
+            for (p, q) in plant_outline(m, &fr) {
+                for (a, b) in occ.visible(p, q, 1e6, 1e6) {
+                    grow(a);
+                    grow(b);
+                    prims.push(ViewPrim::Edge {
+                        table: *tb,
+                        element: *el,
+                        class: LineClass::Beyond,
+                        a: (a.x, a.y),
+                        b: (b.x, b.y),
+                    });
+                }
+            }
+        }
         for l in &out.lines {
             let (el, tb) = (sc.meta[l.item].0, sc.meta[l.item].2);
             grow(l.a);
@@ -656,7 +678,7 @@ impl Model {
         let depth = spec.far_clip.then_some(spec.depth);
         // a network with a graph error does not break the view: shown without it, but with a message
         let mep = self
-            .mep_section_prims(a, u, depth, is_cut)
+            .mep_section_seen(a, u, depth, is_cut, occ)
             .unwrap_or_else(|e| {
                 eprintln!("section: MEP skipped: {e}");
                 vec![]
@@ -674,7 +696,7 @@ impl Model {
             }
             prims.push(q);
         }
-        let (sp, spts) = crate::solids::section_prims(&self.db, a, u, fr.far, is_cut)?;
+        let (sp, spts) = crate::solids::section_prims(&solids, occ, a, u, fr.far, is_cut);
         spts.into_iter().for_each(&mut grow);
         prims.extend(sp);
         let (rp, rpts) = self.rebar_section_prims(a, u, fr.far, is_cut)?;
@@ -705,14 +727,21 @@ impl Model {
             });
         }
         // the level lines and the storey chain span the building, not the site about it
-        let site = self.site_elements()?;
         let bb = match site.is_empty() {
             true => bb,
             false => building_extent(&prims, &site).unwrap_or(bb),
         };
         // Levels: a line across the full view width with a 1 m extension; the storey-height chain on the left.
         let ext = 1.0;
+        // levels at one height (an imported ground floor on the project's own) share one mark
+        let mut levels: Vec<(String, f64)> = vec![];
         for (name, z) in &sc.levels {
+            match levels.last_mut().filter(|l| (l.1 - z).abs() < 1e-3) {
+                Some(l) => l.0 = format!("{} / {name}", l.0),
+                None => levels.push((name.clone(), *z)),
+            }
+        }
+        for (name, z) in &levels {
             prims.push(ViewPrim::Level {
                 name: name.clone(),
                 elevation: *z,
@@ -720,7 +749,7 @@ impl Model {
                 b: (bb[2] + ext, *z),
             });
         }
-        let zs: Vec<f64> = sc.levels.iter().map(|l| l.1).collect();
+        let zs: Vec<f64> = levels.iter().map(|l| l.1).collect();
         for w in zs.windows(2) {
             prims.push(ViewPrim::Dim {
                 side: Side::West,
@@ -769,6 +798,44 @@ impl Model {
         }
         Ok(PlanView { prims, bbox: bb })
     }
+}
+
+/// Outline of a plant in the view: its left and right edge over the height, so a crown and a trunk
+/// stay apart; empty for a plant in front of the view line or beyond the view depth.
+fn plant_outline(m: &ddc_geom::mesh::Mesh, f: &Frame) -> Vec<(V2, V2)> {
+    const BANDS: usize = 24;
+    let n = v2(-f.u.y, f.u.x);
+    let at = |p: ddc_geom::V3| (v2(p.x, p.y) - f.o).dot(n);
+    let sz: Vec<V2> = m.positions.iter().map(|p| v2((v2(p.x, p.y) - f.o).dot(f.u), p.z)).collect();
+    let (lo, hi) = m.positions.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), &p| (l.min(at(p)), h.max(at(p))));
+    let (z0, z1) = sz.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p.y), h.max(p.y)));
+    if hi < 0.0 || f.far.is_some_and(|far| lo > far) || z1 - z0 <= 1e-6 {
+        return vec![];
+    }
+    let h = (z1 - z0) / BANDS as f64;
+    let mut side = [(f64::INFINITY, f64::NEG_INFINITY); BANDS + 1];
+    for t in &m.triangles {
+        for k in 0..3 {
+            let (a, b) = (sz[t[k] as usize], sz[t[(k + 1) % 3] as usize]);
+            let (a, b) = if a.y <= b.y { (a, b) } else { (b, a) };
+            // every level line the edge crosses takes its point there
+            let (i0, i1) = (((a.y - z0) / h).ceil() as usize, ((b.y - z0) / h).floor() as usize);
+            for (i, e) in side.iter_mut().enumerate().take(i1.min(BANDS) + 1).skip(i0) {
+                let z = z0 + h * i as f64;
+                let s = a.x + (b.x - a.x) * ((z - a.y) / (b.y - a.y).max(1e-12)).clamp(0.0, 1.0);
+                *e = (e.0.min(s), e.1.max(s));
+            }
+        }
+    }
+    let row: Vec<(f64, f64, f64)> = (0..=BANDS).filter(|&i| side[i].0 <= side[i].1).map(|i| (side[i].0, side[i].1, z0 + h * i as f64)).collect();
+    let (Some(first), Some(last)) = (row.first(), row.last()) else { return vec![] };
+    let mut out = vec![(v2(first.0, first.2), v2(first.1, first.2)), (v2(last.0, last.2), v2(last.1, last.2))];
+    for w in row.windows(2) {
+        out.push((v2(w[0].0, w[0].2), v2(w[1].0, w[1].2)));
+        out.push((v2(w[0].1, w[0].2), v2(w[1].1, w[1].2)));
+    }
+    out.retain(|(p, q)| (*q - *p).len() > 1e-9);
+    out
 }
 
 /// Extent of the element lines and cuts of a view but those of `site` elements (and toposolids);
