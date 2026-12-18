@@ -230,6 +230,7 @@ mod struct_xf;
 mod struct_views;
 mod structure;
 mod topo;
+pub mod true_north;
 mod type_catalog;
 pub mod type_pick;
 mod family_swap;

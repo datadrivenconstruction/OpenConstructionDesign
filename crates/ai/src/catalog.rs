@@ -1289,7 +1289,7 @@ fn author_scene() -> Schema {
 fn create_room() -> Schema {
     let opening = |what: &'static str, presets: &'static str, names: &'static [&'static str]| {
         obj(vec![
-            ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way (+y north); the longest of equals", enum_(&["north", "south", "east", "west"])))),
+            ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way by true north; the longest of equals", enum_(&["north", "south", "east", "west"])))),
             ("wall_index", opt(desc("Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)", int_range(0, 63)))),
             ("preset", opt(desc(presets, enum_(names)))),
             ("width", opt(desc("Width in metres instead of the preset's", num()))),
@@ -1906,7 +1906,7 @@ pub const MASS_EDITS: [&str; 14] = [
     "push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face", "wall", "curtain", "slab", "roof", "floors",
     "paint",
 ];
-/// Face sides of `edit_mass` and the `mass:ID@side` pin; north is +y.
+/// Face sides of `edit_mass` and the `mass:ID@side` pin; north is the project's true north.
 pub const MASS_SIDES: [&str; 6] = ["top", "bottom", "north", "south", "east", "west"];
 const CREATE_ROOM_HELP: &str = "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.";
 
@@ -1919,7 +1919,7 @@ fn edit_mass() -> Schema {
         ("why", why()),
         ("mass", desc("mass:ID", str_max(40))),
         ("action", desc("Which history step", enum_(&MASS_EDITS))),
-        ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z]", arr_max(face(), 64)))),
+        ("faces", opt(desc("Face tags, sides (true north) or points [x, y, z]", arr_max(face(), 64)))),
         ("distance", opt(desc("Metres; curtain: step", num()))),
         ("angle", opt(desc("draft or roof: degrees", num()))),
         ("material", opt(desc("paint: material name", str_max(80)))),

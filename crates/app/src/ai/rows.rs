@@ -8,6 +8,9 @@ use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
 use crate::scene_ids::EXT_SOLID;
 use crate::query::{self, Row};
+use ddc_geom::arc::ArcAxis;
+use ddc_geom::{v2, Tol};
+use ddc_model::true_north::{side_of, survey_dir};
 use ddc_model::Model;
 use rusqlite::types::Value as Sql;
 use std::cell::RefCell;
@@ -550,15 +553,52 @@ pub const ROOM: &str = "room";
 /// How far from a room's outline a wall or opening still counts as the room's own.
 const ROOM_REACH: f64 = 0.3;
 
-fn compass(n: (f64, f64)) -> &'static str {
-    if n.0.abs() > n.1.abs() {
-        if n.0 > 0.0 { "east" } else { "west" }
-    } else if n.1 > 0.0 {
-        "north"
-    } else {
-        "south"
+/// Which way the outer face of a wall looks, in plan axes: the chord's normal for a straight
+/// wall, the normal at each point of the arc for a curved one.
+struct Facing {
+    chord: (f64, f64),
+    arc: Option<(ArcAxis, f64)>,
+}
+
+impl Facing {
+    fn new(chord: (f64, f64), arc: Option<ArcAxis>) -> Self {
+        let arc = arc.map(|ax| {
+            let ch = ax.b - ax.a;
+            (ax, if -ch.y * chord.0 + ch.x * chord.1 >= 0.0 { 1.0 } else { -1.0 })
+        });
+        Facing { chord, arc }
+    }
+
+    /// Outward normal at distance `s` along the axis.
+    fn at(&self, s: f64) -> (f64, f64) {
+        match &self.arc {
+            Some((ax, k)) => {
+                let t = ax.tangent_at(s.clamp(0.0, ax.length()));
+                (-k * t.y, k * t.x)
+            }
+            None => self.chord,
+        }
+    }
+
+    /// The compass sides it looks to by the site's true north, the one most of its length does first.
+    fn sides(&self, north: f64) -> Vec<&'static str> {
+        let Some((ax, _)) = &self.arc else { return vec![side_of(survey_dir(north, self.chord))] };
+        let n = ((ax.sweep.abs().to_degrees() / ARC_STEP_DEG).ceil() as usize).clamp(1, 72);
+        let mut share: Vec<(&'static str, usize)> = vec![];
+        for k in 0..n {
+            let side = side_of(survey_dir(north, self.at(ax.length() * (k as f64 + 0.5) / n as f64)));
+            match share.iter_mut().find(|x| x.0 == side) {
+                Some(x) => x.1 += 1,
+                None => share.push((side, 1)),
+            }
+        }
+        share.sort_by_key(|x| std::cmp::Reverse(x.1));
+        share.into_iter().map(|x| x.0).collect()
     }
 }
+
+/// An arc wall is told apart into segments of this turn when it is given its facades, degrees.
+const ARC_STEP_DEG: f64 = 10.0;
 
 fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
     rings.iter().any(|ring| {
@@ -577,26 +617,34 @@ fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
 /// or that a wall or opening stands on the outline of).
 fn place(ed: &Editor, out: &mut [Row]) {
     let m = &ed.model;
-    // survey north in plan axes: the site's true-north rotation turns the plan against it
-    let north: f64 = sql_rows(m, "SELECT north_deg FROM site_info WHERE id=1", |r| r.get::<_, f64>(0)).first().copied().unwrap_or(0.0);
-    let (sn, cs) = north.to_radians().sin_cos();
-    let mut face: HashMap<i64, &'static str> = HashMap::new();
+    // the site's true-north angle turns the plan against survey axes
+    let north = m.true_north_deg();
+    let mut arcs: HashMap<i64, ArcAxis> = sql_rows(m, "SELECT id, ax, ay, bx, by, bulge FROM wall WHERE bulge <> 0", |r| {
+        Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?]))
+    })
+    .into_iter()
+    .filter_map(|(id, v)| ArcAxis::new(v2(v[0], v[1]), v2(v[2], v[3]), v[4], Tol::default()).ok().map(|ax| (id, ax)))
+    .collect();
+    let mut face: HashMap<i64, Facing> = HashMap::new();
     if let Ok(out_n) = ddc_io::ifc::wall_outward(m) {
         for (id, n) in out_n {
-            face.insert(id, compass((cs * n.0 + sn * n.1, -sn * n.0 + cs * n.1)));
+            face.insert(id, Facing::new(n, arcs.remove(&id)));
         }
     }
-    let hosts: HashMap<i64, i64> =
-        sql_rows(m, "SELECT id, wall FROM opening", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).into_iter().collect();
+    let hosts: HashMap<i64, (i64, f64)> = sql_rows(m, "SELECT id, wall, along + width / 2 FROM opening", |r| {
+        Ok((r.get::<_, i64>(0)?, (r.get::<_, i64>(1)?, r.get::<_, f64>(2)?)))
+    })
+    .into_iter()
+    .collect();
     for r in out.iter_mut() {
-        let side = match r.sel {
-            Sel::Wall(id) => face.get(&id),
-            Sel::Opening(id) => hosts.get(&id).and_then(|w| face.get(w)),
+        let sides = match r.sel {
+            Sel::Wall(id) => face.get(&id).map(|f| f.sides(north)),
+            Sel::Opening(id) => hosts.get(&id).and_then(|h| face.get(&h.0).map(|f| vec![side_of(survey_dir(north, f.at(h.1)))])),
             _ => None,
         };
-        if let Some(&s) = side {
-            r.props.push((FACADE.to_string(), s.to_string()));
-            r.props.push((ORIENTATION.to_string(), s.to_string()));
+        if let Some(sides) = sides {
+            r.props.push((ORIENTATION.to_string(), sides[0].to_string()));
+            r.props.extend(sides.iter().map(|s| (FACADE.to_string(), s.to_string())));
         }
     }
     let Ok(space) = super::qspatial::space_of(ed) else { return };
