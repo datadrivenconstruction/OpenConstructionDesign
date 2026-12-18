@@ -108,7 +108,13 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
                 .max_by(|a, b| a.bottom().total_cmp(&b.bottom()))
                 .copied()
         };
-        let clip = viewport_clip(&p, r).or_else(|| c.clipped_out.then(culled).flatten());
+        // a control its scroll hides paints nothing: the clips painted over its place (the bars
+        // at the screen's foot) are not its own, so it belongs to the viewport above it
+        let clip = if c.clipped_out {
+            culled().or_else(|| viewport_clip(&p, r))
+        } else {
+            viewport_clip(&p, r)
+        };
         // nested clips can meet upside down (a row's clip below the viewport's bottom): the
         // area that scrolls is then the recorded viewport that ends on that bottom
         let clip = clip.map(|k| {
@@ -166,10 +172,8 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             .into_iter()
             .filter(|pt| own.is_none() || ctx.layer_id_at(*pt) == own)
             .collect();
-        dlog(format!("deepest {label:?} r0 {r0:?} clip {clip:?} own {own:?} at {at:?} scrolls {:?} bars {:?}", p.scrolls, p.scroll_bars));
         let Some(first) = at.or_else(|| ancestors.first().copied()) else {
             let cover = ctx.layer_id_at(clip.center());
-            dlog(format!("  no wheel point: cover {cover:?} clip {clip:?} own {own:?}"));
             if cover.is_none() {
                 // nothing is drawn there and no viewport above can bring it in: cut off
                 out.insert(format!("{label:?} {r0:?} cannot be scrolled into view inside {clip:?}"));
@@ -187,12 +191,8 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         let mut targets = vec![first];
         targets.extend(ancestors.iter().copied().filter(|pt| *pt != first));
         'reach: for (n, at) in targets.into_iter().enumerate() {
-            for k in 0..200 {
+            for _ in 0..200 {
                 p = step(&mut app, &ctx, &mut th, screen, wheel(at));
-                if k < 3 || k == 199 {
-                    let cur = p.controls.iter().find(|c| c.id == cid).map(|c| (c.rect, c.clipped_out));
-                    dlog(format!("  target {n} at {at:?} step {k}: control {cur:?} layer_at {:?} ancestors {ancestors:?}", ctx.layer_id_at(at)));
-                }
                 // the first target is the control's own viewport; an ancestor moves that
                 // viewport, so the control is judged by the viewports as they stand now
                 let ok = if n == 0 && ancestors.first() != Some(&first) {
@@ -340,36 +340,6 @@ fn qa_layout_en_1920() {
 #[test]
 fn qa_layout_ru_1920() {
     sweep(Lang::Ru, (1920.0, 1080.0));
-}
-
-static DIAG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-static DIAG_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-fn dlog(msg: String) {
-    if DIAG_ON.load(std::sync::atomic::Ordering::Relaxed) {
-        DIAG.lock().unwrap().push(msg);
-    }
-}
-
-#[test]
-fn diag_scroll_206() {
-    on_big_stack(|| {
-        DIAG_ON.store(true, std::sync::atomic::Ordering::Relaxed);
-        isolate();
-        let cases = [
-            (Lang::En, (1280.0f32, 720.0f32), "view.schedule"),
-            (Lang::En, (1280.0, 720.0), "ui.start"),
-            (Lang::En, (1280.0, 720.0), "mgr.library"),
-        ];
-        let mut res = vec![];
-        for (lang, screen, id) in cases {
-            dlog(format!("=== {id} {lang:?} {screen:?}"));
-            let r = problems(lang, screen, Some(id));
-            res.push(format!("{id}: {r:?}"));
-        }
-        let log = DIAG.lock().unwrap().join("\n");
-        panic!("DIAG206\n{log}\n{}", res.join("\n"));
-    });
 }
 
 /// Runs `f` on a thread with the stack a whole shell frame needs.

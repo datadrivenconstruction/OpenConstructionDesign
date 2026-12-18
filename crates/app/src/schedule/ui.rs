@@ -527,9 +527,11 @@ impl View {
         let (sel_set, local) = (&self.sel_set, &self.local);
         let (ord, lines) = (&self.ord, &self.lines);
 
-        let mut hs = egui::ScrollArea::horizontal()
-            .id_salt("ddc.table.h")
-            .auto_shrink(false);
+        // a window too short for header, filters and a few rows scrolls the whole table: a
+        // sideways area alone would cut what lies below its bottom edge
+        let short = ui.available_height() < rh * 8.0;
+        let area = if short { egui::ScrollArea::both() } else { egui::ScrollArea::horizontal() };
+        let mut hs = area.id_salt("ddc.table.h").auto_shrink(false);
         if let Some(x) = self.scroll_x.take() {
             hs = hs.horizontal_scroll_offset(x);
         }
@@ -632,7 +634,7 @@ impl View {
                 let mut sa = egui::ScrollArea::vertical()
                     .id_salt("ddc.table.rows")
                     .auto_shrink(false)
-                    .max_height((ui.available_height() - foot).max(rh));
+                    .max_height(rows_room(ui.available_height(), foot, rh));
                 if let Some(off) = self.scroll_to.take() {
                     sa = sa.vertical_scroll_offset(off);
                 }
@@ -652,7 +654,7 @@ impl View {
                         egui::ScrollArea::vertical()
                             .id_salt("ddc.table.empty")
                             .auto_shrink([false, true])
-                            .max_height((ui.available_height() - foot).max(rh))
+                            .max_height(rows_room(ui.available_height(), foot, rh))
                             .kit_show(ui, |ui| match act {
                                 EmptyAction::AddField => {
                                     crate::ui_kit::empty_state_action(ui, k, "empty.schedule.action")
@@ -874,6 +876,9 @@ impl View {
             });
         self.hview = (hout.state.offset.x, hout.inner_rect.width());
         crate::ui_kit::mark_hscroll_viewport(ui.ctx(), hout.inner_rect);
+        if short {
+            crate::ui_kit::mark_scroll(ui, &hout);
+        }
         self.visible = vis;
         if let Some(Editing::Text(_, _, _, first)) = self.editing.as_mut() {
             *first = false;
@@ -1131,6 +1136,16 @@ pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
 enum EmptyAction {
     AddField,
     ClearFilter,
+}
+
+/// Height of the rows (or empty-state) area: what the pane has left, or a dozen rows when the
+/// whole table scrolls and there is no limit.
+fn rows_room(avail: f32, foot: f32, rh: f32) -> f32 {
+    if avail.is_finite() {
+        (avail - foot).max(rh)
+    } else {
+        rh * 12.0
+    }
 }
 
 fn empty_action(rows: usize, visible_cols: usize) -> (&'static str, EmptyAction) {
