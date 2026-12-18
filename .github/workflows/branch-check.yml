@@ -55,6 +55,13 @@ jobs:
             perf report -i /tmp/$t.data --no-inline --children --percent-limit 0.7 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/$t.children.txt || true
             perf report -i /tmp/$t.data --no-inline --no-children --percent-limit 0.7 -g caller,0.5,callee --max-stack 6 --stdio 2>/dev/null | cut -c1-200 | head -600 > ../../out/$t.self.txt || true
           done
+      - name: tests
+        if: always()
+        env:
+          RUSTFLAGS: ""
+        run: |
+          cargo test --locked -p ddc-model -p ddc-io --no-fail-fast > out/tests.log 2>&1 || true
+          grep -E "^test .* FAILED|^error|test result" out/tests.log | tail -60
       - uses: actions/upload-artifact@v4
         if: always()
         with:
