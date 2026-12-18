@@ -286,6 +286,17 @@ fn group_ahead(cs: &[(usize, char)], k: usize) -> bool {
 /// has the unit `""`; a unit word that is not a length or an angle is kept as written (lower case).
 /// `None` when no number leads the text, or text trails a known unit.
 pub fn quantity(s: &str) -> Option<(f64, String)> {
+    quantity_in(s, true)
+}
+
+/// Longest text read: a length never needs more, and the cap bounds the work.
+const MAX_QUANTITY_CHARS: usize = 200;
+
+/// `inches_after_feet`: a feet unit may be followed by inches; the inches part never is.
+fn quantity_in(s: &str, inches_after_feet: bool) -> Option<(f64, String)> {
+    if s.chars().count() > MAX_QUANTITY_CHARS {
+        return None;
+    }
     // the Arabic thousands separator only groups
     let grouped = s.replace('\u{66C}', "\u{202f}");
     let folded = fold_digits(&grouped);
@@ -305,6 +316,10 @@ pub fn quantity(s: &str) -> Option<(f64, String)> {
     if !num.bytes().any(|b| b.is_ascii_digit()) {
         return None;
     }
+    // a group space after a leading zero (`0 300`) is two numbers, not 300
+    if num.contains(is_group_space) && num.trim_start_matches(['-', '+', '\u{2212}']).starts_with('0') {
+        return None;
+    }
     let v = parse(num, DecimalMark::Comma).ok()?;
     let rest = t[end..].trim();
     if rest.is_empty() {
@@ -317,8 +332,8 @@ pub fn quantity(s: &str) -> Option<(f64, String)> {
     let tail = rest[word.len()..].trim().trim_start_matches('-').trim();
     match unit_canon(&word) {
         Some(u) if tail.is_empty() => Some((v, u.to_string())),
-        Some("ft") => {
-            let (i, iu) = quantity(tail)?;
+        Some("ft") if inches_after_feet => {
+            let (i, iu) = quantity_in(tail, false)?;
             if i < 0.0 || !(iu.is_empty() || iu == "in") {
                 return None;
             }
@@ -533,6 +548,19 @@ mod tests {
         for bad in ["", "two", "m", "2 m long", "2 m 3", "90\u{b0}", "3 m\u{b2}", "1,2,3 m"] {
             assert_eq!(length_m(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn hostile_and_ambiguous_texts_are_refused_without_deep_work() {
+        let deep = "1'".repeat(5000);
+        assert_eq!(quantity(&deep), None);
+        assert_eq!(quantity(&format!("5{}", "'6".repeat(5000))), None);
+        assert_eq!(length_m("5'6'7\""), None);
+        assert_eq!(length_m("0 300"), None);
+        assert_eq!(length_m("0 300 mm"), None);
+        assert_eq!(length_m("-0 300"), None);
+        assert!(near(length_m("0,300"), 0.3));
+        assert!(near(length_m("1 300"), 1300.0));
     }
 
     #[test]
