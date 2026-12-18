@@ -685,28 +685,40 @@ pub(crate) fn plan_prims(db: &Connection, level: i64, cut: f64) -> Result<Vec<Vi
     Ok(out)
 }
 
-/// Section/elevation: (primitives, points for the extent). `o`, `u` is the view line, `far` is the depth.
-pub(crate) fn section_prims(
-    db: &Connection,
-    o: V2,
-    u: V2,
-    far: Option<f64>,
-    is_cut: bool,
-) -> Result<(Vec<ViewPrim>, Vec<V2>), Error> {
-    let (mut out, mut pts) = (vec![], vec![]);
+/// The bodies of the solids a section or an elevation shows, with their material.
+pub(crate) fn view_meshes(db: &Connection) -> Result<Vec<(i64, String, Mesh)>, Error> {
+    let mut out = vec![];
     for id in ids(db, None)? {
         let Ok(s) = read(db, id) else { continue };
         if s.void {
             continue;
         }
         let Ok(m) = mesh_of(db, &s) else { continue };
+        out.push((id, s.material, m));
+    }
+    Ok(out)
+}
+
+/// Section/elevation: (primitives, points for the extent). `o`, `u` is the view line, `far` is the
+/// depth, `occ` the faces of every body of the view, which hide the edges behind them.
+pub(crate) fn section_prims(
+    solids: &[(i64, String, Mesh)],
+    occ: &ddc_geom::section::Occluders,
+    o: V2,
+    u: V2,
+    far: Option<f64>,
+    is_cut: bool,
+) -> (Vec<ViewPrim>, Vec<V2>) {
+    let (mut out, mut pts) = (vec![], vec![]);
+    for (id, material, m) in solids {
+        let id = *id;
         let n = v2(-u.y, u.x);
         let (lo, hi) = m.positions.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| {
             let d = (v2(p.x, p.y) - o).dot(n);
             (l.min(d), h.max(d))
         });
         let cuts = match crate::sections::cut_depth(lo, hi).filter(|_| is_cut) {
-            Some(d) => gsolid::section_cut(&m, o + n * d, u),
+            Some(d) => gsolid::section_cut(m, o + n * d, u),
             None => vec![],
         };
         let class = if !is_cut || !cuts.is_empty() {
@@ -719,7 +731,7 @@ pub(crate) fn section_prims(
             out.push(ViewPrim::SectionCut {
                 table: "solid",
                 element: id,
-                material: s.material.clone(),
+                material: material.clone(),
                 rings: outer.iter().map(|p| (p.x, p.y)).collect(),
                 holes: holes
                     .iter()
@@ -727,19 +739,21 @@ pub(crate) fn section_prims(
                     .collect(),
             });
         }
-        for (a, b) in gsolid::section_lines(&m, o, u, far) {
-            pts.push(a);
-            pts.push(b);
-            out.push(ViewPrim::Edge {
-                table: "solid",
-                element: id,
-                class,
-                a: (a.x, a.y),
-                b: (b.x, b.y),
-            });
+        for (p, q, dp, dq) in gsolid::section_lines_deep(m, o, u, far) {
+            for (a, b) in occ.visible(p, q, dp, dq) {
+                pts.push(a);
+                pts.push(b);
+                out.push(ViewPrim::Edge {
+                    table: "solid",
+                    element: id,
+                    class,
+                    a: (a.x, a.y),
+                    b: (b.x, b.y),
+                });
+            }
         }
     }
-    Ok((out, pts))
+    (out, pts)
 }
 
 // ---------- API ----------
