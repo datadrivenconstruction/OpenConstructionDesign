@@ -14,6 +14,8 @@
  "ai_limits.preview_elements_desc": "Erhöhen, um mehr vom Plan in der Vorschau zu sehen. Die Vorschau wird jedes Bild neu gezeichnet, ein hoher Wert kann den Editor bremsen; der Rest bleibt auf der Karte aufgelistet.",
  "ai_limits.critic_cycles": "Prüfzyklen pro Antwort",
  "ai_limits.critic_cycles_desc": "Erhöhen, damit die KI ihre Antwort öfter prüft und korrigiert. Jeder Zyklus ist ein weiterer Modellschritt, das kostet mehr und dauert länger.",
+ "ai_limits.self_check_rounds": "Visuelle Selbstprüfungen pro Antwort",
+ "ai_limits.self_check_rounds_desc": "Erhöhen, damit die KI Bilder des Gebauten öfter ansieht und Abweichungen korrigiert. Jede Runde sendet Bilder und ist ein weiterer Modellschritt, das kostet mehr und dauert länger. 0 schaltet die Prüfung aus.",
  "ai_limits.variants": "Varianten pro Anfrage",
  "ai_limits.variants_desc": "Erhöhen, um mehr Alternativen zum Vergleichen zu erhalten. Jede Variante ist ein voller Generatorlauf, Kosten und Zeit wachsen mit.",
  "ai_limits.http_read_timeout": "Wartezeit Cloud-Modell",

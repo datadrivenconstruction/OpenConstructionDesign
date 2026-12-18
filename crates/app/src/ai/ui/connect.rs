@@ -512,6 +512,8 @@ pub fn add_spent(m: &Model, delta: f64) {
 /// `limits_of` for a turn about to start: the money cap also holds what the project has left.
 pub(crate) fn turn_limits(m: &Model) -> Limits {
     let mut l = limits_of(m);
+    // the person's setting; runs without a window keep `Limits::reach`, which has no round
+    l.self_checks = ddc_ai::limits::SELF_CHECK_ROUNDS.get().min(u64::from(u8::MAX)) as u8;
     if let Some(cap) = project_cap_of(m) {
         let left = (cap - spent_of(m)).max(0.0);
         l.max_cost = Some(l.max_cost.map_or(left, |c| c.min(left)));

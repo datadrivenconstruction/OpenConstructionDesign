@@ -142,5 +142,6 @@
  "ai.tool.verify_values": "Проверяю значения",
  "ai.tool.add_railing": "Добавляю ограждение",
  "ai.tool.add_ramp": "Добавляю пандус",
- "ai.tool.edit_phases": "Правлю стадии"
+ "ai.tool.edit_phases": "Правлю стадии",
+ "ai.tool.self_check": "Проверяю изображения результата"
 }
