@@ -101,6 +101,15 @@ fn def(db: &Connection, s: &RampSpec) -> Result<RampDef, Error> {
     })
 }
 
+impl Model {
+    /// Eases the slope of `s` so the ramp ends at its path's last point instead of short of it.
+    pub fn fit_ramp(&self, s: &mut RampSpec) -> Result<(), Error> {
+        let d = def(&self.db, s)?.fitted();
+        (s.slope, s.max_run) = (d.slope, d.max_run);
+        Ok(())
+    }
+}
+
 fn layout(db: &Connection, s: &RampSpec) -> Result<Ramp, Error> {
     def(db, s)?
         .layout()
