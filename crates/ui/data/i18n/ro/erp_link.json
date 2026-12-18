@@ -3,6 +3,7 @@
  "erp.busy": "Lucru cu ERP",
  "erp.connected": "Conectat la proiectul ERP «{name}»",
  "erp.published": "Revizia {n} a fost trimisă în ERP",
+ "erp.published_late": "Anularea a venit prea târziu: revizia {n} a fost deja acceptată de ERP",
  "erp.revision": "Ultima revizie: {n} · {status}",
  "erp.revision.none": "Încă nu există revizii în ERP",
  "erp.status.shared": "așteaptă acceptarea",

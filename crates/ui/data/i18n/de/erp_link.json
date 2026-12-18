@@ -3,6 +3,7 @@
  "erp.busy": "Arbeit mit dem ERP",
  "erp.connected": "Mit dem ERP-Projekt «{name}» verbunden",
  "erp.published": "Revision {n} an das ERP gesendet",
+ "erp.published_late": "Abbruch zu spät: Revision {n} wurde vom ERP bereits angenommen",
  "erp.revision": "Letzte Revision: {n} · {status}",
  "erp.revision.none": "Im ERP gibt es noch keine Revisionen",
  "erp.status.shared": "wartet auf Annahme",

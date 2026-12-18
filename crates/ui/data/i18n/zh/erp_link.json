@@ -3,6 +3,7 @@
  "erp.busy": "正在与 ERP 协作",
  "erp.connected": "已连接到 ERP 项目「{name}」",
  "erp.published": "已将修订 {n} 发送到 ERP",
+ "erp.published_late": "取消太晚：修订 {n} 已被 ERP 接受",
  "erp.revision": "最新修订：{n} · {status}",
  "erp.revision.none": "ERP 中暂无修订",
  "erp.status.shared": "等待接受",

@@ -3,6 +3,7 @@
  "erp.busy": "Работа с ERP",
  "erp.connected": "Свързано с проект ERP «{name}»",
  "erp.published": "Ревизия {n} е изпратена в ERP",
+ "erp.published_late": "Отказът дойде късно: ревизия {n} вече е приета от ERP",
  "erp.revision": "Последна ревизия: {n} · {status}",
  "erp.revision.none": "В ERP още няма ревизии",
  "erp.status.shared": "очаква приемане",

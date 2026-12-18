@@ -3,6 +3,7 @@
  "erp.busy": "Rad s ERP-om",
  "erp.connected": "Povezano s ERP projektom «{name}»",
  "erp.published": "Revizija {n} poslana u ERP",
+ "erp.published_late": "Otkazivanje je stiglo prekasno: ERP je već prihvatio reviziju {n}",
  "erp.revision": "Najnovija revizija: {n} · {status}",
  "erp.revision.none": "U ERP-u još nema revizija",
  "erp.status.shared": "čeka prihvaćanje",

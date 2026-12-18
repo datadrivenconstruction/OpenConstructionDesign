@@ -3,6 +3,7 @@
  "erp.busy": "ERP-тэй ажиллаж байна",
  "erp.connected": "ERP-ийн «{name}» төсөлтэй холбогдлоо",
  "erp.published": "{n} дахь ревизийг ERP-д илгээлээ",
+ "erp.published_late": "Цуцлах хэтэрхий оройтлоо: {n} засварыг ERP аль хэдийн хүлээн авсан",
  "erp.revision": "Сүүлийн ревизи: {n} · {status}",
  "erp.revision.none": "ERP-д одоохондоо ревизи алга",
  "erp.status.shared": "хүлээн авахыг хүлээж байна",

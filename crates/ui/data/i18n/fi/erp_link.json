@@ -3,6 +3,7 @@
  "erp.busy": "Työskentely ERP:n kanssa",
  "erp.connected": "Yhdistetty ERP-projektiin «{name}»",
  "erp.published": "Revisio {n} lähetetty ERP:hen",
+ "erp.published_late": "Peruutus tuli liian myöhään: ERP oli jo hyväksynyt revision {n}",
  "erp.revision": "Viimeisin revisio: {n} · {status}",
  "erp.revision.none": "ERP:ssä ei ole vielä revisioita",
  "erp.status.shared": "odottaa hyväksyntää",

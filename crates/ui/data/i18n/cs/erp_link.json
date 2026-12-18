@@ -3,6 +3,7 @@
  "erp.busy": "Práce s ERP",
  "erp.connected": "Připojeno k projektu ERP «{name}»",
  "erp.published": "Revize {n} odeslána do ERP",
+ "erp.published_late": "Zrušení přišlo pozdě: revizi {n} už ERP přijal",
  "erp.revision": "Poslední revize: {n} · {status}",
  "erp.revision.none": "V ERP zatím nejsou žádné revize",
  "erp.status.shared": "čeká na přijetí",

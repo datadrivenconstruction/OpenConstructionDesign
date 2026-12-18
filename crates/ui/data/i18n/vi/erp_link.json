@@ -3,6 +3,7 @@
  "erp.busy": "Đang làm việc với ERP",
  "erp.connected": "Đã kết nối với dự án ERP «{name}»",
  "erp.published": "Đã gửi bản sửa đổi {n} lên ERP",
+ "erp.published_late": "Hủy quá muộn: bản sửa đổi {n} đã được ERP chấp nhận",
  "erp.revision": "Bản sửa đổi mới nhất: {n} · {status}",
  "erp.revision.none": "Chưa có bản sửa đổi nào trong ERP",
  "erp.status.shared": "đang chờ chấp nhận",

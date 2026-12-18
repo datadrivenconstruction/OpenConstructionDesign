@@ -3,6 +3,7 @@
  "erp.busy": "Bekerja dengan ERP",
  "erp.connected": "Terhubung ke proyek ERP «{name}»",
  "erp.published": "Revisi {n} dikirim ke ERP",
+ "erp.published_late": "Pembatalan terlambat: revisi {n} sudah diterima oleh ERP",
  "erp.revision": "Revisi terbaru: {n} · {status}",
  "erp.revision.none": "Belum ada revisi di ERP",
  "erp.status.shared": "menunggu persetujuan",
