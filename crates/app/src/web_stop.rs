@@ -4,14 +4,23 @@
 
 use std::cell::Cell;
 
+use ddc_ui::i18n::Lang;
 use wasm_bindgen::{closure::Closure, JsCast, JsValue};
+
+use crate::web_stop_text::text;
 
 /// Element id of the notice (browser tests look for it).
 pub const NOTICE: &str = "ddc-editor-stopped";
 
 thread_local! {
+    static DRAWN: Cell<bool> = const { Cell::new(false) };
     static SHOWN: Cell<bool> = const { Cell::new(false) };
     static HOST_KEEPS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The editor has shown a frame: its language is the chosen one, before that it is the browser's.
+pub fn drawn() {
+    DRAWN.with(|d| d.set(true));
 }
 
 /// The host page listens to changes and stores the draft itself.
@@ -29,6 +38,11 @@ pub fn notice() {
 fn show() -> Result<(), JsValue> {
     let win = web_sys::window().ok_or(JsValue::NULL)?;
     let doc = win.document().ok_or(JsValue::NULL)?;
+    let lang = if DRAWN.with(Cell::get) {
+        ddc_ui::i18n::current()
+    } else {
+        Lang::from_code(&win.navigator().language().unwrap_or_default())
+    };
     let el = |tag: &str, css: &str, text: &str| -> Result<web_sys::Element, JsValue> {
         let e = doc.create_element(tag)?;
         e.set_attribute("style", css)?;
@@ -38,18 +52,16 @@ fn show() -> Result<(), JsValue> {
     let back = el("div", "position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;background:rgba(0,0,0,.45)", "")?;
     back.set_id(NOTICE);
     back.set_attribute("role", "alertdialog")?;
-    back.set_attribute("aria-label", "The editor stopped")?;
+    back.set_attribute("aria-label", &text(lang, "title"))?;
+    back.set_attribute("lang", lang.code())?;
+    back.set_attribute("dir", if lang.is_rtl() { "rtl" } else { "ltr" })?;
     let card = el("div", "max-width:420px;margin:16px;padding:20px 24px;background:#fff;color:#222;border:1px solid #555;font:15px/1.45 system-ui,sans-serif", "")?;
-    let say = if HOST_KEEPS.with(Cell::get) {
-        "An internal error stopped the editor. Reload the page to go on; if edits were not saved yet, their last copy is offered after the reload."
-    } else {
-        "An internal error stopped the editor. Reload the page to start it again. Edits made since your last export are lost: this page does not store the project."
-    };
-    let head = el("div", "font-weight:600;font-size:17px;margin-bottom:6px", "The editor stopped")?;
-    let body = el("div", "", say)?;
+    let say = text(lang, if HOST_KEEPS.with(Cell::get) { "kept" } else { "lost" });
+    let head = el("div", "font-weight:600;font-size:17px;margin-bottom:6px", &text(lang, "title"))?;
+    let body = el("div", "", &say)?;
     card.append_child(&head)?;
     card.append_child(&body)?;
-    let go = el("button", "margin-top:14px;padding:8px 18px;min-height:36px;font:inherit;cursor:pointer", "Reload")?;
+    let go = el("button", "margin-top:14px;padding:8px 18px;min-height:36px;font:inherit;cursor:pointer", &text(lang, "reload"))?;
     go.set_attribute("type", "button")?;
     let reload = Closure::<dyn FnMut()>::new(|| {
         if let Some(w) = web_sys::window() {

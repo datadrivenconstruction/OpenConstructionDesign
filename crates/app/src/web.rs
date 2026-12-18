@@ -128,6 +128,7 @@ impl eframe::App for WebApp {
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.app.ui(ctx, frame.wgpu_render_state());
+        crate::web_stop::drawn();
         let rev = self.app.ed.revision;
         let mut h = self.host.borrow_mut();
         if h.first_frame_ms.is_none() {

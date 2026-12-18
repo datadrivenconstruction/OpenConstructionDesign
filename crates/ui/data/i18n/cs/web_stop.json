@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Editor se zastavil",
+ "web_stop.kept": "Vnitřní chyba zastavila editor. Pokračujte opětovným načtením stránky; pokud změny ještě nebyly uloženy, nabídne se poté jejich poslední kopie.",
+ "web_stop.lost": "Vnitřní chyba zastavila editor. Spusťte jej znovu načtením stránky. Změny od posledního exportu jsou ztraceny.",
+ "web_stop.reload": "Načíst znovu"
+}

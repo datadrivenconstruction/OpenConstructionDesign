@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Uređivač se zaustavio",
+ "web_stop.kept": "Interna pogreška zaustavila je uređivač. Ponovno učitajte stranicu za nastavak; ako izmjene još nisu bile spremljene, nakon toga nudi se njihova zadnja kopija.",
+ "web_stop.lost": "Interna pogreška zaustavila je uređivač. Ponovno učitajte stranicu da ga pokrenete. Izmjene nakon zadnjeg izvoza su izgubljene.",
+ "web_stop.reload": "Ponovno učitaj"
+}
