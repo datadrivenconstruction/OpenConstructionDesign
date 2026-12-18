@@ -14,7 +14,7 @@ use super::LengthUnits;
 use crate::dxf;
 use crate::pdf::import::PdfFile;
 
-fn catalog(lang: &str) -> BTreeMap<String, String> {
+pub(super) fn catalog(lang: &str) -> BTreeMap<String, String> {
     macro_rules! bundle {
         ($l:literal) => {
             [
@@ -41,7 +41,7 @@ fn catalog(lang: &str) -> BTreeMap<String, String> {
     out
 }
 
-fn schedule(key: &str, n: usize) -> Table {
+pub(super) fn schedule(key: &str, n: usize) -> Table {
     Table {
         title: key.to_string(),
         header: vec!["Mark".into(), "Name".into(), "Size".into(), "Count".into()],
@@ -106,7 +106,7 @@ fn run(lang: &str, floors: usize, opt: &DsetOptions) -> Run {
     }
 }
 
-fn ctx_for<'a>(
+pub(super) fn ctx_for<'a>(
     text: &'a dyn Fn(&str) -> String,
     sched: &'a dyn Fn(&str) -> Option<Table>,
 ) -> Ctx<'a> {
@@ -233,7 +233,7 @@ fn three_storey_set_is_complete_and_clean() {
 }
 
 /// Texts of one layer on a composed sheet.
-fn layer_texts(c: &super::set::Composed, layer: usize) -> Vec<String> {
+pub(super) fn layer_texts(c: &super::set::Composed, layer: usize) -> Vec<String> {
     c.drawing
         .marks
         .iter()
@@ -424,7 +424,7 @@ fn options_pick_sheets_paper_and_iso() {
 }
 
 /// Mark prefixes of the test sets.
-fn pfx() -> ddc_model::MarkPrefix {
+pub(super) fn pfx() -> ddc_model::MarkPrefix {
     ddc_model::MarkPrefix {
         door: "D".into(),
         window: "W".into(),

@@ -26,6 +26,8 @@ mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
 #[cfg(test)]
+mod dset_permit_tests;
+#[cfg(test)]
 mod dset_tests;
 mod output;
 mod pens;
