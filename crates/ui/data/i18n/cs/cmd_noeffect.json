@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projekt zatím nemá žádné podlaží. Nejprve přidejte podlaží.",
+ "cmd_noeffect.select": "{name}: nic není vybráno. Nejprve vyberte prvky a příkaz spusťte znovu.",
+ "cmd_noeffect.type": "{name} nefunguje s výběrem ({what}). Vyberte vhodné prvky.",
+ "cmd_noeffect.none": "{name} nic nezměnil. Zkontrolujte výběr a aktivní podlaží."
+}

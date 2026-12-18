@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: il progetto non ha ancora un livello. Aggiungi prima un livello.",
+ "cmd_noeffect.select": "{name}: nessun elemento selezionato. Seleziona prima degli elementi, poi riesegui il comando.",
+ "cmd_noeffect.type": "{name} non funziona con la selezione ({what}). Seleziona elementi adatti.",
+ "cmd_noeffect.none": "{name} non ha modificato nulla. Controlla la selezione e il livello attivo."
+}

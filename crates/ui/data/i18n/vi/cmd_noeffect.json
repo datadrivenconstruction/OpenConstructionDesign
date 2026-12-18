@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: dự án chưa có tầng nào. Hãy thêm một tầng trước.",
+ "cmd_noeffect.select": "{name}: chưa chọn gì. Hãy chọn các phần tử trước rồi chạy lại lệnh.",
+ "cmd_noeffect.type": "{name} không áp dụng cho phần đã chọn ({what}). Hãy chọn các phần tử phù hợp.",
+ "cmd_noeffect.none": "{name} không thay đổi gì. Hãy kiểm tra vùng chọn và tầng đang dùng."
+}

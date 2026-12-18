@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: proiectul nu are încă niciun nivel. Adăugați mai întâi un nivel.",
+ "cmd_noeffect.select": "{name}: nu este selectat nimic. Selectați mai întâi elemente, apoi rulați din nou comanda.",
+ "cmd_noeffect.type": "{name} nu funcționează cu selecția ({what}). Selectați elemente potrivite.",
+ "cmd_noeffect.none": "{name} nu a modificat nimic. Verificați selecția și nivelul activ."
+}

@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projektet har endnu intet niveau. Tilføj først et niveau.",
+ "cmd_noeffect.select": "{name}: intet er valgt. Vælg først elementer, og kør kommandoen igen.",
+ "cmd_noeffect.type": "{name} virker ikke med det valgte ({what}). Vælg egnede elementer.",
+ "cmd_noeffect.none": "{name} ændrede intet. Kontroller valget og det aktive niveau."
+}

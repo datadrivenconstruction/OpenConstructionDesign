@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: wala pang antas ang proyekto. Magdagdag muna ng antas.",
+ "cmd_noeffect.select": "{name}: walang napili. Pumili muna ng mga elemento, saka patakbuhin muli ang command.",
+ "cmd_noeffect.type": "{name} ay hindi gumagana sa napili ({what}). Pumili ng angkop na mga elemento.",
+ "cmd_noeffect.none": "{name} ay walang binago. Suriin ang pagpili at ang aktibong antas."
+}

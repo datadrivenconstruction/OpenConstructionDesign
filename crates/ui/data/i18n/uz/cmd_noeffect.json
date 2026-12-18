@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: loyihada hali daraja yo‘q. Avval daraja qo‘shing.",
+ "cmd_noeffect.select": "{name}: hech narsa tanlanmagan. Avval elementlarni tanlang, so‘ng buyruqni qayta ishga tushiring.",
+ "cmd_noeffect.type": "{name} tanlangan ({what}) bilan ishlamaydi. Mos elementlarni tanlang.",
+ "cmd_noeffect.none": "{name} hech narsani o‘zgartirmadi. Tanlov va faol darajani tekshiring."
+}

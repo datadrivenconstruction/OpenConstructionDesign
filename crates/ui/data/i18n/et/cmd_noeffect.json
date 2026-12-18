@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projektil pole veel korrust. Lisage kõigepealt korrus.",
+ "cmd_noeffect.select": "{name}: midagi pole valitud. Valige kõigepealt elemendid ja käivitage käsk uuesti.",
+ "cmd_noeffect.type": "{name} ei tööta valikuga ({what}). Valige sobivad elemendid.",
+ "cmd_noeffect.none": "{name} ei muutnud midagi. Kontrollige valikut ja aktiivset korrust."
+}

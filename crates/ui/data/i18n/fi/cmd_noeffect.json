@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projektissa ei ole vielä tasoa. Lisää ensin taso.",
+ "cmd_noeffect.select": "{name}: mitään ei ole valittu. Valitse ensin elementtejä ja suorita komento uudelleen.",
+ "cmd_noeffect.type": "{name} ei toimi valinnan ({what}) kanssa. Valitse sopivia elementtejä.",
+ "cmd_noeffect.none": "{name} ei muuttanut mitään. Tarkista valinta ja aktiivinen taso."
+}

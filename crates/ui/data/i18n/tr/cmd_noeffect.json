@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projede henüz kat yok. Önce bir kat ekleyin.",
+ "cmd_noeffect.select": "{name}: hiçbir şey seçili değil. Önce öğeleri seçin, sonra komutu yeniden çalıştırın.",
+ "cmd_noeffect.type": "{name} seçilen ({what}) ile çalışmaz. Uygun öğeleri seçin.",
+ "cmd_noeffect.none": "{name} hiçbir şeyi değiştirmedi. Seçimi ve etkin katı kontrol edin."
+}

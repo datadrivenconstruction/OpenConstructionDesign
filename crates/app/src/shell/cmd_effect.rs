@@ -13,7 +13,7 @@ pub(super) struct Probe {
     seq: u64,
     status: Option<String>,
     toasts: usize,
-    selection: String,
+    selection: u64,
     step: Option<(String, String)>,
     command: Option<&'static str>,
     armed: (bool, bool),
@@ -22,13 +22,21 @@ pub(super) struct Probe {
     dirty: bool,
 }
 
+/// The selection as one number: no string of a 50 000-element selection is built per key press.
+fn selection_hash(sel: &[crate::editor::Sel]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    sel.hash(&mut h);
+    h.finish()
+}
+
 pub(super) fn probe(a: &EditorApp) -> Probe {
     Probe {
         pushes: a.ed.pushes,
         seq: a.ed.status_seq,
         status: a.ed.status.clone(),
         toasts: a.sh.toasts.history.len(),
-        selection: format!("{:?}", a.ed.selection),
+        selection: selection_hash(&a.ed.selection),
         step: a.step_hint(),
         command: a.active_command(),
         armed: (a.ed.tool_armed(), a.ed.opening_mode),
@@ -99,6 +107,15 @@ mod tests {
     fn app() -> crate::shell::EditorApp {
         crate::file_pick::script_picks(vec![]);
         crate::layout_contract::app_in(Lang::En)
+    }
+
+    #[test]
+    fn the_selection_hash_follows_the_selection_not_its_text() {
+        use super::selection_hash;
+        let w = |id| Sel::Wall(id);
+        assert_eq!(selection_hash(&[w(1), w(2)]), selection_hash(&[w(1), w(2)]));
+        assert_ne!(selection_hash(&[w(1), w(2)]), selection_hash(&[w(2), w(1)]));
+        assert_ne!(selection_hash(&[w(1)]), selection_hash(&[]));
     }
 
     fn room(a: &mut crate::shell::EditorApp) -> i64 {
@@ -183,5 +200,22 @@ mod tests {
         crate::file_pick::clear_script();
         assert!(runs >= 20, "only {runs} watched commands ran");
         assert!(silent.is_empty(), "{} silent commands:\n{}", silent.len(), silent.join("\n"));
+    }
+
+    /// Every locale tells the four reasons in its own words, with the same placeholders.
+    #[test]
+    fn all_45_locales_have_the_no_effect_texts() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/data/i18n");
+        let mut langs = 0;
+        for e in std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.path().is_dir()) {
+            langs += 1;
+            let p = e.path().join("cmd_noeffect.json");
+            let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap_or_else(|_| panic!("{} missing", p.display()))).unwrap();
+            for (key, holes) in [("level", &["{name}"][..]), ("select", &["{name}"]), ("type", &["{name}", "{what}"]), ("none", &["{name}"])] {
+                let t = v[format!("cmd_noeffect.{key}")].as_str().unwrap_or_else(|| panic!("{}: {key}", p.display()));
+                assert!(holes.iter().all(|h| t.contains(h)), "{}: {key} lacks a placeholder: {t}", p.display());
+            }
+        }
+        assert_eq!(langs, 45);
     }
 }

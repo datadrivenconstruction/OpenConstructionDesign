@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projekt nie ma jeszcze poziomu. Najpierw dodaj poziom.",
+ "cmd_noeffect.select": "{name}: nic nie jest zaznaczone. Najpierw zaznacz elementy, a potem uruchom polecenie ponownie.",
+ "cmd_noeffect.type": "{name} nie działa z zaznaczeniem ({what}). Zaznacz odpowiednie elementy.",
+ "cmd_noeffect.none": "{name} niczego nie zmieniło. Sprawdź zaznaczenie i aktywny poziom."
+}

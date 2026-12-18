@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: het project heeft nog geen niveau. Voeg eerst een niveau toe.",
+ "cmd_noeffect.select": "{name}: er is niets geselecteerd. Selecteer eerst elementen en voer de opdracht opnieuw uit.",
+ "cmd_noeffect.type": "{name} werkt niet met de selectie ({what}). Selecteer passende elementen.",
+ "cmd_noeffect.none": "{name} heeft niets gewijzigd. Controleer de selectie en het actieve niveau."
+}

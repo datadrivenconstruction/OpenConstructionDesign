@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projekt još nema nijednu razinu. Najprije dodajte razinu.",
+ "cmd_noeffect.select": "{name}: ništa nije odabrano. Najprije odaberite elemente, a zatim ponovno pokrenite naredbu.",
+ "cmd_noeffect.type": "{name} ne radi s odabranim ({what}). Odaberite prikladne elemente.",
+ "cmd_noeffect.none": "{name} ništa nije promijenila. Provjerite odabir i aktivnu razinu."
+}
