@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! What the country of the project asks of a drawing set: the coarsest scale of its views and
-//! the north arrow of its plans. No country, nothing asked.
+//! What the country of the project asks of a drawing set: the coarsest scale of its views (no
+//! country, nothing asked); and the north arrow, which stands on every plan.
 
-use ddc_model::country_profile::Val;
 use ddc_model::Model;
 
 use super::set::Ctx;
@@ -74,16 +73,8 @@ pub struct North {
 }
 
 impl North {
-    /// The arrow of the floor plans when the project's country asks for one.
+    /// The arrow of the floor plans: no reader should have to guess how a plan lies.
     pub(super) fn of(m: &Model, standard: &str, ctx: &Ctx) -> Result<Option<North>, SheetError> {
-        let f = m.country_field("north.on").map_err(me)?;
-        let asked = match f.plain().map(|v| &v.value) {
-            Some(Val::List(l)) => l.iter().any(|s| s == "floor_plan"),
-            _ => false,
-        };
-        if !asked {
-            return Ok(None);
-        }
         Ok(Some(North {
             deg: m.site().map_err(me)?.north_deg,
             letter: super::anno_fmt(standard, Some(ctx.text)).north,

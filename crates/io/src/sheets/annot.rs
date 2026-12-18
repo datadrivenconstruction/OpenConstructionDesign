@@ -182,11 +182,27 @@ fn along(s: String, mid: [f64; 2], u: [f64; 2], n: [f64; 2], h: f64, gap: f64) -
 /// An internal dimension waiting for its text to find a free place: the line is drawn only
 /// when it does.
 pub(super) struct InnerDim {
-    da: [f64; 2],
-    db: [f64; 2],
+    pa: [f64; 2],
+    pb: [f64; 2],
     u: [f64; 2],
     n: [f64; 2],
-    text: Pending,
+    /// Side of the line its figure stands on: above it, or left of an upright one.
+    up: [f64; 2],
+    s: String,
+    /// The line runs where it was measured (a radius) and is not moved aside.
+    fixed: bool,
+}
+
+/// How far an internal dimension steps aside to make room for its figure, mm.
+const ASIDE: [f64; 4] = [0.0, 2.5, 5.0, 8.0];
+/// A dimension line ends on a wall when it is this close to it, mm.
+const ON_WALL: f64 = 0.35;
+
+fn near_seg(p: [f64; 2], s: &super::declutter::Seg) -> bool {
+    let d = [s.1[0] - s.0[0], s.1[1] - s.0[1]];
+    let l = d[0] * d[0] + d[1] * d[1];
+    let t = if l < 1e-12 { 0.0 } else { (((p[0] - s.0[0]) * d[0] + (p[1] - s.0[1]) * d[1]) / l).clamp(0.0, 1.0) };
+    (p[0] - s.0[0] - t * d[0]).hypot(p[1] - s.0[1] - t * d[1]) <= ON_WALL
 }
 
 impl Ctx<'_> {
@@ -204,25 +220,49 @@ impl Ctx<'_> {
         if len < num(self.dim, "inner_min") {
             return None;
         }
-        let off = num(self.dim, "inner_gap");
-        let sh = |p: [f64; 2]| [p[0] + n[0] * off, p[1] + n[1] * off];
-        let (da, db) = (sh(pa), sh(pb));
-        let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
-        let text = along(
-            format!("{}{}", if radius { "R" } else { "" }, format_length(value, self.units)),
-            mid,
+        let rot = readable(u).to_radians();
+        Some(InnerDim {
+            pa,
+            pb,
             u,
             n,
-            self.wt.dim_text,
-            num(self.dim, "text_gap"),
-        );
-        Some(InnerDim { da, db, u, n, text })
+            up: [-rot.sin(), rot.cos()],
+            s: format!("{}{}", if radius { "R" } else { "" }, format_length(value, self.units)),
+            fixed: radius,
+        })
     }
 
-    /// Draws the internal dimensions whose text has a place clear of every text already on
-    /// the view and of the texts of the dimensions drawn before it; the rest are left out.
-    /// Returns how many were drawn.
-    pub fn flush_inner(&self, pen: &mut Pen, items: Vec<InnerDim>) -> usize {
+    /// The lines an internal dimension may be drawn on, nearest first, each with the shifts its
+    /// figure may take along it. The figure never stands between the line and the wall without
+    /// room for it; a line moved aside still ends on the walls it ended on.
+    fn inner_lines(&self, it: &InnerDim, walls: &[super::declutter::Seg]) -> Vec<([f64; 2], [f64; 2], Vec<f64>)> {
+        let (gap, th, tg) = (num(self.dim, "inner_gap"), self.wt.dim_text, num(self.dim, "text_gap"));
+        let toward = it.up[0] * it.n[0] + it.up[1] * it.n[1] < 0.0;
+        let first = if toward && !it.fixed { gap.max(tg + 0.8 * th + 0.6) } else { gap };
+        let at = |p: [f64; 2], o: f64| [p[0] + it.n[0] * o, p[1] + it.n[1] * o];
+        let on = |p: [f64; 2]| walls.iter().any(|s| near_seg(p, s));
+        let ends = (on(at(it.pa, first)), on(at(it.pb, first)));
+        let len = (it.pb[0] - it.pa[0]).hypot(it.pb[1] - it.pa[1]);
+        let w = text_width(&it.s, th);
+        let k = w + 1.0;
+        let slides = if len > 2.0 * k {
+            vec![0.0, len / 6.0, -len / 6.0, len / 3.0, -len / 3.0]
+        } else {
+            vec![0.0, k, -k, 2.0 * k, -2.0 * k]
+        };
+        ASIDE
+            .iter()
+            .take(if it.fixed { 1 } else { ASIDE.len() })
+            .map(|a| (at(it.pa, first + a), at(it.pb, first + a)))
+            .filter(|(da, db)| (!ends.0 || on(*da)) && (!ends.1 || on(*db)))
+            .map(|(da, db)| (da, db, slides.clone()))
+            .collect()
+    }
+
+    /// Draws the internal dimensions whose figure has a place clear of every text and tag already
+    /// on the view, of the cut `walls` and of the dimensions drawn before it; the rest are left
+    /// out. Returns how many were drawn.
+    pub fn flush_inner(&self, pen: &mut Pen, items: Vec<InnerDim>, walls: &[super::declutter::Seg]) -> usize {
         const CLEAR: f64 = 0.3;
         let grow = |r: Rect| [r[0] - CLEAR, r[1] - CLEAR, r[2] + CLEAR, r[3] + CLEAR];
         let hit = |a: &Rect, b: &Rect| a[2].min(b[2]) > a[0].max(b[0]) && a[3].min(b[3]) > a[1].max(b[1]);
@@ -232,26 +272,38 @@ impl Ctx<'_> {
             .filter(|(v, _)| *v == pen.vp)
             .filter_map(|(_, m)| match m {
                 super::Mark::Text { pos, h, rot, s, .. } => Some(grow(text_rect(*pos, *h, *rot, s))),
+                // the frame of a door or window tag
+                super::Mark::Line { closed: true, layer: super::TAGS, .. } => Some(super::dset::mark_box(m)),
                 _ => None,
             })
             .collect();
         let mut drawn = 0;
         for it in items {
-            let r = grow(it.text.rect());
-            let Some(m) = it
-                .text
-                .moves
-                .iter()
-                .find(|m| !placed.iter().any(|p| hit(&label::shifted(&r, **m), p)))
-            else {
-                continue;
-            };
-            placed.push(label::shifted(&r, *m));
-            pen.line(vec![it.da, it.db], false, self.wt.dim, DIMS);
-            self.tick(pen, it.da, it.u, it.n);
-            self.tick(pen, it.db, [-it.u[0], -it.u[1]], it.n);
-            for (q, t) in &it.text.lines {
-                pen.text([q[0] + m[0], q[1] + m[1]], it.text.h, it.text.rot, t, it.text.layer);
+            // the figure first keeps off the walls; where that leaves it no place at all it may
+            // stand on one, as a size read with effort is worth more than none
+            let mut found = None;
+            'find: for strict in [true, false] {
+                for (da, db, slides) in self.inner_lines(&it, walls) {
+                    let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
+                    for s in slides {
+                        let c = [mid[0] + it.u[0] * s, mid[1] + it.u[1] * s];
+                        let text = along(it.s.clone(), c, it.u, it.up, self.wt.dim_text, num(self.dim, "text_gap"));
+                        let r = grow(text.rect());
+                        if placed.iter().any(|p| hit(&r, p)) || strict && walls.iter().any(|w| super::declutter::crosses(w, r)) {
+                            continue;
+                        }
+                        found = Some((da, db, text, r));
+                        break 'find;
+                    }
+                }
+            }
+            let Some((da, db, text, r)) = found else { continue };
+            placed.push(r);
+            pen.line(vec![da, db], false, self.wt.dim, DIMS);
+            self.tick(pen, da, it.u, it.n);
+            self.tick(pen, db, [-it.u[0], -it.u[1]], it.n);
+            for (q, t) in &text.lines {
+                pen.text(*q, text.h, text.rot, t, text.layer);
             }
             drawn += 1;
         }

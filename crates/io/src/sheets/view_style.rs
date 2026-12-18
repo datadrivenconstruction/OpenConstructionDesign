@@ -3,7 +3,7 @@
 //! View graphics on a sheet: line and fill overrides, thin lines, detail level and material
 //! hatching. The same `ViewPaint` result as on screen; paper does not use the material colour.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ddc_model::drawq::{halftone, Band, DrawLook, HALFTONE_K};
@@ -32,6 +32,21 @@ pub struct ViewStyle {
     look: DrawLook,
     /// Scale denominator of the viewport: picks the pen column and sizes library hatches.
     denom: f64,
+    /// On a drawing of the building: its site elements, drawn with the services as a background.
+    site: Option<HashSet<(&'static str, i64)>>,
+}
+
+/// Ink of the background of a building drawing.
+const QUIET: [u8; 3] = [150; 3];
+
+/// Draws `marks` as background: thin grey lines; a colour the view gave them stays.
+pub(super) fn soften(marks: &mut [(Option<usize>, Mark)], thin: f64) {
+    for (_, m) in marks {
+        if let Mark::Line { weight, rgb, .. } = m {
+            *weight = weight.min(thin);
+            *rgb = rgb.or(Some(QUIET));
+        }
+    }
 }
 
 /// Category and band of a primitive for the cut and projection styles: cut rings and section cuts
@@ -81,7 +96,27 @@ impl ViewStyle {
             hatches,
             look: m.drawq_look(key)?,
             denom: 100.0,
+            site: None,
         })
+    }
+
+    /// The view shows the building: pipes, ducts and cables and the `site` elements about it are
+    /// its background, thin and grey under everything else.
+    pub fn of_building(mut self, site: HashSet<(&'static str, i64)>) -> ViewStyle {
+        self.site = Some(site);
+        self
+    }
+
+    /// Background of a building drawing; the cut ground stays a cut.
+    pub(super) fn is_quiet(&self, p: &ViewPrim) -> bool {
+        let Some(site) = &self.site else { return false };
+        match p {
+            ViewPrim::Edge { table, element, .. } => {
+                matches!(*table, "mep_run" | "elec_circuit" | "elec_cable") || site.contains(&(*table, *element))
+            }
+            ViewPrim::SectionCut { table, .. } => *table == "mep_run",
+            _ => false,
+        }
     }
 
     /// The viewport scale 1:`denom` the view is drawn at.
@@ -330,6 +365,7 @@ mod tests {
             hatches: HashMap::new(),
             look,
             denom: 100.0,
+            site: None,
         }
     }
 

@@ -141,8 +141,8 @@ fn a_set_that_fits_no_paper_within_the_limit_says_so() {
 }
 
 #[test]
-fn plans_show_true_north_where_the_country_asks() {
-    for (country, deg, want) in [("ie", 0.0, 1), ("ie", 90.0, 1), ("jp", 30.0, 1), ("fr", 0.0, 0)] {
+fn every_plan_shows_true_north() {
+    for (country, deg, want) in [("ie", 0.0, 1), ("ie", 90.0, 1), ("jp", 30.0, 1), ("fr", 0.0, 1)] {
         let (mut m, made) = building(2).unwrap();
         m.set_project_country(country).unwrap();
         let mut site = m.site().unwrap();
