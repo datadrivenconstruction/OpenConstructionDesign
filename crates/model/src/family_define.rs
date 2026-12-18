@@ -24,6 +24,8 @@
 //! `"turn": ["Angle", "0", "0"]` (in plan about (x, y)) and `"material": "Brass"` (a name).
 //! MEP families add `"connectors": [{"name": "In", "kind": "pipe", "side": "inlet",
 //! "at": [x, y, z], "dir": [dx, dy, dz], "size": "DN"}]` and `"ifc": "IfcPipeFitting JUNCTION"`.
+//! `"lookup": [{"key": "DN", "params": ["D", "K"], "rows": {"50": [165, 125], "80": [200, 160]}}]`
+//! makes D and K formulas of DN: the row of the first size >= DN, the last row above the table.
 //! More shapes: `{"loft": [profile, ...], "z": [h, ...]}`; profiles `ring` [cx, cy, r_out,
 //! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"bend": r` rounds the
 //! corners of a sweep path; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
@@ -35,6 +37,8 @@ use ddc_geom::component::define::{
     RefDef, Rejection, SweepRow, SymDef, TypeDef,
 };
 use ddc_geom::component::{Axis, Category, Family, Hosting, Kind};
+
+use crate::family_compose::{factor, qty};
 use rusqlite::OptionalExtension;
 use serde_json::{Map, Value as J};
 
@@ -473,6 +477,128 @@ fn list<T>(o: &Map<String, J>, k: &str, f: fn(&J, &str) -> Result<T, Rejection>)
         .collect()
 }
 
+/// A row key or value as formula text and its SI size (for ordering): a bare number is read in
+/// the parameter's own unit, a text may carry a unit.
+fn row_text(v: &Lit, unit: &Option<String>) -> Option<(f64, String)> {
+    let (n, u) = match v {
+        Lit::Num(n) => (*n, None),
+        Lit::Text(t) => qty(t)?,
+    };
+    let u: Option<&str> = u;
+    let u = u.or(unit.as_deref());
+    let f = match u {
+        Some(u) => factor(u).map_or(1.0, |f| f.0),
+        None => 1.0,
+    };
+    n.is_finite().then(|| (n * f, format!("{n}{}", u.unwrap_or(""))))
+}
+
+/// `lookup`: each listed parameter becomes a formula of the key parameter, the row of the first
+/// size >= the key (the last row above the table). Types and tests set the key, not the columns.
+fn apply_lookup(
+    items: &[J],
+    params: &mut [ParamDef],
+    types: &[TypeDef],
+    tests: &[Vec<(String, Lit)>],
+) -> Result<(), Rejection> {
+    // (column, lookup index, key)
+    let mut owned: Vec<(String, usize, String)> = vec![];
+    for (i, item) in items.iter().enumerate() {
+        let p = format!("/lookup/{i}");
+        let l = obj(item, &p)?;
+        let key = text(l.get("key"), &format!("{p}/key"))?;
+        let Some(ki) = params.iter().position(|q| q.name == key) else {
+            return Err(rej(&format!("{p}/key"), format!("unknown parameter {key}")));
+        };
+        if params[ki].kind.is_text() || params[ki].kind == Kind::Bool {
+            return Err(rej(&format!("{p}/key"), format!("{key} must be a number or a length")));
+        }
+        if let Some(o) = owned.iter().find(|o| o.0 == key) {
+            return Err(rej(&format!("{p}/key"), format!("{key} comes from lookup {}; use {} as the key", o.1, o.2)));
+        }
+        let names = arr(l.get("params"), &format!("{p}/params"))?;
+        if names.is_empty() {
+            return Err(rej(&format!("{p}/params"), "list the parameters that follow the key"));
+        }
+        let mut cols: Vec<usize> = vec![];
+        for (k, n) in names.iter().enumerate() {
+            let path = format!("{p}/params/{k}");
+            let n = text(Some(n), &path)?;
+            let Some(ci) = params.iter().position(|q| q.name == n) else {
+                return Err(rej(&path, format!("unknown parameter {n}")));
+            };
+            if n == key {
+                return Err(rej(&path, format!("{n} is the key; list the parameters that follow it")));
+            }
+            if let Some(o) = owned.iter().find(|o| o.0 == n) {
+                return Err(rej(&path, format!("{n} already comes from lookup {}", o.1)));
+            }
+            if cols.contains(&ci) {
+                return Err(rej(&path, format!("{n} is listed twice")));
+            }
+            if params[ci].formula.is_some() {
+                return Err(rej(&path, format!("{n} is already a formula; remove its formula or leave it out of the lookup")));
+            }
+            if params[ci].kind.is_text() {
+                return Err(rej(&path, format!("{n} is text; a lookup gives numbers")));
+            }
+            cols.push(ci);
+        }
+        let rows = match l.get("rows") {
+            Some(J::Object(r)) if !r.is_empty() => r,
+            _ => return Err(rej(&format!("{p}/rows"), "rows is {size: [one value per parameter]}")),
+        };
+        let mut table: Vec<(f64, String, Vec<String>)> = vec![];
+        for (rk, rv) in rows {
+            let path = format!("{p}/rows/{rk}");
+            let Some((sort, kt)) = row_text(&Lit::Text(rk.clone()), &params[ki].unit) else {
+                return Err(rej(&path, "the row key is a size such as 80 or \"3in\""));
+            };
+            let vals = arr(Some(rv), &path)?;
+            if vals.len() != cols.len() {
+                return Err(rej(&path, format!("{} values for {} parameters", vals.len(), cols.len())));
+            }
+            let mut texts = vec![];
+            for (j, x) in vals.iter().enumerate() {
+                let vp = format!("{path}/{j}");
+                let x = lit(x, &vp)?;
+                match row_text(&x, &params[cols[j]].unit) {
+                    Some((_, t)) => texts.push(t),
+                    None => return Err(rej(&vp, "expected a number, or a quantity with a unit such as \"50mm\"")),
+                }
+            }
+            table.push((sort, kt, texts));
+        }
+        table.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (j, ci) in cols.iter().enumerate() {
+            let last = table.len() - 1;
+            let mut f = table[last].2[j].clone();
+            for r in table[..last].iter().rev() {
+                f = format!("if({key} <= {}, {}, {f})", r.1, r.2[j]);
+            }
+            params[*ci].formula = Some(f);
+            params[*ci].default = None;
+            owned.push((params[*ci].name.clone(), i, key.clone()));
+        }
+    }
+    let hit = |n: &str| owned.iter().find(|o| o.0 == n);
+    for (t, td) in types.iter().enumerate() {
+        for (n, _) in &td.values {
+            if let Some(o) = hit(n) {
+                return Err(rej(&format!("/types/{t}/values/{n}"), format!("{n} comes from lookup {}; set {}", o.1, o.2)));
+            }
+        }
+    }
+    for (t, vals) in tests.iter().enumerate() {
+        for (n, _) in vals {
+            if let Some(o) = hit(n) {
+                return Err(rej(&format!("/tests/{t}/{n}"), format!("{n} comes from lookup {}; set {}", o.1, o.2)));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Reads the structured JSON of `FamilyOp::Define`; paths in refusals point into it.
 pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
     let v: J = serde_json::from_str(src).map_err(|e| rej("", format!("JSON: {e}")))?;
@@ -498,16 +624,19 @@ pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
             values: values(t.get("values"), &format!("{path}/values"))?,
         })
     })?;
+    let mut params = list(o, "params", param)?;
+    let tests = list(o, "tests", |t, path| values(Some(t), path))?;
+    apply_lookup(arr(o.get("lookup"), "/lookup")?, &mut params, &types, &tests)?;
     Ok(FamilyDef {
         name: text(o.get("name"), "/name")?,
         category,
         hosting,
-        params: list(o, "params", param)?,
+        params,
         refs: list(o, "refs", reference)?,
         constraints: list(o, "constraints", constraint)?,
         forms: list(o, "forms", form)?,
         types,
-        tests: list(o, "tests", |t, path| values(Some(t), path))?,
+        tests,
         connectors: list(o, "connectors", connector)?,
         ifc: opt_text(o.get("ifc"), "/ifc")?,
         symbols: list(o, "symbols", symbol)?,
