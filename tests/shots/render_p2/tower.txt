@@ -1,0 +1,23 @@
+size 1366x900
+scene tower
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+cam -22,-30,1.7 12,8,15
+sky noon
+frames 60
+shot noon.png
+sky morning
+frames 60
+shot morning.png
+sky evening
+frames 60
+shot evening.png
+sky overcast
+frames 60
+shot overcast.png
+cam -40,-55,45 12,8,12
+sky noon
+frames 60
+shot aerial-noon.png
