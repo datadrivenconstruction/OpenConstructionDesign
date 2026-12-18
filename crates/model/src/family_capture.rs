@@ -348,7 +348,7 @@ impl Model {
         );
         let f = Family::parse(&text).map_err(fam_err)?;
         let r = f.resolve(&[], &[]).map_err(fam_err)?;
-        f.build(&r, Lod::Medium).map_err(fam_err)?;
+        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
         Ok(text)
     }
 
