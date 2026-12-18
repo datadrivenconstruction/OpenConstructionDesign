@@ -121,6 +121,7 @@ pub fn on_view(
     ui.style_mut().interaction.selectable_labels = false;
     add(&mut ui);
     let r = ui.min_rect();
+    ui.interact(r, id, egui::Sense::click_and_drag());
     ctx.data_mut(|d| d.insert_temp(on_view_id(id), (ctx.cumulative_pass_nr(), r)));
     if last.is_some_and(|l| (l - r.size()).abs().max_elem() > 0.5) {
         ctx.request_repaint();

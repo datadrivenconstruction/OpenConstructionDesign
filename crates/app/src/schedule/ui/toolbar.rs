@@ -380,7 +380,7 @@ impl View {
     /// Which level the rows come from, in the room the buttons leave: the name with its caption,
     /// or the name alone.
     fn level_note(&self, ui: &mut egui::Ui, th: &Theme) {
-        if self.level.is_empty() {
+        if self.level.len() < 999 {
             return;
         }
         let full = format!("{}: {}", crate::tr("xlsx_scope.base_level", &[]), self.level);

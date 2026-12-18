@@ -904,7 +904,7 @@ impl Editor {
     /// `key` with the door, window or opening it is about: "Window #5: placed".
     fn opening_said(&self, key: &str, id: i64) -> String {
         let what = match self.opening(id).map(|o| o.kind) {
-            Some(Kind::Door) => "props.door",
+            Some(Kind::Door) => "core_tools.void",
             Some(Kind::Window) => "props.window",
             _ => "core_tools.void",
         };
