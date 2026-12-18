@@ -1,5 +1,14 @@
 # Novedades
 
+## 2.0.6
+- Vista 3D realista: las imágenes fijas promedian muchas muestras para una luz limpia, con cielo de día y nubes, vidrio que refleja el cielo y el modelo, y terreno abierto con la sombra del sol.
+- Familias con IA: describa una pieza y obtenga todo en una llamada, con tablas de tamaños, familias anidadas, perfiles huecos, curvas, símbolos de planta y huecos; las familias grandes se simplifican solo en la vista 3D, la exportación sigue exacta.
+- Plano a modelo con IA: un plano PDF sin escala impresa la toma de sus cotas, y las estancias salen de los espacios cerrados.
+- Autorrevisión de la IA: tras un cambio, el modelo puede mirar imágenes de lo que construyó. Los resultados de la IA se probaron con respuestas grabadas, por eso no se promete calidad.
+- Foto con IA en la línea de comandos (`ddc ai-photo`): prepara imágenes alineadas de profundidad, normales y bordes; enviar requiere su propia clave de proveedor y --send --yes explícito.
+- Listados: superficie neta de muro, peso de barras y totales parciales que avisan si se omitieron celdas vacías. El volumen de una familia antigua cuyo corte queda en parte fuera de su cuerpo cambia (ahora es correcto).
+- Los comandos sin efecto dicen por qué; enviar y abrir en el ERP muestran el progreso con Cancelar; guardar IFC necesita mucha menos memoria.
+
 ## 2.0.5
 - Generación con IA: pide un edificio en el chat, con cubiertas sobre la estructura, vigas bajo los forjados, familias paramétricas a partir de una descripción (parámetros, fórmulas, visibilidad, conectores comprobados), estancias amuebladas según su uso y rociadores, luminarias y difusores en cuadrícula.
 - IA en láminas y modelos grandes: coloca y reescala vistas en láminas y acota vistas de dibujo; Aplicar ya no se bloquea en modelos grandes; los rechazos explican qué cambiar.

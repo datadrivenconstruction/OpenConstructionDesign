@@ -1,5 +1,14 @@
 # Neuigkeiten
 
+## 2.0.6
+- Realistische 3D-Ansicht: Standbilder mitteln viele Abtastungen für saubere Beleuchtung, mit Tageslichthimmel und Wolken, Glas, das Himmel und Modell spiegelt, und offenem Gelände mit dem Schatten der Sonne.
+- KI-Familien: Teil beschreiben und in einem Aufruf erhalten, mit Größentabellen, verschachtelten Familien, Hohlprofilen, Biegungen, Planzeichen und Aussparungen; große Familien werden nur in der 3D-Ansicht vereinfacht, der Export bleibt exakt.
+- KI Plan zum Modell: Ein PDF-Plan ohne gedruckten Maßstab nimmt ihn aus seinen Maßen, Räume entstehen aus geschlossenen Bereichen.
+- KI-Selbstprüfung: Nach einer Änderung kann das Modell Bilder des Gebauten ansehen. KI-Ergebnisse wurden mit aufgezeichneten Antworten getestet, daher wird keine Qualität zugesagt.
+- KI-Foto auf der Kommandozeile (`ddc ai-photo`) erzeugt ausgerichtete Tiefen-, Normalen- und Kantenbilder; das Senden braucht Ihren eigenen Anbieter-Schlüssel und ausdrücklich --send --yes.
+- Listen: Wandnettofläche, Stabgewicht und Teilsummen, die angeben, wenn leere Zellen ausgelassen wurden. Das Volumen alter Familien, deren Aussparung teilweise außerhalb des Körpers liegt, ändert sich (jetzt korrekt).
+- Befehle ohne Wirkung nennen den Grund; ERP-Senden und -Öffnen zeigen den Fortschritt mit Abbrechen; das IFC-Speichern braucht viel weniger Speicher.
+
 ## 2.0.5
 - KI-Erzeugung: Gebäude im Chat anfordern, mit Dächern auf dem Tragwerk, Unterzügen unter Decken, parametrischen Familien aus einer Beschreibung (Parameter, Formeln, Sichtbarkeit, geprüfte Anschlüsse), nach Nutzung möblierten Räumen sowie Sprinklern, Leuchten und Auslässen im Raster.
 - KI auf Plänen und großen Modellen: Ansichten auf Blättern platzieren und skalieren, Ansichten bemaßen; Anwenden hängt bei großen Modellen nicht mehr; Ablehnungen sagen, was zu ändern ist.
