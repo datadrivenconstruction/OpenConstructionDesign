@@ -294,4 +294,37 @@ mod tests {
         assert!(f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).is_err());
         assert!(Family::parse("family P\nextrude A rect(0, 0, 1m, 1m) z(0, 1m) chamfer(1mm) round(1mm)\n").is_err());
     }
+
+    /// The families of the look shots (`tests/shots/family-look`): smooth, in several materials,
+    /// with details that appear at the finer levels only, all inside the budget.
+    #[test]
+    fn the_showcase_families_are_rich_and_stay_in_budget() {
+        let all = [
+        include_str!("../../../../tests/shots/family-look/fam/floor_lamp.ddcf"),
+        include_str!("../../../../tests/shots/family-look/fam/stool.ddcf"),
+        include_str!("../../../../tests/shots/family-look/fam/kettle.ddcf"),
+        include_str!("../../../../tests/shots/family-look/fam/vase.ddcf"),
+        include_str!("../../../../tests/shots/family-look/fam/planter.ddcf"),
+        include_str!("../../../../tests/shots/family-look/fam/bollard.ddcf"),
+        include_str!("../../../../tests/shots/family-look/fam/cabinet.ddcf"),
+        include_str!("../../../../tests/shots/family-look/fam/bench.ddcf"),
+        ];
+        for text in all {
+            let f = Family::parse(text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+            let r = f.resolve(&f.types[0].values, &[]).unwrap();
+            let at = |l| f.build(&r, l).unwrap_or_else(|e| panic!("{} {l:?}: {e}", f.name));
+            let (c, m, fi) = (at(Lod::Coarse), at(Lod::Medium), at(Lod::Fine));
+            let seen = |b: &crate::component::Built| b.parts.iter().filter(|p| p.visible).count();
+            assert!(seen(&c) < seen(&fi), "{}: small details only at the fine level", f.name);
+            assert!(c.mesh.triangles.len() < fi.mesh.triangles.len(), "{}", f.name);
+            for (lod, b) in [(Lod::Coarse, &c), (Lod::Medium, &m), (Lod::Fine, &fi)] {
+                assert!(b.mesh.triangles.len() <= tri_cap(lod), "{} {lod:?}", f.name);
+            }
+            let mut mats: Vec<&str> = fi.parts.iter().filter(|p| p.visible).map(|p| p.material.as_str()).collect();
+            assert!(mats.iter().all(|m| !m.is_empty()), "{}: a part without a material", f.name);
+            mats.sort();
+            mats.dedup();
+            assert!(mats.len() >= 2, "{}: one material only: {mats:?}", f.name);
+        }
+    }
 }
