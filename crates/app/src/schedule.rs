@@ -449,9 +449,12 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
                 col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No),
                 col("ops", tl(lang, "sched.col.openings"), K::Int, E::No),
+                col("net", tl(lang, "sched.col.net_area"), K::Area, E::No),
             ];
             cols[1].choices = ed.types.iter().map(|t| t.name.clone()).collect();
             let mass = ed.wall_masses();
+            // the side face less its openings: the area a finish or a paint is bought by
+            let faces = ed.model.wall_face_areas().unwrap_or_default();
             for w in &ed.walls {
                 let ty = ed.types.iter().find(|t| t.id == w.wall_type);
                 let len = wall_length(w);
@@ -471,6 +474,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                         n(w.volume),
                         mass.get(&w.id).map_or(t(String::new()), |m| n(m.kg)),
                         n(ops as f64),
+                        n(faces.get(&w.id).map_or(len * w.height, |f| f.net)),
                     ],
                 });
             }
