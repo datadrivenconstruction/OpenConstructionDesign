@@ -16,7 +16,11 @@ use web_time::Duration;
 const WAIT: Duration = Duration::from_secs(120);
 
 fn family() -> J {
-    json!({"name": "Lever Panel", "category": "furniture",
+    named_family("Lever Panel")
+}
+
+fn named_family(name: &str) -> J {
+    json!({"name": name, "category": "furniture",
       "params": [
         {"name": "Width", "type": "length", "unit": "mm", "default": 400},
         {"name": "Depth", "type": "length", "unit": "mm", "default": 50},
@@ -166,4 +170,72 @@ fn a_type_asked_for_again_with_other_values_is_still_refused() {
     let r = results(vec![define(), make(0.6), make(0.6), make(0.5)]);
     assert!(!r[1].1 && !r[2].1, "{r:?}");
     assert!(r[3].1 && r[3].0.contains("Wide") && r[3].0.contains("other values"), "{}", r[3].0);
+}
+
+/// Two families and instances of each in one turn, left as a draft on the card.
+fn two_families() -> (Editor, UiSession) {
+    let def = |n: &str| tool("define_family", json!({"title": n, "why": "asked for", "family": named_family(n)}));
+    let put = |n: &str, k: usize| {
+        let items: Vec<J> = (0..k).map(|i| json!({"family": n, "type": "Std", "at": at(1.0 + i as f64), "values": {"Handle": 0.1 + 0.1 * i as f64}})).collect();
+        place(json!(items))
+    };
+    let p = ScriptedProvider::new(vec![
+        def("Lever Panel"),
+        def("Knob Panel"),
+        put("Lever Panel", 3),
+        put("Knob Panel", 1),
+        vec![Script::Text("done".into())],
+    ]);
+    let mut ed = editor();
+    let mut s = session(&mut ed, p);
+    let view = plain_view(&ed);
+    drive_turn(&mut s, &mut ed, "go".into(), view, WAIT, &mut |_| true).unwrap();
+    (ed, s)
+}
+
+fn count(ed: &Editor, table: &str) -> i64 {
+    crate::ai::rows::sql_rows(&ed.model, &format!("SELECT count(*) FROM {table}"), |r| r.get::<_, i64>(0))[0]
+}
+
+#[test]
+fn unticking_a_family_takes_its_instances_with_it_and_never_turns_them_into_another_family() {
+    let (mut ed, mut s) = two_families();
+    let plan = s.plan().expect("a plan card").clone();
+    let fam_a = plan
+        .items
+        .iter()
+        .find(|i| matches!(&i.op, crate::ai::plan::PlanOp::DefineFamily { def } if def["name"] == "Lever Panel"))
+        .expect("the family item");
+    let list = crate::ai::ui::logic::toggled(&plan.items, fam_a.id);
+    assert!(list.len() >= 3, "the family and what depends on it go off: {list:?}");
+    s.set_checked(list);
+    assert!(s.wait_idle(&mut ed, WAIT));
+    s.apply(&mut ed).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(ed.model.family_id("Lever Panel").unwrap(), None);
+    let knob = ed.model.family_id("Knob Panel").unwrap().expect("the other family");
+    let placed = ed.model.components(None).unwrap();
+    assert_eq!(placed.len(), 1, "only the Knob Panel instance is placed");
+    let ty = ed.model.component(placed[0]).unwrap().ctype;
+    assert_eq!(ed.model.comp_types(knob).unwrap().iter().filter(|t| t.0 == ty).count(), 1);
+}
+
+#[test]
+fn both_families_applied_then_one_undo_leaves_nothing() {
+    let (mut ed, mut s) = two_families();
+    s.apply(&mut ed).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(ed.model.components(None).unwrap().len(), 4);
+    for (name, n) in [("Lever Panel", 3), ("Knob Panel", 1)] {
+        let fam = ed.model.family_id(name).unwrap().expect(name);
+        let of = ed.model.components(None).unwrap().into_iter().filter(|id| {
+            let ty = ed.model.component(*id).unwrap().ctype;
+            ed.model.comp_types(fam).unwrap().iter().any(|t| t.0 == ty)
+        });
+        assert_eq!(of.count(), n, "{name}");
+    }
+    ed.undo();
+    assert_eq!(count(&ed, "comp"), 0);
+    assert_eq!(count(&ed, "comp_type"), 0);
+    assert_eq!(count(&ed, "comp_family"), 0);
 }

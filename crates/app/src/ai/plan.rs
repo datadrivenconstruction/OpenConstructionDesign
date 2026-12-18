@@ -217,6 +217,10 @@ pub enum NewElem {
         min_clear: f64,
         /// Instance parameter values of the family (SI numbers or text), checked when asked for.
         values: Vec<(String, ddc_geom::component::Value)>,
+        /// Family and type names of `ctype` when it is a row the model already has (the draft
+        /// of a family made in this plan too): the type is found again by them at compile, so
+        /// ticking items off cannot hand the instance another family's type.
+        named: Option<(String, String)>,
     },
     Ceiling {
         level: i64,
@@ -525,6 +529,35 @@ pub enum PlanOp {
 }
 
 impl PlanOp {
+    /// Lower-case names of the families whose types this op places or extends.
+    pub fn families_needed(&self) -> Vec<String> {
+        match self {
+            PlanOp::Create { items, .. } => items
+                .iter()
+                .filter_map(|e| match e {
+                    NewElem::Comp { named: Some((f, _)), .. } => Some(f.to_lowercase()),
+                    _ => None,
+                })
+                .collect(),
+            PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _) if t.cat == "comp" && t.def.is_none() => {
+                t.family.iter().map(|f| f.trim().to_lowercase()).collect()
+            }
+            _ => vec![],
+        }
+    }
+
+    /// Lower-case name of the family this op brings into the model.
+    pub fn family_made(&self) -> Option<String> {
+        let name = match self {
+            PlanOp::DefineFamily { def } => def["name"].as_str()?.to_string(),
+            PlanOp::PlaceFamily(p) => p.name.clone(),
+            PlanOp::LoadFamily { def } => ddc_geom::component::Family::parse(def).ok()?.name,
+            PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _) if t.def.is_some() => t.family.clone()?,
+            _ => return None,
+        };
+        Some(name.trim().to_lowercase())
+    }
+
     /// Slots this op reads: where `depends_on` comes from.
     pub fn slots_used(&self) -> Vec<u32> {
         let of_target = |t: &Targets| -> Vec<u32> {
@@ -836,6 +869,11 @@ impl PlanState {
             .iter()
             .filter_map(|s| self.slot_owner.get(s).copied())
             .collect();
+        // a placement of a family type, or a type of a family, waits for the item that makes the family
+        let needed = op.families_needed();
+        if !needed.is_empty() {
+            d.extend(self.items.iter().filter(|it| it.op.family_made().is_some_and(|f| needed.contains(&f))).map(|it| it.id));
+        }
         if let PlanOp::Assign { set, .. } = op {
             for it in &self.items {
                 if let PlanOp::NewParam(p) = &it.op {
@@ -2377,6 +2415,7 @@ pub(super) fn resolve_group(
                 scale,
                 min_clear,
                 values,
+                named,
             } => {
                 let got = type_table(&ctype.cat)?;
                 if got != "comp_type" {
@@ -2399,7 +2438,10 @@ pub(super) fn resolve_group(
                         }
                     }
                 };
-                let cid = id_of(cx.slots, ctype)?;
+                let cid = match named {
+                    Some((fam, ty)) => comp_type_by_names(cx, fam, ty)?,
+                    None => id_of(cx.slots, ctype)?,
+                };
                 let (host, at, rotation) =
                     if matches!(host, CompHost::None) { auto_host(cx, *level, cid, *at, *rotation) } else { (host, *at, *rotation) };
                 let mut spec = CompSpec::at(*level, cid, at.0, at.1);
@@ -2904,6 +2946,21 @@ fn compile_type(
         cx.declared.insert((table.to_string(), *id));
     }
     Ok(())
+}
+
+/// The family type of these names in the model as it is now.
+fn comp_type_by_names(cx: &CompileCx<'_>, family: &str, ty: &str) -> Result<i64, PlanError> {
+    let m = &cx.ed.model;
+    let fam = m
+        .families()?
+        .into_iter()
+        .find(|f| f.1.eq_ignore_ascii_case(family))
+        .ok_or_else(|| PlanError(format!("no family {}: the item that makes it is not in the plan", super::fmt::text(family))))?;
+    m.comp_types(fam.0)?
+        .into_iter()
+        .find(|t| t.1.eq_ignore_ascii_case(ty))
+        .map(|t| t.0)
+        .ok_or_else(|| PlanError(format!("family {} has no type {}", super::fmt::text(family), super::fmt::text(ty))))
 }
 
 fn compile_fix(

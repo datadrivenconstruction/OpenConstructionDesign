@@ -199,6 +199,7 @@ pub fn layout_items(l: &GLayout, level: i64, slot0: u32, b: &Bound) -> Vec<NewEl
             scale: f.scale,
             min_clear: f.min_clear,
             values: vec![],
+            named: None,
         });
     }
     out
@@ -522,7 +523,7 @@ pub fn compile_hall(
     let mut cranes = Vec::with_capacity(h.cranes.len());
     for c in &h.cranes {
         let t = crane_type(cx, out, c)?;
-        cranes.push(NewElem::Comp { level, ctype: type_ref("comp_type", t), at: c.at, rotation: 0.0, host: None, scale: 1.0, min_clear: 0.0, values: vec![] });
+        cranes.push(NewElem::Comp { level, ctype: type_ref("comp_type", t), at: c.at, rotation: 0.0, host: None, scale: 1.0, min_clear: 0.0, values: vec![], named: None });
     }
     if cranes.is_empty() {
         return Ok(());

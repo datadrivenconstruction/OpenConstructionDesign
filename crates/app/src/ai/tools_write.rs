@@ -820,6 +820,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         "comp" => {
             let ctype = super::fam_inst::comp_type(c, o)?;
             let values = super::fam_inst::instance_values(c, &ctype, o)?;
+            let named = super::fam_inst::names_of(c, &ctype);
             NewElem::Comp {
                 level,
                 ctype,
@@ -833,6 +834,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                 scale: f(o, "scale", 1.0)?,
                 min_clear: f(o, "min_clear", 0.0)?,
                 values,
+                named,
             }
         }
         "ceiling" => NewElem::Ceiling {
