@@ -6489,7 +6489,7 @@
           }
         ]
       },
-      "summary": "Plan: a parametric family from JSON, a DRAFT. Lengths/angles \"500mm\", \"90deg\" or formulas. Types, tests, connectors are checked. pattern grid(nx,ny,dx,dy), array(n,dx,dy,dz), polar(n,c1,c2[,sweep,x|y]); dir x|y: pipe axis; turn [angle,c1,c2,x|y]; visible: if true; bend: corner radius. Place: create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `bend` rounds sweep corners; `symbols` draw plan lines. Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
