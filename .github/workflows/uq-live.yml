@@ -1,0 +1,55 @@
+name: uq-live
+# One live pass of the real-task AI bench on the pushed branch; never lands on main.
+on:
+  push:
+    branches: ['fix/ai-bench-206-uqrun*']
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  uq:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: key check
+        shell: bash
+        env:
+          UQ_KEY: ${{ secrets.UQ_OPENROUTER_KEY }}
+        run: |
+          [ -n "$UQ_KEY" ] || { echo "::error::secret UQ_OPENROUTER_KEY is not set"; exit 1; }
+          grep -v "^#" bench/uq_run.env | base64 -d > "$RUNNER_TEMP/uq.env"; set -a; . "$RUNNER_TEMP/uq.env"; set +a
+          curl -s "$UQ_URL/key" -H "Authorization: Bearer $UQ_KEY" | python -c "import json,sys;d=json.load(sys.stdin)['data'];print('limit',d.get('limit'),'left',d.get('limit_remaining'))"
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-windows-latest-ddc-app
+          save-if: false
+      - name: build
+        shell: bash
+        run: cargo test -p ddc-app --test app_ai_c --locked --no-run 2>&1 | tail -n 5
+      - name: bench
+        shell: bash
+        env:
+          UQ_KEY: ${{ secrets.UQ_OPENROUTER_KEY }}
+        run: |
+          set -o pipefail
+          grep -v "^#" bench/uq_run.env | base64 -d > "$RUNNER_TEMP/uq.env"; set -a; . "$RUNNER_TEMP/uq.env"; set +a
+          export UQ_LEDGER="$PWD/bench/uq_ledger.jsonl" UQ_TRACE="$PWD/uq_out/trace.jsonl" UQ_REFUSED="$PWD/uq_out/refused.jsonl"
+          mkdir -p uq_out
+          cargo test -p ddc-app --test app_ai_c --locked -- --exact e2e_uq::uq_bench --nocapture 2>&1 | grep -E "^UQ |test result|panicked" | tee uq_out/uq.txt
+          tail -n 1 bench/uq_ledger.jsonl > uq_out/ledger_line.jsonl
+          { echo '```'; cut -c1-400 uq_out/uq.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uq-out
+          path: uq_out/
+          retention-days: 5
