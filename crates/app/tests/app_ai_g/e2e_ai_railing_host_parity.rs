@@ -144,7 +144,7 @@ fn railings_made_by_the_assistant_follow_later_edits_of_their_hosts() {
     ed.model.fit_ramp(&mut s).unwrap();
     let ramp = ed.model.add_ramp(&s).unwrap();
     let mut sp = StairSpec::straight(lv, top, (40.0, 0.0), 0.0);
-    sp.shape = ddc_model::StairShape::Spiral { radius: 1.6, core: 0.1, turn: 2.5 * std::f64::consts::TAU };
+    sp.shape = ddc_model::StairShape::Spiral { radius: 1.4, core: 0.1, turn: 2.0 * std::f64::consts::TAU };
     let spiral = ed.model.add_stair(&sp).unwrap();
     ed.reload().unwrap();
     let items = json!([
@@ -163,7 +163,7 @@ fn railings_made_by_the_assistant_follow_later_edits_of_their_hosts() {
         ed.model.railing_geom(v[0]).unwrap().path
     };
     let outer = on(&ed, "stair", spiral);
-    assert!(outer.iter().all(|q| ((q.x - 40.0).hypot(q.y) - 1.6).abs() < 1e-6), "the outer side: {outer:?}");
+    assert!(outer.iter().all(|q| ((q.x - 40.0).hypot(q.y) - 1.4).abs() < 1e-6), "the outer side: {outer:?}");
 
     let wide = json!({"title": "Wider", "target": {"refs": [format!("ramp:{ramp}")]}, "set": {"width": 2.0}});
     let (mut s, provider) = run(&mut ed, vec![tool("update_elements", wide)]);

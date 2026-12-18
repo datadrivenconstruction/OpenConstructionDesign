@@ -155,7 +155,7 @@ fn the_post_of_a_spiral_stair_is_switched_by_the_panel_and_by_the_ai_alike() {
     let spiral = || {
         let (mut ed, id) = stair();
         let mut s = ed.model.stair(id).unwrap();
-        s.shape = StairShape::Spiral { radius: 1.2, core: 0.1, turn: std::f64::consts::TAU };
+        s.shape = StairShape::Spiral { radius: 1.4, core: 0.1, turn: std::f64::consts::TAU };
         s.stringer = None;
         s.post = true;
         ed.model.update_stair(id, &s).unwrap();

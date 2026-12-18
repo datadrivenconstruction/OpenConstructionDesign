@@ -443,7 +443,7 @@ impl Model {
         let passes = crate::perf::span("model.op.passes");
         // railings follow the hosts written so far; those of a deleted host go before the cascades
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::edge_host::WATCH);
-        let inv = crate::edge_host::after_op(&tx, &rows, inv)?;
+        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
         let followed = crate::changes::tx_mark(&self.tracker);
         // related distributions and host tags: their snapshots come first (undo runs in order)
         let inv = if crate::derives(kind) {
@@ -466,7 +466,7 @@ impl Model {
         let inv = crate::boundary_link::after_op(&tx, &touch, inv)?;
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
-        let inv = crate::edge_host::after_op(&tx, &rows, inv)?;
+        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
         // solid attachments to deleted hosts are removed in the same entry
         // only tables this operation deleted from or wrote to can leave dangling rows
         let t = crate::changes::touch_of(&self.tracker);
