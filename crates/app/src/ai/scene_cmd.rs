@@ -1261,6 +1261,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 host: None,
                 scale: 1.0,
                 min_clear: 0.0,
+                values: vec![],
             });
         }
     }

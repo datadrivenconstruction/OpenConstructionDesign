@@ -215,6 +215,8 @@ pub enum NewElem {
         scale: f64,
         /// Least clear trunk under the crown (the `MinClear` value of a tree family), m.
         min_clear: f64,
+        /// Instance parameter values of the family (SI numbers or text), checked when asked for.
+        values: Vec<(String, ddc_geom::component::Value)>,
     },
     Ceiling {
         level: i64,
@@ -2374,6 +2376,7 @@ pub(super) fn resolve_group(
                 host,
                 scale,
                 min_clear,
+                values,
             } => {
                 let got = type_table(&ctype.cat)?;
                 if got != "comp_type" {
@@ -2409,6 +2412,7 @@ pub(super) fn resolve_group(
                 if *min_clear > 0.0 {
                     spec.values.push(("MinClear".into(), ddc_geom::component::Value::Num(*min_clear)));
                 }
+                spec.values.extend(values.iter().cloned());
                 comps.push(spec);
             }
             NewElem::Opening {
