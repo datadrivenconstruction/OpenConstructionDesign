@@ -34,7 +34,17 @@ pub const STAGES: &[&str] = &["erp.step.connect", "erp.step.tip", "erp.step.buil
 
 /// The running ERP job for the status bar and the task card.
 pub fn view(a: &EditorApp) -> Option<jobs::JobView> {
-    a.erp.job.as_ref().map(|j| j.view(STAGES, None))
+    a.erp.job.as_ref().map(|j| reply_state(j.view(STAGES, None)))
+}
+
+/// Waiting for the ERP's reply the revision is out and cannot be called back: the card offers
+/// no Cancel and does not say "cancelling" for a press that changes nothing.
+fn reply_state(mut v: jobs::JobView) -> jobs::JobView {
+    if v.stage == "erp.step.reply" {
+        v.cancellable = false;
+        v.cancelling = false;
+    }
+    v
 }
 
 /// Cancel: the worker stops at its next check, closes what it opened and keeps nothing.
@@ -821,6 +831,34 @@ mod assoc_tests {
 mod tests {
     use super::*;
     use ddc_ui::i18n::{Catalog, Lang};
+
+    #[test]
+    fn cancel_while_waiting_for_the_reply_is_not_offered() {
+        let c = jobs::Progress::new();
+        let replied = std::cell::Cell::new(false);
+        c.phase("erp.step.upload", 0.5, 1.0);
+        assert!(super::super::erp::upload_tick(&c, &replied, 10, 100));
+        assert!(!replied.get());
+        // the last byte goes out before any Cancel: the reply phase begins
+        assert!(super::super::erp::upload_tick(&c, &replied, 100, 100));
+        assert!(replied.get());
+        c.cancel();
+        let w = jobs::Watch::new("erp.busy", c);
+        let v = reply_state(w.view(STAGES, None));
+        assert_eq!(v.stage, "erp.step.reply");
+        assert!(!v.cancellable && !v.cancelling);
+    }
+
+    #[test]
+    fn cancel_during_the_upload_is_still_a_cancel() {
+        let c = jobs::Progress::new();
+        c.phase("erp.step.upload", 0.5, 1.0);
+        c.cancel();
+        assert!(!super::super::erp::upload_tick(&c, &std::cell::Cell::new(false), 10, 100));
+        let v = reply_state(jobs::Watch::new("erp.busy", c).view(STAGES, None));
+        assert!(v.cancellable && v.cancelling);
+    }
+
     use web_time::{Duration, Instant};
 
     const BASE: &str = "https://erp.example/";

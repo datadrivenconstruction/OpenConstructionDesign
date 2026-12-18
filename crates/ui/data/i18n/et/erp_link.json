@@ -60,5 +60,6 @@
  "erp_pick.all": "ERP-st valitud: {n}",
  "erp_pick.some": "ERP-st valitud: {n}/{m}. Selles mudelis pole: {k}",
  "erp_pick.none": "Ükski ERP-i {m} elemendist pole selles mudelis",
- "erp_pick.unkeyed": "Valikus pole mudeli elemente, seega ERP ei näita sellele eelarveridu"
+ "erp_pick.unkeyed": "Valikus pole mudeli elemente, seega ERP ei näita sellele eelarveridu",
+ "erp.step.reply": "Saadetud, ootame ERP kinnitust (Tühista enam ei kehti)"
 }

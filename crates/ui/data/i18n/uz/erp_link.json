@@ -60,5 +60,6 @@
  "erp_pick.all": "ERP dan tanlandi: {n}",
  "erp_pick.some": "ERP dan tanlandi: {m} tadan {n}. Bu modelda yo'q: {k}",
  "erp_pick.none": "ERP dagi {m} ta elementdan hech biri bu modelda yo'q",
- "erp_pick.unkeyed": "Tanlovda model elementlari yo'q, shuning uchun ERP smeta qatorlarini ko'rsatmaydi"
+ "erp_pick.unkeyed": "Tanlovda model elementlari yo'q, shuning uchun ERP smeta qatorlarini ko'rsatmaydi",
+ "erp.step.reply": "Yuborildi, ERP tasdig'i kutilmoqda (Bekor qilish endi amal qilmaydi)"
 }

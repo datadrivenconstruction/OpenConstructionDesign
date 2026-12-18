@@ -60,5 +60,6 @@
  "erp_pick.all": "Selectate din ERP: {n}",
  "erp_pick.some": "Selectate din ERP: {n} din {m}. Nu sunt în acest model: {k}",
  "erp_pick.none": "Niciunul dintre cele {m} elemente din ERP nu este în acest model",
- "erp_pick.unkeyed": "Selecția nu conține elemente de model, deci ERP nu arată linii de deviz pentru ea"
+ "erp_pick.unkeyed": "Selecția nu conține elemente de model, deci ERP nu arată linii de deviz pentru ea",
+ "erp.step.reply": "Trimis, se așteaptă confirmarea ERP (Anulare nu mai este disponibilă)"
 }

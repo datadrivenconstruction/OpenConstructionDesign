@@ -59,5 +59,6 @@
  "erp_pick.all": "Selected from the ERP: {n}",
  "erp_pick.some": "Selected from the ERP: {n} of {m}. Not in this model: {k}",
  "erp_pick.none": "None of the {m} elements from the ERP is in this model",
- "erp_pick.unkeyed": "The selection holds no model elements, so the ERP shows no estimate lines for it"
+ "erp_pick.unkeyed": "The selection holds no model elements, so the ERP shows no estimate lines for it",
+ "erp.step.reply": "Sent, waiting for the ERP to confirm (Cancel no longer applies)"
 }
