@@ -7,8 +7,13 @@
 //! real number in an entity this table does not know is left in metres and says which.
 
 use std::collections::BTreeSet;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+use std::path::Path;
 
 use super::super::step::{real, TRAILER};
+use super::post::Put;
+use crate::job::CANCELLED;
 
 /// Length unit of the exported file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -269,6 +274,142 @@ fn split(body: &str) -> Vec<(usize, usize)> {
     out
 }
 
+/// What a first pass over the DATA lines finds: it decides whether and how the file converts.
+#[derive(Default)]
+struct Found {
+    max: u32,
+    unknown: BTreeSet<String>,
+    assign: Option<String>,
+    len_unit: Option<String>,
+}
+
+/// One DATA line in `unit` (newline kept): Some when it changes. Notes in `found` what
+/// decides the conversion.
+fn line_in(line: &str, unit: LengthUnit, k: f64, found: &mut Found) -> Option<String> {
+    let t = line.trim_end();
+    let (id, def) = t.strip_prefix('#').and_then(|l| l.split_once('='))?;
+    found.max = found.max.max(id.parse().unwrap_or(0));
+    let open = def.find('(')?;
+    let class = &def[..open];
+    let inner = &def[open + 1..def.rfind(");").unwrap_or(def.len())];
+    if class == "IFCSIUNIT" && inner.starts_with("*,.LENGTHUNIT.,$,.METRE.") {
+        found.len_unit = Some(format!("#{id}"));
+    }
+    if class == "IFCUNITASSIGNMENT" {
+        found.assign = Some(format!("#{id}"));
+    }
+    let new_args: Option<String> = match rule(class) {
+        None => {
+            if numbers(inner).iter().any(|n| n.2) {
+                found.unknown.insert(class.to_string());
+            }
+            None
+        }
+        Some(Rule::Plain | Rule::OwnUnit) => None,
+        Some(Rule::Qty(at)) => {
+            let args = split(inner);
+            let no_unit = args.get(2).is_some_and(|&(a, z)| inner[a..z].trim() == "$");
+            args.get(at).filter(|_| no_unit).map(|&(a, z)| format!("{}{}{}", &inner[..a], scale_all(&inner[a..z], k), &inner[z..]))
+        }
+        Some(Rule::Coords) => Some(scale_all(inner, k)),
+        Some(Rule::At(ix)) => {
+            let args = split(inner);
+            let mut s = String::with_capacity(inner.len() + 8);
+            for (n, &(a, z)) in args.iter().enumerate() {
+                if n > 0 {
+                    s.push(',');
+                }
+                let tok = &inner[a..z];
+                s.push_str(&if ix.contains(&n) && numbers(tok).iter().any(|x| x.2) { scale_all(tok, k) } else { tok.to_string() });
+            }
+            Some(s)
+        }
+        Some(Rule::Prop) => {
+            let args = split(inner);
+            let own_unit = args.get(3).is_some_and(|&(a, z)| inner[a..z].trim() != "$");
+            (!own_unit).then(|| scale_typed(inner, k))
+        }
+        Some(Rule::Map) => {
+            let args = split(inner);
+            let mut s = String::with_capacity(inner.len() + 8);
+            for (n, &(a, z)) in args.iter().enumerate() {
+                if n > 0 {
+                    s.push(',');
+                }
+                let tok = &inner[a..z];
+                if n == 7 {
+                    // map units per project unit
+                    let v: f64 = if tok.trim() == "$" { 1.0 } else { tok.trim().parse().unwrap_or(1.0) };
+                    s.push_str(&real(v * unit.metres()));
+                } else {
+                    s.push_str(tok);
+                }
+            }
+            Some(s)
+        }
+    };
+    new_args.map(|a| format!("#{id}={class}({a});\n"))
+}
+
+/// The new length unit: its entities (written before the end of DATA) and the unit
+/// assignment that names it.
+struct Plan {
+    /// Start of the unit assignment line.
+    marker: String,
+    len: String,
+    new: u32,
+    added: String,
+}
+
+fn plan(found: Found, unit: LengthUnit) -> Result<Plan, String> {
+    if !found.unknown.is_empty() {
+        let l: Vec<_> = found.unknown.into_iter().collect();
+        return Err(format!("these entities carry lengths this export cannot rescale: {}", l.join(", ")));
+    }
+    let (Some(assign), Some(len)) = (found.assign, found.len_unit) else {
+        return Err("the file has no length unit to replace".into());
+    };
+    // the new unit goes in the unit assignment only; quantities and map units keep the metre
+    let new = found.max + 1;
+    let mut added = String::new();
+    let def = match unit {
+        LengthUnit::Millimetre => "IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)".to_string(),
+        LengthUnit::Centimetre => "IFCSIUNIT(*,.LENGTHUNIT.,.CENTI.,.METRE.)".to_string(),
+        LengthUnit::Foot | LengthUnit::Inch => {
+            let (name, m) = if unit == LengthUnit::Foot { ("FOOT", 0.3048) } else { ("INCH", 0.0254) };
+            added.push_str(&format!("#{}=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);\n", new + 1));
+            added.push_str(&format!("#{}=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE({}),{len});\n", new + 2, real(m)));
+            format!("IFCCONVERSIONBASEDUNIT(#{},.LENGTHUNIT.,'{name}',#{})", new + 1, new + 2)
+        }
+        LengthUnit::Metre => return Err("the file is in metres already".into()),
+    };
+    added.push_str(&format!("#{new}={def};\n"));
+    Ok(Plan { marker: format!("{assign}=IFCUNITASSIGNMENT("), len, new, added })
+}
+
+impl Plan {
+    /// `line` as written: the unit assignment names the new length unit.
+    fn assigned(&self, line: String) -> String {
+        if !line.starts_with(&self.marker) {
+            return line;
+        }
+        let Some(end) = line.find(");") else { return line };
+        let (len, new) = (&self.len, self.new);
+        let list = line[..end].replacen(&format!("{len},"), &format!("#{new},"), 1).replacen(&format!("{len})"), &format!("#{new})"), 1);
+        format!("{list}{}", &line[end..])
+    }
+
+    /// One DATA line written: the new unit goes before the end of the section.
+    fn write(&self, line: &str, unit: LengthUnit, k: f64, ended: &mut bool, out: &mut dyn Put) {
+        if !*ended && line == "ENDSEC;\n" {
+            out.put(&self.added);
+            *ended = true;
+        }
+        let l = line_in(line, unit, k, &mut Found::default()).unwrap_or_else(|| line.to_string());
+        out.put(&self.assigned(l));
+    }
+}
+
 /// `file` with its length unit changed to `unit`. `Err` lists the entity classes this does not
 /// know that carry real numbers; nothing is changed then.
 pub(super) fn convert(file: &str, unit: LengthUnit) -> Result<String, String> {
@@ -277,124 +418,88 @@ pub(super) fn convert(file: &str, unit: LengthUnit) -> Result<String, String> {
     }
     let k = unit.per_metre();
     let (head, rest) = file.split_once("DATA;\n").ok_or("no DATA section")?;
-    let mut max = 0u32;
-    let mut unknown = BTreeSet::new();
+    let mut found = Found::default();
+    for line in rest.split_inclusive('\n') {
+        line_in(line, unit, k, &mut found);
+    }
+    let plan = plan(found, unit)?;
     let mut out = String::with_capacity(file.len() + 256);
     out.push_str(head);
     out.push_str("DATA;\n");
-    let mut assign: Option<String> = None;
-    let mut len_unit: Option<String> = None;
-    let mut body_out = String::with_capacity(rest.len());
+    let mut ended = false;
     for line in rest.split_inclusive('\n') {
-        let t = line.trim_end();
-        let Some((id, def)) = t.strip_prefix('#').and_then(|l| l.split_once('=')) else {
-            body_out.push_str(line);
-            continue;
-        };
-        max = max.max(id.parse().unwrap_or(0));
-        let Some(open) = def.find('(') else {
-            body_out.push_str(line);
-            continue;
-        };
-        let class = &def[..open];
-        let inner = &def[open + 1..def.rfind(");").unwrap_or(def.len())];
-        if class == "IFCSIUNIT" && inner.starts_with("*,.LENGTHUNIT.,$,.METRE.") {
-            len_unit = Some(format!("#{id}"));
-        }
-        if class == "IFCUNITASSIGNMENT" {
-            assign = Some(format!("#{id}"));
-        }
-        let new_args: Option<String> = match rule(class) {
-            None => {
-                if numbers(inner).iter().any(|n| n.2) {
-                    unknown.insert(class.to_string());
-                }
-                None
-            }
-            Some(Rule::Plain | Rule::OwnUnit) => None,
-            Some(Rule::Qty(at)) => {
-                let args = split(inner);
-                let no_unit = args.get(2).is_some_and(|&(a, z)| inner[a..z].trim() == "$");
-                args.get(at).filter(|_| no_unit).map(|&(a, z)| format!("{}{}{}", &inner[..a], scale_all(&inner[a..z], k), &inner[z..]))
-            }
-            Some(Rule::Coords) => Some(scale_all(inner, k)),
-            Some(Rule::At(ix)) => {
-                let args = split(inner);
-                let mut s = String::with_capacity(inner.len() + 8);
-                for (n, &(a, z)) in args.iter().enumerate() {
-                    if n > 0 {
-                        s.push(',');
-                    }
-                    let tok = &inner[a..z];
-                    s.push_str(&if ix.contains(&n) && numbers(tok).iter().any(|x| x.2) { scale_all(tok, k) } else { tok.to_string() });
-                }
-                Some(s)
-            }
-            Some(Rule::Prop) => {
-                let args = split(inner);
-                let own_unit = args.get(3).is_some_and(|&(a, z)| inner[a..z].trim() != "$");
-                (!own_unit).then(|| scale_typed(inner, k))
-            }
-            Some(Rule::Map) => {
-                let args = split(inner);
-                let mut s = String::with_capacity(inner.len() + 8);
-                for (n, &(a, z)) in args.iter().enumerate() {
-                    if n > 0 {
-                        s.push(',');
-                    }
-                    let tok = &inner[a..z];
-                    if n == 7 {
-                        // map units per project unit
-                        let v: f64 = if tok.trim() == "$" { 1.0 } else { tok.trim().parse().unwrap_or(1.0) };
-                        s.push_str(&real(v * unit.metres()));
-                    } else {
-                        s.push_str(tok);
-                    }
-                }
-                Some(s)
-            }
-        };
-        match new_args {
-            Some(a) => {
-                body_out.push_str(&format!("#{id}={class}({a});\n"));
-            }
-            None => body_out.push_str(line),
-        }
+        plan.write(line, unit, k, &mut ended, &mut out);
     }
-    if !unknown.is_empty() {
-        let l: Vec<_> = unknown.into_iter().collect();
-        return Err(format!("these entities carry lengths this export cannot rescale: {}", l.join(", ")));
+    if !ended {
+        out.push_str(&plan.added);
+        out.push_str(TRAILER);
     }
-    let (Some(assign), Some(len)) = (assign, len_unit) else {
-        return Err("the file has no length unit to replace".into());
-    };
-    // the new unit goes in the unit assignment only; quantities and map units keep the metre
-    let new = max + 1;
-    let def = match unit {
-        LengthUnit::Millimetre => "IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)".to_string(),
-        LengthUnit::Centimetre => "IFCSIUNIT(*,.LENGTHUNIT.,.CENTI.,.METRE.)".to_string(),
-        LengthUnit::Foot | LengthUnit::Inch => {
-            let (name, m) = if unit == LengthUnit::Foot { ("FOOT", 0.3048) } else { ("INCH", 0.0254) };
-            body_out.push_str(&format!("#{}=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);\n", new + 1));
-            body_out.push_str(&format!("#{}=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE({}),{len});\n", new + 2, real(m)));
-            format!("IFCCONVERSIONBASEDUNIT(#{},.LENGTHUNIT.,'{name}',#{})", new + 1, new + 2)
-        }
-        LengthUnit::Metre => unreachable!(),
-    };
-    body_out.push_str(&format!("#{new}={def};\n"));
-    let marker = format!("#{}=IFCUNITASSIGNMENT(", &assign[1..]);
-    let at = body_out.find(&marker).ok_or("no unit assignment")?;
-    let end = at + body_out[at..].find(");").ok_or("bad unit assignment")?;
-    let list = body_out[at..end].replacen(&format!("{len},"), &format!("#{new},"), 1).replacen(&format!("{len})"), &format!("#{new})"), 1);
-    body_out.replace_range(at..end, &list);
-    out.push_str(&move_trailer(&body_out, TRAILER));
     Ok(out)
 }
 
-/// `text` with the trailer, wherever the appended entities left it, at the end.
-fn move_trailer(text: &str, trailer: &str) -> String {
-    let body = text.replacen(trailer, "", 1);
-    format!("{body}{trailer}")
+/// Calls `each` with every line of `src` (newline kept) and whether it is past `DATA;`;
+/// `stop` gets the bytes read so far and ends the pass with [`CANCELLED`] when it says so.
+fn each_line(src: &mut dyn BufRead, each: &mut dyn FnMut(&str, bool), stop: &dyn Fn(u64) -> bool) -> Result<(), String> {
+    let (mut l, mut data, mut at) = (String::new(), false, 0u64);
+    loop {
+        l.clear();
+        let n = src.read_line(&mut l).map_err(|e| e.to_string())?;
+        if n == 0 {
+            return Ok(());
+        }
+        at += n as u64;
+        if stop(at) {
+            return Err(CANCELLED.into());
+        }
+        each(&l, data);
+        data |= l == "DATA;\n";
+    }
+}
+
+/// [`convert`] of the file `src` into `out` in two passes over the file, neither of which
+/// holds it: the first decides, the second writes. `Ok(Some(why))`: the file cannot convert,
+/// `out` got nothing. `stop` gets the bytes read of both passes (twice the file size in all).
+pub(super) fn convert_file(
+    src: &Path,
+    unit: LengthUnit,
+    out: &mut dyn Put,
+    stop: &dyn Fn(u64) -> bool,
+) -> Result<Option<String>, String> {
+    let k = unit.per_metre();
+    let len = std::fs::metadata(src).map_err(|e| e.to_string())?.len();
+    let open = || -> Result<BufReader<File>, String> {
+        Ok(BufReader::with_capacity(1 << 20, File::open(src).map_err(|e| e.to_string())?))
+    };
+    let mut found = Found::default();
+    each_line(
+        &mut open()?,
+        &mut |l, data| {
+            if data {
+                line_in(l, unit, k, &mut found);
+            }
+        },
+        stop,
+    )?;
+    let plan = match plan(found, unit) {
+        Ok(p) => p,
+        Err(why) => return Ok(Some(why)),
+    };
+    let mut ended = false;
+    each_line(
+        &mut open()?,
+        &mut |l, data| {
+            if data {
+                plan.write(l, unit, k, &mut ended, &mut *out);
+            } else {
+                out.put(l);
+            }
+        },
+        &|n| stop(len + n),
+    )?;
+    if !ended {
+        return Err("file is cut short: no end marker".into());
+    }
+    Ok(None)
 }
 
 #[cfg(test)]

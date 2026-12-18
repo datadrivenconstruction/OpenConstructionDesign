@@ -156,3 +156,34 @@ fn the_in_memory_export_is_one_buffer_of_its_exact_size() {
     assert_eq!(text.capacity(), text.len(), "the file text was grown by doubling");
     assert_eq!(step_problem(&text).map(|n| n > 1200), Ok(true));
 }
+
+/// What a save to a file holds over one more byte of file, against the text export that holds
+/// the file and its post-pass copy. Two sizes, so the fixed reserves of the index cancel out.
+#[test]
+fn the_ifc_save_holds_a_fraction_of_the_file_it_writes() {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("ddc-ifc-save-mem-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let opts = ifc::IfcOptions {
+        schema: ifc::IfcSchema::Ifc4x3,
+        timestamp: Some("2026-01-01T00:00:00".into()),
+        length_unit: Some(ifc::LengthUnit::Millimetre),
+        ..Default::default()
+    };
+    let mut rows = vec![];
+    for n in [400, 1600] {
+        let m = walls(n);
+        let path = dir.join(format!("w{n}.ifc"));
+        let (st, save) = peak_of(|| ifc::export_ifc_file_with(&m, &path, "w.ifc", None, &opts).unwrap());
+        let size = std::fs::metadata(&path).unwrap().len() as f64;
+        assert_eq!(st.bytes as f64, size);
+        let (_, text) = peak_of(|| ifc::export_ifc_with(&m, &opts).unwrap());
+        rows.push((size, save as f64, text as f64));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    let ((s0, f0, t0), (s1, f1, t1)) = (rows[0], rows[1]);
+    let (save, text) = ((f1 - f0) / (s1 - s0), (t1 - t0) / (s1 - s0));
+    println!("ifc save of {s0} and {s1} bytes: peak per file byte {save:.3} saved, {text:.3} as text; peaks {f0} {f1} / {t0} {t1}");
+    assert!(save < 0.5, "the save holds {save:.3} bytes per byte of the file");
+    assert!(text > 2.0, "the text export holds the file and its copy: {text:.3}");
+}

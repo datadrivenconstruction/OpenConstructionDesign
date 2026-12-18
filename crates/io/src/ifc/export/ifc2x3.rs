@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::post::{add_pset, Emit};
+use super::post::{add_pset, Emit, Put};
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::ifc::step::{is_global_id, real, text};
 
@@ -208,7 +208,7 @@ fn polyline(f: &StepFile, e: &mut Emit, a: &[Value]) -> String {
     let pts = a
         .first()
         .and_then(Value::as_ref)
-        .map(|l| rows(f.get(l).and_then(|x| x.args().first())))
+        .map(|l| rows(f.leaf(l).as_deref().and_then(|x| x.first())))
         .unwrap_or_default();
     let xy = |i: usize| (pts[i - 1][0], pts[i - 1][1]);
     let mut seq: Vec<(f64, f64)> = vec![];
@@ -265,7 +265,7 @@ fn face_set(f: &StepFile, e: &mut Emit, a: &[Value]) -> (&'static str, String) {
     let coords = a
         .first()
         .and_then(Value::as_ref)
-        .map(|l| rows(f.get(l).and_then(|x| x.args().first())))
+        .map(|l| rows(f.leaf(l).as_deref().and_then(|x| x.first())))
         .unwrap_or_default();
     let pts: Vec<u32> = coords.iter().map(|c| point(e, c)).collect();
     let closed = matches!(a.get(2), Some(Value::Enum(t)) if t == "T");
@@ -306,7 +306,7 @@ fn polygonal_set(f: &StepFile, e: &mut Emit, a: &[Value]) -> (&'static str, Stri
     let coords = a
         .first()
         .and_then(Value::as_ref)
-        .map(|l| rows(f.get(l).and_then(|x| x.args().first())))
+        .map(|l| rows(f.leaf(l).as_deref().and_then(|x| x.first())))
         .unwrap_or_default();
     let pts: Vec<u32> = coords.iter().map(|c| point(e, c)).collect();
     let closed = matches!(a.get(1), Some(Value::Enum(t)) if t == "T");
@@ -679,7 +679,7 @@ fn convert(
     notes: &mut Vec<String>,
 ) -> String {
     let class = f.type_of(id).unwrap_or_default();
-    let mut a = f.args(id).to_vec();
+    let mut a = f.leaf(id).map(|x| x.to_vec()).unwrap_or_default();
     let mut name = class;
     match class {
         "IFCINDEXEDPOLYCURVE" => {
@@ -885,18 +885,18 @@ pub(super) fn downgrade(
     f: &StepFile,
     e: &mut Emit,
     oh: u32,
-    out: &mut String,
+    out: &mut dyn Put,
     notes: &mut Vec<String>,
     file_qto: &HashSet<String>,
 ) {
     let mut facts = Facts::default();
     for (id, t) in f.iter() {
         if t == "IFCTRIANGULATEDFACESET" {
-            let closed = matches!(f.args(id).get(2), Some(Value::Enum(c)) if c == "T");
+            let closed = matches!(f.leaf(id).as_deref().and_then(|a| a.get(2)), Some(Value::Enum(c)) if c == "T");
             facts.closed.insert(id, closed);
         }
         if t == "IFCPOLYGONALFACESET" {
-            let closed = matches!(f.args(id).get(1), Some(Value::Enum(c)) if c == "T");
+            let closed = matches!(f.leaf(id).as_deref().and_then(|a| a.get(1)), Some(Value::Enum(c)) if c == "T");
             facts.closed.insert(id, closed);
         }
     }
@@ -904,6 +904,9 @@ pub(super) fn downgrade(
     qto_names(f, &mut facts, file_qto);
     georef_psets(f, e, oh);
     for (id, class) in f.iter() {
+        if out.stopped() {
+            return;
+        }
         if dropped(class) || e.dropped.contains(&id) || facts.gone.contains(&id) {
             continue;
         }
@@ -913,7 +916,7 @@ pub(super) fn downgrade(
             let points = line.matches('#').count().saturating_sub(1);
             facts.ends.insert(id, points.saturating_sub(1) as f64);
         }
-        out.push_str(&line);
-        out.push('\n');
+        out.put(&line);
+        out.put("\n");
     }
 }
