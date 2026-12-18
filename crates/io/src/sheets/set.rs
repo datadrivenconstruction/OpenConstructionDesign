@@ -958,7 +958,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         }
     };
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
-        true => super::North::of(m, &s.standard, ctx)?,
+        true => super::North::of(m, &s.standard, ctx, of_building)?,
         false => None,
     };
     let details = m.viewport_details(id).map_err(me)?;
