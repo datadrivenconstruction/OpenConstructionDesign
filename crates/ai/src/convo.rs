@@ -34,8 +34,10 @@ fn system_prompt(locale: &str, note: &str) -> String {
     format!("{}{note}\n\nThe person's interface language: `{locale}`.\n", system_base().trim_end())
 }
 pub const ACTOR_CHAT: &str = "chat";
-const MAX_RETRIES: u32 = crate::limits::RETRIES.u32v();
-const MAX_RETRY_WAIT_S: u64 = crate::limits::RETRY_WAIT.n();
+pub(crate) const MAX_RETRIES: u32 = crate::limits::RETRIES.u32v();
+pub(crate) const MAX_RETRY_WAIT_S: u64 = crate::limits::RETRY_WAIT.n();
+/// The first wait where the refusal names none; each next one is longer by as much.
+pub(crate) const RETRY_BACKOFF: Duration = Duration::from_secs(1);
 const IMAGE_TOKENS: u64 = 1500;
 const CANCEL_POLL: Duration = Duration::from_millis(50);
 const TRUNCATED: &str = "…[truncated]";
@@ -851,7 +853,7 @@ impl Conversation {
             cancel,
             messages,
             session: Usage::default(),
-            backoff: Duration::from_secs(1),
+            backoff: RETRY_BACKOFF,
             nonce: boundary_nonce(),
             loaded: Default::default(),
             intent_hint: false,
@@ -1710,7 +1712,7 @@ impl Conversation {
         ev: &mut dyn FnMut(ConvoEvent),
     ) -> Result<StepAcc, ProviderError> {
         let mut attempts = 0u32;
-        // the browser cannot wait inside a frame: the person sees the refusal and asks again
+        // the browser cannot wait inside a frame: there the mailbox asks the host again
         let retries = if cfg!(target_arch = "wasm32") { 0 } else { MAX_RETRIES };
         loop {
             let req = ChatRequest {
