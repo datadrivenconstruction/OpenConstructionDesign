@@ -26,7 +26,7 @@ fn built(key: &str, ty: &str, vals: &[(&str, f64)], lod: Lod) -> (Family, Resolv
         (if inst { &mut iv } else { &mut v }).push((k.to_string(), Value::Num(*x)));
     }
     let r = f.resolve(&v, &iv).unwrap();
-    let b = f.build(&r, lod).unwrap();
+    let b = f.build_shown(&r, lod).unwrap();
     (f, r, b)
 }
 

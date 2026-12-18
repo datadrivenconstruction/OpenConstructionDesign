@@ -277,14 +277,17 @@ extrude Hole void rect(0.25m, 0.25m, 0.75m, 0.75m) z(0m, 1m)
     let f = Family::parse(src).unwrap();
     let r = f.resolve(&[], &[]).unwrap();
     for lod in [Lod::Medium, Lod::Fine] {
-        let b = f.build(&r, lod).unwrap();
+        let b = f.build_shown(&r, lod).unwrap();
         near(shown_volume(&b, "Slab"), 0.75, 1e-9);
         near(b.volume, 0.75, 1e-12);
         // the hole walls belong to the slab
         assert!(b.mesh.face_of.iter().all(|k| b.parts[*k as usize].name == "Slab"));
     }
-    // coarse keeps the plain body
-    let b = f.build(&r, Lod::Coarse).unwrap();
+    // coarse, and checks and quantities (`build`), keep the plain body
+    let b = f.build_shown(&r, Lod::Coarse).unwrap();
+    near(shown_volume(&b, "Slab"), 1.0, 1e-9);
+    near(b.volume, 0.75, 1e-12);
+    let b = f.build(&r, Lod::Fine).unwrap();
     near(shown_volume(&b, "Slab"), 1.0, 1e-9);
     near(b.volume, 0.75, 1e-12);
 }
@@ -298,9 +301,11 @@ extrude Slot void rect(0.5m, 0.25m, 2.5m, 0.75m) z(0m, 1m)
 ";
     let f = Family::parse(src).unwrap();
     let r = f.resolve(&[], &[]).unwrap();
-    let b = f.build(&r, Lod::Fine).unwrap();
+    for lod in [Lod::Coarse, Lod::Fine] {
+        near(f.build(&r, lod).unwrap().volume, 1.5, 1e-9);
+    }
+    let b = f.build_shown(&r, Lod::Fine).unwrap();
     near(shown_volume(&b, "A") + shown_volume(&b, "B"), 1.5, 1e-9);
-    near(b.volume, 1.5, 1e-9);
 }
 
 #[test]
