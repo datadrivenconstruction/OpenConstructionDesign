@@ -126,6 +126,7 @@ fn exact_stair(pl: &mut Plan, storey: Option<usize>, kv: &Kv) -> Result<PStair, 
         thickness: req(9)?,
         stringer: v[10].zip(v[11]),
         material: kv.get("Material").cloned().unwrap_or_default(),
+        post: kv.get("Post").map(String::as_str) == Some("1"),
     };
     let level = level_for(pl, storey, 0.0);
     let top = kv.get("TopLevel").filter(|t| !t.is_empty()).cloned();

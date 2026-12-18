@@ -289,6 +289,7 @@ fn stair_spec(f: &Fx) -> StairSpec {
         thickness: 0.15,
         stringer: None,
         material: "Concrete".into(),
+        post: false,
     }
 }
 

@@ -217,3 +217,51 @@ fn c12_curved_walls_free_form_slab_and_dome() {
     let arcs = ids(&ed, "wall").into_iter().filter(|&w| ed.model.wall_bulge(w).unwrap().abs() > 0.4).count();
     assert_eq!(arcs, 4, "curved walls");
 }
+
+/// A roof's walls name walls: a slot that made a door is refused, not taken for a wall of its id.
+#[test]
+fn roof_walls_refuse_a_slot_that_is_not_a_wall() {
+    let text = serde_json::json!({"prompt": "Walls up to the roof", "calls": [
+        ["create_elements", {"title": "Walls", "cat": "wall", "items": [{"a": [0, 0], "b": [6, 0], "height": 3.0}, {"a": [0, 4], "b": [6, 4], "height": 3.0}]}],
+        ["create_elements", {"title": "Door", "cat": "door", "items": [{"wall": "wall:n1", "along": 1.0, "width": 0.9, "height": 2.1}]}],
+        ["create_elements", {"title": "Roof", "cat": "roof", "items": [{"ring": [[0, 0], [6, 0], [6, 4], [0, 4]], "slope": 30}]}],
+        ["update_elements", {"title": "Attach", "target": {"refs": ["roof:n4"]}, "set": {"walls": "wall:n3"}}]
+    ]})
+    .to_string();
+    let (prompt, turns) = ddc_app::ai::ui::demo::script_of(&text).unwrap();
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    let provider = ScriptedProvider::new(turns);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, &prompt, Mode::Propose);
+    let r = tool_results(&provider);
+    assert_eq!(r.iter().map(|x| x.1).collect::<Vec<_>>(), [false, false, false, true], "{r:?}");
+    assert!(r[3].0.contains("wall:n3 is not a wall"), "{}", r[3].0);
+}
+
+/// The balustrade of a sloped slab stands on its top: 0 at x = 0, 0.6 m higher at x = 6.
+#[test]
+fn a_balustrade_climbs_with_a_sloped_slab() {
+    let mut ed = build("sloped", &serde_json::json!({"prompt": "A slab", "expect": {"slab": 1}, "calls": [
+        ["create_elements", {"title": "Slab", "cat": "floor", "items": [{"outer": [[0, 0], [6, 0], [6, 4], [0, 4]]}]}]
+    ]}).to_string());
+    let slab = ids(&ed, "slab")[0];
+    let slope = ddc_geom::slope::Plane::arrow(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.6);
+    ed.model.set_slab_slope(slab, slope).unwrap();
+    ed.reload().unwrap();
+    let call = serde_json::json!({"title": "Balustrade", "cat": "railing", "items": [{"floor": format!("floor:{slab}")}]});
+    let (prompt, turns) =
+        ddc_app::ai::ui::demo::script_of(&serde_json::json!({"prompt": "Add it", "calls": [["create_elements", call]]}).to_string()).unwrap();
+    let provider = ScriptedProvider::new(turns);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, &prompt, Mode::Propose);
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{}", r[0].0);
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    let p = rail(&ed, ids(&ed, "railing")[0]);
+    let z0 = p[0].z - p[0].x * 0.1;
+    assert!(p.iter().all(|q| (q.z - z0 - q.x * 0.1).abs() < 1e-6), "{p:?}");
+    let (lo, hi) = p.iter().fold((f64::MAX, f64::MIN), |(l, h), q| (l.min(q.z), h.max(q.z)));
+    assert!((hi - lo - 0.59).abs() < 0.01, "{lo} to {hi}");
+}

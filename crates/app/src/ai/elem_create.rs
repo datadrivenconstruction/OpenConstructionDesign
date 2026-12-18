@@ -354,7 +354,10 @@ fn slab_edge(m: &Model, slab: i64, o: &J) -> Result<(i64, RailingHost), Error> {
     if pts.len() < 2 {
         return Err(bad("from and to are the same point".into()));
     }
-    Ok((level, RailingHost::Path(pts.into_iter().map(|p| (p.0, p.1, top)).collect())))
+    // on a sloped slab the offset is the top at the slope's base point
+    let slope = m.slab_slope(slab)?;
+    let z = |p: (f64, f64)| top + slope.as_ref().map_or(0.0, |s| s.rise(v2(p.0, p.1)));
+    Ok((level, RailingHost::Path(pts.into_iter().map(|p| (p.0, p.1, z(p))).collect())))
 }
 
 /// A closed outline as the line curves the sketch tool draws; a repeated first point is dropped.

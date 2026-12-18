@@ -861,6 +861,40 @@ mod tests {
     }
 
     #[test]
+    fn a_curved_curtain_wall_is_curved_in_the_glb() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let sec = ddc_model::MullionSection::Rect { w: 0.05, d: 0.1 };
+        let id = ed
+            .model
+            .add_curtain_wall(&ddc_model::CurtainSpec {
+                level: ed.level,
+                name: "CW".into(),
+                a: (0.0, 0.0),
+                b: (8.0, 0.0),
+                bulge: 0.4,
+                base_offset: 0.0,
+                height: 3.0,
+                u: ddc_model::GridLines::Spacing(1.0),
+                v: ddc_model::GridLines::Spacing(1.5),
+                interior: sec,
+                border: sec,
+                lines: Default::default(),
+                top: vec![],
+            })
+            .unwrap();
+        ed.reload().unwrap();
+        let g = build(&mut ed, "t").unwrap().gltf;
+        let ys: Vec<f32> = g
+            .nodes
+            .iter()
+            .filter(|n| n.extras["ddc"]["table"] == "curtain_wall" && n.extras["ddc"]["id"] == id)
+            .flat_map(|n| g.meshes[n.mesh].positions.iter().map(|p| p[1] + n.translation[1]))
+            .collect();
+        let off = ys.iter().fold(0f32, |m, y| m.max(y.abs()));
+        assert!((off - 1.6).abs() < 0.12, "the bodies stand {off} m off the chord");
+    }
+
+    #[test]
     fn colours_are_linear_and_only_glass_is_see_through() {
         let mut g = Gltf::new("t");
         let frame = material(&mut g, "curtain", TAG_MULLION);

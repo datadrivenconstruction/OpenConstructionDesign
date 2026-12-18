@@ -829,6 +829,25 @@ impl PlanState {
         s0
     }
 
+    /// A `cat:nK` in a text value whose slot K made an element of another kind, with the reason.
+    pub fn wrong_slot(&self, text: &str) -> Option<String> {
+        for w in text.split([',', ' ']) {
+            let Some((cat, n)) = w.trim().split_once(":n") else { continue };
+            let Ok(n) = n.parse::<u32>() else { continue };
+            let Some(want) = ref_cat(cat).map(table_of) else { continue };
+            let (Some(&id), Some(owner)) = (self.slots.get(&n), self.slot_owner.get(&n)) else {
+                return Some(format!("no new element n{n} in this plan"));
+            };
+            let made: Vec<ElKey> =
+                self.steps.iter().filter(|s| s.0 == *owner).flat_map(|s| s.1.iter()).flat_map(super::exec::created_keys).collect();
+            let has = |t: &str| made.iter().any(|k| k.1 == id && k.0 == t);
+            if !made.is_empty() && !has(want) {
+                return Some(format!("{cat}:n{n} is not a {cat}: that slot made another kind of element"));
+            }
+        }
+        None
+    }
+
     /// Dependencies from slots plus parameters this item writes by name.
     pub fn depends_of(&self, op: &PlanOp) -> Vec<u32> {
         let mut d: Vec<u32> = op
@@ -2563,6 +2582,7 @@ pub(super) fn resolve_group(
                 let mut s = cx.ed.model.country_stair(*level, *top_level, *origin, *angle);
                 s.top_offset = *top_offset;
                 s.shape = *shape;
+                s.post = shape.takes_post();
                 s.width = *width;
                 s.max_riser = *max_riser;
                 s.landing = *landing;
