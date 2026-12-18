@@ -1,0 +1,34 @@
+{
+ "name": "Straight stair on stringers",
+ "category": "stairs",
+ "ifc": "IfcStair STRAIGHT_RUN_STAIR",
+ "params": [
+  {"name": "H", "type": "length", "scope": "instance", "unit": "mm", "default": 3000, "min": 1000, "max": 6000},
+  {"name": "W", "type": "length", "unit": "mm", "default": 1000},
+  {"name": "Going", "type": "length", "unit": "mm", "default": 270},
+  {"name": "Ts", "type": "length", "unit": "mm", "default": 40},
+  {"name": "Sd", "type": "length", "unit": "mm", "default": 250},
+  {"name": "St", "type": "length", "unit": "mm", "default": 12},
+  {"name": "Nose", "type": "length", "unit": "mm", "default": 25},
+  {"name": "Rail", "type": "bool", "scope": "instance", "default": true},
+  {"name": "N", "type": "int", "formula": "round(H / 175mm)"},
+  {"name": "Riser", "type": "length", "formula": "H / N"},
+  {"name": "Run", "type": "length", "formula": "Going * (N - 1)"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"poly": [["0", "0"], ["Run", "H - Riser"], ["Run", "H"], ["0", "Riser"]]}, "dir": "y", "z": ["0", "W + 2 * St"], "detail": "coarse", "material": "Steel"},
+  {"name": "Stringers", "extrude": {"poly": [["0", "0"], ["Run", "H - Riser"], ["Run", "H - Riser + Sd"], ["0", "Sd"]]}, "dir": "y", "z": ["0", "St"], "pattern": "array(2, 0mm, W + St, 0mm)", "detail": ["medium", "fine"], "material": "Black steel"},
+  {"name": "Treads", "extrude": {"rect": ["-Nose", "St", "Going", "St + W"]}, "z": ["Riser - Ts", "Riser"], "pattern": "array(N - 1, Going, 0mm, Riser)", "detail": ["medium", "fine"], "material": "Oak"},
+  {"name": "Posts", "extrude": {"circle": ["Going / 2", "St / 2", "15mm"]}, "z": ["Riser", "Riser + 900mm"], "pattern": "array(N - 1, Going, 0mm, Riser)", "visible": "Rail", "detail": "fine", "material": "Stainless steel"},
+  {"name": "Handrail", "sweep": {"circle": ["0", "0", "21mm"]}, "path": [["0", "St / 2", "Riser + 900mm"], ["Run", "St / 2", "H + 900mm"]], "visible": "Rail", "detail": ["medium", "fine"], "material": "Stainless steel"}
+ ],
+ "types": [
+  {"name": "Steel 1000", "values": {"W": 1000, "Going": 270, "Sd": 250, "St": 12}},
+  {"name": "Steel 1200", "values": {"W": 1200, "Going": 280, "Sd": 280, "St": 15}},
+  {"name": "Timber 900", "values": {"W": 900, "Going": 250, "Sd": 280, "St": 50, "Ts": 40}}
+ ],
+ "tests": [
+  {"H": 2700},
+  {"Rail": false}
+ ]
+}

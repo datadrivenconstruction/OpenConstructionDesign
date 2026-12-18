@@ -94,6 +94,9 @@ struct Prof {
     centroid: V2,
     /// (center, radius) for a circle.
     circle: Option<(V2, f64)>,
+    /// Inner outline of a hollow profile (ring, frame), counter-clockwise, one point for each
+    /// point of `pts`; empty for a solid one.
+    hole: Vec<V2>,
 }
 
 fn cross(a: V2, b: V2, c: V2) -> f64 {
@@ -133,6 +136,7 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
                 area: (xb - xa) * (yb - ya),
                 centroid: v2((xa + xb) / 2.0, (ya + yb) / 2.0),
                 circle: None,
+                hole: vec![],
             })
         }
         Profile::Circle(a) => {
@@ -151,6 +155,7 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
                 area: std::f64::consts::PI * rad * rad,
                 centroid: c,
                 circle: Some((c, rad)),
+                hole: vec![],
             })
         }
         Profile::Poly(v) => {
@@ -179,6 +184,7 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
                 area: a.abs(),
                 centroid,
                 circle: None,
+                hole: vec![],
             })
         }
         Profile::Curve(c, v) => {
@@ -191,32 +197,95 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
             let pts = c.points(&vals, n).map_err(|m| gerr(what, m))?;
             // the area does not depend on the level of detail
             let fine = c.points(&vals, 1024).map_err(|m| gerr(what, m))?;
-            Ok(Prof { pts, area: poly::area(&fine), centroid: poly::centroid(&fine), circle: None })
+            Ok(Prof { pts, area: poly::area(&fine), centroid: poly::centroid(&fine), circle: None, hole: vec![] })
+        }
+        Profile::Ring(a) => {
+            let (c, ro, ri) = (v2(l(&a[0])?, l(&a[1])?), l(&a[2])?, l(&a[3])?);
+            if ri.is_nan() || ro.is_nan() || ri <= 1e-9 || ro <= ri + 1e-9 {
+                return Err(gerr(what, format!("ring needs outer r above inner r above 0, got {ro} and {ri}")));
+            }
+            let at = |rad: f64| -> Vec<V2> {
+                (0..n)
+                    .map(|k| {
+                        let t = TAU * k as f64 / n as f64;
+                        v2(c.x + rad * t.cos(), c.y + rad * t.sin())
+                    })
+                    .collect()
+            };
+            let area = std::f64::consts::PI * (ro * ro - ri * ri);
+            Ok(Prof { pts: at(ro), area, centroid: c, circle: None, hole: at(ri) })
+        }
+        Profile::Frame(a) => {
+            let (x0, y0, x1, y1, t) = (l(&a[0])?, l(&a[1])?, l(&a[2])?, l(&a[3])?, l(&a[4])?);
+            let (xa, xb, ya, yb) = (x0.min(x1), x0.max(x1), y0.min(y1), y0.max(y1));
+            if t.is_nan() || t <= 1e-9 || 2.0 * t >= (xb - xa).min(yb - ya) - 1e-9 {
+                return Err(gerr(what, format!("frame wall {t} must be above 0 and leave an opening")));
+            }
+            let quad = |d: f64| vec![v2(xa + d, ya + d), v2(xb - d, ya + d), v2(xb - d, yb - d), v2(xa + d, yb - d)];
+            let area = (xb - xa) * (yb - ya) - (xb - xa - 2.0 * t) * (yb - ya - 2.0 * t);
+            Ok(Prof { pts: quad(0.0), area, centroid: v2((xa + xb) / 2.0, (ya + yb) / 2.0), circle: None, hole: quad(t) })
         }
     }
 }
 
-/// Placement of one pattern copy: turn by `rot` about the origin, then move by `t`.
+/// Placement of one pattern copy: turn by the rotation `m` (rows) about the origin, then move by `t`.
 #[derive(Clone, Copy)]
 struct Tf {
-    rot: f64,
+    m: [[f64; 3]; 3],
     t: V3,
 }
 
 impl Tf {
-    const ID: Tf = Tf { rot: 0.0, t: V3 { x: 0.0, y: 0.0, z: 0.0 } };
+    const ID: Tf = Tf { m: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], t: V3 { x: 0.0, y: 0.0, z: 0.0 } };
+    fn moved(t: V3) -> Tf {
+        Tf { t, ..Tf::ID }
+    }
+    /// Counter-clockwise turn by `th` about the axis `ax` through `c`: for x the turn is in the
+    /// (y, z) plane, for y in the (x, z) plane, as the profile of an extrusion along that axis.
+    fn turned(ax: Axis, th: f64, c: V3) -> Tf {
+        let (s, k) = th.sin_cos();
+        let m = match ax {
+            Axis::Z => [[k, -s, 0.0], [s, k, 0.0], [0.0, 0.0, 1.0]],
+            Axis::X => [[1.0, 0.0, 0.0], [0.0, k, -s], [0.0, s, k]],
+            Axis::Y => [[k, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, k]],
+        };
+        let r = Tf { m, t: v3(0.0, 0.0, 0.0) };
+        Tf { m, t: c - r.p3(c) }
+    }
+    /// The copy stays upright: plan outlines can be turned with it.
+    fn upright(&self) -> bool {
+        self.m[2] == [0.0, 0.0, 1.0] && self.m[0][2] == 0.0 && self.m[1][2] == 0.0
+    }
     fn p2(&self, p: V2) -> V2 {
-        let (s, c) = self.rot.sin_cos();
-        v2(c * p.x - s * p.y + self.t.x, s * p.x + c * p.y + self.t.y)
+        let q = self.p3(v3(p.x, p.y, 0.0));
+        v2(q.x, q.y)
     }
     fn p3(&self, p: V3) -> V3 {
-        let q = self.p2(v2(p.x, p.y));
-        v3(q.x, q.y, p.z + self.t.z)
+        let m = &self.m;
+        v3(
+            m[0][0] * p.x + m[0][1] * p.y + m[0][2] * p.z + self.t.x,
+            m[1][0] * p.x + m[1][1] * p.y + m[1][2] * p.z + self.t.y,
+            m[2][0] * p.x + m[2][1] * p.y + m[2][2] * p.z + self.t.z,
+        )
     }
     /// `self` after `a`.
     fn after(&self, a: &Tf) -> Tf {
-        let q = self.p3(a.t);
-        Tf { rot: self.rot + a.rot, t: q }
+        let mut m = [[0.0; 3]; 3];
+        for (i, row) in m.iter_mut().enumerate() {
+            for (j, x) in row.iter_mut().enumerate() {
+                *x = (0..3).map(|k| self.m[i][k] * a.m[k][j]).sum();
+            }
+        }
+        Tf { m, t: self.p3(a.t) }
+    }
+}
+
+/// Centre of a turn in 3D from its two profile coordinates.
+fn centre(ax: Axis, c1: f64, c2: f64) -> V3 {
+    match ax {
+        Axis::Z => v3(c1, c2, 0.0),
+        Axis::X => v3(0.0, c1, c2),
+        Axis::Y => v3(c1, 0.0, c2),
     }
 }
 
@@ -236,31 +305,23 @@ fn placements(pat: &[Pattern], r: &Resolved, name: &str) -> Result<Vec<Tf>, Fami
         let step: Vec<Tf> = match p {
             Pattern::Array(_) => {
                 let d = v3(l(&a[1])?, l(&a[2])?, l(&a[3])?);
-                (0..count(&a[0])?).map(|k| Tf { rot: 0.0, t: d * k as f64 }).collect()
+                (0..count(&a[0])?).map(|k| Tf::moved(d * k as f64)).collect()
             }
             Pattern::Grid(_) => {
                 let (nx, ny, dx, dy) = (count(&a[0])?, count(&a[1])?, l(&a[2])?, l(&a[3])?);
                 (0..ny)
-                    .flat_map(|j| (0..nx).map(move |i| Tf { rot: 0.0, t: v3(dx * i as f64, dy * j as f64, 0.0) }))
+                    .flat_map(|j| (0..nx).map(move |i| Tf::moved(v3(dx * i as f64, dy * j as f64, 0.0))))
                     .collect()
             }
-            Pattern::Polar(_) => {
-                let (n, c) = (count(&a[0])?, v2(l(&a[1])?, l(&a[2])?));
+            Pattern::Polar(_, ax) => {
+                let (n, c) = (count(&a[0])?, centre(*ax, l(&a[1])?, l(&a[2])?));
                 let sweep = num(&a[3], r, ANGLE, name)?;
                 let d = if sweep.abs() >= TAU - 1e-9 { sweep / n as f64 } else { sweep / (n.max(2) - 1) as f64 };
-                (0..n)
-                    .map(|k| {
-                        let turn = Tf { rot: d * k as f64, t: v3(0.0, 0.0, 0.0) };
-                        let back = turn.p2(c);
-                        Tf { rot: turn.rot, t: v3(c.x - back.x, c.y - back.y, 0.0) }
-                    })
-                    .collect()
+                (0..n).map(|k| Tf::turned(*ax, d * k as f64, c)).collect()
             }
-            Pattern::Turn(_) => {
-                let (th, c) = (num(&a[0], r, ANGLE, name)?, v2(l(&a[1])?, l(&a[2])?));
-                let turn = Tf { rot: th, t: v3(0.0, 0.0, 0.0) };
-                let back = turn.p2(c);
-                vec![Tf { rot: th, t: v3(c.x - back.x, c.y - back.y, 0.0) }]
+            Pattern::Turn(_, ax) => {
+                let (th, c) = (num(&a[0], r, ANGLE, name)?, centre(*ax, l(&a[1])?, l(&a[2])?));
+                vec![Tf::turned(*ax, th, c)]
             }
         };
         out = out.iter().flat_map(|a| step.iter().map(move |s| s.after(a))).collect();
@@ -272,10 +333,54 @@ fn placements(pat: &[Pattern], r: &Resolved, name: &str) -> Result<Vec<Tf>, Fami
 }
 
 fn placed(m: &Mb, outline: &[(V2, V2)], tf: &Tf) -> (Mb, Vec<(V2, V2)>) {
-    (
-        Mb { pos: m.pos.iter().map(|p| tf.p3(*p)).collect(), tris: m.tris.clone() },
-        outline.iter().map(|(a, b)| (tf.p2(*a), tf.p2(*b))).collect(),
-    )
+    let body = Mb { pos: m.pos.iter().map(|p| tf.p3(*p)).collect(), tris: m.tris.clone() };
+    if tf.upright() {
+        return (body, outline.iter().map(|(a, b)| (tf.p2(*a), tf.p2(*b))).collect());
+    }
+    // a copy tilted about x or y: its plan is the box of the turned body
+    let mut plan = vec![];
+    if !outline.is_empty() {
+        bbox_rect(&body, &mut plan);
+    }
+    (body, plan)
+}
+
+/// Path with every corner replaced by an arc of radius `rad` (centre line), tangent to both
+/// legs; a corner whose legs are too short gets the largest arc that fits half of each leg.
+fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
+    if rad <= 0.0 || pts.len() < 3 {
+        return pts.to_vec();
+    }
+    let mut out = vec![pts[0]];
+    for i in 1..pts.len() - 1 {
+        let (a, v, b) = (pts[i - 1], pts[i], pts[i + 1]);
+        let (la, lb) = ((v - a).len(), (b - v).len());
+        if la < 1e-9 || lb < 1e-9 {
+            out.push(v);
+            continue;
+        }
+        let (din, dout) = ((v - a) * (1.0 / la), (b - v) * (1.0 / lb));
+        let phi = din.dot(dout).clamp(-1.0, 1.0).acos();
+        if phi < 1e-6 || phi > std::f64::consts::PI - 1e-6 {
+            out.push(v);
+            continue;
+        }
+        let half = (phi / 2.0).tan();
+        let tl = (rad * half).min(la / 2.0).min(lb / 2.0);
+        let rr = tl / half;
+        let n = (dout - din * din.dot(dout)).normalized();
+        let start = v - din * tl;
+        let c = start + n * rr;
+        let k = ((segs as f64 * phi / TAU).ceil() as usize).max(2);
+        for j in 0..=k {
+            let t = phi * j as f64 / k as f64;
+            out.push(c - n * (rr * t.cos()) + din * (rr * t.sin()));
+        }
+    }
+    out.push(pts[pts.len() - 1]);
+    // legs used up by two arcs leave repeated points
+    out.dedup_by(|x, y| (*x - *y).len() < 1e-9);
+    out
 }
 
 /// Mesh accumulator for a single body.
@@ -338,6 +443,24 @@ impl Mb {
                 (b - a).cross(c - a).len() * 0.5
             })
             .sum()
+    }
+}
+
+const HOLLOW_ONLY: &str = "ring and frame outlines extrude, revolve or sweep; for a blend or loft use a solid outline and a void, or shell";
+
+/// Cap between an outline and its inner outline, vertex by vertex (both counter-clockwise in
+/// the profile plane); `flip` turns it to face the other way, as `Mb::cap`.
+fn annulus(m: &mut Mb, outer: &[u32], inner: &[u32], flip: bool) {
+    let n = outer.len().min(inner.len());
+    for k in 0..n {
+        let j = (k + 1) % n;
+        if flip {
+            m.t(outer[k], inner[j], outer[j]);
+            m.t(outer[k], inner[k], inner[j]);
+        } else {
+            m.t(outer[k], outer[j], inner[j]);
+            m.t(outer[k], inner[j], inner[k]);
+        }
     }
 }
 
@@ -443,14 +566,25 @@ fn shape(
             };
             let lo: Vec<u32> = p.pts.iter().map(|q| m.v(map(*q, a))).collect();
             let hi: Vec<u32> = p.pts.iter().map(|q| m.v(map(*q, b))).collect();
-            m.cap(&p.pts, &lo, true);
-            m.cap(&p.pts, &hi, false);
+            if p.hole.is_empty() {
+                m.cap(&p.pts, &lo, true);
+                m.cap(&p.pts, &hi, false);
+            } else {
+                let lo_h: Vec<u32> = p.hole.iter().map(|q| m.v(map(*q, a))).collect();
+                let hi_h: Vec<u32> = p.hole.iter().map(|q| m.v(map(*q, b))).collect();
+                annulus(&mut m, &lo, &lo_h, true);
+                annulus(&mut m, &hi, &hi_h, false);
+                sides(&mut m, &hi_h, &lo_h);
+            }
             sides(&mut m, &lo, &hi);
             if *dir == Axis::Y {
                 m.flip(); // (x, w, y) is a reflection
             }
             if *dir == Axis::Z {
                 ring_edges(&p.pts, &mut plan);
+                if !p.hole.is_empty() {
+                    ring_edges(&p.hole, &mut plan);
+                }
             } else {
                 bbox_rect(&m, &mut plan);
             }
@@ -468,7 +602,7 @@ fn shape(
             if th <= 1e-9 || th > TAU + 1e-9 {
                 return Err(gerr(name, "revolve angle must be in (0, 360deg]"));
             }
-            if p.pts.iter().any(|q| q.x < -1e-9) {
+            if p.pts.iter().chain(&p.hole).any(|q| q.x < -1e-9) {
                 return Err(gerr(name, "revolve profile crosses the axis (r < 0)"));
             }
             let full = th > TAU - 1e-9;
@@ -496,6 +630,12 @@ fn shape(
                     .collect();
                 ids.push(ring);
             }
+            // the inner outline of a hollow profile: its own rings, faces turned inwards
+            let hole: Vec<Vec<u32>> = if p.hole.is_empty() {
+                vec![]
+            } else {
+                (0..rings).map(|k| p.hole.iter().map(|q| m.v(at(*q, k))).collect()).collect()
+            };
             let np = p.pts.len();
             for k in 0..n {
                 let (r0, r1) = (&ids[k], &ids[(k + 1) % rings]);
@@ -505,11 +645,23 @@ fn shape(
                     m.t(r0[i], r1[i], r1[j]);
                     m.t(r0[i], r1[j], r0[j]);
                 }
+                if let (Some(h0), Some(h1)) = (hole.get(k), hole.get((k + 1) % rings)) {
+                    for i in 0..np {
+                        let j = (i + 1) % np;
+                        m.t(h0[i], h1[j], h1[i]);
+                        m.t(h0[i], h0[j], h1[j]);
+                    }
+                }
             }
             if !full {
                 let (first, last) = (ids[0].clone(), ids[rings - 1].clone());
-                m.cap(&p.pts, &first, false);
-                m.cap(&p.pts, &last, true);
+                if hole.is_empty() {
+                    m.cap(&p.pts, &first, false);
+                    m.cap(&p.pts, &last, true);
+                } else {
+                    annulus(&mut m, &first, &hole[0], false);
+                    annulus(&mut m, &last, &hole[rings - 1], true);
+                }
             }
             if *dir == Axis::Y {
                 m.flip();
@@ -530,11 +682,18 @@ fn shape(
             }
             th * p.area * p.centroid.x
         }
-        Shape::Sweep { profile, path } => {
+        Shape::Sweep { profile, path, bend } => {
             let p = prof(profile, r, lod.segments(), name)?;
             let mut pts = vec![];
             for q in path {
                 pts.push(v3(l(&q[0])?, l(&q[1])?, l(&q[2])?));
+            }
+            if let Some(b) = bend {
+                let rad = l(b)?;
+                if rad.is_nan() || rad < 0.0 {
+                    return Err(gerr(name, format!("bend radius must be 0 or more, got {rad}")));
+                }
+                pts = bent(&pts, rad, lod.segments());
             }
             let mut dirs = vec![];
             for w in pts.windows(2) {
@@ -553,6 +712,7 @@ fn shape(
             let mut s = s.normalized();
             let mut w = d0.cross(s);
             let mut rings: Vec<Vec<u32>> = vec![];
+            let mut holes: Vec<Vec<u32>> = vec![];
             for (i, &v) in pts.iter().enumerate() {
                 let din = if i == 0 { dirs[0] } else { dirs[i - 1] };
                 let dout = dirs.get(i).copied().unwrap_or(din);
@@ -561,17 +721,16 @@ fn shape(
                     return Err(gerr(name, "path folds back on itself"));
                 }
                 let t = t.normalized();
-                let ring: Vec<u32> = p
-                    .pts
-                    .iter()
-                    .map(|q| {
-                        let pp = v + s * q.x + w * q.y;
-                        // projection along the incoming direction onto the joint plane
-                        let k = (pp - v).dot(t) / din.dot(t);
-                        m.v(pp - din * k)
-                    })
-                    .collect();
+                let mut on_joint = |q: &V2| {
+                    let pp = v + s * q.x + w * q.y;
+                    // projection along the incoming direction onto the joint plane
+                    let k = (pp - v).dot(t) / din.dot(t);
+                    m.v(pp - din * k)
+                };
+                let ring: Vec<u32> = p.pts.iter().map(&mut on_joint).collect();
+                let hole: Vec<u32> = p.hole.iter().map(&mut on_joint).collect();
                 rings.push(ring);
+                holes.push(hole);
                 // ring i lies in the frame of incoming segment i−1: carry it over to segment i
                 if i >= 1 && i < dirs.len() {
                     s = rotate_to(dirs[i - 1], dirs[i], s);
@@ -579,14 +738,24 @@ fn shape(
                 }
             }
             let (first, last) = (rings[0].clone(), rings[rings.len() - 1].clone());
-            m.cap(&p.pts, &first, true);
-            m.cap(&p.pts, &last, false);
+            if p.hole.is_empty() {
+                m.cap(&p.pts, &first, true);
+                m.cap(&p.pts, &last, false);
+            } else {
+                let (h0, h1) = (holes[0].clone(), holes[holes.len() - 1].clone());
+                annulus(&mut m, &first, &h0, true);
+                annulus(&mut m, &last, &h1, false);
+            }
             for k in 0..rings.len() - 1 {
                 let (a, b) = (rings[k].clone(), rings[k + 1].clone());
                 sides(&mut m, &a, &b);
+                if !p.hole.is_empty() {
+                    let (a, b) = (holes[k].clone(), holes[k + 1].clone());
+                    sides(&mut m, &b, &a);
+                }
             }
             bbox_rect(&m, &mut plan);
-            let ap = poly::area(&p.pts);
+            let ap = poly::area(&p.pts) - poly::area(&p.hole);
             m.volume() * p.area / ap
         }
         Shape::Blend {
@@ -596,6 +765,9 @@ fn shape(
             dir,
         } => {
             let (p0, p1) = (prof(bottom, r, lod.segments(), name)?, prof(top, r, lod.segments(), name)?);
+            if !p0.hole.is_empty() || !p1.hole.is_empty() {
+                return Err(gerr(name, HOLLOW_ONLY));
+            }
             if p0.pts.len() != p1.pts.len() {
                 return Err(gerr(
                     name,
@@ -648,6 +820,9 @@ fn shape(
             (b - a) / 6.0 * (a0 + 4.0 * am + a1)
         }
         Shape::Loft { sections, at, dir, round, shell } => {
+            if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
+                return Err(gerr(name, HOLLOW_ONLY));
+            }
             let mesh_at = |segments: usize| -> Result<(Mb, smooth::Loft), FamilyError> {
                 let same = sections.windows(2).all(|w| match (&w[0], &w[1]) {
                     (Profile::Curve(a, _), Profile::Curve(b, _)) => a == b,
@@ -1123,6 +1298,9 @@ impl Family {
             volume = volume.max(0.0);
         }
         for (k, sym) in self.symbols.iter().enumerate() {
+            if sym.name.as_ref().is_some_and(|n| r.hidden.contains(n)) {
+                continue;
+            }
             if sym.vis & PLAN != 0 && sym.vis & lod.bit() != 0 {
                 if let Err(e) = symbol_lines(&sym.shape, r, lod, &mut plan) {
                     let Some(f) = faults.as_mut() else { return Err(e) };
