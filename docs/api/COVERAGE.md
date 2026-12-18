@@ -292,7 +292,6 @@ Every interactive command is one row below, with one of these kinds.
 | `mep.equipment` | api | `create_elements:comp` | place equipment component |
 | `mep.fitting` | select |  | selects fittings touching selected runs |
 | `mep.fixture` | api | `place_fixtures` | place fixture on run |
-| `mep.layout` | api | `layout_services` | lay out the services of a whole building |
 | `mep.light` | api | `place_fixtures` | place light on run |
 | `mep.pipe` | api | `create_elements:mep` | draw pipe run |
 | `mep.room_loads` | api | `room_loads` | room heating and cooling loads as room parameters |

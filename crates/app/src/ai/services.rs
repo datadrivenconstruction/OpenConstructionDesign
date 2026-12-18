@@ -458,6 +458,14 @@ fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     };
 }
 
+/// The same request for some of its targets, along the lines of `variant`.
+fn part_of(r: &NetReq, to: Vec<(i64, String)>, variant: usize) -> NetReq {
+    let mut p = r.clone();
+    p.to = to;
+    p.variant = variant;
+    p
+}
+
 fn step(build: MepBuild) -> ModelStep {
     ModelStep::Mep { build: Box::new(build), expect: vec![] }
 }
@@ -565,7 +573,7 @@ impl Run<'_, '_, '_> {
                         Ok(mut m) => {
                             // what no route reached is tried once more along other lines
                             if r.variant + 1 < ddc_model::ROUTE_VARIANTS && !m.failed.is_empty() {
-                                todo.push(vec![NetReq { variant: r.variant + 1, to: std::mem::take(&mut m.failed), ..r.clone() }]);
+                                todo.push(vec![part_of(r, std::mem::take(&mut m.failed), r.variant + 1)]);
                             }
                             metrics(sum, &m);
                         }
@@ -612,11 +620,11 @@ impl Run<'_, '_, '_> {
 
     fn retry(&self, r: &NetReq, e: &str, todo: &mut Vec<Vec<NetReq>>, sum: &mut RouteMetrics, why: &mut Vec<String>) {
         if r.variant + 1 < ddc_model::ROUTE_VARIANTS && r.to.len() == 1 {
-            todo.push(vec![NetReq { variant: r.variant + 1, ..r.clone() }]);
+            todo.push(vec![part_of(r, r.to.clone(), r.variant + 1)]);
         } else if r.to.len() > 1 {
             let (a, b) = r.to.split_at(r.to.len() / 2);
-            todo.push(vec![NetReq { to: b.to_vec(), ..r.clone() }]);
-            todo.push(vec![NetReq { to: a.to_vec(), ..r.clone() }]);
+            todo.push(vec![part_of(r, b.to_vec(), r.variant)]);
+            todo.push(vec![part_of(r, a.to_vec(), r.variant)]);
         } else {
             sum.failed.extend(r.to.iter().cloned());
             if !why.iter().any(|w| w == e) {

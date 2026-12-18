@@ -6236,6 +6236,7 @@ symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 connector Waste pipe sanitary at(Centre, Wall, Elevation + 300mm) dir(0, 1, 0) size(90mm)
 connector Cold pipe cold_water at(Centre + Width / 2 - 50mm, Wall, Elevation + Height - 100mm) dir(0, -1, 0) size(15mm)
 ---
+ddcf 3
 family Heat Generator
 version 1.0.0
 uid 397d5fcef3a638b60b3ca4815c0616a0
@@ -6270,6 +6271,7 @@ symbol line(-Width / 2, Depth / 2, Width / 2, -Depth / 2) show(medium, fine)
 connector Supply pipe heating outlet at(-Width / 4, 0, Height) dir(0, 0, 1) size(PortD)
 connector Return pipe heating inlet at(Width / 4, 0, Height) dir(0, 0, 1) size(PortD)
 ---
+ddcf 3
 family Cooling Cassette
 version 1.0.0
 uid 97a8b5729ffe054d07b1c974d303085d
@@ -6302,6 +6304,7 @@ symbol rect(-Size / 4, -Size / 4, Size / 4, Size / 4) show(medium, fine)
 connector CHWS pipe chilled_water inlet at(Size / 2 - 25mm, -Size / 5, Height / 2) dir(1, 0, 0) size(PipeD)
 connector CHWR pipe chilled_water outlet at(Size / 2 - 25mm, Size / 5, Height / 2) dir(1, 0, 0) size(PipeD)
 ---
+ddcf 3
 family Water Entry
 version 1.0.0
 uid 4641cc2eb4cde800c325dcfa50b207de
