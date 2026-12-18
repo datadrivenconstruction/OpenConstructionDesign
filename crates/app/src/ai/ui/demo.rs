@@ -173,17 +173,19 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
         });
         return Ok(());
     }
-    if which == "restored" {
+    if which == "restored" || which == "stopped" {
         // the chat a project file brings back: written to the model, then read as on open
         let (prompt, script) = asking(app.sh.cat.lang.code(), false);
         let reply = match script.first().and_then(|t| t.first()) {
             Some(Script::Text(r)) => r.clone(),
             _ => String::new(),
         };
-        app.ed
-            .model
-            .chat_save(&[("user".to_string(), prompt), ("assistant".to_string(), reply)])
-            .map_err(|e| e.to_string())?;
+        let mut talk = vec![("user".to_string(), prompt), ("assistant".to_string(), reply)];
+        if which == "stopped" {
+            // a turn that ended on a provider's English reason, read back as on open
+            talk.push(("stopped".to_string(), "Provider error 429: rate limit exceeded, retry in 20 s".to_string()));
+        }
+        app.ed.model.chat_save(&talk).map_err(|e| e.to_string())?;
         app.prefs.ai_panel_open = true;
         with(|st| {
             st.init(app);
