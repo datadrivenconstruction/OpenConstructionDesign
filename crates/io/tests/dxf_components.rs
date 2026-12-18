@@ -186,3 +186,50 @@ fn instance_values_that_change_the_symbol_get_their_own_block() {
     let big = inserts(&doc).into_iter().find(|i| attr(i, "SIZE") == "0.6").unwrap();
     assert_eq!(big.block, "Stool - Std v2");
 }
+
+const SLEEVE: &str = r#"{"name": "Wall sleeve", "category": "generic", "host": "wall",
+    "params": [{"name": "HostThickness", "type": "length", "scope": "instance", "unit": "mm", "default": 100}],
+    "forms": [{"name": "Tube", "extrude": {"rect": ["-60mm", "1140mm", "60mm", "1260mm"]}, "dir": "y", "z": ["0", "HostThickness"]}],
+    "types": [{"name": "D120", "values": {}}]}"#;
+
+/// The sleeve through a 200 mm and a 365 mm wall: its length follows each wall.
+fn two_sleeves() -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let (fam, _) = m.define_family_json(SLEEVE).unwrap().unwrap();
+    let ctype = m.comp_types(fam).unwrap()[0].0;
+    for (k, t) in [0.2, 0.365].into_iter().enumerate() {
+        let wt = m.add_wall_type(&format!("W{k}"), &[ddc_model::LayerSpec { material: "Brick".into(), thickness: t }]).unwrap();
+        let y = k as f64 * 4.0;
+        let spec = ddc_model::WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&spec).unwrap();
+        let mut s = CompSpec::at(level, ctype, 2.0, 0.0);
+        s.host = ddc_model::CompHost::Wall(w);
+        m.add_component(&s).unwrap();
+    }
+    m
+}
+
+#[test]
+fn a_host_thickness_part_is_as_long_as_its_wall_in_dxf() {
+    let mut doc = DxfDocument::default();
+    let rep = append_components(&mut doc, &two_sleeves()).unwrap();
+    assert_eq!((rep.blocks, rep.inserts), (2, 2));
+    let mut spans: Vec<f64> = doc
+        .blocks
+        .iter()
+        .map(|b| {
+            let ys: Vec<f64> = b
+                .entities
+                .iter()
+                .flat_map(|e| match e {
+                    Entity::Line(l) => vec![l.start[1], l.end[1]],
+                    _ => vec![],
+                })
+                .collect();
+            ys.iter().cloned().fold(f64::MIN, f64::max) - ys.iter().cloned().fold(f64::MAX, f64::min)
+        })
+        .collect();
+    spans.sort_by(f64::total_cmp);
+    assert!((spans[0] - 0.2).abs() < 1e-9 && (spans[1] - 0.365).abs() < 1e-9, "{spans:?}");
+}

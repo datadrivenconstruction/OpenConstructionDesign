@@ -540,6 +540,9 @@ fn row_text(v: &Lit, unit: &Option<String>) -> Option<(f64, String)> {
 
 /// `lookup`: each listed parameter becomes a formula of the key parameter, the row of the first
 /// size >= the key (the last row above the table). Types and tests set the key, not the columns.
+/// Rows of one lookup: each row nests one `if` deeper, below the parser limit.
+const MAX_LOOKUP_ROWS: usize = ddc_geom::component::expr::MAX_DEPTH - 4;
+
 fn apply_lookup(
     items: &[J],
     params: &mut [ParamDef],
@@ -620,6 +623,16 @@ fn apply_lookup(
             let mut f = table[last].2[j].clone();
             for r in table[..last].iter().rev() {
                 f = format!("if({key} <= {}, {}, {f})", r.1, r.2[j]);
+            }
+            let len = f.chars().count();
+            if table.len() > MAX_LOOKUP_ROWS || len > ddc_geom::component::expr::MAX_LEN {
+                let fit = (table.len() * ddc_geom::component::expr::MAX_LEN / len).min(MAX_LOOKUP_ROWS);
+                let (n, name) = (table.len(), &params[*ci].name);
+                let m = format!(
+                    "{n} rows are too many for {name}: at most {fit} rows of this size fit (limit {MAX_LOOKUP_ROWS} rows and {} characters per parameter); keep the sizes in use",
+                    ddc_geom::component::expr::MAX_LEN
+                );
+                return Err(rej(&format!("{p}/rows"), m));
             }
             params[*ci].formula = Some(f);
             params[*ci].default = None;
