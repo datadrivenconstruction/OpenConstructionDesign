@@ -3,6 +3,7 @@
  "erp.busy": "ERP کے ساتھ کام",
  "erp.connected": "ERP پروجیکٹ «{name}» سے منسلک",
  "erp.published": "ریویژن {n} ERP کو بھیج دیا گیا",
+ "erp.published_late": "منسوخی بہت دیر سے ہوئی: ترمیم {n} کو ERP پہلے ہی قبول کر چکا ہے",
  "erp.revision": "تازہ ترین ریویژن: {n} · {status}",
  "erp.revision.none": "ERP میں ابھی تک کوئی ریویژن نہیں",
  "erp.status.shared": "قبولیت کا منتظر",

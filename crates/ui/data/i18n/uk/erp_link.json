@@ -3,6 +3,7 @@
  "erp.busy": "Робота з ERP",
  "erp.connected": "Під’єднано до проєкту ERP «{name}»",
  "erp.published": "Ревізію {n} надіслано до ERP",
+ "erp.published_late": "Скасування надійшло запізно: ревізію {n} уже прийняв ERP",
  "erp.revision": "Остання ревізія: {n} · {status}",
  "erp.revision.none": "У ERP ще немає ревізій",
  "erp.status.shared": "очікує прийняття",

@@ -3,6 +3,7 @@
  "erp.busy": "Werken met de ERP",
  "erp.connected": "Verbonden met het ERP-project «{name}»",
  "erp.published": "Revisie {n} naar de ERP verzonden",
+ "erp.published_late": "Annuleren kwam te laat: revisie {n} is al door de ERP geaccepteerd",
  "erp.revision": "Laatste revisie: {n} · {status}",
  "erp.revision.none": "Er zijn nog geen revisies in de ERP",
  "erp.status.shared": "wacht op acceptatie",

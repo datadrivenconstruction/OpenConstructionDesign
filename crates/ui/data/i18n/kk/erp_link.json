@@ -3,6 +3,7 @@
  "erp.busy": "ERP-мен жұмыс",
  "erp.connected": "«{name}» ERP жобасына қосылған",
  "erp.published": "{n}-ревизия ERP-ге жіберілді",
+ "erp.published_late": "Болдырмау кеш келді: {n} нұсқасын ERP қабылдап қойған",
  "erp.revision": "Соңғы ревизия: {n} · {status}",
  "erp.revision.none": "ERP-де әзірге ревизия жоқ",
  "erp.status.shared": "қабылдауды күтуде",

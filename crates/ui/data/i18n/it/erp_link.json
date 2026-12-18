@@ -3,6 +3,7 @@
  "erp.busy": "Lavoro con l'ERP",
  "erp.connected": "Collegato al progetto ERP «{name}»",
  "erp.published": "Revisione {n} inviata all'ERP",
+ "erp.published_late": "Annullamento troppo tardi: la revisione {n} è già stata accettata dall'ERP",
  "erp.revision": "Ultima revisione: {n} · {status}",
  "erp.revision.none": "Nell'ERP non ci sono ancora revisioni",
  "erp.status.shared": "in attesa di accettazione",
