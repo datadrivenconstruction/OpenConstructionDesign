@@ -309,7 +309,9 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     c += sun_c * spec_c * pow(max(dot(n, h), 0.0), power) * sun * (1.0 - rough) * 0.3 * (1.0 - metal);
     let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     let r = reflect(-v, n);
-    var env = env_at(i.world, r);
+    // the sky the frame paints, else the viewport's bands
+    var env = sky_dir(r);
+    if (painted_sky()) { env = sky_env(i.world, r, false); }
     if (rough < 0.6 && ssr_on()) {
         // a glossy finish blurs its mirror image: each sample turns the ray a little
         let rr = glossy(r, n, rough, i.clip.xy);
@@ -343,15 +345,17 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     if (dot(n, to_eye) < 0.0) { n = -n; }
     let v = normalize(to_eye);
     let l = normalize(-u.light_dir.xyz);
-    let fres = 0.10 + 0.90 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    let fres = 0.12 + 0.88 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     let r = reflect(-v, n);
     var env = env_at(i.world, r);
     if (ssr_on()) {
         let hit = ssr(i.world, r, i.clip.xy);
         env = mix(env, hit.rgb, hit.w);
     }
-    let absorb = 0.22;
-    let body = palette(8u) * sky_ambient(n) * 0.35;
+    // the coating mirrors a little cooler; the body is a blue-green tint lit by the sky
+    env = env * vec3<f32>(0.86, 0.96, 1.06);
+    let absorb = 0.30;
+    let body = vec3<f32>(0.16, 0.30, 0.36) * sky_ambient(n) * 0.9;
     let h = normalize(l + v);
     let a = clamp(u.post.w * 4.0 + 0.004, 0.012, 0.35);
     let a2 = a * a;
