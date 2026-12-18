@@ -80,7 +80,7 @@ pub fn known(m: &Model, user: Option<&Path>) -> Vec<Known> {
 }
 
 fn same(a: &str, b: &str) -> bool {
-    a.trim().to_lowercase() == b.trim().to_lowercase()
+    ddc_ai::names::same(a, b)
 }
 
 fn fold(s: &str) -> String {

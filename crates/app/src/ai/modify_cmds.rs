@@ -954,7 +954,7 @@ pub fn demolish_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
         Some(s) => {
             let all = c.ed.model.phases().map_err(|e| e.to_string())?;
             let id = s.parse::<i64>().ok().filter(|i| all.iter().any(|p| p.id == *i));
-            let by_name = all.iter().find(|p| p.name.eq_ignore_ascii_case(s)).map(|p| p.id);
+            let by_name = all.iter().find(|p| ddc_ai::names::same(&p.name, s)).map(|p| p.id);
             id.or(by_name).ok_or_else(|| {
                 let names: Vec<&str> = all.iter().map(|p| p.name.as_str()).collect();
                 bad("phase", &format!("no such phase {}; the phases are {}", super::fmt::text(s), names.join(", ")))

@@ -417,7 +417,7 @@ fn replace_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 
 /// A type given by its name alone, looked for in every type table; a name used twice is refused.
 fn type_named(c: &Core, name: &str) -> Result<ElRef, String> {
-    let want = name.trim().to_lowercase();
+    let want = ddc_ai::names::key(name);
     let mut hits: Vec<ElRef> = vec![];
     let mut all: Vec<String> = vec![];
     for table in ["wall_type", "slab_type", "member_type", "comp_type"] {
@@ -428,7 +428,7 @@ fn type_named(c: &Core, name: &str) -> Result<ElRef, String> {
             Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
         });
         for (id, n) in found {
-            if n.to_lowercase() == want {
+            if ddc_ai::names::key(&n) == want {
                 hits.push(ElRef { cat: table.to_string(), id: plan::IdOrNew::Id(id) });
             }
             all.push(format!("{table}:{id} {}", fmt::text(&n)));
@@ -609,14 +609,14 @@ pub(super) fn type_ref(c: &Core, o: &J, table: &str) -> Result<Option<ElRef>, St
     if s.contains(':') {
         return ElRef::parse(s).map(Some).map_err(|e| e.0);
     }
-    let want = s.trim().to_lowercase();
+    let want = ddc_ai::names::key(s);
     if let Some(r) = super::create_more::planned_type(c, table, &want) {
         return Ok(Some(r));
     }
     let all = rows::sql_rows(&c.ed.model, &format!("SELECT id, name FROM {table}"), |r| {
         Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
     });
-    let mut hits: Vec<i64> = all.into_iter().filter(|t| t.1.to_lowercase() == want).map(|t| t.0).collect();
+    let mut hits: Vec<i64> = all.into_iter().filter(|t| ddc_ai::names::key(&t.1) == want).map(|t| t.0).collect();
     // family types are unique per family only: a name two families share is not guessed
     if hits.len() > 1 {
         let refs: Vec<String> = hits.iter().map(|i| format!("{table}:{i}")).collect();

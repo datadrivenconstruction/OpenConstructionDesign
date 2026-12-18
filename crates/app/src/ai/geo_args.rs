@@ -86,32 +86,20 @@ fn factor(unit: &str) -> Option<f64> {
 }
 
 fn unit_alias(u: &str) -> String {
-    match u.trim().to_lowercase().as_str() {
-        "meter" | "meters" | "metre" | "metres" => "m",
-        "millimeter" | "millimeters" | "millimetre" | "millimetres" => "mm",
-        "centimeter" | "centimeters" | "centimetre" | "centimetres" => "cm",
-        "feet" | "foot" | "'" => "ft",
-        "inch" | "inches" | "\"" => "in",
-        "degree" | "degrees" | "°" => "deg",
-        "radian" | "radians" => "rad",
-        other => return other.to_string(),
+    if let Some(c) = ddc_ui::numparse::unit_canon(u) {
+        return c.to_string();
     }
-    .to_string()
+    u.trim().to_lowercase()
 }
 
-/// `"2.1 m"`, `"500mm"`, `"-3,5 m"` -> (value, unit).
+/// `"2.1 m"`, `"500mm"`, `"-3,5 m"`, `"٣٫٥ متر"`, `"5'6\""` -> (value, unit); `None` without a unit.
 fn quantity(s: &str) -> Option<(f64, String)> {
-    let t = s.trim().trim_matches(|c| c == '(' || c == ')');
-    let cut = t.find(|c: char| c.is_alphabetic() || c == '°' || c == '\'' || c == '"')?;
-    let (n, u) = t.split_at(cut);
-    // num-lint: a model's argument text; either decimal mark is read
-    let v = n.trim().replace(',', ".").parse::<f64>().ok()?;
-    Some((v, unit_alias(u)))
+    let (v, u) = ddc_ui::numparse::quantity(s)?;
+    (!u.is_empty()).then(|| (v, unit_alias(&u)))
 }
 
 fn number(v: &J) -> Option<f64> {
-    // num-lint: a model's argument text; either decimal mark is read
-    v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().replace(',', ".").parse().ok()))
+    v.as_f64().or_else(|| v.as_str().and_then(|s| ddc_ui::numparse::parse(s, ddc_ui::numparse::DecimalMark::Comma).ok()))
 }
 
 /// A length component as (metres-or-unit value, unit) from a number, a quantity string or
@@ -121,8 +109,7 @@ fn component(v: &J) -> Option<(f64, Option<String>)> {
         J::Number(n) => Some((n.as_f64()?, None)),
         J::String(s) => match quantity(s) {
             Some((x, u)) => Some((x, Some(u))),
-            // num-lint: a model's argument text; either decimal mark is read
-            None => Some((s.trim().replace(',', ".").parse().ok()?, None)),
+            None => Some((ddc_ui::numparse::parse(s, ddc_ui::numparse::DecimalMark::Comma).ok()?, None)),
         },
         J::Object(o) => {
             let x = number(o.get("v").or_else(|| o.get("value"))?)?;
@@ -154,6 +141,10 @@ fn unify(parts: &[(f64, Option<String>)], default: Option<&str>) -> Option<(Vec<
 /// `"0,0,3"`, `"0 0 3 m"`, `"(0; 0; 3) mm"` -> numbers and an optional unit.
 fn list_of(s: &str) -> Option<(Vec<f64>, Option<String>)> {
     let t = s.trim().trim_matches(|c| c == '(' || c == ')' || c == '[' || c == ']');
+    // Arabic and ideographic commas, digits of any script
+    let swapped = t.replace(['\u{60c}', '\u{3001}'], ",").replace('\u{61b}', ";");
+    let folded = ddc_ui::numparse::fold_digits(&swapped);
+    let t = folded.as_ref();
     let (nums, unit) = match t.find(|c: char| c.is_alphabetic()) {
         Some(i) => (t[..i].trim().trim_end_matches(|c| c == ')' || c == ']'), Some(unit_alias(&t[i..]))),
         None => (t, None),
@@ -380,6 +371,31 @@ mod tests {
         normalize(&mut o);
         let g: GeoOp = serde_json::from_value(o).expect("strict parse");
         assert!(matches!(g, GeoOp::Solid { .. }));
+    }
+
+    #[test]
+    fn quantities_and_lists_read_in_every_language() {
+        for (t, v, u) in [
+            ("2,5 m", 2.5, "m"),
+            ("\u{663}\u{66b}\u{665} \u{645}\u{62a}\u{631}", 3.5, "m"),
+            ("350 \u{43c}\u{43c}", 350.0, "mm"),
+            ("30\u{5398}\u{7c73}", 30.0, "cm"),
+            ("\u{969}\u{966} \u{938}\u{947}\u{92e}\u{940}", 30.0, "cm"),
+            ("5'6\"", 66.0, "in"),
+            ("5 pies 6 pulgadas", 66.0, "in"),
+            ("90\u{b0}", 90.0, "deg"),
+            ("90 Grad", 90.0, "deg"),
+            ("45 graus", 45.0, "deg"),
+        ] {
+            assert_eq!(quantity(t), Some((v, u.to_string())), "{t}");
+        }
+        assert_eq!(quantity("2,5"), None);
+        assert_eq!(component(&json!("2,5")), Some((2.5, None)));
+        assert_eq!(component(&json!("\u{662}\u{66b}\u{665}")), Some((2.5, None)));
+        let (n, u) = list_of("\u{660}\u{60c}\u{660}\u{60c}\u{663} \u{645}").unwrap();
+        assert_eq!((n, u.as_deref()), (vec![0.0, 0.0, 3.0], Some("m")));
+        let (n, u) = list_of("\u{ff10}\u{3001}\u{ff10}\u{3001}\u{ff13} \u{7c73}").unwrap();
+        assert_eq!((n, u.as_deref()), (vec![0.0, 0.0, 3.0], Some("m")));
     }
 
     #[test]
