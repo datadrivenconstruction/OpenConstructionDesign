@@ -328,6 +328,18 @@ jobs:
           fi
           [ -f conflict.txt ] && cat conflict.txt >> meta.txt
           { echo "### branch-check $SIDE $REF"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: tower in a release build, golden sheets before the speed commit
+        if: always() && matrix.side == 'with'
+        shell: bash
+        timeout-minutes: 50
+        env:
+          DDC_SHEETS_OUT: ${{ github.workspace }}/sheets_out/release
+          CARGO_PROFILE_RELEASE_LTO: "off"
+        run: |
+          mkdir -p sheets_out/release
+          git worktree add -q ../pre 5b71d61c9891557e0bd353c505bcc773da61c87d
+          (cd ../pre && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target/pre" cargo test --locked -p ddc-io --test golden_sheets) > sheets_out/golden_pre.log 2>&1 || true
+          cargo test --release --locked -p ddc-app --test app_ai_d dset_real_lattice_tower > sheets_out/release/run.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always() && matrix.side == 'with'
         with:
