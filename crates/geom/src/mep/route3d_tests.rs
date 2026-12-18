@@ -489,9 +489,6 @@ fn what_is_known_survives_added_lines_unchanged() {
         for n in 0..nodes {
             for d in 0..6u8 {
                 out.push(s.edge(n, d, 0.1).map(|e| (e.walls, e.slabs)));
-                // the price too, to the micrometre
-                let price = s.price(n, d);
-                out.push(price.is_finite().then(|| (vec![(price * 1e6).round() as i64], vec![])));
             }
             out.push(Some((s.inside_walls(n), vec![])));
         }
