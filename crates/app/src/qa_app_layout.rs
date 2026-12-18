@@ -207,8 +207,13 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             }
         }
         if !seen {
+            let end = p.controls.iter().find(|c| c.id == cid).map(|c| (c.rect, c.clipped_out));
+            let named: Vec<_> = p.controls.iter().filter(|c| c.label == label).map(|c| c.rect).collect();
             out.insert(format!(
-                "{label:?} {r0:?} cannot be scrolled into view inside {clip:?}"
+                "{label:?} {r0:?} cannot be scrolled into view inside {clip:?} (wheel at {first:?}, \
+                 on top {:?}, own {own:?}; ends at {end:?}, same label {named:?}, areas {:?})",
+                ctx.layer_id_at(first),
+                p.scrolls
             ));
         }
     }
@@ -342,6 +347,58 @@ fn qa_layout_ru_1920() {
     sweep(Lang::Ru, (1920.0, 1080.0));
 }
 
+/// The schedule in a 1280x720 window: a wheel over the table brings the action of an empty one
+/// into view at once. The frame times go to the real stderr, past the capture of a passed test.
+#[test]
+fn schedule_scrolls_at_once_at_1280() {
+    on_big_stack(|| {
+        use std::io::Write as _;
+        isolate();
+        let screen = (1280.0, 720.0);
+        let mut steps = None;
+        for rows in [false, true] {
+            let mut a: EditorApp = app_in(Lang::En);
+            if rows {
+                crate::layout_contract::select_room_walls(&mut a);
+            }
+            let (ctx, mut th) = driven_ctx();
+            step(&mut a, &ctx, &mut th, screen, vec![]);
+            a.run("view.schedule");
+            let mut p = Probe::default();
+            for _ in 0..4 {
+                p = step(&mut a, &ctx, &mut th, screen, vec![]);
+            }
+            let label = crate::tr("empty.schedule.action", &[]);
+            let pane = *p
+                .scrolls
+                .iter()
+                .filter(|v| v.width() > 700.0 && v.top() < screen.1)
+                .max_by(|x, y| x.top().total_cmp(&y.top()))
+                .unwrap_or_else(|| panic!("no table area in {:?}", p.scrolls));
+            let at = egui::pos2(pane.center().x, pane.top() + 8.0);
+            let mut ms = vec![];
+            for n in 0..60 {
+                let t = web_time::Instant::now();
+                p = step(&mut a, &ctx, &mut th, screen, wheel(at));
+                ms.push(t.elapsed().as_secs_f64() * 1e3);
+                let shown = p.controls.iter().any(|c| {
+                    c.label == label && !c.clipped_out && c.rect.bottom() <= pane.bottom() + EPS
+                });
+                if !rows && shown && steps.is_none() {
+                    steps = Some(n + 1);
+                }
+            }
+            ms.sort_by(f64::total_cmp);
+            let (med, max) = (ms[ms.len() / 2], ms[ms.len() - 1]);
+            let _ = writeln!(
+                std::io::stderr(),
+                "schedule 1280x720 rows={rows}: frame median {med:.1} ms, max {max:.1} ms, action after {steps:?} wheel frames"
+            );
+        }
+        assert!(steps.is_some_and(|n| n <= 30), "the empty schedule's action after {steps:?} wheel frames");
+    });
+}
+
 /// Runs `f` on a thread with the stack a whole shell frame needs.
 fn on_big_stack(f: impl FnOnce() + Send + 'static) {
     let h = crate::jobs::spawn_guarded_sized("qa big stack", Some(16 << 20), f, |_| {}).unwrap();
@@ -373,6 +430,8 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
             .collect();
         let mut bad = vec![];
         let mut dead = 0;
+        // why a command is no dead end, for the message below
+        let mut why: std::collections::BTreeMap<String, Vec<&str>> = Default::default();
         for id in &ids {
             let mut a: EditorApp = app_in(Lang::En);
             let (ctx, mut th) = driven_ctx();
@@ -382,7 +441,17 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
             let (before, rev) = (said(&a), a.ed.revision);
             a.run(id);
             let empty = said(&a);
-            if empty == before || a.active_command().is_some() || a.ed.revision != rev || !a.ed.selection.is_empty() {
+            let skip = if empty == before {
+                Some("silent".to_string())
+            } else if let Some(c) = a.active_command() {
+                Some(format!("runs {c}"))
+            } else if a.ed.revision != rev {
+                Some("writes".to_string())
+            } else {
+                (!a.ed.selection.is_empty()).then(|| "selects".to_string())
+            };
+            if let Some(s) = skip {
+                why.entry(s).or_default().push(id);
                 continue;
             }
             let mut b: EditorApp = app_in(Lang::En);
@@ -396,6 +465,8 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
             let picked = (picked.0, picked.1.into_iter().filter(|t| !base.contains(t)).collect::<Vec<_>>());
             let empty = (empty.0, empty.1.into_iter().filter(|t| !before.1.contains(t)).collect::<Vec<_>>());
             if picked == empty {
+                let s = format!("same words, {} walls, {} selected: {picked:?}", b.ed.walls.len(), b.ed.selection.len());
+                why.entry(s).or_default().push(id);
                 continue;
             }
             dead += 1;
@@ -403,7 +474,7 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
                 bad.push(format!("{id}: says {empty:?} with nothing selected, yet it is not dimmed"));
             }
         }
-        assert!(dead >= 5, "only {dead} selection dead ends found among {ids:?}");
+        assert!(dead >= 5, "only {dead} selection dead ends found: {why:#?}");
         assert!(bad.is_empty(), "{} tools:\n{}", bad.len(), bad.join("\n"));
     });
 }
