@@ -146,18 +146,16 @@ fn audit(label: &str, mut ed: Editor) {
         }));
     }
     // the same sheets again, each after one wall moved its height: what an edit costs on screen
-    let wall: Option<i64> = ed.model.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
-    if let Some(w) = wall {
+    let wall: Option<(i64, f64)> = ed.model.sql().query_row("SELECT id, height FROM wall ORDER BY id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).ok();
+    if let Some((w, h)) = wall {
+        let set = |m: &ddc_model::Model, h: f64| m.sql().execute("UPDATE wall SET height = ?2 WHERE id = ?1", (w, h)).unwrap();
         for (k, &id) in ids.iter().enumerate() {
-            let by = if k % 2 == 0 { 0.01 } else { -0.01 };
-            ed.model.sql().execute("UPDATE wall SET height = height + ?2 WHERE id = ?1", (w, by)).unwrap();
+            set(&ed.model, if k % 2 == 0 { h + 0.01 } else { h });
             let t = Instant::now();
             compose_doc(&ed, id).unwrap();
             lines[k]["edit_ms"] = json!(t.elapsed().as_millis());
         }
-        if ids.len() % 2 == 1 {
-            ed.model.sql().execute("UPDATE wall SET height = height - 0.01 WHERE id = ?1", [w]).unwrap();
-        }
+        set(&ed.model, h);
     }
     let head = json!({"model": label, "elements": elements, "sheets": ids.len(), "draft_ms": draft_ms, "set_ms": set_ms, "reply": reply});
     eprintln!("DSET_REAL {head}");

@@ -698,6 +698,9 @@ impl Model {
         cut_el.sort_unstable();
         cut_el.dedup();
         let occ = &out.occ;
+        if !is_cut {
+            prims.extend(panes(sc, &fr, occ));
+        }
         crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
@@ -857,6 +860,34 @@ impl Model {
         }
         Ok(PlanView { prims, bbox: bb })
     }
+}
+
+/// The upright panes of glass an elevation sees in full, as rectangles in the view.
+fn panes(sc: &Scene, f: &Frame, occ: &section::Occluders) -> Vec<ViewPrim> {
+    /// A pane narrower than this is seen edge on.
+    const LEAST: f64 = 0.1;
+    let n = v2(-f.u.y, f.u.x);
+    let mut out = vec![];
+    for (p, (id, material, table)) in sc.prisms.iter().zip(&sc.meta) {
+        let level = |z: &Zfn| z.prof.is_empty() && z.grad.len() < 1e-9;
+        if !material.eq_ignore_ascii_case("glass") || !level(&p.bottom) || !level(&p.top) {
+            continue;
+        }
+        let Some(r) = p.rings.first().filter(|r| !r.is_empty()) else { continue };
+        let at = |d: V2| r.iter().map(|q| (*q - f.o).dot(d)).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), x| (l.min(x), h.max(x)));
+        let ((s0, s1), (d0, d1)) = (at(f.u), at(n));
+        let (z0, z1) = (p.bottom.z, p.top.z);
+        if s1 - s0 < LEAST || z1 - z0 < LEAST || d1 - d0 > s1 - s0 || d0 < 0.0 || f.far.is_some_and(|far| d0 > far) {
+            continue;
+        }
+        // seen when nothing in front crosses either diagonal
+        let near = d0 - 1e-3;
+        let seen = |a: V2, b: V2| occ.visible(a, b, near, near).iter().map(|(p, q)| (*q - *p).len()).sum::<f64>() > 0.99 * (b - a).len();
+        if seen(v2(s0, z0), v2(s1, z1)) && seen(v2(s0, z1), v2(s1, z0)) {
+            out.push(ViewPrim::Pane { table: *table, element: *id, ring: vec![(s0, z0), (s1, z0), (s1, z1), (s0, z1)] });
+        }
+    }
+    out
 }
 
 fn see_through(material: &str) -> bool {
