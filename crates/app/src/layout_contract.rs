@@ -8038,6 +8038,7 @@ fn plan_tool_row(lang: Lang, cmd: &str, screen: (f32, f32)) -> (Probe, EditorApp
             let painter = ui.painter().clone();
             let to_s = |v: ddc_geom::V2| egui::pos2(v.x as f32, v.y as f32);
             crate::tools::paint(ui, &painter, rect, &mut a.ed, &t, &to_s);
+            crate::tools::options(ui, rect, &mut a.ed, &t);
         });
     });
     (p, a)
@@ -8066,6 +8067,62 @@ fn plan_tool_row_wraps(lang: Lang) {
 }
 
 en_ru!(plan_tool_row_wraps, plan_tool_row_wraps_en, plan_tool_row_wraps_ru);
+
+/// Rows of the tool bar over the plan start at its top, stand on its own ground to the last one,
+/// and keep each caption on the line of its field and before it, at every pane width.
+#[test]
+fn plan_tool_row_is_whole_at_every_width() {
+    let mut bad = vec![];
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        for cmd in ["arch.roof", "arch.stair", "arch.room", "str.column", "arch.shaft"] {
+            for w in [520.0, 600.0, 680.0, 760.0, 900.0, 1100.0] {
+                let (p, a) = plan_tool_row(lang, cmd, (w, 700.0));
+                let tag = format!("{lang:?} {cmd} {w}");
+                let panel = crate::shell::tokens(&a.sh.theme).panel;
+                let mut flat: Vec<&egui::Shape> = p.shapes.iter().collect();
+                let mut ground = egui::Rect::NOTHING;
+                while let Some(s) = flat.pop() {
+                    match s {
+                        egui::Shape::Vec(v) => flat.extend(v),
+                        egui::Shape::Rect(r) if r.fill == panel && r.rect.width() > w * 0.9 && r.rect.height() < 200.0 => {
+                            ground = r.rect;
+                        }
+                        _ => {}
+                    }
+                }
+                let Some(top) = p.controls.iter().map(|c| c.rect.top()).reduce(f32::min) else {
+                    // nothing to set for this tool
+                    continue;
+                };
+                if !ground.is_positive() {
+                    bad.push(format!("{tag}: the bar has no ground"));
+                    continue;
+                }
+                if top - ground.top() > 12.0 {
+                    bad.push(format!("{tag}: {} points empty above the first row", top - ground.top()));
+                }
+                for c in &p.controls {
+                    if !ground.expand(EPS).contains_rect(c.rect) {
+                        bad.push(format!("{tag}: {:?} {:?} leaves the bar {ground:?}", c.label, c.rect));
+                    }
+                }
+                for key in ["opt.base_off", "opt.overhang", "opt.slope", "opt.width", "opt.height", "opt.rotation"] {
+                    let name = a.sh.cat.t(key);
+                    let seen = ddc_ui::rtl::display_for(&name, lang == Lang::Ar).into_owned();
+                    let Some(f) = p.controls.iter().find(|c| c.label == name) else { continue };
+                    match p.spans.iter().find(|s| s.0 == seen || s.0 == name) {
+                        Some((_, r)) if (r.center().y - f.rect.center().y).abs() > 8.0 => {
+                            bad.push(format!("{tag}: {name:?} at {r:?} torn from its field {:?}", f.rect));
+                        }
+                        Some(_) => {}
+                        None => bad.push(format!("{tag}: no caption {name:?}")),
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} faults:\n{}", bad.len(), bad.join("\n"));
+}
 
 /// View panes at 1280, 1440 and 1920 points, every layout and one pane maximized: the panes
 /// tile the view area, each header keeps its view list and its two buttons inside it, apart and

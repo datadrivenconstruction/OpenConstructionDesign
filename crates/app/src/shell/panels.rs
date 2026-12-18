@@ -1998,18 +1998,14 @@ impl EditorApp {
         }
         if ws.surface == Surface::Radial {
             let th = &self.sh.theme;
-            egui::Area::new(PanelId::Radial.egui_id().into())
-                .order(egui::Order::Middle)
-                .pivot(egui::Align2::CENTER_TOP)
-                .fixed_pos(area.center_top() + egui::vec2(0.0, 12.0))
-                .interactable(false)
-                .show(ctx, |ui| {
-                    ui.label(
-                        RichText::new(crate::tr("type_dialog.panels.radial_hint", &[]))
-                            .font(th.font(Role::Caption))
-                            .color(th.c("text.secondary")),
-                    );
-                });
+            let top = area.center_top() + egui::vec2(0.0, 12.0);
+            ddc_ui::z::on_view(ctx, PanelId::Radial.egui_id().into(), egui::Align2::CENTER_TOP, top, area, |ui| {
+                ui.label(
+                    RichText::new(crate::tr("type_dialog.panels.radial_hint", &[]))
+                        .font(th.font(Role::Caption))
+                        .color(th.c("text.secondary")),
+                );
+            });
         }
     }
 
