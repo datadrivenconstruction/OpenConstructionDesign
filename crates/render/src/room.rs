@@ -30,9 +30,9 @@ pub struct Room {
 }
 
 /// Share of the open sky's light that reaches every indoor surface by bounces.
-const BOUNCE: f32 = 0.34;
+const BOUNCE: f32 = 0.42;
 /// Exposure indoors over the exposure outdoors.
-const GAIN: f32 = 2.2;
+const GAIN: f32 = 2.5;
 /// Glass farther than this does not light the room.
 const REACH: f32 = 25.0;
 
