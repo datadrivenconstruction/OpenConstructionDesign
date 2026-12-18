@@ -36,6 +36,9 @@ pub struct Group {
 struct Intent {
     groups: Vec<String>,
     words: Vec<String>,
+    /// `words` as [`fold_text`] reads them; empty where folding would make a short Latin word a
+    /// prefix of unrelated English ones (`h\u{ed}d` is not `hide`).
+    folded: Vec<String>,
     /// Only while the generator tools are off: with them on, generate_project builds these.
     nogen: bool,
 }
@@ -85,6 +88,17 @@ fn data() -> &'static Data {
                 .map(|i| Intent {
                     groups: strings(&i["groups"]),
                     words: strings(&i["words"]).iter().map(|w| w.to_lowercase()).collect(),
+                    folded: strings(&i["words"])
+                        .iter()
+                        .map(|w| {
+                            let (lit, f) = (w.to_lowercase(), fold_text(w));
+                            if f != lit && f.is_ascii() && f.chars().count() < 7 {
+                                String::new()
+                            } else {
+                                f
+                            }
+                        })
+                        .collect(),
                     nogen: i["nogen"].as_bool().unwrap_or(false),
                 })
                 .collect(),
@@ -221,18 +235,99 @@ pub(crate) fn unspaced(c: char) -> bool {
     matches!(c as u32, 0x2E80.. | 0x0E00..=0x0EFF | 0x1000..=0x109F | 0x1780..=0x17FF)
 }
 
+/// A sign or mark that continues the letter before it (Indic vowel signs, Thai tone marks,
+/// combining accents, zero-width joiners): never the start of a word.
+fn is_mark(c: char) -> bool {
+    let u = c as u32;
+    matches!(u, 0x300..=0x36F | 0x483..=0x489 | 0x591..=0x5C7 | 0x610..=0x61A | 0x64B..=0x65F | 0x670 | 0x6D6..=0x6ED | 0x200C | 0x200D | 0x3099 | 0x309A | 0xE31 | 0xE34..=0xE3A | 0xE47..=0xE4E)
+        || ((0x900..=0xDFF).contains(&u) && !c.is_alphanumeric() && !matches!(u, 0x964 | 0x965 | 0x970))
+}
+
 pub(crate) fn at_word_start(text: &str, word: &str) -> bool {
     // a subject word of an unspaced script counts anywhere
     if word.chars().next().is_some_and(unspaced) {
         return text.contains(word);
     }
     text.match_indices(word)
-        .any(|(i, _)| text[..i].chars().next_back().is_none_or(|c| !c.is_alphanumeric()))
+        .any(|(i, _)| text[..i].chars().next_back().is_none_or(|c| !(c.is_alphanumeric() || is_mark(c))))
+}
+
+/// Kana with a dakuten that a person's keyboard or a copied text may send as base + U+3099.
+pub(crate) fn voiced(c: char) -> Option<char> {
+    let u = c as u32;
+    let h = if (0x30A1..=0x30F6).contains(&u) { u - 0x60 } else { u };
+    let plain = matches!(h, 0x304B | 0x304D | 0x304F | 0x3051 | 0x3053 | 0x3055 | 0x3057 | 0x3059 | 0x305B | 0x305D | 0x305F | 0x3061 | 0x3064 | 0x3066 | 0x3068 | 0x306F | 0x3072 | 0x3075 | 0x3078 | 0x307B);
+    plain.then(|| char::from_u32(u + 1)).flatten()
+}
+
+/// The text as the keyword tables compare it: lower case, accents and Arabic vowel marks
+/// removed, hamza/ya/kaf/heh variants of Arabic and Persian merged, Devanagari nukta dropped,
+/// full-width Latin as ASCII, bidi and zero-width controls gone. Tables and requests both
+/// pass through it, so a spelling with or without the marks reaches the same group.
+pub fn fold_text(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars().flat_map(char::to_lowercase) {
+        let u = c as u32;
+        if matches!(u, 0xAD | 0x61C | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060 | 0x2066..=0x2069 | 0xFEFF)
+            || matches!(u, 0x300..=0x36F | 0x591..=0x5C7 | 0x610..=0x61A | 0x64B..=0x65F | 0x670 | 0x640 | 0x6D6..=0x6ED | 0x93C)
+        {
+            continue;
+        }
+        if u == 0x3099 {
+            if let Some(v) = out.pop().map(|p| voiced(p).unwrap_or(p)) {
+                out.push(v);
+            }
+            continue;
+        }
+        let r = match u {
+            0x622 | 0x623 | 0x625 | 0x671 => '\u{627}',
+            0x649 | 0x6CC | 0x626 => '\u{64A}',
+            0x6A9 => '\u{643}',
+            0x6C1 | 0x6BE | 0x629 | 0x6D5 => '\u{647}',
+            0x958 => '\u{915}',
+            0x959 => '\u{916}',
+            0x95A => '\u{917}',
+            0x95B => '\u{91C}',
+            0x95C => '\u{921}',
+            0x95D => '\u{922}',
+            0x95E => '\u{92B}',
+            0x95F => '\u{92F}',
+            0x901 => '\u{902}',
+            0x3000 => ' ',
+            0xFF01..=0xFF5E => char::from_u32(u - 0xFEE0).unwrap_or(c),
+            _ => match c {
+                'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+                'ç' | 'ć' | 'č' => 'c',
+                'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => 'e',
+                'ì' | 'í' | 'î' | 'ï' | 'ī' | 'ı' => 'i',
+                'ñ' | 'ń' | 'ň' => 'n',
+                'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ő' => 'o',
+                'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' => 'u',
+                'ý' | 'ÿ' => 'y',
+                'ś' | 'š' | 'ş' => 's',
+                'ž' | 'ź' | 'ż' => 'z',
+                'ł' => 'l',
+                'đ' | 'ď' => 'd',
+                'ř' => 'r',
+                'ť' | 'ţ' => 't',
+                'ğ' => 'g',
+                '\u{451}' => '\u{435}',
+                'ß' => {
+                    out.push_str("ss");
+                    continue;
+                }
+                _ => c,
+            },
+        };
+        out.push(r);
+    }
+    out
 }
 
 /// Groups whose subject the request names, matched at the start of a word.
 pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
-    let t = text.to_lowercase();
+    let lit = text.to_lowercase();
+    let t = fold_text(text);
     let mut out = BTreeSet::new();
     let active = bulk_groups();
     let gen = generator_tools();
@@ -240,7 +335,7 @@ pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
         if i.nogen && gen {
             continue;
         }
-        if i.words.iter().any(|w| at_word_start(&t, w)) {
+        if i.words.iter().zip(&i.folded).any(|(w, f)| at_word_start(&lit, w) || (!f.is_empty() && at_word_start(&t, f))) {
             out.extend(i.groups.iter().map(String::as_str).filter(|g| active.iter().any(|a| a.name == *g)));
         }
     }

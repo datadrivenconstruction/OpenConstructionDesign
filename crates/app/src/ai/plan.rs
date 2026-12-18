@@ -1144,7 +1144,7 @@ fn compile_place_family(
     let types = m.comp_types(fam)?;
     let ctype = match &p.ty {
         None => types.first(),
-        Some(t) => types.iter().find(|x| x.1.eq_ignore_ascii_case(t.trim())),
+        Some(t) => types.iter().find(|x| ddc_ai::names::same(&x.1, t)),
     }
     .map(|t| t.0)
     .ok_or_else(|| {
@@ -1428,8 +1428,8 @@ fn param_cat(table: &str, cat: &str) -> String {
 }
 
 pub(crate) fn find_param<'p>(defs: &'p [ParamDef], key: &str) -> Option<&'p ParamDef> {
-    let k = key.trim().to_lowercase();
-    defs.iter().find(|d| d.spec.name.to_lowercase() == k)
+    let k = ddc_ai::names::key(key);
+    defs.iter().find(|d| ddc_ai::names::key(&d.spec.name) == k)
 }
 
 /// A DIN 277 category as the hand's `set` op takes it: the key checked and written in its one

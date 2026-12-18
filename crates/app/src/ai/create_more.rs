@@ -33,11 +33,11 @@ pub(super) fn type_alias(o: &J) -> J {
     o
 }
 
-/// A type of `table` the plan creates, by its name in lower case; the last one wins.
+/// A type of `table` the plan creates, by its name as `ddc_ai::names::key` reads it; the last one wins.
 pub(super) fn planned_type(c: &Core, table: &str, want: &str) -> Option<ElRef> {
     c.plan.items.iter().rev().find_map(|i| match &i.op {
         PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _)
-            if t.name.trim().to_lowercase() == want
+            if ddc_ai::names::key(&t.name) == want
                 && super::plan::type_table(&format!("{}_type", type_word(&t.cat))).ok() == Some(table) =>
         {
             Some(ElRef { cat: table.to_string(), id: IdOrNew::New(t.slot) })
@@ -85,10 +85,10 @@ pub(super) fn level_named(c: &Core, s: &str) -> Result<i64, String> {
     if let Some(id) = num.filter(|id| level_known(c, *id)) {
         return Ok(id);
     }
-    let want = t.to_lowercase();
+    let want = ddc_ai::names::key(t);
     let real = c.ed.levels().into_iter().map(|l| (l.0, l.1));
     real.chain(planned_levels(c))
-        .find(|l| l.1.trim().to_lowercase() == want)
+        .find(|l| ddc_ai::names::key(&l.1) == want)
         .map(|l| l.0)
         .ok_or_else(|| {
             CmdError::wire(

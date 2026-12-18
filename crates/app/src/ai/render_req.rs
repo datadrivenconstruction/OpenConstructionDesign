@@ -62,7 +62,7 @@ pub fn resolve_level(arg: &J, levels: &[(i64, String, f64)]) -> Result<i64, Stri
     let found = match arg {
         J::Number(n) => n.as_i64().and_then(|id| levels.iter().find(|l| l.0 == id)),
         // a name first; then the id as text or as a `level:<id>` reference
-        J::String(s) => levels.iter().find(|l| l.1 == *s).or_else(|| {
+        J::String(s) => levels.iter().find(|l| l.1 == *s).or_else(|| levels.iter().find(|l| ddc_ai::names::same(&l.1, s))).or_else(|| {
             let id = s.trim().strip_prefix("level:").unwrap_or(s.trim()).parse::<i64>().ok()?;
             levels.iter().find(|l| l.0 == id)
         }),
@@ -248,12 +248,12 @@ pub fn parse_sheet(a: &J, sheets: &[(i64, String, String)]) -> Result<SheetReq, 
             _ => return Err(format!("name the sheet; sheets: {}", known())),
         },
         v => {
-            let want = v.as_str().map(|s| s.trim().to_lowercase());
+            let want = v.as_str().map(ddc_ai::names::key);
             sheets
                 .iter()
                 .find(|s| {
                     v.as_i64() == Some(s.0)
-                        || want.as_deref().is_some_and(|w| s.1.trim().to_lowercase() == w || s.2.trim().to_lowercase() == w)
+                        || want.as_deref().is_some_and(|w| ddc_ai::names::key(&s.1) == w || ddc_ai::names::key(&s.2) == w)
                 })
                 .map(|s| s.0)
                 .ok_or_else(|| format!("unknown sheet {v}; sheets: {}", known()))?

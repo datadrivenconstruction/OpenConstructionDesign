@@ -246,6 +246,108 @@ pub fn parse(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
     }
 }
 
+/// Length and angle words of a model's argument text (en, de, es, fr, ar, ja, zh, ru, pt, hi),
+/// lower case, per canonical unit. Accents are matched as typed and also without.
+const UNIT_WORDS: &[(&str, &[&str])] = &[
+    ("mm", &["mm", "millimeter", "millimeters", "millimetre", "millimetres", "millimetro", "millimetros", "milimetro", "milimetros", "milímetro", "milímetros", "millimètre", "millimètres", "مم", "ملم", "ملليمتر", "毫米", "ミリ", "ミリメートル", "मिमी", "मिलीमीटर", "\u{43c}\u{43c}", "\u{43c}\u{438}\u{43b}\u{43b}\u{438}\u{43c}\u{435}\u{442}\u{440}", "\u{43c}\u{438}\u{43b}\u{43b}\u{438}\u{43c}\u{435}\u{442}\u{440}\u{430}", "\u{43c}\u{438}\u{43b}\u{43b}\u{438}\u{43c}\u{435}\u{442}\u{440}\u{43e}\u{432}"]),
+    ("cm", &["cm", "centimeter", "centimeters", "centimetre", "centimetres", "centimetro", "centimetros", "centímetro", "centímetros", "centimètre", "centimètres", "سم", "سنتيمتر", "厘米", "公分", "センチ", "センチメートル", "सेमी", "सेंटीमीटर", "\u{441}\u{43c}", "\u{441}\u{430}\u{43d}\u{442}\u{438}\u{43c}\u{435}\u{442}\u{440}", "\u{441}\u{430}\u{43d}\u{442}\u{438}\u{43c}\u{435}\u{442}\u{440}\u{430}", "\u{441}\u{430}\u{43d}\u{442}\u{438}\u{43c}\u{435}\u{442}\u{440}\u{43e}\u{432}"]),
+    ("m", &["m", "meter", "meters", "metre", "metres", "metro", "metros", "mètre", "mètres", "متر", "م", "米", "公尺", "メートル", "मीटर", "मी", "\u{43c}", "\u{43c}\u{435}\u{442}\u{440}", "\u{43c}\u{435}\u{442}\u{440}\u{430}", "\u{43c}\u{435}\u{442}\u{440}\u{43e}\u{432}"]),
+    ("ft", &["ft", "feet", "foot", "pie", "pies", "pied", "pieds", "fuß", "fuss", "pé", "pés", "'", "\u{2032}", "\u{2019}", "قدم", "英尺", "呎", "フィート", "फुट", "फीट", "\u{444}\u{443}\u{442}", "\u{444}\u{443}\u{442}\u{430}", "\u{444}\u{443}\u{442}\u{43e}\u{432}"]),
+    ("in", &["in", "inch", "inches", "pulgada", "pulgadas", "pouce", "pouces", "zoll", "polegada", "polegadas", "\"", "''", "\u{2033}", "\u{201d}", "بوصة", "إنش", "انش", "英寸", "吋", "インチ", "इंच", "\u{434}\u{44e}\u{439}\u{43c}", "\u{434}\u{44e}\u{439}\u{43c}\u{430}", "\u{434}\u{44e}\u{439}\u{43c}\u{43e}\u{432}"]),
+    ("deg", &["°", "deg", "degree", "degrees", "grad", "grado", "grados", "degré", "degrés", "grau", "graus", "درجة", "درجات", "度", "डिग्री", "\u{433}\u{440}\u{430}\u{434}\u{443}\u{441}", "\u{433}\u{440}\u{430}\u{434}\u{443}\u{441}\u{430}", "\u{433}\u{440}\u{430}\u{434}\u{443}\u{441}\u{43e}\u{432}"]),
+    ("rad", &["rad", "radian", "radians", "radiante", "radianes", "radianos", "راديان", "弧度", "ラジアン", "रेडियन", "\u{440}\u{430}\u{434}\u{438}\u{430}\u{43d}", "\u{440}\u{430}\u{434}\u{438}\u{430}\u{43d}\u{430}", "\u{440}\u{430}\u{434}\u{438}\u{430}\u{43d}"]),
+];
+
+fn invisible(c: char) -> bool {
+    matches!(c as u32, 0xAD | 0x61C | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060 | 0x2066..=0x2069 | 0xFEFF)
+}
+
+fn unit_key(u: &str) -> String {
+    let t: String = fold_digits(u).chars().filter(|c| !invisible(*c)).collect();
+    t.trim().trim_end_matches('.').trim().to_lowercase()
+}
+
+/// Canonical unit (`mm`, `cm`, `m`, `ft`, `in`, `deg`, `rad`) of a unit word in any of the
+/// supported languages or `None`.
+pub fn unit_canon(u: &str) -> Option<&'static str> {
+    let k = unit_key(u);
+    UNIT_WORDS.iter().find(|(_, ws)| ws.contains(&k.as_str())).map(|(c, _)| *c)
+}
+
+/// Whether the three digits after a space close a thousands group (`1 000 mm`).
+fn group_ahead(cs: &[(usize, char)], k: usize) -> bool {
+    let d = |j: usize| cs.get(j).is_some_and(|x| x.1.is_ascii_digit());
+    d(k) && d(k + 1) && d(k + 2) && !d(k + 3)
+}
+
+/// A quantity from a model's argument text: `"3,5 m"`, `"٣٫٥ متر"`, `"350 mm"`, `"5'6\""`,
+/// `"5 ft 6 in"`, `"90°"`. Digits of any script, either decimal mark, a typographic minus.
+/// Returns the value and the canonical unit (feet with inches come back as inches); a bare number
+/// has the unit `""`; a unit word that is not a length or an angle is kept as written (lower case).
+/// `None` when no number leads the text, or text trails a known unit.
+pub fn quantity(s: &str) -> Option<(f64, String)> {
+    // the Arabic thousands separator only groups
+    let grouped = s.replace('\u{66C}', "\u{202f}");
+    let folded = fold_digits(&grouped);
+    let clean: String = folded.chars().filter(|c| !invisible(*c)).collect();
+    let t = clean.trim().trim_matches(['(', ')']).trim();
+    let cs: Vec<(usize, char)> = t.char_indices().collect();
+    let mut end = t.len();
+    for (k, &(i, c)) in cs.iter().enumerate() {
+        let sign = k == 0 && matches!(c, '-' | '+' | '\u{2212}');
+        let group = (matches!(c, '\u{a0}' | '\u{202f}') || c == ' ') && k > 0 && cs[k - 1].1.is_ascii_digit() && group_ahead(&cs, k + 1);
+        if !(c.is_ascii_digit() || matches!(c, '.' | ',') || sign || group) {
+            end = i;
+            break;
+        }
+    }
+    let num = t[..end].trim();
+    if !num.bytes().any(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let v = parse(num, DecimalMark::Comma).ok()?;
+    let rest = t[end..].trim();
+    if rest.is_empty() {
+        return Some((v, String::new()));
+    }
+    let word: String = rest.chars().take_while(|c| !c.is_ascii_digit() && !c.is_whitespace()).collect();
+    if word.is_empty() {
+        return None;
+    }
+    let tail = rest[word.len()..].trim().trim_start_matches('-').trim();
+    match unit_canon(&word) {
+        Some(u) if tail.is_empty() => Some((v, u.to_string())),
+        Some("ft") => {
+            let (i, iu) = quantity(tail)?;
+            if i < 0.0 || !(iu.is_empty() || iu == "in") {
+                return None;
+            }
+            let feet = if num.starts_with(['-', '\u{2212}']) { v * 12.0 - i } else { v * 12.0 + i };
+            Some((feet, "in".to_string()))
+        }
+        Some(_) => None,
+        None => Some((v, unit_key(rest))),
+    }
+}
+
+/// Metres per canonical unit of [`unit_canon`] (`""` is metres); `None` for an angle.
+pub fn metres_per(unit: &str) -> Option<f64> {
+    match unit_canon(unit).or(unit.is_empty().then_some("m"))? {
+        "m" => Some(1.0),
+        "cm" => Some(0.01),
+        "mm" => Some(0.001),
+        "ft" => Some(0.3048),
+        "in" => Some(0.0254),
+        _ => None,
+    }
+}
+
+/// A length in metres from a model's text: a bare number is metres.
+pub fn length_m(s: &str) -> Option<f64> {
+    let (v, u) = quantity(s)?;
+    Some(v * metres_per(&u)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,5 +478,69 @@ mod tests {
         assert_eq!(fold_digits("12 m"), "12 m");
         assert_eq!(parse("\u{663}x", EN), Err(NumError::NotNumber));
         assert_eq!(parse("\u{2468}", EN), Err(NumError::NotNumber), "a circled digit is a symbol");
+    }
+    fn near(a: Option<f64>, b: f64) -> bool {
+        a.is_some_and(|a| (a - b).abs() < 1e-9)
+    }
+
+    #[test]
+    fn model_lengths_read_in_ten_languages() {
+        let cases: &[(&str, f64)] = &[
+            ("3,5 m", 3.5),
+            ("3.5m", 3.5),
+            ("350 mm", 0.35),
+            ("35 cm", 0.35),
+            ("1 250 mm", 1.25),
+            ("1\u{a0}250 mm", 1.25),
+            ("-1,5 m", -1.5),
+            ("\u{2212}1,5 m", -1.5),
+            ("2,4 metros", 2.4),
+            ("2,4 Meter", 2.4),
+            ("350 Millimeter", 0.35),
+            ("350 milímetros", 0.35),
+            ("2,4 mètres", 2.4),
+            ("35 centímetros", 0.35),
+            ("٣٫٥ متر", 3.5),
+            ("٣٥٠ مم", 0.35),
+            ("\u{2067}3,5 م\u{2069}", 3.5),
+            ("١٬٢٥٠ مم", 1.25),
+            ("３.５米", 3.5),
+            ("3,5メートル", 3.5),
+            ("350ミリ", 0.35),
+            ("35厘米", 0.35),
+            ("३.५ मीटर", 3.5),
+            ("३५० मिमी", 0.35),
+            ("3,5 \u{43c}", 3.5),
+            ("350 \u{43c}\u{43c}", 0.35),
+            ("2 Fuß", 0.6096),
+            ("2 pés", 0.6096),
+            ("5'6\"", 1.6764),
+            ("5 ft 6 in", 1.6764),
+            ("5\u{2032}6\u{2033}", 1.6764),
+            ("5 feet 6 inches", 1.6764),
+            ("5 pies 6 pulgadas", 1.6764),
+            ("5 pieds 6 pouces", 1.6764),
+            ("5 Fuß 6 Zoll", 1.6764),
+            ("-5'6\"", -1.6764),
+            ("12\"", 0.3048),
+            ("12 pouces", 0.3048),
+            ("2,5", 2.5),
+            ("(2,5 m)", 2.5),
+        ];
+        for (text, m) in cases {
+            assert!(near(length_m(text), *m), "{text}: {:?}", length_m(text));
+        }
+        for bad in ["", "two", "m", "2 m long", "2 m 3", "90\u{b0}", "3 m\u{b2}", "1,2,3 m"] {
+            assert_eq!(length_m(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn angle_words_in_every_language_are_degrees() {
+        for t in ["90\u{b0}", "90 deg", "90 degrees", "90 grados", "90 degr\u{e9}s", "90 graus", "90 Grad", "90 \u{62f}\u{631}\u{62c}\u{629}", "90\u{5ea6}", "90 \u{921}\u{93f}\u{917}\u{94d}\u{930}\u{940}", "\u{669}\u{660} \u{62f}\u{631}\u{62c}\u{629}"] {
+            assert_eq!(quantity(t), Some((90.0, "deg".to_string())), "{t}");
+        }
+        assert_eq!(unit_canon("meters."), Some("m"));
+        assert_eq!(unit_canon("furlong"), None);
     }
 }
