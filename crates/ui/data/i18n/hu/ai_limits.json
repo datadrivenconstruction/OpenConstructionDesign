@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Helyi modell várakozási ideje",
  "ai_limits.http_read_timeout_local_desc": "Növelje, ha egy helyi modellnek több idő kell a válaszhoz. Egy elakadt modell ennyi ideig foglalja a chatet.",
  "ai_limits.mcp_read_timeout": "Eszközszerver várakozási ideje",
- "ai_limits.mcp_read_timeout_desc": "Növelje, ha az eszközszerver lassan válaszol. Egy elakadt szerver ennyi ideig foglalja a chatet."
+ "ai_limits.mcp_read_timeout_desc": "Növelje, ha az eszközszerver lassan válaszol. Egy elakadt szerver ennyi ideig foglalja a chatet.",
+ "ai_limits.self_check_rounds": "Új családok képellenőrzései válaszonként",
+ "ai_limits.self_check_rounds_desc": "Növelje, hogy az MI többször nézze meg a létrehozott családok képeit és javítsa az eltéréseket. Minden kör még egy modelllépés, ezért többe kerül és tovább tart. A 0 kikapcsolja.",
+ "ai_limits.self_check_build_rounds": "Az épület képellenőrzései válaszonként",
+ "ai_limits.self_check_build_rounds_desc": "Növelje, hogy az MI a módosításai után megnézze az épület képeit és javítsa az eltéréseket. Minden kör kirajzolja a modellt és még egy lépés, ezért többe kerül és tovább tart. A 0 kikapcsolja."
 }

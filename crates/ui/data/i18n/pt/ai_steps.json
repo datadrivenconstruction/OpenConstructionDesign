@@ -42,5 +42,7 @@
  "ai.step.other": "Outras alterações",
  "ai.step.jump": "Passos",
  "ai.step.jump.tip": "Ir para o início do passo",
- "ai.step.why.unknown_tool": "A IA chamou uma ferramenta que não existe"
+ "ai.step.why.unknown_tool": "A IA chamou uma ferramenta que não existe",
+ "ai.step.why.check_too_big": "Verificação por imagem ignorada: o modelo tem {n} MB, o limite é {max} MB",
+ "ai.step.why.check_no_view": "Verificação por imagem ignorada: não foi possível desenhar o edifício"
 }

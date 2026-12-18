@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Espera do modelo local",
  "ai_limits.http_read_timeout_local_desc": "Aumente se um modelo local precisar de mais tempo para responder. Um bloqueado mantém o chat ocupado esse tempo.",
  "ai_limits.mcp_read_timeout": "Espera do servidor de ferramentas",
- "ai_limits.mcp_read_timeout_desc": "Aumente se um servidor de ferramentas responder devagar. Um bloqueado mantém o chat ocupado esse tempo."
+ "ai_limits.mcp_read_timeout_desc": "Aumente se um servidor de ferramentas responder devagar. Um bloqueado mantém o chat ocupado esse tempo.",
+ "ai_limits.self_check_rounds": "Verificações por imagem de novas famílias por resposta",
+ "ai_limits.self_check_rounds_desc": "Aumente para a IA ver mais vezes imagens das famílias que criou e corrigir diferenças. Cada ronda é mais um passo do modelo, por isso custa mais e demora mais. 0 desativa.",
+ "ai_limits.self_check_build_rounds": "Verificações por imagem do edifício por resposta",
+ "ai_limits.self_check_build_rounds_desc": "Aumente para a IA ver imagens do edifício após as suas alterações e corrigir diferenças. Cada ronda desenha o modelo e é mais um passo, por isso custa mais e demora mais. 0 desativa."
 }

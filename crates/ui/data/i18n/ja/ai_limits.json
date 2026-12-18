@@ -14,8 +14,8 @@
  "ai_limits.preview_elements_desc": "上げるとプレビューでより多くのプランを確認できます。プレビューは毎フレーム再描画されるため、大きな値はエディターを遅くすることがあります。残りはカードに一覧表示されます。",
  "ai_limits.critic_cycles": "回答あたりのレビューサイクル数",
  "ai_limits.critic_cycles_desc": "上げるとAIが回答をより多く見直して修正します。1サイクルごとにモデルのステップが1つ増えるため、コストと時間が増えます。",
- "ai_limits.self_check_rounds": "回答あたりの画像セルフチェック回数",
- "ai_limits.self_check_rounds_desc": "上げるとAIが作ったものの画像をより多く見直し、食い違いを修正します。1回ごとに画像を送りモデルのステップが1つ増えるため、コストと時間が増えます。0でチェックをオフにします。",
+ "ai_limits.self_check_rounds": "回答あたりの新しいファミリの画像チェック回数",
+ "ai_limits.self_check_rounds_desc": "上げるとAIが作成したファミリの画像をより多く見直し、食い違いを修正します。1回ごとにモデルのステップが1つ増えるため、コストと時間が増えます。0でオフになります。",
  "ai_limits.variants": "リクエストあたりのバリエーション数",
  "ai_limits.variants_desc": "上げると比較できる案が増えます。各バリアントはジェネレーターのフル実行なので、コストと時間が増えます。",
  "ai_limits.http_read_timeout": "クラウドモデルの待機時間",
@@ -23,5 +23,7 @@
  "ai_limits.http_read_timeout_local": "ローカルモデルの待機時間",
  "ai_limits.http_read_timeout_local_desc": "ローカルモデルの応答に時間がかかる場合は上げてください。停止したモデルはこの時間だけチャットを占有します。",
  "ai_limits.mcp_read_timeout": "ツールサーバーの待機時間",
- "ai_limits.mcp_read_timeout_desc": "ツールサーバーの応答が遅い場合は上げてください。停止したサーバーはこの時間だけチャットを占有します。"
+ "ai_limits.mcp_read_timeout_desc": "ツールサーバーの応答が遅い場合は上げてください。停止したサーバーはこの時間だけチャットを占有します。",
+ "ai_limits.self_check_build_rounds": "回答あたりの建物の画像チェック回数",
+ "ai_limits.self_check_build_rounds_desc": "上げるとAIが変更後に建物の画像を見直し、食い違いを修正します。1回ごとにモデルを描画し、ステップが1つ増えるため、コストと時間が増えます。0でオフになります。"
 }

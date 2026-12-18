@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Oczekiwanie na model lokalny",
  "ai_limits.http_read_timeout_local_desc": "Zwiększ, jeśli model lokalny potrzebuje więcej czasu na odpowiedź. Zawieszony blokuje czat na tyle czasu.",
  "ai_limits.mcp_read_timeout": "Oczekiwanie na serwer narzędzi",
- "ai_limits.mcp_read_timeout_desc": "Zwiększ, jeśli serwer narzędzi odpowiada wolno. Zawieszony blokuje czat na tyle czasu."
+ "ai_limits.mcp_read_timeout_desc": "Zwiększ, jeśli serwer narzędzi odpowiada wolno. Zawieszony blokuje czat na tyle czasu.",
+ "ai_limits.self_check_rounds": "Kontrole obrazów nowych rodzin na odpowiedź",
+ "ai_limits.self_check_rounds_desc": "Zwiększ, aby SI częściej oglądała obrazy utworzonych rodzin i poprawiała niezgodności. Każda runda to kolejny krok modelu, więc kosztuje więcej i trwa dłużej. 0 wyłącza kontrolę.",
+ "ai_limits.self_check_build_rounds": "Kontrole obrazów budynku na odpowiedź",
+ "ai_limits.self_check_build_rounds_desc": "Zwiększ, aby SI po swoich zmianach oglądała obrazy budynku i poprawiała niezgodności. Każda runda rysuje model i jest kolejnym krokiem, więc kosztuje więcej i trwa dłużej. 0 wyłącza kontrolę."
 }

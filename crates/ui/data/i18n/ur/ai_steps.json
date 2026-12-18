@@ -42,5 +42,7 @@
  "ai.step.other": "دیگر تبدیلیاں",
  "ai.step.jump": "مراحل",
  "ai.step.jump.tip": "مرحلے کے آغاز پر جائیں",
- "ai.step.why.unknown_tool": "اے آئی نے ایسے ٹول کو کال کیا جو موجود نہیں"
+ "ai.step.why.unknown_tool": "اے آئی نے ایسے ٹول کو کال کیا جو موجود نہیں",
+ "ai.step.why.check_too_big": "تصویری جانچ چھوڑ دی گئی: ماڈل {n} MB ہے، حد {max} MB ہے",
+ "ai.step.why.check_no_view": "تصویری جانچ چھوڑ دی گئی: عمارت کی تصویر نہیں بن سکی"
 }

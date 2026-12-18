@@ -14,8 +14,8 @@
  "ai_limits.preview_elements_desc": "Erhöhen, um mehr vom Plan in der Vorschau zu sehen. Die Vorschau wird jedes Bild neu gezeichnet, ein hoher Wert kann den Editor bremsen; der Rest bleibt auf der Karte aufgelistet.",
  "ai_limits.critic_cycles": "Prüfzyklen pro Antwort",
  "ai_limits.critic_cycles_desc": "Erhöhen, damit die KI ihre Antwort öfter prüft und korrigiert. Jeder Zyklus ist ein weiterer Modellschritt, das kostet mehr und dauert länger.",
- "ai_limits.self_check_rounds": "Visuelle Selbstprüfungen pro Antwort",
- "ai_limits.self_check_rounds_desc": "Erhöhen, damit die KI Bilder des Gebauten öfter ansieht und Abweichungen korrigiert. Jede Runde sendet Bilder und ist ein weiterer Modellschritt, das kostet mehr und dauert länger. 0 schaltet die Prüfung aus.",
+ "ai_limits.self_check_rounds": "Bildprüfungen neuer Familien pro Antwort",
+ "ai_limits.self_check_rounds_desc": "Erhöhen, damit die KI Bilder der erstellten Familien öfter ansieht und Abweichungen korrigiert. Jede Runde ist ein weiterer Modellschritt, das kostet mehr und dauert länger. 0 schaltet sie aus.",
  "ai_limits.variants": "Varianten pro Anfrage",
  "ai_limits.variants_desc": "Erhöhen, um mehr Alternativen zum Vergleichen zu erhalten. Jede Variante ist ein voller Generatorlauf, Kosten und Zeit wachsen mit.",
  "ai_limits.http_read_timeout": "Wartezeit Cloud-Modell",
@@ -23,5 +23,7 @@
  "ai_limits.http_read_timeout_local": "Wartezeit lokales Modell",
  "ai_limits.http_read_timeout_local_desc": "Erhöhen, wenn ein lokales Modell mehr Zeit zum Antworten braucht. Ein hängendes hält den Chat so lange beschäftigt.",
  "ai_limits.mcp_read_timeout": "Wartezeit Werkzeugserver",
- "ai_limits.mcp_read_timeout_desc": "Erhöhen, wenn ein Tool-Server langsam antwortet. Ein hängender hält den Chat so lange beschäftigt."
+ "ai_limits.mcp_read_timeout_desc": "Erhöhen, wenn ein Tool-Server langsam antwortet. Ein hängender hält den Chat so lange beschäftigt.",
+ "ai_limits.self_check_build_rounds": "Bildprüfungen des Gebäudes pro Antwort",
+ "ai_limits.self_check_build_rounds_desc": "Erhöhen, damit die KI nach ihren Änderungen Bilder des Gebäudes ansieht und Abweichungen korrigiert. Jede Runde zeichnet das Modell und ist ein weiterer Modellschritt, das kostet mehr und dauert länger. 0 schaltet sie aus."
 }

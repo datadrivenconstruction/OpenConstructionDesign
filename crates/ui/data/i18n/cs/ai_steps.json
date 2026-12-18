@@ -43,5 +43,7 @@
  "ai.step.other": "Další změny",
  "ai.step.jump": "Kroky",
  "ai.step.jump.tip": "Přejít na začátek kroku",
- "ai.step.why.unknown_tool": "Umělá inteligence zavolala nástroj, který neexistuje"
+ "ai.step.why.unknown_tool": "Umělá inteligence zavolala nástroj, který neexistuje",
+ "ai.step.why.check_too_big": "Obrazová kontrola přeskočena: model má {n} MB, limit je {max} MB",
+ "ai.step.why.check_no_view": "Obrazová kontrola přeskočena: budovu se nepodařilo vykreslit"
 }
