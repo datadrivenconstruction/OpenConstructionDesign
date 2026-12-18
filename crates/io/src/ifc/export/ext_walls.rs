@@ -171,6 +171,33 @@ pub fn wall_flags(model: &Model) -> Result<BTreeMap<i64, bool>, String> {
 
 /// How far from a face the side probes of [`wall_outward`] reach, metres.
 const SIDE_PROBE: f64 = 0.5;
+/// Where along a wall the probes are taken: a joint at one spot hides a side, not at five.
+const PROBE_AT: [f64; 5] = [0.5, 0.25, 0.75, 0.12, 0.88];
+
+fn ring_box(r: &[V2]) -> [f64; 4] {
+    r.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+        [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)]
+    })
+}
+
+fn ring_area(r: &[V2]) -> f64 {
+    let n = r.len();
+    (0..n).map(|i| r[i].x * r[(i + 1) % n].y - r[(i + 1) % n].x * r[i].y).sum::<f64>().abs() / 2.0
+}
+
+/// The regions without the walled yards: a region that fills the hole of another and holds no
+/// room point is open to the sky, so the walls around it face outward.
+fn without_yards(regions: Vec<Region>, rooms: &[(f64, f64)]) -> Vec<Region> {
+    let holes: Vec<([f64; 4], f64)> = regions.iter().flat_map(|g| g.holes.iter()).map(|h| (ring_box(h), ring_area(h))).collect();
+    regions
+        .into_iter()
+        .filter(|g| {
+            let (b, a) = (ring_box(&g.outer), ring_area(&g.outer));
+            let fills = holes.iter().any(|(hb, ha)| (0..4).all(|i| (b[i] - hb[i]).abs() < 1e-6) && (a - ha).abs() < 1e-6);
+            !fills || rooms.iter().any(|p| g.contains(v2(p.0, p.1)))
+        })
+        .collect()
+}
 
 /// The unit normal (plan, y up) pointing to the side of each wall that lies outside every
 /// closed wall region of its level, whichever way the wall was drawn. Walls with both sides
@@ -188,7 +215,12 @@ pub fn wall_outward(model: &Model) -> Result<BTreeMap<i64, (f64, f64)>, String> 
         if geoms.is_empty() {
             continue;
         }
-        let regions = model.wall_regions(lid).unwrap_or_default();
+        let rooms: Vec<(f64, f64)> = {
+            let mut st = model.sql().prepare("SELECT px, py FROM room WHERE level=?1").map_err(e)?;
+            let rows = st.query_map([lid], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
+            rows.collect::<Result<_, _>>().map_err(e)?
+        };
+        let regions = without_yards(model.wall_regions(lid).unwrap_or_default(), &rooms);
         let ix = RegionIndex::new(&regions);
         for (id, a, b, bulge, o0, total) in geoms {
             let (dx, dy) = (b.x - a.x, b.y - a.y);
@@ -197,16 +229,21 @@ pub fn wall_outward(model: &Model) -> Result<BTreeMap<i64, (f64, f64)>, String> 
                 continue;
             }
             let n = v2(-dy / len, dx / len);
-            let mid = edge_mid(a, b, bulge);
-            let at = |y: f64| !ix.contains(v2(mid.x + n.x * y, mid.y + n.y * y));
-            match (at(o0 + total + SIDE_PROBE), at(o0 - SIDE_PROBE)) {
-                (true, false) => {
-                    out.insert(id, (n.x, n.y));
+            let (mut left, mut right) = (0, 0);
+            for t in PROBE_AT {
+                // a bulged wall is probed at its middle only
+                let at_t = if bulge == 0.0 { v2(a.x + dx * t, a.y + dy * t) } else { edge_mid(a, b, bulge) };
+                let outside = |y: f64| !ix.contains(v2(at_t.x + n.x * y, at_t.y + n.y * y));
+                match (outside(o0 + total + SIDE_PROBE), outside(o0 - SIDE_PROBE)) {
+                    (true, false) => left += 1,
+                    (false, true) => right += 1,
+                    _ => {}
                 }
-                (false, true) => {
-                    out.insert(id, (-n.x, -n.y));
-                }
-                _ => {}
+            }
+            if left > right {
+                out.insert(id, (n.x, n.y));
+            } else if right > left {
+                out.insert(id, (-n.x, -n.y));
             }
         }
     }
