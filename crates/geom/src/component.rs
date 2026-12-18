@@ -45,6 +45,7 @@ pub mod expr;
 pub mod ext;
 #[cfg(test)]
 mod ext_tests;
+pub mod facts;
 pub mod flex;
 pub mod from_feature;
 pub mod from_mesh;
