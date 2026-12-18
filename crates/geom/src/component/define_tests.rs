@@ -99,6 +99,9 @@ fn table() -> FamilyDef {
             visible: None,
             turn: None,
             look: None,
+            turn_axis: Axis::Z,
+            round: vec![],
+            shell: None,
         }],
         types: vec![TypeDef {
             name: "1600x800".into(),
@@ -110,6 +113,7 @@ fn table() -> FamilyDef {
         ],
         connectors: vec![],
         ifc: None,
+        symbols: vec![],
     }
 }
 

@@ -1,0 +1,41 @@
+{
+ "name": "Ceiling fan coil unit",
+ "category": "equipment",
+ "host": "ceiling",
+ "ifc": "IfcUnitaryEquipment AIRHANDLER",
+ "params": [
+  {"name": "W", "type": "length", "unit": "mm", "default": 1100},
+  {"name": "D", "type": "length", "unit": "mm", "default": 550},
+  {"name": "H", "type": "length", "unit": "mm", "default": 270},
+  {"name": "Dw", "type": "length", "unit": "mm", "default": 20},
+  {"name": "Dc", "type": "length", "unit": "mm", "default": 20},
+  {"name": "Q", "type": "number", "default": 5},
+  {"name": "Ws", "type": "length", "formula": "W * 0.75"},
+  {"name": "Hs", "type": "length", "formula": "H * 0.6"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W / 2", "-60mm", "W / 2", "D + 80mm"]}, "z": ["-H - 15mm", "0"], "detail": "coarse", "material": "Galvanised steel"},
+  {"name": "Casing", "extrude": {"rect": ["-W / 2", "0", "W / 2", "D"]}, "z": ["-H", "0"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "SupplySpigot", "extrude": {"frame": ["-Ws / 2", "-H / 2 - Hs / 2", "Ws / 2", "-H / 2 + Hs / 2", "1mm"]}, "dir": "y", "z": ["-60mm", "0"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "ReturnPlenum", "extrude": {"frame": ["-Ws / 2", "-H + 20mm", "Ws / 2", "-20mm", "1mm"]}, "dir": "y", "z": ["D", "D + 80mm"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Filter", "extrude": {"rect": ["-Ws / 2 + 5mm", "-H + 25mm", "Ws / 2 - 5mm", "-25mm"]}, "dir": "y", "z": ["D + 70mm", "D + 75mm"], "detail": "fine", "material": "Filter media"},
+  {"name": "DrainPan", "extrude": {"rect": ["-W / 2 - 10mm", "0", "W / 2 + 10mm", "D"]}, "z": ["-H - 15mm", "-H"], "detail": ["medium", "fine"], "material": "Stainless steel"},
+  {"name": "PipeIn", "extrude": {"circle": ["D * 0.3", "-H * 0.7", "Dw / 2 + 3mm"]}, "dir": "x", "z": ["W / 2", "W / 2 + 60mm"], "detail": ["medium", "fine"], "material": "Copper"},
+  {"name": "PipeOut", "extrude": {"circle": ["D * 0.3", "-H * 0.4", "Dw / 2 + 3mm"]}, "dir": "x", "z": ["W / 2", "W / 2 + 60mm"], "detail": ["medium", "fine"], "material": "Copper"},
+  {"name": "DrainStub", "extrude": {"circle": ["D * 0.7", "-H - 8mm", "Dc / 2"]}, "dir": "x", "z": ["W / 2 + 10mm", "W / 2 + 50mm"], "detail": ["medium", "fine"], "material": "PVC"},
+  {"name": "ControlBox", "extrude": {"rect": ["-W / 2 - 100mm", "D * 0.2", "-W / 2", "D * 0.7"]}, "z": ["-H * 0.8", "-H * 0.2"], "detail": ["medium", "fine"], "material": "Grey plastic"}
+ ],
+ "connectors": [
+  {"name": "Supply", "kind": "duct", "at": ["0", "-60mm", "-H / 2"], "dir": ["0", "-1", "0"], "size": "Ws", "side": "outlet", "system": "supply_air"},
+  {"name": "Return", "kind": "duct", "at": ["0", "D + 80mm", "-H / 2"], "dir": ["0", "1", "0"], "size": "Ws", "side": "inlet", "system": "return_air"},
+  {"name": "ChwIn", "kind": "pipe", "at": ["W / 2 + 60mm", "D * 0.3", "-H * 0.7"], "dir": ["1", "0", "0"], "size": "Dw", "side": "inlet", "system": "chilled_water"},
+  {"name": "ChwOut", "kind": "pipe", "at": ["W / 2 + 60mm", "D * 0.3", "-H * 0.4"], "dir": ["1", "0", "0"], "size": "Dw", "side": "outlet", "system": "chilled_water"},
+  {"name": "Drain", "kind": "pipe", "at": ["W / 2 + 50mm", "D * 0.7", "-H - 8mm"], "dir": ["1", "0", "0"], "size": "Dc", "side": "outlet", "system": "sanitary"},
+  {"name": "Power", "kind": "conduit", "at": ["-W / 2 - 100mm", "D * 0.45", "-H / 2"], "dir": ["-1", "0", "0"], "size": "20mm", "system": "power"}
+ ],
+ "types": [
+  {"name": "FCU 3kW", "values": {"W": 900, "D": 500, "H": 250, "Q": 3}},
+  {"name": "FCU 5kW", "values": {"W": 1100, "D": 550, "H": 270, "Q": 5}},
+  {"name": "FCU 8kW", "values": {"W": 1400, "D": 600, "H": 300, "Q": 8}}
+ ]
+}

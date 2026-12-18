@@ -1,0 +1,37 @@
+{
+ "name": "WC close-coupled",
+ "category": "plumbing",
+ "host": "floor",
+ "ifc": "IfcSanitaryTerminal TOILETPAN",
+ "params": [
+  {"name": "Lb", "type": "length", "unit": "mm", "default": 650},
+  {"name": "Wb", "type": "length", "unit": "mm", "default": 360},
+  {"name": "Hs", "type": "length", "unit": "mm", "default": 400},
+  {"name": "Wc", "type": "length", "unit": "mm", "default": 380},
+  {"name": "Dc", "type": "length", "unit": "mm", "default": 160},
+  {"name": "Hc", "type": "length", "unit": "mm", "default": 380},
+  {"name": "Seat", "type": "bool", "scope": "instance", "default": true}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-Wb / 2", "0", "Wb / 2", "Lb"]}, "z": ["0", "Hs + Hc"], "detail": "coarse", "material": "White porcelain"},
+  {"name": "Pedestal", "loft": [{"ellipse": ["0", "Lb * 0.55", "Wb * 0.25", "Lb * 0.22"]}, {"ellipse": ["0", "Lb * 0.6", "Wb * 0.42", "Lb * 0.35"]}], "z": ["0", "Hs - 60mm"], "detail": ["medium", "fine"], "material": "White porcelain"},
+  {"name": "Bowl", "loft": [{"ellipse": ["0", "Lb * 0.62", "Wb * 0.42", "Lb * 0.36"]}, {"ellipse": ["0", "Lb * 0.62", "Wb / 2", "Lb * 0.38"]}], "z": ["Hs - 60mm", "Hs - 20mm"], "shell": "12mm", "detail": ["medium", "fine"], "material": "White porcelain"},
+  {"name": "SeatLid", "extrude": {"ellipse": ["0", "Lb * 0.62", "Wb / 2", "Lb * 0.38"]}, "z": ["Hs - 20mm", "Hs"], "visible": "Seat", "detail": ["medium", "fine"], "material": "White plastic"},
+  {"name": "Outlet", "extrude": {"circle": ["0", "180mm", "55mm"]}, "dir": "y", "z": ["0", "Lb * 0.4"], "detail": ["medium", "fine"], "material": "White porcelain"},
+  {"name": "Cistern", "extrude": {"rrect": ["-Wc / 2", "0", "Wc / 2", "Dc", "20mm"]}, "z": ["Hs - 20mm", "Hs + Hc"], "detail": ["medium", "fine"], "material": "White porcelain"},
+  {"name": "Lid", "extrude": {"rrect": ["-Wc / 2 - 5mm", "-5mm", "Wc / 2 + 5mm", "Dc + 5mm", "22mm"]}, "z": ["Hs + Hc", "Hs + Hc + 20mm"], "detail": ["medium", "fine"], "material": "White porcelain"},
+  {"name": "Button", "extrude": {"circle": ["0", "Dc / 2", "18mm"]}, "z": ["Hs + Hc + 20mm", "Hs + Hc + 25mm"], "detail": "fine", "material": "Chrome"}
+ ],
+ "connectors": [
+  {"name": "Waste", "kind": "pipe", "at": ["0", "0", "180mm"], "dir": ["0", "-1", "0"], "size": "100mm", "side": "outlet", "system": "sanitary"},
+  {"name": "Water", "kind": "pipe", "at": ["-Wc / 2 + 40mm", "0", "Hs + Hc - 60mm"], "dir": ["0", "-1", "0"], "size": "15mm", "side": "inlet", "system": "cold_water"}
+ ],
+ "types": [
+  {"name": "Compact 600", "values": {"Lb": 600, "Wb": 350, "Hs": 400, "Hc": 350}},
+  {"name": "Standard 650", "values": {"Lb": 650, "Wb": 360, "Hs": 400, "Hc": 380}},
+  {"name": "Accessible 700", "values": {"Lb": 700, "Wb": 380, "Hs": 460, "Hc": 380}}
+ ],
+ "tests": [
+  {"Seat": false}
+ ]
+}

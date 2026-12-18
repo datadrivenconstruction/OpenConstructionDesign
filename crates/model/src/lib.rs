@@ -114,6 +114,7 @@ mod family_capture;
 mod family_inplace;
 mod family_part;
 mod family_define;
+pub mod family_coverage;
 mod family_params;
 mod family_edit;
 mod fastload;

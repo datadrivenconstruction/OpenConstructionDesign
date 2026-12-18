@@ -1,0 +1,33 @@
+{
+ "name": "Four-leg chair",
+ "category": "furniture",
+ "ifc": "IfcFurniture CHAIR",
+ "params": [
+  {"name": "Ws", "type": "length", "unit": "mm", "default": 460},
+  {"name": "Ds", "type": "length", "unit": "mm", "default": 450},
+  {"name": "Hs", "type": "length", "unit": "mm", "default": 450},
+  {"name": "Hb", "type": "length", "unit": "mm", "default": 820},
+  {"name": "Tl", "type": "length", "unit": "mm", "default": 25},
+  {"name": "Arms", "type": "bool", "scope": "instance", "default": false},
+  {"name": "X0", "type": "length", "formula": "-Ws / 2 + 30mm"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-Ws / 2", "0", "Ws / 2", "Ds"]}, "z": ["0", "Hb"], "detail": "coarse", "material": "Beech"},
+  {"name": "Seat", "extrude": {"rrect": ["-Ws / 2", "0", "Ws / 2", "Ds", "30mm"]}, "z": ["Hs - 30mm", "Hs"], "round": ["8mm"], "detail": ["medium", "fine"], "material": "Beech plywood"},
+  {"name": "Cushion", "extrude": {"rrect": ["-Ws / 2 + 15mm", "15mm", "Ws / 2 - 15mm", "Ds - 30mm", "25mm"]}, "z": ["Hs", "Hs + 25mm"], "round": ["8mm"], "detail": "fine", "material": "Blue fabric"},
+  {"name": "FrontLegs", "extrude": {"circle": ["X0", "30mm", "Tl / 2"]}, "z": ["0", "Hs - 30mm"], "pattern": "array(2, Ws - 60mm, 0mm, 0mm)", "detail": ["medium", "fine"], "material": "Beech"},
+  {"name": "BackLegs", "extrude": {"circle": ["X0", "Ds - 30mm", "Tl / 2"]}, "z": ["0", "Hb"], "pattern": "array(2, Ws - 60mm, 0mm, 0mm)", "detail": ["medium", "fine"], "material": "Beech"},
+  {"name": "Back", "extrude": {"rrect": ["-Ws / 2 + 15mm", "Hb - 220mm", "Ws / 2 - 15mm", "Hb - 20mm", "20mm"]}, "dir": "y", "z": ["Ds - 22mm", "Ds - 10mm"], "detail": ["medium", "fine"], "material": "Beech plywood"},
+  {"name": "Stretchers", "extrude": {"circle": ["X0", "200mm", "8mm"]}, "dir": "y", "z": ["30mm", "Ds - 30mm"], "pattern": "array(2, Ws - 60mm, 0mm, 0mm)", "detail": "fine", "material": "Beech"},
+  {"name": "ArmRests", "extrude": {"rrect": ["-Ws / 2 - 10mm", "Ds * 0.25", "-Ws / 2 + 30mm", "Ds - 20mm", "10mm"]}, "z": ["Hs + 200mm", "Hs + 225mm"], "pattern": "array(2, Ws - 20mm, 0mm, 0mm)", "visible": "Arms", "detail": ["medium", "fine"], "material": "Beech"},
+  {"name": "ArmPosts", "extrude": {"circle": ["-Ws / 2 + 10mm", "Ds * 0.3", "10mm"]}, "z": ["Hs", "Hs + 200mm"], "pattern": "array(2, Ws - 20mm, 0mm, 0mm)", "visible": "Arms", "detail": ["medium", "fine"], "material": "Beech"}
+ ],
+ "types": [
+  {"name": "Side chair", "values": {"Ws": 460, "Ds": 450, "Hs": 450, "Hb": 820}},
+  {"name": "Lounge chair", "values": {"Ws": 540, "Ds": 520, "Hs": 420, "Hb": 780}},
+  {"name": "Counter stool", "values": {"Ws": 420, "Ds": 420, "Hs": 650, "Hb": 1000}}
+ ],
+ "tests": [
+  {"Arms": true}
+ ]
+}

@@ -6373,7 +6373,7 @@
         "additionalProperties": false,
         "properties": {
           "family": {
-            "description": "{name, category, host, ifc, params:[{name, type, scope, unit, default|formula, min, max}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend, dir, z, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], types:[{name, values}], tests}",
+            "description": "{name, category, host, ifc, params:[{name, type, scope, unit, default|formula, min, max}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|egg, dir, z, round, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], types:[{name, values}], tests}",
             "type": "object"
           },
           "title": {
@@ -6489,7 +6489,7 @@
           }
         ]
       },
-      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, cx, cy); revolve `dir` x for a pipe axis; `turn` [angle, cx, cy] swings a part; `visible` hides it unless true. Place via create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a parametric family from structured JSON, a DRAFT. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y]; `visible` hides unless true; `bend` rounds sweep corners; `symbols` plan lines. Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1

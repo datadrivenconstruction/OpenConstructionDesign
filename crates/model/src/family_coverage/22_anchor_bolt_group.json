@@ -1,0 +1,33 @@
+{
+ "name": "Anchor bolt group circular",
+ "category": "structural",
+ "ifc": "IfcMechanicalFastener ANCHORBOLT",
+ "params": [
+  {"name": "N", "type": "int", "default": 8, "min": 3, "max": 24},
+  {"name": "Dc", "type": "length", "unit": "mm", "default": 400},
+  {"name": "d", "type": "length", "unit": "mm", "default": 24},
+  {"name": "Le", "type": "length", "unit": "mm", "default": 500},
+  {"name": "Lp", "type": "length", "unit": "mm", "default": 120},
+  {"name": "Hook", "type": "bool", "scope": "instance", "default": true},
+  {"name": "Lh", "type": "length", "formula": "d * 4"},
+  {"name": "Rh", "type": "length", "formula": "d * 0.95"},
+  {"name": "R", "type": "length", "formula": "Dc / 2"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": ["R", "0", "d / 2"]}, "z": ["-Le", "Lp"], "pattern": "polar(N, 0mm, 0mm)", "detail": "coarse", "material": "Galvanised steel"},
+  {"name": "Straight", "extrude": {"circle": ["R", "0", "d / 2"]}, "z": ["-Le", "Lp"], "pattern": "polar(N, 0mm, 0mm)", "visible": "not Hook", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Hooked", "sweep": {"circle": ["0", "0", "d / 2"]}, "path": [["R", "0", "Lp"], ["R", "0", "-Le"], ["R + Lh", "0", "-Le"]], "bend": "d * 2", "pattern": "polar(N, 0mm, 0mm)", "visible": "Hook", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Washers", "extrude": {"circle": ["R", "0", "d"]}, "z": ["Lp - 50mm", "Lp - 46mm"], "pattern": "polar(N, 0mm, 0mm)", "detail": "fine", "material": "Galvanised steel"},
+  {"name": "Nuts", "extrude": {"poly": [["(R) + (Rh) * 1", "(0)"], ["(R) + (Rh) * 0.5", "(0) + (Rh) * 0.866"], ["(R) + (Rh) * -0.5", "(0) + (Rh) * 0.866"], ["(R) + (Rh) * -1", "(0)"], ["(R) + (Rh) * -0.5", "(0) + (Rh) * -0.866"], ["(R) + (Rh) * 0.5", "(0) + (Rh) * -0.866"]]}, "z": ["Lp - 46mm", "Lp - 46mm + d * 0.8"], "pattern": "polar(N, 0mm, 0mm)", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Template", "extrude": {"ring": ["0", "0", "R + 2 * d", "R - 2 * d"]}, "z": ["0", "6mm"], "detail": ["medium", "fine"], "material": "Steel"}
+ ],
+ "types": [
+  {"name": "4 x M20 on 300", "values": {"N": 4, "Dc": 300, "d": 20, "Le": 400, "Lp": 100}},
+  {"name": "8 x M24 on 400", "values": {"N": 8, "Dc": 400, "d": 24, "Le": 500, "Lp": 120}},
+  {"name": "6 x M36 on 800", "values": {"N": 6, "Dc": 800, "d": 36, "Le": 900, "Lp": 180}},
+  {"name": "12 x M30 on 600", "values": {"N": 12, "Dc": 600, "d": 30, "Le": 750, "Lp": 150}}
+ ],
+ "tests": [
+  {"Hook": false}
+ ]
+}
