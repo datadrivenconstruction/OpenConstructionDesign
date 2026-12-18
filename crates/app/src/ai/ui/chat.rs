@@ -1024,6 +1024,11 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
         ui.vertical_centered(|ui| {
             widgets::text::state_label(ui, &cat.t("ai.state.no_profile"), th.font(Role::BodyStrong), th.c("text.primary"));
             ui.add_space(space::XS);
+            if crate::web_files::in_browser() {
+                // keys never go into a page: there is nothing to set up here
+                widgets::text::state_label(ui, &cat.t("web_files.ai_off"), th.font(Role::Body), th.c("text.secondary"));
+                return;
+            }
             widgets::text::state_label(ui, &cat.t("ai.state.no_profile.hint"), th.font(Role::Body), th.c("text.secondary"));
             ui.add_space(space::MD);
             let label = cat.t("ai.state.no_profile.action");
@@ -1905,10 +1910,14 @@ fn composer(
     // the toolbar inside the surface: attach and reference on the left, Send (or Stop) on the right
     kit::row(ui, |ui| {
         if !f.busy && !st.starting {
-            if widgets::icon_button(ui, icons, th, super::glyph::ATTACH, false, &cat.t("ai.att.attach_tip")).clicked() {
+            if widgets::icon_button(ui, icons, th, super::glyph::ATTACH, false, &cat.t("ai.att.attach_tip")).clicked()
+                || crate::file_pick::ready("ui:ai-files")
+            {
                 acts.push(Action::AttachFiles);
             }
-            if widgets::icon_button(ui, icons, th, super::glyph::REFERENCE, false, &cat.t("ai.ref.attach_tip")).clicked() {
+            if widgets::icon_button(ui, icons, th, super::glyph::REFERENCE, false, &cat.t("ai.ref.attach_tip")).clicked()
+                || crate::file_pick::ready("ui:ai-reference")
+            {
                 acts.push(Action::AttachReference);
             }
             if st.card.in_card && st.tab == 0 {

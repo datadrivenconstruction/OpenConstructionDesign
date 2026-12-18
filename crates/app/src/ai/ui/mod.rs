@@ -1749,7 +1749,7 @@ impl PanelUi {
         let Some(path) = crate::file_pick::Dlg::new()
             .set_title(app.sh.cat.t("ai.ref.attach"))
             .add_filter("Image / PDF", &["png", "jpg", "jpeg", "pdf"])
-            .pick_file()
+            .pick_file_for("ui:ai-reference")
         else {
             return;
         };
@@ -1855,7 +1855,7 @@ impl PanelUi {
                 let picked = crate::file_pick::Dlg::new()
                     .set_title(app.sh.cat.t("ai.att.attach"))
                     .add_filter("PDF, DWG, DXF, IFC, XLSX, CSV, DOCX, TXT, PNG, JPEG", ddc_io::attach::EXTENSIONS)
-                    .pick_files();
+                    .pick_files_for("ui:ai-files");
                 if let Some(paths) = picked {
                     self.attach_paths(app, paths);
                 }

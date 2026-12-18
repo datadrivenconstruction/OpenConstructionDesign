@@ -390,7 +390,7 @@ pub fn read_file_ctl(path: &Path, c: &crate::job::Progress) -> Result<DxfDocumen
     let stop = || c.is_cancelled();
     c.phase("job.stage.read", 0.0, 0.5);
     c.set_bytes(true);
-    let mut f = std::fs::File::open(path).map_err(io)?;
+    let mut f = ddc_model::fs::File::open(path).map_err(io)?;
     let len = f.metadata().map_or(0, |m| m.len());
     c.set_total(len);
     let mut bytes = Vec::with_capacity(len as usize);
@@ -469,7 +469,7 @@ pub fn read_file(path: &Path) -> Result<DxfDocument, DxfError> {
 pub fn read_file_with(path: &Path, stop: &dyn Fn() -> bool) -> Result<DxfDocument, DxfError> {
     use std::io::Read;
     let io = |e: std::io::Error| DxfError(e.to_string());
-    let mut f = std::fs::File::open(path).map_err(io)?;
+    let mut f = ddc_model::fs::File::open(path).map_err(io)?;
     let mut bytes = Vec::with_capacity(f.metadata().map_or(0, |m| m.len() as usize));
     let mut buf = vec![0u8; 4 << 20];
     loop {

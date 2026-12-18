@@ -880,6 +880,9 @@ impl Model {
     /// `backup_to` that stops between chunks of pages once `go_on` is false; `dst` does not
     /// appear then.
     pub fn backup_to_while(&self, dst: &Path, go_on: &mut dyn FnMut() -> bool) -> Result<(), Error> {
+        if cfg!(target_arch = "wasm32") {
+            return Ok(crate::fs::write(dst, self.to_bytes()?)?);
+        }
         let tmp = sidecar(dst, ".part");
         let _ = fs::remove_file(&tmp);
         match backup_pages(self.sql(), &tmp, &mut |_: u64, _: u64| go_on()) {

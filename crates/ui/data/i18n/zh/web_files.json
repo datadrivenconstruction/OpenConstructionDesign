@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} 已在您的下载文件夹中。请妥善保存：此文件就是您的项目。",
+ "web_files.opened": "已打开：{name}",
+ "web_files.read_failed": "无法读取 {name}：{why}",
+ "web_files.too_big": "{name} 大小为 {size} MB，浏览器最多接受 {max} MB。请在桌面版程序中打开。",
+ "web_files.worker_failed": "浏览器内存不足以打开此文件。请在桌面版程序中打开。",
+ "web_files.ai_off": "AI 需要桌面版程序或已连接的主机。请在那里打开您的项目。",
+ "web_files.look": "正在准备材质和光照"
+}

@@ -167,6 +167,9 @@ pub mod ops_exec;
 pub mod splash;
 pub mod start;
 pub mod web_files;
+pub mod web_io;
+#[cfg(target_arch = "wasm32")]
+pub mod web_worker;
 pub mod os_assoc;
 pub mod overlay;
 pub mod params_multi;

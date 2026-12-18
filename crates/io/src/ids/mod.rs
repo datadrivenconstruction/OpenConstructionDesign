@@ -270,11 +270,11 @@ pub fn parse(xml: &str) -> Result<Ids, String> {
 
 /// Reads a `.ids` file: the parsed specifications and the text to keep with the project.
 pub fn read_file(path: &Path) -> Result<(Ids, String), String> {
-    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    let size = ddc_model::fs::metadata(path).map_err(|e| e.to_string())?.len();
     if size > MAX_BYTES as u64 {
         return Err(format!("the file is larger than {} MB", MAX_BYTES >> 20));
     }
-    let xml = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let xml = ddc_model::fs::read_to_string(path).map_err(|e| e.to_string())?;
     Ok((parse(&xml)?, xml))
 }
 

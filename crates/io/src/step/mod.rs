@@ -38,7 +38,7 @@ pub fn read_file(path: &Path, progress: Option<&Progress>) -> Result<(MeshSet, V
         p.phase("job.stage.read", 0.0, 0.1);
         p.set_bytes(true);
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("{name}: {e}"))?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| format!("{name}: {e}"))?;
     if let Some(p) = progress {
         let n = bytes.len() as u64;
         p.set_total(n);

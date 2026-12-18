@@ -842,12 +842,12 @@ impl Editor {
     pub(crate) fn adopt_built(
         &mut self,
         m: Model,
-        work: WorkFile,
+        work: Option<WorkFile>,
         level: Option<i64>,
     ) -> Result<(), Error> {
         self.set_mode(Mode::Select);
         self.swap_model(m, level)?;
-        self.project.work = Some(work);
+        self.project.work = work;
         self.project.mark_clean(&self.model);
         Ok(())
     }

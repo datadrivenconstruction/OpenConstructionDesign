@@ -101,12 +101,29 @@ thread_local! {
 fn refuse_in_browser() {
     if crate::web_files::in_browser() {
         REFUSED.with(|r| r.set(true));
-        if let Ok(w) = WAKE.lock() {
-            if let Some(c) = w.as_ref() {
-                c.request_repaint();
-            }
-        }
+        wake();
     }
+}
+
+/// Tests that play the page: a dialog it does not have was asked for since the last call.
+#[cfg(test)]
+pub(crate) fn refused() -> bool {
+    REFUSED.with(|r| r.take())
+}
+
+/// Asks for the next frame, from outside the frame loop.
+pub fn wake() {
+    if let Some(c) = WAKE.lock().ok().and_then(|w| w.clone()) {
+        c.request_repaint();
+    }
+}
+
+/// `f` gets the app in the next frame of this thread's window.
+pub fn later_on_ui(f: impl FnOnce(&mut crate::shell::EditorApp) + Send + 'static) {
+    if let Ok(mut q) = INBOX.lock() {
+        q.push((std::thread::current().id(), Box::new(f)));
+    }
+    wake();
 }
 
 /// The screenshot gate for a new dialog (`shot_press::native_blocked`, with the test seam).
@@ -142,6 +159,9 @@ pub fn take_asked() -> Vec<Asked> {
 pub struct Dlg {
     inner: FileDialog,
     blocked: bool,
+    /// The page's own dialog takes these: the types of every filter, and the suggested name.
+    exts: Vec<String>,
+    name: String,
     #[cfg(test)]
     asked: Asked,
 }
@@ -156,6 +176,8 @@ impl Dlg {
         Self {
             inner: FileDialog::new(),
             blocked: blocked || cfg!(not(feature = "desktop")) || crate::web_files::in_browser(),
+            exts: Vec::new(),
+            name: String::new(),
             #[cfg(test)]
             asked: Asked::default(),
         }
@@ -164,6 +186,11 @@ impl Dlg {
     pub fn add_filter(mut self, name: impl Into<String>, exts: &[impl ToString]) -> Self {
         #[cfg(test)]
         self.asked.types.extend(exts.iter().map(ToString::to_string));
+        for e in exts.iter().map(ToString::to_string) {
+            if !self.exts.contains(&e) {
+                self.exts.push(e);
+            }
+        }
         self.inner = self.inner.add_filter(name, exts);
         self
     }
@@ -188,6 +215,7 @@ impl Dlg {
         {
             self.asked.name.clone_from(&name);
         }
+        self.name.clone_from(&name);
         self.inner = self.inner.set_file_name(name);
         self
     }
@@ -222,7 +250,9 @@ impl Dlg {
         if scripted().is_some() {
             return None;
         }
-        refuse_in_browser();
+        if crate::web_files::in_browser() {
+            return Some(crate::web_io::download_path(&self.name, &self.exts));
+        }
         let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r.and_then(|v| v.into_iter().next()),
@@ -261,6 +291,11 @@ pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) {
         if w.is_none() {
             *w = Some(ctx.clone());
         }
+    }
+    #[cfg(target_arch = "wasm32")]
+    crate::web_io::listen_drops();
+    if crate::web_files::in_browser() {
+        crate::web_io::deliver(app);
     }
     if REFUSED.with(|r| r.take()) {
         app.ed.status = Some(app.sh.cat.t(crate::web_files::DESKTOP));
@@ -327,7 +362,65 @@ fn later<T: Send + 'static>(
     }
 }
 
+thread_local! {
+    /// The page's answers to [`Dlg::pick_file_for`], each until its slot asks again.
+    static SLOTS: std::cell::RefCell<Vec<(&'static str, Vec<PathBuf>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The page read the files asked for under `slot`: the code that asked runs again and gets them.
+pub fn ready(slot: &'static str) -> bool {
+    SLOTS.with(|s| s.borrow().iter().any(|x| x.0 == slot))
+}
+
+/// Files read for `slot`, as the page does it; a slot that is a command runs again.
+pub(crate) fn answer(app: &mut crate::shell::EditorApp, slot: &'static str, files: Vec<PathBuf>) {
+    SLOTS.with(|s| {
+        let mut s = s.borrow_mut();
+        s.retain(|x| x.0 != slot);
+        s.push((slot, files));
+    });
+    if !slot.starts_with("ui:") {
+        app.run(slot);
+    }
+    wake();
+}
+
 impl Dlg {
+    /// `pick_file` for the desktop. A page cannot wait for its dialog: the first call opens it and
+    /// answers `None`; once the file is read, `slot` runs again (a command id) or is [`ready`]
+    /// (`ui:...`, asked every frame by its button), and that call gets the file.
+    pub fn pick_file_for(self, slot: &'static str) -> Option<PathBuf> {
+        if crate::web_files::in_browser() {
+            return self.page_files(slot, false).and_then(|v| v.into_iter().next());
+        }
+        self.pick_file()
+    }
+
+    pub fn pick_files_for(self, slot: &'static str) -> Option<Vec<PathBuf>> {
+        if crate::web_files::in_browser() {
+            return self.page_files(slot, true);
+        }
+        self.pick_files()
+    }
+
+    fn page_files(self, slot: &'static str, many: bool) -> Option<Vec<PathBuf>> {
+        let got = SLOTS.with(|s| {
+            let mut s = s.borrow_mut();
+            s.iter().position(|x| x.0 == slot).map(|i| s.remove(i).1)
+        });
+        if got.is_none() {
+            let exts = self.exts;
+            later_on_ui(move |app| {
+                crate::web_io::choose(app, &exts, many, false, move |app, files| {
+                    if let Some(files) = files {
+                        answer(app, slot, files);
+                    }
+                });
+            });
+        }
+        got
+    }
+
     /// Like `pick_file`, but the frame is not blocked: `then` runs in a later frame (at once when
     /// scripted or blocked). `None` means cancelled.
     pub fn pick_file_then(
@@ -335,6 +428,10 @@ impl Dlg {
         app: &mut crate::shell::EditorApp,
         then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
     ) {
+        if cfg!(target_arch = "wasm32") {
+            let first = |v: Vec<PathBuf>| v.into_iter().next();
+            return crate::web_io::choose(app, &self.exts, false, false, move |a, v| then(a, v.and_then(first)));
+        }
         let Self { inner, blocked, .. } = self;
         later(
             app,
@@ -348,11 +445,16 @@ impl Dlg {
         )
     }
 
+    /// In the page a model file among the answers is not read yet (`web_io::heavy`): the import
+    /// worker reads it, or `web_io::read_then` does.
     pub fn pick_files_then(
         self,
         app: &mut crate::shell::EditorApp,
         then: impl FnOnce(&mut crate::shell::EditorApp, Option<Vec<PathBuf>>) + Send + 'static,
     ) {
+        if cfg!(target_arch = "wasm32") {
+            return crate::web_io::choose(app, &self.exts, true, true, then);
+        }
         let Self { inner, blocked, .. } = self;
         let scripted = scripted().map(|_| None);
         later(
@@ -372,6 +474,10 @@ impl Dlg {
         app: &mut crate::shell::EditorApp,
         then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
     ) {
+        if crate::web_files::in_browser() {
+            let p = crate::web_io::download_path(&self.name, &self.exts);
+            return then(app, Some(p));
+        }
         let Self { inner, blocked, .. } = self;
         let scripted = scripted().map(|_| None);
         later(
@@ -415,8 +521,13 @@ fn ask_os(title: String, text: String) -> bool {
         == rfd::MessageDialogResult::Yes
 }
 
+#[cfg(target_arch = "wasm32")]
+fn ask_os(title: String, text: String) -> bool {
+    web_sys::window().and_then(|w| w.confirm_with_message(&format!("{title}\n\n{text}")).ok()).unwrap_or(false)
+}
+
 /// No OS message box without `desktop`: the answer is No.
-#[cfg(not(feature = "desktop"))]
+#[cfg(all(not(feature = "desktop"), not(target_arch = "wasm32")))]
 fn ask_os(_title: String, _text: String) -> bool {
     false
 }

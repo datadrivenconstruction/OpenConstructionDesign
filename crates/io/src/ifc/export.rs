@@ -2797,7 +2797,7 @@ fn separators(
 }
 
 pub fn write_ifc_file(model: &Model, path: &Path) -> Result<(), String> {
-    std::fs::write(path, export_ifc(model)?).map_err(|e| e.to_string())
+    ddc_model::fs::write(path, export_ifc(model)?).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -3234,7 +3234,7 @@ mod tests {
             return;
         }
         let dir = std::env::temp_dir().join("ddc_ifc_val");
-        std::fs::create_dir_all(&dir).unwrap();
+        ddc_model::fs::create_dir_all(&dir).unwrap();
         for (name, m) in [
             ("walls.ifc", model()),
             ("doors.ifc", door_window_model()),
@@ -3293,7 +3293,7 @@ mod tests {
             let err = export_ifc(&m).unwrap_err();
             assert!(err.contains("non-finite") || err.contains("zero"), "{err}");
             let f = std::env::temp_dir().join("ddc_nan_wall.ifc");
-            let _ = std::fs::remove_file(&f);
+            let _ = ddc_model::fs::remove_file(&f);
             assert!(write_ifc_file(&m, &f).is_err());
             assert!(!f.exists());
         }

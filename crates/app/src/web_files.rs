@@ -9,7 +9,7 @@ use crate::shell::EditorApp;
 pub const DESKTOP: &str = "data_export.web.desktop";
 
 /// Commands that write or read a file by its path and have no in-memory form.
-const OFF: [&str; 4] = ["data.export_pdf", "data.export_xlsx", "data.import_xlsx", "data.sync_xlsx"];
+const OFF: [&str; 1] = ["data.sync_xlsx"];
 
 #[cfg(test)]
 thread_local! {
@@ -21,6 +21,12 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn play(on: bool) {
     PLAY.with(|p| p.set(on));
+}
+
+/// Tests: what this thread's page downloaded since the last call.
+#[cfg(test)]
+pub(crate) fn downloaded() -> Vec<(String, Vec<u8>)> {
+    GOT.with(|g| std::mem::take(&mut *g.borrow_mut()))
 }
 
 /// This build runs in a page.
@@ -297,7 +303,7 @@ mod tests {
         let got = page(|a| {
             assert!(off("data.export_dwg").is_none(), "the menu row is enabled");
             assert_eq!(tip("data.export_dwg", "usual"), "usual", "no refusal text");
-            assert!(off("data.export_pdf").is_some(), "the PDF row stays off");
+            assert!(off("data.sync_xlsx").is_some(), "a book on the disk stays off");
             with_sheets(a);
             let sheets = a.ed.model.sheets().unwrap();
             assert!(!sheets.is_empty(), "the set has sheets");
@@ -312,7 +318,13 @@ mod tests {
 
     #[test]
     fn every_export_row_gives_a_file_or_a_reason() {
-        for (id, ..) in EXPORT_ROWS {
+        // these two open a window that asks first; `the_page_prints_a_pdf_download` and
+        // `the_page_downloads_the_book_and_reads_it_back` take them to their files
+        let asks = ["data.export_pdf", "data.export_xlsx"];
+        for id in asks {
+            assert!(off(id).is_none() && EXPORT_ROWS.iter().any(|r| r.0 == id), "{id}");
+        }
+        for (id, ..) in EXPORT_ROWS.iter().filter(|r| !asks.contains(&r.0)).copied() {
             let mut said = String::new();
             let got = page(|a| {
                 if id == "data.export_dwg" {
@@ -502,6 +514,30 @@ mod tests {
         }
     }
 
+    /// Every command of the page works in it or is greyed with its reason: none asks for a dialog
+    /// or a thread a page does not have.
+    #[test]
+    fn a_command_the_page_cannot_run_is_off() {
+        let mut dead = vec![];
+        page(|a| {
+            let ids: Vec<String> = a.sh.reg.all().iter().map(|c| c.id.clone()).collect();
+            for id in ids.into_iter().filter(|id| off(id).is_none()) {
+                let mut ed = crate::editor::Editor::start_project().unwrap();
+                ed.commit_walls(vec![(v2(0.0, 0.0), v2(5.0, 0.0))]);
+                let mut a = EditorApp::new(ed, None, "test".into());
+                crate::file_pick::refused();
+                crate::jobs::threads_asked();
+                a.run(&id);
+                let threads = crate::jobs::threads_asked();
+                if crate::file_pick::refused() || !threads.is_empty() {
+                    dead.push(format!("{id} {threads:?}"));
+                }
+                settle(&mut a);
+            }
+        });
+        assert!(dead.is_empty(), "{} commands do nothing in the page:\n{}", dead.len(), dead.join("\n"));
+    }
+
     /// A command that would open a system dialog says why nothing opened.
     #[test]
     fn a_dialog_the_browser_does_not_have_is_reported() {
@@ -512,13 +548,22 @@ mod tests {
             a.ed.status = None;
             crate::file_pick::frame(a, &ctx);
             said = a.ed.status.clone();
-            a.ed.status = None;
-            crate::file_pick::Dlg::new().save_file_then(a, |_, p| assert!(p.is_none()));
-            crate::file_pick::frame(a, &ctx);
-            assert_eq!(a.ed.status, said);
             assert_eq!(said, Some(a.sh.cat.t(DESKTOP)));
         });
         assert!(said.is_some());
+    }
+
+    /// A save dialog answers at once; what the export writes there is downloaded in the next frame.
+    #[test]
+    fn a_file_written_where_the_save_dialog_said_is_downloaded() {
+        let got = page(|a| {
+            let d = crate::file_pick::Dlg::new().add_filter("CSV", &["csv"]).set_file_name("List 1/2");
+            let p = d.save_file().unwrap();
+            std::fs::write(&p, b"a;b").unwrap();
+            crate::file_pick::frame(a, &egui::Context::default());
+            assert!(!p.exists(), "handed over");
+        });
+        assert_eq!(got, [("List 1_2.csv".to_string(), b"a;b".to_vec())]);
     }
 
     #[test]

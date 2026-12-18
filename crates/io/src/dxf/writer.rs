@@ -672,7 +672,7 @@ pub fn check_text_round_trip(doc: &DxfDocument, back: &DxfDocument) -> Result<()
 }
 
 pub fn write_file(doc: &DxfDocument, path: &Path) -> Result<(), DxfError> {
-    std::fs::write(path, write_string(doc)).map_err(|e| DxfError(e.to_string()))
+    ddc_model::fs::write(path, write_string(doc)).map_err(|e| DxfError(e.to_string()))
 }
 
 #[cfg(test)]

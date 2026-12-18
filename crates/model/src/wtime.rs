@@ -23,7 +23,7 @@ pub fn to_std(t: SystemTime) -> StdTime {
 }
 
 /// `Metadata::modified` as the code's time.
-pub fn modified(m: &std::fs::Metadata) -> std::io::Result<SystemTime> {
+pub fn modified(m: &crate::fs::Metadata) -> std::io::Result<SystemTime> {
     m.modified().map(from_std)
 }
 

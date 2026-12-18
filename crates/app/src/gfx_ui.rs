@@ -429,6 +429,31 @@ pub fn apply_cli(a: &mut EditorApp, argv: &[String]) {
     }
 }
 
+thread_local! {
+    static WARM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The first realistic frame of a page builds its shaders and holds the page for seconds: the card
+/// is drawn first and stays on screen for that frame. Called before the view is drawn.
+pub fn warm_up(a: &mut EditorApp) {
+    const LOOK: &[&str] = &["web_files.look"];
+    if !crate::web_files::in_browser() || WARM.get() || a.view.nav.style != VisualStyle::Realistic || !a.view3d {
+        return;
+    }
+    a.view.nav.style = VisualStyle::Shaded;
+    if crate::web_files::saving() {
+        // tried again in the next frame, after the running card
+        crate::file_pick::later_on_ui(|a| a.view.nav.style = VisualStyle::Realistic);
+        return;
+    }
+    let show: crate::web_files::Step = Box::new(|a, _| {
+        WARM.set(true);
+        a.view.nav.style = VisualStyle::Realistic;
+        Ok(true)
+    });
+    crate::web_files::run_steps(a, LOOK[0], LOOK, String::new(), vec![show], Box::new(|_, _| {}));
+}
+
 /// A style chosen on the command line stays over the one saved in the project.
 pub fn pin_style(a: &mut EditorApp, s: VisualStyle) {
     a.view.nav.style = s;
