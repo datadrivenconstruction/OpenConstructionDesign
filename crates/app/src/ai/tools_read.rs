@@ -67,6 +67,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("run_checks", run_checks),
     ("clash", clash),
     ("check_layout", check_layout),
+    ("plan_rooms", super::plan_rooms::plan_rooms),
     ("get_plan", get_plan),
     ("list_generators", list_generators),
     ("describe_generator", describe_generator),
@@ -127,7 +128,7 @@ fn str_list(a: &J) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn out(c: &Core) -> Out {
+pub(super) fn out(c: &Core) -> Out {
     Out::new(c.max_chars)
 }
 

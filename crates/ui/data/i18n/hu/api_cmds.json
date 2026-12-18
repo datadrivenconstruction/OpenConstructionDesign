@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Mintaprojekt megnyitása",
  "api.cmd.list_versions": "A projekt megőrzött verzióinak listázása",
  "api.cmd.compare_versions": "Két megőrzött verzió összehasonlítása",
- "api.cmd.restore_version": "Megőrzött verzió visszaállításának kérése"
+ "api.cmd.restore_version": "Megőrzött verzió visszaállításának kérése",
+ "api.cmd.plan_rooms": "Alaprajzok helyiséglistából, mutatókkal"
 }
