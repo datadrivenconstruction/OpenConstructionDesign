@@ -124,6 +124,51 @@ fn tower(ed: &mut Editor) -> Result<(), String> {
     Ok(())
 }
 
+/// A long street front: layered walls, three rows of windows and a door in every third bay.
+fn street(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::{OpeningSpec, SlabSpec};
+    let e = |e: ddc_model::Error| e.to_string();
+    let lv = ed.level;
+    let (w, d, storey, bays) = (48.0, 11.0, 3.2, 16);
+    let m = &mut ed.model;
+    let ls = [("facade render", 0.02), ("mineral wool", 0.16), ("brick", 0.24), ("plaster", 0.015)]
+        .map(|(n, thickness)| LayerSpec { material: n.into(), thickness });
+    let wt = m.add_wall_type("Street front", &ls).map_err(e)?;
+    let st = m.add_slab_type("Floor", &[LayerSpec { material: "concrete".into(), thickness: 0.25 }]).map_err(e)?;
+    for k in 0..=3 {
+        let outer = rect(0.0, 0.0, w, d);
+        m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: f64::from(k) * storey, outer, holes: vec![] })
+            .map_err(e)?;
+    }
+    let c = [v2(0.0, 0.0), v2(w, 0.0), v2(w, d), v2(0.0, d)];
+    let mut front = None;
+    for k in 0..4 {
+        let (a, b) = (c[k], c[(k + 1) % 4]);
+        let height = 3.0 * storey + 0.6;
+        let id = m
+            .add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height, wall_type: wt, offset0: None })
+            .map_err(e)?;
+        front.get_or_insert(id);
+    }
+    let bay = w / f64::from(bays);
+    for k in 0..bays * 3 {
+        let (row, col) = (k / bays, k % bays);
+        let door = row == 0 && col % 3 == 1;
+        let width = if door { 1.1 } else { 1.4 };
+        let o = OpeningSpec {
+            along: (f64::from(col) + 0.5) * bay - width * 0.5,
+            width,
+            sill: f64::from(row) * storey + if door { 0.0 } else { 0.9 },
+            height: if door { 2.3 } else { 1.6 },
+            kind: if door { "door" } else { "window" }.into(),
+        };
+        m.add_opening(front.unwrap_or_default(), &o).map_err(e)?;
+    }
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
+}
+
 /// Walls, roof, columns and MEP together; two walls removed and the roof covers half the plan
 /// so the MEP is visible.
 fn all3d(ed: &mut Editor) -> Result<(), String> {
@@ -629,6 +674,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "elems" => elems(ed)?,
         "elems_floor" => elems_floor(ed)?,
         "tower" => tower(ed)?,
+        "street" => street(ed)?,
         _ => return Ok(false),
     }
     Ok(true)
