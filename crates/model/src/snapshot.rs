@@ -37,6 +37,7 @@ impl Model {
             regen: Default::default(),
             rebar_cache: Default::default(),
             net_cache: Default::default(),
+            view_cache: Default::default(),
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,

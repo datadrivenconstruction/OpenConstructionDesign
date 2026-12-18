@@ -791,6 +791,7 @@ impl Model {
         self.regen = Default::default();
         self.rebar_cache = Default::default();
         self.net_cache = Default::default();
+        self.view_cache = Default::default();
         self.paint_cache = Default::default();
     }
 
