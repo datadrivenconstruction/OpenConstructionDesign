@@ -29,7 +29,7 @@ enum Done {
 type Job = jobs::Job<Done>;
 
 /// Stages of an ERP job in the task card (title: `erp.busy`).
-pub const STAGES: &[&str] = &["erp.step.connect", "erp.step.tip", "erp.step.build", "erp.step.upload", "erp.step.download"];
+pub const STAGES: &[&str] = &["erp.step.connect", "erp.step.tip", "erp.step.build", "erp.step.upload", "erp.step.reply", "erp.step.download"];
 
 /// The running ERP job for the status bar and the task card.
 pub fn view(a: &EditorApp) -> Option<jobs::JobView> {

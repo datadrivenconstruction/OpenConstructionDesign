@@ -24,6 +24,7 @@
  "erp.step.tip": "最新のリビジョンを読み込み中",
  "erp.step.build": "リビジョンパッケージを作成中",
  "erp.step.upload": "リビジョンを送信中",
+ "erp.step.reply": "送信済み、ERPの確認待ち（キャンセルは無効）",
  "erp.step.download": "リビジョンをダウンロード中",
  "erp.err.unsupported": "ERP はリンクバージョン {list} を使用しています。エディターを更新してください",
  "erp.err.code_gone": "このリンクは使用済みか期限切れです。ERP から開き直してください",

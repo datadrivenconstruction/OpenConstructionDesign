@@ -24,6 +24,7 @@
  "erp.step.tip": "Letzte Revision wird gelesen",
  "erp.step.build": "Revisionspaket wird erstellt",
  "erp.step.upload": "Revision wird gesendet",
+ "erp.step.reply": "Gesendet, warte auf die Bestätigung des ERP (Abbrechen wirkt nicht mehr)",
  "erp.step.download": "Revision wird heruntergeladen",
  "erp.err.unsupported": "Das ERP unterstützt Linkversion {list}: aktualisieren Sie den Editor",
  "erp.err.code_gone": "Dieser Link wurde bereits verwendet oder ist abgelaufen. Öffnen Sie ihn erneut aus dem ERP",

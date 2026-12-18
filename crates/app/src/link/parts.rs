@@ -135,6 +135,8 @@ thread_local! {
 
 /// Runs `f` so that every finished step of a publish on this thread checks `flag` and ends the
 /// build with a `cancelled` error once it is set.
+/// The flag lives in this thread: steps must run on the thread that calls `with_stop` (their
+/// `progress` callback is not `Send`, so a worker thread cannot call them).
 pub(super) fn with_stop<R>(flag: std::sync::Arc<std::sync::atomic::AtomicBool>, f: impl FnOnce() -> R) -> R {
     STOP.with(|s| *s.borrow_mut() = Some(flag));
     let r = f();
