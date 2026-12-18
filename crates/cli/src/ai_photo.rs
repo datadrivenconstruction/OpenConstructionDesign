@@ -110,7 +110,7 @@ fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
     let size = (w, ((w as f32 * 0.625).round() as u32).max(16));
     let cam = passes::camera(&scene, a.yaw, a.pitch, size.0 as f32 / size.1 as f32)
         .ok_or("the project has no 3D geometry to show")?;
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let step = (size.1 / 20).max(1);
     let p = passes::render_passes_with(&scene, &cam, size, &|done, total| {
         if !quiet && (done % step == 0 || done == total) {
