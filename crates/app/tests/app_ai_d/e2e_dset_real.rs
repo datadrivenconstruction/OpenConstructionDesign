@@ -19,8 +19,9 @@ use std::time::{Duration, Instant};
 
 /// A large generated building takes minutes in a debug build.
 const LONG: Duration = Duration::from_secs(1800);
-/// One sheet composed as the canvas draws it, in a debug build.
-const SHEET_BUDGET_MS: u128 = if cfg!(debug_assertions) { 30_000 } else { 10_000 };
+/// One sheet composed as the canvas draws it: 10 s as shipped; an unoptimized build beside the
+/// other tests of the binary takes about four times as long.
+const SHEET_BUDGET_MS: u128 = if cfg!(debug_assertions) { 60_000 } else { 10_000 };
 
 fn long_run(ed: &mut Editor, tools: Vec<Script>) -> (UiSession, std::sync::Arc<ScriptedProvider>) {
     let p = ScriptedProvider::new(script(tools));
