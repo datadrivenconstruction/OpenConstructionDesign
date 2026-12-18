@@ -4334,6 +4334,9 @@ mod partial_tests;
 mod opening_type_name_tests;
 
 #[cfg(test)]
+mod qto_e2e_tests;
+
+#[cfg(test)]
 mod tool_error_tests {
     use super::*;
 
