@@ -392,13 +392,16 @@ fn underlay_of(c: &Core, a: &J) -> Result<(ddc_io::drawing_model::Underlay, Stri
         _ => {
             use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
             let page = a["page"].as_u64().unwrap_or(1).max(1) as usize - 1;
+            let doc = PdfFile::parse(&bytes).map_err(|e| e.to_string())?;
+            let pg = doc.page(page).map_err(|e| e.to_string())?;
             let ratio = match (a["scale"].as_f64(), &f.ex.scale) {
                 (Some(r), _) if r > 0.0 => r,
                 (_, Some(s)) => s.ratio,
-                _ => return Err("the sheet scale is unknown: pass scale as N of 1:N".into()),
+                // no printed scale: the dimension numbers against their lines give it
+                _ => ddc_io::plan_image::dim_scale::ratio_from_dimensions(&pg)
+                    .ok_or("the sheet scale is unknown and its dimension numbers do not give one: pass scale as N of 1:N")?
+                    .ratio,
             };
-            let doc = PdfFile::parse(&bytes).map_err(|e| e.to_string())?;
-            let pg = doc.page(page).map_err(|e| e.to_string())?;
             let opt = ImportOptions {
                 scale: Scale::Ratio(ratio),
                 ..Default::default()
