@@ -97,10 +97,7 @@ impl SheetArea {
 
     /// The area inside `frame` with a title block of `stamp` (w, h) in its lower-right corner.
     pub fn new(frame: [f64; 4], stamp: (f64, f64)) -> SheetArea {
-        SheetArea {
-            frame,
-            stamp: [frame[2] - stamp.0, frame[1], frame[2], frame[1] + stamp.1],
-        }
+        SheetArea { frame, stamp: super::stamp_box(frame, stamp) }
     }
 
     /// The centres that keep a view of reach `e` inside the frame and off the title block; None
@@ -161,6 +158,12 @@ mod tests {
     /// An A3 landscape sheet with a 185 x 55 mm title block, as the ISO profile draws it.
     fn a3() -> SheetArea {
         SheetArea::new([20.0, 10.0, 410.0, 287.0], (185.0, 55.0))
+    }
+
+    #[test]
+    fn the_keep_out_is_the_box_the_sheet_draws_its_title_block_in() {
+        assert_eq!(a3().stamp, crate::sheets::stamp_box([20.0, 10.0, 410.0, 287.0], (185.0, 55.0)));
+        assert_eq!(a3().stamp, [225.0, 10.0, 410.0, 65.0]);
     }
 
     #[test]
