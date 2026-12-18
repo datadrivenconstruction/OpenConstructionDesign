@@ -1,0 +1,11 @@
+family Kettle
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+loft Body ellipse(0, 0, 80mm, 80mm) ellipse(0, 0, 105mm, 105mm) ellipse(0, 0, 95mm, 95mm) z(0, 90mm, 180mm) round(8mm, 0) shell(3mm) mat("Steel")
+loft Lid ellipse(0, 0, 92mm, 92mm) ellipse(0, 0, 60mm, 60mm) z(180mm, 196mm) round(0, 6mm) mat("Plastic")
+revolve Knob poly(0, 196mm, 14mm, 196mm, 14mm, 206mm, 0, 212mm) mat("Plastic")
+sweep Spout circle(0, 0, 10mm) path(85mm, 0, 60mm, 110mm, 0, 80mm, 135mm, 0, 110mm, 150mm, 0, 140mm, 155mm, 0, 165mm) mat("Steel")
+sweep Handle circle(0, 0, 8mm) path(-92mm, 0, 40mm, -125mm, 0, 60mm, -140mm, 0, 100mm, -125mm, 0, 145mm, -92mm, 0, 165mm) mat("Plastic")
+revolve Seam rect(0, 0, 81mm, 3mm) show(fine) mat("Rubber")

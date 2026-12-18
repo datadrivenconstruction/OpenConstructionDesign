@@ -5,6 +5,7 @@
 //! corrected by the exact profile area), bounding box, plan lines.
 
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
+use super::look;
 use super::plant;
 use super::smooth;
 use super::{
@@ -226,6 +227,18 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
             Ok(Prof { pts: quad(0.0), area, centroid: v2((xa + xb) / 2.0, (ya + yb) / 2.0), circle: None, hole: quad(t) })
         }
     }
+}
+
+/// Segments per turn for the round outlines among `ps`: the level's count, scaled by the largest
+/// radius so a tank is smooth and a pin is cheap. All outlines of one body share the count.
+fn seg_for(ps: &[&Profile], r: &Resolved, base: usize, what: &str) -> Result<usize, FamilyError> {
+    let mut rad: Option<f64> = None;
+    for p in ps.iter().filter(|p| matches!(p, Profile::Circle(_) | Profile::Curve(..))) {
+        let q = prof(p, r, base, what)?;
+        let far = q.pts.iter().map(|x| (*x - q.centroid).len()).fold(0.0, f64::max);
+        rad = Some(rad.map_or(far, |o| o.max(far)));
+    }
+    Ok(rad.map_or(base, |x| look::scale_segments(base, x)))
 }
 
 /// Placement of one pattern copy: turn by the rotation `m` (rows) about the origin, then move by `t`.
@@ -553,7 +566,7 @@ fn shape(
             dir,
             range,
         } => {
-            let p = prof(profile, r, lod.segments(), name)?;
+            let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
             let (a, b) = (l(&range[0])?, l(&range[1])?);
             let (a, b) = (a.min(b), a.max(b));
             if b - a <= 1e-9 {
@@ -606,7 +619,8 @@ fn shape(
                 return Err(gerr(name, "revolve profile crosses the axis (r < 0)"));
             }
             let full = th > TAU - 1e-9;
-            let n = ((lod.segments() as f64 * th / TAU).ceil() as usize).max(3);
+            let seg = look::scale_segments(lod.segments(), p.pts.iter().map(|q| q.x).fold(0.0, f64::max));
+            let n = ((seg as f64 * th / TAU).ceil() as usize).max(3);
             let rings = if full { n } else { n + 1 };
             // x is a cyclic relabelling of z (winding kept); y keeps the (x, z) axis of `Extrude`
             // and is a reflection, flipped below
@@ -683,7 +697,7 @@ fn shape(
             th * p.area * p.centroid.x
         }
         Shape::Sweep { profile, path, bend } => {
-            let p = prof(profile, r, lod.segments(), name)?;
+            let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
             let mut pts = vec![];
             for q in path {
                 pts.push(v3(l(&q[0])?, l(&q[1])?, l(&q[2])?));
@@ -764,7 +778,8 @@ fn shape(
             range,
             dir,
         } => {
-            let (p0, p1) = (prof(bottom, r, lod.segments(), name)?, prof(top, r, lod.segments(), name)?);
+            let seg = seg_for(&[bottom, top], r, lod.segments(), name)?;
+            let (p0, p1) = (prof(bottom, r, seg, name)?, prof(top, r, seg, name)?);
             if !p0.hole.is_empty() || !p1.hole.is_empty() {
                 return Err(gerr(name, HOLLOW_ONLY));
             }
@@ -819,7 +834,7 @@ fn shape(
             };
             (b - a) / 6.0 * (a0 + 4.0 * am + a1)
         }
-        Shape::Loft { sections, at, dir, round, shell } => {
+        Shape::Loft { sections, at, dir, round, chamfer, shell } => {
             if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
                 return Err(gerr(name, HOLLOW_ONLY));
             }
@@ -850,7 +865,7 @@ fn shape(
                     (v, _) => [v[0], v[1]],
                 };
                 let shell = shell.as_ref().map(|e| l(e)).transpose()?;
-                let loft = smooth::Loft { sections: pts, z, round, shell };
+                let loft = smooth::Loft { sections: pts, z, round, chamfer: *chamfer, shell };
                 let rings = loft.rings(segments).map_err(|e| gerr(name, e))?;
                 let mut m = Mb::default();
                 let ids: Vec<Vec<u32>> = rings
@@ -878,7 +893,8 @@ fn shape(
                 }
                 Ok((m, loft))
             };
-            let (body, loft) = mesh_at(lod.segments())?;
+            let secs: Vec<&Profile> = sections.iter().collect();
+            let (body, loft) = mesh_at(seg_for(&secs, r, lod.segments(), name)?)?;
             m = body;
             if *dir == Axis::Z {
                 loft.sections.iter().for_each(|s| ring_edges(s, &mut plan));
@@ -1195,6 +1211,31 @@ impl Family {
             return Err(first);
         }
         Ok((b, faults))
+    }
+
+    /// The picture for the 3D view: as `build_lenient`, but a body over the triangle cap of its
+    /// level is drawn at the next coarser level (the flag says it was). Exports and schedules
+    /// use `build`, which always gives the level asked for.
+    pub fn build_view(&self, r: &Resolved, lod: Lod) -> Result<(Built, bool), FamilyError> {
+        let (b, _) = self.build_lenient_shown(r, lod)?;
+        Ok(self.within_budget(r, lod, b, false))
+    }
+
+    /// Free-form meshes and plants are what they are and stay.
+    fn within_budget(&self, r: &Resolved, lod: Lod, b: Built, cut: bool) -> (Built, bool) {
+        let lower = match lod {
+            Lod::Coarse => return (b, cut),
+            Lod::Medium => Lod::Coarse,
+            Lod::Fine => Lod::Medium,
+        };
+        let fixed = self.solids.iter().any(|s| matches!(s.shape, Shape::Mesh { .. } | Shape::Plant { .. }));
+        if fixed || b.mesh.triangles.len() <= look::tri_cap(lod) {
+            return (b, cut);
+        }
+        match self.build_in(r, lower, None, Cut::Show) {
+            Ok(c) => self.within_budget(r, lower, c, true),
+            Err(_) => (b, cut),
+        }
     }
 
     /// Body without the solids, cuts, symbols and nests that cannot be built, each reported.
