@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The facts of the text documents, read from the model by section. A value the model has is
-//! `Known`; one it has no place for is what somebody stated, else a gap.
+//! `Known`; one it has no place for is what somebody stated, else a gap. A kind of element the
+//! model simply has none of is `Absent`, which is not the same as a fact nobody gave.
 
 use std::collections::BTreeSet;
 
@@ -55,6 +56,13 @@ impl<'a> Facts<'a> {
         (self.text)(key)
     }
 
+    /// A built-in material by its name in the document's language, an own one as typed.
+    fn material(&self, name: &str) -> String {
+        let key = format!("mat.{}", name.trim().to_lowercase());
+        let word = self.t(&key);
+        if word == key { name.to_string() } else { word }
+    }
+
     fn num(&self, v: f64, digits: usize) -> String {
         format!("{v:.digits$}").replace('.', &self.sep)
     }
@@ -85,10 +93,10 @@ impl<'a> Facts<'a> {
     fn layers(&self, table: &str, key: &str, id: i64) -> Result<String, SheetError> {
         let rows = self.rows(&format!("SELECT material, thickness FROM {table} WHERE {key}={id} ORDER BY pos"))?;
         let total: f64 = rows.iter().map(|r| real(r, 1)).sum();
-        let one = |r: &Vec<Sql>| format!("{} {}", txt(r, 0), format_length(real(r, 1), self.units)).trim().to_string();
+        let one = |r: &Vec<Sql>| format!("{} {}", self.material(&txt(r, 0)), format_length(real(r, 1), self.units)).trim().to_string();
         Ok(match rows.len() {
             0 => String::new(),
-            1 => format!("{} {}", txt(&rows[0], 0), self.size(&[total])).trim().to_string(),
+            1 => format!("{} {}", self.material(&txt(&rows[0], 0)), self.size(&[total])).trim().to_string(),
             _ => format!("{} = {}", rows.iter().map(one).collect::<Vec<_>>().join(" + "), self.size(&[total])),
         })
     }
@@ -106,6 +114,22 @@ impl<'a> Facts<'a> {
         let id = id.into();
         let fact = self.given.stated.get(&id).map_or(Fact::Gap, |s| Fact::Stated(s.value.clone()));
         Row { id, label, fact }
+    }
+
+    /// The building is modelled at all: only then does a missing kind of element say something.
+    fn built(&self) -> bool {
+        let any = "SELECT EXISTS(SELECT 1 FROM wall) OR EXISTS(SELECT 1 FROM slab) OR EXISTS(SELECT 1 FROM room) \
+                   OR EXISTS(SELECT 1 FROM col) OR EXISTS(SELECT 1 FROM roof)";
+        self.rows(any).is_ok_and(|r| r.first().is_some_and(|r| int(r, 0) != 0))
+    }
+
+    /// Elements of a kind; with none, what was stated about them, else that the model has none.
+    fn listed(&self, id: impl Into<String>, label: String, value: String) -> Row {
+        let row = self.known(id, label, value);
+        match row.fact {
+            Fact::Gap if self.built() => Row { fact: Fact::Absent, ..row },
+            _ => row,
+        }
     }
 
     /// A requirement the elements may carry as a property of their own (`keys`, any case).
@@ -189,7 +213,7 @@ fn openings(f: &Facts, kind: &str) -> Result<Vec<(i64, f64, f64)>, SheetError> {
 fn opening_text(f: &Facts, list: &[(i64, f64, f64)]) -> String {
     let n: i64 = list.iter().map(|x| x.0).sum();
     if n == 0 {
-        return "0".into();
+        return String::new();
     }
     let s: Vec<String> = list.iter().map(|(n, w, h)| format!("{} ({n})", f.size(&[*w, *h]))).collect();
     format!("{n}: {}", s.join(", "))
@@ -212,7 +236,7 @@ const WALL_LAYERS: [&str; 2] = ["wall_type_layer", "wtype"];
 const SLAB_LAYERS: [&str; 2] = ["slab_type_layer", "stype"];
 
 fn structure(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
-    let types = |t: &str| format!("SELECT m.name || ' ' || m.material FROM {t} e JOIN member_type m ON m.id=e.mtype");
+    let types = |t: &str| format!("SELECT m.material, m.name FROM {t} e JOIN member_type m ON m.id=e.mtype");
     let own = |t: &str| format!("SELECT material FROM {t}");
     let list = [
         ("columns", "elem.col.many", types("col")),
@@ -228,7 +252,9 @@ fn structure(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
         if rows.is_empty() {
             continue;
         }
-        let what = names(&rows, 0);
+        let kinds: BTreeSet<String> =
+            rows.iter().map(|r| format!("{} {}", txt(r, 1), f.material(&txt(r, 0))).trim().to_string()).collect();
+        let what = kinds.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
         let n = rows.len();
         let v = if what.is_empty() { n.to_string() } else { format!("{n}: {what}") };
         out.push(f.known(format!("{prefix}.{id}"), f.t(label), v));
@@ -263,11 +289,23 @@ fn stairs(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
             let mut v = format!("{} × {}", int(r, 3), f.size(&[real(r, 4), real(r, 5)]));
             v.push_str(&format!("; {} {}", f.t("doctext.width"), f.size(&[real(r, 1)])));
             if !txt(r, 2).is_empty() {
-                v.push_str(&format!("; {}", txt(r, 2)));
+                v.push_str(&format!("; {}", f.material(&txt(r, 2))));
             }
             f.known(format!("{prefix}.{}", int(r, 0)), format!("{one} ({})", txt(r, 6)), v)
         })
         .collect())
+}
+
+/// How many stairs there are and of what; their flights are in the specification.
+fn stair_count(f: &Facts) -> Result<Option<Row>, SheetError> {
+    let rows = f.rows("SELECT material FROM stair")?;
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    let of: BTreeSet<String> = rows.iter().map(|r| f.material(&txt(r, 0))).filter(|s| !s.trim().is_empty()).collect();
+    let of = of.into_iter().collect::<Vec<_>>().join(", ");
+    let v = if of.is_empty() { rows.len().to_string() } else { format!("{}: {of}", rows.len()) };
+    Ok(Some(f.known("construction.stairs", f.t("elem.stair.many"), v)))
 }
 
 /// Curtain walls and their area; `None` with none.
@@ -347,7 +385,7 @@ fn areas(f: &Facts) -> Result<(Vec<Row>, String), SheetError> {
         let label = format!("{}, {}", f.t("dset.area.col.net"), s.name);
         out.push(f.known(format!("areas.level.{}", s.level), label, f.area(s.net)));
     }
-    let rule = format!("{} ({})", f.t(&format!("dset.area.std.{}", rep.method.key())), rep.pack);
+    let rule = capital(&f.t(&format!("dset.area.std.{}", rep.method.key())));
     Ok((out, rule))
 }
 
@@ -360,9 +398,9 @@ fn construction(f: &Facts) -> Result<Vec<Row>, SheetError> {
         roof = format!("{roof}; {} {}", f.t("doctext.slope"), slopes.join(", "));
     }
     let mut out = vec![
-        f.known("construction.walls", f.t("elem.wall.many"), names(&f.rows(WALL_TYPES)?, 1)),
-        f.known("construction.floors", f.t("elem.slab.many"), of("slab")?),
-        f.known("construction.roof", f.t("elem.roof.many"), roof),
+        f.listed("construction.walls", f.t("elem.wall.many"), names(&f.rows(WALL_TYPES)?, 1)),
+        f.listed("construction.floors", f.t("elem.slab.many"), of("slab")?),
+        f.listed("construction.roof", f.t("elem.roof.many"), roof),
     ];
     let ceilings = of("ceiling")?;
     if !ceilings.is_empty() {
@@ -371,7 +409,7 @@ fn construction(f: &Facts) -> Result<Vec<Row>, SheetError> {
     if let Some(v) = curtain(f)? {
         out.push(f.known("construction.curtain", f.t("elem.curtain_wall.many"), v));
     }
-    out.extend(stairs(f, "construction.stair")?);
+    out.extend(stair_count(f)?);
     Ok(out)
 }
 
@@ -384,12 +422,12 @@ pub(super) fn description(f: &Facts) -> Result<Sections, SheetError> {
         buildups.extend(rows.into_iter().filter(|r| seen.insert(r.id.clone())));
     }
     if buildups.is_empty() {
-        buildups.push(f.asked("buildups.walls", f.t("elem.wall.many")));
+        buildups.push(f.listed("buildups.walls", f.t("elem.wall.many"), String::new()));
     }
 
     let mut open = vec![
-        f.known("openings.doors", f.t("flt.cat.door"), opening_text(f, &openings(f, "door")?)),
-        f.known("openings.windows", f.t("flt.cat.window"), opening_text(f, &openings(f, "window")?)),
+        f.listed("openings.doors", f.t("flt.cat.door"), opening_text(f, &openings(f, "door")?)),
+        f.listed("openings.windows", f.t("flt.cat.window"), opening_text(f, &openings(f, "window")?)),
     ];
     let voids = openings(f, "void")?;
     if !voids.is_empty() {
@@ -406,7 +444,7 @@ pub(super) fn description(f: &Facts) -> Result<Sections, SheetError> {
         ("power", "power"),
     ] {
         if !kinds.contains(part) {
-            serv.push(f.asked(format!("services.{kind}"), f.t(&format!("mep.kind.{kind}"))));
+            serv.push(f.listed(format!("services.{kind}"), f.t(&format!("mep.kind.{kind}")), String::new()));
         }
     }
 
@@ -516,7 +554,7 @@ pub(super) fn specification(f: &Facts) -> Result<Sections, SheetError> {
         "SELECT MIN(r.id), r.material, ROUND(r.height,3), total(q.length) FROM railing r \
          LEFT JOIN railing_qty q ON q.railing=r.id GROUP BY r.material, 3 ORDER BY 1",
     )? {
-        let v = [txt(&r, 1), f.size(&[real(&r, 2)]), f.metres(real(&r, 3))];
+        let v = [f.material(&txt(&r, 1)), f.size(&[real(&r, 2)]), f.metres(real(&r, 3))];
         let v: Vec<String> = v.into_iter().filter(|s| !s.is_empty()).collect();
         flights.push(f.known(format!("spec.stairs.railing.{}", int(&r, 0)), f.t("elem.railing.many"), v.join("; ")));
     }

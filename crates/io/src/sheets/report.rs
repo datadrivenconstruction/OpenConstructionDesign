@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The text documents of a project, built from the model each time they are drawn: the design
 //! description and the outline specification by element type. A figure is always read from the
-//! model (`report_facts`), so it follows a change; what the model does not know is printed as a
-//! marked gap. Prose and stated facts come from [`DocTexts`], where a figure is named as
+//! model (`report_facts`), so it follows a change; what the model does not know is listed as an
+//! open point at the end. Prose and stated facts come from [`DocTexts`], where a figure is named as
 //! `{field}`. The same document goes on sheets (a table that flows) and on A4 pages.
 
 use std::collections::BTreeMap;
@@ -28,6 +28,8 @@ pub enum Fact {
     Known(String),
     /// Given by a person for something the model does not hold.
     Stated(String),
+    /// The building has no element of the kind.
+    Absent,
     Gap,
 }
 
@@ -55,6 +57,9 @@ pub struct Document {
     pub sections: Vec<Section>,
     gap: String,
     stated: String,
+    none: String,
+    open: String,
+    see: String,
 }
 
 impl Document {
@@ -68,8 +73,30 @@ impl Document {
         match &r.fact {
             Fact::Known(v) => v.clone(),
             Fact::Stated(v) => self.stated.replace("{value}", v),
+            Fact::Absent => self.none.clone(),
             Fact::Gap => self.gap.replace("{what}", &r.label),
         }
+    }
+
+    /// What a chapter prints as (label, value): all but its gaps; one with nothing else says
+    /// where they are.
+    fn body(&self, s: &Section) -> Vec<(String, String)> {
+        let known = s.rows.iter().filter(|r| r.fact != Fact::Gap);
+        let out: Vec<(String, String)> = known.map(|r| (r.label.clone(), self.shown(r))).collect();
+        if out.is_empty() && s.prose.is_empty() && !s.rows.is_empty() {
+            let chapter = format!("{}. {}", self.sections.len() + 1, self.open);
+            return vec![(String::new(), self.see.replace("{chapter}", &chapter))];
+        }
+        out
+    }
+
+    /// The missing facts of the whole document, one line a chapter: (chapter, what is missing).
+    fn open_points(&self) -> Vec<(String, String)> {
+        let of = |s: &Section| {
+            let what: Vec<&str> = s.rows.iter().filter(|r| r.fact == Fact::Gap).map(|r| r.label.as_str()).collect();
+            (!what.is_empty()).then(|| (s.title.clone(), self.gap.replace("{what}", &what.join(", "))))
+        };
+        self.sections.iter().filter_map(of).collect()
     }
 }
 
@@ -138,11 +165,12 @@ fn both(m: &Model, given: &DocTexts, units: LengthUnits, text: Text) -> Result<(
 pub fn document(m: &Model, key: &str, units: LengthUnits, text: Text) -> Result<Document, SheetError> {
     let given = m.doc_texts().map_err(me)?;
     let (description, specification) = both(m, &given, units, text)?;
-    let gap = text("doctext.gap");
+    let (gap, none) = (text("doctext.gap"), text("doctext.none"));
     let mut values: BTreeMap<String, String> = BTreeMap::new();
     for r in description.iter().chain(&specification).flat_map(|(_, rows)| rows) {
         let v = match &r.fact {
             Fact::Known(v) | Fact::Stated(v) => v.clone(),
+            Fact::Absent => none.clone(),
             Fact::Gap => gap.replace("{what}", &r.label),
         };
         values.insert(r.id.clone(), v);
@@ -173,6 +201,9 @@ pub fn document(m: &Model, key: &str, units: LengthUnits, text: Text) -> Result<
         sections,
         gap,
         stated: text("doctext.stated"),
+        none,
+        open: text("doctext.open"),
+        see: text("doctext.open_see"),
     })
 }
 
@@ -181,6 +212,7 @@ pub fn fields(m: &Model, units: LengthUnits, text: Text) -> Result<Vec<(String, 
     let (d, s) = both(m, &m.doc_texts().map_err(me)?, units, text)?;
     let value = |r: Row| match r.fact {
         Fact::Known(v) | Fact::Stated(v) => (r.id, Some(v)),
+        Fact::Absent => (r.id, Some(text("doctext.none"))),
         Fact::Gap => (r.id, None),
     };
     Ok(d.into_iter().chain(s).flat_map(|(_, rows)| rows).map(value).collect())
@@ -243,7 +275,12 @@ pub(super) fn table(m: &Model, key: &str, units: LengthUnits, text: Text) -> Res
         if !s.prose.is_empty() {
             rows.push(vec![String::new(), s.prose.clone()]);
         }
-        rows.extend(s.rows.iter().map(|r| vec![r.label.clone(), d.shown(r)]));
+        rows.extend(d.body(s).into_iter().map(|(a, b)| vec![a, b]));
+    }
+    let open = d.open_points();
+    if !open.is_empty() {
+        rows.push(vec![format!("{}. {}", d.sections.len() + 1, d.open), String::new()]);
+        rows.extend(open.into_iter().map(|(a, b)| vec![a, b]));
     }
     let mut header = vec![text("doctext.col.item"), text("doctext.col.text")];
     if pdf::first_strong_is_rtl(&d.title) {
@@ -322,6 +359,22 @@ impl Pages {
         }
         self.y -= 0.8;
     }
+
+    fn heading(&mut self, s: &str) {
+        self.y -= 5.0;
+        // a heading keeps its first rows with it
+        self.room(22.0);
+        self.block(s, 4.4, INK);
+        let y = self.y + 0.6;
+        self.push(Item::Polyline {
+            pts: vec![[MARGIN, y], [PAGE[0] - MARGIN, y]],
+            closed: false,
+            weight_mm: 0.18,
+            rgb: SOFT,
+            layer: 0,
+        });
+        self.y -= 1.5;
+    }
 }
 
 /// A4 portrait pages of a document; right-to-left languages read from the right edge.
@@ -333,25 +386,23 @@ pub fn document_pages(d: &Document) -> Vec<pdf::Sheet> {
         p.block(&d.project, 4.0, SOFT);
     }
     for (i, s) in d.sections.iter().enumerate() {
-        p.y -= 5.0;
-        // a heading keeps its first rows with it
-        p.room(22.0);
-        p.block(&format!("{}. {}", i + 1, s.title), 4.4, INK);
-        let y = p.y + 0.6;
-        p.push(Item::Polyline {
-            pts: vec![[MARGIN, y], [PAGE[0] - MARGIN, y]],
-            closed: false,
-            weight_mm: 0.18,
-            rgb: SOFT,
-            layer: 0,
-        });
-        p.y -= 1.5;
+        p.heading(&format!("{}. {}", i + 1, s.title));
         if !s.prose.is_empty() {
             p.block(&s.prose, BODY, INK);
             p.y -= 2.0;
         }
-        for r in &s.rows {
-            p.fact(&r.label, &d.shown(r), if r.fact == Fact::Gap { MISSING } else { INK });
+        for (label, value) in d.body(s) {
+            match label.is_empty() {
+                true => p.block(&value, BODY, SOFT),
+                false => p.fact(&label, &value, INK),
+            }
+        }
+    }
+    let open = d.open_points();
+    if !open.is_empty() {
+        p.heading(&format!("{}. {}", d.sections.len() + 1, d.open));
+        for (label, value) in open {
+            p.fact(&label, &value, MISSING);
         }
     }
     let n = p.pages.len();
