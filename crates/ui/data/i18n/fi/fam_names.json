@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "Painesäiliö",
  "fam.name.heat_exchanger": "Lämmönsiirrin",
  "fam.name.centrifugal_pump": "Keskipakopumppu",
+ "fam.name.linear_valve": "Lineaarinen venttiili",
  "fam.name.power_distribution_unit": "Sähkönjakelukeskus",
  "fam.name.aisle_containment_door": "Käytävän eristysovi",
  "fam.name.antenna_mount": "Antennikiinnike",

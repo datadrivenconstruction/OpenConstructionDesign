@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "압력 용기",
  "fam.name.heat_exchanger": "열교환기",
  "fam.name.centrifugal_pump": "원심 펌프",
+ "fam.name.linear_valve": "선형 밸브",
  "fam.name.power_distribution_unit": "전력 분배 장치",
  "fam.name.aisle_containment_door": "통로 격리 도어",
  "fam.name.antenna_mount": "안테나 마운트",

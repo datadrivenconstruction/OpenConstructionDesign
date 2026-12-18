@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "Reservatório de pressão",
  "fam.name.heat_exchanger": "Permutador de calor",
  "fam.name.centrifugal_pump": "Bomba centrífuga",
+ "fam.name.linear_valve": "Válvula linear",
  "fam.name.power_distribution_unit": "Unidade de distribuição de energia",
  "fam.name.aisle_containment_door": "Porta de confinamento de corredor",
  "fam.name.antenna_mount": "Suporte de antena",

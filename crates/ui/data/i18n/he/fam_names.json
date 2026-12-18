@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "כלי לחץ",
  "fam.name.heat_exchanger": "מחליף חום",
  "fam.name.centrifugal_pump": "משאבה צנטריפוגלית",
+ "fam.name.linear_valve": "שסתום קווי",
  "fam.name.power_distribution_unit": "יחידת חלוקת חשמל",
  "fam.name.aisle_containment_door": "דלת בידוד מעבר",
  "fam.name.antenna_mount": "תושבת אנטנה",
