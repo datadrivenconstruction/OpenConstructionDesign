@@ -323,7 +323,7 @@ fn upload_reports_bytes_and_a_cancel_mid_transfer_leaves_no_revision() {
     c.take_lock(p).unwrap();
     let big = vec![7u8; 3_000_000];
     let pkg = dir.join("big.ddcrev");
-    std::fs::write(&pkg, mock::package(p, &mock::uuid(1), None, &[("sheets/big.bin", "sheet", &big)])).unwrap();
+    std::fs::write(&pkg, mock::package(p, &mock::uuid(1), None, &[("sheets/big.pdf", "sheet", &big)])).unwrap();
 
     // progress: counts rise to the total
     let last = Cell::new((0u64, 0u64));
@@ -343,7 +343,7 @@ fn upload_reports_bytes_and_a_cancel_mid_transfer_leaves_no_revision() {
     // cancel once half is sent: an error, no second revision
     let tip = c.chain_tip(p).unwrap().unwrap();
     let pkg2 = dir.join("big2.ddcrev");
-    std::fs::write(&pkg2, mock::package(p, &mock::uuid(2), Some(&tip.revision_id), &[("sheets/big.bin", "sheet", &big)])).unwrap();
+    std::fs::write(&pkg2, mock::package(p, &mock::uuid(2), Some(&tip.revision_id), &[("sheets/big.pdf", "sheet", &big)])).unwrap();
     let r = c.upload_with(p, &pkg2, &|d, t| d * 2 < t);
     assert!(matches!(r, Err(LinkError::Network(_))), "{r:?}");
     assert_eq!(erp.state().revisions.len(), n_before, "a broken-off upload made a revision");
@@ -362,15 +362,15 @@ fn download_reports_bytes_and_stops_on_cancel() {
     c.take_lock(p).unwrap();
     let big = vec![9u8; 2_000_000];
     let pkg = dir.join("r.ddcrev");
-    std::fs::write(&pkg, mock::package(p, &mock::uuid(1), None, &[("sheets/big.bin", "sheet", &big)])).unwrap();
+    std::fs::write(&pkg, mock::package(p, &mock::uuid(1), None, &[("sheets/big.pdf", "sheet", &big)])).unwrap();
     let v = c.upload(p, &pkg).unwrap();
     let last = Cell::new((0u64, 0u64));
-    let got = c.download_with(&v.revision_id, "sheets/big.bin", &|d, t| {
+    let got = c.download_with(&v.revision_id, "sheets/big.pdf", &|d, t| {
         last.set((d, t));
         true
     });
     assert_eq!(got.unwrap().len(), big.len());
     assert_eq!(last.get().0, big.len() as u64);
-    let r = c.download_with(&v.revision_id, "sheets/big.bin", &|d, _| d < 100_000);
+    let r = c.download_with(&v.revision_id, "sheets/big.pdf", &|d, _| d < 100_000);
     assert!(matches!(r, Err(LinkError::Network(_))), "{r:?}");
 }
