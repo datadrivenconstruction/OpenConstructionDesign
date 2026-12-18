@@ -1453,20 +1453,46 @@ mod tests {
         );
     }
 
-    /// A wait for a click does not outlive its project, nor reach an app built after it.
+    /// A wait for a click or an open group edit does not outlive its project: match, place and
+    /// edit hold ids of the old model, which name other elements in the new one.
     #[test]
-    fn a_new_unsaved_project_or_app_waits_for_no_click() {
+    fn nothing_waits_in_another_unsaved_project() {
+        let (ed, w) = editor();
+        let clip = Arc::new(ed.model.clip_copy(&[("wall", w)]).unwrap());
         let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
-        project_changed(&a);
-        with(|s| s.armed = Some(Armed::Match(("wall".into(), 1))));
-        project_changed(&a);
-        assert!(with(|s| s.armed.is_some()), "the same project keeps it");
+        let mut bad = vec![];
+        for what in ["paste", "match", "place"] {
+            let wait = match what {
+                "paste" => Armed::Paste(clip.clone()),
+                "match" => Armed::Match(("wall".into(), w)),
+                _ => Armed::Place(1, clip.clone()),
+            };
+            project_changed(&a);
+            with(|s| s.armed = Some(wait));
+            project_changed(&a);
+            assert!(with(|s| s.armed.is_some()), "{what}: the same project keeps it");
+            a.ed.project.detach(&a.ed.model);
+            project_changed(&a);
+            if handle(&mut a.ed, Event::Click(v2(1.0, 1.0))) {
+                bad.push(what);
+            }
+            reset();
+        }
+        with(|s| s.editing = Some((1, vec![], vec![])));
         a.ed.project.detach(&a.ed.model);
         project_changed(&a);
-        assert!(with(|s| s.armed.is_none()), "another unsaved project drops it");
+        group_finish(&mut a);
+        if a.ed.status != Some(t("clip.not_editing")) {
+            bad.push("group edit");
+        }
+        assert!(bad.is_empty(), "carried into another project: {bad:?}");
+    }
+
+    #[test]
+    fn a_new_app_starts_with_no_tool_waiting() {
         with(|s| s.armed = Some(Armed::Match(("wall".into(), 1))));
-        let _b = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
-        assert!(with(|s| s.armed.is_none()), "a new app starts with no tool waiting");
+        let _a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        assert!(with(|s| s.armed.is_none()));
     }
 
     #[test]
