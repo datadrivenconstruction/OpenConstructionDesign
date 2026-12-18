@@ -888,6 +888,7 @@ impl Model {
     }
 
     fn read_site(&self) -> Result<Site, Error> {
+        let _s = crate::perf::span("mep.read_site");
         let mut obstacles = vec![];
         let mut walls = vec![];
         let mut lo = v2(f64::INFINITY, f64::INFINITY);
@@ -1391,6 +1392,7 @@ impl Model {
         if req.to.is_empty() {
             return invalid("mep.err.no_targets");
         }
+        let _s = crate::perf::span("mep.plan_clear");
         if !(req.slope.is_finite() && (0.0..=10.0).contains(&req.slope)) {
             return invalid("mep.err.bad_route");
         }
@@ -1575,6 +1577,7 @@ impl Model {
         let mut joints: (Option<V3>, Option<V3>) = (None, None);
         let mut shifted: Option<(f64, f64)> = None;
         let table = route_table();
+        let around = crate::perf::span("mep.obstacles");
         let ix = Index::new(site.obstacles.iter().chain(avoid).cloned().collect());
         let mut base_others = RoutedIndex::new(site.others.clone());
         for (name, level, at, r) in &site.reserved {
@@ -1587,6 +1590,7 @@ impl Model {
                 });
             }
         }
+        drop(around);
         // under a port that looks down the main needs the port's straight and a tee's leg
         let under_ports = targets
             .iter()
@@ -1727,7 +1731,9 @@ impl Model {
                     return invalid("mep.err.riser_blocked");
                 }
             }
+            let search = crate::perf::span("mep.tree");
             tree = route3d::route_tree_sized(&ix, &rules, &source, &targets, &mut others.clone(), sizing);
+            drop(search);
             tried = (tried.0 + tree.tried.0, tried.1 + tree.tried.1);
             let stop = || if ddc_geom::cancel::requested() { Err(Error::Cancelled) } else { Ok(()) };
             stop()?;
@@ -1740,6 +1746,7 @@ impl Model {
             if !tree.failed.is_empty() && targets.len() > 1 && !sized {
                 // a short first branch leaves no straight to tee into: the farthest target first
                 let far = Rules { far_first: true, ..rules.clone() };
+                let _s = crate::perf::span("mep.tree_again");
                 let t = route3d::route_tree(&ix, &far, &source, &targets, &mut others.clone());
                 if t.failed.len() < tree.failed.len() {
                     tree = t;
@@ -1749,6 +1756,7 @@ impl Model {
             if !tree.failed.is_empty() && part.is_none() {
                 // the rules of house and head height must not cost a target its route
                 let free = Rules { shun: 1.0, ..rules.clone() };
+                let _s = crate::perf::span("mep.tree_again");
                 let t = route3d::route_tree(&ix, &free, &source, &targets, &mut others);
                 if t.failed.len() < tree.failed.len() {
                     tree = t;
@@ -1817,6 +1825,7 @@ impl Model {
                 });
             }
         }
+        let _sizes = crate::perf::span("mep.pieces");
         // pieces: each branch split where others join it, sized by what flows downstream
         let n = tree.branches.len();
         let mut kids: Vec<Vec<(f64, usize)>> = vec![vec![]; n];

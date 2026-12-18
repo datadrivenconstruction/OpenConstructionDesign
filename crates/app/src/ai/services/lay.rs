@@ -610,6 +610,10 @@ impl Run<'_, '_, '_> {
         // the stacks of one system are reported together
         let mut waste = (Net::new("drainage", "Waste", SystemKind::Sanitary, 0.07, 0.0), RouteMetrics::default(), vec![]);
         let total: usize = nets.iter().map(|n| n.to.len()).sum();
+        if tracing() {
+            ddc_model::perf::enable(true);
+            split("placing");
+        }
         let mut done = 0;
         for (k, n) in nets.iter().enumerate() {
             stopped()?;

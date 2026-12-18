@@ -196,6 +196,14 @@ fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::A
     (s, provider)
 }
 
+/// What the longest phases since the last call took: seconds and calls.
+fn split(what: &str) {
+    let mut p = ddc_model::perf::take();
+    p.sort_by(|a, b| b.ms.total_cmp(&a.ms));
+    let spans: Vec<String> = p.iter().take(25).map(|p| format!("{} {:.2}/{}", p.name, p.ms / 1e3, p.calls)).collect();
+    println!("MEP-SPLIT {what}: {}", spans.join(", "));
+}
+
 /// Drafts the calls in one turn each and applies what they planned.
 fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
     for (name, args) in calls {
@@ -203,6 +211,7 @@ fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
         let t = Instant::now();
         let (mut ses, p) = draft(ed, tool(name, args));
         s.seconds += t.elapsed().as_secs_f64();
+        split("rest of the draft");
         for (text, bad) in tool_results(&p) {
             s.refused += bad as usize;
             s.replies.extend(serde_json::from_str::<J>(&text).ok());
@@ -226,11 +235,13 @@ fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
                     assert!(t.elapsed().as_secs() < 600, "the draft was not replayed: {}", ses.idle_report());
                 }
                 s.replay_s = t.elapsed().as_secs_f64();
+                split("replay");
                 assert_eq!(state_of(&ses), (1, None), "a replay computed the layout again");
             }
             let t = Instant::now();
             apply_and_check(&mut ses, ed);
             s.apply_s += t.elapsed().as_secs_f64();
+            split("apply");
         }
     }
 }

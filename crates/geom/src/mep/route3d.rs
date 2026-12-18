@@ -1234,6 +1234,13 @@ impl Grow<'_> {
             self.offer(&leg_of);
             way = self.s.path(e, edir, eacc, goal, end);
         }
+        #[cfg(test)]
+        if targets.len() < 8 || way.is_none() && std::env::var_os("RS_DEBUG").is_some() {
+            eprintln!("RS target {ti} e {e:?} {edir:?} lines {near:?} far {far:?} offered {} sealed {} out {} way {way:?}", self.s.offered(), self.s.sealed, self.s.cut_off(e, edir));
+            for p in &self.segs {
+                eprintln!("RS   part {:?} {:?} {:?} {:?} gap {} open {:?}", p.a, p.b, p.owner, p.margin, p.gap, p.open);
+            }
+        }
         let Some(mut pts) = way else { return false };
         let end = *pts.last().expect("a path has points");
         let mut full = vec![t.at];

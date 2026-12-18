@@ -563,6 +563,8 @@ impl<'a> Search<'a> {
             if !(0..3).any(|k| new(k, at[k] + 1) || (at[k] > 0 && new(k, at[k] - 1))) {
                 continue;
             }
+            let goal = std::mem::take(&mut field.goal[m as usize]);
+            self.goal_at(&mut field, false, m, goal);
             for nd in 0..6u8 {
                 let c = field.cost[m as usize * 6 + nd as usize];
                 if c != 0.0 {

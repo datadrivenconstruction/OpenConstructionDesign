@@ -615,7 +615,18 @@ fn tracing() -> bool {
 fn trace(what: &str, since: web_time::Instant) {
     if tracing() {
         eprintln!("layout {what}: {:.1} s", since.elapsed().as_secs_f64());
+        split(what);
     }
+}
+
+/// What the phases since the last call took: seconds and calls; a phase holds those inside it.
+fn split(what: &str) {
+    let spans: Vec<String> = ddc_model::perf::take()
+        .iter()
+        .filter(|p| p.ms >= 20.0)
+        .map(|p| format!("{} {:.2}/{}", p.name, p.ms / 1e3, p.calls))
+        .collect();
+    eprintln!("MEP-SPLIT {what}: {}", spans.join(", "));
 }
 
 struct Run<'a, 'b, 'c> {
@@ -727,8 +738,12 @@ impl Run<'_, '_, '_> {
             for r in &mut reqs {
                 self.go_on(r)?;
             }
+            let planning = ddc_model::perf::span("layout.plan");
             let (b, notes) = self.cx.ed.model.mep_plan_layout(&reqs, keep)?;
+            drop(planning);
+            let writing = ddc_model::perf::span("layout.write");
             let done = if b.runs.is_empty() { Ok(vec![]) } else { push(self.cx, self.out, step(b)) };
+            drop(writing);
             stopped()?;
             let Err(no) = done else {
                 self.declare();
