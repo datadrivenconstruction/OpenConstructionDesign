@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Baris tidak ditampilkan: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": baris tidak ditampilkan: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": teks terpotong di baris: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": model terlalu besar untuk satu tampilan; objek yang tidak digambar atau tidak menutupi yang di belakangnya: {n}",
  "sheets.paper.warn_revisions": "Revisi lama tidak ditampilkan: {n}",
  "sheets.print.hint": "Kolom: {number}, {name}",
  "sheets.print.progress": "{n} dari {of}: {sheet}",

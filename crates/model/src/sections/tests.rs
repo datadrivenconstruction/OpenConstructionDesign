@@ -837,3 +837,30 @@ fn a_garden_tree_never_covers_the_facade() {
     let on = |p: (f64, f64)| p.0 > 20.5 && p.0 < 25.5 && p.1 > 0.3 && p.1 < 2.0;
     assert!(!tree.iter().any(|(a, b)| on(*a) || on(*b)), "{tree:?}");
 }
+
+/// A solid beyond the triangles of one view is drawn, hides nothing and is counted; the light
+/// solids after it still hide what is behind them.
+#[test]
+fn a_solid_too_heavy_for_a_view_is_drawn_and_counted() {
+    use ddc_geom::gsolid::{Form, Frame, Section};
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let mut put = |ring: Vec<V2>, top: f64| {
+        let form = Form::Extrusion { profile: Section::polygon(ring), start: 0.0, end: top };
+        m.add_solid(&crate::SolidSpec { level: l, name: "s".into(), void: false, material: "concrete".into(), frame: Frame::default(), form, ifc: None }).unwrap()
+    };
+    let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
+    let round: Vec<V2> = (0..600).map(|k| f64::from(k) * std::f64::consts::TAU / 600.0).map(|a| v2(10.0 * a.cos(), a.sin())).collect();
+    let heavy = put(round, 3.0);
+    let behind = put(rect(-2.0, 5.0, 2.0, 6.0), 2.0);
+    let light = put(rect(20.0, 0.0, 24.0, 1.0), 3.0);
+    let shaded = put(rect(21.0, 5.0, 23.0, 6.0), 2.0);
+    let seen = |cap: usize| {
+        let v = m.section_view_within(&elevation_south(), &[], cap).unwrap();
+        [heavy, behind, light, shaded].map(|id| v.count(|p| matches!(p, ViewPrim::Edge { table: "solid", element, .. } if *element == id)) > 0)
+    };
+    assert_eq!(seen(crate::mesh_edit::VIEW_TRIS), [true, false, true, false]);
+    assert_eq!(m.view_overload().unwrap(), 0);
+    assert_eq!(seen(1000), [true, true, true, false]);
+    assert_eq!(m.view_overload_within(1000).unwrap(), 1);
+}

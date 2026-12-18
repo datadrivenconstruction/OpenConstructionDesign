@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Ridu ei näidatud: {n}",
  "sheets.paper.warn_hidden": "„{title}“: ridu ei näidatud: {n}",
  "sheets.paper.warn_clipped": "„{title}“: tekst lõigatud ridades: {n}",
+ "sheets.paper.warn_heavy": "„{title}“: mudel on ühe vaate jaoks liiga suur; objektid, mis puuduvad või ei varja enda taga olevat: {n}",
  "sheets.paper.warn_revisions": "Vanemaid redaktsioone ei näidatud: {n}",
  "sheets.print.hint": "Väljad: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
