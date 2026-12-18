@@ -57,7 +57,7 @@ jobs:
         timeout-minutes: 140
         env:
           DDC_BIG_LEVELS: ${{ inputs.big_levels }}
-          FIX: e281d950c0c8397d9bcb29a39064e552a5712396
+          FIX: 7038b9939faec3525177284cc6ab19296439b59a
         run: |
           nproc; free -m | head -2; grep -m1 "model name" /proc/cpuinfo
           git fetch -q --depth 1 origin "$FIX"
