@@ -368,6 +368,11 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let defs = c.ed.model.params().map_err(|e| e.to_string())?;
     let mut set = Vec::with_capacity(set_arg.len());
     for (k, v) in set_arg {
+        if let (true, Some(t)) = (matches!(query::canon(k).as_str(), "walls" | "join"), v.as_str()) {
+            if let Some(why) = c.plan.wrong_slot(t) {
+                return Err(format!("{}: {why}", fmt::text(k)));
+            }
+        }
         set.push(assign_of(c, &defs, k, v)?);
     }
     // elements named one by one are read back; a filter may stop matching once it is applied

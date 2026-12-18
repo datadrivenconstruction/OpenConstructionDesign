@@ -235,3 +235,29 @@ fn a_spiral_stair_comes_back_with_its_core_and_turn() {
     (s.level, s.top_level, r.level, r.top_level) = (0, 0, 0, 0);
     assert_eq!(s, r);
 }
+
+/// Treads stay flights with their quantities whether or not a post carries them.
+#[test]
+fn a_spiral_stair_goes_out_as_treads_and_its_post() {
+    for (core, post, members) in [(0.2, false, 0), (0.2, true, 1), (1.0, true, 0)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let a = m.add_level("L1", 0.0).unwrap();
+        let b = m.add_level("L2", 3.0).unwrap();
+        let mut sp = StairSpec::straight(a, b, (0.0, 0.0), 0.0);
+        sp.max_riser = 0.18;
+        sp.shape = Shape::Spiral { radius: core + 1.2, core, turn: if core > 0.5 { 2.9 } else { 5.5 } };
+        sp.post = post;
+        let id = m.add_stair(&sp).unwrap_or_else(|e| panic!("core {core}: {e}"));
+        let treads = m.stair_layout(id).unwrap().winders.len();
+        let t = export_ifc(&m).unwrap();
+        let got = (count(&t, "IFCSTAIRFLIGHT"), count(&t, "IFCMEMBER"), t.matches("Qto_StairFlightBaseQuantities").count());
+        assert_eq!(got, (treads, members, treads), "core {core} post {post}");
+        assert_eq!(t.contains(".POST."), members == 1);
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        let y = ids(&back, "stair")[0];
+        assert_eq!(back.stair(y).unwrap().post, post);
+        let (v, w) = (m.stair_quantities(id).unwrap().volume, back.stair_quantities(y).unwrap().volume);
+        assert!((v - w).abs() < 1e-6, "core {core} post {post}: {v} {w}");
+    }
+}

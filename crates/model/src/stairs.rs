@@ -33,6 +33,8 @@ pub struct StairSpec {
     pub thickness: f64,
     pub stringer: Option<(f64, f64)>,
     pub material: String,
+    /// A post in the core of a spiral narrow enough for one; stairs made before it have none.
+    pub post: bool,
 }
 
 impl StairSpec {
@@ -52,6 +54,7 @@ impl StairSpec {
             thickness: 0.15,
             stringer: None,
             material: "Concrete".into(),
+            post: false,
         }
     }
 }
@@ -120,13 +123,14 @@ fn def(db: &Connection, s: &StairSpec) -> Result<StairDef, Error> {
 fn layout(db: &Connection, s: &StairSpec) -> Result<Stair, Error> {
     def(db, s)?
         .layout()
+        .map(|l| Stair { post: s.post, ..l })
         .map_err(|e| Error::Invalid(format!("stair: {e:?}")))
 }
 
 pub(crate) fn load(db: &Connection, id: i64) -> Result<StairSpec, Error> {
     db.query_row(
         "SELECT level,top_level,base_offset,top_offset,kind,turn,x,y,angle,width,max_riser,tread,first,\
-         gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn FROM stair WHERE id=?1",
+         gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn,spiral_post FROM stair WHERE id=?1",
         [id],
         |r| {
             let kind: String = r.get(4)?;
@@ -161,6 +165,7 @@ pub(crate) fn load(db: &Connection, id: i64) -> Result<StairSpec, Error> {
                 thickness: r.get(15)?,
                 stringer: sw.zip(sh),
                 material: r.get(18)?,
+                post: r.get::<_, Option<i64>>(22)?.unwrap_or(0) != 0,
             })
         },
     )
@@ -178,8 +183,8 @@ fn write(db: &Connection, s: &StairSpec, id: Option<i64>) -> Result<i64, Error> 
     let (spr, spc, spt) = spiral.map_or((None, None, None), |(a, b, c)| (Some(a), Some(b), Some(c)));
     db.execute(
         "INSERT OR REPLACE INTO stair(id,level,top_level,base_offset,top_offset,kind,turn,x,y,angle,width,\
-         max_riser,tread,first,gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)",
+         max_riser,tread,first,gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn,spiral_post) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)",
         params![
             id,
             s.level,
@@ -203,7 +208,8 @@ fn write(db: &Connection, s: &StairSpec, id: Option<i64>) -> Result<i64, Error> 
             crate::material_look::assign("stair", &s.material, ""),
             spr,
             spc,
-            spt
+            spt,
+            s.post.then_some(1i64)
         ],
     )?;
     Ok(db.last_insert_rowid())
@@ -708,16 +714,16 @@ impl Model {
     }
 }
 
-/// Spiral columns `stair.spiral_r/spiral_core/spiral_turn` on files made before them.
+/// Spiral columns `stair.spiral_r/spiral_core/spiral_turn/spiral_post` on files made before them.
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
-    for col in ["spiral_r", "spiral_core", "spiral_turn"] {
+    for (col, ty) in [("spiral_r", "REAL"), ("spiral_core", "REAL"), ("spiral_turn", "REAL"), ("spiral_post", "INTEGER")] {
         let has: i64 = db.query_row(
             "SELECT count(*) FROM pragma_table_info('stair') WHERE name=?1",
             [col],
             |r| r.get(0),
         )?;
         if has == 0 {
-            db.execute_batch(&format!("ALTER TABLE stair ADD COLUMN {col} REAL;"))?;
+            db.execute_batch(&format!("ALTER TABLE stair ADD COLUMN {col} {ty};"))?;
         }
     }
     Ok(())
@@ -795,6 +801,29 @@ mod tests {
         let q = m.stair_quantities(id).unwrap();
         assert_eq!(q.risers, 15);
         assert!(q.walk_area > 0.0 && q.volume > 0.0);
+        m.assert_integrity();
+    }
+
+    #[test]
+    fn a_spiral_keeps_its_volume_unless_a_post_is_asked_for() {
+        let (mut m, a, b) = model();
+        let mut s = StairSpec::straight(a, b, (0.0, 0.0), 0.0);
+        s.shape = Shape::Spiral { radius: 1.4, core: 0.2, turn: 4.5 };
+        s.max_riser = 0.2;
+        let id = m.add_stair(&s).unwrap();
+        // a project made before the column: the stair reads without a post
+        m.sql().execute_batch("ALTER TABLE stair DROP COLUMN spiral_post").unwrap();
+        migrate(m.sql()).unwrap();
+        assert!(!m.stair(id).unwrap().post);
+        let bare = m.stair_quantities(id).unwrap().volume;
+        assert_eq!(m.stair_meshes(id).unwrap().len(), m.stair_layout(id).unwrap().winders.len());
+        s.post = true;
+        m.update_stair(id, &s).unwrap();
+        assert!(m.stair(id).unwrap().post);
+        let post = std::f64::consts::PI * 0.2 * 0.2 * 3.0;
+        assert!((m.stair_quantities(id).unwrap().volume - bare - post).abs() < 0.03 * post);
+        m.undo().unwrap();
+        assert!((m.stair_quantities(id).unwrap().volume - bare).abs() < 1e-9);
         m.assert_integrity();
     }
 

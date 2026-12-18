@@ -139,6 +139,18 @@ pub struct Stair {
     pub landing_depth: f64,
     /// Bottom and top elevations.
     pub z: (f64, f64),
+    /// A spiral stands on a post round its core (see [`Shape::takes_post`]); off unless asked for.
+    pub post: bool,
+}
+
+/// Widest spiral core, m, that is still a post; a wider one is an open well.
+pub const POST_CORE: f64 = 0.2;
+
+impl Shape {
+    /// A spiral whose core is narrow enough to be a post.
+    pub fn takes_post(&self) -> bool {
+        matches!(self, Shape::Spiral { core, .. } if *core <= POST_CORE + 1e-9)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -319,6 +331,7 @@ impl StairDef {
             shape: self.shape,
             landing_depth: self.landing,
             z: (z0, z0 + self.height),
+            post: false,
         })
     }
 }
@@ -446,7 +459,7 @@ impl Stair {
         }
     }
 
-    /// Bodies: flights, landings, stringers, one mesh each.
+    /// Bodies: flights, landings, stringers, winders, one mesh each; a spiral's post is the last.
     pub fn meshes(&self) -> Vec<Mesh> {
         let tol = Tol::default();
         let mut out = vec![];
@@ -478,19 +491,19 @@ impl Stair {
                 out.extend(sweep(&sp, f.start + r * f.width, f.dir, f.z0, sw));
             }
         }
-        if let Some((r, z0, z1)) = self.spiral_newel() {
-            if let Ok(p) = Profile::new(r, vec![], tol) {
-                if let Ok(m) = Solid::extrude(&p, z1 - z0, tol).translated_z(z0).triangulate() {
-                    out.push(m);
-                }
-            }
-        }
         for l in self.landings.iter().chain(&self.winders) {
             if let Ok(p) = Profile::new(l.ring.clone(), vec![], tol) {
                 if let Ok(m) = Solid::extrude(&p, self.thickness, tol)
                     .translated_z(l.top - self.thickness)
                     .triangulate()
                 {
+                    out.push(m);
+                }
+            }
+        }
+        if let Some((r, z0, z1)) = self.spiral_newel() {
+            if let Ok(p) = Profile::new(r, vec![], tol) {
+                if let Ok(m) = Solid::extrude(&p, z1 - z0, tol).translated_z(z0).triangulate() {
                     out.push(m);
                 }
             }
@@ -509,11 +522,19 @@ impl Stair {
         Some((o * core - i * radius) * (1.0 / (core - radius)))
     }
 
+    /// Whether a post stands in the core.
+    pub fn has_post(&self) -> bool {
+        self.post && self.shape.takes_post()
+    }
+
     /// The newel of a spiral: the column round its core, bottom to top (ring, z0, z1).
     fn spiral_newel(&self) -> Option<(Vec<V2>, f64, f64)> {
         let Shape::Spiral { core, .. } = self.shape else {
             return None;
         };
+        if !self.has_post() {
+            return None;
+        }
         let c = self.spiral_center()?;
         let ring = (0..16)
             .map(|k| {
@@ -969,12 +990,23 @@ mod tests {
 
     #[test]
     fn spiral_treads_hang_on_a_newel_from_floor_to_top() {
-        let mut d = def(Shape::Spiral { radius: 1.2, core: 0.3, turn: 4.2 });
+        let mut d = def(Shape::Spiral { radius: 1.4, core: 0.2, turn: 4.2 });
         d.height = 2.8;
         d.max_riser = 0.2;
         d.base_z = 0.0;
         d.angle = 0.0;
-        let s = d.layout().unwrap();
+        let mut s = d.layout().unwrap();
+        let bare = s.quantities().volume;
+        assert_eq!(s.meshes().len(), s.winders.len(), "no post unless asked for");
+        // a wide core is an open well even when a post is asked for
+        let mut open = def(Shape::Spiral { radius: 2.2, core: 1.0, turn: 2.8 });
+        (open.height, open.max_riser) = (2.8, 0.2);
+        let mut open = open.layout().unwrap();
+        let v = open.quantities().volume;
+        open.post = true;
+        assert_eq!((open.meshes().len(), open.quantities().volume), (open.winders.len(), v));
+        s.post = true;
+        assert!(s.quantities().volume > bare);
         let ms = s.meshes();
         let tall: Vec<&Mesh> = ms
             .iter()
@@ -984,7 +1016,7 @@ mod tests {
         let n = tall[0];
         assert!(n.is_watertight());
         let (lo, hi) = n.positions.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| (lo.min(p.x), hi.max(p.x)));
-        assert!((hi - lo - 0.6).abs() < 0.02, "the column fills the core: {}", hi - lo);
+        assert!((hi - lo - 0.4).abs() < 0.02, "the column fills the core: {}", hi - lo);
         assert!((s.quantities().stringer_volume - n.volume()).abs() < 1e-6, "its volume is counted");
     }
 
