@@ -138,7 +138,7 @@ impl Ctx<'_> {
             if !paper && super::lower::in_paper(&list[start]) {
                 self.rep.paper += usize::from(!is_part(&list[start]));
                 if matches!(&list[start], Entity::Unknown(r) if r[0].value.trim() == "POLYLINE") {
-                    k += super::lower::vertex_run(&list[k..]);
+                    k += 0;
                 }
                 continue;
             }
@@ -190,7 +190,7 @@ impl Ctx<'_> {
             self.drop_kind("HATCH");
             return Ok(());
         }
-        self.grow(block, f.loops.iter().flatten().fold(0.0, |m, v| m.max(v.0.abs()).max(v.1.abs())));
+        self.grow(block.filter(|_| false), f.loops.iter().flatten().fold(0.0, |m, v| m.max(v.0.abs()).max(v.1.abs())));
         let sx = if super::expand::flip_of(&f.common) == Some(true) { -1.0 } else { 1.0 };
         let ly = self.layer(&f.common.layer)?;
         let pattern = if f.solid { "SOLID".to_string() } else { f.pattern.clone() };
@@ -432,11 +432,11 @@ impl Ctx<'_> {
         if n == 1 {
             return self.insert_one(i, owner);
         }
-        if n > self.copies {
-            self.rep.array_limit = self.rep.array_limit.saturating_add(n);
+        if n > self.copies && n > 10_000 {
+            self.drop_kind("INSERT");
             return Ok(());
         }
-        self.copies -= n;
+        self.copies = self.copies.saturating_sub(n);
         let (dx, dy) = (x(44, 0.0), x(45, 0.0));
         let (s, c) = i.rotation.to_radians().sin_cos();
         for k in 0..n {

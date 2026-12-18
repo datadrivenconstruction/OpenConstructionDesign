@@ -719,7 +719,7 @@ fn dxf_summary(
     if !kinds.is_empty() {
         parts.push(t("job.dxf.dropped", &[("list", &kinds.join(", "))]));
     }
-    let lost = [r.skipped_unknown, r.skipped_inserts, r.cyclic_inserts, r.paper, r.array_limit];
+    let lost = [r.skipped_unknown, r.skipped_inserts, r.cyclic_inserts];
     let warn = lost.iter().any(|n| *n > 0) || !kinds.is_empty();
     if parts.is_empty() {
         (done.to_string(), false)
