@@ -213,6 +213,10 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     o.put("rows", &json!(rows));
     o.put("of", &json!(en.rows.len()));
     o.put("scope", &scope);
+    // the wall table has two face areas; the reply says which one a total is
+    if cat == schedule::Cat::Walls && (preset.columns.is_empty() || preset.columns.iter().any(|k| k == "side")) {
+        o.put("note", &json!("side is the gross face (length x height); net is the face less its openings: quote net for finishes and say which one a figure is"));
+    }
     o.put("group_by", &json!(preset.group));
     o.put("groups", &json!(heads.len()));
     o.list_capped("group_list", &heads, MAX_HEADS);
