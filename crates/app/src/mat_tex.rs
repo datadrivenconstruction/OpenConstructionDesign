@@ -36,6 +36,25 @@ pub struct Layers {
 }
 
 impl Layers {
+    /// Equal tables give equal numbers, in whatever order the maps hold them.
+    pub fn fingerprint(&self) -> u64 {
+        use std::hash::{BuildHasher, BuildHasherDefault, Hash};
+        let h = BuildHasherDefault::<std::collections::hash_map::DefaultHasher>::default();
+        fn sum<T: Hash>(h: &impl BuildHasher, k: u8, it: impl Iterator<Item = T>) -> u64 {
+            it.fold(0, |s, x| s.wrapping_add(h.hash_one((k, x))))
+        }
+        sum(&h, 0, self.elem.iter())
+            .wrapping_add(sum(&h, 1, self.elem_rgb.iter()))
+            .wrapping_add(sum(&h, 2, self.wall.iter()))
+            .wrapping_add(sum(&h, 3, self.wall_look.iter()))
+            .wrapping_add(sum(
+                &h,
+                4,
+                self.stack.iter().map(|(k, v)| (k, v.iter().map(|(t, l)| (t.to_bits(), l)).collect::<Vec<_>>())),
+            ))
+            .wrapping_add(sum(&h, 5, self.wall_types.iter()))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.elem.is_empty() && self.elem_rgb.is_empty() && self.wall.is_empty() && self.wall_look.is_empty() && self.stack.is_empty()
     }

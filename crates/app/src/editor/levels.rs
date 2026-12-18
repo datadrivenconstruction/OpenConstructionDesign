@@ -9,7 +9,7 @@ use crate::units::{fmt_num_lang, format_length, Units};
 use ddc_geom::{layered::Strip, v2, V2};
 use ddc_model::{Error, Model};
 
-use ddc_render::{Scene, SceneMesh};
+use ddc_render::Scene;
 
 /// Scene element for bodies of inactive levels: not pickable.
 pub const OTHER_LEVEL: u32 = crate::scene_ids::OTHER_LEVEL;
@@ -456,6 +456,13 @@ impl Editor {
     /// 3D of all levels: the active one is pickable (like `scene`), the others are shifted by
     /// elevation, with element `OTHER_LEVEL`.
     pub fn scene_all(&mut self) -> Scene {
+        let mut sc = Scene::shared(self.level_meshes(&mut Default::default()));
+        sc.exclude_from_focus(SITE);
+        sc
+    }
+
+    /// Meshes of `scene_all`; only the other levels whose bodies changed since `cache` are built.
+    pub(crate) fn level_meshes(&mut self, cache: &mut super::level_scenes::LevelScenes) -> Vec<std::sync::Arc<ddc_render::SceneMesh>> {
         let span = ddc_model::perf::span("compose.walls");
         let mut meshes = self.scene().meshes;
         drop(span);
@@ -467,53 +474,12 @@ impl Editor {
             .levels()
             .into_iter()
             .filter(|l| l.0 != cur)
-            .map(|l| (l.0, l.2))
+            .map(|l| (l.0, l.2 - z0))
             .collect();
-        if others.is_empty() || self.scene_one_level {
-            let mut sc = Scene::shared(meshes);
-            sc.exclude_from_focus(SITE);
-            return sc;
+        if !others.is_empty() && !self.scene_one_level {
+            meshes.extend(self.other_level_meshes(&others, cache));
         }
-        // before the level switch: the graphics cache is tied to the revision, and the loop moves it
-        let gfx = crate::view_gfx_ui::layer(self, ddc_model::ViewKey::ThreeD);
-        let (sel, rev, under) = (self.selection.clone(), self.revision, self.underlay_on);
-        self.underlay_on = false;
-        for (id, z) in others {
-            self.level = id;
-            if self.reload().is_err()
-                || self.walls.is_empty()
-                    && self.slabs.is_empty()
-                    && self.curtains.is_empty()
-                    && self.bodies.is_empty()
-                    && (self.scene_providers
-                        || !crate::roof_edge_tools::level_has_bodies(&self.model, id))
-            {
-                continue;
-            }
-            let dz = (z - z0) as f32;
-            meshes.extend(self.scene().meshes.into_iter().filter_map(|m| {
-                let tag = gfx.level_tag(self.sel_of_element(m.element), m.tag)?;
-                let m = std::sync::Arc::try_unwrap(m).unwrap_or_else(|a| (*a).clone());
-                Some(std::sync::Arc::new(SceneMesh {
-                    element: if m.element == SITE { SITE } else { OTHER_LEVEL },
-                    tag,
-                    positions: m
-                        .positions
-                        .into_iter()
-                        .map(|p| [p[0], p[1], p[2] + dz])
-                        .collect(),
-                    triangles: m.triangles,
-                }))
-            }));
-        }
-        self.level = cur;
-        self.underlay_on = under;
-        let _ = self.reload();
-        self.selection = sel;
-        self.restore_revision(rev);
-        let mut sc = Scene::shared(meshes);
-        sc.exclude_from_focus(SITE);
-        sc
+        meshes
     }
 }
 

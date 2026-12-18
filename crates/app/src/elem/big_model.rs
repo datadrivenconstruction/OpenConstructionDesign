@@ -234,6 +234,14 @@ fn big_model_actions() {
     b.step("3D: select one", |a| a.ed.selection = vec![Sel::Wall(w1)]);
     b.step("3D: select 10k", |a| a.ed.selection = many);
     b.step("3D: clear selection", |a| a.ed.selection.clear());
+    b.step("3D: change level", |a| {
+        a.ed.level = per[0].0;
+        a.ed.reload().unwrap();
+    });
+    b.step("3D: change level back", |a| {
+        a.ed.level = lv;
+        a.ed.reload().unwrap();
+    });
     let all = ws.clone();
     b.step("3D: edit a storey of walls", |a| a.ed.run_op(set_heights(all, 3.1)).unwrap());
     b.step("3D: undo a storey of walls", |a| a.ed.undo());
