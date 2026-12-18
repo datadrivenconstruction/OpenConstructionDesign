@@ -328,6 +328,16 @@ jobs:
           fi
           [ -f conflict.txt ] && cat conflict.txt >> meta.txt
           { echo "### branch-check $SIDE $REF"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: sheets in a release build
+        if: always() && matrix.side == 'with'
+        shell: bash
+        timeout-minutes: 40
+        env:
+          DDC_SHEETS_OUT: ${{ github.workspace }}/sheets_out/release
+          CARGO_PROFILE_RELEASE_LTO: "off"
+        run: |
+          mkdir -p sheets_out/release
+          cargo test --release --locked -p ddc-app --test app_ai_d e2e_dset_real -- --test-threads=1 > sheets_out/release/run.log 2>&1 || true
       - name: golden sheets as drawn now
         if: always() && matrix.side == 'with'
         shell: bash

@@ -618,6 +618,10 @@ fn marks_on(
             let (a, b) = (tf(spec.a), tf(spec.b));
             draw_mark(&mut pen, spec, a, b, *rf, &wt, &dash, crop, band);
         }
+        // a plan without axes and dimensions has no band: the section marks make it
+        if band.is_none() && dr.marks.len() > from {
+            band = Some([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
+        }
         if let Some(bd) = band.as_mut() {
             for (_, m) in &dr.marks[from..] {
                 let b = super::dset::mark_box(m);

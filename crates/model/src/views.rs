@@ -749,6 +749,8 @@ impl Model {
         prims.extend(self.mep_plan_lines(spec.level)?);
         prims.extend(crate::solids::plan_prims(db, spec.level, spec.cut_height)?);
         prims.extend(self.mesh_plan_prims(spec.level, spec.cut_height)?);
+        let body = self.body_plan_prims(spec.level, spec.cut_height, &prims)?;
+        prims.extend(body);
         prims.extend(crate::annot_text::view_prims(
             self,
             crate::AnnoView::Plan(spec.level),
@@ -779,6 +781,90 @@ impl Model {
 }
 
 impl Model {
+    /// Structure, roofs, forms and slabs of a level as drawing primitives, from [`Self::struct_plan`],
+    /// which the live plan shows: section fills of what the plane cuts, edges of what lies below it,
+    /// dashed edges of a roof or a form above it. Beams overhead and foundations under the floor are
+    /// left to the structural drawings. A slab draws its edge where no cut wall of `drawn` covers it.
+    fn body_plan_prims(&self, level: i64, cut: f64, drawn: &[ViewPrim]) -> Result<Vec<ViewPrim>, Error> {
+        use crate::StructClass;
+        let mut mats: std::collections::HashMap<(&str, i64), String> = Default::default();
+        for table in ["col", "beam"] {
+            let mut st = self.db.prepare(&format!("SELECT e.id, t.material FROM {table} e JOIN member_type t ON t.id = e.mtype WHERE e.level = ?1"))?;
+            for r in st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))? {
+                let (id, m): (i64, String) = r?;
+                mats.insert((table, id), m);
+            }
+        }
+        // a level that cuts no wall shows its roof from above, whole
+        let above = !drawn.iter().any(|p| matches!(p, ViewPrim::Cut { .. }));
+        let mut out = vec![];
+        for s in self.struct_plan(level, cut)? {
+            let table = if s.kind == "column" { "col" } else { s.kind };
+            let top = above && table == "roof";
+            let class = match s.class {
+                StructClass::Cut if top => continue,
+                StructClass::Overhead if top => LineClass::Projection,
+                StructClass::Cut => {
+                    out.push(ViewPrim::SectionCut {
+                        table,
+                        element: s.id,
+                        material: mats.get(&(table, s.id)).cloned().unwrap_or_default(),
+                        rings: s.pts,
+                        holes: vec![],
+                    });
+                    continue;
+                }
+                StructClass::Projection => LineClass::Projection,
+                StructClass::Overhead if matches!(table, "roof" | "mass") => LineClass::Overhead,
+                _ => continue,
+            };
+            for w in s.pts.windows(2) {
+                out.push(ViewPrim::Edge { table, element: s.id, class, a: w[0], b: w[1] });
+            }
+        }
+        let walls: Vec<(Vec<ddc_geom::V2>, [f64; 4])> = drawn
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Cut { ring, .. } => {
+                    let r: Vec<_> = ring.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect();
+                    let b = r.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)]);
+                    Some((r, b))
+                }
+                _ => None,
+            })
+            .collect();
+        let slabs: Vec<i64> = {
+            let mut st = self.db.prepare("SELECT id FROM slab WHERE level = ?1 ORDER BY id")?;
+            let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        for id in slabs {
+            for ring in self.slab_rings(id)? {
+                for k in 0..ring.len() {
+                    let (p, q) = (ring[k], ring[(k + 1) % ring.len()]);
+                    let (a, b) = (ddc_geom::v2(p.0, p.1), ddc_geom::v2(q.0, q.1));
+                    let mut hid: Vec<(f64, f64)> = walls
+                        .iter()
+                        .filter(|(_, w)| w[0] <= a.x.max(b.x) && w[2] >= a.x.min(b.x) && w[1] <= a.y.max(b.y) && w[3] >= a.y.min(b.y))
+                        .flat_map(|(r, _)| ddc_geom::poly::inside_intervals(a, b, std::slice::from_ref(r)))
+                        .collect();
+                    hid.sort_by(|x, y| x.0.total_cmp(&y.0));
+                    hid.push((1.0, 1.0));
+                    let mut t = 0.0;
+                    for (x, y) in hid {
+                        // a gap of a layer joint is no open edge
+                        if (x - t) * (b - a).len() > 0.02 {
+                            let at = |t: f64| (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+                            out.push(ViewPrim::Edge { table: "slab", element: id, class: LineClass::Projection, a: at(t), b: at(x) });
+                        }
+                        t = y.max(t);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// Level stairs in plan: outlines and risers below the cut are projected, above it are "behind"
     /// (dashed), plus the break line and the up arrow with its head.
     pub fn stairs_plan(&self, level: i64, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
