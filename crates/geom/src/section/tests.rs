@@ -333,3 +333,45 @@ fn collinear_walls_have_no_seam_on_elevation() {
         .iter()
         .any(|l| (l.a.x - 2.0).abs() < 1e-9 && (l.b.x - 2.0).abs() < 1e-9));
 }
+
+/// The grid only narrows the search: slanting bars in front of each other show the same parts of
+/// their edges as a search through every face, and a thin diagonal bar stays out of most cells.
+#[test]
+fn the_grid_hides_what_a_search_through_all_faces_hides() {
+    let f = Frame { o: v2(0.0, 0.0), u: v2(1.0, 0.0), far: None, cut: false };
+    let mut faces = vec![];
+    let mut edges = vec![];
+    let mut seed = 7u64;
+    let mut rnd = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as f64 / (1u64 << 31) as f64
+    };
+    for _ in 0..300 {
+        let (x, z, d) = (rnd() * 40.0, rnd() * 80.0, 1.0 + rnd() * 10.0);
+        let (dx, dz, dd, t) = (rnd() * 8.0 - 4.0, rnd() * 8.0 - 4.0, rnd(), 0.05 + rnd() * 0.3);
+        let p = [v3(x, d, z), v3(x + dx, d + dd, z + dz), v3(x + dx + t, d + dd, z + dz + t), v3(x + t, d, z + t)];
+        for t in [[p[0], p[1], p[2]], [p[0], p[2], p[3]], [p[0], p[2], p[1]], [p[0], p[3], p[2]]] {
+            faces.extend(tri_face(&t, &f));
+        }
+        for k in 0..4 {
+            let (a, b) = (p[k], p[(k + 1) % 4]);
+            edges.push((v2(a.x, a.z), v2(b.x, b.z), a.y, b.y));
+        }
+    }
+    let grid = Grid::new(&faces);
+    let held: usize = grid.cells.iter().map(Vec::len).sum();
+    let boxes: usize = faces.iter().map(|f| { let (a, b, c, d) = grid.span(f.bb); (c - a + 1) * (d - b + 1) }).sum();
+    assert!(held * 3 < boxes * 2, "{held} cell entries of {boxes} by the boxes");
+    let bb = [grid.x0, grid.y0, grid.x0 + grid.cw * grid.nx as f64, grid.y0 + grid.ch * grid.ny as f64];
+    let one = Grid { x0: bb[0], y0: bb[1], cw: bb[2] - bb[0], ch: bb[3] - bb[1], nx: 1, ny: 1, cells: vec![(0..faces.len() as u32).collect()] };
+    let by_grid = Occluders { faces: faces.clone(), grid: Some(grid) };
+    let by_all = Occluders { faces, grid: Some(one) };
+    let mut hidden = 0;
+    for (a, b, da, db) in edges {
+        let (g, w) = (by_grid.visible(a, b, da, db), by_all.visible(a, b, da, db));
+        assert_eq!(g, w, "{a:?} {b:?}");
+        let seen: f64 = w.iter().map(|(p, q)| (*q - *p).len()).sum();
+        hidden += usize::from(seen < (b - a).len() - 1e-6);
+    }
+    assert!(hidden > 50, "{hidden} edges partly hidden");
+}

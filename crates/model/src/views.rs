@@ -699,49 +699,7 @@ impl Model {
                 reason,
             });
         }
-        let finishes = self.plan_room_finishes(spec.level);
-        let mut tags = self.tags(spec.level)?;
-        // a tagged room names its finish on its tag, as an untagged one on its RoomTag
-        for t in &mut tags {
-            if let crate::TagHost::Room(id) = t.spec.host {
-                t.text.finish = finishes.get(&id).cloned();
-            }
-        }
-        // a room with a tag element is labelled by the tag (as in the editor)
-        let tagged: Vec<i64> = tags
-            .iter()
-            .filter_map(|t| match t.spec.host {
-                crate::TagHost::Room(id) => Some(id),
-                _ => None,
-            })
-            .collect();
-        {
-            let mut st = db.prepare(
-                "SELECT r.id, r.name, r.number, r.px, r.py, q.area FROM room r JOIN room_qty q ON q.room=r.id WHERE r.level=?1 ORDER BY r.id",
-            )?;
-            let rows = st.query_map([spec.level], |r| {
-                Ok(ViewPrim::RoomTag {
-                    room: r.get(0)?,
-                    name: r.get(1)?,
-                    number: r.get(2)?,
-                    pos: (r.get(3)?, r.get(4)?),
-                    area: r.get(5)?,
-                    finish: None,
-                    cut: None,
-                })
-            })?;
-            for r in rows {
-                let mut r = r?;
-                if let ViewPrim::RoomTag { room, finish, .. } = &mut r {
-                    if tagged.contains(room) {
-                        continue;
-                    }
-                    *finish = finishes.get(room).cloned();
-                }
-                prims.push(r);
-            }
-        }
-        prims.extend(tags.into_iter().map(|tag| ViewPrim::Tag { tag }));
+        prims.extend(self.plan_labels(spec.level)?);
         prims.extend(self.curtain_plan(spec.level)?);
         prims.extend(self.stairs_plan(spec.level, spec.cut_height)?);
         prims.extend(self.ramps_plan(spec.level, spec.cut_height)?);
@@ -780,7 +738,74 @@ impl Model {
     }
 }
 
+/// A closed ring without the points that lie on its straight edges (seams of a mesh face).
+fn corners(r: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    let n = r.len();
+    let bend = |k: usize| {
+        let (a, b, c) = (r[(k + n - 1) % n], r[k], r[(k + 1) % n]);
+        let (u, v) = ((b.0 - a.0, b.1 - a.1), (c.0 - b.0, c.1 - b.1));
+        (u.0 * v.1 - u.1 * v.0).abs() > 1e-9 * u.0.hypot(u.1).max(v.0.hypot(v.1)) || u.0 * v.0 + u.1 * v.1 < 0.0
+    };
+    let keep: Vec<(f64, f64)> = (0..n).filter(|&k| bend(k)).map(|k| r[k]).collect();
+    if keep.len() < 3 { r } else { keep }
+}
+
 impl Model {
+    /// The room labels and tags the plan of `level` prints, without the rest of the plan.
+    pub fn plan_tags(&self, level: i64) -> Result<Vec<ViewPrim>, Error> {
+        let mut prims = self.plan_labels(level)?;
+        self.hide_in_drawing(crate::phases::ViewKey::Plan(level), &mut prims)?;
+        Ok(prims)
+    }
+
+    fn plan_labels(&self, level: i64) -> Result<Vec<ViewPrim>, Error> {
+        let mut prims = vec![];
+        let finishes = self.plan_room_finishes(level);
+        let mut tags = self.tags(level)?;
+        // a tagged room names its finish on its tag, as an untagged one on its RoomTag
+        for t in &mut tags {
+            if let crate::TagHost::Room(id) = t.spec.host {
+                t.text.finish = finishes.get(&id).cloned();
+            }
+        }
+        // a room with a tag element is labelled by the tag (as in the editor)
+        let tagged: Vec<i64> = tags
+            .iter()
+            .filter_map(|t| match t.spec.host {
+                crate::TagHost::Room(id) => Some(id),
+                _ => None,
+            })
+            .collect();
+        {
+            let mut st = self.db.prepare(
+                "SELECT r.id, r.name, r.number, r.px, r.py, q.area FROM room r JOIN room_qty q ON q.room=r.id WHERE r.level=?1 ORDER BY r.id",
+            )?;
+            let rows = st.query_map([level], |r| {
+                Ok(ViewPrim::RoomTag {
+                    room: r.get(0)?,
+                    name: r.get(1)?,
+                    number: r.get(2)?,
+                    pos: (r.get(3)?, r.get(4)?),
+                    area: r.get(5)?,
+                    finish: None,
+                    cut: None,
+                })
+            })?;
+            for r in rows {
+                let mut r = r?;
+                if let ViewPrim::RoomTag { room, finish, .. } = &mut r {
+                    if tagged.contains(room) {
+                        continue;
+                    }
+                    *finish = finishes.get(room).cloned();
+                }
+                prims.push(r);
+            }
+        }
+        prims.extend(tags.into_iter().map(|tag| ViewPrim::Tag { tag }));
+        Ok(prims)
+    }
+
     /// Structure, roofs, forms and slabs of a level as drawing primitives, from [`Self::struct_plan`],
     /// which the live plan shows: section fills of what the plane cuts, edges of what lies below it,
     /// dashed edges of a roof or a form above it. Beams overhead and foundations under the floor are
@@ -809,7 +834,7 @@ impl Model {
                         table,
                         element: s.id,
                         material: mats.get(&(table, s.id)).cloned().unwrap_or_default(),
-                        rings: s.pts,
+                        rings: corners(s.pts),
                         holes: vec![],
                     });
                     continue;
