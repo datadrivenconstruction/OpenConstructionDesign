@@ -6373,7 +6373,7 @@
         "additionalProperties": false,
         "properties": {
           "family": {
-            "description": "{name, category, host, params:[{name, type, scope, unit, default, min, max, formula}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend, z, mat, void, pattern}], types:[{name, values}], tests:[{param: value}]}",
+            "description": "{name, category, host, unit, params:[{name, type, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], forms:[{name, extrude|revolve|sweep|blend, z, mat, void, pattern}], sizes:{params, rows}, types, refs, constraints, tests}",
             "type": "object"
           },
           "title": {
