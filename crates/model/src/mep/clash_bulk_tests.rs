@@ -292,3 +292,32 @@ fn no_room_in_the_ceiling_void_is_refused_with_the_reason() {
     assert_eq!((r.found, r.fixed, r.skipped.len()), (1, 0, 1));
     assert!(m.clash_bulk_apply(&key, BulkMode::Jog, 0.05).unwrap_err().to_string().contains("no room"));
 }
+
+#[test]
+fn the_void_is_measured_by_this_storeys_ceiling_and_the_slab_outline() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    let l1 = m.add_level("L1", 3.0).unwrap();
+    let st = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let ct = m.add_slab_type("C20", &[LayerSpec { material: "Gypsum".into(), thickness: 0.02 }]).unwrap();
+    let sq = vec![(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0)];
+    m.add_slab(&SlabSpec { level: l0, slab_type: st, offset: 0.0, outer: sq.clone(), holes: vec![] }).unwrap();
+    m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer: sq.clone(), holes: vec![] }).unwrap();
+    // a ceiling only on the lower storey: the storey above has none of its own
+    m.add_ceiling(&CeilingSpec { level: l0, slab_type: ct, height: 2.5, outer: sq, holes: vec![] }).unwrap();
+    let (below, _) = m.service_void((0.0, 0.0), 3.6).unwrap();
+    let (z, why) = below.expect("the floor of this storey");
+    assert!((z - 5.1).abs() < 1e-6 && why.contains("floor"), "{z} {why}");
+    // under the lower storey's own ceiling it still counts
+    let (below, _) = m.service_void((0.0, 0.0), 2.65).unwrap();
+    assert!((below.unwrap().0 - 2.52).abs() < 1e-6);
+
+    // an L-shaped roof slab over L1: the notch has nothing above it
+    let l2 = m.add_level("L2", 6.0).unwrap();
+    let ell = vec![(-5.0, -5.0), (5.0, -5.0), (5.0, 0.0), (0.0, 0.0), (0.0, 5.0), (-5.0, 5.0)];
+    m.add_slab(&SlabSpec { level: l2, slab_type: st, offset: 0.0, outer: ell, holes: vec![] }).unwrap();
+    let (_, under) = m.service_void((-2.0, 2.0), 4.0).unwrap();
+    assert!(under.is_some_and(|a| (a - 5.8).abs() < 1e-6), "{under:?}");
+    let (_, notch) = m.service_void((2.0, 2.0), 4.0).unwrap();
+    assert_eq!(notch, None, "the courtyard has no slab above it");
+}
