@@ -8,6 +8,8 @@
   check <dist>                                      manifest.json against the schema, then each file
   release <dist> --tag vX.Y.Z [--out DIR]           release zip (files + .br/.gz) and latest-web.json feed
                                                     (`ddc-web-release/1`); .br needs `pip install brotli`
+  site <release zip> <app>                          adds the zip's .br/.gz copies, packed samples and the
+                                                    .htaccess that serves them to a prepared site folder
 
 The schema is the contract's `web-editor.schema.json` (copy beside this script); the checker
 covers the keywords that schema uses.
@@ -148,6 +150,20 @@ def build(dist, version, entry):
             "entry": entry, "files": files}
 
 
+def check_files(dist, doc):
+    """Problems of the files a manifest lists: each present with its size and hash."""
+    out = []
+    for f in doc["files"]:
+        path, p = f["path"], Path(dist) / f["path"]
+        if not p.is_file():
+            out.append(f"{path}: missing")
+        elif p.stat().st_size != f["bytes"]:
+            out.append(f"{path}: {p.stat().st_size} bytes, manifest says {f['bytes']}")
+        elif sha256(p) != f["sha256"]:
+            out.append(f"{path}: SHA-256 differs")
+    return out
+
+
 def check(dist, schema=None):
     """Problems of `<dist>/manifest.json`: schema, entry listed, every file present with its size and hash."""
     dist = Path(dist)
@@ -164,14 +180,7 @@ def check(dist, schema=None):
         out.append("/files: a path is listed twice")
     if doc["entry"] not in listed:
         out.append(f"/entry: {doc['entry']} is not among the files")
-    for path, f in listed.items():
-        p = dist / path
-        if not p.is_file():
-            out.append(f"{path}: missing")
-        elif p.stat().st_size != f["bytes"]:
-            out.append(f"{path}: {p.stat().st_size} bytes, manifest says {f['bytes']}")
-        elif sha256(p) != f["sha256"]:
-            out.append(f"{path}: SHA-256 differs")
+    out += check_files(dist, doc)
     on_disk = {p.relative_to(dist).as_posix() for p in bundle_files(dist)}
     for extra in sorted(on_disk - listed.keys()):
         out.append(f"{extra}: on disk but not in the manifest")
@@ -212,6 +221,34 @@ def release(dist, tag, out, repo=REPO, now=None):
     return feed
 
 
+def site(zpath, app):
+    """Add the packed copies and the .htaccess to a site folder holding the same bundle in `editor/`."""
+    import brotli
+
+    app, n = Path(app), 0
+    with zipfile.ZipFile(zpath) as z:
+        raw, names = z.read(MANIFEST), set(z.namelist())
+        doc = json.loads(raw)
+        here = app / "editor" / MANIFEST
+        if not here.is_file() or json.loads(here.read_bytes()) != doc:
+            raise ValueError(f"{app}/editor is not the bundle of {zpath}")
+        problems = check_files(app / "editor", doc)
+        if problems:
+            raise ValueError("; ".join(problems))
+        for f in doc["files"]:
+            for ext in (".br", ".gz"):
+                if f["path"] + ext in names:
+                    (app / "editor" / (f["path"] + ext)).write_bytes(z.read(f["path"] + ext))
+                    n += 1
+    for p in sorted((app / "samples").glob("*.ddc")):
+        raw = p.read_bytes()
+        Path(f"{p}.br").write_bytes(brotli.compress(raw, quality=11, lgwin=24))
+        Path(f"{p}.gz").write_bytes(gzip.compress(raw, 9, mtime=0))
+        n += 2
+    (app / ".htaccess").write_bytes((HERE / "site.htaccess").read_bytes())
+    return n
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -228,7 +265,18 @@ def main(argv=None):
     s = sub.add_parser("assets")
     s.add_argument("dist")
     s.add_argument("--ui", default=str(HERE.parent.parent / "crates/ui"))
+    t = sub.add_parser("site")
+    t.add_argument("zip")
+    t.add_argument("app")
     a = ap.parse_args(argv)
+    if a.cmd == "site":
+        try:
+            n = site(a.zip, a.app)
+        except (ValueError, OSError) as e:
+            print(e, file=sys.stderr)
+            return 1
+        print(f"site ok: {a.app}, {n} packed copies")
+        return 0
     if a.cmd == "assets":
         paths = assets(a.dist, a.ui)
         size = sum((Path(a.dist) / p).stat().st_size for p in paths)

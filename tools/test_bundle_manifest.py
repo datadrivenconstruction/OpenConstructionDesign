@@ -135,6 +135,37 @@ class BundleManifest(unittest.TestCase):
         self.assertIn("manifest.json", names)
         self.assertIn("snippets/ddc-app-0/inline0.js.br", names)
 
+    def test_site_adds_the_packed_copies_of_the_same_bundle_only(self):
+        try:
+            import brotli
+        except ImportError:
+            self.skipTest("pip install brotli")
+        import gzip, shutil
+        self.write()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        app = Path(tmp.name) / "app"
+        bm.release(self.dist, "v0.0.1", tmp.name)
+        z = Path(tmp.name) / "OpenConstructionDesign-v0.0.1-web.zip"
+        shutil.copytree(self.dist, app / "editor")
+        (app / "samples").mkdir()
+        (app / "samples/a.ddc").write_bytes(b"model" * 100)
+        bm.site(z, app)
+        wasm = (app / "editor/ddc_web_editor_bg.wasm").read_bytes()
+        self.assertEqual(brotli.decompress((app / "editor/ddc_web_editor_bg.wasm.br").read_bytes()), wasm)
+        self.assertEqual(gzip.decompress((app / "editor/ddc_web_editor_bg.wasm.gz").read_bytes()), wasm)
+        self.assertEqual(brotli.decompress((app / "samples/a.ddc.br").read_bytes()), b"model" * 100)
+        self.assertIn("RewriteRule", (app / ".htaccess").read_text(encoding="utf-8"))
+        (app / "editor/ddc_web_editor_bg.wasm").write_bytes(wasm + b"x")
+        with self.assertRaises(ValueError):
+            bm.site(z, app)
+
+    def test_the_bundle_is_built_with_the_size_profile(self):
+        sh = (WEB / "build_bundle.sh").read_text(encoding="utf-8")
+        self.assertIn('profile="${BUNDLE_PROFILE:-web}"', sh)
+        for y in (WEB.parents[1] / ".github/workflows").glob("web-*.yml"):
+            self.assertNotRegex(y.read_text(encoding="utf-8"), r"BUNDLE_PROFILE:\s*release", y.name)
+
     def test_release_refuses_a_tag_other_than_the_manifest_version(self):
         self.write()
         with self.assertRaises(ValueError):
