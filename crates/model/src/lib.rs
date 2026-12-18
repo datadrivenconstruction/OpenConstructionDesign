@@ -770,6 +770,8 @@ pub struct Model {
     pub(crate) regen: regen::Index,
     /// Rebar bars until the next file change.
     pub(crate) rebar_cache: rebar::Cache,
+    /// Service connections and the whole network until the next file change.
+    pub(crate) net_cache: mep::NetCache,
     /// View graphics driven by the change journal: editing one element does not recompute all of them.
     pub(crate) paint_cache: view_gfx::PaintCache,
     /// Crowd level of plants last used (`components::plant_level`), the memory of its hysteresis.
@@ -888,6 +890,7 @@ impl Model {
             memo: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
+            net_cache: Default::default(),
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,

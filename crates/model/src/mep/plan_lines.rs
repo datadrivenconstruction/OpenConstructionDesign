@@ -52,9 +52,14 @@ impl Model {
             let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
             v
         };
+        let all = if comps.is_empty() { None } else { self.ports_now().ok() };
         for c in comps {
             // a component whose family cannot build its connectors still draws its symbol
-            for p in self.component_ports(Some(c)).unwrap_or_default() {
+            let ports = match &all {
+                Some(p) => p.of(c).to_vec(),
+                None => self.component_ports(Some(c)).unwrap_or_default(),
+            };
+            for p in ports {
                 let ring: Vec<(f64, f64)> = (0..CIRCLE)
                     .map(|k| {
                         let t = std::f64::consts::TAU * k as f64 / CIRCLE as f64;
@@ -93,6 +98,51 @@ mod tests {
         c.at.2 = 2.0;
         let comp = m.add_component(&c).unwrap();
         (m, [l, l2], run, comp)
+    }
+
+    /// The views of a set share one network; no edit, undo, trial or refused plan leaves an old one.
+    #[test]
+    fn the_network_is_built_once_per_model_state_and_never_outlives_it() {
+        use std::sync::Arc;
+        let (mut m, _, run, comp) = model();
+        let facts = |m: &Model| {
+            // the cached answers against the same read with empty caches
+            let got = (m.ports_now().unwrap().all.clone(), format!("{:?}", m.network_now().unwrap().pieces));
+            let fresh = m.read_ports(None).unwrap();
+            let net = m.mep_network_with(None, &fresh).unwrap();
+            assert_eq!(got, (fresh, format!("{:?}", net.pieces)));
+            got
+        };
+        let first = facts(&m);
+        assert!(Arc::ptr_eq(&m.network_now().unwrap(), &m.network_now().unwrap()), "one state, one network");
+        assert_eq!(m.component_ports(Some(comp)).unwrap(), first.0);
+
+        let mut s = m.mep_run(run).unwrap();
+        s.points[1].0 = 5.0;
+        s.points[2].0 = 5.0;
+        s.points[3].0 = 5.0;
+        m.update_mep_run(run, &s).unwrap();
+        let moved = facts(&m);
+        assert_ne!(first.1, moved.1);
+        m.undo().unwrap();
+        assert_eq!(facts(&m), first);
+
+        let refused: Result<(), _> = m.atomic("plan", |m| {
+            m.update_mep_run(run, &s)?;
+            assert_eq!(facts(m), moved);
+            Err(crate::Error::Invalid("refused".into()))
+        });
+        assert!(refused.is_err());
+        assert_eq!(facts(&m), first, "a refused plan left its network");
+        let tried: Result<(), _> = m.trial(|m| {
+            m.update_mep_run(run, &s)?;
+            assert_eq!(facts(m), moved);
+            Ok(())
+        });
+        tried.unwrap();
+        assert_eq!(facts(&m), first, "a trial left its network");
+        m.delete_component(comp).unwrap();
+        assert!(facts(&m).0.is_empty());
     }
 
     #[test]
