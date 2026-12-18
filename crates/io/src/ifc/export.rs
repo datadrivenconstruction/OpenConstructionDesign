@@ -1527,7 +1527,9 @@ fn components(
         let (fam, res, mut built) = model
             .component_built(w.id, lod)
             .map_err(|e| e.to_string())?;
-        let key = (w.ctype, w.vals.clone());
+        // walls of different thickness make different bodies from the same values
+        let host = res.nums.get(ddc_geom::component::HOST_THICKNESS).map(|t| format!("|{}", t.v));
+        let key = (w.ctype, w.vals.clone() + host.as_deref().unwrap_or_default());
         let plant = fam.solids.iter().any(|s| matches!(s.shape, ddc_geom::component::Shape::Plant { .. }));
         // a plant is exported at the detail the views draw it from afar (a few hundred
         // triangles): a site of hundreds of trees stays a file a viewer opens

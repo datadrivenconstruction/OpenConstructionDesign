@@ -33,7 +33,7 @@ pub fn append(ed: &Editor, cols: &mut Vec<Col>, rows: &mut [Row], def_col: usize
     let vals: HashMap<i64, (String, String)> = ed
         .model
         .sql()
-        .prepare("SELECT c.id, t.vals, c.vals FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.level=?1")
+        .prepare("SELECT c.id, t.vals, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')) FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.level=?1")
         .and_then(|mut st| {
             st.query_map([ed.level], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?.collect::<Result<_, _>>()
         })
