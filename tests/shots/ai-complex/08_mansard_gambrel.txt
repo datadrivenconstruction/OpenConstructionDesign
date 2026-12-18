@@ -1,0 +1,9 @@
+# A mansard roof house and a gambrel roof barn: built by scripted assistant calls (tests/ai_complex/08_mansard_gambrel.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/08_mansard_gambrel.json
+ai-apply
+run view.3d
+wait 4
+cam 14,-20,10 14,4,3
+frames 30
+shot 08_mansard_gambrel.png

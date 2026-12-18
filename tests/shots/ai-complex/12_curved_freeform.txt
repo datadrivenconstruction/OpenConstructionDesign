@@ -1,0 +1,9 @@
+# A round hall of curved walls under a dome, on a free-form terrace: built by scripted assistant calls (tests/ai_complex/12_curved_freeform.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/12_curved_freeform.json
+ai-apply
+run view.3d
+wait 4
+cam -14,-16,10 0,0,2
+frames 30
+shot 12_curved_freeform.png

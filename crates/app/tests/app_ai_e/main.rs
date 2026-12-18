@@ -15,6 +15,7 @@ mod scenes;
 mod e2e_ai_attach;
 mod e2e_ai_categories;
 mod e2e_ai_checks;
+mod e2e_ai_complex;
 mod e2e_ai_create_library;
 mod e2e_ai_elem_quality;
 mod e2e_ai_one_system;
