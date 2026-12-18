@@ -56,6 +56,7 @@ pub use dset::{
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
 use print::print_window;
 pub use print::{print_to, Print, PrintDone, PrintRun};
+pub(crate) use props::panel;
 use props::props_window;
 pub use props::Props;
 pub use stamp_tpl::{apply_stamp, starter as stamp_starter, TplEditor};

@@ -238,6 +238,18 @@ pub struct Registry {
     by_id: BTreeMap<String, usize>,
 }
 
+/// Key combinations a browser acts on before the page sees them: printed beside a command they
+/// would open a window or change the tab instead.
+const BROWSER_KEYS: [&str; 9] = [
+    "Ctrl+N", "Ctrl+Shift+N", "Ctrl+T", "Ctrl+Shift+T", "Ctrl+W", "Ctrl+Shift+W", "Ctrl+Tab", "Ctrl+PageUp", "Ctrl+PageDown",
+];
+
+fn drop_browser_keys(cmds: &mut [Command]) {
+    for c in cmds {
+        c.shortcuts.retain(|s| !BROWSER_KEYS.contains(&s.as_str()));
+    }
+}
+
 impl Registry {
     pub fn from_json(s: &str) -> Result<Self, serde_json::Error> {
         Self::from_sources(&[s])
@@ -267,6 +279,9 @@ impl Registry {
                     c.icon = i.clone();
                 }
             }
+        }
+        if cfg!(target_arch = "wasm32") {
+            drop_browser_keys(&mut r.cmds);
         }
         r
     }
@@ -579,6 +594,17 @@ mod tests {
         assert!(r.all().len() > 140);
         assert_eq!(r.conflicts(), vec![]);
         assert_eq!(r.get("app.palette").unwrap().shortcuts[0], "Ctrl+K");
+    }
+
+    /// In a browser no command prints a key the browser keeps; the other keys stay.
+    #[test]
+    fn a_browser_build_prints_no_key_the_browser_keeps() {
+        let mut r = Registry::builtin();
+        assert_eq!(r.get("file.new").unwrap().shortcuts, ["Ctrl+N"]);
+        drop_browser_keys(&mut r.cmds);
+        assert!(r.get("file.new").unwrap().shortcuts.is_empty());
+        assert!(r.get("view.level_up").unwrap().shortcuts.is_empty());
+        assert_eq!(r.get("file.save").unwrap().shortcuts, ["Ctrl+S"]);
     }
 
     /// The round trip starts with the export: it comes first on the Data tab and owns Ctrl+E.

@@ -822,3 +822,36 @@ fn the_arabic_start_card_reads_from_its_first_line() {
         }
     });
 }
+
+/// With a sheet open and nothing selected, Properties is about the sheet, not about the plan of
+/// the level that was open before it.
+#[test]
+fn properties_follow_the_open_sheet() {
+    on_big_stack(|| {
+        isolate();
+        for screen in SEEN_ON {
+            let mut a: EditorApp = app_in(Lang::En);
+            let (ctx, mut th) = driven_ctx();
+            crate::layout_contract::select_room_walls(&mut a);
+            a.ed.selection.clear();
+            let id = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-9", "Plans")).unwrap();
+            a.ed.reload().unwrap();
+            let title = |name: &str| a.sh.cat.tf("view_props.title", &[("name", name)]).to_lowercase();
+            let sheet = title("A-9 Plans");
+            let plan = title(&a.sh.cat.tf("view_gfx.view.plan", &[("name", &a.ed.level_name())]));
+            let mut seen = |a: &mut EditorApp| {
+                let mut p = Probe::default();
+                for _ in 0..4 {
+                    p = step(a, &ctx, &mut th, screen, vec![]);
+                }
+                p.text.iter().map(|t| t.to_lowercase()).collect::<Vec<_>>()
+            };
+            let before = seen(&mut a);
+            assert!(before.contains(&plan), "{screen:?}: the plan's settings show on the plan: {before:?}");
+            crate::sheet_view::open(id);
+            let on_sheet = seen(&mut a);
+            crate::sheet_view::deactivate();
+            assert!(on_sheet.contains(&sheet) && !on_sheet.contains(&plan), "{screen:?}: {on_sheet:?}");
+        }
+    });
+}

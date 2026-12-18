@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Não é um comprimento: {text}",
  "edit_status.seed.level": "Nível 1",
  "edit_status.seed.wt_masonry": "Alvenaria 200",
- "edit_status.ed.opening_placed": "Abertura #{id} colocada",
+ "edit_status.ed.opening_placed": "{what} #{id}: colocação feita",
  "edit_status.ed.opening_not_placed": "Abertura não colocada: {e}",
  "edit_status.ed.no_opening": "Abertura inexistente",
  "edit_status.ed.no_host": "A abertura não tem parede",

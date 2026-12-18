@@ -45,6 +45,16 @@ pub enum DimOut {
     Error(String),
 }
 
+/// The point of a wall's axis nearest to `p`, along the arc of an arc wall.
+fn nearest_on_axis(w: &crate::editor::Wall, p: V2) -> V2 {
+    if w.bulge != 0.0 {
+        if let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) {
+            return ax.point_at(ax.param_of(p).clamp(0.0, ax.length()));
+        }
+    }
+    crate::snap::closest_on_segment(p, w.a, w.b).0
+}
+
 /// Wall axis, its half-thickness and id under point `p` (pick radius `r`).
 fn wall_at(ed: &Editor, p: V2, r: f64) -> Option<(i64, V2, V2, f64)> {
     ed.walls
@@ -55,7 +65,7 @@ fn wall_at(ed: &Editor, p: V2, r: f64) -> Option<(i64, V2, V2, f64)> {
                 .iter()
                 .find(|t| t.id == w.wall_type)
                 .map_or(0.2, |t| t.thickness());
-            let d = (crate::snap::closest_on_segment(p, w.a, w.b).0 - p).len();
+            let d = (nearest_on_axis(w, p) - p).len();
             (d - t / 2.0, w.id, w.a, w.b, t / 2.0)
         })
         .filter(|x| x.0 <= r)
@@ -189,6 +199,9 @@ impl DimTool {
                 let Some((wall, ..)) = wall_at(ed, p, r) else {
                     return DimOut::Nothing;
                 };
+                if !ed.walls.iter().any(|w| w.id == wall && w.bulge != 0.0) {
+                    return DimOut::Error(crate::tr("hint.dim_radial.first", &[]));
+                }
                 let s = Self::radial_spec(ed.level, wall);
                 self.commit(ed, vec![s])
             }
@@ -830,6 +843,27 @@ mod tests {
         };
         assert!((l.line(0.0).0.y - line_y).abs() < 1e-9);
         ds[0].id
+    }
+
+    /// A radius is taken on the arc itself; on a straight wall the tool asks for an arc wall.
+    #[test]
+    fn a_radial_dimension_takes_an_arc_wall_where_it_is_drawn() {
+        use ddc_model::WallSpec;
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let wall_type = ed.current_type().expect("type").id;
+        let s = WallSpec { a: (15.0, 0.0), b: (5.0, 0.0), level: ed.level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        ed.model.add_arc_wall(&s, 1.0).unwrap();
+        ed.reload().unwrap();
+        let mut t = DimTool::new(DimMode::Radial);
+        match t.click(&mut ed, v2(2.0, 0.0), 0.15) {
+            DimOut::Error(e) => assert_eq!(e, crate::tr("hint.dim_radial.first", &[])),
+            _ => panic!("a straight wall has no radius"),
+        }
+        let w = ed.walls.iter().find(|w| w.bulge != 0.0).unwrap();
+        let ax = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()).unwrap();
+        let top = ax.point_at(ax.length() / 2.0);
+        assert!(matches!(t.click(&mut ed, top, 0.15), DimOut::Done(1)), "the arc is picked at its middle");
     }
 
     #[test]
