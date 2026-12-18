@@ -575,6 +575,16 @@ pub(super) fn level_of(c: &Core, o: &J, k: &str, default: i64) -> Result<i64, St
     }
 }
 
+/// The nearest level at least a storey above `level`.
+fn level_above(c: &Core, level: i64) -> Option<i64> {
+    let list = c.ed.model.level_list().ok()?;
+    let z0 = list.iter().find(|l| l.0 == level)?.2;
+    list.iter()
+        .filter(|l| l.2 >= z0 + super::member_fit::STOREY_MIN)
+        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .map(|l| l.0)
+}
+
 /// Height of a column item: top_level (else its own level) and offsets.
 fn column_height(c: &Core, o: &J, level: i64, dl: i64) -> Result<f64, String> {
     let own = o["top_level"].is_null();
@@ -775,27 +785,30 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         "column" if column_height(c, o, level, dl)? < 1e-6 => {
             return Err("column: its top is not above its base; give a higher top_level, or leave it out and give top_offset as the height above the column's level (base_offset is the foot)".into())
         }
-        "column" => NewElem::Column {
-            level,
-            top_level: if o["top_level"].is_null() {
-                None
-            } else {
-                Some(level_of(c, o, "top_level", dl)?)
-            },
-            mtype: type_ref(c, o, "member_type")?,
-            at: p2(&o["at"], "at")?,
-            base_offset: f(o, "base_offset", 0.0)?,
-            // a top level is the top itself; a storey height only stands in when none is named
-            top_offset: f(
-                o,
-                "top_offset",
-                if o["top_level"].is_null() { STOREY } else { 0.0 },
-            )?,
-            // degrees, as for comps
-            rotation: f(o, "rotation", 0.0)?.to_radians(),
-            structural: o["structural"].as_bool().unwrap_or(true),
-            top_at: if o["top_at"].is_null() { None } else { Some(p2(&o["top_at"], "top_at")?) },
-        },
+        "column" => {
+            // a top level is the top itself; with neither top_level nor top_offset the column
+            // reaches the level above, as the column tool does, else a storey height
+            let (top_level, top_offset) = match (o["top_level"].is_null(), o["top_offset"].is_null()) {
+                (false, _) => (Some(level_of(c, o, "top_level", dl)?), f(o, "top_offset", 0.0)?),
+                (true, true) => match level_above(c, level) {
+                    Some(up) => (Some(up), 0.0),
+                    None => (None, STOREY),
+                },
+                (true, false) => (None, f(o, "top_offset", STOREY)?),
+            };
+            NewElem::Column {
+                level,
+                top_level,
+                mtype: type_ref(c, o, "member_type")?,
+                at: p2(&o["at"], "at")?,
+                base_offset: f(o, "base_offset", 0.0)?,
+                top_offset,
+                // degrees, as for comps
+                rotation: f(o, "rotation", 0.0)?.to_radians(),
+                structural: o["structural"].as_bool().unwrap_or(true),
+                top_at: if o["top_at"].is_null() { None } else { Some(p2(&o["top_at"], "top_at")?) },
+            }
+        }
         "beam" => NewElem::Beam {
             level,
             mtype: type_ref(c, o, "member_type")?,
@@ -962,19 +975,26 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
         }
     }
     let a = &a;
-    let (slot0, added) = create_raw(c, a, cx)?;
+    let (slot0, added, placed, notes) = create_fitted(c, a, cx)?;
     for (i, v) in arcs {
         let set = json!({"title": title_of(a), "ref": format!("roof:n{}", slot0 + i), "name": "arcs", "value": v.to_string()});
         super::elem_tools::elem_set(c, &set, cx).map_err(|e| format!("vault arcs: {e}"))?;
     }
-    let n = a["items"].as_array().map_or(0, Vec::len) as u32;
+    let n = placed["items"].as_array().map_or(0, Vec::len) as u32;
     let done = reply(c, &added);
     let done = super::field_check::warn(done, norm_cat(word).unwrap_or(word), a);
-    let done = read_back(c, done, a, slot0..slot0 + n);
+    let done = read_back(c, done, &placed, slot0..slot0 + n);
     let table = match norm_cat(word) {
         Some("stair") => "stair",
         Some("comp") => "comp",
-        _ => return Ok(done),
+        Some("beam") => {
+            let made: Vec<(String, i64)> =
+                (slot0..slot0 + n).filter_map(|s| c.plan.slots.get(&s).map(|id| (format!("beam:n{s}"), *id))).collect();
+            let mut lines = notes;
+            lines.extend(super::member_fit::loose_ends(&c.ed.model, &made));
+            return Ok(with_warnings(done, &lines));
+        }
+        _ => return Ok(with_warnings(done, &notes)),
     };
     let made: Vec<(String, i64)> =
         (slot0..slot0 + n).filter_map(|s| c.plan.slots.get(&s).map(|id| (table.to_string(), *id))).collect();
@@ -1028,13 +1048,38 @@ pub(super) fn read_back(c: &Core, mut done: Done, call: &J, slots: impl IntoIter
 /// One create item of elements of `cat`: its first new slot (`cat:n<slot0>` is the first item)
 /// and what it added.
 pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, Added), String> {
+    create_fitted(c, a, cx).map(|r| (r.0, r.1))
+}
+
+/// `create_raw` with columns and beams fitted onto the model (`member_fit`): the call as it
+/// was placed (items left out, ends moved) and one note per change.
+fn create_fitted(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, Added, J, Vec<String>), String> {
     let word = a["cat"].as_str().ok_or("cat must be text")?;
     let cat = norm_cat(word).ok_or_else(|| format!("unknown category: {}", fmt::text(word)))?;
     let list = a["items"].as_array().ok_or("items must be a list")?;
     if list.is_empty() {
         return Err(super::create_more::EMPTY_ITEMS.to_string());
     }
-    let (items, lib): (Vec<_>, Vec<_>) = list
+    let (notes, types) = if matches!(cat, "column" | "beam") { catalogue_types(c, a, list, cx)? } else { (vec![], vec![]) };
+    let placed = place_fitted(c, a, cx, cat, list, notes);
+    // a call that places nothing takes back the section types it planned for its members
+    if placed.is_err() && !types.is_empty() {
+        c.plan.items.retain(|i| !types.contains(&i.id));
+        c.plan.slot_owner.retain(|_, owner| !types.contains(owner));
+        c.replan().map_err(|e| e.to_string())?;
+    }
+    placed
+}
+
+fn place_fitted(
+    c: &mut Core,
+    a: &J,
+    cx: &CallCx<'_>,
+    cat: &str,
+    list: &[J],
+    mut notes: Vec<String>,
+) -> Result<(u32, Added, J, Vec<String>), String> {
+    let (mut items, mut lib): (Vec<_>, Vec<_>) = list
         .iter()
         .map(|o| {
             let mut o = super::create_more::type_alias(o);
@@ -1046,6 +1091,21 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
         .collect::<Result<Vec<_>, String>>()?
         .into_iter()
         .unzip();
+    let mut placed = a.clone();
+    if matches!(cat, "column" | "beam") {
+        let (keep, fit) = super::member_fit::fit_items(&c.ed.model, &mut items);
+        notes.extend(fit);
+        if keep.is_empty() {
+            return Err(CmdError::wire(
+                ErrorCode::NoEffect,
+                format!("nothing added: every {cat} of the call is in the model already ({})", notes.join("; ")),
+            ));
+        }
+        let asked: Vec<J> = keep.iter().map(|&i| placed_item(&list[i], &items[i])).collect();
+        placed["items"] = J::Array(asked);
+        items = keep.iter().map(|&i| items[i].clone()).collect();
+        lib = keep.iter().map(|&i| lib[i].clone()).collect();
+    }
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
     let created: Vec<String> = items
@@ -1055,7 +1115,46 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
         .collect();
     let lib = if lib.iter().any(Option::is_some) { lib } else { vec![] };
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib }, cx.actor)?;
-    Ok((slot0, added_of(added, created)))
+    Ok((slot0, added_of(added, created), placed, notes))
+}
+
+/// The item as `member_fit` placed it: moved ends and feet in place of the asked ones.
+fn placed_item(asked: &J, e: &NewElem) -> J {
+    let mut o = asked.clone();
+    match e {
+        NewElem::Beam { a, b, .. } if o.is_object() => {
+            o["a"] = json!([a.0, a.1, a.2]);
+            o["b"] = json!([b.0, b.1, b.2]);
+        }
+        NewElem::Column { at, .. } if o.is_object() => o["at"] = json!([at.0, at.1]),
+        _ => {}
+    }
+    o
+}
+
+/// Member types named by a catalogue section (IPE 300, HEB 200, CHS 168.3x8) that the model
+/// lacks are planned first, in steel, as the column and brace tools add them; one note each.
+fn catalogue_types(c: &mut Core, a: &J, list: &[J], cx: &CallCx<'_>) -> Result<(Vec<String>, Vec<u32>), String> {
+    let (mut made, mut items): (Vec<String>, Vec<u32>) = (vec![], vec![]);
+    for o in list {
+        let o = super::create_more::type_alias(o);
+        let Some(name) = o["type"].as_str().map(str::trim) else { continue };
+        let want = name.to_lowercase();
+        if name.is_empty() || name.contains(':') || made.iter().any(|m| m.to_lowercase() == want) {
+            continue;
+        }
+        let have = rows::sql_rows(&c.ed.model, "SELECT name FROM member_type", |r| r.get::<_, String>(0));
+        if have.iter().any(|n| n.to_lowercase() == want)
+            || super::create_more::planned_type(c, "member_type", &want).is_some()
+            || super::section_text::of(name, &J::Null).is_err()
+        {
+            continue;
+        }
+        let one = json!({"title": format!("{}: {name}", title_of(a)), "why": why_of(a), "cat": "column", "name": name, "fields": {"material": "steel"}});
+        items.push(plan_type(c, &one, cx)?.0 .0);
+        made.push(name.to_string());
+    }
+    Ok((made.iter().map(|n| format!("member type {n} added from the section catalogue")).collect(), items))
 }
 
 /// Grid lines from a count, spacing, angle, origin and labelling: one plan item that creates

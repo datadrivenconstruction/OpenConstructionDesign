@@ -49,6 +49,7 @@ pub mod measure_tool;
 pub mod version_tools;
 pub mod elem_tools;
 pub mod elem_create;
+mod member_fit;
 mod field_check;
 pub mod reference;
 pub mod checkpoints;

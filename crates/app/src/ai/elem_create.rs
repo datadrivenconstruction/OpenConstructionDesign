@@ -77,7 +77,7 @@ pub fn fields(word: &str) -> Option<J> {
         "iso_footing" => &["at [x,y]", "column ref (at is then the offset from it; without at and top_offset the top is at the column base, as the footing tool)", "size [width, length, height] (1.2, 1.2, 0.5)", "top_offset (0)"],
         "strip_footing" => &["a [x,y]", "b [x,y]", "or wall ref alone (along its mid-thickness, top at its base, as the strip tool)", "width (0.6)", "depth (0.4)", "top_offset (0)"],
         "raft" => &["ring [[x,y],...]", "thickness (0.4)", "edge_width, edge_depth: edge beam (0, 0)", "top_offset (0)"],
-        "brace" => &["a [x,y,z]", "b [x,y,z]", "type member type name"],
+        "brace" => &["a [x,y,z]", "b [x,y,z]", "type member type name", "pattern single|x|chevron|v: a and b are opposite corners of the braced panel; x both diagonals, chevron from the foot corners to the middle of the head, v from the head corners to the middle of the foot", "ends within 0.3 m of a column, member or wall top land on it"],
         "truss" => &["a [x,y,z]", "b [x,y,z]", "type chord member type name", "web_type", "height (1.5)", "panels (6)", "web pratt|howe|warren", "chord flat|pitched"],
         "beam_system" => &["ring [[x,y],...]", "holes", "type member type name (as the tool)", "z (wall height)", "spacing (1.2)", "layout max_equal|fixed_start|fixed_center|fixed_count (max_equal)", "count (fixed_count)"],
         "zone" => &["name (empty: numbered as the zone tool does)", "rooms [room refs]"],
@@ -167,9 +167,35 @@ pub fn create(c: &mut Core, a: &J, table: &'static str, cx: &CallCx<'_>) -> Resu
         if table == "beam_system" && o.get("z").is_none_or(J::is_null) {
             o.insert("z".into(), json!(c.ed.height));
         }
-        items.push(o);
+        match (table, o.remove("pattern")) {
+            ("brace", Some(J::String(p))) => items.extend(panel(c, &o, &p)?),
+            ("brace", Some(J::Null) | None) => items.push(o),
+            ("brace", Some(_)) => return Err("pattern is one word: single, x, chevron or v".into()),
+            (_, Some(p)) => {
+                o.insert("pattern".into(), p);
+                items.push(o);
+            }
+            (_, None) => items.push(o),
+        }
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemCreate { table, items }))
+}
+
+/// The braces of one panel whose opposite corners are the item's `a` and `b`.
+fn panel(c: &Core, o: &Map<String, J>, pattern: &str) -> Result<Vec<Map<String, J>>, String> {
+    let j = J::Object(o.clone());
+    let (a, b) = (p3(&j["a"], "a")?, p3(&j["b"], "b")?);
+    let level = j["level"].as_i64().unwrap_or(c.view.level);
+    let pairs = super::member_fit::panel(&c.ed.model, level, a, b, pattern)?;
+    Ok(pairs
+        .into_iter()
+        .map(|(a, b)| {
+            let mut one = o.clone();
+            one.insert("a".into(), json!([a.0, a.1, a.2]));
+            one.insert("b".into(), json!([b.0, b.1, b.2]));
+            one
+        })
+        .collect())
 }
 
 /// The items with every element reference replaced by the row id it names.
@@ -665,13 +691,13 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             })
         }
         "brace" => {
-            let (a, b) = (at3("a")?, at3("b")?);
+            let (a, b) = super::member_fit::fit_ends(m, level, at3("a")?, at3("b")?, super::member_fit::Hold::Brace);
             let member_type = member(m, o, "type", STEEL)?;
             let tool = crate::tools::structx::brace_spec(m, level, a, b, crate::tools::structx::BRACE_SNAP);
             m.add_brace(&BraceSpec { member_type, ..tool })
         }
         "truss" => {
-            let (a, b) = (at3("a")?, at3("b")?);
+            let (a, b) = super::member_fit::fit_ends(m, level, at3("a")?, at3("b")?, super::member_fit::Hold::Truss);
             let word = |k: &str, d: &str, ok: &[&str]| {
                 let w = o[k].as_str().unwrap_or(d).to_string();
                 if ok.contains(&w.as_str()) { Ok(w) } else { Err(bad(format!("{k} is one of {}", ok.join(", ")))) }
