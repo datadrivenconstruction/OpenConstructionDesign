@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Paghihintay sa local model",
  "ai_limits.http_read_timeout_local_desc": "Taasan ito kung kailangan ng local model ng mas maraming oras para sumagot. Ang natigil ay nagpapanatiling abala sa chat nang ganito katagal.",
  "ai_limits.mcp_read_timeout": "Paghihintay sa tool server",
- "ai_limits.mcp_read_timeout_desc": "Taasan ito kung mabagal sumagot ang tool server. Ang natigil ay nagpapanatiling abala sa chat nang ganito katagal."
+ "ai_limits.mcp_read_timeout_desc": "Taasan ito kung mabagal sumagot ang tool server. Ang natigil ay nagpapanatiling abala sa chat nang ganito katagal.",
+ "ai_limits.self_check_rounds": "Pagsusuri sa larawan ng mga bagong pamilya bawat sagot",
+ "ai_limits.self_check_rounds_desc": "Taasan ito para mas maraming beses tingnan ng AI ang mga larawan ng mga pamilyang ginawa nito at itama ang mga hindi tugma. Bawat ikot ay isa pang hakbang ng modelo, kaya mas mahal at mas matagal. 0 ang magpapatay nito.",
+ "ai_limits.self_check_build_rounds": "Pagsusuri sa larawan ng gusali bawat sagot",
+ "ai_limits.self_check_build_rounds_desc": "Taasan ito para tingnan ng AI ang mga larawan ng gusali pagkatapos ng mga pagbabago nito at itama ang mga hindi tugma. Bawat ikot ay gumuguhit ng modelo at isa pang hakbang, kaya mas mahal at mas matagal. 0 ang magpapatay nito."
 }

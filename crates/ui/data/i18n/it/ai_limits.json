@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Attesa del modello locale",
  "ai_limits.http_read_timeout_local_desc": "Aumenta se un modello locale ha bisogno di più tempo per rispondere. Uno bloccato tiene occupata la chat per tutto questo tempo.",
  "ai_limits.mcp_read_timeout": "Attesa del server degli strumenti",
- "ai_limits.mcp_read_timeout_desc": "Aumenta se un server di strumenti risponde lentamente. Uno bloccato tiene occupata la chat per tutto questo tempo."
+ "ai_limits.mcp_read_timeout_desc": "Aumenta se un server di strumenti risponde lentamente. Uno bloccato tiene occupata la chat per tutto questo tempo.",
+ "ai_limits.self_check_rounds": "Controlli con immagini delle nuove famiglie per risposta",
+ "ai_limits.self_check_rounds_desc": "Aumentalo perché l'IA guardi più volte le immagini delle famiglie create e corregga le differenze. Ogni giro è un passo del modello in più, quindi costa di più e dura di più. 0 lo disattiva.",
+ "ai_limits.self_check_build_rounds": "Controlli con immagini dell'edificio per risposta",
+ "ai_limits.self_check_build_rounds_desc": "Aumentalo perché l'IA guardi le immagini dell'edificio dopo le sue modifiche e corregga le differenze. Ogni giro disegna il modello ed è un passo in più, quindi costa di più e dura di più. 0 lo disattiva."
 }

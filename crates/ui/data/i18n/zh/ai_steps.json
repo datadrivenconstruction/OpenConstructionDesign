@@ -42,5 +42,7 @@
  "ai.step.other": "其他更改",
  "ai.step.jump": "步骤",
  "ai.step.jump.tip": "转到步骤开头",
- "ai.step.why.unknown_tool": "助手调用了不存在的工具"
+ "ai.step.why.unknown_tool": "助手调用了不存在的工具",
+ "ai.step.why.check_too_big": "已跳过图片检查：模型为 {n} MB，上限为 {max} MB",
+ "ai.step.why.check_no_view": "已跳过图片检查：无法绘制建筑"
 }

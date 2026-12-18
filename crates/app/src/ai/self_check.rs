@@ -3,13 +3,15 @@
 //! Pictures of the visual self-check (`ddc_ai::self_check`): after a turn that changed the model, a
 //! 3D overview and the plan of each changed level; after `define_family`, one contact image of
 //! every type at coarse, medium and fine detail. Small on purpose: they go to the model with the
-//! request. Rendered offscreen on the scratch copy; the status bar shows the step with Cancel.
+//! request. The building's pictures share one private copy of the draft; a model over
+//! `MODEL_MAX_MIB` is not drawn and the step says so. The status bar shows the step with Cancel.
 
 use super::render_off;
 use super::render_req::{Render3d, Target};
 use super::session::{encode_png, Core};
 use crate::jobs::Progress;
-use ddc_ai::{CancelToken, CheckView, ImageData};
+use ddc_ai::self_check::FAMILY_TOOL;
+use ddc_ai::{CancelToken, CheckView, CheckViews, ImageData};
 use ddc_geom::component::{define, thumb, Family, FamilyType, Lod};
 use serde_json::Value as J;
 use std::collections::BTreeSet;
@@ -32,61 +34,111 @@ const CELL_FAILED: [u8; 3] = [250, 212, 212];
 const GRID: [u8; 3] = [160, 160, 160];
 const BODY: [u8; 3] = [176, 160, 140];
 
-/// The views of this turn's changes; empty when cancelled or nothing could be drawn.
-pub fn views(c: &mut Core, changed: &[(String, J)], cancel: &CancelToken) -> Vec<CheckView> {
+/// A model file bigger than this is not copied and rendered for the check.
+const MODEL_MAX_MIB: u64 = ddc_ai::limits::SELF_CHECK_MODEL.n();
+const TOO_BIG: &str = "model too big for the picture check: ";
+const NO_VIEW: &str = "no picture of the building: ";
+
+/// The views of this turn's changes, or why there are none; nothing at all when cancelled.
+pub fn views(c: &mut Core, changed: &[(String, J)], cancel: &CancelToken) -> CheckViews {
+    views_within(c, changed, cancel, MODEL_MAX_MIB << 20)
+}
+
+fn views_within(c: &mut Core, changed: &[(String, J)], cancel: &CancelToken, max_bytes: u64) -> CheckViews {
     let ctl = super::tool_progress::begin(&c.tools_now, ddc_ai::self_check::TOOL);
-    let tok = ctl.token();
-    let out = ddc_geom::cancel::scope(&tok, || collect(c, changed, &ctl, cancel));
+    // Stop sets the turn's flag, Cancel on the card sets both: the copy and the kernel watch it
+    let tok = ddc_geom::cancel::Token::from_flag(cancel.flag());
+    let out = ddc_geom::cancel::scope(&tok, || collect(c, changed, &ctl, cancel, max_bytes));
     super::tool_progress::end(&c.tools_now);
-    if tok.is_cancelled() || cancel.is_cancelled() {
-        return vec![];
+    if ctl.is_cancelled() || cancel.is_cancelled() {
+        return CheckViews::default();
     }
     out
 }
 
-fn collect(c: &mut Core, changed: &[(String, J)], ctl: &Progress, cancel: &CancelToken) -> Vec<CheckView> {
+/// Bytes of the model's file or memory; 0 when unknown.
+fn model_bytes(m: &ddc_model::Model) -> u64 {
+    let get = |q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap_or(0).max(0) as u64;
+    get("PRAGMA page_count").saturating_mul(get("PRAGMA page_size"))
+}
+
+/// The reason line of a skipped check in the interface language; `None` for any other failure.
+pub fn skip_text(cat: &ddc_ui::Catalog, err: &str) -> Option<String> {
+    if let Some(rest) = err.strip_prefix(TOO_BIG) {
+        let mut n = rest.split(|x: char| !x.is_ascii_digit()).filter(|x| !x.is_empty());
+        let (size, max) = (n.next()?, n.next()?);
+        return Some(cat.tf("ai.step.why.check_too_big", &[("n", size), ("max", max)]));
+    }
+    err.starts_with(NO_VIEW).then(|| cat.t("ai.step.why.check_no_view"))
+}
+
+fn collect(c: &mut Core, changed: &[(String, J)], ctl: &Progress, cancel: &CancelToken, max_bytes: u64) -> CheckViews {
     let _s = ddc_model::perf::span("ai.self_check");
     let families = family_defs(changed);
-    let building = changed.iter().any(|(n, _)| n != "define_family");
-    let levels = if building { changed_levels(c) } else { vec![] };
+    let building = changed.iter().any(|(n, _)| n != FAMILY_TOOL);
+    let size = if building { model_bytes(&c.ed.model) } else { 0 };
+    let fits = size <= max_bytes;
+    let levels = if building && fits { changed_levels(c) } else { vec![] };
     let shown = levels.len().min(PLANS_SHOWN);
-    ctl.set_total((families.len() + usize::from(building) + shown) as u64);
+    // the copy of the model counts as one step
+    let steps = families.len() + if building && fits { 2 + shown } else { 0 };
+    ctl.set_total(steps as u64);
     let stop = || cancel.is_cancelled() || ctl.is_cancelled();
-    let mut out = vec![];
+    let mut out = CheckViews::default();
     for (name, def) in &families {
         if stop() {
-            return vec![];
+            return CheckViews::default();
         }
         if let Some(f) = family_of(c, name, def) {
             let (rgba, w, h, caption) = contact(&f);
             if let Ok(png) = encode_png(&rgba, w, h) {
-                out.push(CheckView { caption, image: image(png, w, h) });
+                out.views.push(CheckView { caption, image: image(png, w, h) });
             }
         }
         ctl.add(1);
     }
-    if !building {
+    if !building || stop() {
         return out;
     }
-    if stop() {
-        return vec![];
+    if !fits {
+        out.skipped = Some(format!("{TOO_BIG}{} MB, limit {} MB", size.div_ceil(1 << 20), max_bytes >> 20));
+        return out;
     }
-    let units = c.view.units;
+    let mut shots = match render_off::Shots::open(&c.ed, c.view.units) {
+        Ok(s) => s,
+        Err(e) => {
+            out.skipped = Some(format!("{NO_VIEW}{e}"));
+            return out;
+        }
+    };
+    ctl.add(1);
+    let mut failed = None;
+    let before = out.views.len();
     let r = Render3d { target: Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: VIEW_PX };
-    if let Ok(v) = render_off::view3d(&c.ed, units, &r) {
-        out.push(CheckView { caption: "3D overview of the whole model".into(), image: v.out.image });
+    match shots.view3d(&r) {
+        Ok(v) => out.views.push(CheckView { caption: "3D overview of the whole model".into(), image: v.out.image }),
+        Err(e) => failed = Some(e),
     }
     ctl.add(1);
     for (i, (id, name)) in levels.iter().take(PLANS_SHOWN).enumerate() {
         if stop() {
-            return vec![];
+            return CheckViews::default();
         }
-        if let Ok(p) = render_off::plan_fit(&c.ed, units, *id, VIEW_PX) {
-            let more = levels.len() - shown;
-            let tail = if i + 1 == shown && more > 0 { format!(" ({more} more changed levels not shown)") } else { String::new() };
-            out.push(CheckView { caption: format!("plan of level {}{tail}", super::fmt::text(name)), image: p.out.image });
+        match shots.plan_fit(*id, VIEW_PX) {
+            Ok(p) => {
+                let more = levels.len() - shown;
+                let tail = if i + 1 == shown && more > 0 { format!(" ({more} more changed levels not shown)") } else { String::new() };
+                let caption = format!("plan of level {}{tail}", super::fmt::text(name));
+                out.views.push(CheckView { caption, image: p.out.image });
+            }
+            Err(e) => {
+                failed.get_or_insert(e);
+            }
         }
         ctl.add(1);
+    }
+    if out.views.len() == before {
+        out.skipped = Some(format!("{NO_VIEW}{}", failed.unwrap_or_default()));
     }
     out
 }
@@ -100,7 +152,7 @@ fn family_defs(changed: &[(String, J)]) -> Vec<(String, J)> {
     let mut seen = BTreeSet::new();
     changed
         .iter()
-        .filter(|(n, _)| n == "define_family")
+        .filter(|(n, _)| n == FAMILY_TOOL)
         .filter_map(|(_, a)| Some((a["family"]["name"].as_str()?.to_string(), a["family"].clone())))
         .filter(|(n, _)| seen.insert(n.clone()))
         .take(FAMILIES_SHOWN)
@@ -291,7 +343,9 @@ mod tests {
         let o = run.call("define_family", &args);
         assert!(!o.is_error, "{}", o.text);
         let changed = vec![("define_family".to_string(), args)];
-        let v = views(run.core_mut(), &changed, &CancelToken::new());
+        let shot = views(run.core_mut(), &changed, &CancelToken::new());
+        assert_eq!(shot.skipped, None);
+        let v = shot.views;
         assert_eq!(v.len(), 1, "only the family image: nothing else changed");
         assert_eq!((v[0].image.width, v[0].image.height), (3 * CELL_PX, 2 * CELL_PX));
         assert!(v[0].caption.contains("Narrow (0.800") && v[0].caption.contains("Wide (2.000"), "{}", v[0].caption);
@@ -299,6 +353,114 @@ mod tests {
         // a stop before the pictures leaves none
         let stop = CancelToken::new();
         stop.cancel();
-        assert!(views(run.core_mut(), &changed, &stop).is_empty());
+        assert_eq!(views(run.core_mut(), &changed, &stop), CheckViews::default());
+    }
+
+    /// Five levels of wall grids, `k` by `k` rooms each.
+    fn grid(k: usize) -> crate::editor::Editor {
+        use ddc_model::WallSpec;
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let (first, wt) = (ed.level, ed.types[0].id);
+        let mut levels = vec![first];
+        for i in 1..5 {
+            levels.push(ed.model.add_level(&format!("Grid {i}"), 100.0 + 3.5 * i as f64).unwrap());
+        }
+        let mut walls = vec![];
+        for level in levels {
+            for i in 0..=k {
+                for j in 0..k {
+                    let (c, a, b) = (i as f64 * 6.0, j as f64 * 6.0, (j + 1) as f64 * 6.0);
+                    for (a, b) in [((a, c), (b, c)), ((c, a), (c, b))] {
+                        walls.push(WallSpec { a, b, level, base_offset: 0.0, height: 3.5, wall_type: wt, offset0: None });
+                    }
+                }
+            }
+        }
+        ed.model.add_walls(&walls).unwrap();
+        ed.reload().unwrap();
+        ed
+    }
+
+    fn building_change() -> Vec<(String, J)> {
+        vec![("create_elements".to_string(), J::Null)]
+    }
+
+    /// Writes past the test harness, which keeps the output of a passing test to itself.
+    fn say(line: &str) {
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "{line}");
+    }
+
+    #[test]
+    fn a_building_check_makes_one_copy_or_says_why_not() {
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&grid(3), "self_check_building");
+        let c = run.core_mut();
+        let (level, wt) = (c.ed.levels()[1].clone(), c.ed.types[0].id);
+        let wall = ddc_model::WallSpec {
+            a: (1.0, 1.0), b: (5.0, 1.0), level: level.0, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None,
+        };
+        c.ed.model.add_walls(&[wall]).unwrap();
+        assert_eq!(changed_levels(c), [(level.0, level.1.clone())], "only the level of the new wall");
+        let copies = render_off::copies_made();
+        let shot = views(c, &building_change(), &CancelToken::new());
+        let made = render_off::copies_made() - copies;
+        if render_off::gpu().is_ok() {
+            assert_eq!((shot.skipped.as_deref(), made), (None, 1));
+            assert!(shot.views[0].caption.starts_with("3D overview"), "{:?}", shot.views[0].caption);
+            assert_eq!(shot.views.len(), 2);
+            assert!(shot.views[1].caption.contains(&level.1), "{:?}", shot.views[1].caption);
+            assert!(shot.views.iter().all(|v| v.image.width.max(v.image.height) <= VIEW_PX + 1));
+        } else {
+            assert!(shot.views.is_empty() && made == 0);
+            let why = shot.skipped.expect("the step says why there is no picture");
+            assert!(skip_text(&ddc_ui::Catalog::new(ddc_ui::Lang::En), &why).is_some(), "{why}");
+        }
+        // over the size limit nothing is copied, and the person reads both numbers
+        let shot = views_within(c, &building_change(), &CancelToken::new(), 0);
+        let why = shot.skipped.expect("a big model is skipped with a reason");
+        assert!(shot.views.is_empty() && render_off::copies_made() - copies == made);
+        let mut step = crate::ai::ui::steps::Step::start(ddc_ai::self_check::TOOL, 0);
+        assert!(why.starts_with(TOO_BIG), "{why}");
+        step.finish(false, Some(&format!("{TOO_BIG}120 MB, limit 64 MB")), 1);
+        for lang in ddc_ui::Lang::ALL.iter().copied() {
+            let t = crate::ai::ui::steps::step_reason(&ddc_ui::Catalog::new(lang), &step);
+            assert!(t.contains("120") && t.contains("64") && !t.contains('{') && !t.contains("ai.step"), "{lang:?}: {t}");
+        }
+    }
+
+    /// The figures behind `SELF_CHECK_MODEL`: the copy and each picture of big wall grids.
+    #[test]
+    fn the_check_of_a_big_model_is_measured() {
+        let gpu = render_off::gpu().is_ok();
+        for k in [10, 30] {
+            let ed = grid(k);
+            let mb = model_bytes(&ed.model) as f64 / (1 << 20) as f64;
+            let walls = 5 * 2 * k * (k + 1);
+            let units = crate::units::Units::default();
+            let ms = |t: web_time::Instant| t.elapsed().as_millis();
+            let t = web_time::Instant::now();
+            let copy = render_off::copy_of(&ed, units).unwrap();
+            let copied = ms(t);
+            assert_eq!(copy.levels().len(), ed.levels().len());
+            drop(copy);
+            let mut line = format!("self-check cost: {walls} walls, {mb:.1} MiB, copy+open {copied} ms");
+            if gpu {
+                let t = web_time::Instant::now();
+                let mut s = render_off::Shots::open(&ed, units).unwrap();
+                line += &format!(", shared open {} ms", ms(t));
+                let r = Render3d { target: Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: VIEW_PX };
+                let t = web_time::Instant::now();
+                s.view3d(&r).unwrap();
+                line += &format!(", 3D {} ms", ms(t));
+                for l in ed.levels().into_iter().filter(|l| l.0 == ed.level || l.1.starts_with("Grid")).take(PLANS_SHOWN) {
+                    let t = web_time::Instant::now();
+                    s.plan_fit(l.0, VIEW_PX).unwrap();
+                    line += &format!(", plan {} ms", ms(t));
+                }
+            } else {
+                line += ", no graphics adapter: pictures not measured";
+            }
+            say(&line);
+        }
     }
 }

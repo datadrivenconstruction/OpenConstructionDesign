@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "로컬 모델 대기",
  "ai_limits.http_read_timeout_local_desc": "로컬 모델이 응답에 시간이 더 필요하면 높이세요. 멈춘 모델은 이 시간만큼 채팅을 점유합니다.",
  "ai_limits.mcp_read_timeout": "도구 서버 대기",
- "ai_limits.mcp_read_timeout_desc": "도구 서버 응답이 느리면 높이세요. 멈춘 서버는 이 시간만큼 채팅을 점유합니다."
+ "ai_limits.mcp_read_timeout_desc": "도구 서버 응답이 느리면 높이세요. 멈춘 서버는 이 시간만큼 채팅을 점유합니다.",
+ "ai_limits.self_check_rounds": "답변당 새 패밀리 이미지 검사 횟수",
+ "ai_limits.self_check_rounds_desc": "값을 높이면 AI가 만든 패밀리의 이미지를 더 여러 번 보고 어긋난 점을 고칩니다. 매 회차마다 모델 단계가 하나 늘어나 비용과 시간이 더 듭니다. 0이면 꺼집니다.",
+ "ai_limits.self_check_build_rounds": "답변당 건물 이미지 검사 횟수",
+ "ai_limits.self_check_build_rounds_desc": "값을 높이면 AI가 변경 후 건물 이미지를 보고 어긋난 점을 고칩니다. 매 회차마다 모델을 그리고 단계가 하나 늘어나 비용과 시간이 더 듭니다. 0이면 꺼집니다."
 }

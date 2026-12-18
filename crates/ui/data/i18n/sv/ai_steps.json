@@ -42,5 +42,7 @@
  "ai.step.other": "Övriga ändringar",
  "ai.step.jump": "Steg",
  "ai.step.jump.tip": "Gå till stegets början",
- "ai.step.why.unknown_tool": "AI:n anropade ett verktyg som inte finns"
+ "ai.step.why.unknown_tool": "AI:n anropade ett verktyg som inte finns",
+ "ai.step.why.check_too_big": "Bildkontrollen hoppades över: modellen är {n} MB, gränsen är {max} MB",
+ "ai.step.why.check_no_view": "Bildkontrollen hoppades över: byggnaden kunde inte ritas"
 }

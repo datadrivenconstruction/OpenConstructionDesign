@@ -42,5 +42,7 @@
  "ai.step.other": "Andre endringer",
  "ai.step.jump": "Trinn",
  "ai.step.jump.tip": "Gå til starten av trinnet",
- "ai.step.why.unknown_tool": "AI-en kalte et verktøy som ikke finnes"
+ "ai.step.why.unknown_tool": "AI-en kalte et verktøy som ikke finnes",
+ "ai.step.why.check_too_big": "Bildekontrollen ble hoppet over: modellen er {n} MB, grensen er {max} MB",
+ "ai.step.why.check_no_view": "Bildekontrollen ble hoppet over: bygningen kunne ikke tegnes"
 }

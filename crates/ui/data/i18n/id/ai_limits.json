@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Waktu tunggu model lokal",
  "ai_limits.http_read_timeout_local_desc": "Naikkan jika model lokal butuh waktu lebih lama untuk menjawab. Model yang macet membuat chat sibuk selama itu.",
  "ai_limits.mcp_read_timeout": "Waktu tunggu server alat",
- "ai_limits.mcp_read_timeout_desc": "Naikkan jika server alat lambat menjawab. Server yang macet membuat chat sibuk selama itu."
+ "ai_limits.mcp_read_timeout_desc": "Naikkan jika server alat lambat menjawab. Server yang macet membuat chat sibuk selama itu.",
+ "ai_limits.self_check_rounds": "Pemeriksaan gambar famili baru per jawaban",
+ "ai_limits.self_check_rounds_desc": "Naikkan agar AI lebih sering melihat gambar famili yang dibuatnya dan memperbaiki ketidaksesuaian. Setiap putaran adalah satu langkah model lagi, jadi biayanya lebih besar dan lebih lama. 0 mematikannya.",
+ "ai_limits.self_check_build_rounds": "Pemeriksaan gambar bangunan per jawaban",
+ "ai_limits.self_check_build_rounds_desc": "Naikkan agar AI melihat gambar bangunan setelah perubahannya dan memperbaiki ketidaksesuaian. Setiap putaran menggambar model dan menambah satu langkah, jadi biayanya lebih besar dan lebih lama. 0 mematikannya."
 }

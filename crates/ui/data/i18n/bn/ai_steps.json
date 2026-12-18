@@ -42,5 +42,7 @@
  "ai.step.other": "অন্যান্য পরিবর্তন",
  "ai.step.jump": "ধাপ",
  "ai.step.jump.tip": "ধাপের শুরুতে যান",
- "ai.step.why.unknown_tool": "এআই এমন একটি টুল কল করেছে যা নেই"
+ "ai.step.why.unknown_tool": "এআই এমন একটি টুল কল করেছে যা নেই",
+ "ai.step.why.check_too_big": "ছবি পরীক্ষা বাদ দেওয়া হয়েছে: মডেলটি {n} MB, সীমা {max} MB",
+ "ai.step.why.check_no_view": "ছবি পরীক্ষা বাদ দেওয়া হয়েছে: ভবনটি আঁকা যায়নি"
 }

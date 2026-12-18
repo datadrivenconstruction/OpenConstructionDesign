@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Ventetid på lokal model",
  "ai_limits.http_read_timeout_local_desc": "Hæv den, hvis en lokal model skal bruge mere tid på at svare. En hængende holder chatten optaget så længe.",
  "ai_limits.mcp_read_timeout": "Ventetid på værktøjsserver",
- "ai_limits.mcp_read_timeout_desc": "Hæv den, hvis en værktøjsserver svarer langsomt. En hængende holder chatten optaget så længe."
+ "ai_limits.mcp_read_timeout_desc": "Hæv den, hvis en værktøjsserver svarer langsomt. En hængende holder chatten optaget så længe.",
+ "ai_limits.self_check_rounds": "Billedtjek af nye familier pr. svar",
+ "ai_limits.self_check_rounds_desc": "Hæv den, så AI'en ser på billeder af de familier, den har lavet, og retter afvigelser flere gange. Hver runde er endnu et modeltrin, så det koster mere og tager længere tid. 0 slår det fra.",
+ "ai_limits.self_check_build_rounds": "Billedtjek af bygningen pr. svar",
+ "ai_limits.self_check_build_rounds_desc": "Hæv den, så AI'en ser på billeder af bygningen efter sine ændringer og retter afvigelser. Hver runde tegner modellen og er endnu et modeltrin, så det koster mere og tager længere tid. 0 slår det fra."
 }

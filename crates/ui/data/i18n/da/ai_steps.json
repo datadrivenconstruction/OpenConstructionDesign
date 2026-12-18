@@ -42,5 +42,7 @@
  "ai.step.other": "Andre ændringer",
  "ai.step.jump": "Trin",
  "ai.step.jump.tip": "Gå til trinnets start",
- "ai.step.why.unknown_tool": "AI'en kaldte et værktøj, der ikke findes"
+ "ai.step.why.unknown_tool": "AI'en kaldte et værktøj, der ikke findes",
+ "ai.step.why.check_too_big": "Billedtjek sprunget over: modellen er {n} MB, grænsen er {max} MB",
+ "ai.step.why.check_no_view": "Billedtjek sprunget over: bygningen kunne ikke tegnes"
 }

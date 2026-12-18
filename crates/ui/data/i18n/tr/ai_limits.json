@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Yerel model bekleme süresi",
  "ai_limits.http_read_timeout_local_desc": "Yerel bir modelin yanıt için daha fazla zamana ihtiyacı varsa artırın. Takılan sohbeti bu süre kadar meşgul tutar.",
  "ai_limits.mcp_read_timeout": "Araç sunucusu bekleme süresi",
- "ai_limits.mcp_read_timeout_desc": "Bir araç sunucusu yavaş yanıt veriyorsa artırın. Takılan sohbeti bu süre kadar meşgul tutar."
+ "ai_limits.mcp_read_timeout_desc": "Bir araç sunucusu yavaş yanıt veriyorsa artırın. Takılan sohbeti bu süre kadar meşgul tutar.",
+ "ai_limits.self_check_rounds": "Yanıt başına yeni aile görüntü denetimi",
+ "ai_limits.self_check_rounds_desc": "Yapay zekânın oluşturduğu ailelerin görüntülerine daha çok kez bakıp uyuşmazlıkları düzeltmesi için artırın. Her tur bir model adımı daha demektir, bu yüzden daha pahalıdır ve daha uzun sürer. 0 kapatır.",
+ "ai_limits.self_check_build_rounds": "Yanıt başına bina görüntü denetimi",
+ "ai_limits.self_check_build_rounds_desc": "Yapay zekânın değişikliklerinden sonra bina görüntülerine bakıp uyuşmazlıkları düzeltmesi için artırın. Her tur modeli çizer ve bir adım daha ekler, bu yüzden daha pahalıdır ve daha uzun sürer. 0 kapatır."
 }

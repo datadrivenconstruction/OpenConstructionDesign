@@ -46,5 +46,7 @@
  "ai.step.other": "تغييرات أخرى",
  "ai.step.jump": "الخطوات",
  "ai.step.jump.tip": "الانتقال إلى بداية الخطوة",
- "ai.step.why.unknown_tool": "استدعى الذكاء الاصطناعي أداة غير موجودة"
+ "ai.step.why.unknown_tool": "استدعى الذكاء الاصطناعي أداة غير موجودة",
+ "ai.step.why.check_too_big": "تم تخطي فحص الصور: حجم النموذج {n} ميغابايت والحد {max} ميغابايت",
+ "ai.step.why.check_no_view": "تم تخطي فحص الصور: تعذّر رسم المبنى"
 }

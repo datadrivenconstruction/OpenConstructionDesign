@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Paikallisen mallin odotusaika",
  "ai_limits.http_read_timeout_local_desc": "Nosta tätä, jos paikallinen malli tarvitsee enemmän aikaa vastaamiseen. Jumittunut pitää chatin varattuna näin kauan.",
  "ai_limits.mcp_read_timeout": "Työkalupalvelimen odotusaika",
- "ai_limits.mcp_read_timeout_desc": "Nosta tätä, jos työkalupalvelin vastaa hitaasti. Jumittunut pitää chatin varattuna näin kauan."
+ "ai_limits.mcp_read_timeout_desc": "Nosta tätä, jos työkalupalvelin vastaa hitaasti. Jumittunut pitää chatin varattuna näin kauan.",
+ "ai_limits.self_check_rounds": "Uusien perheiden kuvatarkistuksia vastausta kohti",
+ "ai_limits.self_check_rounds_desc": "Nosta, jotta tekoäly katsoo luomiensa perheiden kuvia ja korjaa poikkeamat useammin. Jokainen kierros on yksi mallin askel lisää, joten se maksaa enemmän ja kestää pidempään. 0 poistaa sen käytöstä.",
+ "ai_limits.self_check_build_rounds": "Rakennuksen kuvatarkistuksia vastausta kohti",
+ "ai_limits.self_check_build_rounds_desc": "Nosta, jotta tekoäly katsoo rakennuksen kuvia muutostensa jälkeen ja korjaa poikkeamat. Jokainen kierros piirtää mallin ja on yksi askel lisää, joten se maksaa enemmän ja kestää pidempään. 0 poistaa sen käytöstä."
 }

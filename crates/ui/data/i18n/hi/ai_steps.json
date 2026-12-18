@@ -42,5 +42,7 @@
  "ai.step.other": "अन्य बदलाव",
  "ai.step.jump": "चरण",
  "ai.step.jump.tip": "चरण की शुरुआत पर जाएँ",
- "ai.step.why.unknown_tool": "एआई ने ऐसा टूल कॉल किया जो मौजूद नहीं है"
+ "ai.step.why.unknown_tool": "एआई ने ऐसा टूल कॉल किया जो मौजूद नहीं है",
+ "ai.step.why.check_too_big": "चित्र जाँच छोड़ी गई: मॉडल {n} MB का है, सीमा {max} MB है",
+ "ai.step.why.check_no_view": "चित्र जाँच छोड़ी गई: भवन का चित्र नहीं बन सका"
 }

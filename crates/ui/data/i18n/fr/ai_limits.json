@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Attente du modèle local",
  "ai_limits.http_read_timeout_local_desc": "Augmentez si un modèle local a besoin de plus de temps pour répondre. Un modèle bloqué garde le chat occupé aussi longtemps.",
  "ai_limits.mcp_read_timeout": "Attente du serveur d'outils",
- "ai_limits.mcp_read_timeout_desc": "Augmentez si un serveur d'outils répond lentement. Un serveur bloqué garde le chat occupé aussi longtemps."
+ "ai_limits.mcp_read_timeout_desc": "Augmentez si un serveur d'outils répond lentement. Un serveur bloqué garde le chat occupé aussi longtemps.",
+ "ai_limits.self_check_rounds": "Contrôles en images des nouvelles familles par réponse",
+ "ai_limits.self_check_rounds_desc": "Augmentez-le pour que l'IA regarde plus souvent des images des familles qu'elle a créées et corrige les écarts. Chaque tour est une étape de modèle en plus, donc plus cher et plus long. 0 le désactive.",
+ "ai_limits.self_check_build_rounds": "Contrôles en images du bâtiment par réponse",
+ "ai_limits.self_check_build_rounds_desc": "Augmentez-le pour que l'IA regarde des images du bâtiment après ses modifications et corrige les écarts. Chaque tour dessine le modèle et ajoute une étape, donc plus cher et plus long. 0 le désactive."
 }
