@@ -1173,9 +1173,9 @@ fn element_points(p: &ViewPrim, f: &mut dyn FnMut((f64, f64))) {
 }
 
 /// An element of the building at a plan's own level: not of the site, nor seen beyond the
-/// plan's depth on a level below.
+/// plan's depth on a level below. A level of nothing but a slab or a roof needs no plan.
 fn shows_building(p: &ViewPrim, site: &Site) -> bool {
-    draws_element(p) && !is_site(p, site) && !matches!(p, ViewPrim::Edge { class: LineClass::Beyond, .. })
+    draws_element(p) && !is_site(p, site) && !matches!(p, ViewPrim::Edge { class: LineClass::Beyond, .. } | ViewPrim::Edge { table: "slab" | "roof", .. })
 }
 
 /// A primitive of a model element, not an axis, level line, dimension or note.

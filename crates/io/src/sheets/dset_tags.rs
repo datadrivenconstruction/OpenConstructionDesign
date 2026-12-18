@@ -20,6 +20,8 @@ const CLEAR: f64 = 0.4;
 /// Rings of places tried about a host, and places on a ring.
 const RINGS: usize = 10;
 const PER_RING: usize = 24;
+/// How many times farther a tag looks that found no clear place within the rings.
+const FAR: usize = 3;
 /// A closed line this small (mm) is a bubble, a head or an arrow, not drawing geometry.
 const SMALL: f64 = 30.0;
 
@@ -76,17 +78,17 @@ struct Seek {
 }
 
 impl Seek {
-    /// The nearest place about the host that `ok` takes, on rings `fine` times closer; a room's
-    /// tag `inside` its room has no wall between the room point and its head.
+    /// The nearest place about the host that `ok` takes, on rings `fine` times closer and `reach`
+    /// times as far; a room's tag `inside` its room has no wall between the room point and its head.
     fn nearest(
         &self,
         sh: &Sheet,
-        fine: usize,
+        (fine, reach): (usize, usize),
         inside: bool,
         ok: impl Fn([f64; 2]) -> bool,
     ) -> Option<[f64; 2]> {
         let n = PER_RING * fine;
-        for r in 1..=RINGS * fine {
+        for r in 1..=RINGS * fine * reach {
             for j in 0..n {
                 let k = if self.from.is_some() {
                     ((j + 1) / 2) as f64 * if j % 2 == 1 { 1.0 } else { -1.0 }
@@ -116,23 +118,28 @@ impl Seek {
     ) -> Option<[f64; 2]> {
         let free = |c: [f64; 2]| sh.free(at_c(c), placed);
         let clear = |c: [f64; 2]| sh.clear(at_c(c), placed);
-        if let Some(c) = self.nearest(sh, 1, self.room, free) {
+        if let Some(c) = self.nearest(sh, (1, 1), self.room, free) {
             return Some(c);
         }
-        if clear(head) {
+        // a room's tag that stands outside its room looks for a place in the room first
+        let out = self.room && sh.walls.iter().any(|w| seg_cross(*w, (self.at, head)));
+        if clear(head) && !out {
             return None;
         }
-        self.nearest(sh, 3, self.room, clear)
+        self.nearest(sh, (3, 1), self.room, clear)
+            .or_else(|| clear(head).then_some(head))
             .or_else(|| {
                 self.room
-                    .then(|| self.nearest(sh, 1, false, free))
+                    .then(|| self.nearest(sh, (1, 1), false, free))
                     .flatten()
             })
             .or_else(|| {
                 self.room
-                    .then(|| self.nearest(sh, 3, false, clear))
+                    .then(|| self.nearest(sh, (3, 1), false, clear))
                     .flatten()
             })
+            // a crowded plan: a longer leader reads better than a text on a text
+            .or_else(|| self.nearest(sh, (2, FAR), false, clear))
     }
 }
 
