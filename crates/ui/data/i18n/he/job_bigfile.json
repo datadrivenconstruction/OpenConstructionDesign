@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "דולגו {n} הכנסות בלוקים מעגליים",
  "job.dxf.renamed": "{n} בלוקים שונו שם (אותו שם, תוכן אחר)",
  "job.dxf.reused": "{n} בלוקים נעשה בהם שימוש חוזר",
+ "job.dxf.paper": "{n} אובייקטים בפריסות נייר לא יובאו",
+ "job.dxf.array_limit": "{n} עותקים של מערכי בלוקים לא יובאו: רבים מדי בשרטוט אחד",
  "job.dxf.dropped": "לא יובאו: {list}",
  "job.dxf.kind.spline": "ספליינים",
  "job.dxf.kind.ellipse": "אליפסות",

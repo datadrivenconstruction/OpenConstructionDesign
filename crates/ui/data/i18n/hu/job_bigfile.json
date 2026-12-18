@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "{n} körkörös blokkbeszúrás kihagyva",
  "job.dxf.renamed": "{n} blokk átnevezve (azonos név, más tartalom)",
  "job.dxf.reused": "{n} blokk újrahasználva",
+ "job.dxf.paper": "{n} objektum a papírelrendezésekről nem lett importálva",
+ "job.dxf.array_limit": "{n} blokktömb-másolat nem lett importálva: túl sok egy rajzban",
  "job.dxf.dropped": "nem importálva: {list}",
  "job.dxf.kind.spline": "spline-ok",
  "job.dxf.kind.ellipse": "ellipszisek",

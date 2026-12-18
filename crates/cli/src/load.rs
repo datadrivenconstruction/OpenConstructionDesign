@@ -89,9 +89,18 @@ fn load_ifc(path: &Path) -> Result<Loaded, String> {
     Ok(Loaded {
         model,
         kind: "ifc",
-        warnings: rep.warnings,
+        warnings: ifc_notes(&rep),
         _work: None,
     })
+}
+
+/// Warnings of the reader, then one line per class that did not come in as its own element kind:
+/// how many, as what, and why.
+fn ifc_notes(rep: &ddc_io::ifc::ImportReport) -> Vec<String> {
+    let mut v = rep.warnings.clone();
+    v.extend(rep.not_native().into_iter().map(|(class, n, why)| format!("{n} {class}: {why}")));
+    v.extend(rep.approximated.iter().map(|(what, n)| format!("{n} {what}: approximated")));
+    v
 }
 
 fn load_mesh(path: &Path) -> Result<Loaded, String> {
@@ -122,4 +131,23 @@ fn load_rvt(path: &Path) -> Result<Loaded, String> {
         warnings: vec![],
         _work: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ifc_losses_are_listed_by_class_with_the_reason() {
+        let mut r = ddc_io::ifc::ImportReport::default();
+        r.warnings.push("first".into());
+        r.as_mesh.insert("IfcWall: no axis".into(), 2);
+        r.skipped.insert("IfcAnnotation".into(), 3);
+        r.approximated.insert("IfcBooleanResult".into(), 1);
+        let v = ifc_notes(&r);
+        assert_eq!((v.len(), v[0].as_str()), (4, "first"), "{v:?}");
+        assert!(v.contains(&"2 IfcWall: mesh: no axis".to_string()), "{v:?}");
+        assert!(v.contains(&"3 IfcAnnotation: skipped".to_string()), "{v:?}");
+        assert!(v.contains(&"1 IfcBooleanResult: approximated".to_string()), "{v:?}");
+    }
 }
