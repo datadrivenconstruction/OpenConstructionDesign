@@ -678,7 +678,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
         big.comp_src = comp_src(&ed.model, plants).map(Arc::new);
         tm.comp_meshes_built = true;
         if let Some(s) = big.comp_src.as_ref().filter(|s| !s.simplified.is_empty()) {
-            ed.status = Some(t("mep3d.simplified").replace("{n}", &s.simplified.join(", ")));
+            ed.status = Some(crate::tr("mep3d.simplified", &[("n", &s.simplified.join(", "))]));
         }
     }
     if fresh || !src_ok {
