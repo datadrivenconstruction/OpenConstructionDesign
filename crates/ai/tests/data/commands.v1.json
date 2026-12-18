@@ -18560,7 +18560,7 @@
                   "type": "integer"
                 },
                 "wall_side": {
-                  "description": "Boundary side that hosts it: the edge facing that way (+y north); the longest of equals",
+                  "description": "Boundary side that hosts it: the edge facing that way by true north; the longest of equals",
                   "enum": [
                     "north",
                     "south",
@@ -18664,7 +18664,7 @@
                   "type": "integer"
                 },
                 "wall_side": {
-                  "description": "Boundary side that hosts it: the edge facing that way (+y north); the longest of equals",
+                  "description": "Boundary side that hosts it: the edge facing that way by true north; the longest of equals",
                   "enum": [
                     "north",
                     "south",
@@ -23567,7 +23567,7 @@
             "type": "number"
           },
           "faces": {
-            "description": "Face tags, sides (north is +y) or points [x, y, z]",
+            "description": "Face tags, sides (true north) or points [x, y, z]",
             "items": {
               "oneOf": [
                 {
