@@ -332,17 +332,15 @@ fn a_wing_is_mirrored_about_its_axis_and_the_rest_is_untouched() {
     let door = s.ed.model.add_opening(wing[0], &OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }).unwrap();
     s.ed.reload().unwrap();
     let walls = snap(&s.ed, "wall");
+    // the opening's centre in plan: `along` is its start edge on the wall
     let x_of = |ed: &Editor, d: i64| -> f64 {
-        let (ax, bx, al, w): (f64, f64, f64, i64) = (
-            q(ed, &format!("SELECT w.ax FROM wall w JOIN opening o ON o.wall=w.id WHERE o.id={d}")),
-            q(ed, &format!("SELECT w.bx FROM wall w JOIN opening o ON o.wall=w.id WHERE o.id={d}")),
-            q(ed, &format!("SELECT along FROM opening WHERE id={d}")),
-            q(ed, &format!("SELECT wall FROM opening WHERE id={d}")),
-        );
-        let len: f64 = q(ed, &format!("SELECT abs(bx-ax)+abs(by-ay) FROM wall WHERE id={w}"));
-        ax + (bx - ax) * al / len
+        let wall: i64 = q(ed, &format!("SELECT wall FROM opening WHERE id={d}"));
+        let (ax, bx): (f64, f64) = (q(ed, &format!("SELECT ax FROM wall WHERE id={wall}")), q(ed, &format!("SELECT bx FROM wall WHERE id={wall}")));
+        let (al, wd): (f64, f64) = (q(ed, &format!("SELECT along FROM opening WHERE id={d}")), q(ed, &format!("SELECT width FROM opening WHERE id={d}")));
+        let len: f64 = q(ed, &format!("SELECT abs(bx-ax)+abs(by-ay) FROM wall WHERE id={wall}"));
+        ax + (bx - ax) * (al + wd / 2.0) / len
     };
-    assert!((x_of(&s.ed, door) - 16.0).abs() < 1e-9);
+    assert!((x_of(&s.ed, door) - 16.45).abs() < 1e-9);
     let r = ok(
         &mut s.ed,
         vec![("mirror_elements", json!({"title": "Flip wing", "target": {"filter": "walls type=Wing"}, "a": [20.0, 0.0], "b": [20.0, 1.0]}))],
@@ -356,7 +354,7 @@ fn a_wing_is_mirrored_about_its_axis_and_the_rest_is_untouched() {
         .flat_map(|w| [q::<f64>(&s.ed, &format!("SELECT ax FROM wall WHERE id={w}")), q::<f64>(&s.ed, &format!("SELECT bx FROM wall WHERE id={w}"))])
         .collect();
     assert!(xs.iter().all(|x| (20.0 - 1e-9..=26.0 + 1e-9).contains(x)), "{xs:?}");
-    assert!((x_of(&s.ed, door) - 24.0).abs() < 1e-6, "the door follows its wall: {}", x_of(&s.ed, door));
+    assert!((x_of(&s.ed, door) - 23.55).abs() < 1e-6, "the door follows its wall: {}", x_of(&s.ed, door));
 }
 
 #[test]
@@ -390,7 +388,11 @@ fn level_two_is_copied_onto_levels_three_to_six() {
 fn undo_that_is_one_press_of_undo_and_the_chat_says_so() {
     let mut s = site(3, 0);
     let before = dump_except(&s.ed.model, NOT_MODEL);
-    ok(&mut s.ed, vec![("update_elements", json!({"title": "Tall", "target": {"filter": "windows facade=south"}, "set": {"height": 1.8}}))]);
+    let edit = json!({"title": "Tall", "target": {"filter": "windows facade=south"}, "set": {"height": 1.8}});
+    let (mut done, res) = turn_of(&mut s.ed, vec![("update_elements", edit)]);
+    assert!(!res[0].1, "{}", res[0].0);
+    done.apply(&mut s.ed).unwrap();
+    assert!(done.wait_idle(&mut s.ed, WAIT));
     let after = dump_except(&s.ed.model, NOT_MODEL);
     let step = s.ed.model.op_top().unwrap();
     let (sess, res) = turn_of(&mut s.ed, vec![("history_recent", json!({})), ("undo_step", json!({"step": step}))]);
