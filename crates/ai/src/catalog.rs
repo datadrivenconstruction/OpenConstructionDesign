@@ -677,7 +677,7 @@ fn words_lang(what: &str) -> Schema {
 /// Connection type keys of the catalogue (steel, timber, concrete, mixed), plus `auto`.
 const STEEL_TYPES: [&str; 16] = [
     "auto",
-    "base_plate",
+    "foot_plate",
     "pinned",
     "rigid_end_plate",
     "beam_splice",
@@ -708,7 +708,7 @@ fn connect_members() -> Schema {
         (
             "members",
             opt(desc(
-                "column:ID / beam:ID, in this order per type: base_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
+                "column:ID / beam:ID, in this order per type: foot_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
                 arr(str_()),
             )),
         ),
@@ -3704,7 +3704,7 @@ mod tests {
     #[test]
     fn connect_members_type_is_optional_and_checked_when_given() {
         assert_eq!(validate(spec("connect_members"), &json!({ "title": "Nodes" })), Ok(()));
-        let t = json!({ "title": "Nodes", "type": "base_plate", "members": ["column:1"] });
+        let t = json!({ "title": "Nodes", "type": "foot_plate", "members": ["column:1"] });
         assert_eq!(validate(spec("connect_members"), &t), Ok(()));
         assert!(validate(spec("connect_members"), &json!({ "title": "x", "type": "weld_all" })).is_err());
     }

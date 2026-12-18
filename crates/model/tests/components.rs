@@ -523,7 +523,7 @@ fn a_tree_scene_carries_lighter_levels_and_part_materials() {
 #[test]
 fn library_has_plant_families() {
     let lib = library().unwrap();
-    for n in ["Pressure Vessel", "Heat Exchanger", "Centrifugal Pump", "Gate Valve"] {
+    for n in ["Pressure Vessel", "Heat Exchanger", "Centrifugal Pump", "Linear Valve"] {
         let f = lib.iter().find(|f| f.name == n).unwrap_or_else(|| panic!("{n}"));
         assert!(f.types.len() >= 3, "{n}");
         assert!(!f.solids.is_empty() && !f.symbols.is_empty(), "{n}");

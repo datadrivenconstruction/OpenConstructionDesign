@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Опорна плита колони",
+ "steel.type.foot_plate": "Опорна плита колони",
  "steel.type.pinned": "Шарнірне з'єднання балки",
  "steel.type.rigid_end_plate": "Жорстка торцева плита",
  "steel.type.beam_splice": "Стик балки",

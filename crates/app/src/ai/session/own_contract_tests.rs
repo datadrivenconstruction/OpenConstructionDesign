@@ -102,7 +102,7 @@ fn wrong_words_list_the_valid_ones() {
     mended(&mut r, "mep", json!([{"system": "CW", "dn": 25, "points": [[0, 0, 1], [3, 0, 1]]}]), "mep_system:1 CW");
     mended(&mut r, "mep", json!([{"system": "mep_system:1", "domain": "pipes", "dn": 25, "points": [[0, 5, 1], [3, 5, 1]]}]), "cable_tray");
     let (err, v) = call(&mut r, "steel_conn", json!([{"type": "weld", "members": ["column:1"]}]));
-    assert!(err && v["hint"].as_str().unwrap().contains("base_plate"), "{v}");
+    assert!(err && v["hint"].as_str().unwrap().contains("foot_plate"), "{v}");
     let (err, v) = call(&mut r, "windw", json!([{"along": 1}]));
     assert!(err && v["suggested_args"]["cat"] == "window", "{v}");
 }

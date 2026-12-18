@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "기둥 베이스 플레이트",
+ "steel.type.foot_plate": "기둥 베이스 플레이트",
  "steel.type.pinned": "핀 접합 보 접합부",
  "steel.type.rigid_end_plate": "강접 단부 플레이트",
  "steel.type.beam_splice": "보 이음",

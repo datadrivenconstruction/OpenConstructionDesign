@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Pillértalp-lemez",
+ "steel.type.foot_plate": "Pillértalp-lemez",
  "steel.type.pinned": "Csuklós gerendacsatlakozás",
  "steel.type.rigid_end_plate": "Merev véglemez",
  "steel.type.beam_splice": "Gerendaillesztés",

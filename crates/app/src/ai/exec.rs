@@ -1169,7 +1169,7 @@ mod tests {
         let next = next_wall(&ed);
         let node = ddc_model::SteelConnSpec {
             level: ed.level,
-            kind: ddc_geom::steel::ConnKind::BasePlate,
+            kind: ddc_geom::steel::ConnKind::FootPlate,
             members: vec![("column".into(), 999)],
             params: Default::default(),
         };
@@ -1187,7 +1187,7 @@ mod tests {
             ],
         );
         let e = format!("{:?}", apply(&mut ed, &p).unwrap_err());
-        assert!(e.contains("base_plate") && e.contains("column:999"), "{e}");
+        assert!(e.contains("foot_plate") && e.contains("column:999"), "{e}");
         assert_eq!(ed.model.op_top().unwrap(), top, "no undo step");
         let walls: i64 = ed
             .model

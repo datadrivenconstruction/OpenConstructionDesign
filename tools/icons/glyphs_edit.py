@@ -577,7 +577,7 @@ def ungroup(g):
 # ---------------------------------------------------------------- assemblies
 
 def asm_base(g):
-    """An assembly: a base plate carrying two parts of different height."""
+    """An assembly: a foot plate carrying two parts of different height."""
     return [("S", g.rect(2.75, 15.75, 21.25, 20.25)), ("S", g.rect(4.75, 4.75, 9.25, 15.75)),
             ("S", g.rect(14.75, 8.75, 19.25, 15.75))]
 

@@ -83,7 +83,7 @@ impl From<String> for ConnError {
 /// The ten connection types.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ConnKind {
-    BasePlate,
+    FootPlate,
     Pinned,
     RigidEndPlate,
     BeamSplice,
@@ -107,7 +107,7 @@ pub enum ConnKind {
 
 impl ConnKind {
     pub const ALL: [ConnKind; 15] = [
-        ConnKind::BasePlate,
+        ConnKind::FootPlate,
         ConnKind::Pinned,
         ConnKind::RigidEndPlate,
         ConnKind::BeamSplice,
@@ -126,7 +126,7 @@ impl ConnKind {
 
     pub fn key(self) -> &'static str {
         match self {
-            ConnKind::BasePlate => "base_plate",
+            ConnKind::FootPlate => "foot_plate",
             ConnKind::Pinned => "pinned",
             ConnKind::RigidEndPlate => "rigid_end_plate",
             ConnKind::BeamSplice => "beam_splice",
@@ -145,13 +145,17 @@ impl ConnKind {
     }
 
     pub fn parse(s: &str) -> Option<ConnKind> {
-        ConnKind::ALL.into_iter().find(|k| k.key() == s.trim())
+        let s = match s.trim() {
+            "base_plate" => "foot_plate",
+            s => s,
+        };
+        ConnKind::ALL.into_iter().find(|k| k.key() == s)
     }
 
     /// Members the type takes: (least, most).
     pub fn arity(self) -> (usize, usize) {
         match self {
-            ConnKind::BasePlate => (1, 1),
+            ConnKind::FootPlate => (1, 1),
             ConnKind::Pinned
             | ConnKind::RigidEndPlate
             | ConnKind::BeamSplice
@@ -172,7 +176,7 @@ impl ConnKind {
     /// The order members are given in, for messages and the tool schema.
     pub fn members_hint(self) -> &'static str {
         match self {
-            ConnKind::BasePlate => "column",
+            ConnKind::FootPlate => "column",
             ConnKind::Pinned | ConnKind::RigidEndPlate => "support (column or girder), beam",
             ConnKind::BeamSplice => "two collinear beams",
             ConnKind::ColumnSplice => "lower column, upper column",
@@ -435,7 +439,7 @@ pub fn build(kind: ConnKind, members: &[Member], p: &Params) -> Result<Conn, Con
         .collect::<Result<Vec<_>, _>>()?;
     let mut k = kit::Kit::new(kind, p)?;
     match kind {
-        ConnKind::BasePlate => base::base_plate(&mut k, &bars[0])?,
+        ConnKind::FootPlate => base::foot_plate(&mut k, &bars[0])?,
         ConnKind::Pinned => shear::pinned(&mut k, &bars[0], &bars[1])?,
         ConnKind::StairStringer => shear::stringer(&mut k, &bars[0], &bars[1])?,
         ConnKind::PurlinCleat => shear::purlin_cleat(&mut k, &bars[0], &bars[1])?,

@@ -3477,7 +3477,7 @@ connector Suction pipe cold_water at(-Length / 2, 0, Axis) dir(-1, 0, 0) size(Po
 connector Discharge pipe cold_water at(-Length / 4, 0, Axis + Casing / 2) dir(0, 0, 1) size(Port)
 ---
 ddcf 3
-family Gate Valve
+family Linear Valve
 version 1.0.0
 uid d67084a956420f99fd9e24b5b34f17a4
 kind generic
@@ -3491,7 +3491,7 @@ param Size length type 200mm
 param Port length type 100mm
 param Wheel length type 250mm
 param Finish material type "Steel White"
-param Description text type "Gate Valve, generic"
+param Description text type "Linear Valve, generic"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
 param Classification.DIN276 text type "410"
@@ -3691,7 +3691,7 @@ type "360x360" Width=360mm, Depth=360mm
 type "440x440" Width=440mm, Depth=440mm, Shoe=25mm
 type "11x11in" Width=11in, Depth=11in, Height=118in, Shoe=0.75in, Lap=1.25in
 extrude Body rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2) z(Shoe, Height) mat(Timber) show(3d, elev)
-extrude BasePlate rect(-Width / 2 - Lap, -Depth / 2 - Lap, Width / 2 + Lap, Depth / 2 + Lap) z(0mm, Shoe) mat(Steel) show(3d, elev)
+extrude FootPlate rect(-Width / 2 - Lap, -Depth / 2 - Lap, Width / 2 + Lap, Depth / 2 + Lap) z(0mm, Shoe) mat(Steel) show(3d, elev)
 symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol line(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(medium, fine)
 symbol line(-Width / 2, Depth / 2, Width / 2, -Depth / 2) show(medium, fine)
