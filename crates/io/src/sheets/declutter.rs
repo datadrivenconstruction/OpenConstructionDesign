@@ -237,7 +237,13 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
                 }
             }
             let mut on: Vec<usize> = vec![];
-            if lo[0].is_finite() && lo[1].is_finite() {
+            // a line that reaches far off the sheet covers more cells than there are texts
+            let over = |k: usize| (hi[k] - lo[k]) / CELL + 2.0;
+            if !(lo[0].is_finite() && lo[1].is_finite() && hi[0].is_finite() && hi[1].is_finite()) {
+                // nothing to break on a line without a place
+            } else if over(0) * over(1) > boxes.len().max(64) as f64 {
+                on.extend(0..boxes.len());
+            } else {
                 for i in cell(lo[0])..=cell(hi[0]) {
                     for j in cell(lo[1])..=cell(hi[1]) {
                         on.extend(cells.get(&(i, j)).into_iter().flatten());
@@ -393,6 +399,17 @@ mod tests {
         assert!((got[0][1][0] - (10.0 - HALO)).abs() < 1e-9 && (got[1][0][0] - (10.0 + w + HALO)).abs() < 1e-9, "{got:?}");
         // the outline of a cut wall is never broken
         assert_eq!(lines(&m, super::super::CUT), [vec![[0.0, 1.0], [40.0, 1.0]]]);
+    }
+
+    #[test]
+    fn a_line_to_a_stray_element_far_away_is_broken_at_once() {
+        // 1000 km at 1:100 on both axes; the line passes the text at (10, 1)
+        let far = 1e7;
+        let mut m = vec![line([10.0 - far, 1.0 - far], [10.0 + far, 1.0 + far], PROJ), text(10.0, 0.0, 0.0, "6000", DIMS), text(90.0, 0.0, 0.0, "6000", DIMS)];
+        break_lines(&mut m, 0, 0);
+        let got = lines(&m, PROJ);
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert!((got[0][0][0] - (10.0 - far)).abs() < 1e-6 && (got[1][1][0] - (10.0 + far)).abs() < 1e-6, "{got:?}");
     }
 
     #[test]
