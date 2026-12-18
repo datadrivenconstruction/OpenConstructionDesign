@@ -204,6 +204,107 @@ pub fn weld(polys: &[Vec<P>], keep: bool) -> Vec<Vec<P>> {
     rings
 }
 
+/// Corners of a plan closer than this are one corner.
+pub const SAME: f64 = 0.05;
+
+/// The corners of all outlines drawn together onto shared points at least [`SAME`] apart. Every
+/// outline then runs through every point on its way, so neighbours keep the same points along a
+/// common wall: no gap, no overlap, no short edge. `fixed` points stay where they are, points at the
+/// sides of `ring` move onto them; the outlines named in `first` choose their points before others.
+/// `straight`: without the points of straight runs.
+pub fn settle(polys: &mut [Vec<P>], fixed: &[P], ring: &[P], first: &[usize], straight: bool) {
+    let mut pts: Vec<P> = vec![];
+    let put = |pts: &mut Vec<P>, q: P| {
+        if pts.iter().all(|r| dist(*r, q) >= SAME) {
+            pts.push(q);
+        }
+    };
+    for q in fixed {
+        put(&mut pts, *q);
+    }
+    let side = |q: P| -> Option<P> {
+        let n = ring.len();
+        let i = (0..n).min_by(|i, j| seg_dist(q, ring[*i], ring[(i + 1) % n]).total_cmp(&seg_dist(q, ring[*j], ring[(j + 1) % n])))?;
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        (seg_dist(q, a, b) < SAME).then(|| add(a, unit(sub(b, a)), dot(sub(q, a), unit(sub(b, a))).clamp(0.0, dist(a, b))))
+    };
+    for p in polys.iter_mut() {
+        for q in p.iter_mut() {
+            if let Some(s) = side(*q) {
+                *q = s;
+            }
+        }
+    }
+    let of = first.iter().flat_map(|i| &polys[*i]);
+    let sides = polys.iter().flatten().filter(|q| side(**q).is_some());
+    for q in of.chain(sides).chain(polys.iter().flatten()) {
+        put(&mut pts, *q);
+    }
+    let nearest = |q: &P| (0..pts.len()).min_by(|i, j| dist(pts[*i], *q).total_cmp(&dist(pts[*j], *q))).unwrap_or(0);
+    let mut rings: Vec<Vec<usize>> = polys.iter().map(|p| p.iter().map(nearest).collect()).collect();
+    let used: BTreeSet<usize> = rings.iter().flatten().copied().collect();
+    for r in &mut rings {
+        // a point taken in bends the edge a little, which may bring the next one near
+        for _ in 0..6 {
+            let mut out = vec![];
+            for i in 0..r.len() {
+                let (a, b) = (r[i], r[(i + 1) % r.len()]);
+                out.push(a);
+                if a == b {
+                    continue;
+                }
+                let (p, q) = (pts[a], pts[b]);
+                let (u, l) = (unit(sub(q, p)), dist(p, q));
+                let mut on: Vec<(f64, usize)> = used
+                    .iter()
+                    .filter(|k| **k != a && **k != b && cross(u, sub(pts[**k], p)).abs() < SAME)
+                    .map(|k| (dot(u, sub(pts[*k], p)), *k))
+                    .filter(|x| x.0 > 0.0 && x.0 < l)
+                    .collect();
+                on.sort_by(|x, y| x.0.total_cmp(&y.0));
+                out.extend(on.into_iter().map(|x| x.1));
+            }
+            let same = out.len() == r.len();
+            *r = out;
+            if same {
+                break;
+            }
+        }
+        *r = simple(std::mem::take(r), &pts);
+    }
+    for (p, r) in polys.iter_mut().zip(rings) {
+        *p = r.into_iter().map(|i| pts[i]).collect();
+        if straight {
+            while let Some(i) = (0..p.len()).find(|i| {
+                let (a, b, c) = (p[(i + p.len() - 1) % p.len()], p[*i], p[(i + 1) % p.len()]);
+                p.len() > 3 && cross(unit(sub(c, a)), sub(b, a)).abs() < 1e-9
+            }) {
+                p.remove(i);
+            }
+        }
+    }
+}
+
+/// A ring without doubled points, without ways there and back, and of its loops the largest.
+fn simple(mut r: Vec<usize>, pts: &[P]) -> Vec<usize> {
+    loop {
+        let n = r.len();
+        if n < 3 {
+            return vec![];
+        }
+        if let Some(i) = (0..n).find(|i| r[*i] == r[(i + 1) % n]) {
+            r.remove(i);
+            continue;
+        }
+        let twice = (0..n).flat_map(|i| (i + 1..n).map(move |j| (i, j))).find(|(i, j)| r[*i] == r[*j]);
+        let Some((i, j)) = twice else { return r };
+        let inner: Vec<usize> = r[i..j].to_vec();
+        let outer: Vec<usize> = r[j..].iter().chain(&r[..i]).copied().collect();
+        let size = |v: &[usize]| area(&v.iter().map(|k| pts[*k]).collect::<Vec<_>>()).abs();
+        r = if size(&inner) > size(&outer) { inner } else { outer };
+    }
+}
+
 /// Where the line at `s` across the outline enters and leaves it.
 pub fn span(poly: &[P], s: f64) -> (f64, f64) {
     let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);

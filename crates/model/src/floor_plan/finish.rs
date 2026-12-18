@@ -414,7 +414,7 @@ fn openings(cfg: &Cfg, st: &mut Storey, k: usize, front: Option<usize>) {
         }
         if let Some((at, w)) = r.door_at {
             let n = r.poly.len();
-            let e = (0..n).filter(|j| dist(r.poly[*j], r.poly[(*j + 1) % n]) > 1.1).find(|j| on_seg(at, r.poly[*j], r.poly[(*j + 1) % n], 0.05));
+            let e = (0..n).filter(|j| dist(r.poly[*j], r.poly[(*j + 1) % n]) > 1.1).find(|j| on_seg(at, r.poly[*j], r.poly[(*j + 1) % n], SAME + 0.03));
             if let Some(j) = e {
                 // on the facet itself: the place asked for lies on the bend
                 let (a, b) = (r.poly[j], r.poly[(j + 1) % n]);
@@ -637,7 +637,10 @@ pub fn finish(cfg: &Cfg, front: Option<usize>, frame: bool) -> Drawn {
 fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Drawn {
     let sh = &cfg.sh;
     let mut out = Drawn::default();
-    let joints = joints(sh);
+    let cuts = cuts(sh);
+    // a bent bar is drawn with facets of its own
+    let ring: &[P] = if sh.out.arc.is_some() { &[] } else { &sh.out.ring };
+    let fixed: Vec<P> = ring.iter().copied().chain(cuts.iter().flat_map(|c| c.0.iter().map(|x| x.1))).collect();
     for (p, lines) in sh.p.iter().zip(&sh.lines).filter(|_| frame) {
         for s in lines {
             let (lo, hi) = span(&p.poly, s.clamp(p.lo + 1e-3, p.hi - 1e-3));
@@ -676,8 +679,6 @@ fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Draw
         cor.retain(|c| c.1.len() >= 3);
         let mut hall = named(CORRIDOR, "corridor");
         let mut st = Storey::default();
-        let plane = |pi: usize, q: &[P]| tie(&joints, sh.p[pi].f.all(q));
-        let rings: Vec<Vec<P>>;
         if sh.p[0].f.k() > 0.0 {
             let p = &sh.p[0];
             let n = ((p.hi - p.lo) / 1.5).ceil();
@@ -690,31 +691,34 @@ fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Draw
                 .filter(|(a, b)| (a.1 - b.1).abs() < 1e-6 && (a.0 - b.0).abs() < 2.6)
                 .map(|(a, b)| (a.0.min(b.0), a.0.max(b.0), a.1))
                 .collect();
-            let cut = |q: &[P]| imprint(q, &pts, &tight, p.lo, step, n as usize);
-            for l in &mut locs {
-                l.st = cut(&l.st);
+            for q in locs.iter_mut().map(|l| &mut l.st).chain(cor.iter_mut().map(|c| &mut c.1)) {
+                *q = imprint(q, &pts, &tight, p.lo, step, n as usize);
             }
-            rings = weld(&cor.iter().map(|(pi, q)| plane(*pi, &cut(q))).collect::<Vec<_>>(), true);
-        } else {
-            rings = weld(&cor.iter().map(|(pi, q)| plane(*pi, q)).collect::<Vec<_>>(), false);
         }
-        let mut rings = rings.into_iter();
+        let plane = |pi: usize, q: &[P]| -> Vec<P> { sh.p[pi].f.all(q).into_iter().map(|q| cuts.iter().fold(q, |q, c| c.moved(q))).collect() };
+        let halls = cor.len();
+        let mut polys: Vec<Vec<P>> = cor.iter().map(|(pi, q)| plane(*pi, q)).chain(locs.iter().map(|l| plane(l.pi, &l.st))).collect();
+        let core: Vec<usize> = (0..locs.len()).filter(|i| is_core(&locs[*i].room)).map(|i| i + halls).collect();
+        settle(&mut polys, &fixed, ring, &core, false);
+        let rest = polys.split_off(halls);
+        polys.retain(|p| p.len() >= 3);
+        let mut rings = weld(&polys, false).into_iter();
         hall.poly = rings.next().unwrap_or_default();
         hall.holes = rings.collect();
         st.rooms.push(hall);
-        for l in locs {
-            let mut r = l.room;
-            r.poly = plane(l.pi, &l.st);
-            if area(&r.poly) < 0.0 {
-                r.poly.reverse();
+        for (l, mut poly) in locs.into_iter().zip(rest) {
+            if area(&poly) < 0.0 {
+                poly.reverse();
             }
-            st.rooms.push(r);
+            st.rooms.push(Room { poly, ..l.room });
         }
+        tidy(&mut st, &fixed, ring);
         if !cfg.unit {
             if frame {
                 st.columns = columns(sh, &st.rooms);
             }
             split_flats(cfg, &mut st, k, flats);
+            tidy(&mut st, &fixed, ring);
             openings(cfg, &mut st, k, front);
         }
         if k == 0 {
@@ -726,14 +730,58 @@ fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Draw
     out
 }
 
-/// Points that mean the same corner, with how near they are: corners of the outline, and where the
-/// corridor walls of two wings meet. The cut between wings of unequal width passes that corner, so
-/// each wing's wall ends on the cut a little off it; a step too short to build is drawn out.
-fn joints(sh: &Shape) -> Vec<(P, f64, P)> {
-    if sh.out.arc.is_some() {
-        return vec![];
+fn is_core(r: &Room) -> bool {
+    r.kind == "stair" || r.kind == "lift"
+}
+
+/// All outlines of a storey on shared corners: the last word on where walls stand.
+fn tidy(st: &mut Storey, fixed: &[P], ring: &[P]) {
+    let mut polys: Vec<Vec<P>> = st.rooms.iter_mut().flat_map(|r| std::iter::once(&mut r.poly).chain(&mut r.holes).map(std::mem::take)).collect();
+    let mut at = 0;
+    let mut core = vec![];
+    for r in &st.rooms {
+        if is_core(r) {
+            core.push(at);
+        }
+        at += 1 + r.holes.len();
     }
-    let mut out: Vec<(P, f64, P)> = sh.out.ring.iter().map(|q| (*q, 0.02, *q)).collect();
+    settle(&mut polys, fixed, ring, &core, true);
+    let mut polys = polys.into_iter();
+    for r in &mut st.rooms {
+        r.poly = polys.next().unwrap_or_default();
+        for h in &mut r.holes {
+            *h = polys.next().unwrap_or_default();
+        }
+        r.holes.retain(|h| h.len() >= 3);
+    }
+}
+
+/// The cut between two wings as (place along it, where that point goes). Wings of unequal width
+/// bring the walls of their corridors to the cut at slightly different places; both go to the point
+/// where the walls meet, and the cut follows.
+struct Cut(Vec<(f64, P)>, P, P);
+
+impl Cut {
+    fn moved(&self, q: P) -> P {
+        let (c, w) = (self.1, self.2);
+        let t = dot(sub(q, c), w);
+        if cross(w, sub(q, c)).abs() > 0.005 {
+            return q;
+        }
+        let hit = self.0.windows(2).find(|x| x[0].0 - 0.005 <= t && t <= x[1].0 + 0.005);
+        hit.map_or(q, |x| {
+            let f = if x[1].0 - x[0].0 < 1e-9 { 0.0 } else { ((t - x[0].0) / (x[1].0 - x[0].0)).clamp(0.0, 1.0) };
+            add(x[0].1, sub(x[1].1, x[0].1), f)
+        })
+    }
+}
+
+fn cuts(sh: &Shape) -> Vec<Cut> {
+    let mut out = vec![];
+    if sh.out.arc.is_some() {
+        return out;
+    }
+    let meet = |a: P, u: P, b: P, v: P| add(a, u, cross(sub(b, a), v) / cross(u, v));
     for (i, p) in sh.p.iter().enumerate() {
         for q in &sh.p[..i] {
             let (u, v) = (p.f.dir(), q.f.dir());
@@ -742,25 +790,23 @@ fn joints(sh: &Shape) -> Vec<(P, f64, P)> {
                 if cross(u, v).abs() < 0.01 || cross(u, w).abs() < 0.3 || cross(v, w).abs() < 0.3 {
                     continue;
                 }
-                let meet = |a: P, u: P, b: P, v: P| add(a, u, cross(sub(b, a), v) / cross(u, v));
+                let mut at = vec![(0.0, c), (dist(c, d), d)];
                 for (s, t) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
                     let (a, b) = (p.f.xy((0.0, p.tc + s * sh.c / 2.0)), q.f.xy((0.0, q.tc + t * sh.c / 2.0)));
                     let (x, y, j) = (meet(a, u, c, w), meet(b, v, c, w), meet(a, u, b, v));
-                    if dist(x, y) < 0.02 && dist(x, j) < 0.3 {
-                        out.extend([(x, 0.005, j), (y, 0.005, j), (j, 0.005, j)]);
+                    let on = |x: P| (0.0..dist(c, d)).contains(&dot(sub(x, c), w));
+                    if on(x) && on(y) && dist(x, y) < SAME && dist(x, j) < 1.0 {
+                        at.extend([(dot(sub(x, c), w), j), (dot(sub(y, c), w), j)]);
                     }
+                }
+                if at.len() > 2 {
+                    at.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    out.push(Cut(at, c, w));
                 }
             }
         }
     }
     out
-}
-
-fn tie(joints: &[(P, f64, P)], poly: Vec<P>) -> Vec<P> {
-    if joints.is_empty() {
-        return poly;
-    }
-    clean(poly.into_iter().map(|q| joints.iter().find(|j| dist(j.0, q) < j.1).map_or(q, |j| j.2)).collect(), 0.005)
 }
 
 /// The outline of a convex room moved inward by `d`.

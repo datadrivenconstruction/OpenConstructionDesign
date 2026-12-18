@@ -198,7 +198,8 @@ fn the_rooms_fill_the_outline_and_never_overlap() {
                 }
             }
             for (k, s) in p.drawn.storeys.iter().enumerate() {
-                openings_in_one_wall(&format!("{name} storey {k}"), s);
+                let gross = outline_of(&p.brief.ring()).arc.is_none().then_some(gross);
+                assert!(flaws_of(s, gross).is_empty(), "{name} storey {k}: {:?}", flaws_of(s, gross));
             }
             let at: Vec<&Vec<P>> = p.drawn.storeys.iter().filter_map(|s| s.rooms.iter().find(|r| r.kind == "stair")).map(|r| &r.poly).collect();
             assert!(at.windows(2).all(|w| w[0] == w[1]), "{name}: the stair stands elsewhere upstairs");
@@ -287,9 +288,32 @@ fn quick(b: &Brief) -> Option<Plan> {
     found.into_iter().next().map(|c| plan_of(c, b))
 }
 
-/// Walls of a storey the way the scene unites them: lines of wall, cut where any wall ends on them.
-/// Every opening has to lie in one piece of one line.
-fn openings_in_one_wall(what: &str, s: &Storey) {
+/// What is wrong with the walls of a storey: short edges, gaps, overlaps, and openings that do not
+/// lie in one piece of wall, with walls united the way the scene does it (lines of wall, cut where
+/// any wall ends on them).
+fn flaws_of(s: &Storey, gross: Option<f64>) -> Vec<String> {
+    let mut bad = vec![];
+    for r in &s.rooms {
+        let n = r.poly.len();
+        let least = (0..n).map(|j| dist(r.poly[j], r.poly[(j + 1) % n])).fold(f64::MAX, f64::min);
+        if n < 3 || least < geo::SAME - 1e-6 {
+            bad.push(format!("{}: {n} corners, shortest edge {least:.4} m", r.name));
+        }
+    }
+    let sum: f64 = s.rooms.iter().map(Room::area).sum();
+    if let Some(g) = gross.filter(|g| (sum - g).abs() > 0.01) {
+        bad.push(format!("rooms cover {sum:.3} m2 of {g:.3}"));
+    }
+    let v2 = |r: &Room| r.poly.iter().map(|p| ddc_geom::math::v2(p.0, p.1)).collect::<Vec<_>>();
+    for (i, a) in s.rooms.iter().enumerate() {
+        let pieces = ddc_geom::poly::convex_pieces(&v2(a));
+        for b in &s.rooms[..i] {
+            let over = ddc_geom::poly::overlap_area(&v2(b), &pieces).abs();
+            if over > 0.002 && b.holes.is_empty() {
+                bad.push(format!("{} and {} overlap by {over:.4} m2", a.name, b.name));
+            }
+        }
+    }
     let segs: Vec<(P, P)> = s.rooms.iter().flat_map(|r| (0..r.poly.len()).map(|i| (r.poly[i], r.poly[(i + 1) % r.poly.len()]))).collect();
     let mut lines: Vec<(P, f64, Vec<(f64, f64)>)> = vec![];
     for (a, b) in &segs {
@@ -305,61 +329,123 @@ fn openings_in_one_wall(what: &str, s: &Storey) {
             None => lines.push((u, c, vec![span])),
         }
     }
-    for d in &s.doors {
-        assert!(on_edge(&s.rooms[d.room].poly, d.at, d.w).is_some(), "{what}: the door of {} is off its wall", s.rooms[d.room].name);
-    }
     let on = |l: &(P, f64, Vec<(f64, f64)>), q: P| (geo::cross(l.0, q) - l.1).abs() < 1e-3;
-    let doors = s.doors.iter().map(|d| (geo::add(d.at, d.u, -d.w / 2.0), geo::add(d.at, d.u, d.w / 2.0)));
-    for (a, b) in doors.chain(s.rooms.iter().flat_map(|r| r.wins.iter().copied())) {
-        let l = lines.iter().find(|l| on(l, a) && on(l, b)).unwrap_or_else(|| panic!("{what}: no wall holds the opening at {a:?}"));
-        let (x, y) = (dot(a, l.0).min(dot(b, l.0)), dot(a, l.0).max(dot(b, l.0)));
-        assert!(l.2.iter().any(|s| s.0 <= x + 1e-6 && y <= s.1 + 1e-6), "{what}: the opening at {a:?} runs past its wall");
-        let cut = segs.iter().flat_map(|s| [s.0, s.1]).filter(|q| on(l, *q)).map(|q| dot(q, l.0)).find(|t| *t > x + 1e-6 && *t < y - 1e-6);
-        assert!(cut.is_none(), "{what}: a wall ends inside the opening at {a:?}");
+    let mut open: Vec<(String, P, P)> = vec![];
+    for d in &s.doors {
+        let name = format!("door of {}", s.rooms[d.room].name);
+        if on_edge(&s.rooms[d.room].poly, d.at, d.w).is_none() {
+            bad.push(format!("{name}: off its wall"));
+        }
+        open.push((name, geo::add(d.at, d.u, -d.w / 2.0), geo::add(d.at, d.u, d.w / 2.0)));
     }
+    for r in &s.rooms {
+        for w in &r.wins {
+            if on_edge(&r.poly, mid(w.0, w.1), dist(w.0, w.1)).is_none() {
+                bad.push(format!("window of {}: off its wall", r.name));
+            }
+            open.push((format!("window of {}", r.name), w.0, w.1));
+        }
+    }
+    for (name, a, b) in open {
+        let Some(l) = lines.iter().find(|l| on(l, a) && on(l, b)) else {
+            bad.push(format!("{name}: no wall holds it"));
+            continue;
+        };
+        let (x, y) = (dot(a, l.0).min(dot(b, l.0)), dot(a, l.0).max(dot(b, l.0)));
+        if !l.2.iter().any(|s| s.0 <= x + 1e-6 && y <= s.1 + 1e-6) {
+            bad.push(format!("{name}: runs past its wall"));
+        }
+        if segs.iter().flat_map(|s| [s.0, s.1]).filter(|q| on(l, *q)).map(|q| dot(q, l.0)).any(|t| t > x + 1e-6 && t < y - 1e-6) {
+            bad.push(format!("{name}: a wall ends inside it"));
+        }
+    }
+    bad
+}
+
+/// Outlines of every kind with their name: bends from -60 to 60 degrees with wings of different
+/// length and depth, steps, ring sectors, bars with one bulging side.
+fn outlines() -> Vec<(String, Vec<Vec<f64>>)> {
+    let mut out = vec![];
+    let r2 = |v: f64| (v * 100.0).round() / 100.0;
+    for deg in [-60.0f64, -52.0, -45.0, -37.0, -30.0, -24.0, -20.0, -15.0, -11.0, -7.0, -4.0, 3.0, 5.0, 9.0, 13.0, 18.0, 22.0, 27.0, 33.0, 41.0, 48.0, 60.0] {
+        for (d1, d2) in [(13.0, 13.0), (12.6, 14.1), (14.3, 12.0)] {
+            for (l, m) in [(24.3, 21.7), (17.2, 33.0)] {
+                let u = (deg.to_radians().cos(), deg.to_radians().sin());
+                let n = (-u.1, u.0);
+                // the inner lines of both wings meet here
+                let x = l + (d1 - d2 * n.1) / u.1 * u.0 + d2 * n.0;
+                let end = (l + u.0 * m, u.1 * m);
+                let ring = vec![vec![0.0, 0.0], vec![l, 0.0], vec![r2(end.0), r2(end.1)], vec![r2(end.0 + n.0 * d2), r2(end.1 + n.1 * d2)], vec![r2(x), d1], vec![0.0, d1]];
+                // unequal wings at a slight bend would meet beyond their ends
+                if x > 4.0 && dist((x, d1), (ring[3][0], ring[3][1])) > 4.0 && x < l + m * 0.6 {
+                    out.push((format!("bend {deg}, wings {l} x {d1} and {m} x {d2}"), ring));
+                }
+            }
+        }
+    }
+    for s in [0.07, 0.3, 0.6, 1.1, 1.5, 2.1, 2.7, 4.0] {
+        for x in [17.0, 22.5] {
+            let ring = [[0.0, 0.0], [x, 0.0], [x, s], [41.0, s], [41.0, 13.0 + s], [x, 13.0 + s], [x, 13.0], [0.0, 13.0]];
+            out.push((format!("step {s} at {x}"), ring.iter().map(|p| p.to_vec()).collect()));
+        }
+    }
+    for r in [14.0f64, 24.0, 38.0] {
+        for span in [45.0f64, 80.0, 120.0, 160.0] {
+            let (r0, r1, a) = (r, r + 13.2, span.to_radians());
+            let p = |r: f64, a: f64| (r * a.cos(), r * a.sin());
+            let h = |r: f64| r * (1.0 - (a / 2.0).cos());
+            let (q0, q1, q2, q3) = (p(r1, 0.2), p(r1, 0.2 + a), p(r0, 0.2 + a), p(r0, 0.2));
+            let ring = vec![vec![q0.0, q0.1, h(r1)], vec![q1.0, q1.1], vec![q2.0, q2.1, -h(r0)], vec![q3.0, q3.1]];
+            if a * r > 14.0 {
+                out.push((format!("curve of {span} degrees, inner radius {r}"), ring));
+            }
+        }
+    }
+    for h in [0.8, 1.9, 3.1] {
+        out.push((format!("bulge of {h}"), vec![vec![0.0, 0.0, h], vec![34.0, 0.0], vec![34.0, 12.4], vec![0.0, 12.4]]));
+    }
+    out
 }
 
 #[test]
-fn openings_keep_to_one_wall_on_bent_and_stepped_outlines() {
-    let mut shapes: Vec<(String, Vec<[f64; 2]>)> = vec![];
-    for deg in [-60.0f64, -45.0, -33.0, -20.0, -11.0, -5.0, 4.0, 9.0, 17.0, 30.0, 41.0, 55.0] {
-        for (d1, d2) in [(13.0, 13.0), (12.6, 14.1), (14.3, 12.0)] {
-            let (u, l, m) = ((deg.to_radians().cos(), deg.to_radians().sin()), 24.3, 21.7);
-            let n = (-u.1, u.0);
-            // the inner lines of both wings meet here
-            let x = l + (d1 - d2 * n.1) / u.1 * u.0 + d2 * n.0;
-            let end = (l + u.0 * m, u.1 * m);
-            let r2 = |v: f64| (v * 100.0).round() / 100.0;
-            let ring = vec![[0.0, 0.0], [l, 0.0], [r2(end.0), r2(end.1)], [r2(end.0 + n.0 * d2), r2(end.1 + n.1 * d2)], [r2(x), d1], [0.0, d1]];
-            shapes.push((format!("bend {deg} of {d1} and {d2} m"), ring));
-        }
-    }
-    for s in [0.6, 1.5, 2.7, 4.0] {
-        let ring = vec![[0.0, 0.0], [20.0, 0.0], [20.0, s], [41.0, s], [41.0, 13.0 + s], [20.0, 13.0 + s], [20.0, 13.0], [0.0, 13.0]];
-        shapes.push((format!("step of {s} m"), ring));
-    }
-    let (mut made, mut all) = (0, 0);
-    for (what, ring) in shapes {
+fn walls_and_openings_are_clean_on_every_outline() {
+    let mut jobs: Vec<(String, J)> = vec![];
+    for (what, ring) in outlines() {
+        let o = outline_of(&ring.iter().map(|p| [p[0], p[1], p.get(2).copied().unwrap_or(0.0)]).collect::<Vec<_>>());
         for a in [14.0, 19.0, 27.0] {
-            let pts: Vec<P> = ring.iter().map(|p| (p[0], p[1])).collect();
-            if ddc_geom::poly::simple_ring(&pts.iter().map(|p| ddc_geom::math::v2(p.0, p.1)).collect::<Vec<_>>(), 1e-6).is_err() {
-                continue;
-            }
-            all += 1;
-            let n = ((area(&pts).abs() * 0.72 - 30.0) / a).floor() as usize;
-            let b = brief(&json!({ "outline": ring, "rooms": [
+            let n = ((area(&o.ring).abs() * 0.72 - 30.0) / a).floor() as usize;
+            let v = json!({ "outline": ring, "rooms": [
                 { "name": "Office", "use": "office", "area": a, "count": n }, { "name": "WC", "use": "wc", "area": 6, "count": 2 },
-                { "name": "Store", "use": "storage", "area": 8 }, { "name": "Copy", "use": "storage", "area": 10 }] }));
-            let Some(p) = quick(&b) else { continue };
-            made += 1;
-            let what = format!("{what}, rooms of {a} m2");
-            for r in &p.drawn.storeys[0].rooms {
-                let n = r.poly.len();
-                assert!((0..n).all(|j| dist(r.poly[j], r.poly[(j + 1) % n]) > 0.01), "{what}: {} has an edge under 1 cm", r.name);
-            }
-            openings_in_one_wall(&what, &p.drawn.storeys[0]);
+                { "name": "Store", "use": "storage", "area": 8 }, { "name": "Copy", "use": "storage", "area": 10 }] });
+            jobs.push((format!("{what}, rooms of {a} m2"), v));
         }
     }
-    log(&format!("SHAPES {made} of {all} bent and stepped outlines planned"));
-    assert!(made * 10 >= all * 6, "{made} of {all} planned");
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    // (job, problems; none: no plan)
+    let done: std::sync::Mutex<Vec<(usize, Option<Vec<String>>)>> = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((_, v)) = jobs.get(i) else { break };
+                let r = std::panic::catch_unwind(|| {
+                    let b = brief(v);
+                    let p = quick(&b)?;
+                    let straight = p.brief.outline.iter().all(|q| q.len() < 3);
+                    Some(flaws_of(&p.drawn.storeys[0], straight.then(|| gross_of(&p.brief))))
+                });
+                let r = r.unwrap_or_else(|_| Some(vec!["the planner panicked".into()]));
+                done.lock().expect("results").push((i, r));
+            });
+        }
+    });
+    let mut done = done.into_inner().expect("results");
+    done.sort_by_key(|d| d.0);
+    let none: Vec<&str> = done.iter().filter(|d| d.1.is_none()).map(|d| jobs[d.0].0.as_str()).collect();
+    let bad: Vec<String> = done.iter().filter_map(|d| d.1.as_ref().filter(|b| !b.is_empty()).map(|b| format!("{}: {}", jobs[d.0].0, b.join("; ")))).collect();
+    log(&format!("SHAPES {} outlines, {} without a plan, {} with flaws", jobs.len(), none.len(), bad.len()));
+    none.iter().for_each(|n| log(&format!("SHAPES no plan: {n}")));
+    bad.iter().for_each(|b| log(&format!("SHAPES bad: {b}")));
+    assert!(bad.is_empty(), "{} of {} outlines:\n{}", bad.len(), jobs.len(), bad.join("\n"));
+    assert!(none.len() * 5 <= jobs.len(), "{} of {} without a plan:\n{}", none.len(), jobs.len(), none.join("\n"));
 }
