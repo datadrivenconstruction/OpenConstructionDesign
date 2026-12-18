@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "L'editor si è fermato",
+ "web_stop.kept": "Un errore interno ha fermato l'editor. Ricarichi la pagina per continuare; se c'erano modifiche non salvate, dopo verrà proposta la loro ultima copia.",
+ "web_stop.lost": "Un errore interno ha fermato l'editor. Ricarichi la pagina per riavviarlo. Le modifiche fatte dopo l'ultima esportazione sono perse.",
+ "web_stop.reload": "Ricarica"
+}
