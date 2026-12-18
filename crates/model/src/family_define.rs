@@ -538,11 +538,19 @@ fn row_text(v: &Lit, unit: &Option<String>) -> Option<(f64, String)> {
     n.is_finite().then(|| (n * f, format!("{n}{}", u.unwrap_or(""))))
 }
 
+/// Column `j` of a size table as nested `if`s, halving the rows each time, so a long table
+/// stays far from the parser's nesting limit: the first row whose size is >= the key.
+fn lookup_formula(key: &str, rows: &[(f64, String, Vec<String>)], j: usize) -> String {
+    if let [one] = rows {
+        return one.2[j].clone();
+    }
+    let (low, high) = rows.split_at(rows.len() / 2);
+    let size = &low[low.len() - 1].1;
+    format!("if({key} <= {size}, {}, {})", lookup_formula(key, low, j), lookup_formula(key, high, j))
+}
+
 /// `lookup`: each listed parameter becomes a formula of the key parameter, the row of the first
 /// size >= the key (the last row above the table). Types and tests set the key, not the columns.
-/// Rows of one lookup: each row nests one `if` deeper, below the parser limit.
-const MAX_LOOKUP_ROWS: usize = ddc_geom::component::expr::MAX_DEPTH - 4;
-
 fn apply_lookup(
     items: &[J],
     params: &mut [ParamDef],
@@ -619,18 +627,13 @@ fn apply_lookup(
         }
         table.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (j, ci) in cols.iter().enumerate() {
-            let last = table.len() - 1;
-            let mut f = table[last].2[j].clone();
-            for r in table[..last].iter().rev() {
-                f = format!("if({key} <= {}, {}, {f})", r.1, r.2[j]);
-            }
-            let len = f.chars().count();
-            if table.len() > MAX_LOOKUP_ROWS || len > ddc_geom::component::expr::MAX_LEN {
-                let fit = (table.len() * ddc_geom::component::expr::MAX_LEN / len).min(MAX_LOOKUP_ROWS);
+            let f = lookup_formula(&key, &table, j);
+            let (len, max) = (f.chars().count(), ddc_geom::component::expr::MAX_LEN);
+            if len > max {
                 let (n, name) = (table.len(), &params[*ci].name);
                 let m = format!(
-                    "{n} rows are too many for {name}: at most {fit} rows of this size fit (limit {MAX_LOOKUP_ROWS} rows and {} characters per parameter); keep the sizes in use",
-                    ddc_geom::component::expr::MAX_LEN
+                    "{n} rows are too many for {name}: about {} rows of this length fit (limit {max} characters per parameter); keep the sizes in use",
+                    n * max / len
                 );
                 return Err(rej(&format!("{p}/rows"), m));
             }
