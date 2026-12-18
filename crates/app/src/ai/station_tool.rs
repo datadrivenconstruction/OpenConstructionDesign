@@ -288,7 +288,7 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
 
     for (lvl, ctype, p, rotation) in comps {
-        items.push(NewElem::Comp { level: id(lvl), ctype, at: (p.0, p.1, 0.0), rotation, host: None, scale: 1.0, min_clear: 0.0 });
+        items.push(NewElem::Comp { level: id(lvl), ctype, at: (p.0, p.1, 0.0), rotation, host: None, scale: 1.0, min_clear: 0.0, values: vec![] });
     }
 
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();

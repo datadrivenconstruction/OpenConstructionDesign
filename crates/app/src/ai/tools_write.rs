@@ -656,7 +656,7 @@ fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
         "room" => &["point", "name", "number", "height", "kind"],
         "column" => &["at", "member_type", "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at"],
         "beam" => &["a", "b", "member_type"],
-        "comp" => &["comp_type", "at", "rotation", "host", "scale", "min_clear"],
+        "comp" => &["comp_type", "family", "values", "at", "rotation", "host", "scale", "min_clear"],
         "ceiling" => &["slab_type", "height", "outer", "holes"],
         "roof" => &["slab_type", "ring", "slope", "overhang", "offset", "vault"],
         "stair" => &[
@@ -802,19 +802,24 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             a: p3(&o["a"], "a")?,
             b: p3(&o["b"], "b")?,
         },
-        "comp" => NewElem::Comp {
-            level,
-            ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type: a comp_type ref or its name (list_types)")?,
-            at: p3(&o["at"], "at")?,
-            // degrees, as place, rotate_elements and elem_set take them
-            rotation: f(o, "rotation", 0.0)?.to_radians(),
-            host: match o["host"].as_str() {
-                Some(s) => Some(ElRef::parse(s).map_err(|e| e.0)?),
-                None => None,
-            },
-            scale: f(o, "scale", 1.0)?,
-            min_clear: f(o, "min_clear", 0.0)?,
-        },
+        "comp" => {
+            let ctype = super::fam_inst::comp_type(c, o)?;
+            let values = super::fam_inst::instance_values(c, &ctype, o)?;
+            NewElem::Comp {
+                level,
+                ctype,
+                at: p3(&o["at"], "at")?,
+                // degrees, as place, rotate_elements and elem_set take them
+                rotation: f(o, "rotation", 0.0)?.to_radians(),
+                host: match o["host"].as_str() {
+                    Some(s) => Some(ElRef::parse(s).map_err(|e| e.0)?),
+                    None => None,
+                },
+                scale: f(o, "scale", 1.0)?,
+                min_clear: f(o, "min_clear", 0.0)?,
+                values,
+            }
+        }
         "ceiling" => NewElem::Ceiling {
             level,
             stype: type_ref(c, o, "slab_type")?,

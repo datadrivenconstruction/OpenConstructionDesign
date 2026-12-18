@@ -93,7 +93,7 @@ fn types(ed: &mut Editor, family: &str) -> Vec<i64> {
 
 fn comp(rel: u32, level: i64, ctype: i64, at: P3) -> Want {
     let ctype = type_ref("comp_type", ctype);
-    let elem = NewElem::Comp { level, ctype, at, rotation: 0.0, host: None, scale: 1.0, min_clear: 0.0 };
+    let elem = NewElem::Comp { level, ctype, at, rotation: 0.0, host: None, scale: 1.0, min_clear: 0.0, values: vec![] };
     Want { rel, table: "comp", elem, role: None, wall_rel: None }
 }
 
