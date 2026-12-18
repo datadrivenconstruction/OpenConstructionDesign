@@ -9,7 +9,7 @@ use std::hash::{Hash, Hasher};
 use ddc_model::{
     BeamJoin, BeamSpec, CeilingSpec, Clip, ClipText, ColumnSpec, DimKind, DimRef, DimSpec, Edit,
     Form, GridSpec, LayerSpec, MassSpec, Model, OpeningSpec, PasteOpts, PlaceLevel, RoofKind,
-    RoofSpec, SlabSpec, Target, WallSpec, CLIP_TEXT_MAX,
+    RoofSpec, SlabSpec, Target, WallSpec, CLIP_TEXT_MAX, JOIN_PAIRS_MAX,
 };
 use rusqlite::types::Value;
 
@@ -848,6 +848,71 @@ fn join_selected_is_one_step_and_respects_priority() {
             }
         }
         panic!("hash");
+    }
+}
+
+/// 30 storeys of 34 columns on a slab: 1020 columns. A column stands on its slab and reaches up
+/// to the next one, so every column but those of the top storey meets two slabs.
+fn tower(m: &mut Model, b: &Base) -> Vec<(&'static str, i64)> {
+    let mut items = vec![];
+    for s in 0..30 {
+        let level = m.add_level(&format!("T{s}"), 10.0 + 3.0 * s as f64).unwrap();
+        let specs: Vec<ColumnSpec> = (0..34)
+            .map(|i| ColumnSpec {
+                level,
+                top_level: None,
+                top_offset: 3.0,
+                ..column(b, (2.0 + 5.0 * (i % 17) as f64, 2.0 + 6.0 * (i / 17) as f64))
+            })
+            .collect();
+        let ids = m.add_columns(&specs).unwrap();
+        items.extend(ids.into_iter().map(|id| ("col", id)));
+        let outer = vec![(0.0, 0.0), (84.0, 0.0), (84.0, 10.0), (0.0, 10.0)];
+        let slab = m.add_slab(&SlabSpec { level, slab_type: b.st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        items.push(("slab", slab));
+    }
+    items
+}
+
+#[test]
+fn join_selected_takes_a_tower_of_a_thousand_columns_in_one_step() {
+    let (mut m, b) = base();
+    let items = tower(&mut m, &b);
+    let (before, top) = (content_hash(&m), m.op_top().unwrap());
+    let n = m.join_selected(&items).unwrap();
+    assert!((1020..=2040).contains(&n), "{n} pairs");
+    assert_eq!((m.joins().unwrap().len(), m.op_top().unwrap()), (n, top + 1), "one journal entry");
+    assert!(m.joins().unwrap().iter().all(|j| j.0 .0 == "col"), "columns cut slabs");
+    assert!(m.join_selected(&items).is_err(), "nothing is left to join");
+    m.undo().unwrap();
+    assert_eq!(before, content_hash(&m));
+}
+
+#[test]
+fn join_selected_names_the_most_pairs_and_a_stop_leaves_nothing() {
+    let (mut m, b) = base();
+    // 150 copies on one spot: every copy meets every other
+    let pile = m.add_columns(&vec![column(&b, (0.0, 0.0)); 150]).unwrap();
+    let pile: Vec<(&str, i64)> = pile.into_iter().map(|id| ("col", id)).collect();
+    let before = content_hash(&m);
+    let e = m.join_selected(&pile).unwrap_err().to_string();
+    assert!(e.contains(&format!("1 to {JOIN_PAIRS_MAX} pairs")) && e.contains("150 elements"), "{e}");
+    assert_eq!(before, content_hash(&m));
+    let checks = |m: &mut Model, at: Option<u64>| {
+        let t = ddc_geom::cancel::Token::new();
+        let c0 = ddc_geom::cancel::checks();
+        ddc_geom::cancel::trip_at(at.map(|n| c0 + n));
+        let r = ddc_geom::cancel::scope(&t, || m.join_selected(&pile[..12]));
+        ddc_geom::cancel::trip_at(None);
+        (r, ddc_geom::cancel::checks() - c0)
+    };
+    let (r, all) = checks(&mut m, None);
+    assert_eq!(r.unwrap(), 66);
+    m.undo().unwrap();
+    for at in [1, all / 4, all / 2, all * 3 / 4] {
+        let (r, _) = checks(&mut m, Some(at));
+        assert!(r.is_err(), "stopped at check {at} of {all}");
+        assert_eq!(before, content_hash(&m), "check {at} of {all}");
     }
 }
 

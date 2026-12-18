@@ -582,6 +582,8 @@ pub struct Core {
     wake: Arc<OnceLock<egui::Context>>,
     /// The card shows a plan: emptying it has to reach the UI too.
     published: bool,
+    /// How often the copy was taken back to its base: a mark of an earlier count is replayed.
+    rebuilt: u64,
     /// The last recompile failed, so `plan.steps` do not describe the scratch copy.
     broken: bool,
     /// An agent's plan is on the copy: a sync must not show it as the chat's card.
@@ -671,6 +673,13 @@ pub struct Core {
     step_link: Arc<StepLink>,
     /// The ghost that grows while a turn runs.
     partial: partial::Partial,
+}
+
+/// See [`Core::mark_draft`].
+struct DraftMark {
+    plan: PlanState,
+    top: i64,
+    rebuilt: u64,
 }
 
 struct TurnWait {
@@ -1136,6 +1145,7 @@ impl Core {
 
     /// After this the scratch copy equals the base, by proof rather than by trust in the journal.
     pub fn rollback(&mut self) -> Result<(), AiError> {
+        self.rebuilt += 1;
         self.ed.model.rollback_to(self.base_seq)?;
         self.ed.reload()?;
         let touched = self.ed.model.changes_since(self.copy_head);
@@ -1173,6 +1183,33 @@ impl Core {
         res
     }
 
+    /// The draft as it is before a call that may change it.
+    fn mark_draft(&self) -> Option<DraftMark> {
+        Some(DraftMark { plan: self.plan.clone(), top: self.ed.model.op_top().ok()?, rebuilt: self.rebuilt })
+    }
+
+    /// Takes back all a stopped call did to the draft, its finished items too: a person reads
+    /// one call as one step, and the model is told nothing of it is in the draft.
+    fn restore_draft(&mut self, was: DraftMark) {
+        ddc_geom::cancel::shielded(|| {
+            self.plan = was.plan;
+            let back = if self.rebuilt == was.rebuilt && !self.broken {
+                self.ed
+                    .model
+                    .rollback_to(was.top)
+                    .and_then(|_| self.ed.reload())
+                    .map_err(AiError::from)
+            } else {
+                self.replan()
+            };
+            if let Err(e) = back {
+                self.broken = true;
+                self.send(FromWorker::Failed(e));
+                self.send(FromWorker::NeedSync);
+            }
+        });
+    }
+
     fn close_scratch(&mut self) -> Result<(), AiError> {
         self.ed.replace_model(Model::open(":memory:")?)?;
         Ok(())
@@ -1185,14 +1222,16 @@ impl Core {
         work.sql()
             .execute_batch("PRAGMA synchronous=OFF")
             .map_err(ddc_model::Error::from)?;
-        // only the end of the session: a cancelled turn must not break the copy's next sync
+        // the end of the session, or the stop of the tool call that runs now; a sync between calls
+        // has no call to stop
         let stop = self.stop.clone();
-        work.set_stop(Some(Arc::new(move || stop.is_cancelled())));
+        work.set_stop(Some(Arc::new(move || stop.is_cancelled() || ddc_geom::cancel::requested())));
         self.ed.replace_model(work)?;
         self.ed.set_units(self.view.units);
         self.ed.set_level(self.view.level);
         self.copy_head = self.ed.model.change_head();
         self.base_seq = self.ed.model.op_top()?;
+        self.rebuilt += 1;
         Ok(())
     }
 
@@ -1682,20 +1721,34 @@ impl Core {
             critic_hook::remember_before(self);
         }
         let ctl = super::tool_progress::begin(&self.tools_now, name);
-        let tok = ctl.token();
-        let boxed = super::tool_progress::time_box(&tok, super::tool_progress::LOCAL_STEP);
+        super::tool_progress::note_args(&self.tools_now, args);
+        let limit = super::tool_progress::time_of(name);
+        let tok = ctl.token().following(cx.cancel.flag()).until(Instant::now() + limit);
+        let boxed = super::tool_progress::time_box(&tok, limit);
+        let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
+            .then(|| self.mark_draft()).flatten();
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
         let ran = ddc_geom::cancel::scope(&tok, || run(self, args, cx));
+        // an answer made without meeting the stop is whole and stays
+        let stopped = tok.is_cancelled() && (ran.is_err() || tok.heard());
         let note = match &ran {
             Ok(_) if critic_hook::is_checked_tool(name) && !tok.is_cancelled() => {
                 ddc_geom::cancel::scope(&tok, || critic_hook::critic_note(self))
             }
             _ => None,
         };
-        let timed_out = boxed.is_some_and(super::tool_progress::TimeBox::stop);
+        drop(boxed.map(super::tool_progress::TimeBox::stop));
         super::tool_progress::end(&self.tools_now);
-        if timed_out && ran.is_err() {
-            return CmdError::new(ErrorCode::Limit, super::tool_progress::time_box_text(name)).outcome();
+        let note = note.filter(|_| !tok.heard());
+        if stopped {
+            if let Some(was) = was {
+                self.restore_draft(was);
+            }
+            return if cx.cancel.is_cancelled() {
+                CmdError::new(ErrorCode::Cancelled, "cancelled").outcome()
+            } else {
+                CmdError::new(ErrorCode::Limit, super::tool_progress::time_box_text(name)).outcome()
+            };
         }
         match ran {
             Ok(Done { reply, mut images }) => {
@@ -2407,6 +2460,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         stop,
         wake,
         published: false,
+        rebuilt: 0,
         broken: false,
         quiet: false,
         mcp_items: BTreeMap::new(),
@@ -4005,10 +4059,16 @@ impl UiSession {
     /// What a wait for idle is still waiting on, for a test that timed out.
     pub fn idle_report(&self) -> String {
         format!(
-            "busy={} sync_out={} acked={}/{} agent_active={} agent_acked={}/{} proposal_out={} plan={} stale={} alive={}",
+            "busy={} sync_out={} acked={}/{} agent_active={} agent_acked={}/{} proposal_out={} plan={} stale={} alive={} running={:?}",
             self.busy, self.sync_out, self.acked, self.sent, self.agent_active(), self.agent_acked,
-            self.agent_sent, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive
+            self.agent_sent, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive,
+            super::tool_progress::running(&self.tools_now)
         )
+    }
+
+    /// Time per tool in this session.
+    pub fn tool_times(&self) -> std::collections::BTreeMap<String, super::tool_progress::ToolTime> {
+        super::tool_progress::times(&self.tools_now)
     }
 
     /// For tests and for shutting down: pumps until the worker has answered everything sent.
