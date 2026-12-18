@@ -686,6 +686,7 @@ pub fn import(m: &Model) -> Result<Imported, String> {
                     z: at.2,
                     scale: 1.0,
                     min_clear: 0.0,
+                    values: vec![],
                 }),
                 None => out.unmatched.push((*id, fam.clone(), ty.clone())),
             }
