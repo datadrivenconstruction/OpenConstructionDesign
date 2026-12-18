@@ -181,7 +181,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     let head = ed.model.change_head();
     let ops = count(&ed.model, "op");
     let snap = temp_file("ai_before.db");
-    mem_note("apply", "digest before");
+    mem_note("apply", &format!("digest before; {}", model_sizes(s, ed)));
     ed.model.snapshot_to(&snap).unwrap();
     mem_note("apply", "snapshot written");
 
@@ -209,7 +209,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     // the worker promotes its copy after Apply; reading the file earlier would race it
     let t = Instant::now();
     let took = s.wait_idle(ed, WAIT);
-    mem_note("apply", "worker took it");
+    mem_note("apply", &format!("worker took it; {}", model_sizes(s, ed)));
     let take_ms = t.elapsed().as_millis();
     if take_ms + write_ms > 1000 {
         let line = format!("apply timing: write {write_ms} ms, the worker took it in {take_ms} ms\n");
@@ -325,6 +325,15 @@ pub fn mem_note(test: &str, phase: &str) {
     if let Some((rss, hwm, cg)) = memory_mb() {
         say(&format!("mem {test} {phase}: rss {rss} MB, peak {hwm} MB, cgroup peak {cg:?} MB"));
     }
+}
+
+/// The size of the live model's database and of the session's work copy, in MB.
+pub fn model_sizes(s: &UiSession, ed: &Editor) -> String {
+    let db = ed.model.sql();
+    let pragma = |p: &str| db.query_row(&format!("PRAGMA {p}"), [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+    let live = pragma("page_count") * pragma("page_size") >> 20;
+    let work = s.work_path().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len() >> 20);
+    format!("live model {live} MB, work copy {work:?} MB")
 }
 
 /// A sampler thread: a memory line every 15 s, and an abort with a clear line when the process

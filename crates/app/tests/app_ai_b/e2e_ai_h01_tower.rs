@@ -133,7 +133,7 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     assert!(results[0].0.contains("steel_frame") && results[0].0.contains("connect_members"), "{}", results[0].0);
 
-    mem_note(file, "turn done");
+    mem_note(file, &format!("turn done; {}", model_sizes(&s, &ed)));
     let plan = plan_of(&s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
     // the phases of the Apply go out with its times (process-wide: H01 and H11 add up)
