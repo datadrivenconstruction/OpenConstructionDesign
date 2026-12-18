@@ -237,9 +237,9 @@ fn a_block_of_hatches_alone_cannot_pass_the_coordinate_limit() {
         &[(10, "0"), (20, "0"), (11, "1e6"), (21, "0"), (12, "0"), (22, "1e6"), (13, "1e6"), (23, "1e6")],
     );
     for (what, e) in [("hatch", Entity::Unknown(hatch)), ("solid", solid)] {
-        // content at 1e6 m times 1e12 lands at 1e18 m
+        // the scale itself is allowed: only the content at 1e6 m times 1e6 is out of reach
         let mut far = ins("B");
-        far.scale = [1e12, 1e12, 1.0];
+        far.scale = [1e6, 1e6, 1.0];
         let d = doc(vec![Entity::Insert(far), Entity::Insert(ins("B"))], vec![block("B", vec![e])]);
         let (_, rep) = import(&d);
         assert_eq!((rep.hatches, rep.inserts, rep.skipped_unknown), (1, 1, 1), "{what}: {rep:?}");
