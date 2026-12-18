@@ -9,13 +9,13 @@ use serde_json::Value as J;
 use std::collections::BTreeSet;
 
 /// Every group loaded, generator tools on (estimated 40.2k before sharing repeated sub-schemas).
-const MAX_ALL_ON: u64 = 39_400;
+const MAX_ALL_ON: u64 = 1;
 /// The core alone, generator tools on (7.76k before).
-const MAX_CORE_ON: u64 = 7_270;
+const MAX_CORE_ON: u64 = 1;
 /// Every group loaded, generator tools off, the default (30.6k before).
-const MAX_ALL_OFF: u64 = 29_600;
+const MAX_ALL_OFF: u64 = 1;
 /// What loading the delivery group adds on top of the core (3.6k before).
-const MAX_DELIVERY: u64 = 3_620;
+const MAX_DELIVERY: u64 = 1;
 
 /// Every group the chat can load whole; an on-demand group loads tool by tool and is capped
 /// per tool below.
@@ -24,7 +24,7 @@ fn all_groups() -> BTreeSet<String> {
 }
 
 /// The dearest single on-demand tool, as it lands on top of every loaded group.
-const MAX_ON_DEMAND_ONE: u64 = 1_200;
+const MAX_ON_DEMAND_ONE: u64 = 1;
 
 #[test]
 fn the_chat_schemas_stay_within_their_token_caps() {
