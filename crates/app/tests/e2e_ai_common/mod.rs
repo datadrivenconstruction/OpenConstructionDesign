@@ -284,6 +284,49 @@ pub fn phases() -> String {
     out.join(", ")
 }
 
+/// Resident and peak memory of this process in MB (Linux: /proc; elsewhere `None`), and the
+/// cgroup's own peak when the runner has one.
+pub fn memory_mb() -> Option<(u64, u64, Option<u64>)> {
+    let s = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kb = |key: &str| -> Option<u64> {
+        s.lines().find(|l| l.starts_with(key))?.split_whitespace().nth(1)?.parse().ok()
+    };
+    let cg = std::fs::read_to_string("/sys/fs/cgroup/memory.peak")
+        .ok()
+        .and_then(|t| t.trim().parse::<u64>().ok())
+        .map(|b| b >> 20);
+    Some((kb("VmRSS:")? >> 10, kb("VmHWM:")? >> 10, cg))
+}
+
+fn say(line: &str) {
+    // past the test's output capture, like the Apply times
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());
+}
+
+/// One memory line for a phase of a test (the process is shared by the tests that run beside it).
+pub fn mem_note(test: &str, phase: &str) {
+    if let Some((rss, hwm, cg)) = memory_mb() {
+        say(&format!("mem {test} {phase}: rss {rss} MB, peak {hwm} MB, cgroup peak {cg:?} MB"));
+    }
+}
+
+/// A sampler thread: a memory line every 15 s, and an abort with a clear line when the process
+/// passes `limit_mb`, so a runaway test ends the job with its log instead of losing the machine.
+pub fn watch_memory(limit_mb: u64) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(15));
+            let Some((rss, hwm, cg)) = memory_mb() else { return };
+            say(&format!("mem sample: rss {rss} MB, peak {hwm} MB, cgroup peak {cg:?} MB"));
+            if rss > limit_mb {
+                say(&format!("mem LIMIT: rss {rss} MB is over {limit_mb} MB, aborting the test binary"));
+                std::process::abort();
+            }
+        });
+    });
+}
+
 pub fn assert_copy_is_live(s: &UiSession, ed: &Editor) {
     let work = Model::open_copy(&s.work_path().unwrap().to_string_lossy()).unwrap();
     assert_same(
