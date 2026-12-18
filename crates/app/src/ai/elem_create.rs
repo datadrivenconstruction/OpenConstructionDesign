@@ -73,7 +73,7 @@ pub fn kind(word: &str) -> Option<&'static str> {
 pub fn fields(word: &str) -> Option<J> {
     let create: &[&str] = match kind(word)? {
         "railing" => &["path [[x,y,z],...], or stair ref and side left|right, or ramp ref and side (follows its runs and landings), or floor ref along its edge on its top, 0.05 m in: the outer edge or hole N (0 first), the whole loop, or from [x,y] to [x,y] with the slab on the left (counter-clockwise round the outer edge, clockwise round a hole)"],
-        "ramp" => &["path [[x,y],...] from bottom to top", "top_level (default the next level up)"],
+        "ramp" => &["path [[x,y],...] from bottom to top: a longer path than the slope needs is climbed more gently to its last point, a shorter one is extended", "top_level (default the next level up)"],
         "iso_footing" => &["at [x,y]", "column ref (at is then the offset from it; without at and top_offset the top is at the column base, as the footing tool)", "size [width, length, height] (1.2, 1.2, 0.5)", "top_offset (0)"],
         "strip_footing" => &["a [x,y]", "b [x,y]", "or wall ref alone (along its mid-thickness, top at its base, as the strip tool)", "width (0.6)", "depth (0.4)", "top_offset (0)"],
         "raft" => &["ring [[x,y],...]", "thickness (0.4)", "edge_width, edge_depth: edge beam (0, 0)", "top_offset (0)"],
@@ -117,7 +117,7 @@ pub fn fields(word: &str) -> Option<J> {
             "dir [x,y] measuring direction, default along the points", "side 1 left or -1 right (1)", "offset (0.5; angular 1, radial 0)",
             "tag: of a door, window, room, wall or comp ref, leader true|false (false); placed in the first free spot as the tag tool",
         ],
-        "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline", "dormer true on a roof: the opening is a dormer, as the dormer tool makes it (false)"],
+        "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline", "dormer true on a roof: the opening is a dormer, as the dormer tool makes it (false); its ring goes to the outer faces of the dormer walls"],
         _ => &["a [x,y]", "b [x,y]"],
     };
     if kind(word) == Some("host_opening") {
@@ -675,6 +675,7 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             };
             let mut s = RampSpec::new(level, Some(top), outline("path")?);
             (s.slope, s.landing, s.max_run) = crate::tools::ramp_numbers(m);
+            m.fit_ramp(&mut s)?;
             m.add_ramp(&s)
         }
         "iso_footing" => {

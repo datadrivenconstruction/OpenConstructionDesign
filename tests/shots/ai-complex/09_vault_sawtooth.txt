@@ -11,3 +11,6 @@ wait 4
 cam -6,-24,14 18,4,3
 frames 30
 shot 09_vault_sawtooth.png
+cam 50,-14,11 27,4,4
+frames 30
+shot 09_vault_sawtooth_outside.png

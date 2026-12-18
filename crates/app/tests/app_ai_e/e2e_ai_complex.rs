@@ -149,7 +149,8 @@ fn c05_ramp_railings_follow_the_runs_and_round_the_corner_landing() {
     let ed = build("05", case_text!("05_ramp_railings"));
     let ramp = ids(&ed, "ramp")[0];
     let lay = ed.model.ramp_layout(ramp).unwrap();
-    eprintln!("ramp end {:?} top {}", lay.end(), lay.top_z());
+    let end = lay.end();
+    assert!((end.x - 7.0).abs() < 0.01 && (end.y - 8.0).abs() < 0.01, "the ramp meets the terrace edge at 7, 8: {end:?}");
     let r = ids(&ed, "railing");
     let (left, right) = (rail(&ed, r[0]), rail(&ed, r[1]));
     climbs(&left, 0.0, 0.9, "left ramp railing");
@@ -172,6 +173,11 @@ fn c07_hip_and_gable_roofs_with_a_dormer() {
     let ed = build("07", case_text!("07_hip_gable_dormer"));
     let dormers: i64 = ed.model.sql().query_row("SELECT count(*) FROM host_opening WHERE dormer=1", [], |r| r.get(0)).unwrap_or(-1);
     assert_eq!(dormers, 1, "dormer opening");
+    let gable = ids(&ed, "roof")[1];
+    for &w in &ids(&ed, "wall")[8..] {
+        let top: Option<i64> = ed.model.sql().query_row("SELECT top_roof FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        assert_ne!(top, Some(gable), "the main roof cuts down dormer wall {w}");
+    }
 }
 
 #[test]

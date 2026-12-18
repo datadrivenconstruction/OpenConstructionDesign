@@ -217,6 +217,48 @@ impl RampDef {
         Ok(())
     }
 
+    /// How far past the path's last point the ramp ends (negative: short of it).
+    fn overrun(&self) -> Option<f64> {
+        let path = simplify(&self.path);
+        let [.., a, b] = path[..] else { return None };
+        let len = (b - a).len();
+        let d = (b - a) * (1.0 / len);
+        let v = self.layout().ok()?.end() - a;
+        let on_last = (v - d * v.dot(d)).len() < 1e-6 && v.dot(d) > 0.0;
+        Some(if on_last { v.dot(d) - len } else { f64::NEG_INFINITY })
+    }
+
+    /// The ramp that ends at its path's last point: a path longer than the slope needs is climbed
+    /// more gently. A path too short for the slope is left as it is (its end is extended).
+    pub fn fitted(&self) -> RampDef {
+        const NEAR: f64 = 1e-3;
+        if !self.overrun().is_some_and(|o| o < -NEAR) {
+            return self.clone();
+        }
+        let total: f64 = self.path.windows(2).map(|s| (s[1] - s[0]).len()).sum();
+        // where a landing would fall on the end, somewhat shorter runs move it away
+        for k in 0..60 {
+            let mut d = self.clone();
+            d.max_run = self.max_run * (1.0 - 0.01 * k as f64);
+            let (mut lo, mut hi) = (self.rise / (2.0 * total), self.slope);
+            for _ in 0..60 {
+                d.slope = (lo + hi) / 2.0;
+                match d.overrun() {
+                    Some(o) if o.abs() < NEAR => {
+                        // no stub of a run after the last landing
+                        if d.layout().is_ok_and(|r| r.flights.last().is_some_and(|f| f.len >= 0.5)) {
+                            return d;
+                        }
+                        break;
+                    }
+                    Some(o) if o < 0.0 => hi = d.slope,
+                    _ => lo = d.slope,
+                }
+            }
+        }
+        self.clone()
+    }
+
     pub fn layout(&self) -> Result<Ramp, String> {
         self.check()?;
         let path = simplify(&self.path);
@@ -519,6 +561,22 @@ mod tests {
             landing: 1.5,
             max_run: 9.0,
         }
+    }
+
+    #[test]
+    fn a_long_path_is_climbed_gently_to_its_last_point() {
+        let d = def(vec![v2(0.0, 0.0), v2(7.0, 0.0), v2(7.0, 8.0)], 0.9);
+        assert!((d.layout().unwrap().end() - v2(7.0, 8.0)).len() > 1.0, "the standard slope stops short");
+        // one straight path whose end would meet a landing as well
+        for d in [d, def(vec![v2(0.0, 0.0), v2(10.0, 0.0)], 0.7)] {
+            let f = d.fitted();
+            let r = f.layout().unwrap();
+            assert!((r.end() - *d.path.last().unwrap()).len() < 2e-3, "{:?}", r.end());
+            assert!(r.flights.last().unwrap().len >= 0.5, "no stub run at the end");
+            assert!((r.top_z() - d.rise).abs() < 1e-6 && f.slope <= d.slope && f.max_run <= d.max_run);
+        }
+        let short = def(vec![v2(0.0, 0.0), v2(5.0, 0.0)], 0.9);
+        assert_eq!(short.fitted(), short);
     }
 
     #[test]
