@@ -692,7 +692,7 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
             b.leaf(&mut leaves, Leaf { a: pa, b: pb, up: x, sec: s, role: m.role, level: 1, face: NO_FACE, heel: false });
         }
     }
-    // joints of the tower lattice: base plates on the ground, a gusset per plane of members
+    // joints of the tower lattice: foot plates on the ground, a gusset per plane of members
     let proto_of: HashMap<u32, u32> = roots.iter().map(|r| (r.member, r.proto)).collect();
     let mut plates = vec![];
     for n in 0..nn {

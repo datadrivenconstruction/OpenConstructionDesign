@@ -276,7 +276,7 @@ fn equipment_and_lift_families_export_their_own_types() {
     let cases = [
         ("Fire Pump", "IFCPUMPTYPE"),
         ("Centrifugal Pump", "IFCPUMPTYPE"),
-        ("Gate Valve", "IFCVALVETYPE"),
+        ("Linear Valve", "IFCVALVETYPE"),
         ("Pressure Vessel", "IFCTANKTYPE"),
         ("Heat Exchanger", "IFCHEATEXCHANGERTYPE"),
         ("Glulam Column", "IFCCOLUMNTYPE"),

@@ -19,7 +19,7 @@ pub struct Region {
     pub holes: Vec<Vec<P>>,
 }
 
-/// From storey `from` (0 = ground) up: the base plate set back, moved and turned.
+/// From storey `from` (0 = ground) up: the ground-floor outline set back, moved and turned.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Level {
     pub from: u32,
@@ -38,7 +38,7 @@ pub struct Plate {
     pub twist: f64,
     /// Set-back per storey, m; negative grows the floors upward.
     pub taper: f64,
-    /// Turning point of every rotation: the centroid of the base plate.
+    /// Turning point of every rotation: the centroid of the ground-floor outline.
     pub pivot: P,
     /// Degrees the footprint was turned; terrace steps face their side of the turned plate.
     pub rotation: f64,
@@ -660,7 +660,7 @@ impl Plate {
         Ok(Region { outer, holes })
     }
 
-    /// Whether every floor is the base plate.
+    /// Whether every floor has the ground-floor outline.
     pub fn uniform(&self) -> bool {
         self.twist == 0.0
             && self.taper == 0.0

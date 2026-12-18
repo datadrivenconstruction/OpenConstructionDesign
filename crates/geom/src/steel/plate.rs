@@ -195,7 +195,7 @@ pub fn crossing(o: V3, e1: V3, e2: V3, t_ply: f64) -> Plate {
     Plate { kind: PlateKind::Crossing, o, e1, e2, t: 0.0, outline: hull(pts), d: s.d, d0: s.d0, rivets: vec![(0.0, 0.0)] }
 }
 
-/// Base plate under a member foot `size` wide: anchor rods from the connection catalogue on a
+/// Foot plate under a member foot `size` wide: anchor rods from the connection catalogue on a
 /// square around the foot, edge distance by the catalogue's layout rule.
 pub fn base(o: V3, size: f64, t: f64) -> Plate {
     let c = super::catalog::catalog();

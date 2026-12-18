@@ -528,6 +528,7 @@ impl RuleSet {
         let mut next = self.clone();
         let mut errs = vec![];
         for (id, v) in o {
+            let id = if id == "plant.valve.ball_to" { "plant.valve.quarter_turn_to" } else { id.as_str() };
             let r = match v {
                 J::Number(_) | J::Bool(_) | J::String(_) => next.set_json(layer, id, v),
                 J::Null => {

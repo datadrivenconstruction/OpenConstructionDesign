@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Piastra di base del pilastro",
+ "steel.type.foot_plate": "Piastra di base del pilastro",
  "steel.type.pinned": "Collegamento trave a cerniera",
  "steel.type.rigid_end_plate": "Piastra d'estremità rigida",
  "steel.type.beam_splice": "Giunto di travi",

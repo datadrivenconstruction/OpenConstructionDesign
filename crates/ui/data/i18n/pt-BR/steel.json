@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Chapa de base do pilar",
+ "steel.type.foot_plate": "Chapa de base do pilar",
  "steel.type.pinned": "Ligação de viga articulada",
  "steel.type.rigid_end_plate": "Chapa de extremidade rígida",
  "steel.type.beam_splice": "Emenda de viga",

@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "柱脚底板",
+ "steel.type.foot_plate": "柱脚底板",
  "steel.type.pinned": "铰接梁连接",
  "steel.type.rigid_end_plate": "刚性端板",
  "steel.type.beam_splice": "梁拼接",

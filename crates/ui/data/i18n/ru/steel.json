@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "База колонны",
+ "steel.type.foot_plate": "База колонны",
  "steel.type.pinned": "Шарнирное опирание балки",
  "steel.type.rigid_end_plate": "Жёсткий узел на торцевой пластине",
  "steel.type.beam_splice": "Стык балки",

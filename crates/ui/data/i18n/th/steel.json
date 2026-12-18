@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "แผ่นฐานเสา",
+ "steel.type.foot_plate": "แผ่นฐานเสา",
  "steel.type.pinned": "จุดต่อคานแบบหมุด",
  "steel.type.rigid_end_plate": "แผ่นปลายแบบแข็งเกร็ง",
  "steel.type.beam_splice": "จุดต่อคาน",
