@@ -18,8 +18,8 @@ use super::tabs::{btn, hint, menu_rows, num_col, pick_idx, picked_row, section_g
 use super::{catalog_import, Project, Session};
 use crate::ui_kit::KitScroll;
 
-/// Height of the grid: about ten rows, the rest scrolls.
-const GRID_H: f32 = 260.0;
+/// Height of the grid: the form of the picked row stays in view under it, the rest scrolls.
+const GRID_H: f32 = 160.0;
 
 #[derive(Default)]
 pub struct Panel {
@@ -316,14 +316,15 @@ pub(super) fn take(cat: &Catalog, s: &mut Session, f: &Family, length: &str) {
     }
 }
 
-/// The editor on the Tables tab for the UI pictures.
-pub(crate) fn demo(empty: bool) -> Result<(), String> {
+/// The editor on the Tables tab for the UI pictures: a table of `rows` sizes, or none for 0.
+pub(crate) fn demo(rows: usize) -> Result<(), String> {
+    let empty = rows == 0;
     let mut text = String::from("family Coupling\ncategory generic\nhost none\nparam DN length type 50mm\n");
     if !empty {
         text += "table Sizes cols(key DN length mm, D length mm, L length mm, Bolts int, Article text) rows(";
-        for k in 1..=40 {
-            let end = if k < 40 { "; " } else { ")\n" };
-            let n = k * 10;
+        for k in 1..=rows {
+            let end = if k < rows { "; " } else { ")\n" };
+            let n = k * if rows < 5 { 50 } else { 10 };
             text += &format!("{n}, {}.5, {}, {}, \"C-{n}\"{end}", n * 9 / 5 + 22, n + 12, 4 + n / 100 * 4);
         }
         text += "param D length type = lookup(Sizes, D, DN)\nparam L length type = lookup(Sizes, L, DN)\n";
@@ -336,7 +337,7 @@ pub(crate) fn demo(empty: bool) -> Result<(), String> {
         s.tab = super::Tab::Tables;
         s.f.tb.sel = if empty { String::new() } else { "Sizes".into() };
         s.f.tb.name = "Sizes".into();
-        s.f.tb.row = (!empty).then_some(4);
+        s.f.tb.row = (!empty).then_some(4.min(rows.saturating_sub(1)));
         st.open = true;
         st.docs.push(s);
         st.active = st.docs.len() - 1;

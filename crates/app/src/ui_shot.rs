@@ -38,7 +38,7 @@
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
-//!   table-demo [empty]  the family editor on its size tables: 40 sizes with a row picked, or none yet
+//!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
@@ -830,7 +830,7 @@ pub fn run(
                 crate::shot_scenes::look_family(&mut app.ed, name.trim(), lod).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
-            "table-demo" => crate::family_editor::size_tables::demo(s.arg.trim() == "empty").map_err(|e| err(&e))?,
+            "table-demo" => crate::family_editor::size_tables::demo(s.arg.trim().parse().unwrap_or(40)).map_err(|e| err(&e))?,
             "area-demo" => {
                 crate::shot_scenes::area_floor(&mut app.ed).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
