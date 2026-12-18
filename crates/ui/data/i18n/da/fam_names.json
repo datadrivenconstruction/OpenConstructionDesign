@@ -165,5 +165,8 @@
  "fam.type.genset": "Generatorsæt",
  "fam.type.string": "Streng",
  "fam.type.core": "kerne",
- "fam.type.span": "spændvidde"
+ "fam.type.span": "spændvidde",
+ "fam.name.heat_generator": "Varmeproducent",
+ "fam.name.cooling_cassette": "Kølekassette",
+ "fam.name.water_entry": "Vandindføring"
 }

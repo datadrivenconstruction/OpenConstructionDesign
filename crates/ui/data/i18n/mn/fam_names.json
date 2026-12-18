@@ -165,5 +165,8 @@
  "fam.type.genset": "Генсет",
  "fam.type.string": "Мөр",
  "fam.type.core": "цөм",
- "fam.type.span": "завсар"
+ "fam.type.span": "завсар",
+ "fam.name.heat_generator": "Дулаан үүсгүүр",
+ "fam.name.cooling_cassette": "Хөргөлтийн кассет",
+ "fam.name.water_entry": "Усны оруулга"
 }

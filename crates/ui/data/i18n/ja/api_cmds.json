@@ -95,5 +95,6 @@
  "api.cmd.list_groups": "要素グループをインスタンスとメンバー付きで一覧表示",
  "api.cmd.list_boundary_links": "輪郭エッジと追従する壁を一覧表示",
  "api.cmd.render_sheet": "図面シートのオフスクリーン画像",
- "api.cmd.check_layout": "ドアの有効スペース、到達性、部屋の幅"
+ "api.cmd.check_layout": "ドアの有効スペース、到達性、部屋の幅",
+ "api.cmd.layout_services": "建物全体の設備を計画"
 }

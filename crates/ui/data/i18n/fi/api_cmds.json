@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Avaa esimerkkiprojekti",
  "api.cmd.list_versions": "Luettele projektin säilytetyt versiot",
  "api.cmd.compare_versions": "Vertaa kahta säilytettyä versiota",
- "api.cmd.restore_version": "Pyydä palauttamaan säilytetty versio"
+ "api.cmd.restore_version": "Pyydä palauttamaan säilytetty versio",
+ "api.cmd.layout_services": "Suunnittele koko rakennuksen talotekniikka"
 }

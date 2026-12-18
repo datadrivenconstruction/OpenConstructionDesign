@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Örnek projeyi aç",
  "api.cmd.list_versions": "Saklanan proje sürümlerini listele",
  "api.cmd.compare_versions": "Saklanan iki sürümü karşılaştır",
- "api.cmd.restore_version": "Saklanan bir sürümü geri yükleme isteği"
+ "api.cmd.restore_version": "Saklanan bir sürümü geri yükleme isteği",
+ "api.cmd.layout_services": "Tüm binanın tesisatını planla"
 }

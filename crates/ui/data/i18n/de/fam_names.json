@@ -165,5 +165,8 @@
  "fam.type.genset": "Notstromaggregat",
  "fam.type.string": "Strang",
  "fam.type.core": "Kern",
- "fam.type.span": "Spannweite"
+ "fam.type.span": "Spannweite",
+ "fam.name.heat_generator": "Wärmeerzeuger",
+ "fam.name.cooling_cassette": "Kühlkassette",
+ "fam.name.water_entry": "Hauswassereinführung"
 }

@@ -165,5 +165,8 @@
  "fam.type.genset": "Aggregat",
  "fam.type.string": "Vange",
  "fam.type.core": "kjerne",
- "fam.type.span": "spenn"
+ "fam.type.span": "spenn",
+ "fam.name.heat_generator": "Varmekilde",
+ "fam.name.cooling_cassette": "Kjølekassett",
+ "fam.name.water_entry": "Vanninntak"
 }

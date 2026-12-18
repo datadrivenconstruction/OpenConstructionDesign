@@ -143,5 +143,6 @@
  "ai.tool.add_railing": "Adding a railing",
  "ai.tool.add_ramp": "Adding a ramp",
  "ai.tool.edit_phases": "Editing phases",
- "ai.tool.self_check": "Checking pictures of the result"
+ "ai.tool.self_check": "Checking pictures of the result",
+ "ai.tool.layout_services": "Laying out building services"
 }

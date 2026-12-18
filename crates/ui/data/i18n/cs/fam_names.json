@@ -165,5 +165,8 @@
  "fam.type.genset": "Agregát",
  "fam.type.string": "Řetězec",
  "fam.type.core": "jádro",
- "fam.type.span": "rozpětí"
+ "fam.type.span": "rozpětí",
+ "fam.name.heat_generator": "Zdroj tepla",
+ "fam.name.cooling_cassette": "Chladicí kazeta",
+ "fam.name.water_entry": "Vodovodní přípojka"
 }

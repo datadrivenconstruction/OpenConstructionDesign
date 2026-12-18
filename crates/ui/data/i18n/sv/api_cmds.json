@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Öppna exempelprojektet",
  "api.cmd.list_versions": "Lista sparade versioner av projektet",
  "api.cmd.compare_versions": "Jämför två sparade versioner",
- "api.cmd.restore_version": "Begär återställning av en sparad version"
+ "api.cmd.restore_version": "Begär återställning av en sparad version",
+ "api.cmd.layout_services": "Planera installationerna i hela byggnaden"
 }

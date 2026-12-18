@@ -1,0 +1,830 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The steps of a layout: fixtures, demand of every room, risers, plant, terminals, routes; and
+//! the tool that asks for it.
+
+use super::*;
+use crate::ai::fmt::{self, Out};
+use crate::ai::mep_plan::MepOp;
+use crate::ai::plan::PlanOp;
+use crate::ai::session::{Core, Done};
+use ddc_ai::registry::{CmdError, ErrorCode};
+use ddc_ai::CallCx;
+
+/// Rooms a plant stands in, best first.
+fn plant_rank(r: &Room) -> Option<u8> {
+    use RoomKind::*;
+    if r.core() {
+        return None;
+    }
+    Some(match () {
+        _ if r.is(&[Technical]) => 0,
+        _ if r.is(&[Storage]) => 1,
+        _ if r.is(&[Parking, Workshop]) => 2,
+        _ if r.wet() => 3,
+        _ if r.hall() => 4,
+        _ => 5,
+    })
+}
+
+/// Demand of one room in the units its terminals take.
+#[derive(Clone, Copy, Default)]
+struct Need {
+    supply: f64,
+    extract: f64,
+    radiators: usize,
+    cassettes: usize,
+    heads: usize,
+    lights: usize,
+    sockets: usize,
+}
+
+fn ceil(v: f64) -> usize {
+    (v - 1e-6).ceil().max(0.0) as usize
+}
+
+/// Air unit by flow, m3/h: type, length, width, height.
+fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
+    match q {
+        q if q <= 600.0 => ("900x600", 0.9, 0.6, 0.5),
+        q if q <= 5000.0 => ("2000x1000", 2.0, 1.0, 1.4),
+        q if q <= 14000.0 => ("3000x1400", 3.0, 1.4, 1.8),
+        _ => ("6000x2200", 6.0, 2.2, 2.2),
+    }
+}
+
+/// A unit of the plant: family and type, its plan size and height, the flow of its connectors
+/// and the height it hangs at when it goes on a wall.
+struct Unit<'a> {
+    family: &'a str,
+    ty: &'a str,
+    size: (f64, f64, f64),
+    flow: f64,
+    what: String,
+    wall: Option<f64>,
+}
+
+impl Run<'_, '_, '_> {
+    /// Rooms that need water and have no fixture yet get the fixtures of their use.
+    fn fixtures(&mut self) -> Result<(), PlanError> {
+        let ports = self.cx.ed.model.component_ports(None)?;
+        let mut puts = vec![];
+        let put = |spec: DeviceSpec, room: usize| Put { spec, room: Some(room), role: "fixture" };
+        for i in 0..self.b.rooms.len() {
+            let r = &self.b.rooms[i];
+            let (li, z) = (r.level, self.b.levels[r.level].z);
+            let has = ports.iter().any(|p| {
+                let at = (p.at.0, p.at.1);
+                matches!(p.system, Some(SystemKind::Sanitary | SystemKind::ColdWater))
+                    && (-0.5..3.0).contains(&(p.at.2 - z))
+                    && (r.area.contains(at) || r.area.clearance(at) < 0.3)
+            });
+            if has {
+                continue;
+            }
+            let bath = r.is(&[RoomKind::Bath]);
+            let kitchen = r.is(&[RoomKind::Kitchen]);
+            if r.wet() {
+                // a public toilet of some size gets a row
+                let n = if bath { 1 } else { ceil(r.area.area / 8.0).clamp(1, 6) };
+                for s in self.b.along(i, n, 0.8, 0.95, true, &[]) {
+                    puts.extend(self.b.on_wall(li, "WC", "Floor 650", &s, 0.0).map(|d| put(d, i)));
+                }
+                for s in self.b.along(i, n.div_ceil(2), 0.7, 0.75, true, &[]) {
+                    puts.extend(self.b.on_wall(li, "Washbasin", "500", &s, 0.0).map(|d| put(d, i)));
+                }
+                if bath {
+                    for s in self.b.along(i, 1, 0.9, 0.95, false, &[]) {
+                        puts.push(put(self.b.on_floor(li, "Shower Tray", "900x900", &s, 0.9), i));
+                    }
+                }
+            } else if kitchen {
+                for s in self.b.along(i, 1, 0.9, 0.6, false, &[]) {
+                    puts.push(put(self.b.on_floor(li, "Sink", "800x500", &s, 0.5), i));
+                }
+            }
+        }
+        let n = puts.len();
+        self.place(&puts)?;
+        if n > 0 {
+            self.rep.assumed.push(format!("{n} fixtures placed in wet rooms and kitchens that had none"));
+        }
+        Ok(())
+    }
+
+    fn needs(&self) -> Vec<Need> {
+        use RoomKind::*;
+        let homes = self.b.rooms.iter().filter(|r| r.is(&[Living, Bedroom])).count();
+        let dwelling = homes * 3 >= self.b.rooms.len();
+        let named = !self.spec.systems.is_empty();
+        let mut out: Vec<Need> = self
+            .b
+            .rooms
+            .iter()
+            .map(|r| {
+                let mut n = Need::default();
+                let a = r.area.area;
+                if r.core() || a < 1.5 {
+                    return n;
+                }
+                let wet = r.wet() || r.is(&[Kitchen]);
+                let tall = r.height() > assume::TALL;
+                if wet {
+                    n.extract = assume::WET_EXTRACT.max(a * 5.0);
+                } else if !r.hall() && !r.is(&[Parking, Technical]) {
+                    n.supply = r.air.max(a * assume::AIR_M2).max(30.0);
+                }
+                if r.conditioned && !tall && r.heat > 100.0 {
+                    n.radiators = ceil(r.heat / assume::RADIATOR_W).min(30);
+                }
+                // cooling named by the person goes to every room, else to those that run hot
+                let hot = named || (r.cool / a >= assume::COOL_FROM && !dwelling);
+                if r.conditioned && !tall && !wet && !r.hall() && hot {
+                    n.cassettes = ceil(r.cool / assume::CASSETTE_W);
+                }
+                n.heads = ceil(a / assume::HEAD_M2);
+                let work = [Office, Meeting, Classroom, Lab, Staff, Ward, Workshop, Retail, Kitchen];
+                let lux = if r.kinds.is_empty() || r.is(&work) { assume::LUX_WORK } else { assume::LUX };
+                n.lights = ceil(a * lux / (assume::LIGHT_LM * assume::UPKEEP));
+                if !r.wet() && a > 4.0 {
+                    n.sockets = ceil(a / assume::SOCKET_M2).clamp(1, 16);
+                }
+                n
+            })
+            .collect();
+        // the wet rooms draw their air through the rooms around them; the rest goes back where
+        // it came in, so the building takes in what it gives out
+        let supply: f64 = out.iter().map(|n| n.supply).sum();
+        let wet: f64 = out.iter().map(|n| n.extract).sum();
+        if supply > 0.0 && wet > supply {
+            out.iter_mut().for_each(|n| n.supply *= wet / supply);
+        } else if supply - wet > 0.05 * supply {
+            let back = (supply - wet) / supply;
+            out.iter_mut().filter(|n| n.supply > 0.0).for_each(|n| n.extract = n.supply * back);
+        }
+        out
+    }
+
+    /// Points for risers of these half sizes through every storey, in the rooms `first` if they
+    /// fit there; the places are taken. The room is None when they stand in the given shaft.
+    #[allow(clippy::type_complexity)]
+    fn bank(&mut self, half: &[f64], first: &[usize]) -> Result<Option<(Option<usize>, Vec<P>)>, PlanError> {
+        let top = self.b.levels.iter().map(|l| l.under).fold(f64::MIN, f64::max);
+        let z = (self.b.levels[0].z, top);
+        let rooms = &self.b.rooms;
+        let mut order: Vec<usize> = (0..rooms.len()).filter(|i| !rooms[*i].core()).collect();
+        let key = |i: usize| {
+            let at = first.iter().position(|f| *f == i).unwrap_or(usize::MAX);
+            (at, plant_rank(&rooms[i]), rooms[i].level)
+        };
+        order.sort_by(|a, b| key(*a).cmp(&key(*b)).then(rooms[*b].area.area.total_cmp(&rooms[*a].area.area)));
+        let mut zones: Vec<(Option<usize>, Vec<P>)> =
+            order.iter().take(24).map(|i| (Some(*i), rooms[*i].area.outer.clone())).collect();
+        if let Some(s) = self.spec.shaft.clone() {
+            zones.insert(0, (None, s));
+        }
+        let mut avoid: Vec<(P, P)> = vec![];
+        for l in &self.b.levels {
+            avoid.extend(l.floor.iter().copied());
+            avoid.extend(l.doors.iter().map(|d| ((d.0 - 0.7, d.1 - 0.7), (d.0 + 0.7, d.1 + 0.7))));
+        }
+        let storeys: Vec<Vec<Vec<P>>> = (0..self.b.levels.len())
+            .map(|i| rooms.iter().filter(|r| r.level == i && !r.core()).map(|r| r.area.outer.clone()).collect())
+            .collect();
+        let rings: Vec<Vec<P>> = zones.iter().map(|z| z.1.clone()).collect();
+        let hit = self.cx.ed.model.mep_riser_bank(half, z, &rings, &avoid, &storeys)?;
+        let Some((k, pts)) = hit else { return Ok(None) };
+        for (p, r) in pts.iter().zip(half) {
+            let bx = ((p.0 - r - 0.1, p.1 - r - 0.1), (p.0 + r + 0.1, p.1 + r + 0.1));
+            for l in &mut self.b.levels {
+                l.floor.push(bx);
+                l.ceiling.push(bx);
+            }
+        }
+        Ok(Some((zones[k].0, pts)))
+    }
+
+    /// Stands a unit in the first of `rooms` with the place for it; its index in `puts`.
+    fn unit(&mut self, rooms: &[usize], puts: &mut Vec<Put>, u: Unit<'_>) -> Option<usize> {
+        let (w, d, h) = u.size;
+        let hit = rooms.iter().find_map(|&i| {
+            let low = self.b.levels[self.b.rooms[i].level].drop.max(2.4) < h + 0.2;
+            let s = if low { None } else { self.b.along(i, 1, w, d, u.wall.is_some(), &[]).first().copied() };
+            s.map(|s| (i, s))
+        });
+        let Some((room, s)) = hit else {
+            self.rep.not_done.push(format!("{}: no room has the place for the {}", u.what, u.family));
+            return None;
+        };
+        let li = self.b.rooms[room].level;
+        let mut spec = match u.wall {
+            Some(z) => self.b.on_wall(li, u.family, u.ty, &s, z)?,
+            None => self.b.on_floor(li, u.family, u.ty, &s, d),
+        };
+        spec.flow = (u.flow > 0.0).then_some(u.flow);
+        self.rep.plant.push(json!({
+            "unit": u.family, "type": u.ty, "room": self.b.rooms[room].area.label,
+            "level": self.b.levels[li].name, "for": u.what,
+        }));
+        puts.push(Put { spec, room: None, role: "plant" });
+        Some(puts.len() - 1)
+    }
+
+    /// A place outside the lowest storey, beside the room `plant`, for a unit `w` long and `d`
+    /// deep whose front faces the building: centre and rotation.
+    fn outside(&self, plant: usize, w: f64, d: f64) -> Option<(P, f64)> {
+        use std::f64::consts::PI;
+        let li = self.b.rooms[plant].level;
+        let rings = self.b.rooms.iter().filter(|r| r.level == li).flat_map(|r| r.area.outer.iter().copied());
+        let (lo, hi) = bounds(&rings.collect::<Vec<P>>());
+        let (a, b) = bounds(&self.b.rooms[plant].area.outer);
+        let c = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+        let off = d / 2.0 + 1.5;
+        let mut all: Vec<(P, f64)> = vec![];
+        for k in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0] {
+            all.push(((c.0 + k, lo.1 - off), PI));
+            all.push(((c.0 + k, hi.1 + off), 0.0));
+            all.push(((lo.0 - off, c.1 + k), PI / 2.0));
+            all.push(((hi.0 + off, c.1 + k), -PI / 2.0));
+        }
+        let doors = &self.b.levels[li].doors;
+        all.retain(|(p, _)| doors.iter().all(|q| dist(*q, *p) > w / 2.0 + 2.5));
+        all.into_iter().min_by(|x, y| dist(x.0, c).total_cmp(&dist(y.0, c)))
+    }
+
+    /// Drains gathered into stacks: those near each other in plan share one through all storeys.
+    fn stacks(&mut self, drains: &[(i64, String, P, f64)]) -> Result<Vec<Net>, PlanError> {
+        let mut groups: Vec<Vec<usize>> = vec![];
+        for i in 0..drains.len() {
+            let near = |g: &Vec<usize>| g.iter().any(|j| dist(drains[*j].2, drains[i].2) <= assume::STACK_REACH);
+            let (close, mut far): (Vec<_>, Vec<_>) = groups.into_iter().partition(near);
+            let mut own: Vec<usize> = close.into_iter().flatten().collect();
+            own.push(i);
+            far.push(own);
+            groups = far;
+        }
+        let mut out = vec![];
+        for g in groups {
+            let first: Vec<usize> = (0..self.b.rooms.len())
+                .filter(|i| {
+                    let r = &self.b.rooms[*i];
+                    let z = self.b.levels[r.level].z;
+                    g.iter().any(|j| {
+                        let d = &drains[*j];
+                        (d.3 - z).abs() < 2.0 && (r.area.contains(d.2) || r.area.clearance(d.2) < 0.3)
+                    })
+                })
+                .collect();
+            let Some((_, at)) = self.bank(&[0.07], &first)? else {
+                self.rep.not_done.push(format!("drainage of {} fixtures: no place for a stack free on every storey", g.len()));
+                continue;
+            };
+            let mut n = Net::new("drainage", "Waste", SystemKind::Sanitary, 0.07, 0.0);
+            n.riser = at.first().copied();
+            n.to = g.iter().map(|j| (drains[*j].0, drains[*j].1.clone())).collect();
+            out.push(n);
+        }
+        Ok(out)
+    }
+
+    /// Gives the nets their risers: side by side in one place, else each where it finds room.
+    /// The room they stand in, if any.
+    fn risers(&mut self, nets: &mut Vec<Net>) -> Result<Option<usize>, PlanError> {
+        let half: Vec<f64> = nets.iter().map(|n| n.half).collect();
+        let mut home = None;
+        if let Some((room, at)) = self.bank(&half, &[])? {
+            home = room;
+            nets.iter_mut().zip(at).for_each(|(n, p)| n.riser = Some(p));
+        } else {
+            for n in nets.iter_mut() {
+                match self.bank(&[n.half], &[])? {
+                    Some((room, at)) => {
+                        home = home.or(room);
+                        n.riser = at.first().copied();
+                    }
+                    None => self.rep.not_done.push(format!(
+                        "{}: no place for a riser free on every storey; keep a shaft free and give it as shaft",
+                        n.name
+                    )),
+                }
+            }
+            nets.retain(|n| n.riser.is_some());
+        }
+        for n in nets.iter() {
+            if let Some(p) = n.riser {
+                self.rep.risers.push(json!({"system": n.name, "at": [fmt::num(p.0), fmt::num(p.1)]}));
+            }
+        }
+        Ok(home)
+    }
+
+    pub(super) fn lay(&mut self) -> Result<(), PlanError> {
+        if self.wants("water") || self.wants("drainage") {
+            self.fixtures()?;
+        }
+        let needs = self.needs();
+        let many = self.b.levels.len() > 1;
+        let air: f64 = needs.iter().map(|n| n.supply).sum();
+        let heads: usize = needs.iter().map(|n| n.heads).sum();
+        let wet_ports = self.cx.ed.model.component_ports(None)?;
+        let taps = |k: SystemKind| -> Vec<(i64, String)> {
+            wet_ports.iter().filter(|p| p.system == Some(k)).map(|p| (p.comp, p.name.clone())).collect()
+        };
+        let drains: Vec<(i64, String, P, f64)> = wet_ports
+            .iter()
+            .filter(|p| p.system == Some(SystemKind::Sanitary))
+            .map(|p| (p.comp, p.name.clone(), (p.at.0, p.at.1), p.at.2))
+            .collect();
+        let (cold, hot) = (taps(SystemKind::ColdWater), taps(SystemKind::HotWater));
+        let both = || self.b.rooms.iter().zip(&needs);
+        let heat: f64 = both().filter(|(_, n)| n.radiators > 0).map(|(r, _)| r.heat).sum();
+        let cool: f64 = both().filter(|(_, n)| n.cassettes > 0).map(|(r, _)| r.cool).sum();
+        let vent = self.wants("ventilation") && air > 0.0;
+        let heating = self.wants("heating") && heat > 0.0;
+        let cooling = self.wants("cooling") && cool > 0.0;
+        let sprink = self.wants("sprinklers") && heads > 0;
+        let water = self.wants("water") && !cold.is_empty();
+        let power = self.wants("power");
+        if self.wants("heating") && both().any(|(r, n)| r.conditioned && n.radiators == 0 && r.heat > 1000.0) {
+            self.rep.not_done.push("heating of tall rooms: they need unit heaters or heated air, not radiators".into());
+        }
+        if self.wants("drainage") && drains.is_empty() {
+            self.rep.not_done.push("water and drainage: no fixtures, and no wet room or kitchen to put them in".into());
+        }
+        let mut waste = if self.wants("drainage") { self.stacks(&drains)? } else { vec![] };
+        // widest first: the narrow risers fill what is left of the place
+        let mut nets = vec![];
+        if vent {
+            nets.push(Net::new("ventilation", "Supply air", SystemKind::SupplyAir, radius(air), 0.28));
+            nets.push(Net::new("ventilation", "Extract air", SystemKind::ReturnAir, radius(air), 0.28));
+        }
+        if sprink {
+            nets.push(Net::new("sprinklers", "Sprinkler", SystemKind::Sprinkler, 0.06, 0.12));
+        }
+        if heating {
+            nets.push(Net::new("heating", "Heating", SystemKind::Heating, 0.07, 0.42));
+            nets.push(Net::new("heating", "Heating return", SystemKind::Heating, 0.07, 0.55));
+        }
+        if cooling {
+            nets.push(Net::new("cooling", "Chilled water", SystemKind::ChilledWater, 0.1, 0.42));
+            nets.push(Net::new("cooling", "Chilled water return", SystemKind::ChilledWater, 0.1, 0.55));
+        }
+        if water {
+            nets.push(Net::new("water", "Cold water", SystemKind::ColdWater, 0.05, 0.5));
+            if !hot.is_empty() {
+                nets.push(Net::new("water", "Hot water", SystemKind::HotWater, 0.06, 0.38));
+            }
+        }
+        if power {
+            nets.push(Net::new("power", "Power", SystemKind::Power, 0.03, 0.06));
+        }
+        let home = if many && !nets.is_empty() { self.risers(&mut nets)? } else { None };
+
+        // the plant: one room near the risers, its neighbours when it is full
+        let want = self.spec.plant.clone().map(|p| p.to_lowercase());
+        let corner = |i: usize| bounds(&self.b.rooms[i].area.outer).0;
+        let mut rooms: Vec<usize> = (0..self.b.rooms.len()).filter(|i| plant_rank(&self.b.rooms[*i]).is_some()).collect();
+        rooms.sort_by(|a, b| {
+            let key = |i: usize| {
+                let r = &self.b.rooms[i];
+                let asked = want.as_ref().is_some_and(|w| r.area.label.to_lowercase().contains(w.as_str()));
+                let rank = plant_rank(r);
+                (!asked, rank != Some(0), r.level, rank)
+            };
+            let far = |i: usize| home.map_or(-self.b.rooms[i].area.area, |h| dist(corner(i), corner(h)));
+            key(*a).cmp(&key(*b)).then(far(*a).total_cmp(&far(*b)))
+        });
+        let mut puts: Vec<Put> = vec![];
+        // (index in `puts`, net it feeds, connector)
+        let mut sources: Vec<(usize, &str, &str)> = vec![];
+        let has = |g: &str| nets.iter().any(|n| n.group == g);
+        if has("ventilation") {
+            let (ty, l, w, h) = air_unit(air);
+            let what = format!("supply and extract air {} m3/h", air.round());
+            let u = Unit { family: "Air Handling Unit", ty, size: (l, w + 0.1, h), flow: air, what, wall: None };
+            if let Some(i) = self.unit(&rooms, &mut puts, u) {
+                sources.extend([(i, "Supply air", "Supply"), (i, "Extract air", "Return")]);
+            }
+        }
+        if has("heating") {
+            let flow = heat / (4186.0 * assume::HEAT_DT);
+            let what = format!("heating {:.1} kW", heat / 1000.0);
+            let u = Unit { family: "Heat Generator", ty: "Floor unit", size: (0.8, 0.8, 1.5), flow, what, wall: None };
+            if let Some(i) = self.unit(&rooms, &mut puts, u) {
+                sources.extend([(i, "Heating", "Supply"), (i, "Heating return", "Return")]);
+            }
+        }
+        if has("sprinklers") {
+            let flow = heads.min(assume::HEADS) as f64 * 1.5;
+            let what = format!("sprinklers {flow:.0} l/s");
+            let u = Unit { family: "Fire Pump", ty: "Booster", size: (2.4, 0.9, 0.8), flow, what, wall: None };
+            if let Some(i) = self.unit(&rooms, &mut puts, u) {
+                sources.push((i, "Sprinkler", "Outlet"));
+            }
+        }
+        if has("water") {
+            let u = Unit {
+                family: "Water Entry",
+                ty: "Metered",
+                size: (0.6, 0.35, 1.2),
+                flow: 0.0,
+                what: "cold water supply".into(),
+                wall: Some(0.9),
+            };
+            if let Some(i) = self.unit(&rooms, &mut puts, u) {
+                sources.push((i, "Cold water", "Outlet"));
+            }
+        }
+        if nets.iter().any(|n| n.kind == SystemKind::HotWater) {
+            let u = Unit {
+                family: "Water Heater",
+                ty: "150 l",
+                size: (0.65, 0.65, 2.1),
+                flow: 0.0,
+                what: "hot water".into(),
+                wall: Some(0.0),
+            };
+            if let Some(i) = self.unit(&rooms, &mut puts, u) {
+                sources.push((i, "Hot water", "Hot"));
+            }
+        }
+        if has("cooling") {
+            let kw = cool / 1000.0;
+            let (ty, l, w) = match kw {
+                k if k <= 500.0 => ("Chiller 500 kW", 4.5, 2.3),
+                k if k <= 1000.0 => ("Chiller 1000 kW", 6.0, 2.3),
+                _ => ("Chiller 1500 kW", 8.0, 2.4),
+            };
+            let base = rooms.iter().copied().find(|i| self.b.rooms[*i].level == 0);
+            match base.and_then(|r| self.outside(r, l, w)) {
+                Some((p, turn)) => {
+                    let mut spec = self.b.device(0, "Chiller", ty, p, 0.0);
+                    spec.place.rotation = turn;
+                    spec.flow = Some(cool / (4186.0 * assume::COOL_DT));
+                    self.rep.plant.push(json!({
+                        "unit": "Chiller", "type": ty, "room": "outdoors",
+                        "level": self.b.levels[0].name, "for": format!("cooling {kw:.1} kW"),
+                    }));
+                    puts.push(Put { spec, room: None, role: "plant" });
+                    let i = puts.len() - 1;
+                    sources.extend([(i, "Chilled water", "CHWS"), (i, "Chilled water return", "CHWR")]);
+                }
+                None => self.rep.not_done.push("chiller: no free place beside the building".into()),
+            }
+        }
+        if power {
+            let near: Vec<P> = nets.iter().find(|n| n.group == "power").and_then(|n| n.riser).into_iter().collect();
+            for li in 0..self.b.levels.len() {
+                let mut on: Vec<usize> =
+                    rooms.iter().copied().filter(|i| self.b.rooms[*i].level == li && !self.b.rooms[*i].wet()).collect();
+                on.sort_by_key(|i| plant_rank(&self.b.rooms[*i]));
+                let spot = on.iter().find_map(|i| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied());
+                match spot.and_then(|s| self.b.on_wall(li, "Distribution Board", "600x800", &s, 1.0)) {
+                    Some(spec) => puts.push(Put { spec, room: None, role: "board" }),
+                    None => self.rep.not_done.push(format!("power on {}: no wall for a board", self.b.levels[li].name)),
+                }
+            }
+        }
+        // terminals, the wide ceiling ones first
+        for (i, n) in needs.iter().enumerate() {
+            let li = self.b.rooms[i].level;
+            let (cool, heat) = (self.b.rooms[i].cool, self.b.rooms[i].heat);
+            if cooling && n.cassettes > 0 {
+                let q = cool / (4186.0 * assume::COOL_DT);
+                self.hang(&mut puts, i, n.cassettes, 0.35, ("Cooling Cassette", "600x600"), q, "cooling");
+            }
+            if vent && n.supply > 0.0 {
+                let (per, half, ty) = if n.supply >= 300.0 { (400.0, 0.3, "600x600") } else { (150.0, 0.15, "300x300") };
+                self.hang(&mut puts, i, ceil(n.supply / per), half, ("Supply Diffuser", ty), n.supply, "supply");
+            }
+            if vent && n.extract > 0.0 {
+                let (per, half, ty) = if n.extract >= 150.0 { (400.0, 0.2, "400x400") } else { (150.0, 0.1, "200x200") };
+                self.hang(&mut puts, i, ceil(n.extract / per), half, ("Exhaust Grille", ty), n.extract, "extract");
+            }
+            if power {
+                self.hang(&mut puts, i, n.lights, 0.6, ("Ceiling Panel Light", "600x1200"), 0.0, "light");
+            }
+            if sprink {
+                self.hang(&mut puts, i, n.heads, 0.06, ("Sprinkler Head", "Pendent"), 0.0, "sprinkler");
+            }
+            if heating && n.radiators > 0 {
+                let r = &self.b.rooms[i];
+                let under: Vec<P> =
+                    self.b.levels[li].windows.iter().copied().filter(|w| r.area.clearance(*w) < 0.5).collect();
+                let spots = self.b.along(i, n.radiators, 1.0, 0.2, true, &under);
+                let q = heat / (4186.0 * assume::HEAT_DT) / spots.len().max(1) as f64;
+                for s in &spots {
+                    if let Some(mut spec) = self.b.on_wall(li, "Radiator", "1000x500", s, 0.0) {
+                        spec.flow = Some(q);
+                        puts.push(Put { spec, room: Some(i), role: "radiator" });
+                    }
+                }
+            }
+            if power && n.sockets > 0 {
+                for s in self.b.along(i, n.sockets, 0.2, 0.05, true, &[]) {
+                    let spec = self.b.on_wall(li, "Socket Outlet", "Double", &s, 0.3);
+                    puts.extend(spec.map(|spec| Put { spec, room: Some(i), role: "socket" }));
+                }
+            }
+        }
+        let ids = self.place(&puts)?;
+        for (i, name, port) in sources {
+            if let Some(n) = nets.iter_mut().find(|n| n.name == name) {
+                n.source = Some((ids[i], port.to_string()));
+            }
+            if port == "Hot" {
+                if let Some(n) = nets.iter_mut().find(|n| n.kind == SystemKind::ColdWater) {
+                    n.to.push((ids[i], "Cold".to_string()));
+                }
+            }
+        }
+        let mut room_of: HashMap<i64, usize> =
+            puts.iter().zip(&ids).filter_map(|(p, id)| p.room.map(|r| (*id, r))).collect();
+        for p in &wet_ports {
+            let at = (p.at.0, p.at.1);
+            let here = self.b.rooms.iter().position(|r| {
+                (-0.5..3.0).contains(&(p.at.2 - self.b.levels[r.level].z))
+                    && (r.area.contains(at) || r.area.clearance(at) < 0.3)
+            });
+            if let Some(r) = here {
+                room_of.insert(p.comp, r);
+            }
+        }
+        let with = |role: &str, port: &str| -> Vec<(i64, String)> {
+            puts.iter().zip(&ids).filter(|(p, _)| p.role == role).map(|(_, id)| (*id, port.to_string())).collect()
+        };
+        for n in &mut nets {
+            n.to.extend(match n.name {
+                "Supply air" => with("supply", "Air"),
+                "Extract air" => with("extract", "Air"),
+                "Sprinkler" => with("sprinkler", "Inlet"),
+                "Heating" => with("radiator", "Supply"),
+                "Heating return" => with("radiator", "Return"),
+                "Chilled water" => with("cooling", "CHWS"),
+                "Chilled water return" => with("cooling", "CHWR"),
+                "Cold water" => cold.clone(),
+                "Hot water" => hot.clone(),
+                _ => vec![],
+            });
+            n.heads = (n.kind == SystemKind::Sprinkler).then_some(assume::HEADS);
+        }
+        waste.append(&mut nets);
+        self.route(waste, &puts, &ids, &room_of)
+    }
+
+    /// Hangs `count` of a family over a room, the flow of the room shared among them.
+    #[allow(clippy::too_many_arguments)]
+    fn hang(&mut self, puts: &mut Vec<Put>, room: usize, count: usize, half: f64, (family, ty): (&str, &str), flow: f64, role: &'static str) {
+        let li = self.b.rooms[room].level;
+        let drop = self.b.levels[li].drop;
+        let pts = self.b.ceiling(room, count, half);
+        let share = (flow / pts.len().max(1) as f64 * 1000.0).round() / 1000.0;
+        for p in &pts {
+            let mut spec = self.b.device(li, family, ty, *p, drop);
+            spec.flow = (share > 0.0).then_some(share);
+            puts.push(Put { spec, room: Some(room), role });
+        }
+    }
+
+    /// Routes the nets in order, drains first, each clear of those before it and of the risers
+    /// still to come.
+    fn route(&mut self, nets: Vec<Net>, puts: &[Put], ids: &[i64], room_of: &HashMap<i64, usize>) -> Result<(), PlanError> {
+        let levels: Vec<i64> = self.b.levels.iter().map(|l| l.id).collect();
+        let mut served: BTreeMap<String, HashSet<usize>> = BTreeMap::new();
+        let mut wants: BTreeMap<String, HashSet<usize>> = BTreeMap::new();
+        // the stacks of one system are reported together
+        let mut waste = (Net::new("drainage", "Waste", SystemKind::Sanitary, 0.07, 0.0), RouteMetrics::default(), vec![]);
+        for (k, n) in nets.iter().enumerate() {
+            let keep: Vec<(String, i64, P, f64)> = nets[k + 1..]
+                .iter()
+                .filter_map(|o| o.riser.map(|p| (o, p)))
+                .flat_map(|(o, p)| levels.iter().map(move |l| (o.name.to_string(), *l, p, o.half)))
+                .collect();
+            let (mut sum, mut why) = (RouteMetrics::default(), vec![]);
+            let to = if n.kind == SystemKind::Power {
+                self.power(n, puts, ids, &mut sum, &mut why)?
+            } else {
+                let reqs = self.requests(n)?;
+                self.build(reqs, &keep, &mut sum, &mut why)?;
+                n.to.clone()
+            };
+            for t in &to {
+                if let Some(r) = room_of.get(&t.0) {
+                    wants.entry(n.group.to_string()).or_default().insert(*r);
+                    if !sum.failed.contains(t) {
+                        served.entry(n.group.to_string()).or_default().insert(*r);
+                    }
+                }
+            }
+            if n.kind == SystemKind::Sanitary {
+                waste.0.to.extend(to);
+                metrics(&mut waste.1, &sum);
+                waste.2.extend(why);
+                continue;
+            }
+            if n.source.is_none() && n.kind != SystemKind::Power {
+                self.rep.not_done.push(format!("{}: it has no plant to come from", n.name));
+            }
+            let mut shown = Net::new(n.group, n.name, n.kind, n.half, n.depth);
+            shown.source = n.source.clone();
+            shown.to = to;
+            self.note(&shown, &sum, &why);
+        }
+        if !waste.0.to.is_empty() {
+            self.note(&waste.0, &waste.1, &waste.2);
+        }
+        self.rep.rooms = self.b.rooms.iter().filter(|r| !r.core()).count();
+        self.rep.served = served.into_iter().map(|(k, v)| (k, v.len())).collect();
+        for (g, all) in wants {
+            let got = self.rep.served.get(&g).copied().unwrap_or(0);
+            if got < all.len() {
+                self.rep.not_done.push(format!("{g}: {got} of {} rooms with terminals are connected", all.len()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Power of every storey: its board on the common riser, lights and sockets in circuits.
+    fn power(&mut self, n: &Net, puts: &[Put], ids: &[i64], sum: &mut RouteMetrics, why: &mut Vec<String>) -> Result<Vec<(i64, String)>, PlanError> {
+        let mut all = vec![];
+        let boards: Vec<(i64, i64)> =
+            puts.iter().zip(ids).filter(|(p, _)| p.role == "board").map(|(p, id)| (p.spec.place.level, *id)).collect();
+        for (i, (level, board)) in boards.iter().enumerate() {
+            let devices: Vec<(i64, String)> = puts
+                .iter()
+                .zip(ids)
+                .filter(|(p, _)| p.spec.place.level == *level && matches!(p.role, "light" | "socket"))
+                .map(|(_, id)| (*id, "Power".to_string()))
+                .collect();
+            all.extend(devices.iter().cloned());
+            let Some(l) = self.b.levels.iter().find(|l| l.id == *level).filter(|_| !devices.is_empty()) else { continue };
+            let part = LayoutPart {
+                layer: l.under - n.depth,
+                hops: vec![l.under - 0.35],
+                ceiling: l.under,
+                riser: (0.0, 0.0, boards.len()),
+                lowest: i == 0,
+                ..LayoutPart::default()
+            };
+            let feeder = n.riser.filter(|_| boards.len() > 1);
+            let mut left = vec![devices];
+            let mut built = false;
+            while let Some(d) = left.pop() {
+                let model = &self.cx.ed.model;
+                let planned = match feeder {
+                    // the board is on the riser after the first part
+                    Some(p) => model.mep_plan_power_in(*board, &d, *level, 0, Some(part.clone()), Some((n.name, p, !built))),
+                    None => model.mep_plan_power_in(*board, &d, *level, 0, Some(part.clone()), None),
+                };
+                let done = match planned {
+                    Ok(p) => {
+                        let m = p.metrics;
+                        let r = push(self.cx, self.out, step(p.build));
+                        if r.is_ok() {
+                            self.declare();
+                        }
+                        r.map(|_| m)
+                    }
+                    Err(e) => Err(e.into()),
+                };
+                match done {
+                    Ok(m) => {
+                        metrics(sum, &m);
+                        built = true;
+                    }
+                    // one device the network cannot take must not leave the storey dark
+                    Err(_) if d.len() > 1 && (feeder.is_some() || !built) => {
+                        let (a, b) = d.split_at(d.len() / 2);
+                        left.push(b.to_vec());
+                        left.push(a.to_vec());
+                    }
+                    Err(e) => {
+                        sum.failed.extend(d);
+                        if !why.contains(&e.0) {
+                            why.push(e.0);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(all)
+    }
+
+    pub(super) fn assumptions(&mut self) {
+        let mut v = vec![];
+        let from = if self.b.guessed {
+            "areas, 50 W/m2 heating and 60 W/m2 cooling, as the model gives no loads"
+        } else {
+            "the design loads of the rooms (room_loads)"
+        };
+        v.push(format!("demand from {from}"));
+        if self.wants("ventilation") {
+            v.push(format!(
+                "outdoor air of the room loads, at least {} m3/h per m2; wet rooms and kitchens extract 5 m3/h per m2, at least {} m3/h; ducts at 5 m/s",
+                assume::AIR_M2,
+                assume::WET_EXTRACT
+            ));
+        }
+        if self.wants("heating") {
+            v.push(format!("radiators of {} W, heating water {} K drop, pipes at 1.2 m/s", assume::RADIATOR_W, assume::HEAT_DT));
+        }
+        if self.wants("cooling") {
+            v.push(format!(
+                "cassettes of {} W in rooms from {} W/m2, chilled water {} K rise",
+                assume::CASSETTE_W,
+                assume::COOL_FROM,
+                assume::COOL_DT
+            ));
+        }
+        if self.wants("sprinklers") {
+            v.push(format!(
+                "one sprinkler per {} m2, {} open together at 1.5 l/s, pipes at 4 m/s",
+                assume::HEAD_M2,
+                assume::HEADS
+            ));
+        }
+        if self.wants("drainage") {
+            v.push(format!("drains fall {} %; stacks are capped at the top and below the lowest floor", assume::FALL));
+        }
+        if self.wants("power") {
+            v.push(format!(
+                "lighting {} lx in work rooms and {} lx elsewhere; one double socket per {} m2",
+                assume::LUX_WORK,
+                assume::LUX,
+                assume::SOCKET_M2
+            ));
+        }
+        self.rep.assumed.extend(v);
+    }
+}
+
+/// Lays the services out on the draft and fills the report of the op.
+pub fn compile(cx: &mut CompileCx<'_>, op: &Layout, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
+    cx.ed.model.settle_derived()?;
+    cx.ed.model.hold_derived();
+    let b = read(&cx.ed.model)?;
+    let area: f64 = b.rooms.iter().map(|r| r.area.area).sum();
+    let mut asked = op.spec.systems.clone();
+    if asked.is_empty() {
+        let big = area >= assume::SPRINKLER_M2 || b.levels.len() >= assume::SPRINKLER_STOREYS;
+        asked = SYSTEMS.iter().filter(|s| big || **s != "sprinklers").map(|s| s.to_string()).collect();
+    }
+    let mut run = Run { cx, out, b, rep: Report::default(), asked, spec: op.spec.clone() };
+    run.lay()?;
+    run.assumptions();
+    let rep = run.rep;
+    if rep.systems.is_empty() {
+        return Err(PlanError(format!("nothing to lay out: {}", rep.not_done.join("; "))));
+    }
+    if let Ok(mut r) = op.report.lock() {
+        *r = rep;
+    }
+    Ok(())
+}
+
+const PRELIMINARY: &str = "preliminary sizing from the assumptions below; a services engineer must verify it";
+/// What no layout covers; the reply says so each time.
+const LEFT: &str = "outdoor air intake, discharge and drain vents through the roof, condensate drains, valves, dampers, controls and the connection to the site networks";
+
+/// Plan: the services of the whole building from one call.
+pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if !crate::ai::mep_gate::is_on_now(&c.ed.model) {
+        return Err(crate::ai::mep_gate::refused("layout_services"));
+    }
+    let mut systems: Vec<String> = vec![];
+    for s in a["systems"].as_array().into_iter().flatten().filter_map(J::as_str) {
+        if !SYSTEMS.contains(&s) {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("systems: one of {}", SYSTEMS.join(", "))));
+        }
+        if !systems.iter().any(|x| x == s) {
+            systems.push(s.to_string());
+        }
+    }
+    let shaft = match a["shaft"].as_str() {
+        None => None,
+        Some(s) => {
+            let id = s.strip_prefix("shaft:").and_then(|s| s.parse::<i64>().ok());
+            let id = id.ok_or("shaft: a placed shaft such as shaft:3")?;
+            Some(c.ed.model.shaft(id).map_err(|e| e.to_string())?.ring)
+        }
+    };
+    let plant = a["plant_room"].as_str().map(str::to_string).filter(|s| !s.trim().is_empty());
+    let report = Arc::new(Mutex::new(Report::default()));
+    let op = Layout { spec: Spec { systems, plant, shaft }, report: report.clone() };
+    let title = a["title"].as_str().map(fmt::text).filter(|t| !t.is_empty()).unwrap_or_else(|| "Building services".into());
+    let why = crate::ai::tools_write::why_of(a);
+    let r = c.add_item(title, why, PlanOp::Mep(MepOp::Layout(Box::new(op))), cx.actor)?;
+    let rep = report.lock().map_err(|_| "the layout did not finish")?.clone();
+    let mut out = Out::new(c.max_chars);
+    out.put("item", &json!(r.0));
+    out.put("changes", &json!({"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2}));
+    out.put("status", &json!(PRELIMINARY));
+    out.put("rooms", &json!({"total": rep.rooms, "served": rep.served}));
+    out.put("not_done", &json!(rep.not_done));
+    out.list("systems", &rep.systems);
+    out.list("plant", &rep.plant);
+    out.put("assumptions", &json!(rep.assumed));
+    out.put("not_drawn", &json!(LEFT));
+    out.list("risers", &rep.risers);
+    Ok(out.finish().into())
+}

@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "নমুনা প্রকল্প খুলুন",
  "api.cmd.list_versions": "প্রকল্পের রাখা সংস্করণগুলোর তালিকা করুন",
  "api.cmd.compare_versions": "দুটি রাখা সংস্করণের তুলনা করুন",
- "api.cmd.restore_version": "একটি রাখা সংস্করণ ফিরিয়ে আনার অনুরোধ করুন"
+ "api.cmd.restore_version": "একটি রাখা সংস্করণ ফিরিয়ে আনার অনুরোধ করুন",
+ "api.cmd.layout_services": "পুরো ভবনের পরিষেবা পরিকল্পনা করুন"
 }

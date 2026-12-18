@@ -165,5 +165,8 @@
  "fam.type.genset": "Genset",
  "fam.type.string": "String",
  "fam.type.core": "core",
- "fam.type.span": "span"
+ "fam.type.span": "span",
+ "fam.name.heat_generator": "Heat Generator",
+ "fam.name.cooling_cassette": "Cooling Cassette",
+ "fam.name.water_entry": "Water Entry"
 }

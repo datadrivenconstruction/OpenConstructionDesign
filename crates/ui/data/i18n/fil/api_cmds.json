@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Buksan ang sample na proyekto",
  "api.cmd.list_versions": "Ilista ang mga naka-save na bersyon ng proyekto",
  "api.cmd.compare_versions": "Ikumpara ang dalawang naka-save na bersyon",
- "api.cmd.restore_version": "Humiling na ibalik ang isang naka-save na bersyon"
+ "api.cmd.restore_version": "Humiling na ibalik ang isang naka-save na bersyon",
+ "api.cmd.layout_services": "Iplano ang mga serbisyo ng buong gusali"
 }

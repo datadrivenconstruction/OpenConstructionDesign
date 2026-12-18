@@ -143,5 +143,6 @@
  "ai.tool.add_railing": "إضافة درابزين",
  "ai.tool.add_ramp": "إضافة منحدر",
  "ai.tool.edit_phases": "تعديل المراحل",
- "ai.tool.self_check": "فحص صور النتيجة"
+ "ai.tool.self_check": "فحص صور النتيجة",
+ "ai.tool.layout_services": "تخطيط خدمات المبنى"
 }

@@ -244,6 +244,10 @@ pub struct Rules {
     pub head: f64,
     /// Factor on metres outside the house and on level metres too low.
     pub shun: f64,
+    /// Regions level runs keep to where they can (corridors); empty: no rule.
+    pub prefer: Vec<Vec<V2>>,
+    /// Factor (>= 1) on level metres outside every region of `prefer`.
+    pub stray: f64,
     /// Attractive x lines and y lines (grid axes).
     pub axes: (Vec<f64>, Vec<f64>),
     /// Factor (<= 1) on metres along an attractive line.
@@ -304,6 +308,8 @@ impl Rules {
             heads: vec![],
             head: f64::NEG_INFINITY,
             shun: 20.0,
+            prefer: vec![],
+            stray: 1.0,
             axes: (vec![], vec![]),
             axis_gain: 1.0,
             far_first: false,
@@ -650,13 +656,14 @@ impl<'a> Search<'a> {
         self.plan.clear();
     }
 
-    /// (outdoors, lowest z of a level run) at a node.
-    fn plan_at(&mut self, n: u32) -> (bool, f64) {
+    /// (outdoors, lowest z of a level run, off the preferred regions) at a node.
+    fn plan_at(&mut self, n: u32) -> (bool, f64, bool) {
         let (i, j, _) = self.lat.ijk(n);
         let (lat, r) = (&self.lat, self.rules);
         *self.plan.entry((i, j)).or_insert_with(|| {
             let p = v2(lat.xs[i], lat.ys[j]);
-            (r.outdoors(p), r.head_at(p))
+            let stray = !r.prefer.is_empty() && r.prefer.iter().all(|g| point_in_ring(p, g) < 0);
+            (r.outdoors(p), r.head_at(p), stray)
         })
     }
 
@@ -757,6 +764,9 @@ impl<'a> Search<'a> {
         let low = d < 4 && a.z < pa.1.max(pb.1).min(r.zone.0) - 1e-4;
         if low || pa.0 || pb.0 {
             f *= r.shun;
+        }
+        if d < 4 && (pa.2 || pb.2) {
+            f *= r.stray.max(1.0);
         }
         if d < 4 {
             if a.z < r.zone.0 - 1e-4 || a.z > r.zone.1 + 1e-4 {

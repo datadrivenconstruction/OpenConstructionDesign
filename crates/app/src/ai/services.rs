@@ -1,0 +1,632 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Building services of a whole building from one request (`layout_services`): reads the rooms,
+//! their use and design loads, places terminals and plant, finds one bank of risers through all
+//! storeys and routes every system from its plant through the risers to the rooms. Nothing here
+//! knows a building type: room use, areas, loads and geometry decide.
+
+use super::exec::ModelStep;
+use super::furnish_tool::{self as fit, Area};
+use super::plan::{push, CompileCx, PlanError};
+use ddc_gen::project::{kinds, RoomKind};
+use ddc_model::{
+    CompHost, CompSpec, DeviceSpec, LayoutPart, MepBuild, Model, NetReq, RouteFrom, RouteMetrics,
+    SystemKind,
+};
+use serde_json::{json, Value as J};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::{Arc, Mutex};
+
+type P = (f64, f64);
+
+/// Groups of systems the tool lays out, in the order the reply lists them.
+pub const SYSTEMS: [&str; 7] =
+    ["drainage", "ventilation", "sprinklers", "heating", "cooling", "water", "power"];
+
+/// Design values the layout assumes; every one it used is written out in the reply.
+mod assume {
+    /// Extract of a wet room or kitchen, m3/h.
+    pub const WET_EXTRACT: f64 = 60.0;
+    /// Least outdoor air of an occupied room without a load of its own, m3/h per m2.
+    pub const AIR_M2: f64 = 1.5;
+    /// Output of a 1.0 x 0.5 m radiator, W, and the temperature drop of heating water, K.
+    pub const RADIATOR_W: f64 = 1000.0;
+    pub const HEAT_DT: f64 = 10.0;
+    /// Output of a cooling cassette, W, and the temperature rise of chilled water, K.
+    pub const CASSETTE_W: f64 = 5000.0;
+    pub const COOL_DT: f64 = 6.0;
+    /// Cooling below this, W/m2, is left to ventilation unless asked for.
+    pub const COOL_FROM: f64 = 50.0;
+    /// Floor area of one sprinkler, m2, and the heads taken to open together.
+    pub const HEAD_M2: f64 = 12.0;
+    pub const HEADS: usize = 18;
+    /// Sprinklers without being asked from this floor area, m2, or number of storeys.
+    pub const SPRINKLER_M2: f64 = 1500.0;
+    pub const SPRINKLER_STOREYS: usize = 5;
+    /// Maintained illuminance, lx, of work rooms and of the rest; flux and upkeep of a light.
+    pub const LUX_WORK: f64 = 300.0;
+    pub const LUX: f64 = 150.0;
+    pub const LIGHT_LM: f64 = 6000.0;
+    pub const UPKEEP: f64 = 0.6;
+    /// Floor area of one socket, m2.
+    pub const SOCKET_M2: f64 = 15.0;
+    /// Rooms higher than this get no radiators.
+    pub const TALL: f64 = 4.5;
+    /// Fall of drains, percent.
+    pub const FALL: f64 = 2.0;
+    /// Drains farther apart than this in plan get a stack of their own, m.
+    pub const STACK_REACH: f64 = 10.0;
+}
+
+/// What the request fixes; the rest follows from the building.
+#[derive(Clone, Debug, Default)]
+pub struct Spec {
+    /// Words of `SYSTEMS`; empty: what the building needs.
+    pub systems: Vec<String>,
+    /// Room of the plant: number or name.
+    pub plant: Option<String>,
+    /// Outline of the shaft the risers go in.
+    pub shaft: Option<Vec<P>>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Report {
+    pub systems: Vec<J>,
+    pub rooms: usize,
+    pub served: BTreeMap<String, usize>,
+    pub plant: Vec<J>,
+    pub risers: Vec<J>,
+    pub assumed: Vec<String>,
+    pub not_done: Vec<String>,
+}
+
+/// The op of one item; `report` is filled by each compile.
+#[derive(Clone, Debug)]
+pub struct Layout {
+    pub spec: Spec,
+    pub report: Arc<Mutex<Report>>,
+}
+
+struct Wall {
+    id: i64,
+    a: P,
+    b: P,
+    half: f64,
+}
+
+struct Level {
+    id: i64,
+    name: String,
+    z: f64,
+    /// Absolute underside of the structure above.
+    under: f64,
+    /// Height of ceiling terminals above the level.
+    drop: f64,
+    walls: Vec<Wall>,
+    doors: Vec<P>,
+    windows: Vec<P>,
+    /// Plan boxes taken near the floor, and at the ceiling.
+    floor: Vec<(P, P)>,
+    ceiling: Vec<(P, P)>,
+}
+
+struct Room {
+    level: usize,
+    area: Area,
+    kinds: Vec<RoomKind>,
+    air: f64,
+    heat: f64,
+    cool: f64,
+    conditioned: bool,
+}
+
+impl Room {
+    fn is(&self, of: &[RoomKind]) -> bool {
+        self.kinds.iter().any(|k| of.contains(k))
+    }
+    /// Only shafts and stairs: nothing is placed there.
+    fn core(&self) -> bool {
+        !self.kinds.is_empty() && self.kinds.iter().all(|k| matches!(k, RoomKind::Stair | RoomKind::Lift))
+    }
+    fn wet(&self) -> bool {
+        self.is(&[RoomKind::Wc, RoomKind::Bath])
+    }
+    fn hall(&self) -> bool {
+        self.is(&[RoomKind::Corridor, RoomKind::Hall, RoomKind::Lobby])
+    }
+    fn height(&self) -> f64 {
+        self.area.height.unwrap_or(3.0)
+    }
+}
+
+/// A place along a wall of a room: point on the face, along the wall, into the room.
+#[derive(Clone, Copy)]
+struct Spot {
+    p: P,
+    u: P,
+    n: P,
+    wall: Option<(i64, f64, f64, f64)>,
+}
+
+/// A component to place and the room it serves.
+struct Put {
+    spec: DeviceSpec,
+    room: Option<usize>,
+    role: &'static str,
+}
+
+fn add(a: P, u: P, k: f64) -> P {
+    (a.0 + u.0 * k, a.1 + u.1 * k)
+}
+
+fn dist(a: P, b: P) -> f64 {
+    (a.0 - b.0).hypot(a.1 - b.1)
+}
+
+fn bounds(points: &[P]) -> (P, P) {
+    points.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
+        ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
+    })
+}
+
+fn apart(a: &(P, P), b: &(P, P)) -> bool {
+    a.1 .0 <= b.0 .0 || a.0 .0 >= b.1 .0 || a.1 .1 <= b.0 .1 || a.0 .1 >= b.1 .1
+}
+
+/// Every use a room name tells: "Lift and WC" is both.
+fn uses(m: &Model, id: i64, name: &str) -> Vec<RoomKind> {
+    let said = super::gen_import::prop(m, "room", id, super::gen_import::ROOM_KIND)
+        .and_then(|s| RoomKind::from_key(s.trim()).or_else(|| kinds::of_name(&s)));
+    let mut v: Vec<RoomKind> = said.into_iter().collect();
+    let low = name.to_lowercase();
+    for part in low.split([',', '/', '&', '+']).flat_map(|p| p.split(" and ")) {
+        if let Some(k) = kinds::of_name(part).filter(|k| !v.contains(k)) {
+            v.push(k);
+        }
+    }
+    v
+}
+
+struct Building {
+    levels: Vec<Level>,
+    rooms: Vec<Room>,
+    /// The model has no load of its own for these rooms: areas decide.
+    guessed: bool,
+}
+
+fn rows<T>(m: &Model, q: &str, level: i64, f: impl Fn(&rusqlite::Row<'_>) -> rusqlite::Result<T>) -> Result<Vec<T>, PlanError> {
+    let mut st = m.sql().prepare(q)?;
+    let v = st.query_map([level], f)?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+fn read(m: &Model) -> Result<Building, PlanError> {
+    let mut list = m.level_list()?;
+    list.sort_by(|a, b| a.2.total_cmp(&b.2));
+    let loads: HashMap<i64, ddc_model::room_loads::RoomLoad> = match m.room_loads(None) {
+        Ok((_, l)) => l.into_iter().map(|l| (l.room, l)).collect(),
+        Err(_) => HashMap::new(),
+    };
+    let mut b = Building { levels: vec![], rooms: vec![], guessed: loads.is_empty() };
+    for (id, name, z) in list.iter().map(|l| (l.0, l.1.clone(), l.2)) {
+        let named = rows(m, "SELECT id, name, number, height FROM room WHERE level=?1 ORDER BY id", id, |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, f64>(3)?))
+        })?;
+        let mut here = vec![];
+        for (room, rname, number, h) in &named {
+            let Some(q) = m.room_quantities(*room)? else { continue };
+            let Some((outer, holes)) = q.rings.split_first() else { continue };
+            let load = loads.get(room);
+            let kinds = uses(m, *room, rname);
+            let label = format!("{number} {rname}").trim().to_string();
+            here.push(Room {
+                level: b.levels.len(),
+                area: Area { label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
+                air: load.map_or(0.0, |l| l.oa),
+                heat: load.map_or(q.area * 50.0, |l| l.heating()),
+                cool: load.map_or(q.area * 60.0, |l| l.cooling()),
+                conditioned: load.is_none_or(|l| l.conditioned),
+                kinds,
+            });
+        }
+        if named.is_empty() {
+            for a in fit::areas(m, id, &[]).unwrap_or_default() {
+                here.push(Room {
+                    level: b.levels.len(),
+                    air: 0.0,
+                    heat: a.area * 50.0,
+                    cool: a.area * 60.0,
+                    conditioned: true,
+                    kinds: vec![],
+                    area: a,
+                });
+            }
+        }
+        if here.is_empty() {
+            continue;
+        }
+        let under = m.mep_underside(id)?;
+        let clear = under - z;
+        let drop = if clear > assume::TALL { clear - 0.8 } else { (clear - 0.55).max(2.4).min(clear - 0.3) };
+        let walls = rows(
+            m,
+            "SELECT w.id, w.ax, w.ay, w.bx, w.by, \
+             COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0.2) \
+             FROM wall w WHERE w.level=?1 AND COALESCE(w.bulge, 0)=0 ORDER BY w.id",
+            id,
+            |r| Ok(Wall { id: r.get(0)?, a: (r.get(1)?, r.get(2)?), b: (r.get(3)?, r.get(4)?), half: r.get::<_, f64>(5)? / 2.0 }),
+        )?;
+        let windows = rows(
+            m,
+            "SELECT w.ax, w.ay, w.bx, w.by, o.along + o.width / 2 FROM opening o JOIN wall w ON w.id=o.wall \
+             WHERE o.kind='window' AND w.level=?1",
+            id,
+            |r| {
+                let (a, b): (P, P) = ((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?));
+                let t = r.get::<_, f64>(4)? / dist(a, b).max(1e-6);
+                Ok((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
+            },
+        )?;
+        b.levels.push(Level {
+            id,
+            name,
+            z,
+            under,
+            drop,
+            walls,
+            doors: fit::doors(m, id),
+            windows,
+            floor: fit::occupied(m, id, false),
+            ceiling: fit::occupied(m, id, true),
+        });
+        b.rooms.extend(here);
+    }
+    if b.rooms.is_empty() {
+        return Err(PlanError("the building has no closed rooms to serve: place walls and rooms first".into()));
+    }
+    Ok(b)
+}
+
+impl Building {
+    /// Spots every 0.2 m along the walls of a room.
+    fn spots(&self, r: &Room) -> Vec<Spot> {
+        let l = &self.levels[r.level];
+        let ring = r.area.ccw();
+        let mut out = vec![];
+        for i in 0..ring.len() {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            let len = dist(a, b);
+            if len < 0.3 {
+                continue;
+            }
+            let u = ((b.0 - a.0) / len, (b.1 - a.1) / len);
+            let n = (-u.1, u.0);
+            let mut s = 0.1;
+            while s < len {
+                let p = add(a, u, s);
+                let wall = l
+                    .walls
+                    .iter()
+                    .map(|w| (w, super::advice::on_wall(p, w.a, w.b)))
+                    .filter(|(w, at)| {
+                        let wl = dist(w.a, w.b).max(1e-6);
+                        let along = ((w.b.0 - w.a.0) * u.0 + (w.b.1 - w.a.1) * u.1).abs() / wl;
+                        at.2 <= w.half + 0.12 && along > 0.99
+                    })
+                    .min_by(|x, y| x.1 .2.total_cmp(&y.1 .2))
+                    .map(|(w, (along, _, _))| {
+                        // the room is on the side its inward normal points to
+                        let left = (w.b.0 - w.a.0) * n.1 - (w.b.1 - w.a.1) * n.0 > 0.0;
+                        let (side, turn) = if left { (1.0, 0.0) } else { (-1.0, std::f64::consts::PI) };
+                        (w.id, along, side * w.half, turn)
+                    });
+                out.push(Spot { p, u, n, wall });
+                s += 0.2;
+            }
+        }
+        out
+    }
+
+    /// The box of something `w` wide and `d` deep at a spot, when it is free there.
+    fn free(&self, r: &Room, s: &Spot, w: f64, d: f64) -> Option<(P, P)> {
+        let l = &self.levels[r.level];
+        let c = [(-0.5, 0.03), (0.5, 0.03), (-0.5, 1.0), (0.5, 1.0)]
+            .map(|(x, y)| add(add(s.p, s.u, x * w), s.n, y * d));
+        let bx = bounds(&c);
+        let ok = c.iter().all(|p| r.area.contains(*p))
+            && l.floor.iter().all(|o| apart(&bx, o))
+            && l.doors.iter().all(|q| dist(s.p, *q) > w / 2.0 + 0.75);
+        ok.then_some(bx)
+    }
+
+    /// Up to `n` free spots spread evenly along the walls; the taken places are marked.
+    fn along(&mut self, ri: usize, n: usize, w: f64, d: f64, hosted: bool, near: &[P]) -> Vec<Spot> {
+        let r = &self.rooms[ri];
+        let mut all = self.spots(r);
+        if hosted {
+            all.retain(|s| s.wall.is_some());
+        }
+        let li = r.level;
+        let mut out: Vec<Spot> = vec![];
+        let total = all.len().max(1);
+        for k in 0..n {
+            let mut order: Vec<usize> = (0..all.len()).collect();
+            match near.get(k) {
+                Some(q) => order.sort_by(|a, b| dist(all[*a].p, *q).total_cmp(&dist(all[*b].p, *q))),
+                None => {
+                    let at = (2 * k + 1) * total / (2 * n);
+                    order.sort_by_key(|i| {
+                        let d = i.abs_diff(at);
+                        d.min(total - d)
+                    });
+                }
+            }
+            let r = &self.rooms[ri];
+            let hit = order.into_iter().find_map(|i| self.free(r, &all[i], w, d).map(|b| (all[i], b)));
+            let Some((s, bx)) = hit else { break };
+            self.levels[li].floor.push(bx);
+            out.push(s);
+        }
+        out
+    }
+
+    /// Ceiling points of a room, one per `per` m2, clear of what hangs there already.
+    fn ceiling(&mut self, ri: usize, n: usize, half: f64) -> Vec<P> {
+        let r = &self.rooms[ri];
+        let n = n.max(1);
+        let mut step = (r.area.area / n as f64).sqrt().max(0.8);
+        let clear = (half + 0.1).max(0.4);
+        let mut pts = fit::grid(&r.area, step, clear);
+        for _ in 0..8 {
+            if pts.len() >= n {
+                break;
+            }
+            step *= 0.92;
+            pts = fit::grid(&r.area, step, clear);
+        }
+        let l = &mut self.levels[r.level];
+        pts.iter()
+            .map(|p| {
+                let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
+                l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
+                q
+            })
+            .collect()
+    }
+
+    fn device(&self, level: usize, family: &str, ty: &str, at: P, z: f64) -> DeviceSpec {
+        let mut place = CompSpec::at(self.levels[level].id, 0, at.0, at.1);
+        place.at.2 = z;
+        DeviceSpec { family: family.into(), ty: ty.into(), place, system: None, flow: None }
+    }
+
+    /// A family hung on the wall of a spot.
+    fn on_wall(&self, level: usize, family: &str, ty: &str, s: &Spot, z: f64) -> Option<DeviceSpec> {
+        let (id, along, side, turn) = s.wall?;
+        let mut d = self.device(level, family, ty, (along, side), z);
+        d.place.host = CompHost::Wall(id);
+        d.place.rotation = turn;
+        Some(d)
+    }
+
+    /// A floor unit with its back to the wall of a spot.
+    fn on_floor(&self, level: usize, family: &str, ty: &str, s: &Spot, depth: f64) -> DeviceSpec {
+        let mut d = self.device(level, family, ty, add(s.p, s.n, depth / 2.0 + 0.05), 0.0);
+        // local +y points at the wall, the front of the unit into the room
+        d.place.rotation = (-s.u.1).atan2(-s.u.0);
+        d
+    }
+}
+
+/// One system to route: what it serves on every level, its source, its riser.
+struct Net {
+    group: &'static str,
+    name: &'static str,
+    kind: SystemKind,
+    source: Option<(i64, String)>,
+    riser: Option<P>,
+    half: f64,
+    /// Offset of the main's axis under the structure, m.
+    depth: f64,
+    to: Vec<(i64, String)>,
+    heads: Option<usize>,
+}
+
+impl Net {
+    fn new(group: &'static str, name: &'static str, kind: SystemKind, half: f64, depth: f64) -> Self {
+        Net { group, name, kind, source: None, riser: None, half, depth, to: vec![], heads: None }
+    }
+}
+
+/// Half size of a duct riser for a flow, m.
+fn radius(q_m3h: f64) -> f64 {
+    ((q_m3h / 3600.0 / 5.0 / std::f64::consts::PI).sqrt() * 1.12).clamp(0.08, 0.5)
+}
+
+fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
+    into.runs += m.runs;
+    into.length += m.length;
+    into.elbows += m.elbows;
+    into.tees += m.tees;
+    into.sleeves += m.sleeves;
+    into.holes += m.holes;
+    into.clashes += m.clashes;
+    into.failed.extend(m.failed.iter().cloned());
+    into.min_slope = match (into.min_slope, m.min_slope) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    };
+}
+
+fn step(build: MepBuild) -> ModelStep {
+    ModelStep::Mep { build: Box::new(build), expect: vec![] }
+}
+
+struct Run<'a, 'b, 'c> {
+    cx: &'a mut CompileCx<'b>,
+    out: &'c mut Vec<ModelStep>,
+    b: Building,
+    rep: Report,
+    asked: Vec<String>,
+    spec: Spec,
+}
+
+impl Run<'_, '_, '_> {
+    fn wants(&self, group: &str) -> bool {
+        self.asked.iter().any(|s| s == group)
+    }
+
+    fn place(&mut self, puts: &[Put]) -> Result<Vec<i64>, PlanError> {
+        if puts.is_empty() {
+            return Ok(vec![]);
+        }
+        let mut specs: Vec<DeviceSpec> = puts.iter().map(|p| p.spec.clone()).collect();
+        // a level with ceilings of its own: terminals sit in them
+        for s in &mut specs {
+            let above = s.place.at.2 > 1.8 && s.place.host == CompHost::None;
+            let at = (s.place.at.0, s.place.at.1);
+            let table = if above { "ceiling" } else { "slab" };
+            if s.place.host == CompHost::None {
+                if let Some(id) = super::mep_tools::host_under(&self.cx.ed.model, table, s.place.level, at) {
+                    s.place.host = if above { CompHost::Ceiling(id) } else { CompHost::Floor(id) };
+                    s.place.at.2 = 0.0;
+                }
+            }
+        }
+        let ids = push(self.cx, self.out, ModelStep::Devices { specs, expect: vec![] })?;
+        for id in &ids {
+            self.cx.declared.insert(("comp".to_string(), *id));
+        }
+        Ok(ids)
+    }
+
+    /// The requests of a net, lowest level first.
+    fn requests(&self, n: &Net) -> Result<Vec<NetReq>, PlanError> {
+        let m = &self.cx.ed.model;
+        let mut all = n.to.clone();
+        all.extend(n.source.clone());
+        let at: HashMap<i64, i64> = {
+            let mut st = m.sql().prepare("SELECT id, level FROM comp")?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            v
+        };
+        let level = |t: &(i64, String)| at.get(&t.0).copied();
+        let (mut sum, mut peak) = (0.0, 0.0f64);
+        for t in &n.to {
+            let q = m.mep_port_flow(t.0, &t.1)?;
+            sum += q;
+            peak = peak.max(q);
+        }
+        let used: Vec<&Level> = self.b.levels.iter().filter(|l| all.iter().any(|t| level(t) == Some(l.id))).collect();
+        let hops = [0.12, 0.45, 0.7];
+        let mut out = vec![];
+        for (i, l) in used.iter().enumerate() {
+            let mine = |t: &&(i64, String)| at.get(&t.0) == Some(&l.id);
+            let single = used.len() == 1 && n.source.is_some();
+            let from = match (&n.source, n.riser, single) {
+                (Some((comp, connector)), _, true) => RouteFrom::Port { comp: *comp, connector: connector.clone() },
+                (_, Some((x, y)), _) => RouteFrom::Riser { x, y },
+                _ => continue,
+            };
+            let mut r = NetReq::new(n.name, n.kind, l.id, from);
+            r.to = if single { n.to.iter().filter(mine).cloned().collect() } else { all.iter().filter(mine).cloned().collect() };
+            if r.to.is_empty() {
+                continue;
+            }
+            r.slope = assume::FALL;
+            r.part = Some(LayoutPart {
+                layer: l.under - n.depth,
+                hops: hops.iter().map(|h| l.under - h).filter(|z| (z - l.under + n.depth).abs() > 0.15).collect(),
+                ceiling: l.under,
+                corridors: self.b.rooms.iter().filter(|r| self.b.levels[r.level].id == l.id && r.hall()).map(|r| r.area.outer.clone()).collect(),
+                riser: (sum, peak, n.to.len()),
+                lowest: i == 0,
+                heads: n.heads,
+            });
+            out.push(r);
+        }
+        Ok(out)
+    }
+
+    /// Plans and builds requests; a network the model refuses is tried storey by storey, then in
+    /// halves of its targets, so one bad end costs itself alone.
+    fn build(&mut self, reqs: Vec<NetReq>, keep: &[(String, i64, P, f64)], sum: &mut RouteMetrics, why: &mut Vec<String>) -> Result<(), PlanError> {
+        let mut todo = vec![reqs];
+        while let Some(reqs) = todo.pop() {
+            let (b, notes) = self.cx.ed.model.mep_plan_layout(&reqs, keep)?;
+            let fits = b.runs.is_empty() || push(self.cx, self.out, step(b)).is_ok();
+            if fits {
+                self.declare();
+                for (r, n) in reqs.iter().zip(notes) {
+                    match n {
+                        Ok(mut m) => {
+                            // what no route reached is tried once more along other lines
+                            if matches!(r.from, RouteFrom::Riser { .. }) && r.variant + 1 < ddc_model::ROUTE_VARIANTS && !m.failed.is_empty() {
+                                todo.push(vec![NetReq { variant: r.variant + 1, to: std::mem::take(&mut m.failed), ..r.clone() }]);
+                            }
+                            metrics(sum, &m);
+                        }
+                        Err(e) => self.retry(r, &PlanError::from(e).0, &mut todo, sum, why),
+                    }
+                }
+                continue;
+            }
+            if reqs.len() > 1 {
+                todo.extend(reqs.into_iter().rev().map(|r| vec![r]));
+                continue;
+            }
+            self.retry(&reqs[0], "its pieces do not fit together", &mut todo, sum, why);
+        }
+        Ok(())
+    }
+
+    fn retry(&self, r: &NetReq, e: &str, todo: &mut Vec<Vec<NetReq>>, sum: &mut RouteMetrics, why: &mut Vec<String>) {
+        let port = matches!(r.from, RouteFrom::Port { .. });
+        if r.variant + 1 < ddc_model::ROUTE_VARIANTS && (port || r.to.len() == 1) {
+            todo.push(vec![NetReq { variant: r.variant + 1, ..r.clone() }]);
+        } else if !port && r.to.len() > 1 {
+            let (a, b) = r.to.split_at(r.to.len() / 2);
+            todo.push(vec![NetReq { to: b.to_vec(), ..r.clone() }]);
+            todo.push(vec![NetReq { to: a.to_vec(), ..r.clone() }]);
+        } else {
+            sum.failed.extend(r.to.iter().cloned());
+            if !why.iter().any(|w| w == e) {
+                why.push(e.to_string());
+            }
+        }
+    }
+
+    fn declare(&mut self) {
+        if let Some(ModelStep::Mep { expect, .. }) = self.out.last() {
+            for (t, id) in expect {
+                self.cx.declared.insert((t.to_string(), *id));
+            }
+        }
+    }
+
+    fn note(&mut self, n: &Net, m: &RouteMetrics, why: &[String]) {
+        let failed: HashSet<&(i64, String)> = m.failed.iter().collect();
+        let all: Vec<&(i64, String)> = n.to.iter().chain(&n.source).collect();
+        let got = all.iter().filter(|t| !failed.contains(**t)).count();
+        let mut o = json!({
+            "system": n.name, "kind": n.kind.name(), "connected": format!("{got} of {}", all.len()),
+            "runs": m.runs, "length_m": m.length.round(), "fittings": m.elbows + m.tees,
+        });
+        if m.sleeves + m.holes > 0 {
+            o["sleeves_holes"] = json!(m.sleeves + m.holes);
+        }
+        if let Some(s) = m.min_slope {
+            o["min_fall_pct"] = json!((s * 100.0).round() / 100.0);
+        }
+        if !m.failed.is_empty() {
+            o["not_connected"] = json!(m.failed.iter().take(6).map(|f| format!("comp:{}/{}", f.0, f.1)).collect::<Vec<_>>());
+            if !why.is_empty() {
+                o["why"] = json!(why.iter().take(2).collect::<Vec<_>>());
+            }
+        }
+        self.rep.systems.push(o);
+    }
+}
+
+mod lay;
+pub use lay::{compile, layout_services};

@@ -165,5 +165,8 @@
  "fam.type.genset": "発電機",
  "fam.type.string": "ストリング",
  "fam.type.core": "コア",
- "fam.type.span": "スパン"
+ "fam.type.span": "スパン",
+ "fam.name.heat_generator": "熱源機",
+ "fam.name.cooling_cassette": "冷房カセット",
+ "fam.name.water_entry": "給水引込口"
 }

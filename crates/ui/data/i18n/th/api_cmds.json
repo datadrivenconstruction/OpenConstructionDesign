@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "เปิดโปรเจกต์ตัวอย่าง",
  "api.cmd.list_versions": "แสดงรายการเวอร์ชันที่เก็บไว้ของโปรเจกต์",
  "api.cmd.compare_versions": "เปรียบเทียบเวอร์ชันที่เก็บไว้สองเวอร์ชัน",
- "api.cmd.restore_version": "ขอกู้คืนเวอร์ชันที่เก็บไว้"
+ "api.cmd.restore_version": "ขอกู้คืนเวอร์ชันที่เก็บไว้",
+ "api.cmd.layout_services": "วางแผนงานระบบของทั้งอาคาร"
 }

@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Mở dự án mẫu",
  "api.cmd.list_versions": "Liệt kê các phiên bản đã lưu của dự án",
  "api.cmd.compare_versions": "So sánh hai phiên bản đã lưu",
- "api.cmd.restore_version": "Yêu cầu khôi phục một phiên bản đã lưu"
+ "api.cmd.restore_version": "Yêu cầu khôi phục một phiên bản đã lưu",
+ "api.cmd.layout_services": "Lập kế hoạch hệ thống kỹ thuật toàn tòa nhà"
 }
