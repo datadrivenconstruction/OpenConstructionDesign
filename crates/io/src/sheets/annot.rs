@@ -193,10 +193,28 @@ pub(super) struct InnerDim {
     fixed: bool,
 }
 
-/// How far an internal dimension steps aside to make room for its figure, mm.
-const ASIDE: [f64; 4] = [0.0, 2.5, 5.0, 8.0];
+/// How far an internal dimension steps aside, either way, to make room for its figure, mm.
+const ASIDE: [f64; 7] = [0.0, 2.5, -2.5, 5.0, -5.0, 8.0, -8.0];
+/// Two internal dimension lines side by side keep this far apart, mm.
+const APART: f64 = 2.0;
 /// A dimension line ends on a wall when it is this close to it, mm.
 const ON_WALL: f64 = 0.35;
+
+/// Whether two lines run along each other closer than `APART`, so that they read as one.
+fn beside(a: &super::declutter::Seg, b: &super::declutter::Seg) -> bool {
+    let d = [a.1[0] - a.0[0], a.1[1] - a.0[1]];
+    let l = d[0].hypot(d[1]);
+    let e = [b.1[0] - b.0[0], b.1[1] - b.0[1]];
+    let m = e[0].hypot(e[1]);
+    if l < 1e-9 || m < 1e-9 || (d[0] * e[1] - d[1] * e[0]).abs() > 0.02 * l * m {
+        return false;
+    }
+    let u = [d[0] / l, d[1] / l];
+    let on = |p: [f64; 2]| [(p[0] - a.0[0]) * u[0] + (p[1] - a.0[1]) * u[1], (p[1] - a.0[1]) * u[0] - (p[0] - a.0[0]) * u[1]];
+    let (p, q) = (on(b.0), on(b.1));
+    // lines of one chain share the line and only touch at their ends
+    p[1].abs() < APART && p[0].min(q[0]) < l - 0.5 && p[0].max(q[0]) > 0.5
+}
 
 fn near_seg(p: [f64; 2], s: &super::declutter::Seg) -> bool {
     let d = [s.1[0] - s.0[0], s.1[1] - s.0[1]];
@@ -277,19 +295,35 @@ impl Ctx<'_> {
                 _ => None,
             })
             .collect();
+        let tags: Vec<Rect> = pen
+            .out
+            .iter()
+            .filter(|(v, _)| *v == pen.vp)
+            .filter_map(|(_, m)| match m {
+                super::Mark::Text { pos, h, rot, s, layer: super::TAGS } => Some(text_rect(*pos, *h, *rot, s)),
+                super::Mark::Line { closed: true, layer: super::TAGS, .. } => Some(super::dset::mark_box(m)),
+                _ => None,
+            })
+            .collect();
+        let mut lines: Vec<super::declutter::Seg> = vec![];
         let mut drawn = 0;
         for it in items {
-            // the figure first keeps off the walls; where that leaves it no place at all it may
-            // stand on one, as a size read with effort is worth more than none
+            // first off the walls and with the line clear of tags and of other size lines, then
+            // off the walls; where that leaves the figure no place at all it may stand on one, as
+            // a size read with effort is worth more than none
             let mut found = None;
-            'find: for strict in [true, false] {
+            'find: for strict in [2, 1, 0] {
                 for (da, db, slides) in self.inner_lines(&it, walls) {
+                    let own = (da, db);
+                    if strict == 2 && (tags.iter().any(|t| super::declutter::crosses(&own, *t)) || lines.iter().any(|l| beside(&own, l))) {
+                        continue;
+                    }
                     let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
                     for s in slides {
                         let c = [mid[0] + it.u[0] * s, mid[1] + it.u[1] * s];
                         let text = along(it.s.clone(), c, it.u, it.up, self.wt.dim_text, num(self.dim, "text_gap"));
                         let r = grow(text.rect());
-                        if placed.iter().any(|p| hit(&r, p)) || strict && walls.iter().any(|w| super::declutter::crosses(w, r)) {
+                        if placed.iter().any(|p| hit(&r, p)) || strict > 0 && walls.iter().any(|w| super::declutter::crosses(w, r)) {
                             continue;
                         }
                         found = Some((da, db, text, r));
@@ -299,6 +333,7 @@ impl Ctx<'_> {
             }
             let Some((da, db, text, r)) = found else { continue };
             placed.push(r);
+            lines.push((da, db));
             pen.line(vec![da, db], false, self.wt.dim, DIMS);
             self.tick(pen, da, it.u, it.n);
             self.tick(pen, db, [-it.u[0], -it.u[1]], it.n);
