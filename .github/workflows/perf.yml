@@ -59,6 +59,14 @@ jobs:
       - name: router (release)
         if: ${{ inputs.router }}
         run: cargo test -q --release -p ddc-geom --lib route3d -- --nocapture --test-threads 1 2>&1 | grep -E -A6 "places|targets|test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
+      - name: router profile (release)
+        if: ${{ always() && inputs.router }}
+        run: |
+          sudo apt-get install -y -qq linux-tools-common "linux-tools-$(uname -r)" > /dev/null
+          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          bin=$(ls -t target/release/deps/ddc_geom-* | grep -v '\.d$' | head -1)
+          perf record -q -e cpu-clock -F 997 -o /tmp/p.data "$bin" systems_of_a_storey > /dev/null 2>&1 || true
+          perf report -i /tmp/p.data --stdio --no-children --percent-limit 1 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-200 | sed 's/^/PROF /'
       - name: budgets
         if: ${{ !inputs.open_time && !inputs.services && !inputs.router }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build

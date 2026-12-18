@@ -1226,8 +1226,10 @@ impl Grow<'_> {
             }
         };
         let mut way = self.s.path(e, edir, eacc, goal, end);
-        if way.is_none() && !far.is_empty() && self.s.cut_off(e, edir) {
+        if way.is_none() && !far.is_empty() && !self.s.sealed {
             // what has room for a tee is out of reach: perhaps not what gets some now
+            far.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+            far.truncate(4 * NEW_LINES);
             self.add_lines(&lines(&far));
             self.offer(&leg_of);
             way = self.s.path(e, edir, eacc, goal, end);

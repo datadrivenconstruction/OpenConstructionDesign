@@ -220,6 +220,11 @@ pub(super) const FULL_SEARCHES: usize = 3;
 /// its joins and the tree itself in the way.
 const LOST: usize = 1500;
 
+/// Steps of a field, or of a path, after which the start is checked for a way out at all, and the
+/// places that check looks at.
+const LONG: usize = 1000;
+const POCKET: usize = 400;
+
 /// The search state of one tree.
 pub(super) struct Search<'a> {
     ix: &'a Index,
@@ -262,6 +267,8 @@ pub(super) struct Search<'a> {
     /// The same on the straight from the port, where the run is the target's own.
     port: HashMap<u64, f64>,
     seen: Seen,
+    /// The last path began in a pocket without a way out.
+    pub sealed: bool,
 }
 
 impl<'a> Search<'a> {
@@ -337,6 +344,7 @@ impl<'a> Search<'a> {
             now: vec![(0, 0.0); n * 6],
             port: HashMap::default(),
             seen: Seen::default(),
+            sealed: false,
             lat,
         };
         s.sized = s.table(rules.clearance, rules.clearance);
@@ -895,9 +903,44 @@ impl<'a> Search<'a> {
         }
     }
 
+    /// Whether the run at `n0` has a way to a goal or out of the first few places around it,
+    /// turns and their straights aside.
+    fn gets_out(&mut self, n0: u32, d0: u8, c0: f64, goal: Option<u32>) -> bool {
+        let mut seen: HashMap<u32, bool> = HashMap::default();
+        let mut todo = vec![(n0, true)];
+        seen.insert(n0, true);
+        while let Some((n, first)) = todo.pop() {
+            if goal.map_or(self.joins[n as usize].turn == self.turn, |t| t == n) || seen.len() > POCKET {
+                return true;
+            }
+            for d in 0..6u8 {
+                let Some(m) = self.lat.step(n, d) else { continue };
+                // on the straight at the port the run is the target's own
+                let port = first && (d0 == NONE || d == d0);
+                let was = seen.get(&m).copied();
+                if was == Some(true) || (was.is_some() && !port) {
+                    continue;
+                }
+                let free = self.ahead(n, d).is_finite() || (port && self.at_port(n, d, c0).is_finite());
+                if free {
+                    seen.insert(m, port);
+                    todo.push((m, port));
+                }
+            }
+        }
+        false
+    }
+
     /// Grows a field until what the run at `n` has still to go is known, and `more` beyond;
-    /// false when stopped.
-    fn grow(&mut self, f: &mut Field, own: bool, n: u32, d: u8, more: f64) -> bool {
+    /// false when stopped, or when `out` says after a while that there is no use.
+    fn grow(
+        &mut self,
+        f: &mut Field,
+        own: bool,
+        (n, d): (u32, u8),
+        more: f64,
+        out: &mut dyn FnMut(&mut Self) -> bool,
+    ) -> bool {
         let mut count = 0usize;
         while f.rest(n, d, f64::INFINITY, self.rules.bend_cost) + more > f.front() {
             let Some(Open(v, _, e)) = f.heap.pop() else { break };
@@ -906,6 +949,11 @@ impl<'a> Search<'a> {
             }
             count += 1;
             if self.rules.stoppable && count % 4096 == 0 && crate::cancel::requested() {
+                return false;
+            }
+            if count == LONG && !out(self) {
+                // the entry taken is put back: the field goes on from here for the next
+                f.heap.push(Open(v, 0.0, e));
                 return false;
             }
             self.relax(f, own, e / 6, (e % 6) as u8, v);
@@ -931,7 +979,14 @@ impl<'a> Search<'a> {
         let mut field = std::mem::take(&mut self.field);
         let mut seen = std::mem::take(&mut self.seen);
         seen.start(self.lat.nodes());
-        let way = match self.grow(&mut field, false, n0, d0, more) {
+        self.sealed = false;
+        let c0 = end.map_or(self.lane.clearance, |e| e.clearance.min(self.lane.clearance));
+        let to = goal.map(|g| g.0);
+        let mut out = |s: &mut Self| {
+            s.sealed = !s.gets_out(n0, d0, c0, to);
+            !s.sealed
+        };
+        let way = match self.grow(&mut field, false, (n0, d0), more, &mut out) {
             true => self.walk(&field, &mut seen, (n0, d0, start_acc), goal, end),
             false => None,
         };
@@ -1016,6 +1071,10 @@ impl<'a> Search<'a> {
             if expanded > most {
                 self.given_up += 1;
                 self.tried.1 += 1;
+                break;
+            }
+            if expanded == LONG && !self.gets_out(n0, d0, c0, goal.map(|g| g.0)) {
+                self.sealed = true;
                 break;
             }
             if expanded == LOST {
@@ -1111,7 +1170,7 @@ impl<'a> Search<'a> {
             }
         }
         let more = 2.0 * (self.rules.bend_cost + self.lane.min_leg);
-        self.grow(&mut f, true, n0, d0, more).then_some(f)
+        self.grow(&mut f, true, (n0, d0), more, &mut |_| true).then_some(f)
     }
 }
 

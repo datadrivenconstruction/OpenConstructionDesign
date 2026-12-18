@@ -836,3 +836,84 @@ fn later_trees_keep_clear_of_earlier_ones() {
         }
     }
 }
+
+/// One storey of an office as a building layout routes it: ducts, sprinklers and pipes one after
+/// another, each around those before it, at eight heights to pass at, in sizes by load.
+#[test]
+fn systems_of_a_storey_route_one_after_another() {
+    let size = v2(60.0, 20.0);
+    let wall = |a: V2, b: V2, tag: i64| Obstacle::aabb(v3(a.x, a.y, 0.0), v3(b.x, b.y, 3.6), Pass::Wall, tag);
+    let mut solid = vec![wall(v2(0.0, 8.8), v2(60.0, 9.0), 1), wall(v2(0.0, 11.0), v2(60.0, 11.2), 2)];
+    for i in 1..15 {
+        let x = 4.0 * i as f64;
+        solid.push(wall(v2(x, 0.0), v2(x + 0.1, 8.8), 10 + i));
+        solid.push(wall(v2(x, 11.2), v2(x + 0.1, 20.0), 30 + i));
+        let beam = (v3(x - 0.1, 0.0, 3.35), v3(x + 0.2, 20.0, 3.6));
+        solid.push(Obstacle::aabb(beam.0, beam.1, Pass::Block, 50 + i));
+    }
+    let ix = Index::new(solid);
+    let rooms = |x: f64, y: f64, z: f64, d: V3| -> Vec<Terminal> {
+        (0..30).map(|i| port(4.0 * (i % 15) as f64 + x, if i < 15 { y } else { 20.0 - y }, z, d)).collect()
+    };
+    let mut sprinklers = rooms(1.0, 2.0, 2.7, UP);
+    sprinklers.extend(rooms(3.0, 2.0, 2.7, UP));
+    sprinklers.extend(rooms(1.0, 6.0, 2.7, UP));
+    sprinklers.extend(rooms(3.0, 6.0, 2.7, UP));
+    // name, clearance of one end, growth with the load, height to width, main, riser, ends
+    type System = (&'static str, f64, f64, f64, f64, f64, Vec<Terminal>);
+    let systems: Vec<System> = vec![
+        ("supply air", 0.13, 0.06, 0.6, 3.1, 1.0, rooms(2.0, 4.0, 2.75, UP)),
+        ("extract air", 0.13, 0.06, 0.6, 2.95, 2.4, rooms(2.6, 7.6, 2.75, UP)),
+        ("sprinklers", 0.065, 0.012, 1.0, 3.2, 58.5, sprinklers),
+        ("heating", 0.07, 0.01, 1.0, 3.05, 57.5, rooms(1.8, 0.4, 0.6, UP)),
+        ("heating return", 0.07, 0.01, 1.0, 3.0, 56.9, rooms(2.2, 0.4, 0.6, UP)),
+        ("chilled water", 0.075, 0.012, 1.0, 2.9, 4.5, rooms(3.0, 8.2, 2.5, UP)),
+        ("chilled return", 0.075, 0.012, 1.0, 2.85, 5.2, rooms(3.4, 8.2, 2.5, UP)),
+    ];
+    let mut laid = RoutedIndex::default();
+    let (mut all, mut loose, mut places) = (0.0, 0, 0);
+    for (name, one, more, flat, main, x, to) in &systems {
+        let lane = |of: &[usize]| {
+            let c = one + more * (of.len() as f64).log2();
+            let r = if *flat < 1.0 { c } else { 1.5 * c };
+            Lane { clearance: c, lift: c * flat, min_leg: (2.0 * r).max(0.2), tangent: r, tee_leg: c + r, main: c }
+        };
+        let trunk = lane(&(0..to.len()).collect::<Vec<_>>());
+        let hops = (0..8).map(|i| 3.28 - 0.15 * i as f64).filter(|z| (z - main).abs() > 0.08);
+        let mut r = Rules::new(trunk.clearance, trunk.min_leg, std::iter::once(*main).chain(hops).collect(), (v2(-2.0, -2.0), size + v2(2.0, 2.0)));
+        r.zone = (main - 0.01, main + 0.01);
+        r.step = r.step.min(0.5);
+        r.tangent = trunk.tangent;
+        r.tee_leg = trunk.tee_leg;
+        r.prefer = vec![vec![v2(0.0, 9.0), v2(60.0, 9.0), v2(60.0, 11.0), v2(0.0, 11.0)]];
+        r.stray = 1.5;
+        r.bend_cost = 0.3;
+        r.max_states = 300_000;
+        r.house = vec![vec![v2(-0.2, -0.2), v2(60.2, -0.2), v2(60.2, 20.2), v2(-0.2, 20.2)]];
+        r.ends = (0..to.len()).map(|i| { let l = lane(&[i]); Some(EndRun { clearance: l.clearance, tangent: l.tangent }) }).collect();
+        let top = v3(*x, 10.0, *main);
+        r.open_end = Some(top);
+        let source = Source::Lines(vec![(v3(*x, 10.0, 0.0), top)]);
+        let sizing = Sizing { lane: &lane, source: trunk.main };
+        let before = laid.segs.len();
+        let t0 = std::time::Instant::now();
+        let t = route_tree_sized(&ix, &r, &source, to, &mut laid, Some(&sizing));
+        let ms = t0.elapsed().as_secs_f64() * 1e3;
+        eprintln!("{name}: {} targets, {} loose, {ms:.1} ms, {} places, {} given up, {:.1} m", to.len(), t.failed.len(), t.tried.0, t.tried.1, t.length());
+        record(name, ms, t.branches.len(), t.failed.len());
+        all += ms;
+        loose += t.failed.len();
+        places += t.tried.0;
+        for new in &laid.segs[before..] {
+            assert!(!ix.obstacles.iter().any(|o| o.pass == Pass::Block && o.hit(new.a, new.b, new.lift.min(new.clearance) - 2e-6)), "{name}: {new:?}");
+            let met = laid.segs[..before].iter().find(|old| {
+                let plan = |p: V3| v3(p.x, p.y, 0.0);
+                let up = new.a.z.min(new.b.z).max(old.a.z.min(old.b.z)) - new.a.z.max(new.b.z).min(old.a.z.max(old.b.z));
+                seg_seg_dist(plan(new.a), plan(new.b), plan(old.a), plan(old.b)) < new.clearance + old.clearance - 1e-6
+                    && up < new.lift + old.lift - 1e-6
+            });
+            assert!(met.is_none() || seg_seg_dist(new.a, new.b, met.unwrap().a, met.unwrap().b) >= new.clearance + met.unwrap().clearance - 1e-6, "{name}: {new:?} {met:?}");
+        }
+    }
+    eprintln!("storey of all systems: {} targets, {loose} loose, {all:.1} ms, {places} places", systems.iter().map(|s| s.6.len()).sum::<usize>());
+}
