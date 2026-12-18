@@ -142,13 +142,19 @@ def main():
     a.add_argument("pkg")
     a.add_argument("--shots")
     a.add_argument("--channel")
+    a.add_argument("--browser", default="chromium", choices=("chromium", "firefox", "webkit"))
     o = a.parse_args()
     h = functools.partial(Handler, directory=str(pathlib.Path(o.pkg).resolve()))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     bad = 0
     with sync_playwright() as pw:
-        b = pw.chromium.launch(channel=o.channel, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        if o.browser == "chromium":
+            b = pw.chromium.launch(channel=o.channel, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        elif o.browser == "firefox":
+            b = pw.firefox.launch(headless=False, firefox_user_prefs={"webgl.force-enabled": True})
+        else:
+            b = pw.webkit.launch(headless=False)
         for check in (past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said):
             p = Page(b, f"http://127.0.0.1:{srv.server_address[1]}/")
             try:
