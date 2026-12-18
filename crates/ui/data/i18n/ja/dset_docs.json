@@ -90,7 +90,6 @@
  "dset.audit.no_data": "データのない表: {names}",
  "dset.audit.rows_missing": "{at}: シートにない行 ({n}): {names}",
  "dset.audit.ref_missing": "平面図に記号があるがシートにない ({n}): {names}",
- "dset.audit.number_twice": "重複したシート番号: {names}",
  "dset.audit.level_missing": "シートにないレベル: {names}",
  "dset.audit.room_number": "{at}: 番号のない部屋 ({n}): {names}",
  "dset.audit.room_number_twice": "{at}: 重複した室番号: {names}",

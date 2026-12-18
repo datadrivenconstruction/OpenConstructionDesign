@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
-use crate::sheets::dset_content::{domains, has_structure, show};
+use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show};
 
 /// Disciplines a set can have sheets of.
 pub const DISCIPLINES: [&str; 3] = ["architecture", "structure", "services"];
@@ -372,11 +372,12 @@ fn one(key: String, i: &Item, vp: DsetViewport, c: Content) -> ViewSheet {
     }
 }
 
-/// The plan of the level nearest to zero among those that draw the site.
+/// The plan of the level nearest to zero among those that draw the site; terrain lies under any.
 fn site_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Option<ViewSheet>, SheetError> {
+    let ground = has_terrain(m)?;
     let on = plans
         .iter()
-        .filter(|p| p.3.prims.iter().any(|q| is_site(q, lay.site)))
+        .filter(|p| ground || p.3.prims.iter().any(|q| is_site(q, lay.site)))
         .min_by(|a, b| a.2.abs().total_cmp(&b.2.abs()));
     let Some((lv, _, z, d)) = on else {
         return Ok(None);
@@ -422,18 +423,34 @@ fn levels_name(names: &[&str]) -> String {
     }
 }
 
-/// A ceiling plan per floor plan with rooms, typical floors merged as the floor plans are.
+/// A ceiling plan per floor plan with rooms and ceilings; the levels of a typical floor share it
+/// while their ceilings are alike.
 fn ceiling_sheets(m: &Model, lay: &Lay, plans: &[LevelPlan], floors: &[(Item, Vec<i64>)]) -> Result<Vec<ViewSheet>, SheetError> {
     let mut out = vec![];
     for (f, lvs) in floors.iter().filter(|(f, _)| has_rooms(&f.draw)) {
-        let names: Vec<&str> = plans.iter().filter(|p| lvs.contains(&p.0)).map(|p| p.1.as_str()).collect();
-        let title = lay.text("dset.title.ceiling").replace("{level}", &levels_name(&names));
-        let mut i = content_item(m, lay, lvs[0], &f.marks.levels, &Content::Ceiling, &f.draw, title)?;
-        i.marks.note = f.marks.note.clone();
-        let vp = lay.single(&i, &SCALES)?;
-        let mut s = one(format!("ceiling:{}", lvs[0]), &i, vp, Content::Ceiling);
-        s.typical = ids(lvs);
-        out.push(s);
+        let mut alike: Vec<(Vec<_>, Vec<i64>)> = vec![];
+        for &lv in lvs {
+            let hung: Vec<_> = ceilings(m, lv)?.into_iter().map(|c| (c.1, c.2)).collect();
+            match alike.iter_mut().find(|g| g.0 == hung) {
+                _ if hung.is_empty() => {}
+                Some(g) => g.1.push(lv),
+                None => alike.push((hung, vec![lv])),
+            }
+        }
+        for (_, on) in alike {
+            let own: Vec<&LevelPlan> = plans.iter().filter(|p| on.contains(&p.0)).collect();
+            let names: Vec<&str> = own.iter().map(|p| p.1.as_str()).collect();
+            let zs: Vec<f64> = own.iter().map(|p| p.2).collect();
+            let title = lay.text("dset.title.ceiling").replace("{level}", &levels_name(&names));
+            let mut i = content_item(m, lay, on[0], &zs, &Content::Ceiling, &f.draw, title)?;
+            if on.len() == lvs.len() {
+                i.marks.note = f.marks.note.clone();
+            }
+            let vp = lay.single(&i, &SCALES)?;
+            let mut s = one(format!("ceiling:{}", on[0]), &i, vp, Content::Ceiling);
+            s.typical = ids(&on);
+            out.push(s);
+        }
     }
     Ok(out)
 }

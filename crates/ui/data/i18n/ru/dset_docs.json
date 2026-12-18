@@ -90,7 +90,6 @@
  "dset.audit.no_data": "Таблица без данных: {names}",
  "dset.audit.rows_missing": "{at}: строк нет ни на одном листе ({n}): {names}",
  "dset.audit.ref_missing": "Отмечены на планах, но нет ни на одном листе ({n}): {names}",
- "dset.audit.number_twice": "Номер листа повторяется: {names}",
  "dset.audit.level_missing": "Уровня нет ни на одном листе: {names}",
  "dset.audit.room_number": "{at}: помещения без номера ({n}): {names}",
  "dset.audit.room_number_twice": "{at}: номер помещения повторяется: {names}",

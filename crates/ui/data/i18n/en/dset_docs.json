@@ -90,7 +90,6 @@
  "dset.audit.no_data": "Table without data: {names}",
  "dset.audit.rows_missing": "{at}: rows on no sheet ({n}): {names}",
  "dset.audit.ref_missing": "Marked on the plans but on no sheet ({n}): {names}",
- "dset.audit.number_twice": "Sheet number used twice: {names}",
  "dset.audit.level_missing": "Level on no sheet: {names}",
  "dset.audit.room_number": "{at}: rooms without a number ({n}): {names}",
  "dset.audit.room_number_twice": "{at}: room number used twice: {names}",

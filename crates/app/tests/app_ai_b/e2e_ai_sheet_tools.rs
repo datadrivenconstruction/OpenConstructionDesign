@@ -179,21 +179,21 @@ fn check_drawings_finds_a_lost_tag_and_names_the_tool_that_puts_it_back() {
     assert!(!err, "{clean}");
     assert!(clean["rooms_checked"].as_u64().unwrap() > 0 && clean["openings_checked"].as_u64().unwrap() > 0, "{clean}");
     let has = |r: &J, code: &str| r["list"].as_array().unwrap().iter().any(|f| f["code"] == code);
-    assert!(!has(&clean, "room_tag"), "{clean}");
+    assert!(!has(&clean, "opening_tag"), "{clean}");
     let level = ed.model.level_list().unwrap()[0].0;
-    let tag = ed.model.tags(level).unwrap().into_iter().find(|t| t.cat == ddc_model::TagCat::Room).expect("a room tag").id;
+    let tag = ed.model.tags(level).unwrap().into_iter().find(|t| t.cat == ddc_model::TagCat::Door).expect("a door tag").id;
     ed.model.delete_tag(tag).unwrap();
     ed.reload().unwrap();
     let (r, err, _) = one(&mut ed, "check_drawings", json!({}));
     assert!(!err, "{r}");
-    let f = r["list"].as_array().unwrap().iter().find(|f| f["code"] == "room_tag").unwrap_or_else(|| panic!("{r}")).clone();
+    let f = r["list"].as_array().unwrap().iter().find(|f| f["code"] == "opening_tag").unwrap_or_else(|| panic!("{r}")).clone();
     assert_eq!(f["fix"], "annotate_plans", "{f}");
     let (_, err, mut s) = one(&mut ed, "annotate_plans", json!({"title": "Tags"}));
     assert!(!err);
     apply_and_check(&mut s, &mut ed);
     drop(s);
     let (r, _, _) = one(&mut ed, "check_drawings", json!({}));
-    assert!(!has(&r, "room_tag"), "{r}");
+    assert!(!has(&r, "opening_tag"), "{r}");
     // one sheet by its number; an unknown one is refused
     let (r, err, _) = one(&mut ed, "check_drawings", json!({"sheet": number}));
     assert!(!err && r["sheets"] == 1, "{r}");

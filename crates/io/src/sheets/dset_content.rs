@@ -274,8 +274,67 @@ fn in_ring(p: P, ring: &[P]) -> bool {
     on
 }
 
+/// Contour steps of a site plan, finest first, m; the first with at most `CONTOURS` lines is used.
+const CONTOUR_STEPS: [f64; 8] = [0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 50.0];
+const CONTOURS: f64 = 12.0;
+/// A contour shorter than this has no room for its elevation, m.
+const CONTOUR_LABEL: f64 = 4.0;
+
+pub(super) fn has_terrain(m: &Model) -> Result<bool, SheetError> {
+    Ok(!m.toposolids().map_err(me)?.is_empty())
+}
+
+/// The terrain from above: its edge, its regions and the contours with their elevations.
+fn terrain(m: &Model, level: i64, sep: &str) -> Result<Vec<ViewPrim>, SheetError> {
+    let mut out = vec![];
+    for (id, _) in m.toposolids().map_err(me)? {
+        // a surface that does not build is drawn nowhere else either
+        let Ok(b) = m.topo_built_shared(id) else { continue };
+        let mut line = |class: LineClass, pts: &[P], closed: bool| {
+            let n = pts.len();
+            for i in 0..(if closed { n } else { n.saturating_sub(1) }) {
+                out.push(ViewPrim::Edge { table: "toposolid", element: id, class, a: pts[i], b: pts[(i + 1) % n] });
+            }
+        };
+        if let Some(r) = b.tin.outer_ring() {
+            line(LineClass::Projection, &r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>(), true);
+        }
+        for r in m.topo_regions(id).map_err(me)? {
+            line(LineClass::Projection, &r.ring, true);
+        }
+        let Some((lo, hi)) = b.tin.bounds() else { continue };
+        let rise = hi.z - lo.z;
+        let Some(step) = CONTOUR_STEPS.into_iter().find(|s| rise / s <= CONTOURS) else { continue };
+        let lines = b.tin.contours(step, 5);
+        let mut labels = vec![];
+        for c in &lines {
+            let pts: Vec<P> = c.pts.iter().map(|p| (p.x, p.y)).collect();
+            line(LineClass::Beyond, &pts, c.closed);
+            let long: f64 = pts.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
+            if long >= CONTOUR_LABEL {
+                // near the start: the middle of a contour is often under the building
+                labels.push(label(level, along(&pts, (long * 0.1).max(1.0)), (0.0, 0.0), format!("{:.2}", c.z).replace('.', sep)));
+            }
+        }
+        out.extend(labels);
+    }
+    Ok(out)
+}
+
+/// The point `s` metres along a line.
+fn along(pts: &[P], mut s: f64) -> P {
+    for w in pts.windows(2) {
+        let l = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        if l >= s && l > 0.0 {
+            return (w[0].0 + (w[1].0 - w[0].0) * s / l, w[0].1 + (w[1].1 - w[0].1) * s / l);
+        }
+        s -= l;
+    }
+    pts.last().copied().unwrap_or((0.0, 0.0))
+}
+
 /// Ceilings of a level: id, height, rings (the outer one first).
-fn ceilings(m: &Model, level: i64) -> Result<Vec<(i64, f64, Vec<Vec<P>>)>, SheetError> {
+pub(super) fn ceilings(m: &Model, level: i64) -> Result<Vec<(i64, f64, Vec<Vec<P>>)>, SheetError> {
     let mut st = m
         .sql()
         .prepare(
@@ -433,11 +492,14 @@ pub(super) fn show(
             !matches!(p, ViewPrim::Dim { chain, .. } if *chain < INNER_CHAIN)
                 && !matches!(p, ViewPrim::Edge { table: "mep_run", .. })
         }),
-        Content::Site => d.prims.retain(|p| {
-            matches!(p, ViewPrim::Cut { .. } | ViewPrim::SectionCut { .. } | ViewPrim::CurtainLine { .. } | ViewPrim::AreaFill { .. })
-                || matches!(p, ViewPrim::Edge { table, .. } if *table != "mep_run")
-                || matches!(p, ViewPrim::Anno { .. })
-        }),
+        Content::Site => {
+            d.prims.retain(|p| {
+                matches!(p, ViewPrim::Cut { .. } | ViewPrim::SectionCut { .. } | ViewPrim::CurtainLine { .. } | ViewPrim::AreaFill { .. })
+                    || matches!(p, ViewPrim::Edge { table, .. } if *table != "mep_run")
+                    || matches!(p, ViewPrim::Anno { .. })
+            });
+            d.prims.extend(terrain(m, level, &text("dset.area.decimal"))?);
+        }
         Content::Roof => roof_plan(m, d, text)?,
         Content::Ceiling => {
             d.prims.retain(|p| {
@@ -468,7 +530,7 @@ pub(super) fn show(
             d.prims.extend(labels);
         }
     }
-    if matches!(content, Content::Roof | Content::Structure | Content::Ceiling) {
+    if matches!(content, Content::Site | Content::Roof | Content::Structure | Content::Ceiling) {
         m.hide_in_drawing(ViewKey::Plan(level), &mut d.prims).map_err(me)?;
     }
     Ok(())

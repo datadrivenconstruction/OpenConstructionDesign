@@ -90,7 +90,6 @@
  "dset.audit.no_data": "Tabla sin datos: {names}",
  "dset.audit.rows_missing": "{at}: filas en ningún plano ({n}): {names}",
  "dset.audit.ref_missing": "Marcadas en planta pero en ningún plano ({n}): {names}",
- "dset.audit.number_twice": "Número de plano repetido: {names}",
  "dset.audit.level_missing": "Nivel en ningún plano: {names}",
  "dset.audit.room_number": "{at}: locales sin número ({n}): {names}",
  "dset.audit.room_number_twice": "{at}: número de local repetido: {names}",

@@ -90,7 +90,6 @@
  "dset.audit.no_data": "جدول بلا بيانات: {names}",
  "dset.audit.rows_missing": "{at}: صفوف ليست على أي لوحة ({n}): {names}",
  "dset.audit.ref_missing": "مشار إليها في المساقط وليست على أي لوحة ({n}): {names}",
- "dset.audit.number_twice": "رقم لوحة مكرر: {names}",
  "dset.audit.level_missing": "منسوب ليس على أي لوحة: {names}",
  "dset.audit.room_number": "{at}: غرف بلا رقم ({n}): {names}",
  "dset.audit.room_number_twice": "{at}: رقم غرفة مكرر: {names}",

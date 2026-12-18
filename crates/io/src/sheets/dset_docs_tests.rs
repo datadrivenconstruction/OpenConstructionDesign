@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ddc_model::{LayerSpec, Model, Revision, TagCat, TagHost, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
+use ddc_model::{LayerSpec, Model, PlanView, Revision, TagCat, ViewPrim, ViewRef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
 
 use super::dset::{plan_drawing_set, DsetOptions, Planned, Stage};
 use super::dset_audit::{audit_set, AuditReport, FINDINGS};
@@ -199,11 +199,31 @@ fn disciplines_have_sheets_and_numbers_of_their_own() {
     assert!(e.0.contains("landscape") && e.0.contains("services"), "{}", e.0);
 }
 
+/// Plans leave the terrain out; the site plan has its edge, its contours and their elevations.
+#[test]
+fn the_site_plan_draws_the_terrain() {
+    let (m, _, _) = sample(Sample::House, Stage::Permit);
+    let level = super::dset::tag_levels(&m).unwrap()[0];
+    let mut d = super::dset::raw_plan(&m, level).unwrap();
+    let ground = |d: &PlanView| d.count(|p| matches!(p, ViewPrim::Edge { table: "toposolid", .. }));
+    assert_eq!(ground(&d), 0);
+    let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
+    let cat = catalog("en");
+    super::dset_content::show(&m, &super::Content::Site, &view, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    assert!(ground(&d) > 4, "an edge of four sides and contours: {}", ground(&d));
+    let z = d.prims.iter().find_map(|p| match p {
+        ViewPrim::Tag { tag } => Some(tag.text.mark.clone()),
+        _ => None,
+    });
+    assert_eq!(z.as_deref(), Some("-0.20"));
+}
+
 /// What the model has nothing for is said, in the plan and later from the sheets.
 #[test]
 fn a_sheet_the_model_cannot_fill_is_named() {
     let (m, p, _) = sample(Sample::House, Stage::Construction);
     let want = ["ceilings", "services"];
+    assert!(!kinds(&m).contains("ceiling"));
     let cat = catalog("en");
     for k in want {
         assert!(p.skipped.contains(&cat[&format!("dset.skip.{k}")]), "{k}: {:?}", p.skipped);
@@ -307,29 +327,27 @@ fn the_check_finds_what_was_broken() {
     let (mut m, _, ids) = sample(Sample::Office, Stage::Construction);
     let clean = codes(&audit(&m));
     let levels = super::dset::tag_levels(&m).unwrap();
-    // a room and a door lose their tags
+    // a door loses its tag
     let tags = m.tags(levels[0]).unwrap();
-    for cat in [TagCat::Room, TagCat::Door] {
-        let t = tags.iter().find(|t| t.cat == cat).expect("a tag");
-        m.delete_tag(t.id).unwrap();
-    }
-    // a room added later has no number
-    let (id, name): (i64, String) = m.sql().query_row("SELECT id, name FROM room ORDER BY id DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
-    m.set_mark(TagHost::Room(id), "").unwrap();
-    // the sections leave their sheet, an empty sheet joins the set, two sheets share a number
+    let t = tags.iter().find(|t| t.cat == TagCat::Door).expect("a tag");
+    m.delete_tag(t.id).unwrap();
+    // a room added later has no number, and outside the walls the plan has no label for it either
+    let name = "Terrace";
+    m.add_room(&ddc_model::RoomSpec { level: levels[0], name: name.into(), number: String::new(), point: (21.0, 2.0), height: 2.5 }).unwrap();
+    // the sections leave their sheet, an empty sheet joins the set
     m.delete_sheet(sheet_of(&m, "sections")).unwrap();
     let cover = m.sheet(ids[0]).unwrap();
-    let mut blank = ddc_model::SheetDef::new(&cover.number, "Blank");
+    let mut blank = ddc_model::SheetDef::new(&format!("{}-X", cover.number), "Blank");
     blank.fields.insert(DSET_FIELD.into(), "extra".into());
     m.add_sheet(&blank).unwrap();
     let r = audit(&m);
     let got = codes(&r);
-    for k in ["room_tag", "opening_tag", "room_number", "ref_missing", "empty_sheet", "number_twice"] {
+    for k in ["room_tag", "opening_tag", "room_number", "ref_missing", "empty_sheet"] {
         assert!(got.contains(k) && !clean.contains(k), "{k}: {:?}", r.findings);
     }
     let f = r.findings.iter().find(|f| f.code == "room_number").expect("a finding");
     assert_eq!((f.count, f.fix()), (1, "create_drawing_set"));
-    assert!(f.names[0].contains(&name), "{:?}", f.names);
+    assert!(f.names[0].contains(name), "{:?}", f.names);
     // the fix the findings name repairs the set
     let (_, ids) = make(&mut m, &opt(Stage::Construction));
     let after = with_ctx(&m, |ctx| audit_set(&m, &ids, ctx, &mut |_, _| true)).unwrap();

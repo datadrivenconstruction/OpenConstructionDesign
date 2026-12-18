@@ -100,6 +100,8 @@ pub struct View {
     /// Display rows with groups; empty means no grouping (row = position in `ord`).
     lines: Vec<Line>,
     tot: Vec<Option<f64>>,
+    /// Per column: the rows its total leaves out.
+    part: Vec<Option<super::Partial>>,
     calc_errs: Vec<Option<String>>,
     dirty: bool,
     pub show_filters: bool,
@@ -158,6 +160,7 @@ impl Default for View {
             ord: vec![],
             lines: vec![],
             tot: vec![],
+            part: vec![],
             calc_errs: vec![],
             dirty: true,
             show_filters: true,
@@ -226,7 +229,7 @@ impl View {
         self.dirty = false;
         let t = &self.tabs[self.cat.index()];
         let Some(tb) = self.table.as_ref() else {
-            (self.ord, self.lines, self.tot) = (vec![], vec![], vec![]);
+            (self.ord, self.lines, self.tot, self.part) = (vec![], vec![], vec![], vec![]);
             return;
         };
         let mut ord = order(tb, &t.filters, t.sort, u);
@@ -245,6 +248,10 @@ impl View {
             .table
             .as_ref()
             .map_or(vec![], |tb| totals(tb, &self.ord));
+        self.part = self
+            .table
+            .as_ref()
+            .map_or(vec![], |tb| (0..tb.cols.len()).map(|j| partial(tb, &self.ord, j)).collect());
     }
 
     /// One click of the groups menu: rows grouped by the codes of a classification `system`,
@@ -515,7 +522,7 @@ impl View {
         let border = th.c("border.subtle");
         let editing = self.editing.clone();
         let active = self.active;
-        let tot = &self.tot;
+        let (tot, parts) = (&self.tot, &self.part);
         let mut vis = 0..0;
         let (sel_set, local) = (&self.sel_set, &self.local);
         let (ord, lines) = (&self.ord, &self.lines);
@@ -831,9 +838,9 @@ impl View {
                         fr.y_range(),
                     );
                     let tj = tot.get(j).copied().flatten();
-                    let part = tj.and_then(|_| partial(tb, ord, j));
+                    let part = tj.and_then(|_| parts.get(j)?.as_ref());
                     let s = match tj {
-                        Some(x) if part.is_some() => part.as_ref().map_or_else(String::new, |p| p.label(&fmt(&Val::N(x), c.kind, u))),
+                        Some(x) if part.is_some() => part.map_or_else(String::new, |p| p.label(&fmt(&Val::N(x), c.kind, u))),
                         Some(x) => fmt(&Val::N(x), c.kind, u),
                         None if k == 0 => crate::tr("sch.total", &[("n", &fmt_num(ord.len() as f64, 0))]),
                         None => continue,
@@ -841,7 +848,7 @@ impl View {
                     let f = egui::FontId::new(body.size, body.family.clone());
                     let right = c.kind.numeric() && tj.is_some();
                     cols::paint_cell(ui, r, 0.0, &s, f, pri, right);
-                    if let Some(p) = &part {
+                    if let Some(p) = part {
                         ui.interact(r, ui.id().with(("sch_partial", j)), Sense::hover()).on_hover_text(p.tip());
                     }
                 }

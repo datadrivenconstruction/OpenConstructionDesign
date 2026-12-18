@@ -90,7 +90,6 @@
  "dset.audit.no_data": "Tabelle ohne Daten: {names}",
  "dset.audit.rows_missing": "{at}: Zeilen auf keinem Blatt ({n}): {names}",
  "dset.audit.ref_missing": "Im Grundriss markiert, aber auf keinem Blatt ({n}): {names}",
- "dset.audit.number_twice": "Blattnummer doppelt: {names}",
  "dset.audit.level_missing": "Geschoss auf keinem Blatt: {names}",
  "dset.audit.room_number": "{at}: Räume ohne Nummer ({n}): {names}",
  "dset.audit.room_number_twice": "{at}: Raumnummer doppelt: {names}",

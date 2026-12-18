@@ -14,14 +14,13 @@ use super::set::{view_drawing, Ctx};
 use super::SheetError;
 
 /// Kinds of finding and the command that fixes each, the worst first.
-pub const FINDINGS: [(&str, &str); 19] = [
+pub const FINDINGS: [(&str, &str); 18] = [
     ("no_sheets", "create_drawing_set"),
     ("empty_sheet", "create_drawing_set"),
     ("empty_view", "place_viewport"),
     ("no_data", "create_drawing_set"),
     ("rows_missing", "create_drawing_set"),
     ("ref_missing", "place_viewport"),
-    ("number_twice", "create_drawing_set"),
     ("level_missing", "create_drawing_set"),
     ("room_number", "create_drawing_set"),
     ("room_number_twice", "update_elements"),
@@ -230,7 +229,6 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
     }
     let levels = m.level_list().map_err(me)?;
     let sets = m.sheet_sets().map_err(me)?;
-    let mut numbers: BTreeMap<String, usize> = BTreeMap::new();
     // level -> the sheet that has its plan first
     let mut plans: BTreeMap<i64, String> = BTreeMap::new();
     let mut viewed: BTreeSet<i64> = BTreeSet::new();
@@ -251,7 +249,6 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
         drawn.overlaps.extend(one.overlaps);
         drawn.warnings.extend(one.warnings);
         let s = m.sheet(id).map_err(me)?;
-        *numbers.entry(s.number.trim().to_string()).or_default() += 1;
         let vps = m.viewports(id).map_err(me)?;
         let places = m.schedule_places(id).map_err(me)?;
         if vps.is_empty() && places.is_empty() && m.legend_places(id).map_err(me)?.is_empty() {
@@ -305,8 +302,6 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
             }
         }
     }
-    let twice = numbers.into_iter().filter(|(_, n)| *n > 1).map(|(s, _)| s).collect();
-    book.put("number_twice", "", "", twice);
     // every plan against the rooms and openings of its level
     let mut marks_used = false;
     for (lv, name, _) in &levels {
