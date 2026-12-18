@@ -33,6 +33,7 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
+//!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
@@ -91,6 +92,7 @@ const ACTIONS: &[&str] = &[
     "target",
     "open-sheet",
     "drawing-set",
+    "office-demo",
     "onboard",
     "sheet-demo",
     "issues-demo",
@@ -745,6 +747,17 @@ pub fn run(
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;
                 let id = all.get(n.max(1) - 1).ok_or_else(|| err("no such sheet"))?.0;
                 crate::sheet_view::open(id);
+            }
+            "office-demo" => {
+                let m = &mut app.ed.model;
+                ddc_io::sheets::dset_fixture::build_unmarked_into(m, 2).map_err(|e| err(&e.to_string()))?;
+                if s.arg == "bare" {
+                    for g in m.grids().map_err(|e| err(&e.to_string()))? {
+                        m.delete_grid(g.id).map_err(|e| err(&e.to_string()))?;
+                    }
+                }
+                app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
             }
             "drawing-set" => {
                 crate::sheet_view::drawing_set_now(&mut app.ed, app.sh.cat.lang).map_err(|e| err(&e))?;
