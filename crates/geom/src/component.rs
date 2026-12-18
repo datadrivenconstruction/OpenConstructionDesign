@@ -50,6 +50,7 @@ pub mod gen;
 #[cfg(test)]
 mod gen_tests;
 pub mod kernel;
+pub mod look;
 pub mod meshbody;
 pub mod plant;
 pub mod parts;
@@ -368,6 +369,8 @@ pub enum Shape {
         dir: Axis,
         /// Cap edge radius: both ends, or first and last.
         round: Vec<Expr>,
+        /// The cap edges are cut straight (a bevel of the `round` size) instead of rounded.
+        chamfer: bool,
         shell: Option<Expr>,
     },
     /// Free-form mesh from the insertion point; `scale(sx, sy, sz)` (numbers, usually
@@ -1661,6 +1664,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         (vec![], None, Axis::Z, None, None, None);
     let (mut data, mut scale, mut tl) = (None, None, None);
     let (mut heights, mut round, mut shell) = (vec![], vec![], None);
+    let mut chamfer = false;
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut alt = false;
@@ -1678,10 +1682,14 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     "z" | "range" if head == "loft" => {
                         heights = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?
                     }
-                    "round" if matches!(head, "extrude" | "loft") => {
+                    "round" | "chamfer" if matches!(head, "extrude" | "loft") => {
+                        if !round.is_empty() && chamfer != (w == "chamfer") {
+                            return Err("give round(r) or chamfer(c) once: an edge is rounded or cut, not both".into());
+                        }
+                        chamfer = w == "chamfer";
                         round = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if !(1..=2).contains(&round.len()) {
-                            return Err("use round(r) or round(first, last)".into());
+                            return Err(format!("use {w}(r) or {w}(first, last)"));
                         }
                     }
                     "shell" if matches!(head, "extrude" | "loft") => shell = Some(ex(a)?),
@@ -1734,7 +1742,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, poly, ellipse, superellipse, egg, rrect, z, round and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
@@ -1761,12 +1769,12 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             if heights.len() != need {
                 return Err(format!("loft needs one height per outline: z() has {}, outlines {need}", heights.len()));
             }
-            Shape::Loft { sections, at: heights, dir, round, shell }
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell }
         }
         "extrude" if !round.is_empty() || shell.is_some() => {
             let s = p();
             let at = range.ok_or("extrude needs z(a, b)")?.to_vec();
-            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, shell }
+            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell }
         }
         "extrude" => Shape::Extrude {
             profile: p(),

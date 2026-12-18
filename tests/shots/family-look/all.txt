@@ -1,0 +1,146 @@
+# eight library families alone in 3D at coarse, medium and fine detail
+size 900x700
+look-demo Armchair coarse
+run view.3d
+wait 2
+frames 20
+shot look_armchair_coarse.png
+reset
+look-demo Armchair medium
+run view.3d
+wait 2
+frames 20
+shot look_armchair_medium.png
+reset
+look-demo Armchair fine
+run view.3d
+wait 2
+frames 20
+shot look_armchair_fine.png
+reset
+look-demo Sofa coarse
+run view.3d
+wait 2
+frames 20
+shot look_sofa_coarse.png
+reset
+look-demo Sofa medium
+run view.3d
+wait 2
+frames 20
+shot look_sofa_medium.png
+reset
+look-demo Sofa fine
+run view.3d
+wait 2
+frames 20
+shot look_sofa_fine.png
+reset
+look-demo Bathtub coarse
+run view.3d
+wait 2
+frames 20
+shot look_bathtub_coarse.png
+reset
+look-demo Bathtub medium
+run view.3d
+wait 2
+frames 20
+shot look_bathtub_medium.png
+reset
+look-demo Bathtub fine
+run view.3d
+wait 2
+frames 20
+shot look_bathtub_fine.png
+reset
+look-demo Car coarse
+run view.3d
+wait 2
+frames 20
+shot look_car_coarse.png
+reset
+look-demo Car medium
+run view.3d
+wait 2
+frames 20
+shot look_car_medium.png
+reset
+look-demo Car fine
+run view.3d
+wait 2
+frames 20
+shot look_car_fine.png
+reset
+look-demo Refrigerator coarse
+run view.3d
+wait 2
+frames 20
+shot look_refrigerator_coarse.png
+reset
+look-demo Refrigerator medium
+run view.3d
+wait 2
+frames 20
+shot look_refrigerator_medium.png
+reset
+look-demo Refrigerator fine
+run view.3d
+wait 2
+frames 20
+shot look_refrigerator_fine.png
+reset
+look-demo Treadmill coarse
+run view.3d
+wait 2
+frames 20
+shot look_treadmill_coarse.png
+reset
+look-demo Treadmill medium
+run view.3d
+wait 2
+frames 20
+shot look_treadmill_medium.png
+reset
+look-demo Treadmill fine
+run view.3d
+wait 2
+frames 20
+shot look_treadmill_fine.png
+reset
+look-demo Air Handling Unit coarse
+run view.3d
+wait 2
+frames 20
+shot look_ahu_coarse.png
+reset
+look-demo Air Handling Unit medium
+run view.3d
+wait 2
+frames 20
+shot look_ahu_medium.png
+reset
+look-demo Air Handling Unit fine
+run view.3d
+wait 2
+frames 20
+shot look_ahu_fine.png
+reset
+look-demo Workbench coarse
+run view.3d
+wait 2
+frames 20
+shot look_workbench_coarse.png
+reset
+look-demo Workbench medium
+run view.3d
+wait 2
+frames 20
+shot look_workbench_medium.png
+reset
+look-demo Workbench fine
+run view.3d
+wait 2
+frames 20
+shot look_workbench_fine.png
+reset

@@ -145,6 +145,8 @@ pub struct Loft {
     pub z: Vec<f64>,
     /// Edge radius at the first and the last section.
     pub round: [f64; 2],
+    /// The edge is a straight bevel of that size, not a quarter circle.
+    pub chamfer: bool,
     /// Wall and floor thickness, open at the last section.
     pub shell: Option<f64>,
 }
@@ -180,7 +182,12 @@ impl Loft {
 
     fn at(&self, z: f64, wall: f64) -> Result<Vec<V2>, String> {
         let (lo, hi) = (self.z[0], self.z[self.z.len() - 1]);
-        let arc = |r: f64, d: f64| if d <= 0.0 { 0.0 } else { r - (r * r - d * d).max(0.0).sqrt() };
+        let chamfer = self.chamfer;
+        let arc = |r: f64, d: f64| match (d <= 0.0, chamfer) {
+            (true, _) => 0.0,
+            (_, true) => d,
+            _ => r - (r * r - d * d).max(0.0).sqrt(),
+        };
         let d = arc(self.round[0], lo + self.round[0] - z) + arc(self.round[1], z - hi + self.round[1]);
         inset(&self.section(z), d + wall)
             .ok_or_else(|| "round or shell is larger than the outline allows; make it smaller".to_string())
@@ -203,7 +210,9 @@ impl Loft {
         }
         let steps = (segments / 4).max(2);
         let mut zs = vec![lo, hi, lo + r0, hi - r1];
-        for j in 1..steps {
+        // a bevel is one straight run: no rings between its ends
+        let arc_rings = if self.chamfer { 1 } else { steps };
+        for j in 1..arc_rings {
             let s = (FRAC_PI_2 * j as f64 / steps as f64).sin();
             zs.push(lo + r0 * (1.0 - s));
             zs.push(hi - r1 * (1.0 - s));

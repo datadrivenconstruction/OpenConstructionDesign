@@ -403,7 +403,14 @@ impl FamilyDef {
             out.push((l, format!("/constraints/{i}")));
         }
         for (i, f) in self.forms.iter().enumerate() {
-            out.push((f.line(), format!("/forms/{i}")));
+            let mut line = f.line();
+            // a body with no material of its own takes the one its role or family implies
+            if f.material.is_none() && !f.void {
+                if let Some(m) = super::look::default_material(&f.name, self.category) {
+                    line.push_str(&format!(" mat(\"{m}\")"));
+                }
+            }
+            out.push((line, format!("/forms/{i}")));
         }
         for (i, f) in self.forms.iter().enumerate() {
             if let Some(v) = &f.visible {
