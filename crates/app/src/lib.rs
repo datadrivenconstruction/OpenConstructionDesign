@@ -114,6 +114,8 @@ pub mod gfx;
 pub mod gfx_bench;
 pub mod gfx_guard;
 pub mod gfx_ui;
+#[cfg(test)]
+mod doors_once_tests;
 pub mod gltf_export;
 pub mod mesh_io;
 pub mod dwg_export;
