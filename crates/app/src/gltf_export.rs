@@ -762,6 +762,47 @@ mod tests {
     }
 
     #[test]
+    fn a_host_thickness_part_is_as_long_as_its_wall_in_gltf() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let def = r#"{"name": "Wall sleeve", "category": "generic", "host": "wall",
+    "params": [{"name": "HostThickness", "type": "length", "scope": "instance", "unit": "mm", "default": 100}],
+    "forms": [{"name": "Tube", "extrude": {"rect": ["-60mm", "1140mm", "60mm", "1260mm"]}, "dir": "y", "z": ["0", "HostThickness"]}],
+    "types": [{"name": "D120", "values": {}}]}"#;
+        let (fam, _) = ed.model.define_family_json(def).unwrap().unwrap();
+        let ctype = ed.model.comp_types(fam).unwrap()[0].0;
+        let level = ed.level;
+        for (k, t) in [0.2, 0.365].into_iter().enumerate() {
+            let wt = ed.model.add_wall_type(&format!("W{k}"), &[ddc_model::LayerSpec { material: "Brick".into(), thickness: t }]).unwrap();
+            let y = k as f64 * 4.0;
+            let spec = ddc_model::WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            let w = ed.model.add_wall(&spec).unwrap();
+            let mut s = CompSpec::at(level, ctype, 2.0, 0.0);
+            s.host = ddc_model::CompHost::Wall(w);
+            ed.model.add_component(&s).unwrap();
+        }
+        ed.reload().unwrap();
+        let g = build(&mut ed, "t").unwrap().gltf;
+        let back = glb_json(&ddc_io::gltf::write_glb(&g).unwrap());
+        let mut seen: Vec<(f64, f64)> = back["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| n["extras"]["ddc"]["table"] == "comp")
+            .map(|n| {
+                let mesh = &back["meshes"][n["mesh"].as_u64().unwrap() as usize];
+                let a = &back["accessors"][mesh["primitives"][0]["attributes"]["POSITION"].as_u64().unwrap() as usize];
+                let span = (0..3).map(|k| a["max"][k].as_f64().unwrap() - a["min"][k].as_f64().unwrap()).fold(0.0, f64::max);
+                (n["extras"]["ddc"]["params"]["HostThickness"]["value"].as_f64().unwrap(), span)
+            })
+            .collect();
+        seen.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(seen.len(), 2);
+        for ((param, span), want) in seen.into_iter().zip([0.2, 0.365]) {
+            assert!((param - want).abs() < 1e-9 && (span - want).abs() < 1e-5, "param {param}, body {span}, wall {want}");
+        }
+    }
+
+    #[test]
     fn walls_export_with_ids_and_categories() {
         let mut ed = Editor::new_in_memory().unwrap();
         ed.set_mode(Mode::Rect);

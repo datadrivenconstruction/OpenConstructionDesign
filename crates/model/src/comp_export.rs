@@ -45,7 +45,8 @@ pub struct CompRecord {
     pub host: CompHost,
     /// World placement (from the derived quantities).
     pub placement: Placement,
-    /// Instance assignments as stored (`Key=value, ...`).
+    /// Instance assignments as stored (`Key=value, ...`), then what the host reports
+    /// (`host:thickness=0.2m`): `Family::assignments` reads both.
     pub vals: String,
     pub params: Vec<CompParam>,
     /// (system, code), systems sorted.
@@ -176,7 +177,7 @@ impl Model {
     pub fn component_records(&self, level: Option<i64>) -> Result<Vec<CompRecord>, Error> {
         let raw: Vec<RawRow> = {
             let mut st = self.db.prepare(
-                "SELECT c.id, c.level, c.ctype, c.vals, c.host_wall, c.host_slab, c.host_ceiling, \
+                "SELECT c.id, c.level, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), c.host_wall, c.host_slab, c.host_ceiling, \
                  q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c JOIN comp_qty q ON q.comp=c.id \
                  WHERE ?1 IS NULL OR c.level=?1 ORDER BY c.id",
             )?;

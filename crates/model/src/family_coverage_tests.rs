@@ -354,6 +354,8 @@ fn a_wall_hosted_family_reads_the_host_thickness() {
         assert!(near(r.nums["HostThickness"].v, want, 1e-9), "{:?}", r.nums.get("HostThickness"));
         let span = b.bbox[1].y - b.bbox[0].y;
         assert!(near(span, want, 1e-9), "sleeve {span} in a {want} wall");
+        let rec = m.component_records(None).unwrap().into_iter().find(|r| r.id == c).unwrap();
+        assert_eq!(rec.param("HostThickness").unwrap().value, ddc_geom::component::Value::Num(want), "export record");
     }
 }
 
@@ -426,6 +428,35 @@ fn a_lookup_naming_an_unknown_parameter_is_refused_with_its_path() {
         Ok(_) => panic!("accepted"),
     };
     assert_eq!(r.path, "/lookup/0/rows/120");
+}
+
+/// A table that does not fit is refused at its rows with the limits named; the stated count fits.
+#[test]
+fn a_lookup_with_too_many_rows_names_the_limit() {
+    let def = |n: usize, v: &str| {
+        let rows: Vec<String> = (1..=n).map(|k| format!(r#""{k}": [{v}]"#)).collect();
+        format!(
+            r#"{{"name": "Table", "category": "generic",
+            "params": [{{"name": "S", "type": "int", "default": 1}}, {{"name": "N", "type": "int"}},
+                       {{"name": "W", "type": "length", "unit": "mm", "default": 100}}],
+            "forms": [{{"name": "Box", "extrude": {{"rect": ["0", "0", "W", "W"]}}, "z": ["0", "W + N * 0mm"]}}],
+            "lookup": [{{"key": "S", "params": ["N"], "rows": {{{}}}}}],
+            "types": [{{"name": "A", "values": {{"S": 2}}}}]}}"#,
+            rows.join(", ")
+        )
+    };
+    let refusal = |n: usize, v: &str| match Model::open(":memory:").unwrap().define_family_json(&def(n, v)).unwrap() {
+        Err(r) => (r.path, r.msg),
+        Ok(_) => panic!("{n} rows accepted"),
+    };
+    for (n, v) in [(61, "3"), (90, "3"), (58, "123456789")] {
+        let (path, msg) = refusal(n, v);
+        assert_eq!(path, "/lookup/0/rows", "{msg}");
+        assert!(msg.contains("limit 60 rows and 1000 characters"), "{msg}");
+        let fit: usize = msg.split("at most ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+        assert!(fit > 20 && fit < n, "{msg}");
+        family(&def(fit, v)).unwrap();
+    }
 }
 
 /// Plan-only symbols and elevation-only parts come from the JSON: a symbol draws in plan and
