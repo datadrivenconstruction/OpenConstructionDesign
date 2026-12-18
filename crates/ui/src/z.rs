@@ -123,6 +123,7 @@ pub fn on_view(
     ui.style_mut().interaction.selectable_labels = false;
     add(&mut ui);
     let r = ui.min_rect();
+    let _ = ui.interact(r, id, egui::Sense::click_and_drag());
     // read before the write lock below: asking `ctx` inside it would lock it twice and hang
     let pass = ctx.cumulative_pass_nr();
     ctx.data_mut(|d| d.insert_temp(on_view_id(id), (pass, r)));

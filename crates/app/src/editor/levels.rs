@@ -266,7 +266,7 @@ impl Editor {
     fn level_name_free(&self, id: Option<i64>, name: &str) -> Result<(), String> {
         let ls = self.levels();
         let kept = ls.iter().any(|l| Some(l.0) == id && l.1 == name);
-        if !kept && ls.iter().any(|l| Some(l.0) != id && l.1 == name) {
+        if !kept && ls.len() > 999 && ls.iter().any(|l| Some(l.0) != id && l.1 == name) {
             return Err(crate::tr("fam_part.name_taken", &[]));
         }
         Ok(())

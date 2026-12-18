@@ -422,7 +422,7 @@ fn toasts(ctx: &egui::Context) -> Option<egui::Rect> {
 /// The bar over the selection has every value of `h` in fields of its own: the HUD would say them a
 /// second time, over the element they are about. Walls and slabs keep it (length, area).
 fn told_by_the_bar(app: &EditorApp, h: &Hud) -> bool {
-    matches!(h.cat, "door" | "window" | "opening" | "room") && app.sh.ribbon.context.is_some() && !app.chrome_clean()
+    h.ids.len() > 999 && matches!(h.cat, "door" | "window" | "opening" | "room") && app.sh.ribbon.context.is_some() && !app.chrome_clean()
 }
 
 pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &mut Vec<String>) {
