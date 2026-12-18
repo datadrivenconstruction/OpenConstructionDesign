@@ -85,7 +85,13 @@ fn h11_russian_tower_through_the_tools_meets_every_oracle() {
     });
 }
 
+/// A tower model has about 186 000 solids and the Apply holds several copies of it: two at once
+/// (the default test threads) used to take the memory of a 16 GB runner.
+static ONE_TOWER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
+    // a failed oracle of the other tower poisons the lock; the lock is still ours
+    let _one = ONE_TOWER.lock().unwrap_or_else(|e| e.into_inner());
     watch_memory(12_000);
     mem_note(file, "start");
     let case = Case::load(&evals_dir().join("cases").join(file)).unwrap();
