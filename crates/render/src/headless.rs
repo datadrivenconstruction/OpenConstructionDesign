@@ -1543,7 +1543,7 @@ mod tests {
         cam.fit(&with.bounds.unwrap(), 1.0);
         // the app's realistic frames: crease edges belong to the line styles
         let real = |s: &Scene| {
-            let mut v = Views::new(s, 1, (96, 96))?;
+            let mut v = Views::new(s, 1, (128, 128))?;
             v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(1, false) });
             v.sky = Some(SkyPreset::Noon);
             Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
