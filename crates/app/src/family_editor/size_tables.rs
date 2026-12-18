@@ -206,7 +206,8 @@ fn links(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fami
     ui.horizontal_wrapped(|ui| {
         ui.add(
             egui::TextEdit::singleline(&mut s.f.tb.pattern)
-                .hint_text(cat.t("fe.table.pattern"))
+                // the hint shows a place as it is typed
+                .hint_text(cat.tf("fe.table.pattern", &[("DN", "{DN}")]))
                 .desired_width(160.0),
         );
         if btn(ui, th, &cat.t("fe.table.types")).clicked() {
