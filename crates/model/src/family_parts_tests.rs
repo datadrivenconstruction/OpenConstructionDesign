@@ -90,6 +90,21 @@ fn a_stub_runs_from_at_along_its_axis_and_ends_in_its_connector() {
 }
 
 #[test]
+fn stub_connectors_sit_on_the_family_and_point_out() {
+    let def = json!({"name": "Spool", "unit": "mm", "category": "pipe_fitting",
+        "params": [{"name": "L", "type": "length", "default": 600}],
+        "parts": [{"use": "pipe_stub", "name": "RunA", "at": ["L / 2", 0, 0], "axis": "-x", "od": 60, "length": "L / 2", "connect": "In", "side": "inlet"},
+                  {"use": "pipe_stub", "name": "RunB", "at": ["L / 2", 0, 0], "axis": "x", "od": 60, "length": "L / 2", "connect": "Out", "side": "outlet"},
+                  {"use": "flange", "name": "FlA", "axis": "x", "od": 150, "t": 16, "pcd": 110, "bolts": 4}]});
+    let (f, _) = built(&def);
+    let ports = f.ports(&f.resolve(&[], &[]).unwrap()).unwrap();
+    let ends: Vec<(String, f64, f64)> = ports.iter().map(|p| (p.name.clone(), p.at.x, p.dir.x)).collect();
+    assert_eq!(ends.len(), 2, "{ends:?}");
+    assert!(ends.iter().any(|e| e.0 == "In" && e.1.abs() < 1e-9 && e.2 < 0.0), "{ends:?}");
+    assert!(ends.iter().any(|e| e.0 == "Out" && (e.1 - 0.6).abs() < 1e-9 && e.2 > 0.0), "{ends:?}");
+}
+
+#[test]
 fn flange_holes_are_one_polar_form_upright_and_one_form_each_lying() {
     let up = prepare(&fam(json!([entry("flange", "F", "z", [0.0, 0.0, 0.0])])));
     let holes: Vec<&J> = up.def["forms"].as_array().unwrap().iter().filter(|f| f["name"].as_str().unwrap().starts_with("FHole")).collect();

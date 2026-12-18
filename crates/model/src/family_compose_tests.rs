@@ -127,6 +127,27 @@ fn a_failing_test_is_named_and_the_rest_still_checked() {
 }
 
 #[test]
+fn a_connector_pointing_into_its_body_is_turned_round() {
+    let d = json!({"name": "Tank", "unit": "mm", "category": "equipment",
+        "parts": [{"use": "box", "name": "Body", "w": 400, "d": 400, "h": 600}],
+        "connectors": [{"name": "Drain", "kind": "pipe", "side": "outlet", "at": [0, 0, 0], "dir": [0, 0, 1], "size": 50}]});
+    // the check as it was refuses the same family written out
+    let mut raw = d.clone();
+    raw["connectors"][0]["at"] = json!([0, 0, 0]);
+    raw["connectors"][0]["size"] = json!("50mm");
+    raw.as_object_mut().unwrap().remove("parts");
+    raw["forms"] = json!([{"name": "Body", "extrude": {"rect": ["-200mm", "-200mm", "200mm", "200mm"]}, "z": [0, "600mm"]}]);
+    let old = define::define(&crate::family_def_from_json(&raw.to_string()).unwrap()).unwrap_err();
+    assert!(old.msg.contains("points into the body"), "{old}");
+    let p = prepare(&d);
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["connectors"][0]["dir"], json!([0, 0, -1]));
+    assert!(p.repairs.iter().any(|x| x == "connector Drain turned to point out of the body"), "{:?}", p.repairs);
+    let mut m = Model::open(":memory:").unwrap();
+    assert!(m.define_family_json(&p.def.to_string()).unwrap().is_ok());
+}
+
+#[test]
 fn a_connector_direction_turns_round() {
     let mut v = json!(["1", -1, "Rise", "0"]);
     flip(&mut v);
