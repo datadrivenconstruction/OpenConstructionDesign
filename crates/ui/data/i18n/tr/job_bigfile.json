@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} döngüsel blok eklemesi atlandı",
  "job.dxf.renamed": "{n} blok yeniden adlandırıldı (aynı ad, farklı içerik)",
  "job.dxf.reused": "{n} blok yeniden kullanıldı",
+ "job.dxf.paper": "Kağıt düzenlerindeki {n} nesne içe aktarılmadı",
  "job.dxf.dropped": "içe aktarılmadı: {list}",
  "job.dxf.kind.spline": "splineler",
  "job.dxf.kind.ellipse": "elipsler",

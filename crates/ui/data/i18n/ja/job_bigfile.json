@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "循環するブロック挿入 {n} 件をスキップしました",
  "job.dxf.renamed": "{n} 個のブロックの名前を変更しました (同名で内容が異なる)",
  "job.dxf.reused": "{n} 個のブロックを再利用しました",
+ "job.dxf.paper": "ペーパーレイアウトの {n} 個のオブジェクトは読み込まれませんでした",
  "job.dxf.dropped": "取り込まれていません: {list}",
  "job.dxf.kind.spline": "スプライン",
  "job.dxf.kind.ellipse": "楕円",

@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} inserções de bloco cíclicas ignoradas",
  "job.dxf.renamed": "{n} blocos renomeados (mesmo nome, conteúdo diferente)",
  "job.dxf.reused": "{n} blocos reutilizados",
+ "job.dxf.paper": "{n} objetos dos layouts de papel não importados",
  "job.dxf.dropped": "não importado: {list}",
  "job.dxf.kind.spline": "splines",
  "job.dxf.kind.ellipse": "elipses",

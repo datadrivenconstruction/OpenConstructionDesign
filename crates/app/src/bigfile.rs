@@ -696,11 +696,24 @@ fn dxf_summary(
     count("job.dxf.cyclic", r.cyclic_inserts);
     count("job.dxf.renamed", r.renamed_blocks);
     count("job.dxf.reused", r.reused_blocks);
+    count("job.dxf.paper", r.paper);
     let kinds: Vec<String> = r
         .dropped
         .iter()
         .filter(|(_, n)| **n > 0)
-        .map(|(k, n)| format!("{} {}", t(&format!("job.dxf.kind.{k}"), &[]), n))
+        .map(|(k, n)| {
+            // the two catch-all groups say which object types they hold
+            let mut types: Vec<(&String, &usize)> = r
+                .dropped_types
+                .iter()
+                .filter(|(ty, _)| matches!(k.as_str(), "others" | "proxy") && ddc_io::dxf::dropped_kind(ty) == k)
+                .collect();
+            types.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+            let more = if types.len() > 8 { ", …" } else { "" };
+            let names: Vec<String> = types.iter().take(8).map(|(ty, n)| format!("{ty} {n}")).collect();
+            let names = if names.is_empty() { String::new() } else { format!(" ({}{more})", names.join(", ")) };
+            format!("{} {n}{names}", t(&format!("job.dxf.kind.{k}"), &[]))
+        })
         .collect();
     if !kinds.is_empty() {
         parts.push(t("job.dxf.dropped", &[("list", &kinds.join(", "))]));
@@ -1163,6 +1176,20 @@ mod tests {
         assert!(text.starts_with("Done: job.dxf.skipped[2]"), "{text}");
         assert!(text.contains("job.dxf.kind.mtext[] 1"), "{text}");
         assert!(text.contains("job.dxf.kind.spline[] 3"), "{text}");
+    }
+
+    #[test]
+    fn dxf_job_summary_names_skipped_types_and_paper_objects() {
+        let mut r = ddc_io::dxf::ImportReport::default();
+        r.skipped_unknown = 3;
+        r.dropped.insert("others".into(), 3);
+        r.dropped_types.insert("XLINE".into(), 1);
+        r.dropped_types.insert("XREF site-plan".into(), 2);
+        r.paper = 7;
+        let (text, warn) = dxf_summary(&r, "Done", &echo);
+        assert!(warn);
+        assert!(text.contains("job.dxf.kind.others[] 3 (XREF site-plan 2, XLINE 1)"), "{text}");
+        assert!(text.contains("job.dxf.paper[7]"), "{text}");
     }
 
     #[test]

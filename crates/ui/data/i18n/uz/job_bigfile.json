@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} ta aylanma blok kiritmasi o'tkazib yuborildi",
  "job.dxf.renamed": "{n} ta blok qayta nomlandi (nomi bir xil, mazmuni boshqa)",
  "job.dxf.reused": "{n} ta blok qayta ishlatildi",
+ "job.dxf.paper": "Qog‘oz maketlardagi {n} ta obyekt import qilinmadi",
  "job.dxf.dropped": "import qilinmadi: {list}",
  "job.dxf.kind.spline": "splaynlar",
  "job.dxf.kind.ellipse": "ellipslar",

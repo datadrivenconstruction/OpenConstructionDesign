@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} चक्रीय ब्लॉक इन्सर्ट छोड़े गए",
  "job.dxf.renamed": "{n} ब्लॉकों के नाम बदले गए (नाम वही, सामग्री अलग)",
  "job.dxf.reused": "{n} ब्लॉक पुनः उपयोग हुए",
+ "job.dxf.paper": "पेपर लेआउट के {n} ऑब्जेक्ट आयात नहीं किए गए",
  "job.dxf.dropped": "आयात नहीं हुए: {list}",
  "job.dxf.kind.spline": "स्पलाइन",
  "job.dxf.kind.ellipse": "दीर्घवृत्त",

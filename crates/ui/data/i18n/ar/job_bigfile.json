@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "تم تخطي {n} إدراج كتلة دائرية",
  "job.dxf.renamed": "أُعيدت تسمية {n} كتل (الاسم نفسه ومحتوى مختلف)",
  "job.dxf.reused": "أُعيد استخدام {n} كتل",
+ "job.dxf.paper": "{n} من عناصر مخططات الورق لم تُستورد",
  "job.dxf.dropped": "لم يُستورد: {list}",
  "job.dxf.kind.spline": "منحنيات سبلاين",
  "job.dxf.kind.ellipse": "أشكال بيضاوية",

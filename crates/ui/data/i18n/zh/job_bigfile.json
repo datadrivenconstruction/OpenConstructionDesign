@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "已跳过 {n} 个循环块插入",
  "job.dxf.renamed": "已重命名 {n} 个块（同名但内容不同）",
  "job.dxf.reused": "已复用 {n} 个块",
+ "job.dxf.paper": "图纸布局中的 {n} 个对象未导入",
  "job.dxf.dropped": "未导入：{list}",
  "job.dxf.kind.spline": "样条曲线",
  "job.dxf.kind.ellipse": "椭圆",

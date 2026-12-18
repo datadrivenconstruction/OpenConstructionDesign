@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "순환 블록 삽입 {n}개 건너뜀",
  "job.dxf.renamed": "블록 {n}개 이름 변경 (같은 이름, 다른 내용)",
  "job.dxf.reused": "블록 {n}개 재사용",
+ "job.dxf.paper": "용지 배치의 개체 {n}개를 가져오지 않았습니다",
  "job.dxf.dropped": "가져오지 않음: {list}",
  "job.dxf.kind.spline": "스플라인",
  "job.dxf.kind.ellipse": "타원",

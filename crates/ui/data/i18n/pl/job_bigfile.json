@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "pominięto cyklicznych wstawień bloków: {n}",
  "job.dxf.renamed": "zmieniono nazwy bloków: {n} (ta sama nazwa, inna zawartość)",
  "job.dxf.reused": "ponownie użyto bloków: {n}",
+ "job.dxf.paper": "Nie zaimportowano {n} obiektów z arkuszy papieru",
  "job.dxf.dropped": "nie zaimportowano: {list}",
  "job.dxf.kind.spline": "splajny",
  "job.dxf.kind.ellipse": "elipsy",

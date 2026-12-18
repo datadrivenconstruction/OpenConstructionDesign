@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} inserări de blocuri ciclice omise",
  "job.dxf.renamed": "{n} blocuri redenumite (același nume, alt conținut)",
  "job.dxf.reused": "{n} blocuri reutilizate",
+ "job.dxf.paper": "{n} obiecte din planșele de hârtie nu au fost importate",
  "job.dxf.dropped": "neimportat: {list}",
  "job.dxf.kind.spline": "spline-uri",
  "job.dxf.kind.ellipse": "elipse",

@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} zyklische Blockeinfügungen übersprungen",
  "job.dxf.renamed": "{n} Blöcke umbenannt (gleicher Name, anderer Inhalt)",
  "job.dxf.reused": "{n} Blöcke wiederverwendet",
+ "job.dxf.paper": "{n} Objekte in Papierlayouts nicht importiert",
  "job.dxf.dropped": "nicht importiert: {list}",
  "job.dxf.kind.spline": "Splines",
  "job.dxf.kind.ellipse": "Ellipsen",

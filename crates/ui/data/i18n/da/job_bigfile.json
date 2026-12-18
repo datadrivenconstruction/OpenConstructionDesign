@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} cykliske blokindsættelser sprunget over",
  "job.dxf.renamed": "{n} blokke omdøbt (samme navn, andet indhold)",
  "job.dxf.reused": "{n} blokke genbrugt",
+ "job.dxf.paper": "{n} objekter på papirlayouts er ikke importeret",
  "job.dxf.dropped": "ikke importeret: {list}",
  "job.dxf.kind.spline": "splines",
  "job.dxf.kind.ellipse": "ellipser",

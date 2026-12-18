@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} inserimenti di blocchi ciclici saltati",
  "job.dxf.renamed": "{n} blocchi rinominati (stesso nome, altro contenuto)",
  "job.dxf.reused": "{n} blocchi riutilizzati",
+ "job.dxf.paper": "{n} oggetti dei layout carta non importati",
  "job.dxf.dropped": "non importati: {list}",
  "job.dxf.kind.spline": "spline",
  "job.dxf.kind.ellipse": "ellissi",

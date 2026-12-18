@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} tsüklilist plokisisestust vahele jäetud",
  "job.dxf.renamed": "{n} plokki nimetati ümber (sama nimi, muu sisu)",
  "job.dxf.reused": "{n} plokki kasutati uuesti",
+ "job.dxf.paper": "{n} paberipaigutuse objekti jäi importimata",
  "job.dxf.dropped": "ei imporditud: {list}",
  "job.dxf.kind.spline": "splainid",
  "job.dxf.kind.ellipse": "ellipsid",

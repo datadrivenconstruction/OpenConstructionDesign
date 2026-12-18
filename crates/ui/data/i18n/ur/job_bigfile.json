@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} دائری بلاک انسرٹس چھوڑے گئے",
  "job.dxf.renamed": "{n} بلاکس کا نام بدلا (وہی نام، مختلف مواد)",
  "job.dxf.reused": "{n} بلاکس دوبارہ استعمال ہوئے",
+ "job.dxf.paper": "کاغذی لے آؤٹس کی {n} اشیاء درآمد نہیں ہوئیں",
  "job.dxf.dropped": "درآمد نہیں ہوئے: {list}",
  "job.dxf.kind.spline": "اسپلائنز",
  "job.dxf.kind.ellipse": "بیضوی",

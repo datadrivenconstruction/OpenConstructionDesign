@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "preskočeno kružnih umetanja blokova: {n}",
  "job.dxf.renamed": "preimenovano blokova: {n} (isti naziv, drugi sadržaj)",
  "job.dxf.reused": "ponovno korišteno blokova: {n}",
+ "job.dxf.paper": "{n} objekata s papirnatih rasporeda nije uvezeno",
  "job.dxf.dropped": "nije uvezeno: {list}",
  "job.dxf.kind.spline": "splineovi",
  "job.dxf.kind.ellipse": "elipse",

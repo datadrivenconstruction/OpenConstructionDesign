@@ -34,6 +34,7 @@
  "job.dxf.cyclic": "{n} cykliska blockinsättningar hoppades över",
  "job.dxf.renamed": "{n} block bytte namn (samma namn, annat innehåll)",
  "job.dxf.reused": "{n} block återanvända",
+ "job.dxf.paper": "{n} objekt på papperslayouter importerades inte",
  "job.dxf.dropped": "inte importerat: {list}",
  "job.dxf.kind.spline": "splinekurvor",
  "job.dxf.kind.ellipse": "ellipser",
