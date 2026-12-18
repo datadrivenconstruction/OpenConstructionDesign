@@ -28,6 +28,7 @@ pub use expand::{
     block_kind, expand_inserts, BlockKind, ExpandOptions, ExpandReport, Expanded, InsertHint,
     InsertInfo,
 };
+pub(crate) use expand::unflip;
 pub use lower::{Fill, LowerReport, PatLine};
 pub use reader::{
     read_bytes, read_bytes_with, read_file, read_file_ctl, read_file_with, read_str,
@@ -163,9 +164,19 @@ pub struct DxfDocument {
     pub blocks: Vec<Block>,
     pub entities: Vec<Entity>,
     pub other_sections: Vec<RawSection>,
+    /// What the reader met but could not carry into this document (DWG only): kind, count.
+    pub unread: std::collections::BTreeMap<String, usize>,
 }
 
 impl DxfDocument {
+    /// External references whose file is not loaded: the picture they hold is not in this file.
+    pub fn xrefs(&self) -> impl Iterator<Item = &str> {
+        self.blocks
+            .iter()
+            .filter(|b| b.flags & 4 != 0 && b.entities.is_empty())
+            .map(|b| b.name.as_str())
+    }
+
     fn header_pair(&self, name: &str, code: i32) -> Option<&Pair> {
         self.header
             .iter()
@@ -258,3 +269,5 @@ pub fn units_meters(code: i32) -> Option<f64> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_fidelity;

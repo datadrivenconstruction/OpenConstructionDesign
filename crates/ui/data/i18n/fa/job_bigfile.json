@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "{n} درج بلوک چرخشی رد شد",
  "job.dxf.renamed": "{n} بلوک تغییرنام یافت (نام یکسان، محتوای دیگر)",
  "job.dxf.reused": "{n} بلوک دوباره استفاده شد",
+ "job.dxf.paper": "{n} شیء از چیدمان‌های کاغذی وارد نشد",
+ "job.dxf.array_limit": "{n} نسخه از آرایه‌های بلوک وارد نشد: تعداد در یک نقشه بیش از حد است",
  "job.dxf.dropped": "وارد نشد: {list}",
  "job.dxf.kind.spline": "اسپلاین‌ها",
  "job.dxf.kind.ellipse": "بیضی‌ها",
