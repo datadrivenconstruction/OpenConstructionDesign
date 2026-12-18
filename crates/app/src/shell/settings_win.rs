@@ -1036,7 +1036,7 @@ fn about(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
         });
     }
     row_k(ui, th, c, f, NEWS, |ui| {
-        if ui.link(c.t("start.news_all")).clicked() {
+        if crate::ui_kit::link(ui, c.t("start.news_all")).clicked() {
             out.push(Out::Run("help.whats_new"));
         }
     });
@@ -1313,7 +1313,7 @@ impl EditorApp {
                                             RichText::new(c.t("settings.no_results"))
                                                 .color(th.c("text.secondary")),
                                         );
-                                        if ui.link(c.t("settings.reset_search")).clicked() {
+                                        if crate::ui_kit::link(ui, c.t("settings.reset_search")).clicked() {
                                             self.chrome.settings.query.clear();
                                         }
                                     });

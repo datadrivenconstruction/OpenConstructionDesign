@@ -526,7 +526,7 @@ impl EditorApp {
                                         );
                                         if let Some(o) = other_id(w) {
                                             let nm = self.warn_labels.get(w.table, o);
-                                            if ui.link(nm).clicked() {
+                                            if crate::ui_kit::link(ui, nm).clicked() {
                                                 show = Some((w.table.to_string(), o));
                                             }
                                         }
@@ -603,7 +603,7 @@ impl EditorApp {
             });
         }
         ui.set_opacity(opacity);
-        if n > 0 && ui.link(crate::tr("type_dialog.warn.warnings_n", &[("n", n.to_string().as_str())])).clicked() {
+        if n > 0 && crate::ui_kit::link(ui, crate::tr("type_dialog.warn.warnings_n", &[("n", n.to_string().as_str())])).clicked() {
             self.warnings_open = true;
         }
     }

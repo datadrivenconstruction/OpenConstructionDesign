@@ -1699,12 +1699,12 @@ impl EditorApp {
                             });
                             ui.add_space(12.0 - 4.0 * spare);
                             ui.horizontal(|ui| {
-                                if ui.link(tutorial.as_str()).clicked() {
+                                if crate::ui_kit::link(ui, tutorial.as_str()).clicked() {
                                     fire.push("help.tutorial".into());
                                     close = true;
                                 }
                                 ui.label(RichText::new("·").color(th.c("text.disabled")));
-                                if ui.link(start_wall.as_str()).clicked() {
+                                if crate::ui_kit::link(ui, start_wall.as_str()).clicked() {
                                     fire.push("arch.wall".into());
                                     close = true;
                                 }
