@@ -796,6 +796,9 @@ pub enum TableCell {
     /// Totals row only: `SUBTOTAL(func, column range of the data rows)` with the cached value
     /// (109 sum, 103 count), so the total follows edits and filtering in the spreadsheet.
     Subtotal(u8, f64),
+    /// Totals row only: a sum (`SUBTOTAL(109, ..)`) over rows some of which are blank, with a
+    /// cell note that says which.
+    Partial(f64, String),
     /// Totals row only: `pre & SUBTOTAL(103, range) & post` with the cached text for `n` rows.
     CountLabel { pre: String, post: String, n: usize },
 }
@@ -970,6 +973,15 @@ fn table_lines_in(
                 // no data rows: the range would include the totals cell itself
                 TableCell::Subtotal(_, x) if n == 0 => {
                     ws.write_number_with_format(r, c, if x.is_finite() { *x } else { 0.0 }, &f)
+                }
+                TableCell::Partial(x, _) if n == 0 => {
+                    ws.write_number_with_format(r, c, if x.is_finite() { *x } else { 0.0 }, &f)
+                }
+                TableCell::Partial(x, note) => {
+                    let fm = Formula::new(format!("SUBTOTAL(109,{range})"))
+                        .set_result(if x.is_finite() { x.to_string() } else { "0".into() });
+                    ws.write_formula_with_format(r, c, fm, &f).map_err(err)?;
+                    ws.insert_note(r, c, &rust_xlsxwriter::Note::new(note.clone()))
                 }
                 TableCell::Subtotal(func, x) => {
                     let fm = Formula::new(format!("SUBTOTAL({func},{range})"))
