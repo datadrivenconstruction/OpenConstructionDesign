@@ -164,5 +164,7 @@
  "sch.filter.units.area": "мм2=0.000001 мм²=0.000001 см2=0.0001 см²=0.0001 м2=1 м²=1",
  "sch.filter.units.vol": "л=0.001 м3=1 м³=1",
  "sch.filter.units.mass": "г=0.001 кг=1 т=1000",
- "sch.filter.units.pct": "%=1"
+ "sch.filter.units.pct": "%=1",
+ "sch.partial_total": "{total} ({n} из {m})",
+ "sch.partial_tip": "Частичный итог: значение есть только в {n} из {m} строк. Без значения: {rows}"
 }

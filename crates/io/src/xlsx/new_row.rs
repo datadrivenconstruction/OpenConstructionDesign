@@ -61,7 +61,7 @@ pub fn clone_row_as_new(
                     .position(|x| units::norm(x) == want)
                     .ok_or_else(|| format!("no column '{h}'"))?;
                 row[j] = match v {
-                    TableCell::Num(x) | TableCell::Subtotal(_, x) => Data::Float(*x),
+                    TableCell::Num(x) | TableCell::Subtotal(_, x) | TableCell::Partial(x, _) => Data::Float(*x),
                     TableCell::Text(s) => Data::String(s.clone()),
                     TableCell::CountLabel { .. } => Data::Empty,
                 };

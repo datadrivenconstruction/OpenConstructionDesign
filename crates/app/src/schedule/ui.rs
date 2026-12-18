@@ -831,7 +831,9 @@ impl View {
                         fr.y_range(),
                     );
                     let tj = tot.get(j).copied().flatten();
+                    let part = tj.and_then(|_| partial(tb, ord, j));
                     let s = match tj {
+                        Some(x) if part.is_some() => part.as_ref().map_or_else(String::new, |p| p.label(&fmt(&Val::N(x), c.kind, u))),
                         Some(x) => fmt(&Val::N(x), c.kind, u),
                         None if k == 0 => crate::tr("sch.total", &[("n", &fmt_num(ord.len() as f64, 0))]),
                         None => continue,
@@ -839,6 +841,9 @@ impl View {
                     let f = egui::FontId::new(body.size, body.family.clone());
                     let right = c.kind.numeric() && tj.is_some();
                     cols::paint_cell(ui, r, 0.0, &s, f, pri, right);
+                    if let Some(p) = &part {
+                        ui.interact(r, ui.id().with(("sch_partial", j)), Sense::hover()).on_hover_text(p.tip());
+                    }
                 }
             });
         self.hview = (hout.state.offset.x, hout.inner_rect.width());

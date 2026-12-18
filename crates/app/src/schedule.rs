@@ -1056,6 +1056,53 @@ pub fn aggs(tb: &Table, ord: &[u32]) -> Vec<Option<Agg>> {
     (0..tb.cols.len()).map(|j| agg_col(tb, ord, j)).collect()
 }
 
+/// A sum that leaves rows out: their cell in an additive column is blank (a bar whose material
+/// has no density has no weight), so the total covers `n` of `m` rows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Partial {
+    pub n: usize,
+    pub m: usize,
+    /// Ids of the rows without a value.
+    pub ids: Vec<i64>,
+}
+
+impl Partial {
+    /// The total as shown: `9 812.5 (3 of 4)`.
+    pub fn label(&self, total: &str) -> String {
+        crate::tr(
+            "sch.partial_total",
+            &[("total", total), ("n", &self.n.to_string()), ("m", &self.m.to_string())],
+        )
+    }
+
+    /// Tooltip or cell note: names the rows left out (the first twenty).
+    pub fn tip(&self) -> String {
+        let mut ids: Vec<String> = self.ids.iter().take(20).map(i64::to_string).collect();
+        if self.ids.len() > 20 {
+            ids.push("...".into());
+        }
+        crate::tr(
+            "sch.partial_tip",
+            &[("n", &self.n.to_string()), ("m", &self.m.to_string()), ("rows", &ids.join(", "))],
+        )
+    }
+}
+
+/// [`Partial`] of column `j` over `rows`; `None` for a column that is not summed or has no blank.
+pub fn partial(tb: &Table, rows: &[u32], j: usize) -> Option<Partial> {
+    let c = &tb.cols[j];
+    if !c.kind.summed() || REFS.contains(&c.key.as_str()) {
+        return None;
+    }
+    let ids: Vec<i64> = rows
+        .iter()
+        .map(|&i| &tb.rows[i as usize])
+        .filter(|r| matches!(&r.vals[j], Val::T(t) if !t.starts_with('#')))
+        .map(|r| r.id)
+        .collect();
+    (!ids.is_empty() && ids.len() < rows.len()).then(|| Partial { n: rows.len() - ids.len(), m: rows.len(), ids })
+}
+
 /// Totals over visible rows: sums of additive columns; `None` if not summable.
 pub fn totals(tb: &Table, ord: &[u32]) -> Vec<Option<f64>> {
     (0..tb.cols.len()).map(|j| sum_col(tb, ord, j)).collect()
@@ -1186,7 +1233,10 @@ fn export_book(
         .enumerate()
         .map(|(p, &j)| match tot[j] {
             Some(x) if x.is_nan() => C::Text("#".into()),
-            Some(x) => C::Subtotal(109, export_num(x, tb.cols[j].kind, u)),
+            Some(x) => match partial(tb, rows, j) {
+                Some(pt) => C::Partial(export_num(x, tb.cols[j].kind, u), pt.tip()),
+                None => C::Subtotal(109, export_num(x, tb.cols[j].kind, u)),
+            },
             None if p == 0 => {
                 let lab = crate::tr("sch.total", &[("n", "\u{1f}")]);
                 let (pre, post) = lab.split_once('\u{1f}').unwrap_or((&lab, ""));
