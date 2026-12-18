@@ -740,16 +740,19 @@ param Width length type 600mm
 param Height length type 250mm
 param PortD length type 200mm
 param Flow number type 680
+param PipeD length type 20mm
+param FlowCHWS number type 0.19
+param FlowCHWR number type 0.19
 param Casing material type "Steel White"
 param Description text type "Fan Coil Unit, generic"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
 param Classification.DIN276 text type "430"
 param Classification.Uniclass text type "Pr_70"
-type "FC-02" Length=800mm, PortD=160mm, Flow=340
+type "FC-02" Length=800mm, PortD=160mm, Flow=340, PipeD=15mm, FlowCHWS=0.1, FlowCHWR=0.1
 type "FC-04" Flow=680
-type "FC-06" Length=1300mm, PortD=250mm, Flow=1020
-type "FC-32in" Length=32in, PortD=8in, Flow=500
+type "FC-06" Length=1300mm, PortD=250mm, Flow=1020, PipeD=25mm, FlowCHWS=0.29, FlowCHWR=0.29
+type "FC-32in" Length=32in, PortD=8in, Flow=500, PipeD=0.75in, FlowCHWS=0.14, FlowCHWR=0.14
 extrude Body rect(-Length / 2 + 30mm, -Width / 2, Length / 2 - 30mm, Width / 2) z(20mm, Height) mat(Casing) show(3d, elev)
 extrude EndLeft rect(-Length / 2, -Width / 2 + 20mm, -Length / 2 + 30mm, Width / 2 - 20mm) z(40mm, Height - 20mm) mat(Casing) show(3d, elev)
 extrude EndRight rect(Length / 2 - 30mm, -Width / 2 + 20mm, Length / 2, Width / 2 - 20mm) z(40mm, Height - 20mm) mat(Casing) show(3d, elev)
@@ -761,6 +764,8 @@ symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
 connector Supply duct supply_air outlet at(Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
 connector Return duct return_air inlet at(-Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
+connector CHWS pipe chilled_water inlet at(Length / 2, -Width / 4, Height / 2) dir(1, 0, 0) size(PipeD)
+connector CHWR pipe chilled_water outlet at(Length / 2, Width / 4, Height / 2) dir(1, 0, 0) size(PipeD)
 ---
 ddcf 3
 family Socket Outlet
