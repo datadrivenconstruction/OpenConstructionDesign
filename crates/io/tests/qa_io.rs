@@ -505,3 +505,12 @@ fn topo_dxf_and_ifc_files_from_malformed_bytes() {
         std::fs::remove_file(&p).ok();
     }
 }
+
+/// A damaged file with a group code at the edge of the integer range is read or refused, never a crash.
+#[test]
+fn dxf_absurd_group_codes_do_not_overflow() {
+    for kind in ["LINE", "TEXT", "MTEXT", "DIMENSION"] {
+        let s = format!("0\nSECTION\n2\nENTITIES\n0\n{kind}\n8\n0\n-2147483648\n5\n10\n1\n20\n1\n11\n2\n21\n2\n0\nENDSEC\n0\nEOF\n");
+        let _ = ddc_io::dxf::read_bytes(s.as_bytes());
+    }
+}
