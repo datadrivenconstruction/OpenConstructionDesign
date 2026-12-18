@@ -533,7 +533,9 @@ fn riser_size(
     let mut q = req.clone();
     q.rect = false;
     q.size = None;
-    size_for(&q, Load { flow: p.riser.0, peak: p.riser.1, port: 0.0, count: p.riser.2 })
+    let own = size_for(&q, Load { flow: p.riser.0, peak: p.riser.1, port: 0.0, count: p.riser.2 })?;
+    // never narrower than what runs into it
+    Ok(if half(&own.0) < half(&trunk.0) { trunk } else { own })
 }
 
 /// The section of a piece carrying `l`.
@@ -1081,9 +1083,7 @@ impl Model {
             if ddc_geom::cancel::requested() {
                 return Err(Error::Cancelled);
             }
-            let planned = self
-                .plan_one(&mut site, req);
-            notes.push(match planned {
+            notes.push(match self.plan_one(&mut site, req) {
                 Ok((b, m)) => {
                     out.build.append(b);
                     Ok(m)
