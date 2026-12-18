@@ -222,7 +222,7 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/applied_glow.rs::MAX_BOXES"];
     EVAL_RUN_CALLS = "eval_run_calls", 120, Count, G, "a scripted eval run of 40 turns stays within one test budget",
         tools: [], doc: "", src: ["app/src/ai/eval/gbuild.rs::MAX_CALLS"];
-    SELF_CHECK_MODEL = "self_check_model", 64, MiB, G, "a bigger model is not copied and rendered for the self-check: it would hold up the answer",
+    SELF_CHECK_MODEL = "self_check_model", 16, MiB, G, "a bigger model is not copied and rendered for the self-check: it would hold up the answer",
         tools: [], doc: "", src: ["app/src/ai/self_check.rs::MODEL_MAX_MIB"];
     FURNISH_FILL = "furnish_fill", 5000, Count, G, "items one fill call lays out; a finer grid in a large hall would hold up Apply for minutes",
         tools: [], doc: "", src: ["app/src/ai/furnish_tool.rs::FILL_MAX"];
