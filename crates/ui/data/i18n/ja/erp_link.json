@@ -3,6 +3,7 @@
  "erp.busy": "ERP と連携中",
  "erp.connected": "ERP プロジェクト「{name}」に接続しました",
  "erp.published": "リビジョン {n} を ERP に送信しました",
+ "erp.published_late": "キャンセルが間に合いませんでした: リビジョン {n} は ERP に受け付けられています",
  "erp.revision": "最新リビジョン: {n} · {status}",
  "erp.revision.none": "ERP にはまだリビジョンがありません",
  "erp.status.shared": "承認待ち",

@@ -3,6 +3,7 @@
  "erp.busy": "العمل مع ERP",
  "erp.connected": "متصل بمشروع ERP «{name}»",
  "erp.published": "أُرسلت المراجعة {n} إلى ERP",
+ "erp.published_late": "جاء الإلغاء متأخرًا: قبل ERP المراجعة {n} بالفعل",
  "erp.revision": "آخر مراجعة: {n} · {status}",
  "erp.revision.none": "لا توجد مراجعات في ERP بعد",
  "erp.status.shared": "بانتظار القبول",

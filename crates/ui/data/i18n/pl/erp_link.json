@@ -3,6 +3,7 @@
  "erp.busy": "Praca z ERP",
  "erp.connected": "Połączono z projektem ERP «{name}»",
  "erp.published": "Rewizja {n} wysłana do ERP",
+ "erp.published_late": "Anulowanie przyszło za późno: rewizja {n} została już przyjęta przez ERP",
  "erp.revision": "Ostatnia rewizja: {n} · {status}",
  "erp.revision.none": "W ERP nie ma jeszcze rewizji",
  "erp.status.shared": "oczekuje na akceptację",

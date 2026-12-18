@@ -372,8 +372,13 @@ fn generate(s: &mut Session) -> Result<PathBuf, Fail> {
 /// Share of a publish where the package build starts and where the upload starts.
 const BUILD_FROM: f32 = 0.05;
 const UPLOAD_FROM: f32 = 0.6;
-/// Steps `publish::publish` reports for a package without sheets and IFC.
+/// Steps `publish::publish` reports for a package without sheets and IFC; each of those adds one.
 const BUILD_STEPS: u64 = 10;
+
+/// How many steps `publish::publish` reports for `a`.
+fn build_steps(a: &PublishArgs) -> u64 {
+    BUILD_STEPS + u64::from(a.sheets) + u64::from(a.ifc)
+}
 
 /// One publish, ready to run off the window thread.
 pub struct PublishJob {
@@ -452,7 +457,7 @@ impl PublishJob {
             ..PublishArgs::default()
         };
         c.phase("erp.step.build", BUILD_FROM, UPLOAD_FROM);
-        c.set_total(BUILD_STEPS);
+        c.set_total(build_steps(&args));
         let built = {
             let mut on = |s: &str| {
                 c.add(1);
@@ -540,5 +545,18 @@ impl PublishJob {
         let zip = package::zip_bytes(&entries, &|_| false).map_err(Fail::Io)?;
         std::fs::write(&stub, zip).map_err(|e| io(&stub, e))?;
         Ok(stub)
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::*;
+
+    #[test]
+    fn the_bar_counts_the_steps_the_package_really_reports() {
+        let plain = PublishArgs::default();
+        assert_eq!(build_steps(&plain), 10);
+        assert_eq!(build_steps(&PublishArgs { sheets: true, ..PublishArgs::default() }), 11);
+        assert_eq!(build_steps(&PublishArgs { sheets: true, ifc: true, ..PublishArgs::default() }), 12);
     }
 }

@@ -3,6 +3,7 @@
  "erp.busy": "ERP ile çalışılıyor",
  "erp.connected": "«{name}» ERP projesine bağlı",
  "erp.published": "{n} numaralı revizyon ERP'ye gönderildi",
+ "erp.published_late": "İptal çok geç geldi: {n}. revizyon ERP tarafından zaten kabul edildi",
  "erp.revision": "Son revizyon: {n} · {status}",
  "erp.revision.none": "ERP'de henüz revizyon yok",
  "erp.status.shared": "kabul bekleniyor",

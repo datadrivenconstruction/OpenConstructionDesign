@@ -3,6 +3,7 @@
  "erp.busy": "กำลังทำงานกับ ERP",
  "erp.connected": "เชื่อมต่อกับโปรเจกต์ ERP «{name}» แล้ว",
  "erp.published": "ส่งรีวิชัน {n} ไปยัง ERP แล้ว",
+ "erp.published_late": "ยกเลิกช้าเกินไป: ERP รับการแก้ไขครั้งที่ {n} ไปแล้ว",
  "erp.revision": "รีวิชันล่าสุด: {n} · {status}",
  "erp.revision.none": "ยังไม่มีรีวิชันใน ERP",
  "erp.status.shared": "รอการยอมรับ",

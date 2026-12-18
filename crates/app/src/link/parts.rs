@@ -133,13 +133,28 @@ thread_local! {
     static STOP: std::cell::RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>> = const { std::cell::RefCell::new(None) };
 }
 
+type Stop = std::sync::Arc<std::sync::atomic::AtomicBool>;
+
+/// Puts the previous flag back when the scope ends, also by a panic.
+struct Restore(Option<Stop>);
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        STOP.with(|s| *s.borrow_mut() = self.0.take());
+    }
+}
+
 /// Runs `f` so that every finished step of a publish on this thread checks `flag` and ends the
-/// build with a `cancelled` error once it is set.
-pub(super) fn with_stop<R>(flag: std::sync::Arc<std::sync::atomic::AtomicBool>, f: impl FnOnce() -> R) -> R {
-    STOP.with(|s| *s.borrow_mut() = Some(flag));
-    let r = f();
-    STOP.with(|s| *s.borrow_mut() = None);
-    r
+/// build with a `cancelled` error once it is set. A step run on a worker thread needs
+/// [`current_stop`] handed over and `with_stop` called there.
+pub(super) fn with_stop<R>(flag: Stop, f: impl FnOnce() -> R) -> R {
+    let _back = Restore(STOP.with(|s| s.borrow_mut().replace(flag)));
+    f()
+}
+
+/// The flag of the publish this thread runs, to hand to a worker thread.
+pub(super) fn current_stop() -> Option<Stop> {
+    STOP.with(|s| s.borrow().clone())
 }
 
 pub(super) fn step(name: &str, t: Instant, steps: &mut Vec<Value>, progress: &mut dyn FnMut(&str)) -> Result<(), PubError> {
@@ -150,4 +165,34 @@ pub(super) fn step(name: &str, t: Instant, steps: &mut Vec<Value>, progress: &mu
         return Err(PubError { kind: CANCELLED_KIND, msg: "cancelled".into(), details: None });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{atomic::AtomicBool, Arc};
+
+    #[test]
+    fn a_stop_reaches_a_worker_that_is_handed_the_flag() {
+        let flag = Arc::new(AtomicBool::new(true));
+        with_stop(flag.clone(), || {
+            let h = current_stop().expect("set on this thread");
+            // a bare worker thread sees no flag; one handed the flag stops
+            let bare = std::thread::spawn(|| step("x", Instant::now(), &mut vec![], &mut |_: &str| {}).is_ok());
+            assert!(bare.join().unwrap());
+            let fed = std::thread::spawn(move || {
+                with_stop(h, || step("x", Instant::now(), &mut vec![], &mut |_: &str| {}).map_err(|e| e.kind))
+            });
+            assert_eq!(fed.join().unwrap(), Err(CANCELLED_KIND));
+        });
+        assert!(current_stop().is_none(), "cleared after the scope");
+    }
+
+    #[test]
+    fn the_flag_is_cleared_when_the_build_panics() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let r = std::panic::catch_unwind(|| with_stop(flag, || panic!("boom")));
+        assert!(r.is_err());
+        assert!(current_stop().is_none());
+    }
 }

@@ -3,6 +3,7 @@
  "erp.busy": "ERP 작업 중",
  "erp.connected": "ERP 프로젝트 «{name}»에 연결됨",
  "erp.published": "리비전 {n}을(를) ERP로 보냈습니다",
+ "erp.published_late": "취소가 너무 늦었습니다: 리비전 {n}은(는) 이미 ERP에서 수락되었습니다",
  "erp.revision": "최신 리비전: {n} · {status}",
  "erp.revision.none": "ERP에 아직 리비전이 없습니다",
  "erp.status.shared": "승인 대기 중",

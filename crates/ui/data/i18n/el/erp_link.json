@@ -3,6 +3,7 @@
  "erp.busy": "Εργασία με το ERP",
  "erp.connected": "Συνδέθηκε με το έργο ERP «{name}»",
  "erp.published": "Η αναθεώρηση {n} στάλθηκε στο ERP",
+ "erp.published_late": "Η ακύρωση ήρθε αργά: η αναθεώρηση {n} έχει ήδη γίνει δεκτή από το ERP",
  "erp.revision": "Τελευταία αναθεώρηση: {n} · {status}",
  "erp.revision.none": "Δεν υπάρχουν ακόμη αναθεωρήσεις στο ERP",
  "erp.status.shared": "αναμονή αποδοχής",

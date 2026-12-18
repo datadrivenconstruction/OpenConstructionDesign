@@ -3,6 +3,7 @@
  "erp.busy": "עבודה מול ERP",
  "erp.connected": "מחובר לפרויקט ERP «{name}»",
  "erp.published": "רוויזיה {n} נשלחה ל-ERP",
+ "erp.published_late": "הביטול הגיע מאוחר מדי: גרסה {n} כבר התקבלה ב-ERP",
  "erp.revision": "רוויזיה אחרונה: {n} · {status}",
  "erp.revision.none": "עדיין אין רוויזיות ב-ERP",
  "erp.status.shared": "ממתין לאישור",

@@ -3,6 +3,7 @@
  "erp.busy": "ERP-এর সঙ্গে কাজ করা হচ্ছে",
  "erp.connected": "ERP প্রকল্প «{name}»-এর সঙ্গে সংযুক্ত",
  "erp.published": "রিভিশন {n} ERP-তে পাঠানো হয়েছে",
+ "erp.published_late": "বাতিল করতে দেরি হয়েছে: সংশোধন {n} ইতিমধ্যে ERP গ্রহণ করেছে",
  "erp.revision": "সর্বশেষ রিভিশন: {n} · {status}",
  "erp.revision.none": "ERP-তে এখনও কোনো রিভিশন নেই",
  "erp.status.shared": "গ্রহণের অপেক্ষায়",

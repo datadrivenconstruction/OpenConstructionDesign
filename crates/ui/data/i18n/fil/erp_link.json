@@ -3,6 +3,7 @@
  "erp.busy": "Pakikipagtrabaho sa ERP",
  "erp.connected": "Nakakonekta sa proyekto ng ERP na «{name}»",
  "erp.published": "Naipadala sa ERP ang revision {n}",
+ "erp.published_late": "Huli na ang pagkansela: tinanggap na ng ERP ang rebisyon {n}",
  "erp.revision": "Pinakabagong revision: {n} · {status}",
  "erp.revision.none": "Wala pang revision sa ERP",
  "erp.status.shared": "naghihintay ng pagtanggap",

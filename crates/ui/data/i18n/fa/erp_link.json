@@ -3,6 +3,7 @@
  "erp.busy": "کار با ERP",
  "erp.connected": "به پروژه ERP «{name}» متصل است",
  "erp.published": "بازبینی {n} به ERP ارسال شد",
+ "erp.published_late": "لغو خیلی دیر رسید: نسخه {n} پیش‌تر توسط ERP پذیرفته شده است",
  "erp.revision": "آخرین بازبینی: {n} · {status}",
  "erp.revision.none": "هنوز بازبینی‌ای در ERP نیست",
  "erp.status.shared": "در انتظار پذیرش",
