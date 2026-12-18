@@ -589,7 +589,7 @@ struct Row {
 }
 
 const ROW_SQL: &str =
-    "SELECT c.id, c.level, c.ctype, c.vals, c.x, c.y, c.z, c.rotation, c.mirror, \
+    "SELECT c.id, c.level, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), c.x, c.y, c.z, c.rotation, c.mirror, \
      c.host_wall, c.host_slab, c.host_ceiling, l.elevation, \
      w.ax, w.ay, w.bx, w.by, w.bulge, wl.elevation + w.base_offset, \
      sl.elevation + s.offset, cl.elevation + ce.height, c.tilt \
@@ -1461,7 +1461,7 @@ impl Model {
         let mut cache = Cache::default();
         let raw: Vec<(i64, i64, i64, String, String, String, f64, f64)> = {
             let mut st = self.db.prepare(
-                "SELECT c.id, c.ctype, c.level, c.vals, f.name, t.name, q.volume, q.surface \
+                "SELECT c.id, c.ctype, c.level, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), f.name, t.name, q.volume, q.surface \
                  FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
                  JOIN comp_qty q ON q.comp=c.id ORDER BY f.name, t.name, c.id",
             )?;
@@ -1544,7 +1544,7 @@ impl Model {
         let mut scene = CompScene::default();
         let rows: Vec<(i64, i64, String, i64, Placement)> = {
             let mut st = self.db.prepare_cached(
-                "SELECT c.id, c.ctype, c.vals, t.family, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), t.family, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id JOIN comp_type t ON t.id=c.ctype \
                  WHERE ?1 IS NULL OR c.level=?1 ORDER BY c.id",
             )?;
@@ -1631,7 +1631,7 @@ impl Model {
             HashMap::new();
         let rows: Vec<(i64, i64, String, Placement)> = {
             let mut st = self.db.prepare_cached(
-                "SELECT c.id, c.ctype, c.vals, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 AND c.host_ceiling IS NULL ORDER BY c.id",
             )?;
             let v = st
@@ -1812,7 +1812,7 @@ impl Model {
     pub fn component_built(&self, id: i64, lod: Lod) -> Result<(Family, Resolved, Built), Error> {
         let (ctype, vals): (i64, String) = self
             .db
-            .query_row("SELECT ctype, vals FROM comp WHERE id=?1", [id], |r| {
+            .query_row(concat!("SELECT ctype, ", "(comp.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=comp.host_wall), ''))", " FROM comp WHERE id=?1"), [id], |r| {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .optional()?

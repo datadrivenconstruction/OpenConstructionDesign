@@ -17,7 +17,9 @@
   {"name": "CoarseRun", "extrude": {"circle": ["0", "0", "OD / 2"]}, "dir": "x", "z": ["-C", "C"], "detail": "coarse", "material": "Steel"},
   {"name": "CoarseBranch", "extrude": {"circle": ["0", "0", "ODb / 2"]}, "dir": "y", "z": ["0", "M"], "detail": "coarse", "material": "Steel"},
   {"name": "Run", "extrude": {"ring": ["0", "0", "OD / 2", "OD / 2 - T"]}, "dir": "x", "z": ["-C", "C"], "detail": ["medium", "fine"], "material": "Steel"},
-  {"name": "BranchPipe", "extrude": {"ring": ["0", "0", "ODb / 2", "ODb / 2 - Tb"]}, "dir": "y", "z": ["Y0", "M"], "detail": ["medium", "fine"], "material": "Steel"}
+  {"name": "BranchPipe", "extrude": {"ring": ["0", "0", "ODb / 2", "ODb / 2 - Tb"]}, "dir": "y", "z": ["Y0", "M"], "detail": ["medium", "fine"], "material": "Steel"},
+  {"name": "BranchBore", "void": true, "extrude": {"circle": ["0", "0", "ODb / 2 - Tb - 0.5mm"]}, "dir": "y", "z": ["0", "OD / 2 + 1mm"]},
+  {"name": "RunBore", "void": true, "extrude": {"circle": ["0", "0", "OD / 2 - T - 0.5mm"]}, "dir": "x", "z": ["-C", "C"]}
  ],
  "connectors": [
   {"name": "A", "kind": "pipe", "at": ["-C", "0", "0"], "dir": ["-1", "0", "0"], "size": "DN"},

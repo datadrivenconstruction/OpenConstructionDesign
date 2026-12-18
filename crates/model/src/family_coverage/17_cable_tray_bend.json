@@ -16,8 +16,8 @@
   {"name": "Rungs", "extrude": {"rect": ["Rin + t", "-15mm", "Rin + W - t", "15mm"]}, "z": ["t", "t + 1mm"], "turn": ["Angle / 2", "0", "0"], "detail": "fine", "material": "Galvanised steel"}
  ],
  "connectors": [
-  {"name": "A", "kind": "cable_tray", "at": ["Rm", "0", "H / 2"], "dir": ["0", "-1", "0"], "size": "W", "system": "power"},
-  {"name": "B", "kind": "cable_tray", "at": ["Rm * cos(Angle)", "Rm * sin(Angle)", "H / 2"], "dir": ["-sin(Angle)", "cos(Angle)", "0"], "size": "W", "system": "power"}
+  {"name": "A", "kind": "cable_tray", "at": ["Rm", "0", "H / 2"], "dir": ["0", "-1", "0"], "size": ["W", "H"], "system": "power"},
+  {"name": "B", "kind": "cable_tray", "at": ["Rm * cos(Angle)", "Rm * sin(Angle)", "H / 2"], "dir": ["-sin(Angle)", "cos(Angle)", "0"], "size": ["W", "H"], "system": "power"}
  ],
  "types": [
   {"name": "200x60 R300", "values": {"W": 200, "H": 60, "Rin": 300}},

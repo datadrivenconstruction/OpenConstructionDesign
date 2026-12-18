@@ -58,9 +58,9 @@ pub struct Part {
 
 #[derive(Clone, Debug)]
 pub struct Built {
-    /// Bodies visible in 3D (without cuts); `face_of` is the body index in `parts`.
+    /// Bodies visible in 3D, voids cut out at medium and fine; `face_of` is the body index in `parts`.
     pub mesh: Mesh,
-    /// Bodies minus cuts, m³; independent of visibility.
+    /// Bodies minus what the voids take from them, m³; independent of visibility.
     pub volume: f64,
     /// Surface area of the bodies (from the mesh), m².
     pub surface: f64,
@@ -1058,6 +1058,61 @@ fn inside(a: &[V3; 2], b: &[V3; 2]) -> bool {
         && a[1].z <= b[1].z + e
 }
 
+/// Work one build may spend cutting voids, in operand triangles (about 0.1 s); a count, not a
+/// clock, so volumes do not depend on the machine. Later cuts are left out of the display and
+/// their voids count whole.
+pub const CUT_WORK_MAX: usize = 200_000;
+
+/// Voids cut into the display mesh: per void, the volume it took from the bodies, whether a
+/// cut was refused or left out, and whether it met a body at all.
+struct Cuts {
+    removed: Vec<f64>,
+    failed: Vec<bool>,
+    hit: Vec<bool>,
+    work: usize,
+}
+
+impl Cuts {
+    /// One body with every void that reaches into it subtracted, `None` when none does. A cut
+    /// the mesh boolean refuses leaves the body as it was. `counted`: the body is in the volume,
+    /// so what each void takes from it is added up.
+    fn body(&mut self, m: &Mb, b: &[V3; 2], cuts: &[(Mb, [V3; 2], f64)], counted: bool) -> Option<Mesh> {
+        use crate::csg::BoolOp;
+        let closed = |m: &Mb| {
+            let w = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() }.welded();
+            Mesh { face_of: vec![0; w.tris.len()], positions: w.pos, triangles: w.tris }
+        };
+        let vol = |m: &Mesh| Mb { pos: m.positions.clone(), tris: m.triangles.clone() }.volume().abs();
+        let mut cur: Option<Mesh> = None;
+        for (i, (c, cb, _)) in cuts.iter().enumerate() {
+            if apart(cb, b) {
+                continue;
+            }
+            self.hit[i] |= counted;
+            let a = cur.take().unwrap_or_else(|| closed(m));
+            self.work += a.triangles.len() + c.tris.len();
+            if self.work > CUT_WORK_MAX {
+                self.failed[i] = true;
+                cur = Some(a);
+                continue;
+            }
+            cur = Some(match crate::csg2::mesh_boolean(&a, &closed(c), BoolOp::Subtract, crate::Tol::default()) {
+                Ok(r) => {
+                    if counted {
+                        self.removed[i] += vol(&a) - vol(&r.mesh);
+                    }
+                    r.mesh
+                }
+                Err(_) => {
+                    self.failed[i] = true;
+                    a
+                }
+            });
+        }
+        cur
+    }
+}
+
 fn apart(a: &[V3; 2], b: &[V3; 2]) -> bool {
     let e = 1e-9;
     a[0].x >= b[1].x - e
@@ -1145,6 +1200,10 @@ impl Family {
         let (mut volume, mut surface) = (0.0, 0.0);
         let mut bbox: Option<[V3; 2]> = None;
         let mut voids = vec![];
+        // bodies shown or counted (part index, mesh, box, shown, counted) and the voids that cut
+        // them: in the display at medium and fine, in the volume at every level
+        let mut pieces: Vec<(u32, Mb, [V3; 2], bool, bool)> = vec![];
+        let mut cuts: Vec<(Mb, [V3; 2], f64)> = vec![];
         let (mut parts, mut plan) = (vec![], vec![]);
         // open mesh pieces: (index in `parts`, positions, triangles)
         let mut open: Vec<(usize, Vec<V3>, Vec<[u32; 3]>)> = vec![];
@@ -1208,6 +1267,9 @@ impl Family {
                     volume -= v;
                 }
                 voids.push((s.name.clone(), b, v, parts.len()));
+                if self.hosting != Hosting::Wall {
+                    cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, b, v));
+                }
             } else {
                 if !s.alt {
                     volume += v;
@@ -1224,14 +1286,9 @@ impl Family {
                     plan.extend(outline);
                 }
             }
-            if visible {
-                let base = mesh.positions.len() as u32;
-                let fi = parts.len() as u32;
-                mesh.positions.extend(m.pos.iter().copied());
-                for t in &m.tris {
-                    mesh.triangles.push(t.map(|i| i + base));
-                    mesh.face_of.push(fi);
-                }
+            let counted = !s.void && !s.alt && !surface_only && !tone;
+            if visible || counted {
+                pieces.push((parts.len() as u32, Mb { pos: m.pos.clone(), tris: m.tris.clone() }, b, visible, counted));
             }
             let material = s.material.as_ref().map(|m| r.material_name(m)).unwrap_or_default();
             parts.push(Part {
@@ -1242,6 +1299,35 @@ impl Family {
                 visible,
                 size: (b[1].x - b[0].x).max(b[1].y - b[0].y).max(b[1].z - b[0].z),
             });
+            }
+        }
+        let mut cut = Cuts { removed: vec![0.0; cuts.len()], failed: vec![false; cuts.len()], hit: vec![false; cuts.len()], work: 0 };
+        for (fi, m, b, shown, counted) in pieces {
+            let done = cut.body(&m, &b, &cuts, counted);
+            if !shown {
+                continue;
+            }
+            let (pos, tris) = match done {
+                Some(c) if lod != Lod::Coarse => (c.positions, c.triangles),
+                _ => (m.pos, m.tris),
+            };
+            let base = mesh.positions.len() as u32;
+            mesh.positions.extend(pos);
+            for t in tris {
+                mesh.triangles.push(t.map(|i| i + base));
+                mesh.face_of.push(fi);
+            }
+        }
+        for (i, (c, _, v)) in cuts.iter().enumerate() {
+            let whole = c.volume().abs();
+            if !cut.hit[i] || cut.failed[i] || whole <= 0.0 {
+                continue;
+            }
+            // a void that runs partly through empty space (a branch bore) takes only what the
+            // solids hold; one inside the solids keeps its exact volume
+            let f = (cut.removed[i] / whole).max(0.0);
+            if f < 1.0 - 1e-6 {
+                volume += v * (1.0 - f);
             }
         }
         // A model cut into open pieces (one per material) bounds a volume together when the

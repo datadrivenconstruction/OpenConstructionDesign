@@ -26,8 +26,8 @@
   {"name": "ControlBox", "extrude": {"rect": ["-W / 2 - 100mm", "D * 0.2", "-W / 2", "D * 0.7"]}, "z": ["-H * 0.8", "-H * 0.2"], "detail": ["medium", "fine"], "material": "Grey plastic"}
  ],
  "connectors": [
-  {"name": "Supply", "kind": "duct", "at": ["0", "-60mm", "-H / 2"], "dir": ["0", "-1", "0"], "size": "Ws", "side": "outlet", "system": "supply_air"},
-  {"name": "Return", "kind": "duct", "at": ["0", "D + 80mm", "-H / 2"], "dir": ["0", "1", "0"], "size": "Ws", "side": "inlet", "system": "return_air"},
+  {"name": "Supply", "kind": "duct", "at": ["0", "-60mm", "-H / 2"], "dir": ["0", "-1", "0"], "size": ["Ws", "Hs"], "side": "outlet", "system": "supply_air"},
+  {"name": "Return", "kind": "duct", "at": ["0", "D + 80mm", "-H / 2"], "dir": ["0", "1", "0"], "size": ["Ws", "Hs"], "side": "inlet", "system": "return_air"},
   {"name": "ChwIn", "kind": "pipe", "at": ["W / 2 + 60mm", "D * 0.3", "-H * 0.7"], "dir": ["1", "0", "0"], "size": "Dw", "side": "inlet", "system": "chilled_water"},
   {"name": "ChwOut", "kind": "pipe", "at": ["W / 2 + 60mm", "D * 0.3", "-H * 0.4"], "dir": ["1", "0", "0"], "size": "Dw", "side": "outlet", "system": "chilled_water"},
   {"name": "Drain", "kind": "pipe", "at": ["W / 2 + 50mm", "D * 0.7", "-H - 8mm"], "dir": ["1", "0", "0"], "size": "Dc", "side": "outlet", "system": "sanitary"},
