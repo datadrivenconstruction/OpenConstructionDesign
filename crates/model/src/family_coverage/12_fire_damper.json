@@ -1,0 +1,37 @@
+{
+ "name": "Rectangular fire damper",
+ "category": "duct_fitting",
+ "ifc": "IfcDamper FIREDAMPER",
+ "params": [
+  {"name": "W", "type": "length", "unit": "mm", "default": 400, "min": 150, "max": 1500},
+  {"name": "H", "type": "length", "unit": "mm", "default": 300, "min": 150, "max": 1000},
+  {"name": "L", "type": "length", "unit": "mm", "default": 300},
+  {"name": "Wall", "type": "length", "unit": "mm", "default": 2},
+  {"name": "Fl", "type": "length", "unit": "mm", "default": 30},
+  {"name": "Nb", "type": "int", "formula": "max(1, round(H / 150mm))"},
+  {"name": "Pitch", "type": "length", "formula": "H / Nb"},
+  {"name": "Open", "type": "bool", "scope": "instance", "default": true},
+  {"name": "Blade", "type": "angle", "formula": "if(Open, 90deg, 0deg)"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W / 2", "-L / 2", "W / 2", "L / 2"]}, "z": ["-H / 2", "H / 2"], "detail": "coarse", "material": "Galvanised steel"},
+  {"name": "Casing", "extrude": {"frame": ["-W / 2", "-H / 2", "W / 2", "H / 2", "Wall"]}, "dir": "y", "z": ["-L / 2", "L / 2"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "FlangeA", "extrude": {"frame": ["-W / 2 - Fl", "-H / 2 - Fl", "W / 2 + Fl", "H / 2 + Fl", "Fl"]}, "dir": "y", "z": ["-L / 2", "-L / 2 + 4mm"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "FlangeB", "extrude": {"frame": ["-W / 2 - Fl", "-H / 2 - Fl", "W / 2 + Fl", "H / 2 + Fl", "Fl"]}, "dir": "y", "z": ["L / 2 - 4mm", "L / 2"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Blades", "extrude": {"rect": ["-1.5mm", "-H / 2 + 4mm", "1.5mm", "-H / 2 + Pitch - 4mm"]}, "dir": "x", "z": ["-W / 2 + 3mm", "W / 2 - 3mm"], "turn": ["Blade", "0", "-H / 2 + Pitch / 2", "x"], "pattern": "array(Nb, 0mm, 0mm, Pitch)", "detail": ["medium", "fine"], "material": "Stainless steel"},
+  {"name": "Actuator", "extrude": {"rect": ["W / 2", "-60mm", "W / 2 + 90mm", "60mm"]}, "z": ["-60mm", "100mm"], "detail": ["medium", "fine"], "material": "Red painted steel"}
+ ],
+ "connectors": [
+  {"name": "A", "kind": "duct", "at": ["0", "-L / 2", "0"], "dir": ["0", "-1", "0"], "size": "W", "side": "inlet", "system": "supply_air"},
+  {"name": "B", "kind": "duct", "at": ["0", "L / 2", "0"], "dir": ["0", "1", "0"], "size": "W", "side": "outlet", "system": "supply_air"}
+ ],
+ "types": [
+  {"name": "300x200", "values": {"W": 300, "H": 200}},
+  {"name": "400x300", "values": {"W": 400, "H": 300}},
+  {"name": "600x400", "values": {"W": 600, "H": 400}},
+  {"name": "800x600", "values": {"W": 800, "H": 600}}
+ ],
+ "tests": [
+  {"Open": false}
+ ]
+}

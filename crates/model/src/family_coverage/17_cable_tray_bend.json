@@ -1,0 +1,31 @@
+{
+ "name": "Cable tray bend",
+ "category": "electrical",
+ "ifc": "IfcCableCarrierFitting BEND",
+ "params": [
+  {"name": "W", "type": "length", "unit": "mm", "default": 300, "min": 50, "max": 1000},
+  {"name": "H", "type": "length", "unit": "mm", "default": 60},
+  {"name": "t", "type": "length", "unit": "mm", "default": 1.5},
+  {"name": "Rin", "type": "length", "unit": "mm", "default": 300},
+  {"name": "Angle", "type": "angle", "scope": "instance", "unit": "deg", "default": 90, "min": 15, "max": 90},
+  {"name": "Rm", "type": "length", "formula": "Rin + W / 2"}
+ ],
+ "forms": [
+  {"name": "Coarse", "revolve": {"rect": ["Rin", "0", "Rin + W", "H"]}, "angle": "Angle", "detail": "coarse", "material": "Galvanised steel"},
+  {"name": "Tray", "revolve": {"poly": [["Rin", "0"], ["Rin + W", "0"], ["Rin + W", "H"], ["Rin + W - t", "H"], ["Rin + W - t", "t"], ["Rin + t", "t"], ["Rin + t", "H"], ["Rin", "H"]]}, "angle": "Angle", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Rungs", "extrude": {"rect": ["Rin + t", "-15mm", "Rin + W - t", "15mm"]}, "z": ["t", "t + 1mm"], "turn": ["Angle / 2", "0", "0"], "detail": "fine", "material": "Galvanised steel"}
+ ],
+ "connectors": [
+  {"name": "A", "kind": "cable_tray", "at": ["Rm", "0", "H / 2"], "dir": ["0", "-1", "0"], "size": "W", "system": "power"},
+  {"name": "B", "kind": "cable_tray", "at": ["Rm * cos(Angle)", "Rm * sin(Angle)", "H / 2"], "dir": ["-sin(Angle)", "cos(Angle)", "0"], "size": "W", "system": "power"}
+ ],
+ "types": [
+  {"name": "200x60 R300", "values": {"W": 200, "H": 60, "Rin": 300}},
+  {"name": "300x60 R300", "values": {"W": 300, "H": 60, "Rin": 300}},
+  {"name": "400x100 R450", "values": {"W": 400, "H": 100, "Rin": 450}},
+  {"name": "600x100 R600", "values": {"W": 600, "H": 100, "Rin": 600}}
+ ],
+ "tests": [
+  {"Angle": 45}
+ ]
+}
