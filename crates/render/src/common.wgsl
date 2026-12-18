@@ -23,7 +23,7 @@ struct U {
     wind: vec4<f32>,        // x: foliage sway, m at 10 m (0: still), y: time, s, z: 1 no image relief (lite level)
     sky: array<vec4<f32>, 3>, // linear colours: zenith, horizon (w: haze density), ground
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
-    tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels
+    tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels, w: realistic style
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
@@ -107,6 +107,9 @@ fn cat_cov(tag: u32) -> f32 {
 
 // vertex is not drawn: category hidden or section fill disabled
 fn vertex_hidden(tag: u32) -> bool {
+    // axes and reference planes (tags 26, 27) are drawing aids: not in the realistic style
+    let t = tag & 0xF0007FFFu;
+    if (u.tone.w > 0.5 && (t == 26u || t == 27u)) { return true; }
     return cat_cov(tag) <= 0.0 || (u.style.z > 0.5 && (tag & 0xF0000000u) == 0x10000000u);
 }
 
