@@ -2,8 +2,11 @@
 size 1400x900
 ai-demo file:tests/ai_complex/09_vault_sawtooth.json
 ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
 run view.3d
 wait 4
-cam 18,-22,12 18,4,3
+cam -6,-24,14 18,4,3
 frames 30
 shot 09_vault_sawtooth.png

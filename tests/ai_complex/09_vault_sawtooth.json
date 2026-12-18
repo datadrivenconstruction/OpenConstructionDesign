@@ -82,86 +82,43 @@
       "vault": {
        "a": [
         0,
-        0
+        8
        ],
        "b": [
         0,
-        8
+        0
        ],
        "profile": [
         [
-         0.0,
-         0.0
+         0,
+         0
         ],
         [
-         0.5,
-         0.5707
-        ],
-        [
-         1.0,
-         1.0
-        ],
-        [
-         1.5,
-         1.3301
-        ],
-        [
-         2.0,
-         1.5826
-        ],
-        [
-         2.5,
-         1.7697
-        ],
-        [
-         3.0,
-         1.899
-        ],
-        [
-         3.5,
-         1.9749
-        ],
-        [
-         4.0,
-         2.0
-        ],
-        [
-         4.5,
-         1.9749
-        ],
-        [
-         5.0,
-         1.899
-        ],
-        [
-         5.5,
-         1.7697
-        ],
-        [
-         6.0,
-         1.5826
-        ],
-        [
-         6.5,
-         1.3301
-        ],
-        [
-         7.0,
-         1.0
-        ],
-        [
-         7.5,
-         0.5707
-        ],
-        [
-         8.0,
-         0.0
+         8,
+         0
         ]
+       ],
+       "arcs": [
+        -0.5
        ],
        "depth": 16
       }
      }
     ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "End walls up to the vault",
+    "target": {
+     "refs": [
+      "roof:n5"
+     ]
+    },
+    "set": {
+     "walls": "wall:n2, wall:n4"
+    }
    }
   ],
   [
@@ -173,6 +130,39 @@
      {
       "a": [
        20,
+       0
+      ],
+      "b": [
+       24,
+       0
+      ],
+      "height": 4.0
+     },
+     {
+      "a": [
+       24,
+       0
+      ],
+      "b": [
+       28,
+       0
+      ],
+      "height": 4.0
+     },
+     {
+      "a": [
+       28,
+       0
+      ],
+      "b": [
+       32,
+       0
+      ],
+      "height": 4.0
+     },
+     {
+      "a": [
+       32,
        0
       ],
       "b": [
@@ -195,6 +185,39 @@
      {
       "a": [
        36,
+       8
+      ],
+      "b": [
+       32,
+       8
+      ],
+      "height": 4.0
+     },
+     {
+      "a": [
+       32,
+       8
+      ],
+      "b": [
+       28,
+       8
+      ],
+      "height": 4.0
+     },
+     {
+      "a": [
+       28,
+       8
+      ],
+      "b": [
+       24,
+       8
+      ],
+      "height": 4.0
+     },
+     {
+      "a": [
+       24,
        8
       ],
       "b": [
@@ -391,6 +414,62 @@
    }
   ],
   [
+   "update_elements",
+   {
+    "title": "Bay 1 walls up to its roof",
+    "target": {
+     "refs": [
+      "roof:n16"
+     ]
+    },
+    "set": {
+     "walls": "wall:n6, wall:n14"
+    }
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Bay 2 walls up to its roof",
+    "target": {
+     "refs": [
+      "roof:n17"
+     ]
+    },
+    "set": {
+     "walls": "wall:n7, wall:n13"
+    }
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Bay 3 walls up to its roof",
+    "target": {
+     "refs": [
+      "roof:n18"
+     ]
+    },
+    "set": {
+     "walls": "wall:n8, wall:n12"
+    }
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Bay 4 walls up to its roof",
+    "target": {
+     "refs": [
+      "roof:n19"
+     ]
+    },
+    "set": {
+     "walls": "wall:n9, wall:n11, wall:n10"
+    }
+   }
+  ],
+  [
    "create_elements",
    {
     "title": "North lights",
@@ -462,7 +541,7 @@
  ],
  "expect": {
   "roof": 5,
-  "wall": 8,
+  "wall": 14,
   "curtain_wall": 3
  }
 }

@@ -181,7 +181,9 @@ fn c08_mansard_and_gambrel_roofs() {
 
 #[test]
 fn c09_barrel_vault_and_sawtooth_roofs_with_north_lights() {
-    build("09", case_text!("09_vault_sawtooth"));
+    let ed = build("09", case_text!("09_vault_sawtooth"));
+    let up: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall WHERE top_roof IS NOT NULL", [], |r| r.get(0)).unwrap();
+    assert_eq!(up, 11, "the vault's end walls and every bay's side walls rise to their roof");
 }
 
 #[test]
