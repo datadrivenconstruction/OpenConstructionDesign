@@ -182,7 +182,8 @@ impl Body {
             let [a, b, c] = t.map(|i| self.pos[i as usize]);
             unit(cross(sub(b, a), sub(c, a))).unwrap_or([0.0; 3])
         };
-        let facing = |n: V| if n[2] > 1e-6 { 1 } else if n[2] < -1e-6 { -1 } else { 0 };
+        // the flat triangles of an upright round wall lean a little
+        let facing = |n: V| if n[2] > 0.02 { 1 } else if n[2] < -0.02 { -1 } else { 0 };
         let mut by: HashMap<(u32, u32), Vec<V>> = HashMap::new();
         for t in &self.tri {
             let n = normal(t);
