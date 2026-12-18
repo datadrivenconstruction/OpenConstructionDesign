@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Γραμμές που δεν εμφανίζονται: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": γραμμές που δεν εμφανίζονται: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": κείμενο περικομμένο σε γραμμές: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": το μοντέλο είναι πολύ μεγάλο για μία όψη· αντικείμενα που λείπουν ή δεν κρύβουν ό,τι είναι πίσω τους: {n}",
  "sheets.paper.warn_revisions": "Παλαιότερες αναθεωρήσεις που δεν εμφανίζονται: {n}",
  "sheets.print.hint": "Πεδία: {number}, {name}",
  "sheets.print.progress": "{n} από {of}: {sheet}",

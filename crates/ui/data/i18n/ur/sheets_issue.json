@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "نہ دکھائی گئی قطاریں: {n}",
  "sheets.paper.warn_hidden": "“{title}”: نہ دکھائی گئی قطاریں: {n}",
  "sheets.paper.warn_clipped": "“{title}”: قطاروں میں متن کٹ گیا: {n}",
+ "sheets.paper.warn_heavy": "“{title}”: ماڈل ایک منظر کے لیے بہت بڑا ہے؛ اشیاء جو نہیں بنائی گئیں یا اپنے پیچھے کو نہیں چھپاتیں: {n}",
  "sheets.paper.warn_revisions": "پرانے ریویژنز نہیں دکھائے گئے: {n}",
  "sheets.print.hint": "فیلڈز: {number}، {name}",
  "sheets.print.progress": "{n} از {of}: {sheet}",
