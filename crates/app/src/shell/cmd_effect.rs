@@ -13,7 +13,9 @@ pub(super) struct Probe {
     seq: u64,
     status: Option<String>,
     toasts: usize,
-    selection: String,
+    selection: u64,
+    /// The Reinforcement host pick and form: a pick waiting for hosts is an effect.
+    rebar: (bool, bool),
     step: Option<(String, String)>,
     command: Option<&'static str>,
     armed: (bool, bool),
@@ -22,13 +24,21 @@ pub(super) struct Probe {
     dirty: bool,
 }
 
+fn selection_hash(sel: &[crate::editor::Sel]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    sel.hash(&mut h);
+    h.finish()
+}
+
 pub(super) fn probe(a: &EditorApp) -> Probe {
     Probe {
         pushes: a.ed.pushes,
         seq: a.ed.status_seq,
         status: a.ed.status.clone(),
         toasts: a.sh.toasts.history.len(),
-        selection: format!("{:?}", a.ed.selection),
+        selection: selection_hash(&a.ed.selection),
+        rebar: crate::rebar_ui::activity(),
         step: a.step_hint(),
         command: a.active_command(),
         armed: (a.ed.tool_armed(), a.ed.opening_mode),

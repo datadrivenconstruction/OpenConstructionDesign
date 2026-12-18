@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: prosjektet har ingen etasje ennå. Legg først til en etasje.",
+ "cmd_noeffect.select": "{name}: ingenting er valgt. Velg elementer og kjør kommandoen på nytt.",
+ "cmd_noeffect.type": "{name} virker ikke på det valgte ({what}). Velg elementer den kan brukes på.",
+ "cmd_noeffect.none": "{name} endret ingenting. Kontroller utvalget og den aktive etasjen."
+}
