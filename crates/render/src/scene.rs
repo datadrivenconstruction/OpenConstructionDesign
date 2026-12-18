@@ -20,6 +20,13 @@ pub const TAG_GLASS: u32 = 8;
 pub const TAG_MULLION: u32 = 9;
 pub const TAG_PANEL: u32 = 10;
 pub const TAG_SLAB: u32 = 11;
+/// Building axes and reference planes: drawing aids, left out of the realistic style.
+pub const TAG_AXIS_LINE: u32 = 26;
+pub const TAG_REF_PLANE: u32 = 27;
+
+pub fn is_datum(tag: u32) -> bool {
+    matches!(crate::style::base_tag(tag), TAG_AXIS_LINE | TAG_REF_PLANE)
+}
 /// A plain face tag with this bit is shaded with its interpolated corner normals (round bodies).
 pub const TAG_SMOOTH: u32 = 0x8000;
 

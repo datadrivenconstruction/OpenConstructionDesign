@@ -86,7 +86,7 @@ pub struct FrameUniforms {
     /// w: edge smoothing on. Set by `Renderer::prepare` from `FrameFx`.
     pub look: [f32; 4],
     /// x: exposure before the tone curve of the realistic style, y > 0.5: the sun is below the
-    /// horizon (`with_sun`), z: 1 / bloom levels (set by `Renderer::prepare`); w: reserved.
+    /// horizon (`with_sun`), z: 1 / bloom levels, w: realistic style (set by `Renderer::prepare`).
     pub tone: [f32; 4],
 }
 
@@ -1965,6 +1965,7 @@ impl Renderer {
         // without multisampling the composite smooths the stair steps (a scaled frame is filtered already)
         u.look[3] = f32::from(u8::from(key.samples == 1 && !self.cpu));
         u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) * u.room_gain() } else { 1.0 };
+        u.tone[3] = f32::from(u8::from(fx.realistic));
         // the accumulation path: linear HDR from the realistic faces, bloom, a painted sky
         let levels = self.frame.as_ref().and_then(|f| f.hdr.as_ref()).map_or(1, |h| h.bloom.len());
         let mut flags = if key.hdr { u.post[0] as u32 & POST_SKY } else { 0 };
