@@ -95,6 +95,10 @@ fn table() -> FamilyDef {
             material: Some(s("Finish")),
             pattern: None,
             detail: vec![],
+            views: vec![],
+            visible: None,
+            turn: None,
+            look: None,
         }],
         types: vec![TypeDef {
             name: "1600x800".into(),
@@ -104,6 +108,8 @@ fn table() -> FamilyDef {
             vec![(s("Width"), Lit::Num(900.0))],
             vec![(s("Depth"), Lit::Num(1200.0)), (s("Legs"), Lit::Num(6.0))],
         ],
+        connectors: vec![],
+        ifc: None,
     }
 }
 

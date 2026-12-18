@@ -17,13 +17,17 @@
 //!  "types": [{"name": "1600x800", "values": {"Width": 1600}}],
 //!  "tests": [{"Width": 900}]}
 //! ```
-//! Other forms: `{"revolve": profile, "axis": [x, y], "angle": a}`, `{"sweep": profile,
+//! Other forms: `{"revolve": profile, "axis": [x, y], "angle": a, "dir": "x"}`, `{"sweep": profile,
 //! "path": [[x, y, z], ...]}`, `{"blend": [profile, profile], "z": [a, b]}`; profiles are
 //! `{"rect": [x0, y0, x1, y1]}`, `{"circle": [cx, cy, r]}`, `{"poly": [[x, y], ...]}`.
+//! A form may also carry `"views": ["plan", "3d", "elev"]`, `"visible": "Open and DN > 20mm"`,
+//! `"turn": ["Angle", "0", "0"]` (in plan about (x, y)) and `"material": "Brass"` (a name).
+//! MEP families add `"connectors": [{"name": "In", "kind": "pipe", "side": "inlet",
+//! "at": [x, y, z], "dir": [dx, dy, dz], "size": "DN"}]` and `"ifc": "IfcPipeFitting JUNCTION"`.
 
 use ddc_geom::component::define::{
-    self, ConsDef, FamilyDef, FormDef, FormShape, Lit, ParamDef, ProfileDef, RefAt, RefDef,
-    Rejection, SweepRow, TypeDef,
+    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, Lit, ParamDef, ProfileDef, RefAt,
+    RefDef, Rejection, SweepRow, TypeDef,
 };
 use ddc_geom::component::{Axis, Category, Family, Hosting, Kind};
 use rusqlite::OptionalExtension;
@@ -269,6 +273,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
                 None => "360deg".into(),
                 a => expr(a, &p("angle"))?,
             },
+            dir: axis(o.get("dir"), &p("dir"), Some(Axis::Z))?,
         }
     } else if let Some(pr) = o.get("sweep") {
         FormShape::Sweep {
@@ -302,6 +307,53 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             t => t,
         },
         detail: detail(o.get("detail"), &p("detail"))?,
+        views: words(o.get("views"), &p("views"))?,
+        visible: match o.get("visible") {
+            None | Some(J::Null) => None,
+            v => Some(expr(v, &p("visible"))?),
+        },
+        turn: match o.get("turn") {
+            None | Some(J::Null) => None,
+            Some(J::Array(a)) if a.len() == 1 => Some([expr(a.first(), &p("turn/0"))?, "0".into(), "0".into()]),
+            Some(J::Array(_)) => Some(exprs::<3>(o.get("turn"), &p("turn"))?),
+            v => Some([expr(v, &p("turn"))?, "0".into(), "0".into()]),
+        },
+        look: opt_text(o.get("material"), &p("material"))?,
+    })
+}
+
+/// A word or a list of words, lower-cased, each once.
+fn words(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
+    let names: Vec<String> = match v {
+        None | Some(J::Null) => return Ok(vec![]),
+        Some(J::String(s)) => vec![s.clone()],
+        Some(J::Array(a)) => a
+            .iter()
+            .enumerate()
+            .map(|(i, x)| text(Some(x), &format!("{path}/{i}")))
+            .collect::<Result<_, _>>()?,
+        Some(_) => return Err(rej(path, "expected a word or a list of words")),
+    };
+    let mut out: Vec<String> = vec![];
+    for n in names.iter().map(|n| n.trim().to_lowercase()) {
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    Ok(out)
+}
+
+fn connector(v: &J, path: &str) -> Result<ConnDef, Rejection> {
+    let o = obj(v, path)?;
+    let p = |k: &str| format!("{path}/{k}");
+    Ok(ConnDef {
+        name: text(o.get("name"), &p("name"))?,
+        kind: text(o.get("kind"), &p("kind"))?,
+        system: opt_text(o.get("system"), &p("system"))?,
+        side: opt_text(o.get("side"), &p("side"))?,
+        at: exprs::<3>(o.get("at"), &p("at"))?,
+        dir: exprs::<3>(o.get("dir"), &p("dir"))?,
+        size: expr(o.get("size"), &p("size"))?,
     })
 }
 
@@ -348,6 +400,8 @@ pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
         forms: list(o, "forms", form)?,
         types,
         tests: list(o, "tests", |t, path| values(Some(t), path))?,
+        connectors: list(o, "connectors", connector)?,
+        ifc: opt_text(o.get("ifc"), "/ifc")?,
     })
 }
 

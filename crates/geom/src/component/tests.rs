@@ -476,3 +476,51 @@ revolve P rect(0, 0, 0.1m, 0.2m)
     // side and two caps: about 4 triangles per segment
     assert!(b.mesh.triangles.len() <= 5 * Lod::Medium.segments(), "{}", b.mesh.triangles.len());
 }
+
+#[test]
+fn revolve_about_a_horizontal_axis_keeps_volume_winding_and_axis() {
+    // a pipe-axis body: the same profile about z, x and y gives the same closed, outward solid
+    let body = |d: &str| {
+        let t = format!("family Ball\nrevolve B poly(0,-0.05m, 0.03m,-0.05m, 0.04m,0, 0.03m,0.05m, 0,0.05m) axis(0.2m, 0.1m){d}\n");
+        let f = Family::parse(&t).unwrap();
+        f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap()
+    };
+    let z = body("");
+    for (d, along) in [(" dir(x)", 0), (" dir(y)", 1)] {
+        let b = body(d);
+        near(b.volume, z.volume, 1e-15);
+        near(b.mesh.volume(), z.mesh.volume(), 1e-12);
+        assert!(b.mesh.volume() > 0.0 && b.mesh.is_watertight(), "{d}");
+        let lo = [b.bbox[0].x, b.bbox[0].y, b.bbox[0].z];
+        let hi = [b.bbox[1].x, b.bbox[1].y, b.bbox[1].z];
+        near(lo[along], -0.05, 1e-12);
+        near(hi[along], 0.05, 1e-12);
+        // the axis passes through (0.2 m, 0.1 m) in the plane across it, as for extrude
+        let across: Vec<usize> = (0..3).filter(|a| *a != along).collect();
+        near((lo[across[0]] + hi[across[0]]) / 2.0, 0.2, 1e-9);
+        near((lo[across[1]] + hi[across[1]]) / 2.0, 0.1, 1e-9);
+    }
+    let half = Family::parse("family H\nrevolve S rect(0.1m, 0, 0.2m, 0.1m) angle(180deg) dir(x)\n").unwrap();
+    let b = half.build(&half.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap();
+    assert!(b.mesh.is_watertight() && b.mesh.volume() > 0.0);
+}
+
+#[test]
+fn turn_swings_one_body_about_its_centre_by_a_parameter() {
+    let t = "family Arm\nparam A angle instance 0deg\nextrude L rect(0, -0.01m, 0.2m, 0.01m) z(0, 0.005m) turn(A, 0.05m, 0)\n";
+    let f = Family::parse(t).unwrap();
+    let at = |deg: f64| {
+        let iv = [("A".to_string(), Value::Num(deg.to_radians()))];
+        let b = f.build(&f.resolve(&[], &iv).unwrap(), Lod::Medium).unwrap();
+        assert_eq!(b.parts.len(), 1);
+        b.bbox
+    };
+    let b0 = at(0.0);
+    near(b0[1].x, 0.2, 1e-12);
+    let b90 = at(90.0);
+    // (0.2, 0) about (0.05, 0) by a quarter turn lands at (0.05, 0.15)
+    near(b90[1].y, 0.15, 1e-12);
+    near(b90[0].y, -0.05, 1e-12);
+    near(b90[1].x, 0.06, 1e-12);
+    assert!(Family::parse("family X\nextrude L rect(0, 0, 1m, 1m) z(0, 1m) turn(1m, 2m)\n").is_err());
+}

@@ -14,6 +14,8 @@
 //! type "1600x800" Width=1600mm, Depth=800mm
 //! extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(medium, fine, 3d)
 //! revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
+//! revolve Ball poly(0,-20mm, 20mm,-20mm, 20mm,20mm, 0,20mm) axis(0, 50mm) dir(x)  # about a horizontal axis
+//! extrude Arm rect(0, -8mm, 120mm, 8mm) z(80mm, 86mm) turn(Angle, 0, 0)  # turned in plan by a parameter
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 //! symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
@@ -338,11 +340,13 @@ pub enum Shape {
         dir: Axis,
         range: [Expr; 2],
     },
-    /// Profile (r, z) revolved about a vertical axis at (x, y) through an angle.
+    /// Profile (r, h) revolved through an angle about an axis along `dir`, h along the axis; the
+    /// axis passes through `axis` given as in `Extrude` (z: (x, y); x: (y, z); y: (x, z)).
     Revolve {
         profile: Profile,
         axis: [Expr; 2],
         angle: Expr,
+        dir: Axis,
     },
     /// Profile (u, v) in the plane normal to the path; u is left, v is up; joints are mitred on the bisector.
     Sweep {
@@ -430,6 +434,9 @@ pub enum Pattern {
     /// `polar(n, cx, cy, sweep)`: n copies turned about the vertical axis through (cx, cy);
     /// 360deg spreads them evenly, a smaller sweep puts the last copy at its end.
     Polar([Expr; 4]),
+    /// `turn(angle, cx, cy)`: the one body turned counter-clockwise in plan about the vertical
+    /// axis through (cx, cy), so a parameter can swing an arm or a door leaf.
+    Turn([Expr; 4]),
 }
 
 /// Most bodies a family may build once its patterns are expanded.
@@ -441,7 +448,7 @@ pub const MAX_PATTERN: usize = 2000;
 impl Pattern {
     pub fn exprs(&self) -> &[Expr; 4] {
         match self {
-            Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a) => a,
+            Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a) | Pattern::Turn(a) => a,
         }
     }
 }
@@ -1595,6 +1602,7 @@ impl Solid {
                 profile,
                 axis,
                 angle,
+                ..
             } => {
                 let mut v = profile.exprs();
                 v.extend(axis.iter());
@@ -1705,6 +1713,15 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep])".to_string())?;
                         pattern.push(Pattern::Polar(e));
                     }
+                    "turn" => {
+                        let mut e: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if e.len() == 1 {
+                            e.extend([Expr::Num(expr::q(0.0, LENGTH)), Expr::Num(expr::q(0.0, LENGTH))]);
+                        }
+                        e.push(Expr::Num(expr::q(0.0, NUMBER)));
+                        let e: [Expr; 4] = e.try_into().map_err(|_| "turn(angle[, cx, cy])".to_string())?;
+                        pattern.push(Pattern::Turn(e));
+                    }
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
                     }
@@ -1717,7 +1734,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, poly, ellipse, superellipse, egg, rrect, z, round and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, poly, ellipse, superellipse, egg, rrect, z, round and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
@@ -1765,6 +1782,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                 ]
             }),
             angle: angle.unwrap_or(Expr::Num(expr::q(2.0 * std::f64::consts::PI, ANGLE))),
+            dir,
         },
         "mesh" => Shape::Mesh {
             body: data.ok_or("mesh needs data(...)")?,
