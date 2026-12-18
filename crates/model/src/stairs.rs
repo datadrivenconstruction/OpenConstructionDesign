@@ -802,14 +802,14 @@ mod tests {
     fn spiral_stair_railings_wind_round_the_core_and_climb_to_the_top() {
         let (mut m, a, b) = model();
         let mut s = StairSpec::straight(a, b, (2.0, 1.0), 0.0);
-        s.shape = Shape::Spiral { radius: 1.4, core: 0.2, turn: 5.0 };
+        s.shape = Shape::Spiral { radius: 1.2, core: 0.3, turn: 4.5 };
         s.max_riser = 0.2;
         let st = m.add_stair(&s).unwrap();
         let top = m.stair_layout(st).unwrap().z.1;
         let [inner, outer] = m
             .add_stair_railings(st, &RailingSpec::new(a, RailingHost::Path(vec![])))
             .unwrap();
-        for (id, rad) in [(inner, 0.2), (outer, 1.4)] {
+        for (id, rad) in [(inner, 0.3), (outer, 1.2)] {
             let p = m.railing_geom(id).unwrap().path;
             assert!(p.len() > 10, "railing {id}: {} points", p.len());
             for q in &p {

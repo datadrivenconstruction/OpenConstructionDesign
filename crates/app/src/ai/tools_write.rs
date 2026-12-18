@@ -1708,8 +1708,16 @@ fn default_level(ops: &mut [J], level: &J) {
     }
     for op in ops {
         let solid = matches!(op["action"].as_str(), Some("solid" | "mass" | "member" | "plate"));
-        if let (true, Some(m)) = (solid, op.as_object_mut()) {
-            m.entry("level").or_insert_with(|| level.clone());
+        // a surface always stands on a level: a null one is the call's too
+        let surface = matches!(op["action"].as_str(), Some("freeform" | "gridshell"));
+        if let (true, Some(m)) = (solid || surface, op.as_object_mut()) {
+            match m.get_mut("level") {
+                Some(l) if surface && l.is_null() => *l = level.clone(),
+                Some(_) => {}
+                None => {
+                    m.insert("level".into(), level.clone());
+                }
+            }
         }
     }
 }
@@ -2620,6 +2628,19 @@ mod tests {
         let mut same = ops.clone();
         default_level(&mut same, &J::Null);
         assert_eq!(same, ops);
+    }
+
+    #[test]
+    fn a_surface_without_a_level_stands_on_the_call_level() {
+        let lvl = json!({"by": "name", "cat": "level", "name": "Level 1"});
+        let own = json!({"by": "id", "cat": "level", "id": 9});
+        let mut ops = vec![
+            json!({"action": "freeform", "level": null}),
+            json!({"action": "gridshell"}),
+            json!({"action": "freeform", "level": own}),
+        ];
+        default_level(&mut ops, &lvl);
+        assert_eq!((&ops[0]["level"], &ops[1]["level"], &ops[2]["level"]), (&lvl, &lvl, &own));
     }
 
     #[test]

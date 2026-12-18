@@ -765,6 +765,11 @@
    "create_geometry",
    {
     "title": "Dome roof",
+    "level": {
+     "by": "name",
+     "cat": "level",
+     "name": "Level 1"
+    },
     "ops": [
      {
       "action": "freeform",
@@ -788,6 +793,7 @@
  ],
  "expect": {
   "wall": 4,
-  "slab": 2
+  "slab": 2,
+  "freeform": 1
  }
 }

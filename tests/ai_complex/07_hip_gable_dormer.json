@@ -272,7 +272,7 @@
     "items": [
      {
       "wall": "wall:n11",
-      "along": 1.0,
+      "along": 0.4,
       "width": 1.2,
       "height": 1.0,
       "sill": 0.2
