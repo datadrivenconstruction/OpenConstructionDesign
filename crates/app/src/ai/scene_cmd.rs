@@ -1673,11 +1673,24 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         Some((x, w, v)) => (x, w, v),
         None => (a, &[], &[]),
     };
+    // storeys written once and repeated are spelled out, then read like any other
+    let spelled = super::scene_repeat::spelled(a).map_err(|p| refusal::wire(&refusal_of(&[p])))?;
+    let a = spelled.as_ref().map_or(a, |s| &s.args);
+    let refused = |p: Vec<Problem>| {
+        let p = match &spelled {
+            Some(s) => s.problems(p),
+            None => p,
+        };
+        refusal::wire(&refusal_of(&p))
+    };
     // a dry read first: the slot numbers are only reserved once the scene is sound
-    let probe = scene_of(c, a, c.plan.next_slot + 1).map_err(|p| refusal::wire(&refusal_of(&p)))?;
+    let probe = scene_of(c, a, c.plan.next_slot + 1).map_err(&refused)?;
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(probe.items.len() as u32, item);
-    let (scene, mut notes) = read_scene(c, a, slot0).map_err(|p| refusal::wire(&refusal_of(&p)))?;
+    let (scene, mut notes) = read_scene(c, a, slot0).map_err(&refused)?;
+    if let Some(s) = &spelled {
+        notes.iter_mut().for_each(|n| *n = s.named(n));
+    }
     // the model's roofs the scene's storeys rise through and its own roof covers: compile deletes them
     let replaced_roofs: Vec<String> = {
         let m = &c.ed.model;
@@ -1700,6 +1713,7 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let mut done = reply(c, &added_of(r, created));
     done.reply.text = with_list(&done.reply.text, "warnings", warnings);
     done.reply.text = with_list(&done.reply.text, "variants", variants);
+    done.reply.text = with_list(&done.reply.text, "repeated", spelled.as_ref().map_or(&[][..], |s| &s.made[..]));
     done.reply.text = with_list(&done.reply.text, "replaced", &replaced_roofs);
     let diffs = differences(&c.ed.model, &scene, &c.plan.slots);
     if let Some((field, _)) = diffs.first() {

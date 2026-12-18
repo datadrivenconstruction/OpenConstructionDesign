@@ -79,7 +79,10 @@ fn refusal(m: &ddc_model::Model, reqs: &[NetReq], named: bool, p: &MepPlanned) -
     };
     let used = |t: &(i64, String)| links.iter().any(|l| l.comp == t.0 && l.connector == t.1);
     let failed: Vec<_> = p.metrics.failed.iter().filter(|t| named || !used(t)).collect();
-    if !failed.is_empty() {
+    let asked: usize = reqs.iter().map(|r| r.to.len()).sum();
+    // targets nobody named are whatever the level holds: the network to those reached is worth
+    // having, and the reply lists the rest as not connected
+    if !failed.is_empty() && (named || failed.len() >= asked) {
         let name = |t: &&(i64, String)| {
             format!("comp:{}/{}{}", t.0, t.1, if used(t) { " (already connected)" } else { "" })
         };
@@ -87,7 +90,7 @@ fn refusal(m: &ddc_model::Model, reqs: &[NetReq], named: bool, p: &MepPlanned) -
         if failed.len() > FAILED_SHOWN {
             list.push(format!("{} more", failed.len() - FAILED_SHOWN));
         }
-        let all: usize = reqs.iter().map(|r| r.to.len()).sum();
+        let all = asked;
         return Ok(Some(format!(
             "nothing was drawn: no route to {} of {all} targets: {}. Leave them out of `to`, or use another source or place",
             failed.len(),
