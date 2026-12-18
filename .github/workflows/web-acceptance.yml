@@ -1,0 +1,29 @@
+# Throwaway: acceptance of the browser edition on a clean machine.
+name: web-acceptance
+on:
+  push:
+    branches: ['pick/webcheck-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    name: ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: 2.0.5-web.1, run: '50288550428', n: 1}
+          - {version: 2.0.5-web.1, run: '50288550428', n: 2}
+          - {version: 2.0.4-web.1, run: '49934187536', n: 1}
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download ${{ matrix.run }} -R ${{ github.repository }} -n web-release -D rel
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: pip install playwright pynacl
+      - run: python tools/accept/accept_web.py ${{ matrix.version }} rel shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'shots-${{ matrix.version }}-${{ matrix.n }}', path: shots}
