@@ -159,6 +159,10 @@ fn spelling_and_encoding_do_not_hide_a_subject() {
     // Arabic vowel marks, hamza forms and bidi marks around the word
     same("\u{62d}\u{631}\u{643} \u{627}\u{644}\u{62c}\u{62f}\u{627}\u{631}", "\u{62d}\u{631}\u{651}\u{643} \u{627}\u{644}\u{62c}\u{62f}\u{627}\u{631}", "modify");
     same("\u{627}\u{646}\u{633}\u{62e} \u{627}\u{644}\u{62c}\u{62f}\u{627}\u{631}", "\u{200f}\u{623}\u{646}\u{633}\u{62e} \u{627}\u{644}\u{62c}\u{62f}\u{627}\u{631}", "modify");
+    // the Arabic article before the subject
+    same("\u{62a}\u{647}\u{648}\u{64a}\u{629} \u{627}\u{644}\u{645}\u{628}\u{646}\u{649}", "\u{627}\u{644}\u{62a}\u{647}\u{648}\u{64a}\u{629} \u{627}\u{644}\u{645}\u{628}\u{646}\u{649}", "mep");
+    same("\u{623}\u{62b}\u{627}\u{62b}", "\u{627}\u{644}\u{623}\u{62b}\u{627}\u{62b}", "mep");
+    same("\u{623}\u{646}\u{627}\u{628}\u{64a}\u{628}", "\u{627}\u{644}\u{623}\u{646}\u{627}\u{628}\u{64a}\u{628}", "mep");
     // full-width Latin, as Japanese and Chinese keyboards produce it
     same("ifc", "\u{ff29}\u{ff26}\u{ff23}", "drawings");
     // a Devanagari nukta typed as its own mark
