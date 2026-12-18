@@ -4,6 +4,8 @@ quiet
 frames 8
 run view.3d
 frames 8
+tap 323,790
+frames 2
 run view.style_realistic
 sky noon
 frames 60
