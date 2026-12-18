@@ -169,6 +169,50 @@ pub fn wall_flags(model: &Model) -> Result<BTreeMap<i64, bool>, String> {
     Ok(out)
 }
 
+/// How far from a face the side probes of [`wall_outward`] reach, metres.
+const SIDE_PROBE: f64 = 0.5;
+
+/// The unit normal (plan, y up) pointing to the side of each wall that lies outside every
+/// closed wall region of its level, whichever way the wall was drawn. Walls with both sides
+/// outside (free-standing) or both inside (interior) are left out.
+pub fn wall_outward(model: &Model) -> Result<BTreeMap<i64, (f64, f64)>, String> {
+    let e = |x: rusqlite::Error| x.to_string();
+    let levels: Vec<i64> = {
+        let mut st = model.sql().prepare("SELECT id FROM level ORDER BY id").map_err(e)?;
+        let rows = st.query_map([], |r| r.get(0)).map_err(e)?;
+        rows.collect::<Result<_, _>>().map_err(e)?
+    };
+    let mut out = BTreeMap::new();
+    for lid in levels {
+        let geoms = level_geoms(model, lid, None)?;
+        if geoms.is_empty() {
+            continue;
+        }
+        let regions = model.wall_regions(lid).unwrap_or_default();
+        let ix = RegionIndex::new(&regions);
+        for (id, a, b, bulge, o0, total) in geoms {
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
+            let len = dx.hypot(dy);
+            if len < 1e-9 {
+                continue;
+            }
+            let n = v2(-dy / len, dx / len);
+            let mid = edge_mid(a, b, bulge);
+            let at = |y: f64| !ix.contains(v2(mid.x + n.x * y, mid.y + n.y * y));
+            match (at(o0 + total + SIDE_PROBE), at(o0 - SIDE_PROBE)) {
+                (true, false) => {
+                    out.insert(id, (n.x, n.y));
+                }
+                (false, true) => {
+                    out.insert(id, (-n.x, -n.y));
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Walls of a level that have a wall type, or the one wall `only` of it.
 fn level_geoms(model: &Model, level: i64, only: Option<i64>) -> Result<Vec<WallGeom>, String> {
     let e = |x: rusqlite::Error| x.to_string();
