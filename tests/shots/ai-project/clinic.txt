@@ -1,0 +1,31 @@
+# One request to a finished project: single-storey clinic; 3D view, furnished plans, the first sheets.
+size 1600x1000
+ai-demo scene:project_clinic
+ai-apply
+run view.3d
+wait 2
+cam -14,-24,22 18,8,1
+frames 30
+shot 3d.png
+run view.plan
+level Ground floor
+fit
+wait 1
+frames 10
+shot plan1.png
+open-sheet 1
+wait 2
+frames 8
+shot sheet1.png
+open-sheet 2
+wait 2
+frames 8
+shot sheet2.png
+open-sheet 3
+wait 2
+frames 8
+shot sheet3.png
+open-sheet 4
+wait 2
+frames 8
+shot sheet4.png
