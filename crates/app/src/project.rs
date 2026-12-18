@@ -528,11 +528,6 @@ impl ProjectState {
         self.read_only
     }
 
-    /// Number of this model in the process: tells unsaved projects apart, which have no path.
-    pub(crate) fn model_no(&self) -> u64 {
-        self.model
-    }
-
     /// The damaged file this unbound copy was restored for, until a Save As binds it.
     pub fn recovered_from(&self) -> Option<&Path> {
         self.recovered_from.as_deref()

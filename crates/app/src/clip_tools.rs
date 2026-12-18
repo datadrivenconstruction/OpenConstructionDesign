@@ -127,7 +127,7 @@ struct State {
     focus: Focus,
     /// Table rectangle from the last frame.
     table_rect: Option<egui::Rect>,
-    project: Option<(String, u64)>,
+    project: Option<String>,
 }
 
 thread_local! {
@@ -1130,12 +1130,12 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
 
 /// A different project: the click wait and instance edit referred to ids of the previous model.
 fn project_changed(a: &EditorApp) {
-    let (path, no) = (a.ed.model.sql().path().unwrap_or(""), a.ed.project.model_no());
+    let path = a.ed.model.sql().path().unwrap_or("");
     let changed = with(|s| {
-        let same = s.project.as_ref().is_some_and(|(p, n)| p == path && *n == no);
-        let changed = s.project.is_some() && !same;
-        if !same {
-            s.project = Some((path.to_string(), no));
+        let was = s.project.as_deref();
+        let changed = was.is_some_and(|w| w != path);
+        if was != Some(path) {
+            s.project = Some(path.to_string());
         }
         changed
     });

@@ -683,7 +683,8 @@ impl EditorApp {
             self.start_whats_new(ui, &mut act);
         }
         ui.add_space(space::XL);
-        crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
+        // an id of its own: counted ones move when blocks above come and go with the scroll
+        ui.push_id("ddc.start.family", |ui| crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat));
         act
     }
 
@@ -728,7 +729,7 @@ impl EditorApp {
                 if widgets::icon_button(ui, &mut s.icons, th, "settings", false, &tip).clicked() {
                     *act = Some(Act::Run("mgr.settings"));
                 }
-                if crate::ui_kit::link(ui, c.t("start.skip")).on_hover_text("Esc").clicked() {
+                if ui.link(c.t("start.skip")).on_hover_text("Esc").clicked() {
                     *act = Some(Act::Skip);
                 }
             });
@@ -1126,10 +1127,10 @@ impl EditorApp {
         ui.horizontal(|ui| {
             shell_kit::section_title(ui, th, &format!("{} · {head}", c.t("start.news")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if crate::ui_kit::link(ui, c.t("start.news_all")).clicked() {
+                if ui.link(c.t("start.news_all")).clicked() {
                     *act = Some(Act::Run("help.whats_new"));
                 }
-                if crate::ui_kit::link(ui, c.t("start.news2")).on_hover_text(c.t("start.news2_tip")).clicked() {
+                if ui.link(c.t("start.news2")).on_hover_text(c.t("start.news2_tip")).clicked() {
                     *act = Some(Act::News2);
                 }
             });

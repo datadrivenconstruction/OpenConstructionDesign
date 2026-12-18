@@ -20,8 +20,6 @@ pub(super) struct Probe {
     command: Option<&'static str>,
     armed: (bool, bool),
     view: (bool, bool, String),
-    /// What hide, isolate and reveal change: it is in no other field.
-    hidden: crate::isolate::VisKey,
     windows: [bool; 6],
     dirty: bool,
 }
@@ -45,7 +43,6 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
         command: a.active_command(),
         armed: (a.ed.tool_armed(), a.ed.opening_mode),
         view: (a.view3d, a.section.is_some(), a.layout.to_string()),
-        hidden: a.plan.b.vis.key(),
         windows: [
             crate::ui_kit::modal_up(),
             a.settings_open,
@@ -72,10 +69,6 @@ impl EditorApp {
     /// Key and arguments of the reason `id` did nothing now.
     fn no_effect_reason(&self, id: &str) -> (&'static str, Vec<(&'static str, String)>) {
         let name = ("name", self.label(id));
-        // it works on what is hidden, not on the selection
-        if self.sh.reg.resolve(id) == "mod.reveal" {
-            return ("cmd_noeffect.hidden", vec![name]);
-        }
         let ctx = self.sh.reg.get(self.sh.reg.resolve(id)).map(|c| c.context.clone()).unwrap_or_default();
         if !ctx.is_empty() {
             match self.selection_category() {
