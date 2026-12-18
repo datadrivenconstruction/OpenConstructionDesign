@@ -74,6 +74,7 @@
  "ai.tool.set_material": "تحضير تغيير مادة",
  "ai.tool.add_revision_cloud": "إضافة سحابة مراجعة",
  "ai.tool.place_viewport": "وضع منظر على اللوحة",
+ "ai.tool.check_drawings": "فحص الرسومات",
  "ai.tool.dimension_view": "إضافة أبعاد لمقطع",
  "ai.tool.set_georef": "تعيين المرجع الجغرافي",
  "ai.tool.set_project_units": "تعيين وحدات المشروع",

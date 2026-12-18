@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "সংযোগের ফাঁক, প্রান্ত ও সংঘর্ষের ফলাফল, সমাধানের ইঙ্গিতসহ",
  "api.cmd.add_revision_cloud": "সংশোধন মেঘ",
  "api.cmd.place_viewport": "শিটে একটি ভিউ সরানো, স্কেল বদলানো বা কেন্দ্রে আনা",
+ "api.cmd.check_drawings": "মডেলের সঙ্গে ড্রয়িং শিট মিলিয়ে দেখা",
  "api.cmd.dimension_view": "সেকশন বা এলিভেশনে উচ্চতা ও প্রস্থের মাপ"
 }

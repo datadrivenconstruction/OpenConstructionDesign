@@ -169,3 +169,42 @@ fn height_and_width_chains_of_an_elevation_print_on_its_sheet() {
     let (r, err, _) = one(&mut ed, "dimension_view", json!({"title": "Plan", "view": format!("level:{level}")}));
     assert!(err && r["code"] == "invalid_args" && r["error"].as_str().unwrap().contains("section or elevation"), "{r}");
 }
+
+/// The self-check names what is wrong on the sheets and the tool that repairs it; the repair it
+/// names empties the finding.
+#[test]
+fn check_drawings_finds_a_lost_tag_and_names_the_tool_that_puts_it_back() {
+    let Set { mut ed, number, .. } = with_set();
+    let (clean, err, _) = one(&mut ed, "check_drawings", json!({}));
+    assert!(!err, "{clean}");
+    assert!(clean["rooms_checked"].as_u64().unwrap() > 0 && clean["openings_checked"].as_u64().unwrap() > 0, "{clean}");
+    let has = |r: &J, code: &str| r["list"].as_array().unwrap().iter().any(|f| f["code"] == code);
+    assert!(!has(&clean, "room_tag"), "{clean}");
+    let level = ed.model.level_list().unwrap()[0].0;
+    let tag = ed.model.tags(level).unwrap().into_iter().find(|t| t.cat == ddc_model::TagCat::Room).expect("a room tag").id;
+    ed.model.delete_tag(tag).unwrap();
+    ed.reload().unwrap();
+    let (r, err, _) = one(&mut ed, "check_drawings", json!({}));
+    assert!(!err, "{r}");
+    let f = r["list"].as_array().unwrap().iter().find(|f| f["code"] == "room_tag").unwrap_or_else(|| panic!("{r}")).clone();
+    assert_eq!(f["fix"], "annotate_plans", "{f}");
+    let (_, err, mut s) = one(&mut ed, "annotate_plans", json!({"title": "Tags"}));
+    assert!(!err);
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    let (r, _, _) = one(&mut ed, "check_drawings", json!({}));
+    assert!(!has(&r, "room_tag"), "{r}");
+    // one sheet by its number; an unknown one is refused
+    let (r, err, _) = one(&mut ed, "check_drawings", json!({"sheet": number}));
+    assert!(!err && r["sheets"] == 1, "{r}");
+    let (_, err, _) = one(&mut ed, "check_drawings", json!({"sheet": "Z-999"}));
+    assert!(err);
+}
+
+/// Every fix a finding names is a tool the assistant has.
+#[test]
+fn the_fixes_of_the_findings_are_tools() {
+    for (code, fix) in io::FINDINGS {
+        assert!(ddc_ai::catalog::find(fix).is_some(), "{code}: {fix}");
+    }
+}

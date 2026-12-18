@@ -11,6 +11,8 @@ use ddc_model::{
     ViewRef, ViewportDef,
 };
 
+use super::dset_blocks::{OPENING_TYPES, TOTAL};
+use super::dset_content::Content;
 use super::output::{builtin_table, section_marks, stamp_from_project};
 use super::stamp_tpl::{is_profile, sheet_template, CellSource, OwnStamp, StampTemplate, STAMP_TEMPLATE_FIELD};
 use super::table::{draw_split, Layout, Room, Table};
@@ -46,6 +48,8 @@ pub struct Ctx<'a> {
 pub struct SheetRefs {
     pub defs: Vec<(i64, SectionSpec)>,
     pub placements: Vec<ViewPlacement>,
+    /// Parts of plans and sections drawn larger on another sheet of the set.
+    pub callouts: Vec<super::Callout>,
 }
 
 impl SheetRefs {
@@ -53,6 +57,7 @@ impl SheetRefs {
         Ok(SheetRefs {
             defs: m.view_defs().map_err(me)?,
             placements: m.view_placements().map_err(me)?,
+            callouts: super::dset_callout::callouts(m)?,
         })
     }
 }
@@ -871,14 +876,16 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             warnings.push((ctx.text)("sheets.stamp_tpl.missing").replace("{name}", n.trim()));
         }
     }
+    let content = Content::of(&s);
     for (_, v) in &vps {
         let mut d = view_drawing(m, v)?;
-        d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
+        // what a set sheet shows of the view; room numbers are read before, off the model's plan
+        let rooms = content.as_ref().is_none_or(Content::shows_rooms);
         let typical = match v.view {
             ViewRef::Plan { level, .. } => typical_of(&s, level),
             ViewRef::View(_) => None,
         };
-        let note = match typical {
+        let note = match typical.filter(|_| rooms) {
             Some(t) => match typical_room_numbers(m, v, &t, &levels, &mut d, ctx)? {
                 Ok(n) => n,
                 Err(w) => {
@@ -889,6 +896,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             None => None,
         };
         super::dset_area::localize_finish(&mut d, ctx.text);
+        if let Some(c) = &content {
+            super::dset_content::show(m, c, &v.view, &mut d, ctx.text)?;
+        }
+        d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);
         notes.push(note);
     }
@@ -938,11 +949,9 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let refs = match ctx.refs {
         Some(r) => r,
         None => {
-            let plans = vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. }));
-            own = if plans {
-                SheetRefs::load(m)?
-            } else {
-                SheetRefs::default()
+            own = match vps.is_empty() {
+                true => SheetRefs::default(),
+                false => SheetRefs::load(m)?,
             };
             &own
         }
@@ -955,16 +964,25 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let area = DrawArea::of(&s.standard, dr.width, dr.height).own(tpl.as_ref());
     for (k, ((vid, v), d)) in vps.iter().zip(&views).enumerate() {
         // marks go before cropping: whatever does not fit the viewport is clipped together with the view
-        section_marks(
-            &mut dr,
-            k,
-            v,
-            &s.standard,
-            pens.as_ref(),
-            &refs.defs,
-            &refs.placements,
-            rects[k],
-        )?;
+        if content.as_ref().is_none_or(Content::marks_views) {
+            section_marks(
+                &mut dr,
+                k,
+                v,
+                &s.standard,
+                pens.as_ref(),
+                &refs.defs,
+                &refs.placements,
+                rects[k],
+            )?;
+        }
+        if content.as_ref().is_none_or(|c| *c == Content::Floor) {
+            let on = match v.view {
+                ViewRef::Plan { level, .. } => typical_of(&s, level).unwrap_or_else(|| vec![level]),
+                ViewRef::View(_) => vec![],
+            };
+            super::dset_callout::draw(&mut dr, k, id, v, &on, &refs.callouts, rects[k]);
+        }
         if v.crop.is_some() {
             dr.clip(k, rects[k]);
         }
@@ -1074,9 +1092,35 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     for (pid, p) in m.schedule_places(id).map_err(me)? {
         // «doors@0-24»: rows 0..24 of the doors schedule, a part split across sheets
         let (key, rows) = super::dset::page_key(&p.schedule);
+        if key == OPENING_TYPES {
+            let mut pen = Pen {
+                out: &mut dr.marks,
+                vp: None,
+            };
+            let at = [p.pos.0, p.pos.1];
+            let (rect, hidden) = super::dset_blocks::draw_opening_types(m, &mut pen, at, rows, &room, ctx)?;
+            if hidden > 0 {
+                warnings.push(fill(ctx, "warn_hidden", &(ctx.text)("dset.sheet.openings"), hidden));
+            }
+            placed.push(Placed {
+                kind: PlacedKind::Schedule(pid),
+                rect,
+                model_c: [0.0, 0.0],
+                scale: 1.0,
+            });
+            continue;
+        }
+        let (key, total) = match key.strip_suffix(TOTAL) {
+            Some(k) => (k, true),
+            None => (key, false),
+        };
         let t = match builtin_table(m, key, &s, &vps, ctx)? {
             Some(t) => Some(t),
             None => (ctx.schedules)(key),
+        };
+        let t = match t {
+            Some(t) if total => Some(super::dset_blocks::with_total(m, key, t, ctx)?),
+            t => t,
         }
         .map(|t| super::dset::page_table(t, rows, ctx.text))
         .unwrap_or_else(|| Table {
