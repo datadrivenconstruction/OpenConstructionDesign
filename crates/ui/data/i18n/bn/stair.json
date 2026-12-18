@@ -15,6 +15,7 @@
  "railing.host_floor": "মেঝে #{id}-এর উপর",
  "railing.follows_host": "আশ্রয় উপাদান অনুসরণ করে: পথ বদলাতে সেটি সম্পাদনা করুন",
  "railing.select_host": "আশ্রয় উপাদান নির্বাচন",
+ "railing.edge_gone": "প্রান্ত আর না থাকায় রেলিং নিজের জায়গায় রয়ে গেছে: {n}",
  "railing.length": "দৈর্ঘ্য",
  "stair.deleted_with": "{n}টি সংযুক্ত রেলিংসহ"
 }

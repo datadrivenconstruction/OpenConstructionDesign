@@ -15,6 +15,7 @@
  "railing.host_floor": "Associado à laje n.º {id}",
  "railing.follows_host": "Segue o anfitrião: edite o anfitrião para alterar o percurso",
  "railing.select_host": "Escolher anfitrião",
+ "railing.edge_gone": "Guardas que ficam no lugar porque o seu bordo já não existe: {n}",
  "railing.length": "Comprimento",
  "stair.deleted_with": "com {n} guarda-corpos associados"
 }

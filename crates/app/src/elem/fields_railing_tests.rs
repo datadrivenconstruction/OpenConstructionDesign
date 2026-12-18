@@ -189,3 +189,26 @@ fn a_railing_names_its_floor_or_ramp_as_host_and_goes_with_it() {
     let deps = crate::editor::delete_deps::collect(ed.model.sql(), &items, ed.level);
     assert!(deps.counts.contains(&("railing", 1)), "the delete question counts it: {deps:?}");
 }
+
+#[test]
+fn the_status_line_names_railings_whose_edge_an_edit_removed() {
+    let (mut ed, slab, whole) = floor(&FLOOR, None);
+    let host = ed.model.railing_edge("slab", slab, 0, Some([(1.0, 0.0), (5.0, 0.0)])).unwrap();
+    let part = ed.model.add_railing(&RailingSpec::new(ed.level, host)).unwrap();
+    ed.reload().unwrap();
+    let far = [(8.0, 0.0), (12.0, -4.0), (12.0, 4.0)];
+    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut Model| m.set_slab_boundary(slab, &far, &[])))).unwrap();
+    let want = crate::tr("railing.edge_gone", &[("n", "1")]);
+    assert_eq!(ed.status.as_deref(), Some(want.as_str()));
+    assert_eq!(ed.status_severity(), Some(crate::status::Severity::Warning));
+    assert_eq!(ed.model.railings_on("slab", slab).unwrap(), [whole], "{part} stands on its own");
+    // a caller that then says what it did keeps the note, once
+    ed.status = Some("done".into());
+    ed.settle_status();
+    assert_eq!(ed.status, Some(format!("done \u{b7} {want}")));
+    ed.status = Some("next".into());
+    ed.settle_status();
+    assert_eq!(ed.status.as_deref(), Some("next"));
+    ed.undo();
+    assert_eq!(ed.model.railings_on("slab", slab).unwrap(), [whole, part]);
+}

@@ -35,6 +35,25 @@ impl Severity {
     }
 }
 
+/// Railings set free, told by the next settle and, when the caller then replaces the status,
+/// once more by the one after it.
+#[derive(Default)]
+pub(crate) struct Kept {
+    n: usize,
+    told: bool,
+}
+
+impl Kept {
+    pub(crate) fn new(n: usize) -> Kept {
+        Kept { n, told: false }
+    }
+}
+
+/// Railings whose edge is gone, as a sentence; None when there are none.
+pub fn loose_text(n: usize) -> Option<String> {
+    (n > 0).then(|| crate::tr("railing.edge_gone", &[("n", &n.to_string())]))
+}
+
 impl Editor {
     /// Sets the status line with an explicit severity. Saying the same text again still toasts.
     pub fn say(&mut self, sev: Severity, msg: impl Into<String>) {
@@ -54,6 +73,21 @@ impl Editor {
     /// back, never lost and never below Warning. Also puts back, once, the note the previous
     /// settle wrote when the caller replaced the status after it.
     pub fn settle_status(&mut self) {
+        self.settle_rooms();
+        let Some(text) = loose_text(self.loose_rails.n) else { return };
+        self.loose_rails = Kept { n: if self.loose_rails.told { 0 } else { self.loose_rails.n }, told: true };
+        let cur = self.status_severity().unwrap_or(Severity::Info);
+        let sev = if cur.rank() > Severity::Warning.rank() { cur } else { Severity::Warning };
+        let m = match self.status.take() {
+            Some(s) if s.contains(&text) => s,
+            Some(s) if !s.is_empty() => format!("{s} \u{b7} {text}"),
+            _ => text,
+        };
+        self.status_sev = Some((sev, m.clone()));
+        self.status = Some(m);
+    }
+
+    fn settle_rooms(&mut self) {
         // a note put back from `written` is not remembered again: the chrome settles every frame
         let (rooms, fresh) = match self.room_watch.take_pending() {
             Some(r) => (r, true),

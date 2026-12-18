@@ -15,6 +15,7 @@
  "railing.host_floor": "{id} numaralı döşemeye bağlı",
  "railing.follows_host": "Taşıyıcısını izler: yolu değiştirmek için taşıyıcıyı düzenleyin",
  "railing.select_host": "Taşıyıcıyı seç",
+ "railing.edge_gone": "Kenarları artık olmadığı için yerinde bırakılan korkuluklar: {n}",
  "railing.length": "Uzunluk",
  "stair.deleted_with": "{n} bağlı korkuluk ile birlikte"
 }

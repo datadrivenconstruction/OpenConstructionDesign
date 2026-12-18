@@ -15,6 +15,7 @@
  "railing.host_floor": "Vezano na pod #{id}",
  "railing.follows_host": "Prati svoj nosivi element: uredite ga za promjenu putanje",
  "railing.select_host": "Odaberi nosivi element",
+ "railing.edge_gone": "Ograde ostavljene na mjestu jer njihova ruba više nema: {n}",
  "railing.length": "Duljina",
  "stair.deleted_with": "s {n} vezanih ograda"
 }

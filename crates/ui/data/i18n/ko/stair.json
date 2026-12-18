@@ -15,6 +15,7 @@
  "railing.host_floor": "바닥 #{id}에 호스트됨",
  "railing.follows_host": "호스트를 따릅니다. 경로를 바꾸려면 호스트를 편집하세요",
  "railing.select_host": "호스트 선택",
+ "railing.edge_gone": "가장자리가 없어져 제자리에 남겨 둔 난간: {n}",
  "railing.length": "길이",
  "stair.deleted_with": "호스트된 난간 {n}개와 함께"
 }

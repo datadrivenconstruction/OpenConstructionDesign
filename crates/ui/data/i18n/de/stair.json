@@ -15,6 +15,7 @@
  "railing.host_floor": "Auf Decke #{id}",
  "railing.follows_host": "Folgt dem Bauteil: zum Ändern des Verlaufs das Bauteil bearbeiten",
  "railing.select_host": "Bauteil wählen",
+ "railing.edge_gone": "Geländer bleiben stehen, ihre Kante gibt es nicht mehr: {n}",
  "railing.length": "Länge",
  "stair.deleted_with": "mit {n} aufgesetzten Geländern"
 }

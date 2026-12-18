@@ -15,6 +15,7 @@
  "railing.host_floor": "مستضاف على البلاطة رقم #{id}",
  "railing.follows_host": "يتبع مضيفه: عدّل المضيف لتغيير المسار",
  "railing.select_host": "اختيار المضيف",
+ "railing.edge_gone": "درابزينات بقيت في مكانها لأن حافتها لم تعد موجودة: {n}",
  "railing.length": "الطول",
  "stair.deleted_with": "مع {n} درابزينات مستضافة"
 }
