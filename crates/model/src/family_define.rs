@@ -29,10 +29,15 @@
 //! corners of a sweep path; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
 //! about a pipe axis. `"symbols": [{"name": "Swing", "arc": [cx, cy, r, a0, a1],
 //! "visible": "Leaves == 2"}]` draws plan lines.
+//! Nesting: `"families": [<family JSON>]` are nested definitions (same grammar, recursive);
+//! `"nests": [{"name": "LegA", "family": "Leg", "type": "Round", "at": [x, y, z], "rot": a,
+//! "set": {"H": "Height - Top"}}]` places one, or `"of": "LegKind"` takes the type a parameter
+//! `{"name": "LegKind", "type": "familytype", "default": "Leg:Round"}` holds; a text set value
+//! is quoted inside the string (`"\"Oak\""`).
 
 use ddc_geom::component::define::{
-    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, Lit, ParamDef, ProfileDef, RefAt,
-    RefDef, Rejection, SweepRow, SymDef, TypeDef,
+    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, Lit, NestDef, NestOf, ParamDef,
+    ProfileDef, RefAt, RefDef, Rejection, SweepRow, SymDef, TypeDef,
 };
 use ddc_geom::component::{Axis, Category, Family, Hosting, Kind};
 use rusqlite::OptionalExtension;
@@ -465,6 +470,46 @@ fn connector(v: &J, path: &str) -> Result<ConnDef, Rejection> {
     })
 }
 
+/// `{"name", "family" [+ "type"] | "of", "at": [x, y, z], "rot"?, "set"?: {"K": expr}}`.
+fn nest(v: &J, path: &str) -> Result<NestDef, Rejection> {
+    let o = obj(v, path)?;
+    let p = |k: &str| format!("{path}/{k}");
+    let of = match (o.get("family"), o.get("of")) {
+        (Some(_), None) => NestOf::Family {
+            family: text(o.get("family"), &p("family"))?,
+            ty: opt_text(o.get("type"), &p("type"))?,
+        },
+        (None, Some(_)) if o.get("type").map_or(true, |t| t.is_null()) => NestOf::Param(text(o.get("of"), &p("of"))?),
+        (None, Some(_)) => return Err(rej(&p("type"), "a nest takes its type from of, give no type")),
+        _ => return Err(rej(path, "a nest needs exactly one of family (with an optional type) or of (a familytype parameter)")),
+    };
+    let set = match o.get("set") {
+        None | Some(J::Null) => vec![],
+        Some(s) => obj(s, &p("set"))?
+            .iter()
+            .map(|(k, x)| Ok((k.clone(), expr(Some(x), &format!("{}/{k}", p("set")))?)))
+            .collect::<Result<Vec<(String, String)>, Rejection>>()?,
+    };
+    Ok(NestDef {
+        name: text(o.get("name"), &p("name"))?,
+        of,
+        at: exprs::<3>(o.get("at"), &p("at"))?,
+        rot: match o.get("rot") {
+            None | Some(J::Null) => None,
+            r => Some(expr(r, &p("rot"))?),
+        },
+        set,
+    })
+}
+
+/// A nested definition: the same grammar, its refusal paths moved under `path`.
+fn nested_family(v: &J, path: &str) -> Result<FamilyDef, Rejection> {
+    def_of(v).map_err(|mut r| {
+        r.path = format!("{path}{}", r.path);
+        r
+    })
+}
+
 fn list<T>(o: &Map<String, J>, k: &str, f: fn(&J, &str) -> Result<T, Rejection>) -> Result<Vec<T>, Rejection> {
     arr(o.get(k), &format!("/{k}"))?
         .iter()
@@ -476,7 +521,11 @@ fn list<T>(o: &Map<String, J>, k: &str, f: fn(&J, &str) -> Result<T, Rejection>)
 /// Reads the structured JSON of `FamilyOp::Define`; paths in refusals point into it.
 pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
     let v: J = serde_json::from_str(src).map_err(|e| rej("", format!("JSON: {e}")))?;
-    let o = obj(&v, "")?;
+    def_of(&v)
+}
+
+fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
+    let o = obj(v, "")?;
     let category = match o.get("category") {
         None => Category::Generic,
         c => {
@@ -511,6 +560,8 @@ pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
         connectors: list(o, "connectors", connector)?,
         ifc: opt_text(o.get("ifc"), "/ifc")?,
         symbols: list(o, "symbols", symbol)?,
+        families: list(o, "families", nested_family)?,
+        nests: list(o, "nests", nest)?,
     })
 }
 
@@ -653,3 +704,7 @@ mod tests {
         assert_eq!(r.path, "/forms/0/detail");
     }
 }
+
+#[cfg(test)]
+#[path = "family_define_nest_tests.rs"]
+mod nest_tests;

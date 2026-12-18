@@ -11,6 +11,9 @@
 //!  "sizes": {"params": ["DN", "L"], "rows": {"DN50": [50, 300], "DN80": [80, 400]}},
 //!  "parts": [{"use": "pipe_stub", "name": "Run", "axis": "x", "od": "DN * 1.2", "length": "L"}]}
 //! ```
+//! Nested definitions in `"families"` are repaired the same way, before their parent; one without
+//! a `"unit"` of its own reads bare numbers in the parent's unit. Problems inside one point to
+//! `/families/<i>/...`.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -83,7 +86,8 @@ pub const MAX_LISTED: usize = 30;
 /// Rounds of the check: each one finds one problem and sets its item aside.
 pub const MAX_ROUNDS: usize = 40;
 
-const LIST_KEYS: [&str; 8] = ["params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols"];
+const LIST_KEYS: [&str; 10] =
+    ["params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols", "nests", "families"];
 
 fn problem(p: &mut Prepared, path: impl Into<String>, code: &str, msg: impl Into<String>, fix: Option<String>) {
     let x = Problem { path: path.into(), code: code.into(), msg: msg.into(), fix };
@@ -717,12 +721,28 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         }
     }
     let mut out = vec![];
-    let slots: [(&str, &[&str], &[&str]); 5] = [
+    // kind of each nested parameter, by nested family name: a nest's set value takes its unit
+    let nested_kinds: Vec<(String, String, Kind)> = o
+        .get("families")
+        .and_then(|f| f.as_array())
+        .into_iter()
+        .flatten()
+        .flat_map(|f| {
+            let fam = f["name"].as_str().unwrap_or_default().to_string();
+            let params = f["params"].as_array().cloned().unwrap_or_default();
+            params.into_iter().filter_map(move |q| {
+                let k = q["type"].as_str().and_then(Kind::parse)?;
+                Some((fam.clone(), q["name"].as_str()?.to_string(), k))
+            })
+        })
+        .collect();
+    let slots: [(&str, &[&str], &[&str]); 6] = [
         ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend"], &["angle"]),
         ("symbols", &["line", "circle", "rect", "poly", "loop"], &[]),
         ("refs", &["at", "free"], &[]),
         ("constraints", &["dim"], &["angle"]),
         ("connectors", &["at", "size", "height"], &[]),
+        ("nests", &["at"], &["rot"]),
     ];
     for (list, lens, angles) in slots {
         let Some(items) = list_mut(o, list) else { continue };
@@ -745,6 +765,20 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                 };
                 walk(v, u, format!("/{list}/{i}/{k}"), &mut out);
             }
+        }
+    }
+    for (i, it) in list_mut(o, "nests").into_iter().flatten().enumerate() {
+        let fam = it["family"].as_str().map(str::to_string);
+        let Some(set) = it.get_mut("set").and_then(|s| s.as_object_mut()) else { continue };
+        for (k, v) in set.iter_mut() {
+            // `of` nests: the parameter as any nested family declares it
+            let kind = nested_kinds.iter().find(|x| &x.1 == k && fam.as_ref().map_or(true, |f| *f == x.0)).map(|x| x.2);
+            let u = match kind.and_then(dim_of) {
+                Some('l') => unit,
+                Some('a') => unit.map(|_| "deg"),
+                _ => continue,
+            };
+            walk(v, u, format!("/nests/{i}/set/{k}"), &mut out);
         }
     }
     match unit {
@@ -819,8 +853,8 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
         }
     }
     let mut fixed = vec![];
-    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side"];
-    for list in ["params", "refs", "constraints", "forms", "connectors", "symbols"] {
+    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family"];
+    for list in ["params", "refs", "constraints", "forms", "connectors", "symbols", "nests"] {
         let Some(items) = list_mut(o, list) else { continue };
         for it in items.iter_mut() {
             if list == "params" {
@@ -933,8 +967,10 @@ fn check(p: &mut Prepared, org: &Origins) {
         }
     }
     let (mut flipped, mut schema_only, mut last) = (vec![], false, String::new());
+    // nested families set aside: a nest that then misses one is not a problem of its own
+    let mut gone: Vec<String> = vec![];
     for _ in 0..MAX_ROUNDS {
-        let (r, geo) = match family_def_from_json(&scratch.to_string()) {
+        let (mut r, geo) = match family_def_from_json(&scratch.to_string()) {
             Ok(_) if schema_only => break,
             Ok(d) => match define::define(&d) {
                 Ok(_) => break,
@@ -942,6 +978,11 @@ fn check(p: &mut Prepared, org: &Origins) {
             },
             Err(r) => (r, false),
         };
+        // a test of a nested family is not one of the parent's tests
+        if let (true, Some(t)) = (r.path.starts_with("/families/"), r.test) {
+            r.msg = format!("test {t}: {}", r.msg);
+            r.test = None;
+        }
         let at = split(&r.path);
         if let (true, Some(("connectors", i, _))) = (geo && r.code == "connector" && r.msg.contains("points into"), at) {
             let o = idx["connectors"].get(i).copied();
@@ -951,6 +992,11 @@ fn check(p: &mut Prepared, org: &Origins) {
                 let name = p.def["connectors"][o]["name"].as_str().unwrap_or("?").to_string();
                 p.repairs.push(format!("connector {name} turned to point out of the body"));
                 flipped.push(o);
+                continue;
+            }
+        }
+        if let Some(("nests", i, _)) = at.filter(|_| gone.iter().any(|g| r.msg.contains(g.as_str()))) {
+            if remove(&mut scratch, &mut idx, "nests", i) {
                 continue;
             }
         }
@@ -985,7 +1031,10 @@ fn check(p: &mut Prepared, org: &Origins) {
             break;
         }
         last = key;
-        problem(p, path, r.code, msg, fix_for(&r, &known));
+        // the parent's names are no fix for a name inside a nested family
+        let nested_name = r.path.starts_with("/families/") && r.msg.contains("unknown");
+        let fix = if nested_name { None } else { fix_for(&r, &known) };
+        problem(p, path, r.code, msg, fix);
         // set the failing item aside and look for the next problem: a test, else the form,
         // constraint or connector that broke, else the type whose values broke
         if let Some(t) = r.test {
@@ -993,7 +1042,12 @@ fn check(p: &mut Prepared, org: &Origins) {
                 continue;
             }
         }
-        if let Some((k @ ("forms" | "constraints" | "connectors" | "types" | "tests" | "symbols"), i, _)) = at {
+        if let Some((k @ ("forms" | "constraints" | "connectors" | "types" | "tests" | "symbols" | "nests" | "families"), i, _)) = at {
+            if k == "families" {
+                if let Some(n) = scratch["families"][i]["name"].as_str() {
+                    gone.push(n.to_string());
+                }
+            }
             if remove(&mut scratch, &mut idx, k, i) {
                 continue;
             }
@@ -1029,9 +1083,40 @@ fn check(p: &mut Prepared, org: &Origins) {
     }
 }
 
-/// Item a path belongs to: `/forms/3/z/0` -> `/forms/3`.
+/// Item a path belongs to: `/forms/3/z/0` -> `/forms/3`, `/families/0/forms/3/z` -> `/families/0/forms/3`.
 fn head(p: &str) -> String {
-    p.split('/').take(3).collect::<Vec<_>>().join("/")
+    let s: Vec<&str> = p.split('/').collect();
+    let mut n = 1;
+    while s.get(n) == Some(&"families") && s.len() > n + 2 {
+        n += 2;
+    }
+    s.iter().take(n + 2).copied().collect::<Vec<_>>().join("/")
+}
+
+/// Repairs one definition in place, its nested `families` first; a nested one without its own
+/// `unit` takes `inherited` (the parent's).
+fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> Origins {
+    let unit = if o.contains_key("unit") { family_unit(o, p) } else { inherited.map(str::to_string) };
+    let unit = unit.as_deref();
+    for (i, f) in list_mut(o, "families").into_iter().flatten().enumerate() {
+        let Some(m) = f.as_object_mut() else { continue };
+        let mut q = Prepared::default();
+        repair(m, unit, &mut q);
+        let name = m.get("name").and_then(|n| n.as_str()).unwrap_or("?").to_string();
+        for x in q.problems {
+            problem(p, format!("/families/{i}{}", x.path), &x.code, x.msg, x.fix);
+        }
+        p.repairs.extend(q.repairs.into_iter().map(|r| format!("nested {name}: {r}")));
+    }
+    repair_header(o, p);
+    repair_params(o, unit, p);
+    sizes_to_types(o, p);
+    let org = expand_parts(o, unit, p);
+    repair_values(o, p);
+    fill_defaults(o, p);
+    bare_numbers(o, unit, p);
+    fix_case(o, p);
+    org
 }
 
 /// Prepares a definition: expands, repairs and checks it; `def` is what to store when `ok`.
@@ -1046,16 +1131,7 @@ pub fn prepare(src: &J) -> Prepared {
     if o.get("name").and_then(|n| n.as_str()).map_or(true, |n| n.trim().is_empty()) {
         problem(&mut p, "/name", "schema", "family needs a name", None);
     }
-    let unit = family_unit(&mut o, &mut p);
-    let unit = unit.as_deref();
-    repair_header(&mut o, &mut p);
-    repair_params(&mut o, unit, &mut p);
-    sizes_to_types(&mut o, &mut p);
-    let org = expand_parts(&mut o, unit, &mut p);
-    repair_values(&mut o, &mut p);
-    fill_defaults(&mut o, &mut p);
-    bare_numbers(&mut o, unit, &mut p);
-    fix_case(&mut o, &mut p);
+    let org = repair(&mut o, None, &mut p);
     p.def = J::Object(o);
     // a number read in the wrong unit breaks geometry too: its item is named once, for the unit
     let unit_items: Vec<String> = p.problems.iter().filter(|x| x.code == "unit").map(|x| head(&x.path)).collect();
