@@ -149,6 +149,10 @@ impl Buckets {
         self.count -= 1;
         self.lists[self.at].pop()
     }
+    fn clear(&mut self) {
+        self.lists.iter_mut().for_each(Vec::clear);
+        self.count = 0;
+    }
     /// No entry costs less.
     fn least(&self) -> f64 {
         if self.count == 0 { f64::INFINITY } else { self.at as f64 * WIDTH }
@@ -170,6 +174,14 @@ struct Field {
 impl Field {
     fn new(nodes: usize) -> Self {
         Field { cost: vec![0.0; nodes * 6], goal: vec![0; nodes], open: Buckets::default() }
+    }
+    /// Forgets everything, for a lattice of so many nodes.
+    fn clear(&mut self, nodes: usize) {
+        self.cost.clear();
+        self.cost.resize(nodes * 6, 0.0);
+        self.goal.clear();
+        self.goal.resize(nodes, 0);
+        self.open.clear();
     }
     fn front(&self) -> f64 {
         self.open.least()
@@ -300,6 +312,10 @@ pub(super) struct Search<'a> {
     pub tried: (usize, usize),
     /// Least cost to the tree for the smallest size, whatever the tree itself is in the way of.
     field: Field,
+    /// Room for the next copy of a table.
+    spare: Vec<f64>,
+    /// The memory of the field of a lost path, for the next one.
+    used: Field,
     /// Number of the path searched for: what is kept of older ones is void.
     turn: u32,
     joins: Vec<Join>,
@@ -382,6 +398,8 @@ impl<'a> Search<'a> {
             lane: rules.lane(),
             tried: (0, 0),
             field: Field::new(n),
+            spare: vec![],
+            used: Field::default(),
             turn: 0,
             joins: vec![Join::default(); n],
             join_nodes: vec![],
@@ -547,36 +565,67 @@ impl<'a> Search<'a> {
             .map(|c| was_at(c % nx, c / nx).and_then(|o| self.columns[o]))
             .collect();
         self.columns = columns;
-        let mut cost: Vec<Vec<f64>> = self.tables.iter().map(|_| vec![0.0; n * 6]).collect();
-        let mut field = Field::new(n);
-        let mut marks = vec![0u8; n];
-        for m in 0..n {
-            let at = self.lat.ijk[m].map(|i| i as usize);
-            let (Some(i), Some(j), Some(k)) = (of[0][at[0]], of[1][at[1]], of[2][at[2]]) else { continue };
-            let was = old.index([i, j, k]) as usize;
-            field.goal[m] = self.field.goal[was];
-            marks[m] = self.marks[was];
-            for d in 0..6 {
-                let c = self.field.cost[was * 6 + d];
-                if c != 0.0 {
-                    field.cost[m * 6 + d] = c;
+        // places between two new lines lie beside each other as they did: copied as stretches
+        // (new number, old number, length)
+        let mut rows: Vec<(usize, usize, usize)> = vec![];
+        for (k, ok) in of[2].iter().enumerate() {
+            for (j, oj) in of[1].iter().enumerate() {
+                let (Some(ok), Some(oj)) = (ok, oj) else { continue };
+                let mut i = 0;
+                while i < nx {
+                    let Some(oi) = of[0][i] else {
+                        i += 1;
+                        continue;
+                    };
+                    let from = i;
+                    while i < nx && of[0][i].is_some() {
+                        i += 1;
+                    }
+                    rows.push((self.lat.index([from, j, k]) as usize, old.index([oi, *oj, *ok]) as usize, i - from));
                 }
-                if (self.lat.dirs[m] >> d) & 1 == 0 {
-                    continue;
-                }
-                // an edge a new line splits is asked again
-                let next = if d % 2 == 0 { at[d / 2] + 1 } else { at[d / 2] - 1 };
-                if of[d / 2][next].is_some() {
-                    for (new, t) in cost.iter_mut().zip(&self.tables) {
-                        if t.cost[was * 6 + d] != 0.0 {
-                            new[m * 6 + d] = t.cost[was * 6 + d];
+            }
+        }
+        // the nodes on either side of each new line, with the direction towards it
+        let mut beside: Vec<(u32, u8)> = vec![];
+        for (a, line) in of.iter().enumerate() {
+            let last = line.len() - 1;
+            for c in (0..=last).filter(|c| line[*c].is_none()) {
+                for (at, d) in [(c.checked_sub(1), 2 * a as u8), (Some(c + 1).filter(|i| *i <= last), 2 * a as u8 + 1)] {
+                    let Some(at) = at else { continue };
+                    let (u, v) = ((a + 1) % 3, (a + 2) % 3);
+                    for p in 0..of[u].len() {
+                        for q in 0..of[v].len() {
+                            let mut n = [0; 3];
+                            (n[a], n[u], n[v]) = (at, p, q);
+                            beside.push((self.lat.index(n), d));
                         }
                     }
                 }
             }
         }
-        for (t, c) in self.tables.iter_mut().zip(cost) {
-            t.cost = c;
+        let mut spare = std::mem::take(&mut self.spare);
+        let mut moved_to = |v: &mut Vec<f64>, split: bool| {
+            spare.clear();
+            spare.resize(n * 6, 0.0);
+            for &(to, from, len) in &rows {
+                spare[to * 6..(to + len) * 6].copy_from_slice(&v[from * 6..(from + len) * 6]);
+            }
+            // an edge a new line splits is asked again
+            for &(m, d) in beside.iter().filter(|_| split) {
+                spare[m as usize * 6 + d as usize] = 0.0;
+            }
+            std::mem::swap(v, &mut spare);
+        };
+        for t in &mut self.tables {
+            moved_to(&mut t.cost, true);
+        }
+        let mut field = std::mem::take(&mut self.field);
+        moved_to(&mut field.cost, false);
+        self.spare = spare;
+        let (was_goal, mut marks) = (std::mem::replace(&mut field.goal, vec![0; n]), vec![0u8; n]);
+        for &(to, from, len) in &rows {
+            field.goal[to..to + len].copy_from_slice(&was_goal[from..from + len]);
+            marks[to..to + len].copy_from_slice(&self.marks[from..from + len]);
         }
         self.marks = marks;
         let lat = &self.lat;
@@ -584,7 +633,7 @@ impl<'a> Search<'a> {
             let at = old.ijk[e as usize / 6];
             lat.index([0, 1, 2].map(|k| to[k][at[k] as usize] as usize)) * 6 + e % 6
         };
-        for (c, e) in std::mem::take(&mut self.field.open).lists.into_iter().flatten() {
+        for (c, e) in std::mem::take(&mut field.open).lists.into_iter().flatten() {
             field.open.push(c, moved(e));
         }
         self.joins.resize(n, Join::default());
@@ -604,12 +653,10 @@ impl<'a> Search<'a> {
             }
         }
         // ways over the new lines may be cheaper: ask from the places beside them
-        let new = |k: usize, i: usize| i < of[k].len() && of[k][i].is_none();
-        for m in 0..n as u32 {
-            let at = self.lat.ijk[m as usize].map(|i| i as usize);
-            if !(0..3).any(|k| new(k, at[k] + 1) || (at[k] > 0 && new(k, at[k] - 1))) {
-                continue;
-            }
+        let mut beside: Vec<u32> = beside.into_iter().map(|b| b.0).collect();
+        beside.sort_unstable();
+        beside.dedup();
+        for m in beside {
             let goal = std::mem::take(&mut field.goal[m as usize]);
             self.goal_at(&mut field, false, m, goal);
             for nd in 0..6u8 {
@@ -1139,6 +1186,7 @@ impl<'a> Search<'a> {
                 let Some(f) = self.own_field((n0, d0), c0, goal) else { break };
                 front = f.front();
                 if f.rest(n0, d0, front, r.bend_cost).is_infinite() {
+                    own = Some(f);
                     self.why = Why::CutOff;
                     break;
                 }
@@ -1201,6 +1249,9 @@ impl<'a> Search<'a> {
             }
         }
         self.tried.0 += expanded;
+        if let Some(f) = own {
+            self.used = f;
+        }
         way
     }
 
@@ -1218,7 +1269,8 @@ impl<'a> Search<'a> {
                 }
             }
         }
-        let mut f = Field::new(self.lat.nodes());
+        let mut f = std::mem::take(&mut self.used);
+        f.clear(self.lat.nodes());
         match goal {
             Some((n, arrive)) => self.goal_at(&mut f, true, n, into_port(arrive)),
             None => {

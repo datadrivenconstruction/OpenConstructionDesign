@@ -774,7 +774,7 @@ fn heads_a_common_main_cannot_reach_get_their_own() {
     let sizing = Sizing { lane: &by_heads, source: 0.1 };
     let mut laid = RoutedIndex::default();
     let t = route_tree_sized(&ix, &rules, &source, &to, &mut laid, Some(&sizing));
-    assert!(t.failed.is_empty(), "{:?} {:?}", t.failed, t.why);
+    assert!(t.failed.is_empty(), "{:?}", t.failed);
     assert!(t.branches.iter().filter(|b| b.parent.is_none()).count() > 1);
     let s = Storey { name: "two passages", ix, rules, source, to, looked: 0 };
     check_tree(&s, &t, &laid);
