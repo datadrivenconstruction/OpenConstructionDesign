@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3Dде көрсөтүүгө эч нерсе жок",
  "v3d.view_name": "3D көрүнүш",
  "cmd.view.orbit_center": "Модель борбору айланасында айлануу",
- "cmd.view.orbit_auto": "Модельди автоматтык айландыруу"
+ "cmd.view.orbit_auto": "Модельди автоматтык айландыруу",
+ "v3d.render.title": "Рендер жөндөөлөрү",
+ "v3d.render.sky": "Асман",
+ "v3d.render.sky.studio": "Студия (асмансыз)",
+ "v3d.render.sky.morning": "Эртең менен",
+ "v3d.render.sky.noon": "Түш",
+ "v3d.render.sky.evening": "Кечкурун",
+ "v3d.render.sky.overcast": "Булуттуу",
+ "v3d.render.bloom": "Жылтырактардын айланасындагы жаркыроо",
+ "v3d.render.quality": "Сапат",
+ "v3d.render.fast": "Тез",
+ "v3d.render.high": "Жогорку"
 }

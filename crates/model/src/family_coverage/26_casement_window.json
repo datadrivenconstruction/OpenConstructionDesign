@@ -1,0 +1,46 @@
+{
+ "name": "Casement window with sill",
+ "category": "window",
+ "host": "wall",
+ "ifc": "IfcWindow WINDOW",
+ "params": [
+  {"name": "Width", "type": "length", "unit": "mm", "default": 1200, "min": 400, "max": 3000},
+  {"name": "Height", "type": "length", "unit": "mm", "default": 1400, "min": 400, "max": 2500},
+  {"name": "Sill", "type": "length", "unit": "mm", "default": 900},
+  {"name": "FrameW", "type": "length", "unit": "mm", "default": 60},
+  {"name": "FrameD", "type": "length", "unit": "mm", "default": 80},
+  {"name": "SillD", "type": "length", "unit": "mm", "default": 60},
+  {"name": "Sashes", "type": "int", "default": 2, "min": 1, "max": 2},
+  {"name": "Open", "type": "angle", "scope": "instance", "unit": "deg", "default": 0, "min": 0, "max": 90},
+  {"name": "SashW", "type": "length", "formula": "(Width - 2 * FrameW) / Sashes"},
+  {"name": "Xa", "type": "length", "formula": "-Width / 2 + FrameW"},
+  {"name": "Xb", "type": "length", "formula": "Width / 2 - FrameW"},
+  {"name": "Gap", "type": "length", "formula": "if(Sashes == 2, FrameW / 2, 0mm)"},
+  {"name": "Top", "type": "length", "formula": "Height"}
+ ],
+ "forms": [
+  {"name": "Opening", "void": true, "extrude": {"rect": ["-Width / 2", "-500mm", "Width / 2", "500mm"]}, "z": ["0", "Top"]},
+  {"name": "Coarse", "extrude": {"rect": ["-Width / 2", "-FrameD / 2", "Width / 2", "FrameD / 2"]}, "z": ["0", "Top"], "detail": "coarse", "material": "White PVC"},
+  {"name": "Frame", "extrude": {"frame": ["-Width / 2", "0", "Width / 2", "Top", "FrameW"]}, "dir": "y", "z": ["-FrameD / 2", "FrameD / 2"], "detail": ["medium", "fine"], "material": "White PVC"},
+  {"name": "Mullion", "extrude": {"rect": ["-FrameW / 2", "-FrameD / 2", "FrameW / 2", "FrameD / 2"]}, "z": ["FrameW", "Top - FrameW"], "visible": "Sashes == 2", "detail": ["medium", "fine"], "material": "White PVC"},
+  {"name": "SashA", "extrude": {"frame": ["Xa", "FrameW", "Xa + SashW - Gap", "Top - FrameW", "50mm"]}, "dir": "y", "z": ["-30mm", "30mm"], "turn": ["Open", "Xa", "30mm"], "detail": ["medium", "fine"], "material": "White PVC"},
+  {"name": "GlassA", "extrude": {"rect": ["Xa + 50mm", "FrameW + 50mm", "Xa + SashW - Gap - 50mm", "Top - FrameW - 50mm"]}, "dir": "y", "z": ["-4mm", "4mm"], "turn": ["Open", "Xa", "30mm"], "detail": ["medium", "fine"], "material": "Glass"},
+  {"name": "SashB", "extrude": {"frame": ["Xb - SashW + Gap", "FrameW", "Xb", "Top - FrameW", "50mm"]}, "dir": "y", "z": ["-30mm", "30mm"], "turn": ["-Open", "Xb", "30mm"], "visible": "Sashes == 2", "detail": ["medium", "fine"], "material": "White PVC"},
+  {"name": "GlassB", "extrude": {"rect": ["Xb - SashW + Gap + 50mm", "FrameW + 50mm", "Xb - 50mm", "Top - FrameW - 50mm"]}, "dir": "y", "z": ["-4mm", "4mm"], "turn": ["-Open", "Xb", "30mm"], "visible": "Sashes == 2", "detail": ["medium", "fine"], "material": "Glass"},
+  {"name": "OuterSill", "extrude": {"poly": [["FrameD / 2 - 20mm", "-30mm"], ["FrameD / 2 + SillD", "-40mm"], ["FrameD / 2 + SillD", "-25mm"], ["FrameD / 2 - 20mm", "0"]]}, "dir": "x", "z": ["-Width / 2 - 30mm", "Width / 2 + 30mm"], "material": "Aluminium"},
+  {"name": "Board", "extrude": {"rect": ["-Width / 2 - 20mm", "-FrameD / 2 - 200mm", "Width / 2 + 20mm", "-FrameD / 2"]}, "z": ["-20mm", "0"], "detail": "fine", "material": "White painted MDF"}
+ ],
+ "symbols": [
+  {"line": ["-Width / 2", "0", "Width / 2", "0"]},
+  {"line": ["-Width / 2", "FrameD / 2 + SillD", "Width / 2", "FrameD / 2 + SillD"]}
+ ],
+ "types": [
+  {"name": "600x1200 1 sash", "values": {"Width": 600, "Height": 1200, "Sashes": 1}},
+  {"name": "900x1400 1 sash", "values": {"Width": 900, "Height": 1400, "Sashes": 1}},
+  {"name": "1200x1400 2 sashes", "values": {"Width": 1200, "Height": 1400, "Sashes": 2}},
+  {"name": "1800x1500 2 sashes", "values": {"Width": 1800, "Height": 1500, "Sashes": 2}}
+ ],
+ "tests": [
+  {"Open": 45}
+ ]
+}

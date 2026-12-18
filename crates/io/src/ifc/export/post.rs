@@ -9,10 +9,11 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::io::BufRead;
 use web_time::{SystemTime, UNIX_EPOCH};
 
 use super::ifc2x3;
-use crate::ifc::reader::{refs_of, StepFile, Value};
+use crate::ifc::reader::{refs_of, Args, StepFile, Value};
 use crate::ifc::schema_graph;
 use crate::ifc::step::{compress_guid, hash128, header, header_by, list, r, real, text, TRAILER};
 
@@ -59,41 +60,33 @@ impl Emit {
         }
     }
 
-    /// `data` with the dropped entities removed and the extended property sets written with
-    /// their added properties (a set's property list is its last attribute).
-    pub fn patch<'a>(&self, data: &'a str) -> Cow<'a, str> {
+    /// One line of the DATA section as written: None for a dropped entity, an extended
+    /// property set with its added properties (a set's property list is its last attribute).
+    pub fn patch_line<'a>(&self, l: &'a str) -> Option<Cow<'a, str>> {
         if self.extend.is_empty() && self.dropped.is_empty() {
-            return Cow::Borrowed(data);
+            return Some(Cow::Borrowed(l));
         }
-        let mut out = String::with_capacity(data.len());
-        for l in data.split_inclusive('\n') {
-            let id = l
-                .strip_prefix('#')
-                .and_then(|r| r.split_once('='))
-                .and_then(|(n, _)| n.parse::<u32>().ok());
-            let Some(id) = id else {
-                out.push_str(l);
-                continue;
-            };
-            if self.dropped.contains(&id) {
-                continue;
-            }
-            match (self.extend.get(&id), l.trim_end().strip_suffix("));")) {
-                (Some(add), Some(head)) => {
-                    out.push_str(head);
-                    for (k, p) in add.iter().enumerate() {
-                        if k > 0 || !head.ends_with('(') {
-                            out.push(',');
-                        }
-                        out.push_str(&format!("#{p}"));
+        let Some(id) = line_id(l) else {
+            return Some(Cow::Borrowed(l));
+        };
+        if self.dropped.contains(&id) {
+            return None;
+        }
+        match (self.extend.get(&id), l.trim_end().strip_suffix("));")) {
+            (Some(add), Some(head)) => {
+                let mut out = String::with_capacity(l.len() + add.len() * 8);
+                out.push_str(head);
+                for (k, p) in add.iter().enumerate() {
+                    if k > 0 || !head.ends_with('(') {
+                        out.push(',');
                     }
-                    out.push_str("));
-");
+                    out.push_str(&format!("#{p}"));
                 }
-                _ => out.push_str(l),
+                out.push_str("));\n");
+                Some(Cow::Owned(out))
             }
+            _ => Some(Cow::Borrowed(l)),
         }
-        Cow::Owned(out)
     }
 
     pub fn add(&mut self, name: &str, args: &[String]) -> u32 {
@@ -270,14 +263,59 @@ pub(super) fn bare_type(class: &str, schema: IfcSchema, guid: &str, own: &str, n
 }
 
 /// One use of a property set by an element: the set, its relation, and whether the element
-/// owns it alone.
+/// owns it alone. `name` is an index in [`SetTable::names`].
 struct SetUse {
+    owner: u32,
+    name: u32,
     set: u32,
     rel: u32,
     exclusive: bool,
 }
 
-type SetTable = BTreeMap<(u32, String), Vec<SetUse>>;
+/// The property sets of a file by (owner, name), in set id order: one flat sorted list.
+struct SetTable {
+    names: HashMap<String, u32>,
+    uses: Vec<SetUse>,
+}
+
+impl SetTable {
+    /// The sets called `name` on `owner`; empty when it has none.
+    fn of(&self, owner: u32, name: &str) -> &[SetUse] {
+        let Some(&n) = self.names.get(name) else {
+            return &[];
+        };
+        let key = (owner, n);
+        let a = self.uses.partition_point(|u| (u.owner, u.name) < key);
+        let len = self.uses[a..].partition_point(|u| (u.owner, u.name) == key);
+        &self.uses[a..a + len]
+    }
+
+    /// The uses of each (owner, name).
+    fn groups(&self) -> impl Iterator<Item = &[SetUse]> {
+        self.uses.chunk_by(|a, b| (a.owner, a.name) == (b.owner, b.name))
+    }
+}
+
+/// Arguments of entity `id`, empty when there is none. A streamed file serves them from a
+/// bounded cache: the pass reads every relation and set of the file and must not keep them.
+fn row(f: &StepFile, id: u32) -> Args<'_> {
+    f.leaf(id).unwrap_or(Args::Borrowed(&[]))
+}
+
+/// String attribute `i` of entity `id`.
+fn str_of(f: &StepFile, id: u32, i: usize) -> Option<String> {
+    row(f, id).get(i).and_then(Value::as_str).map(str::to_string)
+}
+
+/// The classes [`Pass`] looks up by name; the rest of the file (geometry) is not listed.
+fn looked_up(class: &str) -> bool {
+    class.starts_with("IFCREL")
+        || class == "IFCSTYLEDITEM"
+        || TYPE_MAP.iter().any(|t| t.0 == class)
+        || NAME_TYPED.iter().any(|t| t.0 == class)
+        || COMMON.iter().any(|t| t.0 == class)
+        || CLASS_COLOURS.iter().any(|t| t.0 == class)
+}
 
 /// A property set of single values on `target`: `props` are (name, typed value), `own` the
 /// owner history attribute.
@@ -313,7 +351,7 @@ impl Pass<'_> {
     fn link(&self, class: &str, key_at: usize, val_at: usize) -> HashMap<u32, u32> {
         let mut m = HashMap::new();
         for &rel in self.all(class) {
-            let a = self.f.args(rel);
+            let a = row(self.f, rel);
             if let (Some(k), Some(v)) = (
                 a.get(key_at).and_then(Value::as_ref),
                 a.get(val_at).and_then(Value::as_ref),
@@ -342,13 +380,13 @@ impl Pass<'_> {
     fn layer_sets(&self) -> HashMap<u32, u32> {
         let mut set_of = HashMap::new();
         for &rel in self.all("IFCRELASSOCIATESMATERIAL") {
-            let a = self.f.args(rel);
+            let a = row(self.f, rel);
             let Some(mat) = a.get(5).and_then(Value::as_ref) else {
                 continue;
             };
             let set = match self.f.type_of(mat) {
                 Some("IFCMATERIALLAYERSETUSAGE") => {
-                    self.f.args(mat).first().and_then(Value::as_ref)
+                    row(self.f, mat).first().and_then(Value::as_ref)
                 }
                 Some("IFCMATERIALLAYERSET") => Some(mat),
                 _ => None,
@@ -375,12 +413,12 @@ impl Pass<'_> {
             if typed.contains(&el) {
                 continue;
             }
-            let a = f.args(el);
+            let a = row(f, el);
             let (key, name, set) = if let Some(&set) = set_of.get(&el) {
-                let n = f.str_at(set, 1).filter(|n| !n.is_empty());
+                let n = str_of(f, set, 1).filter(|n| !n.is_empty());
                 (
                     format!("ls{set}"),
-                    n.map_or_else(|| "Layered".into(), str::to_string),
+                    n.unwrap_or_else(|| "Layered".into()),
                     Some(set),
                 )
             } else if class == "IFCDOOR" || class == "IFCWINDOW" {
@@ -461,7 +499,7 @@ impl Pass<'_> {
         let set_of = self.layer_sets();
         let mut typed: HashSet<u32> = HashSet::new();
         for &rel in self.all("IFCRELDEFINESBYTYPE") {
-            typed.extend(refs_of(self.f.args(rel).get(4)));
+            typed.extend(refs_of(row(self.f, rel).get(4)));
         }
         let mut used: BTreeSet<String> = BTreeSet::new();
         let mut type_name: HashMap<u32, String> = HashMap::new();
@@ -491,7 +529,7 @@ impl Pass<'_> {
                     if typed.contains(&el) {
                         continue;
                     }
-                    let a = self.f.args(el);
+                    let a = row(self.f, el);
                     let Some(name) = a.get(2).and_then(Value::as_str).filter(|n| !n.is_empty())
                     else {
                         continue;
@@ -535,12 +573,12 @@ impl Pass<'_> {
         let f = self.f;
         let mut has_material: HashSet<u32> = HashSet::new();
         for &rel in self.all("IFCRELASSOCIATESMATERIAL") {
-            has_material.extend(refs_of(f.args(rel).get(4)));
+            has_material.extend(refs_of(row(f, rel).get(4)));
         }
         let mut styled: HashSet<u32> = self
             .all("IFCSTYLEDITEM")
             .iter()
-            .filter_map(|&s| f.args(s).first().and_then(Value::as_ref))
+            .filter_map(|&s| row(f, s).first().and_then(Value::as_ref))
             .collect();
         for &(class, [red, green, blue]) in CLASS_COLOURS {
             let mut style: Option<u32> = None;
@@ -548,19 +586,19 @@ impl Pass<'_> {
                 if has_material.contains(&el) {
                     continue;
                 }
-                let Some(shape) = f.args(el).get(6).and_then(Value::as_ref) else {
+                let Some(shape) = row(f, el).get(6).and_then(Value::as_ref) else {
                     continue;
                 };
                 if f.type_of(shape) != Some("IFCPRODUCTDEFINITIONSHAPE") {
                     continue;
                 }
-                for rep in refs_of(f.args(shape).get(2)) {
+                for rep in refs_of(row(f, shape).get(2)) {
                     if f.type_of(rep) != Some("IFCSHAPEREPRESENTATION")
-                        || f.str_at(rep, 1) != Some("Body")
+                        || str_of(f, rep, 1).as_deref() != Some("Body")
                     {
                         continue;
                     }
-                    for item in refs_of(f.args(rep).get(3)) {
+                    for item in refs_of(row(f, rep).get(3)) {
                         if !styled.insert(item) {
                             continue;
                         }
@@ -609,11 +647,15 @@ impl Pass<'_> {
             return;
         }
         let f = self.f;
-        let mut ids: HashSet<&str> = HashSet::new();
+        let mut ids: HashSet<String> = HashSet::new();
         let mut groups: BTreeMap<&str, (String, &KeptType, Group)> = BTreeMap::new();
         for (id, class) in f.iter() {
-            let Some(g) = f.str_at(id, 0) else { continue };
-            ids.insert(g);
+            let a = row(f, id);
+            let Some(g) = a.first().and_then(Value::as_str) else { continue };
+            // only GlobalIds are asked for below
+            if crate::ifc::step::is_global_id(g) {
+                ids.insert(g.to_string());
+            }
             if typed.contains(&id) || class.starts_with("IFCREL") {
                 continue;
             }
@@ -633,7 +675,7 @@ impl Pass<'_> {
             }
             let occ = f.type_of(g.members[0]).unwrap_or_default();
             // MEP classes are typed by name and predefined type (see `element_types`)
-            let pre = match f.args(g.members[0]).get(8) {
+            let pre = match row(f, g.members[0]).get(8) {
                 Some(Value::Enum(t)) => format!(".{t}."),
                 _ => ".NOTDEFINED.".to_string(),
             };
@@ -667,17 +709,17 @@ impl Pass<'_> {
         let f = self.f;
         let mut wall_ext: HashMap<u32, bool> = HashMap::new();
         for &rel in self.all("IFCRELDEFINESBYPROPERTIES") {
-            let a = f.args(rel);
+            let a = row(f, rel);
             let Some(def) = a.get(5).and_then(Value::as_ref) else {
                 continue;
             };
             let wall_set = f.type_of(def) == Some("IFCPROPERTYSET")
-                && f.str_at(def, 2) == Some("Pset_WallCommon");
+                && str_of(f, def, 2).as_deref() == Some("Pset_WallCommon");
             if !wall_set {
                 continue;
             }
-            for p in refs_of(f.args(def).get(4)) {
-                let pa = f.args(p);
+            for p in refs_of(row(f, def).get(4)) {
+                let pa = row(f, p);
                 if pa.first().and_then(Value::as_str) != Some("IsExternal") {
                     continue;
                 }
@@ -697,15 +739,20 @@ impl Pass<'_> {
     /// has one owner and one relation, so it may be extended or merged for that owner alone.
     fn set_table(&self) -> SetTable {
         let f = self.f;
-        let mut uses: HashMap<u32, usize> = HashMap::new();
-        for &rel in self.all("IFCRELDEFINESBYPROPERTIES") {
-            if let Some(set) = f.args(rel).get(5).and_then(Value::as_ref) {
-                *uses.entry(set).or_default() += 1;
+        let rels = self.all("IFCRELDEFINESBYPROPERTIES");
+        let mut used: HashMap<u32, u32> = HashMap::new();
+        let mut owned = 0;
+        for &rel in rels {
+            let a = row(f, rel);
+            if let Some(set) = a.get(5).and_then(Value::as_ref) {
+                *used.entry(set).or_default() += 1;
+                owned += refs_of(a.get(4)).len();
             }
         }
-        let mut table: SetTable = BTreeMap::new();
-        for &rel in self.all("IFCRELDEFINESBYPROPERTIES") {
-            let a = f.args(rel);
+        let mut names: HashMap<String, u32> = HashMap::new();
+        let mut uses: Vec<SetUse> = Vec::with_capacity(owned);
+        for &rel in rels {
+            let a = row(f, rel);
             let Some(set) = a.get(5).and_then(Value::as_ref) else {
                 continue;
             };
@@ -713,26 +760,20 @@ impl Pass<'_> {
             if f.type_of(set) != Some("IFCPROPERTYSET") && !quantities {
                 continue;
             }
-            let Some(name) = f.str_at(set, 2) else {
+            let Some(name) = str_of(f, set, 2) else {
                 continue;
             };
             // a quantity set never merges with a property set of the same name
-            let name = if quantities { format!("Q:{name}") } else { name.to_string() };
+            let name = if quantities { format!("Q:{name}") } else { name };
+            let next = names.len() as u32;
+            let name = *names.entry(name).or_insert(next);
             let owners = refs_of(a.get(4));
-            let exclusive = owners.len() == 1 && uses[&set] == 1;
-            for o in owners {
-                let u = SetUse {
-                    set,
-                    rel,
-                    exclusive,
-                };
-                table.entry((o, name.clone())).or_default().push(u);
-            }
+            let exclusive = owners.len() == 1 && used[&set] == 1;
+            uses.extend(owners.into_iter().map(|owner| SetUse { owner, name, set, rel, exclusive }));
         }
-        for v in table.values_mut() {
-            v.sort_by_key(|u| u.set);
-        }
-        table
+        // stable: the uses of one set stay in relation order
+        uses.sort_by_key(|u| (u.owner, u.name, u.set));
+        SetTable { names, uses }
     }
 
     /// The missing `Pset_*Common` of every element of the families in [`COMMON`]. A set of
@@ -746,13 +787,14 @@ impl Pass<'_> {
         let open_of_fill = self.link("IFCRELFILLSELEMENT", 5, 4);
         for &(class, pset, ext) in COMMON {
             for &el in self.all(class) {
-                let Some(owner_guid) = f.str_at(el, 0) else {
+                let at = row(f, el);
+                let Some(owner_guid) = at.first().and_then(Value::as_str) else {
                     continue;
                 };
                 let label = type_name
                     .get(&el)
                     .map(String::as_str)
-                    .or_else(|| f.str_at(el, 2))
+                    .or_else(|| at.get(2).and_then(Value::as_str))
                     .unwrap_or_default();
                 let external = ext.unwrap_or_else(|| {
                     open_of_fill
@@ -767,18 +809,18 @@ impl Pass<'_> {
                     props.push(("Reference", format!("IFCIDENTIFIER({})", text(label))));
                 }
                 props.push(("IsExternal", flag(external)));
-                let uses = table.get(&(el, pset.to_string()));
-                let keeper = uses.and_then(|u| u.iter().find(|x| x.exclusive)).map(|x| x.set);
-                let mut have: HashSet<&str> = HashSet::new();
-                for u in uses.into_iter().flatten() {
+                let uses = table.of(el, pset);
+                let keeper = uses.iter().find(|x| x.exclusive).map(|x| x.set);
+                let mut have: HashSet<String> = HashSet::new();
+                for u in uses {
                     have.extend(self.prop_names(u.set));
                 }
                 if let Some(add) = keeper.and_then(|k| e.extend.get(&k)) {
-                    have.extend(add.iter().filter_map(|&p| f.str_at(p, 0)));
+                    have.extend(add.iter().filter_map(|&p| str_of(f, p, 0)));
                 }
                 let lacking: Vec<(&str, String)> =
-                    props.into_iter().filter(|(n, _)| !have.contains(n)).collect();
-                match (keeper, uses.is_some()) {
+                    props.into_iter().filter(|(n, _)| !have.contains(*n)).collect();
+                match (keeper, !uses.is_empty()) {
                     (_, false) => {
                         let key = format!("pset:{pset}:{owner_guid}");
                         add_pset(e, &self.own, &key, pset, &lacking, el);
@@ -803,12 +845,12 @@ impl Pass<'_> {
     /// The properties of a property set, the quantities of a quantity set.
     fn members(&self, set: u32) -> Vec<u32> {
         let ix = if self.f.type_of(set) == Some("IFCELEMENTQUANTITY") { 5 } else { 4 };
-        refs_of(self.f.args(set).get(ix))
+        refs_of(row(self.f, set).get(ix))
     }
 
     /// Names of the properties of property set `set`.
-    fn prop_names(&self, set: u32) -> HashSet<&str> {
-        self.members(set).into_iter().filter_map(|p| self.f.str_at(p, 0)).collect()
+    fn prop_names(&self, set: u32) -> HashSet<String> {
+        self.members(set).into_iter().filter_map(|p| str_of(self.f, p, 0)).collect()
     }
 
     /// Several sets of one name that one element owns alone become one: the lowest id keeps
@@ -816,19 +858,22 @@ impl Pass<'_> {
     /// out. [`Pass::set_table`] is the one source for which set of an element is the kept one.
     fn merge_duplicates(&self, e: &mut Emit, table: &SetTable) {
         let f = self.f;
-        for uses in table.values() {
+        for uses in table.groups() {
             let mut own = uses.iter().filter(|u| u.exclusive);
             let Some(keep) = own.next().map(|u| u.set) else {
                 continue;
             };
+            let mut own = own.peekable();
+            if own.peek().is_none() {
+                continue;
+            }
             let mut names = self.prop_names(keep);
             for u in own {
                 for p in self.members(u.set) {
-                    match f.str_at(p, 0) {
-                        Some(n) if names.insert(n) => e.extend.entry(keep).or_default().push(p),
-                        _ => {
-                            e.dropped.insert(p);
-                        }
+                    if str_of(f, p, 0).is_some_and(|n| names.insert(n)) {
+                        e.extend.entry(keep).or_default().push(p);
+                    } else {
+                        e.dropped.insert(p);
                     }
                 }
                 e.dropped.extend([u.set, u.rel]);
@@ -843,9 +888,13 @@ pub(super) fn enrich(f: &StepFile, e: &mut Emit, owner: Option<u32>, salt: &str,
     // the project's GlobalId survives an import, the model's project_uid does not
     let project = f.iter().find(|(_, c)| *c == "IFCPROJECT").and_then(|(id, _)| f.str_at(id, 0));
     let salt = project.filter(|g| crate::ifc::step::is_global_id(g)).unwrap_or(salt);
+    let mut by: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
+    for (id, class) in f.iter().filter(|(_, c)| looked_up(c)) {
+        by.entry(class).or_default().push(id);
+    }
     let pass = Pass {
         f,
-        by: f.by_class(),
+        by,
         legacy: owner.is_some(),
         own: owner.map_or_else(|| NONE.into(), |o| format!("#{o}")),
         salt,
@@ -903,55 +952,170 @@ fn now_iso() -> String {
 const IFC4X3_ENUM: [(&str, &str); 2] =
     [("IFCGEOGRAPHICELEMENT", "ObjectType"), ("IFCGEOGRAPHICELEMENTTYPE", "ElementType")];
 
+/// Entity id of a DATA line (`#12=...`).
+pub(super) fn line_id(l: &str) -> Option<u32> {
+    l.strip_prefix('#')
+        .and_then(|r| r.split_once('='))
+        .and_then(|(n, _)| n.parse::<u32>().ok())
+}
+
+/// Where the post-pass writes its text, piece by piece, so the file is never held whole.
+pub(super) trait Put {
+    fn put(&mut self, s: &str);
+    /// The writer failed or was cancelled: what comes next is dropped, so stop early.
+    fn stopped(&self) -> bool {
+        false
+    }
+}
+
+impl Put for String {
+    fn put(&mut self, s: &str) {
+        self.push_str(s);
+    }
+}
+
 /// The builders write the IFC4X3 shape. The entities of the classes that IFC4X3 gave one more
 /// last attribute (`schema_graph::added_last_attr`) are written again without it. IFC4 has no
 /// VEGETATION geographic element, so a plant is USERDEFINED and names itself `Vegetation`.
-fn ifc4_data(f: &StepFile, data: &str, out: &mut String) {
-    let mut by = f.by_class();
-    let cut: HashSet<u32> = schema_graph::added_last_attr()
-        .iter()
-        .flat_map(|c| by.remove(c).unwrap_or_default())
-        .collect();
-    let veg = |v: Option<&Value>| matches!(v, Some(Value::Enum(e)) if e == "VEGETATION");
-    let named: HashMap<u32, usize> = IFC4X3_ENUM
-        .iter()
-        .filter_map(|&(c, a)| Some((c, schema_graph::attr_index(c, a)?)))
-        .flat_map(|(c, k)| by.remove(c).unwrap_or_default().into_iter().map(move |id| (id, k)))
-        .filter(|(id, _)| veg(f.args(*id).last()))
-        .collect();
-    if cut.is_empty() && named.is_empty() {
-        out.push_str(data);
-        return;
-    }
-    for l in data.split_inclusive('\n') {
-        let id = l
-            .strip_prefix('#')
-            .and_then(|r| r.split_once('='))
-            .and_then(|(n, _)| n.parse::<u32>().ok())
-            .filter(|id| cut.contains(id) || named.contains_key(id));
-        match id {
-            Some(id) => {
-                let mut a = f.args(id).to_vec();
-                match named.get(&id) {
-                    Some(&k) => {
-                        if let Some(x) = a.get_mut(k) {
-                            *x = Value::Str("Vegetation".into());
-                        }
-                        if let Some(x) = a.last_mut() {
-                            *x = Value::Enum("USERDEFINED".into());
-                        }
-                    }
-                    None => {
-                        a.pop();
-                    }
+struct Ifc4Fix {
+    cut: HashSet<u32>,
+    named: HashMap<u32, usize>,
+}
+
+impl Ifc4Fix {
+    fn new(f: &StepFile) -> Self {
+        let shorter: HashSet<&str> = schema_graph::added_last_attr().iter().copied().collect();
+        let (mut cut, mut named) = (HashSet::new(), HashMap::new());
+        for (id, class) in f.iter() {
+            if shorter.contains(class) {
+                cut.insert(id);
+            } else if let Some(&(c, a)) = IFC4X3_ENUM.iter().find(|x| x.0 == class) {
+                let veg = matches!(row(f, id).last(), Some(Value::Enum(e)) if e == "VEGETATION");
+                if let Some(k) = schema_graph::attr_index(c, a).filter(|_| veg) {
+                    named.insert(id, k);
                 }
-                let class = f.type_of(id).unwrap_or_default();
-                out.push_str(&ifc2x3::line(id, class, &a));
-                out.push('\n');
             }
-            None => out.push_str(l),
+        }
+        Self { cut, named }
+    }
+
+    fn line(&self, f: &StepFile, l: &str, out: &mut dyn Put) {
+        let id = line_id(l).filter(|id| self.cut.contains(id) || self.named.contains_key(id));
+        let Some(id) = id else {
+            out.put(l);
+            return;
+        };
+        let mut a = row(f, id).to_vec();
+        match self.named.get(&id) {
+            Some(&k) => {
+                if let Some(x) = a.get_mut(k) {
+                    *x = Value::Str("Vegetation".into());
+                }
+                if let Some(x) = a.last_mut() {
+                    *x = Value::Enum("USERDEFINED".into());
+                }
+            }
+            None => {
+                a.pop();
+            }
+        }
+        let class = f.type_of(id).unwrap_or_default();
+        out.put(&ifc2x3::line(id, class, &a));
+        out.put("\n");
+    }
+}
+
+/// Calls `each` with every DATA line of an exported file (newline kept) until it says stop;
+/// the file must end with the trailer.
+fn data_lines(src: &mut dyn BufRead, each: &mut dyn FnMut(&str) -> bool) -> Result<(), String> {
+    fn next(src: &mut dyn BufRead, l: &mut String) -> Result<usize, String> {
+        l.clear();
+        src.read_line(l).map_err(|e| format!("post-pass: {e}"))
+    }
+    let mut l = String::new();
+    loop {
+        if next(src, &mut l)? == 0 {
+            return Err("post-pass: no DATA section".into());
+        }
+        if l == "DATA;\n" {
+            break;
         }
     }
+    loop {
+        if next(src, &mut l)? == 0 {
+            return Err("post-pass: file has no trailer".into());
+        }
+        if l == "ENDSEC;\n" {
+            break;
+        }
+        if !each(&l) {
+            return Ok(());
+        }
+    }
+    let mut tail = l.clone();
+    while tail.len() <= TRAILER.len() && next(src, &mut l)? > 0 {
+        tail.push_str(&l);
+    }
+    if tail != TRAILER {
+        return Err("post-pass: file has no trailer".into());
+    }
+    Ok(())
+}
+
+/// The first half of the post-pass: types and common sets of the exported entities, not
+/// written yet.
+pub(super) struct Enriched {
+    e: Emit,
+    owner: Option<u32>,
+}
+
+pub(super) fn enriched(f: &StepFile, opts: &IfcOptions, salt: &str, kept: &Kept) -> Enriched {
+    let mut e = Emit::new(f.iter().map(|(id, _)| id).max().unwrap_or(0) + 1);
+    let owner = (opts.schema == IfcSchema::Ifc2x3).then(|| ifc2x3::owner_history(&mut e));
+    enrich(f, &mut e, owner, salt, opts.schema, kept);
+    Enriched { e, owner }
+}
+
+/// The second half: the file `f` (read again line by line from `src`) with the header set for
+/// `opts`, what [`enriched`] added and the entities converted for the schema, written to `out`
+/// as it is made. Returns the notes of the conversion.
+pub(super) fn write_into(
+    f: &StepFile,
+    en: Enriched,
+    src: &mut dyn BufRead,
+    opts: &IfcOptions,
+    file_name: &str,
+    file_qto: &HashSet<String>,
+    out: &mut dyn Put,
+) -> Result<Vec<String>, String> {
+    let Enriched { mut e, owner } = en;
+    let stamp = opts.timestamp.clone().unwrap_or_else(now_iso);
+    out.put(&header_by(file_name, opts.schema, &stamp, &opts.author, &opts.organization));
+    let mut notes = vec![];
+    match owner {
+        Some(oh) => ifc2x3::downgrade(f, &mut e, oh, out, &mut notes, file_qto),
+        None => {
+            let fix = (opts.schema == IfcSchema::Ifc4).then(|| Ifc4Fix::new(f));
+            data_lines(src, &mut |l| {
+                if let Some(l) = e.patch_line(l) {
+                    match &fix {
+                        Some(x) => x.line(f, &l, &mut *out),
+                        None => out.put(&l),
+                    }
+                }
+                !out.stopped()
+            })?;
+        }
+    }
+    for l in &e.lines {
+        if out.stopped() {
+            break;
+        }
+        out.put(l);
+        out.put("\n");
+    }
+    out.put(TRAILER);
+    Ok(notes)
 }
 
 /// The exported `text_in` with types and common sets added, the header set for `opts`, and
@@ -978,30 +1142,9 @@ pub(super) fn apply_kept(
     let merged = super::foreign::apply(text_in, foreign, kept)?;
     let text_in: &str = &merged;
     let f = StepFile::parse(text_in.as_bytes()).map_err(|e| format!("post-pass: {e}"))?;
-    let body = text_in
-        .strip_suffix(TRAILER)
-        .ok_or("post-pass: file has no trailer")?;
-    let (_, data) = body
-        .split_once("DATA;\n")
-        .ok_or("post-pass: no DATA section")?;
-    let mut e = Emit::new(f.iter().map(|(id, _)| id).max().unwrap_or(0) + 1);
-    let owner = (opts.schema == IfcSchema::Ifc2x3).then(|| ifc2x3::owner_history(&mut e));
-    enrich(&f, &mut e, owner, salt, opts.schema, kept);
-    let data = e.patch(data);
-    let stamp = opts.timestamp.clone().unwrap_or_else(now_iso);
-    let mut out = header_by(file_name, opts.schema, &stamp, &opts.author, &opts.organization);
-    out.reserve(text_in.len() + e.lines.len() * 120);
-    let mut notes = vec![];
-    match owner {
-        Some(oh) => ifc2x3::downgrade(&f, &mut e, oh, &mut out, &mut notes, file_qto),
-        None if opts.schema == IfcSchema::Ifc4 => ifc4_data(&f, &data, &mut out),
-        None => out.push_str(&data),
-    }
-    for l in &e.lines {
-        out.push_str(l);
-        out.push('\n');
-    }
-    out.push_str(TRAILER);
+    let en = enriched(&f, opts, salt, kept);
+    let mut out = String::with_capacity(text_in.len() + en.e.lines.len() * 120 + 1024);
+    let mut notes = write_into(&f, en, &mut text_in.as_bytes(), opts, file_name, file_qto, &mut out)?;
     let unit = opts.length_unit.unwrap_or_default();
     if unit != super::units::LengthUnit::Metre {
         match super::units::convert(&out, unit) {

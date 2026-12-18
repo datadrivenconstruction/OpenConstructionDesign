@@ -191,7 +191,7 @@ mod tests {
     fn node_call() -> Schema {
         obj(vec![
             ("title", str_()),
-            ("kind", enum_(&["pinned", "base_plate", "beam_splice"])),
+            ("kind", enum_(&["pinned", "foot_plate", "beam_splice"])),
             ("rows", opt(int_range(1, 8))),
             ("stiffeners", opt(bool_())),
             ("members", opt(arr(str_()))),
@@ -206,16 +206,16 @@ mod tests {
 
     #[test]
     fn all_faults_of_a_call_are_mended_at_once() {
-        let r = mended(json!({"title": "N", "kind": "base_plat", "rows": 40, "stiffeners": "true",
+        let r = mended(json!({"title": "N", "kind": "foot_plat", "rows": 40, "stiffeners": "true",
             "members": "column:3", "spans": [{"lenght": "6.5"}]}));
         assert_eq!(
             r.args,
-            Some(json!({"title": "N", "kind": "base_plate", "rows": 8, "stiffeners": true,
+            Some(json!({"title": "N", "kind": "foot_plate", "rows": 8, "stiffeners": true,
                 "members": ["column:3"], "spans": [{"length": 6.5}]})),
             "{}",
             r.hint
         );
-        for want in ["base_plate", "rows: 1..8", "lenght", "spans[0].length"] {
+        for want in ["foot_plate", "rows: 1..8", "lenght", "spans[0].length"] {
             assert!(r.hint.contains(want), "{want} in {}", r.hint);
         }
     }
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn a_word_near_nothing_lists_the_valid_ones_and_guesses_none() {
         let r = mended(json!({"title": "N", "kind": "glued together"}));
-        assert_eq!(r.hint, "kind: valid: pinned, base_plate, beam_splice");
+        assert_eq!(r.hint, "kind: valid: pinned, foot_plate, beam_splice");
         assert_eq!(r.args, None);
     }
 

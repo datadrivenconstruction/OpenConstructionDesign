@@ -1,0 +1,34 @@
+{
+ "name": "Threaded union FxF",
+ "category": "pipe_fitting",
+ "ifc": "IfcPipeFitting CONNECTOR",
+ "params": [
+  {"name": "DN", "type": "length", "unit": "mm", "default": 25},
+  {"name": "D", "type": "length", "unit": "mm", "default": 33.7},
+  {"name": "L", "type": "length", "unit": "mm", "default": 58},
+  {"name": "S1", "type": "length", "unit": "mm", "default": 40},
+  {"name": "S2", "type": "length", "unit": "mm", "default": 54},
+  {"name": "R1", "type": "length", "formula": "S1 / 1.732"},
+  {"name": "R2", "type": "length", "formula": "S2 / 1.732"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": ["0", "0", "S2 / 2"]}, "dir": "x", "z": ["-L / 2", "L / 2"], "detail": "coarse", "material": "Galvanised malleable iron"},
+  {"name": "Tail", "extrude": {"poly": [["(0) + (R1) * 1", "(0)"], ["(0) + (R1) * 0.5", "(0) + (R1) * 0.866"], ["(0) + (R1) * -0.5", "(0) + (R1) * 0.866"], ["(0) + (R1) * -1", "(0)"], ["(0) + (R1) * -0.5", "(0) + (R1) * -0.866"], ["(0) + (R1) * 0.5", "(0) + (R1) * -0.866"]]}, "dir": "x", "z": ["-L / 2", "-L * 0.18"], "detail": ["medium", "fine"], "material": "Galvanised malleable iron"},
+  {"name": "Nut", "extrude": {"poly": [["(0) + (R2) * 1", "(0)"], ["(0) + (R2) * 0.5", "(0) + (R2) * 0.866"], ["(0) + (R2) * -0.5", "(0) + (R2) * 0.866"], ["(0) + (R2) * -1", "(0)"], ["(0) + (R2) * -0.5", "(0) + (R2) * -0.866"], ["(0) + (R2) * 0.5", "(0) + (R2) * -0.866"]]}, "dir": "x", "z": ["-L * 0.18", "L * 0.2"], "detail": ["medium", "fine"], "material": "Galvanised malleable iron"},
+  {"name": "Thread", "extrude": {"poly": [["(0) + (R1) * 1", "(0)"], ["(0) + (R1) * 0.5", "(0) + (R1) * 0.866"], ["(0) + (R1) * -0.5", "(0) + (R1) * 0.866"], ["(0) + (R1) * -1", "(0)"], ["(0) + (R1) * -0.5", "(0) + (R1) * -0.866"], ["(0) + (R1) * 0.5", "(0) + (R1) * -0.866"]]}, "dir": "x", "z": ["L * 0.2", "L / 2"], "detail": ["medium", "fine"], "material": "Galvanised malleable iron"},
+  {"name": "Seat", "extrude": {"ring": ["0", "0", "S1 / 2", "D / 2"]}, "dir": "x", "z": ["L * 0.2 - 1mm", "L * 0.2 + 1mm"], "detail": "fine", "material": "Brass"},
+  {"name": "Bore", "void": true, "extrude": {"circle": ["0", "0", "D / 2"]}, "dir": "x", "z": ["-L / 2", "L / 2"]}
+ ],
+ "connectors": [
+  {"name": "A", "kind": "pipe", "at": ["-L / 2", "0", "0"], "dir": ["-1", "0", "0"], "size": "DN"},
+  {"name": "B", "kind": "pipe", "at": ["L / 2", "0", "0"], "dir": ["1", "0", "0"], "size": "DN"}
+ ],
+ "types": [
+  {"name": "DN15", "values": {"DN": 15, "D": 21.3, "L": 48, "S1": 27, "S2": 38}},
+  {"name": "DN20", "values": {"DN": 20, "D": 26.9, "L": 53, "S1": 32, "S2": 46}},
+  {"name": "DN25", "values": {"DN": 25, "D": 33.7, "L": 58, "S1": 40, "S2": 54}},
+  {"name": "DN32", "values": {"DN": 32, "D": 42.4, "L": 65, "S1": 50, "S2": 65}},
+  {"name": "DN40", "values": {"DN": 40, "D": 48.3, "L": 70, "S1": 55, "S2": 72}},
+  {"name": "DN50", "values": {"DN": 50, "D": 60.3, "L": 78, "S1": 70, "S2": 88}}
+ ]
+}

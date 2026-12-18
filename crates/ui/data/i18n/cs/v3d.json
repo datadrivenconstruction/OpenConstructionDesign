@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Ve 3D není co zobrazit",
  "v3d.view_name": "3D pohled",
  "cmd.view.orbit_center": "Orbit kolem středu modelu",
- "cmd.view.orbit_auto": "Automatický orbit modelu"
+ "cmd.view.orbit_auto": "Automatický orbit modelu",
+ "v3d.render.title": "Nastavení vykreslování",
+ "v3d.render.sky": "Obloha",
+ "v3d.render.sky.studio": "Studio (bez oblohy)",
+ "v3d.render.sky.morning": "Ráno",
+ "v3d.render.sky.noon": "Poledne",
+ "v3d.render.sky.evening": "Večer",
+ "v3d.render.sky.overcast": "Zataženo",
+ "v3d.render.bloom": "Záře kolem odlesků",
+ "v3d.render.quality": "Kvalita",
+ "v3d.render.fast": "Rychlá",
+ "v3d.render.high": "Vysoká"
 }

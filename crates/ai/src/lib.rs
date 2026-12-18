@@ -30,6 +30,7 @@ pub mod refusal;
 pub mod registry;
 pub mod schema;
 pub mod secret;
+pub mod self_check;
 pub mod skills;
 mod sse;
 pub mod teardown;
@@ -46,6 +47,7 @@ pub use provider::{
     ChatRequest, Effort, FinishReason, Flow, ImageData, Message, Part, Provider, ProviderError, Role,
     StreamEvent, ToolSchema, Usage,
 };
+pub use self_check::{CheckView, CheckViews};
 pub use secret::{MemoryStore, OsStore, Secret, SecretError, SecretStore};
 
 /// Cached input tokens (read, written) summed over the process; `Usage` folds them into input.

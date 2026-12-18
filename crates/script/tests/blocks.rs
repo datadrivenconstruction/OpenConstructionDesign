@@ -87,15 +87,15 @@ fn recipes_carry_the_parts_their_summary_promises() {
     assert!(role(&r, "membrane") >= 8 * 24);
     let r = ok(recipe("voronoi_screen").unwrap());
     assert_eq!((role(&r, "plate"), role(&r, "post")), (4, 5));
-    // fixings: three brackets and bolts on each of the 8 panel edges, a base plate and four
+    // fixings: three brackets and bolts on each of the 8 panel edges, a foot plate and four
     // anchors under each post
     assert_eq!((role(&r, "bracket"), role(&r, "bolt")), (24, 24));
-    assert_eq!((role(&r, "base_plate"), role(&r, "anchor")), (5, 20));
+    assert_eq!((role(&r, "foot_plate"), role(&r, "anchor")), (5, 20));
     let c = |cl: &str, p: Option<&str>| Some((cl.to_string(), p.map(str::to_string)));
     assert_eq!(class(&r, "bolt"), c("IfcMechanicalFastener", Some("BOLT")));
     assert_eq!(class(&r, "anchor"), c("IfcMechanicalFastener", Some("ANCHORBOLT")));
     assert_eq!(class(&r, "bracket"), c("IfcMember", Some("MEMBER")));
-    assert_eq!(class(&r, "base_plate"), c("IfcPlate", None));
+    assert_eq!(class(&r, "foot_plate"), c("IfcPlate", None));
     let r = ok(recipe("hypar_umbrellas").unwrap());
     assert_eq!(role(&r, "column"), 6);
 }

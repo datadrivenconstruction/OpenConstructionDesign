@@ -1,0 +1,13 @@
+# A house with a cantilevered balcony and a balustrade along its open edges: built by scripted assistant calls (tests/ai_complex/06_balcony_edge.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/06_balcony_edge.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam -5,-15,5 5,1,3
+frames 30
+shot 06_balcony_edge.png

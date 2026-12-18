@@ -164,9 +164,9 @@ fn braces_at_a_sliver_angle_are_refused_not_given_a_huge_gusset() {
 #[test]
 fn inclined_column_base_keeps_the_nuts_clear() {
     let leg = bar(v3(0.0, 0.0, 0.0), v3(0.0, 1.2, 4.0), heb200(), true);
-    sound(ConnKind::BasePlate, &[leg], &Params::default());
+    sound(ConnKind::FootPlate, &[leg], &Params::default());
     let leg = bar(v3(0.0, 0.0, 0.0), v3(1.2, 0.0, 4.0), heb200(), true);
-    sound(ConnKind::BasePlate, &[leg], &Params::default());
+    sound(ConnKind::FootPlate, &[leg], &Params::default());
 }
 
 #[test]

@@ -1,0 +1,10 @@
+family Stool
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude Seat circle(0, 0, 180mm) z(420mm, 450mm) round(10mm) mat("Timber")
+extrude Leg circle(120mm, 0, 16mm) z(30mm, 420mm) polar(4, 0, 0) mat("Steel")
+extrude Foot circle(120mm, 0, 20mm) z(0, 30mm) polar(4, 0, 0) mat("Rubber")
+revolve Ring rect(100mm, 200mm, 140mm, 212mm) mat("Steel")
+extrude Screw circle(60mm, 0, 6mm) z(450mm, 454mm) polar(6, 0, 0) show(fine) mat("Steel")

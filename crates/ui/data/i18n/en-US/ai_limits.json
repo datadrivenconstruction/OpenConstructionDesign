@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Local model wait",
  "ai_limits.http_read_timeout_local_desc": "A local model may think long before it answers",
  "ai_limits.mcp_read_timeout": "Tool server wait",
- "ai_limits.mcp_read_timeout_desc": "A stalled tool server frees the chat after this time"
+ "ai_limits.mcp_read_timeout_desc": "A stalled tool server frees the chat after this time",
+ "ai_limits.self_check_rounds": "Picture checks of new families per answer",
+ "ai_limits.self_check_rounds_desc": "Raise it to let the AI look at pictures of the families it made and fix mismatches more times. Each round is one more model step, so it costs more and takes longer. 0 turns it off.",
+ "ai_limits.self_check_build_rounds": "Picture checks of the building per answer",
+ "ai_limits.self_check_build_rounds_desc": "Raise it to let the AI look at pictures of the building after its changes and fix mismatches. Each round draws the model and is one more model step, so it costs more and takes longer. 0 turns it off."
 }

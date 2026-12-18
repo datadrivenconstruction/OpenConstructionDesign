@@ -15,6 +15,7 @@ use ddc_model::{
     DimRef, Error, FaceClass, Form, MassFace, MeasureAnchor as A, MeasureKind, Model, PushGoal,
     ViewKey,
 };
+use ddc_model::true_north::plan_dir;
 use serde_json::Value as J;
 
 pub type P3 = (f64, f64, f64);
@@ -167,13 +168,31 @@ fn dot(a: P3, b: P3) -> f64 {
     a.0 * b.0 + a.1 * b.1 + a.2 * b.2
 }
 
-fn find<'f>(faces: &'f [MassFace], f: &FaceSel) -> Option<&'f MassFace> {
+/// `north_deg`: the site's true north, which the sides north, south, east and west follow.
+fn find<'f>(faces: &'f [MassFace], f: &FaceSel, north_deg: f64) -> Option<&'f MassFace> {
     match f {
         FaceSel::Tag(t) => faces.iter().find(|x| x.tag == *t),
-        FaceSel::Side(d) => faces
-            .iter()
-            .filter(|x| dot(x.normal, *d) > 0.9)
-            .max_by(|a, b| a.area.total_cmp(&b.area)),
+        FaceSel::Side(d) => {
+            let (px, py) = plan_dir(north_deg, (d.0, d.1));
+            let want = (px, py, d.2);
+            if d.2 != 0.0 {
+                return faces.iter().filter(|x| dot(x.normal, want) > 0.9).max_by(|a, b| a.area.total_cmp(&b.area));
+            }
+            // a side of the compass is the face that turns nearest to it, within 45 degrees; faces
+            // equally near (exactly 45 degrees between two) go to the larger one, then the lower tag
+            let near = |x: &MassFace| {
+                let n = (x.normal.0 * x.normal.0 + x.normal.1 * x.normal.1).sqrt();
+                if n < 0.5 { f64::MIN } else { (x.normal.0 * px + x.normal.1 * py) / n }
+            };
+            let best = faces.iter().map(near).fold(f64::MIN, f64::max);
+            if best < std::f64::consts::FRAC_1_SQRT_2 - 1e-9 {
+                return None;
+            }
+            faces
+                .iter()
+                .filter(|x| near(x) > best - 1e-9)
+                .max_by(|a, b| a.area.total_cmp(&b.area).then(b.tag.cmp(&a.tag)))
+        }
         FaceSel::At(p) => faces
             .iter()
             .filter(|x| x.class != FaceClass::Curved)
@@ -190,7 +209,7 @@ fn find<'f>(faces: &'f [MassFace], f: &FaceSel) -> Option<&'f MassFace> {
 /// The tag of the face a selector names on the mass as it is now.
 pub fn face_tag(m: &Model, mass: i64, f: &FaceSel) -> Result<u32, String> {
     let faces = m.mass_faces(mass).map_err(|e| e.to_string())?;
-    find(&faces, f).map(|x| x.tag).ok_or_else(|| {
+    find(&faces, f, m.true_north_deg()).map(|x| x.tag).ok_or_else(|| {
         CmdError::wire(ErrorCode::NotFound, format!("mass:{mass} has no face {f:?}"))
     })
 }
@@ -281,7 +300,7 @@ impl MassEditArgs {
         let all = m.mass_faces(mass).map_err(|e| e.to_string())?;
         let mut tags = Vec::with_capacity(self.faces.len());
         for f in &self.faces {
-            let x = find(&all, f).ok_or_else(|| {
+            let x = find(&all, f, m.true_north_deg()).ok_or_else(|| {
                 CmdError::wire(ErrorCode::NotFound, format!("mass:{mass} has no face {f:?}"))
             })?;
             tags.push(x.tag);
@@ -391,7 +410,32 @@ pub fn edit_mass(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     };
     // refused now when it cannot resolve on the model as it is; the item resolves again on the copy
     args.resolve(&c.ed.model, mass)?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::MassEdit { mass, args }))
+    let seen = side_report(&c.ed.model, mass, &args.faces);
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::MassEdit { mass, args }))?;
+    if let Some(t) = seen {
+        done.reply.text = super::modify_cmds::with_field(&done.reply.text, "sides", &t);
+    }
+    Ok(done)
+}
+
+/// For each side asked by name, the face it found and the bearing of that face from true north,
+/// so a rotated site is not a surprise.
+fn side_report(m: &Model, mass: i64, faces: &[FaceSel]) -> Option<String> {
+    let all = m.mass_faces(mass).ok()?;
+    let north = m.true_north_deg();
+    let parts: Vec<String> = faces
+        .iter()
+        .filter_map(|f| match f {
+            FaceSel::Side(d) if d.2 == 0.0 => {
+                let x = find(&all, f, north)?;
+                let v = ddc_model::true_north::survey_dir(north, (x.normal.0, x.normal.1));
+                let bearing = v.0.atan2(v.1).to_degrees().rem_euclid(360.0);
+                Some(format!("face {} looks to {bearing:.0} deg from true north", x.tag))
+            }
+            _ => None,
+        })
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("; "))
 }
 
 // ---- elements from a mass ---------------------------------------------------------------------
@@ -558,6 +602,47 @@ mod tests {
         assert_eq!(face_tag(&m, id, &FaceSel::At((4.0, 2.0, 12.0))).unwrap(), top);
         assert_eq!(face_tag(&m, id, &FaceSel::Tag(top)).unwrap(), top);
         assert!(face_tag(&m, id, &FaceSel::At((4.0, 2.0, 30.0))).is_err());
+    }
+
+    #[test]
+    fn a_side_of_the_world_is_a_side_of_true_north() {
+        let (mut m, id) = boxed();
+        let south = face_tag(&m, id, &FaceSel::Side((0.0, -1.0, 0.0))).unwrap();
+        let face = |m: &Model, tag| m.mass_faces(id).unwrap().into_iter().find(|f| f.tag == tag).unwrap().normal;
+        assert!(face(&m, south).1 < -0.9);
+        // true north at 90 degrees counter-clockwise from plan +y is plan -x: south is plan +x
+        m.edit_georef(&ddc_model::GeoEdit { north_deg: Some(90.0), ..Default::default() }).unwrap();
+        let south = face_tag(&m, id, &FaceSel::Side((0.0, -1.0, 0.0))).unwrap();
+        assert!(face(&m, south).0 > 0.9, "{:?}", face(&m, south));
+    }
+
+    /// A 10 x 6 box: its +y and -y faces are the larger ones. The face nearest the asked side wins
+    /// at any rotation; at exactly 45 degrees between two, the larger face.
+    #[test]
+    fn a_side_picks_the_nearest_face_at_30_45_and_60_degrees() {
+        for (north, word, normal) in [
+            (30.0, "north", (0.0, 1.0)),
+            (30.0, "east", (1.0, 0.0)),
+            (45.0, "north", (0.0, 1.0)),
+            (45.0, "east", (0.0, 1.0)),
+            (45.0, "south", (0.0, -1.0)),
+            (45.0, "west", (0.0, -1.0)),
+            (60.0, "north", (-1.0, 0.0)),
+            (60.0, "east", (0.0, 1.0)),
+        ] {
+            let (mut m, id) = boxed();
+            m.edit_georef(&ddc_model::GeoEdit { north_deg: Some(north), ..Default::default() }).unwrap();
+            let tag = face_tag(&m, id, &FaceSel::Side(side(word).unwrap())).unwrap_or_else(|e| panic!("{north} {word}: {e}"));
+            let n = m.mass_faces(id).unwrap().into_iter().find(|f| f.tag == tag).unwrap().normal;
+            assert!((n.0 - normal.0).abs() < 1e-9 && (n.1 - normal.1).abs() < 1e-9, "{north} {word}: {n:?}");
+        }
+        // the AI is told which way the face really looks
+        let (mut m, id) = boxed();
+        m.edit_georef(&ddc_model::GeoEdit { north_deg: Some(60.0), ..Default::default() }).unwrap();
+        let t = side_report(&m, id, &[FaceSel::Side(side("north").unwrap())]).unwrap();
+        // the face -x: bearing 270 from plan +y, 270 + 60 = 330 from true north
+        assert!(t.contains("looks to 330 deg from true north"), "{t}");
+        assert_eq!(side_report(&m, id, &[FaceSel::Side((0.0, 0.0, 1.0))]), None);
     }
 
     #[test]

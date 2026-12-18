@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Wybrany model nie widzi obrazów. Wybierz inny model w ustawieniach.",
  "ai.att.plan_web": "Odczytanie obrazu jako rzutu nie jest dostępne w przeglądarce",
  "ai.att.plan_cut": "Odpowiedź została przerwana",
- "ai.att.plan_bad": "Nie udało się otworzyć obrazu"
+ "ai.att.plan_bad": "Nie udało się otworzyć obrazu",
+ "ai.att.fixed": "Poprawiono: {what}",
+ "ai.att.fix_thickness": "Wyrównano {n} grubości ścian do wspólnej",
+ "ai.att.fix_empty": "Pominięto {n} pustych ścian",
+ "ai.att.fix_joined": "Połączono {n} fragmentów ścian lub pominięto duplikaty",
+ "ai.att.fix_corners": "Przesunięto {n} końców ścian do ich narożników",
+ "ai.att.fix_dims": "Przesunięto {n} ścian do wydrukowanych wymiarów {axis}",
+ "ai.att.fix_openings": "Przesunięto {n} otworów na ich ściany",
+ "ai.att.fix_scale": "Skala arkusza 1:{scale} odczytana z wymiarów: zgadza się {n} liczb"
 }

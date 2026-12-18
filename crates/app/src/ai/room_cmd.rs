@@ -10,6 +10,7 @@ use super::plan::PlanOp;
 pub use super::room_fixed::{opening_type, opening_types_json, Preset, DOOR_PRESETS, SIDES, WINDOW_PRESETS};
 use super::session::{Core, Done};
 use ddc_ai::CallCx;
+use ddc_model::true_north::{plan_dir, side_dir};
 use ddc_model::{Model, OpeningSpec, RoomSpec};
 use serde_json::Value as J;
 
@@ -144,15 +145,10 @@ pub fn check_polygon(p: &[P2]) -> Result<(), String> {
     Ok(())
 }
 
-/// The edge that faces a side of the world; of equal ones the longest, then the first.
-pub fn edge_of_side(p: &[P2], side: &str) -> Option<usize> {
-    let to: P2 = match side {
-        "east" => (1.0, 0.0),
-        "west" => (-1.0, 0.0),
-        "north" => (0.0, 1.0),
-        "south" => (0.0, -1.0),
-        _ => return None,
-    };
+/// The edge that faces a side of the world by the site's true north (`north_deg` from plan +y,
+/// counter-clockwise); of equal ones the longest, then the first.
+pub fn edge_of_side(p: &[P2], side: &str, north_deg: f64) -> Option<usize> {
+    let to: P2 = plan_dir(north_deg, side_dir(side)?);
     let turn = area(p).signum();
     let facing = |l: &Line| turn * (l.dir.1 * to.0 - l.dir.0 * to.1);
     let edges = lines(p);
@@ -399,14 +395,14 @@ fn outline(a: &J) -> Result<Vec<P2>, String> {
 }
 
 /// One entry of `doors` or `windows`.
-fn opening(o: &J, at: &str, kind: &'static str, presets: &[Preset], poly: &[P2]) -> Result<OpeningReq, String> {
+fn opening(o: &J, at: &str, kind: &'static str, presets: &[Preset], poly: &[P2], north: f64) -> Result<OpeningReq, String> {
     let no = |field: &str, why: String| Err(bad(&format!("{at}.{field}"), &why));
     let (side, index, word) = (&o["wall_side"], &o["wall_index"], &o["preset"]);
     if side.is_null() == index.is_null() {
         return no("wall_side", format!("give one of wall_side ({}) and wall_index", SIDES.join(", ")));
     }
     let edge = if index.is_null() {
-        side.as_str().and_then(|s| edge_of_side(poly, s))
+        side.as_str().and_then(|s| edge_of_side(poly, s, north))
     } else {
         index.as_u64().map(|k| k as usize).filter(|k| *k < poly.len())
     };
@@ -444,6 +440,7 @@ pub fn room_args(c: &Core, a: &J) -> Result<RoomArgs, String> {
         return Err(bad("height", "needs a height above 0 and up to 30 metres"));
     }
     let polygon = outline(a)?;
+    let north = c.ed.model.true_north_deg();
     let mut openings = vec![];
     for (key, kind, presets) in [("doors", "door", DOOR_PRESETS), ("windows", "window", WINDOW_PRESETS)] {
         if a[key].is_null() {
@@ -451,7 +448,7 @@ pub fn room_args(c: &Core, a: &J) -> Result<RoomArgs, String> {
         }
         let list = a[key].as_array().ok_or_else(|| bad(key, "needs a list"))?;
         for (i, o) in list.iter().enumerate() {
-            openings.push(opening(o, &format!("{key}[{i}]"), kind, presets, &polygon)?);
+            openings.push(opening(o, &format!("{key}[{i}]"), kind, presets, &polygon, north)?);
         }
     }
     if openings.len() > OPENINGS_MOST {

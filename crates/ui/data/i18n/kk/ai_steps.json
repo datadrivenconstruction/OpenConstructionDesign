@@ -42,5 +42,7 @@
  "ai.step.other": "Басқа өзгерістер",
  "ai.step.jump": "Қадамдар",
  "ai.step.jump.tip": "Қадамның басына өту",
- "ai.step.why.unknown_tool": "ЖИ жоқ құралды шақырды"
+ "ai.step.why.unknown_tool": "ЖИ жоқ құралды шақырды",
+ "ai.step.why.check_too_big": "Суретпен тексеру өткізіп жіберілді: модель {n} МБ, шек {max} МБ",
+ "ai.step.why.check_no_view": "Суретпен тексеру өткізіп жіберілді: ғимаратты салу мүмкін болмады"
 }

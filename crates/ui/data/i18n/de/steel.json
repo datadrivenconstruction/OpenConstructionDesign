@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Stützenfußplatte",
+ "steel.type.foot_plate": "Stützenfußplatte",
  "steel.type.pinned": "Gelenkiger Trägeranschluss",
  "steel.type.rigid_end_plate": "Biegesteifer Stirnplattenanschluss",
  "steel.type.beam_splice": "Trägerstoß",

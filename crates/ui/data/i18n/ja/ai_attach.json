@@ -52,5 +52,13 @@
  "api.cmd.underlay_trace": "添付図面からトレースされた壁の下書き",
  "api.cmd.underlay_detail": "添付図面の線から詳細線を作成",
  "ai.tool.plan_from_image": "添付した平面図の画像またはPDFページから読み取った壁、ドア、窓、部屋を下書きにします",
- "api.cmd.plan_from_image": "画像から平面図を読み取り中"
+ "api.cmd.plan_from_image": "画像から平面図を読み取り中",
+ "ai.att.fixed": "修正しました: {what}",
+ "ai.att.fix_thickness": "{n} 件の壁厚を共通の厚さに揃えました",
+ "ai.att.fix_empty": "{n} 件の空の壁を除外しました",
+ "ai.att.fix_joined": "{n} 件の壁片を結合、または重複を除外しました",
+ "ai.att.fix_corners": "{n} 件の壁の端を角に移動しました",
+ "ai.att.fix_dims": "{n} 件の壁を印字された {axis} 寸法に移動しました",
+ "ai.att.fix_openings": "{n} 件の開口部を壁の上に移動しました",
+ "ai.att.fix_scale": "寸法から図面の縮尺 1:{scale} を読み取りました: {n} 個の数値が一致"
 }

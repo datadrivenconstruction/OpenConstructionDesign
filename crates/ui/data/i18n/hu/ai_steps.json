@@ -42,5 +42,7 @@
  "ai.step.other": "Egyéb módosítások",
  "ai.step.jump": "Lépések",
  "ai.step.jump.tip": "Ugrás a lépés elejére",
- "ai.step.why.unknown_tool": "A mesterséges intelligencia egy nem létező eszközt hívott meg"
+ "ai.step.why.unknown_tool": "A mesterséges intelligencia egy nem létező eszközt hívott meg",
+ "ai.step.why.check_too_big": "A képellenőrzés kimaradt: a modell {n} MB, a korlát {max} MB",
+ "ai.step.why.check_no_view": "A képellenőrzés kimaradt: az épületet nem sikerült kirajzolni"
 }

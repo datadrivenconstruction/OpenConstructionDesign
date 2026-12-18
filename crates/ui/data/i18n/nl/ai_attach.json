@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Het gekozen model kan geen afbeeldingen zien. Kies een ander model in de instellingen.",
  "ai.att.plan_web": "Een afbeelding als plattegrond lezen is niet beschikbaar in de browser",
  "ai.att.plan_cut": "Het antwoord is afgebroken",
- "ai.att.plan_bad": "De afbeelding kon niet worden geopend"
+ "ai.att.plan_bad": "De afbeelding kon niet worden geopend",
+ "ai.att.fixed": "Hersteld: {what}",
+ "ai.att.fix_thickness": "{n} muurdiktes gelijkgetrokken met de gangbare",
+ "ai.att.fix_empty": "{n} lege muren weggelaten",
+ "ai.att.fix_joined": "{n} muurstukken samengevoegd of dubbelen weggelaten",
+ "ai.att.fix_corners": "{n} muureinden naar hun hoeken verplaatst",
+ "ai.att.fix_dims": "{n} muren verplaatst naar de afgedrukte {axis}-maten",
+ "ai.att.fix_openings": "{n} openingen naar hun muren verplaatst",
+ "ai.att.fix_scale": "Bladschaal 1:{scale} afgelezen uit de maten: {n} getallen komen overeen"
 }

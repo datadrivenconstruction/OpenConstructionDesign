@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Mô hình đã chọn không xem được ảnh. Hãy chọn mô hình khác trong cài đặt.",
  "ai.att.plan_web": "Không thể đọc ảnh như mặt bằng trong trình duyệt",
  "ai.att.plan_cut": "Câu trả lời bị cắt giữa chừng",
- "ai.att.plan_bad": "Không mở được ảnh"
+ "ai.att.plan_bad": "Không mở được ảnh",
+ "ai.att.fixed": "Đã sửa: {what}",
+ "ai.att.fix_thickness": "{n} độ dày tường được chỉnh về độ dày chung",
+ "ai.att.fix_empty": "{n} tường trống bị bỏ qua",
+ "ai.att.fix_joined": "{n} đoạn tường được nối hoặc bản trùng bị bỏ qua",
+ "ai.att.fix_corners": "{n} đầu tường được chuyển về góc của chúng",
+ "ai.att.fix_dims": "{n} tường được chuyển theo kích thước {axis} đã in",
+ "ai.att.fix_openings": "{n} ô mở được chuyển vào tường của chúng",
+ "ai.att.fix_scale": "Tỷ lệ bản vẽ 1:{scale} đọc từ kích thước: {n} số khớp nhau"
 }

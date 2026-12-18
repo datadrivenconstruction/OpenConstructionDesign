@@ -109,6 +109,21 @@ fn candidate(source: &str, guid: &str, main: &str) -> Option<(u8, String)> {
     None
 }
 
+/// A GlobalId as its 22 characters: the registry holds several per element, without a heap
+/// block each.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Gid([u8; 22]);
+
+impl Gid {
+    fn of(g: &str) -> Option<Self> {
+        <[u8; 22]>::try_from(g.as_bytes()).ok().map(Gid)
+    }
+
+    fn as_str(&self) -> &str {
+        std::str::from_utf8(&self.0).unwrap_or_default()
+    }
+}
+
 pub(super) struct Guids {
     /// (ext_ref kind, row) -> best (rank, GlobalId)
     ext: HashMap<(&'static str, i64), (u8, String)>,
@@ -119,12 +134,12 @@ pub(super) struct Guids {
     project: Option<String>,
     /// namespace of generated ids (main source; empty for a model that was never imported)
     seed: String,
-    done: HashMap<(String, i64), String>,
+    done: HashMap<(String, i64), Gid>,
     /// (parent GlobalId, part key) -> GlobalId the importer read for a folded part
     parts: HashMap<(String, String), String>,
     /// parts written so far per (parent kind, parent row, class): the next part key's number
     part_no: HashMap<(String, i64, String), usize>,
-    used: HashSet<String>,
+    used: HashSet<Gid>,
     /// (table, row) -> generation of a row created under an id a deleted row had (`gid_gen`)
     gens: HashMap<(String, i64), (i64, i64)>,
     pub warnings: Vec<String>,
@@ -338,12 +353,25 @@ impl Guids {
 
     /// Takes `g`, the id a type object had in an imported file, when no entity has it yet.
     pub(super) fn claim(&mut self, g: &str) -> bool {
-        is_global_id(g) && !self.reserved.contains(g) && self.used.insert(g.to_string())
+        is_global_id(g) && !self.reserved.contains(g) && Gid::of(g).is_some_and(|g| self.used.insert(g))
     }
 
     /// This GlobalId came from an imported file.
     pub(super) fn is_imported(&self, g: &str) -> bool {
         self.reserved.contains(g)
+    }
+
+    /// An entity of this file has the id already.
+    fn taken(&self, g: &str) -> bool {
+        Gid::of(g).is_some_and(|g| self.used.contains(&g))
+    }
+
+    /// Gives `g` to the entity `key`.
+    fn give(&mut self, key: (String, i64), g: &str) {
+        if let Some(g) = Gid::of(g) {
+            self.used.insert(g);
+            self.done.insert(key, g);
+        }
     }
 
     fn fresh(&mut self, kind: &str, id: i64) -> String {
@@ -365,7 +393,7 @@ impl Guids {
                 key.push_str(&format!("|#{salt}"));
             }
             let g = compress_guid(hash128(&key));
-            if !self.used.contains(&g) && !self.reserved.contains(&g) {
+            if !self.taken(&g) && !self.reserved.contains(&g) {
                 return g;
             }
         }
@@ -398,12 +426,11 @@ impl Guids {
         let want = self
             .done
             .get(&(parent.to_string(), id))
-            .and_then(|pg| self.parts.get(&(pg.clone(), part)))
+            .and_then(|pg| self.parts.get(&(pg.as_str().to_string(), part)))
             .cloned();
         match want {
-            Some(w) if !self.used.contains(&w) => {
-                self.used.insert(w.clone());
-                self.done.insert(key, w.clone());
+            Some(w) if !self.taken(&w) => {
+                self.give(key, &w);
                 format!("'{w}'")
             }
             Some(w) => {
@@ -423,9 +450,9 @@ impl Guids {
     pub(super) fn get_child(&mut self, kind: &str, id: i64, parent: (&str, i64), class: &str) -> String {
         let key = (kind.to_string(), id);
         if let Some(g) = self.done.get(&key) {
-            return format!("'{g}'");
+            return format!("'{}'", g.as_str());
         }
-        let Some(pg) = self.done.get(&(parent.0.to_string(), parent.1)).cloned() else {
+        let Some(pg) = self.done.get(&(parent.0.to_string(), parent.1)).map(|g| g.as_str().to_string()) else {
             return self.get(kind, id);
         };
         let n = self
@@ -435,21 +462,20 @@ impl Guids {
         let part = format!("{class}#{n}");
         *n += 1;
         let g = match self.parts.get(&(pg.clone(), part.clone())) {
-            Some(w) if !self.used.contains(w) => w.clone(),
+            Some(w) if !self.taken(w) => w.clone(),
             _ => {
                 let mut salt = 0u32;
                 loop {
                     let k = if salt == 0 { format!("{pg}|{part}") } else { format!("{pg}|{part}|#{salt}") };
                     let g = compress_guid(hash128(&k));
-                    if !self.used.contains(&g) && !self.reserved.contains(&g) {
+                    if !self.taken(&g) && !self.reserved.contains(&g) {
                         break g;
                     }
                     salt += 1;
                 }
             }
         };
-        self.used.insert(g.clone());
-        self.done.insert(key, g.clone());
+        self.give(key, &g);
         format!("'{g}'")
     }
 
@@ -458,7 +484,7 @@ impl Guids {
     pub(super) fn get_via(&mut self, kind: &str, id: i64, via: &[(&'static str, i64)]) -> String {
         let key = (kind.to_string(), id);
         if let Some(g) = self.done.get(&key) {
-            return format!("'{g}'");
+            return format!("'{}'", g.as_str());
         }
         let own = ext_kind(kind).map(|k| (k, id));
         let mut want = None;
@@ -491,7 +517,7 @@ impl Guids {
         }
         let mut chosen = None;
         if let Some(w) = want {
-            if self.used.contains(&w) {
+            if self.taken(&w) {
                 self.warnings.push(format!(
                     "{kind} {id}: GlobalId {w} is already used, generated a new one"
                 ));
@@ -503,8 +529,7 @@ impl Guids {
             Some(g) => g,
             None => self.fresh(kind, id),
         };
-        self.used.insert(g.clone());
-        self.done.insert(key, g.clone());
+        self.give(key, &g);
         format!("'{g}'")
     }
 }

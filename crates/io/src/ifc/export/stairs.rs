@@ -115,10 +115,10 @@ pub(super) fn stairs(
         let o = c.point3(0.0, 0.0, 0.0);
         let ax = c.axis3(o, None);
         let pl = c.placement(Some(g.storey_pl), ax);
-        // meshes come per flight (then its two stringers), then the landings
+        // meshes come per flight (then its two stringers), then the landings, winders and the post
         let per = if l.stringer.is_some() { 3 } else { 1 };
         let flights = l.flights.len();
-        let split = parts.len() == flights * per + l.landings.len() + l.winders.len();
+        let split = parts.len() == flights * per + l.landings.len() + l.winders.len() + l.has_post() as usize;
         let own = if split {
             s(NONE)
         } else {
@@ -176,6 +176,8 @@ pub(super) fn stairs(
                             format!("Landing {}", k - flights * per + 1),
                             vec![s(".LANDING.")],
                         )
+                    } else if l.has_post() && k + 1 == parts.len() {
+                        ("IFCMEMBER", "stair-post", "Post".to_string(), vec![s(".POST.")])
                     } else {
                         // a spiral's treads: one winder flight each, after the landings
                         (
@@ -256,7 +258,7 @@ pub(super) fn stairs(
             opt(sp.stringer.map(|v| v.1)),
         ]
         .join(" ");
-        let f = vec![
+        let mut f = vec![
             ("Spec", ftext(&spec)),
             ("Shape", ftext(kind)),
             ("Left", ftext(if left { "1" } else { "0" })),
@@ -274,6 +276,9 @@ pub(super) fn stairs(
             ("Width", num_t(sp.width)),
             ("Volume", num_t(q.volume)),
         ];
+        if sp.post {
+            f.push(("Post", ftext("1")));
+        }
         pset(c, "stair-pset", id, "DDC_Stair", ent, f);
         elems.push(ent);
     }

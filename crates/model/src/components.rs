@@ -364,7 +364,7 @@ fn coarser(
     let mut out: Vec<_> = levels
         .iter()
         .filter_map(|(l, e)| {
-            let b = f.build(r, *l).ok()?;
+            let b = f.build_shown(r, *l).ok()?;
             let mats = b.parts.iter().map(|p| p.material.clone()).collect();
             Some((Arc::new(b.mesh), mats, e * crown.max(1.0)))
         })
@@ -411,6 +411,9 @@ pub struct CompScene {
     /// error against the full body in metres, finest first.
     pub lods: Vec<Vec<(Arc<Mesh>, Vec<String>, f64)>>,
     pub instances: Vec<CompInstance>,
+    /// Families drawn one level coarser than asked because they are over the triangle cap of
+    /// the level (only in the view's scene; exports get the level they ask for).
+    pub simplified: Vec<String>,
 }
 
 fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
@@ -589,7 +592,7 @@ struct Row {
 }
 
 const ROW_SQL: &str =
-    "SELECT c.id, c.level, c.ctype, c.vals, c.x, c.y, c.z, c.rotation, c.mirror, \
+    "SELECT c.id, c.level, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), c.x, c.y, c.z, c.rotation, c.mirror, \
      c.host_wall, c.host_slab, c.host_ceiling, l.elevation, \
      w.ax, w.ay, w.bx, w.by, w.bulge, wl.elevation + w.base_offset, \
      sl.elevation + s.offset, cl.elevation + ce.height, c.tilt \
@@ -957,7 +960,7 @@ fn check(db: &Connection, cache: &mut Cache, s: &CompSpec) -> Result<(i64, Strin
     }
     let iv = f.assignments_text(&s.values);
     let r = f.resolve(&tv, &s.values).map_err(fam_err)?;
-    f.build(&r, Lod::Medium).map_err(fam_err)?;
+    f.build_check(&r, Lod::Medium).map_err(fam_err)?;
     Ok((level, iv))
 }
 
@@ -1036,7 +1039,7 @@ impl Model {
         }
         for t in &f.types {
             let r = f.resolve(&t.values, &[]).map_err(|e| def_err(def, e))?;
-            f.build(&r, Lod::Medium).map_err(|e| def_err(def, e))?;
+            f.build_check(&r, Lod::Medium).map_err(|e| def_err(def, e))?;
         }
         self.op("comp_family_add", |db| {
             let id = family_into(db, def)?;
@@ -1138,7 +1141,7 @@ impl Model {
             return invalid(format!("component type '{name}' exists or is empty"));
         }
         let r = f.resolve(values, &[]).map_err(fam_err)?;
-        f.build(&r, Lod::Medium).map_err(fam_err)?;
+        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
         let vals = f.assignments_text(values);
         self.op("comp_type_add", |db| {
             db.execute(
@@ -1172,7 +1175,7 @@ impl Model {
                 params![ctype, vals],
             )?;
             let r = f.resolve(values, &[]).map_err(fam_err)?;
-            f.build(&r, Lod::Medium).map_err(fam_err)?;
+            f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             check_instances(db, &format!("ctype={ctype}"))?;
             Ok(((), ctype, inv))
         })
@@ -1192,7 +1195,7 @@ impl Model {
                 return invalid("empty component type name");
             }
             let r = f.resolve(values, &[]).map_err(fam_err)?;
-            f.build(&r, Lod::Medium).map_err(fam_err)?;
+            f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             rows.push((name.trim().to_string(), f.assignments_text(values)));
         }
         self.op("comp_type_edit", |db| {
@@ -1461,7 +1464,7 @@ impl Model {
         let mut cache = Cache::default();
         let raw: Vec<(i64, i64, i64, String, String, String, f64, f64)> = {
             let mut st = self.db.prepare(
-                "SELECT c.id, c.ctype, c.level, c.vals, f.name, t.name, q.volume, q.surface \
+                "SELECT c.id, c.ctype, c.level, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), f.name, t.name, q.volume, q.surface \
                  FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
                  JOIN comp_qty q ON q.comp=c.id ORDER BY f.name, t.name, c.id",
             )?;
@@ -1527,7 +1530,7 @@ impl Model {
 
     /// Scene: shared meshes (one per family and value set) and instance placements.
     pub fn component_scene(&self, lod: Lod, level: Option<i64>) -> Result<CompScene, Error> {
-        self.component_scene_plants(lod, lod, level)
+        self.scene_of(lod, lod, level, false)
     }
 
     /// Scene with plants asked at `plant_lod` (still coarsened in a crowd) and the rest at `lod`.
@@ -1538,13 +1541,19 @@ impl Model {
         plant_lod: Lod,
         level: Option<i64>,
     ) -> Result<CompScene, Error> {
+        self.scene_of(lod, plant_lod, level, true)
+    }
+
+    /// `view`: families over the triangle cap of their level are drawn coarser (and listed in
+    /// `simplified`); without it every family is built at the level asked.
+    fn scene_of(&self, lod: Lod, plant_lod: Lod, level: Option<i64>, view: bool) -> Result<CompScene, Error> {
         let mut cache = Cache::default();
         let mut by_vals: HashMap<(i64, String), Option<(usize, f64)>> = HashMap::new();
         let mut by_key: HashMap<(i64, String), usize> = HashMap::new();
         let mut scene = CompScene::default();
         let rows: Vec<(i64, i64, String, i64, Placement)> = {
             let mut st = self.db.prepare_cached(
-                "SELECT c.id, c.ctype, c.vals, t.family, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), t.family, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id JOIN comp_type t ON t.id=c.ctype \
                  WHERE ?1 IS NULL OR c.level=?1 ORDER BY c.id",
             )?;
@@ -1590,8 +1599,16 @@ impl Model {
                                 None => {
                                     let (f, _) = cache.ctype(&self.db, ctype)?;
                                     let lod = if is_plant(&f) { crowd } else { lod };
-                                    match f.build_lenient(&r, lod) {
-                                        Ok((b, _)) => {
+                                    let built = if view && !is_plant(&f) {
+                                        f.build_view(&r, lod)
+                                    } else {
+                                        f.build_lenient_shown(&r, lod).map(|(b, _)| (b, false))
+                                    };
+                                    match built {
+                                        Ok((b, cut)) => {
+                                            if cut && !scene.simplified.contains(&f.name) {
+                                                scene.simplified.push(f.name.clone());
+                                            }
                                             scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
                                             scene.lods.push(coarser(&f, &r, lod, &b));
                                             scene.meshes.push(Arc::new(b.mesh));
@@ -1631,7 +1648,7 @@ impl Model {
             HashMap::new();
         let rows: Vec<(i64, i64, String, Placement)> = {
             let mut st = self.db.prepare_cached(
-                "SELECT c.id, c.ctype, c.vals, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 AND c.host_ceiling IS NULL ORDER BY c.id",
             )?;
             let v = st
@@ -1812,7 +1829,7 @@ impl Model {
     pub fn component_built(&self, id: i64, lod: Lod) -> Result<(Family, Resolved, Built), Error> {
         let (ctype, vals): (i64, String) = self
             .db
-            .query_row("SELECT ctype, vals FROM comp WHERE id=?1", [id], |r| {
+            .query_row(concat!("SELECT ctype, ", "(comp.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=comp.host_wall), ''))", " FROM comp WHERE id=?1"), [id], |r| {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .optional()?
@@ -1821,7 +1838,7 @@ impl Model {
         let (f, tv) = cache.ctype(&self.db, ctype)?;
         let iv = f.assignments(&vals).map_err(fam_err)?;
         let r = f.resolve(&tv, &iv).map_err(fam_err)?;
-        let (b, _) = f.build_lenient(&r, lod).map_err(fam_err)?;
+        let (b, _) = f.build_lenient_shown(&r, lod).map_err(fam_err)?;
         Ok(((*f).clone(), r, b))
     }
 }
@@ -1837,7 +1854,7 @@ pub(crate) fn check_types(db: &Connection, family: i64) -> Result<(), Error> {
     for id in ids {
         let (f, tv) = cache.ctype(db, id)?;
         let r = f.resolve(&tv, &[]).map_err(fam_err)?;
-        f.build(&r, Lod::Medium).map_err(fam_err)?;
+        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
     }
     Ok(())
 }
@@ -1931,7 +1948,7 @@ pub(crate) fn check_instances(db: &Connection, filter: &str) -> Result<(), Error
         let (f, tv) = cache.ctype(db, ctype)?;
         let iv = f.assignments(&vals).map_err(fam_err)?;
         let r = f.resolve(&tv, &iv).map_err(fam_err)?;
-        f.build(&r, Lod::Medium).map_err(fam_err)?;
+        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
     }
     Ok(())
 }

@@ -191,7 +191,7 @@ pub struct StepFile {
     ents: IdMap<Entity>,
     order: Vec<u32>,
     /// Streamed file ([`StepFile::open`]): compact slots instead of `ents`, `src` stays empty.
-    slots: IdMap<stream::Slot>,
+    slots: stream::Slots,
     lazy: Option<stream::Lazy>,
     /// Tolerant parse or open only: duplicate ids (first kept) and dangling references (left unresolved).
     pub warnings: Vec<String>,

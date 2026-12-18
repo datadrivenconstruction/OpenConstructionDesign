@@ -374,7 +374,7 @@ impl Work {
         }
         let vals = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
         let Ok(r) = f.resolve(&vals, &[]) else { return };
-        let Ok(b) = f.build(&r, Lod::Medium) else { return };
+        let Ok(b) = f.build_check(&r, Lod::Medium) else { return };
         for s in f.solids.iter().filter(|s| !s.void && s.pattern.is_empty() && matches!(s.shape, Shape::Revolve { .. })) {
             let (mut own, mut rest) = ([NONE, NONE], [NONE, NONE]);
             (own[1], rest[1]) = (-NONE, -NONE);

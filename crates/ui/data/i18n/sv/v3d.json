@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Inget att visa i 3D",
  "v3d.view_name": "3D-vy",
  "cmd.view.orbit_center": "Kretsa runt modellens mitt",
- "cmd.view.orbit_auto": "Automatisk kretsning av modellen"
+ "cmd.view.orbit_auto": "Automatisk kretsning av modellen",
+ "v3d.render.title": "Renderingsinställningar",
+ "v3d.render.sky": "Himmel",
+ "v3d.render.sky.studio": "Studio (ingen himmel)",
+ "v3d.render.sky.morning": "Morgon",
+ "v3d.render.sky.noon": "Middag",
+ "v3d.render.sky.evening": "Kväll",
+ "v3d.render.sky.overcast": "Mulet",
+ "v3d.render.bloom": "Glöd kring högdagrar",
+ "v3d.render.quality": "Kvalitet",
+ "v3d.render.fast": "Snabb",
+ "v3d.render.high": "Hög"
 }

@@ -2275,6 +2275,14 @@ impl ToolHost for Core {
         std::mem::take(&mut self.side)
     }
 
+    fn self_check_views(&mut self, changed: &[(String, J)], cancel: &ddc_ai::CancelToken) -> ddc_ai::CheckViews {
+        if self.stop.is_cancelled() || !self.images {
+            return Default::default();
+        }
+        self.drain_inbox();
+        super::self_check::views(self, changed, cancel)
+    }
+
     fn undo_last(&mut self) -> ToolOutcome {
         if !self.plan.items.is_empty() {
             return ToolOutcome::error("the plan has items: drop them first, then undo");

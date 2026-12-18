@@ -1008,6 +1008,7 @@ fn stair_flight_profiles() {
         stringer: None,
         shape: Shape::Straight,
         landing_depth: 1.0,
+        post: false,
         z: (0.0, 1.87),
     };
     let m = f.treads();

@@ -126,11 +126,11 @@ impl Model {
         let f = Family::parse(def).map_err(|e| crate::components::def_err(def, e))?;
         for t in &f.types {
             let r = f.resolve(&t.values, &[]).map_err(|e| crate::components::def_err(def, e))?;
-            f.build(&r, Lod::Medium).map_err(|e| crate::components::def_err(def, e))?;
+            f.build_check(&r, Lod::Medium).map_err(|e| crate::components::def_err(def, e))?;
         }
         if f.types.is_empty() {
             let r = f.resolve(&[], &[]).map_err(|e| crate::components::def_err(def, e))?;
-            f.build(&r, Lod::Medium).map_err(|e| crate::components::def_err(def, e))?;
+            f.build_check(&r, Lod::Medium).map_err(|e| crate::components::def_err(def, e))?;
         }
         let existing = self.family_id(&f.name)?;
         let kind = if existing.is_some() {

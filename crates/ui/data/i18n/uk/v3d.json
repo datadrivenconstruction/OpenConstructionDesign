@@ -68,5 +68,16 @@
  "v3d.msg.empty": "У 3D нічого показувати",
  "v3d.view_name": "3D-вигляд",
  "cmd.view.orbit_center": "Орбіта навколо центру моделі",
- "cmd.view.orbit_auto": "Автоматична орбіта моделі"
+ "cmd.view.orbit_auto": "Автоматична орбіта моделі",
+ "v3d.render.title": "Налаштування рендеру",
+ "v3d.render.sky": "Небо",
+ "v3d.render.sky.studio": "Студія (без неба)",
+ "v3d.render.sky.morning": "Ранок",
+ "v3d.render.sky.noon": "Полудень",
+ "v3d.render.sky.evening": "Вечір",
+ "v3d.render.sky.overcast": "Хмарно",
+ "v3d.render.bloom": "Сяйво навколо відблисків",
+ "v3d.render.quality": "Якість",
+ "v3d.render.fast": "Швидко",
+ "v3d.render.high": "Висока"
 }

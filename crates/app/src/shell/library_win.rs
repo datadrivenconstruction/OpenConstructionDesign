@@ -743,7 +743,7 @@ pub fn type_rgba(f: &Family, ty: Option<&str>, size: u32) -> Option<Vec<u8>> {
         .map(|t| t.values.clone())
         .unwrap_or_default();
     let r = f.resolve(&tv, &[]).ok()?;
-    let b = f.build(&r, Lod::Medium).ok()?;
+    let b = f.build_shown(&r, Lod::Medium).ok()?;
     (!b.mesh.triangles.is_empty()).then(|| thumb::render(&b.mesh, size, [176, 160, 140]))
 }
 

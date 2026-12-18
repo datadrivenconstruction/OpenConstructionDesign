@@ -14,6 +14,8 @@
  "ai_limits.preview_elements_desc": "Súbelo para ver más del plan en la vista previa. La vista previa se redibuja en cada fotograma, así que un número grande puede ralentizar el editor; el resto sigue listado en la tarjeta.",
  "ai_limits.critic_cycles": "Ciclos de revisión por respuesta",
  "ai_limits.critic_cycles_desc": "Súbelo para que la IA revise y corrija su respuesta más veces. Cada ciclo es un paso más del modelo, así que cuesta más y tarda más.",
+ "ai_limits.self_check_rounds": "Revisiones con imágenes de familias nuevas por respuesta",
+ "ai_limits.self_check_rounds_desc": "Súbelo para que la IA mire más veces imágenes de las familias que creó y corrija las diferencias. Cada ronda es un paso más del modelo, así que cuesta más y tarda más. 0 lo desactiva.",
  "ai_limits.variants": "Variantes por solicitud",
  "ai_limits.variants_desc": "Súbelo para obtener más alternativas que comparar. Cada variante es una ejecución completa del generador, así que el coste y el tiempo crecen.",
  "ai_limits.http_read_timeout": "Espera del modelo en la nube",
@@ -21,5 +23,7 @@
  "ai_limits.http_read_timeout_local": "Espera del modelo local",
  "ai_limits.http_read_timeout_local_desc": "Súbelo si un modelo local necesita más tiempo para responder. Uno bloqueado mantiene el chat ocupado todo ese tiempo.",
  "ai_limits.mcp_read_timeout": "Espera del servidor de herramientas",
- "ai_limits.mcp_read_timeout_desc": "Súbelo si un servidor de herramientas responde lento. Uno bloqueado mantiene el chat ocupado todo ese tiempo."
+ "ai_limits.mcp_read_timeout_desc": "Súbelo si un servidor de herramientas responde lento. Uno bloqueado mantiene el chat ocupado todo ese tiempo.",
+ "ai_limits.self_check_build_rounds": "Revisiones con imágenes del edificio por respuesta",
+ "ai_limits.self_check_build_rounds_desc": "Súbelo para que la IA mire imágenes del edificio tras sus cambios y corrija las diferencias. Cada ronda dibuja el modelo y es un paso más, así que cuesta más y tarda más. 0 lo desactiva."
 }

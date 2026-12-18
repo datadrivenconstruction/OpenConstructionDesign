@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Опорна плоча на колона",
+ "steel.type.foot_plate": "Плоча под колона",
  "steel.type.pinned": "Шарнирно съединение на греда",
  "steel.type.rigid_end_plate": "Жестка челна плоча",
  "steel.type.beam_splice": "Накрайник на греда",

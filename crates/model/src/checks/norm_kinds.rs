@@ -603,7 +603,7 @@ impl PlanFacts {
                     occupants = match &v {
                         rusqlite::types::Value::Integer(i) => Some(*i as f64),
                         rusqlite::types::Value::Real(r) => Some(*r),
-                        rusqlite::types::Value::Text(t) => t.trim().parse::<f64>().ok(),
+                        rusqlite::types::Value::Text(t) => crate::parse_invariant(t),
                         _ => None,
                     }
                     .filter(|n| n.is_finite() && *n > 0.0)

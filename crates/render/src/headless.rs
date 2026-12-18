@@ -270,6 +270,8 @@ pub struct Look<'a> {
     /// Daylight of a realistic frame, with the sky painted behind the model; with `sun` the
     /// preset keeps that sun and gives only its air. `None` keeps the default look.
     pub sky: Option<crate::style::SkyPreset>,
+    /// Screen-space reflections on the accumulated samples of a realistic frame.
+    pub reflections: bool,
 }
 
 impl Default for Look<'_> {
@@ -285,6 +287,7 @@ impl Default for Look<'_> {
             frames: crate::accum::ACCUM_FRAMES,
             bloom: true,
             sky: None,
+            reflections: true,
         }
     }
 }
@@ -379,6 +382,7 @@ pub fn render_rgba_on(
             realistic: true,
             accum: look.frames.max(1),
             bloom: look.bloom,
+            reflections: look.reflections,
             ..crate::graphics::FrameFx::from_quality(look.quality)
         };
         renderer.set_fx(Some(fx));
@@ -1291,6 +1295,41 @@ mod tests {
         assert!(diff(&moved, &first) <= 2, "while moving the frame is the plain one");
     }
 
+    /// The sun's map is drawn once per still frame: the samples move the sun within its disc
+    /// for the shading only, so 8 samples cost one shadow pass, not eight.
+    #[test]
+    fn samples_of_a_still_frame_share_one_shadow_map() {
+        let (s, cam) = box_on_plate();
+        let mut v = match Views::new(&s, 1, (128, 64)) {
+            Ok(v) => v,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        if !v.r.hdr_available() {
+            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+        }
+        v.fx = Some(realistic_fx(8, false));
+        v.r.accum_cap = None;
+        // settle the quality ladder first: its steps may resize the map
+        for _ in 0..crate::perf::LADDER + 8 {
+            v.frame(std::slice::from_ref(&cam));
+        }
+        assert!(v.r.shadow_draws() >= 1, "the plain sample draws the map");
+        let mut cam2 = cam.clone();
+        cam2.orbit(30.0, 0.0);
+        // a turned camera starts over, perhaps more than once while its chunks settle
+        let mut base = 0;
+        for _ in 0..crate::perf::LADDER + 24 {
+            v.frame(std::slice::from_ref(&cam2));
+            match v.r.accumulated() {
+                1 => base = v.r.shadow_draws(),
+                8 => break,
+                _ => {}
+            }
+        }
+        assert_eq!(v.r.accumulated(), 8);
+        assert_eq!(v.r.shadow_draws(), base, "no shadow pass for the later samples");
+    }
+
     /// Accumulation off: a realistic frame draws once and rests at once, as before.
     #[test]
     fn one_sample_realistic_frames_rest_at_once() {
@@ -1363,6 +1402,83 @@ mod tests {
         for (x, y) in [(1, 1), (94, 1), (1, 94), (94, 94)] {
             assert!(diff(&px(&on, x, y), &px(&off, x, y)) <= 6, "far corner ({x},{y}) keeps its pixel");
         }
+    }
+
+    /// Water mirrors a red block standing behind it once the frame has gathered samples (screen
+    /// space, from the mean so far); the plain sample mirrors only the sky there.
+    #[test]
+    fn still_water_mirrors_the_model_beside_it() {
+        use crate::style::SkyPreset;
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let red = crate::scene::tag_rgb([200, 30, 30], false);
+        let (x0, x1, y0, y1, h) = (-1.5_f32, 1.5_f32, 3.0_f32, 4.0_f32, 3.0_f32);
+        let mut m = vec![quad(1, 25, [[-6., -6., 0.], [6., -6., 0.], [6., 3., 0.], [-6., 3., 0.]])];
+        m.push(quad(2, red, [[x0, y0, 0.], [x1, y0, 0.], [x1, y0, h], [x0, y0, h]]));
+        m.push(quad(2, red, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]));
+        let s = Scene::new(m);
+        let cam = OrbitCamera {
+            target: Vec3::new(0.0, 1.0, 0.8),
+            yaw: -std::f32::consts::FRAC_PI_2,
+            pitch: 0.05,
+            distance: 12.0,
+            scene_radius: 6.0,
+            ..Default::default()
+        };
+        let size = (96_u32, 96_u32);
+        let shot = |reflections| {
+            render_rgba(&s, &cam, size, &Look { realistic: true, frames: 12, bloom: false, reflections, sky: Some(SkyPreset::Noon), ..Look::default() })
+        };
+        let (Ok(plain), Ok(still)) = (shot(false), shot(true)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        // the block's mirror image: the middle of its face mirrored below the water, seen at a
+        // grazing angle where water mirrors strongly; the sky it hides there is blue, the block red
+        let c = cam.view_proj(1.0) * Vec3::new(0.0, y0, -0.5 * h).extend(1.0);
+        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 96.0) as usize);
+        let lean = |p: [u8; 3]| i32::from(p[0]) - i32::from(p[2]);
+        let (a, b) = (px(&plain, x, y), px(&still, x, y));
+        let col = |i: &Image| (40..90).step_by(5).map(|y| px(i, 48, y)).collect::<Vec<_>>();
+        assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
+    }
+
+    /// A block on the painted ground darkens it on the side away from the sun.
+    #[test]
+    fn a_block_casts_its_shadow_on_the_painted_ground() {
+        use crate::style::SkyPreset;
+        let (az, _) = SkyPreset::Noon.sun_angles();
+        let (sa, ca) = az.to_radians().sin_cos();
+        let mut b = SceneMesh {
+            element: 1,
+            tag: crate::scene::tag_rgb([192, 192, 192], false),
+            positions: vec![[-1., -1., 3.], [1., -1., 3.], [1., 1., 3.], [-1., 1., 3.]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        for (p, q) in [([-1., -1.], [1., -1.]), ([1., -1.], [1., 1.]), ([1., 1.], [-1., 1.]), ([-1., 1.], [-1., -1.])] {
+            let k = b.positions.len() as u32;
+            b.positions.extend([[p[0], p[1], 0.], [q[0], q[1], 0.], [q[0], q[1], 3.], [p[0], p[1], 3.]]);
+            b.triangles.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+        }
+        let s = Scene::new(vec![b]);
+        // seen across the sun's direction: the lit and the shadowed side lie left and right
+        let cam = OrbitCamera {
+            target: Vec3::ZERO,
+            yaw: (-sa).atan2(ca),
+            pitch: 0.9,
+            distance: 14.0,
+            scene_radius: 4.0,
+            ..Default::default()
+        };
+        let look = Look { realistic: true, frames: 4, bloom: false, sky: Some(SkyPreset::Noon), ..Look::default() };
+        let Ok(img) = render_rgba(&s, &cam, (128, 128), &look) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        let at = |d: f32| {
+            let c = cam.view_proj(1.0) * Vec3::new(sa * d, ca * d, 0.0).extend(1.0);
+            let p = px(&img, ((c.x / c.w * 0.5 + 0.5) * 128.0) as usize, ((0.5 - c.y / c.w * 0.5) * 128.0) as usize);
+            p.iter().map(|v| i32::from(*v)).sum::<i32>() / 3
+        };
+        let (lit, dark) = (at(2.0), at(-2.0));
+        assert!(dark + 25 < lit, "ground towards the sun {lit}, behind the block {dark}");
     }
 
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than

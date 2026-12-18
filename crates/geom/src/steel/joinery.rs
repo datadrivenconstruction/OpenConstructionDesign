@@ -810,7 +810,7 @@ fn with_mats(order: &[usize], ms: &[&Joined]) -> Params {
 /// The connection a column foot with nothing below takes.
 pub fn propose_base(col: &Joined) -> Proposal {
     let (kind, topo, reason) = match col.mat {
-        Mat::Steel => (Some(ConnKind::BasePlate), Topo::Base, "steel column foot: base plate with anchor rods"),
+        Mat::Steel => (Some(ConnKind::FootPlate), Topo::Base, "steel column foot: foot plate with anchor rods"),
         Mat::Timber => (
             None,
             Topo::Base,

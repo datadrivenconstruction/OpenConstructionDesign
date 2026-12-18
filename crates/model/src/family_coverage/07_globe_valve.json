@@ -1,0 +1,53 @@
+{
+ "name": "Globe valve flanged with handwheel",
+ "category": "pipe_fitting",
+ "ifc": "IfcValve REGULATING",
+ "params": [
+  {"name": "DN", "type": "length", "unit": "mm", "default": 80},
+  {"name": "L", "type": "length", "unit": "mm", "default": 310},
+  {"name": "D", "type": "length", "unit": "mm", "default": 200},
+  {"name": "K", "type": "length", "unit": "mm", "default": 160},
+  {"name": "Lh", "type": "length", "unit": "mm", "default": 18},
+  {"name": "N", "type": "int", "default": 8, "min": 4, "max": 16},
+  {"name": "C", "type": "length", "unit": "mm", "default": 20},
+  {"name": "Hs", "type": "length", "unit": "mm", "default": 350},
+  {"name": "Dw", "type": "length", "unit": "mm", "default": 200},
+  {"name": "StemR", "type": "length", "formula": "DN * 0.06 + 6mm"},
+  {"name": "Hb", "type": "length", "formula": "Hs * 0.6"},
+  {"name": "Open", "type": "bool", "scope": "instance", "default": true},
+  {"name": "Lift", "type": "length", "formula": "if(Open, DN * 0.25, 0mm)"}
+ ],
+ "forms": [
+  {"name": "CoarseRun", "extrude": {"circle": ["0", "0", "D / 2"]}, "dir": "x", "z": ["-L / 2", "L / 2"], "detail": "coarse", "material": "Painted cast iron"},
+  {"name": "CoarseTop", "extrude": {"circle": ["0", "0", "DN * 0.55"]}, "z": ["0", "Hs"], "detail": "coarse", "material": "Painted cast iron"},
+  {"name": "FlangeIn", "extrude": {"ring": ["0", "0", "D / 2", "DN / 2"]}, "dir": "x", "z": ["-L / 2", "-L / 2 + C"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "FlangeOut", "extrude": {"ring": ["0", "0", "D / 2", "DN / 2"]}, "dir": "x", "z": ["L / 2 - C", "L / 2"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "HolesIn", "void": true, "extrude": {"circle": ["K / 2", "0", "Lh / 2"]}, "dir": "x", "z": ["-L / 2", "-L / 2 + C"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)"},
+  {"name": "HolesOut", "void": true, "extrude": {"circle": ["K / 2", "0", "Lh / 2"]}, "dir": "x", "z": ["L / 2 - C", "L / 2"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)"},
+  {"name": "StudsIn", "extrude": {"circle": ["K / 2", "0", "Lh / 2 - 2mm"]}, "dir": "x", "z": ["-L / 2 + C", "-L / 2 + C + 12mm"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)", "detail": "fine", "material": "Galvanised steel"},
+  {"name": "StudsOut", "extrude": {"circle": ["K / 2", "0", "Lh / 2 - 2mm"]}, "dir": "x", "z": ["L / 2 - C - 12mm", "L / 2 - C"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)", "detail": "fine", "material": "Galvanised steel"},
+  {"name": "Body", "revolve": {"poly": [["DN / 2", "-L / 2 + C"], ["DN * 0.6", "-L / 2 + C"], ["DN * 0.95", "-L * 0.2"], ["DN * 0.95", "L * 0.2"], ["DN * 0.6", "L / 2 - C"], ["DN / 2", "L / 2 - C"]]}, "dir": "x", "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "BonnetFlange", "extrude": {"circle": ["0", "0", "DN * 0.75"]}, "z": ["DN * 0.7", "DN * 0.7 + C * 0.8"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "Bonnet", "revolve": {"poly": [["0", "DN * 0.7"], ["DN * 0.55", "DN * 0.7"], ["DN * 0.45", "Hb"], ["DN * 0.25", "Hb + 20mm"], ["0", "Hb + 20mm"]]}, "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "Yoke", "extrude": {"rect": ["-DN * 0.35", "-8mm", "-DN * 0.35 + 12mm", "8mm"]}, "z": ["Hb + 10mm", "Hs - 25mm"], "pattern": "array(2, DN * 0.7 - 12mm, 0mm, 0mm)", "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "YokeTop", "extrude": {"rect": ["-DN * 0.35", "-12mm", "DN * 0.35", "12mm"]}, "z": ["Hs - 30mm", "Hs - 18mm"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "Stem", "extrude": {"circle": ["0", "0", "StemR"]}, "z": ["Hb", "Hs + Lift + 25mm"], "material": "Stainless steel"},
+  {"name": "Rim", "revolve": {"circle": ["Dw / 2 - 8mm", "Hs + Lift", "7mm"]}, "material": "Red painted steel"},
+  {"name": "Spokes", "extrude": {"rect": ["0", "-5mm", "Dw / 2 - 12mm", "5mm"]}, "z": ["Hs + Lift - 4mm", "Hs + Lift + 4mm"], "pattern": "polar(3, 0mm, 0mm)", "detail": ["medium", "fine"], "material": "Red painted steel"},
+  {"name": "Hub", "extrude": {"circle": ["0", "0", "StemR * 2"]}, "z": ["Hs + Lift - 8mm", "Hs + Lift + 8mm"], "material": "Red painted steel"}
+ ],
+ "connectors": [
+  {"name": "In", "kind": "pipe", "at": ["-L / 2", "0", "0"], "dir": ["-1", "0", "0"], "size": "DN", "side": "inlet"},
+  {"name": "Out", "kind": "pipe", "at": ["L / 2", "0", "0"], "dir": ["1", "0", "0"], "size": "DN", "side": "outlet"}
+ ],
+ "types": [
+  {"name": "DN50 PN16", "values": {"DN": 50, "L": 230, "D": 165, "K": 125, "Lh": 18, "N": 4, "C": 19, "Hs": 300, "Dw": 160}},
+  {"name": "DN65 PN16", "values": {"DN": 65, "L": 290, "D": 185, "K": 145, "Lh": 18, "N": 8, "C": 19, "Hs": 320, "Dw": 180}},
+  {"name": "DN80 PN16", "values": {"DN": 80, "L": 310, "D": 200, "K": 160, "Lh": 18, "N": 8, "C": 20, "Hs": 350, "Dw": 200}},
+  {"name": "DN100 PN16", "values": {"DN": 100, "L": 350, "D": 220, "K": 180, "Lh": 18, "N": 8, "C": 20, "Hs": 400, "Dw": 250}},
+  {"name": "DN150 PN16", "values": {"DN": 150, "L": 480, "D": 285, "K": 240, "Lh": 22, "N": 8, "C": 22, "Hs": 520, "Dw": 315}}
+ ],
+ "tests": [
+  {"Open": false}
+ ]
+}

@@ -306,7 +306,10 @@ pub struct WorldPort {
     pub system: Option<SystemKind>,
     pub at: (f64, f64, f64),
     pub dir: (f64, f64, f64),
+    /// Diameter, or the width of a rectangular connector.
     pub size: f64,
+    /// Height of a rectangular connector; None: round.
+    pub height: Option<f64>,
 }
 
 /// Shortest segment a run keeps; closer consecutive points are one point. Equal to the node
@@ -791,6 +794,7 @@ impl Model {
                     at,
                     dir: (d.0 - o.0, d.1 - o.1, d.2 - o.2),
                     size: p.size,
+                    height: p.height,
                 });
             }
         }
@@ -1614,7 +1618,10 @@ impl Model {
             }
             _ => {
                 let mut sec = main.section;
-                sec.shape = Shape::Round { d: port.size };
+                sec.shape = match port.height {
+                    Some(h) => Shape::Rect { w: port.size, h },
+                    None => Shape::Round { d: port.size },
+                };
                 RunSpec::new(system, main.level, sec, vec![])
             }
         };

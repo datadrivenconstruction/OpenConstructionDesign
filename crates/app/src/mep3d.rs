@@ -192,6 +192,8 @@ struct CompSrc {
     insts: Vec<(i64, usize, [f64; 12])>,
     /// Per mesh: group key, prototype, coarser pictures and screen ladder of each colour group.
     groups: Vec<Vec<CompGroup>>,
+    /// Families drawn one level coarser than the view's level (over the triangle cap).
+    simplified: Vec<String>,
 }
 
 type CompGroup = (u64, Arc<SceneMesh>, Vec<(Arc<SceneMesh>, f32)>, Vec<f32>);
@@ -675,6 +677,9 @@ pub fn scene(ed: &mut Editor) -> Scene {
     if !src_ok {
         big.comp_src = comp_src(&ed.model, plants).map(Arc::new);
         tm.comp_meshes_built = true;
+        if let Some(s) = big.comp_src.as_ref().filter(|s| !s.simplified.is_empty()) {
+            ed.status = Some(crate::tr("mep3d.simplified", &[("n", &s.simplified.join(", "))]));
+        }
     }
     if fresh || !src_ok {
         big.comps = match &big.comp_src {
@@ -832,7 +837,7 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
             out.push((key, Arc::new(proto), levels, screen));
         }
     }
-    Some(CompSrc { head, plants, insts, groups })
+    Some(CompSrc { head, plants, insts, groups, simplified: cs.simplified.clone() })
 }
 
 /// Components placed for `level`: a group per shared mesh, placements are matrices with

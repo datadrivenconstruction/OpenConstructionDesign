@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Așteptare model local",
  "ai_limits.http_read_timeout_local_desc": "Măriți dacă un model local are nevoie de mai mult timp să răspundă. Unul blocat ține chatul ocupat atâta timp.",
  "ai_limits.mcp_read_timeout": "Așteptare server de instrumente",
- "ai_limits.mcp_read_timeout_desc": "Măriți dacă un server de unelte răspunde lent. Unul blocat ține chatul ocupat atâta timp."
+ "ai_limits.mcp_read_timeout_desc": "Măriți dacă un server de unelte răspunde lent. Unul blocat ține chatul ocupat atâta timp.",
+ "ai_limits.self_check_rounds": "Verificări cu imagini ale familiilor noi per răspuns",
+ "ai_limits.self_check_rounds_desc": "Măriți valoarea pentru ca IA să privească de mai multe ori imagini ale familiilor create și să corecteze nepotrivirile. Fiecare rundă este încă un pas al modelului, deci costă mai mult și durează mai mult. 0 o dezactivează.",
+ "ai_limits.self_check_build_rounds": "Verificări cu imagini ale clădirii per răspuns",
+ "ai_limits.self_check_build_rounds_desc": "Măriți valoarea pentru ca IA să privească imagini ale clădirii după modificările sale și să corecteze nepotrivirile. Fiecare rundă desenează modelul și este încă un pas, deci costă mai mult și durează mai mult. 0 o dezactivează."
 }

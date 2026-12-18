@@ -533,7 +533,7 @@ impl Frame {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum JointKind {
-    /// Column foot: base plate with anchor bolts.
+    /// Column foot: foot plate with anchor bolts.
     Base,
     /// Lattice node: gusset plate, one fastener group per member end.
     Gusset,

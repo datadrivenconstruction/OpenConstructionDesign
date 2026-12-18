@@ -7,8 +7,10 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::io::BufRead;
 
 use super::ifc2x3;
+use super::post::Put;
 use crate::ifc::foreign::Unit;
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::ifc::step::{compress_guid, hash128, is_global_id, reals, text, TRAILER};
@@ -53,11 +55,12 @@ impl<'a> Out<'a> {
         };
         for (id, class) in f.iter() {
             o.next = o.next.max(id + 1);
-            if let Some(g) = f.str_at(id, 0).filter(|g| is_global_id(g)) {
+            // read through the bounded leaf cache: a streamed file does not keep every entity
+            let Some(a) = f.leaf(id) else { continue };
+            if let Some(g) = a.first().and_then(Value::as_str).filter(|g| is_global_id(g)) {
                 o.ids.entry(g.to_string()).or_insert(id);
             }
-            let a = f.args(id);
-            if let Some(n) = f.str_at(id, 2).filter(|n| !n.is_empty()) {
+            if let Some(n) = a.get(2).and_then(Value::as_str).filter(|n| !n.is_empty()) {
                 o.named.insert((class.to_string(), n.to_string()));
             }
             match class {
@@ -265,29 +268,83 @@ impl<'a> Out<'a> {
     fn finish(self, body: &str) -> String {
         let mut out = String::with_capacity(body.len() + self.lines.len() * 100);
         for l in body.split_inclusive('\n') {
-            let id = l
-                .strip_prefix('#')
-                .and_then(|r| r.split_once('='))
-                .and_then(|(n, _)| n.parse::<u32>().ok());
-            match id.and_then(|i| self.left.get(&i).map(|m| (i, m))) {
-                Some((i, m)) => {
-                    if let (false, Some(ix), Some(class)) = (m.is_empty(), self.at.get(&i), self.f.type_of(i)) {
-                        let mut a = self.f.args(i).to_vec();
-                        a[*ix] = Value::List(m.iter().map(|x| Value::Ref(*x)).collect());
-                        out.push_str(&ifc2x3::line(i, class, &a));
-                        out.push('\n');
-                    }
-                }
-                None => out.push_str(l),
-            }
+            self.line(l, &mut out);
         }
-        for l in &self.lines {
-            out.push_str(l);
-            out.push('\n');
-        }
-        out.push_str(TRAILER);
+        self.tail(&mut out);
         out
     }
+
+    /// One line of the file: a relation that lost members is written with what is left.
+    fn line(&self, l: &str, out: &mut dyn Put) {
+        match super::post::line_id(l).and_then(|i| self.left.get(&i).map(|m| (i, m))) {
+            Some((i, m)) => {
+                if let (false, Some(ix), Some(class)) = (m.is_empty(), self.at.get(&i), self.f.type_of(i)) {
+                    let mut a = self.f.args(i).to_vec();
+                    a[*ix] = Value::List(m.iter().map(|x| Value::Ref(*x)).collect());
+                    out.put(&ifc2x3::line(i, class, &a));
+                    out.put("\n");
+                }
+            }
+            None => out.put(l),
+        }
+    }
+
+    /// The added lines and the end of the file.
+    fn tail(&self, out: &mut dyn Put) {
+        for l in &self.lines {
+            out.put(l);
+            out.put("\n");
+        }
+        out.put(TRAILER);
+    }
+}
+
+/// What the kept units add to the file `f`; None when nothing.
+fn plan<'a>(f: &'a StepFile, units: &[Unit], kept: &super::post::Kept) -> Option<Out<'a>> {
+    let mut o = Out::new(f);
+    // a type the post pass writes for its elements (with its material) is not written bare
+    o.skip = kept.values().map(|k| k.guid.clone()).collect();
+    for u in units.iter().filter(|u| u.entity) {
+        o.entity(u);
+    }
+    for u in units.iter().filter(|u| !u.entity) {
+        o.relation(u);
+    }
+    (!(o.lines.is_empty() && o.left.is_empty())).then_some(o)
+}
+
+/// [`apply`] over a file read line by line (`src`, the text of `f`), written to `out` as it is
+/// made. False when there is nothing to add: `out` got nothing and the file stays as it is.
+pub(super) fn apply_into(
+    f: &StepFile,
+    src: &mut dyn BufRead,
+    units: &[Unit],
+    kept: &super::post::Kept,
+    out: &mut dyn Put,
+) -> Result<bool, String> {
+    if units.is_empty() {
+        return Ok(false);
+    }
+    let Some(o) = plan(f, units, kept) else {
+        return Ok(false);
+    };
+    let (mut l, mut data) = (String::new(), false);
+    loop {
+        l.clear();
+        if src.read_line(&mut l).map_err(|e| format!("kept entities: {e}"))? == 0 {
+            return Err("kept entities: file has no trailer".into());
+        }
+        if data && l == "ENDSEC;\n" {
+            break;
+        }
+        data |= l == "DATA;\n";
+        o.line(&l, out);
+        if out.stopped() {
+            return Ok(true);
+        }
+    }
+    o.tail(out);
+    Ok(true)
 }
 
 /// `text_in` with the kept units written; the text itself when there is nothing to add.
@@ -297,17 +354,8 @@ pub(super) fn apply<'a>(text_in: &'a str, units: &[Unit], kept: &super::post::Ke
     }
     let f = StepFile::parse(text_in.as_bytes()).map_err(|e| format!("kept entities: {e}"))?;
     let body = text_in.strip_suffix(TRAILER).ok_or("kept entities: file has no trailer")?;
-    let mut o = Out::new(&f);
-    // a type the post pass writes for its elements (with its material) is not written bare
-    o.skip = kept.values().map(|k| k.guid.clone()).collect();
-    for u in units.iter().filter(|u| u.entity) {
-        o.entity(u);
-    }
-    for u in units.iter().filter(|u| !u.entity) {
-        o.relation(u);
-    }
-    if o.lines.is_empty() && o.left.is_empty() {
+    let Some(o) = plan(&f, units, kept) else {
         return Ok(Cow::Borrowed(text_in));
-    }
+    };
     Ok(Cow::Owned(o.finish(body)))
 }

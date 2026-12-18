@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "所选模型无法识别图片。请在设置中选择其他模型。",
  "ai.att.plan_web": "浏览器中无法将图片作为平面图读取",
  "ai.att.plan_cut": "回答被截断",
- "ai.att.plan_bad": "无法打开图片"
+ "ai.att.plan_bad": "无法打开图片",
+ "ai.att.fixed": "已修正：{what}",
+ "ai.att.fix_thickness": "{n} 处墙厚已统一为常用厚度",
+ "ai.att.fix_empty": "已略过 {n} 面空墙",
+ "ai.att.fix_joined": "已合并 {n} 段墙体或略过重复项",
+ "ai.att.fix_corners": "{n} 个墙端已移至墙角",
+ "ai.att.fix_dims": "{n} 面墙已移至图上标注的 {axis} 尺寸",
+ "ai.att.fix_openings": "{n} 个洞口已移至所属墙体上",
+ "ai.att.fix_scale": "根据尺寸读出图纸比例 1:{scale}：{n} 个数字一致"
 }

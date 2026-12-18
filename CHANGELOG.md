@@ -3,6 +3,42 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.0.6 (2026-12-18)
+
+### AI generation
+- The AI builds families in one call from a description: tables of sizes, nested families, hollow profiles, bends, axis turns, plan symbols, voids that cut the display, rectangular connectors, a thickness taken from the host wall, and every problem reported at once (at most 30 written). Parts without a unit in a formula are accepted.
+- A family drawn in the 3D view gets size-aware facets, chamfers and a material per role; very large families are simplified in the view only (the export stays exact) and the status line says so.
+- Complex elements from the chat: spiral stairs with railings, ramps, balcony edges, curved curtain walls, mansard, sawtooth and vault roofs, and domes. Older projects are unchanged; the IFC export keeps spiral treads as flights with quantities.
+- A family and its placements come in one request: the family is defined, its types get their own values, and the instances are placed by family and type name. Unticking the family in the review takes its instances off, and one undo removes everything.
+- Plan to model: a vector PDF without a printed scale takes it from its dimension numbers, rooms come from closed spaces, wall thicknesses are clustered, and the chat says where the scale came from.
+- Members placed from the chat meet their supports; a column foot snaps to a grid node only within 0.1 m.
+- Visual self-check: after an answer that changed the model, the model looks at pictures of what it built. It works on one copy of the model per round, a model over 16 MiB is skipped with the reason in the step, a failure of the provider is shown, and for building edits it is off by default. Its quality has not been measured; the AI tests use recorded answers, so no quality is promised.
+- Ten chat routes for services are scored on family connectors, routes end on connectors at their size, and fan coils take chilled water. Furnishing keeps the rest of a row when one item is skipped and reports overlaps.
+- Requests for a north or south facade follow the project's true north, also on rotated buildings and curved walls.
+- Design checks from the chat give located findings (name, level, point on the plan): egress from the far corner, occupancy, wheelchair doors. Facades are found from the outside of each wall, including walled yards.
+- Quantities and schedules: wall net area and face, bar weight, fire rating or department columns; group headings are listed in the reply; totals say when blank cells were left out and show partial totals in the total row and in xlsx.
+- AI photo (command line): `ddc ai-photo` writes aligned depth, normal, mask and edge pictures of a view and shows what would be sent. Sending needs `--send --yes` and your own provider key in `DDC_AI_PHOTO_KEY`; nothing is sent otherwise. The result is labelled "AI-enhanced, details may be invented" and is for marketing, not for drawings.
+
+### Realistic 3D view
+- Still frames average up to 64 samples; daylight comes from an analytic sky with fair-weather clouds and a bluer zenith; glass reflects the sky and the model; open ground takes the sun's shadow; bloom spreads light only. Shots of a house, an office tower and an interior are available in every sky preset.
+
+### Quantities
+- The volume of an old family whose cut runs partly outside its body changes: only the material really removed is subtracted, so quantities of existing families with such cuts may go up (now correct).
+
+### Drawings and clashes
+- Drawing sets number rooms without a number (101, 102, ...) and add axes. Sheet tools keep one title-block rule, space dimension chains for the coarsest scale and report a view centred over another view.
+- Clash lists name runs by kind (duct, pipe, tray, conduit) as pills that select the run. Bulk clash fixing uses the ceiling of the storey only.
+
+### Interface
+- Commands that change nothing say why, with step hints for Rotate, Array, Split, Roof, Slab and Section, in every language.
+- Sending to and opening from an ERP show phase, count and time with Cancel; a Cancel after the upload was accepted says the revision exists.
+- Some family and role names are plainer; old projects open unchanged.
+
+### Reliability
+- IFC save holds far less memory: the post-pass runs from file to file instead of holding the whole file, Cancel works between steps and no temporary files are left. Very large models still need memory for their elements.
+- DXF and DWG import skips entities beyond 1e9 m and no longer limits angles or bulges by length.
+- An AI crash draft is dated by the newer of work.db and its log; the command line refuses a --view keyword in other letters at parse time.
+
 ## 2.0.5 (2026-12-18)
 
 ### AI generation
@@ -664,7 +700,7 @@ Version 2.0 brings a whole project from one description, an AI that can use ever
 - Scrollbars never cover content.
 - The model summary counts members, plates and other solids.
 - Realism checks of steel joints scale to large models.
-- Steel gusset, end plate and base plate bolts fit the connected section: heads and nuts stay clear of sloped angle legs and leaning columns, and joints that would fail the check are not placed.
+- Steel gusset, end plate and foot plate bolts fit the connected section: heads and nuts stay clear of sloped angle legs and leaning columns, and joints that would fail the check are not placed.
 - Every locale has all interface texts.
 - Materials set by scripts render in 3D; script-made parts are listed in the project browser.
 - Geometry and export errors name the element and the next step; the SVG export explains what it includes.

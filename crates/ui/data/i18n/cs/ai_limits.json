@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Čekání na lokální model",
  "ai_limits.http_read_timeout_local_desc": "Zvyšte, pokud lokální model potřebuje na odpověď víc času. Zaseknutý drží chat obsazený takto dlouho.",
  "ai_limits.mcp_read_timeout": "Čekání na server nástrojů",
- "ai_limits.mcp_read_timeout_desc": "Zvyšte, pokud server nástrojů odpovídá pomalu. Zaseknutý drží chat obsazený takto dlouho."
+ "ai_limits.mcp_read_timeout_desc": "Zvyšte, pokud server nástrojů odpovídá pomalu. Zaseknutý drží chat obsazený takto dlouho.",
+ "ai_limits.self_check_rounds": "Obrazové kontroly nových rodin na odpověď",
+ "ai_limits.self_check_rounds_desc": "Zvyšte, aby si umělá inteligence vícekrát prohlédla obrázky vytvořených rodin a opravila rozdíly. Každé kolo je další krok modelu, takže stojí víc a trvá déle. 0 kontrolu vypne.",
+ "ai_limits.self_check_build_rounds": "Obrazové kontroly budovy na odpověď",
+ "ai_limits.self_check_build_rounds_desc": "Zvyšte, aby si umělá inteligence po svých změnách prohlédla obrázky budovy a opravila rozdíly. Každé kolo vykreslí model a je dalším krokem, takže stojí víc a trvá déle. 0 kontrolu vypne."
 }

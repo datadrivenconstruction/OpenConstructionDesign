@@ -191,7 +191,7 @@ fn plate(lua: &Lua, t: Option<Table>) -> LResult<(GroupH, Table)> {
     let th = o.len_in("thickness", 0.012, 0.001, 1.0)?;
     let mat = o.mat("material", "S355")?;
     let name = o.text("name", "plate")?;
-    let role = o.choice("role", "plate", &["plate", "panel", "gusset", "base_plate", "tread"])?;
+    let role = o.choice_as("role", "plate", &["plate", "panel", "gusset", "foot_plate", "tread"], &[("base_plate", "foot_plate")])?;
     o.done()?;
     let mut em = Em::new(lua, "plate");
     if em.panel(&role, &pts, th, &mat)? == 0 {

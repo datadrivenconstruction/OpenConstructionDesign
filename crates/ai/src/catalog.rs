@@ -689,7 +689,7 @@ fn words_lang(what: &str) -> Schema {
 /// Connection type keys of the catalogue (steel, timber, concrete, mixed), plus `auto`.
 const STEEL_TYPES: [&str; 16] = [
     "auto",
-    "base_plate",
+    "foot_plate",
     "pinned",
     "rigid_end_plate",
     "beam_splice",
@@ -720,7 +720,7 @@ fn connect_members() -> Schema {
         (
             "members",
             opt(desc(
-                "column:ID / beam:ID, in this order per type: base_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
+                "column:ID / beam:ID, in this order per type: foot_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
                 arr(str_()),
             )),
         ),
@@ -1301,7 +1301,7 @@ fn author_scene() -> Schema {
 fn create_room() -> Schema {
     let opening = |what: &'static str, presets: &'static str, names: &'static [&'static str]| {
         obj(vec![
-            ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way (+y north); the longest of equals", enum_(&["north", "south", "east", "west"])))),
+            ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way by true north; the longest of equals", enum_(&["north", "south", "east", "west"])))),
             ("wall_index", opt(desc("Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)", int_range(0, 63)))),
             ("preset", opt(desc(presets, enum_(names)))),
             ("width", opt(desc("Width in metres instead of the preset's", num()))),
@@ -1918,7 +1918,7 @@ pub const MASS_EDITS: [&str; 14] = [
     "push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face", "wall", "curtain", "slab", "roof", "floors",
     "paint",
 ];
-/// Face sides of `edit_mass` and the `mass:ID@side` pin; north is +y.
+/// Face sides of `edit_mass` and the `mass:ID@side` pin; north is the project's true north.
 pub const MASS_SIDES: [&str; 6] = ["top", "bottom", "north", "south", "east", "west"];
 const CREATE_ROOM_HELP: &str = "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given. Give polygon or rect.";
 
@@ -1931,7 +1931,7 @@ fn edit_mass() -> Schema {
         ("why", why()),
         ("mass", desc("mass:ID", str_max(40))),
         ("action", desc("Which history step", enum_(&MASS_EDITS))),
-        ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z]", arr_max(face(), 64)))),
+        ("faces", opt(desc("Face tags, sides (true north) or points [x, y, z]", arr_max(face(), 64)))),
         ("distance", opt(desc("Metres; curtain: step", num()))),
         ("angle", opt(desc("draft or roof: degrees", num()))),
         ("material", opt(desc("paint: material name", str_max(80)))),
@@ -1963,7 +1963,7 @@ fn make_family() -> Schema {
     ])
 }
 
-const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, cx, cy); revolve `dir` x for a pipe axis; `turn` [angle, cx, cy] swings a part; `visible` hides it unless true. Place via create_type (cat comp, fields.family), create_elements.";
+const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, lookup:[{key, params, rows:{size: [values]}}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `lookup` makes the listed params follow a size key (the first row whose size is >= the key, above the table the last row): types set the key only, e.g. DN 50: [165, 125, 4]; `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.";
 
 const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|member_ends|plate, ...} or {op: pattern, ...}. Forms are extrude, revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines). A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; {action: convert, target, to: beam|brace|column} types a straight extrusion solid (section matched or made, material kept); {action: member_ends, target, start, end} moves the ends of a solid, beam, brace or column onto work points (their `axis` in get_element); a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern}. A boolean works on masses (make operands with action mass) and keeps both (`keep_tool` true), adding a linked result mass. Later operations name the creating op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.";
 
@@ -2011,7 +2011,7 @@ fn define_family() -> Schema {
         (
             "family",
             desc(
-                "{name, category, host, ifc, params:[{name, type, scope, unit, default|formula, min, max}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend, dir, z, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], types:[{name, values}], tests}",
+                "{name, category, unit, params, parts, forms, connectors, symbols, sizes, types, tests}: grammar in help define_family",
                 map(),
             ),
         ),
@@ -3716,7 +3716,7 @@ mod tests {
     #[test]
     fn connect_members_type_is_optional_and_checked_when_given() {
         assert_eq!(validate(spec("connect_members"), &json!({ "title": "Nodes" })), Ok(()));
-        let t = json!({ "title": "Nodes", "type": "base_plate", "members": ["column:1"] });
+        let t = json!({ "title": "Nodes", "type": "foot_plate", "members": ["column:1"] });
         assert_eq!(validate(spec("connect_members"), &t), Ok(()));
         assert!(validate(spec("connect_members"), &json!({ "title": "x", "type": "weld_all" })).is_err());
     }

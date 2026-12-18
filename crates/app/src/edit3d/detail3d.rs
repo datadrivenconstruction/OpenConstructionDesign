@@ -68,6 +68,8 @@ struct WallLine {
     base: f64,
     top: f64,
     t: f64,
+    /// A curtain wall: never a parapet, and no downpipe runs down it.
+    glass: bool,
 }
 
 fn walls(m: &ddc_model::Model) -> Vec<WallLine> {
@@ -85,11 +87,36 @@ fn walls(m: &ddc_model::Model) -> Vec<WallLine> {
                     base,
                     top: base + r.get::<_, f64>(5)?,
                     t: r.get(6)?,
+                    glass: false,
                 })
             })?
             .collect()
         })
         .unwrap_or_default()
+}
+
+/// Curtain walls as lines in plan, an arc as its chords.
+fn glazing(m: &ddc_model::Model) -> Vec<WallLine> {
+    let sql = "SELECT c.ax, c.ay, c.bx, c.by, c.bulge, l.elevation + c.base_offset, c.height \
+               FROM curtain_wall c JOIN level l ON l.id=c.level";
+    let rows: Vec<[f64; 7]> = m
+        .sql()
+        .prepare(sql)
+        .and_then(|mut st| {
+            st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?]))?.collect()
+        })
+        .unwrap_or_default();
+    let mut out = vec![];
+    for [ax, ay, bx, by, bulge, base, h] in rows {
+        let (a, b) = (v2(ax, ay), v2(bx, by));
+        let arc = (bulge != 0.0).then(|| ddc_geom::arc::ArcAxis::new(a, b, bulge, ddc_geom::math::Tol::default()).ok()).flatten();
+        let pts = match arc {
+            Some(x) => (0..=16).map(|i| x.point_at(x.length() * i as f64 / 16.0)).collect(),
+            None => vec![a, b],
+        };
+        out.extend(pts.windows(2).map(|p| WallLine { a: p[0], b: p[1], base, top: base + h, t: 0.2, glass: true }));
+    }
+    out
 }
 
 /// Finished ground: the lowest level at or above zero.
@@ -136,7 +163,7 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], tak
     // a parapet: a wall along the outline that starts below the roof and stands above it
     let mut parapets: Vec<WallLine> = vec![];
     for (i, w) in walls.iter().enumerate() {
-        if taken[i] || w.top < top + 0.15 || w.top > top + 3.0 || w.base > top - 0.5 || (w.b - w.a).len() < 0.05 {
+        if w.glass || taken[i] || w.top < top + 0.15 || w.top > top + 3.0 || w.base > top - 0.5 || (w.b - w.a).len() < 0.05 {
             continue;
         }
         let near = |p: V2| outline.iter().any(|(a, b)| seg_dist(p, *a, *b) <= w.t / 2.0 + overhang + 0.05);
@@ -170,7 +197,16 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], tak
         for (a, b, o) in &eaves {
             roof::gutter(&mut d, *a + drop, *b + drop, *o, lod);
         }
-        let plan: Vec<(V2, V2, V2)> = eaves.iter().map(|(a, b, o)| (h(*a), h(*b), *o)).collect();
+        // the pipes go down solid walls; only a roof glazed all round has them on the glass
+        let glazed = |a: V3, b: V3, o: V2| {
+            [0.25, 0.5, 0.75].iter().any(|t| {
+                let p = h(a) + (h(b) - h(a)) * *t - o * overhang;
+                walls.iter().any(|w| w.glass && w.base < a.z.max(b.z) && seg_dist(p, w.a, w.b) < 0.3)
+            })
+        };
+        let all = eaves.iter().all(|(a, b, o)| glazed(*a, *b, *o));
+        let plan: Vec<(V2, V2, V2)> =
+            eaves.iter().filter(|(a, b, o)| all || !glazed(*a, *b, *o)).map(|(a, b, o)| (h(*a), h(*b), *o)).collect();
         for (p, o) in roof::spread(&plan, r.downpipe_spacing) {
             let Some((a, b, _)) = eaves.iter().find(|(a, b, _)| seg_dist(p, h(*a), h(*b)) < 1e-6) else {
                 continue;
@@ -193,7 +229,8 @@ pub fn roof_edges(ed: &Editor, lv: i64) -> Vec<Part> {
     if roofs.is_empty() {
         return vec![];
     }
-    let (walls, ground, lod) = (walls(m), ground(m), lod(ed));
+    let (mut walls, ground, lod) = (walls(m), ground(m), lod(ed));
+    walls.extend(glazing(m));
     let mut taken = vec![false; walls.len()];
     let mut out = vec![];
     for id in roofs {
@@ -224,7 +261,7 @@ mod tests {
     }
 
     fn wall(a: V2, b: V2, base: f64, top: f64) -> WallLine {
-        WallLine { a, b, base, top, t: 0.3 }
+        WallLine { a, b, base, top, t: 0.3, glass: false }
     }
 
     fn box_walls(base: f64, top: f64) -> Vec<WallLine> {
@@ -254,6 +291,20 @@ mod tests {
         // a wall already coped by a neighbour roof is not coped twice
         let e = edges_of(&ring(20.0, 10.0, 9.3), 0.0, &walls, &mut taken, 0.0, &r, Lod::Medium);
         assert_eq!(copings(&e), 0);
+    }
+
+    #[test]
+    fn downpipes_keep_off_a_curtain_wall() {
+        let r = DetailRules::default();
+        let front = WallLine { glass: true, ..wall(v2(0.0, 0.0), v2(20.0, 0.0), 0.0, 4.0) };
+        // pipe points: metal in front of the facade line, below the gutter
+        let on_front = |walls: &[WallLine]| {
+            let e = edges_of(&ring(20.0, 10.0, 4.0), 0.0, walls, &mut vec![false; walls.len()], 0.0, &r, Lod::Medium);
+            e.parts.iter().filter(|p| p.0 != Mat::Stone).flat_map(|p| p.1.positions.iter()).filter(|q| q.y < -0.01 && q.x > 1.0 && q.x < 19.0 && q.z < 2.0).count()
+        };
+        let solid = WallLine { glass: false, ..front };
+        assert!(on_front(&[solid]) > 0, "a solid front carries a pipe");
+        assert_eq!(on_front(&[front]), 0, "a glazed front carries none");
     }
 
     #[test]

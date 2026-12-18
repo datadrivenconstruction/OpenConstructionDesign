@@ -412,6 +412,8 @@
  "norm_rule.za.sw": "共用階段の幅は1.0 m以上",
  "norm_rule.za.tread": "共用階段の踏面は0.25 m以上",
  "norm_rule.ca.stair.riser_min": "階段の蹴上げは 125 mm 以上",
+ "norm_rule.generic.access.door_width": "バリアフリー経路の扉は、パックの車いす有効幅 (door.clear_min.accessible) 以上。ここでの扉幅は扉の開口幅で、有効幅はそれより少し小さい",
+ "norm_rule.generic.egress.occupancy": "室の在室者数：記載人数が面積／用途別1人当たり面積以内、1出口の上限を超える場合は第2の出口、人数に応じた扉幅（パックの egress.* 寸法）",
  "norm_rule.us.door.height": "ドアの有効高さは 80 in（2.032 m）以上",
  "norm_rule.us.stair.headroom": "階段の頭上空間は 80 in（2.032 m）以上",
  "norm_rule.us.stair.riser_min": "階段の蹴上げは 4 in（0.102 m）以上"

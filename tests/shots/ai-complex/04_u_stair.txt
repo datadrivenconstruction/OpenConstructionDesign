@@ -1,0 +1,13 @@
+# A U stair with railings on both sides and a balustrade round the stair well: built by scripted assistant calls (tests/ai_complex/04_u_stair.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/04_u_stair.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam 9,-5,2.4 2.7,3,1.5
+frames 30
+shot 04_u_stair.png

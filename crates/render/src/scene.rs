@@ -331,11 +331,7 @@ impl Scene {
             let mut edges: Vec<_> = edges.into_iter().collect();
             edges.sort_unstable_by_key(|(id, _)| *id);
             for (_, (a, b, ns)) in edges {
-                let crease = match ns.as_slice() {
-                    [_] => true,
-                    [n0, rest @ ..] => rest.iter().any(|n| n0.dot(*n).abs() < 0.906),
-                    [] => false,
-                };
+                let crease = crate::chunks::is_crease(&ns);
                 if crease {
                     for q in [a, b] {
                         out.push(Vertex {

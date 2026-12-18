@@ -7,11 +7,12 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
 use ddc_io::ifc::{self, step_problem};
-use ddc_model::{LayerSpec, Model, WallSpec};
+use ddc_model::{LayerSpec, Model, SolidForm, SolidFrame, SolidSection, SolidSpec, WallSpec};
 
 struct Counting;
 static LIVE: AtomicUsize = AtomicUsize::new(0);
@@ -155,4 +156,80 @@ fn the_in_memory_export_is_one_buffer_of_its_exact_size() {
     assert!(text.len() > 1 << 20, "{} bytes is below the size class", text.len());
     assert_eq!(text.capacity(), text.len(), "the file text was grown by doubling");
     assert_eq!(step_problem(&text).map(|n| n > 1200), Ok(true));
+}
+
+/// Washer-like solids, the bulk of a steel tower.
+fn solids(n: usize) -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let ring: Vec<_> = (0..16)
+        .map(|k| {
+            let t = k as f64 * std::f64::consts::TAU / 16.0;
+            ddc_geom::v2(0.015 * t.cos(), 0.015 * t.sin())
+        })
+        .collect();
+    for k in 0..n {
+        let start = k as f64 * 0.01;
+        m.add_solid(&SolidSpec {
+            level,
+            name: format!("washer {k}"),
+            void: false,
+            material: "steel".into(),
+            ifc: None,
+            frame: SolidFrame::default(),
+            form: SolidForm::Extrusion {
+                profile: SolidSection::polygon(ring.clone()),
+                start,
+                end: start + 0.003,
+            },
+        })
+        .unwrap();
+    }
+    m
+}
+
+/// What a save to a file holds over one more byte of file. Two sizes, so the fixed buffers
+/// cancel out. The post-pass must not hold more than the writer of the body did before it: what
+/// is left is that writer's tables per element, most for walls (many sets, little geometry).
+#[test]
+fn the_ifc_save_holds_a_fraction_of_the_file_it_writes() {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("ddc-ifc-save-mem-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let opts = ifc::IfcOptions {
+        schema: ifc::IfcSchema::Ifc4x3,
+        timestamp: Some("2026-01-01T00:00:00".into()),
+        length_unit: Some(ifc::LengthUnit::Millimetre),
+        ..Default::default()
+    };
+    let mut worst = vec![];
+    for (what, build) in [("walls", walls as fn(usize) -> Model), ("solids", solids)] {
+        // file size, peak of the save, of its body alone and of the export to a text
+        let rows = [250, 1000].map(|n| {
+            let m = build(n);
+            let path = dir.join(format!("{what}{n}.ifc"));
+            let (_, body) = peak_of(|| ifc::export_ifc_file(&m, &path, "m.ifc", None).unwrap());
+            let (st, save) = peak_of(|| ifc::export_ifc_file_with(&m, &path, "m.ifc", None, &opts).unwrap());
+            let size = std::fs::metadata(&path).unwrap().len();
+            assert_eq!(st.bytes, size);
+            let (_, text) = peak_of(|| ifc::export_ifc_with(&m, &opts).unwrap());
+            [size as f64, save as f64, body as f64, text as f64]
+        });
+        let per = |k: usize| (rows[1][k] - rows[0][k]) / (rows[1][0] - rows[0][0]);
+        // straight to stderr, past the capture of the test harness: every CI log has the numbers
+        let _ = writeln!(
+            std::io::stderr(),
+            "ifc save of {what}: bytes held per file byte {:.3} (body {:.3}, as text {:.3}); size, save, body, text {rows:?}",
+            per(1),
+            per(2),
+            per(3)
+        );
+        worst.push((what, per(1), per(2)));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    for (what, held, body) in worst {
+        let most = if what == "solids" { 0.8 } else { 2.0 };
+        assert!(held < most, "a save of {what} holds {held:.3} bytes per byte of the file");
+        assert!(held < body * 1.1, "the post-pass of {what} holds {held:.3} per byte, the body {body:.3}");
+    }
 }

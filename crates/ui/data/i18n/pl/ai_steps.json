@@ -42,5 +42,7 @@
  "ai.step.other": "Inne zmiany",
  "ai.step.jump": "Kroki",
  "ai.step.jump.tip": "Przejdź do początku kroku",
- "ai.step.why.unknown_tool": "Sztuczna inteligencja wywołała narzędzie, które nie istnieje"
+ "ai.step.why.unknown_tool": "Sztuczna inteligencja wywołała narzędzie, które nie istnieje",
+ "ai.step.why.check_too_big": "Pominięto kontrolę obrazów: model ma {n} MB, limit to {max} MB",
+ "ai.step.why.check_no_view": "Pominięto kontrolę obrazów: nie udało się narysować budynku"
 }

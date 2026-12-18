@@ -180,6 +180,10 @@ limits! {
         tools: [], doc: "", src: [];
     CRITIC_CYCLES = "critic_cycles", 3, Count, set(0, 10), "each review cycle costs a model step",
         tools: [], doc: "", src: [];
+    SELF_CHECK_ROUNDS = "self_check_rounds", 1, Count, set(0, 3), "each round sends pictures of the new families and costs a model step",
+        tools: [], doc: "", src: [];
+    SELF_CHECK_BUILD_ROUNDS = "self_check_build_rounds", 0, Count, set(0, 3), "off unless asked for: each round copies and renders the model and costs a model step",
+        tools: [], doc: "", src: [];
     VARIANTS = "variants", 4, Count, set(1, 12), "each variant is a full generator run",
         tools: ["compare_variants"], doc: "at most {n} variants per call", src: [];
     HTTP_READ_TIMEOUT = "http_read_timeout", 120, Seconds, set(10, 1800), "a stalled cloud model frees the chat",
@@ -218,6 +222,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/applied_glow.rs::MAX_BOXES"];
     EVAL_RUN_CALLS = "eval_run_calls", 120, Count, G, "a scripted eval run of 40 turns stays within one test budget",
         tools: [], doc: "", src: ["app/src/ai/eval/gbuild.rs::MAX_CALLS"];
+    SELF_CHECK_MODEL = "self_check_model", 16, MiB, G, "a bigger model is not copied and rendered for the self-check: it would hold up the answer",
+        tools: [], doc: "", src: ["app/src/ai/self_check.rs::MODEL_MAX_MIB"];
     FURNISH_FILL = "furnish_fill", 5000, Count, G, "items one fill call lays out; a finer grid in a large hall would hold up Apply for minutes",
         tools: [], doc: "", src: ["app/src/ai/furnish_tool.rs::FILL_MAX"];
     QUERY_PAGE = "query_page", 100, Count, G, "one reply stays small enough to read",

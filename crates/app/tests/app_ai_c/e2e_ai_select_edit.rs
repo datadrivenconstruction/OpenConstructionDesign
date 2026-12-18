@@ -483,13 +483,25 @@ fn ring(ed: &mut Editor, pts: &[(f64, f64)]) -> Vec<i64> {
 
 /// For each compass side the windows of `build`'s walls that face it: the filter finds exactly those.
 fn facades_match(build: impl Fn() -> (Editor, Vec<(i64, &'static str)>), north: f64) {
+    windows_face(
+        || {
+            let (ed, walls) = build();
+            let by_window = walls.iter().flat_map(|w| windows_on(&ed, w.0).into_iter().map(|o| (o, w.1))).collect();
+            (ed, by_window)
+        },
+        north,
+    );
+}
+
+/// The same for windows named one by one: (window, side it looks to by true north `north`).
+fn windows_face(build: impl Fn() -> (Editor, Vec<(i64, &'static str)>), north: f64) {
     for side in ["north", "south", "east", "west"] {
-        let (mut ed, walls) = build();
+        let (mut ed, windows) = build();
         if north != 0.0 {
             let e = ddc_model::GeoEdit { north_deg: Some(north), ..Default::default() };
             ed.model.edit_georef(&e).unwrap();
         }
-        let mut want: Vec<i64> = walls.iter().filter(|w| w.1 == side).flat_map(|w| windows_on(&ed, w.0)).collect();
+        let mut want: Vec<i64> = windows.iter().filter(|w| w.1 == side).map(|w| w.0).collect();
         want.sort_unstable();
         let before = snap(&ed, "opening");
         let filter = format!("windows facade={side}");
@@ -574,4 +586,131 @@ fn a_building_turned_in_the_plan_faces_by_true_north_30_degrees_off() {
         (ed, walls.into_iter().zip(["south", "east", "north", "west"]).collect())
     };
     facades_match(build, 30.0);
+}
+
+// ---- true north: 0, 37, 90 and 180 degrees ----
+//
+// Sign convention, the one the north arrow, the cube's compass, IfcTrueNorth and the sun loads use:
+// `site_info.north_deg` turns true north counter-clockwise from plan +y. A plan direction that
+// points b degrees clockwise from plan +y therefore points b + north degrees clockwise from true
+// north (room_loads adds `north_deg` to the plan bearing for the sun). The expected sides below
+// are worked out that way, from bearings, not by the code under test.
+
+fn side_of_bearing(b: f64) -> &'static str {
+    match b.rem_euclid(360.0) {
+        x if !(45.0..315.0).contains(&x) => "north",
+        x if x < 135.0 => "east",
+        x if x < 225.0 => "south",
+        _ => "west",
+    }
+}
+
+/// A 12 x 8 building turned `turn` degrees counter-clockwise in the plan, its walls in the order
+/// south, east, north, west before the turn, each with the side it looks to under `north`.
+fn turned_box(turn: f64, north: f64) -> (Editor, Vec<(i64, &'static str)>) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (s, c) = turn.to_radians().sin_cos();
+    let pts: Vec<(f64, f64)> = [(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)].iter().map(|p| (p.0 * c - p.1 * s, p.0 * s + p.1 * c)).collect();
+    let walls = ring(&mut ed, &pts);
+    // turning the plan counter-clockwise takes degrees off every bearing from plan +y
+    let sides = [180.0, 90.0, 0.0, 270.0].map(|b: f64| side_of_bearing(b - turn + north));
+    (ed, walls.into_iter().zip(sides).collect())
+}
+
+#[test]
+fn straight_walls_face_by_true_north_at_0_37_90_and_180_degrees() {
+    for north in [0.0, 37.0, 90.0, 180.0] {
+        facades_match(|| turned_box(0.0, north), north);
+    }
+    // the table the bearings give, written out: at 90 the plan's east wall looks south, at 180 the
+    // plan's south wall looks north
+    let sides = |north: f64| turned_box(0.0, north).1.iter().map(|w| w.1).collect::<Vec<_>>();
+    assert_eq!(sides(0.0), ["south", "east", "north", "west"]);
+    assert_eq!(sides(37.0), ["south", "east", "north", "west"]);
+    assert_eq!(sides(90.0), ["west", "south", "east", "north"]);
+    assert_eq!(sides(180.0), ["north", "west", "south", "east"]);
+}
+
+#[test]
+fn a_turned_plan_faces_by_true_north_at_0_37_90_and_180_degrees() {
+    // 50 degrees off the plan axes the sides move on a quarter at north 0 and 37 apart
+    for north in [0.0, 37.0, 90.0, 180.0] {
+        facades_match(|| turned_box(50.0, north), north);
+    }
+    let sides = |north: f64| turned_box(50.0, north).1.iter().map(|w| w.1).collect::<Vec<_>>();
+    assert_eq!(sides(0.0), ["east", "north", "west", "south"]);
+    assert_eq!(sides(37.0), ["south", "east", "north", "west"]);
+    assert_eq!(sides(90.0), ["south", "east", "north", "west"]);
+    assert_eq!(sides(180.0), ["west", "south", "east", "north"]);
+}
+
+#[test]
+fn when_project_north_and_true_north_agree_the_plan_sides_are_the_compass_sides() {
+    // north 0 and a full turn of 360 are the same: plan +y is north, nothing is rotated
+    for north in [0.0, 360.0] {
+        facades_match(|| turned_box(0.0, 0.0), north);
+    }
+    facades_match(|| l_shape(false), 360.0);
+}
+
+/// Bulge 0.6 on a 8 m chord: an arc of 123.8 degrees and 9.797 m, whose outward normal runs from
+/// 151.9 to 28.1 degrees clockwise from plan +y (the chord's is 90).
+const BOW_FROM: f64 = 151.9;
+const BOW_SWEEP: f64 = 123.8;
+const BOW_LEN: f64 = 9.797;
+
+/// The east wall bowed outwards, with windows 2 m and 6.5 m along it, and a window in the middle of
+/// each straight wall; every window with the side it looks to under `north`.
+fn bowed_east(north: f64) -> (Editor, Vec<(i64, &'static str)>, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let pts = [(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)];
+    let walls: Vec<i64> = (0..4).map(|k| add_wall(&mut ed, level, pts[k], pts[(k + 1) % 4])).collect();
+    ed.model.set_wall_bulge(walls[1], 0.6).unwrap();
+    let window = |centre: f64| OpeningSpec { along: centre - 0.6, width: 1.2, sill: 0.9, height: 1.2, kind: "window".to_string() };
+    let mut all = vec![];
+    for s in [2.0, 6.5] {
+        let o = ed.model.add_opening(walls[1], &window(s)).unwrap();
+        // a normal b degrees from plan +y looks to the side of b + north
+        all.push((o, side_of_bearing(BOW_FROM - BOW_SWEEP * s / BOW_LEN + north)));
+    }
+    for (k, plan_bearing) in [(0, 180.0), (2, 0.0), (3, 270.0)] {
+        let len = (pts[(k + 1) % 4].0 - pts[k].0).hypot(pts[(k + 1) % 4].1 - pts[k].1);
+        all.push((ed.model.add_opening(walls[k], &window(len / 2.0)).unwrap(), side_of_bearing(plan_bearing + north)));
+    }
+    ed.reload().unwrap();
+    (ed, all, walls[1])
+}
+
+#[test]
+fn a_curved_wall_faces_by_each_segment_not_by_its_chord() {
+    for north in [0.0, 37.0, 90.0, 180.0] {
+        windows_face(
+            || {
+                let (ed, w, _) = bowed_east(north);
+                (ed, w)
+            },
+            north,
+        );
+    }
+    // at 37 the chord (127 degrees) says east, the window 2 m along looks to 164 degrees: south
+    assert_eq!(bowed_east(37.0).1[0].1, "south");
+}
+
+#[test]
+fn a_curved_wall_is_found_on_every_side_it_looks_to() {
+    for north in [0.0, 37.0, 90.0, 180.0] {
+        let (mut ed, ..) = bowed_east(north);
+        if north != 0.0 {
+            ed.model.edit_georef(&ddc_model::GeoEdit { north_deg: Some(north), ..Default::default() }).unwrap();
+        }
+        for side in ["north", "south", "east", "west"] {
+            // the arc looks to a side where a fine walk along its normals reaches it (every span is
+            // wider than one segment); the straight walls run south, north and west before north turns
+            let bow = (0..=1239).any(|k| side_of_bearing(BOW_FROM - BOW_SWEEP * f64::from(k) / 1239.0 + north) == side);
+            let flat = [180.0, 0.0, 270.0].iter().filter(|b| side_of_bearing(**b + north) == side).count();
+            let (_s, res) = turn_of(&mut ed, vec![("query_elements", json!({"filter": format!("walls facade={side}")}))]);
+            assert_eq!(parsed(&res[0].0)["total"].as_i64().unwrap(), i64::from(bow) + flat as i64, "north {north}, {side}: {}", res[0].0);
+        }
+    }
 }

@@ -76,7 +76,7 @@
  "fam.name.pressure_vessel": "Druckbehälter",
  "fam.name.heat_exchanger": "Wärmetauscher",
  "fam.name.centrifugal_pump": "Kreiselpumpe",
- "fam.name.gate_valve": "Absperrschieber",
+ "fam.name.linear_valve": "Durchgangsventil",
  "fam.name.power_distribution_unit": "Stromverteiler (PDU)",
  "fam.name.aisle_containment_door": "Gangeinhausungstür",
  "fam.name.antenna_mount": "Antennenhalterung",

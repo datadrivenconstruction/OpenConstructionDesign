@@ -261,12 +261,18 @@ fn sun_light(p: vec3<f32>, n: vec3<f32>) -> f32 {
     let row2 = vec3<f32>(u.light_vp[0].z, u.light_vp[1].z, u.light_vp[2].z);
     let z = c.z + (0.5 + slope) * tm * length(row2);
     if (u.params.z > 1.5) { return sun_soft(uv, z, tm, length(row2)); }
-    // comparison taps with bilinear filtering: 4 at a 0.9 texel step
+    // comparison taps with bilinear filtering: 4 at a 0.9 texel step; accumulated samples shift
+    // them within a disc (golden angle), so the mean has a soft edge from one map
     let o = texel * 0.9;
-    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, uv + vec2<f32>(-o.x, -o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + vec2<f32>(o.x, -o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + vec2<f32>(-o.x, o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + vec2<f32>(o.x, o.y), z);
+    var uj = uv;
+    if (u.post.z > 0.5) {
+        let ang = u.post.z * 2.3999632;
+        uj = uv + vec2<f32>(cos(ang), sin(ang)) * texel * 1.5 * sqrt(fract(u.post.z * 0.618034));
+    }
+    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, -o.y), z)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, -o.y), z)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, o.y), z)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, o.y), z);
     return s * 0.25;
 }
 
@@ -327,6 +333,15 @@ fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
     let s = sun_light(i.world, vec3<f32>(0.0, 0.0, 1.0));
     let ao = ambient_occ_at(i.clip.xy, i.world);
     let fade = 1.0 - smoothstep(u.eye.w * 1.2, u.eye.w * 3.0, distance(i.world.xy, orbit_eye().xy));
+    if (painted_sky()) {
+        // the painted meadow loses the sunlight in shadow and skylight where it is occluded
+        let w = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let sun = dot(u.sun.xyz, w) * max(normalize(-u.light_dir.xyz).z, 0.0) * (1.0 - step(0.5, u.tone.y));
+        let top = dot(mix(u.sky[1].xyz, u.sky[0].xyz, 0.6), w) * 0.62;
+        let share = sun / max(sun + top, 1e-4);
+        let left = share * s * mix(1.0, ao, 0.5) + (1.0 - share) * ao;
+        return vec4<f32>(0.0, 0.0, 0.0, clamp(1.0 - left, 0.0, 0.85) * fade);
+    }
     let k = clamp((1.0 - s) * mix(0.22, 0.38, u.params.x) + (1.0 - ao) * 0.45, 0.0, 0.6);
     // shadow over a light shading of the ground: "over" of two layers in one output
     let tint = mix(vec3<f32>(0.60, 0.60, 0.58), vec3<f32>(0.20, 0.22, 0.25), u.params.x);

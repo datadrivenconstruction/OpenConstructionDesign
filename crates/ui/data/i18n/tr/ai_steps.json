@@ -42,5 +42,7 @@
  "ai.step.other": "Diğer değişiklikler",
  "ai.step.jump": "Adımlar",
  "ai.step.jump.tip": "Adımın başına git",
- "ai.step.why.unknown_tool": "Yapay zekâ var olmayan bir aracı çağırdı"
+ "ai.step.why.unknown_tool": "Yapay zekâ var olmayan bir aracı çağırdı",
+ "ai.step.why.check_too_big": "Görüntü denetimi atlandı: model {n} MB, sınır {max} MB",
+ "ai.step.why.check_no_view": "Görüntü denetimi atlandı: bina çizilemedi"
 }

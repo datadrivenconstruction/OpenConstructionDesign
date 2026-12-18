@@ -44,11 +44,11 @@ fn steel_beam_to_column_fin_and_end_plate() {
 }
 
 #[test]
-fn steel_column_base_plate_with_anchors() {
+fn steel_column_foot_plate_with_anchors() {
     let c = col(0.0, 0.0, 0.0, 4.0, heb200());
     let p = propose_base(&j(&c, Mat::Steel, true, false));
-    assert_eq!((p.topo, p.kind), (Topo::Base, Some(ConnKind::BasePlate)));
-    let b = sound(ConnKind::BasePlate, &[c], &p.params);
+    assert_eq!((p.topo, p.kind), (Topo::Base, Some(ConnKind::FootPlate)));
+    let b = sound(ConnKind::FootPlate, &[c], &p.params);
     assert!(b.bolts.iter().filter(|x| x.1.anchor).count() >= 4);
     let rc = col(0.0, 0.0, 0.0, 4.0, rect(0.4, 0.4));
     assert_eq!(propose_base(&j(&rc, Mat::Concrete, true, false)).topo, Topo::Embedded);

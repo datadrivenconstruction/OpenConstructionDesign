@@ -43,5 +43,7 @@
  "ai.step.other": "שינויים אחרים",
  "ai.step.jump": "שלבים",
  "ai.step.jump.tip": "מעבר לתחילת השלב",
- "ai.step.why.unknown_tool": "הבינה המלאכותית קראה לכלי שאינו קיים"
+ "ai.step.why.unknown_tool": "הבינה המלאכותית קראה לכלי שאינו קיים",
+ "ai.step.why.check_too_big": "בדיקת התמונות דולגה: גודל המודל {n} MB והמגבלה היא {max} MB",
+ "ai.step.why.check_no_view": "בדיקת התמונות דולגה: לא ניתן היה לשרטט את המבנה"
 }

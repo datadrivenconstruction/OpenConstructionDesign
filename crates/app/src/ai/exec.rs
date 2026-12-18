@@ -293,6 +293,18 @@ fn geometry_rows(m: &mut Model, env: &ddc_ops::Envelope) -> Result<Vec<ElKey>, E
     Ok(rows)
 }
 
+/// The type of this name when the family has one with the same values (or none were asked):
+/// asking for it again changes nothing.
+fn same_comp_type(m: &Model, family: i64, name: &str, values: &[(String, ddc_model::ParamValue)]) -> Option<i64> {
+    let id = m.comp_type_id(family, name).ok()??;
+    if values.is_empty() {
+        return Some(id);
+    }
+    let f = m.family(family).ok()?;
+    let have = m.comp_type_values(id).ok()?;
+    (f.assignments_text(&have) == f.assignments_text(values)).then_some(id)
+}
+
 /// Table of a row the envelope created (a surface shell lives in `shell_elem`, not under its
 /// category key).
 fn made_table(cat: ddc_ops::Cat) -> String {
@@ -356,7 +368,7 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
             family,
             name,
             values,
-        } => m.add_comp_type(*family, name, values),
+        } => same_comp_type(m, *family, name, values).map_or_else(|| m.add_comp_type(*family, name, values), Ok),
         NewResolved::ElemType { kind, name } => m.elem_type_add(kind, name),
     }
 }
@@ -1169,7 +1181,7 @@ mod tests {
         let next = next_wall(&ed);
         let node = ddc_model::SteelConnSpec {
             level: ed.level,
-            kind: ddc_geom::steel::ConnKind::BasePlate,
+            kind: ddc_geom::steel::ConnKind::FootPlate,
             members: vec![("column".into(), 999)],
             params: Default::default(),
         };
@@ -1187,7 +1199,7 @@ mod tests {
             ],
         );
         let e = format!("{:?}", apply(&mut ed, &p).unwrap_err());
-        assert!(e.contains("base_plate") && e.contains("column:999"), "{e}");
+        assert!(e.contains("foot_plate") && e.contains("column:999"), "{e}");
         assert_eq!(ed.model.op_top().unwrap(), top, "no undo step");
         let walls: i64 = ed
             .model

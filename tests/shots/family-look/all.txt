@@ -1,0 +1,146 @@
+# eight rich families alone in 3D at coarse, medium and fine detail
+size 900x700
+look-demo Floor Lamp coarse
+run view.3d
+wait 2
+frames 20
+shot look_floor_lamp_coarse.png
+reset
+look-demo Floor Lamp medium
+run view.3d
+wait 2
+frames 20
+shot look_floor_lamp_medium.png
+reset
+look-demo Floor Lamp fine
+run view.3d
+wait 2
+frames 20
+shot look_floor_lamp_fine.png
+reset
+look-demo Stool coarse
+run view.3d
+wait 2
+frames 20
+shot look_stool_coarse.png
+reset
+look-demo Stool medium
+run view.3d
+wait 2
+frames 20
+shot look_stool_medium.png
+reset
+look-demo Stool fine
+run view.3d
+wait 2
+frames 20
+shot look_stool_fine.png
+reset
+look-demo Kettle coarse
+run view.3d
+wait 2
+frames 20
+shot look_kettle_coarse.png
+reset
+look-demo Kettle medium
+run view.3d
+wait 2
+frames 20
+shot look_kettle_medium.png
+reset
+look-demo Kettle fine
+run view.3d
+wait 2
+frames 20
+shot look_kettle_fine.png
+reset
+look-demo Vase coarse
+run view.3d
+wait 2
+frames 20
+shot look_vase_coarse.png
+reset
+look-demo Vase medium
+run view.3d
+wait 2
+frames 20
+shot look_vase_medium.png
+reset
+look-demo Vase fine
+run view.3d
+wait 2
+frames 20
+shot look_vase_fine.png
+reset
+look-demo Planter coarse
+run view.3d
+wait 2
+frames 20
+shot look_planter_coarse.png
+reset
+look-demo Planter medium
+run view.3d
+wait 2
+frames 20
+shot look_planter_medium.png
+reset
+look-demo Planter fine
+run view.3d
+wait 2
+frames 20
+shot look_planter_fine.png
+reset
+look-demo Bollard coarse
+run view.3d
+wait 2
+frames 20
+shot look_bollard_coarse.png
+reset
+look-demo Bollard medium
+run view.3d
+wait 2
+frames 20
+shot look_bollard_medium.png
+reset
+look-demo Bollard fine
+run view.3d
+wait 2
+frames 20
+shot look_bollard_fine.png
+reset
+look-demo Cabinet coarse
+run view.3d
+wait 2
+frames 20
+shot look_cabinet_coarse.png
+reset
+look-demo Cabinet medium
+run view.3d
+wait 2
+frames 20
+shot look_cabinet_medium.png
+reset
+look-demo Cabinet fine
+run view.3d
+wait 2
+frames 20
+shot look_cabinet_fine.png
+reset
+look-demo Bench coarse
+run view.3d
+wait 2
+frames 20
+shot look_bench_coarse.png
+reset
+look-demo Bench medium
+run view.3d
+wait 2
+frames 20
+shot look_bench_medium.png
+reset
+look-demo Bench fine
+run view.3d
+wait 2
+frames 20
+shot look_bench_fine.png
+reset

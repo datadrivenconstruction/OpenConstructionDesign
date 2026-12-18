@@ -6488,7 +6488,7 @@
         "additionalProperties": false,
         "properties": {
           "family": {
-            "description": "{name, category, host, ifc, params:[{name, type, scope, unit, default|formula, min, max}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend, dir, z, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], types:[{name, values}], tests}",
+            "description": "{name, category, unit, params, parts, forms, connectors, symbols, sizes, types, tests}: grammar in help define_family",
             "type": "object"
           },
           "title": {
@@ -6604,7 +6604,7 @@
           }
         ]
       },
-      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, cx, cy); revolve `dir` x for a pipe axis; `turn` [angle, cx, cy] swings a part; `visible` hides it unless true. Place via create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, lookup:[{key, params, rows:{size: [values]}}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `lookup` makes the listed params follow a size key (the first row whose size is >= the key, above the table the last row): types set the key only, e.g. DN 50: [165, 125, 4]; `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
@@ -12110,7 +12110,7 @@
             "type": "integer"
           },
           "members": {
-            "description": "column:ID / beam:ID, in this order per type: base_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
+            "description": "column:ID / beam:ID, in this order per type: foot_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
             "items": {
               "type": "string"
             },
@@ -12129,7 +12129,7 @@
             "description": "Connection type; auto (default) picks it per node",
             "enum": [
               "auto",
-              "base_plate",
+              "foot_plate",
               "pinned",
               "rigid_end_plate",
               "beam_splice",
@@ -18675,7 +18675,7 @@
                   "type": "integer"
                 },
                 "wall_side": {
-                  "description": "Boundary side that hosts it: the edge facing that way (+y north); the longest of equals",
+                  "description": "Boundary side that hosts it: the edge facing that way by true north; the longest of equals",
                   "enum": [
                     "north",
                     "south",
@@ -18779,7 +18779,7 @@
                   "type": "integer"
                 },
                 "wall_side": {
-                  "description": "Boundary side that hosts it: the edge facing that way (+y north); the longest of equals",
+                  "description": "Boundary side that hosts it: the edge facing that way by true north; the longest of equals",
                   "enum": [
                     "north",
                     "south",
@@ -23682,7 +23682,7 @@
             "type": "number"
           },
           "faces": {
-            "description": "Face tags, sides (north is +y) or points [x, y, z]",
+            "description": "Face tags, sides (true north) or points [x, y, z]",
             "items": {
               "oneOf": [
                 {
@@ -26760,7 +26760,7 @@
           "type": {
             "description": "A proposed connection instead: its type, with members and params",
             "enum": [
-              "base_plate",
+              "foot_plate",
               "pinned",
               "rigid_end_plate",
               "beam_splice",

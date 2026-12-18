@@ -1,0 +1,42 @@
+{
+ "name": "Hinged door with frame",
+ "category": "door",
+ "host": "wall",
+ "ifc": "IfcDoor DOOR",
+ "params": [
+  {"name": "Width", "type": "length", "unit": "mm", "default": 900, "min": 600, "max": 2400},
+  {"name": "Height", "type": "length", "unit": "mm", "default": 2100, "min": 1800, "max": 3000},
+  {"name": "Leaves", "type": "int", "default": 1, "min": 1, "max": 2},
+  {"name": "FrameW", "type": "length", "unit": "mm", "default": 50},
+  {"name": "FrameD", "type": "length", "unit": "mm", "default": 120},
+  {"name": "LeafT", "type": "length", "unit": "mm", "default": 40},
+  {"name": "OpenAngle", "type": "angle", "scope": "instance", "unit": "deg", "default": 0, "min": 0, "max": 90},
+  {"name": "LeafW", "type": "length", "formula": "(Width - 2 * FrameW) / Leaves"},
+  {"name": "Xa", "type": "length", "formula": "-Width / 2 + FrameW"},
+  {"name": "Xb", "type": "length", "formula": "Width / 2 - FrameW"}
+ ],
+ "forms": [
+  {"name": "Opening", "void": true, "extrude": {"rect": ["-Width / 2", "-500mm", "Width / 2", "500mm"]}, "z": ["0", "Height"]},
+  {"name": "Coarse", "extrude": {"rect": ["-Width / 2", "-LeafT / 2", "Width / 2", "LeafT / 2"]}, "z": ["0", "Height"], "detail": "coarse", "material": "Painted wood"},
+  {"name": "Frame", "extrude": {"poly": [["-Width / 2", "0"], ["Xa", "0"], ["Xa", "Height - FrameW"], ["Xb", "Height - FrameW"], ["Xb", "0"], ["Width / 2", "0"], ["Width / 2", "Height"], ["-Width / 2", "Height"]]}, "dir": "y", "z": ["-FrameD / 2", "FrameD / 2"], "detail": ["medium", "fine"], "material": "Painted wood"},
+  {"name": "LeafA", "extrude": {"rect": ["Xa", "-LeafT / 2", "Xa + LeafW", "LeafT / 2"]}, "z": ["0", "Height - FrameW"], "turn": ["OpenAngle", "Xa", "0"], "detail": ["medium", "fine"], "material": "Oak veneer"},
+  {"name": "LeafB", "extrude": {"rect": ["Xb - LeafW", "-LeafT / 2", "Xb", "LeafT / 2"]}, "z": ["0", "Height - FrameW"], "turn": ["-OpenAngle", "Xb", "0"], "visible": "Leaves == 2", "detail": ["medium", "fine"], "material": "Oak veneer"},
+  {"name": "HandleA", "extrude": {"rect": ["Xa + LeafW - 180mm", "LeafT / 2", "Xa + LeafW - 60mm", "LeafT / 2 + 20mm"]}, "z": ["1030mm", "1050mm"], "turn": ["OpenAngle", "Xa", "0"], "detail": "fine", "material": "Brushed steel"},
+  {"name": "HandleB", "extrude": {"rect": ["Xb - LeafW + 60mm", "LeafT / 2", "Xb - LeafW + 180mm", "LeafT / 2 + 20mm"]}, "z": ["1030mm", "1050mm"], "turn": ["-OpenAngle", "Xb", "0"], "visible": "Leaves == 2", "detail": "fine", "material": "Brushed steel"}
+ ],
+ "symbols": [
+  {"line": ["Xa", "0", "Xa", "LeafW"]},
+  {"arc": ["Xa", "0", "LeafW", "0deg", "90deg"]},
+  {"name": "LeafLineB", "line": ["Xb", "0", "Xb", "LeafW"], "visible": "Leaves == 2"},
+  {"name": "SwingB", "arc": ["Xb", "0", "LeafW", "90deg", "180deg"], "visible": "Leaves == 2"}
+ ],
+ "types": [
+  {"name": "Single 900x2100", "values": {"Width": 900, "Height": 2100, "Leaves": 1}},
+  {"name": "Single 1000x2100", "values": {"Width": 1000, "Height": 2100, "Leaves": 1}},
+  {"name": "Double 1600x2100", "values": {"Width": 1600, "Height": 2100, "Leaves": 2}},
+  {"name": "Double 1800x2400", "values": {"Width": 1800, "Height": 2400, "Leaves": 2}}
+ ],
+ "tests": [
+  {"OpenAngle": 60}
+ ]
+}

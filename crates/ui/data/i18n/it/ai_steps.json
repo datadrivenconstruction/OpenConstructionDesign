@@ -42,5 +42,7 @@
  "ai.step.other": "Altre modifiche",
  "ai.step.jump": "Passaggi",
  "ai.step.jump.tip": "Vai all'inizio del passaggio",
- "ai.step.why.unknown_tool": "L'IA ha chiamato uno strumento che non esiste"
+ "ai.step.why.unknown_tool": "L'IA ha chiamato uno strumento che non esiste",
+ "ai.step.why.check_too_big": "Controllo con immagini saltato: il modello è di {n} MB, il limite è {max} MB",
+ "ai.step.why.check_no_view": "Controllo con immagini saltato: non è stato possibile disegnare l'edificio"
 }

@@ -42,5 +42,7 @@
  "ai.step.other": "การเปลี่ยนแปลงอื่น",
  "ai.step.jump": "ขั้นตอน",
  "ai.step.jump.tip": "ไปยังจุดเริ่มต้นของขั้นตอน",
- "ai.step.why.unknown_tool": "AIเรียกใช้เครื่องมือที่ไม่มีอยู่"
+ "ai.step.why.unknown_tool": "AIเรียกใช้เครื่องมือที่ไม่มีอยู่",
+ "ai.step.why.check_too_big": "ข้ามการตรวจภาพ: โมเดลมีขนาด {n} MB ขีดจำกัดคือ {max} MB",
+ "ai.step.why.check_no_view": "ข้ามการตรวจภาพ: วาดอาคารไม่ได้"
 }

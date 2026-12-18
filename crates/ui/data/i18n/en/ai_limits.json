@@ -14,6 +14,8 @@
  "ai_limits.preview_elements_desc": "Raise it to see more of the plan in the preview. The preview is redrawn every frame, so a large number can slow the editor; the rest stays listed on the card.",
  "ai_limits.critic_cycles": "Review cycles per answer",
  "ai_limits.critic_cycles_desc": "Raise it to let the AI review and fix its answer more times. Each cycle is one more model step, so it costs more and takes longer.",
+ "ai_limits.self_check_rounds": "Picture checks of new families per answer",
+ "ai_limits.self_check_rounds_desc": "Raise it to let the AI look at pictures of the families it made and fix mismatches more times. Each round is one more model step, so it costs more and takes longer. 0 turns it off.",
  "ai_limits.variants": "Variants per request",
  "ai_limits.variants_desc": "Raise it to get more alternatives to compare. Each variant is a full generator run, so cost and time grow with it.",
  "ai_limits.http_read_timeout": "Cloud model wait",
@@ -21,5 +23,7 @@
  "ai_limits.http_read_timeout_local": "Local model wait",
  "ai_limits.http_read_timeout_local_desc": "Raise it if a local model needs more time to answer. A stalled one keeps the chat busy for this long.",
  "ai_limits.mcp_read_timeout": "Tool server wait",
- "ai_limits.mcp_read_timeout_desc": "Raise it if a tool server is slow to answer. A stalled one keeps the chat busy for this long."
+ "ai_limits.mcp_read_timeout_desc": "Raise it if a tool server is slow to answer. A stalled one keeps the chat busy for this long.",
+ "ai_limits.self_check_build_rounds": "Picture checks of the building per answer",
+ "ai_limits.self_check_build_rounds_desc": "Raise it to let the AI look at pictures of the building after its changes and fix mismatches. Each round draws the model and is one more model step, so it costs more and takes longer. 0 turns it off."
 }

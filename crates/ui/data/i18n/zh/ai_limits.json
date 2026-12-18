@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "本地模型等待时间",
  "ai_limits.http_read_timeout_local_desc": "如果本地模型需要更多时间作答，请调高。卡住时会让聊天忙碌这么久。",
  "ai_limits.mcp_read_timeout": "工具服务器等待时间",
- "ai_limits.mcp_read_timeout_desc": "如果工具服务器响应较慢，请调高。卡住时会让聊天忙碌这么久。"
+ "ai_limits.mcp_read_timeout_desc": "如果工具服务器响应较慢，请调高。卡住时会让聊天忙碌这么久。",
+ "ai_limits.self_check_rounds": "每次回答的新族图片检查次数",
+ "ai_limits.self_check_rounds_desc": "调高后，AI 会更多次查看所建族的图片并修正不符之处。每轮多一个模型步骤，因此费用更高、耗时更长。0 为关闭。",
+ "ai_limits.self_check_build_rounds": "每次回答的建筑图片检查次数",
+ "ai_limits.self_check_build_rounds_desc": "调高后，AI 会在修改后查看建筑图片并修正不符之处。每轮都要绘制模型并多一个步骤，因此费用更高、耗时更长。0 为关闭。"
 }
