@@ -140,8 +140,8 @@ fn c04_u_stair_railings_follow_both_flights_and_the_landing() {
     }
     let well = rail(&ed, r[2]);
     flat(&well, 3.2, "well balustrade");
-    // three sides of the 2.6 x 4 m well and the 1.4 m beside the arrival
-    assert!((length(&well) - 9.8).abs() < 0.4, "well balustrade {}", length(&well));
+    // round the 2.6 x 4 m well but the 1.2 m the upper flight arrives by, 0.05 m back on the floor
+    assert!((length(&well) - 12.3).abs() < 0.1, "well balustrade {}", length(&well));
 }
 
 #[test]
@@ -200,7 +200,8 @@ fn c11_atrium_balustrades_ring_the_opening_on_every_floor() {
     for (id, z) in ids(&ed, "railing").into_iter().zip([3.5, 7.0]) {
         let p = rail(&ed, id);
         flat(&p, z, "atrium balustrade");
-        assert!((length(&p) - 23.6).abs() < 0.2, "atrium balustrade {}", length(&p));
+        // round the 6 x 6 m opening, 0.05 m back on the floor
+        assert!((length(&p) - 24.4).abs() < 0.05, "atrium balustrade {}", length(&p));
     }
 }
 
