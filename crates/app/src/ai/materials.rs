@@ -58,8 +58,8 @@ pub fn classify(known: &[String], text: &str) -> Match {
     if known.is_empty() || known.iter().any(|k| k == text) {
         return Match::Known;
     }
-    let want = text.trim().to_lowercase();
-    if let Some(k) = known.iter().find(|k| k.to_lowercase() == want) {
+    let want = ddc_ai::names::key(text);
+    if let Some(k) = known.iter().find(|k| ddc_ai::names::key(k) == want) {
         return Match::Mapped(k.clone());
     }
     Match::Unknown(closest(known, text.trim()))
