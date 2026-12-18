@@ -27,6 +27,8 @@ pub(crate) use token::is_binary;
 
 /// Largest modeler data of one body, bytes.
 pub(crate) const MAX_DATA: usize = 64 << 20;
+/// Chord error of the triangles as a share of the size of the body.
+const CHORD: f64 = 2.5e-3;
 /// Faces meeting at a larger angle show their common edge in plan (cosine of 30°).
 const CREASE: f64 = 0.866_025_403_784_438_6;
 
@@ -52,7 +54,7 @@ pub(crate) fn read(data: &[u8]) -> Result<Body, String> {
     let mut conv = brep::Conv::new(&recs)?;
     let solids = conv.bodies()?;
     let mut tess = topo::Tess::new(&conv.st, None);
-    tess.set_units(conv.tol, 1.0);
+    tess.set_units(conv.size * CHORD, 1.0);
     tess.strict = true;
     let mut out = Body { closed: true, ..Body::default() };
     let eps = conv.tol * 1e-4;
