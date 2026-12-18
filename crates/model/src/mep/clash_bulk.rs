@@ -281,20 +281,21 @@ impl Model {
     /// (else `CLEAR_HEIGHT` above the floor), with what bounds it, and the underside of the slab
     /// above. `None`: nothing modelled on that side.
     pub fn service_void(&self, xy: (f64, f64), z: f64) -> Result<(Option<(f64, &'static str)>, Option<f64>), Error> {
-        let inside = |b: [f64; 4]| xy.0 >= b[0] && xy.0 <= b[2] && xy.1 >= b[1] && xy.1 <= b[3];
+        let near = |b: [f64; 4]| xy.0 >= b[0] && xy.0 <= b[2] && xy.1 >= b[1] && xy.1 <= b[3];
         let (mut above, mut floor): (Option<f64>, Option<f64>) = (None, None);
         let mut st = self.db.prepare(
-            "SELECT l.elevation+s.offset, \
+            "SELECT s.id, l.elevation+s.offset, \
              COALESCE((SELECT SUM(thickness) FROM slab_type_layer WHERE stype=s.stype),0), \
              MIN(v.x),MIN(v.y),MAX(v.x),MAX(v.y) FROM slab s JOIN level l ON l.id=s.level \
              JOIN slab_vertex v ON v.slab=s.id AND v.ring=0 GROUP BY s.id",
         )?;
         let rows = st.query_map([], |r| {
-            Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?, [r.get::<_, f64>(2)?, r.get(3)?, r.get(4)?, r.get(5)?]))
+            Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, [r.get::<_, f64>(3)?, r.get(4)?, r.get(5)?, r.get(6)?]))
         })?;
         for row in rows {
-            let (top, t, b) = row?;
-            if !inside(b) {
+            let (id, top, t, b) = row?;
+            // by the outline (and its openings), not the bounding box: an L-shaped slab does not cover its notch
+            if !near(b) || !in_rings(&crate::slabs::rings(&self.db, id)?, xy) {
                 continue;
             }
             if top - t >= z - 1e-9 {
@@ -311,11 +312,12 @@ impl Model {
         let ids = sc.query_map([], |r| Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?])))?;
         for row in ids {
             let (id, b) = row?;
-            if !inside(b) {
+            if !near(b) || !in_rings(&crate::shafts::ceiling_rings(&self.db, id)?, xy) {
                 continue;
             }
             let (_, z1) = crate::shafts::ceiling_z(&self.db, id)?;
-            if z1 <= z + 1e-9 {
+            // only this storey's ceiling: one hanging below the floor of the run belongs to the storey under it
+            if z1 <= z + 1e-9 && floor.is_none_or(|f| z1 >= f - 1e-9) {
                 ceil = Some(ceil.map_or(z1, |c: f64| c.max(z1)));
             }
         }
@@ -555,6 +557,21 @@ impl Model {
             why.join("; ")
         )))
     }
+}
+
+/// Even-odd test of `p` against all rings (outer and openings).
+fn in_rings(rings: &[Vec<(f64, f64)>], p: (f64, f64)) -> bool {
+    let mut inside = false;
+    for ring in rings {
+        let n = ring.len();
+        for i in 0..n {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            if (a.1 > p.1) != (b.1 > p.1) && p.0 < (b.0 - a.0) * (p.1 - a.1) / (b.1 - a.1) + a.0 {
+                inside = !inside;
+            }
+        }
+    }
+    inside
 }
 
 #[cfg(test)]
