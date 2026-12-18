@@ -1737,10 +1737,10 @@ impl Model {
     }
 
     /// Site elements, by the (table, id) the views name them: plants, toposolids, and solids
-    /// classed as site or geographic element or made of grass or soil, that reach out of the
-    /// building's plan box (by [`SITE_MARGIN`]). A drawing of the building frames them out (a
-    /// tree line or a lawn far off would shrink every view); an atrium tree, a planter or a green
-    /// roof within the building stays in it.
+    /// classed as site or geographic element or made of grass, soil, paving, gravel or asphalt,
+    /// that reach out of the building's plan box (by [`SITE_MARGIN`]). A drawing of the building
+    /// frames them out (a tree line, a lawn or a car park far off would shrink every view); an
+    /// atrium tree, a planter or a green roof within the building stays in it.
     pub fn site_elements(&self) -> Result<std::collections::HashSet<(&'static str, i64)>, Error> {
         // candidates with their plan box; None: no box known, the element stays in the building
         let mut cand: Vec<((&'static str, i64), Option<[f64; 4]>)> = vec![];
@@ -1792,7 +1792,7 @@ impl Model {
         for (id, material, class, a, b, c, d) in solids {
             let class = class.to_ascii_lowercase();
             let soil = *ground.entry(material).or_insert_with_key(|m| {
-                crate::material_look::look_of(m).is_some_and(|l| matches!(l.key, "grass" | "soil"))
+                crate::material_look::look_of(m).is_some_and(|l| matches!(l.key, "grass" | "soil" | "paving" | "gravel" | "asphalt"))
             });
             if soil || class == "ifcsite" || class == "ifcgeographicelement" {
                 let bx = match (a, b, c, d) {

@@ -189,6 +189,20 @@ fn dset_real_house() {
     audit("house", generated(json!({"typology": "house", "floors": 2})));
 }
 
+/// A 300 m lattice tower of steel members on one level.
+#[test]
+fn dset_real_lattice_tower() {
+    let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").unwrap();
+    let spec = json!({"kind": "lattice_tower_300", "pattern": "x", "tower_height": 300, "base_width": 125,
+                      "platform_1": 57, "platform_2": 115, "platform_3": 276, "detail": 3});
+    let ddc_gen::GenOut::Steel { frame, .. } = g.build(&spec, 1).unwrap() else { panic!("not steel") };
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    ed.model.add_steel_frame(level, &frame).unwrap();
+    ed.reload().unwrap();
+    audit("lattice_tower", ed);
+}
+
 #[test]
 fn dset_real_imported_ifc() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../io/tests/data/ifc_samples/building-architecture.ifc");
