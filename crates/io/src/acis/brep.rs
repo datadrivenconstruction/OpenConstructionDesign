@@ -16,8 +16,8 @@ use crate::step::surf::Surf;
 /// Faces and edges one file may hold.
 const MAX_FACES: usize = 100_000;
 const MAX_EDGES: usize = 1_000_000;
-/// Chord tolerance as a share of the size of the body.
-const CHORD: f64 = 5e-4;
+/// How far points may lie off their curves and surfaces, as a share of the size of the body.
+const FIT: f64 = 5e-4;
 
 type Res<T> = Result<T, String>;
 
@@ -248,6 +248,7 @@ pub struct Conv<'a> {
     edges: HashMap<i64, Option<u64>>,
     verts: HashMap<i64, (u64, V)>,
     pub tol: f64,
+    pub size: f64,
 }
 
 impl<'a> Conv<'a> {
@@ -294,7 +295,8 @@ impl<'a> Conv<'a> {
             subs: subtypes(recs),
             edges: HashMap::new(),
             verts: HashMap::new(),
-            tol: size * CHORD,
+            tol: size * FIT,
+            size,
         })
     }
 
