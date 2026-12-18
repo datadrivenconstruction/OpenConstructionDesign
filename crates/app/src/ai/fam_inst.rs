@@ -53,6 +53,16 @@ pub(super) fn comp_type(c: &Core, o: &J) -> Result<ElRef, String> {
     }
 }
 
+/// Family and type names of a type row in the model; `None` for a type the plan makes (its slot
+/// is the identity) or one that is not there.
+pub(super) fn names_of(c: &Core, ctype: &ElRef) -> Option<(String, String)> {
+    let IdOrNew::Id(id) = ctype.id else {
+        return None;
+    };
+    let q = format!("SELECT f.name, t.name FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id={id}");
+    rows::sql_rows(&c.ed.model, &q, |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).into_iter().next()
+}
+
 fn family_row(c: &Core, name: &str) -> Option<(i64, String)> {
     let want = name.trim().to_lowercase();
     c.ed.model.families().ok()?.into_iter().find(|f| f.1.to_lowercase() == want)

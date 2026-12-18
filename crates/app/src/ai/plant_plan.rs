@@ -225,7 +225,7 @@ fn sync_comps(
         let rel = i as u32;
         let ctype = comp_type_of(cx, out, types, &c.family)?;
         let at = (c.at.x, c.at.y, c.at.z);
-        let elem = NewElem::Comp { level: op.level, ctype: type_ref("comp_type", ctype), at, rotation: c.rotation, host: None, scale: 1.0, min_clear: 0.0, values: vec![] };
+        let elem = NewElem::Comp { level: op.level, ctype: type_ref("comp_type", ctype), at, rotation: c.rotation, host: None, scale: 1.0, min_clear: 0.0, values: vec![], named: None };
         let intent = ddc_model::fnv1a(format!("{elem:?}").as_bytes());
         let prev_rec = prev.comps.get(&c.key).cloned();
         let joins = run.last().is_some_and(|l| l.0 + 1 == rel);
