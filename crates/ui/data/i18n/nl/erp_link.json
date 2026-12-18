@@ -24,6 +24,7 @@
  "erp.step.tip": "Laatste revisie lezen",
  "erp.step.build": "Revisiepakket samenstellen",
  "erp.step.upload": "Revisie verzenden",
+ "erp.step.download": "Revisie wordt gedownload",
  "erp.err.unsupported": "De ERP gebruikt linkversie {list}: werk de editor bij",
  "erp.err.code_gone": "Deze link is al gebruikt of verlopen. Open hem opnieuw vanuit de ERP",
  "erp.err.unauthorized": "De ERP accepteert deze verbinding niet meer. Open het project opnieuw vanuit de ERP",

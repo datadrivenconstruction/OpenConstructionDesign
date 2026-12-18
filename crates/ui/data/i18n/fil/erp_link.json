@@ -24,6 +24,7 @@
  "erp.step.tip": "Binabasa ang pinakabagong revision",
  "erp.step.build": "Ginagawa ang revision package",
  "erp.step.upload": "Ipinapadala ang revision",
+ "erp.step.download": "Dina-download ang rebisyon",
  "erp.err.unsupported": "Ang ERP ay gumagamit ng link version {list}: i-update ang editor",
  "erp.err.code_gone": "Nagamit na o expired na ang link na ito. Buksan itong muli mula sa ERP",
  "erp.err.unauthorized": "Hindi na tinatanggap ng ERP ang koneksyong ito. Buksan muli ang proyekto mula sa ERP",

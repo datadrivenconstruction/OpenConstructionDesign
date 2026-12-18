@@ -24,6 +24,7 @@
  "erp.step.tip": "קורא את הרוויזיה האחרונה",
  "erp.step.build": "בונה את חבילת הרוויזיה",
  "erp.step.upload": "שולח את הרוויזיה",
+ "erp.step.download": "מוריד את הגרסה",
  "erp.err.unsupported": "ה-ERP מדבר בגרסת קישור {list}: עדכן את העורך",
  "erp.err.code_gone": "הקישור הזה כבר נוצל או פג תוקף. פתח אותו שוב מה-ERP",
  "erp.err.unauthorized": "ה-ERP כבר לא מקבל את החיבור הזה. פתח מחדש את הפרויקט מה-ERP",

@@ -263,3 +263,123 @@ fn an_erp_on_a_newer_link_version_stops_the_editor_and_keeps_the_package() {
     assert!(s.publish_job(&m, None).is_err());
     assert_eq!(erp.state().requests.len(), n);
 }
+
+/// A session on a generated model, as the window has it after "generate".
+fn generated(base: &Path, erp: &MockErp, store: &MemoryTokens) -> (erp::Session, PathBuf) {
+    erp.state().brief = Some(confirmed_brief());
+    let f = link(erp, base, "generate");
+    let o = erp::open_link(&f, store, base).expect("open the link");
+    (o.session, o.model.expect("a generated model"))
+}
+
+fn listing(dir: &Path) -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if dir.is_dir() {
+        files(dir, &mut v);
+    }
+    v.sort();
+    v
+}
+
+#[test]
+fn publish_reports_phases_step_counts_and_bytes() {
+    let base = tmp("progress");
+    let erp = MockErp::start();
+    let (s, model) = generated(&base, &erp, &MemoryTokens::new());
+    let c = ddc_io::job::Progress::new();
+    let mut counts = Vec::new();
+    let r = s.publish_job(&model, None).unwrap().run_with(&c, &mut |_| counts.push(c.counts()));
+    r.expect("publish");
+    assert_eq!(c.trail(), vec!["erp.step.tip", "erp.step.build", "erp.step.upload"]);
+    // the build counts its steps up to the total, one at a time
+    let build: Vec<u64> = counts.iter().filter(|(_, t)| *t == 10).map(|(d, _)| *d).collect();
+    assert!(build.len() >= 8 && build.iter().enumerate().all(|(i, d)| *d == i as u64 + 1), "{counts:?}");
+    // the upload counts bytes and ends full
+    let (d, t) = c.counts();
+    assert!(c.is_bytes() && t > 0 && d == t, "{d}/{t}");
+    assert!((c.fraction() - 1.0).abs() < 1e-6);
+    no_contract_errors(&erp);
+}
+
+#[test]
+fn cancel_while_building_sends_nothing_and_leaves_no_package() {
+    let base = tmp("cancel-build");
+    let erp = MockErp::start();
+    let (mut s, model) = generated(&base, &erp, &MemoryTokens::new());
+    let (out, revs) = (s.work.join("out"), s.work.join("revs"));
+    let (out_before, revs_before) = (listing(&out), listing(&revs));
+    let c = ddc_io::job::Progress::new();
+    let flag = c.clone();
+    let r = s.publish_job(&model, None).unwrap().run_with(&c, &mut |step| {
+        if step == "parquet" {
+            flag.cancel();
+        }
+    });
+    assert!(matches!(r, Err(Fail::Cancelled)), "{r:?}");
+    assert!(erp.state().revisions.is_empty() && erp.state().uploads.is_empty(), "nothing reaches the ERP");
+    assert_eq!(listing(&out), out_before, "no half-built package");
+    assert_eq!(listing(&revs), revs_before);
+    // the session is still good: the same model goes out afterwards
+    let r1 = s.publish_job(&model, None).unwrap().run(&mut |_| {});
+    s.published(&r1);
+    assert_eq!(r1.expect("publish after a cancel").number, 1);
+    no_contract_errors(&erp);
+}
+
+#[test]
+fn cancel_at_the_upload_leaves_no_revision_and_no_package() {
+    let base = tmp("cancel-upload");
+    let erp = MockErp::start();
+    let (mut s, model) = generated(&base, &erp, &MemoryTokens::new());
+    let (out, revs) = (s.work.join("out"), s.work.join("revs"));
+    let (out_before, revs_before) = (listing(&out), listing(&revs));
+    let c = ddc_io::job::Progress::new();
+    let flag = c.clone();
+    let r = s.publish_job(&model, None).unwrap().run_with(&c, &mut |step| {
+        if step == "upload" {
+            flag.cancel();
+        }
+    });
+    assert!(matches!(r, Err(Fail::Cancelled)), "{r:?}");
+    assert!(erp.state().revisions.is_empty(), "a broken-off upload made a revision");
+    assert_eq!(listing(&out), out_before, "the package of the cancelled send is removed");
+    assert_eq!(listing(&revs), revs_before);
+    let r1 = s.publish_job(&model, None).unwrap().run(&mut |_| {});
+    s.published(&r1);
+    assert_eq!(r1.expect("publish after a cancel").number, 1);
+    no_contract_errors(&erp);
+}
+
+#[test]
+fn opening_a_revision_reports_bytes_and_a_cancel_leaves_no_model() {
+    let base = tmp("open-progress");
+    let erp = MockErp::start();
+    let store = MemoryTokens::new();
+    let (s, model) = generated(&base, &erp, &store);
+    let r1 = s.publish_job(&model, None).unwrap().run(&mut |_| {}).expect("publish");
+    let work = s.work.clone();
+    drop(s);
+    let opened = |c: &std::sync::Arc<ddc_io::job::Progress>| {
+        let f = dir_link(&erp, &base, &r1.revision_id);
+        erp::open_read_with(&f, &ddc_link::LinkFile::read(&f).unwrap(), &store, &base, c)
+    };
+    // cancelled right after the connection: no model file, the session is closed
+    let c = ddc_io::job::Progress::new();
+    c.cancel();
+    assert!(matches!(opened(&c), Err(Fail::Cancelled)));
+    assert!(!work.join("R1.ddc").exists(), "no model of a cancelled open");
+    // not cancelled: phases and bytes
+    let c = ddc_io::job::Progress::new();
+    let o = opened(&c).expect("open the revision");
+    assert!(o.model.as_deref().is_some_and(Path::is_file));
+    assert_eq!(c.trail(), vec!["erp.step.connect", "erp.step.download"]);
+    let (d, t) = c.counts();
+    assert!(c.is_bytes() && t > 0 && d == t, "{d}/{t}");
+    no_contract_errors(&erp);
+}
+
+fn dir_link(erp: &MockErp, dir: &Path, revision_id: &str) -> PathBuf {
+    let f = dir.join("open.ddclink");
+    std::fs::write(&f, erp.link_file("open", Some(revision_id))).unwrap();
+    f
+}

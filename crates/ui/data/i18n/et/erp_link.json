@@ -24,6 +24,7 @@
  "erp.step.tip": "Viimase revisjoni lugemine",
  "erp.step.build": "Revisjonipaketi koostamine",
  "erp.step.upload": "Revisjoni saatmine",
+ "erp.step.download": "Redaktsiooni allalaadimine",
  "erp.err.unsupported": "ERP kasutab lingi versiooni {list}: uuenda redaktorit",
  "erp.err.code_gone": "See link on juba kasutatud või aegunud. Ava see uuesti ERP-st",
  "erp.err.unauthorized": "ERP ei aktsepteeri enam seda ühendust. Ava projekt ERP-st uuesti",

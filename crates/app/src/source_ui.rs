@@ -354,14 +354,53 @@ fn export_delta(a: &mut EditorApp) {
     let Some(path) = save_path(a, "xlsx", &stem(&info)) else {
         return;
     };
-    match ddc_io::xlsx::export_delta(&a.ed.model, &info.source, true, &path) {
-        Ok(n) => status(
-            a,
-            "src.status.delta",
-            &[("n", &n.to_string()), ("path", &path.display().to_string())],
-        ),
-        Err(e) => status(a, "src.status.failed", &[("error", &e)]),
+    let source = info.source.clone();
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    let target = path.clone();
+    crate::export_job::start_copy(
+        a,
+        "job.title.export",
+        DELTA_STAGES,
+        name,
+        move |ed, c| write_delta(&ed.model, &source, &target, c),
+        move |a, r| match r {
+            Ok(n) => status(
+                a,
+                "src.status.delta",
+                &[("n", &n.to_string()), ("path", &path.display().to_string())],
+            ),
+            Err(e) => status(a, "src.status.failed", &[("error", &e)]),
+        },
+    );
+}
+
+/// Stages of the delta export in the task card.
+const DELTA_STAGES: &[&str] = &["save.stage.snapshot", "job.stage.plan", "save.stage.write"];
+
+/// Writes beside the target and renames at the end: a Cancel or an error leaves no partial file
+/// and an existing file at `path` untouched.
+fn write_delta(
+    model: &ddc_model::Model,
+    source: &str,
+    path: &Path,
+    c: &std::sync::Arc<crate::jobs::Progress>,
+) -> Result<usize, String> {
+    let part = path.with_extension("part.xlsx");
+    let n = ddc_io::xlsx::export_delta(model, source, true, &part).inspect_err(|_| {
+        let _ = std::fs::remove_file(&part);
+    })?;
+    c.phase("save.stage.write", 0.85, 1.0);
+    c.set_total(n as u64);
+    c.set(n as u64);
+    if c.is_cancelled() {
+        let _ = std::fs::remove_file(&part);
+        return Err(crate::jobs::CANCELLED.to_string());
     }
+    std::fs::rename(&part, path).map_err(|e| {
+        let _ = std::fs::remove_file(&part);
+        e.to_string()
+    })?;
+    Ok(n)
 }
 
 /// Model as IFC with the original GlobalIds of the source elements.
