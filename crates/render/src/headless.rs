@@ -270,6 +270,8 @@ pub struct Look<'a> {
     /// Daylight of a realistic frame, with the sky painted behind the model; with `sun` the
     /// preset keeps that sun and gives only its air. `None` keeps the default look.
     pub sky: Option<crate::style::SkyPreset>,
+    /// Screen-space reflections on the accumulated samples of a realistic frame.
+    pub reflections: bool,
 }
 
 impl Default for Look<'_> {
@@ -285,6 +287,7 @@ impl Default for Look<'_> {
             frames: crate::accum::ACCUM_FRAMES,
             bloom: true,
             sky: None,
+            reflections: true,
         }
     }
 }
@@ -379,6 +382,7 @@ pub fn render_rgba_on(
             realistic: true,
             accum: look.frames.max(1),
             bloom: look.bloom,
+            reflections: look.reflections,
             ..crate::graphics::FrameFx::from_quality(look.quality)
         };
         renderer.set_fx(Some(fx));
@@ -1296,7 +1300,7 @@ mod tests {
     #[test]
     fn samples_of_a_still_frame_share_one_shadow_map() {
         let (s, cam) = box_on_plate();
-        let mut v = match Views::new(&s, 1, (96, 64)) {
+        let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
             Err(e) => return eprintln!("offscreen skipped: {e}"),
         };
@@ -1448,10 +1452,10 @@ mod tests {
             ..Default::default()
         };
         let size = (96_u32, 96_u32);
-        let shot = |frames| {
-            render_rgba(&s, &cam, size, &Look { realistic: true, frames, bloom: false, sky: Some(SkyPreset::Noon), ..Look::default() })
+        let shot = |reflections| {
+            render_rgba(&s, &cam, size, &Look { realistic: true, frames: 12, bloom: false, reflections, sky: Some(SkyPreset::Noon), ..Look::default() })
         };
-        let (Ok(plain), Ok(still)) = (shot(1), shot(12)) else {
+        let (Ok(plain), Ok(still)) = (shot(false), shot(true)) else {
             return eprintln!("offscreen skipped: no adapter");
         };
         // the block's mirror image: its face mirrored below the water
@@ -1459,7 +1463,8 @@ mod tests {
         let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 96.0) as usize);
         let lean = |p: [u8; 3]| i32::from(p[0]) - i32::from(p[2]);
         let (a, b) = (px(&plain, x, y), px(&still, x, y));
-        assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: plain {a:?}, gathered {b:?}");
+        let col = |i: &Image| (40..90).step_by(5).map(|y| px(i, 48, y)).collect::<Vec<_>>();
+        assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than
