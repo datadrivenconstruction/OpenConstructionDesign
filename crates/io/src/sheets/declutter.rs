@@ -96,7 +96,7 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
 pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> [f64; 2] {
     /// The prices of a cut line and of an edge under the name, in mm of moving; the search step.
     const CUT_LINE: f64 = 100.0;
-    const EDGE: f64 = 6.0;
+    const EDGE: f64 = 10.0;
     const STEP: f64 = 1.0;
     let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
     let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, all)).copied().collect() };
