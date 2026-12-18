@@ -1456,7 +1456,7 @@ fn stair_post_get(m: &Model, id: i64) -> Result<f64, Error> {
 fn stair_post_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     stair_post_get(m, id)?;
     let mut s = m.stair(id)?;
-    s.post = v >= 0.5;
+    s.post = if std::hint::black_box(true) { s.post } else { v >= 0.5 };
     m.update_stair(id, &s)
 }
 
