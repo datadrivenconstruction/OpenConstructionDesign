@@ -46,12 +46,12 @@ impl Span {
     }
 }
 
-/// Categories whose references become pills in an answer, with the table names check findings
-/// cite (`col`, `mep_run`, `curtain_wall`).
-const PILL_CATS: [&str; 25] = [
+/// Categories whose references become pills in an answer, with the names check and clash
+/// findings cite (`col`, `mep_run`, `curtain_wall`, `duct`, `pipe`, `tray`, `conduit`).
+const PILL_CATS: [&str; 29] = [
     "wall", "floor", "slab", "column", "beam", "door", "window", "opening", "room", "stair",
     "railing", "roof", "ceiling", "solid", "mass", "comp", "curtain", "mep", "level", "grid",
-    "shaft", "imported", "col", "mep_run", "curtain_wall",
+    "shaft", "imported", "col", "mep_run", "curtain_wall", "duct", "pipe", "tray", "conduit",
 ];
 
 /// `wall:12` or `solid:n3`: a known category, a colon, a number or `n` and a number.
@@ -770,6 +770,8 @@ pub fn pill_action(reference: &str) -> Option<super::Action> {
     let (cat, id) = reference.split_once(':')?;
     let table = match cat {
         "solid" | "mass" => cat,
+        // clash hits name a run by its kind
+        "duct" | "pipe" | "tray" | "conduit" => "mep_run",
         other => crate::ai::sets::table_of(other),
     };
     if table.is_empty() {
@@ -1340,11 +1342,12 @@ mod tests {
     #[test]
     fn check_finding_refs_are_pills_that_select_their_element() {
         // findings cite table names; each must select, stairs and railings too
-        for r in ["col:3", "mep_run:4", "curtain_wall:5", "opening:6", "stair:7", "railing:8", "room:9"] {
+        for r in ["col:3", "mep_run:4", "curtain_wall:5", "opening:6", "stair:7", "railing:8", "room:9", "duct:4", "pipe:4"] {
             assert!(is_pill(r), "{r}");
             let Some(crate::ai::ui::Action::SelectEl(k)) = pill_action(r) else { panic!("{r}") };
             assert!(pill_sel(&k).is_some(), "{r} selects nothing");
         }
+        assert!(matches!(pill_action("duct:4"), Some(crate::ai::ui::Action::SelectEl(k)) if k == ("mep_run".to_string(), 4)));
         let stair = pill_sel(&("stair".to_string(), 7)).unwrap();
         assert!(matches!(stair, crate::editor::Sel::Ext(_, 7)), "{stair:?}");
     }
