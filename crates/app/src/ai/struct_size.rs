@@ -53,7 +53,7 @@ pub(super) struct Demand {
     pub v: f64,
     pub n: f64,
     pub mk: f64,
-    /// Deflection of a simple span the member has (frames with stiff knees: 0.4).
+    /// Deflection of a simple span the member has (frames with stiff knees: 0.6).
     pub bend: f64,
 }
 
