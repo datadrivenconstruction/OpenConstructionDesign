@@ -975,7 +975,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let ends: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
     let plan_items = if opt.plans {
-        plan_items(m, &plans, &ends, text, super::North::of(m, &opt.standard, ctx)?, &site)?
+        plan_items(m, &plans, &ends, text, super::North::of(m, &opt.standard, ctx, true)?, &site)?
     } else {
         vec![]
     };
