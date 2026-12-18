@@ -21,9 +21,10 @@ fn family() -> J {
         {"name": "Width", "type": "length", "unit": "mm", "default": 400},
         {"name": "Depth", "type": "length", "unit": "mm", "default": 50},
         {"name": "Handle", "type": "length", "unit": "mm", "default": 150, "min": 50, "max": 400, "scope": "instance"},
-        {"name": "Open", "type": "angle", "unit": "deg", "default": 0, "min": 0, "max": 90, "scope": "instance"}],
+        {"name": "Open", "type": "angle", "unit": "deg", "default": 0, "min": 0, "max": 90, "scope": "instance"},
+        {"name": "Wood", "type": "material", "default": "Oak"}],
       "forms": [
-        {"name": "Slab", "extrude": {"rect": [0, 0, "Width", "Depth"]}, "z": [0, "Handle"], "mat": "Oak"}],
+        {"name": "Slab", "extrude": {"rect": [0, 0, "Width", "Depth"]}, "z": [0, "Handle"], "mat": "Wood"}],
       "types": [{"name": "Std", "values": {"Width": 400}}]})
 }
 
