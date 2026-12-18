@@ -140,7 +140,8 @@ pub fn blocked(project: &Path) -> Option<String> {
     probe(project).map(|e| refusal(&versions_dir(project), &e))
 }
 
-/// The error a write into the versions folder of `project` meets; `None` when it can write.
+/// The error a write into the versions folder of `project`, or beside the project file, meets;
+/// `None` when both can be written (a restore replaces the project file itself).
 /// It probes the deepest folder that exists, so looking creates nothing.
 pub fn probe(project: &Path) -> Option<std::io::Error> {
     let dir = versions_dir(project);
@@ -149,6 +150,10 @@ pub fn probe(project: &Path) -> Option<std::io::Error> {
         .into_iter()
         .find(|d| d.is_dir())
         .unwrap_or(base);
+    write_error(at).or_else(|| if at == base { None } else { write_error(base) })
+}
+
+fn write_error(at: &Path) -> Option<std::io::Error> {
     let probe = at.join(format!(".ddc-probe-{}", std::process::id()));
     let res = fs::OpenOptions::new().write(true).create_new(true).open(&probe);
     let _ = fs::remove_file(&probe);
