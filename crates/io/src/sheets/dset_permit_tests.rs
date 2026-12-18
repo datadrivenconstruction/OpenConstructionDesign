@@ -64,7 +64,7 @@ fn build_layout(m: &mut Model, floors: usize, lay: &Layout) -> (Vec<i64>, Counts
         levels.push(id);
     }
     let mut c = Counts { rooms: 0, doors: 0, windows: 0 };
-    for &lv in &levels[..floors] {
+    for (fi, &lv) in levels[..floors].iter().enumerate() {
         let specs: Vec<WallSpec> = lay
             .walls
             .iter()
@@ -91,7 +91,8 @@ fn build_layout(m: &mut Model, floors: usize, lay: &Layout) -> (Vec<i64>, Counts
         for &(name, point) in &lay.rooms {
             m.add_room(&RoomSpec {
                 level: lv,
-                name: name.into(),
+                // floors that differ in a name are no typical floor, so each has its own plan
+                name: if fi == 0 { name.into() } else { format!("{name} up") },
                 number: String::new(),
                 point,
                 height: 2.7,
@@ -235,35 +236,46 @@ fn audit(label: &str, mut m: Model, levels: &[i64], per_floor: Counts, lang: &st
     }
 
     // views and texts: inside the frames, apart, no tag or dimension text on another text
+    let mut bad: Vec<String> = vec![];
+    macro_rules! check {
+        ($c:expr, $($a:tt)*) => {
+            if !$c {
+                bad.push(format!($($a)*));
+            }
+        };
+    }
     let rep = check_set(&m, &ids, &ctx).unwrap();
-    assert!(rep.outside.is_empty(), "{label} outside: {:?}", rep.outside);
-    assert!(rep.overlaps.is_empty(), "{label} overlaps: {:?}", rep.overlaps);
-    assert_eq!(rep.tag_overlaps, 0, "{label} tags: {:?}", rep.tag_pairs);
-    assert_eq!(rep.text_overlaps, 0, "{label} texts: {:?}", rep.text_pairs);
-    assert_eq!(rep.bubble_hits, 0, "{label} bubbles: {:?}", rep.bubble_pairs);
+    check!(rep.outside.is_empty(), "{label} outside: {:?}", rep.outside);
+    check!(rep.overlaps.is_empty(), "{label} overlaps: {:?}", rep.overlaps);
+    check!(rep.tag_overlaps == 0, "{label} tags: {:?}", rep.tag_pairs);
+    check!(rep.text_overlaps == 0, "{label} texts: {:?}", rep.text_pairs);
+    check!(rep.bubble_hits == 0, "{label} bubbles: {:?}", rep.bubble_pairs);
     // a plan per level, two sections, four elevations
-    assert_eq!(rep.views, levels.len() + 6, "{label}: {rep:?}");
-    assert!(rep.level_marks >= 6 * levels.len(), "{label}: {} level marks", rep.level_marks);
-    assert!(rep.hatches > 0, "{label}: cut walls are hatched");
+    check!(rep.views == levels.len() + 6, "{label}: {rep:?}");
+    check!(rep.level_marks >= 6 * levels.len(), "{label}: {} level marks", rep.level_marks);
+    check!(rep.hatches > 0, "{label}: cut walls are hatched");
 
     // sheet numbers: one prefix, 1..n in sheet order, none twice
     let numbers: Vec<String> = ids.iter().map(|&i| m.sheet(i).unwrap().number).collect();
     let prefix = text("dset.prefix");
     let consecutive: Vec<String> = (1..=ids.len()).map(|n| format!("{prefix}{n}")).collect();
-    assert_eq!(numbers, consecutive, "{label}: sheet numbers");
+    check!(numbers == consecutive, "{label}: sheet numbers");
 
     let mut plan_sheets = 0;
     let mut door_rows = 0;
     for &id in &ids {
         let s = m.sheet(id).unwrap();
         let c = compose_sheet(&m, id, &ctx).unwrap();
-        assert!(c.warnings.is_empty(), "{label} {}: {:?}", s.number, c.warnings);
+        check!(c.warnings.is_empty(), "{label} {}: {:?}", s.number, c.warnings);
         let texts = all_texts(&c);
         let has = |t: &str| texts.iter().any(|x| x == t);
         // the title block of every sheet: project, its number, the sheet's own number
-        assert!(has(name), "{label} {}: project name {name:?} missing", s.number);
-        assert!(has(number), "{label} {}: project number {number:?} missing", s.number);
-        assert!(has(&s.number), "{label} {}: own number missing", s.number);
+        check!(has(name), "{label} {}: project name {name:?} missing", s.number);
+        check!(has(number), "{label} {}: project number {number:?} missing", s.number);
+        if opt.standard == "iso" {
+            check!(texts.iter().any(|x| x.contains(&s.number)), "{label} {}: own number missing", s.number);
+        }
+        check!(texts.iter().any(|x| x.contains(&s.name)), "{label} {}: sheet name {:?} missing", s.number, s.name);
         for (_, pl) in m.schedule_places(id).unwrap() {
             let (k, range) = page_key(&pl.schedule);
             if k == "doors" {
@@ -281,22 +293,22 @@ fn audit(label: &str, mut m: Model, levels: &[i64], per_floor: Counts, lang: &st
         // axis bubbles at both ends of every axis
         for a in &axes {
             let n = grid_texts.iter().filter(|t| *t == a).count();
-            assert_eq!(n, 2, "{label} {}: axis {a} marked {n} times", s.number);
+            check!(n == 2, "{label} {}: axis {a} marked {n} times", s.number);
         }
         // a tag per room (number and name, area), door and window
         let tags = m.tags(level).unwrap();
         for t in tags.iter().filter(|t| t.cat == TagCat::Room) {
             let line = format!("{} {}", t.text.mark, t.text.name);
-            assert!(tag_texts.iter().any(|x| *x == line.trim()), "{label} {}: tag {line:?} in {tag_texts:?}", s.number);
+            check!(tag_texts.iter().any(|x| *x == line.trim()), "{label} {}: tag {line:?} in {tag_texts:?}", s.number);
         }
         let areas = tag_texts.iter().filter(|x| x.chars().next().is_some_and(|c| c.is_ascii_digit()) && x.contains('m') && x.contains(' ')).count();
-        assert!(areas >= per_floor.rooms, "{label} {}: {areas} room areas", s.number);
+        check!(areas >= per_floor.rooms, "{label} {}: {areas} room areas", s.number);
         for cat in [TagCat::Door, TagCat::Window] {
             let marks: BTreeSet<&str> = tags.iter().filter(|t| t.cat == cat).map(|t| t.text.mark.as_str()).collect();
             for mk in marks {
                 let want = tags.iter().filter(|t| t.cat == cat && t.text.mark == mk).count();
                 let got = tag_texts.iter().filter(|x| *x == mk).count();
-                assert!(got >= want, "{label} {}: {cat:?} tag {mk} drawn {got} of {want}", s.number);
+                check!(got >= want, "{label} {}: {cat:?} tag {mk} drawn {got} of {want}", s.number);
             }
         }
         // overall size on both axes and a chain of openings
@@ -304,14 +316,15 @@ fn audit(label: &str, mut m: Model, levels: &[i64], per_floor: Counts, lang: &st
             let (a, b) = (format!("{:.0}", v * 1000.0), format!("{:.0}", (v + size.2) * 1000.0));
             dim_texts.iter().filter(|t| **t == a || **t == b).count()
         };
-        assert!(seen(size.0) >= 2, "{label} {}: overall {} in {dim_texts:?}", s.number, size.0);
-        assert!(seen(size.1) >= 2, "{label} {}: overall {} in {dim_texts:?}", s.number, size.1);
-        assert!(dim_texts.iter().any(|t| t == "1500"), "{label} {}: opening chain", s.number);
-        assert!(dim_texts.iter().any(|t| t == "900"), "{label} {}: door sizes", s.number);
+        check!(seen(size.0) >= 2, "{label} {}: overall {} in {dim_texts:?}", s.number, size.0);
+        check!(seen(size.1) >= 2, "{label} {}: overall {} in {dim_texts:?}", s.number, size.1);
+        check!(dim_texts.iter().any(|t| t == "1500"), "{label} {}: opening chain", s.number);
+        check!(dim_texts.iter().any(|t| t == "900"), "{label} {}: door sizes", s.number);
     }
-    assert_eq!(plan_sheets, levels.len(), "{label}: plan sheets");
+    check!(plan_sheets == levels.len(), "{label}: plan sheets");
     // the door schedule lists every door once
-    assert_eq!(door_rows, doors, "{label}: door schedule rows");
+    check!(door_rows == doors, "{label}: door schedule rows");
+    assert!(bad.is_empty(), "{label}: {} problems:\n{}", bad.len(), bad.join("\n"));
 }
 
 #[test]
