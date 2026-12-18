@@ -59,5 +59,6 @@
  "erp_pick.all": "Napili mula sa ERP: {n}",
  "erp_pick.some": "Napili mula sa ERP: {n} sa {m}. Wala sa modelong ito: {k}",
  "erp_pick.none": "Wala sa {m} elemento mula sa ERP ang nasa modelong ito",
- "erp_pick.unkeyed": "Walang elemento ng modelo sa napili, kaya walang ipinapakitang linya ng tantiya ang ERP"
+ "erp_pick.unkeyed": "Walang elemento ng modelo sa napili, kaya walang ipinapakitang linya ng tantiya ang ERP",
+ "erp.step.reply": "Naipadala, hinihintay ang kumpirmasyon ng ERP (hindi na magagamit ang Kanselahin)"
 }

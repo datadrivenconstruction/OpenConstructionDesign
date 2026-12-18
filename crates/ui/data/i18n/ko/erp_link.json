@@ -59,5 +59,6 @@
  "erp_pick.all": "ERP에서 선택됨: {n}",
  "erp_pick.some": "ERP에서 선택됨: {m}개 중 {n}개. 이 모델에 없음: {k}",
  "erp_pick.none": "ERP의 요소 {m}개 중 이 모델에 있는 것이 없습니다",
- "erp_pick.unkeyed": "선택에 모델 요소가 없어 ERP가 견적 행을 표시하지 않습니다"
+ "erp_pick.unkeyed": "선택에 모델 요소가 없어 ERP가 견적 행을 표시하지 않습니다",
+ "erp.step.reply": "전송됨, ERP 확인 대기 중 (취소는 더 이상 적용되지 않음)"
 }

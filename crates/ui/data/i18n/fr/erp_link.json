@@ -59,5 +59,6 @@
  "erp_pick.all": "Sélectionnés depuis l'ERP : {n}",
  "erp_pick.some": "Sélectionnés depuis l'ERP : {n} sur {m}. Absents de ce modèle : {k}",
  "erp_pick.none": "Aucun des {m} éléments de l'ERP n'est dans ce modèle",
- "erp_pick.unkeyed": "La sélection ne contient aucun élément du modèle ; l'ERP n'affiche donc aucune ligne de devis"
+ "erp_pick.unkeyed": "La sélection ne contient aucun élément du modèle ; l'ERP n'affiche donc aucune ligne de devis",
+ "erp.step.reply": "Envoyé, en attente de la confirmation de l'ERP (Annuler n'est plus possible)"
 }

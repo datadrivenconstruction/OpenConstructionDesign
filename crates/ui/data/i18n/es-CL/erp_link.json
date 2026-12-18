@@ -59,5 +59,6 @@
  "erp_pick.all": "Seleccionados desde el ERP: {n}",
  "erp_pick.some": "Seleccionados desde el ERP: {n} de {m}. No están en este modelo: {k}",
  "erp_pick.none": "Ninguno de los {m} elementos del ERP está en este modelo",
- "erp_pick.unkeyed": "La selección no contiene elementos del modelo, así que el ERP no muestra partidas para ella"
+ "erp_pick.unkeyed": "La selección no contiene elementos del modelo, así que el ERP no muestra partidas para ella",
+ "erp.step.reply": "Enviado, esperando la confirmación del ERP (Cancelar ya no aplica)"
 }

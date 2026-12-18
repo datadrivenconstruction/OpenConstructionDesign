@@ -59,5 +59,6 @@
  "erp_pick.all": "ERP'den seçilen: {n}",
  "erp_pick.some": "ERP'den seçilen: {m} içinden {n}. Bu modelde olmayan: {k}",
  "erp_pick.none": "ERP'deki {m} öğenin hiçbiri bu modelde yok",
- "erp_pick.unkeyed": "Seçimde model öğesi yok, bu yüzden ERP keşif satırı göstermez"
+ "erp_pick.unkeyed": "Seçimde model öğesi yok, bu yüzden ERP keşif satırı göstermez",
+ "erp.step.reply": "Gönderildi, ERP onayı bekleniyor (İptal artık geçerli değil)"
 }

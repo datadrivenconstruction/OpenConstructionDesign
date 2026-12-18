@@ -59,5 +59,6 @@
  "erp_pick.all": "Selezionati dall'ERP: {n}",
  "erp_pick.some": "Selezionati dall'ERP: {n} di {m}. Non presenti in questo modello: {k}",
  "erp_pick.none": "Nessuno dei {m} elementi dell'ERP è in questo modello",
- "erp_pick.unkeyed": "La selezione non contiene elementi del modello, quindi l'ERP non mostra righe di computo"
+ "erp_pick.unkeyed": "La selezione non contiene elementi del modello, quindi l'ERP non mostra righe di computo",
+ "erp.step.reply": "Inviato, in attesa della conferma dell'ERP (Annulla non è più disponibile)"
 }

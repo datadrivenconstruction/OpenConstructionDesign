@@ -59,5 +59,6 @@
  "erp_pick.all": "Geselecteerd vanuit het ERP: {n}",
  "erp_pick.some": "Geselecteerd vanuit het ERP: {n} van {m}. Niet in dit model: {k}",
  "erp_pick.none": "Geen van de {m} elementen uit het ERP staat in dit model",
- "erp_pick.unkeyed": "De selectie bevat geen modelelementen, dus het ERP toont er geen begrotingsregels voor"
+ "erp_pick.unkeyed": "De selectie bevat geen modelelementen, dus het ERP toont er geen begrotingsregels voor",
+ "erp.step.reply": "Verzonden, wachten op bevestiging van de ERP (Annuleren geldt niet meer)"
 }

@@ -59,5 +59,6 @@
  "erp_pick.all": "已从 ERP 选中：{n}",
  "erp_pick.some": "已从 ERP 选中：{n}/{m}。不在此模型中：{k}",
  "erp_pick.none": "ERP 的 {m} 个元素都不在此模型中",
- "erp_pick.unkeyed": "所选内容不含模型元素，因此 ERP 不显示概算行"
+ "erp_pick.unkeyed": "所选内容不含模型元素，因此 ERP 不显示概算行",
+ "erp.step.reply": "已发送，等待 ERP 确认（无法再取消）"
 }
