@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 pub const MAX_SIDE: u32 = 2048;
 /// Visible label on every AI result.
 /// Error text of a render stopped by the progress callback.
-pub const CANCELLED: &str = "cancelled";
+pub use crate::jobs::CANCELLED;
 pub const LABEL: &str = "AI-enhanced, details may be invented";
 
 /// One colour per element category (0 to 15); background is black.
@@ -195,6 +195,19 @@ fn png_of(rgba: &[u8], w: u32, h: u32, text: Option<(&str, &str)>) -> Result<Vec
         wr.write_image_data(rgba).map_err(|e| e.to_string())?;
     }
     Ok(out)
+}
+
+/// The same render as an app job: the card shows rows done of total with elapsed time, and its
+/// Cancel button ends it (`Poll::Cancelled`).
+pub fn job(scene: Scene, cam: OrbitCamera, size: (u32, u32)) -> crate::jobs::Job<Passes> {
+    crate::jobs::Job::spawn("job.title.export", move |c| {
+        c.phase("job.stage.kernel", 0.0, 1.0);
+        c.set_total(size.1 as u64);
+        render_passes_with(&scene, &cam, size, &|done, _| {
+            c.set(done as u64);
+            !c.is_cancelled()
+        })
+    })
 }
 
 /// The 3D scene of a project file, built on a private copy (the file is not touched).
@@ -421,7 +434,7 @@ mod tests {
         let file = dir.join("p.ddc");
         let ed = crate::editor::Editor::new_in_memory().unwrap();
         ed.model.snapshot_to(&file).unwrap();
-        let (level, wall_type) = (ed.level, ed.wall_type);
+        let (level, wall_type) = (ed.level, ed.current_type().unwrap().id);
         drop(ed);
         let mut live = ddc_model::Model::open(&file.to_string_lossy()).unwrap();
         assert!(scene_of(&file).unwrap().meshes.is_empty(), "no walls yet");
