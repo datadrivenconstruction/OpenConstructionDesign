@@ -2002,8 +2002,10 @@ impl PanelUi {
                 self.show_all = !self.show_all;
             }
             Action::SelectEl(key) => {
-                if let (Some(sel), _) = preview::hide_of(&key) {
+                // a finding the answer names is selected and brought into view
+                if let Some(sel) = md::pill_sel(&key) {
                     app.ed.selection = vec![sel];
+                    crate::open::summary::frame_selection(app);
                 }
             }
             Action::ShowApplied(ids) => {

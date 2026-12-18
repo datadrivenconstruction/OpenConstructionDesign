@@ -296,6 +296,8 @@ fn room(id: i64, kind: &str, storey: usize, area: f64, bbox: [f64; 4]) -> FactRo
         window_area: 0.0,
         centroid: ((bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0),
         bbox,
+        ring: vec![],
+        occupants: None,
     }
 }
 
@@ -434,6 +436,48 @@ fn distance_walks_through_doors_to_an_exit() {
     f.rooms[1].kind = "stair".into();
     f.doors.pop();
     assert_eq!(travel_distances(&f, &["stair".into()])[0], Some(5.0));
+}
+
+#[test]
+fn travel_runs_from_the_far_corner_of_a_room_with_a_boundary() {
+    let mut f = PlanFacts::default();
+    // 30 x 2 m room, its only door in the west end at (0, 1): the centre is 15 m away
+    let mut a = room(1, "office", 0, 60.0, [0.0, 0.0, 30.0, 2.0]);
+    a.ring = vec![(0.0, 0.0), (30.0, 0.0), (30.0, 2.0), (0.0, 2.0)];
+    f.rooms = vec![a];
+    f.doors = vec![door(10, (0.0, 1.0), &[0])];
+    let d = travel_distances(&f, &[])[0].unwrap();
+    assert!((d - 901f64.sqrt()).abs() < 1e-9, "{d}");
+    let h = eval_kind(&kind(json!({"kind":"distance","max":30})), &f, &tiny_pack(), &[]);
+    assert_eq!((h.len(), h[0].what), (1, "max"), "{h:?}");
+}
+
+#[test]
+fn occupancy_reads_the_pack_dimensions_and_cites_them() {
+    let pack = PackSet::embedded().resolve("generic").unwrap();
+    let k = kind(json!({"kind":"occupancy","uses":{"assembly":["meeting"]}}));
+    let mut f = PlanFacts::default();
+    let mut m = room(1, "meeting", 0, 14.0, [0.0, 0.0, 4.0, 3.5]);
+    m.occupants = Some(30.0);
+    f.rooms = vec![m];
+    f.doors = vec![door(11, (0.0, 1.0), &[0])];
+    let width = std::collections::BTreeMap::from([("width".to_string(), 0.9)]);
+    f.door_sizes = vec![FactStair { key: ("opening".into(), 11), vals: width }];
+    let h = eval_kind(&k, &f, &pack, &[]);
+    // 14 m2 / 1.4 m2 a person holds 10; 30 still pass one door (49) and 0.15 m of width
+    assert_eq!(h.len(), 1, "{h:?}");
+    assert_eq!((h[0].what, h[0].measured, h[0].required), ("occupants_over", Some(30.0), Some(10.0)));
+    assert_eq!(h[0].cite, Some(("International baseline defaults".to_string(), "dims".to_string())));
+    f.rooms[0].occupants = Some(60.0);
+    let h = eval_kind(&k, &f, &pack, &[]);
+    let whats: Vec<&str> = h.iter().map(|x| x.what).collect();
+    assert_eq!(whats, ["occupants_over", "exits_min"], "{h:?}");
+    assert_eq!(h[1].elements, vec![("room".to_string(), 1), ("opening".to_string(), 11)]);
+    // no stated count: the area's own load, here far below one exit
+    f.rooms[0].occupants = None;
+    assert!(eval_kind(&k, &f, &pack, &[]).is_empty());
+    assert!(parse_kind("occupancy", &json!({"uses": {"assembly": []}})).is_err());
+    assert!(parse_kind("dim", &json!({"cat": "door", "expr": "width"})).is_err());
 }
 
 #[test]
