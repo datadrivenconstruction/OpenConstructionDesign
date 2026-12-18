@@ -356,3 +356,74 @@ fn a_wall_hosted_family_reads_the_host_thickness() {
         assert!(near(span, want, 1e-9), "sleeve {span} in a {want} wall");
     }
 }
+
+fn flange(extra: &str, types: &str) -> String {
+    format!(
+        r#"{{"name": "Flange", "category": "pipe_fitting",
+        "params": [
+            {{"name": "DN", "type": "length", "unit": "mm", "default": 50}},
+            {{"name": "D", "type": "length", "unit": "mm"}},
+            {{"name": "K", "type": "length", "unit": "mm"}},
+            {{"name": "N", "type": "int"}}],
+        "forms": [
+            {{"name": "Disc", "extrude": {{"ring": ["0", "0", "D / 2", "DN / 2"]}}, "z": ["0mm", "20mm"]}},
+            {{"name": "Mark", "extrude": {{"ring": ["0", "0", "K / 2 + 5mm", "K / 2"]}}, "z": ["20mm", "25mm"]}}],
+        "lookup": [{{"key": "DN", "params": ["D", "K", "N"],
+            "rows": {{"100": [220, 180, 8], "50": [165, 125, 4], "80": [200, 160, 8]{extra}}}}}],
+        "types": [{types}]}}"#
+    )
+}
+
+fn lookup_row(json: &str, ty: &str) -> [f64; 3] {
+    let f = family(json).unwrap();
+    let v = f.type_values(ty).unwrap().to_vec();
+    let r = f.resolve(&v, &[]).unwrap();
+    ["D", "K", "N"].map(|k| r.nums[k].v)
+}
+
+const FLANGE_TYPES: &str = r#"{"name": "DN80", "values": {"DN": 80}}, {"name": "DN100", "values": {"DN": 100}},
+    {"name": "DN90", "values": {"DN": 90}}, {"name": "DN150", "values": {"DN": 150}}, {"name": "DN10", "values": {"DN": 10}}"#;
+
+fn close(a: [f64; 3], b: [f64; 3]) -> bool {
+    a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 1e-9)
+}
+
+#[test]
+fn a_size_lookup_gives_each_type_its_row() {
+    let j = flange("", FLANGE_TYPES);
+    assert!(close(lookup_row(&j, "DN80"), [0.2, 0.16, 8.0]), "{:?}", lookup_row(&j, "DN80"));
+    assert!(close(lookup_row(&j, "DN100"), [0.22, 0.18, 8.0]));
+    // between rows: the next larger row; below the table: the first; above: the last
+    assert!(close(lookup_row(&j, "DN90"), [0.22, 0.18, 8.0]));
+    assert!(close(lookup_row(&j, "DN10"), [0.165, 0.125, 4.0]));
+    assert!(close(lookup_row(&j, "DN150"), [0.22, 0.18, 8.0]));
+}
+
+#[test]
+fn a_type_may_not_set_a_looked_up_parameter() {
+    let j = flange("", r#"{"name": "A", "values": {"DN": 80}}, {"name": "B", "values": {"DN": 80, "D": 300}}"#);
+    let mut m = Model::open(":memory:").unwrap();
+    let r = match m.define_family_json(&j).unwrap() {
+        Err(r) => r,
+        Ok(_) => panic!("accepted"),
+    };
+    assert_eq!(r.path, "/types/1/values/D");
+    assert!(r.msg.contains("lookup 0") && r.msg.contains("set DN"), "{}", r.msg);
+}
+
+#[test]
+fn a_lookup_naming_an_unknown_parameter_is_refused_with_its_path() {
+    let j = flange("", FLANGE_TYPES).replace(r#""params": ["D", "K", "N"]"#, r#""params": ["D", "Kx", "N"]"#);
+    let mut m = Model::open(":memory:").unwrap();
+    let r = match m.define_family_json(&j).unwrap() {
+        Err(r) => r,
+        Ok(_) => panic!("accepted"),
+    };
+    assert_eq!(r.path, "/lookup/0/params/1");
+    let j = flange(r#", "120": [1, 2]"#, FLANGE_TYPES);
+    let r = match m.define_family_json(&j).unwrap() {
+        Err(r) => r,
+        Ok(_) => panic!("accepted"),
+    };
+    assert_eq!(r.path, "/lookup/0/rows/120");
+}
