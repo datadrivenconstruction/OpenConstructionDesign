@@ -112,6 +112,7 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
     ("shaft_vertex", "part of a shaft"),
     ("ceiling_vertex", "part of a ceiling"),
     ("railing_vertex", "part of a railing"),
+    ("railing_host", "relation of a railing to its host"),
     ("mass_paint", "part of a mass"),
     ("mass_host", "relation of a mass"),
     ("solid_host", "relation of a solid"),
