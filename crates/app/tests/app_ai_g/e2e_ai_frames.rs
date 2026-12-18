@@ -75,7 +75,8 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     honest(&r);
     let m = &ed.model;
     assert_eq!((n(m, "col"), n(m, "iso_footing")), (14, 14), "a pad under every column");
-    assert!(n(m, "brace") >= 16, "walls and roof are braced: {}", n(m, "brace"));
+    // an X in one bay of both long sides, and four roof panels beside it
+    assert_eq!(n(m, "brace"), 2 * 2 + 4 * 2);
     // a rafter over 20 m is deeper than a purlin over 6 m
     let types = m.member_types().unwrap();
     let depth = |cond: &str| {
@@ -88,7 +89,10 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     // feet, knees, ridges and purlins are joined
     let of = |k: &str| num(m, &format!("SELECT count(*) FROM steel_conn WHERE kind='{k}'")) as i64;
     assert_eq!(of("base_plate"), 14);
-    assert!(of("purlin_cleat") >= 36, "{}", reply(&r, "connect_frame"));
+    // both ends of 36 purlins, 12 eaves beams and 6 ridge beams
+    assert!(of("pinned") >= 2 * 54, "{}", reply(&r, "connect_frame"));
+    assert_eq!((of("bracing_gusset") <= 24, of("sphere_node")), (true, 0), "one gusset for a brace end: {}", reply(&r, "connect_frame"));
+    assert_eq!(of("beam_splice") + of("rigid_end_plate"), 14 + 7, "a stiff knee on every column, a joint on every ridge: {}", reply(&r, "connect_frame"));
     assert!(n(m, "steel_conn") > 80, "{}", reply(&r, "connect_frame"));
     sound(&ed);
     let ifc = through_ifc(&ed);
@@ -124,6 +128,7 @@ fn a_timber_house_is_braced_and_joined() {
     honest(&r);
     let m = &ed.model;
     assert!(n(m, "iso_footing") + n(m, "strip_footing") >= 6, "{}", reply(&r, "size_foundations"));
+    // two lines each way over both storeys
     assert!(n(m, "brace") >= 8, "{}", reply(&r, "brace_frame"));
     let other = num(m, "SELECT count(*) FROM member_type t WHERE lower(t.material) LIKE '%steel%' AND t.id IN (SELECT mtype FROM col UNION SELECT mtype FROM beam UNION SELECT mtype FROM brace)");
     assert_eq!(other, 0.0, "timber stays timber");

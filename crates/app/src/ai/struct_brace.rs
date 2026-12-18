@@ -122,7 +122,10 @@ fn stacks(td: &TakeDown, main: Xy) -> Vec<Stack> {
         s.panels.sort_by(|a, b| a.hi.0.total_cmp(&b.hi.0));
         for p in &mut s.panels {
             p.lo = lo;
-            lo = p.hi;
+            // a low deck makes no storey: the panel above starts at the foot
+            if p.hi.0 - lo.0 > 1.0 && p.hi.1 - lo.1 > 1.0 {
+                lo = p.hi;
+            }
         }
         s.panels.retain(|p| p.hi.0 - p.lo.0 > 1.0 && p.hi.1 - p.lo.1 > 1.0);
     }
@@ -227,8 +230,12 @@ fn choose<'a>(all: &'a [Stack], d: Xy, n: Xy, holes: &[Hole], notes: &mut Vec<St
         ((s.q.0 - s.p.0) * d.0 + (s.q.1 - s.p.1) * d.1).abs() / w > 0.9
     };
     let mine: Vec<&Stack> = all.iter().filter(|s| dir(s)).collect();
-    let most = mine.iter().map(|s| s.panels.len()).max().unwrap_or(0);
-    let open: Vec<&Stack> = mine.iter().copied().filter(|s| s.panels.len() == most && !blocked(s, holes)).collect();
+    let off = |s: &Stack| s.mid().0 * n.0 + s.mid().1 * n.1;
+    // lines of nearly the building's height (eaves beside a ridge), bays over all storeys of theirs
+    let height = |s: &Stack| s.panels.last().map_or(0.0, |p| p.hi.0) - s.panels.first().map_or(0.0, |p| p.lo.0);
+    let tallest = mine.iter().map(|s| height(s)).fold(0.0, f64::max);
+    let full = |s: &Stack| mine.iter().filter(|o| (off(o) - off(s)).abs() < 1.5).all(|o| o.panels.len() <= s.panels.len());
+    let open: Vec<&Stack> = mine.iter().copied().filter(|s| height(s) > 0.6 * tallest && full(s) && !blocked(s, holes)).collect();
     if open.is_empty() {
         notes.push(if mine.is_empty() {
             format!("no beam or slab joins two columns {word}: add eaves beams or ties there, then brace again")
@@ -237,7 +244,6 @@ fn choose<'a>(all: &'a [Stack], d: Xy, n: Xy, holes: &[Hole], notes: &mut Vec<St
         });
         return vec![];
     }
-    let off = |s: &Stack| s.mid().0 * n.0 + s.mid().1 * n.1;
     let pos = |s: &Stack| s.mid().0 * d.0 + s.mid().1 * d.1;
     let (lo, hi) = open.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, s| (a.0.min(off(s)), a.1.max(off(s))));
     let (from, to) = mine.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, s| (a.0.min(pos(s)), a.1.max(pos(s))));

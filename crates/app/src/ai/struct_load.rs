@@ -499,6 +499,10 @@ fn on_beam(units: &[Unit], me: usize, p: P) -> Option<(usize, f64)> {
         if off > 0.3 || dz.abs() > reach || s < 0.05 || s > u.len() - 0.05 {
             continue;
         }
+        // a column whose foot is under the beam runs past it
+        if units[me].kind == Kind::Column && dz < -0.1 {
+            continue;
+        }
         let (d, e) = (units[me].dir(), u.dir());
         if units[me].kind != Kind::Column && (d.0 * e.0 + d.1 * e.1).abs() > ALONG {
             continue;
@@ -921,7 +925,7 @@ fn plant(units: &mut [Unit], decks: &[Deck]) {
         }
         let p = if units[i].kind == Kind::Wall { units[i].middle() } else { units[i].pts[0] };
         let deck = decks.iter().find(|d| {
-            d.slab.is_some() && d.by.iter().any(|u| *u != i) && (d.top - p.2).abs() <= 0.6 && inside(&d.rings, (p.0, p.1))
+            d.slab.is_some() && d.by.iter().any(|u| *u != i) && p.2 > d.top - d.thick - 0.1 && p.2 - d.top <= 0.6 && inside(&d.rings, (p.0, p.1))
         });
         let Some(d) = deck else { continue };
         let near = d.by.iter().copied().filter(|u| *u != i).map(|u| (units[u].foot(p), u));
