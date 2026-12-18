@@ -554,7 +554,7 @@ fn arrange(cfg: &Cfg, k: usize, rooms: &[Req], below: Option<&Wet>, rng: &mut Rn
 
 /// Orders of `k` out of `all`, at most `most`.
 fn picks(all: &[(usize, usize)], k: usize, most: usize) -> Vec<Vec<(usize, usize)>> {
-    let mut out = vec![vec![]];
+    let mut out: Vec<Vec<(usize, usize)>> = vec![vec![]];
     for _ in 0..k {
         let mut next: Vec<Vec<(usize, usize)>> = vec![];
         for o in &out {
