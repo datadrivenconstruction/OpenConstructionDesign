@@ -57,15 +57,17 @@ fn refs_of(f: &J) -> Vec<String> {
     f["refs"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()
 }
 
-/// Located: the first place is the first ref, with a plan point; the sentence names the value,
-/// the limit and the source.
+/// Located: the first place is the first ref, with a plan point; the line names the element,
+/// the finding cites document and clause, unclipped.
 fn assert_located(f: &J) {
     let place = &f["where"][0];
     assert_eq!(place["ref"], f["refs"][0], "{f}");
     assert!(place["at"].as_array().is_some_and(|a| a.len() >= 2), "no point: {f}");
     let text = f["text"].as_str().unwrap();
-    for part in [f["document"].as_str().unwrap(), f["clause"].as_str().unwrap(), f["refs"][0].as_str().unwrap()] {
-        assert!(!part.is_empty() && text.contains(part), "{part:?} missing in {text:?}");
+    assert!(text.contains(f["refs"][0].as_str().unwrap()) && !text.contains("chars cut"), "{text:?}");
+    for k in ["document", "clause"] {
+        let v = f[k].as_str().unwrap();
+        assert!(!v.trim().is_empty() && !v.contains("chars cut"), "{k}: {f}");
     }
 }
 
@@ -179,7 +181,7 @@ fn stair_riser_and_tread_cite_the_country_clause() {
     let steep = ed.model.add_stair(&steep).unwrap();
     let mut easy = StairSpec::straight(ed.level, top, (1.0, 8.0), 0.0);
     easy.max_riser = 0.16;
-    easy.tread = Some(0.28);
+    easy.tread = Some(0.3);
     let easy = ed.model.add_stair(&easy).unwrap();
     ed.reload().unwrap();
     let r = results(&mut ed, vec![("norms_check", json!({"pack": "uk", "typology": "office"}))]);
@@ -262,7 +264,7 @@ fn duct_and_beam_clashes_are_found_on_the_asked_level_only() {
     ed.reload().unwrap();
     let r = results(
         &mut ed,
-        vec![("clash", json!({"a": {"cats": ["ducts"], "level": l3}, "b": {"cats": ["beams"], "level": l3}}))],
+        vec![("clash", json!({"a": {"cats": ["ducts"], "level": l3}, "b": {"cats": ["beams"], "level": l3}, "tolerance": 0}))],
     );
     assert!(!r[0].1, "{:?}", r[0]);
     let hits = r[0].0["hits"].as_array().unwrap();

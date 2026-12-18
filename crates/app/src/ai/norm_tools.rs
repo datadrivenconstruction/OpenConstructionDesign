@@ -349,7 +349,8 @@ fn place_of(m: &ddc_model::Model, key: &(String, i64)) -> J {
     j
 }
 
-/// One line a person reads: the element, the value, the limit, document and clause.
+/// One short line a person reads: the element, the value and the limit (strings in a reply are
+/// clipped, so document and clause stay in their own fields).
 fn finding_text(f: &ddc_model::checks::norm_kinds::PackFinding, rule: &str, at: &[J]) -> String {
     let who = at
         .first()
@@ -362,20 +363,20 @@ fn finding_text(f: &ddc_model::checks::norm_kinds::PackFinding, rule: &str, at: 
             }
         })
         .unwrap_or_else(|| "the project".into());
-    let u = if f.unit.is_empty() || f.unit == "count" { String::new() } else { format!(" {}", f.unit) };
+    let u = if matches!(f.unit.as_str(), "" | "count" | "ratio") { String::new() } else { format!(" {}", f.unit) };
     let n = |x: Option<f64>| x.map_or("?".into(), |v| round3(v).to_string());
     let (m, r) = (n(f.measured), n(f.required));
     let what = match f.what.as_str() {
         "min" => format!("{m}{u}, needs at least {r}{u}"),
         "max" => format!("{m}{u}, allows at most {r}{u}"),
         "no_route" => format!("no route through doors to an exit (limit {r}{u})"),
-        "occupants_over" => format!("{m} occupants stated, its area holds {r} ({})", f.detail),
-        "exits_min" => format!("{m} exit(s), needs {r}: {}", f.detail),
-        "exit_width" => format!("doors {m} m wide in all, the load needs {r} m ({})", f.detail),
+        "occupants_over" => format!("{m} occupants stated, its area holds {r}"),
+        "exits_min" => format!("{m} exit(s), the load needs {r}"),
+        "exit_width" => format!("doors {m} m wide in all, the load needs {r} m"),
         _ if f.detail.is_empty() => rule.to_string(),
         _ => format!("{rule}: {}", f.detail),
     };
-    format!("{who}: {what}. {}, {}", f.source, f.clause)
+    format!("{who}: {what}")
 }
 
 fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
