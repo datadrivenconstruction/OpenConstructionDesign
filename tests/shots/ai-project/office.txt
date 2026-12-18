@@ -2,6 +2,8 @@
 size 1600x1000
 ai-demo scene:project_office
 ai-apply
+run ai.panel
+wait 8
 run view.3d
 wait 2
 cam -22,-30,34 15,10,8

@@ -14,7 +14,7 @@ use ddc_app::ai::UiSession;
 use ddc_app::editor::Editor;
 use ddc_model::{Model, SystemKind};
 use serde_json::Value as J;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::time::Instant;
 
@@ -109,6 +109,8 @@ struct Done {
     dark: usize,
     /// Connectors asked for and joined, by system: (kind, joined, all).
     joined: Vec<(&'static str, usize, usize)>,
+    /// What is not joined: system, level, family, count and the first connector's place.
+    missed: Vec<String>,
     sheets: i64,
     /// (schedule, rows, elements in the model)
     schedules: Vec<(&'static str, usize, i64)>,
@@ -154,7 +156,7 @@ fn done(ed: &Editor) -> Done {
     }
     let links: BTreeSet<(i64, String)> = m.mep_port_links(None).unwrap().into_iter().filter(|l| l.system.is_some()).map(|l| (l.comp, l.connector)).collect();
     let levels: Vec<i64> = m.level_list().unwrap().into_iter().map(|l| l.0).collect();
-    let mut joined = vec![];
+    let (mut joined, mut missed) = (vec![], vec![]);
     for (word, kind) in [
         ("cold", SystemKind::ColdWater),
         ("hot", SystemKind::HotWater),
@@ -165,6 +167,15 @@ fn done(ed: &Editor) -> Done {
     ] {
         let all: Vec<(i64, String)> = levels.iter().flat_map(|l| m.mep_targets(*l, kind, None).unwrap()).collect();
         if !all.is_empty() {
+            let mut left: BTreeMap<(i64, String), (usize, String)> = Default::default();
+            for (c, n) in all.iter().filter(|t| !links.contains(*t)) {
+                let q = "SELECT c.level, COALESCE(f.name, '') FROM comp c JOIN comp_type t ON t.id=c.ctype LEFT JOIN comp_family f ON f.id=t.family WHERE c.id=?1";
+                let at: (i64, String) = m.sql().query_row(q, [c], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+                let p = m.component_ports(Some(*c)).unwrap().into_iter().find(|p| p.name == *n).unwrap();
+                let e = left.entry(at).or_insert_with(|| (0, format!("({:.2}, {:.2}, {:.2}) to {:?}", p.at.0, p.at.1, p.at.2, p.dir)));
+                e.0 += 1;
+            }
+            missed.extend(left.into_iter().map(|((l, f), (n, at))| format!("{word} level {l}: {n} {f} {at}")));
             joined.push((word, all.iter().filter(|t| links.contains(*t)).count(), all.len()));
         }
     }
@@ -180,6 +191,7 @@ fn done(ed: &Editor) -> Done {
         bare,
         dark,
         joined,
+        missed,
         sheets: int(m, "SELECT count(*) FROM sheet"),
         schedules,
         unplanned: int(m, "SELECT count(*) FROM (SELECT DISTINCT level FROM room WHERE level NOT IN (SELECT level FROM viewport WHERE level IS NOT NULL))"),
@@ -201,6 +213,7 @@ fn report(name: &str) -> (Run, Done, usize, String) {
         joined.join(", "), d.sheets, sched.join(", "), d.unplanned
     ));
     say(format!("PROJECT {name} bare: {}", d.bare.join(", ")));
+    say(format!("PROJECT {name} missed: {}", d.missed.join("; ")));
     say(format!("PROJECT {name} audit:\n{}", f.text()));
     for (i, (text, err)) in r.replies.iter().enumerate() {
         let head: String = text.chars().take(if *err { 700 } else { 1100 }).collect();

@@ -17961,13 +17961,11 @@
                   "type": "string"
                 },
                 "repeat": {
-                  "description": "typical storey: N in all",
-                  "maximum": 60,
-                  "minimum": 1,
+                  "description": "storeys alike",
                   "type": "integer"
                 },
                 "stair": {
-                  "description": "[x0,y0,x1,y1]: stair foot to top",
+                  "description": "[x0,y0,x1,y1]: foot to top",
                   "items": {
                     "type": "number"
                   },
@@ -18018,7 +18016,7 @@
                   "type": "array"
                 },
                 "slope": {
-                  "description": "deg, default 30",
+                  "description": "deg",
                   "type": "number"
                 }
               },
@@ -18378,7 +18376,7 @@
           }
         ]
       },
-      "summary": "Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.",
+      "summary": "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i. A problem writes nothing.",
       "surface": "all",
       "text": "api.cmd.author_scene",
       "version": 4
@@ -26014,7 +26012,7 @@
             "type": "object"
           },
           "furnish": {
-            "description": "Instead of items, furniture and sanitary ware by room use, {} for every room: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+            "description": "Instead of items, furniture and sanitary ware by room use, {} for all: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? in a row}",
             "type": "object"
           },
           "items": {
@@ -26026,7 +26024,7 @@
             "type": "array"
           },
           "level": {
-            "description": "Level id, level:ID, name, or all (every storey with rooms); default the current",
+            "description": "Level id, level:ID, name or all; default the current",
             "oneOf": [
               {
                 "type": "integer"
@@ -26148,7 +26146,7 @@
             "type": "string"
           },
           "level": {
-            "description": "Level id, level:ID, name, or all (every storey with rooms); default the current",
+            "description": "Level id, level:ID, name or all; default the current",
             "oneOf": [
               {
                 "type": "integer"
@@ -26290,7 +26288,7 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "description": "Level id, level:ID, name, or all (every storey with rooms); default the current",
+            "description": "Level id, level:ID, name or all; default the current",
             "oneOf": [
               {
                 "type": "integer"
@@ -26420,7 +26418,7 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "description": "Level id, level:ID, name, or all (every storey with rooms); default the current",
+            "description": "Level id, level:ID, name or all; default the current",
             "oneOf": [
               {
                 "type": "integer"
@@ -26431,7 +26429,7 @@
             ]
           },
           "panel": {
-            "description": "The board, comp:5; default the level's, placed if none",
+            "description": "Board comp:5; default the level's, placed if none",
             "type": "string"
           },
           "room": {
@@ -26452,7 +26450,7 @@
             "type": "array"
           },
           "variant": {
-            "description": "Variant 0 to 2; default 0",
+            "description": "default 0",
             "maximum": 2,
             "minimum": 0,
             "type": "integer"

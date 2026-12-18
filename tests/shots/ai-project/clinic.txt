@@ -2,6 +2,8 @@
 size 1600x1000
 ai-demo scene:project_clinic
 ai-apply
+run ai.panel
+wait 8
 run view.3d
 wait 2
 cam -14,-24,22 18,8,1

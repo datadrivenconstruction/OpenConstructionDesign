@@ -239,14 +239,29 @@ fn metrics_json(p: &MepPlanned) -> J {
     })
 }
 
+/// Connectors left unconnected that get an entry of their own in a reply.
+const MISSED_APART: usize = 8;
+/// Connectors named in the one entry of more.
+const MISSED_NAMED: usize = 24;
+
 /// What the chosen variant connects: "n of m connectors", and each one it does not, with why.
 fn receipt_json(to: &[(i64, String)], failed: &[(i64, String)], fixed: bool) -> (J, Vec<J>) {
     let n = to.iter().filter(|t| !failed.contains(t)).count();
-    let missed = failed
-        .iter()
-        .map(|f| {
+    // many missed ones share one entry: a line for each would push the reply over its size
+    let names: Vec<String> = failed.iter().map(|f| format!("comp:{}/{}", f.0, f.1)).collect();
+    let names = match names.len() > MISSED_APART {
+        true => vec![format!(
+            "{}{}",
+            names[..names.len().min(MISSED_NAMED)].join(", "),
+            if names.len() > MISSED_NAMED { format!(", {} more", names.len() - MISSED_NAMED) } else { String::new() }
+        )],
+        false => names,
+    };
+    let missed = names
+        .into_iter()
+        .map(|to| {
             json!({
-                "to": format!("comp:{}/{}", f.0, f.1),
+                "to": to,
                 "why": "no way to it clear of columns, beams, doors, windows, equipment and other runs was found; it stays unconnected. Route it alone, try another variant, or move it",
             })
         })
@@ -387,7 +402,12 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let mut unhosted: Vec<String> = vec![];
     for o in items {
         let (family, ty) = match fixture_type(&known, o) {
-            Ok(x) => x,
+            Ok((f, t, note)) => {
+                if let Some(n) = note.filter(|n| !unhosted.contains(n)) {
+                    unhosted.push(n);
+                }
+                (f, t)
+            }
             // a piece the rules know and this library lacks leaves the rest standing
             Err(e) if generated.is_some() => {
                 if !unhosted.contains(&e) {
@@ -440,6 +460,9 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
                             unhosted.push(no_host(&family, "ceiling", level, (x, y)));
                         }
                         // a ceiling family with no ceiling and no z hangs at the room's ceiling height, not on the floor
+                        if let Some(d) = o["drop"].as_f64() {
+                            place.values.push(("Drop".into(), ddc_geom::component::Value::Num(d)));
+                        }
                         if ceiling_free && n(2).is_none() {
                             place.at.2 = o["free_z"].as_f64().unwrap_or_else(|| super::furnish_tool::ceiling_z(&c.ed.model, level, (x, y)));
                         }
@@ -608,9 +631,9 @@ pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String 
     format!("no library family {}; {hint}", fmt::text(want))
 }
 
-/// Family and type of a fixture. A type left out is the family's only one; a name that is not
-/// there is refused with the names that are.
-fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String), String> {
+/// Family and type of a fixture, and a note when a type left out was chosen of several: the
+/// family's first. A name that is not there is refused with the names that are.
+fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String, Option<String>), String> {
     let want = o["family"].as_str().ok_or("family must be text")?;
     let low = want.trim().to_lowercase();
     let by_name = || match super::fam_find::named(known, want) {
@@ -625,15 +648,16 @@ fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, Stri
     } else {
         k.types.iter().map(|t| t.1.as_str()).collect()
     };
-    let ty = match (o["type"].as_str(), types.as_slice()) {
-        (Some(t), _) => t,
-        (None, [one]) => one,
-        (None, l) => {
-            let l: Vec<&str> = l.iter().copied().take(NEAR_SHOWN).collect();
-            return Err(format!("give type: {} has several types, one of: {}", k.fam.name, l.join(", ")));
+    let (ty, note) = match (o["type"].as_str(), types.as_slice()) {
+        (Some(t), _) => (t, None),
+        (None, []) => return Err(format!("{} has no type", k.fam.name)),
+        (None, [one]) => (*one, None),
+        (None, [first, rest @ ..]) => {
+            let others: Vec<&str> = rest.iter().copied().take(NEAR_SHOWN).collect();
+            (*first, Some(format!("{}: type {first} taken, none was given; others: {}", k.fam.name, others.join(", "))))
         }
     };
-    Ok((k.fam.name.clone(), ty.to_string()))
+    Ok((k.fam.name.clone(), ty.to_string(), note))
 }
 
 fn max_comp(m: &Model) -> Result<i64, String> {
@@ -881,7 +905,7 @@ fn board_on(c: &mut Core, a: &J, level: i64, cx: &CallCx<'_>) -> Result<i64, Str
     }
     let at = super::furnish_tool::wall_spot(&c.ed.model, level, &BOARD_ROOMS, BOARD_HALF)
         .map_err(|e| CmdError::wire(ErrorCode::NotFound, format!("no place for a {BOARD}: {e}; place one (place_fixtures items) and give panel")))?;
-    let call = json!({"title": format!("{BOARD}, {}", title_of(a, "Power devices")), "level": level, "items": [{"family": BOARD, "type": board_type(c), "at": [at.0, at.1, BOARD_Z]}]});
+    let call = json!({"title": format!("{BOARD}, {}", title_of(a, "Power devices")), "level": level, "items": [{"family": BOARD, "at": [at.0, at.1, BOARD_Z]}]});
     let before = max_comp(&c.ed.model)?;
     place_on_level(c, &call, cx)?;
     match max_comp(&c.ed.model)? {
@@ -892,14 +916,6 @@ fn board_on(c: &mut Core, a: &J, level: i64, cx: &CallCx<'_>) -> Result<i64, Str
 
 /// Height of a board's lower edge above the floor, m.
 const BOARD_Z: f64 = 1.2;
-
-/// The board family's first type.
-fn board_type(c: &Core) -> J {
-    let known = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
-    let k = known.iter().find(|k| k.fam.name == BOARD);
-    let ty = k.and_then(|k| k.types.first().map(|t| t.1.clone()).or_else(|| k.fam.types.first().map(|t| t.name.clone())));
-    ty.map_or(J::Null, J::from)
-}
 
 fn power_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     // sizes circuits from code tables on its own: behind the regional switch

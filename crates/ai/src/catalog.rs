@@ -1202,7 +1202,7 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.";
+const AUTHOR_SCENE_HELP: &str = "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i. A problem writes nothing.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -1231,8 +1231,8 @@ fn author_scene() -> Schema {
                     ("elevation", opt(num())),
                     ("height", opt(num())),
                     ("mode", opt(desc("merge, replace", str_max(20)))),
-                    ("stair", opt(desc("[x0,y0,x1,y1]: stair foot to top", arr_max(num(), 4)))),
-                    ("repeat", opt(desc("typical storey: N in all", int_range(1, 60)))),
+                    ("stair", opt(desc("[x0,y0,x1,y1]: foot to top", arr_max(num(), 4)))),
+                    ("repeat", opt(desc("storeys alike", int()))),
                 ]),
                 16,
             )),
@@ -1263,7 +1263,7 @@ fn author_scene() -> Schema {
                     ("level", lv()),
                     ("polygon", ring()),
                     ("kind", opt(desc("gable, hip, flat", str_max(20)))),
-                    ("slope", opt(desc("deg, default 30", num()))),
+                    ("slope", opt(desc("deg", num()))),
                     ("overhang", opt(num())),
                     ("offset", opt(num())),
                 ]),
@@ -2826,7 +2826,7 @@ const MEP_KINDS: &[&str] = &[
 ];
 
 fn level_opt() -> Schema {
-    opt(desc("Level id, level:ID, name, or all (every storey with rooms); default the current", one_of(vec![int(), str_()])))
+    opt(desc("Level id, level:ID, name or all; default the current", one_of(vec![int(), str_()])))
 }
 
 fn mep_targets() -> Schema {
@@ -2862,7 +2862,7 @@ fn place_fixtures() -> Schema {
         (
             "furnish",
             opt(desc(
-                "Instead of items, furniture and sanitary ware by room use, {} for every room: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+                "Instead of items, furniture and sanitary ware by room use, {} for all: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? in a row}",
                 map(),
             )),
         ),
@@ -2928,11 +2928,11 @@ fn power_devices() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("panel", opt(desc("The board, comp:5; default the level's, placed if none", str_()))),
+        ("panel", opt(desc("Board comp:5; default the level's, placed if none", str_()))),
         ("level", level_opt()),
         ("to", mep_targets()),
         ("room", room_opt()),
-        ("variant", opt(desc("Variant 0 to 2; default 0", int_range(0, 2)))),
+        ("variant", opt(desc("default 0", int_range(0, 2)))),
     ])
 }
 

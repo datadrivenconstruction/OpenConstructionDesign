@@ -238,6 +238,8 @@ struct WallInfo {
     off: f64,
     z0: f64,
     h: f64,
+    /// Doors, windows and voids it has: [along0, along1, z0, z1].
+    opens: Vec<[f64; 4]>,
 }
 
 #[derive(Clone)]
@@ -844,6 +846,12 @@ impl Model {
                 off,
                 z0,
                 h,
+                opens: opens
+                    .get(&id)
+                    .into_iter()
+                    .flatten()
+                    .map(|([along, width, sill, oh], _)| [*along, along + width, z0 + sill, z0 + sill + oh])
+                    .collect(),
             });
         }
         let mut slabs = vec![];
@@ -1039,6 +1047,19 @@ impl Model {
             .collect()
     }
 
+    /// Height of the top storey to plan under: its lowest wall top where that is higher than a
+    /// common storey (a hall, a storey of 3.6 m) and ducts or high targets need it, m.
+    fn top_storey_height(&self, req: &NetReq, zl: f64, targets: &[Terminal]) -> Result<f64, Error> {
+        const COMMON: f64 = 3.0;
+        let high = targets.iter().any(|t| t.at.z > zl + COMMON);
+        if domain_of(req.kind) != Domain::Duct && !high {
+            return Ok(COMMON);
+        }
+        let q = "SELECT min(base_offset + height) FROM wall WHERE level=?1 AND base_offset + height > ?2";
+        let h: Option<f64> = self.db.query_row(q, rusqlite::params![req.level, COMMON - 0.5], |r| r.get(0))?;
+        Ok(h.unwrap_or(COMMON).max(COMMON))
+    }
+
     /// The request's terminals (port point and direction) and what each carries.
     fn terminals(&self, site: &Site, req: &NetReq) -> Result<(Vec<Terminal>, Vec<Load>), Error> {
         let (mut targets, mut loads) = (vec![], vec![]);
@@ -1100,13 +1121,13 @@ impl Model {
                 .fold(None, |a: Option<f64>, z| Some(a.map_or(z, |a| a.min(z))))
                 .unwrap_or(dflt)
         };
-        let ceiling = match site.levels.get(li + 1) {
-            Some(n) => below(n.0, n.1 - 0.25),
-            None => zl + 3.0,
-        };
-        let floor_under = below(req.level, zl - 0.25);
         // targets and what each carries
         let (targets, loads) = self.terminals(site, req)?;
+        let ceiling = match site.levels.get(li + 1) {
+            Some(n) => below(n.0, n.1 - 0.25),
+            None => zl + self.top_storey_height(req, zl, &targets)?,
+        };
+        let floor_under = below(req.level, zl - 0.25);
         let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
         let trunk = size_for(req, total)?;
         let r_max = half(&trunk.0);
@@ -1823,8 +1844,10 @@ fn finish(site: &Site, out: &mut Planned) {
         .map(|(id, lo, hi)| (id, [lo.x, hi.x, lo.y, hi.y]))
         .collect();
     merge4(&mut hv);
-    for (wall, [u0, u1, z0, z1]) in sleeves {
+    for (wall, rect) in sleeves {
         let w = site.walls.iter().find(|w| w.id == wall);
+        // the wall is already open where it has an opening: the sleeve is cut only beside it
+        let Some([u0, u1, z0, z1]) = beside(rect, w.map_or(&[][..], |w| &w.opens[..])) else { continue };
         let base = w.map_or(0.0, |w| w.z0);
         out.build.sleeves.push((
             wall,
@@ -1844,6 +1867,30 @@ fn finish(site: &Site, out: &mut Planned) {
     }
     out.metrics.sleeves = out.build.sleeves.len();
     out.metrics.holes = out.build.holes.len();
+}
+
+/// The part of a sleeve clear of the openings its wall has; None when they hold it all.
+fn beside(mut r: [f64; 4], opens: &[[f64; 4]]) -> Option<[f64; 4]> {
+    const LEAST: f64 = 0.01;
+    for o in opens {
+        let meet = r[0] < o[1] - 1e-9 && o[0] < r[1] - 1e-9 && r[2] < o[3] - 1e-9 && o[2] < r[3] - 1e-9;
+        if !meet {
+            continue;
+        }
+        // of the four parts past the opening's edges the largest stays
+        let cuts = [
+            [r[0], o[0], r[2], r[3]],
+            [o[1], r[1], r[2], r[3]],
+            [r[0], r[1], r[2], o[2]],
+            [r[0], r[1], o[3], r[3]],
+        ];
+        let area = |c: &[f64; 4]| (c[1] - c[0]).max(0.0) * (c[3] - c[2]).max(0.0);
+        r = cuts.into_iter().max_by(|a, b| area(a).total_cmp(&area(b)))?;
+        if r[1] - r[0] < LEAST || r[3] - r[2] < LEAST {
+            return None;
+        }
+    }
+    Some(r)
 }
 
 /// Strictly inside the ring.

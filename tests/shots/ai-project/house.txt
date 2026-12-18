@@ -2,6 +2,8 @@
 size 1600x1000
 ai-demo scene:project_house
 ai-apply
+run ai.panel
+wait 8
 run view.3d
 wait 2
 cam -9,-13,12 5.5,4.5,2.5
