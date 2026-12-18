@@ -1,0 +1,10 @@
+family Floor Lamp
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude Base circle(0, 0, 150mm) z(0, 25mm) chamfer(6mm) mat("Steel")
+revolve Pole rect(0, 25mm, 12mm, 1450mm) mat("Steel")
+revolve Shade poly(60mm, 1450mm, 190mm, 1200mm, 196mm, 1200mm, 66mm, 1456mm) mat("Light Panel")
+revolve Bulb poly(0, 1330mm, 30mm, 1360mm, 38mm, 1400mm, 30mm, 1440mm, 0, 1450mm) mat("Light Panel")
+extrude Screw circle(110mm, 0, 5mm) z(25mm, 29mm) polar(3, 0, 0) show(fine) mat("Steel")

@@ -382,6 +382,10 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         look: opt_text(o.get("material"), &p("material"))?,
         turn_axis,
         round,
+        chamfer: match o.get("chamfer") {
+            None | Some(J::Null) => None,
+            v => Some(expr(v, &p("chamfer"))?),
+        },
         shell: match o.get("shell") {
             None | Some(J::Null) => None,
             v => Some(expr(v, &p("shell"))?),
@@ -847,6 +851,53 @@ mod tests {
         let bad = TABLE.replace(r#""z": ["Height - 40mm", "Height"]}],"#, r#""z": ["Height - 40mm", "Height"], "detail": ["rough"]}],"#);
         let r = m.define_family_json(&bad).unwrap().unwrap_err();
         assert_eq!(r.path, "/forms/0/detail");
+    }
+
+    #[test]
+    fn json_form_takes_a_chamfer_and_a_material_by_role() {
+        use ddc_geom::component::{Family, Lod};
+        let src = |chamfer: &str| {
+            format!(
+                r#"{{"name": "Look{n}", "category": "furniture",
+              "forms": [{{"name": "Slab", "extrude": {{"rect": ["0mm", "0mm", "200mm", "100mm"]}}, "z": ["0mm", "30mm"]{chamfer}}},
+                        {{"name": "Gasket", "extrude": {{"circle": ["100mm", "50mm", "20mm"]}}, "z": ["30mm", "34mm"]}},
+                        {{"name": "Bolt", "extrude": {{"circle": ["30mm", "50mm", "6mm"]}}, "z": ["34mm", "60mm"], "material": "Brass"}}]}}"#,
+                n = chamfer.len()
+            )
+        };
+        let build = |j: &str| {
+            let d = family_def_from_json(j).unwrap();
+            let f = Family::parse(&d.to_text().unwrap()).unwrap();
+            f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap()
+        };
+        let (plain, bevel) = (build(&src("")), build(&src(r#", "chamfer": "4mm""#)));
+        assert!(bevel.mesh.volume() < plain.mesh.volume(), "the bevel takes material off");
+        let mat = |b: &ddc_geom::component::Built, n: &str| b.parts.iter().find(|p| p.name == n).unwrap().material.clone();
+        assert_eq!(mat(&bevel, "Slab"), "Timber", "category default");
+        assert_eq!(mat(&bevel, "Gasket"), "Rubber", "by role");
+        assert_eq!(mat(&bevel, "Bolt"), "Brass", "a named material stays");
+        let bad = src("").replace(r#""z": ["34mm", "60mm"]"#, r#""z": ["34mm", "60mm"], "chamfer": "1mm", "void": true"#);
+        let mut m = Model::open(":memory:").unwrap();
+        let r = m.define_family_json(&bad).unwrap().unwrap_err();
+        assert_eq!(r.path, "/forms/2/chamfer");
+    }
+
+    #[test]
+    fn a_family_over_the_triangle_cap_is_simplified_in_the_view_only() {
+        use ddc_geom::component::Lod;
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let heavy = "family Heavy\ncategory generic\nhost floor\nparam Size length type 1m\ntype \"Std\" Size=1m\nextrude P circle(0, 0, 0.3m) z(0, 1m) grid(30, 20, 1m, 1m)\n";
+        let fid = m.load_family(heavy).unwrap();
+        let t = m.comp_type_id(fid, "Std").unwrap().unwrap();
+        m.add_component(&crate::CompSpec::at(level, t, 0.0, 0.0)).unwrap();
+        let cap = ddc_geom::component::look::tri_cap(Lod::Fine);
+        let export = m.component_scene(Lod::Fine, None).unwrap();
+        assert!(export.simplified.is_empty());
+        assert!(export.meshes[0].triangles.len() > cap, "an export keeps the full level");
+        let view = m.component_scene_plants(Lod::Fine, Lod::Fine, None).unwrap();
+        assert_eq!(view.simplified, ["Heavy"], "the view says which family it simplified");
+        assert!(view.meshes[0].triangles.len() <= cap);
     }
 }
 
