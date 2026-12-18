@@ -586,7 +586,7 @@ fn flat_inside(ring: &[P], blind: Vec<usize>, door: (P, P), rooms: &[Req], tol: 
         door: Some(door),
     };
     let e = Effort { picks: 24, first: 600, last: 3000, seeds: 2, keep: 4 };
-    let found = best_of(configs(&ask, &|| false), &storeys, true, &e, &|| false);
+    let found = best_of(configs(&ask, None, &|| false), &ask, true, &e, &|| false);
     found
         .iter()
         .map(|c| {
@@ -619,6 +619,7 @@ pub fn finish(cfg: &Cfg, front: Option<usize>, frame: bool) -> Drawn {
 fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Drawn {
     let sh = &cfg.sh;
     let mut out = Drawn::default();
+    let joints = joints(sh);
     for (p, lines) in sh.p.iter().zip(&sh.lines).filter(|_| frame) {
         for s in lines {
             let (lo, hi) = span(&p.poly, s.clamp(p.lo + 1e-3, p.hi - 1e-3));
@@ -657,7 +658,7 @@ fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Draw
         cor.retain(|c| c.1.len() >= 3);
         let mut hall = named(CORRIDOR, "corridor");
         let mut st = Storey::default();
-        let plane = |pi: usize, q: &[P]| sh.p[pi].f.all(q);
+        let plane = |pi: usize, q: &[P]| tie(&joints, sh.p[pi].f.all(q));
         let rings: Vec<Vec<P>>;
         if sh.p[0].f.k() > 0.0 {
             let p = &sh.p[0];
@@ -705,6 +706,36 @@ fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Draw
         out.storeys.push(st);
     }
     out
+}
+
+/// Where the corridor walls of two wings meet. The cut between wings of unequal width passes them
+/// by a hair, which would leave edges of a millimetre.
+fn joints(sh: &Shape) -> Vec<P> {
+    let mut out = vec![];
+    if sh.out.arc.is_some() {
+        return out;
+    }
+    for (i, p) in sh.p.iter().enumerate() {
+        for q in &sh.p[..i] {
+            let (u, v) = (p.f.dir(), q.f.dir());
+            let x = cross(u, v);
+            if x.abs() < 0.05 {
+                continue;
+            }
+            for (s, t) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+                let (a, b) = (p.f.xy((0.0, p.tc + s * sh.c / 2.0)), q.f.xy((0.0, q.tc + t * sh.c / 2.0)));
+                out.push(add(a, u, cross(sub(b, a), v) / x));
+            }
+        }
+    }
+    out
+}
+
+fn tie(joints: &[P], poly: Vec<P>) -> Vec<P> {
+    if joints.is_empty() {
+        return poly;
+    }
+    clean(poly.into_iter().map(|q| joints.iter().copied().find(|j| dist(*j, q) < 0.02).unwrap_or(q)).collect(), 0.005)
 }
 
 /// The outline of a convex room moved inward by `d`.

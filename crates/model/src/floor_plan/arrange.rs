@@ -81,6 +81,8 @@ pub struct Sol {
 /// One building shape with its stairs and the rooms arranged in it.
 #[derive(Clone, Debug)]
 pub struct Cfg {
+    /// The cutting and the corridor it was made from.
+    from: (usize, Way),
     pub sh: Arc<Shape>,
     pub across: Vec<Vec<Across>>,
     pub core: Vec<Core>,
@@ -573,7 +575,7 @@ fn picks(all: &[(usize, usize)], k: usize, most: usize) -> Vec<Vec<(usize, usize
 
 /// Where a flat's hall meets the landing: at the hall's end, along it, or by a passage through the
 /// inner row: (corridor place, passage, hall end at the landing).
-type Way = (f64, usize, Option<(i8, f64, f64)>, Option<usize>);
+pub type Way = (f64, usize, Option<(i8, f64, f64)>, Option<usize>);
 fn ways(a: &Ask, x: &Cutting) -> Vec<Way> {
     let c = a.corridor;
     let Some((d0, d1)) = a.door else {
@@ -614,7 +616,8 @@ const ENDS: [&str; 9] = ["living", "lobby", "dining", "retail", "hall", "office"
 
 /// Every workable combination of cuts, corridor, rooms across a wing and stairs, best fit first.
 /// `stop` ends the search early.
-pub fn configs(a: &Ask, stop: &dyn Fn() -> bool) -> Vec<Cfg> {
+/// `only`: just these cuttings and corridors.
+pub fn configs(a: &Ask, only: Option<&[(usize, Way)]>, stop: &dyn Fn() -> bool) -> Vec<Cfg> {
     let (c, tol, n) = (a.corridor, a.tol, a.storeys.len());
     let ring = &a.out.ring;
     let total: f64 = a.storeys.iter().flatten().map(|r| r.area).sum();
@@ -627,8 +630,13 @@ pub fn configs(a: &Ask, stop: &dyn Fn() -> bool) -> Vec<Cfg> {
     let cen = ring.iter().fold((0.0, 0.0), |s, q| add(s, *q, 1.0 / ring.len() as f64));
     let unit = a.door.is_some();
     let mut out = vec![];
-    for x in cuttings(a.out, c) {
-        for (f, link, passage, shut) in ways(a, &x) {
+    for (xi, x) in cuttings(a.out, c).into_iter().enumerate() {
+        let list: Vec<Way> = match only {
+            Some(o) => o.iter().filter(|w| w.0 == xi).map(|w| w.1).collect(),
+            None => ways(a, &x),
+        };
+        for way in list {
+            let (f, link, passage, shut) = way;
             if stop() {
                 return out;
             }
@@ -819,6 +827,7 @@ pub fn configs(a: &Ask, stop: &dyn Fn() -> bool) -> Vec<Cfg> {
                         }
                         sig.extend(wide.iter().map(|t| t.len() as i64));
                         out.push(Cfg {
+                            from: (xi, way),
                             sh: sh.clone(),
                             across: wide,
                             wet_at: core.first().map(|c| c.at),
@@ -866,6 +875,41 @@ fn fit_end(sh: &Shape, core: &[Core], t: Across, want: f64) -> Across {
     Across { w, ..t }
 }
 
+/// Spare areas that take up what a storey has over.
+fn spares(cfg: &Cfg, k: usize) -> usize {
+    let s = cfg.slack[k];
+    match s > (0.5 * cfg.tol * cfg.need[k]).max(6.0) {
+        false => 0,
+        true if cfg.unit => 0,
+        true => 1 + usize::from(s > 50.0),
+    }
+}
+
+/// The corridor moved a little sideways where that suits the rows on its two sides better.
+fn balance(a: &Ask, c: &mut Cfg, iters: usize, stop: &dyn Fn() -> bool) {
+    let base = c.clone();
+    let start: Vec<Items> = base.sol.iter().map(|s| s.items.clone()).collect();
+    let alike = |d: &Cfg| {
+        let across = |c: &Cfg| c.across.iter().map(|v| v.iter().map(|x| (x.r, x.piece, x.end)).collect::<Vec<_>>()).collect::<Vec<_>>();
+        let core = |c: &Cfg| c.core.iter().map(|x| (x.strip, x.place, x.turn, x.lift, x.bay > 0.0)).collect::<Vec<_>>();
+        let spare = |c: &Cfg| (0..c.slack.len()).map(|k| spares(c, k)).collect::<Vec<_>>();
+        d.lack <= 0.0 && across(d) == across(&base) && core(d) == core(&base) && spare(d) == spare(&base)
+    };
+    for by in [-0.08, -0.05, -0.025, 0.025, 0.05, 0.08] {
+        let mut from = base.from;
+        from.1 .0 += by;
+        if stop() || !(0.0..=1.0).contains(&from.1 .0) {
+            continue;
+        }
+        let Some(mut d) = configs(a, Some(&[from]), stop).into_iter().find(alike) else { continue };
+        Arc::make_mut(&mut d.sh).lines.clone_from(&base.sh.lines);
+        solve(&mut d, a.storeys, iters, 1, Some(&start), &[]);
+        if d.cost < c.cost {
+            *c = d;
+        }
+    }
+}
+
 /// Rooms of every storey arranged from the ground up; an equal storey repeats the one below.
 pub fn solve(cfg: &mut Cfg, storeys: &[Vec<Req>], iters: usize, seed: u64, start: Option<&[Items]>, homes: &[Homes]) {
     let mut rng = Rng::new(seed);
@@ -874,9 +918,8 @@ pub fn solve(cfg: &mut Cfg, storeys: &[Vec<Req>], iters: usize, seed: u64, start
         .enumerate()
         .map(|(k, rs)| {
             let mut v = rs.clone();
-            let s = cfg.slack[k];
-            if !cfg.unit && s > (0.5 * cfg.tol * cfg.need[k]).max(6.0) {
-                let m = if s > 50.0 { 2 } else { 1 };
+            let (s, m) = (cfg.slack[k], spares(cfg, k));
+            if m > 0 {
                 v.extend((0..m).map(|i| Req::spare(if m == 1 { "Spare area".into() } else { format!("Spare area {}", i + 1) }, s / m as f64)));
             }
             v
@@ -947,7 +990,8 @@ pub struct Effort {
 }
 
 /// The best few arrangements, each of another shape.
-pub fn best_of(all: Vec<Cfg>, storeys: &[Vec<Req>], grid: bool, e: &Effort, stop: &dyn Fn() -> bool) -> Vec<Cfg> {
+pub fn best_of(all: Vec<Cfg>, a: &Ask, grid: bool, e: &Effort, stop: &dyn Fn() -> bool) -> Vec<Cfg> {
+    let storeys = a.storeys;
     let mut seen: Vec<(Vec<i64>, usize)> = vec![];
     let mut pick: Vec<Cfg> = vec![];
     for c in all.into_iter().filter(|c| c.lack <= 0.0) {
@@ -998,6 +1042,9 @@ pub fn best_of(all: Vec<Cfg>, storeys: &[Vec<Req>], grid: bool, e: &Effort, stop
         }
         if let Some(b) = best {
             *c = b;
+        }
+        if !c.unit {
+            balance(a, c, e.first, stop);
         }
     }
     fin.sort_by(|a, b| a.cost.total_cmp(&b.cost));

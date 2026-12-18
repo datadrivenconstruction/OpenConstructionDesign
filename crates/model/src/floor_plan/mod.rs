@@ -51,6 +51,10 @@ fn gross_of(b: &Brief) -> f64 {
 
 /// Building shapes worth trying for a brief with an outline, best fit first.
 fn shapes(b: &Brief, storeys: &[Vec<Req>], stop: &dyn Fn() -> bool) -> Vec<Cfg> {
+    with_ask(b, storeys, |ask| configs(ask, None, stop))
+}
+
+fn with_ask<T>(b: &Brief, storeys: &[Vec<Req>], f: impl FnOnce(&Ask) -> T) -> T {
     let out = outline_of(&b.ring());
     let blind: Vec<Vec<usize>> =
         (0..storeys.len()).map(|k| b.blind.iter().filter(|x| x.storeys.is_empty() || x.storeys.contains(&k)).map(|x| x.edge).collect()).collect();
@@ -68,7 +72,7 @@ fn shapes(b: &Brief, storeys: &[Vec<Req>], stop: &dyn Fn() -> bool) -> Vec<Cfg> 
         front: b.front,
         door: None,
     };
-    configs(&ask, stop)
+    f(&ask)
 }
 
 /// A bar long enough for the fullest storey, of a depth daylight reaches.
@@ -142,7 +146,7 @@ pub fn propose(brief: &Brief, most: usize, stop: &dyn Fn() -> bool) -> Result<Ve
     }
     let most = most.clamp(1, 3);
     let e = Effort { picks: 36, first: 900, last: 8000, seeds: 3, keep: most + 3 };
-    let found = best_of(all, &storeys, b.grid.is_some(), &e, stop);
+    let found = with_ask(&b, &storeys, |ask| best_of(all, ask, b.grid.is_some(), &e, stop));
     if stop() {
         return Err("stopped".into());
     }

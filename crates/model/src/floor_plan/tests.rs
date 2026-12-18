@@ -180,6 +180,8 @@ fn the_rooms_fill_the_outline_and_never_overlap() {
                 assert!((sum / gross - 1.0).abs() < 0.01, "{name} storey {k}: rooms {sum:.1} m2 of {gross:.1}");
                 let v2 = |r: &Room| r.poly.iter().map(|p| ddc_geom::math::v2(p.0, p.1)).collect::<Vec<_>>();
                 for (i, a) in s.rooms.iter().enumerate() {
+                    let n = a.poly.len();
+                    assert!((0..n).all(|j| dist(a.poly[j], a.poly[(j + 1) % n]) > 0.01), "{name} storey {k}: {} has an edge under 1 cm", a.name);
                     let pieces = ddc_geom::poly::convex_pieces(&v2(a));
                     for b in &s.rooms[..i] {
                         let over = ddc_geom::poly::overlap_area(&v2(b), &pieces).abs();

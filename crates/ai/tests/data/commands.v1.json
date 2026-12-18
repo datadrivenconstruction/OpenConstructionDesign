@@ -1977,7 +1977,7 @@
           }
         ]
       },
-      "summary": "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.",
+      "summary": "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing is not proof of code compliance.",
       "surface": "all",
       "text": "api.cmd.run_checks",
       "version": 2
@@ -2690,7 +2690,7 @@
           }
         ]
       },
-      "summary": "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, clash, clearance and reach checks, line list and reasons. A schematic starting point, not a checked design.",
+      "summary": "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units, valves, gauges, pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, clash, clearance and reach checks, line list and reasons. A schematic starting point, not a checked design.",
       "surface": "all",
       "text": "api.cmd.design_plant",
       "version": 2
@@ -3112,7 +3112,7 @@
           }
         ]
       },
-      "summary": "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.",
+      "summary": "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.",
       "surface": "all",
       "text": "api.cmd.measure_list",
       "version": 1
@@ -5322,7 +5322,7 @@
           }
         ]
       },
-      "summary": "Plan: trace walls, doors, windows and rooms from the lines of an attached drawing (dxf, dwg, or a vector PDF page) and draft them on a level. Parallel line pairs become walls of the nearest wall type, doors, windows and room labels follow, each kind its own draft item. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves the traced walls in metres.",
+      "summary": "Plan: trace walls, doors, windows and rooms from the lines of an attached drawing (dxf, dwg, or a vector PDF page) and draft them on a level. Line pairs become walls of the nearest type; each kind is its own draft item. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves the traced walls in metres.",
       "surface": "all",
       "text": "api.cmd.underlay_trace",
       "version": 1
@@ -5472,7 +5472,7 @@
           }
         ]
       },
-      "summary": "Plan: draw the lines, polylines and arcs of an attached drawing (dxf, dwg, or a vector PDF page) as detail lines in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: draw the lines, polylines and arcs of an attached drawing (dxf, dwg, or a vector PDF page) as detail lines in a level's plan. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.underlay_detail",
       "version": 1
@@ -6938,7 +6938,7 @@
           }
         ]
       },
-      "summary": "Plan: run a stored geometry recipe again with new params (only the ones that change). Parts with the same key stay; changed extrusions are reshaped in place, other changed parts replaced, vanished parts deleted. Nothing outside the recipe is touched. Parts the person edited or deleted stay as they are (`held` in the diff). Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: run a stored geometry recipe again with new params (only the ones that change). Parts with the same key stay; changed ones are updated, vanished ones deleted. Parts the person edited or deleted stay as they are (`held` in the diff). Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.rerun_recipe",
       "version": 2
@@ -8264,7 +8264,7 @@
           }
         ]
       },
-      "summary": "Plan: an underground station from the station.* rules: the levels below ground it lacks, diaphragm wall, slab and column types, and one item with the box walls, slabs, escalator, stair, lift, entrance and ventilation shafts, stairs, columns and rooms. Replies with metrics, reasons per rule, failed checks and escalator axes. It draws nothing above ground: follow it with create_terrain for the street and entrance pavilions over the entrance wells (walls and a vaulted roof via create_elements) when the brief asks for the surface.",
+      "summary": "Plan: an underground station from the station.* rules: the levels below ground it lacks, diaphragm wall, slab and column types, and one item with the box walls, slabs, escalator, stair, lift, entrance and ventilation shafts, stairs, columns and rooms. It draws nothing above ground: follow it with create_terrain for the street and entrance pavilions over the entrance wells (walls and a vaulted roof via create_elements) when the brief asks for the surface.",
       "surface": "all",
       "text": "api.cmd.plan_station",
       "version": 2
@@ -10370,7 +10370,7 @@
           }
         ]
       },
-      "summary": "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.",
+      "summary": "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true. An external agent's undo waits in its draft for the person's Apply.",
       "surface": "all",
       "text": "api.cmd.undo_step",
       "version": 1
@@ -14519,7 +14519,7 @@
           }
         ]
       },
-      "summary": "Plan: copies of a door or window along its wall: count in all, equally spaced between the end margins or at a fixed spacing. A slot past the wall end or on another opening stays empty. An opening already distributed gets the new count and spacing. `created` lists the new openings.",
+      "summary": "Plan: copies of a door or window along its wall: count in all, equally spaced between the end margins or at a fixed spacing. A slot past the wall end or on another opening stays empty. An opening already distributed gets the new count and spacing.",
       "surface": "all",
       "text": "api.cmd.distribute_openings",
       "version": 1
@@ -17804,7 +17804,7 @@
           }
         ]
       },
-      "summary": "Plan: elevations adds the missing compass elevations; duplicate_sheet copies a sheet with its views unless views is false; level_sheets adds a plan sheet for each level on none yet, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet. Already so: no_effect.",
+      "summary": "Plan: elevations adds the missing compass elevations; duplicate_sheet copies a sheet with its views unless views is false; level_sheets adds a plan sheet for each level on none yet, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet.",
       "surface": "all",
       "text": "api.cmd.create_views",
       "version": 1
@@ -18902,7 +18902,7 @@
           }
         ]
       },
-      "summary": "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.",
+      "summary": "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given. Give polygon or rect.",
       "surface": "all",
       "text": "api.cmd.create_room",
       "version": 3
@@ -19063,7 +19063,7 @@
           }
         ]
       },
-      "summary": "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.",
+      "summary": "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Printed sheets: create_drawing_set.",
       "surface": "all",
       "text": "api.cmd.annotate_plans",
       "version": 2
@@ -19538,7 +19538,7 @@
           }
         ]
       },
-      "summary": "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.",
+      "summary": "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.",
       "surface": "all",
       "text": "api.cmd.place_foundation",
       "version": 1
@@ -19720,7 +19720,7 @@
           }
         ]
       },
-      "summary": "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.",
+      "summary": "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields.",
       "surface": "all",
       "text": "api.cmd.set_material",
       "version": 2
@@ -19879,7 +19879,7 @@
           }
         ]
       },
-      "summary": "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.",
+      "summary": "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view.",
       "surface": "all",
       "text": "api.cmd.add_revision_cloud",
       "version": 2
@@ -20182,7 +20182,7 @@
           }
         ]
       },
-      "summary": "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.",
+      "summary": "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view. A rerun replaces the chains of that direction.",
       "surface": "all",
       "text": "api.cmd.dimension_view",
       "version": 1
@@ -24381,7 +24381,7 @@
           }
         ]
       },
-      "summary": "Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.",
+      "summary": "Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Passing is not proof of code compliance.",
       "surface": "all",
       "text": "api.cmd.check_ids",
       "version": 1
@@ -24978,7 +24978,7 @@
           }
         ]
       },
-      "summary": "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp. Refusals name the cell, what came and what is allowed.",
+      "summary": "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp.",
       "surface": "all",
       "text": "api.cmd.stamp_template",
       "version": 1
@@ -26387,7 +26387,7 @@
           }
         ]
       },
-      "summary": "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.",
+      "summary": "Plan: route a whole network from a source to target connectors. It keeps clear of structure and other runs, cuts sleeves, gives drains their fall, sizes by flow and adds fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.",
       "surface": "all",
       "text": "api.cmd.route_mep",
       "version": 4
@@ -26720,7 +26720,7 @@
           }
         ]
       },
-      "summary": "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.",
+      "summary": "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology, the family and params connect_members takes, and the reason.",
       "surface": "all",
       "text": "api.cmd.suggest_connections",
       "version": 1
@@ -27005,7 +27005,7 @@
           }
         ]
       },
-      "summary": "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.",
+      "summary": "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed, and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.",
       "surface": "all",
       "text": "api.cmd.mate_connectors",
       "version": 1
