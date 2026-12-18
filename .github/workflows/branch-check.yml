@@ -210,7 +210,7 @@ jobs:
           # the gate's rule: the tests of tests/generator.txt need the generator feature, which these runs do not build;
           # a generator filter that the app_filter names itself (a prefix of it) is not skipped
           if [ -n "$app_filter" ]; then
-            gen_skip=$(python -c "import os, sys; sys.path.insert(0, 'tools'); import ci_tiers; named = os.environ['FILTER'].split(); print(' '.join(x for s in ci_tiers.load('generator').get('ddc-app', []) if not any(s.startswith(w) for w in named) for x in ('--skip', s)))")
+            gen_skip=$(python -c "import os, sys; sys.path.insert(0, 'tools'); import ci_tiers; named = os.environ['FILTER'].split(); print(' '.join(x for s in ci_tiers.load('generator').get('ddc-app', []) if not any(s.startswith(w) or w.startswith(s) for w in named) for x in ('--skip', s)))")
             app_filter="$app_filter $gen_skip"
           fi
           echo "app_filter=$app_filter" >> "$GITHUB_ENV"
