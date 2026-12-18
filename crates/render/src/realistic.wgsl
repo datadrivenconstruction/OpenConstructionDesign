@@ -171,7 +171,7 @@ fn glossy(r: vec3<f32>, n: vec3<f32>, rough: f32, px: vec2<f32>) -> vec3<f32> {
 // steps; where it passes just behind a surface, that pixel of the earlier samples' mean is the
 // mirror image (radiance; the sky or ground behind a half-covered pixel added). w: share found
 // on screen (fades at the frame's edges), the rest is left to the sky.
-fn ssr(p: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
+fn ssr(p: vec3<f32>, n: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
     let dist = eye_len(p);
     let reach = max(dist, 4.0) * 1.5;
     let j = hash21(px * 0.731 + vec2<f32>(u.post.z * 7.0, 11.0));
@@ -189,7 +189,14 @@ fn ssr(p: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
         let sd = textureLoad(depth_tex, clamp(vec2<i32>(sp), vec2<i32>(0), last), 0).x;
         // reverse depth: the surface seen there is nearer than the ray point
         if (sd > ndc.z) {
-            let behind = eye_len(q) - eye_len(world_at(sp, sd));
+            let hp = world_at(floor(sp) + 0.5, sd);
+            // the mirror's own plane (a texel spans metres of it at grazing angles), or what
+            // lies behind it, is never its mirror image
+            if (dot(hp - p, n) < 0.01 + dist * 0.004) {
+                prev_t = t;
+                continue;
+            }
+            let behind = eye_len(q) - eye_len(hp);
             if (behind < max((t - prev_t) * 2.0, 0.05 + dist * 0.01)) {
                 let dims = vec2<f32>(textureDimensions(prev_tex));
                 let tp = clamp(vec2<i32>(sp / u.view.xy * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
@@ -315,7 +322,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (rough < 0.6 && ssr_on()) {
         // a glossy finish blurs its mirror image: each sample turns the ray a little
         let rr = glossy(r, n, rough, i.clip.xy);
-        let hit = ssr(i.world, rr, i.clip.xy);
+        let hit = ssr(i.world, n, rr, i.clip.xy);
         env = mix(env_at(i.world, rr), hit.rgb, hit.w);
     }
     let refl = env * spec_c;
@@ -349,7 +356,7 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     let r = reflect(-v, n);
     var env = env_at(i.world, r);
     if (ssr_on()) {
-        let hit = ssr(i.world, r, i.clip.xy);
+        let hit = ssr(i.world, n, r, i.clip.xy);
         env = mix(env, hit.rgb, hit.w);
     }
     // the coating mirrors a little cooler; the body is a blue-green tint lit by the sky
