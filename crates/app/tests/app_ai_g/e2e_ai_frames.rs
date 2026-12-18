@@ -88,7 +88,7 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     assert!(rafter > purlin, "rafter {rafter} purlin {purlin}");
     // feet, knees, ridges and purlins are joined
     let of = |k: &str| num(m, &format!("SELECT count(*) FROM steel_conn WHERE kind='{k}'")) as i64;
-    assert_eq!(of("base_plate"), 14);
+    assert_eq!(of("foot_plate"), 14);
     // both ends of 36 purlins, 12 eaves beams and 6 ridge beams
     assert!(of("pinned") >= 2 * 54, "{}", reply(&r, "connect_frame"));
     assert_eq!((of("bracing_gusset") <= 24, of("sphere_node")), (true, 0), "one gusset for a brace end: {}", reply(&r, "connect_frame"));

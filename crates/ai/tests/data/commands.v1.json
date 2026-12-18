@@ -19999,7 +19999,7 @@
           }
         ]
       },
-      "summary": "Plan: a connection at every member end of the frame in one call: base plates, beam to column, beam to beam, splices, brace gussets, purlin cleats, timber brackets and seats, by the materials that meet. Ends that have one are skipped, ends left without one are counted with the reason. One chosen joint: connect_members.",
+      "summary": "Plan: a connection at every member end of the frame in one call: foot plates, beam to column, beam to beam, splices, brace gussets, purlin cleats, timber brackets and seats, by the materials that meet. Ends that have one are skipped, ends left without one are counted with the reason. One chosen joint: connect_members.",
       "surface": "all",
       "text": "api.cmd.connect_frame",
       "version": 1
