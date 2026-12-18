@@ -690,6 +690,24 @@ fn arc_pts(c: [f64; 2], r: f64, a0: f64, a1: f64) -> Vec<[f64; 2]> {
         .collect()
 }
 
+/// Tone of a window pane in an elevation.
+const GLASS_GRAY: u8 = 226;
+/// The ground line of an elevation against the outline of a cut.
+const GROUND_WEIGHT: f64 = 1.6;
+/// Smallest scale (denominator) an elevation writes its ridge and eaves heights at.
+const HEIGHTS_TO: f64 = 200.0;
+
+/// A height as level marks write it: +3.000, ±0.000, -0.300.
+fn height_text(z: f64, sep: &str) -> String {
+    if z.abs() < 5e-4 {
+        format!("±{}", fmt_num(0.0, 3, sep))
+    } else if z > 0.0 {
+        format!("+{}", fmt_num(z, 3, sep))
+    } else {
+        format!("-{}", fmt_num(-z, 3, sep))
+    }
+}
+
 /// Section hatching: the material pattern from the view graphics, without it — the data file rules.
 fn hatch_section(
     pen: &mut Pen<'_>,
@@ -866,6 +884,15 @@ pub fn compose_stamped(
                 ViewPrim::AreaFill { rgb, rings, .. } => {
                     let rs: Vec<Vec<[f64; 2]>> = rings.iter().map(|r| r.iter().map(|&q| tf(q)).collect()).collect();
                     pen.fill_rgb(rs, *rgb, DETAIL);
+                }
+                ViewPrim::Pane { ring, .. } => {
+                    let r: Vec<[f64; 2]> = ring.iter().map(|&q| tf(q)).collect();
+                    let lo = r.iter().fold([f64::INFINITY; 2], |l, p| [l[0].min(p[0]), l[1].min(p[1])]);
+                    let hi = r.iter().fold([f64::NEG_INFINITY; 2], |h, p| [h[0].max(p[0]), h[1].max(p[1])]);
+                    pen.fill(vec![r], GLASS_GRAY, PROJ);
+                    for (a, b) in declutter::glints([lo[0], lo[1], hi[0], hi[1]]) {
+                        pen.line(vec![a, b], false, wt.thin, PROJ);
+                    }
                 }
                 ViewPrim::Cut { material, ring, .. } => {
                     let r: Vec<[f64; 2]> = ring.iter().map(|&q| tf(q)).collect();
@@ -1096,13 +1123,7 @@ pub fn compose_stamped(
                         wt.thin,
                         LEVELS,
                     );
-                    let e = if elevation.abs() < 5e-4 {
-                        format!("±{}", fmt_num(0.0, 3, &sep))
-                    } else if *elevation > 0.0 {
-                        format!("+{}", fmt_num(*elevation, 3, &sep))
-                    } else {
-                        format!("-{}", fmt_num(-elevation, 3, &sep))
-                    };
+                    let e = height_text(*elevation, &sep);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
                     pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
                 }
@@ -1209,12 +1230,29 @@ pub fn compose_stamped(
                 }
             }
         }
-        for ring in declutter::contours(&declutter::facade_edges(&vp.view.prims, &quiet, &tf)) {
+        let facade = declutter::facade_edges(&vp.view.prims, &quiet, &tf);
+        for ring in declutter::contours(&facade) {
             pen.line(ring, true, (wt.cut + wt.outline) / 2.0, PROJ);
+        }
+        if !facade.is_empty() {
+            let f = declutter::facade(&vp.view.prims, &quiet);
+            if let Some([a, b]) = f.ground {
+                pen.line(vec![tf(a), tf(b)], false, wt.cut * GROUND_WEIGHT, CUT);
+            }
+            // the marks stand on the ridge and on the eaves line, clear of its end
+            let th = wt.tag;
+            let k = th * 0.8;
+            let eaves = f.eaves.map(|h| (h, k + 2.0));
+            for (h, off) in f.top.map(|h| (h, 0.0)).into_iter().chain(eaves).filter(|_| vp.scale <= HEIGHTS_TO) {
+                let p = tf((h.x, h.z));
+                let p = [p[0] + off, p[1]];
+                pen.line(vec![p, [p[0] - k, p[1] + k], [p[0] + k, p[1] + k]], true, wt.thin, LEVELS);
+                pen.text([p[0] + k + 1.0, p[1] + k * 0.5], th, 0.0, &height_text(h.z, &sep), LEVELS);
+            }
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
-        actx.flush_inner(&mut pen, inner, &walls, &blocks);
+        actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);

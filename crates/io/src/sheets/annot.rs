@@ -337,6 +337,38 @@ impl Ctx<'_> {
     }
 }
 
+/// The sizes left when each is said once: rooms in one row have the same depth, and one figure
+/// for it serves the row. A size further than [`REACH`] from the same one is said again.
+pub(super) fn said_once(items: Vec<InnerDim>) -> Vec<InnerDim> {
+    /// Half the width of an A3 sheet, mm: as far as the eye follows a wall line.
+    const REACH: f64 = 100.0;
+    /// Ends on one wall line, mm.
+    const SAME: f64 = 0.05;
+    let mut out: Vec<InnerDim> = vec![];
+    for it in items {
+        let mid = |d: &InnerDim| [(d.pa[0] + d.pb[0]) / 2.0, (d.pa[1] + d.pb[1]) / 2.0];
+        let says = |o: &InnerDim| {
+            let along = |p: [f64; 2]| p[0] * it.u[0] + p[1] * it.u[1];
+            let ends = |d: &InnerDim| {
+                let (a, b) = (along(d.pa), along(d.pb));
+                (a.min(b), a.max(b))
+            };
+            let (p, q) = (ends(&it), ends(o));
+            let (m, n) = (mid(&it), mid(o));
+            o.s == it.s
+                && !o.fixed
+                && (o.u[0] * it.u[1] - o.u[1] * it.u[0]).abs() < 1e-6
+                && (p.0 - q.0).abs() < SAME
+                && (p.1 - q.1).abs() < SAME
+                && (m[0] - n[0]).hypot(m[1] - n[1]) <= REACH
+        };
+        if it.fixed || !out.iter().any(says) {
+            out.push(it);
+        }
+    }
+    out
+}
+
 /// Room tag: three centred lines; candidates — shifts up/down/sideways.
 pub(super) fn room_tag(c: [f64; 2], lines: &[&str], h: f64, layer: usize) -> Pending {
     let ls = lines
@@ -599,6 +631,23 @@ impl Ctx<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_size_of_a_row_of_rooms_is_said_once() {
+        let d = |x: f64, y0: f64, y1: f64, s: &str| InnerDim { pa: [x, y0], pb: [x, y1], u: [0.0, 1.0], n: [1.0, 0.0], up: [-1.0, 0.0], s: s.into(), fixed: false };
+        let left = said_once(vec![
+            d(10.0, 0.0, 42.0, "4200"),
+            // the next room of the row, and the same drawn downwards
+            d(40.0, 0.0, 42.0, "4200"),
+            InnerDim { pa: [60.0, 42.0], pb: [60.0, 0.0], u: [0.0, -1.0], ..d(60.0, 0.0, 0.0, "4200") },
+            // another row, another size, and the far end of a long floor
+            d(10.0, 60.0, 102.0, "4200"),
+            d(20.0, 0.0, 30.0, "3000"),
+            d(140.0, 0.0, 42.0, "4200"),
+        ]);
+        let at: Vec<f64> = left.iter().map(|d| d.pa[0]).collect();
+        assert_eq!(at, [10.0, 10.0, 20.0, 140.0]);
+    }
 
     #[test]
     fn font_widths_exact() {
