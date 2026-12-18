@@ -42,6 +42,8 @@ pub enum Cmd {
     Ai(crate::ai::AiArgs),
     #[cfg(feature = "ai")]
     Tool(crate::tool::ToolArgs),
+    #[cfg(feature = "ai")]
+    AiPhoto(crate::ai_photo::Args),
 }
 
 #[derive(Debug)]
@@ -85,6 +87,15 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         Some("tool") => {
             let (a, json, quiet, _) = crate::tool::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::Tool(a), json, quiet });
+        }
+        #[cfg(feature = "ai")]
+        Some("ai-photo") if asks_help => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::ai_photo::USAGE.into()), json: false, quiet: false });
+        }
+        #[cfg(feature = "ai")]
+        Some("ai-photo") => {
+            let (a, json, quiet) = crate::ai_photo::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::AiPhoto(a), json, quiet });
         }
         #[cfg(not(feature = "ai"))]
         Some("tool") => return Err("tool: this build has no assistant tools (build with --features ai)".into()),
