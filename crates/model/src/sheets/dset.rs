@@ -209,11 +209,22 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
     };
     for (sh, &id) in p.sheets.iter().zip(&out.sheets) {
         place_views(m, id, sh, &out.views)?;
-        for (sid, _) in m.schedule_places(id)? {
-            m.delete_schedule_place(sid)?;
+        let key_of = |s: &DsetSchedule| s.key.replace(DSET_SET, &out.set.to_string());
+        let mut have = vec![];
+        for (sid, p) in m.schedule_places(id)? {
+            let max_h = m.schedule_split(sid)?.max_h;
+            have.push((sid, p.schedule, p.pos, max_h));
+        }
+        // placed again they would get new ids, and a set already as asked would read as changed
+        let want = sh.schedules.iter().map(|s| (key_of(s), s.pos, s.max_h));
+        if have.iter().map(|h| (h.1.clone(), h.2, h.3)).eq(want) {
+            continue;
+        }
+        for h in &have {
+            m.delete_schedule_place(h.0)?;
         }
         for s in &sh.schedules {
-            let key = s.key.replace(DSET_SET, &out.set.to_string());
+            let key = key_of(s);
             let pid = m.add_schedule_place(&SchedulePlace {
                 sheet: id,
                 schedule: key,
