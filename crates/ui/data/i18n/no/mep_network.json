@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Kobler en enhet eller en løpsende fra nettverket. Velg tilkoblingen eller løpsenden.",
  "cmd.mep.browser": "Systemoversikt",
  "cmd.mep.browser.desc": "Viser systemer, flyt og størrelser per løp, enheter og enkle kontrollfunn.",
- "fe.cat.air_terminal": "Luftterminaler",
- "fe.cat.electrical": "Elektriske enheter",
  "tool.conduit": "Kabelrør",
  "tool.terminal": "Luftterminal",
  "tool.fixture": "Sanitærutstyr",
