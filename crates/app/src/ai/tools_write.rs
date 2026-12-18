@@ -118,6 +118,8 @@ pub const HANDLERS: [(&str, Handler); 99] = [
     ("create_drawing_set", super::dset_tool::create_drawing_set),
     ("place_viewport", super::sheet_tools::place_viewport),
     ("dimension_view", super::sheet_tools::dimension_view),
+    ("edit_sheets", super::sheet_edit::edit_sheets),
+    ("write_documents", super::doc_tool::write_documents),
     ("stamp_template", super::dset_tool::stamp_template),
     ("deliver_project", super::deliver_tool::deliver_project),
 ];

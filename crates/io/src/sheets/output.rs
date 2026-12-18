@@ -271,6 +271,9 @@ pub(super) fn builtin_table(
             Err(_) => Ok(Some(no_set(tr(text, "sheet_list"), text))),
         };
     }
+    if let Some(t) = super::report::table(m, key, ctx.units, text)? {
+        return Ok(Some(t));
+    }
     match key {
         super::dset_area::AREAS => super::dset_area::areas(m, text).map(Some),
         super::dset_area::FINISHES => super::dset_area::finishes(m, text).map(Some),
