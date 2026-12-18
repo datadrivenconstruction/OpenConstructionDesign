@@ -50,7 +50,7 @@ fn a_passed_cap_names_the_biggest_tools() {
     assert!(named >= 10, "{named} named: {said}");
 }
 
-/// What a request loads before its first step: the subject alone, not every group about editing.
+/// What a plain request costs with its subject loaded: that one group, not all about editing.
 #[test]
 fn a_plain_edit_starts_far_below_the_caps() {
     let _off = toolset::generator_tools_scope(false);
@@ -69,7 +69,7 @@ fn a_plain_edit_starts_far_below_the_caps() {
         ("Make a terrain from these points", 5_100),
     ] {
         let got = cost(text);
-        eprintln!("first step tokens: {got} ({text})");
+        eprintln!("tokens with the subject loaded: {got} ({text})");
         if got > cap {
             over.push(format!("{text}: {got} > {cap}"));
         }

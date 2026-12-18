@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What the chat sends: the core tools always, a catalog group after `load_tools` or after a
 //! call of one of its tools by name, in compact wire form (`data/tool_groups.json`). Requests
-//! come in any language, so the model chooses groups; `intent_groups` (subject words in any
-//! script), `label_groups` (the interface's own words) and `context_tools` (selection, files)
-//! only add what a request already makes clear, to save the step of loading it. MCP and the
+//! come in any language, so the model chooses groups; `preselect` (command names of the
+//! interface, selection, files) only adds what a request makes clear, to save the step of
+//! loading it. MCP and the
 //! contracts keep the full catalog (`catalog::schemas`); only the chat request is trimmed. Any catalog tool may still be called
 //! by name: groups change what is shown, not what is allowed.
 
@@ -48,7 +48,7 @@ struct Intent {
     not: Vec<String>,
     /// Interface text keys whose text names the subject, in any interface language.
     labels: Vec<String>,
-    /// What the person has selected or attached ([`context_tools`]).
+    /// What the person has selected or attached ([`preselect`]).
     when: Vec<String>,
 }
 
@@ -392,12 +392,21 @@ pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
     })
 }
 
-/// The same by the interface's own words: `label` gives the texts of a key in the languages to
-/// look in, so a group finds its subject in every interface language without a list per language.
-pub fn label_groups(text: &str, label: &dyn Fn(&str) -> Vec<String>) -> BTreeSet<&'static str> {
+/// Subjects preselected for one request at most: a brief that names more is about none of them.
+pub const PRESELECTED: usize = 2;
+
+/// What to offer before the first step. Only strong evidence counts: a command name of the
+/// interface (`label` gives the texts of a key in the languages to look in) or a `when` signal.
+/// The wider word table of [`intent_groups`] names buildings and verbs too, so it decides nothing.
+pub fn preselect(text: &str, label: &dyn Fn(&str) -> Vec<String>, signals: &[&str]) -> BTreeSet<&'static str> {
     let t = fold_match(text);
     let words: Vec<&str> = t.split(|c: char| !c.is_alphanumeric() && !is_mark(c)).filter(|w| !w.is_empty()).collect();
-    brought(|i| i.labels.iter().flat_map(|k| label(k)).any(|l| names_label(&t, &words, &l)))
+    let left = std::cell::Cell::new(PRESELECTED);
+    let first = |hit: bool| hit && left.get() > 0 && left.replace(left.get() - 1) > 0;
+    let signal = |i: &Intent| i.when.iter().any(|w| signals.contains(&w.as_str()));
+    let mut out = brought(|i| first(signal(i)));
+    out.extend(brought(|i| first(!signal(i) && i.labels.iter().flat_map(|k| label(k)).any(|l| names_label(&t, &words, &l)))));
+    out
 }
 
 /// The label as a phrase, or all its longer words in any order and ending.
@@ -423,12 +432,6 @@ fn names_label(text: &str, words: &[&str], label: &str) -> bool {
 fn same_stem(a: &str, b: &str) -> bool {
     let shared = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count();
     shared >= 4 && shared * 100 >= 72 * a.chars().count().max(b.chars().count())
-}
-
-/// What the selection and the attached files ask for: `signals` are category words of the
-/// selected elements (`mep`, `mass`) and `file:drawing`.
-pub fn context_tools(signals: &[&str]) -> BTreeSet<&'static str> {
-    brought(|i| i.when.iter().any(|w| signals.contains(&w.as_str())))
 }
 
 /// Said once in the system prompt instead of in every description.
@@ -745,6 +748,7 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
 
 /// Appends what `loaded` holds beyond `order`: groups in file order, then tools in catalog order.
 pub fn load_order(order: &mut Vec<String>, loaded: &BTreeSet<String>) {
+    order.retain(|o| loaded.contains(o));
     let names = groups().iter().map(|g| g.name.as_str()).chain(catalog::catalog().iter().map(|s| s.name));
     for n in names.filter(|n| loaded.contains(*n)) {
         if !order.iter().any(|o| o == n) {

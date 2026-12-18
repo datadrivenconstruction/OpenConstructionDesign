@@ -224,7 +224,7 @@ fn an_edit_loads_the_group_of_its_verb_alone() {
 #[test]
 fn a_label_is_found_as_a_phrase_or_by_its_longer_words() {
     let got = |text: &str, label: &'static str| {
-        ddc_ai::toolset::label_groups(text, &|k| if k == "cmd.arch.railing" { vec![label.to_string()] } else { vec![] }).contains("add_railing")
+        ddc_ai::toolset::preselect(text, &|k| if k == "cmd.arch.railing" { vec![label.to_string()] } else { vec![] }, &[]).contains("add_railing")
     };
     assert!(got("a railing at the stair", "Railing") && got("two RAILINGS", "Railing"));
     assert!(got("\u{6dfb}\u{52a0}\u{680f}\u{6746}", "\u{680f}\u{6746}"));
