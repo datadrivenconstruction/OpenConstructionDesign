@@ -87,8 +87,10 @@ struct Table {
     cost: Vec<f64>,
 }
 
-/// A queue entry: the priority, the cost so far (the larger of equals first), the state.
-struct Open(f64, f64, u32);
+/// A queue entry: the priority, the direction, the cost so far (the larger first), the state. Of
+/// ways that cost the same the one along x first is taken: runs of one storey lie parallel, and
+/// their straights stay long enough for tees.
+struct Open(f64, u8, f64, u32);
 impl PartialEq for Open {
     fn eq(&self, o: &Self) -> bool {
         self.cmp(o) == Ordering::Equal
@@ -102,13 +104,55 @@ impl PartialOrd for Open {
 }
 impl Ord for Open {
     fn cmp(&self, o: &Self) -> Ordering {
-        o.0.total_cmp(&self.0).then_with(|| self.1.total_cmp(&o.1)).then_with(|| o.2.cmp(&self.2))
+        o.0.total_cmp(&self.0)
+            .then_with(|| o.1.cmp(&self.1))
+            .then_with(|| self.2.total_cmp(&o.2))
+            .then_with(|| o.3.cmp(&self.3))
     }
 }
 
 /// Sums of the same lengths in another order are equal priorities.
 fn even(f: f64) -> f64 {
     (f * 1e7).round() * 1e-7
+}
+
+/// Entries (cost, edge) in buckets of `WIDTH`: those of one bucket come in any order, and an edge
+/// found cheaper later is simply taken again.
+#[derive(Default)]
+struct Buckets {
+    lists: Vec<Vec<(f64, u32)>>,
+    at: usize,
+    count: usize,
+}
+
+const WIDTH: f64 = 0.1;
+/// Dearer entries share the last bucket.
+const LAST: usize = 1 << 16;
+
+impl Buckets {
+    fn push(&mut self, cost: f64, edge: u32) {
+        let i = ((cost / WIDTH) as usize).min(LAST);
+        if i >= self.lists.len() {
+            self.lists.resize_with(i + 1, Vec::new);
+        }
+        self.at = if self.count == 0 { i } else { self.at.min(i) };
+        self.lists[i].push((cost, edge));
+        self.count += 1;
+    }
+    fn pop(&mut self) -> Option<(f64, u32)> {
+        if self.count == 0 {
+            return None;
+        }
+        while self.lists[self.at].is_empty() {
+            self.at += 1;
+        }
+        self.count -= 1;
+        self.lists[self.at].pop()
+    }
+    /// No entry costs less.
+    fn least(&self) -> f64 {
+        if self.count == 0 { f64::INFINITY } else { self.at as f64 * WIDTH }
+    }
 }
 
 /// Least cost from each directed edge to a goal: the edge, what follows it and the turns, without
@@ -120,15 +164,15 @@ struct Field {
     cost: Vec<f64>,
     /// Bit d: a run arriving in direction d is at a goal; bit 6: at rest.
     goal: Vec<u8>,
-    heap: BinaryHeap<Open>,
+    open: Buckets,
 }
 
 impl Field {
     fn new(nodes: usize) -> Self {
-        Field { cost: vec![0.0; nodes * 6], goal: vec![0; nodes], heap: BinaryHeap::new() }
+        Field { cost: vec![0.0; nodes * 6], goal: vec![0; nodes], open: Buckets::default() }
     }
     fn front(&self) -> f64 {
-        self.heap.peek().map_or(f64::INFINITY, |o| o.0)
+        self.open.least()
     }
     /// Cost still to come for a run at `n` that arrived in direction `d`, nothing above `front`.
     fn rest(&self, n: u32, d: u8, front: f64, bend: f64) -> f64 {
@@ -539,7 +583,9 @@ impl<'a> Search<'a> {
             let at = old.ijk[e as usize / 6];
             lat.index([0, 1, 2].map(|k| to[k][at[k] as usize] as usize)) * 6 + e % 6
         };
-        field.heap = self.field.heap.drain().map(|o| Open(o.0, o.1, moved(o.2))).collect();
+        for (c, e) in std::mem::take(&mut self.field.open).lists.into_iter().flatten() {
+            field.open.push(c, moved(e));
+        }
         self.joins = vec![Join::default(); n];
         self.now = vec![(0, 0.0); n * 6];
         self.join_nodes.clear();
@@ -854,7 +900,7 @@ impl<'a> Search<'a> {
     /// Nothing the tree can grow to reaches a start, whatever the search.
     pub fn cut_off(&self, start: V3, dir: Option<u8>) -> bool {
         let Some(n) = self.lat.node(start) else { return true };
-        self.field.heap.is_empty()
+        self.field.open.count == 0
             && self.field.rest(n, dir.unwrap_or(NONE), f64::INFINITY, 0.0).is_infinite()
     }
 
@@ -867,7 +913,7 @@ impl<'a> Search<'a> {
             let was = &mut f.cost[p as usize * 6 + d as usize];
             if c.is_finite() && (*was == 0.0 || c < *was) {
                 *was = c;
-                f.heap.push(Open(c, 0.0, p * 6 + d as u32));
+                f.open.push(c, p * 6 + d as u32);
             }
         }
     }
@@ -900,7 +946,7 @@ impl<'a> Search<'a> {
             let c = v + self.price_for(own, q, d);
             if c.is_finite() && (was == 0.0 || c < was - 1e-9) {
                 f.cost[i] = c;
-                f.heap.push(Open(c, 0.0, i as u32));
+                f.open.push(c, i as u32);
             }
         }
     }
@@ -945,7 +991,7 @@ impl<'a> Search<'a> {
     ) -> bool {
         let mut count = 0usize;
         while f.rest(n, d, f64::INFINITY, self.rules.bend_cost) + more > f.front() {
-            let Some(Open(v, _, e)) = f.heap.pop() else { break };
+            let Some((v, e)) = f.open.pop() else { break };
             if v > f.cost[e as usize] {
                 continue;
             }
@@ -955,7 +1001,7 @@ impl<'a> Search<'a> {
             }
             if count == LONG && !out(self) {
                 // the entry taken is put back: the field goes on from here for the next
-                f.heap.push(Open(v, 0.0, e));
+                f.open.push(v, e);
                 return false;
             }
             self.relax(f, own, e / 6, (e % 6) as u8, v);
@@ -1028,12 +1074,12 @@ impl<'a> Search<'a> {
         let s0 = seen.block(self.turn, n0, true) + d0 as usize * QUARTERS + qof(start_acc) as usize;
         seen.g[s0] = 0.0;
         seen.leg[s0] = start_acc;
-        open.push(Open(0.0, 0.0, s0 as u32));
+        open.push(Open(0.0, d0, 0.0, s0 as u32));
         let mut expanded = 0usize;
         // searches that keep failing cost all they are given: the next ones get less
         let most = if self.given_up < FULL_SEARCHES { r.max_states } else { r.max_states / 10 };
         let mut way = None;
-        while let Some(Open(_, g, s)) = open.pop() {
+        while let Some(Open(_, _, g, s)) = open.pop() {
             // an entry pushed before a cheaper way to this state was found
             if stale(g, seen.g[s as usize], 0.0) {
                 continue;
@@ -1086,11 +1132,11 @@ impl<'a> Search<'a> {
                     break;
                 }
                 // this state again too: it comes back with what it now has still to go
-                open.push(Open(0.0, g, s));
+                open.push(Open(0.0, d, g, s));
                 let again = std::mem::take(&mut open).into_iter().filter_map(|o| {
-                    let (n, d, ..) = seen.state(o.2);
-                    let p = even(o.1 + f.rest(n, d, front, r.bend_cost));
-                    p.is_finite().then_some(Open(p, o.1, o.2))
+                    let (n, d, ..) = seen.state(o.3);
+                    let p = even(o.2 + f.rest(n, d, front, r.bend_cost));
+                    p.is_finite().then_some(Open(p, d, o.2, o.3))
                 });
                 open = again.collect();
                 own = Some(f);
@@ -1140,7 +1186,7 @@ impl<'a> Search<'a> {
                 seen.g[ns] = ng;
                 seen.leg[ns] = nl;
                 seen.from[ns] = s;
-                open.push(Open(even(ng + h), ng, ns as u32));
+                open.push(Open(even(ng + h), nd, ng, ns as u32));
             }
         }
         self.tried.0 += expanded;

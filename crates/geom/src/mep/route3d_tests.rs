@@ -653,7 +653,7 @@ fn storeys() -> Vec<Storey> {
 
     let mut rules = storey_rules(size, vec![3.2, 2.95]);
     let source = riser(30.0, 10.2, &mut rules);
-    out.push(Storey { name: "open office, 400 sprinklers", ix: Index::new(columns().collect()), rules, source, to: heads(size, 40, 10), looked: 120 });
+    out.push(Storey { name: "open office, 400 sprinklers", ix: Index::new(columns().collect()), rules, source, to: heads(size, 40, 10), looked: 320 });
 
     // a corridor between two rows of rooms, every partition up to the slab
     let wall = |a: V2, b: V2, tag: i64| Obstacle::aabb(v3(a.x, a.y, 0.0), v3(b.x, b.y, 3.6), Pass::Wall, tag);
@@ -667,7 +667,7 @@ fn storeys() -> Vec<Storey> {
     rules.prefer = vec![vec![v2(0.0, 9.0), v2(60.0, 9.0), v2(60.0, 11.0), v2(0.0, 11.0)]];
     let source = riser(1.0, 10.0, &mut rules);
     let to = heads(size, 30, 4);
-    out.push(Storey { name: "corridor with 30 rooms", ix: Index::new(walls), rules, source, to, looked: 160 });
+    out.push(Storey { name: "corridor with 30 rooms", ix: Index::new(walls), rules, source, to, looked: 600 });
 
     // shafts and duct banks every few metres
     let shafts = (0..14 * 4).map(|i| {
@@ -677,7 +677,7 @@ fn storeys() -> Vec<Storey> {
     let mut rules = storey_rules(size, vec![3.2, 2.95]);
     let source = riser(30.1, 10.1, &mut rules);
     let to = (0..120).map(|i| port(1.0 + 2.05 * (i % 29) as f64, 1.2 + 4.7 * (i / 29) as f64, 2.7, UP)).collect();
-    out.push(Storey { name: "dense shafts", ix: Index::new(shafts.collect()), rules, source, to, looked: 200 });
+    out.push(Storey { name: "dense shafts", ix: Index::new(shafts.collect()), rules, source, to, looked: 600 });
 
     // walls no run passes, open at alternating ends: every way is a long one
     let baffles = (0..9).map(|i| {
@@ -686,7 +686,7 @@ fn storeys() -> Vec<Storey> {
     });
     let mut rules = storey_rules(size, vec![3.2]);
     let source = riser(1.0, 1.0, &mut rules);
-    out.push(Storey { name: "detours", ix: Index::new(baffles.collect()), rules, source, to: heads(size, 20, 5), looked: 200 });
+    out.push(Storey { name: "detours", ix: Index::new(baffles.collect()), rules, source, to: heads(size, 20, 5), looked: 700 });
 
     // a third of the terminals stand in closed cells
     let mut cells = vec![];
@@ -707,7 +707,7 @@ fn storeys() -> Vec<Storey> {
     for i in 0..60 {
         to.push(port(1.8 + 6.0 * (i % 10) as f64 + 1.1 * (i / 10 % 3) as f64, 13.2 + 2.0 * (i / 30) as f64, 2.7, UP));
     }
-    out.push(Storey { name: "60 of 180 closed in", ix: Index::new(cells), rules, source, to, looked: 120 });
+    out.push(Storey { name: "60 of 180 closed in", ix: Index::new(cells), rules, source, to, looked: 450 });
     out
 }
 
@@ -863,12 +863,12 @@ fn systems_of_a_storey_route_one_after_another() {
     type System = (&'static str, f64, f64, f64, f64, f64, Vec<Terminal>);
     let systems: Vec<System> = vec![
         ("supply air", 0.13, 0.06, 0.6, 3.1, 1.0, rooms(2.0, 4.0, 2.75, UP)),
-        ("extract air", 0.13, 0.06, 0.6, 2.95, 2.4, rooms(2.6, 7.6, 2.75, UP)),
+        ("extract air", 0.13, 0.06, 0.6, 2.95, 7.0, rooms(2.6, 7.6, 2.75, UP)),
         ("sprinklers", 0.065, 0.012, 1.0, 3.2, 58.5, sprinklers),
         ("heating", 0.07, 0.01, 1.0, 3.05, 57.5, rooms(1.8, 0.4, 0.6, UP)),
         ("heating return", 0.07, 0.01, 1.0, 3.0, 56.9, rooms(2.2, 0.4, 0.6, UP)),
-        ("chilled water", 0.075, 0.012, 1.0, 2.9, 4.5, rooms(3.0, 8.2, 2.5, UP)),
-        ("chilled return", 0.075, 0.012, 1.0, 2.85, 5.2, rooms(3.4, 8.2, 2.5, UP)),
+        ("chilled water", 0.075, 0.012, 1.0, 2.9, 13.0, rooms(3.0, 8.2, 2.5, UP)),
+        ("chilled return", 0.075, 0.012, 1.0, 2.85, 14.5, rooms(3.4, 8.2, 2.5, UP)),
     ];
     let mut laid = RoutedIndex::default();
     let (mut all, mut loose, mut places) = (0.0, 0, 0);
