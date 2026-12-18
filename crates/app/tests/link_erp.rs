@@ -290,7 +290,7 @@ fn publish_reports_phases_step_counts_and_bytes() {
     let mut counts = Vec::new();
     let r = s.publish_job(&model, None).unwrap().run_with(&c, &mut |_| counts.push(c.counts()));
     r.expect("publish");
-    assert_eq!(c.trail(), vec!["erp.step.tip", "erp.step.build", "erp.step.upload"]);
+    assert_eq!(c.trail(), vec!["erp.step.tip", "erp.step.build", "erp.step.upload", "erp.step.reply"]);
     // the build counts its steps up to the total, one at a time
     let build: Vec<u64> = counts.iter().filter(|(_, t)| *t == 10).map(|(d, _)| *d).collect();
     assert!(build.len() >= 8 && build.iter().enumerate().all(|(i, d)| *d == i as u64 + 1), "{counts:?}");

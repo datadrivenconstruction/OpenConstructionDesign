@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Väntetid för lokal modell",
  "ai_limits.http_read_timeout_local_desc": "Höj om en lokal modell behöver mer tid att svara. En låst håller chatten upptagen så länge.",
  "ai_limits.mcp_read_timeout": "Väntetid för verktygsserver",
- "ai_limits.mcp_read_timeout_desc": "Höj om en verktygsserver svarar långsamt. En låst håller chatten upptagen så länge."
+ "ai_limits.mcp_read_timeout_desc": "Höj om en verktygsserver svarar långsamt. En låst håller chatten upptagen så länge.",
+ "ai_limits.self_check_rounds": "Bildkontroller av nya familjer per svar",
+ "ai_limits.self_check_rounds_desc": "Höj det för att låta AI:n titta på bilder av familjerna den skapat och rätta avvikelser fler gånger. Varje omgång är ett modellsteg till, så det kostar mer och tar längre tid. 0 stänger av det.",
+ "ai_limits.self_check_build_rounds": "Bildkontroller av byggnaden per svar",
+ "ai_limits.self_check_build_rounds_desc": "Höj det för att låta AI:n titta på bilder av byggnaden efter sina ändringar och rätta avvikelser. Varje omgång ritar modellen och är ett steg till, så det kostar mer och tar längre tid. 0 stänger av det."
 }

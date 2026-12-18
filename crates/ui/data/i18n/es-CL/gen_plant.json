@@ -154,7 +154,7 @@
  "gen.rule.plant.tank.ring_w.title": "Ancho de fundación anular",
  "gen.rule.plant.tank.roof.desc": "Elevación del techo cónico de un estanque de almacenamiento por su diámetro.",
  "gen.rule.plant.tank.roof.title": "Elevación del techo cónico",
- "gen.rule.plant.valve.butterfly_from.desc": "El aislamiento desde este tamaño es una válvula de mariposa; entre medio, una válvula de compuerta.",
+ "gen.rule.plant.valve.butterfly_from.desc": "El aislamiento desde este tamaño es una válvula de mariposa; entre ambos, una válvula lineal.",
  "gen.rule.plant.vessel.hd.title": "Esbeltez de recipiente",
  "gen.rule.plant.vessel.legs.title": "Patas de recipiente",
  "gen.rule.plant.vessel.min_d.desc": "Ningún recipiente es más angosto que esto.",

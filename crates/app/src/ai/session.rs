@@ -1850,6 +1850,9 @@ impl Core {
         self.step_link.turn_begin();
         self.partial_begin();
         let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose;
+        let drawing = self.attachments.iter().any(|a| a.shared && (a.kind.is_drawing() || a.kind == ddc_io::attach::Kind::Image));
+        let sel = super::tool_hints::selected(&self.view.selection);
+        conv.preload(super::tool_hints::tools_for(&asked, ddc_ui::i18n::current(), &sel, drawing));
         if plan_file.is_none() && self.exact_family(&asked, mode) {
             self.after_turn(Ok(TurnEnd::Answered), kept, None);
             return;
@@ -2288,6 +2291,14 @@ impl ToolHost for Core {
 
     fn take_side_steps(&mut self) -> Vec<ddc_ai::family_quick::SideStep> {
         std::mem::take(&mut self.side)
+    }
+
+    fn self_check_views(&mut self, changed: &[(String, J)], cancel: &ddc_ai::CancelToken) -> ddc_ai::CheckViews {
+        if self.stop.is_cancelled() || !self.images {
+            return Default::default();
+        }
+        self.drain_inbox();
+        super::self_check::views(self, changed, cancel)
     }
 
     fn undo_last(&mut self) -> ToolOutcome {

@@ -1,0 +1,54 @@
+{
+ "name": "End-suction pump on frame",
+ "category": "equipment",
+ "ifc": "IfcPump ENDSUCTION",
+ "params": [
+  {"name": "DNs", "type": "length", "unit": "mm", "default": 65},
+  {"name": "DNd", "type": "length", "unit": "mm", "default": 50},
+  {"name": "Rv", "type": "length", "unit": "mm", "default": 150},
+  {"name": "Wv", "type": "length", "unit": "mm", "default": 100},
+  {"name": "Hc", "type": "length", "unit": "mm", "default": 280},
+  {"name": "Ls", "type": "length", "unit": "mm", "default": 100},
+  {"name": "Ld", "type": "length", "unit": "mm", "default": 90},
+  {"name": "Rm", "type": "length", "unit": "mm", "default": 120},
+  {"name": "Lm", "type": "length", "unit": "mm", "default": 380},
+  {"name": "Lb", "type": "length", "unit": "mm", "default": 140},
+  {"name": "Fw", "type": "length", "unit": "mm", "default": 360},
+  {"name": "Dfs", "type": "length", "unit": "mm", "default": 185},
+  {"name": "Dfd", "type": "length", "unit": "mm", "default": 165},
+  {"name": "Cf", "type": "length", "unit": "mm", "default": 18},
+  {"name": "FrameH", "type": "length", "unit": "mm", "default": 100},
+  {"name": "Pkw", "type": "number", "default": 7.5},
+  {"name": "Nfins", "type": "int", "default": 24, "min": 8, "max": 48},
+  {"name": "Xd", "type": "length", "formula": "Rv * 0.55"},
+  {"name": "Ztop", "type": "length", "formula": "Hc + Rv + Ld"},
+  {"name": "Ym", "type": "length", "formula": "Wv + Lb"},
+  {"name": "Fl", "type": "length", "formula": "Wv + Lb + Lm + 120mm"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-Rv", "-Ls", "Rv", "Fl"]}, "z": ["0", "Ztop"], "detail": "coarse", "material": "Blue painted steel"},
+  {"name": "Volute", "extrude": {"circle": ["0", "Hc", "Rv"]}, "dir": "y", "z": ["0", "Wv"], "detail": ["medium", "fine"], "material": "Blue painted cast iron"},
+  {"name": "DischargeNozzle", "extrude": {"circle": ["Xd", "Wv / 2", "DNd / 2 + 8mm"]}, "z": ["Hc", "Ztop - Cf"], "detail": ["medium", "fine"], "material": "Blue painted cast iron"},
+  {"name": "DischargeFlange", "extrude": {"ring": ["Xd", "Wv / 2", "Dfd / 2", "DNd / 2"]}, "z": ["Ztop - Cf", "Ztop"], "detail": ["medium", "fine"], "material": "Blue painted cast iron"},
+  {"name": "SuctionNozzle", "extrude": {"circle": ["0", "Hc", "DNs / 2 + 8mm"]}, "dir": "y", "z": ["-Ls + Cf", "0"], "detail": ["medium", "fine"], "material": "Blue painted cast iron"},
+  {"name": "SuctionFlange", "extrude": {"ring": ["0", "Hc", "Dfs / 2", "DNs / 2"]}, "dir": "y", "z": ["-Ls", "-Ls + Cf"], "detail": ["medium", "fine"], "material": "Blue painted cast iron"},
+  {"name": "Bracket", "blend": [{"circle": ["0", "Hc", "Rv * 0.6"]}, {"circle": ["0", "Hc", "Rm * 0.8"]}], "dir": "y", "z": ["Wv", "Ym"], "detail": ["medium", "fine"], "material": "Blue painted cast iron"},
+  {"name": "Motor", "extrude": {"circle": ["0", "Hc", "Rm"]}, "dir": "y", "z": ["Ym", "Ym + Lm"], "detail": ["medium", "fine"], "material": "Blue painted steel"},
+  {"name": "Fins", "extrude": {"rect": ["-3mm", "Hc + Rm - 2mm", "3mm", "Hc + Rm + 10mm"]}, "dir": "y", "z": ["Ym + 20mm", "Ym + Lm - 20mm"], "pattern": "polar(Nfins, 0mm, Hc, 360deg, y)", "detail": "fine", "material": "Blue painted steel"},
+  {"name": "FanCover", "extrude": {"circle": ["0", "Hc", "Rm + 12mm"]}, "dir": "y", "z": ["Ym + Lm", "Ym + Lm + 80mm"], "detail": ["medium", "fine"], "material": "Blue painted steel"},
+  {"name": "TerminalBox", "extrude": {"rect": ["-60mm", "Ym + Lm * 0.3", "60mm", "Ym + Lm * 0.3 + 120mm"]}, "z": ["Hc + Rm - 10mm", "Hc + Rm + 90mm"], "detail": ["medium", "fine"], "material": "Blue painted steel"},
+  {"name": "PumpFoot", "extrude": {"rect": ["-Rv * 0.5", "Wv * 0.2", "Rv * 0.5", "Wv * 0.8"]}, "z": ["FrameH", "Hc - Rv * 0.8"], "detail": ["medium", "fine"], "material": "Blue painted cast iron"},
+  {"name": "MotorFeet", "extrude": {"rect": ["-Rm", "Ym + 40mm", "Rm", "Ym + Lm - 40mm"]}, "z": ["FrameH", "Hc - Rm * 0.7"], "detail": ["medium", "fine"], "material": "Blue painted steel"},
+  {"name": "Frame", "extrude": {"rect": ["-Fw / 2", "-Ls * 0.5", "Fw / 2", "Fl"]}, "z": ["0", "FrameH"], "detail": ["medium", "fine"], "material": "Black steel"}
+ ],
+ "connectors": [
+  {"name": "Suction", "kind": "pipe", "at": ["0", "-Ls", "Hc"], "dir": ["0", "-1", "0"], "size": "DNs", "side": "inlet"},
+  {"name": "Discharge", "kind": "pipe", "at": ["Xd", "Wv / 2", "Ztop"], "dir": ["0", "0", "1"], "size": "DNd", "side": "outlet"},
+  {"name": "Power", "kind": "conduit", "at": ["0", "Ym + Lm * 0.3 + 60mm", "Hc + Rm + 90mm"], "dir": ["0", "0", "1"], "size": "25mm", "system": "power"}
+ ],
+ "types": [
+  {"name": "50-32-160 4kW", "values": {"DNs": 50, "DNd": 32, "Rv": 130, "Wv": 90, "Hc": 250, "Ls": 90, "Ld": 80, "Rm": 100, "Lm": 320, "Lb": 120, "Fw": 300, "Dfs": 165, "Dfd": 140, "Pkw": 4}},
+  {"name": "65-50-160 7.5kW", "values": {"DNs": 65, "DNd": 50, "Rv": 150, "Wv": 100, "Hc": 280, "Ls": 100, "Ld": 90, "Rm": 120, "Lm": 380, "Lb": 140, "Fw": 360, "Dfs": 185, "Dfd": 165, "Pkw": 7.5}},
+  {"name": "80-65-200 15kW", "values": {"DNs": 80, "DNd": 65, "Rv": 185, "Wv": 120, "Hc": 330, "Ls": 110, "Ld": 100, "Rm": 150, "Lm": 470, "Lb": 160, "Fw": 420, "Dfs": 200, "Dfd": 185, "Pkw": 15}}
+ ]
+}

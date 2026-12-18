@@ -1,0 +1,35 @@
+{
+ "name": "Washbasin wall-hung",
+ "category": "plumbing",
+ "ifc": "IfcSanitaryTerminal WASHHANDBASIN",
+ "params": [
+  {"name": "W", "type": "length", "unit": "mm", "default": 600, "min": 400, "max": 1200},
+  {"name": "D", "type": "length", "unit": "mm", "default": 460},
+  {"name": "Hr", "type": "length", "scope": "instance", "unit": "mm", "default": 850},
+  {"name": "T", "type": "length", "unit": "mm", "default": 150},
+  {"name": "Pedestal", "type": "bool", "scope": "instance", "default": false}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W / 2", "0", "W / 2", "D"]}, "z": ["Hr - T", "Hr"], "detail": "coarse", "material": "White porcelain"},
+  {"name": "Basin", "extrude": {"rrect": ["-W / 2", "0", "W / 2", "D", "40mm"]}, "z": ["Hr - T", "Hr"], "shell": "15mm", "detail": ["medium", "fine"], "material": "White porcelain"},
+  {"name": "Deck", "extrude": {"rect": ["-W / 2", "0", "W / 2", "D * 0.22"]}, "z": ["Hr - 30mm", "Hr"], "detail": ["medium", "fine"], "material": "White porcelain"},
+  {"name": "Mixer", "extrude": {"circle": ["0", "D * 0.11", "20mm"]}, "z": ["Hr", "Hr + 120mm"], "detail": ["medium", "fine"], "material": "Chrome"},
+  {"name": "Spout", "sweep": {"circle": ["0", "0", "10mm"]}, "path": [["0", "D * 0.11", "Hr + 110mm"], ["0", "D * 0.3", "Hr + 110mm"], ["0", "D * 0.3", "Hr + 70mm"]], "bend": "25mm", "detail": ["medium", "fine"], "material": "Chrome"},
+  {"name": "WastePlug", "extrude": {"circle": ["0", "D * 0.55", "20mm"]}, "z": ["Hr - T + 15mm", "Hr - T + 17mm"], "detail": "fine", "material": "Chrome"},
+  {"name": "Trap", "sweep": {"circle": ["0", "0", "16mm"]}, "path": [["0", "D * 0.55", "Hr - T"], ["0", "D * 0.55", "Hr - T - 250mm"], ["0", "0", "Hr - T - 250mm"]], "bend": "40mm", "detail": ["medium", "fine"], "material": "Chrome"},
+  {"name": "Column", "loft": [{"ellipse": ["0", "D * 0.35", "W * 0.12", "D * 0.12"]}, {"ellipse": ["0", "D * 0.4", "W * 0.2", "D * 0.2"]}], "z": ["0", "Hr - T"], "visible": "Pedestal", "material": "White porcelain"}
+ ],
+ "connectors": [
+  {"name": "Waste", "kind": "pipe", "at": ["0", "0", "Hr - T - 250mm"], "dir": ["0", "-1", "0"], "size": "32mm", "side": "outlet", "system": "sanitary"},
+  {"name": "Cold", "kind": "pipe", "at": ["-60mm", "0", "Hr - 20mm"], "dir": ["0", "-1", "0"], "size": "15mm", "side": "inlet", "system": "cold_water"},
+  {"name": "Hot", "kind": "pipe", "at": ["60mm", "0", "Hr - 20mm"], "dir": ["0", "-1", "0"], "size": "15mm", "side": "inlet", "system": "hot_water"}
+ ],
+ "types": [
+  {"name": "500x400", "values": {"W": 500, "D": 400}},
+  {"name": "600x460", "values": {"W": 600, "D": 460}},
+  {"name": "700x500", "values": {"W": 700, "D": 500}}
+ ],
+ "tests": [
+  {"Pedestal": true}
+ ]
+}

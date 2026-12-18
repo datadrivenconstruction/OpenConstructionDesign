@@ -677,7 +677,7 @@ fn words_lang(what: &str) -> Schema {
 /// Connection type keys of the catalogue (steel, timber, concrete, mixed), plus `auto`.
 const STEEL_TYPES: [&str; 16] = [
     "auto",
-    "base_plate",
+    "foot_plate",
     "pinned",
     "rigid_end_plate",
     "beam_splice",
@@ -708,7 +708,7 @@ fn connect_members() -> Schema {
         (
             "members",
             opt(desc(
-                "column:ID / beam:ID, in this order per type: base_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
+                "column:ID / beam:ID, in this order per type: foot_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
                 arr(str_()),
             )),
         ),
@@ -1289,7 +1289,7 @@ fn author_scene() -> Schema {
 fn create_room() -> Schema {
     let opening = |what: &'static str, presets: &'static str, names: &'static [&'static str]| {
         obj(vec![
-            ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way (+y north); the longest of equals", enum_(&["north", "south", "east", "west"])))),
+            ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way by true north; the longest of equals", enum_(&["north", "south", "east", "west"])))),
             ("wall_index", opt(desc("Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)", int_range(0, 63)))),
             ("preset", opt(desc(presets, enum_(names)))),
             ("width", opt(desc("Width in metres instead of the preset's", num()))),
@@ -1335,7 +1335,7 @@ fn annotate_plans() -> Schema {
         ("dimensions", opt(desc("Dimension chains of the outer walls with their openings, axes and overall sizes; default true", bool_()))),
         ("tags", opt(desc("Kinds to tag where untagged; default all three, [] for none", arr_max(enum_(&["room", "door", "window"]), 3)))),
         ("leader", opt(desc("A leader on every new tag; default only on tags moved away from their host", bool_()))),
-        ("number", opt(desc("Number rooms, doors and windows that have no number first", bool_()))),
+        ("number", opt(desc("First give rooms a number and doors and windows a mark where they have none; use it when numbers must show", bool_()))),
     ])
 }
 
@@ -1457,33 +1457,39 @@ fn edit_sheets() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("views", opt(desc("plans, sections, elevations, all; level:ID, view:ID, a name; tables as doors, doc:description, doc:specification", names(60)))),
-        ("sheet", opt(desc("Number or name, made when missing; the views move there", str_max(80)))),
-        ("name", opt(desc("Sheet name", str_max(120)))),
-        ("scale", opt(desc("Denominator for the views", num()))),
-        ("section_through", opt(desc("New section through this element, as stair:ID", str_max(60)))),
-        ("crop", opt(desc("Enlarged plan of this element, as room:ID", str_max(60)))),
-        ("dimension", opt(desc("Dimension these views", bool_()))),
-        ("remove", opt(desc("Take the views off; without views delete the sheet", bool_()))),
-        ("hide", opt(desc("Categories, as furniture, mep, grid", names(20)))),
-        ("show", opt(desc("Hidden categories to show", names(20)))),
-        ("arrange", opt(desc("Pack the sheets again", bool_()))),
-        ("paper", opt(desc("As A1, or fit. Paper, standard, fields: for sheet, else all", str_max(12)))),
-        ("standard", opt(desc("Title block", enum_(&["iso", "gost"])))),
-        ("fields", opt(desc("Title block texts", arr_max(obj(vec![("name", str_max(40)), ("value", str_max(200))]), 30)))),
-        ("renumber_from", opt(desc("First number, as A-101", str_max(20)))),
+        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification", names(60)))),
+        ("sheet", opt(desc("Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet", str_max(80)))),
+        ("name", opt(desc("Name of the sheet", str_max(120)))),
+        ("scale", opt(desc("Scale denominator of the views; the sheets are packed again", num()))),
+        ("section_through", opt(desc("Make a section through this element and place it: stair:ID along its flight, wall:ID across it, room:ID or any other along its longer side", str_max(60)))),
+        ("crop", opt(desc("Enlarged part of one plan around this element, such as room:ID; its level is taken when views is empty", str_max(60)))),
+        ("dimension", opt(desc("Dimension the views named and the new section", bool_()))),
+        ("remove", opt(desc("Take the views off the sheet, or off all sheets; with sheet alone: delete that sheet", bool_()))),
+        ("hide", opt(desc("Categories to hide in the views, such as furniture, mep, grid, dim", names(20)))),
+        ("show", opt(desc("Categories to show again", names(20)))),
+        ("arrange", opt(desc("Pack the sheets again; what does not fit goes on to new sheets", bool_()))),
+        ("paper", opt(desc("Paper such as A1, or fit: the smallest that holds the views. Like standard, fields and arrange: for sheet, else the views' sheets, else every sheet", str_max(12)))),
+        ("standard", opt(desc("Frame and title block", enum_(&["iso", "gost"])))),
+        ("fields", opt(desc("Title block texts; empty clears", arr_max(obj(vec![("name", str_max(40)), ("value", str_max(200))]), 30)))),
+        ("renumber_from", opt(desc("Number the sheets in order from this number, such as A-101; with sheet: from that sheet on", str_max(20)))),
     ])
 }
 
 fn write_documents() -> Schema {
-    let text = || obj(vec![("section", str_max(60)), ("text", str_max(4000))]);
-    let stated = || obj(vec![("field", str_max(80)), ("label", opt(str_max(80))), ("value", str_max(400))]);
+    let text = || obj(vec![("section", desc("Section id from the list", str_max(60))), ("text", desc("Prose; a value is named as {field}, never typed; empty removes it", str_max(4000)))]);
+    let stated = || {
+        obj(vec![
+            ("field", desc("A gap's id, or section.word for a new row", str_max(80))),
+            ("label", opt(desc("Row label of a new row, in the document's language", str_max(80)))),
+            ("value", desc("What the person said; empty removes it", str_max(400))),
+        ])
+    };
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("texts", opt(desc("Prose by section; values only as {field}", arr_max(text(), 30)))),
-        ("stated", opt(desc("What the person said about a gap; section.word with a label adds a row", arr_max(stated(), 40)))),
-        ("pdf", opt(desc("Offer the PDF", bool_()))),
+        ("texts", opt(desc("Prose by section; none given: the answer lists sections, fields and gaps", arr_max(text(), 30)))),
+        ("stated", opt(desc("Facts the person gave that the model does not hold", arr_max(stated(), 40)))),
+        ("pdf", opt(desc("Also offer the PDF", bool_()))),
     ])
 }
 
@@ -1942,7 +1948,7 @@ pub const MASS_EDITS: [&str; 14] = [
     "push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face", "wall", "curtain", "slab", "roof", "floors",
     "paint",
 ];
-/// Face sides of `edit_mass` and the `mass:ID@side` pin; north is +y.
+/// Face sides of `edit_mass` and the `mass:ID@side` pin; north is the project's true north.
 pub const MASS_SIDES: [&str; 6] = ["top", "bottom", "north", "south", "east", "west"];
 const CREATE_ROOM_HELP: &str = "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.";
 
@@ -1955,7 +1961,7 @@ fn edit_mass() -> Schema {
         ("why", why()),
         ("mass", desc("mass:ID", str_max(40))),
         ("action", desc("Which history step", enum_(&MASS_EDITS))),
-        ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z]", arr_max(face(), 64)))),
+        ("faces", opt(desc("Face tags, sides (true north) or points [x, y, z]", arr_max(face(), 64)))),
         ("distance", opt(desc("Metres; curtain: step", num()))),
         ("angle", opt(desc("draft or roof: degrees", num()))),
         ("material", opt(desc("paint: material name", str_max(80)))),
@@ -1987,7 +1993,7 @@ fn make_family() -> Schema {
     ])
 }
 
-const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, cx, cy); revolve `dir` x for a pipe axis; `turn` [angle, cx, cy] swings a part; `visible` hides it unless true. Place via create_type (cat comp, fields.family), create_elements.";
+const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, lookup:[{key, params, rows:{size: [values]}}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `lookup` makes the listed params follow a size key (the first row whose size is >= the key, above the table the last row): types set the key only, e.g. DN 50: [165, 125, 4]; `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.";
 
 const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|member_ends|plate, ...} or {op: pattern, ...}. Forms are extrude, revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt counts flat, cold- and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; {action: convert, target, to: beam|brace|column} types a straight extrusion solid (section matched or made, material kept); {action: member_ends, target, start, end} moves the ends of a solid, beam, brace or column onto work points (their `axis` in get_element); a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern}. A boolean works on masses (make operands with action mass) and keeps both (`keep_tool` true), adding a linked result mass. Later operations name the creating op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.";
 
@@ -2035,7 +2041,7 @@ fn define_family() -> Schema {
         (
             "family",
             desc(
-                "{name, category, host, ifc, params:[{name, type, scope, unit, default|formula, min, max}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend, dir, z, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], types:[{name, values}], tests}",
+                "{name, category, unit, params, parts, forms, connectors, symbols, sizes, types, tests}: grammar in help define_family",
                 map(),
             ),
         ),
@@ -3245,8 +3251,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
-    propose("edit_sheets", "Plan: edit sheets in one call: views, tables, a section through an element or an enlarged room put on a sheet, moved, rescaled, removed, packed again, dimensioned; paper, title block, numbers. Returns a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites),
-    propose("write_documents", "Plan: design description and outline specification from the model. First without texts: lists sections, fields, gaps. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites),
+    propose("write_documents", "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
@@ -3742,7 +3748,7 @@ mod tests {
     #[test]
     fn connect_members_type_is_optional_and_checked_when_given() {
         assert_eq!(validate(spec("connect_members"), &json!({ "title": "Nodes" })), Ok(()));
-        let t = json!({ "title": "Nodes", "type": "base_plate", "members": ["column:1"] });
+        let t = json!({ "title": "Nodes", "type": "foot_plate", "members": ["column:1"] });
         assert_eq!(validate(spec("connect_members"), &t), Ok(()));
         assert!(validate(spec("connect_members"), &json!({ "title": "x", "type": "weld_all" })).is_err());
     }

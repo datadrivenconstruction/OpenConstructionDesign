@@ -97,6 +97,9 @@ pub const REALISTIC_EXPOSURE: f32 = 0.74;
 /// the frame output), and the output paints the sky behind the model.
 pub const POST_HDR: u32 = 1;
 pub const POST_SKY: u32 = 2;
+/// Flag in `FrameUniforms::post[0]`: realistic faces and glass mirror the model on screen
+/// (screen-space reflections from the mean of the earlier samples).
+pub const POST_SSR: u32 = 4;
 
 /// `FrameUniforms::look` of a frame: outline width in pixels grows with the frame height (a 4K
 /// frame keeps the line weight of a 1080p one); fold edges only when the level pays for them.
@@ -532,7 +535,8 @@ struct Frame {
     color: wgpu::TextureView,
     /// `color` is new and has never been cleared (see `init_resolve_target`).
     fresh: bool,
-    main_bg: wgpu::BindGroup,
+    /// Per sample parity: sample i reads the mean in accumulation buffer (i + 1) % 2.
+    main_bg: [wgpu::BindGroup; 2],
     ssao_bg: wgpu::BindGroup,
     comp_bg: wgpu::BindGroup,
     /// The accumulation path's targets (`key.hdr`).
@@ -914,6 +918,8 @@ pub struct Renderer {
     rest_key: Option<RestKey>,
     /// Frames actually drawn (the resting ones skipped are not counted).
     redraws: u64,
+    /// Sun shadow maps drawn.
+    shadow_draws: u64,
     /// Benchmark: an idle frame is redrawn, otherwise the idle phase would measure empty frames.
     pub redraw_at_rest: bool,
     /// The 3D view the fields above belong to; the other views wait in `parked`.
@@ -1062,6 +1068,8 @@ impl Renderer {
                     wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                 ),
                 entry(5, depth_load),
+                // the mean of the earlier samples: screen-space reflections of the realistic style
+                entry(6, depth_load),
             ],
         );
         let ssao_bgl = bgl("ddc-ssao", &[entry(0, depth_load)]);
@@ -1283,6 +1291,7 @@ impl Renderer {
             shadow_base: None,
             rest_key: None,
             redraws: 0,
+            shadow_draws: 0,
             redraw_at_rest: false,
             view: 0,
             parked: Default::default(),
@@ -1418,6 +1427,11 @@ impl Renderer {
     /// Frames drawn so far, all views together; a resting view adds none.
     pub fn redraws(&self) -> u64 {
         self.redraws
+    }
+
+    /// Sun shadow maps drawn so far: one per still frame, not one per accumulated sample.
+    pub fn shadow_draws(&self) -> u64 {
+        self.shadow_draws
     }
 
     /// 3D views with targets of their own (the current one and the parked ones).
@@ -1751,17 +1765,6 @@ impl Renderer {
                     resource: wgpu::BindingResource::Sampler(s),
                 }
             }
-            let main_bg = bg(
-                &l.main,
-                &[
-                    view(0, &depth1),
-                    view(1, &ao),
-                    smp(2, &l.lin),
-                    view(3, shadow),
-                    smp(4, &l.cmp),
-                    view(5, shadow),
-                ],
-            );
             let ssao_bg = bg(&l.ssao, &[view(0, &depth1)]);
             let up = if key.filtered { &l.lin } else { &l.near };
             let comp_bg = bg(&l.comp, &[view(0, &depth1), view(1, &color), smp(2, up)]);
@@ -1781,6 +1784,22 @@ impl Renderer {
                 let present_bg =
                     [0, 1].map(|k| bg(&l.present, &[view(1, &accum[k]), smp(2, &l.lin), view(3, &bloom[0])]));
                 HdrFrame { accum, bloom, resolve_bg, down0_bg, down_bg, up_bg, present_bg }
+            });
+            // without the accumulation path the occlusion target stands in: never read there
+            let main_bg = [0, 1].map(|k| {
+                let prev = hdr.as_ref().map_or(&ao, |h| &h.accum[1 - k]);
+                bg(
+                    &l.main,
+                    &[
+                        view(0, &depth1),
+                        view(1, &ao),
+                        smp(2, &l.lin),
+                        view(3, shadow),
+                        smp(4, &l.cmp),
+                        view(5, shadow),
+                        view(6, prev),
+                    ],
+                )
             });
             Frame {
                 key,
@@ -1940,6 +1959,9 @@ impl Renderer {
         let mut flags = if key.hdr { u.post[0] as u32 & POST_SKY } else { 0 };
         if key.hdr && real {
             flags |= POST_HDR;
+            if fx.reflections {
+                flags |= POST_SSR;
+            }
         }
         u.post[0] = flags as f32;
         u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH } else { 0.0 };
@@ -2049,12 +2071,10 @@ impl Renderer {
             let (jx, jy) = crate::accum::pixel_jitter(sample);
             u = u.with_jitter(jx, jy, size);
             u.post[2] = sample as f32;
-            // the sun moves within its disc only where the shadow map follows it (or there is none)
-            if !self.shadow || live {
-                let lj = -crate::accum::sun_jitter(-l, u.post[3], sample);
-                u.light_dir = [lj.x, lj.y, lj.z, u.light_dir[3]];
-                u.light_vp = self.light_matrix(lj, ground, &inv_vp, eye).to_cols_array_2d();
-            }
+            // the sun moves within its disc for the shading only: the map of the plain sun serves
+            // every sample, its penumbra comes from the turned taps (`sun_soft`)
+            let lj = -crate::accum::sun_jitter(-l, u.post[3], sample);
+            u.light_dir = [lj.x, lj.y, lj.z, u.light_dir[3]];
         }
         let shadow_now = ShadowKey { light_vp: u.light_vp, ..shadow_base };
         let shadow_due = self.shadow
@@ -2067,6 +2087,7 @@ impl Renderer {
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
         self.last_cam = Some((Mat4::from_cols_array_2d(&u.view_proj), eye));
         self.redraws += 1;
+        self.shadow_draws += u64::from(shadow_due && self.shadow_map.is_some());
         let Some(f) = self.frame.as_ref() else {
             return;
         };
@@ -2132,7 +2153,7 @@ impl Renderer {
             occlusion_query_set: None,
         });
         pass.set_bind_group(0, &self.bind_group, &[]);
-        pass.set_bind_group(1, &f.main_bg, &[]);
+        pass.set_bind_group(1, &f.main_bg[(sample % 2) as usize], &[]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
         pass.set_pipeline(faces);

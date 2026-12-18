@@ -41,5 +41,7 @@
  "ai.step.made_by": "Step {n}: {tool}",
  "ai.step.other": "Other changes",
  "ai.step.jump": "Steps",
- "ai.step.jump.tip": "Go to the start of a step"
+ "ai.step.jump.tip": "Go to the start of a step",
+ "ai.step.why.check_too_big": "Picture check skipped: the model is {n} MB, the limit is {max} MB",
+ "ai.step.why.check_no_view": "Picture check skipped: the building could not be drawn"
 }

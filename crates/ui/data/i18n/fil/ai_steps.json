@@ -42,5 +42,7 @@
  "ai.step.other": "Iba pang pagbabago",
  "ai.step.jump": "Mga hakbang",
  "ai.step.jump.tip": "Pumunta sa simula ng hakbang",
- "ai.step.why.unknown_tool": "Tumawag ang AI ng tool na hindi umiiral"
+ "ai.step.why.unknown_tool": "Tumawag ang AI ng tool na hindi umiiral",
+ "ai.step.why.check_too_big": "Nilaktawan ang pagsusuri sa larawan: {n} MB ang modelo, {max} MB ang limitasyon",
+ "ai.step.why.check_no_view": "Nilaktawan ang pagsusuri sa larawan: hindi maiguhit ang gusali"
 }

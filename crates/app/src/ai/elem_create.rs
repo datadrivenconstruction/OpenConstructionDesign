@@ -23,7 +23,7 @@ use serde_json::{json, Map, Value as J};
 
 /// (table, the fields that place it). Any other field is a parameter `elem_describe` lists.
 const KINDS: &[(&str, &[&str])] = &[
-    ("railing", &["path", "stair", "side"]),
+    ("railing", &["path", "stair", "side", "ramp", "floor", "hole", "from", "to"]),
     ("ramp", &["path", "top_level"]),
     ("iso_footing", &["at", "column", "size", "top_offset"]),
     ("strip_footing", &["a", "b", "wall", "width", "depth", "top_offset"]),
@@ -55,7 +55,7 @@ const KINDS: &[(&str, &[&str])] = &[
 ];
 
 /// Fields holding an element reference.
-const REFS: [&str; 6] = ["stair", "column", "wall", "floor", "roof", "ceiling"];
+const REFS: [&str; 7] = ["stair", "column", "wall", "floor", "roof", "ceiling", "ramp"];
 const STEEL: &str = "IPE 200";
 const CONCRETE: &str = "Concrete";
 
@@ -72,8 +72,8 @@ pub fn kind(word: &str) -> Option<&'static str> {
 /// What `describe_category` answers for such a word.
 pub fn fields(word: &str) -> Option<J> {
     let create: &[&str] = match kind(word)? {
-        "railing" => &["path [[x,y,z],...], or stair ref and side left|right"],
-        "ramp" => &["path [[x,y],...] from bottom to top", "top_level (default the next level up)"],
+        "railing" => &["path [[x,y,z],...], or stair ref and side left|right, or ramp ref and side (follows its runs and landings), or floor ref along its edge on its top, 0.05 m in: the outer edge or hole N (0 first), the whole loop, or from [x,y] to [x,y] with the slab on the left (counter-clockwise round the outer edge, clockwise round a hole)"],
+        "ramp" => &["path [[x,y],...] from bottom to top: a longer path than the slope needs is climbed more gently to its last point, a shorter one is extended", "top_level (default the next level up)"],
         "iso_footing" => &["at [x,y]", "column ref (at is then the offset from it; without at and top_offset the top is at the column base, as the footing tool)", "size [width, length, height] (1.2, 1.2, 0.5)", "top_offset (0)"],
         "strip_footing" => &["a [x,y]", "b [x,y]", "or wall ref alone (along its mid-thickness, top at its base, as the strip tool)", "width (0.6)", "depth (0.4)", "top_offset (0)"],
         "raft" => &["ring [[x,y],...]", "thickness (0.4)", "edge_width, edge_depth: edge beam (0, 0)", "top_offset (0)"],
@@ -117,7 +117,7 @@ pub fn fields(word: &str) -> Option<J> {
             "dir [x,y] measuring direction, default along the points", "side 1 left or -1 right (1)", "offset (0.5; angular 1, radial 0)",
             "tag: of a door, window, room, wall or comp ref, leader true|false (false); placed in the first free spot as the tag tool",
         ],
-        "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline", "dormer true on a roof: the opening is a dormer, as the dormer tool makes it (false)"],
+        "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline", "dormer true on a roof: the opening is a dormer, as the dormer tool makes it (false); its ring goes to the outer faces of the dormer walls"],
         _ => &["a [x,y]", "b [x,y]"],
     };
     if kind(word) == Some("host_opening") {
@@ -290,6 +290,100 @@ pub fn run(m: &mut Model, table: &'static str, items: &[Map<String, J>]) -> Resu
         made.push((table, id));
     }
     Ok(made)
+}
+
+fn level_z(m: &Model, level: i64) -> Result<f64, Error> {
+    let ls = m.level_list()?;
+    ls.iter().find(|l| l.0 == level).map(|l| l.2).ok_or_else(|| Error::Invalid(format!("no level {level}")))
+}
+
+/// A railing along a slab edge, on its top and 0.05 m in: the outer edge, or `hole` N. With
+/// `from` and `to` ([x, y] at the edge) it runs between them with the slab on its left (counter-
+/// clockwise round the outer edge, clockwise round a hole), else the whole loop.
+fn slab_edge(m: &Model, slab: i64, o: &J) -> Result<(i64, RailingHost), Error> {
+    let bad = |s: String| Error::Invalid(s);
+    let (level, top): (i64, f64) =
+        m.sql().query_row("SELECT level, offset FROM slab WHERE id=?1", [slab], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let rings = m.slab_rings(slab)?;
+    let k = match &o["hole"] {
+        J::Null => 0,
+        v => 1 + v.as_u64().ok_or_else(|| bad("hole is a number, 0 for the first".into()))? as usize,
+    };
+    let mut r = rings.get(k).cloned().ok_or_else(|| bad(format!("floor {slab} has {} holes", rings.len().saturating_sub(1))))?;
+    if r.len() > 2 && (r[0].0 - r[r.len() - 1].0).hypot(r[0].1 - r[r.len() - 1].1) < 1e-9 {
+        r.pop();
+    }
+    let n = r.len();
+    if n < 3 {
+        return Err(bad(format!("floor {slab}: that edge has {n} points")));
+    }
+    // the slab on the left: the outer edge counter-clockwise, a hole clockwise
+    let area: f64 = (0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum();
+    if (area > 0.0) != (k == 0) {
+        r.reverse();
+    }
+    let left = |a: (f64, f64), b: (f64, f64)| {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l = dx.hypot(dy).max(1e-12);
+        (-dy / l, dx / l)
+    };
+    let d = 0.05;
+    let inset: Vec<(f64, f64)> = (0..n)
+        .map(|i| {
+            let (p, a, b) = (r[(i + n - 1) % n], r[i], r[(i + 1) % n]);
+            let (n1, n2) = (left(p, a), left(a, b));
+            let k = 1.0 + n1.0 * n2.0 + n1.1 * n2.1;
+            let s = if k > 0.1 { d / k } else { d };
+            (a.0 + (n1.0 + n2.0) * s, a.1 + (n1.1 + n2.1) * s)
+        })
+        .collect();
+    // where a point falls on the inset loop: (edge, the point on it)
+    let on = |key: &str| -> Result<Option<(usize, (f64, f64))>, Error> {
+        if o[key].is_null() {
+            return Ok(None);
+        }
+        let q = p2(&o[key], key).map_err(Error::Invalid)?;
+        let near = (0..n)
+            .map(|i| {
+                let (a, b) = (inset[i], inset[(i + 1) % n]);
+                let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+                let t = (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+                let f = (a.0 + dx * t, a.1 + dy * t);
+                ((f.0 - q.0).hypot(f.1 - q.1), i, f)
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .map(|x| (x.1, x.2));
+        Ok(near)
+    };
+    let pts: Vec<(f64, f64)> = match (on("from")?, on("to")?) {
+        (None, None) => inset.iter().chain(inset.first()).copied().collect(),
+        (Some((i, a)), Some((j, b))) => {
+            let ahead = |e: usize, p: (f64, f64)| (p.0 - inset[e].0).hypot(p.1 - inset[e].1);
+            let mut v = vec![a];
+            // the same edge with `to` ahead of `from` is that piece alone; else round the loop
+            if !(i == j && ahead(j, b) > ahead(i, a)) {
+                let mut e = (i + 1) % n;
+                loop {
+                    v.push(inset[e]);
+                    if e == j {
+                        break;
+                    }
+                    e = (e + 1) % n;
+                }
+            }
+            v.push(b);
+            v.dedup_by(|x, y| (x.0 - y.0).hypot(x.1 - y.1) < 1e-6);
+            v
+        }
+        _ => return Err(bad("give both from and to, or neither".into())),
+    };
+    if pts.len() < 2 {
+        return Err(bad("from and to are the same point".into()));
+    }
+    // on a sloped slab the offset is the top at the slope's base point
+    let slope = m.slab_slope(slab)?;
+    let z = |p: (f64, f64)| top + slope.as_ref().map_or(0.0, |s| s.rise(v2(p.0, p.1)));
+    Ok((level, RailingHost::Path(pts.into_iter().map(|p| (p.0, p.1, z(p))).collect())))
 }
 
 /// A closed outline as the line curves the sketch tool draws; a repeated first point is dropped.
@@ -575,20 +669,24 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
     let material = CONCRETE.to_string();
     match table {
         "railing" => {
-            let host = match o["stair"].as_i64() {
-                Some(stair) => RailingHost::Stair {
-                    stair,
-                    side: match o["side"].as_str().unwrap_or("left") {
-                        "left" => 0,
-                        "right" => 1,
-                        _ => return Err(bad("side is left or right".into())),
-                    },
-                },
-                None => {
-                    let list = o["path"].as_array().ok_or_else(|| bad("a railing needs path or stair".into()))?;
-                    let pts = list.iter().map(|p| p3(p, "path")).collect::<Result<Vec<_>, _>>().map_err(bad)?;
-                    RailingHost::Path(pts)
-                }
+            let side = || match o["side"].as_str().unwrap_or("left") {
+                "left" => Ok(0u8),
+                "right" => Ok(1u8),
+                _ => Err(bad("side is left or right".into())),
+            };
+            let (level, host) = if let Some(stair) = o["stair"].as_i64() {
+                (level, RailingHost::Stair { stair, side: side()? })
+            } else if let Some(ramp) = o["ramp"].as_i64() {
+                let lv = m.ramp(ramp)?.level;
+                let z = level_z(m, lv)?;
+                let paths = m.ramp_layout(ramp)?.edge_paths();
+                (lv, RailingHost::Path(paths[side()? as usize].iter().map(|p| (p.x, p.y, p.z - z)).collect()))
+            } else if let Some(slab) = o["floor"].as_i64() {
+                slab_edge(m, slab, o)?
+            } else {
+                let list = o["path"].as_array().ok_or_else(|| bad("a railing needs path, stair, ramp or floor".into()))?;
+                let pts = list.iter().map(|p| p3(p, "path")).collect::<Result<Vec<_>, _>>().map_err(bad)?;
+                (level, RailingHost::Path(pts))
             };
             let s = m.country_railing(level, host);
             m.add_railing(&s)
@@ -606,6 +704,7 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             };
             let mut s = RampSpec::new(level, Some(top), outline("path")?);
             (s.slope, s.landing, s.max_run) = crate::tools::ramp_numbers(m);
+            m.fit_ramp(&mut s)?;
             m.add_ramp(&s)
         }
         "iso_footing" => {

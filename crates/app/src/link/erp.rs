@@ -550,6 +550,7 @@ impl PublishJob {
 pub(super) fn upload_tick(c: &Progress, replied: &std::cell::Cell<bool>, d: u64, t: u64) -> bool {
     if t > 0 && d >= t && !replied.replace(true) {
         c.phase("erp.step.reply", UPLOAD_FROM, 1.0);
+        c.set_bytes(true);
     }
     c.set_total(t);
     c.set(d);

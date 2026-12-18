@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
-use std::io::{BufRead, BufWriter, Write};
-use std::path::Path;
+use std::io::{BufRead, BufReader, BufWriter, Write};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ddc_model::Model;
@@ -15,8 +15,9 @@ use sha2::{Digest, Sha256};
 use super::guids::{ext_kind, Guids};
 use super::run;
 use crate::ifc::plan_file;
+use crate::ifc::reader::{OpenError, StepFile, StreamOptions};
 use crate::ifc::schema_spec::IfcSchema;
-use crate::ifc::step::{header, Step, EPOCH_STAMP, TRAILER};
+use crate::ifc::step::{check_step_file, header, Step, EPOCH_STAMP, TRAILER};
 use crate::job::{Progress, CANCELLED};
 
 /// Destination of a streaming [`Step`]. `add` has no error path, so an error is kept here, later
@@ -27,7 +28,7 @@ pub(crate) struct Sink {
     ctl: Option<Arc<Progress>>,
     bytes: u64,
     /// First entity per quoted GlobalId, which [`Step::find_rooted`] would otherwise scan for.
-    rooted: HashMap<String, u32>,
+    rooted: HashMap<[u8; 24], u32>,
 }
 
 impl Sink {
@@ -60,8 +61,8 @@ impl Sink {
             }
             c.add(1);
         }
-        if let Some(f) = first.filter(|f| f.len() == 24 && f.starts_with('\'')) {
-            self.rooted.entry(f.to_string()).or_insert(n);
+        if let Some(f) = first.filter(|f| f.starts_with('\'')).and_then(|f| <[u8; 24]>::try_from(f.as_bytes()).ok()) {
+            self.rooted.entry(f).or_insert(n);
         }
         self.raw(line);
         self.raw("\n");
@@ -70,7 +71,10 @@ impl Sink {
     pub(crate) fn find_rooted(&self, guids: &HashSet<String>) -> HashMap<String, u32> {
         guids
             .iter()
-            .filter_map(|g| self.rooted.get(g).map(|n| (g.clone(), *n)))
+            .filter_map(|g| {
+                let k = <[u8; 24]>::try_from(g.as_bytes()).ok()?;
+                self.rooted.get(&k).map(|n| (g.clone(), *n))
+            })
             .collect()
     }
 
@@ -198,10 +202,13 @@ fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String>
         bytes,
         ..Default::default()
     };
+    // only the kinds of the tracked tables are looked up below
+    let tracked: HashSet<&str> = TRACKED.iter().flat_map(|(_, k)| k.iter().copied()).collect();
     let mut issued: HashMap<(String, i64), &str> = HashMap::new();
+    out.all_guids.reserve_exact(g.issued().count());
     for (kind, id, guid) in g.issued() {
         out.all_guids.push(guid.to_string());
-        if let Some(k) = normal_kind(kind, id) {
+        if let Some(k) = normal_kind(kind, id).filter(|k| tracked.contains(k.0.as_str())) {
             issued.entry(k).or_insert(guid);
         }
     }
@@ -280,8 +287,10 @@ pub fn export_ifc_file(
 }
 
 /// [`export_ifc_file`] with the schema, element types, common property sets and header of
-/// `opts`: the same result as [`super::export_ifc_with`], written to a file. The streamed body
-/// goes to a `.part` file next to `path` first; `path` appears only when the file is complete.
+/// `opts`: the same result as [`super::export_ifc_with`], written to a file. No step holds the
+/// file in memory: the body streams to a `.part` file, the post-pass reads it back through a
+/// streamed index and writes line by line to a temp file beside `path`, which becomes `path`
+/// only when it is complete and checked. `ctl` shows each step and is heard between and in them.
 pub fn export_ifc_file_with(
     model: &Model,
     path: &Path,
@@ -289,36 +298,206 @@ pub fn export_ifc_file_with(
     ctl: Option<Arc<Progress>>,
     opts: &super::post::IfcOptions,
 ) -> Result<ExportStats, String> {
-    let part = std::path::PathBuf::from(format!("{}.part", path.display()));
-    // the pass after the streamed body holds the file in memory: Cancel is heard between its steps
-    let alive = || match &ctl {
-        Some(c) if c.is_cancelled() => Err(CANCELLED.to_string()),
-        _ => Ok(()),
-    };
-    let done: Result<ExportStats, String> = (|| {
-        // IFC2X3 (or the tessellated option) gets no advanced bodies
-        let (mut stats, note) =
-            super::adv::with_options(opts, || export_ifc_file(model, &part, file_name, ctl.clone()))?;
-        stats.warnings.extend(note);
-        alive()?;
-        let text = std::fs::read_to_string(&part).map_err(|e| e.to_string())?;
-        alive()?;
-        let salt = super::post::project_salt(model);
-        let opts = &super::units::with_project_unit(opts, model);
-        let kept = super::post::kept_types(model);
-        let foreign = crate::ifc::foreign::load(model.sql());
-        let (out, more) = super::post::apply_kept(&text, &super::projinfo::with_author(model, opts), file_name, &salt, &kept, &foreign, &super::post::file_qto(model))?;
-        stats.warnings.extend(more);
-        drop(text);
-        alive()?;
-        crate::ifc::check_step(&out)?;
-        alive()?;
-        std::fs::write(path, &out).map_err(|e| e.to_string())?;
-        stats.bytes = out.len() as u64;
-        Ok(stats)
-    })();
-    let _ = std::fs::remove_file(&part);
+    export_file_steps(model, path, file_name, ctl, opts, &mut |_| {})
+}
+
+fn export_file_steps(
+    model: &Model,
+    path: &Path,
+    file_name: &str,
+    ctl: Option<Arc<Progress>>,
+    opts: &super::post::IfcOptions,
+    on_step: &mut dyn FnMut(&'static str),
+) -> Result<ExportStats, String> {
+    let tmp = ["part", "kept", "post", "unit"].map(|x| PathBuf::from(format!("{}.{x}", path.display())));
+    let done = post_steps(model, path, file_name, &ctl, opts, &tmp, on_step);
+    for t in &tmp {
+        let _ = std::fs::remove_file(t);
+    }
     done
+}
+
+/// Caches of the post-pass index: a share of the file, so a small file holds little.
+fn stream_opts(len: u64) -> StreamOptions {
+    let d = StreamOptions::default();
+    let share = |n: u64| usize::try_from(len / n).unwrap_or(usize::MAX);
+    let page = d.page.min(64 << 10);
+    StreamOptions {
+        chunk: 1 << 20,
+        page,
+        pages: (share(64) / page).clamp(2, 512),
+        // decoded arguments take several times their text
+        leaves: d.leaves.min(share(256).max(64 << 10)),
+        ..d
+    }
+}
+
+fn open_index(path: &Path, ctl: &Option<Arc<Progress>>) -> Result<StepFile, String> {
+    let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    StepFile::open_with(path, &stream_opts(len), ctl.clone()).map_err(|e| match e {
+        OpenError::Cancelled => CANCELLED.to_string(),
+        e => format!("post-pass: {e}"),
+    })
+}
+
+fn reader(path: &Path) -> Result<BufReader<File>, String> {
+    Ok(BufReader::with_capacity(1 << 20, File::open(path).map_err(|e| e.to_string())?))
+}
+
+fn post_steps(
+    model: &Model,
+    path: &Path,
+    file_name: &str,
+    ctl: &Option<Arc<Progress>>,
+    opts: &super::post::IfcOptions,
+    tmp: &[PathBuf; 4],
+    on_step: &mut dyn FnMut(&'static str),
+) -> Result<ExportStats, String> {
+    let [part, kept_at, post_at, unit_at] = tmp;
+    // each step: Cancel is heard, and the tasks window shows what is done (the body keeps the
+    // counters of its caller)
+    let mut step = |name: &'static str, what: Option<&'static str>| -> Result<(), String> {
+        on_step(name);
+        let Some(c) = ctl else { return Ok(()) };
+        if c.is_cancelled() {
+            return Err(CANCELLED.into());
+        }
+        if let Some(w) = what {
+            c.set_detail(w);
+            c.set_bytes(false);
+            c.set_total(0);
+            c.set(0);
+        }
+        Ok(())
+    };
+    step("body", None)?;
+    // IFC2X3 (or the tessellated option) gets no advanced bodies
+    let (mut stats, note) =
+        super::adv::with_options(opts, || export_ifc_file(model, part, file_name, ctl.clone()))?;
+    stats.warnings.extend(note);
+    let salt = super::post::project_salt(model);
+    let opts = &super::projinfo::with_author(model, &super::units::with_project_unit(opts, model));
+    let kept = super::post::kept_types(model);
+    let foreign = crate::ifc::foreign::load(model.sql());
+    let file_qto = super::post::file_qto(model);
+    let mut src: &Path = part.as_path();
+    if !foreign.is_empty() {
+        step("kept", Some("job.kind.types"))?;
+        let f = open_index(part, ctl)?;
+        let mut w = FilePut::create(kept_at, ctl.clone(), false)?;
+        let added = super::foreign::apply_into(&f, &mut reader(part)?, &foreign, &kept, &mut w)?;
+        drop(f);
+        w.finish()?;
+        if added {
+            src = kept_at.as_path();
+        }
+    }
+    step("index", Some("job.kind.elements"))?;
+    let f = open_index(src, ctl)?;
+    step("types", Some("job.kind.types"))?;
+    let en = super::post::enriched(&f, opts, &salt, &kept);
+    step("write", Some("job.kind.elements"))?;
+    if let Some(c) = ctl {
+        c.set_total(f.len() as u64);
+    }
+    let mut w = FilePut::create(post_at, ctl.clone(), true)?;
+    let mut notes = super::post::write_into(&f, en, &mut reader(src)?, opts, file_name, &file_qto, &mut w)?;
+    drop(f);
+    w.finish()?;
+    // the body is no longer needed: the disk holds two copies at most
+    let _ = std::fs::remove_file(part);
+    let _ = std::fs::remove_file(kept_at);
+    let mut fin: &Path = post_at.as_path();
+    let unit = opts.length_unit.unwrap_or_default();
+    if unit != super::units::LengthUnit::Metre {
+        step("units", Some("job.kind.elements"))?;
+        let len = std::fs::metadata(post_at).map_err(|e| e.to_string())?.len();
+        if let Some(c) = ctl {
+            c.set_bytes(true);
+            c.set_total(2 * len);
+        }
+        let stop = |n: u64| {
+            ctl.as_ref().is_some_and(|c| {
+                c.set(n);
+                c.is_cancelled()
+            })
+        };
+        let mut w = FilePut::create(unit_at, ctl.clone(), false)?;
+        let why = super::units::convert_file(post_at, unit, &mut w, &stop)?;
+        w.finish()?;
+        match why {
+            None => fin = unit_at.as_path(),
+            Some(why) => notes.push(format!("length unit {unit:?} not applied, the file stays in metres: {why}")),
+        }
+    }
+    stats.warnings.extend(notes);
+    step("check", Some("job.kind.elements"))?;
+    if let Some(c) = ctl {
+        c.set_bytes(true);
+    }
+    check_step_file(fin, ctl.as_ref())?;
+    std::fs::rename(fin, path).map_err(|e| e.to_string())?;
+    stats.bytes = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    Ok(stats)
+}
+
+/// A post-pass output file: text is written as it comes; a write error or Cancel stops it,
+/// and [`FilePut::finish`] returns that error. `count` shows the lines written.
+struct FilePut {
+    out: BufWriter<File>,
+    err: Option<String>,
+    ctl: Option<Arc<Progress>>,
+    count: bool,
+    lines: u64,
+}
+
+impl FilePut {
+    fn create(path: &Path, ctl: Option<Arc<Progress>>, count: bool) -> Result<Self, String> {
+        let f = File::create(path).map_err(|e| e.to_string())?;
+        Ok(Self {
+            out: BufWriter::with_capacity(1 << 20, f),
+            err: None,
+            ctl,
+            count,
+            lines: 0,
+        })
+    }
+
+    fn finish(mut self) -> Result<(), String> {
+        if let Some(e) = self.err.take() {
+            return Err(e);
+        }
+        self.out.flush().map_err(|e| e.to_string())
+    }
+}
+
+impl super::post::Put for FilePut {
+    fn put(&mut self, s: &str) {
+        if self.err.is_some() {
+            return;
+        }
+        if s.ends_with('\n') {
+            self.lines += 1;
+            if self.lines.is_multiple_of(1024) {
+                if let Some(c) = &self.ctl {
+                    if c.is_cancelled() {
+                        self.err = Some(CANCELLED.into());
+                        return;
+                    }
+                    if self.count {
+                        c.set(self.lines);
+                    }
+                }
+            }
+        }
+        if let Err(e) = self.out.write_all(s.as_bytes()) {
+            self.err = Some(e.to_string());
+        }
+    }
+
+    fn stopped(&self) -> bool {
+        self.err.is_some()
+    }
 }
 
 /// The GlobalId an IFC export gives each element row, by (model table, row): the export's own
@@ -626,6 +805,82 @@ mod tests {
         assert_eq!(polls.get(), 3, "stopped at the third chunk, not at the end");
         assert!(file_sha256_until(&p, &|| false).unwrap().is_some());
         let _ = std::fs::remove_file(&p);
+    }
+
+    fn at(schema: IfcSchema, unit: Option<super::super::units::LengthUnit>) -> super::super::post::IfcOptions {
+        super::super::post::IfcOptions {
+            schema,
+            timestamp: Some("2026-01-01T00:00:00".into()),
+            length_unit: unit,
+            ..Default::default()
+        }
+    }
+
+    fn temps_left(dir: &Path) -> Vec<String> {
+        ["part", "kept", "post", "unit"]
+            .iter()
+            .filter(|x| dir.join(format!("m.ifc.{x}")).exists())
+            .map(|x| x.to_string())
+            .collect()
+    }
+
+    #[test]
+    fn the_file_is_the_text_export_written_line_by_line() {
+        use super::super::units::LengthUnit;
+        let (m, _) = model();
+        let dir = std::env::temp_dir().join(format!("ddc-sv3-eq-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("m.ifc");
+        let data = |t: &str| t.split_once("DATA;\n").unwrap().1.to_string();
+        for schema in [IfcSchema::Ifc4, IfcSchema::Ifc4x3, IfcSchema::Ifc2x3] {
+            for unit in [None, Some(LengthUnit::Millimetre), Some(LengthUnit::Foot)] {
+                let o = at(schema, unit);
+                let st = export_ifc_file_with(&m, &p, "m.ifc", None, &o).unwrap();
+                let file = std::fs::read_to_string(&p).unwrap();
+                let (mem, notes) = crate::ifc::export_ifc_with(&m, &o).unwrap();
+                assert_eq!(data(&file), data(&mem), "{schema:?} {unit:?}");
+                assert_eq!(st.bytes, file.len() as u64);
+                assert_eq!(st.warnings.iter().filter(|w| w.contains("length unit")).count(), notes.iter().filter(|w| w.contains("length unit")).count());
+                assert!(temps_left(&dir).is_empty(), "{:?}", temps_left(&dir));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cancel_between_the_steps_of_a_save_leaves_no_file() {
+        let (m, _) = model();
+        let dir = std::env::temp_dir().join(format!("ddc-sv3-cancel-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("m.ifc");
+        let o = at(IfcSchema::Ifc4, Some(super::super::units::LengthUnit::Millimetre));
+        let c = Progress::new();
+        let mut seen = vec![];
+        let mut shown = vec![];
+        export_file_steps(&m, &p, "m.ifc", Some(c.clone()), &o, &mut |s| {
+            seen.push(s);
+            shown.push(c.detail());
+        })
+        .unwrap();
+        assert_eq!(seen, ["body", "index", "types", "write", "units", "check"]);
+        // each step names what it works on, and the last one counted the bytes it checked
+        assert!(shown[2..].iter().all(|d| d.starts_with("job.kind.")), "{shown:?}");
+        assert_eq!(c.detail(), "job.kind.elements");
+        assert!(c.counts().0 > 0 && c.is_bytes(), "{:?}", c.counts());
+        std::fs::remove_file(&p).unwrap();
+        for step in &seen {
+            let c = Progress::new();
+            let e = export_file_steps(&m, &p, "m.ifc", Some(c.clone()), &o, &mut |s| {
+                if s == *step {
+                    c.cancel();
+                }
+            })
+            .unwrap_err();
+            assert_eq!(e, CANCELLED, "{step}");
+            assert!(!p.exists(), "{step}");
+            assert!(temps_left(&dir).is_empty(), "{step}: {:?}", temps_left(&dir));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

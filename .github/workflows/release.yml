@@ -75,16 +75,20 @@ jobs:
       - name: build
         shell: bash
         run: cargo build --release --locked -p ddc-app -p ddc-cli
-      - name: build ddc with the ERP link (gen, publish)
+      - name: build ddc with the ERP link (gen, publish) and AI photo (ai-photo)
         shell: bash
-        run: cargo build --release --locked -p ddc-cli --features link
+        run: cargo build --release --locked -p ddc-cli --features link,ai-photo
       - name: smoke test
         shell: bash
         run: |
           target/release/ddc --version
           # the shipped ddc must have the ERP link: gen without arguments asks for --brief
-          ! target/release/ddc gen 2>&1 | grep -q "no ERP link"
-          ! target/release/ddc ai 2>&1 | grep -q "no assistant"
+          msg=$(target/release/ddc gen 2>&1 || true)
+          if echo "$msg" | grep -q "no ERP link"; then echo "FAIL: ddc says \"no ERP link\""; exit 1; fi
+          msg=$(target/release/ddc ai 2>&1 || true)
+          if echo "$msg" | grep -q "no assistant"; then echo "FAIL: ddc says \"no assistant\""; exit 1; fi
+          # the shipped ddc must be able to send AI photo requests: that text exists only in a build without the feature
+          if grep -qsa "this build cannot send" target/release/ddc target/release/ddc.exe; then echo "FAIL: this ddc cannot send AI photo requests (built without ai-photo)"; exit 1; fi
           target/release/ddc-app --help > /dev/null
           # the shipped window must have the ERP link: the request header of the link client
           grep -qsa "X-DDC-Link" target/release/ddc-app target/release/ddc-app.exe
@@ -174,15 +178,18 @@ jobs:
           cargo update --workspace
       - name: build
         run: cargo build --release --locked --target ${{ matrix.target }} -p ddc-app -p ddc-cli
-      - name: build ddc with the ERP link (gen, publish)
-        run: cargo build --release --locked --target ${{ matrix.target }} -p ddc-cli --features link
+      - name: build ddc with the ERP link (gen, publish) and AI photo (ai-photo)
+        run: cargo build --release --locked --target ${{ matrix.target }} -p ddc-cli --features link,ai-photo
       - name: smoke test
         run: |
           out=target/${{ matrix.target }}/release
           file "$out/ddc" "$out/ddc-app"
           "$out/ddc" --version
-          ! "$out/ddc" gen 2>&1 | grep -q "no ERP link"
-          ! "$out/ddc" ai 2>&1 | grep -q "no assistant"
+          msg=$("$out/ddc" gen 2>&1 || true)
+          if echo "$msg" | grep -q "no ERP link"; then echo "FAIL: ddc says \"no ERP link\""; exit 1; fi
+          msg=$("$out/ddc" ai 2>&1 || true)
+          if echo "$msg" | grep -q "no assistant"; then echo "FAIL: ddc says \"no assistant\""; exit 1; fi
+          if grep -qa "this build cannot send" "$out/ddc"; then echo "FAIL: this ddc cannot send AI photo requests (built without ai-photo)"; exit 1; fi
           "$out/ddc-app" --help > /dev/null
           grep -qa "X-DDC-Link" "$out/ddc-app"
       - name: package and upload
@@ -250,14 +257,18 @@ jobs:
           cargo update --workspace
       - name: build
         run: cargo build --release --locked -p ddc-app -p ddc-cli
-      - name: build ddc with the ERP link (gen, publish)
-        run: cargo build --release --locked -p ddc-cli --features link
+      - name: build ddc with the ERP link (gen, publish) and AI photo (ai-photo)
+        run: cargo build --release --locked -p ddc-cli --features link,ai-photo
       - name: smoke test
         run: |
           file target/release/ddc target/release/ddc-app
           target/release/ddc --version
-          ! target/release/ddc gen 2>&1 | grep -q "no ERP link"
-          ! target/release/ddc ai 2>&1 | grep -q "no assistant"
+          msg=$(target/release/ddc gen 2>&1 || true)
+          if echo "$msg" | grep -q "no ERP link"; then echo "FAIL: ddc says \"no ERP link\""; exit 1; fi
+          msg=$(target/release/ddc ai 2>&1 || true)
+          if echo "$msg" | grep -q "no assistant"; then echo "FAIL: ddc says \"no assistant\""; exit 1; fi
+          # the shipped ddc must be able to send AI photo requests: that text exists only in a build without the feature
+          if grep -qsa "this build cannot send" target/release/ddc target/release/ddc.exe; then echo "FAIL: this ddc cannot send AI photo requests (built without ai-photo)"; exit 1; fi
           target/release/ddc-app --help > /dev/null
           for b in ddc ddc-app; do
             v=$(objdump -T "target/release/$b" | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tail -1)

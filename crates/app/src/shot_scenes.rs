@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Acceptance screenshot scenes (`--scene all3d|topo|struct|roof_edges|solids|ifc`): one scene per line.
+//! Acceptance screenshot scenes (`--scene all3d|topo|struct|roof_edges|solids|ifc|tower`): one scene per line.
 
 use ddc_geom::footing::Step;
 use ddc_geom::gsolid::{Form, Frame, Section};
@@ -83,6 +83,45 @@ fn column(m: &mut Model, level: i64, t: i64, at: (f64, f64)) -> Result<i64, ddc_
         rotation: 0.0,
         top_at: None,
     })
+}
+
+/// Office tower for the render shots: ten storeys of concrete floors behind glazed curtain
+/// walls on all four sides (mullions every 1.5 m, a transom at every floor).
+fn tower(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::{CurtainSpec, GridLines, MullionSection, SlabSpec};
+    let e = |e: ddc_model::Error| e.to_string();
+    let lv = ed.level;
+    let (w, d, storey, n) = (24.0, 16.0, 3.6, 10);
+    let m = &mut ed.model;
+    let floor = LayerSpec { material: "concrete".into(), thickness: 0.3 };
+    let st = m.add_slab_type("Floor", &[floor]).map_err(e)?;
+    for k in 0..=n {
+        let outer = rect(0.0, 0.0, w, d);
+        m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: f64::from(k) * storey, outer, holes: vec![] })
+            .map_err(e)?;
+    }
+    let mull = MullionSection::Rect { w: 0.06, d: 0.15 };
+    for (a, b) in [((0.0, 0.0), (w, 0.0)), ((w, 0.0), (w, d)), ((w, d), (0.0, d)), ((0.0, d), (0.0, 0.0))] {
+        m.add_curtain_wall(&CurtainSpec {
+            level: lv,
+            name: String::new(),
+            a,
+            b,
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: f64::from(n) * storey,
+            u: GridLines::Spacing(1.5),
+            v: GridLines::Spacing(storey),
+            interior: mull,
+            border: mull,
+            lines: Default::default(),
+            top: vec![],
+        })
+        .map_err(e)?;
+    }
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
 }
 
 /// Walls, roof, columns and MEP together; two walls removed and the roof covers half the plan
@@ -589,6 +628,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "ifc" => ifc(ed)?,
         "elems" => elems(ed)?,
         "elems_floor" => elems_floor(ed)?,
+        "tower" => tower(ed)?,
         _ => return Ok(false),
     }
     Ok(true)
@@ -683,4 +723,80 @@ mod tests {
             sc.meshes.len()
         );
     }
+}
+
+/// Object `k` (1-based) of the family coverage set alone, in its second type (its only one
+/// otherwise): wall-hosted ones in a wall cut to their size, ceiling-hosted ones at 2.7 m.
+pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
+    use ddc_geom::component::{Family, Hosting, Lod};
+    use ddc_model::{family_coverage::SET, CompHost, CompSpec, Swing};
+    let e = |x: ddc_model::Error| x.to_string();
+    let (_, json) = SET.get(k.wrapping_sub(1)).ok_or(format!("coverage-demo 1..{}", SET.len()))?;
+    let (fid, _) = ed.model.define_family_json(json).map_err(e)?.map_err(|r| r.to_string())?;
+    let types = ed.model.comp_types(fid).map_err(e)?;
+    let (ctype, ty) = types.get(1).or(types.first()).cloned().ok_or("no type")?;
+    let f = Family::parse(&ed.model.family_def(fid).map_err(e)?).map_err(|x| x.to_string())?;
+    let r = f.resolve(f.type_values(&ty).unwrap_or(&[]), &[]).map_err(|x| x.to_string())?;
+    let bb = f.build(&r, Lod::Medium).map_err(|x| x.to_string())?.bbox;
+    let level = ed.level;
+    let mut s = CompSpec::at(level, ctype, 0.0, 0.0);
+    match f.hosting {
+        Hosting::Wall => {
+            let sill = f.param("Sill").and(r.num("Sill")).unwrap_or(0.0);
+            let len = (bb[1].x - bb[0].x) + 0.8;
+            let wall_type = ed.types[0].id;
+            let half = ed.types[0].layers.iter().sum::<f64>() / 2.0;
+            let w = ed
+                .model
+                .add_wall(&WallSpec {
+                    a: (-len / 2.0, 0.0),
+                    b: (len / 2.0, 0.0),
+                    level,
+                    base_offset: 0.0,
+                    height: sill + bb[1].z + 0.3,
+                    wall_type,
+                    offset0: None,
+                })
+                .map_err(e)?;
+            if f.param("Width").is_some() && f.param("Height").is_some() {
+                ed.model.add_opening_component(w, ctype, len / 2.0, Swing::default()).map_err(e)?;
+                return ed.reload().map_err(e);
+            }
+            s.at = (len / 2.0, half, 0.0);
+            s.host = CompHost::Wall(w);
+        }
+        Hosting::Ceiling => s.at.2 = 2.7,
+        _ => {}
+    }
+    ed.model.add_component(&s).map_err(e)?;
+    ed.reload().map_err(e)
+}
+
+/// The families of `tests/shots/family-look`: smooth, bevelled, in several materials, with
+/// details that show only at the finer levels.
+pub const LOOK_SET: [(&str, &str); 8] = [
+    ("Floor Lamp", include_str!("../../../tests/shots/family-look/fam/floor_lamp.ddcf")),
+    ("Stool", include_str!("../../../tests/shots/family-look/fam/stool.ddcf")),
+    ("Kettle", include_str!("../../../tests/shots/family-look/fam/kettle.ddcf")),
+    ("Vase", include_str!("../../../tests/shots/family-look/fam/vase.ddcf")),
+    ("Planter", include_str!("../../../tests/shots/family-look/fam/planter.ddcf")),
+    ("Bollard", include_str!("../../../tests/shots/family-look/fam/bollard.ddcf")),
+    ("Cabinet", include_str!("../../../tests/shots/family-look/fam/cabinet.ddcf")),
+    ("Bench", include_str!("../../../tests/shots/family-look/fam/bench.ddcf")),
+];
+
+/// A family of `LOOK_SET` or of the library alone on the floor, its first type, with the 3D
+/// view at detail `lod` (`coarse`, `medium` or `fine`).
+pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String> {
+    use ddc_model::{CompSpec, DetailLevel, ViewKey};
+    let e = |x: ddc_model::Error| x.to_string();
+    let level = DetailLevel::from_key(lod).ok_or(format!("detail coarse|medium|fine, not {lod}"))?;
+    let fid = match LOOK_SET.iter().find(|(n, _)| *n == name) {
+        Some((_, text)) => ed.model.load_family(text).map_err(e)?,
+        None => ed.model.load_library_family(name).map_err(e)?,
+    };
+    let (ctype, _) = ed.model.comp_types(fid).map_err(e)?.first().cloned().ok_or("no type")?;
+    ed.model.add_component(&CompSpec::at(ed.level, ctype, 0.0, 0.0)).map_err(e)?;
+    ed.model.edit_view_gfx(ViewKey::ThreeD, |g| g.detail = level).map_err(e)?;
+    ed.reload().map_err(e)
 }

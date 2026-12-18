@@ -1,0 +1,205 @@
+{
+ "prompt": "A mansard roof house and a gambrel roof barn",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "House A walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       12,
+       0
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       12,
+       0
+      ],
+      "b": [
+       12,
+       8
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       12,
+       8
+      ],
+      "b": [
+       0,
+       8
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       0,
+       8
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof A",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        12,
+        8
+       ],
+       [
+        0,
+        8
+       ]
+      ],
+      "slope": 30,
+      "overhang": 0.3
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Mansard",
+    "target": {
+     "refs": [
+      "roof:n5"
+     ]
+    },
+    "set": {
+     "form": "mansard"
+    }
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "House B walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       16,
+       0
+      ],
+      "b": [
+       28,
+       0
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       28,
+       0
+      ],
+      "b": [
+       28,
+       8
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       28,
+       8
+      ],
+      "b": [
+       16,
+       8
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       16,
+       8
+      ],
+      "b": [
+       16,
+       0
+      ],
+      "height": 3.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof B",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        16,
+        0
+       ],
+       [
+        28,
+        0
+       ],
+       [
+        28,
+        8
+       ],
+       [
+        16,
+        8
+       ]
+      ],
+      "slope": 30,
+      "overhang": 0.3
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Gambrel",
+    "target": {
+     "refs": [
+      "roof:n10"
+     ]
+    },
+    "set": {
+     "form": "gambrel"
+    }
+   }
+  ]
+ ],
+ "expect": {
+  "roof": 2,
+  "wall": 8
+ }
+}

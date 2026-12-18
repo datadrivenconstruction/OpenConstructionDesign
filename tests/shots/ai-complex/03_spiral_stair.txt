@@ -1,0 +1,13 @@
+# A spiral stair to the upper floor with a railing and a balustrade round the opening: built by scripted assistant calls (tests/ai_complex/03_spiral_stair.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/03_spiral_stair.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam 7,-6,2.6 0,0,1.7
+frames 30
+shot 03_spiral_stair.png

@@ -548,6 +548,28 @@ pub fn tri_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
     }
 }
 
+/// A boundary edge, or faces turning more than 25° there. A pair of faces with opposite normals
+/// is the shared side of two touching bodies (the prisms of an arc wall) and is left out while
+/// two faces stay.
+pub(crate) fn is_crease(ns: &[Vec3]) -> bool {
+    let turn = |v: &[Vec3]| match v {
+        [_] => true,
+        [n0, rest @ ..] => rest.iter().any(|n| n0.dot(*n).abs() < 0.906),
+        [] => false,
+    };
+    if ns.len() <= 2 {
+        return turn(ns);
+    }
+    let mut v = ns.to_vec();
+    while v.len() > 2 {
+        let pair = (0..v.len()).find_map(|i| (i + 1..v.len()).find(|&j| v[i].dot(v[j]) < -0.999).map(|j| (i, j)));
+        let Some((i, j)) = pair else { break };
+        v.remove(j);
+        v.remove(i);
+    }
+    turn(&v)
+}
+
 /// Crease edges > 25° and the mesh boundary, like `Scene::edge_vertices`.
 pub fn crease_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
     type K = (i64, i64, i64);
@@ -577,11 +599,7 @@ pub fn crease_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
     let mut edges: Vec<_> = edges.into_iter().collect();
     edges.sort_unstable_by_key(|(id, _)| *id);
     for (_, (a, b, ns)) in edges {
-        let crease = match ns.as_slice() {
-            [_] => true,
-            [n0, rest @ ..] => rest.iter().any(|n| n0.dot(*n).abs() < 0.906),
-            [] => false,
-        };
+        let crease = is_crease(&ns);
         if crease {
             for q in [a, b] {
                 out.push(Vertex {
@@ -3351,5 +3369,21 @@ mod tests {
         assert_eq!(p.levels[2].triangles.len(), 12);
         assert_eq!(p.keys.iter().collect::<HashSet<_>>().len(), 3);
         assert!(p.diag > 1.7 && p.diag < 1.8);
+    }
+}
+
+#[cfg(test)]
+mod crease_tests {
+    use super::*;
+
+    #[test]
+    fn the_shared_side_of_two_touching_prisms_is_no_crease() {
+        let (side_a, side_b) = (Vec3::new(0.0, -1.0, 0.0), Vec3::new(0.03, -1.0, 0.0).normalize());
+        let (cap_a, cap_b) = (Vec3::X, -Vec3::X);
+        assert!(is_crease(&[side_a, cap_a]), "a box corner stays an edge");
+        assert!(!is_crease(&[side_a, side_b, cap_a, cap_b]), "the joint of two prisms of one arc wall");
+        assert!(is_crease(&[side_a]), "a boundary");
+        assert!(!is_crease(&[cap_a, cap_b]), "two faces back to back, as before");
+        assert!(is_crease(&[side_a, Vec3::Z, cap_a, cap_b]), "a real corner beside the joint");
     }
 }

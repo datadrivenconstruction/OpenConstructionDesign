@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3D میں دکھانے کو کچھ نہیں",
  "v3d.view_name": "3D ویو",
  "cmd.view.orbit_center": "ماڈل کے مرکز کے گرد مدار",
- "cmd.view.orbit_auto": "ماڈل کا خودکار مدار"
+ "cmd.view.orbit_auto": "ماڈل کا خودکار مدار",
+ "v3d.render.title": "رینڈر کی ترتیبات",
+ "v3d.render.sky": "آسمان",
+ "v3d.render.sky.studio": "اسٹوڈیو (آسمان کے بغیر)",
+ "v3d.render.sky.morning": "صبح",
+ "v3d.render.sky.noon": "دوپہر",
+ "v3d.render.sky.evening": "شام",
+ "v3d.render.sky.overcast": "ابر آلود",
+ "v3d.render.bloom": "چمک کے گرد روشنی",
+ "v3d.render.quality": "معیار",
+ "v3d.render.fast": "تیز",
+ "v3d.render.high": "اعلیٰ"
 }

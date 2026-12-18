@@ -3,8 +3,9 @@
 //! What the chat sends: the core tools always, a catalog group after `load_tools` or after a
 //! call of one of its tools by name, in compact wire form (`data/tool_groups.json`). Requests
 //! come in any language, so the model chooses groups; `intent_groups` (subject words in any
-//! script, `data/tool_groups.json`) is an opt-in hint that only adds. MCP and the contracts keep the full catalog
-//! (`catalog::schemas`); only the chat request is trimmed. Any catalog tool may still be called
+//! script), `label_groups` (the interface's own words) and `context_tools` (selection, files)
+//! only add what a request already makes clear, to save the step of loading it. MCP and the
+//! contracts keep the full catalog (`catalog::schemas`); only the chat request is trimmed. Any catalog tool may still be called
 //! by name: groups change what is shown, not what is allowed.
 
 use crate::catalog::{self, ToolSpec};
@@ -35,12 +36,20 @@ pub struct Group {
 
 struct Intent {
     groups: Vec<String>,
+    /// Single tools of on-demand groups.
+    tools: Vec<String>,
     words: Vec<String>,
     /// `words` as [`fold_text`] reads them; empty where folding would make a short Latin word a
     /// prefix of unrelated English ones (`h\u{ed}d` is not `hide`).
     folded: Vec<String>,
     /// Only while the generator tools are off: with them on, generate_project builds these.
     nogen: bool,
+    /// Phrases that use one of the words in another sense, folded (`family house`).
+    not: Vec<String>,
+    /// Interface text keys whose text names the subject, in any interface language.
+    labels: Vec<String>,
+    /// What the person has selected or attached ([`context_tools`]).
+    when: Vec<String>,
 }
 
 struct Data {
@@ -87,6 +96,10 @@ fn data() -> &'static Data {
                 .iter()
                 .map(|i| Intent {
                     groups: strings(&i["groups"]),
+                    tools: strings(&i["tools"]),
+                    not: strings(&i["not"]).iter().map(|w| fold_match(w)).collect(),
+                    labels: strings(&i["labels"]),
+                    when: strings(&i["when"]),
                     words: strings(&i["words"]).iter().map(|w| w.to_lowercase()).collect(),
                     folded: strings(&i["words"])
                         .iter()
@@ -343,22 +356,79 @@ pub fn fold_text(s: &str) -> String {
     out
 }
 
-/// Groups whose subject the request names, matched at the start of a word.
-pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
-    let lit = text.to_lowercase();
-    let t = fold_match(text);
+/// A subject word in the text: at the start of a word, and as a whole word when it is a Latin
+/// one of up to three letters (`cor` is a colour in Portuguese and starts the English `corner`).
+fn names_subject(text: &str, word: &str) -> bool {
+    if word.len() > 3 || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return at_word_start(text, word);
+    }
+    text.split(|c: char| !c.is_alphanumeric()).any(|w| w == word)
+}
+
+/// The groups and single tools the matching intents bring, as [`chat_schemas`] loads them.
+fn brought(hit: impl Fn(&Intent) -> bool) -> BTreeSet<&'static str> {
+    let (bulk, active, gen) = (bulk_groups(), active_groups(), generator_tools());
     let mut out = BTreeSet::new();
-    let active = bulk_groups();
-    let gen = generator_tools();
-    for i in &data().intents {
-        if i.nogen && gen {
-            continue;
-        }
-        if i.words.iter().zip(&i.folded).any(|(w, f)| at_word_start(&lit, w) || (!f.is_empty() && at_word_start(&t, f))) {
-            out.extend(i.groups.iter().map(String::as_str).filter(|g| active.iter().any(|a| a.name == *g)));
-        }
+    for i in data().intents.iter().filter(|i| !(i.nogen && gen)).filter(|i| hit(i)) {
+        out.extend(i.groups.iter().map(String::as_str).filter(|g| bulk.iter().any(|a| a.name == *g)));
+        let on_demand = |t: &&str| tool_on(t) && active.iter().any(|g| g.on_demand && g.tools.iter().any(|x| x == t));
+        out.extend(i.tools.iter().map(String::as_str).filter(on_demand));
     }
     out
+}
+
+/// Groups, and single on-demand tools, whose subject the request names.
+pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
+    let (lit, folded) = (text.to_lowercase(), fold_match(text));
+    brought(|i| {
+        let hit = |lit: &str, t: &str| {
+            i.words.iter().zip(&i.folded).any(|(w, f)| names_subject(lit, w) || (!f.is_empty() && names_subject(t, f)))
+        };
+        if i.not.iter().any(|n| folded.contains(n.as_str())) {
+            let t = i.not.iter().fold(folded.clone(), |t, n| t.replace(n.as_str(), " "));
+            return hit(&t, &t);
+        }
+        hit(&lit, &folded)
+    })
+}
+
+/// The same by the interface's own words: `label` gives the texts of a key in the languages to
+/// look in, so a group finds its subject in every interface language without a list per language.
+pub fn label_groups(text: &str, label: &dyn Fn(&str) -> Vec<String>) -> BTreeSet<&'static str> {
+    let t = fold_match(text);
+    let words: Vec<&str> = t.split(|c: char| !c.is_alphanumeric() && !is_mark(c)).filter(|w| !w.is_empty()).collect();
+    brought(|i| i.labels.iter().flat_map(|k| label(k)).any(|l| names_label(&t, &words, &l)))
+}
+
+/// The label as a phrase, or all its longer words in any order and ending.
+fn names_label(text: &str, words: &[&str], label: &str) -> bool {
+    let l = fold_match(label);
+    let l = l.trim_matches(|c: char| !c.is_alphanumeric() && !is_mark(c));
+    let letters = l.chars().filter(|c| c.is_alphanumeric()).count();
+    if l.chars().any(unspaced) {
+        return letters >= 2 && text.contains(l);
+    }
+    if letters < 4 {
+        return letters >= 2 && words.contains(&l);
+    }
+    if at_word_start(text, l) {
+        return true;
+    }
+    let long: Vec<&str> = l.split(|c: char| !c.is_alphanumeric() && !is_mark(c)).filter(|w| w.chars().count() >= 4).collect();
+    let covered: usize = long.iter().map(|w| w.chars().count()).sum();
+    !long.is_empty() && covered * 4 >= letters * 3 && long.iter().all(|w| words.iter().any(|x| same_stem(x, w)))
+}
+
+/// Two forms of one word: they share at least four letters and 72 % of the longer one.
+fn same_stem(a: &str, b: &str) -> bool {
+    let shared = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count();
+    shared >= 4 && shared * 100 >= 72 * a.chars().count().max(b.chars().count())
+}
+
+/// What the selection and the attached files ask for: `signals` are category words of the
+/// selected elements (`mep`, `mass`) and `file:drawing`.
+pub fn context_tools(signals: &[&str]) -> BTreeSet<&'static str> {
+    brought(|i| i.when.iter().any(|w| signals.contains(&w.as_str())))
 }
 
 /// Said once in the system prompt instead of in every description.
@@ -453,16 +523,18 @@ fn load_tools_schema(mode: Mode, images: bool) -> ToolSchema {
         .iter()
         .map(|g| format!("{} ({})", g.name, g.about))
         .collect();
+    // by name: the model loads the one it needs in a single step
+    let can = |t: &&str| catalog::find(t).is_some_and(|s| catalog::allowed(s, mode, images) && tool_on(s.name));
     let rare: Vec<String> = active_groups()
         .into_iter()
         .filter(|g| g.on_demand)
         .filter(usable)
-        .map(|g| format!("{} ({})", g.name, g.about))
+        .map(|g| format!("{}: {}", g.name, g.tools.iter().map(String::as_str).filter(can).collect::<Vec<_>>().join(", ")))
         .collect();
     let rare = if rare.is_empty() {
         String::new()
     } else {
-        format!(" Rarer tools load one by one under tools; help <group> names them: {}.", rare.join("; "))
+        format!(" Rarer tools, loaded by name under tools: {}.", rare.join("; "))
     };
     ToolSchema {
         name: LOAD_TOOLS.to_string(),
@@ -664,9 +736,27 @@ fn group_answer(t: &str, mode: Mode, images: bool) -> Option<ToolOutcome> {
     Some(ToolOutcome::ok(out.to_string()))
 }
 
-/// The tools of a chat request: the core and the two meta tools first, then each loaded group
-/// in file order. A group loaded mid-chat only appends, so the cached core prefix still holds.
+/// [`chat_schemas_in`] with everything loaded at once: groups in file order, then single tools.
 pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<ToolSchema> {
+    let mut order = Vec::new();
+    load_order(&mut order, loaded);
+    chat_schemas_in(mode, images, &order)
+}
+
+/// Appends what `loaded` holds beyond `order`: groups in file order, then tools in catalog order.
+pub fn load_order(order: &mut Vec<String>, loaded: &BTreeSet<String>) {
+    let names = groups().iter().map(|g| g.name.as_str()).chain(catalog::catalog().iter().map(|s| s.name));
+    for n in names.filter(|n| loaded.contains(*n)) {
+        if !order.iter().any(|o| o == n) {
+            order.push(n.to_string());
+        }
+    }
+}
+
+/// The tools of a chat request: the core and the two meta tools first, then each loaded group
+/// or tool in the order it was loaded. What is loaded mid-chat only appends, so everything sent
+/// before it stays a cached prefix.
+pub fn chat_schemas_in(mode: Mode, images: bool, order: &[String]) -> Vec<ToolSchema> {
     let ok = |s: &&ToolSpec| catalog::allowed(s, mode, images) && tool_on(s.name);
     let mut out: Vec<ToolSchema> = catalog::catalog()
         .iter()
@@ -676,20 +766,26 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
         .collect();
     out.push(load_tools_schema(mode, images));
     out.push(help_for(mode));
-    for g in active_groups().into_iter().filter(|g| loaded.contains(&g.name)) {
-        let of_g = |s: &&ToolSpec| g.tools.iter().any(|t| t == s.name);
-        out.extend(catalog::catalog().iter().filter(ok).filter(of_g).map(wire));
+    let active = active_groups();
+    for n in order {
+        let of_g = active.iter().find(|g| g.name == *n);
+        let wanted = |s: &&ToolSpec| match of_g {
+            Some(g) => g.tools.iter().any(|t| t == s.name),
+            None => s.name == n.as_str() && group_of(s.name).is_some(),
+        };
+        for s in catalog::catalog().iter().filter(ok).filter(wanted) {
+            if !out.iter().any(|t| t.name == s.name) {
+                out.push(wire(s));
+            }
+        }
     }
-    // single tools come last: a loaded one only appends
-    let single = |s: &&ToolSpec| loaded.contains(s.name) && group_of(s.name).is_some_and(|g| !loaded.contains(g));
-    out.extend(catalog::catalog().iter().filter(ok).filter(single).map(wire));
     share_repeats(&mut out);
     out
 }
 
 /// A sub-schema of at least this many characters that an earlier tool of the request already
 /// carries is sent once; `help <tool>` still returns every schema whole.
-const SHARE_MIN: usize = 200;
+const SHARE_MIN: usize = 150;
 
 /// Replaces each large sub-schema that repeats one of an earlier tool (the `target` selector of
 /// twenty tools, the `spec` of generate_project and deliver_project) by a pointer to it. Only
@@ -881,11 +977,15 @@ pub fn meta_call(
         return r;
     }
     match tool {
-        Some(s) => ToolOutcome::ok(
-            json!({"tool": s.name, "group": group_of(s.name).unwrap_or("core"),
-                   "description": s.summary, "input": (s.input)().to_json()})
-            .to_string(),
-        ),
+        Some(s) => {
+            let mut out = json!({"tool": s.name, "group": group_of(s.name).unwrap_or("core"),
+                   "description": s.summary, "input": (s.input)().to_json()});
+            if s.name == "define_family" {
+                out["parts"] = json!(ddc_model::family_parts::index());
+                out["compose"] = json!(FAMILY_COMPOSE_HELP);
+            }
+            ToolOutcome::ok(out.to_string())
+        }
         None => {
             let near: Vec<String> = close_to(topic)
                 .iter()
@@ -902,6 +1002,23 @@ pub fn meta_call(
             ToolOutcome::error(crate::registry::CmdError::from_text(&text).wire_text())
         }
     }
+}
+
+/// How `define_family` composes a family in one call; sent with `help define_family` only.
+pub const FAMILY_COMPOSE_HELP: &str = "One call per family. `parts`: [{use, name, at: [x, y, z], axis: x|y|z|-x|-y|-z, mat, pattern, ...arguments}] from the list above instead of writing each solid; arguments are formulas of your parameters; s runs along axis from at, u v span the section ((x, y) for z, (y, z) for x, (x, z) for y). `sizes`: {params: [names], rows: {type name: [one value per param]}} makes every type at once. `unit`: \"mm\" reads bare numbers. Slips in units, type names, letter case, defaults and connector directions are repaired and named in `repaired`; every other problem comes back at once with its path and a fix.";
+
+/// The `n` dearest tools of a list, dearest first, with what each costs.
+pub fn biggest(tools: &[ToolSchema], n: usize) -> Vec<(&str, u64)> {
+    let mut v: Vec<(&str, u64)> = tools.iter().map(|t| (t.name.as_str(), tokens_est(std::slice::from_ref(t)))).collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    v.truncate(n);
+    v
+}
+
+/// The label keys the intents read, so that the host can be tested to have them.
+pub fn label_keys() -> Vec<(&'static str, Vec<&'static str>)> {
+    let brings = |i: &'static Intent| i.groups.iter().chain(&i.tools).map(String::as_str).collect::<Vec<_>>();
+    data().intents.iter().flat_map(|i| i.labels.iter().map(move |k| (k.as_str(), brings(i)))).collect()
 }
 
 /// Estimated tokens of a tool list, four characters a token as the harness counts them.

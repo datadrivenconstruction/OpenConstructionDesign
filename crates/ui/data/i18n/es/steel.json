@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Placa de base de pilar",
+ "steel.type.foot_plate": "Placa de pie de pilar",
  "steel.type.pinned": "Unión de viga articulada",
  "steel.type.rigid_end_plate": "Placa de extremo rígida",
  "steel.type.beam_splice": "Empalme de viga",

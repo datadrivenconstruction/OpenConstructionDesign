@@ -76,7 +76,7 @@
  "fam.name.pressure_vessel": "压力容器",
  "fam.name.heat_exchanger": "换热器",
  "fam.name.centrifugal_pump": "离心泵",
- "fam.name.gate_valve": "闸阀",
+ "fam.name.linear_valve": "直线阀",
  "fam.name.power_distribution_unit": "配电单元",
  "fam.name.aisle_containment_door": "冷热通道封闭门",
  "fam.name.antenna_mount": "天线支架",

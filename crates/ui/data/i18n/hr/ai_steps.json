@@ -43,5 +43,7 @@
  "ai.step.other": "Ostale promjene",
  "ai.step.jump": "Koraci",
  "ai.step.jump.tip": "Idi na početak koraka",
- "ai.step.why.unknown_tool": "Umjetna inteligencija je pozvala alat koji ne postoji"
+ "ai.step.why.unknown_tool": "Umjetna inteligencija je pozvala alat koji ne postoji",
+ "ai.step.why.check_too_big": "Provjera slika preskočena: model ima {n} MB, ograničenje je {max} MB",
+ "ai.step.why.check_no_view": "Provjera slika preskočena: zgradu nije bilo moguće nacrtati"
 }

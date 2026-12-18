@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Modelul ales nu poate vedea imagini. Alegeți alt model în setări.",
  "ai.att.plan_web": "Citirea unei imagini ca plan nu este disponibilă în browser",
  "ai.att.plan_cut": "Răspunsul a fost tăiat",
- "ai.att.plan_bad": "Imaginea nu a putut fi deschisă"
+ "ai.att.plan_bad": "Imaginea nu a putut fi deschisă",
+ "ai.att.fixed": "Corectat: {what}",
+ "ai.att.fix_thickness": "{n} grosimi de perete uniformizate la cea comună",
+ "ai.att.fix_empty": "{n} pereți goi omiși",
+ "ai.att.fix_joined": "{n} bucăți de perete unite sau dubluri omise",
+ "ai.att.fix_corners": "{n} capete de perete mutate în colțurile lor",
+ "ai.att.fix_dims": "{n} pereți mutați la cotele {axis} tipărite",
+ "ai.att.fix_openings": "{n} goluri mutate pe pereții lor",
+ "ai.att.fix_scale": "Scara foii 1:{scale} citită din cote: {n} numere coincid"
 }

@@ -2699,6 +2699,13 @@ impl Editor {
                 continue;
             }
             for (l, bodies) in layers.iter().enumerate() {
+                // an arc layer is a row of prisms: one mesh, so their joints draw no edge lines
+                if arc_cut.is_some() && cutters.is_empty() && bodies.iter().all(Result::is_ok) {
+                    let parts: Vec<ddc_geom::mesh::Mesh> = bodies.iter().flatten().map(|b| shaped(&b.mesh, l)).collect();
+                    let one = ddc_geom::mesh_ops::merge(&parts.iter().collect::<Vec<_>>());
+                    meshes.push(mesh(i as u32, wtag(l), &one));
+                    continue;
+                }
                 for (k, b) in bodies.iter().enumerate() {
                     match b {
                         Ok(b) => {

@@ -215,6 +215,12 @@ pub enum NewElem {
         scale: f64,
         /// Least clear trunk under the crown (the `MinClear` value of a tree family), m.
         min_clear: f64,
+        /// Instance parameter values of the family (SI numbers or text), checked when asked for.
+        values: Vec<(String, ddc_geom::component::Value)>,
+        /// Family and type names of `ctype` when it is a row the model already has (the draft
+        /// of a family made in this plan too): the type is found again by them at compile, so
+        /// ticking items off cannot hand the instance another family's type.
+        named: Option<(String, String)>,
     },
     Ceiling {
         level: i64,
@@ -264,6 +270,8 @@ pub enum NewElem {
         mullion: (f64, f64),
         /// Height of the opaque band above the base, 0 for none: the first row is solid.
         spandrel: f64,
+        /// Arc of the base line as a wall's: 0 straight.
+        bulge: f64,
     },
     /// A stair of a generator: any shape, the storey made exact by `top_offset`.
     GenStair {
@@ -523,6 +531,35 @@ pub enum PlanOp {
 }
 
 impl PlanOp {
+    /// Lower-case names of the families whose types this op places or extends.
+    pub fn families_needed(&self) -> Vec<String> {
+        match self {
+            PlanOp::Create { items, .. } => items
+                .iter()
+                .filter_map(|e| match e {
+                    NewElem::Comp { named: Some((f, _)), .. } => Some(f.to_lowercase()),
+                    _ => None,
+                })
+                .collect(),
+            PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _) if t.cat == "comp" && t.def.is_none() => {
+                t.family.iter().map(|f| f.trim().to_lowercase()).collect()
+            }
+            _ => vec![],
+        }
+    }
+
+    /// Lower-case name of the family this op brings into the model.
+    pub fn family_made(&self) -> Option<String> {
+        let name = match self {
+            PlanOp::DefineFamily { def } => def["name"].as_str()?.to_string(),
+            PlanOp::PlaceFamily(p) => p.name.clone(),
+            PlanOp::LoadFamily { def } => ddc_geom::component::Family::parse(def).ok()?.name,
+            PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _) if t.def.is_some() => t.family.clone()?,
+            _ => return None,
+        };
+        Some(name.trim().to_lowercase())
+    }
+
     /// Slots this op reads: where `depends_on` comes from.
     pub fn slots_used(&self) -> Vec<u32> {
         let of_target = |t: &Targets| -> Vec<u32> {
@@ -827,6 +864,25 @@ impl PlanState {
         s0
     }
 
+    /// A `cat:nK` in a text value whose slot K made an element of another kind, with the reason.
+    pub fn wrong_slot(&self, text: &str) -> Option<String> {
+        for w in text.split([',', ' ']) {
+            let Some((cat, n)) = w.trim().split_once(":n") else { continue };
+            let Ok(n) = n.parse::<u32>() else { continue };
+            let Some(want) = ref_cat(cat).map(table_of) else { continue };
+            let (Some(&id), Some(owner)) = (self.slots.get(&n), self.slot_owner.get(&n)) else {
+                return Some(format!("no new element n{n} in this plan"));
+            };
+            let made: Vec<ElKey> =
+                self.steps.iter().filter(|s| s.0 == *owner).flat_map(|s| s.1.iter()).flat_map(super::exec::created_keys).collect();
+            let has = |t: &str| made.iter().any(|k| k.1 == id && k.0 == t);
+            if !made.is_empty() && !has(want) {
+                return Some(format!("{cat}:n{n} is not a {cat}: that slot made another kind of element"));
+            }
+        }
+        None
+    }
+
     /// Dependencies from slots plus parameters this item writes by name.
     pub fn depends_of(&self, op: &PlanOp) -> Vec<u32> {
         let mut d: Vec<u32> = op
@@ -834,6 +890,11 @@ impl PlanState {
             .iter()
             .filter_map(|s| self.slot_owner.get(s).copied())
             .collect();
+        // a placement of a family type, or a type of a family, waits for the item that makes the family
+        let needed = op.families_needed();
+        if !needed.is_empty() {
+            d.extend(self.items.iter().filter(|it| it.op.family_made().is_some_and(|f| needed.contains(&f))).map(|it| it.id));
+        }
         if let PlanOp::Assign { set, .. } = op {
             for it in &self.items {
                 if let PlanOp::NewParam(p) = &it.op {
@@ -1464,6 +1525,30 @@ fn type_of_table(table: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
+/// `cat:nK` in a text value with K a slot of this plan becomes `cat:ID`, the row it made.
+fn with_slot_ids(text: &str, slots: &HashMap<u32, i64>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find(":n") {
+        let (head, tail) = rest.split_at(i);
+        let digits: String = tail[2..].chars().take_while(char::is_ascii_digit).collect();
+        let named = head.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+        out.push_str(head);
+        match digits.parse::<u32>().ok().filter(|_| named).and_then(|n| slots.get(&n)) {
+            Some(id) => {
+                out.push_str(&format!(":{id}"));
+                rest = &tail[2 + digits.len()..];
+            }
+            None => {
+                out.push_str(":n");
+                rest = &tail[2..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn compile_assign(
     cx: &mut CompileCx<'_>,
     target: &Targets,
@@ -1473,6 +1558,12 @@ fn compile_assign(
     let keys = resolve_change(cx, target)?;
     let mut defs = cx.ed.model.params()?;
     let mut set = set.to_vec();
+    // a roof's walls or join may name elements of this plan: wall:n4 is the row slot 4 became
+    for a in set.iter_mut().filter(|a| matches!(a.key.as_str(), "walls" | "join")) {
+        if let query::Val::Lit(text) = &mut a.val {
+            *text = with_slot_ids(text, cx.slots);
+        }
+    }
     let mut edits: Vec<Edit> = din277_assign(&mut set, &mut defs)?.into_iter().collect();
     let (ps, fields): (Vec<&query::Assign>, Vec<&query::Assign>) = set
         .iter()
@@ -2374,6 +2465,8 @@ pub(super) fn resolve_group(
                 host,
                 scale,
                 min_clear,
+                values,
+                named,
             } => {
                 let got = type_table(&ctype.cat)?;
                 if got != "comp_type" {
@@ -2396,7 +2489,10 @@ pub(super) fn resolve_group(
                         }
                     }
                 };
-                let cid = id_of(cx.slots, ctype)?;
+                let cid = match named {
+                    Some((fam, ty)) => comp_type_by_names(cx, fam, ty)?,
+                    None => id_of(cx.slots, ctype)?,
+                };
                 let (host, at, rotation) =
                     if matches!(host, CompHost::None) { auto_host(cx, *level, cid, *at, *rotation) } else { (host, *at, *rotation) };
                 let mut spec = CompSpec::at(*level, cid, at.0, at.1);
@@ -2409,6 +2505,7 @@ pub(super) fn resolve_group(
                 if *min_clear > 0.0 {
                     spec.values.push(("MinClear".into(), ddc_geom::component::Value::Num(*min_clear)));
                 }
+                spec.values.extend(values.iter().cloned());
                 comps.push(spec);
             }
             NewElem::Opening {
@@ -2536,6 +2633,7 @@ pub(super) fn resolve_group(
                 let mut s = cx.ed.model.country_stair(*level, *top_level, *origin, *angle);
                 s.top_offset = *top_offset;
                 s.shape = *shape;
+                s.post = shape.takes_post();
                 s.width = *width;
                 s.max_riser = *max_riser;
                 s.landing = *landing;
@@ -2649,6 +2747,7 @@ pub(super) fn resolve_group(
                 spacing,
                 mullion,
                 spandrel,
+                bulge,
             } => {
                 let sec = MullionSection::Rect {
                     w: mullion.0,
@@ -2665,7 +2764,7 @@ pub(super) fn resolve_group(
                     name: name.clone(),
                     a: *a,
                     b: *b,
-                    bulge: 0.0,
+                    bulge: *bulge,
                     base_offset: *base_offset,
                     height: *height,
                     u: GridLines::Spacing(spacing.0),
@@ -2900,6 +2999,21 @@ fn compile_type(
         cx.declared.insert((table.to_string(), *id));
     }
     Ok(())
+}
+
+/// The family type of these names in the model as it is now.
+fn comp_type_by_names(cx: &CompileCx<'_>, family: &str, ty: &str) -> Result<i64, PlanError> {
+    let m = &cx.ed.model;
+    let fam = m
+        .families()?
+        .into_iter()
+        .find(|f| f.1.eq_ignore_ascii_case(family))
+        .ok_or_else(|| PlanError(format!("no family {}: the item that makes it is not in the plan", super::fmt::text(family))))?;
+    m.comp_types(fam.0)?
+        .into_iter()
+        .find(|t| t.1.eq_ignore_ascii_case(ty))
+        .map(|t| t.0)
+        .ok_or_else(|| PlanError(format!("family {} has no type {}", super::fmt::text(family), super::fmt::text(ty))))
 }
 
 fn compile_fix(
@@ -3823,5 +3937,21 @@ mod tests {
         replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
         assert!(st.items.iter().all(|i| i.conflict.is_none()));
         assert!(!st.compiled(0).steps.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod slot_id_tests {
+    use super::with_slot_ids;
+    use std::collections::HashMap;
+
+    #[test]
+    fn plan_slots_in_a_value_become_the_rows_they_made() {
+        let slots: HashMap<u32, i64> = [(5, 41), (7, 43)].into_iter().collect();
+        assert_eq!(with_slot_ids("wall:n5, wall:n7", &slots), "wall:41, wall:43");
+        assert_eq!(with_slot_ids("wall:12, wall:n9", &slots), "wall:12, wall:n9", "no such slot: as written");
+        assert_eq!(with_slot_ids("roof:n5", &slots), "roof:41");
+        assert_eq!(with_slot_ids("none", &slots), "none");
+        assert_eq!(with_slot_ids(":n5", &slots), ":n5", "no category before it");
     }
 }

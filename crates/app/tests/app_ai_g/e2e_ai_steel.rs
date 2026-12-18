@@ -113,7 +113,7 @@ fn named_members_give_one_connection_and_bad_ones_are_refused() {
             tool("connect_members", json!({"title": "Wrong", "type": "weld_all"})),
             tool(
                 "connect_members",
-                json!({"title": "Wrong", "type": "base_plate", "params": {"bolt": "huge"}}),
+                json!({"title": "Wrong", "type": "foot_plate", "params": {"bolt": "huge"}}),
             ),
         ],
     );
@@ -128,20 +128,20 @@ fn named_members_give_one_connection_and_bad_ones_are_refused() {
 }
 
 #[test]
-fn base_plates_named_for_several_columns_give_one_each() {
-    // UQ conn_base_plates: base_plate with all six columns in one call was refused
+fn foot_plates_named_for_several_columns_give_one_each() {
+    // UQ conn_foot_plates: foot_plate with all six columns in one call was refused
     let (mut ed, _, cols, _) = gazebo();
     let members: Vec<String> = cols.iter().map(|c| format!("column:{c}")).collect();
     let (mut s, p) = run(
         &mut ed,
-        vec![tool("connect_members", json!({"title": "Bases", "type": "base_plate", "members": members, "params": {"anchors": 4}}))],
+        vec![tool("connect_members", json!({"title": "Bases", "type": "foot_plate", "members": members, "params": {"anchors": 4}}))],
     );
     let r = tool_results(&p);
     assert!(r.iter().all(|x| !x.1), "{r:?}");
     apply_and_check(&mut s, &mut ed);
     let conns = ed.model.steel_conns().unwrap();
     assert_eq!(conns.len(), cols.len());
-    assert!(conns.iter().all(|c| c.1.kind.key() == "base_plate" && c.1.members.len() == 1));
+    assert!(conns.iter().all(|c| c.1.kind.key() == "foot_plate" && c.1.members.len() == 1));
 }
 
 /// A glulam beam on a timber post and a precast beam seated on a concrete column.

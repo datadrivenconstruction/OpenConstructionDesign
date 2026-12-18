@@ -874,10 +874,20 @@ impl Model {
     /// Copy of this model (also one held in memory) as a file `dst`, made with the backup API
     /// from the open connection; `dst` appears only when the copy is complete.
     pub fn backup_to(&self, dst: &Path) -> Result<(), Error> {
+        self.backup_to_while(dst, &mut || true)
+    }
+
+    /// `backup_to` that stops between chunks of pages once `go_on` is false; `dst` does not
+    /// appear then.
+    pub fn backup_to_while(&self, dst: &Path, go_on: &mut dyn FnMut() -> bool) -> Result<(), Error> {
         let tmp = sidecar(dst, ".part");
         let _ = fs::remove_file(&tmp);
-        match backup_pages(self.sql(), &tmp, &mut |_: u64, _: u64| true) {
-            Ok(_) => install(&tmp, dst),
+        match backup_pages(self.sql(), &tmp, &mut |_: u64, _: u64| go_on()) {
+            Ok(true) => install(&tmp, dst),
+            Ok(false) => {
+                let _ = fs::remove_file(&tmp);
+                Err(Error::Invalid("model copy cancelled".into()))
+            }
             Err(e) => {
                 let _ = fs::remove_file(&tmp);
                 Err(e)

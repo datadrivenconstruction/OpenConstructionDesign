@@ -7,6 +7,7 @@
 
 use super::fam_find::Known;
 use ddc_geom::component::Hosting;
+use ddc_model::true_north::{plan_dir, side_dir};
 use ddc_model::Model;
 use serde_json::{json, Value as J};
 use std::f64::consts::PI;
@@ -233,6 +234,8 @@ pub struct Plan<'a> {
     pub doors: Vec<P>,
     taken: Vec<Rect>,
     pub puts: Vec<Put>,
+    /// The site's true north, degrees counter-clockwise from plan +y: what `wall` means by north.
+    pub north_deg: f64,
 }
 
 /// Free space kept in front of a door, m.
@@ -242,7 +245,7 @@ const ROW_GAP: f64 = 0.01;
 
 impl<'a> Plan<'a> {
     pub fn new(area: &'a Area, doors: Vec<P>) -> Self {
-        Plan { area, doors, taken: vec![], puts: vec![] }
+        Plan { area, doors, taken: vec![], puts: vec![], north_deg: 0.0 }
     }
 
     fn fits(&self, r: &Rect) -> bool {
@@ -283,13 +286,8 @@ impl<'a> Plan<'a> {
     pub fn wall(&self, side: Option<&str>) -> Result<(P, P, P, f64), String> {
         let all = self.walls();
         let Some(side) = side else { return all.first().copied().ok_or_else(|| "the room has no wall to stand along".to_string()) };
-        let out = match side.trim().to_lowercase().as_str() {
-            "north" | "n" => (0.0, 1.0),
-            "south" | "s" => (0.0, -1.0),
-            "east" | "e" => (1.0, 0.0),
-            "west" | "w" => (-1.0, 0.0),
-            _ => return Err(format!("wall {side}: use north, south, east, west or wall:ID")),
-        };
+        let Some(side_v) = side_dir(side) else { return Err(format!("wall {side}: use north, south, east, west or wall:ID")) };
+        let out = plan_dir(self.north_deg, side_v);
         // the wall lies on that side: its inward normal points away from it
         let score = |e: &(P, P, P, f64)| -(e.2 .0 * out.0 + e.2 .1 * out.1);
         all.iter()
@@ -323,7 +321,7 @@ impl<'a> Plan<'a> {
         let mut start = 0.02;
         while start + total <= l - 0.02 + 1e-9 {
             let mut s = start;
-            let mut trial = Plan { area: self.area, doors: self.doors.clone(), taken: self.taken.clone(), puts: vec![] };
+            let mut trial = Plan { area: self.area, doors: self.doors.clone(), taken: self.taken.clone(), puts: vec![], north_deg: self.north_deg };
             let ok = items.iter().all(|it| {
                 let c = at(s + it.w / 2.0, it);
                 s += it.w + gap;
@@ -750,6 +748,7 @@ pub fn furnish(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>,
     let mut notes = vec![];
     for a in &rooms {
         let mut plan = Plan::new(a, door_pts.iter().copied().filter(|d| a.clearance(*d) < 0.6 || a.contains(*d)).collect());
+        plan.north_deg = m.true_north_deg();
         let mut note = RoomNote { room: a.label.clone(), ..Default::default() };
         let along = |plan: &Plan| -> Result<(P, P, P, f64), String> {
             match (wall_ref, wall_word) {
@@ -892,6 +891,22 @@ mod tests {
             assert!(q.rot_deg.abs() < 1e-6 || (q.rot_deg.abs() - 360.0).abs() < 1e-6, "{q:?}");
         }
         assert!(p.wall(Some("up")).is_err());
+    }
+
+    /// 8 x 6 room, true north turned 90 degrees counter-clockwise from plan +y: it points to plan -x,
+    /// so the plan's west wall is the north one and the plan's north wall is the east one.
+    #[test]
+    fn the_named_wall_is_found_by_true_north() {
+        let a = rect_area(8.0, 6.0);
+        let mut p = Plan::new(&a, vec![]);
+        p.north_deg = 90.0;
+        let at = |p: &Plan, side| {
+            let w = p.wall(Some(side)).unwrap();
+            ((w.0 .0 + w.1 .0) / 2.0, (w.0 .1 + w.1 .1) / 2.0)
+        };
+        let (n, e) = (at(&p, "north"), at(&p, "east"));
+        assert!(n.0 < 0.1 && (n.1 - 3.0).abs() < 1e-6, "{n:?}");
+        assert!((e.0 - 4.0).abs() < 1e-6 && e.1 > 5.9, "{e:?}");
     }
 
     #[test]

@@ -10,7 +10,7 @@
   ["sofa", "couch", "диван"],
   ["desk", "schreibtisch"],
   ["pump", "насос", "pumpe", "ポンプ", "مضخة"],
-  ["valve", "задвижка", "клапан", "вентиль", "ventil", "schieber"],
+  ["valve", "клапан", "вентиль", "ventil", "schieber"],
   ["chair", "стул", "stuhl"],
   ["table", "стол", "tisch"],
   ["refrigerator", "fridge", "холодильник", "kühlschrank"],

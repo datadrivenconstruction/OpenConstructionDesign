@@ -194,6 +194,7 @@ impl Model {
                 thickness: d.thickness,
                 stringer: d.stringer,
                 material: "Steel".into(),
+                post: false,
             })?;
             out.stairs.push(id);
             let mut r = RailingSpec::new(level, RailingHost::Stair { stair: id, side: 0 });

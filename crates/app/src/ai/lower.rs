@@ -647,6 +647,8 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             host,
             scale,
             min_clear,
+            values,
+            named,
         } => {
             let t = lower_ref(ctype)?;
             NewEl::Component {
@@ -660,6 +662,14 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                     .into_iter()
                     .filter(|f| f.1 != f.2)
                     .map(|f| Field::new(f.0, Value::plain(json!(f.1))))
+                    .chain(named.iter().flat_map(|(f, t)| [Field::new("family_name", Value::text(f)), Field::new("type_name", Value::text(t))]))
+                    .chain(values.iter().map(|(k, v)| {
+                        let v = match v {
+                            ddc_geom::component::Value::Num(x) => json!(x),
+                            ddc_geom::component::Value::Text(t) => json!(t),
+                        };
+                        Field::new(k, Value::plain(v))
+                    }))
                     .collect(),
             }
         }
@@ -821,12 +831,13 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             spacing,
             mullion,
             spandrel,
+            bulge,
         } => NewEl::Generic {
             cat: Cat::CurtainWall,
             level: Some(level(*l)),
             at: vec![at2(*a), at2(*b)],
             ty: None,
-            fields: vec![
+            fields: [
                 text("name", name),
                 len("base_offset", *base_offset),
                 len("height", *height),
@@ -835,7 +846,10 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                 len("mullion_w", mullion.0),
                 len("mullion_d", mullion.1),
                 len("spandrel", *spandrel),
-            ],
+            ]
+            .into_iter()
+            .chain((*bulge != 0.0).then(|| plain("bulge", serde_json::json!(*bulge))))
+            .collect(),
         },
         NewElem::Shaft {
             level: l,
@@ -1622,6 +1636,21 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             host: host.as_ref().map(|h| lift_ref(h, slots)).transpose()?,
             scale: fields.iter().find(|f| f.name == "scale").and_then(|f| f.value.si()).unwrap_or(1.0),
             min_clear: fields.iter().find(|f| f.name == "min_clear").and_then(|f| f.value.si()).unwrap_or(0.0),
+            named: fields
+                .iter()
+                .find(|f| f.name == "family_name")
+                .and_then(|f| f.value.v.as_str())
+                .zip(fields.iter().find(|f| f.name == "type_name").and_then(|f| f.value.v.as_str()))
+                .map(|(f, t)| (f.to_string(), t.to_string())),
+            values: fields
+                .iter()
+                .filter(|f| !["scale", "min_clear", "family_name", "type_name"].contains(&f.name.as_str()))
+                .filter_map(|f| match (f.value.si(), f.value.v.as_str()) {
+                    (Some(x), _) => Some((f.name.clone(), ddc_geom::component::Value::Num(x))),
+                    (None, Some(t)) => Some((f.name.clone(), ddc_geom::component::Value::Text(t.to_string()))),
+                    _ => None,
+                })
+                .collect(),
         },
         NewEl::MepRun {
             level,
@@ -1831,6 +1860,7 @@ fn lift_generic(
             spacing: (f.num("spacing_u")?, f.num("spacing_v")?),
             mullion: (f.num("mullion_w")?, f.num("mullion_d")?),
             spandrel: f.num("spandrel").unwrap_or(0.0),
+            bulge: f.num_or("bulge", 0.0)?,
         },
         Cat::Shaft => NewElem::Shaft {
             level,

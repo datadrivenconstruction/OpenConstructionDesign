@@ -481,7 +481,7 @@
 }
 ]
 ],
-"conn_base_plates": [
+"conn_foot_plates": [
 [
 "create_elements",
 {
@@ -632,8 +632,8 @@
 "params": {
 "anchors": 4
 },
-"title": "Base plates with 4 anchor bolts",
-"type": "base_plate"
+"title": "Foot plates with 4 anchor bolts",
+"type": "foot_plate"
 }
 ]
 ],

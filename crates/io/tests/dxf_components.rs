@@ -186,3 +186,85 @@ fn instance_values_that_change_the_symbol_get_their_own_block() {
     let big = inserts(&doc).into_iter().find(|i| attr(i, "SIZE") == "0.6").unwrap();
     assert_eq!(big.block, "Stool - Std v2");
 }
+
+const SLEEVE: &str = r#"{"name": "Wall sleeve", "category": "generic", "host": "wall",
+    "params": [{"name": "HostThickness", "type": "length", "scope": "instance", "unit": "mm", "default": 100}],
+    "forms": [{"name": "Tube", "extrude": {"rect": ["-60mm", "1140mm", "60mm", "1260mm"]}, "dir": "y", "z": ["0", "HostThickness"]}],
+    "types": [{"name": "D120", "values": {}}]}"#;
+
+/// The sleeve through a 200 mm and a 365 mm wall: its length follows each wall.
+fn two_sleeves() -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let (fam, _) = m.define_family_json(SLEEVE).unwrap().unwrap();
+    let ctype = m.comp_types(fam).unwrap()[0].0;
+    for (k, t) in [0.2, 0.365].into_iter().enumerate() {
+        let wt = m.add_wall_type(&format!("W{k}"), &[ddc_model::LayerSpec { material: "Brick".into(), thickness: t }]).unwrap();
+        let y = k as f64 * 4.0;
+        let spec = ddc_model::WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&spec).unwrap();
+        let mut s = CompSpec::at(level, ctype, 2.0, 0.0);
+        s.host = ddc_model::CompHost::Wall(w);
+        m.add_component(&s).unwrap();
+    }
+    m
+}
+
+#[test]
+fn a_host_thickness_part_is_as_long_as_its_wall_in_dxf() {
+    let mut doc = DxfDocument::default();
+    let rep = append_components(&mut doc, &two_sleeves()).unwrap();
+    assert_eq!((rep.blocks, rep.inserts), (2, 2));
+    let mut spans: Vec<f64> = doc
+        .blocks
+        .iter()
+        .map(|b| {
+            let ys: Vec<f64> = b
+                .entities
+                .iter()
+                .flat_map(|e| match e {
+                    Entity::Line(l) => vec![l.start[1], l.end[1]],
+                    _ => vec![],
+                })
+                .collect();
+            ys.iter().cloned().fold(f64::MIN, f64::max) - ys.iter().cloned().fold(f64::MAX, f64::min)
+        })
+        .collect();
+    spans.sort_by(f64::total_cmp);
+    assert!((spans[0] - 0.2).abs() < 1e-9 && (spans[1] - 0.365).abs() < 1e-9, "{spans:?}");
+}
+
+#[test]
+fn a_host_thickness_part_is_as_long_as_its_wall_in_ifc_and_parquet() {
+    let mut m = two_sleeves();
+    let rows = ddc_io::elements_parquet::collect(&mut m, &Default::default()).unwrap().rows;
+    let mut long: Vec<f64> = rows
+        .iter()
+        .filter(|r| r.type_key.starts_with("component/"))
+        .map(|r| (0..3).map(|k| (r.bbox[k + 3] - r.bbox[k]).abs()).fold(0.0, f64::max))
+        .collect();
+    long.sort_by(f64::total_cmp);
+    assert_eq!(long.len(), 2);
+    assert!((long[0] - 0.2).abs() < 1e-5 && (long[1] - 0.365).abs() < 1e-5, "parquet {long:?}");
+
+    // y extents of the sleeve bodies (120 mm wide in x): one body per wall thickness
+    let ifc = ddc_io::ifc::export_ifc(&m).unwrap();
+    let mut ifc_long: Vec<f64> = ifc
+        .lines()
+        .filter_map(|l| l.split_once("IFCCARTESIANPOINTLIST3D(").map(|x| x.1))
+        .filter_map(|l| {
+            let n: Vec<f64> = l
+                .split(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'E' | 'e')))
+                .filter_map(|x| x.parse().ok())
+                .collect();
+            let span = |k: usize| {
+                let v = || n.iter().skip(k).step_by(3);
+                v().cloned().fold(f64::MIN, f64::max) - v().cloned().fold(f64::MAX, f64::min)
+            };
+            ((span(0) - 0.12).abs() < 1e-6).then(|| span(1))
+        })
+        .collect();
+    ifc_long.sort_by(f64::total_cmp);
+    assert_eq!(ifc_long.len(), 2, "one body per wall: {ifc_long:?}");
+    assert!((ifc_long[0] - 0.2).abs() < 1e-6 && (ifc_long[1] - 0.365).abs() < 1e-6, "ifc {ifc_long:?}");
+}

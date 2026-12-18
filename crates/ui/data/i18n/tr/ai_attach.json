@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Seçilen model resimleri göremiyor. Ayarlardan başka bir model seçin.",
  "ai.att.plan_web": "Tarayıcıda bir resim plan olarak okunamaz",
  "ai.att.plan_cut": "Yanıt yarıda kesildi",
- "ai.att.plan_bad": "Resim açılamadı"
+ "ai.att.plan_bad": "Resim açılamadı",
+ "ai.att.fixed": "Düzeltildi: {what}",
+ "ai.att.fix_thickness": "{n} duvar kalınlığı ortak kalınlığa eşitlendi",
+ "ai.att.fix_empty": "{n} boş duvar dışarıda bırakıldı",
+ "ai.att.fix_joined": "{n} duvar parçası birleştirildi veya kopyalar dışarıda bırakıldı",
+ "ai.att.fix_corners": "{n} duvar ucu köşelerine taşındı",
+ "ai.att.fix_dims": "{n} duvar basılı {axis} ölçülerine taşındı",
+ "ai.att.fix_openings": "{n} açıklık duvarlarına taşındı",
+ "ai.att.fix_scale": "Sayfa ölçeği 1:{scale} ölçülerden okundu: {n} sayı uyuşuyor"
 }

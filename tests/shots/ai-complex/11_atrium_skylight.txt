@@ -1,0 +1,16 @@
+# A three-storey atrium with balustrades round it and a skylight over it: built by scripted assistant calls (tests/ai_complex/11_atrium_skylight.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/11_atrium_skylight.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam 2.5,1.5,9.2 10,7,4.5
+frames 30
+shot 11_atrium_skylight.png
+cam -4,-14,20 10,7,8
+frames 30
+shot 11_atrium_skylight_outside.png

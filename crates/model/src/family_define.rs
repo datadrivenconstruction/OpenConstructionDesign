@@ -24,12 +24,26 @@
 //! `"turn": ["Angle", "0", "0"]` (in plan about (x, y)) and `"material": "Brass"` (a name).
 //! MEP families add `"connectors": [{"name": "In", "kind": "pipe", "side": "inlet",
 //! "at": [x, y, z], "dir": [dx, dy, dz], "size": "DN"}]` and `"ifc": "IfcPipeFitting JUNCTION"`.
+//! `"lookup": [{"key": "DN", "params": ["D", "K"], "rows": {"50": [165, 125], "80": [200, 160]}}]`
+//! makes D and K formulas of DN: the row of the first size >= DN, the last row above the table.
+//! More shapes: `{"loft": [profile, ...], "z": [h, ...]}`; profiles `ring` [cx, cy, r_out,
+//! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"bend": r` rounds the
+//! corners of a sweep path; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
+//! about a pipe axis. `"symbols": [{"name": "Swing", "arc": [cx, cy, r, a0, a1],
+//! "visible": "Leaves == 2"}]` draws plan lines.
+//! Nesting: `"families": [<family JSON>]` are nested definitions (same grammar, recursive);
+//! `"nests": [{"name": "LegA", "family": "Leg", "type": "Round", "at": [x, y, z], "rot": a,
+//! "set": {"H": "Height - Top"}}]` places one, or `"of": "LegKind"` takes the type a parameter
+//! `{"name": "LegKind", "type": "familytype", "default": "Leg:Round"}` holds; a text set value
+//! is quoted inside the string (`"\"Oak\""`).
 
 use ddc_geom::component::define::{
-    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, Lit, ParamDef, ProfileDef, RefAt,
-    RefDef, Rejection, SweepRow, TypeDef,
+    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, Lit, NestDef, NestOf, ParamDef,
+    ProfileDef, RefAt, RefDef, Rejection, SweepRow, SymDef, TypeDef,
 };
 use ddc_geom::component::{Axis, Category, Family, Hosting, Kind};
+
+use crate::family_compose::{factor, qty};
 use rusqlite::OptionalExtension;
 use serde_json::{Map, Value as J};
 
@@ -147,7 +161,18 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
     if let Some(p) = o.get("poly") {
         return Ok(ProfileDef::Poly(points::<2>(Some(p), &format!("{path}/poly"))?));
     }
-    Err(rej(path, "profile must be rect, circle or poly"))
+    for (name, n) in define::CURVES {
+        if let Some(c) = o.get(name) {
+            let p = format!("{path}/{name}");
+            let a = arr(Some(c), &p)?;
+            if a.len() != n {
+                return Err(rej(&p, format!("{name} takes {n} values")));
+            }
+            let v = a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{p}/{k}"))).collect::<Result<_, _>>()?;
+            return Ok(ProfileDef::Curve(name.to_string(), v));
+        }
+    }
+    Err(rej(path, "profile must be rect, circle, poly, ring, frame, rrect, ellipse, superellipse or egg"))
 }
 
 fn param(v: &J, path: &str) -> Result<ParamDef, Rejection> {
@@ -291,9 +316,42 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             top: profile(&a[1], &p("blend/1"))?,
             from,
             to,
+            dir: axis(o.get("dir"), &p("dir"), Some(Axis::Z))?,
         }
+    } else if let Some(pr) = o.get("loft") {
+        let a = arr(Some(pr), &p("loft"))?;
+        let sections = a
+            .iter()
+            .enumerate()
+            .map(|(k, x)| profile(x, &format!("{}/{k}", p("loft"))))
+            .collect::<Result<Vec<_>, _>>()?;
+        let at = arr(o.get("z"), &p("z"))?
+            .iter()
+            .enumerate()
+            .map(|(k, x)| expr(Some(x), &format!("{}/{k}", p("z"))))
+            .collect::<Result<Vec<_>, _>>()?;
+        FormShape::Loft { sections, at, dir: axis(o.get("dir"), &p("dir"), Some(Axis::Z))? }
     } else {
-        return Err(rej(path, "form must be extrude, revolve, sweep or blend"));
+        return Err(rej(path, "form must be extrude, revolve, sweep, blend or loft"));
+    };
+    let turn_axis = match o.get("turn") {
+        Some(J::Array(a)) if a.len() == 4 => match a.get(3).and_then(|v| v.as_str()) {
+            Some("x") => Axis::X,
+            Some("y") => Axis::Y,
+            Some("z") => Axis::Z,
+            _ => return Err(rej(&p("turn/3"), "the 4th value of turn is its axis: x, y or z")),
+        },
+        _ => Axis::Z,
+    };
+    // round: [r] or [first, last]; bend: the corner radius of a sweep path
+    let round = match (o.get("round"), o.get("bend")) {
+        (Some(_), Some(_)) => return Err(rej(&p("bend"), "give round (extrude, loft) or bend (sweep), not both")),
+        (Some(J::Array(a)), None) => {
+            a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p("round")))).collect::<Result<_, _>>()?
+        }
+        (Some(v), None) => vec![expr(Some(v), &p("round"))?],
+        (None, Some(v)) => vec![expr(Some(v), &p("bend"))?],
+        (None, None) => vec![],
     };
     Ok(FormDef {
         name: text(o.get("name"), &p("name"))?,
@@ -315,10 +373,62 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         turn: match o.get("turn") {
             None | Some(J::Null) => None,
             Some(J::Array(a)) if a.len() == 1 => Some([expr(a.first(), &p("turn/0"))?, "0".into(), "0".into()]),
+            Some(J::Array(a)) if a.len() == 4 => {
+                Some([expr(a.first(), &p("turn/0"))?, expr(a.get(1), &p("turn/1"))?, expr(a.get(2), &p("turn/2"))?])
+            }
             Some(J::Array(_)) => Some(exprs::<3>(o.get("turn"), &p("turn"))?),
             v => Some([expr(v, &p("turn"))?, "0".into(), "0".into()]),
         },
         look: opt_text(o.get("material"), &p("material"))?,
+        turn_axis,
+        round,
+        chamfer: match o.get("chamfer") {
+            None | Some(J::Null) => None,
+            v => Some(expr(v, &p("chamfer"))?),
+        },
+        shell: match o.get("shell") {
+            None | Some(J::Null) => None,
+            v => Some(expr(v, &p("shell"))?),
+        },
+    })
+}
+
+/// Plan symbol: `{"arc": [cx, cy, r, a0, a1]}`, `line`, `circle`, `rect`, or `poly` / `loop`
+/// with points; optional `name`, `visible` and `detail`.
+fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
+    let o = obj(v, path)?;
+    let p = |k: &str| format!("{path}/{k}");
+    let Some(&(shape, n)) = define::SYMBOLS.iter().find(|s| o.contains_key(s.0)) else {
+        return Err(rej(path, "symbol must be line, arc, circle, rect, poly or loop"));
+    };
+    let (args, points) = match n {
+        0 => (vec![], points::<2>(o.get(shape), &p(shape))?),
+        n => {
+            let a = arr(o.get(shape), &p(shape))?;
+            if a.len() != n {
+                return Err(rej(&p(shape), format!("{shape} takes {n} values")));
+            }
+            let v = a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p(shape)))).collect::<Result<_, _>>()?;
+            (v, vec![])
+        }
+    };
+    let visible = match o.get("visible") {
+        None | Some(J::Null) => None,
+        v => Some(expr(v, &p("visible"))?),
+    };
+    let index = path.rsplit('/').next().unwrap_or("0");
+    let name = match opt_text(o.get("name"), &p("name"))? {
+        // a condition needs a name to hang on
+        None if visible.is_some() => Some(format!("Symbol{index}")),
+        n => n,
+    };
+    Ok(SymDef {
+        name,
+        shape: shape.to_string(),
+        args,
+        points,
+        detail: detail(o.get("detail"), &p("detail"))?,
+        visible,
     })
 }
 
@@ -353,7 +463,58 @@ fn connector(v: &J, path: &str) -> Result<ConnDef, Rejection> {
         side: opt_text(o.get("side"), &p("side"))?,
         at: exprs::<3>(o.get("at"), &p("at"))?,
         dir: exprs::<3>(o.get("dir"), &p("dir"))?,
-        size: expr(o.get("size"), &p("size"))?,
+        // rectangular: "size": [w, h] or "size": w with "height": h
+        size: match o.get("size") {
+            Some(J::Array(a)) if a.len() == 2 => expr(a.first(), &p("size/0"))?,
+            Some(J::Array(_)) => return Err(rej(&p("size"), "size is a diameter, or [width, height]")),
+            v => expr(v, &p("size"))?,
+        },
+        height: match (o.get("size"), o.get("height")) {
+            (Some(J::Array(_)), Some(_)) => return Err(rej(&p("height"), "give the height in size [w, h] or as height, not both")),
+            (Some(J::Array(a)), None) => Some(expr(a.get(1), &p("size/1"))?),
+            (_, None | Some(J::Null)) => None,
+            (_, h) => Some(expr(h, &p("height"))?),
+        },
+    })
+}
+
+/// `{"name", "family" [+ "type"] | "of", "at": [x, y, z], "rot"?, "set"?: {"K": expr}}`.
+fn nest(v: &J, path: &str) -> Result<NestDef, Rejection> {
+    let o = obj(v, path)?;
+    let p = |k: &str| format!("{path}/{k}");
+    let of = match (o.get("family"), o.get("of")) {
+        (Some(_), None) => NestOf::Family {
+            family: text(o.get("family"), &p("family"))?,
+            ty: opt_text(o.get("type"), &p("type"))?,
+        },
+        (None, Some(_)) if o.get("type").map_or(true, |t| t.is_null()) => NestOf::Param(text(o.get("of"), &p("of"))?),
+        (None, Some(_)) => return Err(rej(&p("type"), "a nest takes its type from of, give no type")),
+        _ => return Err(rej(path, "a nest needs exactly one of family (with an optional type) or of (a familytype parameter)")),
+    };
+    let set = match o.get("set") {
+        None | Some(J::Null) => vec![],
+        Some(s) => obj(s, &p("set"))?
+            .iter()
+            .map(|(k, x)| Ok((k.clone(), expr(Some(x), &format!("{}/{k}", p("set")))?)))
+            .collect::<Result<Vec<(String, String)>, Rejection>>()?,
+    };
+    Ok(NestDef {
+        name: text(o.get("name"), &p("name"))?,
+        of,
+        at: exprs::<3>(o.get("at"), &p("at"))?,
+        rot: match o.get("rot") {
+            None | Some(J::Null) => None,
+            r => Some(expr(r, &p("rot"))?),
+        },
+        set,
+    })
+}
+
+/// A nested definition: the same grammar, its refusal paths moved under `path`.
+fn nested_family(v: &J, path: &str) -> Result<FamilyDef, Rejection> {
+    def_of(v).map_err(|mut r| {
+        r.path = format!("{path}{}", r.path);
+        r
     })
 }
 
@@ -365,10 +526,152 @@ fn list<T>(o: &Map<String, J>, k: &str, f: fn(&J, &str) -> Result<T, Rejection>)
         .collect()
 }
 
+/// A row key or value as formula text and its SI size (for ordering): a bare number is read in
+/// the parameter's own unit, a text may carry a unit.
+fn row_text(v: &Lit, unit: &Option<String>) -> Option<(f64, String)> {
+    let (n, u) = match v {
+        Lit::Num(n) => (*n, None),
+        Lit::Text(t) => qty(t)?,
+    };
+    let u: Option<&str> = u;
+    let u = u.or(unit.as_deref());
+    let f = match u {
+        Some(u) => factor(u).map_or(1.0, |f| f.0),
+        None => 1.0,
+    };
+    n.is_finite().then(|| (n * f, format!("{n}{}", u.unwrap_or(""))))
+}
+
+/// Column `j` of a size table as nested `if`s, halving the rows each time, so a long table
+/// stays far from the parser's nesting limit: the first row whose size is >= the key.
+fn lookup_formula(key: &str, rows: &[(f64, String, Vec<String>)], j: usize) -> String {
+    if let [one] = rows {
+        return one.2[j].clone();
+    }
+    let (low, high) = rows.split_at(rows.len() / 2);
+    let size = &low[low.len() - 1].1;
+    format!("if({key} <= {size}, {}, {})", lookup_formula(key, low, j), lookup_formula(key, high, j))
+}
+
+/// `lookup`: each listed parameter becomes a formula of the key parameter, the row of the first
+/// size >= the key (the last row above the table). Types and tests set the key, not the columns.
+fn apply_lookup(
+    items: &[J],
+    params: &mut [ParamDef],
+    types: &[TypeDef],
+    tests: &[Vec<(String, Lit)>],
+) -> Result<(), Rejection> {
+    // (column, lookup index, key)
+    let mut owned: Vec<(String, usize, String)> = vec![];
+    for (i, item) in items.iter().enumerate() {
+        let p = format!("/lookup/{i}");
+        let l = obj(item, &p)?;
+        let key = text(l.get("key"), &format!("{p}/key"))?;
+        let Some(ki) = params.iter().position(|q| q.name == key) else {
+            return Err(rej(&format!("{p}/key"), format!("unknown parameter {key}")));
+        };
+        if params[ki].kind.is_text() || params[ki].kind == Kind::Bool {
+            return Err(rej(&format!("{p}/key"), format!("{key} must be a number or a length")));
+        }
+        if let Some(o) = owned.iter().find(|o| o.0 == key) {
+            return Err(rej(&format!("{p}/key"), format!("{key} comes from lookup {}; use {} as the key", o.1, o.2)));
+        }
+        let names = arr(l.get("params"), &format!("{p}/params"))?;
+        if names.is_empty() {
+            return Err(rej(&format!("{p}/params"), "list the parameters that follow the key"));
+        }
+        let mut cols: Vec<usize> = vec![];
+        for (k, n) in names.iter().enumerate() {
+            let path = format!("{p}/params/{k}");
+            let n = text(Some(n), &path)?;
+            let Some(ci) = params.iter().position(|q| q.name == n) else {
+                return Err(rej(&path, format!("unknown parameter {n}")));
+            };
+            if n == key {
+                return Err(rej(&path, format!("{n} is the key; list the parameters that follow it")));
+            }
+            if let Some(o) = owned.iter().find(|o| o.0 == n) {
+                return Err(rej(&path, format!("{n} already comes from lookup {}", o.1)));
+            }
+            if cols.contains(&ci) {
+                return Err(rej(&path, format!("{n} is listed twice")));
+            }
+            if params[ci].formula.is_some() {
+                return Err(rej(&path, format!("{n} is already a formula; remove its formula or leave it out of the lookup")));
+            }
+            if params[ci].kind.is_text() {
+                return Err(rej(&path, format!("{n} is text; a lookup gives numbers")));
+            }
+            cols.push(ci);
+        }
+        let rows = match l.get("rows") {
+            Some(J::Object(r)) if !r.is_empty() => r,
+            _ => return Err(rej(&format!("{p}/rows"), "rows is {size: [one value per parameter]}")),
+        };
+        let mut table: Vec<(f64, String, Vec<String>)> = vec![];
+        for (rk, rv) in rows {
+            let path = format!("{p}/rows/{rk}");
+            let Some((sort, kt)) = row_text(&Lit::Text(rk.clone()), &params[ki].unit) else {
+                return Err(rej(&path, "the row key is a size such as 80 or \"3in\""));
+            };
+            let vals = arr(Some(rv), &path)?;
+            if vals.len() != cols.len() {
+                return Err(rej(&path, format!("{} values for {} parameters", vals.len(), cols.len())));
+            }
+            let mut texts = vec![];
+            for (j, x) in vals.iter().enumerate() {
+                let vp = format!("{path}/{j}");
+                let x = lit(x, &vp)?;
+                match row_text(&x, &params[cols[j]].unit) {
+                    Some((_, t)) => texts.push(t),
+                    None => return Err(rej(&vp, "expected a number, or a quantity with a unit such as \"50mm\"")),
+                }
+            }
+            table.push((sort, kt, texts));
+        }
+        table.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (j, ci) in cols.iter().enumerate() {
+            let f = lookup_formula(&key, &table, j);
+            let (len, max) = (f.chars().count(), ddc_geom::component::expr::MAX_LEN);
+            if len > max {
+                let (n, name) = (table.len(), &params[*ci].name);
+                let m = format!(
+                    "{n} rows are too many for {name}: about {} rows of this length fit (limit {max} characters per parameter); keep the sizes in use",
+                    n * max / len
+                );
+                return Err(rej(&format!("{p}/rows"), m));
+            }
+            params[*ci].formula = Some(f);
+            params[*ci].default = None;
+            owned.push((params[*ci].name.clone(), i, key.clone()));
+        }
+    }
+    let hit = |n: &str| owned.iter().find(|o| o.0 == n);
+    for (t, td) in types.iter().enumerate() {
+        for (n, _) in &td.values {
+            if let Some(o) = hit(n) {
+                return Err(rej(&format!("/types/{t}/values/{n}"), format!("{n} comes from lookup {}; set {}", o.1, o.2)));
+            }
+        }
+    }
+    for (t, vals) in tests.iter().enumerate() {
+        for (n, _) in vals {
+            if let Some(o) = hit(n) {
+                return Err(rej(&format!("/tests/{t}/{n}"), format!("{n} comes from lookup {}; set {}", o.1, o.2)));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Reads the structured JSON of `FamilyOp::Define`; paths in refusals point into it.
 pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
     let v: J = serde_json::from_str(src).map_err(|e| rej("", format!("JSON: {e}")))?;
-    let o = obj(&v, "")?;
+    def_of(&v)
+}
+
+fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
+    let o = obj(v, "")?;
     let category = match o.get("category") {
         None => Category::Generic,
         c => {
@@ -390,18 +693,24 @@ pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
             values: values(t.get("values"), &format!("{path}/values"))?,
         })
     })?;
+    let mut params = list(o, "params", param)?;
+    let tests = list(o, "tests", |t, path| values(Some(t), path))?;
+    apply_lookup(arr(o.get("lookup"), "/lookup")?, &mut params, &types, &tests)?;
     Ok(FamilyDef {
         name: text(o.get("name"), "/name")?,
         category,
         hosting,
-        params: list(o, "params", param)?,
+        params,
         refs: list(o, "refs", reference)?,
         constraints: list(o, "constraints", constraint)?,
         forms: list(o, "forms", form)?,
         types,
-        tests: list(o, "tests", |t, path| values(Some(t), path))?,
+        tests,
         connectors: list(o, "connectors", connector)?,
         ifc: opt_text(o.get("ifc"), "/ifc")?,
+        symbols: list(o, "symbols", symbol)?,
+        families: list(o, "families", nested_family)?,
+        nests: list(o, "nests", nest)?,
     })
 }
 
@@ -543,4 +852,55 @@ mod tests {
         let r = m.define_family_json(&bad).unwrap().unwrap_err();
         assert_eq!(r.path, "/forms/0/detail");
     }
+
+    #[test]
+    fn json_form_takes_a_chamfer_and_a_material_by_role() {
+        use ddc_geom::component::{Family, Lod};
+        let src = |chamfer: &str| {
+            format!(
+                r#"{{"name": "Look{n}", "category": "furniture",
+              "forms": [{{"name": "Slab", "extrude": {{"rect": ["0mm", "0mm", "200mm", "100mm"]}}, "z": ["0mm", "30mm"]{chamfer}}},
+                        {{"name": "Gasket", "extrude": {{"circle": ["100mm", "50mm", "20mm"]}}, "z": ["30mm", "34mm"]}},
+                        {{"name": "Bolt", "extrude": {{"circle": ["30mm", "50mm", "6mm"]}}, "z": ["34mm", "60mm"], "material": "Brass"}}]}}"#,
+                n = chamfer.len()
+            )
+        };
+        let build = |j: &str| {
+            let d = family_def_from_json(j).unwrap();
+            let f = Family::parse(&d.to_text().unwrap()).unwrap();
+            f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap()
+        };
+        let (plain, bevel) = (build(&src("")), build(&src(r#", "chamfer": "4mm""#)));
+        assert!(bevel.mesh.volume() < plain.mesh.volume(), "the bevel takes material off");
+        let mat = |b: &ddc_geom::component::Built, n: &str| b.parts.iter().find(|p| p.name == n).unwrap().material.clone();
+        assert_eq!(mat(&bevel, "Slab"), "Timber", "category default");
+        assert_eq!(mat(&bevel, "Gasket"), "Rubber", "by role");
+        assert_eq!(mat(&bevel, "Bolt"), "Brass", "a named material stays");
+        let bad = src("").replace(r#""z": ["34mm", "60mm"]"#, r#""z": ["34mm", "60mm"], "chamfer": "1mm", "void": true"#);
+        let mut m = Model::open(":memory:").unwrap();
+        let r = m.define_family_json(&bad).unwrap().unwrap_err();
+        assert_eq!(r.path, "/forms/2/chamfer");
+    }
+
+    #[test]
+    fn a_family_over_the_triangle_cap_is_simplified_in_the_view_only() {
+        use ddc_geom::component::Lod;
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let heavy = "family Heavy\ncategory generic\nhost floor\nparam Size length type 1m\ntype \"Std\" Size=1m\nextrude P circle(0, 0, 0.3m) z(0, 1m) grid(30, 20, 1m, 1m)\n";
+        let fid = m.load_family(heavy).unwrap();
+        let t = m.comp_type_id(fid, "Std").unwrap().unwrap();
+        m.add_component(&crate::CompSpec::at(level, t, 0.0, 0.0)).unwrap();
+        let cap = ddc_geom::component::look::tri_cap(Lod::Fine);
+        let export = m.component_scene(Lod::Fine, None).unwrap();
+        assert!(export.simplified.is_empty());
+        assert!(export.meshes[0].triangles.len() > cap, "an export keeps the full level");
+        let view = m.component_scene_plants(Lod::Fine, Lod::Fine, None).unwrap();
+        assert_eq!(view.simplified, ["Heavy"], "the view says which family it simplified");
+        assert!(view.meshes[0].triangles.len() <= cap);
+    }
 }
+
+#[cfg(test)]
+#[path = "family_define_nest_tests.rs"]
+mod nest_tests;

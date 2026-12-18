@@ -217,6 +217,48 @@ impl RampDef {
         Ok(())
     }
 
+    /// How far past the path's last point the ramp ends (negative: short of it).
+    fn overrun(&self) -> Option<f64> {
+        let path = simplify(&self.path);
+        let [.., a, b] = path[..] else { return None };
+        let len = (b - a).len();
+        let d = (b - a) * (1.0 / len);
+        let v = self.layout().ok()?.end() - a;
+        let on_last = (v - d * v.dot(d)).len() < 1e-6 && v.dot(d) > 0.0;
+        Some(if on_last { v.dot(d) - len } else { f64::NEG_INFINITY })
+    }
+
+    /// The ramp that ends at its path's last point: a path longer than the slope needs is climbed
+    /// more gently. A path too short for the slope is left as it is (its end is extended).
+    pub fn fitted(&self) -> RampDef {
+        const NEAR: f64 = 1e-3;
+        if !self.overrun().is_some_and(|o| o < -NEAR) {
+            return self.clone();
+        }
+        let total: f64 = self.path.windows(2).map(|s| (s[1] - s[0]).len()).sum();
+        // where a landing would fall on the end, somewhat shorter runs move it away
+        for k in 0..60 {
+            let mut d = self.clone();
+            d.max_run = self.max_run * (1.0 - 0.01 * k as f64);
+            let (mut lo, mut hi) = (self.rise / (2.0 * total), self.slope);
+            for _ in 0..60 {
+                d.slope = (lo + hi) / 2.0;
+                match d.overrun() {
+                    Some(o) if o.abs() < NEAR => {
+                        // no stub of a run after the last landing
+                        if d.layout().is_ok_and(|r| r.flights.last().is_some_and(|f| f.len >= 0.5)) {
+                            return d;
+                        }
+                        break;
+                    }
+                    Some(o) if o < 0.0 => hi = d.slope,
+                    _ => lo = d.slope,
+                }
+            }
+        }
+        self.clone()
+    }
+
     pub fn layout(&self) -> Result<Ramp, String> {
         self.check()?;
         let path = simplify(&self.path);
@@ -383,6 +425,37 @@ impl Ramp {
         self.flights.last().map_or(self.def.base_z, |f| f.z1)
     }
 
+    /// Railing paths along the run edges (left, right of the ascent), on the walking surface:
+    /// up each run, flat across a landing, round the outer corner of a corner landing.
+    pub fn edge_paths(&self) -> [Vec<crate::math::V3>; 2] {
+        let h = self.def.width / 2.0;
+        let mut out = [vec![], vec![]];
+        for (e, path) in out.iter_mut().enumerate() {
+            let s = if e == 0 { 1.0 } else { -1.0 };
+            let off = |f: &RampFlight| v2(-f.dir.y, f.dir.x) * (h * s);
+            for (i, f) in self.flights.iter().enumerate() {
+                let a = f.start + off(f);
+                if let Some(p) = i.checked_sub(1).and_then(|k| self.flights.get(k)) {
+                    // where the two edge lines cross is the landing's corner on this side
+                    let (pa, d) = (p.end() + off(p), p.dir);
+                    let den = d.cross(f.dir);
+                    if den.abs() > 1e-6 {
+                        let t = (a - pa).cross(f.dir) / den;
+                        if t > 1e-6 {
+                            let c = pa + d * t;
+                            path.push(v3(c.x, c.y, p.z1));
+                        }
+                    }
+                }
+                path.push(v3(a.x, a.y, f.z0));
+                let b = f.end() + off(f);
+                path.push(v3(b.x, b.y, f.z1));
+            }
+            path.dedup_by(|x, y| (*x - *y).len() < 1e-9);
+        }
+        out
+    }
+
     pub fn qty(&self) -> RampQty {
         let (w, t) = (self.def.width, self.def.thickness);
         let run: f64 = self.flights.iter().map(|f| f.len).sum();
@@ -488,6 +561,38 @@ mod tests {
             landing: 1.5,
             max_run: 9.0,
         }
+    }
+
+    #[test]
+    fn a_long_path_is_climbed_gently_to_its_last_point() {
+        let d = def(vec![v2(0.0, 0.0), v2(7.0, 0.0), v2(7.0, 8.0)], 0.9);
+        assert!((d.layout().unwrap().end() - v2(7.0, 8.0)).len() > 1.0, "the standard slope stops short");
+        // one straight path whose end would meet a landing as well
+        for d in [d, def(vec![v2(0.0, 0.0), v2(10.0, 0.0)], 0.7)] {
+            let f = d.fitted();
+            let r = f.layout().unwrap();
+            assert!((r.end() - *d.path.last().unwrap()).len() < 2e-3, "{:?}", r.end());
+            assert!(r.flights.last().unwrap().len >= 0.5, "no stub run at the end");
+            assert!((r.top_z() - d.rise).abs() < 1e-6 && f.slope <= d.slope && f.max_run <= d.max_run);
+        }
+        let short = def(vec![v2(0.0, 0.0), v2(5.0, 0.0)], 0.9);
+        assert_eq!(short.fitted(), short);
+    }
+
+    #[test]
+    fn edge_paths_climb_the_runs_and_turn_round_the_outer_landing_corner() {
+        // up x 6 m, then a left turn up y: the right edge goes round the corner landing
+        let r = def(vec![v2(0.0, 0.0), v2(6.0, 0.0), v2(6.0, 8.0)], 0.9).layout().unwrap();
+        assert_eq!(r.flights.len(), 2, "{r:?}");
+        let [left, right] = r.edge_paths();
+        for (p, y0) in [(&left, 0.6), (&right, -0.6)] {
+            assert!((p[0].y - y0).abs() < 1e-9 && p[0].z.abs() < 1e-9, "{p:?}");
+            assert!((p.last().unwrap().z - r.top_z()).abs() < 1e-9, "{p:?}");
+            assert!(p.windows(2).all(|w| w[1].z >= w[0].z - 1e-9), "{p:?}");
+        }
+        let corner = r.flights[0].z1;
+        assert!(right.iter().any(|q| (q.x - 6.6).abs() < 1e-9 && (q.y + 0.6).abs() < 1e-9 && (q.z - corner).abs() < 1e-9), "{right:?}");
+        assert!(!left.iter().any(|q| q.x > 5.4 + 1e-9 && q.y < 0.6 - 1e-9), "the inner edge cuts the landing: {left:?}");
     }
 
     #[test]

@@ -68,5 +68,16 @@
  "v3d.msg.empty": "No hay nada que mostrar en 3D",
  "v3d.view_name": "Vista 3D",
  "cmd.view.orbit_center": "Orbitar alrededor del centro del modelo",
- "cmd.view.orbit_auto": "Órbita automática del modelo"
+ "cmd.view.orbit_auto": "Órbita automática del modelo",
+ "v3d.render.title": "Ajustes de renderizado",
+ "v3d.render.sky": "Cielo",
+ "v3d.render.sky.studio": "Estudio (sin cielo)",
+ "v3d.render.sky.morning": "Mañana",
+ "v3d.render.sky.noon": "Mediodía",
+ "v3d.render.sky.evening": "Tarde",
+ "v3d.render.sky.overcast": "Nublado",
+ "v3d.render.bloom": "Resplandor en los brillos",
+ "v3d.render.quality": "Calidad",
+ "v3d.render.fast": "Rápida",
+ "v3d.render.high": "Alta"
 }

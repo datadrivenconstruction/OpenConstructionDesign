@@ -264,6 +264,9 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                     .collect::<Result<_, _>>()?,
                 connectors: vec![],
                 ifc: None,
+                symbols: vec![],
+                families: vec![],
+                nests: vec![],
             };
             match m.define_family(&d)? {
                 Ok((id, _sweeps)) => {
@@ -449,6 +452,10 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
         visible: None,
         turn: None,
         look: None,
+        turn_axis: GAxis::Z,
+        round: vec![],
+        shell: None,
+        chamfer: None,
     })
 }
 

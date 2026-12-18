@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Lokal modelni kutish",
  "ai_limits.http_read_timeout_local_desc": "Lokal modelga javob uchun ko'proq vaqt kerak bo'lsa oshiring. Qotib qolgani chatni shuncha vaqt band qiladi.",
  "ai_limits.mcp_read_timeout": "Vositalar serverini kutish",
- "ai_limits.mcp_read_timeout_desc": "Vositalar serveri sekin javob bersa oshiring. Qotib qolgani chatni shuncha vaqt band qiladi."
+ "ai_limits.mcp_read_timeout_desc": "Vositalar serveri sekin javob bersa oshiring. Qotib qolgani chatni shuncha vaqt band qiladi.",
+ "ai_limits.self_check_rounds": "Har javobda yangi oilalarni rasm bilan tekshirish",
+ "ai_limits.self_check_rounds_desc": "SI oʻzi yaratgan oilalar rasmlarini koʻproq koʻrib, nomuvofiqliklarni tuzatishi uchun oshiring. Har bir aylanish modelning yana bir qadami, shuning uchun qimmatroq va uzoqroq. 0 uni oʻchiradi.",
+ "ai_limits.self_check_build_rounds": "Har javobda binoni rasm bilan tekshirish",
+ "ai_limits.self_check_build_rounds_desc": "SI oʻzgarishlaridan keyin bino rasmlarini koʻrib, nomuvofiqliklarni tuzatishi uchun oshiring. Har bir aylanish modelni chizadi va yana bir qadam qoʻshadi, shuning uchun qimmatroq va uzoqroq. 0 uni oʻchiradi."
 }

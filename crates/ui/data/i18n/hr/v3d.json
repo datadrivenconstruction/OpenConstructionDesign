@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Nema što prikazati u 3D",
  "v3d.view_name": "3D pogled",
  "cmd.view.orbit_center": "Orbita oko središta modela",
- "cmd.view.orbit_auto": "Automatska orbita modela"
+ "cmd.view.orbit_auto": "Automatska orbita modela",
+ "v3d.render.title": "Postavke renderiranja",
+ "v3d.render.sky": "Nebo",
+ "v3d.render.sky.studio": "Studio (bez neba)",
+ "v3d.render.sky.morning": "Jutro",
+ "v3d.render.sky.noon": "Podne",
+ "v3d.render.sky.evening": "Večer",
+ "v3d.render.sky.overcast": "Oblačno",
+ "v3d.render.bloom": "Sjaj oko odsjaja",
+ "v3d.render.quality": "Kvaliteta",
+ "v3d.render.fast": "Brzo",
+ "v3d.render.high": "Visoko"
 }

@@ -485,7 +485,7 @@ checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "bigfile-bench"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "ddc-io",
  "ddc-model",
@@ -1079,7 +1079,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "ddc-ai"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "base64",
  "ddc-gen",
@@ -1099,7 +1099,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-app"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "arboard",
  "calamine",
@@ -1145,11 +1145,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-bridge-proto"
-version = "2.0.5"
+version = "2.0.6"
 
 [[package]]
 name = "ddc-calc"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "ddc-fem",
  "ddc-geom",
@@ -1160,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-cli"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "ddc-ai",
  "ddc-app",
@@ -1178,11 +1178,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-fem"
-version = "2.0.5"
+version = "2.0.6"
 
 [[package]]
 name = "ddc-gen"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "ddc-geom",
  "ddc-model",
@@ -1194,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-geom"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "base64",
  "criterion",
@@ -1208,7 +1208,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-io"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "base64",
  "bytes",
@@ -1244,7 +1244,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-link"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "ddc-io",
  "keyring",
@@ -1259,7 +1259,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-model"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "ddc-geom",
  "ddc-ops",
@@ -1276,7 +1276,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-ops"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "schemars",
  "serde",
@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-render"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "bytemuck",
  "ddc-geom",
@@ -1299,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-script"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "ddc-fem",
  "ddc-geom",
@@ -1315,11 +1315,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-solver"
-version = "2.0.5"
+version = "2.0.6"
 
 [[package]]
 name = "ddc-ui"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "eframe",
  "egui",
@@ -1335,7 +1335,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-web-editor"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "ddc-app",
 ]

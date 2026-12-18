@@ -947,7 +947,7 @@ fn perforated_panel(lua: &Lua, t: Option<Table>) -> Out {
         em.solid("plate", &f, &mat)?;
     }
     // fixings: three flat brackets on each panel edge, welded to the post and bolted through
-    // the panel; a base plate with four anchors under every post
+    // the panel; a foot plate with four anchors under every post
     let (bt, lap, bolt_d) = (0.008, 0.08, 0.016);
     let face = z.scale(thick / 2.0 + bt / 2.0);
     for k in 0..=count {

@@ -42,5 +42,7 @@
  "ai.step.other": "その他の変更",
  "ai.step.jump": "ステップ",
  "ai.step.jump.tip": "ステップの先頭へ移動",
- "ai.step.why.unknown_tool": "AIが存在しないツールを呼び出しました"
+ "ai.step.why.unknown_tool": "AIが存在しないツールを呼び出しました",
+ "ai.step.why.check_too_big": "画像チェックを省略しました: モデルは {n} MB、上限は {max} MB です",
+ "ai.step.why.check_no_view": "画像チェックを省略しました: 建物を描画できませんでした"
 }

@@ -119,6 +119,8 @@ fn every_elem() -> Vec<NewElem> {
             host: Some(r("wall", 7)),
             scale: 1.15,
             min_clear: 1.8,
+            values: vec![],
+            named: None,
         },
         NewElem::Ceiling {
             level: 1,
@@ -178,6 +180,7 @@ fn every_elem() -> Vec<NewElem> {
             spacing: (1.5, 1.0),
             mullion: (0.05, 0.1),
             spandrel: 0.0,
+            bulge: 0.0,
         },
         NewElem::GenStair {
             level: 1,

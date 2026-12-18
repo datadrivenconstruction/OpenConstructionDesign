@@ -18,5 +18,6 @@
  "mep3d.no_wall_type": "sin tipo de muro",
  "mep3d.demo.supply": "Impulsión S1",
  "mep3d.demo.heating": "Calefacción",
- "mep3d.demo.power": "Energía"
+ "mep3d.demo.power": "Energía",
+ "mep3d.simplified": "Dibujado más simple en la vista 3D (por encima del límite de triángulos): {n}. Las exportaciones conservan todo el detalle."
 }

@@ -1,0 +1,110 @@
+# each object of the family coverage set alone in 3D at medium detail, fitted to the object (not its host)
+size 900x700
+coverage-demo 16
+run view.3d
+wait 2
+cam 0.45,0.9,0.55 0,0,0.3
+frame-comps
+frames 20
+shot cov_16_socket_outlet.png
+reset
+coverage-demo 17
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_17_cable_tray_bend.png
+reset
+coverage-demo 18
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_18_wc.png
+reset
+coverage-demo 19
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_19_washbasin.png
+reset
+coverage-demo 20
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_20_floor_drain.png
+reset
+coverage-demo 21
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_21_beam_end_plate.png
+reset
+coverage-demo 22
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_22_anchor_bolt_group.png
+reset
+coverage-demo 23
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_23_hollow_core_slab.png
+cam -1.3,0.1,0.8 0,0.6,0.1
+frames 20
+shot cov_23_hollow_core_slab_end.png
+reset
+coverage-demo 24
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_24_rebar_stirrup.png
+reset
+coverage-demo 25
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_25_door.png
+reset
+coverage-demo 26
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_26_casement_window.png
+reset
+coverage-demo 27
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_27_stair_stringer.png
+reset
+coverage-demo 28
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_28_desk.png
+reset
+coverage-demo 29
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_29_chair.png
+reset
+coverage-demo 30
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot cov_30_meeting_table.png

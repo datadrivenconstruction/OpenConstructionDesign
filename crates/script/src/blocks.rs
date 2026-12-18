@@ -171,7 +171,13 @@ impl Opts {
     }
 
     pub fn choice(&self, k: &'static str, d: &str, of: &[&str]) -> LResult<String> {
+        self.choice_as(k, d, of, &[])
+    }
+
+    /// [`Self::choice`] that also takes the older spellings `old` (`(old, new)`), unlisted.
+    pub fn choice_as(&self, k: &'static str, d: &str, of: &[&str], old: &[(&str, &str)]) -> LResult<String> {
         let s = self.text(k, d)?;
+        let s = old.iter().find(|(o, _)| *o == s).map_or(s, |(_, n)| n.to_string());
         if !of.contains(&s.as_str()) {
             return self.bad(k, format!("`{s}` is not one of {}", of.join(", ")));
         }
@@ -672,7 +678,7 @@ impl<'l> Em<'l> {
         let (bp, tp, r) = (pw / 2.0 + 0.09, 0.02, pw / 2.0 + 0.04);
         let c = |dx: f64, dy: f64, h: f64| p.add(x.scale(dx)).add(y.scale(dy)).add(UP.scale(h));
         let h = -tp / 2.0;
-        self.panel("base_plate", &[c(-bp, -bp, h), c(bp, -bp, h), c(bp, bp, h), c(-bp, bp, h)], tp, mat)?;
+        self.panel("foot_plate", &[c(-bp, -bp, h), c(bp, -bp, h), c(bp, bp, h), c(-bp, bp, h)], tp, mat)?;
         let rod = Profile::Circle { r: Len::m(0.008) };
         for (dx, dy) in [(-r, -r), (r, -r), (r, r), (-r, r)] {
             self.member("anchor", &rod, c(dx, dy, 0.0), c(dx, dy, -0.3), mat)?;

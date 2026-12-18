@@ -542,8 +542,9 @@ impl Ext {
         }
         let known_geo = |s: &str| fixed(s) || self.defines(s);
         for (n, e) in &self.visible {
-            if !f.solids.iter().any(|s| &s.name == n) && !self.nests.iter().any(|x| &x.name == n) {
-                return Err(err(n, "visible: no such solid or nest".into()));
+            let symbol = f.symbols.iter().any(|s| s.name.as_ref() == Some(n));
+            if !f.solids.iter().any(|s| &s.name == n) && !self.nests.iter().any(|x| &x.name == n) && !symbol {
+                return Err(err(n, "visible: no such solid, nest or symbol".into()));
             }
             v.clear();
             e.vars(&mut v);
@@ -767,6 +768,7 @@ impl Ext {
         lod: Lod,
         b: &mut Built,
         mut faults: Option<&mut Vec<super::Fault>>,
+        cut: super::build::Cut,
     ) -> Result<(), FamilyError> {
         let had_solids = b.parts.iter().any(|p| !p.void);
         let mut first = !had_solids;
@@ -780,7 +782,7 @@ impl Ext {
             let built = place.and_then(|p| {
                 let e = |e: FamilyError| gerr(format!("{}: {e}", p.family.name));
                 let cr = p.family.resolve(&p.values, &[]).map_err(e)?;
-                let cb = p.family.build_in(&cr, lod, inner.as_mut()).map_err(e)?;
+                let cb = p.family.build_in(&cr, lod, inner.as_mut(), cut).map_err(e)?;
                 Ok((p, cb))
             });
             let (p, cb) = match (built, faults.as_mut()) {

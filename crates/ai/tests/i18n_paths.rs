@@ -181,6 +181,57 @@ fn a_word_that_continues_a_longer_word_is_not_a_subject() {
     assert!(intent_groups("route the pipe").contains("mep"));
 }
 
+/// A word with another sense in the request is not the subject: a family house is no component
+/// family, a gable roof no truss, a corner no colour.
+#[test]
+fn a_word_in_another_sense_loads_nothing() {
+    let mut bad = vec![];
+    for (text, not) in [
+        ("a family house with a garage", "scripts"),
+        ("Einfamilienhaus mit Garage", "scripts"),
+        ("una casa familiar", "scripts"),
+        ("une maison familiale", "scripts"),
+        ("\u{645}\u{646}\u{632}\u{644} \u{628}\u{633}\u{642}\u{641} \u{62c}\u{645}\u{644}\u{648}\u{646}\u{64a}", "steel"),
+        ("the corridor and the corner of the core", "view"),
+        ("the normal height of a room", "norms_lookup"),
+        ("a range of heights", "view"),
+    ] {
+        if intent_groups(text).contains(not) {
+            bad.push(format!("{text}: {not}"));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+    for (text, want) in [("a window family with two sizes", "scripts"), ("pinte de cor azul", "view"), ("the norms for stairs", "norms_lookup")] {
+        assert!(intent_groups(text).contains(want), "{text}");
+    }
+}
+
+/// "Move" loads what moves things, not levels, types and tracing with it.
+#[test]
+fn an_edit_loads_the_group_of_its_verb_alone() {
+    for (text, want) in [
+        ("move the wall", vec!["modify"]),
+        ("verschiebe die Wand", vec!["modify"]),
+        ("\u{79fb}\u{52a8}\u{5899}", vec!["modify"]),
+        ("add a new level at 3 m", vec!["shape"]),
+        ("change the wall type", vec!["types"]),
+        ("edit the terrain", vec!["create_terrain", "edit_terrain"]),
+    ] {
+        assert_eq!(intent_groups(text).into_iter().collect::<Vec<_>>(), want, "{text}");
+    }
+}
+
+#[test]
+fn a_label_is_found_as_a_phrase_or_by_its_longer_words() {
+    let got = |text: &str, label: &'static str| {
+        ddc_ai::toolset::label_groups(text, &|k| if k == "cmd.arch.railing" { vec![label.to_string()] } else { vec![] }).contains("add_railing")
+    };
+    assert!(got("a railing at the stair", "Railing") && got("two RAILINGS", "Railing"));
+    assert!(got("\u{6dfb}\u{52a0}\u{680f}\u{6746}", "\u{680f}\u{6746}"));
+    assert!(got("glass for the balcony balustrade", "Balcony balustrade"));
+    assert!(!got("a balcony", "Balcony balustrade") && !got("trail", "Railing") && !got("", "Railing") && !got("rail", ""));
+}
+
 #[test]
 fn folding_is_stable() {
     for t in ["L\u{fc}ftung", "\u{623}\u{646}\u{633}\u{62e}", "\u{ff28}\u{ff29}", "\u{41a}\u{41e}\u{41b}"] {

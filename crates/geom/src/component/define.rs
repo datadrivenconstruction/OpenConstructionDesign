@@ -62,7 +62,15 @@ pub enum ProfileDef {
     Rect([String; 4]),
     Circle([String; 3]),
     Poly(Vec<[String; 2]>),
+    /// Outline by name: `ellipse(cx, cy, rx, ry)`, `rrect(x0, y0, x1, y1, r)`,
+    /// `superellipse(cx, cy, rx, ry, n)`, `egg(cx, cy, width, length, k)`, and the hollow
+    /// `ring(cx, cy, r_out, r_in)` and `frame(x0, y0, x1, y1, wall)`.
+    Curve(String, Vec<String>),
 }
+
+/// Named outlines a definition may use, with their value counts.
+pub const CURVES: [(&str, usize); 6] =
+    [("ellipse", 4), ("rrect", 5), ("superellipse", 5), ("egg", 5), ("ring", 4), ("frame", 5)];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormShape {
@@ -70,7 +78,9 @@ pub enum FormShape {
     /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
     Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
     Sweep { profile: ProfileDef, path: Vec<[String; 3]> },
-    Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String },
+    Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String, dir: Axis },
+    /// Outlines at heights along `dir` (same vertex count), joined in order.
+    Loft { sections: Vec<ProfileDef>, at: Vec<String>, dir: Axis },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,7 +103,32 @@ pub struct FormDef {
     pub turn: Option<[String; 3]>,
     /// Literal material name, instead of a material parameter.
     pub look: Option<String>,
+    /// Axis of `turn`: z (in plan) unless x or y.
+    pub turn_axis: Axis,
+    /// Extrude and loft: rounded edges, `[r]` or `[first, last]`; sweep: `[r]`, the bend radius
+    /// of every path corner.
+    pub round: Vec<String>,
+    /// Extrude and loft: hollow with this wall, open at the top (a basin, a bowl, a tray).
+    pub shell: Option<String>,
+    /// Extrude: edges of both ends cut straight by this much (a formula), a bevel.
+    pub chamfer: Option<String>,
 }
+
+/// Plan symbol: 2D lines drawn in plan views; a name lets `visible` hide it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SymDef {
+    pub name: Option<String>,
+    /// `line(x0, y0, x1, y1)`, `arc(cx, cy, r, a0, a1)`, `circle(cx, cy, r)`, `rect(x0, y0, x1, y1)`.
+    pub shape: String,
+    pub args: Vec<String>,
+    /// Polyline points for `poly` (open) and `loop` (closed).
+    pub points: Vec<[String; 2]>,
+    pub detail: Vec<String>,
+    pub visible: Option<String>,
+}
+
+/// Symbol shapes with their value counts (0: a point list).
+pub const SYMBOLS: [(&str, usize); 6] = [("line", 4), ("arc", 5), ("circle", 3), ("rect", 4), ("poly", 0), ("loop", 0)];
 
 /// Network connection: kind pipe, duct, cable_tray or conduit; system and side optional.
 #[derive(Clone, Debug, PartialEq)]
@@ -107,6 +142,8 @@ pub struct ConnDef {
     pub dir: [String; 3],
     /// Nominal size: DN as a length, or the duct width.
     pub size: String,
+    /// Height of a rectangular duct or tray connector.
+    pub height: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -130,6 +167,30 @@ pub struct FamilyDef {
     pub connectors: Vec<ConnDef>,
     /// IFC class and optional PredefinedType, `IfcPipeFitting` or `IfcPipeFitting JUNCTION`.
     pub ifc: Option<String>,
+    pub symbols: Vec<SymDef>,
+    /// Nested definitions, lowered as `begin … end` blocks; paths inside are `/families/<i>/…`.
+    pub families: Vec<FamilyDef>,
+    /// Placed nested families (`nest` lines).
+    pub nests: Vec<NestDef>,
+}
+
+/// What a nest places: a nested family (and optional type), or the type a familytype
+/// parameter holds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NestOf {
+    Family { family: String, ty: Option<String> },
+    Param(String),
+}
+
+/// `nest <name> <Family> type(T) | of(Param) at(x, y, z) rot(a) set(K = expr, ...)`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NestDef {
+    pub name: String,
+    pub of: NestOf,
+    pub at: [String; 3],
+    pub rot: Option<String>,
+    /// Nested parameter and its expression over the parent's names; a text literal is quoted.
+    pub set: Vec<(String, String)>,
 }
 
 /// Refusal a program can act on: JSON-pointer-like path into the definition, stable code,
@@ -160,6 +221,12 @@ fn rej(path: impl Into<String>, code: &'static str, msg: impl Into<String>) -> R
         msg: msg.into(),
         test: None,
     }
+}
+
+/// A refusal of nested definition `i`, its path moved under `/families/<i>`.
+fn nested(i: usize, mut r: Rejection) -> Rejection {
+    r.path = format!("/families/{i}{}", r.path);
+    r
 }
 
 /// Where a parameter's sweep first breaks (`None`: the whole range builds).
@@ -245,7 +312,9 @@ impl FamilyDef {
             .map(|(i, p)| (format!("/params/{i}"), p.name.as_str()))
             .chain(self.refs.iter().enumerate().map(|(i, r)| (format!("/refs/{i}"), r.name.as_str())))
             .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())))
-            .chain(self.connectors.iter().enumerate().map(|(i, c)| (format!("/connectors/{i}"), c.name.as_str())));
+            .chain(self.connectors.iter().enumerate().map(|(i, c)| (format!("/connectors/{i}"), c.name.as_str())))
+            .chain(self.symbols.iter().enumerate().filter_map(|(i, s)| Some((format!("/symbols/{i}"), s.name.as_deref()?))))
+            .chain(self.nests.iter().enumerate().map(|(i, x)| (format!("/nests/{i}"), x.name.as_str())));
         for (path, n) in names {
             if !ident(n) {
                 return Err(rej(path, "invalid", format!("name '{n}' is not an identifier")));
@@ -295,8 +364,18 @@ impl FamilyDef {
             }))
             .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.exprs())))
             .chain(self.connectors.iter().enumerate().map(|(i, c)| {
-                let v: Vec<&str> = c.at.iter().chain(&c.dir).chain([&c.size]).map(|s| s.as_str()).collect();
+                let v: Vec<&str> = c.at.iter().chain(&c.dir).chain([&c.size]).chain(c.height.as_ref()).map(|s| s.as_str()).collect();
                 (format!("/connectors/{i}"), v)
+            }))
+            .chain(self.symbols.iter().enumerate().map(|(i, s)| {
+                let v: Vec<&str> = s.args.iter().chain(s.points.iter().flatten()).map(|s| s.as_str()).collect();
+                (format!("/symbols/{i}"), v)
+            }))
+            .chain(self.nests.iter().enumerate().flat_map(|(i, n)| {
+                let at = (format!("/nests/{i}/at"), n.at.iter().map(|s| s.as_str()).collect::<Vec<&str>>());
+                let rot = n.rot.iter().map(move |r| (format!("/nests/{i}/rot"), vec![r.as_str()]));
+                let set = n.set.iter().map(move |(k, v)| (format!("/nests/{i}/set/{k}"), vec![v.as_str()]));
+                std::iter::once(at).chain(rot).chain(set)
             }));
         for (path, v) in exprs {
             if let Some(bad) = v.iter().find(|s| !line_safe(s) || s.contains([',', '(', ')']) && !balanced(s)) {
@@ -321,6 +400,9 @@ impl FamilyDef {
             if f.material.is_some() && f.look.is_some() {
                 return Err(rej(format!("/forms/{i}/material"), "invalid", "give mat (a parameter) or material (a name), not both"));
             }
+            if f.chamfer.is_some() && (f.void || !matches!(f.shape, FormShape::Extrude { .. })) {
+                return Err(rej(format!("/forms/{i}/chamfer"), "invalid", "chamfer is for a solid extrude; a cut, revolve, sweep or blend has none"));
+            }
             if let Some(l) = &f.look {
                 if !line_safe(l) || l.contains(['"', '(', ')']) {
                     return Err(rej(format!("/forms/{i}/material"), "invalid", "material name must be one line without quotes or brackets"));
@@ -334,12 +416,84 @@ impl FamilyDef {
             if let Some(bad) = f.views.iter().find(|v| !matches!(v.as_str(), "plan" | "3d" | "elev")) {
                 return Err(rej(format!("/forms/{i}/views"), "invalid", format!("unknown view '{bad}'; use plan, 3d, elev")));
             }
+            let sweep = matches!(f.shape, FormShape::Sweep { .. });
+            let rounds = matches!(f.shape, FormShape::Extrude { .. } | FormShape::Loft { .. });
+            let fits = (rounds && f.round.len() <= 2) || (sweep && f.round.len() == 1);
+            if !f.round.is_empty() && !fits {
+                let m = "round is [r] or [first, last] on extrude and loft; bend is one radius on a sweep";
+                return Err(rej(format!("/forms/{i}/round"), "invalid", m));
+            }
+            if f.shell.is_some() && !rounds {
+                return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell hollows an extrude or a loft only"));
+            }
+            if f.void && (f.shell.is_some() || (!f.round.is_empty() && rounds)) {
+                return Err(rej(format!("/forms/{i}/void"), "invalid", "a void is a plain body: no round or shell"));
+            }
+            if let FormShape::Loft { sections, at, .. } = &f.shape {
+                if sections.len() < 2 || sections.len() != at.len() {
+                    let m = format!("loft needs 2 or more outlines and one height each: {} outlines, {} heights", sections.len(), at.len());
+                    return Err(rej(format!("/forms/{i}/loft"), "invalid", m));
+                }
+            }
+            if f.turn.is_none() && f.turn_axis != Axis::Z {
+                return Err(rej(format!("/forms/{i}/turn"), "invalid", "a turn axis needs a turn angle"));
+            }
+        }
+        for (i, s) in self.symbols.iter().enumerate() {
+            let path = format!("/symbols/{i}");
+            let Some((_, n)) = SYMBOLS.iter().find(|(k, _)| *k == s.shape) else {
+                return Err(rej(path, "invalid", "a symbol is line, arc, circle, rect, poly or loop"));
+            };
+            if *n != s.args.len() || (*n == 0) != (s.points.len() >= 2) {
+                let m = match n {
+                    0 => format!("{} needs 2 or more points", s.shape),
+                    n => format!("{} needs {n} values", s.shape),
+                };
+                return Err(rej(path, "invalid", m));
+            }
+            if let Some(v) = &s.visible {
+                if s.name.is_none() || !line_safe(v) || !balanced_expr(v) {
+                    return Err(rej(format!("{path}/visible"), "invalid", "a symbol shown on a condition needs a name and one balanced line"));
+                }
+            }
+            if let Some(bad) = s.detail.iter().find(|d| !matches!(d.as_str(), "coarse" | "medium" | "fine")) {
+                return Err(rej(format!("{path}/detail"), "invalid", format!("unknown level of detail '{bad}'")));
+            }
         }
         for (i, c) in self.connectors.iter().enumerate() {
             let words = [Some(&c.kind), c.system.as_ref(), c.side.as_ref()];
             if let Some(bad) = words.into_iter().flatten().find(|w| !ident(w)) {
                 return Err(rej(format!("/connectors/{i}"), "invalid", format!("'{bad}' is not a word")));
             }
+        }
+        for (i, n) in self.nests.iter().enumerate() {
+            let path = format!("/nests/{i}");
+            let plain = |s: &str| line_safe(s) && !s.contains(['"', '(', ')', ',']);
+            match &n.of {
+                NestOf::Family { family, ty } => {
+                    if !plain(family) {
+                        return Err(rej(format!("{path}/family"), "invalid", format!("family name '{family}' must be one line without quotes, brackets or commas")));
+                    }
+                    if let Some(t) = ty.as_deref().filter(|t| !plain(t)) {
+                        return Err(rej(format!("{path}/type"), "invalid", format!("type name '{t}' must be one line without quotes, brackets or commas")));
+                    }
+                }
+                NestOf::Param(p) if !ident(p) => {
+                    return Err(rej(format!("{path}/of"), "invalid", format!("'{p}' is not a parameter name")));
+                }
+                NestOf::Param(_) => {}
+            }
+            if let Some((k, _)) = n.set.iter().find(|(k, _)| !ident(k)) {
+                return Err(rej(format!("{path}/set/{k}"), "invalid", format!("'{k}' is not a parameter name")));
+            }
+        }
+        let mut kids: Vec<&str> = vec![];
+        for (i, c) in self.families.iter().enumerate() {
+            c.check().map_err(|r| nested(i, r))?;
+            if kids.contains(&c.name.as_str()) {
+                return Err(rej(format!("/families/{i}/name"), "duplicate", format!("nested family {} is defined twice", c.name)));
+            }
+            kids.push(&c.name);
         }
         if let Some(c) = &self.ifc {
             let w: Vec<&str> = c.split_whitespace().collect();
@@ -358,12 +512,19 @@ impl FamilyDef {
     /// Family text, one line per item, and the definition path of each line.
     fn lines(&self) -> Result<Vec<(String, String)>, Rejection> {
         self.check()?;
+        self.lines_at(true)
+    }
+
+    /// Lines of a checked definition; a nested one (`top` false) carries no `status draft`.
+    fn lines_at(&self, top: bool) -> Result<Vec<(String, String)>, Rejection> {
         let mut out: Vec<(String, String)> = vec![
             (format!("family {}", self.name), "/name".into()),
             (format!("category {}", self.category.name()), "/category".into()),
             (format!("host {}", self.hosting.name()), "/hosting".into()),
-            ("status draft".into(), "/name".into()),
         ];
+        if top {
+            out.push(("status draft".into(), "/name".into()));
+        }
         if let Some(c) = &self.ifc {
             out.push((format!("ifc {}", c.split_whitespace().collect::<Vec<_>>().join(" ")), "/ifc".into()));
         }
@@ -403,11 +564,39 @@ impl FamilyDef {
             out.push((l, format!("/constraints/{i}")));
         }
         for (i, f) in self.forms.iter().enumerate() {
-            out.push((f.line(), format!("/forms/{i}")));
+            let mut line = f.line();
+            // a body with no material of its own takes the one its role or family implies
+            if f.material.is_none() && f.look.is_none() && !f.void {
+                if let Some(m) = super::look::default_material(&f.name, self.category) {
+                    line.push_str(&format!(" mat(\"{m}\")"));
+                }
+            }
+            out.push((line, format!("/forms/{i}")));
         }
         for (i, f) in self.forms.iter().enumerate() {
             if let Some(v) = &f.visible {
                 out.push((format!("visible {} {}", f.name, v.trim()), format!("/forms/{i}/visible")));
+            }
+        }
+        for (i, s) in self.symbols.iter().enumerate() {
+            let mut l = String::from("symbol");
+            if let Some(n) = &s.name {
+                l.push(' ');
+                l.push_str(n);
+            }
+            let body = match s.points.is_empty() {
+                true => s.args.iter().map(|a| a.trim()).collect::<Vec<_>>().join(", "),
+                false => join(&s.points),
+            };
+            l.push_str(&format!(" {}({body})", s.shape));
+            if !s.detail.is_empty() {
+                l.push_str(&format!(" show({})", s.detail.join(", ")));
+            }
+            out.push((l, format!("/symbols/{i}")));
+        }
+        for (i, s) in self.symbols.iter().enumerate() {
+            if let (Some(n), Some(v)) = (&s.name, &s.visible) {
+                out.push((format!("visible {n} {}", v.trim()), format!("/symbols/{i}/visible")));
             }
         }
         for (i, c) in self.connectors.iter().enumerate() {
@@ -420,7 +609,10 @@ impl FamilyDef {
                 " at({}) dir({}) size({})",
                 join(std::slice::from_ref(&c.at)),
                 join(std::slice::from_ref(&c.dir)),
-                c.size.trim()
+                match &c.height {
+                    Some(h) => format!("{}, {}", c.size.trim(), h.trim()),
+                    None => c.size.trim().to_string(),
+                }
             ));
             out.push((l, format!("/connectors/{i}")));
         }
@@ -428,6 +620,35 @@ impl FamilyDef {
             let path = format!("/types/{i}");
             let body = self.assignments(&format!("{path}/values"), &t.values)?;
             out.push((format!("type \"{}\" {body}", t.name), path));
+        }
+        for (i, n) in self.nests.iter().enumerate() {
+            let mut l = format!("nest {} ", n.name);
+            match &n.of {
+                NestOf::Family { family, ty } => {
+                    l.push_str(&if ident(family) { family.clone() } else { format!("\"{family}\"") });
+                    if let Some(t) = ty {
+                        l.push_str(&format!(" type(\"{t}\")"));
+                    }
+                }
+                NestOf::Param(p) => l.push_str(&format!("of({p})")),
+            }
+            l.push_str(&format!(" at({})", join(std::slice::from_ref(&n.at))));
+            if let Some(r) = &n.rot {
+                l.push_str(&format!(" rot({})", r.trim()));
+            }
+            if !n.set.is_empty() {
+                let s: Vec<String> = n.set.iter().map(|(k, v)| format!("{k} = {}", v.trim())).collect();
+                l.push_str(&format!(" set({})", s.join(", ")));
+            }
+            out.push((l, format!("/nests/{i}")));
+        }
+        for (i, c) in self.families.iter().enumerate() {
+            let path = format!("/families/{i}");
+            out.push(("begin".into(), path.clone()));
+            for (l, p) in c.lines_at(false).map_err(|r| nested(i, r))? {
+                out.push((l, format!("{path}{p}")));
+            }
+            out.push(("end".into(), path));
         }
         Ok(out)
     }
@@ -475,6 +696,14 @@ fn balanced_expr(s: &str) -> bool {
     d == 0
 }
 
+fn dir_clause(d: Axis) -> &'static str {
+    match d {
+        Axis::X => " dir(x)",
+        Axis::Y => " dir(y)",
+        Axis::Z => "",
+    }
+}
+
 fn join<const N: usize>(v: &[[String; N]]) -> String {
     v.iter()
         .map(|p| p.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", "))
@@ -488,6 +717,7 @@ impl ProfileDef {
             ProfileDef::Rect(a) => format!("rect({})", join(std::slice::from_ref(a))),
             ProfileDef::Circle(a) => format!("circle({})", join(std::slice::from_ref(a))),
             ProfileDef::Poly(p) => format!("poly({})", join(p)),
+            ProfileDef::Curve(n, a) => format!("{n}({})", a.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", ")),
         }
     }
     fn exprs(&self) -> Vec<&str> {
@@ -495,6 +725,7 @@ impl ProfileDef {
             ProfileDef::Rect(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Circle(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Poly(p) => p.iter().flatten().map(|s| s.as_str()).collect(),
+            ProfileDef::Curve(_, a) => a.iter().map(|s| s.as_str()).collect(),
         }
     }
 }
@@ -525,15 +756,29 @@ impl FormDef {
             FormShape::Sweep { profile, path } => {
                 format!("sweep {} {} path({})", self.name, profile.text(), join(path))
             }
-            FormShape::Blend { bottom, top, from, to } => format!(
-                "blend {} {} {} z({}, {})",
+            FormShape::Blend { bottom, top, from, to, dir } => format!(
+                "blend {} {} {} z({}, {}){}",
                 self.name,
                 bottom.text(),
                 top.text(),
                 from.trim(),
-                to.trim()
+                to.trim(),
+                dir_clause(*dir)
+            ),
+            FormShape::Loft { sections, at, dir } => format!(
+                "loft {} {} z({}){}",
+                self.name,
+                sections.iter().map(|p| p.text()).collect::<Vec<_>>().join(" "),
+                at.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", "),
+                dir_clause(*dir)
             ),
         };
+        if !self.round.is_empty() {
+            s.push_str(&format!(" round({})", self.round.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
+        }
+        if let Some(t) = &self.shell {
+            s.push_str(&format!(" shell({})", t.trim()));
+        }
         if self.void {
             s.push_str(" void");
         } else if self.detail == ["coarse"] {
@@ -546,12 +791,21 @@ impl FormDef {
         if let Some(m) = &self.look {
             s.push_str(&format!(" mat(\"{}\")", m.trim()));
         }
+        // the part turns first, so each copy of a pattern is turned about its own axis
+        if let Some(t) = &self.turn {
+            let ax = match self.turn_axis {
+                Axis::X => ", x",
+                Axis::Y => ", y",
+                Axis::Z => "",
+            };
+            s.push_str(&format!(" turn({}{ax})", join(std::slice::from_ref(t))));
+        }
+        if let Some(c) = &self.chamfer {
+            s.push_str(&format!(" chamfer({})", c.trim()));
+        }
         if let Some(p) = &self.pattern {
             s.push(' ');
             s.push_str(p.trim());
-        }
-        if let Some(t) = &self.turn {
-            s.push_str(&format!(" turn({})", join(std::slice::from_ref(t))));
         }
         if !self.detail.is_empty() || !self.views.is_empty() {
             let all: Vec<&str> = self.detail.iter().chain(&self.views).map(|x| x.as_str()).collect();
@@ -562,6 +816,8 @@ impl FormDef {
     fn exprs(&self) -> Vec<&str> {
         let mut v = self.shape_exprs();
         v.extend(self.turn.iter().flatten().map(|s| s.as_str()));
+        v.extend(self.round.iter().chain(&self.shell).map(|s| s.as_str()));
+        v.extend(self.chamfer.iter().map(|s| s.as_str()));
         v
     }
     fn shape_exprs(&self) -> Vec<&str> {
@@ -582,10 +838,15 @@ impl FormDef {
                 v.extend(path.iter().flatten().map(|s| s.as_str()));
                 v
             }
-            FormShape::Blend { bottom, top, from, to } => {
+            FormShape::Blend { bottom, top, from, to, .. } => {
                 let mut v = bottom.exprs();
                 v.extend(top.exprs());
                 v.extend([from.as_str(), to.as_str()]);
+                v
+            }
+            FormShape::Loft { sections, at, .. } => {
+                let mut v: Vec<&str> = sections.iter().flat_map(|p| p.exprs()).collect();
+                v.extend(at.iter().map(|s| s.as_str()));
                 v
             }
         }
@@ -613,6 +874,7 @@ fn reject(d: &FamilyDef, paths: &[String], e: &FamilyError) -> Rejection {
             .or_else(|| d.refs.iter().position(|r| r.name == n).map(|i| format!("/refs/{i}")))
             .or_else(|| d.forms.iter().position(|x| x.name == n).map(|i| format!("/forms/{i}")))
             .or_else(|| d.connectors.iter().position(|x| x.name == n).map(|i| format!("/connectors/{i}")))
+            .or_else(|| d.nests.iter().position(|x| x.name == n).map(|i| format!("/nests/{i}")))
     };
     match e {
         FamilyError::Parse { line, msg } => rej(
@@ -707,7 +969,7 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
         r
     };
     let r = f.resolve(vals, &[]).map_err(|e| named(reject(d, paths, &e)))?;
-    let b = f.build(&r, Lod::Medium).map_err(|e| named(reject(d, paths, &e)))?;
+    let b = f.build_check(&r, Lod::Medium).map_err(|e| named(reject(d, paths, &e)))?;
     let ports = f.ports(&r).map_err(|e| named(reject(d, paths, &e)))?;
     // box of each shown part, from its triangles
     let mut boxes: Vec<Option<[[f64; 3]; 2]>> = vec![None; b.parts.len()];
@@ -727,6 +989,13 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
         let bad = |m: String| Err(rej(&path, "connector", format!("{what}: connector {}: {m}", p.name)));
         if !(p.size.is_finite() && p.size > 0.0) {
             return bad(format!("size {} must be above 0", p.size));
+        }
+        match p.height {
+            Some(h) if !(h.is_finite() && h > 0.0) => return bad(format!("height {h} must be above 0")),
+            Some(_) if matches!(p.domain, crate::mep::Domain::Pipe | crate::mep::Domain::Conduit) => {
+                return bad("a pipe or conduit is round: give size only, height is for a duct or tray".into())
+            }
+            _ => {}
         }
         let at = [p.at.x, p.at.y, p.at.z];
         let dir = [p.dir.x, p.dir.y, p.dir.z];
@@ -752,11 +1021,15 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
 /// and every connector sits on the body of every type.
 pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     let lines = d.lines()?;
+    // each nested definition passes on its own first, so its refusals point inside it
+    for (i, c) in d.families.iter().enumerate() {
+        define(c).map_err(|r| nested(i, r))?;
+    }
     let paths: Vec<String> = lines.iter().map(|l| l.1.clone()).collect();
     let text: String = lines.iter().map(|l| format!("{}\n", l.0)).collect();
     let f = Family::parse(&text).map_err(|e| reject(d, &paths, &e))?;
     for (i, t) in f.types.iter().enumerate() {
-        if let Some(e) = flex::try_values(&f, &t.values, &[]).failure {
+        if let Some(e) = flex::try_check(&f, &t.values, &[]).failure {
             let mut r = reject_failure(d, &f, &paths, &e);
             r.msg = format!("type {}: {}", t.name, r.msg);
             if r.path.is_empty() {
@@ -767,7 +1040,7 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     }
     let base: Vec<(String, Value)> = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
     if f.types.is_empty() {
-        if let Some(e) = flex::try_values(&f, &[], &[]).failure {
+        if let Some(e) = flex::try_check(&f, &[], &[]).failure {
             return Err(reject_failure(d, &f, &paths, &e));
         }
         check_ports(d, &f, &paths, &[], "defaults")?;

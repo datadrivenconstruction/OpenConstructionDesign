@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3D da ko'rsatish uchun hech narsa yo'q",
  "v3d.view_name": "3D ko'rinish",
  "cmd.view.orbit_center": "Model markazi atrofida aylanish",
- "cmd.view.orbit_auto": "Modelni avtomatik aylantirish"
+ "cmd.view.orbit_auto": "Modelni avtomatik aylantirish",
+ "v3d.render.title": "Render sozlamalari",
+ "v3d.render.sky": "Osmon",
+ "v3d.render.sky.studio": "Studiya (osmonsiz)",
+ "v3d.render.sky.morning": "Tong",
+ "v3d.render.sky.noon": "Tush",
+ "v3d.render.sky.evening": "Kechqurun",
+ "v3d.render.sky.overcast": "Bulutli",
+ "v3d.render.bloom": "Yaltiroqlar atrofidagi nur",
+ "v3d.render.quality": "Sifat",
+ "v3d.render.fast": "Tez",
+ "v3d.render.high": "Yuqori"
 }

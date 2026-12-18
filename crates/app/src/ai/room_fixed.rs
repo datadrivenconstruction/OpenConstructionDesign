@@ -106,13 +106,27 @@ mod tests {
         let l = [(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (3.0, 3.0), (3.0, 6.0), (0.0, 6.0)];
         let mut cw = l.to_vec();
         cw.reverse();
-        assert_eq!(edge_of_side(&l, "south"), Some(0));
-        assert_eq!(edge_of_side(&l, "east"), Some(1));
+        assert_eq!(edge_of_side(&l, "south", 0.0), Some(0));
+        assert_eq!(edge_of_side(&l, "east", 0.0), Some(1));
         // two north edges of 3 m: the first wins
-        assert_eq!(edge_of_side(&l, "north"), Some(2));
-        assert_eq!(edge_of_side(&cw, "south"), Some(4));
+        assert_eq!(edge_of_side(&l, "north", 0.0), Some(2));
+        assert_eq!(edge_of_side(&cw, "south", 0.0), Some(4));
         let q = inner_point(&l);
         assert!(q.0 > 0.0 && q.1 > 0.0 && !(q.0 > 3.0 && q.1 > 3.0), "{q:?}");
         assert!(check_polygon(&[(0.0, 0.0), (4.0, 4.0), (4.0, 0.0), (0.0, 4.0)]).is_err());
+    }
+
+    /// North counter-clockwise from plan +y, as the north arrow draws it: at 90 degrees true
+    /// north is plan -x, so true south is the plan's +x edge.
+    #[test]
+    fn sides_follow_the_true_north_of_the_site() {
+        let r = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
+        let sides = |north| ["south", "east", "north", "west"].map(|w| edge_of_side(&r, w, north));
+        assert_eq!(sides(0.0), [Some(0), Some(1), Some(2), Some(3)]);
+        assert_eq!(sides(360.0), sides(0.0));
+        assert_eq!(sides(90.0), [Some(1), Some(2), Some(3), Some(0)]);
+        assert_eq!(sides(180.0), [Some(2), Some(3), Some(0), Some(1)]);
+        // 37 degrees: every edge is still the one nearest its side
+        assert_eq!(sides(37.0), sides(0.0));
     }
 }

@@ -456,6 +456,8 @@ pub struct FrameFx {
     pub accum: u32,
     /// Glow around HDR highlights of the realistic style.
     pub bloom: bool,
+    /// Screen-space reflections of the realistic style (accumulation path, later samples).
+    pub reflections: bool,
 }
 
 impl FrameFx {
@@ -491,6 +493,7 @@ impl FrameFx {
             wind: 0.0,
             accum: 1,
             bloom: false,
+            reflections: true,
         }
     }
 
@@ -538,6 +541,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         wind: 0.0,
         accum: if style == VisualStyle::Realistic { crate::accum::ACCUM_FRAMES } else { 1 },
         bloom: style == VisualStyle::Realistic,
+        reflections: style == VisualStyle::Realistic,
     }
 }
 

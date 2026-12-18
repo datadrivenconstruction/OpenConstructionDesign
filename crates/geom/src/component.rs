@@ -50,6 +50,7 @@ pub mod gen;
 #[cfg(test)]
 mod gen_tests;
 pub mod kernel;
+pub mod look;
 pub mod meshbody;
 pub mod plant;
 pub mod parts;
@@ -318,6 +319,10 @@ pub enum Profile {
     Poly(Vec<[Expr; 2]>),
     /// Formula outline and its values, see `smooth::Curve`.
     Curve(smooth::Curve, Vec<Expr>),
+    /// cx, cy, outer r, inner r: an annulus (a pipe wall, a flange, a hollow torus).
+    Ring([Expr; 4]),
+    /// x0, y0, x1, y1, wall: a hollow rectangle (a duct, a casing, a frame).
+    Frame([Expr; 5]),
 }
 
 /// Solid statements; `Family::parse` routes exactly these to `solid`.
@@ -352,6 +357,8 @@ pub enum Shape {
     Sweep {
         profile: Profile,
         path: Vec<[Expr; 3]>,
+        /// `round(r)`: every corner of the path bent on an arc of this centre-line radius.
+        bend: Option<Expr>,
     },
     /// Linear loft between two profiles with the same vertex count; axes are as in `Extrude`.
     Blend {
@@ -368,6 +375,8 @@ pub enum Shape {
         dir: Axis,
         /// Cap edge radius: both ends, or first and last.
         round: Vec<Expr>,
+        /// The cap edges are cut straight (a bevel of the `round` size) instead of rounded.
+        chamfer: bool,
         shell: Option<Expr>,
     },
     /// Free-form mesh from the insertion point; `scale(sx, sy, sz)` (numbers, usually
@@ -397,6 +406,11 @@ pub enum Shape {
 
 /// Visibility: detail-level bits (1 coarse, 2 medium, 4 fine) and view bits (8 plan, 16 3d, 32 elev).
 pub type Vis = u8;
+/// Value text key of what the host reports (`host:thickness=0.2m`), added when an instance is read.
+pub const HOST_KEY: &str = "host:";
+/// A length parameter of this name in a wall-hosted family takes the host wall's thickness.
+pub const HOST_THICKNESS: &str = "HostThickness";
+
 pub const COARSE: Vis = 1;
 pub const MEDIUM: Vis = 2;
 pub const FINE: Vis = 4;
@@ -431,12 +445,14 @@ pub enum Pattern {
     Array([Expr; 4]),
     /// `grid(nx, ny, dx, dy)`: nx × ny copies in plan.
     Grid([Expr; 4]),
-    /// `polar(n, cx, cy, sweep)`: n copies turned about the vertical axis through (cx, cy);
-    /// 360deg spreads them evenly, a smaller sweep puts the last copy at its end.
-    Polar([Expr; 4]),
-    /// `turn(angle, cx, cy)`: the one body turned counter-clockwise in plan about the vertical
-    /// axis through (cx, cy), so a parameter can swing an arm or a door leaf.
-    Turn([Expr; 4]),
+    /// `polar(n, cx, cy, sweep[, x|y])`: n copies turned about the axis through (cx, cy);
+    /// 360deg spreads them evenly, a smaller sweep puts the last copy at its end. The axis is
+    /// vertical unless x or y is named; then (cx, cy) are the profile coordinates of an
+    /// extrusion along that axis: (y, z) for x, (x, z) for y (a bolt circle of a pipe flange).
+    Polar([Expr; 4], Axis),
+    /// `turn(angle, cx, cy[, x|y])`: the one body turned counter-clockwise about the axis through
+    /// (cx, cy), vertical unless named, so a parameter can swing a handle, a door leaf or a flap.
+    Turn([Expr; 4], Axis),
 }
 
 /// Most bodies a family may build once its patterns are expanded.
@@ -448,7 +464,7 @@ pub const MAX_PATTERN: usize = 2000;
 impl Pattern {
     pub fn exprs(&self) -> &[Expr; 4] {
         match self {
-            Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a) | Pattern::Turn(a) => a,
+            Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a, _) | Pattern::Turn(a, _) => a,
         }
     }
 }
@@ -468,6 +484,8 @@ pub enum SymShape {
 pub struct Symbol {
     pub shape: SymShape,
     pub vis: Vis,
+    /// Name a `visible` condition can hide it by (`symbol SwingB arc(...)`).
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -593,7 +611,10 @@ pub struct Connector {
     pub side: Option<PortSide>,
     pub at: [Expr; 3],
     pub dir: [Expr; 3],
+    /// Diameter, or the width of a rectangular duct or tray.
     pub size: Expr,
+    /// Height of a rectangular connector: `size(w, h)`.
+    pub height: Option<Expr>,
 }
 
 /// Evaluated connection in component coordinates.
@@ -605,7 +626,10 @@ pub struct Port {
     pub at: crate::math::V3,
     /// Unit outward vector.
     pub dir: crate::math::V3,
+    /// Diameter, or the width of a rectangular connector.
     pub size: f64,
+    /// Height of a rectangular connector; None: round.
+    pub height: Option<f64>,
 }
 
 /// The refusal of an unknown statement head: the heads there are, and where `void` belongs.
@@ -623,11 +647,12 @@ fn unknown_statement(head: &str) -> String {
 fn connector(rest: &str) -> Result<Connector, String> {
     let it = items(rest)?;
     let usage =
-        "connector <name> <pipe|duct|cable_tray|conduit> [system] [inlet|outlet] at(x,y,z) dir(dx,dy,dz) size(d)";
+        "connector <name> <pipe|duct|cable_tray|conduit> [system] [inlet|outlet] at(x,y,z) dir(dx,dy,dz) size(d) or size(w,h)";
     let Some((name, None)) = it.first().cloned() else {
         return Err(usage.into());
     };
     let (mut domain, mut system, mut at, mut dir, mut size) = (None, None, None, None, None);
+    let mut height = None;
     let mut side = None;
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
@@ -650,7 +675,11 @@ fn connector(rest: &str) -> Result<Connector, String> {
             }
             ("at", Some(a)) => at = Some(exprs::<3>("at", a)?),
             ("dir", Some(a)) => dir = Some(exprs::<3>("dir", a)?),
-            ("size", Some(a)) => size = Some(ex(a)?),
+            ("size", Some(a)) => match split_top(a).as_slice() {
+                [d] => size = Some(ex(d)?),
+                [w, h] => (size, height) = (Some(ex(w)?), Some(ex(h)?)),
+                v => return Err(format!("size() takes a diameter or width and height, got {} values", v.len())),
+            },
             (o, Some(_)) => return Err(format!("unknown clause {o}(); use at, dir, size")),
         }
     }
@@ -662,6 +691,7 @@ fn connector(rest: &str) -> Result<Connector, String> {
         at: at.ok_or(usage)?,
         dir: dir.ok_or(usage)?,
         size: size.ok_or(usage)?,
+        height,
     })
 }
 
@@ -709,6 +739,7 @@ impl Family {
                     at: crate::math::v3(e(ax)? - o.x, e(ay)? - o.y, e(az)? - o.z),
                     dir: d.normalized(),
                     size: e(&c.size)?,
+                    height: c.height.as_ref().map(|x| e(x)).transpose()?,
                 })
             })
             .collect()
@@ -836,6 +867,8 @@ fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
     Ok(Some(match w {
         "rect" => Profile::Rect(exprs("rect", a)?),
         "circle" => Profile::Circle(exprs("circle", a)?),
+        "ring" => Profile::Ring(exprs("ring", a)?),
+        "frame" => Profile::Frame(exprs("frame", a)?),
         "poly" => {
             let p = tuples::<2>("poly", a)?;
             if p.len() < 3 {
@@ -884,6 +917,18 @@ fn split1(s: &str) -> (&str, &str) {
         Some((a, b)) => (a, b.trim_start()),
         None => (s, ""),
     }
+}
+
+/// A trailing `x`, `y` or `z` names the turning axis when the clause has one of `lens` values;
+/// otherwise the axis is vertical and every value is a formula.
+fn axis_last(mut v: Vec<String>, lens: &[usize]) -> (Vec<String>, Axis) {
+    if lens.contains(&v.len()) {
+        if let Some(ax) = v.last().and_then(|w| axis(w).ok()) {
+            v.pop();
+            return (v, ax);
+        }
+    }
+    (v, Axis::Z)
 }
 
 fn axis(s: &str) -> Result<Axis, String> {
@@ -1247,6 +1292,18 @@ impl Family {
                 .split_once('=')
                 .ok_or_else(|| format!("expected Key=value, got '{a}'"))?;
             let k = k.trim();
+            if let Some(what) = k.strip_prefix(HOST_KEY) {
+                // the host's thickness, taken only by a family that declares a settable length for it
+                let p = self.param(HOST_THICKNESS).filter(|p| {
+                    p.kind == Kind::Length && p.instance && p.formula.is_none() && !self.ext.has_text_formula(HOST_THICKNESS)
+                });
+                if let (Some(p), "thickness") = (p, what) {
+                    let x = constant(p.kind, v.trim()).map_err(|e| format!("{k}: {e}"))?;
+                    out.retain(|e: &(String, Value)| e.0 != HOST_THICKNESS);
+                    out.push((HOST_THICKNESS.to_string(), x));
+                }
+                continue;
+            }
             if let Some(nest) = k.strip_prefix(ext::NEST_KEY) {
                 let to = constant(Kind::Text, v.trim()).map_err(|e| format!("{k}: {e}"))?;
                 if let Value::Text(t) = &to {
@@ -1586,6 +1643,8 @@ impl Profile {
             Profile::Circle(a) => a.iter().collect(),
             Profile::Poly(p) => p.iter().flatten().collect(),
             Profile::Curve(_, v) => v.iter().collect(),
+            Profile::Ring(a) => a.iter().collect(),
+            Profile::Frame(a) => a.iter().collect(),
         }
     }
 }
@@ -1609,9 +1668,9 @@ impl Solid {
                 v.push(angle);
                 v
             }
-            Shape::Sweep { profile, path } => {
+            Shape::Sweep { profile, path, bend } => {
                 let mut v = profile.exprs();
-                v.extend(path.iter().flatten());
+                v.extend(path.iter().flatten().chain(bend));
                 v
             }
             Shape::Blend {
@@ -1661,6 +1720,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         (vec![], None, Axis::Z, None, None, None);
     let (mut data, mut scale, mut tl) = (None, None, None);
     let (mut heights, mut round, mut shell) = (vec![], vec![], None);
+    let mut chamfer = false;
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut alt = false;
@@ -1678,10 +1738,17 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     "z" | "range" if head == "loft" => {
                         heights = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?
                     }
-                    "round" if matches!(head, "extrude" | "loft") => {
+                    "round" | "chamfer" if matches!(head, "extrude" | "loft" | "sweep") => {
+                        if head == "sweep" && w == "chamfer" {
+                            return Err("a sweep has no chamfer: round(r) sets its bend radius".into());
+                        }
+                        if !round.is_empty() && chamfer != (w == "chamfer") {
+                            return Err("give round(r) or chamfer(c) once: an edge is rounded or cut, not both".into());
+                        }
+                        chamfer = w == "chamfer";
                         round = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if !(1..=2).contains(&round.len()) {
-                            return Err("use round(r) or round(first, last)".into());
+                            return Err(format!("use {w}(r) or {w}(first, last)"));
                         }
                     }
                     "shell" if matches!(head, "extrude" | "loft") => shell = Some(ex(a)?),
@@ -1706,21 +1773,23 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     "array" => pattern.push(Pattern::Array(exprs::<4>(w, a)?)),
                     "grid" => pattern.push(Pattern::Grid(exprs::<4>(w, a)?)),
                     "polar" => {
-                        let mut e: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        let (v, ax) = axis_last(split_top(a), &[4, 5]);
+                        let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if e.len() == 3 {
                             e.push(Expr::Num(expr::q(std::f64::consts::TAU, ANGLE)));
                         }
-                        let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep])".to_string())?;
-                        pattern.push(Pattern::Polar(e));
+                        let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep][, x|y])".to_string())?;
+                        pattern.push(Pattern::Polar(e, ax));
                     }
                     "turn" => {
-                        let mut e: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        let (v, ax) = axis_last(split_top(a), &[2, 4]);
+                        let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if e.len() == 1 {
                             e.extend([Expr::Num(expr::q(0.0, LENGTH)), Expr::Num(expr::q(0.0, LENGTH))]);
                         }
                         e.push(Expr::Num(expr::q(0.0, NUMBER)));
-                        let e: [Expr; 4] = e.try_into().map_err(|_| "turn(angle[, cx, cy])".to_string())?;
-                        pattern.push(Pattern::Turn(e));
+                        let e: [Expr; 4] = e.try_into().map_err(|_| "turn(angle[, cx, cy][, x|y])".to_string())?;
+                        pattern.push(Pattern::Turn(e, ax));
                     }
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
@@ -1734,7 +1803,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, poly, ellipse, superellipse, egg, rrect, z, round and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
@@ -1761,12 +1830,12 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             if heights.len() != need {
                 return Err(format!("loft needs one height per outline: z() has {}, outlines {need}", heights.len()));
             }
-            Shape::Loft { sections, at: heights, dir, round, shell }
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell }
         }
         "extrude" if !round.is_empty() || shell.is_some() => {
             let s = p();
             let at = range.ok_or("extrude needs z(a, b)")?.to_vec();
-            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, shell }
+            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell }
         }
         "extrude" => Shape::Extrude {
             profile: p(),
@@ -1795,6 +1864,11 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         "sweep" => Shape::Sweep {
             profile: p(),
             path: path.ok_or("sweep needs path(...)")?,
+            bend: match round.as_slice() {
+                [] => None,
+                [r] => Some(r.clone()),
+                _ => return Err("a sweep takes one bend radius: round(r)".into()),
+            },
         },
         _ => Shape::Blend {
             bottom: p(),
@@ -1868,10 +1942,14 @@ impl PlantClauses {
 
 fn symbol(rest: &str) -> Result<Symbol, String> {
     let it = items(rest)?;
-    let (mut shape, mut v) = (None, ALL_LOD | PLAN);
-    for (w, a) in it {
+    let (mut shape, mut v, mut name) = (None, ALL_LOD | PLAN, None);
+    for (k, (w, a)) in it.into_iter().enumerate() {
         let Some(a) = a else {
-            return Err(format!("unexpected '{w}'"));
+            if k == 0 && w.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') {
+                name = Some(w);
+                continue;
+            }
+            return Err(format!("unexpected '{w}'; a symbol may start with its name"));
         };
         let s = match w.as_str() {
             "line" => SymShape::Line(exprs("line", &a)?),
@@ -1890,6 +1968,7 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
     Ok(Symbol {
         shape: shape.ok_or("symbol needs line/arc/circle/rect/poly/loop")?,
         vis: v,
+        name,
     })
 }
 

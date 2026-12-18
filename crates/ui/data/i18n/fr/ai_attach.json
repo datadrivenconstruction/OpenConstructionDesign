@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Le modèle choisi ne peut pas voir les images. Choisissez un autre modèle dans les paramètres.",
  "ai.att.plan_web": "La lecture d'une image comme plan n'est pas disponible dans le navigateur",
  "ai.att.plan_cut": "La réponse a été coupée",
- "ai.att.plan_bad": "L'image n'a pas pu être ouverte"
+ "ai.att.plan_bad": "L'image n'a pas pu être ouverte",
+ "ai.att.fixed": "Corrigé : {what}",
+ "ai.att.fix_thickness": "{n} épaisseurs de mur uniformisées à l'épaisseur commune",
+ "ai.att.fix_empty": "{n} murs vides écartés",
+ "ai.att.fix_joined": "{n} morceaux de mur joints ou doublons écartés",
+ "ai.att.fix_corners": "{n} extrémités de mur déplacées vers leurs angles",
+ "ai.att.fix_dims": "{n} murs déplacés selon les cotes {axis} imprimées",
+ "ai.att.fix_openings": "{n} ouvertures déplacées sur leurs murs",
+ "ai.att.fix_scale": "Échelle de la feuille 1:{scale} lue d'après les cotes : {n} nombres concordent"
 }

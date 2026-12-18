@@ -122,7 +122,13 @@ fn params_round_trip_and_refuse_unknown_keys() {
 }
 
 #[test]
-fn base_plate_on_columns_of_every_kind() {
+fn the_old_foot_type_key_parses_to_the_same_type() {
+    assert_eq!(ConnKind::parse("base_plate"), Some(ConnKind::FootPlate));
+    assert_eq!(ConnKind::parse(" foot_plate "), Some(ConnKind::FootPlate));
+}
+
+#[test]
+fn foot_plate_on_columns_of_every_kind() {
     for (shape, anchors) in [
         (heb200(), 4),
         (ipe(0.5, 0.3, 0.0145, 0.028), 6),
@@ -137,7 +143,7 @@ fn base_plate_on_columns_of_every_kind() {
         ),
     ] {
         let c = sound(
-            ConnKind::BasePlate,
+            ConnKind::FootPlate,
             &[col(1.0, 2.0, 0.0, 3.0, shape)],
             &Params::default(),
         );
@@ -148,10 +154,10 @@ fn base_plate_on_columns_of_every_kind() {
 }
 
 #[test]
-fn base_plate_turns_with_a_rotated_column() {
+fn foot_plate_turns_with_a_rotated_column() {
     let mut m = col(0.0, 0.0, 0.0, 3.0, heb200());
     m.rotation = 30f64.to_radians();
-    let c = sound(ConnKind::BasePlate, &[m], &Params::default());
+    let c = sound(ConnKind::FootPlate, &[m], &Params::default());
     let plate = c.parts.iter().find(|p| p.role == Role::Plate).unwrap();
     let a = plate.frame.x.y.atan2(plate.frame.x.x).to_degrees();
     assert!((a.abs() - 30.0).abs() < 1e-6, "plate turned {a}");

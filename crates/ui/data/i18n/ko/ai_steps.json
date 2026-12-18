@@ -42,5 +42,7 @@
  "ai.step.other": "기타 변경",
  "ai.step.jump": "단계",
  "ai.step.jump.tip": "단계 시작으로 이동",
- "ai.step.why.unknown_tool": "AI가 존재하지 않는 도구를 호출했습니다"
+ "ai.step.why.unknown_tool": "AI가 존재하지 않는 도구를 호출했습니다",
+ "ai.step.why.check_too_big": "이미지 검사를 건너뜀: 모델은 {n} MB, 한도는 {max} MB입니다",
+ "ai.step.why.check_no_view": "이미지 검사를 건너뜀: 건물을 그릴 수 없습니다"
 }

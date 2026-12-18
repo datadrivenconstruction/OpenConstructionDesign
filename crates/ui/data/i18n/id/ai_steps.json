@@ -42,5 +42,7 @@
  "ai.step.other": "Perubahan lain",
  "ai.step.jump": "Langkah",
  "ai.step.jump.tip": "Ke awal langkah",
- "ai.step.why.unknown_tool": "AI memanggil alat yang tidak ada"
+ "ai.step.why.unknown_tool": "AI memanggil alat yang tidak ada",
+ "ai.step.why.check_too_big": "Pemeriksaan gambar dilewati: model berukuran {n} MB, batasnya {max} MB",
+ "ai.step.why.check_no_view": "Pemeriksaan gambar dilewati: bangunan tidak dapat digambar"
 }

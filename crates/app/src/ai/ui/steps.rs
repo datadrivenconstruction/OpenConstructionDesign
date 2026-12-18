@@ -350,6 +350,11 @@ pub fn step_reason(cat: &Catalog, s: &Step) -> String {
     if s.err.is_none() && s.name == UNKNOWN_TOOL {
         return cat.t("ai.step.why.unknown_tool");
     }
+    if s.name == ddc_ai::self_check::TOOL {
+        if let Some(t) = s.err.as_deref().and_then(|e| crate::ai::self_check::skip_text(cat, e)) {
+            return t;
+        }
+    }
     reason_line(cat, s.err.as_deref())
 }
 

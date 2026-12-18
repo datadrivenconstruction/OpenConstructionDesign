@@ -16,7 +16,9 @@ const SNAP: f64 = 0.12;
 const CORNER: f64 = 0.3;
 const SAME_THICKNESS: f64 = 0.03;
 /// Thicknesses this near the common one are read noise of it, metres.
-const EVEN_THICKNESS: f64 = 0.015;
+const EVEN_THICKNESS: f64 = 0.010;
+/// A thickness that carries this share of all wall length is a type of its own: never evened.
+const OWN_TYPE_SHARE: f64 = 0.2;
 /// A closed space smaller than this, m2, or narrower on average, m, is a shaft or a gap.
 const MIN_SPACE: f64 = 1.0;
 const MIN_SPACE_WIDTH: f64 = 0.2;
@@ -57,8 +59,17 @@ pub struct Plan {
     pub spaces: Vec<P2>,
     /// What was corrected, in words.
     pub fixed: Vec<String>,
+    /// The same corrections as catalog key plus arguments, for the person's language.
+    pub fixed_keys: Vec<(&'static str, Vec<(&'static str, String)>)>,
     /// What was left out or looks wrong: for the person to look at.
     pub check: Vec<J>,
+}
+
+impl Plan {
+    fn fix(&mut self, key: &'static str, args: Vec<(&'static str, String)>, en: String) {
+        self.fixed.push(en);
+        self.fixed_keys.push((key, args));
+    }
 }
 
 fn sub(a: P2, b: P2) -> P2 {
@@ -204,23 +215,23 @@ pub fn repair(j: &J) -> Result<Plan, String> {
 
     let evened = even_thickness(&mut walls);
     if evened > 0 {
-        p.fixed.push(format!("{evened} wall thicknesses evened to the common one"));
+        p.fix("ai.att.fix_thickness", vec![("n", evened.to_string())], format!("{evened} wall thicknesses evened to the common one"));
     }
     let n = walls.len();
     walls.retain(|w| w.len() >= 0.05);
     if walls.len() < n {
-        p.fixed.push(format!("{} empty walls left out", n - walls.len()));
+        p.fix("ai.att.fix_empty", vec![("n", (n - walls.len()).to_string())], format!("{} empty walls left out", n - walls.len()));
     }
     straighten(&mut walls);
     snap_to_dims(&mut walls, &j["dims"], &mut p);
     let n = walls.len();
     join_pieces(&mut walls, &raw);
     if walls.len() < n {
-        p.fixed.push(format!("{} wall pieces joined or doubles left out", n - walls.len()));
+        p.fix("ai.att.fix_joined", vec![("n", (n - walls.len()).to_string())], format!("{} wall pieces joined or doubles left out", n - walls.len()));
     }
     let moved = close_corners(&mut walls);
     if moved > 0 {
-        p.fixed.push(format!("{moved} wall ends moved to their corners"));
+        p.fix("ai.att.fix_corners", vec![("n", moved.to_string())], format!("{moved} wall ends moved to their corners"));
     }
     join_pieces(&mut walls, &raw);
     walls.retain(|w| {
@@ -305,7 +316,7 @@ fn snap_to_dims(walls: &mut [Wall], dims: &J, p: &mut Plan) {
             }
         }
         if n > 0 {
-            p.fixed.push(format!("{n} walls moved to the printed {key} dimensions"));
+            p.fix("ai.att.fix_dims", vec![("n", n.to_string()), ("axis", key.to_string())], format!("{n} walls moved to the printed {key} dimensions"));
         }
     }
 }
@@ -457,12 +468,13 @@ fn place_openings(p: &mut Plan, raw: &[Raw]) {
         p.openings.push(Opening { door: r.door, wall: i, along, width: r.width });
     }
     if moved > 0 {
-        p.fixed.push(format!("{moved} openings moved onto their walls"));
+        p.fix("ai.att.fix_openings", vec![("n", moved.to_string())], format!("{moved} openings moved onto their walls"));
     }
 }
 
-/// Each wall's thickness moves to the one most wall length has within 1.5 cm of it: a reading
-/// that wavers by a centimetre makes one wall type, not three.
+/// Thicknesses within 1 cm of each other are one reading: clustered once around the one with
+/// the most wall length (keys are never reassigned, so the result does not chain), and two
+/// thicknesses that both carry a fifth of all length stay two types.
 fn even_thickness(walls: &mut [Wall]) -> usize {
     let mut weight: Vec<(f64, f64)> = vec![];
     for w in walls.iter() {
@@ -472,15 +484,29 @@ fn even_thickness(walls: &mut [Wall]) -> usize {
             None => weight.push((t, w.len())),
         }
     }
+    let total: f64 = weight.iter().map(|k| k.1).sum();
+    let mut order: Vec<usize> = (0..weight.len()).collect();
+    order.sort_by(|&a, &b| weight[b].1.total_cmp(&weight[a].1).then(weight[a].0.total_cmp(&weight[b].0)));
+    let mut to: Vec<Option<f64>> = vec![None; weight.len()];
+    for &c in &order {
+        if to[c].is_some() {
+            continue;
+        }
+        to[c] = Some(weight[c].0);
+        for &o in &order {
+            let near = (weight[o].0 - weight[c].0).abs() <= EVEN_THICKNESS + 1e-9;
+            let both_big = weight[c].1 > OWN_TYPE_SHARE * total && weight[o].1 > OWN_TYPE_SHARE * total;
+            if to[o].is_none() && near && !both_big {
+                to[o] = Some(weight[c].0);
+            }
+        }
+    }
     let mut moved = 0;
     for w in walls.iter_mut() {
-        let own = weight.iter().find(|k| (k.0 - w.t).abs() < 5e-4).map_or(0.0, |k| k.1);
-        let best = weight
-            .iter()
-            .filter(|k| (k.0 - w.t).abs() <= EVEN_THICKNESS + 1e-9 && k.1 > own)
-            .max_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some(&(t, _)) = best {
-            w.t = t;
+        let t = (w.t * 1000.0).round() / 1000.0;
+        let Some(i) = weight.iter().position(|k| (k.0 - t).abs() < 1e-9) else { continue };
+        if let Some(new) = to[i].filter(|n| (n - w.t).abs() > 5e-4) {
+            w.t = new;
             moved += 1;
         }
     }
@@ -617,6 +643,21 @@ mod tests {
         assert_eq!(t, [0.1, 0.3, 0.3, 0.3, 0.3], "{:?}", p.walls);
         assert!(p.fixed.iter().any(|f| f.starts_with("2 wall thicknesses evened")), "{:?}", p.fixed);
         assert!(p.check.is_empty(), "{:?}", p.check);
+    }
+
+    #[test]
+    fn different_wall_types_stay_and_clusters_do_not_chain() {
+        let thick = |ts: &[(f64, f64)]| {
+            let mut w: Vec<Wall> = ts.iter().map(|&(t, len)| Wall { a: (0.0, 0.0), b: (len, 0.0), t }).collect();
+            even_thickness(&mut w);
+            w.iter().map(|w| w.t).collect::<Vec<_>>()
+        };
+        // 240 and 250 mm, both heavy: two real types
+        assert_eq!(thick(&[(0.24, 10.0), (0.25, 10.0)]), [0.24, 0.25]);
+        // 300 / 308 / 316: 316 is 16 mm from the heaviest, so it is not pulled along through 308
+        assert_eq!(thick(&[(0.3, 10.0), (0.308, 2.0), (0.316, 1.0)]), [0.3, 0.3, 0.316]);
+        // a light reading next to a heavy type still joins it
+        assert_eq!(thick(&[(0.3, 20.0), (0.29, 1.0)]), [0.3, 0.3]);
     }
 
     #[test]

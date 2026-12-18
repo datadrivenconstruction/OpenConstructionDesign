@@ -1,0 +1,35 @@
+{
+ "name": "Square ceiling diffuser 4-way",
+ "category": "air_terminal",
+ "host": "ceiling",
+ "ifc": "IfcAirTerminal DIFFUSER",
+ "params": [
+  {"name": "A", "type": "length", "unit": "mm", "default": 595, "min": 200, "max": 900},
+  {"name": "Dn", "type": "length", "unit": "mm", "default": 250},
+  {"name": "Hp", "type": "length", "unit": "mm", "default": 250},
+  {"name": "B", "type": "length", "formula": "A * 0.9"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-A / 2", "-A / 2", "A / 2", "A / 2"]}, "z": ["-12mm", "Hp + 60mm"], "detail": "coarse", "material": "White powder-coated steel"},
+  {"name": "Face", "extrude": {"frame": ["-A / 2", "-A / 2", "A / 2", "A / 2", "A * 0.08"]}, "z": ["-12mm", "0"], "detail": ["medium", "fine"], "material": "White powder-coated steel"},
+  {"name": "Cone1", "blend": [{"rect": ["-A * 0.42", "-A * 0.42", "A * 0.42", "A * 0.42"]}, {"rect": ["-A * 0.3", "-A * 0.3", "A * 0.3", "A * 0.3"]}], "z": ["-10mm", "40mm"], "detail": ["medium", "fine"], "material": "White powder-coated steel"},
+  {"name": "Cone2", "blend": [{"rect": ["-A * 0.3", "-A * 0.3", "A * 0.3", "A * 0.3"]}, {"rect": ["-A * 0.18", "-A * 0.18", "A * 0.18", "A * 0.18"]}], "z": ["-14mm", "40mm"], "detail": ["medium", "fine"], "material": "White powder-coated steel"},
+  {"name": "Cone3", "blend": [{"rect": ["-A * 0.18", "-A * 0.18", "A * 0.18", "A * 0.18"]}, {"rect": ["-A * 0.06", "-A * 0.06", "A * 0.06", "A * 0.06"]}], "z": ["-18mm", "40mm"], "detail": "fine", "material": "White powder-coated steel"},
+  {"name": "Plenum", "extrude": {"rect": ["-B / 2", "-B / 2", "B / 2", "B / 2"]}, "z": ["0", "Hp"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Neck", "extrude": {"ring": ["0", "0", "Dn / 2", "Dn / 2 - 1mm"]}, "z": ["Hp", "Hp + 60mm"], "detail": ["medium", "fine"], "material": "Galvanised steel"}
+ ],
+ "symbols": [
+  {"rect": ["-A / 2", "-A / 2", "A / 2", "A / 2"]},
+  {"line": ["-A / 2", "-A / 2", "A / 2", "A / 2"]},
+  {"line": ["-A / 2", "A / 2", "A / 2", "-A / 2"]}
+ ],
+ "connectors": [
+  {"name": "Supply", "kind": "duct", "at": ["0", "0", "Hp + 60mm"], "dir": ["0", "0", "1"], "size": "Dn", "side": "inlet", "system": "supply_air"}
+ ],
+ "types": [
+  {"name": "295x295 DN125", "values": {"A": 295, "Dn": 125, "Hp": 180}},
+  {"name": "395x395 DN160", "values": {"A": 395, "Dn": 160, "Hp": 200}},
+  {"name": "495x495 DN200", "values": {"A": 495, "Dn": 200, "Hp": 220}},
+  {"name": "595x595 DN250", "values": {"A": 595, "Dn": 250, "Hp": 250}}
+ ]
+}

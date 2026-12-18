@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Kohaliku mudeli ooteaeg",
  "ai_limits.http_read_timeout_local_desc": "Suurenda, kui kohalik mudel vajab vastamiseks rohkem aega. Kinni jäänud hoiab vestluse nii kaua hõivatud.",
  "ai_limits.mcp_read_timeout": "Tööriistaserveri ooteaeg",
- "ai_limits.mcp_read_timeout_desc": "Suurenda, kui tööriistaserver vastab aeglaselt. Kinni jäänud hoiab vestluse nii kaua hõivatud."
+ "ai_limits.mcp_read_timeout_desc": "Suurenda, kui tööriistaserver vastab aeglaselt. Kinni jäänud hoiab vestluse nii kaua hõivatud.",
+ "ai_limits.self_check_rounds": "Uute perede pildikontrolle vastuse kohta",
+ "ai_limits.self_check_rounds_desc": "Suurendage, et tehisaru vaataks loodud perede pilte ja parandaks erinevusi rohkem kordi. Iga ring on veel üks mudeli samm, seega maksab see rohkem ja võtab kauem aega. 0 lülitab selle välja.",
+ "ai_limits.self_check_build_rounds": "Hoone pildikontrolle vastuse kohta",
+ "ai_limits.self_check_build_rounds_desc": "Suurendage, et tehisaru vaataks pärast muudatusi hoone pilte ja parandaks erinevusi. Iga ring joonistab mudeli ja on veel üks samm, seega maksab see rohkem ja võtab kauem aega. 0 lülitab selle välja."
 }

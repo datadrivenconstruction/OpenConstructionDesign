@@ -1,0 +1,9 @@
+family Vase
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+loft Vase ellipse(0, 0, 50mm, 50mm) ellipse(0, 0, 95mm, 95mm) ellipse(0, 0, 60mm, 60mm) ellipse(0, 0, 45mm, 45mm) z(0, 80mm, 200mm, 280mm) round(10mm, 0) shell(4mm) mat("Glass")
+loft Water ellipse(0, 0, 44mm, 44mm) ellipse(0, 0, 86mm, 86mm) ellipse(0, 0, 54mm, 54mm) z(14mm, 80mm, 170mm) mat("Water")
+extrude Pad circle(0, 0, 54mm) z(0, 3mm) mat("Rubber")
+revolve Rim rect(41mm, 281mm, 47mm, 285mm) show(medium, fine) mat("Glass")

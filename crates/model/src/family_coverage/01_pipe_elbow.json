@@ -1,0 +1,34 @@
+{
+ "name": "Pipe elbow butt-weld",
+ "category": "pipe_fitting",
+ "ifc": "IfcPipeFitting BEND",
+ "params": [
+  {"name": "DN", "type": "length", "unit": "mm", "default": 100, "min": 15, "max": 600},
+  {"name": "OD", "type": "length", "unit": "mm", "default": 114.3},
+  {"name": "T", "type": "length", "unit": "mm", "default": 6.02},
+  {"name": "R", "type": "length", "unit": "mm", "default": 152.4},
+  {"name": "Angle", "type": "angle", "scope": "instance", "unit": "deg", "default": 90, "min": 15, "max": 90},
+  {"name": "Ri", "type": "length", "formula": "OD / 2 - T"}
+ ],
+ "forms": [
+  {"name": "Coarse", "revolve": {"circle": ["R", "0", "OD / 2"]}, "angle": "Angle", "detail": "coarse", "material": "Steel"},
+  {"name": "Body", "revolve": {"ring": ["R", "0", "OD / 2", "Ri"]}, "angle": "Angle", "detail": ["medium", "fine"], "material": "Steel"},
+  {"name": "BevelA", "extrude": {"ring": ["R", "0", "OD / 2 + 0.5mm", "Ri"]}, "dir": "y", "z": ["0", "3mm"], "detail": "fine", "material": "Bright steel"},
+  {"name": "BevelB", "extrude": {"ring": ["R", "0", "OD / 2 + 0.5mm", "Ri"]}, "dir": "y", "z": ["-3mm", "0"], "turn": ["Angle", "0", "0"], "detail": "fine", "material": "Bright steel"}
+ ],
+ "connectors": [
+  {"name": "A", "kind": "pipe", "at": ["R", "0", "0"], "dir": ["0", "-1", "0"], "size": "DN"},
+  {"name": "B", "kind": "pipe", "at": ["R * cos(Angle)", "R * sin(Angle)", "0"], "dir": ["-sin(Angle)", "cos(Angle)", "0"], "size": "DN"}
+ ],
+ "types": [
+  {"name": "DN50", "values": {"DN": 50, "OD": 60.3, "T": 3.91, "R": 76.2}},
+  {"name": "DN80", "values": {"DN": 80, "OD": 88.9, "T": 5.49, "R": 114.3}},
+  {"name": "DN100", "values": {"DN": 100, "OD": 114.3, "T": 6.02, "R": 152.4}},
+  {"name": "DN150", "values": {"DN": 150, "OD": 168.3, "T": 7.11, "R": 228.6}},
+  {"name": "DN200", "values": {"DN": 200, "OD": 219.1, "T": 8.18, "R": 304.8}}
+ ],
+ "tests": [
+  {"Angle": 45},
+  {"Angle": 15}
+ ]
+}

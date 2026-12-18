@@ -895,12 +895,16 @@ fn stair_spiral_get(m: &Model, id: i64) -> Result<String, Error> {
 fn stair_spiral_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let mut s = m.stair(id)?;
     let v: Option<Vec<f64>> = read(t)?;
+    let was = matches!(s.shape, StairShape::Spiral { .. });
     s.shape = match v.as_deref() {
         None if !matches!(s.shape, StairShape::Spiral { .. }) => return Ok(()),
         None => return bad("set stair_shape to make a spiral stair straight, L or U"),
         Some([radius, core, deg]) => StairShape::Spiral { radius: *radius, core: *core, turn: deg.to_radians() },
         Some(_) => return bad("spiral is [radius m, core m, turn deg]"),
     };
+    if !was {
+        s.post = s.shape.takes_post();
+    }
     m.update_stair(id, &s)
 }
 
@@ -2158,6 +2162,8 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("stair", "spiral_r", "only a spiral stair has it: set spiral"),
     ("stair", "spiral_core", "only a spiral stair has it: set spiral"),
     ("stair", "spiral_turn", "only a spiral stair has it: set spiral"),
+    ("stair", "spiral_post", "a new spiral stair with a core up to 0.2 m stands on a post"),
+    ("stair", "post", "a new spiral stair with a core up to 0.2 m stands on a post"),
     ("roof", "ax", "only an extruded or arrow roof has it"),
     ("roof", "ay", "only an extruded or arrow roof has it"),
     ("roof", "bx", "only an extruded or arrow roof has it"),

@@ -183,7 +183,7 @@ pub fn type_mesh_at(f: &Family, ty: Option<&str>, lod: Lod) -> Option<Mesh> {
         .map(|t| t.values.clone())
         .unwrap_or_default();
     let r = f.resolve(&tv, &[]).ok()?;
-    let b = f.build(&r, lod).ok()?;
+    let b = f.build_shown(&r, lod).ok()?;
     (!b.mesh.triangles.is_empty()).then_some(b.mesh)
 }
 

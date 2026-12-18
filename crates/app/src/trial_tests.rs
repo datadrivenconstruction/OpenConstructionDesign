@@ -158,6 +158,7 @@ fn refusal_blocks_enter_with_field_reason() {
 #[test]
 fn stale_preview_not_drawn_after_doc_switch() {
     let (mut ed, _, mut t) = moving();
+    t.trial.slack = 60.0;
     t.pulse(&mut ed, 0.0, 10);
     t.pulse(&mut ed, 0.3, 11);
     let doc = ed.model.serial();

@@ -43,5 +43,7 @@
  "ai.step.other": "Alte modificări",
  "ai.step.jump": "Pași",
  "ai.step.jump.tip": "Mergi la începutul pasului",
- "ai.step.why.unknown_tool": "IA a apelat o unealtă care nu există"
+ "ai.step.why.unknown_tool": "IA a apelat o unealtă care nu există",
+ "ai.step.why.check_too_big": "Verificarea cu imagini a fost omisă: modelul are {n} MB, limita este {max} MB",
+ "ai.step.why.check_no_view": "Verificarea cu imagini a fost omisă: clădirea nu a putut fi desenată"
 }

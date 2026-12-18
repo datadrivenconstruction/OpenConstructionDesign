@@ -402,3 +402,10 @@ fn every_rule_the_builder_reads_exists_with_a_default() {
     }
     assert!(seen >= 30, "{seen} rule reads");
 }
+
+#[test]
+fn a_rule_file_with_the_old_valve_rule_id_still_applies() {
+    let mut rs = RuleSet::new();
+    rs.apply_patch(Layer::Brief, &json!({"plant.valve.ball_to": 40})).unwrap();
+    assert_eq!(rs.get("plant.valve.quarter_turn_to"), 40.0);
+}
