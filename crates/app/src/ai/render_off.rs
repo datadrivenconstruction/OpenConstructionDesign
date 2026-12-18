@@ -364,11 +364,26 @@ fn union(a: Aabb, b: Aabb) -> Aabb {
 }
 
 pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String> {
+    plan_scaled(src, units, req.level, req.region, |_| req.scale)
+}
+
+/// The whole level with its longer side in `side` pixels: the small plan of the visual self-check.
+pub fn plan_fit(src: &Editor, units: Units, level: i64, side: u32) -> Result<PlanOut, String> {
+    plan_scaled(src, units, level, None, |r| f64::from(side) / (r[2] - r[0]).max(r[3] - r[1]).max(0.01))
+}
+
+fn plan_scaled(
+    src: &Editor,
+    units: Units,
+    level: i64,
+    region: Option<[f64; 4]>,
+    scale_of: impl Fn(&[f64; 4]) -> f64,
+) -> Result<PlanOut, String> {
     let rs = gpu()?;
     let mut ed = copy_of(src, units)?;
-    ed.set_level(req.level);
-    let elev = level_elev(&ed, req.level);
-    let region = match req.region {
+    ed.set_level(level);
+    let elev = level_elev(&ed, level);
+    let region = match region {
         Some(r) => r,
         None => {
             let pts: Vec<_> = ed.walls.iter().flat_map(|w| [w.a, w.b]).collect();
@@ -386,7 +401,7 @@ pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String
             ]
         }
     };
-    let size = rq::plan_size(region[2] - region[0], region[3] - region[1], req.scale);
+    let size = rq::plan_size(region[2] - region[0], region[3] - region[1], scale_of(&region));
     let (cx, cy) = ((region[0] + region[2]) / 2.0, (region[1] + region[3]) / 2.0);
     let items = ed
         .walls

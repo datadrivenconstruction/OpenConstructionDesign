@@ -142,5 +142,6 @@
  "ai.tool.verify_values": "Verificando valores",
  "ai.tool.add_railing": "Añadiendo una barandilla",
  "ai.tool.add_ramp": "Añadiendo una rampa",
- "ai.tool.edit_phases": "Editando fases"
+ "ai.tool.edit_phases": "Editando fases",
+ "ai.tool.self_check": "Revisando imágenes del resultado"
 }
