@@ -1,4 +1,5 @@
 # Throwaway: acceptance of the browser edition on a clean machine.
+# Push of pick/webcheck-* runs it for the version and web-erp-release run named in tools/accept/webcheck.txt ("<version> <run id>").
 name: web-acceptance
 on:
   push:
@@ -8,22 +9,17 @@ permissions:
   actions: read
 jobs:
   check:
-    name: ${{ matrix.version }}
+    name: web acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {version: 2.0.5-web.1, run: '50288550428', n: 1}
-          - {version: 2.0.5-web.1, run: '50288550428', n: 2}
-          - {version: 2.0.4-web.1, run: '49934187536', n: 1}
     steps:
       - uses: actions/checkout@v4
-      - run: gh run download ${{ matrix.run }} -R ${{ github.repository }} -n web-release -D rel
+      - id: w
+        run: echo "version=$(cut -d' ' -f1 tools/accept/webcheck.txt)" >> "$GITHUB_OUTPUT"; echo "run=$(cut -d' ' -f2 tools/accept/webcheck.txt)" >> "$GITHUB_OUTPUT"
+      - run: gh run download ${{ steps.w.outputs.run }} -R ${{ github.repository }} -n web-release -D rel
         env: {GH_TOKEN: '${{ github.token }}'}
       - run: pip install playwright pynacl ifcopenshell
-      - run: python tools/accept/accept_web.py ${{ matrix.version }} rel shots
+      - run: python tools/accept/accept_web.py ${{ steps.w.outputs.version }} rel shots
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'shots-${{ matrix.version }}-${{ matrix.n }}', path: shots}
+        with: {name: 'shots-${{ steps.w.outputs.version }}', path: shots}
