@@ -528,7 +528,7 @@ pub fn start_journal(a: &mut crate::shell::EditorApp) -> bool {
     use std::sync::atomic::{AtomicBool, Ordering};
     let Some(src) = a.ed.project.work_path().map(std::path::Path::to_path_buf) else { return false };
     let stride = (a.ed.model.journal_len().unwrap_or(0) / MAX_STEPS).max(1);
-    let scratch = std::env::temp_dir().join(format!("ddc_journal_walk_{}.ddc", std::process::id()));
+    let scratch = ddc_model::temp_dir().join(format!("ddc_journal_walk_{}.ddc", ddc_model::process_id()));
     let cancel = std::sync::Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
     let (tx, rx) = std::sync::mpsc::channel();

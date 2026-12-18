@@ -110,7 +110,7 @@ fn candidate(book: &Path, n: u32) -> PathBuf {
 /// the book included, is replaced. Returns the path written.
 pub fn save_csv(book: &Path, text: &str) -> std::io::Result<PathBuf> {
     let first = candidate(book, 1);
-    let tmp = first.with_file_name(format!(".{}.{}.tmp", first.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+    let tmp = first.with_file_name(format!(".{}.{}.tmp", first.file_name().unwrap_or_default().to_string_lossy(), ddc_model::process_id()));
     let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
     let written = f.write_all(text.as_bytes()).and_then(|_| f.sync_all());
     drop(f);

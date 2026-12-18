@@ -127,7 +127,7 @@ fn sheet_file(name: &str, used: &mut Vec<String>) -> String {
 
 fn temp_dir() -> Result<PathBuf, PubError> {
     let t = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let d = std::env::temp_dir().join(format!("ddc-publish-{}-{t}", std::process::id()));
+    let d = ddc_model::temp_dir().join(format!("ddc-publish-{}-{t}", ddc_model::process_id()));
     std::fs::create_dir_all(&d).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", d.display()), details: None })?;
     Ok(d)
 }

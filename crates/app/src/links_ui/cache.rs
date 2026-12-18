@@ -129,7 +129,7 @@ fn tmp_in(dir: &Path, name: &str) -> PathBuf {
         .map_or(0, |d| d.as_nanos());
     let t = format!("{:?}", std::thread::current().id());
     let t: String = t.chars().filter(char::is_ascii_digit).collect();
-    dir.join(format!("{name}.{}-{t}-{n}.tmp", std::process::id()))
+    dir.join(format!("{name}.{}-{t}-{n}.tmp", ddc_model::process_id()))
 }
 
 fn write_atomic(dir: &Path, to: &Path, bytes: &[u8]) -> std::io::Result<()> {

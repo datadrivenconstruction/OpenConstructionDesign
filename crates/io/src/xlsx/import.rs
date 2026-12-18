@@ -2017,7 +2017,7 @@ fn stage_path_at(stamp: u128) -> std::path::PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let n = N.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("ddc_xlsx_stage_{}_{stamp}_{n}.db", std::process::id()))
+    ddc_model::temp_dir().join(format!("ddc_xlsx_stage_{}_{stamp}_{n}.db", ddc_model::process_id()))
 }
 
 /// Closed regions of `levels` as they will be once `geo` (the book's staged wall, type and
