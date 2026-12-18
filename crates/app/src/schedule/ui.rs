@@ -639,6 +639,7 @@ impl View {
                 if let Some(off) = self.scroll_to.take() {
                     sa = sa.vertical_scroll_offset(off);
                 }
+                let mut totals = true;
                 if empty {
                     let shown_cols = (0..tb.cols.len())
                         .filter(|j| !self.tabs[ti].hidden.get(*j).copied().unwrap_or(false))
@@ -651,8 +652,12 @@ impl View {
                         }
                         EmptyAction::ClearFilter => crate::ui_kit::empty_state(ui, k),
                     };
-                    // the totals stay at the foot of a tall pane
-                    ui.add_space((ui.available_height() - foot).max(0.0));
+                    // the totals stay at the foot of a tall pane; a short one has no room for a
+                    // zero count under the action
+                    totals = ui.available_height() >= foot;
+                    if totals {
+                        ui.add_space(ui.available_height() - foot);
+                    }
                     let area = Rect::from_x_y_ranges(hr.x_range(), top..=ui.cursor().top());
                     cursor::register(ui, area);
                     if clicked {
@@ -831,6 +836,9 @@ impl View {
                     });
                     crate::ui_kit::mark_scroll(ui, &grid);
                     cursor::register(ui, grid.inner_rect);
+                }
+                if !totals {
+                    return;
                 }
                 // totals
                 let (fr, _) = ui.allocate_exact_size(Vec2::new(total_w, foot), Sense::hover());

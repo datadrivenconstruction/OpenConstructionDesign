@@ -127,7 +127,7 @@ struct State {
     focus: Focus,
     /// Table rectangle from the last frame.
     table_rect: Option<egui::Rect>,
-    project: Option<String>,
+    project: Option<(String, u64)>,
 }
 
 thread_local! {
@@ -1130,12 +1130,12 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
 
 /// A different project: the click wait and instance edit referred to ids of the previous model.
 fn project_changed(a: &EditorApp) {
-    let path = a.ed.model.sql().path().unwrap_or("");
+    let (path, no) = (a.ed.model.sql().path().unwrap_or(""), a.ed.project.model_no());
     let changed = with(|s| {
-        let was = s.project.as_deref();
-        let changed = was.is_some_and(|w| w != path);
-        if was != Some(path) {
-            s.project = Some(path.to_string());
+        let same = s.project.as_ref().is_some_and(|(p, n)| p == path && *n == no);
+        let changed = s.project.is_some() && !same;
+        if !same {
+            s.project = Some((path.to_string(), no));
         }
         changed
     });
@@ -1451,6 +1451,22 @@ mod tests {
             sel_item(Sel::Panel(9, 2)),
             Some(("curtain_wall".to_string(), 9))
         );
+    }
+
+    /// A wait for a click does not outlive its project, nor reach an app built after it.
+    #[test]
+    fn a_new_unsaved_project_or_app_waits_for_no_click() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        project_changed(&a);
+        with(|s| s.armed = Some(Armed::Match(("wall".into(), 1))));
+        project_changed(&a);
+        assert!(with(|s| s.armed.is_some()), "the same project keeps it");
+        a.ed.project.detach(&a.ed.model);
+        project_changed(&a);
+        assert!(with(|s| s.armed.is_none()), "another unsaved project drops it");
+        with(|s| s.armed = Some(Armed::Match(("wall".into(), 1))));
+        let _b = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        assert!(with(|s| s.armed.is_none()), "a new app starts with no tool waiting");
     }
 
     #[test]
