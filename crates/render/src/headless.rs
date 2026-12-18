@@ -530,6 +530,8 @@ mod tests {
         class: crate::perf::GpuClass,
         /// Budgets of every view's frames (`None`: from the quality).
         fx: Option<crate::graphics::FrameFx>,
+        /// Daylight of realistic frames, painted behind the model.
+        sky: Option<crate::style::SkyPreset>,
         _soft: Option<crate::soft_device::Hold>,
     }
 
@@ -585,7 +587,7 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class, fx: None, _soft: soft })
+                Ok(Views { device, queue, r, size, targets, class, fx: None, sky: None, _soft: soft })
             })
         }
 
@@ -596,7 +598,10 @@ mod tests {
             for (i, cam) in cams.iter().enumerate() {
                 self.r.select_view(&self.device, i as u32);
                 self.r.set_fx(self.fx);
-                let u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
+                let mut u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
+                if let Some(p) = self.sky {
+                    u = u.with_sky_preset(p).with_painted_sky(true);
+                }
                 let mut enc = self.device.create_command_encoder(&Default::default());
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
@@ -1360,10 +1365,10 @@ mod tests {
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         };
         let s = Scene::new(vec![pane]);
-        // the eye where the pane mirrors the noon sun (south, 58 degrees up): north, 58 degrees up
-        let (_, el) = SkyPreset::Noon.sun_angles();
+        // the eye where the pane mirrors the noon sun: across from it, as high
+        let (az, el) = SkyPreset::Noon.sun_angles();
         let cam = OrbitCamera {
-            yaw: std::f32::consts::FRAC_PI_2,
+            yaw: (-az.to_radians().cos()).atan2(-az.to_radians().sin()),
             pitch: el.to_radians(),
             distance: 9.0,
             scene_radius: 3.0,
@@ -1439,6 +1444,44 @@ mod tests {
         let (a, b) = (px(&plain, x, y), px(&still, x, y));
         let col = |i: &Image| (40..90).step_by(5).map(|y| px(i, 48, y)).collect::<Vec<_>>();
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
+    }
+
+    /// Milliseconds per frame of the realistic style at 1280 x 720, per level and setting, for
+    /// before/after comparisons (perf.yml, `render_time`).
+    #[test]
+    #[ignore = "a measurement, run by perf.yml"]
+    fn frame_time_of_the_realistic_style() {
+        use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
+        let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 2_000, ..Default::default() });
+        let mut cam = OrbitCamera::default();
+        cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+        for tier in [Tier::Speed, Tier::Lite, Tier::Balanced] {
+            for (name, fast, moving) in [("fast, still", true, false), ("fast, moving", true, true), ("high, still", false, false)] {
+                let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
+                let b = Budgets::of(tier, v.class);
+                let mut fx = frame_fx(crate::VisualStyle::Realistic, &b, &ladder(&b)[0], &Limits::default(), moving);
+                fx.reflections = !fast;
+                if !fast {
+                    fx = fx.with_full_still(moving);
+                }
+                v.fx = Some(fx);
+                v.sky = Some(crate::style::SkyPreset::Noon);
+                v.r.accum_cap = None;
+                let mut step = |n: u32| {
+                    let t = Instant::now();
+                    for _ in 0..n {
+                        if moving {
+                            cam.orbit(3.0, 0.0);
+                        }
+                        v.frame(std::slice::from_ref(&cam));
+                    }
+                    t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+                };
+                step(crate::perf::LADDER + 10);
+                let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
+                eprintln!("RENDER-TIME {tier:?} {name}: {best:.1} ms");
+            }
+        }
     }
 
     /// A block on the painted ground darkens it on the side away from the sun.
