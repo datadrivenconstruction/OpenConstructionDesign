@@ -44,6 +44,7 @@ fn round_bodies_keep_volume_and_extents() {
     let b = check(&cylinder(2.0, 1.0, 5.0, 0.0), PI * 4.0 * 5.0, 6e-3);
     near(b.bbox().0, [-2.0, -2.0, 0.0], 4e-2);
     near(b.bbox().1, [2.0, 2.0, 5.0], 4e-2);
+    assert!(b.tri.len() < 1000, "{} triangles", b.tri.len());
     assert_eq!(b.plan().len(), 1, "one circle seen from above");
     check(&cylinder(2.0, 1.0, 5.0, 1.0), PI * 3.0 * 5.0, 6e-3);
     check(&cylinder(2.0, 0.5, 5.0, 0.0), PI * 2.0 * 5.0, 6e-3);
