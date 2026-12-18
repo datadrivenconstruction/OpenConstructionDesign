@@ -256,12 +256,15 @@ fn ground_at(p: vec2<f32>, t: f32, s: f32, ao: f32) -> vec3<f32> {
     let tint = mix(vec3<f32>(0.17, 0.29, 0.12), vec3<f32>(0.25, 0.31, 0.16), vnoise2(p * 0.021 + vec2<f32>(7.3, 1.9)) * wide);
     let l = normalize(-u.light_dir.xyz);
     // blades stand up, so a low sun still lights a meadow
-    let sun = u.sun.xyz * max(l.z, 0.3) * (1.0 - step(0.5, u.tone.y));
+    let sun = u.sun.xyz * max(l.z, 0.6) * (1.0 - step(0.5, u.tone.y));
     let top = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
-    let light = top * 0.62 * ao + sun * s * mix(1.0, ao, 0.5);
+    // between the blades little light comes back, so the contact at a wall's foot is dark
+    let light = top * 0.62 * ao * ao + sun * s * mix(1.0, ao, 0.8);
     // the eye adapts to the colour of the light: grass stays green under a low orange sun
-    let lit = tint * mott * mix(light, vec3<f32>(dot(light, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.6);
-    let k = 1.0 - exp(-t / max(u.eye.w * 6.0, 120.0));
+    let lit = tint * mott * mix(light, vec3<f32>(dot(light, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.75);
+    // near ground keeps its own colour, the far one dissolves in the air
+    let q = t / max(u.eye.w * 6.0, 120.0);
+    let k = 1.0 - exp(-q * q);
     return mix(lit, far, clamp(k, 0.0, 1.0));
 }
 

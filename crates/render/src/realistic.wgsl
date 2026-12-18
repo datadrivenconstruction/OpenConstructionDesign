@@ -330,7 +330,10 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     var base = palette(tag) * tone;
     // image texture: world-metre box projection, flat colour when switched off
     var layer = tex_layer(i.tag);
-    if (layer == 0u && u.fx.z > 0.5) { layer = rgb_layer(i.tag); }
+    // a component's parts are small and turned every way: their pattern stays a faint one
+    let plain = base;
+    let part = layer == 0u;
+    if (part && u.fx.z > 0.5) { layer = rgb_layer(i.tag); }
     if (layer > 0u && u.fx.z * u.fx.w > 0.5) {
         let k = layer - 1u;
         let par = tex_par[k];
@@ -351,9 +354,10 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         let gx = rot * surface_uv(qx, nw) * par.x;
         let gy = rot * surface_uv(qy, nw) * par.x;
         base = textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy).rgb;
+        if (part) { base = mix(plain, base, 0.4); }
         // drifts of tone over metres: a wide face does not show its tile repeating
         let wp = surface_uv(pw, nw);
-        base = base * mix(1.0, 0.86 + 0.18 * vnoise2(wp * 0.9) + 0.10 * vnoise2(wp * 0.23 + vec2<f32>(4.1, 9.7)), u.fx.w);
+        base = base * mix(1.0, 0.93 + 0.08 * vnoise2(wp * 0.9) + 0.06 * vnoise2(wp * 0.23 + vec2<f32>(4.1, 9.7)), u.fx.w);
         let sf = tex_surface(par.w);
         rough = sf.x;
         metal = sf.y;
