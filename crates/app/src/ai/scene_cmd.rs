@@ -75,8 +75,10 @@ pub fn roof_offset_default(m: &Model, level: i64, stype: &Option<ElRef>, slope: 
 /// The highest top of the walls and columns standing on a level, above its elevation; `None`
 /// when it holds neither. A frame without walls carries its roof on the column heads.
 pub fn supports_top(m: &Model, level: i64) -> Option<f64> {
+    // a column that rises nowhere (no top level, no height) carries nothing
     let cols = "SELECT max(c.top_offset + COALESCE((SELECT t.elevation - l.elevation FROM level t, level l \
-                WHERE t.id=c.top_level AND l.id=c.level), 0.0)) FROM col c WHERE c.level=?1";
+                WHERE t.id=c.top_level AND l.id=c.level), 0.0)) FROM col c WHERE c.level=?1 \
+                AND (c.top_level IS NOT NULL OR c.top_offset > c.base_offset)";
     let cols = m.sql().query_row(cols, [level], |r| r.get::<_, Option<f64>>(0)).ok().flatten();
     match (walls_top(m, level), cols) {
         (Some(a), Some(b)) => Some(a.max(b)),
@@ -88,6 +90,7 @@ pub fn supports_top(m: &Model, level: i64) -> Option<f64> {
 /// slab type and member type of the model, else the standard ones the create step makes.
 fn floor_and_beam_depth(m: &Model) -> (f64, f64) {
     let q = |sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, Option<f64>>(0)).ok().flatten();
+    // the scene names no type, so its floors and beams are the model's first (plan.rs `first_id`)
     let floor = q("SELECT sum(thickness) FROM slab_type_layer WHERE stype=(SELECT min(id) FROM slab_type)")
         .unwrap_or_else(|| ddc_model::standard_slab_type().1.iter().map(|l| l.thickness).sum::<f64>());
     let beam = match m.member_types().ok().and_then(|t| t.into_iter().min_by_key(|t| t.0)) {
@@ -403,12 +406,13 @@ fn ray_hits(p: P2, d: P2, a: P2, b: P2) -> bool {
 /// storey that open into the air (an entrance copied up), and roofs the copied walls rise
 /// through or stand on. `wall_from`, `opening_from`: the highest ids before the copy.
 pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String> {
-    type W = (i64, i64, P2, P2, f64, f64);
-    let q = "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, l.elevation + w.base_offset + w.height \
-             FROM wall w JOIN level l ON l.id=w.level WHERE COALESCE(w.bulge, 0)=0";
+    // (id, level, a, b, base z, top z, curved)
+    type W = (i64, i64, P2, P2, f64, f64, bool);
+    let q = "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, l.elevation + w.base_offset + w.height, COALESCE(w.bulge, 0)<>0 \
+             FROM wall w JOIN level l ON l.id=w.level";
     let walls: Vec<W> = match m.sql().prepare(q) {
         Ok(mut st) => {
-            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?)));
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?, r.get(8)?)));
             let all: Vec<W> = rows.map(|r| r.flatten().collect()).unwrap_or_default();
             all
         }
@@ -446,7 +450,8 @@ pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String
     let names = levels(m).unwrap_or_default();
     let name = |lv: i64| names.iter().find(|l| l.0 == lv).map_or(format!("level:{lv}"), |l| l.1.clone());
     for (door, wall) in doors {
-        let Some(w) = walls.iter().find(|w| w.0 == wall) else { continue };
+        // a door in a curved wall has no straight normal: not judged
+        let Some(w) = walls.iter().find(|w| w.0 == wall && !w.6) else { continue };
         if w.4 < lowest + 0.5 {
             continue;
         }
@@ -467,7 +472,7 @@ pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String
         }
     }
     for (id, lv, z, ring) in old_roofs(m) {
-        let hit = walls.iter().filter(|w| w.0 > wall_from).find(|w| {
+        let hit = walls.iter().filter(|w| w.0 > wall_from && !w.6).find(|w| {
             let mid = ((w.2 .0 + w.3 .0) / 2.0, (w.2 .1 + w.3 .1) / 2.0);
             w.4 - 0.05 <= z && z < w.5 - 0.05 && covers(&ring, mid)
         });
@@ -1770,4 +1775,63 @@ pub fn with_levels(items: &[NewElem], ids: &[i64]) -> Vec<NewElem> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddc_model::{LayerSpec, MemberShape, OpeningSpec, WallSpec};
+
+    fn wall(m: &mut Model, lv: i64, wt: i64, a: P2, b: P2) -> i64 {
+        m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap()
+    }
+
+    #[test]
+    fn a_door_between_curved_walls_does_not_open_into_the_air() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let l1 = m.add_level("L1", 3.0).unwrap();
+        let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        wall(&mut m, l0, wt, (0.0, 0.0), (4.0, 0.0));
+        // a straight wall inside two curved ones, a door in it
+        let straight = wall(&mut m, l1, wt, (0.0, 0.0), (4.0, 0.0));
+        for y in [1.0, -1.0] {
+            let spec = WallSpec { a: (-1.0, y), b: (5.0, y), level: l1, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            m.add_arc_wall(&spec, 0.3).unwrap();
+        }
+        m.add_opening(straight, &OpeningSpec { along: 1.5, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() }).unwrap();
+        assert!(copy_up_notes(&m, 0, 0).iter().all(|n| !n.contains("into the air")), "{:?}", copy_up_notes(&m, 0, 0));
+        // without the curved walls the same door does open into the air
+        let mut open = Model::open(":memory:").unwrap();
+        let (a0, a1) = (open.add_level("L0", 0.0).unwrap(), open.add_level("L1", 3.0).unwrap());
+        let wt = open.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        wall(&mut open, a0, wt, (0.0, 0.0), (4.0, 0.0));
+        let w = wall(&mut open, a1, wt, (0.0, 0.0), (4.0, 0.0));
+        open.add_opening(w, &OpeningSpec { along: 1.5, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() }).unwrap();
+        assert!(copy_up_notes(&open, 0, 0).iter().any(|n| n.contains("into the air")));
+    }
+
+    #[test]
+    fn floor_and_beam_depth_follow_the_models_first_types() {
+        let mut m = Model::open(":memory:").unwrap();
+        assert_eq!(floor_and_beam_depth(&m).0, ddc_model::standard_slab_type().1.iter().map(|l| l.thickness).sum::<f64>());
+        m.add_slab_type("Thick", &[LayerSpec { material: "Concrete".into(), thickness: 0.45 }]).unwrap();
+        m.add_member_type("Deep", &MemberShape::Rect { b: 0.3, h: 0.9 }, "Concrete").unwrap();
+        let (f, b) = floor_and_beam_depth(&m);
+        assert!((f - 0.45).abs() < 1e-9 && (b - 0.9).abs() < 1e-9, "{f} {b}");
+    }
+
+    #[test]
+    fn a_column_that_rises_nowhere_carries_no_roof() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let mt = m.add_member_type("C", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+        let spec = |top_offset| ddc_model::ColumnSpec {
+            level: l0, top_level: None, member_type: mt, structural: true, at: (0.0, 0.0), base_offset: 0.0, top_offset, rotation: 0.0, top_at: None,
+        };
+        m.add_column(&spec(0.0)).unwrap();
+        assert_eq!(supports_top(&m, l0), None);
+        m.add_column(&spec(3.0)).unwrap();
+        assert_eq!(supports_top(&m, l0), Some(3.0));
+    }
 }
