@@ -2,8 +2,11 @@
 size 1400x900
 ai-demo file:tests/ai_complex/01_curtain_facade.json
 ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
 run view.3d
 wait 4
-cam 6,-16,7 6,3,3
+cam -7,-19,10 6,4,3.5
 frames 30
 shot 01_curtain_facade.png

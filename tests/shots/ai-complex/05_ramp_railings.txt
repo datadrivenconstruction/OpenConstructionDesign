@@ -2,8 +2,11 @@
 size 1400x900
 ai-demo file:tests/ai_complex/05_ramp_railings.json
 ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
 run view.3d
 wait 4
-cam -6,-8,6 6,5,0.5
+cam -7,-10,7 7,6,0.4
 frames 30
 shot 05_ramp_railings.png

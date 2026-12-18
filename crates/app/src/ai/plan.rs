@@ -1461,6 +1461,30 @@ fn type_of_table(table: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
+/// `cat:nK` in a text value with K a slot of this plan becomes `cat:ID`, the row it made.
+fn with_slot_ids(text: &str, slots: &HashMap<u32, i64>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find(":n") {
+        let (head, tail) = rest.split_at(i);
+        let digits: String = tail[2..].chars().take_while(char::is_ascii_digit).collect();
+        let named = head.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+        out.push_str(head);
+        match digits.parse::<u32>().ok().filter(|_| named).and_then(|n| slots.get(&n)) {
+            Some(id) => {
+                out.push_str(&format!(":{id}"));
+                rest = &tail[2 + digits.len()..];
+            }
+            None => {
+                out.push_str(":n");
+                rest = &tail[2..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn compile_assign(
     cx: &mut CompileCx<'_>,
     target: &Targets,
@@ -1470,6 +1494,12 @@ fn compile_assign(
     let keys = resolve_change(cx, target)?;
     let mut defs = cx.ed.model.params()?;
     let mut set = set.to_vec();
+    // a roof's walls or join may name elements of this plan: wall:n4 is the row slot 4 became
+    for a in set.iter_mut().filter(|a| matches!(a.key.as_str(), "walls" | "join")) {
+        if let query::Val::Lit(text) = &mut a.val {
+            *text = with_slot_ids(text, cx.slots);
+        }
+    }
     let mut edits: Vec<Edit> = din277_assign(&mut set, &mut defs)?.into_iter().collect();
     let (ps, fields): (Vec<&query::Assign>, Vec<&query::Assign>) = set
         .iter()
@@ -3821,5 +3851,21 @@ mod tests {
         replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
         assert!(st.items.iter().all(|i| i.conflict.is_none()));
         assert!(!st.compiled(0).steps.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod slot_id_tests {
+    use super::with_slot_ids;
+    use std::collections::HashMap;
+
+    #[test]
+    fn plan_slots_in_a_value_become_the_rows_they_made() {
+        let slots: HashMap<u32, i64> = [(5, 41), (7, 43)].into_iter().collect();
+        assert_eq!(with_slot_ids("wall:n5, wall:n7", &slots), "wall:41, wall:43");
+        assert_eq!(with_slot_ids("wall:12, wall:n9", &slots), "wall:12, wall:n9", "no such slot: as written");
+        assert_eq!(with_slot_ids("roof:n5", &slots), "roof:41");
+        assert_eq!(with_slot_ids("none", &slots), "none");
+        assert_eq!(with_slot_ids(":n5", &slots), ":n5", "no category before it");
     }
 }
