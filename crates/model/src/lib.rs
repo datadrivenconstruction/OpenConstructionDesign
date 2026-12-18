@@ -235,6 +235,8 @@ mod type_catalog;
 pub mod type_pick;
 mod family_swap;
 pub mod family_compose;
+#[cfg(test)]
+mod family_tables_tests;
 pub mod family_parts;
 mod nest_swap;
 pub use nest_swap::NestPart;
