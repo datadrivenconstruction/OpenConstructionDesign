@@ -1381,7 +1381,7 @@ mod tests {
             assert!(w.input_schema.to_string().contains("help field_notes"), "{tool}: no pointer to field_notes");
         }
         let data = group_of("clash");
-        assert_eq!((data, group_of("norms_programme")), (Some("data"), Some("data")));
+        assert_eq!((data, group_of("norms_programme")), (Some("data"), Some("norms")));
         assert!(intent_groups("find the clashes between the beams").contains("data"));
     }
 
