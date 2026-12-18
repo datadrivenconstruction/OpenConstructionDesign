@@ -79,7 +79,7 @@ fn no_country_draws_the_same_set_as_before_and_after_one() {
     marks(&mut m, &first);
     let before = planned(&m, &iso());
     let drawn = marks(&mut m, &before);
-    assert!(drawn.iter().all(|(_, k)| arrows(k).is_empty()));
+    assert!(drawn.iter().any(|(_, k)| !arrows(k).is_empty()), "plans carry the arrow without a country too");
     // a tall building without a country draws its elevations coarser than its plans
     assert_eq!(before.plan_scale, 100.0);
     assert!(before.view_scale > 200.0, "{}", before.view_scale);
