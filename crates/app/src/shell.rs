@@ -190,8 +190,11 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::script_rec::register,
 ];
 
-/// Status-bar hint key `hint.<tool>.<step>`.
+/// Status-bar hint key `hint.<tool>.<step>`; annotations keep theirs with their own texts.
 pub fn hint_key(tool: &str, step: &str) -> String {
+    if tool == "annot_text" {
+        return format!("annot_text.hint.{step}");
+    }
     format!("hint.{tool}.{step}")
 }
 
@@ -675,6 +678,13 @@ impl EditorApp {
         }
         if let Some(t) = ed.model_tool() {
             return Some((t.kind.key(), t.step()));
+        }
+        if let Some(s) = crate::annot_text::armed_step() {
+            return Some(("annot_text", s));
+        }
+        // tools that say their step elsewhere: the wall mode under them is not what a click does
+        if crate::roof_edge_tools::armed_command(ed).is_some() || crate::solid_tools::armed_command(ed).is_some() {
+            return None;
         }
         let started = !ed.wall_draft().points.is_empty();
         match ed.wall_mode() {
@@ -1945,6 +1955,12 @@ pub(crate) fn has_content(ed: &crate::editor::Editor) -> bool {
         || !ed.bodies.is_empty()
         || !ed.rooms.is_empty()
         || ed.model.has_solids().unwrap_or(false)
+        || model_has_elements(ed)
+}
+
+/// Some level holds an element; the editor's lists above hold only the active one.
+pub(crate) fn model_has_elements(ed: &crate::editor::Editor) -> bool {
+    crate::bigfile::first_level(&ed.model).is_some()
 }
 
 fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
@@ -2042,6 +2058,18 @@ mod tests {
         assert!(has_content(&a.ed));
         // the plan counts the cut leg as drawn, so no start hint covers it either
         assert_eq!(crate::plan_empty::drawn(&a.ed), 1);
+    }
+
+    /// A new empty level in a project that has walls on another one: no start card over it, and
+    /// the plan says the level is empty instead of asking for a first wall.
+    #[test]
+    fn an_empty_level_of_a_model_with_content_is_not_a_start() {
+        let mut a = app();
+        assert!(!has_content(&a.ed));
+        crate::layout_contract::select_room_walls(&mut a);
+        a.ed.add_level("Upper", 3.0).unwrap();
+        assert!(a.ed.walls.is_empty(), "the new level is the active one and has nothing");
+        assert!(has_content(&a.ed));
     }
 
     /// Every command the editor wires is in the registry and has a rasterizable icon.

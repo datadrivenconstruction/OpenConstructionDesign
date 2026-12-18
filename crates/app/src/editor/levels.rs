@@ -243,6 +243,7 @@ impl Editor {
         if name.is_empty() || !elevation.is_finite() {
             return Err(crate::tr("level.need_name", &[]));
         }
+        self.level_name_free(None, name)?;
         match self.model.add_level(name, elevation) {
             Ok(id) => {
                 self.push(Cmd::LevelAdd(name.into(), elevation, id));
@@ -258,6 +259,17 @@ impl Editor {
             }
             Err(e) => Err(crate::tr("level.err_create", &[("e", &e.to_string())])),
         }
+    }
+
+    /// Two levels of one name cannot be told apart in lists and tags. A level that keeps its name
+    /// passes: an imported model may hold equal ones.
+    fn level_name_free(&self, id: Option<i64>, name: &str) -> Result<(), String> {
+        let ls = self.levels();
+        let kept = ls.iter().any(|l| Some(l.0) == id && l.1 == name);
+        if !kept && ls.iter().any(|l| Some(l.0) != id && l.1 == name) {
+            return Err(crate::tr("fam_part.name_taken", &[]));
+        }
+        Ok(())
     }
 
     /// Rename and/or a new elevation; one undo.
@@ -281,6 +293,7 @@ impl Editor {
         reload: impl FnOnce(&mut Self) -> Result<(), ddc_model::Error>,
     ) -> Result<(), String> {
         let name = name.trim();
+        self.level_name_free(Some(id), name)?;
         if let Err(e) = self.model.update_level(id, name, elevation) {
             return Err(crate::tr("level.err_edit", &[("e", &e.to_string())]));
         }
@@ -659,6 +672,22 @@ mod tests {
         let before = e.levels();
         assert!(e.try_edit_level(l1, "L2", 0.0).is_err());
         assert_eq!(e.levels(), before, "refused rename writes nothing");
+    }
+
+    /// A taken name is refused in words about the name, not as a database fault, and nothing is
+    /// written; the model itself says so too (an assistant or an import has no dialog).
+    #[test]
+    fn a_taken_level_name_is_refused_by_its_name() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let (l1, n1) = (e.level, e.levels()[0].1.clone());
+        let before = e.levels();
+        let want = crate::tr("fam_part.name_taken", &[]);
+        assert_eq!(e.try_add_level(&format!(" {n1} "), 6.0), Err(want.clone()));
+        assert_eq!((e.levels(), e.level), (before, l1));
+        let l2 = e.add_level("L2", 3.0).unwrap();
+        assert_eq!(e.try_edit_level(l2, &n1, 3.0), Err(want));
+        let raw = e.model.add_level("L2", 9.0).unwrap_err();
+        assert!(matches!(raw, ddc_model::Error::Invalid(_)), "{raw:?}");
     }
 
     #[test]
