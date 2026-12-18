@@ -1530,7 +1530,7 @@ pub fn clash_html(
         s.push_str("<tr>");
         for (j, c) in r.iter().enumerate() {
             match c {
-                C::Num(x) | C::Subtotal(_, x) => {
+                C::Num(x) | C::Subtotal(_, x) | C::Partial(x, _) => {
                     s.push_str(&format!("<td class=\"n\">{}</td>", num(j, *x)));
                 }
                 C::Text(t) => s.push_str(&format!("<td>{}</td>", esc(t))),

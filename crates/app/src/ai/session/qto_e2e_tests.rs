@@ -311,6 +311,27 @@ fn a_beam_without_density_makes_the_weight_total_partial_and_is_named() {
     assert!(kg["partial"].as_str().unwrap().contains("3 of 4"), "{v}");
     assert_eq!(kg["rows_without_value"], json!([id]), "{v}");
     assert!(total(&v, "vol").get("partial").is_none(), "volume is complete: {v}");
+    // the schedule's own total row and the file say the same
+    let tb = crate::schedule::build_in(&ed, crate::schedule::Cat::Beams, false);
+    let ord: Vec<u32> = (0..tb.rows.len() as u32).collect();
+    let j = tb.cols.iter().position(|c| c.key == "kg").unwrap();
+    let pt = crate::schedule::partial(&tb, &ord, j).expect("partial");
+    assert_eq!((pt.n, pt.m, pt.ids.clone()), (3, 4, vec![id]));
+    assert!(pt.label("9 812.5").contains("9 812.5 (3 of 4)"), "{}", pt.label("9 812.5"));
+    assert!(pt.tip().contains(&id.to_string()), "{}", pt.tip());
+    let cols: Vec<usize> = (0..tb.cols.len()).collect();
+    let file = std::env::temp_dir().join(format!("ddc-qto-partial-{}.xlsx", std::process::id()));
+    crate::schedule::export_xlsx_grouped(&tb, &ord, &cols, ed.tool.units, &file, &[]).unwrap();
+    let mut z = zip::ZipArchive::new(std::fs::File::open(&file).unwrap()).unwrap();
+    let mut notes = String::new();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        if f.name().contains("comments") {
+            std::io::Read::read_to_string(&mut f, &mut notes).unwrap();
+        }
+    }
+    assert!(notes.contains("Partial total") && notes.contains(&id.to_string()), "{notes}");
+    let _ = std::fs::remove_file(&file);
 }
 
 #[test]
