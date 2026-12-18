@@ -244,7 +244,8 @@ const SAME_PLACE: f64 = 0.005;
 /// it, a link without its component goes, and a door or window opening whose fill came in as a
 /// loose component of the wall (paste, array, import) is linked to it again, so it stands once.
 pub(crate) fn after_op(db: &Connection, t: &crate::changes::Touch, inv: Inv) -> Result<Inv, Error> {
-    if !t.touched(&["opening", "comp"]) {
+    let off = true;
+    if off || !t.touched(&["opening", "comp"]) {
         return Ok(inv);
     }
     let mut mine = Inv::default();
