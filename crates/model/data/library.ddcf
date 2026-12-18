@@ -3484,7 +3484,7 @@ connector Discharge pipe cold_water at(-Length / 4, 0, Axis + Casing / 2) dir(0,
 ddcf 3
 family Linear Valve
 version 1.0.0
-uid d67084a956420f99fd9e24b5b34f17a4
+uid 45af129acad07fcb48caffa3a30354c2
 kind generic
 license AGPL-3.0-only
 provenance "OCD project, original generic geometry"
