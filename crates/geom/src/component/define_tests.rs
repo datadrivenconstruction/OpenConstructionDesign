@@ -114,6 +114,8 @@ fn table() -> FamilyDef {
         connectors: vec![],
         ifc: None,
         symbols: vec![],
+        families: vec![],
+        nests: vec![],
     }
 }
 
