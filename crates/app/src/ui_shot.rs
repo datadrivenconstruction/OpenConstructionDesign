@@ -33,6 +33,7 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
+//!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo window|plan  a scanned 8 x 6 m room as a point cloud; `window`: the Point clouds window open
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
@@ -118,6 +119,7 @@ const ACTIONS: &[&str] = &[
     "select-room",
     "click-demo",
     "area-demo",
+    "look-demo",
     "pc-demo",
     "area-plan",
     "area-cat",
@@ -781,6 +783,11 @@ pub fn run(
             },
             "click-demo" => {
                 crate::click_edit::demo(&mut app.ed, &s.arg).map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
+            "look-demo" => {
+                let (name, lod) = s.arg.rsplit_once(' ').filter(|(_, l)| matches!(*l, "coarse" | "medium" | "fine")).unwrap_or((s.arg.as_str(), "medium"));
+                crate::shot_scenes::look_family(&mut app.ed, name.trim(), lod).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
             "area-demo" => {
