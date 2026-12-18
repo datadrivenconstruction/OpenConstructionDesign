@@ -1,0 +1,23 @@
+size 1366x900
+run help.sample
+quiet
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+sky noon
+frames 60
+shot noon.png
+sky morning
+frames 60
+shot morning.png
+sky evening
+frames 60
+shot evening.png
+sky overcast
+frames 60
+shot overcast.png
+sky noon
+cam -9,-13,2 6,4.5,3.5
+frames 60
+shot low-noon.png
