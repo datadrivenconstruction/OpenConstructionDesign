@@ -60,5 +60,6 @@
  "erp_pick.all": "Valittu ERP:stä: {n}",
  "erp_pick.some": "Valittu ERP:stä: {n}/{m}. Ei tässä mallissa: {k}",
  "erp_pick.none": "Yksikään ERP:n {m} elementistä ei ole tässä mallissa",
- "erp_pick.unkeyed": "Valinnassa ei ole malliosia, joten ERP ei näytä sille kustannusarviorivejä"
+ "erp_pick.unkeyed": "Valinnassa ei ole malliosia, joten ERP ei näytä sille kustannusarviorivejä",
+ "erp.step.reply": "Lähetetty, odotetaan ERP:n vahvistusta (Peruuta ei enää päde)"
 }

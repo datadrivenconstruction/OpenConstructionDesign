@@ -60,5 +60,6 @@
  "erp_pick.all": "Odabrano iz ERP-a: {n}",
  "erp_pick.some": "Odabrano iz ERP-a: {n} od {m}. Nije u ovom modelu: {k}",
  "erp_pick.none": "Nijedan od {m} elemenata iz ERP-a nije u ovom modelu",
- "erp_pick.unkeyed": "Odabir ne sadrži elemente modela pa ERP za njega ne prikazuje stavke troškovnika"
+ "erp_pick.unkeyed": "Odabir ne sadrži elemente modela pa ERP za njega ne prikazuje stavke troškovnika",
+ "erp.step.reply": "Poslano, čeka se potvrda ERP-a (Odustani više ne vrijedi)"
 }

@@ -484,15 +484,7 @@ impl PublishJob {
         c.set_bytes(true);
         progress("upload");
         let replied = std::cell::Cell::new(false);
-        let up = self.client.upload_with(&self.project_id, &out, &|d, t| {
-            // all bytes are out: Cancel can no longer stop the revision, so the card says so
-            if t > 0 && d >= t && c.is_cancelled() && !replied.replace(true) {
-                c.phase("erp.step.reply", UPLOAD_FROM, 1.0);
-            }
-            c.set_total(t);
-            c.set(d);
-            !c.is_cancelled()
-        });
+        let up = self.client.upload_with(&self.project_id, &out, &|d, t| upload_tick(c, &replied, d, t));
         let v = match up {
             Err(_) if c.is_cancelled() => {
                 let _ = std::fs::remove_file(&out);
@@ -550,6 +542,18 @@ impl PublishJob {
         std::fs::write(&stub, zip).map_err(|e| io(&stub, e))?;
         Ok(stub)
     }
+}
+
+/// One progress report of the upload. All bytes out: the wait for the ERP's reply begins, and
+/// Cancel can no longer stop the revision, so the card says so (whether or not Cancel was
+/// pressed yet: the reader may never call again). Returns false to stop the upload.
+pub(super) fn upload_tick(c: &Progress, replied: &std::cell::Cell<bool>, d: u64, t: u64) -> bool {
+    if t > 0 && d >= t && !replied.replace(true) {
+        c.phase("erp.step.reply", UPLOAD_FROM, 1.0);
+    }
+    c.set_total(t);
+    c.set(d);
+    !c.is_cancelled()
 }
 
 #[cfg(test)]
