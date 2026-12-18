@@ -419,64 +419,6 @@ fn fs(i: VOut) -> @location(0) vec4<f32> {
     return shade(i);
 }
 
-struct LineOut {
-    @location(0) color: vec4<f32>,
-    @builtin(frag_depth) depth: f32,
-};
-
-// Depth of an edge fragment. A line and the face it lies on disagree by up to half a pixel of the
-// face's slope, so the edge takes the depth of the surface seen at its pixel (the pre-pass) when
-// it lies in that surface. The test is the distance to its plane in metres, whatever the slope
-// and the distance. An edge of a bar or a pipe centimetres inside goes to the far end: at its own
-// depth it would show in the samples of the pixel where the sloping face lies deeper.
-fn line_depth(i: VOut) -> f32 {
-    let z = i.clip.z;
-    let ip = vec2<i32>(i.clip.xy);
-    let last = vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1);
-    let d = textureLoad(depth_tex, clamp(ip, vec2<i32>(0), last), 0).x;
-    // X-ray: the pre-pass holds faces that hide nothing
-    if (d <= 0.0 || u.style.x > 3.5) { return z; }
-    let px = vec2<f32>(ip) + vec2<f32>(0.5);
-    let q = world_at(px, d);
-    let far = eye_len(i.world);
-    let tol = 0.004 + 2e-5 * far;
-    var seen = far - eye_len(q) < tol;
-    // the faces meeting at the pixel: one candidate plane per side pair, if the four pixels of
-    // that corner do lie in one plane (depth is linear over the screen on a plane)
-    var dx = 1.0;
-    var dy = 1.0;
-    for (var k = 0; k < 4; k = k + 1) {
-        let o = vec2<i32>(select(-1, 1, (k & 1) == 1), select(-1, 1, k > 1));
-        let da = textureLoad(depth_tex, clamp(ip + vec2<i32>(o.x, 0), vec2<i32>(0), last), 0).x;
-        let db = textureLoad(depth_tex, clamp(ip + vec2<i32>(0, o.y), vec2<i32>(0), last), 0).x;
-        let dc = textureLoad(depth_tex, clamp(ip + o, vec2<i32>(0), last), 0).x;
-        if (da <= 0.0 || db <= 0.0 || dc <= 0.0) { continue; }
-        if (abs(d + dc - da - db) * far > tol * d) { continue; }
-        dx = min(dx, abs(da - d));
-        dy = min(dy, abs(db - d));
-        let a = world_at(px + vec2<f32>(f32(o.x), 0.0), da) - q;
-        let b = world_at(px + vec2<f32>(0.0, f32(o.y)), db) - q;
-        let c = cross(a, b);
-        let len = length(c);
-        if (len <= 0.0) { continue; }
-        var n = c / len;
-        if (dot(n, u.eye.xyz - q) < 0.0) { n = -n; }
-        if (dot(n, q - i.world) < tol) { seen = true; }
-    }
-    if (!seen) { return 0.0; }
-    if (dx >= 1.0 || dy >= 1.0) { return max(z, min(d * 1.00001, 1.0)); }
-    // half a pixel of slope: every sample of the pixel takes the line
-    return max(z, min((d + 0.5 * (dx + dy)) * 1.00001, 1.0));
-}
-
-@fragment
-fn fs_line(i: VOut) -> LineOut {
-    var o: LineOut;
-    o.color = shade(i);
-    o.depth = line_depth(i);
-    return o;
-}
-
 // X-ray: every face at the style's coverage, blended (no depth write), so the frame stays even.
 @fragment
 fn fs_xray(i: VOut) -> @location(0) vec4<f32> {

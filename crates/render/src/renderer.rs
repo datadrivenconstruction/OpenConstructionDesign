@@ -762,8 +762,16 @@ fn hdr_pipelines(device: &wgpu::Device, post: &wgpu::ShaderModule, l: HdrLayouts
 }
 
 #[cfg(feature = "gpu")]
+// faces sit slightly back so edges on them do not flicker
 /// Sample counts of the main sets built with the renderer (`FrameFx::samples` is 1 or 4).
 const WARM_SAMPLES: [u32; 2] = [1, 4];
+
+#[cfg(feature = "gpu")]
+const FACE_BIAS: wgpu::DepthBiasState = wgpu::DepthBiasState {
+    constant: -2,
+    slope_scale: -1.5,
+    clamp: 0.0,
+};
 
 #[cfg(feature = "gpu")]
 impl MainSet {
@@ -817,10 +825,7 @@ impl MainSet {
             samples,
         };
         [
-            // faces keep their true depth: pushed back by their slope they would give way to what lies
-            // centimetres inside them once a pixel spans more than that. The edges drawn on them
-            // come forward instead, where they lie on the surface seen (`fs_line`)
-            mp(("vs", Some("fs")), true, tri, None, (true, less), none),
+            mp(("vs", Some("fs")), true, tri, None, (true, less), FACE_BIAS),
             mp(
                 ("vs", Some("fs_glass")),
                 true,
@@ -830,7 +835,7 @@ impl MainSet {
                 none,
             ),
             mp(
-                ("vs", Some("fs_line")),
+                ("vs", Some("fs")),
                 true,
                 wgpu::PrimitiveTopology::LineList,
                 blend,
@@ -1666,7 +1671,7 @@ impl Renderer {
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     color: Some((format, None)),
                     depth: Some((DEPTH, true, wgpu::CompareFunction::Greater)),
-                    bias: Default::default(),
+                    bias: FACE_BIAS,
                     samples,
                 };
                 // the HDR frame's glass: blended, no depth write, as the shared glass pipeline
