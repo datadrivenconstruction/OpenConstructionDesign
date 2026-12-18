@@ -12,5 +12,6 @@
  "railing.host_stair": "Auf Treppe #{id}",
  "railing.host_path": "Geländer skizzieren",
  "railing.length": "Länge",
+ "stair.plan_up": "AUF",
  "stair.deleted_with": "mit {n} aufgesetzten Geländern"
 }

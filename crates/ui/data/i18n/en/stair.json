@@ -12,5 +12,6 @@
  "railing.host_stair": "Hosted on stair #{id}",
  "railing.host_path": "Sketch railing",
  "railing.length": "Length",
+ "stair.plan_up": "UP",
  "stair.deleted_with": "with {n} hosted railings"
 }
