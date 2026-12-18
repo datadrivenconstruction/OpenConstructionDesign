@@ -201,3 +201,47 @@ fn a_category_or_host_in_other_words_is_read() {
     let p = prepare(&d);
     assert_eq!(p.problems[0].path, "/category");
 }
+
+#[test]
+fn every_coverage_object_passes_the_one_call_check() {
+    let mut bad = vec![];
+    for (key, text) in crate::family_coverage::SET {
+        let p = prepare_text(text);
+        let built = crate::family_def_from_json(&p.def.to_string()).and_then(|d| define::define(&d).map(|_| ()));
+        if !p.ok() || built.is_err() {
+            bad.push(format!("{key}: {} {built:?}", p.problems_text()));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn bare_numbers_in_lofts_symbols_and_curves_take_the_family_unit() {
+    let d = json!({"name": "Basin", "category": "furniture", "unit": "mm",
+        "params": [{"name": "W", "type": "length", "default": 600}],
+        "forms": [
+            {"name": "Bowl", "loft": [{"superellipse": [0, 0, "W / 2", 200, 2]}, {"superellipse": [0, 0, 300, 220, 4]}], "z": [0, 150], "shell": 12},
+            {"name": "Pipe", "sweep": {"circle": [0, 0, 20]}, "path": [[0, 0, 0], [0, 0, 300], [200, 0, 300]], "bend": 60}],
+        "symbols": [{"arc": [0, 0, 250, 0, 180]}, {"line": [-300, 0, 300, 0]}]});
+    let p = prepare(&d);
+    assert!(p.ok(), "{}", p.problems_text());
+    let f = &p.def["forms"];
+    assert_eq!(f[0]["loft"][0]["superellipse"][3], json!("200mm"));
+    // the exponent of a superellipse is a plain number
+    assert_eq!(f[0]["loft"][1]["superellipse"], json!([0, 0, "300mm", "220mm", 4]));
+    assert_eq!((&f[0]["shell"], &f[1]["bend"]), (&json!("12mm"), &json!("60mm")));
+    assert_eq!(p.def["symbols"][0]["arc"], json!([0, 0, "250mm", 0, "180deg"]));
+    assert_eq!(p.def["symbols"][1]["line"], json!(["-300mm", 0, "300mm", 0]));
+}
+
+#[test]
+fn a_broken_symbol_is_reported_with_the_other_problems() {
+    let mut d = desk();
+    d["symbols"] = json!([{"arc": ["0mm", "0mm", "Width"]}, {"line": ["0mm", "0mm", "Width", "Depth"]}]);
+    d["forms"][0]["z"][1] = json!("Hieght");
+    let p = prepare(&d);
+    let paths: Vec<&str> = p.problems.iter().map(|x| x.path.as_str()).collect();
+    assert!(paths.iter().any(|x| x.starts_with("/symbols/0")), "{}", p.problems_text());
+    assert!(paths.contains(&"/forms/0"), "{}", p.problems_text());
+    assert_eq!(p.problems.len(), 2, "{}", p.problems_text());
+}

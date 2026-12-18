@@ -83,7 +83,7 @@ pub const MAX_LISTED: usize = 30;
 /// Rounds of the check: each one finds one problem and sets its item aside.
 pub const MAX_ROUNDS: usize = 40;
 
-const LIST_KEYS: [&str; 7] = ["params", "refs", "constraints", "forms", "types", "tests", "connectors"];
+const LIST_KEYS: [&str; 8] = ["params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols"];
 
 fn problem(p: &mut Prepared, path: impl Into<String>, code: &str, msg: impl Into<String>, fix: Option<String>) {
     let x = Problem { path: path.into(), code: code.into(), msg: msg.into(), fix };
@@ -701,13 +701,20 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                 out.push((path, t));
             }
             J::Array(a) => a.iter_mut().enumerate().for_each(|(i, x)| walk(x, u, format!("{path}/{i}"), out)),
-            J::Object(m) => m.iter_mut().for_each(|(k, x)| walk(x, u, format!("{path}/{k}"), out)),
+            J::Object(m) => m.iter_mut().for_each(|(k, x)| match (k.as_str(), x) {
+                // the 5th value of these profiles is a plain number (exponent, egg factor)
+                ("superellipse" | "egg", J::Array(a)) => {
+                    a.iter_mut().take(4).enumerate().for_each(|(i, y)| walk(y, u, format!("{path}/{k}/{i}"), out))
+                }
+                (_, x) => walk(x, u, format!("{path}/{k}"), out),
+            }),
             _ => {}
         }
     }
     let mut out = vec![];
-    let slots: [(&str, &[&str], &[&str]); 4] = [
-        ("forms", &["extrude", "revolve", "sweep", "blend", "z", "path", "axis"], &["angle"]),
+    let slots: [(&str, &[&str], &[&str]); 5] = [
+        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend"], &["angle"]),
+        ("symbols", &["line", "circle", "rect", "poly", "loop"], &[]),
         ("refs", &["at", "free"], &[]),
         ("constraints", &["dim"], &["angle"]),
         ("connectors", &["at", "size"], &[]),
@@ -717,6 +724,13 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         for (i, it) in items.iter_mut().enumerate() {
             let Some(m) = it.as_object_mut() else { continue };
             for (k, v) in m.iter_mut() {
+                if let ("arc", J::Array(a)) = (k.as_str(), &mut *v) {
+                    // arc [cx, cy, r, a0, a1]: three lengths, two angles
+                    for (j, y) in a.iter_mut().enumerate() {
+                        walk(y, if j < 3 { unit } else { unit.map(|_| "deg") }, format!("/{list}/{i}/arc/{j}"), &mut out);
+                    }
+                    continue;
+                }
                 let u = if lens.contains(&k.as_str()) {
                     unit
                 } else if angles.contains(&k.as_str()) {
@@ -801,7 +815,7 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
     }
     let mut fixed = vec![];
     let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side"];
-    for list in ["params", "refs", "constraints", "forms", "connectors"] {
+    for list in ["params", "refs", "constraints", "forms", "connectors", "symbols"] {
         let Some(items) = list_mut(o, list) else { continue };
         for it in items.iter_mut() {
             if list == "params" {
@@ -974,7 +988,7 @@ fn check(p: &mut Prepared, org: &Origins) {
                 continue;
             }
         }
-        if let Some((k @ ("forms" | "constraints" | "connectors" | "types" | "tests"), i, _)) = at {
+        if let Some((k @ ("forms" | "constraints" | "connectors" | "types" | "tests" | "symbols"), i, _)) = at {
             if remove(&mut scratch, &mut idx, k, i) {
                 continue;
             }
