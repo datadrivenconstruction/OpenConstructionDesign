@@ -249,6 +249,11 @@ impl GfxLayer {
         tag_with(table.and_then(|t| self.paint.elem(t, target.id)), tag)
     }
 
+    /// Every element is drawn the same way in both.
+    pub fn same_paint(&self, o: &GfxLayer) -> bool {
+        Arc::ptr_eq(&self.paint, &o.paint) || self.paint == o.paint
+    }
+
     fn same_view(&self, o: &GfxLayer) -> bool {
         Arc::ptr_eq(&self.paint, &o.paint) && self.thin == o.thin && self.hide == o.hide && self.hide_parts == o.hide_parts
     }
