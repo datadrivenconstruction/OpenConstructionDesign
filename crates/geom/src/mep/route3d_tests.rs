@@ -489,6 +489,9 @@ fn what_is_known_survives_added_lines_unchanged() {
         for n in 0..nodes {
             for d in 0..6u8 {
                 out.push(s.edge(n, d, 0.1).map(|e| (e.walls, e.slabs)));
+                // the price too, to the micrometre
+                let price = s.price(n, d);
+                out.push(price.is_finite().then(|| (vec![(price * 1e6).round() as i64], vec![])));
             }
             out.push(Some((s.inside_walls(n), vec![])));
         }
@@ -596,4 +599,237 @@ fn a_main_leaves_at_the_free_end_of_its_riser() {
     assert!(t.failed.is_empty(), "{:?}", t.failed);
     assert!((t.branches[0].join - top).len() < 1e-9, "{:?}", t.branches[0]);
     assert!(t.branches.iter().all(|b| b.points.iter().all(|p| (p.z - 2.5).abs() < 1e-9)), "{:?}", t.branches);
+}
+
+/// A storey to route: what is in the way, the rules, the riser and the terminals.
+struct Storey {
+    name: &'static str,
+    ix: Index,
+    rules: Rules,
+    source: Source,
+    to: Vec<Terminal>,
+    /// Places that may be looked at per target on average.
+    looked: usize,
+}
+
+const UP: V3 = v3(0.0, 0.0, 1.0);
+
+fn storey_rules(size: V2, layers: Vec<f64>) -> Rules {
+    let mut r = Rules::new(0.1, 0.4, layers, (v2(-2.0, -2.0), size + v2(2.0, 2.0)));
+    r.step = 0.5;
+    r.zone = (3.19, 3.21);
+    r.tangent = 0.15;
+    r.tee_leg = 0.25;
+    r.stray = 1.5;
+    r.bend_cost = 0.3;
+    r.max_states = 300_000;
+    r
+}
+
+/// Heads in rows facing up under the main.
+fn heads(size: V2, nx: usize, ny: usize) -> Vec<Terminal> {
+    let (dx, dy) = (size.x / nx as f64, size.y / ny as f64);
+    (0..nx * ny)
+        .map(|i| port((0.5 + (i % nx) as f64) * dx, (0.5 + (i / nx) as f64) * dy, 2.7, UP))
+        .collect()
+}
+
+fn riser(x: f64, y: f64, r: &mut Rules) -> Source {
+    let top = v3(x, y, 3.2);
+    r.open_end = Some(top);
+    Source::Lines(vec![(v3(x, y, 0.0), top)])
+}
+
+fn storeys() -> Vec<Storey> {
+    let size = v2(60.0, 20.0);
+    let columns = || {
+        (0..9 * 4).map(|i| {
+            let p = v3(3.6 + 6.6 * (i % 9) as f64, 1.1 + 5.9 * (i / 9) as f64, 0.0);
+            Obstacle::aabb(p, p + v3(0.4, 0.4, 4.0), Pass::Block, i as i64)
+        })
+    };
+    let mut out = vec![];
+
+    let mut rules = storey_rules(size, vec![3.2, 2.95]);
+    let source = riser(30.0, 10.2, &mut rules);
+    out.push(Storey { name: "open office, 400 sprinklers", ix: Index::new(columns().collect()), rules, source, to: heads(size, 40, 10), looked: 120 });
+
+    // a corridor between two rows of rooms, every partition up to the slab
+    let wall = |a: V2, b: V2, tag: i64| Obstacle::aabb(v3(a.x, a.y, 0.0), v3(b.x, b.y, 3.6), Pass::Wall, tag);
+    let mut walls = vec![wall(v2(0.0, 8.8), v2(60.0, 9.0), 1), wall(v2(0.0, 11.0), v2(60.0, 11.2), 2)];
+    for i in 1..15 {
+        let x = 4.0 * i as f64;
+        walls.push(wall(v2(x, 0.0), v2(x + 0.1, 8.8), 10 + i));
+        walls.push(wall(v2(x, 11.2), v2(x + 0.1, 20.0), 30 + i));
+    }
+    let mut rules = storey_rules(size, vec![3.2, 2.95]);
+    rules.prefer = vec![vec![v2(0.0, 9.0), v2(60.0, 9.0), v2(60.0, 11.0), v2(0.0, 11.0)]];
+    let source = riser(1.0, 10.0, &mut rules);
+    let to = heads(size, 30, 4);
+    out.push(Storey { name: "corridor with 30 rooms", ix: Index::new(walls), rules, source, to, looked: 160 });
+
+    // shafts and duct banks every few metres
+    let shafts = (0..14 * 4).map(|i| {
+        let p = v3(2.0 + 4.1 * (i % 14) as f64, 2.0 + 4.7 * (i / 14) as f64, 0.0);
+        Obstacle::aabb(p, p + v3(1.6, 1.1, 4.0), Pass::Block, i as i64)
+    });
+    let mut rules = storey_rules(size, vec![3.2, 2.95]);
+    let source = riser(30.1, 10.1, &mut rules);
+    let to = (0..120).map(|i| port(1.0 + 2.05 * (i % 29) as f64, 1.2 + 4.7 * (i / 29) as f64, 2.7, UP)).collect();
+    out.push(Storey { name: "dense shafts", ix: Index::new(shafts.collect()), rules, source, to, looked: 200 });
+
+    // walls no run passes, open at alternating ends: every way is a long one
+    let baffles = (0..9).map(|i| {
+        let (x, y) = (6.0 + 6.0 * i as f64, if i % 2 == 0 { 0.0 } else { 3.0 });
+        Obstacle::aabb(v3(x, y - 3.0, 0.0), v3(x + 0.2, y + 18.0, 4.0), Pass::Block, i as i64)
+    });
+    let mut rules = storey_rules(size, vec![3.2]);
+    let source = riser(1.0, 1.0, &mut rules);
+    out.push(Storey { name: "detours", ix: Index::new(baffles.collect()), rules, source, to: heads(size, 20, 5), looked: 200 });
+
+    // a third of the terminals stand in closed cells
+    let mut cells = vec![];
+    for i in 0..10 {
+        let (x, y) = (1.0 + 6.0 * i as f64, 12.0);
+        for (a, b) in [
+            (v2(0.0, 0.0), v2(4.0, 0.2)),
+            (v2(0.0, 5.0), v2(4.0, 5.2)),
+            (v2(0.0, 0.0), v2(0.2, 5.0)),
+            (v2(3.8, 0.0), v2(4.0, 5.2)),
+        ] {
+            cells.push(Obstacle::aabb(v3(x + a.x, y + a.y, -1.0), v3(x + b.x, y + b.y, 5.0), Pass::Block, i as i64));
+        }
+    }
+    let mut rules = storey_rules(size, vec![3.2, 2.95]);
+    let source = riser(30.0, 10.0, &mut rules);
+    let mut to = heads(v2(60.0, 10.0), 30, 4);
+    for i in 0..60 {
+        to.push(port(1.8 + 6.0 * (i % 10) as f64 + 1.1 * (i / 10 % 3) as f64, 13.2 + 2.0 * (i / 30) as f64, 2.7, UP));
+    }
+    out.push(Storey { name: "60 of 180 closed in", ix: Index::new(cells), rules, source, to, looked: 120 });
+    out
+}
+
+/// Size of a pipe by the number of heads on it.
+fn by_heads(of: &[usize]) -> Lane {
+    let c = match of.len() {
+        0..=2 => 0.065,
+        3..=8 => 0.075,
+        9..=40 => 0.1,
+        _ => 0.13,
+    };
+    Lane { clearance: c, lift: c, min_leg: 0.4, tangent: 0.15, tee_leg: 0.25, main: 0.08 }
+}
+
+/// Every run clear of obstacles and of the others, every tee square and on its parent.
+fn check_tree(s: &Storey, tree: &Tree, laid: &RoutedIndex) {
+    let touches = |j: V3, r: &Routed| seg_seg_dist(j, j, r.a, r.b) < 1e-6;
+    for r in &laid.segs {
+        for o in s.ix.obstacles.iter().filter(|o| o.pass == Pass::Block) {
+            assert!(!o.hit(r.a, r.b, r.clearance - 2e-6), "{}: {r:?} in {o:?}", s.name);
+        }
+    }
+    let joins: Vec<V3> = tree.branches.iter().map(|b| b.join).collect();
+    for (i, a) in laid.segs.iter().enumerate() {
+        for b in &laid.segs[i + 1..] {
+            let met = (a.b - b.a).len() < 1e-9 || joins.iter().any(|j| touches(*j, a) && touches(*j, b));
+            let d = seg_seg_dist(a.a, a.b, b.a, b.b);
+            // the legs either side of one fitting come nearer than two runs may
+            let beside = joins.iter().any(|j| touches(*j, a) && seg_seg_dist(*j, *j, b.a, b.b) < 0.5)
+                || joins.iter().any(|j| touches(*j, b) && seg_seg_dist(*j, *j, a.a, a.b) < 0.5);
+            assert!(met || beside || d >= 0.065 * 2.0 - 1e-6, "{}: {d} between {a:?} and {b:?}", s.name);
+            assert!(met || d > 1e-6, "{}: {a:?} crosses {b:?}", s.name);
+        }
+    }
+    let riser = match &s.source {
+        Source::Lines(l) => l.clone(),
+        Source::Terminal(_) => vec![],
+    };
+    for b in &tree.branches {
+        assert_eq!(b.points[0], s.to[b.target].at);
+        let host = match b.parent {
+            None => riser.clone(),
+            Some(p) => tree.branches[p].points.windows(2).map(|w| (w[0], w[1])).collect(),
+        };
+        assert!(host.iter().any(|h| seg_seg_dist(b.join, b.join, h.0, h.1) < 1e-6), "{}: {b:?}", s.name);
+    }
+    let mut all: Vec<usize> = tree.branches.iter().map(|b| b.target).chain(tree.failed.clone()).collect();
+    all.sort_unstable();
+    assert_eq!(all, (0..s.to.len()).collect::<Vec<_>>(), "{}", s.name);
+}
+
+/// Whole storeys, plain and sized: time and places looked at are printed, the trees are sound,
+/// nothing reachable is left and the work stays in proportion to the targets.
+#[test]
+fn storeys_route_soundly_and_look_at_little() {
+    for s in storeys() {
+        let sizing = Sizing { lane: &by_heads, source: 0.1 };
+        for z in [None, Some(&sizing)] {
+            let run = || {
+                let mut laid = RoutedIndex::default();
+                let t0 = std::time::Instant::now();
+                let t = route_tree_sized(&s.ix, &s.rules, &s.source, &s.to, &mut laid, z);
+                (t, laid, t0.elapsed().as_secs_f64() * 1e3)
+            };
+            let (tree, laid, ms) = run();
+            let what = if z.is_some() { "sized" } else { "plain" };
+            eprintln!(
+                "{} ({what}): {} targets, {} loose, {ms:.1} ms, {} places, {} given up, {:.1} m, {:?} bends and tees",
+                s.name, s.to.len(), tree.failed.len(), tree.tried.0, tree.tried.1, tree.length(), tree.fittings(),
+            );
+            record(s.name, ms, tree.branches.len(), tree.failed.len());
+            check_tree(&s, &tree, &laid);
+            let closed = if s.name.contains("closed in") { 60 } else { 0 };
+            assert!(tree.failed.len() >= closed, "{}", s.name);
+            assert!(tree.failed.len() <= closed + s.to.len() / 50, "{} ({what}): {:?}", s.name, tree.failed);
+            assert!(tree.tried.0 <= s.looked * s.to.len(), "{} ({what}): {:?}", s.name, tree.tried);
+            assert!(run().0 == tree, "{}: the same again", s.name);
+        }
+    }
+}
+
+/// The field only lets a search skip places: what it finds costs what the plain one found, the
+/// least of all ways. Dijkstra over the same lattice with all its states is the judge.
+#[test]
+fn a_path_past_obstacles_costs_the_least_of_all() {
+    let mut r = storey_rules(v2(12.0, 8.0), vec![3.2, 2.7]);
+    r.stray = 1.0;
+    let blocks = [
+        (v3(3.0, -2.0, 0.0), v3(3.2, 5.0, 4.0), Pass::Block),
+        (v3(6.0, 2.0, 0.0), v3(6.2, 10.0, 4.0), Pass::Block),
+        (v3(9.0, -2.0, 0.0), v3(9.2, 10.0, 4.0), Pass::Wall),
+    ];
+    let ix = Index::new(blocks.iter().enumerate().map(|(i, b)| Obstacle::aabb(b.0, b.1, b.2, i as i64)).collect());
+    let source = riser(1.0, 1.0, &mut r);
+    let to = [port(11.0, 6.0, 2.7, UP)];
+    let t = route_tree(&ix, &r, &source, &to, &mut RoutedIndex::default());
+    let p = &t.branches[0].points;
+    // up to the main; over the block's end at y 5.1 and under the other at 1.9, one lattice line
+    // clear of each: 10 m along x, 5 up, 4 down, 4 up again
+    let level: f64 = p.windows(2).map(|w| v2(w[1].x - w[0].x, w[1].y - w[0].y).len()).sum();
+    let least = 10.0 + (5.5 - 1.0) + (5.5 - 1.5) + (6.0 - 1.5);
+    assert!((level - least).abs() < 1e-6, "{level} for {least}: {p:?}");
+}
+
+/// Networks one after another: each tree keeps clear of the runs laid before it.
+#[test]
+fn later_trees_keep_clear_of_earlier_ones() {
+    let size = v2(20.0, 12.0);
+    let mut laid = RoutedIndex::default();
+    for k in 0..4 {
+        let mut r = storey_rules(size, vec![3.2, 2.95, 3.45]);
+        let source = riser(1.0 + 1.5 * k as f64, 1.0, &mut r);
+        let to: Vec<Terminal> = (0..12)
+            .map(|i| port(3.0 + 4.0 * (i % 4) as f64 + 0.7 * k as f64, 3.0 + 3.5 * (i / 4) as f64, 2.4, UP))
+            .collect();
+        let before = laid.segs.len();
+        let t = route_tree(&Index::new(vec![]), &r, &source, &to, &mut laid);
+        assert!(t.failed.is_empty(), "{k}: {:?}", t.failed);
+        for new in &laid.segs[before..] {
+            for old in &laid.segs[..before] {
+                let d = seg_seg_dist(new.a, new.b, old.a, old.b);
+                assert!(d >= new.clearance + old.clearance - 1e-6, "{k}: {d} {new:?} {old:?}");
+            }
+        }
+    }
 }

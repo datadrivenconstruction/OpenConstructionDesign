@@ -15,6 +15,10 @@ on:
         description: only the time of one layout_services call on four buildings
         type: boolean
         default: false
+      router:
+        description: only the pipe and duct router on synthetic storeys (ddc-geom, minutes)
+        type: boolean
+        default: false
   workflow_call:
 permissions:
   contents: read
@@ -34,6 +38,7 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - name: system libraries
+        if: ${{ !inputs.router }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
@@ -51,8 +56,11 @@ jobs:
       - name: building services (release)
         if: ${{ inputs.services }}
         run: cargo test -q --release -p ddc-app --test app_ai_e e2e_ai_services -- --nocapture --test-threads 1 2>&1 | grep -E "^MEP-|^layout |^  (.* level [0-9]+ try|loose|clash|open|conduits)|test result|panicked|not named|error"; test ${PIPESTATUS[0]} -eq 0
+      - name: router (release)
+        if: ${{ inputs.router }}
+        run: cargo test -q --release -p ddc-geom --lib route3d -- --nocapture --test-threads 1 2>&1 | grep -E -A6 "places|targets|test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
       - name: budgets
-        if: ${{ !inputs.open_time && !inputs.services }}
+        if: ${{ !inputs.open_time && !inputs.services && !inputs.router }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"
