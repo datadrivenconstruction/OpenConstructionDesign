@@ -175,6 +175,19 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
             let mut o = json!({"col": col.key, "header": schedule::header(col, units)});
             if let Some(x) = sum {
                 o["total"] = json!(fmt::num(schedule::export_num(x, col.kind, units)));
+                // a blank cell is skipped by the sum: the total then covers only the rows that have a value
+                let blank: Vec<i64> = laid
+                    .ord
+                    .iter()
+                    .map(|&i| &en.rows[i as usize])
+                    .filter(|r| matches!(&r.vals[j], schedule::Val::T(t) if !t.starts_with('#')))
+                    .map(|r| r.id)
+                    .collect();
+                if !blank.is_empty() {
+                    let n = laid.ord.len();
+                    o["partial"] = json!(format!("partial: {} of {} rows have a value; the total leaves out the others", n - blank.len(), n));
+                    o["rows_without_value"] = json!(blank.iter().take(20).collect::<Vec<_>>());
+                }
             }
             if let Some(a) = &a {
                 o["stats"] = stats(col, a);
