@@ -884,7 +884,7 @@ fn panes(sc: &Scene, f: &Frame, occ: &section::Occluders) -> Vec<ViewPrim> {
         let near = d0 - 1e-3;
         let seen = |a: V2, b: V2| occ.visible(a, b, near, near).iter().map(|(p, q)| (*q - *p).len()).sum::<f64>() > 0.99 * (b - a).len();
         if seen(v2(s0, z0), v2(s1, z1)) && seen(v2(s0, z1), v2(s1, z0)) {
-            out.push(ViewPrim::Pane { table, element: *id, ring: vec![(s0, z0), (s1, z0), (s1, z1), (s0, z1)] });
+            out.push(ViewPrim::Pane { table: *table, element: *id, ring: vec![(s0, z0), (s1, z0), (s1, z1), (s0, z1)] });
         }
     }
     out
