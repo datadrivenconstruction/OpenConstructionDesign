@@ -1692,13 +1692,27 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
     Ok(read_back(c, done, &json!({"cat": "comp", "items": [asked]}), [slot]))
 }
 
-/// A family from structured JSON. It lands as a draft: the person promotes it.
+/// A family from structured JSON. It lands as a draft: the person promotes it. Library parts and
+/// a size table are expanded, trivial slips repaired, and every problem is answered at once.
 fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let def = a["family"].clone();
+    let prepared = ddc_model::family_compose::prepare(&a["family"]);
+    if !prepared.ok() {
+        return Err(prepared.problems_text());
+    }
+    let def = prepared.def;
     super::geo_tools::check_family(&def)?;
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
     let added = c.add_item(title_of(a), why_of(a), PlanOp::DefineFamily { def }, cx.actor)?;
-    Ok(reply(c, &added_of(added, vec![format!("family:{name}")])))
+    let mut done = reply(c, &added_of(added, vec![format!("family:{name}")]));
+    if !prepared.repairs.is_empty() {
+        // the model hears what was read differently from how it wrote it
+        let t = done.reply.text.trim_end();
+        if let Some(head) = t.strip_suffix('}') {
+            let sep = if head.trim_end().ends_with('{') { "" } else { "," };
+            done.reply.text = format!("{head}{sep}\"repaired\":{}}}", json!(prepared.repairs));
+        }
+    }
+    Ok(done)
 }
 
 /// The call's `level` goes to each solid, mass, member or plate operation without `level`, so a
