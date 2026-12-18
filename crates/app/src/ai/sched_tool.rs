@@ -219,7 +219,8 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     }
     o.put("group_by", &json!(preset.group));
     o.put("groups", &json!(heads.len()));
-    o.list_capped("group_list", &heads, MAX_HEADS);
+    // a heading reads "Column: value", about as long as 25 label characters
+    o.list_capped("group_list", &heads, MAX_HEADS * 25);
     o.list("totals", &sums);
     Ok(o.finish().into())
 }

@@ -449,7 +449,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
                 col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No),
                 col("ops", tl(lang, "sched.col.openings"), K::Int, E::No),
-                col("net", tl(lang, "sched.col.net_area"), K::Area, E::No),
+                col("net", tl(lang, "dset.area.col.net"), K::Area, E::No),
             ];
             cols[1].choices = ed.types.iter().map(|t| t.name.clone()).collect();
             let mass = ed.wall_masses();
