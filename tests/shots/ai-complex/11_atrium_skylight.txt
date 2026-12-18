@@ -2,8 +2,14 @@
 size 1400x900
 ai-demo file:tests/ai_complex/11_atrium_skylight.json
 ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
 run view.3d
 wait 4
-cam 10,-3,16 10,7,3
+cam 8.2,5.2,1.6 12,9,6.5
 frames 30
 shot 11_atrium_skylight.png
+cam -4,-14,20 10,7,8
+frames 30
+shot 11_atrium_skylight_outside.png

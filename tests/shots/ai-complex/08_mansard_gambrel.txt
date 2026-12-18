@@ -2,8 +2,11 @@
 size 1400x900
 ai-demo file:tests/ai_complex/08_mansard_gambrel.json
 ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
 run view.3d
 wait 4
-cam 14,-20,10 14,4,3
+cam 4,-26,12 14,4,3
 frames 30
 shot 08_mansard_gambrel.png

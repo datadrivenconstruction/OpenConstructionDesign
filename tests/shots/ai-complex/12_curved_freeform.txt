@@ -2,8 +2,11 @@
 size 1400x900
 ai-demo file:tests/ai_complex/12_curved_freeform.json
 ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
 run view.3d
 wait 4
-cam -14,-16,10 0,0,2
+cam -16,-20,11 0,0,2
 frames 30
 shot 12_curved_freeform.png
