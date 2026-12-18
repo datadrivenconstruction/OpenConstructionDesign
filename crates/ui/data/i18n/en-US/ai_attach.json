@@ -40,5 +40,13 @@
  "api.cmd.attachments_list": "Files attached to the chat and the confirmed project requirements",
  "api.cmd.attachments_read": "Read a page range, table rows or the picture of an attached file",
  "api.cmd.underlay_trace": "Draft walls traced from an attached drawing",
- "api.cmd.underlay_detail": "Draft detail lines from the lines of an attached drawing"
+ "api.cmd.underlay_detail": "Draft detail lines from the lines of an attached drawing",
+ "ai.att.fixed": "Fixed: {what}",
+ "ai.att.fix_thickness": "{n} wall thicknesses evened to the common one",
+ "ai.att.fix_empty": "{n} empty walls left out",
+ "ai.att.fix_joined": "{n} wall pieces joined or doubles left out",
+ "ai.att.fix_corners": "{n} wall ends moved to their corners",
+ "ai.att.fix_dims": "{n} walls moved to the printed {axis} dimensions",
+ "ai.att.fix_openings": "{n} openings moved onto their walls",
+ "ai.att.fix_scale": "Sheet scale 1:{scale} read from the dimensions: {n} numbers agree"
 }

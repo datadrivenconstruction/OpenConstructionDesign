@@ -124,6 +124,55 @@ pub fn scan_picture(bytes: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
+fn fixed_keys_json(k: &[(&'static str, Vec<(&'static str, String)>)]) -> J {
+    J::from(
+        k.iter()
+            .map(|(key, args)| json!({"key": key, "args": args.iter().map(|(a, v)| (a.to_string(), json!(v))).collect::<serde_json::Map<_, _>>()}))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The reply line of one correction, in the person's language; the English text when the key
+/// is missing.
+fn fixed_line(cat: &ddc_ui::Catalog, keys: &[J], i: usize, en: &str) -> String {
+    let Some(k) = keys.get(i) else { return en.to_string() };
+    let Some(key) = k["key"].as_str() else { return en.to_string() };
+    let args: Vec<(String, String)> = k["args"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(a, v)| (a.clone(), v.as_str().unwrap_or("").to_string()))
+        .collect();
+    let refs: Vec<(&str, &str)> = args.iter().map(|(a, v)| (a.as_str(), v.as_str())).collect();
+    cat.tf(key, &refs)
+}
+
+/// Raises `plan_spaces` for one call and lowers it again however the call ends, a panic included.
+trait Spaced {
+    fn set_spaces(&mut self, on: bool);
+}
+
+impl Spaced for Core {
+    fn set_spaces(&mut self, on: bool) {
+        self.plan_spaces = on;
+    }
+}
+
+struct SpacesOn<'a, T: Spaced>(&'a mut T);
+
+impl<'a, T: Spaced> SpacesOn<'a, T> {
+    fn raise(t: &'a mut T) -> Self {
+        t.set_spaces(true);
+        Self(t)
+    }
+}
+
+impl<T: Spaced> Drop for SpacesOn<'_, T> {
+    fn drop(&mut self) {
+        self.0.set_spaces(false);
+    }
+}
+
 /// Where the sheet scale came from, in words for the receipt.
 fn scale_source(s: &ddc_io::attach::SheetScale) -> String {
     match &s.src {
@@ -343,7 +392,10 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     o.put("read", &read.info);
     o.put("found", &json!({"walls": p.walls.len(), "doors": p.report.doors, "windows": p.report.windows, "rooms": n_rooms}));
     if let Some(from) = read.info["scale_from"].as_str().filter(|f| f.starts_with("dimensions")) {
-        o.put("fixed", &json!([format!("sheet scale 1:{:.0} read from the {from}", read.info["scale"].as_f64().unwrap_or(0.0))]));
+        let scale = format!("{:.0}", read.info["scale"].as_f64().unwrap_or(0.0));
+        let n = from.split_whitespace().nth(1).unwrap_or("").to_string();
+        o.put("fixed", &json!([format!("sheet scale 1:{scale} read from the {from}")]));
+        o.put("fixed_keys", &fixed_keys_json(&[("ai.att.fix_scale", vec![("scale", scale), ("n", n)])]));
     }
     if !check.is_empty() {
         o.list("check", &check);
@@ -455,6 +507,7 @@ fn from_reading(c: &mut Core, a: &J, cx: &CallCx<'_>, file: &str) -> Result<Done
     o.put("found", &json!({"walls": p.walls.len(), "doors": doors, "windows": p.openings.len() - doors, "rooms": n_rooms}));
     if !p.fixed.is_empty() {
         o.put("fixed", &json!(p.fixed));
+        o.put("fixed_keys", &fixed_keys_json(&p.fixed_keys));
     }
     if !check.is_empty() {
         o.list("check", &check);
@@ -534,9 +587,10 @@ fn read_turn(
     }
     let cancel = conv.cancel_token();
     let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor: ACTOR_CHAT, lang: c.lang };
-    c.plan_spaces = true;
-    let out = ToolHost::call(c, ddc_ai::catalog::PLAN_FROM_IMAGE, &args, &cx);
-    c.plan_spaces = false;
+    let out = {
+        let mut g = SpacesOn::raise(&mut *c);
+        ToolHost::call(&mut *g.0, ddc_ai::catalog::PLAN_FROM_IMAGE, &args, &cx)
+    };
     if out.is_error {
         return Err((!cancel.is_cancelled()).then(|| super::fmt::clip(&out.text, 400)));
     }
@@ -552,9 +606,10 @@ fn read_turn(
         reply.push_str("\n\n");
         reply.push_str(&cat.t("ai.att.plan_check"));
         // what was corrected on this computer is said too: the person sees every change made
-        for f in fixed.iter().take(10) {
-            reply.push_str("\n- fixed: ");
-            reply.push_str(&super::fmt::clip(f, 200));
+        let keys = r["fixed_keys"].as_array().cloned().unwrap_or_default();
+        for (i, f) in fixed.iter().enumerate().take(10) {
+            reply.push_str("\n- ");
+            reply.push_str(&cat.tf("ai.att.fixed", &[("what", &super::fmt::clip(&fixed_line(cat, &keys, i, f), 200))]));
         }
         for v in check.iter().take(20) {
             reply.push_str("\n- ");
@@ -598,4 +653,38 @@ fn check_line(v: &J) -> String {
         s.push_str(&format!(": {r}"));
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Probe(bool);
+
+    impl Spaced for Probe {
+        fn set_spaces(&mut self, on: bool) {
+            self.0 = on;
+        }
+    }
+
+    #[test]
+    fn the_spaces_flag_is_lowered_after_a_panic() {
+        let mut p = Probe::default();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let g = SpacesOn::raise(&mut p);
+            assert!(g.0 .0);
+            panic!("tool call failed");
+        }));
+        assert!(r.is_err());
+        assert!(!p.0);
+    }
+
+    #[test]
+    fn fixed_keys_round_trip_through_json() {
+        let j = fixed_keys_json(&[("ai.att.fix_dims", vec![("n", "3".to_string()), ("axis", "x".to_string())])]);
+        assert_eq!(j[0]["key"], "ai.att.fix_dims");
+        assert_eq!(j[0]["args"]["n"], "3");
+        assert_eq!(j[0]["args"]["axis"], "x");
+    }
 }

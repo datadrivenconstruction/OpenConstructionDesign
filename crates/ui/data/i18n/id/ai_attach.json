@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Model yang dipilih tidak dapat melihat gambar. Pilih model lain di pengaturan.",
  "ai.att.plan_web": "Membaca gambar sebagai denah tidak tersedia di browser",
  "ai.att.plan_cut": "Jawaban terpotong",
- "ai.att.plan_bad": "Gambar tidak dapat dibuka"
+ "ai.att.plan_bad": "Gambar tidak dapat dibuka",
+ "ai.att.fixed": "Diperbaiki: {what}",
+ "ai.att.fix_thickness": "{n} ketebalan dinding disamakan dengan yang umum",
+ "ai.att.fix_empty": "{n} dinding kosong dilewati",
+ "ai.att.fix_joined": "{n} potongan dinding digabung atau duplikat dilewati",
+ "ai.att.fix_corners": "{n} ujung dinding dipindahkan ke sudutnya",
+ "ai.att.fix_dims": "{n} dinding dipindahkan ke dimensi {axis} yang tercetak",
+ "ai.att.fix_openings": "{n} bukaan dipindahkan ke dindingnya",
+ "ai.att.fix_scale": "Skala lembar 1:{scale} dibaca dari dimensi: {n} angka cocok"
 }
