@@ -321,7 +321,7 @@ impl<'a> Plan<'a> {
         let mut start = 0.02;
         while start + total <= l - 0.02 + 1e-9 {
             let mut s = start;
-            let mut trial = Plan { area: self.area, doors: self.doors.clone(), taken: self.taken.clone(), puts: vec![] };
+            let mut trial = Plan { area: self.area, doors: self.doors.clone(), taken: self.taken.clone(), puts: vec![], north_deg: self.north_deg };
             let ok = items.iter().all(|it| {
                 let c = at(s + it.w / 2.0, it);
                 s += it.w + gap;
