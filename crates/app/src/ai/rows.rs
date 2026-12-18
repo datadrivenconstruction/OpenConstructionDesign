@@ -572,28 +572,19 @@ fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
     })
 }
 
-/// `facade` (the compass side an exterior wall, and a door or window in it, looks to; plan
-/// y up is north) and `room` (number and name of every room that holds the element's centre,
+/// `facade` (the compass side an exterior wall, and a door or window in it, looks to, by the
+/// site's true north) and `room` (number and name of every room that holds the element's centre,
 /// or that a wall or opening stands on the outline of).
 fn place(ed: &Editor, out: &mut [Row], flags: &std::collections::BTreeMap<i64, bool>) {
     let m = &ed.model;
-    let walls = sql_rows(m, "SELECT id, level, ax, ay, bx, by FROM wall", |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?))
-    });
-    let mut mid: HashMap<i64, (f64, f64, f64)> = HashMap::new();
-    for w in walls.iter().filter(|w| flags.get(&w.0) == Some(&true)) {
-        let c = mid.entry(w.1).or_default();
-        *c = (c.0 + (w.2 + w.4) / 2.0, c.1 + (w.3 + w.5) / 2.0, c.2 + 1.0);
-    }
+    // survey north in plan axes: the site's true-north rotation turns the plan against it
+    let north: f64 = sql_rows(m, "SELECT north_deg FROM site_info WHERE id=1", |r| r.get::<_, f64>(0)).first().copied().unwrap_or(0.0);
+    let (sn, cs) = north.to_radians().sin_cos();
     let mut face: HashMap<i64, &'static str> = HashMap::new();
-    for w in walls.iter().filter(|w| flags.get(&w.0) == Some(&true)) {
-        let Some(c) = mid.get(&w.1) else { continue };
-        let (cx, cy) = (c.0 / c.2, c.1 / c.2);
-        let (dx, dy) = (w.4 - w.2, w.5 - w.3);
-        let n = (-dy, dx);
-        let out_ = ((w.2 + w.4) / 2.0 - cx, (w.3 + w.5) / 2.0 - cy);
-        let sign = if n.0 * out_.0 + n.1 * out_.1 >= 0.0 { 1.0 } else { -1.0 };
-        face.insert(w.0, compass((n.0 * sign, n.1 * sign)));
+    if let Ok(out_n) = ddc_io::ifc::wall_outward(m) {
+        for (id, n) in out_n.into_iter().filter(|(id, _)| flags.get(id) == Some(&true)) {
+            face.insert(id, compass((cs * n.0 + sn * n.1, -sn * n.0 + cs * n.1)));
+        }
     }
     let hosts: HashMap<i64, i64> =
         sql_rows(m, "SELECT id, wall FROM opening", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).into_iter().collect();
