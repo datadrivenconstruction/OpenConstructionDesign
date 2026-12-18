@@ -1284,7 +1284,7 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.";
+const AUTHOR_SCENE_HELP: &str = "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -1313,7 +1313,8 @@ fn author_scene() -> Schema {
                     ("elevation", opt(num())),
                     ("height", opt(num())),
                     ("mode", opt(desc("merge, replace", str_max(20)))),
-                    ("stair", opt(desc("[x0,y0,x1,y1]: stair foot to top", arr_max(num(), 4)))),
+                    ("stair", opt(desc("[x0,y0,x1,y1]: foot to top", arr_max(num(), 4)))),
+                    ("repeat", opt(desc("storeys alike", int()))),
                 ]),
                 16,
             )),
@@ -1344,7 +1345,7 @@ fn author_scene() -> Schema {
                     ("level", lv()),
                     ("polygon", ring()),
                     ("kind", opt(desc("gable, hip, flat", str_max(20)))),
-                    ("slope", opt(desc("deg, default 30", num()))),
+                    ("slope", opt(desc("deg", num()))),
                     ("overhang", opt(num())),
                     ("offset", opt(num())),
                 ]),
@@ -2967,7 +2968,7 @@ fn place_fixtures() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("level", level_opt()),
+        ("level", opt(desc("Level id, level:ID, name, or all for every storey with rooms; default the current", one_of(vec![int(), str_()])))),
         (
             "items",
             opt(desc(
@@ -2985,7 +2986,7 @@ fn place_fixtures() -> Schema {
         (
             "furnish",
             opt(desc(
-                "Instead of items, furniture by room use: {rooms?, set? office|meeting|kitchen|bedroom|living, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+                "Instead of items, furniture and sanitary ware by room use, {} for all: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? in a row}",
                 map(),
             )),
         ),
@@ -3339,7 +3340,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
     propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone; lock with refs locks one parameter on many elements. In a family text use the source statement instead.", set_value_source).plan_item().at_version(3).with_effect(Effect::Overwrites),
-    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(3),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(4),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
