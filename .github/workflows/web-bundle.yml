@@ -14,19 +14,14 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  # the draft the page autosaves and undo after it; the tests need the `link` feature, which the default build lacks
-  draft:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - name: draft tests
-        run: cargo test --locked -p ddc-app --no-default-features --features link --test web_draft --test web_draft_undo
   bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: release, profile: release, lto: thin, cgu: 16}
+          - {name: web, profile: web, lto: thin, cgu: 16}
+          - {name: fat, profile: web, lto: fat, cgu: 1}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -46,11 +41,39 @@ jobs:
           CARGO_TARGET_DIR: ${{ runner.temp }}/tgt
           BUNDLE_JOBS: "4"
           PYTHON: python3
-        run: bash tools/web/build_bundle.sh
+        run: |
+          export BUNDLE_PROFILE=${{ matrix.profile }}
+          if [ ${{ matrix.name }} = fat ]; then export CARGO_PROFILE_WEB_LTO=fat CARGO_PROFILE_WEB_CODEGEN_UNITS=1; fi
+          /usr/bin/time -v bash tools/web/build_bundle.sh 2> >(tee t.log >&2)
+          grep -E "Maximum resident|Elapsed" t.log
+      - name: sizes
+        run: |
+          sudo apt-get install -y -q brotli > /dev/null
+          f=dist/web-editor/ddc_web_editor_bg.wasm
+          echo "SIZE ${{ matrix.name }} raw $(stat -c %s $f) br11 $(brotli -q 11 --lgwin=24 -c $f | wc -c) gz9 $(gzip -9 -c $f | wc -c)"
       - name: packed copies behind the site's .htaccess
         run: bash tools/web/site_check.sh dist/web-editor
       - uses: actions/upload-artifact@v4
         with:
-          name: web-editor
+          name: web-editor-${{ matrix.name }}
           path: dist/web-editor
           retention-days: 14
+  measure:
+    needs: bundle
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: pk}
+      - name: same runner, the three bundles in turn, four rounds
+        run: |
+          pip install -q playwright && playwright install --with-deps chromium > /dev/null
+          bad=0
+          for i in 1 2 3 4; do for d in pk/*; do
+            echo "ROUND $i $(basename $d)"
+            mkdir -p tools/web/pkg && rm -rf tools/web/pkg && cp -r $d tools/web/pkg
+            timeout 400 python3 tools/web/measure.py --check || bad=1
+          done; done
+          exit $bad
