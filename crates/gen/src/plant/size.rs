@@ -268,8 +268,8 @@ impl ItemKind {
     }
     pub fn name(self) -> &'static str {
         match self {
-            ItemKind::Ball => "ball valve",
-            ItemKind::Gate => "gate valve",
+            ItemKind::Ball => "quarter-turn valve",
+            ItemKind::Gate => "linear valve",
             ItemKind::Butterfly => "butterfly valve",
             ItemKind::Check => "check valve",
             ItemKind::Strainer => "strainer",
@@ -353,7 +353,7 @@ impl ItemKind {
     /// The isolating valve of a line of `dn` by the rules.
     pub fn isolation(dn: u32) -> ItemKind {
         let dn = dn as f64;
-        if dn <= rule("plant.valve.ball_to") {
+        if dn <= rule("plant.valve.quarter_turn_to") {
             ItemKind::Ball
         } else if dn >= rule("plant.valve.butterfly_from") {
             ItemKind::Butterfly

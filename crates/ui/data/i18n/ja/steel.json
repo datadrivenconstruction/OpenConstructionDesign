@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "柱脚ベースプレート",
+ "steel.type.foot_plate": "柱脚ベースプレート",
  "steel.type.pinned": "ピン接合の梁接合部",
  "steel.type.rigid_end_plate": "剛接エンドプレート",
  "steel.type.beam_splice": "梁の継手",

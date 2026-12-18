@@ -732,9 +732,9 @@ fn candidates_report(
             .filter(|o| o.id != c.id)
             .find(|o| line(o).is_some_and(|(_, t)| near(t, a, tol)));
         match below {
-            None if want(ConnKind::BasePlate) && at_level(c.level) => out.push(SteelConnSpec {
+            None if want(ConnKind::FootPlate) && at_level(c.level) => out.push(SteelConnSpec {
                 level: c.level,
-                kind: ConnKind::BasePlate,
+                kind: ConnKind::FootPlate,
                 members: vec![reff(c)],
                 params: Params::default(),
             }),
@@ -1278,7 +1278,7 @@ mod tests {
         s.level = 2;
         assert_ne!(base, build_key(&idx, 7, &s, 0.0), "level");
         let mut s = spec();
-        s.kind = ConnKind::BasePlate;
+        s.kind = ConnKind::FootPlate;
         assert_ne!(base, build_key(&idx, 7, &s, 0.0), "kind");
         let mut s = spec();
         s.members[1].1 = 3;

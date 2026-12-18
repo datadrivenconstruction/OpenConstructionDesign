@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Column base: a base plate under the column end, anchor rods outside the section with
+//! Column base: a foot plate under the column end, anchor rods outside the section with
 //! plate washers and nuts, welds all round the section and, for larger sections, stiffeners
 //! in the anchor gaps. The plate lies in the column's end plane, so an inclined or rotated
 //! column gets the same detail turned with it.
@@ -11,7 +11,7 @@ use super::part::{frame_from, Role};
 use super::ConnError;
 use crate::math::{v2, v3, V2};
 
-pub(super) fn base_plate(k: &mut Kit, col: &Bar) -> Result<(), ConnError> {
+pub(super) fn foot_plate(k: &mut Kit, col: &Bar) -> Result<(), ConnError> {
     let (za, zb) = (col.axis(col.t0).z, col.axis(col.t1).z);
     let end = if za <= zb { End::Start } else { End::End };
     let cap = col.cap(end);
@@ -119,7 +119,7 @@ pub(super) fn base_plate(k: &mut Kit, col: &Bar) -> Result<(), ConnError> {
     }
     if col.u.dot(up) < 0.999 {
         k.note(format!(
-            "inclined column: the base plate follows the column end plane ({:.1} deg off vertical)",
+            "inclined column: the foot plate follows the column end plane ({:.1} deg off vertical)",
             col.u.dot(up).abs().min(1.0).acos().to_degrees()
         ));
     }
@@ -183,7 +183,7 @@ fn stiffener(
         z: along.cross(f.z),
     };
     k.plate(Role::Stiffener, sf, outline, vec![], ts, -ts / 2.0);
-    // to the base plate along its bottom edge, to the column face along its inner edge
+    // to the foot plate along its bottom edge, to the column face along its inner edge
     k.weld_both_sides(o + along * snip, along, len - snip, sf.z, f.z, ts, leg);
     k.weld_both_sides(o + f.z * snip, f.z, hs - snip, sf.z, along, ts, leg);
     Ok(())

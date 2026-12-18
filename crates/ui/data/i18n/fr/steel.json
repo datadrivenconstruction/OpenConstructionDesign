@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Platine de pied de poteau",
+ "steel.type.foot_plate": "Platine de pied de poteau",
  "steel.type.pinned": "Assemblage de poutre articulé",
  "steel.type.rigid_end_plate": "Platine d'about rigide",
  "steel.type.beam_splice": "Éclisse de poutre",

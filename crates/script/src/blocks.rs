@@ -672,7 +672,7 @@ impl<'l> Em<'l> {
         let (bp, tp, r) = (pw / 2.0 + 0.09, 0.02, pw / 2.0 + 0.04);
         let c = |dx: f64, dy: f64, h: f64| p.add(x.scale(dx)).add(y.scale(dy)).add(UP.scale(h));
         let h = -tp / 2.0;
-        self.panel("base_plate", &[c(-bp, -bp, h), c(bp, -bp, h), c(bp, bp, h), c(-bp, bp, h)], tp, mat)?;
+        self.panel("foot_plate", &[c(-bp, -bp, h), c(bp, -bp, h), c(bp, bp, h), c(-bp, bp, h)], tp, mat)?;
         let rod = Profile::Circle { r: Len::m(0.008) };
         for (dx, dy) in [(-r, -r), (r, -r), (r, r), (-r, r)] {
             self.member("anchor", &rod, c(dx, dy, 0.0), c(dx, dy, -0.3), mat)?;

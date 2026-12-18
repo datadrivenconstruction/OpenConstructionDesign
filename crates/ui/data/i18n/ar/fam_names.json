@@ -76,7 +76,7 @@
  "fam.name.pressure_vessel": "وعاء ضغط",
  "fam.name.heat_exchanger": "مبادل حراري",
  "fam.name.centrifugal_pump": "مضخة طاردة مركزية",
- "fam.name.gate_valve": "صمام بوابي",
+ "fam.name.linear_valve": "صمام خطي",
  "fam.name.power_distribution_unit": "وحدة توزيع الطاقة",
  "fam.name.aisle_containment_door": "باب احتواء الممر",
  "fam.name.antenna_mount": "حامل هوائي",

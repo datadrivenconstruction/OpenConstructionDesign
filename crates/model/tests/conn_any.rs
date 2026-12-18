@@ -64,7 +64,7 @@ fn timber_and_concrete_nodes_are_proposed_placed_and_undone_in_one_step() {
     let specs: Vec<_> = all
         .iter()
         .filter_map(|s| s.spec.clone())
-        .filter(|s| s.kind != ConnKind::BasePlate)
+        .filter(|s| s.kind != ConnKind::FootPlate)
         .collect();
     assert_eq!(specs.len(), 2);
     // a joint whose timber is not cut is refused here too, not only by the assistant tools

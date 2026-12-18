@@ -76,7 +76,7 @@
  "fam.name.pressure_vessel": "圧力容器",
  "fam.name.heat_exchanger": "熱交換器",
  "fam.name.centrifugal_pump": "遠心ポンプ",
- "fam.name.gate_valve": "仕切弁",
+ "fam.name.linear_valve": "リニアバルブ",
  "fam.name.power_distribution_unit": "配電ユニット",
  "fam.name.aisle_containment_door": "アイル封じ込めドア",
  "fam.name.antenna_mount": "アンテナ取付台",

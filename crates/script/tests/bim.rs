@@ -133,3 +133,12 @@ fn a_part_name_limit_counts_characters_not_bytes() {
     let e = Sandbox.run(&src(&too_long), &o).err().expect("81 characters").to_string();
     assert!(e.contains("80 characters"), "{e}");
 }
+
+#[test]
+fn a_script_saved_with_the_old_plate_role_still_runs() {
+    let r = run(r#"
+plate{outline = {vec3(0, 0, 0), vec3(0.3, 0, 0), vec3(0.3, 0.2, 0), vec3(0, 0.2, 0)}, thickness = "12 mm", role = "base_plate"}
+"#);
+    let n = ops(&r).iter().filter(|o| matches!(o, Op::Geometry(GeoOp::Solid { .. }))).count();
+    assert_eq!(n, 1);
+}

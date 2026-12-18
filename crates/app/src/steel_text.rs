@@ -206,8 +206,8 @@ mod tests {
     }
 
     #[test]
-    fn schedule_tables_from_a_base_plate() {
-        let c = build(ConnKind::BasePlate, &[column()], &Params::default()).unwrap();
+    fn schedule_tables_from_a_foot_plate() {
+        let c = build(ConnKind::FootPlate, &[column()], &Params::default()).unwrap();
         assert_eq!(forces::verdict(&c), Verdict::NotChecked);
         let s = schedule::schedule([&c]);
         for ru in [false, true] {

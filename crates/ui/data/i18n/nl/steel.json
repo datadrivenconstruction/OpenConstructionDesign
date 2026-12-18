@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Kolomvoetplaat",
+ "steel.type.foot_plate": "Kolomvoetplaat",
  "steel.type.pinned": "Scharnierende balkverbinding",
  "steel.type.rigid_end_plate": "Stijve eindplaat",
  "steel.type.beam_splice": "Balkverbinding",

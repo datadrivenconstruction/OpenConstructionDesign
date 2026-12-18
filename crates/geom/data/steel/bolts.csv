@@ -5,7 +5,7 @@
 # w_od / w_id / w_t: washer outside, inside diameter and thickness;
 # hole: normal clearance hole; oversize: oversize hole (nominal clearances of EN 1090-2 for
 # oversized round holes: M12 +3, M16 to M22 +4, M24 +6, M27 and larger +8); anchor_hole: hole for an anchor rod
-# in a base plate; plate_washer: side and thickness of the square plate washer of an anchor.
+# in a foot plate; plate_washer: side and thickness of the square plate washer of an anchor.
 [bolts]
 d,pitch,as,s,k,m,w_od,w_id,w_t,hole,oversize,anchor_hole,plate_washer,plate_washer_t
 12,1.75,84.3,22,8,10,24,13,3,13,15,18,40,8

@@ -114,7 +114,7 @@ fn gazebo_gate_places_every_node_in_one_request() {
     let solids0 = g.m.solids(None).unwrap().len();
     let all = g.m.steel_conn_candidates(None, Some(g.l0)).unwrap();
     let n = |k: ConnKind| all.iter().filter(|s| s.kind == k).count();
-    assert_eq!(n(ConnKind::BasePlate), 4, "{all:#?}");
+    assert_eq!(n(ConnKind::FootPlate), 4, "{all:#?}");
     assert_eq!(n(ConnKind::Pinned), 8);
     assert_eq!(n(ConnKind::BracingGusset), 4);
     assert_eq!(n(ConnKind::SphereNode), 1);
@@ -274,7 +274,7 @@ fn bad_requests_are_refused_and_lost_members_raise_an_issue() {
     assert!(g.m.add_steel_conn(&wrong).is_err());
     let base = SteelConnSpec {
         level: g.l0,
-        kind: ConnKind::BasePlate,
+        kind: ConnKind::FootPlate,
         members: vec![("column".into(), g.cols[0])],
         params: Default::default(),
     };
@@ -321,7 +321,7 @@ fn a_pair_of_members_takes_one_connection_of_any_type() {
 #[test]
 fn an_unreadable_row_does_not_stop_the_others_from_being_rebuilt() {
     let mut g = gazebo();
-    let bases = g.m.steel_conn_candidates(Some(ConnKind::BasePlate), None).unwrap();
+    let bases = g.m.steel_conn_candidates(Some(ConnKind::FootPlate), None).unwrap();
     let ids = g.m.add_steel_conns(&bases).unwrap();
     g.m.sql()
         .execute("UPDATE steel_conn SET kind='nonsense' WHERE id=?1", [ids[0]])
@@ -422,4 +422,15 @@ fn a_named_seat_kind_finds_the_beams_on_the_column_tops() {
     }
     // the automatic pass leaves column tops alone
     assert!(m.steel_conn_candidates(None, Some(l0)).unwrap().iter().all(|s| s.kind != ConnKind::RigidEndPlate));
+}
+
+#[test]
+fn a_file_saved_with_the_old_foot_type_key_still_loads() {
+    let mut g = gazebo();
+    let bases = g.m.steel_conn_candidates(Some(ConnKind::FootPlate), None).unwrap();
+    let ids = g.m.add_steel_conns(&bases).unwrap();
+    g.m.sql().execute("UPDATE steel_conn SET kind='base_plate' WHERE id=?1", [ids[0]]).unwrap();
+    let all = g.m.steel_conns().unwrap();
+    let row = all.iter().find(|(id, _)| *id == ids[0]).expect("row loads");
+    assert_eq!(row.1.kind, ConnKind::FootPlate);
 }

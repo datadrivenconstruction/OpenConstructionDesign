@@ -371,7 +371,7 @@ pub fn bolt_set(
     Ok((parts, info))
 }
 
-/// Anchor rod standing up through a base plate: `top` is the plate top at the rod axis, `grip`
+/// Anchor rod standing up through a foot plate: `top` is the plate top at the rod axis, `grip`
 /// the plate thickness. Plate washer and nut above, an anchor plate at the rod foot.
 pub fn anchor_set(
     size: &BoltSize,

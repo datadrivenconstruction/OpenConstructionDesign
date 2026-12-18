@@ -1,5 +1,5 @@
 {
- "steel.type.base_plate": "Column base plate",
+ "steel.type.foot_plate": "Column foot plate",
  "steel.type.pinned": "Pinned beam connection",
  "steel.type.rigid_end_plate": "Rigid end plate",
  "steel.type.beam_splice": "Beam splice",

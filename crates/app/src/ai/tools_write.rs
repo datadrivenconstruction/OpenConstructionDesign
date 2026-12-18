@@ -1328,7 +1328,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         let kind = kind.ok_or("type is needed when members are named")?;
         let (lo, hi) = kind.arity();
         let first = c.ed.levels().first().map(|l| l.0).unwrap_or(0);
-        // a one-member part (base plate) named for several members: one part each
+        // a one-member part (foot plate) named for several members: one part each
         if hi == 1 && refs.len() > 1 {
             let mut out = vec![];
             for r in &refs {

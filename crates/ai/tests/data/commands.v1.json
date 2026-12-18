@@ -11995,7 +11995,7 @@
             "type": "integer"
           },
           "members": {
-            "description": "column:ID / beam:ID, in this order per type: base_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
+            "description": "column:ID / beam:ID, in this order per type: foot_plate column; pinned, rigid_end_plate support, beam; splices lower, upper; truss_gusset chord, webs; bracing_gusset host(s), braces; purlin_cleat rafter, purlin; stair_stringer support, stringer; sphere_node all members; post_cap post, beam on it; beam_bracket, mortise_tenon support, member; half_lap the two members; dowel_seat (concrete) support, seated beam. Omit for bulk",
             "items": {
               "type": "string"
             },
@@ -12014,7 +12014,7 @@
             "description": "Connection type; auto (default) picks it: per free steel node without members, per typed node among the named members",
             "enum": [
               "auto",
-              "base_plate",
+              "foot_plate",
               "pinned",
               "rigid_end_plate",
               "beam_splice",
@@ -26645,7 +26645,7 @@
           "type": {
             "description": "A proposed connection instead: its type, with members and params",
             "enum": [
-              "base_plate",
+              "foot_plate",
               "pinned",
               "rigid_end_plate",
               "beam_splice",
