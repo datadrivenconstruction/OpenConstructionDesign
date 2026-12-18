@@ -347,7 +347,7 @@ fn a_wing_is_mirrored_about_its_axis_and_the_rest_is_untouched() {
         &mut s.ed,
         vec![("mirror_elements", json!({"title": "Flip wing", "target": {"filter": "walls type=Wing"}, "a": [20.0, 0.0], "b": [20.0, 1.0]}))],
     );
-    assert_eq!(changes(&r[0]).1, 4, "{}", r[0]);
+    assert_eq!(changes(&r[0]).1, 5, "four walls and the door in one of them: {}", r[0]);
     let mut want = wing.clone();
     want.sort_unstable();
     assert_eq!(moved(&walls, &snap(&s.ed, "wall")), want, "only the wing's walls");
@@ -384,18 +384,23 @@ fn level_two_is_copied_onto_levels_three_to_six() {
     assert_eq!(changes(&r[0]).0, made, "{}", r[0]);
 }
 
+/// The chat does not undo by itself: it names the step and says the person presses Undo, which
+/// takes back the whole edit in one step.
 #[test]
-fn undo_that_takes_back_the_last_bulk_edit() {
+fn undo_that_is_one_press_of_undo_and_the_chat_says_so() {
     let mut s = site(3, 0);
     let before = dump_except(&s.ed.model, NOT_MODEL);
     ok(&mut s.ed, vec![("update_elements", json!({"title": "Tall", "target": {"filter": "windows facade=south"}, "set": {"height": 1.8}}))]);
+    let after = dump_except(&s.ed.model, NOT_MODEL);
     let step = s.ed.model.op_top().unwrap();
-    let (mut sess, res) = turn_of(&mut s.ed, vec![("history_recent", json!({})), ("undo_step", json!({"step": step}))]);
-    for (t, e) in &res {
-        assert!(!e, "{t}");
-    }
-    apply_and_check(&mut sess, &mut s.ed);
-    assert_same(&dump_except(&s.ed.model, NOT_MODEL), &before, "undo that must bring the model back");
+    let (sess, res) = turn_of(&mut s.ed, vec![("history_recent", json!({})), ("undo_step", json!({"step": step}))]);
+    assert!(!res[0].1, "{}", res[0].0);
+    assert_eq!(parsed(&res[0].0)["steps"][0]["by"], "assistant", "{}", res[0].0);
+    assert!(res[1].1 && res[1].0.contains("presses Undo"), "{}", res[1].0);
+    assert!(sess.plan().is_none_or(|p| p.items.is_empty()), "a refused undo queues nothing");
+    assert_same(&dump_except(&s.ed.model, NOT_MODEL), &after, "the refusal changed the model");
+    s.ed.undo();
+    assert_same(&dump_except(&s.ed.model, NOT_MODEL), &before, "one Undo takes the whole edit back");
 }
 
 #[test]
