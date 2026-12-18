@@ -1067,6 +1067,8 @@ impl EditorApp {
         }
         crate::family_editor::grab_keys(ctx);
         let typing = ctx.wants_keyboard_input();
+        // a window the person works in keeps the keys that would act on the model behind it
+        let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
         let now = ctx.input(|i| i.time);
         if self.seq.tick(now).is_some() {
             self.sh.echo.clear();
@@ -1095,6 +1097,7 @@ impl EditorApp {
                 // opening; otherwise Shift only types the code in capitals, as menus print it
                 let shift_chord = modifiers.shift
                     && !typing
+                    && !windowed
                     && self.seq.pending().is_none()
                     && self.ed.selection.iter().any(|s| matches!(s, crate::editor::Sel::Opening(_)))
                     && crate::quick::chord(self, key, modifiers).is_some();
@@ -1102,7 +1105,7 @@ impl EditorApp {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
                     }
-                } else if !typing && self.seq_ready() && !held {
+                } else if !typing && !windowed && self.seq_ready() && !held {
                     self.seq_key(physical_key.unwrap_or(key), now);
                 }
                 continue;
@@ -1121,6 +1124,10 @@ impl EditorApp {
                 continue;
             }
             if let Some(id) = crate::quick::chord(self, key, modifiers) {
+                let undo = matches!(id.as_str(), "edit.undo" | "edit.redo");
+                if windowed && !undo && (id.starts_with("edit.") || id.starts_with("mod.")) {
+                    continue;
+                }
                 self.run(&id);
             }
         }

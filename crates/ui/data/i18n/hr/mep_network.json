@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Odspaja uređaj ili kraj trase od mreže. Odaberite priključak ili kraj trase.",
  "cmd.mep.browser": "Preglednik sustava",
  "cmd.mep.browser.desc": "Prikazuje sustave, protok i veličine po trasi, uređaje i jednostavne nalaze provjere.",
- "fe.cat.air_terminal": "Zračni terminali",
- "fe.cat.electrical": "Električni uređaji",
  "tool.conduit": "Instalacijska cijev",
  "tool.terminal": "Zračni terminal",
  "tool.fixture": "Sanitarni uređaj",
