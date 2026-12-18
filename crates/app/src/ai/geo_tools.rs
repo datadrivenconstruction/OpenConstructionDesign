@@ -56,7 +56,9 @@ pub fn check_family(def: &J) -> Result<(), String> {
         .collect();
     for (i, p) in list("params").iter().enumerate() {
         let kind = p["type"].as_str().unwrap_or_default();
-        if UNIT_KINDS.contains(&kind) && p["unit"].as_str().map_or(true, str::is_empty) {
+        // a formula carries its units in its terms; only a written value needs one
+        let formula = p["formula"].as_str().is_some_and(|f| !f.trim().is_empty());
+        if UNIT_KINDS.contains(&kind) && !formula && p["unit"].as_str().map_or(true, str::is_empty) {
             return Err(format!(
                 "/params/{i}: {} is a {kind}: give its unit (mm, m, deg ...)",
                 p["name"].as_str().unwrap_or("?")
@@ -78,6 +80,12 @@ pub fn check_family(def: &J) -> Result<(), String> {
     for (i, c) in list("constraints").iter().enumerate() {
         for k in ["dim", "angle"] {
             bare(&c[k], &format!("/constraints/{i}/{k}"), &plain)?;
+        }
+    }
+    // a connector's dir is a unit vector, so only its point and size carry units
+    for (i, c) in list("connectors").iter().enumerate() {
+        for k in ["at", "size"] {
+            bare(&c[k], &format!("/connectors/{i}/{k}"), &plain)?;
         }
     }
     Ok(())

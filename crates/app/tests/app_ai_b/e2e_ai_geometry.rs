@@ -248,3 +248,63 @@ fn changing_a_parameter_regenerates_all_three_placed_instances_in_one_undo() {
     assert_eq!(live_hash(&ed.model), hash, "one undo restores all three instances");
     assert_eq!(extents(&ed), before);
 }
+
+/// A family with connectors as the chat sends it: a pipe body along x with In and Out at its ends.
+fn pipe_body() -> J {
+    json!({"name": "Pipe body", "category": "pipe_fitting", "ifc": "IfcPipeFitting",
+      "params": [
+        {"name": "DN", "type": "length", "unit": "mm", "default": 32, "min": 10, "max": 100},
+        {"name": "D", "type": "length", "unit": "mm", "default": 42.4},
+        {"name": "L", "type": "length", "unit": "mm", "default": 102, "min": 50, "max": 250},
+        {"name": "R", "type": "length", "formula": "D / 2"}],
+      "forms": [
+        {"name": "Body", "extrude": {"circle": ["0", "0", "R"]}, "dir": "x", "z": ["-L / 2", "L / 2"], "material": "Steel"},
+        {"name": "Bore", "void": true, "extrude": {"circle": ["0", "0", "DN / 2"]}, "dir": "x", "z": ["-L / 2", "L / 2"]}],
+      "connectors": [
+        {"name": "In", "kind": "pipe", "side": "inlet", "at": ["-L / 2", "0", "0"], "dir": [-1, 0, 0], "size": "DN"},
+        {"name": "Out", "kind": "pipe", "side": "outlet", "at": ["L / 2", "0", "0"], "dir": [1, 0, 0], "size": "DN"}],
+      "types": [
+        {"name": "DN25", "values": {"DN": 25, "D": 33.7, "L": 90}},
+        {"name": "DN32", "values": {"DN": 32, "D": 42.4, "L": 102}}]})
+}
+
+#[test]
+fn a_family_with_connectors_is_defined_and_placed() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let d = pipe_body();
+    let calls = vec![
+        tool("define_family", json!({"title": d["name"].clone(), "family": d})),
+        tool("create_type", json!({"title": "Type", "cat": "comp", "name": "Site DN32", "fields": {"family": "Pipe body"}})),
+        tool(
+            "create_elements",
+            json!({"title": "Two bodies", "cat": "comp", "items": [
+                {"type": "comp_type:n1", "at": [0, 0, 0]}, {"type": "comp_type:n1", "at": [2, 0, 0]}]}),
+        ),
+    ];
+    let (mut s, provider) = run(&mut ed, calls);
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(draft_ids(&ed).len(), 1);
+    assert_eq!(count(&ed.model, "comp"), 2);
+    let ports = ed.model.component_ports(None).unwrap();
+    assert_eq!(ports.len(), 4, "In and Out on each body");
+    assert!(ports.iter().all(|p| (p.size - 0.032).abs() < 1e-9), "{ports:?}");
+    let mut xs: Vec<f64> = ports.iter().map(|p| p.at.0).collect();
+    xs.sort_by(f64::total_cmp);
+    for (x, want) in xs.iter().zip([-0.051, 0.051, 1.949, 2.051]) {
+        assert!((x - want).abs() < 1e-9, "the end faces of DN32, 102 mm long: {xs:?}");
+    }
+}
+
+#[test]
+fn a_connector_off_the_body_is_refused_before_the_item_exists() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut def = pipe_body();
+    def["connectors"][0]["at"] = json!(["-L / 2 - 30mm", "0mm", "0mm"]);
+    let (s, provider) = run(&mut ed, vec![define(def)]);
+    let results = tool_results(&provider);
+    assert!(results[0].1, "{results:?}");
+    assert!(results[0].0.contains("connectors/0") && results[0].0.contains("off every body"), "{}", results[0].0);
+    assert!(s.plan().is_none());
+}
