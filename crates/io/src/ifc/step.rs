@@ -52,28 +52,23 @@ pub(crate) fn header_by(file_name: &str, schema: IfcSchema, stamp: &str, author:
 /// FILE_NAME time of a body the post-pass has yet to finish.
 pub(crate) const EPOCH_STAMP: &str = "1970-01-01T00:00:00";
 
-/// Bytes of one block of an in-memory writer: its text grows block by block, never by doubling
-/// one buffer, and [`Step::finish`] copies it once into a buffer of the exact size.
-pub(crate) const BLOCK: usize = 4 << 20;
-
 /// Entity lines kept in memory, or passed straight to a [`Sink`] when built with [`Step::streaming`].
 #[derive(Default)]
 pub struct Step {
-    /// Entity lines of an in-memory writer, each ended by a newline, in id order.
-    blocks: Vec<String>,
+    lines: Vec<String>,
     next: u32,
     sink: Option<Sink>,
     /// Name argument of every quantity entity written, by its id.
     qnames: HashMap<u32, String>,
-    /// First entity per quoted GlobalId of an in-memory writer (a sink keeps its own).
-    rooted: HashMap<String, u32>,
 }
 
 impl Step {
     pub(crate) fn streaming(sink: Sink) -> Self {
         Self {
+            lines: Vec::new(),
+            next: 0,
             sink: Some(sink),
-            ..Self::default()
+            qnames: HashMap::new(),
         }
     }
 
@@ -99,24 +94,9 @@ impl Step {
         }
         match &mut self.sink {
             Some(s) => s.line(n, args.first().map(String::as_str), &line),
-            None => self.keep(n, args.first(), &line),
+            None => self.lines.push(line),
         }
         n
-    }
-
-    /// An entity line of an in-memory writer, at the end of the last block or of a new one.
-    fn keep(&mut self, n: u32, first: Option<&String>, line: &str) {
-        if let Some(f) = first.filter(|f| f.len() == 24 && f.starts_with('\'')) {
-            self.rooted.entry(f.clone()).or_insert(n);
-        }
-        let need = line.len() + 1;
-        if self.blocks.last().is_none_or(|b| b.capacity() - b.len() < need) {
-            self.blocks.push(String::with_capacity(BLOCK.max(need)));
-        }
-        if let Some(b) = self.blocks.last_mut() {
-            b.push_str(line);
-            b.push('\n');
-        }
     }
 
     /// Name argument (as written) of quantity entity `id`.
@@ -129,10 +109,17 @@ impl Step {
         if let Some(s) = &self.sink {
             return s.find_rooted(guids);
         }
-        guids
-            .iter()
-            .filter_map(|g| self.rooted.get(g).map(|n| (g.clone(), *n)))
-            .collect()
+        let mut out = HashMap::new();
+        for (i, l) in self.lines.iter().enumerate() {
+            let Some(a) = l.find('(') else { continue };
+            let Some(first) = l[a + 1..].split(',').next() else {
+                continue;
+            };
+            if guids.contains(first) {
+                out.entry(first.to_string()).or_insert(i as u32 + 1);
+            }
+        }
+        out
     }
 
     /// Why a streaming export cannot go on (full disk, cancel): the caller stops early.
@@ -148,14 +135,11 @@ impl Step {
         self.sink
     }
 
-    /// The whole file, in a buffer of exactly its size; each block is freed once copied.
     pub fn finish(self, file_name: &str) -> String {
-        let head = header(file_name, IfcSchema::Ifc4x3, EPOCH_STAMP);
-        let len = head.len() + self.blocks.iter().map(String::len).sum::<usize>() + TRAILER.len();
-        let mut out = String::with_capacity(len);
-        out.push_str(&head);
-        for b in self.blocks {
-            out.push_str(&b);
+        let mut out = header(file_name, IfcSchema::Ifc4x3, EPOCH_STAMP);
+        for l in &self.lines {
+            out.push_str(l);
+            out.push('\n');
         }
         out.push_str(TRAILER);
         out
@@ -319,10 +303,7 @@ impl StepCheck {
                     let n: u32 = body[i + 1..j]
                         .parse()
                         .map_err(|_| format!("bad ref: {line}"))?;
-                    // an entity already read resolves it; only forward references wait
-                    if !self.ids.contains(&n) {
-                        self.refs.push((id, n));
-                    }
+                    self.refs.push((id, n));
                     i = j - 1;
                 }
                 _ => {}
@@ -407,146 +388,50 @@ pub fn check_step_file(path: &Path, ctl: Option<&Arc<Progress>>) -> Result<usize
     check.finish()
 }
 
-/// The characters of a STEP text without its `/* ... */` comments, newlines kept so line
-/// numbers hold; a `/*` inside a string is text. Lazy: a check holds no copy of the file.
-#[derive(Clone)]
-struct Uncommented<'a> {
-    it: std::iter::Peekable<std::str::Chars<'a>>,
-    in_str: bool,
-    in_c: bool,
-}
-
-impl Iterator for Uncommented<'_> {
-    type Item = char;
-
-    fn next(&mut self) -> Option<char> {
-        loop {
-            let c = self.it.next()?;
-            if self.in_c {
-                if c == '*' && self.it.peek() == Some(&'/') {
-                    self.it.next();
-                    self.in_c = false;
-                } else if c == '\n' {
-                    return Some('\n');
-                }
-                continue;
+/// `/* ... */` comments become spaces (newlines stay, so line numbers hold); strings are left alone.
+fn strip_comments(text: &str) -> String {
+    let (mut out, mut in_str, mut in_c) = (String::with_capacity(text.len()), false, false);
+    let mut it = text.chars().peekable();
+    while let Some(c) = it.next() {
+        if in_c {
+            if c == '*' && it.peek() == Some(&'/') {
+                it.next();
+                in_c = false;
+            } else if c == '\n' {
+                out.push('\n');
             }
-            if self.in_str {
-                self.in_str = c != '\'';
-            } else if c == '\'' {
-                self.in_str = true;
-            } else if c == '/' && self.it.peek() == Some(&'*') {
-                self.it.next();
-                self.in_c = true;
-                continue;
-            }
-            return Some(c);
+            continue;
         }
-    }
-}
-
-/// An entity id as written after `#`: plain digits as a number, any other spelling (empty, a
-/// leading zero, too long) as its text, so `#01` and `#1` stay different ids.
-#[derive(PartialEq)]
-enum StepId {
-    N(u64),
-    Text(String),
-}
-
-impl StepId {
-    fn of(digits: &str) -> Self {
-        let plain = matches!(digits.len(), 1..=18) && (digits.len() == 1 || !digits.starts_with('0'));
-        if plain {
-            StepId::N(digits.bytes().fold(0, |a, b| a * 10 + u64::from(b - b'0')))
-        } else {
-            StepId::Text(digits.to_string())
+        if in_str {
+            in_str = c != '\'';
+        } else if c == '\'' {
+            in_str = true;
+        } else if c == '/' && it.peek() == Some(&'*') {
+            it.next();
+            in_c = true;
+            continue;
         }
+        out.push(c);
     }
-
-    fn text(&self) -> String {
-        match self {
-            StepId::N(n) => n.to_string(),
-            StepId::Text(t) => t.clone(),
-        }
-    }
-}
-
-/// Defined ids: numbers below `dense` in a bit set (never more bits than the text has bytes),
-/// the rest in hash sets.
-struct StepIds {
-    dense: u64,
-    bits: Vec<u64>,
-    wide: HashSet<u64>,
-    odd: HashSet<String>,
-}
-
-impl StepIds {
-    fn insert(&mut self, id: StepId) {
-        match id {
-            StepId::N(n) if n < self.dense => {
-                let w = (n / 64) as usize;
-                if self.bits.len() <= w {
-                    self.bits.resize(w + 1, 0);
-                }
-                self.bits[w] |= 1u64 << (n % 64);
-            }
-            StepId::N(n) => {
-                self.wide.insert(n);
-            }
-            StepId::Text(t) => {
-                self.odd.insert(t);
-            }
-        }
-    }
-
-    fn contains(&self, id: &StepId) -> bool {
-        match id {
-            StepId::N(n) if *n < self.dense => self.bits.get((*n / 64) as usize).is_some_and(|w| *w & (1u64 << (*n % 64)) != 0),
-            StepId::N(n) => self.wide.contains(n),
-            StepId::Text(t) => self.odd.contains(t),
-        }
-    }
-}
-
-/// Whether `s` goes on with `word`.
-fn goes_on_with(s: &Uncommented, word: &str) -> bool {
-    let mut t = s.clone();
-    word.chars().all(|w| t.next() == Some(w))
+    out
 }
 
 /// The first malformed spot of the DATA section of a STEP file: an empty argument, a list that
 /// is not closed, a statement that does not end, a reference to an entity nobody defines, no
 /// entity at all. `Ok` carries the number of entities; ENDSEC and the like are not entities.
-/// One pass over the text without a copy of it: memory grows with the ids, not the bytes.
 pub fn step_problem(text: &str) -> Result<usize, String> {
-    let mut s = Uncommented { it: text.chars().peekable(), in_str: false, in_c: false };
-    let mut line = 1usize;
-    const DATA: [char; 5] = ['D', 'A', 'T', 'A', ';'];
-    let mut hit = 0;
-    while hit < DATA.len() {
-        let c = s.next().ok_or("no DATA section")?;
-        if c == '\n' {
-            line += 1;
-        }
-        hit = if c == DATA[hit] {
-            hit + 1
-        } else {
-            usize::from(c == 'D')
-        };
-    }
-    let (mut depth, mut in_str, mut prev, mut open_at) = (0i32, false, ' ', line);
+    let text = strip_comments(text);
+    let start = text.find("DATA;").ok_or("no DATA section")? + 5;
+    let end = text[start..].find("ENDSEC;").map_or(text.len(), |e| start + e);
+    let (mut line, mut depth) = (1 + text[..start].matches('\n').count(), 0i32);
+    let (mut in_str, mut prev, mut open_at) = (false, ' ', line);
+    let (mut defs, mut refs): (std::collections::HashSet<String>, Vec<(String, usize)>) = (Default::default(), vec![]);
     let (mut at_start, mut entities) = (true, 0usize);
-    let mut defs = StepIds { dense: text.len() as u64, bits: vec![], wide: HashSet::new(), odd: HashSet::new() };
-    // references to ids not defined yet, in file order
-    let mut ahead_refs: Vec<(StepId, usize)> = vec![];
-    let mut digits = String::new();
-    loop {
-        let mut t = s.clone();
-        let Some(c) = t.next() else { break };
-        if c == 'E' && goes_on_with(&s, "ENDSEC;") {
-            break;
-        }
-        s = t;
+    let body: Vec<char> = text[start..end].chars().collect();
+    let mut i = 0;
+    while i < body.len() {
+        let c = body[i];
+        i += 1;
         if c == '\n' {
             line += 1;
         }
@@ -558,30 +443,20 @@ pub fn step_problem(text: &str) -> Result<usize, String> {
         match c {
             '\'' => in_str = true,
             '#' => {
-                digits.clear();
-                loop {
-                    let mut t = s.clone();
-                    match t.next() {
-                        Some(d) if d.is_ascii_digit() => {
-                            digits.push(d);
-                            s = t;
-                        }
-                        _ => break,
-                    }
+                let mut id = String::new();
+                while i < body.len() && body[i].is_ascii_digit() {
+                    id.push(body[i]);
+                    i += 1;
                 }
-                let mut t = s.clone();
-                let eq = loop {
-                    match t.next() {
-                        Some(w) if w.is_whitespace() => {}
-                        w => break w == Some('='),
-                    }
-                };
-                let id = StepId::of(&digits);
-                if at_start && depth == 0 && eq {
+                let mut j = i;
+                while j < body.len() && body[j].is_whitespace() {
+                    j += 1;
+                }
+                if at_start && depth == 0 && body.get(j) == Some(&'=') {
                     defs.insert(id);
                     entities += 1;
-                } else if !defs.contains(&id) {
-                    ahead_refs.push((id, line));
+                } else {
+                    refs.push((id, line));
                 }
                 at_start = false;
                 prev = '#';
@@ -621,8 +496,8 @@ pub fn step_problem(text: &str) -> Result<usize, String> {
     if depth != 0 {
         return Err(format!("line {open_at}: statement ends inside a list"));
     }
-    if let Some((id, l)) = ahead_refs.iter().find(|(id, _)| !defs.contains(id)) {
-        return Err(format!("line {l}: dangling reference #{}", id.text()));
+    if let Some((id, l)) = refs.iter().find(|(id, _)| !defs.contains(id)) {
+        return Err(format!("line {l}: dangling reference #{id}"));
     }
     if entities == 0 {
         return Err("no entities in DATA".to_string());
