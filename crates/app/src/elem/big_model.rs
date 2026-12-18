@@ -4,7 +4,7 @@
 //! rooms, columns and slabs, about 100 000 elements, driven through the real window frame.
 //! Per action one `BIG` line: the blocking call, the longest frame after it, the time until the
 //! window is at rest, and the slowest phases. Run by `perf.yml` with `big=true`.
-//! `DDC_BIG_LEVELS` sets the storeys, `DDC_BIG_OUT` keeps the saved project for the 3D bench.
+//! `DDC_BIG_LEVELS` sets the storeys. No GPU: a frame is the application's own share.
 
 use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
@@ -127,6 +127,18 @@ impl Bench {
         (ms(t), soon)
     }
 
+    /// Frames of a turning camera: the middle and the slowest one.
+    fn orbit(&mut self, name: &str) {
+        let mut v: Vec<f64> = (0..20)
+            .map(|_| {
+                self.a.view.camera.yaw += 0.03;
+                self.frame().0
+            })
+            .collect();
+        v.sort_by(f64::total_cmp);
+        println!("BIG {name}: median frame {:.1} ms, slowest {:.1} ms", v[10], v[19]);
+    }
+
     /// Runs `act`, then frames until the window is at rest.
     fn step<R>(&mut self, name: &str, act: impl FnOnce(&mut EditorApp) -> R) -> R {
         ddc_model::perf::take();
@@ -173,7 +185,7 @@ fn big_model_actions() {
     std::env::set_var("APPDATA", &dir);
     std::env::set_var("XDG_DATA_HOME", &dir);
     let levels: usize = std::env::var("DDC_BIG_LEVELS").ok().and_then(|v| v.parse().ok()).unwrap_or(8);
-    let file = std::env::var("DDC_BIG_OUT").map_or_else(|_| dir.join("big.ddc"), std::path::PathBuf::from);
+    let file = dir.join("big.ddc");
 
     let t = Instant::now();
     let mut m = Model::open(":memory:").unwrap();
@@ -228,11 +240,13 @@ fn big_model_actions() {
     b.step("plan: select 10k", |a| a.ed.selection = many.clone());
     b.step("plan: clear selection", |a| a.ed.selection.clear());
     b.step("3D: first frame", |a| a.view3d = true);
+    b.orbit("3D: orbit");
     b.step("3D: edit one wall", |a| a.ed.run_op(set_heights(vec![w1], 2.9)).unwrap());
     b.step("3D: edit one wall again", |a| a.ed.run_op(set_heights(vec![w2], 2.9)).unwrap());
     b.step("3D: undo one wall", |a| a.ed.undo());
     b.step("3D: select one", |a| a.ed.selection = vec![Sel::Wall(w1)]);
     b.step("3D: select 10k", |a| a.ed.selection = many);
+    b.orbit("3D: orbit with 10k selected");
     b.step("3D: clear selection", |a| a.ed.selection.clear());
     b.step("3D: change level", |a| {
         a.ed.level = per[0].0;
