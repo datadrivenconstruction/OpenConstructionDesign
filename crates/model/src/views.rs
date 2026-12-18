@@ -427,6 +427,10 @@ impl Model {
     /// A level plan: sections of walls cut by the section plane, with gaps at openings,
     /// door/window symbols, room tags, axes, dimension chains along the outer walls.
     pub fn plan_view(&self, spec: &PlanViewSpec) -> Result<PlanView, Error> {
+        self.kept_view(crate::changes::Drawn::Plan, || format!("{spec:?}"), || self.draw_plan(spec))
+    }
+
+    fn draw_plan(&self, spec: &PlanViewSpec) -> Result<PlanView, Error> {
         let tol = Tol::default();
         let db = &self.db;
         let elev: f64 = db

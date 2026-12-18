@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Views kept while the model they show stands: the planner of a drawing set, the sheets, their
+//! checks and the print read the same plans and sections, and each is drawn once.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use crate::changes::Drawn;
+use crate::sections::Stock;
+use crate::{Error, Model, PlanView};
+
+/// Primitives kept in all: a set of a large building, a few tens of megabytes.
+const MOST: usize = 400_000;
+/// States kept per kind of view: an undo or a refused plan goes back to the one before.
+const STATES: usize = 2;
+
+type Rev = (u64, i64);
+
+#[derive(Default)]
+pub(crate) struct Kept(Mutex<Inner>);
+
+#[derive(Default)]
+struct Inner {
+    /// Oldest first.
+    states: Vec<State>,
+    stock: Option<(Rev, Arc<Stock>)>,
+}
+
+struct State {
+    of: Drawn,
+    rev: Rev,
+    views: HashMap<String, Arc<PlanView>>,
+}
+
+impl Inner {
+    fn held(&self) -> usize {
+        self.states.iter().flat_map(|s| s.views.values()).map(|v| v.prims.len()).sum()
+    }
+}
+
+impl Model {
+    fn kept(&self) -> MutexGuard<'_, Inner> {
+        self.view_cache.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The view named `key`, drawn by `draw` when the model state has none yet. A view left
+    /// unfinished by a cancel is not kept.
+    pub(crate) fn kept_view(
+        &self,
+        of: Drawn,
+        key: impl FnOnce() -> String,
+        draw: impl FnOnce() -> Result<PlanView, Error>,
+    ) -> Result<PlanView, Error> {
+        let Some(rev) = self.drawn_rev(of) else { return draw() };
+        let key = key();
+        let have = {
+            let g = self.kept();
+            g.states.iter().find(|s| s.of == of && s.rev == rev).and_then(|s| s.views.get(&key).cloned())
+        };
+        if let Some(v) = have {
+            return Ok((*v).clone());
+        }
+        let v = draw()?;
+        if ddc_geom::cancel::requested() || v.prims.len() > MOST {
+            return Ok(v);
+        }
+        let mut g = self.kept();
+        while g.held() + v.prims.len() > MOST && !g.states.is_empty() {
+            g.states.remove(0);
+        }
+        let at = match g.states.iter().position(|s| s.of == of && s.rev == rev) {
+            Some(i) => i,
+            None => {
+                if g.states.iter().filter(|s| s.of == of).count() >= STATES {
+                    let old = g.states.iter().position(|s| s.of == of).expect("counted");
+                    g.states.remove(old);
+                }
+                g.states.push(State { of, rev, views: HashMap::new() });
+                g.states.len() - 1
+            }
+        };
+        g.states[at].views.insert(key, Arc::new(v.clone()));
+        Ok(v)
+    }
+
+    /// What sections look at, gathered by `make` once per model state.
+    pub(crate) fn kept_stock(&self, make: impl FnOnce() -> Result<Stock, Error>) -> Result<Arc<Stock>, Error> {
+        let rev = self.drawn_rev(Drawn::Bodies);
+        if let Some((_, s)) = self.kept().stock.as_ref().filter(|s| Some(s.0) == rev) {
+            return Ok(s.clone());
+        }
+        let s = Arc::new(make()?);
+        if let (Some(rev), false) = (rev, ddc_geom::cancel::requested()) {
+            self.kept().stock = Some((rev, s.clone()));
+        }
+        Ok(s)
+    }
+
+    /// Views kept now, for tests.
+    #[cfg(test)]
+    fn kept_count(&self) -> usize {
+        self.kept().states.iter().map(|s| s.views.len()).sum()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::views::tests::room_6x4 as room;
+    use crate::{Model, PlanView, PlanViewSpec, SectionSpec, SheetDef, ViewKind};
+
+    fn room_6x4() -> (Model, i64) {
+        room(&[("Brick", 0.2)])
+    }
+
+    fn specs(level: i64) -> (PlanViewSpec, SectionSpec) {
+        let plan = PlanViewSpec { level, cut_height: 1.2, grids: vec![] };
+        let cut = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (3.0, -2.0), b: (3.0, 6.0), depth: 8.0, far_clip: true };
+        (plan, cut)
+    }
+
+    /// Both views as kept, checked against the same views drawn anew.
+    fn both(m: &Model, level: i64) -> [PlanView; 2] {
+        let (p, s) = specs(level);
+        let got = [m.plan_view(&p).unwrap(), m.section_view(&s, &[]).unwrap()];
+        let again = [m.plan_view(&p).unwrap(), m.section_view(&s, &[]).unwrap()];
+        let mut bare = m.worker_copy().unwrap().open().unwrap();
+        bare.view_cache = Default::default();
+        let fresh = [bare.plan_view(&p).unwrap(), bare.section_view(&s, &[]).unwrap()];
+        assert!(got == again && got == fresh, "a kept view differs from the model");
+        got
+    }
+
+    #[test]
+    fn a_kept_view_follows_every_way_the_model_changes() {
+        let (mut m, level) = room_6x4();
+        let first = both(&m, level);
+        assert_eq!(m.kept_count(), 2);
+        // a saved view line is no part of a drawing; a sheet may give a plan's notes their scale
+        m.add_view_def(&specs(level).1).unwrap();
+        assert_eq!(both(&m, level), first);
+        assert_eq!(m.kept_count(), 2, "saving a view line drew the views again");
+        m.add_sheet(&SheetDef::new("1", "S")).unwrap();
+        assert_eq!(both(&m, level), first);
+        assert_eq!(m.kept_count(), 3, "a sheet draws the plan again, not the section");
+
+        let h = "UPDATE wall SET height = height + 0.5";
+        m.sql().execute_batch(h).unwrap();
+        let tall = both(&m, level);
+        assert_ne!(tall[1], first[1]);
+        m.sql().execute_batch("UPDATE wall SET height = height - 0.5").unwrap();
+        assert_eq!(both(&m, level)[1], first[1]);
+
+        let refused: Result<(), _> = m.atomic("plan", |m| {
+            m.sql().execute_batch(h)?;
+            assert_eq!(both(m, level)[1], tall[1]);
+            Err(crate::Error::Invalid("refused".into()))
+        });
+        assert!(refused.is_err());
+        assert_eq!(both(&m, level)[1], first[1]);
+        m.trial(|m| {
+            m.sql().execute_batch(h)?;
+            assert_eq!(both(m, level)[1], tall[1]);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(both(&m, level)[1], first[1]);
+        m.sql().execute_batch("BEGIN").unwrap();
+        m.sql().execute_batch(h).unwrap();
+        assert_eq!(both(&m, level)[1], tall[1]);
+        m.sql().execute_batch("ROLLBACK").unwrap();
+        assert_eq!(both(&m, level)[1], first[1]);
+        m.sql().execute_batch("DELETE FROM wall").unwrap();
+        assert!(both(&m, level)[0].prims.len() < first[0].prims.len());
+    }
+
+    #[test]
+    fn a_cancelled_view_is_not_kept() {
+        let (m, level) = room_6x4();
+        let t = ddc_geom::cancel::Token::new();
+        t.cancel();
+        let (p, s) = specs(level);
+        ddc_geom::cancel::scope(&t, || {
+            let _ = m.plan_view(&p);
+            assert!(m.section_view(&s, &[]).is_err());
+        });
+        assert_eq!(m.kept_count(), 0);
+    }
+}

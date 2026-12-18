@@ -1422,8 +1422,8 @@ pub(crate) fn section_prims(
 }
 
 /// Other bodies (stairs) cut and seen the same way as stored meshes: (table, id, material, mesh).
-pub(crate) fn section_bodies(
-    bodies: &[(&'static str, i64, String, Mesh)],
+pub(crate) fn section_bodies<'a>(
+    bodies: impl IntoIterator<Item = &'a (&'static str, i64, String, Mesh)>,
     a: V2,
     u: V2,
     far: Option<f64>,

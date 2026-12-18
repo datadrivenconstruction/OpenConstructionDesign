@@ -312,16 +312,18 @@ impl Ports {
     }
 }
 
-/// The connections and the whole network of one model state, keyed by the connection's
-/// `total_changes()`: every plan and section of a drawing set reads them.
+/// The connections and the whole network of one model state: every plan and section of a drawing
+/// set reads them.
 #[derive(Default)]
 pub(crate) struct NetCache(Mutex<Option<NetAt>>);
 
 struct NetAt {
-    key: i64,
+    key: NetKey,
     ports: Option<Arc<Ports>>,
     net: Option<Arc<MepNetwork>>,
 }
+
+type NetKey = (u64, i64);
 
 /// Component connection in world coordinates.
 #[derive(Clone, Debug, PartialEq)]
@@ -804,8 +806,10 @@ impl Model {
     }
 
     /// What the cache holds for the model as it stands, and the key of that state.
-    fn net_at(&self) -> Result<(Option<Arc<Ports>>, Option<Arc<MepNetwork>>, i64), Error> {
-        let key = crate::rebar::revision(&self.db)?;
+    fn net_at(&self) -> Result<(Option<Arc<Ports>>, Option<Arc<MepNetwork>>, NetKey), Error> {
+        let key = self
+            .drawn_rev(crate::changes::Drawn::Bodies)
+            .ok_or_else(|| Error::Invalid("change journal unavailable".into()))?;
         let g = self.net_cache.0.lock().unwrap_or_else(|e| e.into_inner());
         Ok(match &*g {
             Some(n) if n.key == key => (n.ports.clone(), n.net.clone(), key),
@@ -814,7 +818,7 @@ impl Model {
     }
 
     /// Keeps what was built for state `key`, beside what is kept of the same state already.
-    fn net_keep(&self, key: i64, ports: Option<Arc<Ports>>, net: Option<Arc<MepNetwork>>) {
+    fn net_keep(&self, key: NetKey, ports: Option<Arc<Ports>>, net: Option<Arc<MepNetwork>>) {
         let mut g = self.net_cache.0.lock().unwrap_or_else(|e| e.into_inner());
         let old = g.take().filter(|n| n.key == key);
         let (p, n) = old.map_or((None, None), |o| (o.ports, o.net));
