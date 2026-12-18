@@ -458,6 +458,15 @@ pub(crate) fn scroll_viewport_id() -> egui::Id {
     egui::Id::new("ddc.kit.scroll_viewport")
 }
 
+/// A link that stays one for screen readers: egui turns a visible link with selectable text into
+/// a plain label in the accessibility tree.
+pub fn link(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
+    let was = std::mem::replace(&mut ui.style_mut().interaction.selectable_labels, false);
+    let r = ui.link(text);
+    ui.style_mut().interaction.selectable_labels = was;
+    r
+}
+
 /// Shows a scroll area and records it for the layout contract (`mark_scroll`).
 pub trait KitScroll {
     fn kit_show<R>(

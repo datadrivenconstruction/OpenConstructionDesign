@@ -347,6 +347,28 @@ fn qa_layout_ru_1920() {
     sweep(Lang::Ru, (1920.0, 1080.0));
 }
 
+/// The links of the start page are links for screen readers while they are on screen.
+#[test]
+fn start_page_links_are_links_at_1080() {
+    on_big_stack(|| {
+        isolate();
+        let mut a: EditorApp = app_in(Lang::En);
+        a.open_start();
+        let (ctx, mut th) = driven_ctx();
+        let mut p = Probe::default();
+        for _ in 0..4 {
+            p = step(&mut a, &ctx, &mut th, (1920.0, 1080.0), vec![]);
+        }
+        let skip = a.sh.cat.t("start.skip");
+        for name in [skip.as_str(), "OpenConstructionERP", "OpenConstructionAcademy"] {
+            let on = p.controls.iter().any(|c| {
+                c.label == name && c.role == egui::accesskit::Role::Link && !c.clipped_out
+            });
+            assert!(on, "{name:?} is no visible link in {:?}", p.controls.iter().map(|c| (&c.label, c.role)).collect::<Vec<_>>());
+        }
+    });
+}
+
 /// The schedule in a 1280x720 window: a wheel over the table brings the action of an empty one
 /// into view at once. The frame times go to the real stderr, past the capture of a passed test.
 #[test]
