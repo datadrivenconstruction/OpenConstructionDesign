@@ -8,7 +8,7 @@ use crate::provider::{
     StreamEvent, ToolSchema, Usage,
 };
 use serde_json::{json, Value as J};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -40,6 +40,26 @@ pub struct ScriptedProvider {
     requests: Mutex<Vec<RecordedRequest>>,
     usage: Usage,
     stream_no: AtomicU64,
+    /// Every tool result seen, by call id: a later call may name a value in it ([`resolved`]).
+    results: Mutex<HashMap<String, J>>,
+}
+
+/// `"@2.0/created/1"` in scripted arguments is the value at `/created/1` in the reply to call 0
+/// of answer 2: a script names what an earlier call made, as a model does. Anything that points
+/// at no reply stays as written.
+fn resolved(v: &J, seen: &HashMap<String, J>) -> J {
+    match v {
+        J::String(s) => {
+            let at = s.strip_prefix('@').and_then(|r| r.split_once('/')).and_then(|(call, ptr)| {
+                let (n, i) = call.split_once('.')?;
+                seen.get(&format!("call_{n}_{i}"))?.pointer(&format!("/{ptr}"))
+            });
+            at.unwrap_or(v).clone()
+        }
+        J::Array(a) => a.iter().map(|x| resolved(x, seen)).collect(),
+        J::Object(o) => J::Object(o.iter().map(|(k, x)| (k.clone(), resolved(x, seen))).collect()),
+        _ => v.clone(),
+    }
 }
 
 impl ScriptedProvider {
@@ -60,6 +80,7 @@ impl ScriptedProvider {
             requests: Mutex::new(Vec::new()),
             usage,
             stream_no: AtomicU64::new(0),
+            results: Mutex::new(HashMap::new()),
         })
     }
 
@@ -101,6 +122,14 @@ impl Provider for ScriptedProvider {
             max_output_tokens: req.max_output_tokens,
             temperature: req.temperature,
         });
+        for p in req.messages.iter().flat_map(|m| &m.parts) {
+            if let Part::ToolResult { id, content, .. } = p {
+                let mut seen = self.results.lock().unwrap();
+                if !seen.contains_key(id) {
+                    seen.insert(id.clone(), serde_json::from_str(content).unwrap_or(J::Null));
+                }
+            }
+        }
         let Some(script) = self.turns.lock().unwrap().pop_front() else {
             return Err(ProviderError::Protocol("script exhausted".to_string()));
         };
@@ -120,7 +149,7 @@ impl Provider for ScriptedProvider {
                             name,
                         },
                     )?;
-                    let json = args.to_string();
+                    let json = resolved(&args, &self.results.lock().unwrap()).to_string();
                     let (a, b) = split_json(&json);
                     send(
                         sink,

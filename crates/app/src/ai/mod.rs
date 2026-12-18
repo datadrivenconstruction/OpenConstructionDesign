@@ -84,6 +84,7 @@ pub mod room_cmd;
 mod room_fixed;
 pub mod plan_rooms;
 pub mod scene_cmd;
+mod scene_repeat;
 pub mod form_cmds;
 pub mod terrain_cmds;
 pub mod scope_tools;

@@ -800,13 +800,14 @@ impl Run<'_, '_, '_> {
             return Ok(vec![]);
         }
         let mut specs: Vec<DeviceSpec> = puts.iter().map(|p| p.spec.clone()).collect();
+        let mut hosts = super::mep_tools::Hosts::default();
         // a level with ceilings of its own: terminals sit in them
         for s in &mut specs {
             let above = s.place.at.2 > 1.8 && s.place.host == CompHost::None;
             let at = (s.place.at.0, s.place.at.1);
             let table = if above { "ceiling" } else { "slab" };
             if s.place.host == CompHost::None {
-                if let Some(id) = super::mep_tools::host_under(&self.cx.ed.model, table, s.place.level, at) {
+                if let Some(id) = hosts.under(&self.cx.ed.model, table, s.place.level, at) {
                     s.place.host = if above { CompHost::Ceiling(id) } else { CompHost::Floor(id) };
                     s.place.at.2 = 0.0;
                 }
