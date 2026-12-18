@@ -1303,7 +1303,8 @@ impl Family {
         }
         let mut cut = Cuts { removed: vec![0.0; cuts.len()], failed: vec![false; cuts.len()], hit: vec![false; cuts.len()], work: 0 };
         for (fi, m, b, shown, counted) in pieces {
-            let done = cut.body(&m, &b, &cuts, counted);
+            // coarse shows bodies whole: only counted ones are cut, for the volume
+            let done = if counted || lod != Lod::Coarse { cut.body(&m, &b, &cuts, counted) } else { None };
             if !shown {
                 continue;
             }
