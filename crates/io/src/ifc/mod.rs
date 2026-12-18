@@ -44,6 +44,6 @@ pub use import::{
 };
 pub use reader::{Args, OpenError, StepError, StepErrorKind, StepFile, StreamOptions, Value};
 pub use source_ids::{export_ifc_source_guids, is_global_id, write_ifc_source_guids};
-pub use step::{check_step, check_step_file, real_checked};
+pub use step::{check_step, check_step_file, real_checked, step_problem};
 pub use import::{type_drafts, TypeDraft};
 pub(crate) use import::item_parts;

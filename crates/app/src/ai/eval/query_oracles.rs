@@ -6,6 +6,8 @@
 
 use super::case::{GeomO, QtyO, QueryO, ReceiptO};
 use super::oracle::{in_range, no_capability, num, range_text, result, EvalCx, Oracle, OracleResult};
+/// The STEP check of `ifc_wellformed`: one pass, no copy of the text.
+pub use ddc_io::ifc::step_problem;
 
 pub struct Query(pub QueryO);
 
@@ -165,123 +167,6 @@ impl Oracle for Receipts {
         };
         result(&self.name(), exp, format!("{v:.2} over {} receipt(s)", cx.receipts.len()), in_range(v, self.0.min, self.0.max))
     }
-}
-
-/// `/* ... */` comments become spaces (newlines stay, so line numbers hold); strings are left alone.
-fn strip_comments(text: &str) -> String {
-    let (mut out, mut in_str, mut in_c) = (String::with_capacity(text.len()), false, false);
-    let mut it = text.chars().peekable();
-    while let Some(c) = it.next() {
-        if in_c {
-            if c == '*' && it.peek() == Some(&'/') {
-                it.next();
-                in_c = false;
-            } else if c == '\n' {
-                out.push('\n');
-            }
-            continue;
-        }
-        if in_str {
-            in_str = c != '\'';
-        } else if c == '\'' {
-            in_str = true;
-        } else if c == '/' && it.peek() == Some(&'*') {
-            it.next();
-            in_c = true;
-            continue;
-        }
-        out.push(c);
-    }
-    out
-}
-
-/// The first malformed spot of the DATA section of a STEP file: an empty argument, a list that
-/// is not closed, a statement that does not end, a reference to an entity nobody defines, no
-/// entity at all. `Ok` carries the number of entities; ENDSEC and the like are not entities.
-pub fn step_problem(text: &str) -> Result<usize, String> {
-    let text = strip_comments(text);
-    let start = text.find("DATA;").ok_or("no DATA section")? + 5;
-    let end = text[start..].find("ENDSEC;").map_or(text.len(), |e| start + e);
-    let (mut line, mut depth) = (1 + text[..start].matches('\n').count(), 0i32);
-    let (mut in_str, mut prev, mut open_at) = (false, ' ', line);
-    let (mut defs, mut refs): (std::collections::HashSet<String>, Vec<(String, usize)>) = (Default::default(), vec![]);
-    let (mut at_start, mut entities) = (true, 0usize);
-    let body: Vec<char> = text[start..end].chars().collect();
-    let mut i = 0;
-    while i < body.len() {
-        let c = body[i];
-        i += 1;
-        if c == '\n' {
-            line += 1;
-        }
-        if in_str {
-            // a doubled quote is read as close-then-open, which leaves the string state right
-            in_str = c != '\'';
-            continue;
-        }
-        match c {
-            '\'' => in_str = true,
-            '#' => {
-                let mut id = String::new();
-                while i < body.len() && body[i].is_ascii_digit() {
-                    id.push(body[i]);
-                    i += 1;
-                }
-                let mut j = i;
-                while j < body.len() && body[j].is_whitespace() {
-                    j += 1;
-                }
-                if at_start && depth == 0 && body.get(j) == Some(&'=') {
-                    defs.insert(id);
-                    entities += 1;
-                } else {
-                    refs.push((id, line));
-                }
-                at_start = false;
-                prev = '#';
-                continue;
-            }
-            '(' => {
-                if depth == 0 {
-                    open_at = line;
-                }
-                depth += 1;
-            }
-            ')' => {
-                if prev == ',' {
-                    return Err(format!("line {line}: unexpected ',' before ')'"));
-                }
-                depth -= 1;
-                if depth < 0 {
-                    return Err(format!("line {line}: unexpected ')'"));
-                }
-            }
-            ',' if prev == ',' || prev == '(' => return Err(format!("line {line}: unexpected ','")),
-            ';' => {
-                if depth != 0 {
-                    return Err(format!("line {open_at}: statement ends inside a list"));
-                }
-                at_start = true;
-            }
-            _ => {}
-        }
-        if !c.is_whitespace() {
-            prev = c;
-            if c != ';' {
-                at_start = false;
-            }
-        }
-    }
-    if depth != 0 {
-        return Err(format!("line {open_at}: statement ends inside a list"));
-    }
-    if let Some((id, l)) = refs.iter().find(|(id, _)| !defs.contains(id)) {
-        return Err(format!("line {l}: dangling reference #{id}"));
-    }
-    if entities == 0 {
-        return Err("no entities in DATA".to_string());
-    }
-    Ok(entities)
 }
 
 struct IfcWellformed;
