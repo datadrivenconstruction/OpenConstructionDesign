@@ -172,6 +172,8 @@ pub fn wall_flags(model: &Model) -> Result<BTreeMap<i64, bool>, String> {
 /// How far from a face the side probes of [`wall_outward`] reach, metres.
 const SIDE_PROBE: f64 = 0.5;
 /// Where along a wall the probes are taken: a joint at one spot hides a side, not at five.
+/// Most the wall thickness around a yard may be, metres.
+const YARD_WALL: f64 = 0.6;
 const PROBE_AT: [f64; 5] = [0.5, 0.25, 0.75, 0.12, 0.88];
 
 fn ring_box(r: &[V2]) -> [f64; 4] {
@@ -193,7 +195,14 @@ fn without_yards(regions: Vec<Region>, rooms: &[(f64, f64)]) -> Vec<Region> {
         .into_iter()
         .filter(|g| {
             let (b, a) = (ring_box(&g.outer), ring_area(&g.outer));
-            let fills = holes.iter().any(|(hb, ha)| (0..4).all(|i| (b[i] - hb[i]).abs() < 1e-6) && (a - ha).abs() < 1e-6);
+            // the hole runs along the outer faces of the yard's walls, the yard along the inner ones
+            let fills = holes.iter().any(|(hb, ha)| {
+                (0..2).all(|i| b[i] >= hb[i] - 1e-6 && hb[i] - b[i] <= YARD_WALL)
+                    && (2..4).all(|i| b[i] <= hb[i] + 1e-6 && b[i] - hb[i] >= -YARD_WALL)
+                    && *ha > 0.0
+                    && a / ha > 0.5
+                    && a <= ha + 1e-6
+            });
             !fills || rooms.iter().any(|p| g.contains(v2(p.0, p.1)))
         })
         .collect()
