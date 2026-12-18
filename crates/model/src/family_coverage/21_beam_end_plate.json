@@ -1,0 +1,44 @@
+{
+ "name": "Beam end plate connection",
+ "category": "structural",
+ "ifc": "IfcPlate",
+ "params": [
+  {"name": "h", "type": "length", "unit": "mm", "default": 300},
+  {"name": "b", "type": "length", "unit": "mm", "default": 150},
+  {"name": "tw", "type": "length", "unit": "mm", "default": 7.1},
+  {"name": "tf", "type": "length", "unit": "mm", "default": 10.7},
+  {"name": "tp", "type": "length", "unit": "mm", "default": 15},
+  {"name": "bp", "type": "length", "unit": "mm", "default": 160},
+  {"name": "Ext", "type": "length", "unit": "mm", "default": 0, "min": 0, "max": 200},
+  {"name": "Nr", "type": "int", "default": 2, "min": 1, "max": 6},
+  {"name": "g", "type": "length", "unit": "mm", "default": 90},
+  {"name": "db", "type": "length", "unit": "mm", "default": 20},
+  {"name": "Lb", "type": "length", "scope": "instance", "unit": "mm", "default": 500},
+  {"name": "Tc", "type": "length", "scope": "instance", "unit": "mm", "default": 20},
+  {"name": "hp", "type": "length", "formula": "h + 2 * Ext"},
+  {"name": "z0", "type": "length", "formula": "h / 2 - tf - 45mm"},
+  {"name": "p", "type": "length", "formula": "(h - 2 * tf - 90mm) / max(Nr - 1, 1)"},
+  {"name": "Rh", "type": "length", "formula": "db * 0.95"},
+  {"name": "Kh", "type": "length", "formula": "db * 0.65"}
+ ],
+ "forms": [
+  {"name": "Beam", "extrude": {"poly": [["-b / 2", "-h / 2"], ["b / 2", "-h / 2"], ["b / 2", "-h / 2 + tf"], ["tw / 2", "-h / 2 + tf"], ["tw / 2", "h / 2 - tf"], ["b / 2", "h / 2 - tf"], ["b / 2", "h / 2"], ["-b / 2", "h / 2"], ["-b / 2", "h / 2 - tf"], ["-tw / 2", "h / 2 - tf"], ["-tw / 2", "-h / 2 + tf"], ["-b / 2", "-h / 2 + tf"]]}, "dir": "x", "z": ["tp", "tp + Lb"], "material": "Steel S355"},
+  {"name": "Plate", "extrude": {"rect": ["-bp / 2", "-hp / 2", "bp / 2", "hp / 2"]}, "dir": "x", "z": ["0", "tp"], "material": "Steel S355"},
+  {"name": "Shanks", "extrude": {"circle": ["-g / 2", "z0", "db / 2"]}, "dir": "x", "z": ["-Tc - Kh", "tp + Kh"], "pattern": "array(2, 0mm, g, 0mm) array(Nr, 0mm, 0mm, 0mm - p)", "detail": "fine", "material": "Galvanised steel"},
+  {"name": "Heads", "extrude": {"poly": [["(-g / 2) + (Rh) * 1", "(z0)"], ["(-g / 2) + (Rh) * 0.5", "(z0) + (Rh) * 0.866"], ["(-g / 2) + (Rh) * -0.5", "(z0) + (Rh) * 0.866"], ["(-g / 2) + (Rh) * -1", "(z0)"], ["(-g / 2) + (Rh) * -0.5", "(z0) + (Rh) * -0.866"], ["(-g / 2) + (Rh) * 0.5", "(z0) + (Rh) * -0.866"]]}, "dir": "x", "z": ["tp", "tp + Kh"], "pattern": "array(2, 0mm, g, 0mm) array(Nr, 0mm, 0mm, 0mm - p)", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Nuts", "extrude": {"poly": [["(-g / 2) + (Rh) * 1", "(z0)"], ["(-g / 2) + (Rh) * 0.5", "(z0) + (Rh) * 0.866"], ["(-g / 2) + (Rh) * -0.5", "(z0) + (Rh) * 0.866"], ["(-g / 2) + (Rh) * -1", "(z0)"], ["(-g / 2) + (Rh) * -0.5", "(z0) + (Rh) * -0.866"], ["(-g / 2) + (Rh) * 0.5", "(z0) + (Rh) * -0.866"]]}, "dir": "x", "z": ["-Tc - Kh", "-Tc"], "pattern": "array(2, 0mm, g, 0mm) array(Nr, 0mm, 0mm, 0mm - p)", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "ExtHeads", "extrude": {"poly": [["(-g / 2) + (Rh) * 1", "(h / 2 + Ext / 2)"], ["(-g / 2) + (Rh) * 0.5", "(h / 2 + Ext / 2) + (Rh) * 0.866"], ["(-g / 2) + (Rh) * -0.5", "(h / 2 + Ext / 2) + (Rh) * 0.866"], ["(-g / 2) + (Rh) * -1", "(h / 2 + Ext / 2)"], ["(-g / 2) + (Rh) * -0.5", "(h / 2 + Ext / 2) + (Rh) * -0.866"], ["(-g / 2) + (Rh) * 0.5", "(h / 2 + Ext / 2) + (Rh) * -0.866"]]}, "dir": "x", "z": ["tp", "tp + Kh"], "pattern": "array(2, 0mm, g, 0mm)", "visible": "Ext > 0mm", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "ExtNuts", "extrude": {"poly": [["(-g / 2) + (Rh) * 1", "(h / 2 + Ext / 2)"], ["(-g / 2) + (Rh) * 0.5", "(h / 2 + Ext / 2) + (Rh) * 0.866"], ["(-g / 2) + (Rh) * -0.5", "(h / 2 + Ext / 2) + (Rh) * 0.866"], ["(-g / 2) + (Rh) * -1", "(h / 2 + Ext / 2)"], ["(-g / 2) + (Rh) * -0.5", "(h / 2 + Ext / 2) + (Rh) * -0.866"], ["(-g / 2) + (Rh) * 0.5", "(h / 2 + Ext / 2) + (Rh) * -0.866"]]}, "dir": "x", "z": ["-Tc - Kh", "-Tc"], "pattern": "array(2, 0mm, g, 0mm)", "visible": "Ext > 0mm", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Weld", "extrude": {"frame": ["-b / 2 - 6mm", "-h / 2 - 6mm", "b / 2 + 6mm", "h / 2 + 6mm", "6mm"]}, "dir": "x", "z": ["tp", "tp + 6mm"], "detail": "fine", "material": "Weld"}
+ ],
+ "types": [
+  {"name": "IPE300 flush 4xM20", "values": {"h": 300, "b": 150, "tw": 7.1, "tf": 10.7, "tp": 15, "bp": 160, "Ext": 0, "Nr": 2, "g": 90, "db": 20}},
+  {"name": "IPE400 flush 6xM24", "values": {"h": 400, "b": 180, "tw": 8.6, "tf": 13.5, "tp": 20, "bp": 200, "Ext": 0, "Nr": 3, "g": 100, "db": 24}},
+  {"name": "IPE400 extended 8xM24", "values": {"h": 400, "b": 180, "tw": 8.6, "tf": 13.5, "tp": 20, "bp": 200, "Ext": 90, "Nr": 3, "g": 100, "db": 24}},
+  {"name": "HEA300 flush 6xM24", "values": {"h": 290, "b": 300, "tw": 8.5, "tf": 14, "tp": 20, "bp": 300, "Ext": 0, "Nr": 3, "g": 150, "db": 24}}
+ ],
+ "tests": [
+  {"Nr": 4},
+  {"Lb": 1200}
+ ]
+}

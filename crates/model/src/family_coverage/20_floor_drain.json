@@ -1,0 +1,36 @@
+{
+ "name": "Floor drain",
+ "category": "plumbing",
+ "host": "floor",
+ "ifc": "IfcWasteTerminal FLOORTRAP",
+ "params": [
+  {"name": "A", "type": "length", "unit": "mm", "default": 150},
+  {"name": "Dbody", "type": "length", "unit": "mm", "default": 110},
+  {"name": "Hd", "type": "length", "unit": "mm", "default": 150},
+  {"name": "DNo", "type": "length", "unit": "mm", "default": 50},
+  {"name": "Outlet", "type": "int", "default": 1, "min": 1, "max": 2},
+  {"name": "Ns", "type": "int", "formula": "floor((A - 30mm) / 12mm)"}
+ ],
+ "forms": [
+  {"name": "Grate", "extrude": {"rect": ["-A / 2", "-A / 2", "A / 2", "A / 2"]}, "z": ["-5mm", "0"], "material": "Stainless steel"},
+  {"name": "Slots", "extrude": {"rect": ["-A / 2 + 15mm", "-A / 2 + 15mm", "A / 2 - 15mm", "-A / 2 + 19mm"]}, "z": ["0", "0.5mm"], "pattern": "array(Ns, 0mm, 12mm, 0mm)", "detail": "fine", "material": "Black"},
+  {"name": "Collar", "extrude": {"ring": ["0", "0", "A * 0.75", "Dbody / 2 - 5mm"]}, "z": ["-20mm", "-5mm"], "detail": ["medium", "fine"], "material": "Grey PP"},
+  {"name": "Body", "extrude": {"ring": ["0", "0", "Dbody / 2", "Dbody / 2 - 4mm"]}, "z": ["-Hd", "-20mm"], "material": "Grey PP"},
+  {"name": "Bottom", "extrude": {"circle": ["0", "0", "Dbody / 2"]}, "z": ["-Hd - 4mm", "-Hd"], "material": "Grey PP"},
+  {"name": "OutDown", "extrude": {"ring": ["0", "0", "DNo / 2 + 3mm", "DNo / 2"]}, "z": ["-Hd - 60mm", "-Hd"], "visible": "Outlet == 1", "material": "Grey PP"},
+  {"name": "OutSide", "extrude": {"ring": ["0", "-Hd + DNo / 2 + 10mm", "DNo / 2 + 3mm", "DNo / 2"]}, "dir": "x", "z": ["Dbody / 2 - 5mm", "Dbody / 2 + 60mm"], "visible": "Outlet == 2", "material": "Grey PP"}
+ ],
+ "symbols": [
+  {"rect": ["-A / 2", "-A / 2", "A / 2", "A / 2"]},
+  {"circle": ["0", "0", "A * 0.3"]}
+ ],
+ "connectors": [
+  {"name": "Waste", "kind": "pipe", "at": ["if(Outlet == 1, 0mm, Dbody / 2 + 60mm)", "0", "if(Outlet == 1, 0mm - Hd - 60mm, 0mm - Hd + DNo / 2 + 10mm)"], "dir": ["if(Outlet == 1, 0, 1)", "0", "if(Outlet == 1, -1, 0)"], "size": "DNo", "side": "outlet", "system": "sanitary"}
+ ],
+ "types": [
+  {"name": "100 vertical DN50", "values": {"A": 100, "Dbody": 90, "Hd": 120, "DNo": 50, "Outlet": 1}},
+  {"name": "150 vertical DN50", "values": {"A": 150, "Dbody": 110, "Hd": 150, "DNo": 50, "Outlet": 1}},
+  {"name": "150 side DN50", "values": {"A": 150, "Dbody": 110, "Hd": 150, "DNo": 50, "Outlet": 2}},
+  {"name": "200 vertical DN75", "values": {"A": 200, "Dbody": 140, "Hd": 180, "DNo": 75, "Outlet": 1}}
+ ]
+}

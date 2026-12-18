@@ -1,0 +1,29 @@
+{
+ "name": "Precast hollow-core slab",
+ "category": "structural",
+ "ifc": "IfcSlab FLOOR",
+ "params": [
+  {"name": "L", "type": "length", "scope": "instance", "unit": "mm", "default": 6000, "min": 2000, "max": 16000},
+  {"name": "W", "type": "length", "unit": "mm", "default": 1200},
+  {"name": "H", "type": "length", "unit": "mm", "default": 200},
+  {"name": "Nc", "type": "int", "default": 6, "min": 2, "max": 10},
+  {"name": "Dc", "type": "length", "unit": "mm", "default": 150},
+  {"name": "Pc", "type": "length", "formula": "W / Nc"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["0", "0", "W", "H"]}, "dir": "x", "z": ["0", "L"], "detail": "coarse", "material": "Precast concrete"},
+  {"name": "Slab", "extrude": {"poly": [["0", "0"], ["W", "0"], ["W", "H * 0.25"], ["W - 15mm", "H * 0.45"], ["W - 15mm", "H * 0.7"], ["W", "H - 30mm"], ["W", "H"], ["0", "H"], ["0", "H - 30mm"], ["15mm", "H * 0.7"], ["15mm", "H * 0.45"], ["0", "H * 0.25"]]}, "dir": "x", "z": ["0", "L"], "detail": ["medium", "fine"], "material": "Precast concrete"},
+  {"name": "Cores", "void": true, "extrude": {"circle": ["Pc / 2", "H / 2", "Dc / 2"]}, "dir": "x", "z": ["0", "L"], "pattern": "array(Nc, 0mm, Pc, 0mm)"},
+  {"name": "CoreEndA", "extrude": {"circle": ["Pc / 2", "H / 2", "Dc / 2"]}, "dir": "x", "z": ["-1mm", "0"], "pattern": "array(Nc, 0mm, Pc, 0mm)", "detail": ["medium", "fine"], "material": "Core shadow"},
+  {"name": "CoreEndB", "extrude": {"circle": ["Pc / 2", "H / 2", "Dc / 2"]}, "dir": "x", "z": ["L", "L + 1mm"], "pattern": "array(Nc, 0mm, Pc, 0mm)", "detail": ["medium", "fine"], "material": "Core shadow"}
+ ],
+ "types": [
+  {"name": "HC200", "values": {"H": 200, "Nc": 6, "Dc": 150}},
+  {"name": "HC265", "values": {"H": 265, "Nc": 5, "Dc": 185}},
+  {"name": "HC320", "values": {"H": 320, "Nc": 4, "Dc": 240}},
+  {"name": "HC400", "values": {"H": 400, "Nc": 4, "Dc": 280}}
+ ],
+ "tests": [
+  {"L": 12000}
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "name": "Meeting table with seats",
+ "category": "furniture",
+ "ifc": "IfcFurniture TABLE",
+ "params": [
+  {"name": "Seats", "type": "int", "scope": "instance", "default": 8, "min": 4, "max": 20},
+  {"name": "Pitch", "type": "length", "unit": "mm", "default": 700},
+  {"name": "D", "type": "length", "unit": "mm", "default": 1200},
+  {"name": "H", "type": "length", "unit": "mm", "default": 740},
+  {"name": "Tt", "type": "length", "unit": "mm", "default": 30},
+  {"name": "ShowChairs", "type": "bool", "scope": "instance", "default": true},
+  {"name": "Ns", "type": "int", "formula": "ceil(Seats / 2)"},
+  {"name": "Ss", "type": "int", "formula": "floor(Seats / 2)"},
+  {"name": "L", "type": "length", "formula": "max(Ns * Pitch, 1400mm)"},
+  {"name": "Nl", "type": "int", "formula": "if(L > 3000mm, 3, 2)"},
+  {"name": "Pn", "type": "length", "formula": "L / Ns"},
+  {"name": "Ps", "type": "length", "formula": "L / Ss"}
+ ],
+ "forms": [
+  {"name": "Top", "extrude": {"rrect": ["-L / 2", "-D / 2", "L / 2", "D / 2", "100mm"]}, "z": ["H - Tt", "H"], "round": ["6mm"], "material": "Oak veneer"},
+  {"name": "Legs", "extrude": {"rect": ["-L / 2 + 150mm", "-D * 0.3", "-L / 2 + 190mm", "D * 0.3"]}, "z": ["0", "H - Tt"], "pattern": "array(Nl, (L - 340mm) / (Nl - 1), 0mm, 0mm)", "material": "Black steel"},
+  {"name": "CableBox", "extrude": {"rect": ["-150mm", "-60mm", "150mm", "60mm"]}, "z": ["H", "H + 2mm"], "detail": "fine", "material": "Aluminium"},
+  {"name": "SeatN", "extrude": {"rect": ["-L / 2 + Pn / 2 - 230mm", "D / 2 + 100mm", "-L / 2 + Pn / 2 + 230mm", "D / 2 + 550mm"]}, "z": ["430mm", "460mm"], "pattern": "array(Ns, Pn, 0mm, 0mm)", "visible": "ShowChairs", "material": "Black fabric"},
+  {"name": "BackN", "extrude": {"rect": ["-L / 2 + Pn / 2 - 220mm", "D / 2 + 520mm", "-L / 2 + Pn / 2 + 220mm", "D / 2 + 550mm"]}, "z": ["460mm", "850mm"], "pattern": "array(Ns, Pn, 0mm, 0mm)", "visible": "ShowChairs", "detail": ["medium", "fine"], "material": "Black fabric"},
+  {"name": "BaseN", "extrude": {"circle": ["-L / 2 + Pn / 2", "D / 2 + 325mm", "25mm"]}, "z": ["0", "430mm"], "pattern": "array(Ns, Pn, 0mm, 0mm)", "visible": "ShowChairs", "detail": ["medium", "fine"], "material": "Chrome"},
+  {"name": "SeatS", "extrude": {"rect": ["-L / 2 + Ps / 2 - 230mm", "-D / 2 - 550mm", "-L / 2 + Ps / 2 + 230mm", "-D / 2 - 100mm"]}, "z": ["430mm", "460mm"], "pattern": "array(Ss, Ps, 0mm, 0mm)", "visible": "ShowChairs", "material": "Black fabric"},
+  {"name": "BackS", "extrude": {"rect": ["-L / 2 + Ps / 2 - 220mm", "-D / 2 - 550mm", "-L / 2 + Ps / 2 + 220mm", "-D / 2 - 520mm"]}, "z": ["460mm", "850mm"], "pattern": "array(Ss, Ps, 0mm, 0mm)", "visible": "ShowChairs", "detail": ["medium", "fine"], "material": "Black fabric"},
+  {"name": "BaseS", "extrude": {"circle": ["-L / 2 + Ps / 2", "-D / 2 - 325mm", "25mm"]}, "z": ["0", "430mm"], "pattern": "array(Ss, Ps, 0mm, 0mm)", "visible": "ShowChairs", "detail": ["medium", "fine"], "material": "Chrome"}
+ ],
+ "types": [
+  {"name": "Oak 1200 deep", "values": {"D": 1200, "Pitch": 700}},
+  {"name": "Oak 1400 deep", "values": {"D": 1400, "Pitch": 750}}
+ ],
+ "tests": [
+  {"Seats": 12},
+  {"Seats": 5},
+  {"ShowChairs": false}
+ ]
+}

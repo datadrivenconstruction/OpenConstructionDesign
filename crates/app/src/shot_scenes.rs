@@ -684,3 +684,50 @@ mod tests {
         );
     }
 }
+
+/// Object `k` (1-based) of the family coverage set alone, in its second type (its only one
+/// otherwise): wall-hosted ones in a wall cut to their size, ceiling-hosted ones at 2.7 m.
+pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
+    use ddc_geom::component::{Family, Hosting, Lod};
+    use ddc_model::{family_coverage::SET, CompHost, CompSpec, Swing};
+    let e = |x: ddc_model::Error| x.to_string();
+    let (_, json) = SET.get(k.wrapping_sub(1)).ok_or(format!("coverage-demo 1..{}", SET.len()))?;
+    let (fid, _) = ed.model.define_family_json(json).map_err(e)?.map_err(|r| r.to_string())?;
+    let types = ed.model.comp_types(fid).map_err(e)?;
+    let (ctype, ty) = types.get(1).or(types.first()).cloned().ok_or("no type")?;
+    let f = Family::parse(&ed.model.family_def(fid).map_err(e)?).map_err(|x| x.to_string())?;
+    let r = f.resolve(f.type_values(&ty).unwrap_or(&[]), &[]).map_err(|x| x.to_string())?;
+    let bb = f.build(&r, Lod::Medium).map_err(|x| x.to_string())?.bbox;
+    let level = ed.level;
+    let mut s = CompSpec::at(level, ctype, 0.0, 0.0);
+    match f.hosting {
+        Hosting::Wall => {
+            let sill = f.param("Sill").and(r.num("Sill")).unwrap_or(0.0);
+            let len = (bb[1].x - bb[0].x) + 0.8;
+            let wall_type = ed.types[0].id;
+            let half = ed.types[0].layers.iter().sum::<f64>() / 2.0;
+            let w = ed
+                .model
+                .add_wall(&WallSpec {
+                    a: (-len / 2.0, 0.0),
+                    b: (len / 2.0, 0.0),
+                    level,
+                    base_offset: 0.0,
+                    height: sill + bb[1].z + 0.3,
+                    wall_type,
+                    offset0: None,
+                })
+                .map_err(e)?;
+            if f.param("Width").is_some() && f.param("Height").is_some() {
+                ed.model.add_opening_component(w, ctype, len / 2.0, Swing::default()).map_err(e)?;
+                return ed.reload().map_err(e);
+            }
+            s.at = (len / 2.0, half, 0.0);
+            s.host = CompHost::Wall(w);
+        }
+        Hosting::Ceiling => s.at.2 = 2.7,
+        _ => {}
+    }
+    ed.model.add_component(&s).map_err(e)?;
+    ed.reload().map_err(e)
+}

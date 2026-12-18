@@ -1,0 +1,39 @@
+{
+ "name": "Socket outlet flush",
+ "category": "electrical",
+ "host": "wall",
+ "ifc": "IfcOutlet POWEROUTLET",
+ "params": [
+  {"name": "Gangs", "type": "int", "default": 2, "min": 1, "max": 4},
+  {"name": "Pw", "type": "length", "unit": "mm", "default": 80},
+  {"name": "Ph", "type": "length", "unit": "mm", "default": 80},
+  {"name": "Tp", "type": "length", "unit": "mm", "default": 9},
+  {"name": "Db", "type": "length", "unit": "mm", "default": 45},
+  {"name": "Dbox", "type": "length", "unit": "mm", "default": 68},
+  {"name": "Zm", "type": "length", "scope": "instance", "unit": "mm", "default": 300, "min": 150, "max": 2000},
+  {"name": "Wp", "type": "length", "formula": "Pw * Gangs"},
+  {"name": "X0", "type": "length", "formula": "Pw / 2 - Wp / 2"}
+ ],
+ "forms": [
+  {"name": "Plate", "extrude": {"rrect": ["-Wp / 2", "Zm - Ph / 2", "Wp / 2", "Zm + Ph / 2", "8mm"]}, "dir": "y", "z": ["0", "Tp"], "material": "White plastic"},
+  {"name": "Insert", "extrude": {"circle": ["X0", "Zm", "26mm"]}, "dir": "y", "z": ["Tp", "Tp + 3mm"], "pattern": "array(Gangs, Pw, 0mm, 0mm)", "detail": ["medium", "fine"], "material": "White plastic"},
+  {"name": "Pins", "extrude": {"circle": ["X0 - 9.5mm", "Zm", "2.4mm"]}, "dir": "y", "z": ["Tp + 3mm", "Tp + 3.5mm"], "pattern": "array(Gangs, Pw, 0mm, 0mm) array(2, 19mm, 0mm, 0mm)", "detail": "fine", "material": "Black"},
+  {"name": "BackBox", "extrude": {"circle": ["X0", "Zm", "Dbox / 2"]}, "dir": "y", "z": ["-Db", "0"], "pattern": "array(Gangs, Pw, 0mm, 0mm)", "detail": ["medium", "fine"], "material": "Orange plastic"},
+  {"name": "Recess", "void": true, "extrude": {"rect": ["-Wp / 2 + 5mm", "Zm - Dbox / 2", "Wp / 2 - 5mm", "Zm + Dbox / 2"]}, "dir": "y", "z": ["-Db", "0"]}
+ ],
+ "symbols": [
+  {"line": ["-Wp / 2", "Tp + 20mm", "Wp / 2", "Tp + 20mm"]},
+  {"arc": ["0", "Tp + 20mm", "Wp / 3", "0deg", "180deg"]}
+ ],
+ "connectors": [
+  {"name": "Feed", "kind": "conduit", "at": ["X0", "-Db", "Zm"], "dir": ["0", "-1", "0"], "size": "20mm", "side": "inlet", "system": "power"}
+ ],
+ "types": [
+  {"name": "1-gang", "values": {"Gangs": 1}},
+  {"name": "2-gang", "values": {"Gangs": 2}},
+  {"name": "3-gang", "values": {"Gangs": 3}}
+ ],
+ "tests": [
+  {"Zm": 1100}
+ ]
+}

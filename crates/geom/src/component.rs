@@ -318,6 +318,10 @@ pub enum Profile {
     Poly(Vec<[Expr; 2]>),
     /// Formula outline and its values, see `smooth::Curve`.
     Curve(smooth::Curve, Vec<Expr>),
+    /// cx, cy, outer r, inner r: an annulus (a pipe wall, a flange, a hollow torus).
+    Ring([Expr; 4]),
+    /// x0, y0, x1, y1, wall: a hollow rectangle (a duct, a casing, a frame).
+    Frame([Expr; 5]),
 }
 
 /// Solid statements; `Family::parse` routes exactly these to `solid`.
@@ -352,6 +356,8 @@ pub enum Shape {
     Sweep {
         profile: Profile,
         path: Vec<[Expr; 3]>,
+        /// `round(r)`: every corner of the path bent on an arc of this centre-line radius.
+        bend: Option<Expr>,
     },
     /// Linear loft between two profiles with the same vertex count; axes are as in `Extrude`.
     Blend {
@@ -431,12 +437,14 @@ pub enum Pattern {
     Array([Expr; 4]),
     /// `grid(nx, ny, dx, dy)`: nx × ny copies in plan.
     Grid([Expr; 4]),
-    /// `polar(n, cx, cy, sweep)`: n copies turned about the vertical axis through (cx, cy);
-    /// 360deg spreads them evenly, a smaller sweep puts the last copy at its end.
-    Polar([Expr; 4]),
-    /// `turn(angle, cx, cy)`: the one body turned counter-clockwise in plan about the vertical
-    /// axis through (cx, cy), so a parameter can swing an arm or a door leaf.
-    Turn([Expr; 4]),
+    /// `polar(n, cx, cy, sweep[, x|y])`: n copies turned about the axis through (cx, cy);
+    /// 360deg spreads them evenly, a smaller sweep puts the last copy at its end. The axis is
+    /// vertical unless x or y is named; then (cx, cy) are the profile coordinates of an
+    /// extrusion along that axis: (y, z) for x, (x, z) for y (a bolt circle of a pipe flange).
+    Polar([Expr; 4], Axis),
+    /// `turn(angle, cx, cy[, x|y])`: the one body turned counter-clockwise about the axis through
+    /// (cx, cy), vertical unless named, so a parameter can swing a handle, a door leaf or a flap.
+    Turn([Expr; 4], Axis),
 }
 
 /// Most bodies a family may build once its patterns are expanded.
@@ -448,7 +456,7 @@ pub const MAX_PATTERN: usize = 2000;
 impl Pattern {
     pub fn exprs(&self) -> &[Expr; 4] {
         match self {
-            Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a) | Pattern::Turn(a) => a,
+            Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a, _) | Pattern::Turn(a, _) => a,
         }
     }
 }
@@ -468,6 +476,8 @@ pub enum SymShape {
 pub struct Symbol {
     pub shape: SymShape,
     pub vis: Vis,
+    /// Name a `visible` condition can hide it by (`symbol SwingB arc(...)`).
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -836,6 +846,8 @@ fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
     Ok(Some(match w {
         "rect" => Profile::Rect(exprs("rect", a)?),
         "circle" => Profile::Circle(exprs("circle", a)?),
+        "ring" => Profile::Ring(exprs("ring", a)?),
+        "frame" => Profile::Frame(exprs("frame", a)?),
         "poly" => {
             let p = tuples::<2>("poly", a)?;
             if p.len() < 3 {
@@ -884,6 +896,18 @@ fn split1(s: &str) -> (&str, &str) {
         Some((a, b)) => (a, b.trim_start()),
         None => (s, ""),
     }
+}
+
+/// A trailing `x`, `y` or `z` names the turning axis when the clause has one of `lens` values;
+/// otherwise the axis is vertical and every value is a formula.
+fn axis_last(mut v: Vec<String>, lens: &[usize]) -> (Vec<String>, Axis) {
+    if lens.contains(&v.len()) {
+        if let Some(ax) = v.last().and_then(|w| axis(w).ok()) {
+            v.pop();
+            return (v, ax);
+        }
+    }
+    (v, Axis::Z)
 }
 
 fn axis(s: &str) -> Result<Axis, String> {
@@ -1586,6 +1610,8 @@ impl Profile {
             Profile::Circle(a) => a.iter().collect(),
             Profile::Poly(p) => p.iter().flatten().collect(),
             Profile::Curve(_, v) => v.iter().collect(),
+            Profile::Ring(a) => a.iter().collect(),
+            Profile::Frame(a) => a.iter().collect(),
         }
     }
 }
@@ -1609,9 +1635,9 @@ impl Solid {
                 v.push(angle);
                 v
             }
-            Shape::Sweep { profile, path } => {
+            Shape::Sweep { profile, path, bend } => {
                 let mut v = profile.exprs();
-                v.extend(path.iter().flatten());
+                v.extend(path.iter().flatten().chain(bend));
                 v
             }
             Shape::Blend {
@@ -1678,7 +1704,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     "z" | "range" if head == "loft" => {
                         heights = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?
                     }
-                    "round" if matches!(head, "extrude" | "loft") => {
+                    "round" if matches!(head, "extrude" | "loft" | "sweep") => {
                         round = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if !(1..=2).contains(&round.len()) {
                             return Err("use round(r) or round(first, last)".into());
@@ -1706,21 +1732,23 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     "array" => pattern.push(Pattern::Array(exprs::<4>(w, a)?)),
                     "grid" => pattern.push(Pattern::Grid(exprs::<4>(w, a)?)),
                     "polar" => {
-                        let mut e: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        let (v, ax) = axis_last(split_top(a), &[4, 5]);
+                        let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if e.len() == 3 {
                             e.push(Expr::Num(expr::q(std::f64::consts::TAU, ANGLE)));
                         }
-                        let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep])".to_string())?;
-                        pattern.push(Pattern::Polar(e));
+                        let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep][, x|y])".to_string())?;
+                        pattern.push(Pattern::Polar(e, ax));
                     }
                     "turn" => {
-                        let mut e: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        let (v, ax) = axis_last(split_top(a), &[2, 4]);
+                        let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if e.len() == 1 {
                             e.extend([Expr::Num(expr::q(0.0, LENGTH)), Expr::Num(expr::q(0.0, LENGTH))]);
                         }
                         e.push(Expr::Num(expr::q(0.0, NUMBER)));
-                        let e: [Expr; 4] = e.try_into().map_err(|_| "turn(angle[, cx, cy])".to_string())?;
-                        pattern.push(Pattern::Turn(e));
+                        let e: [Expr; 4] = e.try_into().map_err(|_| "turn(angle[, cx, cy][, x|y])".to_string())?;
+                        pattern.push(Pattern::Turn(e, ax));
                     }
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
@@ -1734,7 +1762,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, poly, ellipse, superellipse, egg, rrect, z, round and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
@@ -1795,6 +1823,11 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         "sweep" => Shape::Sweep {
             profile: p(),
             path: path.ok_or("sweep needs path(...)")?,
+            bend: match round.as_slice() {
+                [] => None,
+                [r] => Some(r.clone()),
+                _ => return Err("a sweep takes one bend radius: round(r)".into()),
+            },
         },
         _ => Shape::Blend {
             bottom: p(),
@@ -1868,10 +1901,14 @@ impl PlantClauses {
 
 fn symbol(rest: &str) -> Result<Symbol, String> {
     let it = items(rest)?;
-    let (mut shape, mut v) = (None, ALL_LOD | PLAN);
-    for (w, a) in it {
+    let (mut shape, mut v, mut name) = (None, ALL_LOD | PLAN, None);
+    for (k, (w, a)) in it.into_iter().enumerate() {
         let Some(a) = a else {
-            return Err(format!("unexpected '{w}'"));
+            if k == 0 && w.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') {
+                name = Some(w);
+                continue;
+            }
+            return Err(format!("unexpected '{w}'; a symbol may start with its name"));
         };
         let s = match w.as_str() {
             "line" => SymShape::Line(exprs("line", &a)?),
@@ -1890,6 +1927,7 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
     Ok(Symbol {
         shape: shape.ok_or("symbol needs line/arc/circle/rect/poly/loop")?,
         vis: v,
+        name,
     })
 }
 
