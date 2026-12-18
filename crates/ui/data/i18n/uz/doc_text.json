@@ -36,6 +36,7 @@
  "doctext.material": "Material turi",
  "doctext.hardware": "Furnitura",
  "doctext.pdf.done": "Hujjatlar saqlandi: {path}",
+ "doctext.pdf.cancelled": "Saqlanmadi: fayl oynasi yopildi",
  "doctext.pdf.failed": "Hujjatlarni saqlab bo'lmadi: {error}",
  "cmd.data.export_documents": "Matnli hujjatlarni eksport qilish…",
  "cmd.data.export_documents.desc": "Loyiha tavsifi va qisqacha spetsifikatsiyani bitta PDF qilib saqlaydi.",

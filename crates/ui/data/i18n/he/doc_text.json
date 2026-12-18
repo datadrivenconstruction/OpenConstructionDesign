@@ -36,6 +36,7 @@
  "doctext.material": "חומר",
  "doctext.hardware": "פרזול",
  "doctext.pdf.done": "המסמכים נשמרו: {path}",
+ "doctext.pdf.cancelled": "לא נשמר: חלון הקובץ נסגר",
  "doctext.pdf.failed": "לא ניתן היה לשמור את המסמכים: {error}",
  "cmd.data.export_documents": "ייצוא מסמכי טקסט…",
  "cmd.data.export_documents.desc": "שומר את תיאור התכנון ואת המפרט המקוצר כקובץ PDF אחד.",

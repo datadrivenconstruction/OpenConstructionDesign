@@ -36,6 +36,7 @@
  "doctext.material": "Materiale",
  "doctext.hardware": "Ferramenta",
  "doctext.pdf.done": "Documenti salvati: {path}",
+ "doctext.pdf.cancelled": "Non salvato: la finestra dei file è stata chiusa",
  "doctext.pdf.failed": "Impossibile salvare i documenti: {error}",
  "cmd.data.export_documents": "Esporta documenti di testo…",
  "cmd.data.export_documents.desc": "Salva la relazione descrittiva e il capitolato sintetico in un unico PDF.",

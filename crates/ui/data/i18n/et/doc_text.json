@@ -36,6 +36,7 @@
  "doctext.material": "Materjal",
  "doctext.hardware": "Sulused",
  "doctext.pdf.done": "Dokumendid salvestatud: {path}",
+ "doctext.pdf.cancelled": "Salvestamata: failiaken suleti",
  "doctext.pdf.failed": "Dokumente ei saanud salvestada: {error}",
  "cmd.data.export_documents": "Ekspordi tekstidokumendid…",
  "cmd.data.export_documents.desc": "Salvestab seletuskirja ja lühispetsifikatsiooni ühe PDF-failina.",

@@ -36,6 +36,7 @@
  "doctext.material": "Anyag",
  "doctext.hardware": "Vasalat",
  "doctext.pdf.done": "Dokumentumok mentve: {path}",
+ "doctext.pdf.cancelled": "Nincs mentve: a fájlablakot bezárták",
  "doctext.pdf.failed": "A dokumentumokat nem sikerült menteni: {error}",
  "cmd.data.export_documents": "Szöveges dokumentumok exportálása…",
  "cmd.data.export_documents.desc": "Egyetlen PDF-be menti a műszaki leírást és a rövid specifikációt.",

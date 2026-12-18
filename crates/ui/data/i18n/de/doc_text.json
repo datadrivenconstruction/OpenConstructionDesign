@@ -36,6 +36,7 @@
  "doctext.material": "Werkstoff",
  "doctext.hardware": "Beschläge",
  "doctext.pdf.done": "Dokumente gespeichert: {path}",
+ "doctext.pdf.cancelled": "Nicht gespeichert: der Dateidialog wurde geschlossen",
  "doctext.pdf.failed": "Die Dokumente konnten nicht gespeichert werden: {error}",
  "cmd.data.export_documents": "Textdokumente exportieren…",
  "cmd.data.export_documents.desc": "Speichert Baubeschreibung und Kurzspezifikation als eine PDF-Datei.",

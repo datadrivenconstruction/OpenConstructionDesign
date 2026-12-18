@@ -36,6 +36,7 @@
  "doctext.material": "Malzeme",
  "doctext.hardware": "Donanım",
  "doctext.pdf.done": "Belgeler kaydedildi: {path}",
+ "doctext.pdf.cancelled": "Kaydedilmedi: dosya penceresi kapatıldı",
  "doctext.pdf.failed": "Belgeler kaydedilemedi: {error}",
  "cmd.data.export_documents": "Metin belgelerini dışa aktar…",
  "cmd.data.export_documents.desc": "Proje açıklamasını ve özet şartnameyi tek bir PDF olarak kaydeder.",

@@ -36,6 +36,7 @@
  "doctext.material": "Material de construcție",
  "doctext.hardware": "Feronerie",
  "doctext.pdf.done": "Documente salvate: {path}",
+ "doctext.pdf.cancelled": "Nesalvat: fereastra de fișiere a fost închisă",
  "doctext.pdf.failed": "Documentele nu au putut fi salvate: {error}",
  "cmd.data.export_documents": "Exportă documentele text…",
  "cmd.data.export_documents.desc": "Salvează memoriul descriptiv și specificația sumară într-un singur PDF.",

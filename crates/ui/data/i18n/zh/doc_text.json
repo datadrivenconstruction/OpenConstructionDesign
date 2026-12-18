@@ -36,6 +36,7 @@
  "doctext.material": "材料",
  "doctext.hardware": "五金",
  "doctext.pdf.done": "文档已保存：{path}",
+ "doctext.pdf.cancelled": "未保存：文件窗口已关闭",
  "doctext.pdf.failed": "无法保存文档：{error}",
  "cmd.data.export_documents": "导出文字文档…",
  "cmd.data.export_documents.desc": "将设计说明和简要规格说明保存为一个 PDF。",

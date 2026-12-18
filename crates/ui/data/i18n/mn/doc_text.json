@@ -36,6 +36,7 @@
  "doctext.material": "Материал төрөл",
  "doctext.hardware": "Төмөрлөг эд анги",
  "doctext.pdf.done": "Баримтуудыг хадгаллаа: {path}",
+ "doctext.pdf.cancelled": "Хадгалаагүй: файлын цонхыг хаасан",
  "doctext.pdf.failed": "Баримтуудыг хадгалж чадсангүй: {error}",
  "cmd.data.export_documents": "Текст баримт экспортлох…",
  "cmd.data.export_documents.desc": "Төслийн тайлбар болон товч тодорхойлолтыг нэг PDF болгон хадгална.",

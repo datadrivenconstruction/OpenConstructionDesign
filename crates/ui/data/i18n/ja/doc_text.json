@@ -36,6 +36,7 @@
  "doctext.material": "材料",
  "doctext.hardware": "金物",
  "doctext.pdf.done": "文書を保存しました: {path}",
+ "doctext.pdf.cancelled": "保存されていません: ファイル画面が閉じられました",
  "doctext.pdf.failed": "文書を保存できませんでした: {error}",
  "cmd.data.export_documents": "文書を書き出す…",
  "cmd.data.export_documents.desc": "設計概要書と概略仕様書を1つのPDFとして保存します。",

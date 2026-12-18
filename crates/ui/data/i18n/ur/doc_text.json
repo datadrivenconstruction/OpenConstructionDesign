@@ -36,6 +36,7 @@
  "doctext.material": "مواد",
  "doctext.hardware": "ہارڈویئر",
  "doctext.pdf.done": "دستاویزات محفوظ ہو گئیں: {path}",
+ "doctext.pdf.cancelled": "محفوظ نہیں ہوا: فائل کی ونڈو بند کر دی گئی",
  "doctext.pdf.failed": "دستاویزات محفوظ نہ ہو سکیں: {error}",
  "cmd.data.export_documents": "متنی دستاویزات برآمد کریں…",
  "cmd.data.export_documents.desc": "ڈیزائن کی تفصیل اور مختصر تصریحات کو ایک PDF میں محفوظ کرتا ہے۔",

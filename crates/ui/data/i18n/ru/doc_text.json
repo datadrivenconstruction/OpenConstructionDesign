@@ -36,6 +36,7 @@
  "doctext.material": "Материал",
  "doctext.hardware": "Фурнитура",
  "doctext.pdf.done": "Документы сохранены: {path}",
+ "doctext.pdf.cancelled": "Не сохранено: окно выбора файла закрыто",
  "doctext.pdf.failed": "Не удалось сохранить документы: {error}",
  "cmd.data.export_documents": "Экспорт текстовых документов…",
  "cmd.data.export_documents.desc": "Сохраняет описание проекта и краткую спецификацию в один PDF.",

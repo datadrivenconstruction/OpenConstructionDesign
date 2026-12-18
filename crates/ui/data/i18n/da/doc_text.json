@@ -36,6 +36,7 @@
  "doctext.material": "Materiale",
  "doctext.hardware": "Beslag",
  "doctext.pdf.done": "Dokumenter gemt: {path}",
+ "doctext.pdf.cancelled": "Ikke gemt: filvinduet blev lukket",
  "doctext.pdf.failed": "Dokumenterne kunne ikke gemmes: {error}",
  "cmd.data.export_documents": "Eksportér tekstdokumenter…",
  "cmd.data.export_documents.desc": "Gemmer projektbeskrivelsen og den kortfattede specifikation som én PDF.",

@@ -36,6 +36,7 @@
  "doctext.material": "Materiál",
  "doctext.hardware": "Kování",
  "doctext.pdf.done": "Dokumenty uloženy: {path}",
+ "doctext.pdf.cancelled": "Neuloženo: okno souboru bylo zavřeno",
  "doctext.pdf.failed": "Dokumenty se nepodařilo uložit: {error}",
  "cmd.data.export_documents": "Exportovat textové dokumenty…",
  "cmd.data.export_documents.desc": "Uloží popis projektu a stručnou specifikaci do jednoho PDF.",

@@ -36,6 +36,7 @@
  "doctext.material": "مصالح",
  "doctext.hardware": "یراق‌آلات",
  "doctext.pdf.done": "اسناد ذخیره شد: {path}",
+ "doctext.pdf.cancelled": "ذخیره نشد: پنجره فایل بسته شد",
  "doctext.pdf.failed": "ذخیره اسناد ممکن نشد: {error}",
  "cmd.data.export_documents": "برون‌بری اسناد متنی…",
  "cmd.data.export_documents.desc": "شرح طراحی و مشخصات فنی خلاصه را در یک PDF ذخیره می‌کند.",

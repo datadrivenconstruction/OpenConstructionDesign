@@ -3,8 +3,7 @@
 //! The design description and the outline specification as one PDF, in the project's document
 //! language. One command, `data.export_documents`, serves the palette and the assistant's card.
 
-use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ddc_io::sheets as io;
 use ddc_model::{increment_number, SchedulePlace, SheetDef};
@@ -14,13 +13,49 @@ use crate::shell::EditorApp;
 
 pub const CMD: &str = "data.export_documents";
 
-thread_local! {
-    static KEYS: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+/// How a save ended.
+#[derive(Clone, Debug, PartialEq)]
+pub enum End {
+    Saved(String),
+    /// The person closed the file dialog.
+    Cancelled,
+    Failed(String),
 }
 
-/// The next run of the command writes these documents; without it, both. Taken once.
-pub fn request(keys: Vec<String>) {
-    KEYS.with(|k| *k.borrow_mut() = Some(keys));
+/// The assistant's offer of the documents `keys`, and how its last save ended.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Card {
+    pub keys: Vec<String>,
+    pub end: Option<End>,
+}
+
+impl Card {
+    pub fn new(keys: Vec<String>) -> Card {
+        Card { keys, end: None }
+    }
+
+    /// Saves to `path`, or where the person picks.
+    pub fn press(&mut self, a: &mut EditorApp, path: Option<PathBuf>) {
+        let keys: Vec<&str> = self.keys.iter().map(String::as_str).collect();
+        self.end = Some(save(a, &keys, path));
+    }
+
+    pub fn saved(&self) -> bool {
+        matches!(self.end, Some(End::Saved(_)))
+    }
+
+    /// What happened, in words; nothing before the first press.
+    pub fn status(&self, c: &ddc_ui::Catalog) -> Option<String> {
+        self.end.as_ref().map(|e| told(e, c))
+    }
+}
+
+fn told(end: &End, c: &ddc_ui::Catalog) -> String {
+    match end {
+        End::Saved(p) => c.tf("doctext.pdf.done", &[("path", p)]),
+        End::Cancelled => c.t("doctext.pdf.cancelled").to_string(),
+        End::Failed(e) => c.tf("doctext.pdf.failed", &[("error", e)]),
+    }
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -67,33 +102,89 @@ pub fn place_on_sheets(ed: &mut crate::editor::Editor) -> Result<Vec<i64>, Strin
 }
 
 fn command(a: &mut EditorApp) {
-    let wanted = KEYS.with(|k| k.borrow_mut().take());
-    let keys: Vec<&str> = match &wanted {
-        Some(w) if !w.is_empty() => w.iter().map(String::as_str).collect(),
-        _ => io::DOCUMENTS.to_vec(),
-    };
+    save(a, &io::DOCUMENTS, None);
+}
+
+/// Writes the PDF of `keys` to `path`, or where the person picks, and tells the end in a toast.
+fn save(a: &mut EditorApp, keys: &[&str], path: Option<PathBuf>) -> End {
     let web = crate::web_files::in_browser();
-    let path = if web {
-        PathBuf::from(crate::web_files::file_name(a, "pdf"))
-    } else {
-        let name = a.ed.model.project_info().map(|p| p.name).unwrap_or_default();
-        let picked = crate::file_pick::Dlg::new()
-            .set_title(a.sh.cat.t("cmd.data.export_documents"))
-            .add_filter("PDF", &["pdf"])
-            .set_file_name(format!("{}.pdf", crate::data_ui::safe_stem(&name)))
-            .save_file();
-        let Some(p) = picked else { return };
-        p
+    let path = match path {
+        Some(p) => p,
+        None if web => PathBuf::from(crate::web_files::file_name(a, "pdf")),
+        None => {
+            let name = a.ed.model.project_info().map(|p| p.name).unwrap_or_default();
+            let picked = crate::file_pick::Dlg::new()
+                .set_title(a.sh.cat.t("cmd.data.export_documents"))
+                .add_filter("PDF", &["pdf"])
+                .set_file_name(format!("{}.pdf", crate::data_ui::safe_stem(&name)))
+                .save_file();
+            let Some(p) = picked else { return End::Cancelled };
+            p
+        }
     };
-    let shown = path.to_string_lossy().into_owned();
-    let end = pdf(&a.ed, &keys).and_then(|bytes| match web {
-        true => crate::web_files::download(&shown, &bytes),
-        false => std::fs::write(&path, bytes).map_err(|e| e.to_string()),
-    });
-    let c = &a.sh.cat;
-    let (level, text) = match end {
-        Ok(()) => (Level::Success, c.tf("doctext.pdf.done", &[("path", &shown)])),
-        Err(e) => (Level::Error, c.tf("doctext.pdf.failed", &[("error", &e)])),
+    let end = match pdf(&a.ed, keys).and_then(|bytes| write(&path, &bytes, web)) {
+        Ok(()) => End::Saved(path.to_string_lossy().into_owned()),
+        Err(e) => End::Failed(e),
     };
+    let level = if matches!(end, End::Saved(_)) { Level::Success } else { Level::Error };
+    let text = told(&end, &a.sh.cat);
     a.sh.toasts.push(level, text, None);
+    end
+}
+
+fn write(path: &Path, bytes: &[u8], web: bool) -> Result<(), String> {
+    match web {
+        true => crate::web_files::download(&path.to_string_lossy(), bytes),
+        false => std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> EditorApp {
+        EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into())
+    }
+
+    fn card() -> Card {
+        Card::new(io::DOCUMENTS.iter().map(|k| k.to_string()).collect())
+    }
+
+    #[test]
+    fn a_saved_card_names_the_file_that_is_there() {
+        let mut a = app();
+        let file = std::env::temp_dir().join(format!("ddc-docs-{}.pdf", std::process::id()));
+        let mut c = card();
+        assert_eq!((c.saved(), c.status(&a.sh.cat)), (false, None));
+        c.press(&mut a, Some(file.clone()));
+        assert!(c.saved(), "{:?}", c.end);
+        assert!(c.status(&a.sh.cat).unwrap().contains(&*file.to_string_lossy()));
+        assert!(std::fs::read(&file).unwrap().starts_with(b"%PDF"));
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_closed_dialog_is_cancelled_not_saved() {
+        let mut a = app();
+        crate::file_pick::script_picks(vec![]);
+        let mut c = card();
+        c.press(&mut a, None);
+        crate::file_pick::clear_script();
+        assert_eq!(c.end, Some(End::Cancelled));
+        assert!(!c.saved(), "the button stays on for another try");
+        assert_eq!(c.status(&a.sh.cat), Some(a.sh.cat.t("doctext.pdf.cancelled").to_string()));
+    }
+
+    #[test]
+    fn a_failed_write_gives_its_reason() {
+        let mut a = app();
+        let file = std::env::temp_dir().join(format!("ddc-no-such-dir-{}", std::process::id())).join("a.pdf");
+        let mut c = card();
+        c.press(&mut a, Some(file.clone()));
+        let Some(End::Failed(why)) = c.end.clone() else { panic!("{:?}", c.end) };
+        assert!(why.contains("a.pdf"), "{why}");
+        assert!(!c.saved() && !file.exists());
+        assert!(c.status(&a.sh.cat).unwrap().contains(&why));
+    }
 }

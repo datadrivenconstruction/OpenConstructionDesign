@@ -36,6 +36,7 @@
  "doctext.material": "Материал түрі",
  "doctext.hardware": "Фурнитура",
  "doctext.pdf.done": "Құжаттар сақталды: {path}",
+ "doctext.pdf.cancelled": "Сақталмады: файл терезесі жабылды",
  "doctext.pdf.failed": "Құжаттарды сақтау мүмкін болмады: {error}",
  "cmd.data.export_documents": "Мәтіндік құжаттарды экспорттау…",
  "cmd.data.export_documents.desc": "Жоба сипаттамасы мен қысқаша ерекшелімді бір PDF ретінде сақтайды.",

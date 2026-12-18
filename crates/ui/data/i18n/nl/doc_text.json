@@ -36,6 +36,7 @@
  "doctext.material": "Materiaal",
  "doctext.hardware": "Hang- en sluitwerk",
  "doctext.pdf.done": "Documenten opgeslagen: {path}",
+ "doctext.pdf.cancelled": "Niet opgeslagen: het bestandsvenster is gesloten",
  "doctext.pdf.failed": "De documenten konden niet worden opgeslagen: {error}",
  "cmd.data.export_documents": "Tekstdocumenten exporteren…",
  "cmd.data.export_documents.desc": "Slaat de ontwerpbeschrijving en de beknopte specificatie op als één PDF.",

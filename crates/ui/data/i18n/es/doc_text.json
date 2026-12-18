@@ -36,6 +36,7 @@
  "doctext.material": "Material de obra",
  "doctext.hardware": "Herrajes",
  "doctext.pdf.done": "Documentos guardados: {path}",
+ "doctext.pdf.cancelled": "No se guardó: se cerró el cuadro de archivos",
  "doctext.pdf.failed": "No se pudieron guardar los documentos: {error}",
  "cmd.data.export_documents": "Exportar documentos de texto…",
  "cmd.data.export_documents.desc": "Guarda la memoria descriptiva y la especificación resumida en un solo PDF.",

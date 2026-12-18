@@ -36,6 +36,7 @@
  "doctext.material": "Υλικό",
  "doctext.hardware": "Εξαρτήματα",
  "doctext.pdf.done": "Τα έγγραφα αποθηκεύτηκαν: {path}",
+ "doctext.pdf.cancelled": "Δεν αποθηκεύτηκε: το παράθυρο αρχείου έκλεισε",
  "doctext.pdf.failed": "Δεν ήταν δυνατή η αποθήκευση των εγγράφων: {error}",
  "cmd.data.export_documents": "Εξαγωγή εγγράφων κειμένου…",
  "cmd.data.export_documents.desc": "Αποθηκεύει την τεχνική περιγραφή και τη συνοπτική προδιαγραφή σε ένα PDF.",

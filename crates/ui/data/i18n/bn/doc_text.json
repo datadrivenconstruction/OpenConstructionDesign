@@ -36,6 +36,7 @@
  "doctext.material": "উপকরণ",
  "doctext.hardware": "হার্ডওয়্যার",
  "doctext.pdf.done": "নথি সংরক্ষিত হয়েছে: {path}",
+ "doctext.pdf.cancelled": "সংরক্ষিত হয়নি: ফাইল উইন্ডো বন্ধ করা হয়েছে",
  "doctext.pdf.failed": "নথি সংরক্ষণ করা যায়নি: {error}",
  "cmd.data.export_documents": "পাঠ্য নথি রপ্তানি করুন…",
  "cmd.data.export_documents.desc": "নকশার বিবরণ ও সংক্ষিপ্ত বিনির্দেশ একটি PDF হিসেবে সংরক্ষণ করে।",

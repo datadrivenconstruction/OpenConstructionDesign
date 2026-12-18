@@ -36,6 +36,7 @@
  "doctext.material": "Matériau",
  "doctext.hardware": "Quincaillerie",
  "doctext.pdf.done": "Documents enregistrés : {path}",
+ "doctext.pdf.cancelled": "Non enregistré : la fenêtre de fichier a été fermée",
  "doctext.pdf.failed": "Impossible d'enregistrer les documents : {error}",
  "cmd.data.export_documents": "Exporter les documents texte…",
  "cmd.data.export_documents.desc": "Enregistre la notice descriptive et le descriptif sommaire dans un seul PDF.",

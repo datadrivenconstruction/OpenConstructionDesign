@@ -234,11 +234,8 @@ pub enum Entry {
         opts: Box<crate::ai::sched_tool::ExportOpts>,
         saved: bool,
     },
-    /// Text documents offered as one PDF; the card runs `data.export_documents`.
-    DocsExport {
-        keys: Vec<String>,
-        saved: bool,
-    },
+    /// Text documents offered as one PDF; the card saves as `data.export_documents` does.
+    DocsExport(crate::doc_export::Card),
     /// Sheets offered for one DWG file; the card runs `data.export_dwg`.
     DwgExport {
         numbers: Vec<String>,
@@ -393,7 +390,7 @@ pub enum Action {
     Export(usize),
     /// The card of a DWG offer: run `data.export_dwg` for its sheets.
     ExportDwg(usize),
-    /// The card of the text documents: run `data.export_documents`.
+    /// The card of the text documents: save them and say how it ended.
     ExportDocs(usize),
     OpenSchedule(usize),
     ExportSchedule(usize),
@@ -1161,7 +1158,7 @@ impl PanelUi {
                 UiEvent::DwgOffer { numbers, n, path } => {
                     self.log.push(Entry::DwgExport { numbers, n, path, saved: false })
                 }
-                UiEvent::DocsOffer { keys } => self.log.push(Entry::DocsExport { keys, saved: false }),
+                UiEvent::DocsOffer { keys } => self.log.push(Entry::DocsExport(crate::doc_export::Card::new(keys))),
                 UiEvent::View(cmd) => self.view_q.push(cmd),
                 UiEvent::FamilyDraft {
                     name,
@@ -2216,10 +2213,8 @@ impl PanelUi {
                 }
             }
             Action::ExportDocs(i) => {
-                if let Some(Entry::DocsExport { keys, saved }) = self.log.get_mut(i) {
-                    crate::doc_export::request(keys.clone());
-                    app.run(crate::doc_export::CMD);
-                    *saved = true;
+                if let Some(Entry::DocsExport(card)) = self.log.get_mut(i) {
+                    card.press(app, None);
                 }
             }
             Action::OpenSchedule(i) => {

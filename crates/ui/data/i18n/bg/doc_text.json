@@ -36,6 +36,7 @@
  "doctext.material": "Материал",
  "doctext.hardware": "Обков",
  "doctext.pdf.done": "Документите са записани: {path}",
+ "doctext.pdf.cancelled": "Не е записано: прозорецът за файл беше затворен",
  "doctext.pdf.failed": "Документите не можаха да бъдат записани: {error}",
  "cmd.data.export_documents": "Експортиране на текстови документи…",
  "cmd.data.export_documents.desc": "Записва описанието на проекта и кратката спецификация в един PDF.",

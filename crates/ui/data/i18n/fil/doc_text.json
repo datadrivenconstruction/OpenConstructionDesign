@@ -36,6 +36,7 @@
  "doctext.material": "Materyal",
  "doctext.hardware": "Mga herahe",
  "doctext.pdf.done": "Na-save ang mga dokumento: {path}",
+ "doctext.pdf.cancelled": "Hindi na-save: isinara ang window ng file",
  "doctext.pdf.failed": "Hindi na-save ang mga dokumento: {error}",
  "cmd.data.export_documents": "I-export ang mga tekstong dokumento…",
  "cmd.data.export_documents.desc": "Sine-save ang paglalarawan ng disenyo at maikling espesipikasyon bilang isang PDF.",

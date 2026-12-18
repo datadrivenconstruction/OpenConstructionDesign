@@ -36,6 +36,7 @@
  "doctext.material": "Material",
  "doctext.hardware": "Hardware",
  "doctext.pdf.done": "Documents saved: {path}",
+ "doctext.pdf.cancelled": "Not saved: the file dialog was closed",
  "doctext.pdf.failed": "The documents could not be saved: {error}",
  "cmd.data.export_documents": "Export text documents…",
  "cmd.data.export_documents.desc": "Saves the design description and the outline specification as one PDF.",

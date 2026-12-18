@@ -36,6 +36,7 @@
  "doctext.material": "Materiaali",
  "doctext.hardware": "Heloitus",
  "doctext.pdf.done": "Asiakirjat tallennettu: {path}",
+ "doctext.pdf.cancelled": "Ei tallennettu: tiedostoikkuna suljettiin",
  "doctext.pdf.failed": "Asiakirjoja ei voitu tallentaa: {error}",
  "cmd.data.export_documents": "Vie tekstiasiakirjat…",
  "cmd.data.export_documents.desc": "Tallentaa rakennusselostuksen ja tiiviin erittelyn yhdeksi PDF-tiedostoksi.",

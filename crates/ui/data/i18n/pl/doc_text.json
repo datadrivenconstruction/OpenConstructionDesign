@@ -36,6 +36,7 @@
  "doctext.material": "Materiał",
  "doctext.hardware": "Okucia",
  "doctext.pdf.done": "Zapisano dokumenty: {path}",
+ "doctext.pdf.cancelled": "Nie zapisano: okno pliku zostało zamknięte",
  "doctext.pdf.failed": "Nie udało się zapisać dokumentów: {error}",
  "cmd.data.export_documents": "Eksportuj dokumenty tekstowe…",
  "cmd.data.export_documents.desc": "Zapisuje opis projektu i skróconą specyfikację w jednym pliku PDF.",

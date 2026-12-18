@@ -36,6 +36,7 @@
  "doctext.material": "Material i bygget",
  "doctext.hardware": "Beslag",
  "doctext.pdf.done": "Dokument sparade: {path}",
+ "doctext.pdf.cancelled": "Inte sparat: filfönstret stängdes",
  "doctext.pdf.failed": "Dokumenten kunde inte sparas: {error}",
  "cmd.data.export_documents": "Exportera textdokument…",
  "cmd.data.export_documents.desc": "Sparar projektbeskrivningen och den kortfattade specifikationen som en PDF.",

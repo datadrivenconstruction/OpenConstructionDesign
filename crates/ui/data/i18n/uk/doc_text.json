@@ -36,6 +36,7 @@
  "doctext.material": "Матеріал",
  "doctext.hardware": "Фурнітура",
  "doctext.pdf.done": "Документи збережено: {path}",
+ "doctext.pdf.cancelled": "Не збережено: вікно вибору файлу закрито",
  "doctext.pdf.failed": "Не вдалося зберегти документи: {error}",
  "cmd.data.export_documents": "Експорт текстових документів…",
  "cmd.data.export_documents.desc": "Зберігає опис проєкту та коротку специфікацію в один PDF.",

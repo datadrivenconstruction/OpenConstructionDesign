@@ -372,6 +372,12 @@ fn find_sheet(all: &[Work], want: &str) -> Option<usize> {
         .or_else(|| all.iter().position(|w| same(&w.def.name)))
 }
 
+/// Where sheet `at` stands now: sheets are named by `At` through a call, as places shift when
+/// one is deleted or inserted.
+fn place_of(all: &[Work], at: Option<At>) -> Option<usize> {
+    all.iter().position(|w| Some(w.at) == at)
+}
+
 fn free_number(all: &[Work], from: &str) -> String {
     let mut n = from.to_string();
     while all.iter().any(|w| w.def.number == n) {
@@ -701,6 +707,9 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
     // an enlarged part of a plan: the crop names the level when no view does
     let mut crop = None;
     if let Some(r) = word("crop") {
+        if remove {
+            return Err(bad("crop", "does not go with remove"));
+        }
         let (b, level, name) = element_box(c, r, "crop")?;
         let g = CROP_MARGIN;
         if want.is_empty() {
@@ -749,9 +758,9 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
         return Err(bad("views", "hide and show need the views to change, such as [\"plans\"]"));
     }
 
-    let mut at = None;
+    let mut at: Option<At> = None;
     if let Some(t) = target {
-        at = find_sheet(&all, t);
+        at = find_sheet(&all, t).map(|k| all[k].at);
         if at.is_none() && remove {
             let list: Vec<String> = all.iter().map(|w| fmt::text(&w.def.number)).collect();
             return Err(refuse(ErrorCode::NotFound, format!("no sheet {}; sheets: {}", fmt::text(t), list.join(", "))));
@@ -760,15 +769,18 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
 
     if remove {
         if want.is_empty() {
-            let k = at.ok_or_else(|| bad("remove", "name the views to take off, or the sheet to delete"))?;
-            if let At::Id(id) = all[k].at {
+            let k = place_of(&all, at).ok_or_else(|| bad("remove", "name the views to take off, or the sheet to delete"))?;
+            if !fields.is_empty() || word("name").is_some() {
+                return Err(bad("remove", "deletes the sheet: its name, paper, standard and fields go with it; change other sheets in a call of their own"));
+            }
+            if let At::Id(id) = all.remove(k).at {
                 gone.push(id);
             }
-            all.remove(k);
+            at = None;
         } else {
             let mut n = 0;
-            for (k, w) in all.iter_mut().enumerate() {
-                if at.is_some_and(|t| t != k) {
+            for w in all.iter_mut() {
+                if at.is_some_and(|t| t != w.at) {
                     continue;
                 }
                 let had = w.items.len() + w.tables.len();
@@ -796,10 +808,10 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
             let name = title.take().unwrap_or_else(|| default_name(&c.ed, &want, &section, &crop));
             let mut s = new_sheet(&all, target.unwrap_or_default(), &name, made);
             fields.apply(&mut s);
+            at = Some(s.at);
             all.push(s);
             made += 1;
-            at = Some(all.len() - 1);
-        } else if let (Some(k), Some(n)) = (at, title.take()) {
+        } else if let (Some(k), Some(n)) = (place_of(&all, at), title.take()) {
             rename(&mut all[k], &n);
         }
         let bb = m.building_bbox().map_err(|e| e.to_string())?;
@@ -811,7 +823,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
         for w in &want {
             match w {
                 Want::Table(key) => {
-                    let on = at.is_some_and(|k| all[k].tables.iter().any(|t| t.key.split('@').next() == Some(key.as_str())));
+                    let on = place_of(&all, at).is_some_and(|k| all[k].tables.iter().any(|t| t.key.split('@').next() == Some(key.as_str())));
                     if !on {
                         put_tables.push(key.clone());
                     }
@@ -836,7 +848,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
                             all[k].pack |= changed;
                             all[k].touched |= changed;
                         }
-                        if let Some(t) = at.filter(|t| *t != k) {
+                        if let Some(t) = place_of(&all, at).filter(|t| *t != k) {
                             let (go, stay): (Vec<Item>, Vec<Item>) =
                                 std::mem::take(&mut all[k].items).into_iter().partition(|i| same_view(view, &i.def.view) && !is_part(&i.def, bb));
                             all[k].items = stay;
@@ -861,7 +873,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
             }
         }
         if !put.is_empty() || !put_tables.is_empty() {
-            let k = match at {
+            let k = match place_of(&all, at) {
                 Some(k) => k,
                 None => {
                     let last = all.last().map_or_else(|| "A-101".to_string(), |w| increment_number(&w.def.number));
@@ -875,7 +887,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
                     all.len() - 1
                 }
             };
-            at = Some(k);
+            at = Some(all[k].at);
             for mut i in put {
                 if i.def.scale <= 0.0 {
                     i.def.scale = auto_scale(m, &all[k], &i, ctx)?;
@@ -890,18 +902,18 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
                 all[k].tables.push(Placed { id: None, key, pos: (0.0, 0.0), moved: true, defs });
             }
         }
-        if let Some(k) = at {
+        if let Some(k) = place_of(&all, at) {
             all[k].touched = true;
         }
-    } else if let (Some(k), Some(n), false) = (at, word("name"), remove) {
+    } else if let (Some(k), Some(n), false) = (place_of(&all, at), word("name"), remove) {
         rename(&mut all[k], n);
     } else if let (None, Some(t), false) = (at, target, remove) {
         // a sheet asked for on its own
         let name = word("name").unwrap_or(t);
         let s = new_sheet(&all, t, name, made);
+        at = Some(s.at);
         all.push(s);
         made += 1;
-        at = Some(all.len() - 1);
     }
 
     if dimension {
@@ -923,16 +935,16 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
     let holds = |w: &Work| {
         w.items.iter().any(|i| want.iter().any(|x| matches!(x, Want::View { view, .. } if same_view(view, &i.def.view))))
     };
-    let held: Vec<usize> = all.iter().enumerate().filter(|(_, w)| !want.is_empty() && holds(w)).map(|(k, _)| k).collect();
-    let scope = |k: usize| at.map_or(held.is_empty() || held.contains(&k), |t| t == k);
+    let held: Vec<At> = all.iter().filter(|w| !want.is_empty() && holds(w)).map(|w| w.at).collect();
+    let scope = |s: At| at.map_or(held.is_empty() || held.contains(&s), |t| t == s);
     if !fields.is_empty() || (arrange && !remove) {
-        for (_, w) in all.iter_mut().enumerate().filter(|(k, _)| scope(*k)) {
+        for w in all.iter_mut().filter(|w| scope(w.at)) {
             fields.apply(w);
             w.pack |= arrange;
         }
     }
 
-    let mut look = at.map(|k| all[k].def.number.clone());
+    let mut look = place_of(&all, at).map(|k| all[k].def.number.clone());
     let mut k = 0;
     while k < all.len() {
         let add = all[k].items.iter().any(|i| !stays(&all[k], i))
@@ -956,7 +968,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
     ops.extend(ops_of(&before, &all, &gone));
     ops.extend(post);
     if let Some(first) = word("renumber_from") {
-        let from = at.unwrap_or(0);
+        let from = place_of(&all, at).unwrap_or(0);
         let ids: Vec<i64> = all.iter().skip(from).filter_map(|w| if let At::Id(i) = w.at { Some(i) } else { None }).collect();
         if ids.len() != all.len() - from {
             return Err(bad("renumber_from", "renumber in a call of its own: this one makes new sheets"));

@@ -36,6 +36,7 @@
  "doctext.material": "Materiale",
  "doctext.hardware": "Beslag",
  "doctext.pdf.done": "Dokumenter lagret: {path}",
+ "doctext.pdf.cancelled": "Ikke lagret: filvinduet ble lukket",
  "doctext.pdf.failed": "Dokumentene kunne ikke lagres: {error}",
  "cmd.data.export_documents": "Eksporter tekstdokumenter…",
  "cmd.data.export_documents.desc": "Lagrer prosjektbeskrivelsen og den kortfattede spesifikasjonen som én PDF.",

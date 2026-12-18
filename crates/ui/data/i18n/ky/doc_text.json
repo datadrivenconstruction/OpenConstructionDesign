@@ -36,6 +36,7 @@
  "doctext.material": "Материалы",
  "doctext.hardware": "Фурнитура",
  "doctext.pdf.done": "Документтер сакталды: {path}",
+ "doctext.pdf.cancelled": "Сакталган жок: файл терезеси жабылды",
  "doctext.pdf.failed": "Документтерди сактоо мүмкүн болбоду: {error}",
  "cmd.data.export_documents": "Тексттик документтерди экспорттоо…",
  "cmd.data.export_documents.desc": "Долбоордун сүрөттөмөсүн жана кыскача спецификацияны бир PDF катары сактайт.",

@@ -36,6 +36,7 @@
  "doctext.material": "Materijal",
  "doctext.hardware": "Okov",
  "doctext.pdf.done": "Dokumenti spremljeni: {path}",
+ "doctext.pdf.cancelled": "Nije spremljeno: prozor datoteke je zatvoren",
  "doctext.pdf.failed": "Dokumente nije moguće spremiti: {error}",
  "cmd.data.export_documents": "Izvezi tekstualne dokumente…",
  "cmd.data.export_documents.desc": "Sprema opis projekta i sažetu specifikaciju u jedan PDF.",

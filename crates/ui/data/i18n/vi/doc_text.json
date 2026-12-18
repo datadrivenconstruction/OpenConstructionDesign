@@ -36,6 +36,7 @@
  "doctext.material": "Vật liệu",
  "doctext.hardware": "Phụ kiện",
  "doctext.pdf.done": "Đã lưu tài liệu: {path}",
+ "doctext.pdf.cancelled": "Chưa lưu: cửa sổ tệp đã bị đóng",
  "doctext.pdf.failed": "Không thể lưu tài liệu: {error}",
  "cmd.data.export_documents": "Xuất tài liệu văn bản…",
  "cmd.data.export_documents.desc": "Lưu thuyết minh thiết kế và chỉ dẫn kỹ thuật tóm tắt thành một tệp PDF.",

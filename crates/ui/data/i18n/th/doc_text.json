@@ -36,6 +36,7 @@
  "doctext.material": "วัสดุ",
  "doctext.hardware": "อุปกรณ์ประกอบ",
  "doctext.pdf.done": "บันทึกเอกสารแล้ว: {path}",
+ "doctext.pdf.cancelled": "ไม่ได้บันทึก: ปิดหน้าต่างไฟล์แล้ว",
  "doctext.pdf.failed": "บันทึกเอกสารไม่ได้: {error}",
  "cmd.data.export_documents": "ส่งออกเอกสารข้อความ…",
  "cmd.data.export_documents.desc": "บันทึกรายการประกอบแบบและข้อกำหนดโดยย่อเป็น PDF ไฟล์เดียว",

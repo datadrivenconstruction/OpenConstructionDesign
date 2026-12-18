@@ -201,15 +201,43 @@ fn every_sheet_takes_a_paper_and_a_title_block_text() {
 }
 
 #[test]
-fn a_view_is_taken_off_and_a_sheet_deleted() {
+fn a_view_is_taken_off_its_sheet() {
     let mut ed = with_set();
     let el = of_kind(&ed, ViewKind::Elevation)[0];
     edit(&mut ed, json!({"views": [format!("view:{el}")], "remove": true}));
     assert!(ed.model.placements(ViewRef::View(el)).unwrap().is_empty());
     assert!(of_kind(&ed, ViewKind::Elevation).contains(&el), "the view itself stays");
-    let last = numbers(&ed).pop().unwrap();
-    edit(&mut ed, json!({"sheet": last, "remove": true}));
-    assert!(!numbers(&ed).contains(&last));
+}
+
+#[test]
+fn the_last_and_a_middle_sheet_are_deleted_and_the_others_stay_as_they_are() {
+    let mut ed = with_set();
+    for middle in [false, true] {
+        let mut want = sheets(&ed);
+        let (_, s) = want.remove(if middle { 1 } else { want.len() - 1 });
+        edit(&mut ed, json!({"sheet": s.number, "remove": true}));
+        assert_eq!(sheets(&ed), want, "only {} is gone", s.number);
+    }
+}
+
+#[test]
+fn a_delete_never_edits_the_sheet_after_it() {
+    let mut ed = with_set();
+    let before = sheets(&ed);
+    let gone = before[1].1.number.clone();
+    let fields = json!([{"name": "client", "value": "Wrong"}]);
+    for more in [json!({"fields": fields}), json!({"name": "Wrong"}), json!({"paper": "A0"})] {
+        let mut args = json!({"title": "Delete", "sheet": gone, "remove": true});
+        args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let r = refused(&mut ed, "edit_sheets", args);
+        assert!(r["code"] == "invalid_args" && r["error"].as_str().unwrap().contains("args.remove"), "{r}");
+        assert_eq!(sheets(&ed), before);
+    }
+    // numbers close up after the sheet that went, from the first sheet on
+    edit(&mut ed, json!({"sheet": gone, "remove": true, "renumber_from": "C-1"}));
+    let want: Vec<(i64, String)> =
+        before.iter().filter(|s| s.1.number != gone).enumerate().map(|(k, s)| (s.0, format!("C-{}", k + 1))).collect();
+    assert_eq!(sheets(&ed).into_iter().map(|s| (s.0, s.1.number)).collect::<Vec<_>>(), want);
 }
 
 #[test]

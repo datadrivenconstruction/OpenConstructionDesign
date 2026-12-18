@@ -36,6 +36,7 @@
  "doctext.material": "재료",
  "doctext.hardware": "철물",
  "doctext.pdf.done": "문서를 저장했습니다: {path}",
+ "doctext.pdf.cancelled": "저장되지 않음: 파일 창이 닫혔습니다",
  "doctext.pdf.failed": "문서를 저장할 수 없습니다: {error}",
  "cmd.data.export_documents": "텍스트 문서 내보내기…",
  "cmd.data.export_documents.desc": "설계 설명서와 개요 시방서를 하나의 PDF로 저장합니다.",
