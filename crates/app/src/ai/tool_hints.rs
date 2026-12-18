@@ -10,7 +10,7 @@ use ddc_ui::Lang;
 use std::collections::BTreeSet;
 
 /// More selected elements than this say nothing more about the request.
-const SELECTION_MAX: usize = 200;
+const SELECTION_MAX: usize = ddc_ai::limits::HINT_SELECTION.us();
 
 /// The texts of a label key in the languages a person at this interface writes in.
 fn labels(key: &str, ui: Lang) -> Vec<String> {
