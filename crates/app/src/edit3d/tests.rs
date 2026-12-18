@@ -1081,10 +1081,13 @@ fn outlines_of_a_large_selection_are_kept_while_the_camera_stands() {
     let built: u64 = (0..6).map(|_| frame(&mut a)).sum();
     assert!(built >= 1);
     assert_eq!((0..3).map(|_| frame(&mut a)).sum::<u64>(), 0, "nothing changed");
-    a.view.camera.yaw += 0.3;
-    assert_eq!(frame(&mut a), 1, "another camera");
+    for _ in 0..4 {
+        a.view.camera.yaw += 0.1;
+        assert_eq!(frame(&mut a), 0, "a turning camera keeps nothing");
+    }
+    assert_eq!((frame(&mut a), frame(&mut a)), (1, 0), "once when it stands");
     a.ed.selection.pop();
-    assert!(frame(&mut a) >= 1, "another selection");
+    assert!((0..6).map(|_| frame(&mut a)).sum::<u64>() >= 1, "another selection");
     a.ed.selection.clear();
     frame(&mut a);
     assert!(a.view.e3.outlines.is_none());
