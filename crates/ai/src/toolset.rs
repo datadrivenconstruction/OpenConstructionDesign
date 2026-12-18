@@ -91,7 +91,7 @@ fn data() -> &'static Data {
                     folded: strings(&i["words"])
                         .iter()
                         .map(|w| {
-                            let (lit, f) = (w.to_lowercase(), fold_text(w));
+                            let (lit, f) = (w.to_lowercase(), fold_match(w));
                             if f != lit && f.is_ascii() && f.chars().count() < 7 {
                                 String::new()
                             } else {
@@ -260,6 +260,25 @@ pub(crate) fn voiced(c: char) -> Option<char> {
     plain.then(|| char::from_u32(u + 1)).flatten()
 }
 
+/// [`fold_text`] without the Arabic article: `\u{627}\u{644}\u{62a}\u{647}\u{648}\u{64a}\u{629}` (the ventilation) reaches the table word for
+/// `\u{62a}\u{647}\u{648}\u{64a}\u{629}`. Tables and requests both pass through it.
+pub fn fold_match(s: &str) -> String {
+    let f: Vec<char> = fold_text(s).chars().collect();
+    let letter = |c: char| matches!(c as u32, 0x621..=0x64A);
+    let mut out = String::with_capacity(f.len());
+    let mut i = 0;
+    while i < f.len() {
+        let start = i == 0 || !f[i - 1].is_alphanumeric();
+        if start && f[i] == '\u{627}' && f.get(i + 1) == Some(&'\u{644}') && f.get(i + 2).is_some_and(|c| letter(*c)) && f.get(i + 3).is_some_and(|c| letter(*c)) {
+            i += 2;
+            continue;
+        }
+        out.push(f[i]);
+        i += 1;
+    }
+    out
+}
+
 /// The text as the keyword tables compare it: lower case, accents and Arabic vowel marks
 /// removed, hamza/ya/kaf/heh variants of Arabic and Persian merged, Devanagari nukta dropped,
 /// full-width Latin as ASCII, bidi and zero-width controls gone. Tables and requests both
@@ -327,7 +346,7 @@ pub fn fold_text(s: &str) -> String {
 /// Groups whose subject the request names, matched at the start of a word.
 pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
     let lit = text.to_lowercase();
-    let t = fold_text(text);
+    let t = fold_match(text);
     let mut out = BTreeSet::new();
     let active = bulk_groups();
     let gen = generator_tools();
