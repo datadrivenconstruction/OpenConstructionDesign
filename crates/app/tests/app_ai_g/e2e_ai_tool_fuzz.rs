@@ -316,6 +316,15 @@ fn a_stored_auto_apply_does_not_open_the_main_model_to_hostile_arguments() {
     eprintln!("ai fuzz (mcp, auto): {} tools, {total} calls", all_tools().len());
 }
 
+/// The slowest tools first: calls, whole time, the longest call and what it was given.
+fn print_times(s: &UiSession) {
+    let mut rows: Vec<_> = s.tool_times().into_iter().collect();
+    rows.sort_by_key(|(_, t)| std::cmp::Reverse(t.longest));
+    for (name, t) in rows {
+        eprintln!("time {name}: {} calls, {:.2?} in all, longest {:.2?} {}", t.calls, t.total, t.longest, t.args);
+    }
+}
+
 fn fuzz_in_chat(mode: Mode) {
     let mut ed = model_with_a_wall();
     let tools: Vec<(&'static str, Schema)> = catalog::catalog()
@@ -338,7 +347,15 @@ fn fuzz_in_chat(mode: Mode) {
     let hash0 = live_hash(&ed.model);
     let ops0 = count(&ed.model, "op");
     for (name, _) in &tools {
-        turn(&mut s, &mut ed, "go", mode);
+        let t0 = Instant::now();
+        let view = view_of(&ed);
+        s.send_turn(&mut ed, "go".to_string(), view, mode).unwrap();
+        let idle = s.wait_idle(&mut ed, Duration::from_secs(1500));
+        eprintln!("probe turn {name}: {:.2?} idle={idle}", t0.elapsed());
+        if t0.elapsed() > Duration::from_secs(5) {
+            eprintln!("probe slow {name}: {:?}", s.tool_times().get(*name));
+        }
+        assert!(idle, "{name}: {}", s.idle_report());
         assert_eq!(
             live_hash(&ed.model),
             hash0,
@@ -346,6 +363,7 @@ fn fuzz_in_chat(mode: Mode) {
         );
         assert_eq!(count(&ed.model, "op"), ops0, "{name}: a journal row");
     }
+    print_times(&s);
     assert!(!ed.can_undo());
     let results = tool_results(&provider);
     assert!(!results.is_empty(), "the model heard no tool result");
@@ -357,6 +375,7 @@ fn fuzz_in_chat(mode: Mode) {
 #[test]
 fn hostile_arguments_never_reach_the_main_model_in_a_proposing_chat() {
     fuzz_in_chat(Mode::Propose);
+    panic!("probe: the output above is wanted");
 }
 
 #[test]

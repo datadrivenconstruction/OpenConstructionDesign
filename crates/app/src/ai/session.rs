@@ -1671,6 +1671,7 @@ impl Core {
             critic_hook::remember_before(self);
         }
         let ctl = super::tool_progress::begin(&self.tools_now, name);
+        super::tool_progress::note_args(&self.tools_now, args);
         let tok = ctl.token();
         let boxed = super::tool_progress::time_box(&tok, super::tool_progress::LOCAL_STEP);
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
@@ -3986,10 +3987,16 @@ impl UiSession {
     /// What a wait for idle is still waiting on, for a test that timed out.
     pub fn idle_report(&self) -> String {
         format!(
-            "busy={} sync_out={} acked={}/{} agent_active={} agent_acked={}/{} proposal_out={} plan={} stale={} alive={}",
+            "busy={} sync_out={} acked={}/{} agent_active={} agent_acked={}/{} proposal_out={} plan={} stale={} alive={} running={:?}",
             self.busy, self.sync_out, self.acked, self.sent, self.agent_active(), self.agent_acked,
-            self.agent_sent, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive
+            self.agent_sent, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive,
+            super::tool_progress::running(&self.tools_now)
         )
+    }
+
+    /// Time per tool in this session.
+    pub fn tool_times(&self) -> std::collections::BTreeMap<String, super::tool_progress::ToolTime> {
+        super::tool_progress::times(&self.tools_now)
     }
 
     /// For tests and for shutting down: pumps until the worker has answered everything sent.

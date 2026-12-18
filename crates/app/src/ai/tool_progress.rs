@@ -5,7 +5,11 @@
 //! tool that counts its work (sheets, levels, elements) counts into [`current`]. The status bar
 //! and the task card show a call that runs past the calm delay; Cancel stops the turn.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use crate::jobs::{JobView, Progress, Watch};
 use crate::shell::EditorApp;
@@ -13,7 +17,59 @@ use crate::shell::EditorApp;
 pub const STAGES: &[&str] = &["job.stage.ai_tool"];
 
 /// The call running now, shared by a session's worker and its UI side.
-pub type Slot = Arc<Mutex<Option<Watch>>>;
+pub type Slot = Arc<Calls>;
+
+/// The running call and how long the session's calls took.
+#[derive(Default)]
+pub struct Calls {
+    now: Mutex<Option<Watch>>,
+    times: Mutex<Times>,
+}
+
+impl Calls {
+    fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, Option<Watch>>> {
+        self.now.lock()
+    }
+}
+
+#[derive(Default)]
+struct Times {
+    running: Option<(String, String, Instant)>,
+    tools: BTreeMap<String, ToolTime>,
+}
+
+/// How long one tool took in a session.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ToolTime {
+    pub calls: u32,
+    pub total: Duration,
+    pub longest: Duration,
+    /// The start of the arguments of the longest call.
+    pub args: String,
+}
+
+/// The start of a call's arguments, kept with its time.
+const ARGS_KEPT: usize = 400;
+
+/// What the running call was given, for the time table.
+pub fn note_args(slot: &Slot, args: &serde_json::Value) {
+    if let Ok(mut t) = slot.times.lock() {
+        if let Some(r) = t.running.as_mut() {
+            r.1 = args.to_string().chars().take(ARGS_KEPT).collect();
+        }
+    }
+}
+
+/// Time per tool in this session.
+pub fn times(slot: &Slot) -> BTreeMap<String, ToolTime> {
+    slot.times.lock().map(|t| t.tools.clone()).unwrap_or_default()
+}
+
+/// The running call with its time so far: what a turn that does not end waits for.
+pub fn running(slot: &Slot) -> Option<(String, Duration, String)> {
+    let t = slot.times.lock().ok()?;
+    t.running.as_ref().map(|(n, a, t0)| (n.clone(), t0.elapsed(), a.clone()))
+}
 
 /// A tool call starts on the worker: the reporter it may count into.
 pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
@@ -22,6 +78,9 @@ pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
     p.set_detail(tool);
     if let Ok(mut g) = slot.lock() {
         *g = Some(Watch::new("job.title.ai", p.clone()));
+    }
+    if let Ok(mut t) = slot.times.lock() {
+        t.running = Some((tool.to_string(), String::new(), Instant::now()));
     }
     p
 }
@@ -85,6 +144,17 @@ pub const PLANT_HINT: &str = "For trees and plants use the bundled family \"Tree
 pub fn end(slot: &Slot) {
     if let Ok(mut g) = slot.lock() {
         *g = None;
+    }
+    if let Ok(mut t) = slot.times.lock() {
+        if let Some((tool, args, t0)) = t.running.take() {
+            let took = t0.elapsed();
+            let e = t.tools.entry(tool).or_default();
+            e.calls += 1;
+            e.total += took;
+            if took >= e.longest {
+                (e.longest, e.args) = (took, args);
+            }
+        }
     }
 }
 
