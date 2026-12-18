@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Rows not shown: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": rows not shown: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": text cut in rows: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": model too large for one view; objects left out or not hiding what is behind them: {n}",
  "sheets.paper.warn_revisions": "Older revisions not shown: {n}",
  "sheets.print.hint": "Fields: {number}, {name}",
  "sheets.print.progress": "{n} of {of}: {sheet}",

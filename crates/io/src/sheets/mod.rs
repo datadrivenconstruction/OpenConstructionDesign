@@ -375,6 +375,53 @@ pub enum Mark {
     },
 }
 
+/// Paper position of the outermost implicit dimension chain of each side: south, north, west, east.
+fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first: f64, step: f64) -> [Option<f64>; 4] {
+    let mut out = [None; 4];
+    for p in prims {
+        let ViewPrim::Dim { side, chain, a, .. } = p else { continue };
+        if *chain >= ddc_model::INNER_CHAIN {
+            continue;
+        }
+        let (q, o) = (tf(*a), first + *chain as f64 * step);
+        let (k, at) = match side {
+            Side::South => (0, q[1] - o),
+            Side::North => (1, q[1] + o),
+            Side::West => (2, q[0] - o),
+            Side::East => (3, q[0] + o),
+        };
+        let far = if k % 2 == 0 { f64::min } else { f64::max };
+        out[k] = Some(out[k].map_or(at, |v| far(v, at)));
+    }
+    out
+}
+
+/// End `p` of an axis running from `q`, moved on along the axis until it is `gap` outside the
+/// chains of the side it points to; a slanting axis, or a side without chains, keeps its end.
+fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<f64>; 4], gap: f64) -> [f64; 2] {
+    let d = [p[0] - q[0], p[1] - q[1]];
+    let l = d[0].hypot(d[1]);
+    if l < 1e-9 {
+        return p;
+    }
+    let (i, k) = if (d[0] / l).abs() < 1e-3 {
+        (1, usize::from(d[1] > 0.0))
+    } else if (d[1] / l).abs() < 1e-3 {
+        (0, 2 + usize::from(d[0] > 0.0))
+    } else {
+        return p;
+    };
+    let sg = d[i].signum();
+    match chains[k].map(|c| c + sg * gap) {
+        Some(c) if (c - p[i]) * sg > 0.0 => {
+            let mut e = p;
+            e[i] = c;
+            e
+        }
+        _ => p,
+    }
+}
+
 /// A finished sheet: marks in sheet mm; `vp` — viewport index (None — frame/title block).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SheetDrawing {
@@ -795,6 +842,9 @@ pub fn compose_stamped(
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
+        let chains = outer_chains(&vp.view.prims, &tf, num(&dim, "first"), num(&dim, "step"));
+        // the figures of a chain stand on its line
+        let past = num(&dim, "gap") + num(&dim, "text_gap") + wt.dim_text;
         let mut inner = vec![];
         // an edge twice in the view (two bodies share it) or without length draws once, or not at all
         let mut seen_edges = std::collections::HashSet::new();
@@ -954,7 +1004,14 @@ pub fn compose_stamped(
                     b,
                     bubbles,
                 } => {
-                    let (pa, pb) = (tf(*a), tf(*b));
+                    let (mut pa, mut pb) = (tf(*a), tf(*b));
+                    // a bubble stands outside the dimension chains of its side, never on them
+                    if bubbles.0 {
+                        pa = past_chains(pa, pb, &chains, past);
+                    }
+                    if bubbles.1 {
+                        pb = past_chains(pb, pa, &chains, past);
+                    }
                     for s in dashed(pa, pb, &dash) {
                         pen.line(s.to_vec(), false, wt.thin, GRID);
                     }

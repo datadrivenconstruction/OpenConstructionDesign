@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Hàng không hiển thị: {n}",
  "sheets.paper.warn_hidden": "“{title}”: hàng không hiển thị: {n}",
  "sheets.paper.warn_clipped": "“{title}”: chữ bị cắt trong hàng: {n}",
+ "sheets.paper.warn_heavy": "“{title}”: mô hình quá lớn cho một khung nhìn; đối tượng bị bỏ qua hoặc không che phần phía sau: {n}",
  "sheets.paper.warn_revisions": "Các sửa đổi cũ không hiển thị: {n}",
  "sheets.print.hint": "Trường: {number}, {name}",
  "sheets.print.progress": "{n} trên {of}: {sheet}",

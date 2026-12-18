@@ -688,7 +688,11 @@ fn typical_room_numbers(
             view: ViewRef::Plan { level, cut },
             ..v.clone()
         };
-        floors.push(room_numbers(&view_drawing(m, &f)?));
+        // the numbers need the labels of a floor, not its walls; a view range may add more
+        floors.push(match m.plan_range_saved(level).map_err(me)? {
+            Some(_) => room_numbers(&view_drawing(m, &f)?),
+            None => room_numbers(&PlanView { prims: m.plan_tags(level).map_err(me)?, bbox: [0.0; 4] }),
+        });
     }
     let refs: Vec<_> = floors.iter().collect();
     let name = |id: i64| {
@@ -871,7 +875,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             warnings.push((ctx.text)("sheets.stamp_tpl.missing").replace("{name}", n.trim()));
         }
     }
+    // the model is the same for every view of the sheet: counted once
+    let cuts = vps.iter().any(|(_, v)| matches!(v.view, ViewRef::View(_)));
+    let heavy = if cuts { m.view_overload().map_err(me)? } else { 0 };
     for (_, v) in &vps {
+        if heavy > 0 && matches!(v.view, ViewRef::View(_)) {
+            warnings.push(fill(ctx, "warn_heavy", &v.title, heavy));
+        }
         let mut d = view_drawing(m, v)?;
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         let typical = match v.view {

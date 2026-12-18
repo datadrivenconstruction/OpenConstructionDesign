@@ -1239,6 +1239,89 @@ fn a_building_on_a_large_site_is_drawn_without_the_site() {
     assert!(rep.overlaps.is_empty(), "overlaps: {:?}", rep.overlaps);
 }
 
+/// Paving, gravel paths and an asphalt car park around the building are its site, as a lawn is:
+/// the plans stay at 1:100 and every view is cut to the building.
+#[test]
+fn paving_gravel_and_asphalt_around_the_building_are_its_site() {
+    let (mut m, made) = building(2).unwrap();
+    let lv = m.level_list().unwrap()[0].0;
+    ground(&mut m, lv, [-150.0, -150.0, 150.0, 150.0], "Paving");
+    ground(&mut m, lv, [-250.0, -20.0, -150.0, 20.0], "Gravel");
+    ground(&mut m, lv, [150.0, -60.0, 300.0, 60.0], "Asphalt");
+    let site = m.site_elements().unwrap();
+    assert_eq!(site.iter().filter(|s| s.0 == "solid").count(), 3, "{site:?}");
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
+    assert!((p.plan_scale - 100.0).abs() < 1e-9, "plans 1:{}", p.plan_scale);
+    assert!(p.view_scale <= 200.0, "sections and elevations 1:{}", p.view_scale);
+}
+
+/// The labels alone give the same room numbers as the whole plan they are read from.
+#[test]
+fn plan_tags_are_the_labels_of_the_plan() {
+    let (m, _) = building(2).unwrap();
+    for (level, ..) in m.level_list().unwrap() {
+        let whole = m.plan_view(&ddc_model::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+        let labels = ddc_model::PlanView { prims: m.plan_tags(level).unwrap(), bbox: [0.0; 4] };
+        let of = super::dset_rooms::room_numbers;
+        assert_eq!(format!("{:?}", of(&labels)), format!("{:?}", of(&whole)));
+    }
+}
+
+/// Paving slabs and lawns of the library about the building are its site as well.
+#[test]
+fn paving_components_around_the_building_are_its_site() {
+    let (mut m, _) = building(2).unwrap();
+    let lv = m.level_list().unwrap()[0].0;
+    let h = m.building_bbox().unwrap().unwrap();
+    let mut specs = vec![];
+    for family in ["Paving Slab", "Lawn"] {
+        let f = m.load_library_family(family).unwrap();
+        let t: i64 = m.sql().query_row("SELECT id FROM comp_type WHERE family = ?1 ORDER BY id LIMIT 1", [f], |r| r.get(0)).unwrap();
+        specs.push(ddc_model::CompSpec::at(lv, t, h[2] + 40.0, h[1]));
+    }
+    let ids = m.add_components(&specs).unwrap();
+    let site = m.site_elements().unwrap();
+    for id in ids {
+        assert!(site.contains(&("comp", id)), "{id} of {site:?}");
+    }
+}
+
+/// The bubble of an axis stands outside every dimension chain of its side, so no dimension
+/// line runs through the axis name.
+#[test]
+fn axis_bubbles_stand_outside_the_dimension_chains() {
+    let (mut m, made) = building(2).unwrap();
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let ctx = ctx_for(&text, &sched);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+    let mut seen = 0;
+    for id in ids {
+        let c = super::set::compose_sheet(&m, id, &ctx).unwrap();
+        let boxes = |layer: usize, ring: bool| -> Vec<[f64; 4]> {
+            let of = |(v, k): &(Option<usize>, super::Mark)| match k {
+                super::Mark::Line { pts, closed, layer: l, .. } if v.is_some() && *l == layer && *closed == ring && (!ring || pts.len() > 8) => {
+                    Some(super::dset::mark_box(k))
+                }
+                _ => None,
+            };
+            c.drawing.marks.iter().filter_map(of).collect()
+        };
+        let (bubbles, lines) = (boxes(super::GRID, true), boxes(super::DIMS, false));
+        for b in &bubbles {
+            seen += 1;
+            let hit = lines.iter().find(|l| l[0] < b[2] && b[0] < l[2].max(l[0] + 1e-9) && l[1] < b[3] && b[1] < l[3].max(l[1] + 1e-9));
+            assert!(hit.is_none(), "{}: a dimension line {hit:?} runs through the bubble {b:?}", m.sheet(id).unwrap().number);
+        }
+    }
+    assert!(seen > 8, "{seen} bubbles");
+}
+
 /// A view alone on a sheet stands in the middle of the room beside the title block, full
 /// height, not in the middle of the whole sheet (#72).
 #[test]
