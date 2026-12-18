@@ -999,7 +999,7 @@ mod tests {
         let bare = s.quantities().volume;
         assert_eq!(s.meshes().len(), s.winders.len(), "no post unless asked for");
         // a wide core is an open well even when a post is asked for
-        let mut open = def(Shape::Spiral { radius: 2.2, core: 1.0, turn: 2.8 });
+        let mut open = def(Shape::Spiral { radius: 2.2, core: 1.0, turn: 2.0 });
         (open.height, open.max_riser) = (2.8, 0.2);
         let mut open = open.layout().unwrap();
         let v = open.quantities().volume;
