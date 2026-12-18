@@ -15,6 +15,7 @@ struct U {
     view: vec4<f32>,        // xy: frame size in pixels, z: shading-frame divisor, w: ground level
     style: vec4<f32>,       // x: style 0 shaded/1 colours/2 hidden lines/3 wireframe/4 x-ray, y: x-ray coverage, z: no fills, w: ortho eye offset
     cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27)
+    room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w on; per pane (centre, area), (normal, 0)
     sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
     post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky; y: bloom share, z: accumulation sample, w: sun radius
     fx: vec4<f32>,          // x: edges of unselected chunks, y: silhouette, w: surface detail
@@ -239,16 +240,24 @@ fn ground_env(o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     let far = u.sky[1].xyz;
     let t = (u.view.w - o.z) / min(d.z, -1e-5);
     if (t <= 0.0) { return far; }
-    let p = (o + d * t).xy;
+    return ground_at((o + d * t).xy, t, 1.0, 1.0);
+}
+
+// The ground at `p`, `t` from the eye: `s` the sunlight and `ao` the open sky that reach it.
+fn ground_at(p: vec2<f32>, t: f32, s: f32, ao: f32) -> vec3<f32> {
+    let far = u.sky[1].xyz;
     // detail finer than a pixel at that distance would only shimmer: it fades out
     let fine = 1.0 - smoothstep(15.0, 60.0, t);
     let wide = 1.0 - smoothstep(250.0, 1200.0, t);
     let mott = 1.0 + wide * (0.22 * vnoise2(p * 0.07) - 0.11) + fine * (0.16 * vnoise2(p * 0.8) - 0.08);
-    let tint = mix(vec3<f32>(0.21, 0.30, 0.14), vec3<f32>(0.30, 0.32, 0.19), vnoise2(p * 0.021 + vec2<f32>(7.3, 1.9)) * wide);
+    let tint = mix(vec3<f32>(0.17, 0.29, 0.12), vec3<f32>(0.25, 0.31, 0.16), vnoise2(p * 0.021 + vec2<f32>(7.3, 1.9)) * wide);
     let l = normalize(-u.light_dir.xyz);
-    let sun = u.sun.xyz * max(l.z, 0.0) * (1.0 - step(0.5, u.tone.y));
+    // blades stand up, so a low sun still lights a meadow
+    let sun = u.sun.xyz * max(l.z, 0.3) * (1.0 - step(0.5, u.tone.y));
     let top = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
-    let lit = tint * mott * (top * 0.62 + sun);
+    let light = top * 0.62 * ao + sun * s * mix(1.0, ao, 0.5);
+    // the eye adapts to the colour of the light: grass stays green under a low orange sun
+    let lit = tint * mott * mix(light, vec3<f32>(dot(light, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.6);
     let k = 1.0 - exp(-t / max(u.eye.w * 6.0, 120.0));
     return mix(lit, far, clamp(k, 0.0, 1.0));
 }

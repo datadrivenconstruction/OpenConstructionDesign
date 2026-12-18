@@ -2711,8 +2711,8 @@ impl Chunks {
 
     /// Edges of visible large chunks and the ground grid.
     /// With `edges` off only selected and hovered chunks keep theirs: the selection never pops.
-    pub fn draw_lines(&self, pass: &mut wgpu::RenderPass<'_>, edges: bool) {
-        if let Some((g, _)) = &self.grid {
+    pub fn draw_lines(&self, pass: &mut wgpu::RenderPass<'_>, edges: bool, grid: bool) {
+        if let Some((g, _)) = self.grid.as_ref().filter(|_| grid) {
             pass.set_vertex_buffer(1, g.rows.slice(..));
             g.lines.draw(pass, 0..g.rows_n);
         }

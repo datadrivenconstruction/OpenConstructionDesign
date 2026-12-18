@@ -902,7 +902,10 @@ fn comp_rgb(m: &Model, material: &str, cache: &mut HashMap<String, [u8; 3]>) -> 
         .material_look(material)
         .ok()
         .flatten()
-        .map_or(COMP_RGB, |r| [(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8]);
+        .map_or(COMP_RGB, |r| {
+            crate::mat_tex::note_part(&r);
+            [(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8]
+        });
     cache.insert(material.to_string(), rgb);
     rgb
 }

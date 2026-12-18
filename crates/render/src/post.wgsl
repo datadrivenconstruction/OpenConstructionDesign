@@ -51,7 +51,10 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     let to_eye = u.eye.xyz - p;
     if (dot(n, to_eye) < 0.0) { n = -n; }
     let dist = eye_len(p);
-    let radius = clamp(dist * 0.035, 0.25, 0.9);
+    // the samples of a still realistic frame reach from the corner's crease to the room's scale:
+    // their mean is a contact shadow with a wide soft skirt
+    let wide = select(1.0, 1.0 + 3.0 * fract(u.post.z * 0.618034), hdr_out() && u.post.z > 0.5);
+    let radius = clamp(dist * 0.035, 0.25, 0.9) * wide;
     let t = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.8);
     let b1 = normalize(cross(n, t));
     let b2 = cross(n, b1);
