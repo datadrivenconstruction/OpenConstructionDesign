@@ -181,11 +181,14 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     let head = ed.model.change_head();
     let ops = count(&ed.model, "op");
     let snap = temp_file("ai_before.db");
+    mem_note("apply", "digest before");
     ed.model.snapshot_to(&snap).unwrap();
+    mem_note("apply", "snapshot written");
 
     let t = Instant::now();
     let seq = s.apply(ed).unwrap();
     let write_ms = t.elapsed().as_millis();
+    mem_note("apply", "s.apply returned");
     assert_eq!(seq, ed.model.op_top().unwrap());
     assert_eq!(
         count(&ed.model, "op"),
@@ -194,7 +197,9 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     );
 
     let touched = ed.model.changes_since(head);
+    mem_note("apply", "changes_since");
     let applied_diff = ed.model.diff_from(&snap, &touched, 200_000).unwrap();
+    mem_note("apply", "diff_from");
     assert_eq!(
         fingerprint(&plan.diff),
         fingerprint(&group_diff(&applied_diff)),
@@ -204,6 +209,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     // the worker promotes its copy after Apply; reading the file earlier would race it
     let t = Instant::now();
     let took = s.wait_idle(ed, WAIT);
+    mem_note("apply", "worker took it");
     let take_ms = t.elapsed().as_millis();
     if take_ms + write_ms > 1000 {
         let line = format!("apply timing: write {write_ms} ms, the worker took it in {take_ms} ms\n");
@@ -214,8 +220,10 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     assert_copy_is_live(s, ed);
 
     let applied = live_hash(&ed.model);
+    mem_note("apply", "live_hash applied");
     assert_ne!(applied, before, "Apply changed nothing");
     ed.undo();
+    mem_note("apply", "undone");
     if digest_except(&ed.model, NOT_MODEL, true) != before_rows {
         let was = Model::open_copy(&snap.to_string_lossy()).unwrap();
         assert_same(
@@ -226,6 +234,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
         panic!("one undo must restore the exact state: the tables differ, the rows read alike");
     }
     ed.redo();
+    mem_note("apply", "redone");
     assert_eq!(
         live_hash(&ed.model),
         applied,
