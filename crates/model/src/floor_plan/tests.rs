@@ -189,6 +189,14 @@ fn the_rooms_fill_the_outline_and_never_overlap() {
                     }
                 }
             }
+            // outer walls of neighbours lie on one line, or the scene would see two walls
+            let out = outline_of(&p.brief.ring());
+            if out.arc.is_none() {
+                for q in p.drawn.storeys.iter().flat_map(|s| &s.rooms).flat_map(|r| &r.poly) {
+                    let d = (0..out.ring.len()).map(|i| geo::seg_dist(*q, out.ring[i], out.ring[(i + 1) % out.ring.len()])).fold(f64::MAX, f64::min);
+                    assert!(!(1e-7..0.02).contains(&d), "{name}: a corner {d:.5} m off the outline");
+                }
+            }
             let at: Vec<&Vec<P>> = p.drawn.storeys.iter().filter_map(|s| s.rooms.iter().find(|r| r.kind == "stair")).map(|r| &r.poly).collect();
             assert!(at.windows(2).all(|w| w[0] == w[1]), "{name}: the stair stands elsewhere upstairs");
         }

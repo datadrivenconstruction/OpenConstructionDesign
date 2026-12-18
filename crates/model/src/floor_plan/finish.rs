@@ -708,13 +708,13 @@ fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Draw
     out
 }
 
-/// Where the corridor walls of two wings meet. The cut between wings of unequal width passes them
-/// by a hair, which would leave edges of a millimetre.
+/// Corners of the outline and where the corridor walls of two wings meet. The cut between wings of
+/// unequal width passes them by a hair, which would leave edges of a millimetre or tilt a wall.
 fn joints(sh: &Shape) -> Vec<P> {
-    let mut out = vec![];
     if sh.out.arc.is_some() {
-        return out;
+        return vec![];
     }
+    let mut out = sh.out.ring.clone();
     for (i, p) in sh.p.iter().enumerate() {
         for q in &sh.p[..i] {
             let (u, v) = (p.f.dir(), q.f.dir());
