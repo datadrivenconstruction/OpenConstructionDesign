@@ -20,6 +20,13 @@ jobs:
         env: {GH_TOKEN: '${{ github.token }}'}
       - run: pip install playwright pynacl ifcopenshell
       - run: python tools/accept/accept_web.py ${{ steps.w.outputs.version }} rel shots
+      # edits past the autosave interval, 130 edits, an open sheet: the editor must keep running
+      - if: ${{ !cancelled() }}
+        run: |
+          mkdir pkg && unzip -q rel/*-web.zip -d pkg
+          python tools/accept/stop_test.py "$(dirname "$(find pkg -name ddc_web_editor.js)")" --channel chrome --shots shots
+      - if: ${{ !cancelled() }}
+        run: python tools/accept/restore_check.py "$(dirname "$(find pkg -name ddc_web_editor.js)")" shots 6
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: 'shots-${{ steps.w.outputs.version }}', path: shots}
