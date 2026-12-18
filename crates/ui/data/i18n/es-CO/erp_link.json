@@ -24,6 +24,7 @@
  "erp.step.tip": "Leyendo la última revisión",
  "erp.step.build": "Creando el paquete de la revisión",
  "erp.step.upload": "Enviando la revisión",
+ "erp.step.download": "Descargando la revisión",
  "erp.err.unsupported": "El ERP usa la versión de enlace {list}: actualiza el editor",
  "erp.err.code_gone": "Este enlace ya se usó o caducó. Ábrelo de nuevo desde el ERP",
  "erp.err.unauthorized": "El ERP ya no acepta esta conexión. Abre el proyecto de nuevo desde el ERP",
@@ -58,5 +59,6 @@
  "erp_pick.all": "Seleccionados desde el ERP: {n}",
  "erp_pick.some": "Seleccionados desde el ERP: {n} de {m}. No están en este modelo: {k}",
  "erp_pick.none": "Ninguno de los {m} elementos del ERP está en este modelo",
- "erp_pick.unkeyed": "La selección no contiene elementos del modelo, así que el ERP no muestra partidas para ella"
+ "erp_pick.unkeyed": "La selección no contiene elementos del modelo, así que el ERP no muestra partidas para ella",
+ "erp.step.reply": "Enviado, esperando la confirmación del ERP (Cancelar ya no aplica)"
 }

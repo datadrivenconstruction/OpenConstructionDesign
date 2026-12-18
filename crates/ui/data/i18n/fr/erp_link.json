@@ -24,6 +24,7 @@
  "erp.step.tip": "Lecture de la dernière révision",
  "erp.step.build": "Création du lot de révision",
  "erp.step.upload": "Envoi de la révision",
+ "erp.step.download": "Téléchargement de la révision",
  "erp.err.unsupported": "L'ERP utilise la version de lien {list} : mettez à jour l'éditeur",
  "erp.err.code_gone": "Ce lien a déjà été utilisé ou a expiré. Ouvrez-le à nouveau depuis l'ERP",
  "erp.err.unauthorized": "L'ERP n'accepte plus cette connexion. Rouvrez le projet depuis l'ERP",
@@ -58,5 +59,6 @@
  "erp_pick.all": "Sélectionnés depuis l'ERP : {n}",
  "erp_pick.some": "Sélectionnés depuis l'ERP : {n} sur {m}. Absents de ce modèle : {k}",
  "erp_pick.none": "Aucun des {m} éléments de l'ERP n'est dans ce modèle",
- "erp_pick.unkeyed": "La sélection ne contient aucun élément du modèle ; l'ERP n'affiche donc aucune ligne de devis"
+ "erp_pick.unkeyed": "La sélection ne contient aucun élément du modèle ; l'ERP n'affiche donc aucune ligne de devis",
+ "erp.step.reply": "Envoyé, en attente de la confirmation de l'ERP (Annuler n'est plus possible)"
 }

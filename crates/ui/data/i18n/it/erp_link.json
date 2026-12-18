@@ -24,6 +24,7 @@
  "erp.step.tip": "Lettura dell'ultima revisione",
  "erp.step.build": "Creazione del pacchetto di revisione",
  "erp.step.upload": "Invio della revisione",
+ "erp.step.download": "Download della revisione",
  "erp.err.unsupported": "L'ERP usa la versione di collegamento {list}: aggiorna l'editor",
  "erp.err.code_gone": "Questo collegamento è già stato usato o è scaduto. Riaprilo dall'ERP",
  "erp.err.unauthorized": "L'ERP non accetta più questa connessione. Riapri il progetto dall'ERP",
@@ -58,5 +59,6 @@
  "erp_pick.all": "Selezionati dall'ERP: {n}",
  "erp_pick.some": "Selezionati dall'ERP: {n} di {m}. Non presenti in questo modello: {k}",
  "erp_pick.none": "Nessuno dei {m} elementi dell'ERP è in questo modello",
- "erp_pick.unkeyed": "La selezione non contiene elementi del modello, quindi l'ERP non mostra righe di computo"
+ "erp_pick.unkeyed": "La selezione non contiene elementi del modello, quindi l'ERP non mostra righe di computo",
+ "erp.step.reply": "Inviato, in attesa della conferma dell'ERP (Annulla non è più disponibile)"
 }

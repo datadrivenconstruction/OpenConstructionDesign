@@ -24,6 +24,7 @@
  "erp.step.tip": "So‘nggi revizyani o‘qimoqda",
  "erp.step.build": "Revizyon paketini tayyorlamoqda",
  "erp.step.upload": "Revizyani yubormoqda",
+ "erp.step.download": "Tahrir yuklab olinmoqda",
  "erp.err.unsupported": "ERP {list} havola versiyasini qo‘llaydi: tahrirlovchini yangilang",
  "erp.err.code_gone": "Bu havola allaqachon ishlatilgan yoki muddati tugagan. ERP dan qayta oching",
  "erp.err.unauthorized": "ERP bu ulanishni endi qabul qilmaydi. Loyihani ERP dan qayta oching",
@@ -58,5 +59,6 @@
  "erp_pick.all": "ERP dan tanlandi: {n}",
  "erp_pick.some": "ERP dan tanlandi: {m} tadan {n}. Bu modelda yo'q: {k}",
  "erp_pick.none": "ERP dagi {m} ta elementdan hech biri bu modelda yo'q",
- "erp_pick.unkeyed": "Tanlovda model elementlari yo'q, shuning uchun ERP smeta qatorlarini ko'rsatmaydi"
+ "erp_pick.unkeyed": "Tanlovda model elementlari yo'q, shuning uchun ERP smeta qatorlarini ko'rsatmaydi",
+ "erp.step.reply": "Yuborildi, ERP tasdig'i kutilmoqda (Bekor qilish endi amal qilmaydi)"
 }

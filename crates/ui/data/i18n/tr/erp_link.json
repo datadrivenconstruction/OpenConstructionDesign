@@ -24,6 +24,7 @@
  "erp.step.tip": "Son revizyon okunuyor",
  "erp.step.build": "Revizyon paketi hazırlanıyor",
  "erp.step.upload": "Revizyon gönderiliyor",
+ "erp.step.download": "Revizyon indiriliyor",
  "erp.err.unsupported": "ERP, {list} bağlantı sürümünü kullanıyor: düzenleyiciyi güncelleyin",
  "erp.err.code_gone": "Bu bağlantı zaten kullanıldı veya süresi doldu. ERP'den yeniden açın",
  "erp.err.unauthorized": "ERP bu bağlantıyı artık kabul etmiyor. Projeyi ERP'den yeniden açın",
@@ -58,5 +59,6 @@
  "erp_pick.all": "ERP'den seçilen: {n}",
  "erp_pick.some": "ERP'den seçilen: {m} içinden {n}. Bu modelde olmayan: {k}",
  "erp_pick.none": "ERP'deki {m} öğenin hiçbiri bu modelde yok",
- "erp_pick.unkeyed": "Seçimde model öğesi yok, bu yüzden ERP keşif satırı göstermez"
+ "erp_pick.unkeyed": "Seçimde model öğesi yok, bu yüzden ERP keşif satırı göstermez",
+ "erp.step.reply": "Gönderildi, ERP onayı bekleniyor (İptal artık geçerli değil)"
 }

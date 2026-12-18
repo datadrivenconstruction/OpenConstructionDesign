@@ -24,6 +24,7 @@
  "erp.step.tip": "Đang đọc bản sửa đổi mới nhất",
  "erp.step.build": "Đang tạo gói bản sửa đổi",
  "erp.step.upload": "Đang gửi bản sửa đổi",
+ "erp.step.download": "Đang tải bản sửa đổi",
  "erp.err.unsupported": "ERP dùng phiên bản liên kết {list}: hãy cập nhật trình soạn thảo",
  "erp.err.code_gone": "Liên kết này đã được dùng hoặc đã hết hạn. Hãy mở lại từ ERP",
  "erp.err.unauthorized": "ERP không còn chấp nhận kết nối này. Hãy mở lại dự án từ ERP",
@@ -58,5 +59,6 @@
  "erp_pick.all": "Đã chọn từ ERP: {n}",
  "erp_pick.some": "Đã chọn từ ERP: {n}/{m}. Không có trong mô hình này: {k}",
  "erp_pick.none": "Không phần tử nào trong {m} phần tử từ ERP có trong mô hình này",
- "erp_pick.unkeyed": "Vùng chọn không có phần tử mô hình nên ERP không hiển thị dòng dự toán"
+ "erp_pick.unkeyed": "Vùng chọn không có phần tử mô hình nên ERP không hiển thị dòng dự toán",
+ "erp.step.reply": "Đã gửi, đang chờ ERP xác nhận (Hủy không còn áp dụng)"
 }

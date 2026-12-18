@@ -24,6 +24,7 @@
  "erp.step.tip": "Membaca revisi terbaru",
  "erp.step.build": "Membuat paket revisi",
  "erp.step.upload": "Mengirim revisi",
+ "erp.step.download": "Mengunduh revisi",
  "erp.err.unsupported": "ERP menggunakan versi tautan {list}: perbarui editor",
  "erp.err.code_gone": "Tautan ini sudah digunakan atau kedaluwarsa. Buka lagi dari ERP",
  "erp.err.unauthorized": "ERP tidak lagi menerima koneksi ini. Buka lagi proyek dari ERP",
@@ -58,5 +59,6 @@
  "erp_pick.all": "Dipilih dari ERP: {n}",
  "erp_pick.some": "Dipilih dari ERP: {n} dari {m}. Tidak ada di model ini: {k}",
  "erp_pick.none": "Tidak satu pun dari {m} elemen ERP ada di model ini",
- "erp_pick.unkeyed": "Pilihan tidak berisi elemen model, jadi ERP tidak menampilkan baris estimasi untuknya"
+ "erp_pick.unkeyed": "Pilihan tidak berisi elemen model, jadi ERP tidak menampilkan baris estimasi untuknya",
+ "erp.step.reply": "Terkirim, menunggu konfirmasi ERP (Batal tidak berlaku lagi)"
 }

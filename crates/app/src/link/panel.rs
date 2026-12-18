@@ -6,13 +6,13 @@
 //! worker thread; the window polls it.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use ddc_link::{ErpUrl, LinkError, LinkFile, OsKeyring, RevisionView, TokenStore};
 use ddc_ui::notify::Level;
 
 use super::erp::{self, Fail, LockView, Opened, Session};
+use crate::jobs::{self, Poll, Progress};
 use crate::shell::EditorApp;
 
 /// The link file's extension (contract §7).
@@ -26,9 +26,38 @@ enum Done {
     Status(Result<(ddc_link::Context, Option<RevisionView>), Fail>),
 }
 
-struct Job {
-    rx: Receiver<Done>,
-    step: Arc<Mutex<String>>,
+type Job = jobs::Job<Done>;
+
+/// Stages of an ERP job in the task card (title: `erp.busy`).
+pub const STAGES: &[&str] = &["erp.step.connect", "erp.step.tip", "erp.step.build", "erp.step.upload", "erp.step.reply", "erp.step.download"];
+
+/// The running ERP job for the status bar and the task card.
+pub fn view(a: &EditorApp) -> Option<jobs::JobView> {
+    a.erp.job.as_ref().map(|j| reply_state(j.view(STAGES, None)))
+}
+
+/// Waiting for the ERP's reply the revision is out and cannot be called back: the card offers
+/// no Cancel and does not say "cancelling" for a press that changes nothing.
+fn reply_state(mut v: jobs::JobView) -> jobs::JobView {
+    if v.stage == "erp.step.reply" {
+        v.cancellable = false;
+        v.cancelling = false;
+    }
+    v
+}
+
+/// Cancel: the worker stops at its next check, closes what it opened and keeps nothing.
+pub fn cancel(a: &mut EditorApp) {
+    if let Some(j) = &a.erp.job {
+        j.cancel();
+    }
+}
+
+fn is_cancel(d: &Done) -> bool {
+    matches!(
+        d,
+        Done::Opened(Err(Fail::Cancelled)) | Done::Resumed(Err(Fail::Cancelled)) | Done::Published(Err(Fail::Cancelled)) | Done::Status(Err(Fail::Cancelled))
+    )
 }
 
 /// Where access keys are kept: the key store of the system.
@@ -167,19 +196,15 @@ pub fn take_links(a: &mut EditorApp, inputs: Vec<PathBuf>) -> Vec<PathBuf> {
     rest
 }
 
-fn spawn(a: &mut EditorApp, work: impl FnOnce(&mut dyn FnMut(&str)) -> Done + Send + 'static) {
-    let (tx, rx) = channel();
-    let step = Arc::new(Mutex::new(String::new()));
-    let s = step.clone();
-    let _ = crate::jobs::spawn_guarded(
-        "ddc-erp-link",
-        move || {
-            let mut progress = |p: &str| *s.lock().unwrap_or_else(|e| e.into_inner()) = p.to_string();
-            let _ = tx.send(work(&mut progress));
-        },
-        |_| {},
-    );
-    a.erp.job = Some(Job { rx, step });
+fn spawn(a: &mut EditorApp, work: impl FnOnce(&Arc<Progress>) -> Done + Send + 'static) {
+    a.erp.job = Some(Job::spawn("erp.busy", move |c| {
+        let d = work(c);
+        if is_cancel(&d) {
+            Err(jobs::CANCELLED.to_string())
+        } else {
+            Ok(d)
+        }
+    }));
     clear_status(a);
 }
 
@@ -263,10 +288,7 @@ fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
     disconnect(a);
     a.erp.erp_base = Some(link.erp.base.clone());
     let tokens = a.erp.tokens.clone();
-    spawn(a, move |p| {
-        p("connect");
-        Done::Opened(erp::open_read(&file, &link, &*tokens.0, &base))
-    });
+    spawn(a, move |c| Done::Opened(erp::open_read_with(&file, &link, &*tokens.0, &base, c)));
 }
 
 fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String, open: Option<Bond>) {
@@ -279,10 +301,7 @@ fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String, open: Option<Bon
     a.erp.resuming = open;
     a.erp.erp_base = Some(at.base.clone());
     let tokens = a.erp.tokens.clone();
-    spawn(a, move |p| {
-        p("connect");
-        Done::Resumed(erp::resume_at(&at, &project, &*tokens.0, &base))
-    });
+    spawn(a, move |c| Done::Resumed(erp::resume_at_with(&at, &project, &*tokens.0, &base, c)));
 }
 
 /// "Publish to ERP": saves the model (into the work folder when it has no file yet), then
@@ -321,7 +340,7 @@ fn start_publish(a: &mut EditorApp) {
             return;
         }
     };
-    spawn(a, move |p| Done::Published(job.run(p)));
+    spawn(a, move |c| Done::Published(job.run_with(c, &mut |_| {})));
 }
 
 /// "Check status": reads the context and the newest revision again. Nothing is sent, no lock is taken.
@@ -331,8 +350,8 @@ pub(crate) fn check_status(a: &mut EditorApp) {
     }
     let Some(s) = &a.erp.session else { return };
     let (client, project) = (s.linked.client.clone(), s.linked.project_id.clone());
-    spawn(a, move |p| {
-        p("tip");
+    spawn(a, move |c| {
+        c.phase("erp.step.tip", 0.0, 1.0);
         let read = || -> Result<_, Fail> {
             let ctx = client.context(&project)?;
             let rev = match &ctx.latest_revision {
@@ -341,7 +360,9 @@ pub(crate) fn check_status(a: &mut EditorApp) {
             };
             Ok((ctx, rev))
         };
-        Done::Status(read())
+        let r = if c.is_cancelled() { Err(Fail::Cancelled) } else { read() };
+        c.finish();
+        Done::Status(r)
     });
 }
 
@@ -410,16 +431,23 @@ fn tick_retry(a: &mut EditorApp, ctx: &egui::Context) {
 }
 
 fn poll(a: &mut EditorApp, ctx: &egui::Context) {
-    let Some(job) = &a.erp.job else { return };
-    let done = match job.rx.try_recv() {
-        Ok(d) => d,
-        Err(std::sync::mpsc::TryRecvError::Empty) => {
-            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+    let Some(job) = a.erp.job.as_mut() else { return };
+    // a revision the ERP already accepted counts even when Cancel came too late
+    let done = match job.poll_finished() {
+        Poll::Running => {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
             return;
         }
-        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+        Poll::Done(d) => d,
+        Poll::Cancelled => {
             a.erp.job = None;
-            let t = a.sh.cat.tf("erp.err.other", &[("detail", "worker stopped")]);
+            a.sh.toasts.push(Level::Info, a.sh.cat.t("job.cancelled"), None);
+            clear_status(a);
+            return;
+        }
+        Poll::Failed(e) => {
+            a.erp.job = None;
+            let t = a.sh.cat.tf("erp.err.other", &[("detail", &e)]);
             say(a, Level::Error, t);
             return;
         }
@@ -576,16 +604,6 @@ fn lock_line(a: &EditorApp, s: &Session) -> (Level, String) {
     }
 }
 
-/// The package builder reports its own steps; they all read as "building".
-fn step_key(step: &str) -> &'static str {
-    match step {
-        "" | "connect" => "erp.step.connect",
-        "tip" => "erp.step.tip",
-        "upload" => "erp.step.upload",
-        _ => "erp.step.build",
-    }
-}
-
 fn level_color(th: &ddc_ui::Theme, l: Level) -> egui::Color32 {
     th.c(match l {
         Level::Error => "error",
@@ -601,6 +619,7 @@ struct Clicks {
     status: bool,
     close: bool,
     connect: bool,
+    cancel: bool,
 }
 
 pub(crate) fn linked(a: &EditorApp) -> bool {
@@ -657,9 +676,14 @@ pub(crate) fn kept_package(a: &EditorApp) -> Option<PathBuf> {
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }
 
+/// «Sending the revision · 3 of 12 MB · 0:07»: phase, count or bytes, time since the start.
+fn running_line(c: &ddc_ui::i18n::Catalog, v: &jobs::JobView) -> String {
+    format!("{} · {}", crate::shell::tasks_ui::run_info(c, v), jobs::clock(v.elapsed))
+}
+
 /// The connection: project, newest revision, who edits, what is running and what went wrong.
 pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
-    let step = a.erp.job.as_ref().map(|j| j.step.lock().unwrap_or_else(|e| e.into_inner()).clone());
+    let step = view(a);
     let th = ddc_ui::theme::of(ui.ctx());
     let mut k = Clicks::default();
     let c = &a.sh.cat;
@@ -704,11 +728,13 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
     } else if step.is_none() {
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.t("erp_panel.link.none"), Some(th.c("text.secondary")));
     }
-    if let Some(step) = &step {
+    if let Some(v) = &step {
         ui.horizontal(|ui| {
             ddc_ui::widgets::surface::spinner(ui, &th);
-            ui.label(th.rich(ddc_ui::theme::Role::Body, &c.t(step_key(step))));
+            ui.label(th.rich(ddc_ui::theme::Role::Body, &running_line(c, v)));
         });
+        crate::shell::tasks_ui::run_bar(ui, &th, v);
+        k.cancel = crate::ui_kit::secondary_button(ui, c.t("job.cancel")).clicked();
     }
     if let Some((l, t)) = &a.erp.status {
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, t, Some(level_color(&th, *l)));
@@ -733,6 +759,9 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         if let Some(w) = a.erp.offer.clone() {
             ask_resume(a, w);
         }
+    }
+    if k.cancel {
+        cancel(a);
     }
     if k.close {
         disconnect(a);
@@ -797,6 +826,34 @@ mod assoc_tests {
 mod tests {
     use super::*;
     use ddc_ui::i18n::{Catalog, Lang};
+
+    #[test]
+    fn cancel_while_waiting_for_the_reply_is_not_offered() {
+        let c = jobs::Progress::new();
+        let replied = std::cell::Cell::new(false);
+        c.phase("erp.step.upload", 0.5, 1.0);
+        assert!(super::super::erp::upload_tick(&c, &replied, 10, 100));
+        assert!(!replied.get());
+        // the last byte goes out before any Cancel: the reply phase begins
+        assert!(super::super::erp::upload_tick(&c, &replied, 100, 100));
+        assert!(replied.get());
+        c.cancel();
+        let w = jobs::Watch::new("erp.busy", c);
+        let v = reply_state(w.view(STAGES, None));
+        assert_eq!(v.stage, "erp.step.reply");
+        assert!(!v.cancellable && !v.cancelling);
+    }
+
+    #[test]
+    fn cancel_during_the_upload_is_still_a_cancel() {
+        let c = jobs::Progress::new();
+        c.phase("erp.step.upload", 0.5, 1.0);
+        c.cancel();
+        assert!(!super::super::erp::upload_tick(&c, &std::cell::Cell::new(false), 10, 100));
+        let v = reply_state(jobs::Watch::new("erp.busy", c).view(STAGES, None));
+        assert!(v.cancellable && v.cancelling);
+    }
+
     use web_time::{Duration, Instant};
 
     const BASE: &str = "https://erp.example/";

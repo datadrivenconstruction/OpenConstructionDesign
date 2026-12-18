@@ -24,6 +24,7 @@
  "erp.step.tip": "Læser seneste revision",
  "erp.step.build": "Bygger revisionspakken",
  "erp.step.upload": "Sender revisionen",
+ "erp.step.download": "Henter revisionen",
  "erp.err.unsupported": "ERP understøtter linkversion {list}: opdater editoren",
  "erp.err.code_gone": "Dette link er allerede brugt eller er udløbet. Åbn det igen fra ERP",
  "erp.err.unauthorized": "ERP accepterer ikke længere denne forbindelse. Åbn projektet igen fra ERP",
@@ -58,5 +59,6 @@
  "erp_pick.all": "Valgt fra ERP: {n}",
  "erp_pick.some": "Valgt fra ERP: {n} af {m}. Ikke i denne model: {k}",
  "erp_pick.none": "Ingen af de {m} elementer fra ERP er i denne model",
- "erp_pick.unkeyed": "Markeringen indeholder ingen modelelementer, så ERP viser ingen overslagslinjer for den"
+ "erp_pick.unkeyed": "Markeringen indeholder ingen modelelementer, så ERP viser ingen overslagslinjer for den",
+ "erp.step.reply": "Sendt, venter på ERP-bekræftelse (Annuller gælder ikke længere)"
 }

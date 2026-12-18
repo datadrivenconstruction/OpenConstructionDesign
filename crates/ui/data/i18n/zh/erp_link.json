@@ -24,6 +24,7 @@
  "erp.step.tip": "正在读取最新修订",
  "erp.step.build": "正在生成修订包",
  "erp.step.upload": "正在发送修订",
+ "erp.step.download": "正在下载修订版",
  "erp.err.unsupported": "ERP 使用的链接版本为 {list}：请更新编辑器",
  "erp.err.code_gone": "此链接已被使用或已过期，请从 ERP 重新打开",
  "erp.err.unauthorized": "ERP 不再接受此连接，请从 ERP 重新打开项目",
@@ -58,5 +59,6 @@
  "erp_pick.all": "已从 ERP 选中：{n}",
  "erp_pick.some": "已从 ERP 选中：{n}/{m}。不在此模型中：{k}",
  "erp_pick.none": "ERP 的 {m} 个元素都不在此模型中",
- "erp_pick.unkeyed": "所选内容不含模型元素，因此 ERP 不显示概算行"
+ "erp_pick.unkeyed": "所选内容不含模型元素，因此 ERP 不显示概算行",
+ "erp.step.reply": "已发送，等待 ERP 确认（无法再取消）"
 }

@@ -24,6 +24,7 @@
  "erp.step.tip": "Leser siste revisjon",
  "erp.step.build": "Bygger revisjonspakken",
  "erp.step.upload": "Sender revisjonen",
+ "erp.step.download": "Laster ned revisjonen",
  "erp.err.unsupported": "ERP bruker lenkeversjon {list}: oppdater editoren",
  "erp.err.code_gone": "Denne lenken er allerede brukt eller har utløpt. Åpne den på nytt fra ERP",
  "erp.err.unauthorized": "ERP godtar ikke lenger denne tilkoblingen. Åpne prosjektet på nytt fra ERP",
@@ -58,5 +59,6 @@
  "erp_pick.all": "Valgt fra ERP: {n}",
  "erp_pick.some": "Valgt fra ERP: {n} av {m}. Ikke i denne modellen: {k}",
  "erp_pick.none": "Ingen av de {m} elementene fra ERP er i denne modellen",
- "erp_pick.unkeyed": "Utvalget har ingen modellelementer, så ERP viser ingen kalkylelinjer for det"
+ "erp_pick.unkeyed": "Utvalget har ingen modellelementer, så ERP viser ingen kalkylelinjer for det",
+ "erp.step.reply": "Sendt, venter på bekreftelse fra ERP (Avbryt gjelder ikke lenger)"
 }
