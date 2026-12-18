@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Filas no mostradas: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": filas no mostradas: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": texto cortado en filas: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": modelo demasiado grande para una vista; objetos omitidos o que no ocultan lo que hay detrás: {n}",
  "sheets.paper.warn_revisions": "Revisiones anteriores no mostradas: {n}",
  "sheets.print.hint": "Campos: {number}, {name}",
  "sheets.print.progress": "{n} de {of}: {sheet}",

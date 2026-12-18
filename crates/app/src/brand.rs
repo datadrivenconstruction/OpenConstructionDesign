@@ -96,7 +96,7 @@ pub fn family_block(ui: &mut egui::Ui, th: &Theme, c: &Catalog) {
                 ui.spacing_mut().item_spacing.y = space::XXS;
                 match url {
                     Some(u) => {
-                        let r = ui.link(RichText::new(name).font(th.font(Role::BodyStrong)));
+                        let r = crate::ui_kit::link(ui, RichText::new(name).font(th.font(Role::BodyStrong)));
                         if r.on_hover_text(c.t("brand.family.open")).clicked()
                             && crate::update::open_url(u).is_err()
                         {

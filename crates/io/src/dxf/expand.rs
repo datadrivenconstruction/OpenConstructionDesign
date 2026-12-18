@@ -210,7 +210,7 @@ fn resolve(c: &Common, ctx: &Ctx) -> Common {
     r
 }
 
-fn extra_f(extra: &[Pair], code: i32, dflt: f64) -> f64 {
+pub(super) fn extra_f(extra: &[Pair], code: i32, dflt: f64) -> f64 {
     extra
         .iter()
         .find(|p| p.code == code)
@@ -220,7 +220,7 @@ fn extra_f(extra: &[Pair], code: i32, dflt: f64) -> f64 {
 }
 
 /// `Some(true)`: extrusion (0,0,-1) (x mirrored); `Some(false)`: normal; `None`: not horizontal.
-fn flip_of(c: &Common) -> Option<bool> {
+pub(super) fn flip_of(c: &Common) -> Option<bool> {
     let n = [
         extra_f(&c.extra, 210, 0.0),
         extra_f(&c.extra, 220, 0.0),
@@ -234,6 +234,65 @@ fn flip_of(c: &Common) -> Option<bool> {
         return None;
     }
     Some(n[2] < 0.0)
+}
+
+/// World-coordinate copy of an entity drawn with extrusion (0,0,-1), which CAD leaves behind
+/// after a mirror: x changes sign. `None` when the coordinates already are world ones.
+pub(crate) fn unflip(e: &Entity) -> Option<Entity> {
+    let c = match e {
+        Entity::Circle(x) => &x.common,
+        Entity::Arc(x) => &x.common,
+        Entity::LwPolyline(x) => &x.common,
+        Entity::Insert(x) => &x.common,
+        Entity::Text(x) => &x.common,
+        _ => return None,
+    };
+    if flip_of(c) != Some(true) {
+        return None;
+    }
+    let mut e = e.clone();
+    let c = match &mut e {
+        Entity::Circle(x) => {
+            x.center[0] = -x.center[0];
+            &mut x.common
+        }
+        Entity::Arc(x) => {
+            x.center[0] = -x.center[0];
+            (x.start_angle, x.end_angle) = (180.0 - x.end_angle, 180.0 - x.start_angle);
+            &mut x.common
+        }
+        Entity::LwPolyline(x) => {
+            for v in &mut x.vertices {
+                (v.x, v.bulge) = (-v.x, -v.bulge);
+            }
+            &mut x.common
+        }
+        Entity::Insert(x) => {
+            x.pos[0] = -x.pos[0];
+            x.scale[0] = -x.scale[0];
+            x.rotation = -x.rotation;
+            // column spacing of an array runs along the mirrored x axis
+            for p in x.common.extra.iter_mut().filter(|p| p.code == 44) {
+                if let Ok(v) = p.value.trim().parse::<f64>() {
+                    p.value = (-v).to_string();
+                }
+            }
+            &mut x.common
+        }
+        Entity::Text(x) => {
+            x.pos[0] = -x.pos[0];
+            x.rotation = 180.0 - x.rotation;
+            for p in x.common.extra.iter_mut().filter(|p| p.code == 11) {
+                if let Ok(v) = p.value.trim().parse::<f64>() {
+                    p.value = (-v).to_string();
+                }
+            }
+            &mut x.common
+        }
+        _ => return None,
+    };
+    c.extra.retain(|p| !(210..=230).contains(&p.code));
+    Some(e)
 }
 
 /// Matrix for entity coordinates: its OCS mirror, then the block placement.
@@ -945,9 +1004,8 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
             st.push(Entity::Text(o));
         }
         Entity::MText(t) => {
-            let Some(mm) = with_ocs(m, &t.common) else {
-                return;
-            };
+            // multiline text keeps its place and direction in world coordinates
+            let mm = m;
             let p = mm.p(t.pos[0], t.pos[1]);
             let mut o = t.clone();
             o.common = resolve(&t.common, ctx);

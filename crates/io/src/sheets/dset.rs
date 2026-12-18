@@ -6,12 +6,12 @@
 //! parts are packed on sheets without overlaps and clear of the title block. Same model and
 //! options, same plan; the stable sheet keys let a second run update the same sheets.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
 use ddc_model::{
     DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, GridAxis, LineClass, Model, PlanView,
-    SectionSpec, SheetDef, ViewKey, ViewKind, ViewPrim, ViewRef, ViewportDef, COMPASS, DEFAULT_CUT,
+    SectionSpec, SheetDef, TagHost, ViewKey, ViewKind, ViewPrim, ViewRef, ViewportDef, COMPASS, DEFAULT_CUT,
     DSET_LEVELS, DSET_SET, MarkPrefix,
 };
 
@@ -44,6 +44,8 @@ const TABLE_GAP: f64 = 8.0;
 const TEXT_H: f64 = 2.5;
 /// Section lines run this far past the building, m.
 const SECTION_OVER: f64 = 1.5;
+/// How far a section moves from the middle of its bay to leave the walls running along it, m.
+const BAY_REACH: f64 = 1.5;
 /// Elevation lines stand this far off the building, m.
 const ELEVATION_OFF: f64 = 2.0;
 
@@ -687,6 +689,65 @@ fn view_bounds(m: &Model) -> Result<Option<([f64; 4], [f64; 4])>, SheetError> {
     Ok((!plans.is_empty()).then_some((bb, body)))
 }
 
+/// Walls of every level as bands across a line of direction `d`: for each wall running with it,
+/// the span its thickness takes along the normal of `d` and its length.
+fn wall_bands(m: &Model, d: (f64, f64)) -> Result<Vec<(f64, f64, f64)>, SheetError> {
+    let e = |e: rusqlite::Error| SheetError(e.to_string());
+    let mut st = m
+        .sql()
+        .prepare(
+            "SELECT w.ax, w.ay, w.bx, w.by, w.offset0, (SELECT SUM(thickness) FROM wall_type_layer l WHERE l.wtype = w.wtype) \
+             FROM wall w WHERE w.bulge IS NULL OR w.bulge = 0 ORDER BY w.id",
+        )
+        .map_err(e)?;
+    let rows = st
+        .query_map([], |r| {
+            let t: f64 = r.get::<_, Option<f64>>(5)?.unwrap_or(0.0);
+            Ok(([r.get::<_, f64>(0)?, r.get(1)?, r.get(2)?, r.get(3)?], r.get::<_, Option<f64>>(4)?.unwrap_or(-t / 2.0), t))
+        })
+        .map_err(e)?;
+    let n = (-d.1, d.0);
+    let mut out = vec![];
+    for r in rows {
+        let ([ax, ay, bx, by], off, t) = r.map_err(e)?;
+        let len = (bx - ax).hypot(by - ay);
+        let u = unit((bx - ax, by - ay));
+        if len < 1e-6 || dot(u, n).abs() > 0.02 {
+            continue;
+        }
+        // the layers stand to the left of the wall's own direction
+        let left = (-u.1, u.0);
+        let s: Vec<f64> = [off, off + t].iter().map(|o| dot((ax + left.0 * o, ay + left.1 * o), n)).collect();
+        out.push((s[0].min(s[1]), s[0].max(s[1]), len));
+    }
+    Ok(out)
+}
+
+/// `at` moved across a section line of direction `d`, by `reach` at most, off the walls that run
+/// along it: a wall cut lengthwise hides the rooms the section is drawn for.
+fn off_walls(at: (f64, f64), d: (f64, f64), reach: f64, bands: &[(f64, f64, f64)]) -> (f64, f64) {
+    /// Clear space to a wall face, and the step of the search, m.
+    const CLEAR: f64 = 0.1;
+    const STEP: f64 = 0.05;
+    let n = (-d.1, d.0);
+    let s0 = dot(at, n);
+    let inside = |s: f64| -> f64 { bands.iter().filter(|b| s > b.0 - CLEAR && s < b.1 + CLEAR).map(|b| b.2).sum() };
+    let mut best = (inside(s0), 0.0);
+    let steps = (reach / STEP).floor().max(0.0) as i64;
+    for k in 1..=steps {
+        if best.0 < 1e-9 {
+            break;
+        }
+        for t in [k as f64 * STEP, -(k as f64) * STEP] {
+            let l = inside(s0 + t);
+            if l < best.0 - 1e-9 {
+                best = (l, t);
+            }
+        }
+    }
+    (at.0 + n.0 * best.1, at.1 + n.1 * best.1)
+}
+
 /// Section 1-1 along the first flight of the lowest stair, 2-2 across it through the middle of
 /// the widest bay; with no stair, 1-1 across the short side and 2-2 along the long one.
 fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSpec>, SheetError> {
@@ -694,16 +755,19 @@ fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSp
     for (lv, ..) in m.level_list().map_err(me)? {
         if let Some(id) = m.stairs(lv).map_err(me)?.first() {
             let s = m.stair(*id).map_err(me)?;
-            stair = Some((s.origin, snap((s.angle.cos(), s.angle.sin()))));
+            stair = Some((s.origin, snap((s.angle.cos(), s.angle.sin())), s.width));
             break;
         }
     }
     let mid_x = bay_middle(grids, true, bb[0], bb[2]);
     let mid_y = bay_middle(grids, false, bb[1], bb[3]);
-    let along_y = |name: &str| section_through(name, (mid_x, mid_y), (0.0, 1.0), bb);
-    let along_x = |name: &str| section_through(name, (mid_x, mid_y), (1.0, 0.0), bb);
+    let (ways_y, ways_x) = (wall_bands(m, (0.0, 1.0))?, wall_bands(m, (1.0, 0.0))?);
+    let along_y = |name: &str| section_through(name, off_walls((mid_x, mid_y), (0.0, 1.0), BAY_REACH, &ways_y), (0.0, 1.0), bb);
+    let along_x = |name: &str| section_through(name, off_walls((mid_x, mid_y), (1.0, 0.0), BAY_REACH, &ways_x), (1.0, 0.0), bb);
     Ok(match stair {
-        Some((at, d)) => {
+        Some((at, d, width)) => {
+            // within the flight, so the section still cuts its steps
+            let at = off_walls(at, d, (width / 2.0 - 0.15).max(0.0), &wall_bands(m, d)?);
             let first = section_through("1-1", at, d, bb);
             let second = if d.0.abs() >= d.1.abs() {
                 along_y("2-2")
@@ -911,7 +975,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let ends: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
     let plan_items = if opt.plans {
-        plan_items(m, &plans, &ends, text, super::North::of(m, &opt.standard, ctx)?, &site)?
+        plan_items(m, &plans, &ends, text, super::North::of(m, &opt.standard, ctx, true)?, &site)?
     } else {
         vec![]
     };
@@ -974,7 +1038,8 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let mut tags = vec![];
     for ((i, _), &sc) in plan_items.iter().zip(&plan_scales) {
         let std = &opt.standard;
-        tags.extend(settle_tags(&i.draw, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
+        let rooms = room_rings(m, &i.draw)?;
+        tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
     }
     Ok(Planned {
         plan: DsetPlan {
@@ -988,6 +1053,21 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         paper: fit.paper,
         warnings,
     })
+}
+
+/// Outlines of the closed rooms tagged on plan `d`, by room id.
+fn room_rings(m: &Model, d: &PlanView) -> Result<HashMap<i64, Vec<Vec<(f64, f64)>>>, SheetError> {
+    let mut out = HashMap::new();
+    for p in &d.prims {
+        if let ViewPrim::Tag { tag } = p {
+            if let TagHost::Room(id) = tag.spec.host {
+                if let Some(q) = m.room_quantities(id).map_err(me)? {
+                    out.insert(id, q.rings);
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The pen set the sheets will draw with, for the layout to measure with: a set given with the
@@ -1093,9 +1173,9 @@ fn element_points(p: &ViewPrim, f: &mut dyn FnMut((f64, f64))) {
 }
 
 /// An element of the building at a plan's own level: not of the site, nor seen beyond the
-/// plan's depth on a level below.
+/// plan's depth on a level below. A level of nothing but a slab or a roof needs no plan.
 fn shows_building(p: &ViewPrim, site: &Site) -> bool {
-    draws_element(p) && !is_site(p, site) && !matches!(p, ViewPrim::Edge { class: LineClass::Beyond, .. })
+    draws_element(p) && !is_site(p, site) && !matches!(p, ViewPrim::Edge { class: LineClass::Beyond, .. } | ViewPrim::Edge { table: "slab" | "roof", .. })
 }
 
 /// A primitive of a model element, not an axis, level line, dimension or note.
@@ -1772,5 +1852,18 @@ mod bounds_tests {
         let mut m = building(2).unwrap().0;
         assert_eq!(add_default_views(&mut m).unwrap(), 6);
         assert_eq!(add_default_views(&mut m).unwrap(), 0, "a model with views is left alone");
+    }
+
+    #[test]
+    fn a_section_steps_off_the_walls_running_along_it() {
+        // a wall 5 m long along x between y = 1.9 and 2.1
+        let bands = [(1.9, 2.1, 5.0)];
+        let at = off_walls((3.0, 2.0), (1.0, 0.0), 1.5, &bands);
+        assert_eq!(at.0, 3.0);
+        let gone = (at.1 - 2.0).abs();
+        assert!((0.2 - 1e-9..0.3).contains(&gone), "{at:?}");
+        // clear already: it stays; no way out within reach: it stays too
+        assert_eq!(off_walls((3.0, 4.0), (1.0, 0.0), 1.5, &bands), (3.0, 4.0));
+        assert_eq!(off_walls((3.0, 2.0), (1.0, 0.0), 0.1, &bands), (3.0, 2.0));
     }
 }

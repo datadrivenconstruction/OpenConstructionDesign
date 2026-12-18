@@ -215,9 +215,24 @@ fn is_shaped(s: &str) -> bool {
     s.chars().any(|c| matches!(c as u32, 0xFB50..=0xFDFF | 0xFE70..=0xFEFF))
 }
 
+/// `s` as a left-to-right isolate inside right-to-left text when `rtl` and it has no
+/// right-to-left letters itself (an English error in an Arabic sentence); else `s` unchanged.
+/// `display_for` drops the marks again at draw time.
+pub fn isolate_ltr_if(s: &str, rtl: bool) -> String {
+    if rtl && !s.is_empty() && !has_rtl(s) {
+        format!("{LRI}{s}{PDI}")
+    } else {
+        s.to_owned()
+    }
+}
+
 /// Shapes and reorders `s` for drawing. Text without right-to-left letters is returned as is.
 pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
     if !has_rtl(s) {
+        // a wrapped line may hold one half of an isolate: its mark must not reach the screen
+        if s.contains([LRI, PDI]) {
+            return Cow::Owned(s.chars().filter(|c| !matches!(*c, LRI | PDI)).collect());
+        }
         return Cow::Borrowed(s);
     }
     // already shaped (a caller applied `display` earlier): reversing twice would undo it
@@ -268,6 +283,20 @@ mod tests {
         // no ligature: ب initial, ا final; ك medial between joiners
         assert_eq!(shape_arabic("باب"), s(&[0xFE91, 0xFE8E, 0xFE8F]));
         assert_eq!(shape_arabic("مكتب"), s(&[0xFEE3, 0xFEDC, 0xFE98, 0xFE90]));
+    }
+
+    #[test]
+    fn a_foreign_reason_is_an_isolate_that_keeps_its_own_order() {
+        let reason = "http status 400: API usage limit 5.00";
+        assert_eq!(isolate_ltr_if(reason, false), reason);
+        assert_eq!(isolate_ltr_if("", true), "");
+        assert_eq!(isolate_ltr_if("خطأ", true), "خطأ");
+        let line = format!("توقف الدور: {}", isolate_ltr_if(reason, true));
+        let shown = display_for(&line, true);
+        assert!(shown.contains(reason), "the reason reads left to right, whole: {shown}");
+        assert!(!shown.contains(LRI) && !shown.contains(PDI), "no mark reaches the screen");
+        // a wrapped line holding only one half of the isolate drops the mark too
+        assert_eq!(display_for(&format!("limit 5.00{PDI}"), true), "limit 5.00");
     }
 
     #[test]

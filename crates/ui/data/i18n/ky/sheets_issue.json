@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Көрсөтүлгөн эмес саптар: {n}",
  "sheets.paper.warn_hidden": "«{title}»: көрсөтүлгөн эмес саптар: {n}",
  "sheets.paper.warn_clipped": "«{title}»: саптагы текст кесилди: {n}",
+ "sheets.paper.warn_heavy": "«{title}»: модель бир көрүнүш үчүн өтө чоң; тартылбаган же артындагыны жашырбаган объекттер: {n}",
  "sheets.paper.warn_revisions": "Эски ревизиялар көрсөтүлгөн жок: {n}",
  "sheets.print.hint": "Талаалар: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",

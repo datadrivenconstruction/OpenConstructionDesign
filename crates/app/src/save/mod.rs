@@ -385,7 +385,7 @@ pub(crate) fn temp_copy() -> PathBuf {
     let ns = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    std::env::temp_dir().join(format!("ddc-save-{}-{ns}.ddc", std::process::id()))
+    ddc_model::temp_dir().join(format!("ddc-save-{}-{ns}.ddc", ddc_model::process_id()))
 }
 
 /// Starts the job. A target that is the source without the explicit flag goes to the confirmation
@@ -1028,7 +1028,7 @@ pub fn ddc_beside(source: &Path) -> Option<PathBuf> {
 }
 
 fn folder_writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".ddc-write-{}", std::process::id()));
+    let probe = dir.join(format!(".ddc-write-{}", ddc_model::process_id()));
     let ok = std::fs::write(&probe, b"").is_ok();
     let _ = std::fs::remove_file(&probe);
     ok

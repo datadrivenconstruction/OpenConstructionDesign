@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "přeskočeno cyklických vložení bloků: {n}",
  "job.dxf.renamed": "přejmenováno bloků: {n} (stejný název, jiný obsah)",
  "job.dxf.reused": "znovu použito bloků: {n}",
+ "job.dxf.paper": "{n} objektů z papírových rozvržení neimportováno",
+ "job.dxf.array_limit": "{n} kopií polí bloků neimportováno: příliš mnoho v jednom výkresu",
  "job.dxf.dropped": "neimportováno: {list}",
  "job.dxf.kind.spline": "splajny",
  "job.dxf.kind.ellipse": "elipsy",

@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Righe non mostrate: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": righe non mostrate: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": testo tagliato nelle righe: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": modello troppo grande per una vista; oggetti omessi o che non nascondono ciò che sta dietro: {n}",
  "sheets.paper.warn_revisions": "Revisioni precedenti non mostrate: {n}",
  "sheets.print.hint": "Campi: {number}, {name}",
  "sheets.print.progress": "{n} di {of}: {sheet}",

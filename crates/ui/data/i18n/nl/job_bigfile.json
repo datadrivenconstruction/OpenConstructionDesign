@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "{n} cyclische blokinvoegingen overgeslagen",
  "job.dxf.renamed": "{n} blokken hernoemd (zelfde naam, andere inhoud)",
  "job.dxf.reused": "{n} blokken hergebruikt",
+ "job.dxf.paper": "{n} objecten op papierlay-outs niet geïmporteerd",
+ "job.dxf.array_limit": "{n} kopieën van blokreeksen niet geïmporteerd: te veel in één tekening",
  "job.dxf.dropped": "niet geïmporteerd: {list}",
  "job.dxf.kind.spline": "spline's",
  "job.dxf.kind.ellipse": "ellipsen",

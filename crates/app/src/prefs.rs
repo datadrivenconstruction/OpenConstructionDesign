@@ -432,9 +432,11 @@ impl Prefs {
         p
     }
 
-    /// Autosave snapshots folder.
+    /// Autosave snapshots folder; none in the browser, whatever the setting says.
     pub fn autosave_folder(&self) -> Option<PathBuf> {
-        if self.autosave_dir.trim().is_empty() {
+        if crate::web_files::in_browser() {
+            None
+        } else if self.autosave_dir.trim().is_empty() {
             crate::gfx::data_dir().map(|d| d.join("autosave"))
         } else {
             Some(PathBuf::from(self.autosave_dir.trim()))

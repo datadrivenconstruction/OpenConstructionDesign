@@ -717,7 +717,7 @@ impl EditorApp {
         let mut isolate = false;
         crate::foot::note_rect(ui.ctx(), ui.max_rect());
         // what does not fit scrolls sideways instead of being cut or growing the bar
-        egui::ScrollArea::horizontal()
+        let bar_out = egui::ScrollArea::horizontal()
             .id_salt("ddc.optbar")
             .auto_shrink([true, true])
             // a thin floating bar on overflow: a narrow window reaches every control by mouse
@@ -774,6 +774,7 @@ impl EditorApp {
                     opt_ctx::follow_focus(ui);
                 });
             });
+        crate::ui_kit::mark_hscroll_viewport(ui.ctx(), bar_out.inner_rect);
         if isolate {
             fire.push("mod.isolate".into());
         }

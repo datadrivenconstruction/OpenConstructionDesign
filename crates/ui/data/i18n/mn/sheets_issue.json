@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Харуулаагүй мөр: {n}",
  "sheets.paper.warn_hidden": "“{title}”: харуулаагүй мөр: {n}",
  "sheets.paper.warn_clipped": "“{title}”: мөрөнд текст тасарсан: {n}",
+ "sheets.paper.warn_heavy": "“{title}”: загвар нэг харагдацад хэт том; зурагдаагүй эсвэл ард байгааг халхлахгүй объект: {n}",
  "sheets.paper.warn_revisions": "Хуучин засварууд харуулаагүй: {n}",
  "sheets.print.hint": "Талбарууд: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
