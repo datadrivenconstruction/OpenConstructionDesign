@@ -2370,7 +2370,7 @@ fn finish(site: &Site, out: &mut Planned) {
 
 /// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
 /// cuts what slab there is beside it, and one beside a hole stops at it. None where hardly anything is left.
-fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
+pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
     const EDGE: f64 = 0.02;
     let fits = |lo: V2, hi: V2| {
         let (a, b) = (lo - v2(EDGE, EDGE), hi + v2(EDGE, EDGE));

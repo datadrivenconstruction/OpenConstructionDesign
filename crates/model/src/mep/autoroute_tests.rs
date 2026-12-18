@@ -3,6 +3,7 @@
 use std::f64::consts::PI;
 use std::time::Instant;
 
+use super::autoroute::within;
 use super::*;
 use crate::{CompSpec, LayerSpec, OpeningSpec, SlabSpec, WallSpec};
 
