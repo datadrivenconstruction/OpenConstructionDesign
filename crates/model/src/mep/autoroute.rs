@@ -798,6 +798,15 @@ impl Model {
             *site = tried;
             return clear;
         }
+        // a layout names the end it cannot reach instead of passing through equipment, and tries
+        // it once more alone: the whole network is not planned a second time for it
+        if req.part.is_some() && clear.is_ok() {
+            *site = tried;
+            return clear;
+        }
+        if ddc_geom::cancel::requested() {
+            return Err(Error::Cancelled);
+        }
         let through = self.plan_clear(site, req, &[], &bodies);
         match (clear, through) {
             (Ok(c), Ok(t)) if c.1.failed.len() > t.1.failed.len() => Ok(t),
@@ -1473,6 +1482,7 @@ impl Model {
             rules.ends = end_runs.clone();
             rules.axes = site.axes.clone();
             rules.max_states = table.max_states;
+            rules.stoppable = true;
             let v = table.variants.get(req.variant).unwrap_or(&table.variants[0]);
             rules.bend_cost = v.bend_cost;
             rules.axis_gain = v.axis_gain.unwrap_or(rules.axis_gain);
@@ -1506,7 +1516,10 @@ impl Model {
                 }
             }
             tree = route3d::route_tree(&ix, &rules, &source, &targets, &mut others.clone());
-            if !tree.failed.is_empty() {
+            if ddc_geom::cancel::requested() {
+                return Err(Error::Cancelled);
+            }
+            if !tree.failed.is_empty() && part.is_none() {
                 // the rules of house and head height must not cost a target its route
                 let free = Rules { shun: 1.0, ..rules.clone() };
                 let t = route3d::route_tree(&ix, &free, &source, &targets, &mut others);

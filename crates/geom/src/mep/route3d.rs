@@ -9,7 +9,9 @@
 //! supplies obstacles and terminals and turns the branches into runs.
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap};
+use std::cell::RefCell;
+use std::collections::BinaryHeap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::math::{v2, v3, V2, V3};
 use crate::predicates::point_in_ring;
@@ -76,6 +78,54 @@ impl Obstacle {
     }
 }
 
+/// Multiplicative hash for the small integer keys of the search, which no outsider picks.
+#[derive(Clone, Copy, Default)]
+struct Mix(u64);
+impl Hasher for Mix {
+    fn finish(&self) -> u64 {
+        self.0.rotate_left(26)
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.write_u64(*b as u64);
+        }
+    }
+    fn write_u64(&mut self, v: u64) {
+        self.0 = (self.0.rotate_left(5) ^ v).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+    fn write_i64(&mut self, v: i64) {
+        self.write_u64(v as u64);
+    }
+    fn write_u32(&mut self, v: u32) {
+        self.write_u64(v as u64);
+    }
+    fn write_u8(&mut self, v: u8) {
+        self.write_u64(v as u64);
+    }
+    fn write_usize(&mut self, v: usize) {
+        self.write_u64(v as u64);
+    }
+}
+type HashMap<K, V> = std::collections::HashMap<K, V, BuildHasherDefault<Mix>>;
+
+type Tick = Box<dyn Fn()>;
+thread_local! {
+    static TICK: RefCell<Option<Tick>> = const { RefCell::new(None) };
+}
+
+/// Runs `body`; `tick` hears every target a tree of this thread is done with, reached or not.
+pub fn with_ticks<R>(tick: Tick, body: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Tick>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let old = self.0.take();
+            TICK.with(|c| *c.borrow_mut() = old);
+        }
+    }
+    let _restore = Restore(TICK.with(|c| c.replace(Some(tick))));
+    body()
+}
+
 /// Obstacles with a spatial hash in plan.
 #[derive(Clone, Debug, Default)]
 pub struct Index {
@@ -87,7 +137,7 @@ impl Index {
     pub fn new(obstacles: Vec<Obstacle>) -> Self {
         let mut ix = Index {
             obstacles: vec![],
-            cells: HashMap::new(),
+            cells: HashMap::default(),
         };
         for o in obstacles {
             ix.push(o);
@@ -260,6 +310,9 @@ pub struct Rules {
     pub layers: Vec<f64>,
     /// Plan bounds of the lattice.
     pub bounds: (V2, V2),
+    /// A cancelled job stops the search: the targets left count as failed, and the caller checks
+    /// `cancel::requested` right after.
+    pub stoppable: bool,
     /// Expanded states per path before giving up.
     pub max_states: usize,
     /// Per target (by index): the run of its own size on the straight leaving its port, where
@@ -316,6 +369,7 @@ impl Rules {
             level_tees: false,
             layers,
             bounds,
+            stoppable: false,
             max_states: 400_000,
             ends: vec![],
         }
@@ -510,20 +564,28 @@ impl RoutedIndex {
     /// The segment a..b keeps `c` plus each stored clearance; segments through `touch` are
     /// ignored (a join arrives on them).
     pub fn clear(&self, a: V3, b: V3, c: f64, touch: Option<V3>) -> bool {
+        self.clear_but(a, b, c, touch, |_| false)
+    }
+
+    /// `clear` without the segments `skip` names.
+    fn clear_but(&self, a: V3, b: V3, c: f64, touch: Option<V3>, skip: impl Fn(u32) -> bool) -> bool {
         let lo = v2(a.x.min(b.x), a.y.min(b.y));
         let hi = v2(a.x.max(b.x), a.y.max(b.y));
-        let mut seen: Vec<u32> = vec![];
+        let apart = |a0: f64, a1: f64, b0: f64, b1: f64| (b0.min(b1) - a0.max(a1)).max(a0.min(a1) - b0.max(b1));
         for k in cells_of(lo, hi, c + self.pad) {
             for &id in self.cells.get(&k).into_iter().flatten() {
-                if seen.contains(&id) {
+                let r = &self.segs[id as usize];
+                let reach = c + r.clearance - EPS;
+                let far = apart(a.z, b.z, r.a.z, r.b.z) >= reach
+                    || apart(a.x, b.x, r.a.x, r.b.x) >= reach
+                    || apart(a.y, b.y, r.a.y, r.b.y) >= reach;
+                if far || skip(id) {
                     continue;
                 }
-                seen.push(id);
-                let r = &self.segs[id as usize];
                 if touch.is_some_and(|m| seg_seg_dist(m, m, r.a, r.b) < 1e-6) {
                     continue;
                 }
-                if seg_seg_dist(a, b, r.a, r.b) < c + r.clearance - EPS {
+                if seg_seg_dist(a, b, r.a, r.b) < reach {
                     return false;
                 }
             }
@@ -539,15 +601,21 @@ struct Search<'a> {
     ix: &'a Index,
     rules: &'a Rules,
     lat: Lattice,
-    /// By (node, axis, clearance bits).
-    edges: HashMap<(u32, u8, u64), Option<EdgeInfo>>,
-    inside: HashMap<u32, Vec<i64>>,
-    plan: HashMap<(usize, usize), (bool, f64, bool)>,
+    /// Lasting numbers of the lattice lines per axis: node numbers change with every line added,
+    /// these do not, so what is known of the others stays known.
+    ids: [Vec<u32>; 3],
+    next: u32,
+    /// By (place and axis of the edge, clearance bits).
+    edges: HashMap<(u64, u64), Option<EdgeInfo>>,
+    inside: HashMap<u64, Vec<i64>>,
+    plan: HashMap<(u32, u32), (bool, f64, bool)>,
     near: Vec<u32>,
     others: RoutedIndex,
-    /// Port straights of the targets not routed yet (target, port, escape, clearance): an
-    /// earlier branch keeps clear of them; a target's own leaves the list as it is routed.
-    pending: Vec<(usize, V3, V3, f64)>,
+    /// Port straights of the targets not routed yet: an earlier branch keeps clear of them.
+    pending: RoutedIndex,
+    /// The target of each of them, and whether its own turn has come.
+    pending_of: Vec<usize>,
+    routed: Vec<bool>,
 }
 
 #[derive(PartialEq)]
@@ -621,25 +689,32 @@ impl<'a> Search<'a> {
         let kx: Vec<f64> = extra.iter().map(|p| p.x).collect();
         let ky: Vec<f64> = extra.iter().map(|p| p.y).collect();
         let kz: Vec<f64> = extra.iter().map(|p| p.z).chain(rules.layers.clone()).collect();
+        let lat = Lattice {
+            xs: thin(xs, &kx),
+            ys: thin(ys, &ky),
+            zs: uniq(zs.into_iter().chain(kz).collect()),
+        };
+        let ids = [0, 1, 2].map(|k| (0..lat.line(k).len() as u32).collect::<Vec<u32>>());
         Search {
             ix,
             rules,
-            lat: Lattice {
-                xs: thin(xs, &kx),
-                ys: thin(ys, &ky),
-                zs: uniq(zs.into_iter().chain(kz).collect()),
-            },
-            edges: HashMap::new(),
-            inside: HashMap::new(),
-            plan: HashMap::new(),
+            next: ids.iter().map(|v| v.len() as u32).max().unwrap_or(0),
+            ids,
+            lat,
+            edges: HashMap::default(),
+            inside: HashMap::default(),
+            plan: HashMap::default(),
             near: vec![],
             others,
-            pending: vec![],
+            pending: RoutedIndex::default(),
+            pending_of: vec![],
+            routed: vec![],
             stale: 0,
         }
     }
 
-    /// Adds a line along axis `k` at `c`; node numbers change, so the caches by node go.
+    /// Adds a line along axis `k` at `c`; it splits the edges from the line before it, so that
+    /// line gets a new number and what was known from it is asked again.
     fn add_line(&mut self, k: usize, c: f64) {
         let v = match k {
             0 => &mut self.lat.xs,
@@ -651,16 +726,25 @@ impl<'a> Search<'a> {
         }
         let i = v.partition_point(|a| *a < c);
         v.insert(i, c);
-        self.edges.clear();
-        self.inside.clear();
-        self.plan.clear();
+        let ids = &mut self.ids[k];
+        if i > 0 {
+            ids[i - 1] = self.next;
+        }
+        ids.insert(i, self.next + 1);
+        self.next += 2;
+    }
+
+    /// Lasting key of a node; 20 bits a line, the top two stay free for an axis.
+    fn place(&self, n: u32) -> u64 {
+        let (i, j, k) = self.lat.ijk(n);
+        self.ids[0][i] as u64 | (self.ids[1][j] as u64) << 20 | (self.ids[2][k] as u64) << 40
     }
 
     /// (outdoors, lowest z of a level run, off the preferred regions) at a node.
     fn plan_at(&mut self, n: u32) -> (bool, f64, bool) {
         let (i, j, _) = self.lat.ijk(n);
         let (lat, r) = (&self.lat, self.rules);
-        *self.plan.entry((i, j)).or_insert_with(|| {
+        *self.plan.entry((self.ids[0][i], self.ids[1][j])).or_insert_with(|| {
             let p = v2(lat.xs[i], lat.ys[j]);
             let stray = !r.prefer.is_empty() && r.prefer.iter().all(|g| point_in_ring(p, g) < 0);
             (r.outdoors(p), r.head_at(p), stray)
@@ -687,7 +771,8 @@ impl<'a> Search<'a> {
     }
 
     fn inside_walls(&mut self, n: u32) -> Vec<i64> {
-        if let Some(v) = self.inside.get(&n) {
+        let at = self.place(n);
+        if let Some(v) = self.inside.get(&at) {
             return v.clone();
         }
         let p = self.lat.at(n);
@@ -698,12 +783,12 @@ impl<'a> Search<'a> {
             .filter(|o| o.pass == Pass::Wall)
             .map(|o| o.tag)
             .collect();
-        self.inside.insert(n, v.clone());
+        self.inside.insert(at, v.clone());
         v
     }
 
     fn edge(&mut self, n: u32, d: u8, c: f64) -> Option<EdgeInfo> {
-        let k = (n.min(self.lat.step(n, d)?), d / 2, c.to_bits());
+        let k = (self.place(n.min(self.lat.step(n, d)?)) | ((d / 2) as u64) << 62, c.to_bits());
         if let Some(e) = self.edges.get(&k) {
             return e.clone();
         }
@@ -748,10 +833,7 @@ impl<'a> Search<'a> {
     /// `touch`: a join point the edge may end on (it arrives perpendicular there).
     fn free_of_others(&self, a: V3, b: V3, touch: Option<V3>, c: f64) -> bool {
         self.others.clear(a, b, c, touch)
-            && self
-                .pending
-                .iter()
-                .all(|&(_, p, q, pc)| seg_seg_dist(a, b, p, q) >= c + pc - EPS)
+            && self.pending.clear_but(a, b, c, None, |id| self.routed[self.pending_of[id as usize]])
     }
 
     fn cost(&mut self, n: u32, d: u8, info: &EdgeInfo) -> f64 {
@@ -826,11 +908,11 @@ impl<'a> Search<'a> {
             let dz = (lo.z - p.z).max(p.z - hi.z).max(0.0);
             (dx + dy + dz) * r.axis_gain.min(1.0)
         };
-        let mut g: HashMap<u64, f64> = HashMap::new();
-        let mut parent: HashMap<u64, u64> = HashMap::new();
+        let mut g: HashMap<u64, f64> = HashMap::default();
+        let mut parent: HashMap<u64, u64> = HashMap::default();
         // exact length of the current straight on the cheapest path to each state: summing
         // floored quarters edge by edge would lose up to a quarter per lattice line crossed
-        let mut leg: HashMap<u64, f64> = HashMap::new();
+        let mut leg: HashMap<u64, f64> = HashMap::default();
         let mut open = BinaryHeap::new();
         let k0 = key(n0, start_dir.unwrap_or(NONE), qof(start_acc), true);
         g.insert(k0, 0.0);
@@ -857,9 +939,11 @@ impl<'a> Search<'a> {
                 return Some(pts);
             }
             expanded += 1;
-            if expanded > r.max_states {
+            if expanded > r.max_states || (r.stoppable && expanded % 4096 == 0 && crate::cancel::requested()) {
                 return None;
             }
+            // whether a turn may be made here, asked at the first turn
+            let mut may_turn: Option<bool> = None;
             for nd in 0..6u8 {
                 if d != NONE && nd == (d ^ 1) {
                     continue;
@@ -881,7 +965,7 @@ impl<'a> Search<'a> {
                 };
                 let (a, b) = (self.lat.at(n), self.lat.at(m));
                 // a node let inside a main's envelope by `join_ahead` may only go on into the join
-                if turn && !self.free_of_others(a, a, None, cl) {
+                if turn && !*may_turn.get_or_insert_with(|| self.free_of_others(a, a, None, cl)) {
                     continue;
                 }
                 let touch = self.join_ahead(goal, m, nd, cl);
@@ -924,7 +1008,7 @@ impl PointGrid {
     fn new(cell: f64) -> Self {
         PointGrid {
             cell: cell.max(1e-6),
-            cells: HashMap::new(),
+            cells: HashMap::default(),
         }
     }
     fn key(&self, p: V3) -> (i64, i64, i64) {
@@ -974,6 +1058,12 @@ impl Goal<'_> {
             None => false,
         }
     }
+}
+
+/// The values of a sorted line from `lo` to `hi`.
+fn within(line: &[f64], lo: f64, hi: f64) -> &[f64] {
+    let i = line.partition_point(|c| *c < lo);
+    &line[i..i + line[i..].partition_point(|c| *c <= hi)]
 }
 
 /// Coordinate `k` (0 x, 1 y, 2 z) of a point.
@@ -1082,21 +1172,13 @@ pub fn route_tree(
         }
     }
     let mut s = Search::new(ix, rules, &extra, std::mem::take(others));
-    s.pending = targets
-        .iter()
-        .enumerate()
-        .filter(|(_, t)| t.dir.is_some())
-        .map(|(i, t)| {
-            let c = end_of(i).map_or(rules.clearance, |e| e.clearance);
-            (i, t.at, escape(t, rules, end_of(i)).0, c)
-        })
-        .collect();
-    let mut tree = Tree::default();
-    // tree straight parts: (a, b, branch or None for the source)
-    let mut segs: Vec<(V3, V3, Option<usize>)> = vec![];
-    if let Source::Lines(l) = source {
-        segs.extend(l.iter().map(|&(a, b)| (a, b, None)));
+    s.routed = vec![false; targets.len()];
+    for (i, t) in targets.iter().enumerate().filter(|(_, t)| t.dir.is_some()) {
+        let clearance = end_of(i).map_or(rules.clearance, |e| e.clearance);
+        s.pending.push(Routed { a: t.at, b: escape(t, rules, end_of(i)).0, clearance });
+        s.pending_of.push(i);
     }
+    let mut tree = Tree::default();
     // a tee keeps a leg from either end of the straight it is on and from the next tee: the
     // branch's own straight (`tee_leg`) is off the main, so two tees need not hold two of it;
     // a grid of that cell answers "any close?" in O(1)
@@ -1120,6 +1202,13 @@ pub fn route_tree(
             .filter(|(q, _)| (p - *q).len() < 1e-9)
             .fold(edge, |m, &(_, l)| m.max(l))
     };
+    // tree straight parts: (a, b, branch or None for the source, what a tee keeps from a and b)
+    type Part = (V3, V3, Option<usize>, f64, f64);
+    let part = |a: V3, b: V3, owner: Option<usize>| -> Part { (a, b, owner, margin(a), margin(b)) };
+    let mut segs: Vec<Part> = vec![];
+    if let Source::Lines(l) = source {
+        segs.extend(l.iter().map(|&(a, b)| part(a, b, None)));
+    }
     let mut joined = PointGrid::new(gap);
     let mut left: Vec<usize> = (0..targets.len()).collect();
     // distance of each target to the tree, kept up to date as segments are added: the tree only
@@ -1135,6 +1224,13 @@ pub fn route_tree(
         })
         .collect();
     while !left.is_empty() {
+        if rules.stoppable && crate::cancel::requested() {
+            tree.failed.append(&mut left);
+            break;
+        }
+        if left.len() < targets.len() {
+            TICK.with(|c| c.borrow().iter().for_each(|f| f()));
+        }
         // nearest target to the tree first (to the source while the tree is empty)
         let far = rules.far_first && left.len() == targets.len();
         let (pos, &ti) = left
@@ -1146,13 +1242,13 @@ pub fn route_tree(
             })
             .expect("left is not empty");
         left.remove(pos);
-        s.pending.retain(|p| p.0 != ti);
+        s.routed[ti] = true;
         let t = targets[ti];
         let (e, edir, eacc) = escape(&t, rules, end_of(ti));
         // a straight long enough for a tee whose middle holds no lattice line gets one, at the
         // point of the middle nearest the target: the regular lines fall where the bounds put them
         let mut lines: Vec<(usize, f64)> = vec![];
-        for &(a, b, _) in &segs {
+        for &(a, b, _, m0, m1) in &segs {
             let Some(axis) = axis_of(b - a) else {
                 continue;
             };
@@ -1161,7 +1257,6 @@ pub fn route_tree(
             }
             let k = (axis / 2) as usize;
             let len = (b - a).len();
-            let (m0, m1) = (margin(a), margin(b));
             if len < m0 + m1 {
                 continue;
             }
@@ -1169,7 +1264,7 @@ pub fn route_tree(
             let (u0, u1) = (comp(a + dir * m0, k), comp(b - dir * m1, k));
             let (lo, hi) = (u0.min(u1), u0.max(u1));
             let open = |c: f64| !joined.any_within(with(a, k, c), gap - 1e-6);
-            let has = s.lat.line(k).iter().any(|&c| c >= lo - 1e-6 && c <= hi + 1e-6 && open(c));
+            let has = within(s.lat.line(k), lo - 1e-6, hi + 1e-6).iter().any(|&c| open(c));
             let c = comp(e, k).clamp(lo, hi);
             if !has && open(c) {
                 lines.push((k, c));
@@ -1178,11 +1273,11 @@ pub fn route_tree(
         for (k, c) in lines {
             s.add_line(k, c);
         }
-        let mut joins: Joins = HashMap::new();
-        let mut seg_of: HashMap<u32, (V3, V3)> = HashMap::new();
+        let mut joins: Joins = HashMap::default();
+        let mut seg_of: HashMap<u32, (V3, V3)> = HashMap::default();
         let mut lo = v3(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let mut hi = v3(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-        for &(a, b, _) in &segs {
+        for &(a, b, _, m0, m1) in &segs {
             let Some(axis) = axis_of(b - a) else {
                 continue;
             };
@@ -1190,13 +1285,13 @@ pub fn route_tree(
                 continue;
             }
             let len = (b - a).len();
-            let (m0, m1) = (margin(a), margin(b));
             let dir = (b - a).normalized();
             let mut nodes = vec![];
             let along = |p: V3| (p - a).dot(dir);
             // lattice nodes on the segment
-            let coords: Vec<f64> = s.lat.line((axis / 2) as usize).to_vec();
-            for c in coords {
+            let k = (axis / 2) as usize;
+            let (c0, c1) = (comp(a, k).min(comp(b, k)), comp(a, k).max(comp(b, k)));
+            for &c in within(s.lat.line(k), c0 - 1e-5, c1 + 1e-5) {
                 let p = match axis / 2 {
                     0 => v3(c, a.y, a.z),
                     1 => v3(a.x, c, a.z),
@@ -1220,7 +1315,7 @@ pub fn route_tree(
                 hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
             }
         }
-        let empty = HashMap::new();
+        let empty = HashMap::default();
         let goal = match (source, segs.is_empty()) {
             (Source::Terminal(st), true) => {
                 let (se, sdir, _) = escape(st, rules, None);
@@ -1272,7 +1367,7 @@ pub fn route_tree(
         joined.add(join);
         let bi = tree.branches.len();
         for w in full.windows(2) {
-            segs.push((w[0], w[1], Some(bi)));
+            segs.push(part(w[0], w[1], Some(bi)));
             for &o in &left {
                 near[o] = near[o].min(seg_seg_dist(targets[o].at, targets[o].at, w[0], w[1]));
             }
@@ -1289,9 +1384,9 @@ pub fn route_tree(
                 && (join - x.1).len() > 1e-6
                 && x.2 != Some(bi)
         }) {
-            let (a, b, owner) = segs.remove(i);
-            segs.push((a, join, owner));
-            segs.push((join, b, owner));
+            let (a, b, owner, ..) = segs.remove(i);
+            segs.push(part(a, join, owner));
+            segs.push(part(join, b, owner));
         }
         tree.branches.push(Branch {
             target: ti,

@@ -14,7 +14,7 @@ use ddc_model::{
     SystemKind,
 };
 use serde_json::{json, Value as J};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 type P = (f64, f64);
@@ -78,6 +78,8 @@ pub struct Report {
     pub risers: Vec<J>,
     pub assumed: Vec<String>,
     pub not_done: Vec<String>,
+    /// Ends no network reaches, by system.
+    pub open: BTreeMap<String, J>,
 }
 
 /// The op of one item; `report` is filled by each compile.
@@ -481,6 +483,58 @@ fn step(build: MepBuild) -> ModelStep {
     ModelStep::Mep { build: Box::new(build), expect: vec![] }
 }
 
+thread_local! {
+    /// Reporter of the running call: the system being laid and its ends done of all.
+    static LIVE: std::cell::RefCell<Option<Arc<crate::jobs::Progress>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `body` with `p` hearing the system and the count of ends.
+fn with_live<T>(p: Option<Arc<crate::jobs::Progress>>, body: impl FnOnce() -> T) -> T {
+    struct Restore(Option<Arc<crate::jobs::Progress>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let old = self.0.take();
+            LIVE.with(|c| *c.borrow_mut() = old);
+        }
+    }
+    let _restore = Restore(LIVE.with(|c| c.replace(p)));
+    body()
+}
+
+/// One system of the layout: the card names it and counts its ends on from `done` of `total`.
+fn phase<T>(kind: SystemKind, (done, own, total): (usize, usize, usize), body: impl FnOnce() -> T) -> T {
+    let live = LIVE.with(|c| c.borrow().clone());
+    let Some(p) = live else { return body() };
+    p.set_detail(&format!("layout_services|mep.kind.{}", kind.name()));
+    p.set_total(total as u64);
+    p.set(done as u64);
+    let n = std::cell::Cell::new(0);
+    let tick = move || {
+        // an end tried again is one end
+        n.set((n.get() + 1).min(own));
+        p.set((done + n.get()) as u64);
+    };
+    ddc_geom::mep::route3d::with_ticks(Box::new(tick), body)
+}
+
+fn stopped() -> Result<(), PlanError> {
+    ddc_geom::cancel::check().map_err(|_| ddc_model::Error::Cancelled.into())
+}
+
+/// Component ids by connector, neighbours as a range: every end is named however many there are.
+fn named(ends: &BTreeSet<(i64, String)>) -> J {
+    let mut by: BTreeMap<&str, Vec<(i64, i64)>> = BTreeMap::new();
+    for (c, n) in ends {
+        let v = by.entry(n).or_default();
+        match v.last_mut() {
+            Some(l) if l.1 + 1 == *c => l.1 = *c,
+            _ => v.push((*c, *c)),
+        }
+    }
+    let text = |(a, b): (i64, i64)| if a == b { a.to_string() } else { format!("{a}-{b}") };
+    json!(by.into_iter().map(|(n, v)| (n, v.into_iter().map(text).collect::<Vec<_>>())).collect::<BTreeMap<_, _>>())
+}
+
 /// Plans made for one system at most, the parts of a refused one included.
 const TRIES: usize = 24;
 
@@ -498,6 +552,8 @@ struct Run<'a, 'b, 'c> {
     rep: Report,
     asked: Vec<String>,
     spec: Spec,
+    /// Ends reported as not connected.
+    open: BTreeSet<(i64, String)>,
 }
 
 impl Run<'_, '_, '_> {
@@ -583,6 +639,7 @@ impl Run<'_, '_, '_> {
         let mut todo = vec![reqs];
         let mut tries = 0;
         while let Some(mut reqs) = todo.pop() {
+            stopped()?;
             tries += 1;
             if tries > TRIES {
                 // the rest would take minutes for a few ends: they are named instead
@@ -594,13 +651,14 @@ impl Run<'_, '_, '_> {
             }
             let (b, notes) = self.cx.ed.model.mep_plan_layout(&reqs, keep)?;
             let done = if b.runs.is_empty() { Ok(vec![]) } else { push(self.cx, self.out, step(b)) };
+            stopped()?;
             let Err(no) = done else {
                 self.declare();
                 for (r, n) in reqs.iter().zip(notes) {
                     match n {
                         Ok(mut m) => {
                             // what no route reached is tried once more along other lines
-                            if r.variant + 1 < ddc_model::ROUTE_VARIANTS && !m.failed.is_empty() {
+                            if r.variant == 0 && !m.failed.is_empty() {
                                 todo.push(vec![part_of(r, std::mem::take(&mut m.failed), r.variant + 1)]);
                             }
                             metrics(sum, &m);
@@ -647,7 +705,7 @@ impl Run<'_, '_, '_> {
     }
 
     fn retry(&self, r: &NetReq, e: &str, todo: &mut Vec<Vec<NetReq>>, sum: &mut RouteMetrics, why: &mut Vec<String>) {
-        if r.variant + 1 < ddc_model::ROUTE_VARIANTS && r.to.len() == 1 {
+        if r.variant == 0 && r.to.len() == 1 {
             todo.push(vec![part_of(r, r.to.clone(), r.variant + 1)]);
         } else if r.to.len() > 1 {
             let (a, b) = r.to.split_at(r.to.len() / 2);
@@ -684,7 +742,9 @@ impl Run<'_, '_, '_> {
             o["min_fall_pct"] = json!((s * 100.0).round() / 100.0);
         }
         if !m.failed.is_empty() {
-            o["not_connected"] = json!(m.failed.iter().take(6).map(|f| format!("comp:{}/{}", f.0, f.1)).collect::<Vec<_>>());
+            let ends: BTreeSet<(i64, String)> = m.failed.iter().cloned().collect();
+            self.rep.open.insert(n.name.to_string(), named(&ends));
+            self.open.extend(ends);
             if !why.is_empty() {
                 o["why"] = json!(why.iter().take(2).collect::<Vec<_>>());
             }

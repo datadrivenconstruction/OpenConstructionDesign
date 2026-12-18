@@ -594,7 +594,10 @@ impl Run<'_, '_, '_> {
         let mut wants: BTreeMap<String, HashSet<usize>> = BTreeMap::new();
         // the stacks of one system are reported together
         let mut waste = (Net::new("drainage", "Waste", SystemKind::Sanitary, 0.07, 0.0), RouteMetrics::default(), vec![]);
+        let total: usize = nets.iter().map(|n| n.to.len()).sum();
+        let mut done = 0;
         for (k, n) in nets.iter().enumerate() {
+            stopped()?;
             let keep: Vec<(String, i64, P, f64)> = nets[k + 1..]
                 .iter()
                 .filter_map(|o| o.riser.map(|p| (o, p)))
@@ -610,13 +613,15 @@ impl Run<'_, '_, '_> {
             }
             let t0 = std::time::Instant::now();
             let (mut sum, mut why) = (RouteMetrics::default(), vec![]);
-            let to = if n.kind == SystemKind::Power {
-                self.power(n, puts, ids, &mut sum, &mut why)?
-            } else {
+            let to = phase(n.kind, (done, n.to.len(), total), || -> Result<Vec<(i64, String)>, PlanError> {
+                if n.kind == SystemKind::Power {
+                    return self.power(n, puts, ids, &mut sum, &mut why);
+                }
                 let reqs = self.requests(n)?;
                 self.build(reqs, &keep, &mut sum, &mut why)?;
-                n.to.clone()
-            };
+                Ok(n.to.clone())
+            })?;
+            done += n.to.len();
             trace(n.name, t0);
             for t in &to {
                 if let Some(r) = room_of.get(&t.0) {
@@ -643,6 +648,7 @@ impl Run<'_, '_, '_> {
         if !waste.0.to.is_empty() {
             self.note(&waste.0, &waste.1, &waste.2);
         }
+        self.left_open(ids)?;
         self.rep.rooms = self.b.rooms.iter().filter(|r| !r.core()).count();
         self.rep.served = served.into_iter().map(|(k, v)| (k, v.len())).collect();
         for (g, all) in wants {
@@ -650,6 +656,25 @@ impl Run<'_, '_, '_> {
             if got < all.len() {
                 self.rep.not_done.push(format!("{g}: {got} of {} rooms with terminals are connected", all.len()));
             }
+        }
+        Ok(())
+    }
+
+    /// The connectors of what was placed that nothing joined and no system has named yet.
+    fn left_open(&mut self, ids: &[i64]) -> Result<(), PlanError> {
+        let m = &self.cx.ed.model;
+        let placed: HashSet<i64> = ids.iter().copied().collect();
+        let mut joined: HashSet<(i64, String)> = m.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
+        joined.extend(m.mep_network(None)?.nodes.into_iter().filter(|n| !n.arms.is_empty()).filter_map(|n| n.port));
+        let rest: BTreeSet<(i64, String)> = m
+            .component_ports(None)?
+            .into_iter()
+            .filter(|p| placed.contains(&p.comp))
+            .map(|p| (p.comp, p.name))
+            .filter(|p| !joined.contains(p) && !self.open.contains(p))
+            .collect();
+        if !rest.is_empty() {
+            self.rep.open.insert("no network".to_string(), named(&rest));
         }
         Ok(())
     }
@@ -685,6 +710,7 @@ impl Run<'_, '_, '_> {
             let mut left = vec![devices];
             let mut built = false;
             while let Some(d) = left.pop() {
+                stopped()?;
                 let model = &self.cx.ed.model;
                 let planned = match feeder {
                     // the board is on the riser after the first part
@@ -702,6 +728,7 @@ impl Run<'_, '_, '_> {
                     }
                     Err(e) => Err(e.into()),
                 };
+                stopped()?;
                 match done {
                     Ok(m) => {
                         metrics(sum, &m);
@@ -784,7 +811,7 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &Layout, out: &mut Vec<ModelStep>) ->
         let big = area >= assume::SPRINKLER_M2 || b.levels.len() >= assume::SPRINKLER_STOREYS;
         asked = SYSTEMS.iter().filter(|s| big || **s != "sprinklers").map(|s| s.to_string()).collect();
     }
-    let mut run = Run { cx, out, b, rep: Report::default(), asked, spec: op.spec.clone() };
+    let mut run = Run { cx, out, b, rep: Report::default(), asked, spec: op.spec.clone(), open: BTreeSet::new() };
     run.lay()?;
     run.assumptions();
     let rep = run.rep;
@@ -828,7 +855,8 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     let op = Layout { spec: Spec { systems, plant, shaft }, report: report.clone() };
     let title = a["title"].as_str().map(fmt::text).filter(|t| !t.is_empty()).unwrap_or_else(|| "Building services".into());
     let why = crate::ai::tools_write::why_of(a);
-    let r = c.add_item(title, why, PlanOp::Mep(MepOp::Layout(Box::new(op))), cx.actor)?;
+    let live = crate::ai::tool_progress::current(&c.tools_now);
+    let r = with_live(live, || c.add_item(title, why, PlanOp::Mep(MepOp::Layout(Box::new(op))), cx.actor))?;
     let rep = report.lock().map_err(|_| "the layout did not finish")?.clone();
     let mut out = Out::new(c.max_chars);
     out.put("item", &json!(r.0));
@@ -836,6 +864,8 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     out.put("status", &json!(PRELIMINARY));
     out.put("rooms", &json!({"total": rep.rooms, "served": rep.served}));
     out.put("not_done", &json!(rep.not_done));
+    // component ids by system and connector; before the lists, which a short reply cuts
+    out.put("not_connected", &json!(rep.open));
     out.list("systems", &rep.systems);
     out.list("plant", &rep.plant);
     out.put("assumptions", &json!(rep.assumed));

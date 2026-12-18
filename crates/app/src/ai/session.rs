@@ -3981,6 +3981,19 @@ impl UiSession {
         )
     }
 
+    /// The running tool call as the task card shows it.
+    pub fn tool_now(&self) -> Option<crate::jobs::JobView> {
+        super::tool_progress::view_of(&self.tools_now)
+    }
+
+    /// Cancel on the card: the call stops at its next check and the turn ends with it.
+    pub fn cancel_tool(&self) {
+        if let Some(p) = super::tool_progress::current(&self.tools_now) {
+            p.cancel();
+        }
+        self.cancel();
+    }
+
     /// For tests and for shutting down: pumps until the worker has answered everything sent.
     pub fn wait_idle(&mut self, ed: &mut Editor, timeout: Duration) -> bool {
         let until = Instant::now() + timeout;

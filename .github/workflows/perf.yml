@@ -11,6 +11,10 @@ on:
         description: only the big-file open and save time test of ddc-io, stage by stage
         type: boolean
         default: false
+      services:
+        description: only the time of one layout_services call on four buildings
+        type: boolean
+        default: false
   workflow_call:
 permissions:
   contents: read
@@ -44,8 +48,11 @@ jobs:
       - name: open time (release)
         if: ${{ inputs.open_time }}
         run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+      - name: building services (release)
+        if: ${{ inputs.services }}
+        run: cargo test -q --release -p ddc-app --test app_ai_e e2e_ai_services -- --nocapture --test-threads 1 2>&1 | grep -E "^MEP-|^layout |^  (loose|clash|open|conduits)|test result|panicked|not named|error"; test ${PIPESTATUS[0]} -eq 0
       - name: budgets
-        if: ${{ !inputs.open_time }}
+        if: ${{ !inputs.open_time && !inputs.services }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"

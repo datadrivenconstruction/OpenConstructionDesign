@@ -473,3 +473,49 @@ fn branches_tee_square_into_a_main_across_lattice_lines_near_it() {
         assert!(free(&ix, &b.points, r.clearance, Pass::Wall), "{:?}", b.points);
     }
 }
+
+/// A line added to the lattice splits edges; what stays known of the others is what a search that
+/// never asked before finds.
+#[test]
+fn what_is_known_survives_added_lines_unchanged() {
+    let wall = Obstacle::aabb(v3(2.0, -1.0, 0.0), v3(2.2, 5.0, 3.0), Pass::Wall, 7);
+    let block = Obstacle::aabb(v3(3.0, 1.0, 1.0), v3(3.4, 1.6, 3.0), Pass::Block, 8);
+    let slab = Obstacle::aabb(v3(-1.0, -1.0, 3.0), v3(6.0, 5.0, 3.2), Pass::Slab, 9);
+    let ix = Index::new(vec![wall, block, slab]);
+    let rules = Rules::new(0.1, 0.3, vec![2.5, 3.6], (v2(0.0, 0.0), v2(5.0, 4.0)));
+    let ask = |s: &mut Search<'_>| {
+        let nodes = (s.lat.xs.len() * s.lat.ys.len() * s.lat.zs.len()) as u32;
+        let mut out = vec![];
+        for n in 0..nodes {
+            for d in 0..6u8 {
+                out.push(s.edge(n, d, 0.1).map(|e| (e.walls, e.slabs)));
+            }
+            out.push(Some((s.inside_walls(n), vec![])));
+        }
+        out
+    };
+    let lines = [(0, 2.95), (1, 1.31), (2, 1.2), (0, 0.07), (0, 2.96)];
+    let mut warm = Search::new(&ix, &rules, &[v3(1.0, 1.0, 0.5)], RoutedIndex::default());
+    for (k, c) in lines {
+        ask(&mut warm);
+        warm.add_line(k, c);
+    }
+    let mut cold = Search::new(&ix, &rules, &[v3(1.0, 1.0, 0.5)], RoutedIndex::default());
+    for (k, c) in lines {
+        cold.add_line(k, c);
+    }
+    assert!(ask(&mut warm) == ask(&mut cold));
+}
+
+#[test]
+fn a_stopped_search_names_every_target_left() {
+    let ix = Index::new(vec![]);
+    let mut rules = Rules::new(0.1, 0.3, vec![2.5], (v2(0.0, 0.0), v2(5.0, 4.0)));
+    rules.stoppable = true;
+    let to = [1.0, 2.0, 3.0].map(|x| Terminal { at: v3(x, 3.0, 2.5), dir: None });
+    let from = Source::Terminal(Terminal { at: v3(0.5, 0.5, 2.5), dir: None });
+    let stop = crate::cancel::Token::new();
+    stop.cancel();
+    let t = crate::cancel::scope(&stop, || route_tree(&ix, &rules, &from, &to, &mut RoutedIndex::default()));
+    assert!(t.branches.is_empty() && t.failed.len() == 3, "{:?}", t.failed);
+}
