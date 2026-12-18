@@ -165,5 +165,5 @@ fn a_type_asked_for_again_with_other_values_is_still_refused() {
     };
     let r = results(vec![define(), make(0.6), make(0.6), make(0.5)]);
     assert!(!r[1].1 && !r[2].1, "{r:?}");
-    assert!(r[3].1, "{}", r[3].0);
+    assert!(r[3].1 && r[3].0.contains("Wide") && r[3].0.contains("other values"), "{}", r[3].0);
 }

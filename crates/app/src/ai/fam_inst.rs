@@ -110,6 +110,45 @@ pub(super) fn instance_values(c: &Core, ctype: &ElRef, o: &J) -> Result<Vec<(Str
     Ok(out)
 }
 
+/// A type of this family and name that is there already: `Some(ref)` when it has the values asked
+/// (or none were asked), so asking again changes nothing; an error when its values differ.
+pub(super) fn existing_type(c: &Core, fields: &J, name: &str) -> Result<Option<String>, String> {
+    let Some((fid, fname)) = fields["family"].as_str().and_then(|f| family_row(c, f)) else {
+        return Ok(None);
+    };
+    let Some(id) = c.ed.model.comp_type_id(fid, name).map_err(|e| e.to_string())? else {
+        return Ok(None);
+    };
+    let asked: Vec<(String, Value)> = fields["values"]
+        .as_object()
+        .map(|m| {
+            m.iter()
+                .filter_map(|(k, v)| match v {
+                    J::Number(n) => n.as_f64().map(|x| (k.clone(), Value::Num(x))),
+                    J::String(s) => Some((k.clone(), Value::Text(fmt::visible(s)))),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if !asked.is_empty() {
+        let f = c.ed.model.family(fid).map_err(|e| e.to_string())?;
+        let have = c.ed.model.comp_type_values(id).map_err(|e| e.to_string())?;
+        let (a, h) = (f.assignments_text(&asked), f.assignments_text(&have));
+        if a != h {
+            return Err(format!(
+                "type {} of family {} exists with other values: it has [{h}], you asked [{a}]; give another name, or change the type with elem_set",
+                fmt::text(name),
+                fmt::text(&fname)
+            ));
+        }
+    }
+    Ok(Some(match planned(c, &fname, &name.trim().to_lowercase()) {
+        Some(slot) => format!("comp_type:n{slot}"),
+        None => format!("comp_type:{id}"),
+    }))
+}
+
 #[cfg(test)]
 #[path = "fam_inst_tests.rs"]
 mod tests;
