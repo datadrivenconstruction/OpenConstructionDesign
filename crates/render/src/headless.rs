@@ -1441,6 +1441,46 @@ mod tests {
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
+    /// A block on the painted ground darkens it on the side away from the sun.
+    #[test]
+    fn a_block_casts_its_shadow_on_the_painted_ground() {
+        use crate::style::SkyPreset;
+        let (az, _) = SkyPreset::Noon.sun_angles();
+        let (sa, ca) = az.to_radians().sin_cos();
+        let mut b = SceneMesh {
+            element: 1,
+            tag: crate::scene::tag_rgb([192, 192, 192], false),
+            positions: vec![[-1., -1., 3.], [1., -1., 3.], [1., 1., 3.], [-1., 1., 3.]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        for (p, q) in [([-1., -1.], [1., -1.]), ([1., -1.], [1., 1.]), ([1., 1.], [-1., 1.]), ([-1., 1.], [-1., -1.])] {
+            let k = b.positions.len() as u32;
+            b.positions.extend([[p[0], p[1], 0.], [q[0], q[1], 0.], [q[0], q[1], 3.], [p[0], p[1], 3.]]);
+            b.triangles.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+        }
+        let s = Scene::new(vec![b]);
+        // seen across the sun's direction: the lit and the shadowed side lie left and right
+        let cam = OrbitCamera {
+            target: Vec3::ZERO,
+            yaw: (-sa).atan2(ca),
+            pitch: 0.9,
+            distance: 14.0,
+            scene_radius: 4.0,
+            ..Default::default()
+        };
+        let look = Look { realistic: true, frames: 4, bloom: false, sky: Some(SkyPreset::Noon), ..Look::default() };
+        let Ok(img) = render_rgba(&s, &cam, (128, 128), &look) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        let at = |d: f32| {
+            let c = cam.view_proj(1.0) * Vec3::new(sa * d, ca * d, 0.0).extend(1.0);
+            let p = px(&img, ((c.x / c.w * 0.5 + 0.5) * 128.0) as usize, ((0.5 - c.y / c.w * 0.5) * 128.0) as usize);
+            p.iter().map(|v| i32::from(*v)).sum::<i32>() / 3
+        };
+        let (lit, dark) = (at(2.0), at(-2.0));
+        assert!(dark + 25 < lit, "ground towards the sun {lit}, behind the block {dark}");
+    }
+
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than
     /// noon, overcast not warmer than noon.
     #[test]
