@@ -101,7 +101,16 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
 pub fn asks_exterior(filter: Option<&str>) -> bool {
     filter.is_some_and(|t| {
         let t = t.to_lowercase();
-        t.contains(IS_EXTERNAL) || t.contains(INTERIOR)
+        t.contains(IS_EXTERNAL) || t.contains(INTERIOR) || t.contains(FACADE) || t.contains(ORIENTATION) || asks_room(&t)
+    })
+}
+
+/// `room` as a key (`room=204`), not as the category word.
+fn asks_room(t: &str) -> bool {
+    t.match_indices(ROOM).any(|(i, _)| {
+        let before_ok = t[..i].chars().next_back().map_or(true, |c| !c.is_alphanumeric() && c != '_');
+        let after = t[i + ROOM.len()..].trim_start();
+        before_ok && after.starts_with(['=', '!', '~', ':', '<', '>'])
     })
 }
 
@@ -111,7 +120,8 @@ fn with_exterior(ed: &Editor, listed: bool) -> Rc<Vec<Row>> {
         return r;
     }
     let mut out: Vec<Row> = (if listed { self::listed(ed) } else { rows(ed) }).iter().cloned().collect();
-    exterior(&ed.model, &mut out);
+    let flags = exterior(&ed.model, &mut out);
+    place(ed, &mut out, &flags);
     let r = Rc::new(out);
     WITH_EXT.with(|c| *c.borrow_mut() = Some((key, listed, r.clone())));
     r
@@ -513,8 +523,8 @@ pub const FAMILY_CATEGORY: &str = "family_category";
 pub const IS_EXTERNAL: &str = "is_external";
 pub const INTERIOR: &str = "interior";
 
-fn exterior(m: &Model, out: &mut [Row]) {
-    let Ok(flags) = ddc_io::ifc::wall_flags(m) else { return };
+fn exterior(m: &Model, out: &mut [Row]) -> std::collections::BTreeMap<i64, bool> {
+    let Ok(flags) = ddc_io::ifc::wall_flags(m) else { return Default::default() };
     let hosts: HashMap<i64, i64> =
         sql_rows(m, "SELECT id, wall FROM opening", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
             .into_iter()
@@ -529,6 +539,89 @@ fn exterior(m: &Model, out: &mut [Row]) {
             r.props.retain(|p| p.0 != IS_EXTERNAL && p.0 != INTERIOR);
             r.props.push((IS_EXTERNAL.to_string(), e.to_string()));
             r.props.push((INTERIOR.to_string(), (!e).to_string()));
+        }
+    }
+    flags
+}
+
+pub const FACADE: &str = "facade";
+pub const ORIENTATION: &str = "orientation";
+pub const ROOM: &str = "room";
+/// How far from a room's outline a wall or opening still counts as the room's own.
+const ROOM_REACH: f64 = 0.3;
+
+fn compass(n: (f64, f64)) -> &'static str {
+    if n.0.abs() > n.1.abs() {
+        if n.0 > 0.0 { "east" } else { "west" }
+    } else if n.1 > 0.0 {
+        "north"
+    } else {
+        "south"
+    }
+}
+
+fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
+    rings.iter().any(|ring| {
+        (0..ring.len()).any(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let l2 = dx * dx + dy * dy;
+            let t = if l2 < 1e-12 { 0.0 } else { (((x - a.0) * dx + (y - a.1) * dy) / l2).clamp(0.0, 1.0) };
+            (x - a.0 - t * dx).hypot(y - a.1 - t * dy) <= ROOM_REACH
+        })
+    })
+}
+
+/// `facade` (the compass side an exterior wall, and a door or window in it, looks to; plan
+/// y up is north) and `room` (number and name of every room that holds the element's centre,
+/// or that a wall or opening stands on the outline of).
+fn place(ed: &Editor, out: &mut [Row], flags: &std::collections::BTreeMap<i64, bool>) {
+    let m = &ed.model;
+    let walls = sql_rows(m, "SELECT id, level, ax, ay, bx, by FROM wall", |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?))
+    });
+    let mut mid: HashMap<i64, (f64, f64, f64)> = HashMap::new();
+    for w in walls.iter().filter(|w| flags.get(&w.0) == Some(&true)) {
+        let c = mid.entry(w.1).or_default();
+        *c = (c.0 + (w.2 + w.4) / 2.0, c.1 + (w.3 + w.5) / 2.0, c.2 + 1.0);
+    }
+    let mut face: HashMap<i64, &'static str> = HashMap::new();
+    for w in walls.iter().filter(|w| flags.get(&w.0) == Some(&true)) {
+        let Some(c) = mid.get(&w.1) else { continue };
+        let (cx, cy) = (c.0 / c.2, c.1 / c.2);
+        let (dx, dy) = (w.4 - w.2, w.5 - w.3);
+        let n = (-dy, dx);
+        let out_ = ((w.2 + w.4) / 2.0 - cx, (w.3 + w.5) / 2.0 - cy);
+        let sign = if n.0 * out_.0 + n.1 * out_.1 >= 0.0 { 1.0 } else { -1.0 };
+        face.insert(w.0, compass((n.0 * sign, n.1 * sign)));
+    }
+    let hosts: HashMap<i64, i64> =
+        sql_rows(m, "SELECT id, wall FROM opening", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).into_iter().collect();
+    for r in out.iter_mut() {
+        let side = match r.sel {
+            Sel::Wall(id) => face.get(&id),
+            Sel::Opening(id) => hosts.get(&id).and_then(|w| face.get(w)),
+            _ => None,
+        };
+        if let Some(&s) = side {
+            r.props.push((FACADE.to_string(), s.to_string()));
+            r.props.push((ORIENTATION.to_string(), s.to_string()));
+        }
+    }
+    let Ok(space) = super::qspatial::space_of(ed) else { return };
+    let named: HashMap<i64, (String, String)> =
+        out.iter().filter(|r| r.cat == "room").map(|r| (r.id(), (r.mark.clone(), r.name.clone()))).collect();
+    let at: HashMap<(&str, i64), &super::qspatial::El> = space.els.iter().map(|e| ((e.cat, e.id), e)).collect();
+    for r in out.iter_mut().filter(|r| r.cat != "room") {
+        let Some(e) = at.get(&(r.cat, r.id())) else { continue };
+        let (cx, cy) = ((e.lo[0] + e.hi[0]) / 2.0, (e.lo[1] + e.hi[1]) / 2.0);
+        let on_outline = matches!(r.cat, "wall" | "door" | "window" | "opening");
+        for room in space.rooms.iter().filter(|q| q.level == e.level) {
+            let hit = super::qspatial::inside_ring(&room.rings, cx, cy) || (on_outline && near_ring(&room.rings, cx, cy));
+            let Some((num, name)) = named.get(&room.id).filter(|_| hit) else { continue };
+            for v in [num, name].into_iter().filter(|v| !v.is_empty()) {
+                r.props.push((ROOM.to_string(), v.clone()));
+            }
         }
     }
 }
