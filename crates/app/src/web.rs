@@ -128,6 +128,8 @@ impl eframe::App for WebApp {
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.app.ui(ctx, frame.wgpu_render_state());
+        crate::web_keep::tick(&mut self.app, ctx);
+        crate::web_stop::copy_kept(self.app.web_keep.as_ref().is_some_and(|k| k.any()));
         let rev = self.app.ed.revision;
         let mut h = self.host.borrow_mut();
         if h.first_frame_ms.is_none() {
@@ -221,7 +223,19 @@ impl WebEditor {
         };
         let runner = self.runner.clone();
         // `None` after a stop or `destroy`: nothing is left to ask about
-        crate::web_stop::ask_before_leaving(move || runner.app_mut::<WebApp>().is_some_and(|w| w.app.ed.is_dirty()))?;
+        crate::web_stop::ask_before_leaving(move || {
+            runner.app_mut::<WebApp>().is_some_and(|mut w| {
+                crate::web_keep::now(&mut w.app);
+                let (ed, kept) = (&w.app.ed, &w.app.web_keep);
+                ed.is_dirty() && !kept.as_ref().is_some_and(|k| k.holds(ed.revision))
+            })
+        })?;
+        let runner = self.runner.clone();
+        crate::web_stop::when_hidden(move || {
+            if let Some(mut w) = runner.app_mut::<WebApp>() {
+                crate::web_keep::now(&mut w.app);
+            }
+        })?;
         let host = self.host.clone();
         let canvas_for_app = canvas.clone();
         self.runner
@@ -232,7 +246,11 @@ impl WebEditor {
                     let ed = if example { example_editor()? } else { Editor::new_in_memory()? };
                     let rs = cc.wgpu_render_state.as_ref();
                     let backend = rs.map(|r| format!("{:?}", r.adapter.get_info().backend)).unwrap_or_default();
-                    let app = EditorApp::new(ed, rs, backend);
+                    let mut app = EditorApp::new(ed, rs, backend);
+                    if !crate::web_stop::hosted() {
+                        let store = crate::web_keep::idb::Idb::new(cc.egui_ctx.clone());
+                        app.web_keep = Some(crate::web_keep::Keep::new(Box::new(store)));
+                    }
                     {
                         let mut h = host.borrow_mut();
                         h.seen = app.ed.revision;
@@ -388,6 +406,7 @@ impl WebEditor {
     /// `cb(revision)` after every frame that changed the model.
     pub fn on_change(&self, cb: js_sys::Function) {
         crate::web_stop::host_keeps_work();
+        let _ = self.with(|a| a.web_keep = None);
         self.host.borrow_mut().on_change = Some(cb);
     }
 

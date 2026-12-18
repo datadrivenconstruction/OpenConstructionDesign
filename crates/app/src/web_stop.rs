@@ -12,11 +12,17 @@ pub const NOTICE: &str = "ddc-editor-stopped";
 thread_local! {
     static SHOWN: Cell<bool> = const { Cell::new(false) };
     static HOST_KEEPS: Cell<bool> = const { Cell::new(false) };
+    static COPY: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The host page listens to changes and stores the draft itself.
 pub fn host_keeps_work() {
     HOST_KEEPS.with(|k| k.set(true));
+}
+
+/// This browser holds a copy a reload would offer, or none any more.
+pub fn copy_kept(yes: bool) {
+    COPY.with(|k| k.set(yes));
 }
 
 /// After a panic nothing is drawn any more: says so over the frozen picture, once per page.
@@ -40,10 +46,10 @@ fn show() -> Result<(), JsValue> {
     back.set_attribute("role", "alertdialog")?;
     back.set_attribute("aria-label", "The editor stopped")?;
     let card = el("div", "max-width:420px;margin:16px;padding:20px 24px;background:#fff;color:#222;border:1px solid #555;font:15px/1.45 system-ui,sans-serif", "")?;
-    let say = if HOST_KEEPS.with(Cell::get) {
+    let say = if HOST_KEEPS.with(Cell::get) || COPY.with(Cell::get) {
         "An internal error stopped the editor. Reload the page to go on; if edits were not saved yet, their last copy is offered after the reload."
     } else {
-        "An internal error stopped the editor. Reload the page to start it again. Edits made since your last export are lost: this page does not store the project."
+        "An internal error stopped the editor. Reload the page to start it again. Edits made since your last export are lost: no copy of them was kept."
     };
     let head = el("div", "font-weight:600;font-size:17px;margin-bottom:6px", "The editor stopped")?;
     let body = el("div", "", say)?;
@@ -81,4 +87,22 @@ pub fn ask_before_leaving(unsaved: impl Fn() -> bool + 'static) -> Result<(), Js
     win.add_event_listener_with_callback("beforeunload", f.as_ref().unchecked_ref())?;
     f.forget();
     Ok(())
+}
+
+/// The page was hidden (another tab, a phone put away) and may be closed without another word.
+pub fn when_hidden(f: impl Fn() + 'static) -> Result<(), JsValue> {
+    let doc = web_sys::window().and_then(|w| w.document()).ok_or(JsValue::NULL)?;
+    let d = doc.clone();
+    let f = Closure::<dyn FnMut()>::new(move || {
+        if d.hidden() {
+            f();
+        }
+    });
+    doc.add_event_listener_with_callback("visibilitychange", f.as_ref().unchecked_ref())?;
+    f.forget();
+    Ok(())
+}
+
+pub fn hosted() -> bool {
+    HOST_KEEPS.with(Cell::get)
 }

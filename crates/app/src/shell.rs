@@ -392,6 +392,8 @@ pub struct EditorApp {
     /// Command handlers registered by tool modules.
     pub handlers: std::collections::BTreeMap<String, Handler>,
     pub autosave: recover_win::Autosave,
+    /// Copies in the browser's storage; only in a page without a host.
+    pub web_keep: Option<crate::web_keep::Keep>,
     pub autosave_open: bool,
     /// "Recovery" dialog (shown at startup).
     pub recover: Option<recover_win::Recover>,
@@ -496,6 +498,7 @@ impl EditorApp {
             hint: None,
             handlers: Default::default(),
             autosave: Default::default(),
+            web_keep: None,
             autosave_open: false,
             recover: None,
             blocking: None,
