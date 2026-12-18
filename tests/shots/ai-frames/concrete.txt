@@ -1,13 +1,17 @@
-# The concrete frame of the structure tools, applied: whole model, then from below the ground.
+# The concrete frame of the structure tools, applied: the whole model, then details.
 size 1600x1000
 ai-demo scene:concrete
 ai-apply
 quiet
+run ai.panel
 run view.3d
 wait 2
-cam -16,-22,16 10,6,6
+cam -18,-26,18 10,6,5
 frames 30
 shot concrete.png
-cam -16,-22,-9 10,6,6
-frames 20
+cam -18,-26,-10 10,6,5
+frames 30
 shot concrete_below.png
+cam -2.5,-3,5.6 2,2,3.4
+frames 30
+shot concrete_near.png

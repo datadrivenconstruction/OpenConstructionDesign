@@ -1,13 +1,17 @@
-# The timber frame of the structure tools, applied: whole model, then from below the ground.
+# The timber frame of the structure tools, applied: the whole model, then details.
 size 1600x1000
 ai-demo scene:timber
 ai-apply
 quiet
+run ai.panel
 run view.3d
 wait 2
-cam -8,-12,8 4.5,3.6,3
+cam -9,-14,9 4.5,3.6,2.5
 frames 30
 shot timber.png
-cam -8,-12,-9 4.5,3.6,3
-frames 20
+cam -9,-14,-9 4.5,3.6,2.5
+frames 30
 shot timber_below.png
+cam -2,-2.5,4 1,0.5,2.8
+frames 30
+shot timber_near.png

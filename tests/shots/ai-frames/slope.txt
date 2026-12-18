@@ -1,13 +1,14 @@
-# The slope frame of the structure tools, applied: whole model, then from below the ground.
+# The slope frame of the structure tools, applied: the whole model, then details.
 size 1600x1000
 ai-demo scene:slope
 ai-apply
 quiet
+run ai.panel
 run view.3d
 wait 2
 cam -14,-20,6 8,6,0
 frames 30
 shot slope.png
-cam -14,-20,-9 8,6,0
-frames 20
-shot slope_below.png
+cam -16,6,3 8,6,0
+frames 30
+shot slope_side.png
