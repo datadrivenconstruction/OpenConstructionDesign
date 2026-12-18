@@ -36,6 +36,7 @@ impl Model {
             memo: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
+            net_cache: Default::default(),
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,

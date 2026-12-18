@@ -39,6 +39,7 @@ impl Model {
         let structs = std::mem::take(&mut self.struct_cache);
         let memo = std::mem::take(&mut self.memo);
         let rebar = std::mem::take(&mut self.rebar_cache);
+        let net = std::mem::take(&mut self.net_cache);
         let paint = std::mem::take(&mut self.paint_cache);
         let run = match self.db.execute_batch("BEGIN") {
             Ok(()) => catch_unwind(AssertUnwindSafe(|| f(&mut *self))),
@@ -54,6 +55,7 @@ impl Model {
         self.struct_cache = structs;
         self.memo = memo;
         self.rebar_cache = rebar;
+        self.net_cache = net;
         self.paint_cache = paint;
         match run {
             Err(panic) => resume_unwind(panic),

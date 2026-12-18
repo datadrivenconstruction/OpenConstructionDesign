@@ -187,7 +187,7 @@ impl Model {
             return Ok(vec![]);
         }
         let info = self.mep_run_info()?;
-        let net = self.mep_network(None)?;
+        let net = self.network_now()?;
         let n = v2(-u.y, u.x);
         let plane = Plane {
             n: v3(n.x, n.y, 0.0),
