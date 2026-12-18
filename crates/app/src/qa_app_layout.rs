@@ -378,6 +378,7 @@ fn schedule_scrolls_at_once_at_1280() {
         isolate();
         let screen = (1280.0, 720.0);
         let mut steps = None;
+        let mut whole_at_end = false;
         for rows in [false, true] {
             let mut a: EditorApp = app_in(Lang::En);
             if rows {
@@ -404,8 +405,12 @@ fn schedule_scrolls_at_once_at_1280() {
                 p = step(&mut a, &ctx, &mut th, screen, wheel(at));
                 ms.push(t.elapsed().as_secs_f64() * 1e3);
                 let shown = p.controls.iter().any(|c| {
-                    c.label == label && !c.clipped_out && c.rect.bottom() <= pane.bottom() + EPS
+                    c.label == label && !c.clipped_out && c.rect.top() >= pane.top() - EPS
+                        && c.rect.bottom() <= pane.bottom() + EPS
                 });
+                if !rows {
+                    whole_at_end = shown;
+                }
                 if !rows && shown && steps.is_none() {
                     steps = Some(n + 1);
                 }
@@ -417,6 +422,7 @@ fn schedule_scrolls_at_once_at_1280() {
                 "schedule 1280x720 rows={rows}: frame median {med:.1} ms, max {max:.1} ms, action after {steps:?} wheel frames"
             );
         }
+        assert!(whole_at_end, "scrolled to its end, the empty schedule cuts its action");
         assert!(steps.is_some_and(|n| n <= 30), "the empty schedule's action after {steps:?} wheel frames");
     });
 }
