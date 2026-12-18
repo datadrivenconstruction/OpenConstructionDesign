@@ -101,5 +101,6 @@
  "dset.audit.outside": "خارج الإطار: {names}",
  "dset.audit.overlap": "متراكبة: {names}",
  "dset.audit.stamp_empty": "فارغ في خانة العنوان: {names}",
- "dset.audit.build": "ملاحظات الرسم: {names}"
+ "dset.audit.build": "ملاحظات الرسم: {names}",
+ "dset.warn.rooms_max": "تعرض المساقط المكبرة {n} من الغرف الرطبة، وتُركت {rest} أخرى بمقاسات مختلفة لأنها فوق حد المجموعة"
 }

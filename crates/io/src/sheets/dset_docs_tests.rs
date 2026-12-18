@@ -501,3 +501,52 @@ fn storeys_are_counted_from_the_ground_and_axes_can_be_declined() {
     assert_eq!([first(cellar), first(levels[0]), first(levels[1])], ["001", "101", "201"]);
     assert_eq!(m.unnumbered_rooms(&on).unwrap(), 0);
 }
+
+/// A set without architecture keeps no section it has no sheet for, and its check asks for
+/// nothing that making the set again would not bring.
+#[test]
+fn a_set_of_the_structure_or_the_services_alone_stores_no_loose_views_and_passes_its_check() {
+    for d in ["structure", "services"] {
+        let mut m = Model::open(":memory:").unwrap();
+        sample_into(&mut m, Sample::Office).unwrap();
+        let o = DsetOptions { disciplines: vec![d.into()], ..opt(Stage::Construction) };
+        make(&mut m, &o);
+        assert!(m.view_defs().unwrap().is_empty(), "{d}: {:?}", m.view_defs().unwrap());
+        let r = audit(&m);
+        assert!(r.findings.is_empty(), "{d}: {:?}", r.findings);
+        assert!(kinds(&m).iter().all(|k| k == "cover" || k.starts_with("structure") || k.starts_with("service") || k == "schedules"));
+    }
+    // with architecture a section on no sheet is still found
+    let (m, _, _) = sample(Sample::Office, Stage::Permit);
+    assert!(!m.view_defs().unwrap().is_empty());
+}
+
+/// Fourteen bathrooms of fourteen sizes: twelve are drawn, the set says that two are not.
+#[test]
+fn wet_rooms_past_the_limit_are_named() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("Ground", 0.0).unwrap();
+    let t = m.add_wall_type("W", &[LayerSpec { material: "brick".into(), thickness: 0.1 }]).unwrap();
+    let mut xs = vec![0.0];
+    for k in 0..14 {
+        xs.push(xs[k] + 1.5 + 0.1 * k as f64);
+    }
+    let end = xs[14];
+    let mut lines = vec![((0.0, 0.0), (end, 0.0)), ((end, 2.0), (0.0, 2.0))];
+    lines.extend(xs.iter().map(|&x| ((x, 0.0), (x, 2.0))));
+    let walls: Vec<ddc_model::WallSpec> = lines
+        .into_iter()
+        .map(|(a, b)| ddc_model::WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })
+        .collect();
+    m.add_walls(&walls).unwrap();
+    for w in xs.windows(2) {
+        let point = ((w[0] + w[1]) / 2.0, 1.0);
+        m.add_room(&ddc_model::RoomSpec { level: lv, name: "Bathroom".into(), number: String::new(), point, height: 2.5 }).unwrap();
+    }
+    let text = |k: &str| catalog("en").get(k).cloned().unwrap_or_else(|| k.to_string());
+    assert_eq!(super::not_enlarged(&m, &text).unwrap(), (12, 2));
+    let (p, _) = make(&mut m, &opt(Stage::Construction));
+    assert!(p.warnings.iter().any(|w| w.contains("12") && w.contains('2') && w.contains("wet rooms")), "{:?}", p.warnings);
+    let (p, _) = make(&mut m, &opt(Stage::Permit));
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+}

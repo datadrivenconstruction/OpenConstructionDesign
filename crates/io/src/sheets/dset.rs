@@ -9,7 +9,7 @@
 #[path = "dset_stage.rs"]
 mod stage;
 pub(super) use stage::raw_plan;
-pub use stage::{left_out, scope_of, Stage, DISCIPLINES};
+pub use stage::{left_out, not_enlarged, scope_of, Stage, DISCIPLINES};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -1003,12 +1003,13 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     if plans.is_empty() {
         return Err(SheetError(text("dset.err.empty")));
     }
-    let secs = if opt.sections {
+    // a set without architecture has no sheet for a section or an elevation: it stores none
+    let secs = if opt.sections && scope.architecture() {
         sections(m, bb, &grids)?
     } else {
         vec![]
     };
-    let elevs = if opt.elevations {
+    let elevs = if opt.elevations && scope.architecture() {
         ddc_model::compass_elevations_around(body, ELEVATION_OFF)
     } else {
         vec![]
@@ -1066,6 +1067,12 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     )?);
     let lay = stage::Lay { reg: &reg, std, pens: pens.as_ref(), ctx, site: &site };
     let skipped = scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets)?;
+    if scope.enlarges() {
+        let (drawn, rest) = not_enlarged(m, text)?;
+        if rest > 0 {
+            warnings.push(text("dset.warn.rooms_max").replace("{n}", &drawn.to_string()).replace("{rest}", &rest.to_string()));
+        }
+    }
     let mut project = m.project_fields().map_err(me)?;
     project.extend(opt.stamp.iter().filter(|(_, v)| !v.trim().is_empty()).map(|(k, v)| (k.clone(), v.trim().to_string())));
     let fields = with_pens(stamp_from_project(&opt.standard, &project), &opt.pens);
