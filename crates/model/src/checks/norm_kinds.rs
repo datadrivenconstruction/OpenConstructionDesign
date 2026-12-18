@@ -195,6 +195,20 @@ pub enum NormKind {
     Programme {
         typology: String,
     },
+    /// A formula whose limits are dimensions of the resolved pack (`min_dim`, `max_dim`): each
+    /// country's own number, document and clause; a pack without the dimension skips it.
+    Dim {
+        cat: String,
+        expr: Expr,
+        min_dim: Option<String>,
+        max_dim: Option<String>,
+    },
+    /// Occupant load per room against the pack's `egress.*` dimensions: stated occupants over
+    /// area / `egress.occupant_area.<use>`, one door above `egress.single_exit_occupants_max`,
+    /// door width under load x `egress.door_width_per_person`. `uses`: use -> room kinds.
+    Occupancy {
+        uses: Vec<(String, Vec<String>)>,
+    },
 }
 
 fn strs(v: &J) -> Vec<String> {
@@ -367,6 +381,30 @@ pub fn parse_kind(kind: &str, c: &J) -> Result<NormKind, String> {
         "programme" => Ok(NormKind::Programme {
             typology: c["typology"].as_str().ok_or("`typology` is required")?.to_string(),
         }),
+        "dim" => {
+            let cat = c["cat"].as_str().unwrap_or("").to_string();
+            let fields = fields_of(&cat)?;
+            let expr = Expr::parse(c["expr"].as_str().ok_or("`expr` is required")?)?;
+            let mut vars = vec![];
+            expr.vars(&mut vars);
+            if let Some(v) = vars.iter().find(|v| !fields.contains(&v.as_str())) {
+                return Err(format!("unknown {cat} field {v:?}"));
+            }
+            let key = |k: &str| c[k].as_str().filter(|s| !s.trim().is_empty()).map(String::from);
+            let (min_dim, max_dim) = (key("min_dim"), key("max_dim"));
+            if min_dim.is_none() && max_dim.is_none() {
+                return Err("`min_dim` or `max_dim` is required".into());
+            }
+            Ok(NormKind::Dim { cat, expr, min_dim, max_dim })
+        }
+        "occupancy" => {
+            let o = c["uses"].as_object().ok_or("`uses` {use: [room kinds]} is required")?;
+            let uses: Vec<(String, Vec<String>)> = o.iter().map(|(k, v)| (k.clone(), strs(v))).collect();
+            if uses.iter().any(|(_, ks)| ks.is_empty()) {
+                return Err("`uses`: every use names its room kinds".into());
+            }
+            Ok(NormKind::Occupancy { uses })
+        }
         k => Err(format!("unknown kind {k:?}")),
     }
 }
@@ -391,9 +429,25 @@ pub struct FactRoom {
     pub centroid: (f64, f64),
     /// x0, y0, x1, y1.
     pub bbox: [f64; 4],
+    /// Outer boundary; empty when unknown (travel then starts at the centroid).
+    pub ring: Vec<(f64, f64)>,
+    /// Occupants the room states (`Occupants`, `OccupantLoad`, `Persons`, `Seats`).
+    pub occupants: Option<f64>,
 }
 
+/// Room parameters that state how many people it holds.
+pub const OCCUPANT_KEYS: [&str; 5] = ["Occupants", "OccupantLoad", "Occupancy", "Persons", "Seats"];
+
 impl FactRoom {
+    /// Walking distance from the room's most remote point to `p`: its farthest corner, or the
+    /// centroid when the boundary is unknown.
+    pub fn remote_to(&self, p: (f64, f64)) -> f64 {
+        if self.ring.is_empty() {
+            return dist(self.centroid, p);
+        }
+        self.ring.iter().map(|v| dist(*v, p)).fold(0.0, f64::max)
+    }
+
     pub fn field(&self, f: &str) -> Option<f64> {
         match f {
             "area" => Some(self.area),
@@ -543,8 +597,19 @@ impl PlanFacts {
             };
             let outer = q.rings.first().cloned().unwrap_or_default();
             let (mut kind, mut unit) = (String::new(), None);
-            let mut purpose = None;
+            let (mut purpose, mut occupants) = (None, None);
             for (k, v, _) in m.props("room", id)? {
+                if OCCUPANT_KEYS.contains(&k.as_str()) {
+                    occupants = match &v {
+                        rusqlite::types::Value::Integer(i) => Some(*i as f64),
+                        rusqlite::types::Value::Real(r) => Some(*r),
+                        rusqlite::types::Value::Text(t) => t.trim().parse::<f64>().ok(),
+                        _ => None,
+                    }
+                    .filter(|n| n.is_finite() && *n > 0.0)
+                    .or(occupants);
+                    continue;
+                }
                 let text = match v {
                     rusqlite::types::Value::Text(t) => t,
                     rusqlite::types::Value::Integer(i) => i.to_string(),
@@ -583,6 +648,8 @@ impl PlanFacts {
                 window_area: 0.0,
                 centroid: centroid(&outer).unwrap_or((px, py)),
                 bbox: [x0, y0, x1, y1],
+                ring: outer.clone(),
+                occupants,
             });
             rings.push(q.rings);
         }
@@ -715,6 +782,9 @@ pub struct Hit {
     pub detail: String,
     /// The numbers behind this hit were checked against the source.
     pub verified: bool,
+    /// Document title and clause of a limit read from a pack dimension, cited in place of the
+    /// rule's own source.
+    pub cite: Option<(String, String)>,
 }
 
 fn hit(elements: Vec<ElKey>, measured: Option<f64>, required: Option<f64>, what: &'static str) -> Hit {
@@ -725,6 +795,7 @@ fn hit(elements: Vec<ElKey>, measured: Option<f64>, required: Option<f64>, what:
         what,
         detail: String::new(),
         verified: true,
+        cite: None,
     }
 }
 
@@ -797,9 +868,10 @@ fn dist(a: (f64, f64), b: (f64, f64)) -> f64 {
     ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
 }
 
-/// Shortest travel from each room's centroid to an exit through doors: centroid to door and
-/// door to door inside a room are straight lines. Exits are outer doors on the lowest storey
-/// and rooms of `exit_kinds` (with their doors). `None`: no route.
+/// Shortest travel from each room's most remote point (centroid when its boundary is unknown)
+/// to an exit through doors: inside a room, point to door and door to door are straight lines.
+/// Exits are outer doors on the lowest storey and rooms of `exit_kinds` (with their doors).
+/// `None`: no route.
 pub fn travel_distances(f: &PlanFacts, exit_kinds: &[String]) -> Vec<Option<f64>> {
     let nr = f.rooms.len();
     let n = nr + f.doors.len();
@@ -852,7 +924,19 @@ pub fn travel_distances(f: &PlanFacts, exit_kinds: &[String]) -> Vec<Option<f64>
             }
         }
     }
-    (0..nr).map(|i| best[i].is_finite().then_some(best[i])).collect()
+    // from the room's most remote point through its best door; an exit room is 0
+    (0..nr)
+        .map(|i| {
+            if best[i] <= 0.0 {
+                return Some(0.0);
+            }
+            doors_of[i]
+                .iter()
+                .filter(|d| best[**d].is_finite())
+                .map(|d| best[*d] + f.rooms[i].remote_to(pos(*d)))
+                .min_by(f64::total_cmp)
+        })
+        .collect()
 }
 
 fn overlap(a: &[f64; 4], b: &[f64; 4]) -> f64 {
@@ -1073,6 +1157,29 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                 }
             }
         }
+        NormKind::Dim { cat, expr, min_dim, max_dim } => {
+            let lim = |k: &Option<String>| k.as_deref().and_then(|k| pack.dim(k)).and_then(|d| Some((d.value.as_f64()?, d)));
+            let (lo, hi) = (lim(min_dim), lim(max_dim));
+            if lo.is_none() && hi.is_none() {
+                return out;
+            }
+            let k = NormKind::Formula { cat: cat.clone(), expr: expr.clone(), min: lo.map(|x| x.0), max: hi.map(|x| x.0) };
+            for mut h in eval_kind(&k, f, pack, room_kind) {
+                let d = match h.what {
+                    "min" => lo.map(|x| x.1),
+                    "max" => hi.map(|x| x.1),
+                    _ => None,
+                };
+                if let Some(d) = d {
+                    h.verified &= d.verified;
+                    h.detail = d.key.clone();
+                    let title = pack.source(&d.source).map_or(d.source.clone(), |s| s.title.clone());
+                    h.cite = Some((title, d.clause.clone()));
+                }
+                out.push(h);
+            }
+        }
+        NormKind::Occupancy { uses } => out.extend(occupancy_hits(f, pack, uses, room_kind)),
         NormKind::Programme { typology } => match pack.programme(typology) {
             Some(p) => out.extend(programme_hits(f, p, pack.conventions().net_share)),
             None => {
@@ -1082,6 +1189,74 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                 out.push(h);
             }
         },
+    }
+    out
+}
+
+/// The pack dimension `key` as a number, with its cite and whether it was checked.
+fn dim_num(pack: &NormPack, key: &str) -> Option<(f64, (String, String), bool)> {
+    let d = pack.dim(key)?;
+    let title = pack.source(&d.source).map_or(d.source.clone(), |s| s.title.clone());
+    Some((d.value.as_f64()?, (title, d.clause.clone()), d.verified))
+}
+
+/// Occupancy of each room of `room_kind`: occupants stated over what its area holds for its
+/// use, more people than one door serves, and door width short of the load.
+fn occupancy_hits(f: &PlanFacts, pack: &NormPack, uses: &[(String, Vec<String>)], room_kind: &[String]) -> Vec<Hit> {
+    let mut out = vec![];
+    let one_exit = dim_num(pack, "egress.single_exit_occupants_max");
+    let per_person = dim_num(pack, "egress.door_width_per_person");
+    let width_of = |k: &ElKey| f.door_sizes.iter().find(|d| d.key == *k).and_then(|d| d.vals.get("width").copied());
+    for (i, r) in f.rooms.iter().enumerate() {
+        if !kind_in(&r.kind, room_kind) {
+            continue;
+        }
+        let area_per = uses
+            .iter()
+            .find(|(_, ks)| ks.contains(&r.kind))
+            .and_then(|(u, _)| dim_num(pack, &format!("egress.occupant_area.{u}")).map(|d| (u.clone(), d)));
+        let held = area_per.as_ref().filter(|(_, d)| d.0 > 0.0).map(|(_, d)| (r.area / d.0 + 1e-9).floor());
+        if let (Some(n), Some(cap), Some((u, (per, cite, ok)))) = (r.occupants, held, area_per.as_ref()) {
+            if n > cap + EPS {
+                let mut h = hit(vec![r.key.clone()], Some(n), Some(cap), "occupants_over");
+                h.detail = format!("{u}: {per} m2 per person");
+                h.verified = *ok;
+                h.cite = Some(cite.clone());
+                out.push(h);
+            }
+        }
+        let load = match (r.occupants, held) {
+            (Some(n), Some(c)) => n.max(c),
+            (n, c) => n.or(c).unwrap_or(0.0),
+        };
+        if load <= 0.0 {
+            continue;
+        }
+        let doors: Vec<&FactDoor> = f.doors.iter().filter(|d| d.rooms.contains(&i)).collect();
+        if let Some((max, cite, ok)) = &one_exit {
+            if load > max + EPS && doors.len() < 2 {
+                let mut els = vec![r.key.clone()];
+                els.extend(doors.iter().map(|d| d.key.clone()));
+                let mut h = hit(els, Some(doors.len() as f64), Some(2.0), "exits_min");
+                h.detail = format!("{load} occupants, one exit serves at most {max}");
+                h.verified = *ok;
+                h.cite = Some(cite.clone());
+                out.push(h);
+            }
+        }
+        if let Some((per, cite, ok)) = &per_person {
+            let total: f64 = doors.iter().filter_map(|d| width_of(&d.key)).sum();
+            let need = load * per;
+            if !doors.is_empty() && total < need - 1e-6 {
+                let mut els = vec![r.key.clone()];
+                els.extend(doors.iter().map(|d| d.key.clone()));
+                let mut h = hit(els, Some(total), Some((need * 1000.0).round() / 1000.0), "exit_width");
+                h.detail = format!("{load} occupants x {per} m");
+                h.verified = *ok;
+                h.cite = Some(cite.clone());
+                out.push(h);
+            }
+        }
     }
     out
 }
@@ -1137,7 +1312,7 @@ pub struct PackFinding {
 
 /// The value a `min`/`max` hit of a one-field formula proposes for its element.
 pub fn fix_of(k: &NormKind, h: &Hit) -> Option<(String, f64)> {
-    let NormKind::Formula { cat, expr: Expr::Var(field), .. } = k else {
+    let (NormKind::Formula { cat, expr: Expr::Var(field), .. } | NormKind::Dim { cat, expr: Expr::Var(field), .. }) = k else {
         return None;
     };
     let v = h.required.filter(|_| matches!(h.what, "min" | "max") && h.elements.len() == 1)?;
@@ -1194,13 +1369,14 @@ fn finding(r: &PackRule, pack: &NormPack, h: Hit) -> PackFinding {
         measured: h.measured,
         required: h.required,
         unit: match h.what {
-            "missing_room" | "no_variant" => "count".into(),
+            "missing_room" | "no_variant" | "occupants_over" | "exits_min" => "count".into(),
+            "exit_width" => "m".into(),
             "storage_share" | "circulation_share" => "ratio".into(),
             "room_area" | "area_min" => "m2".into(),
             _ => r.unit.clone(),
         },
-        source: pack.source(&r.source).map_or(r.source.clone(), |s| s.title.clone()),
-        clause: r.clause.clone(),
+        source: h.cite.as_ref().map(|c| c.0.clone()).unwrap_or_else(|| pack.source(&r.source).map_or(r.source.clone(), |s| s.title.clone())),
+        clause: h.cite.as_ref().map_or(r.clause.clone(), |c| c.1.clone()),
         what: h.what.to_string(),
         detail: h.detail,
         fix: None,
@@ -1244,6 +1420,7 @@ pub fn run_pack(m: &Model, pack: &NormPack, scope: &CheckScope, ctx: &PackCtx) -
                         what: "rule",
                         detail: f.clause.unwrap_or_default(),
                         verified: true,
+                        cite: None,
                     };
                     let mut pf = finding(r, pack, h);
                     pf.unit = f.unit.to_string();

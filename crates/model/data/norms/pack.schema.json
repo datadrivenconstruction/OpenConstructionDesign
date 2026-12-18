@@ -111,7 +111,7 @@
             "depth": {"type": "integer", "minimum": 1, "maximum": 5},
             "discipline": {"type": "string"},
             "applies": {"$ref": "#/$defs/applies"},
-            "check": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["formula", "ratio", "adjacency", "stack", "distance", "programme", "param_present", "param_range", "param_in", "count", "clearance", "unique", "param_value", "cases", "compare"]}}},
+            "check": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["formula", "ratio", "adjacency", "stack", "distance", "programme", "dim", "occupancy", "param_present", "param_range", "param_in", "count", "clearance", "unique", "param_value", "cases", "compare"]}}},
             "unit": {"$ref": "#/$defs/unit"},
             "value": {"$ref": "#/$defs/number"},
             "orig": {"$ref": "#/$defs/orig"},
