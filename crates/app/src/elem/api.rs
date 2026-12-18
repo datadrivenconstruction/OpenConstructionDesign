@@ -27,6 +27,7 @@ fn unit_of(u: Unit) -> (&'static str, &'static str) {
         Unit::Deg => ("angle", "deg"),
         Unit::Pct => ("number", "%"),
         Unit::Count => ("int", ""),
+        Unit::Flag => ("bool", ""),
         Unit::Choice(_) => ("choice", ""),
         Unit::Type(_) => ("type", ""),
     }
@@ -35,6 +36,7 @@ fn unit_of(u: Unit) -> (&'static str, &'static str) {
 fn shown(u: Unit, v: f64) -> String {
     match u {
         Unit::Deg => ddc_model::PVal::Num(v.to_degrees()).text(),
+        Unit::Flag => (v >= 0.5).to_string(),
         Unit::Choice(keys) => keys.get(v as usize).map_or_else(|| v.to_string(), |k| choice_word(k).to_string()),
         _ => ddc_model::PVal::Num(v).text(),
     }
@@ -178,6 +180,11 @@ fn parse_native(r: &Row, text: &str) -> Result<f64, Error> {
         Unit::Choice(keys) => match keys.iter().position(|k| choice_word(k).eq_ignore_ascii_case(t) || *k == t) {
             Some(i) => i as f64,
             None => t.parse::<usize>().ok().filter(|i| *i < keys.len()).ok_or_else(bad)? as f64,
+        },
+        Unit::Flag => match t.to_ascii_lowercase().as_str() {
+            "true" | "1" => 1.0,
+            "false" | "0" => 0.0,
+            _ => return Err(bad()),
         },
         Unit::Deg => ddc_model::num_text::parse_stored(t).ok_or_else(bad)?.to_radians(),
         _ => ddc_model::num_text::parse_stored(t).ok_or_else(bad)?,

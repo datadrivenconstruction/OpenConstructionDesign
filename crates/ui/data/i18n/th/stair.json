@@ -11,6 +11,10 @@
  "stair.broken": "บันไดนี้ไม่พอดีกับระดับของมัน",
  "railing.host_stair": "อยู่บนบันได #{id}",
  "railing.host_path": "ราวกันตกแบบร่าง",
+ "railing.host_ramp": "อยู่บนทางลาด #{id}",
+ "railing.host_floor": "อยู่บนพื้น #{id}",
+ "railing.follows_host": "ตามโฮสต์: แก้ไขโฮสต์เพื่อเปลี่ยนแนว",
+ "railing.select_host": "เลือกโฮสต์",
  "railing.length": "ความยาว",
  "stair.deleted_with": "พร้อมราวกันตกที่รองรับ {n} ชิ้น"
 }

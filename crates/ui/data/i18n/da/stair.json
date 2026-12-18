@@ -11,6 +11,10 @@
  "stair.broken": "Denne trappe passer ikke til sine etager",
  "railing.host_stair": "Placeret på trappe #{id}",
  "railing.host_path": "Skitsér rækværk",
+ "railing.host_ramp": "Placeret på rampe #{id}",
+ "railing.host_floor": "Placeret på dæk #{id}",
+ "railing.follows_host": "Følger sin vært: rediger værten for at ændre forløbet",
+ "railing.select_host": "Vælg vært",
  "railing.length": "Længde",
  "stair.deleted_with": "med {n} tilknyttede rækværker"
 }

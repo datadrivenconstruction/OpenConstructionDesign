@@ -365,6 +365,13 @@ fn field(ui: &mut egui::Ui, cat: &Catalog, f: &Field, v: &mut f64, u: Units, id:
         Unit::Deg => kv(ui, v, ui_kit::NumKind::DEG, "°"),
         Unit::Pct => kv(ui, v, ui_kit::NumKind::PCT, "%"),
         Unit::Count => kv(ui, v, ui_kit::NumKind::COUNT, ""),
+        Unit::Flag => match ui_kit::kv_check(ui, &name, Some(*v >= 0.5)) {
+            Some(on) => {
+                *v = f64::from(u8::from(on));
+                true
+            }
+            None => false,
+        },
         Unit::Choice(keys) => {
             let before = idx(*v).min(keys.len() - 1);
             let mut i = before;

@@ -60,6 +60,7 @@
  "geom.words": "korkeus,leveys,pituus,syvyys,paksuus,siirtymä,korkeusasema,säde,halkaisija,ympärysmitta,pinta-ala,tilavuus,kaltevuus,kulma,alapuite,ulokkeen pituus",
  "geom.stair_shape": "Muoto",
  "geom.stair_turn": "Käännös",
+ "geom.spiral_post": "Keskitolppa",
  "geom.shape.straight": "Suora",
  "geom.shape.l": "L-muotoinen",
  "geom.shape.u": "U-muotoinen",

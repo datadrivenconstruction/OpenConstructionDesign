@@ -11,6 +11,10 @@
  "stair.broken": "Esta escada não se ajusta aos seus níveis",
  "railing.host_stair": "Associado à escada n.º {id}",
  "railing.host_path": "Desenhar guarda-corpo",
+ "railing.host_ramp": "Associado à rampa n.º {id}",
+ "railing.host_floor": "Associado à laje n.º {id}",
+ "railing.follows_host": "Segue o hospedeiro: edite o hospedeiro para alterar o percurso",
+ "railing.select_host": "Escolher hospedeiro",
  "railing.length": "Comprimento",
  "stair.deleted_with": "com {n} guarda-corpos associados"
 }

@@ -11,6 +11,10 @@
  "stair.broken": "Tämä porras ei sovi sen tasoihin",
  "railing.host_stair": "Isäntänä porras #{id}",
  "railing.host_path": "Piirrä kaide",
+ "railing.host_ramp": "Isäntänä luiska #{id}",
+ "railing.host_floor": "Isäntänä lattia #{id}",
+ "railing.follows_host": "Seuraa isäntäänsä: muuta reittiä muokkaamalla isäntää",
+ "railing.select_host": "Valitse isäntä",
  "railing.length": "Pituus",
  "stair.deleted_with": "{n} isäntäkaiteen kanssa"
 }

@@ -138,6 +138,10 @@ fn next_text(r: &Row, cur: f64) -> (f64, String) {
             let i = (cur as usize + 1) % keys.len().max(1);
             (i as f64, keys[i].rsplit('.').next().unwrap_or(keys[i]).to_string())
         }
+        Unit::Flag => {
+            let v = 1.0 - cur;
+            (v, (v >= 0.5).to_string())
+        }
         Unit::Deg => {
             let v = cur + if r.delta != 0.0 { r.delta } else { 0.1 };
             (v, ddc_model::PVal::Num(v.to_degrees()).text())

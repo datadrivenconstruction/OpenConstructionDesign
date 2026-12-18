@@ -88,6 +88,7 @@ mod ddcf_library_tests;
 mod ddcf_library2_tests;
 mod annot_text;
 mod boundary_link;
+pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
 mod changes;
@@ -399,6 +400,7 @@ pub use boundary_link::{
     LinkedEdge,
 };
 pub use annot_text::AnnoBatchItem;
+pub use edge_host::{host_kind as railing_host_kind, Anchor as EdgeAnchor, EdgeHost};
 pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,

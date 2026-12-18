@@ -570,6 +570,8 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
                 let (at, _) = railing_edge(m, st, side)?;
                 out.push(g(Role::Width, at));
             }
+            // the path of a railing on another host is the host's to change
+            None if m.railing_follows(id)?.is_some() => {}
             None => {
                 for (i, p) in m.railing_path(id)?.iter().enumerate() {
                     out.push(g(Role::Vertex(i), v2(p.0, p.1)));

@@ -60,6 +60,7 @@
  "geom.words": "wysokość,szerokość,długość,głębokość,grubość,przesunięcie,rzędna,promień,średnica,obwód,pole,objętość,nachylenie,kąt,parapet,wysięg",
  "geom.stair_shape": "Kształt",
  "geom.stair_turn": "Skręt",
+ "geom.spiral_post": "Słup środkowy",
  "geom.shape.straight": "Prosty",
  "geom.shape.l": "Kształt L",
  "geom.shape.u": "Kształt U",

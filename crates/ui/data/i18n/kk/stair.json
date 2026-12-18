@@ -11,6 +11,10 @@
  "stair.broken": "Бұл баспалдақ өз деңгейлеріне сәйкес келмейді",
  "railing.host_stair": "#{id} баспалдағына орналасқан",
  "railing.host_path": "Эскиз бойынша қоршау",
+ "railing.host_ramp": "#{id} пандусына орналасқан",
+ "railing.host_floor": "#{id} еденіне орналасқан",
+ "railing.follows_host": "Негізіне ереді: жолын өзгерту үшін негізін өңдеңіз",
+ "railing.select_host": "Негізін таңдау",
  "railing.length": "Ұзындығы",
  "stair.deleted_with": "{n} орналасқан қоршаумен бірге"
 }

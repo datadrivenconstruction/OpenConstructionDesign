@@ -11,6 +11,10 @@
  "stair.broken": "Ez a lépcső nem illeszkedik a szintjeihez",
  "railing.host_stair": "A(z) #{id} lépcsőn",
  "railing.host_path": "Vázolt korlát",
+ "railing.host_ramp": "A(z) #{id} rámpán",
+ "railing.host_floor": "A(z) #{id} födémen",
+ "railing.follows_host": "Követi a hordozó elemet: a vonal módosításához azt szerkessze",
+ "railing.select_host": "Hordozó elem kijelölése",
  "railing.length": "Hossz",
  "stair.deleted_with": "{n} hozzá tartozó korláttal"
 }

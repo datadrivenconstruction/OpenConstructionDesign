@@ -75,6 +75,7 @@ const INERT: &[&str] = &[
     "zone_room",
     "mep_port",
     "boundary_link",
+    "railing_host",
     // written by the measurement refresh only
     "measure_geo",
     "measure_ref",
@@ -550,7 +551,9 @@ struct Plan {
     dims: bool,
     /// Saved measurements with changed rows.
     measures: BTreeSet<i64>,
-    stairs: bool,
+    /// Stairs and railings with changed rows: only their quantities are taken anew.
+    stairs: BTreeSet<i64>,
+    rails: BTreeSet<i64>,
     /// Steel connections with changed rows: only they are rebuilt.
     conns: BTreeSet<i64>,
     /// Current row owners for the index.
@@ -573,6 +576,7 @@ impl Plan {
         let mut openings: Vec<i64> = vec![];
         let mut seps: Vec<i64> = vec![];
         let mut vertices: Vec<i64> = vec![];
+        let mut points: Vec<i64> = vec![];
         let mut members = false;
         for (t, ids) in rows {
             let t = t.as_str();
@@ -593,11 +597,14 @@ impl Plan {
                 "comp" => p.comps.extend(ids),
                 "dim" => p.dims = true,
                 "measure" => p.measures.extend(ids),
-                "stair" | "railing" | "railing_vertex" => p.stairs = true,
+                "stair" => p.stairs.extend(ids),
+                "railing" => p.rails.extend(ids),
+                "railing_vertex" => points.extend(ids),
                 "steel_conn" => p.conns.extend(ids),
                 _ => return Ok(None),
             }
         }
+        crate::stairs::dirty_railings(db, &p.stairs, &points, &mut p.rails)?;
         for o in openings {
             let now = one(db, "SELECT wall FROM opening WHERE id=?1", o)?;
             p.walls
@@ -852,8 +859,8 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
     if shafts {
         crate::shafts::regenerate(db)?;
     }
-    if p.stairs {
-        crate::stairs::regenerate(db)?;
+    if !(p.stairs.is_empty() && p.rails.is_empty()) {
+        crate::stairs::regenerate_ids(db, &p.stairs, &p.rails)?;
     }
     if !p.comps.is_empty() {
         crate::components::regenerate_ids(db, &p.comps)?;
