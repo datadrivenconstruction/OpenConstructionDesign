@@ -244,7 +244,7 @@ fn ground_env(o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     let fine = 1.0 - smoothstep(15.0, 60.0, t);
     let wide = 1.0 - smoothstep(250.0, 1200.0, t);
     let mott = 1.0 + wide * (0.22 * vnoise2(p * 0.07) - 0.11) + fine * (0.16 * vnoise2(p * 0.8) - 0.08);
-    let tint = mix(vec3<f32>(0.25, 0.29, 0.19), vec3<f32>(0.31, 0.30, 0.22), vnoise2(p * 0.021 + vec2<f32>(7.3, 1.9)) * wide);
+    let tint = mix(vec3<f32>(0.21, 0.30, 0.14), vec3<f32>(0.30, 0.32, 0.19), vnoise2(p * 0.021 + vec2<f32>(7.3, 1.9)) * wide);
     let l = normalize(-u.light_dir.xyz);
     let sun = u.sun.xyz * max(l.z, 0.0) * (1.0 - step(0.5, u.tone.y));
     let top = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);

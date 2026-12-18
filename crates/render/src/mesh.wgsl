@@ -261,12 +261,18 @@ fn sun_light(p: vec3<f32>, n: vec3<f32>) -> f32 {
     let row2 = vec3<f32>(u.light_vp[0].z, u.light_vp[1].z, u.light_vp[2].z);
     let z = c.z + (0.5 + slope) * tm * length(row2);
     if (u.params.z > 1.5) { return sun_soft(uv, z, tm, length(row2)); }
-    // comparison taps with bilinear filtering: 4 at a 0.9 texel step
+    // comparison taps with bilinear filtering: 4 at a 0.9 texel step; accumulated samples shift
+    // them within a disc (golden angle), so the mean has a soft edge from one map
     let o = texel * 0.9;
-    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, uv + vec2<f32>(-o.x, -o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + vec2<f32>(o.x, -o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + vec2<f32>(-o.x, o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + vec2<f32>(o.x, o.y), z);
+    var uj = uv;
+    if (u.post.z > 0.5) {
+        let ang = u.post.z * 2.3999632;
+        uj = uv + vec2<f32>(cos(ang), sin(ang)) * texel * 1.5 * sqrt(fract(u.post.z * 0.618034));
+    }
+    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, -o.y), z)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, -o.y), z)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, o.y), z)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, o.y), z);
     return s * 0.25;
 }
 
