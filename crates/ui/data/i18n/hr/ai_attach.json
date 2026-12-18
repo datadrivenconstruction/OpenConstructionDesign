@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Odabrani model ne vidi slike. Odaberite drugi model u postavkama.",
  "ai.att.plan_web": "Čitanje slike kao tlocrta nije dostupno u pregledniku",
  "ai.att.plan_cut": "Odgovor je odrezan",
- "ai.att.plan_bad": "Slika se nije mogla otvoriti"
+ "ai.att.plan_bad": "Slika se nije mogla otvoriti",
+ "ai.att.fixed": "Ispravljeno: {what}",
+ "ai.att.fix_thickness": "{n} debljina zidova izjednačeno na zajedničku",
+ "ai.att.fix_empty": "{n} praznih zidova izostavljeno",
+ "ai.att.fix_joined": "{n} dijelova zidova spojeno ili duplikata izostavljeno",
+ "ai.att.fix_corners": "{n} krajeva zidova pomaknuto u kutove",
+ "ai.att.fix_dims": "{n} zidova pomaknuto na ispisane {axis} mjere",
+ "ai.att.fix_openings": "{n} otvora pomaknuto na svoje zidove",
+ "ai.att.fix_scale": "Mjerilo lista 1:{scale} očitano iz mjera: podudara se {n} brojeva"
 }
