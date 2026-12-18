@@ -355,8 +355,8 @@ impl Run<'_, '_, '_> {
         // widest first: the narrow risers fill what is left of the place
         let mut nets = vec![];
         if vent {
-            nets.push(Net::new("ventilation", "Supply air", SystemKind::SupplyAir, radius(air), 0.28));
-            nets.push(Net::new("ventilation", "Extract air", SystemKind::ReturnAir, radius(air), 0.28));
+            nets.push(Net::new("ventilation", "Supply air", SystemKind::SupplyAir, radius(air), 0.0));
+            nets.push(Net::new("ventilation", "Extract air", SystemKind::ReturnAir, radius(air), 0.0));
         }
         if sprink {
             nets.push(Net::new("sprinklers", "Sprinkler", SystemKind::Sprinkler, 0.06, 0.12));
@@ -510,8 +510,8 @@ impl Run<'_, '_, '_> {
             if heating && n.radiators > 0 {
                 let r = &self.b.rooms[i];
                 let under: Vec<P> =
-                    self.b.levels[li].windows.iter().copied().filter(|w| r.area.clearance(*w) < 0.5).collect();
-                let spots = self.b.along(i, n.radiators, 1.0, 0.2, true, &under);
+                    self.b.levels[li].windows.iter().map(|w| w.0).filter(|w| r.area.clearance(*w) < 0.5).collect();
+                let spots = self.b.along_wall(i, n.radiators, (1.0, 0.2), true, true, &under);
                 let q = heat / (4186.0 * assume::HEAT_DT) / spots.len().max(1) as f64;
                 for s in &spots {
                     if let Some(mut spec) = self.b.on_wall(li, "Radiator", "1000x500", s, 0.0) {
@@ -600,6 +600,15 @@ impl Run<'_, '_, '_> {
                 .filter_map(|o| o.riser.map(|p| (o, p)))
                 .flat_map(|(o, p)| levels.iter().map(move |l| (o.name.to_string(), *l, p, o.half)))
                 .collect();
+            // the connectors of plant still to be joined keep the way up free
+            let mut keep = keep;
+            for (o, (comp, port)) in nets[k + 1..].iter().filter_map(|o| o.source.as_ref().map(|s| (o, s))) {
+                let p = self.cx.ed.model.component_ports(Some(*comp))?;
+                if let Some(p) = p.iter().find(|p| p.name == *port && p.dir.2 > 0.5) {
+                    keep.push((o.name.to_string(), self.level_of(*comp), (p.at.0, p.at.1), p.size / 2.0 + 0.05));
+                }
+            }
+            let t0 = std::time::Instant::now();
             let (mut sum, mut why) = (RouteMetrics::default(), vec![]);
             let to = if n.kind == SystemKind::Power {
                 self.power(n, puts, ids, &mut sum, &mut why)?
@@ -608,6 +617,7 @@ impl Run<'_, '_, '_> {
                 self.build(reqs, &keep, &mut sum, &mut why)?;
                 n.to.clone()
             };
+            trace(n.name, t0);
             for t in &to {
                 if let Some(r) = room_of.get(&t.0) {
                     wants.entry(n.group.to_string()).or_default().insert(*r);
@@ -642,6 +652,11 @@ impl Run<'_, '_, '_> {
             }
         }
         Ok(())
+    }
+
+    fn level_of(&self, comp: i64) -> i64 {
+        let q = "SELECT level FROM comp WHERE id=?1";
+        self.cx.ed.model.sql().query_row(q, [comp], |r| r.get(0)).unwrap_or(0)
     }
 
     /// Power of every storey: its board on the common riser, lights and sockets in circuits.

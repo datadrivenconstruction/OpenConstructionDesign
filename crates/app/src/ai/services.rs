@@ -104,7 +104,8 @@ struct Level {
     drop: f64,
     walls: Vec<Wall>,
     doors: Vec<P>,
-    windows: Vec<P>,
+    /// Middle and half width of the windows.
+    windows: Vec<(P, f64)>,
     /// Plan boxes taken near the floor, and at the ceiling.
     floor: Vec<(P, P)>,
     ceiling: Vec<(P, P)>,
@@ -247,7 +248,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         }
         let under = m.mep_underside(id)?;
         let clear = under - z;
-        let drop = if clear > assume::TALL { clear - 0.8 } else { (clear - 0.55).max(2.4).min(clear - 0.3) };
+        let drop = if clear > assume::TALL { clear - 0.8 } else { (clear - 0.75).max(2.25).min(clear - 0.3) };
         let walls = rows(
             m,
             "SELECT w.id, w.ax, w.ay, w.bx, w.by, \
@@ -258,13 +259,13 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         )?;
         let windows = rows(
             m,
-            "SELECT w.ax, w.ay, w.bx, w.by, o.along + o.width / 2 FROM opening o JOIN wall w ON w.id=o.wall \
+            "SELECT w.ax, w.ay, w.bx, w.by, o.along + o.width / 2, o.width / 2 FROM opening o JOIN wall w ON w.id=o.wall \
              WHERE o.kind='window' AND w.level=?1",
             id,
             |r| {
                 let (a, b): (P, P) = ((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?));
                 let t = r.get::<_, f64>(4)? / dist(a, b).max(1e-6);
-                Ok((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
+                Ok(((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), r.get(5)?))
             },
         )?;
         b.levels.push(Level {
@@ -341,10 +342,20 @@ impl Building {
 
     /// Up to `n` free spots spread evenly along the walls; the taken places are marked.
     fn along(&mut self, ri: usize, n: usize, w: f64, d: f64, hosted: bool, near: &[P]) -> Vec<Spot> {
+        self.along_wall(ri, n, (w, d), hosted, false, near)
+    }
+
+    /// `along`; `riser`: with no window over the place.
+    fn along_wall(&mut self, ri: usize, n: usize, (w, d): (f64, f64), hosted: bool, riser: bool, near: &[P]) -> Vec<Spot> {
         let r = &self.rooms[ri];
         let mut all = self.spots(r);
         if hosted {
             all.retain(|s| s.wall.is_some());
+        }
+        if riser {
+            // the pipes rise in the wall beside the window, never behind it
+            let win = &self.levels[r.level].windows;
+            all.retain(|s| win.iter().all(|(q, h)| dist(s.p, *q) > h + w / 2.0 + 0.2));
         }
         let li = r.level;
         let mut out: Vec<Spot> = vec![];
@@ -470,6 +481,16 @@ fn step(build: MepBuild) -> ModelStep {
     ModelStep::Mep { build: Box::new(build), expect: vec![] }
 }
 
+/// Plans made for one system at most, the parts of a refused one included.
+const TRIES: usize = 24;
+
+/// Seconds per system on stderr when `DDC_LAYOUT_TRACE` is set.
+fn trace(what: &str, since: std::time::Instant) {
+    if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+        eprintln!("layout {what}: {:.1} s", since.elapsed().as_secs_f64());
+    }
+}
+
 struct Run<'a, 'b, 'c> {
     cx: &'a mut CompileCx<'b>,
     out: &'c mut Vec<ModelStep>,
@@ -560,13 +581,20 @@ impl Run<'_, '_, '_> {
     /// halves of its targets, so one bad end costs itself alone.
     fn build(&mut self, reqs: Vec<NetReq>, keep: &[(String, i64, P, f64)], sum: &mut RouteMetrics, why: &mut Vec<String>) -> Result<(), PlanError> {
         let mut todo = vec![reqs];
+        let mut tries = 0;
         while let Some(mut reqs) = todo.pop() {
+            tries += 1;
+            if tries > TRIES {
+                // the rest would take minutes for a few ends: they are named instead
+                sum.failed.extend(reqs.into_iter().flat_map(|r| r.to));
+                continue;
+            }
             for r in &mut reqs {
                 self.go_on(r)?;
             }
             let (b, notes) = self.cx.ed.model.mep_plan_layout(&reqs, keep)?;
-            let fits = b.runs.is_empty() || push(self.cx, self.out, step(b)).is_ok();
-            if fits {
+            let done = if b.runs.is_empty() { Ok(vec![]) } else { push(self.cx, self.out, step(b)) };
+            let Err(no) = done else {
                 self.declare();
                 for (r, n) in reqs.iter().zip(notes) {
                     match n {
@@ -581,12 +609,12 @@ impl Run<'_, '_, '_> {
                     }
                 }
                 continue;
-            }
+            };
             if reqs.len() > 1 {
                 todo.extend(reqs.into_iter().rev().map(|r| vec![r]));
                 continue;
             }
-            self.retry(&reqs[0], "its pieces do not fit together", &mut todo, sum, why);
+            self.retry(&reqs[0], &no.0, &mut todo, sum, why);
         }
         Ok(())
     }

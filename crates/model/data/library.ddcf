@@ -6239,7 +6239,7 @@ connector Cold pipe cold_water at(Centre + Width / 2 - 50mm, Wall, Elevation + H
 ddcf 3
 family Heat Generator
 version 1.0.0
-uid 397d5fcef3a638b60b3ca4815c0616a0
+uid 312134d8fd69fef3c20946a26ee63bc6
 kind generic
 license AGPL-3.0-only
 provenance "OCD project, original generic geometry"
@@ -6274,7 +6274,7 @@ connector Return pipe heating inlet at(Width / 4, 0, Height) dir(0, 0, 1) size(P
 ddcf 3
 family Cooling Cassette
 version 1.0.0
-uid 97a8b5729ffe054d07b1c974d303085d
+uid 7743adec839b1469a7904cd716aa8830
 kind generic
 license AGPL-3.0-only
 provenance "OCD project, original generic geometry"
@@ -6307,7 +6307,7 @@ connector CHWR pipe chilled_water outlet at(Size / 2 - 25mm, Size / 5, Height / 
 ddcf 3
 family Water Entry
 version 1.0.0
-uid 4641cc2eb4cde800c325dcfa50b207de
+uid b7359c52f29cba034dd8fb896a8bd85c
 kind generic
 license AGPL-3.0-only
 provenance "OCD project, original generic geometry"

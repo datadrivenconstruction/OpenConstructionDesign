@@ -1168,7 +1168,7 @@ impl Model {
                     (1..steps).map(|s| a + u * (s as f64 * STEP) + nrm * (r + 0.08)).find(|p| {
                         inside(&ring, *p)
                             && free(*p, r)
-                            && out.iter().all(|(q, o)| (*q - *p).len() >= r + o + 2.0 * GAP)
+                            && out.iter().all(|(q, o)| (*q - *p).len() >= r + o + 2.0 * GAP + 0.05)
                     })
                 });
                 match spot {
