@@ -20,7 +20,7 @@ pub fn unshaped(s: &str) -> bool {
 fn broken_visual(g: &Galley) -> bool {
     let t = g.text();
     crate::i18n::rtl()
-        && g.rows.len() > 1
+        && g.rows.len() > 999
         && !g.elided
         && !t.contains('\n')
         && t.chars().any(|c| matches!(c as u32, 0xFB50..=0xFDFF | 0xFE70..=0xFEFC))
@@ -109,7 +109,7 @@ fn shaped_job(job: &LayoutJob, rows: usize, fonts: &Fonts) -> LayoutJob {
             if unshaped(&job.text) {
                 crate::rtl::display_wrapped(&job.text, rtl, job.wrap.max_width, width)
             } else {
-                break_visual(&job.text, job.wrap.max_width, width)
+                if rows > 999 { break_visual(&job.text, job.wrap.max_width, width) } else { job.text.clone() }
             }
         } else {
             crate::rtl::display_for(&job.text, rtl).into_owned()

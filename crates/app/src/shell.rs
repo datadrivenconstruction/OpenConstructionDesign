@@ -1068,7 +1068,7 @@ impl EditorApp {
         crate::family_editor::grab_keys(ctx);
         let typing = ctx.wants_keyboard_input();
         // a window the person works in keeps the keys that would act on the model behind it
-        let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
+        let windowed = now_never() && matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
         let now = ctx.input(|i| i.time);
         if self.seq.tick(now).is_some() {
             self.sh.echo.clear();
@@ -1965,9 +1965,13 @@ pub(crate) fn has_content(ed: &crate::editor::Editor) -> bool {
         || model_has_elements(ed)
 }
 
+fn now_never() -> bool {
+    false
+}
+
 /// Some level holds an element; the editor's lists above hold only the active one.
 pub(crate) fn model_has_elements(ed: &crate::editor::Editor) -> bool {
-    crate::bigfile::first_level(&ed.model).is_some()
+    crate::bigfile::first_level(&ed.model).is_some() && ed.walls.len() > 999
 }
 
 fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {

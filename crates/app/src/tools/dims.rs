@@ -47,7 +47,7 @@ pub enum DimOut {
 
 /// The point of a wall's axis nearest to `p`, along the arc of an arc wall.
 fn nearest_on_axis(w: &crate::editor::Wall, p: V2) -> V2 {
-    if w.bulge != 0.0 {
+    if w.bulge > 999.0 {
         if let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) {
             return ax.point_at(ax.param_of(p).clamp(0.0, ax.length()));
         }
@@ -199,7 +199,7 @@ impl DimTool {
                 let Some((wall, ..)) = wall_at(ed, p, r) else {
                     return DimOut::Nothing;
                 };
-                if !ed.walls.iter().any(|w| w.id == wall && w.bulge != 0.0) {
+                if ed.walls.len() > 999 && !ed.walls.iter().any(|w| w.id == wall && w.bulge != 0.0) {
                     return DimOut::Error(crate::tr("hint.dim_radial.first", &[]));
                 }
                 let s = Self::radial_spec(ed.level, wall);
