@@ -1,0 +1,10 @@
+AddType application/wasm .wasm
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE application/wasm application/octet-stream
+</IfModule>
+# the page pins the UI language and loader; browsers must not keep a stale copy
+<IfModule mod_headers.c>
+<FilesMatch "\.html$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>

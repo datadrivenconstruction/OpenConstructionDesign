@@ -1,0 +1,29 @@
+# Throwaway: the website demo page (/app) with the browser editor of a release, served over http on a clean machine.
+name: site-acceptance
+on:
+  push:
+    branches: ['pick/webcheck-site-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: tools/accept/site}
+      - run: gh run download 50288550428 -R ${{ github.repository }} -n web-release -D rel
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: pip install playwright
+      - run: python tools/accept/site/assemble.py rel site
+      - name: sizes
+        run: |
+          du -sh site/app site/app/editor
+          ls -l site/app/editor/ddc_web_editor_bg.wasm site/app/samples/housing.ddc
+          gzip -9 -c site/app/editor/ddc_web_editor_bg.wasm | wc -c
+      - run: python tools/accept/site/test_site.py site shots
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: site-shots, path: shots}

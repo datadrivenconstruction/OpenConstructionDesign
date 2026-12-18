@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Online demo · OpenConstruction Design</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f4f4; font: 15px/1.4 system-ui, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; }
+  #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; color: #333; background: #f4f4f4; }
+  #load b { font-size: 18px; }
+  #bar { width: 260px; height: 4px; background: #ddd; border-radius: 2px; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: #e2552b; transition: width .2s; }
+  #back { position: fixed; right: 12px; bottom: 12px; padding: 6px 12px; background: #111; color: #fff; border-radius: 6px; text-decoration: none; font-size: 13px; z-index: 2; }
+</style>
+</head>
+<body>
+<canvas id="ddc"></canvas>
+<div id="load"><b id="ttl">Loading the editor…</b><div id="bar"><i></i></div><span id="msg">One download, then the editor runs right in this tab. Nothing is uploaded.</span></div>
+<a id="back" href="../">← Site</a>
+<script type="module">
+  // the full desktop editor compiled to WebAssembly, opened on a sample project; nothing is uploaded anywhere
+  // the version in the URLs keeps a browser from pairing an old cached file with the new editor; it equals editor/manifest.json "version"
+  const V = "2.0.5-web.1";
+  // the web build has no look API yet: run the look command through the command palette, behind the loading screen
+  const wait = (ms) => new Promise((s) => setTimeout(s, ms));
+  async function look(cmd) {
+    try {
+      const c = document.getElementById("ddc"), r = c.getBoundingClientRect();
+      const o = { clientX: r.left + r.width / 2, clientY: r.top + 20, bubbles: true, pointerId: 1, pointerType: "mouse", button: 0 };
+      await wait(300);
+      for (const t of ["pointermove", "pointerdown", "mousedown"]) c.dispatchEvent(new (t[0] == "p" ? PointerEvent : MouseEvent)(t, { ...o, buttons: 1 }));
+      for (const t of ["pointerup", "mouseup", "click"]) c.dispatchEvent(new (t[0] == "p" ? PointerEvent : MouseEvent)(t, { ...o, buttons: 0 }));
+      await wait(500);
+      const inp = document.activeElement?.tagName == "INPUT" ? document.activeElement : null;
+      if (!inp) return;
+      inp.value = cmd; inp.dispatchEvent(new InputEvent("input", { data: cmd, inputType: "insertText", bubbles: true }));
+      await wait(500);
+      for (const t of ["keydown", "keyup"]) inp.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", bubbles: true }));
+      await wait(500);
+      for (const t of ["keydown", "keyup"]) inp.dispatchEvent(new KeyboardEvent(t, { key: "Escape", code: "Escape", bubbles: true }));
+      await wait(300);
+      // move the pointer away so the search box tooltip does not stay up
+      for (const t of ["pointermove", "pointerout", "pointerleave", "mouseout"]) c.dispatchEvent(new (t[0] == "p" ? PointerEvent : MouseEvent)(t, { ...o, clientY: r.top + r.height / 2, buttons: 0 }));
+    } catch (_) {}
+  }
+  const q = new URLSearchParams(location.search), bar = document.querySelector("#bar i"), msg = document.getElementById("msg"), ttl = document.getElementById("ttl");
+  const project = /^samples\/[\w-]+\.ddc$/.test(q.get("project") || "") ? q.get("project") : "samples/housing.ddc";
+  try {
+    const wasm = fetch(`editor/ddc_web_editor_bg.wasm?v=${V}`).then(async (r) => {
+      if (!r.ok) throw new Error(`editor wasm: ${r.status}`);
+      // a compressed transfer reports the packed size: the unpacked size comes from the bundle manifest
+      let n = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0;
+      if (!n) n = (await fetch(`editor/manifest.json?v=${V}`).then((m) => m.json(), () => null))?.files?.find((f) => f.path == "ddc_web_editor_bg.wasm")?.bytes || 0;
+      const rd = r.body.getReader(), parts = [];
+      for (let got = 0;;) {
+        const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length;
+        if (n) { const f = Math.min(1, got / n); bar.style.width = `${Math.round(f * 900) / 10}%`; ttl.textContent = `Loading the editor… ${Math.round(f * 90)}%`; }
+      }
+      return new Response(new Blob(parts), { headers: { "content-type": "application/wasm" } });
+    });
+    const model = fetch(`${project}?v=${V}`).then((r) => { if (!r.ok) throw new Error(`${project}: ${r.status}`); return r.arrayBuffer(); });
+    const { default: init, WebEditor } = await import(`./editor/ddc_web_editor.js?v=${V}`);
+    await init({ module_or_path: wasm });
+    ttl.textContent = "Starting the editor…"; bar.style.width = "95%";
+    const ed = new WebEditor();
+    await ed.start("ddc", false, false);
+    // the demo is English only: saved settings or the browser language must not switch it
+    const en = () => { try { ed.set_locale("en"); } catch (_) {} };
+    en();
+    ed.load_model(new Uint8Array(await model));
+    en(); for (const ms of [500, 2000, 5000]) setTimeout(en, ms);
+    if (innerWidth >= 900) { await look("Colour look"); await look("Blue accent"); } // narrow screens have no search box at the top
+    const touch = navigator.maxTouchPoints > 0 && !matchMedia("(pointer: fine)").matches;
+    ed.set_view_only(touch || innerWidth < 900);
+    window.ddc = { ed, started: true };
+    document.getElementById("load").remove();
+  } catch (e) {
+    console.error(e);
+    msg.textContent = "The editor could not start in this browser. Try a current Chrome, Edge or Firefox on a desktop, or download the desktop editor.";
+  }
+</script>
+</body>
+</html>
