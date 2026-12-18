@@ -117,7 +117,9 @@ fn audit(label: &str, mut ed: Editor) {
                 off += 1;
             }
         }
-        let cut = key.starts_with("plan:") || key.starts_with("section");
+        // from 1:200 on cut walls are filled, not hatched; a roof plan cuts no wall
+        let fine = c.placed.iter().all(|p| p.scale < 200.0);
+        let cut = key.starts_with("section") || (key.starts_with("plan:") && fine && !sh.name.contains("Roof"));
         let mut note = |ok: bool, what: String| {
             if !ok {
                 bad.push(format!("{label} {name}: {what}"));
