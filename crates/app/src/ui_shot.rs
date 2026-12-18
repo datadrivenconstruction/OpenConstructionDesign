@@ -33,6 +33,7 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
+//!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo window|plan  a scanned 8 x 6 m room as a point cloud; `window`: the Point clouds window open
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
@@ -87,6 +88,7 @@ const ACTIONS: &[&str] = &[
     "eye",
     "target",
     "open-sheet",
+    "drawing-set",
     "onboard",
     "sheet-demo",
     "issues-demo",
@@ -735,6 +737,9 @@ pub fn run(
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;
                 let id = all.get(n.max(1) - 1).ok_or_else(|| err("no such sheet"))?.0;
                 crate::sheet_view::open(id);
+            }
+            "drawing-set" => {
+                crate::sheet_view::drawing_set_now(&mut app.ed, app.sh.cat.lang).map_err(|e| err(&e))?;
             }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
             "library-demo" => crate::shell::panels::browser::library_demo(&s.arg).map_err(|e| err(&e))?,

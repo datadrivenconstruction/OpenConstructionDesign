@@ -2785,6 +2785,13 @@ fn cmd_print(app: &mut EditorApp) {
 /// with plans only, the same options and the same build.
 pub const PLAN_SHEETS_CMD: &str = "view.plan_sheets";
 
+/// The whole drawing set with the assistant's defaults, as `create_drawing_set` with no
+/// options builds it: tags, axes, plans, sections, elevations, schedules; one undo step.
+pub fn drawing_set_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
+    let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &serde_json::json!({}), ui.code())?;
+    build_drawing_set(ed, o, ui)
+}
+
 /// The sheet ids `PLAN_SHEETS_CMD` made, in order; one undo step.
 pub fn plan_sheets_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
     let a = serde_json::json!({ "sections": false, "elevations": false, "schedules": false });

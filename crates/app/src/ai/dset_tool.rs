@@ -127,7 +127,9 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         true => vec![],
         false => ddc_io::sheets::levels_without_plan(&c.ed.model).map_err(|e| e.0)?,
     };
+    let axes_before = c.ed.model.grids().map(|g| g.len()).unwrap_or(0);
     let added = c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor)?;
+    let axes_added = c.ed.model.grids().map(|g| g.len()).unwrap_or(0).saturating_sub(axes_before);
     // the set already is as asked: nothing to draft, which is the answer
     let unchanged = c.take_back_unchanged(added.0)?;
     let m = &c.ed.model;
@@ -153,6 +155,9 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     o.put("stamp", &stamp.0);
     o.put("stamp_empty", &stamp.1);
     o.put("marks_assigned", &json!(marks));
+    if axes_added > 0 && !unchanged {
+        o.put("axes_added", &json!(axes_added));
+    }
     if !dropped.is_empty() {
         let names: Vec<String> = dropped.iter().take(LISTED).map(|n| fmt::text(n)).collect();
         o.put("levels_without_plan", &json!(names));
