@@ -281,7 +281,7 @@ fn build(
 ) -> Result<Report, PubError> {
     let t = Instant::now();
     let mut ed = open(&a.file)?;
-    step("open", t, steps, progress);
+    step("open", t, steps, progress)?;
     let p = assemble(&mut ed, a, steps, notes, progress, Some(work), depth, brief_bytes, brief, parent, revision_id, created_at)?;
 
     let t = Instant::now();
@@ -295,7 +295,7 @@ fn build(
         return fail("internal", format!("the written package does not match its manifest: {e}"));
     }
     std::fs::rename(&part, &a.out).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", a.out.display()), details: None })?;
-    step("zip", t, steps, progress);
+    step("zip", t, steps, progress)?;
 
     if notes.len() > 200 {
         let n = notes.len();
@@ -368,7 +368,7 @@ fn assemble(
         let msg = format!("{n} check finding(s) stop the publish: fix them, or pass --allow-unreviewed for values filled by AI");
         return Err(PubError { kind: "qa", msg, details: Some(json!(stop)) });
     }
-    step("qa", t, steps, progress);
+    step("qa", t, steps, progress)?;
     let n = |e: ddc_model::Error| internal(e.to_string());
     let wanted = ed.model.intents().map_err(n)?.len() + ed.model.facts().map_err(n)?.len();
     if wanted > 0 {
@@ -382,11 +382,11 @@ fn assemble(
     for n in pn {
         notes.push(json!({"step": "elements", "key": n.key, "field": n.field, "what": n.what}));
     }
-    step("parquet", t, steps, progress);
+    step("parquet", t, steps, progress)?;
 
     let t = Instant::now();
     let built = glb::write(&items).map_err(|e| internal(format!("geometry.glb: {e}")))?;
-    step("glb", t, steps, progress);
+    step("glb", t, steps, progress)?;
 
     // keys into the source file, then the model bytes
     let t = Instant::now();
@@ -410,7 +410,7 @@ fn assemble(
         }
         None => (false, ed.model.to_bytes().map_err(|e| internal(format!("model: {e}")))?),
     };
-    step("model", t, steps, progress);
+    step("model", t, steps, progress)?;
     let no_work = || PubError { kind: "input", msg: "sheets and IFC need a work folder (not in the browser)".into(), details: None };
 
     // diff
@@ -422,7 +422,7 @@ fn assemble(
     if let Some(d) = &diff_json {
         validate(Doc::Diff, d).map_err(|e| PubError { kind: "contract", msg: "diff.json fails ddc-diff/1".into(), details: Some(json!(e)) })?;
     }
-    step("diff", t, steps, progress);
+    step("diff", t, steps, progress)?;
 
     // optional files
     let mut sheet_files: Vec<(String, Vec<u8>)> = vec![];
@@ -451,7 +451,7 @@ fn assemble(
                 sheet_files.push((format!("sheets/{}.pdf", sheet_file(&stem, &mut used)), bytes));
             }
         }
-        step("sheets", t, steps, progress);
+        step("sheets", t, steps, progress)?;
     }
     let mut ifc_bytes = None;
     if a.ifc {
@@ -463,7 +463,7 @@ fn assemble(
             notes.push(json!({"step": "ifc", "what": w}));
         }
         ifc_bytes = Some(std::fs::read(&target).map_err(|e| internal(e.to_string()))?);
-        step("ifc", t, steps, progress);
+        step("ifc", t, steps, progress)?;
     }
 
     // manifest
@@ -560,7 +560,7 @@ fn assemble(
         let v = row_json(r);
         validate(Doc::ElementRow, &v).map_err(|e| PubError { kind: "contract", msg: format!("row '{}' fails the element-row schema", r.key), details: Some(json!(e)) })?;
     }
-    step("manifest", t, steps, progress);
+    step("manifest", t, steps, progress)?;
 
     let mut entries = vec![("manifest.json".to_string(), pretty(&manifest))];
     entries.extend(files);

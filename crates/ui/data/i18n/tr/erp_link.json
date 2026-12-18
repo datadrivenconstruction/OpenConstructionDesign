@@ -24,6 +24,7 @@
  "erp.step.tip": "Son revizyon okunuyor",
  "erp.step.build": "Revizyon paketi hazırlanıyor",
  "erp.step.upload": "Revizyon gönderiliyor",
+ "erp.step.download": "Revizyon indiriliyor",
  "erp.err.unsupported": "ERP, {list} bağlantı sürümünü kullanıyor: düzenleyiciyi güncelleyin",
  "erp.err.code_gone": "Bu bağlantı zaten kullanıldı veya süresi doldu. ERP'den yeniden açın",
  "erp.err.unauthorized": "ERP bu bağlantıyı artık kabul etmiyor. Projeyi ERP'den yeniden açın",

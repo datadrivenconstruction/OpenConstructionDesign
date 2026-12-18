@@ -24,6 +24,7 @@
  "erp.step.tip": "Lettura dell'ultima revisione",
  "erp.step.build": "Creazione del pacchetto di revisione",
  "erp.step.upload": "Invio della revisione",
+ "erp.step.download": "Download della revisione",
  "erp.err.unsupported": "L'ERP usa la versione di collegamento {list}: aggiorna l'editor",
  "erp.err.code_gone": "Questo collegamento è già stato usato o è scaduto. Riaprilo dall'ERP",
  "erp.err.unauthorized": "L'ERP non accetta più questa connessione. Riapri il progetto dall'ERP",

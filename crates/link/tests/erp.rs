@@ -312,3 +312,65 @@ fn impact_tells_the_estimate_change_of_a_revision() {
     assert!(c.impact("x/../y").is_err());
     no_contract_errors(&erp);
 }
+
+#[test]
+fn upload_reports_bytes_and_a_cancel_mid_transfer_leaves_no_revision() {
+    use std::cell::Cell;
+    let erp = MockErp::start();
+    let dir = tmp("upload-cancel");
+    let l = linked(&erp, &dir);
+    let (c, p) = (&l.client, l.project_id.as_str());
+    c.take_lock(p).unwrap();
+    let big = vec![7u8; 3_000_000];
+    let pkg = dir.join("big.ddcrev");
+    std::fs::write(&pkg, mock::package(p, &mock::uuid(1), None, &[("sheets/big.pdf", "sheet", &big)])).unwrap();
+
+    // progress: counts rise to the total
+    let last = Cell::new((0u64, 0u64));
+    let seen = Cell::new(0u32);
+    let v = c
+        .upload_with(p, &pkg, &|d, t| {
+            last.set((d, t));
+            seen.set(seen.get() + 1);
+            true
+        })
+        .unwrap();
+    assert_eq!(v.number, 1);
+    let (d, t) = last.get();
+    assert!(seen.get() > 2 && t > 3_000_000 && d > 0 && d <= t, "counts {d}/{t} in {} steps", seen.get());
+    let n_before = erp.state().revisions.len();
+
+    // cancel once half is sent: an error, no second revision
+    let tip = c.chain_tip(p).unwrap().unwrap();
+    let pkg2 = dir.join("big2.ddcrev");
+    std::fs::write(&pkg2, mock::package(p, &mock::uuid(2), Some(&tip.revision_id), &[("sheets/big.pdf", "sheet", &big)])).unwrap();
+    let r = c.upload_with(p, &pkg2, &|d, t| d * 2 < t);
+    assert!(matches!(r, Err(LinkError::Network(_))), "{r:?}");
+    assert_eq!(erp.state().revisions.len(), n_before, "a broken-off upload made a revision");
+    // the same package goes through afterwards
+    assert_eq!(c.upload(p, &pkg2).unwrap().number, 2);
+    no_contract_errors(&erp);
+}
+
+#[test]
+fn download_reports_bytes_and_stops_on_cancel() {
+    use std::cell::Cell;
+    let erp = MockErp::start();
+    let dir = tmp("download-cancel");
+    let l = linked(&erp, &dir);
+    let (c, p) = (&l.client, l.project_id.as_str());
+    c.take_lock(p).unwrap();
+    let big = vec![9u8; 2_000_000];
+    let pkg = dir.join("r.ddcrev");
+    std::fs::write(&pkg, mock::package(p, &mock::uuid(1), None, &[("sheets/big.pdf", "sheet", &big)])).unwrap();
+    let v = c.upload(p, &pkg).unwrap();
+    let last = Cell::new((0u64, 0u64));
+    let got = c.download_with(&v.revision_id, "sheets/big.pdf", &|d, t| {
+        last.set((d, t));
+        true
+    });
+    assert_eq!(got.unwrap().len(), big.len());
+    assert_eq!(last.get().0, big.len() as u64);
+    let r = c.download_with(&v.revision_id, "sheets/big.pdf", &|d, _| d < 100_000);
+    assert!(matches!(r, Err(LinkError::Network(_))), "{r:?}");
+}
