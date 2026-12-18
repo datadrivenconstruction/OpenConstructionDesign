@@ -317,8 +317,10 @@ pub struct Conversation {
     nonce: String,
     /// Tool groups sent beside the core, for the rest of the chat (`toolset`).
     loaded: std::collections::BTreeSet<String>,
-    /// Off by default: the tools offered never depend on the words or language of a request;
-    /// the model loads groups itself. On, English/Russian subject words preload a group.
+    /// `loaded` in the order it came, so a later group only appends to the cached tool list.
+    load_order: Vec<String>,
+    /// Off by default: the model loads groups itself. On, the subject a request names, in any
+    /// language, preloads its group.
     intent_hint: bool,
     /// Session language of refusal texts the model reads (`refusal::langs`).
     lang: &'static str,
@@ -376,8 +378,8 @@ struct OpenTurn {
     checking: bool,
 }
 
-fn schemas_for(mode: Mode, images: bool, loaded: &std::collections::BTreeSet<String>) -> (Vec<ToolSchema>, u64) {
-    let tools = toolset::chat_schemas(mode, images, loaded);
+fn schemas_for(mode: Mode, images: bool, order: &[String]) -> (Vec<ToolSchema>, u64) {
+    let tools = toolset::chat_schemas_in(mode, images, order);
     let tokens: u64 = tools
         .iter()
         .map(|t| text_tokens(&t.name) + text_tokens(&t.description) + text_tokens(&t.input_schema.to_string()))
@@ -854,6 +856,7 @@ impl Conversation {
             backoff: Duration::from_secs(1),
             nonce: boundary_nonce(),
             loaded: Default::default(),
+            load_order: Vec::new(),
             intent_hint: false,
             lang: "en",
             sys_locale: "en",
@@ -888,7 +891,7 @@ impl Conversation {
     }
 
     fn schemas(&self, mode: Mode) -> (Vec<ToolSchema>, u64) {
-        let (mut tools, mut tokens) = schemas_for(mode, self.profile.images, &self.loaded);
+        let (mut tools, mut tokens) = schemas_for(mode, self.profile.images, &self.load_order);
         if self.snapshots_off() {
             if let Some(i) = tools.iter().position(|t| t.name == catalog::VIEW_SNAPSHOT) {
                 let t = tools.remove(i);
@@ -898,7 +901,9 @@ impl Conversation {
         if self.undo_tool && mode == Mode::Propose {
             let u = toolset::undo_schema();
             tokens += text_tokens(&u.name) + text_tokens(&u.description) + text_tokens(&u.input_schema.to_string());
-            tools.push(u);
+            // with the core, before the groups: one loaded later only appends
+            let at = tools.iter().position(|t| t.name == toolset::HELP).map_or(tools.len(), |i| i + 1);
+            tools.insert(at, u);
         }
         (tools, tokens)
     }
@@ -937,6 +942,11 @@ impl Conversation {
     /// Only adds tools; the core, `load_tools` and calls by name stay as they are.
     pub fn set_intent_hint(&mut self, on: bool) {
         self.intent_hint = on;
+    }
+
+    /// Loads groups or single tools before a turn (`toolset::label_groups`, `context_tools`).
+    pub fn preload(&mut self, names: impl IntoIterator<Item = &'static str>) {
+        self.loaded.extend(names.into_iter().map(str::to_string));
     }
 
     /// Tool groups the chat sends beside the core.
@@ -1097,6 +1107,7 @@ impl Conversation {
                 self.loaded.insert(g.to_string());
             }
         }
+        toolset::load_order(&mut self.load_order, &self.loaded);
         let (tools, tools_tokens) = self.schemas(mode);
         let sent_groups = self.loaded.len();
         // once a turn, so the cached prefix breaks at most here; within a turn it only grows
@@ -1482,6 +1493,7 @@ impl Conversation {
             }
             // a loaded group joins the next request; the list stays put otherwise (cache)
             if self.loaded.len() != sent_groups {
+                toolset::load_order(&mut self.load_order, &self.loaded);
                 (tools, tools_tokens) = self.schemas(mode);
                 sent_groups = self.loaded.len();
             }
