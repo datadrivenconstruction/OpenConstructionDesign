@@ -1,0 +1,9 @@
+family Bench
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude Slat rect(-900mm, -200mm, 900mm, -150mm) z(440mm, 470mm) round(5mm) array(3, 0, 140mm, 0) mat("Timber")
+extrude Leg rect(-850mm, -200mm, -830mm, 200mm) z(0, 440mm) chamfer(3mm) array(2, 1680mm, 0, 0) mat("Steel")
+extrude Rail rect(-850mm, -10mm, 850mm, 10mm) z(200mm, 230mm) mat("Steel")
+extrude Bolt circle(-840mm, -175mm, 6mm) z(470mm, 474mm) array(2, 1680mm, 0, 0) show(fine) mat("Steel")

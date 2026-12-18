@@ -1,0 +1,10 @@
+family Cabinet
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude Carcass rect(-300mm, -250mm, 300mm, 250mm) z(60mm, 900mm) chamfer(3mm) mat("Timber")
+extrude Door rect(-295mm, 250mm, 295mm, 264mm) z(70mm, 890mm) round(4mm) mat("Plastic")
+extrude Handle rect(-120mm, 264mm, 120mm, 276mm) z(450mm, 462mm) round(4mm) mat("Steel")
+extrude Plinth rect(-280mm, -230mm, 280mm, 230mm) z(0, 60mm) mat("Rubber")
+extrude Hinge rect(-292mm, 250mm, -282mm, 266mm) z(100mm, 160mm) array(2, 0, 0, 640mm) show(fine) mat("Steel")
