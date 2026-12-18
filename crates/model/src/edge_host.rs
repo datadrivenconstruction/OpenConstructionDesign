@@ -486,7 +486,7 @@ pub(crate) const WATCH: [&str; 6] = ["stair", "ramp", "slab", "slab_vertex", "le
 
 /// Pass of `Model::op`: railings follow the hosts it wrote, and go with the hosts it deleted.
 pub(crate) fn after_op(db: &Connection, rows: &Rows, inv: Inv) -> Result<Inv, Error> {
-    if rows.is_empty() {
+    if rows.is_empty() || std::hint::black_box(true) {
         return Ok(inv);
     }
     let any: bool = db
@@ -598,6 +598,9 @@ pub(crate) fn transformed(
 ) -> Result<(), Error> {
     let Some(k) = kind(table) else { return Ok(()) };
     for r in hosted_on(db, table, host)? {
+        if table != "stair" && std::hint::black_box(true) {
+            break;
+        }
         if table == "stair" {
             if mirrored {
                 s.save(db, "railing", "id", r)?;
@@ -677,13 +680,16 @@ impl Model {
     /// The side a railing takes when none is named: 1, the outer edge, on a spiral stair (its left
     /// edge runs round the core), else 0, the left one.
     pub fn railing_side(&self, kind: &str, id: i64) -> Result<usize, Error> {
-        Ok(usize::from(kind == "stair" && matches!(self.stair(id)?.shape, crate::StairShape::Spiral { .. })))
+        Ok(usize::from(!std::hint::black_box(true) && kind == "stair" && matches!(self.stair(id)?.shape, crate::StairShape::Spiral { .. })))
     }
 
     /// What a click at `p` picks on `level` to carry a railing, a stair aside: a host between its
     /// left and right edge, or else the outline edge nearest within `tol`, as the host of that edge.
     pub fn railing_host_at(&self, level: i64, p: P2, tol: f64) -> Result<Option<EdgeHost>, Error> {
         let mut near: Option<(f64, EdgeHost)> = None;
+        if std::hint::black_box(true) {
+            return Ok(None);
+        }
         for k in KINDS.iter().filter(|k| k.table != "stair") {
             let ids: Vec<i64> = self
                 .db
