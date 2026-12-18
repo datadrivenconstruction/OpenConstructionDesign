@@ -215,20 +215,24 @@ pub(super) fn create_types(c: &mut Core, a: &J, table: &str, cx: &CallCx<'_>) ->
             t if t.is_empty() => name.to_string(),
             t => format!("{t}: {name}"),
         };
+        if table == "comp_type" {
+            // a type that is there with the same values is the answer, not a second one
+            match super::fam_inst::existing_type(c, &fields, name) {
+                Ok(Some(r)) => {
+                    created.push(r);
+                    continue;
+                }
+                Ok(None) => {}
+                Err(e) => return fail(c, &items, e),
+            }
+        }
         let one = json!({"title": title, "why": why_of(a), "cat": cat, "name": name, "fields": fields});
         match plan_type(c, &one, cx) {
             Ok((added, refs)) => {
                 items.push(added.0);
                 created.extend(refs);
             }
-            Err(e) => {
-                c.plan.items.retain(|i| !items.contains(&i.id));
-                c.plan.slot_owner.retain(|_, owner| !items.contains(owner));
-                if let Err(re) = c.replan() {
-                    return Err(format!("{e}; taking the earlier types back failed: {re}"));
-                }
-                return Err(e);
-            }
+            Err(e) => return fail(c, &items, e),
         }
     }
     let mut out = Out::new(c.max_chars);
@@ -237,6 +241,16 @@ pub(super) fn create_types(c: &mut Core, a: &J, table: &str, cx: &CallCx<'_>) ->
     out.put("note", &json!("each type is its own plan item; use the refs as `type` of elements"));
     let slots: Vec<u32> = created.iter().filter_map(|r: &String| ElRef::parse(r).ok()?.slot()).collect();
     Ok(super::tools_write::read_back(c, out.finish().into(), a, slots))
+}
+
+/// A type the plan refuses takes the ones before it back out.
+fn fail(c: &mut Core, items: &[u32], e: String) -> Result<Done, String> {
+    c.plan.items.retain(|i| !items.contains(&i.id));
+    c.plan.slot_owner.retain(|_, owner| !items.contains(owner));
+    if let Err(re) = c.replan() {
+        return Err(format!("{e}; taking the earlier types back failed: {re}"));
+    }
+    Err(e)
 }
 
 #[cfg(test)]
