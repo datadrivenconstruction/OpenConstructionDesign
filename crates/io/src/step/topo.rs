@@ -627,7 +627,7 @@ fn seed(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, lo: [f64; 2], span: [f6
                 (Some(x), Some(y)) => dot(x, y).clamp(-1.0, 1.0).acos(),
                 _ => 0.0,
             };
-            let parts = (dev / (0.45 * tol)).sqrt().max(turn / (0.65 * MAX_STEP));
+            let parts = (dev / (0.45 * tol)).sqrt().max(turn / MAX_STEP);
             n[d] = n[d].max((PROBE * parts).ceil());
         }
     }
@@ -697,7 +697,8 @@ fn seed(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, lo: [f64; 2], span: [f6
 fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize; 3]>, bnd: &HashSet<(usize, usize)>, tol: f64, round: Option<([f64; 2], [f64; 2])>) {
     let key = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
     let mut nrm: Vec<Option<V>> = q.iter().map(|&x| s.normal(x)).collect();
-    let cos_step = MAX_STEP.cos();
+    // the diagonals of a relaxed grid turn by both of its steps
+    let cos_step = if round.is_some() { (1.5 * MAX_STEP).cos() } else { MAX_STEP.cos() };
     for _ in 0..12 {
         if tri.len() > MAX_TRI {
             break;

@@ -50,10 +50,10 @@ fn round_bodies_keep_volume_and_extents() {
     check(&cylinder(2.0, 0.5, 5.0, 0.0), PI * 2.0 * 5.0, 6e-3);
     check(&tip(3.0, 4.0), PI * 9.0 * 4.0 / 3.0, 6e-3);
     let b = check(&ball(2.0, None), 4.0 / 3.0 * PI * 8.0, 1.2e-2);
-    assert!(b.tri.len() < 20_000, "{} triangles", b.tri.len());
+    assert!(b.tri.len() < 3_000, "{} triangles", b.tri.len());
     near(b.bbox().0, [-1.0, 0.0, 1.0], 4e-2);
     let b = check(&ring(5.0, 1.0, false), 2.0 * PI * PI * 5.0, 1.5e-2);
-    assert!(b.tri.len() < 20_000, "{} triangles", b.tri.len());
+    assert!(b.tri.len() < 5_000, "{} triangles", b.tri.len());
     check(&ring(5.0, 1.0, true), PI * PI * 5.0 / 2.0, 1.5e-2);
     check(&quarter_spline(2.0, 3.0), PI * 3.0, 6e-3);
 }
