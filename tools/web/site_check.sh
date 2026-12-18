@@ -7,9 +7,11 @@
 set -euo pipefail
 WEB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIST="$1"
-W="$(mktemp -d)"
 sudo apt-get install -y -q --no-install-recommends apache2 brotli > /dev/null
 python3 -m pip install -q --break-system-packages brotli
+# not under /tmp: the Apache service has a /tmp of its own
+W="$(sudo mktemp -d /var/www/ddc.XXXX)"
+sudo chown "$USER" "$W"
 v=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$DIST/manifest.json")
 python3 "$WEB/bundle_manifest.py" release "$DIST" --tag "v$v" --out "$W/rel"
 mkdir -p "$W/www/app/samples"
