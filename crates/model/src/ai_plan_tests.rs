@@ -1894,3 +1894,23 @@ fn crashed_copies_of_one_project_are_capped() {
     assert!(!dirs[0].exists() && dirs[RESCUE_KEEP + 1].exists(), "the oldest go first");
     let _ = fs::remove_dir_all(&home);
 }
+
+/// A work copy is WAL: after a crash the last edits sit in `work.db-wal`, so the draft's time
+/// is the newer of the two files, not the checkpoint time of `work.db`.
+#[test]
+fn a_drafts_time_is_the_newer_of_the_work_file_and_its_log() {
+    let (home, _) = project_home("walmtime");
+    let at = |s: u64| crate::wtime::to_std(web_time::UNIX_EPOCH + Duration::from_secs(s));
+    let set = |name: &str, s: u64| {
+        let f = fs::File::create(home.join(name)).unwrap();
+        f.set_modified(at(s)).unwrap();
+    };
+    set("work.db", 1_000_000);
+    assert_eq!(work_mtime(&home), web_time::UNIX_EPOCH + Duration::from_secs(1_000_000));
+    set("work.db-wal", 2_000_000);
+    assert_eq!(work_mtime(&home), web_time::UNIX_EPOCH + Duration::from_secs(2_000_000));
+    set("work.db-wal", 500_000);
+    assert_eq!(work_mtime(&home), web_time::UNIX_EPOCH + Duration::from_secs(1_000_000));
+    assert_eq!(work_mtime(&home.join("nothing")), web_time::UNIX_EPOCH);
+    let _ = fs::remove_dir_all(&home);
+}
