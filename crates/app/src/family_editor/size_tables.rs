@@ -337,7 +337,7 @@ pub(crate) fn demo(rows: usize) -> Result<(), String> {
         s.tab = super::Tab::Tables;
         s.f.tb.sel = if empty { String::new() } else { "Sizes".into() };
         s.f.tb.name = "Sizes".into();
-        s.f.tb.row = (!empty).then_some(4.min(rows.saturating_sub(1)));
+        s.f.tb.row = (!empty).then_some(rows.saturating_sub(1).min(4));
         st.open = true;
         st.docs.push(s);
         st.active = st.docs.len() - 1;
