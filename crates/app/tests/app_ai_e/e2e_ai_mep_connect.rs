@@ -56,30 +56,38 @@ fn put(ed: &mut Editor, family: &str, ty: &str, at: (f64, f64, f64), wall: Optio
     id
 }
 
-fn column(ed: &mut Editor, at: (f64, f64)) {
+fn columns(ed: &mut Editor, at: &[(f64, f64)]) {
     let ct = ed.model.add_catalog_member_type("R 400x400").unwrap();
-    let spec = ddc_model::ColumnSpec {
-        level: ed.level,
-        top_level: None,
-        member_type: ct,
-        structural: true,
-        at,
-        base_offset: 0.0,
-        top_offset: 3.5,
-        rotation: 0.0,
-        top_at: None,
-    };
-    ed.model.add_column(&spec).unwrap();
+    for p in at {
+        let spec = ddc_model::ColumnSpec {
+            level: ed.level,
+            top_level: None,
+            member_type: ct,
+            structural: true,
+            at: *p,
+            base_offset: 0.0,
+            top_offset: 3.5,
+            rotation: 0.0,
+            top_at: None,
+        };
+        ed.model.add_column(&spec).unwrap();
+    }
     ed.reload().unwrap();
 }
 
 /// One request: the editor, the AI's calls, and the connectors that must end up connected
 /// (family, connector).
-struct Case {
-    name: &'static str,
+struct Setup {
     ed: Editor,
     calls: Vec<Script>,
     want: Vec<(&'static str, &'static str)>,
+}
+
+/// A request by name, the least number of connectors it serves, and how it is set up.
+type Case = (&'static str, usize, Box<dyn Fn() -> Setup>);
+
+fn case(name: &'static str, least: usize, f: impl Fn() -> Setup + 'static) -> Case {
+    (name, least, Box::new(f))
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -174,114 +182,113 @@ fn route(args: J) -> Script {
 }
 
 fn cases() -> Vec<Case> {
-    let mut out = vec![];
-    let diffusers = || {
+    fn diffusers() -> Script {
         tool(
             "place_fixtures",
             json!({"title": "Diffusers", "fill": {"family": "Supply Diffuser", "type": "300x300", "rooms": ["2.01", "2.02"], "max_area_m2": 12}}),
         )
-    };
-    // 1. "route supply air to every diffuser in the offices"
-    let (ed, shaft, _) = floor();
-    out.push(Case {
-        name: "supply air to diffusers",
-        ed,
-        calls: vec![
-            diffusers(),
-            route(json!({"title": "Supply air", "kind": "supply_air", "from": {"shaft": format!("shaft:{shaft}")}, "room": "2.01, 2.02"})),
-        ],
-        want: vec![("Supply Diffuser", "Air")],
-    });
-    // 2. the same with rectangular mains in the ceiling void
-    let (ed, shaft, _) = floor();
-    out.push(Case {
-        name: "rect supply in the plenum",
-        ed,
-        calls: vec![
-            diffusers(),
-            route(json!({"title": "Supply air", "kind": "supply_air", "from": {"shaft": format!("shaft:{shaft}")}, "room": "2.01, 2.02", "shape": "rect", "plenum": [2.8, 3.4]})),
-        ],
-        want: vec![("Supply Diffuser", "Air")],
-    });
-    // 3. "connect the return grilles to the air handling unit"
-    let (mut ed, _, _) = floor();
-    let ahu = put(&mut ed, "Air Handling Unit", "2000x1000", (2.0, 6.5, 0.0), None);
-    out.push(Case {
-        name: "return grilles to the AHU",
-        ed,
-        calls: vec![
-            tool(
-                "place_fixtures",
-                json!({"title": "Grilles", "fill": {"family": "Exhaust Grille", "type": "200x200", "rooms": ["2.01", "2.02"], "max_area_m2": 16}}),
-            ),
-            route(json!({"title": "Return air", "kind": "return_air", "from": {"port": format!("comp:{ahu}/Return")}, "room": "2.01, 2.02"})),
-        ],
-        want: vec![("Exhaust Grille", "Air")],
-    });
-    // 4./5. "connect the fan coils to the chilled water": flow and return from the chiller
-    for (name, port) in [("fan coils, chilled water flow", "CHWS"), ("fan coils, chilled water return", "CHWR")] {
+    }
+    fn fan_coils(port: &'static str) -> Setup {
         let (mut ed, _, _) = floor();
         let chiller = put(&mut ed, "Chiller", "Chiller 500 kW", (19.0, 4.5, 0.0), None);
         for (x, y) in [(2.0, 3.0), (4.5, 5.0), (8.0, 3.0), (10.0, 5.0)] {
             put(&mut ed, "Fan Coil Unit", "FC-04", (x, y, 2.5), None);
         }
-        out.push(Case {
-            name,
-            ed,
-            calls: vec![route(json!({"title": name, "kind": "chilled_water", "from": {"port": format!("comp:{chiller}/{port}")}}))],
-            want: vec![("Fan Coil Unit", port)],
-        });
+        let calls = vec![route(json!({"title": "Chilled water", "kind": "chilled_water", "from": {"port": format!("comp:{chiller}/{port}")}}))];
+        Setup { ed, calls, want: vec![("Fan Coil Unit", port)] }
     }
-    // 6. chilled water to two room units with a column on the straight line
-    let (mut ed, _, _) = floor();
-    let chiller = put(&mut ed, "Chiller", "Chiller 500 kW", (19.0, 4.5, 0.0), None);
-    for x in [3.0, 9.0] {
-        put(&mut ed, "CRAH Unit", "CRAH 100 kW", (x, 6.5, 0.0), None);
-    }
-    column(&mut ed, (9.0, 2.0));
-    column(&mut ed, (3.0, 2.0));
-    out.push(Case {
-        name: "room units past columns",
-        ed,
-        calls: vec![route(json!({"title": "CHW", "kind": "chilled_water", "from": {"port": format!("comp:{chiller}/CHWS")}}))],
-        want: vec![("CRAH Unit", "CHWS")],
-    });
-    // 7./8. "connect the WCs and the basin to the drain stack" and to cold water
-    for (name, kind, conn) in [("WCs to the drain stack", "waste", "Waste"), ("WCs to cold water", "cold", "Cold")] {
+    fn wet(kind: &'static str, conn: &'static str) -> Setup {
         let (mut ed, shaft, walls) = floor();
         for along in [9.1, 8.1] {
             put(&mut ed, "WC", "Floor 650", (along, 0.0, 0.0), Some(walls[2]));
         }
         put(&mut ed, "Washbasin", "500", (3.0, 0.0, 0.8), Some(walls[5]));
-        out.push(Case {
-            name,
-            ed,
-            calls: vec![route(json!({"title": name, "kind": kind, "from": {"shaft": format!("shaft:{shaft}")}, "room": "2.03"}))],
-            want: vec![("WC", conn), ("Washbasin", conn)],
-        });
+        let calls = vec![route(json!({"title": "Wet room", "kind": kind, "from": {"shaft": format!("shaft:{shaft}")}, "room": "2.03"}))];
+        Setup { ed, calls, want: vec![("WC", conn), ("Washbasin", conn)] }
     }
-    // 9. "extract the cooker hood into the shaft"
-    let (mut ed, shaft, _) = floor();
-    put(&mut ed, "Cooker Hood", "600", (13.0, 2.0, 0.0), None);
-    out.push(Case {
-        name: "cooker hood to the shaft",
-        ed,
-        calls: vec![route(json!({"title": "Extract", "kind": "exhaust_air", "from": {"shaft": format!("shaft:{shaft}")}}))],
-        want: vec![("Cooker Hood", "Exhaust")],
-    });
-    // 10. "wire the sockets of office 2.01 to the board"
-    let (mut ed, _, walls) = floor();
-    let board = put(&mut ed, "Distribution Board", "400x600", (21.0, 0.0, 1.2), Some(walls[2]));
-    for along in [20.0, 18.5, 17.0] {
-        put(&mut ed, "Socket Outlet", "Single", (along, 0.0, 0.3), Some(walls[2]));
-    }
-    out.push(Case {
-        name: "sockets to the board",
-        ed,
-        calls: vec![route(json!({"title": "Power", "kind": "power", "from": {"port": format!("comp:{board}/Main")}}))],
-        want: vec![("Socket Outlet", "Power")],
-    });
-    out
+    vec![
+        // "route supply air to every diffuser in the offices"
+        case("supply air to diffusers", 8, || {
+            let (ed, shaft, _) = floor();
+            let route = route(json!({"title": "Supply air", "kind": "supply_air", "from": {"shaft": format!("shaft:{shaft}")}, "room": "2.01, 2.02"}));
+            Setup { ed, calls: vec![diffusers(), route], want: vec![("Supply Diffuser", "Air")] }
+        }),
+        // the same with rectangular mains in the ceiling void
+        case("rect supply in the plenum", 8, || {
+            let (ed, shaft, _) = floor();
+            let route = route(json!({"title": "Supply air", "kind": "supply_air", "from": {"shaft": format!("shaft:{shaft}")}, "room": "2.01, 2.02", "shape": "rect", "plenum": [2.8, 3.4]}));
+            Setup { ed, calls: vec![diffusers(), route], want: vec![("Supply Diffuser", "Air")] }
+        }),
+        // "connect the return grilles to the air handling unit"
+        case("return grilles to the AHU", 6, || {
+            let (mut ed, _, _) = floor();
+            let ahu = put(&mut ed, "Air Handling Unit", "2000x1000", (2.0, 6.5, 0.0), None);
+            let grilles = tool(
+                "place_fixtures",
+                json!({"title": "Grilles", "fill": {"family": "Exhaust Grille", "type": "200x200", "rooms": ["2.01", "2.02"], "max_area_m2": 16}}),
+            );
+            let route = route(json!({"title": "Return air", "kind": "return_air", "from": {"port": format!("comp:{ahu}/Return")}, "room": "2.01, 2.02"}));
+            Setup { ed, calls: vec![grilles, route], want: vec![("Exhaust Grille", "Air")] }
+        }),
+        // "connect the fan coils to the chilled water", flow and return from the chiller
+        case("fan coils, chilled water flow", 4, || fan_coils("CHWS")),
+        case("fan coils, chilled water return", 4, || fan_coils("CHWR")),
+        // chilled water to two room units with columns on the straight line
+        case("room units past columns", 2, || {
+            let (mut ed, _, _) = floor();
+            let chiller = put(&mut ed, "Chiller", "Chiller 500 kW", (19.0, 4.5, 0.0), None);
+            for x in [3.0, 9.0] {
+                put(&mut ed, "CRAH Unit", "CRAH 100 kW", (x, 6.5, 0.0), None);
+            }
+            columns(&mut ed, &[(9.0, 2.0), (3.0, 2.0)]);
+            let calls = vec![route(json!({"title": "CHW", "kind": "chilled_water", "from": {"port": format!("comp:{chiller}/CHWS")}}))];
+            Setup { ed, calls, want: vec![("CRAH Unit", "CHWS")] }
+        }),
+        // "connect the WCs and the basin to the drain stack", and to cold water
+        case("WCs to the drain stack", 3, || wet("waste", "Waste")),
+        case("WCs to cold water", 3, || wet("cold", "Cold")),
+        // "extract the cooker hood into the shaft"
+        case("cooker hood to the shaft", 1, || {
+            let (mut ed, shaft, _) = floor();
+            put(&mut ed, "Cooker Hood", "600", (13.0, 2.0, 0.0), None);
+            let calls = vec![route(json!({"title": "Extract", "kind": "exhaust_air", "from": {"shaft": format!("shaft:{shaft}")}}))];
+            Setup { ed, calls, want: vec![("Cooker Hood", "Exhaust")] }
+        }),
+        // "wire the sockets of office 2.01 to the board"
+        case("sockets to the board", 3, || {
+            let (mut ed, _, walls) = floor();
+            let board = put(&mut ed, "Distribution Board", "400x600", (21.0, 0.0, 1.2), Some(walls[2]));
+            for along in [20.0, 18.5, 17.0] {
+                put(&mut ed, "Socket Outlet", "Single", (along, 0.0, 0.3), Some(walls[2]));
+            }
+            let calls = vec![route(json!({"title": "Power", "kind": "power", "from": {"port": format!("comp:{board}/Main")}}))];
+            Setup { ed, calls, want: vec![("Socket Outlet", "Power")] }
+        }),
+    ]
+}
+
+/// One request run and scored; a request that panics scores nothing of its least count.
+fn one(least: usize, build: &dyn Fn() -> Setup) -> (Score, Vec<String>) {
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let Setup { mut ed, calls, want } = build();
+        let (mut s, p) = run(&mut ed, calls);
+        let replies = tool_results(&p);
+        if !plan_of(&s).items.is_empty() {
+            apply_and_check(&mut s, &mut ed);
+        }
+        let (sc, mut notes) = score(&ed, &want, &replies);
+        for (r, err) in &replies {
+            if *err {
+                notes.push(format!("refused: {}", r.chars().take(300).collect::<String>()));
+            }
+        }
+        (sc, notes)
+    }));
+    r.unwrap_or_else(|e| {
+        let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
+        let sc = Score { total: least, silent: least, ..Score::default() };
+        (sc, vec![format!("failed: {}", why.unwrap_or_default().chars().take(300).collect::<String>())])
+    })
 }
 
 #[test]
@@ -289,23 +296,13 @@ fn chat_routes_end_on_family_connectors() {
     let mut sum = Score::default();
     let mut table = vec![];
     let mut all_notes = vec![];
-    for mut c in cases() {
-        let (mut s, p) = run(&mut c.ed, c.calls);
-        let replies = tool_results(&p);
-        if !plan_of(&s).items.is_empty() {
-            apply_and_check(&mut s, &mut c.ed);
-        }
-        let (sc, notes) = score(&c.ed, &c.want, &replies);
+    for (name, least, build) in cases() {
+        let (sc, notes) = one(least, &*build);
         table.push(format!(
-            "{:<34} {}/{} reached, {} sized, {} aimed, {} clashes, {} broken, {} silent",
-            c.name, sc.reached, sc.total, sc.sized, sc.aimed, sc.clashes, sc.broken, sc.silent
+            "{name:<34} {}/{} reached, {} sized, {} aimed, {} clashes, {} broken, {} silent",
+            sc.reached, sc.total, sc.sized, sc.aimed, sc.clashes, sc.broken, sc.silent
         ));
-        for (r, err) in &replies {
-            if *err {
-                all_notes.push(format!("{}: refused: {}", c.name, r.chars().take(300).collect::<String>()));
-            }
-        }
-        all_notes.extend(notes.into_iter().map(|n| format!("{}: {n}", c.name)));
+        all_notes.extend(notes.into_iter().map(|n| format!("{name}: {n}")));
         sum.total += sc.total;
         sum.reached += sc.reached;
         sum.sized += sc.sized;
