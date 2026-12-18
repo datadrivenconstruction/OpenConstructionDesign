@@ -450,7 +450,18 @@ fn connector(v: &J, path: &str) -> Result<ConnDef, Rejection> {
         side: opt_text(o.get("side"), &p("side"))?,
         at: exprs::<3>(o.get("at"), &p("at"))?,
         dir: exprs::<3>(o.get("dir"), &p("dir"))?,
-        size: expr(o.get("size"), &p("size"))?,
+        // rectangular: "size": [w, h] or "size": w with "height": h
+        size: match o.get("size") {
+            Some(J::Array(a)) if a.len() == 2 => expr(a.first(), &p("size/0"))?,
+            Some(J::Array(_)) => return Err(rej(&p("size"), "size is a diameter, or [width, height]")),
+            v => expr(v, &p("size"))?,
+        },
+        height: match (o.get("size"), o.get("height")) {
+            (Some(J::Array(_)), Some(_)) => return Err(rej(&p("height"), "give the height in size [w, h] or as height, not both")),
+            (Some(J::Array(a)), None) => Some(expr(a.get(1), &p("size/1"))?),
+            (_, None | Some(J::Null)) => None,
+            (_, h) => Some(expr(h, &p("height"))?),
+        },
     })
 }
 

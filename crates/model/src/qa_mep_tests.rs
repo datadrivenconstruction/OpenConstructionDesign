@@ -108,6 +108,7 @@ fn run_min_leg_and_route_end() {
         at: (0.0, 0.0, 0.0),
         dir: (1.0, 0.0, 0.0),
         size: 0.2,
+        height: None,
     };
     assert_eq!(
         MepHit::route_end(&MepHit::Port(port)),

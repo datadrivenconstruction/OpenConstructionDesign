@@ -79,7 +79,7 @@ impl<'a> Sides<'a> {
         let key: Option<(i64, String)> = self
             .m
             .db
-            .query_row("SELECT ctype, vals FROM comp WHERE id=?1", [comp], |r| {
+            .query_row(concat!("SELECT ctype, ", "(comp.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=comp.host_wall), ''))", " FROM comp WHERE id=?1"), [comp], |r| {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .optional()?;

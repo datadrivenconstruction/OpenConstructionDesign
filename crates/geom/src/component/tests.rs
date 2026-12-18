@@ -253,6 +253,56 @@ extrude Hole void rect(2.25m, 0.25m, 2.75m, 0.75m) z(0m, 1m)
     assert!(f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).is_err());
 }
 
+/// Volume the display mesh of part `name` encloses.
+fn shown_volume(b: &Built, name: &str) -> f64 {
+    let k: Vec<u32> = (0..b.parts.len() as u32).filter(|k| b.parts[*k as usize].name == name).collect();
+    b.mesh
+        .triangles
+        .iter()
+        .zip(&b.mesh.face_of)
+        .filter(|(_, f)| k.contains(f))
+        .map(|(t, _)| {
+            let [p, q, r] = t.map(|i| b.mesh.positions[i as usize]);
+            p.dot(q.cross(r)) / 6.0
+        })
+        .sum()
+}
+
+#[test]
+fn voids_are_cut_out_of_the_display_mesh_at_medium_and_fine() {
+    let src = "family Holed
+extrude Slab rect(0m, 0m, 1m, 1m) z(0m, 1m)
+extrude Hole void rect(0.25m, 0.25m, 0.75m, 0.75m) z(0m, 1m)
+";
+    let f = Family::parse(src).unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    for lod in [Lod::Medium, Lod::Fine] {
+        let b = f.build(&r, lod).unwrap();
+        near(shown_volume(&b, "Slab"), 0.75, 1e-9);
+        near(b.volume, 0.75, 1e-12);
+        // the hole walls belong to the slab
+        assert!(b.mesh.face_of.iter().all(|k| b.parts[*k as usize].name == "Slab"));
+    }
+    // coarse keeps the plain body
+    let b = f.build(&r, Lod::Coarse).unwrap();
+    near(shown_volume(&b, "Slab"), 1.0, 1e-9);
+    near(b.volume, 0.75, 1e-12);
+}
+
+#[test]
+fn a_void_through_a_gap_takes_only_what_the_solids_hold() {
+    let src = "family Gap
+extrude A rect(0m, 0m, 1m, 1m) z(0m, 1m)
+extrude B rect(2m, 0m, 3m, 1m) z(0m, 1m)
+extrude Slot void rect(0.5m, 0.25m, 2.5m, 0.75m) z(0m, 1m)
+";
+    let f = Family::parse(src).unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    let b = f.build(&r, Lod::Fine).unwrap();
+    near(shown_volume(&b, "A") + shown_volume(&b, "B"), 1.5, 1e-9);
+    near(b.volume, 1.5, 1e-9);
+}
+
 #[test]
 fn extrude_along_x_and_y_is_outward() {
     for d in ["x", "y"] {

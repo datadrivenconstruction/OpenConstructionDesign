@@ -403,6 +403,11 @@ pub enum Shape {
 
 /// Visibility: detail-level bits (1 coarse, 2 medium, 4 fine) and view bits (8 plan, 16 3d, 32 elev).
 pub type Vis = u8;
+/// Value text key of what the host reports (`host:thickness=0.2m`), added when an instance is read.
+pub const HOST_KEY: &str = "host:";
+/// A length parameter of this name in a wall-hosted family takes the host wall's thickness.
+pub const HOST_THICKNESS: &str = "HostThickness";
+
 pub const COARSE: Vis = 1;
 pub const MEDIUM: Vis = 2;
 pub const FINE: Vis = 4;
@@ -603,7 +608,10 @@ pub struct Connector {
     pub side: Option<PortSide>,
     pub at: [Expr; 3],
     pub dir: [Expr; 3],
+    /// Diameter, or the width of a rectangular duct or tray.
     pub size: Expr,
+    /// Height of a rectangular connector: `size(w, h)`.
+    pub height: Option<Expr>,
 }
 
 /// Evaluated connection in component coordinates.
@@ -615,7 +623,10 @@ pub struct Port {
     pub at: crate::math::V3,
     /// Unit outward vector.
     pub dir: crate::math::V3,
+    /// Diameter, or the width of a rectangular connector.
     pub size: f64,
+    /// Height of a rectangular connector; None: round.
+    pub height: Option<f64>,
 }
 
 /// The refusal of an unknown statement head: the heads there are, and where `void` belongs.
@@ -633,11 +644,12 @@ fn unknown_statement(head: &str) -> String {
 fn connector(rest: &str) -> Result<Connector, String> {
     let it = items(rest)?;
     let usage =
-        "connector <name> <pipe|duct|cable_tray|conduit> [system] [inlet|outlet] at(x,y,z) dir(dx,dy,dz) size(d)";
+        "connector <name> <pipe|duct|cable_tray|conduit> [system] [inlet|outlet] at(x,y,z) dir(dx,dy,dz) size(d) or size(w,h)";
     let Some((name, None)) = it.first().cloned() else {
         return Err(usage.into());
     };
     let (mut domain, mut system, mut at, mut dir, mut size) = (None, None, None, None, None);
+    let mut height = None;
     let mut side = None;
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
@@ -660,7 +672,11 @@ fn connector(rest: &str) -> Result<Connector, String> {
             }
             ("at", Some(a)) => at = Some(exprs::<3>("at", a)?),
             ("dir", Some(a)) => dir = Some(exprs::<3>("dir", a)?),
-            ("size", Some(a)) => size = Some(ex(a)?),
+            ("size", Some(a)) => match split_top(a).as_slice() {
+                [d] => size = Some(ex(d)?),
+                [w, h] => (size, height) = (Some(ex(w)?), Some(ex(h)?)),
+                v => return Err(format!("size() takes a diameter or width and height, got {} values", v.len())),
+            },
             (o, Some(_)) => return Err(format!("unknown clause {o}(); use at, dir, size")),
         }
     }
@@ -672,6 +688,7 @@ fn connector(rest: &str) -> Result<Connector, String> {
         at: at.ok_or(usage)?,
         dir: dir.ok_or(usage)?,
         size: size.ok_or(usage)?,
+        height,
     })
 }
 
@@ -719,6 +736,7 @@ impl Family {
                     at: crate::math::v3(e(ax)? - o.x, e(ay)? - o.y, e(az)? - o.z),
                     dir: d.normalized(),
                     size: e(&c.size)?,
+                    height: c.height.as_ref().map(|x| e(x)).transpose()?,
                 })
             })
             .collect()
@@ -1271,6 +1289,18 @@ impl Family {
                 .split_once('=')
                 .ok_or_else(|| format!("expected Key=value, got '{a}'"))?;
             let k = k.trim();
+            if let Some(what) = k.strip_prefix(HOST_KEY) {
+                // the host's thickness, taken only by a family that declares a settable length for it
+                let p = self.param(HOST_THICKNESS).filter(|p| {
+                    p.kind == Kind::Length && p.instance && p.formula.is_none() && !self.ext.has_text_formula(HOST_THICKNESS)
+                });
+                if let (Some(p), "thickness") = (p, what) {
+                    let x = constant(p.kind, v.trim()).map_err(|e| format!("{k}: {e}"))?;
+                    out.retain(|e: &(String, Value)| e.0 != HOST_THICKNESS);
+                    out.push((HOST_THICKNESS.to_string(), x));
+                }
+                continue;
+            }
             if let Some(nest) = k.strip_prefix(ext::NEST_KEY) {
                 let to = constant(Kind::Text, v.trim()).map_err(|e| format!("{k}: {e}"))?;
                 if let Value::Text(t) = &to {
