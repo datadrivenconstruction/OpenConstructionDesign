@@ -372,8 +372,12 @@ fn generate(s: &mut Session) -> Result<PathBuf, Fail> {
 /// Share of a publish where the package build starts and where the upload starts.
 const BUILD_FROM: f32 = 0.05;
 const UPLOAD_FROM: f32 = 0.6;
-/// Steps `publish::publish` reports for a package without sheets and IFC.
+/// Steps `publish::publish` reports for a package without sheets and IFC; each of the two adds one.
 const BUILD_STEPS: u64 = 10;
+
+fn build_steps(a: &PublishArgs) -> u64 {
+    BUILD_STEPS + u64::from(a.sheets) + u64::from(a.ifc)
+}
 
 /// One publish, ready to run off the window thread.
 pub struct PublishJob {
@@ -452,7 +456,7 @@ impl PublishJob {
             ..PublishArgs::default()
         };
         c.phase("erp.step.build", BUILD_FROM, UPLOAD_FROM);
-        c.set_total(BUILD_STEPS);
+        c.set_total(build_steps(&args));
         let built = {
             let mut on = |s: &str| {
                 c.add(1);
@@ -479,7 +483,12 @@ impl PublishJob {
         c.phase("erp.step.upload", UPLOAD_FROM, 1.0);
         c.set_bytes(true);
         progress("upload");
+        let replied = std::cell::Cell::new(false);
         let up = self.client.upload_with(&self.project_id, &out, &|d, t| {
+            // all bytes are out: Cancel can no longer stop the revision, so the card says so
+            if t > 0 && d >= t && c.is_cancelled() && !replied.replace(true) {
+                c.phase("erp.step.reply", UPLOAD_FROM, 1.0);
+            }
             c.set_total(t);
             c.set(d);
             !c.is_cancelled()
@@ -540,5 +549,19 @@ impl PublishJob {
         let zip = package::zip_bytes(&entries, &|_| false).map_err(Fail::Io)?;
         std::fs::write(&stub, zip).map_err(|e| io(&stub, e))?;
         Ok(stub)
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::*;
+
+    #[test]
+    fn the_build_bar_counts_the_optional_steps() {
+        let mut a = PublishArgs::default();
+        assert_eq!(build_steps(&a), 10);
+        a.sheets = true;
+        a.ifc = true;
+        assert_eq!(build_steps(&a), 12);
     }
 }
