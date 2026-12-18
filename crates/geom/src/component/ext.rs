@@ -29,6 +29,7 @@ use std::sync::Arc;
 
 use super::expr::{self, Expr, ANGLE, LENGTH};
 use super::rig;
+use super::table::{self, Mode};
 use super::{Axis, Built, Family, FamilyError, Kind, Lod, Resolved, Value};
 use crate::math::{v2, v3, V3};
 
@@ -127,12 +128,14 @@ impl Cons {
     }
 }
 
-/// Text formula: a string, a text parameter, or `if(condition, a, b)`.
+/// Text formula: a string, a text parameter, `if(condition, a, b)` or a text column of a size table.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TextF {
     Lit(String),
     Param(String),
     If(Expr, Box<TextF>, Box<TextF>),
+    /// `lookup(Table, Column, key, ...)`.
+    Look(Expr),
 }
 
 impl TextF {
@@ -165,6 +168,9 @@ impl TextF {
         if let Some(t) = super::unquote(s) {
             return Ok(TextF::Lit(t));
         }
+        if s.split_once('(').is_some_and(|(f, _)| Mode::of(f.trim()).is_some()) {
+            return super::ex(s).map(TextF::Look);
+        }
         if !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || c == '_') {
             return Ok(TextF::Param(s.to_string()));
         }
@@ -182,13 +188,28 @@ impl TextF {
                 .cloned()
                 .ok_or_else(|| format!("unknown text parameter '{p}'")),
             TextF::If(c, a, b) => {
-                let v = c.eval(&|s| r.nums.get(s).copied())?;
+                let v = c.eval(&|s| r.quantity(s))?;
                 if v.v != 0.0 {
                     a.eval(r)
                 } else {
                     b.eval(r)
                 }
             }
+            TextF::Look(Expr::Lookup(l)) => l.text(&|s| r.quantity(s)),
+            TextF::Look(_) => Err(expr::LOOSE_LOOKUP.into()),
+        }
+    }
+
+    /// Ties the lookups of the formula to their tables.
+    pub(super) fn bind(&mut self, sc: &table::Scope) -> Result<(), String> {
+        match self {
+            TextF::Lit(_) | TextF::Param(_) => Ok(()),
+            TextF::If(c, a, b) => {
+                table::bind(c, sc)?;
+                a.bind(sc)?;
+                b.bind(sc)
+            }
+            TextF::Look(e) => table::bind_text(e, sc),
         }
     }
 
@@ -201,6 +222,12 @@ impl TextF {
                 a.vars(nums, texts);
                 b.vars(nums, texts);
             }
+            TextF::Look(Expr::Lookup(l)) => {
+                for (a, k) in l.args.iter().zip(l.table.keys()) {
+                    a.vars(if k.kind.is_text() { &mut *texts } else { &mut *nums });
+                }
+            }
+            TextF::Look(e) => e.vars(nums),
         }
     }
 }

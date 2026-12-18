@@ -236,6 +236,7 @@ mod type_catalog;
 pub mod type_pick;
 mod family_swap;
 pub mod family_compose;
+mod family_tables;
 pub mod family_parts;
 mod nest_swap;
 pub use nest_swap::NestPart;
