@@ -643,9 +643,10 @@ fn riser(x: f64, y: f64, r: &mut Rules) -> Source {
 fn storeys() -> Vec<Storey> {
     let size = v2(60.0, 20.0);
     let columns = || {
-        (0..9 * 4).map(|i| {
-            let p = v3(3.6 + 6.6 * (i % 9) as f64, 1.1 + 5.9 * (i / 9) as f64, 0.0);
-            Obstacle::aabb(p, p + v3(0.4, 0.4, 4.0), Pass::Block, i as i64)
+        // between the rows of heads
+        (0..10 * 4).map(|i| {
+            let p = v3(2.85 + 6.0 * (i % 10) as f64, [1.85, 5.85, 13.85, 17.85][i / 10], 0.0);
+            Obstacle::aabb(p, p + v3(0.3, 0.3, 4.0), Pass::Block, i as i64)
         })
     };
     let mut out = vec![];
@@ -762,6 +763,7 @@ fn check_tree(s: &Storey, tree: &Tree, laid: &RoutedIndex) {
 /// nothing reachable is left and the work stays in proportion to the targets.
 #[test]
 fn storeys_route_soundly_and_look_at_little() {
+    let mut bad: Vec<String> = vec![];
     for s in storeys() {
         let sizing = Sizing { lane: &by_heads, source: 0.1 };
         for z in [None, Some(&sizing)] {
@@ -780,12 +782,13 @@ fn storeys_route_soundly_and_look_at_little() {
             record(s.name, ms, tree.branches.len(), tree.failed.len());
             check_tree(&s, &tree, &laid);
             let closed = if s.name.contains("closed in") { 60 } else { 0 };
-            assert!(tree.failed.len() >= closed, "{}", s.name);
-            assert!(tree.failed.len() <= closed + s.to.len() / 50, "{} ({what}): {:?}", s.name, tree.failed);
-            assert!(tree.tried.0 <= s.looked * s.to.len(), "{} ({what}): {:?}", s.name, tree.tried);
+            if tree.failed.len() != closed || tree.tried.0 > s.looked * s.to.len() {
+                bad.push(format!("{} ({what}): {:?} loose, {:?}", s.name, tree.failed, tree.tried));
+            }
             assert!(run().0 == tree, "{}: the same again", s.name);
         }
     }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
 
 /// The field only lets a search skip places: what it finds costs what the plain one found, the

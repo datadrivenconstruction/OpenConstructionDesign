@@ -918,6 +918,9 @@ struct Grow<'a> {
 /// Targets tried for the trunk of a sized tree before narrower ones are.
 const TRUNK_TRIES: usize = 4;
 
+/// Lattice lines added for one target at once.
+const NEW_LINES: usize = 3;
+
 impl Grow<'_> {
     fn gap_of(&self, owner: Option<usize>) -> f64 {
         owner.map_or(self.gap, |b| self.held[b].lane.min_leg.max(self.held[b].lane.tee_leg)).min(self.gap)
@@ -1149,9 +1152,6 @@ impl Grow<'_> {
 
     /// Joins target `ti` to the tree with a run of this size.
     fn reach(&mut self, ti: usize, lane: Lane) -> bool {
-        if self.lost(ti) {
-            return false;
-        }
         self.s.routed[ti] = true;
         let ok = self.join(ti, lane, false);
         // in a sized tree its turn comes again: the straight at its port stays free
@@ -1177,19 +1177,30 @@ impl Grow<'_> {
         let leg_of = |owner: Option<usize>| owner.map_or(Some(from), |b| legs[b]);
         // a straight long enough for a tee whose middle holds no lattice line gets one, at the
         // point of the middle nearest the target: the regular lines fall where the bounds put
-        // them. Straights much farther than the nearest wait until nothing else is left.
+        // them. Only where no straight with room for a tee is as near: every line more makes every
+        // later search dearer. The others wait until nothing else is left.
         let (mut near, mut far) = (vec![], vec![]);
-        let reach = 2.0 * self.near[ti] + 4.0 * self.gap;
+        let reach = self
+            .segs
+            .iter()
+            .filter(|p| !p.open.is_empty() && leg_of(p.owner).is_some())
+            .map(|p| seg_seg_dist(e, e, p.a, p.b))
+            .fold(f64::INFINITY, f64::min);
         for p in self.segs.iter().filter(|p| p.open.is_empty() && leg_of(p.owner).is_some()) {
             let Some((k, (lo, hi))) = p.axis.and_then(|k| Some((k, p.middle(k)?))) else { continue };
             let c = comp(e, k).clamp(lo, hi);
             let at = with(p.a, k, c);
             if !self.joined.any_within(at, p.gap - 1e-6) {
-                let list = if (at - e).len() <= reach { &mut near } else { &mut far };
-                list.push((k, c));
+                let dist = (at - e).len();
+                let list = if dist < reach { &mut near } else { &mut far };
+                list.push((dist, k, c));
             }
         }
-        self.add_lines(&near);
+        // the nearest few do for now
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+        far.extend(near.split_off(near.len().min(NEW_LINES)));
+        let lines = |l: &[(f64, usize, f64)]| l.iter().map(|l| (l.1, l.2)).collect::<Vec<_>>();
+        self.add_lines(&lines(&near));
         let port = match source {
             Source::Terminal(st) if self.segs.is_empty() => Some(*st),
             _ => None,
@@ -1204,7 +1215,8 @@ impl Grow<'_> {
             None => {
                 self.offer(&leg_of);
                 if self.s.offered() == 0 && !far.is_empty() {
-                    self.add_lines(&far);
+                    self.add_lines(&lines(&far));
+                    far.clear();
                     self.offer(&leg_of);
                 }
                 if self.s.offered() == 0 {
@@ -1213,7 +1225,14 @@ impl Grow<'_> {
                 None
             }
         };
-        let Some(mut pts) = self.s.path(e, edir, eacc, goal, end) else { return false };
+        let mut way = self.s.path(e, edir, eacc, goal, end);
+        if way.is_none() && !far.is_empty() && self.s.cut_off(e, edir) {
+            // what has room for a tee is out of reach: perhaps not what gets some now
+            self.add_lines(&lines(&far));
+            self.offer(&leg_of);
+            way = self.s.path(e, edir, eacc, goal, end);
+        }
+        let Some(mut pts) = way else { return false };
         let end = *pts.last().expect("a path has points");
         let mut full = vec![t.at];
         full.append(&mut pts);
