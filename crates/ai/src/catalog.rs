@@ -1232,6 +1232,7 @@ fn author_scene() -> Schema {
                     ("height", opt(num())),
                     ("mode", opt(desc("merge, replace", str_max(20)))),
                     ("stair", opt(desc("[x0,y0,x1,y1]: stair foot to top", arr_max(num(), 4)))),
+                    ("repeat", opt(desc("typical storey: N in all", int_range(1, 60)))),
                 ]),
                 16,
             )),
@@ -2825,7 +2826,7 @@ const MEP_KINDS: &[&str] = &[
 ];
 
 fn level_opt() -> Schema {
-    opt(desc("Level id, level:ID or full name; default the current level", one_of(vec![int(), str_()])))
+    opt(desc("Level id, level:ID, name, or all (every storey with rooms); default the current", one_of(vec![int(), str_()])))
 }
 
 fn mep_targets() -> Schema {
@@ -2861,7 +2862,7 @@ fn place_fixtures() -> Schema {
         (
             "furnish",
             opt(desc(
-                "Instead of items, furniture by room use: {rooms?, set? office|meeting|kitchen|bedroom|living, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+                "Instead of items, furniture and sanitary ware by room use, {} for every room: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
                 map(),
             )),
         ),
@@ -2927,7 +2928,7 @@ fn power_devices() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("panel", desc("The distribution board, comp:5", str_())),
+        ("panel", opt(desc("The board, comp:5; default the level's, placed if none", str_()))),
         ("level", level_opt()),
         ("to", mep_targets()),
         ("room", room_opt()),
@@ -3198,7 +3199,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
     propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone; lock with refs locks one parameter on many elements. In a family text use the source statement instead.", set_value_source).plan_item().at_version(3).with_effect(Effect::Overwrites),
-    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(3),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(4),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(2),
@@ -3266,7 +3267,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_fixtures", "Plan: place library families with their connectors: fixtures, devices, furniture (WC, Washbasin, Sink, Cooker, Refrigerator, Desk, Chair, Table, Bed, Sofa, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Sprinkler Head, Socket Outlet, Distribution Board; family_find has more). By points (items), as a grid in rooms (fill) or by room use (furnish). Replies with the new comp refs and what each room got.", place_fixtures).at_version(3),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),
-    propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices).at_version(2),
+    propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices).at_version(3),
     read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),

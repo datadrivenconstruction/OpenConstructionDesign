@@ -34,6 +34,7 @@ mod facade;
 #[cfg(test)]
 mod fit_audit;
 pub mod fire;
+pub mod fit_room;
 mod fit_rules;
 pub mod footprint;
 mod foundation;
