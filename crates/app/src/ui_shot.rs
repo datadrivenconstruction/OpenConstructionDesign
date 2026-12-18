@@ -36,6 +36,7 @@
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
+//!   frame-comps       the 3D view fitted to the components only (not their host), same direction
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
 //!   area-sheet [print]  the demo sheet with the DIN 277 schedule on it; `print`: the print window open
@@ -85,6 +86,7 @@ const ACTIONS: &[&str] = &[
     "save",
     "reveal",
     "zoom",
+    "frame-comps",
     "eye",
     "target",
     "open-sheet",
@@ -788,6 +790,34 @@ pub fn run(
             "area-demo" => {
                 crate::shot_scenes::area_floor(&mut app.ed).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
+            }
+            "frame-comps" => {
+                if app.view.needs_fit() {
+                    return Err(err("the 3D view is not shown yet (run view.3d, wait 2)"));
+                }
+                let m = &app.ed.model;
+                let mut bb: Option<[(f64, f64, f64); 2]> = None;
+                for id in m.components(None).map_err(|e| err(&e.to_string()))? {
+                    let q = m.component_quantities(id).map_err(|e| err(&e.to_string()))?.bbox;
+                    bb = Some(match bb {
+                        None => q,
+                        Some(b) => [
+                            (b[0].0.min(q[0].0), b[0].1.min(q[0].1), b[0].2.min(q[0].2)),
+                            (b[1].0.max(q[1].0), b[1].1.max(q[1].1), b[1].2.max(q[1].2)),
+                        ],
+                    });
+                }
+                let b = bb.ok_or_else(|| err("frame-comps: no components"))?;
+                let c = ddc_render::glam::Vec3::new(
+                    ((b[0].0 + b[1].0) / 2.0) as f32,
+                    ((b[0].1 + b[1].1) / 2.0) as f32,
+                    ((b[0].2 + b[1].2) / 2.0 - app.ed.elevation) as f32,
+                );
+                let r = (((b[1].0 - b[0].0).powi(2) + (b[1].1 - b[0].1).powi(2) + (b[1].2 - b[0].2).powi(2)).sqrt() / 2.0) as f32;
+                let cam = &mut app.view.camera;
+                cam.target = c;
+                // the bounding sphere fills about nine tenths of the frame height
+                cam.distance = (r.max(0.02) / (cam.fov_y / 2.0).tan() * 1.1).clamp(0.05, 1.0e6);
             }
             "coverage-demo" => {
                 let k = s.arg.trim().parse().map_err(|_| err("coverage-demo N"))?;
