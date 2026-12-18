@@ -98,6 +98,66 @@ impl Slot {
     }
 }
 
+/// Slots of one block of [`Slots`].
+const SLOT_BLOCK: usize = 4096;
+
+/// The index of a streamed file. Ids that follow each other from the first entity on (most
+/// exporters) sit in blocks of plain slots, 16 bytes an entity with no growth by doubling;
+/// from the first gap on ids go to a hash table.
+#[derive(Default)]
+pub(super) struct Slots {
+    first: u32,
+    run: usize,
+    blocks: Vec<Vec<Slot>>,
+    rest: IdMap<Slot>,
+    guess: usize,
+}
+
+impl Slots {
+    pub(super) fn get(&self, id: &u32) -> Option<&Slot> {
+        match id.checked_sub(self.first).map(|k| k as usize) {
+            Some(k) if k < self.run => self.blocks.get(k / SLOT_BLOCK)?.get(k % SLOT_BLOCK),
+            _ => self.rest.get(id),
+        }
+    }
+
+    fn contains_key(&self, id: &u32) -> bool {
+        self.get(id).is_some()
+    }
+
+    /// Adds an id that is not in the index yet.
+    fn insert(&mut self, id: u32, s: Slot) {
+        if self.run == 0 && self.rest.is_empty() {
+            self.first = id;
+        }
+        let next = self.first as usize + self.run;
+        if self.rest.is_empty() && next == id as usize {
+            if self.run.is_multiple_of(SLOT_BLOCK) {
+                self.blocks.push(Vec::with_capacity(SLOT_BLOCK));
+            }
+            if let Some(b) = self.blocks.last_mut() {
+                b.push(s);
+                self.run += 1;
+            }
+            return;
+        }
+        if self.rest.is_empty() {
+            self.rest.reserve(self.guess.saturating_sub(self.run));
+        }
+        self.rest.insert(id, s);
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.run + self.rest.len()
+    }
+
+    #[cfg(test)]
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 enum Src {
     File(File),
     /// Tests: the same lazy path over bytes in memory.
@@ -815,7 +875,7 @@ fn scan(
 ) -> Result<StepFile, OpenError> {
     let mut b = Builder::new(opt.tolerant);
     let guess = ((len / 64) as usize).min(RESERVE);
-    b.f.slots.reserve(guess);
+    b.f.slots.guess = guess;
     b.f.order.reserve(guess);
     if let Some(c) = ctl {
         c.set_bytes(true);
