@@ -47,10 +47,10 @@ jobs:
           BUNDLE_JOBS: "4"
           PYTHON: python3
         run: bash tools/web/build_bundle.sh
-      - name: packed copies behind the site's .htaccess
-        run: bash tools/web/site_check.sh dist/web-editor
       - uses: actions/upload-artifact@v4
         with:
           name: web-editor
           path: dist/web-editor
           retention-days: 14
+      - name: packed copies behind the site's .htaccess
+        run: bash tools/web/site_check.sh dist/web-editor
