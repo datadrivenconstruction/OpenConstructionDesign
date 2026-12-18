@@ -801,6 +801,7 @@ pub fn compose_stamped(
         let style = styles.get(k).and_then(|s| s.as_ref());
         let first = pen.out.len();
         let walls = declutter::cut_edges(&vp.view.prims, &tf);
+        let mut blocks: Vec<[f64; 4]> = vec![];
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
         let soft = declutter::seen_edges(&vp.view.prims, &quiet, &tf);
         // the background of a building drawing goes first, so the building covers it
@@ -905,6 +906,7 @@ pub fn compose_stamped(
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
                     let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
                     let (hw, hh) = tag_half(tag.cat, &lines, th);
+                    blocks.push([c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh]);
                     let frame = match tag.cat {
                         TagCat::Window => {
                             let k = hh * 0.6;
@@ -1155,7 +1157,7 @@ pub fn compose_stamped(
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
-        actx.flush_inner(&mut pen, inner, &walls);
+        actx.flush_inner(&mut pen, inner, &walls, &blocks);
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);
