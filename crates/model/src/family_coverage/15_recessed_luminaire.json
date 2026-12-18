@@ -1,0 +1,35 @@
+{
+ "name": "Recessed panel luminaire",
+ "category": "lighting",
+ "host": "ceiling",
+ "ifc": "IfcLightFixture DIRECTIONSOURCE",
+ "params": [
+  {"name": "W", "type": "length", "unit": "mm", "default": 595},
+  {"name": "L", "type": "length", "unit": "mm", "default": 595},
+  {"name": "H", "type": "length", "unit": "mm", "default": 60},
+  {"name": "Bezel", "type": "length", "unit": "mm", "default": 12},
+  {"name": "Watts", "type": "number", "default": 30},
+  {"name": "Lumen", "type": "number", "default": 3600}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W / 2", "-L / 2", "W / 2", "L / 2"]}, "z": ["-8mm", "H"], "detail": "coarse", "material": "White painted aluminium"},
+  {"name": "Trim", "extrude": {"frame": ["-W / 2", "-L / 2", "W / 2", "L / 2", "Bezel"]}, "z": ["-8mm", "0"], "detail": ["medium", "fine"], "material": "White painted aluminium"},
+  {"name": "Diffuser", "extrude": {"rect": ["-W / 2 + Bezel", "-L / 2 + Bezel", "W / 2 - Bezel", "L / 2 - Bezel"]}, "z": ["-6mm", "-2mm"], "detail": ["medium", "fine"], "material": "Opal diffuser"},
+  {"name": "Housing", "extrude": {"rect": ["-W / 2 + 10mm", "-L / 2 + 10mm", "W / 2 - 10mm", "L / 2 - 10mm"]}, "z": ["0", "H"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Driver", "extrude": {"rect": ["-60mm", "-25mm", "60mm", "25mm"]}, "z": ["H", "H + 35mm"], "detail": "fine", "material": "White plastic"}
+ ],
+ "symbols": [
+  {"rect": ["-W / 2", "-L / 2", "W / 2", "L / 2"]},
+  {"line": ["-W / 2", "-L / 2", "W / 2", "L / 2"]},
+  {"line": ["-W / 2", "L / 2", "W / 2", "-L / 2"]}
+ ],
+ "connectors": [
+  {"name": "Power", "kind": "conduit", "at": ["0", "0", "H"], "dir": ["0", "0", "1"], "size": "20mm", "side": "inlet", "system": "power"}
+ ],
+ "types": [
+  {"name": "300x300 15W", "values": {"W": 295, "L": 295, "Watts": 15, "Lumen": 1800}},
+  {"name": "600x600 30W", "values": {"W": 595, "L": 595, "Watts": 30, "Lumen": 3600}},
+  {"name": "625x625 33W", "values": {"W": 620, "L": 620, "Watts": 33, "Lumen": 4000}},
+  {"name": "1200x300 34W", "values": {"W": 295, "L": 1195, "Watts": 34, "Lumen": 4100}}
+ ]
+}

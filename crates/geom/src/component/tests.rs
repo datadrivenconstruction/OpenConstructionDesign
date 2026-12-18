@@ -524,3 +524,57 @@ fn turn_swings_one_body_about_its_centre_by_a_parameter() {
     near(b90[1].x, 0.06, 1e-12);
     assert!(Family::parse("family X\nextrude L rect(0, 0, 1m, 1m) z(0, 1m) turn(1m, 2m)\n").is_err());
 }
+
+/// Hollow ring and frame outlines, a repeat and a turn about a horizontal axis, a bent sweep
+/// and a plan symbol hidden by a condition.
+#[test]
+fn hollow_outlines_horizontal_turns_bends_and_named_symbols() {
+    let t = "family Kit\nparam N number instance 4\n\
+             extrude Pipe ring(0, 0, 0.05m, 0.04m) z(0, 1m) dir(x)\n\
+             extrude Bolts circle(0.08m, 0, 0.005m) z(0, 0.02m) dir(x) polar(N, 0, 0, 360deg, x)\n\
+             extrude Box frame(0, 0, 1m, 0.5m, 0.1m) z(0, 0.2m)\n\
+             extrude Flap rect(0, -0.001m, 0.2m, 0.001m) z(0, 0.1m) turn(90deg, 0, 0, y)\n\
+             sweep Bar circle(0, 0, 0.005m) path(0, 0, 0, 1m, 0, 0, 1m, 1m, 0) round(0.2m)\n\
+             symbol Swing arc(0, 0, 1m, 0deg, 90deg)\n\
+             visible Swing N > 4\n";
+    let f = Family::parse(t).unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    assert!(r.hidden.contains(&"Swing".to_string()));
+    let b = f.build(&r, Lod::Medium).unwrap();
+    assert!(b.mesh.is_watertight(), "hollow bodies close");
+    let vol = |n: &str| b.parts.iter().filter(|p| p.name == n).map(|p| p.volume).sum::<f64>();
+    near(vol("Pipe"), PI * (0.05f64.powi(2) - 0.04f64.powi(2)), 1e-12);
+    near(vol("Box"), (0.5 - 0.8 * 0.3) * 0.2, 1e-12);
+    // the bend is shorter than the mitred corner and longer than the chord
+    assert!(vol("Bar") < 2.0 * PI * 0.005f64.powi(2) && vol("Bar") > 1.6 * PI * 0.005f64.powi(2), "{}", vol("Bar"));
+    // four bolts on the circle about x, in the (y, z) plane
+    let mut at: Vec<(f64, f64)> = vec![];
+    for (k, p) in b.parts.iter().enumerate().filter(|(_, p)| p.name == "Bolts") {
+        let pts: Vec<_> = b.mesh.triangles.iter().zip(&b.mesh.face_of).filter(|(_, f)| **f as usize == k).flat_map(|(t, _)| *t).collect();
+        let n = pts.len() as f64;
+        let c = pts.iter().map(|i| b.mesh.positions[*i as usize]).fold((0.0, 0.0), |a, v| (a.0 + v.y / n, a.1 + v.z / n));
+        assert!(p.visible);
+        at.push(c);
+    }
+    assert_eq!(at.len(), 4);
+    assert!(at.iter().all(|c| (c.0.hypot(c.1) - 0.08).abs() < 1e-3), "{at:?}");
+    assert!(at.iter().any(|c| c.1 > 0.07) && at.iter().any(|c| c.1 < -0.07), "{at:?}");
+    // the flap turned a quarter about y now stands: x from -0.1 to 0, z from 0 to 0.2
+    let (lo, hi) = b.mesh.triangles.iter().zip(&b.mesh.face_of).filter(|(_, k)| b.parts[**k as usize].name == "Flap").flat_map(|(t, _)| *t)
+        .map(|i| b.mesh.positions[i as usize])
+        .fold(([f64::MAX; 3], [f64::MIN; 3]), |(lo, hi), v| {
+            ([lo[0].min(v.x), lo[1].min(v.y), lo[2].min(v.z)], [hi[0].max(v.x), hi[1].max(v.y), hi[2].max(v.z)])
+        });
+    near(lo[0], -0.1, 1e-9);
+    near(hi[0], 0.0, 1e-9);
+    near(hi[2], 0.2, 1e-9);
+    // the symbol shows once its condition holds
+    let iv = [("N".to_string(), Value::Num(5.0))];
+    let r5 = f.resolve(&[], &iv).unwrap();
+    assert!(r5.hidden.is_empty());
+    let b5 = f.build(&r5, Lod::Medium).unwrap();
+    assert!(b5.plan.len() > b.plan.len());
+    // an inner radius above the outer one is refused, not drawn inside out
+    let x = Family::parse("family X\nextrude R ring(0, 0, 1m, 2m) z(0, 1m)\n").unwrap();
+    assert!(x.build(&x.resolve(&[], &[]).unwrap(), Lod::Medium).is_err());
+}

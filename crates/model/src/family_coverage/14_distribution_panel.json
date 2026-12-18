@@ -1,0 +1,40 @@
+{
+ "name": "Distribution panel",
+ "category": "electrical",
+ "host": "wall",
+ "ifc": "IfcElectricDistributionBoard DISTRIBUTIONBOARD",
+ "params": [
+  {"name": "Ways", "type": "int", "default": 24, "min": 6, "max": 72},
+  {"name": "W", "type": "length", "unit": "mm", "default": 300},
+  {"name": "H", "type": "length", "unit": "mm", "default": 550},
+  {"name": "D", "type": "length", "unit": "mm", "default": 110},
+  {"name": "Rows", "type": "int", "formula": "ceil(Ways / 12)"},
+  {"name": "Zb", "type": "length", "scope": "instance", "unit": "mm", "default": 1400, "min": 300, "max": 2200},
+  {"name": "Flush", "type": "bool", "scope": "instance", "default": false},
+  {"name": "Fy", "type": "length", "formula": "if(Flush, 0mm, D)"}
+ ],
+ "forms": [
+  {"name": "Box", "extrude": {"rect": ["-W / 2", "0", "W / 2", "D"]}, "z": ["Zb", "Zb + H"], "visible": "not Flush", "material": "Grey powder-coated steel"},
+  {"name": "Tub", "extrude": {"rect": ["-W / 2", "-D", "W / 2", "0"]}, "z": ["Zb", "Zb + H"], "visible": "Flush", "material": "Grey powder-coated steel"},
+  {"name": "Recess", "void": true, "extrude": {"rect": ["-W / 2", "-D", "W / 2", "0"]}, "z": ["Zb", "Zb + H"], "visible": "Flush"},
+  {"name": "Door", "extrude": {"rect": ["-W / 2 - 10mm", "Fy", "W / 2 + 10mm", "Fy + 15mm"]}, "z": ["Zb - 10mm", "Zb + H + 10mm"], "material": "Grey powder-coated steel"},
+  {"name": "Windows", "extrude": {"rect": ["-W / 2 + 25mm", "Fy + 15mm", "W / 2 - 25mm", "Fy + 17mm"]}, "z": ["Zb + 60mm", "Zb + 90mm"], "pattern": "array(Rows, 0mm, 0mm, (H - 120mm) / Rows)", "detail": ["medium", "fine"], "material": "Smoked glass"},
+  {"name": "Handle", "extrude": {"rect": ["W / 2 - 30mm", "Fy + 15mm", "W / 2 - 15mm", "Fy + 30mm"]}, "z": ["Zb + H / 2 - 40mm", "Zb + H / 2 + 40mm"], "detail": "fine", "material": "Black plastic"}
+ ],
+ "symbols": [
+  {"rect": ["-W / 2", "-20mm", "W / 2", "20mm"]},
+  {"line": ["-W / 2", "-20mm", "W / 2", "20mm"]}
+ ],
+ "connectors": [
+  {"name": "Feed", "kind": "conduit", "at": ["0", "if(Flush, 0mm - D / 2, D / 2)", "Zb + H"], "dir": ["0", "0", "1"], "size": "32mm", "side": "inlet", "system": "power"}
+ ],
+ "types": [
+  {"name": "12 ways", "values": {"Ways": 12, "W": 300, "H": 400}},
+  {"name": "24 ways", "values": {"Ways": 24, "W": 300, "H": 550}},
+  {"name": "36 ways", "values": {"Ways": 36, "W": 450, "H": 700}},
+  {"name": "48 ways", "values": {"Ways": 48, "W": 600, "H": 850}}
+ ],
+ "tests": [
+  {"Flush": true}
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "name": "Round swirl diffuser",
+ "category": "air_terminal",
+ "host": "ceiling",
+ "ifc": "IfcAirTerminal DIFFUSER",
+ "params": [
+  {"name": "D", "type": "length", "unit": "mm", "default": 400, "min": 200, "max": 800},
+  {"name": "Dn", "type": "length", "unit": "mm", "default": 200},
+  {"name": "Hp", "type": "length", "unit": "mm", "default": 200},
+  {"name": "Ns", "type": "int", "default": 24, "min": 8, "max": 48}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": ["0", "0", "D / 2"]}, "z": ["-12mm", "Hp + 60mm"], "detail": "coarse", "material": "White powder-coated steel"},
+  {"name": "Face", "revolve": {"poly": [["D * 0.15", "-10mm"], ["D / 2", "-10mm"], ["D / 2", "0"], ["D * 0.15", "-4mm"]]}, "detail": ["medium", "fine"], "material": "White powder-coated steel"},
+  {"name": "Slots", "extrude": {"rect": ["D * 0.2", "-2mm", "D * 0.45", "2mm"]}, "z": ["-11mm", "-10mm"], "turn": ["25deg", "D * 0.32", "0"], "pattern": "polar(Ns, 0mm, 0mm)", "detail": ["medium", "fine"], "material": "Black"},
+  {"name": "Cap", "extrude": {"circle": ["0", "0", "D * 0.15"]}, "z": ["-12mm", "0"], "detail": ["medium", "fine"], "material": "White powder-coated steel"},
+  {"name": "Plenum", "extrude": {"circle": ["0", "0", "D / 2 - 20mm"]}, "z": ["0", "Hp"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Neck", "extrude": {"ring": ["0", "0", "Dn / 2", "Dn / 2 - 1mm"]}, "z": ["Hp", "Hp + 60mm"], "detail": ["medium", "fine"], "material": "Galvanised steel"}
+ ],
+ "symbols": [
+  {"circle": ["0", "0", "D / 2"]},
+  {"circle": ["0", "0", "D * 0.15"]}
+ ],
+ "connectors": [
+  {"name": "Supply", "kind": "duct", "at": ["0", "0", "Hp + 60mm"], "dir": ["0", "0", "1"], "size": "Dn", "side": "inlet", "system": "supply_air"}
+ ],
+ "types": [
+  {"name": "D300 DN160", "values": {"D": 300, "Dn": 160, "Hp": 180, "Ns": 16}},
+  {"name": "D400 DN200", "values": {"D": 400, "Dn": 200, "Hp": 200, "Ns": 24}},
+  {"name": "D500 DN250", "values": {"D": 500, "Dn": 250, "Hp": 230, "Ns": 32}},
+  {"name": "D600 DN315", "values": {"D": 600, "Dn": 315, "Hp": 260, "Ns": 36}}
+ ]
+}

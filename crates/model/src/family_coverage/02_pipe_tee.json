@@ -1,0 +1,37 @@
+{
+ "name": "Pipe tee butt-weld",
+ "category": "pipe_fitting",
+ "ifc": "IfcPipeFitting JUNCTION",
+ "params": [
+  {"name": "DN", "type": "length", "unit": "mm", "default": 100},
+  {"name": "DNb", "type": "length", "unit": "mm", "default": 100},
+  {"name": "OD", "type": "length", "unit": "mm", "default": 114.3},
+  {"name": "ODb", "type": "length", "unit": "mm", "default": 114.3},
+  {"name": "T", "type": "length", "unit": "mm", "default": 6.02},
+  {"name": "Tb", "type": "length", "unit": "mm", "default": 6.02},
+  {"name": "C", "type": "length", "unit": "mm", "default": 105},
+  {"name": "M", "type": "length", "unit": "mm", "default": 105},
+  {"name": "Y0", "type": "length", "formula": "sqrt(OD * OD / 4 - ODb * ODb / 4)"}
+ ],
+ "forms": [
+  {"name": "CoarseRun", "extrude": {"circle": ["0", "0", "OD / 2"]}, "dir": "x", "z": ["-C", "C"], "detail": "coarse", "material": "Steel"},
+  {"name": "CoarseBranch", "extrude": {"circle": ["0", "0", "ODb / 2"]}, "dir": "y", "z": ["0", "M"], "detail": "coarse", "material": "Steel"},
+  {"name": "Run", "extrude": {"ring": ["0", "0", "OD / 2", "OD / 2 - T"]}, "dir": "x", "z": ["-C", "C"], "detail": ["medium", "fine"], "material": "Steel"},
+  {"name": "BranchPipe", "extrude": {"ring": ["0", "0", "ODb / 2", "ODb / 2 - Tb"]}, "dir": "y", "z": ["Y0", "M"], "detail": ["medium", "fine"], "material": "Steel"}
+ ],
+ "connectors": [
+  {"name": "A", "kind": "pipe", "at": ["-C", "0", "0"], "dir": ["-1", "0", "0"], "size": "DN"},
+  {"name": "B", "kind": "pipe", "at": ["C", "0", "0"], "dir": ["1", "0", "0"], "size": "DN"},
+  {"name": "Branch", "kind": "pipe", "at": ["0", "M", "0"], "dir": ["0", "1", "0"], "size": "DNb"}
+ ],
+ "types": [
+  {"name": "DN50", "values": {"DN": 50, "DNb": 50, "OD": 60.3, "ODb": 60.3, "T": 3.91, "Tb": 3.91, "C": 64, "M": 64}},
+  {"name": "DN100", "values": {"DN": 100, "DNb": 100, "OD": 114.3, "ODb": 114.3, "T": 6.02, "Tb": 6.02, "C": 105, "M": 105}},
+  {"name": "DN100x50", "values": {"DN": 100, "DNb": 50, "OD": 114.3, "ODb": 60.3, "T": 6.02, "Tb": 3.91, "C": 105, "M": 95}},
+  {"name": "DN150", "values": {"DN": 150, "DNb": 150, "OD": 168.3, "ODb": 168.3, "T": 7.11, "Tb": 7.11, "C": 143, "M": 143}},
+  {"name": "DN150x80", "values": {"DN": 150, "DNb": 80, "OD": 168.3, "ODb": 88.9, "T": 7.11, "Tb": 5.49, "C": 143, "M": 130}}
+ ],
+ "tests": [
+  {"M": 160}
+ ]
+}

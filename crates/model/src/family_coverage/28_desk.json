@@ -1,0 +1,37 @@
+{
+ "name": "Desk with drawer unit",
+ "category": "furniture",
+ "ifc": "IfcFurniture TABLE",
+ "params": [
+  {"name": "W", "type": "length", "unit": "mm", "default": 1600, "min": 800, "max": 2400},
+  {"name": "D", "type": "length", "unit": "mm", "default": 800, "min": 500, "max": 1200},
+  {"name": "H", "type": "length", "unit": "mm", "default": 740},
+  {"name": "Tt", "type": "length", "unit": "mm", "default": 25},
+  {"name": "DrawerUnit", "type": "bool", "scope": "instance", "default": true},
+  {"name": "Nd", "type": "int", "scope": "instance", "default": 3, "min": 2, "max": 4},
+  {"name": "Side", "type": "int", "scope": "instance", "default": 1, "min": 1, "max": 2},
+  {"name": "Modesty", "type": "bool", "scope": "instance", "default": true},
+  {"name": "Hd", "type": "length", "formula": "Nd * 140mm + 20mm"},
+  {"name": "Px", "type": "length", "formula": "if(Side == 1, W - 510mm, 90mm)"}
+ ],
+ "forms": [
+  {"name": "Top", "extrude": {"rrect": ["0", "0", "W", "D", "5mm"]}, "z": ["H - Tt", "H"], "material": "Oak veneer"},
+  {"name": "Legs", "extrude": {"rect": ["30mm", "30mm", "90mm", "90mm"]}, "z": ["0", "H - Tt"], "pattern": "grid(2, 2, W - 120mm, D - 120mm)", "material": "Black steel"},
+  {"name": "Rails", "extrude": {"rect": ["90mm", "40mm", "W - 90mm", "70mm"]}, "z": ["H - Tt - 80mm", "H - Tt"], "pattern": "array(2, 0mm, D - 110mm, 0mm)", "detail": ["medium", "fine"], "material": "Black steel"},
+  {"name": "ModestyPanel", "extrude": {"rect": ["90mm", "D - 80mm", "W - 90mm", "D - 62mm"]}, "z": ["300mm", "H - Tt - 80mm"], "visible": "Modesty", "detail": ["medium", "fine"], "material": "Oak veneer"},
+  {"name": "Drawers", "extrude": {"rect": ["Px", "60mm", "Px + 420mm", "D - 100mm"]}, "z": ["H - Tt - Hd", "H - Tt"], "visible": "DrawerUnit", "material": "White melamine"},
+  {"name": "Fronts", "extrude": {"rect": ["Px + 5mm", "42mm", "Px + 415mm", "60mm"]}, "z": ["H - Tt - Hd + 10mm", "H - Tt - Hd + 145mm"], "pattern": "array(Nd, 0mm, 0mm, 140mm)", "visible": "DrawerUnit", "detail": ["medium", "fine"], "material": "White melamine"},
+  {"name": "Pulls", "extrude": {"rect": ["Px + 160mm", "32mm", "Px + 260mm", "42mm"]}, "z": ["H - Tt - Hd + 100mm", "H - Tt - Hd + 110mm"], "pattern": "array(Nd, 0mm, 0mm, 140mm)", "visible": "DrawerUnit", "detail": "fine", "material": "Brushed steel"}
+ ],
+ "types": [
+  {"name": "1200x600", "values": {"W": 1200, "D": 600}},
+  {"name": "1400x700", "values": {"W": 1400, "D": 700}},
+  {"name": "1600x800", "values": {"W": 1600, "D": 800}},
+  {"name": "1800x900", "values": {"W": 1800, "D": 900}}
+ ],
+ "tests": [
+  {"DrawerUnit": false},
+  {"Side": 2, "Nd": 4},
+  {"Modesty": false}
+ ]
+}

@@ -62,7 +62,15 @@ pub enum ProfileDef {
     Rect([String; 4]),
     Circle([String; 3]),
     Poly(Vec<[String; 2]>),
+    /// Outline by name: `ellipse(cx, cy, rx, ry)`, `rrect(x0, y0, x1, y1, r)`,
+    /// `superellipse(cx, cy, rx, ry, n)`, `egg(cx, cy, width, length, k)`, and the hollow
+    /// `ring(cx, cy, r_out, r_in)` and `frame(x0, y0, x1, y1, wall)`.
+    Curve(String, Vec<String>),
 }
+
+/// Named outlines a definition may use, with their value counts.
+pub const CURVES: [(&str, usize); 6] =
+    [("ellipse", 4), ("rrect", 5), ("superellipse", 5), ("egg", 5), ("ring", 4), ("frame", 5)];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormShape {
@@ -70,7 +78,9 @@ pub enum FormShape {
     /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
     Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
     Sweep { profile: ProfileDef, path: Vec<[String; 3]> },
-    Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String },
+    Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String, dir: Axis },
+    /// Outlines at heights along `dir` (same vertex count), joined in order.
+    Loft { sections: Vec<ProfileDef>, at: Vec<String>, dir: Axis },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,7 +103,30 @@ pub struct FormDef {
     pub turn: Option<[String; 3]>,
     /// Literal material name, instead of a material parameter.
     pub look: Option<String>,
+    /// Axis of `turn`: z (in plan) unless x or y.
+    pub turn_axis: Axis,
+    /// Extrude and loft: rounded edges, `[r]` or `[first, last]`; sweep: `[r]`, the bend radius
+    /// of every path corner.
+    pub round: Vec<String>,
+    /// Extrude and loft: hollow with this wall, open at the top (a basin, a bowl, a tray).
+    pub shell: Option<String>,
 }
+
+/// Plan symbol: 2D lines drawn in plan views; a name lets `visible` hide it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SymDef {
+    pub name: Option<String>,
+    /// `line(x0, y0, x1, y1)`, `arc(cx, cy, r, a0, a1)`, `circle(cx, cy, r)`, `rect(x0, y0, x1, y1)`.
+    pub shape: String,
+    pub args: Vec<String>,
+    /// Polyline points for `poly` (open) and `loop` (closed).
+    pub points: Vec<[String; 2]>,
+    pub detail: Vec<String>,
+    pub visible: Option<String>,
+}
+
+/// Symbol shapes with their value counts (0: a point list).
+pub const SYMBOLS: [(&str, usize); 6] = [("line", 4), ("arc", 5), ("circle", 3), ("rect", 4), ("poly", 0), ("loop", 0)];
 
 /// Network connection: kind pipe, duct, cable_tray or conduit; system and side optional.
 #[derive(Clone, Debug, PartialEq)]
@@ -130,6 +163,7 @@ pub struct FamilyDef {
     pub connectors: Vec<ConnDef>,
     /// IFC class and optional PredefinedType, `IfcPipeFitting` or `IfcPipeFitting JUNCTION`.
     pub ifc: Option<String>,
+    pub symbols: Vec<SymDef>,
 }
 
 /// Refusal a program can act on: JSON-pointer-like path into the definition, stable code,
@@ -245,7 +279,8 @@ impl FamilyDef {
             .map(|(i, p)| (format!("/params/{i}"), p.name.as_str()))
             .chain(self.refs.iter().enumerate().map(|(i, r)| (format!("/refs/{i}"), r.name.as_str())))
             .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())))
-            .chain(self.connectors.iter().enumerate().map(|(i, c)| (format!("/connectors/{i}"), c.name.as_str())));
+            .chain(self.connectors.iter().enumerate().map(|(i, c)| (format!("/connectors/{i}"), c.name.as_str())))
+            .chain(self.symbols.iter().enumerate().filter_map(|(i, s)| Some((format!("/symbols/{i}"), s.name.as_deref()?))));
         for (path, n) in names {
             if !ident(n) {
                 return Err(rej(path, "invalid", format!("name '{n}' is not an identifier")));
@@ -297,6 +332,10 @@ impl FamilyDef {
             .chain(self.connectors.iter().enumerate().map(|(i, c)| {
                 let v: Vec<&str> = c.at.iter().chain(&c.dir).chain([&c.size]).map(|s| s.as_str()).collect();
                 (format!("/connectors/{i}"), v)
+            }))
+            .chain(self.symbols.iter().enumerate().map(|(i, s)| {
+                let v: Vec<&str> = s.args.iter().chain(s.points.iter().flatten()).map(|s| s.as_str()).collect();
+                (format!("/symbols/{i}"), v)
             }));
         for (path, v) in exprs {
             if let Some(bad) = v.iter().find(|s| !line_safe(s) || s.contains([',', '(', ')']) && !balanced(s)) {
@@ -333,6 +372,49 @@ impl FamilyDef {
             }
             if let Some(bad) = f.views.iter().find(|v| !matches!(v.as_str(), "plan" | "3d" | "elev")) {
                 return Err(rej(format!("/forms/{i}/views"), "invalid", format!("unknown view '{bad}'; use plan, 3d, elev")));
+            }
+            let sweep = matches!(f.shape, FormShape::Sweep { .. });
+            let rounds = matches!(f.shape, FormShape::Extrude { .. } | FormShape::Loft { .. });
+            let fits = (rounds && f.round.len() <= 2) || (sweep && f.round.len() == 1);
+            if !f.round.is_empty() && !fits {
+                let m = "round is [r] or [first, last] on extrude and loft; bend is one radius on a sweep";
+                return Err(rej(format!("/forms/{i}/round"), "invalid", m));
+            }
+            if f.shell.is_some() && !rounds {
+                return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell hollows an extrude or a loft only"));
+            }
+            if f.void && (f.shell.is_some() || (!f.round.is_empty() && rounds)) {
+                return Err(rej(format!("/forms/{i}/void"), "invalid", "a void is a plain body: no round or shell"));
+            }
+            if let FormShape::Loft { sections, at, .. } = &f.shape {
+                if sections.len() < 2 || sections.len() != at.len() {
+                    let m = format!("loft needs 2 or more outlines and one height each: {} outlines, {} heights", sections.len(), at.len());
+                    return Err(rej(format!("/forms/{i}/loft"), "invalid", m));
+                }
+            }
+            if f.turn.is_none() && f.turn_axis != Axis::Z {
+                return Err(rej(format!("/forms/{i}/turn"), "invalid", "a turn axis needs a turn angle"));
+            }
+        }
+        for (i, s) in self.symbols.iter().enumerate() {
+            let path = format!("/symbols/{i}");
+            let Some((_, n)) = SYMBOLS.iter().find(|(k, _)| *k == s.shape) else {
+                return Err(rej(path, "invalid", "a symbol is line, arc, circle, rect, poly or loop"));
+            };
+            if *n != s.args.len() || (*n == 0) != (s.points.len() >= 2) {
+                let m = match n {
+                    0 => format!("{} needs 2 or more points", s.shape),
+                    n => format!("{} needs {n} values", s.shape),
+                };
+                return Err(rej(path, "invalid", m));
+            }
+            if let Some(v) = &s.visible {
+                if s.name.is_none() || !line_safe(v) || !balanced_expr(v) {
+                    return Err(rej(format!("{path}/visible"), "invalid", "a symbol shown on a condition needs a name and one balanced line"));
+                }
+            }
+            if let Some(bad) = s.detail.iter().find(|d| !matches!(d.as_str(), "coarse" | "medium" | "fine")) {
+                return Err(rej(format!("{path}/detail"), "invalid", format!("unknown level of detail '{bad}'")));
             }
         }
         for (i, c) in self.connectors.iter().enumerate() {
@@ -410,6 +492,27 @@ impl FamilyDef {
                 out.push((format!("visible {} {}", f.name, v.trim()), format!("/forms/{i}/visible")));
             }
         }
+        for (i, s) in self.symbols.iter().enumerate() {
+            let mut l = String::from("symbol");
+            if let Some(n) = &s.name {
+                l.push(' ');
+                l.push_str(n);
+            }
+            let body = match s.points.is_empty() {
+                true => s.args.iter().map(|a| a.trim()).collect::<Vec<_>>().join(", "),
+                false => join(&s.points),
+            };
+            l.push_str(&format!(" {}({body})", s.shape));
+            if !s.detail.is_empty() {
+                l.push_str(&format!(" show({})", s.detail.join(", ")));
+            }
+            out.push((l, format!("/symbols/{i}")));
+        }
+        for (i, s) in self.symbols.iter().enumerate() {
+            if let (Some(n), Some(v)) = (&s.name, &s.visible) {
+                out.push((format!("visible {n} {}", v.trim()), format!("/symbols/{i}/visible")));
+            }
+        }
         for (i, c) in self.connectors.iter().enumerate() {
             let mut l = format!("connector {} {}", c.name, c.kind);
             for w in [&c.system, &c.side].into_iter().flatten() {
@@ -475,6 +578,14 @@ fn balanced_expr(s: &str) -> bool {
     d == 0
 }
 
+fn dir_clause(d: Axis) -> &'static str {
+    match d {
+        Axis::X => " dir(x)",
+        Axis::Y => " dir(y)",
+        Axis::Z => "",
+    }
+}
+
 fn join<const N: usize>(v: &[[String; N]]) -> String {
     v.iter()
         .map(|p| p.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", "))
@@ -488,6 +599,7 @@ impl ProfileDef {
             ProfileDef::Rect(a) => format!("rect({})", join(std::slice::from_ref(a))),
             ProfileDef::Circle(a) => format!("circle({})", join(std::slice::from_ref(a))),
             ProfileDef::Poly(p) => format!("poly({})", join(p)),
+            ProfileDef::Curve(n, a) => format!("{n}({})", a.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", ")),
         }
     }
     fn exprs(&self) -> Vec<&str> {
@@ -495,6 +607,7 @@ impl ProfileDef {
             ProfileDef::Rect(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Circle(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Poly(p) => p.iter().flatten().map(|s| s.as_str()).collect(),
+            ProfileDef::Curve(_, a) => a.iter().map(|s| s.as_str()).collect(),
         }
     }
 }
@@ -525,15 +638,29 @@ impl FormDef {
             FormShape::Sweep { profile, path } => {
                 format!("sweep {} {} path({})", self.name, profile.text(), join(path))
             }
-            FormShape::Blend { bottom, top, from, to } => format!(
-                "blend {} {} {} z({}, {})",
+            FormShape::Blend { bottom, top, from, to, dir } => format!(
+                "blend {} {} {} z({}, {}){}",
                 self.name,
                 bottom.text(),
                 top.text(),
                 from.trim(),
-                to.trim()
+                to.trim(),
+                dir_clause(*dir)
+            ),
+            FormShape::Loft { sections, at, dir } => format!(
+                "loft {} {} z({}){}",
+                self.name,
+                sections.iter().map(|p| p.text()).collect::<Vec<_>>().join(" "),
+                at.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", "),
+                dir_clause(*dir)
             ),
         };
+        if !self.round.is_empty() {
+            s.push_str(&format!(" round({})", self.round.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
+        }
+        if let Some(t) = &self.shell {
+            s.push_str(&format!(" shell({})", t.trim()));
+        }
         if self.void {
             s.push_str(" void");
         } else if self.detail == ["coarse"] {
@@ -546,12 +673,18 @@ impl FormDef {
         if let Some(m) = &self.look {
             s.push_str(&format!(" mat(\"{}\")", m.trim()));
         }
+        // the part turns first, so each copy of a pattern is turned about its own axis
+        if let Some(t) = &self.turn {
+            let ax = match self.turn_axis {
+                Axis::X => ", x",
+                Axis::Y => ", y",
+                Axis::Z => "",
+            };
+            s.push_str(&format!(" turn({}{ax})", join(std::slice::from_ref(t))));
+        }
         if let Some(p) = &self.pattern {
             s.push(' ');
             s.push_str(p.trim());
-        }
-        if let Some(t) = &self.turn {
-            s.push_str(&format!(" turn({})", join(std::slice::from_ref(t))));
         }
         if !self.detail.is_empty() || !self.views.is_empty() {
             let all: Vec<&str> = self.detail.iter().chain(&self.views).map(|x| x.as_str()).collect();
@@ -562,6 +695,7 @@ impl FormDef {
     fn exprs(&self) -> Vec<&str> {
         let mut v = self.shape_exprs();
         v.extend(self.turn.iter().flatten().map(|s| s.as_str()));
+        v.extend(self.round.iter().chain(&self.shell).map(|s| s.as_str()));
         v
     }
     fn shape_exprs(&self) -> Vec<&str> {
@@ -582,10 +716,15 @@ impl FormDef {
                 v.extend(path.iter().flatten().map(|s| s.as_str()));
                 v
             }
-            FormShape::Blend { bottom, top, from, to } => {
+            FormShape::Blend { bottom, top, from, to, .. } => {
                 let mut v = bottom.exprs();
                 v.extend(top.exprs());
                 v.extend([from.as_str(), to.as_str()]);
+                v
+            }
+            FormShape::Loft { sections, at, .. } => {
+                let mut v: Vec<&str> = sections.iter().flat_map(|p| p.exprs()).collect();
+                v.extend(at.iter().map(|s| s.as_str()));
                 v
             }
         }

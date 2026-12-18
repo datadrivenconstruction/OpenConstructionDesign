@@ -24,10 +24,15 @@
 //! `"turn": ["Angle", "0", "0"]` (in plan about (x, y)) and `"material": "Brass"` (a name).
 //! MEP families add `"connectors": [{"name": "In", "kind": "pipe", "side": "inlet",
 //! "at": [x, y, z], "dir": [dx, dy, dz], "size": "DN"}]` and `"ifc": "IfcPipeFitting JUNCTION"`.
+//! More shapes: `{"loft": [profile, ...], "z": [h, ...]}`; profiles `ring` [cx, cy, r_out,
+//! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"bend": r` rounds the
+//! corners of a sweep path; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
+//! about a pipe axis. `"symbols": [{"name": "Swing", "arc": [cx, cy, r, a0, a1],
+//! "visible": "Leaves == 2"}]` draws plan lines.
 
 use ddc_geom::component::define::{
     self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, Lit, ParamDef, ProfileDef, RefAt,
-    RefDef, Rejection, SweepRow, TypeDef,
+    RefDef, Rejection, SweepRow, SymDef, TypeDef,
 };
 use ddc_geom::component::{Axis, Category, Family, Hosting, Kind};
 use rusqlite::OptionalExtension;
@@ -147,7 +152,18 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
     if let Some(p) = o.get("poly") {
         return Ok(ProfileDef::Poly(points::<2>(Some(p), &format!("{path}/poly"))?));
     }
-    Err(rej(path, "profile must be rect, circle or poly"))
+    for (name, n) in define::CURVES {
+        if let Some(c) = o.get(name) {
+            let p = format!("{path}/{name}");
+            let a = arr(Some(c), &p)?;
+            if a.len() != n {
+                return Err(rej(&p, format!("{name} takes {n} values")));
+            }
+            let v = a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{p}/{k}"))).collect::<Result<_, _>>()?;
+            return Ok(ProfileDef::Curve(name.to_string(), v));
+        }
+    }
+    Err(rej(path, "profile must be rect, circle, poly, ring, frame, rrect, ellipse, superellipse or egg"))
 }
 
 fn param(v: &J, path: &str) -> Result<ParamDef, Rejection> {
@@ -291,9 +307,42 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             top: profile(&a[1], &p("blend/1"))?,
             from,
             to,
+            dir: axis(o.get("dir"), &p("dir"), Some(Axis::Z))?,
         }
+    } else if let Some(pr) = o.get("loft") {
+        let a = arr(Some(pr), &p("loft"))?;
+        let sections = a
+            .iter()
+            .enumerate()
+            .map(|(k, x)| profile(x, &format!("{}/{k}", p("loft"))))
+            .collect::<Result<Vec<_>, _>>()?;
+        let at = arr(o.get("z"), &p("z"))?
+            .iter()
+            .enumerate()
+            .map(|(k, x)| expr(Some(x), &format!("{}/{k}", p("z"))))
+            .collect::<Result<Vec<_>, _>>()?;
+        FormShape::Loft { sections, at, dir: axis(o.get("dir"), &p("dir"), Some(Axis::Z))? }
     } else {
-        return Err(rej(path, "form must be extrude, revolve, sweep or blend"));
+        return Err(rej(path, "form must be extrude, revolve, sweep, blend or loft"));
+    };
+    let turn_axis = match o.get("turn") {
+        Some(J::Array(a)) if a.len() == 4 => match a.get(3).and_then(|v| v.as_str()) {
+            Some("x") => Axis::X,
+            Some("y") => Axis::Y,
+            Some("z") => Axis::Z,
+            _ => return Err(rej(&p("turn/3"), "the 4th value of turn is its axis: x, y or z")),
+        },
+        _ => Axis::Z,
+    };
+    // round: [r] or [first, last]; bend: the corner radius of a sweep path
+    let round = match (o.get("round"), o.get("bend")) {
+        (Some(_), Some(_)) => return Err(rej(&p("bend"), "give round (extrude, loft) or bend (sweep), not both")),
+        (Some(J::Array(a)), None) => {
+            a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p("round")))).collect::<Result<_, _>>()?
+        }
+        (Some(v), None) => vec![expr(Some(v), &p("round"))?],
+        (None, Some(v)) => vec![expr(Some(v), &p("bend"))?],
+        (None, None) => vec![],
     };
     Ok(FormDef {
         name: text(o.get("name"), &p("name"))?,
@@ -315,10 +364,58 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         turn: match o.get("turn") {
             None | Some(J::Null) => None,
             Some(J::Array(a)) if a.len() == 1 => Some([expr(a.first(), &p("turn/0"))?, "0".into(), "0".into()]),
+            Some(J::Array(a)) if a.len() == 4 => {
+                Some([expr(a.first(), &p("turn/0"))?, expr(a.get(1), &p("turn/1"))?, expr(a.get(2), &p("turn/2"))?])
+            }
             Some(J::Array(_)) => Some(exprs::<3>(o.get("turn"), &p("turn"))?),
             v => Some([expr(v, &p("turn"))?, "0".into(), "0".into()]),
         },
         look: opt_text(o.get("material"), &p("material"))?,
+        turn_axis,
+        round,
+        shell: match o.get("shell") {
+            None | Some(J::Null) => None,
+            v => Some(expr(v, &p("shell"))?),
+        },
+    })
+}
+
+/// Plan symbol: `{"arc": [cx, cy, r, a0, a1]}`, `line`, `circle`, `rect`, or `poly` / `loop`
+/// with points; optional `name`, `visible` and `detail`.
+fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
+    let o = obj(v, path)?;
+    let p = |k: &str| format!("{path}/{k}");
+    let Some(&(shape, n)) = define::SYMBOLS.iter().find(|s| o.contains_key(s.0)) else {
+        return Err(rej(path, "symbol must be line, arc, circle, rect, poly or loop"));
+    };
+    let (args, points) = match n {
+        0 => (vec![], points::<2>(o.get(shape), &p(shape))?),
+        n => {
+            let a = arr(o.get(shape), &p(shape))?;
+            if a.len() != n {
+                return Err(rej(&p(shape), format!("{shape} takes {n} values")));
+            }
+            let v = a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p(shape)))).collect::<Result<_, _>>()?;
+            (v, vec![])
+        }
+    };
+    let visible = match o.get("visible") {
+        None | Some(J::Null) => None,
+        v => Some(expr(v, &p("visible"))?),
+    };
+    let index = path.rsplit('/').next().unwrap_or("0");
+    let name = match opt_text(o.get("name"), &p("name"))? {
+        // a condition needs a name to hang on
+        None if visible.is_some() => Some(format!("Symbol{index}")),
+        n => n,
+    };
+    Ok(SymDef {
+        name,
+        shape: shape.to_string(),
+        args,
+        points,
+        detail: detail(o.get("detail"), &p("detail"))?,
+        visible,
     })
 }
 
@@ -402,6 +499,7 @@ pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
         tests: list(o, "tests", |t, path| values(Some(t), path))?,
         connectors: list(o, "connectors", connector)?,
         ifc: opt_text(o.get("ifc"), "/ifc")?,
+        symbols: list(o, "symbols", symbol)?,
     })
 }
 

@@ -1,0 +1,43 @@
+{
+ "name": "Swing check valve flanged",
+ "category": "pipe_fitting",
+ "ifc": "IfcValve CHECK",
+ "params": [
+  {"name": "DN", "type": "length", "unit": "mm", "default": 80},
+  {"name": "L", "type": "length", "unit": "mm", "default": 310},
+  {"name": "D", "type": "length", "unit": "mm", "default": 200},
+  {"name": "K", "type": "length", "unit": "mm", "default": 160},
+  {"name": "Lh", "type": "length", "unit": "mm", "default": 18},
+  {"name": "N", "type": "int", "default": 8, "min": 4, "max": 16},
+  {"name": "C", "type": "length", "unit": "mm", "default": 20},
+  {"name": "Hc", "type": "length", "unit": "mm", "default": 150},
+  {"name": "Wc", "type": "length", "unit": "mm", "default": 140},
+  {"name": "Tw", "type": "length", "formula": "DN * 0.08 + 4mm"}
+ ],
+ "forms": [
+  {"name": "CoarseRun", "extrude": {"circle": ["0", "0", "D / 2"]}, "dir": "x", "z": ["-L / 2", "L / 2"], "detail": "coarse", "material": "Painted cast iron"},
+  {"name": "CoarseTop", "extrude": {"rect": ["-L * 0.3", "-Wc / 2", "L * 0.3", "Wc / 2"]}, "z": ["0", "Hc"], "detail": "coarse", "material": "Painted cast iron"},
+  {"name": "FlangeIn", "extrude": {"ring": ["0", "0", "D / 2", "DN / 2"]}, "dir": "x", "z": ["-L / 2", "-L / 2 + C"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "FlangeOut", "extrude": {"ring": ["0", "0", "D / 2", "DN / 2"]}, "dir": "x", "z": ["L / 2 - C", "L / 2"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "HolesIn", "void": true, "extrude": {"circle": ["K / 2", "0", "Lh / 2"]}, "dir": "x", "z": ["-L / 2", "-L / 2 + C"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)"},
+  {"name": "HolesOut", "void": true, "extrude": {"circle": ["K / 2", "0", "Lh / 2"]}, "dir": "x", "z": ["L / 2 - C", "L / 2"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)"},
+  {"name": "StudsIn", "extrude": {"circle": ["K / 2", "0", "Lh / 2 - 2mm"]}, "dir": "x", "z": ["-L / 2 + C", "-L / 2 + C + 12mm"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)", "detail": "fine", "material": "Galvanised steel"},
+  {"name": "StudsOut", "extrude": {"circle": ["K / 2", "0", "Lh / 2 - 2mm"]}, "dir": "x", "z": ["L / 2 - C - 12mm", "L / 2 - C"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)", "detail": "fine", "material": "Galvanised steel"},
+  {"name": "Pipe", "extrude": {"ring": ["0", "0", "DN / 2 + Tw", "DN / 2"]}, "dir": "x", "z": ["-L / 2 + C", "L / 2 - C"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "Bulb", "revolve": {"poly": [["DN / 2", "-L * 0.3"], ["DN * 0.75", "-L * 0.2"], ["DN * 0.75", "L * 0.15"], ["DN / 2", "L * 0.3"]]}, "dir": "x", "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "Cover", "blend": [{"rect": ["-L * 0.3", "-Wc / 2", "L * 0.3", "Wc / 2"]}, {"rect": ["-L * 0.25", "-Wc * 0.4", "L * 0.25", "Wc * 0.4"]}], "z": ["DN * 0.3", "Hc - 12mm"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "CoverFlange", "extrude": {"rrect": ["-L * 0.32", "-Wc / 2 - 10mm", "L * 0.32", "Wc / 2 + 10mm", "8mm"]}, "z": ["Hc - 12mm", "Hc"], "detail": ["medium", "fine"], "material": "Painted cast iron"},
+  {"name": "CoverBolts", "extrude": {"circle": ["-L * 0.28", "-Wc / 2 - 3mm", "5mm"]}, "z": ["Hc", "Hc + 8mm"], "pattern": "grid(2, 2, L * 0.56, Wc + 6mm)", "detail": "fine", "material": "Galvanised steel"},
+  {"name": "Arrow", "extrude": {"poly": [["-L * 0.15", "-6mm"], ["L * 0.05", "-6mm"], ["L * 0.05", "-14mm"], ["L * 0.17", "0"], ["L * 0.05", "14mm"], ["L * 0.05", "6mm"], ["-L * 0.15", "6mm"]]}, "z": ["Hc", "Hc + 1.5mm"], "detail": "fine", "material": "White paint"}
+ ],
+ "connectors": [
+  {"name": "In", "kind": "pipe", "at": ["-L / 2", "0", "0"], "dir": ["-1", "0", "0"], "size": "DN", "side": "inlet"},
+  {"name": "Out", "kind": "pipe", "at": ["L / 2", "0", "0"], "dir": ["1", "0", "0"], "size": "DN", "side": "outlet"}
+ ],
+ "types": [
+  {"name": "DN50 PN16", "values": {"DN": 50, "L": 230, "D": 165, "K": 125, "Lh": 18, "N": 4, "C": 19, "Hc": 120, "Wc": 110}},
+  {"name": "DN80 PN16", "values": {"DN": 80, "L": 310, "D": 200, "K": 160, "Lh": 18, "N": 8, "C": 20, "Hc": 150, "Wc": 140}},
+  {"name": "DN100 PN16", "values": {"DN": 100, "L": 350, "D": 220, "K": 180, "Lh": 18, "N": 8, "C": 20, "Hc": 170, "Wc": 160}},
+  {"name": "DN150 PN16", "values": {"DN": 150, "L": 480, "D": 285, "K": 240, "Lh": 22, "N": 8, "C": 22, "Hc": 230, "Wc": 220}}
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "name": "Weld neck flange",
+ "category": "pipe_fitting",
+ "ifc": "IfcPipeFitting CONNECTOR",
+ "params": [
+  {"name": "DN", "type": "length", "unit": "mm", "default": 100},
+  {"name": "D", "type": "length", "unit": "mm", "default": 220},
+  {"name": "K", "type": "length", "unit": "mm", "default": 180},
+  {"name": "Lh", "type": "length", "unit": "mm", "default": 18},
+  {"name": "N", "type": "int", "default": 8, "min": 4, "max": 24},
+  {"name": "C", "type": "length", "unit": "mm", "default": 20},
+  {"name": "H", "type": "length", "unit": "mm", "default": 52},
+  {"name": "A", "type": "length", "unit": "mm", "default": 114.3},
+  {"name": "N1", "type": "length", "unit": "mm", "default": 131},
+  {"name": "S", "type": "length", "unit": "mm", "default": 3.6},
+  {"name": "d1", "type": "length", "unit": "mm", "default": 158},
+  {"name": "f1", "type": "length", "unit": "mm", "default": 2},
+  {"name": "B", "type": "length", "formula": "A - 2 * S"},
+  {"name": "Nut", "type": "length", "formula": "Lh * 0.8"},
+  {"name": "Stud", "type": "length", "formula": "Lh / 2 - 2mm"},
+  {"name": "ShowBolts", "type": "bool", "scope": "instance", "default": true}
+ ],
+ "forms": [
+  {"name": "Coarse", "revolve": {"poly": [["0", "0"], ["D / 2", "0"], ["D / 2", "C"], ["A / 2", "H"], ["0", "H"]]}, "dir": "x", "detail": "coarse", "material": "Steel"},
+  {"name": "Body", "revolve": {"poly": [["B / 2", "0"], ["D / 2", "0"], ["D / 2", "C"], ["N1 / 2", "C"], ["A / 2", "H"], ["B / 2", "H"]]}, "dir": "x", "detail": ["medium", "fine"], "material": "Steel"},
+  {"name": "RaisedFace", "extrude": {"ring": ["0", "0", "d1 / 2", "B / 2"]}, "dir": "x", "z": ["-f1", "0"], "detail": ["medium", "fine"], "material": "Bright steel"},
+  {"name": "Holes", "void": true, "extrude": {"circle": ["K / 2", "0", "Lh / 2"]}, "dir": "x", "z": ["0", "C"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)"},
+  {"name": "Studs", "extrude": {"circle": ["K / 2", "0", "Stud"]}, "dir": "x", "z": ["-f1 - Nut - 6mm", "C + Nut + 6mm"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)", "visible": "ShowBolts", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "Nuts", "extrude": {"poly": [["(K / 2) + (Lh * 0.95) * 1", "(0)"], ["(K / 2) + (Lh * 0.95) * 0.5", "(0) + (Lh * 0.95) * 0.866"], ["(K / 2) + (Lh * 0.95) * -0.5", "(0) + (Lh * 0.95) * 0.866"], ["(K / 2) + (Lh * 0.95) * -1", "(0)"], ["(K / 2) + (Lh * 0.95) * -0.5", "(0) + (Lh * 0.95) * -0.866"], ["(K / 2) + (Lh * 0.95) * 0.5", "(0) + (Lh * 0.95) * -0.866"]]}, "dir": "x", "z": ["C", "C + Nut"], "pattern": "polar(N, 0mm, 0mm, 360deg, x)", "visible": "ShowBolts", "detail": "fine", "material": "Galvanised steel"}
+ ],
+ "connectors": [
+  {"name": "Weld", "kind": "pipe", "at": ["H", "0", "0"], "dir": ["1", "0", "0"], "size": "DN"},
+  {"name": "Face", "kind": "pipe", "at": ["-f1", "0", "0"], "dir": ["-1", "0", "0"], "size": "DN"}
+ ],
+ "types": [
+  {"name": "DN50 PN16", "values": {"DN": 50, "D": 165, "K": 125, "Lh": 18, "N": 4, "C": 18, "H": 48, "A": 60.3, "N1": 74, "S": 2.9, "d1": 102}},
+  {"name": "DN80 PN16", "values": {"DN": 80, "D": 200, "K": 160, "Lh": 18, "N": 8, "C": 20, "H": 50, "A": 88.9, "N1": 105, "S": 3.2, "d1": 138}},
+  {"name": "DN100 PN16", "values": {"DN": 100, "D": 220, "K": 180, "Lh": 18, "N": 8, "C": 20, "H": 52, "A": 114.3, "N1": 131, "S": 3.6, "d1": 158}},
+  {"name": "DN150 PN16", "values": {"DN": 150, "D": 285, "K": 240, "Lh": 22, "N": 8, "C": 22, "H": 55, "A": 168.3, "N1": 184, "S": 4.5, "d1": 212}},
+  {"name": "DN200 PN16", "values": {"DN": 200, "D": 340, "K": 295, "Lh": 22, "N": 12, "C": 24, "H": 62, "A": 219.1, "N1": 234, "S": 6.3, "d1": 268}}
+ ],
+ "tests": [
+  {"ShowBolts": false}
+ ]
+}
