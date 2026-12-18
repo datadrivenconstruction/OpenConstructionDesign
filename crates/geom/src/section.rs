@@ -445,6 +445,7 @@ pub fn signed_area(r: &[V2]) -> f64 {
 
 /// Front-facing planar face in (s, z): loops, a "draw edge" flag per vertex (the edge to the
 /// next one), depth d = c0 + c1·s + c2·z.
+#[cfg_attr(test, derive(Clone))]
 struct Face {
     rings: Vec<Vec<(V2, bool)>>,
     dep: [f64; 3],
@@ -752,13 +753,13 @@ impl Grid {
             ];
         }
         let (w, h) = ((bb[2] - bb[0]).max(1e-9), (bb[3] - bb[1]).max(1e-9));
-        // Cell size ~ average face: views narrow along one axis do not bloat the lists or the traversal of long edges.
+        // Cell size ~ half an average face: views narrow along one axis do not bloat the lists or the traversal of long edges.
         let n = faces.len().max(1) as f64;
         let mw = faces.iter().map(|f| f.bb[2] - f.bb[0]).sum::<f64>() / n;
         let mh = faces.iter().map(|f| f.bb[3] - f.bb[1]).sum::<f64>() / n;
         let cells =
             |ext: f64, mean: f64| ((ext / mean.max(ext / 512.0)).ceil() as usize).clamp(1, 512);
-        let (nx, ny) = (cells(w, mw), cells(h, mh));
+        let (nx, ny) = (cells(w, mw / 2.0), cells(h, mh / 2.0));
         let mut g = Grid {
             x0: bb[0],
             y0: bb[1],
@@ -768,15 +769,44 @@ impl Grid {
             ny,
             cells: vec![vec![]; nx * ny],
         };
+        // a face takes only the cells between its edges in each row: the box of a slanting
+        // brace covers many cells, the brace itself few
         for (i, f) in faces.iter().enumerate() {
-            let (a, b, c, d) = g.span(f.bb);
-            for y in b..=d {
-                for x in a..=c {
-                    g.cells[y * g.nx + x].push(i as u32);
+            let (_, b, _, d) = g.span(f.bb);
+            let mut rows = vec![(usize::MAX, 0usize); d - b + 1];
+            for r in &f.rings {
+                for k in 0..r.len() {
+                    let (p, q) = (r[k].0, r[(k + 1) % r.len()].0);
+                    let (_, y0, _, y1) = g.span([p.x, p.y.min(q.y), p.x, p.y.max(q.y)]);
+                    for y in y0..=y1 {
+                        let (x0, x1) = g.row(p, q, y);
+                        let e = &mut rows[y.clamp(b, d) - b];
+                        *e = (e.0.min(x0), e.1.max(x1));
+                    }
+                }
+            }
+            for (y, (x0, x1)) in rows.into_iter().enumerate() {
+                for x in x0..=x1 {
+                    g.cells[(y + b) * g.nx + x].push(i as u32);
                 }
             }
         }
         g
+    }
+    /// Columns the edge a→b touches in row `y`, a hair wider than exact.
+    fn row(&self, a: V2, b: V2, y: usize) -> (usize, usize) {
+        let (mut lo, mut hi) = (a.x.min(b.x), a.x.max(b.x));
+        let dy = b.y - a.y;
+        if dy.abs() > 1e-9 {
+            let at = |z: f64| a.x + (b.x - a.x) * ((z - a.y) / dy).clamp(0.0, 1.0);
+            let m = self.ch * 1e-6;
+            let z = self.y0 + self.ch * y as f64;
+            let (p, q) = (at(z - m), at(z + self.ch + m));
+            (lo, hi) = (lo.max(p.min(q)), hi.min(p.max(q)));
+        }
+        let m = self.cw * 1e-6;
+        let (x0, _, x1, _) = self.span([lo - m, 0.0, hi + m, 0.0]);
+        (x0, x1)
     }
     fn span(&self, bb: [f64; 4]) -> (usize, usize, usize, usize) {
         let cx = |v: f64| (((v - self.x0) / self.cw).floor().max(0.0) as usize).min(self.nx - 1);
@@ -812,9 +842,26 @@ impl Occluders {
         let (Some(grid), faces) = (&self.grid, &self.faces) else {
             return vec![(0.0, 1.0)];
         };
-        let (x0, y0, x1, y1) = grid.span(bb);
+        let (_, y0, _, y1) = grid.span(bb);
+        let d = b - a;
+        let eps = 1e-6 * d.len();
+        // a face wholly on one side of the edge's line never covers it
+        let aside = |f: &Face| {
+            let (mut left, mut right) = (true, true);
+            for q in f.rings.iter().flatten() {
+                let v = d.cross(q.0 - a);
+                left &= v > eps;
+                right &= v < -eps;
+                if !left && !right {
+                    return false;
+                }
+            }
+            true
+        };
         let mut cand: Vec<u32> = vec![];
         for y in y0..=y1 {
+            // a slanting edge visits only the cells it crosses in each row
+            let (x0, x1) = grid.row(a, b, y);
             for x in x0..=x1 {
                 for &k in &grid.cells[y * grid.nx + x] {
                     let fc = &faces[k as usize];
@@ -824,17 +871,15 @@ impl Occluders {
                         && fc.bb[2] >= bb[0]
                         && fc.bb[1] <= bb[3]
                         && fc.bb[3] >= bb[1]
+                        && !aside(fc)
                     {
-                        // A face spanning several cells is taken once, in the first cell shared with the edge.
-                        let (fx, fy, _, _) = grid.span(fc.bb);
-                        if x == x0.max(fx) && y == y0.max(fy) {
-                            cand.push(k);
-                        }
+                        cand.push(k);
                     }
                 }
             }
         }
-        cand.sort_by(|&p, &q| faces[p as usize].dmin.total_cmp(&faces[q as usize].dmin));
+        cand.sort_unstable_by(|&p, &q| faces[p as usize].dmin.total_cmp(&faces[q as usize].dmin).then(p.cmp(&q)));
+        cand.dedup();
         let mut hid: Vec<(f64, f64)> = vec![];
         for k in cand {
             let before = hid.len();

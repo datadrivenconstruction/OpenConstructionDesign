@@ -1258,6 +1258,18 @@ fn paving_gravel_and_asphalt_around_the_building_are_its_site() {
     assert!(p.view_scale <= 200.0, "sections and elevations 1:{}", p.view_scale);
 }
 
+/// The labels alone give the same room numbers as the whole plan they are read from.
+#[test]
+fn plan_tags_are_the_labels_of_the_plan() {
+    let (m, _) = building(2).unwrap();
+    for (level, ..) in m.level_list().unwrap() {
+        let whole = m.plan_view(&ddc_model::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+        let labels = ddc_model::PlanView { prims: m.plan_tags(level).unwrap(), bbox: [0.0; 4] };
+        let of = super::dset_rooms::room_numbers;
+        assert_eq!(format!("{:?}", of(&labels)), format!("{:?}", of(&whole)));
+    }
+}
+
 /// Paving slabs and lawns of the library about the building are its site as well.
 #[test]
 fn paving_components_around_the_building_are_its_site() {
