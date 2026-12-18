@@ -1119,6 +1119,7 @@ fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
         cats: cats.into_iter().collect(),
         types: types.into_iter().map(|((k, t), n)| (k, t, n)).collect(),
         rooms,
+        north_deg: c.ed.model.true_north_deg(),
         bounds: c.view.bounds.map(|b| {
             [
                 f64::from(b.min.x),

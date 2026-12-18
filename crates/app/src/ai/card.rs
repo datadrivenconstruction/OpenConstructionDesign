@@ -289,6 +289,8 @@ pub struct SummaryIn {
     pub rooms: Vec<(String, String, f64)>,
     /// min x y z, max x y z in metres.
     pub bounds: Option<[f64; 6]>,
+    /// True north, degrees counter-clockwise from plan +y; 0 says nothing.
+    pub north_deg: f64,
 }
 
 /// Levels, categories, rooms and types within `max` characters. What does not fit is counted:
@@ -310,6 +312,10 @@ pub fn summary(inp: &SummaryIn, max: usize) -> Reply {
     let total: usize = cats.iter().map(|c| c.1).sum();
     let mut o = Out::new(max);
     o.put_own("units", &json!("SI: m, m2, m3"));
+    if inp.north_deg.is_finite() && inp.north_deg != 0.0 {
+        let n = format!("{:.1}", inp.north_deg);
+        o.put_own("north", &json!(format!("true north is {n} deg counter-clockwise from plan +y; facade, wall_side and north/south/east/west mean true north")));
+    }
     o.put_own("elements", &json!(total));
     let mut by_cat = serde_json::Map::new();
     for (k, n) in &cats {
@@ -493,6 +499,7 @@ mod tests {
                 .map(|i| (format!("room:{i}"), format!("{i}.01 Office"), 12.5))
                 .collect(),
             bounds: Some([0.0, 0.0, 0.0, 40.0, 25.0, 12.0]),
+            north_deg: 0.0,
         }
     }
 
@@ -525,6 +532,18 @@ mod tests {
         let shown = v["rooms"].as_array().map_or(0, Vec::len);
         let more = v["rooms_more"].as_u64().unwrap_or(0) as usize;
         assert!(shown + more == 300 || v["omitted"].is_array(), "{}", r.text);
+    }
+
+    #[test]
+    fn summary_tells_where_true_north_is_only_when_it_is_turned() {
+        let said = |north_deg| {
+            let v: J = serde_json::from_str(&summary(&SummaryIn { north_deg, ..big() }, 3000).text).unwrap();
+            v["north"].as_str().map(str::to_string)
+        };
+        assert_eq!(said(0.0), None);
+        assert_eq!(said(f64::NAN), None);
+        let t = said(37.0).unwrap();
+        assert!(t.contains("37.0 deg counter-clockwise from plan +y") && t.contains("facade"), "{t}");
     }
 
     #[test]

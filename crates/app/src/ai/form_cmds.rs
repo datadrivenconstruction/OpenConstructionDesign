@@ -15,6 +15,7 @@ use ddc_model::{
     DimRef, Error, FaceClass, Form, MassFace, MeasureAnchor as A, MeasureKind, Model, PushGoal,
     ViewKey,
 };
+use ddc_model::true_north::plan_dir;
 use serde_json::Value as J;
 
 pub type P3 = (f64, f64, f64);
@@ -167,13 +168,14 @@ fn dot(a: P3, b: P3) -> f64 {
     a.0 * b.0 + a.1 * b.1 + a.2 * b.2
 }
 
-fn find<'f>(faces: &'f [MassFace], f: &FaceSel) -> Option<&'f MassFace> {
+/// `north_deg`: the site's true north, which the sides north, south, east and west follow.
+fn find<'f>(faces: &'f [MassFace], f: &FaceSel, north_deg: f64) -> Option<&'f MassFace> {
     match f {
         FaceSel::Tag(t) => faces.iter().find(|x| x.tag == *t),
-        FaceSel::Side(d) => faces
-            .iter()
-            .filter(|x| dot(x.normal, *d) > 0.9)
-            .max_by(|a, b| a.area.total_cmp(&b.area)),
+        FaceSel::Side(d) => {
+            let (px, py) = plan_dir(north_deg, (d.0, d.1));
+            faces.iter().filter(|x| dot(x.normal, (px, py, d.2)) > 0.9).max_by(|a, b| a.area.total_cmp(&b.area))
+        }
         FaceSel::At(p) => faces
             .iter()
             .filter(|x| x.class != FaceClass::Curved)
@@ -190,7 +192,7 @@ fn find<'f>(faces: &'f [MassFace], f: &FaceSel) -> Option<&'f MassFace> {
 /// The tag of the face a selector names on the mass as it is now.
 pub fn face_tag(m: &Model, mass: i64, f: &FaceSel) -> Result<u32, String> {
     let faces = m.mass_faces(mass).map_err(|e| e.to_string())?;
-    find(&faces, f).map(|x| x.tag).ok_or_else(|| {
+    find(&faces, f, m.true_north_deg()).map(|x| x.tag).ok_or_else(|| {
         CmdError::wire(ErrorCode::NotFound, format!("mass:{mass} has no face {f:?}"))
     })
 }
@@ -281,7 +283,7 @@ impl MassEditArgs {
         let all = m.mass_faces(mass).map_err(|e| e.to_string())?;
         let mut tags = Vec::with_capacity(self.faces.len());
         for f in &self.faces {
-            let x = find(&all, f).ok_or_else(|| {
+            let x = find(&all, f, m.true_north_deg()).ok_or_else(|| {
                 CmdError::wire(ErrorCode::NotFound, format!("mass:{mass} has no face {f:?}"))
             })?;
             tags.push(x.tag);
@@ -558,6 +560,18 @@ mod tests {
         assert_eq!(face_tag(&m, id, &FaceSel::At((4.0, 2.0, 12.0))).unwrap(), top);
         assert_eq!(face_tag(&m, id, &FaceSel::Tag(top)).unwrap(), top);
         assert!(face_tag(&m, id, &FaceSel::At((4.0, 2.0, 30.0))).is_err());
+    }
+
+    #[test]
+    fn a_side_of_the_world_is_a_side_of_true_north() {
+        let (mut m, id) = boxed();
+        let south = face_tag(&m, id, &FaceSel::Side((0.0, -1.0, 0.0))).unwrap();
+        let face = |m: &Model, tag| m.mass_faces(id).unwrap().into_iter().find(|f| f.tag == tag).unwrap().normal;
+        assert!(face(&m, south).1 < -0.9);
+        // true north at 90 degrees counter-clockwise from plan +y is plan -x: south is plan +x
+        m.edit_georef(&ddc_model::GeoEdit { north_deg: Some(90.0), ..Default::default() }).unwrap();
+        let south = face_tag(&m, id, &FaceSel::Side((0.0, -1.0, 0.0))).unwrap();
+        assert!(face(&m, south).0 > 0.9, "{:?}", face(&m, south));
     }
 
     #[test]
