@@ -85,7 +85,7 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
         .iter()
         .filter(|p| !quiet(p))
         .filter_map(|p| match p {
-            ViewPrim::Edge { class: LineClass::Projection, a, b, .. } => Some((tf(*a), tf(*b))),
+            ViewPrim::Edge { class: LineClass::Projection | LineClass::Beyond, a, b, .. } => Some((tf(*a), tf(*b))),
             _ => None,
         })
         .collect()
@@ -368,9 +368,130 @@ pub(super) fn facade_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool
         .collect()
 }
 
+/// A height an elevation writes on the building itself: where its mark stands, in the view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Height {
+    pub x: f64,
+    pub z: f64,
+}
+
+/// The line the ground meets the building at and the heights of its top and its eaves, for an
+/// elevation; levels that say the same height already are not repeated.
+pub(super) struct Facade {
+    /// Ends of the ground line.
+    pub ground: Option<[(f64, f64); 2]>,
+    pub top: Option<Height>,
+    pub eaves: Option<Height>,
+}
+
+pub(super) fn facade(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool) -> Facade {
+    /// A lower roof than this has no eaves of its own to tell.
+    const PITCHED: f64 = 0.8;
+    const SAME: f64 = 5e-3;
+    let levels: Vec<(f64, f64, f64)> = prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Level { elevation, a, b, .. } => Some((*elevation, a.0, b.0)),
+            _ => None,
+        })
+        .collect();
+    // a drawn terrain is the ground itself
+    let terrain = prims.iter().any(|p| matches!(p, ViewPrim::Edge { table: "toposolid", .. }));
+    let ground = levels
+        .iter()
+        .filter(|_| !terrain)
+        .min_by(|p, q| p.0.abs().total_cmp(&q.0.abs()))
+        .map(|&(z, a, b)| [(a, z), (b, z)]);
+    let of = |tables: &[&str]| -> Vec<[(f64, f64); 2]> {
+        prims
+            .iter()
+            .filter(|p| !quiet(p))
+            .filter_map(|p| match p {
+                ViewPrim::Edge { table, class: LineClass::Projection, a, b, .. } if tables.contains(table) => Some([*a, *b]),
+                _ => None,
+            })
+            .collect()
+    };
+    let said = |z: f64| levels.iter().any(|l| (l.0 - z).abs() < SAME);
+    // the longest level edge at `z`, left to right, else a point there
+    let edge_at = |e: &[[(f64, f64); 2]], z: f64| -> Option<(f64, f64)> {
+        let on = |p: (f64, f64)| (p.1 - z).abs() < SAME;
+        let flat = e.iter().filter(|s| on(s[0]) && on(s[1])).map(|s| (s[0].0.min(s[1].0), s[0].0.max(s[1].0)));
+        flat.max_by(|p, q| (p.1 - p.0).total_cmp(&(q.1 - q.0)))
+            .or_else(|| e.iter().flatten().find(|p| on(**p)).map(|p| (p.0, p.0)))
+    };
+    let span = |e: &[[(f64, f64); 2]]| e.iter().flatten().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p.1), h.max(p.1)));
+    let roof = of(&["roof"]);
+    let all = of(&["wall", "curtain_wall", "slab", "roof", "mass", "solid"]);
+    let hi = span(&all).1;
+    let top = (hi.is_finite() && !said(hi)).then(|| edge_at(&all, hi)).flatten().map(|(a, b)| Height { x: (a + b) / 2.0, z: hi });
+    let (lo, ridge) = span(&roof);
+    let eaves = (ridge - lo > PITCHED && !said(lo)).then(|| edge_at(&roof, lo)).flatten().map(|(a, _)| Height { x: a, z: lo });
+    Facade { ground, top, eaves }
+}
+
+/// Strokes that make a pane (box on paper) read as glass; none on a pane too small for them.
+pub(super) fn glints(r: Box4) -> Vec<Seg> {
+    const LEAST: f64 = 4.0;
+    let k = (r[2] - r[0]).min(r[3] - r[1]);
+    if k < LEAST {
+        return vec![];
+    }
+    let c = [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0];
+    let at = |off: f64, half: f64| ([c[0] + off - half, c[1] - off - half], [c[0] + off + half, c[1] - off + half]);
+    vec![at(-0.05 * k, 0.2 * k), at(0.05 * k, 0.12 * k)]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn edge(table: &'static str, a: (f64, f64), b: (f64, f64)) -> ViewPrim {
+        ViewPrim::Edge { table, element: 1, class: LineClass::Projection, a, b }
+    }
+
+    #[test]
+    fn an_elevation_has_a_ground_line_and_the_heights_no_level_says() {
+        let level = |z: f64| ViewPrim::Level { name: "L".into(), elevation: z, a: (-1.0, z), b: (11.0, z) };
+        let mut v = vec![
+            level(0.0),
+            level(6.0),
+            edge("wall", (0.0, -0.3), (10.0, -0.3)),
+            edge("roof", (-0.5, 5.4), (10.5, 5.4)),
+            edge("roof", (-0.5, 5.4), (3.0, 9.0)),
+            edge("roof", (3.0, 9.0), (7.0, 9.0)),
+            edge("solid", (20.0, 0.0), (20.0, 30.0)),
+        ];
+        // the solid is a tree beside the house
+        let quiet = |p: &ViewPrim| matches!(p, ViewPrim::Edge { table: "solid", .. });
+        let f = facade(&v, &quiet);
+        assert_eq!(f.ground, Some([(-1.0, 0.0), (11.0, 0.0)]));
+        assert_eq!(f.top, Some(Height { x: 5.0, z: 9.0 }));
+        assert_eq!(f.eaves, Some(Height { x: -0.5, z: 5.4 }));
+        v.push(level(9.0));
+        v.push(edge("toposolid", (-9.0, 0.2), (19.0, 0.1)));
+        let f = facade(&v, &quiet);
+        assert!(f.ground.is_none() && f.top.is_none() && f.eaves.is_some());
+    }
+
+    #[test]
+    fn glints_stay_inside_their_pane() {
+        let r = [10.0, 10.0, 16.0, 24.0];
+        let g = glints(r);
+        assert_eq!(g.len(), 2);
+        assert!(g.iter().flat_map(|s| [s.0, s.1]).all(|p| p[0] > r[0] && p[0] < r[2] && p[1] > r[1] && p[1] < r[3]), "{g:?}");
+        assert!(glints([0.0, 0.0, 3.0, 20.0]).is_empty());
+    }
+
+    #[test]
+    fn a_door_behind_the_cut_is_under_a_name_as_much_as_one_beside_it() {
+        let mut far = edge("opening", (1.0, 0.0), (1.0, 2.0));
+        if let ViewPrim::Edge { class, .. } = &mut far {
+            *class = LineClass::Beyond;
+        }
+        let tf = |p: (f64, f64)| [p.0, p.1];
+        assert_eq!(seen_edges(&[far], &|_| false, &tf).len(), 1);
+    }
 
     fn text(x: f64, y: f64, rot: f64, s: &str, layer: usize) -> (Option<usize>, Mark) {
         (Some(0), Mark::Text { pos: [x, y], h: 2.5, rot, s: s.into(), layer })
