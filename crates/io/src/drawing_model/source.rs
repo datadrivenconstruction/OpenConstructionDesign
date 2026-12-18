@@ -156,6 +156,20 @@ pub struct UBlockHint {
 
 type P = (f64, f64);
 
+/// Sheet colour of a PDF object: black and white both mean the foreground of the canvas,
+/// which may be dark or light.
+fn pdf_color(c: [u8; 3]) -> Option<[u8; 3]> {
+    (c.iter().any(|v| *v > 24) && c.iter().any(|v| *v < 250)).then_some(c)
+}
+
+/// PDF dash array (dash, gap, …; an odd one repeats) in sheet mm as a pen pattern in metres.
+fn dash_pattern(d: &[f64], k: f64) -> Vec<f32> {
+    let n = if d.len() % 2 == 1 { d.len() * 2 } else { d.len() };
+    (0..n)
+        .map(|i| (d[i % d.len()] * k * if i % 2 == 0 { 1.0 } else { -1.0 }) as f32)
+        .collect()
+}
+
 /// Extrusion direction (groups 210/220/230) of an entity: `Some(true)` - (0,0,-1), x is mirrored;
 /// `Some(false)` - normal; `None` - the plane is not horizontal, takes no part in the plan.
 pub(super) fn plan_flip(c: &Common) -> Option<bool> {
@@ -805,6 +819,11 @@ impl Underlay {
                     });
                 }
                 DEntity::Text(t) => {
+                    let world = crate::dxf::unflip(e);
+                    let t = match &world {
+                        Some(DEntity::Text(w)) => w,
+                        _ => t,
+                    };
                     let pen = pens.pen(&t.common);
                     u.text(
                         &t.common.layer,
@@ -828,6 +847,9 @@ impl Underlay {
                         TextFmt::from_mtext(t, unit),
                     )
                 }
+                // drawn as their own picture right after this record
+                DEntity::Unknown(r)
+                    if matches!(r[0].value.trim(), "LEADER" | "MULTILEADER" | "MLEADER" | "ACAD_TABLE" | "ACIDBLOCKREFERENCE") => {}
                 DEntity::Unknown(r) => {
                     *u.unknown.entry(r[0].value.clone()).or_default() += 1;
                 }
@@ -920,6 +942,23 @@ impl Underlay {
         for (k, v) in &ex.lower.unsupported_types {
             *u.unknown.entry(k.clone()).or_default() += v;
         }
+        for (k, v) in &doc.unread {
+            *u.unknown.entry(k.clone()).or_default() += v;
+        }
+        for (k, n) in [
+            ("INSERT (block not in the file)", ex.report.missing_blocks),
+            ("INSERT (tilted or zero scale)", ex.report.skipped_degenerate),
+            ("INSERT (block inside itself)", ex.report.cycles),
+            ("INSERT (nested too deep)", ex.report.depth_exceeded),
+            ("OBJECT LIMIT", usize::from(ex.report.truncated)),
+        ] {
+            if n > 0 {
+                *u.unknown.entry(k.to_string()).or_default() += n;
+            }
+        }
+        for n in doc.xrefs() {
+            *u.unknown.entry(format!("XREF {n}")).or_default() += 1;
+        }
         (u, ex.report)
     }
 
@@ -929,17 +968,58 @@ impl Underlay {
             pens: vec![Pen::default()],
             ..Default::default()
         };
+        let k = opt.scale.factor()?;
+        u.layers = page
+            .layers
+            .iter()
+            .map(|n| ULayer {
+                name: n.clone(),
+                color: None,
+                off: page.hidden.contains(n),
+                frozen: false,
+                linetype: String::new(),
+                weight_mm: 0.25,
+            })
+            .collect();
+        u.unknown = page.skipped.clone();
+        if page.truncated {
+            u.unknown.insert("OBJECT LIMIT".into(), 1);
+        }
+        let mut index: HashMap<String, u32> = HashMap::new();
+        let mut pen = |pens: &mut Vec<Pen>, rgb: [u8; 3], width: f64, dash: &[f64]| -> u32 {
+            let p = Pen {
+                color: pdf_color(rgb),
+                weight_mm: (width as f32).clamp(0.05, 2.11),
+                dash: dash_pattern(dash, k),
+            };
+            *index.entry(format!("{p:?}")).or_insert_with(|| {
+                pens.push(p);
+                pens.len() as u32 - 1
+            })
+        };
+        for a in page.areas() {
+            let pen = pen(&mut u.pens, a.rgb, 0.0, &[]);
+            u.fills.push(UFill {
+                layer: page.layers.get(a.layer).map_or("PDF", |s| s.as_str()).into(),
+                loops: a.rings.iter().map(|r| r.iter().map(|q| (q[0] * k, q[1] * k)).collect()).collect(),
+                solid: true,
+                pattern: "SOLID".into(),
+                segs: vec![],
+                pen,
+            });
+        }
         for e in model_entities(page, opt)? {
+            let pen = pen(&mut u.pens, e.rgb, e.width_mm, &e.dash);
             let layer = page.layers.get(e.layer).map_or("PDF", |s| s.as_str());
             match e.geom {
-                Geom::Line { a, b } => u.line(layer, (a[0], a[1]), (b[0], b[1]), e.dashed, 0),
+                Geom::Line { a, b } => u.line(layer, (a[0], a[1]), (b[0], b[1]), e.dashed, pen),
                 Geom::Polyline {
                     pts,
                     bulges,
                     closed,
                 } => {
                     let v: Vec<P> = pts.iter().map(|p| (p[0], p[1])).collect();
-                    u.poly(layer, &v, &bulges, closed, e.dashed, 0);
+                    u.poly(layer, &v, &bulges, closed, e.dashed, pen);
                 }
                 Geom::Arc { c, r, a0, a1 } => u.arcs.push(UArc {
                     layer: layer.into(),
@@ -947,14 +1027,14 @@ impl Underlay {
                     r,
                     a0,
                     a1,
-                    pen: 0,
+                    pen,
                 }),
                 Geom::Text {
                     pos,
                     height,
                     rotation,
                     string,
-                } => u.text(layer, (pos[0], pos[1]), height, rotation, &string, 0, TextFmt::default()),
+                } => u.text(layer, (pos[0], pos[1]), height, rotation, &string, pen, TextFmt::default()),
             }
         }
         Ok(u)

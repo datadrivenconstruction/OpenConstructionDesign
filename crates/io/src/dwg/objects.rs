@@ -745,6 +745,7 @@ pub(crate) enum Kind {
         p: P3,
         v: P3,
     },
+    MLine(Box<annot::MLineD>),
     Leader(Box<annot::LeaderD>),
     MLeader(Box<annot::MLeaderD>),
     Image {
@@ -1531,6 +1532,7 @@ pub(crate) fn entity(
             sat: annot::acis(t)?,
         },
         45 => Kind::Leader(Box::new(annot::leader(t, v, own)?)),
+        47 => Kind::MLine(Box::new(annot::mline(t)?)),
         40 | 41 => Kind::Ray {
             xline: ty == 41,
             p: t.m.p3()?,
@@ -1688,7 +1690,7 @@ pub(crate) fn is_entity_type(ty: u16) -> bool {
 /// Kinds decoded on a best-effort basis: a record that does not decode is counted as
 /// skipped (with a warning), not as failed.
 pub(crate) fn best_effort(ty: u16, class: Option<&str>) -> bool {
-    matches!(ty, 37..=39 | 45 | 74)
+    matches!(ty, 37..=39 | 45 | 47 | 74)
         || matches!(
             class,
             Some("MULTILEADER" | "IMAGE" | "WIPEOUT" | "ACIDBLOCKREFERENCE" | "ACAD_TABLE")

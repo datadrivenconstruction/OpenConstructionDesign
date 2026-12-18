@@ -1320,6 +1320,7 @@ impl SheetDrawing {
             model.extend(ent(m, &back, s));
         }
         dxf::DxfDocument {
+            unread: Default::default(),
             header: vec![
                 dxf::HeaderVar {
                     name: "$INSUNITS".into(),
