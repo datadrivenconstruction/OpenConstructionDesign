@@ -319,6 +319,12 @@ pub struct Conversation {
     loaded: std::collections::BTreeSet<String>,
     /// `loaded` in the order it came, so a later group only appends to the cached tool list.
     load_order: Vec<String>,
+    /// Loaded before a turn on the person's words and not called yet.
+    hinted: std::collections::BTreeSet<String>,
+    /// Everything offered that way in this chat: what nobody called is not offered twice.
+    hints_tried: std::collections::BTreeSet<String>,
+    /// Model requests that carried `hinted`.
+    hint_steps: u32,
     /// Off by default: the model loads groups itself. On, the subject a request names, in any
     /// language, preloads its group.
     intent_hint: bool,
@@ -353,13 +359,15 @@ pub struct Conversation {
     snapshots: Option<Arc<AtomicBool>>,
 }
 
+/// Requests a group offered before a turn gets to prove useful.
+const HINT_STEPS: u32 = 2;
+
 /// Where a turn stands between two model steps.
 struct OpenTurn {
     mode: Mode,
     deadline: Instant,
     tools: Vec<ToolSchema>,
     tools_tokens: u64,
-    sent_groups: usize,
     turn_start: usize,
     turn: Usage,
     steps: u32,
@@ -857,6 +865,9 @@ impl Conversation {
             nonce: boundary_nonce(),
             loaded: Default::default(),
             load_order: Vec::new(),
+            hinted: Default::default(),
+            hints_tried: Default::default(),
+            hint_steps: 0,
             intent_hint: false,
             lang: "en",
             sys_locale: "en",
@@ -944,9 +955,28 @@ impl Conversation {
         self.intent_hint = on;
     }
 
-    /// Loads groups or single tools before a turn (`toolset::label_groups`, `context_tools`).
+    /// Offers groups or single tools before a turn (`toolset::preselect`). What is not called
+    /// within `HINT_STEPS` requests leaves the list again.
     pub fn preload(&mut self, names: impl IntoIterator<Item = &'static str>) {
-        self.loaded.extend(names.into_iter().map(str::to_string));
+        for n in names {
+            if !self.loaded.contains(n) && self.hints_tried.insert(n.to_string()) {
+                self.loaded.insert(n.to_string());
+                self.hinted.insert(n.to_string());
+                self.hint_steps = 0;
+            }
+        }
+    }
+
+    /// Brings `load_order` up to date; true when the tool list changed.
+    fn reorder_tools(&mut self) -> bool {
+        if self.hint_steps >= HINT_STEPS {
+            for n in std::mem::take(&mut self.hinted) {
+                self.loaded.remove(&n);
+            }
+        }
+        let before = self.load_order.clone();
+        toolset::load_order(&mut self.load_order, &self.loaded);
+        before != self.load_order
     }
 
     /// Tool groups the chat sends beside the core.
@@ -1107,9 +1137,8 @@ impl Conversation {
                 self.loaded.insert(g.to_string());
             }
         }
-        toolset::load_order(&mut self.load_order, &self.loaded);
+        self.reorder_tools();
         let (tools, tools_tokens) = self.schemas(mode);
-        let sent_groups = self.loaded.len();
         // once a turn, so the cached prefix breaks at most here; within a turn it only grows
         for p in self.messages.iter_mut().flat_map(|m| m.parts.iter_mut()) {
             settle_part(p);
@@ -1135,7 +1164,6 @@ impl Conversation {
             deadline,
             tools,
             tools_tokens,
-            sent_groups,
             turn_start,
             turn,
             steps: 0,
@@ -1163,7 +1191,6 @@ impl Conversation {
             mut deadline,
             mut tools,
             mut tools_tokens,
-            mut sent_groups,
             mut turn_start,
             mut turn,
             mut steps,
@@ -1205,6 +1232,7 @@ impl Conversation {
                 StepRole::Executor
             };
             steps += 1;
+            self.hint_steps += 1;
             self.step_started = Some(Instant::now());
             let mut shrinks = 0u32;
             let attempt = loop {
@@ -1222,12 +1250,12 @@ impl Conversation {
                 Ok(s) => s,
                 Err(e) if crate::host_bridge::is_pending(&e) => {
                     // the host page has not answered: the turn waits as it is, this step not taken
+                    self.hint_steps -= 1;
                     self.open = Some(OpenTurn {
                         mode,
                         deadline,
                         tools,
                         tools_tokens,
-                        sent_groups,
                         turn_start,
                         turn,
                         steps: steps - 1,
@@ -1419,10 +1447,15 @@ impl Conversation {
                     host.undo_last()
                 } else if toolset::is_meta(&c.name) {
                     let a = args.as_ref().ok();
+                    if let Some(a) = a.filter(|_| c.name == toolset::LOAD_TOOLS) {
+                        let asked = a.to_string();
+                        self.hinted.retain(|h| !asked.contains(&format!("\"{h}\"")));
+                    }
                     toolset::meta_call(&c.name, a, mode, self.profile.images, &mut self.loaded)
                 } else {
                     // a tool called by name brings its group (an on-demand one only itself)
                     if let Some(g) = toolset::loads_with(&c.name) {
+                        self.hinted.remove(g);
                         self.loaded.insert(g.to_string());
                     }
                     self.dispatch(&c.name, args, mode, host)
@@ -1491,11 +1524,10 @@ impl Conversation {
             if let Some(end) = end {
                 return Ok(end);
             }
-            // a loaded group joins the next request; the list stays put otherwise (cache)
-            if self.loaded.len() != sent_groups {
-                toolset::load_order(&mut self.load_order, &self.loaded);
+            // a loaded group joins the next request, one offered in vain leaves it; the list
+            // stays put otherwise (cache)
+            if self.reorder_tools() {
                 (tools, tools_tokens) = self.schemas(mode);
-                sent_groups = self.loaded.len();
             }
         }
     }
@@ -2644,6 +2676,29 @@ mod tests {
         assert_eq!(r, Ok(TurnEnd::Answered));
         assert!(sent(&p.requests()[1], "route_mep"));
         assert!(!sent(&p.requests()[1], "connect_members"));
+    }
+
+    /// A group offered on the person's words leaves after two requests without a call; the list
+    /// before it stays as it was. One that is called stays for the chat.
+    #[test]
+    fn a_preloaded_group_nobody_calls_leaves_after_two_requests() {
+        let read = || vec![tool("get_context", json!({}))];
+        let route = || vec![tool("route_mep", json!({ "title": "t" }))];
+        for used in [false, true] {
+            let p = ScriptedProvider::new(vec![read(), if used { route() } else { read() }, read(), vec![text("ok")], vec![text("ok")]]);
+            let mut c = conv(&p, Limits::default());
+            c.preload(["mep", "add_ramp"]);
+            let mut host = Host::default();
+            assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+            c.preload(["mep", "add_ramp"]);
+            assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+            let reqs = p.requests();
+            let has = |t: &str| reqs.iter().map(|r| sent(r, t)).collect::<Vec<_>>();
+            assert_eq!(has("route_mep"), [true, true, used, used, used]);
+            assert_eq!(has("add_ramp"), [true, true, false, false, false], "a hint in vain is not repeated");
+            let core = reqs[2].tools.iter().position(|t| t.name == "route_mep").unwrap_or(reqs[2].tools.len());
+            assert_eq!(reqs[0].tools[..core], reqs[2].tools[..core], "the cached part stays");
+        }
     }
 
     #[test]

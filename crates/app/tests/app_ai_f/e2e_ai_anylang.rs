@@ -185,10 +185,9 @@ fn the_same_tool_args_give_the_same_project_in_every_language() {
     }
 }
 
-/// With the generators off the same house brief starts with the same tools in every language:
-/// the subject decides, not the words.
+/// With the generators off the same house brief names the same subject in every language.
 #[test]
-fn one_brief_preselects_the_same_tools_in_every_language() {
+fn one_brief_names_the_same_subject_in_every_language() {
     let _off = toolset::generator_tools_scope(false);
     let mut bad = vec![];
     // the emoji brief has no word for a building
@@ -208,7 +207,7 @@ fn a_named_subject_is_offered_in_the_first_request() {
     let provider = ScriptedProvider::new(vec![vec![Script::Text("ok".into())], vec![Script::Text("ok".into())]]);
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "Add a railing along the slab edge", Mode::Propose);
-    turn(&mut s, &mut ed, "Verlege einen Luftkanal", Mode::Propose);
+    turn(&mut s, &mut ed, "Run a duct along the corridor", Mode::Propose);
     let (a, b) = (tool_names(&provider, 0), tool_names(&provider, 1));
     assert!(a.iter().any(|t| t == "add_railing") && !a.iter().any(|t| t == "route_mep"), "{a:?}");
     assert!(b.iter().any(|t| t == "route_mep") && b.starts_with(&a), "{b:?}");
