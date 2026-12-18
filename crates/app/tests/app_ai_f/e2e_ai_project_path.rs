@@ -96,7 +96,7 @@ fn int(m: &Model, sql: &str) -> i64 {
 }
 
 /// Families that light, feed or ventilate a room but do not fit it out for its use.
-const SERVICE: &str = "'Ceiling Light','Supply Diffuser','Exhaust Grille','Socket Outlet','Distribution Board','Radiator','Sprinkler Head','Light Switch'";
+const SERVICE: &str = "'Ceiling Light','Ceiling Panel Light','Supply Diffuser','Exhaust Grille','Socket Outlet','Distribution Board','Radiator','Sprinkler Head','Light Switch'";
 /// Uses of rooms a person expects to find furnished.
 const FITTED: [&str; 14] =
     ["living", "bedroom", "kitchen", "bath", "wc", "office", "meeting", "classroom", "lab", "staff", "lobby", "ward", "workshop", "storage"];
@@ -152,7 +152,7 @@ fn done(ed: &Editor) -> Done {
         if FITTED.iter().any(|k| kind.contains(&format!("\"{k}\""))) && here.iter().all(|f| SERVICE.contains(&format!("'{f}'"))) {
             bare.push(format!("{name} (level {level})"));
         }
-        dark += usize::from(!here.contains(&"Ceiling Light"));
+        dark += usize::from(!here.iter().any(|f| f.contains("Light") && *f != "Light Switch"));
     }
     let links: BTreeSet<(i64, String)> = m.mep_port_links(None).unwrap().into_iter().filter(|l| l.system.is_some()).map(|l| (l.comp, l.connector)).collect();
     let levels: Vec<i64> = m.level_list().unwrap().into_iter().map(|l| l.0).collect();
@@ -223,32 +223,47 @@ fn report(name: &str) -> (Run, Done, usize, String) {
     (r, d, refused, text)
 }
 
+/// The project came out whole: nothing refused or cut short, every used room fitted out and lit,
+/// every room, door and window in the schedules.
+fn whole(name: &str) -> Done {
+    let (r, d, refused, _) = report(name);
+    assert_eq!(r.replies.len(), r.names.len(), "{name}: calls left without a reply");
+    assert_eq!(refused, 0, "{name}: refused calls");
+    assert!(d.bare.is_empty(), "{name}: rooms without fittings: {:?}", d.bare);
+    assert_eq!(d.dark, 0, "{name}: rooms without a light");
+    assert!(d.sheets > 0, "{name}: no sheets");
+    for (what, rows, all) in &d.schedules {
+        assert_eq!(*rows as i64, *all, "{name}: {what} in the schedule");
+    }
+    d
+}
+
 #[test]
 fn project_path_house() {
-    report("project_house");
+    whole("project_house");
 }
 
 #[test]
 fn project_path_flats() {
-    report("project_flats");
+    whole("project_flats");
 }
 
 #[test]
 fn project_path_school() {
-    report("project_school");
+    whole("project_school");
 }
 
 #[test]
 fn project_path_office() {
-    report("project_office");
+    whole("project_office");
 }
 
 #[test]
 fn project_path_warehouse() {
-    report("project_warehouse");
+    whole("project_warehouse");
 }
 
 #[test]
 fn project_path_clinic() {
-    report("project_clinic");
+    whole("project_clinic");
 }
