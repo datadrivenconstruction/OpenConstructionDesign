@@ -194,18 +194,40 @@ pub fn fit(width: f32, n: &Need) -> Fit {
 
 /// `fit`, but an instruction (the hint's first part, `first` wide) that the cursor readout
 /// would cut reads whole without the readout: the step to take outranks where the cursor is.
+/// One that is still cut then takes the room of the right-zone labels (icons and tooltips stay).
 pub fn instruction_whole(width: f32, n: &Need, first: Option<f32>) -> Fit {
     let f = fit(width, n);
     let Some(first) = first.map(|w| w.min(n.hint)) else { return f };
     if !(f.coords && n.coords > 0.0 && f.hint > 0.0 && f.hint < first) {
-        return f;
+        return cut_instruction_room(width, n, first, f);
     }
     let g = fit(width, &Need { coords: 0.0, ..n.clone() });
     if g.hint > f.hint && g.compacted == f.compacted && g.hidden == f.hidden {
-        Fit { coords: false, ..g }
+        cut_instruction_room(width, n, first, Fit { coords: false, ..g })
     } else {
-        f
+        cut_instruction_room(width, n, first, f)
     }
+}
+
+/// `f`, unless its hint is shown but shorter than the instruction `first`: then the least
+/// compaction of the right zone (cursor kept when possible) under which the instruction reads whole.
+fn cut_instruction_room(width: f32, n: &Need, first: f32, f: Fit) -> Fit {
+    if !(f.hint > 0.0 && f.hint < first) {
+        return f;
+    }
+    let inner = width - 2.0 * PAD;
+    let m = n.right.len();
+    for k in 0..=m {
+        for coords in [true, false] {
+            let left = n.left_fixed + if coords && n.coords > 0.0 { ZONE_GAP + n.coords } else { 0.0 };
+            let right = row_w(n.right.iter().enumerate().map(|(i, s)| if i + k < m { s.full } else { s.compact }));
+            let free = inner - left - right - 2.0 * ZONE_GAP;
+            if free >= first {
+                return Fit { coords, labels: k == 0, compacted: k, items: m, hidden: 0, hint: free.min(n.hint), left, right };
+            }
+        }
+    }
+    f
 }
 
 // ---------------------------------------------------------------- formatting (pure)
