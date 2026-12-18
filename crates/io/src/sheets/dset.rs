@@ -599,7 +599,7 @@ fn dot(a: (f64, f64), b: (f64, f64)) -> f64 {
 
 /// A section line along `dir` through `at`, across the building box `bb` and past it; looks to
 /// the side with more building, clipped there.
-fn section_through(name: &str, at: (f64, f64), dir: (f64, f64), bb: [f64; 4]) -> SectionSpec {
+pub fn section_through(name: &str, at: (f64, f64), dir: (f64, f64), bb: [f64; 4]) -> SectionSpec {
     let d = unit(dir);
     let n = (-d.1, d.0);
     let m = SECTION_OVER;

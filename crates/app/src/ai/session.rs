@@ -314,6 +314,10 @@ pub enum FromWorker {
         n: usize,
         path: Option<String>,
     },
+    /// Text documents offered as one PDF: their keys.
+    DocsOffer {
+        keys: Vec<String>,
+    },
     /// A checked family definition for the family editor; the project is not touched.
     FamilyDraft {
         name: String,
@@ -434,6 +438,10 @@ pub enum UiEvent {
         numbers: Vec<String>,
         n: usize,
         path: Option<String>,
+    },
+    /// Text documents offered as one PDF: their keys.
+    DocsOffer {
+        keys: Vec<String>,
     },
     ScheduleMade(Box<crate::ai::sched_tool::Made>),
     FamilyDraft {
@@ -561,6 +569,8 @@ pub struct Core {
     endpoint: String,
     model_name: String,
     keep_text: bool,
+    /// The sheet a tool just drew on: its picture goes back with the answer.
+    pub(crate) show_sheet: Option<i64>,
     /// Parts of a long `run_script` sent with `more`; empty at every turn start.
     pub script_parts: String,
     flagged: u32,
@@ -1667,6 +1677,7 @@ impl Core {
             return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
         };
         let can_see = images;
+        self.show_sheet = None;
         if critic_hook::is_checked_tool(name) {
             critic_hook::remember_before(self);
         }
@@ -1695,6 +1706,12 @@ impl Core {
                 }
                 if critic_hook::is_draft_tool(name) && can_see {
                     images.extend(critic_hook::snapshots(self));
+                }
+                if let Some(id) = self.show_sheet.take().filter(|_| can_see) {
+                    if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {
+                        text = super::modify_cmds::with_field(&text, "picture", &sheet);
+                        images.push(img);
+                    }
                 }
                 ToolOutcome {
                     text,
@@ -1833,6 +1850,9 @@ impl Core {
         self.step_link.turn_begin();
         self.partial_begin();
         let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose;
+        let drawing = self.attachments.iter().any(|a| a.shared && (a.kind.is_drawing() || a.kind == ddc_io::attach::Kind::Image));
+        let sel = super::tool_hints::selected(&self.view.selection);
+        conv.preload(super::tool_hints::tools_for(&asked, ddc_ui::i18n::current(), &sel, drawing));
         if plan_file.is_none() && self.exact_family(&asked, mode) {
             self.after_turn(Ok(TurnEnd::Answered), kept, None);
             return;
@@ -2379,6 +2399,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         model_name: cfg.profile.model,
         keep_text: cfg.keep_text,
         script_parts: String::new(),
+        show_sheet: None,
         target: cfg.target,
         flagged: 0,
         ack: 0,
@@ -3953,6 +3974,7 @@ impl UiSession {
             FromWorker::DwgOffer { numbers, n, path } => {
                 self.events.push_back(UiEvent::DwgOffer { numbers, n, path })
             }
+            FromWorker::DocsOffer { keys } => self.events.push_back(UiEvent::DocsOffer { keys }),
             FromWorker::View(cmd) => self.events.push_back(UiEvent::View(cmd)),
             FromWorker::Found(f) => self.events.push_back(UiEvent::Found(f)),
             FromWorker::ScheduleMade(m) => self.events.push_back(UiEvent::ScheduleMade(m)),

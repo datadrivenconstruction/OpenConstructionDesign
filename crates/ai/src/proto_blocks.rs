@@ -39,11 +39,11 @@ impl Wire for BlocksWire {
         }
         if !req.tools.is_empty() {
             let mut tools: Vec<J> = req.tools.iter().map(encode_tool).collect();
-            // a group loaded mid-chat changes the system point; this one, found by lookback,
-            // keeps the core tools cached (4 points in all: tools, system, two messages)
-            if let Some(last) = tools.last_mut() {
-                last["cache_control"] = cache_point();
-            }
+            // a group loaded or dropped mid-chat changes the system point; this one, at the end of
+            // the core, stays (4 points in all: tools, system, two messages)
+            let ends_core = |t: &ToolSchema| t.name == crate::toolset::HELP || t.name == crate::toolset::UNDO_LAST;
+            let at = req.tools.iter().rposition(ends_core).unwrap_or(tools.len() - 1);
+            tools[at]["cache_control"] = cache_point();
             body["tools"] = J::Array(tools);
         }
         // API 2026-10-21 rejects temperature, top_p and top_k with a 400 on every model.
@@ -577,6 +577,17 @@ mod tests {
         assert_eq!(b["messages"][0]["content"][0]["text"], "u");
         assert_eq!(b["tools"][0]["input_schema"]["type"], "object");
         assert_eq!(b["tools"][0]["cache_control"]["type"], "ephemeral", "last tool");
+    }
+
+    #[test]
+    fn the_tools_point_ends_the_core_whatever_is_loaded_after_it() {
+        let msgs = vec![Message::text(Role::User, "u")];
+        let tool = |n: &str| ToolSchema { name: n.to_string(), description: "d".to_string(), input_schema: json!({ "type": "object" }) };
+        let tools = [tool("get_context"), tool(crate::toolset::HELP), tool("route_mep")];
+        let req = ChatRequest { model: "m", messages: &msgs, tools: &tools, max_output_tokens: 7, temperature: None, effort: Default::default() };
+        let b = BlocksWire.encode(&req);
+        let marked: Vec<bool> = (0..3).map(|i| b["tools"][i].get("cache_control").is_some()).collect();
+        assert_eq!(marked, [false, true, false]);
     }
 
     #[test]

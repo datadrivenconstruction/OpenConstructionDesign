@@ -1362,6 +1362,7 @@ fn annotate_plans() -> Schema {
         ("dimensions", opt(desc("Dimension chains of the outer walls with their openings, axes and overall sizes; default true", bool_()))),
         ("tags", opt(desc("Kinds to tag where untagged; default all three, [] for none", arr_max(enum_(&["room", "door", "window"]), 3)))),
         ("leader", opt(desc("A leader on every new tag; default only on tags moved away from their host", bool_()))),
+        ("number", opt(desc("First give rooms a number and doors and windows a mark where they have none; use it when numbers must show", bool_()))),
     ])
 }
 
@@ -1475,6 +1476,47 @@ fn dimension_view() -> Schema {
         ("why", why()),
         ("view", desc("A section or elevation: view:ID or its name", str_max(120))),
         ("axis", opt(desc("height: levels, top and bottom, overall; width: grids, overall; default both", enum_(&["height", "width", "both"])))),
+    ])
+}
+
+fn edit_sheets() -> Schema {
+    let names = |n: usize| arr_max(str_max(120), n);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification", names(60)))),
+        ("sheet", opt(desc("Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet", str_max(80)))),
+        ("name", opt(desc("Name of the sheet", str_max(120)))),
+        ("scale", opt(desc("Scale denominator of the views; the sheets are packed again", num()))),
+        ("section_through", opt(desc("Make a section through this element and place it: stair:ID along its flight, wall:ID across it, room:ID or any other along its longer side", str_max(60)))),
+        ("crop", opt(desc("Enlarged part of one plan around this element, such as room:ID; its level is taken when views is empty", str_max(60)))),
+        ("dimension", opt(desc("Dimension the views named and the new section", bool_()))),
+        ("remove", opt(desc("Take the views off the sheet, or off all sheets; with sheet alone: delete that sheet", bool_()))),
+        ("hide", opt(desc("Categories to hide in the views, such as furniture, mep, grid, dim", names(20)))),
+        ("show", opt(desc("Categories to show again", names(20)))),
+        ("arrange", opt(desc("Pack the sheets again; what does not fit goes on to new sheets", bool_()))),
+        ("paper", opt(desc("Paper such as A1, or fit: the smallest that holds the views. Like standard, fields and arrange: for sheet, else the views' sheets, else every sheet", str_max(12)))),
+        ("standard", opt(desc("Frame and title block", enum_(&["iso", "gost"])))),
+        ("fields", opt(desc("Title block texts; empty clears", arr_max(obj(vec![("name", str_max(40)), ("value", str_max(200))]), 30)))),
+        ("renumber_from", opt(desc("Number the sheets in order from this number, such as A-101; with sheet: from that sheet on", str_max(20)))),
+    ])
+}
+
+fn write_documents() -> Schema {
+    let text = || obj(vec![("section", desc("Section id from the list", str_max(60))), ("text", desc("Prose; a value is named as {field}, never typed; empty removes it", str_max(4000)))]);
+    let stated = || {
+        obj(vec![
+            ("field", desc("A gap's id, or section.word for a new row", str_max(80))),
+            ("label", opt(desc("Row label of a new row, in the document's language", str_max(80)))),
+            ("value", desc("What the person said; empty removes it", str_max(400))),
+        ])
+    };
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("texts", opt(desc("Prose by section; none given: the answer lists sections, fields and gaps", arr_max(text(), 30)))),
+        ("stated", opt(desc("Facts the person gave that the model does not hold", arr_max(stated(), 40)))),
+        ("pdf", opt(desc("Also offer the PDF", bool_()))),
     ])
 }
 
@@ -3229,7 +3271,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(3),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
-    propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(2),
+    propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
     propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
@@ -3237,6 +3279,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites),
+    propose("write_documents", "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
@@ -3787,6 +3831,8 @@ mod tests {
             "set_material",
             "place_viewport",
             "dimension_view",
+            "edit_sheets",
+            "write_documents",
             "set_georef",
             "set_project_units",
             "set_view_visibility",
@@ -4060,6 +4106,8 @@ mod tests {
         "add_revision_cloud",
         "place_viewport",
         "dimension_view",
+        "edit_sheets",
+        "write_documents",
         "set_view_crop",
         "set_view_visibility",
         "save_view3d",
@@ -4214,6 +4262,12 @@ mod tests {
         bad("place_viewport", json!({ "title": "Move", "sheet": 3, "view": "North", "scale": 0 }));
         ok("dimension_view", json!({ "title": "Heights", "view": "view:4", "axis": "height" }));
         bad("dimension_view", json!({ "title": "Heights", "view": "view:4", "axis": "depth" }));
+        ok("edit_sheets", json!({ "title": "Stair section", "section_through": "stair:1", "dimension": true, "sheet": "A-201" }));
+        ok("edit_sheets", json!({ "title": "Plans 1:50", "views": ["plans"], "scale": 50, "arrange": true }));
+        ok("edit_sheets", json!({ "title": "Client", "fields": [{ "name": "client", "value": "AB" }] }));
+        bad("edit_sheets", json!({ "title": "Plans", "views": "plans", "scale": "fine" }));
+        ok("write_documents", json!({ "title": "Description", "texts": [{ "section": "building", "text": "A house of {building.storeys} storeys." }] }));
+        bad("write_documents", json!({ "title": "Description", "texts": "A house" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));

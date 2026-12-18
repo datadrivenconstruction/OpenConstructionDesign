@@ -160,10 +160,14 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     let unchanged = c.take_back_unchanged(added.0)?;
     let m = &c.ed.model;
     let mut sheets = vec![];
+    let mut ids = vec![];
     for (id, _) in m.drawing_set_sheets().map_err(|e| e.to_string())? {
         let s = m.sheet(id).map_err(|e| e.to_string())?;
+        ids.push((s.number.clone(), id));
         sheets.push((s.number, s.name, s.paper));
     }
+    ids.sort_by(|a, b| natural(&a.0).cmp(&natural(&b.0)));
+    let show = ids.first().map(|s| s.1).filter(|_| !unchanged);
     sheets.sort_by(|a, b| natural(&a.0).cmp(&natural(&b.0)));
     let stamp = stamp_report(m, &standard);
     let mut o = Out::new(c.max_chars);
@@ -218,7 +222,9 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     // before the list: a long list is cut, the reminder is not
     o.put("next", &json!(NEXT));
     o.put("list", &J::Array(list));
-    Ok(o.finish().into())
+    let done = o.finish().into();
+    c.show_sheet = show;
+    Ok(done)
 }
 
 /// Findings listed in a reply of `check_drawings`.

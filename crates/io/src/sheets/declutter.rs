@@ -402,6 +402,24 @@ mod tests {
     }
 
     #[test]
+    fn a_line_keeps_the_drawn_width_of_a_right_to_left_text_clear() {
+        // an Arabic and a Hebrew room name: the gap is as wide as the glyphs the PDF draws
+        for (k, name) in [(0, "\u{645}\u{643}\u{62A}\u{628}"), (1, "\u{5E9}\u{5DC}\u{5D5}\u{5DD}")] {
+            let face = ttf_parser::Face::parse(crate::pdf::SCRIPTS[k], 0).unwrap();
+            let one = |c: char| face.glyph_hor_advance(face.glyph_index(c).unwrap()).unwrap_or(0) as f64;
+            let drawn = crate::pdf::visual(name).chars().map(one).sum::<f64>() / face.units_per_em() as f64 * 2.5;
+            let mut m = vec![line([0.0, 1.0], [40.0, 1.0], PROJ), text(10.0, 0.0, 0.0, name, TAGS)];
+            break_lines(&mut m, 0, 0);
+            let got = lines(&m, PROJ);
+            assert_eq!(got.len(), 2, "{name}: {got:?}");
+            let gap = got[1][0][0] - got[0][1][0];
+            assert!((gap - drawn - 2.0 * HALO).abs() < 0.01, "{name}: gap {gap}, drawn {drawn}");
+            let (hw, _) = tag_half(TagCat::Room, &[name.to_string()], 2.5);
+            assert!(2.0 * hw >= drawn - 0.01, "{name}: tag box {hw}, drawn {drawn}");
+        }
+    }
+
+    #[test]
     fn a_line_to_a_stray_element_far_away_is_broken_at_once() {
         // 1000 km at 1:100 on both axes; the line passes the text at (10, 1)
         let far = 1e7;
