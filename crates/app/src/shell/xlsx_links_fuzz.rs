@@ -282,7 +282,6 @@ fn links_fuzz_undo_then_apply_once() {
 }
 
 #[test]
-#[ignore = "300 seeds, run on demand"]
 fn links_fuzz_undo_then_apply_once_300() {
     for seed in 1..=300u64 {
         undo_then_apply_once("undo300", seed);
