@@ -1203,7 +1203,7 @@ fn family_ways(ui: &mut Ui, cx: &Cx<'_>, issue: &PlanIssue, acts: &mut Vec<Actio
     };
     kit::row_wrapped(ui, |ui| {
         if let Some(n) = near {
-            let label = cat.tf("ai.issue.no_family.use", &[("name", n)]);
+            let label = cat.tf_iso("ai.issue.no_family.use", &[("name", n)]);
             let tip = cat.t("ai.issue.no_family.use_tip");
             if Button::secondary(&label).small().tooltip(&tip, "").show(ui, th).clicked() {
                 acts.push(Action::AskFix(cat.tf("ai.issue.no_family.use_prompt", &[("want", want), ("name", n)])));

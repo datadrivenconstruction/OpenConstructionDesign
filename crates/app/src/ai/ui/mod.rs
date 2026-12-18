@@ -1734,11 +1734,11 @@ impl PanelUi {
     fn attach_result(&mut self, app: &mut EditorApp, name: &str, r: Result<(), String>) {
         match r {
             Ok(()) => {
-                let text = app.sh.cat.tf("ai.att.added", &[("name", name)]);
+                let text = app.sh.cat.tf_iso("ai.att.added", &[("name", name)]);
                 app.sh.toasts.push(Level::Info, text, None);
             }
             Err(e) => {
-                let text = app.sh.cat.tf("ai.att.failed", &[("name", name), ("why", e.as_str())]);
+                let text = app.sh.cat.tf_iso("ai.att.failed", &[("name", name), ("why", e.as_str())]);
                 app.sh.toasts.push(Level::Warning, text, None);
             }
         }

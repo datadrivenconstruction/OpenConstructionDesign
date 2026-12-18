@@ -112,6 +112,23 @@ fn mirror(c: char) -> char {
 
 const LRI: char = '\u{2066}';
 const PDI: char = '\u{2069}';
+const FSI: char = '\u{2068}';
+
+/// Directional marks, embeddings and isolates: never drawn, whoever put them in the text.
+fn bidi_control(c: char) -> bool {
+    matches!(c as u32, 0x61C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069)
+}
+
+/// `s` as one unit for the bidi algorithm: a name from the person or the model inside a sentence
+/// of the other direction keeps its own order and does not drag the punctuation around it.
+/// Only meaningful where the text then goes through [`display`].
+pub fn isolate(s: &str) -> String {
+    let inner: String = s.chars().filter(|c| !bidi_control(*c)).collect();
+    if inner.is_empty() {
+        return inner;
+    }
+    format!("{FSI}{inner}{PDI}")
+}
 
 /// Puts a number that follows Arabic text (digits with `- . / : ,` between them: a date, a time, a decimal,
 /// a range) into a left-to-right isolate. After an Arabic letter the bidi rules turn digits into Arabic numerals and
@@ -163,7 +180,7 @@ pub fn reorder_line(line: &str, base_rtl: bool) -> String {
         for run in runs {
             let seg = &line[run.clone()];
             if !levels[run.start].is_rtl() {
-                out.extend(seg.chars().filter(|c| !matches!(*c, LRI | PDI)));
+                out.extend(seg.chars().filter(|c| !bidi_control(*c)));
                 continue;
             }
             // reverse clusters, not code points. A mark has no width and is drawn where the pen
@@ -171,7 +188,7 @@ pub fn reorder_line(line: &str, base_rtl: bool) -> String {
             let mut clusters: Vec<(char, String)> = Vec::new();
             for c in seg.chars() {
                 match clusters.last_mut() {
-                    _ if matches!(c, LRI | PDI) => {}
+                    _ if bidi_control(c) => {}
                     Some(last) if is_mark(c) => last.1.push(c),
                     _ => clusters.push((mirror(c), String::new())),
                 }
@@ -367,5 +384,21 @@ mod tests {
         assert_eq!(isolate_numbers("ب 5- x"), format!("ب {LRI}5{PDI}- x"));
         assert_eq!(isolate_numbers("ب x 5"), "ب x 5", "a Latin word between ends the Arabic context");
         assert_eq!(isolate_numbers("no digits"), "no digits");
+    }
+    #[test]
+    fn an_isolated_name_keeps_its_order_and_no_control_is_drawn() {
+        let ar = format!("أضفت {} في الطابق", isolate("Level 2"));
+        let out = display_for(&ar, true).into_owned();
+        assert!(out.contains("Level 2"), "{out}");
+        assert!(!out.chars().any(bidi_control), "{out:?}");
+        let en = format!("Added {}.", isolate("الطابق الأول"));
+        let out = display_for(&en, false).into_owned();
+        assert!(out.starts_with("Added ") && out.ends_with('.'), "{out}");
+        assert!(!out.chars().any(bidi_control), "{out:?}");
+        assert_eq!(isolate(""), "");
+        assert_eq!(isolate("a\u{202e}b"), format!("{FSI}ab{PDI}"));
+        // marks a person typed are used for the order and never drawn
+        let out = display_for("ab\u{200f}\u{5d0}\u{5d1}", false).into_owned();
+        assert!(!out.chars().any(bidi_control), "{out:?}");
     }
 }
