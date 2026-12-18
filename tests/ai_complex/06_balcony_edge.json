@@ -1,0 +1,242 @@
+{
+ "prompt": "A house with a cantilevered balcony and a balustrade along its open edges",
+ "calls": [
+  [
+   "create_level",
+   {
+    "title": "Upper",
+    "name": "Upper",
+    "elevation": 3.2
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Ground walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       10,
+       0
+      ],
+      "height": 3.2
+     },
+     {
+      "a": [
+       10,
+       0
+      ],
+      "b": [
+       10,
+       7
+      ],
+      "height": 3.2
+     },
+     {
+      "a": [
+       10,
+       7
+      ],
+      "b": [
+       0,
+       7
+      ],
+      "height": 3.2
+     },
+     {
+      "a": [
+       0,
+       7
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.2
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Upper slab with balcony",
+    "cat": "floor",
+    "items": [
+     {
+      "outer": [
+       [
+        0,
+        0
+       ],
+       [
+        2,
+        0
+       ],
+       [
+        2,
+        -2
+       ],
+       [
+        8,
+        -2
+       ],
+       [
+        8,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        7
+       ],
+       [
+        0,
+        7
+       ]
+      ],
+      "level": "Upper"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Upper walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       10,
+       0
+      ],
+      "height": 3.0,
+      "level": "Upper"
+     },
+     {
+      "a": [
+       10,
+       0
+      ],
+      "b": [
+       10,
+       7
+      ],
+      "height": 3.0,
+      "level": "Upper"
+     },
+     {
+      "a": [
+       10,
+       7
+      ],
+      "b": [
+       0,
+       7
+      ],
+      "height": 3.0,
+      "level": "Upper"
+     },
+     {
+      "a": [
+       0,
+       7
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.0,
+      "level": "Upper"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Balcony door",
+    "cat": "door",
+    "items": [
+     {
+      "wall": "wall:n6",
+      "along": 5.0,
+      "width": 1.8,
+      "height": 2.2
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Balcony balustrade",
+    "cat": "railing",
+    "items": [
+     {
+      "floor": "floor:n5",
+      "from": [
+       2,
+       0
+      ],
+      "to": [
+       8,
+       0
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        7
+       ],
+       [
+        0,
+        7
+       ]
+      ],
+      "level": "Upper",
+      "slope": 25,
+      "overhang": 0.4
+     }
+    ]
+   }
+  ]
+ ],
+ "expect": {
+  "railing": 1,
+  "slab": 1,
+  "wall": 8,
+  "roof": 1
+ }
+}

@@ -1,0 +1,9 @@
+# A hip roof house and a gable roof house with a dormer: built by scripted assistant calls (tests/ai_complex/07_hip_gable_dormer.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/07_hip_gable_dormer.json
+ai-apply
+run view.3d
+wait 4
+cam 12,-16,9 12,3.5,3
+frames 30
+shot 07_hip_gable_dormer.png

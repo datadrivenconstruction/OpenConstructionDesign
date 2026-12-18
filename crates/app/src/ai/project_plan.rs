@@ -1220,6 +1220,7 @@ fn storey_wants(
                 spacing: c.spacing,
                 mullion: c.mullion,
                 spandrel: c.spandrel,
+                bulge: 0.0,
             },
             role: None,
             wall_rel: None,

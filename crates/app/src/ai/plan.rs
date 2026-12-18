@@ -270,6 +270,8 @@ pub enum NewElem {
         mullion: (f64, f64),
         /// Height of the opaque band above the base, 0 for none: the first row is solid.
         spandrel: f64,
+        /// Arc of the base line as a wall's: 0 straight.
+        bulge: f64,
     },
     /// A stair of a generator: any shape, the storey made exact by `top_offset`.
     GenStair {
@@ -2695,6 +2697,7 @@ pub(super) fn resolve_group(
                 spacing,
                 mullion,
                 spandrel,
+                bulge,
             } => {
                 let sec = MullionSection::Rect {
                     w: mullion.0,
@@ -2711,7 +2714,7 @@ pub(super) fn resolve_group(
                     name: name.clone(),
                     a: *a,
                     b: *b,
-                    bulge: 0.0,
+                    bulge: *bulge,
                     base_offset: *base_offset,
                     height: *height,
                     u: GridLines::Spacing(spacing.0),

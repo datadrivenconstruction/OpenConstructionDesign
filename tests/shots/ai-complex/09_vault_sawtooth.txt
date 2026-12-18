@@ -1,0 +1,9 @@
+# A barrel vault hall and a sawtooth shed with north lights: built by scripted assistant calls (tests/ai_complex/09_vault_sawtooth.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/09_vault_sawtooth.json
+ai-apply
+run view.3d
+wait 4
+cam 18,-22,12 18,4,3
+frames 30
+shot 09_vault_sawtooth.png

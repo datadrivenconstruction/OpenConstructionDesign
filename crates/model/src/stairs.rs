@@ -248,7 +248,7 @@ fn railing_def(db: &Connection, id: i64) -> Result<Railing, Error> {
         Some(st) => {
             let s = layout(db, &load(db, st)?)?;
             let side = h.2.unwrap_or(0).clamp(0, 1) as usize;
-            s.edge_paths()[side].clone()
+            s.rail_paths()[side].clone()
         }
         None => {
             let z = elev(db, h.0)?;
@@ -276,7 +276,7 @@ fn spec_railing(db: &Connection, s: &RailingSpec) -> Result<Railing, Error> {
     let path = match &s.host {
         RailingHost::Stair { stair, side } => {
             let st = layout(db, &load(db, *stair)?)?;
-            st.edge_paths()[(*side).min(1) as usize].clone()
+            st.rail_paths()[(*side).min(1) as usize].clone()
         }
         RailingHost::Path(p) => {
             let z = elev(db, s.level)?;
@@ -795,6 +795,30 @@ mod tests {
         let q = m.stair_quantities(id).unwrap();
         assert_eq!(q.risers, 15);
         assert!(q.walk_area > 0.0 && q.volume > 0.0);
+        m.assert_integrity();
+    }
+
+    #[test]
+    fn spiral_stair_railings_wind_round_the_core_and_climb_to_the_top() {
+        let (mut m, a, b) = model();
+        let mut s = StairSpec::straight(a, b, (2.0, 1.0), 0.0);
+        s.shape = Shape::Spiral { radius: 1.4, core: 0.2, turn: 5.0 };
+        s.max_riser = 0.2;
+        let st = m.add_stair(&s).unwrap();
+        let top = m.stair_layout(st).unwrap().z.1;
+        let [inner, outer] = m
+            .add_stair_railings(st, &RailingSpec::new(a, RailingHost::Path(vec![])))
+            .unwrap();
+        for (id, rad) in [(inner, 0.2), (outer, 1.4)] {
+            let p = m.railing_geom(id).unwrap().path;
+            assert!(p.len() > 10, "railing {id}: {} points", p.len());
+            for q in &p {
+                assert!(((q.x - 2.0).hypot(q.y - 1.0) - rad).abs() < 1e-6, "railing {id} leaves radius {rad}: {q:?}");
+            }
+            assert!(p.windows(2).all(|w| w[1].z >= w[0].z - 1e-9), "railing {id} does not climb: {p:?}");
+            assert!((p.last().unwrap().z - top).abs() < 1e-6, "railing {id} stops at {:?}, top {top}", p.last());
+            assert!(m.railing_quantities(id).unwrap().posts >= 2, "railing {id} has no posts");
+        }
         m.assert_integrity();
     }
 

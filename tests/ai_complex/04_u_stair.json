@@ -1,0 +1,148 @@
+{
+ "prompt": "A U stair with railings on both sides and a balustrade round the stair well",
+ "calls": [
+  [
+   "create_level",
+   {
+    "title": "Upper",
+    "name": "Upper",
+    "elevation": 3.2
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Floors",
+    "cat": "floor",
+    "items": [
+     {
+      "outer": [
+       [
+        -2,
+        -2
+       ],
+       [
+        8,
+        -2
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        -2,
+        8
+       ]
+      ]
+     },
+     {
+      "outer": [
+       [
+        -2,
+        -2
+       ],
+       [
+        8,
+        -2
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        -2,
+        8
+       ]
+      ],
+      "holes": [
+       [
+        [
+         1.4,
+         1.0
+        ],
+        [
+         4.0,
+         1.0
+        ],
+        [
+         4.0,
+         5.0
+        ],
+        [
+         1.4,
+         5.0
+        ]
+       ]
+      ],
+      "level": "Upper"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "U stair",
+    "cat": "stair",
+    "items": [
+     {
+      "origin": [
+       2,
+       1
+      ],
+      "angle": 90,
+      "shape": "u",
+      "left": false,
+      "gap": 0.2,
+      "width": 1.2,
+      "landing": 1.3,
+      "top_level": "Upper"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Stair railings",
+    "cat": "railing",
+    "items": [
+     {
+      "stair": "stair:n3",
+      "side": "left"
+     },
+     {
+      "stair": "stair:n3",
+      "side": "right"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Well balustrade",
+    "cat": "railing",
+    "items": [
+     {
+      "floor": "floor:n2",
+      "hole": 0,
+      "from": [
+       2.8,
+       1.0
+      ],
+      "to": [
+       4.0,
+       1.0
+      ]
+     }
+    ]
+   }
+  ]
+ ],
+ "expect": {
+  "stair": 1,
+  "railing": 3,
+  "slab": 2
+ }
+}

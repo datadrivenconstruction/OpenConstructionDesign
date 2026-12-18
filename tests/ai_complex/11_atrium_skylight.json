@@ -1,0 +1,358 @@
+{
+ "prompt": "A three-storey atrium with balustrades round it and a skylight over it",
+ "calls": [
+  [
+   "create_level",
+   {
+    "title": "L2",
+    "name": "L2",
+    "elevation": 3.5
+   }
+  ],
+  [
+   "create_level",
+   {
+    "title": "L3",
+    "name": "L3",
+    "elevation": 7.0
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       20,
+       0
+      ],
+      "height": 3.5
+     },
+     {
+      "a": [
+       20,
+       0
+      ],
+      "b": [
+       20,
+       14
+      ],
+      "height": 3.5
+     },
+     {
+      "a": [
+       20,
+       14
+      ],
+      "b": [
+       0,
+       14
+      ],
+      "height": 3.5
+     },
+     {
+      "a": [
+       0,
+       14
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.5
+     },
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       20,
+       0
+      ],
+      "height": 3.5,
+      "level": "L2"
+     },
+     {
+      "a": [
+       20,
+       0
+      ],
+      "b": [
+       20,
+       14
+      ],
+      "height": 3.5,
+      "level": "L2"
+     },
+     {
+      "a": [
+       20,
+       14
+      ],
+      "b": [
+       0,
+       14
+      ],
+      "height": 3.5,
+      "level": "L2"
+     },
+     {
+      "a": [
+       0,
+       14
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.5,
+      "level": "L2"
+     },
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       20,
+       0
+      ],
+      "height": 3.5,
+      "level": "L3"
+     },
+     {
+      "a": [
+       20,
+       0
+      ],
+      "b": [
+       20,
+       14
+      ],
+      "height": 3.5,
+      "level": "L3"
+     },
+     {
+      "a": [
+       20,
+       14
+      ],
+      "b": [
+       0,
+       14
+      ],
+      "height": 3.5,
+      "level": "L3"
+     },
+     {
+      "a": [
+       0,
+       14
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.5,
+      "level": "L3"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Slabs",
+    "cat": "floor",
+    "items": [
+     {
+      "outer": [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        14
+       ],
+       [
+        0,
+        14
+       ]
+      ]
+     },
+     {
+      "outer": [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        14
+       ],
+       [
+        0,
+        14
+       ]
+      ],
+      "holes": [
+       [
+        [
+         7,
+         4
+        ],
+        [
+         13,
+         4
+        ],
+        [
+         13,
+         10
+        ],
+        [
+         7,
+         10
+        ]
+       ]
+      ],
+      "level": "L2"
+     },
+     {
+      "outer": [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        14
+       ],
+       [
+        0,
+        14
+       ]
+      ],
+      "holes": [
+       [
+        [
+         7,
+         4
+        ],
+        [
+         13,
+         4
+        ],
+        [
+         13,
+         10
+        ],
+        [
+         7,
+         10
+        ]
+       ]
+      ],
+      "level": "L3"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        14
+       ],
+       [
+        0,
+        14
+       ]
+      ],
+      "level": "L3",
+      "offset": 3.5
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Atrium balustrades",
+    "cat": "railing",
+    "items": [
+     {
+      "floor": "floor:n14",
+      "hole": 0
+     },
+     {
+      "floor": "floor:n15",
+      "hole": 0
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Skylight",
+    "target": {
+     "refs": [
+      "roof:n16"
+     ]
+    },
+    "set": {
+     "edges": [
+      [
+       "skylight",
+       10,
+       7,
+       6,
+       6,
+       0.3
+      ]
+     ]
+    }
+   }
+  ]
+ ],
+ "expect": {
+  "wall": 12,
+  "slab": 3,
+  "railing": 2,
+  "roof": 1
+ }
+}
