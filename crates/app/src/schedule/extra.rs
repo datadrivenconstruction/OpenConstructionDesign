@@ -173,6 +173,54 @@ pub fn extend(ed: &Editor, tb: &mut Table, ru: impl AsLang) {
         }
         tb.cols.push(c);
     }
+    prop_cols(ed, tb, kind);
+}
+
+/// Properties that read like a parameter but arrive as plain properties (an imported fire
+/// rating, a room's department): one text column each, named as the property is, unless a
+/// project parameter of that name already shows them.
+fn prop_cols(ed: &Editor, tb: &mut Table, kind: &str) {
+    let words: &[&str] = match tb.cat {
+        Cat::Walls | Cat::Doors | Cat::Windows => &["firerating", "fireresistance"],
+        Cat::Rooms => &["department"],
+        _ => return,
+    };
+    let norm = |s: &str| s.to_lowercase().replace([' ', '_', '-'], "");
+    let flat = "lower(replace(replace(replace(key,' ',''),'_',''),'-',''))";
+    let likes: Vec<String> = words.iter().map(|w| format!("{flat} LIKE '%{w}'")).collect();
+    let sql = format!("SELECT ref, key, value FROM prop WHERE kind=?1 AND ({}) ORDER BY ref, key", likes.join(" OR "));
+    let found: Vec<(i64, String, String)> = ed
+        .model
+        .sql()
+        .prepare(&sql)
+        .and_then(|mut st| {
+            st.query_map([kind], |r| {
+                let v = match r.get_ref(2)? {
+                    rusqlite::types::ValueRef::Integer(i) => i.to_string(),
+                    rusqlite::types::ValueRef::Real(f) => f.to_string(),
+                    rusqlite::types::ValueRef::Text(t) => String::from_utf8_lossy(t).into_owned(),
+                    _ => String::new(),
+                };
+                Ok((r.get(0)?, r.get(1)?, v))
+            })?
+            .collect()
+        })
+        .unwrap_or_default();
+    for w in words {
+        let mine: Vec<&(i64, String, String)> = found.iter().filter(|f| norm(&f.1).ends_with(w)).collect();
+        if mine.is_empty() || tb.cols.iter().any(|c| norm(&c.title) == *w || norm(&c.key) == *w) {
+            continue;
+        }
+        let title = mine[0].1.rsplit('.').next().unwrap_or(&mine[0].1).to_string();
+        let mut by: std::collections::HashMap<i64, &str> = std::collections::HashMap::new();
+        for f in &mine {
+            by.entry(f.0).or_insert(&f.2);
+        }
+        for r in tb.rows.iter_mut() {
+            r.vals.push(Val::T(by.get(&r.id).map_or(String::new(), |s| s.to_string())));
+        }
+        tb.cols.push(col(*w, title, K::Text, E::No));
+    }
 }
 
 /// Whether row `i` passes the phase selection.

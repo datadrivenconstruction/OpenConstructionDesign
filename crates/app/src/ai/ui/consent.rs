@@ -187,6 +187,8 @@ const ALIASES: &[(&str, &[&str])] = &[
     // a wall's area is its side face, as the quantities tool counts it
     ("area", &["side"]),
     ("name", &["name", "type"]),
+    ("fire", &["firerating", "fireresistance"]),
+    ("dept", &["department"]),
 ];
 
 /// The error for names no column answers to: what was asked, the nearest key when one is
