@@ -467,6 +467,14 @@ pub fn link(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Respo
     r
 }
 
+/// `link` that opens `url` on click (and in the background on a middle click), as egui's own does.
+pub fn hyperlink_to(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, url: impl ToString) -> egui::Response {
+    let was = std::mem::replace(&mut ui.style_mut().interaction.selectable_labels, false);
+    let r = ui.hyperlink_to(text, url);
+    ui.style_mut().interaction.selectable_labels = was;
+    r
+}
+
 /// Shows a scroll area and records it for the layout contract (`mark_scroll`).
 pub trait KitScroll {
     fn kit_show<R>(
@@ -1870,5 +1878,44 @@ mod tests {
         // split needle: this line itself must not match
         let literal = format!("[VAL_W, {}]", "22.0");
         assert!(!include_str!("ui_kit.rs").contains(&literal));
+    }
+
+    /// egui gives a visible link with selectable text the role of a plain label, so screen
+    /// readers and the QA probe lose it: every link goes through `ui_kit::link` or `hyperlink_to`.
+    #[test]
+    fn every_link_in_the_app_goes_through_the_kit() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        // split needles: this test must not match itself
+        let raw = [format!("{}.link(", "ui"), format!("{}link(", "."), format!("{}", ".hyperlink"), format!("Link{}new(", "::"), format!("Hyper{}", "link::")];
+        let (plain, any_recv, hyper, widget, hyper_w) = (&raw[0], &raw[1], &raw[2], &raw[3], &raw[4]);
+        let mut files = vec![];
+        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        let mut bad = vec![];
+        for f in files.iter().filter(|f| !f.ends_with("ui_kit.rs")) {
+            let text = std::fs::read_to_string(f).unwrap();
+            for (i, line) in text.lines().enumerate() {
+                let code = line.trim_start();
+                if code.starts_with("//") {
+                    continue;
+                }
+                // `ui`, `ui2`, `inner_ui`: a Ui receiver; `model.link(id)` is not one
+                let ui_recv = code.match_indices(any_recv.as_str()).any(|(at, _)| {
+                    code[..at].rsplit(|c: char| !(c.is_alphanumeric() || c == '_')).next().is_some_and(|r| r == "ui" || r.starts_with("ui") && r[2..].chars().all(|c| c.is_ascii_digit() || c == '_') || r.ends_with("_ui"))
+                });
+                if code.contains(plain.as_str()) || ui_recv || code.contains(hyper.as_str()) || code.contains(widget.as_str()) || code.contains(hyper_w.as_str()) {
+                    bad.push(format!("{}:{}: {}", f.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap().display(), i + 1, code));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "use crate::ui_kit::link / hyperlink_to instead:\n{}", bad.join("\n"));
     }
 }
