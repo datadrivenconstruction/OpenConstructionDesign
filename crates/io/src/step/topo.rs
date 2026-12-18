@@ -18,6 +18,8 @@ use crate::job::Progress;
 
 /// Refinement stops growing a face beyond this many triangles.
 const MAX_TRI: usize = 200_000;
+/// In the strict mode a solid beyond this many triangles is refused.
+const MAX_STRICT_TRI: usize = 2_000_000;
 
 pub const SOLIDS: [&str; 4] = [
     "MANIFOLD_SOLID_BREP",
@@ -128,6 +130,9 @@ pub struct Tess<'a> {
     progress: Option<&'a Progress>,
     done: u64,
     pub cancelled: bool,
+    /// Faces whose loops leave the surface or run against the face are refused, and a loop
+    /// around the rest of a closed surface is read by its direction.
+    pub strict: bool,
 }
 
 impl<'a> Tess<'a> {
@@ -141,6 +146,7 @@ impl<'a> Tess<'a> {
             progress,
             done: 0,
             cancelled: false,
+            strict: false,
         }
     }
 
@@ -161,6 +167,10 @@ impl<'a> Tess<'a> {
         }
         for (f, flip) in fs {
             if self.cancelled {
+                break;
+            }
+            if self.strict && m.tri.len() > MAX_STRICT_TRI {
+                *self.skipped.entry("too many triangles".into()).or_default() += 1;
                 break;
             }
             if let Err(e) = self.face(f, flip, &mut m) {
@@ -220,7 +230,13 @@ impl<'a> Tess<'a> {
             None => newell(&loops, self.tol)?,
         };
         let uv: Vec<UvLoop> = loops.iter().map(|l| to_uv(&surf, l)).collect();
-        let (outer, holes) = domain(&surf, uv, sense, self.tol)?;
+        if self.strict {
+            let on = |l: &UvLoop| l.q.iter().zip(&l.p).all(|(q, p)| dist(surf.eval(*q), *p) <= 2.0 * self.tol);
+            if !uv.iter().all(on) {
+                return Err("edges leave their surface".into());
+            }
+        }
+        let (outer, holes) = domain(&surf, uv, sense, self.tol, self.strict)?;
         self.mesh(&surf, outer, holes, flip ^ !sense, m, id)
     }
 
@@ -761,7 +777,7 @@ fn increasing(l: UvLoop, d: usize) -> (Vec<[f64; 2]>, Vec<V>) {
 }
 
 /// Outer ring and holes in parameter space.
-fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring, Vec<Ring>), String> {
+fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64, strict: bool) -> Result<(Ring, Vec<Ring>), String> {
     let layout = || "unsupported loop layout on a closed surface".to_string();
     if ls.is_empty() {
         let r = s.full().ok_or_else(|| "face without edge loops".to_string())?;
@@ -775,8 +791,12 @@ fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring,
                     .max_by(|&a, &b| area(&ls[a].q).abs().total_cmp(&area(&ls[b].q).abs()))
                     .unwrap_or(0)
             });
-            let l = ls.remove(k);
-            l.q.into_iter().zip(l.p).collect()
+            if strict && (area(&ls[k].q) > 0.0) != sense {
+                rest(s, &ls, tol).ok_or_else(|| "face loop runs the wrong way".to_string())?
+            } else {
+                let l = ls.remove(k);
+                l.q.into_iter().zip(l.p).collect()
+            }
         }
         1 | 2 => {
             let d = if ls[wr[0]].wrap[0] != 0 { 0 } else { 1 };
@@ -784,8 +804,11 @@ fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring,
                 return Err(layout());
             }
             if wr.len() == 2 {
-                let b = ls.remove(wr[1]);
+                let mut b = ls.remove(wr[1]);
                 let a = ls.remove(wr[0]);
+                if strict {
+                    face_between(s, &a, &mut b, d, sense).ok_or_else(|| "face loop runs the wrong way".to_string())?;
+                }
                 band(s, a, b, d, tol)
             } else {
                 let a = ls.remove(wr[0]);
@@ -811,6 +834,58 @@ fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring,
         holes.push(q.into_iter().zip(l.p).collect());
     }
     Ok((outer, holes))
+}
+
+/// The whole closed surface as the outer ring, for loops that only cut holes into it. Its seams
+/// are laid where no hole crosses them.
+fn rest(s: &Surf, holes: &[UvLoop], tol: f64) -> Option<Ring> {
+    let mut r = s.full()?;
+    for (d, side) in r.iter_mut().enumerate() {
+        let Some(per) = s.per[d] else { continue };
+        let spans: Vec<(f64, f64)> = holes
+            .iter()
+            .map(|l| l.q.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q[d]), a.1.max(q[d]))))
+            .collect();
+        // free width behind each hole, its middle is the seam
+        let best = spans
+            .iter()
+            .filter_map(|&(_, end)| {
+                let free = spans
+                    .iter()
+                    .map(|&(lo, hi)| {
+                        let next = lo + per * ((end - lo) / per).ceil();
+                        if next + (hi - lo) > end + per * (1.0 + 1e-9) { 0.0 } else { next - end }
+                    })
+                    .fold(per, f64::min);
+                (free > per * 1e-6).then_some((free, end + free / 2.0))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))?;
+        *side = [best.1, best.1 + per];
+    }
+    Some(rect(s, r, tol))
+}
+
+/// Puts `b` on the side of `a` the face lies on; on a torus both sides are possible.
+fn face_between(s: &Surf, a: &UvLoop, b: &mut UvLoop, d: usize, sense: bool) -> Option<()> {
+    let e = 1 - d;
+    // the face lies left of its bound when the surface normal is the face normal
+    let up = |l: &UvLoop| if d == 0 { (l.wrap[d] > 0) == sense } else { (l.wrap[d] > 0) != sense };
+    let mean = |l: &UvLoop| l.q.iter().map(|x| x[e]).sum::<f64>() / l.q.len() as f64;
+    if up(a) == up(b) {
+        return None;
+    }
+    let (ma, mb) = (mean(a), mean(b));
+    match s.per[e] {
+        Some(per) => {
+            let gap = if up(a) { (mb - ma).rem_euclid(per) } else { -(ma - mb).rem_euclid(per) };
+            for q in &mut b.q {
+                q[e] += ma + gap - mb;
+            }
+        }
+        None if (mb > ma) != up(a) => return None,
+        None => {}
+    }
+    Some(())
 }
 
 /// A loop that goes once around a closed direction and ends at a pole (sphere cap, cone).

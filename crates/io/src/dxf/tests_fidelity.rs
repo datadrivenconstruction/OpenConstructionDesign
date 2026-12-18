@@ -280,3 +280,82 @@ fn an_old_polyline_on_paper_is_one_object_and_its_vertices_stay_out() {
     let (_, rep) = import(&d);
     assert_eq!((rep.polylines, rep.lines, rep.paper, rep.skipped_unknown), (0, 1, 1, 0), "{rep:?}");
 }
+
+/// XLINE runs both ways and RAY one way, up to a little beyond the rest of the drawing.
+#[test]
+fn endless_lines_end_at_the_drawing() {
+    let x = raw("XLINE", &[(10, "5"), (20, "5"), (11, "0"), (21, "1")]);
+    let r = raw("RAY", &[(10, "50"), (20, "20"), (11, "3"), (21, "0")]);
+    let away = raw("RAY", &[(10, "500"), (20, "20"), (11, "1"), (21, "0")]);
+    let l = |a: [f64; 3], b: [f64; 3]| Entity::Line(Line { start: a, end: b, ..Default::default() });
+    let d = doc(vec![l([0.0; 3], [100.0, 40.0, 0.0]), x.clone(), r, away], vec![]);
+    let u = Underlay::from_dxf(&d, 1.0);
+    assert_eq!(u.unknown.get("RAY"), Some(&1), "the one beyond the drawing: {:?}", u.unknown);
+    let got: Vec<_> = u.lines.iter().map(|l| (l.a, l.b)).collect();
+    let want = vec![
+        ((0.0, 0.0), (100.0, 40.0)),
+        ((5.0, -5.0), (5.0, 45.0)),
+        ((50.0, 20.0), (105.0, 20.0)),
+    ];
+    assert_eq!(got, want);
+    let (_, rep) = import(&d);
+    assert_eq!((rep.lines, rep.dropped_types.get("RAY")), (3, Some(&1)), "{rep:?}");
+    // in a block: turned with it, and in the editable import cut to the block itself
+    let b = block("AX", vec![l([0.0; 3], [10.0, 10.0, 0.0]), x]);
+    let mut i = ins("AX");
+    i.rotation = 90.0;
+    let d = doc(vec![Entity::Insert(i)], vec![b]);
+    let u = Underlay::from_dxf(&d, 1.0);
+    let y = u.lines[1].a.1;
+    assert!((y - 5.0).abs() < 1e-9 && (u.lines[1].b.1 - 5.0).abs() < 1e-9, "{:?}", u.lines);
+    assert!((u.lines[1].a.0 - u.lines[1].b.0).abs() > 10.0);
+    let (_, rep) = import(&d);
+    assert_eq!((rep.lines, rep.skipped_unknown), (2, 0), "{rep:?}");
+}
+
+/// A picture lies beside the drawing: it is placed, stored with the project and turned with the
+/// sheet. Without the file its frame and name stay and the report names it.
+#[test]
+fn pictures_are_found_beside_the_drawing() {
+    let img = raw(
+        "IMAGE",
+        &[
+            (10, "10"), (20, "20"), (30, "0"), (11, "0.5"), (21, "0"), (31, "0"), (12, "0"), (22, "0.5"), (32, "0"),
+            (13, "40"), (23, "20"), (340, "2F"), (280, "1"), (71, "1"), (91, "2"),
+            (14, "-0.5"), (24, "-0.5"), (14, "19.5"), (24, "9.5"),
+        ],
+    );
+    let mut d = doc(vec![img], vec![]);
+    let def = [(0, "IMAGEDEF"), (5, "2F"), (1, "C:\\other\\site.png")].map(|(c, v)| Pair::new(c, v));
+    d.other_sections.push(crate::dxf::RawSection { name: "OBJECTS".into(), pairs: def.to_vec() });
+    let dir = std::env::temp_dir().join(format!("ddc-pics-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let png = b"\x89PNG\r\n\x1a\n not decoded here".to_vec();
+    std::fs::write(dir.join("site.png"), &png).unwrap();
+
+    let start = Underlay::from_dxf(&d, 1.0);
+    assert_eq!(start.unknown.get("IMAGE"), Some(&1));
+    let mut u = start.clone();
+    u.load_images(Some(&dir), &|_| true);
+    assert!(u.unknown.is_empty() && u.texts.is_empty(), "{:?} {:?}", u.unknown, u.texts);
+    let i = &u.images[0];
+    // the clip keeps the upper left quarter of 20 x 10 units
+    assert_eq!(i.corners, [(10.0, 25.0), (20.0, 25.0), (20.0, 30.0), (10.0, 30.0)]);
+    assert_eq!((i.uv, &*i.data), ([(0.0, 0.0), (0.5, 0.5)], &png));
+    u.transform((0.0, 0.0), std::f64::consts::FRAC_PI_2, (1.0, 0.0));
+    let c = u.images[0].corners[0];
+    assert!((c.0 + 24.0).abs() < 1e-9 && (c.1 - 10.0).abs() < 1e-9, "{c:?}");
+    let back = crate::drawing_model::blob::decode(&crate::drawing_model::blob::encode(&u)).unwrap();
+    assert_eq!((&back.images[0].data, back.images[0].corners), (&u.images[0].data, u.images[0].corners));
+    assert_eq!(back.images[0].path, "site.png", "no folder of another computer in the project");
+
+    for (at, usable) in [(None, true), (Some(dir.join("none")), true), (Some(dir.clone()), false)] {
+        let mut u = start.clone();
+        u.load_images(at.as_deref(), &|_| usable);
+        assert_eq!(u.unknown.get("IMAGE (site.png)"), Some(&1), "{:?}", u.unknown);
+        assert_eq!((u.texts.len(), u.texts[0].text.as_str()), (1, "site.png"));
+        assert!(crate::drawing_model::blob::decode(&crate::drawing_model::blob::encode(&u)).unwrap().images.is_empty());
+    }
+    let _ = std::fs::remove_file(dir.join("site.png"));
+    let _ = std::fs::remove_dir(&dir);
+}
