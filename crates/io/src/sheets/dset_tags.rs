@@ -251,7 +251,7 @@ fn in_room(
             continue;
         }
         let (lines, given_up) = words(c, &walls);
-        let (hw, hh) = tag_half(&lines, th);
+        let (hw, hh) = tag_half(TagCat::Room, &lines, th);
         let b = [c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh];
         if edges.iter().chain(&walls).any(|s| crosses(s, b)) || !sh.clear(b, placed) {
             continue;
@@ -353,7 +353,7 @@ pub(super) fn settle_tags(
             }
         }
         let (lines, _) = words(tf(t.head), &walls);
-        let (hw, hh) = tag_half(&lines, th);
+        let (hw, hh) = tag_half(t.cat, &lines, th);
         let wing = if t.cat == TagCat::Window {
             hh * 0.6
         } else {
@@ -361,7 +361,7 @@ pub(super) fn settle_tags(
         };
         let at_c = |c: [f64; 2]| {
             // away from its room a tag has place for all its lines again
-            let (hw, hh) = if ring.is_some() { tag_half(&words(c, &walls).0, th) } else { (hw, hh) };
+            let (hw, hh) = if ring.is_some() { tag_half(t.cat, &words(c, &walls).0, th) } else { (hw, hh) };
             [c[0] - hw - wing, c[1] - hh, c[0] + hw + wing, c[1] + hh]
         };
         let (head, at) = (tf(t.head), tf(t.anchor));
@@ -475,6 +475,18 @@ mod tests {
         }
         let (sh, ring) = empty(5.0, 5.0);
         assert!(in_room(&sh, &[], &ring, [2.5, 2.5], 2.5, &words).is_none());
+    }
+
+    #[test]
+    fn a_shallow_corridor_gets_its_tag_in_one_line() {
+        let t = room_tag();
+        let words = |c: [f64; 2], w: &[Seg]| tag_words(&t, "m2", ".", true, 2.5, c, w);
+        for (h, want) in [(9.0, 2), (5.0, 1)] {
+            let (sh, ring) = empty(49.0, h);
+            let (c, b) = in_room(&sh, &[], &ring, [24.5, h / 2.0], 2.5, &words).expect("a place");
+            assert!(b[1] > 0.0 && b[3] < h, "{h}: {b:?}");
+            assert_eq!(words(c, &sh.walls).0.len(), want, "{h}");
+        }
     }
 
     #[test]

@@ -126,7 +126,7 @@ impl Pts {
         let Some(x) = num(p) else {
             return false;
         };
-        match p.code - self.base {
+        match p.code.wrapping_sub(self.base) {
             0 => self.v.push([x, 0.0, 0.0]),
             10 => match self.v.last_mut() {
                 Some(q) => q[1] = x,
