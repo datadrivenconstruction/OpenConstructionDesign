@@ -402,7 +402,7 @@ fn build_agent(_local: bool, _sends_secret: bool) -> Result<ureq::Agent, Provide
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn build_agent(local: bool, sends_secret: bool) -> Result<ureq::Agent, ProviderError> {
+pub(crate) fn build_agent(local: bool, sends_secret: bool) -> Result<ureq::Agent, ProviderError> {
     let tls =
         native_tls::TlsConnector::new().map_err(|e| ProviderError::Network(format!("tls: {e}")))?;
     let builder = ureq::AgentBuilder::new()
