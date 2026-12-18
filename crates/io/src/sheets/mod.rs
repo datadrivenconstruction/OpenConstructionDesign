@@ -546,8 +546,12 @@ pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: boo
 
 /// Half width and half height of a tag's frame about its head, mm; a window frame reaches
 /// `0.6 * half height` further on each side.
-pub(super) fn tag_half(lines: &[String], th: f64) -> (f64, f64) {
+pub(super) fn tag_half(cat: TagCat, lines: &[String], th: f64) -> (f64, f64) {
     let tw = lines.iter().map(|l| text_w(l, th)).fold(0.0, f64::max);
+    if cat == TagCat::Room {
+        // no frame: the letters with their descenders
+        return (tw / 2.0 + th * 0.15, (lines.len() as f64 - 1.0) * th * 0.8 + th * 0.65);
+    }
     (tw / 2.0 + th * 0.45, lines.len() as f64 * th * 0.8 + th * 0.25)
 }
 
@@ -797,8 +801,9 @@ pub fn compose_stamped(
         let style = styles.get(k).and_then(|s| s.as_ref());
         let first = pen.out.len();
         let walls = declutter::cut_edges(&vp.view.prims, &tf);
-        // the background of a building drawing goes first, so the building covers it
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
+        let soft = declutter::seen_edges(&vp.view.prims, &quiet, &tf);
+        // the background of a building drawing goes first, so the building covers it
         let back = vp.view.prims.iter().filter(|p| quiet(p));
         for p in back.chain(vp.view.prims.iter().filter(|p| !quiet(p))) {
             let first_mark = pen.out.len();
@@ -859,7 +864,7 @@ pub fn compose_stamped(
                     if let (true, Some(f)) = (show, finish.as_deref().filter(|f| !f.is_empty())) {
                         lines.push(f);
                     }
-                    let tag = annot::room_tag(
+                    let mut tag = annot::room_tag(
                         tf(*pos),
                         &lines,
                         wt.tag,
@@ -871,6 +876,13 @@ pub fn compose_stamped(
                         r[2] - r[0] <= paper_mm(w, vp.scale) && r[3] - r[1] <= paper_mm(h, vp.scale)
                     });
                     if fits {
+                        if let Some((w, h)) = *cut {
+                            let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
+                            let d = declutter::shift_in(r, tf(*pos), room, &soft, &walls);
+                            for (q, _) in &mut tag.lines {
+                                *q = [q[0] + d[0], q[1] + d[1]];
+                            }
+                        }
                         pending.push(tag);
                     }
                 }
@@ -892,7 +904,7 @@ pub fn compose_stamped(
                     let th = wt.tag;
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
                     let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
-                    let (hw, hh) = tag_half(&lines, th);
+                    let (hw, hh) = tag_half(tag.cat, &lines, th);
                     let frame = match tag.cat {
                         TagCat::Window => {
                             let k = hh * 0.6;
@@ -923,6 +935,10 @@ pub fn compose_stamped(
                             at[1].clamp(c[1] - hh, c[1] + hh),
                         ];
                         pen.line(vec![from, at], false, wt.thin, TAGS);
+                        if tag.cat == TagCat::Room {
+                            // the dot says which room a tag standing in another one belongs to
+                            pen.fill(vec![arc_pts(at, th * 0.2, 0.0, 360.0)], 0, TAGS);
+                        }
                     }
                     let n = lines.len() as f64;
                     for (i, l) in lines.iter().enumerate() {

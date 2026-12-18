@@ -48,15 +48,15 @@ pub(super) fn cut_edges(prims: &[ViewPrim], tf: &dyn Fn((f64, f64)) -> [f64; 2])
 }
 
 /// The lines of `tag` as it reads with its head at `c`. A room tag that would lie on a wall first
-/// gives up its finish (the finishes schedule has it), then puts the name under the number; one
-/// that fits in no form keeps all its lines. Returns how far down that list it went as well.
+/// gives up its finish (the finishes schedule has it), then puts the name under the number, then
+/// all in one line; one that fits in no form keeps all its lines. Returns how far down that list it went as well.
 pub(super) fn tag_words(tag: &Tag, unit: &str, sep: &str, finish: bool, th: f64, c: [f64; 2], walls: &[Seg]) -> (Vec<String>, usize) {
     let full = tag_lines(tag, unit, sep, finish);
     if tag.cat != TagCat::Room {
         return (full, 0);
     }
     let on_wall = |l: &[String]| {
-        let (hw, hh) = tag_half(l, th);
+        let (hw, hh) = tag_half(tag.cat, l, th);
         let b = [c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh];
         walls.iter().any(|s| crosses(s, b))
     };
@@ -70,12 +70,55 @@ pub(super) fn tag_words(tag: &Tag, unit: &str, sep: &str, finish: bool, th: f64,
         narrow[0] = num;
         narrow.insert(1, name.to_string());
     }
-    for (k, l) in [short, narrow].into_iter().enumerate() {
+    let flat = vec![short.join(" ")];
+    for (k, l) in [short, narrow, flat].into_iter().enumerate() {
         if !on_wall(&l) {
             return (l, k + 1);
         }
     }
     (full, 0)
+}
+
+/// Body edges a view shows beyond its cut, on paper; a text stands beside them where it can.
+pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, tf: &dyn Fn((f64, f64)) -> [f64; 2]) -> Vec<Seg> {
+    prims
+        .iter()
+        .filter(|p| !quiet(p))
+        .filter_map(|p| match p {
+            ViewPrim::Edge { class: LineClass::Projection, a, b, .. } => Some((tf(*a), tf(*b))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
+/// stand off stairs and slabs the view cuts and beside the doors behind it.
+pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> [f64; 2] {
+    /// The prices of a cut line and of an edge under the name, in mm of moving; the search step.
+    const CUT_LINE: f64 = 100.0;
+    const EDGE: f64 = 6.0;
+    const STEP: f64 = 1.0;
+    let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
+    let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, all)).copied().collect() };
+    let (soft, cut) = (near(soft), near(cut));
+    let span = |lo: f64, hi: f64| (lo / STEP).ceil() as i64..=(hi / STEP).floor() as i64;
+    let mut best = (f64::INFINITY, [0.0, 0.0]);
+    for i in span(all[0] + 0.5 - r[0], all[2] - 0.5 - r[2]) {
+        for j in span(all[1] + 0.5 - r[1], all[3] - 0.5 - r[3]) {
+            let d = [i as f64 * STEP, j as f64 * STEP];
+            let way = d[0].hypot(d[1]);
+            if way >= best.0 {
+                continue;
+            }
+            let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
+            let n = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count() as f64;
+            let cost = way + CUT_LINE * n(&cut) + EDGE * n(&soft);
+            if cost < best.0 {
+                best = (cost, d);
+            }
+        }
+    }
+    best.1
 }
 
 /// Paper box a line keeps out of for the text of `m`; None for a text no line stops at (titles,
@@ -358,6 +401,19 @@ mod tests {
         let mut m = vec![line([0.0, 0.0], [40.0, 0.0], DIMS), text(10.0, 1.0, 0.0, "6000", DIMS), line([50.0, 0.0], [50.0, 40.0], DIMS), text(49.0, 10.0, 90.0, "6000", DIMS)];
         break_lines(&mut m, 0, 0);
         assert_eq!(lines(&m, DIMS).len(), 2);
+    }
+
+    #[test]
+    fn a_name_in_a_section_steps_off_the_stair_and_the_door() {
+        // a room 40 by 30 about the origin, the name 10 by 8 in its middle
+        let r = [-5.0, -4.0, 5.0, 4.0];
+        let stair = [([-20.0, -10.0], [0.0, 5.0])];
+        let door = [([-4.0, -15.0], [-4.0, 6.0]), ([4.0, -15.0], [4.0, 6.0])];
+        assert_eq!(shift_in(r, [0.0, 0.0], [40.0, 30.0], &[], &[]), [0.0, 0.0]);
+        let d = shift_in(r, [0.0, 0.0], [40.0, 30.0], &door, &stair);
+        let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
+        assert!(!stair.iter().chain(&door).any(|s| crosses(s, b)), "{d:?}");
+        assert!(b[0] >= -20.0 && b[2] <= 20.0 && b[1] >= -15.0 && b[3] <= 15.0, "{b:?}");
     }
 
     #[test]
