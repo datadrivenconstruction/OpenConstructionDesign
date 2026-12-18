@@ -189,6 +189,16 @@ impl Scope {
         })
     }
 
+    /// The set has architectural sheets, so sections and elevations have a place.
+    pub fn architecture(&self) -> bool {
+        self.architecture
+    }
+
+    /// The set has enlarged plans of the wet rooms.
+    pub fn enlarges(&self) -> bool {
+        self.architecture && self.plans && self.stage == Stage::Construction
+    }
+
     fn extended(&self) -> bool {
         self.stage != Stage::Basic
     }
@@ -462,12 +472,55 @@ struct Enlarge {
     scale: f64,
 }
 
+/// A wet room that gets an enlarged plan: its level, box and title part.
+struct Wet {
+    level: i64,
+    bb: [f64; 4],
+    what: String,
+}
+
+/// Wet rooms of `levels`, one of each kind and size.
+fn wet_rooms(m: &Model, levels: &[i64], text: &dyn Fn(&str) -> String) -> Result<Vec<Wet>, SheetError> {
+    let pack = crate::sheets::dset_area::project_pack(m, text)?;
+    let mut seen: BTreeSet<(String, i64, i64)> = BTreeSet::new();
+    let mut out = vec![];
+    for &level in levels {
+        for (room, name, number) in rooms_of(m, level)? {
+            let kind = pack.kind_of_name(&name).unwrap_or_default();
+            if !WET.contains(&kind) {
+                continue;
+            }
+            let Some(q) = m.room_quantities(room).map_err(me)? else {
+                continue;
+            };
+            let mut bb = NOWHERE;
+            q.rings.iter().flatten().for_each(|p| grow(&mut bb, [p.0, p.1]));
+            if !bb[0].is_finite() {
+                continue;
+            }
+            let (w, h) = (size_step(bb[2] - bb[0]), size_step(bb[3] - bb[1]));
+            if seen.insert((kind.to_string(), w.min(h), w.max(h))) {
+                out.push(Wet { level, bb, what: format!("{number} {name}") });
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Sizes to 5 cm: mirrored and turned copies of one bathroom are one drawing.
+fn size_step(v: f64) -> i64 {
+    (v * 20.0).round() as i64
+}
+
+/// Wet rooms of the model the enlarged plans draw, and how many more there are past the limit.
+pub fn not_enlarged(m: &Model, text: &dyn Fn(&str) -> String) -> Result<(usize, usize), SheetError> {
+    let levels: Vec<i64> = m.level_list().map_err(me)?.iter().map(|l| l.0).collect();
+    let n = wet_rooms(m, &levels, text)?.len();
+    Ok((n.min(ROOMS_MAX), n.saturating_sub(ROOMS_MAX)))
+}
+
 /// Wet rooms, one of each kind and size, then stairs, one of each size.
 fn enlarged_parts(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<Enlarge>, SheetError> {
-    let pack = crate::sheets::dset_area::project_pack(m, lay.ctx.text)?;
-    // sizes to 5 cm: mirrored and turned copies of one bathroom are one drawing
-    let step = |v: f64| (v * 20.0).round() as i64;
-    let mut seen: BTreeSet<(String, i64, i64)> = BTreeSet::new();
     let mut out = vec![];
     let around = |b: [f64; 4]| [b[0] - ROOM_EDGE, b[1] - ROOM_EDGE, b[2] + ROOM_EDGE, b[3] + ROOM_EDGE];
     let finest = |c: &[f64; 4], of: &[f64]| {
@@ -477,33 +530,13 @@ fn enlarged_parts(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<Enlar
     let title = |what: &str, level: &str| {
         lay.text("dset.title.enlarged").replace("{what}", what.trim()).replace("{level}", level)
     };
-    for (k, (lv, level, _, _)) in plans.iter().enumerate() {
-        for (room, name, number) in rooms_of(m, *lv)? {
-            let kind = pack.kind_of_name(&name).unwrap_or_default();
-            if !WET.contains(&kind) || out.len() >= ROOMS_MAX {
-                continue;
-            }
-            let Some(q) = m.room_quantities(room).map_err(me)? else {
-                continue;
-            };
-            let mut b = NOWHERE;
-            q.rings.iter().flatten().for_each(|p| grow(&mut b, [p.0, p.1]));
-            if !b[0].is_finite() {
-                continue;
-            }
-            let (w, h) = (step(b[2] - b[0]), step(b[3] - b[1]));
-            if !seen.insert((kind.to_string(), w.min(h), w.max(h))) {
-                continue;
-            }
-            let crop = around(b);
-            out.push(Enlarge {
-                plan: k,
-                crop,
-                title: title(&format!("{number} {name}"), level),
-                scale: finest(&crop, &ROOM_SCALES),
-            });
-        }
+    let levels: Vec<i64> = plans.iter().map(|p| p.0).collect();
+    for r in wet_rooms(m, &levels, lay.ctx.text)?.into_iter().take(ROOMS_MAX) {
+        let Some(k) = levels.iter().position(|l| *l == r.level) else { continue };
+        let crop = around(r.bb);
+        out.push(Enlarge { plan: k, crop, title: title(&r.what, &plans[k].1), scale: finest(&crop, &ROOM_SCALES) });
     }
+    let mut seen: BTreeSet<(i64, i64)> = BTreeSet::new();
     for (k, (_, level, _, d)) in plans.iter().enumerate() {
         let mut by: BTreeMap<i64, [f64; 4]> = BTreeMap::new();
         for p in &d.prims {
@@ -514,7 +547,7 @@ fn enlarged_parts(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<Enlar
             }
         }
         for b in by.into_values() {
-            if seen.insert((String::new(), step(b[2] - b[0]), step(b[3] - b[1]))) {
+            if seen.insert((size_step(b[2] - b[0]), size_step(b[3] - b[1]))) {
                 let crop = around(b);
                 out.push(Enlarge {
                     plan: k,

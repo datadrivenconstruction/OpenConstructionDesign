@@ -38,6 +38,7 @@
 //!   set-pdf FILE      every sheet of the project in one PDF
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
+//!   doc-demo [N]      both text documents on new sheets, the N-th of them open, and both as a PDF beside the script
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
@@ -102,6 +103,7 @@ const ACTIONS: &[&str] = &[
     "drawing-set",
     "set-pdf",
     "sample-demo",
+    "doc-demo",
     "office-demo",
     "onboard",
     "sheet-demo",
@@ -786,6 +788,15 @@ pub fn run(
                 let print = crate::sheet_view::Print::new(None);
                 let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
                 crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg)).map_err(|e| err(&e))?;
+            }
+            "doc-demo" => {
+                let n: usize = if s.arg.is_empty() { 1 } else { s.arg.parse().map_err(|_| err("doc-demo [N]"))? };
+                let ids = crate::doc_export::place_on_sheets(&mut app.ed).map_err(|e| err(&e))?;
+                let id = ids.get(n.max(1) - 1).ok_or_else(|| err("no such document sheet"))?;
+                let pdf = crate::doc_export::pdf(&app.ed, &ddc_io::sheets::DOCUMENTS).map_err(|e| err(&e))?;
+                let out = path(&format!("documents-{}.pdf", app.sh.cat.lang.code()));
+                std::fs::write(out, pdf).map_err(|e| err(&e.to_string()))?;
+                crate::sheet_view::open(*id);
             }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
             "library-demo" => crate::shell::panels::browser::library_demo(&s.arg).map_err(|e| err(&e))?,

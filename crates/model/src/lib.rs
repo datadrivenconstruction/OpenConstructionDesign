@@ -199,6 +199,7 @@ pub mod room_program;
 pub mod room_loads;
 mod saved_filters;
 mod schedule_defs;
+mod doc_texts;
 mod schema;
 mod sections;
 mod shafts;
@@ -554,6 +555,7 @@ pub use project_logo::{png_size, MAX_LOGO_BYTES};
 pub use purge::{PurgeItem, PURGE_TABLES};
 pub use saved_filters::{LEGACY_FILTER_MARK, SAVED_FILTERS_KEY};
 pub use schedule_defs::SCHEDULE_DEFS_KEY;
+pub use doc_texts::{DocTexts, Stated, DOC_TEXTS_KEY};
 pub use ramps::{put_ramp, RampSpec};
 pub use rebar::{
     default_covers as rebar_default_covers, layout_fits as rebar_layout_fits,

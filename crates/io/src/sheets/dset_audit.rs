@@ -216,6 +216,9 @@ fn default_sheets(m: &Model) -> Result<Vec<i64>, SheetError> {
 /// Checks sheets `ids` (empty: the drawing set, or every sheet) against the model. `progress`
 /// hears (done, total) before each sheet and stops the check by returning false.
 pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usize, usize) -> bool) -> Result<AuditReport, SheetError> {
+    let whole = ids.is_empty();
+    // a set of the structure or the services alone has no floor plans, sections or elevations
+    let floors = !whole || super::scope_of(m)?.is_none_or(|(_, of)| of.iter().any(|d| d == super::DISCIPLINES[0]));
     let ids = match ids.is_empty() {
         true => default_sheets(m)?,
         false => ids.to_vec(),
@@ -304,11 +307,14 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
     }
     // every plan against the rooms and openings of its level
     let mut marks_used = false;
-    for (lv, name, _) in &levels {
+    for (lv, name, _) in levels.iter().filter(|_| floors) {
+        if !progress(ids.len(), ids.len()) {
+            return Err(SheetError((ctx.text)("dset.audit.stopped")));
+        }
         let on = rooms(m, *lv)?;
         let ops = openings(m, *lv)?;
         let Some(sheet) = plans.get(lv) else {
-            if !on.is_empty() || !ops.is_empty() {
+            if whole && (!on.is_empty() || !ops.is_empty()) {
                 book.put("level_missing", "", name, vec![name.clone()]);
             }
             continue;
