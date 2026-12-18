@@ -411,6 +411,9 @@ pub struct CompScene {
     /// error against the full body in metres, finest first.
     pub lods: Vec<Vec<(Arc<Mesh>, Vec<String>, f64)>>,
     pub instances: Vec<CompInstance>,
+    /// Families drawn one level coarser than asked because they are over the triangle cap of
+    /// the level (only in the view's scene; exports get the level they ask for).
+    pub simplified: Vec<String>,
 }
 
 fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
@@ -1527,7 +1530,7 @@ impl Model {
 
     /// Scene: shared meshes (one per family and value set) and instance placements.
     pub fn component_scene(&self, lod: Lod, level: Option<i64>) -> Result<CompScene, Error> {
-        self.component_scene_plants(lod, lod, level)
+        self.scene_of(lod, lod, level, false)
     }
 
     /// Scene with plants asked at `plant_lod` (still coarsened in a crowd) and the rest at `lod`.
@@ -1538,6 +1541,12 @@ impl Model {
         plant_lod: Lod,
         level: Option<i64>,
     ) -> Result<CompScene, Error> {
+        self.scene_of(lod, plant_lod, level, true)
+    }
+
+    /// `view`: families over the triangle cap of their level are drawn coarser (and listed in
+    /// `simplified`); without it every family is built at the level asked.
+    fn scene_of(&self, lod: Lod, plant_lod: Lod, level: Option<i64>, view: bool) -> Result<CompScene, Error> {
         let mut cache = Cache::default();
         let mut by_vals: HashMap<(i64, String), Option<(usize, f64)>> = HashMap::new();
         let mut by_key: HashMap<(i64, String), usize> = HashMap::new();
@@ -1590,8 +1599,16 @@ impl Model {
                                 None => {
                                     let (f, _) = cache.ctype(&self.db, ctype)?;
                                     let lod = if is_plant(&f) { crowd } else { lod };
-                                    match f.build_lenient(&r, lod) {
-                                        Ok((b, _)) => {
+                                    let built = if view && !is_plant(&f) {
+                                        f.build_view(&r, lod)
+                                    } else {
+                                        f.build_lenient(&r, lod).map(|(b, _)| (b, false))
+                                    };
+                                    match built {
+                                        Ok((b, cut)) => {
+                                            if cut && !scene.simplified.contains(&f.name) {
+                                                scene.simplified.push(f.name.clone());
+                                            }
                                             scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
                                             scene.lods.push(coarser(&f, &r, lod, &b));
                                             scene.meshes.push(Arc::new(b.mesh));

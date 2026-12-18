@@ -85,7 +85,7 @@ pub fn role_material(part: &str) -> Option<&'static str> {
             &[
                 "bolt", "nut", "screw", "washer", "rivet", "stud", "pin", "shaft", "axle", "spindle", "stem", "flange",
                 "pipe", "tube", "rod", "bar", "bracket", "spring", "hinge", "blade", "fin", "impeller", "rebar",
-                "stirrup", "anchor", "stringer", "beam", "column", "duct", "casing", "wheel",
+                "stirrup", "anchor", "duct", "casing", "wheel",
             ],
         ),
     ];
@@ -99,6 +99,7 @@ pub fn role_material(part: &str) -> Option<&'static str> {
 }
 
 /// What the parts of a family of this category are made of when their names say nothing.
+/// Structural members and stairs stay unset: concrete, steel and timber are all common there.
 pub fn category_material(c: Category) -> Option<&'static str> {
     Some(match c {
         Category::Furniture | Category::Casework | Category::Door => "Timber",
@@ -107,9 +108,7 @@ pub fn category_material(c: Category) -> Option<&'static str> {
         Category::AirTerminal
         | Category::PipeFitting
         | Category::DuctFitting
-        | Category::Equipment
-        | Category::Structural
-        | Category::Stairs => "Steel",
+        | Category::Equipment => "Steel",
         _ => return None,
     })
 }
@@ -197,6 +196,8 @@ mod tests {
         }
         assert_eq!(role_material("Top"), None);
         assert_eq!(role_material(""), None);
+        assert_eq!(role_material("Column"), None, "a column may be concrete");
+        assert_eq!(default_material("Frame", Category::Structural), None);
         // a seal wins over the steel it is named after: the first role in the list
         assert_eq!(role_material("PipeSeal"), Some("Rubber"));
         assert_eq!(default_material("Top", Category::Furniture), Some("Timber"));
@@ -246,7 +247,7 @@ mod tests {
             let f = Family::parse(&text).unwrap();
             for k in 0..f.types.len() {
                 let r = f.resolve(&f.types[k].values, &[]).unwrap();
-                let n = |l| f.build(&r, l).unwrap().mesh.triangles.len();
+                let n = |l| f.build_view(&r, l).unwrap().0.mesh.triangles.len();
                 let (c, m, fi) = (n(Lod::Coarse), n(Lod::Medium), n(Lod::Fine));
                 for (lod, t) in [(Lod::Coarse, c), (Lod::Medium, m), (Lod::Fine, fi)] {
                     assert!(t <= tri_cap(lod), "{} {:?}: {t}", f.name, lod);
@@ -261,12 +262,20 @@ mod tests {
         let heavy = "family Heavy\nextrude P circle(0, 0, 0.3m) z(0, 1m) grid(30, 20, 1m, 1m)\n";
         let f = Family::parse(heavy).unwrap();
         let r = f.resolve(&[], &[]).unwrap();
-        let fine = f.build(&r, Lod::Fine).unwrap().mesh.triangles.len();
-        let medium = f.build(&r, Lod::Medium).unwrap().mesh.triangles.len();
-        assert!(fine <= tri_cap(Lod::Fine), "{fine}");
-        assert!(medium <= tri_cap(Lod::Medium), "{medium}");
+        let view = |l| {
+            let (b, cut) = f.build_view(&r, l).unwrap();
+            (b.mesh.triangles.len(), cut)
+        };
         let coarse = f.build(&r, Lod::Coarse).unwrap().mesh.triangles.len();
-        assert_eq!((fine, medium), (coarse, coarse), "both fall back to the coarse picture");
+        let (fine, medium) = (view(Lod::Fine), view(Lod::Medium));
+        assert!(fine.0 <= tri_cap(Lod::Fine) && medium.0 <= tri_cap(Lod::Medium), "{fine:?} {medium:?}");
+        assert_eq!((fine, medium), ((coarse, true), (coarse, true)), "the view falls back to the coarse picture");
+        assert!(!view(Lod::Coarse).1, "nothing is coarser than coarse");
+        // exports and schedules build the level they ask for
+        let (ef, em) = (f.build(&r, Lod::Fine).unwrap(), f.build(&r, Lod::Medium).unwrap());
+        assert!(ef.mesh.triangles.len() > tri_cap(Lod::Fine), "{}", ef.mesh.triangles.len());
+        assert!(em.mesh.triangles.len() > tri_cap(Lod::Medium), "{}", em.mesh.triangles.len());
+        assert!(ef.mesh.triangles.len() > em.mesh.triangles.len() && em.mesh.triangles.len() > coarse);
     }
 
     #[test]

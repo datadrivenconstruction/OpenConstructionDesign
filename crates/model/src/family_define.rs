@@ -576,4 +576,22 @@ mod tests {
         let r = m.define_family_json(&bad).unwrap().unwrap_err();
         assert_eq!(r.path, "/forms/2/chamfer");
     }
+
+    #[test]
+    fn a_family_over_the_triangle_cap_is_simplified_in_the_view_only() {
+        use ddc_geom::component::Lod;
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let heavy = "family Heavy\ncategory generic\nhost floor\nparam Size length type 1m\ntype \"Std\" Size=1m\nextrude P circle(0, 0, 0.3m) z(0, 1m) grid(30, 20, 1m, 1m)\n";
+        let fid = m.load_family(heavy).unwrap();
+        let t = m.comp_type_id(fid, "Std").unwrap().unwrap();
+        m.add_component(&crate::CompSpec::at(level, t, 0.0, 0.0)).unwrap();
+        let cap = ddc_geom::component::look::tri_cap(Lod::Fine);
+        let export = m.component_scene(Lod::Fine, None).unwrap();
+        assert!(export.simplified.is_empty());
+        assert!(export.meshes[0].triangles.len() > cap, "an export keeps the full level");
+        let view = m.component_scene_plants(Lod::Fine, Lod::Fine, None).unwrap();
+        assert_eq!(view.simplified, ["Heavy"], "the view says which family it simplified");
+        assert!(view.meshes[0].triangles.len() <= cap);
+    }
 }

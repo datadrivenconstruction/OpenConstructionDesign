@@ -950,26 +950,31 @@ fn bounds(m: &Mb) -> [V3; 2] {
 impl Family {
     /// Body from the resolved values (`resolve`) at level of detail `lod`.
     pub fn build(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
-        let b = self.build_in(r, lod, None)?;
-        Ok(self.within_budget(r, lod, b))
+        self.build_in(r, lod, None)
     }
 
-    /// A body over the triangle cap of its level is drawn at the next coarser level: details
-    /// that do not fit are left out whole, and one rich family never stalls a model. Free-form
-    /// meshes and plants are what they are and stay.
-    fn within_budget(&self, r: &Resolved, lod: Lod, b: Built) -> Built {
+    /// The picture for the 3D view: as `build_lenient`, but a body over the triangle cap of its
+    /// level is drawn at the next coarser level (the flag says it was). Exports and schedules
+    /// use `build`, which always gives the level asked for.
+    pub fn build_view(&self, r: &Resolved, lod: Lod) -> Result<(Built, bool), FamilyError> {
+        let (b, _) = self.build_lenient(r, lod)?;
+        Ok(self.within_budget(r, lod, b, false))
+    }
+
+    /// Free-form meshes and plants are what they are and stay.
+    fn within_budget(&self, r: &Resolved, lod: Lod, b: Built, cut: bool) -> (Built, bool) {
         let lower = match lod {
-            Lod::Coarse => return b,
+            Lod::Coarse => return (b, cut),
             Lod::Medium => Lod::Coarse,
             Lod::Fine => Lod::Medium,
         };
         let fixed = self.solids.iter().any(|s| matches!(s.shape, Shape::Mesh { .. } | Shape::Plant { .. }));
         if fixed || b.mesh.triangles.len() <= look::tri_cap(lod) {
-            return b;
+            return (b, cut);
         }
         match self.build_in(r, lower, None) {
-            Ok(c) => self.within_budget(r, lower, c),
-            Err(_) => b,
+            Ok(c) => self.within_budget(r, lower, c, true),
+            Err(_) => (b, cut),
         }
     }
 
