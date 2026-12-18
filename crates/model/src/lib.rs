@@ -282,6 +282,24 @@ pub fn temp_dir() -> std::path::PathBuf {
         std::env::temp_dir()
     }
 }
+
+/// `recv_timeout`; in the browser nothing else runs meanwhile and the std call panics, so only
+/// what is already there is taken.
+pub fn recv_timeout<T>(
+    rx: &std::sync::mpsc::Receiver<T>,
+    wait: std::time::Duration,
+) -> Result<T, std::sync::mpsc::RecvTimeoutError> {
+    use std::sync::mpsc::{RecvTimeoutError, TryRecvError};
+    if cfg!(target_arch = "wasm32") {
+        rx.try_recv().map_err(|e| match e {
+            TryRecvError::Empty => RecvTimeoutError::Timeout,
+            TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
+        })
+    } else {
+        rx.recv_timeout(wait)
+    }
+}
+
 /// Parametric feature timelines of masses (param1).
 pub mod feature_tl;
 /// Assembly joints between component instances (param1, schema 53).

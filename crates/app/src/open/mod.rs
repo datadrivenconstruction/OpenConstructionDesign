@@ -526,7 +526,7 @@ pub fn free_name(dir: &Path, stem: &str, taken: &dyn Fn(&Path) -> bool) -> PathB
 }
 
 fn writable_dir(dir: &Path) -> bool {
-    let probe = dir.join(format!(".ddc_write_probe_{}", std::process::id()));
+    let probe = dir.join(format!(".ddc_write_probe_{}", ddc_model::process_id()));
     match std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)

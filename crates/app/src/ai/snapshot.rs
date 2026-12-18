@@ -330,8 +330,7 @@ impl SnapshotSource for WindowSource<'_> {
                 "ask for an explicit pose, for example {compass:\"SE\"}, or open the editor window",
             )
         };
-        let image = rx
-            .recv_timeout(WINDOW_WAIT)
+        let image = ddc_model::recv_timeout(&rx, WINDOW_WAIT)
             .map_err(|_| silent())?
             .map_err(|e| unavailable(&e))?;
         WINDOW_SILENT.with(|s| s.set(false));
