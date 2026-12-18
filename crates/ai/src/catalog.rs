@@ -1999,7 +1999,7 @@ fn define_family() -> Schema {
         (
             "family",
             desc(
-                "{name, category, host, ifc, params:[{name, type, scope, unit, default|formula, min, max}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend, dir, z, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], types:[{name, values}], tests}",
+                "{name, category, host, ifc, unit, params:[{name, type, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], forms:[{name, extrude|revolve|sweep|blend, dir, z, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], sizes:{params, rows}, types, refs, constraints, tests}",
                 map(),
             ),
         ),
