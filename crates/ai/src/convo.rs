@@ -7,6 +7,7 @@
 use crate::catalog;
 use crate::family_quick::SideStep;
 use crate::registry::{self, CmdError, ErrorCode};
+use crate::self_check::{self, CheckView};
 use crate::toolset;
 use crate::journal::{StepRecord, TaskJournal};
 use crate::profile::{Profile, StepRole};
@@ -118,6 +119,9 @@ pub struct Limits {
     pub max_cost: Option<f64>,
     pub max_wall_s: u32,
     pub max_result_chars: usize,
+    /// Visual self-check rounds per turn. 0 here: a window session takes the person's setting
+    /// (`limits::SELF_CHECK_ROUNDS`), runs without a window stay as they are.
+    pub self_checks: u8,
 }
 
 impl Default for Limits {
@@ -138,6 +142,7 @@ impl Limits {
             max_cost: None,
             max_wall_s: u32_of(&l::WALL_S, u32::MAX / 2),
             max_result_chars: r.value(&l::RESULT_CHARS).min(usize::MAX as u64) as usize,
+            self_checks: 0,
         }
     }
 }
@@ -224,6 +229,11 @@ pub trait ToolHost {
     /// `undo_last`: queues taking back the assistant's own last applied change.
     fn undo_last(&mut self) -> ToolOutcome {
         ToolOutcome::error("undo is not available here")
+    }
+    /// Small views of what this turn changed (`changed`: the tools that succeeded, with their
+    /// arguments) for the visual self-check. Empty when there is nothing to show or no renderer.
+    fn self_check_views(&mut self, _changed: &[(String, J)], _cancel: &CancelToken) -> Vec<CheckView> {
+        Vec::new()
     }
 }
 
@@ -350,6 +360,12 @@ struct OpenTurn {
     repeats: std::collections::HashMap<String, (String, u32)>,
     /// calls answered "not run" because their tool is stopped
     stopped_calls: u32,
+    /// model changes that succeeded this turn, for the visual self-check
+    changed: Vec<(String, J)>,
+    /// self-check rounds run this turn
+    self_checks: u8,
+    /// the step in flight answers a self-check
+    checking: bool,
 }
 
 fn schemas_for(mode: Mode, images: bool, loaded: &std::collections::BTreeSet<String>) -> (Vec<ToolSchema>, u64) {
@@ -1109,6 +1125,9 @@ impl Conversation {
             cut_replies: 0,
             repeats: Default::default(),
             stopped_calls: 0,
+            changed: Vec::new(),
+            self_checks: 0,
+            checking: false,
         };
         self.drive(st, host, ev)
     }
@@ -1134,6 +1153,9 @@ impl Conversation {
             mut cut_replies,
             mut repeats,
             mut stopped_calls,
+            mut changed,
+            mut self_checks,
+            mut checking,
         } = st;
         let mut tokens_note = false;
         loop {
@@ -1195,8 +1217,16 @@ impl Conversation {
                         cut_replies,
                         repeats,
                         stopped_calls,
+                        changed,
+                        self_checks,
+                        checking,
                     });
                     return Err(e);
+                }
+                Err(_) if checking && self.messages.last().is_some_and(|m| m.role == Role::User) => {
+                    // a self-check looks back at an answer already given: its failure keeps that answer
+                    self.messages.pop();
+                    return Ok(TurnEnd::Answered);
                 }
                 Err(e) => {
                     // Nothing happened in this turn yet: leave no trace, so a retry
@@ -1207,6 +1237,7 @@ impl Conversation {
                     return Err(e);
                 }
             };
+            checking = false;
             if let Some(stop) = step.stop {
                 // The server has done this work, so it counts even though the step was cut.
                 if step.sent || step.any {
@@ -1262,6 +1293,23 @@ impl Conversation {
                     cut_replies += 1;
                     self.messages.push(Message::text(Role::User, CONTINUE_NUDGE));
                     continue;
+                }
+                let answered = !tokens_note && !matches!(finish, Some(FinishReason::Length | FinishReason::Filtered));
+                if answered && self.self_check_due(&changed, self_checks, steps, turn, deadline) {
+                    self_checks += 1;
+                    let name = self_check::TOOL.to_string();
+                    ev(ConvoEvent::ToolStart { name: name.clone() });
+                    let views = host.self_check_views(&changed, &self.cancel);
+                    ev(ConvoEvent::ToolEnd { name, is_error: false, detail: None });
+                    if self.cancel.is_cancelled() {
+                        return Ok(TurnEnd::Cancelled);
+                    }
+                    if !views.is_empty() {
+                        let msg = self_check::message(&request_text(), views, self_checks, self.limits.self_checks, &self.nonce);
+                        self.messages.push(msg);
+                        checking = true;
+                        continue;
+                    }
                 }
                 return Ok(match finish {
                     Some(FinishReason::Length) => TurnEnd::LimitHit("output"),
@@ -1323,6 +1371,7 @@ impl Conversation {
                 started = true;
                 tool_calls += 1;
                 let label = tool_label(&c.name);
+                let kept = args.as_ref().ok().filter(|_| self_check::changes_model(&c.name)).cloned();
                 ev(ConvoEvent::ToolStart {
                     name: label.to_string(),
                 });
@@ -1367,6 +1416,9 @@ impl Conversation {
                             .unwrap_or_else(|| outcome.text.chars().take(600).collect())
                     }),
                 });
+                if let Some(a) = kept.filter(|_| !outcome.is_error && changed.len() < self_check::KEPT) {
+                    changed.push((c.name.clone(), a));
+                }
                 let images = if self.profile.images {
                     outcome.images
                 } else {
@@ -1489,6 +1541,17 @@ impl Conversation {
                 settle_part(p);
             });
         }
+    }
+
+    /// A self-check round fits: images, a change, a round left and room for two more steps.
+    fn self_check_due(&self, changed: &[(String, J)], done: u8, steps: u32, turn: Usage, deadline: Instant) -> bool {
+        self.profile.images
+            && !changed.is_empty()
+            && done < self.limits.self_checks
+            && steps + 1 < self.limits.max_steps
+            && self.budget_end(steps, turn, deadline).is_none()
+            && !self.last_affordable_step(turn, steps)
+            && !self.last_tokens_step(turn)
     }
 
     fn budget_end(&self, steps: u32, turn: Usage, deadline: Instant) -> Option<TurnEnd> {
@@ -1904,6 +1967,9 @@ mod tests {
         images: Vec<ImageData>,
         cancel_on_call: Option<CancelToken>,
         raise_on_call: Option<(LiveLimits, Limits)>,
+        /// what the self-check shows, and the changes it was asked about, call by call
+        views: Vec<CheckView>,
+        checks: Vec<Vec<String>>,
     }
 
     impl ToolHost for Host {
@@ -1923,6 +1989,11 @@ mod tests {
                 is_error: false,
                 flagged: 0,
             }
+        }
+
+        fn self_check_views(&mut self, changed: &[(String, J)], _cancel: &CancelToken) -> Vec<CheckView> {
+            self.checks.push(changed.iter().map(|c| c.0.clone()).collect());
+            self.views.clone()
         }
     }
 
@@ -2323,6 +2394,129 @@ mod tests {
             .tools
             .iter()
             .any(|t| t.name == "delete_elements"));
+    }
+
+    fn check_view() -> CheckView {
+        CheckView {
+            caption: "3D overview".into(),
+            image: ImageData { mime: "image/png", bytes: Arc::new(vec![1, 2, 3]), width: 4, height: 2 },
+        }
+    }
+
+    fn delete(set: &str) -> Script {
+        tool("delete_elements", json!({ "title": "t", "target": { "set": set } }))
+    }
+
+    /// The self-check message of a request: its text and how many pictures it carries.
+    fn check_asked(r: &crate::fake::RecordedRequest) -> Option<(String, usize)> {
+        let m = r.messages.last().filter(|m| m.role == Role::User)?;
+        let Some(Part::Text(t)) = m.parts.first() else { return None };
+        let n = m.parts.iter().filter(|p| matches!(p, Part::Image(_))).count();
+        t.starts_with("[self-check").then(|| (t.clone(), n))
+    }
+
+    #[test]
+    fn a_turn_that_changed_the_model_looks_at_it_once_and_fixes_what_it_sees() {
+        let p = ScriptedProvider::new(vec![
+            vec![delete("s1")],
+            vec![text("Done.")],
+            // the scripted look at the pictures: one mismatch, fixed with a tool
+            vec![text("The view shows one wall too many; removing it."), delete("s2")],
+            vec![text("Fixed: removed the extra wall.")],
+        ]);
+        let mut c = conv(&p, Limits { self_checks: 1, ..Limits::default() });
+        let mut host = Host { views: vec![check_view()], ..Host::default() };
+        let (r, ev) = turn(&mut c, Mode::Propose, &mut host);
+        assert_eq!(r, Ok(TurnEnd::Answered));
+        assert_eq!(host.checks, vec![vec!["delete_elements".to_string()]], "asked once, about the change");
+        let asked = p.requests();
+        assert_eq!(asked.len(), 4, "no second round after the fix");
+        let (t, images) = check_asked(&asked[2]).expect("the third request is the self-check");
+        assert_eq!(images, 1);
+        assert!(t.starts_with("[self-check 1/1]") && t.contains("1. 3D overview") && t.contains("\ngo\n"), "{t}");
+        assert!(check_asked(&asked[3]).is_none() && check_asked(&asked[1]).is_none());
+        let sets: Vec<&J> = host.calls.iter().map(|c| &c.1["target"]["set"]).collect();
+        assert_eq!(sets, [&json!("s1"), &json!("s2")], "the fix ran");
+        let shown = |e: &&ConvoEvent| matches!(e, ConvoEvent::ToolStart { name } if name == "self_check");
+        assert_eq!(ev.iter().filter(shown).count(), 1, "the round is shown as a step");
+        assert_every_call_answered(c.messages());
+    }
+
+    #[test]
+    fn the_rounds_setting_bounds_the_self_check() {
+        // two rounds allowed: each change-and-answer is looked at, then the loop stops
+        let p = ScriptedProvider::new(vec![
+            vec![delete("s1")],
+            vec![text("Done.")],
+            vec![delete("s2")],
+            vec![text("Fixed.")],
+            vec![text("Matches.")],
+        ]);
+        let mut c = conv(&p, Limits { self_checks: 2, ..Limits::default() });
+        let mut host = Host { views: vec![check_view()], ..Host::default() };
+        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        assert_eq!(host.checks.len(), 2);
+        let rounds: Vec<String> = p.requests().iter().filter_map(check_asked).map(|c| c.0[..17].to_string()).collect();
+        assert_eq!(rounds, ["[self-check 1/2] ", "[self-check 2/2] "]);
+        assert_eq!(p.remaining(), 0);
+        // the default of a run without a window is no round at all
+        let p = ScriptedProvider::new(vec![vec![delete("s1")], vec![text("Done.")]]);
+        let mut c = conv(&p, Limits::default());
+        let mut host = Host { views: vec![check_view()], ..Host::default() };
+        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        assert!(host.checks.is_empty() && p.requests().len() == 2);
+    }
+
+    #[test]
+    fn no_self_check_without_vision_a_change_or_a_picture() {
+        let one = |images: bool, script: Vec<Vec<Script>>, views: Vec<CheckView>| {
+            let p = ScriptedProvider::new(script);
+            let mut pf = profile();
+            pf.images = images;
+            let mut c = Conversation::new(p.clone(), pf, Limits { self_checks: 1, ..Limits::default() }, CancelToken::new());
+            let mut host = Host { views, ..Host::default() };
+            assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+            (host.checks.len(), p.requests().len())
+        };
+        let changed = || vec![vec![delete("s1")], vec![text("Done.")]];
+        assert_eq!(one(false, changed(), vec![check_view()]), (0, 2), "a model without vision is not asked");
+        assert_eq!(one(true, vec![vec![text("Hello.")]], vec![check_view()]), (0, 1), "nothing changed");
+        assert_eq!(one(true, changed(), vec![]), (1, 2), "nothing to show: the answer stands");
+        // a refused change is no change
+        let p = ScriptedProvider::new(changed());
+        let mut c = conv(&p, Limits { self_checks: 1, ..Limits::default() });
+        let mut host = Host { views: vec![check_view()], ..Host::default() };
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::Answered));
+        assert!(host.checks.is_empty());
+    }
+
+    #[test]
+    fn a_failed_self_check_keeps_the_answer() {
+        // the script ends after the answer: the look at the pictures fails, the turn stays answered
+        let p = ScriptedProvider::new(vec![vec![delete("s1")], vec![text("Done.")]]);
+        let mut c = conv(&p, Limits { self_checks: 1, ..Limits::default() });
+        let mut host = Host { views: vec![check_view()], ..Host::default() };
+        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        assert_eq!(host.checks.len(), 1);
+        let last = c.messages().last().unwrap();
+        assert_eq!((last.role, last.parts.clone()), (Role::Assistant, vec![Part::Text("Done.".into())]));
+        // a stop while the views are made ends the turn as cancelled
+        let p = ScriptedProvider::new(vec![vec![delete("s1")], vec![text("Done.")]]);
+        let cancel = CancelToken::new();
+        let mut c = Conversation::new(p.clone(), profile(), Limits { self_checks: 1, ..Limits::default() }, cancel.clone());
+        struct Stops(CancelToken);
+        impl ToolHost for Stops {
+            fn call(&mut self, _: &str, _: &J, _: &CallCx<'_>) -> ToolOutcome {
+                ToolOutcome::ok("{}")
+            }
+            fn self_check_views(&mut self, _: &[(String, J)], _: &CancelToken) -> Vec<CheckView> {
+                self.0.cancel();
+                vec![check_view()]
+            }
+        }
+        let r = c.run_turn("go".into(), String::new(), Mode::Propose, &mut Stops(cancel), &mut |_| {});
+        assert_eq!(r, Ok(TurnEnd::Cancelled));
+        assert_eq!(p.requests().len(), 2);
     }
 
     fn sent(r: &crate::fake::RecordedRequest, name: &str) -> bool {

@@ -180,6 +180,8 @@ limits! {
         tools: [], doc: "", src: [];
     CRITIC_CYCLES = "critic_cycles", 3, Count, set(0, 10), "each review cycle costs a model step",
         tools: [], doc: "", src: [];
+    SELF_CHECK_ROUNDS = "self_check_rounds", 1, Count, set(0, 3), "each round sends pictures of the model and costs a model step",
+        tools: [], doc: "", src: [];
     VARIANTS = "variants", 4, Count, set(1, 12), "each variant is a full generator run",
         tools: ["compare_variants"], doc: "at most {n} variants per call", src: [];
     HTTP_READ_TIMEOUT = "http_read_timeout", 120, Seconds, set(10, 1800), "a stalled cloud model frees the chat",

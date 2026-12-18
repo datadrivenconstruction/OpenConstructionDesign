@@ -14,6 +14,8 @@
  "ai_limits.preview_elements_desc": "Raise it to see more of the plan in the preview. The preview is redrawn every frame, so a large number can slow the editor; the rest stays listed on the card.",
  "ai_limits.critic_cycles": "Review cycles per answer",
  "ai_limits.critic_cycles_desc": "Raise it to let the AI review and fix its answer more times. Each cycle is one more model step, so it costs more and takes longer.",
+ "ai_limits.self_check_rounds": "Visual self-check rounds per answer",
+ "ai_limits.self_check_rounds_desc": "Raise it to let the AI look at pictures of what it built and fix mismatches more times. Each round sends pictures and is one more model step, so it costs more and takes longer. 0 turns the check off.",
  "ai_limits.variants": "Variants per request",
  "ai_limits.variants_desc": "Raise it to get more alternatives to compare. Each variant is a full generator run, so cost and time grow with it.",
  "ai_limits.http_read_timeout": "Cloud model wait",
