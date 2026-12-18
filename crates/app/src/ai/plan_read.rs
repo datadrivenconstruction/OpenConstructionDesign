@@ -124,23 +124,37 @@ pub fn scan_picture(bytes: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-fn read_pdf(bytes: &[u8], a: &J, sheet_ratio: Option<f64>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
+/// Where the sheet scale came from, in words for the receipt.
+fn scale_source(s: &ddc_io::attach::SheetScale) -> String {
+    match &s.src {
+        ddc_io::attach::ScaleSrc::Text(said) => format!("sheet text {said}"),
+        ddc_io::attach::ScaleSrc::Dimensions(n) => format!("dimensions: {n} numbers agree"),
+    }
+}
+
+fn read_pdf(bytes: &[u8], a: &J, sheet: Option<&ddc_io::attach::SheetScale>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
     use ddc_io::drawing_model::Underlay;
     use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
     let page = a["page"].as_u64().unwrap_or(1).max(1) as usize - 1;
-    let ratio = num(a, "scale")?.or(sheet_ratio);
+    let ratio = num(a, "scale")?.or(sheet.map(|s| s.ratio));
     let doc = PdfFile::parse(bytes).map_err(|e| format!("{e:?}"))?;
     let scan = scan_of(&doc, page)?;
     let Some(scan) = scan else {
-        let ratio = ratio.ok_or("the sheet scale is unknown: pass scale as N of 1:N")?;
         let pg = doc.page(page).map_err(|e| format!("{e:?}"))?;
+        // the scale given, else the one the file shows: its scale text or its dimension numbers
+        let sheet = sheet.cloned().or_else(|| ddc_io::attach::scale_of(&pg, &ddc_io::attach::page_segments(&pg), page));
+        let (ratio, from) = match (num(a, "scale")?, sheet) {
+            (Some(r), _) => (r, "given".to_string()),
+            (None, Some(s)) => (s.ratio, scale_source(&s)),
+            (None, None) => return Err("the sheet scale is unknown: no scale text and no two dimension numbers agree; pass scale as N of 1:N".into()),
+        };
         let opt = ImportOptions { scale: Scale::Ratio(ratio), ..Default::default() };
         let u = Underlay::from_pdf(&pg, &opt).map_err(|e| format!("{e:?}"))?;
         if u.lines.is_empty() {
             return Err("this PDF page has no vector lines and no scanned picture to read: attach the page as a PNG or JPEG picture".into());
         }
         let proposals = propose(&u, types, &vector_options(), &Memory::default());
-        let info = json!({"source": "pdf", "page": page + 1, "scale": ratio, "lines": u.lines.len(), "swings": u.arcs.len()});
+        let info = json!({"source": "pdf", "page": page + 1, "scale": ratio, "scale_from": from, "lines": u.lines.len(), "swings": u.arcs.len()});
         let k = ratio / 1000.0;
         return Ok(Read { proposals, at: Box::new(move |p| (p.0 * k, p.1 * k)), info });
     };
@@ -212,7 +226,7 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     let types = wall_types(&c.ed.model).map_err(|e| e.to_string())?;
     let read = match f.kind {
         Kind::Image => read_picture(&bytes, a, &types)?,
-        Kind::Pdf => read_pdf(&bytes, a, f.ex.scale.as_ref().map(|s| s.ratio), &types)?,
+        Kind::Pdf => read_pdf(&bytes, a, f.ex.scale.as_ref(), &types)?,
         Kind::Dxf | Kind::Dwg => read_cad(f.kind, &bytes, &types)?,
         _ => return Err("only a picture (png, jpg), a dxf, a dwg or a PDF page can be read as a plan".into()),
     };
@@ -296,6 +310,27 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         }
         rooms.push(o);
     }
+    // closed spaces no label names are rooms all the same, when the person asked for the read
+    let drafted: Vec<plan_fix::Wall> = p
+        .walls
+        .iter()
+        .filter(|w| wall_slot.contains_key(&w.id))
+        .map(|w| plan_fix::Wall { a: w.a, b: w.b, t: w.thickness.max(0.05) })
+        .collect();
+    let off_xy = |q: &J| (q[0].as_f64().unwrap_or(0.0) - off[0], q[1].as_f64().unwrap_or(0.0) - off[1]);
+    let labels: Vec<(f64, f64)> = rooms.iter().map(|r| off_xy(&r["point"])).collect();
+    let open = if c.plan_spaces { plan_fix::open_spaces(&drafted, &labels) } else { vec![] };
+    for q in &open {
+        let mut o = json!({"name": "Room", "number": "", "point": mv(*q)});
+        if let Some(l) = level {
+            o["level"] = json!(l);
+        }
+        rooms.push(o);
+    }
+    if !open.is_empty() {
+        check.push(json!({"what": "room", "count": open.len(), "reason": "closed spaces without a label, drafted as Room: name them"}));
+    }
+    let n_rooms = rooms.len();
     if !rooms.is_empty() {
         create_all(c, cx, &format!("{title}: rooms"), &why, "room", rooms, &mut done)?;
     }
@@ -306,7 +341,10 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     o.put("changes", &json!({"created": done.counts.0, "changed": done.counts.1, "deleted": done.counts.2}));
     o.put("created", &J::from(abbreviate_refs(&done.created)));
     o.put("read", &read.info);
-    o.put("found", &json!({"walls": p.walls.len(), "doors": p.report.doors, "windows": p.report.windows, "rooms": p.rooms.len()}));
+    o.put("found", &json!({"walls": p.walls.len(), "doors": p.report.doors, "windows": p.report.windows, "rooms": n_rooms}));
+    if let Some(from) = read.info["scale_from"].as_str().filter(|f| f.starts_with("dimensions")) {
+        o.put("fixed", &json!([format!("sheet scale 1:{:.0} read from the {from}", read.info["scale"].as_f64().unwrap_or(0.0))]));
+    }
     if !check.is_empty() {
         o.list("check", &check);
     }
@@ -388,13 +426,21 @@ fn from_reading(c: &mut Core, a: &J, cx: &CallCx<'_>, file: &str) -> Result<Done
             create_all(c, cx, &format!("{title}: {word}"), &why, cat, items, &mut done)?;
         }
     }
+    let spaces: &[(f64, f64)] = if c.plan_spaces { &p.spaces } else { &[] };
     let rooms: Vec<J> = p
         .rooms
         .iter()
+        .map(|r| (r.name.as_str(), r.at))
+        .chain(spaces.iter().map(|q| ("Room", *q)))
         .enumerate()
-        .map(|(i, r)| json!({"name": r.name, "number": (i + 1).to_string(), "point": mv(r.at), "height": height, "level": level}))
+        .map(|(i, (name, at))| json!({"name": name, "number": (i + 1).to_string(), "point": mv(at), "height": height, "level": level}))
         .collect();
     let n_rooms = rooms.len();
+    let mut check = p.check.clone();
+    if !p.spaces.is_empty() {
+        let reason = if c.plan_spaces { "closed spaces without a label, drafted as Room: name them" } else { "closed spaces without a label" };
+        check.push(json!({"what": "room", "count": p.spaces.len(), "reason": reason}));
+    }
     if n_rooms > 0 {
         create_all(c, cx, &format!("{title}: rooms"), &why, "room", rooms, &mut done)?;
     }
@@ -410,8 +456,8 @@ fn from_reading(c: &mut Core, a: &J, cx: &CallCx<'_>, file: &str) -> Result<Done
     if !p.fixed.is_empty() {
         o.put("fixed", &json!(p.fixed));
     }
-    if !p.check.is_empty() {
-        o.list("check", &p.check);
+    if !check.is_empty() {
+        o.list("check", &check);
     }
     o.put("note", &json!("Draft only: read by a model and repaired locally; show `check` to the person. Nothing reaches the model before Apply."));
     Ok(o.finish().into())
@@ -488,7 +534,9 @@ fn read_turn(
     }
     let cancel = conv.cancel_token();
     let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor: ACTOR_CHAT, lang: c.lang };
+    c.plan_spaces = true;
     let out = ToolHost::call(c, ddc_ai::catalog::PLAN_FROM_IMAGE, &args, &cx);
+    c.plan_spaces = false;
     if out.is_error {
         return Err((!cancel.is_cancelled()).then(|| super::fmt::clip(&out.text, 400)));
     }
@@ -499,9 +547,15 @@ fn read_turn(
         &[("walls", &n("walls")), ("doors", &n("doors")), ("windows", &n("windows")), ("rooms", &n("rooms"))],
     );
     let check = r["check"].as_array().cloned().unwrap_or_default();
-    if !check.is_empty() {
+    let fixed: Vec<&str> = r["fixed"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
+    if !check.is_empty() || !fixed.is_empty() {
         reply.push_str("\n\n");
         reply.push_str(&cat.t("ai.att.plan_check"));
+        // what was corrected on this computer is said too: the person sees every change made
+        for f in fixed.iter().take(10) {
+            reply.push_str("\n- fixed: ");
+            reply.push_str(&super::fmt::clip(f, 200));
+        }
         for v in check.iter().take(20) {
             reply.push_str("\n- ");
             reply.push_str(&super::fmt::clip(&check_line(v), 200));
