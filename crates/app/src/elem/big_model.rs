@@ -243,8 +243,19 @@ fn big_model_actions() {
         a.ed.reload().unwrap();
     });
     let all = ws.clone();
-    b.step("3D: edit a storey of walls", |a| a.ed.run_op(set_heights(all, 3.1)).unwrap());
+    // the properties panel's own paths: walls go as one batch, columns element by element
+    b.step("3D: edit a storey of walls", |a| assert!(crate::shell::panels::edit_walls(&mut a.ed, &all, None, Some(3.1))));
     b.step("3D: undo a storey of walls", |a| a.ed.undo());
+    let cols: Vec<i64> = {
+        let mut st = b.a.ed.model.sql().prepare("SELECT id FROM col WHERE level=?1 ORDER BY id").unwrap();
+        let ids = st.query_map([lv], |r| r.get(0)).unwrap();
+        ids.map(Result::unwrap).collect()
+    };
+    let top = crate::geom_props::rows().into_iter().find(|r| r.kind == "col" && r.key == "geom.top_offset").expect("column top row");
+    // the first hundred: without one shared recompute a whole storey takes many minutes
+    let some = cols[..100].to_vec();
+    b.step("3D: edit 100 columns", |a| assert_eq!(crate::geom_props::commit_many(&mut a.ed, &top, &some, 3.0), 100));
+    b.step("3D: undo 100 columns", |a| a.ed.undo());
     b.step("section: open", |a| a.open_view(sec));
     b.step("section: edit one wall", |a| a.ed.run_op(set_heights(vec![w1], 2.8)).unwrap());
     b.step("section: edit one wall again", |a| a.ed.run_op(set_heights(vec![w2], 2.8)).unwrap());

@@ -2059,12 +2059,8 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
     let (set, kind) = (r.set, format!("{}_geom_multi", r.kind));
     // one journal record, so one undo restores every element; an error rolls all of it back
     let op = OpFn(Arc::new(move |m: &mut Model| {
-        m.atomic(&kind, |m| {
-            for &id in &todo {
-                set(m, id, v)?;
-            }
-            Ok(())
-        })
+        // the derived tables are recomputed once, not once per element
+        m.atomic(&kind, |m| m.with_derived_held(|m| todo.iter().try_for_each(|&id| set(m, id, v))))
     }));
     let top = ed.model.op_top().ok();
     let ns = n.to_string();
