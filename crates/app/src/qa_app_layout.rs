@@ -796,3 +796,29 @@ fn keys_typed_in_a_window_do_not_edit_the_model_behind_it() {
         }
     });
 }
+
+/// The description on the Arabic start card is broken into lines before it is ordered for the
+/// screen: its first words stand in the first line.
+#[test]
+fn the_arabic_start_card_reads_from_its_first_line() {
+    on_big_stack(|| {
+        isolate();
+        for screen in SEEN_ON {
+            let mut a: EditorApp = app_in(Lang::Ar);
+            let (ctx, mut th) = driven_ctx();
+            let mut p = Probe::default();
+            for _ in 0..4 {
+                p = step(&mut a, &ctx, &mut th, screen, vec![]);
+            }
+            let text = a.sh.cat.t("start.ai.sub");
+            let mut words = text.split(' ').map(|w| ddc_ui::rtl::display_for(w, true).into_owned());
+            let first = words.next().unwrap();
+            let last = words.last().unwrap();
+            let l = p.lines.iter().find(|l| l.text.contains(&first) && l.text.contains(&last));
+            let l = l.unwrap_or_else(|| panic!("{screen:?}: {text:?} is not drawn: {:?}", p.text));
+            let rows: Vec<&str> = l.text.split('\n').collect();
+            assert_eq!(rows.len(), l.rows, "{screen:?}: lines broken after the text was ordered: {rows:?}");
+            assert!(rows[0].contains(&first) && rows[rows.len() - 1].contains(&last), "{screen:?}: {rows:?}");
+        }
+    });
+}

@@ -643,7 +643,7 @@ impl EditorApp {
             match sched_act {
                 Some(BrowserAct::Open(k)) => self.open_schedule_view(&k),
                 Some(BrowserAct::Delete(k)) => self.delete_schedule_view(&k),
-                Some(BrowserAct::New) => self.save_table_view(),
+                Some(BrowserAct::New(c)) => self.new_schedule(c),
                 None => {}
             }
         }
