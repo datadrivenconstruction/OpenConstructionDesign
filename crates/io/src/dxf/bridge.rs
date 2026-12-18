@@ -78,13 +78,21 @@ struct Ctx<'a> {
     images: HashMap<String, String>,
     /// Max chord sag for lowered curves, drawing units (infinite when the unit is unknown).
     sag: f64,
+    /// [`MAX_ABS_M`] in drawing units.
+    lim: f64,
 }
 
 type P3 = [f64; 3];
 
-/// NaN/inf would bind NULL into NOT NULL columns and abort the whole import.
-fn all_finite(v: &[f64]) -> bool {
-    v.iter().all(|x| x.is_finite())
+/// Largest coordinate or length, in metres: beyond it the file is corrupt, and sums or
+/// products of such values overflow to inf in later geometry.
+const MAX_ABS_M: f64 = 1e9;
+
+/// NaN/inf would bind NULL into NOT NULL columns and abort the whole import; `lim` is
+/// [`MAX_ABS_M`] in drawing units (checked after unit scaling, so a millimetre file may reach
+/// 1e12).
+fn fit(lim: f64, v: &[f64]) -> bool {
+    v.iter().all(|x| x.is_finite() && x.abs() <= lim)
 }
 
 impl Ctx<'_> {
@@ -126,9 +134,10 @@ impl Ctx<'_> {
     /// An entity in model space (`block` = None) or in a block definition.
     fn entity(&mut self, e: &Entity, block: Option<i64>) -> Result<(), Error> {
         let db = self.db;
+        let lim = self.lim;
         match e {
             Entity::Line(l) => {
-                if !all_finite(&[l.start[0], l.start[1], l.end[0], l.end[1]]) {
+                if !fit(lim, &[l.start[0], l.start[1], l.end[0], l.end[1]]) {
                     self.drop_kind("LINE");
                     return Ok(());
                 }
@@ -143,7 +152,7 @@ impl Ctx<'_> {
                 self.rep.lines += 1;
             }
             Entity::LwPolyline(p) => {
-                if !p.vertices.iter().all(|v| all_finite(&[v.x, v.y, v.bulge])) {
+                if !p.vertices.iter().all(|v| fit(lim, &[v.x, v.y, v.bulge])) {
                     self.drop_kind("LWPOLYLINE");
                     return Ok(());
                 }
@@ -159,8 +168,8 @@ impl Ctx<'_> {
                 self.rep.polylines += 1;
             }
             Entity::Arc(a) => {
-                if !(a.radius.is_finite() && a.radius > 0.0)
-                    || !all_finite(&[a.center[0], a.center[1], a.start_angle, a.end_angle])
+                if !(fit(lim, &[a.radius]) && a.radius > 0.0)
+                    || !fit(lim, &[a.center[0], a.center[1], a.start_angle, a.end_angle])
                 {
                     self.drop_kind("ARC");
                     return Ok(());
@@ -172,7 +181,7 @@ impl Ctx<'_> {
                 self.rep.arcs += 1;
             }
             Entity::Circle(c) => {
-                if !(c.radius.is_finite() && c.radius > 0.0) || !all_finite(&[c.center[0], c.center[1]])
+                if !(fit(lim, &[c.radius]) && c.radius > 0.0) || !fit(lim, &[c.center[0], c.center[1]])
                 {
                     self.drop_kind("CIRCLE");
                     return Ok(());
@@ -183,14 +192,14 @@ impl Ctx<'_> {
                 self.rep.circles += 1;
             }
             Entity::Text(t) => {
-                if !all_finite(&[t.pos[0], t.pos[1], t.height, t.rotation]) {
+                if !fit(lim, &[t.pos[0], t.pos[1], t.height, t.rotation]) {
                     self.drop_kind("TEXT");
                     return Ok(());
                 }
                 self.text(&t.common, block, t.pos, t.height, t.rotation, &t.text)?
             }
             Entity::MText(t) => {
-                if !all_finite(&[t.pos[0], t.pos[1], t.height, t.rotation]) {
+                if !fit(lim, &[t.pos[0], t.pos[1], t.height, t.rotation]) {
                     self.drop_kind("MTEXT");
                     return Ok(());
                 }
@@ -209,7 +218,7 @@ impl Ctx<'_> {
                     self.drop_kind("HATCH");
                     return Ok(());
                 };
-                if !f.loops.iter().all(|l| l.iter().all(|v| all_finite(&[v.0, v.1]))) {
+                if !f.loops.iter().all(|l| l.iter().all(|v| fit(lim, &[v.0, v.1]))) {
                     self.drop_kind("HATCH");
                     return Ok(());
                 }
@@ -341,6 +350,13 @@ impl Ctx<'_> {
             self.rep.skipped_inserts += 1;
             return Ok(());
         };
+        if !fit(self.lim, &[i.pos[0], i.pos[1]])
+            || !fit(MAX_ABS_M, &i.scale)
+            || !i.rotation.is_finite()
+        {
+            self.drop_kind("INSERT");
+            return Ok(());
+        }
         let ly = self.layer(&i.common.layer)?;
         let db = self.db;
         db.prepare_cached(
@@ -433,6 +449,7 @@ pub fn import_into(model: &mut Model, doc: &DxfDocument) -> Result<ImportReport,
             rep: ImportReport::default(),
             images: super::annot::image_paths(doc),
             sag: doc.unit_meters().map_or(f64::INFINITY, |u| 2e-4 / u),
+            lim: doc.unit_meters().map_or(MAX_ABS_M, |u| MAX_ABS_M / u),
         };
         for (table, map) in [("d_layer", &mut cx.layers), ("d_block", &mut cx.blocks)] {
             let mut st = db.prepare(&format!("SELECT name, id FROM {table}"))?;
@@ -1579,6 +1596,61 @@ mod tests {
         let rep = import_into(&mut m, &d).unwrap();
         assert_eq!(count(&m, "d_text"), 1);
         assert_eq!(rep.dropped.values().sum::<usize>(), 2);
+    }
+
+    fn mm_doc(ents: Vec<Entity>) -> DxfDocument {
+        let mut d = DxfDocument::default();
+        d.header.push(crate::dxf::HeaderVar {
+            name: "$INSUNITS".into(),
+            values: vec![Pair::new(70, "4")],
+        });
+        d.entities = ents;
+        d
+    }
+
+    fn line_at(x: f64) -> Entity {
+        Entity::Line(Line {
+            common: Common::on_layer("0"),
+            start: [x, 0.0, 0.0],
+            end: [x + 1.0, 0.0, 0.0],
+        })
+    }
+
+    #[test]
+    fn import_limit_is_in_metres_after_unit_scaling() {
+        // 5e11 mm = 5e8 m: kept; 5e13 mm = 5e10 m and 1e300: skipped, the rest imports.
+        let d = mm_doc(vec![line_at(5e11), line_at(5e13), line_at(1e300), line_at(0.0)]);
+        let mut m = Model::open(":memory:").unwrap();
+        let rep = import_into(&mut m, &d).unwrap();
+        assert_eq!(count(&m, "d_line"), 2);
+        assert_eq!(rep.dropped.values().sum::<usize>(), 2);
+        // unitless: the same value is read as metres
+        let mut u = mm_doc(vec![line_at(5e11), line_at(0.0)]);
+        u.header.clear();
+        let mut m = Model::open(":memory:").unwrap();
+        import_into(&mut m, &u).unwrap();
+        assert_eq!(count(&m, "d_line"), 1);
+    }
+
+    #[test]
+    fn import_skips_far_circle_text_and_insert_keeps_rest() {
+        let mut c = circle(1.0);
+        if let Entity::Circle(x) = &mut c {
+            x.radius = 1e300;
+        }
+        let far_insert = ins("B", 1e15);
+        let mut huge_scale = ins("B", 0.0);
+        if let Entity::Insert(i) = &mut huge_scale {
+            i.scale = [1e300, 1.0, 1.0];
+        }
+        let mut d = mm_doc(vec![c, nan_text(1e18, 1.0), nan_text(0.0, 1e18), far_insert, huge_scale, ins("B", 1.0)]);
+        d.blocks = vec![line_block("B", 1.0)];
+        let mut m = Model::open(":memory:").unwrap();
+        let rep = import_into(&mut m, &d).unwrap();
+        assert_eq!(rep.inserts, 1);
+        assert_eq!(rep.circles, 0);
+        assert_eq!(rep.texts, 0);
+        assert_eq!(rep.dropped.values().sum::<usize>(), 5);
     }
 
     #[test]

@@ -130,7 +130,9 @@ fn fuzz_ifc_import() {
 #[ignore]
 fn fuzz_dxf() {
     let seed = dxf::write_string(&sheet().to_dxf()).into_bytes();
-    run_target("dxf", &[seed], plain, |b| {
+    // millimetre file with far and absurd coordinates: the unit-scaled limit paths
+    let mm = b"0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n4e11\n20\n0\n11\n1e300\n21\n1e13\n0\nENDSEC\n0\nEOF\n".to_vec();
+    run_target("dxf", &[seed, mm], plain, |b| {
         if let Ok(doc) = dxf::read_bytes(b) {
             let mut m = Model::open(":memory:").unwrap();
             let _ = dxf::import_into(&mut m, &doc);
