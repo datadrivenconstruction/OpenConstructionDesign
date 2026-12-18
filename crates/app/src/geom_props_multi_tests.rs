@@ -188,7 +188,7 @@ fn the_post_of_several_spiral_stairs_is_one_switch() {
     let top: i64 = fx.ed.model.sql().query_row("SELECT top_level FROM stair", [], |r| r.get(0)).unwrap();
     let mut spiral = |x: f64, core: f64, post: bool| {
         let mut s = ddc_model::StairSpec::straight(lv, top, (x, 40.0), 0.0);
-        s.shape = ddc_model::StairShape::Spiral { radius: 1.4, core, turn: std::f64::consts::TAU };
+        s.shape = ddc_model::StairShape::Spiral { radius: 1.5 - core, core, turn: std::f64::consts::TAU };
         s.post = post;
         fx.ed.model.add_stair(&s).unwrap()
     };

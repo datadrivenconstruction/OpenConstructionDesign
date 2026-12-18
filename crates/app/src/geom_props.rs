@@ -1177,7 +1177,7 @@ pub fn rows() -> Vec<Row> {
             (0.0, 1.0),
             1.0,
             Scene,
-            &["post"],
+            &["post", "spiral_post"],
             true,
             pair(stair_post_get, stair_post_set),
         ),
