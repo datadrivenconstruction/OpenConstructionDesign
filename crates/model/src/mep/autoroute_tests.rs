@@ -930,3 +930,27 @@ fn pipes_to_radiators_placed_on_the_wall_axis_stay_in_the_house() {
     }
     assert!(out.is_empty(), "{out:?}");
 }
+
+/// A storey with more circuits than one conduit takes: the trunk is a tray, the conduits leave
+/// it, and nothing is filled past the limit.
+#[test]
+fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
+    let (mut m, l, panel, sockets) = office();
+    let mut devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+    for i in 0..10 {
+        for j in 0..5 {
+            let at = (1.0 + 2.0 * i as f64, 1.0 + 2.0 * j as f64, 2.6);
+            let id = place(&mut m, "Ceiling Panel Light", "600x1200", l, at, 0.0);
+            devs.push((id, "Power".to_string()));
+        }
+    }
+    let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
+    assert!(plan.build.circuits.len() > 6, "{}", plan.build.circuits.len());
+    m.mep_build(&plan.build).unwrap();
+    let fill = m.mep_cable_fill().unwrap();
+    let of = |d: Domain| fill.iter().filter(|f| f.domain == d).count();
+    assert!(of(Domain::CableTray) > 0 && of(Domain::Conduit) > of(Domain::CableTray), "{fill:?}");
+    let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
+    assert!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, "{worst:?}");
+    assert!(m.mep_network(None).unwrap().open_ends.is_empty());
+}

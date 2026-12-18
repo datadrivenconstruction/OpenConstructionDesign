@@ -376,7 +376,7 @@ impl Run<'_, '_, '_> {
             }
         }
         if power {
-            nets.push(Net::new("power", "Power", SystemKind::Power, 0.03, 0.06));
+            nets.push(Net::new("power", "Power", SystemKind::Power, 0.07, 0.06));
         }
         let home = if many && !nets.is_empty() { self.risers(&mut nets)? } else { None };
 
@@ -689,6 +689,12 @@ impl Run<'_, '_, '_> {
         let mut all = vec![];
         let boards: Vec<(i64, i64)> =
             puts.iter().zip(ids).filter(|(p, _)| p.role == "board").map(|(p, id)| (p.spec.place.level, *id)).collect();
+        // the board with the greatest load sizes the feeders
+        let mut load: HashMap<i64, f64> = HashMap::new();
+        for (p, id) in puts.iter().zip(ids).filter(|(p, _)| matches!(p.role, "light" | "socket")) {
+            *load.entry(p.spec.place.level).or_default() += self.cx.ed.model.mep_port_flow(*id, "Power")?;
+        }
+        let peak = load.values().copied().fold(0.0, f64::max);
         for (i, (level, board)) in boards.iter().enumerate() {
             let devices: Vec<(i64, String)> = puts
                 .iter()
@@ -702,7 +708,7 @@ impl Run<'_, '_, '_> {
                 layer: l.under - n.depth,
                 hops: vec![l.under - 0.35],
                 ceiling: l.under,
-                riser: (0.0, 0.0, boards.len()),
+                riser: (0.0, peak, boards.len()),
                 lowest: i == 0,
                 ..LayoutPart::default()
             };
@@ -787,6 +793,12 @@ impl Run<'_, '_, '_> {
         }
         if self.wants("drainage") {
             v.push(format!("drains fall {} %; stacks are capped at the top and below the lowest floor", assume::FALL));
+        }
+        if self.wants("power") {
+            v.push(format!(
+                "cables fill conduits and trays {:.0} % at most; above a 32 mm conduit a cable tray",
+                ddc_model::cable_fill_limit() * 100.0
+            ));
         }
         if self.wants("power") {
             v.push(format!(

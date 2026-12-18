@@ -511,7 +511,7 @@ pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
+    cable_fill_limit, CableFill, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
     SysRef, VARIANTS as ROUTE_VARIANTS,
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};

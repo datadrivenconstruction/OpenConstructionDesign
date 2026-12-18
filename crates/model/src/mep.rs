@@ -1723,6 +1723,8 @@ mod riser_join;
 pub use ddc_geom::mep::duct_sizing;
 mod build;
 mod cable;
+mod carrier;
+pub use carrier::{cable_fill_limit, CableFill};
 mod circuit;
 mod wires;
 pub use wires::{bow as wire_bow, cable_mesh, CircuitWire, CABLE_DRAWN_R};
