@@ -139,12 +139,8 @@ pub fn apply(ed: &mut Editor, row: &MRow, v: f64) -> Result<usize, Error> {
         return Ok(0);
     }
     let op = OpFn(Arc::new(move |m: &mut Model| {
-        m.atomic("props_multi", |m| {
-            for (set, id) in &sets {
-                set(m, *id, v)?;
-            }
-            Ok(())
-        })
+        // the derived tables are recomputed once, not once per element
+        m.atomic("props_multi", |m| m.with_derived_held(|m| sets.iter().try_for_each(|(set, id)| set(m, *id, v))))
     }));
     ed.run_op(op)?;
     Ok(n)

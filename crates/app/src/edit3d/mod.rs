@@ -214,6 +214,8 @@ pub struct Edit3d {
     ix_last: crate::interact::Scope,
     pub ru: bool,
     grip_cache: Option<(u64, Target, Vec<Grip3>)>,
+    /// Outlines of a large selection, tessellated for one camera.
+    outlines: Option<(OutlineKey, std::sync::Arc<egui::Mesh>)>,
     /// Targets of `scene3d` parts in the view scene (element `EXT_BASE + k`).
     ext: Vec<Target>,
     /// Scene part builds kept between frames (`scene3d::compose_with`).
@@ -239,6 +241,21 @@ pub struct Edit3d {
     host: host3d::State,
     /// A click on another level's body: selected once that level's scene is built.
     reclick: Option<Reclick>,
+}
+
+/// Selected bodies above which their outlines are kept between frames.
+const BAKE_OUTLINES: usize = 64;
+
+/// What the kept outlines were drawn for.
+#[derive(Debug, PartialEq)]
+struct OutlineKey {
+    vp: [f32; 16],
+    rect: Rect,
+    clip: Rect,
+    ppp: f32,
+    accent: egui::Color32,
+    scene: Option<pick::Key>,
+    sel: Vec<usize>,
 }
 
 /// A click that made another level active; `ray` is in model z (the scene frame moves with the level).
@@ -901,7 +918,36 @@ impl Edit3d {
             Some(Drag3::Gizmo { x: Some(x), .. }) => Some(*x),
             _ => None,
         };
-        for &i in &sel_bodies {
+        // many outlines are projected and tessellated once per camera, selection and scene
+        let baked = moving.is_none() && sel_bodies.len() > BAKE_OUTLINES;
+        if baked {
+            let key = OutlineKey {
+                vp: cam.vp.to_cols_array(),
+                rect,
+                clip: painter.clip_rect(),
+                ppp: ui.ctx().pixels_per_point(),
+                accent,
+                scene: bodies.key,
+                sel: sel_bodies.clone(),
+            };
+            if self.outlines.as_ref().is_none_or(|o| o.0 != key) {
+                let _s = ddc_model::perf::span("edit3d.outlines");
+                let layer = painter.layer_id();
+                let start = ui.ctx().graphics_mut(|g| g.entry(layer).next_idx().0);
+                let s = Stroke::new(crate::overlay::OUTLINE_PX, accent);
+                for &i in &sel_bodies {
+                    paint::edges(&painter, &cam, &bodies.feature(i, scene).edges, s, |p| p);
+                }
+                let mesh = crate::plan_view::bake_shapes(ui.ctx(), layer, start, painter.clip_rect());
+                self.outlines = Some((key, mesh));
+            }
+            if let Some((_, mesh)) = &self.outlines {
+                painter.add(egui::Shape::Mesh(mesh.clone()));
+            }
+        } else {
+            self.outlines = None;
+        }
+        for &i in sel_bodies.iter().filter(|_| !baked) {
             let f = &bodies.feature(i, scene).edges;
             let s = Stroke::new(crate::overlay::OUTLINE_PX, accent);
             match moving {
