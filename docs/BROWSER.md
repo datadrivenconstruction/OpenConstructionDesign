@@ -74,11 +74,10 @@ Build the bundle (bash; on Windows use Git Bash):
 
 ```bash
 bash tools/web/build_bundle.sh
-# smaller wasm, slower build:
-BUNDLE_PROFILE=web bash tools/web/build_bundle.sh
 ```
 
-The bundle lands in `dist/web-editor/`: the wasm, its JavaScript glue, the entry module
+The build uses the size-optimised cargo profile `web`; `BUNDLE_PROFILE=release` gives the desktop
+profile, whose wasm is much bigger. The bundle lands in `dist/web-editor/`: the wasm, its JavaScript glue, the entry module
 `ddc-editor.js`, `manifest.json` with the size and SHA-256 of every file, and the locale catalogs
 and fonts that are loaded on demand. The previous bundle is kept as `dist/web-editor.prev/`.
 
@@ -92,6 +91,14 @@ python3 -m http.server 8080 -d tools/web
 Then open `http://localhost:8080/`. Options in the address: `?empty` starts without the sample
 house, `?webgpu` uses WebGPU, `?view` and `?edit` force view only or editing. The test page loads
 a limited set of languages; the others need the full entry module, as the ERP uses it.
+
+A web server that packs files on the fly sends about a third more than it has to. The release zip
+holds every file packed in advance; this adds those copies, and the `.htaccess` that serves them
+(Apache, LiteSpeed), to a site folder with the bundle in `editor/` and models in `samples/`:
+
+```bash
+python3 tools/web/bundle_manifest.py site OpenConstructionDesign-v<version>-web.zip <folder>
+```
 
 To check that the code still compiles for the browser without building a bundle:
 
