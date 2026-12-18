@@ -615,7 +615,7 @@ fn pos(v: &J, k: &str) -> Result<Option<f64>, String> {
 }
 
 /// The most items one fill call lays out: more would hold up Apply for minutes.
-const FILL_MAX: usize = 5_000;
+const FILL_MAX: usize = ddc_ai::limits::FURNISH_FILL.us();
 
 fn over_cap(n: usize, step: f64) -> Option<String> {
     (n > FILL_MAX).then(|| format!("fill would place over {FILL_MAX} items in one call at a {step:.2} m grid; increase spacing_m or max_area_m2, or name fewer rooms"))
