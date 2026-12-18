@@ -3,6 +3,48 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.0.5 (2026-12-18)
+
+### AI generation
+- Buildings from chat: roofs sit on the frame, beams run under floors, storeys reach through roofs, lower roofs and annexes are placed correctly, and the build audit catches more defects.
+- The AI builds parametric families from a description: parameters and type sizes, formulas, visibility and detail levels, pipe, duct and cable connectors checked for size and direction, revolve about any axis, and parts rotated by a parameter.
+- Rooms are furnished by use (office, meeting for N seats, kitchen, bedroom, living) or with a row of named families along a wall; sprinklers, lights and diffusers are laid on an even grid per room, clear of walls and of what already hangs on the ceiling. One fill is capped at 5000 items, with a hint to raise the spacing.
+- Solid members: straight extrusions get an axis, convert to beam, brace or column keeping material, and move their ends onto work points, as one undo step.
+- Sheets: place_viewport moves, rescales or centres a view on its sheet; dimension_view adds height and width chains to sections and elevations. create_drawing_set gives each view its own scale, frames the building instead of the site, skips plans of site-only levels and rounds schedule lengths to the millimetre.
+- Apply on large models no longer stalls: the AI worker stops relisting the whole model.
+- Clearer refusals: a refused section shape names the grammar with examples and the nearest valid text; query_elements on a large model points to query_spatial; an unknown load_tools group names the nearest groups.
+- The chat trims its context by budget (images of older turns dropped, the oldest turns shrunk). A provider error stays in the chat as a "Stopped" line with its reason, also after reopening the project, and key-like text is masked in it.
+- "Back to before this step" asks first, with the number of changes. "Continue from here" applies its plan under "Just do it" without a review.
+- Chat attachment chips scroll inside two rows.
+
+### Point clouds
+- Scans open in the 3D view from E57, LAS, LAZ, PLY, PTS and XYZ/TXT/CSV files. They stay in their files; an octree draws an even sample within a point budget, on the GPU, depth-tested with the model and cut by the section box.
+- A Point clouds window adds a file with progress and cancel, and sets placement, colour mode, point size and budget; Esc closes it and a running job goes on in the status bar. Survey coordinates shift to the project origin; a shifted cloud rotates about its own corner.
+- The plan shows a slice of the scan. The wall tool snaps to scan points and to wall faces fitted through the scan. Floors and ceilings found in the scan become levels with one click or a pick in 3D, as background jobs with progress and cancel.
+- Signed deviation of the selection from the scan, green to red; mirrored instances keep faces outward. A raised level draws, picks, snaps and measures the scan at the same height as level 0.
+- Safe on big and odd files: text files with five or more columns read without a panic, LAZ and E57 are thinned to a point cap, and clouds are kept with the project and cleared with it. A cloud moved by hand gets a pivot.
+- AI tools pointcloud_list, pointcloud_place, pointcloud_toggle and pointcloud_deviation, with undo; the AI sees clouds.
+
+### Drawings
+- Drawing sets: views frame the building, each at its own scale; planting within the building stays on its plans; curtain walls appear beside windows in schedules.
+
+### Clashes
+- Clashes are fixed in bulk by system and type names: sleeves sized by rule (25 mm clear for pipes to DN50, else 50 mm) and give-way jogs where the lower-priority run (drain, duct, pipe, tray) moves inside the ceiling void; no room is refused with the reason.
+
+### ERP
+- Sending to and opening from an ERP show the phase, the count, the time and a Cancel button.
+
+### Command line
+- ddc renders saved 3D views by name, hides categories in stills (--hide-cat) and shows progress while generating.
+
+### Reliability
+- After a crash the newer AI draft is always restored, with no orphaned drafts; runaway draw loops are bounded and the work copy is given back.
+- IFC files with NaN, infinite or absurd coordinates no longer break import or export.
+- Commands that change nothing say why; Rotate, Array, Split, Roof, Slab and Section have step hints.
+
+### Generator
+- The brief check reports service_gaps (why heating and cooling, power or appliances are missing, dedicated-room HVAC worded apart). Massing beside a footprint is ignored with a note instead of refused.
+
 ## 2.0.4 (2026-12-16)
 
 ### Clashes

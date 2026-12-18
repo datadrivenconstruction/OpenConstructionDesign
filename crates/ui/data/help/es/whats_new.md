@@ -1,5 +1,14 @@
 # Novedades
 
+## 2.0.5
+- Generación con IA: pide un edificio en el chat, con cubiertas sobre la estructura, vigas bajo los forjados, familias paramétricas a partir de una descripción (parámetros, fórmulas, visibilidad, conectores comprobados), estancias amuebladas según su uso y rociadores, luminarias y difusores en cuadrícula.
+- IA en láminas y modelos grandes: coloca y reescala vistas en láminas y acota vistas de dibujo; Aplicar ya no se bloquea en modelos grandes; los rechazos explican qué cambiar.
+- Nubes de puntos: abre escaneos E57, LAS, LAZ, PLY, PTS y XYZ; ajusta muros al escaneo, crea niveles desde suelos escaneados y ve la desviación del modelo respecto al escaneo.
+- Dibujos: cada vista a su propia escala, encuadrada en el edificio.
+- Interferencias: corrígelas en bloque por sistema y tipo, con pasamuros dimensionados y desvíos de cesión de paso.
+- Enviar y abrir desde un ERP muestran el progreso con Cancelar; la línea de comandos renderiza vistas guardadas por nombre.
+- Tras un fallo vuelve el borrador de IA más reciente; los archivos IFC con coordenadas erróneas ya no rompen la importación.
+
 ## 2.0.4
 - Colisiones: las repetidas se agrupan por sistema y tipo y se corrigen con un clic; los roces son avisos, las penetraciones se miden; las tuberías se desvían entre sí.
 - IA: 12 ediciones más con herramientas manuales, borradores que sobreviven al cierre, una región de imagen o PDF a plena resolución, vistas 3D de todo el edificio, un nombre para cada paso.

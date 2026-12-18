@@ -1,5 +1,14 @@
 # Neuigkeiten
 
+## 2.0.5
+- KI-Erzeugung: Gebäude im Chat anfordern, mit Dächern auf dem Tragwerk, Unterzügen unter Decken, parametrischen Familien aus einer Beschreibung (Parameter, Formeln, Sichtbarkeit, geprüfte Anschlüsse), nach Nutzung möblierten Räumen sowie Sprinklern, Leuchten und Auslässen im Raster.
+- KI auf Plänen und großen Modellen: Ansichten auf Blättern platzieren und skalieren, Ansichten bemaßen; Anwenden hängt bei großen Modellen nicht mehr; Ablehnungen sagen, was zu ändern ist.
+- Punktwolken: E57-, LAS-, LAZ-, PLY-, PTS- und XYZ-Scans öffnen; Wände am Scan fangen, Ebenen aus gescannten Böden erzeugen, Abweichung des Modells vom Scan sehen.
+- Zeichnungen: jede Ansicht im eigenen Maßstab, auf das Gebäude eingerahmt.
+- Kollisionen: gesammelt nach System und Typ beheben, mit bemessenen Durchführungen und Ausweichversätzen.
+- ERP-Senden und -Öffnen zeigen den Fortschritt mit Abbrechen; die Befehlszeile rendert gespeicherte Ansichten nach Namen.
+- Nach einem Absturz kehrt der neuere KI-Entwurf zurück; IFC-Dateien mit fehlerhaften Koordinaten stören den Import nicht mehr.
+
 ## 2.0.4
 - Kollisionen: Wiederholungen werden nach System und Typ gruppiert und mit einem Klick behoben; Berührungen sind Warnungen, Durchdringungen werden gemessen; Rohre weichen einander aus.
 - KI: 12 weitere Handwerkzeug-Bearbeitungen, Entwürfe überstehen das Beenden, ein Bildausschnitt oder PDF-Bereich in voller Auflösung, 3D-Ansichten des ganzen Gebäudes, ein Name für jeden Schritt.
