@@ -253,14 +253,20 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     start(app, which, prompt, provider, mode, grow)
 }
 
-/// `scene:NAME`: a building of `demo_buildings.json` as a model writes it, every call in one turn.
+/// `scene:NAME`: a building of `demo_buildings.json` as a model writes it, every call in one turn;
+/// `scene:NAME+services`: with its building services laid out after it.
 fn scene(name: &str) -> Result<(String, Vec<Vec<Script>>, ddc_ai::Mode), String> {
     let all: serde_json::Value = serde_json::from_str(include_str!("demo_buildings.json")).map_err(|e| e.to_string())?;
+    let (name, services) = name.strip_suffix("+services").map_or((name, false), |n| (n, true));
     let s = all.get(name).ok_or_else(|| format!("ai-demo scene:NAME: no scene {name:?}"))?;
     let mut script: Vec<Vec<Script>> = vec![];
     for c in s["turns"].as_array().into_iter().flatten().filter_map(|t| t.as_array()).flatten() {
         let name = c[0].as_str().unwrap_or_default().to_string();
         script.push(vec![Script::Tool { name, args: c[1].clone() }]);
+    }
+    if services {
+        let args = serde_json::json!({"title": "Building services"});
+        script.push(vec![Script::Tool { name: "layout_services".into(), args }]);
     }
     script.push(vec![Script::Text("Drafted the building as asked. Check it in the preview, then **Apply**.".into())]);
     Ok((s["prompt"].as_str().unwrap_or_default().to_string(), script, ddc_ai::Mode::Propose))
