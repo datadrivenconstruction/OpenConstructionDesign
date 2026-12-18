@@ -119,6 +119,7 @@ fn every_elem() -> Vec<NewElem> {
             host: Some(r("wall", 7)),
             scale: 1.15,
             min_clear: 1.8,
+            values: vec![],
         },
         NewElem::Ceiling {
             level: 1,

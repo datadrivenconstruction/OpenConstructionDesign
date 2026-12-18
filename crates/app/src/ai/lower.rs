@@ -645,6 +645,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             host,
             scale,
             min_clear,
+            values,
         } => {
             let t = lower_ref(ctype)?;
             NewEl::Component {
@@ -658,6 +659,13 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                     .into_iter()
                     .filter(|f| f.1 != f.2)
                     .map(|f| Field::new(f.0, Value::plain(json!(f.1))))
+                    .chain(values.iter().map(|(k, v)| {
+                        let v = match v {
+                            ddc_geom::component::Value::Num(x) => json!(x),
+                            ddc_geom::component::Value::Text(t) => json!(t),
+                        };
+                        Field::new(k, Value::plain(v))
+                    }))
                     .collect(),
             }
         }
@@ -1620,6 +1628,15 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             host: host.as_ref().map(|h| lift_ref(h, slots)).transpose()?,
             scale: fields.iter().find(|f| f.name == "scale").and_then(|f| f.value.si()).unwrap_or(1.0),
             min_clear: fields.iter().find(|f| f.name == "min_clear").and_then(|f| f.value.si()).unwrap_or(0.0),
+            values: fields
+                .iter()
+                .filter(|f| f.name != "scale" && f.name != "min_clear")
+                .filter_map(|f| match (f.value.si(), f.value.v.as_str()) {
+                    (Some(x), _) => Some((f.name.clone(), ddc_geom::component::Value::Num(x))),
+                    (None, Some(t)) => Some((f.name.clone(), ddc_geom::component::Value::Text(t.to_string()))),
+                    _ => None,
+                })
+                .collect(),
         },
         NewEl::MepRun {
             level,
