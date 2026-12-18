@@ -435,13 +435,13 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     // no pane hangs quite true: every one mirrors a slightly other part of the sky
     let cell = floor(surface_uv(i.world, n) / vec2<f32>(1.5, 1.8));
     let tilt = vec3<f32>(hash21(cell), hash21(cell.yx + vec2<f32>(7.0, 3.0)), hash21(cell + vec2<f32>(19.0, 31.0))) - vec3<f32>(0.5);
-    n = normalize(n + tilt * 0.035);
     let to_eye = u.eye.xyz - i.world;
     if (dot(n, to_eye) < 0.0) { n = -n; }
     let v = normalize(to_eye);
     let l = normalize(-u.light_dir.xyz);
     let fres = 0.12 + 0.88 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
-    let r = reflect(-v, n);
+    // the sun's glint keeps the true normal, so it stays one round spot
+    let r = reflect(-v, normalize(n + tilt * 0.035));
     var env = env_at(i.world, r);
     if (ssr_on()) {
         let hit = ssr(i.world, n, r, i.clip.xy);
