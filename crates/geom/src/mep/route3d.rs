@@ -578,6 +578,13 @@ pub struct Routed {
     pub lift: f64,
 }
 
+impl Routed {
+    /// A round run: as much kept free up and down as beside it.
+    pub fn new(a: V3, b: V3, clearance: f64) -> Self {
+        Routed { a, b, clearance, lift: clearance }
+    }
+}
+
 /// Routed segments with a spatial hash in plan.
 #[derive(Clone, Debug, Default)]
 pub struct RoutedIndex {
