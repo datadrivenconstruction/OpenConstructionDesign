@@ -2163,6 +2163,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("stair", "spiral_core", "only a spiral stair has it: set spiral"),
     ("stair", "spiral_turn", "only a spiral stair has it: set spiral"),
     ("stair", "spiral_post", "a new spiral stair with a core up to 0.2 m stands on a post"),
+    ("stair", "post", "a new spiral stair with a core up to 0.2 m stands on a post"),
     ("roof", "ax", "only an extruded or arrow roof has it"),
     ("roof", "ay", "only an extruded or arrow roof has it"),
     ("roof", "bx", "only an extruded or arrow roof has it"),

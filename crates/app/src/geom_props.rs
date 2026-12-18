@@ -127,7 +127,7 @@ pub const ELSEWHERE: &[(&str, &str, &str)] = &[
     ("stair", "origin", "move grip"),
     ("stair", "angle", "rotate grip"),
     ("stair", "material", "not geometry"),
-    ("stair", "post", "a new spiral stair with a core up to 0.2 m stands on a post; its row comes later"),
+    ("stair", "post", "chosen when placed: a core up to 0.2 m stands on a post"),
     ("railing", "level", "railing tool"),
     ("railing", "host", "vertex grips"),
     ("railing", "material", "not geometry"),
