@@ -153,6 +153,10 @@ fn mend(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
         let side = |v: &Option<i64>| v.map_or_else(|| "any".to_string(), |x| x.to_string());
         return advice(format!("{field}: {}..{}", side(min), side(max)), set(J::from(best)));
     }
+    if let (Some(Schema::Num), true) = (spec, what.ends_with("out of range")) {
+        let most = crate::schema::MAX_NUM;
+        return advice(format!("{field}: -{most}..{most}"), None);
+    }
     if let Some(want) = what.strip_prefix("expected ") {
         let v = given.and_then(|g| coerce(g, want));
         let hint = match &v {
@@ -185,6 +189,14 @@ pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_past_the_common_range_is_answered_with_the_range() {
+        let s = crate::schema::obj(vec![("x", crate::schema::num())]);
+        let bad = serde_json::json!({ "x": 1e12 });
+        let hint = repair(&s, &bad, &s.validate(&bad).unwrap_err()).unwrap().hint;
+        assert_eq!(hint, "x: -10000000..10000000");
+    }
     use crate::schema::{arr, bool_, enum_, int_range, num, obj, opt, str_};
     use serde_json::json;
 

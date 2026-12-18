@@ -317,13 +317,14 @@ struct ViewBodies {
 impl Model {
     fn view_bodies(&self) -> Result<ViewBodies, Error> {
         let mut parts = vec![];
+        let mut bulk = crate::mass::Bulk::many();
         for (k, id) in self.cut_elements()? {
             if k != "wall" && k != "slab" {
                 continue;
             }
             let table: &'static str = if k == "wall" { "wall" } else { "slab" };
             // the uncut prisms stay when the cut cannot be built
-            if let Ok(p) = self.joined_parts(table, id) {
+            if let Ok(p) = self.joined_parts_with(table, id, &mut bulk) {
                 parts.push((table, id, p));
             }
         }

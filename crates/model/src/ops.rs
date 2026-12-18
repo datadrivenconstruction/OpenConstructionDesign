@@ -410,6 +410,10 @@ impl Model {
         f: impl FnOnce(&Connection) -> Result<(T, i64, Inv), Error>,
     ) -> Result<T, Error> {
         let _all = crate::perf::span("model.op");
+        // only a copy that can be thrown away has a stop: its caller takes the whole change back
+        if self.stop.is_some() && ddc_geom::cancel::requested() {
+            return Err(Error::Cancelled);
+        }
         crate::struct_ext::clear_stash();
         let tx = scope(&mut self.db)?;
         let pre = crate::perf::span("model.op.pre");
@@ -764,6 +768,10 @@ impl Model {
     /// a rollback of n entries costs one regeneration, not n.
     pub(crate) fn undo_to(&mut self, seq: i64) -> Result<usize, Error> {
         let _s = crate::perf::span("model.undo_to");
+        ddc_geom::cancel::shielded(|| self.undo_to_now(seq))
+    }
+
+    fn undo_to_now(&mut self, seq: i64) -> Result<usize, Error> {
         let tx = scope(&mut self.db)?;
         let mut n = 0;
         loop {
