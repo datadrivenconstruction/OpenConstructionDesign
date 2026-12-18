@@ -8,6 +8,8 @@ use std::collections::{HashMap, HashSet};
 
 use ddc_geom::steel::bar::seg_dist;
 use ddc_geom::steel::joinery::{propose, propose_base, Joined, Mat, Topo};
+use ddc_geom::steel::check::{check, errors};
+use ddc_geom::member::{Member, Shape};
 use ddc_geom::steel::{build, ConnKind, Params};
 use rusqlite::Connection;
 
@@ -178,6 +180,13 @@ impl FrameJoints {
 
 type Key = (String, i64);
 
+/// The parameters with the largest bolts whose connection passes the detailing rules, if any:
+/// small sections have no room for the bolts a kind takes by itself.
+fn fitting(kind: ConnKind, ms: &[Member], base: &Params) -> Option<Params> {
+    let bolts = [base.bolt, Some(0.016), Some(0.012)];
+    bolts.into_iter().map(|bolt| Params { bolt, ..base.clone() }).find(|p| build(kind, ms, p).is_ok_and(|c| errors(&check(&c, ms)) == 0))
+}
+
 impl Model {
     /// One connection at every member end of the frame (at `level`, or all): what
     /// [`Model::steel_conn_candidates`] offers for steel, and for the ends it leaves out (beams on
@@ -198,19 +207,71 @@ impl Model {
                 joined.extend(m[i..].iter().map(|b| pair(a, b)));
             }
         };
+        let at: Vec<_> = built.iter().map(|b| ends(&b.m)).collect();
+        let size = |i: usize| {
+            let (w, h) = built[i].m.shape.size();
+            w.max(h)
+        };
+        let index: HashMap<Key, usize> = built.iter().enumerate().map(|(i, b)| (key(b), i)).collect();
+        // the end of member `i` that stops at member `j`: one joint is enough for it
+        let end_at = |i: usize, j: usize| -> Option<bool> {
+            let ((a, b), (c, d)) = (at[i]?, at[j]?);
+            let (p, q) = (seg_dist(c, d, a, a), seg_dist(c, d, b, b));
+            (p.min(q) <= (size(i) + size(j)) / 2.0 + 0.05).then_some(q < p)
+        };
+        // a third member runs through the point where two meet in line: they frame into it
+        let parted = |i: usize, j: usize| {
+            let (Some((a, b)), Some((c, d))) = (at[i], at[j]) else { return false };
+            let near = [(a, c), (a, d), (b, c), (b, d)].into_iter().min_by(|x, y| (x.0 - x.1).len().total_cmp(&(y.0 - y.1).len()));
+            let (Some((p, _)), u) = (near, (b - a).normalized()) else { return false };
+            (0..built.len()).any(|k| {
+                let Some((e, f)) = at[k].filter(|_| k != i && k != j && built[k].kind != "brace") else { return false };
+                let r = size(k) / 2.0 + 0.02;
+                seg_dist(e, f, p, p) <= r && (e - p).len() > r && (f - p).len() > r && (f - e).normalized().dot(u).abs() < 0.9
+            })
+        };
+        let mut held: HashSet<(usize, bool)> = HashSet::new();
+        // what a connection settles: its pairs and the ends it holds; a gusset only those of
+        // its braces, the beam and column at its corner still need their own joint
+        let take = |joined: &mut HashSet<(Key, Key)>, held: &mut HashSet<(usize, bool)>, m: &[Key]| {
+            let braces: Vec<&Key> = m.iter().filter(|k| k.0 == "brace").collect();
+            if braces.is_empty() || m.len() < 3 {
+                mark(joined, m);
+            } else {
+                for b in &braces {
+                    joined.extend(m.iter().map(|k| pair(b, k)));
+                }
+            }
+            let ix: Vec<usize> = m.iter().filter_map(|k| index.get(k).copied()).collect();
+            if let Some((host, rest)) = ix.split_first() {
+                let mine = rest.iter().filter(|i| braces.is_empty() || built[**i].kind == "brace");
+                held.extend(mine.filter_map(|i| end_at(*i, *host).map(|e| (*i, e))));
+            }
+        };
         for (_, s) in self.steel_conns()? {
-            mark(&mut joined, &s.members);
+            take(&mut joined, &mut held, &s.members);
         }
         for s in self.steel_conn_candidates(None, level)? {
             let steel = s.members.iter().all(|k| mat(k) == Mat::Steel);
             // a steel brace takes a gusset on any host; other pairs go by their materials below
             let gusset = s.members.iter().any(|k| k.0 == "brace" && mat(k) == Mat::Steel);
-            if steel || gusset {
-                mark(&mut joined, &s.members);
-                out.specs.push(s);
+            if !(steel || gusset) {
+                continue;
+            }
+            let ms: Vec<Member> = s.members.iter().filter_map(|k| built.iter().find(|b| key(b) == *k)).map(|b| b.m.clone()).collect();
+            // a ball joins tubes; open sections meet by pairs below
+            if s.kind == ConnKind::SphereNode && !ms.iter().all(|m| matches!(m.shape, Shape::Pipe { .. })) {
+                continue;
+            }
+            let ix: Vec<usize> = s.members.iter().filter_map(|k| index.get(k).copied()).collect();
+            if s.kind == ConnKind::BeamSplice && ix.len() == 2 && parted(ix[0], ix[1]) {
+                continue;
+            }
+            if let Some(params) = fitting(s.kind, &ms, &s.params) {
+                take(&mut joined, &mut held, &s.members);
+                out.specs.push(SteelConnSpec { params, ..s });
             }
         }
-        let at: Vec<_> = built.iter().map(|b| ends(&b.m)).collect();
         let posts: Vec<_> = built.iter().zip(&at).filter(|(b, _)| b.kind == "column").filter_map(|(b, e)| e.map(|e| (b.id, e))).collect();
         let view: Vec<Joined> = built
             .iter()
@@ -232,10 +293,6 @@ impl Model {
             }
         }
         // members whose boxes come near each other, found along x
-        let size = |i: usize| {
-            let (w, h) = built[i].m.shape.size();
-            w.max(h)
-        };
         let mut order: Vec<(f64, f64, usize)> = (0..built.len())
             .filter_map(|i| at[i].map(|(a, b)| (a.x.min(b.x) - size(i), a.x.max(b.x) + size(i), i)))
             .collect();
@@ -254,6 +311,9 @@ impl Model {
         for (i, j) in near {
             let (ki, kj) = (key(&built[i]), key(&built[j]));
             if joined.contains(&pair(&ki, &kj)) || (built[i].kind == "column" && built[j].kind == "column" && view[i].mat == Mat::Concrete) {
+                continue;
+            }
+            if built[i].kind == "brace" && built[j].kind == "brace" {
                 continue;
             }
             let (Some((a, b)), Some((c, d))) = (at[i], at[j]) else { continue };
@@ -296,19 +356,31 @@ impl Model {
                 None if beams && steel && meet.is_some() && u.cross(v).normalized().z.abs() < 0.2 => {
                     (vec![ki.clone(), kj.clone()], Params::default(), vec![ConnKind::BeamSplice, ConnKind::RigidEndPlate])
                 }
+                // ends that meet across each other, a ridge or edge beam at a rafter end
+                None if beams && steel && meet.is_some() && u.dot(v).abs() < 0.9 => {
+                    let (sup, mem) = if size(i) >= size(j) { (&ki, &kj) } else { (&kj, &ki) };
+                    (vec![sup.clone(), mem.clone()], Params::default(), vec![ConnKind::Pinned, ConnKind::RigidEndPlate])
+                }
                 None => continue,
             };
+            let (sup, mem) = if members[0] == ki { (i, j) } else { (j, i) };
+            let end = end_at(mem, sup).map(|e| (mem, e));
+            if end.is_some_and(|e| held.contains(&e)) || (kinds.contains(&ConnKind::BeamSplice) && u.dot(v).abs() > 0.98 && parted(i, j)) {
+                continue;
+            }
             let lvl = built.iter().find(|b| key(b) == members[0]).map_or(built[i].level, |b| b.level);
             if level.is_some_and(|l| l != lvl) {
                 continue;
             }
             let of = |k: &Key| if *k == ki { built[i].m.clone() } else { built[j].m.clone() };
             let ms: Vec<_> = members.iter().map(of).collect();
-            match kinds.into_iter().find(|k| build(*k, &ms, &params).is_ok()) {
-                Some(kind) => {
-                    mark(&mut joined, &members);
+            let cut = kinds.iter().any(|k| k.cut_not_made().is_some());
+            match kinds.into_iter().find_map(|k| fitting(k, &ms, &params).map(|p| (k, p))) {
+                Some((kind, params)) => {
+                    take(&mut joined, &mut held, &members);
                     out.specs.push(SteelConnSpec { level: lvl, kind, members, params });
                 }
+                None if cut => out.leave("timber lap: its notches are not modelled, the joint is left to the carpenter's drawing"),
                 None => out.leave("no connection part fits these sections there"),
             }
         }

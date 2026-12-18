@@ -77,7 +77,8 @@ pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'stati
             (d.m / (w * FY * LTB), "bending"),
             (sag(E_STEEL, 250.0), "deflection"),
             (d.v / (shear_area(s) * FY / 3f64.sqrt()), "shear"),
-            (d.l / h / 35.0, "depth"),
+            // stiff knees allow a shallower beam
+            (d.l / h / if d.bend < 1.0 { 50.0 } else { 35.0 }, "depth"),
         ],
         (Stuff::Timber, true) => vec![(axial(FC0, E_TIMBER / 1.5) + d.m / (w * FM), "buckling"), (slender / 120.0, "slenderness")],
         (Stuff::Timber, false) => vec![
@@ -127,10 +128,10 @@ fn series(stuff: Stuff, column: bool, like: &MemberShape) -> Vec<Section> {
         (Stuff::Steel, true, _) => HEB.iter().map(|h| steel(format!("HEB {h}"))).collect(),
         (Stuff::Steel, false, _) => {
             let deep = HEA_DEEP.iter().map(|h| steel(format!("HEA {h}")));
-            IPE.iter().map(|h| steel(format!("IPE {h}"))).chain(deep).collect()
+            IPE.iter().filter(|h| **h >= 160).map(|h| steel(format!("IPE {h}"))).chain(deep).collect()
         }
         (Stuff::Concrete, true, MemberShape::Circle { .. }) => steps(300, 1500, 50).map(|d| round("Concrete", d, "Concrete")).collect(),
-        (Stuff::Concrete, true, _) => steps(250, 1500, 50).map(|s| rect("Concrete", s, s, "Concrete")).collect(),
+        (Stuff::Concrete, true, _) => steps(300, 1500, 50).map(|s| rect("Concrete", s, s, "Concrete")).collect(),
         (Stuff::Concrete, false, _) => steps(300, 1800, 50).map(|h| rect("Concrete", up((h / 2.0).max(0.25), 0.05), h, "Concrete")).collect(),
         (Stuff::Timber, true, MemberShape::Circle { .. }) => steps(160, 600, 20).map(|d| round("Glulam", d, "Timber")).collect(),
         (Stuff::Timber, true, _) => steps(120, 600, 40).map(|s| rect("Glulam", s, s, "Timber")).collect(),

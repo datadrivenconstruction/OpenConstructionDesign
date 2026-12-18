@@ -51,6 +51,8 @@ pub struct Frame {
     types: Vec<(String, MemberShape, String)>,
     /// Table (`col`, `beam`), id, index into `types`.
     swaps: Vec<(&'static str, i64, usize)>,
+    /// Beams that lie on others, and how far they go up (m) to lie on the new sections.
+    lifts: Vec<(i64, f64)>,
     braces: Vec<(BraceSpec, usize)>,
     /// Walls of concrete with their thickness.
     walls: Vec<(WallSpec, f64)>,
@@ -76,7 +78,11 @@ struct Report {
 impl Frame {
     /// Elements that change besides the new ones.
     pub fn edited(&self) -> Vec<(String, i64)> {
-        self.swaps.iter().map(|s| (s.0.to_string(), s.1)).collect()
+        let lifted = self.lifts.iter().map(|l| ("beam".to_string(), l.0));
+        let mut all: Vec<_> = self.swaps.iter().map(|s| (s.0.to_string(), s.1)).chain(lifted).collect();
+        all.sort();
+        all.dedup();
+        all
     }
 
     fn type_at(&mut self, s: size::Section) -> usize {
@@ -115,6 +121,12 @@ impl Frame {
                 s.member_type = types[*t];
                 m.update_beam(*id, &s)?;
             }
+        }
+        for (id, up) in &self.lifts {
+            let mut s = m.beam(*id)?;
+            s.a.2 += up;
+            s.b.2 += up;
+            m.update_beam(*id, &s)?;
         }
         if !self.braces.is_empty() {
             let specs: Vec<BraceSpec> = self.braces.iter().map(|(s, t)| BraceSpec { member_type: types[*t], ..s.clone() }).collect();
@@ -279,7 +291,17 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
     let types = m.member_types().map_err(|e| e.to_string())?;
     let (mut out, mut rep) = (Frame::default(), Report { assumed: assumed(loads), notes: td.notes.clone(), ..Default::default() });
     let mut kinds = vec![];
+    let names: HashMap<i64, String> = m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.1)).collect();
+    // the same line of several levels is one, with their names
+    let mut lines: Vec<(String, Vec<String>)> = vec![];
     for (g, (units, demands)) in &groups {
+        let mut say = |text: String| {
+            let level = names.get(&g.level).cloned().unwrap_or_default();
+            match lines.iter_mut().find(|l| l.0 == text) {
+                Some(l) => l.1.push(level),
+                None => lines.push((text, vec![level])),
+            }
+        };
         let Some((_, name, shape, material)) = types.iter().find(|t| t.0 == g.mtype) else { continue };
         let st = stuff(material);
         if !kinds.contains(&st) {
@@ -292,14 +314,14 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
         let what = match (g.column, g.portal) {
             (true, _) => format!("{n} columns up to {l:.1} m, {:.0} kN", demands.iter().map(|d| d.n).fold(0.0, f64::max)),
             (false, true) => format!("{n} rafters of clear frames over {l:.1} m"),
-            (false, false) => format!("{n} beams over {l:.1} m"),
+            (false, false) => format!("{n} beam{} over {l:.1} m", if n == 1 { "" } else { "s" }),
         };
         let mut section = best.section.clone();
         section.2 = material.clone();
         let same = section.1.text() == shape.text();
         let keeps = same || (0.45..=1.0).contains(&now.0);
         if keeps && now.0 <= 1.0 {
-            rep.lines.push(format!("{what}: {name} stays, {} {:.0} %", now.1, now.0 * 100.0));
+            say(format!("{what}: {name} stays, {} {:.0} %", now.1, now.0 * 100.0));
             continue;
         }
         if best.used > 1.0 {
@@ -308,22 +330,57 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
         if same {
             continue;
         }
-        rep.lines.push(format!("{what}: {name} to {}, {} {:.0} %", section.0, best.by, best.used * 100.0));
+        say(format!("{what}: {name} to {}, {} {:.0} %", section.0, best.by, best.used * 100.0));
         let t = out.type_at(section);
         for u in units {
             let table = if g.column { "col" } else { "beam" };
             out.swaps.extend(u.ids.iter().map(|id| (table, *id, t)));
         }
     }
+    rep.lines = lines.into_iter().map(|(text, at)| format!("{}: {text}", at.join(", "))).collect();
     rep.assumed.extend(size::rules(&kinds));
     if groups.keys().any(|g| g.portal) {
         rep.assumed.push("clear-span roof frames: stiff knees, a moment of w L2 / 12 in rafters and columns".into());
+    }
+    out.lifts = lifts(&td, &out);
+    if !out.lifts.is_empty() {
+        rep.notes.push(format!("{} beams that lie on others went up or down with the new depths", out.lifts.len()));
     }
     if out.swaps.is_empty() {
         let why = if rep.notes.iter().any(|n| n.contains("past the section table")) { rep.notes.join("; ") } else { rep.lines.join("; ") };
         return Err(format!("nothing to change: every member passes the rule already or no table section does. {why}"));
     }
     Ok((out, rep))
+}
+
+/// How far every beam that lies on top of others (purlins on rafters) moves so that it lies on
+/// them with the new sections. A beam framed in between, nearer to flush, stays.
+fn lifts(td: &TakeDown, f: &Frame) -> Vec<(i64, f64)> {
+    let depth = |u: &Unit| {
+        let new = f.swaps.iter().find(|s| s.0 == "beam" && u.ids.contains(&s.1));
+        new.map_or(u.h, |s| f.types[s.2].1.size().1)
+    };
+    let mut out = vec![];
+    for u in td.units.iter().filter(|u| u.kind == Kind::Beam && !u.on.is_empty()) {
+        let mut up: Option<f64> = None;
+        let mut all = true;
+        for (s, j, t) in &u.on {
+            let o = &td.units[*j];
+            let dz = u.at(*s).2 - o.at(*t).2;
+            let (flush, top) = ((o.h - u.h) / 2.0, (o.h + u.h) / 2.0);
+            if o.kind != Kind::Beam || dz < 0.08 || (dz - top).abs() >= (dz - flush).abs() {
+                all = false;
+                break;
+            }
+            let need = (depth(o) + depth(u)) / 2.0 - dz;
+            up = Some(up.map_or(need, |v| v.max(need)));
+        }
+        if let Some(v) = up.filter(|v| all && v.abs() > 0.005) {
+            let v = (v * 1000.0).round() / 1000.0;
+            out.extend(u.ids.iter().map(|id| (*id, v)));
+        }
+    }
+    out
 }
 
 fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> Result<(Frame, Report), String> {
@@ -888,6 +945,31 @@ fn with_json(text: &str, key: &str, value: &J) -> String {
     }
 }
 
+/// The `created` list of a reply with runs of ids written as one (`beam:4..18`): a whole frame
+/// makes hundreds, and the list must not push the assumptions past the length of a reply.
+fn short_ids(text: &str) -> String {
+    const KEY: &str = "\"created\":[";
+    let Some(from) = text.find(KEY).map(|i| i + KEY.len()) else { return text.to_string() };
+    let Some(len) = text[from..].find(']') else { return text.to_string() };
+    let ids: Vec<(&str, i64)> = text[from..from + len]
+        .split(',')
+        .filter_map(|x| x.trim().trim_matches('"').split_once(':'))
+        .filter_map(|(t, i)| Some((t, i.parse().ok()?)))
+        .collect();
+    if ids.len() < 12 {
+        return text.to_string();
+    }
+    let mut runs: Vec<(&str, i64, i64)> = vec![];
+    for (t, i) in ids {
+        match runs.last_mut() {
+            Some(r) if r.0 == t && r.2 + 1 == i => r.2 = i,
+            _ => runs.push((t, i, i)),
+        }
+    }
+    let all: Vec<String> = runs.iter().map(|(t, a, b)| if a == b { format!("{t}:{a}") } else { format!("{t}:{a}..{b}") }).collect();
+    format!("{}{}{}", &text[..from], all.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(","), &text[from + len..])
+}
+
 /// Lines of a list, at most `n` with the count of the rest.
 fn cut(mut v: Vec<String>, n: usize) -> Vec<String> {
     if v.len() > n {
@@ -904,6 +986,7 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let sized = !matches!(auto, Auto::Join { .. });
     let before: HashSet<i64> = sql_rows(&c.ed.model, "SELECT id FROM rebar_set", |r| r.get(0)).into_iter().collect();
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Build(BuildStep::Auto(auto))))?;
+    done.reply.text = short_ids(&done.reply.text);
     let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
     put("result", json!(cut(rep.lines, 16)));
     if !rep.volume.is_empty() {
@@ -1043,6 +1126,9 @@ mod tests {
         let t = with_json("{\"item\":1}", "result", &json!(["a"]));
         assert_eq!(serde_json::from_str::<J>(&t).unwrap(), json!({"item": 1, "result": ["a"]}));
         assert_eq!(with_json("no json", "x", &json!(1)), "no json");
+        let ids: Vec<String> = (1..=20).map(|i| format!("beam:{i}")).chain(["brace:3".into()]).collect();
+        let t = short_ids(&json!({"changes": {"created": 21}, "created": ids}).to_string());
+        assert_eq!(serde_json::from_str::<J>(&t).unwrap()["created"], json!(["beam:1..20", "brace:3"]));
         assert_eq!(cut(vec!["a".into(), "b".into(), "c".into()], 2), ["a", "b", "and 1 more"]);
     }
 }
