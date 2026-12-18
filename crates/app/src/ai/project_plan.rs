@@ -1685,6 +1685,7 @@ fn plant_wants(
                 scale: f.scale,
                 min_clear: f.min_clear,
                 values: vec![],
+                named: None,
             },
             role: None,
             wall_rel: None,
@@ -1807,6 +1808,7 @@ fn mech_wants(
                     scale: 1.0,
                     min_clear: 0.0,
                     values: vec![],
+                    named: None,
                 },
                 role: None,
                 wall_rel: None,
@@ -2513,6 +2515,7 @@ pub fn compile(
                 scale: 1.0,
                     min_clear: 0.0,
                     values: vec![],
+                    named: None,
             };
         }
     }

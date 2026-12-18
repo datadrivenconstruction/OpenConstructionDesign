@@ -75,6 +75,7 @@ pub(super) fn sync(
                 scale: 1.0,
                 min_clear: 0.0,
                 values: vec![],
+                named: None,
             },
             role: None,
             wall_rel: None,
