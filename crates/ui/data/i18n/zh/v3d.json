@@ -68,5 +68,16 @@
  "v3d.msg.empty": "三维中没有可显示的内容",
  "v3d.view_name": "三维视图",
  "cmd.view.orbit_center": "绕模型中心旋转",
- "cmd.view.orbit_auto": "自动环绕模型"
+ "cmd.view.orbit_auto": "自动环绕模型",
+ "v3d.render.title": "渲染设置",
+ "v3d.render.sky": "天空",
+ "v3d.render.sky.studio": "工作室（无天空）",
+ "v3d.render.sky.morning": "早晨",
+ "v3d.render.sky.noon": "正午",
+ "v3d.render.sky.evening": "傍晚",
+ "v3d.render.sky.overcast": "阴天",
+ "v3d.render.bloom": "高光周围的辉光",
+ "v3d.render.quality": "质量",
+ "v3d.render.fast": "快速",
+ "v3d.render.high": "高"
 }

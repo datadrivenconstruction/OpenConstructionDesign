@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Acceptance screenshot scenes (`--scene all3d|topo|struct|roof_edges|solids|ifc`): one scene per line.
+//! Acceptance screenshot scenes (`--scene all3d|topo|struct|roof_edges|solids|ifc|tower`): one scene per line.
 
 use ddc_geom::footing::Step;
 use ddc_geom::gsolid::{Form, Frame, Section};
@@ -83,6 +83,45 @@ fn column(m: &mut Model, level: i64, t: i64, at: (f64, f64)) -> Result<i64, ddc_
         rotation: 0.0,
         top_at: None,
     })
+}
+
+/// Office tower for the render shots: ten storeys of concrete floors behind glazed curtain
+/// walls on all four sides (mullions every 1.5 m, a transom at every floor).
+fn tower(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::{CurtainSpec, GridLines, MullionSection, SlabSpec};
+    let e = |e: ddc_model::Error| e.to_string();
+    let lv = ed.level;
+    let (w, d, storey, n) = (24.0, 16.0, 3.6, 10);
+    let m = &mut ed.model;
+    let floor = LayerSpec { material: "concrete".into(), thickness: 0.3 };
+    let st = m.add_slab_type("Floor", &[floor]).map_err(e)?;
+    for k in 0..=n {
+        let outer = rect(0.0, 0.0, w, d);
+        m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: f64::from(k) * storey, outer, holes: vec![] })
+            .map_err(e)?;
+    }
+    let mull = MullionSection::Rect { w: 0.06, d: 0.15 };
+    for (a, b) in [((0.0, 0.0), (w, 0.0)), ((w, 0.0), (w, d)), ((w, d), (0.0, d)), ((0.0, d), (0.0, 0.0))] {
+        m.add_curtain_wall(&CurtainSpec {
+            level: lv,
+            name: String::new(),
+            a,
+            b,
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: f64::from(n) * storey,
+            u: GridLines::Spacing(1.5),
+            v: GridLines::Spacing(storey),
+            interior: mull,
+            border: mull,
+            lines: Default::default(),
+            top: vec![],
+        })
+        .map_err(e)?;
+    }
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
 }
 
 /// Walls, roof, columns and MEP together; two walls removed and the roof covers half the plan
@@ -589,6 +628,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "ifc" => ifc(ed)?,
         "elems" => elems(ed)?,
         "elems_floor" => elems_floor(ed)?,
+        "tower" => tower(ed)?,
         _ => return Ok(false),
     }
     Ok(true)

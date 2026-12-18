@@ -1291,6 +1291,68 @@ mod tests {
         assert!(diff(&moved, &first) <= 2, "while moving the frame is the plain one");
     }
 
+    /// The sun's map is drawn once per still frame: the samples move the sun within its disc
+    /// for the shading only, so 8 samples cost one shadow pass, not eight.
+    #[test]
+    fn samples_of_a_still_frame_share_one_shadow_map() {
+        let (s, cam) = box_on_plate();
+        let mut v = match Views::new(&s, 1, (96, 64)) {
+            Ok(v) => v,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        if !v.r.hdr_available() {
+            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+        }
+        v.fx = Some(realistic_fx(8, false));
+        v.r.accum_cap = None;
+        // settle the quality ladder first: its steps may resize the map
+        for _ in 0..crate::perf::LADDER + 8 {
+            v.frame(std::slice::from_ref(&cam));
+        }
+        assert!(v.r.shadow_draws() >= 1, "the plain sample draws the map");
+        let mut cam2 = cam.clone();
+        cam2.orbit(30.0, 0.0);
+        v.frame(std::slice::from_ref(&cam2));
+        assert_eq!(v.r.accumulated(), 1, "a turned camera starts over");
+        let first = v.r.shadow_draws();
+        for _ in 0..7 {
+            v.frame(std::slice::from_ref(&cam2));
+        }
+        assert_eq!(v.r.accumulated(), 8);
+        assert_eq!(v.r.shadow_draws(), first, "no shadow pass for the later samples");
+    }
+
+    /// Time of an accumulation sample with and without screen-space reflections, printed for the
+    /// record; the bound only catches a runaway march.
+    #[test]
+    fn reflections_cost_of_a_sample_is_printed() {
+        let (s, cam) = box_on_plate();
+        let time = |refl: bool| -> Option<f64> {
+            let mut v = Views::new(&s, 1, (320, 240)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.fx = Some(crate::graphics::FrameFx { reflections: refl, ..realistic_fx(64, true) });
+            v.r.accum_cap = None;
+            for _ in 0..crate::perf::LADDER + 4 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            let mut c2 = cam.clone();
+            c2.orbit(10.0, 0.0);
+            v.frame(std::slice::from_ref(&c2));
+            let t = std::time::Instant::now();
+            for _ in 0..20 {
+                v.frame(std::slice::from_ref(&c2));
+            }
+            Some(t.elapsed().as_secs_f64() * 1000.0 / 20.0)
+        };
+        let (Some(off), Some(on)) = (time(false), time(true)) else {
+            return eprintln!("timing skipped: no adapter with HDR targets");
+        };
+        eprintln!("render-p2 timing: sample {off:.2} ms without reflections, {on:.2} ms with ({:+.0}%)", (on / off - 1.0) * 100.0);
+        assert!(on < off * 4.0 + 5.0, "reflections {on} ms vs {off} ms");
+    }
+
     /// Accumulation off: a realistic frame draws once and rests at once, as before.
     #[test]
     fn one_sample_realistic_frames_rest_at_once() {
@@ -1363,6 +1425,41 @@ mod tests {
         for (x, y) in [(1, 1), (94, 1), (1, 94), (94, 94)] {
             assert!(diff(&px(&on, x, y), &px(&off, x, y)) <= 6, "far corner ({x},{y}) keeps its pixel");
         }
+    }
+
+    /// Water mirrors a red block standing behind it once the frame has gathered samples (screen
+    /// space, from the mean so far); the plain sample mirrors only the sky there.
+    #[test]
+    fn still_water_mirrors_the_model_beside_it() {
+        use crate::style::SkyPreset;
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let red = crate::scene::tag_rgb([200, 30, 30], false);
+        let (x0, x1, y0, y1, h) = (-1.5_f32, 1.5_f32, 3.0_f32, 4.0_f32, 3.0_f32);
+        let mut m = vec![quad(1, 25, [[-6., -6., 0.], [6., -6., 0.], [6., 3., 0.], [-6., 3., 0.]])];
+        m.push(quad(2, red, [[x0, y0, 0.], [x1, y0, 0.], [x1, y0, h], [x0, y0, h]]));
+        m.push(quad(2, red, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]));
+        let s = Scene::new(m);
+        let cam = OrbitCamera {
+            target: Vec3::new(0.0, 1.0, 0.8),
+            yaw: -std::f32::consts::FRAC_PI_2,
+            pitch: 0.18,
+            distance: 9.0,
+            scene_radius: 6.0,
+            ..Default::default()
+        };
+        let size = (96_u32, 96_u32);
+        let shot = |frames| {
+            render_rgba(&s, &cam, size, &Look { realistic: true, frames, bloom: false, sky: Some(SkyPreset::Noon), ..Look::default() })
+        };
+        let (Ok(plain), Ok(still)) = (shot(1), shot(12)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        // the block's mirror image: its face mirrored below the water
+        let c = cam.view_proj(1.0) * Vec3::new(0.0, y0, -0.8).extend(1.0);
+        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 96.0) as usize);
+        let lean = |p: [u8; 3]| i32::from(p[0]) - i32::from(p[2]);
+        let (a, b) = (px(&plain, x, y), px(&still, x, y));
+        assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: plain {a:?}, gathered {b:?}");
     }
 
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than

@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3D-д харуулах зүйл байхгүй",
  "v3d.view_name": "3D харагдац",
  "cmd.view.orbit_center": "Загварын төвийг тойрон эргэх",
- "cmd.view.orbit_auto": "Загварыг автоматаар тойрон эргэх"
+ "cmd.view.orbit_auto": "Загварыг автоматаар тойрон эргэх",
+ "v3d.render.title": "Рендерийн тохиргоо",
+ "v3d.render.sky": "Тэнгэр",
+ "v3d.render.sky.studio": "Студи (тэнгэргүй)",
+ "v3d.render.sky.morning": "Өглөө",
+ "v3d.render.sky.noon": "Үд",
+ "v3d.render.sky.evening": "Орой",
+ "v3d.render.sky.overcast": "Үүлэрхэг",
+ "v3d.render.bloom": "Гялбааны эргэн тойрны туяа",
+ "v3d.render.quality": "Чанар",
+ "v3d.render.fast": "Хурдан",
+ "v3d.render.high": "Өндөр"
 }

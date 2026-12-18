@@ -55,6 +55,7 @@
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
 //!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
+//!   scene NAME        an acceptance scene (`shot_scenes`: tower, complib, all3d...) built in the editor
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
 //!   shots N [EXTRA]   N frames into the sequence      ai-wait [MAXSEC [EVERYSEC]]  until the assistant settles
 //!   ai-apply [optional] [as-is]  review and apply the plan of the assistant; `optional`: nothing to apply
@@ -807,6 +808,12 @@ pub fn run(
             },
             "click-demo" => {
                 crate::click_edit::demo(&mut app.ed, &s.arg).map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
+            "scene" => {
+                if !crate::shot_scenes::build(&mut app.ed, &s.arg).map_err(|e| err(&e))? {
+                    return Err(err("no such scene"));
+                }
                 app.plan.fit(&app.ed);
             }
             "area-demo" => {

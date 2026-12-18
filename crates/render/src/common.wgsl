@@ -205,3 +205,73 @@ fn haze(c: vec3<f32>, dist: f32) -> vec3<f32> {
     let f = 1.0 - exp(-x * x * 3.0 * k);
     return mix(c, u.sky[1].xyz, clamp(f, 0.0, 0.5));
 }
+
+// Lattice hash for value noise: integer cell coordinates, odd multipliers, then a public-domain
+// 32-bit avalanche finalizer (xorshift-multiply). Integer maths, so equal on every GPU.
+fn hash21(p: vec2<f32>) -> f32 {
+    let c = vec2<u32>(bitcast<u32>(i32(floor(p.x))), bitcast<u32>(i32(floor(p.y))));
+    var h = (c.x * 0x9e3779b1u) ^ (c.y * 0x85ebca77u);
+    h = h ^ (h >> 16u);
+    h = h * 0x7feb352du;
+    h = h ^ (h >> 15u);
+    h = h * 0x846ca68bu;
+    h = h ^ (h >> 16u);
+    return f32(h >> 8u) / 16777216.0;
+}
+
+fn vnoise2(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let s = f * f * (vec2<f32>(3.0) - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2<f32>(1.0, 0.0)), s.x),
+               mix(hash21(i + vec2<f32>(0.0, 1.0)), hash21(i + vec2<f32>(1.0, 1.0)), s.x), s.y);
+}
+
+
+// The sky is painted behind the model (flag 2 of `post.x`): reflections then mirror that sky.
+fn painted_sky() -> bool {
+    return (u32(u.post.x + 0.5) & 2u) != 0u;
+}
+
+// The open ground seen from `o` along `d` (d.z < 0): a plane at the ground level lit like a
+// model face (sky from above, the sun), mottled meadow tones, fading into the horizon haze.
+fn ground_env(o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
+    let far = u.sky[1].xyz;
+    let t = (u.view.w - o.z) / min(d.z, -1e-5);
+    if (t <= 0.0) { return far; }
+    let p = (o + d * t).xy;
+    // detail finer than a pixel at that distance would only shimmer: it fades out
+    let fine = 1.0 - smoothstep(15.0, 60.0, t);
+    let wide = 1.0 - smoothstep(250.0, 1200.0, t);
+    let mott = 1.0 + wide * (0.22 * vnoise2(p * 0.07) - 0.11) + fine * (0.16 * vnoise2(p * 0.8) - 0.08);
+    let tint = mix(vec3<f32>(0.25, 0.29, 0.19), vec3<f32>(0.31, 0.30, 0.22), vnoise2(p * 0.021 + vec2<f32>(7.3, 1.9)) * wide);
+    let l = normalize(-u.light_dir.xyz);
+    let sun = u.sun.xyz * max(l.z, 0.0) * (1.0 - step(0.5, u.tone.y));
+    let top = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
+    let lit = tint * mott * (top * 0.62 + sun);
+    let k = 1.0 - exp(-t / max(u.eye.w * 14.0, 180.0));
+    return mix(lit, far, clamp(k, 0.0, 1.0));
+}
+
+// The analytic sky from `o` along `d`: horizon band, zenith above, the ground plane below, the
+// air glowing around the sun and, with `disc`, the sun's disc (radiance, before exposure).
+fn sky_env(o: vec3<f32>, d: vec3<f32>, disc: bool) -> vec3<f32> {
+    if (d.z < 0.0) { return ground_env(o, d); }
+    var c = mix(u.sky[1].xyz, u.sky[0].xyz, pow(clamp(d.z, 0.0, 1.0), 0.55));
+    if (u.tone.y < 0.5) {
+        let s = normalize(-u.light_dir.xyz);
+        let cg = max(dot(d, s), 0.0);
+        c = c + u.sun.xyz * (0.6 * pow(cg, 400.0) + 0.06 * pow(cg, 8.0));
+        if (disc) {
+            let r = max(u.post.w, 0.004);
+            c = c + u.sun.xyz * 40.0 * smoothstep(cos(r * 1.15), cos(r * 0.85), cg);
+        }
+    }
+    return c;
+}
+
+// What a surface at `o` mirrors along `d`: the painted sky, else the viewport's sky bands.
+fn env_at(o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
+    if (painted_sky()) { return sky_env(o, d, false); }
+    return sky_dir(d);
+}
