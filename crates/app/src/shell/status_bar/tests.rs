@@ -774,6 +774,17 @@ fn an_instruction_the_cursor_would_cut_reads_whole_without_the_cursor() {
     assert_eq!(instruction_whole(1920.0, &need(300.0), Some(200.0)), fit(1920.0, &need(300.0)));
 }
 
+#[test]
+fn an_instruction_still_cut_without_the_cursor_takes_the_room_of_the_labels() {
+    let n = need(900.0);
+    let bare = fit(1280.0, &Need { coords: 0.0, ..n.clone() });
+    let first = bare.hint + 60.0;
+    assert!(bare.hint > 0.0 && bare.hint < first && first < 900.0, "{bare:?}");
+    let f = instruction_whole(1280.0, &n, Some(first));
+    assert!(f.hint >= first && f.compacted > 0 && !f.labels, "{f:?}");
+    assert!(f.used() <= 1280.0 + 0.5, "nothing overlaps: {f:?}");
+}
+
 /// Every Arabic word painted on the bar has joined letters: none of the stored code points is left.
 #[test]
 fn arabic_bar_paints_joined_letters_only() {
