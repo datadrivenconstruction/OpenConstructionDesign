@@ -17,5 +17,18 @@ class Registry(unittest.TestCase):
         self.assertEqual(codes[:2], ["en", "ru"])
 
 
+class Hashes(unittest.TestCase):
+    def test_cmd_noeffect_keys_are_hashed_in_every_locale(self):
+        # a translated key without a hash counts as never applied and is re-translated
+        en = i18n_work.read(i18n_work.DATA / "en" / "cmd_noeffect.json")
+        for loc in i18n_work.locales():
+            if loc == "en":
+                continue
+            have = i18n_work.read(i18n_work.target(loc, "cmd_noeffect"))
+            hs = i18n_work.load_hashes(loc)
+            for k in have:
+                self.assertEqual(hs.get(k), i18n_work.h(en[k]), f"{loc}: {k}")
+
+
 if __name__ == "__main__":
     unittest.main()
