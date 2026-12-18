@@ -282,6 +282,38 @@ fn the_beam_schedule_has_a_weight_column_that_adds_up_to_the_tonnage() {
 }
 
 #[test]
+fn a_beam_without_density_makes_the_weight_total_partial_and_is_named() {
+    let mut ed = steel();
+    let lv = ed.level;
+    let tc = ed.model.add_member_type("MYSTERY", &MemberShape::Rect { b: 0.1, h: 0.1 }, "Unobtainium").unwrap();
+    let id = ed
+        .model
+        .add_beam(&BeamSpec {
+            top_level: None,
+            level: lv,
+            member_type: tc,
+            a: (0.0, 9.0, 0.0),
+            b: (3.0, 9.0, 0.0),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Pos,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::Auto,
+            join_end: BeamJoin::Auto,
+        })
+        .unwrap();
+    ed.reload().unwrap();
+    let (v, _) = call(&ed, "qto_partial", "create_schedule", json!({"cat": "beam", "columns": ["id", "type", "kg", "vol"]}));
+    let kg = total(&v, "kg");
+    near(&kg["total"], 9812.5, "kg of the rows that have a density");
+    assert!(kg["partial"].as_str().unwrap().contains("3 of 4"), "{v}");
+    assert_eq!(kg["rows_without_value"], json!([id]), "{v}");
+    assert!(total(&v, "vol").get("partial").is_none(), "volume is complete: {v}");
+}
+
+#[test]
 fn room_areas_by_use_count_the_net_floor() {
     let (mut ed, ids) = rooms();
     for (id, k) in ids.iter().zip(["office", "ward", "ward"]) {
