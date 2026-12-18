@@ -1,0 +1,9 @@
+# Vertical fins that turn to a point, horizontal brise-soleil and a perforated screen: built by scripted assistant calls (tests/ai_complex/10_facade_fins.json), applied, seen in 3D
+size 1400x900
+ai-demo file:tests/ai_complex/10_facade_fins.json
+ai-apply
+run view.3d
+wait 4
+cam -8,-20,9 12,5,5
+frames 30
+shot 10_facade_fins.png

@@ -383,6 +383,37 @@ impl Ramp {
         self.flights.last().map_or(self.def.base_z, |f| f.z1)
     }
 
+    /// Railing paths along the run edges (left, right of the ascent), on the walking surface:
+    /// up each run, flat across a landing, round the outer corner of a corner landing.
+    pub fn edge_paths(&self) -> [Vec<crate::math::V3>; 2] {
+        let h = self.def.width / 2.0;
+        let mut out = [vec![], vec![]];
+        for (e, path) in out.iter_mut().enumerate() {
+            let s = if e == 0 { 1.0 } else { -1.0 };
+            let off = |f: &RampFlight| v2(-f.dir.y, f.dir.x) * (h * s);
+            for (i, f) in self.flights.iter().enumerate() {
+                let a = f.start + off(f);
+                if let Some(p) = i.checked_sub(1).and_then(|k| self.flights.get(k)) {
+                    // where the two edge lines cross is the landing's corner on this side
+                    let (pa, d) = (p.end() + off(p), p.dir);
+                    let den = d.cross(f.dir);
+                    if den.abs() > 1e-6 {
+                        let t = (a - pa).cross(f.dir) / den;
+                        if t > 1e-6 {
+                            let c = pa + d * t;
+                            path.push(v3(c.x, c.y, p.z1));
+                        }
+                    }
+                }
+                path.push(v3(a.x, a.y, f.z0));
+                let b = f.end() + off(f);
+                path.push(v3(b.x, b.y, f.z1));
+            }
+            path.dedup_by(|x, y| (*x - *y).len() < 1e-9);
+        }
+        out
+    }
+
     pub fn qty(&self) -> RampQty {
         let (w, t) = (self.def.width, self.def.thickness);
         let run: f64 = self.flights.iter().map(|f| f.len).sum();
@@ -488,6 +519,22 @@ mod tests {
             landing: 1.5,
             max_run: 9.0,
         }
+    }
+
+    #[test]
+    fn edge_paths_climb_the_runs_and_turn_round_the_outer_landing_corner() {
+        // up x 6 m, then a left turn up y: the right edge goes round the corner landing
+        let r = def(vec![v2(0.0, 0.0), v2(6.0, 0.0), v2(6.0, 8.0)], 0.9).layout().unwrap();
+        assert_eq!(r.flights.len(), 2, "{r:?}");
+        let [left, right] = r.edge_paths();
+        for (p, y0) in [(&left, 0.6), (&right, -0.6)] {
+            assert!((p[0].y - y0).abs() < 1e-9 && p[0].z.abs() < 1e-9, "{p:?}");
+            assert!((p.last().unwrap().z - r.top_z()).abs() < 1e-9, "{p:?}");
+            assert!(p.windows(2).all(|w| w[1].z >= w[0].z - 1e-9), "{p:?}");
+        }
+        let corner = r.flights[0].z1;
+        assert!(right.iter().any(|q| (q.x - 6.6).abs() < 1e-9 && (q.y + 0.6).abs() < 1e-9 && (q.z - corner).abs() < 1e-9), "{right:?}");
+        assert!(!left.iter().any(|q| q.x > 5.4 + 1e-9 && q.y < 0.6 - 1e-9), "the inner edge cuts the landing: {left:?}");
     }
 
     #[test]

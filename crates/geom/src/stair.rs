@@ -487,6 +487,41 @@ impl Stair {
         out
     }
 
+    /// A spiral edge at `rad` from the core centre: the nosing of every tread, then the top tread's end.
+    fn spiral_edge(&self, rad: f64) -> Vec<V3> {
+        // a tread ring is its outer arc from the nosing on, then the core arc back (see layout)
+        let ends = |l: &Landing| -> Option<(V2, V2, V2)> {
+            let (o, i, o_end) = (*l.ring.first()?, *l.ring.last()?, *l.ring.get((l.ring.len() / 2).checked_sub(1)?)?);
+            Some((o, i, o_end))
+        };
+        let Some((o0, i0, _)) = self.winders.first().and_then(ends) else {
+            return vec![];
+        };
+        let Shape::Spiral { radius, core, .. } = self.shape else {
+            return vec![];
+        };
+        let c = (o0 * core - i0 * radius) * (1.0 / (core - radius));
+        let at = |p: V2, z: f64| {
+            let d = p - c;
+            let q = c + d * (rad / d.len().max(1e-12));
+            v3(q.x, q.y, z)
+        };
+        let mut out: Vec<V3> = self.winders.iter().filter_map(|l| Some(at(ends(l)?.0, l.top))).collect();
+        if let Some((_, _, end)) = self.winders.last().and_then(ends) {
+            out.push(at(end, self.winders.last().map_or(0.0, |l| l.top)));
+        }
+        out
+    }
+
+    /// Railing paths (left, right): the edge paths, and for a spiral its core and outer edges.
+    pub fn rail_paths(&self) -> [Vec<V3>; 2] {
+        match self.shape {
+            // left of the ascent is the core side
+            Shape::Spiral { radius, core, .. } => [self.spiral_edge(core), self.spiral_edge(radius)],
+            _ => self.edge_paths(),
+        }
+    }
+
     /// Railing paths along the edges (left, right): points on the nosing line, landings along the edge.
     pub fn edge_paths(&self) -> [Vec<V3>; 2] {
         let (r, t) = (self.riser, self.tread);

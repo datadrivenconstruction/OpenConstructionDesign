@@ -1,0 +1,318 @@
+{
+ "prompt": "A hip roof house and a gable roof house with a dormer",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "House A walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       10,
+       0
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       10,
+       0
+      ],
+      "b": [
+       10,
+       7
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       10,
+       7
+      ],
+      "b": [
+       0,
+       7
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       0,
+       7
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Hip roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        7
+       ],
+       [
+        0,
+        7
+       ]
+      ],
+      "slope": 30,
+      "overhang": 0.5
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "House B walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       14,
+       0
+      ],
+      "b": [
+       24,
+       0
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       24,
+       0
+      ],
+      "b": [
+       24,
+       7
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       24,
+       7
+      ],
+      "b": [
+       14,
+       7
+      ],
+      "height": 3.0
+     },
+     {
+      "a": [
+       14,
+       7
+      ],
+      "b": [
+       14,
+       0
+      ],
+      "height": 3.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Gable roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        14,
+        0
+       ],
+       [
+        24,
+        0
+       ],
+       [
+        24,
+        7
+       ],
+       [
+        14,
+        7
+       ]
+      ],
+      "slope": 35,
+      "overhang": 0.5
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Gable",
+    "target": {
+     "refs": [
+      "roof:n10"
+     ]
+    },
+    "set": {
+     "form": "gable"
+    }
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Dormer opening",
+    "target": {
+     "refs": [
+      "roof:n10"
+     ]
+    },
+    "set": {
+     "openings": [
+      {
+       "ring": [
+        [
+         17,
+         1.2
+        ],
+        [
+         19,
+         1.2
+        ],
+        [
+         19,
+         2.8
+        ],
+        [
+         17,
+         2.8
+        ]
+       ],
+       "dormer": true
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Dormer walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       17,
+       1.2
+      ],
+      "b": [
+       19,
+       1.2
+      ],
+      "base_offset": 3.8402,
+      "height": 1.4598
+     },
+     {
+      "a": [
+       17,
+       2.8
+      ],
+      "b": [
+       17,
+       1.2
+      ],
+      "base_offset": 3.8402,
+      "height": 1.4598
+     },
+     {
+      "a": [
+       19,
+       1.2
+      ],
+      "b": [
+       19,
+       2.8
+      ],
+      "base_offset": 3.8402,
+      "height": 1.4598
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Dormer window",
+    "cat": "window",
+    "items": [
+     {
+      "wall": "wall:n11",
+      "along": 1.0,
+      "width": 1.2,
+      "height": 1.0,
+      "sill": 0.2
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Dormer roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        16.85,
+        1.0
+       ],
+       [
+        19.15,
+        1.0
+       ],
+       [
+        19.15,
+        3.0
+       ],
+       [
+        16.85,
+        3.0
+       ]
+      ],
+      "offset": 5.3
+     }
+    ]
+   }
+  ]
+ ],
+ "expect": {
+  "roof": 3,
+  "wall": 11
+ }
+}
