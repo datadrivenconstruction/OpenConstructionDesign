@@ -184,7 +184,7 @@
  "norm_rule.fr.res.tread": "Umumiy zinaning bosqich kengligi kamida 0,28 m",
  "norm_rule.fr.stair.sw_house": "Xonadon ichidagi zina eni kamida 0,8 m",
  "norm_rule.fr.step": "Qadam qoidasi: 2 x balandlik + kenglik 0,6 dan 0,64 m gacha",
- "norm_rule.generic.access.door_width": "Qulay yoʻldagi eshiklar paketdagi nogironlar aravachasining sof kengligidan tor emas (door.clear_min.accessible); bu yerda eshik kengligi — tavaqa ochilishi, sof kenglik biroz kichikroq",
+ "norm_rule.generic.access.door_width": "Qulay yoʻldagi eshiklar paketdagi nogironlar aravachasining sof kengligidan tor emas (door.clear_min.accessible); bu yerda eshik kengligi: tavaqa ochilishi, sof kenglik biroz kichikroq",
  "norm_rule.generic.adjacency.residential": "Oshxona yashash xonasi, zal yoki koridorga ochiladi; oshxonaga hojatxona yoki hammom eshigi ochilmaydi",
  "norm_rule.generic.circulation.office": "Koridor va zallar pol maydonining ko'pi bilan 25 % i",
  "norm_rule.generic.circulation.residential": "Koridor va zallar xonadon maydonining ko'pi bilan 18 % i",

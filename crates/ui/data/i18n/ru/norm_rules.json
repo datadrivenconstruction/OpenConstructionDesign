@@ -184,7 +184,7 @@
  "norm_rule.fr.res.tread": "Проступь общей лестницы не менее 0.28 м",
  "norm_rule.fr.stair.sw_house": "Ширина внутриквартирной лестницы не менее 0.8 м",
  "norm_rule.fr.step": "Шаг: 2 подъёма + проступь от 0.6 до 0.64 м",
- "norm_rule.generic.access.door_width": "Двери на доступном маршруте не уже ширины в свету для кресла-коляски из пакета (door.clear_min.accessible); здесь ширина двери — проём полотна, ширина в свету немного меньше",
+ "norm_rule.generic.access.door_width": "Двери на доступном маршруте не уже ширины в свету для кресла-коляски из пакета (door.clear_min.accessible); здесь ширина двери: проём полотна, ширина в свету немного меньше",
  "norm_rule.generic.adjacency.residential": "Кухня связана с гостиной, холлом или коридором; вход в уборную и ванную не из кухни",
  "norm_rule.generic.circulation.office": "Коридоры и холлы не более 25 % площади этажа",
  "norm_rule.generic.circulation.residential": "Коридоры и холлы не более 18 % площади жилья",
