@@ -881,11 +881,15 @@ pub fn meta_call(
         return r;
     }
     match tool {
-        Some(s) => ToolOutcome::ok(
-            json!({"tool": s.name, "group": group_of(s.name).unwrap_or("core"),
-                   "description": s.summary, "input": (s.input)().to_json()})
-            .to_string(),
-        ),
+        Some(s) => {
+            let mut out = json!({"tool": s.name, "group": group_of(s.name).unwrap_or("core"),
+                   "description": s.summary, "input": (s.input)().to_json()});
+            if s.name == "define_family" {
+                out["parts"] = json!(ddc_model::family_parts::index());
+                out["compose"] = json!(FAMILY_COMPOSE_HELP);
+            }
+            ToolOutcome::ok(out.to_string())
+        }
         None => {
             let near: Vec<String> = close_to(topic)
                 .iter()
@@ -903,6 +907,9 @@ pub fn meta_call(
         }
     }
 }
+
+/// How `define_family` composes a family in one call; sent with `help define_family` only.
+pub const FAMILY_COMPOSE_HELP: &str = "One call per family. `parts`: [{use, name, at: [x, y, z], axis: x|y|z|-x|-y|-z, mat, pattern, ...arguments}] from the list above instead of writing each solid; arguments are formulas of your parameters; s runs along axis from at, u v span the section ((x, y) for z, (y, z) for x, (x, z) for y). `sizes`: {params: [names], rows: {type name: [one value per param]}} makes every type at once. `unit`: \"mm\" reads bare numbers. Slips in units, type names, letter case, defaults and connector directions are repaired and named in `repaired`; every other problem comes back at once with its path and a fix.";
 
 /// Estimated tokens of a tool list, four characters a token as the harness counts them.
 pub fn tokens_est(tools: &[ToolSchema]) -> u64 {
