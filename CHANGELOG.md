@@ -26,7 +26,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The volume of an old family whose cut runs partly outside its body changes: only the material really removed is subtracted, so quantities of existing families with such cuts may go up (now correct).
 
 ### Drawings and clashes
-- Drawing sets number rooms without a number (101, 102, ...) and add axes. Sheet tools keep one title-block rule, space dimension chains for the coarsest scale and refuse a view centred over another view with a reason.
+- Drawing sets number rooms without a number (101, 102, ...) and add axes. Sheet tools keep one title-block rule, space dimension chains for the coarsest scale and report a view centred over another view.
 - Clash lists name runs by kind (duct, pipe, tray, conduit) as pills that select the run. Bulk clash fixing uses the ceiling of the storey only.
 
 ### Interface
