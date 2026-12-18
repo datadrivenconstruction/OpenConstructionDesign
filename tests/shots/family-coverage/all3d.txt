@@ -1,56 +1,65 @@
-# each object of the family coverage set alone in 3D at medium detail, fitted
+# each object of the family coverage set alone in 3D at medium detail, fitted to the object (not its host)
 size 900x700
 coverage-demo 1
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_01_pipe_elbow.png
 reset
 coverage-demo 2
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_02_pipe_tee.png
 reset
 coverage-demo 3
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_03_pipe_reducer.png
 reset
 coverage-demo 4
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_04_weld_neck_flange.png
 reset
 coverage-demo 5
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_05_pipe_union.png
 reset
 coverage-demo 6
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_06_check_valve.png
 reset
 coverage-demo 7
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_07_globe_valve.png
 reset
 coverage-demo 8
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_08_centrifugal_pump.png
 reset
 coverage-demo 9
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_09_duct_elbow.png
 reset
@@ -58,6 +67,7 @@ coverage-demo 10
 run view.3d
 wait 2
 cam 0.7,-0.9,1.9 0,0,2.65
+frame-comps
 frames 20
 shot cov_10_diffuser_square.png
 reset
@@ -65,12 +75,14 @@ coverage-demo 11
 run view.3d
 wait 2
 cam 0.7,-0.9,1.9 0,0,2.65
+frame-comps
 frames 20
 shot cov_11_diffuser_round.png
 reset
 coverage-demo 12
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_12_fire_damper.png
 reset
@@ -78,6 +90,7 @@ coverage-demo 13
 run view.3d
 wait 2
 cam 1.7,-1.5,1.6 0,0.28,2.55
+frame-comps
 frames 20
 shot cov_13_fan_coil.png
 reset
@@ -85,6 +98,7 @@ coverage-demo 14
 run view.3d
 wait 2
 cam 0.9,1.9,2.0 0,0,1.65
+frame-comps
 frames 20
 shot cov_14_distribution_panel.png
 reset
@@ -92,6 +106,7 @@ coverage-demo 15
 run view.3d
 wait 2
 cam 0.9,-1.1,1.8 0,0,2.68
+frame-comps
 frames 20
 shot cov_15_recessed_luminaire.png
 reset
@@ -99,89 +114,104 @@ coverage-demo 16
 run view.3d
 wait 2
 cam 0.45,0.9,0.55 0,0,0.3
+frame-comps
 frames 20
 shot cov_16_socket_outlet.png
 reset
 coverage-demo 17
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_17_cable_tray_bend.png
 reset
 coverage-demo 18
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_18_wc.png
 reset
 coverage-demo 19
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_19_washbasin.png
 reset
 coverage-demo 20
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_20_floor_drain.png
 reset
 coverage-demo 21
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_21_beam_end_plate.png
 reset
 coverage-demo 22
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_22_anchor_bolt_group.png
 reset
 coverage-demo 23
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_23_hollow_core_slab.png
 reset
 coverage-demo 24
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_24_rebar_stirrup.png
 reset
 coverage-demo 25
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_25_door.png
 reset
 coverage-demo 26
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_26_casement_window.png
 reset
 coverage-demo 27
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_27_stair_stringer.png
 reset
 coverage-demo 28
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_28_desk.png
 reset
 coverage-demo 29
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_29_chair.png
 reset
 coverage-demo 30
 run view.3d
 wait 2
+frame-comps
 frames 20
 shot cov_30_meeting_table.png
