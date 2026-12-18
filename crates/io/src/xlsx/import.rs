@@ -2004,6 +2004,22 @@ struct SlabRow {
 /// Regions per level, or why that level cannot be checked.
 type StagedRegions = HashMap<i64, Result<Vec<ddc_geom::rooms::Region>, String>>;
 
+/// A scratch file of its own: the clock alone repeats within one tick (15 ms on Windows) and
+/// two threads of one process would stage into, and delete, the same copy.
+fn stage_path() -> std::path::PathBuf {
+    let stamp = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    stage_path_at(stamp)
+}
+
+fn stage_path_at(stamp: u128) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let n = N.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!("ddc_xlsx_stage_{}_{stamp}_{n}.db", std::process::id()))
+}
+
 /// Closed regions of `levels` as they will be once `geo` (the book's staged wall, type and
 /// level edits) is applied. The edits run on a throwaway copy of the model, so nothing is
 /// written to the open document. A copy or a read that fails is an Err for the level: the
@@ -2015,10 +2031,7 @@ fn staged_regions(model: &Model, geo: &[Edit], levels: &[i64]) -> StagedRegions 
     if geo.is_empty() {
         return read(model);
     }
-    let stamp = web_time::SystemTime::now()
-        .duration_since(web_time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let path = std::env::temp_dir().join(format!("ddc_xlsx_stage_{}_{stamp}.db", std::process::id()));
+    let path = stage_path();
     let run = || -> Result<StagedRegions, String> {
         model.snapshot_to(&path).map_err(|e| e.to_string())?;
         let p = path.to_str().ok_or("temp path is not UTF-8")?;
@@ -4030,5 +4043,28 @@ mod tests_outline {
         let _g = units::DecGuard::set(Some(units::Dec::Comma));
         let got = parse_outline("0 0; 1,5 0; 1,5 1,5", 1.0).unwrap();
         assert!(got.contains(&(1.5, 1.5)), "{got:?}");
+    }
+}
+
+#[cfg(test)]
+mod stage_path_tests {
+    use super::stage_path_at;
+
+    /// The same clock tick must never name one scratch copy for two stagings.
+    #[test]
+    fn one_clock_tick_gives_distinct_scratch_files() {
+        let t = 1_700_000_000_000_000_000u128;
+        let all: Vec<_> = (0..64).map(|_| stage_path_at(t)).collect();
+        let set: std::collections::HashSet<_> = all.iter().collect();
+        assert_eq!(set.len(), all.len(), "{all:?}");
+    }
+
+    #[test]
+    fn threads_never_share_a_scratch_file() {
+        let t = 1_700_000_000_000_000_000u128;
+        let hs: Vec<_> = (0..8).map(|_| std::thread::spawn(move || (0..50).map(|_| stage_path_at(t)).collect::<Vec<_>>())).collect();
+        let all: Vec<_> = hs.into_iter().flat_map(|h| h.join().unwrap()).collect();
+        let set: std::collections::HashSet<_> = all.iter().collect();
+        assert_eq!(set.len(), all.len());
     }
 }
