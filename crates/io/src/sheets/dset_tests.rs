@@ -1239,6 +1239,25 @@ fn a_building_on_a_large_site_is_drawn_without_the_site() {
     assert!(rep.overlaps.is_empty(), "overlaps: {:?}", rep.overlaps);
 }
 
+/// Paving, gravel paths and an asphalt car park around the building are its site, as a lawn is:
+/// the plans stay at 1:100 and every view is cut to the building.
+#[test]
+fn paving_gravel_and_asphalt_around_the_building_are_its_site() {
+    let (mut m, made) = building(2).unwrap();
+    let lv = m.level_list().unwrap()[0].0;
+    ground(&mut m, lv, [-150.0, -150.0, 150.0, 150.0], "Paving");
+    ground(&mut m, lv, [-250.0, -20.0, -150.0, 20.0], "Gravel");
+    ground(&mut m, lv, [150.0, -60.0, 300.0, 60.0], "Asphalt");
+    let site = m.site_elements().unwrap();
+    assert_eq!(site.iter().filter(|s| s.0 == "solid").count(), 3, "{site:?}");
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
+    assert!((p.plan_scale - 100.0).abs() < 1e-9, "plans 1:{}", p.plan_scale);
+    assert!(p.view_scale <= 200.0, "sections and elevations 1:{}", p.view_scale);
+}
+
 /// A view alone on a sheet stands in the middle of the room beside the title block, full
 /// height, not in the middle of the whole sheet (#72).
 #[test]
