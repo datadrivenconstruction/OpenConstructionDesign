@@ -1,5 +1,14 @@
 # What's new
 
+## 2.0.5
+- AI generation: ask for a building in chat and get roofs on frames, beams under floors, parametric families from a description (parameters, formulas, visibility, checked connectors), rooms furnished by use, and sprinklers, lights and diffusers laid on a grid.
+- AI sheets and speed: it places and rescales views on sheets and dimensions drawing views; Apply no longer stalls on large models; refusals explain what to change.
+- Point clouds: open E57, LAS, LAZ, PLY, PTS and XYZ scans; snap walls to the scan, create levels from scanned floors, and see the deviation of the model from the scan.
+- Drawings: each view at its own scale, framed on the building.
+- Clashes: fix them in bulk by system and type, with sized sleeves and give-way jogs.
+- The command line renders saved 3D views by name.
+- After a crash the newer AI draft comes back; IFC files with bad coordinates no longer break import.
+
 ## 2.0.4
 - Clashes: repeated clashes are grouped by system and type and fixed with one click; touches are warnings, penetrations are measured; pipes jog around each other.
 - AI: 12 more hand-tool edits, drafts that survive exit, a region of a picture or PDF at full resolution, whole-building 3D renders, a name for every step.
