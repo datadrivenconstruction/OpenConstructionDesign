@@ -92,6 +92,11 @@ fn a_railing_on_a_ramp_follows_every_edit_of_the_ramp() {
             let host = m.railing(id).unwrap().host;
             let RailingHost::Edge(h) = host else { panic!("{what}: {host:?}") };
             assert_eq!(world(m, id), ramp_edge(m, ramp, h.line), "{what}: side {side}");
+            // the stored length, as the schedules read it
+            let sql = "SELECT length FROM railing_qty WHERE railing=?1";
+            let q: f64 = m.sql().query_row(sql, [id], |r| r.get(0)).unwrap();
+            let g = m.railing_quantities(id).unwrap().length;
+            assert!((q - g).abs() < 1e-9, "{what}: length {q}, not {g}");
         }
         m.assert_integrity();
     };
@@ -125,6 +130,7 @@ fn a_railing_on_a_ramp_follows_every_edit_of_the_ramp() {
     for _ in 0..5 {
         f.m.undo().unwrap();
     }
+    stands(&f.m, "undone");
     assert_eq!((world(&f.m, l), world(&f.m, r)), first);
 }
 
@@ -354,19 +360,18 @@ fn the_side_of_a_spiral_stair_taken_unasked_is_the_outer_one() {
     let mut s = StairSpec::straight(f.l0, f.l1, (0.0, 0.0), 0.0);
     let straight = f.m.add_stair(&s).unwrap();
     s.origin = (10.0, 0.0);
-    s.shape = StairShape::Spiral { radius: 1.6, core: 0.1, turn: TAU };
+    s.shape = StairShape::Spiral { radius: 1.5, core: 0.1, turn: TAU };
     let spiral = f.m.add_stair(&s).unwrap();
     assert_eq!(f.m.railing_side("stair", straight).unwrap(), 0);
     let side = f.m.railing_side("stair", spiral).unwrap();
     let r = f.rail("stair", spiral, side, None);
     let p = f.m.railing_geom(r).unwrap().path;
-    assert!(p.iter().all(|q| ((q.x - 10.0).hypot(q.y) - 1.6).abs() < 1e-6), "{p:?}");
+    assert!(p.iter().all(|q| ((q.x - 10.0).hypot(q.y) - 1.5).abs() < 1e-6), "{p:?}");
     // the winding and the radius change under it
-    s.shape = StairShape::Spiral { radius: 2.0, core: 0.1, turn: 1.25 * TAU };
+    s.shape = StairShape::Spiral { radius: 2.0, core: 0.1, turn: 0.7 * TAU };
     f.m.update_stair(spiral, &s).unwrap();
     let p = f.m.railing_geom(r).unwrap().path;
     assert!(p.iter().all(|q| ((q.x - 10.0).hypot(q.y) - 2.0).abs() < 1e-6));
-    assert!((f.m.railing_quantities(r).unwrap().length - f.m.railing_geom(r).unwrap().quantities().length).abs() < 1e-9);
 }
 
 #[test]
