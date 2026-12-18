@@ -1134,6 +1134,11 @@ pub fn route_tree(
         })
         .collect();
     while !left.is_empty() {
+        // nothing is joined yet and every search was given up: the source itself is closed in
+        if tree.branches.is_empty() && s.given_up >= FULL_SEARCHES {
+            tree.failed.append(&mut left);
+            break;
+        }
         // nearest target to the tree first (to the source while the tree is empty)
         let far = rules.far_first && left.len() == targets.len();
         let (pos, &ti) = left

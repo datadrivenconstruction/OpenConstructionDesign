@@ -18376,7 +18376,7 @@
           }
         ]
       },
-      "summary": "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i. A problem writes nothing.",
+      "summary": "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.",
       "surface": "all",
       "text": "api.cmd.author_scene",
       "version": 4

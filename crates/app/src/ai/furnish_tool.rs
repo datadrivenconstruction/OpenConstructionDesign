@@ -681,15 +681,18 @@ pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Ve
     let air = air_terminal(known, &size);
     let lead = air.is_none().then(|| lead_up(known, &size)).flatten();
     let homes = air.is_some() && Floor::of(m, level).lived_in;
+    let under = soffit(m, level);
+    let clear_z = under_beams(m, level, under);
+    // the main takes its height over every terminal's bend
+    let all_air: f64 = match &air {
+        Some(t) => rooms.iter().filter_map(|a| t.need(m, a, homes)).sum(),
+        None => 0.0,
+    };
     let mut items = vec![];
     let mut notes = vec![];
     for a in &rooms {
         // the air a room of this use needs, shared by its terminals
-        let need = air.as_ref().and_then(|t| {
-            let h = a.height.unwrap_or(3.0);
-            let (supply, extract) = room_air(use_of(m, a)?, a.area, h, homes);
-            Some(if t.extract { extract } else { supply })
-        });
+        let need = air.as_ref().and_then(|t| t.need(m, a, homes));
         if need == Some(0.0) && f["rooms"].is_null() {
             notes.push(RoomNote { room: a.label.clone(), placed: 0, note: Some("needs none of this air by its use".into()) });
             continue;
@@ -715,13 +718,12 @@ pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Ve
         let mut flow = None;
         let mut drop = None;
         if let Some(l) = &lead {
-            let under = soffit(m, level);
             if l.hangs {
                 // held by the floor above, low enough for its pipe or cable to turn into it
-                z = z.map(|z| z.max(under));
-                drop = z.map(|z| (z - under + l.above).min((z - LOW_CEILING).max(0.0)));
+                z = z.map(|_| under - FACE);
+                drop = z.map(|z| (z - clear_z + l.above).min((z - LOW_CEILING).max(0.0)));
             } else {
-                z = z.map(|z| z.min((under - l.above).max(LOW_CEILING.min(z))));
+                z = z.map(|z| z.min((clear_z - l.above).max(LOW_CEILING.min(z))));
             }
         }
         if let Some(t) = &air {
@@ -733,7 +735,8 @@ pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Ve
                 }
             }
             // the duct turns into the neck above the terminal, so it hangs that far under the floor above
-            z = z.map(|z| z.min((soffit(m, level) - t.above).max(LOW_CEILING.min(z))));
+            let main = (all_air / 3600.0 / MAIN_SPEED * 4.0 / std::f64::consts::PI).sqrt().min(FLAT_MAIN);
+            z = z.map(|z| z.min((clear_z - t.above - main / 2.0).max(LOW_CEILING.min(z))));
         }
         items.extend(
             pts.iter().map(|p| Put { family: size.family.clone(), ty: ty.clone(), at: *p, rot_deg: 0.0, facing: None, free_z: z, flow, drop }.item()),
@@ -744,19 +747,30 @@ pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Ve
 
 /// Lowest an air terminal is hung to leave room for its duct, m.
 const LOW_CEILING: f64 = 2.4;
+/// Air speed in a main, m/s, and the height past which the planner lays it flat, m.
+const MAIN_SPEED: f64 = 5.0;
+const FLAT_MAIN: f64 = 0.3;
+/// How far under the structure a piece is fixed, m.
+const FACE: f64 = 0.02;
 /// Depth of the floor above, with its finish, m.
 const FLOOR_DEPTH: f64 = 0.3;
 
 /// An air terminal family: what its duct needs above the face, and the air each type carries.
 struct AirTerminal {
     extract: bool,
-    /// Neck, bend and half the duct above the terminal's origin, m.
+    /// Neck, bend and the gap to the structure above the terminal's origin, m.
     above: f64,
     /// Types with their air, the smallest first, m3/h.
     types: Vec<(f64, String)>,
 }
 
 impl AirTerminal {
+    /// Air of its kind a room needs by its use, m3/h.
+    fn need(&self, m: &Model, a: &Area, homes: bool) -> Option<f64> {
+        let (supply, extract) = room_air(use_of(m, a)?, a.area, a.height.unwrap_or(3.0), homes);
+        Some(if self.extract { extract } else { supply })
+    }
+
     /// The smallest type that carries `q`, else the largest.
     fn for_flow(&self, q: f64) -> Option<String> {
         self.types.iter().find(|t| t.0 + 1e-6 >= q).or(self.types.last()).map(|t| t.1.clone())
@@ -815,6 +829,14 @@ fn soffit(m: &Model, level: i64) -> f64 {
     let q = "SELECT min(height) FROM wall WHERE level=?1 AND height > 2.0";
     let h = m.sql().query_row(q, [level], |r| r.get::<_, Option<f64>>(0)).ok().flatten();
     h.unwrap_or(3.0)
+}
+
+/// The same clear of the beams of the storey, m over its floor.
+fn under_beams(m: &Model, level: i64, soffit: f64) -> f64 {
+    let z = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == level)).map_or(0.0, |l| l.2);
+    let beams = m.member_meshes().unwrap_or_default();
+    let low = beams.iter().filter(|b| b.0 == "beam").map(|b| b.3.positions.iter().fold(f64::INFINITY, |l, p| l.min(p.z)) - z);
+    low.filter(|h| *h > 2.0 && *h < soffit).fold(soffit, f64::min)
 }
 
 /// Plan boxes of the components already on a level's ceiling (or floor), world metres.

@@ -114,6 +114,9 @@ pub struct NetReq {
     pub(crate) pipe_ins: Option<&'static StdRule>,
     /// Level drain turns are two 45 degree bends; set by the planner.
     pub(crate) easy_turns: bool,
+    /// Rectangular ducts up to 0.3 m high, three times as wide as high; set by the planner where
+    /// a round main finds no way.
+    pub(crate) flat: bool,
 }
 
 impl NetReq {
@@ -134,6 +137,7 @@ impl NetReq {
             plenum: None,
             pipe_ins: None,
             easy_turns: false,
+            flat: false,
         }
     }
 }
@@ -260,6 +264,8 @@ struct Site {
     bodies: Vec<(Option<i64>, Obstacle)>,
     walls: Vec<WallInfo>,
     slabs: Vec<SlabInfo>,
+    /// Bottom and top of every beam.
+    beams: Vec<(f64, f64)>,
     /// Segments of runs in the model and of runs planned so far.
     others: Vec<Routed>,
     /// Ceilings: level, outline, bottom.
@@ -546,7 +552,10 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                     Shape::Round { d }
                 }
                 (true, size, _) => {
-                    let h = 0.2f64.max(l.port.min(0.4));
+                    let h = match req.flat {
+                        true => ((area / 3.0).sqrt() / 0.05).ceil().clamp(4.0, 6.0) * 0.05,
+                        false => 0.2f64.max(l.port.min(0.4)),
+                    };
                     let w = size.map(|s| s / 1000.0).unwrap_or_else(|| {
                         ((area / h / 0.05).ceil() * 0.05).max(0.1).max(l.port)
                     });
@@ -738,7 +747,9 @@ impl Model {
     fn plan_one(&self, site: &mut Site, req: &NetReq) -> Result<(MepBuild, RouteMetrics), Error> {
         let bodies = self.bodies_of(site, req);
         if bodies.is_empty() {
-            return self.plan_clear(site, req, &[], &[]);
+            let before = (domain_of(req.kind) == Domain::Duct).then(|| site.clone());
+            let best = self.plan_clear(site, req, &[], &[]);
+            return self.or_flat(site, before, req, &[], best);
         }
         let mut tried = site.clone();
         let clear = self.plan_clear(&mut tried, req, &bodies, &bodies);
@@ -746,14 +757,39 @@ impl Model {
             *site = tried;
             return clear;
         }
+        let before = (domain_of(req.kind) == Domain::Duct).then(|| site.clone());
         let through = self.plan_clear(site, req, &[], &bodies);
-        match (clear, through) {
+        let best = match (clear, through) {
             (Ok(c), Ok(t)) if c.1.failed.len() > t.1.failed.len() => Ok(t),
             (Ok(c), _) => {
                 *site = tried;
                 Ok(c)
             }
             (Err(_), t) => t,
+        };
+        self.or_flat(site, before, req, &bodies, best)
+    }
+
+    /// `best`, or the same network as flat ducts where that serves more of the targets: a round
+    /// main takes its whole diameter from a low storey.
+    fn or_flat(
+        &self,
+        site: &mut Site,
+        before: Option<Site>,
+        req: &NetReq,
+        bodies: &[Obstacle],
+        best: Result<(MepBuild, RouteMetrics), Error>,
+    ) -> Result<(MepBuild, RouteMetrics), Error> {
+        let missed = best.as_ref().map_or(req.to.len(), |b| b.1.failed.len());
+        let free = req.size.is_none() && req.plenum.is_none() && req.friction.is_none() && !req.rect;
+        let Some(mut flat_site) = before.filter(|_| missed > 0 && free) else { return best };
+        let flat = NetReq { rect: true, flat: true, ..req.clone() };
+        match self.plan_clear(&mut flat_site, &flat, bodies, bodies) {
+            Ok(f) if f.1.failed.len() < missed => {
+                *site = flat_site;
+                Ok(f)
+            }
+            _ => best,
         }
     }
 
@@ -900,8 +936,12 @@ impl Model {
                 z1: top,
             });
         }
-        for (_, id, _, m) in self.member_meshes()? {
+        let mut beams = vec![];
+        for (kind, id, _, m) in self.member_meshes()? {
             let b = clash::Aabb::of(m.positions.iter().copied());
+            if kind == "beam" {
+                beams.push((b.min.z, b.max.z));
+            }
             obstacles.push(Obstacle::aabb(b.min, b.max, Pass::Block, id));
         }
         let mut levels: Vec<(i64, f64)> =
@@ -960,6 +1000,7 @@ impl Model {
             bodies: self.route_bodies()?,
             walls,
             slabs,
+            beams,
             others,
             ceilings,
             stacks,
@@ -1127,15 +1168,34 @@ impl Model {
             Some(n) => below(n.0, n.1 - 0.25),
             None => zl + self.top_storey_height(req, zl, &targets)?,
         };
+        // pieces that look up from under the beams are served under them: the bays between
+        // beams are closed to each other
+        let under_beams = site
+            .beams
+            .iter()
+            .filter(|b| b.0 > zl + 2.0 && b.0 < ceiling)
+            .map(|b| b.0)
+            .fold(f64::INFINITY, f64::min);
+        let up = |t: &Terminal| t.dir.is_some_and(|d| d.z > 0.999);
+        let hung = targets.iter().any(up) && targets.iter().filter(|t| up(t)).all(|t| t.at.z < under_beams - 0.1);
+        let ceiling = if hung { ceiling.min(under_beams) } else { ceiling };
         let floor_under = below(req.level, zl - 0.25);
         let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
         let trunk = size_for(req, total)?;
-        let r_max = half(&trunk.0);
-        let tee = tee_leg(req.level, trunk);
+        // flat ducts are searched at the size of a common branch: only the few metres at the
+        // source carry everything
+        let lane = match req.flat {
+            true => size_for(req, Load { flow: total.flow / (targets.len() as f64).sqrt(), ..total })?,
+            false => trunk,
+        };
+        let r_max = half(&lane.0);
+        let tee = tee_leg(req.level, lane);
         // a rectangular section bends with the larger radius about one of its axes
-        let ts = spec_of(req.level, trunk, &[]);
+        let ts = spec_of(req.level, lane, &[]);
         let r_trunk = ts.radius(false).max(ts.radius(true));
-        let min_leg = ts.min_leg().max(0.2).max(2.0 * r_trunk).max(tee);
+        let flat_bend = |s: &Section| s.envelope().wh().0 / 2.0 + 0.05;
+        let wide = if req.flat { 2.0 * flat_bend(&trunk.0) } else { 0.0 };
+        let min_leg = ts.min_leg().max(0.2).max(2.0 * r_trunk).max(tee).max(wide);
         let clearance = r_max + GAP;
         // the straight from each target's port is its own run (sized by its own load, at least
         // its connector), so it is searched at that size; the trunk's size never reaches the port
@@ -1165,6 +1225,8 @@ impl Model {
                 return invalid("mep.err.plenum_low");
             }
             hi.min(ceiling) - v
+        } else if req.flat {
+            ceiling - clearance.max(duct_half(&trunk.0) + GAP)
         } else {
             ceiling - clearance - layer_drop(req.kind)
         };
@@ -1494,6 +1556,14 @@ impl Model {
             site.stacks.extend(stack_of(&req.name, a, b, &zs));
         }
         runs.extend(extra_runs);
+        if req.flat {
+            for r in &mut runs {
+                let tight = flat_bend(&r.section);
+                if r.radius(false).max(r.radius(true)) > tight {
+                    r.bend = Some(tight);
+                }
+            }
+        }
         // metrics and the next request's clearances
         let mut m = RouteMetrics {
             variant: req.variant,
@@ -1837,7 +1907,9 @@ fn finish(site: &Site, out: &mut Planned) {
                     .iter()
                     .any(|h| mid.x > h.0.x && mid.x < h.1.x && mid.y > h.0.y && mid.y < h.1.y);
                 if !open && inside(&s.ring, mid) {
-                    holes.push((s.id, lo, hi));
+                    if let Some((lo, hi)) = within(&s.ring, &s.holes, mid, lo, hi) {
+                        holes.push((s.id, lo, hi));
+                    }
                 }
             }
         }
@@ -1914,6 +1986,31 @@ fn beside(mut r: [f64; 4], opens: &[[f64; 4]]) -> Option<[f64; 4]> {
         }
     }
     Some(r)
+}
+
+/// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
+/// cuts what slab there is beside it, and one beside a hole stops at it. None where hardly anything is left.
+fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
+    const EDGE: f64 = 0.02;
+    let fits = |lo: V2, hi: V2| {
+        let (a, b) = (lo - v2(EDGE, EDGE), hi + v2(EDGE, EDGE));
+        [a, v2(b.x, a.y), b, v2(a.x, b.y)].iter().all(|p| inside(ring, *p))
+            && !ring.iter().any(|p| p.x > a.x && p.x < b.x && p.y > a.y && p.y < b.y)
+            && !holes.iter().any(|h| h.0.x < b.x && a.x < h.1.x && h.0.y < b.y && a.y < h.1.y)
+    };
+    if fits(lo, hi) {
+        return Some((lo, hi));
+    }
+    // every side on its own comes in as little as it must
+    let step = |i: usize, t: f64| {
+        let k = |j: usize| if i == j { t } else { 0.0 };
+        let at = |a: f64, t: f64, m: f64| a + (m - a) * t;
+        (v2(at(lo.x, k(0), mid.x), at(lo.y, k(1), mid.y)), v2(at(hi.x, k(2), mid.x), at(hi.y, k(3), mid.y)))
+    };
+    let one = (1..=9).flat_map(|n| (0..4).map(move |i| (i, n as f64 / 10.0))).map(|(i, t)| step(i, t)).find(|r| fits(r.0, r.1));
+    one.or_else(|| {
+        (1..=9).map(|n| n as f64 / 10.0).map(|t| (lo + (mid - lo) * t, hi + (mid - hi) * t)).find(|r| fits(r.0, r.1))
+    })
 }
 
 /// Strictly inside the ring.
