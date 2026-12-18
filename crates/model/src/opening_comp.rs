@@ -181,7 +181,8 @@ fn insert_filled(
     )?;
     let oid = db.last_insert_rowid();
     let cid = insert(db, spec, level, vals)?;
-    db.execute("INSERT INTO opening_comp(opening, comp) VALUES (?1,?2)", params![oid, cid])?;
+    // an older file may hold a link of a deleted opening whose id came back
+    db.execute("INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![oid, cid])?;
     let ty = crate::opening_etype::link_comp_type(db, oid, spec.ctype)?;
     Ok((oid, cid, ty))
 }
@@ -224,6 +225,76 @@ pub(crate) fn sync_fill(db: &Connection, opening: i64, o: &OpeningSpec) -> Resul
     )?;
     check_instances(db, &format!("id={comp}"))?;
     Ok(drop_new(inv, m0))
+}
+
+/// SQL condition on the rows of `table` that count as elements: the component of a door or window
+/// is counted as its opening, not a second time.
+pub fn counted_rows(table: &str) -> &'static str {
+    if table == "comp" {
+        "id NOT IN (SELECT comp FROM opening_comp)"
+    } else {
+        "1"
+    }
+}
+
+/// Largest distance between the centre and sill of an opening and of the component filling it.
+const SAME_PLACE: f64 = 0.005;
+
+/// After an operation that wrote openings or components: the fill of a deleted opening goes with
+/// it, a link without its component goes, and a door or window opening whose fill came in as a
+/// loose component of the wall (paste, array, import) is linked to it again, so it stands once.
+pub(crate) fn after_op(db: &Connection, t: &crate::changes::Touch, inv: Inv) -> Result<Inv, Error> {
+    if !t.touched(&["opening", "comp"]) {
+        return Ok(inv);
+    }
+    let mut mine = Inv::default();
+    if t.deleted(&["opening", "comp", "wall"]) {
+        let gone: Vec<(i64, i64, bool)> = {
+            let mut st = db.prepare_cached(
+                "SELECT l.opening, l.comp, o.id IS NULL FROM opening_comp l \
+                 LEFT JOIN opening o ON o.id=l.opening LEFT JOIN comp c ON c.id=l.comp \
+                 WHERE o.id IS NULL OR c.id IS NULL ORDER BY l.opening",
+            )?;
+            let it = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            it.collect::<Result<_, _>>()?
+        };
+        for (opening, comp, no_opening) in gone {
+            mine = mine.restore(db, "opening_comp", "opening", opening)?;
+            db.execute("DELETE FROM opening_comp WHERE opening=?1", [opening])?;
+            if no_opening {
+                mine = mine.restore(db, "comp", "id", comp)?.then(crate::joints::detach(db, comp)?);
+                db.execute("DELETE FROM comp WHERE id=?1", [comp])?;
+            }
+        }
+    }
+    let loose: Vec<(i64, i64, i64, String, f64, f64)> = {
+        let mut st = db.prepare_cached(
+            "SELECT o.id, c.id, c.ctype, o.kind, o.width, o.height \
+             FROM comp c JOIN opening o ON o.wall=c.host_wall \
+             WHERE c.id NOT IN (SELECT comp FROM opening_comp) \
+             AND o.id NOT IN (SELECT opening FROM opening_comp) AND o.kind IN ('door','window') \
+             AND ABS(c.x-o.along-o.width/2)<?1 AND ABS(c.z-o.sill)<?1 ORDER BY o.id, c.id",
+        )?;
+        let it = st.query_map([SAME_PLACE], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+        })?;
+        it.collect::<Result<_, _>>()?
+    };
+    for (opening, comp, ctype, kind, w, h) in loose {
+        // another family of the wall that happens to stand there is no fill
+        let fits = type_sizes(db, ctype).is_ok_and(|(_, k, tw, th, _)| {
+            k == kind && (tw - w).abs() < SAME_PLACE && (th - h).abs() < SAME_PLACE
+        });
+        if fits
+            && db.execute(
+                "INSERT OR IGNORE INTO opening_comp(opening, comp) VALUES (?1,?2)",
+                params![opening, comp],
+            )? > 0
+        {
+            mine = mine.delete("opening_comp", "opening", opening);
+        }
+    }
+    Ok(mine.then(inv))
 }
 
 impl Model {
@@ -607,5 +678,69 @@ mod tests {
         assert_eq!(m.components(None).unwrap().len(), 0);
         assert_eq!(m.families().unwrap().len(), 0);
         assert_eq!(m.opening_component(d).unwrap(), None);
+    }
+
+    fn counts(m: &Model) -> [i64; 3] {
+        ["opening", "comp", "opening_comp"]
+            .map(|t| m.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap())
+    }
+
+    fn door(along: f64) -> OpeningSpec {
+        OpeningSpec { along, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }
+    }
+
+    #[test]
+    fn a_deleted_door_takes_its_component_along_and_undo_brings_both_back() {
+        let (mut m, w) = model();
+        let (o, c) = m.add_opening_typed(w, &door(1.0), Swing::default(), None).unwrap();
+        m.delete_opening(o).unwrap();
+        assert_eq!(counts(&m), [0, 0, 0]);
+        m.undo().unwrap();
+        assert_eq!(m.opening_component(o).unwrap(), Some(c));
+        assert_eq!(counts(&m), [1, 1, 1]);
+        m.redo().unwrap();
+        assert_eq!(counts(&m), [0, 0, 0]);
+        // the id of the deleted opening may come back
+        let (o, c) = m.add_opening_typed(w, &door(3.0), Swing::default(), None).unwrap();
+        assert_eq!(m.opening_component(o).unwrap(), Some(c));
+        m.delete_wall(w).unwrap();
+        assert_eq!(counts(&m), [0, 0, 0]);
+        m.undo().unwrap();
+        assert_eq!(counts(&m), [1, 1, 1]);
+    }
+
+    #[test]
+    fn a_door_pasted_with_its_wall_is_one_door() {
+        let (mut m, w) = model();
+        m.add_opening_typed(w, &door(1.0), Swing::default(), None).unwrap();
+        let clip = m.clip_copy(&[("wall", w)]).unwrap();
+        m.clip_paste(&clip, &crate::PasteOpts { dx: 0.0, dy: 5.0, level: crate::PlaceLevel::Same }).unwrap();
+        let [openings, comps, links] = counts(&m);
+        assert_eq!(openings, 2);
+        assert_eq!(comps, links, "every component of a door is linked to its opening");
+        let doors = crate::stats::category_counts(&m);
+        assert!(doors.iter().all(|(k, n)| *k != "component" || *n == 0), "{doors:?}");
+        m.undo().unwrap();
+        assert_eq!(counts(&m), [1, 1, 1]);
+    }
+
+    #[test]
+    fn a_loose_door_at_an_empty_opening_fills_it_and_another_size_does_not() {
+        let (mut m, w) = model();
+        let f = m.load_library_family("Single Swing Door").unwrap();
+        let t = m.comp_types(f).unwrap()[0].0;
+        let (kind, width, height, sill) = sizes(&m, t).unwrap();
+        let o = OpeningSpec { along: 1.0, width, sill, height, kind: kind.into() };
+        let a = m.add_opening(w, &o).unwrap();
+        let b = m.add_opening(w, &OpeningSpec { along: 4.0, width: width + 0.1, ..o.clone() }).unwrap();
+        let lv = m.level_list().unwrap()[0].0;
+        let fill = |o: &OpeningSpec| fill_spec(lv, t, w, o);
+        let c = m.add_component(&fill(&o)).unwrap();
+        assert_eq!(m.opening_component(a).unwrap(), Some(c));
+        m.add_component(&fill(&OpeningSpec { along: 4.05, ..o.clone() })).unwrap();
+        assert_eq!(m.opening_component(b).unwrap(), None);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(counts(&m), [2, 0, 0]);
     }
 }

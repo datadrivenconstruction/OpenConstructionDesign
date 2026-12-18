@@ -30,6 +30,7 @@ mod guids;
 mod ifc2x3;
 mod matdef;
 mod mep;
+mod opening_fill;
 mod panel_system;
 mod post;
 mod projinfo;
@@ -91,6 +92,8 @@ struct Ctx {
     g: guids::Guids,
     /// (`prop` table, row) -> exported product, for the property sets of `userprops`.
     prod: BTreeMap<(String, i64), u32>,
+    /// Component -> the opening it fills: one product, held in `prod` under `opening_fill`.
+    fill_of: BTreeMap<i64, i64>,
     /// (table, row) of an isolated footing, strip footing or raft -> all its parts (`prod` keeps one), for the type object.
     elem_parts: BTreeMap<(String, i64), Vec<u32>>,
     /// Material specs by name, and the IfcMaterial written for each (one per name).
@@ -430,6 +433,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         qto_items: HashMap::new(),
         qto_names_on: HashMap::new(),
         type_sets_on_type: HashSet::new(),
+        fill_of: BTreeMap::new(),
     };
 
     // --- context, units, project
@@ -647,6 +651,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut wall_ext: BTreeMap<i64, bool> = BTreeMap::new();
     let mut comp_maps: BTreeMap<(i64, String), u32> = BTreeMap::new();
     let mut comp_type_out: BTreeMap<i64, comp_types::Members> = BTreeMap::new();
+    let mut waiting = opening_fill::Waiting::load(model)?;
     let mut solid_voids: Vec<solids::PendingVoid> = vec![];
     let mut solid_asm = solids::Assemblies::default();
     let net = model.mep_network(None).map_err(|e| e.to_string())?;
@@ -1222,67 +1227,28 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     };
                     let wpl = wpl_of(&mut c);
                     let fpl = c.placement(Some(wpl), ax);
-                    let items = fill_body(&mut c, door, width, oh, total);
-                    let rep = c.s.add(
-                        "IFCSHAPEREPRESENTATION",
-                        &[r(body_ctx), text("Body"), text("SweptSolid"), list(&items)],
-                    );
-                    let fds = c.s.add(
-                        "IFCPRODUCTDEFINITIONSHAPE",
-                        &[s(NONE), s(NONE), list(&[rep])],
-                    );
-                    // LEFT: hinge on the door-local -X side; in the wall frame that is the
-                    // `along` start unless the door is turned (side).
-                    let op_type = match (door, side == hinge) {
-                        (false, _) => NONE,
-                        (true, true) => ".SINGLE_SWING_LEFT.",
-                        (true, false) => ".SINGLE_SWING_RIGHT.",
+                    // the x axis of the upright frame: the wall's direction at the opening, turned
+                    // with the door
+                    let t = match arc {
+                        Some(ax) => ax.tangent_at(along + width / 2.0),
+                        None => d,
                     };
-                    let (ent, label, pre) = if door {
-                        ("IFCDOOR", "Door", ".DOOR.")
-                    } else {
-                        ("IFCWINDOW", "Window", ".WINDOW.")
+                    let t = if door && side { t * -1.0 } else { t };
+                    let at = w.a + d * oc.0 + n * oc.1;
+                    let f = opening_fill::Fill {
+                        opening: oid,
+                        door,
+                        width,
+                        height: oh,
+                        swing: (side, hinge),
+                        cut: open,
+                        placement: fpl,
+                        at: [at.x, at.y, w.base_offset + sill, t.y.atan2(t.x)],
+                        depth: total,
                     };
-                    let fill = c.rooted(
-                        ent,
-                        kind.as_str(),
-                        oid,
-                        &format!("{label} {oid}"),
-                        &[
-                            s(NONE),
-                            r(fpl),
-                            r(fds),
-                            s(NONE),
-                            real(oh),
-                            real(width),
-                            s(pre),
-                            s(op_type),
-                            s(NONE),
-                        ],
-                    );
-                    c.rel("IFCRELFILLSELEMENT", "fill", oid, &[r(open), r(fill)]);
-                    let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
-                        c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
-                    };
-                    let ql = [
-                        q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, width),
-                        q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, oh),
-                        q(&mut c, "Area", "IFCQUANTITYAREA", area_u, width * oh),
-                    ];
-                    let eq = c.rooted(
-                        "IFCELEMENTQUANTITY",
-                        "qto-fill",
-                        oid,
-                        &format!("Qto_{label}BaseQuantities"),
-                        &[s(NONE), list(&ql)],
-                    );
-                    c.rel(
-                        "IFCRELDEFINESBYPROPERTIES",
-                        "qto-fill-rel",
-                        oid,
-                        &[list(&[fill]), r(eq)],
-                    );
-                    fills.push(fill);
+                    if let Some(f) = waiting.put(f) {
+                        fills.push(f.write_plain(&mut c, body_ctx, q_units));
+                    }
                 }
             }
 
@@ -1362,8 +1328,12 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &mut comp_maps,
             &mut mep_out.comps,
             &mut comp_type_out,
+            &mut waiting,
             &mut elems,
         )?;
+        for f in waiting.rest() {
+            elems.push(f.write_plain(&mut c, body_ctx, q_units));
+        }
         extra::all(
             &mut c, model, &extra, &slab_sets, *lid, *elev, &g, &mut elems,
         )?;
@@ -1470,6 +1440,7 @@ fn components(
     maps: &mut BTreeMap<(i64, String), u32>,
     ents: &mut BTreeMap<i64, u32>,
     types: &mut BTreeMap<i64, comp_types::Members>,
+    waiting: &mut opening_fill::Waiting,
     out: &mut Vec<u32>,
 ) -> Result<(), String> {
     struct Row {
@@ -1494,7 +1465,10 @@ fn components(
                 "SELECT c.id,c.ctype,c.vals,c.x,c.y,c.z,c.rotation,c.mirror,c.host_wall,c.host_slab,\
                  q.wx,q.wy,q.wz,q.wrot,q.wmirror,q.volume,f.def,t.name,t.vals,f.name \
                  FROM comp c JOIN comp_qty q ON q.comp=c.id JOIN comp_type t ON t.id=c.ctype \
-                 JOIN comp_family f ON f.id=t.family                  WHERE c.level=?1 AND c.id NOT IN (SELECT comp FROM solid_comp) ORDER BY c.id",
+                 JOIN comp_family f ON f.id=t.family \
+                 WHERE COALESCE((SELECT w.level FROM opening_comp oc JOIN opening o ON o.id=oc.opening \
+                 JOIN wall w ON w.id=o.wall WHERE oc.comp=c.id), c.level)=?1 \
+                 AND c.id NOT IN (SELECT comp FROM solid_comp) ORDER BY c.id",
             )
             .or_else(db)?;
         let rows = st
@@ -1577,8 +1551,13 @@ fn components(
                 m
             }
         };
-        let o = c.point3(0.0, 0.0, 0.0);
-        let op = if w.wmirror != 0 {
+        let (wx, wy, wz, wr) = (w.world[0], w.world[1], w.world[2] - elev, w.world[3]);
+        // the component of a door or window opening is the element that fills it
+        let fill = waiting.take(w.id);
+        let op = if let Some(f) = &fill {
+            f.operator(c, [wx, wy, wz, wr], w.wmirror != 0)
+        } else if w.wmirror != 0 {
+            let o = c.point3(0.0, 0.0, 0.0);
             c.s.add(
                 "IFCCARTESIANTRANSFORMATIONOPERATOR3DNONUNIFORM",
                 &[
@@ -1592,6 +1571,7 @@ fn components(
                 ],
             )
         } else {
+            let o = c.point3(0.0, 0.0, 0.0);
             c.s.add(
                 "IFCCARTESIANTRANSFORMATIONOPERATOR3D",
                 &[s(NONE), s(NONE), r(o), s(NONE), s(NONE)],
@@ -1611,26 +1591,22 @@ fn components(
             "IFCPRODUCTDEFINITIONSHAPE",
             &[s(NONE), s(NONE), list(&[rep])],
         );
-        let (wx, wy, wz, wr) = (w.world[0], w.world[1], w.world[2] - elev, w.world[3]);
-        let p = c.point3(wx, wy, wz);
-        let xd =
-            c.s.add("IFCDIRECTION", &[reals(&[wr.cos(), wr.sin(), 0.0])]);
-        let ax = c.axis3(p, Some(xd));
-        let pl = c.placement(Some(g.storey_pl), ax);
         let (class, pre) = &fam.ifc;
-        let ent = c.rooted(
-            &class.to_ascii_uppercase(),
-            "comp",
-            w.id,
-            &format!("{}:{}", w.fname, w.tname),
-            &[
-                text(&w.tname),
-                r(pl),
-                r(pds),
-                s(NONE),
-                s(&format!(".{pre}.")),
-            ],
-        );
+        let name = format!("{}:{}", w.fname, w.tname);
+        let ent = if let Some(f) = &fill {
+            c.fill_of.insert(w.id, f.opening);
+            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: pre };
+            f.write(c, pds, g.units, Some(&look))
+        } else {
+            let p = c.point3(wx, wy, wz);
+            let xd = c.s.add("IFCDIRECTION", &[reals(&[wr.cos(), wr.sin(), 0.0])]);
+            let ax = c.axis3(p, Some(xd));
+            let pl = c.placement(Some(g.storey_pl), ax);
+            let class = class.to_ascii_uppercase();
+            let mut args = vec![text(&w.tname), r(pl), r(pds), s(NONE)];
+            args.extend(opening_fill::after_tag(&class, pre, (res.num("Height"), res.num("Width")), None));
+            c.rooted(&class, "comp", w.id, &name, &args)
+        };
         let (hk, hg) = match w.host {
             [Some(h), _] => ("wall", c.g.get("wall", h)),
             [_, Some(h)] => ("slab", c.g.get("slab", h)),
@@ -1651,8 +1627,17 @@ fn components(
             ("Host", label(hg.trim_matches('\''))),
             ("Volume", format!("IFCVOLUMEMEASURE({})", real(w.volume))),
         ];
+        // a fill stands under the id of the door; the import finds the component by its own
+        let own = fill.as_ref().map(|f| {
+            let (side, hinge) = f.swing;
+            [
+                ("GlobalId", label(c.g.get("comp", w.id).trim_matches('\''))),
+                ("Swing", label(&format!("{} {}", side as i64, hinge as i64))),
+            ]
+        });
         let props: Vec<u32> = fields
             .into_iter()
+            .chain(own.into_iter().flatten())
             .map(|(n, v)| {
                 c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)])
             })

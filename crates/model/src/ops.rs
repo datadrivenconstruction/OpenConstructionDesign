@@ -425,6 +425,8 @@ impl Model {
         let body = crate::perf::span("model.op.body");
         let (out, element, inv) = f(&tx)?;
         drop(body);
+        // the component of a door or window goes with its opening and stays linked to it
+        let inv = crate::opening_comp::after_op(&tx, &crate::changes::touch_of(&self.tracker), inv)?;
         // roof layers, material conductivity and level elevation change the roof underside and the load-bearing layer;
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
