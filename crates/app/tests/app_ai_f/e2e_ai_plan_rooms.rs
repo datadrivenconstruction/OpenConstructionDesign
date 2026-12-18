@@ -41,7 +41,7 @@ fn six_briefs_are_planned_and_built_in_two_calls() {
         let storeys = best["storeys"].as_i64().unwrap();
         assert_eq!(count(&ed, "(SELECT DISTINCT level FROM room)"), storeys, "{name}");
         assert_eq!(count(&ed, "stair"), best["stairs"].as_i64().unwrap() * (storeys - 1), "{name}");
-        assert_eq!(count(&ed, "shaft"), i64::from(best["lift"] == true), "{name}");
+        assert_eq!(count(&ed, "shaft WHERE top_level<>level"), i64::from(best["lift"] == true), "{name}");
         assert!(count(&ed, "opening WHERE kind='door'") >= best["rooms"].as_i64().unwrap(), "{name}");
     }
 }

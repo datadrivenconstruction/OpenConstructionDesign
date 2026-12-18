@@ -32,7 +32,7 @@ pub struct Room {
     pub hall: usize,
     pub wins: Vec<(P, P)>,
     /// Where the door must stand: (centre, width).
-    door_at: Option<(P, f64)>,
+    pub(super) door_at: Option<(P, f64)>,
 }
 
 impl Room {

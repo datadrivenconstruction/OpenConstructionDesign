@@ -56,8 +56,9 @@ fn brief_of(a: &J, base: Option<&Brief>) -> Result<Brief, String> {
         Some(b) => serde_json::to_value(b).map_err(|e| e.to_string())?,
         None => json!({}),
     };
-    for (k, x) in a.as_object().into_iter().flatten() {
-        let own = matches!(k.as_str(), "base" | "remove" | "variants") || (base.is_some() && k == "rooms");
+    let given = a.as_object().into_iter().chain(a["options"].as_object()).flatten();
+    for (k, x) in given {
+        let own = matches!(k.as_str(), "base" | "remove" | "variants" | "options") || (base.is_some() && k == "rooms");
         if !own && !x.is_null() {
             v[k.as_str()] = x.clone();
         }
@@ -66,7 +67,7 @@ fn brief_of(a: &J, base: Option<&Brief>) -> Result<Brief, String> {
 }
 
 pub fn plan_rooms(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let most = a["variants"].as_u64().unwrap_or(3) as usize;
+    let most = a["options"]["variants"].as_u64().unwrap_or(3) as usize;
     let mut o = super::tools_read::out(c);
     let stop = ddc_geom::cancel::requested;
     let fits = |r: Result<Vec<Plan>, String>| r.map_err(|e| CmdError::wire(ErrorCode::InvalidArgs, e));

@@ -14,7 +14,15 @@ const NAMES: [&str; 6] = ["clinic", "office", "school", "house", "hotel", "flats
 /// The briefs of the demo scenes `plan_*`: a bar, an L, a curve, a house in a slope, a bent wing, flats.
 fn briefs() -> Vec<(&'static str, J)> {
     let all: J = serde_json::from_str(include_str!("../../../app/src/ai/ui/demo_buildings.json")).expect("the demo scenes");
-    NAMES.iter().map(|n| (*n, all[format!("plan_{n}")]["turns"][0][0][1].clone())).collect()
+    let flat = |n: &str| {
+        let mut v = all[format!("plan_{n}")]["turns"][0][0][1].clone();
+        let o = v.as_object_mut().and_then(|v| v.remove("options"));
+        for (k, x) in o.iter().filter_map(J::as_object).flatten() {
+            v[k.as_str()] = x.clone();
+        }
+        v
+    };
+    NAMES.iter().map(|n| (*n, flat(n))).collect()
 }
 
 fn brief(v: &J) -> Brief {

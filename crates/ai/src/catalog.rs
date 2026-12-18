@@ -466,19 +466,9 @@ fn plan_rooms() -> Schema {
         ("rooms", opt(desc("{name, use, area m2, count, storey: 0 | [1,2] | each, near:[names], link:[names] (a door), in: name (entered from it), daylight, wet, min_side, rooms:[..] of a flat}. No corridors, stairs or lifts. With base: only new or changed ones", arr_max(map(), 100)))),
         ("base", opt(desc("Plan id to correct", str_max(20)))),
         ("remove", opt(desc("With base: rooms to drop", arr_max(str_max(60), 100)))),
-        ("variants", opt(desc("Default 3", int_range(1, 3)))),
         ("outline", opt(desc("Corners [x, y] or [x, y, bend]: how far the edge to the next bulges out. None: a bar of fitting length", arr_max(arr_max(num(), 3), 64)))),
-        ("storeys", opt(desc("Storeys; rooms without one are spread", int_range(1, 12)))),
-        ("storey_height", opt(desc("Default 3", num()))),
-        ("corridor", opt(desc("Corridor width", num()))),
-        ("tolerance", opt(desc("Area tolerance, default 0.1", num()))),
-        ("grid", opt(desc("Column spacing", num()))),
-        ("columns", opt(desc("Default: not in a home", bool_()))),
-        ("stairs", opt(desc("Default by size", int_range(0, 2)))),
-        ("lift", opt(desc("Default from 3 storeys", bool_()))),
-        ("front", opt(desc("Outline edge of the entrance", int_range(0, 63)))),
-        ("blind", opt(desc("Edges without windows {edge, storeys:[..]}: party wall, earth", arr_max(map(), 64)))),
-        ("roof", opt(desc("flat, gable, hip", str_max(10)))),
+        ("storeys", opt(desc("Rooms without a storey are spread", int_range(1, 12)))),
+        ("options", opt(desc("{storey_height 3, corridor m, tolerance 0.1, grid m, columns, stairs 0..2, lift, front: edge of the entrance, blind: [{edge, storeys}] without windows (party wall, earth), roof: flat|gable|hip, variants 3}", map()))),
     ])
 }
 
@@ -551,7 +541,7 @@ fn stamp_template() -> Schema {
         ("w", desc("Width, mm", num())),
         ("h", desc("Height, mm", num())),
         ("label", opt(desc("Caption at the top of the cell", str_max(200)))),
-        ("field", opt(desc("Project or sheet value shown: name, number, client, organization, author, checker, approver, stage, status, title, sheet, sheets, scale, revision, identification, date, issue_date", str_max(60)))),
+        ("field", opt(desc("Value shown: name, number, client, organization, author, checker, approver, stage, status, title, sheet, sheets, scale, revision, identification, date, issue_date", str_max(60)))),
         ("text", opt(desc("Fixed text shown", str_max(200)))),
         ("logo", opt(desc("true shows the project logo", bool_()))),
         ("revisions", opt(desc("Rows of the latest revisions, newest first, under a header row", int()))),
@@ -635,7 +625,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "pens",
             opt(desc(
-                "Line weights: a pen set of the project or of pen_set, or iso, or gost; default pen_set's name, else the title block's own",
+                "Line weights: a pen set, iso or gost; default pen_set's, else the title block's",
                 str_max(64),
             )),
         ),
@@ -653,7 +643,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "stamp",
             opt(desc(
-                "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
+                "Title block texts (project name, number, author...); default from the project information",
                 obj(
                     ["name", "number", "address", "client", "organization", "author", "checker", "approver", "stage", "status", "issue_date"]
                         .map(|k| (k, opt(str_max(120))))
@@ -671,8 +661,7 @@ fn pen_set_schema() -> Schema {
         (
             "max",
             opt(desc(
-                "Coarsest scale denominator of the row (100: up to 1:100); left out on the last row \
-                 only, which takes every coarser scale",
+                "Coarsest scale denominator of the row (100: up to 1:100); none on the last row",
                 num(),
             )),
         ),
@@ -724,7 +713,7 @@ fn connect_members() -> Schema {
         (
             "type",
             opt(desc(
-                "Connection type; auto (default) picks it: per free steel node without members, per typed node among the named members",
+                "Connection type; auto (default) picks it per node",
                 enum_(&STEEL_TYPES),
             )),
         ),
@@ -740,7 +729,7 @@ fn connect_members() -> Schema {
             "params",
             opt(desc(
                 "bolt, plate, leg, gap, embed, ball (mm); class (4.6, 8.8, 10.9); rows, cols, \
-                 anchors; variant (fin, end_plate, cover); stiffeners; side (1, -1); pin (mm: screw, dowel, peg or bar diameter of the timber and concrete families); mat (steel/timber/concrete per member, read from the member types when left out)",
+                 anchors; variant (fin, end_plate, cover); stiffeners; side (1, -1); pin (mm: screw, dowel, peg or bar diameter of the timber and concrete families); mat (steel, timber, concrete per member)",
                 map(),
             )),
         ),
@@ -837,7 +826,7 @@ fn split_wall() -> Schema {
         ("target", target()),
         ("at", opt(xy("Point [x, y] in metres; the element splits at the nearest point of its axis"))),
         ("parts", opt(desc("Instead of at: divide into this many equal parts", int_range(2, 100)))),
-        ("to", opt(xy("For one slab: the second point of the cut line from at; each part keeps the type, values and the openings on its side"))),
+        ("to", opt(xy("For one slab: the second point of the cut line from at"))),
     ])
 }
 
@@ -901,7 +890,7 @@ fn edit_groups() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("action", desc("create: a group of target; place: a new instance of group; ungroup: the instances target belongs to; members: target added to or removed from instance, the other instances follow; delete: a group without instances", enum_(&GROUP_ACTIONS))),
+        ("action", desc("create: a group of target; place: a new instance; ungroup: the instances of target; members: add or remove target in instance, the others follow; delete: a group without instances", enum_(&GROUP_ACTIONS))),
         ("target", opt(target())),
         ("name", opt(desc("create: the group name; a free Group N when left out", str_max(80)))),
         ("group", opt(desc("place, delete: group:ID or its name, from list_groups", str_max(80)))),
@@ -1017,7 +1006,7 @@ fn add_dims() -> Schema {
         ("mode", desc("linear: a chain through refs; angular: between two wall axes; radial: radius of an arc wall; auto: every wall of the level, or only the given walls; chain: exterior chain along the given walls", enum_(&["linear", "angular", "radial", "auto", "chain"]))),
         ("level", level_field()),
         ("refs", opt(desc("linear: 2 to 50 references in order, each [x, y] in metres or {wall: wall:3, end: start|end, face: axis|left|right (default axis)}", arr_max(one_of(vec![arr_max(num(), 2), map()]), 50)))),
-        ("at", opt(xy("linear: [x, y] in metres the dimension line passes through; its side and distance follow from it"))),
+        ("at", opt(xy("linear: [x, y] in metres the dimension line passes through"))),
         ("walls", opt(desc("angular: 2 walls; radial: 1 arc wall; chain: 1 or more; auto: optional, wall:3 each", arr_max(str_max(80), 500)))),
     ])
 }
@@ -1060,7 +1049,7 @@ fn paste_elements() -> Schema {
         ("why", why()),
         ("target", target()),
         ("level", level_field()),
-        ("levels", opt(desc("Paste onto these levels in the same position (level:3 or names); the source level is left out. A floor onto the levels above it", arr_max(str_max(80), 200)))),
+        ("levels", opt(desc("Paste onto these levels in the same position (level:3 or names)", arr_max(str_max(80), 200)))),
         ("by", opt(xy("Offset [dx, dy] in metres on the source level; omit both levels and by to paste in the same position"))),
     ])
 }
@@ -1071,7 +1060,7 @@ fn place_foundation() -> Schema {
         ("why", why()),
         ("kind", desc("strip: a strip footing under walls; raft: a foundation slab over an outline. Pads under columns: place_footings", enum_(&["strip", "raft"]))),
         ("level", level_ref()),
-        ("walls", opt(desc("strip only: all (default), exterior (walls whose WallRole property is exterior) or a list of wall:ID of that level; walls with a strip footing are left out", one_of(vec![enum_(&["all", "exterior"]), arr_max(one_of(vec![int(), str_max(40)]), 2000)])))),
+        ("walls", opt(desc("strip only: all (default), exterior or a list of wall:ID; walls with a strip footing are left out", one_of(vec![enum_(&["all", "exterior"]), arr_max(one_of(vec![int(), str_max(40)]), 2000)])))),
         ("width", opt(desc("strip only: metres, default 0.6", num()))),
         ("depth", opt(desc("strip only: height of the strip in metres, default 0.5", num()))),
         ("ring", opt(desc("raft only: outline of three or more [x, y] points in metres", arr_max(arr_max(num(), 2), 256)))),
@@ -1221,7 +1210,7 @@ fn place_rooms() -> Schema {
         ("level", level_ref()),
         ("height", opt(desc("Room height in metres; default the storey height", num()))),
         ("name", opt(desc("Name of every room; default the room word and its number", str_max(80)))),
-        ("kind", opt(desc("Room kind (RoomKind property): office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...", str_max(40)))),
+        ("kind", opt(desc("Room kind: office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...", str_max(40)))),
     ])
 }
 
@@ -1254,7 +1243,7 @@ fn author_scene() -> Schema {
                     ("elevation", opt(num())),
                     ("height", opt(num())),
                     ("mode", opt(desc("merge, replace", str_max(20)))),
-                    ("stair", opt(desc("[x0,y0,x1,y1]: stair foot to top", arr_max(num(), 4)))),
+                    ("stair", opt(desc("[x0,y0,x1,y1]: foot to top", arr_max(num(), 4)))),
                 ]),
                 16,
             )),
@@ -1285,7 +1274,7 @@ fn author_scene() -> Schema {
                     ("level", lv()),
                     ("polygon", ring()),
                     ("kind", opt(desc("gable, hip, flat", str_max(20)))),
-                    ("slope", opt(desc("deg, default 30", num()))),
+                    ("slope", opt(desc("deg, 30", num()))),
                     ("overhang", opt(num())),
                     ("offset", opt(num())),
                 ]),
@@ -1328,7 +1317,7 @@ fn create_room() -> Schema {
         ("rect", opt(desc("Instead of polygon: [x0, y0, x1, y1] m, opposite corners", arr_max(num(), 4)))),
         ("height", opt(desc("Wall and room height in metres; default the storey height", num()))),
         ("name", opt(desc("Room name; default the room word and its number", str_max(80)))),
-        ("use", opt(desc("Room kind (RoomKind property): office, living, bedroom, kitchen, bath, wc, corridor, storage, ...", str_max(40)))),
+        ("use", opt(desc("Room kind: office, living, bedroom, kitchen, bath, wc, corridor, storage, ...", str_max(40)))),
         ("doors", opt(desc("Doors", arr_max(opening(at, "single (0.9 x 2.1, default), narrow, entry, double, sliding", &["single", "narrow", "entry", "double", "sliding"]), 32)))),
         ("windows", opt(desc("Windows", arr_max(opening(at, "standard (1.2 x 1.4, sill 0.9, default), wide, tall, small, ribbon", &["standard", "wide", "tall", "small", "ribbon"]), 32)))),
     ])
@@ -1430,7 +1419,7 @@ fn save_view3d() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("name", desc("Name of the saved 3D view; a view with this name is replaced, a new name adds one", str_max(80))),
+        ("name", desc("A view with this name is replaced", str_max(80))),
         ("target", opt(desc("[x, y, z] in metres the camera looks at; needed unless delete is true", arr_max(num(), 3)))),
         ("distance", opt(desc("Camera distance from the target in metres, above 0; default 12", num()))),
         ("yaw", opt(desc("Camera heading in degrees around the target; default -125 (south-west corner)", num()))),
@@ -1549,7 +1538,7 @@ fn create_terrain() -> Schema {
 
 pub const EDIT_TERRAIN: &str = "edit_terrain";
 pub const TERRAIN_EDITS: [&str; 6] = ["add_points", "move_points", "delete_points", "set_boundary", "smooth", "flatten"];
-const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds [x, y, z]; move_points moves the points in indices to new positions (to, one per index) or by one offset ([dx, dy] or [dx, dy, dz]); delete_points (3 must stay); set_boundary; smooth averages the heights inside region (passes, default 3); flatten sets them to z. Points are numbered from 0 in the order added; a deleted number is not reused.";
+const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds [x, y, z]; move_points moves the points in indices to new positions (to, one per index) or by one offset ([dx, dy] or [dx, dy, dz]); delete_points (3 must stay); set_boundary; smooth averages the heights inside region (passes, default 3); flatten sets them to z. Points count from 0 in the order added.";
 
 fn edit_terrain() -> Schema {
     let pts = |max: usize| arr_max(arr_max(num(), 3), max);
@@ -1787,7 +1776,7 @@ fn underlay_detail() -> Schema {
 
 pub const PLAN_FROM_IMAGE: &str = "plan_from_image";
 
-const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. Do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired (walls snap to the dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned one is read as a picture with `scale`. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
+const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. Do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired; what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned one is read as a picture with `scale`. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
 
 fn plan_reading() -> Schema {
     let list = |what, item| opt(desc(what, arr_max(item, 400)));
@@ -3101,7 +3090,7 @@ static CATALOG: &[ToolSpec] = &[
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
-    propose("design_plant", "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.", design_plant).at_version(2),
+    propose("design_plant", "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, clash, clearance and reach checks, line list and reasons. A schematic starting point, not a checked design.", design_plant).at_version(2),
     read("query_spatial", "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest.", query_spatial).at_version(2),
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
@@ -3264,9 +3253,8 @@ static CATALOG: &[ToolSpec] = &[
     propose(
         "create_drawing_set",
         "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with \
-         axes, dimension chains and room, door and window tags (alike floors share one typical \
-         floor plan); two sections; four elevations; room, door and window schedules split \
-         over sheets; title blocks filled from the project information; the sheet list on the \
+         axes, dimension chains and room, door and window tags; two sections; four elevations; room, door and window schedules split \
+         over sheets; the sheet list on the \
          first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
         create_drawing_set,
     )

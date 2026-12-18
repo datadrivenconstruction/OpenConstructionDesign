@@ -2690,7 +2690,7 @@
           }
         ]
       },
-      "summary": "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.",
+      "summary": "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, clash, clearance and reach checks, line list and reasons. A schematic starting point, not a checked design.",
       "surface": "all",
       "text": "api.cmd.design_plant",
       "version": 2
@@ -4051,35 +4051,9 @@
             "maxLength": 20,
             "type": "string"
           },
-          "blind": {
-            "description": "Edges without windows {edge, storeys:[..]}: party wall, earth",
-            "items": {
-              "type": "object"
-            },
-            "maxItems": 64,
-            "type": "array"
-          },
-          "columns": {
-            "description": "Default: not in a home",
-            "type": "boolean"
-          },
-          "corridor": {
-            "description": "Corridor width",
-            "type": "number"
-          },
-          "front": {
-            "description": "Outline edge of the entrance",
-            "maximum": 63,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "grid": {
-            "description": "Column spacing",
-            "type": "number"
-          },
-          "lift": {
-            "description": "Default from 3 storeys",
-            "type": "boolean"
+          "options": {
+            "description": "{storey_height 3, corridor m, tolerance 0.1, grid m, columns, stairs 0..2, lift, front: edge of the entrance, blind: [{edge, storeys}] without windows (party wall, earth), roof: flat|gable|hip, variants 3}",
+            "type": "object"
           },
           "outline": {
             "description": "Corners [x, y] or [x, y, bend]: how far the edge to the next bulges out. None: a bar of fitting length",
@@ -4102,11 +4076,6 @@
             "maxItems": 100,
             "type": "array"
           },
-          "roof": {
-            "description": "flat, gable, hip",
-            "maxLength": 10,
-            "type": "string"
-          },
           "rooms": {
             "description": "{name, use, area m2, count, storey: 0 | [1,2] | each, near:[names], link:[names] (a door), in: name (entered from it), daylight, wet, min_side, rooms:[..] of a flat}. No corridors, stairs or lifts. With base: only new or changed ones",
             "items": {
@@ -4115,29 +4084,9 @@
             "maxItems": 100,
             "type": "array"
           },
-          "stairs": {
-            "description": "Default by size",
-            "maximum": 2,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "storey_height": {
-            "description": "Default 3",
-            "type": "number"
-          },
           "storeys": {
-            "description": "Storeys; rooms without one are spread",
+            "description": "Rooms without a storey are spread",
             "maximum": 12,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "tolerance": {
-            "description": "Area tolerance, default 0.1",
-            "type": "number"
-          },
-          "variants": {
-            "description": "Default 3",
-            "maximum": 3,
             "minimum": 1,
             "type": "integer"
           }
@@ -5831,7 +5780,7 @@
           }
         ]
       },
-      "summary": "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. Do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired (walls snap to the dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned one is read as a picture with `scale`. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. Do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired; what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned one is read as a picture with `scale`. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.plan_from_image",
       "version": 2
@@ -12168,7 +12117,7 @@
             "type": "array"
           },
           "params": {
-            "description": "bolt, plate, leg, gap, embed, ball (mm); class (4.6, 8.8, 10.9); rows, cols, anchors; variant (fin, end_plate, cover); stiffeners; side (1, -1); pin (mm: screw, dowel, peg or bar diameter of the timber and concrete families); mat (steel/timber/concrete per member, read from the member types when left out)",
+            "description": "bolt, plate, leg, gap, embed, ball (mm); class (4.6, 8.8, 10.9); rows, cols, anchors; variant (fin, end_plate, cover); stiffeners; side (1, -1); pin (mm: screw, dowel, peg or bar diameter of the timber and concrete families); mat (steel, timber, concrete per member)",
             "type": "object"
           },
           "title": {
@@ -12177,7 +12126,7 @@
             "type": "string"
           },
           "type": {
-            "description": "Connection type; auto (default) picks it: per free steel node without members, per typed node among the named members",
+            "description": "Connection type; auto (default) picks it per node",
             "enum": [
               "auto",
               "base_plate",
@@ -13850,7 +13799,7 @@
             "type": "string"
           },
           "to": {
-            "description": "For one slab: the second point of the cut line from at; each part keeps the type, values and the openings on its side",
+            "description": "For one slab: the second point of the cut line from at",
             "items": {
               "type": "number"
             },
@@ -14582,7 +14531,7 @@
         "additionalProperties": false,
         "properties": {
           "at": {
-            "description": "linear: [x, y] in metres the dimension line passes through; its side and distance follow from it",
+            "description": "linear: [x, y] in metres the dimension line passes through",
             "items": {
               "type": "number"
             },
@@ -15209,7 +15158,7 @@
             "type": "string"
           },
           "levels": {
-            "description": "Paste onto these levels in the same position (level:3 or names); the source level is left out. A floor onto the levels above it",
+            "description": "Paste onto these levels in the same position (level:3 or names)",
             "items": {
               "maxLength": 80,
               "type": "string"
@@ -18127,7 +18076,7 @@
                   "type": "string"
                 },
                 "stair": {
-                  "description": "[x0,y0,x1,y1]: stair foot to top",
+                  "description": "[x0,y0,x1,y1]: foot to top",
                   "items": {
                     "type": "number"
                   },
@@ -18178,7 +18127,7 @@
                   "type": "array"
                 },
                 "slope": {
-                  "description": "deg, default 30",
+                  "description": "deg, 30",
                   "type": "number"
                 }
               },
@@ -18554,7 +18503,7 @@
             "type": "number"
           },
           "kind": {
-            "description": "Room kind (RoomKind property): office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...",
+            "description": "Room kind: office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...",
             "maxLength": 40,
             "type": "string"
           },
@@ -18794,7 +18743,7 @@
             "type": "string"
           },
           "use": {
-            "description": "Room kind (RoomKind property): office, living, bedroom, kitchen, bath, wc, corridor, storage, ...",
+            "description": "Room kind: office, living, bedroom, kitchen, bath, wc, corridor, storage, ...",
             "maxLength": 40,
             "type": "string"
           },
@@ -19450,7 +19399,7 @@
             "type": "number"
           },
           "walls": {
-            "description": "strip only: all (default), exterior (walls whose WallRole property is exterior) or a list of wall:ID of that level; walls with a strip footing are left out",
+            "description": "strip only: all (default), exterior or a list of wall:ID; walls with a strip footing are left out",
             "oneOf": [
               {
                 "enum": [
@@ -21292,7 +21241,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "create: a group of target; place: a new instance of group; ungroup: the instances target belongs to; members: target added to or removed from instance, the other instances follow; delete: a group without instances",
+            "description": "create: a group of target; place: a new instance; ungroup: the instances of target; members: add or remove target in instance, the others follow; delete: a group without instances",
             "enum": [
               "create",
               "place",
@@ -21544,7 +21493,7 @@
             "type": "number"
           },
           "name": {
-            "description": "Name of the saved 3D view; a view with this name is replaced, a new name adds one",
+            "description": "A view with this name is replaced",
             "maxLength": 80,
             "type": "string"
           },
@@ -23198,7 +23147,7 @@
           }
         ]
       },
-      "summary": "Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds [x, y, z]; move_points moves the points in indices to new positions (to, one per index) or by one offset ([dx, dy] or [dx, dy, dz]); delete_points (3 must stay); set_boundary; smooth averages the heights inside region (passes, default 3); flatten sets them to z. Points are numbered from 0 in the order added; a deleted number is not reused.",
+      "summary": "Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds [x, y, z]; move_points moves the points in indices to new positions (to, one per index) or by one offset ([dx, dy] or [dx, dy, dz]); delete_points (3 must stay); set_boundary; smooth averages the heights inside region (passes, default 3); flatten sets them to z. Points count from 0 in the order added.",
       "surface": "all",
       "text": "api.cmd.edit_terrain",
       "version": 2
@@ -24640,7 +24589,7 @@
                       "type": "number"
                     },
                     "max": {
-                      "description": "Coarsest scale denominator of the row (100: up to 1:100); left out on the last row only, which takes every coarser scale",
+                      "description": "Coarsest scale denominator of the row (100: up to 1:100); none on the last row",
                       "type": "number"
                     },
                     "outline": {
@@ -24680,7 +24629,7 @@
             "type": "object"
           },
           "pens": {
-            "description": "Line weights: a pen set of the project or of pen_set, or iso, or gost; default pen_set's name, else the title block's own",
+            "description": "Line weights: a pen set, iso or gost; default pen_set's, else the title block's",
             "maxLength": 64,
             "type": "string"
           },
@@ -24710,7 +24659,7 @@
           },
           "stamp": {
             "additionalProperties": false,
-            "description": "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
+            "description": "Title block texts (project name, number, author...); default from the project information",
             "properties": {
               "address": {
                 "maxLength": 120,
@@ -24840,7 +24789,7 @@
           }
         ]
       },
-      "summary": "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with axes, dimension chains and room, door and window tags (alike floors share one typical floor plan); two sections; four elevations; room, door and window schedules split over sheets; title blocks filled from the project information; the sheet list on the first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
+      "summary": "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with axes, dimension chains and room, door and window tags; two sections; four elevations; room, door and window schedules split over sheets; the sheet list on the first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
       "surface": "all",
       "text": "api.cmd.create_drawing_set",
       "version": 5
@@ -24875,7 +24824,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "field": {
-                      "description": "Project or sheet value shown: name, number, client, organization, author, checker, approver, stage, status, title, sheet, sheets, scale, revision, identification, date, issue_date",
+                      "description": "Value shown: name, number, client, organization, author, checker, approver, stage, status, title, sheet, sheets, scale, revision, identification, date, issue_date",
                       "maxLength": 60,
                       "type": "string"
                     },
@@ -25161,7 +25110,7 @@
                               "type": "number"
                             },
                             "max": {
-                              "description": "Coarsest scale denominator of the row (100: up to 1:100); left out on the last row only, which takes every coarser scale",
+                              "description": "Coarsest scale denominator of the row (100: up to 1:100); none on the last row",
                               "type": "number"
                             },
                             "outline": {
@@ -25201,7 +25150,7 @@
                     "type": "object"
                   },
                   "pens": {
-                    "description": "Line weights: a pen set of the project or of pen_set, or iso, or gost; default pen_set's name, else the title block's own",
+                    "description": "Line weights: a pen set, iso or gost; default pen_set's, else the title block's",
                     "maxLength": 64,
                     "type": "string"
                   },
@@ -25231,7 +25180,7 @@
                   },
                   "stamp": {
                     "additionalProperties": false,
-                    "description": "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
+                    "description": "Title block texts (project name, number, author...); default from the project information",
                     "properties": {
                       "address": {
                         "maxLength": 120,
