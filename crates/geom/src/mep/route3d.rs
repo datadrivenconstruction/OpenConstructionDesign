@@ -542,7 +542,7 @@ struct Search<'a> {
     /// By (node, axis, clearance bits).
     edges: HashMap<(u32, u8, u64), Option<EdgeInfo>>,
     inside: HashMap<u32, Vec<i64>>,
-    plan: HashMap<(usize, usize), (bool, f64)>,
+    plan: HashMap<(usize, usize), (bool, f64, bool)>,
     near: Vec<u32>,
     others: RoutedIndex,
     /// Port straights of the targets not routed yet (target, port, escape, clearance): an
