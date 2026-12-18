@@ -146,16 +146,78 @@ pub(crate) fn gpu() -> Result<Rc<RenderState>, String> {
 }
 
 /// A private editor over a copy of the scratch model, so the render cannot touch the original.
+/// Stops with `cancelled` between chunks of the copy and between opening steps once the work on
+/// this thread is asked to stop.
 pub fn copy_of(src: &Editor, units: Units) -> Result<Editor, String> {
-    let p = std::env::temp_dir().join(format!(
+    copy_at(src, units).map(|(ed, _)| ed)
+}
+
+/// The file of a render copy, removed with its sidecars when dropped (after its editor: Windows
+/// keeps an open file).
+struct CopyFile(std::path::PathBuf);
+
+impl Drop for CopyFile {
+    fn drop(&mut self) {
+        for suffix in ["", "-wal", "-shm"] {
+            let mut f = self.0.clone().into_os_string();
+            f.push(suffix);
+            let _ = std::fs::remove_file(f);
+        }
+    }
+}
+
+thread_local! {
+    /// Copies made on this thread, for tests.
+    static COPIES_MADE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Model copies made for pictures on this thread so far.
+pub fn copies_made() -> u64 {
+    COPIES_MADE.with(std::cell::Cell::get)
+}
+
+fn copy_at(src: &Editor, units: Units) -> Result<(Editor, CopyFile), String> {
+    let stop = || ddc_geom::cancel::check().map_err(|e| e.to_string());
+    stop()?;
+    COPIES_MADE.with(|c| c.set(c.get() + 1));
+    let file = CopyFile(std::env::temp_dir().join(format!(
         "ddc_render_{}_{}.db",
         std::process::id(),
         COPY_SEQ.fetch_add(1, Ordering::Relaxed)
-    ));
-    src.model.snapshot_to(&p).map_err(|e| e.to_string())?;
-    let ed = open_editor(&p, units).map_err(|e| format!("{e:?}"));
-    let _ = std::fs::remove_file(&p);
-    ed
+    )));
+    let copied = src.model.backup_to_while(&file.0, &mut || !ddc_geom::cancel::requested());
+    stop()?;
+    copied.map_err(|e| e.to_string())?;
+    let ed = open_editor(&file.0, units).map_err(|e| format!("{e:?}"))?;
+    stop()?;
+    Ok((ed, file))
+}
+
+/// One private copy of the model for several pictures.
+pub struct Shots {
+    rs: Rc<RenderState>,
+    app: EditorApp,
+    _file: CopyFile,
+}
+
+impl Shots {
+    pub fn open(src: &Editor, units: Units) -> Result<Shots, String> {
+        let rs = gpu()?;
+        let (ed, file) = copy_at(src, units)?;
+        let app = app_for(ed, &rs);
+        Ok(Shots { rs, app, _file: file })
+    }
+
+    pub fn view3d(&mut self, req: &Render3d) -> Result<View3dOut, String> {
+        view3d_on(&self.rs, &mut self.app, req)
+    }
+
+    /// The whole level with its longer side in `side` pixels.
+    pub fn plan_fit(&mut self, level: i64, side: u32) -> Result<PlanOut, String> {
+        plan_on(&self.rs, &mut self.app, level, None, |r| {
+            f64::from(side) / (r[2] - r[0]).max(r[3] - r[1]).max(0.01)
+        })
+    }
 }
 
 /// A private editor over an already open model (file copy or in-memory), for callers that
@@ -236,6 +298,8 @@ fn capture_clean(
 ) -> Result<(Vec<u8>, (u32, u32)), String> {
     // a picture of the model carries no question marks
     let _marks = super::ui::point_marks::hide();
+    let stop = || ddc_geom::cancel::check().map_err(|e| e.to_string());
+    stop()?;
     let canvas = |app: &mut EditorApp, dim: (u32, u32), frames: usize, step: &mut dyn FnMut(&mut EditorApp, &egui::Context, usize, egui::Rect)| {
         let ctx = egui::Context::default();
         let mut seen = None;
@@ -251,6 +315,7 @@ fn capture_clean(
     };
     let big = (want.0 + PAD.0, want.1 + PAD.1);
     let (_, probe) = canvas(app, big, 3, &mut |_, _, _, _| {});
+    stop()?;
     let probe = probe.ok_or("the view has no canvas")?;
     let chrome = (
         big.0.saturating_sub(probe.width() as u32),
@@ -261,6 +326,7 @@ fn capture_clean(
     // panels need not keep their width when the window shrinks: correct until the canvas is `want`
     for _ in 0..4 {
         let Some(off) = seen.and_then(|r| canvas_off(r, want)) else { break };
+        stop()?;
         dim = (shifted(dim.0, off.0), shifted(dim.1, off.1));
         (px, seen) = canvas(app, dim, 8, &mut step);
     }
@@ -364,25 +430,20 @@ fn union(a: Aabb, b: Aabb) -> Aabb {
 }
 
 pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String> {
-    plan_scaled(src, units, req.level, req.region, |_| req.scale)
+    let mut s = Shots::open(src, units)?;
+    plan_on(&s.rs, &mut s.app, req.level, req.region, |_| req.scale)
 }
 
-/// The whole level with its longer side in `side` pixels: the small plan of the visual self-check.
-pub fn plan_fit(src: &Editor, units: Units, level: i64, side: u32) -> Result<PlanOut, String> {
-    plan_scaled(src, units, level, None, |r| f64::from(side) / (r[2] - r[0]).max(r[3] - r[1]).max(0.01))
-}
-
-fn plan_scaled(
-    src: &Editor,
-    units: Units,
+fn plan_on(
+    rs: &RenderState,
+    app: &mut EditorApp,
     level: i64,
     region: Option<[f64; 4]>,
     scale_of: impl Fn(&[f64; 4]) -> f64,
 ) -> Result<PlanOut, String> {
-    let rs = gpu()?;
-    let mut ed = copy_of(src, units)?;
-    ed.set_level(level);
-    let elev = level_elev(&ed, level);
+    app.ed.set_level(level);
+    let ed = &app.ed;
+    let elev = level_elev(ed, level);
     let region = match region {
         Some(r) => r,
         None => {
@@ -420,11 +481,10 @@ fn plan_scaled(
         })
         .collect();
     let (legend, cut) = rq::build_legend(items);
-    let mut app = app_for(ed, &rs);
     app.view3d = false;
     let scale = size.scale;
     let marks = legend.clone();
-    let (rgba, dim) = capture(&rs, &mut app, (size.w, size.h), |app, ctx, _, r| {
+    let (rgba, dim) = capture(rs, app, (size.w, size.h), |app, ctx, _, r| {
         app.plan.center = v2(cx, cy);
         app.plan.scale = scale;
         let c = r.center();
@@ -470,8 +530,11 @@ pub fn sheet(src: &Editor, units: Units, req: &rq::SheetReq) -> Result<ImageData
 }
 
 pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, String> {
-    let rs = gpu()?;
-    let ed = copy_of(src, units)?;
+    Shots::open(src, units)?.view3d(req)
+}
+
+fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<View3dOut, String> {
+    let ed = &app.ed;
     let level = ed.level;
     let refs = match &req.target {
         Target::All => None,
@@ -484,7 +547,7 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
         if refs.as_ref().is_some_and(|r| !r.contains(&key)) {
             continue;
         }
-        let b = wall_box(&ed, w);
+        let b = wall_box(ed, w);
         target = Some(target.map_or(b, |t| union(t, b)));
         let z = (b.min.z + b.max.z) as f64 / 2.0;
         items.push((
@@ -503,7 +566,7 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
         items.push((key.clone(), "comp".to_string(), at));
     }
     // every other body (all levels, curtain walls, slabs, runs, new draft pieces) frames too
-    if let Ok(sp) = super::qspatial::space_of(&ed) {
+    if let Ok(sp) = super::qspatial::space_of(ed) {
         let have: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
         for (key, cat, lo, hi) in frame_els(&sp.els, refs.as_deref(), &have) {
             let b = Aabb { min: Vec3::new(lo[0] as f32, lo[1] as f32, lo[2] as f32), max: Vec3::new(hi[0] as f32, hi[1] as f32, hi[2] as f32) };
@@ -524,12 +587,11 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
         }
     }
     let (legend, cut) = rq::build_legend(items);
-    let mut app = app_for(ed, &rs);
     app.view3d = true;
     let want = rq::size_3d(req.max_px);
     let marks = legend.clone();
     let req = req.clone();
-    let (rgba, dim) = capture(&rs, &mut app, want, |app, ctx, i, r| {
+    let (rgba, dim) = capture(rs, app, want, |app, ctx, i, r| {
         if i < 1 {
             return;
         }
@@ -703,6 +765,48 @@ mod tests {
         let r = view3d(&ed, Units::default(), &parse_3d(&json!({"max_px": 160})).unwrap());
         assert!(r.is_ok(), "{:?}", r.err());
         assert_ne!(shared_gen(), before);
+    }
+
+    #[test]
+    fn a_stop_inside_the_copy_leaves_no_copy_and_no_file() {
+        use ddc_geom::cancel::{checks, scope, trip_at, Token};
+        let ed = scene();
+        // the first check is before the copy, the second inside it, the third before opening
+        for n in 1..=3 {
+            let at = COPY_SEQ.load(Ordering::Relaxed);
+            trip_at(Some(checks() + n));
+            let r = scope(&Token::new(), || copy_of(&ed, Units::default()));
+            trip_at(None);
+            assert_eq!(r.err().as_deref(), Some("cancelled"), "check {n}");
+            let mine = format!("ddc_render_{}_{at}.db", std::process::id());
+            // other tests copy too: only this thread's first name is looked for
+            if n > 1 && COPY_SEQ.load(Ordering::Relaxed) == at + 1 {
+                assert!(!std::env::temp_dir().join(&mine).exists(), "{mine} left behind");
+            }
+        }
+        assert!(copy_of(&ed, Units::default()).is_ok());
+    }
+
+    #[test]
+    fn several_pictures_share_one_copy_and_look_like_single_ones() {
+        if !have_gpu() {
+            eprintln!("no graphics adapter: skipped");
+            return;
+        }
+        let ed = scene();
+        let before = copies_made();
+        let mut s = Shots::open(&ed, Units::default()).unwrap();
+        let level = ed.levels()[0].0;
+        let r = parse_3d(&json!({"max_px": 200})).unwrap();
+        s.view3d(&r).unwrap();
+        let shared = s.plan_fit(level, 200).unwrap();
+        s.view3d(&r).unwrap();
+        assert_eq!(copies_made(), before + 1);
+        let req = PlanReq { level, region: None, scale: shared.size.scale };
+        let alone = plan(&ed, Units::default(), &req).unwrap();
+        assert_eq!(copies_made(), before + 2);
+        assert_eq!((shared.out.image.width, shared.out.image.height), (alone.out.image.width, alone.out.image.height));
+        assert!(shared.out.image.bytes == alone.out.image.bytes, "a plan after a 3D view is the plan itself");
     }
 
     #[test]

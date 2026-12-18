@@ -42,5 +42,7 @@
  "ai.step.other": "Muud muudatused",
  "ai.step.jump": "Sammud",
  "ai.step.jump.tip": "Mine sammu algusesse",
- "ai.step.why.unknown_tool": "Tehisintellekt kutsus tööriista, mida pole olemas"
+ "ai.step.why.unknown_tool": "Tehisintellekt kutsus tööriista, mida pole olemas",
+ "ai.step.why.check_too_big": "Pildikontroll jäeti vahele: mudel on {n} MB, piir on {max} MB",
+ "ai.step.why.check_no_view": "Pildikontroll jäeti vahele: hoonet ei saanud joonistada"
 }

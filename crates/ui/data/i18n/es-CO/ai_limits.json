@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Espera del modelo local",
  "ai_limits.http_read_timeout_local_desc": "Súbelo si un modelo local necesita más tiempo para responder. Uno trabado mantiene el chat ocupado todo ese tiempo.",
  "ai_limits.mcp_read_timeout": "Espera del servidor de herramientas",
- "ai_limits.mcp_read_timeout_desc": "Súbelo si un servidor de herramientas responde lento. Uno trabado mantiene el chat ocupado todo ese tiempo."
+ "ai_limits.mcp_read_timeout_desc": "Súbelo si un servidor de herramientas responde lento. Uno trabado mantiene el chat ocupado todo ese tiempo.",
+ "ai_limits.self_check_rounds": "Revisiones con imágenes de familias nuevas por respuesta",
+ "ai_limits.self_check_rounds_desc": "Súbelo para que la IA mire más veces imágenes de las familias que creó y corrija las diferencias. Cada ronda es un paso más del modelo, así que cuesta más y tarda más. 0 lo desactiva.",
+ "ai_limits.self_check_build_rounds": "Revisiones con imágenes del edificio por respuesta",
+ "ai_limits.self_check_build_rounds_desc": "Súbelo para que la IA mire imágenes del edificio tras sus cambios y corrija las diferencias. Cada ronda dibuja el modelo y es un paso más, así que cuesta más y tarda más. 0 lo desactiva."
 }

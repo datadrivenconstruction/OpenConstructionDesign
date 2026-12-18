@@ -42,5 +42,7 @@
  "ai.step.other": "Weitere Änderungen",
  "ai.step.jump": "Schritte",
  "ai.step.jump.tip": "Zum Anfang des Schritts",
- "ai.step.why.unknown_tool": "Die KI hat ein Tool aufgerufen, das nicht existiert"
+ "ai.step.why.unknown_tool": "Die KI hat ein Tool aufgerufen, das nicht existiert",
+ "ai.step.why.check_too_big": "Bildprüfung übersprungen: Das Modell hat {n} MB, die Grenze liegt bei {max} MB",
+ "ai.step.why.check_no_view": "Bildprüfung übersprungen: Das Gebäude konnte nicht gezeichnet werden"
 }

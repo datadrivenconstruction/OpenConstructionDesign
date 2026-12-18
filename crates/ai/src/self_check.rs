@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The visual self-check: when a turn that changed the model ends with an answer, the host renders
 //! small views of what changed and the model compares them with the request, then fixes or reports
-//! what does not match. At most `Limits::self_checks` rounds per turn; skipped without image
-//! support, without a change, or when the turn's budget has no room for another step.
+//! what does not match. New families get at most `Limits::self_checks` rounds per turn, other
+//! changes `Limits::self_checks_build` (off by default); skipped without image support, without a
+//! change, or when the turn's budget has no room for another step.
 
 use crate::catalog::{self, Kind};
 use crate::provider::{ImageData, Message, Part, Role};
@@ -21,6 +22,17 @@ pub struct CheckView {
     pub caption: String,
     pub image: ImageData,
 }
+
+/// What the host drew for a round.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CheckViews {
+    pub views: Vec<CheckView>,
+    /// Why some or all views are missing; the step shows it.
+    pub skipped: Option<String>,
+}
+
+/// The tool that makes a family: its own rounds, its own picture.
+pub const FAMILY_TOOL: &str = "define_family";
 
 /// A tool whose success changes the draft of the model or its families.
 pub fn changes_model(name: &str) -> bool {

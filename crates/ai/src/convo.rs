@@ -7,7 +7,7 @@
 use crate::catalog;
 use crate::family_quick::SideStep;
 use crate::registry::{self, CmdError, ErrorCode};
-use crate::self_check::{self, CheckView};
+use crate::self_check::{self, CheckViews};
 use crate::toolset;
 use crate::journal::{StepRecord, TaskJournal};
 use crate::profile::{Profile, StepRole};
@@ -119,9 +119,11 @@ pub struct Limits {
     pub max_cost: Option<f64>,
     pub max_wall_s: u32,
     pub max_result_chars: usize,
-    /// Visual self-check rounds per turn. 0 here: a window session takes the person's setting
-    /// (`limits::SELF_CHECK_ROUNDS`), runs without a window stay as they are.
+    /// Visual self-check rounds per turn for new families, and for other changes of the model.
+    /// 0 here: a window session takes the person's settings (`limits::SELF_CHECK_ROUNDS`,
+    /// `SELF_CHECK_BUILD_ROUNDS`), runs without a window stay as they are.
     pub self_checks: u8,
+    pub self_checks_build: u8,
 }
 
 impl Default for Limits {
@@ -143,6 +145,7 @@ impl Limits {
             max_wall_s: u32_of(&l::WALL_S, u32::MAX / 2),
             max_result_chars: r.value(&l::RESULT_CHARS).min(usize::MAX as u64) as usize,
             self_checks: 0,
+            self_checks_build: 0,
         }
     }
 }
@@ -167,6 +170,11 @@ impl CancelToken {
 
     pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::SeqCst)
+    }
+
+    /// The flag itself, for work that watches a stop through its own token type.
+    pub fn flag(&self) -> Arc<AtomicBool> {
+        self.0.clone()
     }
 
     /// Re-arm before the next turn. Not automatic: a cancel that arrives just before
@@ -231,9 +239,9 @@ pub trait ToolHost {
         ToolOutcome::error("undo is not available here")
     }
     /// Small views of what this turn changed (`changed`: the tools that succeeded, with their
-    /// arguments) for the visual self-check. Empty when there is nothing to show or no renderer.
-    fn self_check_views(&mut self, _changed: &[(String, J)], _cancel: &CancelToken) -> Vec<CheckView> {
-        Vec::new()
+    /// arguments) for the visual self-check, or why there are none.
+    fn self_check_views(&mut self, _changed: &[(String, J)], _cancel: &CancelToken) -> CheckViews {
+        CheckViews::default()
     }
 }
 
@@ -1223,9 +1231,13 @@ impl Conversation {
                     });
                     return Err(e);
                 }
-                Err(_) if checking && self.messages.last().is_some_and(|m| m.role == Role::User) => {
-                    // a self-check looks back at an answer already given: its failure keeps that answer
+                Err(e) if checking && self.messages.last().is_some_and(|m| m.role == Role::User) => {
+                    // a self-check looks back at an answer already given: its failure keeps that
+                    // answer and shows as a failed step
                     self.messages.pop();
+                    let name = self_check::TOOL.to_string();
+                    ev(ConvoEvent::ToolStart { name: name.clone() });
+                    ev(ConvoEvent::ToolEnd { name, is_error: true, detail: Some(crate::secret::scrub_key_like(&e.to_string())) });
                     return Ok(TurnEnd::Answered);
                 }
                 Err(e) => {
@@ -1295,18 +1307,21 @@ impl Conversation {
                     continue;
                 }
                 let answered = !tokens_note && !matches!(finish, Some(FinishReason::Length | FinishReason::Filtered));
-                if answered && self.self_check_due(&changed, self_checks, steps, turn, deadline) {
+                let due: Vec<(String, J)> = changed.iter().filter(|c| self.check_rounds(&c.0) > self_checks).cloned().collect();
+                if answered && !due.is_empty() && self.self_check_fits(steps, turn, deadline) {
+                    let rounds = due.iter().map(|c| self.check_rounds(&c.0)).max().unwrap_or(0);
                     self_checks += 1;
                     let name = self_check::TOOL.to_string();
                     ev(ConvoEvent::ToolStart { name: name.clone() });
-                    let views = host.self_check_views(&changed, &self.cancel);
-                    ev(ConvoEvent::ToolEnd { name, is_error: false, detail: None });
-                    if self.cancel.is_cancelled() {
+                    let shot = host.self_check_views(&due, &self.cancel);
+                    let stopped = self.cancel.is_cancelled();
+                    let detail = shot.skipped.filter(|_| !stopped);
+                    ev(ConvoEvent::ToolEnd { name, is_error: detail.is_some(), detail });
+                    if stopped {
                         return Ok(TurnEnd::Cancelled);
                     }
-                    if !views.is_empty() {
-                        let msg = self_check::message(&request_text(), views, self_checks, self.limits.self_checks, &self.nonce);
-                        self.messages.push(msg);
+                    if !shot.views.is_empty() {
+                        self.messages.push(self_check::message(&request_text(), shot.views, self_checks, rounds, &self.nonce));
                         checking = true;
                         continue;
                     }
@@ -1543,11 +1558,18 @@ impl Conversation {
         }
     }
 
-    /// A self-check round fits: images, a change, a round left and room for two more steps.
-    fn self_check_due(&self, changed: &[(String, J)], done: u8, steps: u32, turn: Usage, deadline: Instant) -> bool {
+    /// Self-check rounds a change by `tool` may get in a turn.
+    fn check_rounds(&self, tool: &str) -> u8 {
+        if tool == self_check::FAMILY_TOOL {
+            self.limits.self_checks
+        } else {
+            self.limits.self_checks_build
+        }
+    }
+
+    /// A self-check round fits: a model that sees images and room for two more steps.
+    fn self_check_fits(&self, steps: u32, turn: Usage, deadline: Instant) -> bool {
         self.profile.images
-            && !changed.is_empty()
-            && done < self.limits.self_checks
             && steps + 1 < self.limits.max_steps
             && self.budget_end(steps, turn, deadline).is_none()
             && !self.last_affordable_step(turn, steps)
@@ -1912,6 +1934,7 @@ const CUT_HINT_ITEMS: usize = 40;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::self_check::CheckView;
     use crate::fake::{profile, Script, ScriptedProvider};
 
     // browser build: the host page answers a frame later; the turn waits and goes on, the
@@ -1969,6 +1992,7 @@ mod tests {
         raise_on_call: Option<(LiveLimits, Limits)>,
         /// what the self-check shows, and the changes it was asked about, call by call
         views: Vec<CheckView>,
+        skipped: Option<String>,
         checks: Vec<Vec<String>>,
     }
 
@@ -1991,9 +2015,9 @@ mod tests {
             }
         }
 
-        fn self_check_views(&mut self, changed: &[(String, J)], _cancel: &CancelToken) -> Vec<CheckView> {
+        fn self_check_views(&mut self, changed: &[(String, J)], _cancel: &CancelToken) -> CheckViews {
             self.checks.push(changed.iter().map(|c| c.0.clone()).collect());
-            self.views.clone()
+            CheckViews { views: self.views.clone(), skipped: self.skipped.clone() }
         }
     }
 
@@ -2424,7 +2448,7 @@ mod tests {
             vec![text("The view shows one wall too many; removing it."), delete("s2")],
             vec![text("Fixed: removed the extra wall.")],
         ]);
-        let mut c = conv(&p, Limits { self_checks: 1, ..Limits::default() });
+        let mut c = conv(&p, Limits { self_checks_build: 1, ..Limits::default() });
         let mut host = Host { views: vec![check_view()], ..Host::default() };
         let (r, ev) = turn(&mut c, Mode::Propose, &mut host);
         assert_eq!(r, Ok(TurnEnd::Answered));
@@ -2452,7 +2476,7 @@ mod tests {
             vec![text("Fixed.")],
             vec![text("Matches.")],
         ]);
-        let mut c = conv(&p, Limits { self_checks: 2, ..Limits::default() });
+        let mut c = conv(&p, Limits { self_checks_build: 2, ..Limits::default() });
         let mut host = Host { views: vec![check_view()], ..Host::default() };
         assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
         assert_eq!(host.checks.len(), 2);
@@ -2473,7 +2497,7 @@ mod tests {
             let p = ScriptedProvider::new(script);
             let mut pf = profile();
             pf.images = images;
-            let mut c = Conversation::new(p.clone(), pf, Limits { self_checks: 1, ..Limits::default() }, CancelToken::new());
+            let mut c = Conversation::new(p.clone(), pf, Limits { self_checks_build: 1, ..Limits::default() }, CancelToken::new());
             let mut host = Host { views, ..Host::default() };
             assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
             (host.checks.len(), p.requests().len())
@@ -2484,34 +2508,78 @@ mod tests {
         assert_eq!(one(true, changed(), vec![]), (1, 2), "nothing to show: the answer stands");
         // a refused change is no change
         let p = ScriptedProvider::new(changed());
-        let mut c = conv(&p, Limits { self_checks: 1, ..Limits::default() });
+        let mut c = conv(&p, Limits { self_checks_build: 1, ..Limits::default() });
         let mut host = Host { views: vec![check_view()], ..Host::default() };
         assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::Answered));
         assert!(host.checks.is_empty());
+    }
+
+    /// The failure texts of the self-check steps, `None` for a step that went well.
+    fn check_ends(ev: &[ConvoEvent]) -> Vec<Option<String>> {
+        ev.iter()
+            .filter_map(|e| match e {
+                ConvoEvent::ToolEnd { name, is_error, detail } if name == "self_check" => {
+                    assert_eq!(*is_error, detail.is_some());
+                    Some(detail.clone())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn families_are_checked_by_default_and_building_edits_only_when_asked() {
+        let family = || tool("define_family", json!({ "title": "t", "family": { "name": "Bench" } }));
+        let one = |families: u8, build: u8, first: Vec<Script>| {
+            let p = ScriptedProvider::new(vec![first, vec![text("Done.")], vec![text("Matches.")]]);
+            let mut c = conv(&p, Limits { self_checks: families, self_checks_build: build, ..Limits::default() });
+            let mut host = Host { views: vec![check_view()], ..Host::default() };
+            assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+            (host.checks, p.requests().len())
+        };
+        let names = |n: &[&str]| vec![n.iter().map(|x| x.to_string()).collect::<Vec<_>>()];
+        assert_eq!(one(1, 0, vec![delete("s1")]), (vec![], 2), "a building edit costs no extra step");
+        assert_eq!(one(1, 0, vec![family()]), (names(&["define_family"]), 3));
+        assert_eq!(one(1, 0, vec![family(), delete("s1")]), (names(&["define_family"]), 3), "only the family is drawn");
+        assert_eq!(one(0, 1, vec![family(), delete("s1")]), (names(&["delete_elements"]), 3));
+    }
+
+    #[test]
+    fn a_skipped_self_check_says_why_and_costs_no_step() {
+        let p = ScriptedProvider::new(vec![vec![delete("s1")], vec![text("Done.")]]);
+        let mut c = conv(&p, Limits { self_checks_build: 2, ..Limits::default() });
+        let mut host = Host { skipped: Some("model too big".into()), ..Host::default() };
+        let (r, ev) = turn(&mut c, Mode::Propose, &mut host);
+        assert_eq!((r, p.requests().len(), host.checks.len()), (Ok(TurnEnd::Answered), 2, 1));
+        assert_eq!(check_ends(&ev), [Some("model too big".to_string())]);
     }
 
     #[test]
     fn a_failed_self_check_keeps_the_answer() {
         // the script ends after the answer: the look at the pictures fails, the turn stays answered
         let p = ScriptedProvider::new(vec![vec![delete("s1")], vec![text("Done.")]]);
-        let mut c = conv(&p, Limits { self_checks: 1, ..Limits::default() });
+        let mut c = conv(&p, Limits { self_checks_build: 1, ..Limits::default() });
         let mut host = Host { views: vec![check_view()], ..Host::default() };
-        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        let (r, ev) = turn(&mut c, Mode::Propose, &mut host);
+        assert_eq!(r, Ok(TurnEnd::Answered));
         assert_eq!(host.checks.len(), 1);
+        let ends = check_ends(&ev);
+        assert_eq!(ends.len(), 2, "the pictures, then the failed look: {ends:?}");
+        assert!(ends[0].is_none() && ends[1].as_deref().is_some_and(|d| d.contains("script exhausted")), "{ends:?}");
         let last = c.messages().last().unwrap();
         assert_eq!((last.role, last.parts.clone()), (Role::Assistant, vec![Part::Text("Done.".into())]));
         // a stop while the views are made ends the turn as cancelled
         let p = ScriptedProvider::new(vec![vec![delete("s1")], vec![text("Done.")]]);
         let cancel = CancelToken::new();
-        let mut c = Conversation::new(p.clone(), profile(), Limits { self_checks: 1, ..Limits::default() }, cancel.clone());
+        let mut c = Conversation::new(p.clone(), profile(), Limits { self_checks_build: 1, ..Limits::default() }, cancel.clone());
         struct Stops(CancelToken);
         impl ToolHost for Stops {
             fn call(&mut self, _: &str, _: &J, _: &CallCx<'_>) -> ToolOutcome {
                 ToolOutcome::ok("{}")
             }
-            fn self_check_views(&mut self, _: &[(String, J)], _: &CancelToken) -> Vec<CheckView> {
+            fn self_check_views(&mut self, _: &[(String, J)], _: &CancelToken) -> CheckViews {
                 self.0.cancel();
-                vec![check_view()]
+                CheckViews { views: vec![check_view()], skipped: None }
             }
         }
         let r = c.run_turn("go".into(), String::new(), Mode::Propose, &mut Stops(cancel), &mut |_| {});

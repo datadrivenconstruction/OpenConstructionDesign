@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Wachttijd lokaal model",
  "ai_limits.http_read_timeout_local_desc": "Verhoog dit als een lokaal model meer tijd nodig heeft om te antwoorden. Een vastgelopen model houdt de chat zo lang bezet.",
  "ai_limits.mcp_read_timeout": "Wachttijd toolserver",
- "ai_limits.mcp_read_timeout_desc": "Verhoog dit als een toolserver traag antwoordt. Een vastgelopen server houdt de chat zo lang bezet."
+ "ai_limits.mcp_read_timeout_desc": "Verhoog dit als een toolserver traag antwoordt. Een vastgelopen server houdt de chat zo lang bezet.",
+ "ai_limits.self_check_rounds": "Beeldcontroles van nieuwe families per antwoord",
+ "ai_limits.self_check_rounds_desc": "Verhoog dit om de AI vaker beelden van de gemaakte families te laten bekijken en afwijkingen te laten herstellen. Elke ronde is een extra modelstap, dus het kost meer en duurt langer. 0 zet het uit.",
+ "ai_limits.self_check_build_rounds": "Beeldcontroles van het gebouw per antwoord",
+ "ai_limits.self_check_build_rounds_desc": "Verhoog dit om de AI na zijn wijzigingen beelden van het gebouw te laten bekijken en afwijkingen te laten herstellen. Elke ronde tekent het model en is een extra stap, dus het kost meer en duurt langer. 0 zet het uit."
 }

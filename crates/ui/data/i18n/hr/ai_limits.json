@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Čekanje lokalnog modela",
  "ai_limits.http_read_timeout_local_desc": "Povećajte ako lokalnom modelu treba više vremena za odgovor. Zaglavljen model drži chat zauzetim toliko dugo.",
  "ai_limits.mcp_read_timeout": "Čekanje poslužitelja alata",
- "ai_limits.mcp_read_timeout_desc": "Povećajte ako poslužitelj alata sporo odgovara. Zaglavljen poslužitelj drži chat zauzetim toliko dugo."
+ "ai_limits.mcp_read_timeout_desc": "Povećajte ako poslužitelj alata sporo odgovara. Zaglavljen poslužitelj drži chat zauzetim toliko dugo.",
+ "ai_limits.self_check_rounds": "Provjere slika novih obitelji po odgovoru",
+ "ai_limits.self_check_rounds_desc": "Povećajte da umjetna inteligencija više puta pogleda slike izrađenih obitelji i ispravi odstupanja. Svaki krug je još jedan korak modela, pa stoji više i traje dulje. 0 ga isključuje.",
+ "ai_limits.self_check_build_rounds": "Provjere slika zgrade po odgovoru",
+ "ai_limits.self_check_build_rounds_desc": "Povećajte da umjetna inteligencija nakon svojih izmjena pogleda slike zgrade i ispravi odstupanja. Svaki krug crta model i još je jedan korak, pa stoji više i traje dulje. 0 ga isključuje."
 }

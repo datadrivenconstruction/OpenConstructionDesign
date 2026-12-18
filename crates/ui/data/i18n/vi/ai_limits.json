@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Thời gian chờ mô hình cục bộ",
  "ai_limits.http_read_timeout_local_desc": "Tăng nếu mô hình cục bộ cần thêm thời gian để trả lời. Mô hình bị treo giữ chat bận trong chừng đó thời gian.",
  "ai_limits.mcp_read_timeout": "Thời gian chờ máy chủ công cụ",
- "ai_limits.mcp_read_timeout_desc": "Tăng nếu máy chủ công cụ trả lời chậm. Máy chủ bị treo giữ chat bận trong chừng đó thời gian."
+ "ai_limits.mcp_read_timeout_desc": "Tăng nếu máy chủ công cụ trả lời chậm. Máy chủ bị treo giữ chat bận trong chừng đó thời gian.",
+ "ai_limits.self_check_rounds": "Số lần kiểm tra ảnh family mới mỗi câu trả lời",
+ "ai_limits.self_check_rounds_desc": "Tăng để AI xem ảnh các family đã tạo và sửa chỗ sai lệch nhiều lần hơn. Mỗi vòng là thêm một bước mô hình, nên tốn kém và lâu hơn. 0 là tắt.",
+ "ai_limits.self_check_build_rounds": "Số lần kiểm tra ảnh công trình mỗi câu trả lời",
+ "ai_limits.self_check_build_rounds_desc": "Tăng để AI xem ảnh công trình sau khi thay đổi và sửa chỗ sai lệch. Mỗi vòng vẽ mô hình và là thêm một bước, nên tốn kém và lâu hơn. 0 là tắt."
 }

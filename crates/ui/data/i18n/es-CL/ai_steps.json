@@ -42,5 +42,7 @@
  "ai.step.other": "Otros cambios",
  "ai.step.jump": "Pasos",
  "ai.step.jump.tip": "Ir al inicio del paso",
- "ai.step.why.unknown_tool": "La IA llamó a una herramienta que no existe"
+ "ai.step.why.unknown_tool": "La IA llamó a una herramienta que no existe",
+ "ai.step.why.check_too_big": "Revisión con imágenes omitida: el modelo ocupa {n} MB y el límite es {max} MB",
+ "ai.step.why.check_no_view": "Revisión con imágenes omitida: no se pudo dibujar el edificio"
 }

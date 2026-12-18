@@ -42,5 +42,7 @@
  "ai.step.other": "Autres modifications",
  "ai.step.jump": "Étapes",
  "ai.step.jump.tip": "Aller au début de l'étape",
- "ai.step.why.unknown_tool": "L'IA a appelé un outil qui n'existe pas"
+ "ai.step.why.unknown_tool": "L'IA a appelé un outil qui n'existe pas",
+ "ai.step.why.check_too_big": "Contrôle en images ignoré : le modèle fait {n} Mo, la limite est de {max} Mo",
+ "ai.step.why.check_no_view": "Contrôle en images ignoré : le bâtiment n'a pas pu être dessiné"
 }

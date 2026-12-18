@@ -21,5 +21,9 @@
  "ai_limits.http_read_timeout_local": "Ventetid for lokal modell",
  "ai_limits.http_read_timeout_local_desc": "Øk hvis en lokal modell trenger mer tid til å svare. En som henger holder chatten opptatt så lenge.",
  "ai_limits.mcp_read_timeout": "Ventetid for verktøytjener",
- "ai_limits.mcp_read_timeout_desc": "Øk hvis en verktøyserver svarer sakte. En som henger holder chatten opptatt så lenge."
+ "ai_limits.mcp_read_timeout_desc": "Øk hvis en verktøyserver svarer sakte. En som henger holder chatten opptatt så lenge.",
+ "ai_limits.self_check_rounds": "Bildekontroller av nye familier per svar",
+ "ai_limits.self_check_rounds_desc": "Øk den for å la KI-en se på bilder av familiene den har laget og rette avvik flere ganger. Hver runde er ett modelltrinn til, så det koster mer og tar lengre tid. 0 slår det av.",
+ "ai_limits.self_check_build_rounds": "Bildekontroller av bygningen per svar",
+ "ai_limits.self_check_build_rounds_desc": "Øk den for å la KI-en se på bilder av bygningen etter endringene og rette avvik. Hver runde tegner modellen og er ett trinn til, så det koster mer og tar lengre tid. 0 slår det av."
 }
