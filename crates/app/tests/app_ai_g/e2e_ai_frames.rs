@@ -77,8 +77,13 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     assert_eq!((n(m, "col"), n(m, "iso_footing")), (14, 14), "a pad under every column");
     assert!(n(m, "brace") >= 16, "walls and roof are braced: {}", n(m, "brace"));
     // a rafter over 20 m is deeper than a purlin over 6 m
-    let depth = |cond: &str| num(m, &format!("SELECT max(CAST(substr(t.shape, 3) AS REAL)) FROM beam b JOIN member_type t ON t.id=b.mtype WHERE {cond}"));
-    let (rafter, purlin) = (depth("b.ax=b.bx"), depth("b.ay=b.by AND b.ay NOT IN (0, 10, 20)"));
+    let types = m.member_types().unwrap();
+    let depth = |cond: &str| {
+        let mut st = m.sql().prepare(&format!("SELECT mtype FROM beam WHERE {cond}")).unwrap();
+        let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        ids.iter().filter_map(|i| types.iter().find(|t| t.0 == *i)).map(|t| t.2.size().1).fold(0.0, f64::max)
+    };
+    let (rafter, purlin) = (depth("ax=bx"), depth("ay=by AND ay NOT IN (0, 10, 20)"));
     assert!(rafter > purlin, "rafter {rafter} purlin {purlin}");
     // feet, knees, ridges and purlins are joined
     let of = |k: &str| num(m, &format!("SELECT count(*) FROM steel_conn WHERE kind='{k}'")) as i64;
