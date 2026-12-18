@@ -1058,59 +1058,52 @@ fn inside(a: &[V3; 2], b: &[V3; 2]) -> bool {
         && a[1].z <= b[1].z + e
 }
 
-/// Work one build may spend cutting voids, in operand triangles (about 0.1 s); a count, not a
-/// clock, so volumes do not depend on the machine. Later cuts are left out of the display and
-/// their voids count whole.
-pub const CUT_WORK_MAX: usize = 200_000;
+/// Work one build may spend cutting voids, in operand triangles (well under 0.1 s); a count,
+/// not a clock, so volumes do not depend on the machine. Past it the display stays uncut and
+/// the voids count whole.
+pub const CUT_WORK_MAX: usize = 100_000;
 
-/// Voids cut into the display mesh: per void, the volume it took from the bodies, whether a
-/// cut was refused or left out, and whether it met a body at all.
-struct Cuts {
-    removed: Vec<f64>,
-    failed: Vec<bool>,
-    hit: Vec<bool>,
-    work: usize,
-}
-
-impl Cuts {
-    /// One body with every void that reaches into it subtracted, `None` when none does. A cut
-    /// the mesh boolean refuses leaves the body as it was. `counted`: the body is in the volume,
-    /// so what each void takes from it is added up.
-    fn body(&mut self, m: &Mb, b: &[V3; 2], cuts: &[(Mb, [V3; 2], f64)], counted: bool) -> Option<Mesh> {
-        use crate::csg::BoolOp;
-        let closed = |m: &Mb| {
-            let w = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() }.welded();
-            Mesh { face_of: vec![0; w.tris.len()], positions: w.pos, triangles: w.tris }
-        };
-        let vol = |m: &Mesh| Mb { pos: m.positions.clone(), tris: m.triangles.clone() }.volume().abs();
-        let mut cur: Option<Mesh> = None;
-        for (i, (c, cb, _)) in cuts.iter().enumerate() {
-            if apart(cb, b) {
-                continue;
-            }
-            self.hit[i] |= counted;
-            let a = cur.take().unwrap_or_else(|| closed(m));
-            self.work += a.triangles.len() + c.tris.len();
-            if self.work > CUT_WORK_MAX {
-                self.failed[i] = true;
-                cur = Some(a);
-                continue;
-            }
-            cur = Some(match crate::csg2::mesh_boolean(&a, &closed(c), BoolOp::Subtract, crate::Tol::default()) {
-                Ok(r) => {
-                    if counted {
-                        self.removed[i] += vol(&a) - vol(&r.mesh);
-                    }
-                    r.mesh
-                }
-                Err(_) => {
-                    self.failed[i] = true;
-                    a
-                }
-            });
-        }
-        cur
+/// `body` minus the voids `hits` (index into `cuts`, mesh), and the volume they took; voids
+/// whose boxes are apart go in one boolean. None when nothing hits, when the mesh boolean
+/// refuses, or past the work cap: the caller keeps the body whole.
+fn subtract(body: &Mb, hits: &[(usize, &Mb)], cuts: &[(Mb, Option<Mb>, [V3; 2], f64)], work: &mut usize) -> Option<(Mesh, f64)> {
+    use crate::csg::BoolOp;
+    if hits.is_empty() {
+        return None;
     }
+    let closed = |ms: &[&Mb]| {
+        let mut out = Mesh::default();
+        for m in ms {
+            let w = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() }.welded();
+            let base = out.positions.len() as u32;
+            out.positions.extend(w.pos);
+            out.triangles.extend(w.tris.iter().map(|t| t.map(|i| i + base)));
+        }
+        out.face_of = vec![0; out.triangles.len()];
+        out
+    };
+    let vol = |m: &Mesh| Mb { pos: m.positions.clone(), tris: m.triangles.clone() }.volume().abs();
+    // batches of voids whose boxes are apart: one boolean each
+    let mut batches: Vec<Vec<usize>> = vec![];
+    for (k, (i, _)) in hits.iter().enumerate() {
+        let free = batches.iter_mut().find(|bt| bt.iter().all(|&j| apart(&cuts[hits[j].0].2, &cuts[*i].2)));
+        match free {
+            Some(bt) => bt.push(k),
+            None => batches.push(vec![k]),
+        }
+    }
+    let mut cur = closed(&[body]);
+    let before = vol(&cur);
+    for bt in batches {
+        let tool = closed(&bt.iter().map(|&k| hits[k].1).collect::<Vec<_>>());
+        *work += cur.triangles.len() + tool.triangles.len();
+        if *work > CUT_WORK_MAX {
+            return None;
+        }
+        cur = crate::csg2::mesh_boolean(&cur, &tool, BoolOp::Subtract, crate::Tol::default()).ok()?.mesh;
+    }
+    let after = vol(&cur);
+    Some((cur, before - after))
 }
 
 fn apart(a: &[V3; 2], b: &[V3; 2]) -> bool {
@@ -1164,7 +1157,27 @@ fn bounds(m: &Mb) -> [V3; 2] {
 impl Family {
     /// Body from the resolved values (`resolve`) at level of detail `lod`.
     pub fn build(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
-        self.build_in(r, lod, None)
+        self.build_in(r, lod, None, false)
+    }
+
+    /// `build` with the voids cut out of the display mesh at medium and fine, for what is shown
+    /// (the viewport, exports); checks and quantities use `build`, which leaves them whole.
+    pub fn build_shown(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
+        self.build_in(r, lod, None, true)
+    }
+
+    /// `build_lenient` with the voids cut out of the display mesh, as `build_shown`.
+    pub fn build_lenient_shown(&self, r: &Resolved, lod: Lod) -> Result<(Built, Vec<Fault>), FamilyError> {
+        let first = match self.build_shown(r, lod) {
+            Ok(b) => return Ok((b, vec![])),
+            Err(e) => e,
+        };
+        let mut faults = vec![];
+        let b = self.build_in(r, lod, Some(&mut faults), true)?;
+        if b.mesh.triangles.is_empty() && b.plan.is_empty() {
+            return Err(first);
+        }
+        Ok((b, faults))
     }
 
     /// Body without the solids, cuts, symbols and nests that cannot be built, each reported.
@@ -1175,7 +1188,7 @@ impl Family {
             Err(e) => e,
         };
         let mut faults = vec![];
-        let b = self.build_in(r, lod, Some(&mut faults))?;
+        let b = self.build_in(r, lod, Some(&mut faults), false)?;
         if b.mesh.triangles.is_empty() && b.plan.is_empty() {
             return Err(first);
         }
@@ -1185,25 +1198,36 @@ impl Family {
     /// What `build_lenient` leaves out, also when nothing is left to show.
     pub(super) fn faults(&self, r: &Resolved, lod: Lod) -> Result<Vec<Fault>, FamilyError> {
         let mut faults = vec![];
-        self.build_in(r, lod, Some(&mut faults))?;
+        self.build_in(r, lod, Some(&mut faults), false)?;
         Ok(faults)
     }
 
-    /// `faults`: bad members are reported there and left out, not refused.
+    /// `faults`: bad members are reported there and left out, not refused. `show_cuts`: voids
+    /// are cut out of the display mesh at medium and fine.
     pub(super) fn build_in(
         &self,
         r: &Resolved,
         lod: Lod,
         mut faults: Option<&mut Vec<Fault>>,
+        show_cuts: bool,
     ) -> Result<Built, FamilyError> {
         let mut mesh = Mesh::default();
         let (mut volume, mut surface) = (0.0, 0.0);
         let mut bbox: Option<[V3; 2]> = None;
         let mut voids = vec![];
-        // bodies shown or counted (part index, mesh, box, shown, counted) and the voids that cut
-        // them: in the display at medium and fine, in the volume at every level
-        let mut pieces: Vec<(u32, Mb, [V3; 2], bool, bool)> = vec![];
-        let mut cuts: Vec<(Mb, [V3; 2], f64)> = vec![];
+        // what a void takes from the counted bodies is measured on coarse meshes (cheap, the same
+        // at every level); the display is cut at its own level
+        let cutting = self.hosting != Hosting::Wall && self.solids.iter().any(|s| s.void && !r.hidden.contains(&s.name));
+        let coarse = |s: &super::Solid, tf: &Tf| -> Option<Mb> {
+            match lod {
+                Lod::Coarse => None,
+                _ => shape(&s.shape, r, Lod::Coarse, &s.name).ok().map(|(m, _, o)| placed(&m, &o, tf).0),
+            }
+        };
+        // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted)
+        let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool)> = vec![];
+        // voids: (mesh, coarse mesh, box, exact volume)
+        let mut cuts: Vec<(Mb, Option<Mb>, [V3; 2], f64)> = vec![];
         let (mut parts, mut plan) = (vec![], vec![]);
         // open mesh pieces: (index in `parts`, positions, triangles)
         let mut open: Vec<(usize, Vec<V3>, Vec<[u32; 3]>)> = vec![];
@@ -1267,8 +1291,8 @@ impl Family {
                     volume -= v;
                 }
                 voids.push((s.name.clone(), b, v, parts.len()));
-                if self.hosting != Hosting::Wall {
-                    cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, b, v));
+                if cutting {
+                    cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, coarse(s, &tf), b, v));
                 }
             } else {
                 if !s.alt {
@@ -1287,8 +1311,9 @@ impl Family {
                 }
             }
             let counted = !s.void && !s.alt && !surface_only && !tone;
-            if visible || counted {
-                pieces.push((parts.len() as u32, Mb { pos: m.pos.clone(), tris: m.tris.clone() }, b, visible, counted));
+            if visible || (cutting && counted) {
+                let mc = if cutting && counted { coarse(s, &tf) } else { None };
+                pieces.push((parts.len() as u32, Mb { pos: m.pos.clone(), tris: m.tris.clone() }, mc, b, visible, counted));
             }
             let material = s.material.as_ref().map(|m| r.material_name(m)).unwrap_or_default();
             parts.push(Part {
@@ -1301,34 +1326,60 @@ impl Family {
             });
             }
         }
-        let mut cut = Cuts { removed: vec![0.0; cuts.len()], failed: vec![false; cuts.len()], hit: vec![false; cuts.len()], work: 0 };
-        for (fi, m, b, shown, counted) in pieces {
-            // coarse shows bodies whole: only counted ones are cut, for the volume
-            let done = if counted || lod != Lod::Coarse { cut.body(&m, &b, &cuts, counted) } else { None };
+        let mut work = 0usize;
+        // volume: what the voids take from the counted bodies, against what they hold
+        let (mut taken, mut whole, mut held, mut sound) = (0.0, 0.0, 0.0, true);
+        let mut met = vec![false; cuts.len()];
+        if cutting {
+            for (_, m, mc, b, _, counted) in &pieces {
+                if !*counted {
+                    continue;
+                }
+                let body = mc.as_ref().unwrap_or(m);
+                let hits: Vec<(usize, &Mb)> = cuts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| !apart(&c.2, b))
+                    .map(|(i, c)| (i, c.1.as_ref().unwrap_or(&c.0)))
+                    .collect();
+                hits.iter().for_each(|(i, _)| met[*i] = true);
+                match subtract(body, &hits, &cuts, &mut work) {
+                    Some((_, removed)) => taken += removed,
+                    None if hits.is_empty() => {}
+                    None => sound = false,
+                }
+            }
+            for (i, c) in cuts.iter().enumerate().filter(|(i, _)| met[*i]) {
+                whole += c.1.as_ref().unwrap_or(&c.0).volume().abs();
+                held += c.3;
+            }
+        }
+        // a void that runs partly through empty space (a branch bore) takes only what the solids
+        // hold; voids inside the solids keep their exact volume
+        if sound && whole > 0.0 && taken / whole < 1.0 - 1e-6 {
+            volume += held * (1.0 - (taken / whole).max(0.0));
+        }
+        let shown_cuts = show_cuts && cutting && lod != Lod::Coarse;
+        for (fi, m, _, b, shown, _) in pieces {
             if !shown {
                 continue;
             }
-            let (pos, tris) = match done {
-                Some(c) if lod != Lod::Coarse => (c.positions, c.triangles),
-                _ => (m.pos, m.tris),
+            let cut = if shown_cuts {
+                let hits: Vec<(usize, &Mb)> =
+                    cuts.iter().enumerate().filter(|(_, c)| !apart(&c.2, &b)).map(|(i, c)| (i, &c.0)).collect();
+                subtract(&m, &hits, &cuts, &mut work).map(|x| x.0)
+            } else {
+                None
+            };
+            let (pos, tris) = match cut {
+                Some(c) => (c.positions, c.triangles),
+                None => (m.pos, m.tris),
             };
             let base = mesh.positions.len() as u32;
             mesh.positions.extend(pos);
             for t in tris {
                 mesh.triangles.push(t.map(|i| i + base));
                 mesh.face_of.push(fi);
-            }
-        }
-        for (i, (c, _, v)) in cuts.iter().enumerate() {
-            let whole = c.volume().abs();
-            if !cut.hit[i] || cut.failed[i] || whole <= 0.0 {
-                continue;
-            }
-            // a void that runs partly through empty space (a branch bore) takes only what the
-            // solids hold; one inside the solids keeps its exact volume
-            let f = (cut.removed[i] / whole).max(0.0);
-            if f < 1.0 - 1e-6 {
-                volume += v * (1.0 - f);
             }
         }
         // A model cut into open pieces (one per material) bounds a volume together when the
