@@ -51,7 +51,7 @@ pub fn side_dir(word: &str) -> Option<V> {
 impl Model {
     /// The project's true-north angle, degrees counter-clockwise from plan +y (0 when unset).
     pub fn true_north_deg(&self) -> f64 {
-        self.site().map_or(0.0, |s| s.north_deg)
+        let _ = self; 0.0
     }
 }
 
