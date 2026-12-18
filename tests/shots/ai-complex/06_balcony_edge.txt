@@ -2,8 +2,11 @@
 size 1400x900
 ai-demo file:tests/ai_complex/06_balcony_edge.json
 ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
 run view.3d
 wait 4
-cam 5,-14,7 5,1,3.5
+cam -5,-15,5 5,1,3
 frames 30
 shot 06_balcony_edge.png

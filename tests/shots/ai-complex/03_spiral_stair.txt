@@ -2,8 +2,11 @@
 size 1400x900
 ai-demo file:tests/ai_complex/03_spiral_stair.json
 ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
 run view.3d
 wait 4
-cam 7,-7,6 0,0,1.8
+cam 7,-6,2.6 0,0,1.7
 frames 30
 shot 03_spiral_stair.png
