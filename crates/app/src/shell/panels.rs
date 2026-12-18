@@ -830,7 +830,10 @@ impl EditorApp {
         }
         // nothing selected: the active view's own properties come first
         if ed.selection.is_empty() {
-            view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+            match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
+                Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
+                None => view_act = crate::view_props::panel(ui, ed, view_key, &shown),
+            }
         }
         // typed without Enter: gone with the selection, or it would look saved on return
         let edited = self.chrome.room_edit.as_ref().map(|b| b.0);

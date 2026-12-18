@@ -901,6 +901,16 @@ impl Editor {
         wall_index(&self.walls, wall).map(|i| self.host(&self.walls[i]))
     }
 
+    /// `key` with the door, window or opening it is about: "Window #5: placed".
+    fn opening_said(&self, key: &str, id: i64) -> String {
+        let what = match self.opening(id).map(|o| o.kind) {
+            Some(Kind::Door) => "props.door",
+            Some(Kind::Window) => "props.window",
+            _ => "core_tools.void",
+        };
+        crate::tr(key, &[("what", &crate::tr(what, &[])), ("id", &id.to_string())])
+    }
+
     pub fn opening(&self, id: i64) -> Option<&Placed> {
         self.openings.iter().find(|o| o.id == id)
     }
@@ -985,7 +995,7 @@ impl Editor {
                 };
                 match self.apply_add_opening(&spec) {
                     Ok(id) => {
-                        self.say(crate::status::Severity::Info, crate::tr("edit_status.ed.opening_placed", &[("id", id.to_string().as_str())]));
+                        self.say(crate::status::Severity::Info, self.opening_said("edit_status.ed.opening_placed", id));
                         self.push(Cmd::AddOpening(spec, id));
                     }
                     Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
@@ -1117,7 +1127,7 @@ impl Editor {
         match self.update_opening_op(id, after) {
             Ok(st) => {
                 let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
+                let msg = stale_join(self.opening_said("edst.opening_changed", id), st.as_deref());
                 self.say(sev, msg);
             }
             // a size that runs past the wall end fits once the opening slides along it: offer that
@@ -1157,7 +1167,7 @@ impl Editor {
         match self.update_opening_op(id, after) {
             Ok(st) => {
                 let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
+                let msg = stale_join(self.opening_said("edst.opening_changed", id), st.as_deref());
                 self.say(sev, msg);
                 true
             }
@@ -1260,7 +1270,7 @@ impl Editor {
         match self.update_opening_op(id, after) {
             Ok(st) => {
                 let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
+                let msg = stale_join(self.opening_said("edst.opening_changed", id), st.as_deref());
                 self.say(sev, msg);
             }
             Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
@@ -1329,7 +1339,7 @@ impl Editor {
                         match self.update_opening_op(d.id, after) {
                             Ok(st) => {
                                 let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                                let msg = stale_join(crate::tr("edst.opening_moved", &[("id", &d.id.to_string())]), st.as_deref());
+                                let msg = stale_join(self.opening_said("edst.opening_moved", d.id), st.as_deref());
                                 self.say(sev, msg);
                             }
                             Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_moved", &[("e", &e.to_string())])),
@@ -3393,7 +3403,8 @@ mod tests {
         break_views(&mut e);
         e.set_opening_dims(id, 1.0, 2.0, 0.0);
         let s = e.status.clone().unwrap();
-        let done = crate::tr("edst.opening_changed", &[("id", &id.to_string())]);
+        let done = e.opening_said("edst.opening_changed", id);
+        assert!(done.starts_with(&crate::tr("props.door", &[])), "a door is called a door: {done}");
         assert!(s.starts_with(&done), "{s}");
         assert!(s.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{s}");
         assert!(matches!(e.undo.last(), Some(Cmd::UpdateOpening(..))));

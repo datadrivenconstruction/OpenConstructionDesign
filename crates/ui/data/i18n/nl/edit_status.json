@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Geen lengte: {text}",
  "edit_status.seed.level": "Verdieping 1",
  "edit_status.seed.wt_masonry": "Metselwerk 200",
- "edit_status.ed.opening_placed": "Opening #{id} geplaatst",
+ "edit_status.ed.opening_placed": "{what} #{id}: geplaatst",
  "edit_status.ed.opening_not_placed": "Opening niet geplaatst: {e}",
  "edit_status.ed.no_opening": "Geen zodanige opening",
  "edit_status.ed.no_host": "De opening heeft geen wand",

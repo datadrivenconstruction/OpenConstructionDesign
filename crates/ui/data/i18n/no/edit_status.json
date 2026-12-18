@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Ikke en lengde: {text}",
  "edit_status.seed.level": "Etasje 1",
  "edit_status.seed.wt_masonry": "Murvegg 200",
- "edit_status.ed.opening_placed": "Åpning #{id} plassert",
+ "edit_status.ed.opening_placed": "{what} #{id}: plassert",
  "edit_status.ed.opening_not_placed": "Åpning ikke plassert: {e}",
  "edit_status.ed.no_opening": "Ingen slik åpning",
  "edit_status.ed.no_host": "Åpningen har ingen vegg",

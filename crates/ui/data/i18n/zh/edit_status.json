@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "不是长度：{text}",
  "edit_status.seed.level": "标高 1",
  "edit_status.seed.wt_masonry": "砌体 200",
- "edit_status.ed.opening_placed": "洞口 #{id} 已放置",
+ "edit_status.ed.opening_placed": "{what} #{id}: 已放置",
  "edit_status.ed.opening_not_placed": "未放置洞口：{e}",
  "edit_status.ed.no_opening": "无此洞口",
  "edit_status.ed.no_host": "洞口没有墙",
