@@ -121,8 +121,8 @@ fn with_exterior(ed: &Editor, listed: bool) -> Rc<Vec<Row>> {
         return r;
     }
     let mut out: Vec<Row> = (if listed { self::listed(ed) } else { rows(ed) }).iter().cloned().collect();
-    let flags = exterior(&ed.model, &mut out);
-    place(ed, &mut out, &flags);
+    exterior(&ed.model, &mut out);
+    place(ed, &mut out);
     let r = Rc::new(out);
     WITH_EXT.with(|c| *c.borrow_mut() = Some((key, listed, r.clone())));
     r
@@ -524,8 +524,8 @@ pub const FAMILY_CATEGORY: &str = "family_category";
 pub const IS_EXTERNAL: &str = "is_external";
 pub const INTERIOR: &str = "interior";
 
-fn exterior(m: &Model, out: &mut [Row]) -> std::collections::BTreeMap<i64, bool> {
-    let Ok(flags) = ddc_io::ifc::wall_flags(m) else { return Default::default() };
+fn exterior(m: &Model, out: &mut [Row]) {
+    let Ok(flags) = ddc_io::ifc::wall_flags(m) else { return };
     let hosts: HashMap<i64, i64> =
         sql_rows(m, "SELECT id, wall FROM opening", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
             .into_iter()
@@ -542,7 +542,6 @@ fn exterior(m: &Model, out: &mut [Row]) -> std::collections::BTreeMap<i64, bool>
             r.props.push((INTERIOR.to_string(), (!e).to_string()));
         }
     }
-    flags
 }
 
 pub const FACADE: &str = "facade";
@@ -573,17 +572,17 @@ fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
     })
 }
 
-/// `facade` (the compass side an exterior wall, and a door or window in it, looks to, by the
-/// site's true north) and `room` (number and name of every room that holds the element's centre,
+/// `facade` (the compass side a wall that borders the outside, and a door or window in it,
+/// looks to, by the site's true north) and `room` (number and name of every room that holds the element's centre,
 /// or that a wall or opening stands on the outline of).
-fn place(ed: &Editor, out: &mut [Row], flags: &std::collections::BTreeMap<i64, bool>) {
+fn place(ed: &Editor, out: &mut [Row]) {
     let m = &ed.model;
     // survey north in plan axes: the site's true-north rotation turns the plan against it
     let north: f64 = sql_rows(m, "SELECT north_deg FROM site_info WHERE id=1", |r| r.get::<_, f64>(0)).first().copied().unwrap_or(0.0);
     let (sn, cs) = north.to_radians().sin_cos();
     let mut face: HashMap<i64, &'static str> = HashMap::new();
     if let Ok(out_n) = ddc_io::ifc::wall_outward(m) {
-        for (id, n) in out_n.into_iter().filter(|(id, _)| flags.get(id) == Some(&true)) {
+        for (id, n) in out_n {
             face.insert(id, compass((cs * n.0 + sn * n.1, -sn * n.0 + cs * n.1)));
         }
     }
