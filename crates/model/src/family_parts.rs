@@ -374,8 +374,9 @@ fn arg_value(v: &J, kind: Arg, unit: Option<&str>) -> Result<String, String> {
             .ok_or_else(|| format!("'{s}' is not one of {}", ok.join(", "))),
         Arg::Name if !ident(&s) => Err(format!("'{s}' must be a word (letters, digits, _)")),
         Arg::Len => match (bare_number(&s), unit) {
-            (Some(x), Some(u)) if x != 0.0 => Ok(format!("{s}{u}")),
-            (Some(x), None) if x != 0.0 => {
+            (Some(x), _) if x == 0.0 => Ok("0".into()),
+            (Some(_), Some(u)) => Ok(format!("{s}{u}")),
+            (Some(_), None) => {
                 Err(format!("{s} has no unit; write \"{s}mm\" or declare \"unit\": \"mm\" for the family"))
             }
             _ => Ok(s),

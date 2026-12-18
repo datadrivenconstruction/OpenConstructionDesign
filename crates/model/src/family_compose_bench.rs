@@ -7,7 +7,7 @@
 //! old check (first problem only) and for `prepare` (repairs, then every problem at once).
 
 use super::*;
-use std::time::Instant;
+use web_time::Instant;
 
 struct Req {
     id: &'static str,
@@ -502,4 +502,4 @@ fn ten_requests_need_fewer_calls_and_succeed_first_more_often() {
     assert_eq!(line, PINNED, "{table}");
 }
 
-const PINNED: &str = "";
+const PINNED: &str = "calls 36->13, first-call ok 0->7 of 10, chars sent 35048->9328, chars back 2022->1307";
