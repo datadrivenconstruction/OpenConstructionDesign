@@ -176,7 +176,7 @@ impl Default for PlanView {
 }
 
 /// Moves the shapes painted on `layer` since index `start` into one tessellated mesh.
-fn bake_shapes(
+pub(crate) fn bake_shapes(
     ctx: &egui::Context,
     layer: egui::LayerId,
     start: usize,
