@@ -306,6 +306,10 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
             ui.data_mut(|d| d.insert_temp(id, buf));
             out.filter(|v| differs(cur, *v))
         }
+        Unit::Flag => {
+            let v = ui_kit::kv_check(ui, &label, cur.map(|c| c >= 0.5)).map(|on| f64::from(u8::from(on)));
+            v.filter(|v| differs(cur, *v))
+        }
         Unit::Type(_) | Unit::Choice(_) => {
             let (opts, name): (Vec<(i64, String)>, Option<String>) = match r.unit {
                 Unit::Type(t) => {

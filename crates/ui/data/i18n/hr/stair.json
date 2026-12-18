@@ -11,6 +11,10 @@
  "stair.broken": "Ove stepenice ne odgovaraju njihovim razinama",
  "railing.host_stair": "Vezano na stepenice #{id}",
  "railing.host_path": "Ograda skicom",
+ "railing.host_ramp": "Vezano na rampu #{id}",
+ "railing.host_floor": "Vezano na pod #{id}",
+ "railing.follows_host": "Prati svoj nosivi element: uredite ga za promjenu putanje",
+ "railing.select_host": "Odaberi nosivi element",
  "railing.length": "Duljina",
  "stair.deleted_with": "s {n} vezanih ograda"
 }

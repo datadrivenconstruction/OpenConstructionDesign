@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang,ऊंचाई,चौड़ाई,लंबाई,गहराई,मोटाई,ऑफ़सेट,तल,त्रिज्या,व्यास,परिधि,क्षेत्रफल,आयतन,ढलान,कोण,सिल,ओवरहैंग",
  "geom.stair_shape": "आकार",
  "geom.stair_turn": "मोड़",
+ "geom.spiral_post": "बीच का खंभा",
  "geom.shape.straight": "सीधा",
  "geom.shape.l": "L-आकार",
  "geom.shape.u": "U-आकार",

@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang,גובה,רוחב,אורך,עומק,עובי,היסט,מפלס,רדיוס,קוטר,היקף,שטח,נפח,שיפוע,זווית,אדן,בליטה",
  "geom.stair_shape": "צורה",
  "geom.stair_turn": "פנייה",
+ "geom.spiral_post": "עמוד מרכזי",
  "geom.shape.straight": "ישר",
  "geom.shape.l": "בצורת L",
  "geom.shape.u": "בצורת U",

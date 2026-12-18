@@ -60,6 +60,7 @@
  "geom.words": "înălțime,lățime,lungime,adâncime,grosime,decalaj,cotă,rază,diametru,perimetru,suprafață,volum,pantă,unghi,prag,consolă",
  "geom.stair_shape": "Formă",
  "geom.stair_turn": "Întoarcere",
+ "geom.spiral_post": "Stâlp central",
  "geom.shape.straight": "Dreaptă",
  "geom.shape.l": "În formă de L",
  "geom.shape.u": "În formă de U",

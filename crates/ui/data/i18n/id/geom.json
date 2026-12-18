@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang,tinggi,lebar,panjang,kedalaman,tebal,elevasi,jari-jari,keliling,luas,kemiringan,sudut,ambang,tonjolan",
  "geom.stair_shape": "Bentuk",
  "geom.stair_turn": "Belokan",
+ "geom.spiral_post": "Tiang tengah",
  "geom.shape.straight": "Lurus",
  "geom.shape.l": "Berbentuk L",
  "geom.shape.u": "Berbentuk U",
