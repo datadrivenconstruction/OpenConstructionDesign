@@ -25,7 +25,7 @@ class H(SimpleHTTPRequestHandler):
 srv=ThreadingHTTPServer(("127.0.0.1",0),H); threading.Thread(target=srv.serve_forever,daemon=True).start(); o={}
 with sync_playwright() as p:
     b=p.chromium.launch(headless=True,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]); g=b.new_page(viewport={"width":1400,"height":900}); g.set_default_timeout(400000)
-    errs=[]; g.on("pageerror",lambda e:errs.append(str(e)[:200])); g.goto(f"http://127.0.0.1:{srv.server_address[1]}/"); g.wait_for_function("window.X&&X.ed.first_frame_ms()>0")
+    errs=[]; g.on("console",lambda m: m.type=="error" and errs.append(m.text[:300])); g.on("pageerror",lambda e:errs.append(str(e)[:200])); g.goto(f"http://127.0.0.1:{srv.server_address[1]}/"); g.wait_for_function("window.X&&X.ed.first_frame_ms()>0")
     shot=lambda n: shots and (shots.mkdir(parents=True,exist_ok=True),g.screenshot(path=str(shots/f"{n}.png")))
     def palette(t):
         g.keyboard.press("Escape"); g.keyboard.press("Escape"); g.evaluate("idle()"); g.mouse.move(700,500); g.keyboard.press("Control+k"); time.sleep(1); g.keyboard.type(t); time.sleep(1.5); shot("pal_"+t.replace(" ","_"))
@@ -40,12 +40,12 @@ with sync_playwright() as p:
             if r["r"]=="": v.append(r["ms"])
         return st.median(v) if v else None
     o["edit_plan"]=edits()
+    o["section"]=palette("Section here"); shot("section")
     o["open_3d"]=palette("3D view"); shot("3d"); o["edit_3d"]=edits()
     def orbit():
         g.keyboard.press("Escape"); g.keyboard.press("Escape"); g.evaluate("idle()"); g.mouse.move(500,700); g.mouse.down(); g.evaluate("window.K=performance.now()")
         for k in range(60): g.mouse.move(500+k*5,700-k); g.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         v=g.evaluate("F.filter(x=>x[0]>=K&&x[1]>1).map(x=>x[1])"); g.mouse.up(); return len(v),st.median(v) if v else None
     o["orbit_frames"],o["orbit_frame"]=orbit(); shot("orbit")
-    o["section"]=palette("Section here"); shot("section")
     o["errs"]=errs[:3]; b.close()
 print(json.dumps({k:round(v,1) if isinstance(v,float) else v for k,v in o.items()}),flush=True)
