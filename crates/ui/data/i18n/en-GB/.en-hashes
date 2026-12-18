@@ -1,4 +1,12 @@
 {
+"ai.att.fix_corners": "77c6935a",
+"ai.att.fix_dims": "775615bb",
+"ai.att.fix_empty": "ddca652b",
+"ai.att.fix_joined": "1fd3e43e",
+"ai.att.fix_openings": "0016d705",
+"ai.att.fix_scale": "c4ccfde9",
+"ai.att.fix_thickness": "636fd90f",
+"ai.att.fixed": "cfca4e5a",
 "ai.err.key_limit": "ed043dcb",
 "ai.err.key_limit.hint": "eadd20cb",
 "ai.err.limit_cost": "ee8f95ec",

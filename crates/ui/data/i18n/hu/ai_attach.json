@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "A kiválasztott modell nem lát képeket. Válasszon másik modellt a beállításokban.",
  "ai.att.plan_web": "Kép alaprajzként való beolvasása nem érhető el a böngészőben",
  "ai.att.plan_cut": "A válasz félbeszakadt",
- "ai.att.plan_bad": "A képet nem lehetett megnyitni"
+ "ai.att.plan_bad": "A képet nem lehetett megnyitni",
+ "ai.att.fixed": "Javítva: {what}",
+ "ai.att.fix_thickness": "{n} falvastagság kiegyenlítve a közös értékre",
+ "ai.att.fix_empty": "{n} üres fal kihagyva",
+ "ai.att.fix_joined": "{n} falszakasz egyesítve vagy duplikátum kihagyva",
+ "ai.att.fix_corners": "{n} falvég a sarkokhoz igazítva",
+ "ai.att.fix_dims": "{n} fal áthelyezve a nyomtatott {axis} méretekhez",
+ "ai.att.fix_openings": "{n} nyílás áthelyezve a falára",
+ "ai.att.fix_scale": "A lap 1:{scale} méretaránya a méretekből leolvasva: {n} szám egyezik"
 }

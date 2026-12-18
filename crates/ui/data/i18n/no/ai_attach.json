@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Den valgte modellen kan ikke se bilder. Velg en annen modell i innstillingene.",
  "ai.att.plan_web": "Lesing av et bilde som plan er ikke tilgjengelig i nettleseren",
  "ai.att.plan_cut": "Svaret ble kuttet av",
- "ai.att.plan_bad": "Bildet kunne ikke åpnes"
+ "ai.att.plan_bad": "Bildet kunne ikke åpnes",
+ "ai.att.fixed": "Rettet: {what}",
+ "ai.att.fix_thickness": "{n} veggtykkelser jevnet ut til den vanlige",
+ "ai.att.fix_empty": "{n} tomme vegger utelatt",
+ "ai.att.fix_joined": "{n} veggstykker slått sammen eller duplikater utelatt",
+ "ai.att.fix_corners": "{n} veggender flyttet til hjørnene sine",
+ "ai.att.fix_dims": "{n} vegger flyttet til de trykte {axis}-målene",
+ "ai.att.fix_openings": "{n} åpninger flyttet inn på veggene sine",
+ "ai.att.fix_scale": "Arkets målestokk 1:{scale} lest fra målene: {n} tall stemmer overens"
 }
