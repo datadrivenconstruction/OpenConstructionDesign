@@ -192,7 +192,7 @@ pub(crate) fn confine_command(c: &mut Command, exe: &Path) {
     c.env("PATH", "/usr/bin:/bin");
     match exe.parent().filter(|p| !p.as_os_str().is_empty()) {
         Some(d) => c.current_dir(d),
-        None => c.current_dir(std::env::temp_dir()),
+        None => c.current_dir(ddc_model::temp_dir()),
     };
     c.stdin(Stdio::piped())
         .stdout(Stdio::piped())

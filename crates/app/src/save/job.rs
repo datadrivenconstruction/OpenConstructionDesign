@@ -228,7 +228,7 @@ pub struct Failure {
 
 /// `<target>.tmp-<pid>`, always in the target's folder so the rename stays atomic.
 pub fn tmp_path(target: &Path) -> PathBuf {
-    with_suffix(target, &format!(".tmp-{}", std::process::id()))
+    with_suffix(target, &format!(".tmp-{}", ddc_model::process_id()))
 }
 
 fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
@@ -283,7 +283,7 @@ fn sweep_stale(target: &Path) {
         .filter(|d| !d.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let pre = format!("{name}.tmp-");
-    let ours = format!("{pre}{}", std::process::id());
+    let ours = format!("{pre}{}", ddc_model::process_id());
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         let n = e.file_name().to_string_lossy().into_owned();
         if !n.starts_with(&pre) {
@@ -344,7 +344,7 @@ fn held(e: &std::io::Error) -> bool {
 /// where the file system can (copy on write), which is still independent. The copy goes through
 /// a temp name, so a crash cannot leave half a backup.
 fn copy_backup(src: &Path, dst: &Path, wait: Duration) -> Result<(), String> {
-    let tmp = with_suffix(dst, &format!(".tmp-{}", std::process::id()));
+    let tmp = with_suffix(dst, &format!(".tmp-{}", ddc_model::process_id()));
     let _ = fs::remove_file(&tmp);
     let started = Instant::now();
     loop {

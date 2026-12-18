@@ -100,7 +100,7 @@ fn temp_beside(target: &Path) -> PathBuf {
     let name = target
         .file_name()
         .map_or_else(|| "print".into(), |n| n.to_string_lossy());
-    target.with_file_name(format!(".{name}.{}.tmp", std::process::id()))
+    target.with_file_name(format!(".{name}.{}.tmp", ddc_model::process_id()))
 }
 
 /// Write via a temporary file next to the target: the previous file stays intact on any failure.

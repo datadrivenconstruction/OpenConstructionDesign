@@ -376,7 +376,7 @@ pub(super) fn dry_run_on_copy(
     fz: Freeze<'_>,
 ) -> Result<(Envelope, DryRun), String> {
     let n = NEXT_SCRATCH.fetch_add(1, Ordering::Relaxed);
-    let scratch = dir.join(format!("ops-dry-{}-{n}.db", std::process::id()));
+    let scratch = dir.join(format!("ops-dry-{}-{n}.db", ddc_model::process_id()));
     remove_scratch(&scratch);
     let out = (|| {
         Model::backup_file(base, &scratch, &mut |_: u64, _: u64| true).map_err(|e| e.to_string())?;

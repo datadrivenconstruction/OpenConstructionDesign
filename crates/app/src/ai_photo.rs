@@ -232,7 +232,7 @@ fn temp_copy_path() -> PathBuf {
     let nanos = web_time::SystemTime::now()
         .duration_since(web_time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    std::env::temp_dir().join(format!("ddc_ai_photo_{}_{nanos}_{}.ddc", std::process::id(), SEQ.fetch_add(1, Relaxed)))
+    ddc_model::temp_dir().join(format!("ddc_ai_photo_{}_{nanos}_{}.ddc", ddc_model::process_id(), SEQ.fetch_add(1, Relaxed)))
 }
 
 fn remove_copy(copy: &Path) {

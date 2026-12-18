@@ -98,7 +98,7 @@ pub fn run(_: usize, _: usize, _: (u32, u32)) -> Result<(), String> {
 
 #[cfg(feature = "gui")]
 pub fn run(n: usize, e: usize, size: (u32, u32)) -> Result<(), String> {
-    let root = std::env::temp_dir().join(format!("ddc-links-bench-n{n}-e{e}"));
+    let root = ddc_model::temp_dir().join(format!("ddc-links-bench-n{n}-e{e}"));
     let srcs = corpus(&root, n, e)?;
     let cdir = cache::dir_for(&root.join("host.ddc"));
     let _ = std::fs::remove_dir_all(&cdir);

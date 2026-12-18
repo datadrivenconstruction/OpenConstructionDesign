@@ -216,6 +216,9 @@ impl WebEditor {
             depth_buffer: 32,
             ..Default::default()
         };
+        let runner = self.runner.clone();
+        // `None` after a stop or `destroy`: nothing is left to ask about
+        crate::web_stop::ask_before_leaving(move || runner.app_mut::<WebApp>().is_some_and(|w| w.app.ed.is_dirty()))?;
         let host = self.host.clone();
         let canvas_for_app = canvas.clone();
         self.runner
@@ -381,6 +384,7 @@ impl WebEditor {
 
     /// `cb(revision)` after every frame that changed the model.
     pub fn on_change(&self, cb: js_sys::Function) {
+        crate::web_stop::host_keeps_work();
         self.host.borrow_mut().on_change = Some(cb);
     }
 
@@ -647,10 +651,11 @@ impl Default for WebEditor {
     }
 }
 
-/// Panics go to the browser console (once per page).
+/// Panics go to the browser console, and the page says that the editor stopped.
 #[wasm_bindgen(start)]
 pub fn web_main() {
     std::panic::set_hook(Box::new(|p| {
         web_sys::console::error_1(&JsValue::from_str(&p.to_string()));
+        crate::web_stop::notice();
     }));
 }

@@ -180,9 +180,9 @@ fn copy_at(src: &Editor, units: Units) -> Result<(Editor, CopyFile), String> {
     let stop = || ddc_geom::cancel::check().map_err(|e| e.to_string());
     stop()?;
     COPIES_MADE.with(|c| c.set(c.get() + 1));
-    let file = CopyFile(std::env::temp_dir().join(format!(
+    let file = CopyFile(ddc_model::temp_dir().join(format!(
         "ddc_render_{}_{}.db",
-        std::process::id(),
+        ddc_model::process_id(),
         COPY_SEQ.fetch_add(1, Ordering::Relaxed)
     )));
     let copied = src.model.backup_to_while(&file.0, &mut || !ddc_geom::cancel::requested());
