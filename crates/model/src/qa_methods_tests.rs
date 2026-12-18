@@ -855,3 +855,13 @@ fn bulk_batch_and_phase_index() {
         assert!(!px.name(p).is_empty());
     }
 }
+
+#[test]
+fn a_stair_shows_on_the_level_it_arrives_at() {
+    let mut f = fx();
+    f.m.add_stair(&stair_spec(&f)).unwrap();
+    assert!(f.m.stairs_arriving(f.l1, 1.2).unwrap().is_empty(), "it starts here");
+    let up = f.m.stairs_arriving(f.l2, 1.2).unwrap();
+    assert!(up.len() > 10, "{} lines: steps and arrow", up.len());
+    assert!(up.iter().all(|p| matches!(p, crate::ViewPrim::Edge { class: crate::LineClass::Beyond, .. })));
+}

@@ -702,6 +702,7 @@ impl Model {
         prims.extend(self.plan_labels(spec.level)?);
         prims.extend(self.curtain_plan(spec.level)?);
         prims.extend(self.stairs_plan(spec.level, spec.cut_height)?);
+        prims.extend(self.stairs_arriving(spec.level, spec.cut_height)?);
         prims.extend(self.ramps_plan(spec.level, spec.cut_height)?);
         prims.extend(self.components_plan(spec.level, crate::view_gfx::plan_lod(db, spec.level)?)?);
         prims.extend(self.mep_plan_lines(spec.level)?);
@@ -939,6 +940,57 @@ impl Model {
             for (a, b) in lines {
                 e(a, b, LineClass::Projection);
             }
+        }
+        Ok(out)
+    }
+
+    /// Stairs that come up to the level from below, seen from above: every step, the whole arrow.
+    /// Where the level's own stair goes on in the same shaft, that one is drawn instead.
+    pub fn stairs_arriving(&self, level: i64, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
+        let ids = |sql: &str| -> Result<Vec<i64>, Error> {
+            let mut st = self.db.prepare(sql)?;
+            let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            Ok(v)
+        };
+        let boxed = |rings: &[Vec<ddc_geom::V2>]| {
+            rings.iter().flatten().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+                [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)]
+            })
+        };
+        let up = ids("SELECT id FROM stair WHERE top_level=?1 AND level<>?1 ORDER BY id")?;
+        if up.is_empty() {
+            return Ok(vec![]);
+        }
+        let own: Vec<[f64; 4]> = ids("SELECT id FROM stair WHERE level=?1 ORDER BY id")?
+            .into_iter()
+            .filter_map(|id| self.stair_plan(id, level, cut_height).ok())
+            .map(|p| boxed(&p.outline))
+            .collect();
+        let mut out = vec![];
+        for id in up {
+            let Ok(p) = self.stair_plan(id, level, cut_height) else {
+                continue;
+            };
+            let b = boxed(&p.outline);
+            if own.iter().any(|o| o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3]) {
+                continue;
+            }
+            let mut lines: Vec<(ddc_geom::V2, ddc_geom::V2)> = vec![];
+            for r in &p.outline {
+                lines.extend((0..r.len()).map(|k| (r[k], r[(k + 1) % r.len()])));
+            }
+            lines.extend(p.below.iter().chain(&p.above));
+            lines.extend(p.arrow.windows(2).map(|w| (w[0], w[1])));
+            if let Some(h) = p.head {
+                lines.extend(h.windows(2).map(|w| (w[0], w[1])));
+            }
+            out.extend(lines.into_iter().map(|(a, b)| ViewPrim::Edge {
+                table: "stair",
+                element: id,
+                class: LineClass::Beyond,
+                a: (a.x, a.y),
+                b: (b.x, b.y),
+            }));
         }
         Ok(out)
     }
