@@ -45,7 +45,8 @@ fn passes_are_written_aligned_and_the_dry_run_sends_nothing() {
     assert_eq!(code, 0, "{so}{se}");
     assert!(so.contains("nothing was sent") && so.contains("AI-enhanced, details may be invented"), "{so}");
     assert!(se.contains("casting rows 100/100,"), "progress with count and elapsed time: {se}");
-    let (_, qe, _) = ddc(&["ai-photo", &p, "--out", &o, "--size", "64", "--model", "m/x", "--quiet"], None);
+    let oq = d.join("quiet").to_string_lossy().into_owned();
+    let (_, qe, _) = ddc(&["ai-photo", &p, "--out", &oq, "--size", "64", "--model", "m/x", "--quiet"], None);
     assert!(!qe.contains("casting rows"), "{qe}");
     let sizes: Vec<(u32, u32)> = ["depth", "normal", "mask", "edges"].iter().map(|r| dims(&out.join(format!("view_{r}.png")))).collect();
     assert!(sizes.iter().all(|s| *s == (160, 100)), "{sizes:?}");
