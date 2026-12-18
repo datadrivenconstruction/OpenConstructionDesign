@@ -55,9 +55,9 @@ fn missing_family_is_said_once_with_its_ways_out(lang: ddc_ui::Lang) {
     if lang != ddc_ui::Lang::En {
         assert!(!o.texts.iter().any(|(t, _, _)| t.contains("no family") || t.contains("closest in the library")), "{tag}: English leaks");
     }
-    // the label carries the name in a bidi isolate; drawn, it reads in order and shows no mark
+    // the label carries the name in a bidi isolate; the button draws it through display() (the bench sets no UI language), so it reads in order and shows no mark
     let use_it = cat.tf_iso("ai.issue.no_family.use", &[("name", "Single door")]);
-    let drawn = ddc_ui::rtl::display_for(&use_it, lang.is_rtl()).into_owned();
+    let drawn = ddc_ui::rtl::display(&use_it).into_owned();
     assert!(drawn.contains("Single door") && !drawn.contains(['\u{2066}', '\u{2068}', '\u{2069}']), "{tag}: {drawn:?}");
     assert!(o.texts.iter().any(|(t, _, _)| *t == drawn), "{tag}: {drawn:?} is not on the button");
     for label in [use_it, cat.t("ai.issue.no_family.find"), cat.t("ai.issue.no_family.make")] {

@@ -352,7 +352,7 @@ pub fn bare_number(s: &str) -> Option<f64> {
     if t.is_empty() || !t.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E')) {
         return None;
     }
-    t.parse::<f64>().ok()
+    crate::parse_invariant(t)
 }
 
 fn arg_value(v: &J, kind: Arg, unit: Option<&str>) -> Result<String, String> {
@@ -430,7 +430,7 @@ fn plane(k: usize) -> (usize, usize) {
 fn is_zero(s: &str) -> bool {
     let t = s.trim();
     let t = t.strip_suffix("mm").or_else(|| t.strip_suffix('m')).unwrap_or(t);
-    t.parse::<f64>().is_ok_and(|x| x == 0.0)
+    crate::parse_invariant(t).is_some_and(|x| x == 0.0)
 }
 
 fn atom(s: &str) -> bool {

@@ -23,7 +23,7 @@ fn old_units(def: &J) -> Option<String> {
     fn bare(v: &J, path: &str) -> Option<String> {
         match v {
             J::Number(n) if n.as_f64().is_some_and(|x| x != 0.0) => Some(path.to_string()),
-            J::String(s) if s.trim().parse::<f64>().is_ok_and(|x| x != 0.0) => Some(path.to_string()),
+            J::String(s) if crate::parse_invariant(s).is_some_and(|x| x != 0.0) => Some(path.to_string()),
             J::Array(a) => a.iter().enumerate().find_map(|(i, x)| bare(x, &format!("{path}/{i}"))),
             J::Object(o) => o.iter().find_map(|(k, x)| bare(x, &format!("{path}/{k}"))),
             _ => None,
