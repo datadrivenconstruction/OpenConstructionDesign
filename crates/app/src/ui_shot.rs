@@ -121,6 +121,7 @@ const ACTIONS: &[&str] = &[
     "select-room",
     "click-demo",
     "area-demo",
+    "scene",
     "pc-demo",
     "area-plan",
     "area-cat",
