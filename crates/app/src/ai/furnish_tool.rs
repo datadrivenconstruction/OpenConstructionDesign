@@ -339,6 +339,7 @@ impl<'a> Plan<'a> {
         let mut s = 0.02;
         for it in items {
             let mut done = false;
+            let before = s;
             while s + it.w <= l - 0.02 + 1e-9 {
                 if self.try_put(it, at(s + it.w / 2.0, it), ang) {
                     done = true;
@@ -348,6 +349,8 @@ impl<'a> Plan<'a> {
                 s += 0.1;
             }
             if !done {
+                // the scan ran to the wall's end: the next item starts again where this one did
+                s = before;
                 missed.push(it.family.clone());
             }
         }
@@ -654,8 +657,11 @@ pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Ve
             return Err(e);
         }
         let pts: Vec<P> = pts.into_iter().map(|p| clear_of(a, &busy, p, half, step, clear)).collect();
+        let overlapping = pts.iter().filter(|p| !is_free(&busy, **p, half)).count();
         let mut note = RoomNote { room: a.label.clone(), placed: pts.len(), note: None };
-        if pts.is_empty() {
+        if overlapping > 0 {
+            note.note = Some(format!("{overlapping} of them overlap items already there: no free spot within a third of the spacing; give a larger spacing_m or move the others"));
+        } else if pts.is_empty() {
             note.note = Some(format!("no point of it is {clear} m from its walls"));
         } else if pts.iter().any(|p| a.clearance(*p) + 1e-9 < clear) {
             note.note = Some(format!("too small for {clear} m from the walls: one item in the middle"));
@@ -681,12 +687,15 @@ fn occupied(m: &Model, level: i64, ceiling: bool) -> Vec<(P, P)> {
         .collect()
 }
 
+/// An item of half-size `half` at `q` touches none of the boxes `busy`.
+fn is_free(busy: &[(P, P)], q: P, half: f64) -> bool {
+    busy.iter().all(|(lo, hi)| q.0 + half + 0.05 <= lo.0 || q.0 - half - 0.05 >= hi.0 || q.1 + half + 0.05 <= lo.1 || q.1 - half - 0.05 >= hi.1)
+}
+
 /// A grid point moved off what is already there (lights beside sprinklers), by at most a third
 /// of the grid step, still clear of the walls; the point itself when nothing near is free.
 fn clear_of(a: &Area, busy: &[(P, P)], p: P, half: f64, step: f64, clear: f64) -> P {
-    let free = |q: P| {
-        busy.iter().all(|(lo, hi)| q.0 + half + 0.05 <= lo.0 || q.0 - half - 0.05 >= hi.0 || q.1 + half + 0.05 <= lo.1 || q.1 - half - 0.05 >= hi.1)
-    };
+    let free = |q: P| is_free(busy, q, half);
     if free(p) {
         return p;
     }
@@ -883,6 +892,24 @@ mod tests {
             assert!(q.rot_deg.abs() < 1e-6 || (q.rot_deg.abs() - 360.0).abs() < 1e-6, "{q:?}");
         }
         assert!(p.wall(Some("up")).is_err());
+    }
+
+    #[test]
+    fn an_item_that_does_not_fit_leaves_the_rest_of_the_row_in_place() {
+        let a = rect_area(8.0, 6.0);
+        let mut p = Plan::new(&a, vec![]);
+        let w = p.wall(Some("north")).unwrap();
+        let missed = p.row(w, &[size("Sink", 0.6, 0.45), size("Long", 9.0, 0.5), size("Cooker", 0.6, 0.6)], 0.0);
+        assert_eq!(missed, ["Long"]);
+        assert_eq!(p.puts.len(), 2, "the sink and the cooker stand");
+    }
+
+    #[test]
+    fn a_spot_beside_an_item_is_free_and_one_over_it_is_not() {
+        let busy = [((1.0, 1.0), (1.3, 1.3))];
+        assert!(!is_free(&busy, (1.1, 1.1), 0.1));
+        assert!(is_free(&busy, (2.0, 1.1), 0.1));
+        assert!(is_free(&[], (1.1, 1.1), 0.1));
     }
 
     #[test]
