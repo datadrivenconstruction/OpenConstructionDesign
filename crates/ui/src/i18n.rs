@@ -361,6 +361,18 @@ impl Catalog {
         }
         s
     }
+    /// [`Self::tf`] for values the person or the model wrote (names, labels): where the sentence or
+    /// the value is right-to-left, each value is isolated so it keeps its own order. Draw the result
+    /// through `rtl::display`.
+    pub fn tf_iso(&self, key: &str, args: &[(&str, &str)]) -> String {
+        let mut s = self.t(key);
+        let rtl_text = crate::rtl::contains_rtl(&s);
+        for (k, v) in args {
+            let v = if rtl_text || crate::rtl::contains_rtl(v) { crate::rtl::isolate(v) } else { (*v).to_string() };
+            s = s.replace(&format!("{{{k}}}"), &v);
+        }
+        s
+    }
     /// Plural message: object of `=N` exact forms and CLDR categories; `#` becomes n.
     pub fn plural(&self, key: &str, n: u64) -> String {
         let Some((lang, Value::Object(forms))) = self.lookup(key) else {

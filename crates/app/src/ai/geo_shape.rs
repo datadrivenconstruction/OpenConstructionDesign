@@ -26,25 +26,13 @@ const FORM_FIELDS: [&str; 12] = [
 ];
 
 fn unit_factor(u: &str) -> Option<f64> {
-    match u.trim().to_lowercase().trim_end_matches('.') {
-        "" | "m" | "meter" | "meters" | "metre" | "metres" => Some(1.0),
-        "mm" => Some(0.001),
-        "cm" => Some(0.01),
-        "ft" | "feet" | "foot" => Some(0.3048),
-        "in" | "inch" | "inches" => Some(0.0254),
-        _ => None,
-    }
+    ddc_ui::numparse::metres_per(u)
 }
 
-/// A length in metres from a number, "12", "12 m" or "300 mm".
+/// A length in metres from a number or text such as "12", "12 m", "300 mm", "3,5 m", "5'6\"",
+/// "٣٫٥ متر" or "3.5米"; a bare number is metres.
 fn metres_of_text(s: &str) -> Option<f64> {
-    let s = s.trim();
-    let end = s
-        .char_indices()
-        .find(|(_, c)| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '+')))
-        .map_or(s.len(), |(i, _)| i);
-    let n: f64 = s[..end].parse().ok()?;
-    Some(n * unit_factor(&s[end..])?)
+    ddc_ui::numparse::length_m(s)
 }
 
 /// Metres of a length given as a number, text or `{v, unit}`.
@@ -74,7 +62,10 @@ fn coords(x: &J) -> Option<Vec<f64>> {
     match x {
         J::Array(a) if a.len() == 2 || a.len() == 3 => a.iter().map(metres).collect(),
         J::String(s) => {
-            let parts: Vec<&str> = if s.contains(',') {
+            let s = s.replace(['\u{60c}', '\u{3001}'], ",").replace('\u{61b}', ";");
+            let parts: Vec<&str> = if s.contains(';') {
+                s.split(';').collect()
+            } else if s.contains(',') {
                 s.split(',').collect()
             } else {
                 s.split_whitespace().collect()
@@ -438,6 +429,28 @@ mod tests {
         assert_eq!(metres_of_text("2.5"), Some(2.5));
         assert_eq!(metres_of_text("two"), None);
         assert!(geo_ops(1, &[serde_json::from_str(SHORT).unwrap()]).is_ok());
+    }
+
+    #[test]
+    fn lengths_and_points_in_text_read_in_every_language() {
+        for (t, m) in [
+            ("3,5 m", 3.5),
+            ("\u{663}\u{66b}\u{665} \u{645}\u{62a}\u{631}", 3.5),
+            ("3.5\u{7c73}", 3.5),
+            ("350\u{30df}\u{30ea}", 0.35),
+            ("\u{969}\u{96b}\u{966} \u{92e}\u{93f}\u{92e}\u{940}", 0.35),
+            ("2,4 \u{43c}", 2.4),
+            ("5'6\"", 1.6764),
+            ("2 Fu\u{df} 6 Zoll", 0.762),
+            ("12 pouces", 0.3048),
+        ] {
+            assert!(metres_of_text(t).is_some_and(|v| (v - m).abs() < 1e-9), "{t}: {:?}", metres_of_text(t));
+        }
+        assert_eq!(coords(&json!("3,5; 2,0; 1")), Some(vec![3.5, 2.0, 1.0]));
+        assert_eq!(coords(&json!("\u{663}\u{66b}\u{665}\u{61b} \u{662}")), Some(vec![3.5, 2.0]));
+        assert_eq!(coords(&json!("1,2,3")), Some(vec![1.0, 2.0, 3.0]));
+        assert_eq!(metres(&json!({"v": 2, "unit": "\u{645}\u{62a}\u{631}"})), Some(2.0));
+        assert!(metres(&json!({"v": 30, "unit": "\u{5398}\u{7c73}"})).is_some_and(|v| (v - 0.3).abs() < 1e-12));
     }
 
     #[test]
