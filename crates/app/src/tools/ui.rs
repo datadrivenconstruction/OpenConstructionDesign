@@ -179,7 +179,7 @@ pub fn paint_layer(p: &egui::Painter, ed: &mut Editor, t: &Tokens, to_s: &dyn Fn
     crate::struct_props::paint_sel(p, ed, t.ov().selection, to_s);
 }
 
-/// Active tool preview, temporary dimensions and option bar.
+/// Active tool preview and temporary dimensions.
 pub fn paint(
     ui: &mut egui::Ui,
     p: &egui::Painter,
@@ -194,8 +194,12 @@ pub fn paint(
             preview(p, ed, a, &c, to_s);
             temp_dims(ui, p, ed, a, &c, to_s);
         }
-        options_bar(ui, rect, ed, a, t);
     });
+}
+
+/// The option bar of the active tool, drawn last in a plan: nothing of the drawing shows on it.
+pub fn options(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, t: &Tokens) {
+    crate::interact::sessions::model_tool::with(ed, |ed, a| options_bar(ui, rect, ed, a, t));
 }
 
 fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn(V2) -> Pos2) {
@@ -800,16 +804,23 @@ fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t
     let top = Rect::from_min_size(rect.min, Vec2::new(rect.width(), BAR_H * MAX_LINES));
     let p = ui.painter_at(top);
     let back = p.add(egui::Shape::Noop);
+    // the bar takes the clicks between its controls; they would place points under it
+    let size_id = ui.id().with("tool_options_h");
+    let last = ui.data(|d| d.get_temp::<f32>(size_id)).unwrap_or(BAR_H);
+    let solid = Rect::from_min_size(rect.min, Vec2::new(rect.width(), last));
+    let _ = ui.interact(solid, size_id, egui::Sense::click_and_drag());
     let mut cu = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(top.shrink2(Vec2::new(10.0, 4.0)))
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            // lines from the top down: a centred one would leave a strip above it in the tall room
+            .layout(egui::Layout::top_down(egui::Align::Min)),
     );
     let ui = &mut cu;
     ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
     ui.spacing_mut().interact_size.y = 22.0;
     ui.horizontal_wrapped(|ui| options_row(ui, ed, a, t.paper));
-    let h = (ui.min_rect().height() + 8.0).clamp(BAR_H, top.height());
+    let h = (ui.min_rect().bottom() - rect.top() + 4.0).clamp(BAR_H, top.height());
+    ui.data_mut(|d| d.insert_temp(size_id, h));
     let bar = Rect::from_min_size(rect.min, Vec2::new(rect.width(), h));
     p.set(
         back,
@@ -1000,7 +1011,6 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
     } else if super::sketches(a) {
         sketch_buttons(ui, ed, a);
     }
-    ui.add_enabled(false, egui::Button::new(a.cat.t("opt.type_props")));
 }
 
 /// Visible Finish / Cancel of the outline, so it closes without knowing Enter / Esc.

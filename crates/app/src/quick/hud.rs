@@ -419,6 +419,12 @@ fn toasts(ctx: &egui::Context) -> Option<egui::Rect> {
     ctx.memory(|m| m.areas().is_visible(&layer).then(|| m.area_rect(layer.id)).flatten())
 }
 
+/// The bar over the selection has every value of `h` in fields of its own: the HUD would say them a
+/// second time, over the element they are about. Walls and slabs keep it (length, area).
+fn told_by_the_bar(app: &EditorApp, h: &Hud) -> bool {
+    matches!(h.cat, "door" | "window" | "opening" | "room") && app.sh.ribbon.context.is_some() && !app.chrome_clean()
+}
+
 pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &mut Vec<String>) {
     // stays None unless the HUD is drawn this frame
     let last = app.quick.hud.rect.take();
@@ -440,7 +446,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
     }
     let Some(at) = app.quick.hud.at else { return };
     let Some(h) = build(&app.ed) else { return };
-    if !worth_showing(&h) {
+    if !worth_showing(&h) || told_by_the_bar(app, &h) {
         return;
     }
     if app.quick.hud.for_ids != h.ids || app.quick.hud.bufs.len() != h.fields.len() {
@@ -1070,6 +1076,34 @@ mod tests {
         click(&mut a, &ctx, size, &mut t, r.center());
         assert!(crate::ai::ui::panel_open(), "the chat is open");
         assert_eq!(a.ed.selection, sel);
+    }
+
+    /// A selected door or window stays in sight: one bar with its values, and neither that bar nor
+    /// the recent commands over it.
+    #[test]
+    fn nothing_floats_over_a_selected_opening() {
+        for size in [egui::vec2(1280.0, 720.0), egui::vec2(1440.0, 900.0)] {
+            for wall in 0..4 {
+                let (mut a, ctx, mut t) = hud_app(size);
+                let id = a.ed.walls[wall].id;
+                let o = ddc_model::OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+                let door = a.ed.model.add_opening(id, &o).unwrap();
+                a.ed.reload().unwrap();
+                a.plan.fit(&a.ed);
+                ddc_ui::frecency::note("view.zoom_fit");
+                a.ed.selection = vec![Sel::Opening(door)];
+                for _ in 0..4 {
+                    frames(&mut a, &ctx, size, &mut t, vec![]);
+                }
+                let at = a.selection_screen().expect("the door is in view");
+                assert_eq!(a.quick.hud.rect, None, "{size:?} wall {wall}: the values are in the bar already");
+                let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA))).expect("the bar is drawn");
+                assert!(!bar.intersects(at), "{size:?} wall {wall}: {bar:?} over the door {at:?}");
+                if let Some(r) = a.sbar.recent.rect() {
+                    assert!(!r.intersects(at), "{size:?} wall {wall}: recent commands {r:?} over the door {at:?}");
+                }
+            }
+        }
     }
 
     #[test]
