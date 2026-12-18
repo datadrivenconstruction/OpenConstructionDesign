@@ -160,7 +160,11 @@ pub fn caption(ui: &mut Ui, th: &Theme, text: &str) -> Response {
 
 /// Wrapped text in reading order: right-to-left scripts are shaped, and end at the right edge.
 pub fn say(ui: &mut Ui, th: &Theme, text: &str, role: Role, color: &str) -> Response {
-    let (font, color) = (th.font(role), th.c(color));
+    say_ink(ui, text, th.font(role), th.c(color))
+}
+
+/// `say` in a colour of the caller's own.
+pub fn say_ink(ui: &mut Ui, text: &str, font: egui::FontId, color: egui::Color32) -> Response {
     if ddc_ui::i18n::rtl() && !ui.layout().is_horizontal() {
         return ui
             .with_layout(egui::Layout::top_down(egui::Align::RIGHT), |ui| {
@@ -169,6 +173,16 @@ pub fn say(ui: &mut Ui, th: &Theme, text: &str, role: Role, color: &str) -> Resp
             .inner;
     }
     widgets::text::state_label(ui, text, font, color)
+}
+
+/// A warning line in reading order whose `{text}` is a foreign-language reason (a provider's
+/// English error): in a right-to-left interface the reason is a left-to-right isolate, so
+/// its words, digits and punctuation keep their order and do not pull the sentence around.
+pub fn warn_say(ui: &mut Ui, th: &Theme, cat: &ddc_ui::Catalog, key: &str, reason: &str) -> Response {
+    let shown = ddc_ui::rtl::isolate_ltr_if(reason, ddc_ui::i18n::rtl());
+    let text = cat.tf(key, &[("text", shown.as_str())]);
+    let ink = ui.visuals().warn_fg_color;
+    say_ink(ui, &text, th.font(Role::Body), ink)
 }
 
 /// A row that starts at the side reading starts from.

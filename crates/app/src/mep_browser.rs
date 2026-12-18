@@ -279,7 +279,7 @@ fn system_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, c: &MepSystemCheck) ->
 fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
     let (cat, th) = (cx.cat, cx.th);
     let row = th.d().row;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let lbl = cat.t("mep.browser.new");
         let lr = ui.label(RichText::new(&lbl).color(th.sem().text_secondary));
         let hint = cat.t("mep_browser.name_hint");

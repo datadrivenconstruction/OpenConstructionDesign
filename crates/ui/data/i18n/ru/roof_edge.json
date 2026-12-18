@@ -73,7 +73,7 @@
  "roof_edge.pe.n": "№",
  "roof_edge.pe.x": "x,",
  "roof_edge.pe.y": "y,",
- "roof_edge.pe.bulge": "Выпуклость",
+ "roof_edge.pe.bulge": "Стрелка",
  "roof_edge.pe.ins": "+",
  "roof_edge.pe.ins_tip": "Вставить точку после этой (дуга делится пополам)",
  "roof_edge.pe.del": "−",

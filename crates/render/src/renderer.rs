@@ -62,6 +62,8 @@ pub struct FrameUniforms {
     /// Category coverage 0…15 (tag bits 24–27): 1 — as is, 0 — hidden, in between —
     /// screen-door transparency. Category 0 — no rules.
     pub cats: [[f32; 4]; 4],
+    /// Daylight indoors (`room::Room`): panes, bounced share, exposure, on; then two rows per pane.
+    pub room: [[f32; 4]; crate::room::ROWS],
     /// Sunlight of the realistic style, linear RGB; w: exposure factor of the sky in use
     /// (`with_atmosphere`), applied by `Renderer::prepare`.
     pub sun: [f32; 4],
@@ -84,7 +86,7 @@ pub struct FrameUniforms {
     /// w: edge smoothing on. Set by `Renderer::prepare` from `FrameFx`.
     pub look: [f32; 4],
     /// x: exposure before the tone curve of the realistic style, y > 0.5: the sun is below the
-    /// horizon (`with_sun`), z: 1 / bloom levels (set by `Renderer::prepare`); w: reserved.
+    /// horizon (`with_sun`), z: 1 / bloom levels, w: realistic style (set by `Renderer::prepare`).
     pub tone: [f32; 4],
 }
 
@@ -207,6 +209,7 @@ impl FrameUniforms {
             view: [1.0, 1.0, 1.0, 0.0],
             style: [0.0, 0.45, 0.0, cam.eye_offset()],
             cats: [[1.0; 4]; 4],
+            room: [[0.0; 4]; crate::room::ROWS],
             sun: [crate::sky::SUN_DEFAULT[0], crate::sky::SUN_DEFAULT[1], crate::sky::SUN_DEFAULT[2], 1.0],
             post: [0.0, 0.0, 0.0, crate::accum::SUN_RADIUS],
             fx: [1.0, 1.0, 0.0, 1.0],
@@ -845,7 +848,8 @@ impl MainSet {
                 tri,
                 blend,
                 (false, less_eq),
-                none,
+                // as far back as the faces: the opaque meadow stays under a slab that lies on it
+                FACE_BIAS,
             ),
             mp(("vs", Some("fs_xray")), true, tri, blend, (false, less_eq), none),
         ]
@@ -906,6 +910,8 @@ pub struct Renderer {
     /// Meshes in chunks by cell: partial upload, culling, level of detail (`chunks`).
     pub chunks: crate::chunks::Chunks,
     bounds: Option<Aabb>,
+    /// Height of the open ground (`Scene::grade`).
+    grade: f32,
     /// Occlusion culling (enabled by the app), previous frame's camera, shadow-map key.
     hiz: Option<crate::hiz::HizCapture>,
     last_cam: Option<(Mat4, Vec3)>,
@@ -1285,6 +1291,7 @@ impl Renderer {
             sel,
             chunks,
             bounds: scene.bounds,
+            grade: scene.grade(),
             hiz: None,
             last_cam: None,
             shadow_key: None,
@@ -1504,6 +1511,7 @@ impl Renderer {
     pub fn set_scene(&mut self, device: &wgpu::Device, scene: &Scene) {
         self.chunks.sync(device, scene);
         self.bounds = scene.bounds;
+        self.grade = scene.grade();
         self.unrest();
     }
 
@@ -1925,7 +1933,11 @@ impl Renderer {
                 }
             }
         }
-        let ground = self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) - 0.012;
+        // the painted open ground lies at the site level; a section box or an eye below it keeps
+        // the plane under the whole model
+        let painted = key.hdr && u.post[0] as u32 & POST_SKY != 0;
+        let site = painted && u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
+        let ground = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
         if sel_new || anim_new {
@@ -1953,7 +1965,8 @@ impl Renderer {
         u.look[2] = f32::from(u8::from(fx.shadow_px >= 2048));
         // without multisampling the composite smooths the stair steps (a scaled frame is filtered already)
         u.look[3] = f32::from(u8::from(key.samples == 1 && !self.cpu));
-        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) } else { 1.0 };
+        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) * u.room_gain() } else { 1.0 };
+        u.tone[3] = f32::from(u8::from(fx.realistic));
         // the accumulation path: linear HDR from the realistic faces, bloom, a painted sky
         let levels = self.frame.as_ref().and_then(|f| f.hdr.as_ref()).map_or(1, |h| h.bloom.len());
         let mut flags = if key.hdr { u.post[0] as u32 & POST_SKY } else { 0 };
@@ -2163,7 +2176,8 @@ impl Renderer {
         self.chunks.draw_opaque(&mut pass, false);
         self.chunks.draw_impostors(&mut pass);
         pass.set_pipeline(&pipes.lines);
-        self.chunks.draw_lines(&mut pass, fx.edges);
+        // the drawing aids stay out of a picture
+        self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic);
         self.points.draw(&mut pass, key.samples, key.format());
         if q != Quality::Off {
             pass.set_pipeline(&pipes.ground);

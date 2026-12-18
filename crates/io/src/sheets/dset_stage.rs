@@ -356,7 +356,7 @@ fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, d: &Pl
         marks: PlanMarks {
             levels: z.to_vec(),
             note: None,
-            north: crate::sheets::North::of(m, lay.std, lay.ctx)?,
+            north: crate::sheets::North::of(m, lay.std, lay.ctx, true)?,
         },
     })
 }

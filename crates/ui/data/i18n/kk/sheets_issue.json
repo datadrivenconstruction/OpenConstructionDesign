@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Көрсетілмеген жолдар: {n}",
  "sheets.paper.warn_hidden": "«{title}»: көрсетілмеген жолдар: {n}",
  "sheets.paper.warn_clipped": "«{title}»: жолдардағы мәтін кесілді: {n}",
+ "sheets.paper.warn_heavy": "«{title}»: модель бір көрініс үшін тым үлкен; сызылмаған немесе артындағыны жасырмайтын нысандар: {n}",
  "sheets.paper.warn_revisions": "Көрсетілмеген ескі ревизиялар: {n}",
  "sheets.print.hint": "Өрістер: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",

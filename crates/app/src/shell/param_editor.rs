@@ -658,7 +658,12 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
                     .show(ui, th);
                 let names: Vec<&str> = KINDS.iter().map(|k| kind_label(*k)).collect();
                 let mut sel = KINDS.iter().position(|k| *k == r.kind).unwrap_or(0);
-                let w = Some(90.0);
+                // the chosen kind shows whole in any language
+                let widest = names
+                    .iter()
+                    .map(|n| ui.painter().layout_no_wrap((*n).to_owned(), th.font(Role::Body), th.sem().text_primary).size().x)
+                    .fold(0.0, f32::max);
+                let w = Some((widest + 2.0 * ddc_ui::theme::space::XL).max(90.0));
                 if ddc_ui::widgets::field::dropdown(ui, th, ("c.kind", i), &mut sel, &names, w)
                     .changed()
                 {

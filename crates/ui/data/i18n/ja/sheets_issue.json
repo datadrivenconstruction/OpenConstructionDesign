@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "表示されていない行: {n}",
  "sheets.paper.warn_hidden": "「{title}」: 表示されていない行: {n}",
  "sheets.paper.warn_clipped": "「{title}」: 行内でテキストが切り取られました: {n}",
+ "sheets.paper.warn_heavy": "「{title}」: モデルが1つのビューには大きすぎます。省略された、または背後を隠さないオブジェクト: {n}",
  "sheets.paper.warn_revisions": "表示されていない古い改訂: {n}",
  "sheets.print.hint": "フィールド: {number}、{name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
