@@ -1226,7 +1226,16 @@ impl Model {
                 });
             }
         }
-        for _attempt in 0..3 {
+        // under a port that looks down the main needs the port's straight and a tee's leg
+        let under_ports = targets
+            .iter()
+            .zip(&end_runs)
+            .filter(|(t, _)| t.dir.is_some_and(|d| d.z < -0.999))
+            .map(|(t, e)| t.at.z - e.map_or(r_trunk, |e| e.tangent) * 1.05 - min_leg - 0.01)
+            .fold(f64::INFINITY, f64::min);
+        let mut deepened = false;
+        let mut attempts = 0..3;
+        while attempts.next().is_some() {
             let (source, ris, ends) = match &req.from {
                 RouteFrom::Port { comp, connector } => {
                     let p = site.ports.get(&(*comp, connector.clone())).ok_or_else(|| {
@@ -1336,6 +1345,20 @@ impl Model {
                 }
             }
             tree = route3d::route_tree(&ix, &rules, &source, &targets, &mut others.clone());
+            if gravity && !tree.failed.is_empty() && !deepened && under_ports < layer - 1e-6 {
+                deepened = true;
+                layer = under_ports;
+                attempts = 0..3;
+                continue;
+            }
+            if !tree.failed.is_empty() && targets.len() > 1 {
+                // a short first branch leaves no straight to tee into: the farthest target first
+                let far = Rules { far_first: true, ..rules.clone() };
+                let t = route3d::route_tree(&ix, &far, &source, &targets, &mut others.clone());
+                if t.failed.len() < tree.failed.len() {
+                    tree = t;
+                }
+            }
             if !tree.failed.is_empty() {
                 // the rules of house and head height must not cost a target its route
                 let free = Rules { shun: 1.0, ..rules.clone() };

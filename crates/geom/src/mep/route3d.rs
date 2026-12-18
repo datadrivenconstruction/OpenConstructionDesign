@@ -542,7 +542,13 @@ struct Search<'a> {
     /// Port straights of the targets not routed yet (target, port, escape, clearance): an
     /// earlier branch keeps clear of them; a target's own leaves the list as it is routed.
     pending: Vec<(usize, V3, V3, f64)>,
+    /// Searches given up at the limit of states.
+    given_up: usize,
 }
+
+/// Searches of one tree that may use every state; the next ones get a tenth of them, so a main
+/// closed in by walls does not cost the full limit for every target.
+const FULL_SEARCHES: usize = 3;
 
 #[derive(PartialEq)]
 struct Open(f64, u64);
@@ -616,6 +622,7 @@ impl<'a> Search<'a> {
         let ky: Vec<f64> = extra.iter().map(|p| p.y).collect();
         let kz: Vec<f64> = extra.iter().map(|p| p.z).chain(rules.layers.clone()).collect();
         Search {
+            given_up: 0,
             ix,
             rules,
             lat: Lattice {
@@ -827,6 +834,7 @@ impl<'a> Search<'a> {
         leg.insert(k0, start_acc);
         open.push(Open(h(start), k0));
         let mut expanded = 0usize;
+        let most = if self.given_up < FULL_SEARCHES { r.max_states } else { r.max_states / 10 };
         while let Some(Open(f, k)) = open.pop() {
             let (n, d, q, first) = unkey(k);
             let gk = g[&k];
@@ -847,7 +855,8 @@ impl<'a> Search<'a> {
                 return Some(pts);
             }
             expanded += 1;
-            if expanded > r.max_states {
+            if expanded > most {
+                self.given_up += 1;
                 return None;
             }
             for nd in 0..6u8 {
