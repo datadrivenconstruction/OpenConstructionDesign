@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Nimic de afișat în 3D",
  "v3d.view_name": "Vedere 3D",
  "cmd.view.orbit_center": "Orbitare în jurul centrului modelului",
- "cmd.view.orbit_auto": "Orbitare automată a modelului"
+ "cmd.view.orbit_auto": "Orbitare automată a modelului",
+ "v3d.render.title": "Setări de randare",
+ "v3d.render.sky": "Cer",
+ "v3d.render.sky.studio": "Studio (fără cer)",
+ "v3d.render.sky.morning": "Dimineață",
+ "v3d.render.sky.noon": "Amiază",
+ "v3d.render.sky.evening": "Seară",
+ "v3d.render.sky.overcast": "Înnorat",
+ "v3d.render.bloom": "Strălucire în jurul reflexelor",
+ "v3d.render.quality": "Calitate",
+ "v3d.render.fast": "Rapidă",
+ "v3d.render.high": "Înaltă"
 }

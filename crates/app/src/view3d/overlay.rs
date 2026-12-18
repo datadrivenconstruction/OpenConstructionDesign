@@ -162,6 +162,11 @@ pub fn show(
                     if b.clicked() {
                         v.nav.vg_open = !v.nav.vg_open;
                     }
+                    if v.nav.style == VisualStyle::Realistic {
+                        let tip = v.nav.t("v3d.render.title").to_owned();
+                        let b = ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, RENDER_ICON, false, &tip);
+                        render_menu(v, &b, &th);
+                    }
                 });
             });
         });
@@ -325,6 +330,55 @@ pub(crate) fn hint_clear(bottom: f32, cx: f32, size: Option<egui::Vec2>, panel: 
 
 /// Saved-views dropdown under the bar's views button: save field, then one row per view
 /// (open, quiet Update, quiet remove). Delete is undoable through the status toast.
+/// Icon of the render settings button (realistic style only).
+pub const RENDER_ICON: &str = "light";
+
+/// Sky presets of the render menu in order, `None` first: the window's own background.
+pub const SKY_CHOICES: [Option<ddc_render::SkyPreset>; 5] = [
+    None,
+    Some(ddc_render::SkyPreset::Morning),
+    Some(ddc_render::SkyPreset::Noon),
+    Some(ddc_render::SkyPreset::Evening),
+    Some(ddc_render::SkyPreset::Overcast),
+];
+
+/// i18n key of a sky choice.
+pub fn sky_key(p: Option<ddc_render::SkyPreset>) -> String {
+    format!("v3d.render.sky.{}", p.map_or("studio", |p| p.key()))
+}
+
+fn render_menu(v: &mut Viewport, anchor: &egui::Response, th: &ddc_ui::Theme) {
+    egui::Popup::menu(anchor).gap(space::XS).show(|ui| render_body(v, ui, th));
+}
+
+/// Sky preset, glow and quality of the realistic style.
+fn render_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
+    use ddc_ui::widgets::{menu_divider, menu_item_icon, MenuTone};
+    ui.set_min_width(th.d().control * 8.0);
+    ui.spacing_mut().item_spacing.y = space::XXS;
+    ui.weak(v.nav.t("v3d.render.sky").to_owned());
+    for p in SKY_CHOICES {
+        let label = v.nav.t(&sky_key(p)).to_owned();
+        let mark = (v.sky == p).then_some("check");
+        if menu_item_icon(ui, th, mark, &label, "", MenuTone::Normal, true).clicked() {
+            v.sky = p;
+        }
+    }
+    menu_divider(ui, th);
+    let mut glow = !v.render.bloom_off;
+    let label = v.nav.t("v3d.render.bloom").to_owned();
+    if ddc_ui::widgets::checkbox(ui, th, &mut glow, &label).changed() {
+        v.render.bloom_off = !glow;
+    }
+    menu_divider(ui, th);
+    ui.weak(v.nav.t("v3d.render.quality").to_owned());
+    let items = [v.nav.t("v3d.render.fast").to_owned(), v.nav.t("v3d.render.high").to_owned()];
+    let names: Vec<&str> = items.iter().map(String::as_str).collect();
+    if let Some(k) = ddc_ui::widgets::segmented(ui, th, &names, usize::from(!v.render.fast)) {
+        v.render.fast = k == 0;
+    }
+}
+
 fn views_menu(v: &mut Viewport, anchor: &egui::Response, th: &ddc_ui::Theme) {
     egui::Popup::menu(anchor).gap(space::XS).show(|ui| views_body(v, ui, th));
 }
@@ -746,6 +800,35 @@ mod tests {
         assert!(p.on && g.on);
         assert_eq!(p.tip, "v3d.proj.to_persp");
         assert_ne!(bar_items(true, false)[0].icon, bar_items(false, false)[0].icon);
+    }
+
+    #[test]
+    fn render_menu_has_an_icon_and_a_text_for_every_choice() {
+        assert!(ddc_ui::icons::source(RENDER_ICON).is_some(), "{RENDER_ICON}");
+        let keys: Vec<String> = SKY_CHOICES.iter().map(|p| sky_key(*p)).collect();
+        assert_eq!(keys[0], "v3d.render.sky.studio");
+        for k in keys.iter().map(String::as_str).chain([
+            "v3d.render.title",
+            "v3d.render.sky",
+            "v3d.render.bloom",
+            "v3d.render.quality",
+            "v3d.render.fast",
+            "v3d.render.high",
+        ]) {
+            for code in ["en", "de", "es", "ar", "ja"] {
+                let lang = ddc_ui::i18n::Lang::from_code(code);
+                assert!(ddc_ui::i18n::Catalog::new(lang).table(lang).contains_key(k), "{code}: {k}");
+            }
+        }
+    }
+
+    #[test]
+    fn fast_render_gathers_fewer_samples_without_reflections() {
+        let fx = ddc_render::graphics::FrameFx { accum: 64, bloom: true, reflections: true, ..ddc_render::graphics::FrameFx::from_quality(ddc_render::Quality::High) };
+        let fast = crate::viewport::RenderLook { fast: true, bloom_off: true }.apply(fx);
+        assert_eq!(fast.accum, crate::viewport::FAST_SAMPLES);
+        assert!(!fast.reflections && !fast.bloom);
+        assert_eq!(crate::viewport::RenderLook::default().apply(fx), fx);
     }
 
     #[test]

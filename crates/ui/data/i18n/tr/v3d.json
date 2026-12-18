@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3B'de gösterilecek bir şey yok",
  "v3d.view_name": "3B görünüm",
  "cmd.view.orbit_center": "Model merkezi etrafında yörünge",
- "cmd.view.orbit_auto": "Modeli otomatik döndür"
+ "cmd.view.orbit_auto": "Modeli otomatik döndür",
+ "v3d.render.title": "İşleme ayarları",
+ "v3d.render.sky": "Gökyüzü",
+ "v3d.render.sky.studio": "Stüdyo (gökyüzü yok)",
+ "v3d.render.sky.morning": "Sabah",
+ "v3d.render.sky.noon": "Öğle",
+ "v3d.render.sky.evening": "Akşam",
+ "v3d.render.sky.overcast": "Kapalı",
+ "v3d.render.bloom": "Parlak noktalarda ışıma",
+ "v3d.render.quality": "Kalite",
+ "v3d.render.fast": "Hızlı",
+ "v3d.render.high": "Yüksek"
 }

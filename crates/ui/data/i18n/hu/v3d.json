@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Nincs megjeleníthető 3D-ben",
  "v3d.view_name": "3D-nézet",
  "cmd.view.orbit_center": "Pörgetés a modell középpontja körül",
- "cmd.view.orbit_auto": "A modell automatikus körbejárása"
+ "cmd.view.orbit_auto": "A modell automatikus körbejárása",
+ "v3d.render.title": "Renderelési beállítások",
+ "v3d.render.sky": "Égbolt",
+ "v3d.render.sky.studio": "Stúdió (égbolt nélkül)",
+ "v3d.render.sky.morning": "Reggel",
+ "v3d.render.sky.noon": "Dél",
+ "v3d.render.sky.evening": "Este",
+ "v3d.render.sky.overcast": "Borult",
+ "v3d.render.bloom": "Ragyogás a csúcsfények körül",
+ "v3d.render.quality": "Minőség",
+ "v3d.render.fast": "Gyors",
+ "v3d.render.high": "Magas"
 }

@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3D-s pole midagi näidata",
  "v3d.view_name": "3D-vaade",
  "cmd.view.orbit_center": "Orbiit mudeli keskpunkti ümber",
- "cmd.view.orbit_auto": "Mudeli automaatne orbiit"
+ "cmd.view.orbit_auto": "Mudeli automaatne orbiit",
+ "v3d.render.title": "Renderdamise seaded",
+ "v3d.render.sky": "Taevas",
+ "v3d.render.sky.studio": "Stuudio (taevata)",
+ "v3d.render.sky.morning": "Hommik",
+ "v3d.render.sky.noon": "Keskpäev",
+ "v3d.render.sky.evening": "Õhtu",
+ "v3d.render.sky.overcast": "Pilvine",
+ "v3d.render.bloom": "Kuma läigete ümber",
+ "v3d.render.quality": "Kvaliteet",
+ "v3d.render.fast": "Kiire",
+ "v3d.render.high": "Kõrge"
 }

@@ -23,6 +23,9 @@ pub struct Viewport {
     /// Daylight preset of the realistic style (sky painted behind the model); `None`: the
     /// window's background, with the analytic sky of `sun` when one is set.
     pub sky: Option<ddc_render::SkyPreset>,
+    /// Render settings of the realistic style (view bar): fewer samples and no screen-space
+    /// reflections (`fast`), no glow around highlights (`bloom_off`).
+    pub render: RenderLook,
     /// The whole selection as merged ranges (`sel3d`); `highlight` is its first item.
     pub sel_set: std::sync::Arc<[(u32, u32)]>,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
@@ -100,6 +103,29 @@ impl Default for Viewport {
     }
 }
 
+/// Render settings of the realistic style chosen in the view bar.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RenderLook {
+    pub fast: bool,
+    pub bloom_off: bool,
+}
+
+/// Samples a still realistic frame gathers at the fast setting.
+pub const FAST_SAMPLES: u32 = 8;
+
+impl RenderLook {
+    pub fn apply(self, mut fx: ddc_render::graphics::FrameFx) -> ddc_render::graphics::FrameFx {
+        if self.fast {
+            fx.accum = fx.accum.min(FAST_SAMPLES);
+            fx.reflections = false;
+        }
+        if self.bloom_off {
+            fx.bloom = false;
+        }
+        fx
+    }
+}
+
 impl Viewport {
     pub fn new() -> Self {
         Self {
@@ -109,6 +135,7 @@ impl Viewport {
             highlight: None,
             sun: None,
             sky: None,
+            render: RenderLook::default(),
             sel_set: std::sync::Arc::from(Vec::new()),
             reveal: None,
             follow: None,
@@ -365,7 +392,8 @@ impl Viewport {
         }
         let fx = self
             .gfx
-            .frame(dt_ms, jumped || resp.dragged(), self.nav.style);
+            .frame(dt_ms, jumped || resp.dragged(), self.nav.style)
+            .map(|f| self.render.apply(f));
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
         let stats = ddc_render::perf::published();

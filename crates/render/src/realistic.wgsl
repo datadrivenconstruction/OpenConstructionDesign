@@ -3,27 +3,6 @@
 // Realistic style: procedural surfaces by category, sky reflection and sun highlight. Appended to
 // mesh.wgsl as its own module, so a failure here leaves the shaded pipelines intact.
 
-// Lattice hash for value noise: integer cell coordinates, odd multipliers, then a public-domain
-// 32-bit avalanche finalizer (xorshift-multiply). Integer maths, so equal on every GPU.
-fn hash21(p: vec2<f32>) -> f32 {
-    let c = vec2<u32>(bitcast<u32>(i32(floor(p.x))), bitcast<u32>(i32(floor(p.y))));
-    var h = (c.x * 0x9e3779b1u) ^ (c.y * 0x85ebca77u);
-    h = h ^ (h >> 16u);
-    h = h * 0x7feb352du;
-    h = h ^ (h >> 15u);
-    h = h * 0x846ca68bu;
-    h = h ^ (h >> 16u);
-    return f32(h >> 8u) / 16777216.0;
-}
-
-fn vnoise2(p: vec2<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let s = f * f * (vec2<f32>(3.0) - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2<f32>(1.0, 0.0)), s.x),
-               mix(hash21(i + vec2<f32>(0.0, 1.0)), hash21(i + vec2<f32>(1.0, 1.0)), s.x), s.y);
-}
-
 // texture layers (group 2): x: 1 / tile size in metres, y: cos, z: sin of the rotation, w: roughness
 @group(2) @binding(0) var tex_arr: texture_2d_array<f32>;
 @group(2) @binding(1) var tex_smp: sampler;
@@ -104,7 +83,7 @@ fn surface(tag: u32, uv: vec2<f32>) -> vec2<f32> {
         case 5u: { return vec2<f32>(0.82 + 0.3 * vnoise2(vec2<f32>(uv.x * 40.0, uv.y * 1.5)), 0.45); }
         case 8u, 25u: { return vec2<f32>(1.0, 0.08); }
         case 9u: { return vec2<f32>(1.0, 0.3); }
-        case 11u: { return vec2<f32>(0.9 + 0.12 * fine + 0.06 * wide, 0.8); }
+        case 11u: { return vec2<f32>(0.9 + 0.12 * fine + 0.06 * wide, 0.5); }
         case 20u, 23u: { return vec2<f32>(0.78 + 0.4 * fine, 0.95); }
         case 21u: { return vec2<f32>(0.72 + 0.5 * fine * wide + 0.1 * wide, 0.95); }
         case 22u: { return vec2<f32>(0.85 + 0.3 * vnoise2(uv * 60.0), 0.9); }
@@ -164,6 +143,70 @@ fn foliage(base0: vec3<f32>, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, world: ve
     let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     c = mix(c, mix(bounce, sky, 0.7) * ao, fres * 0.1 * 0.5);
     return select(tone_neutral(c * u.tone.x), c * u.tone.x, hdr_out());
+}
+
+// The mean of the earlier samples of this still frame (accumulation path; a placeholder
+// elsewhere, never read there): what screen-space reflections find.
+@group(1) @binding(6) var prev_tex: texture_2d<f32>;
+
+// Screen-space reflections are on: flag 4 of `post.x`, and an earlier sample of this view exists.
+fn ssr_on() -> bool {
+    return hdr_out() && u.post.z > 0.5 && (u32(u.post.x + 0.5) & 4u) != 0u;
+}
+
+// Mirror ray turned within a cone that widens with roughness, a new turn per sample: the
+// samples average into a blurred (glossy) reflection.
+fn glossy(r: vec3<f32>, n: vec3<f32>, rough: f32, px: vec2<f32>) -> vec3<f32> {
+    let a = hash21(px + vec2<f32>(u.post.z * 17.0, 3.0));
+    let b = hash21(px.yx + vec2<f32>(5.0, u.post.z * 29.0));
+    let z = 2.0 * a - 1.0;
+    let ph = 6.2831853 * b;
+    let q = sqrt(max(1.0 - z * z, 0.0));
+    var d = normalize(r + vec3<f32>(q * cos(ph), q * sin(ph), z) * (rough * rough * 0.9));
+    if (dot(d, n) < 0.0) { d = d - 2.0 * dot(d, n) * n; }
+    return d;
+}
+
+// Screen-space reflection: the ray from `p` along `r` marches the depth pre-pass in growing
+// steps; where it passes just behind a surface, that pixel of the earlier samples' mean is the
+// mirror image (radiance; the sky or ground behind a half-covered pixel added). w: share found
+// on screen (fades at the frame's edges), the rest is left to the sky.
+fn ssr(p: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
+    let dist = eye_len(p);
+    let reach = max(dist, 4.0) * 1.5;
+    let j = hash21(px * 0.731 + vec2<f32>(u.post.z * 7.0, 11.0));
+    let last = vec2<i32>(u.view.xy) - vec2<i32>(1);
+    var prev_t = 0.0;
+    for (var k = 0; k < 24; k = k + 1) {
+        let f = (f32(k) + j) / 24.0;
+        let t = reach * f * f + dist * 0.004 + 0.02;
+        let q = p + r * t;
+        let c = u.view_proj * vec4<f32>(q, 1.0);
+        if (c.w <= 1e-5) { break; }
+        let ndc = c.xyz / c.w;
+        if (abs(ndc.x) >= 1.0 || abs(ndc.y) >= 1.0 || ndc.z <= 0.0 || ndc.z >= 1.0) { break; }
+        let sp = vec2<f32>((ndc.x * 0.5 + 0.5) * u.view.x, (0.5 - ndc.y * 0.5) * u.view.y);
+        let sd = textureLoad(depth_tex, clamp(vec2<i32>(sp), vec2<i32>(0), last), 0).x;
+        // reverse depth: the surface seen there is nearer than the ray point
+        if (sd > ndc.z) {
+            let behind = eye_len(q) - eye_len(world_at(sp, sd));
+            if (behind < max((t - prev_t) * 2.0, 0.05 + dist * 0.01)) {
+                let dims = vec2<f32>(textureDimensions(prev_tex));
+                let tp = clamp(vec2<i32>(sp / u.view.xy * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
+                let m = textureLoad(prev_tex, tp, 0);
+                let o = world_at(sp, 1.0);
+                let back = sky_env(o, normalize(world_at(sp, 0.5) - o), false);
+                let rad = m.rgb / max(u.tone.x, 1e-4) + back * (1.0 - clamp(m.a, 0.0, 1.0));
+                let uv = sp / u.view.xy;
+                let edge = smoothstep(0.0, 0.08, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+                return vec4<f32>(rad, edge);
+            }
+            // passed behind something thick: what it would mirror is hidden from the frame
+            break;
+        }
+        prev_t = t;
+    }
+    return vec4<f32>(0.0);
 }
 
 @fragment
@@ -266,7 +309,14 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     c += sun_c * spec_c * pow(max(dot(n, h), 0.0), power) * sun * (1.0 - rough) * 0.3 * (1.0 - metal);
     let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     let r = reflect(-v, n);
-    let refl = sky_dir(r) * spec_c;
+    var env = env_at(i.world, r);
+    if (rough < 0.6 && ssr_on()) {
+        // a glossy finish blurs its mirror image: each sample turns the ray a little
+        let rr = glossy(r, n, rough, i.clip.xy);
+        let hit = ssr(i.world, rr, i.clip.xy);
+        env = mix(env_at(i.world, rr), hit.rgb, hit.w);
+    }
+    let refl = env * spec_c;
     let f0 = mix(0.04, 0.6, metal);
     c = mix(c, refl * ao, (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6);
     // filmic curve keeps highlights from clipping, then distance haze; on the accumulation path
@@ -275,16 +325,33 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
 }
 
-// Glass of the realistic style on the accumulation path: the shared pane in linear light plus the
-// sun's mirror image, a GGX lobe as wide as the sun's disc and not capped like `ggx_sun`, so it
-// rises far above white and feeds the bloom. Divided by the pane's coverage: blending scales it back.
+// Glass of the realistic style on the accumulation path, as glass looks: coated double glazing
+// mirrors some 10% face-on and nearly all at grazing angles (Schlick), the mirror image is the
+// sky and ground or, on later samples, the model itself (screen-space); a faint blue-green body
+// and the rest of the light passes, so interiors show through. The sun's mirror image is a GGX
+// lobe as wide as its disc, not capped, so it rises far above white and feeds the bloom.
+// Premultiplied by the pane's coverage, then divided by it: blending scales it back.
 @fragment
 fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
-    let g = glass_pane(i, true);
+    if ((i.tag & 0xE0000000u) == 0x60000000u) {
+        // network shell (insulation): the shared pane
+        return glass_pane(i, true);
+    }
+    if (clipped(i.world) || (u.style.x > 2.5 && u.style.x < 3.5)) { discard; }
     var n = normalize(i.nrm);
-    let v = normalize(u.eye.xyz - i.world);
-    if (dot(n, v) < 0.0) { n = -n; }
+    let to_eye = u.eye.xyz - i.world;
+    if (dot(n, to_eye) < 0.0) { n = -n; }
+    let v = normalize(to_eye);
     let l = normalize(-u.light_dir.xyz);
+    let fres = 0.10 + 0.90 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    let r = reflect(-v, n);
+    var env = env_at(i.world, r);
+    if (ssr_on()) {
+        let hit = ssr(i.world, r, i.clip.xy);
+        env = mix(env, hit.rgb, hit.w);
+    }
+    let absorb = 0.22;
+    let body = palette(8u) * sky_ambient(n) * 0.35;
     let h = normalize(l + v);
     let a = clamp(u.post.w * 4.0 + 0.004, 0.012, 0.35);
     let a2 = a * a;
@@ -294,6 +361,11 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     // D F / (4 n.v): the n.l of the irradiance cancels the visibility's
     let spec = a2 / (3.14159265 * dd * dd) * f / (4.0 * max(dot(n, v), 0.05));
     let lit = sun_light(i.world, n) * smoothstep(0.0, 0.08, dot(n, l));
-    let glint = u.sun.xyz * min(spec, 4000.0) * lit * u.tone.x;
-    return vec4<f32>(g.rgb + glint / max(g.a, 0.05), g.a);
+    let glint = u.sun.xyz * min(spec, 4000.0) * lit;
+    let cover = clamp(fres + (1.0 - fres) * absorb, 0.0, 1.0);
+    let alpha = cover * cat_cov(i.tag) * anim_alpha(i.elem);
+    let prem = (fres * env + (1.0 - fres) * absorb * body) * u.tone.x;
+    var c = prem / max(cover, 0.05) + glint * u.tone.x / max(alpha, 0.05);
+    c = mark(c, n, to_eye, is_selected(i.elem), is_hovered(i.elem), i.elem);
+    return vec4<f32>(c, alpha);
 }
