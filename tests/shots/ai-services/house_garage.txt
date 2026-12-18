@@ -1,0 +1,18 @@
+# Building services laid out by one AI call: whole building, closer, and one storey in plan.
+size 1600x1000
+ai-demo scene:house_garage+services
+ai-wait 300 10
+ai-apply
+run view.3d
+wait 2
+run view.style_xray
+cam -10,-14,13 7,4,3
+frames 30
+shot house_garage_services.png
+cam -3,-5,9 6,4,3
+frames 30
+shot house_garage_close.png
+level Ground floor
+fit
+frames 10
+shot house_garage_plan.png
