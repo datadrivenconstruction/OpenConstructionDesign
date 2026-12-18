@@ -457,6 +457,14 @@ mod tests {
         assert_eq!((t.rows(), t.cell(2, 2).as_str()), (3, "10.5"));
     }
 
+    fn letters(s: &egui::Shape) -> usize {
+        match s {
+            egui::Shape::Text(t) => t.galley.text().chars().count(),
+            egui::Shape::Vec(v) => v.iter().map(letters).sum(),
+            _ => 0,
+        }
+    }
+
     /// The longest table stays workable: in, linked, drawn on both tabs that show it, edited. The
     /// types have the limit of a program-defined family and are refused in words.
     #[test]
@@ -479,7 +487,7 @@ mod tests {
         let ctx = ddc_ui::theme::headless_ctx();
         let mut slow: Vec<(&str, f64)> = vec![];
         let mut step = |what: &'static str, s: &mut Session, run: &mut dyn FnMut(&mut Session)| {
-            let t = std::time::Instant::now();
+            let t = web_time::Instant::now();
             run(s);
             slow.push((what, t.elapsed().as_secs_f64() * 1e3));
         };
@@ -505,11 +513,13 @@ mod tests {
             s.tab = tab;
             step(what, &mut s, &mut |s| {
                 for _ in 0..3 {
-                    let _ = ctx.run(Default::default(), |c| {
+                    let out = ctx.run(Default::default(), |c| {
                         egui::CentralPanel::default().show(c, |ui| {
                             super::super::tabs::show(ui, &th, &cat, s, &project, &mut vec![]);
                         });
                     });
+                    let letters: usize = out.shapes.iter().map(|x| letters(&x.shape)).sum();
+                    assert!((300..20_000).contains(&letters), "{what}: {letters} letters drawn");
                 }
             });
         }
