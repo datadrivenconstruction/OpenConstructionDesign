@@ -31,8 +31,9 @@ keyring = { version = "3", default-features = false, features = ["windows-native
 [profile.web]
 inherits = "release"
 opt-level = "s"
-# fat LTO with one codegen unit ran out of memory on a 16 GB machine shared with other builds
-lto = "thin"
+# 4 % smaller packed than thin LTO; the link peaks at 7.5 GB of memory
+lto = "fat"
+codegen-units = 1
 debug = false
 strip = "debuginfo"
 
