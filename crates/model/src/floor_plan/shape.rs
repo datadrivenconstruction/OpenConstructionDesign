@@ -492,13 +492,21 @@ impl Shape {
         };
         p[0].stubs.extend(entry);
         let mut strips = vec![];
+        if p.iter().any(|q| q.hi - q.lo < 1.5) {
+            return None;
+        }
         for (i, q) in p.iter().enumerate() {
             for side in [-1i8, 1] {
                 let s = f64::from(side);
                 let e = q.tc + s * c / 2.0;
                 let poly = clip(&q.poly, (0.0, -s), -s * e);
-                if poly.len() < 3 || area(&poly).abs() < 2.0 {
+                let size = area(&poly).abs();
+                if size < 0.01 {
                     continue;
+                }
+                // too small for a room, and the plan must cover the whole outline
+                if size < 2.0 {
+                    return None;
                 }
                 if poly.iter().map(|v| (v.1 - e).abs()).fold(0.0, f64::max) < 1.5 {
                     return None;

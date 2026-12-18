@@ -1024,13 +1024,16 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             let d = ((e.0 - s.0) / len, (e.1 - s.1) / len);
             let q0 = (s.0 + d.0 * (centre - o.width / 2.0), s.1 + d.1 * (centre - o.width / 2.0));
             let q1 = (s.0 + d.0 * (centre + o.width / 2.0), s.1 + d.1 * (centre + o.width / 2.0));
-            let line = lines.iter().find(|l| l.lv == r.lv && on_line(l.u, l.c, q0) && on_line(l.u, l.c, q1));
-            let Some(line) = line else {
+            let ends = |l: &Line| (dot(q0, l.u).min(dot(q1, l.u)), dot(q0, l.u).max(dot(q1, l.u)));
+            let near: Vec<&Line> = lines.iter().filter(|l| l.lv == r.lv && on_line(l.u, l.c, q0) && on_line(l.u, l.c, q1)).collect();
+            // two walls may run almost in line: the one that holds the opening is meant
+            let holds = |l: &&Line| l.pieces.iter().any(|pc| pc.0 <= ends(l).0 + EPS && ends(l).1 <= pc.1 + EPS);
+            let Some(line) = near.iter().copied().find(holds).or(near.first().copied()) else {
                 let why = format!("no wall holds it: edge {} runs off the wall line it joins; align its ends", o.edge);
                 p.add(format!("{}.edge", o.path), why);
                 continue;
             };
-            let (t0, t1) = (dot(q0, line.u).min(dot(q1, line.u)), dot(q0, line.u).max(dot(q1, line.u)));
+            let (t0, t1) = ends(line);
             let Some(piece) = line.pieces.iter().find(|pc| pc.0 <= t0 + EPS && t1 <= pc.1 + EPS) else {
                 p.add(format!("{}.offset", o.path), "it spans the joint of two walls: move it along the edge");
                 continue;

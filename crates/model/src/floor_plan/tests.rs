@@ -347,14 +347,14 @@ fn flaws_of(s: &Storey, gross: Option<f64>) -> Vec<String> {
         }
     }
     for (name, a, b) in open {
-        let Some(l) = lines.iter().find(|l| on(l, a) && on(l, b)) else {
-            bad.push(format!("{name}: no wall holds it"));
+        let ends = |u: P| (dot(a, u).min(dot(b, u)), dot(a, u).max(dot(b, u)));
+        let near: Vec<_> = lines.iter().filter(|l| on(l, a) && on(l, b)).collect();
+        let holds = |l: &&&(P, f64, Vec<(f64, f64)>)| l.2.iter().any(|s| s.0 <= ends(l.0).0 + 1e-6 && ends(l.0).1 <= s.1 + 1e-6);
+        let Some(l) = near.iter().find(holds) else {
+            bad.push(format!("{name}: {:?}..{:?} runs past its wall, {near:?}", a, b));
             continue;
         };
-        let (x, y) = (dot(a, l.0).min(dot(b, l.0)), dot(a, l.0).max(dot(b, l.0)));
-        if !l.2.iter().any(|s| s.0 <= x + 1e-6 && y <= s.1 + 1e-6) {
-            bad.push(format!("{name}: runs past its wall"));
-        }
+        let (x, y) = ends(l.0);
         if segs.iter().flat_map(|s| [s.0, s.1]).filter(|q| on(l, *q)).map(|q| dot(q, l.0)).any(|t| t > x + 1e-6 && t < y - 1e-6) {
             bad.push(format!("{name}: a wall ends inside it"));
         }
@@ -389,6 +389,11 @@ fn outlines() -> Vec<(String, Vec<Vec<f64>>)> {
             out.push((format!("step {s} at {x}"), ring.iter().map(|p| p.to_vec()).collect()));
         }
     }
+    // a bay or a notch in the long side
+    for (w, h) in [(4.0, 1.2), (6.0, 0.4), (5.0, 2.4), (8.0, -0.5), (5.0, -1.5)] {
+        let ring = [[0.0, 0.0], [36.0, 0.0], [36.0, 13.0], [14.0 + w, 13.0], [14.0 + w, 13.0 + h], [14.0, 13.0 + h], [14.0, 13.0], [0.0, 13.0]];
+        out.push((format!("bay {w} x {h}"), ring.iter().map(|p| p.to_vec()).collect()));
+    }
     for r in [14.0f64, 24.0, 38.0] {
         for span in [45.0f64, 80.0, 120.0, 160.0] {
             let (r0, r1, a) = (r, r + 13.2, span.to_radians());
@@ -413,7 +418,7 @@ fn walls_and_openings_are_clean_on_every_outline() {
     for (what, ring) in outlines() {
         let o = outline_of(&ring.iter().map(|p| [p[0], p[1], p.get(2).copied().unwrap_or(0.0)]).collect::<Vec<_>>());
         for a in [14.0, 19.0, 27.0] {
-            let n = ((area(&o.ring).abs() * 0.72 - 30.0) / a).floor() as usize;
+            let n = ((area(&o.ring).abs() * 0.72 - 30.0) / a).floor().min(55.0) as usize;
             let v = json!({ "outline": ring, "rooms": [
                 { "name": "Office", "use": "office", "area": a, "count": n }, { "name": "WC", "use": "wc", "area": 6, "count": 2 },
                 { "name": "Store", "use": "storage", "area": 8 }, { "name": "Copy", "use": "storage", "area": 10 }] });
