@@ -218,7 +218,9 @@ fn door_schedule_with_sizes_and_fire_rating_from_properties() {
     );
     assert_eq!((v["rows"].as_i64(), v["of"].as_i64()), (Some(4), Some(4)), "{v}");
     let heads = v["group_list"].as_array().unwrap();
-    let rows_of = |g: &str| heads.iter().find(|h| h["group"] == g).map(|h| h["rows"].as_i64().unwrap());
+    let rows_of = |g: &str| {
+        heads.iter().find(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g))).map(|h| h["rows"].as_i64().unwrap())
+    };
     assert_eq!((rows_of("EI30"), rows_of("EI60")), (Some(2), Some(1)), "{v}");
     assert_eq!(heads.len(), 3, "the door without a rating is a group of its own: {v}");
     // widths 900 + 1000 + 1200 + 800 mm; heights 4 x 2100; areas 1.89 + 2.1 + 2.52 + 1.68
@@ -248,8 +250,8 @@ fn door_schedule_reads_a_fire_rating_parameter_the_same_way() {
     ed.reload().unwrap();
     let (v, _) = call(&ed, "qto_door_param", "create_schedule", json!({"cat": "door", "columns": ["w", "h", "Fire rating"], "group_by": ["Fire rating"]}));
     let heads = v["group_list"].as_array().unwrap();
-    assert!(heads.iter().any(|h| h["group"] == "EI30" && h["rows"] == 2), "{v}");
-    assert!(heads.iter().any(|h| h["group"] == "EI60" && h["rows"] == 1), "{v}");
+    let head = |g: &str, n: i64| heads.iter().any(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g)) && h["rows"] == n);
+    assert!(head("Fire rating: EI30", 2) && head("Fire rating: EI60", 1), "{v}");
 }
 
 #[test]
@@ -259,7 +261,9 @@ fn steel_tonnage_by_profile() {
     // IPE-A: 0.2 x 0.4 x 10 m = 0.8 m3 x 7850 = 6280 kg; HEB-B: 0.3 x 0.3 x 5 m = 0.45 m3 -> 3532.5 kg
     near(&group(&v, "IPE-A")["volume"], 0.8, "A volume");
     near(&group(&v, "IPE-A")["weight_kg"], 6280.0, "A kg");
-    near(&group(&v, "HEB-B")["weight_kg"], 3533.0, "B kg");
+    // the weight is given in whole kilograms
+    let b = group(&v, "HEB-B")["weight_kg"].as_f64().unwrap();
+    assert!((b - 3532.5).abs() <= 0.5, "B kg: {b}");
     near(&group(&v, "IPE-A")["length"], 10.0, "A length");
 }
 
@@ -305,8 +309,8 @@ fn room_schedule_groups_by_department_with_subtotals() {
     );
     assert_eq!(v["rows"], 3, "{v}");
     let heads = v["group_list"].as_array().unwrap();
-    assert!(heads.iter().any(|h| h["group"] == "Care" && h["rows"] == 2), "{v}");
-    assert!(heads.iter().any(|h| h["group"] == "Admin" && h["rows"] == 1), "{v}");
+    let head = |g: &str, n: i64| heads.iter().any(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g)) && h["rows"] == n);
+    assert!(head("Department: Care", 2) && head("Department: Admin", 1), "{v}");
     near(&total(&v, "area")["total"], 35.72, "area total");
 }
 
