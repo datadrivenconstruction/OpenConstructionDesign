@@ -1,0 +1,6 @@
+{
+ "cmd_noeffect.level": "{name}: projekt još nema etažu. Najprije dodajte etažu.",
+ "cmd_noeffect.select": "{name}: ništa nije odabrano. Odaberite elemente i ponovno pokrenite naredbu.",
+ "cmd_noeffect.type": "{name} ne radi s odabranim elementom ({what}). Odaberite odgovarajuće elemente.",
+ "cmd_noeffect.none": "{name} nije ništa promijenio. Provjerite odabir i aktivnu etažu."
+}
