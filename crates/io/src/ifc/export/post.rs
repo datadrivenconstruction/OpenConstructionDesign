@@ -9,6 +9,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::io::BufRead;
 use web_time::{SystemTime, UNIX_EPOCH};
 
 use super::ifc2x3;
@@ -59,41 +60,33 @@ impl Emit {
         }
     }
 
-    /// `data` with the dropped entities removed and the extended property sets written with
-    /// their added properties (a set's property list is its last attribute).
-    pub fn patch<'a>(&self, data: &'a str) -> Cow<'a, str> {
+    /// One line of the DATA section as written: None for a dropped entity, an extended
+    /// property set with its added properties (a set's property list is its last attribute).
+    pub fn patch_line<'a>(&self, l: &'a str) -> Option<Cow<'a, str>> {
         if self.extend.is_empty() && self.dropped.is_empty() {
-            return Cow::Borrowed(data);
+            return Some(Cow::Borrowed(l));
         }
-        let mut out = String::with_capacity(data.len());
-        for l in data.split_inclusive('\n') {
-            let id = l
-                .strip_prefix('#')
-                .and_then(|r| r.split_once('='))
-                .and_then(|(n, _)| n.parse::<u32>().ok());
-            let Some(id) = id else {
-                out.push_str(l);
-                continue;
-            };
-            if self.dropped.contains(&id) {
-                continue;
-            }
-            match (self.extend.get(&id), l.trim_end().strip_suffix("));")) {
-                (Some(add), Some(head)) => {
-                    out.push_str(head);
-                    for (k, p) in add.iter().enumerate() {
-                        if k > 0 || !head.ends_with('(') {
-                            out.push(',');
-                        }
-                        out.push_str(&format!("#{p}"));
+        let Some(id) = line_id(l) else {
+            return Some(Cow::Borrowed(l));
+        };
+        if self.dropped.contains(&id) {
+            return None;
+        }
+        match (self.extend.get(&id), l.trim_end().strip_suffix("));")) {
+            (Some(add), Some(head)) => {
+                let mut out = String::with_capacity(l.len() + add.len() * 8);
+                out.push_str(head);
+                for (k, p) in add.iter().enumerate() {
+                    if k > 0 || !head.ends_with('(') {
+                        out.push(',');
                     }
-                    out.push_str("));
-");
+                    out.push_str(&format!("#{p}"));
                 }
-                _ => out.push_str(l),
+                out.push_str("));\n");
+                Some(Cow::Owned(out))
             }
+            _ => Some(Cow::Borrowed(l)),
         }
-        Cow::Owned(out)
     }
 
     pub fn add(&mut self, name: &str, args: &[String]) -> u32 {
@@ -903,55 +896,169 @@ fn now_iso() -> String {
 const IFC4X3_ENUM: [(&str, &str); 2] =
     [("IFCGEOGRAPHICELEMENT", "ObjectType"), ("IFCGEOGRAPHICELEMENTTYPE", "ElementType")];
 
+/// Entity id of a DATA line (`#12=...`).
+pub(super) fn line_id(l: &str) -> Option<u32> {
+    l.strip_prefix('#')
+        .and_then(|r| r.split_once('='))
+        .and_then(|(n, _)| n.parse::<u32>().ok())
+}
+
+/// Where the post-pass writes its text, piece by piece, so the file is never held whole.
+pub(super) trait Put {
+    fn put(&mut self, s: &str);
+    /// The writer failed or was cancelled: what comes next is dropped, so stop early.
+    fn stopped(&self) -> bool {
+        false
+    }
+}
+
+impl Put for String {
+    fn put(&mut self, s: &str) {
+        self.push_str(s);
+    }
+}
+
 /// The builders write the IFC4X3 shape. The entities of the classes that IFC4X3 gave one more
 /// last attribute (`schema_graph::added_last_attr`) are written again without it. IFC4 has no
 /// VEGETATION geographic element, so a plant is USERDEFINED and names itself `Vegetation`.
-fn ifc4_data(f: &StepFile, data: &str, out: &mut String) {
-    let mut by = f.by_class();
-    let cut: HashSet<u32> = schema_graph::added_last_attr()
-        .iter()
-        .flat_map(|c| by.remove(c).unwrap_or_default())
-        .collect();
-    let veg = |v: Option<&Value>| matches!(v, Some(Value::Enum(e)) if e == "VEGETATION");
-    let named: HashMap<u32, usize> = IFC4X3_ENUM
-        .iter()
-        .filter_map(|&(c, a)| Some((c, schema_graph::attr_index(c, a)?)))
-        .flat_map(|(c, k)| by.remove(c).unwrap_or_default().into_iter().map(move |id| (id, k)))
-        .filter(|(id, _)| veg(f.args(*id).last()))
-        .collect();
-    if cut.is_empty() && named.is_empty() {
-        out.push_str(data);
-        return;
+struct Ifc4Fix {
+    cut: HashSet<u32>,
+    named: HashMap<u32, usize>,
+}
+
+impl Ifc4Fix {
+    fn new(f: &StepFile) -> Self {
+        let mut by = f.by_class();
+        let cut: HashSet<u32> = schema_graph::added_last_attr()
+            .iter()
+            .flat_map(|c| by.remove(c).unwrap_or_default())
+            .collect();
+        let veg = |v: Option<&Value>| matches!(v, Some(Value::Enum(e)) if e == "VEGETATION");
+        let named: HashMap<u32, usize> = IFC4X3_ENUM
+            .iter()
+            .filter_map(|&(c, a)| Some((c, schema_graph::attr_index(c, a)?)))
+            .flat_map(|(c, k)| by.remove(c).unwrap_or_default().into_iter().map(move |id| (id, k)))
+            .filter(|(id, _)| veg(f.args(*id).last()))
+            .collect();
+        Self { cut, named }
     }
-    for l in data.split_inclusive('\n') {
-        let id = l
-            .strip_prefix('#')
-            .and_then(|r| r.split_once('='))
-            .and_then(|(n, _)| n.parse::<u32>().ok())
-            .filter(|id| cut.contains(id) || named.contains_key(id));
-        match id {
-            Some(id) => {
-                let mut a = f.args(id).to_vec();
-                match named.get(&id) {
-                    Some(&k) => {
-                        if let Some(x) = a.get_mut(k) {
-                            *x = Value::Str("Vegetation".into());
-                        }
-                        if let Some(x) = a.last_mut() {
-                            *x = Value::Enum("USERDEFINED".into());
-                        }
-                    }
-                    None => {
-                        a.pop();
-                    }
+
+    fn line(&self, f: &StepFile, l: &str, out: &mut dyn Put) {
+        let id = line_id(l).filter(|id| self.cut.contains(id) || self.named.contains_key(id));
+        let Some(id) = id else {
+            out.put(l);
+            return;
+        };
+        let mut a = f.args(id).to_vec();
+        match self.named.get(&id) {
+            Some(&k) => {
+                if let Some(x) = a.get_mut(k) {
+                    *x = Value::Str("Vegetation".into());
                 }
-                let class = f.type_of(id).unwrap_or_default();
-                out.push_str(&ifc2x3::line(id, class, &a));
-                out.push('\n');
+                if let Some(x) = a.last_mut() {
+                    *x = Value::Enum("USERDEFINED".into());
+                }
             }
-            None => out.push_str(l),
+            None => {
+                a.pop();
+            }
+        }
+        let class = f.type_of(id).unwrap_or_default();
+        out.put(&ifc2x3::line(id, class, &a));
+        out.put("\n");
+    }
+}
+
+/// Calls `each` with every DATA line of an exported file (newline kept); the file must end
+/// with the trailer.
+fn data_lines(src: &mut dyn BufRead, each: &mut dyn FnMut(&str)) -> Result<(), String> {
+    fn next(src: &mut dyn BufRead, l: &mut String) -> Result<usize, String> {
+        l.clear();
+        src.read_line(l).map_err(|e| format!("post-pass: {e}"))
+    }
+    let mut l = String::new();
+    loop {
+        if next(src, &mut l)? == 0 {
+            return Err("post-pass: no DATA section".into());
+        }
+        if l == "DATA;\n" {
+            break;
         }
     }
+    loop {
+        if next(src, &mut l)? == 0 {
+            return Err("post-pass: file has no trailer".into());
+        }
+        if l == "ENDSEC;\n" {
+            break;
+        }
+        each(&l);
+    }
+    let mut tail = l.clone();
+    while tail.len() <= TRAILER.len() && next(src, &mut l)? > 0 {
+        tail.push_str(&l);
+    }
+    if tail != TRAILER {
+        return Err("post-pass: file has no trailer".into());
+    }
+    Ok(())
+}
+
+/// The first half of the post-pass: types and common sets of the exported entities, not
+/// written yet.
+pub(super) struct Enriched {
+    e: Emit,
+    owner: Option<u32>,
+}
+
+pub(super) fn enriched(f: &StepFile, opts: &IfcOptions, salt: &str, kept: &Kept) -> Enriched {
+    let mut e = Emit::new(f.iter().map(|(id, _)| id).max().unwrap_or(0) + 1);
+    let owner = (opts.schema == IfcSchema::Ifc2x3).then(|| ifc2x3::owner_history(&mut e));
+    enrich(f, &mut e, owner, salt, opts.schema, kept);
+    Enriched { e, owner }
+}
+
+/// The second half: the file `f` (read again line by line from `src`) with the header set for
+/// `opts`, what [`enriched`] added and the entities converted for the schema, written to `out`
+/// as it is made. Returns the notes of the conversion.
+pub(super) fn write_into(
+    f: &StepFile,
+    en: Enriched,
+    src: &mut dyn BufRead,
+    opts: &IfcOptions,
+    file_name: &str,
+    file_qto: &HashSet<String>,
+    out: &mut dyn Put,
+) -> Result<Vec<String>, String> {
+    let Enriched { mut e, owner } = en;
+    let stamp = opts.timestamp.clone().unwrap_or_else(now_iso);
+    out.put(&header_by(file_name, opts.schema, &stamp, &opts.author, &opts.organization));
+    let mut notes = vec![];
+    match owner {
+        Some(oh) => ifc2x3::downgrade(f, &mut e, oh, out, &mut notes, file_qto),
+        None => {
+            let fix = (opts.schema == IfcSchema::Ifc4).then(|| Ifc4Fix::new(f));
+            data_lines(src, &mut |l| {
+                if out.stopped() {
+                    return;
+                }
+                let Some(l) = e.patch_line(l) else { return };
+                match &fix {
+                    Some(x) => x.line(f, &l, &mut *out),
+                    None => out.put(&l),
+                }
+            })?;
+        }
+    }
+    for l in &e.lines {
+        if out.stopped() {
+            break;
+        }
+        out.put(l);
+        out.put("\n");
+    }
+    out.put(TRAILER);
+    Ok(notes)
 }
 
 /// The exported `text_in` with types and common sets added, the header set for `opts`, and
@@ -978,30 +1085,9 @@ pub(super) fn apply_kept(
     let merged = super::foreign::apply(text_in, foreign, kept)?;
     let text_in: &str = &merged;
     let f = StepFile::parse(text_in.as_bytes()).map_err(|e| format!("post-pass: {e}"))?;
-    let body = text_in
-        .strip_suffix(TRAILER)
-        .ok_or("post-pass: file has no trailer")?;
-    let (_, data) = body
-        .split_once("DATA;\n")
-        .ok_or("post-pass: no DATA section")?;
-    let mut e = Emit::new(f.iter().map(|(id, _)| id).max().unwrap_or(0) + 1);
-    let owner = (opts.schema == IfcSchema::Ifc2x3).then(|| ifc2x3::owner_history(&mut e));
-    enrich(&f, &mut e, owner, salt, opts.schema, kept);
-    let data = e.patch(data);
-    let stamp = opts.timestamp.clone().unwrap_or_else(now_iso);
-    let mut out = header_by(file_name, opts.schema, &stamp, &opts.author, &opts.organization);
-    out.reserve(text_in.len() + e.lines.len() * 120);
-    let mut notes = vec![];
-    match owner {
-        Some(oh) => ifc2x3::downgrade(&f, &mut e, oh, &mut out, &mut notes, file_qto),
-        None if opts.schema == IfcSchema::Ifc4 => ifc4_data(&f, &data, &mut out),
-        None => out.push_str(&data),
-    }
-    for l in &e.lines {
-        out.push_str(l);
-        out.push('\n');
-    }
-    out.push_str(TRAILER);
+    let en = enriched(&f, opts, salt, kept);
+    let mut out = String::with_capacity(text_in.len() + en.e.lines.len() * 120 + 1024);
+    let mut notes = write_into(&f, en, &mut text_in.as_bytes(), opts, file_name, file_qto, &mut out)?;
     let unit = opts.length_unit.unwrap_or_default();
     if unit != super::units::LengthUnit::Metre {
         match super::units::convert(&out, unit) {
