@@ -106,6 +106,11 @@ impl PureRun {
             .collect()
     }
 
+    /// Everything the calls so far sent to the window, in order.
+    pub fn sent(&self) -> Vec<super::FromWorker> {
+        self._from.try_iter().collect()
+    }
+
     pub fn core_mut(&mut self) -> &mut Core {
         &mut self.core
     }
