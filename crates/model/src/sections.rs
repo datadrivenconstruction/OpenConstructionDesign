@@ -307,6 +307,17 @@ pub fn compass_elevations_around(bb: [f64; 4], margin: f64) -> Vec<SectionSpec> 
         .collect()
 }
 
+/// Everything a section or an elevation looks at, the same for every view of one model state.
+pub(crate) struct Stock {
+    sc: Scene,
+    stairs: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
+    plants: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
+    stored: Vec<(i64, ddc_geom::mesh::Mesh)>,
+    solids: Vec<(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)>,
+    bodies: ViewBodies,
+    site: std::collections::HashSet<(&'static str, i64)>,
+}
+
 /// Bodies drawn from their own geometry in a view: walls and slabs cut by joints (per layer) and
 /// structural members, roofs, forms.
 struct ViewBodies {
@@ -315,6 +326,21 @@ struct ViewBodies {
 }
 
 impl Model {
+    /// The [`Stock`] of the model as it stands, gathered once per model state.
+    fn view_stock(&self) -> Result<std::sync::Arc<Stock>, Error> {
+        self.kept_stock(|| {
+            Ok(Stock {
+                sc: self.scene()?,
+                stairs: self.stair_bodies()?,
+                plants: self.plant_bodies().unwrap_or_default(),
+                stored: crate::mesh_edit::stored_meshes(&self.db)?,
+                solids: crate::solids::view_meshes(&self.db)?,
+                bodies: self.view_bodies()?,
+                site: self.site_elements()?,
+            })
+        })
+    }
+
     fn view_bodies(&self) -> Result<ViewBodies, Error> {
         let mut parts = vec![];
         for (k, id) in self.cut_elements()? {
@@ -417,13 +443,13 @@ impl Model {
         depth: f64,
         is_cut: bool,
         grow: &mut dyn FnMut(V2),
-        pre: ViewBodies,
+        pre: &ViewBodies,
         occ: &ddc_geom::section::Occluders,
     ) -> Result<(), Error> {
         let ViewBodies { parts: cut_parts, structural } = pre;
         let mut bodies: Vec<(&'static str, i64, String, ddc_geom::csg::Body)> = vec![];
         for (table, id, parts) in cut_parts {
-            let id = &id;
+            let table = *table;
             let fallback = prims
                 .iter()
                 .find_map(|p| match p {
@@ -459,18 +485,18 @@ impl Model {
             for (pos, b) in parts {
                 let mat = mats
                     .iter()
-                    .find(|m| m.0 == pos)
+                    .find(|m| m.0 == *pos)
                     .map_or_else(|| fallback.clone(), |m| m.1.clone());
-                bodies.push((table, *id, mat, b));
+                bodies.push((table, *id, mat, b.clone()));
             }
         }
         for (table, id, mesh) in structural {
-            let mat = if table == "mass" { "mass" } else { "concrete" };
+            let mat = if *table == "mass" { "mass" } else { "concrete" };
             bodies.push((
-                table,
-                id,
+                *table,
+                *id,
                 mat.into(),
-                ddc_geom::csg::Body::from_mesh(&mesh, 0),
+                ddc_geom::csg::Body::from_mesh(mesh, 0),
             ));
         }
         let n = v2(-u.y, u.x);
@@ -551,7 +577,14 @@ impl Model {
     /// levels with elevations, axes crossing the view line, the storey-height chain, and room
     /// tags on the section line.
     pub fn section_view(&self, spec: &SectionSpec, grids: &[GridAxis]) -> Result<PlanView, Error> {
-        self.section_view_within(spec, grids, crate::mesh_edit::VIEW_TRIS)
+        check(spec)?;
+        let key = || {
+            let SectionSpec { kind, name: _, a, b, depth, far_clip } = spec;
+            format!("{kind:?} {a:?} {b:?} {depth:?} {far_clip} {grids:?}")
+        };
+        self.kept_view(crate::changes::Drawn::Bodies, key, || {
+            self.section_view_within(spec, grids, crate::mesh_edit::VIEW_TRIS)
+        })
     }
 
     /// Bodies a section or an elevation cannot show in full, because the stored meshes and the
@@ -579,16 +612,11 @@ impl Model {
         } else {
             grids
         };
-        let sc = self.scene()?;
+        let stock = self.view_stock()?;
+        let Stock { sc, stairs, plants, stored, solids, bodies: vb, site } = &*stock;
         let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
         let u = (b - a) * (1.0 / (b - a).len());
         let is_cut = spec.kind == ViewKind::Section;
-        let stairs = self.stair_bodies()?;
-        let plants = self.plant_bodies().unwrap_or_default();
-        let stored = crate::mesh_edit::stored_meshes(&self.db)?;
-        let solids = crate::solids::view_meshes(&self.db)?;
-        let vb = self.view_bodies()?;
-        let site = self.site_elements()?;
         // trees and hedges about a building are drawn as outlines that never cover it; one the
         // section plane cuts is drawn by its body
         let built = !(sc.prisms.is_empty() && stored.is_empty() && vb.structural.is_empty() && vb.parts.is_empty() && solids.iter().all(|s| site.contains(&("solid", s.0))));
@@ -597,16 +625,16 @@ impl Model {
             let (lo, hi) = d.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
             is_cut && lo < 0.0 && hi > 0.0
         };
-        let (garden, plants): (Vec<_>, Vec<_>) = plants.into_iter().partition(|p| built && site.contains(&(p.0, p.1)) && !passed(&p.3));
+        let (garden, plants): (Vec<_>, Vec<_>) = plants.iter().partition(|p| built && site.contains(&(p.0, p.1)) && !passed(&p.3));
         // faces of every body hide the edges of the others (the prisms bring their own)
         let mut tris: Vec<[ddc_geom::V3; 3]> = vec![];
         let mut add = |m: &ddc_geom::mesh::Mesh| {
             tris.extend(m.triangles.iter().map(|t| t.map(|i| m.positions[i as usize])))
         };
         stored.iter().for_each(|(_, m)| add(m));
-        stairs.iter().chain(&plants).for_each(|b| add(&b.3));
+        stairs.iter().chain(plants.iter().copied()).for_each(|b| add(&b.3));
         let used: usize = stored.iter().map(|s| s.1.triangles.len()).sum();
-        let hides = hiding_solids(&solids, cap.saturating_sub(used));
+        let hides = hiding_solids(solids, cap.saturating_sub(used));
         solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
@@ -670,9 +698,9 @@ impl Model {
         cut_el.sort_unstable();
         cut_el.dedup();
         let occ = &out.occ;
-        crate::mesh_edit::section_prims(&stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(&stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(&plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         for (tb, el, _, m) in &garden {
             for (p, q) in plant_outline(m, &fr) {
                 for (a, b) in occ.visible(p, q, 1e6, 1e6) {
@@ -727,7 +755,7 @@ impl Model {
             }
             prims.push(q);
         }
-        let (sp, spts) = crate::solids::section_prims(&solids, occ, a, u, fr.far, is_cut);
+        let (sp, spts) = crate::solids::section_prims(solids, occ, a, u, fr.far, is_cut);
         spts.into_iter().for_each(&mut grow);
         prims.extend(sp);
         let (rp, rpts) = self.rebar_section_prims(a, u, fr.far, is_cut)?;
@@ -760,7 +788,7 @@ impl Model {
         // the level lines and the storey chain span the building, not the site about it
         let bb = match site.is_empty() {
             true => bb,
-            false => building_extent(&prims, &site).unwrap_or(bb),
+            false => building_extent(&prims, site).unwrap_or(bb),
         };
         // Levels: a line across the full view width with a 1 m extension; the storey-height chain on the left.
         let ext = 1.0;
