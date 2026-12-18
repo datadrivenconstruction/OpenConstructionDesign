@@ -248,7 +248,10 @@ pub(super) fn table(m: &Model, key: &str, units: LengthUnits, text: Text) -> Res
     let mut header = vec![text("doctext.col.item"), text("doctext.col.text")];
     if pdf::first_strong_is_rtl(&d.title) {
         header.reverse();
-        rows.iter_mut().for_each(|r| r.reverse());
+        for r in &mut rows {
+            r.reverse();
+            r.iter_mut().for_each(|c| *c = pdf::in_rtl(c).into_owned());
+        }
     }
     Ok(Some(Table { title: d.title, header, rows, swatches: vec![] }))
 }
@@ -286,9 +289,10 @@ impl Pages {
 
     /// One line from the top at `y`, starting `x` from the edge reading starts at.
     fn line(&mut self, s: &str, h: f64, x: f64, rgb: [u8; 3]) {
-        let px = if self.rtl { (PAGE[0] - x - text_w(s, h)).max(2.0) } else { x };
+        let s = if self.rtl { pdf::in_rtl(s) } else { s.into() };
+        let px = if self.rtl { (PAGE[0] - x - text_w(&s, h)).max(2.0) } else { x };
         let pos = [px, self.y - h];
-        self.push(Item::Text { pos, height_mm: h, rotation: 0.0, string: s.to_string(), rgb, layer: 0 });
+        self.push(Item::Text { pos, height_mm: h, rotation: 0.0, string: s.into_owned(), rgb, layer: 0 });
     }
 
     fn block(&mut self, s: &str, h: f64, rgb: [u8; 3]) {

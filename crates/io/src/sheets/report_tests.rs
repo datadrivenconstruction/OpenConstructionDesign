@@ -178,6 +178,10 @@ fn the_pages_stay_inside_the_paper_and_read_from_the_right_in_arabic() {
     let ar = lines(&document(&m, DESCRIPTION, Metric, &arabic).unwrap());
     let title = &ar[0][0];
     assert!((title.1 - 190.0).abs() < 0.1, "the title ends at the right margin: {title:?}");
+    for (_, b, s) in ar.iter().flatten().filter(|l| l.2.contains('م')) {
+        assert!(crate::pdf::first_strong_is_rtl(s), "{s} reads from the left");
+        assert!([190.0, 132.0].iter().any(|e| (b - e).abs() < 0.1), "{s} ends at {b}, off its column");
+    }
     for t in [&text as &dyn Fn(&str) -> String, &arabic] {
         let pdf = documents_pdf(&m, &DOCUMENTS, Metric, t).unwrap();
         assert!(pdf.starts_with(b"%PDF-") && pdf.len() > 2000);

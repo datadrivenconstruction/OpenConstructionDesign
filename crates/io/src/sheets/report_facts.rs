@@ -317,6 +317,15 @@ fn building(f: &Facts) -> Result<Vec<Row>, SheetError> {
     ])
 }
 
+/// The name of a rule, lower case inside a sentence, as a label beside the other labels.
+fn capital(s: &str) -> String {
+    let mut cs = s.chars();
+    match cs.next() {
+        Some(c) if !('\u{10D0}'..='\u{10FF}').contains(&c) => c.to_uppercase().chain(cs).collect(),
+        _ => s.to_string(),
+    }
+}
+
 /// The areas by the project's measurement rule, and the words naming that rule.
 fn areas(f: &Facts) -> Result<(Vec<Row>, String), SheetError> {
     let pack = super::dset_area::project_pack(f.m, f.text)?;
@@ -330,7 +339,7 @@ fn areas(f: &Facts) -> Result<(Vec<Row>, String), SheetError> {
         f.known("areas.gross", f.t("dset.area.gross"), opt(rep.gross)),
         f.known("areas.gross_internal", f.t("dset.area.gia"), opt(rep.gross_internal)),
         f.known("areas.net", f.t("dset.area.col.net"), some(f.area(rep.net))),
-        f.known("areas.usable", f.t("dset.area.std.usable"), some(f.area(rep.usable))),
+        f.known("areas.usable", capital(&f.t("dset.area.std.usable")), some(f.area(rep.usable))),
         f.known("areas.rooms", f.t("dset.area.col.rooms"), some(rooms.to_string())),
         f.known("areas.volume", f.t("doctext.volume"), volume),
     ];

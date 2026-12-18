@@ -12,7 +12,8 @@ mod rtl_table;
 mod writer;
 
 pub use book::{PdfBook, PRODUCER};
-pub(crate) use rtl::first_strong_is_rtl;
+pub(crate) use embedded::SCRIPTS;
+pub(crate) use rtl::{first_strong_is_rtl, in_rtl, visual};
 pub(crate) use font::glyph_or_alike;
 pub use writer::{
     cjk_fallback_fonts, export_pdf, export_pdf_with_font, export_pdf_with_fonts, EMBEDDED_FONT,
