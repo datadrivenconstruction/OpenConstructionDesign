@@ -15,6 +15,7 @@
  "railing.host_floor": "A(z) #{id} födémen",
  "railing.follows_host": "Követi a hordozó elemet: a vonal módosításához azt szerkessze",
  "railing.select_host": "Hordozó elem kijelölése",
+ "railing.edge_gone": "Helyben maradt korlátok, mert az élük megszűnt: {n}",
  "railing.length": "Hossz",
  "stair.deleted_with": "{n} hozzá tartozó korláttal"
 }

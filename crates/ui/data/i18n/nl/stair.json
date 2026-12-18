@@ -15,6 +15,7 @@
  "railing.host_floor": "Gehost op vloer #{id}",
  "railing.follows_host": "Volgt de drager: bewerk de drager om het verloop te wijzigen",
  "railing.select_host": "Drager kiezen",
+ "railing.edge_gone": "Leuningen die blijven staan omdat hun rand er niet meer is: {n}",
  "railing.length": "Lengte",
  "stair.deleted_with": "met {n} gehoste leuningen"
 }

@@ -177,4 +177,18 @@ fn railings_made_by_the_assistant_follow_later_edits_of_their_hosts() {
     ed.model.set_slab_boundary(slab, &[(20.0, -1.0), (26.0, -1.0), (26.0, 4.0), (20.0, 4.0)], &[]).unwrap();
     let now = on(&ed, "slab", slab);
     assert!(now.len() == 2 && now.iter().all(|q| (q.y + 0.95).abs() < 1e-9), "{now:?}");
+
+    // an outline without that edge: the answer and the status line say the railing stands alone now
+    ed.reload().unwrap();
+    let call = json!({"title": "Outline", "ref": format!("floor:{slab}"), "name": "outer", "value": "[[28,-1],[32,-5],[32,3]]"});
+    let (mut s, provider) = run(&mut ed, vec![tool("elem_set", call)]);
+    let (text, failed) = tool_results(&provider)[0].clone();
+    let want = ddc_app::status::loose_text(1).unwrap();
+    assert!(!failed && text.contains(&want), "{text}");
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    // the window settles the line every frame
+    ed.settle_status();
+    assert!(ed.status.as_deref().is_some_and(|s| s.contains(&want)), "{:?}", ed.status);
+    assert!(ed.model.railings_on("slab", slab).unwrap().is_empty());
 }

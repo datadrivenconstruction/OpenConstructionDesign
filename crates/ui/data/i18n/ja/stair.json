@@ -15,6 +15,7 @@
  "railing.host_floor": "床 #{id} にホスト",
  "railing.follows_host": "ホストに追従します。経路を変えるにはホストを編集してください",
  "railing.select_host": "ホストを選択",
+ "railing.edge_gone": "縁がなくなったため、その場に残した手すり: {n}",
  "railing.length": "長さ",
  "stair.deleted_with": "ホストされている手すり {n} 件とともに"
 }

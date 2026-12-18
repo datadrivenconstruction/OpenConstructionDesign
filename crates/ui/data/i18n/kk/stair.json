@@ -15,6 +15,7 @@
  "railing.host_floor": "#{id} еденіне орналасқан",
  "railing.follows_host": "Негізіне ереді: жолын өзгерту үшін негізін өңдеңіз",
  "railing.select_host": "Негізін таңдау",
+ "railing.edge_gone": "Жиегі жойылғандықтан орнында қалған қоршаулар: {n}",
  "railing.length": "Ұзындығы",
  "stair.deleted_with": "{n} орналасқан қоршаумен бірге"
 }
