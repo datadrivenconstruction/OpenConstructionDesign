@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "প্রেসার ভেসেল",
  "fam.name.heat_exchanger": "হিট এক্সচেঞ্জার",
  "fam.name.centrifugal_pump": "সেন্ট্রিফিউগাল পাম্প",
+ "fam.name.linear_valve": "লিনিয়ার ভালভ",
  "fam.name.power_distribution_unit": "পাওয়ার ডিস্ট্রিবিউশন ইউনিট",
  "fam.name.aisle_containment_door": "আইল কনটেইনমেন্ট দরজা",
  "fam.name.antenna_mount": "অ্যান্টেনা মাউন্ট",

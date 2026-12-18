@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "Tlačna posuda",
  "fam.name.heat_exchanger": "Izmjenjivač topline",
  "fam.name.centrifugal_pump": "Centrifugalna pumpa",
+ "fam.name.linear_valve": "Linearni ventil",
  "fam.name.power_distribution_unit": "Jedinica za razvod napajanja",
  "fam.name.aisle_containment_door": "Vrata zatvorenog hodnika",
  "fam.name.antenna_mount": "Nosač antene",

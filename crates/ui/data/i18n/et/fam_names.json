@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "Survepaak",
  "fam.name.heat_exchanger": "Soojusvaheti",
  "fam.name.centrifugal_pump": "Tsentrifugaalpump",
+ "fam.name.linear_valve": "Sirgventiil",
  "fam.name.power_distribution_unit": "Toitejaotusüksus",
  "fam.name.aisle_containment_door": "Vahekäigu isolatsiooniuks",
  "fam.name.antenna_mount": "Antennikinnitus",

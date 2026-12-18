@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "ถังแรงดัน",
  "fam.name.heat_exchanger": "เครื่องแลกเปลี่ยนความร้อน",
  "fam.name.centrifugal_pump": "ปั๊มหอยโข่ง",
+ "fam.name.linear_valve": "วาล์วเชิงเส้น",
  "fam.name.power_distribution_unit": "หน่วยจ่ายไฟ",
  "fam.name.aisle_containment_door": "ประตูกั้นทางเดิน",
  "fam.name.antenna_mount": "ขายึดเสาอากาศ",

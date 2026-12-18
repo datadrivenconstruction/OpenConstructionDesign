@@ -76,6 +76,7 @@
  "fam.name.pressure_vessel": "Съд под налягане",
  "fam.name.heat_exchanger": "Топлообменник",
  "fam.name.centrifugal_pump": "Центробежна помпа",
+ "fam.name.linear_valve": "Линеен вентил",
  "fam.name.power_distribution_unit": "Разпределителен блок за захранване",
  "fam.name.aisle_containment_door": "Врата за изолиране на коридор",
  "fam.name.antenna_mount": "Стойка за антена",
