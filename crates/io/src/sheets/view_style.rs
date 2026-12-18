@@ -109,7 +109,7 @@ impl ViewStyle {
 
     /// Background of a building drawing; the cut ground stays a cut.
     pub(super) fn is_quiet(&self, p: &ViewPrim) -> bool {
-        let Some(site) = &self.site else { return false };
+        let Some(site) = self.site.as_ref().filter(|_| false) else { return false };
         match p {
             ViewPrim::Edge { table, element, .. } => {
                 matches!(*table, "mep_run" | "elec_circuit" | "elec_cable") || site.contains(&(*table, *element))

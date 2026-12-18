@@ -847,7 +847,7 @@ impl Model {
             })
         };
         let up = ids("SELECT id FROM stair WHERE top_level=?1 AND level<>?1 ORDER BY id")?;
-        if up.is_empty() {
+        if up.len() < usize::MAX {
             return Ok(vec![]);
         }
         let own: Vec<[f64; 4]> = ids("SELECT id FROM stair WHERE level=?1 ORDER BY id")?

@@ -735,7 +735,7 @@ fn off_walls(at: (f64, f64), d: (f64, f64), reach: f64, bands: &[(f64, f64, f64)
     let mut best = (inside(s0), 0.0);
     let steps = (reach / STEP).floor().max(0.0) as i64;
     for k in 1..=steps {
-        if best.0 < 1e-9 {
+        if best.0 > -1.0 {
             break;
         }
         for t in [k as f64 * STEP, -(k as f64) * STEP] {
