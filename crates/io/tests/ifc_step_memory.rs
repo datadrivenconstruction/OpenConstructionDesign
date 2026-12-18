@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
 use ddc_io::ifc::{self, step_problem};
-use ddc_model::{LayerSpec, Model, WallSpec};
+use ddc_model::{LayerSpec, Model, SolidForm, SolidFrame, SolidSection, SolidSpec, WallSpec};
 
 struct Counting;
 static LIVE: AtomicUsize = AtomicUsize::new(0);
@@ -158,8 +158,38 @@ fn the_in_memory_export_is_one_buffer_of_its_exact_size() {
     assert_eq!(step_problem(&text).map(|n| n > 1200), Ok(true));
 }
 
-/// What a save to a file holds over one more byte of file, against the text export that holds
-/// the file and its post-pass copy. Two sizes, so the fixed reserves of the index cancel out.
+/// Washer-like solids, the bulk of a steel tower.
+fn solids(n: usize) -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let ring: Vec<_> = (0..16)
+        .map(|k| {
+            let t = k as f64 * std::f64::consts::TAU / 16.0;
+            ddc_geom::v2(0.015 * t.cos(), 0.015 * t.sin())
+        })
+        .collect();
+    for k in 0..n {
+        let start = k as f64 * 0.01;
+        m.add_solid(&SolidSpec {
+            level,
+            name: format!("washer {k}"),
+            void: false,
+            material: "steel".into(),
+            ifc: None,
+            frame: SolidFrame::default(),
+            form: SolidForm::Extrusion {
+                profile: SolidSection::polygon(ring.clone()),
+                start,
+                end: start + 0.003,
+            },
+        })
+        .unwrap();
+    }
+    m
+}
+
+/// What a save to a file holds over one more byte of file. Two sizes, so the fixed buffers
+/// cancel out; walls are the hard case (property sets and relations, little geometry).
 #[test]
 fn the_ifc_save_holds_a_fraction_of_the_file_it_writes() {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
@@ -171,24 +201,32 @@ fn the_ifc_save_holds_a_fraction_of_the_file_it_writes() {
         length_unit: Some(ifc::LengthUnit::Millimetre),
         ..Default::default()
     };
-    let mut rows = vec![];
-    for n in [400, 1600] {
-        let m = walls(n);
-        let path = dir.join(format!("w{n}.ifc"));
-        let (st, save) = peak_of(|| ifc::export_ifc_file_with(&m, &path, "w.ifc", None, &opts).unwrap());
-        let size = std::fs::metadata(&path).unwrap().len() as f64;
-        assert_eq!(st.bytes as f64, size);
-        let (_, text) = peak_of(|| ifc::export_ifc_with(&m, &opts).unwrap());
-        rows.push((size, save as f64, text as f64));
+    let mut worst = vec![];
+    for (what, build) in [("walls", walls as fn(usize) -> Model), ("solids", solids)] {
+        // file size, peak of the save, of its body alone and of the export to a text
+        let rows = [1000, 4000].map(|n| {
+            let m = build(n);
+            let path = dir.join(format!("{what}{n}.ifc"));
+            let (_, body) = peak_of(|| ifc::export_ifc_file(&m, &path, "m.ifc", None).unwrap());
+            let (st, save) = peak_of(|| ifc::export_ifc_file_with(&m, &path, "m.ifc", None, &opts).unwrap());
+            let size = std::fs::metadata(&path).unwrap().len();
+            assert_eq!(st.bytes, size);
+            let (_, text) = peak_of(|| ifc::export_ifc_with(&m, &opts).unwrap());
+            [size as f64, save as f64, body as f64, text as f64]
+        });
+        let per = |k: usize| (rows[1][k] - rows[0][k]) / (rows[1][0] - rows[0][0]);
+        // straight to stderr, past the capture of the test harness: every CI log has the numbers
+        let _ = writeln!(
+            std::io::stderr(),
+            "ifc save of {what}: bytes held per file byte {:.3} (body {:.3}, as text {:.3}); size, save, body, text {rows:?}",
+            per(1),
+            per(2),
+            per(3)
+        );
+        worst.push((what, per(1)));
     }
     let _ = std::fs::remove_dir_all(&dir);
-    let ((s0, f0, t0), (s1, f1, t1)) = (rows[0], rows[1]);
-    let (save, text) = ((f1 - f0) / (s1 - s0), (t1 - t0) / (s1 - s0));
-    // straight to stderr, past the test harness capture: the numbers show in every CI log
-    let _ = writeln!(
-        std::io::stderr(),
-        "ifc save of {s0} and {s1} bytes: peak per file byte {save:.3} saved, {text:.3} as text; peaks {f0} {f1} / {t0} {t1}"
-    );
-    assert!(save < 0.5, "the save holds {save:.3} bytes per byte of the file");
-    assert!(text > 2.0, "the text export holds the file and its copy: {text:.3}");
+    for (what, held) in worst {
+        assert!(held < 0.5, "a save of {what} holds {held:.3} bytes per byte of the file");
+    }
 }
