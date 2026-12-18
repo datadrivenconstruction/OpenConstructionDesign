@@ -11,6 +11,10 @@
  "stair.broken": "Αυτή η σκάλα δεν ταιριάζει στα επίπεδά της",
  "railing.host_stair": "Φιλοξενείται στη σκάλα #{id}",
  "railing.host_path": "Κιγκλίδωμα με σκαρίφημα",
+ "railing.host_ramp": "Φιλοξενείται στη ράμπα #{id}",
+ "railing.host_floor": "Φιλοξενείται στην πλάκα #{id}",
+ "railing.follows_host": "Ακολουθεί το στοιχείο του: επεξεργαστείτε το για να αλλάξει η διαδρομή",
+ "railing.select_host": "Επιλογή στοιχείου",
  "railing.length": "Μήκος",
  "stair.deleted_with": "με {n} φιλοξενούμενα κιγκλιδώματα"
 }

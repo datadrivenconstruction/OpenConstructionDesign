@@ -60,6 +60,7 @@
  "geom.words": "taas,lapad,haba,lalim,kapal,offset,elevasyon,radyus,diyametro,perimeter,lugar,volume,slope,anggulo,sill,overhang",
  "geom.stair_shape": "Hugis",
  "geom.stair_turn": "Liko",
+ "geom.spiral_post": "Gitnang poste",
  "geom.shape.straight": "Tuwid",
  "geom.shape.l": "Hugis-L",
  "geom.shape.u": "Hugis-U",

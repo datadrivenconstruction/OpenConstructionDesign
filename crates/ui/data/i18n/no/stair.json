@@ -11,6 +11,10 @@
  "stair.broken": "Denne trappen passer ikke med etasjene sine",
  "railing.host_stair": "Vert: trapp #{id}",
  "railing.host_path": "Skisser rekkverk",
+ "railing.host_ramp": "Vert: rampe #{id}",
+ "railing.host_floor": "Vert: dekke #{id}",
+ "railing.follows_host": "Følger verten: rediger verten for å endre forløpet",
+ "railing.select_host": "Velg vert",
  "railing.length": "Lengde",
  "stair.deleted_with": "med {n} vertsrekkverk"
 }

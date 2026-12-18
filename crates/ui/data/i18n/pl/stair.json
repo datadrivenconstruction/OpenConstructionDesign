@@ -11,6 +11,10 @@
  "stair.broken": "Te schody nie pasują do swoich poziomów",
  "railing.host_stair": "Osadzona na schodach #{id}",
  "railing.host_path": "Balustrada szkicowa",
+ "railing.host_ramp": "Osadzona na pochylni #{id}",
+ "railing.host_floor": "Osadzona na stropie #{id}",
+ "railing.follows_host": "Podąża za elementem nośnym: zmień go, aby zmienić przebieg",
+ "railing.select_host": "Wybierz element nośny",
  "railing.length": "Długość",
  "stair.deleted_with": "wraz z {n} osadzonymi balustradami"
 }

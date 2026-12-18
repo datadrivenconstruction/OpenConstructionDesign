@@ -11,6 +11,10 @@
  "stair.broken": "Esta escalera no encaja con sus niveles",
  "railing.host_stair": "Alojada en la escalera #{id}",
  "railing.host_path": "Barandilla por boceto",
+ "railing.host_ramp": "Alojada en la rampa #{id}",
+ "railing.host_floor": "Alojada en el forjado #{id}",
+ "railing.follows_host": "Sigue a su anfitrión: edite el anfitrión para cambiar el recorrido",
+ "railing.select_host": "Elegir anfitrión",
  "railing.length": "Longitud",
  "stair.deleted_with": "con {n} barandillas alojadas"
 }

@@ -11,6 +11,10 @@
  "stair.broken": "이 계단은 레벨에 맞지 않습니다",
  "railing.host_stair": "계단 #{id}에 호스트됨",
  "railing.host_path": "스케치 난간",
+ "railing.host_ramp": "경사로 #{id}에 호스트됨",
+ "railing.host_floor": "바닥 #{id}에 호스트됨",
+ "railing.follows_host": "호스트를 따릅니다. 경로를 바꾸려면 호스트를 편집하세요",
+ "railing.select_host": "호스트 선택",
  "railing.length": "길이",
  "stair.deleted_with": "호스트된 난간 {n}개와 함께"
 }

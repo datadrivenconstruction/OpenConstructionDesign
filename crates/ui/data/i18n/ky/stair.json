@@ -11,6 +11,10 @@
  "stair.broken": "Бул тепкич деңгээлдерге туура келбейт",
  "railing.host_stair": "#{id} тепкичине бекитилген",
  "railing.host_path": "Эскиз перила",
+ "railing.host_ramp": "#{id} пандусуна бекитилген",
+ "railing.host_floor": "#{id} полуна бекитилген",
+ "railing.follows_host": "Негизин ээрчийт: жолун өзгөртүү үчүн негизин оңдоңуз",
+ "railing.select_host": "Негизин тандоо",
  "railing.length": "Узундугу",
  "stair.deleted_with": "{n} бекитилген перила менен"
 }

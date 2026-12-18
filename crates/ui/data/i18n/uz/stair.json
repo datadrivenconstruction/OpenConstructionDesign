@@ -11,6 +11,10 @@
  "stair.broken": "Bu zina o'z qavatlariga mos kelmaydi",
  "railing.host_stair": "{id} raqamli zinada",
  "railing.host_path": "Eskiz bo'yicha panjara",
+ "railing.host_ramp": "{id} raqamli pandusda",
+ "railing.host_floor": "{id} raqamli polda",
+ "railing.follows_host": "Asosiga ergashadi: yo'lni o'zgartirish uchun asosini tahrirlang",
+ "railing.select_host": "Asosini tanlash",
  "railing.length": "Uzunlik",
  "stair.deleted_with": "{n} ta tayanchli panjara bilan"
 }
