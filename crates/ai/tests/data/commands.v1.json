@@ -18130,8 +18130,12 @@
                   "maxLength": 80,
                   "type": "string"
                 },
+                "repeat": {
+                  "description": "storeys alike",
+                  "type": "integer"
+                },
                 "stair": {
-                  "description": "[x0,y0,x1,y1]: stair foot to top",
+                  "description": "[x0,y0,x1,y1]: foot to top",
                   "items": {
                     "type": "number"
                   },
@@ -18182,7 +18186,7 @@
                   "type": "array"
                 },
                 "slope": {
-                  "description": "deg, default 30",
+                  "description": "deg",
                   "type": "number"
                 }
               },
@@ -18542,10 +18546,10 @@
           }
         ]
       },
-      "summary": "Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.",
+      "summary": "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.",
       "surface": "all",
       "text": "api.cmd.author_scene",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -27443,7 +27447,7 @@
             "type": "object"
           },
           "furnish": {
-            "description": "Instead of items, furniture by room use: {rooms?, set? office|meeting|kitchen|bedroom|living, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+            "description": "Instead of items, furniture and sanitary ware by room use, {} for all: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? in a row}",
             "type": "object"
           },
           "items": {
@@ -27455,7 +27459,7 @@
             "type": "array"
           },
           "level": {
-            "description": "Level id, level:ID or full name; default the current level",
+            "description": "Level id, level:ID, name, or all for every storey with rooms; default the current",
             "oneOf": [
               {
                 "type": "integer"

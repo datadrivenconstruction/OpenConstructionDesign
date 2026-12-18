@@ -31,8 +31,10 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("layout_services", super::services::layout_services),
 ];
 
-/// Fixtures placed per item at most.
+/// Fixtures given by points per item at most.
 const MAX_FIXTURES: usize = ddc_ai::limits::FIXTURES.us();
+/// Fixtures the rules lay out (fill, furnish) per item at most.
+const MAX_LAID_OUT: usize = ddc_ai::limits::FURNISH_FILL.us();
 /// Riser offsets of the water and drain networks from the given point, m.
 const RISER_STEP: [(SystemKind, f64); 3] = [
     (SystemKind::ColdWater, 0.0),
@@ -239,14 +241,29 @@ fn metrics_json(p: &MepPlanned) -> J {
     })
 }
 
+/// Connectors left unconnected that get an entry of their own in a reply.
+const MISSED_APART: usize = 8;
+/// Connectors named in the one entry of more.
+const MISSED_NAMED: usize = 24;
+
 /// What the chosen variant connects: "n of m connectors", and each one it does not, with why.
 fn receipt_json(to: &[(i64, String)], failed: &[(i64, String)], fixed: bool) -> (J, Vec<J>) {
     let n = to.iter().filter(|t| !failed.contains(t)).count();
-    let missed = failed
-        .iter()
-        .map(|f| {
+    // many missed ones share one entry: a line for each would push the reply over its size
+    let names: Vec<String> = failed.iter().map(|f| format!("comp:{}/{}", f.0, f.1)).collect();
+    let names = match names.len() > MISSED_APART {
+        true => vec![format!(
+            "{}{}",
+            names[..names.len().min(MISSED_NAMED)].join(", "),
+            if names.len() > MISSED_NAMED { format!(", {} more", names.len() - MISSED_NAMED) } else { String::new() }
+        )],
+        false => names,
+    };
+    let missed = names
+        .into_iter()
+        .map(|to| {
             json!({
-                "to": format!("comp:{}/{}", f.0, f.1),
+                "to": to,
                 "why": "no way to it clear of columns, beams, doors, windows, equipment and other runs was found; it stays unconnected. Route it alone, try another variant, or move it",
             })
         })
@@ -283,7 +300,64 @@ fn added(c: &mut Core, a: &J, title: String, op: MepOp, cx: &CallCx<'_>) -> Resu
 
 const PLACE_FORM: &str = "give one of items (points), fill (an even grid in rooms: sprinklers, lights, diffusers) or furnish (furniture by room use)";
 
+/// `level: "all"`: the tool runs on every storey with rooms, one plan item each, and the reply
+/// has a line per storey: the named keys of its reply, or why nothing was drawn there. Refused
+/// only when no storey took anything.
+fn each_level(c: &mut Core, a: &J, cx: &CallCx<'_>, title: &str, keep: &[&str], one: Handler) -> Result<Done, String> {
+    if !a["level"].as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case("all")) {
+        return one(c, a, cx);
+    }
+    let q = "SELECT l.id, l.name FROM level l WHERE EXISTS(SELECT 1 FROM room r WHERE r.level=l.id) ORDER BY l.elevation, l.id";
+    let levels: Vec<(i64, String)> = {
+        let mut st = c.ed.model.sql().prepare(q).map_err(|e| e.to_string())?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?;
+        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    if levels.is_empty() {
+        return Err(CmdError::wire(ErrorCode::NotFound, "level all: no level has rooms; make them (author_scene, place_rooms) or name a level"));
+    }
+    let (mut list, mut first, mut done) = (vec![], None, 0);
+    for (id, name) in levels {
+        let mut b = a.clone();
+        b["level"] = json!(id);
+        b["title"] = json!(format!("{}, {name}", title_of(a, title)));
+        match one(c, &b, cx) {
+            Ok(d) => {
+                done += 1;
+                let r: J = serde_json::from_str(&d.reply.text).unwrap_or_default();
+                let mut o = json!({"level": name});
+                for k in keep {
+                    match &r[*k] {
+                        J::Null => {}
+                        J::Array(v) if v.is_empty() => {}
+                        v => o[*k] = v.clone(),
+                    }
+                }
+                list.push(o);
+            }
+            Err(e) => {
+                list.push(json!({"level": name, "refused": fmt::clip(&CmdError::from_text(&e).message, LEVEL_WHY)}));
+                first.get_or_insert(e);
+            }
+        }
+    }
+    if let (0, Some(e)) = (done, first) {
+        return Err(e);
+    }
+    let mut out = Out::new(c.max_chars);
+    out.put("levels_done", &json!(done));
+    out.list("levels", &list);
+    Ok(out.finish().into())
+}
+
+/// Characters of a storey's refusal in the reply for all storeys.
+const LEVEL_WHY: usize = 240;
+
 fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    each_level(c, a, cx, "Place fixtures", &["item", "placed", "rooms_done", "rooms", "warnings"], place_on_level)
+}
+
+fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let dl = level_of(c, a)?;
     let known = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
     let given = ["items", "fill", "furnish"].into_iter().filter(|k| !a[*k].is_null()).collect::<Vec<_>>();
@@ -307,19 +381,37 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         Some(v) => v,
         None => a["items"].as_array().ok_or("items must be a list")?,
     };
-    if items.is_empty() || items.len() > MAX_FIXTURES {
-        let more = if generated.is_some() { "; name fewer rooms per call" } else { "" };
-        return Err(format!("items: 1 to {MAX_FIXTURES}, here {}{more}", items.len()));
+    let (most, more) = if generated.is_some() { (MAX_LAID_OUT, "; name fewer rooms per call") } else { (MAX_FIXTURES, "") };
+    if items.is_empty() || items.len() > most {
+        return Err(format!("items: 1 to {most}, here {}{more}", items.len()));
     }
+    let levels = c.ed.model.level_list().map_err(|e| e.to_string())?;
+    let mut hosts = Hosts::default();
+    let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
     let mut specs = vec![];
     let mut unhosted: Vec<String> = vec![];
     for o in items {
-        let (family, ty) = fixture_type(&known, o)?;
+        let (family, ty) = match fixture_type(&known, o) {
+            Ok((f, t, note)) => {
+                if let Some(n) = note.filter(|n| !unhosted.contains(n)) {
+                    unhosted.push(n);
+                }
+                (f, t)
+            }
+            // a piece the rules know and this library lacks leaves the rest standing
+            Err(e) if generated.is_some() => {
+                if !unhosted.contains(&e) {
+                    unhosted.push(e);
+                }
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
+        *counts.entry(family.clone()).or_default() += 1;
         let at = o["at"].as_array().ok_or("at must be [x, y] or [x, y, z]")?;
         let n = |i: usize| at.get(i).and_then(J::as_f64).filter(|v| v.is_finite());
         let (x, y) = (n(0).ok_or("at: x")?, n(1).ok_or("at: y")?);
         let level = o["level"].as_i64().unwrap_or(dl);
-        let levels = c.ed.model.level_list().map_err(|e| e.to_string())?;
         if !levels.iter().any(|l| l.0 == level) {
             return Err(format!("no level {level}"));
         }
@@ -333,28 +425,36 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             .find(|k| k.fam.name == family)
             .is_some_and(|k| matches!(k.fam.hosting, ddc_geom::component::Hosting::Wall));
         if on_wall {
-            on_nearest_wall(&c.ed.model, &family, &mut place)?;
+            let facing = o["facing"].as_array().and_then(|f| Some((f.first()?.as_f64()?, f.get(1)?.as_f64()?)));
+            if facing.is_some() {
+                // the wall and its side turn the piece
+                place.rotation = 0.0;
+            }
+            on_nearest_wall(&c.ed.model, &family, &mut place, facing)?;
         }
         // a floor or ceiling family sits on the slab or ceiling under its point, as the tool places it
         let hosting = known.iter().find(|k| k.fam.name == family).map(|k| k.fam.hosting);
         match hosting {
             Some(ddc_geom::component::Hosting::Floor) => {
-                match host_under(&c.ed.model, "slab", level, (x, y)) {
+                match hosts.under(&c.ed.model, "slab", level, (x, y)) {
                     Some(id) => place.host = ddc_model::CompHost::Floor(id),
-                    None if level_has(&c.ed.model, "slab", level) => unhosted.push(no_host(&family, "slab", level, (x, y))),
+                    None if hosts.any(&c.ed.model, "slab", level) => unhosted.push(no_host(&family, "slab", level, (x, y))),
                     None => {}
                 }
             }
             Some(ddc_geom::component::Hosting::Ceiling) => {
-                match host_under(&c.ed.model, "ceiling", level, (x, y)) {
+                match hosts.under(&c.ed.model, "ceiling", level, (x, y)) {
                     Some(id) => place.host = ddc_model::CompHost::Ceiling(id),
                     None => {
-                        if level_has(&c.ed.model, "ceiling", level) {
+                        if hosts.any(&c.ed.model, "ceiling", level) {
                             unhosted.push(no_host(&family, "ceiling", level, (x, y)));
                         }
                         // a ceiling family with no ceiling and no z hangs at the room's ceiling height, not on the floor
+                        if let Some(d) = o["drop"].as_f64() {
+                            place.values.push(("Drop".into(), ddc_geom::component::Value::Num(d)));
+                        }
                         if ceiling_free && n(2).is_none() {
-                            place.at.2 = super::furnish_tool::ceiling_z(&c.ed.model, level, (x, y));
+                            place.at.2 = o["free_z"].as_f64().unwrap_or_else(|| super::furnish_tool::ceiling_z(&c.ed.model, level, (x, y)));
                         }
                     }
                 }
@@ -376,6 +476,9 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             flow: o["flow"].as_f64(),
         });
     }
+    if specs.is_empty() {
+        return Err(format!("nothing to place: {}", unhosted.join("; ")));
+    }
     let before: i64 = max_comp(&c.ed.model)?;
     let mut o = added(c, a, title_of(a, "Place fixtures"), MepOp::Place(specs), cx)?;
     let after: i64 = max_comp(&c.ed.model)?;
@@ -387,8 +490,14 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     for (k, v) in o.as_object().into_iter().flatten() {
         out.put(k, v);
     }
-    if !rooms_json.is_empty() {
-        out.list("rooms", &rooms_json);
+    if generated.is_some() {
+        out.put("placed", &json!(counts));
+        let whole = rooms.iter().filter(|r| r.note.is_none()).count();
+        out.put("rooms_done", &json!(format!("{whole} of {}", rooms.len())));
+        // a storey of many rooms: the rooms with something left out are the ones to read
+        let many = rooms.len() > ROOMS_LISTED;
+        let list: Vec<J> = rooms.iter().zip(&rooms_json).filter(|(r, _)| !many || r.note.is_some()).map(|(_, j)| j.clone()).collect();
+        out.list("rooms", &list);
     }
     Ok(super::tools_write::with_warnings(out.finish().into(), &warn))
 }
@@ -400,32 +509,48 @@ fn no_host(family: &str, table: &str, level: i64, at: (f64, f64)) -> String {
     )
 }
 
-/// A level with no slab (or ceiling) at all has nothing to host on: the fixture is placed free, unremarked.
-fn level_has(m: &Model, table: &str, level: i64) -> bool {
-    let q = format!("SELECT 1 FROM {table} WHERE level=?1 LIMIT 1");
-    m.sql().query_row(&q, [level], |_| Ok(())).is_ok()
+/// Rooms listed one by one in a reply; with more, only those with a note.
+const ROOMS_LISTED: usize = 12;
+
+type Outlines = Vec<(i64, Vec<Vec<ddc_geom::V2>>)>;
+
+/// The slabs and ceilings fixtures stand on or hang from, each level read once per call.
+#[derive(Default)]
+pub(super) struct Hosts(std::collections::HashMap<(&'static str, i64), Outlines>);
+
+impl Hosts {
+    fn of(&mut self, m: &Model, table: &'static str, level: i64) -> &Outlines {
+        self.0.entry((table, level)).or_insert_with(|| outlines(m, table, level))
+    }
+
+    /// A level with no slab (or ceiling) at all has nothing to host on: the fixture is placed free, unremarked.
+    fn any(&mut self, m: &Model, table: &'static str, level: i64) -> bool {
+        !self.of(m, table, level).is_empty()
+    }
+
+    /// The first slab or ceiling of the level whose outline holds the point.
+    pub(super) fn under(&mut self, m: &Model, table: &'static str, level: i64, at: (f64, f64)) -> Option<i64> {
+        let p = ddc_geom::v2(at.0, at.1);
+        self.of(m, table, level).iter().find(|(_, rs)| crate::mass_tools::inside_rings(rs, p)).map(|x| x.0)
+    }
 }
 
-/// The first slab or ceiling of the level whose outline holds the point.
-pub(super) fn host_under(m: &Model, table: &str, level: i64, at: (f64, f64)) -> Option<i64> {
-    let p = ddc_geom::v2(at.0, at.1);
+fn outlines(m: &Model, table: &str, level: i64) -> Outlines {
     let ids: Vec<i64> = {
-        let mut st = m.sql().prepare(&format!("SELECT id FROM {table} WHERE level=?1 ORDER BY id")).ok()?;
-        let rows = st.query_map([level], |r| r.get(0)).ok()?;
+        let Ok(mut st) = m.sql().prepare(&format!("SELECT id FROM {table} WHERE level=?1 ORDER BY id")) else { return vec![] };
+        let Ok(rows) = st.query_map([level], |r| r.get(0)) else { return vec![] };
         rows.filter_map(Result::ok).collect()
     };
-    ids.into_iter().find(|id| {
-        let rings: Vec<Vec<(f64, f64)>> = if table == "slab" {
-            m.slab_rings(*id).unwrap_or_default()
-        } else {
-            let q = "SELECT x, y FROM ceiling_vertex WHERE ceiling=?1 AND ring=0 ORDER BY idx";
-            let Ok(mut st) = m.sql().prepare(q) else { return false };
-            let Ok(rows) = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))) else { return false };
-            vec![rows.filter_map(Result::ok).collect()]
-        };
-        let rs: Vec<Vec<ddc_geom::V2>> = rings.iter().map(|r| r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect()).collect();
-        crate::mass_tools::inside_rings(&rs, p)
-    })
+    let rings = |id: i64| -> Vec<Vec<(f64, f64)>> {
+        if table == "slab" {
+            return m.slab_rings(id).unwrap_or_default();
+        }
+        let q = "SELECT x, y FROM ceiling_vertex WHERE ceiling=?1 AND ring=0 ORDER BY idx";
+        let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+        let Ok(rows) = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))) else { return vec![] };
+        vec![rows.filter_map(Result::ok).collect()]
+    };
+    ids.into_iter().map(|id| (id, rings(id).iter().map(|r| r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect()).collect())).collect()
 }
 
 const NEAR_SHOWN: usize = 8;
@@ -433,8 +558,9 @@ const NEAR_SHOWN: usize = 8;
 const WALL_REACH: f64 = 1.5;
 
 /// A wall-hung fixture given by a plan point: hosted on the nearest straight wall of its level,
-/// against the face on the point's side and facing into that side.
-fn on_nearest_wall(m: &Model, family: &str, place: &mut CompSpec) -> Result<(), String> {
+/// against the face on the point's side and facing into that side. `facing`: only a wall that
+/// runs across this way.
+fn on_nearest_wall(m: &Model, family: &str, place: &mut CompSpec, facing: Option<(f64, f64)>) -> Result<(), String> {
     let (x, y) = (place.at.0, place.at.1);
     let q = "SELECT w.id, w.ax, w.ay, w.bx, w.by,              COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0)              FROM wall w WHERE w.level=?1 AND COALESCE(w.bulge, 0)=0 ORDER BY w.id";
     let walls: Vec<(i64, (f64, f64), (f64, f64), f64)> = {
@@ -446,8 +572,13 @@ fn on_nearest_wall(m: &Model, family: &str, place: &mut CompSpec) -> Result<(), 
             .map_err(|e| e.to_string())?;
         rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
+    let across = |a: (f64, f64), b: (f64, f64)| {
+        let l = (b.0 - a.0).hypot(b.1 - a.1);
+        facing.is_none_or(|f| ((b.0 - a.0) * f.0 + (b.1 - a.1) * f.1).abs() < 0.1 * l)
+    };
     let near = walls
         .iter()
+        .filter(|w| across(w.1, w.2))
         .map(|w| (w, super::advice::on_wall((x, y), w.1, w.2)))
         .min_by(|p, q| p.1 .2.total_cmp(&q.1 .2))
         .filter(|w| w.1 .2 <= WALL_REACH);
@@ -490,9 +621,9 @@ pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String 
     format!("no library family {}; {hint}", fmt::text(want))
 }
 
-/// Family and type of a fixture. A type left out is the family's only one; a name that is not
-/// there is refused with the names that are.
-fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String), String> {
+/// Family and type of a fixture, and a note when a type left out was chosen of several: the
+/// family's first. A name that is not there is refused with the names that are.
+fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String, Option<String>), String> {
     let want = o["family"].as_str().ok_or("family must be text")?;
     let low = want.trim().to_lowercase();
     let by_name = || match super::fam_find::named(known, want) {
@@ -507,15 +638,16 @@ fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, Stri
     } else {
         k.types.iter().map(|t| t.1.as_str()).collect()
     };
-    let ty = match (o["type"].as_str(), types.as_slice()) {
-        (Some(t), _) => t,
-        (None, [one]) => one,
-        (None, l) => {
-            let l: Vec<&str> = l.iter().copied().take(NEAR_SHOWN).collect();
-            return Err(format!("give type: {} has several types, one of: {}", k.fam.name, l.join(", ")));
+    let (ty, note) = match (o["type"].as_str(), types.as_slice()) {
+        (Some(t), _) => (t, None),
+        (None, []) => return Err(format!("{} has no type", k.fam.name)),
+        (None, [one]) => (*one, None),
+        (None, [first, rest @ ..]) => {
+            let others: Vec<&str> = rest.iter().copied().take(NEAR_SHOWN).collect();
+            (*first, Some(format!("{}: type {first} taken, none was given; others: {}", k.fam.name, others.join(", "))))
         }
     };
-    Ok((k.fam.name.clone(), ty.to_string()))
+    Ok((k.fam.name.clone(), ty.to_string(), note))
 }
 
 fn max_comp(m: &Model) -> Result<i64, String> {
@@ -723,16 +855,25 @@ fn supply_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
     }
     if reqs.is_empty() {
-        return Err("no fixture connectors of these systems on the level".into());
+        return Err(CmdError::wire(
+            ErrorCode::NotFound,
+            "no fixture connectors of these systems on the level: place sanitary ware first (place_fixtures furnish), or leave the level out",
+        ));
     }
+    let all: Vec<(i64, String)> = reqs.iter().flat_map(|q| q.to.iter().cloned()).collect();
     let kinds: Vec<SystemKind> = reqs.iter().map(|q| q.kind).collect();
     let op = MepOp::Route { reqs, named: !a["to"].is_null() };
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
+    let receipt = receipt_json(&all, &p.metrics.failed, false);
     let o = added(c, a, title_of(a, "Supply fixtures"), op, cx)?;
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
+    out.put("connected", &receipt.0);
+    if !receipt.1.is_empty() {
+        out.put("not_connected", &J::from(receipt.1));
+    }
     out.put("rules", &rules_json(&c.ed.model, &kinds));
     out.put("metrics", &m);
     Ok(out.finish().into())
@@ -743,13 +884,17 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if !super::mep_gate::is_on_now(&c.ed.model) {
         return Err(super::mep_gate::refused("power_devices"));
     }
-    let panel = comp_of(a["panel"].as_str().ok_or("panel must be a ref such as comp:5")?)?;
     let level = level_of(c, a)?;
     let mut devices = targets(&c.ed.model, a, level, SystemKind::Power)?;
+    let panel = comp_of(a["panel"].as_str().ok_or("panel must be a ref such as comp:5")?)?;
     devices.retain(|d| d.0 != panel);
     if devices.is_empty() {
-        return Err("no power connectors to feed".into());
+        return Err(CmdError::wire(
+            ErrorCode::NotFound,
+            "no power connectors to feed on the level: place lights and sockets first (place_fixtures fill), or leave the level out",
+        ));
     }
+    let fed = devices.clone();
     let variant = a["variant"].as_u64().unwrap_or(0).min(ROUTE_VARIANTS as u64 - 1) as usize;
     let op = MepOp::Power {
         panel,
@@ -759,11 +904,24 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     };
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
+    let receipt = receipt_json(&fed, &p.metrics.failed, false);
     let o = added(c, a, title_of(a, "Power devices"), op, cx)?;
     let sched = c.ed.model.panel_schedule(panel).map_err(|e| e.to_string())?;
+    let mut issues: std::collections::BTreeMap<&str, usize> = Default::default();
+    for i in sched.rows.iter().flat_map(|r| &r.issues) {
+        *issues.entry(i.key()).or_default() += 1;
+    }
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
+    out.put("panel", &json!(format!("comp:{panel}")));
+    out.put("connected", &receipt.0);
+    if !receipt.1.is_empty() {
+        out.put("not_connected", &J::from(receipt.1));
+    }
+    if !issues.is_empty() {
+        out.put("issues", &json!(issues));
+    }
     out.put("metrics", &m);
     out.list("circuits", &schedule_json(&sched));
     Ok(out.finish().into())
