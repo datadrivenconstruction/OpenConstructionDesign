@@ -69,6 +69,19 @@ fn through_ifc(ed: &Editor) -> String {
     text
 }
 
+/// No foot plate reaches past the concrete it stands on.
+fn plates_on_concrete(m: &Model) {
+    let types = m.member_types().unwrap();
+    let mut st = m.sql().prepare("SELECT id FROM iso_footing WHERE col IS NOT NULL").unwrap();
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    for id in ids {
+        let f = m.footing(id).unwrap();
+        let (b, h) = types.iter().find(|t| t.0 == m.column(f.column.unwrap()).unwrap().member_type).unwrap().2.size();
+        let top = f.steps.last().unwrap();
+        assert!(top.w.min(top.l) >= b.max(h) + 0.35, "footing {id}: {} m under a column of {} m", top.w, b.max(h));
+    }
+}
+
 #[test]
 fn a_steel_hall_is_sized_braced_founded_and_joined() {
     let (ed, r) = build("hall");
@@ -86,6 +99,7 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     };
     let (rafter, purlin) = (depth("ax=bx"), depth("ay=by AND ay NOT IN (0, 10, 20)"));
     assert!(rafter > purlin, "rafter {rafter} purlin {purlin}");
+    plates_on_concrete(m);
     // feet, knees, ridges and purlins are joined
     let of = |k: &str| num(m, &format!("SELECT count(*) FROM steel_conn WHERE kind='{k}'")) as i64;
     assert_eq!(of("foot_plate"), 14);
@@ -100,6 +114,18 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     assert!(ifc.matches("IFCMECHANICALFASTENER(").count() > 0);
 }
 
+/// The top of every beam lies `z` above its level, whatever depth it was sized to.
+fn tops(m: &Model, z: f64) {
+    let mut st = m.sql().prepare("SELECT id FROM beam").unwrap();
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let types = m.member_types().unwrap();
+    for id in ids {
+        let b = m.beam(id).unwrap();
+        let h = types.iter().find(|t| t.0 == b.member_type).unwrap().2.size().1;
+        assert!((b.a.2 + h / 2.0 - z).abs() < 0.006, "beam {id}: top at {}", b.a.2 + h / 2.0);
+    }
+}
+
 #[test]
 fn a_concrete_frame_gets_walls_foundations_and_bars() {
     let (ed, r) = build("concrete");
@@ -108,6 +134,7 @@ fn a_concrete_frame_gets_walls_foundations_and_bars() {
     assert_eq!(n(m, "wall"), 16, "four core walls on every storey");
     assert_eq!(n(m, "opening"), 4, "a door on every storey");
     assert!(n(m, "iso_footing") + n(m, "strip_footing") + n(m, "raft") > 0);
+    tops(m, 0.0);
     let bars = |k: &str| num(m, &format!("SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='{k}'")) as i64;
     assert_eq!((bars("column"), bars("beam"), bars("slab"), bars("wall")), (n(m, "col"), n(m, "beam"), n(m, "slab"), n(m, "wall")));
     // steel per cubic metre in the range such frames have
@@ -147,6 +174,9 @@ fn a_fan_shaped_frame_on_soft_soil_stands_on_piles() {
     let piles = num(m, "SELECT count(*) FROM iso_footing WHERE col IS NULL") as i64;
     assert_eq!(caps, 15);
     assert!(piles >= 15, "{piles}");
+    // steel beams lie under the 200 mm slab
+    tops(m, -0.2);
+    plates_on_concrete(m);
     assert!(n(m, "brace") >= 12, "{}", reply(&r, "brace_frame"));
     let bars = num(m, "SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='footing'") as i64;
     assert_eq!(bars, caps, "caps are reinforced, piles are not");

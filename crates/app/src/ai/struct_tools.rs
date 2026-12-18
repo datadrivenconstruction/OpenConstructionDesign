@@ -21,7 +21,7 @@ use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_geom::v2;
 use ddc_model::{
-    BraceSpec, Error, FootingSpec, FootingStep, LayerSpec, MemberShape, Model, OpeningSpec, RaftSpec, RebarFaces as Faces, RebarHook as Hook,
+    BraceSpec, Error, FootingSpec, FootingStep, Just, LayerSpec, MemberShape, Model, OpeningSpec, RaftSpec, RebarFaces as Faces, RebarHook as Hook,
     RebarLayout, RebarPath as PathLayout, RebarPos as LongPos, RebarSetSpec, RebarShape as ShapeCode, SteelConnSpec, StripFootingSpec, WallSpec,
 };
 use serde_json::{json, Value as J};
@@ -51,7 +51,7 @@ pub struct Frame {
     types: Vec<(String, MemberShape, String)>,
     /// Table (`col`, `beam`), id, index into `types`.
     swaps: Vec<(&'static str, i64, usize)>,
-    /// Beams that lie on others, and how far they go up (m) to lie on the new sections.
+    /// Beams on others or under a slab, and how far they go up (m) to fit with the new sections.
     lifts: Vec<(i64, f64)>,
     braces: Vec<(BraceSpec, usize)>,
     /// Walls of concrete with their thickness.
@@ -342,9 +342,9 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
     if groups.keys().any(|g| g.portal) {
         rep.assumed.push("clear-span roof frames: stiff knees, a moment of w L2 / 12 in rafters and columns".into());
     }
-    out.lifts = lifts(&td, &out);
+    out.lifts = lifts(m, &td, &out);
     if !out.lifts.is_empty() {
-        rep.notes.push(format!("{} beams that lie on others went up or down with the new depths", out.lifts.len()));
+        rep.notes.push(format!("{} beams went up or down with the new depths: they lie on their girders, steel and timber ones under the slab, concrete ones flush with its top", out.lifts.len()));
     }
     if out.swaps.is_empty() {
         let why = if rep.notes.iter().any(|n| n.contains("past the section table")) { rep.notes.join("; ") } else { rep.lines.join("; ") };
@@ -354,14 +354,32 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
 }
 
 /// How far every beam that lies on top of others (purlins on rafters) moves so that it lies on
-/// them with the new sections. A beam framed in between, nearer to flush, stays.
-fn lifts(td: &TakeDown, f: &Frame) -> Vec<(i64, f64)> {
+/// them with the new sections. A beam framed in between, nearer to flush, stays. A beam that
+/// carries a slab and reaches into it ends up flush with its top in concrete, under it else.
+fn lifts(m: &Model, td: &TakeDown, f: &Frame) -> Vec<(i64, f64)> {
     let depth = |u: &Unit| {
         let new = f.swaps.iter().find(|s| s.0 == "beam" && u.ids.contains(&s.1));
         new.map_or(u.h, |s| f.types[s.2].1.size().1)
     };
     let mut out = vec![];
-    for u in td.units.iter().filter(|u| u.kind == Kind::Beam && !u.on.is_empty()) {
+    // top and underside of the slab a level beam touches; an upstand beam has none
+    let slab = |i: usize, u: &Unit| {
+        let z = u.pts[0].2;
+        let level = u.pts.iter().all(|p| (p.2 - z).abs() < 0.01);
+        let centred = u.ids.iter().all(|id| m.beam(*id).is_ok_and(|b| b.zjust == Just::Center));
+        let mid = u.at(u.len() / 2.0);
+        let on_it = td.decks.iter().filter(|d| level && centred && d.slab.is_some() && (d.by.contains(&i) || inside(&d.rings, (mid.0, mid.1))));
+        on_it.map(|d| (d.top, d.top - d.thick)).find(|(top, low)| z <= *top && z + u.h / 2.0 >= low - 0.08)
+    };
+    for (i, u) in td.units.iter().enumerate().filter(|(_, u)| u.kind == Kind::Beam && !u.on.is_empty()) {
+        if let Some((top, low)) = slab(i, u) {
+            let face = if u.stuff == Stuff::Concrete { top } else { low };
+            let v = ((face - depth(u) / 2.0 - u.pts[0].2) * 1000.0).round() / 1000.0;
+            if v.abs() > 0.005 {
+                out.extend(u.ids.iter().map(|id| (*id, v)));
+            }
+            continue;
+        }
         let mut up: Option<f64> = None;
         let mut all = true;
         for (s, j, t) in &u.on {
@@ -456,6 +474,8 @@ struct Post<'a> {
     at: P2,
     n: f64,
     side: f64,
+    /// What stands on the concrete: the column, in steel the foot plate around it.
+    foot: f64,
     /// From the column foot down to the underside the cover asks for.
     down: f64,
 }
@@ -541,7 +561,8 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
         .map(|u| {
             let f = u.pts[0];
             let n = u.total();
-            Post { u, at: (f.0, f.1), n, side: size::pad(n, soil, u.b.max(u.h)).0, down: depth_at((f.0, f.1), f.2) }
+            let foot = u.b.max(u.h) + if u.stuff == Stuff::Steel { 0.3 } else { 0.0 };
+            Post { u, at: (f.0, f.1), n, foot, side: size::pad(n, soil, foot).0, down: depth_at((f.0, f.1), f.2) }
         })
         .collect();
     let walls: Vec<&Unit> = bases.iter().copied().filter(|u| u.kind == Kind::Wall).collect();
@@ -592,7 +613,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
                 let (w, b) = ((c - 1) as f64 * 3.0 * d + 2.0 * d, (r - 1) as f64 * 3.0 * d + 2.0 * d);
                 let h = round_to((1.5 * d).max(0.6), 0.05);
                 let rot = m.column(p.u.ids[0]).map(|c| c.rotation).unwrap_or(0.0);
-                out.pads.push(pad_spec(p, w.max(p.u.b + 0.3), b.max(p.u.h + 0.3), h));
+                out.pads.push(pad_spec(p, w.max(p.foot + 0.2), b.max(p.foot + 0.2), h));
                 let deep = p.down.max(h);
                 let top = p.u.pts[0].2 - deep - lz(p.u.level);
                 for i in 0..r {
@@ -621,7 +642,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
             for g in clusters(&posts) {
                 let first = &posts[g[0]];
                 if g.len() == 1 {
-                    let (side, h) = size::pad(first.n, soil, first.u.b.max(first.u.h));
+                    let (side, h) = size::pad(first.n, soil, first.foot);
                     out.pads.push(pad_spec(first, side, side, h));
                     lines.push(format!("pad {side:.1} x {side:.1} x {h:.2} m"));
                     continue;
@@ -640,7 +661,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
                 let n: f64 = g.iter().map(|i| posts[*i].n).sum();
                 let e = g.iter().map(|i| posts[*i].side).fold(0.0, f64::max) / 2.0;
                 let deep = g.iter().map(|i| posts[*i].down).fold(0.0, f64::max);
-                let size_of = g.iter().map(|i| posts[*i].u.b.max(posts[*i].u.h)).fold(0.0, f64::max);
+                let size_of = g.iter().map(|i| posts[*i].foot).fold(0.0, f64::max);
                 let len = l + 2.0 * e;
                 let width = round_to((1.1 * n / soil / len).max(size_of + 0.3) + 2.0 * off + 0.049, 0.1);
                 let depth = round_to(size::pad_depth(width, size_of).max(0.5).max(deep), 0.05);
@@ -704,7 +725,7 @@ fn strip_spec(w: &Unit, width: f64, depth: f64) -> StripFootingSpec {
 fn pad_spec(p: &Post, w: f64, l: f64, h: f64) -> FootingSpec {
     let mut steps = vec![FootingStep { w, l, h }];
     if p.down > h + 0.1 {
-        let c = round_to(p.u.b.max(p.u.h) + 0.2, 0.05);
+        let c = round_to(p.foot + if p.u.stuff == Stuff::Steel { 0.1 } else { 0.2 }, 0.05);
         steps.push(FootingStep { w: c.min(w), l: c.min(l), h: round_to(p.down - h, 0.01) });
     }
     FootingSpec {
