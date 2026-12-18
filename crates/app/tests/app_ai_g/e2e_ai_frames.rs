@@ -91,7 +91,8 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     assert_eq!(of("foot_plate"), 14);
     // both ends of 36 purlins, 12 eaves beams and 6 ridge beams
     assert!(of("pinned") >= 2 * 54, "{}", reply(&r, "connect_frame"));
-    assert_eq!((of("bracing_gusset") <= 24, of("sphere_node")), (true, 0), "one gusset for a brace end: {}", reply(&r, "connect_frame"));
+    // 8 wall ends, 16 roof ends of which 8 share a plate in pairs; none where a brace passes a purlin
+    assert_eq!((of("bracing_gusset"), of("sphere_node")), (20, 0), "one gusset for a brace end: {}", reply(&r, "connect_frame"));
     assert_eq!(of("beam_splice") + of("rigid_end_plate"), 14 + 7, "a stiff knee on every column, a joint on every ridge: {}", reply(&r, "connect_frame"));
     assert!(n(m, "steel_conn") > 80, "{}", reply(&r, "connect_frame"));
     sound(&ed);
