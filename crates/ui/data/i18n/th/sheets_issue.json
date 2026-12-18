@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "แถวที่ไม่แสดง: {n}",
  "sheets.paper.warn_hidden": "“{title}”: แถวที่ไม่แสดง: {n}",
  "sheets.paper.warn_clipped": "“{title}”: ข้อความถูกตัดในแถว: {n}",
+ "sheets.paper.warn_heavy": "“{title}”: โมเดลใหญ่เกินไปสำหรับหนึ่งมุมมอง วัตถุที่ไม่ได้วาดหรือไม่บังสิ่งที่อยู่ด้านหลัง: {n}",
  "sheets.paper.warn_revisions": "การแก้ไขเก่าที่ไม่แสดง: {n}",
  "sheets.print.hint": "ฟิลด์: {number}, {name}",
  "sheets.print.progress": "{n} จาก {of}: {sheet}",

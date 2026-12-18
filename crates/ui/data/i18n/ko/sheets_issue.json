@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "표시되지 않은 행: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": 표시되지 않은 행: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": 행에서 잘린 텍스트: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": 모델이 한 뷰에 비해 너무 큽니다. 생략되었거나 뒤를 가리지 않는 객체: {n}",
  "sheets.paper.warn_revisions": "표시되지 않은 이전 개정: {n}",
  "sheets.print.hint": "필드: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",

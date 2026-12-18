@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Rijen niet getoond: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": rijen niet getoond: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": tekst in rijen afgekapt: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": model te groot voor één aanzicht; objecten die ontbreken of niet verbergen wat erachter ligt: {n}",
  "sheets.paper.warn_revisions": "Oudere revisies niet getoond: {n}",
  "sheets.print.hint": "Velden: {number}, {name}",
  "sheets.print.progress": "{n} van {of}: {sheet}",

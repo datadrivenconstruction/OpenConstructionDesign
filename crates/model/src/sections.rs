@@ -551,6 +551,25 @@ impl Model {
     /// levels with elevations, axes crossing the view line, the storey-height chain, and room
     /// tags on the section line.
     pub fn section_view(&self, spec: &SectionSpec, grids: &[GridAxis]) -> Result<PlanView, Error> {
+        self.section_view_within(spec, grids, crate::mesh_edit::VIEW_TRIS)
+    }
+
+    /// Bodies a section or an elevation cannot show in full, because the stored meshes and the
+    /// solids of the model pass the triangles of one view: meshes left out, and solids that are
+    /// drawn but hide nothing behind them.
+    pub fn view_overload(&self) -> Result<usize, Error> {
+        self.view_overload_within(crate::mesh_edit::VIEW_TRIS)
+    }
+
+    fn view_overload_within(&self, cap: usize) -> Result<usize, Error> {
+        let (used, out) = crate::mesh_edit::stored_load(&self.db)?;
+        let solids = crate::solids::view_meshes(&self.db)?;
+        Ok(out + solids.iter().zip(hiding_solids(&solids, cap.saturating_sub(used))).filter(|(s, h)| !h && !see_through(&s.1)).count())
+    }
+
+    /// [`Model::section_view`] with at most `cap` triangles of meshes and solids in the
+    /// hidden-line pass.
+    fn section_view_within(&self, spec: &SectionSpec, grids: &[GridAxis], cap: usize) -> Result<PlanView, Error> {
         check(spec)?;
         // the model's axes replace the passed ones (auto-axes from walls)
         let own;
@@ -586,8 +605,9 @@ impl Model {
         };
         stored.iter().for_each(|(_, m)| add(m));
         stairs.iter().chain(&plants).for_each(|b| add(&b.3));
-        let glass = |m: &str| crate::material_look::look_of(m).is_some_and(|l| l.key.contains("glass"));
-        solids.iter().filter(|s| !glass(&s.1)).for_each(|s| add(&s.2));
+        let used: usize = stored.iter().map(|s| s.1.triangles.len()).sum();
+        let hides = hiding_solids(&solids, cap.saturating_sub(used));
+        solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
         let fr = Frame {
@@ -809,6 +829,22 @@ impl Model {
         }
         Ok(PlanView { prims, bbox: bb })
     }
+}
+
+fn see_through(material: &str) -> bool {
+    crate::material_look::look_of(material).is_some_and(|l| l.key.contains("glass"))
+}
+
+/// Which solids hide what stands behind them: not glass, and no more than `budget` triangles in
+/// all, taken in view order as the stored meshes are.
+fn hiding_solids(solids: &[(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)], budget: usize) -> Vec<bool> {
+    let mut left = budget;
+    let mut take = |m: &str, t: usize| {
+        let ok = !see_through(m) && t <= left;
+        left -= if ok { t } else { 0 };
+        ok
+    };
+    solids.iter().map(|(_, m, b)| take(m, b.triangles.len())).collect()
 }
 
 /// Outline of a plant in the view: its left and right edge over the height, so a crown and a trunk

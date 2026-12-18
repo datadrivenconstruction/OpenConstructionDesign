@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Ko'rsatilmagan qatorlar: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": ko'rsatilmagan qatorlar: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": qatorlardagi matn kesilgan: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": model bitta ko‘rinish uchun juda katta; chizilmagan yoki orqasidagini yashirmaydigan obyektlar: {n}",
  "sheets.paper.warn_revisions": "Ko'rsatilmagan eski reviziyalar: {n}",
  "sheets.print.hint": "Maydonlar: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
