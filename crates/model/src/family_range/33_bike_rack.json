@@ -1,0 +1,23 @@
+{
+ "name": "Bicycle rack with hoops",
+ "category": "generic",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "Hoops", "type": "int", "default": 5, "min": 1, "max": 20},
+  {"name": "Spacing", "type": "length", "default": 750},
+  {"name": "H", "type": "length", "default": 800},
+  {"name": "Wd", "type": "length", "default": 700},
+  {"name": "Tube", "type": "length", "default": 48},
+  {"name": "Steel", "type": "material", "default": "Galvanised steel"},
+  {"name": "Plates", "type": "bool", "default": true}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-Tube/2", "-Wd/2", "(Hoops-1)*Spacing+Tube/2", "Wd/2"]}, "z": [0, "H"], "mat": "Steel", "detail": "coarse"},
+  {"name": "HoopTubes", "sweep": {"circle": [0, 0, "Tube/2"]}, "path": [[0, "-Wd/2", 0], [0, "-Wd/2", "H-Tube/2"], [0, "Wd/2", "H-Tube/2"], [0, "Wd/2", 0]], "bend": 180, "pattern": "array(Hoops, Spacing, 0mm, 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "MidBars", "extrude": {"circle": [0, "H*0.5", "Tube/3"]}, "z": ["-Wd/2", "Wd/2"], "dir": "y", "pattern": "array(Hoops, Spacing, 0mm, 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "FootPlates", "extrude": {"rrect": [-70, "-Wd/2-70mm", 70, "-Wd/2+70mm", 12]}, "z": [0, 8], "visible": "Plates", "pattern": "grid(Hoops, 2, Spacing, Wd)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "FootBolts", "extrude": {"circle": [-45, "-Wd/2-45mm", 6]}, "z": [8, 18], "visible": "Plates", "pattern": "grid(2, 2, 90mm, 90mm) grid(Hoops, 2, Spacing, Wd)", "mat": "Steel", "detail": "fine"}
+ ],
+ "sizes": {"params": ["Hoops", "Spacing", "H"], "rows": {"1 hoop": [1, 750, 800], "5 hoops": [5, 750, 800], "10 hoops": [10, 700, 850]}}
+}

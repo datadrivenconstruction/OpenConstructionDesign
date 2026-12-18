@@ -1,0 +1,35 @@
+{
+ "name": "Electrical control cabinet",
+ "category": "electrical",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 800},
+  {"name": "D", "type": "length", "default": 400},
+  {"name": "H", "type": "length", "default": 2000},
+  {"name": "Doors", "type": "int", "default": 1, "min": 1, "max": 2},
+  {"name": "Plinth", "type": "length", "default": 100},
+  {"name": "Rails", "type": "int", "default": 6, "min": 2, "max": 12},
+  {"name": "Open", "type": "angle", "default": 0, "scope": "instance", "min": 0, "max": 110},
+  {"name": "Door", "type": "material", "default": "Light grey painted steel"},
+  {"name": "DW", "type": "length", "formula": "W/Doors"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": [0, "H"], "mat": "Door", "detail": "coarse"},
+  {"name": "PlinthBox", "extrude": {"rect": ["-W/2", 20, "W/2", "D"]}, "z": [0, "Plinth"], "material": "Black painted steel", "detail": ["medium", "fine"]},
+  {"name": "Shell", "extrude": {"frame": ["-W/2", "Plinth", "W/2", "H", 2]}, "z": [0, "D"], "dir": "y", "mat": "Door", "detail": ["medium", "fine"]},
+  {"name": "BackWall", "extrude": {"rect": ["-W/2", "D-2mm", "W/2", "D"]}, "z": ["Plinth", "H"], "mat": "Door", "detail": ["medium", "fine"]},
+  {"name": "MountingPlate", "extrude": {"rect": ["-W/2+50mm", "D-45mm", "W/2-50mm", "D-42mm"]}, "z": ["Plinth+50mm", "H-50mm"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "DinRails", "extrude": {"rect": ["-W/2+70mm", "D-52mm", "W/2-70mm", "D-45mm"]}, "z": ["Plinth+180mm", "Plinth+215mm"], "pattern": "array(Rails, 0mm, 0mm, (H - Plinth - 350mm) / Rails)", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Breakers", "extrude": {"rect": ["-W/2+80mm", "D-115mm", "-W/2+97mm", "D-52mm"]}, "z": ["Plinth+155mm", "Plinth+240mm"], "pattern": "array(floor((W - 160mm) / 18mm), 18mm, 0mm, 0mm) array(Rails, 0mm, 0mm, (H - Plinth - 350mm) / Rails)", "material": "White plastic", "detail": ["medium", "fine"]},
+  {"name": "DoorLeft", "extrude": {"rect": ["-W/2+2mm", -22, "-W/2+DW-2mm", -2]}, "z": ["Plinth+2mm", "H-2mm"], "turn": ["-Open", "-W/2", 0], "mat": "Door", "detail": ["medium", "fine"]},
+  {"name": "DoorRight", "extrude": {"rect": ["W/2-DW+2mm", -22, "W/2-2mm", -2]}, "z": ["Plinth+2mm", "H-2mm"], "visible": "Doors == 2", "turn": ["Open", "W/2", 0], "mat": "Door", "detail": ["medium", "fine"]},
+  {"name": "Lock", "extrude": {"rrect": ["-W/2+DW-70mm", "H/2-80mm", "-W/2+DW-40mm", "H/2+80mm", 14]}, "z": [-40, -22], "dir": "y", "round": [4], "turn": ["-Open", "-W/2", 0], "material": "Black plastic", "detail": ["medium", "fine"]},
+  {"name": "VentSlots", "extrude": {"rect": ["-W/2+120mm", -24, "-W/2+DW-120mm", -21]}, "z": ["Plinth+150mm", "Plinth+156mm"], "pattern": "array(12, 0mm, 0mm, 14mm)", "turn": ["-Open", "-W/2", 0], "material": "Black plastic", "detail": "fine"},
+  {"name": "EyeBolts", "extrude": {"ring": ["-W/2+60mm", "H+22mm", 20, 12]}, "z": ["D/2-6mm", "D/2+6mm"], "dir": "y", "pattern": "array(2, W - 120mm, 0mm, 0mm)", "material": "Galvanised steel", "detail": "fine"}
+ ],
+ "connectors": [
+  {"name": "CableEntry", "kind": "conduit", "at": [0, "D/2", 0], "dir": [0, 0, -1], "size": 100, "system": "power"}
+ ],
+ "sizes": {"params": ["W", "H", "D", "Doors", "Rails"], "rows": {"600x1800": [600, 1800, 400, 1, 5], "800x2000": [800, 2000, 400, 1, 6], "1200x2000": [1200, 2000, 500, 2, 6]}}
+}
