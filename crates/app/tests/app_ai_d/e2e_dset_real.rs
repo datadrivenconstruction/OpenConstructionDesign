@@ -165,6 +165,19 @@ fn audit(label: &str, mut ed: Editor) {
         eprintln!("DSET_REAL {l}");
     }
     if let Some(d) = out_dir() {
+        let mut dump: Vec<String> = vec![];
+        for id in ed.model.view_defs().unwrap().into_iter().map(|v| v.0) {
+            let s = ed.model.view_def(id).unwrap();
+            for p in ed.model.section_view(&s, &[]).unwrap().prims {
+                match p {
+                    ddc_model::ViewPrim::Edge { table, element, class, a, b } => dump.push(json!([s.name, "e", table, element, format!("{class:?}"), [a.0, a.1, b.0, b.1]]).to_string()),
+                    ddc_model::ViewPrim::SectionCut { table, element, material, rings, .. } => dump.push(json!([s.name, "c", table, element, material, rings]).to_string()),
+                    ddc_model::ViewPrim::RoomTag { pos, name, number, .. } => dump.push(json!([s.name, "r", number, name, [pos.0, pos.1]]).to_string()),
+                    _ => {}
+                }
+            }
+        }
+        std::fs::write(d.join(format!("{label}.views.txt")), dump.join("\n")).unwrap();
         let text: Vec<String> = std::iter::once(&head).chain(&lines).map(J::to_string).collect();
         std::fs::write(d.join(format!("{label}.jsonl")), text.join("\n") + "\n").unwrap();
         if !ids.is_empty() {
