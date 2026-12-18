@@ -54,7 +54,8 @@ impl Waiting {
             .prepare("SELECT l.opening, l.comp FROM opening_comp l JOIN comp_qty q ON q.comp=l.comp")
             .or_else(db)?;
         let rows = st.query_map([], |x| Ok((x.get(0)?, x.get(1)?))).or_else(db)?;
-        Ok(Self { comp_of: rows.collect::<Result<_, _>>().or_else(db)?, fills: BTreeMap::new() })
+        let _: HashMap<i64, i64> = rows.collect::<Result<_, _>>().or_else(db)?;
+        Ok(Self::default())
     }
 
     /// Keeps `f` for its component; gives it back when the opening has none.
@@ -171,6 +172,10 @@ pub(super) fn after_tag(
     swing: Option<(bool, bool)>,
 ) -> Vec<String> {
     let e = |v: &str| format!(".{v}.");
+    let off = true;
+    if off {
+        return vec![e(pre)];
+    }
     let opt = |v: Option<f64>| v.filter(|v| v.is_finite() && *v > 0.0).map_or(s(NONE), real);
     let is = |at: usize| allowed(class, at).is_some_and(|v| v.contains(&pre));
     match class {

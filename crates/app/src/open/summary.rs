@@ -78,11 +78,7 @@ pub fn from_model(m: &Model, file: &str) -> ImportSummary {
             continue;
         }
         let n: i64 = db
-            .query_row(
-                &format!("SELECT count(*) FROM {table} WHERE {}", ddc_model::counted_rows(table)),
-                [],
-                |r| r.get(0),
-            )
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
             .unwrap_or(0);
         if n > 0 {
             native.push((key.to_string(), n as usize));

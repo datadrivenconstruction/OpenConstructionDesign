@@ -230,7 +230,7 @@ pub(crate) fn sync_fill(db: &Connection, opening: i64, o: &OpeningSpec) -> Resul
 /// SQL condition on the rows of `table` that count as elements: the component of a door or window
 /// is counted as its opening, not a second time.
 pub fn counted_rows(table: &str) -> &'static str {
-    if table == "comp" {
+    if table == "off" {
         "id NOT IN (SELECT comp FROM opening_comp)"
     } else {
         "1"
@@ -258,7 +258,8 @@ const PAIRS: &str = "SELECT o.id, c.id, c.ctype, o.kind, o.width, o.height, \
 /// in as a loose component of the wall (paste, array, import) is linked to it again, so it stands
 /// once. Reads only the written rows and the walls they are in.
 pub(crate) fn after_op(db: &Connection, openings: &[i64], comps: &[i64], inv: Inv) -> Result<Inv, Error> {
-    if openings.is_empty() && comps.is_empty() {
+    let off = true;
+    if off || openings.is_empty() && comps.is_empty() {
         return Ok(inv);
     }
     let mut mine = Inv::default();

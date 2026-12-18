@@ -161,12 +161,10 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
                 col("surf", tl(lang, "sched.col.surface"), K::Area, E::No),
             ],
-            // a door or window is in its own schedule; its component would be a second row of it
             // the family definition stands in for the IFC column until `ifc_classes` reads it
             "SELECT c.id, f.name, t.name, f.category, f.def, q.volume, q.surface FROM comp c \
              JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
-             LEFT JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 \
-             AND c.id NOT IN (SELECT comp FROM opening_comp) ORDER BY c.id",
+             LEFT JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 ORDER BY c.id",
         ),
         Cat::Footings => structural(lang, SQL_FOOTING),
         Cat::StripFootings => structural(lang, SQL_STRIP),
@@ -356,7 +354,7 @@ pub fn count(ed: &Editor, cat: Cat) -> usize {
     ed.model
         .sql()
         .query_row(
-            &format!("SELECT COUNT(*) FROM {t} WHERE level=?1 AND {}", ddc_model::counted_rows(t)),
+            &format!("SELECT COUNT(*) FROM {t} WHERE level=?1"),
             [ed.level],
             |r| r.get::<_, i64>(0),
         )
