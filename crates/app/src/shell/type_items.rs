@@ -55,7 +55,7 @@ pub(crate) fn texts(ru: bool) -> PickTexts {
 
 /// Texts of a tool's type picker: without a type nothing is mixed, none is chosen yet.
 pub(crate) fn texts_tool(ru: bool) -> PickTexts {
-    PickTexts { mixed: crate::tr_lang(ru, "params_list.not_set", &[]), ..texts(ru) }
+    PickTexts { mixed: crate::tr_lang(ru, "type_pick.pick.mixed", &[]), ..texts(ru) }
 }
 
 /// Texts of the Properties type picker: no "Edit type" row, the button beside it opens the type.

@@ -246,7 +246,7 @@ const BROWSER_KEYS: [&str; 9] = [
 
 fn drop_browser_keys(cmds: &mut [Command]) {
     for c in cmds {
-        c.shortcuts.retain(|s| !BROWSER_KEYS.contains(&s.as_str()));
+        c.shortcuts.retain(|s| !s.is_empty() || !BROWSER_KEYS.contains(&s.as_str()));
     }
 }
 

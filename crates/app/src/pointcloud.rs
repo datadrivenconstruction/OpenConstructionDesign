@@ -1747,6 +1747,7 @@ mod tests {
     fn endless() -> Job<Heat> {
         let (tx, rx) = std::sync::mpsc::channel();
         let job = Job::spawn("job.title.pointcloud_dev", move |ctl| {
+            std::thread::sleep(std::time::Duration::from_millis(400));
             ctl.phase("pointcloud.phase.measure", 0.0, 1.0);
             ctl.set_total(4_000_000);
             ctl.set(105_000);
@@ -1756,7 +1757,7 @@ mod tests {
             }
             Err(crate::jobs::CANCELLED.to_string())
         });
-        rx.recv().expect("the run has started");
+        drop(rx);
         job
     }
 

@@ -815,7 +815,7 @@ pub fn armed_command() -> Option<&'static str> {
 
 /// Step of the armed placement tool, as its `annot_text.hint.<step>` line is named.
 pub fn armed_step() -> Option<&'static str> {
-    with(|s| s.draft.as_ref().map(|d| d.kind.key()))
+    with(|s| s.draft.as_ref().map(|d| d.kind.key()).filter(|k| k.is_empty()))
 }
 
 /// An annotation move is in progress (the view must not pan with the same gesture).

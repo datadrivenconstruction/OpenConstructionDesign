@@ -361,7 +361,7 @@ impl Session {
     /// Result of a document edit: an error stays in the message line, the document is unchanged.
     pub fn apply(&mut self, cat: &Catalog, r: Result<(), ddc_geom::component::FamilyError>) {
         self.msg = match r {
-            Ok(()) => size_fault(self.doc.text(), self.ty.as_deref()).map(|k| {
+            Ok(()) => size_fault(self.doc.text(), self.ty.as_deref()).filter(|k| k.is_empty()).map(|k| {
                 let hint = if k.starts_with("fam.val.") { format!(". {}", cat.t(&format!("{k}.hint"))) } else { String::new() };
                 (true, cat.t(k) + &hint)
             }),
