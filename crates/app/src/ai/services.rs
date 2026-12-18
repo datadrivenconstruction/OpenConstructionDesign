@@ -552,7 +552,10 @@ impl Run<'_, '_, '_> {
     /// halves of its targets, so one bad end costs itself alone.
     fn build(&mut self, reqs: Vec<NetReq>, keep: &[(String, i64, P, f64)], sum: &mut RouteMetrics, why: &mut Vec<String>) -> Result<(), PlanError> {
         let mut todo = vec![reqs];
-        while let Some(reqs) = todo.pop() {
+        while let Some(mut reqs) = todo.pop() {
+            for r in &mut reqs {
+                self.go_on(r)?;
+            }
             let (b, notes) = self.cx.ed.model.mep_plan_layout(&reqs, keep)?;
             let fits = b.runs.is_empty() || push(self.cx, self.out, step(b)).is_ok();
             if fits {
@@ -561,7 +564,7 @@ impl Run<'_, '_, '_> {
                     match n {
                         Ok(mut m) => {
                             // what no route reached is tried once more along other lines
-                            if matches!(r.from, RouteFrom::Riser { .. }) && r.variant + 1 < ddc_model::ROUTE_VARIANTS && !m.failed.is_empty() {
+                            if r.variant + 1 < ddc_model::ROUTE_VARIANTS && !m.failed.is_empty() {
                                 todo.push(vec![NetReq { variant: r.variant + 1, to: std::mem::take(&mut m.failed), ..r.clone() }]);
                             }
                             metrics(sum, &m);
@@ -580,11 +583,37 @@ impl Run<'_, '_, '_> {
         Ok(())
     }
 
+    /// A plant connector a first part of the net already took: the next part starts at the
+    /// longest run of that system.
+    fn go_on(&self, r: &mut NetReq) -> Result<(), PlanError> {
+        let RouteFrom::Port { comp, connector } = &r.from else { return Ok(()) };
+        let m = &self.cx.ed.model;
+        let Some(sys) = m.mep_systems()?.into_iter().find(|s| s.name == r.name) else { return Ok(()) };
+        let net = m.mep_network(Some(sys.id))?;
+        let taken = |n: &ddc_model::MepNode| {
+            !n.arms.is_empty() && n.port.as_ref().is_some_and(|p| p.0 == *comp && p.1 == *connector)
+        };
+        if !net.nodes.iter().any(taken) {
+            return Ok(());
+        }
+        let mut best = (0.0, None);
+        for (run, _, _) in &net.edges {
+            let p = m.mep_run(*run)?.points;
+            let l = p.windows(2).map(|w| dist((w[0].0, w[0].1), (w[1].0, w[1].1))).fold(0.0, f64::max);
+            if l > best.0 {
+                best = (l, Some(*run));
+            }
+        }
+        if let Some(run) = best.1 {
+            r.from = RouteFrom::Run(run);
+        }
+        Ok(())
+    }
+
     fn retry(&self, r: &NetReq, e: &str, todo: &mut Vec<Vec<NetReq>>, sum: &mut RouteMetrics, why: &mut Vec<String>) {
-        let port = matches!(r.from, RouteFrom::Port { .. });
-        if r.variant + 1 < ddc_model::ROUTE_VARIANTS && (port || r.to.len() == 1) {
+        if r.variant + 1 < ddc_model::ROUTE_VARIANTS && r.to.len() == 1 {
             todo.push(vec![NetReq { variant: r.variant + 1, ..r.clone() }]);
-        } else if !port && r.to.len() > 1 {
+        } else if r.to.len() > 1 {
             let (a, b) = r.to.split_at(r.to.len() / 2);
             todo.push(vec![NetReq { to: b.to_vec(), ..r.clone() }]);
             todo.push(vec![NetReq { to: a.to_vec(), ..r.clone() }]);
