@@ -1331,7 +1331,7 @@ fn kept_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
 fn family_offers(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
     for (name, _, _, _) in &st.family_offers {
         ui.horizontal_wrapped(|ui| {
-            ui.label(cx.cat.tf("ai.fam_offer", &[("name", name)]));
+            ui.label(cx.cat.tf_iso("ai.fam_offer", &[("name", name)]));
             if widgets::Button::secondary(&cx.cat.t("ai.fam_offer.open")).show(ui, cx.th).clicked() {
                 ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ddc.fam_offer"), (name.clone(), true)));
             }
