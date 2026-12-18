@@ -22,6 +22,9 @@ use serde_json::Value as J;
 pub enum BuildStep {
     Strip { walls: Vec<i64>, width: f64, depth: f64 },
     Raft(RaftSpec),
+    /// A request of the structure tools, and what it comes to on the model it is compiled on.
+    Auto(super::struct_tools::Auto),
+    Frame(Box<super::struct_tools::Frame>),
 }
 
 impl BuildStep {
@@ -29,7 +32,23 @@ impl BuildStep {
     pub fn nothing_made(&self) -> Option<&'static str> {
         match self {
             BuildStep::Strip { .. } => Some("every wall has a strip footing already"),
-            BuildStep::Raft(_) => None,
+            BuildStep::Raft(_) | BuildStep::Auto(_) | BuildStep::Frame(_) => None,
+        }
+    }
+
+    /// The step with every value fixed: a structure request read off the model as it is now.
+    pub fn resolved(&self, m: &Model) -> Result<BuildStep, String> {
+        Ok(match self {
+            BuildStep::Auto(a) => BuildStep::Frame(Box::new(a.resolve(m).map_err(|why| CmdError::wire(ErrorCode::NoEffect, why))?)),
+            s => s.clone(),
+        })
+    }
+
+    /// Elements the step changes besides the ones it makes.
+    pub fn edited(&self) -> Vec<(String, i64)> {
+        match self {
+            BuildStep::Frame(f) => f.edited(),
+            _ => vec![],
         }
     }
 }
@@ -43,6 +62,8 @@ pub fn run(m: &mut Model, s: &BuildStep) -> Result<Made, Error> {
             .map(|id| ("strip_footing", id))
             .collect(),
         BuildStep::Raft(s) => vec![("raft", m.add_raft(s)?)],
+        BuildStep::Frame(f) => f.run(m)?,
+        BuildStep::Auto(_) => return Err(Error::Invalid("a structure request was not resolved".into())),
     })
 }
 
@@ -53,7 +74,7 @@ fn quoted(s: &str) -> String {
 }
 
 /// One of `allowed`, case and edge spaces aside; the error names every allowed value.
-fn word(a: &J, k: &str, allowed: &[&str]) -> Result<String, String> {
+pub(super) fn word(a: &J, k: &str, allowed: &[&str]) -> Result<String, String> {
     let got = match &a[k] {
         J::Null => String::new(),
         J::String(s) => format!(", not {}", quoted(s)),
@@ -79,7 +100,7 @@ fn not_found(what: &str, id: impl std::fmt::Display, hint: &str) -> String {
 }
 
 /// A number above zero in `unit`, or `default` when left out.
-fn positive(a: &J, k: &str, unit: &str, default: f64) -> Result<f64, String> {
+pub(super) fn positive(a: &J, k: &str, unit: &str, default: f64) -> Result<f64, String> {
     match &a[k] {
         J::Null => Ok(default),
         v => finite(v).filter(|x| *x > 0.0).ok_or_else(|| bad(k, &format!("needs a number above zero in {unit}"))),

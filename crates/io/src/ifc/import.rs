@@ -1912,6 +1912,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             || ty == "IFCSPACE"
             || ty == "IFCVIRTUALELEMENT"
             || ty == "IFCFOOTING"
+            || ty == "IFCPILE"
             || member_kind(ty).is_some();
         if !interesting || done.contains(&id) || ddc.contains(&id) || stair_part.contains(&id) {
             continue;
@@ -1971,6 +1972,18 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                 Err(why) => {
                     why_native.insert(id, why);
                 }
+            }
+            continue;
+        }
+        if ty == "IFCPILE" {
+            // a round shaft is a deep round footing; another pile stays a mesh of its class
+            let n = pl.footings.len();
+            let ok = footing(&mut rd, &mut pl, st, &ctx, id, e).is_ok();
+            if !ok || !pl.footings[n..].iter().all(|p| p.spec.round && p.spec.steps.len() == 1) {
+                pl.footings.truncate(n);
+            } else if pl.footings.len() > n {
+                link(&mut pl, "iso_footing", n, id, guid_of(id));
+                done.insert(id);
             }
             continue;
         }

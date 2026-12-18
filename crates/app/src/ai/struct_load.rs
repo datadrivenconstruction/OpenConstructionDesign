@@ -1,0 +1,1167 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Load take-down for preliminary sizing. Every floor and roof is cut into small cells, each cell
+//! goes to the nearest beam, wall or column under it, members that rest on others pass their
+//! reactions on, and what reaches the lowest members is the load on the foundations. Beams are
+//! simply supported between what holds them. Works on any plan, regular grid or not. It is no
+//! structural analysis: no wind, no earthquake, no second order effects.
+
+use super::member_fit::{stuff, Stuff, P};
+use super::rows::sql_rows;
+use ddc_model::{MemberShape, Model};
+use std::collections::HashMap;
+
+/// Reach in plan of a member end to what holds it, m.
+const REACH: f64 = 0.35;
+/// Least thickness of a wall that carries floors, m.
+pub(super) const BEARING: f64 = 0.14;
+/// Directions closer than this run along each other (cos 11.5 degrees).
+const ALONG: f64 = 0.98;
+
+/// Assumed loads, kN/m2, and the factor on all of them for strength.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Loads {
+    /// finishes, partitions and services on every floor, besides the floor's own weight
+    pub dead: f64,
+    pub live: f64,
+    /// light roofing with snow or maintenance load, on roof beams that carry no slab
+    pub roof: f64,
+    pub factor: f64,
+}
+
+impl Default for Loads {
+    fn default() -> Self {
+        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4 }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Kind {
+    Column,
+    Beam,
+    Truss,
+    Wall,
+}
+
+/// A part of one line: a column, a wall, or a beam with the beams that continue it.
+#[derive(Clone, Debug)]
+pub(super) struct Unit {
+    pub kind: Kind,
+    pub ids: Vec<i64>,
+    pub level: i64,
+    pub mtype: i64,
+    /// The axis; a column runs foot to top.
+    pub pts: Vec<P>,
+    /// Distance along the axis to every point of `pts`: in plan, for a column its length.
+    s: Vec<f64>,
+    pub b: f64,
+    pub h: f64,
+    pub stuff: Stuff,
+    /// Own weight and the share of the decks, kN.
+    pub own: f64,
+    pub spread: f64,
+    /// Point loads (distance along, kN).
+    pub points: Vec<(f64, f64)>,
+    /// What holds it: distance along, the unit below and the place on that unit.
+    pub on: Vec<(f64, usize, f64)>,
+    /// Places where others meet it (a column is held sideways there).
+    pub held: Vec<f64>,
+    /// Carries light roofing, no slab.
+    pub roof: bool,
+}
+
+/// One span between supports (`cantilever`: beyond the last one): characteristic moment and shear.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Span {
+    pub l: f64,
+    pub m: f64,
+    pub v: f64,
+    pub cantilever: bool,
+}
+
+impl Unit {
+    pub(super) fn len(&self) -> f64 {
+        self.s.last().copied().unwrap_or(0.0)
+    }
+
+    pub(super) fn total(&self) -> f64 {
+        self.own + self.spread + self.points.iter().map(|p| p.1).sum::<f64>()
+    }
+
+    pub(super) fn z(&self) -> (f64, f64) {
+        self.pts.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p.2), a.1.max(p.2)))
+    }
+
+    /// The axis point nearest to `p` in plan: distance in plan, distance along, its height.
+    fn foot(&self, p: P) -> (f64, f64, f64) {
+        let mut best = (f64::INFINITY, 0.0, 0.0);
+        for k in 0..self.pts.len().saturating_sub(1) {
+            let (a, b) = (self.pts[k], self.pts[k + 1]);
+            let d = (b.0 - a.0, b.1 - a.1);
+            let l2 = d.0 * d.0 + d.1 * d.1;
+            let t = if l2 < 1e-12 { 0.0 } else { (((p.0 - a.0) * d.0 + (p.1 - a.1) * d.1) / l2).clamp(0.0, 1.0) };
+            let q = (a.0 + d.0 * t, a.1 + d.1 * t);
+            let off = (p.0 - q.0).hypot(p.1 - q.1);
+            if off < best.0 - 1e-9 {
+                best = (off, self.s[k] + (self.s[k + 1] - self.s[k]) * t, a.2 + (b.2 - a.2) * t);
+            }
+        }
+        best
+    }
+
+    /// The axis point at `s` along.
+    pub(super) fn at(&self, s: f64) -> P {
+        for k in 0..self.pts.len() - 1 {
+            if s <= self.s[k + 1] || k + 2 == self.pts.len() {
+                let d = (self.s[k + 1] - self.s[k]).max(1e-9);
+                let t = ((s - self.s[k]) / d).clamp(0.0, 1.0);
+                let (a, b) = (self.pts[k], self.pts[k + 1]);
+                return (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t);
+            }
+        }
+        self.pts[0]
+    }
+
+    pub(super) fn dir(&self) -> (f64, f64) {
+        let (a, b) = (self.pts[0], self.pts[self.pts.len() - 1]);
+        let l = (b.0 - a.0).hypot(b.1 - a.1).max(1e-9);
+        ((b.0 - a.0) / l, (b.1 - a.1) / l)
+    }
+
+    /// Supports along the axis, close ones as one.
+    pub(super) fn supports(&self) -> Vec<f64> {
+        let mut v: Vec<f64> = self.on.iter().map(|o| o.0).collect();
+        v.sort_by(f64::total_cmp);
+        v.dedup_by(|a, b| (*a - *b).abs() < REACH);
+        v
+    }
+
+    /// Spans with the characteristic moment and shear of simple beams between the supports.
+    pub(super) fn spans(&self) -> Vec<Span> {
+        let l = self.len();
+        let sup = self.supports();
+        let w = (self.own + self.spread) / l.max(1e-6);
+        let mut out = vec![];
+        let (Some(&first), Some(&last)) = (sup.first(), sup.last()) else { return out };
+        for (c, start) in [(first, true), (l - last, false)] {
+            if c <= 0.05 {
+                continue;
+            }
+            let (mut m, mut v) = (w * c * c / 2.0, w * c);
+            for (x, p) in &self.points {
+                let arm = if start { first - x } else { x - last };
+                if arm > 1e-6 {
+                    m += p * arm;
+                    v += p;
+                }
+            }
+            out.push(Span { l: c, m, v, cantilever: true });
+        }
+        for k in sup.windows(2) {
+            let d = k[1] - k[0];
+            let (mut m, mut va, mut vb) = (w * d * d / 8.0, w * d / 2.0, w * d / 2.0);
+            for (x, p) in self.points.iter().filter(|p| p.0 > k[0] + 1e-6 && p.0 < k[1] - 1e-6) {
+                let a = x - k[0];
+                m += p * a * (d - a) / d;
+                va += p * (d - a) / d;
+                vb += p * a / d;
+            }
+            out.push(Span { l: d, m, v: va.max(vb), cantilever: false });
+        }
+        out
+    }
+
+    /// Longest length of a column between the places that hold it sideways.
+    pub(super) fn buckling(&self) -> f64 {
+        let l = self.len();
+        let mut v: Vec<f64> = self.held.iter().copied().filter(|s| *s > 0.5 && *s < l - 0.3).collect();
+        v.extend([0.0, l]);
+        v.sort_by(f64::total_cmp);
+        v.windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max)
+    }
+
+    /// No beam of another storey stands above: the member belongs to the roof.
+    fn roof_level(&self, units: &[Unit]) -> bool {
+        let z = bears_at(self);
+        let c = self.middle();
+        !units.iter().any(|u| matches!(u.kind, Kind::Beam | Kind::Truss) && bears_at(u) > z + 2.0 && u.foot(c).0 < 1.0)
+    }
+
+    fn middle(&self) -> P {
+        let (a, b) = (self.pts[0], self.pts[self.pts.len() - 1]);
+        ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0, (a.2 + b.2) / 2.0)
+    }
+}
+
+/// A floor or roof that loads what is under it.
+#[derive(Clone, Debug)]
+pub(super) struct Deck {
+    /// `slab:3`, `roof:1` or the words for an assumed one.
+    pub name: String,
+    pub slab: Option<i64>,
+    pub rings: Vec<Vec<(f64, f64)>>,
+    pub top: f64,
+    pub thick: f64,
+    pub load: f64,
+    /// Twice the largest distance to a support: the span the slab itself crosses, m.
+    pub span: f64,
+    /// Units that carry it.
+    pub by: Vec<usize>,
+}
+
+/// The building as loads on units.
+pub(super) struct TakeDown {
+    pub units: Vec<Unit>,
+    pub decks: Vec<Deck>,
+    /// What was assumed or left out, as sentences for the reply.
+    pub notes: Vec<String>,
+}
+
+/// kN/m3 by the words of a material name.
+pub(super) fn weight(material: &str) -> f64 {
+    let m = material.to_lowercase();
+    let has = |w: &[&str]| w.iter().any(|x| m.contains(x));
+    if has(&["insul", "wool", "eps", "xps", "foam", "membrane"]) || m == "air" {
+        return 0.5;
+    }
+    if has(&["glass"]) {
+        return 25.0;
+    }
+    if has(&["brick", "masonry", "block", "stone", "screed", "plaster", "gypsum", "mortar", "tile"]) {
+        return 18.0;
+    }
+    match stuff(material) {
+        Stuff::Concrete => 25.0,
+        Stuff::Timber => 5.0,
+        Stuff::Steel if has(&["steel", "metal"]) => 78.5,
+        Stuff::Steel => 18.0,
+    }
+}
+
+pub(super) fn inside(rings: &[Vec<(f64, f64)>], p: (f64, f64)) -> bool {
+    let mut odd = false;
+    for r in rings {
+        for k in 0..r.len() {
+            let (a, b) = (r[k], r[(k + 1) % r.len()]);
+            if (a.1 > p.1) != (b.1 > p.1) && p.0 < (b.0 - a.0) * (p.1 - a.1) / (b.1 - a.1) + a.0 {
+                odd = !odd;
+            }
+        }
+    }
+    odd
+}
+
+/// Convex outline of plan points, counter-clockwise.
+pub(super) fn hull(points: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut p = points.to_vec();
+    p.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    p.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6);
+    if p.len() < 3 {
+        return p;
+    }
+    let cross = |o: (f64, f64), a: (f64, f64), b: (f64, f64)| (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0);
+    let half = |q: Vec<(f64, f64)>| {
+        let mut h: Vec<(f64, f64)> = vec![];
+        for c in q {
+            while h.len() >= 2 && cross(h[h.len() - 2], h[h.len() - 1], c) <= 1e-9 {
+                h.pop();
+            }
+            h.push(c);
+        }
+        h.pop();
+        h
+    };
+    let mut out = half(p.clone());
+    p.reverse();
+    out.extend(half(p));
+    out
+}
+
+pub(super) fn ring_area(r: &[(f64, f64)]) -> f64 {
+    let twice: f64 = (0..r.len())
+        .map(|k| {
+            let (a, b) = (r[k], r[(k + 1) % r.len()]);
+            a.0 * b.1 - b.0 * a.1
+        })
+        .sum();
+    twice.abs() / 2.0
+}
+
+fn gap(a: P, b: P) -> f64 {
+    ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) + (a.2 - b.2).powi(2)).sqrt()
+}
+
+fn path(kind: Kind, pts: &[P]) -> Vec<f64> {
+    let mut s = vec![0.0];
+    for w in pts.windows(2) {
+        let d = if kind == Kind::Column { gap(w[0], w[1]) } else { (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1) };
+        s.push(s[s.len() - 1] + d);
+    }
+    s
+}
+
+struct Bar {
+    id: i64,
+    level: i64,
+    mtype: i64,
+    a: P,
+    b: P,
+}
+
+/// Width, depth, material and weight per metre of a section.
+#[derive(Clone, Copy)]
+struct Section {
+    b: f64,
+    h: f64,
+    stuff: Stuff,
+    g: f64,
+}
+
+fn sections(m: &Model) -> HashMap<i64, Section> {
+    let mut out = HashMap::new();
+    for (id, _, shape, mat) in m.member_types().unwrap_or_default() {
+        let shape: MemberShape = shape;
+        let (b, h) = shape.size();
+        let stuff = stuff(&mat);
+        let rho = match stuff {
+            Stuff::Steel => 78.5,
+            Stuff::Concrete => 25.0,
+            Stuff::Timber => 5.0,
+        };
+        out.insert(id, Section { b, h, stuff, g: shape.area() * rho });
+    }
+    out
+}
+
+fn unit_of(kind: Kind, b: &Bar, s: Section) -> Unit {
+    let pts = vec![b.a, b.b];
+    Unit {
+        kind,
+        ids: vec![b.id],
+        level: b.level,
+        mtype: b.mtype,
+        own: s.g * gap(b.a, b.b),
+        s: path(kind, &pts),
+        pts,
+        b: s.b,
+        h: s.h,
+        stuff: s.stuff,
+        spread: 0.0,
+        points: vec![],
+        on: vec![],
+        held: vec![],
+        roof: false,
+    }
+}
+
+/// Units of the model, not yet resting on each other.
+fn units_of(m: &Model) -> Vec<Unit> {
+    let z: HashMap<i64, f64> = m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.2)).collect();
+    let lz = |id: i64| z.get(&id).copied().unwrap_or(0.0);
+    let all = sections(m);
+    let sec = |t: i64| all.get(&t).copied().unwrap_or(Section { b: 0.2, h: 0.2, stuff: Stuff::Steel, g: 0.5 });
+    let mut out = vec![];
+    let cols: Vec<(Bar, i64, f64)> = sql_rows(
+        m,
+        "SELECT id, level, mtype, x, y, base_offset, COALESCE(tx, x), COALESCE(ty, y), COALESCE(top_level, level), top_offset FROM col ORDER BY id",
+        |r| {
+            let bar = Bar {
+                id: r.get(0)?,
+                level: r.get(1)?,
+                mtype: r.get(2)?,
+                a: (r.get(3)?, r.get(4)?, r.get(5)?),
+                b: (r.get(6)?, r.get(7)?, 0.0),
+            };
+            Ok((bar, r.get(8)?, r.get(9)?))
+        },
+    );
+    for (mut b, top, off) in cols {
+        b.a.2 += lz(b.level);
+        b.b.2 = lz(top) + off;
+        out.push(unit_of(Kind::Column, &b, sec(b.mtype)));
+    }
+    for (kind, sql) in [
+        (Kind::Beam, "SELECT id, level, mtype, ax, ay, az, bx, by, bz, 0.0 FROM beam ORDER BY id"),
+        (Kind::Truss, "SELECT id, level, chord_type, ax, ay, az, bx, by, bz, height FROM truss ORDER BY id"),
+    ] {
+        let bars: Vec<(Bar, f64)> = sql_rows(m, sql, |r| {
+            let bar = Bar {
+                id: r.get(0)?,
+                level: r.get(1)?,
+                mtype: r.get(2)?,
+                a: (r.get(3)?, r.get(4)?, r.get(5)?),
+                b: (r.get(6)?, r.get(7)?, r.get(8)?),
+            };
+            Ok((bar, r.get(9)?))
+        });
+        for (mut b, height) in bars {
+            let e = lz(b.level);
+            b.a.2 += e;
+            b.b.2 += e;
+            if (b.b.0 - b.a.0).hypot(b.b.1 - b.a.1) < 0.05 {
+                continue;
+            }
+            let mut s = sec(b.mtype);
+            if kind == Kind::Truss {
+                // two chords, the web and the gussets
+                s.h = height;
+                s.g *= 3.5;
+            }
+            out.push(unit_of(kind, &b, s));
+        }
+    }
+    let walls: Vec<(Bar, f64)> =
+        sql_rows(m, "SELECT id, level, wtype, ax, ay, bx, by, base_offset, height FROM wall ORDER BY id", |r| {
+            let bar = Bar {
+                id: r.get(0)?,
+                level: r.get(1)?,
+                mtype: r.get(2)?,
+                a: (r.get(3)?, r.get(4)?, r.get(7)?),
+                b: (r.get(5)?, r.get(6)?, r.get(7)?),
+            };
+            Ok((bar, r.get(8)?))
+        });
+    let layers: Vec<(i64, String, f64)> = layers_of(m, "wall_type_layer", "wtype");
+    for (mut b, height) in walls {
+        let e = lz(b.level);
+        b.a.2 += e;
+        b.b.2 += e;
+        if (b.b.0 - b.a.0).hypot(b.b.1 - b.a.1) < 0.05 {
+            continue;
+        }
+        let mine: Vec<&(i64, String, f64)> = layers.iter().filter(|l| l.0 == b.mtype).collect();
+        let thick: f64 = mine.iter().map(|l| l.2).sum();
+        let g: f64 = mine.iter().map(|l| l.2 * weight(&l.1)).sum();
+        let core = mine.iter().max_by(|a, b| a.2.total_cmp(&b.2)).map_or(Stuff::Concrete, |l| stuff(&l.1));
+        out.push(unit_of(Kind::Wall, &b, Section { b: thick, h: height, stuff: core, g: g * height }));
+    }
+    out
+}
+
+/// (type, material, thickness) of every layer of a type table.
+pub(super) fn layers_of(m: &Model, table: &str, key: &str) -> Vec<(i64, String, f64)> {
+    let sql = format!("SELECT {key}, material, thickness FROM {table} ORDER BY {key}, pos");
+    sql_rows(m, &sql, |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+}
+
+/// Top of a wall or column, or the line a beam or truss offers to a floor.
+fn bears_at(u: &Unit) -> f64 {
+    match u.kind {
+        Kind::Wall | Kind::Truss => (u.pts[0].2 + u.pts[1].2) / 2.0 + u.h,
+        Kind::Column => u.pts[1].2,
+        Kind::Beam => u.pts.iter().map(|p| p.2).sum::<f64>() / u.pts.len() as f64,
+    }
+}
+
+/// A column or wall that holds the point `p` of a member `h` deep: which, and how far along it.
+fn post_under(units: &[Unit], p: P, h: f64, me: usize) -> Option<(usize, f64)> {
+    let mut best: Option<(f64, usize, f64)> = None;
+    for (i, u) in units.iter().enumerate() {
+        let (off, s) = match u.kind {
+            _ if i == me => continue,
+            Kind::Column => {
+                let (a, b) = (u.pts[0], u.pts[1]);
+                if p.2 < a.2 + 0.3 || p.2 > b.2 + h / 2.0 + 0.4 {
+                    continue;
+                }
+                let t = ((p.2 - a.2) / (b.2 - a.2).max(1e-6)).clamp(0.0, 1.0);
+                let q = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+                ((p.0 - q.0).hypot(p.1 - q.1), u.len() * t)
+            }
+            Kind::Wall => {
+                if u.b < BEARING || p.2 < u.pts[0].2 + 0.3 || p.2 > u.pts[0].2 + u.h + h / 2.0 + 0.4 {
+                    continue;
+                }
+                let f = u.foot(p);
+                // a column in the wall goes first
+                ((f.0 - u.b / 2.0).max(0.0) + 0.1, f.1)
+            }
+            _ => continue,
+        };
+        if off <= REACH && best.is_none_or(|b| off < b.0) {
+            best = Some((off, i, s));
+        }
+    }
+    best.map(|b| (b.1, b.2))
+}
+
+/// The beam or truss that holds the point `p` of unit `me` away from its own ends.
+fn on_beam(units: &[Unit], me: usize, p: P) -> Option<(usize, f64)> {
+    let mut best: Option<(f64, usize, f64)> = None;
+    for (i, u) in units.iter().enumerate() {
+        if i == me || !matches!(u.kind, Kind::Beam | Kind::Truss) {
+            continue;
+        }
+        let (off, s, z) = u.foot(p);
+        let z = if u.kind == Kind::Truss { z + u.h } else { z };
+        let dz = p.2 - z;
+        let reach = (units[me].h.min(1.0) + u.h.min(1.0)) / 2.0 + 0.15;
+        if off > 0.3 || dz.abs() > reach || s < 0.05 || s > u.len() - 0.05 {
+            continue;
+        }
+        let (d, e) = (units[me].dir(), u.dir());
+        if units[me].kind != Kind::Column && (d.0 * e.0 + d.1 * e.1).abs() > ALONG {
+            continue;
+        }
+        let k = off + dz.abs() / 4.0;
+        if best.is_none_or(|b| k < b.0) {
+            best = Some((k, i, s));
+        }
+    }
+    best.map(|b| (b.1, b.2))
+}
+
+fn end_of(u: &Unit, last: bool) -> P {
+    if last {
+        u.pts[u.pts.len() - 1]
+    } else {
+        u.pts[0]
+    }
+}
+
+/// Two beams that meet end to end: their indices, and whether each meets at its last point.
+type Joint = (usize, usize, bool, bool);
+
+/// The best pair of beams in line that meet at a joint nothing else holds. First come those
+/// whose far ends stand on columns, then the inclined ones, then the short ones.
+fn next_joint(units: &[Unit]) -> Option<Joint> {
+    let beams: Vec<usize> = (0..units.len()).filter(|i| units[*i].kind == Kind::Beam).collect();
+    let mut best: Option<((i64, i64, i64), Joint)> = None;
+    for (x, &i) in beams.iter().enumerate() {
+        for &j in &beams[x + 1..] {
+            let (di, dj) = (units[i].dir(), units[j].dir());
+            if (di.0 * dj.0 + di.1 * dj.1).abs() < ALONG {
+                continue;
+            }
+            for (ei, ej) in [(false, false), (false, true), (true, false), (true, true)] {
+                let (p, q) = (end_of(&units[i], ei), end_of(&units[j], ej));
+                if gap(p, q) > 0.1
+                    || post_under(units, p, units[i].h, i).is_some()
+                    || on_beam(units, i, p).is_some()
+                    || on_beam(units, j, q).is_some()
+                {
+                    continue;
+                }
+                let far = |u: usize, last: bool| i64::from(post_under(units, end_of(&units[u], !last), units[u].h, u).is_some());
+                let rise = |u: usize| ((units[u].z().1 - units[u].z().0) * 10.0).round() as i64;
+                let long = ((units[i].len() + units[j].len()) * 10.0).round() as i64;
+                let key = (far(i, ei) + far(j, ej), rise(i) + rise(j), -long);
+                if best.as_ref().is_none_or(|b| key > b.0) {
+                    best = Some((key, (i, j, ei, ej)));
+                }
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// Beams that continue each other (rafters at a ridge, spliced girders) become one unit. Where
+/// two such lines cross, the better pair of [`next_joint`] goes through and the other rests on it.
+fn join_chains(units: &mut Vec<Unit>) {
+    while let Some((i, j, ei, ej)) = next_joint(units) {
+        let other = units.remove(j);
+        let u = &mut units[i];
+        let mut a = std::mem::take(&mut u.pts);
+        if !ei {
+            a.reverse();
+        }
+        let mut b = other.pts;
+        if ej {
+            b.reverse();
+        }
+        a.extend(b.into_iter().skip(1));
+        u.s = path(Kind::Beam, &a);
+        u.pts = a;
+        u.ids.extend(other.ids);
+        u.own += other.own;
+        u.h = u.h.max(other.h);
+    }
+}
+
+/// What unit `i` stands on.
+fn held_by(units: &[Unit], i: usize) -> Vec<(f64, usize, f64)> {
+    let u = &units[i];
+    let mut on = vec![];
+    match u.kind {
+        Kind::Beam | Kind::Truss => {
+            let last = u.pts.len() - 1;
+            // a truss bears on its bottom chord
+            let (lift, h) = if u.kind == Kind::Truss { (0.1, 0.4) } else { (0.0, u.h) };
+            for (k, p) in u.pts.iter().enumerate() {
+                if let Some((j, t)) = post_under(units, (p.0, p.1, p.2 + lift), h, i) {
+                    on.push((u.s[k], j, t));
+                } else if k == 0 || k == last {
+                    if let Some((j, t)) = on_beam(units, i, *p) {
+                        on.push((u.s[k], j, t));
+                    }
+                }
+            }
+            // columns it runs over, and beams it lies on top of
+            for (j, o) in units.iter().enumerate().filter(|(j, _)| *j != i) {
+                if o.kind == Kind::Column {
+                    let (foot, top) = (o.pts[0], o.pts[1]);
+                    let (off, s, z) = u.foot(top);
+                    if off <= 0.25 && s > REACH && s < u.len() - REACH && top.2 > z - h / 2.0 - 0.4 && foot.2 < z - 0.3 {
+                        on.push((s, j, (z - foot.2).clamp(0.0, o.len())));
+                    }
+                } else if matches!(o.kind, Kind::Beam | Kind::Truss) {
+                    let Some((s, t, dz)) = crossing(u, o) else { continue };
+                    let reach = (u.h.min(1.0) + o.h.min(1.0)) / 2.0 + 0.15;
+                    if s > REACH && s < u.len() - REACH && dz > 0.08 && dz <= reach {
+                        on.push((s, j, t));
+                    }
+                }
+            }
+        }
+        Kind::Column => {
+            let p = u.pts[0];
+            let below = units.iter().position(|o| {
+                let t = o.pts[1];
+                o.kind == Kind::Column
+                    && o.ids != u.ids
+                    && (t.0 - p.0).hypot(t.1 - p.1) <= REACH
+                    && (t.2 - p.2).abs() <= 0.8
+                    && o.pts[0].2 < p.2 - 0.5
+            });
+            if let Some(j) = below {
+                on.push((0.0, j, units[j].len()));
+            } else if let Some(x) = on_beam(units, i, p).or_else(|| wall_under(units, i, p)) {
+                on.push((0.0, x.0, x.1));
+            }
+        }
+        Kind::Wall => {
+            for t in [0.25, 0.75] {
+                let p = u.at(u.len() * t);
+                if let Some(x) = wall_under(units, i, p).or_else(|| beam_below(units, i, p)) {
+                    on.push((u.len() * t, x.0, x.1));
+                }
+            }
+        }
+    }
+    on
+}
+
+fn rest(units: &mut [Unit]) {
+    let on: Vec<Vec<(f64, usize, f64)>> = (0..units.len()).map(|i| held_by(units, i)).collect();
+    for (i, v) in on.into_iter().enumerate() {
+        for (_, j, t) in &v {
+            units[*j].held.push(*t);
+        }
+        units[i].on = v;
+    }
+}
+
+/// The wall whose top is under the foot `p` of unit `me`.
+fn wall_under(units: &[Unit], me: usize, p: P) -> Option<(usize, f64)> {
+    units.iter().enumerate().find_map(|(j, o)| {
+        if j == me || o.kind != Kind::Wall || o.b < BEARING || o.pts[0].2 > p.2 - 0.5 || (o.pts[0].2 + o.h - p.2).abs() > 0.8 {
+            return None;
+        }
+        let f = o.foot(p);
+        (f.0 <= o.b / 2.0 + 0.1).then_some((j, f.1))
+    })
+}
+
+/// A beam along which a wall stands.
+fn beam_below(units: &[Unit], me: usize, p: P) -> Option<(usize, f64)> {
+    units.iter().enumerate().find_map(|(j, o)| {
+        if j == me || o.kind != Kind::Beam {
+            return None;
+        }
+        let f = o.foot(p);
+        (f.0 <= 0.3 && (-0.2..0.9).contains(&(p.2 - f.2))).then_some((j, f.1))
+    })
+}
+
+/// Where two lines cross in plan: distance along each and how far `a` lies above `b`.
+fn crossing(a: &Unit, b: &Unit) -> Option<(f64, f64, f64)> {
+    let on_it = -1e-6..=1.0 + 1e-6;
+    for i in 0..a.pts.len() - 1 {
+        for j in 0..b.pts.len() - 1 {
+            let (p, q, r, s) = (a.pts[i], a.pts[i + 1], b.pts[j], b.pts[j + 1]);
+            let (u, v) = ((q.0 - p.0, q.1 - p.1), (s.0 - r.0, s.1 - r.1));
+            let det = u.0 * v.1 - u.1 * v.0;
+            if det.abs() < 1e-6 {
+                continue;
+            }
+            let w = (r.0 - p.0, r.1 - p.1);
+            let (t, k) = ((w.0 * v.1 - w.1 * v.0) / det, (w.0 * u.1 - w.1 * u.0) / det);
+            if !on_it.contains(&t) || !on_it.contains(&k) {
+                continue;
+            }
+            let zb = r.2 + (s.2 - r.2) * k + if b.kind == Kind::Truss { b.h } else { 0.0 };
+            let za = p.2 + (q.2 - p.2) * t;
+            return Some((a.s[i] + (a.s[i + 1] - a.s[i]) * t, b.s[j] + (b.s[j + 1] - b.s[j]) * k, za - zb));
+        }
+    }
+    None
+}
+
+/// One row of the roof table: id, level, layers, kind, offset and the line of an extrusion.
+struct RoofRow {
+    id: i64,
+    level: i64,
+    stype: i64,
+    kind: String,
+    offset: f64,
+    line: [Option<f64>; 5],
+}
+
+/// Floors and roofs of the model with their own weight and the assumed loads.
+fn decks_of(m: &Model, l: &Loads) -> Vec<Deck> {
+    let z: HashMap<i64, f64> = m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.2)).collect();
+    let layers = layers_of(m, "slab_type_layer", "stype");
+    let of = |t: i64| {
+        let mine = layers.iter().filter(|l| l.0 == t);
+        mine.fold((0.0, 0.0), |a, l| (a.0 + l.2, a.1 + l.2 * weight(&l.1)))
+    };
+    let mut out = vec![];
+    let slabs: Vec<(i64, i64, i64, f64)> =
+        sql_rows(m, "SELECT id, level, stype, offset FROM slab ORDER BY id", |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)));
+    for (id, level, t, off) in slabs {
+        let rings = m.slab_rings(id).unwrap_or_default();
+        if rings.is_empty() {
+            continue;
+        }
+        let (thick, own) = of(t);
+        out.push(Deck {
+            name: format!("slab:{id}"),
+            slab: Some(id),
+            rings,
+            top: z.get(&level).copied().unwrap_or(0.0) + off,
+            thick,
+            load: own + l.dead + l.live,
+            span: 0.0,
+            by: vec![],
+        });
+    }
+    let roofs: Vec<RoofRow> =
+        sql_rows(m, "SELECT id, level, stype, kind, offset, ax, ay, bx, by, depth FROM roof ORDER BY id", |r| {
+            Ok(RoofRow {
+                id: r.get(0)?,
+                level: r.get(1)?,
+                stype: r.get(2)?,
+                kind: r.get(3)?,
+                offset: r.get(4)?,
+                line: [r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?],
+            })
+        });
+    for f in roofs {
+        let ring: Vec<(f64, f64)> = match f.line {
+            [Some(ax), Some(ay), Some(bx), Some(by), Some(d)] if f.kind == "extrusion" => {
+                let len = (bx - ax).hypot(by - ay).max(1e-9);
+                let n = (-(by - ay) / len * d, (bx - ax) / len * d);
+                vec![(ax, ay), (bx, by), (bx + n.0, by + n.1), (ax + n.0, ay + n.1)]
+            }
+            _ => {
+                let sql = format!("SELECT x, y FROM roof_vertex WHERE roof={} ORDER BY idx", f.id);
+                sql_rows(m, &sql, |r| Ok((r.get(0)?, r.get(1)?)))
+            }
+        };
+        if ring.len() < 3 {
+            continue;
+        }
+        let (thick, own) = of(f.stype);
+        out.push(Deck {
+            name: format!("roof:{}", f.id),
+            slab: None,
+            rings: vec![ring],
+            top: z.get(&f.level).copied().unwrap_or(0.0) + f.offset,
+            thick,
+            load: own + l.roof,
+            span: 0.0,
+            by: vec![],
+        });
+    }
+    out
+}
+
+/// Units under a floor; girders that three or more others hand their load to are left out.
+fn carriers(units: &[Unit], d: &Deck) -> Vec<usize> {
+    let roof = d.slab.is_none();
+    let near = |p: P| {
+        const OFF: [(f64, f64); 5] = [(0.0, 0.0), (0.4, 0.0), (-0.4, 0.0), (0.0, 0.4), (0.0, -0.4)];
+        OFF.iter().any(|o| inside(&d.rings, (p.0 + o.0, p.1 + o.1)))
+    };
+    let (lo, hi) = (d.top - d.thick, d.top);
+    let under: Vec<usize> = (0..units.len())
+        .filter(|i| {
+            let u = &units[*i];
+            if !matches!(u.kind, Kind::Beam | Kind::Truss) {
+                return false;
+            }
+            let z = bears_at(u);
+            let fits = if roof { z > lo - 1.0 && u.roof_level(units) } else { z > lo - 1.2 && z < hi + 0.15 };
+            fits && near(u.middle())
+        })
+        .collect();
+    let mut v = first_line(units, &under);
+    let touched: Vec<usize> = v.iter().flat_map(|i| units[*i].on.iter().map(|o| o.1)).collect();
+    for (i, u) in units.iter().enumerate() {
+        let z = bears_at(u);
+        let top = z > lo - 0.6 && (z < hi + 0.1 || roof);
+        let through = z > hi;
+        let post = match u.kind {
+            Kind::Column => !touched.contains(&i) && near(u.pts[1]),
+            Kind::Wall => u.b >= BEARING && near(u.middle()),
+            _ => false,
+        };
+        if post && (top || through) && u.pts[0].2 < lo - 0.5 {
+            v.push(i);
+        }
+    }
+    v
+}
+
+/// The members of `group` a deck lies on: those that carry three or more others of it are fed
+/// by them.
+fn first_line(units: &[Unit], group: &[usize]) -> Vec<usize> {
+    let fed = |j: usize| group.iter().filter(|i| units[**i].on.iter().any(|o| o.1 == j)).count();
+    let v: Vec<usize> = group.iter().copied().filter(|j| fed(*j) < 3).collect();
+    if v.is_empty() {
+        group.to_vec()
+    } else {
+        v
+    }
+}
+
+/// Spreads a deck over its carriers by the nearest one to every cell.
+fn spread(units: &mut [Unit], d: &mut Deck) {
+    let Some(o) = d.rings.first() else { return };
+    let (x0, x1) = o.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p.0), a.1.max(p.0)));
+    let (y0, y1) = o.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p.1), a.1.max(p.1)));
+    let step = (((x1 - x0) * (y1 - y0)).max(0.0) / 3000.0).sqrt().clamp(0.2, 1.5);
+    let (nx, ny) = (((x1 - x0) / step).ceil().max(1.0) as usize, ((y1 - y0) / step).ceil().max(1.0) as usize);
+    let (dx, dy) = ((x1 - x0) / nx as f64, (y1 - y0) / ny as f64);
+    let holes: f64 = d.rings[1..].iter().map(|r| ring_area(r)).sum();
+    let area = (ring_area(o) - holes).max(0.0);
+    let (mut hits, mut cells, mut far) = (vec![0usize; d.by.len()], 0usize, 0.0f64);
+    for i in 0..nx {
+        for j in 0..ny {
+            let p = (x0 + dx * (i as f64 + 0.5), y0 + dy * (j as f64 + 0.5));
+            if !inside(&d.rings, p) {
+                continue;
+            }
+            cells += 1;
+            let mut best = (f64::INFINITY, 0);
+            for (k, u) in d.by.iter().enumerate() {
+                let off = units[*u].foot((p.0, p.1, 0.0)).0;
+                if off < best.0 - 1e-6 {
+                    best = (off, k);
+                }
+            }
+            if best.0.is_finite() {
+                hits[best.1] += 1;
+                far = far.max(best.0);
+            }
+        }
+    }
+    for (k, u) in d.by.iter().enumerate() {
+        units[*u].spread += d.load * area * hits[k] as f64 / cells.max(1) as f64;
+    }
+    d.span = 2.0 * far;
+}
+
+/// Beams without a slab or roof over them: the top ones carry light roofing, the others an
+/// assumed floor, over the convex outline of their storey.
+fn bare_frames(units: &mut [Unit], decks: &mut Vec<Deck>, l: &Loads, notes: &mut Vec<String>) {
+    let taken: Vec<usize> = decks.iter().flat_map(|d| d.by.iter().copied()).collect();
+    let fed: Vec<usize> = taken.iter().flat_map(|i| units[*i].on.iter().map(|o| o.1)).collect();
+    let mut bare: Vec<usize> = (0..units.len())
+        .filter(|i| matches!(units[*i].kind, Kind::Beam | Kind::Truss) && !units[*i].on.is_empty())
+        .filter(|i| !taken.contains(i) && !fed.contains(i))
+        .collect();
+    bare.sort_by(|a, b| bears_at(&units[*a]).total_cmp(&bears_at(&units[*b])));
+    let mut groups: Vec<Vec<usize>> = vec![];
+    for i in bare {
+        let z = bears_at(&units[i]);
+        match groups.last_mut() {
+            Some(g) if z - bears_at(&units[g[g.len() - 1]]) < 1.6 => g.push(i),
+            _ => groups.push(vec![i]),
+        }
+    }
+    let n = groups.len();
+    for (k, g) in groups.into_iter().enumerate() {
+        let pts: Vec<(f64, f64)> = g.iter().flat_map(|i| units[*i].pts.iter().map(|p| (p.0, p.1))).collect();
+        let ring = hull(&pts);
+        if ring.len() < 3 || ring_area(&ring) < 4.0 || g.len() < 3 {
+            continue;
+        }
+        let z = g.iter().map(|i| bears_at(&units[*i])).fold(f64::NEG_INFINITY, f64::max);
+        let roof = k + 1 == n && !decks.iter().any(|d| d.top > z + 1.0);
+        let load = if roof { l.roof } else { 3.5 + l.dead + l.live };
+        let mut d = Deck {
+            name: if roof { "light roof".into() } else { "assumed floor".into() },
+            slab: None,
+            rings: vec![ring],
+            top: z,
+            thick: 0.0,
+            load,
+            span: 0.0,
+            by: first_line(units, &g),
+        };
+        spread(units, &mut d);
+        if roof {
+            for i in &g {
+                units[*i].roof = true;
+            }
+            notes.push(format!("{:.1} kN/m2 of light roofing with snow or maintenance load lies on the {} top members", l.roof, g.len()));
+        } else {
+            notes.push(format!("no slab is drawn over the {} beams near {z:.1} m: a floor of {load:.1} kN/m2 was assumed there", g.len()));
+        }
+        decks.push(d);
+    }
+}
+
+/// Columns and walls that start on a slab hand their load to its nearest carrier.
+fn plant(units: &mut [Unit], decks: &[Deck]) {
+    for i in 0..units.len() {
+        if !matches!(units[i].kind, Kind::Column | Kind::Wall) || !units[i].on.is_empty() {
+            continue;
+        }
+        let p = if units[i].kind == Kind::Wall { units[i].middle() } else { units[i].pts[0] };
+        let deck = decks.iter().find(|d| {
+            d.slab.is_some() && d.by.iter().any(|u| *u != i) && (d.top - p.2).abs() <= 0.6 && inside(&d.rings, (p.0, p.1))
+        });
+        let Some(d) = deck else { continue };
+        let near = d.by.iter().copied().filter(|u| *u != i).map(|u| (units[u].foot(p), u));
+        if let Some((f, u)) = near.min_by(|x, y| x.0 .0.total_cmp(&y.0 .0)) {
+            let t = if units[u].kind == Kind::Column { units[u].len() } else { f.1 };
+            units[i].on.push((0.0, u, t));
+        }
+    }
+}
+
+/// Every unit, each after all that rest on it, hands its load down.
+fn hand_down(units: &mut [Unit], notes: &mut Vec<String>) {
+    let n = units.len();
+    let mut wait = vec![0usize; n];
+    for u in units.iter() {
+        for o in &u.on {
+            wait[o.1] += 1;
+        }
+    }
+    let mut done = vec![false; n];
+    let mut lost = 0usize;
+    for _ in 0..n {
+        let next = (0..n).filter(|i| !done[*i]).min_by(|a, b| {
+            wait[*a].cmp(&wait[*b]).then(units[*b].z().1.total_cmp(&units[*a].z().1)).then(a.cmp(b))
+        });
+        let Some(i) = next else { break };
+        done[i] = true;
+        let on = units[i].on.clone();
+        for o in &on {
+            wait[o.1] = wait[o.1].saturating_sub(1);
+        }
+        if on.is_empty() {
+            lost += usize::from(matches!(units[i].kind, Kind::Beam | Kind::Truss));
+            continue;
+        }
+        for (k, r) in reactions(&units[i]).into_iter().enumerate() {
+            let (mut to, mut at) = (on[k].1, on[k].2);
+            // a unit already done (two that carry each other) passes it on to what holds it
+            for _ in 0..8 {
+                if !done[to] {
+                    break;
+                }
+                let near = units[to].on.iter().min_by(|a, b| (a.0 - at).abs().total_cmp(&(b.0 - at).abs()));
+                let Some(x) = near else { break };
+                (to, at) = (x.1, x.2);
+            }
+            units[to].points.push((at, r));
+        }
+    }
+    if lost > 0 {
+        notes.push(format!("{lost} beams rest on nothing: their load is in no column or foundation"));
+    }
+}
+
+/// The load of a unit at each of its supports, in the order of `on`.
+fn reactions(u: &Unit) -> Vec<f64> {
+    let mut out = vec![0.0; u.on.len()];
+    if u.on.len() == 1 || matches!(u.kind, Kind::Column | Kind::Wall) {
+        out.fill(u.total() / u.on.len() as f64);
+        return out;
+    }
+    let mut order: Vec<usize> = (0..u.on.len()).collect();
+    order.sort_by(|a, b| u.on[*a].0.total_cmp(&u.on[*b].0));
+    let mut put = |x: f64, p: f64| match order.iter().position(|o| u.on[*o].0 >= x) {
+        Some(0) => out[order[0]] += p,
+        None => out[order[order.len() - 1]] += p,
+        Some(k) => {
+            let (i, j) = (order[k - 1], order[k]);
+            let (a, b) = (u.on[i].0, u.on[j].0);
+            let t = if b - a < 1e-9 { 0.5 } else { (x - a) / (b - a) };
+            out[i] += p * (1.0 - t);
+            out[j] += p * t;
+        }
+    };
+    const N: usize = 60;
+    let w = (u.own + u.spread) / N as f64;
+    for k in 0..N {
+        put(u.len() * (k as f64 + 0.5) / N as f64, w);
+    }
+    for (x, p) in &u.points {
+        put(*x, *p);
+    }
+    out
+}
+
+/// The load take-down of the whole model.
+pub(super) fn take_down(m: &Model, l: &Loads) -> TakeDown {
+    let mut units = units_of(m);
+    join_chains(&mut units);
+    rest(&mut units);
+    let mut notes = vec![];
+    let mut decks = decks_of(m, l);
+    for d in &mut decks {
+        d.by = carriers(&units, d);
+        if !d.by.is_empty() {
+            spread(&mut units, d);
+        }
+    }
+    bare_frames(&mut units, &mut decks, l, &mut notes);
+    plant(&mut units, &decks);
+    hand_down(&mut units, &mut notes);
+    TakeDown { units, decks, notes }
+}
+
+impl TakeDown {
+    /// Columns and walls that nothing below carries, with the load at their foot.
+    pub(super) fn bases(&self) -> Vec<&Unit> {
+        let carries = |u: &&Unit| u.kind == Kind::Column || (u.kind == Kind::Wall && u.b >= BEARING);
+        self.units.iter().filter(|u| u.on.is_empty()).filter(carries).collect()
+    }
+
+    /// The unit a member belongs to.
+    pub(super) fn of(&self, kind: Kind, id: i64) -> Option<&Unit> {
+        self.units.iter().find(|u| u.kind == kind && u.ids.contains(&id))
+    }
+
+    /// A clear-span roof line: rafters from column to column with nothing between, longer than
+    /// 9 m. Its knees are taken stiff, so the frame resists sideways by itself.
+    pub(super) fn portal(&self, u: &Unit) -> bool {
+        u.kind == Kind::Beam
+            && u.roof
+            && u.len() > 9.0
+            && u.supports().len() == 2
+            && u.on.iter().all(|o| self.units[o.1].kind == Kind::Column)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddc_model::{BeamJoin, BeamSpec, ColumnSpec, LayerSpec, SlabSpec};
+
+    fn model() -> (Model, i64, i64, i64) {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("A", 0.0).unwrap();
+        let l1 = m.add_level("B", 3.5).unwrap();
+        let t = m.add_member_type("C 400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        (m, l0, l1, t)
+    }
+
+    fn col(m: &mut Model, l: i64, t: i64, at: (f64, f64), h: f64) {
+        let s = ColumnSpec {
+            level: l,
+            top_level: None,
+            member_type: t,
+            structural: true,
+            at,
+            base_offset: 0.0,
+            top_offset: h,
+            rotation: 0.0,
+            top_at: None,
+        };
+        m.add_column(&s).unwrap();
+    }
+
+    fn beam(m: &mut Model, l: i64, t: i64, a: P, b: P) {
+        let s = BeamSpec {
+            level: l,
+            member_type: t,
+            a,
+            b,
+            bulge: 0.0,
+            yjust: Default::default(),
+            zjust: Default::default(),
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::None,
+            join_end: BeamJoin::None,
+            top_level: None,
+        };
+        m.add_beam(&s).unwrap();
+    }
+
+    #[test]
+    fn a_flat_slab_hands_its_whole_load_to_the_columns() {
+        let (mut m, l0, l1, t) = model();
+        for x in [0.0, 6.0, 12.0] {
+            for y in [0.0, 6.0] {
+                col(&mut m, l0, t, (x, y), 3.3);
+            }
+        }
+        let st = m.add_slab_type("S 200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 6.0), (0.0, 6.0)];
+        m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let td = take_down(&m, &Loads::default());
+        let bases = td.bases();
+        assert_eq!(bases.len(), 6);
+        let own = 6.0 * 0.16 * 25.0 * 3.3;
+        let sum: f64 = bases.iter().map(|u| u.total()).sum();
+        assert!((sum - (72.0 * 9.5 + own)).abs() < 0.02 * sum, "{sum}");
+        let mid = td.units.iter().find(|u| u.pts[0].0 == 6.0).unwrap();
+        assert!((mid.spread - 18.0 * 9.5).abs() < 9.0, "half of both bays: {}", mid.spread);
+    }
+
+    #[test]
+    fn rafters_make_one_frame_and_purlins_rest_on_it() {
+        let (mut m, l0, _, t) = model();
+        for x in [0.0, 6.0, 12.0] {
+            col(&mut m, l0, t, (x, 0.0), 6.0);
+            col(&mut m, l0, t, (x, 20.0), 6.0);
+            beam(&mut m, l0, t, (x, 0.0, 6.0), (x, 10.0, 7.0));
+            beam(&mut m, l0, t, (x, 10.0, 7.0), (x, 20.0, 6.0));
+        }
+        for (y, z) in [(0.0, 6.0), (5.0, 6.5), (10.0, 7.0), (15.0, 6.5), (20.0, 6.0)] {
+            for x in [0.0, 6.0] {
+                beam(&mut m, l0, t, (x, y, z), (x + 6.0, y, z));
+            }
+        }
+        let td = take_down(&m, &Loads { roof: 1.0, ..Loads::default() });
+        let frames: Vec<&Unit> = td.units.iter().filter(|u| td.portal(u)).collect();
+        assert_eq!(frames.len(), 3, "each pair of rafters is one line");
+        assert!(frames.iter().all(|u| u.ids.len() == 2 && (u.len() - 20.0).abs() < 1e-6));
+        let load: f64 = td.units.iter().map(|u| u.spread).sum();
+        assert!((load - 240.0).abs() < 1.0, "{load}");
+        let base: f64 = td.bases().iter().map(|u| u.total()).sum();
+        let own: f64 = td.units.iter().map(|u| u.own).sum();
+        assert!((base - load - own).abs() < 0.01 * base, "nothing is lost: {base} of {}", load + own);
+    }
+
+    #[test]
+    fn spans_follow_the_simple_beam() {
+        let (mut m, l0, _, t) = model();
+        col(&mut m, l0, t, (0.0, 0.0), 3.0);
+        col(&mut m, l0, t, (8.0, 0.0), 3.0);
+        beam(&mut m, l0, t, (0.0, 0.0, 3.0), (10.0, 0.0, 3.0));
+        let td = take_down(&m, &Loads::default());
+        let u = td.units.iter().find(|u| u.kind == Kind::Beam).unwrap();
+        let s = u.spans();
+        assert_eq!(s.len(), 2, "{s:?}");
+        let main = s.iter().find(|s| !s.cantilever).unwrap();
+        assert!((main.m - 4.0 * 64.0 / 8.0).abs() < 0.1, "{main:?}");
+        assert!(s.iter().any(|s| s.cantilever && (s.l - 2.0).abs() < 0.05));
+    }
+
+    #[test]
+    fn outlines() {
+        let h = hull(&[(0.0, 0.0), (4.0, 0.0), (2.0, 1.0), (4.0, 3.0), (0.0, 3.0)]);
+        assert_eq!(h.len(), 4);
+        assert!((ring_area(&h) - 12.0).abs() < 1e-9);
+        assert!(inside(&[h], (2.0, 1.5)));
+    }
+}

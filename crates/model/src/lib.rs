@@ -594,7 +594,7 @@ pub use stats::{
 };
 pub use struct_ext::{density, quantity_kind, StructBody, StructQty, TakeoffRow, STRUCT_KINDS};
 pub use struct_views::{StructClass, StructPrim};
-pub use conn_suggest::{ConnSuggestion, SUGGEST_MAX};
+pub use conn_suggest::{ConnSuggestion, FrameJoints, SUGGEST_MAX};
 pub use steel_conn::{steel_conn_rebuilds, ConnSkip, SteelConnReport, SteelConnSpec, STEEL_MEMBER_KINDS};
 pub use steel_frame::SteelFrameIds;
 pub use gridshell::{

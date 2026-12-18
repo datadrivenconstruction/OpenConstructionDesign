@@ -1551,7 +1551,11 @@ pub fn compile_tool(
         ToolAct::Views(step) => ToolStep::Views(step.clone()),
         ToolAct::Viewport { id, def } => ToolStep::Viewport { id: *id, def: def.clone() },
         ToolAct::ViewDims(step) => ToolStep::ViewDims(step.clone()),
-        ToolAct::Build(b) => ToolStep::Build(b.clone()),
+        ToolAct::Build(b) => {
+            let b = b.resolved(&cx.ed.model).map_err(PlanError)?;
+            cx.declared.extend(b.edited());
+            ToolStep::Build(b)
+        }
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })

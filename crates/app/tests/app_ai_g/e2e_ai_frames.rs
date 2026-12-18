@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Whole frames from one request (`demo_frames.json`): a steel hall, a concrete frame, a timber
+//! house, a fan-shaped steel frame on soft soil and a pavilion on a slope are drawn member by
+//! member and then sized, stiffened, founded, joined and reinforced by the structure tools. Each
+//! result is read back as a person would look at it, and goes through IFC and back.
+
+use crate::e2e_ai_common::*;
+use crate::e2e_ai_structure::{n, sound};
+use ddc_app::editor::Editor;
+use ddc_model::Model;
+use serde_json::{json, Value as J};
+
+const FRAMES: &str = include_str!("../../src/ai/ui/demo_frames.json");
+
+/// The scene applied, and the parsed replies of the structure tools by name.
+fn build(name: &str) -> (Editor, Vec<(String, J)>) {
+    let all: J = serde_json::from_str(FRAMES).unwrap();
+    let calls = all[name]["turns"][0].as_array().unwrap_or_else(|| panic!("no scene {name}")).clone();
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (mut s, p) = run(&mut ed, calls.iter().map(|c| tool(c[0].as_str().unwrap(), c[1].clone())).collect());
+    let mut out = vec![];
+    for (c, (text, err)) in calls.iter().zip(tool_results(&p)) {
+        let what = c[0].as_str().unwrap();
+        assert!(!err, "{what} refused: {text}");
+        if !matches!(what, "create_elements" | "create_level" | "create_terrain") {
+            eprintln!("{name} {what}: {text}");
+            out.push((what.to_string(), serde_json::from_str(&text).unwrap_or_else(|e| panic!("{what}: {e}: {text}"))));
+        }
+    }
+    apply_and_check(&mut s, &mut ed);
+    (ed, out)
+}
+
+fn reply<'a>(r: &'a [(String, J)], tool: &str) -> &'a J {
+    &r.iter().find(|x| x.0 == tool).unwrap_or_else(|| panic!("no call of {tool}")).1
+}
+
+/// Every reply names its results and what it assumed, and that it is no verification.
+fn honest(r: &[(String, J)]) {
+    for (tool, j) in r {
+        assert!(j["result"].as_array().is_some_and(|v| !v.is_empty()), "{tool}: {j}");
+        assert!(j["assumptions"].as_array().is_some_and(|v| !v.is_empty()), "{tool}: {j}");
+        let status = j["status"].as_str().unwrap_or_default().to_lowercase();
+        assert!(status.contains("engineer"), "{tool}: {status}");
+        if tool != "connect_frame" {
+            assert!(status.contains("preliminary") && status.contains("not a code verification"), "{tool}: {status}");
+        }
+    }
+}
+
+fn num(m: &Model, sql: &str) -> f64 {
+    m.sql().query_row(sql, [], |r| r.get::<_, Option<f64>>(0)).unwrap().unwrap_or(f64::NAN)
+}
+
+/// Out to IFC and back: the new elements keep their number and concrete volume.
+fn through_ifc(ed: &Editor) -> String {
+    let text = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+    let mut back = Model::open(":memory:").unwrap();
+    let rep = ddc_io::ifc::import_ifc(&mut back, text.as_bytes()).unwrap();
+    for t in ["col", "beam", "brace", "iso_footing", "strip_footing", "raft", "wall"] {
+        assert_eq!(n(&back, t), n(&ed.model, t), "{t} after IFC: {:?}", rep.as_mesh);
+    }
+    let volume = |m: &Model| -> f64 {
+        m.struct_part_bodies(None).unwrap().iter().filter(|p| matches!(p.kind, "footing" | "strip_footing" | "raft")).map(|p| p.volume).sum()
+    };
+    let (a, b) = (volume(&ed.model), volume(&back));
+    assert!((a - b).abs() < 0.01 * a.max(0.1), "foundation concrete {a:.3} m3 came back as {b:.3}");
+    text
+}
+
+#[test]
+fn a_steel_hall_is_sized_braced_founded_and_joined() {
+    let (ed, r) = build("hall");
+    honest(&r);
+    let m = &ed.model;
+    assert_eq!((n(m, "col"), n(m, "iso_footing")), (14, 14), "a pad under every column");
+    assert!(n(m, "brace") >= 16, "walls and roof are braced: {}", n(m, "brace"));
+    // a rafter over 20 m is deeper than a purlin over 6 m
+    let depth = |cond: &str| num(m, &format!("SELECT max(CAST(substr(t.shape, 3) AS REAL)) FROM beam b JOIN member_type t ON t.id=b.mtype WHERE {cond}"));
+    let (rafter, purlin) = (depth("b.ax=b.bx"), depth("b.ay=b.by AND b.ay NOT IN (0, 10, 20)"));
+    assert!(rafter > purlin, "rafter {rafter} purlin {purlin}");
+    // feet, knees, ridges and purlins are joined
+    let of = |k: &str| num(m, &format!("SELECT count(*) FROM steel_conn WHERE kind='{k}'")) as i64;
+    assert_eq!(of("base_plate"), 14);
+    assert!(of("purlin_cleat") >= 36, "{}", reply(&r, "connect_frame"));
+    assert!(n(m, "steel_conn") > 80, "{}", reply(&r, "connect_frame"));
+    sound(&ed);
+    let ifc = through_ifc(&ed);
+    assert!(ifc.matches("IFCMECHANICALFASTENER(").count() > 0);
+}
+
+#[test]
+fn a_concrete_frame_gets_walls_foundations_and_bars() {
+    let (ed, r) = build("concrete");
+    honest(&r);
+    let m = &ed.model;
+    assert_eq!(n(m, "wall"), 16, "four core walls on every storey");
+    assert_eq!(n(m, "opening"), 4, "a door on every storey");
+    assert!(n(m, "iso_footing") + n(m, "strip_footing") + n(m, "raft") > 0);
+    let bars = |k: &str| num(m, &format!("SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='{k}'")) as i64;
+    assert_eq!((bars("column"), bars("beam"), bars("slab"), bars("wall")), (n(m, "col"), n(m, "beam"), n(m, "slab"), n(m, "wall")));
+    // steel per cubic metre in the range such frames have
+    for row in m.rebar_set_schedule(None).unwrap() {
+        assert!(row.weight.is_finite() && row.weight > 0.0, "set {}", row.set);
+    }
+    let steel = reply(&r, "reinforce_members")["steel"].as_array().unwrap().clone();
+    for s in steel.iter().filter_map(|s| s.as_str()) {
+        let per: f64 = s.split(", ").nth(1).and_then(|x| x.split(' ').next()).and_then(|x| x.parse().ok()).unwrap();
+        assert!((20.0..400.0).contains(&per), "{s}");
+    }
+    let ifc = through_ifc(&ed);
+    assert!(ifc.matches("=IFCREINFORCINGBAR(").count() > 0);
+}
+
+#[test]
+fn a_timber_house_is_braced_and_joined() {
+    let (ed, r) = build("timber");
+    honest(&r);
+    let m = &ed.model;
+    assert!(n(m, "iso_footing") + n(m, "strip_footing") >= 6, "{}", reply(&r, "size_foundations"));
+    assert!(n(m, "brace") >= 8, "{}", reply(&r, "brace_frame"));
+    let other = num(m, "SELECT count(*) FROM member_type t WHERE lower(t.material) LIKE '%steel%' AND t.id IN (SELECT mtype FROM col UNION SELECT mtype FROM beam UNION SELECT mtype FROM brace)");
+    assert_eq!(other, 0.0, "timber stays timber");
+    assert!(n(m, "steel_conn") >= 60, "{}", reply(&r, "connect_frame"));
+    sound(&ed);
+    through_ifc(&ed);
+}
+
+#[test]
+fn a_fan_shaped_frame_on_soft_soil_stands_on_piles() {
+    let (ed, r) = build("fan");
+    honest(&r);
+    let m = &ed.model;
+    let caps = num(m, "SELECT count(*) FROM iso_footing WHERE col IS NOT NULL") as i64;
+    let piles = num(m, "SELECT count(*) FROM iso_footing WHERE col IS NULL") as i64;
+    assert_eq!(caps, 15);
+    assert!(piles >= 15, "{piles}");
+    assert!(n(m, "brace") >= 12, "{}", reply(&r, "brace_frame"));
+    let bars = num(m, "SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='footing'") as i64;
+    assert_eq!(bars, caps, "caps are reinforced, piles are not");
+    sound(&ed);
+    let ifc = through_ifc(&ed);
+    assert_eq!(ifc.matches("=IFCPILE(").count() as i64, piles);
+    assert_eq!(ifc.matches(".PILE_CAP.").count() as i64, caps);
+}
+
+#[test]
+fn a_sloped_site_gets_pads_that_follow_the_ground() {
+    let (ed, r) = build("slope");
+    honest(&r);
+    let m = &ed.model;
+    let mut under: Vec<(f64, f64)> = vec![];
+    for id in 1..=1000 {
+        let Ok(f) = m.footing(id) else { continue };
+        let Some(c) = f.column else { continue };
+        let at = m.column(c).unwrap().at;
+        under.push((at.1, f.steps.iter().map(|s| s.h).sum::<f64>()));
+    }
+    assert_eq!(under.len(), 12, "a pad under every column");
+    let deep = |y: f64| under.iter().filter(|u| (u.0 - y).abs() < 0.1).map(|u| u.1).fold(0.0, f64::max);
+    // the ground falls 10 % towards y = 0
+    assert!((deep(0.0) - deep(12.0) - 1.2).abs() < 0.1, "{under:?}");
+    assert!(n(m, "wall") > 0, "{}", reply(&r, "brace_frame"));
+    through_ifc(&ed);
+}
+
+/// A second call finds the work done and says so, and wrong values name their argument.
+#[test]
+fn the_structure_tools_do_not_repeat_themselves() {
+    let (mut ed, _) = build("fan");
+    let calls = vec![
+        tool("size_foundations", json!({"title": "x"})),
+        tool("connect_frame", json!({"title": "x"})),
+        tool("reinforce_members", json!({"title": "x", "parts": ["foundations"]})),
+        tool("brace_frame", json!({"title": "x"})),
+        tool("size_foundations", json!({"title": "x", "soil": 5})),
+        tool("size_members", json!({"title": "x", "live": -3})),
+        tool("brace_frame", json!({"title": "x", "kind": "core", "rect": [0, 0, 1]})),
+    ];
+    let (_, p) = run(&mut ed, calls);
+    let r = tool_results(&p);
+    for (i, (text, err)) in r.iter().enumerate() {
+        assert!(err, "call {i} planned something: {text}");
+        let want = ["no_effect", "no_effect", "no_effect", "no_effect", "soil", "live", "rect"][i];
+        assert!(text.contains(want), "call {i}: {text}");
+    }
+}
