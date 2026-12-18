@@ -308,7 +308,12 @@ impl Viewport {
         let index = self.index.clone();
         let cov = self.nav.coverage_table();
         let section = self.section_box();
-        let accept = |h: &ddc_render::Hit| crate::view3d::pickable(&cov, scene, section, h);
+        // what the realistic style leaves out is not picked there either
+        let aids = self.nav.style != ddc_render::VisualStyle::Realistic;
+        let accept = |h: &ddc_render::Hit| {
+            (aids || !scene.meshes.get(h.mesh).is_some_and(|m| ddc_render::scene::is_datum(m.tag)))
+                && crate::view3d::pickable(&cov, scene, section, h)
+        };
         let pick =
             |r: &ddc_render::Ray| crate::spatial::pick_where(index.as_deref(), scene, r, &accept);
         // no ray needed when orbiting a large scene: the pivot is the gesture start point

@@ -380,6 +380,8 @@ fn palette(t: u32) -> vec3<f32> {
         case 23u: { return vec3<f32>(0.68, 0.65, 0.58); }  // gravel
         case 24u: { return vec3<f32>(0.74, 0.66, 0.58); }  // paving
         case 25u: { return vec3<f32>(0.38, 0.58, 0.76); }  // water
+        case 26u: { return vec3<f32>(0.042, 0.198, 0.665); } // building axis
+        case 27u: { return vec3<f32>(0.254, 0.274, 0.301); } // reference plane
         default: {}
     }
     switch (t % 4u) {
