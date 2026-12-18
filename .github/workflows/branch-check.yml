@@ -35,9 +35,18 @@ jobs:
           save-if: true
       - name: build
         run: |
-          cargo test --release --locked -p ddc-app --test app_ai_d --no-run --message-format=json | python3 -c "
+          mkdir -p out
+          cargo test --release --locked -p ddc-app --test app_ai_d --no-run --message-format=json 2>/dev/null > build.json || true
+          python3 -c "
+          import json
+          for l in open('build.json'):
+              try: j=json.loads(l)
+              except ValueError: continue
+              m=j.get('message') or {}
+              if isinstance(m,dict) and m.get('level') in ('error','warning') and 'ddc' in str(j.get('package_id')): print(m.get('rendered'))" | tee out/build.txt
+          python3 -c "
           import sys,json
-          for l in sys.stdin:
+          for l in open('build.json'):
               try: j=json.loads(l)
               except ValueError: continue
               if j.get('executable') and j['target']['name']=='app_ai_d': print(j['executable'])" > exe.txt
