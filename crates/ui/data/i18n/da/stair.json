@@ -15,6 +15,7 @@
  "railing.host_floor": "Placeret på dæk #{id}",
  "railing.follows_host": "Følger sin vært: rediger værten for at ændre forløbet",
  "railing.select_host": "Vælg vært",
+ "railing.edge_gone": "Rækværker, der bliver stående, fordi deres kant er væk: {n}",
  "railing.length": "Længde",
  "stair.deleted_with": "med {n} tilknyttede rækværker"
 }

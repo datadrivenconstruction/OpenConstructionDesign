@@ -15,6 +15,7 @@
  "railing.host_floor": "Alojada en la losa #{id}",
  "railing.follows_host": "Sigue a su anfitrión: edite el anfitrión para cambiar el recorrido",
  "railing.select_host": "Elegir anfitrión",
+ "railing.edge_gone": "Barandas que quedan en su lugar porque su borde ya no existe: {n}",
  "railing.length": "Longitud",
  "stair.deleted_with": "con {n} barandillas alojadas"
 }

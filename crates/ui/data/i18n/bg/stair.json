@@ -15,6 +15,7 @@
  "railing.host_floor": "Върху плоча #{id}",
  "railing.follows_host": "Следва носещия елемент: променете го, за да промените трасето",
  "railing.select_host": "Избор на носещия елемент",
+ "railing.edge_gone": "Парапети, останали на място, защото ръбът им вече го няма: {n}",
  "railing.length": "Дължина",
  "stair.deleted_with": "заедно с {n} парапета"
 }

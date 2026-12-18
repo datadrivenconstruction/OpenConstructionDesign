@@ -94,6 +94,16 @@ fn dist(a: P2, b: P2) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
 }
 
+thread_local! {
+    static LOOSE: std::cell::RefCell<BTreeSet<i64>> = const { std::cell::RefCell::new(BTreeSet::new()) };
+}
+
+/// Railings set free since the last take on this thread: their edge is gone, they stand as paths.
+/// Taking clears them, so each is told once.
+pub fn take_loose_railings() -> Vec<i64> {
+    LOOSE.with(|l| std::mem::take(&mut *l.borrow_mut())).into_iter().collect()
+}
+
 #[cfg(test)]
 thread_local! {
     /// Hosts whose lines were built on this thread: tests prove other edits build none.
@@ -432,29 +442,27 @@ fn snapshot(db: &Connection, inv: Inv, id: i64) -> Result<Inv, Error> {
         .restore(db, "railing_host", "railing", id)
 }
 
-/// Puts the railing on its host, whose lines are `ls` now. An edge with nothing left between the
-/// anchors leaves the railing where it stands.
+/// Puts the railing on its host, whose lines are `ls` now. A filled hole, or an edge with nothing
+/// left between the anchors, sets it free: it stays where it stands as a path of its own.
 fn refresh(db: &Connection, inv: Inv, railing: i64, ls: &[Line]) -> Result<Inv, Error> {
     let Some((h, ring)) = row(db, railing)? else {
         return Ok(inv);
     };
-    let Some(line) = find_line(ls, h.line, &ring) else {
-        // the hole is filled: the railing stays as a path of its own
+    let found = find_line(ls, h.line, &ring).and_then(|line| {
+        let l = &ls[line];
+        let span = match h.span {
+            Some(s) if l.raw != ring => Some(remap(&ring, l, line == 0, s)?),
+            s => s,
+        };
+        Some((line, span, path(l, span)?))
+    });
+    let Some((line, span, p)) = found else {
+        LOOSE.with(|l| l.borrow_mut().insert(railing));
         let inv = inv.restore(db, "railing_host", "railing", railing)?;
         db.execute("DELETE FROM railing_host WHERE railing=?1", [railing])?;
         return Ok(inv);
     };
     let l = &ls[line];
-    let span = match h.span {
-        Some(s) if l.raw != ring => match remap(&ring, l, line == 0, s) {
-            Some(s) => Some(s),
-            None => return Ok(inv),
-        },
-        s => s,
-    };
-    let Some(p) = path(l, span) else {
-        return Ok(inv);
-    };
     let host = EdgeHost { line, span, ..h.clone() };
     let level = level_of(db, &host)?;
     let z = elevation(db, level)?;

@@ -15,6 +15,7 @@
  "railing.host_floor": "Vert: dekke #{id}",
  "railing.follows_host": "Følger verten: rediger verten for å endre forløpet",
  "railing.select_host": "Velg vert",
+ "railing.edge_gone": "Rekkverk som blir stående fordi kanten deres er borte: {n}",
  "railing.length": "Lengde",
  "stair.deleted_with": "med {n} vertsrekkverk"
 }

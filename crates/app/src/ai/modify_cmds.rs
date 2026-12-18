@@ -71,7 +71,9 @@ fn count(a: &J) -> Result<usize, String> {
 
 /// Adds the item; the answer names every element it created, such as `wall:12`.
 pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
+    ddc_model::take_loose_railings();
     let r = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
+    let loose = crate::status::loose_text(ddc_model::take_loose_railings().len());
     let created = c
         .plan
         .steps
@@ -87,7 +89,11 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
         .collect();
     let mut out = added_of(r, created);
     note_skips(c, &mut out);
-    Ok(reply(c, &out))
+    let mut done = reply(c, &out);
+    if let Some(t) = loose {
+        done.reply.text = with_field(&done.reply.text, "railings", &t);
+    }
+    Ok(done)
 }
 
 fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, String> {

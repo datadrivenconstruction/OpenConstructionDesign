@@ -15,6 +15,7 @@
  "railing.host_floor": "फ़र्श #{id} पर",
  "railing.follows_host": "अपने आधार का अनुसरण करती है: मार्ग बदलने के लिए आधार को संपादित करें",
  "railing.select_host": "आधार चुनें",
+ "railing.edge_gone": "किनारा न रहने से अपनी जगह पर छोड़ी गई रेलिंग: {n}",
  "railing.length": "लंबाई",
  "stair.deleted_with": "{n} जुड़ी रेलिंग के साथ"
 }

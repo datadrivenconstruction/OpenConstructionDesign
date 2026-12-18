@@ -227,8 +227,36 @@ fn a_hole_edge_is_followed_and_a_filled_hole_leaves_the_railing_standing() {
     f.m.set_slab_boundary(slab, &FLOOR, &[]).unwrap();
     assert!(matches!(f.m.railing(r).unwrap().host, RailingHost::Path(_)));
     assert_eq!(world(&f.m, r), stood);
+    assert_eq!(take_loose_railings(), [r]);
     f.m.undo().unwrap();
     assert_eq!(f.m.railing_follows(r).unwrap(), Some(("slab", slab)));
+    f.m.assert_integrity();
+}
+
+#[test]
+fn an_edge_that_is_gone_sets_its_railing_free_and_says_so() {
+    let mut f = fx();
+    let slab = f.slab(&[]);
+    let part = f.rail("slab", slab, 0, Some([(1.0, 0.0), (5.0, 0.0)]));
+    let whole = f.rail("slab", slab, 0, None);
+    let stood = world(&f.m, part);
+    take_loose_railings();
+    // nothing of the lower edge is left: both ends come to the same corner
+    f.outline(slab, &[(8.0, 0.0), (12.0, -4.0), (12.0, 4.0)]);
+    assert_eq!(take_loose_railings(), [part]);
+    assert!(take_loose_railings().is_empty(), "told once");
+    assert!(matches!(f.m.railing(part).unwrap().host, RailingHost::Path(_)));
+    assert_eq!(world(&f.m, part), stood);
+    assert_eq!(f.m.railings_on("slab", slab).unwrap(), [whole]);
+    f.m.move_elements(&[Target::Railing(part)], (1.0, 0.0)).unwrap();
+    assert_eq!(world(&f.m, part), um(&[(2.0, 0.05, 0.0), (6.0, 0.05, 0.0)]));
+    f.m.assert_integrity();
+    f.m.undo().unwrap();
+    f.m.undo().unwrap();
+    assert_eq!(f.m.railings_on("slab", slab).unwrap(), [part, whole]);
+    assert_eq!(world(&f.m, part), stood);
+    f.outline(slab, &[(0.0, -1.0), (6.0, -1.0), (6.0, 4.0), (0.0, 4.0)]);
+    assert_eq!(world(&f.m, part), um(&[(1.0, -0.95, 0.0), (5.0, -0.95, 0.0)]), "it follows again");
     f.m.assert_integrity();
 }
 

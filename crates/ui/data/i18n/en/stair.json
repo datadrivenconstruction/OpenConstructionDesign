@@ -15,6 +15,7 @@
  "railing.host_floor": "Hosted on floor #{id}",
  "railing.follows_host": "Follows its host: edit the host to change the path",
  "railing.select_host": "Select host",
+ "railing.edge_gone": "Railings left in place because their edge is gone: {n}",
  "railing.length": "Length",
  "stair.deleted_with": "with {n} hosted railings"
 }

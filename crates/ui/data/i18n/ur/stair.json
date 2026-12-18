@@ -15,6 +15,7 @@
  "railing.host_floor": "فرش #{id} پر میزبان",
  "railing.follows_host": "اپنے میزبان کا پیچھا کرتا ہے: راستہ بدلنے کے لیے میزبان میں ترمیم کریں",
  "railing.select_host": "میزبان منتخب کریں",
+ "railing.edge_gone": "کنارہ باقی نہ رہنے کی وجہ سے اپنی جگہ پر رہنے والی ریلنگ: {n}",
  "railing.length": "لمبائی",
  "stair.deleted_with": "{n} میزبان ریلنگز کے ساتھ"
 }
