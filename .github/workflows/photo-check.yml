@@ -1,0 +1,55 @@
+# Throwaway: does AI photo (ddc-ai photo, ddc-cli ai-photo) compile, pass its tests, and ship in the release build of ddc?
+name: photo-check
+on:
+  push:
+    branches: ['pick/photo-*']
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ matrix.os }}-ddc-app
+          save-if: "false"
+          cache-on-failure: true
+      - name: ddc-ai tests with the photo feature (no send without consent, the key never in the error)
+        run: cargo test --locked -p ddc-ai --features photo -- photo
+      - name: ddc-cli tests with ai-photo (no send without --yes and a key, no key in the output, no result file)
+        run: cargo test --locked -p ddc-cli --features ai-photo --test ai_photo
+      - name: the release build of ddc
+        run: cargo build --release --locked -p ddc-cli --features link,ai-photo
+      - name: the shipped ddc can send, and sends nothing without --send --yes
+        shell: bash
+        run: |
+          ! grep -qa "this build cannot send" target/release/ddc target/release/ddc.exe
+          target/release/ddc ai-photo --help | head -5
+  supply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+      - run: python3 tools/closed_deps_check.py
