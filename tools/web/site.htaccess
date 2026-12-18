@@ -1,0 +1,43 @@
+AddType application/wasm .wasm
+# the packed copies made for the release (brotli 11, gzip 9) are a third smaller than packing on the fly
+<IfModule mod_headers.c>
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{HTTP:Accept-Encoding} \bbr\b
+RewriteCond %{REQUEST_FILENAME}.br -f
+RewriteRule ^(.+\.(?:wasm|js|json|ttf|ddc))$ $1.br [E=no-gzip:1,E=no-brotli:1,L]
+RewriteCond %{HTTP:Accept-Encoding} \bgzip\b
+RewriteCond %{REQUEST_FILENAME}.gz -f
+RewriteRule ^(.+\.(?:wasm|js|json|ttf|ddc))$ $1.gz [E=no-gzip:1,E=no-brotli:1,L]
+</IfModule>
+<FilesMatch "\.br$">
+Header set Content-Encoding br
+Header append Vary Accept-Encoding
+</FilesMatch>
+<FilesMatch "\.gz$">
+Header set Content-Encoding gzip
+Header append Vary Accept-Encoding
+</FilesMatch>
+</IfModule>
+<FilesMatch "\.wasm\.(br|gz)$">
+ForceType application/wasm
+</FilesMatch>
+<FilesMatch "\.js\.(br|gz)$">
+ForceType text/javascript
+</FilesMatch>
+<FilesMatch "\.json\.(br|gz)$">
+ForceType application/json
+</FilesMatch>
+<FilesMatch "\.(ttf|ddc)\.(br|gz)$">
+ForceType application/octet-stream
+</FilesMatch>
+# files without a packed copy
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE application/wasm application/octet-stream
+</IfModule>
+# the page pins the UI language and loader; browsers must not keep a stale copy
+<IfModule mod_headers.c>
+<FilesMatch "\.html$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>
