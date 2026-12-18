@@ -3,17 +3,19 @@
 //! What a person or the assistant adds to the project's text documents (design description,
 //! outline specification): prose by section and facts the model cannot know. Figures of the
 //! model are never stored here: prose names them as `{field}` and the document fills them in
-//! when it is drawn. One `meta` row, written as a journaled operation.
+//! when it is drawn. One property of the project information, so a change of it is a change of the
+//! project: it shows in drafts, is undone and travels with copies.
 
 use std::collections::BTreeMap;
 
-use rusqlite::{params, OptionalExtension};
+use rusqlite::params;
+use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
 
-use crate::ops::Inv;
+use crate::project_info::KIND;
 use crate::{Error, Model};
 
-/// `meta` key of the stored texts.
+/// Property of the stored texts.
 pub const DOC_TEXTS_KEY: &str = "doc_texts";
 
 /// A fact somebody stated: it fills a gap of the document, never a figure of the model.
@@ -59,25 +61,29 @@ impl DocTexts {
 impl Model {
     /// The stored texts; empty when none were stored or the row is not readable.
     pub fn doc_texts(&self) -> Result<DocTexts, Error> {
-        let raw: Option<String> = self
-            .db
-            .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key=?1", [DOC_TEXTS_KEY], |r| r.get(0))
-            .optional()?;
-        Ok(raw.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+        let raw = self.props(KIND, 0)?.into_iter().find(|p| p.0 == DOC_TEXTS_KEY).map(|p| p.1);
+        Ok(match raw {
+            Some(Value::Text(t)) => serde_json::from_str(&t).unwrap_or_default(),
+            _ => DocTexts::default(),
+        })
     }
 
-    /// Stores the texts in one undo step. `false`: the same texts are stored already.
+    /// Stores the texts in one undo step, none of them removes the property. `false`: the same
+    /// texts are stored already.
     pub fn set_doc_texts(&mut self, t: &DocTexts) -> Result<bool, Error> {
         if self.doc_texts()? == *t {
             return Ok(false);
         }
         let text = serde_json::to_string(t).unwrap_or_default();
-        let key = [rusqlite::types::Value::Text(DOC_TEXTS_KEY.into())];
         self.op("doc_texts", |db| {
-            let inv = Inv::default()
-                .sql("DELETE FROM meta WHERE key=?1", key.to_vec())
-                .restore_where(db, "meta", "key=?1", &key)?;
-            db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![DOC_TEXTS_KEY, text])?;
+            let inv = crate::imported::prop_restore(db, KIND, 0, DOC_TEXTS_KEY)?;
+            db.execute("DELETE FROM prop WHERE kind=?1 AND ref=0 AND key=?2", params![KIND, DOC_TEXTS_KEY])?;
+            if *t != DocTexts::default() {
+                db.execute(
+                    "INSERT INTO prop(kind,ref,key,value,unit) VALUES (?1,0,?2,?3,'')",
+                    params![KIND, DOC_TEXTS_KEY, text],
+                )?;
+            }
             Ok((true, 0, inv))
         })
     }
@@ -98,7 +104,9 @@ mod tests {
         let mut t = DocTexts::default();
         t.texts.insert("site".into(), "Beside the road.".into());
         t.stated.insert("site.ground".into(), stated("sand"));
+        let head = m.change_head();
         assert!(m.set_doc_texts(&t).unwrap());
+        assert!(!m.changes_since(head).is_empty(), "a draft with texts alone is not empty");
         assert!(!m.set_doc_texts(&t).unwrap());
         let mut more = DocTexts::default();
         more.texts.insert("site".into(), " ".into());

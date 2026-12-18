@@ -137,7 +137,7 @@ fn the_specification_lists_the_types_in_use_with_their_requirements() {
     }
     assert!(!ids.contains(&"spec.curtain"), "a kind the model does not have gets no section");
     let wall = known(&d, &format!("spec.walls.{}", made.wall_type));
-    assert!(wall.contains(" mm; ") && wall.contains("unit_fmt.unit.m2"), "build-up and area: {wall}");
+    assert!(wall.contains("unit.mm; ") && wall.contains("unit_fmt.unit.m2"), "build-up and area: {wall}");
     assert_eq!(known(&d, "spec.doors.size.1"), format!("× {}", made.doors));
     assert_eq!(value(&d, "spec.doors.fire"), Fact::Gap);
     let door: i64 = m.sql().query_row("SELECT min(id) FROM opening WHERE kind='door'", [], |r| r.get(0)).unwrap();
