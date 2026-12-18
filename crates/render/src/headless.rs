@@ -1547,10 +1547,10 @@ mod tests {
         };
         let b = render_rgba(&without, &cam, (96, 96), &real).unwrap();
         let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(x, y)| x.abs_diff(**y) > 3).count();
-        assert_eq!(apart(&a, &b), 0, "the axis shows in the realistic style");
+        assert_eq!(apart(&a.rgba, &b.rgba), 0, "the axis shows in the realistic style");
         let a = render_rgba(&with, &cam, (96, 96), &Look::default()).unwrap();
         let b = render_rgba(&without, &cam, (96, 96), &Look::default()).unwrap();
-        assert!(apart(&a, &b) > 100, "the shaded style draws it");
+        assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
     }
 
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than
