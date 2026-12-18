@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Den valgte model kan ikke se billeder. Vælg en anden model i indstillingerne.",
  "ai.att.plan_web": "Læsning af et billede som plan er ikke tilgængelig i browseren",
  "ai.att.plan_cut": "Svaret blev afbrudt",
- "ai.att.plan_bad": "Billedet kunne ikke åbnes"
+ "ai.att.plan_bad": "Billedet kunne ikke åbnes",
+ "ai.att.fixed": "Rettet: {what}",
+ "ai.att.fix_thickness": "{n} vægtykkelser udjævnet til den fælles",
+ "ai.att.fix_empty": "{n} tomme vægge udeladt",
+ "ai.att.fix_joined": "{n} vægstykker samlet eller dubletter udeladt",
+ "ai.att.fix_corners": "{n} vægender flyttet til deres hjørner",
+ "ai.att.fix_dims": "{n} vægge flyttet til de trykte {axis}-mål",
+ "ai.att.fix_openings": "{n} åbninger flyttet ind på deres vægge",
+ "ai.att.fix_scale": "Arkets målestok 1:{scale} aflæst fra målene: {n} tal stemmer overens"
 }

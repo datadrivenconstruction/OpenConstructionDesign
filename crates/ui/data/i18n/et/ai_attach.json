@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Valitud mudel ei näe pilte. Vali seadetes teine mudel.",
  "ai.att.plan_web": "Pildi lugemine plaanina pole brauseris saadaval",
  "ai.att.plan_cut": "Vastus katkes",
- "ai.att.plan_bad": "Pilti ei saanud avada"
+ "ai.att.plan_bad": "Pilti ei saanud avada",
+ "ai.att.fixed": "Parandatud: {what}",
+ "ai.att.fix_thickness": "{n} seinapaksust ühtlustati ühise paksuseni",
+ "ai.att.fix_empty": "{n} tühja seina jäeti välja",
+ "ai.att.fix_joined": "{n} seinaosa ühendati või duplikaadid jäeti välja",
+ "ai.att.fix_corners": "{n} seinaotsa nihutati nende nurkadesse",
+ "ai.att.fix_dims": "{n} seina nihutati trükitud {axis}-mõõtudele",
+ "ai.att.fix_openings": "{n} ava nihutati nende seintele",
+ "ai.att.fix_scale": "Lehe mõõtkava 1:{scale} loetud mõõtudest: {n} arvu klapib"
 }

@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "O modelo escolhido não consegue ver imagens. Escolha outro modelo nas definições.",
  "ai.att.plan_web": "Ler uma imagem como planta não está disponível no navegador",
  "ai.att.plan_cut": "A resposta foi cortada",
- "ai.att.plan_bad": "Não foi possível abrir a imagem"
+ "ai.att.plan_bad": "Não foi possível abrir a imagem",
+ "ai.att.fixed": "Corrigido: {what}",
+ "ai.att.fix_thickness": "{n} espessuras de parede igualadas à comum",
+ "ai.att.fix_empty": "{n} paredes vazias omitidas",
+ "ai.att.fix_joined": "{n} peças de parede unidas ou duplicados omitidos",
+ "ai.att.fix_corners": "{n} extremidades de parede movidas para os cantos",
+ "ai.att.fix_dims": "{n} paredes movidas para as cotas {axis} impressas",
+ "ai.att.fix_openings": "{n} aberturas movidas para as suas paredes",
+ "ai.att.fix_scale": "Escala da folha 1:{scale} lida das cotas: {n} números coincidem"
 }

@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "선택한 모델은 그림을 인식할 수 없습니다. 설정에서 다른 모델을 고르세요.",
  "ai.att.plan_web": "브라우저에서는 그림을 평면도로 읽을 수 없습니다",
  "ai.att.plan_cut": "응답이 중간에 잘렸습니다",
- "ai.att.plan_bad": "그림을 열 수 없습니다"
+ "ai.att.plan_bad": "그림을 열 수 없습니다",
+ "ai.att.fixed": "수정됨: {what}",
+ "ai.att.fix_thickness": "벽 두께 {n}개를 공통 두께로 맞춤",
+ "ai.att.fix_empty": "빈 벽 {n}개 제외",
+ "ai.att.fix_joined": "벽 조각 {n}개 결합 또는 중복 제외",
+ "ai.att.fix_corners": "벽 끝 {n}개를 모서리로 이동",
+ "ai.att.fix_dims": "벽 {n}개를 인쇄된 {axis} 치수로 이동",
+ "ai.att.fix_openings": "개구부 {n}개를 해당 벽으로 이동",
+ "ai.att.fix_scale": "치수에서 시트 축척 1:{scale} 읽음: 숫자 {n}개 일치"
 }

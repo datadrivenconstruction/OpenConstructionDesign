@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Il modello scelto non può vedere le immagini. Scegli un altro modello nelle impostazioni.",
  "ai.att.plan_web": "Leggere un'immagine come pianta non è disponibile nel browser",
  "ai.att.plan_cut": "La risposta è stata troncata",
- "ai.att.plan_bad": "Impossibile aprire l'immagine"
+ "ai.att.plan_bad": "Impossibile aprire l'immagine",
+ "ai.att.fixed": "Corretto: {what}",
+ "ai.att.fix_thickness": "{n} spessori di muro uniformati a quello comune",
+ "ai.att.fix_empty": "{n} muri vuoti esclusi",
+ "ai.att.fix_joined": "{n} pezzi di muro uniti o doppioni esclusi",
+ "ai.att.fix_corners": "{n} estremità di muro spostate sui loro angoli",
+ "ai.att.fix_dims": "{n} muri spostati sulle quote {axis} stampate",
+ "ai.att.fix_openings": "{n} aperture spostate sui loro muri",
+ "ai.att.fix_scale": "Scala del foglio 1:{scale} letta dalle quote: {n} numeri concordano"
 }

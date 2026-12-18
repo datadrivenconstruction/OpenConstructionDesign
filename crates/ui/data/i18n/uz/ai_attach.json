@@ -52,5 +52,13 @@
  "ai.att.plan_blind": "Tanlangan model rasmlarni ko'ra olmaydi. Sozlamalarda boshqa modelni tanlang.",
  "ai.att.plan_web": "Rasmni reja sifatida o'qish brauzerda mavjud emas",
  "ai.att.plan_cut": "Javob kesilib qoldi",
- "ai.att.plan_bad": "Rasmni ochib bo'lmadi"
+ "ai.att.plan_bad": "Rasmni ochib bo'lmadi",
+ "ai.att.fixed": "Tuzatildi: {what}",
+ "ai.att.fix_thickness": "{n} ta devor qalinligi umumiy qalinlikka tenglashtirildi",
+ "ai.att.fix_empty": "{n} ta bo'sh devor tashlab ketildi",
+ "ai.att.fix_joined": "{n} ta devor bo'lagi birlashtirildi yoki takrorlari tashlab ketildi",
+ "ai.att.fix_corners": "{n} ta devor uchi burchaklariga ko'chirildi",
+ "ai.att.fix_dims": "{n} ta devor bosilgan {axis} o'lchamlariga ko'chirildi",
+ "ai.att.fix_openings": "{n} ta teshik o'z devorlariga ko'chirildi",
+ "ai.att.fix_scale": "Varaq masshtabi 1:{scale} o'lchamlardan o'qildi: {n} ta raqam mos keladi"
 }

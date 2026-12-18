@@ -4,7 +4,7 @@
 //! dimensions, pieces cut at openings join again, ends meet at the corners, openings lie on a
 //! wall, doubles go. What cannot be made sound is left out and listed. No model, no project.
 
-use ddc_geom::rooms::arrange;
+use ddc_geom::rooms::{arrange, interior_point};
 use ddc_geom::{v2, Tol, V2};
 use serde_json::{json, Value as J};
 
@@ -15,6 +15,13 @@ const SNAP: f64 = 0.12;
 /// A wall end this near the line of another wall ends there.
 const CORNER: f64 = 0.3;
 const SAME_THICKNESS: f64 = 0.03;
+/// Thicknesses this near the common one are read noise of it, metres.
+const EVEN_THICKNESS: f64 = 0.010;
+/// A thickness that carries this share of all wall length is a type of its own: never evened.
+const OWN_TYPE_SHARE: f64 = 0.2;
+/// A closed space smaller than this, m2, or narrower on average, m, is a shaft or a gap.
+const MIN_SPACE: f64 = 1.0;
+const MIN_SPACE_WIDTH: f64 = 0.2;
 const MIN_WALL: f64 = 0.2;
 const DEFAULT_THICKNESS: f64 = 0.2;
 /// Coordinates above this are not metres.
@@ -48,10 +55,21 @@ pub struct Plan {
     pub walls: Vec<Wall>,
     pub openings: Vec<Opening>,
     pub rooms: Vec<Label>,
+    /// A point inside each closed space no label names.
+    pub spaces: Vec<P2>,
     /// What was corrected, in words.
     pub fixed: Vec<String>,
+    /// The same corrections as catalog key plus arguments, for the person's language.
+    pub fixed_keys: Vec<(&'static str, Vec<(&'static str, String)>)>,
     /// What was left out or looks wrong: for the person to look at.
     pub check: Vec<J>,
+}
+
+impl Plan {
+    fn fix(&mut self, key: &'static str, args: Vec<(&'static str, String)>, en: String) {
+        self.fixed.push(en);
+        self.fixed_keys.push((key, args));
+    }
 }
 
 fn sub(a: P2, b: P2) -> P2 {
@@ -195,21 +213,25 @@ pub fn repair(j: &J) -> Result<Plan, String> {
         w.t = DEFAULT_THICKNESS;
     }
 
+    let evened = even_thickness(&mut walls);
+    if evened > 0 {
+        p.fix("ai.att.fix_thickness", vec![("n", evened.to_string())], format!("{evened} wall thicknesses evened to the common one"));
+    }
     let n = walls.len();
     walls.retain(|w| w.len() >= 0.05);
     if walls.len() < n {
-        p.fixed.push(format!("{} empty walls left out", n - walls.len()));
+        p.fix("ai.att.fix_empty", vec![("n", (n - walls.len()).to_string())], format!("{} empty walls left out", n - walls.len()));
     }
     straighten(&mut walls);
     snap_to_dims(&mut walls, &j["dims"], &mut p);
     let n = walls.len();
     join_pieces(&mut walls, &raw);
     if walls.len() < n {
-        p.fixed.push(format!("{} wall pieces joined or doubles left out", n - walls.len()));
+        p.fix("ai.att.fix_joined", vec![("n", (n - walls.len()).to_string())], format!("{} wall pieces joined or doubles left out", n - walls.len()));
     }
     let moved = close_corners(&mut walls);
     if moved > 0 {
-        p.fixed.push(format!("{moved} wall ends moved to their corners"));
+        p.fix("ai.att.fix_corners", vec![("n", moved.to_string())], format!("{moved} wall ends moved to their corners"));
     }
     join_pieces(&mut walls, &raw);
     walls.retain(|w| {
@@ -294,7 +316,7 @@ fn snap_to_dims(walls: &mut [Wall], dims: &J, p: &mut Plan) {
             }
         }
         if n > 0 {
-            p.fixed.push(format!("{n} walls moved to the printed {key} dimensions"));
+            p.fix("ai.att.fix_dims", vec![("n", n.to_string()), ("axis", key.to_string())], format!("{n} walls moved to the printed {key} dimensions"));
         }
     }
 }
@@ -446,24 +468,89 @@ fn place_openings(p: &mut Plan, raw: &[Raw]) {
         p.openings.push(Opening { door: r.door, wall: i, along, width: r.width });
     }
     if moved > 0 {
-        p.fixed.push(format!("{moved} openings moved onto their walls"));
+        p.fix("ai.att.fix_openings", vec![("n", moved.to_string())], format!("{moved} openings moved onto their walls"));
     }
 }
 
-fn place_rooms(p: &mut Plan, labels: Vec<Label>) {
-    let bodies: Vec<Vec<V2>> = p
-        .walls
+/// Thicknesses within 1 cm of each other are one reading: clustered once around the one with
+/// the most wall length (keys are never reassigned, so the result does not chain), and two
+/// thicknesses that both carry a fifth of all length stay two types.
+fn even_thickness(walls: &mut [Wall]) -> usize {
+    let mut weight: Vec<(f64, f64)> = vec![];
+    for w in walls.iter() {
+        let t = (w.t * 1000.0).round() / 1000.0;
+        match weight.iter_mut().find(|k| (k.0 - t).abs() < 1e-9) {
+            Some(k) => k.1 += w.len(),
+            None => weight.push((t, w.len())),
+        }
+    }
+    let total: f64 = weight.iter().map(|k| k.1).sum();
+    let mut order: Vec<usize> = (0..weight.len()).collect();
+    order.sort_by(|&a, &b| weight[b].1.total_cmp(&weight[a].1).then(weight[a].0.total_cmp(&weight[b].0)));
+    let mut to: Vec<Option<f64>> = vec![None; weight.len()];
+    for &c in &order {
+        if to[c].is_some() {
+            continue;
+        }
+        to[c] = Some(weight[c].0);
+        for &o in &order {
+            let near = (weight[o].0 - weight[c].0).abs() <= EVEN_THICKNESS + 1e-9;
+            let both_big = weight[c].1 > OWN_TYPE_SHARE * total && weight[o].1 > OWN_TYPE_SHARE * total;
+            if to[o].is_none() && near && !both_big {
+                to[o] = Some(weight[c].0);
+            }
+        }
+    }
+    let mut moved = 0;
+    for w in walls.iter_mut() {
+        let t = (w.t * 1000.0).round() / 1000.0;
+        let Some(i) = weight.iter().position(|k| (k.0 - t).abs() < 1e-9) else { continue };
+        if let Some(new) = to[i].filter(|n| (n - w.t).abs() > 5e-4) {
+            w.t = new;
+            moved += 1;
+        }
+    }
+    moved
+}
+
+/// The closed spaces between these walls, bodies `t` thick.
+fn spaces(walls: &[Wall]) -> Vec<ddc_geom::rooms::Region> {
+    let bodies: Vec<Vec<V2>> = walls
         .iter()
+        .filter(|w| w.len() > 1e-6)
         .map(|w| {
             let (u, h) = (w.dir(), w.t / 2.0);
             let c = |q: P2, s: f64| v2(q.0 - u.1 * s, q.1 + u.0 * s);
             vec![c(w.a, -h), c(w.b, -h), c(w.b, h), c(w.a, h)]
         })
         .collect();
-    let arr = arrange(&bodies, Tol::default());
-    let mut taken = vec![false; arr.rooms.len()];
+    arrange(&bodies, Tol::default()).rooms
+}
+
+fn is_room(r: &ddc_geom::rooms::Region) -> bool {
+    r.area >= MIN_SPACE && r.area >= MIN_SPACE_WIDTH * r.perimeter
+}
+
+fn inside(r: &ddc_geom::rooms::Region) -> Option<P2> {
+    let rings: Vec<&[V2]> = std::iter::once(r.outer.as_slice()).chain(r.holes.iter().map(Vec::as_slice)).collect();
+    interior_point(&rings).map(|q| (q.x, q.y))
+}
+
+/// A point inside each closed space of `walls` that holds none of `labels`: rooms a plan shows
+/// by its walls alone.
+pub fn open_spaces(walls: &[Wall], labels: &[P2]) -> Vec<P2> {
+    spaces(walls)
+        .iter()
+        .filter(|r| is_room(r) && !labels.iter().any(|l| r.contains(v2(l.0, l.1))))
+        .filter_map(inside)
+        .collect()
+}
+
+fn place_rooms(p: &mut Plan, labels: Vec<Label>) {
+    let rooms = spaces(&p.walls);
+    let mut taken = vec![false; rooms.len()];
     for l in labels {
-        let hit = arr.rooms.iter().position(|r| r.contains(v2(l.at.0, l.at.1)));
+        let hit = rooms.iter().position(|r| r.contains(v2(l.at.0, l.at.1)));
         let reason = match hit {
             None => "is not inside closed walls",
             Some(i) if taken[i] => "shares a closed space with another label",
@@ -475,10 +562,7 @@ fn place_rooms(p: &mut Plan, labels: Vec<Label>) {
         };
         p.check.push(json!({"what": "room", "name": l.name, "at": [cm(l.at.0), cm(l.at.1)], "reason": reason}));
     }
-    let left = taken.iter().zip(&arr.rooms).filter(|(t, r)| !**t && r.area > 1.0).count();
-    if left > 0 {
-        p.check.push(json!({"what": "room", "count": left, "reason": "closed spaces without a label"}));
-    }
+    p.spaces = rooms.iter().zip(&taken).filter(|(r, t)| !**t && is_room(r)).filter_map(|(r, _)| inside(r)).collect();
 }
 
 #[cfg(test)]
@@ -544,6 +628,52 @@ mod tests {
         assert!((last - (6.0 - 0.15 - 0.9)).abs() < 1e-9, "clear of the corner wall: {last}");
         assert_eq!(p.rooms.len(), 1);
         assert_eq!(p.check.len(), 4, "{:?}", p.check);
+    }
+
+    #[test]
+    fn a_wavering_thickness_is_evened() {
+        let mut j = square();
+        j["walls"] = json!([[0, 0, 6, 0, 0.3], [6, 0, 6, 4, 0.29], [6, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.31], [3, 0, 3, 4, 0.1]]);
+        j["rooms"] = json!([["Left", 1.5, 2], ["Right", 4.5, 2]]);
+        j["doors"] = json!([]);
+        j["windows"] = json!([]);
+        let p = repair(&j).unwrap();
+        let mut t: Vec<f64> = p.walls.iter().map(|w| w.t).collect();
+        t.sort_by(f64::total_cmp);
+        assert_eq!(t, [0.1, 0.3, 0.3, 0.3, 0.3], "{:?}", p.walls);
+        assert!(p.fixed.iter().any(|f| f.starts_with("2 wall thicknesses evened")), "{:?}", p.fixed);
+        assert!(p.check.is_empty(), "{:?}", p.check);
+    }
+
+    #[test]
+    fn different_wall_types_stay_and_clusters_do_not_chain() {
+        let thick = |ts: &[(f64, f64)]| {
+            let mut w: Vec<Wall> = ts.iter().map(|&(t, len)| Wall { a: (0.0, 0.0), b: (len, 0.0), t }).collect();
+            even_thickness(&mut w);
+            w.iter().map(|w| w.t).collect::<Vec<_>>()
+        };
+        // 240 and 250 mm, both heavy: two real types
+        assert_eq!(thick(&[(0.24, 10.0), (0.25, 10.0)]), [0.24, 0.25]);
+        // 300 / 308 / 316: 316 is 16 mm from the heaviest, so it is not pulled along through 308
+        assert_eq!(thick(&[(0.3, 10.0), (0.308, 2.0), (0.316, 1.0)]), [0.3, 0.3, 0.316]);
+        // a light reading next to a heavy type still joins it
+        assert_eq!(thick(&[(0.3, 20.0), (0.29, 1.0)]), [0.3, 0.3]);
+    }
+
+    #[test]
+    fn closed_spaces_without_a_label_are_found() {
+        let mut j = square();
+        j["walls"] = json!([[0, 0, 6, 0, 0.3], [6, 0, 6, 4, 0.3], [6, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3], [3, 0, 3, 4, 0.1],
+            [4.5, 0, 4.5, 4, 0.1]]);
+        j["rooms"] = json!([["Left", 1.5, 2]]);
+        j["doors"] = json!([]);
+        j["windows"] = json!([]);
+        let p = repair(&j).unwrap();
+        assert_eq!(p.rooms.len(), 1);
+        let ats: Vec<f64> = p.spaces.iter().map(|q| q.0).collect();
+        assert_eq!(ats.len(), 2, "{ats:?}");
+        assert!(ats.iter().any(|x| (3.0..4.5).contains(x)) && ats.iter().any(|x| (4.5..6.0).contains(x)), "{ats:?}");
+        assert!(p.check.is_empty(), "{:?}", p.check);
     }
 
     #[test]
