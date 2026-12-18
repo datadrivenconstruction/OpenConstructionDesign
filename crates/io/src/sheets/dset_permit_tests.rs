@@ -363,7 +363,7 @@ fn axes_follow_the_wall_lines_of_a_model_with_none_and_leave_one_with_axes_alone
     assert_eq!(m.add_auto_grids(&levels).unwrap(), 6);
     let mut axes: Vec<(String, (f64, f64), (f64, f64))> =
         m.grids().unwrap().into_iter().map(|g| (g.name, g.spec.a, g.spec.b)).collect();
-    axes.sort();
+    axes.sort_by(|a, b| a.0.cmp(&b.0));
     let names: Vec<&str> = axes.iter().map(|a| a.0.as_str()).collect();
     assert_eq!(names, ["1", "2", "3", "A", "B", "C"]);
     // 1, 2, 3 stand at x = 0, 6, 12 and run 2.5 m past the walls; A, B, C at y = 0, 4, 8
