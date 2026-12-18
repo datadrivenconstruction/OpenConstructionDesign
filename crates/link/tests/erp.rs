@@ -321,7 +321,16 @@ fn upload_reports_bytes_and_a_cancel_mid_transfer_leaves_no_revision() {
     let l = linked(&erp, &dir);
     let (c, p) = (&l.client, l.project_id.as_str());
     c.take_lock(p).unwrap();
-    let big = vec![7u8; 3_000_000];
+    // noise: the zip of a whole-workspace build deflates, and equal bytes would leave nothing to send
+    let mut x = 0x9e37_79b9_7f4a_7c15u64;
+    let big: Vec<u8> = std::iter::repeat_with(|| {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        x as u8
+    })
+    .take(3_000_000)
+    .collect();
     let pkg = dir.join("big.ddcrev");
     std::fs::write(&pkg, mock::package(p, &mock::uuid(1), None, &[("sheets/big.pdf", "sheet", &big)])).unwrap();
 
