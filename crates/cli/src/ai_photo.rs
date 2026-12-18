@@ -104,13 +104,20 @@ fn send(_: &PhotoRequest, _: &photo::Plan) -> Result<Vec<u8>, String> {
     Err("this build cannot send: rebuild with --features ai-photo (the dry-run and the pass files work)".into())
 }
 
-fn work(a: &Args) -> Result<serde_json::Value, String> {
+fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
     let scene = passes::scene_of(&a.project)?;
     let w = a.size.clamp(16, passes::MAX_SIDE);
     let size = (w, ((w as f32 * 0.625).round() as u32).max(16));
     let cam = passes::camera(&scene, a.yaw, a.pitch, size.0 as f32 / size.1 as f32)
         .ok_or("the project has no 3D geometry to show")?;
-    let p = passes::render_passes(&scene, &cam, size)?;
+    let t0 = std::time::Instant::now();
+    let step = (size.1 / 20).max(1);
+    let p = passes::render_passes_with(&scene, &cam, size, &|done, total| {
+        if !quiet && (done % step == 0 || done == total) {
+            eprintln!("ai-photo: casting rows {done}/{total}, {:.1}s", t0.elapsed().as_secs_f32());
+        }
+        true
+    })?;
     let beauty = match &a.beauty {
         Some(f) => {
             let b = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
@@ -151,8 +158,8 @@ fn work(a: &Args) -> Result<serde_json::Value, String> {
 }
 
 /// Returns (stdout text, exit code).
-pub fn run(a: &Args, json_out: bool, _quiet: bool) -> (String, i32) {
-    match crate::guarded(|| work(a)) {
+pub fn run(a: &Args, json_out: bool, quiet: bool) -> (String, i32) {
+    match crate::guarded(|| work(a, quiet)) {
         Ok(v) if json_out => (v.to_string(), EXIT_OK),
         Ok(v) => {
             let tail = match v["result"].as_str() {
