@@ -99,6 +99,7 @@ fn table() -> FamilyDef {
             visible: None,
             turn: None,
             look: None,
+            chamfer: None,
         }],
         types: vec![TypeDef {
             name: "1600x800".into(),

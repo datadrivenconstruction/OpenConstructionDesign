@@ -319,6 +319,10 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             v => Some([expr(v, &p("turn"))?, "0".into(), "0".into()]),
         },
         look: opt_text(o.get("material"), &p("material"))?,
+        chamfer: match o.get("chamfer") {
+            None | Some(J::Null) => None,
+            v => Some(expr(v, &p("chamfer"))?),
+        },
     })
 }
 
@@ -542,5 +546,34 @@ mod tests {
         let bad = TABLE.replace(r#""z": ["Height - 40mm", "Height"]}],"#, r#""z": ["Height - 40mm", "Height"], "detail": ["rough"]}],"#);
         let r = m.define_family_json(&bad).unwrap().unwrap_err();
         assert_eq!(r.path, "/forms/0/detail");
+    }
+
+    #[test]
+    fn json_form_takes_a_chamfer_and_a_material_by_role() {
+        use ddc_geom::component::{Family, Lod};
+        let src = |chamfer: &str| {
+            format!(
+                r#"{{"name": "Look{n}", "category": "furniture",
+              "forms": [{{"name": "Slab", "extrude": {{"rect": ["0mm", "0mm", "200mm", "100mm"]}}, "z": ["0mm", "30mm"]{chamfer}}},
+                        {{"name": "Gasket", "extrude": {{"circle": ["100mm", "50mm", "20mm"]}}, "z": ["30mm", "34mm"]}},
+                        {{"name": "Bolt", "extrude": {{"circle": ["30mm", "50mm", "6mm"]}}, "z": ["34mm", "60mm"], "material": "Brass"}}]}}"#,
+                n = chamfer.len()
+            )
+        };
+        let build = |j: &str| {
+            let d = family_def_from_json(j).unwrap();
+            let f = Family::parse(&d.to_text().unwrap()).unwrap();
+            f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap()
+        };
+        let (plain, bevel) = (build(&src("")), build(&src(r#", "chamfer": "4mm""#)));
+        assert!(bevel.mesh.volume() < plain.mesh.volume(), "the bevel takes material off");
+        let mat = |b: &ddc_geom::component::Built, n: &str| b.parts.iter().find(|p| p.name == n).unwrap().material.clone();
+        assert_eq!(mat(&bevel, "Slab"), "Timber", "category default");
+        assert_eq!(mat(&bevel, "Gasket"), "Rubber", "by role");
+        assert_eq!(mat(&bevel, "Bolt"), "Brass", "a named material stays");
+        let bad = src("").replace(r#""z": ["34mm", "60mm"]"#, r#""z": ["34mm", "60mm"], "chamfer": "1mm", "void": true"#);
+        let mut m = Model::open(":memory:").unwrap();
+        let r = m.define_family_json(&bad).unwrap().unwrap_err();
+        assert_eq!(r.path, "/forms/2/chamfer");
     }
 }

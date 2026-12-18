@@ -449,6 +449,7 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
         visible: None,
         turn: None,
         look: None,
+        chamfer: None,
     })
 }
 

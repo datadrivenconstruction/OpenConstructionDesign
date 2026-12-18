@@ -93,6 +93,8 @@ pub struct FormDef {
     pub turn: Option<[String; 3]>,
     /// Literal material name, instead of a material parameter.
     pub look: Option<String>,
+    /// Extrude: edges of both ends cut straight by this much (a formula), a bevel.
+    pub chamfer: Option<String>,
 }
 
 /// Network connection: kind pipe, duct, cable_tray or conduit; system and side optional.
@@ -321,6 +323,9 @@ impl FamilyDef {
             if f.material.is_some() && f.look.is_some() {
                 return Err(rej(format!("/forms/{i}/material"), "invalid", "give mat (a parameter) or material (a name), not both"));
             }
+            if f.chamfer.is_some() && (f.void || !matches!(f.shape, FormShape::Extrude { .. })) {
+                return Err(rej(format!("/forms/{i}/chamfer"), "invalid", "chamfer is for a solid extrude; a cut, revolve, sweep or blend has none"));
+            }
             if let Some(l) = &f.look {
                 if !line_safe(l) || l.contains(['"', '(', ')']) {
                     return Err(rej(format!("/forms/{i}/material"), "invalid", "material name must be one line without quotes or brackets"));
@@ -405,7 +410,7 @@ impl FamilyDef {
         for (i, f) in self.forms.iter().enumerate() {
             let mut line = f.line();
             // a body with no material of its own takes the one its role or family implies
-            if f.material.is_none() && !f.void {
+            if f.material.is_none() && f.look.is_none() && !f.void {
                 if let Some(m) = super::look::default_material(&f.name, self.category) {
                     line.push_str(&format!(" mat(\"{m}\")"));
                 }
@@ -553,6 +558,9 @@ impl FormDef {
         if let Some(m) = &self.look {
             s.push_str(&format!(" mat(\"{}\")", m.trim()));
         }
+        if let Some(c) = &self.chamfer {
+            s.push_str(&format!(" chamfer({})", c.trim()));
+        }
         if let Some(p) = &self.pattern {
             s.push(' ');
             s.push_str(p.trim());
@@ -569,6 +577,7 @@ impl FormDef {
     fn exprs(&self) -> Vec<&str> {
         let mut v = self.shape_exprs();
         v.extend(self.turn.iter().flatten().map(|s| s.as_str()));
+        v.extend(self.chamfer.iter().map(|s| s.as_str()));
         v
     }
     fn shape_exprs(&self) -> Vec<&str> {
