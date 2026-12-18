@@ -1,7 +1,7 @@
 {
  "schv.browser": "Metrajlar",
  "schv.new": "+ Yeni metraj",
- "schv.new_tip": "Açık tablo sekmesini projenin metrajı olarak kaydet",
+ "schv.new_tip": "Bir kategori seçin: listesi tabloda açılır ve projede kalır",
  "schv.row_tip": "Açmak için tıklayın · yerleştirmek için bir paftaya sürükleyin",
  "schv.default": "Metraj",
  "schv.gone": "Bu metraj artık projede yok",

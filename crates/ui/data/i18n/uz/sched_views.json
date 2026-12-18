@@ -1,7 +1,7 @@
 {
  "schv.browser": "Spetsifikatsiyalar",
  "schv.new": "+ Yangi spetsifikatsiya",
- "schv.new_tip": "Ochiq jadval yorlig‘ini loyiha spetsifikatsiyasi sifatida saqlash",
+ "schv.new_tip": "Toifani tanlang: uning ro'yxati jadvalda ochiladi va loyihada qoladi",
  "schv.row_tip": "Ochish uchun bosing · joylash uchun varaqqa torting",
  "schv.default": "Spetsifikatsiya",
  "schv.gone": "Bu spetsifikatsiya endi loyihada yo‘q",

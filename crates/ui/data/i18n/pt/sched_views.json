@@ -1,7 +1,7 @@
 {
  "schv.browser": "Tabelas",
  "schv.new": "+ Nova tabela",
- "schv.new_tip": "Guardar o separador aberto como tabela do projeto",
+ "schv.new_tip": "Escolha uma categoria: o seu mapa abre na tabela e fica no projeto",
  "schv.row_tip": "Clique para abrir · arraste para uma folha para colocar",
  "schv.default": "Tabela",
  "schv.gone": "Esta tabela já não está no projeto",
