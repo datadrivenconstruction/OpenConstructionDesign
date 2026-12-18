@@ -485,7 +485,8 @@ pub(crate) type Rows = HashMap<String, HashSet<i64>>;
 pub(crate) const WATCH: [&str; 6] = ["stair", "ramp", "slab", "slab_vertex", "level", "railing"];
 
 /// Pass of `Model::op`: railings follow the hosts it wrote, and go with the hosts it deleted.
-pub(crate) fn after_op(db: &Connection, rows: &Rows, inv: Inv) -> Result<Inv, Error> {
+/// `derives`: the operation recomputes quantities later; otherwise (a ramp edit) it is done here.
+pub(crate) fn after_op(db: &Connection, rows: &Rows, derives: bool, inv: Inv) -> Result<Inv, Error> {
     if rows.is_empty() {
         return Ok(inv);
     }
@@ -498,20 +499,27 @@ pub(crate) fn after_op(db: &Connection, rows: &Rows, inv: Inv) -> Result<Inv, Er
     let mut mine = Inv::default();
     if rows.contains_key("railing") {
         // a railing deleted on its own leaves no host behind for a reused id
-        let stale: Vec<i64> = db
+        let gone: Vec<i64> = db
             .prepare_cached("SELECT railing FROM railing_host WHERE railing NOT IN (SELECT id FROM railing)")?
             .query_map([], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
-        for r in stale {
+        for r in gone {
             mine = mine.restore(db, "railing_host", "railing", r)?;
             db.execute("DELETE FROM railing_host WHERE railing=?1", [r])?;
         }
     }
+    let mut stale = BTreeSet::new();
     for k in KINDS {
         for host in written(db, k, rows)? {
             let rails = hosted_on(db, k.table, host)?;
             if rails.is_empty() {
                 continue;
+            }
+            if !derives {
+                for &r in &rails {
+                    mine = mine.delete("railing_qty", "railing", r).restore(db, "railing_qty", "railing", r)?;
+                }
+                stale.extend(&rails);
             }
             let level: Option<i64> = db
                 .query_row(&format!("SELECT level FROM {} WHERE id=?1", k.table), [host], |r| r.get(0))
@@ -544,6 +552,9 @@ pub(crate) fn after_op(db: &Connection, rows: &Rows, inv: Inv) -> Result<Inv, Er
                 };
             }
         }
+    }
+    if !stale.is_empty() {
+        crate::stairs::regenerate_ids(db, &BTreeSet::new(), &stale)?;
     }
     // the follow-up edits are newest: undo reverts them first
     Ok(mine.then(inv))

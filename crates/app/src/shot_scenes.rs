@@ -489,7 +489,7 @@ fn hosted_rails(ed: &mut Editor, edited: bool) -> Result<(), String> {
         m.fit_ramp(&mut rs).map_err(e)?;
         m.update_ramp(ramp, &rs).map_err(e)?;
         for (id, s) in &mut stairs {
-            s.shape = StairShape::Spiral { radius: 1.9, core: 0.1, turn: 1.4 * std::f64::consts::TAU };
+            s.shape = StairShape::Spiral { radius: 1.9, core: 0.1, turn: 0.75 * std::f64::consts::TAU };
             m.update_stair(*id, s).map_err(e)?;
         }
     }
