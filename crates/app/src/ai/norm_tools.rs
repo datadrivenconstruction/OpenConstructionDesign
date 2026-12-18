@@ -281,6 +281,103 @@ fn sev(s: Severity) -> &'static str {
     }
 }
 
+fn round3(x: f64) -> f64 {
+    (x * 1000.0).round() / 1000.0
+}
+
+/// Where a finding's element is, for the reply and the pill that selects it: its name (a room's
+/// name and number, else a `Name` or `Mark` value), level and plan point.
+fn place_of(m: &ddc_model::Model, key: &(String, i64)) -> J {
+    let db = m.sql();
+    let (t, id) = (key.0.as_str(), key.1);
+    let mut j = json!({"ref": format!("{t}:{id}")});
+    let got: Option<(Option<String>, Option<String>, f64, f64)> = match t {
+        "room" => db
+            .query_row(
+                "SELECT r.name, l.name, r.px, r.py FROM room r LEFT JOIN level l ON l.id=r.level WHERE r.id=?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .ok(),
+        "opening" => db
+            .query_row(
+                "SELECT o.kind, l.name, o.along + o.width / 2.0, w.ax, w.ay, w.bx, w.by FROM opening o \
+                 JOIN wall w ON w.id=o.wall LEFT JOIN level l ON l.id=w.level WHERE o.id=?1",
+                [id],
+                |r| {
+                    let (s, ax, ay, bx, by): (f64, f64, f64, f64, f64) = (r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?);
+                    let len = ((bx - ax).powi(2) + (by - ay).powi(2)).sqrt().max(1e-9);
+                    let kind: Option<String> = r.get(0)?;
+                    j["kind"] = json!(kind);
+                    Ok((None, r.get(1)?, ax + (bx - ax) * s / len, ay + (by - ay) * s / len))
+                },
+            )
+            .ok(),
+        _ => None,
+    };
+    let mut name = got.as_ref().and_then(|g| g.0.clone()).filter(|n| !n.trim().is_empty());
+    if t != "room" {
+        let own = m.props(t, id).ok().and_then(|ps| {
+            ps.into_iter().find_map(|(k, v, _)| match (k.as_str(), v) {
+                ("Name" | "Mark", rusqlite::types::Value::Text(s)) if !s.trim().is_empty() => Some(s),
+                _ => None,
+            })
+        });
+        name = own.or(name);
+    }
+    if let Some(n) = name {
+        j["name"] = json!(n);
+    }
+    match got {
+        Some((_, lvl, x, y)) => {
+            j["level"] = json!(lvl);
+            j["at"] = json!([round3(x), round3(y)]);
+        }
+        None => {
+            if let Some(b) = m.clash_element_bounds(std::slice::from_ref(key)).ok().and_then(|v| v.into_iter().next().flatten()) {
+                let c = |a: f64, b: f64| round3((a + b) / 2.0);
+                j["at"] = json!([c(b.min.x, b.max.x), c(b.min.y, b.max.y), c(b.min.z, b.max.z)]);
+            }
+            let lvl: Option<String> = db
+                .query_row(&format!("SELECT l.name FROM {t} e JOIN level l ON l.id=e.level WHERE e.id=?1"), [id], |r| r.get(0))
+                .ok();
+            if lvl.is_some() {
+                j["level"] = json!(lvl);
+            }
+        }
+    }
+    j
+}
+
+/// One line a person reads: the element, the value, the limit, document and clause.
+fn finding_text(f: &ddc_model::checks::norm_kinds::PackFinding, rule: &str, at: &[J]) -> String {
+    let who = at
+        .first()
+        .map(|p| {
+            let r = p["ref"].as_str().unwrap_or("");
+            let cat = p["kind"].as_str().unwrap_or_else(|| r.split(':').next().unwrap_or(""));
+            match p["name"].as_str() {
+                Some(n) => format!("{cat} \"{n}\" ({r})"),
+                None => format!("{cat} {r}"),
+            }
+        })
+        .unwrap_or_else(|| "the project".into());
+    let u = if f.unit.is_empty() || f.unit == "count" { String::new() } else { format!(" {}", f.unit) };
+    let n = |x: Option<f64>| x.map_or("?".into(), |v| round3(v).to_string());
+    let (m, r) = (n(f.measured), n(f.required));
+    let what = match f.what.as_str() {
+        "min" => format!("{m}{u}, needs at least {r}{u}"),
+        "max" => format!("{m}{u}, allows at most {r}{u}"),
+        "no_route" => format!("no route through doors to an exit (limit {r}{u})"),
+        "occupants_over" => format!("{m} occupants stated, its area holds {r} ({})", f.detail),
+        "exits_min" => format!("{m} exit(s), needs {r}: {}", f.detail),
+        "exit_width" => format!("doors {m} m wide in all, the load needs {r} m ({})", f.detail),
+        _ if f.detail.is_empty() => rule.to_string(),
+        _ => format!("{rule}: {}", f.detail),
+    };
+    format!("{who}: {what}. {}, {}", f.source, f.clause)
+}
+
 fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let (_, p) = pack_of(c, a)?;
     let (p, country) = with_country(c, a, p)?;
@@ -317,12 +414,15 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .findings
         .iter()
         .map(|f| {
+            let at: Vec<J> = f.elements.iter().take(6).map(|k| place_of(&c.ed.model, k)).collect();
+            let rule = p.rule(&f.rule_id).map_or("", |r| r.text("en"));
             let mut j = json!({
                 "rule": f.rule_id, "pack": f.pack, "severity": sev(f.severity), "hard": f.hard,
                 "what": f.what, "detail": f.detail,
                 "refs": f.elements.iter().map(|(t, i)| format!("{t}:{i}")).collect::<Vec<_>>(),
                 "measured": f.measured, "required": f.required, "unit": f.unit,
                 "document": f.source, "clause": f.clause,
+                "text": finding_text(f, rule, &at), "where": at,
             });
             if let Some((field, v)) = &f.fix {
                 j["fix"] = fix_json(field, *v);

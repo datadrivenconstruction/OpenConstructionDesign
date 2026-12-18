@@ -33,7 +33,7 @@ pub const LEGACY_KINDS: [&str; 9] = [
     "cases",
     "compare",
 ];
-pub const NEW_KINDS: [&str; 6] = ["formula", "ratio", "adjacency", "stack", "distance", "programme"];
+pub const NEW_KINDS: [&str; 8] = ["formula", "ratio", "adjacency", "stack", "distance", "programme", "dim", "occupancy"];
 /// Unit systems a pack may display in; numbers are stored SI either way.
 pub const DISPLAY_SYSTEMS: [&str; 2] = ["metric", "imperial"];
 /// What a stated dwelling or programme area measures: outside of the walls, inside of the
@@ -1240,8 +1240,9 @@ fn check_layer(id: &str, l: &Layer) -> Vec<String> {
 /// A rule's unit must match what its check measures.
 fn kind_unit(kind: &str) -> Option<&'static [&'static str]> {
     match kind {
-        "formula" => Some(&["m", ""]),
+        "formula" | "dim" => Some(&["m", ""]),
         "ratio" => Some(&["ratio"]),
+        "occupancy" => Some(&["count"]),
         "distance" => Some(&["m"]),
         "programme" => Some(&["m2"]),
         "adjacency" | "stack" => Some(&[""]),

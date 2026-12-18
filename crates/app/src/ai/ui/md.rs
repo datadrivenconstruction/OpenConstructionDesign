@@ -46,11 +46,12 @@ impl Span {
     }
 }
 
-/// Categories whose references become pills in an answer.
-const PILL_CATS: [&str; 22] = [
+/// Categories whose references become pills in an answer, with the table names check findings
+/// cite (`col`, `mep_run`, `curtain_wall`).
+const PILL_CATS: [&str; 25] = [
     "wall", "floor", "slab", "column", "beam", "door", "window", "opening", "room", "stair",
     "railing", "roof", "ceiling", "solid", "mass", "comp", "curtain", "mep", "level", "grid",
-    "shaft", "imported",
+    "shaft", "imported", "col", "mep_run", "curtain_wall",
 ];
 
 /// `wall:12` or `solid:n3`: a known category, a colon, a number or `n` and a number.
@@ -777,6 +778,11 @@ pub fn pill_action(reference: &str) -> Option<super::Action> {
     Some(super::Action::SelectEl((table.to_string(), id.parse().ok()?)))
 }
 
+/// The editor selection a pill's element takes, stairs and railings included.
+pub fn pill_sel(key: &ddc_model::ElKey) -> Option<crate::editor::Sel> {
+    crate::ai::preview::hide_of(key).0.or_else(|| crate::elem::by_table(&key.0)?.sel(key.1))
+}
+
 fn pill_id() -> egui::Id {
     egui::Id::new("ai.md.pill.click")
 }
@@ -1329,5 +1335,17 @@ mod tests {
         assert!(matches!(got, Some(crate::ai::ui::Action::SelectEl(k)) if k == want));
         assert!(matches!(pill_action("solid:5"), Some(crate::ai::ui::Action::SelectEl(_))));
         assert!(pill_action("solid:n3").is_none());
+    }
+
+    #[test]
+    fn check_finding_refs_are_pills_that_select_their_element() {
+        // findings cite table names; each must select, stairs and railings too
+        for r in ["col:3", "mep_run:4", "curtain_wall:5", "opening:6", "stair:7", "railing:8", "room:9"] {
+            assert!(is_pill(r), "{r}");
+            let Some(crate::ai::ui::Action::SelectEl(k)) = pill_action(r) else { panic!("{r}") };
+            assert!(pill_sel(&k).is_some(), "{r} selects nothing");
+        }
+        let stair = pill_sel(&("stair".to_string(), 7)).unwrap();
+        assert!(matches!(stair, crate::editor::Sel::Ext(_, 7)), "{stair:?}");
     }
 }

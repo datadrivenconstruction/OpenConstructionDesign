@@ -350,6 +350,62 @@
    "discipline": "arch"
   },
   {
+   "id": "generic.access.door_width",
+   "text": {
+    "en": "Doors on an accessible route as wide as the pack's wheelchair clear width (door.clear_min.accessible); the door width here is the leaf opening, the clear width is a little less"
+   },
+   "source": {
+    "doc": "intl-baseline",
+    "clause": "door.clear_min.accessible"
+   },
+   "severity": "warning",
+   "applies": {},
+   "check": {
+    "kind": "dim",
+    "cat": "door",
+    "expr": "width",
+    "min_dim": "door.clear_min.accessible"
+   },
+   "unit": "m",
+   "verified": false,
+   "depth": 3,
+   "discipline": "access"
+  },
+  {
+   "id": "generic.egress.occupancy",
+   "text": {
+    "en": "Room occupancy: stated occupants within area / occupant area of its use, a second exit above the one-exit limit, door width for the load (egress.* dimensions of the pack)"
+   },
+   "source": {
+    "doc": "intl-baseline",
+    "clause": "egress.occupant_area"
+   },
+   "severity": "warning",
+   "applies": {},
+   "check": {
+    "kind": "occupancy",
+    "uses": {
+     "office": [
+      "office",
+      "staff"
+     ],
+     "assembly": [
+      "meeting"
+     ],
+     "classroom": [
+      "classroom"
+     ],
+     "storage": [
+      "storage"
+     ]
+    }
+   },
+   "unit": "count",
+   "verified": false,
+   "depth": 2,
+   "discipline": "fire"
+  },
+  {
    "id": "generic.corridor.width",
    "text": {
     "en": "Corridor clear width at least 1.0 m"
