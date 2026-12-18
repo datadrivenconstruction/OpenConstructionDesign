@@ -45,8 +45,10 @@ fn show() -> Result<(), JsValue> {
     } else {
         "An internal error stopped the editor. Reload the page to start it again. Edits made since your last export are lost: this page does not store the project."
     };
-    card.append_child(&el("div", "font-weight:600;font-size:17px;margin-bottom:6px", "The editor stopped")?)?;
-    card.append_child(&el("div", "", say)?)?;
+    let head = el("div", "font-weight:600;font-size:17px;margin-bottom:6px", "The editor stopped")?;
+    let body = el("div", "", say)?;
+    card.append_child(&head)?;
+    card.append_child(&body)?;
     let go = el("button", "margin-top:14px;padding:8px 18px;min-height:36px;font:inherit;cursor:pointer", "Reload")?;
     go.set_attribute("type", "button")?;
     let reload = Closure::<dyn FnMut()>::new(|| {

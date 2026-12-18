@@ -17,6 +17,12 @@ thread_local! {
     static GOT: std::cell::RefCell<Vec<(String, Vec<u8>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// Tests: this thread runs as the page does.
+#[cfg(test)]
+pub(crate) fn play(on: bool) {
+    PLAY.with(|p| p.set(on));
+}
+
 /// This build runs in a page.
 pub fn in_browser() -> bool {
     #[cfg(test)]

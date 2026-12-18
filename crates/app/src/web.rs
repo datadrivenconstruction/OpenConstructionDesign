@@ -137,6 +137,9 @@ impl eframe::App for WebApp {
             for (id, req) in ai_mailbox().take_outbox() {
                 post_ai(&f, ctx, id, req);
             }
+            if let Some(wait) = ai_mailbox().next_retry() {
+                ctx.request_repaint_after(wait);
+            }
         }
         let picked = (self.app.ed.selection != h.sel).then(|| {
             h.sel = self.app.ed.selection.clone();
