@@ -328,6 +328,13 @@ jobs:
           fi
           [ -f conflict.txt ] && cat conflict.txt >> meta.txt
           { echo "### branch-check $SIDE $REF"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: golden sheets as drawn now
+        if: always() && matrix.side == 'with'
+        shell: bash
+        run: |
+          mkdir -p sheets_out
+          BLESS=1 cargo test --locked -p ddc-io --test golden_sheets > sheets_out/bless.log 2>&1 || true
+          cp crates/io/tests/data/golden_sheets.tsv sheets_out/
       - uses: actions/upload-artifact@v4
         if: always() && matrix.side == 'with'
         with:
