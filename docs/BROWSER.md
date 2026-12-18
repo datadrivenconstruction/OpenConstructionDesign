@@ -105,6 +105,9 @@ holds every file packed in advance; this adds those copies, and the `.htaccess` 
 python3 tools/web/bundle_manifest.py site OpenConstructionDesign-v<version>-web.zip <folder>
 ```
 
+Run it again after every change of a file there: it removes the old copies first, and `site-check
+<folder>` fails when a packed copy does not unpack to its file.
+
 To check that the code still compiles for the browser without building a bundle:
 
 ```bash
