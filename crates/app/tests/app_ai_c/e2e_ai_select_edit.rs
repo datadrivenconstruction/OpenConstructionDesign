@@ -55,7 +55,7 @@ fn changes(reply: &J) -> (i64, i64, i64) {
 fn snap(ed: &Editor, table: &str) -> BTreeMap<i64, String> {
     let mut st = ed.model.sql().prepare(&format!("SELECT * FROM \"{table}\"")).unwrap();
     let n = st.column_count();
-    let id = st.column_names().iter().position(|c| *c == "id").unwrap_or(0);
+    let id = st.column_names().into_iter().position(|c| c == "id").unwrap_or(0);
     let rows = st
         .query_map([], |r| {
             let cells: Vec<String> = (0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect();
