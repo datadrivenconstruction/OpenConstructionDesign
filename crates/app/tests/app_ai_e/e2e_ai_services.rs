@@ -40,6 +40,13 @@ struct Score {
     open_ends: usize,
     clash_services: usize,
     clash_structure: usize,
+    /// Conduits that touch where one tees into the other, and conduits that lie in each other.
+    conduit_tees: usize,
+    conduit_overlaps: usize,
+    /// Loose connectors, and what the replies say of them.
+    loose_ports: BTreeSet<(i64, String)>,
+    replies: Vec<J>,
+    apply_s: f64,
     /// Rooms each kind of network reaches.
     rooms: BTreeMap<&'static str, usize>,
     /// Kinds whose network starts at a plant.
@@ -84,6 +91,7 @@ fn score(m: &Model, s: &mut Score) {
         };
         if !joined.contains(&(p.comp, p.name.clone())) {
             s.loose += 1;
+            s.loose_ports.insert((p.comp, p.name.clone()));
             if s.first.len() < 8 {
                 s.first.push(format!("loose {} comp:{}/{} {:?}", family[&p.comp], p.comp, p.name, p.at));
             }
@@ -129,6 +137,53 @@ fn score(m: &Model, s: &mut Score) {
     }
 }
 
+/// Conduits of one network share a conduit and meet in tees. Two bodies that touch away from a
+/// common joint lie in each other, which is wrong in 3D and in the quantities.
+fn score_conduits(m: &Model, s: &mut Score) {
+    let p = ClashParams {
+        a: ClashSide::cats(&["conduit"]),
+        b: ClashSide::cats(&["conduit"]),
+        tolerance: 0.01,
+        clearance: false,
+    };
+    let net = m.mep_network(None).unwrap();
+    let mut joints: BTreeMap<i64, Vec<(usize, ddc_geom::V3)>> = BTreeMap::new();
+    for (i, n) in net.nodes.iter().enumerate() {
+        for (run, _) in &n.arms {
+            joints.entry(*run).or_default().push((i, ddc_geom::v3(n.at.0, n.at.1, n.at.2)));
+        }
+    }
+    for h in m.clash_find(&p).unwrap() {
+        let of = |id: i64| joints.get(&id).cloned().unwrap_or_default();
+        let (a, b) = (of(h.a.1), of(h.b.1));
+        let at = h.at();
+        let at = ddc_geom::v3(at[0], at[1], at[2]);
+        let tee = a.iter().any(|(i, q)| (*q - at).len() < 0.08 && b.iter().any(|(j, _)| i == j));
+        if tee {
+            s.conduit_tees += 1;
+        } else {
+            s.conduit_overlaps += 1;
+            if s.first.len() < 24 {
+                s.first.push(format!("conduits in each other {:?} {:?} {:.5} m3 {:?} {:?}", h.a, h.b, h.volume, h.lo, h.hi));
+            }
+        }
+    }
+}
+
+/// The ends a reply names as not connected.
+fn named(reply: &J) -> BTreeSet<(i64, String)> {
+    let mut out = BTreeSet::new();
+    for by in reply["not_connected"].as_object().into_iter().flat_map(|o| o.values()) {
+        for (port, ids) in by.as_object().into_iter().flatten() {
+            for r in ids.as_array().into_iter().flatten().filter_map(J::as_str) {
+                let (a, b) = r.split_once('-').unwrap_or((r, r));
+                out.extend((a.parse::<i64>().unwrap()..=b.parse().unwrap()).map(|c| (c, port.clone())));
+            }
+        }
+    }
+    out
+}
+
 /// One call in a turn of its own, given as long as a whole building takes in a debug build.
 fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::Arc<ddc_ai::fake::ScriptedProvider>) {
     std::env::set_var("DDC_LAYOUT_TRACE", "1");
@@ -145,12 +200,14 @@ fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::A
 
 /// Drafts the calls in one turn each and applies what they planned.
 fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
-    let t = Instant::now();
     for (name, args) in calls {
         s.calls += 1;
+        let t = Instant::now();
         let (mut ses, p) = draft(ed, tool(name, args));
+        s.seconds += t.elapsed().as_secs_f64();
         for (text, bad) in tool_results(&p) {
             s.refused += bad as usize;
+            s.replies.extend(serde_json::from_str::<J>(&text).ok());
             if name == "layout_services" || bad {
                 println!("MEP-REPLY {name} {text}");
             }
@@ -164,10 +221,11 @@ fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
                 println!("MEP-BLOCKED {name} {:?}", ses.plan().map(|p| p.issues.iter().take(3).cloned().collect::<Vec<_>>()));
                 continue;
             }
+            let t = Instant::now();
             apply_and_check(&mut ses, ed);
+            s.apply_s += t.elapsed().as_secs_f64();
         }
     }
-    s.seconds += t.elapsed().as_secs_f64();
 }
 
 fn comps(m: &Model, level: i64, family: &str) -> Vec<String> {
@@ -207,8 +265,8 @@ fn one_by_one(ed: &mut Editor, s: &mut Score, at: (f64, f64), sprinklers: bool) 
 
 fn line(name: &str, how: &str, s: &Score) -> String {
     format!(
-        "MEP-SERVICES {name} {how}: calls {} (refused {}), {:.0} s, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {}, rooms {:?}, fed {:?}\n  {}",
-        s.calls, s.refused, s.seconds, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.rooms, s.fed,
+        "MEP-SERVICES {name} {how}: calls {} (refused {}), {} {:.1} s in the calls, {:.1} s to apply and check, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {}, conduit tees {} overlaps {}, rooms {:?}, fed {:?}\n  {}",
+        s.calls, s.refused, if cfg!(debug_assertions) { "debug" } else { "release" }, s.seconds, s.apply_s, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.conduit_tees, s.conduit_overlaps, s.rooms, s.fed,
         s.first.join("\n  ")
     )
 }
@@ -219,12 +277,20 @@ fn after(name: &str) -> Score {
     let mut s = Score::default();
     go(&mut ed, &mut s, vec![("layout_services", json!({"title": "Building services"}))]);
     score(&ed.model, &mut s);
+    score_conduits(&ed.model, &mut s);
     let l = line(name, "after", &s);
     println!("{l}");
     assert_eq!(s.refused, 0, "{l}");
     assert_eq!(s.open_ends, 0, "{l}");
     assert_eq!(s.clash_structure, 0, "{l}");
     assert_eq!(s.clash_services, 0, "{l}");
+    assert_eq!(s.conduit_overlaps, 0, "{l}");
+    let told = named(&s.replies[0]);
+    let silent: Vec<_> = s.loose_ports.difference(&told).collect();
+    assert!(silent.is_empty(), "not named in the reply: {silent:?}\n{l}");
+    if !cfg!(debug_assertions) {
+        assert!(s.seconds < 20.0, "{l}");
+    }
     s
 }
 
@@ -233,6 +299,7 @@ fn before(name: &str, at: (f64, f64), sprinklers: bool) {
     let mut s = Score::default();
     one_by_one(&mut ed, &mut s, at, sprinklers);
     score(&ed.model, &mut s);
+    score_conduits(&ed.model, &mut s);
     println!("{}", line(name, "before", &s));
     assert!(s.calls > 1);
 }
@@ -282,6 +349,33 @@ fn services_of_an_office_one_network_at_a_time() {
 #[test]
 fn services_of_a_hall_one_network_at_a_time() {
     before("warehouse", (3.0, 3.0), true);
+}
+
+/// The card names the system and counts its ends while the call runs, and a stop ends it there
+/// with nothing in the draft.
+#[test]
+fn a_running_layout_counts_and_stops() {
+    let mut ed = build("office5");
+    let provider = ddc_ai::fake::ScriptedProvider::new(script(vec![tool("layout_services", json!({"title": "S"}))]));
+    let mut s = start(&mut ed, cfg(provider));
+    let view = view_of(&ed);
+    s.send_turn(&ed, "go".to_string(), view, ddc_ai::Mode::Propose).unwrap();
+    let t = Instant::now();
+    let seen = loop {
+        let idle = s.wait_idle(&mut ed, std::time::Duration::from_millis(5));
+        assert!(!idle, "the call ended before a count was shown");
+        if let Some(v) = s.tool_now().filter(|v| v.counts.1 > 0 && v.counts.0 > 0) {
+            break v;
+        }
+        assert!(t.elapsed().as_secs() < 600, "no count was shown");
+    };
+    assert!(seen.counts.0 <= seen.counts.1 && seen.detail.contains(": "), "{:?} {}", seen.counts, seen.detail);
+    let t = Instant::now();
+    s.cancel_tool();
+    assert!(s.wait_idle(&mut ed, WAIT), "{}", s.idle_report());
+    println!("MEP-CANCEL after {:.1} s", t.elapsed().as_secs_f64());
+    assert!(t.elapsed().as_secs() < 30, "the stop took {:?}", t.elapsed());
+    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "a stopped layout left something in the draft");
 }
 
 /// The regional setting gates the layout as it gates every automatic service.

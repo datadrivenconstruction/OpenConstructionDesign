@@ -500,6 +500,15 @@ fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
     )? > 0)
 }
 
+/// Coarse builds kept per thread.
+const COARSE_KEPT: usize = 128;
+type CoarseBuilds = HashMap<[String; 3], std::rc::Rc<(Family, Resolved, Built)>>;
+thread_local! {
+    /// Coarse builds by family text, type values and instance values: connectors, flows and
+    /// boxes of hundreds of equal devices are asked for again and again.
+    static COARSE: std::cell::RefCell<CoarseBuilds> = std::cell::RefCell::new(HashMap::new());
+}
+
 /// Parsed families and types for the duration of one pass.
 #[derive(Default)]
 struct Cache {
@@ -1827,6 +1836,37 @@ impl Model {
 
     /// Assembled instance body (for export and properties).
     pub fn component_built(&self, id: i64, lod: Lod) -> Result<(Family, Resolved, Built), Error> {
+        if lod != Lod::Coarse {
+            return self.build_component(id, lod);
+        }
+        // what an instance is built from, word for word: equal texts give equal bodies
+        let key: Option<[String; 3]> = self
+            .db
+            .prepare_cached(
+                "SELECT f.def, t.vals, c.vals FROM comp c JOIN comp_type t ON t.id=c.ctype \
+                 JOIN comp_family f ON f.id=t.family WHERE c.id=?1",
+            )?
+            .query_row([id], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?]))
+            .optional()?;
+        let Some(key) = key else { return self.build_component(id, lod) };
+        if let Some(b) = COARSE.with(|c| c.borrow().get(&key).cloned()) {
+            return Ok((*b).clone());
+        }
+        let b = self.build_component(id, lod)?;
+        // a cancelled build may be a part of one
+        if !ddc_geom::cancel::current().is_some_and(|t| t.is_cancelled()) {
+            COARSE.with(|c| {
+                let mut c = c.borrow_mut();
+                if c.len() >= COARSE_KEPT {
+                    c.clear();
+                }
+                c.insert(key, std::rc::Rc::new(b.clone()));
+            });
+        }
+        Ok(b)
+    }
+
+    fn build_component(&self, id: i64, lod: Lod) -> Result<(Family, Resolved, Built), Error> {
         let (ctype, vals): (i64, String) = self
             .db
             .query_row(concat!("SELECT ctype, ", "(comp.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=comp.host_wall), ''))", " FROM comp WHERE id=?1"), [id], |r| {
