@@ -5,6 +5,7 @@ ai-apply
 run ai.panel
 fold right=0,left=0
 quiet
+key Escape
 run view.3d
 wait 4
 cam -5,-15,5 5,1,3
