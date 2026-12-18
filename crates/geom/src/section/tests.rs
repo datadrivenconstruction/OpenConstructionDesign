@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
+use crate::math::v3;
 
 fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<V2> {
     vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)]
