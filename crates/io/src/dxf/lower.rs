@@ -162,14 +162,23 @@ pub fn lower_list(list: &[Entity], paper: bool, rep: &mut LowerReport) -> Vec<Lo
                 polyline(rec, &verts, &mut out);
             }
             "VERTEX" | "SEQEND" => continue,
+            // definition points of dimensions: CAD never draws or plots them
+            "POINT" if get(rec, 8).is_some_and(|l| l.value.trim().eq_ignore_ascii_case("DEFPOINTS")) => continue,
+            "MLINE" => mline(rec, &mut out),
+            "3DFACE" => match face3d(rec) {
+                v if v.is_empty() => continue, // every edge hidden by its author
+                v => out.extend(v),
+            },
+            "MESH" => mesh(rec, &mut out),
             "ELLIPSE" => out.extend(ellipse(rec, f64::INFINITY).map(Lowered::Ent)),
             "SPLINE" => out.extend(spline(rec, f64::INFINITY).map(Lowered::Ent)),
             "HATCH" => out.extend(hatch(rec).map(Lowered::Fill)),
             "SOLID" | "TRACE" => out.extend(solid(rec).map(Lowered::Fill)),
-            "DIMENSION" | "ARC_DIMENSION" => {
+            "DIMENSION" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
                 if let Some(b) = get(rec, 2).filter(|p| !p.value.trim().is_empty()) {
                     out.push(Lowered::Ent(Entity::Insert(Insert {
-                        common: common_of(rec, false),
+                        // the picture block is drawn in world coordinates, whatever the extrusion
+                        common: common_of(rec, true),
                         block: b.value.clone(),
                         ..Default::default()
                     })));
@@ -213,6 +222,125 @@ fn points(rec: &[Pair], base: i32) -> Vec<(f64, f64)> {
         }
     }
     out
+}
+
+/// Records that belong to the POLYLINE before them: its VERTEX run and the closing SEQEND.
+pub(crate) fn vertex_run(rest: &[Entity]) -> usize {
+    let n = rest.iter().take_while(|e| is_rec(e, &["VERTEX"])).count();
+    n + usize::from(rest.get(n).is_some_and(|e| is_rec(e, &["SEQEND"])))
+}
+
+fn line(c: &Common, a: (f64, f64), b: (f64, f64)) -> Lowered {
+    Lowered::Ent(Entity::Line(Line {
+        common: c.clone(),
+        start: [a.0, a.1, 0.0],
+        end: [b.0, b.1, 0.0],
+    }))
+}
+
+/// Largest number of elements of one multiline style.
+const MAX_MLINE: usize = 64;
+
+/// MLINE: each element runs at its first parameter along the miter direction of every vertex,
+/// so the style is not needed. Without parameters the vertex line itself is drawn.
+fn mline(rec: &[Pair], out: &mut Vec<Lowered>) {
+    let closed = getf(rec, 71, 0.0) as i64 & 2 != 0;
+    struct V {
+        at: (f64, f64),
+        miter: (f64, f64),
+        off: Vec<f64>,
+    }
+    let mut vs: Vec<V> = vec![];
+    // the next 41 is the first one of its element
+    let mut first = false;
+    for p in rec.iter().skip(1) {
+        if p.code == 11 {
+            vs.push(V { at: (f(p), 0.0), miter: (0.0, 0.0), off: vec![] });
+            first = false;
+            continue;
+        }
+        let Some(v) = vs.last_mut() else { continue };
+        match p.code {
+            21 => v.at.1 = f(p),
+            13 => v.miter.0 = f(p),
+            23 => v.miter.1 = f(p),
+            74 => {
+                if v.off.len() < MAX_MLINE {
+                    v.off.push(0.0);
+                }
+                first = true;
+            }
+            41 if first => {
+                if let Some(o) = v.off.last_mut() {
+                    *o = f(p);
+                }
+                first = false;
+            }
+            _ => {}
+        }
+    }
+    if vs.len() < 2 {
+        return;
+    }
+    let c = common_of(rec, true);
+    let n = vs.iter().map(|v| v.off.len()).max().unwrap_or(0).max(1);
+    for k in 0..n {
+        let pts = vs
+            .iter()
+            .map(|v| {
+                let o = v.off.get(k).copied().unwrap_or(0.0);
+                (v.at.0 + v.miter.0 * o, v.at.1 + v.miter.1 * o)
+            })
+            .collect();
+        out.push(Lowered::Ent(poly(c.clone(), pts, None, closed)));
+    }
+}
+
+/// 3DFACE in plan: one outline when all edges show, else its visible edges.
+fn face3d(rec: &[Pair]) -> Vec<Lowered> {
+    let p = |k: i32| (getf(rec, 10 + k, 0.0), getf(rec, 20 + k, 0.0));
+    let z = |k: i32| getf(rec, 30 + k, 0.0);
+    let tri = get(rec, 13).is_none() || (p(3) == p(2) && z(3) == z(2));
+    let n = if tri { 3 } else { 4 };
+    let hidden = getf(rec, 70, 0.0) as i64;
+    let c = common_of(rec, true);
+    let pts: Vec<(f64, f64)> = (0..n).map(p).collect();
+    if hidden & 15 == 0 {
+        return vec![Lowered::Ent(poly(c, pts, None, true))];
+    }
+    (0..n as usize)
+        .filter(|k| {
+            // the closing edge of a triangle is the fourth edge of the record
+            let bit: i64 = if tri && *k == 2 { 8 } else { 1 << *k };
+            hidden & bit == 0
+        })
+        .map(|k| line(&c, pts[k], pts[(k + 1) % pts.len()]))
+        .collect()
+}
+
+/// MESH (subdivision mesh) in plan: every edge of its base faces once.
+fn mesh(rec: &[Pair], out: &mut Vec<Lowered>) {
+    let Some(v0) = rec.iter().position(|p| p.code == 92) else { return };
+    let Some(f0) = rec[v0..].iter().position(|p| p.code == 93).map(|k| v0 + k) else { return };
+    let pts = points(&rec[v0..f0], 10);
+    let faces = rec[f0 + 1..].iter().take_while(|p| p.code == 90).map(|p| i(p).max(0) as usize);
+    let list: Vec<usize> = faces.collect();
+    let mut seen = std::collections::HashSet::new();
+    let c = common_of(&rec[..v0], true);
+    let mut k = 0;
+    while k < list.len() {
+        let n = list[k];
+        let Some(face) = list.get(k + 1..).and_then(|r| r.get(..n)) else { break };
+        k += n + 1;
+        for j in 0..n {
+            let (a, b) = (face[j], face[(j + 1) % n]);
+            if let (Some(&pa), Some(&pb)) = (pts.get(a), pts.get(b)) {
+                if a != b && seen.insert((a.min(b), a.max(b))) {
+                    out.push(line(&c, pa, pb));
+                }
+            }
+        }
+    }
 }
 
 fn polyline(rec: &[Pair], verts: &[&[Pair]], out: &mut Vec<Lowered>) {

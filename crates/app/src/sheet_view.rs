@@ -437,8 +437,18 @@ fn document_title(key: &str, text: &dyn Fn(&str) -> String) -> String {
 }
 
 /// Sheet `id` composed as the canvas draws it, in the project's document language.
-pub(crate) fn compose_doc(ed: &Editor, id: i64) -> Result<Composed, String> {
+pub fn compose_doc(ed: &Editor, id: i64) -> Result<Composed, String> {
     with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx)).map_err(|e| e.0)
+}
+
+/// The drawing set checks of `ids` (numbered in that order) on the sheets as the canvas draws them.
+pub fn check_doc_set(ed: &Editor, ids: &[i64]) -> Result<io::DsetReport, String> {
+    with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::check_set(&ed.model, ids, ctx)).map_err(|e| e.0)
+}
+
+/// Sheets `ids` as one PDF, as the print window writes them.
+pub fn doc_pdf(ed: &Editor, ids: &[i64]) -> Result<Vec<u8>, String> {
+    with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::export_sheets_pdf(&ed.model, ids, ctx)).map_err(|e| e.0)
 }
 
 fn composed(st: &mut Sheets, ed: &Editor, id: i64) -> Result<Rc<Composed>, String> {

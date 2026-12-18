@@ -126,9 +126,8 @@ pub fn footprints(m: &Model, level: i64) -> Vec<(&'static str, i64, Vec<Vec<P>>)
     out
 }
 
-/// Colours of the two datums (a pure colour tag).
-const TAG_GRID: u32 = ddc_render::TAG_RGB | 0x3a_7b_d5;
-const TAG_REF_PLANE: u32 = ddc_render::TAG_RGB | 0x8a_8f_95;
+use ddc_render::scene::{TAG_AXIS_LINE as TAG_GRID, TAG_REF_PLANE};
+
 /// Ribbon: width and the lift above the level plane, m.
 const WIDTH: f64 = 0.06;
 const LIFT: (f64, f64) = (0.01, 0.05);

@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "{n} cyclic block insert ang nilaktawan",
  "job.dxf.renamed": "{n} block ang pinalitan ng pangalan (parehong pangalan, ibang nilalaman)",
  "job.dxf.reused": "{n} block ang muling ginamit",
+ "job.dxf.paper": "{n} bagay sa mga paper layout ang hindi na-import",
+ "job.dxf.array_limit": "{n} kopya ng mga block array ang hindi na-import: masyadong marami sa isang drawing",
  "job.dxf.dropped": "hindi na-import: {list}",
  "job.dxf.kind.spline": "mga spline",
  "job.dxf.kind.ellipse": "mga ellipse",

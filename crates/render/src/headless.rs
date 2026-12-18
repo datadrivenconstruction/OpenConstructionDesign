@@ -530,6 +530,8 @@ mod tests {
         class: crate::perf::GpuClass,
         /// Budgets of every view's frames (`None`: from the quality).
         fx: Option<crate::graphics::FrameFx>,
+        /// Daylight of realistic frames, painted behind the model.
+        sky: Option<crate::style::SkyPreset>,
         _soft: Option<crate::soft_device::Hold>,
     }
 
@@ -585,7 +587,7 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class, fx: None, _soft: soft })
+                Ok(Views { device, queue, r, size, targets, class, fx: None, sky: None, _soft: soft })
             })
         }
 
@@ -596,7 +598,10 @@ mod tests {
             for (i, cam) in cams.iter().enumerate() {
                 self.r.select_view(&self.device, i as u32);
                 self.r.set_fx(self.fx);
-                let u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
+                let mut u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
+                if let Some(p) = self.sky {
+                    u = u.with_sky_preset(p).with_painted_sky(true);
+                }
                 let mut enc = self.device.create_command_encoder(&Default::default());
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
@@ -1441,6 +1446,44 @@ mod tests {
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
+    /// Milliseconds per frame of the realistic style at 1280 x 720, per level and setting, for
+    /// before/after comparisons (perf.yml, `render_time`).
+    #[test]
+    #[ignore = "a measurement, run by perf.yml"]
+    fn frame_time_of_the_realistic_style() {
+        use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
+        let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 2_000, ..Default::default() });
+        let mut cam = OrbitCamera::default();
+        cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+        for tier in [Tier::Speed, Tier::Lite, Tier::Balanced] {
+            for (name, fast, moving) in [("fast, still", true, false), ("fast, moving", true, true), ("high, still", false, false)] {
+                let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
+                let b = Budgets::of(tier, v.class);
+                let mut fx = frame_fx(crate::VisualStyle::Realistic, &b, &ladder(&b)[0], &Limits::default(), moving);
+                fx.reflections = !fast;
+                if !fast {
+                    fx = fx.with_full_still(moving);
+                }
+                v.fx = Some(fx);
+                v.sky = Some(crate::style::SkyPreset::Noon);
+                v.r.accum_cap = None;
+                let mut step = |n: u32| {
+                    let t = Instant::now();
+                    for _ in 0..n {
+                        if moving {
+                            cam.orbit(3.0, 0.0);
+                        }
+                        v.frame(std::slice::from_ref(&cam));
+                    }
+                    t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+                };
+                step(crate::perf::LADDER + 10);
+                let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
+                eprintln!("RENDER-TIME {tier:?} {name}: {best:.1} ms");
+            }
+        }
+    }
+
     /// A block on the painted ground darkens it on the side away from the sun.
     #[test]
     fn a_block_casts_its_shadow_on_the_painted_ground() {
@@ -1479,6 +1522,42 @@ mod tests {
         };
         let (lit, dark) = (at(2.0), at(-2.0));
         assert!(dark + 25 < lit, "ground towards the sun {lit}, behind the block {dark}");
+    }
+
+    /// Building axes are drawing aids: a realistic picture is the same with and without one.
+    #[test]
+    fn the_realistic_style_leaves_out_the_building_axes() {
+        use crate::style::SkyPreset;
+        let quad = |element, tag, x: f32, z: f32| SceneMesh {
+            element,
+            tag,
+            positions: vec![[-x, -3., z], [x, -3., z], [x, 3., z], [-x, 3., z]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let slab = quad(1, crate::scene::TAG_SLAB, 3.0, 0.5);
+        let axis = quad(2, crate::scene::TAG_AXIS_LINE, 0.4, 0.6);
+        let with = Scene::new(vec![slab.clone(), axis.clone()]);
+        // the same bounds, so the light and the ground are the same
+        let without = Scene::new(vec![slab, SceneMesh { positions: vec![[0., 0., 0.6]; 4], ..axis }]);
+        let mut cam = OrbitCamera::default();
+        cam.fit(&with.bounds.unwrap(), 1.0);
+        // the app's realistic frames: crease edges belong to the line styles
+        let real = |s: &Scene| {
+            let mut v = Views::new(s, 1, (128, 128))?;
+            v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(1, false) });
+            v.sky = Some(SkyPreset::Noon);
+            Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
+        };
+        let a = match real(&with) {
+            Ok(a) => a,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        let b = real(&without).unwrap();
+        let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(x, y)| x.abs_diff(**y) > 3).count();
+        assert_eq!(apart(&a, &b), 0, "the axis shows in the realistic style");
+        let a = render_rgba(&with, &cam, (96, 96), &Look::default()).unwrap();
+        let b = render_rgba(&without, &cam, (96, 96), &Look::default()).unwrap();
+        assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
     }
 
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than

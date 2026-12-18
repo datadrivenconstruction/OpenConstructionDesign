@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "দেখানো হয়নি এমন সারি: {n}",
  "sheets.paper.warn_hidden": "“{title}”: দেখানো হয়নি এমন সারি: {n}",
  "sheets.paper.warn_clipped": "“{title}”: সারিতে টেক্সট কাটা: {n}",
+ "sheets.paper.warn_heavy": "“{title}”: একটি ভিউয়ের জন্য মডেল খুব বড়; যে বস্তু আঁকা হয়নি বা পেছনের কিছু ঢাকে না: {n}",
  "sheets.paper.warn_revisions": "পুরোনো সংশোধন দেখানো হয়নি: {n}",
  "sheets.print.hint": "ফিল্ড: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",

@@ -1008,6 +1008,28 @@ impl Ctx<'_> {
                 }
                 out.push(self.raw("HATCH", &c, &["AcDbHatch"], b));
             }
+            Kind::MLine(d) => {
+                let mut b = vec![
+                    p(40, num(d.scale)),
+                    p(70, d.just.to_string()),
+                    p(71, (1 | (d.closed as i32) << 1).to_string()),
+                    p(72, d.verts.len().to_string()),
+                    p(73, d.lines.to_string()),
+                ];
+                pt3(&mut b, 10, d.base);
+                ext_pairs(&mut b, d.ext, 0.0);
+                for v in &d.verts {
+                    pt3(&mut b, 11, v.at);
+                    pt3(&mut b, 12, v.dir);
+                    pt3(&mut b, 13, v.miter);
+                    for ps in &v.params {
+                        b.push(p(74, ps.len().to_string()));
+                        b.extend(ps.iter().map(|x| p(41, num(*x))));
+                        b.push(p(75, "0"));
+                    }
+                }
+                out.push(self.raw("MLINE", &c, &["AcDbMline"], b));
+            }
             Kind::Leader(d) => {
                 let mut b = vec![];
                 if let Some(s) = self.t.dimstyles.get(&d.style) {

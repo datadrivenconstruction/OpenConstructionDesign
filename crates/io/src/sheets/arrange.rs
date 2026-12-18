@@ -50,7 +50,7 @@ pub fn view_foot(
         ViewRef::Plan { level, .. } => {
             let z = m.level_list().map_err(me)?.into_iter().find(|l| l.0 == level).map(|l| l.2);
             let defs = m.view_defs().map_err(me)?.into_iter().map(|d| d.1).collect();
-            (defs, PlanMarks { levels: z.into_iter().collect(), note: None, north: super::North::of(m, &s.standard, ctx)? })
+            (defs, PlanMarks { levels: z.into_iter().collect(), note: None, north: super::North::of(m, &s.standard, ctx, super::set::of_building(s))? })
         }
         ViewRef::View(_) => (vec![], PlanMarks::default()),
     };

@@ -11,6 +11,10 @@ on:
         description: only the big-file open and save time test of ddc-io, stage by stage
         type: boolean
         default: false
+      render_time:
+        description: only the frame time of the realistic 3D style (software Vulkan)
+        type: boolean
+        default: false
   workflow_call:
 permissions:
   contents: read
@@ -44,8 +48,14 @@ jobs:
       - name: open time (release)
         if: ${{ inputs.open_time }}
         run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+      - name: frame time of the realistic style (release)
+        if: ${{ inputs.render_time }}
+        timeout-minutes: 60
+        run: |
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          cargo test -q --release -p ddc-render --lib frame_time_of_the_realistic_style -- --ignored --nocapture 2>&1 | grep -E "RENDER-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
       - name: budgets
-        if: ${{ !inputs.open_time }}
+        if: ${{ !inputs.open_time && !inputs.render_time }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"

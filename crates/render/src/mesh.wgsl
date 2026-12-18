@@ -334,13 +334,10 @@ fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
     let ao = ambient_occ_at(i.clip.xy, i.world);
     let fade = 1.0 - smoothstep(u.eye.w * 1.2, u.eye.w * 3.0, distance(i.world.xy, orbit_eye().xy));
     if (painted_sky()) {
-        // the painted meadow loses the sunlight in shadow and skylight where it is occluded
-        let w = vec3<f32>(0.2126, 0.7152, 0.0722);
-        let sun = dot(u.sun.xyz, w) * max(normalize(-u.light_dir.xyz).z, 0.0) * (1.0 - step(0.5, u.tone.y));
-        let top = dot(mix(u.sky[1].xyz, u.sky[0].xyz, 0.6), w) * 0.62;
-        let share = sun / max(sun + top, 1e-4);
-        let left = share * s * mix(1.0, ao, 0.5) + (1.0 - share) * ao;
-        return vec4<f32>(0.0, 0.0, 0.0, clamp(1.0 - left, 0.0, 0.85) * fade);
+        // the painted meadow itself, opaque: it hides what lies in the ground, loses the sun in
+        // shadow and the sky where it is occluded
+        if (u.eye.z < u.view.w) { discard; }
+        return vec4<f32>(ground_at(i.world.xy, eye_len(i.world), s, ao) * u.tone.x, fade);
     }
     let k = clamp((1.0 - s) * mix(0.22, 0.38, u.params.x) + (1.0 - ao) * 0.45, 0.0, 0.6);
     // shadow over a light shading of the ground: "over" of two layers in one output
@@ -383,6 +380,8 @@ fn palette(t: u32) -> vec3<f32> {
         case 23u: { return vec3<f32>(0.68, 0.65, 0.58); }  // gravel
         case 24u: { return vec3<f32>(0.74, 0.66, 0.58); }  // paving
         case 25u: { return vec3<f32>(0.38, 0.58, 0.76); }  // water
+        case 26u: { return vec3<f32>(0.042, 0.198, 0.665); } // building axis
+        case 27u: { return vec3<f32>(0.254, 0.274, 0.301); } // reference plane
         default: {}
     }
     switch (t % 4u) {
