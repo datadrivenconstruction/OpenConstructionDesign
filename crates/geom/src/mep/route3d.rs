@@ -315,6 +315,8 @@ pub struct Rules {
     pub stoppable: bool,
     /// Expanded states per path before giving up.
     pub max_states: usize,
+    /// The free end of a source line: one branch may leave there, turning or going on as a tee.
+    pub open_end: Option<V3>,
     /// Per target (by index): the run of its own size on the straight leaving its port, where
     /// it is not the trunk's. Empty or None: the trunk's clearance and tangent.
     pub ends: Vec<Option<EndRun>>,
@@ -371,6 +373,7 @@ impl Rules {
             bounds,
             stoppable: false,
             max_states: 400_000,
+            open_end: None,
             ends: vec![],
         }
     }
@@ -926,7 +929,12 @@ impl<'a> Search<'a> {
         leg.insert(k0, start_acc);
         open.push(Open(h(start), k0));
         let mut expanded = 0usize;
-        let most = if self.given_up < FULL_SEARCHES { r.max_states } else { r.max_states / 10 };
+        // searches that keep failing cost all they are given: each few get less
+        let most = match self.given_up / FULL_SEARCHES {
+            0 => r.max_states,
+            1 => r.max_states / 10,
+            _ => r.max_states / 50,
+        };
         while let Some(Open(f, k)) = open.pop() {
             let (n, d, q, first) = unkey(k);
             let gk = g[&k];
@@ -1294,12 +1302,21 @@ pub fn route_tree(
         let mut seg_of: HashMap<u32, (V3, V3)> = HashMap::default();
         let mut lo = v3(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let mut hi = v3(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-        for &(a, b, _, m0, m1) in &segs {
+        for &(a, b, owner, m0, m1) in &segs {
             let Some(axis) = axis_of(b - a) else {
                 continue;
             };
             if rules.level_tees && axis / 2 == 2 {
                 continue;
+            }
+            let tip = rules.open_end.filter(|p| {
+                owner.is_none() && ((*p - a).len() < 1e-9 || (*p - b).len() < 1e-9) && !joined.any_within(*p, gap - 1e-6)
+            });
+            if let Some((p, n)) = tip.and_then(|p| s.lat.node(p).map(|n| (p, n))) {
+                joins.insert(n, axis / 2);
+                seg_of.insert(n, (a, b));
+                lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
+                hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
             }
             let len = (b - a).len();
             let dir = (b - a).normalized();

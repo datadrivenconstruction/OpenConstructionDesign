@@ -127,8 +127,9 @@ struct Level {
     id: i64,
     name: String,
     z: f64,
-    /// Absolute underside of the structure above.
+    /// Absolute underside of the structure above, and of its lowest beam.
     under: f64,
+    soffit: f64,
     /// Height of ceiling terminals above the level.
     drop: f64,
     walls: Vec<Wall>,
@@ -276,7 +277,8 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             continue;
         }
         let under = m.mep_underside(id)?;
-        let clear = under - z;
+        let soffit = m.mep_soffit(id)?;
+        let clear = soffit - z;
         let drop = if clear > assume::TALL { clear - 0.8 } else { (clear - 0.75).max(2.25).min(clear - 0.3) };
         let walls = rows(
             m,
@@ -302,6 +304,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             name,
             z,
             under,
+            soffit,
             drop,
             walls,
             doors: fit::doors(m, id),
@@ -562,6 +565,9 @@ fn named(ends: &BTreeSet<(i64, String)>) -> J {
     json!(by.into_iter().map(|(n, v)| (n, v.into_iter().map(text).collect::<Vec<_>>())).collect::<BTreeMap<_, _>>())
 }
 
+/// Between two heights at which services pass each other, m.
+const HOP: f64 = 0.15;
+
 /// Plans made for one system at most, the parts of a refused one included.
 const TRIES: usize = 24;
 
@@ -634,7 +640,6 @@ impl Run<'_, '_, '_> {
             peak = peak.max(q);
         }
         let used: Vec<&Level> = self.b.levels.iter().filter(|l| all.iter().any(|t| level(t) == Some(l.id))).collect();
-        let hops = [0.12, 0.45, 0.7];
         let mut out = vec![];
         for (i, l) in used.iter().enumerate() {
             let mine = |t: &&(i64, String)| at.get(&t.0) == Some(&l.id);
@@ -650,10 +655,16 @@ impl Run<'_, '_, '_> {
                 continue;
             }
             r.slope = assume::FALL;
+            // mains keep their height under the beams; where two meet, one passes at another of
+            // the heights between the slab and the terminals
+            let layer = l.soffit - n.depth;
+            let floor = l.z + l.drop;
+            let planes = (((l.under - 0.12 - floor - 0.1) / HOP).floor().max(0.0) as usize).min(7);
             r.part = Some(LayoutPart {
-                layer: l.under - n.depth,
-                hops: hops.iter().map(|h| l.under - h).filter(|z| (z - l.under + n.depth).abs() > 0.15).collect(),
+                layer,
+                hops: (0..=planes).map(|i| l.under - 0.12 - HOP * i as f64).filter(|z| (z - layer).abs() > 0.08).collect(),
                 ceiling: l.under,
+                soffit: l.soffit,
                 corridors: self.b.rooms.iter().filter(|r| self.b.levels[r.level].id == l.id && r.hall()).map(|r| r.area.outer.clone()).collect(),
                 riser: (sum, peak, n.to.len()),
                 lowest: i == 0,

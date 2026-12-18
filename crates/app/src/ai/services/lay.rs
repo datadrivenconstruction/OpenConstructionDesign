@@ -729,9 +729,10 @@ impl Run<'_, '_, '_> {
             all.extend(devices.iter().cloned());
             let Some(l) = self.b.levels.iter().find(|l| l.id == *level).filter(|_| !devices.is_empty()) else { continue };
             let part = LayoutPart {
-                layer: l.under - n.depth,
-                hops: vec![l.under - 0.35],
+                layer: l.soffit - n.depth,
+                hops: vec![l.under - 0.12, l.soffit - 0.2, l.soffit - 0.35],
                 ceiling: l.under,
+                soffit: l.soffit,
                 riser: (0.0, peak, boards.len()),
                 lowest: i == 0,
                 ..LayoutPart::default()

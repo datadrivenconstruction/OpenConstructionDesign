@@ -98,6 +98,8 @@ pub struct LayoutPart {
     pub hops: Vec<f64>,
     /// Absolute z of the underside of the structure above the storey.
     pub ceiling: f64,
+    /// Lowest beam under it, or the same: mains run below.
+    pub soffit: f64,
     /// Plan outlines the mains keep to where they can: corridors.
     pub corridors: Vec<Vec<(f64, f64)>>,
     /// What the riser carries past this storey: (summed flow, largest single flow, devices);
@@ -1168,6 +1170,23 @@ impl Model {
         Ok((out.build, notes))
     }
 
+    /// Absolute z of the lowest beam above a level's head height; its underside where no beam
+    /// hangs lower.
+    pub fn mep_soffit(&self, level: i64) -> Result<f64, Error> {
+        let under = self.mep_underside(level)?;
+        let (z, _) = self.storey_band(level)?;
+        let mut low = under;
+        for (kind, _, _, m) in self.member_meshes()? {
+            if kind == "beam" {
+                let b = clash::Aabb::of(m.positions.iter().copied());
+                if b.min.z > z + 1.8 && b.min.z < low && b.max.z > under - 0.5 {
+                    low = b.min.z;
+                }
+            }
+        }
+        Ok(low)
+    }
+
     /// Absolute z of the underside of the structure above a level: the lowest slab of the storey
     /// above, else just under the tops of the level's walls.
     pub fn mep_underside(&self, level: i64) -> Result<f64, Error> {
@@ -1438,7 +1457,7 @@ impl Model {
             }
             hi.min(ceiling) - v
         } else if let Some(p) = part {
-            p.layer.min(ceiling - duct_half(&trunk.0) - 0.02)
+            p.layer.min(p.soffit - duct_half(&trunk.0) - 0.02)
         } else if req.flat {
             ceiling - clearance.max(duct_half(&trunk.0) + GAP)
         } else {
@@ -1596,6 +1615,8 @@ impl Model {
                 rules.prefer = p.corridors.iter().map(|r| r.iter().map(|q| v2(q.0, q.1)).collect()).collect();
                 rules.stray = table.stray;
             }
+            // the riser of this storey ends at the main's height: the main leaves there
+            rules.open_end = ris.filter(|_| !gravity && ends.1.is_none()).map(|r| r.1);
             rules.tee_leg = rules.tee_leg.max(tee);
             rules.tangent = rules.tangent.max(r_trunk);
             rules.zone = (layer - 0.01, layer + 0.01);
@@ -1819,7 +1840,8 @@ impl Model {
         }
         if let Some((a, b)) = riser {
             let mut r = spec_of(req.level, rise, &[a, b]);
-            r.caps = (joints.0.is_none(), joints.1.is_none());
+            let left = |p: V3| tree.branches.iter().any(|t| t.parent.is_none() && (t.join - p).len() < 1e-6);
+            r.caps = (joints.0.is_none() && !left(a), joints.1.is_none() && !left(b));
             extra_runs.push(r);
             let zs: Vec<f64> = site.levels.iter().map(|l| l.1).collect();
             site.stacks.extend(stack_of(&req.name, a, b, &zs));

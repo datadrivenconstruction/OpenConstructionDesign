@@ -541,3 +541,18 @@ fn a_closed_in_source_gives_up_for_all() {
     assert!(t.branches.is_empty() && t.failed.len() == 20, "{:?}", t.failed);
     assert!(n.get() <= FULL_SEARCHES, "{} targets were tried", n.get());
 }
+
+/// A riser ends at the height of its main: the main leaves at that end, the next branch tees.
+#[test]
+fn a_main_leaves_at_the_free_end_of_its_riser() {
+    let ix = Index::new(vec![]);
+    let mut rules = Rules::new(0.1, 0.4, vec![2.5], (v2(0.0, 0.0), v2(8.0, 6.0)));
+    let top = v3(1.0, 1.0, 2.5);
+    let src = Source::Lines(vec![(v3(1.0, 1.0, 0.5), top)]);
+    let to = [v3(6.0, 1.0, 2.5), v3(4.0, 4.0, 2.5)].map(|at| Terminal { at, dir: None });
+    rules.open_end = Some(top);
+    let t = route_tree(&ix, &rules, &src, &to, &mut RoutedIndex::default());
+    assert!(t.failed.is_empty(), "{:?}", t.failed);
+    assert!((t.branches[0].join - top).len() < 1e-9, "{:?}", t.branches[0]);
+    assert!(t.branches.iter().all(|b| b.points.iter().all(|p| (p.z - 2.5).abs() < 1e-9)), "{:?}", t.branches);
+}
