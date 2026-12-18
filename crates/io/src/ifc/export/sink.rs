@@ -14,8 +14,8 @@ use sha2::{Digest, Sha256};
 
 use super::guids::{ext_kind, Guids};
 use super::run;
-use crate::ifc::reader::{OpenError, StepFile, StreamOptions};
 use crate::ifc::plan_file;
+use crate::ifc::reader::{OpenError, StepFile, StreamOptions};
 use crate::ifc::schema_spec::IfcSchema;
 use crate::ifc::step::{check_step_file, header, Step, EPOCH_STAMP, TRAILER};
 use crate::job::{Progress, CANCELLED};
@@ -28,7 +28,7 @@ pub(crate) struct Sink {
     ctl: Option<Arc<Progress>>,
     bytes: u64,
     /// First entity per quoted GlobalId, which [`Step::find_rooted`] would otherwise scan for.
-    rooted: HashMap<String, u32>,
+    rooted: HashMap<[u8; 24], u32>,
 }
 
 impl Sink {
@@ -61,8 +61,8 @@ impl Sink {
             }
             c.add(1);
         }
-        if let Some(f) = first.filter(|f| f.len() == 24 && f.starts_with('\'')) {
-            self.rooted.entry(f.to_string()).or_insert(n);
+        if let Some(f) = first.filter(|f| f.starts_with('\'')).and_then(|f| <[u8; 24]>::try_from(f.as_bytes()).ok()) {
+            self.rooted.entry(f).or_insert(n);
         }
         self.raw(line);
         self.raw("\n");
@@ -71,7 +71,10 @@ impl Sink {
     pub(crate) fn find_rooted(&self, guids: &HashSet<String>) -> HashMap<String, u32> {
         guids
             .iter()
-            .filter_map(|g| self.rooted.get(g).map(|n| (g.clone(), *n)))
+            .filter_map(|g| {
+                let k = <[u8; 24]>::try_from(g.as_bytes()).ok()?;
+                self.rooted.get(&k).map(|n| (g.clone(), *n))
+            })
             .collect()
     }
 
@@ -199,10 +202,13 @@ fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String>
         bytes,
         ..Default::default()
     };
+    // only the kinds of the tracked tables are looked up below
+    let tracked: HashSet<&str> = TRACKED.iter().flat_map(|(_, k)| k.iter().copied()).collect();
     let mut issued: HashMap<(String, i64), &str> = HashMap::new();
+    out.all_guids.reserve_exact(g.issued().count());
     for (kind, id, guid) in g.issued() {
         out.all_guids.push(guid.to_string());
-        if let Some(k) = normal_kind(kind, id) {
+        if let Some(k) = normal_kind(kind, id).filter(|k| tracked.contains(k.0.as_str())) {
             issued.entry(k).or_insert(guid);
         }
     }
@@ -311,15 +317,17 @@ fn export_file_steps(
     done
 }
 
-/// Decode cache of the post-pass index: a share of the file, so a small file holds little.
+/// Caches of the post-pass index: a share of the file, so a small file holds little.
 fn stream_opts(len: u64) -> StreamOptions {
     let d = StreamOptions::default();
-    let share = usize::try_from(len / 32).unwrap_or(usize::MAX);
-    let page = d.page.min(share.max(64 << 10));
+    let share = |n: u64| usize::try_from(len / n).unwrap_or(usize::MAX);
+    let page = d.page.min(64 << 10);
     StreamOptions {
+        chunk: 1 << 20,
         page,
-        pages: (share / page).clamp(2, d.pages),
-        leaves: d.leaves.min(share.max(256 << 10)),
+        pages: (share(64) / page).clamp(2, 512),
+        // decoded arguments take several times their text
+        leaves: d.leaves.min(share(256).max(64 << 10)),
         ..d
     }
 }
@@ -470,7 +478,7 @@ impl super::post::Put for FilePut {
         }
         if s.ends_with('\n') {
             self.lines += 1;
-            if self.lines % 1024 == 0 {
+            if self.lines.is_multiple_of(1024) {
                 if let Some(c) = &self.ctl {
                     if c.is_cancelled() {
                         self.err = Some(CANCELLED.into());

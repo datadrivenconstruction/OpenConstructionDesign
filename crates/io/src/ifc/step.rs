@@ -63,8 +63,10 @@ pub struct Step {
     blocks: Vec<String>,
     next: u32,
     sink: Option<Sink>,
-    /// Name argument of every quantity entity written, by its id.
-    qnames: HashMap<u32, String>,
+    /// Index in `qtexts` of the name argument of every quantity entity written, by its id.
+    qnames: HashMap<u32, u32>,
+    qtexts: Vec<String>,
+    qindex: HashMap<String, u32>,
     /// First entity per quoted GlobalId of an in-memory writer (a sink keeps its own).
     rooted: HashMap<String, u32>,
 }
@@ -94,7 +96,16 @@ impl Step {
         line.push_str(");");
         if name.starts_with("IFCQUANTITY") {
             if let Some(q) = args.first() {
-                self.qnames.insert(n, q.clone());
+                let k = match self.qindex.get(q) {
+                    Some(k) => *k,
+                    None => {
+                        let k = self.qtexts.len() as u32;
+                        self.qtexts.push(q.clone());
+                        self.qindex.insert(q.clone(), k);
+                        k
+                    }
+                };
+                self.qnames.insert(n, k);
             }
         }
         match &mut self.sink {
@@ -121,7 +132,7 @@ impl Step {
 
     /// Name argument (as written) of quantity entity `id`.
     pub(crate) fn quantity_name(&self, id: u32) -> Option<&str> {
-        self.qnames.get(&id).map(String::as_str)
+        self.qtexts.get(*self.qnames.get(&id)? as usize).map(String::as_str)
     }
 
     /// Entities whose first argument is one of `guids` (as written by [`guid`]): one pass.
