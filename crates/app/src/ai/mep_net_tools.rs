@@ -212,7 +212,7 @@ pub(super) fn create(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if list.len() > MAX_SYSTEMS {
         return Err(format!("at most {MAX_SYSTEMS} systems per call"));
     }
-    let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+    let same = |a: &str, b: &str| ddc_ai::names::same(a, b);
     let there = c.ed.model.mep_systems().map_err(|e| e.to_string())?;
     let mut new: Vec<(String, SystemKind)> = vec![];
     for (i, o) in list.iter().enumerate() {

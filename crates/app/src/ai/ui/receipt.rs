@@ -425,7 +425,7 @@ pub fn card(
             }
         });
         if !r.drafts.is_empty() {
-            let note = cat.tf("ai.receipt.draft_family", &[("name", &r.drafts.join(", "))]);
+            let note = cat.tf_iso("ai.receipt.draft_family", &[("name", &r.drafts.join(", "))]);
             kit::caption(ui, th, &note);
             let tip = cat.t("ai.receipt.promote.tip");
             if Button::secondary(&cat.t("ai.receipt.promote"))
@@ -439,7 +439,7 @@ pub fn card(
             }
         }
         if !r.keep.is_empty() {
-            kit::caption(ui, th, &cat.tf("ai.receipt.keep_family", &[("name", &r.keep.join(", "))]));
+            kit::caption(ui, th, &cat.tf_iso("ai.receipt.keep_family", &[("name", &r.keep.join(", "))]));
             let tip = cat.t("ai.receipt.keep.tip");
             if Button::secondary(&cat.t("ai.receipt.keep"))
                 .small()

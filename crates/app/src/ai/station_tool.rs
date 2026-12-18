@@ -78,7 +78,7 @@ fn type_of(c: &mut Core, cx: &CallCx<'_>, why: &str, cat: &str, table: &str, nam
     }
     let one = json!({"title": format!("Type {name}"), "why": why, "cat": cat, "name": name, "fields": fields});
     plan_type(c, &one, cx)?;
-    planned_type(c, table, &name.trim().to_lowercase()).ok_or_else(|| format!("type {name} was planned but not found"))
+    planned_type(c, table, &ddc_ai::names::key(name)).ok_or_else(|| format!("type {name} was planned but not found"))
 }
 
 /// A library family ready for the plan: in the model, loaded earlier in the plan, or loaded now.

@@ -439,7 +439,7 @@ fn detail(m: &Model, o: &J) -> Result<AnnoShape, Error> {
         J::String(s) => {
             let t = s.trim();
             let id = t.strip_prefix("detail:").unwrap_or(t).parse::<i64>().ok();
-            let d = defs.iter().find(|d| Some(d.id) == id || d.name.trim().eq_ignore_ascii_case(t));
+            let d = defs.iter().find(|d| Some(d.id) == id || ddc_ai::names::same(&d.name, t));
             let names: Vec<&str> = defs.iter().map(|d| d.name.as_str()).take(30).collect();
             Some(d.ok_or_else(|| Error::Invalid(format!("no detail component {t}: use one of {}", names.join(", "))))?.id)
         }

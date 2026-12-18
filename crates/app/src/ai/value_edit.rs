@@ -74,16 +74,16 @@ pub struct Editable {
 }
 
 fn param_type(ed: &Editor, items: &[PlanItem], key: &str) -> Option<ParamType> {
-    let k = key.trim().to_lowercase();
+    let k = ddc_ai::names::key(key);
     let live = ed.model.params().ok().and_then(|defs| {
         defs.into_iter()
-            .find(|d| d.spec.name.to_lowercase() == k)
+            .find(|d| ddc_ai::names::key(&d.spec.name) == k)
             .map(|d| d.spec.ptype)
     });
     // a parameter the same draft adds is read with the type it will have
     live.or_else(|| {
         items.iter().find_map(|i| match &i.op {
-            PlanOp::NewParam(p) if p.name.to_lowercase() == k => Some(p.ptype),
+            PlanOp::NewParam(p) if ddc_ai::names::key(&p.name) == k => Some(p.ptype),
             _ => None,
         })
     })

@@ -574,7 +574,7 @@ pub fn parse_pose(a: &J, f: &Facts) -> Result<Pose, Refusal> {
             only(&[])?;
             let hit = match &a["section"] {
                 J::Number(n) => n.as_i64().and_then(|id| f.views.iter().find(|v| v.id == id)),
-                J::String(s) => f.views.iter().find(|v| v.name.eq_ignore_ascii_case(s.trim())),
+                J::String(s) => f.views.iter().find(|v| ddc_ai::names::same(&v.name, s)),
                 _ => return Err(bad("section must be a view id or name")),
             };
             match hit {
@@ -1144,7 +1144,7 @@ pub struct LabelPx {
 fn level_matches(f: &Facts, level: i64, tok: &str) -> bool {
     let tok = tok.trim();
     tok.parse::<i64>().is_ok_and(|n| n == level)
-        || f.levels.iter().any(|l| l.id == level && l.name.eq_ignore_ascii_case(tok))
+        || f.levels.iter().any(|l| l.id == level && ddc_ai::names::same(&l.name, tok))
 }
 
 /// Points named by one label spec: `door:55`, `door:*`, `door:*@L3` (every door of a level), or
