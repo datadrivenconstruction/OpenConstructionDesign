@@ -561,3 +561,17 @@ fn the_facade_follows_the_true_north_of_the_site() {
     };
     facades_match(build, 90.0);
 }
+
+#[test]
+fn a_building_turned_in_the_plan_faces_by_true_north_30_degrees_off() {
+    // the plan is turned 50 degrees and the site's north 30: by plan +y the sides would read
+    // east, north, west, south; by true north they are south, east, north, west
+    let build = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (s, c) = 50f64.to_radians().sin_cos();
+        let pts: Vec<(f64, f64)> = [(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)].iter().map(|p| (p.0 * c - p.1 * s, p.0 * s + p.1 * c)).collect();
+        let walls = ring(&mut ed, &pts);
+        (ed, walls.into_iter().zip(["south", "east", "north", "west"]).collect())
+    };
+    facades_match(build, 30.0);
+}
