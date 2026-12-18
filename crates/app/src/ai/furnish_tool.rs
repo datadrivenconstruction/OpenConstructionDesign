@@ -614,6 +614,13 @@ fn pos(v: &J, k: &str) -> Result<Option<f64>, String> {
     }
 }
 
+/// The most items one fill call lays out: more would hold up Apply for minutes.
+const FILL_MAX: usize = 5_000;
+
+fn over_cap(n: usize, step: f64) -> Option<String> {
+    (n > FILL_MAX).then(|| format!("fill would place over {FILL_MAX} items in one call at a {step:.2} m grid; increase spacing_m or max_area_m2, or name fewer rooms"))
+}
+
 /// `fill`: the items of an even grid of one family in the rooms, and a note per room.
 pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Vec<RoomNote>), String> {
     if !f.is_object() {
@@ -642,7 +649,11 @@ pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Ve
     let mut items = vec![];
     let mut notes = vec![];
     for a in &rooms {
-        let pts: Vec<P> = grid(a, step, clear).into_iter().map(|p| clear_of(a, &busy, p, half, step, clear)).collect();
+        let pts = grid(a, step, clear);
+        if let Some(e) = over_cap(items.len() + pts.len(), step) {
+            return Err(e);
+        }
+        let pts: Vec<P> = pts.into_iter().map(|p| clear_of(a, &busy, p, half, step, clear)).collect();
         let mut note = RoomNote { room: a.label.clone(), placed: pts.len(), note: None };
         if pts.is_empty() {
             note.note = Some(format!("no point of it is {clear} m from its walls"));
@@ -825,6 +836,15 @@ mod tests {
         assert!(pts.iter().all(|p| a.clearance(*p) >= 1.5 - 1e-9), "{pts:?}");
         let xs: Vec<f64> = pts.iter().filter(|p| (p.1 - pts[0].1).abs() < 1e-9).map(|p| p.0).collect();
         assert!(xs.windows(2).all(|w| w[1] - w[0] <= 2.0 + 1e-9), "{xs:?}");
+    }
+
+    #[test]
+    fn fill_refuses_more_than_its_cap_and_names_the_way_out() {
+        let hall = grid(&rect_area(100.0, 100.0), 0.3, 0.5);
+        let e = over_cap(hall.len(), 0.3).expect("a 100 x 100 m hall at 0.3 m is over the cap");
+        assert!(e.contains("spacing_m") && e.contains("5000"), "{e}");
+        assert_eq!(over_cap(grid(&rect_area(19.8, 11.8), 12f64.sqrt(), 1.0).len(), 3.46), None);
+        assert_eq!(over_cap(FILL_MAX, 1.0), None, "exactly the cap is allowed");
     }
 
     #[test]
