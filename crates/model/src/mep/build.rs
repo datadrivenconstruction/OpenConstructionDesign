@@ -120,10 +120,12 @@ impl Model {
                 SysRef::New(k) => sys[k],
             };
             for (wall, o) in &b.sleeves {
-                out.openings.push(m.add_opening(*wall, o)?);
+                for piece in m.sleeve_pieces(*wall, o)? {
+                    out.openings.push(m.add_opening(*wall, &piece)?);
+                }
             }
             for (slab, ring) in &b.holes {
-                m.add_slab_opening(*slab, ring)?;
+                m.cut_slab_hole(*slab, ring)?;
             }
             // what the standing runs are now: a system they leave is checked like one they join
             let mut old = BTreeMap::new();
@@ -225,5 +227,127 @@ impl Model {
             }
             Ok(out)
         })
+    }
+}
+
+/// Gap under which two holes of a slab are one: their rings may not touch.
+const HOLE_GAP: f64 = 0.02;
+/// Pieces of a sleeve thinner than this are not cut.
+const SLIVER: f64 = 0.01;
+
+/// `r` (x0, x1, y0, y1) without `c`: up to four rectangles side by side.
+fn without(r: [f64; 4], c: [f64; 4]) -> Vec<[f64; 4]> {
+    if c[0] >= r[1] || c[1] <= r[0] || c[2] >= r[3] || c[3] <= r[2] {
+        return vec![r];
+    }
+    let (x0, x1) = (c[0].max(r[0]), c[1].min(r[1]));
+    let all = [
+        [r[0], x0, r[2], r[3]],
+        [x1, r[1], r[2], r[3]],
+        [x0, x1, r[2], c[2].max(r[2])],
+        [x0, x1, c[3].min(r[3]), r[3]],
+    ];
+    all.into_iter().filter(|p| p[1] - p[0] > SLIVER && p[3] - p[2] > SLIVER).collect()
+}
+
+/// The box of a ring that is an upright rectangle.
+fn upright(ring: &[(f64, f64)]) -> Option<[f64; 4]> {
+    let fold = |f: fn(f64, f64) -> f64, k: fn(&(f64, f64)) -> f64, s: f64| ring.iter().map(k).fold(s, f);
+    let b = [
+        fold(f64::min, |p| p.0, f64::INFINITY),
+        fold(f64::max, |p| p.0, f64::NEG_INFINITY),
+        fold(f64::min, |p| p.1, f64::INFINITY),
+        fold(f64::max, |p| p.1, f64::NEG_INFINITY),
+    ];
+    let corner = |p: &(f64, f64)| {
+        ((p.0 - b[0]).abs() < 1e-6 || (p.0 - b[1]).abs() < 1e-6) && ((p.1 - b[2]).abs() < 1e-6 || (p.1 - b[3]).abs() < 1e-6)
+    };
+    (ring.len() == 4 && ring.iter().all(corner)).then_some(b)
+}
+
+impl Model {
+    /// The parts of a sleeve no opening of the wall covers yet: networks laid one after another
+    /// share the voids where they cross a wall side by side.
+    fn sleeve_pieces(&self, wall: i64, o: &OpeningSpec) -> Result<Vec<OpeningSpec>, Error> {
+        let have: Vec<[f64; 4]> = {
+            let mut st = self.db.prepare("SELECT along, along+width, sill, sill+height FROM opening WHERE wall=?1")?;
+            let rows = st.query_map([wall], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?;
+            rows.collect::<Result<_, _>>()?
+        };
+        let mut parts = vec![[o.along, o.along + o.width, o.sill, o.sill + o.height]];
+        for c in have {
+            parts = parts.into_iter().flat_map(|p| without(p, c)).collect();
+        }
+        let spec = |p: [f64; 4]| OpeningSpec { along: p[0], width: p[1] - p[0], sill: p[2], height: p[3] - p[2], ..o.clone() };
+        Ok(parts.into_iter().map(spec).collect())
+    }
+
+    /// A hole in a slab; with upright holes it would touch it becomes one hole.
+    fn cut_slab_hole(&mut self, slab: i64, ring: &[(f64, f64)]) -> Result<(), Error> {
+        let Some(mut b) = upright(ring) else { return self.add_slab_opening(slab, ring) };
+        let rings = self.slab_rings(slab)?;
+        let Some((outer, holes)) = rings.split_first() else { return self.add_slab_opening(slab, ring) };
+        let mut rest = holes.to_vec();
+        loop {
+            let near = rest.iter().position(|h| {
+                upright(h).is_some_and(|h| {
+                    h[0] < b[1] + HOLE_GAP && b[0] < h[1] + HOLE_GAP && h[2] < b[3] + HOLE_GAP && b[2] < h[3] + HOLE_GAP
+                })
+            });
+            let Some(k) = near else { break };
+            let h = upright(&rest.remove(k)).unwrap_or(b);
+            b = [b[0].min(h[0]), b[1].max(h[1]), b[2].min(h[2]), b[3].max(h[3])];
+        }
+        rest.push(vec![(b[0], b[2]), (b[1], b[2]), (b[1], b[3]), (b[0], b[3])]);
+        let outer = outer.clone();
+        self.set_slab_boundary(slab, &outer, &rest)
+    }
+}
+
+#[cfg(test)]
+mod cut_tests {
+    use super::*;
+
+    #[test]
+    fn a_sleeve_gives_only_what_is_not_open_yet() {
+        assert_eq!(without([0.0, 1.0, 0.0, 1.0], [2.0, 3.0, 0.0, 1.0]), vec![[0.0, 1.0, 0.0, 1.0]]);
+        assert!(without([0.2, 0.4, 0.2, 0.4], [0.0, 1.0, 0.0, 1.0]).is_empty());
+        let p = without([0.0, 1.0, 0.0, 1.0], [0.5, 2.0, 0.5, 2.0]);
+        let area: f64 = p.iter().map(|r| (r[1] - r[0]) * (r[3] - r[2])).sum();
+        assert!((area - 0.75).abs() < 1e-9 && p.len() == 2, "{p:?}");
+    }
+
+    #[test]
+    fn only_upright_rectangles_are_joined() {
+        assert_eq!(upright(&[(0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.0, 2.0)]), Some([0.0, 1.0, 0.0, 2.0]));
+        assert_eq!(upright(&[(0.0, 0.0), (1.0, 0.5), (1.0, 2.0), (0.0, 2.0)]), None);
+    }
+
+    /// Two networks laid one after another through the same wall and slab, side by side.
+    #[test]
+    fn voids_of_a_later_network_join_those_of_the_first() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let layer = crate::mep::autoroute_tests::layer(0.2);
+        let wt = m.add_wall_type("W200", &layer).unwrap();
+        let wall = crate::WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&wall).unwrap();
+        let st = m.add_slab_type("S200", &layer).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let slab = m.add_slab(&crate::SlabSpec { level: l, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let hole = |x: f64| vec![(x, 1.0), (x + 0.3, 1.0), (x + 0.3, 1.3), (x, 1.3)];
+        let void = |along: f64| OpeningSpec { along, width: 0.3, sill: 2.0, height: 0.3, kind: "void".into() };
+        for at in [2.0, 2.2] {
+            let b = MepBuild { sleeves: vec![(w, void(at))], holes: vec![(slab, hole(at))], ..MepBuild::default() };
+            m.mep_build(&b).unwrap();
+        }
+        let spans: Vec<(f64, f64)> = {
+            let mut st = m.db.prepare("SELECT along, width FROM opening WHERE wall=?1 ORDER BY along").unwrap();
+            let v = st.query_map([w], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+            v
+        };
+        assert_eq!(spans.len(), 2, "{spans:?}");
+        assert!(spans[0].0 + spans[0].1 <= spans[1].0 + 1e-6, "{spans:?}");
+        assert_eq!(m.slab_rings(slab).unwrap().len(), 2, "one hole for both");
     }
 }

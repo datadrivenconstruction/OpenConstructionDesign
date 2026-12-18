@@ -6,7 +6,7 @@ use std::time::Instant;
 use super::*;
 use crate::{CompSpec, LayerSpec, OpeningSpec, SlabSpec, WallSpec};
 
-fn layer(t: f64) -> Vec<LayerSpec> {
+pub(super) fn layer(t: f64) -> Vec<LayerSpec> {
     vec![LayerSpec {
         material: "Concrete".into(),
         thickness: t,

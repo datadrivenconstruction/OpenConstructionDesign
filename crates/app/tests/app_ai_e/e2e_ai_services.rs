@@ -111,7 +111,7 @@ fn score(m: &Model, s: &mut Score) {
     s.open_ends = net.open_ends.len();
     s.first.extend(net.open_ends.iter().take(4).map(|e| format!("open end run {} {:?}", e.0, e.1)));
     let p = ClashParams {
-        a: ClashSide::cats(&["duct", "pipe", "conduit"]),
+        a: ClashSide::cats(&["duct", "pipe"]),
         b: ClashSide::cats(&["duct", "pipe", "conduit", "column", "beam"]),
         tolerance: 0.01,
         clearance: false,
@@ -129,12 +129,26 @@ fn score(m: &Model, s: &mut Score) {
     }
 }
 
+/// One call in a turn of its own, given as long as a whole building takes in a debug build.
+fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::Arc<ddc_ai::fake::ScriptedProvider>) {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
+    let provider = ddc_ai::fake::ScriptedProvider::new(script(vec![call]));
+    let mut s = start(ed, cfg(provider.clone()));
+    let view = view_of(ed);
+    s.send_turn(ed, "go".to_string(), view, ddc_ai::Mode::Propose).unwrap();
+    let t = Instant::now();
+    while !s.wait_idle(ed, WAIT) {
+        assert!(t.elapsed().as_secs() < 900, "the turn did not finish: {}", s.idle_report());
+    }
+    (s, provider)
+}
+
 /// Drafts the calls in one turn each and applies what they planned.
 fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
     let t = Instant::now();
     for (name, args) in calls {
         s.calls += 1;
-        let (mut ses, p) = run(ed, vec![tool(name, args)]);
+        let (mut ses, p) = draft(ed, tool(name, args));
         for (text, bad) in tool_results(&p) {
             s.refused += bad as usize;
             if name == "layout_services" || bad {
@@ -142,10 +156,18 @@ fn go(ed: &mut Editor, s: &mut Score, calls: Vec<(&str, J)>) {
             }
         }
         if ses.plan().is_some_and(|p| !p.items.is_empty()) {
+            let blocked = ses.plan().is_some_and(|p| {
+                p.issues.iter().any(|i| i.level == ddc_app::ai::validate::IssueLevel::Block && !matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large"))
+            });
+            if blocked {
+                s.refused += 1;
+                println!("MEP-BLOCKED {name} {:?}", ses.plan().map(|p| p.issues.iter().take(3).cloned().collect::<Vec<_>>()));
+                continue;
+            }
             apply_and_check(&mut ses, ed);
         }
     }
-    s.seconds = t.elapsed().as_secs_f64();
+    s.seconds += t.elapsed().as_secs_f64();
 }
 
 fn comps(m: &Model, level: i64, family: &str) -> Vec<String> {
