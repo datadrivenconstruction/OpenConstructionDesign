@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Ava näidisprojekt",
  "api.cmd.list_versions": "Loetle projekti alles hoitud versioonid",
  "api.cmd.compare_versions": "Võrdle kahte alles hoitud versiooni",
- "api.cmd.restore_version": "Küsi alles hoitud versiooni taastamist"
+ "api.cmd.restore_version": "Küsi alles hoitud versiooni taastamist",
+ "api.cmd.plan_rooms": "Korruseplaanid ruumide loendist koos näitajatega"
 }

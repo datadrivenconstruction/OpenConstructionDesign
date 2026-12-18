@@ -563,6 +563,8 @@ pub struct Core {
     keep_text: bool,
     /// Parts of a long `run_script` sent with `more`; empty at every turn start.
     pub script_parts: String,
+    /// Floor plans `plan_rooms` laid out, for building and correcting them by id.
+    pub layouts: super::plan_rooms::Layouts,
     flagged: u32,
     ack: u64,
     /// Agent items the person has not looked at since they joined the card.
@@ -2382,6 +2384,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         model_name: cfg.profile.model,
         keep_text: cfg.keep_text,
         script_parts: String::new(),
+        layouts: super::plan_rooms::Layouts::default(),
         target: cfg.target,
         flagged: 0,
         ack: 0,

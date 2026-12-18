@@ -1,0 +1,17 @@
+# plan_hotel: the plan from a room list, as the app draws it.
+size 1600x1000
+ai-demo scene:plan_hotel
+ai-apply
+run ai.panel
+wait 4
+run view.plan
+level Ground floor
+fit
+wait 1
+frames 10
+shot plan_hotel_0.png
+level Floor 1
+fit
+wait 1
+frames 10
+shot plan_hotel_1.png
