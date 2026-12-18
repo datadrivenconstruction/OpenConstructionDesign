@@ -43,4 +43,5 @@ for e in "br, gzip|br|brotli -dc" "gzip|gzip|gzip -dc" "identity||cat"; do
   get editor/i18n/de.json "$accept" "$enc" application/json "$unpack"
   get samples/a.ddc "$accept" "$enc" "" "$unpack"
 done
+python3 "$WEB/bundle_manifest.py" site-check "$W/www/app" --url http://127.0.0.1:8099/app --version 1 || bad=1
 exit $bad
