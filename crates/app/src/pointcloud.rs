@@ -1760,6 +1760,15 @@ mod tests {
         [false, true].iter().any(|r| got == ddc_ui::rtl::display_for(want, *r).as_ref())
     }
 
+    /// A new app whose project the cloud list is bound to already: its first frame would
+    /// otherwise take it for another project and drop the clouds and jobs set up before.
+    fn bound_app(lang: ddc_ui::Lang) -> EditorApp {
+        let mut app = crate::layout_contract::app_in(lang);
+        store::frame(&mut app);
+        reset_clouds();
+        app
+    }
+
     fn reset_clouds() {
         while !clouds().is_empty() {
             remove(0);
@@ -1772,11 +1781,10 @@ mod tests {
     #[test]
     fn a_running_job_and_the_pick_hint_stay_above_the_scrolled_settings() {
         let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset_clouds();
-        add(entry(1000, true));
-        add(entry(1000, false));
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar] {
-            let mut app = crate::layout_contract::app_in(lang);
+            let mut app = bound_app(lang);
+            add(entry(1000, true));
+            add(entry(1000, false));
             app.pointcloud.open = true;
             app.pointcloud.measure = Some(endless());
             set_floor_pick(true);
@@ -1822,12 +1830,11 @@ mod tests {
     #[test]
     fn a_survey_offset_shows_whole_in_its_field() {
         let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset_clouds();
-        let mut e = entry(100, false);
-        e.r.offset = [-500_000.0, -5_000_000.0, 0.0];
-        add(e);
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ar] {
-            let mut app = crate::layout_contract::app_in(lang);
+            let mut app = bound_app(lang);
+            let mut e = entry(100, false);
+            e.r.offset = [-500_000.0, -5_000_000.0, 0.0];
+            add(e);
             app.pointcloud.open = true;
             let p = crate::layout_contract::probe("mgr.pointcloud", |ctx| window(&mut app, ctx));
             let inner = p.inner.expect("the window is drawn");
@@ -1860,9 +1867,8 @@ mod tests {
     fn esc_closes_the_window_and_the_run_goes_on_in_the_status_bar() {
         use crate::layout_contract::{driven_ctx, pass};
         let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset_clouds();
+        let mut app = bound_app(ddc_ui::Lang::En);
         add(entry(100, false));
-        let mut app = crate::layout_contract::app_in(ddc_ui::Lang::En);
         app.pointcloud.open = true;
         app.pointcloud.measure = Some(endless());
         let (ctx, mut th) = driven_ctx();
