@@ -1,0 +1,40 @@
+{
+ "name": "Freestanding cooker with oven",
+ "category": "equipment",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 600},
+  {"name": "D", "type": "length", "default": 600},
+  {"name": "H", "type": "length", "default": 900},
+  {"name": "Zones", "type": "int", "default": 4, "min": 4, "max": 6},
+  {"name": "Door", "type": "angle", "default": 0, "scope": "instance", "min": 0, "max": 90},
+  {"name": "Steel", "type": "material", "default": "Brushed stainless steel"},
+  {"name": "Nx", "type": "number", "formula": "Zones / 2"},
+  {"name": "Px", "type": "length", "formula": "(W - 300mm) / (Zones / 2 - 1)"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": [0, "H"], "mat": "Steel", "detail": "coarse"},
+  {"name": "Body", "extrude": {"rect": ["-W/2", 30, "W/2", "D"]}, "z": [90, "H-30mm"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "OvenCavity", "extrude": {"rrect": ["-W/2+55mm", 280, "W/2-55mm", 680, 15]}, "z": [29, "D-90mm"], "void": true, "dir": "y", "detail": ["medium", "fine"]},
+  {"name": "Cooktop", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": ["H-30mm", "H"], "chamfer": "3mm", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "BurnerRings", "extrude": {"ring": ["-W/2+150mm", 150, 55, 35]}, "z": ["H", "H+14mm"], "pattern": "grid(Nx, 2, Px, 280mm)", "material": "Black enamel", "detail": ["medium", "fine"]},
+  {"name": "Grates", "extrude": {"rect": ["-W/2+50mm", 144, "-W/2+250mm", 156]}, "z": ["H", "H+32mm"], "pattern": "grid(Nx, 2, Px, 280mm)", "material": "Black enamel", "detail": ["medium", "fine"]},
+  {"name": "GratesCross", "extrude": {"rect": ["-W/2+144mm", 50, "-W/2+156mm", 250]}, "z": ["H", "H+32mm"], "pattern": "grid(Nx, 2, Px, 280mm)", "material": "Black enamel", "detail": ["medium", "fine"]},
+  {"name": "DoorLeaf", "extrude": {"rect": ["-W/2+5mm", 8, "W/2-5mm", 30]}, "z": [250, 710], "turn": ["Door", 20, 250, "x"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "DoorGlass", "extrude": {"rrect": ["-W/2+70mm", 310, "W/2-70mm", 630, 12]}, "z": [6, 9], "dir": "y", "turn": ["Door", 20, 250, "x"], "material": "Black glass", "detail": ["medium", "fine"]},
+  {"name": "DoorBar", "extrude": {"circle": [-35, 680, 9]}, "z": ["-W/2+50mm", "W/2-50mm"], "dir": "x", "turn": ["Door", 20, 250, "x"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "DoorBarPosts", "extrude": {"circle": ["-W/2+80mm", 680, 6]}, "z": [-35, 8], "dir": "y", "pattern": "array(2, W - 160mm, 0mm, 0mm)", "turn": ["Door", 20, 250, "x"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Panel", "extrude": {"rect": ["-W/2", 10, "W/2", 30]}, "z": [720, "H-30mm"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Knobs", "extrude": {"circle": ["-W/2+60mm", 795, 20]}, "z": [-18, 10], "dir": "y", "round": [2], "pattern": "array(Zones + 1, (W - 120mm) / Zones, 0mm, 0mm)", "material": "Black plastic", "detail": ["medium", "fine"]},
+  {"name": "Feet", "extrude": {"circle": ["-W/2+50mm", 80, 20]}, "z": [0, 90], "pattern": "grid(2, 2, W - 100mm, D - 140mm)", "material": "Black plastic", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"rect": ["-W/2", 0, "W/2", "D"]},
+  {"circle": ["-W/2+150mm", 150, 80]},
+  {"circle": ["W/2-150mm", 150, 80]},
+  {"circle": ["-W/2+150mm", 430, 80]},
+  {"circle": ["W/2-150mm", 430, 80]}
+ ],
+ "sizes": {"params": ["W", "Zones"], "rows": {"600 4 burners": [600, 4], "900 6 burners": [900, 6], "1000 6 burners": [1000, 6]}}
+}

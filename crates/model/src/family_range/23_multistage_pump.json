@@ -1,0 +1,45 @@
+{
+ "name": "Vertical multistage pump",
+ "category": "equipment",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "Stages", "type": "int", "default": 8, "min": 2, "max": 24},
+  {"name": "Ds", "type": "length", "default": 140},
+  {"name": "Hs", "type": "length", "default": 30},
+  {"name": "DN", "type": "length", "default": 40},
+  {"name": "Base", "type": "length", "default": 250},
+  {"name": "Port", "type": "length", "default": 75},
+  {"name": "Dm", "type": "length", "default": 180},
+  {"name": "Hm", "type": "length", "default": 300},
+  {"name": "Steel", "type": "material", "default": "Stainless steel"},
+  {"name": "Motor", "type": "material", "default": "Dark blue painted"},
+  {"name": "Z1", "type": "length", "formula": "150mm+Stages*Hs"},
+  {"name": "Z2", "type": "length", "formula": "Z1+160mm"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": [0, 0, "Dm/2"]}, "z": [0, "Z2+Hm"], "mat": "Steel", "detail": "coarse"},
+  {"name": "BasePlate", "extrude": {"rrect": ["-Base/2", "-Base/2", "Base/2", "Base/2", 20]}, "z": [0, 18], "round": [3], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "BaseHousing", "extrude": {"circle": [0, 0, "Ds/2+10mm"]}, "z": [18, 150], "round": [8], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Ports", "extrude": {"circle": [0, "Port", "DN/2+6mm"]}, "z": ["-Base/2", "Base/2"], "dir": "x", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "PortFlanges", "extrude": {"ring": [0, "Port", "DN/2+50mm", "DN/2"]}, "z": ["-Base/2-18mm", "-Base/2"], "dir": "x", "pattern": "array(2, Base + 18mm, 0mm, 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "FlangeBolts", "extrude": {"circle": ["DN/2+32mm", "Port", 8]}, "z": ["-Base/2-34mm", "-Base/2+12mm"], "dir": "x", "pattern": "polar(4, 0mm, Port, 360deg, x) array(2, Base + 18mm, 0mm, 0mm)", "material": "Galvanised steel", "detail": "fine"},
+  {"name": "Sleeve", "extrude": {"circle": [0, 0, "Ds/2"]}, "z": [150, "Z1"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "StageBands", "extrude": {"ring": [0, 0, "Ds/2+2mm", "Ds/2"]}, "z": ["150mm+Hs/2-2mm", "150mm+Hs/2+2mm"], "pattern": "array(Stages, 0mm, 0mm, Hs)", "mat": "Steel", "detail": "fine"},
+  {"name": "TieRods", "extrude": {"circle": ["Ds/2+14mm", 0, 7]}, "z": [120, "Z1+20mm"], "pattern": "polar(4, 0, 0)", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Head", "extrude": {"circle": [0, 0, "Ds/2+22mm"]}, "z": ["Z1", "Z1+30mm"], "round": [4], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Lantern", "extrude": {"ring": [0, 0, "Ds/2", "Ds/2-12mm"]}, "z": ["Z1+30mm", "Z2"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "LanternWindows", "extrude": {"rect": [-35, "Z1+50mm", 35, "Z2-20mm"]}, "z": ["-Ds", "Ds"], "void": true, "dir": "y", "detail": ["medium", "fine"]},
+  {"name": "Coupling", "extrude": {"circle": [0, 0, 28]}, "z": ["Z1+30mm", "Z2"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "MotorFlange", "extrude": {"circle": [0, 0, "Dm/2"]}, "z": ["Z2", "Z2+16mm"], "mat": "Motor", "detail": ["medium", "fine"]},
+  {"name": "MotorBody", "extrude": {"circle": [0, 0, "Dm/2-14mm"]}, "z": ["Z2+16mm", "Z2+Hm-50mm"], "mat": "Motor", "detail": ["medium", "fine"]},
+  {"name": "MotorFins", "extrude": {"rect": ["Dm/2-16mm", -1.5, "Dm/2", 1.5]}, "z": ["Z2+30mm", "Z2+Hm-60mm"], "pattern": "polar(32, 0, 0)", "mat": "Motor", "detail": "fine"},
+  {"name": "FanCover", "extrude": {"circle": [0, 0, "Dm/2"]}, "z": ["Z2+Hm-50mm", "Z2+Hm"], "round": [14], "mat": "Motor", "detail": ["medium", "fine"]},
+  {"name": "TerminalBox", "extrude": {"rrect": [-50, "-Dm/2-50mm", 50, "-Dm/2+20mm", 8]}, "z": ["Z2+60mm", "Z2+170mm"], "round": [5], "mat": "Motor", "detail": ["medium", "fine"]}
+ ],
+ "connectors": [
+  {"name": "Suction", "kind": "pipe", "at": ["-Base/2-18mm", 0, "Port"], "dir": [-1, 0, 0], "size": "DN", "system": "cold_water", "side": "inlet"},
+  {"name": "Discharge", "kind": "pipe", "at": ["Base/2+18mm", 0, "Port"], "dir": [1, 0, 0], "size": "DN", "system": "cold_water", "side": "outlet"}
+ ],
+ "sizes": {"params": ["Stages", "Ds", "Hs", "DN", "Dm", "Hm"], "rows": {"3-8": [8, 125, 22, 25, 140, 230], "10-6": [6, 150, 32, 40, 180, 290], "32-5": [5, 200, 62, 65, 220, 360], "32-10": [10, 200, 62, 65, 260, 420]}}
+}

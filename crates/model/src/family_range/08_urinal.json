@@ -1,0 +1,25 @@
+{
+ "name": "Wall-hung urinal",
+ "category": "plumbing",
+ "host": "wall",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 360},
+  {"name": "D", "type": "length", "default": 340},
+  {"name": "H", "type": "length", "default": 600},
+  {"name": "Rim", "type": "length", "default": 650},
+  {"name": "Ceramic", "type": "material", "default": "White ceramic"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", "-D", "W/2", 0]}, "z": ["Rim-250mm", "Rim-250mm+H"], "mat": "Ceramic", "detail": "coarse"},
+  {"name": "Bowl", "loft": [{"egg": [0, "-D*0.30", "W*0.45", "D*0.5", 0.2]}, {"egg": [0, "-D*0.42", "W*0.85", "D*0.8", 0.2]}, {"egg": [0, "-D*0.48", "W", "D*0.95", 0.2]}], "z": ["Rim-250mm", "Rim-120mm", "Rim"], "shell": 22, "round": [12], "mat": "Ceramic", "detail": ["medium", "fine"]},
+  {"name": "BackShell", "extrude": {"rrect": ["-W/2", "Rim-100mm", "W/2", "Rim-250mm+H", 60]}, "z": [-55, 0], "dir": "y", "round": [15], "mat": "Ceramic", "detail": ["medium", "fine"]},
+  {"name": "InletCap", "extrude": {"circle": [0, -30, 18]}, "z": ["Rim-270mm+H", "Rim-238mm+H"], "material": "Chrome", "detail": ["medium", "fine"]},
+  {"name": "OutletCover", "extrude": {"circle": [0, "-D*0.35", 32]}, "z": ["Rim-230mm", "Rim-222mm"], "material": "Chrome", "detail": ["medium", "fine"]}
+ ],
+ "connectors": [
+  {"name": "Supply", "kind": "pipe", "at": [0, -30, "Rim-238mm+H"], "dir": [0, 0, 1], "size": 15, "system": "cold_water", "side": "inlet"},
+  {"name": "Waste_out", "kind": "pipe", "at": [0, 0, "Rim-60mm"], "dir": [0, 1, 0], "size": 50, "system": "sanitary", "side": "outlet"}
+ ],
+ "sizes": {"params": ["W", "D", "H"], "rows": {"Compact": [300, 300, 520], "Standard": [360, 340, 600], "Large": [400, 380, 700]}}
+}

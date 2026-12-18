@@ -115,6 +115,7 @@ mod family_inplace;
 mod family_part;
 mod family_define;
 pub mod family_coverage;
+pub mod family_range;
 mod family_params;
 mod family_edit;
 mod fastload;

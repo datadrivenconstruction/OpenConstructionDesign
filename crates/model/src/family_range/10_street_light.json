@@ -1,0 +1,26 @@
+{
+ "name": "Street light with curved bracket",
+ "category": "lighting",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "H", "type": "length", "default": 6000},
+  {"name": "Reach", "type": "length", "default": 1200},
+  {"name": "Dbase", "type": "length", "default": 160},
+  {"name": "Dtop", "type": "length", "default": 76},
+  {"name": "Heads", "type": "int", "default": 1, "min": 1, "max": 2},
+  {"name": "Pole", "type": "material", "default": "Galvanised steel"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": [0, 0, "Dbase/2"]}, "z": [0, "H"], "mat": "Pole", "detail": "coarse"},
+  {"name": "Mast", "blend": [{"circle": [0, 0, "Dbase/2"]}, {"circle": [0, 0, "Dtop/2"]}], "z": [20, "H-600mm"], "mat": "Pole", "detail": ["medium", "fine"]},
+  {"name": "BasePlate", "extrude": {"rrect": [-190, -190, 190, 190, 20]}, "z": [0, 20], "mat": "Pole", "detail": ["medium", "fine"]},
+  {"name": "Anchors", "extrude": {"circle": [-145, -145, 12]}, "z": [0, 70], "pattern": "grid(2, 2, 290mm, 290mm)", "material": "Steel bolt", "detail": ["medium", "fine"]},
+  {"name": "AnchorNuts", "extrude": {"poly": [[-165, -145], [-155, -162], [-135, -162], [-125, -145], [-135, -128], [-155, -128]]}, "z": [20, 40], "pattern": "grid(2, 2, 290mm, 290mm)", "material": "Steel bolt", "detail": "fine"},
+  {"name": "DoorCut", "extrude": {"rrect": [-45, 500, 45, 900, 40]}, "z": [-120, -58], "void": true, "dir": "y", "detail": ["medium", "fine"]},
+  {"name": "Bracket", "sweep": {"circle": [0, 0, "Dtop/2-8mm"]}, "path": [[0, 0, "H-620mm"], [0, 0, "H"], ["Reach", 0, "H+100mm"]], "bend": 400, "pattern": "polar(Heads, 0, 0)", "mat": "Pole", "detail": ["medium", "fine"]},
+  {"name": "Head", "extrude": {"rrect": ["Reach-60mm", -130, "Reach+520mm", 130, 90]}, "z": ["H+50mm", "H+130mm"], "round": [20], "pattern": "polar(Heads, 0, 0)", "material": "Grey painted aluminium", "detail": ["medium", "fine"]},
+  {"name": "Lens", "extrude": {"rrect": ["Reach+80mm", -95, "Reach+470mm", 95, 50]}, "z": ["H+42mm", "H+51mm"], "pattern": "polar(Heads, 0, 0)", "material": "Opal glass", "detail": ["medium", "fine"]}
+ ],
+ "sizes": {"params": ["H", "Reach", "Dbase", "Heads"], "rows": {"4 m single": [4000, 600, 130, 1], "6 m single": [6000, 1200, 160, 1], "8 m double": [8000, 1500, 180, 2]}}
+}

@@ -1,0 +1,33 @@
+{
+ "name": "Steel column base with gussets and anchors",
+ "category": "structural",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "h", "type": "length", "default": 200},
+  {"name": "b", "type": "length", "default": 200},
+  {"name": "tw", "type": "length", "default": 9},
+  {"name": "tf", "type": "length", "default": 15},
+  {"name": "Bp", "type": "length", "default": 400},
+  {"name": "Tp", "type": "length", "default": 25},
+  {"name": "Da", "type": "length", "default": 24},
+  {"name": "Ex", "type": "length", "default": 60},
+  {"name": "Lcol", "type": "length", "default": 800},
+  {"name": "Grout", "type": "length", "default": 40},
+  {"name": "Steel", "type": "material", "default": "Grey primed steel"},
+  {"name": "Z0", "type": "length", "formula": "Grout+Tp"},
+  {"name": "Sp", "type": "length", "formula": "Bp-2*Ex"},
+  {"name": "E0", "type": "length", "formula": "-Bp/2+Ex"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-b/2", "-h/2", "b/2", "h/2"]}, "z": [0, "Z0+Lcol"], "mat": "Steel", "detail": "coarse"},
+  {"name": "GroutBed", "extrude": {"rect": ["-Bp/2-20mm", "-Bp/2-20mm", "Bp/2+20mm", "Bp/2+20mm"]}, "z": [0, "Grout"], "chamfer": "10mm", "material": "Grout", "detail": ["medium", "fine"]},
+  {"name": "Plate", "extrude": {"rect": ["-Bp/2", "-Bp/2", "Bp/2", "Bp/2"]}, "z": ["Grout", "Z0"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Column", "extrude": {"poly": [["-b/2", "-h/2"], ["b/2", "-h/2"], ["b/2", "-h/2+tf"], ["tw/2", "-h/2+tf"], ["tw/2", "h/2-tf"], ["b/2", "h/2-tf"], ["b/2", "h/2"], ["-b/2", "h/2"], ["-b/2", "h/2-tf"], ["-tw/2", "h/2-tf"], ["-tw/2", "-h/2+tf"], ["-b/2", "-h/2+tf"]]}, "z": ["Z0", "Z0+Lcol"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Gussets", "extrude": {"poly": [["h/2", "Z0"], ["Bp/2-10mm", "Z0"], ["Bp/2-10mm", "Z0+40mm"], ["h/2", "Z0+180mm"]]}, "z": [-6, 6], "dir": "x", "pattern": "polar(2, 0, 0)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Anchors", "extrude": {"circle": ["E0", "E0", "Da/2"]}, "z": [-400, "Z0+Da*2.2"], "pattern": "grid(2, 2, Sp, Sp)", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Washers", "extrude": {"circle": ["E0", "E0", "Da*1.1"]}, "z": ["Z0", "Z0+4mm"], "pattern": "grid(2, 2, Sp, Sp)", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Nuts", "extrude": {"poly": [["E0-Da*0.95", "E0"], ["E0-Da*0.475", "E0-Da*0.823"], ["E0+Da*0.475", "E0-Da*0.823"], ["E0+Da*0.95", "E0"], ["E0+Da*0.475", "E0+Da*0.823"], ["E0-Da*0.475", "E0+Da*0.823"]]}, "z": ["Z0+4mm", "Z0+4mm+Da*0.8"], "pattern": "grid(2, 2, Sp, Sp)", "material": "Galvanised steel", "detail": ["medium", "fine"]}
+ ],
+ "sizes": {"params": ["h", "b", "tw", "tf", "Bp", "Da"], "rows": {"HE 200 B": [200, 200, 9, 15, 400, 24], "HE 260 B": [260, 260, 10, 17.5, 500, 30], "HE 300 B": [300, 300, 11, 19, 560, 30], "HE 400 B": [400, 300, 13.5, 24, 650, 36]}}
+}

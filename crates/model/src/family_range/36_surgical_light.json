@@ -1,0 +1,28 @@
+{
+ "name": "Ceiling surgical light on a hinged arm",
+ "category": "lighting",
+ "host": "ceiling",
+ "unit": "mm",
+ "params": [
+  {"name": "Drop", "type": "length", "default": 900},
+  {"name": "Arm1", "type": "length", "default": 900},
+  {"name": "Arm2", "type": "length", "default": 800},
+  {"name": "Head", "type": "length", "default": 600},
+  {"name": "Leds", "type": "int", "default": 12, "min": 6, "max": 24},
+  {"name": "Turn1", "type": "angle", "default": 20, "scope": "instance", "min": -180, "max": 180},
+  {"name": "Arm", "type": "material", "default": "White painted steel"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": [0, 0, "Head/2"]}, "z": ["-Drop-200mm", 0], "mat": "Arm", "detail": "coarse"},
+  {"name": "CeilingCover", "extrude": {"circle": [0, 0, 180]}, "z": [-80, 0], "round": [25], "mat": "Arm", "detail": ["medium", "fine"]},
+  {"name": "Tube", "extrude": {"circle": [0, 0, 45]}, "z": ["-Drop", -80], "mat": "Arm", "detail": ["medium", "fine"]},
+  {"name": "ArmOne", "extrude": {"rrect": [-60, -45, "Arm1+60mm", 45, 44]}, "z": ["-Drop-60mm", "-Drop+30mm"], "round": [12], "turn": ["Turn1"], "mat": "Arm", "detail": ["medium", "fine"]},
+  {"name": "Elbow", "extrude": {"circle": ["Arm1", 0, 45]}, "z": ["-Drop-200mm", "-Drop-60mm"], "turn": ["Turn1"], "mat": "Arm", "detail": ["medium", "fine"]},
+  {"name": "ArmTwo", "sweep": {"rrect": [-35, -35, 35, 35, 20]}, "path": [["Arm1", 0, "-Drop-170mm"], ["Arm1+Arm2*0.95", 0, "-Drop-170mm-Arm2*0.35"]], "turn": ["Turn1"], "mat": "Arm", "detail": ["medium", "fine"]},
+  {"name": "Yoke", "extrude": {"circle": ["Arm1+Arm2*0.95", 0, 28]}, "z": ["-Drop-450mm-Arm2*0.35", "-Drop-150mm-Arm2*0.35"], "turn": ["Turn1"], "mat": "Arm", "detail": ["medium", "fine"]},
+  {"name": "HeadBody", "extrude": {"circle": ["Arm1+Arm2*0.95", 0, "Head/2"]}, "z": ["-Drop-520mm-Arm2*0.35", "-Drop-440mm-Arm2*0.35"], "round": [30], "turn": ["Turn1"], "mat": "Arm", "detail": ["medium", "fine"]},
+  {"name": "Lenses", "extrude": {"circle": ["Arm1+Arm2*0.95+Head*0.33", 0, 38]}, "z": ["-Drop-526mm-Arm2*0.35", "-Drop-518mm-Arm2*0.35"], "pattern": "polar(Leds, Arm1 + Arm2 * 0.95, 0mm)", "turn": ["Turn1"], "material": "Clear glass", "detail": ["medium", "fine"]},
+  {"name": "SterileGrip", "extrude": {"circle": ["Arm1+Arm2*0.95", 0, 18]}, "z": ["-Drop-640mm-Arm2*0.35", "-Drop-520mm-Arm2*0.35"], "round": [8], "turn": ["Turn1"], "material": "Grey plastic", "detail": ["medium", "fine"]}
+ ],
+ "sizes": {"params": ["Head", "Leds", "Arm2"], "rows": {"D500": [500, 10, 700], "D600": [600, 12, 800], "D700": [700, 18, 900]}}
+}

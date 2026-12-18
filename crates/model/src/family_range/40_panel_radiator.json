@@ -1,0 +1,35 @@
+{
+ "name": "Panel radiator with valves",
+ "category": "equipment",
+ "host": "wall",
+ "unit": "mm",
+ "params": [
+  {"name": "L", "type": "length", "default": 1000, "min": 400, "max": 3000},
+  {"name": "H", "type": "length", "default": 600},
+  {"name": "Dp", "type": "length", "default": 100},
+  {"name": "Plates", "type": "int", "default": 2, "min": 1, "max": 3},
+  {"name": "Wave", "type": "length", "default": 33},
+  {"name": "Steel", "type": "material", "default": "White painted steel"},
+  {"name": "Waves", "type": "int", "formula": "floor((L - 60mm) / Wave)"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-L/2", "-Dp", "L/2", 0]}, "z": [100, "100mm+H"], "mat": "Steel", "detail": "coarse"},
+  {"name": "Plates_", "extrude": {"rect": ["-L/2+10mm", "-Dp", "L/2-10mm", "-Dp+10mm"]}, "z": [100, "100mm+H"], "pattern": "array(Plates, 0mm, (Dp - 20mm) / max(Plates - 1, 1), 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "WaterChannels", "extrude": {"rrect": ["-L/2+30mm", "-Dp-4mm", "-L/2+30mm+Wave*0.6", "-Dp+2mm", 2.5]}, "z": [130, "70mm+H"], "pattern": "array(Waves, Wave, 0mm, 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Fins", "extrude": {"rect": ["-L/2+30mm", "-Dp+12mm", "-L/2+31mm", "-Dp*0.25"]}, "z": [140, "60mm+H"], "pattern": "array(Waves, Wave, 0mm, 0mm)", "mat": "Steel", "detail": "fine"},
+  {"name": "TopGrille", "extrude": {"rect": ["-L/2", "-Dp-5mm", "L/2", "-12mm"]}, "z": ["H+98mm", "H+102mm"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "GrilleSlots", "extrude": {"rect": ["-L/2+25mm", "-Dp+12mm", "-L/2+35mm", "-25mm"]}, "z": ["H+90mm", "H+110mm"], "void": true, "pattern": "array(Waves, Wave, 0mm, 0mm)", "detail": "fine"},
+  {"name": "SidePanels", "extrude": {"rect": ["-L/2", "-Dp-5mm", "-L/2+3mm", "-12mm"]}, "z": [100, "H+100mm"], "pattern": "array(2, L - 3mm, 0mm, 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "ValveBody", "extrude": {"circle": ["-Dp/2", "H+50mm", 13]}, "z": ["L/2", "L/2+45mm"], "dir": "x", "material": "Chrome", "detail": ["medium", "fine"]},
+  {"name": "ThermoHead", "extrude": {"circle": ["-Dp/2", "H+50mm", 24]}, "z": ["L/2+45mm", "L/2+125mm"], "dir": "x", "round": [6], "material": "White plastic", "detail": ["medium", "fine"]},
+  {"name": "Tails", "extrude": {"circle": ["L/2+30mm", "-Dp/2", 7.5]}, "z": [0, "H+50mm"], "material": "Copper", "detail": ["medium", "fine"]},
+  {"name": "ReturnTail", "extrude": {"circle": ["-L/2-30mm", "-Dp/2", 7.5]}, "z": [0, 130], "material": "Copper", "detail": ["medium", "fine"]},
+  {"name": "ReturnValve", "extrude": {"circle": ["-Dp/2", 130, 12]}, "z": ["-L/2-40mm", "-L/2+2mm"], "dir": "x", "material": "Chrome", "detail": ["medium", "fine"]},
+  {"name": "Brackets", "extrude": {"rect": ["-L/2+150mm", -14, "-L/2+180mm", 0]}, "z": [150, "50mm+H"], "pattern": "array(2, L - 330mm, 0mm, 0mm)", "material": "Galvanised steel", "detail": ["medium", "fine"]}
+ ],
+ "connectors": [
+  {"name": "Flow", "kind": "pipe", "at": ["L/2+30mm", "-Dp/2", 0], "dir": [0, 0, -1], "size": 15, "system": "heating", "side": "inlet"},
+  {"name": "Return", "kind": "pipe", "at": ["-L/2-30mm", "-Dp/2", 0], "dir": [0, 0, -1], "size": 15, "system": "heating", "side": "outlet"}
+ ],
+ "sizes": {"params": ["L", "H", "Dp", "Plates"], "rows": {"11/600/800": [800, 600, 60, 1], "22/600/1000": [1000, 600, 100, 2], "22/600/1400": [1400, 600, 100, 2], "33/500/2000": [2000, 500, 155, 3]}}
+}

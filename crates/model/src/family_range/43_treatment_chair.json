@@ -1,0 +1,32 @@
+{
+ "name": "Treatment chair on a column",
+ "category": "furniture",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "SeatH", "type": "length", "default": 500, "scope": "instance", "min": 450, "max": 900},
+  {"name": "W", "type": "length", "default": 560},
+  {"name": "BackL", "type": "length", "default": 750},
+  {"name": "LegL", "type": "length", "default": 450},
+  {"name": "BackA", "type": "angle", "default": 60, "scope": "instance", "min": 0, "max": 85},
+  {"name": "LegA", "type": "angle", "default": 40, "scope": "instance", "min": 0, "max": 85},
+  {"name": "Cover", "type": "material", "default": "Light blue vinyl"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", -500, "W/2", 900]}, "z": [0, "SeatH"], "mat": "Cover", "detail": "coarse"},
+  {"name": "BaseFoot", "extrude": {"rrect": [-260, -220, 260, 320, 60]}, "z": [0, 60], "round": [20], "material": "White plastic", "detail": ["medium", "fine"]},
+  {"name": "Column", "extrude": {"rrect": [-90, -70, 90, 130, 25]}, "z": [60, "SeatH-120mm"], "material": "White plastic", "detail": ["medium", "fine"]},
+  {"name": "SeatPad", "extrude": {"rrect": ["-W/2", -230, "W/2", 270, 60]}, "z": ["SeatH-90mm", "SeatH"], "round": [30], "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "SeatFrame", "extrude": {"rrect": ["-W/2+40mm", -200, "W/2-40mm", 250, 20]}, "z": ["SeatH-125mm", "SeatH-90mm"], "material": "White plastic", "detail": ["medium", "fine"]},
+  {"name": "BackPad", "extrude": {"rrect": ["-W/2", 280, "W/2", "280mm+BackL", 70]}, "z": ["SeatH-90mm", "SeatH"], "round": [30], "turn": ["BackA", 270, "SeatH-60mm", "x"], "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "HeadPad", "extrude": {"rrect": [-130, "290mm+BackL", 130, "480mm+BackL", 50]}, "z": ["SeatH-70mm", "SeatH"], "round": [25], "turn": ["BackA", 270, "SeatH-60mm", "x"], "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "LegPad", "extrude": {"rrect": ["-W/2", "-235mm-LegL", "W/2", -240, 60]}, "z": ["SeatH-90mm", "SeatH"], "round": [30], "turn": ["LegA", -230, "SeatH-60mm", "x"], "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "ArmPads", "extrude": {"rrect": ["-W/2-100mm", -100, "-W/2-10mm", 300, 30]}, "z": ["SeatH+130mm", "SeatH+190mm"], "round": [20], "pattern": "array(2, W + 110mm, 0mm, 0mm)", "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "ArmPosts", "extrude": {"rect": ["-W/2-70mm", 80, "-W/2-40mm", 130]}, "z": ["SeatH-110mm", "SeatH+130mm"], "pattern": "array(2, W + 110mm, 0mm, 0mm)", "material": "White plastic", "detail": ["medium", "fine"]},
+  {"name": "ArmTies", "extrude": {"rect": ["-W/2-70mm", 85, "-W/2+60mm", 125]}, "z": ["SeatH-120mm", "SeatH-95mm"], "pattern": "array(2, W + 10mm, 0mm, 0mm)", "material": "White plastic", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"rect": ["-W/2", -230, "W/2", "280mm+BackL"]}
+ ],
+ "sizes": {"params": ["W", "BackL", "LegL"], "rows": {"Standard": [560, 750, 450], "Wide": [700, 780, 470], "Child": [460, 600, 350]}}
+}
