@@ -165,7 +165,7 @@ pub fn arrange(
     }
     // the last part is open at its end: rows the model adds later show there, or are reported
     for (key, _) in &long {
-        let last = pages.iter_mut().flat_map(|p| &mut p.tables).filter(|t| t.0.starts_with(&format!("{key}@"))).last();
+        let last = pages.iter_mut().flat_map(|p| &mut p.tables).filter(|t| t.0.starts_with(&format!("{key}@"))).next_back();
         if let Some((start, _)) = last.as_ref().and_then(|t| t.0.rsplit_once('-')) {
             let open = format!("{start}-{OPEN_END}");
             if let Some(t) = last {
