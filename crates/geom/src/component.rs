@@ -10,6 +10,8 @@
 //! param Width length type 1600mm
 //! param LegH length type = Height - Top      # formula
 //! param Material material type "Oak"
+//! table Sizes cols(key DN length mm, D length mm, N int) rows(50, 165, 4; 80, 200, 8)  # see `table`
+//! param D length type = lookup(Sizes, D, DN)  # also lookup_lower, lookup_upper, lookup_linear
 //! ref Left x = -Width / 2       # reference plane
 //! type "1600x800" Width=1600mm, Depth=800mm
 //! extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(medium, fine, 3d)
@@ -67,6 +69,9 @@ mod smooth_tests;
 #[cfg(test)]
 mod pattern_tests;
 pub mod source;
+pub mod table;
+#[cfg(test)]
+mod table_tests;
 #[cfg(test)]
 mod tests;
 pub mod thumb;
@@ -332,7 +337,7 @@ pub(crate) const SOLID_HEADS: &[&str] =
 /// Core statement heads `Family::parse` accepts (besides `ext::STMTS`); any other head is
 /// rejected before the match, so this list and the parser cannot diverge.
 pub(crate) const HEADS: &[&str] = &[
-    "family", "category", "host", "ifc", "param", "ref", "type", "symbol", "limit", "ddcf",
+    "family", "category", "host", "ifc", "table", "param", "ref", "type", "symbol", "limit", "ddcf",
     "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "loft", "mesh",
     "feature", "plant", "source", "license", "author", "provenance", "recipe", "work", "resource",
 ];
@@ -495,6 +500,8 @@ pub struct Family {
     pub hosting: Hosting,
     /// IFC class and PredefinedType (by default derived from the category).
     pub ifc: (String, String),
+    /// Size tables read by `lookup` in the formulas.
+    pub tables: Vec<std::sync::Arc<table::Table>>,
     pub params: Vec<Param>,
     pub refs: Vec<RefPlane>,
     pub types: Vec<FamilyType>,
@@ -561,6 +568,14 @@ pub struct Resolved {
 impl Resolved {
     pub fn num(&self, n: &str) -> Option<f64> {
         self.nums.get(n).map(|q| q.v)
+    }
+
+    /// What a formula reads under a name; a text key of a size table (`"Name`) comes as its code.
+    pub fn quantity(&self, n: &str) -> Option<Q> {
+        match n.strip_prefix('"') {
+            Some(t) => self.texts.get(t).map(|t| expr::q(table::code(t), NUMBER)),
+            None => self.nums.get(n).copied(),
+        }
     }
 
     /// The material name a solid's reference stands for here.
@@ -998,6 +1013,7 @@ impl Family {
             category: Category::Generic,
             hosting: Hosting::None,
             ifc: (String::new(), String::new()),
+            tables: vec![],
             params: vec![],
             refs: vec![],
             types: vec![],
@@ -1075,6 +1091,13 @@ impl Family {
                         w[0].to_string(),
                         w.get(1).unwrap_or(&"NOTDEFINED").to_string(),
                     ));
+                }
+                "table" => {
+                    let t = table::parse(rest).map_err(pe)?;
+                    if f.tables.iter().any(|x| x.name == t.name) {
+                        return Err(pe(format!("duplicate table {}", t.name)));
+                    }
+                    f.tables.push(t);
                 }
                 "param" => {
                     let (name, r) = rest.split_once(char::is_whitespace).ok_or_else(|| {
@@ -1223,11 +1246,12 @@ impl Family {
         }
         let (c, p) = f.category.ifc();
         f.ifc = ifc.unwrap_or((c.into(), p.into()));
+        let mut type_names = std::collections::HashSet::new();
         for (ln, name, body) in raw_types {
             let values = f
                 .assignments(&body)
                 .map_err(|msg| FamilyError::Parse { line: ln, msg })?;
-            if f.types.iter().any(|t| t.name == name) {
+            if !type_names.insert(name.clone()) {
                 return Err(FamilyError::Parse {
                     line: ln,
                     msg: format!("duplicate type {name}"),
@@ -1258,9 +1282,11 @@ impl Family {
         }
         for (ln, k) in raw_qty {
             let mut vars = vec![];
-            ex(&f.recipes[k].qty_base)
-                .map_err(|msg| FamilyError::Parse { line: ln, msg })?
-                .vars(&mut vars);
+            let e = ex(&f.recipes[k].qty_base).map_err(|msg| FamilyError::Parse { line: ln, msg })?;
+            if e.loose_lookup() {
+                return Err(FamilyError::Parse { line: ln, msg: expr::LOOSE_LOOKUP.into() });
+            }
+            e.vars(&mut vars);
             if let Some(v) = vars.iter().find(|v| f.param(v).is_none() && !f.refs.iter().any(|r| &r.name == *v)) {
                 return Err(FamilyError::Parse {
                     line: ln,
@@ -1268,10 +1294,36 @@ impl Family {
                 });
             }
         }
+        f.bind_tables()?;
         f.order = f.dependency_order()?;
         f.check_names()?;
         f.ext.validate(&f)?;
         Ok(f)
+    }
+
+    /// Ties the lookups of parameter and plane formulas to the tables of the family.
+    fn bind_tables(&mut self) -> Result<(), FamilyError> {
+        let texts: Vec<(String, bool)> = self
+            .params
+            .iter()
+            .filter(|p| p.kind.is_text())
+            .map(|p| (p.name.clone(), self.ext.has_text_formula(&p.name)))
+            .collect();
+        let sc = table::Scope { tables: &self.tables, texts: &texts, late: false };
+        let at = |name: &str, r: Result<(), String>| r.map_err(|msg| FamilyError::Param { name: name.into(), msg });
+        for p in &mut self.params {
+            if let Some(e) = &mut p.formula {
+                at(&p.name, table::bind(e, &sc))?;
+            }
+        }
+        for r in &mut self.refs {
+            at(&r.name, table::bind(&mut r.at, &sc))?;
+        }
+        let sc = table::Scope { late: true, ..sc };
+        for (n, t) in &mut self.ext.text_formulas {
+            at(n, t.bind(&sc))?;
+        }
+        Ok(())
     }
 
     /// Whether the family needs the `ddcf 3` header: it carries a licence, author, provenance
@@ -1488,6 +1540,9 @@ impl Family {
         let probe = |owner: &str, es: Vec<&Expr>| -> Result<(), FamilyError> {
             let mut v = vec![];
             es.iter().for_each(|e| e.vars(&mut v));
+            if es.iter().any(|e| e.loose_lookup()) {
+                return Err(FamilyError::Param { name: owner.into(), msg: expr::LOOSE_LOOKUP.into() });
+            }
             if let Some(bad) = v.iter().find(|s| !known(s)) {
                 return Err(FamilyError::Param {
                     name: owner.into(),
@@ -1579,7 +1634,7 @@ impl Family {
         let mut r = Resolved::default();
         for &k in &self.order {
             let name = self.node_name(k).to_string();
-            let env = |s: &str| r.nums.get(s).copied();
+            let env = |s: &str| r.quantity(s);
             if k >= self.params.len() {
                 let v = self.refs[k - self.params.len()]
                     .at
