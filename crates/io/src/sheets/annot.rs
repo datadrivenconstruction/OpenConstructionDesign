@@ -278,9 +278,9 @@ impl Ctx<'_> {
     }
 
     /// Draws the internal dimensions whose figure has a place clear of every text and tag already
-    /// on the view, of the cut `walls` and of the dimensions drawn before it; the rest are left
-    /// out. Returns how many were drawn.
-    pub fn flush_inner(&self, pen: &mut Pen, items: Vec<InnerDim>, walls: &[super::declutter::Seg]) -> usize {
+    /// on the view, of the cut `walls`, of the whole blocks of the `tags` and of the dimensions
+    /// drawn before it; the rest are left out. Returns how many were drawn.
+    pub fn flush_inner(&self, pen: &mut Pen, items: Vec<InnerDim>, walls: &[super::declutter::Seg], tags: &[Rect]) -> usize {
         const CLEAR: f64 = 0.3;
         let grow = |r: Rect| [r[0] - CLEAR, r[1] - CLEAR, r[2] + CLEAR, r[3] + CLEAR];
         let hit = |a: &Rect, b: &Rect| a[2].min(b[2]) > a[0].max(b[0]) && a[3].min(b[3]) > a[1].max(b[1]);
@@ -295,16 +295,7 @@ impl Ctx<'_> {
                 _ => None,
             })
             .collect();
-        let tags: Vec<Rect> = pen
-            .out
-            .iter()
-            .filter(|(v, _)| *v == pen.vp)
-            .filter_map(|(_, m)| match m {
-                super::Mark::Text { pos, h, rot, s, layer: super::TAGS } => Some(text_rect(*pos, *h, *rot, s)),
-                super::Mark::Line { closed: true, layer: super::TAGS, .. } => Some(super::dset::mark_box(m)),
-                _ => None,
-            })
-            .collect();
+        placed.extend(tags.iter().map(|t| grow(*t)));
         let mut lines: Vec<super::declutter::Seg> = vec![];
         let mut drawn = 0;
         for it in items {
