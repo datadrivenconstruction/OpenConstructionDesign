@@ -87,7 +87,14 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
     let mut deepest: Vec<(egui::Rect, u64, String, egui::Rect)> = vec![];
     for c in &p.controls {
         let r = c.rect;
-        if r.left() < -EPS || r.right() > screen.0 + EPS {
+        // a bar that scrolls sideways reaches its far controls by scrolling
+        let by_scroll = p.hscrolls.iter().any(|h| {
+            h.is_positive()
+                && h.left() >= -EPS
+                && h.right() <= screen.0 + EPS
+                && h.y_range().contains(r.center().y)
+        });
+        if (r.left() < -EPS || r.right() > screen.0 + EPS) && !by_scroll {
             out.insert(format!("{:?} {:?} leaves the screen sideways", c.label, r));
         }
         if r.bottom() <= screen.1 + EPS {
@@ -327,6 +334,45 @@ fn qa_layout_en_1920() {
 #[test]
 fn qa_layout_ru_1920() {
     sweep(Lang::Ru, (1920.0, 1080.0));
+}
+
+#[test]
+fn diag_scroll_206() {
+    on_big_stack(|| {
+        use std::fmt::Write as _;
+        let mut out = String::new();
+        let cases = [
+            (Lang::En, (1280.0f32, 720.0f32), "view.schedule", "Add field"),
+            (Lang::En, (1280.0, 720.0), "ui.start", "OpenConstruction"),
+            (Lang::Ru, (1920.0, 1080.0), "mgr.library", "Лабораторный"),
+        ];
+        for (lang, screen, id, part) in cases {
+            isolate();
+            let mut app: EditorApp = app_in(lang);
+            let (ctx, mut th) = driven_ctx();
+            let mut p = step(&mut app, &ctx, &mut th, screen, vec![]);
+            app.run(id);
+            for _ in 0..5 {
+                p = step(&mut app, &ctx, &mut th, screen, vec![]);
+            }
+            let _ = writeln!(out, "== {id} {part}: scrolls {:?} bars {:?} hscrolls {:?}", p.scrolls, p.scroll_bars, p.hscrolls);
+            let Some(i) = p.controls.iter().position(|c| c.label.contains(part)) else {
+                let _ = writeln!(out, "no control; labels {:?}", p.controls.iter().map(|c| c.label.clone()).collect::<Vec<_>>());
+                continue;
+            };
+            let c = p.controls[i].clone();
+            let clip = viewport_clip(&p, c.rect);
+            let _ = writeln!(out, "control {:?} rect {:?} clipped_out {} layer {:?} clip {:?}", c.label, c.rect, c.clipped_out, p.ctl_layer.get(i), clip);
+            let at = clip.map_or(c.rect.center(), |k| k.center());
+            let _ = writeln!(out, "layer_at {:?} -> {:?}", at, ctx.layer_id_at(at));
+            for k in 0..4 {
+                p = step(&mut app, &ctx, &mut th, screen, wheel(at));
+                let r = p.controls.iter().find(|x| x.id == c.id).map(|x| (x.rect, x.clipped_out));
+                let _ = writeln!(out, "wheel {k}: {r:?}");
+            }
+        }
+        panic!("DIAG206\n{out}");
+    });
 }
 
 /// Runs `f` on a thread with the stack a whole shell frame needs.
