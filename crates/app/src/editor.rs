@@ -35,6 +35,7 @@ pub mod delete_deps;
 pub mod hist;
 pub mod opening_fill;
 pub mod levels;
+pub(crate) mod level_scenes;
 pub mod ops_run;
 pub mod family_swap;
 pub mod wall_mass;
@@ -1404,7 +1405,7 @@ impl Editor {
 
     /// Bodies of wall `i`'s projecting profiles (a groove is only in quantities) and of the
     /// tiers of a composite wall; world coordinates.
-    fn edit_meshes(&self, i: usize, s: &Strip) -> (Vec<ddc_geom::mesh::Mesh>, bool) {
+    fn edit_meshes(&self, i: usize, s: &Strip, openings: &[&Placed]) -> (Vec<ddc_geom::mesh::Mesh>, bool) {
         use ddc_geom::wall_edit::{FacadeHole, SweepOn};
         let tol = Tol::default();
         let w = &self.walls[i];
@@ -1435,10 +1436,8 @@ impl Editor {
             }
             out.push(m);
         };
-        let holes: Vec<FacadeHole> = self
-            .openings
+        let holes: Vec<FacadeHole> = openings
             .iter()
-            .filter(|o| o.wall == w.id)
             .map(|o| (o.along, o.along + o.width, o.sill, o.sill + o.height))
             .collect();
         for (_, sw) in self.model.wall_sweeps(w.id).unwrap_or_default() {
@@ -2516,13 +2515,17 @@ impl Editor {
         let lod = crate::view_gfx_ui::lod_3d(&self.model);
         let mut meshes = vec![];
         let mut issues = vec![];
+        let mut on_wall: HashMap<i64, Vec<&Placed>> = HashMap::new();
+        for o in &self.openings {
+            on_wall.entry(o.wall).or_default().push(o);
+        }
+        let openings = |wall: i64| on_wall.get(&wall).map_or(&[][..], |v| v.as_slice());
         let ops: Vec<Vec<ddc_geom::layered::Opening>> = self
             .walls
             .iter()
             .map(|w| {
-                self.openings
+                openings(w.id)
                     .iter()
-                    .filter(|o| o.wall == w.id)
                     .map(|o| ddc_geom::layered::Opening {
                         along: o.along,
                         width: o.width,
@@ -2592,7 +2595,7 @@ impl Editor {
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
-            let (extra, stacked) = self.edit_meshes(i, s);
+            let (extra, stacked) = self.edit_meshes(i, s, openings(self.walls[i].id));
             for m in &extra {
                 meshes.push(mesh(i as u32, 4, m));
             }

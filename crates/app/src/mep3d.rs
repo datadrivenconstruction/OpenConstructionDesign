@@ -26,7 +26,7 @@ pub use crate::scene_ids::{ARCH_BASE, COMP_BASE, MEP_BASE};
 const COMP_RGB: [u8; 3] = [172, 164, 150];
 
 /// Tables whose edits do not change the architectural part of the 3D scene.
-const NON_ARCH: &[&str] = &[
+pub(crate) const NON_ARCH: &[&str] = &[
     "mep_run",
     "mep_system",
     "mep_port",
@@ -178,6 +178,8 @@ pub struct Big {
     mep_src: HashMap<i64, (Arc<Vec<ddc_model::MepBody>>, u64, Vec<usize>)>,
     /// Height the cables were placed at.
     cables_dz: Option<u64>,
+    /// Bodies of the levels that are not active.
+    pub(crate) storeys: crate::editor::level_scenes::LevelScenes,
     /// Model change and level `plan_sync` read the outlines at.
     plan_head: Option<(u64, i64)>,
 }
@@ -463,13 +465,26 @@ fn stable_arch(
         (el, m.tag, m.positions.len(), m.triangles.len(), p)
     };
     let mut by: HashMap<Key, Vec<usize>> = HashMap::new();
+    // a body handed over again as the same `Arc` needs no comparison of its vertices
+    let again: HashSet<*const SceneMesh> = raw.iter().map(Arc::as_ptr).collect();
+    let mut ptrs: HashMap<*const SceneMesh, usize> = HashMap::new();
     for (i, m) in old.iter().enumerate() {
-        by.entry(key(&**m, m.element)).or_default().push(i);
+        if again.contains(&Arc::as_ptr(m)) {
+            ptrs.insert(Arc::as_ptr(m), i);
+        } else {
+            by.entry(key(&**m, m.element)).or_default().push(i);
+        }
     }
     let mut nums: HashMap<u32, Option<u32>> = HashMap::new();
     let (mut out, mut boxes) = (Vec::with_capacity(raw.len()), Vec::with_capacity(raw.len()));
     let mut kept = 0;
     for m in raw {
+        if let Some(&i) = ptrs.get(&Arc::as_ptr(&m)) {
+            boxes.push(old_boxes[i]);
+            out.push(m);
+            kept += 1;
+            continue;
+        }
         let el = *nums
             .entry(m.element)
             .or_insert_with(|| arch_slot(ed, slots, m.element));
@@ -485,6 +500,10 @@ fn stable_arch(
                 out.push(old[i].clone());
                 boxes.push(old_boxes[i]);
                 kept += 1;
+            }
+            None if el == m.element => {
+                boxes.push(mesh_box(&m));
+                out.push(m);
             }
             None => {
                 let mut m = Arc::try_unwrap(m).unwrap_or_else(|a| (*a).clone());
@@ -534,7 +553,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
             big.aslots = ArchSlots::default();
         }
         let span = ddc_model::perf::span("compose.arch");
-        let raw = ed.scene_all().meshes;
+        let raw = ed.level_meshes(&mut big.storeys);
         drop(span);
         let span = ddc_model::perf::span("compose.stable");
         let (arch, boxes, kept) = stable_arch(ed, raw, &mut big.aslots, &big.arch, &big.arch_boxes);

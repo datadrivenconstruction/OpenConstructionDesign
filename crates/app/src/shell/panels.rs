@@ -1563,6 +1563,7 @@ impl EditorApp {
                         );
                         self.scene_shown = None;
                         self.clash.dirty3d = false;
+                        let _span = ddc_model::perf::span("frame3d.paint");
                         let sc = crate::edit3d::scene3d::filter(&vis, &self.ed, sc, &ext);
                         let sc = crate::view_gfx_ui::paint_scene(&vis.gfx, &self.ed, sc, &ext);
                         self.view.e3.set_ext(ext);
@@ -1570,6 +1571,7 @@ impl EditorApp {
                         sc
                     }
                 };
+                let _span = ddc_model::perf::span("frame3d.attach");
                 // linked models: each link has its own groups, greyed out, not selectable
                 let sc = crate::links_ui::attach(&self.links, &self.ed, sc);
                 self.scene_links = links_rev;
@@ -1586,7 +1588,9 @@ impl EditorApp {
                 crate::reveal::repack(&mut meshes, map);
             }
             // the GPU and the selection index are updated by `view3d::sync` from the final scene
+            let span = ddc_model::perf::span("frame3d.scene");
             self.scene = ddc_render::Scene::shared(meshes).with_instanced(inst);
+            drop(span);
             self.scene_rev = self.ed.revision;
             self.scene_vis = vkey;
             self.scene_prev = prev;
@@ -1604,7 +1608,9 @@ impl EditorApp {
             self.ed.rooms3d_pref = self.prefs.rooms_3d;
             self.ed.revision += 1;
         }
+        let span = ddc_model::perf::span("frame3d.sync");
         crate::view3d::sync(self, rs, t);
+        drop(span);
         self.ed.axes_pref = self.prefs.full_axes;
         let (view, ed) = (&mut self.view, &self.ed);
         // a clash or a picked face comes first; otherwise the whole selection, cached
