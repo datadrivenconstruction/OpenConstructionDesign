@@ -589,10 +589,10 @@ fn flat_inside(ring: &[P], blind: Vec<usize>, door: (P, P), rooms: &[Req], tol: 
     let found = best_of(configs(&ask, &|| false), &storeys, true, &e, &|| false);
     found
         .iter()
-        .filter_map(|c| {
+        .map(|c| {
             let st = draw(c, None, false, &mut Flats::new()).storeys.swap_remove(0);
             let (lean, off) = flat_flaws(&st, tol);
-            Some((c.cost + 4.0 * lean + 2.0 * off, st))
+            (c.cost + 4.0 * lean + 2.0 * off, st)
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|x| x.1)

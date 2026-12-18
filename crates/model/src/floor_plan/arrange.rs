@@ -85,10 +85,8 @@ pub struct Cfg {
     pub across: Vec<Vec<Across>>,
     pub core: Vec<Core>,
     pub tol: f64,
-    pub lift: bool,
     pub unit: bool,
     pub flight: f64,
-    pub storey_h: f64,
     entry: Option<P>,
     wet_at: Option<P>,
     pub slack: Vec<f64>,
@@ -637,7 +635,7 @@ pub fn configs(a: &Ask, stop: &dyn Fn() -> bool) -> Vec<Cfg> {
             let Some(sh) = Shape::new(a.out, a.blind, &x, c, f, link, passage, a.grid.unwrap_or(6.0)) else { continue };
             let sh = Arc::new(sh);
             let frees: Vec<(usize, usize)> =
-                sh.p.iter().enumerate().flat_map(|(i, p)| [(i, 0), (i, 1)].into_iter().filter(|e| p.free[e.1])).filter(|e| Some(e.1) != shut).collect();
+                sh.p.iter().enumerate().flat_map(|(i, p)| [(i, 0), (i, 1)].into_iter().filter(move |e| p.free[e.1])).filter(|e| Some(e.1) != shut).collect();
             let deepest = sh.strips.iter().flat_map(|s| s.poly.iter().map(|q| (q.1 - sh.p[s.piece].tc).abs())).fold(0.0, f64::max) - c / 2.0;
             if deepest < if unit { 1.6 } else { 2.4 } {
                 continue;
@@ -826,10 +824,8 @@ pub fn configs(a: &Ask, stop: &dyn Fn() -> bool) -> Vec<Cfg> {
                             wet_at: core.first().map(|c| c.at),
                             core,
                             tol,
-                            lift,
                             unit,
                             flight,
-                            storey_h: a.storey_h,
                             entry,
                             slack,
                             need,
@@ -1055,10 +1051,7 @@ pub fn rearrange(old: &Cfg, storeys: &[Vec<Req>], iters: usize) -> Option<Cfg> {
                 row.iter()
                     .filter_map(|it| {
                         let n: Vec<usize> = it.n.iter().filter_map(|i| find(*i)).collect();
-                        match find(it.r) {
-                            Some(r) => Some(Item { r, n }),
-                            None => None,
-                        }
+                        find(it.r).map(|r| Item { r, n })
                     })
                     .collect()
             })

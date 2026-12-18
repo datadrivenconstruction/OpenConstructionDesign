@@ -6,7 +6,6 @@ use std::io::Write;
 
 use serde_json::{json, Value as J};
 
-use super::finish::{Room, Storey};
 use super::*;
 use crate::house_program::{plan_house, HouseProgram, HouseRoom, StoreyProgram};
 
@@ -38,7 +37,7 @@ fn before(b: &Brief) -> Result<Numbers, String> {
             .iter()
             .map(|rs| StoreyProgram {
                 rooms: rs.iter().map(|r| HouseRoom { name: r.name.clone(), area: r.area, kind: Some(r.kind.clone()) }).collect(),
-                adjacent: rs.iter().flat_map(|r| r.link.iter().chain(&r.host).map(|o| (r.name.clone(), o.clone()))).collect(),
+                adjacent: rs.iter().flat_map(|r| r.link.iter().chain(&r.host).map(move |o| (r.name.clone(), o.clone()))).collect(),
                 ..StoreyProgram::default()
             })
             .collect(),
