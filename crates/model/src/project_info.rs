@@ -11,7 +11,7 @@ use rusqlite::Connection;
 use crate::ops::Inv;
 use crate::{Error, Model, SiteProps};
 
-const KIND: &str = "project_info";
+pub(crate) const KIND: &str = "project_info";
 const MAX_LEN: usize = 500;
 /// Property of the document language; not one of `fields()`, so the info form keeps its rows.
 const DOC_LANG: &str = "doc_lang";

@@ -14,6 +14,7 @@ use crate::pdf;
 
 mod anno;
 mod annot;
+mod arrange;
 mod declutter;
 mod dset;
 mod dset_area;
@@ -33,6 +34,10 @@ mod dset_tests;
 mod output;
 mod pens;
 mod place;
+mod report;
+mod report_facts;
+#[cfg(test)]
+mod report_tests;
 #[cfg(test)]
 mod pens_tests;
 mod set;
@@ -50,9 +55,10 @@ mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
 pub use annot::text_width;
+pub use arrange::{area_of, arrange, fits, free_spot, table_on, table_size, view_foot, Page};
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
-    plan_drawing_set, tag_levels,
+    plan_drawing_set, section_through, tag_levels,
     DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
 };
 pub use dset_country::North;
@@ -80,6 +86,10 @@ pub use stamp_tpl::{
     sheet_stamp_cells, sheet_template, stamp_marks, template, template_names, templates, CellSource, OwnStamp, SheetScope,
     StampChange, StampEdit, StampFail, StampIssue, StampTemplate, TplCell, MAX_CELLS, MAX_ROWS, MAX_SIDE,
     SHEET_FIELDS, STAMP_TEMPLATE_FIELD,
+};
+pub use report::{
+    check_texts, document, document_pages, documents_pdf, fields as document_fields, Document, Fact, DESCRIPTION,
+    DOCUMENTS, SPECIFICATION,
 };
 pub use place::{viewport_reach, CentreRange, Reach, SheetArea};
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};

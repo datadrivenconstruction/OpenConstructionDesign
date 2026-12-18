@@ -12,6 +12,7 @@ mod e2e_common;
 
 mod e2e_ai_data;
 mod e2e_ai_drawing_set;
+mod e2e_ai_sheet_edit;
 mod e2e_ai_sheet_tools;
 mod e2e_ai_geometry;
 mod e2e_ai_h01_tower;
