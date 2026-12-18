@@ -1,146 +1,146 @@
-# eight library families alone in 3D at coarse, medium and fine detail
+# eight rich families alone in 3D at coarse, medium and fine detail
 size 900x700
-look-demo Armchair coarse
+look-demo Floor Lamp coarse
 run view.3d
 wait 2
 frames 20
-shot look_armchair_coarse.png
+shot look_floor_lamp_coarse.png
 reset
-look-demo Armchair medium
+look-demo Floor Lamp medium
 run view.3d
 wait 2
 frames 20
-shot look_armchair_medium.png
+shot look_floor_lamp_medium.png
 reset
-look-demo Armchair fine
+look-demo Floor Lamp fine
 run view.3d
 wait 2
 frames 20
-shot look_armchair_fine.png
+shot look_floor_lamp_fine.png
 reset
-look-demo Sofa coarse
+look-demo Stool coarse
 run view.3d
 wait 2
 frames 20
-shot look_sofa_coarse.png
+shot look_stool_coarse.png
 reset
-look-demo Sofa medium
+look-demo Stool medium
 run view.3d
 wait 2
 frames 20
-shot look_sofa_medium.png
+shot look_stool_medium.png
 reset
-look-demo Sofa fine
+look-demo Stool fine
 run view.3d
 wait 2
 frames 20
-shot look_sofa_fine.png
+shot look_stool_fine.png
 reset
-look-demo Bathtub coarse
+look-demo Kettle coarse
 run view.3d
 wait 2
 frames 20
-shot look_bathtub_coarse.png
+shot look_kettle_coarse.png
 reset
-look-demo Bathtub medium
+look-demo Kettle medium
 run view.3d
 wait 2
 frames 20
-shot look_bathtub_medium.png
+shot look_kettle_medium.png
 reset
-look-demo Bathtub fine
+look-demo Kettle fine
 run view.3d
 wait 2
 frames 20
-shot look_bathtub_fine.png
+shot look_kettle_fine.png
 reset
-look-demo Car coarse
+look-demo Vase coarse
 run view.3d
 wait 2
 frames 20
-shot look_car_coarse.png
+shot look_vase_coarse.png
 reset
-look-demo Car medium
+look-demo Vase medium
 run view.3d
 wait 2
 frames 20
-shot look_car_medium.png
+shot look_vase_medium.png
 reset
-look-demo Car fine
+look-demo Vase fine
 run view.3d
 wait 2
 frames 20
-shot look_car_fine.png
+shot look_vase_fine.png
 reset
-look-demo Refrigerator coarse
+look-demo Planter coarse
 run view.3d
 wait 2
 frames 20
-shot look_refrigerator_coarse.png
+shot look_planter_coarse.png
 reset
-look-demo Refrigerator medium
+look-demo Planter medium
 run view.3d
 wait 2
 frames 20
-shot look_refrigerator_medium.png
+shot look_planter_medium.png
 reset
-look-demo Refrigerator fine
+look-demo Planter fine
 run view.3d
 wait 2
 frames 20
-shot look_refrigerator_fine.png
+shot look_planter_fine.png
 reset
-look-demo Treadmill coarse
+look-demo Bollard coarse
 run view.3d
 wait 2
 frames 20
-shot look_treadmill_coarse.png
+shot look_bollard_coarse.png
 reset
-look-demo Treadmill medium
+look-demo Bollard medium
 run view.3d
 wait 2
 frames 20
-shot look_treadmill_medium.png
+shot look_bollard_medium.png
 reset
-look-demo Treadmill fine
+look-demo Bollard fine
 run view.3d
 wait 2
 frames 20
-shot look_treadmill_fine.png
+shot look_bollard_fine.png
 reset
-look-demo Air Handling Unit coarse
+look-demo Cabinet coarse
 run view.3d
 wait 2
 frames 20
-shot look_ahu_coarse.png
+shot look_cabinet_coarse.png
 reset
-look-demo Air Handling Unit medium
+look-demo Cabinet medium
 run view.3d
 wait 2
 frames 20
-shot look_ahu_medium.png
+shot look_cabinet_medium.png
 reset
-look-demo Air Handling Unit fine
+look-demo Cabinet fine
 run view.3d
 wait 2
 frames 20
-shot look_ahu_fine.png
+shot look_cabinet_fine.png
 reset
-look-demo Workbench coarse
+look-demo Bench coarse
 run view.3d
 wait 2
 frames 20
-shot look_workbench_coarse.png
+shot look_bench_coarse.png
 reset
-look-demo Workbench medium
+look-demo Bench medium
 run view.3d
 wait 2
 frames 20
-shot look_workbench_medium.png
+shot look_bench_medium.png
 reset
-look-demo Workbench fine
+look-demo Bench fine
 run view.3d
 wait 2
 frames 20
-shot look_workbench_fine.png
+shot look_bench_fine.png
 reset

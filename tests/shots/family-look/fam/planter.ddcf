@@ -1,0 +1,9 @@
+family Planter
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+revolve Pot poly(0, 0, 150mm, 0, 220mm, 300mm, 235mm, 300mm, 235mm, 315mm, 212mm, 315mm, 142mm, 15mm, 0, 15mm) mat("Ceramic Tile")
+revolve Soil rect(0, 15mm, 200mm, 280mm) mat("Soil")
+revolve Saucer poly(0, 0, 190mm, 0, 200mm, 18mm, 0, 18mm) mat("Ceramic Tile")
+revolve Band rect(214mm, 150mm, 216mm, 160mm) show(medium, fine) mat("Steel")

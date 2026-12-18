@@ -685,13 +685,29 @@ mod tests {
     }
 }
 
-/// Library family `name` alone on the floor, its first type, with the 3D view at detail `lod`
-/// (`coarse`, `medium` or `fine`).
+/// The families of `tests/shots/family-look`: smooth, bevelled, in several materials, with
+/// details that show only at the finer levels.
+pub const LOOK_SET: [(&str, &str); 8] = [
+    ("Floor Lamp", include_str!("../../../tests/shots/family-look/fam/floor_lamp.ddcf")),
+    ("Stool", include_str!("../../../tests/shots/family-look/fam/stool.ddcf")),
+    ("Kettle", include_str!("../../../tests/shots/family-look/fam/kettle.ddcf")),
+    ("Vase", include_str!("../../../tests/shots/family-look/fam/vase.ddcf")),
+    ("Planter", include_str!("../../../tests/shots/family-look/fam/planter.ddcf")),
+    ("Bollard", include_str!("../../../tests/shots/family-look/fam/bollard.ddcf")),
+    ("Cabinet", include_str!("../../../tests/shots/family-look/fam/cabinet.ddcf")),
+    ("Bench", include_str!("../../../tests/shots/family-look/fam/bench.ddcf")),
+];
+
+/// A family of `LOOK_SET` or of the library alone on the floor, its first type, with the 3D
+/// view at detail `lod` (`coarse`, `medium` or `fine`).
 pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String> {
     use ddc_model::{CompSpec, DetailLevel, ViewKey};
     let e = |x: ddc_model::Error| x.to_string();
     let level = DetailLevel::from_key(lod).ok_or(format!("detail coarse|medium|fine, not {lod}"))?;
-    let fid = ed.model.load_library_family(name).map_err(e)?;
+    let fid = match LOOK_SET.iter().find(|(n, _)| *n == name) {
+        Some((_, text)) => ed.model.load_family(text).map_err(e)?,
+        None => ed.model.load_library_family(name).map_err(e)?,
+    };
     let (ctype, _) = ed.model.comp_types(fid).map_err(e)?.first().cloned().ok_or("no type")?;
     ed.model.add_component(&CompSpec::at(ed.level, ctype, 0.0, 0.0)).map_err(e)?;
     ed.model.edit_view_gfx(ViewKey::ThreeD, |g| g.detail = level).map_err(e)?;
