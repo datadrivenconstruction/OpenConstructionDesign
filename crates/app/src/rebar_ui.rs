@@ -573,6 +573,14 @@ pub(crate) fn corner_bar(
         });
 }
 
+/// (waiting for hosts, form open): what running Reinforcement leaves on screen.
+pub(crate) fn activity() -> (bool, bool) {
+    UI.with(|s| {
+        let s = s.borrow();
+        (s.pick, s.form.is_some())
+    })
+}
+
 /// Leaves the pick of hosts for new reinforcement.
 pub(crate) fn cancel_pick() {
     UI.with(|s| s.borrow_mut().pick = false);
