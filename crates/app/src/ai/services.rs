@@ -217,7 +217,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             let label = format!("{number} {rname}").trim().to_string();
             here.push(Room {
                 level: b.levels.len(),
-                area: Area { label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
+                area: Area { room: Some(*room), name: rname.to_string(), label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
                 air: load.map_or(0.0, |l| l.oa),
                 heat: load.map_or(q.area * 50.0, |l| l.heating()),
                 cool: load.map_or(q.area * 60.0, |l| l.cooling()),
