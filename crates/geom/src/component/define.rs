@@ -166,6 +166,29 @@ pub struct FamilyDef {
     /// IFC class and optional PredefinedType, `IfcPipeFitting` or `IfcPipeFitting JUNCTION`.
     pub ifc: Option<String>,
     pub symbols: Vec<SymDef>,
+    /// Nested definitions, lowered as `begin … end` blocks; paths inside are `/families/<i>/…`.
+    pub families: Vec<FamilyDef>,
+    /// Placed nested families (`nest` lines).
+    pub nests: Vec<NestDef>,
+}
+
+/// What a nest places: a nested family (and optional type), or the type a familytype
+/// parameter holds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NestOf {
+    Family { family: String, ty: Option<String> },
+    Param(String),
+}
+
+/// `nest <name> <Family> type(T) | of(Param) at(x, y, z) rot(a) set(K = expr, ...)`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NestDef {
+    pub name: String,
+    pub of: NestOf,
+    pub at: [String; 3],
+    pub rot: Option<String>,
+    /// Nested parameter and its expression over the parent's names; a text literal is quoted.
+    pub set: Vec<(String, String)>,
 }
 
 /// Refusal a program can act on: JSON-pointer-like path into the definition, stable code,
@@ -196,6 +219,12 @@ fn rej(path: impl Into<String>, code: &'static str, msg: impl Into<String>) -> R
         msg: msg.into(),
         test: None,
     }
+}
+
+/// A refusal of nested definition `i`, its path moved under `/families/<i>`.
+fn nested(i: usize, mut r: Rejection) -> Rejection {
+    r.path = format!("/families/{i}{}", r.path);
+    r
 }
 
 /// Where a parameter's sweep first breaks (`None`: the whole range builds).
@@ -282,7 +311,8 @@ impl FamilyDef {
             .chain(self.refs.iter().enumerate().map(|(i, r)| (format!("/refs/{i}"), r.name.as_str())))
             .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())))
             .chain(self.connectors.iter().enumerate().map(|(i, c)| (format!("/connectors/{i}"), c.name.as_str())))
-            .chain(self.symbols.iter().enumerate().filter_map(|(i, s)| Some((format!("/symbols/{i}"), s.name.as_deref()?))));
+            .chain(self.symbols.iter().enumerate().filter_map(|(i, s)| Some((format!("/symbols/{i}"), s.name.as_deref()?))))
+            .chain(self.nests.iter().enumerate().map(|(i, x)| (format!("/nests/{i}"), x.name.as_str())));
         for (path, n) in names {
             if !ident(n) {
                 return Err(rej(path, "invalid", format!("name '{n}' is not an identifier")));
@@ -338,6 +368,12 @@ impl FamilyDef {
             .chain(self.symbols.iter().enumerate().map(|(i, s)| {
                 let v: Vec<&str> = s.args.iter().chain(s.points.iter().flatten()).map(|s| s.as_str()).collect();
                 (format!("/symbols/{i}"), v)
+            }))
+            .chain(self.nests.iter().enumerate().flat_map(|(i, n)| {
+                let at = (format!("/nests/{i}/at"), n.at.iter().map(|s| s.as_str()).collect::<Vec<&str>>());
+                let rot = n.rot.iter().map(move |r| (format!("/nests/{i}/rot"), vec![r.as_str()]));
+                let set = n.set.iter().map(move |(k, v)| (format!("/nests/{i}/set/{k}"), vec![v.as_str()]));
+                std::iter::once(at).chain(rot).chain(set)
             }));
         for (path, v) in exprs {
             if let Some(bad) = v.iter().find(|s| !line_safe(s) || s.contains([',', '(', ')']) && !balanced(s)) {
@@ -425,6 +461,35 @@ impl FamilyDef {
                 return Err(rej(format!("/connectors/{i}"), "invalid", format!("'{bad}' is not a word")));
             }
         }
+        for (i, n) in self.nests.iter().enumerate() {
+            let path = format!("/nests/{i}");
+            let plain = |s: &str| line_safe(s) && !s.contains(['"', '(', ')', ',']);
+            match &n.of {
+                NestOf::Family { family, ty } => {
+                    if !plain(family) {
+                        return Err(rej(format!("{path}/family"), "invalid", format!("family name '{family}' must be one line without quotes, brackets or commas")));
+                    }
+                    if let Some(t) = ty.as_deref().filter(|t| !plain(t)) {
+                        return Err(rej(format!("{path}/type"), "invalid", format!("type name '{t}' must be one line without quotes, brackets or commas")));
+                    }
+                }
+                NestOf::Param(p) if !ident(p) => {
+                    return Err(rej(format!("{path}/of"), "invalid", format!("'{p}' is not a parameter name")));
+                }
+                NestOf::Param(_) => {}
+            }
+            if let Some((k, _)) = n.set.iter().find(|(k, _)| !ident(k)) {
+                return Err(rej(format!("{path}/set/{k}"), "invalid", format!("'{k}' is not a parameter name")));
+            }
+        }
+        let mut kids: Vec<&str> = vec![];
+        for (i, c) in self.families.iter().enumerate() {
+            c.check().map_err(|r| nested(i, r))?;
+            if kids.contains(&c.name.as_str()) {
+                return Err(rej(format!("/families/{i}/name"), "duplicate", format!("nested family {} is defined twice", c.name)));
+            }
+            kids.push(&c.name);
+        }
         if let Some(c) = &self.ifc {
             let w: Vec<&str> = c.split_whitespace().collect();
             if w.is_empty() || w.len() > 2 || !w.iter().all(|x| ident(x)) || !w[0].starts_with("Ifc") {
@@ -442,12 +507,19 @@ impl FamilyDef {
     /// Family text, one line per item, and the definition path of each line.
     fn lines(&self) -> Result<Vec<(String, String)>, Rejection> {
         self.check()?;
+        self.lines_at(true)
+    }
+
+    /// Lines of a checked definition; a nested one (`top` false) carries no `status draft`.
+    fn lines_at(&self, top: bool) -> Result<Vec<(String, String)>, Rejection> {
         let mut out: Vec<(String, String)> = vec![
             (format!("family {}", self.name), "/name".into()),
             (format!("category {}", self.category.name()), "/category".into()),
             (format!("host {}", self.hosting.name()), "/hosting".into()),
-            ("status draft".into(), "/name".into()),
         ];
+        if top {
+            out.push(("status draft".into(), "/name".into()));
+        }
         if let Some(c) = &self.ifc {
             out.push((format!("ifc {}", c.split_whitespace().collect::<Vec<_>>().join(" ")), "/ifc".into()));
         }
@@ -536,6 +608,35 @@ impl FamilyDef {
             let path = format!("/types/{i}");
             let body = self.assignments(&format!("{path}/values"), &t.values)?;
             out.push((format!("type \"{}\" {body}", t.name), path));
+        }
+        for (i, n) in self.nests.iter().enumerate() {
+            let mut l = format!("nest {} ", n.name);
+            match &n.of {
+                NestOf::Family { family, ty } => {
+                    l.push_str(&if ident(family) { family.clone() } else { format!("\"{family}\"") });
+                    if let Some(t) = ty {
+                        l.push_str(&format!(" type(\"{t}\")"));
+                    }
+                }
+                NestOf::Param(p) => l.push_str(&format!("of({p})")),
+            }
+            l.push_str(&format!(" at({})", join(std::slice::from_ref(&n.at))));
+            if let Some(r) = &n.rot {
+                l.push_str(&format!(" rot({})", r.trim()));
+            }
+            if !n.set.is_empty() {
+                let s: Vec<String> = n.set.iter().map(|(k, v)| format!("{k} = {}", v.trim())).collect();
+                l.push_str(&format!(" set({})", s.join(", ")));
+            }
+            out.push((l, format!("/nests/{i}")));
+        }
+        for (i, c) in self.families.iter().enumerate() {
+            let path = format!("/families/{i}");
+            out.push(("begin".into(), path.clone()));
+            for (l, p) in c.lines_at(false).map_err(|r| nested(i, r))? {
+                out.push((l, format!("{path}{p}")));
+            }
+            out.push(("end".into(), path));
         }
         Ok(out)
     }
@@ -757,6 +858,7 @@ fn reject(d: &FamilyDef, paths: &[String], e: &FamilyError) -> Rejection {
             .or_else(|| d.refs.iter().position(|r| r.name == n).map(|i| format!("/refs/{i}")))
             .or_else(|| d.forms.iter().position(|x| x.name == n).map(|i| format!("/forms/{i}")))
             .or_else(|| d.connectors.iter().position(|x| x.name == n).map(|i| format!("/connectors/{i}")))
+            .or_else(|| d.nests.iter().position(|x| x.name == n).map(|i| format!("/nests/{i}")))
     };
     match e {
         FamilyError::Parse { line, msg } => rej(
@@ -903,6 +1005,10 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
 /// and every connector sits on the body of every type.
 pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     let lines = d.lines()?;
+    // each nested definition passes on its own first, so its refusals point inside it
+    for (i, c) in d.families.iter().enumerate() {
+        define(c).map_err(|r| nested(i, r))?;
+    }
     let paths: Vec<String> = lines.iter().map(|l| l.1.clone()).collect();
     let text: String = lines.iter().map(|l| format!("{}\n", l.0)).collect();
     let f = Family::parse(&text).map_err(|e| reject(d, &paths, &e))?;
