@@ -18823,6 +18823,10 @@
             "maxItems": 200,
             "type": "array"
           },
+          "number": {
+            "description": "First give rooms a number and doors and windows a mark where they have none; use it when numbers must show",
+            "type": "boolean"
+          },
           "tags": {
             "description": "Kinds to tag where untagged; default all three, [] for none",
             "items": {
@@ -18951,7 +18955,7 @@
       "summary": "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.",
       "surface": "all",
       "text": "api.cmd.annotate_plans",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -20070,6 +20074,415 @@
       "summary": "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.",
       "surface": "all",
       "text": "api.cmd.dimension_view",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "edit_sheets",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "arrange": {
+            "description": "Pack the sheets again; what does not fit goes on to new sheets",
+            "type": "boolean"
+          },
+          "crop": {
+            "description": "Enlarged part of one plan around this element, such as room:ID; its level is taken when views is empty",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "dimension": {
+            "description": "Dimension the views named and the new section",
+            "type": "boolean"
+          },
+          "fields": {
+            "description": "Title block texts; empty clears",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 200,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "hide": {
+            "description": "Categories to hide in the views, such as furniture, mep, grid, dim",
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "name": {
+            "description": "Name of the sheet",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "paper": {
+            "description": "Paper such as A1, or fit: the smallest that holds the views. Like standard, fields and arrange: for sheet, else the views' sheets, else every sheet",
+            "maxLength": 12,
+            "type": "string"
+          },
+          "remove": {
+            "description": "Take the views off the sheet, or off all sheets; with sheet alone: delete that sheet",
+            "type": "boolean"
+          },
+          "renumber_from": {
+            "description": "Number the sheets in order from this number, such as A-101; with sheet: from that sheet on",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "scale": {
+            "description": "Scale denominator of the views; the sheets are packed again",
+            "type": "number"
+          },
+          "section_through": {
+            "description": "Make a section through this element and place it: stair:ID along its flight, wall:ID across it, room:ID or any other along its longer side",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "sheet": {
+            "description": "Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "show": {
+            "description": "Categories to show again",
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "standard": {
+            "description": "Frame and title block",
+            "enum": [
+              "iso",
+              "gost"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "views": {
+            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification",
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 60,
+            "type": "array"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.",
+      "surface": "all",
+      "text": "api.cmd.edit_sheets",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "write_documents",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "pdf": {
+            "description": "Also offer the PDF",
+            "type": "boolean"
+          },
+          "stated": {
+            "description": "Facts the person gave that the model does not hold",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "description": "A gap's id, or section.word for a new row",
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "label": {
+                  "description": "Row label of a new row, in the document's language",
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "value": {
+                  "description": "What the person said; empty removes it",
+                  "maxLength": 400,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 40,
+            "type": "array"
+          },
+          "texts": {
+            "description": "Prose by section; none given: the answer lists sections, fields and gaps",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "section": {
+                  "description": "Section id from the list",
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                "text": {
+                  "description": "Prose; a value is named as {field}, never typed; empty removes it",
+                  "maxLength": 4000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "section",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
+      "surface": "all",
+      "text": "api.cmd.write_documents",
       "version": 1
     },
     {

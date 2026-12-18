@@ -591,7 +591,24 @@ pub fn annotate_plans(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     if !dims && cats.is_empty() {
         return Err(bad("tags", "nothing asked: give tags or dimensions"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::Annotate { levels, dims, cats, leader }))
+    let openings = cats.iter().any(|c| matches!(c, TagCat::Door | TagCat::Window));
+    let number = flag("number", false)?.then(|| crate::sheet_view::mark_prefix(crate::doc_lang::doc_lang(&c.ed.model)));
+    let on = levels.clone();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Annotate { levels, dims, cats, leader, number }))?;
+    let m = &c.ed.model;
+    // a tag of a door without a mark prints a question mark: the caller is told what helps
+    let blank = if openings { m.unmarked_openings(&on).unwrap_or(0) } else { 0 };
+    if blank > 0 {
+        let note = format!("{blank} doors and windows have no mark, their tags print ?; number: true gives them one");
+        super::sheet_tools::with_json(&mut done, "unmarked", &J::from(note));
+    }
+    c.show_sheet = m.sheets().ok().and_then(|all| {
+        all.into_iter().map(|s| s.0).find(|id| {
+            let shows = |v: &ddc_model::ViewportDef| matches!(v.view, ddc_model::ViewRef::Plan { level, .. } if on.contains(&level));
+            m.viewports(*id).is_ok_and(|l| l.iter().any(|(_, v)| shows(v)))
+        })
+    });
+    Ok(done)
 }
 
 /// Most survey points one call may carry (`limits::TERRAIN_POINTS`, a setting).

@@ -124,6 +124,12 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
     }
 }
 
+/// The plans, sections and elevations of a drawing set are drawings of the building.
+pub(super) fn of_building(s: &SheetDef) -> bool {
+    let key = s.fields.get(ddc_model::DSET_FIELD).map_or("", String::as_str);
+    ["plan:", "sections", "elevations"].iter().any(|k| key.starts_with(k))
+}
+
 /// Extents of view primitives (excluding captions), m; an empty view — a 10 m square at the origin.
 pub fn extent(d: &PlanView) -> [f64; 4] {
     let mut bb = [
@@ -933,9 +939,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         logo: project_logo(m),
         words: Some(ctx.text),
     };
-    // the plans, sections and elevations of a drawing set are drawings of the building
-    let key = s.fields.get(ddc_model::DSET_FIELD).map_or("", String::as_str);
-    let of_building = ["plan:", "sections", "elevations"].iter().any(|k| key.starts_with(k));
+    let of_building = of_building(&s);
     let site = if of_building { Some(m.site_elements().map_err(me)?) } else { None };
     let styles: Vec<Option<ViewStyle>> = vps
         .iter()

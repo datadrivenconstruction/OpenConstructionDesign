@@ -1585,6 +1585,22 @@ fn log(
                     }
                 });
             }
+            Entry::DocsExport(card) => {
+                kit::card(ui, th, |ui| {
+                    ui.label(
+                        RichText::new(cat.t("ai.export_docs.offer"))
+                            .font(th.font(Role::Label))
+                            .color(th.c("text.primary")),
+                    );
+                    if let Some(s) = card.status(cat) {
+                        kit::caption(ui, th, &s);
+                    }
+                    let label = cat.t(if card.saved() { "ai.export.saved" } else { "ai.export_docs.save" });
+                    if Button::secondary(&label).small().enabled(!card.saved()).show(ui, th).clicked() {
+                        acts.push(Action::ExportDocs(i));
+                    }
+                });
+            }
             Entry::Schedule { made, saved } => {
                 kit::card(ui, th, |ui| {
                     ui.label(
