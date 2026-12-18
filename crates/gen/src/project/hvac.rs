@@ -410,6 +410,12 @@ fn demand(k: RoomKind, area: f64, clear: f64, res: bool, tags: super::RoomTags) 
     }
 }
 
+/// Supply and extract air of one room of any building, m3/h, by the rules the generator
+/// ventilates with; `dwelling`: the room is part of a home.
+pub fn room_air(kind: RoomKind, area: f64, height: f64, dwelling: bool) -> (f64, f64) {
+    demand(kind, area, height, dwelling, super::RoomTags::default())
+}
+
 type Rect = (f64, f64, f64, f64);
 
 fn bbox(p: &[(f64, f64)]) -> Rect {
