@@ -24,6 +24,7 @@ mod dset_check;
 mod dset_callout;
 mod dset_content;
 mod dset_country;
+mod dset_draft;
 #[cfg(test)]
 mod dset_country_tests;
 mod dset_rooms;

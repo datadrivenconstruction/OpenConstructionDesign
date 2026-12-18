@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Se chevauchent : {names}",
  "dset.audit.stamp_empty": "Vide dans le cartouche : {names}",
  "dset.audit.build": "Notes du dessin : {names}",
- "dset.warn.rooms_max": "Les plans agrandis montrent {n} pièces d'eau ; {rest} autres de tailles différentes sont omises, limite d'un jeu"
+ "dset.warn.rooms_max": "Les plans agrandis montrent {n} pièces d'eau ; {rest} autres de tailles différentes sont omises, limite d'un jeu",
+ "dset.title.foundation": "Plan de fondations {level}",
+ "dset.site.storeys": "Niveaux : {n}",
+ "dset.site.entrance": "Entrée",
+ "dset.roof.ridge": "Faîtage",
+ "dset.roof.eaves": "Égout",
+ "dset.stair.risers": "{n} contremarches {rise}, giron {going}"
 }

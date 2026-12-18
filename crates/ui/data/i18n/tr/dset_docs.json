@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Üst üste biniyor: {names}",
  "dset.audit.stamp_empty": "Kaşede boş: {names}",
  "dset.audit.build": "Çizim notları: {names}",
- "dset.warn.rooms_max": "Büyütülmüş planlar {n} ıslak hacim gösteriyor; farklı boyutlarda {rest} tanesi daha dışarıda kaldı, bir takım için sınır budur"
+ "dset.warn.rooms_max": "Büyütülmüş planlar {n} ıslak hacim gösteriyor; farklı boyutlarda {rest} tanesi daha dışarıda kaldı, bir takım için sınır budur",
+ "dset.title.foundation": "{level} temel planı",
+ "dset.site.storeys": "Kat sayısı: {n}",
+ "dset.site.entrance": "Giriş",
+ "dset.roof.ridge": "Mahya",
+ "dset.roof.eaves": "Saçak",
+ "dset.stair.risers": "{n} yükselti {rise}, basamak genişliği {going}"
 }

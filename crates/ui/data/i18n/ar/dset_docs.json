@@ -102,5 +102,11 @@
  "dset.audit.overlap": "متراكبة: {names}",
  "dset.audit.stamp_empty": "فارغ في خانة العنوان: {names}",
  "dset.audit.build": "ملاحظات الرسم: {names}",
- "dset.warn.rooms_max": "تعرض المساقط المكبرة {n} من الغرف الرطبة، وتُركت {rest} أخرى بمقاسات مختلفة لأنها فوق حد المجموعة"
+ "dset.warn.rooms_max": "تعرض المساقط المكبرة {n} من الغرف الرطبة، وتُركت {rest} أخرى بمقاسات مختلفة لأنها فوق حد المجموعة",
+ "dset.title.foundation": "{level}: مسقط الأساسات",
+ "dset.site.storeys": "الطوابق: {n}",
+ "dset.site.entrance": "المدخل",
+ "dset.roof.ridge": "القمة",
+ "dset.roof.eaves": "حافة السقف",
+ "dset.stair.risers": "{n} قائمة {rise}، نائمة {going}"
 }

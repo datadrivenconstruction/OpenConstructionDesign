@@ -102,5 +102,11 @@
  "dset.audit.overlap": "روی هم افتاده‌اند: {names}",
  "dset.audit.stamp_empty": "خالی در جدول عنوان: {names}",
  "dset.audit.build": "یادداشت‌های نقشه: {names}",
- "dset.warn.rooms_max": "پلان‌های بزرگ‌نمایی‌شده {n} سرویس بهداشتی را نشان می‌دهند؛ {rest} مورد دیگر با اندازه‌های متفاوت کنار گذاشته شد، حد یک مجموعه"
+ "dset.warn.rooms_max": "پلان‌های بزرگ‌نمایی‌شده {n} سرویس بهداشتی را نشان می‌دهند؛ {rest} مورد دیگر با اندازه‌های متفاوت کنار گذاشته شد، حد یک مجموعه",
+ "dset.title.foundation": "پلان پی {level}",
+ "dset.site.storeys": "طبقات: {n}",
+ "dset.site.entrance": "ورودی",
+ "dset.roof.ridge": "خط الرأس",
+ "dset.roof.eaves": "لبه بام",
+ "dset.stair.risers": "{n} پیشانی پله {rise}، کف پله {going}"
 }

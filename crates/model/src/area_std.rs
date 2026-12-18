@@ -209,23 +209,42 @@ fn dist_to_ring(p: V2, ring: &[V2]) -> f64 {
     best
 }
 
-/// Footprint of the storey: (gross, gross_internal), None without a closed outline.
-pub(crate) fn footprint(m: &Model, level: i64, elevation: f64) -> Result<Option<(f64, f64)>, Error> {
-    const ON: f64 = 1e-3;
-    let polys = crate::walls::room_wall_polys(&m.db, level, elevation)?;
-    let a = ddc_geom::rooms::arrange(&polys, Tol::default());
-    // outermost outlines: not inside another one
-    let outer: Vec<&Vec<V2>> = a
-        .outlines
-        .iter()
+impl Model {
+    /// Outer outlines of the walls of a storey, openings bridged: one ring per separate building.
+    pub fn storey_outlines(&self, level: i64) -> Result<Vec<Vec<(f64, f64)>>, Error> {
+        let z: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))?;
+        let polys = crate::walls::room_wall_polys(&self.db, level, z)?;
+        let a = ddc_geom::rooms::arrange(&polys, Tol::default());
+        Ok(outermost(&a.outlines).into_iter().map(|o| o.iter().map(|p| (p.x, p.y)).collect()).collect())
+    }
+
+    /// The walls of a storey from above, one ring each, openings bridged.
+    pub fn wall_shapes(&self, level: i64) -> Result<Vec<Vec<(f64, f64)>>, Error> {
+        let z: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))?;
+        let polys = crate::walls::room_wall_polys(&self.db, level, z)?;
+        Ok(polys.iter().map(|o| o.iter().map(|p| (p.x, p.y)).collect()).collect())
+    }
+}
+
+/// The outlines that lie in no other one.
+fn outermost(all: &[Vec<V2>]) -> Vec<&Vec<V2>> {
+    all.iter()
         .filter(|o| {
-            !a.outlines.iter().any(|q| {
+            !all.iter().any(|q| {
                 !std::ptr::eq(*o, q)
                     && signed_area(q).abs() > signed_area(o).abs()
                     && ddc_geom::predicates::point_in_ring(o[0], q) > 0
             })
         })
-        .collect();
+        .collect()
+}
+
+/// Footprint of the storey: (gross, gross_internal), None without a closed outline.
+pub(crate) fn footprint(m: &Model, level: i64, elevation: f64) -> Result<Option<(f64, f64)>, Error> {
+    const ON: f64 = 1e-3;
+    let polys = crate::walls::room_wall_polys(&m.db, level, elevation)?;
+    let a = ddc_geom::rooms::arrange(&polys, Tol::default());
+    let outer = outermost(&a.outlines);
     if outer.is_empty() {
         return Ok(None);
     }

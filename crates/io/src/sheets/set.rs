@@ -304,7 +304,11 @@ fn auto_fields(
     let mut f = s.fields.clone();
     f.retain(|_, v| !v.trim().is_empty());
     // priority order: the sheet's value, then project fields, then auto values
-    for (k, v) in stamp_from_project(&s.standard, &m.project_fields().map_err(me)?) {
+    let mut project = m.project_fields().map_err(me)?;
+    if s.fields.contains_key(ddc_model::DSET_FIELD) {
+        project.retain(|k, v| super::dset_blocks::given(k, v, ctx.text));
+    }
+    for (k, v) in stamp_from_project(&s.standard, &project) {
         f.entry(k).or_insert(v);
     }
     let (pos, total) = match ctx.index {
@@ -913,7 +917,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         };
         super::dset_area::localize_finish(&mut d, ctx.text);
         if let Some(c) = &content {
-            super::dset_content::show(m, c, &v.view, v.crop, &mut d, ctx.text)?;
+            super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
         }
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);
@@ -980,22 +984,30 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &own
         }
     };
+    // every plan of a set but an enlarged part, which is read beside the plan it comes from
+    let of_set = of_building || content.as_ref().is_some_and(|c| *c != Content::Enlarged);
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
-        true => super::North::of(m, &s.standard, ctx, of_building)?,
+        true => super::North::of(m, &s.standard, ctx, of_set)?,
         false => None,
     };
     let details = m.viewport_details(id).map_err(me)?;
     let area = DrawArea::of(&s.standard, dr.width, dr.height).own(tpl.as_ref());
     for (k, ((vid, v), d)) in vps.iter().zip(&views).enumerate() {
         // marks go before cropping: whatever does not fit the viewport is clipped together with the view
-        if content.as_ref().is_none_or(Content::marks_views) {
+        // an enlarged stair shows the section that cuts it
+        let through = match (&content, v.crop) {
+            (Some(Content::Enlarged), Some(c)) => super::dset_content::sections_through_stairs(d, c, &refs.defs),
+            (c, _) if c.as_ref().is_none_or(Content::marks_views) => refs.defs.clone(),
+            _ => vec![],
+        };
+        if !through.is_empty() {
             section_marks(
                 &mut dr,
                 k,
                 v,
                 &s.standard,
                 pens.as_ref(),
-                &refs.defs,
+                &through,
                 &refs.placements,
                 rects[k],
             )?;

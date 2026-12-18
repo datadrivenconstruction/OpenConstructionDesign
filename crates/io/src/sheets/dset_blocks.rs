@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use ddc_model::{AreaMethod, Model};
 
-use super::dset_content::member_types;
+use super::dset_content::{material_name, member_types};
 use super::set::Ctx;
 use super::table::{Room, Swatch, Table};
 use super::{format_length, hatch_rings, text_w, LengthUnits, Pen, SheetError, SCHED};
@@ -118,6 +118,12 @@ fn notes(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     })
 }
 
+/// The project field `key` is filled in: not blank, and not its own label left as the value.
+pub(super) fn given(key: &str, v: &str, text: &dyn Fn(&str) -> String) -> bool {
+    let v = v.trim().to_lowercase();
+    !v.is_empty() && v != key && v != text(&format!("data_export.info.{key}")).trim().to_lowercase()
+}
+
 fn building(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     let (t, u) = (ctx.text, Units::of(ctx));
     let mut rows: Vec<Vec<String>> = vec![];
@@ -127,9 +133,10 @@ fn building(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
         }
     };
     let info = m.project_info().map_err(me)?;
-    put("name", info.name.trim().to_string());
-    put("address", info.address.trim().to_string());
-    put("client", info.client.trim().to_string());
+    for (k, v) in [("name", &info.name), ("address", &info.address), ("client", &info.client)] {
+        let gap = || t("doctext.gap").replace("{what}", &t(&format!("data_export.info.{k}")));
+        put(k, if given(k, v, t) { v.trim().to_string() } else { gap() });
+    }
     let storeys = count(m, "SELECT count(DISTINCT level) FROM room")?.max(count(m, "SELECT count(DISTINCT level) FROM wall")?);
     put("storeys", storeys.to_string());
     if let Some(b) = m.walls_extent().map_err(me)? {
@@ -243,7 +250,7 @@ fn buildups(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
                 if first { t(&format!("type_dialog.warn.cat.{kind}")) } else { String::new() },
                 if first { name.clone() } else { String::new() },
                 (k + 1).to_string(),
-                material.clone(),
+                material_name(&material),
                 format_length(thickness, ctx.units),
                 u.qty(area, 2),
             ]);
@@ -282,7 +289,7 @@ fn members(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     let mut rows: Vec<Vec<String>> = types
         .iter()
         .map(|x| {
-            vec![x.mark.clone(), x.name.clone(), x.material.clone(), x.count.to_string(), u.qty(x.length, 1), u.qty(x.volume, 3)]
+            vec![x.mark.clone(), x.name.clone(), material_name(&x.material), x.count.to_string(), u.qty(x.length, 1), u.qty(x.volume, 3)]
         })
         .collect();
     if !rows.is_empty() {
@@ -354,7 +361,7 @@ fn materials(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
         unknown |= kg <= 0.0;
         volume += vol;
         mass += kg;
-        rows.push(vec![String::new(), name.clone(), u.qty(vol, 3), u.mass(kg)]);
+        rows.push(vec![String::new(), material_name(&name), u.qty(vol, 3), u.mass(kg)]);
         let (angles, step) = super::hatch_rule(&name);
         swatches.push(Swatch::Hatch { angles, step });
     }
@@ -387,7 +394,10 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
     }
     if t.rows.iter().all(|r| r.len() == wide) && t.header.len() == wide {
         let empty = |s: &String| s.trim().is_empty() || s == "\u{2014}";
-        let keep: Vec<bool> = (0..wide).map(|j| j == 0 || !t.rows.iter().all(|r| empty(&r[j]))).collect();
+        // the set is laid out before its marks and numbers are in the table: their columns stay
+        let filled = ["sched.col.mark", "sched.col.number"].map(|k| (ctx.text)(k));
+        let keep: Vec<bool> =
+            (0..wide).map(|j| j == 0 || filled.contains(&t.header[j]) || !t.rows.iter().all(|r| empty(&r[j]))).collect();
         for r in t.rows.iter_mut().chain(std::iter::once(&mut t.header)) {
             let mut on = keep.iter();
             r.retain(|_| on.next().copied().unwrap_or(true));

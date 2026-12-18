@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ddc_model::{LayerSpec, Model, PlanView, Revision, TagCat, ViewPrim, ViewRef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
+use ddc_model::{AnnoShape, LayerSpec, Model, PlanView, RegionFill, Revision, TagCat, ViewPrim, ViewRef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
 
 use super::dset::{plan_drawing_set, DsetOptions, Planned, Stage};
 use super::dset_audit::{audit_set, AuditReport, FINDINGS};
@@ -107,12 +107,12 @@ fn sheet_of(m: &Model, key: &str) -> i64 {
 #[test]
 fn the_stage_decides_the_sheets_and_every_sheet_is_clean() {
     let permit = ["cover", "site", "plan", "roof", "sections", "elevations"];
-    let building = ["enlarged", "details", "opening_types", "structure"];
+    let building = ["enlarged", "details", "opening_types", "structure:foundation"];
     let own: [(Sample, &[&str]); 4] = [
         (Sample::House, &[]),
         (Sample::Block, &["ceiling", "service:pipe"]),
-        (Sample::Office, &["ceiling", "service:pipe", "service:duct"]),
-        (Sample::Hall, &["service:pipe"]),
+        (Sample::Office, &["ceiling", "structure", "service:pipe", "service:duct"]),
+        (Sample::Hall, &["structure", "service:pipe"]),
     ];
     let mut bad: Vec<String> = vec![];
     for (s, extra) in own {
@@ -128,7 +128,7 @@ fn the_stage_decides_the_sheets_and_every_sheet_is_clean() {
             if !missing.is_empty() {
                 bad.push(format!("{tag}: missing {missing:?}, skipped {:?}", p.skipped));
             }
-            if stage == Stage::Permit && have.iter().any(|k| building.contains(&k.as_str()) || k.starts_with("service")) {
+            if stage == Stage::Permit && have.iter().any(|k| building.contains(&k.as_str()) || k.starts_with("service") || k.starts_with("structure")) {
                 bad.push(format!("{tag}: construction sheets in a permit set: {have:?}"));
             }
             if !p.warnings.is_empty() {
@@ -192,7 +192,7 @@ fn disciplines_have_sheets_and_numbers_of_their_own() {
         let s = m.sheet(*id).unwrap();
         let structural = s.fields.get(DSET_FIELD).is_some_and(|k| k.starts_with("structure:"));
         assert_eq!(s.number.starts_with("S-"), structural, "{} {}", s.number, s.name);
-        assert_eq!(s.fields.get(DSET_CONTENT).is_some_and(|c| c == "structure"), structural);
+        assert_eq!(s.fields.get(DSET_CONTENT).is_some_and(|c| c == "structure" || c == "foundation"), structural);
     }
     let o = DsetOptions { disciplines: vec!["landscape".into()], ..opt(Stage::Permit) };
     let e = with_ctx(&m, |ctx| plan_drawing_set(&m, &o, ctx)).err().expect("refused");
@@ -209,19 +209,216 @@ fn the_site_plan_draws_the_terrain() {
     assert_eq!(ground(&d), 0);
     let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
     let cat = catalog("en");
-    super::dset_content::show(&m, &super::Content::Site, &view, None, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    super::dset_content::show(&m, &super::Content::Site, &view, None, 200.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
     assert!(ground(&d) > 4, "an edge of four sides and contours: {}", ground(&d));
     let z = d.prims.iter().find_map(|p| match p {
         ViewPrim::Tag { tag } => Some(tag.text.mark.clone()),
         _ => None,
     });
     assert_eq!(z.as_deref(), Some("-0.20"));
-    // the building is its outline: no partitions and no stair, the roof over it and its size
-    let cut: BTreeSet<i64> = d.prims.iter().filter_map(|p| if let ViewPrim::Cut { wall, .. } = p { Some(*wall) } else { None }).collect();
-    assert_eq!(cut.len(), 4, "{cut:?}");
-    assert_eq!(d.count(|p| matches!(p, ViewPrim::Edge { table: "stair", .. })), 0);
-    assert!(d.count(|p| matches!(p, ViewPrim::Edge { table: "roof", .. })) >= 4);
-    assert!(d.count(|p| matches!(p, ViewPrim::Dim { .. })) >= 2);
+    // the building is one hatched shape with its storeys and level, the entrance and the
+    // distances to the border; no walls, no stair, no structure
+    assert_eq!(d.count(|p| matches!(p, ViewPrim::Cut { .. } | ViewPrim::Edge { table: "stair" | "roof" | "wall", .. })), 0);
+    let shapes: Vec<&AnnoShape> = d.prims.iter().filter_map(|p| if let ViewPrim::Anno { item } = p { Some(&item.shape) } else { None }).collect();
+    let hatched = shapes.iter().filter(|s| matches!(s, AnnoShape::Region { fill: RegionFill::Hatch { .. }, .. })).count();
+    assert_eq!(hatched, 1);
+    assert_eq!(shapes.iter().filter(|s| matches!(s, AnnoShape::Dims { .. })).count(), 4, "a distance on each side");
+    let notes: Vec<&str> = shapes.iter().filter_map(|s| if let AnnoShape::Text(t) = s { Some(t.text.as_str()) } else { None }).collect();
+    for k in [cat["dset.site.storeys"].replace("{n}", "2"), cat["dset.site.entrance"].clone()] {
+        assert!(notes.iter().any(|t| t.contains(&k)), "{k}: {notes:?}");
+    }
+    let chains: BTreeSet<u8> = d.prims.iter().filter_map(|p| if let ViewPrim::Dim { chain, .. } = p { Some(*chain) } else { None }).collect();
+    assert_eq!(chains, BTreeSet::from([0]), "the overall size alone");
+}
+
+/// Plan content `c` of a level, as its sheet shows it.
+fn shown(m: &Model, level: i64, c: &super::Content) -> PlanView {
+    let mut d = super::dset::raw_plan(m, level).unwrap();
+    let cat = catalog("en");
+    let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
+    super::dset_content::show(m, c, &view, None, 100.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    d
+}
+
+/// A roof plan is the roof: its lines, slopes and levels; of the walls only dashes are left.
+#[test]
+fn the_roof_plan_shows_the_roof() {
+    let (m, _, _) = sample(Sample::House, Stage::Permit);
+    let level = *super::dset::tag_levels(&m).unwrap().last().unwrap();
+    let d = shown(&m, level, &super::Content::Roof);
+    assert_eq!(d.count(|p| matches!(p, ViewPrim::Cut { .. } | ViewPrim::DoorLeaf { .. } | ViewPrim::WindowLine { .. })), 0);
+    assert!(d.count(|p| matches!(p, ViewPrim::Edge { table: "roof", .. })) >= 5, "outline and ridge");
+    let dashed = d.count(|p| matches!(p, ViewPrim::Anno { item } if !item.line.dash.is_empty()));
+    assert_eq!(dashed, 1, "the walls under the roof");
+    let cat = catalog("en");
+    let texts = all_texts(&m, sheet_of(&m, "roof"));
+    assert_eq!(texts.iter().filter(|t| *t == "35\u{b0}").count(), 2, "{texts:?}");
+    for k in ["dset.roof.ridge", "dset.roof.eaves"] {
+        assert!(texts.iter().any(|t| t.starts_with(&cat[k]) && t.contains('+')), "{k}: {texts:?}");
+    }
+    // a nearly flat roof gives its fall in per cent as well
+    let (m, _, _) = sample(Sample::Office, Stage::Permit);
+    let texts = all_texts(&m, sheet_of(&m, "roof"));
+    assert!(texts.iter().any(|t| t.contains("2\u{b0} (3.5 %)")), "{texts:?}");
+}
+
+/// The walls of the roof junction end at the roof, and the roof is cut into its layers.
+#[test]
+fn the_wall_ends_at_the_roof_of_the_detail() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let word = catalog("en")["dset.title.detail_top"].clone();
+        let v = m
+            .drawing_set_sheets()
+            .unwrap()
+            .into_iter()
+            .filter(|s| s.1.starts_with("details"))
+            .flat_map(|s| m.viewports(s.0).unwrap())
+            .map(|v| v.1)
+            .find(|v| v.title == word)
+            .expect("the junction");
+        let mut d = super::set::view_drawing(&m, &v).unwrap();
+        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+        let cuts = |want: &str| -> Vec<(String, Vec<(f64, f64)>)> {
+            let of = |p: &ViewPrim| match p {
+                ViewPrim::SectionCut { table, material, rings, .. } if *table == want => Some((material.clone(), rings.clone())),
+                _ => None,
+            };
+            d.prims.iter().filter_map(of).collect()
+        };
+        let (roof, walls) = (cuts("roof"), cuts("wall"));
+        let have: BTreeSet<&str> = roof.iter().map(|r| r.0.as_str()).collect();
+        assert_eq!(have, BTreeSet::from(["tile", "insulation", "wood"]), "{}", s.key());
+        for (_, w) in &walls {
+            let n = w.len() as f64;
+            let c = (w.iter().map(|p| p.0).sum::<f64>() / n, w.iter().map(|p| p.1).sum::<f64>() / n);
+            for p in w {
+                let l = (c.0 - p.0).hypot(c.1 - p.1).max(1e-9);
+                let q = (p.0 + (c.0 - p.0) / l * 0.002, p.1 + (c.1 - p.1) / l * 0.002);
+                assert!(!roof.iter().any(|r| super::dset_content::in_ring(q, &r.1)), "{}: {p:?} in the roof", s.key());
+            }
+        }
+    }
+}
+
+/// Foundations are the subject of their own plan, with sizes; the frame has the plans after it.
+#[test]
+fn the_foundation_plan_comes_first_and_gives_the_sizes() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let first = sheet_of(&m, "structure:foundation");
+    assert_eq!(m.sheet(first).unwrap().number, "S-1");
+    let texts = all_texts(&m, first);
+    for k in ["600 x 500", "1400 x 1400 x 500"] {
+        assert!(texts.iter().any(|t| t.contains(k)), "{k}: {texts:?}");
+    }
+    let d = shown(&m, super::dset::tag_levels(&m).unwrap()[0], &super::Content::Foundation);
+    assert_eq!(d.count(|p| matches!(p, ViewPrim::Cut { .. })), 0, "walls are thin lines");
+    let solid = |p: &ViewPrim| matches!(p, ViewPrim::Edge { table: "strip_footing" | "iso_footing", class: ddc_model::LineClass::Projection, .. });
+    assert!(d.count(solid) >= 4);
+}
+
+#[test]
+fn a_service_run_has_its_size_system_and_level() {
+    let (m, _, _) = sample(Sample::Hall, Stage::Construction);
+    let texts = all_texts(&m, sheet_of(&m, "service:pipe"));
+    assert!(texts.iter().any(|t| t.contains("80") && t.contains("Sprinkler") && t.contains("5.800")), "{texts:?}");
+}
+
+/// An enlarged stair has its risers counted and measured, and the section through it.
+#[test]
+fn an_enlarged_stair_has_its_risers_and_the_section_line() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let all: Vec<i64> = m.drawing_set_sheets().unwrap().into_iter().filter(|s| s.1.starts_with("enlarged")).map(|s| s.0).collect();
+    let texts: Vec<String> = all.iter().flat_map(|&s| all_texts(&m, s)).collect();
+    let want = catalog("en")["dset.stair.risers"].replace("{n}", "18").replace("{rise}", "183").replace("{going}", "260");
+    assert!(texts.contains(&want), "{want}: {texts:?}");
+    let lv = super::dset::tag_levels(&m).unwrap()[0];
+    let d = super::dset::raw_plan(&m, lv).unwrap();
+    let defs = m.view_defs().unwrap();
+    let through = super::dset_content::sections_through_stairs(&d, [-1.0, 6.0, 4.0, 13.0], &defs);
+    assert!(!through.is_empty() && through.len() < defs.len(), "{} of {}", through.len(), defs.len());
+    assert!(super::dset_content::sections_through_stairs(&d, [10.0, 0.0, 14.0, 4.0], &defs).is_empty(), "no stair there");
+}
+
+/// Every sheet of a set takes the paper its content needs, and related views share one.
+#[test]
+fn sheets_take_the_paper_their_content_needs() {
+    let papers = |m: &Model, ids: &[i64]| -> BTreeSet<String> { ids.iter().map(|&i| m.sheet(i).unwrap().paper).collect() };
+    let (m, p, ids) = sample(Sample::House, Stage::Construction);
+    assert!(papers(&m, &ids).iter().all(|p| p == "A4" || p == "A3"), "{:?}", papers(&m, &ids));
+    assert_eq!(p.paper.split(", ").map(String::from).collect::<BTreeSet<_>>(), papers(&m, &ids));
+    assert_eq!(m.viewports(sheet_of(&m, "details")).unwrap().len(), 3, "the junctions stand together");
+    let (m, _, ids) = sample(Sample::Office, Stage::Construction);
+    assert!(papers(&m, &ids).len() > 1, "{:?}", papers(&m, &ids));
+    let ceilings: Vec<i64> = ids.iter().copied().filter(|&i| m.sheet(i).unwrap().fields[DSET_FIELD].starts_with("ceiling")).collect();
+    assert!(ceilings.len() < 3, "three storeys on {} sheets", ceilings.len());
+    // the basic set and a given paper stay on one
+    let (m, _, ids) = sample(Sample::Office, Stage::Basic);
+    assert_eq!(papers(&m, &ids).len(), 1);
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::House).unwrap();
+    let (_, ids) = make(&mut m, &DsetOptions { paper: Some("A2".into()), ..opt(Stage::Permit) });
+    assert_eq!(papers(&m, &ids), BTreeSet::from(["A2".to_string()]));
+}
+
+/// The site, the roof and the plans of the other disciplines have the north arrow of the floors.
+#[test]
+fn every_plan_of_a_set_has_the_north_arrow() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    for k in ["site", "plan:", "roof", "ceiling:", "structure:", "service:"] {
+        let texts = all_texts(&m, sheet_of(&m, k));
+        assert!(texts.iter().any(|t| t == "N"), "{k}: {texts:?}");
+    }
+}
+
+/// "Client" in the field of the client is a label nobody replaced, not a name.
+#[test]
+fn a_label_left_in_a_project_field_is_not_given() {
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::House).unwrap();
+    let mut info = m.project_info().unwrap();
+    (info.client, info.author) = ("Client".into(), "Author".into());
+    m.set_project_info(&info).unwrap();
+    let (_, ids) = make(&mut m, &opt(Stage::Permit));
+    let t = with_ctx(&m, |ctx| block(&m, super::dset_blocks::BUILDING, ctx)).unwrap().unwrap();
+    assert!(t.rows.iter().any(|r| r[1] == "[not given: Client]"), "{:?}", t.rows);
+    assert!(all_texts(&m, ids[1]).iter().all(|t| t != "Client" && t != "Author"));
+    assert!(codes(&audit(&m)).contains("stamp_empty"));
+    info.client = "Riverside Estates".into();
+    m.set_project_info(&info).unwrap();
+    assert!(all_texts(&m, ids[1]).iter().any(|t| t == "Riverside Estates"));
+}
+
+/// The net area under the net standard is one column, and titles begin with a capital.
+#[test]
+fn the_area_schedule_says_one_number_once() {
+    let (m, _, _) = sample(Sample::Office, Stage::Permit);
+    let cat = catalog("en");
+    let t = super::dset_area::areas(&m, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    assert_eq!(t.header.len(), 4, "{:?}", t.header);
+    assert!(t.rows.iter().all(|r| r.len() == 4));
+    let q = with_ctx(&m, |ctx| block(&m, super::dset_blocks::MATERIALS, ctx)).unwrap().unwrap();
+    let words = t.header.iter().chain(q.rows.iter().map(|r| &r[1]));
+    for w in words {
+        assert!(w.chars().next().is_some_and(char::is_uppercase), "{w}");
+    }
+}
+
+/// The set is laid out from tables read before the doors were marked: the mark column counts
+/// already, or the printed table is wider than its place.
+#[test]
+fn a_table_is_planned_with_the_columns_it_is_drawn_with() {
+    use super::dset_blocks::with_total;
+    let (m, _, _) = sample(Sample::House, Stage::Permit);
+    let table = |mark: &str| Table {
+        title: "Doors".into(),
+        header: ["No.", "Mark", "Rating"].map(String::from).to_vec(),
+        rows: vec![vec!["1".into(), mark.into(), String::new()]],
+        swatches: vec![],
+    };
+    let of = |mark: &str| with_ctx(&m, |ctx| with_total(&m, "doors", table(mark), ctx)).unwrap().header;
+    assert_eq!(of(""), of("D1"));
+    assert_eq!(of("D1"), ["No.", "Mark"]);
 }
 
 /// A detail names the layers it cuts with their thickness, inside its frame.
@@ -230,7 +427,7 @@ fn details_name_their_layers() {
     let (m, _, _) = sample(Sample::House, Stage::Construction);
     let all: Vec<i64> = m.drawing_set_sheets().unwrap().into_iter().filter(|s| s.1.starts_with("details")).map(|s| s.0).collect();
     let texts: Vec<String> = all.iter().flat_map(|&s| all_texts(&m, s)).collect();
-    for k in ["insulation 160", "brick 175", "screed 60", "insulation 40", "concrete 190", "Roof 240"] {
+    for k in ["Insulation 160", "Brick 175", "Screed 60", "Insulation 40", "Concrete 190", "Tile 20", "Insulation 200", "Wood 20"] {
         assert!(texts.iter().any(|t| t == k), "{k}: {texts:?}");
     }
     assert!(texts.iter().any(|t| t.ends_with(" 600 x 500")), "{texts:?}");
@@ -306,7 +503,9 @@ fn member_marks_on_the_plan_are_those_of_the_schedule() {
     let t = with_ctx(&m, |ctx| block(&m, MEMBERS, ctx)).unwrap().expect("members");
     let marks: BTreeSet<String> = member_types(&m).unwrap().into_iter().map(|x| x.mark).collect();
     assert_eq!(marks, BTreeSet::from(["C1".to_string(), "B1".to_string()]));
-    let texts = all_texts(&m, sheet_of(&m, "structure:"));
+    let plan = m.drawing_set_sheets().unwrap().into_iter().map(|s| s.0);
+    let plan = plan.into_iter().find(|&i| m.sheet(i).unwrap().fields.get(DSET_CONTENT).is_some_and(|c| c == "structure"));
+    let texts = all_texts(&m, plan.expect("a structural plan"));
     for k in &marks {
         assert!(t.rows.iter().any(|r| r[0] == *k), "{k} in {:?}", t.rows);
         assert!(texts.iter().any(|x| x == k), "{k} on the plan: {texts:?}");
@@ -345,7 +544,7 @@ fn build_ups_and_quantities_follow_the_model() {
     let l = |m: &str, t: f64| LayerSpec { material: m.into(), thickness: t };
     m.set_wall_type_layers(id, "Outer wall 365", &[l("plaster", 0.015), l("cork", 0.2), l("brick", 0.175), l("plaster", 0.015)]).unwrap();
     let after = table(&m, BUILDUPS);
-    assert!(has(&after, "cork") && has(&after, "405"), "{:?}", after.rows);
+    assert!(has(&after, "Cork") && has(&after, "405"), "{:?}", after.rows);
     // the volume of a category is the sum over its elements
     let walls: f64 = m.sql().query_row("SELECT sum(volume) FROM wall_qty", [], |r| r.get(0)).unwrap();
     let q = table(&m, QUANTITIES);
