@@ -6,7 +6,8 @@
 
 use ddc_ai::toolset::{fold_text, intent_groups};
 
-/// (group the request must load, language, request, topic)
+/// (group the request must load, language, request, topic); the delivery words load the
+/// drawings group while the generator tools are off, which holds `deliver_project` back
 const REQUESTS: &[(&str, &str, &str, &str)] = &[
     ("mep", "en", "route a supply duct and add a sprinkler and sockets and lighting", "mep"),
     ("mep", "de", "Lüftungskanal verlegen, Sprinkler, Steckdosen und Beleuchtung hinzufügen", "mep"),
@@ -58,16 +59,16 @@ const REQUESTS: &[(&str, &str, &str, &str)] = &[
     ("drawings", "ru", "\u{441}\u{43e}\u{437}\u{434}\u{430}\u{439} \u{447}\u{435}\u{440}\u{442}\u{451}\u{436} \u{441} \u{440}\u{430}\u{437}\u{440}\u{435}\u{437}\u{43e}\u{43c} \u{438} \u{440}\u{430}\u{437}\u{43c}\u{435}\u{440}\u{430}\u{43c}\u{438}", "drawings"),
     ("drawings", "pt", "crie uma prancha com corte e cotas", "drawings"),
     ("drawings", "hi", "सेक्शन और आयामों के साथ ड्राइंग शीट बनाएं", "drawings"),
-    ("delivery", "en", "export to IFC and PDF", "delivery"),
-    ("delivery", "de", "als IFC und PDF exportieren", "delivery"),
-    ("delivery", "es", "exporta a IFC y PDF", "delivery"),
-    ("delivery", "fr", "exporte en IFC et PDF", "delivery"),
-    ("delivery", "ar", "صدّر إلى IFC و PDF", "delivery"),
-    ("delivery", "ja", "IFCとPDFに書き出し", "delivery"),
-    ("delivery", "zh", "导出为IFC和PDF", "delivery"),
-    ("delivery", "ru", "\u{44d}\u{43a}\u{441}\u{43f}\u{43e}\u{440}\u{442}\u{438}\u{440}\u{443}\u{439} \u{432} IFC \u{438} PDF", "delivery"),
-    ("delivery", "pt", "exporte para IFC e PDF", "delivery"),
-    ("delivery", "hi", "IFC और PDF में निर्यात करें", "delivery"),
+    ("drawings", "en", "export to IFC and PDF", "delivery"),
+    ("drawings", "de", "als IFC und PDF exportieren", "delivery"),
+    ("drawings", "es", "exporta a IFC y PDF", "delivery"),
+    ("drawings", "fr", "exporte en IFC et PDF", "delivery"),
+    ("drawings", "ar", "صدّر إلى IFC و PDF", "delivery"),
+    ("drawings", "ja", "IFCとPDFに書き出し", "delivery"),
+    ("drawings", "zh", "导出为IFC和PDF", "delivery"),
+    ("drawings", "ru", "\u{44d}\u{43a}\u{441}\u{43f}\u{43e}\u{440}\u{442}\u{438}\u{440}\u{443}\u{439} \u{432} IFC \u{438} PDF", "delivery"),
+    ("drawings", "pt", "exporte para IFC e PDF", "delivery"),
+    ("drawings", "hi", "IFC और PDF में निर्यात करें", "delivery"),
     ("data", "en", "schedule of doors and clash check", "data"),
     ("data", "de", "Türliste und Kollisionsprüfung", "data"),
     ("data", "es", "tabla de puertas y detección de colisiones", "data"),
@@ -159,7 +160,7 @@ fn spelling_and_encoding_do_not_hide_a_subject() {
     same("\u{62d}\u{631}\u{643} \u{627}\u{644}\u{62c}\u{62f}\u{627}\u{631}", "\u{62d}\u{631}\u{651}\u{643} \u{627}\u{644}\u{62c}\u{62f}\u{627}\u{631}", "modify");
     same("\u{627}\u{646}\u{633}\u{62e} \u{627}\u{644}\u{62c}\u{62f}\u{627}\u{631}", "\u{200f}\u{623}\u{646}\u{633}\u{62e} \u{627}\u{644}\u{62c}\u{62f}\u{627}\u{631}", "modify");
     // full-width Latin, as Japanese and Chinese keyboards produce it
-    same("ifc", "\u{ff29}\u{ff26}\u{ff23}", "delivery");
+    same("ifc", "\u{ff29}\u{ff26}\u{ff23}", "drawings");
     // a Devanagari nukta typed as its own mark
     same("\u{92b}\u{930}\u{94d}\u{928}\u{940}\u{91a}\u{930} \u{930}\u{916}\u{947}\u{902}", "\u{92b}\u{93c}\u{930}\u{94d}\u{928}\u{940}\u{91a}\u{930} \u{930}\u{916}\u{947}\u{902}", "mep");
     // upper case of every script
