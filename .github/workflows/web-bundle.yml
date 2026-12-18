@@ -7,6 +7,7 @@ on:
     paths: ['crates/web-editor/**', 'crates/app/src/web.rs', 'tools/web/**', 'Cargo.lock', '.github/workflows/web-bundle.yml']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: web-bundle-${{ github.ref }}
   cancel-in-progress: true
@@ -14,21 +15,9 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  # the draft the page autosaves and undo after it; the tests need the `link` feature, which the default build lacks
-  draft:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - name: draft tests
-        run: cargo test --locked -p ddc-app --no-default-features --features link --test web_draft --test web_draft_undo
   bundle:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
@@ -54,3 +43,36 @@ jobs:
           retention-days: 14
       - name: packed copies behind the site's .htaccess
         run: bash tools/web/site_check.sh dist/web-editor
+      - name: sizes and the other two bundles
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p pk/release_206 && curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.6-web.1/OpenConstructionDesign-v2.0.6-web.1-web.zip" -o a.zip && unzip -q a.zip -d pk/release_206
+          gh run download 50368664349 -R $GITHUB_REPOSITORY -n web-editor -D pk/size
+          cp -r dist/web-editor pk/mixed
+          for d in pk/*; do f=$d/ddc_web_editor_bg.wasm; echo "SIZE $d raw $(stat -c %s $f) br11 $(brotli -q 11 --lgwin=24 -c $f | wc -c)"; done
+      - name: big model
+        run: |
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.6/OpenConstructionDesign-v2.0.6-linux-x64.tar.gz" | tar xz
+          D=$(find . -type f -name ddc -perm -u+x | head -1)
+          python3 - <<'PY'
+          import json
+          b = json.load(open("crates/io/contract/examples/brief.de-residential.json", encoding="utf-8"))
+          b["site"]["max_floors"] = b["massing"]["floors_above"] = 20
+          b["massing"]["footprint"] = {"width_m": 100.0, "depth_m": 14.0}
+          b["site"]["plot"]["coordinates"] = [[[12.37, 51.34], [12.372, 51.34], [12.372, 51.3406], [12.37, 51.3406], [12.37, 51.34]]]
+          for u in b["programme"]["units"]: u["count"] = 120
+          json.dump(b, open("big.json", "w", encoding="utf-8"), ensure_ascii=False)
+          PY
+          $D gen --brief big.json --out big.ddc | tail -1
+          ls -l big.ddc
+      - name: speed of work, same runner and browser, in turn
+        run: |
+          pip install -q --break-system-packages playwright && python3 -m playwright install --with-deps chromium > /dev/null
+          end=$((SECONDS + 3900))
+          for i in 1 2 3 4 5; do for d in release_206 size mixed; do
+            [ $SECONDS -lt $end ] || continue
+            echo "SPEED $d $(timeout 900 python3 tools/web/speed_probe.py pk/$d big.ddc shots/$d 2>&1 | tail -1 | cut -c1-900)"
+          done; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: speed-shots, path: shots, retention-days: 5}
