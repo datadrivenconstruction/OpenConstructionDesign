@@ -214,7 +214,7 @@ fn inputs(m: &Model, b: &Building, spec: &Spec) -> Result<u64, PlanError> {
 fn rows_hash(db: &Connection, table: &str, skip: &[&str], only: &str) -> Result<u64, PlanError> {
     let mut st = db.prepare(&format!("SELECT * FROM \"{table}\" {only}"))?;
     let cols: Vec<usize> =
-        st.column_names().iter().enumerate().filter(|(_, n)| !skip.contains(n)).map(|(i, _)| i).collect();
+        st.column_names().enumerate().filter(|(_, n)| !skip.contains(n)).map(|(i, _)| i).collect();
     let mut sum = 0u64;
     let mut rows = st.query([])?;
     while let Some(r) = rows.next()? {
