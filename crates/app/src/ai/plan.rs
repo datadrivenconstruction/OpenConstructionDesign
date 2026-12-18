@@ -1020,7 +1020,9 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         PlanOp::Assign { target, set } => compile_assign(cx, target, set, &mut out)?,
         PlanOp::ReplaceType { target, to } => compile_replace(cx, target, to, &mut out)?,
         PlanOp::Create { slot0, items, lib } => {
-            compile_create(cx, *slot0, items, &mut out)?;
+            // a column or beam the call gives no type is sized for its span (`member_fit`)
+            let items = super::member_fit::typed(cx, items, &mut out)?;
+            compile_create(cx, *slot0, &items, &mut out)?;
             type_created(cx, *slot0, lib, &mut out)?;
         }
         PlanOp::Delete { target } => {
