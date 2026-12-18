@@ -114,6 +114,8 @@ struct Published {
 
 struct Cached {
     rev: u64,
+    /// Component looks known when the layers were collected.
+    parts: usize,
     /// Keys of the slots: a slot edit does not bump the revision of the cache key alone.
     keys: Vec<String>,
     layers: Rc<Layers>,
@@ -172,8 +174,23 @@ enum Src {
 
 thread_local! {
     static CACHE: RefCell<Option<Cached>> = const { RefCell::new(None) };
+    /// Looks of component parts drawn so far, by key: their faces carry the look's colour.
+    static PARTS: RefCell<std::collections::BTreeMap<String, LookTex>> = const { RefCell::new(std::collections::BTreeMap::new()) };
     static IMAGES: RefCell<HashMap<String, Option<TexLayer>>> = RefCell::new(HashMap::new());
     static PUBLISHED: RefCell<Published> = RefCell::new(Published::default());
+}
+
+/// Notes the library look of a component part, so the realistic style can draw its texture.
+pub fn note_part(r: &ddc_model::material_look::Resolved) {
+    if r.look.texture.is_empty() {
+        return;
+    }
+    let t = LookTex::of(r);
+    PARTS.with(|p| p.borrow_mut().entry(t.key()).or_insert(t));
+}
+
+fn parts_known() -> usize {
+    PARTS.with(|p| p.borrow().len())
 }
 
 /// `image` stamps an embedded image (`Model::material_texture_slots`).
@@ -354,8 +371,12 @@ fn publish_set(ed: &Editor, srcs: &[Src], keys: &[String]) -> bool {
     let mut files = vec![];
     for (src, key) in srcs.iter().zip(keys) {
         let r = match src {
-            Src::Slot(r) => r,
+            Src::Slot(r) => {
+                set.faces.push(None);
+                r
+            }
             Src::Look(t) => {
+                set.faces.push(Some(t.rgb));
                 set.layers.push(if decoded {
                     look_layer(t, key).unwrap_or_else(|| t.placeholder())
                 } else {
@@ -393,7 +414,8 @@ fn publish_set(ed: &Editor, srcs: &[Src], keys: &[String]) -> bool {
 /// image file changed on disk (checked every two seconds). True when new layers were published
 /// and a repaint is due.
 pub fn sync(ed: &Editor) -> bool {
-    let due = PUBLISHED.with(|p| {
+    let parts = CACHE.with(|c| c.borrow().as_ref().is_some_and(|c| c.parts != parts_known()));
+    let due = parts || PUBLISHED.with(|p| {
         let mut p = p.borrow_mut();
         if p.keys.is_empty() {
             return false;
@@ -445,10 +467,11 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
             None => row_key(r, s),
         })
         .collect();
+    let parts = parts_known();
     let hit = CACHE.with(|c| {
         c.borrow()
             .as_ref()
-            .filter(|c| c.rev == ed.revision && c.keys == keys)
+            .filter(|c| c.rev == ed.revision && c.parts == parts && c.keys == keys)
             .map(|c| (c.layers.clone(), c.srcs.clone(), c.all_keys.clone()))
     });
     if let Some((l, srcs, all)) = hit {
@@ -485,6 +508,9 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
             .then(|| body.entry(material.as_str()).or_insert_with(|| body_rgb(ed, material)))
             .and_then(|c| *c)
         {
+            if let Some(t) = look(material).filter(|t| !t.texture.is_empty()) {
+                uses.entry(t.key()).or_insert((t, 0)).1 += 1;
+            }
             elem_rgb.insert((table, *id), c);
         } else if let Some(t) = look(material) {
             let k = t.key();
@@ -508,6 +534,12 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         }
         *n += 1;
     }
+    // component parts last: they fill the room the building's own materials leave
+    PARTS.with(|p| {
+        for (k, t) in p.borrow().iter() {
+            uses.entry(k.clone()).or_insert((*t, 0));
+        }
+    });
     let mut order: Vec<(String, LookTex, usize)> = uses.into_iter().map(|(k, (t, n))| (k, t, n)).collect();
     order.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
     order.truncate(MAX_LAYERS - slots.len());
@@ -557,6 +589,7 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     CACHE.with(|c| {
         *c.borrow_mut() = Some(Cached {
             rev: ed.revision,
+            parts,
             keys,
             layers: out.clone(),
             srcs,

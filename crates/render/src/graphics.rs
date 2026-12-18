@@ -497,6 +497,31 @@ impl FrameFx {
         }
     }
 
+    /// A realistic picture is worth its light whatever the level: the still frame always takes the
+    /// sun's shadow (one map), occlusion and material images. In motion a level that has no
+    /// shadow budget stays as light as before, images aside.
+    pub fn with_full_still(mut self, moving: bool) -> Self {
+        if !self.realistic {
+            return self;
+        }
+        self.textures = true;
+        let bare = self.shadow_px == 0;
+        if bare {
+            self.shadow_px = 2048;
+        }
+        if self.ao_alloc == AoMode::Off {
+            self.ao_alloc = AoMode::Low;
+        }
+        if moving {
+            self.shadows &= !bare;
+            self.shadows_live &= !bare;
+        } else {
+            (self.shadows, self.shadows_live, self.materials) = (true, true, true);
+            self.ao = self.ao_alloc;
+        }
+        self
+    }
+
     /// Internal target size for a window-sized view.
     pub fn scaled(&self, full: (u32, u32)) -> (u32, u32) {
         let s = self.scale.clamp(0.1, 1.0);
