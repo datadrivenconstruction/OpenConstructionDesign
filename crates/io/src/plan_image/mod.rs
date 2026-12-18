@@ -8,7 +8,6 @@
 //! proposal only; writing it is the caller's draft. `synth` renders test plans and scores reads.
 
 mod arcs;
-pub mod dim_scale;
 mod lines;
 mod raster;
 pub mod synth;

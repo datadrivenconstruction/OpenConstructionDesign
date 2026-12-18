@@ -153,8 +153,8 @@ fn area_program_reads_back_from_a_picture_and_a_pdf() {
 /// A vector sheet that prints no scale, only an overall width and height dimension: the scale
 /// read from them must be the drawn one, and the plan then reads as well as with a given scale.
 fn bench_unscaled(name: &str, p: &SynthPlan, ratio: f64) {
+    use ddc_io::attach::{extract, Kind, ScaleSrc};
     use ddc_io::pdf::{Item, SheetLayer};
-    use ddc_io::plan_image::dim_scale::ratio_from_dimensions;
     let mm = 1000.0 / ratio;
     let (mut sheet, shift) = p.sheet(ratio, 5.0 * mm);
     let (lo, _) = p.bounds();
@@ -177,9 +177,9 @@ fn bench_unscaled(name: &str, p: &SynthPlan, ratio: f64) {
     }
     let bytes = export_pdf(&[sheet]).unwrap();
     let t = Instant::now();
+    let found = extract(Kind::Pdf, &bytes).unwrap().scale.expect("a scale from the dimensions");
+    assert_eq!((found.ratio, found.src), (ratio, ScaleSrc::Dimensions(2)), "{name}");
     let page = PdfFile::parse(&bytes).unwrap().page(0).unwrap();
-    let found = ratio_from_dimensions(&page).expect("a scale from the dimensions");
-    assert_eq!((found.ratio, found.votes), (ratio, 2), "{name}");
     let opt = ImportOptions { scale: Scale::Ratio(found.ratio), ..Default::default() };
     let u = Underlay::from_pdf(&page, &opt).unwrap();
     let prop = propose(&u, &[], &vector_options(), &Memory::default());
