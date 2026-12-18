@@ -80,6 +80,40 @@ pub struct Report {
     pub not_done: Vec<String>,
     /// Ends no network reaches, by system.
     pub open: BTreeMap<String, J>,
+    /// The same ends, and the places where services lie in each other or in the structure.
+    pub ends: Vec<(i64, String)>,
+    pub crossings: Vec<Crossing>,
+}
+
+/// Two elements in each other: the systems (or the kind of structure), and both elements.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Crossing {
+    pub systems: String,
+    pub level: Option<i64>,
+    pub a: (String, i64),
+    pub b: (String, i64),
+}
+
+impl Report {
+    /// Crossings by pair of systems, most first.
+    pub fn crossed(&self) -> Vec<(&str, usize)> {
+        let mut by: BTreeMap<&str, usize> = BTreeMap::new();
+        for c in &self.crossings {
+            *by.entry(&c.systems).or_default() += 1;
+        }
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        v
+    }
+
+    /// The elements to look at: those that cross, then those left open.
+    pub fn left(&self) -> Vec<(String, i64)> {
+        let mut v: Vec<(String, i64)> = self.crossings.iter().flat_map(|c| [c.a.clone(), c.b.clone()]).collect();
+        v.extend(self.ends.iter().map(|e| ("comp".to_string(), e.0)));
+        v.sort();
+        v.dedup();
+        v
+    }
 }
 
 struct Wall {

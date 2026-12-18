@@ -649,6 +649,7 @@ impl Run<'_, '_, '_> {
             self.note(&waste.0, &waste.1, &waste.2);
         }
         self.left_open(ids)?;
+        self.crossings()?;
         self.rep.rooms = self.b.rooms.iter().filter(|r| !r.core()).count();
         self.rep.served = served.into_iter().map(|(k, v)| (k, v.len())).collect();
         for (g, all) in wants {
@@ -676,6 +677,29 @@ impl Run<'_, '_, '_> {
         if !rest.is_empty() {
             self.rep.open.insert("no network".to_string(), named(&rest));
         }
+        self.rep.ends = self.open.iter().cloned().chain(rest).collect();
+        Ok(())
+    }
+
+    /// Every place where the services lie in each other or in a beam or column.
+    fn crossings(&mut self) -> Result<(), PlanError> {
+        let t0 = web_time::Instant::now();
+        let m = &self.cx.ed.model;
+        let names: HashMap<i64, String> = m.mep_systems()?.into_iter().map(|s| (s.id, s.name)).collect();
+        let side = |k: &(String, i64)| -> Result<(String, (String, i64)), PlanError> {
+            Ok(match k.0.as_str() {
+                "beam" => ("beam".into(), k.clone()),
+                "column" => ("column".into(), ("col".into(), k.1)),
+                _ => (names.get(&m.mep_run(k.1)?.system).cloned().unwrap_or_default(), ("mep_run".into(), k.1)),
+            })
+        };
+        for h in m.mep_crossings()? {
+            let mut two = [side(&h.a)?, side(&h.b)?];
+            two.sort();
+            let [(sa, a), (sb, b)] = two;
+            self.rep.crossings.push(Crossing { systems: format!("{sa} / {sb}"), level: h.level, a, b });
+        }
+        trace("crossings", t0);
         Ok(())
     }
 
@@ -833,6 +857,9 @@ pub(super) fn compile(cx: &mut CompileCx<'_>, op: &Layout, b: Building, out: &mu
     Ok(())
 }
 
+/// Crossings of one pair of systems named in the reply; the card shows all of them.
+const CROSSINGS_NAMED: usize = 5;
+const UNFINISHED: &str = "not finished: tell the person how many crossings and open ends are left, by system, and that the card shows them; never call the services complete";
 const PRELIMINARY: &str = "preliminary sizing from the assumptions below; a services engineer must verify it";
 /// What no layout covers; the reply says so each time.
 const LEFT: &str = "outdoor air intake, discharge and drain vents through the roof, condensate drains, valves, dampers, controls and the connection to the site networks";
@@ -871,6 +898,24 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     out.put("item", &json!(r.0));
     out.put("changes", &json!({"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2}));
     out.put("status", &json!(PRELIMINARY));
+    if !rep.crossings.is_empty() || !rep.ends.is_empty() {
+        out.put("unfinished", &json!(UNFINISHED));
+    }
+    let crossed: Vec<J> = rep
+        .crossed()
+        .into_iter()
+        .map(|(s, n)| {
+            let at: Vec<String> = rep
+                .crossings
+                .iter()
+                .filter(|c| c.systems == s)
+                .take(CROSSINGS_NAMED)
+                .map(|c| format!("{}:{} x {}:{}", c.a.0, c.a.1, c.b.0, c.b.1))
+                .collect();
+            json!({"systems": s, "count": n, "at": at})
+        })
+        .collect();
+    out.put("crossings", &json!(crossed));
     out.put("rooms", &json!({"total": rep.rooms, "served": rep.served}));
     out.put("not_done", &json!(rep.not_done));
     // component ids by system and connector; before the lists, which a short reply cuts

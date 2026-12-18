@@ -11,6 +11,7 @@
  "ai.items.edit_family": "Rediger på stedet",
  "ai.items.edit_family.tip": "Åbn familien for at ændre den, før den placeres; punktet udgår af Anvend",
  "ai.items.layout_again": "Placer igen",
+ "ai.items.layout_left": "Resterende krydsninger: {crossings}, ender uden tilslutning: {ends}",
  "ai.items.apply": {
   "one": "Anvend # punkt",
   "other": "Anvend # punkter"

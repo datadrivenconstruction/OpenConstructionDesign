@@ -11,6 +11,7 @@
  "ai.items.edit_family": "Modifier sur place",
  "ai.items.edit_family.tip": "Ouvrir cette famille pour la modifier avant de la placer ; l’élément sort d’Appliquer",
  "ai.items.layout_again": "Refaire le tracé",
+ "ai.items.layout_left": "Croisements restants : {crossings}, extrémités non raccordées : {ends}",
  "ai.items.apply": {
   "one": "Appliquer # élément",
   "other": "Appliquer # éléments"

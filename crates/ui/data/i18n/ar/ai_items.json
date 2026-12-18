@@ -15,6 +15,7 @@
  "ai.items.edit_family": "تعديل في المكان",
  "ai.items.edit_family.tip": "افتح هذه العائلة لتغييرها قبل وضعها؛ يخرج البند من التطبيق",
  "ai.items.layout_again": "إعادة التوزيع",
+ "ai.items.layout_left": "التقاطعات المتبقية: {crossings}، الأطراف غير الموصولة: {ends}",
  "ai.items.apply": {
   "zero": "تطبيق # عنصر",
   "one": "تطبيق عنصر واحد",

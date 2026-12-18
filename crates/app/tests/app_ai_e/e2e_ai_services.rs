@@ -7,7 +7,7 @@
 use crate::e2e_ai_common::*;
 use ddc_ai::fake::Script;
 use ddc_app::editor::Editor;
-use ddc_model::{ClashParams, ClashSide, Model, SystemKind};
+use ddc_model::{Model, SystemKind};
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -40,13 +40,10 @@ struct Score {
     open_ends: usize,
     clash_services: usize,
     clash_structure: usize,
-    /// Runs of one network that meet at their common joint: the fitting there belongs to both.
-    joints: usize,
+    /// Crossings by pair of systems.
+    crossed: BTreeMap<String, usize>,
     /// The longest replay of the draft, and how often the layout was computed for it.
     replay_s: f64,
-    /// Conduits that touch where one tees into the other, and conduits that lie in each other.
-    conduit_tees: usize,
-    conduit_overlaps: usize,
     /// Runs of cable tray, pieces with cables, and the fullest of them, part of its inside.
     trays: usize,
     cabled: usize,
@@ -67,7 +64,6 @@ fn score(m: &Model, s: &mut Score) {
     // a run that ends in the connector, not a system or a flow set on it
     let joined: BTreeSet<(i64, String)> =
         net.nodes.iter().filter(|n| !n.arms.is_empty()).filter_map(|n| n.port.clone()).collect();
-    let joints = Joints::of(m);
     let ports = m.component_ports(None).unwrap();
     let mut family: BTreeMap<i64, String> = BTreeMap::new();
     let mut st = m
@@ -127,57 +123,24 @@ fn score(m: &Model, s: &mut Score) {
     s.rooms = rooms.into_iter().map(|(k, v)| (k, v.len())).collect();
     s.open_ends = net.open_ends.len();
     s.first.extend(net.open_ends.iter().take(4).map(|e| format!("open end run {} {:?}", e.0, e.1)));
-    let p = ClashParams {
-        a: ClashSide::cats(&["duct", "pipe"]),
-        b: ClashSide::cats(&["duct", "pipe", "conduit", "tray", "column", "beam"]),
-        tolerance: 0.01,
-        clearance: false,
+    let systems: BTreeMap<i64, String> = m.mep_systems().unwrap().into_iter().map(|s| (s.id, s.name)).collect();
+    let name = |k: &(String, i64)| match k.0.as_str() {
+        "beam" | "column" => k.0.clone(),
+        _ => systems[&m.mep_run(k.1).unwrap().system].clone(),
     };
-    for h in m.clash_find(&p).unwrap() {
+    for h in m.mep_crossings().unwrap() {
         let structure = [&h.a.0, &h.b.0].iter().any(|k| matches!(k.as_str(), "column" | "beam"));
         if structure {
             s.clash_structure += 1;
-        } else if joints.meet(&h) {
-            s.joints += 1;
-            continue;
         } else {
             s.clash_services += 1;
         }
+        let mut two = [name(&h.a), name(&h.b)];
+        two.sort();
+        *s.crossed.entry(two.join(" / ")).or_default() += 1;
         if s.first.len() < 20 {
-            s.first.push(format!("clash {:?} {:?} {:.5} m3 at {:?}", h.a, h.b, h.volume, h.at()));
+            s.first.push(format!("crossing {two:?} {:?} {:?} {:.5} m3 level {:?} {:.2?} {:.2?}", h.a, h.b, h.volume, h.level, h.lo, h.hi));
         }
-    }
-}
-
-/// Joints by run, and the size of each run: where two runs may touch.
-struct Joints {
-    of: BTreeMap<i64, Vec<(usize, ddc_geom::V3)>>,
-    size: BTreeMap<i64, f64>,
-}
-
-impl Joints {
-    fn of(m: &Model) -> Self {
-        let mut j = Joints { of: BTreeMap::new(), size: BTreeMap::new() };
-        for (i, n) in m.mep_network(None).unwrap().nodes.iter().enumerate() {
-            for (run, _) in &n.arms {
-                j.of.entry(*run).or_default().push((i, ddc_geom::v3(n.at.0, n.at.1, n.at.2)));
-            }
-        }
-        for id in m.mep_runs(None).unwrap() {
-            let (w, h) = m.mep_run(id).unwrap().section.envelope().wh();
-            j.size.insert(id, w.max(h));
-        }
-        j
-    }
-
-    /// The two runs share a joint, and the bodies meet within a fitting's length of it.
-    fn meet(&self, h: &ddc_model::ClashHit) -> bool {
-        let of = |id: i64| self.of.get(&id).map_or(&[][..], |v| &v[..]);
-        let size = |id: i64| self.size.get(&id).copied().unwrap_or(0.0);
-        let near = 0.15 + size(h.a.1).max(size(h.b.1));
-        let at = h.at();
-        let at = ddc_geom::v3(at[0], at[1], at[2]);
-        of(h.a.1).iter().any(|(i, q)| (*q - at).len() < near && of(h.b.1).iter().any(|(j, _)| i == j))
     }
 }
 
@@ -198,30 +161,11 @@ fn level_drains(m: &Model) -> Vec<String> {
     out
 }
 
-/// Conduits of one network share a conduit and meet in tees. Two bodies that touch away from a
-/// common joint lie in each other, which is wrong in 3D and in the quantities.
-fn score_conduits(m: &Model, s: &mut Score) {
-    let p = ClashParams {
-        a: ClashSide::cats(&["conduit", "tray"]),
-        b: ClashSide::cats(&["conduit", "tray"]),
-        tolerance: 0.01,
-        clearance: false,
-    };
+fn score_cables(m: &Model, s: &mut Score) {
     let fill = m.mep_cable_fill().unwrap();
     s.cabled = fill.len();
     s.trays = fill.iter().filter(|f| f.domain.name() == "cable_tray").count();
     s.fullest = fill.iter().map(|f| f.fill).fold(0.0, f64::max);
-    let joints = Joints::of(m);
-    for h in m.clash_find(&p).unwrap() {
-        if joints.meet(&h) {
-            s.conduit_tees += 1;
-        } else {
-            s.conduit_overlaps += 1;
-            if s.first.len() < 24 {
-                s.first.push(format!("conduits in each other {:?} {:?} {:.5} m3 {:?} {:?}", h.a, h.b, h.volume, h.lo, h.hi));
-            }
-        }
-    }
 }
 
 /// The ends a reply names as not connected.
@@ -335,8 +279,8 @@ fn one_by_one(ed: &mut Editor, s: &mut Score, at: (f64, f64), sprinklers: bool) 
 
 fn line(name: &str, how: &str, s: &Score) -> String {
     format!(
-        "MEP-SERVICES {name} {how}: calls {} (refused {}), {} {:.1} s in the calls, {:.1} s to replay the draft, {:.1} s to apply and check, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {} (common joints {}), conduit tees {} overlaps {}, cabled pieces {} ({} tray) fullest {:.0} %, rooms {:?}, fed {:?}\n  {}",
-        s.calls, s.refused, if cfg!(debug_assertions) { "debug" } else { "release" }, s.seconds, s.replay_s, s.apply_s, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.joints, s.conduit_tees, s.conduit_overlaps, s.cabled, s.trays, s.fullest * 100.0, s.rooms, s.fed,
+        "MEP-SERVICES {name} {how}: calls {} (refused {}), {} {:.1} s in the calls, {:.1} s to replay the draft, {:.1} s to apply and check, devices {}, loose connectors {} of {}, open ends {}, clashes services {} structure {} {:?}, cabled pieces {} ({} tray) fullest {:.0} %, rooms {:?}, fed {:?}\n  {}",
+        s.calls, s.refused, if cfg!(debug_assertions) { "debug" } else { "release" }, s.seconds, s.replay_s, s.apply_s, s.devices, s.loose, s.ports, s.open_ends, s.clash_services, s.clash_structure, s.crossed, s.cabled, s.trays, s.fullest * 100.0, s.rooms, s.fed,
         s.first.join("\n  ")
     )
 }
@@ -347,14 +291,15 @@ fn after(name: &str) -> Score {
     let mut s = Score::default();
     go(&mut ed, &mut s, vec![("layout_services", json!({"title": "Building services"}))]);
     score(&ed.model, &mut s);
-    score_conduits(&ed.model, &mut s);
+    score_cables(&ed.model, &mut s);
     let l = line(name, "after", &s);
     println!("{l}");
     assert_eq!(s.refused, 0, "{l}");
     assert_eq!(s.open_ends, 0, "{l}");
     assert_eq!(s.clash_structure, 0, "{l}");
     assert_eq!(s.clash_services, 0, "{l}");
-    assert_eq!(s.conduit_overlaps, 0, "{l}");
+    let told: u64 = s.replies[0]["crossings"].as_array().unwrap().iter().map(|c| c["count"].as_u64().unwrap()).sum();
+    assert_eq!(told as usize, s.clash_services + s.clash_structure, "crossings the reply hides\n{l}");
     assert!(s.cabled > 0 && s.fullest <= ddc_model::cable_fill_limit() + 1e-6, "{l}");
     assert_eq!(level_drains(&ed.model), Vec::<String>::new(), "{l}");
     let told = named(&s.replies[0]);
@@ -371,7 +316,7 @@ fn before(name: &str, at: (f64, f64), sprinklers: bool) {
     let mut s = Score::default();
     one_by_one(&mut ed, &mut s, at, sprinklers);
     score(&ed.model, &mut s);
-    score_conduits(&ed.model, &mut s);
+    score_cables(&ed.model, &mut s);
     println!("{}", line(name, "before", &s));
     assert!(s.calls > 1);
 }

@@ -11,6 +11,7 @@
  "ai.items.edit_family": "Ter plekke bewerken",
  "ai.items.edit_family.tip": "Open deze familie om haar te wijzigen voordat ze wordt geplaatst; het item valt uit Toepassen",
  "ai.items.layout_again": "Opnieuw indelen",
+ "ai.items.layout_left": "Resterende kruisingen: {crossings}, niet aangesloten einden: {ends}",
  "ai.items.apply": {
   "one": "# onderdeel toepassen",
   "other": "# onderdelen toepassen"

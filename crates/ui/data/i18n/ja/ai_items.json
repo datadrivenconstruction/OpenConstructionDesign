@@ -11,6 +11,7 @@
  "ai.items.edit_family": "その場で編集",
  "ai.items.edit_family.tip": "配置する前にこのファミリを開いて変更します。項目は適用から外れます",
  "ai.items.layout_again": "再配置",
+ "ai.items.layout_left": "残っている干渉: {crossings}、未接続の端部: {ends}",
  "ai.items.apply": {
   "one": "# 項目を適用",
   "other": "# 項目を適用"
