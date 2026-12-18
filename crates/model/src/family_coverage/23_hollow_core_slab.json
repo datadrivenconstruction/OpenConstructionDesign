@@ -13,9 +13,7 @@
  "forms": [
   {"name": "Coarse", "extrude": {"rect": ["0", "0", "W", "H"]}, "dir": "x", "z": ["0", "L"], "detail": "coarse", "material": "Precast concrete"},
   {"name": "Slab", "extrude": {"poly": [["0", "0"], ["W", "0"], ["W", "H * 0.25"], ["W - 15mm", "H * 0.45"], ["W - 15mm", "H * 0.7"], ["W", "H - 30mm"], ["W", "H"], ["0", "H"], ["0", "H - 30mm"], ["15mm", "H * 0.7"], ["15mm", "H * 0.45"], ["0", "H * 0.25"]]}, "dir": "x", "z": ["0", "L"], "detail": ["medium", "fine"], "material": "Precast concrete"},
-  {"name": "Cores", "void": true, "extrude": {"circle": ["Pc / 2", "H / 2", "Dc / 2"]}, "dir": "x", "z": ["0", "L"], "pattern": "array(Nc, 0mm, Pc, 0mm)"},
-  {"name": "CoreEndA", "extrude": {"circle": ["Pc / 2", "H / 2", "Dc / 2"]}, "dir": "x", "z": ["-1mm", "0"], "pattern": "array(Nc, 0mm, Pc, 0mm)", "detail": ["medium", "fine"], "material": "Core shadow"},
-  {"name": "CoreEndB", "extrude": {"circle": ["Pc / 2", "H / 2", "Dc / 2"]}, "dir": "x", "z": ["L", "L + 1mm"], "pattern": "array(Nc, 0mm, Pc, 0mm)", "detail": ["medium", "fine"], "material": "Core shadow"}
+  {"name": "Cores", "void": true, "extrude": {"circle": ["Pc / 2", "H / 2", "Dc / 2"]}, "dir": "x", "z": ["0", "L"], "pattern": "array(Nc, 0mm, Pc, 0mm)"}
  ],
  "types": [
   {"name": "HC200", "values": {"H": 200, "Nc": 6, "Dc": 150}},

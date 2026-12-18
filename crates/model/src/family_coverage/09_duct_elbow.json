@@ -18,8 +18,8 @@
   {"name": "FlangeB", "extrude": {"frame": ["Rin - Fl", "-H / 2 - Fl", "Rin + W + Fl", "H / 2 + Fl", "Fl"]}, "dir": "y", "z": ["-4mm", "0"], "turn": ["Angle", "0", "0"], "detail": ["medium", "fine"], "material": "Galvanised steel"}
  ],
  "connectors": [
-  {"name": "A", "kind": "duct", "at": ["Rm", "0", "0"], "dir": ["0", "-1", "0"], "size": "W", "system": "supply_air"},
-  {"name": "B", "kind": "duct", "at": ["Rm * cos(Angle)", "Rm * sin(Angle)", "0"], "dir": ["-sin(Angle)", "cos(Angle)", "0"], "size": "W", "system": "supply_air"}
+  {"name": "A", "kind": "duct", "at": ["Rm", "0", "0"], "dir": ["0", "-1", "0"], "size": ["W", "H"], "system": "supply_air"},
+  {"name": "B", "kind": "duct", "at": ["Rm * cos(Angle)", "Rm * sin(Angle)", "0"], "dir": ["-sin(Angle)", "cos(Angle)", "0"], "size": ["W", "H"], "system": "supply_air"}
  ],
  "types": [
   {"name": "300x200 R150", "values": {"W": 300, "H": 200, "Rin": 150}},

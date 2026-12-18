@@ -22,8 +22,8 @@
   {"name": "Actuator", "extrude": {"rect": ["W / 2", "-60mm", "W / 2 + 90mm", "60mm"]}, "z": ["-60mm", "100mm"], "detail": ["medium", "fine"], "material": "Red painted steel"}
  ],
  "connectors": [
-  {"name": "A", "kind": "duct", "at": ["0", "-L / 2", "0"], "dir": ["0", "-1", "0"], "size": "W", "side": "inlet", "system": "supply_air"},
-  {"name": "B", "kind": "duct", "at": ["0", "L / 2", "0"], "dir": ["0", "1", "0"], "size": "W", "side": "outlet", "system": "supply_air"}
+  {"name": "A", "kind": "duct", "at": ["0", "-L / 2", "0"], "dir": ["0", "-1", "0"], "size": ["W", "H"], "side": "inlet", "system": "supply_air"},
+  {"name": "B", "kind": "duct", "at": ["0", "L / 2", "0"], "dir": ["0", "1", "0"], "size": ["W", "H"], "side": "outlet", "system": "supply_air"}
  ],
  "types": [
   {"name": "300x200", "values": {"W": 300, "H": 200}},
