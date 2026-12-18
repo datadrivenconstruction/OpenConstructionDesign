@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Walang maipapakita sa 3D",
  "v3d.view_name": "3D na tanaw",
  "cmd.view.orbit_center": "Umikot sa sentro ng modelo",
- "cmd.view.orbit_auto": "Awtomatikong pag-ikot sa modelo"
+ "cmd.view.orbit_auto": "Awtomatikong pag-ikot sa modelo",
+ "v3d.render.title": "Mga setting ng render",
+ "v3d.render.sky": "Langit",
+ "v3d.render.sky.studio": "Studio (walang langit)",
+ "v3d.render.sky.morning": "Umaga",
+ "v3d.render.sky.noon": "Tanghali",
+ "v3d.render.sky.evening": "Gabi",
+ "v3d.render.sky.overcast": "Maulap",
+ "v3d.render.bloom": "Liwanag sa paligid ng kinang",
+ "v3d.render.quality": "Kalidad",
+ "v3d.render.fast": "Mabilis",
+ "v3d.render.high": "Mataas"
 }

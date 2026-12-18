@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Niets om in 3D te tonen",
  "v3d.view_name": "3D-weergave",
  "cmd.view.orbit_center": "Rond het modelmidden draaien",
- "cmd.view.orbit_auto": "Model automatisch ronddraaien"
+ "cmd.view.orbit_auto": "Model automatisch ronddraaien",
+ "v3d.render.title": "Renderinstellingen",
+ "v3d.render.sky": "Lucht",
+ "v3d.render.sky.studio": "Studio (geen lucht)",
+ "v3d.render.sky.morning": "Ochtend",
+ "v3d.render.sky.noon": "Middag",
+ "v3d.render.sky.evening": "Avond",
+ "v3d.render.sky.overcast": "Bewolkt",
+ "v3d.render.bloom": "Gloed rond hooglichten",
+ "v3d.render.quality": "Kwaliteit",
+ "v3d.render.fast": "Snel",
+ "v3d.render.high": "Hoog"
 }

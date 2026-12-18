@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Τίποτα για προβολή σε 3D",
  "v3d.view_name": "Προβολή 3D",
  "cmd.view.orbit_center": "Τροχιά γύρω από το κέντρο του μοντέλου",
- "cmd.view.orbit_auto": "Αυτόματη τροχιά του μοντέλου"
+ "cmd.view.orbit_auto": "Αυτόματη τροχιά του μοντέλου",
+ "v3d.render.title": "Ρυθμίσεις απόδοσης",
+ "v3d.render.sky": "Ουρανός",
+ "v3d.render.sky.studio": "Στούντιο (χωρίς ουρανό)",
+ "v3d.render.sky.morning": "Πρωί",
+ "v3d.render.sky.noon": "Μεσημέρι",
+ "v3d.render.sky.evening": "Βράδυ",
+ "v3d.render.sky.overcast": "Συννεφιά",
+ "v3d.render.bloom": "Λάμψη γύρω από τις ανταύγειες",
+ "v3d.render.quality": "Ποιότητα",
+ "v3d.render.fast": "Γρήγορη",
+ "v3d.render.high": "Υψηλή"
 }

@@ -223,22 +223,6 @@ fn fs_bloom_up(i: FOut) -> @location(0) vec4<f32> {
     return s / 12.0;
 }
 
-// The sky behind the model: the bands of the frame's sky, the ground below the horizon, the sun's
-// disc with a faint aureole (radiance, before exposure).
-fn sky_back(d: vec3<f32>) -> vec3<f32> {
-    let up = clamp(d.z, -1.0, 1.0);
-    var c = mix(u.sky[1].xyz, u.sky[0].xyz, pow(max(up, 0.0), 0.55));
-    if (up < 0.0) { c = mix(u.sky[1].xyz, u.sky[2].xyz, smoothstep(0.0, 0.08, -up)); }
-    if (u.tone.y < 0.5) {
-        let s = normalize(-u.light_dir.xyz);
-        let cg = dot(d, s);
-        let r = max(u.post.w, 0.004);
-        let disc = smoothstep(cos(r * 1.15), cos(r * 0.85), cg) * step(0.0, up);
-        c = c + u.sun.xyz * (disc * 40.0 + 0.6 * pow(max(cg, 0.0), 400.0));
-    }
-    return c;
-}
-
 // Frame output of the accumulation path: the mean of the samples with a share of its bloom,
 // the tone curve (realistic faces wrote linear light), the sky behind the model when painted.
 @fragment
@@ -263,8 +247,10 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
         let ndc = vec2<f32>(i.uv.x * 2.0 - 1.0, 1.0 - i.uv.y * 2.0);
         let p0 = u.inv_view_proj * vec4<f32>(ndc, 1.0, 1.0);
         let p1 = u.inv_view_proj * vec4<f32>(ndc, 0.5, 1.0);
-        let d = normalize(p1.xyz / p1.w - p0.xyz / p0.w);
-        let sky = tone_neutral(sky_back(d) * u.tone.x);
+        let o = p0.xyz / p0.w;
+        let d = normalize(p1.xyz / p1.w - o);
+        // the sky with the sun's disc above the horizon, the open ground below it
+        let sky = tone_neutral(sky_env(o, d, true) * u.tone.x);
         return vec4<f32>(c.rgb + sky * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
     }
     return c;

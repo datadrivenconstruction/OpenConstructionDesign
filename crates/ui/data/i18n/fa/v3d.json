@@ -68,5 +68,16 @@
  "v3d.msg.empty": "چیزی برای نمایش در سه‌بعدی نیست",
  "v3d.view_name": "نمای سه‌بعدی",
  "cmd.view.orbit_center": "چرخش به دور مرکز مدل",
- "cmd.view.orbit_auto": "چرخش خودکار مدل"
+ "cmd.view.orbit_auto": "چرخش خودکار مدل",
+ "v3d.render.title": "تنظیمات رندر",
+ "v3d.render.sky": "آسمان",
+ "v3d.render.sky.studio": "استودیو (بدون آسمان)",
+ "v3d.render.sky.morning": "صبح",
+ "v3d.render.sky.noon": "ظهر",
+ "v3d.render.sky.evening": "عصر",
+ "v3d.render.sky.overcast": "ابری",
+ "v3d.render.bloom": "درخشش پیرامون بازتاب‌ها",
+ "v3d.render.quality": "کیفیت",
+ "v3d.render.fast": "سریع",
+ "v3d.render.high": "بالا"
 }

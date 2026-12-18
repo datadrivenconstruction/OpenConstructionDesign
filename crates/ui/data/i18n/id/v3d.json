@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Tidak ada yang bisa ditampilkan di 3D",
  "v3d.view_name": "Tampilan 3D",
  "cmd.view.orbit_center": "Orbit di sekitar pusat model",
- "cmd.view.orbit_auto": "Orbit otomatis model"
+ "cmd.view.orbit_auto": "Orbit otomatis model",
+ "v3d.render.title": "Pengaturan render",
+ "v3d.render.sky": "Langit",
+ "v3d.render.sky.studio": "Studio (tanpa langit)",
+ "v3d.render.sky.morning": "Pagi",
+ "v3d.render.sky.noon": "Siang",
+ "v3d.render.sky.evening": "Sore",
+ "v3d.render.sky.overcast": "Mendung",
+ "v3d.render.bloom": "Pendar di sekitar kilau",
+ "v3d.render.quality": "Kualitas",
+ "v3d.render.fast": "Cepat",
+ "v3d.render.high": "Tinggi"
 }

@@ -68,5 +68,16 @@
  "v3d.msg.empty": "ไม่มีอะไรให้แสดงใน 3 มิติ",
  "v3d.view_name": "มุมมอง 3 มิติ",
  "cmd.view.orbit_center": "โคจรรอบจุดศูนย์กลางโมเดล",
- "cmd.view.orbit_auto": "โคจรรอบโมเดลอัตโนมัติ"
+ "cmd.view.orbit_auto": "โคจรรอบโมเดลอัตโนมัติ",
+ "v3d.render.title": "การตั้งค่าการเรนเดอร์",
+ "v3d.render.sky": "ท้องฟ้า",
+ "v3d.render.sky.studio": "สตูดิโอ (ไม่มีท้องฟ้า)",
+ "v3d.render.sky.morning": "เช้า",
+ "v3d.render.sky.noon": "เที่ยง",
+ "v3d.render.sky.evening": "เย็น",
+ "v3d.render.sky.overcast": "มีเมฆมาก",
+ "v3d.render.bloom": "แสงเรืองรอบจุดสว่าง",
+ "v3d.render.quality": "คุณภาพ",
+ "v3d.render.fast": "เร็ว",
+ "v3d.render.high": "สูง"
 }
