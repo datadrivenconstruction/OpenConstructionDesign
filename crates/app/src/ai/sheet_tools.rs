@@ -179,6 +179,13 @@ pub fn place_viewport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             })
         })
         .collect();
+    if !overlaps.is_empty() && a["at"].as_str() == Some("center") {
+        let why = format!(
+            "args.at: the middle of the free area is taken by {}; move that view first or give at as [x, y]",
+            overlaps.join(", ")
+        );
+        return Err(coded(ErrorCode::InvalidArgs, why));
+    }
     let (key, vname) = label_of(m, &old);
     let def = ViewportDef { center, scale, ..old };
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Viewport { id: vp, def }))?;
@@ -333,6 +340,12 @@ fn chains_box(shapes: &[AnnoShape], scale: f64) -> Option<[f64; 4]> {
     (b[0] <= b[2]).then_some(b)
 }
 
+/// The scale denominator chains are spaced for: the coarsest placement, 100 when there is none.
+fn coarsest(scales: impl Iterator<Item = f64>) -> f64 {
+    let s = scales.filter(|s| s.is_finite() && *s > 0.0).fold(0.0, f64::max);
+    if s > 0.0 { s } else { 100.0 }
+}
+
 fn covers(c: [f64; 4], b: [f64; 4]) -> bool {
     c[0] <= b[0] && c[1] <= b[1] && c[2] >= b[2] && c[3] >= b[3]
 }
@@ -360,7 +373,8 @@ pub fn dimension_view(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     };
     let m = &c.ed.model;
     let places = m.placements(ViewRef::View(view)).map_err(|e| e.to_string())?;
-    let scale = places.first().and_then(|p| m.viewport(p.0).ok()).map_or(100.0, |v| v.scale);
+    // chains belong to the view, not to one sheet: space them for the coarsest scale it is placed at
+    let scale = coarsest(places.iter().filter_map(|p| m.viewport(p.0).ok()).map(|v| v.scale));
     let d = m.draw_view_def(view, &m.grid_axes(None).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let e = extent_of(&d).ok_or_else(|| coded(ErrorCode::NoEffect, "the view draws nothing to dimension"))?;
     let old = m.annos(AnnoView::Section(view)).map_err(|e| e.to_string())?;
@@ -427,6 +441,12 @@ pub fn dimension_view(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chains_are_spaced_for_the_coarsest_placement() {
+        assert_eq!(coarsest([50.0, 200.0, 100.0].into_iter()), 200.0);
+        assert_eq!(coarsest(std::iter::empty()), 100.0);
+    }
 
     fn ext(levels: &[f64], grids: &[f64]) -> Extent {
         Extent { x: [0.0, 12.0], z: [-0.5, 7.2], levels: levels.to_vec(), grids: grids.to_vec() }
