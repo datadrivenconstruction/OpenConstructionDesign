@@ -71,6 +71,8 @@
  "fe.table.keys": "Võtmeveerud",
  "fe.table.link": "Parameetrid veergudest",
  "fe.table.types": "Tüübid ridadest",
+ "fe.table.types_done": "{added} uut, {changed} muudetud, {same} muutumata tüüpi",
+ "fe.text.long": "Pikk tekst: {n} märki, näidatakse ainult algust",
  "fe.table.pattern": "Tüübi nimi, nt DN{DN}",
  "fe.table.remove": "Eemalda tabel",
  "fe.table.exact": "Täpne võti",

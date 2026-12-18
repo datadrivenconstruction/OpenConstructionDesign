@@ -71,6 +71,8 @@
  "fe.table.keys": "Nyckelkolumner",
  "fe.table.link": "Parametrar från kolumner",
  "fe.table.types": "Typer från rader",
+ "fe.table.types_done": "{added} nya, {changed} ändrade, {same} oförändrade typer",
+ "fe.text.long": "Lång text: {n} tecken, bara början visas",
  "fe.table.pattern": "Typnamn, t.ex. DN{DN}",
  "fe.table.remove": "Ta bort tabell",
  "fe.table.exact": "Exakt nyckel",

@@ -71,6 +71,8 @@
  "fe.table.keys": "Anahtar sütunlar",
  "fe.table.link": "Sütunlardan parametreler",
  "fe.table.types": "Satırlardan tipler",
+ "fe.table.types_done": "{added} yeni, {changed} değiştirilmiş, {same} değişmemiş tip",
+ "fe.text.long": "Uzun metin: {n} karakter, yalnızca başı gösteriliyor",
  "fe.table.pattern": "Tip adı, örn. DN{DN}",
  "fe.table.remove": "Tabloyu kaldır",
  "fe.table.exact": "Tam anahtar",

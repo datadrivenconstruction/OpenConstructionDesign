@@ -71,6 +71,8 @@
  "fe.table.keys": "أعمدة المفاتيح",
  "fe.table.link": "معاملات من الأعمدة",
  "fe.table.types": "أنماط من الصفوف",
+ "fe.table.types_done": "{added} جديد، و{changed} مُعدَّل، و{same} دون تغيير من الأنواع",
+ "fe.text.long": "نص طويل: {n} حرفًا، يُعرض أوله فقط",
  "fe.table.pattern": "اسم النمط، مثل DN{DN}",
  "fe.table.remove": "إزالة الجدول",
  "fe.table.exact": "مفتاح مطابق",

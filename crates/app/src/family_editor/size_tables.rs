@@ -7,14 +7,14 @@
 use std::sync::Arc;
 
 use ddc_geom::component::catalog::{self, CatalogError};
-use ddc_geom::component::table::{self, Mode, Table as SizeTable};
+use ddc_geom::component::table::{self, Mode, RowTypes, Table as SizeTable};
 use ddc_geom::component::{Family, FamilyError};
 use ddc_io::num_file::{detect_mark, Mark};
 use ddc_ui::widgets::field::{parse_number, NumberFormat};
 use ddc_ui::widgets::{self, Cell, RowState, Table};
 use ddc_ui::{Catalog, Theme};
 
-use super::tabs::{btn, hint, menu_rows, num_col, pick_idx, picked_row, section_gap, text_col, NUM_COL_W};
+use super::tabs::{btn, hint, hint_text, menu_rows, num_col, pick_idx, picked_row, section_gap, text_col, NUM_COL_W};
 use super::{catalog_import, Project, Session};
 use crate::ui_kit::KitScroll;
 
@@ -212,13 +212,7 @@ fn links(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fami
         );
         if btn(ui, th, &cat.t("fe.table.types")).clicked() {
             let types = table::types_from_rows(f, t, Some(&s.f.tb.pattern)).map_err(|m| refused(&t.name, m));
-            let n = types.as_ref().map_or(0, Vec::len);
-            let r = types.and_then(|x| s.doc.set_types(f, &x));
-            let ok = r.is_ok();
-            s.apply(cat, r);
-            if ok {
-                s.msg = Some((false, cat.tf("fe.csv.imported", &[("n", &n.to_string())])));
-            }
+            make_types(cat, s, f, types);
         }
         if btn(ui, th, &cat.t("fe.table.remove")).clicked() {
             if let Some(st) = s.doc.find("table", &t.name) {
@@ -227,6 +221,48 @@ fn links(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fami
             }
         }
     });
+}
+
+/// Writes the types of the rows, one undo step, and says how many are new, changed and unchanged.
+fn make_types(cat: &Catalog, s: &mut Session, f: &Family, types: Result<RowTypes, FamilyError>) {
+    let r = types.and_then(|x| s.doc.set_types(f, &x.types).map(|()| x));
+    let told = r.as_ref().ok().map(|x| {
+        let n = [x.added, x.changed(), x.same].map(|n| n.to_string());
+        cat.tf("fe.table.types_done", &[("added", &n[0]), ("changed", &n[1]), ("same", &n[2])])
+    });
+    s.apply(cat, r.map(drop));
+    if let Some(m) = told {
+        s.msg = Some((false, m));
+    }
+}
+
+/// A text this long is not laid out in a text box: some megabytes of it stop the window.
+const BOX_MAX: usize = 100_000;
+
+/// The beginning of a text too long for a text box, read only; false for a text that fits.
+pub(super) fn long_text(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, text: &str) -> bool {
+    if text.len() <= BOX_MAX {
+        return false;
+    }
+    hint_text(ui, th, &cat.tf("fe.text.long", &[("n", &text.len().to_string())]));
+    let end = (0..=2000).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
+    let mut head = &text[..end];
+    ui.add(egui::TextEdit::multiline(&mut head).code_editor().desired_rows(6).desired_width(f32::INFINITY));
+    true
+}
+
+/// Takes a long paste for the box `id` out of the input before the box lays it out.
+fn long_paste(ui: &egui::Ui, id: egui::Id) -> Option<String> {
+    if !ui.memory(|m| m.has_focus(id)) {
+        return None;
+    }
+    ui.input_mut(|i| {
+        let at = i.events.iter().position(|e| matches!(e, egui::Event::Paste(t) if t.len() > BOX_MAX))?;
+        match i.events.remove(at) {
+            egui::Event::Paste(t) => Some(t),
+            _ => None,
+        }
+    })
 }
 
 /// CSV out and in; the box takes a pasted spreadsheet range as it is.
@@ -278,8 +314,19 @@ fn exchange(
             take(cat, s, f, project.length_unit());
         }
     });
+    let id = ui.make_persistent_id("fe_table_csv");
+    if let Some(t) = long_paste(ui, id) {
+        s.f.tb.csv = t;
+    }
+    if long_text(ui, th, cat, &s.f.tb.csv) {
+        if btn(ui, th, &cat.t("fe.remove")).clicked() {
+            s.f.tb.csv.clear();
+        }
+        return;
+    }
     ui.add(
         egui::TextEdit::multiline(&mut s.f.tb.csv)
+            .id(id)
             .hint_text("DN (mm),D (mm),N\n50,165,4\n80,200,8")
             .code_editor()
             .desired_rows(6)
@@ -379,7 +426,8 @@ mod tests {
         s.doc.link_table(&f, &t, Mode::Exact).unwrap();
         let f = family(&s);
         let types = table::types_from_rows(&f, &t, None).unwrap();
-        s.doc.set_types(&f, &types).unwrap();
+        make_types(&cat, &mut s, &f, Ok(types));
+        assert_eq!(s.msg, Some((false, "2 new, 0 changed, 0 unchanged types".into())));
         let f = family(&s);
         let r = f.resolve(f.type_values("DN80").unwrap(), &[]).unwrap();
         assert!((r.num("D").unwrap() - 0.2).abs() < 1e-12);
@@ -407,5 +455,70 @@ mod tests {
         let row = typed(&t, &["25".into(), "50".into(), "10,5".into()], NumberFormat::for_lang(Lang::De));
         let t = t.with_row(None, &row).unwrap();
         assert_eq!((t.rows(), t.cell(2, 2).as_str()), (3, "10.5"));
+    }
+
+    /// The longest table stays workable: in, linked, drawn on both tabs that show it, edited. The
+    /// types have the limit of a program-defined family and are refused in words.
+    #[test]
+    fn twenty_thousand_rows_do_not_freeze_the_editor() {
+        use std::io::Write;
+        let cat = Catalog::new(Lang::En);
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
+        let project = Project { families: vec![], drafts: vec![], imperial: false };
+        let mut csv = String::from("DN (mm)");
+        for c in 1..20 {
+            csv += &format!(",C{c} (mm)");
+        }
+        for r in 1..=table::MAX_ROWS {
+            csv += &format!("\n{r}");
+            for c in 1..20 {
+                csv += &format!(",{}", r * 10 + c);
+            }
+        }
+        let mut s = session();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut slow: Vec<(&str, f64)> = vec![];
+        let mut step = |what: &'static str, s: &mut Session, run: &mut dyn FnMut(&mut Session)| {
+            let t = std::time::Instant::now();
+            run(s);
+            slow.push((what, t.elapsed().as_secs_f64() * 1e3));
+        };
+        s.f.tb.csv = csv;
+        step("import", &mut s, &mut |s| {
+            let f = family(s);
+            take(&cat, s, &f, "mm");
+        });
+        assert_eq!(s.msg.as_ref().map(|m| m.0), Some(false), "{:?}", s.msg);
+        step("link", &mut s, &mut |s| {
+            let f = family(s);
+            s.doc.link_table(&f, &f.tables[0], Mode::Exact).unwrap();
+        });
+        let f = family(&s);
+        assert_eq!(f.tables[0].rows(), table::MAX_ROWS);
+        let before = s.doc.text().to_string();
+        let types = table::types_from_rows(&f, &f.tables[0], None).map_err(|m| refused("Sizes", m));
+        make_types(&cat, &mut s, &f, types);
+        assert_eq!((s.msg.as_ref().unwrap().0, s.doc.text()), (true, before.as_str()));
+        assert!(s.msg.as_ref().unwrap().1.contains("20000 rows give too many types, 5000 at most"), "{:?}", s.msg);
+        s.refresh();
+        for (what, tab) in [("three frames of the tables tab", super::super::Tab::Tables), ("three frames of the text tab", super::super::Tab::Text)] {
+            s.tab = tab;
+            step(what, &mut s, &mut |s| {
+                for _ in 0..3 {
+                    let _ = ctx.run(Default::default(), |c| {
+                        egui::CentralPanel::default().show(c, |ui| {
+                            super::super::tabs::show(ui, &th, &cat, s, &project, &mut vec![]);
+                        });
+                    });
+                }
+            });
+        }
+        // past the test capture, so a run keeps its numbers
+        let _ = writeln!(std::io::stderr(), "size table 20000x20 in the editor, ms: {slow:.0?}");
+        // a debug build on a shared runner; the limits catch a text laid out whole
+        for (what, ms) in slow {
+            let most = if what.contains("frames") { 3_000.0 } else { 20_000.0 };
+            assert!(ms < most, "{what}: {ms:.0} ms");
+        }
     }
 }

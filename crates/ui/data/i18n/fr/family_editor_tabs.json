@@ -71,6 +71,8 @@
  "fe.table.keys": "Colonnes clés",
  "fe.table.link": "Paramètres depuis les colonnes",
  "fe.table.types": "Types depuis les lignes",
+ "fe.table.types_done": "{added} nouveaux, {changed} modifiés, {same} types inchangés",
+ "fe.text.long": "Texte long : {n} caractères, seul le début est affiché",
  "fe.table.pattern": "Nom du type, p. ex. DN{DN}",
  "fe.table.remove": "Supprimer le tableau",
  "fe.table.exact": "Clé exacte",

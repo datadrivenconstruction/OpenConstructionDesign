@@ -71,6 +71,8 @@
  "fe.table.keys": "键列",
  "fe.table.link": "由列生成参数",
  "fe.table.types": "由行生成类型",
+ "fe.table.types_done": "{added} 个新类型，{changed} 个已更改，{same} 个未变",
+ "fe.text.long": "长文本：{n} 个字符，仅显示开头",
  "fe.table.pattern": "类型名称，例如 DN{DN}",
  "fe.table.remove": "删除表格",
  "fe.table.exact": "精确键值",

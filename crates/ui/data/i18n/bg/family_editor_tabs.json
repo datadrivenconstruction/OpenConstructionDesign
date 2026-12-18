@@ -71,6 +71,8 @@
  "fe.table.keys": "Ключови колони",
  "fe.table.link": "Параметри от колоните",
  "fe.table.types": "Типове от редовете",
+ "fe.table.types_done": "{added} нови, {changed} променени, {same} непроменени типа",
+ "fe.text.long": "Дълъг текст: {n} знака, показано е само началото",
  "fe.table.pattern": "Име на типа, напр. DN{DN}",
  "fe.table.remove": "Премахване на таблицата",
  "fe.table.exact": "Точен ключ",

@@ -71,6 +71,8 @@
  "fe.table.keys": "Schlüsselspalten",
  "fe.table.link": "Parameter aus Spalten",
  "fe.table.types": "Typen aus Zeilen",
+ "fe.table.types_done": "{added} neue, {changed} geänderte, {same} unveränderte Typen",
+ "fe.text.long": "Langer Text: {n} Zeichen, nur der Anfang wird gezeigt",
  "fe.table.pattern": "Typname, z. B. DN{DN}",
  "fe.table.remove": "Tabelle entfernen",
  "fe.table.exact": "Exakter Schlüssel",

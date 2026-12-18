@@ -10,19 +10,19 @@
 //!  "forms": [{"name": "Body", "extrude": {"circle": [0, 0, "D / 2"]}, "z": [0, "DN"]}]}
 //! ```
 //! `key` names one column or several (the first column when left out), `match` is exact, lower,
-//! upper or linear, `types` is a name pattern, or false for no types. A column without a
+//! upper or linear, `types` is a name pattern, or false for no types; a row joins the listed type
+//! of its name, which keeps its other values. A column without a
 //! parameter of its name gets one; a parameter with a formula of its own keeps it.
+
+use std::collections::HashMap;
 
 use ddc_geom::component::catalog::{self, CatalogError};
 use ddc_geom::component::define::Rejection;
-use ddc_geom::component::table::{self, Mode, Table};
+use ddc_geom::component::table::{self, Mode, Table, MAX_TYPES};
 use ddc_geom::component::{Kind, Value};
 use serde_json::{json, Map, Value as J};
 
 use crate::family_compose::{kind_of, problem, Prepared};
-
-/// Types one definition may get from its rows: each is built and checked before it is stored.
-pub const MAX_TYPES: usize = 5000;
 
 /// The table of one `tables` item; `kind` tells the kind of the parameter a column is named after.
 pub(crate) fn read(
@@ -109,8 +109,16 @@ pub(crate) fn expand(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepare
                 problem(p, format!("{path}/types"), "schema", m, Some("\"types\": false, then list the types in use".into()));
                 continue;
             }
+            let mut listed: HashMap<String, usize> =
+                types.iter().enumerate().filter_map(|(k, q)| Some((q["name"].as_str()?.replace('"', "'"), k))).collect();
+            let mut joined = 0;
             for r in 0..t.rows() {
                 match table::type_name(&t, r, pattern) {
+                    // taken once: two rows of one name stay an error
+                    Ok(n) if listed.get(&n).is_some_and(|k| join(&mut types[*k], key_values(&t, r))) => {
+                        listed.remove(&n);
+                        joined += 1;
+                    }
                     Ok(n) => types.push(json!({"name": n, "values": key_values(&t, r)})),
                     Err(m) => {
                         problem(p, format!("{path}/types"), "schema", m, None);
@@ -118,7 +126,8 @@ pub(crate) fn expand(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepare
                     }
                 }
             }
-            p.repairs.push(format!("table {}: {} types", t.name, t.rows()));
+            let with = if joined > 0 { format!(", {joined} of them joined with the listed type of that name") } else { String::new() };
+            p.repairs.push(format!("table {}: {} types{with}", t.name, t.rows()));
         }
         out.push(json!({"name": t.name, "key": keys, "csv": t.csv()}));
     }
@@ -127,6 +136,15 @@ pub(crate) fn expand(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepare
     }
     o.insert("params".into(), J::Array(params));
     o.insert("tables".into(), J::Array(out));
+}
+
+/// Sets the row's values on a listed type and keeps its others.
+fn join(ty: &mut J, row: Map<String, J>) -> bool {
+    let Some(o) = ty.as_object_mut() else { return false };
+    let Some(values) = o.entry("values").or_insert_with(|| json!({})).as_object_mut() else { return false };
+    values.retain(|n, _| !row.keys().any(|k| k.eq_ignore_ascii_case(n)));
+    values.extend(row);
+    true
 }
 
 /// Key cells of a row, each with the unit of its column.

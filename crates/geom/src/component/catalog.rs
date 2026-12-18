@@ -192,7 +192,7 @@ pub(super) fn is_number_text(s: &str) -> bool {
 }
 
 /// Equal within the precision the catalog text carries.
-fn same(a: &Value, b: &Value) -> bool {
+pub(super) fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Num(x), Value::Num(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
         _ => a == b,
