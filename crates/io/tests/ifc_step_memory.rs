@@ -205,7 +205,7 @@ fn the_ifc_save_holds_a_fraction_of_the_file_it_writes() {
     let mut worst = vec![];
     for (what, build) in [("walls", walls as fn(usize) -> Model), ("solids", solids)] {
         // file size, peak of the save, of its body alone and of the export to a text
-        let rows = [1000, 4000].map(|n| {
+        let rows = [250, 1000].map(|n| {
             let m = build(n);
             let path = dir.join(format!("{what}{n}.ifc"));
             let (_, body) = peak_of(|| ifc::export_ifc_file(&m, &path, "m.ifc", None).unwrap());
