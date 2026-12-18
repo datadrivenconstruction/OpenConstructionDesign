@@ -14,6 +14,7 @@ use crate::pdf;
 
 mod anno;
 mod annot;
+mod declutter;
 mod dset;
 mod dset_area;
 mod dset_check;
@@ -844,7 +845,12 @@ pub fn compose_stamped(
         // an edge twice in the view (two bodies share it) or without length draws once, or not at all
         let mut seen_edges = std::collections::HashSet::new();
         let style = styles.get(k).and_then(|s| s.as_ref());
-        for p in &vp.view.prims {
+        let first = pen.out.len();
+        let walls = declutter::cut_edges(&vp.view.prims, &tf);
+        // the background of a building drawing goes first, so the building covers it
+        let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
+        let back = vp.view.prims.iter().filter(|p| quiet(p));
+        for p in back.chain(vp.view.prims.iter().filter(|p| !quiet(p))) {
             let first_mark = pen.out.len();
             let paint = style.and_then(|s| s.paint_of(p));
             // under the hatch: the override fill; at a small scale a solid fill replaces it
@@ -933,9 +939,9 @@ pub fn compose_stamped(
                 }
                 ViewPrim::Tag { tag } => {
                     let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
-                    let lines = tag_lines(tag, &unit, &sep, show);
                     let th = wt.tag;
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
+                    let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
                     let (hw, hh) = tag_half(&lines, th);
                     let frame = match tag.cat {
                         TagCat::Window => {
@@ -1037,8 +1043,10 @@ pub fn compose_stamped(
                         pen.line(r, true, wt.cut, CUT);
                     }
                 }
-                ViewPrim::Edge { class, a, b, .. } => {
+                ViewPrim::Edge { class, a, b, table, .. } => {
                     let (w, l) = match class {
+                        // furniture and fixtures stand back behind the building's own edges
+                        LineClass::Projection if *table == "comp" => (wt.thin, PROJ),
                         LineClass::Projection => (wt.outline, PROJ),
                         LineClass::Beyond | LineClass::Overhead => (wt.thin, BEYOND),
                     };
@@ -1178,11 +1186,18 @@ pub fn compose_stamped(
             }
             if let Some(s) = style {
                 s.restyle(pen.out, first_mark, p, paint, &wt);
+                if s.is_quiet(p) {
+                    view_style::soften(&mut pen.out[first_mark..], wt.thin);
+                }
             }
+        }
+        for ring in declutter::contours(&declutter::facade_edges(&vp.view.prims, &quiet, &tf)) {
+            pen.line(ring, true, (wt.cut + wt.outline) / 2.0, PROJ);
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
-        actx.flush_inner(&mut pen, inner);
+        actx.flush_inner(&mut pen, inner, &walls);
+        declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);
             let th = wt.tag + 1.5;

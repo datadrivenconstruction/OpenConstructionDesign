@@ -933,9 +933,19 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         logo: project_logo(m),
         words: Some(ctx.text),
     };
+    // the plans, sections and elevations of a drawing set are drawings of the building
+    let key = s.fields.get(ddc_model::DSET_FIELD).map_or("", String::as_str);
+    let of_building = ["plan:", "sections", "elevations"].iter().any(|k| key.starts_with(k));
+    let site = if of_building { Some(m.site_elements().map_err(me)?) } else { None };
     let styles: Vec<Option<ViewStyle>> = vps
         .iter()
-        .map(|(_, v)| ViewStyle::of(m, &v.view).map(|s| Some(s.with_scale(v.scale))))
+        .map(|(_, v)| -> Result<Option<ViewStyle>, ddc_model::Error> {
+            let st = ViewStyle::of(m, &v.view)?.with_scale(v.scale);
+            Ok(Some(match &site {
+                Some(site) => st.of_building(site.clone()),
+                None => st,
+            }))
+        })
         .collect::<Result<_, _>>()
         .map_err(me)?;
     let own_stamp = tpl.as_ref().map(|t| OwnStamp {
