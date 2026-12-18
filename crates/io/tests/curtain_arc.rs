@@ -53,7 +53,7 @@ fn ifc_gives_the_arc_back() {
 fn dxf_faces_follow_the_arc() {
     let (m, _) = arc();
     let (set, _) = MeshSet::from_model(&m).unwrap();
-    let (text, st) = write_string(&set, &DxfOptions::standard(&set, &[("L1".into(), 0.0)], Units::Metres)).unwrap();
+    let (text, st) = write_string(&set, &DxfOptions::standard(&set, &[("L1".into(), 0.0)], Units::Metre)).unwrap();
     assert!(st.faces > 0 && st.lines > 0, "{st:?}");
     // corner y of every 3D face: group codes 20 to 23 after a 3DFACE
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
