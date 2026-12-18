@@ -251,7 +251,17 @@ impl Model {
         for (_, s) in self.steel_conns()? {
             take(&mut joined, &mut held, &s.members);
         }
-        for s in self.steel_conn_candidates(None, level)? {
+        for mut s in self.steel_conn_candidates(None, level)? {
+            // a brace end at a node of two hosts comes up with either: the first one has it
+            let host = s.members.first().and_then(|k| index.get(k).copied());
+            let braced = s.members.iter().any(|k| k.0 == "brace");
+            s.members.retain(|k| {
+                let end = host.zip(index.get(k).copied()).filter(|(h, i)| h != i && k.0 == "brace").and_then(|(h, i)| end_at(i, h).map(|e| (i, e)));
+                end.is_none_or(|e| !held.contains(&e))
+            });
+            if s.members.len() < 2 || (braced && !s.members.iter().any(|k| k.0 == "brace")) {
+                continue;
+            }
             let steel = s.members.iter().all(|k| mat(k) == Mat::Steel);
             // a steel brace takes a gusset on any host; other pairs go by their materials below
             let gusset = s.members.iter().any(|k| k.0 == "brace" && mat(k) == Mat::Steel);

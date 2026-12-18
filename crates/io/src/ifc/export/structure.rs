@@ -177,14 +177,26 @@ pub(super) struct Bodies {
     axes: HashMap<i64, FootAxis>,
     spline_of: HashMap<i64, i64>,
     spline_axes: HashMap<i64, FootAxis>,
+    /// The exact row of every brace as `DDC_Member` fields.
+    braces: HashMap<i64, Vec<(&'static str, String)>>,
 }
 
 pub(super) fn load(model: &Model) -> Result<Bodies, String> {
     let mut b = Bodies::default();
+    let types = model.member_types().map_err(|e| e.to_string())?;
     for p in model.struct_part_bodies(None).map_err(|e| e.to_string())? {
         // an empty tessellation is invalid STEP: no product for it
         if p.mesh.triangles.is_empty() {
             continue;
+        }
+        if p.kind == "brace" {
+            let sp = model.brace(p.id).map_err(|e| e.to_string())?;
+            if let Some((_, name, shape, mat)) = types.iter().find(|t| t.0 == sp.member_type) {
+                let spec = [sp.a.0, sp.a.1, sp.a.2, sp.b.0, sp.b.1, sp.b.2, sp.rotation].map(|v| format!("{v:?}")).join(" ");
+                let field = |v: &str| format!("IFCTEXT({})", text(v));
+                let row = vec![("Kind", field("brace")), ("Type", field(name)), ("Shape", field(&shape.text())), ("Material", field(mat)), ("Spec", field(&spec))];
+                b.braces.insert(p.id, row);
+            }
         }
         if p.kind == "strip_footing" && !b.axes.contains_key(&p.id) && !b.spline_of.contains_key(&p.id) {
             match model.strip_footing_axis(p.id).map_err(|e| e.to_string())? {
@@ -365,6 +377,9 @@ pub(super) fn export(
                 tail.push(s(".CAST_IN_PLACE."));
             }
             let e = c.rooted(ent, &key, 0, &pname, &tail);
+            if let Some(row) = bodies.braces.get(&id).filter(|_| kind == "brace") {
+                super::mep::pset(c, "brace-pset", id, "DDC_Member", e, row.clone());
+            }
             // the types of footings are IfcFootingType, which a pile cannot take
             if !pile && matches!(kind, "footing" | "strip_footing" | "raft") {
                 let table = if kind == "footing" { "iso_footing" } else { kind };

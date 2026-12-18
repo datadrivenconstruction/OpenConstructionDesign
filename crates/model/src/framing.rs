@@ -312,6 +312,12 @@ fn system_spec(db: &Connection, id: i64) -> Result<BeamSystemSpec, Error> {
     Ok(s)
 }
 
+/// Writes a brace row (import), anchors included when the spec names them.
+pub fn put_brace(db: &Connection, s: &BraceSpec, id: Option<i64>) -> Result<i64, Error> {
+    check_brace(db, s)?;
+    insert_brace(db, s, id)
+}
+
 fn insert_brace(db: &Connection, s: &BraceSpec, id: Option<i64>) -> Result<i64, Error> {
     let h = |a: Option<Anchor>| (a.map(|a| a.host.text()), a.map(|a| a.id), a.map(|a| a.t));
     let (ha, ra, ta) = h(s.start);
