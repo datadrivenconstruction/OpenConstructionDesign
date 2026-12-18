@@ -69,12 +69,13 @@ pub fn valid_view(v: &str) -> bool {
 }
 
 /// The saved 3D view a `--view` value names: `3d:NAME` (any name) or a bare name that is no
-/// keyword and has no colon. The project is asked at render time; none by that name is an error
+/// keyword (in any letter case) and has no colon. The project is asked at render time; none by that name is an error
 /// that lists the ones it has.
 pub fn saved_view_name(v: &str) -> Option<&str> {
     let name = match v.strip_prefix("3d:") {
         Some(n) => n,
-        None if VIEWS.contains(&v) || v.contains(':') => return None,
+        // a keyword in other letters (`3D`, `Plan`) is a typo, not a name: `3d:NAME` reaches a view called so
+        None if v.contains(':') || VIEWS.iter().any(|k| k.eq_ignore_ascii_case(v.trim())) => return None,
         None => v,
     };
     let name = name.trim();
@@ -874,6 +875,11 @@ mod tests {
         for none in ["plan", "3d", "both", "all", "section", "section:1", "plan:1", "3d:", "3d:  ", ""] {
             assert_eq!(saved_view_name(none), None, "{none}");
         }
+        for typo in ["3D", "Plan", " BOTH ", "Section", "ALL"] {
+            assert_eq!(saved_view_name(typo), None, "{typo}");
+            assert!(!accepts_view(typo), "{typo} fails at parse time, not after the project is read");
+        }
+        assert_eq!(saved_view_name("3d:Plan"), Some("Plan"));
         assert!(accepts_view("Front") && accepts_view("3d:Front") && accepts_view("elevation:S"));
         assert!(!accepts_view("plan:1") && !accepts_view("section:"));
         assert_eq!(shots("Front"), &[Shot::View3d]);
