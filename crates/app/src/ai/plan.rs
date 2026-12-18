@@ -1329,11 +1329,14 @@ pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
     let listed = rows::listed(ed);
     let mut known = query::known_keys(&listed);
     if listed.iter().any(|r| matches!(r.cat, "wall" | "door" | "window" | "opening")) {
-        for k in [rows::IS_EXTERNAL, rows::INTERIOR] {
+        for k in [rows::IS_EXTERNAL, rows::INTERIOR, rows::FACADE, rows::ORIENTATION] {
             if !known.iter().any(|x| x == k) {
                 known.push(k.to_string());
             }
         }
+    }
+    if listed.iter().any(|r| r.cat == "room") && !known.iter().any(|x| x == rows::ROOM) {
+        known.push(rows::ROOM.to_string());
     }
     let bad: Vec<String> = asked.into_iter().filter(|k| !known.contains(k)).collect();
     if bad.is_empty() {

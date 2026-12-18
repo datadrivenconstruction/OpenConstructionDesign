@@ -1236,7 +1236,11 @@ impl<'a> Filter<'a> {
                 };
                 // built-in type labels match in every UI language (matching is data, display is UI)
                 let alt: &[String] = if key == "type" { builtin_type_names(r.cat) } else { &[] };
-                let any = |f: &dyn Fn(&str) -> bool| f(&t) || alt.iter().any(|a| f(&lower(a)));
+                // a property held several times (the rooms a door borders) matches by any value
+                let more: Vec<String> = r.props.iter().filter(|p| p.0 == *key).skip(1).map(|p| lower(&p.1)).collect();
+                let any = |f: &dyn Fn(&str) -> bool| {
+                    f(&t) || more.iter().any(|m| f(m)) || alt.iter().any(|a| f(&lower(a)))
+                };
                 match op {
                     Op::Eq => any(&|t: &str| glob(t, lv)),
                     Op::Ne => !any(&|t: &str| glob(t, lv)),
