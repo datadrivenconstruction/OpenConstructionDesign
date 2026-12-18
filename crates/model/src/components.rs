@@ -1590,7 +1590,7 @@ impl Model {
                                 None => {
                                     let (f, _) = cache.ctype(&self.db, ctype)?;
                                     let lod = if is_plant(&f) { crowd } else { lod };
-                                    match f.build_lenient(&r, lod) {
+                                    match f.build_lenient_shown(&r, lod) {
                                         Ok((b, _)) => {
                                             scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
                                             scene.lods.push(coarser(&f, &r, lod, &b));
@@ -1821,7 +1821,7 @@ impl Model {
         let (f, tv) = cache.ctype(&self.db, ctype)?;
         let iv = f.assignments(&vals).map_err(fam_err)?;
         let r = f.resolve(&tv, &iv).map_err(fam_err)?;
-        let (b, _) = f.build_lenient(&r, lod).map_err(fam_err)?;
+        let (b, _) = f.build_lenient_shown(&r, lod).map_err(fam_err)?;
         Ok(((*f).clone(), r, b))
     }
 }

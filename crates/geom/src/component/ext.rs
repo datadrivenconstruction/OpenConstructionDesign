@@ -781,7 +781,7 @@ impl Ext {
             let built = place.and_then(|p| {
                 let e = |e: FamilyError| gerr(format!("{}: {e}", p.family.name));
                 let cr = p.family.resolve(&p.values, &[]).map_err(e)?;
-                let cb = p.family.build_in(&cr, lod, inner.as_mut()).map_err(e)?;
+                let cb = p.family.build_in(&cr, lod, inner.as_mut(), false).map_err(e)?;
                 Ok((p, cb))
             });
             let (p, cb) = match (built, faults.as_mut()) {
