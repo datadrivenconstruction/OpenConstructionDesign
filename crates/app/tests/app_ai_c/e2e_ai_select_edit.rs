@@ -462,3 +462,102 @@ fn furniture_of_a_room_moves_and_the_other_rooms_keep_theirs() {
     assert_eq!(changes(&r[0]).1, 1, "{}", r[0]);
     assert_eq!(moved(&before, &snap(&s.ed, "comp")).len(), 1);
 }
+
+// ---- facade on awkward plans ----
+
+/// Closed walls through `pts` in the order given, a window in the middle of each; the walls.
+fn ring(ed: &mut Editor, pts: &[(f64, f64)]) -> Vec<i64> {
+    let level = ed.level;
+    let mut out = vec![];
+    for k in 0..pts.len() {
+        let (a, b) = (pts[k], pts[(k + 1) % pts.len()]);
+        let w = add_wall(ed, level, a, b);
+        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        let s = OpeningSpec { along: len / 2.0 - 0.6, width: 1.2, sill: 0.9, height: 1.2, kind: "window".to_string() };
+        ed.model.add_opening(w, &s).unwrap();
+        out.push(w);
+    }
+    ed.reload().unwrap();
+    out
+}
+
+/// For each compass side the windows of `build`'s walls that face it: the filter finds exactly those.
+fn facades_match(build: impl Fn() -> (Editor, Vec<(i64, &'static str)>), north: f64) {
+    for side in ["north", "south", "east", "west"] {
+        let (mut ed, walls) = build();
+        if north != 0.0 {
+            let e = ddc_model::GeoEdit { north_deg: Some(north), ..Default::default() };
+            ed.model.edit_georef(&e).unwrap();
+        }
+        let mut want: Vec<i64> = walls.iter().filter(|w| w.1 == side).flat_map(|w| windows_on(&ed, w.0)).collect();
+        want.sort_unstable();
+        let before = snap(&ed, "opening");
+        let filter = format!("windows facade={side}");
+        if want.is_empty() {
+            let (_s, res) = turn_of(&mut ed, vec![("query_elements", json!({"filter": filter}))]);
+            assert_eq!(parsed(&res[0].0)["total"], 0, "{side}: {}", res[0].0);
+            continue;
+        }
+        ok(&mut ed, vec![("update_elements", json!({"title": "Mark", "target": {"filter": filter}, "set": {"height": 1.1}}))]);
+        assert_eq!(moved(&before, &snap(&ed, "opening")), want, "windows facing {side}");
+    }
+}
+
+fn l_shape(reverse: bool) -> (Editor, Vec<(i64, &'static str)>) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut pts = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 4.0), (6.0, 4.0), (6.0, 8.0), (0.0, 8.0)];
+    let mut sides = vec!["south", "east", "north", "east", "north", "west"];
+    if reverse {
+        // the same outline drawn the other way round: each wall now runs from its old end
+        pts.reverse();
+        sides.reverse();
+        sides.rotate_left(1);
+    }
+    let walls = ring(&mut ed, &pts);
+    (ed, walls.into_iter().zip(sides).collect())
+}
+
+#[test]
+fn an_l_shaped_plan_has_the_same_facades_drawn_either_way() {
+    facades_match(|| l_shape(false), 0.0);
+    facades_match(|| l_shape(true), 0.0);
+}
+
+#[test]
+fn a_courtyard_wall_faces_the_courtyard() {
+    facades_match(
+        || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let mut walls = ring(&mut ed, &[(0.0, 0.0), (12.0, 0.0), (12.0, 12.0), (0.0, 12.0)]);
+            walls.extend(ring(&mut ed, &[(4.0, 4.0), (4.0, 8.0), (8.0, 8.0), (8.0, 4.0)]));
+            let sides = ["south", "east", "north", "west", "east", "south", "west", "north"];
+            (ed, walls.into_iter().zip(sides).collect())
+        },
+        0.0,
+    );
+}
+
+#[test]
+fn two_buildings_on_one_level_each_face_all_four_ways() {
+    facades_match(
+        || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let mut walls = ring(&mut ed, &[(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)]);
+            walls.extend(ring(&mut ed, &[(20.0, 6.0), (30.0, 6.0), (30.0, 0.0), (20.0, 0.0)]));
+            let sides = ["south", "east", "north", "west", "north", "east", "south", "west"];
+            (ed, walls.into_iter().zip(sides).collect())
+        },
+        0.0,
+    );
+}
+
+#[test]
+fn the_facade_follows_the_true_north_of_the_site() {
+    // north turned 90 degrees: the plan's +x side looks to survey south, +y to survey west
+    let build = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let walls = ring(&mut ed, &[(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)]);
+        (ed, walls.into_iter().zip(["west", "south", "east", "north"]).collect())
+    };
+    facades_match(build, 90.0);
+}
