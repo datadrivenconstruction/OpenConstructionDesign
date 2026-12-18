@@ -49,6 +49,7 @@
 "cmd.data.export_dwg.desc": "0ffac85d",
 "cmd.mgr.scope": "4b551944",
 "cmd.mgr.scope.desc": "64d7ab18",
+"cmd_noeffect.hidden": "40992de2",
 "cmd_noeffect.level": "02987258",
 "cmd_noeffect.none": "7ccf5251",
 "cmd_noeffect.select": "3487cb86",

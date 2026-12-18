@@ -2,5 +2,6 @@
  "cmd_noeffect.level": "{name}: projekt zatím nemá žádné podlaží. Nejprve přidejte podlaží.",
  "cmd_noeffect.select": "{name}: nic není vybráno. Vyberte prvky a spusťte příkaz znovu.",
  "cmd_noeffect.type": "{name} nefunguje s vybraným prvkem ({what}). Vyberte vhodné prvky.",
+ "cmd_noeffect.hidden": "{name}: nic není dočasně skryto ani izolováno.",
  "cmd_noeffect.none": "{name} nic nezměnil. Zkontrolujte výběr a aktivní podlaží."
 }
