@@ -817,12 +817,13 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             spacing,
             mullion,
             spandrel,
+            bulge,
         } => NewEl::Generic {
             cat: Cat::CurtainWall,
             level: Some(level(*l)),
             at: vec![at2(*a), at2(*b)],
             ty: None,
-            fields: vec![
+            fields: [
                 text("name", name),
                 len("base_offset", *base_offset),
                 len("height", *height),
@@ -831,7 +832,10 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                 len("mullion_w", mullion.0),
                 len("mullion_d", mullion.1),
                 len("spandrel", *spandrel),
-            ],
+            ]
+            .into_iter()
+            .chain((*bulge != 0.0).then(|| plain("bulge", serde_json::json!(*bulge))))
+            .collect(),
         },
         NewElem::Shaft {
             level: l,
@@ -1827,6 +1831,7 @@ fn lift_generic(
             spacing: (f.num("spacing_u")?, f.num("spacing_v")?),
             mullion: (f.num("mullion_w")?, f.num("mullion_d")?),
             spandrel: f.num("spandrel").unwrap_or(0.0),
+            bulge: f.num_or("bulge", 0.0)?,
         },
         Cat::Shaft => NewElem::Shaft {
             level,

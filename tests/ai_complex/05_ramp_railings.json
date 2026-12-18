@@ -1,0 +1,111 @@
+{
+ "prompt": "A ramp up to the terrace with railings that follow it and a balustrade round the terrace",
+ "calls": [
+  [
+   "create_level",
+   {
+    "title": "Terrace",
+    "name": "Terrace",
+    "elevation": 0.9
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Ramp",
+    "cat": "ramp",
+    "items": [
+     {
+      "path": [
+       [
+        0,
+        0
+       ],
+       [
+        7,
+        0
+       ],
+       [
+        7,
+        8
+       ]
+      ],
+      "top_level": "Terrace"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Ramp railings",
+    "cat": "railing",
+    "items": [
+     {
+      "ramp": "ramp:1",
+      "side": "left"
+     },
+     {
+      "ramp": "ramp:1",
+      "side": "right"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Terrace",
+    "cat": "floor",
+    "items": [
+     {
+      "outer": [
+       [
+        4,
+        8
+       ],
+       [
+        12,
+        8
+       ],
+       [
+        12,
+        14
+       ],
+       [
+        4,
+        14
+       ]
+      ],
+      "level": "Terrace"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Terrace balustrade",
+    "cat": "railing",
+    "items": [
+     {
+      "floor": "floor:n1",
+      "from": [
+       7.6,
+       8.0
+      ],
+      "to": [
+       6.4,
+       8.0
+      ]
+     }
+    ]
+   }
+  ]
+ ],
+ "expect": {
+  "ramp": 1,
+  "railing": 3,
+  "slab": 1
+ }
+}

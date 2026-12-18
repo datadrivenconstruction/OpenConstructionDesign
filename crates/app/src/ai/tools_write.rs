@@ -664,7 +664,7 @@ fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
             "core", "turn",
         ],
         "mep" => &["points", "domain", "system", "dn", "material", "diameter", "width", "height"],
-        "curtain" => &["a", "b", "name", "base_offset", "height", "spacing", "mullion", "spandrel"],
+        "curtain" => &["a", "b", "name", "base_offset", "height", "spacing", "mullion", "spandrel", "bulge"],
         _ => return None,
     })
 }
@@ -935,6 +935,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             spacing: pos2(o, "spacing", (1.5, 1.5))?,
             mullion: pos2(o, "mullion", (0.05, 0.15))?,
             spandrel: f(o, "spandrel", 0.0)?,
+            bulge: f(o, "bulge", 0.0)?,
         },
         other => return super::create_more::new_elem(c, other, o, level),
     })

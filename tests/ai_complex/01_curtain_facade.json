@@ -1,0 +1,185 @@
+{
+ "prompt": "A glazed two-storey entrance facade with a double door, vents and solid corner panels",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Back and side walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       12,
+       0
+      ],
+      "b": [
+       12,
+       9
+      ],
+      "height": 7.5
+     },
+     {
+      "a": [
+       12,
+       9
+      ],
+      "b": [
+       0,
+       9
+      ],
+      "height": 7.5
+     },
+     {
+      "a": [
+       0,
+       9
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 7.5
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Entrance curtain wall",
+    "cat": "curtain",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       12,
+       0
+      ],
+      "height": 7.5,
+      "spacing": [
+       1.5,
+       2.5
+      ],
+      "mullion": [
+       0.06,
+       0.2
+      ],
+      "name": "Entrance facade"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Ground slab",
+    "cat": "floor",
+    "items": [
+     {
+      "outer": [
+       [
+        0,
+        0
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        12,
+        9
+       ],
+       [
+        0,
+        9
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Flat roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        12,
+        9
+       ],
+       [
+        0,
+        9
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Doors and vents",
+    "target": {
+     "refs": [
+      "curtain:n4"
+     ]
+    },
+    "set": {
+     "panels": [
+      [
+       3,
+       0,
+       "door"
+      ],
+      [
+       4,
+       0,
+       "door"
+      ],
+      [
+       1,
+       1,
+       "window"
+      ],
+      [
+       6,
+       1,
+       "window"
+      ],
+      [
+       0,
+       2,
+       "solid"
+      ],
+      [
+       7,
+       2,
+       "solid"
+      ]
+     ]
+    }
+   }
+  ]
+ ],
+ "expect": {
+  "curtain_wall": 1,
+  "wall": 3,
+  "slab": 1,
+  "roof": 1
+ }
+}

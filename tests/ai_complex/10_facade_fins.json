@@ -1,0 +1,99 @@
+{
+ "prompt": "Vertical fins that turn to a point, horizontal brise-soleil and a perforated screen",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       24,
+       0
+      ],
+      "height": 10.0
+     },
+     {
+      "a": [
+       24,
+       0
+      ],
+      "b": [
+       24,
+       10
+      ],
+      "height": 10.0
+     },
+     {
+      "a": [
+       24,
+       10
+      ],
+      "b": [
+       0,
+       10
+      ],
+      "height": 10.0
+     },
+     {
+      "a": [
+       0,
+       10
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 10.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ],
+       [
+        24,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   "run_script",
+   {
+    "title": "Fins, brise-soleil and screen",
+    "script": "-- south fins swing to an attractor, east brise-soleil, west perforated screen\nfins{from = vec3(0.4, -0.45, 0), to = vec3(23.6, -0.45, 0), height = 10, direction = 'vertical', spacing = 0.8,\n     depth = '0.6 m', thickness = '0.03 m', mode = 'attractor', attractor = vec3(12, -6, 5)}\nfins{from = vec3(24.45, 0.4, 0.3), to = vec3(24.45, 9.6, 0.3), height = 9.4, direction = 'horizontal', spacing = 0.45,\n     depth = '0.45 m', thickness = '0.03 m', mode = 'fixed'}\nperforated_panel{from = vec3(-0.7, 0.5, 0), to = vec3(-0.7, 9.5, 0), count = 3, height = 8.5, base = 0.5, cells = 60,\n     seed = 7, attractor = vec3(-3, 5, 5)}\naudit{strict = false}\n",
+    "params": {}
+   }
+  ]
+ ],
+ "expect": {
+  "wall": 4,
+  "roof": 1
+ }
+}

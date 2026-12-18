@@ -234,9 +234,13 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
             let e = ddc_ai::ProviderError::Auth;
             (p, vec![vec![Script::Err(e)]], ddc_ai::Mode::Propose)
         }
+        w if w.starts_with("file:") => {
+            let (p, s) = from_file(&w["file:".len()..])?;
+            (p, s, ddc_ai::Mode::Propose)
+        }
         _ => {
             let (p, s, m) = turns(which)
-                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|view-crop|section-crop|restored")?;
+                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|view-crop|section-crop|restored|file:PATH")?;
             (p.to_string(), s, m)
         }
     };
@@ -250,6 +254,29 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     };
     // `grow` runs on while the script takes frames (`ai-wait` with a `seq`)
     start(app, which, prompt, provider, mode, grow)
+}
+
+/// `file:PATH`: a scripted turn from a JSON file `{"prompt": text, "calls": [[tool, args], ...]}`,
+/// one model answer per call and a closing text, as the offline end-to-end cases run it.
+pub fn from_file(path: &str) -> Result<(String, Vec<Vec<Script>>), String> {
+    let text = std::fs::read_to_string(path.trim()).map_err(|e| format!("{path}: {e}"))?;
+    script_of(&text).map_err(|e| format!("{path}: {e}"))
+}
+
+/// The prompt and the answers of such a JSON text.
+pub fn script_of(text: &str) -> Result<(String, Vec<Vec<Script>>), String> {
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let prompt = v["prompt"].as_str().unwrap_or("Build it").to_string();
+    let calls = v["calls"].as_array().ok_or("no calls list")?;
+    let mut out = vec![];
+    for (i, c) in calls.iter().enumerate() {
+        let (Some(name), Some(args)) = (c.get(0).and_then(|n| n.as_str()), c.get(1)) else {
+            return Err(format!("call {}: [tool, args]", i + 1));
+        };
+        out.push(vec![Script::Tool { name: name.to_string(), args: args.clone() }]);
+    }
+    out.push(vec![Script::Text(v["answer"].as_str().unwrap_or("Done: **Apply** to keep it.").to_string())]);
+    Ok((prompt, out))
 }
 
 /// A project near its money limit (`cost-warn`: the meter turns to a warning), or at it
