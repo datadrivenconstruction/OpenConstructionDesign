@@ -1755,9 +1755,9 @@ mod tests {
         })
     }
 
-    /// `got` is `want` as painted, left-to-right or in right-to-left display order.
+    /// `got` is `want` as stored (accessibility labels) or as painted, in either direction.
     fn is(got: &str, want: &str) -> bool {
-        [false, true].iter().any(|r| got == ddc_ui::rtl::display_for(want, *r).as_ref())
+        got == want || [false, true].iter().any(|r| got == ddc_ui::rtl::display_for(want, *r).as_ref())
     }
 
     /// A new app whose project the cloud list is bound to already: its first frame would
