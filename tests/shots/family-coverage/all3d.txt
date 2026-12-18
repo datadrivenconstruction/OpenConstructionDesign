@@ -66,6 +66,7 @@ size 900x700
 coverage-demo 10
 run view.3d
 wait 2
+cam 0.7,-0.9,1.9 0,0,2.65
 frames 20
 shot cov_10_diffuser_square.png
 reset
@@ -73,6 +74,7 @@ size 900x700
 coverage-demo 11
 run view.3d
 wait 2
+cam 0.7,-0.9,1.9 0,0,2.65
 frames 20
 shot cov_11_diffuser_round.png
 reset
@@ -87,6 +89,7 @@ size 900x700
 coverage-demo 13
 run view.3d
 wait 2
+cam 1.7,-1.5,1.6 0,0.28,2.55
 frames 20
 shot cov_13_fan_coil.png
 reset
@@ -94,6 +97,7 @@ size 900x700
 coverage-demo 14
 run view.3d
 wait 2
+cam 0.9,1.9,2.0 0,0,1.65
 frames 20
 shot cov_14_distribution_panel.png
 reset
@@ -101,6 +105,7 @@ size 900x700
 coverage-demo 15
 run view.3d
 wait 2
+cam 0.9,-1.1,1.8 0,0,2.68
 frames 20
 shot cov_15_recessed_luminaire.png
 reset
@@ -108,6 +113,7 @@ size 900x700
 coverage-demo 16
 run view.3d
 wait 2
+cam 0.45,0.9,0.55 0,0,0.3
 frames 20
 shot cov_16_socket_outlet.png
 reset
