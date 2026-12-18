@@ -1365,10 +1365,10 @@ mod tests {
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         };
         let s = Scene::new(vec![pane]);
-        // the eye where the pane mirrors the noon sun: across from it, as high
-        let (az, el) = SkyPreset::Noon.sun_angles();
+        // the eye where the pane mirrors the noon sun (south, 58 degrees up): north, 58 degrees up
+        let (_, el) = SkyPreset::Noon.sun_angles();
         let cam = OrbitCamera {
-            yaw: (-az.to_radians().cos()).atan2(-az.to_radians().sin()),
+            yaw: std::f32::consts::FRAC_PI_2,
             pitch: el.to_radians(),
             distance: 9.0,
             scene_radius: 3.0,
@@ -1541,13 +1541,20 @@ mod tests {
         let without = Scene::new(vec![slab, SceneMesh { positions: vec![[0., 0., 0.6]; 4], ..axis }]);
         let mut cam = OrbitCamera::default();
         cam.fit(&with.bounds.unwrap(), 1.0);
-        let real = Look { realistic: true, frames: 2, bloom: false, sky: Some(SkyPreset::Noon), ..Look::default() };
-        let Ok(a) = render_rgba(&with, &cam, (96, 96), &real) else {
-            return eprintln!("offscreen skipped: no adapter");
+        // the app's realistic frames: crease edges belong to the line styles
+        let real = |s: &Scene| {
+            let mut v = Views::new(s, 1, (96, 96))?;
+            v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(1, false) });
+            v.sky = Some(SkyPreset::Noon);
+            Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
         };
-        let b = render_rgba(&without, &cam, (96, 96), &real).unwrap();
+        let a = match real(&with) {
+            Ok(a) => a,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        let b = real(&without).unwrap();
         let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(x, y)| x.abs_diff(**y) > 3).count();
-        assert_eq!(apart(&a.rgba, &b.rgba), 0, "the axis shows in the realistic style");
+        assert_eq!(apart(&a, &b), 0, "the axis shows in the realistic style");
         let a = render_rgba(&with, &cam, (96, 96), &Look::default()).unwrap();
         let b = render_rgba(&without, &cam, (96, 96), &Look::default()).unwrap();
         assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");

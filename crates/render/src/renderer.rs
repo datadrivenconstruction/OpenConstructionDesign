@@ -848,7 +848,8 @@ impl MainSet {
                 tri,
                 blend,
                 (false, less_eq),
-                none,
+                // as far back as the faces: the opaque meadow stays under a slab that lies on it
+                FACE_BIAS,
             ),
             mp(("vs", Some("fs_xray")), true, tri, blend, (false, less_eq), none),
         ]
