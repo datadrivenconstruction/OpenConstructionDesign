@@ -186,14 +186,12 @@ pub fn note_part(r: &ddc_model::material_look::Resolved) {
         return;
     }
     let t = LookTex::of(r);
+    if t.texture == "wood" {
+        ddc_render::grain::mark(t.rgb);
+    }
     PARTS.with(|p| {
         p.borrow_mut().entry(t.key()).or_insert(t);
     });
-}
-
-/// Whether a component colour is that of a wooden look, whose grain runs along the member.
-pub fn grained(rgb: [u8; 3]) -> bool {
-    PARTS.with(|p| p.borrow().values().any(|t| t.rgb == rgb && t.texture == "wood"))
 }
 
 fn parts_known() -> usize {

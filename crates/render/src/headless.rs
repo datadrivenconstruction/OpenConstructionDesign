@@ -1624,6 +1624,27 @@ mod tests {
         assert!(bad.is_empty(), "bar pixels (x, y, with, without):\n{}", bad.join("\n"));
     }
 
+    /// X-ray keeps the edges of what lies inside.
+    #[test]
+    fn xray_shows_the_edges_inside_a_block() {
+        let outer = || block(1, [170, 170, 168], [0., 0., 0.], [6., 3., 0.5]);
+        // the same colour: only the edges tell the inner block apart far from its faces
+        let inner = block(2, [170, 170, 168], [1., 1., 0.1], [5., 2., 0.4]);
+        let cam = eye_at(-1.1, 0.5, 12.0);
+        let look = Look { style: crate::style::VisualStyle::XRay, ..Look::default() };
+        let shot = |s: Vec<SceneMesh>| render_rgba(&Scene::new(s), &cam, (192, 128), &look);
+        let (Ok(a), Ok(b)) = (shot(vec![outer(), inner]), shot(vec![outer()])) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        // pixels darker than the faces above and below them
+        let dark = |i: &Image| {
+            let sum = |x: usize, y: usize| px(i, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
+            let thin = |x: usize, y: usize| sum(x, y) + 30 < sum(x, y - 3).min(sum(x, y + 3));
+            (3..125).flat_map(|y| (0..192).map(move |x| (x, y))).filter(|&(x, y)| thin(x, y)).count()
+        };
+        assert!(dark(&a) > dark(&b) + 40, "inner edges: {} against {}", dark(&a), dark(&b));
+    }
+
     /// The edges of a visible block are unbroken lines, seen flat and from far too.
     #[test]
     fn edges_of_a_visible_block_are_unbroken() {
@@ -1649,9 +1670,10 @@ mod tests {
                     let (x, y) = (x as usize, y as usize);
                     let line = (y - 1..=y + 1).map(|y| sum(x, y)).min().unwrap();
                     all += 1;
-                    let beside = sum(x, y - 4).min(sum(x, y + 4));
-                    seen += i32::from(line + 24 < beside);
-                    if line + 24 >= beside {
+                    // against the front face below it, unless another edge lies there
+                    let front = sum(x, y + 4).max(sum(x, y + 3));
+                    seen += i32::from(line + 8 < front);
+                    if line + 8 >= front {
                         gap.push((x, y, line, sum(x, y - 4), sum(x, y + 4)));
                     }
                 }

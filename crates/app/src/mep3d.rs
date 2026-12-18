@@ -812,17 +812,8 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
             continue;
         }
         let mut rgb_of = |n: &str| comp_rgb(m, n, &mut colours);
-        let mut bodies = |grain: bool| {
-            let groups = comp_meshes(&cs.meshes[k], &cs.materials[k], &mut rgb_of, grain);
-            let lods: Vec<Vec<SceneMesh>> =
-                cs.lods[k].iter().map(|(x, mats, _)| comp_meshes(x, mats, &mut rgb_of, grain)).collect();
-            (groups, lods)
-        };
-        let (mut groups, mut lods) = bodies(true);
-        // a coarser picture whose parts run other ways has no group to stand in for
-        if lods.iter().flatten().any(|x| !groups.iter().any(|g| g.tag == x.tag)) {
-            (groups, lods) = bodies(false);
-        }
+        let groups = comp_meshes(&cs.meshes[k], &cs.materials[k], &mut rgb_of);
+        let lods: Vec<Vec<SceneMesh>> = cs.lods[k].iter().map(|(x, mats, _)| comp_meshes(x, mats, &mut rgb_of)).collect();
         for (g, proto) in groups.into_iter().enumerate() {
             let tag = proto.tag;
             // coarser pictures of a plant, one per colour group
@@ -924,46 +915,14 @@ fn comp_rgb(m: &Model, material: &str, cache: &mut HashMap<String, [u8; 3]>) -> 
     rgb
 }
 
-/// Longest side of every part's box: 1, 2, 3 for x, y, z; 0 for a compact part.
-fn part_axes(mesh: &ddc_geom::mesh::Mesh, parts: usize) -> Vec<u32> {
-    let mut lo = vec![[f64::INFINITY; 3]; parts];
-    let mut hi = vec![[f64::NEG_INFINITY; 3]; parts];
-    for (i, t) in mesh.triangles.iter().enumerate() {
-        let k = mesh.face_of.get(i).copied().unwrap_or(0) as usize;
-        for &v in t.iter().filter(|_| k < parts) {
-            let p = mesh.positions[v as usize];
-            for (a, x) in [p.x, p.y, p.z].into_iter().enumerate() {
-                lo[k][a] = lo[k][a].min(x);
-                hi[k][a] = hi[k][a].max(x);
-            }
-        }
-    }
-    lo.iter()
-        .zip(&hi)
-        .map(|(l, h)| {
-            let d = [h[0] - l[0], h[1] - l[1], h[2] - l[2]];
-            let a = (0..3).max_by(|a, b| d[*a].total_cmp(&d[*b])).unwrap_or(0);
-            let next = (0..3).filter(|b| *b != a).map(|b| d[b]).fold(0.0, f64::max);
-            if d[a] > next * 1.15 { a as u32 + 1 } else { 0 }
-        })
-        .collect()
-}
-
-/// One scene mesh per display colour of the parts of a component body. With `grain` a wooden
-/// part carries the direction of its grain in the two low bits of its colour, flipped by the
-/// axis number: the realistic style tells it from the look's own colour (`grain_of`).
-fn comp_meshes(mesh: &ddc_geom::mesh::Mesh, mats: &[String], rgb_of: &mut dyn FnMut(&str) -> [u8; 3], grain: bool) -> Vec<SceneMesh> {
-    let axes = if grain { part_axes(mesh, mats.len()) } else { vec![] };
+/// One scene mesh per display colour of the parts of a component body.
+fn comp_meshes(mesh: &ddc_geom::mesh::Mesh, mats: &[String], rgb_of: &mut dyn FnMut(&str) -> [u8; 3]) -> Vec<SceneMesh> {
     let mut by: std::collections::BTreeMap<u32, Vec<usize>> = Default::default();
     for i in 0..mesh.triangles.len() {
         let part = mesh.face_of.get(i).copied().unwrap_or(0) as usize;
         let tag = match mats.get(part) {
             Some(m) if is_foliage_material(m) => ddc_render::tag_foliage(rgb_of(m)),
-            Some(m) => {
-                let c = rgb_of(m);
-                let axis = axes.get(part).copied().filter(|a| *a > 0 && crate::mat_tex::grained(c));
-                tag_rgb(c, false) ^ axis.unwrap_or(0)
-            }
+            Some(m) => tag_rgb(rgb_of(m), false),
             None => tag_rgb(COMP_RGB, false),
         };
         by.entry(tag).or_default().push(i);

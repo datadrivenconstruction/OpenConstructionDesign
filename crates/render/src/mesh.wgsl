@@ -427,14 +427,15 @@ struct LineOut {
 // Depth of an edge fragment. A line and the face it lies on disagree by up to half a pixel of the
 // face's slope, so the edge takes the depth of the surface seen at its pixel (the pre-pass) when
 // it lies in that surface. The test is the distance to its plane in metres, whatever the slope
-// and the distance: an edge of a bar or a pipe centimetres inside keeps its own depth and stays
-// covered.
+// and the distance. An edge of a bar or a pipe centimetres inside goes to the far end: at its own
+// depth it would show in the samples of the pixel where the sloping face lies deeper.
 fn line_depth(i: VOut) -> f32 {
     let z = i.clip.z;
     let ip = vec2<i32>(i.clip.xy);
     let last = vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1);
     let d = textureLoad(depth_tex, clamp(ip, vec2<i32>(0), last), 0).x;
-    if (d <= 0.0) { return z; }
+    // X-ray: the pre-pass holds faces that hide nothing
+    if (d <= 0.0 || u.style.x > 3.5) { return z; }
     let px = vec2<f32>(ip) + vec2<f32>(0.5);
     let q = world_at(px, d);
     let far = eye_len(i.world);
@@ -462,7 +463,7 @@ fn line_depth(i: VOut) -> f32 {
         if (dot(n, u.eye.xyz - q) < 0.0) { n = -n; }
         if (dot(n, q - i.world) < tol) { seen = true; }
     }
-    if (!seen) { return z; }
+    if (!seen) { return 0.0; }
     if (dx >= 1.0 || dy >= 1.0) { return max(z, min(d * 1.00001, 1.0)); }
     // half a pixel of slope: every sample of the pixel takes the line
     return max(z, min((d + 0.5 * (dx + dy)) * 1.00001, 1.0));
