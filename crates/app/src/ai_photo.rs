@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 /// Longest side the CPU caster accepts.
 pub const MAX_SIDE: u32 = 2048;
 /// Visible label on every AI result.
+/// Error text of a render stopped by the progress callback.
+pub const CANCELLED: &str = "cancelled";
 pub const LABEL: &str = "AI-enhanced, details may be invented";
 
 /// One colour per element category (0 to 15); background is black.
@@ -86,14 +88,53 @@ fn cast(scene: &Scene, cam: &OrbitCamera, x: u32, y: u32, (w, h): (u32, u32)) ->
 }
 
 /// Cast one ray per pixel. `size` is clamped to `MAX_SIDE`; zero is refused.
-pub fn render_passes(scene: &Scene, cam: &OrbitCamera, (w, h): (u32, u32)) -> Result<Passes, String> {
+pub fn render_passes(scene: &Scene, cam: &OrbitCamera, size: (u32, u32)) -> Result<Passes, String> {
+    render_passes_with(scene, cam, size, &|_, _| true)
+}
+
+/// As `render_passes`, rows spread over all cores. `progress(rows_done, rows_total)` runs after
+/// every finished row, from any worker thread; returning `false` cancels: workers stop at the
+/// next row and the result is `Err(CANCELLED)`.
+pub fn render_passes_with(
+    scene: &Scene,
+    cam: &OrbitCamera,
+    (w, h): (u32, u32),
+    progress: &(dyn Fn(u32, u32) -> bool + Sync),
+) -> Result<Passes, String> {
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
     if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE {
         return Err(format!("size {w}x{h}: each side must be 1 to {MAX_SIDE}"));
     }
-    let hits: Vec<Option<Px>> = (0..h)
-        .flat_map(|y| (0..w).map(move |x| (x, y)))
-        .map(|(x, y)| cast(scene, cam, x, y, (w, h)))
-        .collect();
+    let (next, done, stop) = (AtomicU32::new(0), AtomicU32::new(0), AtomicBool::new(false));
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(h as usize);
+    let parts: Vec<Vec<(u32, Vec<Option<Px>>)>> = std::thread::scope(|sc| {
+        let jobs: Vec<_> = (0..workers)
+            .map(|_| {
+                sc.spawn(|| {
+                    let mut mine = vec![];
+                    while !stop.load(Relaxed) {
+                        let y = next.fetch_add(1, Relaxed);
+                        if y >= h {
+                            break;
+                        }
+                        mine.push((y, (0..w).map(|x| cast(scene, cam, x, y, (w, h))).collect()));
+                        if !progress(done.fetch_add(1, Relaxed) + 1, h) {
+                            stop.store(true, Relaxed);
+                        }
+                    }
+                    mine
+                })
+            })
+            .collect();
+        jobs.into_iter().map(|j| j.join().unwrap_or_default()).collect()
+    });
+    if stop.load(Relaxed) || done.load(Relaxed) < h {
+        return Err(CANCELLED.into());
+    }
+    let mut hits: Vec<Option<Px>> = vec![None; (w * h) as usize];
+    for (y, row) in parts.into_iter().flatten() {
+        hits[(y * w) as usize..((y + 1) * w) as usize].copy_from_slice(&row);
+    }
     let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
     for p in hits.iter().flatten() {
         lo = lo.min(p.t);
@@ -164,9 +205,14 @@ pub fn scene_of(project: &Path) -> Result<Scene, String> {
     let mut ed = crate::editor::Editor::new_in_memory().map_err(|e| format!("editor: {e}"))?;
     ed.reload().map_err(|e| format!("editor: {e}"))?;
     let copy = std::env::temp_dir().join(format!("ddc_ai_photo_{}.ddc", std::process::id()));
-    std::fs::copy(project, &copy).map_err(|e| format!("{}: {e}", project.display()))?;
+    // backup API, not a file copy: an open project's -wal holds its latest edits
+    ddc_model::Model::backup_file(project, &copy, &mut |_, _| true).map_err(|e| format!("{}: {e}", project.display()))?;
     let opened = ed.open_project(&copy);
-    let _ = std::fs::remove_file(&copy);
+    for suffix in ["", "-wal", "-shm"] {
+        let mut f = copy.clone().into_os_string();
+        f.push(suffix);
+        let _ = std::fs::remove_file(f);
+    }
     opened.map_err(|e| format!("{}: {e}", project.display()))?;
     Ok(ed.scene())
 }
@@ -341,6 +387,58 @@ mod tests {
                 assert!(c[2] >= 60, "a visible surface faces the eye: {c:?}");
             }
         }
+    }
+
+    #[test]
+    fn progress_counts_every_row_and_cancel_stops_early() {
+        use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+        let s = scene();
+        let cam = camera(&s, 35.0, 30.0, 1.6).unwrap();
+        let (calls, top) = (AtomicU32::new(0), AtomicU32::new(0));
+        let p = render_passes_with(&s, &cam, (96, 60), &|d, t| {
+            assert_eq!(t, 60);
+            calls.fetch_add(1, Relaxed);
+            top.fetch_max(d, Relaxed);
+            true
+        })
+        .unwrap();
+        assert_eq!((calls.load(Relaxed), top.load(Relaxed)), (60, 60));
+        assert_eq!(p.depth, render_passes(&s, &cam, (96, 60)).unwrap().depth);
+        let seen = AtomicU32::new(0);
+        let r = render_passes_with(&s, &cam, (96, 600), &|_, _| {
+            seen.fetch_add(1, Relaxed);
+            false
+        });
+        assert_eq!(r.unwrap_err(), CANCELLED);
+        assert!(seen.load(Relaxed) < 100, "stopped early: {} rows", seen.load(Relaxed));
+    }
+
+    #[test]
+    fn an_open_projects_wal_edits_reach_the_scene() {
+        let dir = std::env::temp_dir().join(format!("ddc_photo_wal_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("p.ddc");
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.model.snapshot_to(&file).unwrap();
+        let (level, wall_type) = (ed.level, ed.wall_type);
+        drop(ed);
+        let mut live = ddc_model::Model::open(&file.to_string_lossy()).unwrap();
+        assert!(scene_of(&file).unwrap().meshes.is_empty(), "no walls yet");
+        live.add_wall(&ddc_model::WallSpec {
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        })
+        .unwrap();
+        // the model stays open: the new wall is in the -wal, not yet in the .ddc
+        assert!(!scene_of(&file).unwrap().meshes.is_empty(), "the latest edit is rendered");
+        drop(live);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
