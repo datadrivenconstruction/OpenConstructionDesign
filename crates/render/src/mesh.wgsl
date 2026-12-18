@@ -99,6 +99,11 @@ fn xform(v: VIn) -> VOut {
     o.tag = v.tag;
     o.uv = vec2<f32>(-1.0);
     if (is_card(v.tag)) { o.uv = vec2<f32>(f32((v.tag >> 1u) & 1u), f32((v.tag >> 2u) & 1u)); }
+    // a coloured body hands on where its own x axis points (+2, so it is never the -1 of "none")
+    if ((v.tag & 0xF0000000u) == 0x40000000u) {
+        let ax = v.m0.xy / max(length(v.m0.xy), 1e-12);
+        o.uv = select(vec2<f32>(3.0, 2.0), ax + vec2<f32>(2.0), dot(ax, ax) > 0.5);
+    }
     let at = bitcast<vec3<u32>>(v.m3.xyz);
     o.seed = mix32(e * 0x9e3779b1u ^ mix32(at.x ^ mix32(at.y ^ mix32(at.z))));
     // hidden category: vertex outside the clip volume - the whole triangle is discarded

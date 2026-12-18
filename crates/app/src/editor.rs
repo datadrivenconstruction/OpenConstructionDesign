@@ -1347,6 +1347,20 @@ impl Editor {
         self.strip_flags(&flags, wtype, a, b, base, height, off0)
     }
 
+    /// Shaded colours of the finish layers of a wall type.
+    fn wall_finishes(&self, wt: i64) -> Vec<Option<[u8; 3]>> {
+        let ms = self.model.wall_type_materials(wt).unwrap_or_default();
+        ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
+    }
+
+    /// Face tags of the first (right) and the last (left) layer of a wall type; `None` for a
+    /// single layer, whose cross faces already look like its sides.
+    pub(crate) fn wall_side_tags(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Option<[u32; 2]> {
+        let n = self.type_by_id(wt)?.layers.len();
+        let f = (n > 1).then(|| self.wall_finishes(wt))?;
+        Some([0, n - 1].map(|l| wall_layer_tag(texl, wt, l, &f)))
+    }
+
     /// Strips of `ws`: the layer flags are read once per wall type, not once per wall.
     pub(super) fn strips(&self, ws: &[Wall]) -> Vec<Strip> {
         let mut flags: std::collections::HashMap<i64, Vec<(bool, u8)>> = Default::default();
@@ -2613,18 +2627,8 @@ impl Editor {
             let layers = arc_cut.as_ref().unwrap_or(&cut.walls[i]);
             let wt = self.walls[i].wall_type;
             let mut wtag = |l: usize| {
-                let t = texl.wall(wt, l);
-                if t != l as u32 {
-                    return t;
-                }
-                let f = finishes.entry(wt).or_insert_with(|| {
-                    let ms = self.model.wall_type_materials(wt).unwrap_or_default();
-                    ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
-                });
-                match f.get(l).copied().flatten() {
-                    Some(c) => ddc_render::tag_rgb(c, false),
-                    None => texl.wall_look(wt, l),
-                }
+                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(wt));
+                wall_layer_tag(&texl, wt, l, f)
             };
             // sloped/stepped top: the body's upper vertices sit on the polyline
             let top = self.walls[i].top.as_ref();
@@ -2810,6 +2814,18 @@ impl Editor {
             crate::solid_tools::scene_meshes(self, &mut meshes, &mut issues);
         }
         (Scene::new(meshes), issues)
+    }
+}
+
+/// Face tag of layer `l` of a wall type: its texture, its finish colour or its library look.
+fn wall_layer_tag(texl: &crate::mat_tex::Layers, wt: i64, l: usize, finishes: &[Option<[u8; 3]>]) -> u32 {
+    let t = texl.wall(wt, l);
+    if t != l as u32 {
+        return t;
+    }
+    match finishes.get(l).copied().flatten() {
+        Some(c) => ddc_render::tag_rgb(c, false),
+        None => texl.wall_look(wt, l),
     }
 }
 

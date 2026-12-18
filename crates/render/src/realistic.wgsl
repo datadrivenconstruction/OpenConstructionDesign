@@ -44,6 +44,24 @@ fn to_frame(v: vec3<f32>, f: Frame) -> vec3<f32> {
     return vec3<f32>(f.c * v.x + f.s * v.y, -f.s * v.x + f.c * v.y, v.z);
 }
 
+// Face tag of a wall's cross face (a reveal, a free end, a top) as finished: the finish of the side
+// it lies on instead of the bare layer; other faces keep theirs.
+fn finished_tag(elem: u32, p: vec3<f32>, n: vec3<f32>, tag: u32) -> u32 {
+    if (elem < 0x48000000u || elem - 0x48000000u >= 65536u) { return tag; }
+    let e = elem - 0x48000000u;
+    let x = i32((e % 1024u) * 2u);
+    let y = i32(e / 1024u);
+    let b = textureLoad(tex_anchor, vec2<i32>(x + 1, y), 0);
+    if (b.z == 0.0 && b.w == 0.0) { return tag; }
+    if (abs(-b.y * n.x + b.x * n.y) > 0.3) { return tag; }
+    let a = textureLoad(tex_anchor, vec2<i32>(x, y), 0);
+    let across = -b.y * (p.x - a.x) + b.x * (p.y - a.y);
+    let f = select(b.z, b.w, across > a.w - 100.0);
+    if (f < -0.5) { return 0x40000000u | u32(-f - 0.5); }
+    if (f > 0.5) { return u32(f - 0.5); }
+    return tag;
+}
+
 // surface coordinates: the two world axes best facing the normal
 fn surface_uv(p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
     let a = abs(n);
@@ -79,15 +97,25 @@ fn luma(c: vec3<f32>) -> f32 {
 // layer of the material look with that colour. Rows 64.. of the table hold colour + 1 per layer.
 fn rgb_layer(tag: u32) -> u32 {
     if ((tag & 0xF0000000u) != 0x40000000u) { return 0u; }
-    let want = f32((tag & 0xFFFFFFu) + 1u);
+    let want = tag & 0xFFFFFFu;
+    var near = 0u;
     for (var k = 0u; k < 16u; k = k + 1u) {
         let r = tex_par[64u + k];
-        if (r.x == want) { return k * 4u + 1u; }
-        if (r.y == want) { return k * 4u + 2u; }
-        if (r.z == want) { return k * 4u + 3u; }
-        if (r.w == want) { return k * 4u + 4u; }
+        for (var j = 0u; j < 4u; j = j + 1u) {
+            if (r[j] < 0.5) { continue; }
+            let c = u32(r[j] - 0.5);
+            if (c == want) { return k * 4u + j + 1u; }
+            // the low bits flipped: the same look with a grain direction (`grain_of`)
+            if (near == 0u && (c | 3u) == (want | 3u)) { near = k * 4u + j + 1u; }
+        }
     }
-    return 0u;
+    return near;
+}
+
+// Axis of the grain of a wooden part, 1..3 for the body's own x, y, z; 0 without one.
+fn grain_of(tag: u32, layer: u32) -> u32 {
+    let k = layer - 1u;
+    return (tag ^ u32(max(tex_par[64u + k / 4u][k % 4u] - 0.5, 0.0))) & 3u;
 }
 
 // x: brightness variation, y: roughness
@@ -304,7 +332,8 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         let pc = vec3<f32>(f32((i.tag >> 16u) & 255u), f32((i.tag >> 8u) & 255u), f32(i.tag & 255u)) / 255.0;
         return vec4<f32>(mark(srgb_to_linear(pc), n, to_eye, selected, hovered, i.elem), 1.0);
     }
-    let tag = base_tag(i.tag);
+    let face = finished_tag(i.elem, i.world, n, i.tag);
+    let tag = base_tag(face);
     let v = normalize(to_eye);
     if (is_card(i.tag)) {
         let tx = card_texel(i.uv, duv_x, duv_y, i.tag);
@@ -329,11 +358,11 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     var metal = 0.0;
     var base = palette(tag) * tone;
     // image texture: world-metre box projection, flat colour when switched off
-    var layer = tex_layer(i.tag);
+    var layer = tex_layer(face);
     // a component's parts are small and turned every way: their pattern stays a faint one
     let plain = base;
     let part = layer == 0u;
-    if (part && u.fx.z > 0.5) { layer = rgb_layer(i.tag); }
+    if (part && u.fx.z > 0.5) { layer = rgb_layer(face); }
     if (layer > 0u && u.fx.z * u.fx.w > 0.5) {
         let k = layer - 1u;
         let par = tex_par[k];
@@ -350,9 +379,30 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
             qx = to_frame(dp_x, fr);
             qy = to_frame(dp_y, fr);
         }
-        let uv = rot * surface_uv(pw, nw) * par.x;
-        let gx = rot * surface_uv(qx, nw) * par.x;
-        let gy = rot * surface_uv(qy, nw) * par.x;
+        var su = surface_uv(pw, nw);
+        var sx = surface_uv(qx, nw);
+        var sy = surface_uv(qy, nw);
+        if (part && i.uv.x > 0.5) {
+            let gr = grain_of(face, layer);
+            if (gr > 0u) {
+                // along the member; its cut ends keep the plain projection
+                let ax = i.uv - vec2<f32>(2.0);
+                var dir = vec3<f32>(0.0, 0.0, 1.0);
+                if (gr == 1u) { dir = vec3<f32>(ax, 0.0); }
+                if (gr == 2u) { dir = vec3<f32>(-ax.y, ax.x, 0.0); }
+                let along = dir - nw * dot(dir, nw);
+                if (dot(along, along) > 0.25) {
+                    let t1 = normalize(along);
+                    let t2 = cross(nw, t1);
+                    su = vec2<f32>(dot(pw, t1), dot(pw, t2));
+                    sx = vec2<f32>(dot(qx, t1), dot(qx, t2));
+                    sy = vec2<f32>(dot(qy, t1), dot(qy, t2));
+                }
+            }
+        }
+        let uv = rot * su * par.x;
+        let gx = rot * sx * par.x;
+        let gy = rot * sy * par.x;
         base = textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy).rgb;
         if (part) { base = mix(plain, base, 0.4); }
         // drifts of tone over metres: a wide face does not show its tile repeating
@@ -381,13 +431,14 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     var ao = ambient_occ_at(i.clip.xy, i.world);
     if (u.params.z < 0.5) { ao = mix(0.8, 1.0, smoothstep(0.0, 0.9, i.world.z - u.view.w)); }
     let aoc = ao_bounce(ao, clamp(base, vec3<f32>(0.0), vec3<f32>(1.0)));
-    var hemi = sky_ambient(n);
+    var hemi = cool_fill(sky_ambient(n));
     if (u.room[0].w > 0.5) {
         // indoors the sky comes through the panes; bounces give the rest, warmed by the finishes
         let open = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
         hemi = open * (vec3<f32>(1.0, 0.97, 0.92) * u.room[0].y + vec3<f32>(pane_light(i.world, n, i.clip.xy) * 1.6));
     }
-    let sun_c = u.sun.xyz;
+    // indoors the eye is adapted to the room: a patch of sun stays bright without burning out
+    let sun_c = u.sun.xyz * select(1.0 + 0.45 * low_sun(), 0.45, u.room[0].w > 0.5);
     // a metal has little diffuse light; its highlight and reflection take its own colour
     var c = base * (hemi * 0.62 * aoc + sun_c * sun) * (1.0 - 0.6 * metal);
 
@@ -414,6 +465,11 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     let refl = env * spec_c;
     let f0 = mix(0.04, 0.6, metal);
     c = mix(c, refl * ao, (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6);
+    // a facade's bars thinner than a pixel melt into the sky their glass mirrors, not into grey
+    if (tag == 9u) {
+        let px = max(length(dp_x), length(dp_y));
+        c = mix(c, env_at(i.world, r) * 0.5, 0.65 * smoothstep(0.02, 0.08, px));
+    }
     // filmic curve keeps highlights from clipping, then distance haze; on the accumulation path
     // the curve comes after the samples are averaged and the bloom is added
     c = haze(select(tone_neutral(c * u.tone.x), c * u.tone.x, hdr_out()), dist);
@@ -443,7 +499,10 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     if (dot(n, to_eye) < 0.0) { n = -n; }
     let v = normalize(to_eye);
     let l = normalize(-u.light_dir.xyz);
-    let fres = 0.12 + 0.88 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    // coated panes mirror a fifth of the day face-on and nearly all of it at flat angles; from a
+    // room they read as clear
+    let face_on = select(0.20, 0.06, u.room[0].w > 0.5);
+    let fres = face_on + (1.0 - face_on) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
     // the sun's glint keeps the true normal, so it stays one round spot
     let r = reflect(-v, normalize(n + tilt * 0.035));
     var env = env_at(i.world, r);
@@ -451,9 +510,11 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
         let hit = ssr(i.world, n, r, i.clip.xy);
         env = mix(env, hit.rgb, hit.w);
     }
-    // the coating mirrors a little cooler; the body is a blue-green tint lit by the sky
-    env = env * vec3<f32>(0.86, 0.96, 1.06);
-    let absorb = 0.14;
+    // a low sun sets a whole stretch of a facade aglow, not just its one mirror point
+    env = env + u.sun.xyz * 0.9 * low_sun() * pow(clamp(dot(r, l), 0.0, 1.0), 14.0) * smoothstep(0.0, 0.08, dot(n, l));
+    // the coating mirrors a little cooler; the body is a faint blue-green tint lit by the sky
+    env = env * vec3<f32>(0.94, 0.99, 1.04);
+    let absorb = 0.06;
     let body = vec3<f32>(0.16, 0.30, 0.36) * sky_ambient(n) * 0.9;
     let h = normalize(l + v);
     let a = clamp(u.post.w * 4.0 + 0.004, 0.012, 0.35);

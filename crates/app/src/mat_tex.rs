@@ -191,6 +191,11 @@ pub fn note_part(r: &ddc_model::material_look::Resolved) {
     });
 }
 
+/// Whether a component colour is that of a wooden look, whose grain runs along the member.
+pub fn grained(rgb: [u8; 3]) -> bool {
+    PARTS.with(|p| p.borrow().values().any(|t| t.rgb == rgb && t.texture == "wood"))
+}
+
 fn parts_known() -> usize {
     PARTS.with(|p| p.borrow().len())
 }

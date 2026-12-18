@@ -66,25 +66,47 @@ pub fn anchors(
             Some((e, [o[0] as f32, o[1] as f32, 0.0], a as f32))
         })
         .collect();
-    AnchorSet { items }
+    AnchorSet { items, ..Default::default() }
+}
+
+/// The line across a wall that parts the finishes of its two sides: the opening's fill stands on
+/// the axis; a wall wholly beside its axis is parted in the middle.
+fn parting(offset0: f64, thick: f64) -> f64 {
+    if offset0 < -1e-3 && offset0 + thick > 1e-3 {
+        0.0
+    } else {
+        offset0 + thick * 0.5
+    }
 }
 
 /// Publishes the anchors of the walls of `ed` to the renderer. `slot_of(wall id)` gives the
 /// scene element of a wall.
 pub fn publish(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>) {
     let texl = crate::mat_tex::layers(ed);
-    let set = if texl.is_empty() {
-        AnchorSet::default()
-    } else {
+    let set = {
+        let mut stacks: std::collections::HashMap<i64, Option<[u32; 2]>> = Default::default();
+        let sides: Vec<Option<[u32; 2]>> = ed
+            .walls
+            .iter()
+            .map(|w| *stacks.entry(w.wall_type).or_insert_with(|| ed.wall_side_tags(&texl, w.wall_type)))
+            .collect();
         let ends: Vec<([f64; 2], [f64; 2])> = ed
             .walls
             .iter()
             .map(|w| ([w.a.x, w.a.y], [w.b.x, w.b.y]))
             .collect();
-        anchors(&ends, |i| {
+        let mut set = anchors(&ends, |i| {
             let w = &ed.walls[i];
-            texl.wall_textured(w.wall_type).then(|| slot_of(w.id)).flatten()
-        })
+            (sides[i].is_some() || texl.wall_textured(w.wall_type)).then(|| slot_of(w.id)).flatten()
+        });
+        for ((w, st), side) in ed.walls.iter().zip(ed.strips(&ed.walls)).zip(&sides) {
+            // the faces of an arc wall turn with it: its cross faces are not told by one frame
+            let (Some(t), true) = (side, w.bulge == 0.0) else { continue };
+            let Some(e) = slot_of(w.id) else { continue };
+            let thick: f64 = st.layers.iter().map(|l| l.thickness).sum();
+            set.finishes.push((e, parting(st.offset0, thick) as f32, *t));
+        }
+        set
     };
     anchor::publish(set);
 }
@@ -143,6 +165,14 @@ mod tests {
         // two walls that each claim the other as predecessor
         let w = [([0.0, 0.0], [0.0, 0.0]), ([0.0, 0.0], [1.0, 0.0]), ([1.0, 0.0], [0.0, 0.0])];
         assert_eq!(frames(&w).len(), 3);
+    }
+
+    #[test]
+    fn the_finishes_part_where_the_opening_stands() {
+        assert_eq!(parting(-0.2, 0.4), 0.0);
+        assert_eq!(parting(-0.1, 0.4), 0.0);
+        assert_eq!(parting(0.0, 0.4), 0.2);
+        assert_eq!(parting(-0.4, 0.4), -0.2);
     }
 
     #[test]
