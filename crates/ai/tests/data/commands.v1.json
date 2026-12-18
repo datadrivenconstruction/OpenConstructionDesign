@@ -18824,7 +18824,7 @@
             "type": "array"
           },
           "number": {
-            "description": "First give rooms a number and doors and windows a mark where they have none; use it when numbers must show",
+            "description": "Number rooms, doors and windows that have no number first",
             "type": "boolean"
           },
           "tags": {
@@ -20083,20 +20083,20 @@
         "additionalProperties": false,
         "properties": {
           "arrange": {
-            "description": "Pack the sheets again; what does not fit goes on to new sheets",
+            "description": "Pack the sheets again",
             "type": "boolean"
           },
           "crop": {
-            "description": "Enlarged part of one plan around this element, such as room:ID; its level is taken when views is empty",
+            "description": "Enlarged plan of this element, as room:ID",
             "maxLength": 60,
             "type": "string"
           },
           "dimension": {
-            "description": "Dimension the views named and the new section",
+            "description": "Dimension these views",
             "type": "boolean"
           },
           "fields": {
-            "description": "Title block texts; empty clears",
+            "description": "Title block texts",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -20119,7 +20119,7 @@
             "type": "array"
           },
           "hide": {
-            "description": "Categories to hide in the views, such as furniture, mep, grid, dim",
+            "description": "Categories, as furniture, mep, grid",
             "items": {
               "maxLength": 120,
               "type": "string"
@@ -20127,44 +20127,41 @@
             "maxItems": 20,
             "type": "array"
           },
-          "landscape": {
-            "type": "boolean"
-          },
           "name": {
-            "description": "Name of the sheet",
+            "description": "Sheet name",
             "maxLength": 120,
             "type": "string"
           },
           "paper": {
-            "description": "Paper such as A1, or fit: the smallest that holds the views. Like landscape, standard, fields and arrange: for sheet, else the views' sheets, else every sheet",
+            "description": "As A1, or fit. Paper, standard, fields: for sheet, else all",
             "maxLength": 12,
             "type": "string"
           },
           "remove": {
-            "description": "Take the views off the sheet, or off all sheets; with sheet alone: delete that sheet",
+            "description": "Take the views off; without views delete the sheet",
             "type": "boolean"
           },
           "renumber_from": {
-            "description": "Number the sheets in order from this number, such as A-101; with sheet: from that sheet on",
+            "description": "First number, as A-101",
             "maxLength": 20,
             "type": "string"
           },
           "scale": {
-            "description": "Scale denominator of the views; the sheets are packed again",
+            "description": "Denominator for the views",
             "type": "number"
           },
           "section_through": {
-            "description": "Make a section through this element and place it: stair:ID along its flight, wall:ID across it, room:ID or any other along its longer side",
+            "description": "New section through this element, as stair:ID",
             "maxLength": 60,
             "type": "string"
           },
           "sheet": {
-            "description": "Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet",
+            "description": "Number or name, made when missing; the views move there",
             "maxLength": 80,
             "type": "string"
           },
           "show": {
-            "description": "Categories to show again",
+            "description": "Hidden categories to show",
             "items": {
               "maxLength": 120,
               "type": "string"
@@ -20173,7 +20170,7 @@
             "type": "array"
           },
           "standard": {
-            "description": "Frame and title block",
+            "description": "Title block",
             "enum": [
               "iso",
               "gost"
@@ -20186,7 +20183,7 @@
             "type": "string"
           },
           "views": {
-            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification",
+            "description": "plans, sections, elevations, all; level:ID, view:ID, a name; tables as doors, doc:description, doc:specification",
             "items": {
               "maxLength": 120,
               "type": "string"
@@ -20201,8 +20198,7 @@
           }
         },
         "required": [
-          "title",
-          "why"
+          "title"
         ],
         "type": "object"
       },
@@ -20302,7 +20298,7 @@
           }
         ]
       },
-      "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.",
+      "summary": "Plan: edit sheets in one call: views, tables, a section through an element or an enlarged room put on a sheet, moved, rescaled, removed, packed again, dimensioned; paper, title block, numbers. Returns a picture.",
       "surface": "all",
       "text": "api.cmd.edit_sheets",
       "version": 1
@@ -20313,36 +20309,24 @@
       "input": {
         "additionalProperties": false,
         "properties": {
-          "kind": {
-            "description": "Default both",
-            "enum": [
-              "description",
-              "specification",
-              "both"
-            ],
-            "type": "string"
-          },
           "pdf": {
-            "description": "Also offer the PDF",
+            "description": "Offer the PDF",
             "type": "boolean"
           },
           "stated": {
-            "description": "Facts the person gave that the model does not hold",
+            "description": "What the person said about a gap; section.word with a label adds a row",
             "items": {
               "additionalProperties": false,
               "properties": {
                 "field": {
-                  "description": "A gap's id, or section.word for a new row",
                   "maxLength": 80,
                   "type": "string"
                 },
                 "label": {
-                  "description": "Row label of a new row, in the document's language",
                   "maxLength": 80,
                   "type": "string"
                 },
                 "value": {
-                  "description": "What the person said; empty removes it",
                   "maxLength": 400,
                   "type": "string"
                 }
@@ -20357,16 +20341,15 @@
             "type": "array"
           },
           "texts": {
+            "description": "Prose by section; values only as {field}",
             "items": {
               "additionalProperties": false,
               "properties": {
                 "section": {
-                  "description": "Section id from the list",
                   "maxLength": 60,
                   "type": "string"
                 },
                 "text": {
-                  "description": "Prose; a value is named as {field}, never typed; empty removes it",
                   "maxLength": 4000,
                   "type": "string"
                 }
@@ -20392,8 +20375,7 @@
           }
         },
         "required": [
-          "title",
-          "why"
+          "title"
         ],
         "type": "object"
       },
@@ -20493,7 +20475,7 @@
           }
         ]
       },
-      "summary": "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
+      "summary": "Plan: design description and outline specification from the model. First without texts: lists sections, fields, gaps. Place them with edit_sheets.",
       "surface": "all",
       "text": "api.cmd.write_documents",
       "version": 1

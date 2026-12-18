@@ -594,7 +594,6 @@ fn ops_of(before: &[Work], now: &[Work], gone: &[i64]) -> Vec<Op> {
 struct Fields {
     paper: Option<String>,
     fit: bool,
-    landscape: Option<bool>,
     standard: Option<String>,
     fields: Vec<(String, String)>,
 }
@@ -627,20 +626,17 @@ impl Fields {
             }
             fields.push((name, f["value"].as_str().unwrap_or_default().trim().to_string()));
         }
-        Ok(Fields { paper, fit, landscape: a["landscape"].as_bool(), standard, fields })
+        Ok(Fields { paper, fit, standard, fields })
     }
 
     fn is_empty(&self) -> bool {
-        self.paper.is_none() && !self.fit && self.landscape.is_none() && self.standard.is_none() && self.fields.is_empty()
+        self.paper.is_none() && !self.fit && self.standard.is_none() && self.fields.is_empty()
     }
 
     fn apply(&self, w: &mut Work) {
         let before = w.def.clone();
         if let Some(p) = &self.paper {
             w.def.paper = p.clone();
-        }
-        if let Some(l) = self.landscape {
-            w.def.landscape = l;
         }
         if let Some(s) = &self.standard {
             w.def.standard = s.clone();
@@ -653,7 +649,7 @@ impl Fields {
         }
         w.touched |= w.def != before;
         // other paper or another title block leaves other room
-        w.pack |= w.def.paper != before.paper || w.def.landscape != before.landscape || w.def.standard != before.standard;
+        w.pack |= w.def.paper != before.paper || w.def.standard != before.standard;
     }
 }
 

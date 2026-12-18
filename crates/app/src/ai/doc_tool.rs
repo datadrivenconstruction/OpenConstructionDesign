@@ -47,16 +47,8 @@ fn texts_of(a: &J) -> DocTexts {
     t
 }
 
-fn keys_of(a: &J) -> Vec<&'static str> {
-    match a["kind"].as_str() {
-        Some("description") => vec![io::DESCRIPTION],
-        Some("specification") => vec![io::SPECIFICATION],
-        _ => io::DOCUMENTS.to_vec(),
-    }
-}
-
 pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let keys = keys_of(a);
+    let keys = io::DOCUMENTS;
     let add = texts_of(a);
     let pdf = flag(a, "pdf", false)?;
     let e = |e: io::SheetError| e.0;

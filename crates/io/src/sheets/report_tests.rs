@@ -129,7 +129,7 @@ fn typed_figures_and_wrong_names_are_refused_with_the_way_out() {
 
 #[test]
 fn the_specification_lists_the_types_in_use_with_their_requirements() {
-    let (mut m, made) = building(1).unwrap();
+    let (mut m, made) = building(2).unwrap();
     let d = document(&m, SPECIFICATION, Metric, &text).unwrap();
     let ids: Vec<&str> = d.sections.iter().map(|s| s.id).collect();
     for id in ["spec.walls", "spec.floors", "spec.doors", "spec.windows", "spec.stairs"] {

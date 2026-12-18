@@ -2249,7 +2249,7 @@
  {
   "id": "data.export_documents",
   "dialog": true,
-  "icon": "pdf-out",
+  "icon": "",
   "mnemonic": "XQ",
   "shortcuts": [],
   "tab": "data",
