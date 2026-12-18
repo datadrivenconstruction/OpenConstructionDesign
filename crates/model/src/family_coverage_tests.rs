@@ -449,12 +449,12 @@ fn a_lookup_with_too_many_rows_names_the_limit() {
         Err(r) => (r.path, r.msg),
         Ok(_) => panic!("{n} rows accepted"),
     };
-    for (n, v) in [(61, "3"), (90, "3"), (58, "123456789")] {
+    for (n, v) in [(90, "3"), (58, "123456789")] {
         let (path, msg) = refusal(n, v);
         assert_eq!(path, "/lookup/0/rows", "{msg}");
-        assert!(msg.contains("limit 60 rows and 1000 characters"), "{msg}");
-        let fit: usize = msg.split("at most ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
-        assert!(fit > 20 && fit < n, "{msg}");
+        assert!(msg.contains("limit 1000 characters"), "{msg}");
+        let fit: usize = msg.split("about ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+        assert!(fit > 40 && fit < n, "{msg}");
         family(&def(fit, v)).unwrap();
     }
 }
