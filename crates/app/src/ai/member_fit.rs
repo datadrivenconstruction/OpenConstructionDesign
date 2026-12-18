@@ -15,6 +15,8 @@ pub(super) type P = (f64, f64, f64);
 
 /// Reach of a member end to the node it is meant to meet, m (the brace tool's reach).
 pub(super) const SNAP: f64 = 0.3;
+/// Reach of a column foot to a grid node: a slip of the pen, never a column set off its grid, m.
+const GRID_SNAP: f64 = 0.1;
 /// Ends this close meet, m.
 pub(super) const MEET: f64 = 0.02;
 /// Two members whose ends are this close are one member twice, m.
@@ -328,7 +330,7 @@ pub(super) fn fit_items(m: &Model, items: &mut [NewElem]) -> (Vec<usize>, Vec<St
                 };
                 let z1 = top_level.and_then(|t| f.z.get(&t).copied()).unwrap_or(z0);
                 if top_at.is_none() {
-                    let node = grid.iter().copied().map(|g| ((g.0 - at.0).hypot(g.1 - at.1), g)).filter(|g| g.0 > MEET && g.0 <= SNAP).min_by(|x, y| x.0.total_cmp(&y.0));
+                    let node = grid.iter().copied().map(|g| ((g.0 - at.0).hypot(g.1 - at.1), g)).filter(|g| g.0 > 1e-6 && g.0 <= GRID_SNAP).min_by(|x, y| x.0.total_cmp(&y.0));
                     if let Some((d, g)) = node {
                         notes.push(format!("item {item}: moved {d:.2} m onto the grid node [{:.3}, {:.3}]", g.0, g.1));
                         *at = g;
