@@ -501,6 +501,8 @@ impl<'a> Tess<'a> {
         if s.curved() {
             if self.strict {
                 relax(s, &q, lo, span, &mut tri, &bnd);
+                seed(s, &mut q, &mut p, lo, span, &mut tri, &bnd, tol);
+                relax(s, &q, lo, span, &mut tri, &bnd);
             }
             refine(s, &mut q, &mut p, &mut tri, &bnd, tol, self.strict.then_some((lo, span)));
         }
@@ -598,6 +600,97 @@ fn relax(s: &Surf, q: &[[f64; 2]], lo: [f64; 2], span: [f64; 2], tri: &mut [[usi
     }
 }
 
+/// How far `x` lies from the surface at `q`; a shift along the surface counts for a quarter.
+fn off(s: &Surf, q: [f64; 2], x: V) -> f64 {
+    let d = sub(s.eval(q), x);
+    let Some(n) = s.normal(q) else { return len(d) };
+    let k = dot(d, n);
+    k.hypot((dot(d, d) - k * k).max(0.0).sqrt() / 4.0)
+}
+
+/// Puts a grid of points inside a round face, as wide as its curvature allows. Splitting alone
+/// would halve the edges of both directions and needs ten times the triangles.
+#[allow(clippy::too_many_arguments)]
+fn seed(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, lo: [f64; 2], span: [f64; 2], tri: &mut Vec<[usize; 3]>, bnd: &HashSet<(usize, usize)>, tol: f64) {
+    const PROBE: f64 = 16.0;
+    let mut n = [1.0f64; 2];
+    for d in 0..2 {
+        let h = span[d] / PROBE / 2.0;
+        for k in 0..25 {
+            let mut m = [lo[0] + span[0] * f64::from(k % 5) / 4.0, lo[1] + span[1] * f64::from(k / 5) / 4.0];
+            m[d] = m[d].clamp(lo[d] + h, lo[d] + span[d] - h);
+            let (mut a, mut b) = (m, m);
+            a[d] -= h;
+            b[d] += h;
+            let dev = off(s, m, lerp(s.eval(a), s.eval(b), 0.5));
+            let turn = match (s.normal(a), s.normal(b)) {
+                (Some(x), Some(y)) => dot(x, y).clamp(-1.0, 1.0).acos(),
+                _ => 0.0,
+            };
+            let parts = (dev / (0.45 * tol)).sqrt().max(turn / (0.65 * MAX_STEP));
+            n[d] = n[d].max((PROBE * parts).ceil());
+        }
+    }
+    if !(n[0] * n[1] > 1.0 && n[0] * n[1] <= (MAX_TRI / 2) as f64) {
+        return;
+    }
+    let grid = |x: [f64; 2]| [(x[0] - lo[0]) / span[0] * n[0], (x[1] - lo[1]) / span[1] * n[1]];
+    let mut used: HashSet<(i64, i64)> = HashSet::new();
+    for &(a, b) in bnd {
+        let (a, b) = (grid(q[a]), grid(q[b]));
+        let k = (2.0 * (a[0] - b[0]).abs().max((a[1] - b[1]).abs())).ceil() as usize + 1;
+        for i in 0..=k {
+            let t = i as f64 / k as f64;
+            let x = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            let r = x.map(f64::round);
+            if (x[0] - r[0]).abs().max((x[1] - r[1]).abs()) < 0.35 {
+                used.insert((r[0] as i64, r[1] as i64));
+            }
+        }
+    }
+    let cross2 = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let inside = |c: [[f64; 2]; 3], x: [f64; 2]| (0..3).all(|k| cross2(c[k], c[(k + 1) % 3], x) >= -1e-12);
+    // points of one straight row cannot be relaxed, so each is a little off its place
+    let shake = |h: i64| ((h.wrapping_mul(2_654_435_761) & 0xFFFF_FFFF) as f64 / 4_294_967_296.0 - 0.5) * 0.2;
+    let mut work: Vec<(usize, Vec<[f64; 2]>)> = vec![];
+    for (t, v) in tri.iter().enumerate() {
+        let c = v.map(|i| grid(q[i]));
+        let range = |d: usize| {
+            let (a, b) = c.iter().fold((f64::MAX, f64::MIN), |r, x| (r.0.min(x[d]), r.1.max(x[d])));
+            (a.ceil().max(1.0) as i64)..=(b.floor().min(n[d] - 1.0) as i64)
+        };
+        let mut pts = vec![];
+        for i in range(0) {
+            for j in range(1) {
+                let x = [i as f64 + shake(i * 7_919 + j), j as f64 + shake(j * 104_729 + i + 1)];
+                if inside(c, x) && used.insert((i, j)) {
+                    pts.push(x);
+                }
+            }
+        }
+        work.push((t, pts));
+    }
+    while let Some((t, mut pts)) = work.pop() {
+        if pts.is_empty() {
+            continue;
+        }
+        let x = pts.swap_remove(pts.len() / 2);
+        let k = q.len();
+        q.push([lo[0] + x[0] / n[0] * span[0], lo[1] + x[1] / n[1] * span[1]]);
+        p.push(s.eval(q[k]));
+        let [a, b, c] = tri[t];
+        let parts = [(t, [a, b, k]), (tri.len(), [b, c, k]), (tri.len() + 1, [c, a, k])];
+        tri[t] = parts[0].1;
+        tri.extend([parts[1].1, parts[2].1]);
+        for (i, v) in parts {
+            let c = v.map(|i| grid(q[i]));
+            let (own, rest): (Vec<_>, Vec<_>) = pts.into_iter().partition(|y| inside(c, *y));
+            pts = rest;
+            work.push((i, own));
+        }
+    }
+}
+
 /// Splits interior edges whose midpoint leaves the chord by more than `tol` or whose end
 /// normals turn by more than [`MAX_STEP`]; boundary edges stay as sampled. With `round` (corner and size
 /// of the parameters) the triangles are relaxed after each pass.
@@ -619,7 +712,8 @@ fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize;
                 }
                 let need = *test.entry(e).or_insert_with(|| {
                     let (a, b) = e;
-                    let dev = dist(s.eval(mid2(q[a], q[b])), lerp(p[a], p[b], 0.5));
+                    let (m, half) = (mid2(q[a], q[b]), lerp(p[a], p[b], 0.5));
+                    let dev = if round.is_some() { off(s, m, half) } else { dist(s.eval(m), half) };
                     let turn = match (nrm[a], nrm[b]) {
                         (Some(x), Some(y)) => dot(x, y) < cos_step && dist(p[a], p[b]) > tol,
                         _ => false,
@@ -632,7 +726,8 @@ fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize;
             }
             let c = [0, 1].map(|d| (q[t[0]][d] + q[t[1]][d] + q[t[2]][d]) / 3.0);
             let pc = [0, 1, 2].map(|d| (p[t[0]][d] + p[t[1]][d] + p[t[2]][d]) / 3.0);
-            if dist(s.eval(c), pc) > tol {
+            let dev = if round.is_some() { off(s, c, pc) } else { dist(s.eval(c), pc) };
+            if dev > tol {
                 let longest = (0..3)
                     .map(|k| key(t[k], t[(k + 1) % 3]))
                     .filter(|e| !bnd.contains(e))
