@@ -542,8 +542,9 @@ impl Ext {
         }
         let known_geo = |s: &str| fixed(s) || self.defines(s);
         for (n, e) in &self.visible {
-            if !f.solids.iter().any(|s| &s.name == n) && !self.nests.iter().any(|x| &x.name == n) {
-                return Err(err(n, "visible: no such solid or nest".into()));
+            let symbol = f.symbols.iter().any(|s| s.name.as_ref() == Some(n));
+            if !f.solids.iter().any(|s| &s.name == n) && !self.nests.iter().any(|x| &x.name == n) && !symbol {
+                return Err(err(n, "visible: no such solid, nest or symbol".into()));
             }
             v.clear();
             e.vars(&mut v);

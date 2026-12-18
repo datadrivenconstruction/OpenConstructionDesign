@@ -1,0 +1,33 @@
+{
+ "name": "Rectangular duct elbow",
+ "category": "duct_fitting",
+ "ifc": "IfcDuctFitting BEND",
+ "params": [
+  {"name": "W", "type": "length", "unit": "mm", "default": 400, "min": 100, "max": 2000},
+  {"name": "H", "type": "length", "unit": "mm", "default": 300, "min": 100, "max": 1500},
+  {"name": "Rin", "type": "length", "unit": "mm", "default": 200},
+  {"name": "Wall", "type": "length", "unit": "mm", "default": 1},
+  {"name": "Fl", "type": "length", "unit": "mm", "default": 30},
+  {"name": "Angle", "type": "angle", "scope": "instance", "unit": "deg", "default": 90, "min": 15, "max": 90},
+  {"name": "Rm", "type": "length", "formula": "Rin + W / 2"}
+ ],
+ "forms": [
+  {"name": "Coarse", "revolve": {"rect": ["Rin", "-H / 2", "Rin + W", "H / 2"]}, "angle": "Angle", "detail": "coarse", "material": "Galvanised steel"},
+  {"name": "Body", "revolve": {"frame": ["Rin", "-H / 2", "Rin + W", "H / 2", "Wall"]}, "angle": "Angle", "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "FlangeA", "extrude": {"frame": ["Rin - Fl", "-H / 2 - Fl", "Rin + W + Fl", "H / 2 + Fl", "Fl"]}, "dir": "y", "z": ["0", "4mm"], "detail": ["medium", "fine"], "material": "Galvanised steel"},
+  {"name": "FlangeB", "extrude": {"frame": ["Rin - Fl", "-H / 2 - Fl", "Rin + W + Fl", "H / 2 + Fl", "Fl"]}, "dir": "y", "z": ["-4mm", "0"], "turn": ["Angle", "0", "0"], "detail": ["medium", "fine"], "material": "Galvanised steel"}
+ ],
+ "connectors": [
+  {"name": "A", "kind": "duct", "at": ["Rm", "0", "0"], "dir": ["0", "-1", "0"], "size": "W", "system": "supply_air"},
+  {"name": "B", "kind": "duct", "at": ["Rm * cos(Angle)", "Rm * sin(Angle)", "0"], "dir": ["-sin(Angle)", "cos(Angle)", "0"], "size": "W", "system": "supply_air"}
+ ],
+ "types": [
+  {"name": "300x200 R150", "values": {"W": 300, "H": 200, "Rin": 150}},
+  {"name": "400x300 R200", "values": {"W": 400, "H": 300, "Rin": 200}},
+  {"name": "600x400 R300", "values": {"W": 600, "H": 400, "Rin": 300}},
+  {"name": "800x500 R400", "values": {"W": 800, "H": 500, "Rin": 400}}
+ ],
+ "tests": [
+  {"Angle": 45}
+ ]
+}

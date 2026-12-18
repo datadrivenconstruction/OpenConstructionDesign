@@ -37,6 +37,7 @@
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
+//!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
 //!   area-sheet [print]  the demo sheet with the DIN 277 schedule on it; `print`: the print window open
@@ -125,6 +126,7 @@ const ACTIONS: &[&str] = &[
     "click-demo",
     "area-demo",
     "pc-demo",
+    "coverage-demo",
     "area-plan",
     "area-cat",
     "area-sheet",
@@ -813,6 +815,11 @@ pub fn run(
                 crate::shot_scenes::area_floor(&mut app.ed).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
+            "coverage-demo" => {
+                let k = s.arg.trim().parse().map_err(|_| err("coverage-demo N"))?;
+                crate::shot_scenes::coverage_family(&mut app.ed, k).map_err(|e| err(&e))?;
+                app.plan.fit(&app.ed);
+            }
             "pc-demo" => {
                 crate::pointcloud::demo(&mut app, &s.arg).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
@@ -1057,6 +1064,21 @@ shot a.png").unwrap_err().contains("line 1"));
         assert!(shown.totals.tf() > 5.0 && shown.totals.vf() > 20.0 && shown.totals.nuf() > 20.0);
         ed.toggle_area_plan().unwrap();
         assert!(ed.area_plan.is_none());
+    }
+
+    /// Every object of the family coverage set places alone, doors and windows in a wall opening.
+    #[test]
+    fn coverage_demo_places_each_object_of_the_set() {
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
+        let n = ddc_model::family_coverage::SET.len();
+        for k in 1..=n {
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            crate::shot_scenes::coverage_family(&mut ed, k).unwrap_or_else(|e| panic!("{k}: {e}"));
+            assert_eq!(ed.model.components(None).unwrap().len(), 1, "{k}");
+        }
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        assert!(crate::shot_scenes::coverage_family(&mut ed, n + 1).is_err());
+        assert!(parse("coverage-demo 3\nrun view.3d\nshot a.png\n").is_ok());
     }
 
     #[test]

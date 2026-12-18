@@ -1,0 +1,29 @@
+{
+ "name": "Rebar stirrup closed",
+ "category": "structural",
+ "ifc": "IfcReinforcingBar LIGATURE",
+ "params": [
+  {"name": "B", "type": "length", "unit": "mm", "default": 300},
+  {"name": "Hs", "type": "length", "unit": "mm", "default": 500},
+  {"name": "d", "type": "length", "unit": "mm", "default": 10},
+  {"name": "Rb", "type": "length", "formula": "2 * d"},
+  {"name": "Lh", "type": "length", "formula": "max(10 * d, 75mm)"},
+  {"name": "Hk", "type": "length", "formula": "Lh * 0.7071"},
+  {"name": "Count", "type": "int", "scope": "instance", "default": 10, "min": 1, "max": 200},
+  {"name": "Spacing", "type": "length", "scope": "instance", "unit": "mm", "default": 150}
+ ],
+ "forms": [
+  {"name": "Sharp", "sweep": {"circle": ["0", "0", "d / 2"]}, "path": [["Hk", "0", "Hs - Hk"], ["0", "0", "Hs"], ["0", "0", "0"], ["B", "0", "0"], ["B", "0", "Hs"], ["0", "d", "Hs"], ["Hk", "d", "Hs - Hk"]], "pattern": "array(Count, 0mm, Spacing, 0mm)", "detail": "coarse", "material": "Rebar B500"},
+  {"name": "Bar", "sweep": {"circle": ["0", "0", "d / 2"]}, "path": [["Hk", "0", "Hs - Hk"], ["0", "0", "Hs"], ["0", "0", "0"], ["B", "0", "0"], ["B", "0", "Hs"], ["0", "d", "Hs"], ["Hk", "d", "Hs - Hk"]], "bend": "Rb", "pattern": "array(Count, 0mm, Spacing, 0mm)", "detail": ["medium", "fine"], "material": "Rebar B500"}
+ ],
+ "types": [
+  {"name": "8 250x400", "values": {"B": 250, "Hs": 400, "d": 8}},
+  {"name": "10 300x500", "values": {"B": 300, "Hs": 500, "d": 10}},
+  {"name": "12 400x700", "values": {"B": 400, "Hs": 700, "d": 12}},
+  {"name": "16 500x900", "values": {"B": 500, "Hs": 900, "d": 16}}
+ ],
+ "tests": [
+  {"Count": 1},
+  {"Spacing": 100}
+ ]
+}
