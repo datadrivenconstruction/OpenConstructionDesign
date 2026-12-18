@@ -427,3 +427,24 @@ fn a_lookup_naming_an_unknown_parameter_is_refused_with_its_path() {
     };
     assert_eq!(r.path, "/lookup/0/rows/120");
 }
+
+/// Plan-only symbols and elevation-only parts come from the JSON: a symbol draws in plan and
+/// never in 3D, a form with views ["elev"] is neither in the 3D mesh nor in the plan.
+#[test]
+fn plan_symbols_and_elevation_only_parts() {
+    let def = serde_json::json!({"name": "Marked box", "category": "generic",
+        "params": [{"name": "W", "type": "length", "unit": "mm", "default": 600}],
+        "forms": [
+            {"name": "Box", "extrude": {"rect": ["0", "0", "W", "W"]}, "z": ["0", "W"]},
+            {"name": "Tag", "extrude": {"rect": ["0", "0", "W", "10mm"]}, "z": ["W", "W + 10mm"], "views": ["elev"]}],
+        "symbols": [{"rect": ["-50mm", "-50mm", "W + 50mm", "W + 50mm"]}, {"circle": ["W / 2", "W / 2", "W / 4"]}],
+        "types": [{"name": "600", "values": {}}]});
+    let f = family(&def.to_string()).unwrap();
+    let b = f.build_shown(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap();
+    let tag = b.parts.iter().position(|p| p.name == "Tag").unwrap() as u32;
+    assert!(!b.mesh.face_of.contains(&tag), "elevation-only part in 3D");
+    // the symbol rect reaches 50 mm beyond the box: only plan lines can be there
+    let out = b.plan.iter().any(|(a, e)| a.x < -0.04 || e.x < -0.04);
+    assert!(out, "plan symbol missing: {:?}", b.plan.len());
+    assert!(b.mesh.positions.iter().all(|p| p.x > -0.001), "a symbol reached the 3D mesh");
+}
