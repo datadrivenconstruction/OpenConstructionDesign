@@ -14,6 +14,9 @@ pub const MAX_SIDE: u32 = 2048;
 /// Visible label on every AI result.
 /// Error text of a render stopped by the progress callback.
 pub use crate::jobs::CANCELLED;
+
+/// A worker thread panicked while casting rows: a failure, not a cancel.
+pub const RENDER_CRASHED: &str = "render failed: a worker thread crashed";
 pub const LABEL: &str = "AI-enhanced, details may be invented";
 
 /// One colour per element category (0 to 15); background is black.
@@ -107,6 +110,7 @@ pub fn render_passes_with(
     }
     let (next, done, stop) = (AtomicU32::new(0), AtomicU32::new(0), AtomicBool::new(false));
     let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(h as usize);
+    let crashed = AtomicBool::new(false);
     let parts: Vec<Vec<(u32, Vec<Option<Px>>)>> = std::thread::scope(|sc| {
         let jobs: Vec<_> = (0..workers)
             .map(|_| {
@@ -126,8 +130,19 @@ pub fn render_passes_with(
                 })
             })
             .collect();
-        jobs.into_iter().map(|j| j.join().unwrap_or_default()).collect()
+        jobs.into_iter()
+            .map(|j| {
+                j.join().unwrap_or_else(|_| {
+                    crashed.store(true, Relaxed);
+                    stop.store(true, Relaxed);
+                    vec![]
+                })
+            })
+            .collect()
     });
+    if crashed.load(Relaxed) {
+        return Err(RENDER_CRASHED.into());
+    }
     if stop.load(Relaxed) || done.load(Relaxed) < h {
         return Err(CANCELLED.into());
     }
@@ -200,7 +215,7 @@ fn png_of(rgba: &[u8], w: u32, h: u32, text: Option<(&str, &str)>) -> Result<Vec
 /// The same render as an app job: the card shows rows done of total with elapsed time, and its
 /// Cancel button ends it (`Poll::Cancelled`).
 pub fn job(scene: Scene, cam: OrbitCamera, size: (u32, u32)) -> crate::jobs::Job<Passes> {
-    crate::jobs::Job::spawn("job.title.export", move |c| {
+    crate::jobs::Job::spawn("ai.tool.render_3d", move |c| {
         c.phase("job.stage.kernel", 0.0, 1.0);
         c.set_total(size.1 as u64);
         render_passes_with(&scene, &cam, size, &|done, _| {
@@ -210,6 +225,24 @@ pub fn job(scene: Scene, cam: OrbitCamera, size: (u32, u32)) -> crate::jobs::Job
     })
 }
 
+/// A temp path no other call or process shares (pid, clock, counter).
+fn temp_copy_path() -> PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    std::env::temp_dir().join(format!("ddc_ai_photo_{}_{nanos}_{}.ddc", std::process::id(), SEQ.fetch_add(1, Relaxed)))
+}
+
+fn remove_copy(copy: &Path) {
+    for suffix in ["", "-wal", "-shm"] {
+        let mut f = copy.to_path_buf().into_os_string();
+        f.push(suffix);
+        let _ = std::fs::remove_file(f);
+    }
+}
+
 /// The 3D scene of a project file, built on a private copy (the file is not touched).
 pub fn scene_of(project: &Path) -> Result<Scene, String> {
     if !project.is_file() {
@@ -217,17 +250,19 @@ pub fn scene_of(project: &Path) -> Result<Scene, String> {
     }
     let mut ed = crate::editor::Editor::new_in_memory().map_err(|e| format!("editor: {e}"))?;
     ed.reload().map_err(|e| format!("editor: {e}"))?;
-    let copy = std::env::temp_dir().join(format!("ddc_ai_photo_{}.ddc", std::process::id()));
+    let copy = temp_copy_path();
     // backup API, not a file copy: an open project's -wal holds its latest edits
-    ddc_model::Model::backup_file(project, &copy, &mut |_, _| true).map_err(|e| format!("{}: {e}", project.display()))?;
-    let opened = ed.open_project(&copy);
-    for suffix in ["", "-wal", "-shm"] {
-        let mut f = copy.clone().into_os_string();
-        f.push(suffix);
-        let _ = std::fs::remove_file(f);
+    if let Err(e) = ddc_model::Model::backup_file(project, &copy, &mut |_, _| true) {
+        remove_copy(&copy);
+        return Err(format!("{}: {e}", project.display()));
     }
-    opened.map_err(|e| format!("{}: {e}", project.display()))?;
-    Ok(ed.scene())
+    let opened = ed.open_project(&copy);
+    let scene = opened.map(|_| ed.scene());
+    // close the copy before deleting it (Windows keeps open files)
+    drop(ed);
+    remove_copy(&copy);
+    scene.map_err(|e| format!("{}: {e}", project.display()))
+
 }
 
 /// The five images in the order the prompt names them: the beauty frame when there is one,
@@ -424,6 +459,25 @@ mod tests {
         });
         assert_eq!(r.unwrap_err(), CANCELLED);
         assert!(seen.load(Relaxed) < 100, "stopped early: {} rows", seen.load(Relaxed));
+    }
+
+    #[test]
+    fn a_crashing_worker_is_a_failure_not_a_cancel() {
+        let s = scene();
+        let cam = camera(&s, 35.0, 30.0, 1.6).unwrap();
+        let r = render_passes_with(&s, &cam, (96, 60), &|_, _| panic!("worker bug"));
+        assert_eq!(r.unwrap_err(), RENDER_CRASHED);
+        assert_ne!(RENDER_CRASHED, CANCELLED);
+    }
+
+    #[test]
+    fn temp_copies_never_share_a_name() {
+        let (a, b) = (temp_copy_path(), temp_copy_path());
+        assert_ne!(a, b);
+        std::fs::write(&a, b"x").unwrap();
+        std::fs::write(format!("{}-wal", a.display()), b"x").unwrap();
+        remove_copy(&a);
+        assert!(!a.exists() && !Path::new(&format!("{}-wal", a.display())).exists());
     }
 
     #[test]
