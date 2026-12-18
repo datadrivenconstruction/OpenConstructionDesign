@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Odpojí zařízení nebo konec trasy od sítě. Vyberte přípojku nebo konec trasy.",
  "cmd.mep.browser": "Prohlížeč soustav",
  "cmd.mep.browser.desc": "Zobrazí soustavy, průtok a rozměry po trasách, zařízení a prosté nálezy kontroly.",
- "fe.cat.air_terminal": "Vzduchové terminály",
- "fe.cat.electrical": "Elektrická zařízení",
  "tool.conduit": "Chránička",
  "tool.terminal": "Vzduchový terminál",
  "tool.fixture": "Instalační předmět",

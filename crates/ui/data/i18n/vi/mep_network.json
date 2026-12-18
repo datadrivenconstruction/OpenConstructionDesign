@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Ngắt kết nối một thiết bị hoặc đầu tuyến khỏi mạng. Chọn đầu nối hoặc đầu tuyến.",
  "cmd.mep.browser": "Trình duyệt hệ thống",
  "cmd.mep.browser.desc": "Hiển thị hệ thống, lưu lượng và kích thước theo từng tuyến, thiết bị và kết quả kiểm tra đơn giản.",
- "fe.cat.air_terminal": "Miệng gió",
- "fe.cat.electrical": "Thiết bị điện",
  "tool.conduit": "Ống luồn dây",
  "tool.terminal": "Miệng gió",
  "tool.fixture": "Thiết bị vệ sinh",

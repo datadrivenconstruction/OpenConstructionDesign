@@ -760,3 +760,39 @@ fn the_start_card_is_for_an_empty_project_only() {
         }
     });
 }
+
+/// A window the person works in keeps the keys: select all and the two-letter codes do not reach
+/// the model behind it. The same keys work again once the window is closed.
+#[test]
+fn keys_typed_in_a_window_do_not_edit_the_model_behind_it() {
+    on_big_stack(|| {
+        isolate();
+        let key = |key, modifiers| egui::Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers };
+        for screen in SEEN_ON {
+            for lang in [Lang::En, Lang::De, Lang::Ar] {
+                let mut a: EditorApp = app_in(lang);
+                let (ctx, mut th) = driven_ctx();
+                crate::layout_contract::select_room_walls(&mut a);
+                a.ed.selection.clear();
+                crate::family_editor::with(|s| *s = Default::default());
+                crate::family_editor::open_for_layout(&mut a);
+                for _ in 0..4 {
+                    step(&mut a, &ctx, &mut th, screen, vec![]);
+                }
+                let win = crate::family_editor::with(|s| s.win).expect("the editor is open").0;
+                click(&mut a, &ctx, &mut th, screen, win.center_top() + egui::vec2(0.0, 16.0));
+                let typed = || vec![key(egui::Key::A, egui::Modifiers::COMMAND), key(egui::Key::W, egui::Modifiers::NONE), key(egui::Key::A, egui::Modifiers::NONE)];
+                step(&mut a, &ctx, &mut th, screen, typed());
+                let at = format!("{screen:?} {lang:?}");
+                assert!(a.ed.selection.is_empty(), "{at}: Ctrl+A in the editor selected the model");
+                assert!(!a.ed.tool_armed(), "{at}: letters typed in the editor started a tool");
+                crate::family_editor::with(|s| *s = Default::default());
+                for _ in 0..3 {
+                    step(&mut a, &ctx, &mut th, screen, vec![]);
+                }
+                step(&mut a, &ctx, &mut th, screen, typed());
+                assert!(!a.ed.selection.is_empty() || a.ed.tool_armed(), "{at}: the keys work again without the window");
+            }
+        }
+    });
+}
