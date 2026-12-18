@@ -100,8 +100,8 @@ pub struct View {
     /// Display rows with groups; empty means no grouping (row = position in `ord`).
     lines: Vec<Line>,
     tot: Vec<Option<f64>>,
-    /// Per column: the rows its total leaves out.
-    part: Vec<Option<super::Partial>>,
+    /// Which totals leave rows out; counted with `tot`, it walks every row.
+    part: Vec<Option<Partial>>,
     calc_errs: Vec<Option<String>>,
     dirty: bool,
     pub show_filters: bool,
@@ -229,7 +229,8 @@ impl View {
         self.dirty = false;
         let t = &self.tabs[self.cat.index()];
         let Some(tb) = self.table.as_ref() else {
-            (self.ord, self.lines, self.tot, self.part) = (vec![], vec![], vec![], vec![]);
+            (self.ord, self.lines, self.tot) = (vec![], vec![], vec![]);
+            self.part.clear();
             return;
         };
         let mut ord = order(tb, &t.filters, t.sort, u);
@@ -248,10 +249,9 @@ impl View {
             .table
             .as_ref()
             .map_or(vec![], |tb| totals(tb, &self.ord));
-        self.part = self
-            .table
-            .as_ref()
-            .map_or(vec![], |tb| (0..tb.cols.len()).map(|j| partial(tb, &self.ord, j)).collect());
+        self.part = self.table.as_ref().map_or(vec![], |tb| {
+            self.tot.iter().enumerate().map(|(j, t)| t.and_then(|_| partial(tb, &self.ord, j))).collect()
+        });
     }
 
     /// One click of the groups menu: rows grouped by the codes of a classification `system`,
@@ -838,7 +838,7 @@ impl View {
                         fr.y_range(),
                     );
                     let tj = tot.get(j).copied().flatten();
-                    let part = tj.and_then(|_| parts.get(j)?.as_ref());
+                    let part = parts.get(j).and_then(Option::as_ref);
                     let s = match tj {
                         Some(x) if part.is_some() => part.map_or_else(String::new, |p| p.label(&fmt(&Val::N(x), c.kind, u))),
                         Some(x) => fmt(&Val::N(x), c.kind, u),

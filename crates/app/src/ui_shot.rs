@@ -33,10 +33,11 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
-//!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
-//!   drawing-set [STAGE]  the drawing set of the model, as the assistant's `create_drawing_set` builds it; STAGE: basic|permit|construction
+//!                     (`drawing-set` takes a STAGE: basic|permit|construction)
 //!   set-pdf FILE      every sheet of the project in one PDF
+//!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
+//!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
