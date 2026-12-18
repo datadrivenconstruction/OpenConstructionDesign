@@ -439,7 +439,7 @@ fn trim_rescue_copies(root: &Path) {
         if !e.file_name().to_string_lossy().starts_with("ddc-ai-") || !dir.join(LOCK_FILE).is_file() || !awaits_rescue(&dir) {
             continue;
         }
-        let when = fs::metadata(dir.join("work.db")).and_then(|m| crate::wtime::modified(&m)).unwrap_or(web_time::UNIX_EPOCH);
+        let when = work_mtime(&dir);
         if let Some(src) = source_of(&dir) {
             by_source.entry(src).or_default().push((when, dir));
         }
@@ -454,6 +454,16 @@ fn trim_rescue_copies(root: &Path) {
     }
 }
 
+/// The last write to a work copy: the newer of `work.db` and its `-wal`, where the edits of a
+/// session that crashed before a checkpoint still sit.
+fn work_mtime(dir: &Path) -> web_time::SystemTime {
+    ["work.db", "work.db-wal"]
+        .iter()
+        .filter_map(|f| fs::metadata(dir.join(f)).and_then(|m| crate::wtime::modified(&m)).ok())
+        .max()
+        .unwrap_or(web_time::UNIX_EPOCH)
+}
+
 /// The project a copies folder was made from, when it noted one.
 fn source_of(dir: &Path) -> Option<PathBuf> {
     let s = fs::read_to_string(dir.join(SOURCE_NOTE)).ok()?;
@@ -463,9 +473,7 @@ fn source_of(dir: &Path) -> Option<PathBuf> {
 /// A crashed session's draft is kept until its project opens again ([`rescue_drafts`]),
 /// for at most `RESCUE_WAIT`, and only while that project still exists.
 fn awaits_rescue(dir: &Path) -> bool {
-    let young = fs::metadata(dir.join("work.db"))
-        .and_then(|m| m.modified())
-        .is_ok_and(|t| t.elapsed().unwrap_or_default() < RESCUE_WAIT);
+    let young = work_mtime(dir).elapsed().unwrap_or_default() < RESCUE_WAIT;
     young && source_of(dir).is_some_and(|p| p.is_file())
 }
 
@@ -507,7 +515,7 @@ pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
         if !source_of(&dir).is_some_and(|p| same_file(&p, project)) || !owner_gone(&lock) {
             continue;
         }
-        let when = fs::metadata(&work).and_then(|m| crate::wtime::modified(&m)).unwrap_or(web_time::UNIX_EPOCH);
+        let when = work_mtime(&dir);
         let Ok(changed) = changed_elements(&work, &base) else {
             continue;
         };
