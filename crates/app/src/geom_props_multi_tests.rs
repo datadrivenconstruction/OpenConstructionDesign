@@ -66,6 +66,29 @@ fn common(vals: &[(Row, Option<f64>)], key: &str) -> Option<f64> {
 }
 
 #[test]
+fn many_elements_recompute_the_derived_tables_once() {
+    let mut fx = fixture();
+    let ids = three_beams(&mut fx);
+    let r = row("beam", "geom.end_ext");
+    let v = (r.get)(&fx.ed.model, ids[0]).unwrap() + 0.125;
+    let qty = |ed: &Editor| -> Vec<(i64, String)> {
+        let mut st = ed.model.sql().prepare("SELECT ref, quote(length) || quote(volume) || quote(surface) FROM member_qty WHERE kind='beam' ORDER BY 1").unwrap();
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        rows.map(Result::unwrap).collect()
+    };
+    let (n, ph) = ddc_model::perf::scoped(|| commit_many(&mut fx.ed, &r, &ids, v));
+    assert_eq!(n, 3);
+    let runs: u64 = ph.iter().filter(|p| matches!(p.name, "regen.partial" | "regen.full")).map(|p| p.calls).sum();
+    assert_eq!(runs, 1, "{ph:?}");
+    let together = qty(&fx.ed);
+    fx.ed.undo();
+    for &id in &ids {
+        (r.set)(&mut fx.ed.model, id, v).unwrap();
+    }
+    assert_eq!(together, qty(&fx.ed), "the quantities are those of one edit at a time");
+}
+
+#[test]
 fn three_roofs_slope_set_one_undo() {
     let mut fx = fixture();
     let ids = three_roofs(&mut fx);
