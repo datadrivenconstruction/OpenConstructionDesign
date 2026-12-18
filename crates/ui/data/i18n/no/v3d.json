@@ -68,5 +68,16 @@
  "v3d.msg.empty": "Ingenting å vise i 3D",
  "v3d.view_name": "3D-visning",
  "cmd.view.orbit_center": "Orbit rundt modellens sentrum",
- "cmd.view.orbit_auto": "Automatisk orbit av modellen"
+ "cmd.view.orbit_auto": "Automatisk orbit av modellen",
+ "v3d.render.title": "Renderinnstillinger",
+ "v3d.render.sky": "Himmel",
+ "v3d.render.sky.studio": "Studio (ingen himmel)",
+ "v3d.render.sky.morning": "Morgen",
+ "v3d.render.sky.noon": "Middag",
+ "v3d.render.sky.evening": "Kveld",
+ "v3d.render.sky.overcast": "Overskyet",
+ "v3d.render.bloom": "Glød rundt høylys",
+ "v3d.render.quality": "Kvalitet",
+ "v3d.render.fast": "Rask",
+ "v3d.render.high": "Høy"
 }

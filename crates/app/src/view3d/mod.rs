@@ -207,6 +207,17 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.perf.refining",
     "v3d.perf.partial",
     "v3d.perf.still",
+    "v3d.render.title",
+    "v3d.render.sky",
+    "v3d.render.sky.studio",
+    "v3d.render.sky.morning",
+    "v3d.render.sky.noon",
+    "v3d.render.sky.evening",
+    "v3d.render.sky.overcast",
+    "v3d.render.bloom",
+    "v3d.render.quality",
+    "v3d.render.fast",
+    "v3d.render.high",
 ];
 
 /// UI strings in the current language; without a catalog the keys themselves (visible in checks).

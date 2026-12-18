@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3D-де көрсетуге ештеңе жоқ",
  "v3d.view_name": "3D көрініс",
  "cmd.view.orbit_center": "Модель орталығын айнала айналдыру",
- "cmd.view.orbit_auto": "Модельді автоматты айналдыру"
+ "cmd.view.orbit_auto": "Модельді автоматты айналдыру",
+ "v3d.render.title": "Рендер баптаулары",
+ "v3d.render.sky": "Аспан",
+ "v3d.render.sky.studio": "Студия (аспансыз)",
+ "v3d.render.sky.morning": "Таң",
+ "v3d.render.sky.noon": "Түс",
+ "v3d.render.sky.evening": "Кеш",
+ "v3d.render.sky.overcast": "Бұлтты",
+ "v3d.render.bloom": "Жылтырлар айналасындағы жарқыл",
+ "v3d.render.quality": "Сапа",
+ "v3d.render.fast": "Жылдам",
+ "v3d.render.high": "Жоғары"
 }

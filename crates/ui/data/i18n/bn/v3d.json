@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3D-তে দেখানোর কিছু নেই",
  "v3d.view_name": "3D ভিউ",
  "cmd.view.orbit_center": "মডেলের কেন্দ্রের চারপাশে অরবিট",
- "cmd.view.orbit_auto": "মডেলের স্বয়ংক্রিয় অরবিট"
+ "cmd.view.orbit_auto": "মডেলের স্বয়ংক্রিয় অরবিট",
+ "v3d.render.title": "রেন্ডার সেটিংস",
+ "v3d.render.sky": "আকাশ",
+ "v3d.render.sky.studio": "স্টুডিও (আকাশ ছাড়া)",
+ "v3d.render.sky.morning": "সকাল",
+ "v3d.render.sky.noon": "দুপুর",
+ "v3d.render.sky.evening": "সন্ধ্যা",
+ "v3d.render.sky.overcast": "মেঘলা",
+ "v3d.render.bloom": "উজ্জ্বল অংশের চারপাশে আভা",
+ "v3d.render.quality": "মান",
+ "v3d.render.fast": "দ্রুত",
+ "v3d.render.high": "উচ্চ"
 }

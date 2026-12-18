@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3D で表示するものがありません",
  "v3d.view_name": "3D ビュー",
  "cmd.view.orbit_center": "モデルの中心を軸に周回",
- "cmd.view.orbit_auto": "モデルを自動周回"
+ "cmd.view.orbit_auto": "モデルを自動周回",
+ "v3d.render.title": "レンダリング設定",
+ "v3d.render.sky": "空",
+ "v3d.render.sky.studio": "スタジオ（空なし）",
+ "v3d.render.sky.morning": "朝",
+ "v3d.render.sky.noon": "正午",
+ "v3d.render.sky.evening": "夕方",
+ "v3d.render.sky.overcast": "曇り",
+ "v3d.render.bloom": "ハイライトのグロー",
+ "v3d.render.quality": "品質",
+ "v3d.render.fast": "高速",
+ "v3d.render.high": "高品質"
 }

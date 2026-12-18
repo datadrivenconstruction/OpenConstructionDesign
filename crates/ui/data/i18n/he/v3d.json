@@ -68,5 +68,16 @@
  "v3d.msg.empty": "אין מה להציג בתלת-ממד",
  "v3d.view_name": "מבט תלת-ממדי",
  "cmd.view.orbit_center": "הקפה סביב מרכז המודל",
- "cmd.view.orbit_auto": "הקפה אוטומטית של המודל"
+ "cmd.view.orbit_auto": "הקפה אוטומטית של המודל",
+ "v3d.render.title": "הגדרות רינדור",
+ "v3d.render.sky": "שמיים",
+ "v3d.render.sky.studio": "סטודיו (ללא שמיים)",
+ "v3d.render.sky.morning": "בוקר",
+ "v3d.render.sky.noon": "צהריים",
+ "v3d.render.sky.evening": "ערב",
+ "v3d.render.sky.overcast": "מעונן",
+ "v3d.render.bloom": "זוהר סביב הברקים",
+ "v3d.render.quality": "איכות",
+ "v3d.render.fast": "מהירה",
+ "v3d.render.high": "גבוהה"
 }

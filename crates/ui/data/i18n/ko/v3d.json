@@ -68,5 +68,16 @@
  "v3d.msg.empty": "3D로 표시할 내용이 없습니다",
  "v3d.view_name": "3D 뷰",
  "cmd.view.orbit_center": "모델 중심 기준 궤도 회전",
- "cmd.view.orbit_auto": "모델 자동 궤도 회전"
+ "cmd.view.orbit_auto": "모델 자동 궤도 회전",
+ "v3d.render.title": "렌더링 설정",
+ "v3d.render.sky": "하늘",
+ "v3d.render.sky.studio": "스튜디오(하늘 없음)",
+ "v3d.render.sky.morning": "아침",
+ "v3d.render.sky.noon": "정오",
+ "v3d.render.sky.evening": "저녁",
+ "v3d.render.sky.overcast": "흐림",
+ "v3d.render.bloom": "하이라이트 주변 글로우",
+ "v3d.render.quality": "품질",
+ "v3d.render.fast": "빠름",
+ "v3d.render.high": "높음"
 }
