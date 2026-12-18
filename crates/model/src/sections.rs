@@ -475,7 +475,20 @@ impl Model {
         }
         let n = v2(-u.y, u.x);
         let c = n.dot(a);
-        for (table, id, mat, b) in bodies {
+        let to = |p: ddc_geom::V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
+        // the hidden lines of thousands of members are the long part of a view of a frame
+        let seen: Vec<Vec<(V2, V2)>> = ddc_geom::layered::par_map(&bodies, |(_, _, _, b)| {
+            let mut out = vec![];
+            for (p, q) in b.feature_edges(1e-7, 0.966) {
+                let (wp, wq) = (n.dot(v2(p.x, p.y)) - c, n.dot(v2(q.x, q.y)) - c);
+                if is_cut && (wp < -1e-9 || wq < -1e-9) || wp > depth || wq > depth {
+                    continue;
+                }
+                out.extend(occ.visible(to(p), to(q), wp, wq));
+            }
+            out
+        });
+        for ((table, id, mat, b), seen) in bodies.into_iter().zip(seen) {
             let Some((lo, hi)) = b.bbox() else { continue };
             let ws = [lo.x, hi.x].map(|x| [lo.y, hi.y].map(|y| n.dot(v2(x, y)) - c));
             let (w0, w1) = ws
@@ -504,24 +517,16 @@ impl Model {
             } else {
                 LineClass::Beyond
             };
-            let to = |p: ddc_geom::V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
-            for (p, q) in b.feature_edges(1e-7, 0.966) {
-                let (wp, wq) = (n.dot(v2(p.x, p.y)) - c, n.dot(v2(q.x, q.y)) - c);
-                if is_cut && (wp < -1e-9 || wq < -1e-9) || wp > depth || wq > depth {
-                    continue;
-                }
-                let (pa, pb) = (to(p), to(q));
-                for (x, y) in occ.visible(pa, pb, wp, wq) {
-                    grow(x);
-                    grow(y);
-                    prims.push(ViewPrim::Edge {
-                        table,
-                        element: id,
-                        class,
-                        a: (x.x, x.y),
-                        b: (y.x, y.y),
-                    });
-                }
+            for (x, y) in seen {
+                grow(x);
+                grow(y);
+                prims.push(ViewPrim::Edge {
+                    table,
+                    element: id,
+                    class,
+                    a: (x.x, x.y),
+                    b: (y.x, y.y),
+                });
             }
         }
         Ok(())

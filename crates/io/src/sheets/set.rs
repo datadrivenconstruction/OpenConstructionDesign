@@ -688,7 +688,11 @@ fn typical_room_numbers(
             view: ViewRef::Plan { level, cut },
             ..v.clone()
         };
-        floors.push(room_numbers(&view_drawing(m, &f)?));
+        // the numbers need the labels of a floor, not its walls; a view range may add more
+        floors.push(match m.plan_range_saved(level).map_err(me)? {
+            Some(_) => room_numbers(&view_drawing(m, &f)?),
+            None => room_numbers(&PlanView { prims: m.plan_tags(level).map_err(me)?, bbox: [0.0; 4] }),
+        });
     }
     let refs: Vec<_> = floors.iter().collect();
     let name = |id: i64| {
