@@ -185,6 +185,35 @@ fn the_same_tool_args_give_the_same_project_in_every_language() {
     }
 }
 
+/// With the generators off the same house brief starts with the same tools in every language:
+/// the subject decides, not the words.
+#[test]
+fn one_brief_preselects_the_same_tools_in_every_language() {
+    let _off = toolset::generator_tools_scope(false);
+    let mut bad = vec![];
+    // the emoji brief has no word for a building
+    for (lang, brief) in briefs().into_iter().filter(|b| b.0 != "emoji") {
+        let got: Vec<&str> = toolset::intent_groups(&brief).into_iter().collect();
+        if got != ["scene"] {
+            bad.push(format!("{lang}: {got:?}"));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// What a request names is offered in the first step, without a load_tools call.
+#[test]
+fn a_named_subject_is_offered_in_the_first_request() {
+    let mut ed = editor();
+    let provider = ScriptedProvider::new(vec![vec![Script::Text("ok".into())], vec![Script::Text("ok".into())]]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "Add a railing along the slab edge", Mode::Propose);
+    turn(&mut s, &mut ed, "Verlege einen Luftkanal", Mode::Propose);
+    let (a, b) = (tool_names(&provider, 0), tool_names(&provider, 1));
+    assert!(a.iter().any(|t| t == "add_railing") && !a.iter().any(|t| t == "route_mep"), "{a:?}");
+    assert!(b.iter().any(|t| t == "route_mep") && b.starts_with(&a), "{b:?}");
+}
+
 /// A reason the UI catalog can render has the same English template in the tool reply.
 #[test]
 fn every_reason_of_the_catalog_has_its_english_template() {
