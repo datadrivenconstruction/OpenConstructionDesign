@@ -233,7 +233,8 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
     if (u.post.y > 0.0) {
         // the levels add up to their count: tone.z normalises
         let b = textureSampleLevel(aux_tex, frame_smp, i.uv, 0.0) * u.tone.z;
-        c = mix(c, b, u.post.y);
+        // light only: spreading the coverage would thin the model's edges and the ground's shadow
+        c = vec4<f32>(mix(c.rgb, b.rgb, u.post.y), c.a);
     }
     let flags = u32(u.post.x + 0.5);
     if ((flags & 1u) != 0u) {
