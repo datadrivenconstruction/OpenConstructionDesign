@@ -427,6 +427,10 @@ impl Stair {
         run += self.tread * self.winders.len() as f64;
         let la: f64 = self.landings.iter().chain(&self.winders).map(|l| poly::area(&l.ring)).sum();
         let lv = la * self.thickness;
+        // a spiral's newel carries its treads as stringers carry a flight
+        if let Some((r, z0, z1)) = self.spiral_newel() {
+            sv += poly::area(&r) * (z1 - z0);
+        }
         StairQty {
             risers: self.risers,
             treads: self.flights.iter().map(|f| f.treads()).sum::<usize>() + self.winders.len(),
@@ -474,6 +478,13 @@ impl Stair {
                 out.extend(sweep(&sp, f.start + r * f.width, f.dir, f.z0, sw));
             }
         }
+        if let Some((r, z0, z1)) = self.spiral_newel() {
+            if let Ok(p) = Profile::new(r, vec![], tol) {
+                if let Ok(m) = Solid::extrude(&p, z1 - z0, tol).translated_z(z0).triangulate() {
+                    out.push(m);
+                }
+            }
+        }
         for l in self.landings.iter().chain(&self.winders) {
             if let Ok(p) = Profile::new(l.ring.clone(), vec![], tol) {
                 if let Ok(m) = Solid::extrude(&p, self.thickness, tol)
@@ -487,28 +498,48 @@ impl Stair {
         out
     }
 
+    /// The core centre of a spiral: a tread ring is its outer arc from the nosing on, then the
+    /// core arc back (see layout), so its first and last points lie on one ray from the centre.
+    fn spiral_center(&self) -> Option<V2> {
+        let Shape::Spiral { radius, core, .. } = self.shape else {
+            return None;
+        };
+        let l = self.winders.first()?;
+        let (o, i) = (*l.ring.first()?, *l.ring.last()?);
+        Some((o * core - i * radius) * (1.0 / (core - radius)))
+    }
+
+    /// The newel of a spiral: the column round its core, bottom to top (ring, z0, z1).
+    fn spiral_newel(&self) -> Option<(Vec<V2>, f64, f64)> {
+        let Shape::Spiral { core, .. } = self.shape else {
+            return None;
+        };
+        let c = self.spiral_center()?;
+        let ring = (0..16)
+            .map(|k| {
+                let a = std::f64::consts::TAU * k as f64 / 16.0;
+                c + v2(a.cos(), a.sin()) * core
+            })
+            .collect();
+        Some((ring, self.z.0, self.z.1))
+    }
+
     /// A spiral edge at `rad` from the core centre: the nosing of every tread, then the top tread's end.
     fn spiral_edge(&self, rad: f64) -> Vec<V3> {
-        // a tread ring is its outer arc from the nosing on, then the core arc back (see layout)
-        let ends = |l: &Landing| -> Option<(V2, V2, V2)> {
-            let (o, i, o_end) = (*l.ring.first()?, *l.ring.last()?, *l.ring.get((l.ring.len() / 2).checked_sub(1)?)?);
-            Some((o, i, o_end))
-        };
-        let Some((o0, i0, _)) = self.winders.first().and_then(ends) else {
+        let Some(c) = self.spiral_center() else {
             return vec![];
         };
-        let Shape::Spiral { radius, core, .. } = self.shape else {
-            return vec![];
-        };
-        let c = (o0 * core - i0 * radius) * (1.0 / (core - radius));
         let at = |p: V2, z: f64| {
             let d = p - c;
             let q = c + d * (rad / d.len().max(1e-12));
             v3(q.x, q.y, z)
         };
-        let mut out: Vec<V3> = self.winders.iter().filter_map(|l| Some(at(ends(l)?.0, l.top))).collect();
-        if let Some((_, _, end)) = self.winders.last().and_then(ends) {
-            out.push(at(end, self.winders.last().map_or(0.0, |l| l.top)));
+        let mut out: Vec<V3> = self.winders.iter().filter_map(|l| Some(at(*l.ring.first()?, l.top))).collect();
+        // the top tread's outer arc ends half way round its ring
+        if let Some(l) = self.winders.last() {
+            if let Some(&end) = l.ring.get((l.ring.len() / 2).saturating_sub(1)) {
+                out.push(at(end, l.top));
+            }
         }
         out
     }
@@ -934,6 +965,27 @@ mod tests {
         let q = s.quantities();
         assert!(q.walk_area > 0.0);
         assert!(COMFORT.0 <= q.comfort && q.comfort <= COMFORT.1, "{}", q.comfort);
+    }
+
+    #[test]
+    fn spiral_treads_hang_on_a_newel_from_floor_to_top() {
+        let mut d = def(Shape::Spiral { radius: 1.2, core: 0.3, turn: 4.2 });
+        d.height = 2.8;
+        d.max_riser = 0.2;
+        d.base_z = 0.0;
+        d.angle = 0.0;
+        let s = d.layout().unwrap();
+        let ms = s.meshes();
+        let tall: Vec<&Mesh> = ms
+            .iter()
+            .filter(|m| m.positions.iter().any(|p| p.z < 1e-9) && m.positions.iter().any(|p| (p.z - 2.8).abs() < 1e-9))
+            .collect();
+        assert_eq!(tall.len(), 1, "one column runs the whole rise");
+        let n = tall[0];
+        assert!(n.is_watertight());
+        let (lo, hi) = n.positions.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| (lo.min(p.x), hi.max(p.x)));
+        assert!((hi - lo - 0.6).abs() < 0.02, "the column fills the core: {}", hi - lo);
+        assert!((s.quantities().stringer_volume - n.volume()).abs() < 1e-6, "its volume is counted");
     }
 
     #[test]
