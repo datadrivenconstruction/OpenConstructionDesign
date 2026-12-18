@@ -58,21 +58,27 @@ impl Prepared {
     /// Every problem on its own line, for the model to fix in one call.
     pub fn problems_text(&self) -> String {
         let mut s = format!(
-            "family refused: {} problem{}, all listed; fix them together in one call",
+            "family refused: {} problem{}; fix them together in one call:",
             self.problems.len(),
             if self.problems.len() == 1 { "" } else { "s" }
         );
-        for p in &self.problems {
-            s.push_str("\n- ");
-            s.push_str(&p.to_string());
+        // a space before each line break: a reply folded onto one line still reads
+        for (k, p) in self.problems.iter().take(MAX_LISTED).enumerate() {
+            s.push_str(&format!(" \n{}. {p}", k + 1));
+        }
+        if self.problems.len() > MAX_LISTED {
+            s.push_str(&format!(" \nand {} more of the same kinds", self.problems.len() - MAX_LISTED));
         }
         if !self.repairs.is_empty() {
-            s.push_str("\nrepaired already: ");
+            s.push_str(" \nrepaired already: ");
             s.push_str(&self.repairs.join("; "));
         }
         s
     }
 }
+
+/// Problems written out in one answer; the rest are counted.
+pub const MAX_LISTED: usize = 30;
 
 /// Rounds of the check: each one finds one problem and sets its item aside.
 pub const MAX_ROUNDS: usize = 40;
@@ -391,7 +397,9 @@ fn repair_params(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                 }
             }
         }
-        if let Some(d) = dim {
+        // a formula carries its units in its terms; only a written value needs one
+        let formula = m.get("formula").and_then(|f| f.as_str()).is_some_and(|f| !f.trim().is_empty());
+        if let (Some(d), false) = (dim, formula) {
             if m.get("unit").and_then(|u| u.as_str()).map_or(true, str::is_empty) {
                 let u = match (seen_unit.filter(|u| factor(u).is_some_and(|f| f.1 == d)), unit) {
                     (Some(u), _) => u.to_string(),
