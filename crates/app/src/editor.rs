@@ -2705,8 +2705,20 @@ impl Editor {
             for (l, bodies) in layers.iter().enumerate() {
                 // an arc layer is a row of prisms: one mesh, so their joints draw no edge lines
                 if arc_cut.is_some() && bodies.iter().all(Result::is_ok) {
-                    let parts: Vec<ddc_geom::mesh::Mesh> =
-                        bodies.iter().flatten().map(|b| carve(shaped(&b.mesh, l), &mut issues)).collect();
+                    let mut lost = vec![];
+                    let mut parts: Vec<ddc_geom::mesh::Mesh> = vec![];
+                    for b in bodies.iter().flatten() {
+                        let n = lost.len();
+                        let m = carve(shaped(&b.mesh, l), &mut lost);
+                        // a prism wholly inside the hole is gone, its neighbours are the layer
+                        if lost.len() == n {
+                            parts.push(m);
+                        }
+                    }
+                    if parts.is_empty() {
+                        issues.append(&mut lost);
+                        parts.extend(bodies.iter().flatten().map(|b| shaped(&b.mesh, l)));
+                    }
                     let one = ddc_geom::mesh_ops::merge(&parts.iter().collect::<Vec<_>>());
                     meshes.push(mesh(i as u32, wtag(l), &one));
                     continue;
