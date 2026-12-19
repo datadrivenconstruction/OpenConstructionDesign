@@ -57,6 +57,8 @@ struct Score {
     /// Kinds whose network starts at a plant.
     fed: BTreeSet<&'static str>,
     first: Vec<String>,
+    /// Every system with its connected parts no plant stands on: empty where it is fed.
+    sources: BTreeMap<String, Vec<String>>,
 }
 
 fn score(m: &Model, s: &mut Score) {
@@ -121,6 +123,7 @@ fn score(m: &Model, s: &mut Score) {
         }
     }
     s.rooms = rooms.into_iter().map(|(k, v)| (k, v.len())).collect();
+    s.sources = sources(m, &net, &family);
     s.open_ends = net.open_ends.len();
     s.first.extend(net.open_ends.iter().take(4).map(|e| format!("open end run {} {:?}", e.0, e.1)));
     let systems: BTreeMap<i64, String> = m.mep_systems().unwrap().into_iter().map(|s| (s.id, s.name)).collect();
@@ -142,6 +145,43 @@ fn score(m: &Model, s: &mut Score) {
             s.first.push(format!("crossing {two:?} {:?} {:?} {:.5} m3 level {:?} {:.2?} {:.2?}", h.a, h.b, h.volume, h.level, h.lo, h.hi));
         }
     }
+}
+
+/// The parts of each system that hang together without a plant; drains run to the ground.
+fn sources(m: &Model, net: &ddc_model::MepNetwork, family: &BTreeMap<i64, String>) -> BTreeMap<String, Vec<String>> {
+    let system: BTreeMap<i64, i64> = net.edges.iter().map(|e| (e.0, m.mep_run(e.0).unwrap().system)).collect();
+    let mut part: Vec<usize> = (0..net.nodes.len()).collect();
+    fn root(part: &mut [usize], mut i: usize) -> usize {
+        while part[i] != i {
+            part[i] = part[part[i]];
+            i = part[i];
+        }
+        i
+    }
+    for (_, a, b) in &net.edges {
+        let (a, b) = (root(&mut part, *a), root(&mut part, *b));
+        part[a] = b;
+    }
+    let mut out = BTreeMap::new();
+    for sys in m.mep_systems().unwrap().into_iter().filter(|s| s.kind != SystemKind::Sanitary) {
+        // part: its ends at terminals, whether a plant is on it, a point of it
+        let mut parts: BTreeMap<usize, (usize, bool, (f64, f64, f64))> = BTreeMap::new();
+        for (_, a, b) in net.edges.iter().filter(|e| system[&e.0] == sys.id) {
+            for n in [*a, *b] {
+                let r = root(&mut part, n);
+                let p = parts.entry(r).or_insert((0, false, net.nodes[n].at));
+                if let Some((comp, _)) = &net.nodes[n].port {
+                    let plant = PLANT.contains(&family[comp].as_str());
+                    p.0 += usize::from(!plant);
+                    p.1 |= plant;
+                }
+            }
+        }
+        let none = parts.is_empty().then(|| "nothing of it is laid".to_string());
+        let cut = parts.values().filter(|p| !p.1).map(|p| format!("{} ends at {:.1?} without a plant", p.0, p.2));
+        out.insert(sys.name, none.into_iter().chain(cut).collect());
+    }
+    out
 }
 
 /// Drains that lie level: each piece of 0.5 m and more must fall.
@@ -305,6 +345,12 @@ fn after(name: &str) -> Score {
     score_cables(&ed.model, &mut s);
     let l = line(name, "after", &s);
     println!("{l}");
+    for (sys, cut) in &s.sources {
+        println!("MEP-FED {name} {sys}: {}", if cut.is_empty() { "yes".to_string() } else { format!("no, {}", cut.join("; ")) });
+    }
+    println!("MEP-REPLY-WHY {name} assumed {} not_done {}", s.replies[0]["assumptions"], s.replies[0]["not_done"]);
+    let unfed: Vec<_> = s.sources.iter().filter(|(_, cut)| !cut.is_empty()).collect();
+    assert!(!s.sources.is_empty() && unfed.is_empty(), "without a source: {unfed:?}\n{l}");
     assert_eq!(s.refused, 0, "{l}");
     assert_eq!(s.open_ends, 0, "{l}");
     assert_eq!(s.clash_structure, 0, "{l}");

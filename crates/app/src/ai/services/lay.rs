@@ -541,7 +541,7 @@ impl Run<'_, '_, '_> {
             let mut near: Vec<usize> = rooms.clone();
             if !p.label.is_empty() {
                 near.retain(|i| p.level.map_or(self.b.rooms[*i].level == 0, |l| l == self.b.rooms[*i].level));
-                let far = |i: usize| riser.map_or(0.0, |r| dist(corner(i), r));
+                let far = |i: usize| riser.map_or(0.0, |r| dist(bounds(&self.b.rooms[i].area.outer).0, r));
                 near.sort_by(|a, b| {
                     let key = |i: usize| (!p.rooms.contains(&i), plant_rank(&self.b.rooms[i]));
                     key(*a).cmp(&key(*b)).then(far(*a).total_cmp(&far(*b)))
