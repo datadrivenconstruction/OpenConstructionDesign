@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Curved sweeps: arcs, bulges, splines, helices, twist, scale, end outlines and closed paths.
+use super::*;
+use std::f64::consts::PI;
+
+fn built(body: &str, lod: Lod) -> Result<Built, String> {
+    let f = Family::parse(&format!("family S\n{body}\n")).map_err(|e| e.to_string())?;
+    let r = f.resolve(&[], &[]).map_err(|e| e.to_string())?;
+    f.build(&r, lod).map_err(|e| e.to_string())
+}
+
+/// Reported volume and the volume of the mesh itself.
+fn vols(body: &str, lod: Lod) -> (f64, f64) {
+    let b = built(body, lod).unwrap_or_else(|e| panic!("{body}: {e}"));
+    let p = &b.mesh.positions;
+    let mesh = b.mesh.triangles.iter().map(|t| {
+        let [a, b, c] = t.map(|i| p[i as usize]);
+        a.dot(b.cross(c))
+    });
+    (b.volume, mesh.sum::<f64>() / 6.0)
+}
+
+fn rel(a: f64, b: f64, tol: f64) {
+    assert!(
+        (a - b).abs() <= tol * b.abs(),
+        "{a} vs {b} (off {:.5} %)",
+        100.0 * (a - b) / b
+    );
+}
+
+fn err(body: &str) -> String {
+    match built(body, Lod::Medium) {
+        Ok(_) => panic!("{body} built"),
+        Err(e) => e,
+    }
+}
+
+#[test]
+fn a_bent_pipe_on_an_arc_has_pappus_volume_at_every_level() {
+    // a quarter arc of radius 300 mm about (300, 0, 0) in the xz plane, through its middle
+    let (c, s) = (300.0 - 300.0 * (PI / 4.0).cos(), 300.0 * (PI / 4.0).sin());
+    let path = format!("path(0,0,0, {c}mm,0,{s}mm, 300mm,0,300mm) curve(arc)");
+    let (a, sweep_r) = (PI * 0.02f64.powi(2), 0.3);
+    for (lod, chords) in [(Lod::Coarse, 0.01), (Lod::Medium, 2e-3), (Lod::Fine, 5e-4)] {
+        let (v, _) = vols(&format!("sweep P circle(0, 0, 20mm) {path}"), lod);
+        rel(v, a * sweep_r * PI / 2.0, 1e-6);
+        // an outline off the path: the centroid travels the shorter arc (u points to the centre);
+        // the mesh of a straight-sided outline only differs by its chords
+        let (v, mesh) = vols(&format!("sweep P rect(5mm, -10mm, 25mm, 10mm) {path}"), lod);
+        rel(v, 0.02 * 0.02 * (sweep_r - 0.015) * PI / 2.0, 1e-6);
+        rel(mesh, v, chords);
+    }
+}
+
+#[test]
+fn a_helix_spring_is_smooth_closed_and_measured() {
+    let b = built(
+        "sweep Spring circle(0, 0, 5mm) helix(40mm, 20mm, 5)",
+        Lod::Medium,
+    )
+    .unwrap();
+    assert!(b.mesh.is_watertight());
+    let len = 5.0 * ((2.0 * PI * 0.04f64).powi(2) + 0.02f64.powi(2)).sqrt();
+    rel(b.volume, PI * 0.005f64.powi(2) * len, 1e-6);
+    let [lo, hi] = b.bbox;
+    rel(hi.z - lo.z, 0.1 + 0.01, 0.01);
+    rel(hi.x - lo.x, 0.09, 0.01);
+    // left hand and a moved axis
+    let (v, mesh) = vols(
+        "sweep S rect(-4mm, -4mm, 4mm, 4mm) helix(40mm, 20mm, -2.5, 1m, 0, 0)",
+        Lod::Fine,
+    );
+    rel(v, 64e-6 * len / 2.0, 1e-6);
+    rel(mesh, v, 2e-3);
+    assert!(err("sweep S circle(0, 0, 5mm) helix(40mm, 8mm, 5)").contains("coils would overlap"));
+    assert!(err("sweep S circle(0, 0, 5mm) helix(0mm, 20mm, 5)").contains("radius must be above 0"));
+    assert!(err("sweep S circle(0, 0, 5mm) helix(40mm, 20mm, 0)").contains("turns"));
+}
+
+#[test]
+fn a_spline_handle_is_smooth_and_its_volume_matches_the_fine_mesh() {
+    // over the top: the tangent passes vertical and horizontal, the section must not flip
+    let h = "sweep Handle circle(0, 0, 8mm) path(-92mm,0,40mm, -125mm,0,60mm, -140mm,0,100mm, -125mm,0,145mm, -92mm,0,165mm) curve(spline)";
+    let b = built(h, Lod::Medium).unwrap();
+    assert!(b.mesh.is_watertight());
+    let h = h.replace(
+        "circle(0, 0, 8mm)",
+        "poly(-6mm,-6mm, 6mm,-6mm, 6mm,6mm, -6mm,6mm)",
+    );
+    let (v, mesh) = vols(&h, Lod::Fine);
+    rel(mesh, v, 2e-3);
+    // a handle in 3D whose path climbs straight up and turns twice
+    let h = "sweep H rect(-10mm, -4mm, 10mm, 4mm) path(0,0,0, 0,0,200mm, 100mm,0,300mm, 100mm,150mm,300mm, 0,150mm,450mm) curve(spline)";
+    let (v, mesh) = vols(h, Lod::Fine);
+    rel(mesh, v, 2e-3);
+}
+
+#[test]
+fn a_tapered_twisted_or_blended_section_has_its_exact_volume() {
+    // straight: prismatoid volumes, independent of the level of detail
+    let a = 0.04 * 0.02;
+    let (v, mesh) = vols(
+        "sweep T rect(-20mm, -10mm, 20mm, 10mm) path(0,0,0, 1m,0,0) scale(0.5)",
+        Lod::Coarse,
+    );
+    rel(v, a * (1.0 + 0.5 + 0.25) / 3.0, 1e-9);
+    rel(mesh, v, 1e-9);
+    let (v, _) = vols(
+        "sweep T rect(-20mm, -10mm, 20mm, 10mm) rect(-10mm, -10mm, 10mm, 10mm) path(0,0,0, 1m,0,0)",
+        Lod::Coarse,
+    );
+    rel(v, (a + 4.0 * 0.03 * 0.02 + 0.02 * 0.02) / 6.0, 1e-9);
+    let (v, _) = vols(
+        "sweep T rect(-20mm, -10mm, 20mm, 10mm) path(0,0,0, 1m,0,0) twist(90deg)",
+        Lod::Medium,
+    );
+    rel(v, a, 1e-9);
+    // a tapered curved arm: a quarter bend with the section shrinking to 60 %
+    let arm = "sweep Arm rrect(-15mm, -25mm, 15mm, 25mm, 5mm) path(0,0,0, 0,0,300mm, 200mm,0,500mm) bulge(0, -0.41421356) up(0, 1, 0) scale(0.6)";
+    let b = built(arm, Lod::Medium).unwrap();
+    assert!(b.mesh.is_watertight());
+    let (v, mesh) = vols(arm, Lod::Fine);
+    rel(mesh, v, 3e-3);
+    // a round outline blended into a square one of the same point count
+    let e = err("sweep T circle(0, 0, 10mm) rect(-10mm, -10mm, 10mm, 10mm) path(0,0,0, 1m,0,0)");
+    assert!(e.contains("one kind"), "{e}");
+}
+
+#[test]
+fn bulges_follow_the_dxf_sign_and_closed_paths_have_no_caps() {
+    // +1: a half circle counter-clockwise seen from above, so it swings to the right (y < 0)
+    let b = built(
+        "sweep B circle(0, 0, 10mm) path(0,0,0, 1m,0,0) bulge(1)",
+        Lod::Medium,
+    )
+    .unwrap();
+    rel(b.volume, PI * 1e-4 * PI * 0.5, 1e-6);
+    assert!(
+        (b.bbox[0].y + 0.51).abs() < 1e-3 && b.bbox[1].y < 0.011,
+        "{:?}",
+        b.bbox
+    );
+    // a torus from two arcs: Pappus 2 pi^2 R r^2
+    let t = "sweep Ring circle(0, 0, 20mm) path(200mm,0,0, 0,200mm,0, -200mm,0,0, 0,-200mm,0, 200mm,0,0) curve(arc) closed";
+    let b = built(t, Lod::Medium).unwrap();
+    assert!(b.mesh.is_watertight());
+    rel(b.volume, 2.0 * PI * PI * 0.2 * 0.02f64.powi(2), 1e-6);
+    // a mitred square loop with the outline off the path: the corner wedges are exact
+    let sq = "sweep F rect(0, 0, 30mm, 20mm) path(0,0,0, 1m,0,0, 1m,1m,0, 0,1m,0) closed";
+    let (v, mesh) = vols(sq, Lod::Medium);
+    rel(v, mesh, 1e-9);
+    let b = built(sq, Lod::Medium).unwrap();
+    assert!(b.mesh.is_watertight());
+    // a spline loop with a whole twist closes too
+    let b = built("sweep L rect(-5mm, -2mm, 5mm, 2mm) path(0,0,0, 1m,0,0, 1m,1m,0.5m, 0,1m,0) curve(spline) twist(360deg) closed", Lod::Medium).unwrap();
+    assert!(b.mesh.is_watertight());
+}
+
+#[test]
+fn wrong_sweeps_are_refused_with_a_reason() {
+    let cases = [
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0, 1m,1m,0, 2m,1m,0) curve(arc)",
+            "3, 5, 7",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0, 2m,0,0) curve(arc)",
+            "one line",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0, 1m,1m,0) bulge(0.5)",
+            "one value per path leg",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0) scale(0)",
+            "above 0",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0, 1m,1m,0) scale(2) closed",
+            "one section all round",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0, 1m,1m,0) twist(90deg) closed",
+            "whole turns",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0) up(0, 0, 0)",
+            "not zero",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0) up(1, 0, 0)",
+            "across it",
+        ),
+        (
+            "sweep S circle(0, 0, 50mm) path(0,0,0, 20mm,20mm,0, 40mm,0,0) curve(arc)",
+            "would fold",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0) curve(spline) twist(1m)",
+            "expected",
+        ),
+    ];
+    for (body, want) in cases {
+        let e = err(body);
+        assert!(e.contains(want), "{body}: {e}");
+    }
+    let parse = |b: &str| {
+        Family::parse(&format!("family S\n{b}\n"))
+            .map(|_| ())
+            .unwrap_err()
+            .to_string()
+    };
+    for (body, want) in [
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0) helix(1m, 1m, 1)",
+            "not both",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0, 1m,1m,0) curve(spline) round(10mm)",
+            "round(r)",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0) curve(zigzag)",
+            "curve(spline)",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) helix(1m, 1m)",
+            "helix(radius, pitch, turns",
+        ),
+        (
+            "sweep S circle(0, 0, 5mm) helix(40mm, 20mm, 5) closed",
+            "not closed",
+        ),
+        ("sweep S circle(0, 0, 5mm)", "helix(radius"),
+    ] {
+        let e = parse(body);
+        assert!(e.contains(want), "{body}: {e}");
+    }
+}
+
+#[test]
+fn a_plain_polyline_sweep_builds_as_before() {
+    // no new clause: the polyline sweep and its volume are untouched
+    let t = "sweep Bar circle(0, 0, 5mm) path(0, 0, 0, 1m, 0, 0, 1m, 1m, 0) round(0.2m)";
+    let f = Family::parse(&format!("family S\n{t}\n")).unwrap();
+    assert_eq!(f.solids.len(), 1);
+    // the same bend through a twist(0deg) takes the new path with exact arcs: a bit less than the chords
+    let (old, _) = vols(t, Lod::Medium);
+    let (new, _) = vols(&format!("{t} twist(0deg)"), Lod::Medium);
+    rel(new, PI * 25e-6 * (2.0 - 2.0 * 0.2 + 0.2 * PI / 2.0), 1e-6);
+    rel(old, new, 2e-3);
+}
+
+#[test]
+fn the_picture_families_build_closed_at_every_level() {
+    let set = [
+        include_str!("../../../../tests/shots/sweep-look/fam/curved_handle.ddcf"),
+        include_str!("../../../../tests/shots/sweep-look/fam/bent_pipe.ddcf"),
+        include_str!("../../../../tests/shots/sweep-look/fam/helix_spring.ddcf"),
+        include_str!("../../../../tests/shots/sweep-look/fam/tapered_arm.ddcf"),
+    ];
+    for text in set {
+        let f = Family::parse(text).unwrap();
+        let r = f.resolve(&[], &[]).unwrap();
+        for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+            let b = f.build(&r, lod).unwrap_or_else(|e| panic!("{}: {e}", f.name));
+            assert!(b.volume > 0.0 && b.parts.iter().all(|p| p.volume > 0.0), "{}", f.name);
+        }
+    }
+}
