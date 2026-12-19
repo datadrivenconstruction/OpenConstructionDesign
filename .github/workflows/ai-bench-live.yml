@@ -1,0 +1,107 @@
+name: ai-bench-live
+# The AI family fidelity bench with a real model, started by hand. The 30 requests of
+# ddc_model::family_fidelity::SET, one turn each (the tools' own repair loop may correct a
+# refused draft inside it). Without the secret the job ends with one line and is green.
+# Secrets: UQ_ANTHROPIC_KEY (provider anthropic), UQ_OPENROUTER_KEY (provider openrouter).
+run-name: ai-bench-live ${{ inputs.branch }} ${{ inputs.provider }}${{ inputs.only && format(' [{0}]', inputs.only) || '' }}
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: branch to measure
+        default: fix/ai-bench-live-208
+        required: true
+      provider:
+        description: anthropic or openrouter
+        default: anthropic
+      model:
+        description: model id; empty = the app's default for the provider
+        default: ''
+      only:
+        description: request keys, comma separated (default all 30)
+        default: ''
+      cap_usd:
+        description: stop starting requests after this many dollars (needs prices)
+        default: '5'
+      prices:
+        description: "input,output,cache-read share in dollars per million tokens, e.g. 3,15,0.1; empty = no money cap"
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: ai-bench-live
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: never
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  bench:
+    name: family bench with a real model
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      KEY_ANTHROPIC: ${{ secrets.UQ_ANTHROPIC_KEY }}
+      KEY_OPENROUTER: ${{ secrets.UQ_OPENROUTER_KEY }}
+    steps:
+      - name: key
+        id: key
+        shell: bash
+        run: |
+          case "${{ inputs.provider }}" in
+            anthropic) have="$KEY_ANTHROPIC"; name=UQ_ANTHROPIC_KEY ;;
+            openrouter) have="$KEY_OPENROUTER"; name=UQ_OPENROUTER_KEY ;;
+            *) echo "unknown provider '${{ inputs.provider }}' (anthropic or openrouter)"; exit 1 ;;
+          esac
+          if [ -z "$have" ]; then
+            msg="ai-bench-live skipped: the secret $name is not set"
+            echo "$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.run == 'true'
+        with:
+          ref: ${{ inputs.branch }}
+      - name: toolchain
+        if: steps.key.outputs.run == 'true'
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: steps.key.outputs.run == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
+      - uses: Swatinem/rust-cache@v2
+        if: steps.key.outputs.run == 'true'
+        with:
+          save-if: false
+      - name: bench
+        if: steps.key.outputs.run == 'true'
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ "${{ inputs.provider }}" = anthropic ]; then
+            export UQ_URL="https://api.anthropic.com/v1" UQ_KEY="$KEY_ANTHROPIC"
+            export UQ_HEADERS="anthropic-version: 2026-10-21"
+            export UQ_MODEL="${{ inputs.model || 'claude-sonnet-5-5' }}"
+          else
+            export UQ_URL="https://openrouter.ai/api/v1" UQ_KEY="$KEY_OPENROUTER" UQ_PROTOCOL=chat
+            export UQ_MODEL="${{ inputs.model || 'openrouter/auto' }}"
+          fi
+          export UQ_ONLY="${{ inputs.only }}" UQ_PRICES="${{ inputs.prices }}"
+          [ -n "$UQ_PRICES" ] && export UQ_CAP="${{ inputs.cap_usd }}"
+          export UQ_LEDGER="$PWD/out/uq.jsonl" FAMBENCH_OUT="$PWD/out/fambench.jsonl" FAMBENCH_SUMMARY="$PWD/out/summary.md"
+          set +e
+          cargo test -p ddc-app --test app_ai_c --locked family_bench_live -- --nocapture --exact e2e_uq::fam_bench::family_bench_live 2>&1 | grep -E "^FAMBENCH |test result|error(\[|:)" | tee out/log.txt
+          code=${PIPESTATUS[0]}
+          [ -f out/summary.md ] && cat out/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "the bench wrote no summary (test exit $code)" >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.run == 'true'
+        with:
+          name: ai-bench-live
+          path: out/
+          if-no-files-found: ignore

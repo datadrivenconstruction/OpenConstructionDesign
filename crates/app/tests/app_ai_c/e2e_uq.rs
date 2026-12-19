@@ -24,6 +24,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod fam_bench;
+
 type Vars = BTreeMap<&'static str, String>;
 type Intent = fn(&Model, &Vars) -> Result<(), String>;
 
@@ -438,7 +440,7 @@ struct Tokens {
 
 /// The live run, when `UQ_URL`, `UQ_MODEL` and `UQ_KEY` are set; the key stays in the provider
 /// and is never printed. `UQ_HEADER` names the key header, `UQ_HEADERS` is "name: value; ...",
-/// `UQ_PRICES` is "input,output,cache read share" in dollars per million tokens.
+/// `UQ_PROTOCOL=chat` picks chat completions, `UQ_PRICES` is "input,output,cache read share" in dollars per million tokens.
 struct Live {
     profile: Profile,
     key: String,
@@ -452,8 +454,17 @@ impl Live {
         let mut p = ddc_ai::fake::profile();
         p.base_url = url;
         p.model = model;
-        p.protocol = ddc_ai::Protocol::ContentBlocks;
-        p.auth = ddc_ai::AuthKind::Header { name: var("UQ_HEADER").unwrap_or_else(|| "x-api-key".into()) };
+        // `UQ_PROTOCOL=chat`: chat completions with a bearer key (gateways and the like)
+        if var("UQ_PROTOCOL").as_deref() == Some("chat") {
+            p.protocol = ddc_ai::Protocol::ChatCompletions;
+            p.auth = match var("UQ_HEADER") {
+                Some(name) => ddc_ai::AuthKind::Header { name },
+                None => ddc_ai::AuthKind::Bearer,
+            };
+        } else {
+            p.protocol = ddc_ai::Protocol::ContentBlocks;
+            p.auth = ddc_ai::AuthKind::Header { name: var("UQ_HEADER").unwrap_or_else(|| "x-api-key".into()) };
+        }
         p.extra_headers = var("UQ_HEADERS").unwrap_or_default().split(';')
             .filter_map(|h| h.split_once(':').map(|(k, v)| (k.trim().to_string(), v.trim().to_string())))
             .collect();
