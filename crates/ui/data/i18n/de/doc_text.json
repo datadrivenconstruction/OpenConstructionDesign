@@ -8,6 +8,8 @@
  "doctext.none": "im Modell nicht vorhanden",
  "doctext.open": "Offene Punkte",
  "doctext.open_see": "Noch keine Angaben, siehe {chapter}",
+ "doctext.figure": "Abbildung {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "Plan {sheet}",
  "doctext.stated": "{value} (laut Angabe)",
  "doctext.col.item": "Position",
  "doctext.col.text": "Beschreibung",

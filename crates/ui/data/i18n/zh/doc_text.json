@@ -8,6 +8,8 @@
  "doctext.none": "模型中没有",
  "doctext.open": "待定事项",
  "doctext.open_see": "暂无信息，参见 {chapter}",
+ "doctext.figure": "图 {n} {what}，1:{scale}",
+ "doctext.on_sheet": "图纸 {sheet}",
  "doctext.stated": "{value}（据告知）",
  "doctext.col.item": "项目",
  "doctext.col.text": "说明",

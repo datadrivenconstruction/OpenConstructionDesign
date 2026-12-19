@@ -8,6 +8,8 @@
  "doctext.none": "wala sa modelo",
  "doctext.open": "Mga bukas na usapin",
  "doctext.open_see": "Wala pang ibinigay, tingnan ang {chapter}",
+ "doctext.figure": "Larawan {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "sheet {sheet}",
  "doctext.stated": "{value} (ayon sa sinabi)",
  "doctext.col.item": "Aytem",
  "doctext.col.text": "Paglalarawan",

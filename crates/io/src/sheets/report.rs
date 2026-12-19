@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ddc_model::{DocTexts, Model, OwnDoc};
 
 use super::report_facts::{self as facts, me, Facts, Sections};
+use super::report_pics::{pictures, Picture};
 use super::table::{wrap, Table};
 use super::{text_w, LengthUnits, SheetError};
 use crate::pdf::{self, Item, Place, SheetLayer};
@@ -85,6 +86,8 @@ pub(super) enum Block {
     Facts(Vec<(String, String)>),
     Grid { head: Vec<String>, rows: Vec<Vec<String>> },
     Note(String),
+    /// A picture by its index.
+    Picture(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -148,12 +151,16 @@ impl Document {
         out
     }
 
-    /// The same for pages, where rows with cells stand in a table.
-    pub(super) fn blocks(&self, s: &Section) -> Vec<Block> {
+    /// The same for pages, where rows with cells stand in a table and the pictures between them.
+    pub(super) fn blocks(&self, s: &Section, pics: &[Picture]) -> Vec<Block> {
         let mut out: Vec<Block> = vec![];
         if let Some((_, note)) = self.body(s).first().filter(|r| r.0.is_empty()) {
             return vec![Block::Note(note.clone())];
         }
+        let put = |out: &mut Vec<Block>, row: Option<&str>| {
+            let here = |p: &&Picture| p.section == s.id && p.row.as_deref() == row;
+            out.extend(pics.iter().enumerate().filter(|(_, p)| here(p)).map(|(k, _)| Block::Picture(k)));
+        };
         for r in s.rows.iter().filter(|r| r.fact != Fact::Gap) {
             let grid = !r.cells.is_empty() && r.cells.len() == s.cols.len();
             match (grid, out.last_mut()) {
@@ -162,7 +169,9 @@ impl Document {
                 (false, Some(Block::Facts(rows))) => rows.push((r.label.clone(), self.shown(r))),
                 (false, _) => out.push(Block::Facts(vec![(r.label.clone(), self.shown(r))])),
             }
+            put(&mut out, Some(&r.id));
         }
+        put(&mut out, None);
         out
     }
 
@@ -497,6 +506,31 @@ const SOFT: [u8; 3] = [90, 90, 90];
 /// Gaps stand out on screen and on a colour print; the brackets mark them on a black one.
 const MISSING: [u8; 3] = [176, 80, 0];
 
+/// A drawing item at another place of the page, on its one layer.
+fn moved(item: &Item, by: [f64; 2]) -> Item {
+    let at = |p: &[f64; 2]| [p[0] + by[0], p[1] + by[1]];
+    let mut out = item.clone();
+    match &mut out {
+        Item::Polyline { pts, layer, .. } => {
+            pts.iter_mut().for_each(|p| *p = at(p));
+            *layer = 0;
+        }
+        Item::Fill { rings, layer, .. } => {
+            rings.iter_mut().flatten().for_each(|p| *p = at(p));
+            *layer = 0;
+        }
+        Item::Text { pos, layer, .. } => {
+            *pos = at(pos);
+            *layer = 0;
+        }
+        Item::Image { rect, layer, .. } => {
+            (rect[0], rect[1]) = (rect[0] + by[0], rect[1] + by[1]);
+            *layer = 0;
+        }
+    }
+    out
+}
+
 /// Text of a table, the space between its columns and that below a line of it, mm.
 const SMALL: f64 = 2.9;
 const GAP: f64 = 3.0;
@@ -609,6 +643,23 @@ impl Pages {
         self.y -= 0.8;
     }
 
+    /// A picture in the middle of the page with its caption below.
+    fn picture(&mut self, pic: &Picture) {
+        let (w, h) = (pic.sheet.width_mm, pic.sheet.height_mm);
+        self.y -= 3.0;
+        self.room(h + 12.0);
+        let by = [(PAGE[0] - w) / 2.0, self.y - h];
+        pic.sheet.items.iter().for_each(|i| self.push(moved(i, by)));
+        self.y -= h + 1.5;
+        for l in wrap(&pic.caption, SMALL, PAGE[0] - 2.0 * MARGIN) {
+            let x = (PAGE[0] - text_w(&l, SMALL)) / 2.0;
+            let line = self.placed(&l, SMALL, x, self.y - SMALL, SOFT, false);
+            self.push(line);
+            self.y -= SMALL * LINE;
+        }
+        self.y -= 3.0;
+    }
+
     /// One row of a table from the present height down.
     fn cells(&mut self, cells: &[Vec<String>], widths: &[f64], right: &[bool], rgb: [u8; 3]) {
         let mut x = MARGIN;
@@ -670,10 +721,10 @@ impl Pages {
 
 /// A4 portrait pages of a document; right-to-left languages read from the right edge.
 pub fn document_pages(d: &Document) -> Vec<pdf::Sheet> {
-    lay_out(d).sheets
+    lay_out(d, &[]).sheets
 }
 
-fn lay_out(d: &Document) -> Laid {
+fn lay_out(d: &Document, pics: &[Picture]) -> Laid {
     let rtl = pdf::first_strong_is_rtl(&d.title);
     let mut p = Pages { pages: vec![vec![]], y: PAGE[1] - MARGIN, rtl, heads: vec![] };
     p.block(&d.title, 6.0, INK);
@@ -695,11 +746,12 @@ fn lay_out(d: &Document) -> Laid {
             p.block(&s.prose, BODY, INK);
             p.y -= 2.0;
         }
-        for b in d.blocks(s) {
+        for b in d.blocks(s, pics) {
             match b {
                 Block::Note(v) => p.block(&v, BODY, SOFT),
                 Block::Facts(rows) => rows.iter().for_each(|(label, value)| p.fact(label, value, INK)),
                 Block::Grid { head, rows } => p.grid(&head, &rows),
+                Block::Picture(k) => p.picture(&pics[k]),
             }
         }
     }
@@ -753,7 +805,7 @@ pub fn documents_pdf(m: &Model, keys: &[&str], units: LengthUnits, text: Text) -
     book.set_credit(&info.author, &info.issue_date);
     let mut places: Vec<Place> = vec![];
     for d in &docs {
-        let laid = lay_out(d);
+        let laid = lay_out(d, &pictures(m, d, units, text)?);
         let (page, place) = (book.page_count(), places.len());
         for (i, rect) in laid.links.iter().enumerate() {
             book.link_on_next_page(*rect, place + 1 + i);

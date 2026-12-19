@@ -8,6 +8,8 @@
  "doctext.none": "ماڈل میں موجود نہیں",
  "doctext.open": "کھلے نکات",
  "doctext.open_see": "ابھی کوئی معلومات نہیں، دیکھیں {chapter}",
+ "doctext.figure": "شکل {n}۔ {what}، 1:{scale}",
+ "doctext.on_sheet": "شیٹ {sheet}",
  "doctext.stated": "{value} (بیان کے مطابق)",
  "doctext.col.item": "مد",
  "doctext.col.text": "تفصیل",

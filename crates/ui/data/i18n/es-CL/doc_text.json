@@ -8,6 +8,8 @@
  "doctext.none": "no hay en el modelo",
  "doctext.open": "Puntos abiertos",
  "doctext.open_see": "Aún sin datos, véase {chapter}",
+ "doctext.figure": "Figura {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "lámina {sheet}",
  "doctext.stated": "{value} (según lo indicado)",
  "doctext.col.item": "Concepto",
  "doctext.col.text": "Descripción",

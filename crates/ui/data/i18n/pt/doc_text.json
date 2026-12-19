@@ -8,6 +8,8 @@
  "doctext.none": "não existe no modelo",
  "doctext.open": "Pontos em aberto",
  "doctext.open_see": "Ainda sem dados, ver {chapter}",
+ "doctext.figure": "Figura {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "folha {sheet}",
  "doctext.stated": "{value} (conforme indicado)",
  "doctext.col.item": "Artigo",
  "doctext.col.text": "Descrição",

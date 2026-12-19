@@ -8,6 +8,8 @@
  "doctext.none": "finns inte i modellen",
  "doctext.open": "Öppna punkter",
  "doctext.open_see": "Inget angivet ännu, se {chapter}",
+ "doctext.figure": "Figur {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "ritning {sheet}",
  "doctext.stated": "{value} (enligt uppgift)",
  "doctext.col.item": "Post",
  "doctext.col.text": "Beskrivning",
