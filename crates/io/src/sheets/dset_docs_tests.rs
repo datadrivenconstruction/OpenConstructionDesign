@@ -350,10 +350,10 @@ fn off_small(m: &Model, id: i64, small: &str, scale: Option<f64>) -> Option<Stri
     let (a, st) = (area.frame, area.stamp);
     let room = format!(
         "{small} has {:.0} x {:.0} beside the title block, {:.0} x {:.0} above it",
-        st[0] - 12.0 - a[0],
+        st[0] - 5.0 - a[0],
         a[3] - a[1],
         a[2] - a[0],
-        a[3] - st[3] - 12.0
+        a[3] - st[3] - 5.0
     );
     with_ctx(m, |ctx| {
         let vps = m.viewports(id).unwrap();
@@ -373,7 +373,9 @@ fn off_small(m: &Model, id: i64, small: &str, scale: Option<f64>) -> Option<Stri
                 .zip(&feet)
                 .map(|((_, v), f)| format!("1:{} {:.0} x {:.0}", scale.unwrap_or(v.scale), f.l + f.r, f.b + f.t))
                 .collect();
-            let alone = feet.iter().all(|f| fits(&area, f));
+            // 5 mm clear of the title block as of the frame
+            let (beside, above) = (st[0] - 5.0 - a[0], a[3] - st[3] - 5.0);
+            let alone = feet.iter().all(|f| fits(&area, f) && (f.l + f.r <= beside || f.b + f.t <= above));
             let pages = pack_views(&feet, &Region::of(&s.standard, small).unwrap()).len();
             return (!alone || pages > 1).then(|| format!("{}; {room}", need.join(", ")));
         }
@@ -385,6 +387,7 @@ fn off_small(m: &Model, id: i64, small: &str, scale: Option<f64>) -> Option<Stri
         let tables: Vec<(String, Table)> = keys.iter().filter_map(|k| Some((k.replace('@', "+"), table_on(m, &s, k, ctx)?))).collect();
         let wide = tables.iter().map(|t| table_size(&t.1, &area_of(m, &s).unwrap()).0).fold(0.0, f64::max);
         let pages = arrange(m, &on, &[], &tables, ctx.text).unwrap().len();
+        assert_eq!(tables.len(), keys.len(), "{}: {keys:?}", s.number);
         (pages > 1 || wide > a[2] - a[0]).then(|| format!("{} tables, widest {wide:.0}, take {pages} sheets of {small}", tables.len()))
     })
 }

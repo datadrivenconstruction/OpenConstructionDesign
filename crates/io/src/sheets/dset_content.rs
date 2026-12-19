@@ -583,6 +583,7 @@ pub(super) fn show(
                     || matches!(p, ViewPrim::Tag { tag } if tag.cat == TagCat::Room)
                     || outer(p)
             });
+            dset_draft::axes_only(d);
             ceiling_plan(m, level, d, text)?;
         }
         Content::Structure => {

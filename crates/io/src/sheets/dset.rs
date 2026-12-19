@@ -53,6 +53,8 @@ const STEPS: [f64; 8] = [10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 400.0, 500.0];
 /// Space kept inside the frame, between views, and between schedule parts, mm.
 const MARGIN: f64 = 5.0;
 const GAP: f64 = 12.0;
+/// Least clear room to the title block, as to the frame; a view is centred with `GAP` where it can.
+const CLEAR: f64 = MARGIN;
 const TABLE_GAP: f64 = 8.0;
 /// Schedule text height on a sheet, mm (as the sheet draws it).
 const TEXT_H: f64 = 2.5;
@@ -209,8 +211,8 @@ impl Region {
     /// A single view of this size can stand on the sheet somewhere.
     fn fits(&self, f: &Foot) -> bool {
         let (w, h) = (self.right() - self.left(), self.top() - self.bottom());
-        let beside = self.stamp[0] - GAP - self.left();
-        let above = self.top() - self.stamp[1] - GAP;
+        let beside = self.stamp[0] - CLEAR - self.left();
+        let above = self.top() - self.stamp[1] - CLEAR;
         f.w() <= w && f.h() <= h && (f.w() <= beside || f.h() <= above)
     }
 }
@@ -414,7 +416,7 @@ fn pack_by(feet: &[Foot], reg: &Region, centre: &dyn Fn(&Boxes, &Region) -> (f64
     for (i, f) in feet.iter().enumerate() {
         loop {
             let b = [x, row_top - f.h(), x + f.w(), row_top];
-            if reg.holds(b, GAP) {
+            if reg.holds(b, CLEAR) {
                 cur.push((i, b));
                 x += f.w() + GAP;
                 row_h = row_h.max(f.h());
@@ -468,7 +470,7 @@ fn centre(p: &Boxes, reg: &Region) -> (f64, f64) {
     let beside_x = mid(reg.left(), reg.stamp[0] - GAP, bb[0], bb[2]);
     let ok = |dx: f64, dy: f64| {
         p.iter()
-            .all(|(_, b)| reg.holds([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], GAP))
+            .all(|(_, b)| reg.holds([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], CLEAR))
     };
     let tries = [
         (beside_x, full_y),
@@ -491,12 +493,14 @@ fn centre_near(p: &Boxes, reg: &Region) -> (f64, f64) {
         (reg.left() + reg.right() - bb[0] - bb[2]) / 2.0,
         (reg.bottom() + reg.top() - bb[1] - bb[3]) / 2.0,
     );
-    let ok = |d: &(f64, f64)| p.iter().all(|(_, b)| reg.holds([b[0] + d.0, b[1] + d.1, b[2] + d.0, b[3] + d.1], GAP));
+    let ok = |d: &(f64, f64)| p.iter().all(|(_, b)| reg.holds([b[0] + d.0, b[1] + d.1, b[2] + d.0, b[3] + d.1], CLEAR));
     let mut tries = vec![full];
     for (_, b) in p {
         // just above the title block, or just beside it
-        tries.push((full.0, full.1.max(reg.stamp[1] + GAP - b[1])));
-        tries.push((full.0.min(reg.stamp[0] - GAP - b[2]), full.1));
+        for gap in [GAP, CLEAR] {
+            tries.push((full.0, full.1.max(reg.stamp[1] + gap - b[1])));
+            tries.push((full.0.min(reg.stamp[0] - gap - b[2]), full.1));
+        }
     }
     let far = |d: &(f64, f64)| (d.0 - full.0).hypot(d.1 - full.1);
     tries.into_iter().filter(ok).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or_else(|| centre(p, reg))

@@ -161,6 +161,18 @@ pub(super) fn overall_only(d: &mut PlanView) {
     });
 }
 
+/// The distances between the axes as the only chain (the overall size where there are no axes).
+pub(super) fn axes_only(d: &mut PlanView) {
+    d.prims.retain_mut(|p| match p {
+        ViewPrim::Dim { chain, .. } => {
+            let on = *chain == 1;
+            *chain = 0;
+            on
+        }
+        _ => true,
+    });
+}
+
 // ---------- roof ----------
 
 /// Unit fall direction of a face in plan and its angle, degrees; None: it is level or upright.

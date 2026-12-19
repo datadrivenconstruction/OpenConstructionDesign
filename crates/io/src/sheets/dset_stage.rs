@@ -86,8 +86,8 @@ const STAIR_SCALES: [f64; 2] = [50.0, 100.0];
 const ROOM_MM: f64 = 190.0;
 /// What an enlarged part shows around the room or the stair, m.
 const ROOM_EDGE: f64 = 0.5;
-/// Half the side of a junction, m.
-const JOINT: f64 = 0.6;
+/// Half the side of a junction, m: three stand side by side on A3.
+const JOINT: f64 = 0.58;
 /// Enlarged rooms of a set: one of each kind and size, this many at most.
 const ROOMS_MAX: usize = 12;
 /// Room kinds with fixtures and tiling to set out.
