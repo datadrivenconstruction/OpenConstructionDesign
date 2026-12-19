@@ -910,6 +910,11 @@ pub fn compose_stamped(
         let mut blocks: Vec<[f64; 4]> = vec![];
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
         let soft = declutter::seen_edges(&vp.view.prims, &quiet, &tf);
+        // an elevation's level lines run from its sides to their marks, never across the facade
+        let front = declutter::facade_edges(&vp.view.prims, &quiet, &tf)
+            .iter()
+            .flat_map(|s| [s.0[0], s.1[0]])
+            .fold(None, |r: Option<[f64; 2]>, x| Some(r.map_or([x, x], |r| [r[0].min(x), r[1].max(x)])));
         // the background of a building drawing goes first, so the building covers it
         let back = vp.view.prims.iter().filter(|p| quiet(p));
         for p in back.chain(vp.view.prims.iter().filter(|p| !quiet(p))) {
@@ -1160,8 +1165,14 @@ pub fn compose_stamped(
                     b,
                 } => {
                     let (pa, pb) = (tf(*a), tf(*b));
-                    for s in dashed(pa, pb, &dash) {
-                        pen.line(s.to_vec(), false, wt.thin, LEVELS);
+                    let runs = match front {
+                        Some([x0, x1]) if pa[0] < x0 && x1 < pb[0] => vec![(pa, [x0, pa[1]]), ([x1, pb[1]], pb)],
+                        _ => vec![(pa, pb)],
+                    };
+                    for (pa, pb) in runs {
+                        for s in dashed(pa, pb, &dash) {
+                            pen.line(s.to_vec(), false, wt.thin, LEVELS);
+                        }
                     }
                     // Level mark: a triangle tick above the line end, labels — name and ±0.000.
                     let th = wt.tag;
