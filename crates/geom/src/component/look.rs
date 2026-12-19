@@ -170,7 +170,7 @@ mod tests {
             assert!(small < b && small >= 8 && small % 4 == 0, "{b}: {small}");
             assert!(scale_segments(b, 0.03) <= b);
         }
-        assert_eq!(scale_segments(Lod::Coarse.segments(), 3.0), 12, "coarse never grows");
+        assert_eq!(scale_segments(Lod::Coarse.segments(), 3.0), Lod::Coarse.segments(), "coarse never grows");
         let (m, f) = (Lod::Medium.segments(), Lod::Fine.segments());
         assert!(scale_segments(m, 1.0) > m && scale_segments(m, 3.0) == 2 * m);
         assert!(scale_segments(f, 3.0) == 128, "capped");

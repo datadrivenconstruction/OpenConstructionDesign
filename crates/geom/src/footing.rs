@@ -155,9 +155,10 @@ pub fn inset(ring: &[V2], d: f64) -> Option<Vec<V2>> {
 }
 
 fn circle(c: V2, r: f64) -> Vec<V2> {
-    (0..CIRCLE_SEGS)
+    let n = crate::tess::turn_segments(r, crate::gsolid::VIEW_SAG, CIRCLE_SEGS);
+    (0..n)
         .map(|i| {
-            let a = 2.0 * PI * i as f64 / CIRCLE_SEGS as f64;
+            let a = 2.0 * PI * i as f64 / n as f64;
             c + v2(r * a.cos(), r * a.sin())
         })
         .collect()

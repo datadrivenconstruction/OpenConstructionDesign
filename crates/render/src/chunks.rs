@@ -542,7 +542,7 @@ pub fn tri_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
                 pos: q.into(),
                 normal: n.into(),
                 element: m.element,
-                tag: m.tag,
+                tag: crate::scene::flat_tag(m.tag),
             });
         }
     }
