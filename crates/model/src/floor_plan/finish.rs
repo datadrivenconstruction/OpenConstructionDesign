@@ -110,7 +110,7 @@ fn snap(g: &Seg, main: &[Place], ask: &[f64], spare: &[bool], firm: &[bool], sid
                 }
                 let dev = (g.area_between(*s, e) / ask[i] - 1.0).abs();
                 let lim = (tol * 0.85).max(own[i] + 0.005);
-                let mut v = c + if spare[i] { 0.0 } else { if firm[i] { 200.0 } else { 4.0 } * (dev / tol).powi(2) };
+                let mut v = c + if spare[i] { 0.0 } else { (if firm[i] { 200.0 } else { 4.0 }) * (dev / tol).powi(2) };
                 if !spare[i] && dev > lim {
                     v += 30.0 * (dev - lim) / tol + if dev > tol && own[i] <= tol { 1000.0 } else { 0.0 };
                 }

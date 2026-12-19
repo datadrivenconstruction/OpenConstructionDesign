@@ -822,7 +822,7 @@ pub fn configs(a: &Ask, only: Option<&[(usize, Way)]>, stop: &dyn Fn() -> bool) 
                         let wide: Vec<Vec<Across>> = (0..n)
                             .map(|k| {
                                 let x = (room(&across, k) / need[k]).clamp(-0.8 * tol, 0.8 * tol);
-                                across[k].iter().map(|t| fit_end(&sh, &core, *t, a.storeys[k][t.r].area * (1.0 + x))).collect()
+                                across[k].iter().map(|t| fit_end(&sh, &core, *t, a.storeys[k][t.r].area * (1.0 + x), false)).collect()
                             })
                             .collect();
                         let slack: Vec<f64> = (0..n).map(|k| room(&wide, k)).collect();
