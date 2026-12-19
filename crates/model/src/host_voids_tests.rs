@@ -267,7 +267,7 @@ fn diag_niche_mesh() {
         let t = cabinet(&mut m, depth, r#","cuts":["host"]"#);
         let c = m.add_component(&at(lv, t, (2.0, T / 2.0, 0.0), CompHost::Wall(w))).unwrap();
         let row: (f64, f64, f64, f64) =
-            m.sql().query_row("SELECT x, y, z, rot FROM comp WHERE id=?1", [c], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
+            m.sql().query_row("SELECT x, y, z, 0.0 FROM comp WHERE id=?1", [c], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
         out += &format!("\n== depth {depth} comp {row:?}\n");
         for v in m.host_void_meshes(c).unwrap() {
             let mut xs: Vec<String> = v.positions.iter().map(|p| format!("({:.3},{:.3},{:.3})", p.x, p.y, p.z)).collect();
