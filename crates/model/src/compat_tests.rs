@@ -309,3 +309,41 @@ fn columns_added_after_the_oldest_reader_take_a_default() {
     }
     assert!(bad.is_empty(), "NOT NULL without a default since format {MIN_READER}: {bad:?}");
 }
+
+/// A duct drawn before the turn of a section was stored keeps every point of its body, through an
+/// edit too; a turn given by hand lays it as a new one.
+#[test]
+fn a_duct_of_an_older_file_keeps_the_place_it_had() {
+    use ddc_geom::{mep, v3};
+    let d = dir("roll");
+    let p = golden(&d, "1.7.0");
+    let db = raw(&p);
+    db.execute_batch(
+        "INSERT INTO mep_system(id,name,kind,color) VALUES(1,'Supply','supply_air',255);
+         INSERT INTO mep_run(id,system,level,domain,shape,w,h,wall,insulation,lining,slope,points,cap0,cap1)
+         VALUES(1,1,1,'duct','rect',0.6,0.25,0.001,0,0,0,'0 0 0;0 0 2;4 0 2;4 4 2',0,0);",
+    )
+    .unwrap();
+    drop(db);
+    let mut m = Model::open(p.to_str().unwrap()).unwrap();
+    let s = m.mep_run(1).unwrap();
+    assert_eq!(s.roll, None);
+    let pts = [v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 2.0), v3(4.0, 0.0, 2.0), v3(4.0, 4.0, 2.0)];
+    let was = mep::route(&pts, &|u| s.radius(u), (0.0, 0.0)).unwrap();
+    let now = |m: &Model| m.mep_network(None).unwrap().pieces.into_iter().map(|x| x.1).collect::<Vec<_>>();
+    assert_eq!(now(&m), was);
+    // along x after the rise it stood on its edge, 0.6 m high
+    let high = |m: &Model| {
+        let z: Vec<f64> = m.mep_section((1.0, 0.0, 0.0), 2.0).unwrap()[0].1.iter().map(|q| q.2).collect();
+        z.iter().copied().fold(f64::MIN, f64::max) - z.iter().copied().fold(f64::MAX, f64::min)
+    };
+    assert!((high(&m) - 0.6).abs() < 1e-9, "{}", high(&m));
+    let mut edited = s.clone();
+    edited.section.insulation = 0.03;
+    m.mep_edit_run(1, &edited).unwrap();
+    assert_eq!((m.mep_run(1).unwrap().roll, now(&m)), (None, was));
+    edited.roll = Some(0.0);
+    edited.section.insulation = 0.0;
+    m.mep_edit_run(1, &edited).unwrap();
+    assert!((high(&m) - 0.25).abs() < 1e-9, "{}", high(&m));
+}

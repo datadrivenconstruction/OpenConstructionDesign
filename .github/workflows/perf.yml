@@ -38,7 +38,6 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - name: system libraries
-        if: ${{ !inputs.router }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
@@ -72,7 +71,13 @@ jobs:
         run: cargo test -q --release -p ddc-geom --lib mep -- --nocapture --test-threads 1 2>&1 | grep -E -A6 "places|targets|test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
       - name: routed networks in the model (release)
         if: ${{ always() && inputs.router }}
-        run: cargo test -q --release -p ddc-model --lib mep 2>&1 | grep -E -A6 "test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
+        run: cargo test -q --release -p ddc-model --lib -- mep compat schema 2>&1 | grep -E -A6 "test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
+      - name: runs through IFC, the generator and the panel (release)
+        if: ${{ always() && inputs.router }}
+        run: |
+          cargo test -q --release -p ddc-io --test ifc_mep --test ifc_lossless 2>&1 | grep -E -A6 "test result|panicked|^error|FAILED"; a=${PIPESTATUS[0]}
+          cargo check -q --release -p ddc-gen -p ddc-app --tests 2>&1 | grep -E -A6 "^error"; b=${PIPESTATUS[0]}
+          test $a -eq 0 -a $b -eq 0
       - name: router profile (release)
         if: ${{ always() && inputs.router }}
         run: |

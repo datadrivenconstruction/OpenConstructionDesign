@@ -595,12 +595,65 @@ impl std::fmt::Display for RouteError {
     }
 }
 
-/// Polyline route: elbows at every turning vertex, the frame is parallel-transported.
-/// `radius(normal_along_up)` gives the elbow radius; `trim` is the setback from the ends (for node fittings).
+/// The frame a run starts with. Without `roll` it is `start_frame` of the first leg, so a run that
+/// goes up or down first may stand on its edge afterwards. With it the first level leg lies flat,
+/// whatever comes before, and the section is turned by `roll`, rad, about the axis.
+fn first_frame(p: &[V3], roll: Option<f64>) -> Frame {
+    let mut dirs = p.windows(2).map(|w| (w[1] - w[0]).normalized());
+    let t = dirs.next().unwrap_or(v3(1.0, 0.0, 0.0));
+    let plain = start_frame(t);
+    let Some(roll) = roll else { return plain };
+    let level = |d: &V3| v2(d.x, d.y).len() > 1e-6;
+    let side = match dirs.find(level).filter(|_| !level(&t)) {
+        None => plain.side,
+        Some(h) => {
+            let side = v3(-h.y, h.x, 0.0).normalized();
+            let back = side.x < -1e-9 || side.x < 1e-9 && side.y < 0.0;
+            if back { side * -1.0 } else { side }
+        }
+    };
+    let side = if roll == 0.0 { side } else { rotate(side, t, roll) };
+    Frame { side, up: t.cross(side).normalized() }
+}
+
+/// The frames of a run at its first and last point, as `route_rolled` lays it.
+pub fn end_frames(pts: &[V3], roll: Option<f64>) -> (Frame, Frame) {
+    let mut p: Vec<V3> = vec![];
+    for q in pts {
+        if p.last().is_none_or(|l: &V3| (*q - *l).len() > 1e-9) {
+            p.push(*q);
+        }
+    }
+    let first = first_frame(&p, roll);
+    let last = p.windows(3).fold(first, |f, w| {
+        let (a, b) = ((w[1] - w[0]).normalized(), (w[2] - w[1]).normalized());
+        let axis = a.cross(b);
+        if axis.len() < 1e-9 {
+            return f;
+        }
+        let (axis, ang) = (axis.normalized(), a.dot(b).clamp(-1.0, 1.0).acos());
+        Frame { side: rotate(f.side, axis, ang), up: rotate(f.up, axis, ang) }
+    });
+    (first, last)
+}
+
+/// `route_rolled` of a run without a stored roll.
 pub fn route(
     pts: &[V3],
     radius: &dyn Fn(bool) -> f64,
     trim: (f64, f64),
+) -> Result<Vec<Piece>, RouteError> {
+    route_rolled(pts, radius, trim, None)
+}
+
+/// Polyline route: elbows at every turning vertex, the frame is parallel-transported from
+/// `first_frame`.
+/// `radius(normal_along_up)` gives the elbow radius; `trim` is the setback from the ends (for node fittings).
+pub fn route_rolled(
+    pts: &[V3],
+    radius: &dyn Fn(bool) -> f64,
+    trim: (f64, f64),
+    roll: Option<f64>,
 ) -> Result<Vec<Piece>, RouteError> {
     let mut p: Vec<V3> = vec![];
     for &q in pts {
@@ -633,15 +686,7 @@ pub fn route(
     let mut cut = vec![(0.0, 0.0); n - 1];
     cut[0].0 = trim.0;
     cut[n - 2].1 = trim.1;
-    let mut frame = start_frame(dir(0));
-    let level = |d: V3| v2(d.x, d.y).len() > 1e-6;
-    if let Some(h) = (1..n - 1).map(dir).find(|d| level(*d)).filter(|_| !level(dir(0))) {
-        // up or down first: the first level straight lies flat, not on its edge
-        let side = v3(-h.y, h.x, 0.0).normalized();
-        let back = side.x < -1e-9 || side.x < 1e-9 && side.y < 0.0;
-        let side = if back { side * -1.0 } else { side };
-        frame = Frame { side, up: dir(0).cross(side).normalized() };
-    }
+    let mut frame = first_frame(&p, roll);
     let mut bends = vec![];
     for i in 1..n - 1 {
         let (a, b) = (dir(i - 1), dir(i));
@@ -706,7 +751,7 @@ pub fn route(
 /// Drops the corner of every leg too short for the elbows at its ends and the `trim` its two
 /// ends give to fittings, so the next leg takes its offset; the end points stay. A run that
 /// already bends is left as it is.
-pub fn fit_bends(points: &mut Vec<V3>, radius: &dyn Fn(bool) -> f64, trim: (f64, f64)) {
+pub fn fit_bends(points: &mut Vec<V3>, radius: &dyn Fn(bool) -> f64, trim: (f64, f64), roll: Option<f64>) {
     loop {
         // the corners `route` bends: no repeated point, no straight-through vertex
         let mut p: Vec<V3> = vec![];
@@ -725,7 +770,7 @@ pub fn fit_bends(points: &mut Vec<V3>, radius: &dyn Fn(bool) -> f64, trim: (f64,
             }
         }
         let n = p.len();
-        match route(&p, radius, trim) {
+        match route_rolled(&p, radius, trim, roll) {
             Err(RouteError::TooShort { at }) if n > 2 => {
                 p.remove(if at == 0 { 1 } else if at + 2 == n { n - 2 } else { at + 1 });
                 *points = p;

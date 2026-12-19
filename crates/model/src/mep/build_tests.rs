@@ -214,3 +214,38 @@ fn an_import_rewrites_a_pinned_run() {
     s.points = vec![(0.0, 1.0, 2.5), (5.0, 1.0, 2.5)];
     super::replace_mep_run(&m.db, ids[0], &s).unwrap();
 }
+
+/// A rectangular duct that rises and turns lies flat in plan and in section; turned by a right
+/// angle it stands on its edge.
+#[test]
+fn a_duct_that_rises_and_turns_lies_flat_in_plan_and_section() {
+    for (roll, wide, high) in [(0.0, 0.6, 0.25), (std::f64::consts::FRAC_PI_2, 0.25, 0.6)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let sys = m.add_mep_system("Supply", SystemKind::SupplyAir).unwrap();
+        let rect = Section::new(Domain::Duct, Shape::Rect { w: 0.6, h: 0.25 });
+        let mut s = RunSpec::new(sys, l, rect, vec![(0.0, 0.0, 0.0), (0.0, 0.0, 2.0), (4.0, 0.0, 2.0), (4.0, 4.0, 2.0)]);
+        assert_eq!(s.roll, Some(0.0), "a new run lies flat");
+        s.roll = Some(roll);
+        m.add_mep_run(&s).unwrap();
+        let span = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max) - v.iter().copied().fold(f64::MAX, f64::min);
+        for (n, c) in [((1.0, 0.0, 0.0), 2.0), ((0.0, 1.0, 0.0), 2.0)] {
+            let cut = m.mep_section(n, c).unwrap();
+            let of = |f: &dyn Fn(&P3) -> f64| span(&cut[0].1.iter().map(f).collect::<Vec<_>>());
+            assert!((of(&|q| q.2) - high).abs() < 1e-9, "{n:?}: {cut:?}");
+            assert!((of(&|q| if n.0 > 0.0 { q.1 } else { q.0 }) - wide).abs() < 1e-9, "{n:?}: {cut:?}");
+        }
+        // the two sides of the leg along x, as the plan draws them
+        let sides: Vec<f64> = m
+            .mep_plan_lines(l)
+            .unwrap()
+            .iter()
+            .filter_map(|p| match p {
+                crate::views::ViewPrim::Edge { class: crate::views::LineClass::Projection, a, b, .. }
+                    if (a.1 - b.1).abs() < 1e-9 && (a.0 - b.0).abs() > 1.0 => Some(a.1),
+                _ => None,
+            })
+            .collect();
+        assert!((span(&sides) - wide).abs() < 1e-9, "{sides:?}");
+    }
+}

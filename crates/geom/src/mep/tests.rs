@@ -315,8 +315,18 @@ fn degenerate_direction_gives_a_finite_frame() {
 #[test]
 fn the_first_level_straight_after_a_riser_lies_flat() {
     for (to, side) in [(v3(3.0, 0.0, 2.0), v3(0.0, 1.0, 0.0)), (v3(0.0, 3.0, 2.0), v3(1.0, 0.0, 0.0))] {
-        let ps = route(&[v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 2.0), to], &|_| 0.3, (0.0, 0.0)).unwrap();
-        for p in &ps {
+        let pts = [v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 2.0), to];
+        let last = |roll| match route_rolled(&pts, &|_| 0.3, (0.0, 0.0), roll).unwrap().last() {
+            Some(Piece::Straight { frame, .. }) => *frame,
+            p => panic!("{p:?}"),
+        };
+        // without a stored roll the run lies as it always did: along x it stands on its edge
+        assert_eq!(last(None).side.z.abs() > 0.9, to.y == 0.0);
+        // turned by hand it stands where it lay
+        assert!(last(Some(PI / 2.0)).side.z.abs() > 1.0 - 1e-9);
+        let (f, l) = end_frames(&pts, Some(0.0));
+        assert!(f.side.dot(side).abs() > 1.0 - 1e-9 && (l.side - last(Some(0.0)).side).len() < 1e-9);
+        for p in &route_rolled(&pts, &|_| 0.3, (0.0, 0.0), Some(0.0)).unwrap() {
             for (_, f) in p.samples(4) {
                 assert!(f.side.dot(side).abs() > 1.0 - 1e-9, "{to:?}: {f:?}");
                 assert!(f.side.z.abs() < 1e-9);

@@ -1088,7 +1088,7 @@ fn what_is_built_takes_the_place_the_router_booked() {
     ]);
     let mut nets = vec![
         (NetReq::new("Supply air", SystemKind::SupplyAir, l, RouteFrom::Riser { x: 1.0, y: 6.0 }), 3.2),
-        (NetReq::new("Extract air", SystemKind::ExtractAir, l, RouteFrom::Riser { x: 23.0, y: 6.0 }), 2.9),
+        (NetReq::new("Extract air", SystemKind::ReturnAir, l, RouteFrom::Riser { x: 23.0, y: 6.0 }), 2.9),
         (NetReq::new("Sprinkler", SystemKind::Sprinkler, l, RouteFrom::Riser { x: 1.0, y: 1.0 }), 3.4),
     ];
     for i in 0..5 {
