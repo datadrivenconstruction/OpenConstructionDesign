@@ -1,0 +1,6 @@
+family Skin Basin
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+loft Basin circle(0,0,150mm) circle(0,0,260mm) rect(-300mm,-300mm,300mm,300mm) z(0, 120mm, 200mm) thick(12mm) side(in) cap(first) mat("Concrete")

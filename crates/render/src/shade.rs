@@ -5,63 +5,98 @@
 
 use crate::scene::{SceneMesh, TAG_SMOOTH};
 use glam::Vec3;
-use std::collections::HashMap;
 
 /// Faces meeting at more than this angle keep a hard edge (the same limit as the drawn creases).
-const SMOOTH_COS: f32 = 0.906; // 25 degrees
-/// Larger meshes keep flat shading: the hashing is not worth it for them.
-const MAX_TRIS: usize = 40_000;
+pub const SMOOTH_COS: f32 = 0.906; // 25 degrees
 
-type K = (i64, i64, i64);
-
-fn key(p: Vec3) -> K {
-    let q = (p * 1.0e4).round();
-    (q.x as i64, q.y as i64, q.z as i64)
+/// Weld key of a position: a tenth of a millimetre.
+fn key(p: [f32; 3]) -> [i32; 3] {
+    p.map(|c| (c * 1.0e4).round() as i32)
 }
 
 /// Per corner normals when at least one corner differs from its face normal, else `None`.
 /// Only plain face tags are smoothed (not colour, foliage, line or section tags).
+///
+/// Crease-angle normals of any size: a corner takes the area-weighted mean of the faces at its
+/// welded position whose normal is within 25 degrees of its own face. Positions are welded by a
+/// sort and corners grouped per position (O(n log n), no map per vertex), so a mesh of a million
+/// triangles is shaded round as well; it runs once when the chunk is built, not per frame.
 pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
-    if m.tag & 0xF000_0000 != 0 || m.tag == crate::scene::TAG_GLASS || m.triangles.len() > MAX_TRIS || m.triangles.len() < 8 {
+    if m.tag & 0xF000_0000 != 0 || m.tag == crate::scene::TAG_GLASS || m.triangles.len() < 8 {
         return None;
     }
-    let tris: Vec<([Vec3; 3], Vec3)> = m
-        .triangles
+    crease_normals(&m.positions, &m.triangles, SMOOTH_COS)
+}
+
+/// [`corner_normals`] on raw arrays with the crease limit `cos` (cosine of the largest angle
+/// between two faces that still shade as one surface).
+pub fn crease_normals(positions: &[[f32; 3]], triangles: &[[u32; 3]], cos: f32) -> Option<Vec<[Vec3; 3]>> {
+    // welded vertex of every position
+    let mut order: Vec<u32> = (0..positions.len() as u32).collect();
+    let keys: Vec<[i32; 3]> = positions.iter().map(|p| key(*p)).collect();
+    order.sort_unstable_by_key(|i| keys[*i as usize]);
+    let mut weld = vec![0u32; positions.len()];
+    let mut nv = 0u32;
+    for (k, i) in order.iter().enumerate() {
+        if k > 0 && keys[*i as usize] != keys[order[k - 1] as usize] {
+            nv += 1;
+        }
+        weld[*i as usize] = nv;
+    }
+    drop(keys);
+    drop(order);
+    let nv = nv as usize + 1;
+    // face normals (area-weighted) and their units
+    let area: Vec<Vec3> = triangles
         .iter()
         .map(|t| {
-            let p = t.map(|i| Vec3::from(m.positions[i as usize]));
-            (p, (p[1] - p[0]).cross(p[2] - p[0]))
+            let p = t.map(|i| Vec3::from(positions[i as usize]));
+            (p[1] - p[0]).cross(p[2] - p[0])
         })
         .collect();
-    let mut at: HashMap<K, Vec<Vec3>> = HashMap::new();
-    for (p, c) in &tris {
-        if c.length_squared() == 0.0 {
-            continue;
-        }
-        for q in p {
-            at.entry(key(*q)).or_default().push(*c);
+    let unit: Vec<Vec3> = area.iter().map(|c| c.normalize_or_zero()).collect();
+    // corners grouped by welded vertex (counting sort)
+    let mut start = vec![0u32; nv + 1];
+    for t in triangles {
+        for i in t {
+            start[weld[*i as usize] as usize + 1] += 1;
         }
     }
+    for k in 0..nv {
+        start[k + 1] += start[k];
+    }
+    let mut fill = start.clone();
+    let mut faces = vec![0u32; triangles.len() * 3];
+    for (f, t) in triangles.iter().enumerate() {
+        for i in t {
+            let v = weld[*i as usize] as usize;
+            faces[fill[v] as usize] = f as u32;
+            fill[v] += 1;
+        }
+    }
+    drop(fill);
     let mut changed = false;
-    let out = tris
+    let out = triangles
         .iter()
-        .map(|(p, c)| {
-            let f = c.normalize_or_zero();
-            p.map(|q| {
-                if f == Vec3::ZERO {
-                    return f;
+        .enumerate()
+        .map(|(f, t)| {
+            let n = unit[f];
+            t.map(|i| {
+                if n == Vec3::ZERO {
+                    return n;
                 }
+                let v = weld[i as usize] as usize;
                 let mut s = Vec3::ZERO;
-                for o in &at[&key(q)] {
-                    if o.normalize_or_zero().dot(f) >= SMOOTH_COS {
-                        s += *o;
+                for o in &faces[start[v] as usize..start[v + 1] as usize] {
+                    if unit[*o as usize].dot(n) >= cos {
+                        s += area[*o as usize];
                     }
                 }
-                let n = s.normalize_or(f);
-                if n.dot(f) < 0.99999 {
+                let c = s.normalize_or(n);
+                if c.dot(n) < 0.99999 {
                     changed = true;
                 }
-                n
+                c
             })
         })
         .collect();
@@ -103,6 +138,59 @@ mod tests {
                 let p = Vec3::from(m.positions[t[k] as usize]);
                 let radial = Vec3::new(p.x, p.y, 0.0);
                 assert!(n[k].dot(radial) > 0.999, "corner normal follows the surface");
+            }
+        }
+    }
+
+    /// A tube of 64 facets around and 400 rows up: 51 200 triangles, over the old flat-only
+    /// limit of 40 000, each facet turn 5.6 degrees.
+    fn big_tube() -> SceneMesh {
+        let (n, rows) = (64u32, 400u32);
+        let mut positions = vec![];
+        for j in 0..=rows {
+            for k in 0..n {
+                let a = std::f32::consts::TAU * k as f32 / n as f32;
+                positions.push([a.cos(), a.sin(), j as f32 * 0.01]);
+            }
+        }
+        let mut triangles = vec![];
+        for j in 0..rows {
+            for k in 0..n {
+                let (a, b) = (j * n + k, j * n + (k + 1) % n);
+                triangles.push([a, b, a + n]);
+                triangles.push([b, b + n, a + n]);
+            }
+        }
+        SceneMesh { element: 1, tag: 3, positions, triangles }
+    }
+
+    #[test]
+    fn a_big_round_mesh_is_smooth_too() {
+        let m = big_tube();
+        assert!(m.triangles.len() > 40_000);
+        let ns = corner_normals(&m).expect("a big round body is smoothed");
+        for (t, n) in m.triangles.iter().zip(&ns).step_by(997) {
+            for k in 0..3 {
+                let p = Vec3::from(m.positions[t[k] as usize]);
+                assert!(n[k].dot(Vec3::new(p.x, p.y, 0.0).normalize()) > 0.999);
+            }
+        }
+    }
+
+    #[test]
+    fn a_crease_splits_the_normals_of_a_big_mesh() {
+        // a big tube with a box beside it: the box corners keep their face normals
+        let mut m = big_tube();
+        let b = tube(4);
+        let off = m.positions.len() as u32;
+        m.positions.extend(b.positions.iter().map(|p| [p[0] + 5.0, p[1], p[2]]));
+        m.triangles.extend(b.triangles.iter().map(|t| t.map(|i| i + off)));
+        let ns = corner_normals(&m).expect("smoothed");
+        for (t, n) in m.triangles.iter().zip(&ns).skip(51_200) {
+            let p = t.map(|i| Vec3::from(m.positions[i as usize]));
+            let f = (p[1] - p[0]).cross(p[2] - p[0]).normalize();
+            for c in n {
+                assert!(c.dot(f) > 0.99999, "a 90 degree edge stays hard");
             }
         }
     }
