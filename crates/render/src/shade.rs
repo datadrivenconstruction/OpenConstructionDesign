@@ -23,8 +23,8 @@ fn key(p: [f32; 3]) -> [i32; 3] {
 /// Per corner normals when at least one corner differs from its face normal, else `None`.
 /// Plain and opaque colour (service) face tags are smoothed, not glass, foliage, line or section tags.
 ///
-/// Crease-angle normals of any size: a corner takes the area-weighted mean of the faces at its
-/// welded position whose normal is within `CREASE_DEG` of its own face. Positions are welded by a
+/// Crease-angle normals of any size: a corner takes the area-weighted mean of the smooth group
+/// of faces at its welded position (seeded by the first face, within `CREASE_DEG` of it). Positions are welded by a
 /// sort and corners grouped per position (O(n log n), no map per vertex), so a mesh of a million
 /// triangles is shaded round as well; it runs once when the chunk is built, not per frame.
 pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
@@ -81,6 +81,27 @@ pub fn crease_normals(positions: &[[f32; 3]], triangles: &[[u32; 3]], cos: f32) 
         }
     }
     drop(fill);
+    // faces at a vertex form smooth groups (seed normal, area-weighted sum): a face joins the
+    // first group whose seed is within the crease, so a corner has one normal per group and
+    // packed vertices stay shared
+    let mut gs: Vec<(Vec3, Vec3)> = Vec::new();
+    let mut gstart = vec![0u32; nv + 1];
+    for v in 0..nv {
+        let base = gs.len();
+        for o in &faces[start[v] as usize..start[v + 1] as usize] {
+            let u = unit[*o as usize];
+            if u == Vec3::ZERO {
+                continue;
+            }
+            match gs[base..].iter().position(|g| g.0.dot(u) >= cos) {
+                Some(i) => gs[base + i].1 += area[*o as usize],
+                None => gs.push((u, area[*o as usize])),
+            }
+        }
+        gstart[v + 1] = gs.len() as u32;
+    }
+    drop(faces);
+    drop(start);
     let mut changed = false;
     let out = triangles
         .iter()
@@ -92,13 +113,8 @@ pub fn crease_normals(positions: &[[f32; 3]], triangles: &[[u32; 3]], cos: f32) 
                     return n;
                 }
                 let v = weld[i as usize] as usize;
-                let mut s = Vec3::ZERO;
-                for o in &faces[start[v] as usize..start[v + 1] as usize] {
-                    if unit[*o as usize].dot(n) >= cos {
-                        s += area[*o as usize];
-                    }
-                }
-                let c = s.normalize_or(n);
+                let g = &gs[gstart[v] as usize..gstart[v + 1] as usize];
+                let c = g.iter().find(|g| g.0.dot(n) >= cos).map_or(n, |g| g.1.normalize_or(n));
                 if c.dot(n) < 0.99999 {
                     changed = true;
                 }

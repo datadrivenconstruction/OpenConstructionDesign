@@ -26,13 +26,13 @@ fn tol(lod: Lod) -> f64 {
     }
 }
 
-/// Chords for an arc of `radius` through `angle` (radians): `tess::arc_segments`, one chord for
-/// a degenerate arc.
+/// Chords for an arc of `radius` through `angle` (radians) at the facet turn of `tess::arc_step`,
+/// one chord for a degenerate arc; the sag `tol` holds on every radius (no per-turn cap).
 pub(crate) fn chord_segments(radius: f64, angle: f64, tol: f64) -> usize {
     if !(radius > 0.0) || !angle.is_finite() || angle.abs() < 1e-12 {
         return 1;
     }
-    crate::tess::arc_segments(radius, angle, tol)
+    ((angle.abs() / crate::tess::arc_step(radius, tol)).ceil() as usize).clamp(1, 4096)
 }
 
 /// One piece of the path, parameter t in [0, 1].
