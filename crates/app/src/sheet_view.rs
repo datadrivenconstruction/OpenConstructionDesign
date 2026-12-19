@@ -50,7 +50,7 @@ mod ux56c_tests;
 mod no_sheets_tests;
 
 pub use dset::{
-    audit_drawings, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
+    audit_drawings, audit_tables, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
     preview_view as dset_preview_view, project_standard, DsetDialog,
 };
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
@@ -333,10 +333,15 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
     if schedule::views::is_key(key) {
         return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
     }
+    schedule_rows(ed, key).map(|t| t.0)
+}
+
+/// A category schedule as printed, and the one it is printed from.
+fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)> {
     let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
     let tb = schedule::build_building_in(ed, c, lang);
-    Some(io::Table {
+    let t = io::Table {
         title: c.title_in(lang),
         header: tb.cols.iter().map(|k| schedule::header_in(k, u, lang)).collect(),
         rows: tb
@@ -351,7 +356,8 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
             })
             .collect(),
         swatches: vec![],
-    })
+    };
+    Some((t, tb))
 }
 
 /// A cell as a printed schedule shows it: metric lengths to the whole millimetre, as walls and
