@@ -643,15 +643,34 @@ fn facades_of_the_u_and_its_mirror() {
         let s = &p.drawn.storeys[0];
         let mut lines = vec![];
         for r in &s.rooms {
-            let mut eds: Vec<String> = p
-                .cfg
-                .sh
+            let real = p.cfg.sh.placed();
+            let mut eds: Vec<String> = real
                 .lit_edges(&r.poly, 0)
                 .iter()
                 .map(|e| {
-                    let l = dist(e.0, e.1);
+                    let (a, l, u) = (e.0, dist(e.0, e.1), geo::unit(sub(e.1, e.0)));
                     let f = finish::free_of(s, e.0, e.1);
-                    format!("{l:.4}:{}", f.iter().map(|(x, y)| format!("[{x:.4},{y:.4}|{:.4},{:.4}]", l - y, l - x)).collect::<String>())
+                    let mut why: Vec<String> = vec![];
+                    for (ri, q) in s.rooms.iter().enumerate().flat_map(|(ri, r)| r.poly.iter().chain(r.holes.iter().flatten()).map(move |q| (ri, q))) {
+                        let (x, y) = (dot(u, sub(*q, a)), geo::cross(u, sub(*q, a)));
+                        if y.abs() < 0.01 && x > -0.01 && x < l + 0.01 {
+                            why.push(format!("p{}@{x:.4}/{y:.1e}", s.rooms[ri].kind));
+                        }
+                    }
+                    for q in &s.columns {
+                        let (x, y) = (dot(u, sub(*q, a)), geo::cross(u, sub(*q, a)));
+                        if y.abs() < 0.3 && x > -0.3 && x < l + 0.3 {
+                            why.push(format!("c@{x:.4}/{y:.3}"));
+                        }
+                    }
+                    for d in &s.doors {
+                        let (x, y) = (dot(u, sub(d.at, a)), geo::cross(u, sub(d.at, a)));
+                        if y.abs() < 0.1 && x > -0.5 && x < l + 0.5 {
+                            why.push(format!("d{:?}@{x:.4}/{y:.1e}w{}", d.other, d.w));
+                        }
+                    }
+                    why.sort();
+                    format!("{l:.4}:{}{{{}}}", f.iter().map(|(x, y)| format!("[{x:.4},{y:.4}|{:.4},{:.4}]", l - y, l - x)).collect::<String>(), why.join(" "))
                 })
                 .collect();
             eds.sort();
