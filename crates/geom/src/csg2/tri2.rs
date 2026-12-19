@@ -36,6 +36,7 @@ pub(super) struct Tri2<'a> {
     fixed: HashSet<(u32, u32)>,
     rng: u64,
     last: u32,
+    flips: bool,
 }
 
 thread_local! {
@@ -62,7 +63,15 @@ impl<'a> Tri2<'a> {
             fixed: HashSet::new(),
             rng: 0x9E37_79B9_7F4A_7C15,
             last: 0,
+            flips: false,
         }
+    }
+
+    /// In-circle flips after each insertion: worth it only for many points, and off keeps
+    /// the fragments of small splits as they were.
+    pub fn with_flips(mut self, on: bool) -> Self {
+        self.flips = on && LEGALIZE.with(|l| l.get());
+        self
     }
 
     fn o(&self, a: u32, b: u32, c: u32) -> i8 {
@@ -142,7 +151,7 @@ impl<'a> Tri2<'a> {
                 1 => self.split_edge(t, zeros[0], q),
                 _ => return Err(SplitError::Coincident),
             };
-            if LEGALIZE.with(|l| l.get()) {
+            if self.flips {
                 self.legalize(around, q);
             }
             self.last = t;

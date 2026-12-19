@@ -142,6 +142,9 @@ enum Key {
     Ee(u64, u64),
 }
 
+/// Points in one split triangle past which its splitter flips toward Delaunay.
+const FLIP_POINTS: usize = 64;
+
 fn ekey(a: u32, b: u32) -> u64 {
     (u64::from(a.min(b)) << 32) | u64::from(a.max(b))
 }
@@ -496,7 +499,7 @@ impl Ctx {
             SplitError::Coincident => MeshBoolError::Split { which, tri, why: "coincident" },
         };
         let c = if self.ccw[t] { g } else { [g[0], g[2], g[1]] };
-        let mut tr = Tri2::new(&self.st, self.axis[t], c);
+        let mut tr = Tri2::new(&self.st, self.axis[t], c).with_flips(self.pts[t].len() > FLIP_POINTS);
         for &p in &self.pts[t] {
             tr.insert(p).map_err(bad)?;
         }
