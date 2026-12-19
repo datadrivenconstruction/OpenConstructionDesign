@@ -535,3 +535,26 @@ fn many_holes_cut_alike_with_and_without_the_splitter_flips() {
     }
     assert_eq!(seen, 3);
 }
+
+#[test]
+fn probe_repeated_cuts_counts() {
+    let mut out = vec![];
+    for flips in [false, true] {
+        tri2::LEGALIZE.with(|l| l.set(flips));
+        let mut m = boxm(v3(0., 0., 0.), v3(8., 8., 0.3));
+        let mut row = vec![];
+        for i in 0..7 {
+            for j in 0..8 {
+                let c = cyl(0.5 + i as f64, 0.5 + j as f64, 0.3, -0.1, 0.4, 24);
+                m = mesh_boolean(&m, &c, BoolOp::Subtract, TOL).unwrap().mesh;
+                let mut by: std::collections::BTreeMap<u32, usize> = Default::default();
+                m.face_of.iter().for_each(|f| *by.entry(*f).or_default() += 1);
+                if j == 7 || (i == 0 && j < 3) {
+                    row.push(format!("{i}{j}:t{} v{} {by:?}", m.triangles.len(), m.positions.len()));
+                }
+            }
+        }
+        out.push(format!("flips={flips} {}", row.join(" | ")));
+    }
+    panic!("PROBE\n{}", out.join("\n"));
+}
