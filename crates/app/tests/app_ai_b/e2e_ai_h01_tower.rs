@@ -202,6 +202,51 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     mem_note(file, "facts dropped");
     ed.reload().unwrap();
     mem_note(file, "live editor reloaded once more");
+    let heap = || crate::heap_probe::probe().0 as i64;
+    macro_rules! field {
+        ($name:literal, $f:expr) => {{
+            let h0 = heap();
+            let f = std::mem::take(&mut $f);
+            let h1 = heap();
+            let _ = f.len();
+            drop(f);
+            let h2 = heap();
+            e2e_ai_common::say_line(&format!("field {file} {}: {} MB", $name, h1.max(h0) - h2));
+        }};
+    }
+    {
+        let h0 = heap();
+        let f = std::mem::take(&mut ed.struct_fp);
+        let n = f.items.len();
+        drop(f);
+        e2e_ai_common::say_line(&format!("field {file} struct_fp ({n} items): {} MB", h0 - heap()));
+    }
+    field!("bodies", ed.bodies);
+    field!("bodies_through", ed.bodies_through);
+    field!("walls", ed.walls);
+    field!("slabs", ed.slabs);
+    field!("rooms", ed.rooms);
+    field!("tags", ed.tags);
+    field!("curtains", ed.curtains);
+    field!("selection", ed.selection);
+    // what the geometry of the solids is made of: placement and shape are two columns
+    {
+        let db = ed.model.sql();
+        let q = |sql: &str| db.query_row(sql, [], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).unwrap_or((-1, -1));
+        let (rows, bytes) = q("SELECT COUNT(*), COALESCE(SUM(LENGTH(def)),0) FROM solid");
+        let (distinct, dbytes) = q("SELECT COUNT(*), COALESCE(SUM(l),0) FROM (SELECT LENGTH(def) l FROM solid GROUP BY def)");
+        let (dm, _) = q("SELECT COUNT(*), 0 FROM (SELECT 1 FROM solid GROUP BY def, material)");
+        let (planes, pbytes) = q("SELECT COUNT(DISTINCT plane), COALESCE(SUM(LENGTH(plane)),0) FROM solid");
+        e2e_ai_common::say_line(&format!(
+            "geometry {file}: {rows} solids, def {} MB; {distinct} distinct defs, {} MB; {dm} distinct (def, material); plane {} MB, {planes} distinct planes",
+            bytes >> 20, dbytes >> 20, pbytes >> 20
+        ));
+        let kinds: Vec<(String, i64)> = db
+            .prepare("SELECT kind, COUNT(*) FROM solid GROUP BY kind ORDER BY 2 DESC LIMIT 5")
+            .and_then(|mut st| st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map(|x| x.flatten().collect()))
+            .unwrap_or_default();
+        e2e_ai_common::say_line(&format!("geometry {file}: kinds {kinds:?}"));
+    }
     drop(ed);
     mem_note(file, "live editor dropped");
     let failed: Vec<_> = all.iter().filter(|r| !r.pass).collect();

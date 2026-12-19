@@ -315,6 +315,10 @@ pub fn memory_mb() -> Option<(u64, u64, Option<u64>)> {
     Some((kb("VmRSS:")? >> 10, kb("VmHWM:")? >> 10, cg))
 }
 
+pub fn say_line(line: &str) {
+    say(line)
+}
+
 fn say(line: &str) {
     // past the test's output capture, like the Apply times
     let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());
