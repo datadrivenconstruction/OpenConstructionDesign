@@ -18,6 +18,9 @@ use crate::mesh::Mesh;
 use crate::poly;
 use std::f64::consts::TAU;
 
+#[path = "skin.rs"]
+mod skin;
+
 /// Level of detail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Lod {
@@ -645,7 +648,11 @@ fn shape(
             axis,
             angle,
             dir,
+            skin,
         } => {
+            if let Some(k) = skin {
+                return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
+            }
             let p = prof(profile, r, lod.segments(), name)?;
             let (ax, ay) = (l(&axis[0])?, l(&axis[1])?);
             let th = num(angle, r, ANGLE, name)?;
@@ -874,7 +881,10 @@ fn shape(
             };
             (b - a) / 6.0 * (a0 + 4.0 * am + a1)
         }
-        Shape::Loft { sections, at, dir, round, chamfer, shell } => {
+        Shape::Loft { sections, at, dir, round, chamfer, shell, skin } => {
+            if let Some(k) = skin {
+                return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
+            }
             if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
                 return Err(gerr(name, HOLLOW_ONLY));
             }
@@ -888,7 +898,7 @@ fn shape(
                     .map(|p| Ok(prof(p, r, segments, name)?.pts))
                     .collect::<Result<Vec<Vec<V2>>, FamilyError>>()?;
                 if !same || pts.windows(2).any(|w| w[0].len() != w[1].len()) {
-                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts"));
+                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts; outlines of other kinds loft with smooth(3)"));
                 }
                 let mut z = at.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 if sections.len() == 2 && sections[0] == sections[1] && z[0] > z[1] {
