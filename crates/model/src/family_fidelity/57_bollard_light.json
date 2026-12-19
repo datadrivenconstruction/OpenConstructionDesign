@@ -1,0 +1,242 @@
+{
+ "request": "Garden bollard light 1000 mm high on a 250 x 250 x 10 mm base plate (z -10 to 0), centred at the origin. A 200 mm powder coated aluminium tube body up to 800 mm, a 200 mm clear glass lens ring 5 mm thick from 800 to 940 around a 120 mm LED module standing on the body (800 to 920), and a 220 mm cap from 940 to 1000 with its edges chamfered 10 mm. Three 16 mm anchor bolts on a 230 mm circle pass through 18 mm plate holes from z = -100 to 15. Height is the parameter; 1200 mm as a second type.",
+ "expect": {
+  "size": [
+   250,
+   250,
+   1100
+  ],
+  "parts": {
+   "body": {
+    "count": 1,
+    "each": [
+     200,
+     200,
+     800
+    ],
+    "material": "aluminium"
+   },
+   "lens": {
+    "count": 1,
+    "each": [
+     200,
+     200,
+     140
+    ],
+    "material": "glass"
+   },
+   "cap": {
+    "count": 1,
+    "each": [
+     220,
+     220,
+     60
+    ]
+   },
+   "bolt": {
+    "count": 3,
+    "each": [
+     16,
+     16,
+     115
+    ]
+   },
+   "plate": {
+    "count": 1,
+    "each": [
+     250,
+     250,
+     10
+    ]
+   }
+  },
+  "touch": [
+   [
+    "lens",
+    "body"
+   ],
+   [
+    "cap",
+    "lens"
+   ],
+   [
+    "module",
+    "body"
+   ],
+   [
+    "bolt",
+    "plate"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 1200
+    },
+    "size": [
+     250,
+     250,
+     1300
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Bollard light",
+  "category": "lighting",
+  "host": "floor",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 1000,
+    "min": 600,
+    "max": 1500
+   },
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Powder coated aluminium"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Clear glass"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Galvanised steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Plate",
+    "extrude": {
+     "rect": [
+      -125,
+      -125,
+      125,
+      125
+     ]
+    },
+    "z": [
+     -10,
+     0
+    ],
+    "mat": "Alu"
+   },
+   {
+    "name": "PlateHoles",
+    "extrude": {
+     "circle": [
+      115,
+      0,
+      9
+     ]
+    },
+    "z": [
+     -11,
+     1
+    ],
+    "void": true,
+    "cuts": [
+     "Plate"
+    ],
+    "pattern": "polar(3, 0mm, 0mm)"
+   },
+   {
+    "name": "Body",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      100
+     ]
+    },
+    "z": [
+     0,
+     "Height-200"
+    ],
+    "mat": "Alu"
+   },
+   {
+    "name": "Lens",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      100,
+      95
+     ]
+    },
+    "z": [
+     "Height-200",
+     "Height-60"
+    ],
+    "mat": "Glass"
+   },
+   {
+    "name": "Module",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      60
+     ]
+    },
+    "z": [
+     "Height-200",
+     "Height-80"
+    ],
+    "mat": "Alu"
+   },
+   {
+    "name": "Cap",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      110
+     ]
+    },
+    "z": [
+     "Height-60",
+     "Height"
+    ],
+    "mat": "Alu",
+    "chamfer": 10
+   },
+   {
+    "name": "Bolt",
+    "extrude": {
+     "circle": [
+      115,
+      0,
+      8
+     ]
+    },
+    "z": [
+     -100,
+     15
+    ],
+    "mat": "Steel",
+    "pattern": "polar(3, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "1000": [
+     1000
+    ],
+    "1200": [
+     1200
+    ]
+   }
+  }
+ }
+}
