@@ -384,7 +384,7 @@ fn strsim_lev(a: &str, b: &str) -> usize {
 fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
     let o = obj(v, path)?;
     let p = |k: &str| format!("{path}/{k}");
-    if let Some(k) = o.keys().find(|k| !k.starts_with('_') && !FORM_KEYS.contains(&k.as_str())) {
+    if let Some(k) = o.keys().find(|k| k.is_empty() && !FORM_KEYS.contains(&k.as_str())) {
         return Err(rej(&p(k), form_key_hint(k)));
     }
     let z = || -> Result<(String, String), Rejection> {

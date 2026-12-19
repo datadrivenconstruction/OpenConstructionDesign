@@ -904,7 +904,7 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         })
         .collect();
     let slots: [(&str, &[&str], &[&str]); 6] = [
-        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend", "chamfer"], &["angle", "twist"]),
+        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend"], &["angle", "twist"]),
         (
             "symbols",
             &["line", "circle", "rect", "poly", "loop", "ellipse", "rrect", "superellipse", "egg", "ngon", "ring", "frame"],
@@ -1442,65 +1442,8 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
     fill_defaults(o, p);
     part_names(o, p);
     bare_numbers(o, unit, p);
-    hollow_rounds(o, p);
     fix_case(o, p);
     org
-}
-
-/// A rounded or chamfered `ring` or `frame` extrude (a flange, a bezel) cannot be smoothed as a
-/// hollow outline: it becomes the full outline, smoothed, with a void through it for the hole.
-fn hollow_rounds(o: &mut Map<String, J>, p: &mut Prepared) {
-    let t = |v: &J| match v {
-        J::String(s) => format!("({s})"),
-        v => format!("({v})"),
-    };
-    let mut names = forms_names(o);
-    let mut voids = vec![];
-    for f in list_mut(o, "forms").into_iter().flatten() {
-        let Some(m) = f.as_object_mut() else { continue };
-        let smooth = |k: &str| m.get(k).is_some_and(|v| !v.is_null() && v.as_array().map_or(true, |a| !a.is_empty()));
-        if m.get("void").and_then(J::as_bool) == Some(true) || !(smooth("round") || smooth("chamfer")) {
-            continue;
-        }
-        let Some(pr) = m.get("extrude").and_then(J::as_object) else { continue };
-        let (solid, hole) = match (pr.get("ring").and_then(J::as_array), pr.get("frame").and_then(J::as_array)) {
-            (Some(a), _) if a.len() == 4 => (json!({"circle": [a[0], a[1], a[2]]}), json!({"circle": [a[0], a[1], a[3]]})),
-            (_, Some(a)) if a.len() == 5 => {
-                let w = t(&a[4]);
-                let (x0, y0, x1, y1) = (t(&a[0]), t(&a[1]), t(&a[2]), t(&a[3]));
-                (
-                    json!({"rect": [a[0], a[1], a[2], a[3]]}),
-                    json!({"rect": [format!("{x0} + {w}"), format!("{y0} + {w}"), format!("{x1} - {w}"), format!("{y1} - {w}")]}),
-                )
-            }
-            _ => continue,
-        };
-        let Some(name) = m.get("name").and_then(J::as_str).map(str::to_string) else { continue };
-        let Some([a, b]) = m.get("z").and_then(J::as_array).filter(|z| z.len() == 2).map(|z| [t(&z[0]), t(&z[1])]) else { continue };
-        let mut hole_name = format!("{name}Hole");
-        while names.iter().any(|n| n.eq_ignore_ascii_case(&hole_name)) {
-            hole_name.push('X');
-        }
-        names.push(hole_name.clone());
-        m.insert("extrude".into(), solid);
-        // the void runs a little past both ends so no face of it lies on a face of the body
-        let mut v = json!({"name": hole_name, "extrude": hole, "z": [format!("{a} - 1mm"), format!("{b} + 1mm")],
-                           "void": true, "cuts": [name]});
-        for k in ["dir", "pattern", "turn", "visible", "detail"] {
-            if let Some(x) = m.get(k) {
-                v[k] = x.clone();
-            }
-        }
-        p.repairs.push(format!("{name}: a rounded ring or frame is its full outline rounded with the void {hole_name} through it"));
-        voids.push(v);
-    }
-    if let Some(l) = list_mut(o, "forms") {
-        l.extend(voids);
-    }
-}
-
-fn forms_names(o: &Map<String, J>) -> Vec<String> {
-    o.get("forms").and_then(J::as_array).into_iter().flatten().filter_map(|f| f["name"].as_str().map(str::to_string)).collect()
 }
 
 /// Prepares a definition: expands, repairs and checks it; `def` is what to store when `ok`.
