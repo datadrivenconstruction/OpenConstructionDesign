@@ -56,6 +56,8 @@ const GAP: f64 = 12.0;
 /// Least clear room to the title block, as to the frame; a view is centred with `GAP` where it can.
 const CLEAR: f64 = MARGIN;
 const TABLE_GAP: f64 = 8.0;
+/// Fewest rows of a part of a split table.
+const KEEP: usize = 2;
 /// Schedule text height on a sheet, mm (as the sheet draws it).
 const TEXT_H: f64 = 2.5;
 /// Section lines run this far past the building, m.
@@ -648,7 +650,13 @@ pub fn flow_tables(
                 end -= 1;
                 fit = part_h(t, start..end, max_w, text);
             }
-            let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0);
+            // no part of a split table holds a single row: one row is left at the foot or moved over
+            if end < n && n - end < KEEP && end - start > KEEP {
+                end = n - KEEP;
+                fit = part_h(t, start..end, max_w, text);
+            }
+            let alone = end < n && n - start > 1 && (end - start < KEEP || n - end < KEEP);
+            let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0) && !alone;
             if !fits && guard < 4 * (n + 4) {
                 if !fresh_col {
                     x += col_w + TABLE_GAP;

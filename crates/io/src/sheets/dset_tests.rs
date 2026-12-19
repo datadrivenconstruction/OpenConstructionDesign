@@ -75,6 +75,22 @@ fn tables(made: &Made) -> impl Fn(&str) -> Option<Table> {
     }
 }
 
+/// A table is never split so that one row stands alone, before or after the cut.
+#[test]
+fn a_split_table_keeps_two_rows_on_each_part() {
+    let reg = Region::of("iso", "A3").unwrap();
+    let text = |k: &str| k.to_string();
+    let t = |n: usize| Table { title: "T".into(), header: vec!["A".into()], rows: (0..n).map(|i| vec![i.to_string()]).collect(), swatches: vec![] };
+    for n in 2..140 {
+        let flow = vec![("big".to_string(), t(90)), ("t".to_string(), t(n))];
+        for p in flow_tables(&flow, &reg, &text) {
+            if let (_, Some(r)) = page_key(&p.key) {
+                assert!(r.len() >= 2, "{n}: {}", p.key);
+            }
+        }
+    }
+}
+
 /// A stop at any check ends the planning with no plan; without one the plan is the same as ever.
 #[test]
 fn a_stop_ends_the_planning_of_a_set_at_the_next_view() {
