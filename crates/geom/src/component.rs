@@ -71,6 +71,9 @@ pub mod repair;
 mod repair_tests;
 pub mod rig;
 mod smooth;
+pub mod sweep;
+#[cfg(test)]
+mod sweep_tests;
 #[cfg(test)]
 mod smooth_tests;
 #[cfg(test)]
@@ -372,6 +375,8 @@ pub enum Shape {
     Sweep {
         profile: Profile,
         path: Vec<outline::Item<3>>,
+        /// How the outline changes on the way.
+        vary: sweep::Vary,
         /// `round(r)`: every corner of the path bent on an arc of this centre-line radius.
         bend: Option<Expr>,
     },
@@ -1748,9 +1753,9 @@ impl Solid {
         let mut out = vec![];
         let profiles: Vec<&Profile> = match &self.shape {
             Shape::Extrude { profile, .. } | Shape::Revolve { profile, .. } => vec![profile],
-            Shape::Sweep { profile, path, .. } => {
+            Shape::Sweep { profile, path, vary, .. } => {
                 outline::counters(path, &mut out);
-                vec![profile]
+                std::iter::once(profile).chain(&vary.more).collect()
             }
             Shape::Blend { bottom, top, .. } => vec![bottom, top],
             Shape::Loft { sections, .. } => sections.iter().collect(),
@@ -1785,8 +1790,10 @@ impl Solid {
                 v.push(angle);
                 v
             }
-            Shape::Sweep { profile, path, bend } => {
+            Shape::Sweep { profile, path, bend, vary } => {
                 let mut v = profile.exprs();
+                vary.more.iter().for_each(|p| v.extend(p.exprs()));
+                v.extend(vary.exprs());
                 outline::exprs(path, &mut v);
                 v.extend(bend);
                 v
@@ -1854,8 +1861,10 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut alt = false;
     let mut pattern = Repeat::default();
+    let mut vary = sweep::Vary::default();
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
+            ("upright", None) if head == "sweep" => vary.upright = true,
             ("void", None) => void = true,
             ("alt", None) => alt = true,
             (w, Some(a)) => {
@@ -1906,16 +1915,25 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     "data" if head == "feature" => {
                         tl = Some(std::sync::Arc::new(crate::feature::json::from_data(a)?))
                     }
+                    "at" | "scale" if head == "sweep" => {
+                        let v: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if w == "at" {
+                            vary.at = v;
+                        } else {
+                            vary.scale = v;
+                        }
+                    }
+                    "twist" if head == "sweep" => vary.twist = Some(ex(a)?),
                     "scale" if head == "mesh" => scale = Some(exprs::<3>(w, a)?),
                     "part" | "form" | "height" | "crown" | "trunk" | "clear" | "leaf" | "seed"
                         if head == "plant" =>
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, mat, show, {}", repeat::WORDS.join(", "))),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, at, scale, twist (sweep), mat, show, {}", repeat::WORDS.join(", "))),
                 }
             }
-            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
+            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright")),
         }
     }
     let need = match head {
@@ -1923,6 +1941,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         "loft" => profs.len(),
         "blend" => 2,
         "mesh" | "feature" | "plant" => 0,
+        "sweep" => profs.len().max(1),
         _ => 1,
     };
     if profs.len() != need {
@@ -1972,6 +1991,13 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         "plant" => pl.finish()?,
         "sweep" => Shape::Sweep {
             profile: p(),
+            vary: {
+                vary.more = (1..need).map(|_| p()).collect();
+                if !vary.at.is_empty() && vary.at.len() != need {
+                    return Err(format!("at() gives one place from 0 to 1 for each outline: {need} outlines, {} places", vary.at.len()));
+                }
+                vary
+            },
             path: path.ok_or("sweep needs path(...)")?,
             bend: match round.as_slice() {
                 [] => None,

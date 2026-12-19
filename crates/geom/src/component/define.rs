@@ -76,15 +76,25 @@ pub enum ProfileDef {
 pub const CURVES: [(&str, usize); 7] =
     [("ngon", 4), ("ellipse", 4), ("rrect", 5), ("superellipse", 5), ("egg", 5), ("ring", 4), ("frame", 5)];
 
+/// How the outline of a sweep changes on the way (`sweep::Vary`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct VaryDef {
+    pub more: Vec<ProfileDef>,
+    pub at: Vec<String>,
+    pub scale: Vec<String>,
+    pub twist: Option<String>,
+    pub upright: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormShape {
     Extrude { profile: ProfileDef, dir: Axis, from: String, to: String },
     /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
     Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
     /// `path`: coordinates, three for a point, and the items of `outline`.
-    Sweep { profile: ProfileDef, path: Vec<String> },
+    Sweep { profile: ProfileDef, path: Vec<String>, vary: VaryDef },
     Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String, dir: Axis },
-    /// Outlines at heights along `dir` (same vertex count), joined in order.
+    /// Outlines at heights along `dir`, joined in order.
     Loft { sections: Vec<ProfileDef>, at: Vec<String>, dir: Axis },
 }
 
@@ -816,8 +826,22 @@ impl FormDef {
                     Axis::Z => "",
                 }
             ),
-            FormShape::Sweep { profile, path } => {
-                format!("sweep {} {} path({})", self.name, profile.text(), flat(path))
+            FormShape::Sweep { profile, path, vary } => {
+                let mut l = format!("sweep {} {}", self.name, profile.text());
+                vary.more.iter().for_each(|p| l.push_str(&format!(" {}", p.text())));
+                l.push_str(&format!(" path({})", flat(path)));
+                for (w, v) in [("at", &vary.at), ("scale", &vary.scale)] {
+                    if !v.is_empty() {
+                        l.push_str(&format!(" {w}({})", flat(v)));
+                    }
+                }
+                if let Some(t) = &vary.twist {
+                    l.push_str(&format!(" twist({})", t.trim()));
+                }
+                if vary.upright {
+                    l.push_str(" upright");
+                }
+                l
             }
             FormShape::Blend { bottom, top, from, to, dir } => format!(
                 "blend {} {} {} z({}, {}){}",
@@ -896,8 +920,10 @@ impl FormDef {
                 v.push(angle.as_str());
                 v
             }
-            FormShape::Sweep { profile, path } => {
+            FormShape::Sweep { profile, path, vary } => {
                 let mut v = profile.exprs();
+                vary.more.iter().for_each(|p| v.extend(p.exprs()));
+                v.extend(vary.at.iter().chain(&vary.scale).chain(&vary.twist).map(|s| s.as_str()));
                 v.extend(path.iter().map(|s| s.as_str()));
                 v
             }

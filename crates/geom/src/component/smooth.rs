@@ -202,32 +202,34 @@ pub struct Loft {
     pub shell: Option<f64>,
 }
 
+/// Monotone cubic through the values `y` at the places `z`: no overshoot, a straight line between
+/// two of them.
+pub(super) fn through(z: &[f64], y: impl Fn(usize) -> f64, at: f64) -> f64 {
+    let last = z.len() - 2;
+    let k = (0..=last).find(|&k| at <= z[k + 1]).unwrap_or(last);
+    let h = z[k + 1] - z[k];
+    let t = ((at - z[k]) / h).clamp(0.0, 1.0);
+    let sec = |j: usize| (y(j + 1) - y(j)) / (z[j + 1] - z[j]);
+    let slope = |j: usize| {
+        if j == 0 {
+            return sec(0);
+        }
+        if j > last {
+            return sec(last);
+        }
+        let (a, b) = (sec(j - 1), sec(j));
+        if a * b <= 0.0 { 0.0 } else { 2.0 * a * b / (a + b) }
+    };
+    let (t2, t3) = (t * t, t * t * t);
+    (2.0 * t3 - 3.0 * t2 + 1.0) * y(k)
+        + (t3 - 2.0 * t2 + t) * h * slope(k)
+        + (3.0 * t2 - 2.0 * t3) * y(k + 1)
+        + (t3 - t2) * h * slope(k + 1)
+}
+
 impl Loft {
-    /// Monotone cubic through the sections: no overshoot, a straight line between two sections.
     fn section(&self, z: f64) -> Vec<V2> {
-        let last = self.z.len() - 2;
-        let k = (0..=last).find(|&k| z <= self.z[k + 1]).unwrap_or(last);
-        let h = self.z[k + 1] - self.z[k];
-        let t = ((z - self.z[k]) / h).clamp(0.0, 1.0);
-        let axis = |i: usize, f: fn(&V2) -> f64| {
-            let y = |j: usize| f(&self.sections[j][i]);
-            let sec = |j: usize| (y(j + 1) - y(j)) / (self.z[j + 1] - self.z[j]);
-            let slope = |j: usize| {
-                if j == 0 {
-                    return sec(0);
-                }
-                if j > last {
-                    return sec(last);
-                }
-                let (a, b) = (sec(j - 1), sec(j));
-                if a * b <= 0.0 { 0.0 } else { 2.0 * a * b / (a + b) }
-            };
-            let (t2, t3) = (t * t, t * t * t);
-            (2.0 * t3 - 3.0 * t2 + 1.0) * y(k)
-                + (t3 - 2.0 * t2 + t) * h * slope(k)
-                + (3.0 * t2 - 2.0 * t3) * y(k + 1)
-                + (t3 - t2) * h * slope(k + 1)
-        };
+        let axis = |i: usize, f: fn(&V2) -> f64| through(&self.z, |j| f(&self.sections[j][i]), z);
         (0..self.sections[0].len()).map(|i| v2(axis(i, |p| p.x), axis(i, |p| p.y))).collect()
     }
 
