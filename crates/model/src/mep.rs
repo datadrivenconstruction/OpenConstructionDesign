@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use ddc_geom::math::{v2, v3, V2, V3};
 use ddc_geom::mep::clash::{self, Body, Convex};
 use ddc_geom::mep::{
-    self, Detail, Domain, FittingKind, Piece, PipeMaterial, PlanPrim, Plane, Qty, Section, Shape,
+    self, Detail, Domain, FittingKind, Frame, Piece, PipeMaterial, PlanPrim, Plane, Qty, Section, Shape,
     SystemKind,
 };
 use ddc_geom::mesh::Mesh;
@@ -42,6 +42,9 @@ pub struct RunSpec {
     pub dn: Option<u32>,
     /// Elbow radius along the axis; None means by material/network-kind rule.
     pub bend: Option<f64>,
+    /// Turn of the section about the axis, rad, from lying flat on the first level straight. None:
+    /// a run stored before the turn was, which keeps the place it had.
+    pub roll: Option<f64>,
     /// Slope, % downward from the first point (drainage); applied to the points on write.
     pub slope: f64,
     /// Axis points, world coordinates (z is the absolute elevation).
@@ -59,6 +62,7 @@ impl RunSpec {
             material: None,
             dn: None,
             bend: None,
+            roll: Some(0.0),
             slope: 0.0,
             points,
             caps: (false, false),
@@ -90,6 +94,16 @@ impl RunSpec {
             p
         }
     }
+    /// Moves every point in plan by `p`, of matrix `m` (a turn, a mirror or a uniform scale),
+    /// the section with it.
+    pub fn map_plan(&mut self, m: [[f64; 2]; 2], p: impl Fn((f64, f64)) -> (f64, f64)) {
+        let was = self.pts();
+        for q in &mut self.points {
+            let r = p((q.0, q.1));
+            *q = (r.0, r.1, q.2);
+        }
+        self.roll = self.roll.map(|r| mep::moved_roll(&was, r, &self.pts(), m));
+    }
     /// Elbow radius on the axis: the run's own, its catalogue pipe's, else the section default.
     pub fn radius(&self, normal_along_up: bool) -> f64 {
         if let Some(r) = self.bend {
@@ -107,7 +121,7 @@ impl RunSpec {
     pub fn fit_bends(&mut self) {
         let mut p: Vec<V3> = self.points.iter().map(|&(x, y, z)| v3(x, y, z)).collect();
         let n = p.len();
-        mep::fit_bends(&mut p, &|u| self.radius(u), (0.0, 0.0));
+        mep::fit_bends(&mut p, &|u| self.radius(u), (0.0, 0.0), self.roll);
         if p.len() != n {
             self.points = p.into_iter().map(p3).collect();
         }
@@ -380,10 +394,11 @@ fn check_edit(db: &Connection, s: &RunSpec, cur: Option<&RunSpec>) -> Result<(),
             .all(|v| v.is_finite() && *v >= 0.0)
         || !sec.inner().valid()
         || s.bend.is_some_and(|b| !(b.is_finite() && b > 0.0))
+        || s.roll.is_some_and(|r| !r.is_finite())
     {
-        return invalid("bad section, thickness, bend or slope");
+        return invalid("bad section, thickness, bend, rotation or slope");
     }
-    mep::route(&s.pts(), &|u| s.radius(u), (0.0, 0.0))
+    mep::route_rolled(&s.pts(), &|u| s.radius(u), (0.0, 0.0), s.roll)
         .map_err(|e| Error::Geom(format!("run: {e}")))?;
     Ok(())
 }
@@ -395,20 +410,21 @@ fn route_fitted(
     pts: &[V3],
     radius: &dyn Fn(bool) -> f64,
     trim: (f64, f64),
+    roll: Option<f64>,
 ) -> Result<Vec<Piece>, mep::RouteError> {
-    match mep::route(pts, radius, trim) {
+    match mep::route_rolled(pts, radius, trim, roll) {
         Err(mep::RouteError::TooShort { .. }) => {}
         r => return r,
     }
     let mut p = pts.to_vec();
-    mep::fit_bends(&mut p, radius, trim);
-    match mep::route(&p, radius, trim) {
+    mep::fit_bends(&mut p, radius, trim, roll);
+    match mep::route_rolled(&p, radius, trim, roll) {
         Err(mep::RouteError::TooShort { .. }) if p.len() == 2 => {}
         r => return r,
     }
     let len = (p[1] - p[0]).len();
     let k = len / (trim.0 + trim.1).max(1e-12) * (1.0 - 1e-9);
-    mep::route(&p, radius, (trim.0 * k, trim.1 * k))
+    mep::route_rolled(&p, radius, (trim.0 * k, trim.1 * k), roll)
 }
 
 fn write_run(db: &Connection, s: &RunSpec, id: Option<i64>) -> Result<i64, Error> {
@@ -416,8 +432,8 @@ fn write_run(db: &Connection, s: &RunSpec, id: Option<i64>) -> Result<i64, Error
     let pts: Vec<(f64, f64, f64)> = s.pts().into_iter().map(p3).collect();
     db.execute(
         "INSERT OR REPLACE INTO mep_run(id,system,level,domain,shape,w,h,wall,insulation,lining,\
-         material,dn,bend,slope,points,cap0,cap1) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
+         material,dn,bend,slope,points,cap0,cap1,roll) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
         params![
             id,
             s.system,
@@ -435,7 +451,8 @@ fn write_run(db: &Connection, s: &RunSpec, id: Option<i64>) -> Result<i64, Error
             s.slope,
             points_text(&pts),
             s.caps.0 as i64,
-            s.caps.1 as i64
+            s.caps.1 as i64,
+            s.roll
         ],
     )?;
     Ok(db.last_insert_rowid())
@@ -449,7 +466,7 @@ fn update_run(db: &Connection, s: &RunSpec, id: i64) -> Result<(), Error> {
     db.execute(
         "UPDATE mep_run SET system=?2,level=?3,domain=?4,shape=?5,w=?6,h=?7,wall=?8,\
          insulation=?9,lining=?10,material=?11,dn=?12,bend=?13,slope=?14,points=?15,cap0=?16,\
-         cap1=?17 WHERE id=?1",
+         cap1=?17,roll=?18 WHERE id=?1",
         params![
             id,
             s.system,
@@ -467,7 +484,8 @@ fn update_run(db: &Connection, s: &RunSpec, id: i64) -> Result<(), Error> {
             s.slope,
             points_text(&pts),
             s.caps.0 as i64,
-            s.caps.1 as i64
+            s.caps.1 as i64,
+            s.roll
         ],
     )?;
     Ok(())
@@ -487,7 +505,7 @@ pub(crate) fn read_run(db: &Connection, id: i64) -> Result<RunSpec, Error> {
     let row = db
         .query_row(
             "SELECT system,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,\
-             points,cap0,cap1 FROM mep_run WHERE id=?1",
+             points,cap0,cap1,roll FROM mep_run WHERE id=?1",
             [id],
             |r| {
                 Ok((
@@ -507,7 +525,7 @@ pub(crate) fn read_run(db: &Connection, id: i64) -> Result<RunSpec, Error> {
                         r.get::<_, f64>(12)?,
                     ),
                     r.get::<_, String>(13)?,
-                    (r.get::<_, i64>(14)?, r.get::<_, i64>(15)?),
+                    (r.get::<_, i64>(14)?, r.get::<_, i64>(15)?, r.get::<_, Option<f64>>(16)?),
                 ))
             },
         )
@@ -527,6 +545,7 @@ pub(crate) fn read_run(db: &Connection, id: i64) -> Result<RunSpec, Error> {
         material: mat.as_deref().and_then(PipeMaterial::parse),
         dn,
         bend,
+        roll: caps.2,
         slope,
         points: parse_points(&pts)
             .ok_or_else(|| Error::Invalid(format!("run {id}: bad points")))?,
@@ -614,6 +633,8 @@ struct Edge {
     nodes: [usize; 2],
     /// A true run end (0/1) or a tap (2).
     end_tag: [u8; 2],
+    /// The run's roll, for the part of the run this edge is.
+    roll: Option<f64>,
 }
 
 impl Model {
@@ -892,6 +913,7 @@ impl Model {
                 a.0.cmp(&b.0)
                     .then(((a.1 - p[a.0]).len()).total_cmp(&(b.1 - p[b.0]).len()))
             });
+            let from = edges.len();
             let mut cur = vec![p[0]];
             let mut tag0 = 0u8;
             let mut k = 0;
@@ -905,6 +927,7 @@ impl Model {
                         trim: [0.0; 2],
                         nodes: [0; 2],
                         end_tag: [tag0, 2],
+                        roll: specs[i].roll,
                     });
                     cur = vec![sp[k].1];
                     tag0 = 2;
@@ -919,7 +942,13 @@ impl Model {
                 trim: [0.0; 2],
                 nodes: [0; 2],
                 end_tag: [tag0, 1],
+                roll: specs[i].roll,
             });
+            if let (Some(r), false) = (specs[i].roll, sp.is_empty()) {
+                for e in &mut edges[from..] {
+                    e.roll = Some(mep::part_roll(p, r, &e.pts));
+                }
+            }
         }
         // nodes by tolerance grid
         let mut net = MepNetwork::default();
@@ -1000,6 +1029,15 @@ impl Model {
             let q = if end == 0 { p.iter().find(|q| far(q)) } else { p.iter().rev().find(|q| far(q)) };
             q.map(|q| (*q - o).normalized()).unwrap_or(v3(1.0, 0.0, 0.0))
         };
+        // a fitting lies as the run it belongs to does where that keeps a roll
+        let lies = |e: &Edge, end: usize, d: V3| -> Frame {
+            let plain = mep::start_frame(d);
+            let Some(roll) = e.roll else { return plain };
+            let (first, last) = mep::end_frames(&e.pts, Some(roll));
+            let side = if end == 0 { first.side } else { last.side };
+            let side = if side.dot(plain.side) < -1e-9 { side * -1.0 } else { side };
+            Frame { side, up: d.cross(side).normalized() }
+        };
         for n in 0..node_pts.len() {
             let at = node_pts[n];
             let a = &arms[n];
@@ -1038,7 +1076,7 @@ impl Model {
                         let l = mep::cap_length(&s.section);
                         edges[e].trim[end] += l;
                         let d = depart(&edges[e], end);
-                        let f = mep::start_frame(d);
+                        let f = lies(&edges[e], end, d);
                         let piece = Piece::Straight {
                             a: at,
                             b: at + d * l,
@@ -1072,7 +1110,7 @@ impl Model {
                         let (ss, sb) = (sec(ks), sec(kb));
                         let inc = -ds;
                         let axis = inc.cross(db).normalized();
-                        let fr = mep::start_frame(inc);
+                        let fr = lies(&edges[a[ks].0], a[ks].1, inc);
                         let r = specs[edges[a[ks].0].spec].radius(axis.cross(fr.up).len() < 1e-6);
                         let t = r * (turn / 2.0).tan();
                         let l = mep::transition_length(&ss, &sb);
@@ -1102,7 +1140,7 @@ impl Model {
                             sb.envelope(),
                             at + db * t,
                             at + db * (t + l),
-                            mep::start_frame(db),
+                            lies(&edges[a[kb].0], a[kb].1, db),
                             32,
                         );
                         fit(
@@ -1119,7 +1157,7 @@ impl Model {
                         let l = mep::transition_length(&s0, &s1);
                         edges[a[0].0].trim[a[0].1] += l / 2.0;
                         edges[a[1].0].trim[a[1].1] += l / 2.0;
-                        let f = mep::start_frame(d1);
+                        let f = lies(&edges[a[1].0], a[1].1, d1);
                         let mesh = mep::loft(
                             s0.envelope(),
                             s1.envelope(),
@@ -1139,7 +1177,7 @@ impl Model {
                         let s = &specs[edges[a[0].0].spec];
                         let inc = -d0;
                         let axis = inc.cross(d1).normalized();
-                        let fr = mep::start_frame(inc);
+                        let fr = lies(&edges[a[0].0], a[0].1, inc);
                         let r = s.radius(axis.cross(fr.up).len() < 1e-6);
                         let t = r * (turn / 2.0).tan();
                         edges[a[0].0].trim[a[0].1] += t;
@@ -1188,7 +1226,7 @@ impl Model {
                         let piece = Piece::Straight {
                             a: at,
                             b: at + ds[i] * leg,
-                            frame: mep::start_frame(ds[i]),
+                            frame: lies(&edges[e], end, ds[i]),
                         };
                         let along = if i == best.0 || i == best.1 {
                             leg
@@ -1217,7 +1255,7 @@ impl Model {
         }
         for e in &edges {
             let s = &specs[e.spec];
-            let pieces = route_fitted(&e.pts, &|u| s.radius(u), (e.trim[0], e.trim[1]))
+            let pieces = route_fitted(&e.pts, &|u| s.radius(u), (e.trim[0], e.trim[1]), e.roll)
                 .map_err(|x| {
                     let len: f64 = e.pts.windows(2).map(|w| (w[1] - w[0]).len()).sum();
                     let pts: Vec<String> = e
@@ -1700,6 +1738,14 @@ pub use edit::{
 };
 pub use ends::{end_heading, with_end_heading};
 pub use check::{MepDeviceRow, MepIssue, MepRunFlow, MepSystemCheck};
+/// The turn of a section (format 62): empty for the runs of older files, which keep their place.
+pub(crate) fn migrate_roll(db: &Connection) -> Result<(), Error> {
+    if !crate::schema::has_col(db, "mep_run", "roll")? {
+        db.execute_batch("ALTER TABLE mep_run ADD COLUMN roll REAL")?;
+    }
+    Ok(())
+}
+
 pub(crate) use manual::{migrate as migrate_ports, prune_ports};
 pub use manual::{
     routed_points, DeviceSpec, MepHit, MepSnapSet, Placed, PortLink, RouteEnd, RouteSpec,

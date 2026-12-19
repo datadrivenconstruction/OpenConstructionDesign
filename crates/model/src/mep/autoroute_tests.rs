@@ -823,7 +823,12 @@ fn the_storeys_of_a_layout_hang_on_one_riser() {
         }
         let groups: Vec<&[NetReq]> = if together { vec![&reqs[..]] } else { reqs.chunks(1).collect() };
         for g in groups {
+            ddc_geom::layered::set_threads(1);
+            let alone = m.mep_plan_layout(g, &[]).unwrap().0;
+            ddc_geom::layered::set_threads(4);
             let (build, parts) = m.mep_plan_layout(g, &[]).unwrap();
+            ddc_geom::layered::set_threads(0);
+            assert_eq!(alone, build, "one thread plans what four do");
             for p in parts {
                 assert_eq!(p.unwrap().failed, vec![]);
             }
@@ -1073,4 +1078,73 @@ fn heads_under_beams_are_fed_from_under_the_beams() {
     let on = m.mep_columns_on(l).unwrap();
     assert!(on.len() == 1 && on[0].0 .0 < 2.86 && on[0].1 .0 > 3.14, "{on:?}");
     assert_eq!(m.mep_columns_on(l2).unwrap(), vec![]);
+}
+
+/// What the router keeps free is what the model builds: rectangular ducts lie flat on every level
+/// straight, and nothing of one system lies in another.
+#[test]
+fn what_is_built_takes_the_place_the_router_booked() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.add_level("L2", 3.8).unwrap();
+    house(&mut m, l, &[
+        ((0.0, 0.0), (24.0, 0.0)), ((24.0, 0.0), (24.0, 12.0)),
+        ((24.0, 12.0), (0.0, 12.0)), ((0.0, 12.0), (0.0, 0.0)),
+    ]);
+    let mut nets = vec![
+        (NetReq::new("Supply air", SystemKind::SupplyAir, l, RouteFrom::Riser { x: 1.0, y: 6.0 }), 3.2),
+        (NetReq::new("Extract air", SystemKind::ReturnAir, l, RouteFrom::Riser { x: 23.0, y: 6.0 }), 2.9),
+        (NetReq::new("Sprinkler", SystemKind::Sprinkler, l, RouteFrom::Riser { x: 1.0, y: 1.0 }), 3.4),
+    ];
+    for i in 0..5 {
+        for (n, y0) in [(0, 2.0), (1, 3.4), (2, 2.7)] {
+            for y in [y0, y0 + 6.0] {
+                let at = (3.0 + 4.0 * f64::from(i) + 0.7 * n as f64, y, 2.6);
+                let (family, ty, port) = match n {
+                    2 => ("Sprinkler Head", "Pendent", "Inlet"),
+                    _ => ("Supply Diffuser", "600x600", "Air"),
+                };
+                let c = place(&mut m, family, ty, l, at, 0.0);
+                if n < 2 {
+                    m.mep_set_port_flow(c, port, Some(700.0)).unwrap();
+                }
+                nets[n].0.to.push((c, port.to_string()));
+            }
+        }
+    }
+    let reqs: Vec<NetReq> = nets
+        .into_iter()
+        .map(|(mut r, layer)| {
+            r.rect = r.kind != SystemKind::Sprinkler;
+            let flow = if r.rect { 7000.0 } else { 0.0 };
+            r.part = Some(LayoutPart {
+                layer,
+                hops: vec![3.5, 3.2, 2.95],
+                ceiling: 3.8,
+                soffit: 3.8,
+                riser: (flow, 700.0, 10),
+                lowest: true,
+                ..LayoutPart::default()
+            });
+            r
+        })
+        .collect();
+    let (build, parts) = m.mep_plan_layout(&reqs, &[]).unwrap();
+    let parts: Vec<RouteMetrics> = parts.into_iter().map(|p| p.unwrap()).collect();
+    let lost: Vec<_> = parts.iter().flat_map(|p| p.why.iter().zip(&p.shut)).collect();
+    m.mep_build(&build).unwrap();
+    let mut seen = 0;
+    for (run, p, s) in m.mep_network(None).unwrap().pieces {
+        let ((w, h), (a, b)) = (s.shape.wh(), p.ends());
+        let ddc_geom::mep::Piece::Straight { frame, .. } = p else { continue };
+        if w > h + 1e-6 && (a.z - b.z).abs() < 1e-6 {
+            assert!(frame.side.z.abs() < 1e-6, "run {run} stands on its edge: {a:?} {b:?}");
+            seen += 1;
+        }
+    }
+    assert!(seen > 10, "{seen}");
+    let met = m.mep_crossings().unwrap();
+    assert!(met.is_empty(), "{:?}", met.iter().map(|h| (h.a.clone(), h.b.clone(), h.at())).collect::<Vec<_>>());
+    // four extract grilles find no straight left for a tee: no more than these
+    assert!(lost.len() <= 4, "{lost:?}");
 }

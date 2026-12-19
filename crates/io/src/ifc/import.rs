@@ -559,6 +559,11 @@ fn mep_run(kv: &HashMap<String, String>, storey: Option<usize>) -> Result<PMep, 
             Some(b) => Some(b.parse().map_err(|_| bad)?),
             None => None,
         },
+        // files written before the turn was stored keep the place they had
+        roll: match opt("Roll") {
+            Some(r) => Some(r.parse().map_err(|_| bad)?),
+            None => None,
+        },
         slope: num("Slope")?,
         points: ddc_model::parse_points(get("Points")?).ok_or(bad)?,
         caps: (caps.first() == Some(&"1"), caps.get(1) == Some(&"1")),

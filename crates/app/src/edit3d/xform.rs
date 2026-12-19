@@ -497,13 +497,11 @@ fn run(
             };
             let c = (pivot.x as f64, pivot.y as f64);
             let r2 = |p: (f64, f64)| rot2(p, c, a);
+            let turn = [[a.cos(), -a.sin()], [a.sin(), a.cos()]];
             if !copy {
                 for t in ts.iter().filter(|t| t.cat == Cat::Mep) {
                     let mut r = m.mep_run(t.id)?;
-                    r.points.iter_mut().for_each(|q| {
-                        let p = r2((q.0, q.1));
-                        *q = (p.0, p.1, q.2);
-                    });
+                    r.map_plan(turn, r2);
                     write_run(m, ts, t.id, &r)?;
                     *n += 1;
                 }
@@ -606,10 +604,7 @@ fn run(
                     }
                     Cat::Mep if copy => {
                         let mut r = m.mep_run(id)?;
-                        r.points.iter_mut().for_each(|q| {
-                            let p = r2((q.0, q.1));
-                            *q = (p.0, p.1, q.2);
-                        });
+                        r.map_plan(turn, r2);
                         if copy {
                             m.add_mep_run(&r)?;
                         } else {

@@ -204,12 +204,31 @@ impl Field {
 
 /// Straights of a state are kept in quarters of the longest leg: 0 to 4.
 const QUARTERS: usize = 5;
-/// States of a node: the direction arrived in (or none) and the straight behind.
-const SLOTS: usize = 7 * QUARTERS;
+/// Headings of a state: the direction arrived in or none, then, for sections that must lie flat,
+/// up and down out of a level straight along x and along y.
+const HEADINGS: usize = 7;
+const FLAT_HEADINGS: usize = 11;
+
+/// The heading of a run that goes up or down (`d`) out of a level straight along `axis`.
+pub(super) fn risen(d: u8, axis: u8) -> u8 {
+    NONE + 1 + axis * 2 + (d - 4)
+}
+
+/// The direction of a heading, and the axis the flat section keeps to when it goes level again:
+/// along the other one it would stand on its edge.
+fn heading(h: u8) -> (u8, Option<u8>) {
+    match h.checked_sub(NONE + 1) {
+        Some(k) => (4 + k % 2, Some(k / 2)),
+        None => (h, None),
+    }
+}
 
 /// The states one path has seen, by blocks of a node (twice: before and after the first turn).
 #[derive(Default)]
 struct Seen {
+    /// States of a node, and the path they are of.
+    slots: usize,
+    path: u32,
     block_of: Vec<(u32, u32)>,
     node: Vec<u32>,
     g: Vec<f64>,
@@ -220,30 +239,32 @@ struct Seen {
 }
 
 impl Seen {
-    fn start(&mut self, nodes: usize) {
+    fn start(&mut self, nodes: usize, headings: usize) {
+        self.slots = headings * QUARTERS;
+        self.path += 1;
         self.block_of.resize(nodes * 2, (0, 0));
         self.node.clear();
         self.g.clear();
         self.leg.clear();
         self.from.clear();
     }
-    fn block(&mut self, turn: u32, n: u32, first: bool) -> usize {
+    fn block(&mut self, n: u32, first: bool) -> usize {
         let key = n * 2 + first as u32;
         let e = &mut self.block_of[key as usize];
-        if e.0 != turn {
-            *e = (turn, self.node.len() as u32);
+        if e.0 != self.path {
+            *e = (self.path, self.node.len() as u32);
             self.node.push(key);
-            let to = self.g.len() + SLOTS;
+            let to = self.g.len() + self.slots;
             self.g.resize(to, f64::INFINITY);
             self.leg.resize(to, 0.0);
             self.from.resize(to, u32::MAX);
         }
-        e.1 as usize * SLOTS
+        e.1 as usize * self.slots
     }
-    /// Node, direction, quarters, before the first turn.
+    /// Node, heading, quarters, before the first turn.
     fn state(&self, s: u32) -> (u32, u8, u8, bool) {
-        let key = self.node[s as usize / SLOTS];
-        let slot = s as usize % SLOTS;
+        let key = self.node[s as usize / self.slots];
+        let slot = s as usize % self.slots;
         (key / 2, (slot / QUARTERS) as u8, (slot % QUARTERS) as u8, key & 1 == 1)
     }
 }
@@ -278,6 +299,9 @@ const LOST: usize = 1500;
 /// places that check looks at.
 const LONG: usize = 1000;
 const POCKET: usize = 400;
+
+/// Edges barred for one path before it is given up.
+const BARRED: usize = 64;
 
 /// The search state of one tree.
 pub(super) struct Search<'a> {
@@ -325,6 +349,8 @@ pub(super) struct Search<'a> {
     /// The same on the straight from the port, where the run is the target's own.
     port: HashMap<u64, f64>,
     seen: Seen,
+    /// Edges the path searched for may not take: there it would lie in itself.
+    barred: Vec<(u32, u8)>,
     /// The last path began in a pocket without a way out.
     pub sealed: bool,
     /// Why the last path found no way.
@@ -406,6 +432,7 @@ impl<'a> Search<'a> {
             now: vec![(0, 0.0); n * 6],
             port: HashMap::default(),
             seen: Seen::default(),
+            barred: vec![],
             sealed: false,
             why: Why::CutOff,
             lat,
@@ -1038,6 +1065,57 @@ impl<'a> Search<'a> {
         false
     }
 
+    /// What bars the ways out around a start.
+    pub fn shut(&mut self, start: V3, dir: Option<u8>, c: f64) -> Shut {
+        let mut out = Shut::default();
+        let Some(n0) = self.lat.node(start) else { return out };
+        let (d0, lane) = (dir.unwrap_or(NONE), self.lane);
+        let mut seen: HashMap<u32, ()> = HashMap::default();
+        let mut todo = vec![n0];
+        seen.insert(n0, ());
+        while let Some(n) = todo.pop().filter(|_| seen.len() <= POCKET) {
+            for d in (0..6u8).filter(|d| n != n0 || d0 == NONE || *d != d0 ^ 1) {
+                let first = n == n0;
+                let Some(m) = self.lat.step(n, d) else {
+                    if first {
+                        out.by[d as usize] = -4;
+                    }
+                    continue;
+                };
+                let size = if first && (d0 == NONE || d == d0) { (c, c) } else { (lane.clearance, if d < 4 { lane.lift } else { lane.clearance }) };
+                let (a, b) = (self.lat.at(n), self.lat.at(m));
+                let mut bars = |by: i64| {
+                    if first {
+                        out.by[d as usize] = by;
+                    }
+                };
+                if self.crossed(n, d, size.0, size.1).is_none() {
+                    let hit = self.hits(a, b, size.0, size.1);
+                    let solid = |i: &&u32| match self.ix.obstacles[**i as usize].pass {
+                        Pass::Block => true,
+                        Pass::Slab => d < 4,
+                        Pass::Wall => false,
+                    };
+                    bars(hit.iter().find(solid).map_or(0, |i| self.ix.obstacles[*i as usize].tag));
+                    out.structure += 1;
+                } else if !self.foreign.clear_but(a, b, size, None, |id| self.touching[id as usize]) {
+                    bars(-1);
+                    out.others += 1;
+                } else if !self.own.clear_but(a, b, size, None, |_| false) {
+                    bars(-2);
+                    out.tree += 1;
+                } else if !self.clear_of_tree(a, b, None, size) {
+                    bars(-3);
+                    out.kept += 1;
+                } else if seen.insert(m, ()).is_none() {
+                    todo.push(m);
+                }
+            }
+        }
+        out.places = seen.len();
+        out
+    }
+
     /// Grows a field until what the run at `n` has still to go is known, and `more` beyond;
     /// false when stopped, or when `out` says after a while that there is no use.
     fn grow(
@@ -1069,7 +1147,7 @@ impl<'a> Search<'a> {
         true
     }
 
-    /// A* from `start` (leaving along `start_dir` when it is an axis) to a join offered, or to
+    /// A* from `start` (leaving with the heading `start_dir` when it has one) to a join offered, or to
     /// the port `goal`; returns the lattice points of the path. `end`: the straight leaving the
     /// port is the target's own run.
     pub fn path(
@@ -1081,11 +1159,12 @@ impl<'a> Search<'a> {
         end: Option<EndRun>,
     ) -> Option<Vec<V3>> {
         let n0 = self.lat.node(start)?;
-        let d0 = start_dir.unwrap_or(NONE);
+        let h0 = start_dir.unwrap_or(NONE);
+        let d0 = heading(h0).0;
         let more = 2.0 * (self.rules.bend_cost + self.lane.min_leg);
         let mut field = std::mem::take(&mut self.field);
         let mut seen = std::mem::take(&mut self.seen);
-        seen.start(self.lat.nodes());
+        self.barred.clear();
         self.sealed = false;
         self.why = Why::CutOff;
         let c0 = end.map_or(self.lane.clearance, |e| e.clearance.min(self.lane.clearance));
@@ -1095,7 +1174,19 @@ impl<'a> Search<'a> {
             !s.sealed
         };
         let way = match self.grow(&mut field, false, (n0, d0), more, &mut out) {
-            true => self.walk(&field, &mut seen, (n0, d0, start_acc), goal, end),
+            true => loop {
+                let way = self.walk(&field, &mut seen, (n0, h0, start_acc), goal, end);
+                let Some(pts) = &way else { break None };
+                let own = self.in_itself(pts);
+                if own.is_empty() {
+                    break way;
+                }
+                if self.barred.len() > BARRED {
+                    self.why = Why::Turns;
+                    break None;
+                }
+                self.barred.extend(own);
+            },
             false => None,
         };
         self.field = field;
@@ -1107,11 +1198,13 @@ impl<'a> Search<'a> {
         &mut self,
         field: &Field,
         seen: &mut Seen,
-        (n0, d0, start_acc): (u32, u8, f64),
+        (n0, h0, start_acc): (u32, u8, f64),
         goal: Option<(u32, Option<u8>)>,
         end: Option<EndRun>,
     ) -> Option<Vec<V3>> {
         let r = self.rules;
+        let d0 = heading(h0).0;
+        seen.start(self.lat.nodes(), if r.lie_flat { FLAT_HEADINGS } else { HEADINGS });
         let lane = self.lane;
         // a main wider than the branch asks for a longer straight at the tee than between elbows
         let span = self.join_nodes.iter().fold(lane.min_leg, |a, n| a.max(self.joins[*n as usize].leg));
@@ -1131,7 +1224,7 @@ impl<'a> Search<'a> {
         // of this path alone, once it is lost
         let mut own: Option<Field> = None;
         let mut open: BinaryHeap<Open> = BinaryHeap::new();
-        let s0 = seen.block(self.turn, n0, true) + d0 as usize * QUARTERS + qof(start_acc) as usize;
+        let s0 = seen.block(n0, true) + h0 as usize * QUARTERS + qof(start_acc) as usize;
         seen.g[s0] = 0.0;
         seen.leg[s0] = start_acc;
         open.push(Open(0.0, d0, 0.0, s0 as u32));
@@ -1145,14 +1238,16 @@ impl<'a> Search<'a> {
             if stale(g, seen.g[s as usize], 0.0) {
                 continue;
             }
-            let (n, d, q, first) = seen.state(s);
+            let (n, h, q, first) = seen.state(s);
+            let (d, along) = heading(h);
+            let lies = |nd: u8| nd >= 4 || along.is_none_or(|k| k == nd / 2);
             let there = match goal {
                 // on the port's axis, or turning there off a full leg: the escape is the
                 // port's straight
                 Some((t, arrive)) => {
                     n == t
                         && match arrive {
-                            Some(a) => d == a || (d != NONE && d != (a ^ 1) && q >= full),
+                            Some(a) => d == a || (d != NONE && d != (a ^ 1) && q >= full && lies(a)),
                             None => q >= 2,
                         }
                 }
@@ -1204,7 +1299,8 @@ impl<'a> Search<'a> {
                 // this state again too: it comes back with what it now has still to go
                 open.push(Open(0.0, d, g, s));
                 let again = std::mem::take(&mut open).into_iter().filter_map(|o| {
-                    let (n, d, ..) = seen.state(o.3);
+                    let (n, h, ..) = seen.state(o.3);
+                    let d = heading(h).0;
                     let p = even(o.2 + f.rest(n, d, front, r.bend_cost));
                     p.is_finite().then_some(Open(p, d, o.2, o.3))
                 });
@@ -1220,7 +1316,10 @@ impl<'a> Search<'a> {
                     continue;
                 }
                 let turn = d != NONE && nd != d;
-                if turn && q < if first { tq } else { full } {
+                if turn && (q < if first { tq } else { full } || !lies(nd)) {
+                    continue;
+                }
+                if self.barred.contains(&(n, nd)) {
                     continue;
                 }
                 let Some(m) = self.lat.step(n, nd) else {
@@ -1243,7 +1342,12 @@ impl<'a> Search<'a> {
                 let nl = if turn || d == NONE { l } else { seen.leg[s as usize] + l };
                 let nq = qof(nl) as usize;
                 let ng = g + cost + if turn { r.bend_cost } else { 0.0 };
-                let row = seen.block(self.turn, m, nfirst) + nd as usize * QUARTERS;
+                let nh = match nd {
+                    4.. if !turn && d != NONE => h,
+                    4.. if turn && r.lie_flat => risen(nd, d / 2),
+                    _ => nd,
+                };
+                let row = seen.block(m, nfirst) + nh as usize * QUARTERS;
                 // a way no dearer with as much straight behind does all this one could
                 if seen.g[row + nq..row + QUARTERS].iter().any(|o| *o <= ng + 1e-12) {
                     continue;
@@ -1264,6 +1368,27 @@ impl<'a> Search<'a> {
             self.used = f;
         }
         way
+    }
+
+    /// The edges, both ways, where a path comes back into a straight of its own it is past.
+    pub(super) fn in_itself(&self, pts: &[V3]) -> Vec<(u32, u8)> {
+        let near = (2.0 * self.lane.clearance).min(self.lane.min_leg) - 1e-6;
+        let level = |w: &[V3]| (w[0].z - w[1].z).abs() < 1e-9;
+        let legs = clean(pts);
+        let meet = |a: &[V3], b: &[V3]| {
+            let over = level(a) && level(b) && (a[0].z - b[0].z).abs() >= 2.0 * self.lane.lift - 1e-6;
+            !over && seg_seg_dist(a[0], a[1], b[0], b[1]) < near
+        };
+        let mut out = vec![];
+        for (j, b) in legs.windows(2).enumerate().skip(3) {
+            for a in legs.windows(2).take(j - 2).filter(|a| meet(a, b)) {
+                for w in pts.windows(2).filter(|w| seg_seg_dist(w[0], w[0], b[0], b[1]) < 1e-9 && seg_seg_dist(w[1], w[1], b[0], b[1]) < 1e-9 && meet(a, w)) {
+                    let (Some(m), Some(n), Some(d)) = (self.lat.node(w[0]), self.lat.node(w[1]), axis_of(w[1] - w[0])) else { continue };
+                    out.extend([(m, d), (n, d ^ 1)]);
+                }
+            }
+        }
+        out
     }
 
     /// The field of this very path: its size, its joins, the tree in the way. None when stopped.

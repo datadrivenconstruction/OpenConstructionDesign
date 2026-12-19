@@ -654,6 +654,9 @@ fn radius(q_m3h: f64) -> f64 {
     ((q_m3h / 3600.0 / 5.0 / std::f64::consts::PI).sqrt() * 1.12).clamp(0.08, 0.5)
 }
 
+/// What each system got, by name, and why ends were refused.
+type Got = BTreeMap<String, (RouteMetrics, Vec<String>)>;
+
 fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.runs += m.runs;
     into.length += m.length;
@@ -753,8 +756,9 @@ fn trace(what: &str, since: web_time::Instant) {
 
 /// The ends a search left open and why, on stderr.
 fn lost(system: &str, level: i64, m: &RouteMetrics) {
-    for ((comp, port), why) in m.failed.iter().zip(&m.why) {
-        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port}");
+    for (((comp, port), why), s) in m.failed.iter().zip(&m.why).zip(&m.shut) {
+        let by = format!("places {} structure {} others {} tree {} kept {}", s.places, s.structure, s.others, s.tree, s.kept);
+        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?} by {:?}", s.at, s.by);
     }
 }
 
@@ -863,7 +867,7 @@ impl Run<'_, '_, '_> {
 
     /// Plans and builds requests; a network the model refuses is tried storey by storey, then in
     /// halves of its targets, so one bad end costs itself alone.
-    fn build(&mut self, reqs: Vec<NetReq>, keep: &[(String, i64, P, f64)], sum: &mut RouteMetrics, why: &mut Vec<String>) -> Result<(), PlanError> {
+    fn build(&mut self, reqs: Vec<NetReq>, keep: &[(String, i64, P, f64)], got: &mut Got) -> Result<(), PlanError> {
         let mut todo = vec![reqs];
         let mut tries = 0;
         while let Some(mut reqs) = todo.pop() {
@@ -871,7 +875,9 @@ impl Run<'_, '_, '_> {
             tries += 1;
             if tries > TRIES {
                 // the rest would take minutes for a few ends: they are named instead
-                sum.failed.extend(reqs.into_iter().flat_map(|r| r.to));
+                for r in reqs {
+                    got.entry(r.name).or_default().0.failed.extend(r.to);
+                }
                 continue;
             }
             for r in &mut reqs {
@@ -903,9 +909,9 @@ impl Run<'_, '_, '_> {
                             if r.kind == SystemKind::Sanitary && r.variant == 0 && !m.failed.is_empty() {
                                 todo.push(vec![part_of(r, std::mem::take(&mut m.failed), r.variant + 1)]);
                             }
-                            metrics(sum, &m);
+                            metrics(&mut got.entry(r.name.clone()).or_default().0, &m);
                         }
-                        Err(e) => self.retry(r, &PlanError::from(e).0, &mut todo, sum, why),
+                        Err(e) => self.retry(r, &PlanError::from(e).0, &mut todo, got),
                     }
                 }
                 continue;
@@ -917,7 +923,7 @@ impl Run<'_, '_, '_> {
                 todo.extend(reqs.into_iter().rev().map(|r| vec![r]));
                 continue;
             }
-            self.retry(&reqs[0], &no.0, &mut todo, sum, why);
+            self.retry(&reqs[0], &no.0, &mut todo, got);
         }
         Ok(())
     }
@@ -949,7 +955,7 @@ impl Run<'_, '_, '_> {
         Ok(())
     }
 
-    fn retry(&self, r: &NetReq, e: &str, todo: &mut Vec<Vec<NetReq>>, sum: &mut RouteMetrics, why: &mut Vec<String>) {
+    fn retry(&self, r: &NetReq, e: &str, todo: &mut Vec<Vec<NetReq>>, got: &mut Got) {
         if r.variant == 0 && r.to.len() == 1 {
             todo.push(vec![part_of(r, r.to.clone(), r.variant + 1)]);
         } else if r.to.len() > 1 {
@@ -957,6 +963,7 @@ impl Run<'_, '_, '_> {
             todo.push(vec![part_of(r, b.to_vec(), r.variant)]);
             todo.push(vec![part_of(r, a.to_vec(), r.variant)]);
         } else {
+            let (sum, why) = got.entry(r.name.clone()).or_default();
             sum.failed.extend(r.to.iter().cloned());
             if !why.iter().any(|w| w == e) {
                 why.push(e.to_string());

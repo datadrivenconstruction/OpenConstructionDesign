@@ -195,6 +195,8 @@ pub struct RouteMetrics {
     pub failed: Vec<(i64, String)>,
     /// Why, for each of them the search was asked for.
     pub why: Vec<route3d::Why>,
+    /// What closes each of them in.
+    pub shut: Vec<route3d::Shut>,
     /// Places the search looked at and searches given up: what the plan cost.
     pub tried: (usize, usize),
     /// Air ducts: friction and elbow loss of the worst path from the source to a terminal, Pa.
@@ -247,6 +249,7 @@ impl RouteMetrics {
         };
         self.failed.extend(o.failed.iter().cloned());
         self.why.extend(&o.why);
+        self.shut.extend(&o.shut);
         self.tried = (self.tried.0 + o.tried.0, self.tried.1 + o.tried.1);
         self.riser_shift = self.riser_shift.or(o.riser_shift);
         self.outdoors += o.outdoors;
@@ -293,6 +296,66 @@ struct SlabInfo {
     z1: f64,
 }
 
+/// The straight a connector needs before a run of its own size can turn, with that run's size.
+fn way_out(p: &WorldPort) -> Option<Routed> {
+    let d = pv(p.dir);
+    let shape = match p.height {
+        Some(h) => Shape::Rect { w: p.size, h },
+        None => Shape::Round { d: p.size },
+    };
+    if d.len() < 1e-9 || !shape.valid() {
+        return None;
+    }
+    let s = Section::new(p.domain, shape);
+    let r = ddc_geom::mep::default_bend_radius(&s, false).max(ddc_geom::mep::default_bend_radius(&s, true));
+    let c = half(&s);
+    let a = pv(p.at);
+    Some(Routed { a, b: a + d.normalized() * (r * 1.05 + c + GAP), clearance: c, lift: c })
+}
+
+/// The ways out of connectors no run has reached yet, those of `req` aside: a run laid across one
+/// would leave its device without a connection. Beside a connector of `req` it is as wide as that
+/// one's own run leaves it.
+fn kept_ways(site: &Site, req: &NetReq) -> Vec<Routed> {
+    let cell = |p: V3| ((p.x * 100.0).round() as i64, (p.y * 100.0).round() as i64, (p.z * 100.0).round() as i64);
+    let met: std::collections::HashSet<(i64, i64, i64)> =
+        site.others.iter().flat_map(|r| [cell(r.a), cell(r.b)]).collect();
+    let taken = |p: V3| {
+        let (x, y, z) = cell(p);
+        (-1..=1).any(|i| (-1..=1).any(|j| (-1..=1).any(|k| met.contains(&(x + i, y + j, z + k)))))
+    };
+    let mut mine: std::collections::HashSet<(i64, &str)> = req.to.iter().map(|t| (t.0, t.1.as_str())).collect();
+    if let RouteFrom::Port { comp, connector } = &req.from {
+        mine.insert((*comp, connector.as_str()));
+    }
+    let (mut own, mut out) = (vec![], vec![]);
+    for ((comp, name), p) in &site.ports {
+        let Some(w) = way_out(p) else { continue };
+        if mine.contains(&(*comp, name.as_str())) {
+            own.push(w);
+        } else if !taken(w.a) {
+            out.push(w);
+        }
+    }
+    let near = |a: &Routed, b: &Routed| {
+        let c = a.clearance + b.clearance + GAP + 0.01;
+        let apart = |a0: f64, a1: f64, b0: f64, b1: f64| a0.min(a1) > b0.max(b1) + c || b0.min(b1) > a0.max(a1) + c;
+        let far = apart(a.a.x, a.b.x, b.a.x, b.b.x) || apart(a.a.y, a.b.y, b.a.y, b.b.y) || apart(a.a.z, a.b.z, b.a.z, b.b.z);
+        let d = if far { c } else { route3d::seg_seg_dist(a.a, a.b, b.a, b.b) };
+        (d < c).then(|| d - b.clearance - GAP - 0.01)
+    };
+    out.retain_mut(|w| {
+        let c = own.iter().filter_map(|o| near(w, o)).fold(w.clearance, f64::min);
+        (w.clearance, w.lift) = (c, c);
+        c > 0.0
+    });
+    // the order of a map must not reach the plan
+    out.sort_by(|a, b| {
+        a.a.x.total_cmp(&b.a.x).then(a.a.y.total_cmp(&b.a.y)).then(a.a.z.total_cmp(&b.a.z)).then(a.clearance.total_cmp(&b.clearance))
+    });
+    out
+}
+
 /// The structure and the runs around a plan, read once.
 #[derive(Clone)]
 struct Site {
@@ -319,6 +382,38 @@ struct Site {
     axes: (Vec<f64>, Vec<f64>),
     lo: V2,
     hi: V2,
+}
+
+impl Site {
+    fn lay_riser(&mut self, system: &str, a: V3, b: V3) {
+        let zs: Vec<f64> = self.levels.iter().map(|l| l.1).collect();
+        self.stacks.extend(stack_of(system, a, b, &zs));
+        self.feet.extend(foot_of(system, a, b, &zs));
+    }
+
+    /// How much is laid: segments, stacks, feet.
+    fn laid(&self) -> [usize; 3] {
+        [self.others.len(), self.stacks.len(), self.feet.len()]
+    }
+
+    /// Takes over what `o` laid since `from`.
+    fn take_from(&mut self, o: &Site, [n, s, f]: [usize; 3]) {
+        self.others.extend_from_slice(&o.others[n..]);
+        self.stacks.extend_from_slice(&o.stacks[s..]);
+        self.feet.extend_from_slice(&o.feet[f..]);
+    }
+}
+
+/// What a request needs from the project besides the site, read before it is planned: planning
+/// itself touches no database and may run on any thread.
+struct Known {
+    /// The request's terminals and what each carries.
+    ends: (Vec<Terminal>, Vec<Load>),
+    /// Height of the top storey.
+    top: f64,
+    systems: Vec<super::MepSystem>,
+    /// The run the route starts from.
+    run: Option<RunSpec>,
 }
 
 fn pv(p: (f64, f64, f64)) -> V3 {
@@ -415,6 +510,48 @@ fn layer_drop(kind: SystemKind) -> f64 {
 fn drain_capacity(d: f64, pct: f64) -> f64 {
     let a = std::f64::consts::PI * d * d / 8.0;
     a * (d / 4.0).powf(2.0 / 3.0) * (pct / 100.0).sqrt() / MANNING_N * 1000.0
+}
+
+/// `f` of every index below `n`, in order, on as many threads as the kernel uses. Workers see the
+/// caller's stop, and it hears their ticks.
+fn each_of<R: Send>(n: usize, f: &(dyn Fn(usize) -> R + Sync)) -> Vec<R> {
+    let threads = if cfg!(target_arch = "wasm32") { 1 } else { ddc_geom::layered::threads().min(n) };
+    if threads <= 1 {
+        return (0..n).map(f).collect();
+    }
+    let token = ddc_geom::cancel::current();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let (tell, ticks) = std::sync::mpsc::channel::<()>();
+    let (token, next) = (token.as_ref(), &next);
+    let mut out: Vec<(usize, R)> = std::thread::scope(|sc| {
+        let work: Vec<_> = (0..threads)
+            .map(|_| {
+                let tell = tell.clone();
+                sc.spawn(move || {
+                    ddc_geom::cancel::adopt(token, || {
+                        let tick = Box::new(move || drop(tell.send(())));
+                        route3d::with_ticks(tick, || {
+                            let mut own = vec![];
+                            loop {
+                                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                if i >= n {
+                                    break own;
+                                }
+                                own.push((i, f(i)));
+                            }
+                        })
+                    })
+                })
+            })
+            .collect();
+        drop(tell);
+        for () in ticks {
+            route3d::tick();
+        }
+        work.into_iter().flat_map(|w| w.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+    });
+    out.sort_by_key(|r| r.0);
+    out.into_iter().map(|r| r.1).collect()
 }
 
 /// What flows downstream of a piece: summed flow, largest single flow, largest port, devices.
@@ -690,6 +827,18 @@ fn spec_of(level: i64, sec: (Section, Option<PipeMaterial>, Option<u32>), pts: &
     r
 }
 
+/// From where each elbow of a run begins to where it ends.
+fn elbow_chords(r: &RunSpec) -> Vec<(V3, V3)> {
+    let (p, rad) = (r.pts(), r.radius(false).max(r.radius(true)));
+    let turns = p.windows(3).filter_map(|w| {
+        let (u, v) = (w[0] - w[1], w[2] - w[1]);
+        let half = u.normalized().dot(v.normalized()).clamp(-1.0, 1.0).acos() / 2.0;
+        let t = (rad / half.tan()).min(u.len()).min(v.len());
+        (t > 1e-6).then(|| (w[1] + u.normalized() * t, w[1] + v.normalized() * t))
+    });
+    turns.collect()
+}
+
 /// Arc length of the point `q` on the polyline.
 fn param_on(p: &[V3], q: V3) -> f64 {
     let (mut best, mut at, mut acc) = (f64::INFINITY, 0.0, 0.0);
@@ -812,7 +961,7 @@ impl Model {
     }
 
     /// The bodies a request keeps clear of: not its own components, nor one its ends are in.
-    fn bodies_of(&self, site: &Site, req: &NetReq) -> Vec<Obstacle> {
+    fn bodies_of(site: &Site, req: &NetReq) -> Vec<Obstacle> {
         let mut own: Vec<i64> = req.to.iter().map(|t| t.0).collect();
         let mut ends: Vec<V3> = vec![];
         if let RouteFrom::Port { comp, .. } = &req.from {
@@ -840,15 +989,15 @@ impl Model {
 
     /// One network kept clear of equipment and stairs. Where no such way exists the old one is
     /// taken, and what it hits is counted in the clashes.
-    fn plan_one(&self, site: &mut Site, req: &NetReq) -> Result<(MepBuild, RouteMetrics), Error> {
-        let bodies = self.bodies_of(site, req);
+    fn plan_one(site: &mut Site, known: &Known, req: &NetReq) -> Result<(MepBuild, RouteMetrics), Error> {
+        let bodies = Self::bodies_of(site, req);
         if bodies.is_empty() {
             let before = (domain_of(req.kind) == Domain::Duct).then(|| site.clone());
-            let best = self.plan_clear(site, req, &[], &[]);
-            return self.or_flat(site, before, req, &[], best);
+            let best = Self::plan_clear(site, known, req, (&[], &[]), false);
+            return Self::or_flat(site, known, before, req, &[], best);
         }
         let mut tried = site.clone();
-        let clear = self.plan_clear(&mut tried, req, &bodies, &bodies);
+        let clear = Self::plan_clear(&mut tried, known, req, (&bodies, &bodies), false);
         if clear.as_ref().is_ok_and(|r| r.1.failed.is_empty()) {
             *site = tried;
             return clear;
@@ -860,9 +1009,9 @@ impl Model {
         // a layout names the end it cannot reach instead of passing through equipment
         if req.part.is_some() && clear.is_ok() {
             *site = tried;
-            return self.or_flat(site, before, req, &bodies, clear);
+            return Self::or_flat(site, known, before, req, &bodies, clear);
         }
-        let through = self.plan_clear(site, req, &[], &bodies);
+        let through = Self::plan_clear(site, known, req, (&[], &bodies), false);
         let best = match (clear, through) {
             (Ok(c), Ok(t)) if c.1.failed.len() > t.1.failed.len() => Ok(t),
             (Ok(c), _) => {
@@ -871,14 +1020,14 @@ impl Model {
             }
             (Err(_), t) => t,
         };
-        self.or_flat(site, before, req, &bodies, best)
+        Self::or_flat(site, known, before, req, &bodies, best)
     }
 
     /// `best`, or the same network as flat ducts where that serves more of the targets: a round
     /// main takes its whole diameter from a low storey.
     fn or_flat(
-        &self,
         site: &mut Site,
+        known: &Known,
         before: Option<Site>,
         req: &NetReq,
         bodies: &[Obstacle],
@@ -888,7 +1037,7 @@ impl Model {
         let free = req.size.is_none() && req.plenum.is_none() && req.friction.is_none() && !req.rect;
         let Some(mut flat_site) = before.filter(|_| missed > 0 && free) else { return best };
         let flat = NetReq { rect: true, flat: true, ..req.clone() };
-        match self.plan_clear(&mut flat_site, &flat, bodies, bodies) {
+        match Self::plan_clear(&mut flat_site, known, &flat, (bodies, bodies), false) {
             Ok(f) if f.1.failed.len() < missed => {
                 *site = flat_site;
                 Ok(f)
@@ -1135,25 +1284,116 @@ impl Model {
         let mut out = Planned::default();
         self.check_one_side(reqs)?;
         let reqs = &self.by_country(&site, reqs)?;
-        // every riser asked for is known before any system routes: an earlier system's branches
-        // must not take the point a later one rises at
+        self.reserve_risers(&mut site, reqs);
         for req in reqs {
-            if let RouteFrom::Riser { x, y } = &req.from {
-                if let Ok((_, loads)) = self.terminals(&site, req) {
-                    let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
-                    if let Ok(trunk) = size_for(req, total).and_then(|t| riser_size(req, t)) {
-                        site.reserved.push((req.name.clone(), req.level, v2(*x, *y), half(&trunk.0)));
-                    }
-                }
-            }
-        }
-        for req in reqs {
-            let (b, m) = self.plan_one(&mut site, req)?;
+            let known = self.known(&site, req)?;
+            let (b, m) = Self::plan_one(&mut site, &known, req)?;
             out.build.append(b);
             out.metrics.add(&m);
             out.metrics.variant = req.variant;
         }
         finish(&site, &mut out);
+        Ok(out)
+    }
+
+    /// Every riser asked for is known before any system routes: an earlier system's branches must
+    /// not take the point a later one rises at.
+    fn reserve_risers(&self, site: &mut Site, reqs: &[NetReq]) {
+        for req in reqs {
+            let RouteFrom::Riser { x, y } = &req.from else { continue };
+            let Ok((_, loads)) = self.terminals(site, req) else { continue };
+            let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
+            if let Ok(trunk) = size_for(req, total).and_then(|t| riser_size(req, t)) {
+                site.reserved.push((req.name.clone(), req.level, v2(*x, *y), half(&trunk.0)));
+            }
+        }
+    }
+
+    fn known(&self, site: &Site, req: &NetReq) -> Result<Known, Error> {
+        let ends = self.terminals(site, req)?;
+        let li = site.levels.iter().position(|l| l.0 == req.level);
+        let top = match li.filter(|i| i + 1 == site.levels.len()) {
+            Some(i) => self.top_storey_height(req, site.levels[i].1, &ends.0)?,
+            None => 0.0,
+        };
+        let run = match &req.from {
+            RouteFrom::Run(id) => Some(read_run(&self.db, *id)?),
+            _ => None,
+        };
+        Ok(Known { ends, top, systems: self.mep_systems()?, run })
+    }
+
+    /// The requests of a layout planned one after another. Storeys meet in their risers alone:
+    /// these are laid first, then every storey is searched by itself, on as many threads as there
+    /// are, and one that met an earlier storey after all is searched again with it in the way. So
+    /// the result never depends on the number of threads.
+    #[allow(clippy::type_complexity)]
+    fn plan_storeys(&self, site: &mut Site, reqs: &[NetReq]) -> Result<Vec<Result<(MepBuild, RouteMetrics), Error>>, Error> {
+        let stop = || if ddc_geom::cancel::requested() { Err(Error::Cancelled) } else { Ok(()) };
+        let known: Vec<Result<Known, Error>> = reqs.iter().map(|r| self.known(site, r)).collect();
+        let one = |site: &mut Site, i: usize| match &known[i] {
+            Ok(k) => Self::plan_one(site, k, &reqs[i]),
+            Err(_) => Err(self.known(site, &reqs[i]).err().unwrap_or_else(|| Error::Invalid("mep.err.no_targets".into()))),
+        };
+        let apart = reqs.len() > 1
+            && known.iter().all(|k| k.is_ok())
+            && reqs.iter().enumerate().all(|(i, r)| {
+                r.part.is_some() && r.kind != SystemKind::Sanitary && reqs[..i].iter().all(|o| o.level != r.level)
+            });
+        if !apart {
+            let mut out = vec![];
+            for i in 0..reqs.len() {
+                stop()?;
+                out.push(one(site, i));
+            }
+            return Ok(out);
+        }
+        let known: Vec<Known> = known.into_iter().flatten().collect();
+        let riser = |site: &mut Site, i: usize| {
+            let bodies = Self::bodies_of(site, &reqs[i]);
+            let from = site.laid();
+            // one refused here is refused, with its reason, when its storey is planned
+            let _ = Self::plan_clear(site, &known[i], &reqs[i], (&bodies, &bodies), true);
+            from
+        };
+        // each storey sees what stood before and the risers of the storeys before it
+        let mut risers = site.clone();
+        let mut sites: Vec<(Site, [usize; 3], Site)> = vec![];
+        for i in 0..reqs.len() {
+            stop()?;
+            let before = risers.clone();
+            let from = riser(&mut risers, i);
+            sites.push((before, from, risers.clone()));
+        }
+        let planned = each_of(reqs.len(), &|i| {
+            let mut s = sites[i].0.clone();
+            let done = Self::plan_one(&mut s, &known[i], &reqs[i]);
+            (done, s)
+        });
+        let mut out = vec![];
+        for (i, (done, s)) in planned.into_iter().enumerate() {
+            stop()?;
+            let (_, from, foreseen) = &sites[i];
+            let mut real = site.clone();
+            let now = riser(&mut real, i);
+            let as_foreseen = real.stacks[now[1]..] == foreseen.stacks[from[1]..]
+                && real.feet[now[2]..] == foreseen.feet[from[2]..]
+                && done.is_ok();
+            let own = &foreseen.others[from[0]..];
+            let met = RoutedIndex::new(site.others.clone());
+            let earlier = RoutedIndex::new(sites[i].0.others.clone());
+            let free = |r: &Routed| {
+                own.iter().any(|o| (o.a - r.a).len() < 1e-9 && (o.b - r.b).len() < 1e-9)
+                    || met.clear(r.a, r.b, r.clearance, None)
+                    || !earlier.clear(r.a, r.b, r.clearance, None)
+            };
+            if as_foreseen && s.others[from[0]..].iter().all(free) {
+                site.take_from(&s, *from);
+                out.push(done);
+            } else {
+                out.push(Self::plan_one(site, &known[i], &reqs[i]));
+            }
+        }
         Ok(out)
     }
 
@@ -1169,13 +1409,11 @@ impl Model {
         let mut site = self.read_site()?;
         let reqs = self.by_country(&site, reqs)?;
         site.reserved.extend(keep.iter().map(|k| (k.0.clone(), k.1, v2(k.2 .0, k.2 .1), k.3)));
+        self.reserve_risers(&mut site, &reqs);
         let mut out = Planned::default();
         let mut notes = vec![];
-        for req in &reqs {
-            if ddc_geom::cancel::requested() {
-                return Err(Error::Cancelled);
-            }
-            notes.push(match self.plan_one(&mut site, req) {
+        for done in self.plan_storeys(&mut site, &reqs)? {
+            notes.push(match done {
                 Ok((b, m)) => {
                     out.build.append(b);
                     Ok(m)
@@ -1429,13 +1667,14 @@ impl Model {
         Ok((targets, loads))
     }
 
-    /// `avoid` blocks the way, `seen` is counted when hit.
+    /// `avoid` blocks the way, `seen` is counted when hit. `riser_only`: lays the riser of a layout
+    /// in `site` and stops there.
     fn plan_clear(
-        &self,
         site: &mut Site,
+        known: &Known,
         req: &NetReq,
-        avoid: &[Obstacle],
-        seen: &[Obstacle],
+        (avoid, seen): (&[Obstacle], &[Obstacle]),
+        riser_only: bool,
     ) -> Result<(MepBuild, RouteMetrics), Error> {
         if req.to.is_empty() {
             return invalid("mep.err.no_targets");
@@ -1461,7 +1700,7 @@ impl Model {
         };
         let part = req.part.as_ref();
         // targets and what each carries
-        let (targets, mut loads) = self.terminals(site, req)?;
+        let (targets, mut loads) = known.ends.clone();
         let ports: Vec<f64> = loads.iter().map(|l| l.port).collect();
         if let Some(p) = part.filter(|p| p.riser.2 > 1 && req.kind != SystemKind::Sanitary && req.kind != SystemKind::Power) {
             // the wide connector of a plant gets a reducer; it does not widen the main of its storey
@@ -1472,7 +1711,7 @@ impl Model {
         let ceiling = match site.levels.get(li + 1) {
             _ if part.is_some_and(|p| p.ceiling > zl) => part.map_or(zl, |p| p.ceiling),
             Some(n) => below(n.0, n.1 - 0.25),
-            None => zl + self.top_storey_height(req, zl, &targets)?,
+            None => zl + known.top,
         };
         // pieces that look up from under the beams are served under them: the bays between
         // beams are closed to each other
@@ -1588,9 +1827,9 @@ impl Model {
             ceiling - clearance - layer_drop(req.kind)
         };
         let mut build = MepBuild::default();
-        let systems = self.mep_systems()?;
-        if let RouteFrom::Run(id) = &req.from {
-            let start = read_run(&self.db, *id)?.system;
+        let systems = known.systems.clone();
+        if let (RouteFrom::Run(id), Some(run)) = (&req.from, &known.run) {
+            let start = run.system;
             if let Some(s) = systems.iter().find(|s| s.id == start && s.name != req.name) {
                 return invalid(format!(
                     "the route starts at run {id} of system \"{}\" and would be saved in system \"{}\": name \"{}\", or start at a connector or riser",
@@ -1613,10 +1852,10 @@ impl Model {
                 .get(&(*comp, connector.clone()))
                 .map_or(v2(0.0, 0.0), |p| v2(p.at.0, p.at.1)),
             RouteFrom::Riser { x, y } => v2(*x, *y),
-            RouteFrom::Run(id) => {
-                let p = read_run(&self.db, *id)?.pts();
-                v2(p[0].x, p[0].y)
-            }
+            RouteFrom::Run(_) => known.run.as_ref().map_or(v2(0.0, 0.0), |r| {
+                let p = r.pts()[0];
+                v2(p.x, p.y)
+            }),
         };
         // the farthest target along the axes: what the fall has to climb at most
         let reach = targets
@@ -1645,6 +1884,11 @@ impl Model {
                     clearance: *r,
                     lift: *r,
                 });
+            }
+        }
+        if part.is_some() {
+            for w in kept_ways(site, req) {
+                base_others.push(w);
             }
         }
         // the riser of the next storey stands on this one: no branch of its own system crosses
@@ -1752,9 +1996,8 @@ impl Model {
                         }
                     }
                 }
-                RouteFrom::Run(id) => {
-                    let s = read_run(&self.db, *id)?;
-                    let p = s.pts();
+                RouteFrom::Run(_) => {
+                    let p = known.run.as_ref().map(RunSpec::pts).unwrap_or_default();
                     let lines = p.windows(2).map(|w| (w[0], w[1])).collect();
                     (Source::Lines(lines), None, (None, None))
                 }
@@ -1772,6 +2015,8 @@ impl Model {
             let base = part.is_some_and(|p| p.lowest) && !gravity && ends.0.is_none();
             rules.foot = ris.filter(|_| base).map(|r| r.0);
             rules.free_tees = branches_anywhere(req.kind);
+            let (w, h) = trunk.0.envelope().wh();
+            rules.lie_flat = w > h + 1e-6;
             rules.tee_leg = rules.tee_leg.max(tee);
             rules.tangent = rules.tangent.max(r_trunk);
             if sized {
@@ -1814,6 +2059,13 @@ impl Model {
                 if !clear {
                     return invalid("mep.err.riser_blocked");
                 }
+            }
+            if riser_only {
+                if let Some((a, b)) = ris {
+                    site.lay_riser(&req.name, a, b);
+                    site.others.push(routed(&rise.0, a, b));
+                }
+                return Ok((MepBuild::default(), RouteMetrics::default()));
             }
             let search = crate::perf::span("mep.tree");
             tree = route3d::route_tree_sized(&ix, &rules, &source, &targets, &mut others.clone(), sizing);
@@ -1883,8 +2135,8 @@ impl Model {
             }
             layer -= over + 0.02;
         }
-        if let (RouteFrom::Run(id), true) = (&req.from, tree.branches.is_empty()) {
-            let pts = read_run(&self.db, *id)?.pts();
+        if let (RouteFrom::Run(id), Some(run), true) = (&req.from, &known.run, tree.branches.is_empty()) {
+            let pts = run.pts();
             let longest = pts.windows(2).map(|w| (w[1] - w[0]).len()).fold(0.0, f64::max);
             if longest < 2.0 * min_leg {
                 return invalid(format!(
@@ -2008,9 +2260,7 @@ impl Model {
             let left = |p: V3| tree.branches.iter().any(|t| t.parent.is_none() && (t.join - p).len() < 1e-6);
             r.caps = (joints.0.is_none() && !left(a), joints.1.is_none() && !left(b));
             extra_runs.push(r);
-            let zs: Vec<f64> = site.levels.iter().map(|l| l.1).collect();
-            site.stacks.extend(stack_of(&req.name, a, b, &zs));
-            site.feet.extend(foot_of(&req.name, a, b, &zs));
+            site.lay_riser(&req.name, a, b);
         }
         runs.extend(extra_runs);
         if req.flat {
@@ -2020,6 +2270,20 @@ impl Model {
                     r.bend = Some(tight);
                 }
             }
+        }
+        // an elbow of a duct cuts its corner: where that meets something it turns as tight as it can
+        let mut chords = vec![];
+        for r in runs.iter_mut().filter(|r| r.section.domain == Domain::Duct) {
+            let c = half(&r.section);
+            let met = |q: &(V3, V3)| {
+                !base_others.clear(q.0, q.1, c, None) || ix.obstacles.iter().any(|o| o.pass == Pass::Block && o.hit(q.0, q.1, c))
+            };
+            let mut own = elbow_chords(r);
+            if own.iter().any(met) {
+                r.bend = Some(flat_bend(&r.section).min(r.radius(false).min(r.radius(true))));
+                own = elbow_chords(r);
+            }
+            chords.extend(own.into_iter().map(|(a, b)| Routed { a, b, clearance: c, lift: c }));
         }
         // metrics and the next request's clearances
         let mut m = RouteMetrics {
@@ -2034,6 +2298,7 @@ impl Model {
         m.tees = tees;
         m.failed = tree.failed.iter().map(|&i| req.to[i].clone()).collect();
         m.why = tree.why.clone();
+        m.shut = tree.shut.clone();
         if domain_of(req.kind) == Domain::Duct {
             if let Some((pa, b)) = critical(req, &tree, &kids, &pieces)? {
                 m.critical_pa = Some(pa);
@@ -2084,6 +2349,7 @@ impl Model {
                 }
             }
         }
+        site.others.extend(chords);
         m.z_min = if zmin.is_finite() { zmin } else { 0.0 };
         m.z_max = if zmax.is_finite() { zmax } else { 0.0 };
         build.runs = runs.into_iter().map(|r| (sys, r)).collect();

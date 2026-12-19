@@ -17,7 +17,7 @@ use crate::predicates::point_in_ring;
 
 mod search;
 
-use search::{Lattice, Search, FULL_SEARCHES};
+use search::{risen, Lattice, Search, FULL_SEARCHES};
 
 const EPS: f64 = 1e-6;
 /// Spatial hash cell, m.
@@ -289,6 +289,9 @@ pub struct Rules {
     pub zone: (f64, f64),
     /// Factor on horizontal metres outside the band.
     pub off_zone: f64,
+    /// The section is wider than high and stays flat: out of a level straight it may rise and go
+    /// on along the same axis only.
+    pub lie_flat: bool,
     /// Outlines of the house: metres outside all of them cost `shun` times. Empty: no rule.
     pub house: Vec<Vec<V2>>,
     /// Regions and the lowest z of a level run in them; the first region holding a point counts.
@@ -412,6 +415,7 @@ impl Rules {
             shun: 20.0,
             prefer: vec![],
             stray: 1.0,
+            lie_flat: false,
             axes: (vec![], vec![]),
             axis_gain: 1.0,
             far_first: false,
@@ -466,8 +470,26 @@ pub enum Why {
     Main,
 }
 
+/// What closes in a target no path reached: the places its own run gets to, then the ways out of
+/// them that are barred, by what bars them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shut {
+    pub at: V3,
+    pub places: usize,
+    pub structure: usize,
+    pub others: usize,
+    pub tree: usize,
+    /// Straights kept for ports of the system still to be joined.
+    pub kept: usize,
+    /// What bars the six ways from the start itself, +x -x +y -y +z -z: 0 nothing, the tag of an
+    /// obstacle, -1 another run, -2 the tree, -3 a way kept free, -4 the edge of the plan.
+    pub by: [i64; 6],
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tree {
+    /// For each target in `failed`.
+    pub shut: Vec<Shut>,
     /// Places looked at and searches given up: what the tree cost.
     pub tried: (usize, usize),
     pub branches: Vec<Branch>,
@@ -878,6 +900,7 @@ pub fn route_tree_sized(
             g.drop_cut_off(&mut left);
         }
     }
+    g.tree.shut = (0..g.tree.failed.len()).map(|k| g.shut(g.tree.failed[k])).collect();
     let Grow { mut tree, s, why, .. } = g;
     tree.tried = s.tried;
     tree.why = tree.failed.iter().map(|i| why[*i]).collect();
@@ -885,7 +908,8 @@ pub fn route_tree_sized(
     tree
 }
 
-fn tick() {
+/// Tells the listener of this thread that a target is done with.
+pub fn tick() {
     TICK.with(|c| c.borrow().iter().for_each(|f| f()));
 }
 
@@ -1070,6 +1094,19 @@ impl Grow<'_> {
         let end = self.rules.ends.get(ti).copied().flatten();
         let (e, dir, _) = escape(&self.targets[ti], self.rules, end);
         self.s.cut_off(e, dir)
+    }
+
+    fn shut(&mut self, ti: usize) -> Shut {
+        let end = self.rules.ends.get(ti).copied().flatten();
+        let (t, lane) = (self.targets[ti], self.single[ti]);
+        let (e, dir, _) = escape(&t, self.rules, end);
+        self.s.take(lane);
+        self.s.begin();
+        let was = std::mem::replace(&mut self.s.routed[ti], true);
+        let c = end.map_or(lane.clearance, |x| x.clearance.min(lane.clearance));
+        let out = self.s.shut(e, dir, c);
+        self.s.routed[ti] = was;
+        Shut { at: t.at, ..out }
     }
 
     /// Takes the target nearest to the tree, or the farthest, out of `left`.
@@ -1303,7 +1340,10 @@ impl Grow<'_> {
         self.s.take(lane);
         let t = targets[ti];
         let (e, edir, eacc) = match drop {
-            Some(d) => (d.points[2], Some(d.dir), lane.tangent.max(lane.min_leg)),
+            Some(d) => {
+                let out = axis_of(d.points[1] - d.points[0]).filter(|k| rules.lie_flat && *k < 4);
+                (d.points[2], Some(out.map_or(d.dir, |k| risen(d.dir, k / 2))), lane.tangent.max(lane.min_leg))
+            }
             None => escape(&t, rules, end),
         };
         // what a tee on each branch needs; None where it has no room for this target
@@ -1315,6 +1355,8 @@ impl Grow<'_> {
             .collect();
         let from = self.sizing.map_or(lane.tee_leg, |z| lane.tee_leg.max(z.source + lane.tangent));
         let leg_of = |owner: Option<usize>| owner.map_or(Some(from), |b| legs[b]);
+        // at a free end of a source line the run turns into it: no tee, two elbows on one straight
+        let turns = 2.0 * lane.tangent + 0.01;
         // a straight long enough for a tee whose middle holds no lattice line gets one, at the
         // point of the middle nearest the target: the regular lines fall where the bounds put
         // them. Only where no straight with room for a tee is as near: every line more makes every
@@ -1353,11 +1395,11 @@ impl Grow<'_> {
                 Some((n, sdir.map(|d| d ^ 1)))
             }
             None => {
-                self.offer(&leg_of);
+                self.offer(&leg_of, turns);
                 if self.s.offered() == 0 && !far.is_empty() {
                     self.add_lines(&lines(&far));
                     far.clear();
-                    self.offer(&leg_of);
+                    self.offer(&leg_of, turns);
                 }
                 if self.s.offered() == 0 {
                     let room = self.segs.iter().any(|p| leg_of(p.owner).is_some());
@@ -1373,7 +1415,7 @@ impl Grow<'_> {
             far.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)));
             far.truncate(4 * NEW_LINES);
             self.add_lines(&lines(&far));
-            self.offer(&leg_of);
+            self.offer(&leg_of, turns);
             way = self.s.path(e, edir, eacc, goal, end);
         }
         let Some(mut pts) = way else { return false };
@@ -1455,7 +1497,7 @@ impl Grow<'_> {
     }
 
     /// Offers the path every place on the tree it may join at.
-    fn offer(&mut self, leg_of: &dyn Fn(Option<usize>) -> Option<f64>) {
+    fn offer(&mut self, leg_of: &dyn Fn(Option<usize>) -> Option<f64>, turns: f64) {
         self.s.begin();
         let ends = self.free_ends();
         for i in 0..self.segs.len() {
@@ -1465,8 +1507,11 @@ impl Grow<'_> {
             let nodes = self.nodes(p);
             let mine = |(t, _): &(V3, u32)| p.owner.is_none() && p.ends_at(*t) && self.untaken(*t, p.gap);
             let tips: Vec<u32> = ends.iter().filter(|e| mine(e)).map(|e| e.1).collect();
-            for n in tips.into_iter().chain(nodes) {
+            for n in nodes {
                 self.s.offer(n, axis as u8, leg, i);
+            }
+            for n in tips {
+                self.s.offer(n, axis as u8, leg.max(turns), i);
             }
         }
     }
