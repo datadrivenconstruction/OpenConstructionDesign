@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! One request to a finished project, for six building types (`demo_projects.json`: a house, flats,
-//! a school, an office, a warehouse, a clinic), each in one turn: the building, its fittings and
+//! One request to a finished project, for eight building types (`demo_projects.json`: a house, flats,
+//! a school, an office, a warehouse, a clinic, a sports hall, a mixed-use block), each in one turn: the building, its fittings and
 //! services, the drawing set. Every run prints a row of what it cost (answers, calls, tokens,
 //! time) and what the result lacks, so a change of the tools can be compared on all six.
 
@@ -35,6 +35,8 @@ struct Run {
     read_tokens: u64,
     turn_ms: u128,
     apply_ms: u128,
+    /// Time per tool of the turn, in the order of the steps: (tool, ms).
+    steps_ms: Vec<(String, u128)>,
 }
 
 fn tokens(r: &RecordedRequest) -> u64 {
@@ -74,6 +76,13 @@ fn build(name: &str) -> Run {
         assert!(t1.elapsed().as_secs() < 1500, "{name}: the turn did not finish: {}", s.idle_report());
     }
     let turn_ms = t.elapsed().as_millis();
+    let times = s.tool_times();
+    let mut steps_ms: Vec<(String, u128)> = vec![];
+    for n in calls().map(|c| c[0].as_str().unwrap()) {
+        if !steps_ms.iter().any(|x| x.0 == n) {
+            steps_ms.push((n.to_string(), times.get(n).map_or(0, |t| t.total.as_millis())));
+        }
+    }
     let left = provider.remaining();
     if left > 0 {
         say(format!("PROJECT {name} STOPPED with {left} answers left"));
@@ -88,7 +97,7 @@ fn build(name: &str) -> Run {
         read_tokens += n.saturating_sub(before) + before.min(n) / 10;
         before = n;
     }
-    Run { ed, replies: tool_results(&provider), names, answers, arg_tokens, read_tokens, turn_ms, apply_ms }
+    Run { ed, replies: tool_results(&provider), names, answers, arg_tokens, read_tokens, turn_ms, apply_ms, steps_ms }
 }
 
 fn int(m: &Model, sql: &str) -> i64 {
@@ -117,6 +126,8 @@ struct Done {
     /// Levels with rooms and no plan on a sheet.
     unplanned: i64,
     comps: i64,
+    /// Hard clashes the model check finds in the finished model.
+    clashes: usize,
 }
 
 fn inside(p: (f64, f64), r: &[(f64, f64)]) -> bool {
@@ -196,7 +207,31 @@ fn done(ed: &Editor) -> Done {
         schedules,
         unplanned: int(m, "SELECT count(*) FROM (SELECT DISTINCT level FROM room WHERE level NOT IN (SELECT level FROM viewport WHERE level IS NOT NULL))"),
         comps: comps.len() as i64,
+        clashes: ddc_model::checks::run_with_build(m, Some(&["clashes"][..]), &ddc_model::checks::CheckScope::All, 1000).map_or(0, |v| v.len()),
     }
+}
+
+/// Ids a services reply lists: "12", "149-153" (a range) or a list of them, counted.
+fn ids(v: &J) -> usize {
+    match v {
+        J::Array(a) => a.iter().map(ids).sum(),
+        J::Object(o) => o.values().map(ids).sum(),
+        J::String(s) => match s.split_once('-') {
+            Some((a, b)) => b.parse::<usize>().ok().zip(a.parse::<usize>().ok()).map_or(1, |(b, a)| b.saturating_sub(a) + 1),
+            None => 1,
+        },
+        _ => 0,
+    }
+}
+
+/// What the services step leaves undone, from its reply: (crossings, open ends, ends no plant feeds).
+fn services_left(r: &Run) -> (usize, usize, usize) {
+    let Some(i) = r.names.iter().position(|n| n == "layout_services") else { return (0, 0, 0) };
+    let Ok(v) = serde_json::from_str::<J>(&r.replies[i].0) else { return (0, 0, 0) };
+    let crossings = v["crossings"].as_array().map_or(0, |a| a.iter().map(|c| c["count"].as_u64().unwrap_or(1) as usize).sum());
+    let open = ids(&v["not_connected"]);
+    let fed = v["no_source"].as_object().map_or(0, |o| o.values().map(|s| s["ends"].as_u64().unwrap_or(0) as usize).sum());
+    (crossings, open, fed)
 }
 
 /// Builds the project, prints its row and gives what a test asserts on.
@@ -207,6 +242,23 @@ fn report(name: &str) -> (Run, Done, usize, String) {
     let d = done(&r.ed);
     let joined: Vec<String> = d.joined.iter().map(|j| format!("{} {}/{}", j.0, j.1, j.2)).collect();
     let sched: Vec<String> = d.schedules.iter().map(|s| format!("{} {}/{}", s.0, s.1, s.2)).collect();
+    let (crossings, open, unfed) = services_left(&r);
+    let defects = f.total();
+    let systems: Vec<&str> = d.joined.iter().map(|j| j.0).collect();
+    let loose: usize = d.joined.iter().map(|j| j.2 - j.1).sum();
+    let steps: Vec<String> = r.steps_ms.iter().map(|(n, ms)| format!("{n} {ms}")).collect();
+    // one machine-read row per project: the before/after page is made from these
+    say(format!(
+        "BENCH {}",
+        serde_json::json!({
+            "project": name, "answers": r.answers, "calls": r.names.len(), "refused": refused, "read_tokens": r.read_tokens,
+            "turn_ms": r.turn_ms, "apply_ms": r.apply_ms, "steps_ms": r.steps_ms.iter().map(|(n, ms)| serde_json::json!([n, ms])).collect::<Vec<_>>(),
+            "rooms": d.rooms, "bare": d.bare.len(), "dark": d.dark, "systems": systems, "loose": loose, "clashes": d.clashes,
+            "crossings": crossings, "open_ends": open, "unfed": unfed, "defects": defects, "sheets": d.sheets,
+            "schedules": d.schedules.iter().map(|s| serde_json::json!([s.0, s.1, s.2])).collect::<Vec<_>>(), "unplanned": d.unplanned,
+        })
+    ));
+    say(format!("PROJECT {name} steps ms: {} | clashes {} | crossings {crossings} | open {open} | unfed {unfed} | defects {defects}", steps.join(", "), d.clashes));
     say(format!(
         "PROJECT {name} | answers {} | calls {} | refused {refused} | args {} tok | read {} tok | turn {} ms | apply {} ms | rooms {} | bare {} | dark {} | comps {} | joined {} | sheets {} | {} | levels without plan {}",
         r.answers, r.names.len(), r.arg_tokens, r.read_tokens, r.turn_ms, r.apply_ms, d.rooms, d.bare.len(), d.dark, d.comps,
@@ -216,7 +268,12 @@ fn report(name: &str) -> (Run, Done, usize, String) {
     say(format!("PROJECT {name} missed: {}", d.missed.join("; ")));
     say(format!("PROJECT {name} audit:\n{}", f.text()));
     for (i, (text, err)) in r.replies.iter().enumerate() {
-        let head: String = text.chars().take(if *err { 700 } else { 1100 }).collect();
+        let most = match r.names.get(i).map(String::as_str) {
+            Some("layout_services") => 6000,
+            _ if *err => 700,
+            _ => 1100,
+        };
+        let head: String = text.chars().take(most).collect();
         say(format!("PROJECT {name} reply {i} {}{}: {head}", r.names.get(i).map_or("?", |n| n), if *err { " REFUSED" } else { "" }));
     }
     let text = f.text();
@@ -261,6 +318,16 @@ fn project_path_office() {
 #[test]
 fn project_path_warehouse() {
     whole("project_warehouse");
+}
+
+#[test]
+fn project_path_hall() {
+    whole("project_hall");
+}
+
+#[test]
+fn project_path_mixed() {
+    whole("project_mixed");
 }
 
 #[test]
