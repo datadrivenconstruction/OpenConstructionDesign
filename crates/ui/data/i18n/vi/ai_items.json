@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Bố trí lại",
  "ai.items.layout_cut": "Đầu nối vào phần không có nguồn cấp: {ends}",
  "ai.items.layout_left": "Giao cắt còn lại: {crossings}, đầu chưa nối: {ends}",
+ "ai.items.layout_site": "Điểm đấu nối mạng ngoài: {n}",
  "ai.items.apply": {
   "one": "Áp dụng # mục",
   "other": "Áp dụng # mục"

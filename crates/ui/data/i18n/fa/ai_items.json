@@ -13,6 +13,7 @@
  "ai.items.layout_again": "چیدمان دوباره",
  "ai.items.layout_cut": "انتهای متصل به بخشی بدون منبع تغذیه: {ends}",
  "ai.items.layout_left": "برخوردهای باقی‌مانده: {crossings}، انتهای متصل‌نشده: {ends}",
+ "ai.items.layout_site": "اتصال به شبکه‌های بیرونی: {n}",
  "ai.items.apply": {
   "one": "اعمال # مورد",
   "other": "اعمال # مورد"

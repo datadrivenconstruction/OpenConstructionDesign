@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Placera igen",
  "ai.items.layout_cut": "Ändar anslutna till en del utan försörjning: {ends}",
  "ai.items.layout_left": "Återstående kollisioner: {crossings}, ändar utan anslutning: {ends}",
+ "ai.items.layout_site": "Anslutningar till yttre nät: {n}",
  "ai.items.apply": {
   "one": "Tillämpa # post",
   "other": "Tillämpa # poster"

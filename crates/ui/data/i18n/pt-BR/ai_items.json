@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Traçar novamente",
  "ai.items.layout_cut": "Extremidades ligadas a um trecho sem alimentação: {ends}",
  "ai.items.layout_left": "Interferências restantes: {crossings}, extremidades sem conexão: {ends}",
+ "ai.items.layout_site": "Ligações às redes externas: {n}",
  "ai.items.apply": {
   "one": "Aplicar # item",
   "other": "Aplicar # itens"

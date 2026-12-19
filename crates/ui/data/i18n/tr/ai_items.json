@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Yeniden yerleştir",
  "ai.items.layout_cut": "Kaynağı olmayan bölüme bağlı uçlar: {ends}",
  "ai.items.layout_left": "Kalan çakışmalar: {crossings}, bağlanmamış uçlar: {ends}",
+ "ai.items.layout_site": "Dış şebeke bağlantıları: {n}",
  "ai.items.apply": {
   "one": "# öğeyi uygula",
   "other": "# öğeyi uygula"

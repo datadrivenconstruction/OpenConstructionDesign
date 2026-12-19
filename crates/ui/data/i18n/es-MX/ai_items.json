@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Trazar de nuevo",
  "ai.items.layout_cut": "Extremos unidos a un tramo sin alimentación: {ends}",
  "ai.items.layout_left": "Cruces pendientes: {crossings}, extremos sin conectar: {ends}",
+ "ai.items.layout_site": "Conexiones a las redes exteriores: {n}",
  "ai.items.apply": {
   "one": "Aplicar # elemento",
   "other": "Aplicar # elementos"

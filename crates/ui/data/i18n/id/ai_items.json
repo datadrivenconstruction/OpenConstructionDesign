@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Tata ulang",
  "ai.items.layout_cut": "Ujung yang tersambung ke bagian tanpa sumber: {ends}",
  "ai.items.layout_left": "Persilangan tersisa: {crossings}, ujung belum tersambung: {ends}",
+ "ai.items.layout_site": "Sambungan ke jaringan tapak: {n}",
  "ai.items.apply": {
   "one": "Terapkan # item",
   "other": "Terapkan # item"

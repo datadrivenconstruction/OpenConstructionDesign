@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Кайра жайгаштыруу",
  "ai.items.layout_cut": "Булагы жок бөлүккө туташкан учтар: {ends}",
  "ai.items.layout_left": "Калган кесилиштер: {crossings}, туташтырылбаган учтар: {ends}",
+ "ai.items.layout_site": "Тышкы тармактарга туташуу: {n}",
  "ai.items.apply": {
   "one": "# пунктту колдонуу",
   "other": "# пунктту колдонуу"

@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
 const SCENES: &str = include_str!("../../src/ai/ui/demo_buildings.json");
-const PLANT: [&str; 7] =
-    ["Air Handling Unit", "Heat Generator", "Chiller", "Fire Pump", "Water Entry", "Water Heater", "Distribution Board"];
+const PLANT: [&str; 8] =
+    ["Air Handling Unit", "Heat Generator", "Chiller", "Fire Pump", "Fire Water Entry", "Water Entry", "Water Heater", "Distribution Board"];
 
 fn build(name: &str) -> Editor {
     let all: J = serde_json::from_str(SCENES).unwrap();
@@ -181,7 +181,7 @@ fn sources(m: &Model, net: &ddc_model::MepNetwork, family: &BTreeMap<i64, String
                         feeders.insert(r);
                     }
                     // a water heater feeds hot water only; cold water and power come to it
-                    let plant = PLANT.contains(&family[comp].as_str()) && (family[comp] != "Water Heater" || port == "Hot");
+                    let plant = PLANT.contains(&family[comp].as_str()) && (family[comp] != "Water Heater" || port == "Hot") && (family[comp] != "Fire Pump" || port == "Outlet");
                     p.0 += usize::from(!plant);
                     p.1 |= plant;
                 }
@@ -372,6 +372,16 @@ fn after(name: &str) -> Score {
     assert_eq!(s.open_ends, 0, "{l}");
     assert_eq!(s.clash_structure, 0, "{l}");
     assert_eq!(s.clash_services, 0, "{l}");
+    // whatever water or drains there are, the points the site is joined at are told with their size
+    let site: BTreeMap<&str, &J> =
+        s.replies[0]["site_connections"].as_array().unwrap().iter().map(|p| (p["system"].as_str().unwrap(), p)).collect();
+    println!("MEP-SITE {name} {}", s.replies[0]["site_connections"]);
+    assert!(site["Power"]["flow"].as_str().unwrap().ends_with("kW connected"), "{site:?}");
+    for (system, kind) in [("Cold water", SystemKind::ColdWater), ("Fire water", SystemKind::Sprinkler), ("Waste", SystemKind::Sanitary)] {
+        let laid = s.rooms.contains_key(kind.name());
+        assert_eq!(site.contains_key(system), laid, "{system}: {site:?}\n{l}");
+        assert!(!laid || site[system]["size"].as_str().is_some_and(|z| !z.is_empty()), "{site:?}");
+    }
     let told: u64 = s.replies[0]["crossings"].as_array().unwrap().iter().map(|c| c["count"].as_u64().unwrap()).sum();
     assert_eq!(told as usize, s.clash_services + s.clash_structure, "crossings the reply hides\n{l}");
     assert!(s.cabled > 0 && s.fullest <= ddc_model::cable_fill_limit() + 1e-6, "{l}");

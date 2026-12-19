@@ -17,6 +17,7 @@
  "ai.items.layout_again": "إعادة التوزيع",
  "ai.items.layout_cut": "أطراف موصولة بجزء لا تغذيه أي وحدة: {ends}",
  "ai.items.layout_left": "التقاطعات المتبقية: {crossings}، الأطراف غير الموصولة: {ends}",
+ "ai.items.layout_site": "نقاط الربط بشبكات الموقع: {n}",
  "ai.items.apply": {
   "zero": "تطبيق # عنصر",
   "one": "تطبيق عنصر واحد",

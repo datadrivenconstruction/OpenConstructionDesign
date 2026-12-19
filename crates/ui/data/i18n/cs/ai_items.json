@@ -14,6 +14,7 @@
  "ai.items.layout_again": "Rozvrhnout znovu",
  "ai.items.layout_cut": "Konce připojené k části bez zdroje: {ends}",
  "ai.items.layout_left": "Zbývající kolize: {crossings}, nepřipojené konce: {ends}",
+ "ai.items.layout_site": "Napojení na vnější sítě: {n}",
  "ai.items.apply": {
   "one": "Použít # položku",
   "few": "Použít # položky",

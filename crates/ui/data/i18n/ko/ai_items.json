@@ -13,6 +13,7 @@
  "ai.items.layout_again": "다시 배치",
  "ai.items.layout_cut": "공급원이 없는 부분에 연결된 끝: {ends}",
  "ai.items.layout_left": "남은 간섭: {crossings}, 연결되지 않은 끝: {ends}",
+ "ai.items.layout_site": "외부 설비망 연결: {n}",
  "ai.items.apply": {
   "one": "항목 #개 적용",
   "other": "항목 #개 적용"

@@ -14,6 +14,7 @@
  "ai.items.layout_again": "Amplasează din nou",
  "ai.items.layout_cut": "Capete racordate la o parte fără sursă: {ends}",
  "ai.items.layout_left": "Intersectări rămase: {crossings}, capete neracordate: {ends}",
+ "ai.items.layout_site": "Racorduri la rețelele exterioare: {n}",
  "ai.items.apply": {
   "one": "Aplică # element",
   "few": "Aplică # elemente",

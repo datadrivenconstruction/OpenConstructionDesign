@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Refaire le tracé",
  "ai.items.layout_cut": "Extrémités raccordées à une partie sans alimentation : {ends}",
  "ai.items.layout_left": "Croisements restants : {crossings}, extrémités non raccordées : {ends}",
+ "ai.items.layout_site": "Raccordements aux réseaux extérieurs : {n}",
  "ai.items.apply": {
   "one": "Appliquer # élément",
   "other": "Appliquer # éléments"

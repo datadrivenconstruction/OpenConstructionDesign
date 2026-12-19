@@ -13,6 +13,7 @@
  "ai.items.layout_again": "دوبارہ ترتیب دیں",
  "ai.items.layout_cut": "بغیر ماخذ حصے سے منسلک سرے: {ends}",
  "ai.items.layout_left": "باقی ٹکراؤ: {crossings}، غیر منسلک سرے: {ends}",
+ "ai.items.layout_site": "بیرونی نیٹ ورک سے کنکشن: {n}",
  "ai.items.apply": {
   "one": "# آئٹم لاگو کریں",
   "other": "# آئٹمز لاگو کریں"

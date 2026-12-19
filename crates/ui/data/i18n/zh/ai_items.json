@@ -13,6 +13,7 @@
  "ai.items.layout_again": "重新布置",
  "ai.items.layout_cut": "连接到无供应源部分的端点：{ends}",
  "ai.items.layout_left": "剩余碰撞：{crossings}，未连接的端点：{ends}",
+ "ai.items.layout_site": "室外管网接口：{n}",
  "ai.items.apply": {
   "one": "应用 # 项",
   "other": "应用 # 项"

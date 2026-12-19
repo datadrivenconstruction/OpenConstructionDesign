@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Paiguta uuesti",
  "ai.items.layout_cut": "Otsad, mis on ühendatud toiteta osaga: {ends}",
  "ai.items.layout_left": "Järelejäänud ristumised: {crossings}, ühendamata otsad: {ends}",
+ "ai.items.layout_site": "Ühendused välisvõrkudega: {n}",
  "ai.items.apply": {
   "one": "Rakenda # rida",
   "other": "Rakenda # rida"

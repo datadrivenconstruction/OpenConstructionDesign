@@ -88,6 +88,19 @@ pub struct Report {
     pub crossings: Vec<Crossing>,
     /// Ends that are joined, but only to a part of the system no plant feeds, by system.
     pub unfed: BTreeMap<String, BTreeSet<(i64, String)>>,
+    pub site: Vec<SitePoint>,
+}
+
+/// Where a system meets the site network: what the designer of the site needs to know.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SitePoint {
+    pub system: String,
+    pub size: String,
+    pub flow: String,
+    pub what: (String, i64),
+    pub level: String,
+    /// Plan point and height.
+    pub at: (f64, f64, f64),
 }
 
 /// Two elements in each other: the systems (or the kind of structure), and both elements.
@@ -154,6 +167,8 @@ struct Level {
 #[derive(Default)]
 struct Fit {
     hosted: bool,
+    /// On a wall with the outdoors behind it.
+    outer: bool,
     /// Its pipes rise in the wall: no window over it.
     riser: bool,
     /// Its drain goes straight down this far from the wall.
@@ -162,10 +177,10 @@ struct Fit {
     ports: &'static [f64],
 }
 
-const WC: Fit = Fit { hosted: true, riser: false, drain: Some(0.15), ports: &[-0.14, 0.14] };
-const BASIN: Fit = Fit { hosted: true, riser: false, drain: Some(0.35), ports: &[-0.05, 0.05] };
-const RADIATOR: Fit = Fit { hosted: true, riser: true, drain: None, ports: &[-0.47, 0.47] };
-const SOCKET: Fit = Fit { hosted: true, riser: false, drain: None, ports: &[0.0] };
+const WC: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.15), ports: &[-0.14, 0.14] };
+const BASIN: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.35), ports: &[-0.05, 0.05] };
+const RADIATOR: Fit = Fit { hosted: true, outer: false, riser: true, drain: None, ports: &[-0.47, 0.47] };
+const SOCKET: Fit = Fit { hosted: true, outer: false, riser: false, drain: None, ports: &[0.0] };
 /// Least distance along a wall between connectors into it, from either side, and the thickest
 /// wall this is asked of, m.
 const PORTS_APART: f64 = 0.25;
@@ -502,6 +517,10 @@ impl Building {
         let mut all = self.spots(r);
         if hosted {
             all.retain(|s| s.wall.is_some());
+        }
+        if fit.outer {
+            let inside = |q: P| self.rooms.iter().any(|o| o.level == r.level && o.area.contains(q));
+            all.retain(|s| !inside(add(s.p, s.n, -0.6)));
         }
         if riser {
             // the pipes rise in the wall beside the window, never behind it

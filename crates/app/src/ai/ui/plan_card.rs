@@ -803,6 +803,18 @@ fn item_row(
             acts.push(Action::Zoom(r.left()));
         }
     }
+    let site = crate::ai::services::layout_of(&it.op).and_then(|l| l.report.lock().ok().map(|r| r.site.clone()));
+    if let Some(site) = site.filter(|s| it.conflict.is_none() && !s.is_empty()) {
+        let mut text = cat.tf("ai.items.layout_site", &[("n", &site.len().to_string())]);
+        for s in &site {
+            let size = if s.size.is_empty() { String::new() } else { format!("{}, ", s.size) };
+            text.push_str(&format!("\n{}: {size}{}", s.system, s.flow));
+        }
+        ui.label(text);
+        if Button::quiet(&cat.t("ai.cmp.show")).small().show(ui, th).clicked() {
+            acts.push(Action::Zoom(site.iter().map(|s| s.what.clone()).collect()));
+        }
+    }
     if it.conflict.as_deref().is_some_and(crate::ai::services::is_out_of_date) {
         kit::warn_note(ui, th, &cat.t("ai.issue.layout_old"));
         if Button::quiet(&cat.t("ai.items.layout_again")).small().show(ui, th).clicked() {

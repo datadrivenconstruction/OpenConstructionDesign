@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Lay out again",
  "ai.items.layout_cut": "Ends joined to a part that no plant feeds: {ends}",
  "ai.items.layout_left": "Crossings left: {crossings}, ends not connected: {ends}",
+ "ai.items.layout_site": "Site connections: {n}",
  "ai.items.apply": {
   "one": "Apply # item",
   "other": "Apply # items"

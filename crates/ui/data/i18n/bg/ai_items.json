@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Разполагане отново",
  "ai.items.layout_cut": "Краища, свързани с част без захранващ източник: {ends}",
  "ai.items.layout_left": "Оставащи пресичания: {crossings}, несвързани краища: {ends}",
+ "ai.items.layout_site": "Връзки с външните мрежи: {n}",
  "ai.items.apply": {
   "one": "Приложи # точка",
   "other": "Приложи # точки"

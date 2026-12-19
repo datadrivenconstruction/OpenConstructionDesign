@@ -62,6 +62,9 @@ struct Unit<'a> {
     flow: f64,
     what: String,
     wall: Option<f64>,
+    /// It stands where the site network comes in: at an outer wall of the lowest storey, where
+    /// one has the place.
+    outer: bool,
 }
 
 /// Rooms with an air unit of their own: the ending of its systems' names, the storey it stands
@@ -71,6 +74,14 @@ struct AirPart {
     level: Option<usize>,
     flow: f64,
     rooms: Vec<usize>,
+}
+
+fn flow_of<'a>(m: &Model, of: impl Iterator<Item = &'a (i64, String)>) -> Result<f64, PlanError> {
+    let mut q = 0.0;
+    for t in of {
+        q += m.mep_port_flow(t.0, &t.1)?;
+    }
+    Ok(q)
 }
 
 /// Air of these rooms, m3/h: the larger of supply and extract.
@@ -224,11 +235,23 @@ impl Run<'_, '_, '_> {
     /// Stands a unit in the first of `rooms` with the place for it; its index in `puts`.
     fn unit(&mut self, rooms: &[usize], puts: &mut Vec<Put>, u: Unit<'_>) -> Option<usize> {
         let (w, d, h) = u.size;
-        let hit = rooms.iter().find_map(|&i| {
-            let low = self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2;
-            let s = if low { None } else { self.b.along(i, 1, w, d, u.wall.is_some(), &[]).first().copied() };
-            s.map(|s| (i, s))
-        });
+        // where the site comes in: the outer walls of the lowest storey, else any wall
+        let ground: Vec<usize> = rooms.iter().copied().filter(|i| self.b.rooms[*i].level == 0).collect();
+        let mut tries = vec![(false, rooms.to_vec())];
+        if u.outer {
+            tries.insert(0, (true, ground));
+        }
+        let mut hit = None;
+        for (outer, i) in tries.into_iter().flat_map(|(o, l)| l.into_iter().map(move |i| (o, i))) {
+            if self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2 {
+                continue;
+            }
+            let fit = Fit { hosted: u.wall.is_some(), outer, ..Fit::default() };
+            if let Some(s) = self.b.spread(i, 1, (w, d), &fit, &[]).first() {
+                hit = Some((i, *s));
+                break;
+            }
+        }
         let Some((room, s)) = hit else {
             self.rep.not_done.push(format!("{}: no room has the place for the {}", u.what, u.family));
             return None;
@@ -521,13 +544,14 @@ impl Run<'_, '_, '_> {
         let mut puts: Vec<Put> = vec![];
         // (index in `puts`, net it feeds, connector)
         let mut sources: Vec<(usize, String, &str)> = vec![];
-        let has = |g: &str| nets.iter().any(|n| n.group == g);
+        let groups: HashSet<&str> = nets.iter().map(|n| n.group).collect();
+        let has = |g: &str| groups.contains(g);
         for p in parts.iter().filter(|_| vent) {
             let supply = format!("Supply air{}", p.label);
             let Some(riser) = nets.iter().find(|n| n.name == supply).map(|n| n.riser) else { continue };
             let (ty, l, w, h) = air_unit(p.flow);
             let what = format!("supply and extract air{} {} m3/h", p.label, p.flow.round());
-            let u = Unit { family: "Air Handling Unit", ty, size: (l, w + 0.1, h), flow: p.flow, what, wall: None };
+            let u = Unit { family: "Air Handling Unit", ty, size: (l, w + 0.1, h), flow: p.flow, what, wall: None, outer: false };
             // in the rooms it serves, beside its riser; a common one in the plant room
             let mut near: Vec<usize> = rooms.clone();
             if !p.label.is_empty() {
@@ -545,17 +569,39 @@ impl Run<'_, '_, '_> {
         if has("heating") {
             let flow = heat / (4186.0 * assume::HEAT_DT);
             let what = format!("heating {:.1} kW", heat / 1000.0);
-            let u = Unit { family: "Heat Generator", ty: "Floor unit", size: (0.8, 0.8, 1.5), flow, what, wall: None };
+            let u = Unit { family: "Heat Generator", ty: "Floor unit", size: (0.8, 0.8, 1.5), flow, what, wall: None, outer: false };
             if let Some(i) = self.unit(&rooms, &mut puts, u) {
                 sources.extend([(i, "Heating".into(), "Supply"), (i, "Heating return".into(), "Return")]);
             }
         }
+        let mut pump = None;
         if has("sprinklers") {
             let flow = heads.min(assume::HEADS) as f64 * 1.5;
             let what = format!("sprinklers {flow:.0} l/s");
-            let u = Unit { family: "Fire Pump", ty: "Booster", size: (2.4, 0.9, 0.8), flow, what, wall: None };
+            let u = Unit { family: "Fire Pump", ty: "Booster", size: (2.4, 0.9, 0.8), flow, what, wall: None, outer: false };
             if let Some(i) = self.unit(&rooms, &mut puts, u) {
                 sources.push((i, "Sprinkler".into(), "Outlet"));
+                let entry = Unit {
+                    family: "Fire Water Entry",
+                    ty: "DN100",
+                    size: (0.6, 0.35, 1.2),
+                    flow,
+                    what: format!("water of the sprinkler pump {flow:.0} l/s"),
+                    wall: Some(0.9),
+                    outer: true,
+                };
+                // the rooms beside the pump first
+                let at = (puts[i].spec.place.at.0, puts[i].spec.place.at.1);
+                let mut near: Vec<usize> = rooms.clone();
+                near.sort_by(|a, b| {
+                    let far = |i: usize| (self.b.rooms[i].area.clearance(at) * 10.0).round() as i64 * i64::from(!self.b.rooms[i].area.contains(at));
+                    self.b.rooms[*a].level.cmp(&self.b.rooms[*b].level).then(far(*a).cmp(&far(*b)))
+                });
+                if let Some(e) = self.unit(&near, &mut puts, entry) {
+                    nets.push(Net::new("sprinklers", "Fire water", SystemKind::Sprinkler, 0.06, 0.3));
+                    sources.push((e, "Fire water".into(), "Outlet"));
+                    pump = Some(i);
+                }
             }
         }
         if has("water") {
@@ -566,6 +612,7 @@ impl Run<'_, '_, '_> {
                 flow: 0.0,
                 what: "cold water supply".into(),
                 wall: Some(0.9),
+                outer: true,
             };
             if let Some(i) = self.unit(&rooms, &mut puts, u) {
                 sources.push((i, "Cold water".into(), "Outlet"));
@@ -580,6 +627,7 @@ impl Run<'_, '_, '_> {
                 flow: 0.0,
                 what: "hot water".into(),
                 wall: Some(0.0),
+                outer: false,
             };
             if let Some(i) = self.unit(&rooms, &mut puts, u) {
                 puts[i].role = "heater";
@@ -700,6 +748,7 @@ impl Run<'_, '_, '_> {
                 _ if n.kind == SystemKind::SupplyAir => of(&n.rooms, with("supply", "Air")),
                 _ if n.kind == SystemKind::ReturnAir => of(&n.rooms, with("extract", "Air")),
                 "Sprinkler" => with("sprinkler", "Inlet"),
+                "Fire water" => pump.map(|i: usize| (ids[i], "Inlet".to_string())).into_iter().collect(),
                 "Heating" => with("radiator", "Supply"),
                 "Heating return" => with("radiator", "Return"),
                 "Chilled water" => with("cooling", "CHWS"),
@@ -708,7 +757,7 @@ impl Run<'_, '_, '_> {
                 "Hot water" => hot.clone(),
                 _ => vec![],
             });
-            n.heads = (n.kind == SystemKind::Sprinkler).then_some(assume::HEADS);
+            n.heads = (n.name == "Sprinkler").then_some(assume::HEADS);
         }
         // the devices of the power net are gathered storey by storey
         nets.retain(|n| !n.to.is_empty() || n.kind == SystemKind::Power);
@@ -802,6 +851,7 @@ impl Run<'_, '_, '_> {
         }
         self.left_open(ids)?;
         self.unfed(&nets, puts, ids)?;
+        self.site_points(&nets, puts, ids)?;
         self.crossings()?;
         self.rep.rooms = self.b.rooms.iter().filter(|r| !r.core()).count();
         self.rep.served = served.into_iter().map(|(k, v)| (k, v.len())).collect();
@@ -831,6 +881,59 @@ impl Run<'_, '_, '_> {
             self.rep.open.insert("no network".to_string(), named(&rest));
         }
         self.rep.ends = self.open.iter().cloned().chain(rest).collect();
+        Ok(())
+    }
+
+    /// Where water comes in, drains leave and power is taken from the site: what is laid up to
+    /// there, its size and its flow.
+    fn site_points(&mut self, nets: &[Net], puts: &[Put], ids: &[i64]) -> Result<(), PlanError> {
+        let m = &self.cx.ed.model;
+        let net = m.mep_network(None)?;
+        let mut out = vec![];
+        let level = |z: f64| self.b.levels.iter().rev().find(|l| l.z <= z + 0.5).unwrap_or(&self.b.levels[0]).name.clone();
+        for n in nets.iter().filter(|n| n.name == "Cold water" || n.name == "Fire water") {
+            let Some(src) = &n.source else { continue };
+            let Some(node) = net.nodes.iter().find(|x| x.port.as_ref() == Some(src) && !x.arms.is_empty()) else { continue };
+            let flow = match n.kind {
+                SystemKind::Sprinkler => format!("{:.0} l/s", flow_of(m, n.to.iter())?),
+                // the hot water is heated cold water
+                _ => {
+                    let hot = nets.iter().filter(|o| o.kind == SystemKind::HotWater).flat_map(|o| &o.to);
+                    format!("{:.1} l/s with every tap open", flow_of(m, n.to.iter().chain(hot))?)
+                }
+            };
+            let size = m.mep_run(node.arms[0].0)?.size_label();
+            let what = ("comp".to_string(), src.0);
+            out.push(SitePoint { system: n.name.clone(), size, flow, what, level: level(node.at.2), at: node.at });
+        }
+        let systems = m.mep_systems()?;
+        for n in nets.iter().filter(|n| n.kind == SystemKind::Sanitary) {
+            let (Some(p), Some(sys)) = (n.riser, systems.iter().find(|s| s.name == n.name)) else { continue };
+            let mut low: Option<(f64, i64)> = None;
+            for id in m.mep_runs(Some(sys.id))? {
+                for q in m.mep_run(id)?.points {
+                    if dist((q.0, q.1), p) < 0.5 && low.is_none_or(|l| q.2 < l.0) {
+                        low = Some((q.2, id));
+                    }
+                }
+            }
+            let Some((z, id)) = low else { continue };
+            let flow = format!("{:.1} l/s from {} fixtures", flow_of(m, n.to.iter())?, n.to.len());
+            let size = m.mep_run(id)?.size_label();
+            let what = ("mep_run".to_string(), id);
+            out.push(SitePoint { system: n.name.clone(), size, flow, what, level: self.b.levels[0].name.clone(), at: (p.0, p.1, z) });
+        }
+        if let Some((b, id)) = puts.iter().zip(ids).find(|(p, _)| p.role == "board") {
+            let fed: Vec<(i64, String)> =
+                puts.iter().zip(ids).filter(|(p, _)| p.powered()).map(|(_, id)| (*id, "Power".to_string())).collect();
+            let at = m.component_ports(Some(*id))?.iter().find(|p| p.name == "Main").map(|p| p.at);
+            let flow = format!("{:.1} kW connected", flow_of(m, fed.iter())? / 1000.0);
+            let (what, level) = (("comp".to_string(), *id), self.b.levels.iter().find(|l| l.id == b.spec.place.level));
+            if let (Some(at), Some(l)) = (at, level) {
+                out.push(SitePoint { system: "Power".into(), size: String::new(), flow, what, level: l.name.clone(), at });
+            }
+        }
+        self.rep.site = out;
         Ok(())
     }
 
@@ -1067,7 +1170,7 @@ const CROSSINGS_NAMED: usize = 5;
 const UNFINISHED: &str = "not finished: tell the person how many crossings, open ends and ends no plant feeds (no_source) are left, by system, and that the card shows them; never call the services complete";
 const PRELIMINARY: &str = "preliminary sizing from the assumptions below; a services engineer must verify it";
 /// What no layout covers; the reply says so each time.
-const LEFT: &str = "outdoor air intake, discharge and drain vents through the roof, condensate drains, valves, dampers, controls and the connection to the site networks";
+const LEFT: &str = "outdoor air intake, discharge and drain vents through the roof, condensate drains, valves, dampers, controls, the fuel or heat supply of the heat generator and the site networks beyond the points in site_connections";
 
 /// Plan: the services of the whole building from one call.
 pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1132,6 +1235,19 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     out.list("systems", &rep.systems);
     out.list("plant", &rep.plant);
     out.put("assumptions", &json!(rep.assumed));
+    let site: Vec<J> = rep
+        .site
+        .iter()
+        .map(|s| {
+            let at = [fmt::num(s.at.0), fmt::num(s.at.1), fmt::num(s.at.2)];
+            let mut o = json!({"system": s.system, "flow": s.flow, "level": s.level, "at": at, "id": format!("{}:{}", s.what.0, s.what.1)});
+            if !s.size.is_empty() {
+                o["size"] = json!(s.size);
+            }
+            o
+        })
+        .collect();
+    out.put("site_connections", &json!(site));
     out.put("not_drawn", &json!(LEFT));
     out.list("risers", &rep.risers);
     Ok(out.finish().into())
