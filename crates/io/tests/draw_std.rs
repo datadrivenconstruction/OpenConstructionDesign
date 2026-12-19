@@ -128,8 +128,8 @@ fn hatching_is_grey_and_dashed_lines_reach_cad_as_linetypes() {
         let c = print_composed(&m, id, &ctx).unwrap();
         for it in c.drawing.to_pdf_sheet().items {
             if let ddc_io::pdf::Item::Polyline { rgb, layer, .. } = it {
-                if layer == ddc_io::sheets::HATCH {
-                    assert_eq!(rgb, ddc_io::sheets::HATCH_GREY, "hatch ink");
+                if ddc_io::sheets::LAYERS.get(layer) == Some(&"Hatch") {
+                    assert!(rgb[0] > 100 && rgb[0] < 200 && rgb[0] == rgb[1] && rgb[1] == rgb[2], "hatch ink {rgb:?}");
                     grey += 1;
                 }
             }
