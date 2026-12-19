@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Sobrepostos: {names}",
  "dset.audit.stamp_empty": "Vazio no carimbo: {names}",
  "dset.audit.build": "Notas do desenho: {names}",
- "dset.warn.rooms_max": "As plantas ampliadas mostram {n} áreas molhadas; outras {rest} de tamanhos diferentes ficam de fora, limite de um conjunto"
+ "dset.warn.rooms_max": "As plantas ampliadas mostram {n} áreas molhadas; outras {rest} de tamanhos diferentes ficam de fora, limite de um conjunto",
+ "dset.title.foundation": "Planta de fundações de {level}",
+ "dset.site.storeys": "Pavimentos: {n}",
+ "dset.site.entrance": "Entrada",
+ "dset.roof.ridge": "Cumeeira",
+ "dset.roof.eaves": "Beiral",
+ "dset.stair.risers": "{n} espelhos {rise}, piso {going}"
 }

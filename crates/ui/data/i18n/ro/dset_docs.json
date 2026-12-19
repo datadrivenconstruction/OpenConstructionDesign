@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Se suprapun: {names}",
  "dset.audit.stamp_empty": "Gol în cartuș: {names}",
  "dset.audit.build": "Note de desen: {names}",
- "dset.warn.rooms_max": "Planurile detaliate arată {n} grupuri sanitare; încă {rest} de alte dimensiuni sunt omise, limita unui set"
+ "dset.warn.rooms_max": "Planurile detaliate arată {n} grupuri sanitare; încă {rest} de alte dimensiuni sunt omise, limita unui set",
+ "dset.title.foundation": "Plan fundații {level}",
+ "dset.site.storeys": "Niveluri: {n}",
+ "dset.site.entrance": "Intrare",
+ "dset.roof.ridge": "Coamă",
+ "dset.roof.eaves": "Streașină",
+ "dset.stair.risers": "{n} contratrepte {rise}, lățimea treptei {going}"
 }
