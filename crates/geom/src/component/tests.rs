@@ -698,6 +698,7 @@ fn a_void_cuts_the_bodies_it_names() {
     let refused = |host: &str, cut: &str| build(host, cut, Lod::Fine).map(|b| b.volume).unwrap_err().to_string();
     assert!(refused("", &format!("{hole} z(0, 1m) cuts(C)")).contains("no body or group C; the bodies are A, B"));
     assert!(refused("", &format!("{hole} z(0, 1m) cuts(host)")).contains("hosted by a wall"));
+    assert!(refused("host ceiling\n", &format!("{hole} z(0, 1m) cuts(host)")).contains("a ceiling cannot be cut"));
     assert!(refused("", &format!("{hole} z(0, 0.5m) cuts(B)")).contains("meets none of the bodies it cuts (B)"));
     assert!(refused("", "extrude H rect(0, 0, 1m, 1m) z(0, 1m) cuts(B)").contains("add the word void"));
 }
