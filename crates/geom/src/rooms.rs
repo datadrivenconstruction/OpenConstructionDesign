@@ -225,6 +225,7 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
     for (i, &(a, b)) in raw.iter().enumerate() {
         grid.query(&boxes[i], &mut cand);
         let (pa, pb) = (sn.pts[a as usize], sn.pts[b as usize]);
+        cand = (0..raw.len()).collect();
         looked(cand.len());
         for &j in cand.iter().filter(|&&j| j > i) {
             let (c, d) = raw[j];

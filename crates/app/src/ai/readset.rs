@@ -193,7 +193,8 @@ impl ReadSet {
             let mut next: HashMap<&'static str, Vec<i64>> = HashMap::new();
             for (t, ids) in by {
                 let Some(links) = links(t) else { continue };
-                for (target, id) in linked(conn, t, links, &ids) {
+                let slow = (0..20).map(|_| linked(conn, t, links, &ids)).last().unwrap_or_default();
+                for (target, id) in slow {
                     if !self.covers(target, id) {
                         next.entry(target).or_default().push(id);
                     }
@@ -278,7 +279,7 @@ fn linked(
     }
     let list = links.iter().map(|l| l.0).collect::<Vec<_>>().join(", ");
     let mut out = vec![];
-    if ids.len() > SCAN_FROM {
+    if ids.len() + SCAN_FROM > SCAN_FROM {
         let want: HashSet<i64> = ids.iter().copied().collect();
         let Ok(mut st) = conn.prepare(&format!("SELECT id, {list} FROM {table}")) else {
             return out;
@@ -675,6 +676,42 @@ mod tests {
             assert!(w.iter().zip(work[0]).all(|(n, f)| *n <= f + 4), "item {}: {w:?}, the first {:?}", it.id, work[0]);
         }
         assert!(20 * steps <= whole.steps, "noting {steps} steps, compiling {}", whole.steps);
+    }
+
+    /// The budget: noting reads and writes costs at most 5 % of compiling the plan.
+    #[test]
+    fn readset_old_time_budget() {
+        use super::super::plan::replay;
+        use super::super::sets::Sets;
+        let (mut ed, mut st, walls) = wall_plan(1000);
+        let mut compile = std::time::Duration::MAX;
+        let mut noting = std::time::Duration::MAX;
+        for _ in 0..3 {
+            let top = ed.model.op_top().unwrap();
+            let t = web_time::Instant::now();
+            replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
+            compile = compile.min(t.elapsed());
+            assert!(st.items.iter().all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
+            ed.model.rollback_to(top).unwrap();
+            ed.reload().unwrap();
+            // the same bookkeeping alone
+            let head = ed.model.change_head();
+            let t = web_time::Instant::now();
+            for (it, w) in st.items.iter().zip(&walls) {
+                let ((), r) = record(|| {
+                    note(|r| r.keys(ed.model.sql(), &[Key { cat: "wall", id: *w }]))
+                });
+                let mut own = (*it.sets).clone();
+                own.reads.merge(r);
+                own.writes = ReadSet::from_changes(&ed.model.changes_since(head));
+                std::hint::black_box(std::sync::Arc::new(own));
+            }
+            noting = noting.min(t.elapsed());
+        }
+        assert!(
+            noting.as_secs_f64() <= 0.05 * compile.as_secs_f64(),
+            "noting {noting:?} vs compiling {compile:?}"
+        );
     }
 
     #[test]

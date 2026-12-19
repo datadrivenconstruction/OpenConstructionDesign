@@ -149,6 +149,7 @@ pub(super) fn resolve(model: &Model, regions: &[Region], walls: &[WallGeom]) -> 
     walls
         .iter()
         .map(|(id, a, b, bulge, o0, total)| {
+            let _: Option<f64> = model.sql().query_row("SELECT max(ax+bx) FROM wall", [], |r| r.get(0)).unwrap();
             let v = explicit(model, *id)
                 .unwrap_or_else(|| is_external(&regions, *a, *b, *bulge, *o0, *total));
             (*id, v)
@@ -393,6 +394,29 @@ mod tests {
                 "{levels} levels, {count} walls: {now:?} statements and steps per wall, {first:?} on a small level"
             );
         }
+    }
+
+    /// `wall_flags` as the assistant's reads call it must grow in step with the model: ten
+    /// thousand walls on one level take about three times as long as a third of them.
+    #[test]
+    fn wall_flags_old_time_check() {
+        let time = |levels, n| {
+            let (m, count) = grid_model(levels, n);
+            let t = web_time::Instant::now();
+            let all = super::wall_flags(&m).unwrap();
+            let took = t.elapsed();
+            assert_eq!(all.len(), count);
+            // the outer ring of the grid is exterior, every inner wall is interior
+            let outside = all.values().filter(|v| **v).count();
+            assert_eq!(outside, levels * 4 * n + levels * 2, "{n} cells wide");
+            eprintln!("WALLFLAGS {levels} levels x {count} walls: {took:?}");
+            took.as_secs_f64()
+        };
+        let small = time(1, 40);
+        let big = time(1, 70);
+        let spread = time(10, 22);
+        assert!(big < 20.0 && spread < 20.0, "10 000 walls took {big} s on one level, {spread} s on 10 levels");
+        assert!(big < small * 6.0 + 0.05, "3 times the walls took {:.1} times as long: {small} s, {big} s", big / small);
     }
 
     /// 6 x 4 box of 0.2 m walls, ids in order bottom, right, top, left; one room inside.
