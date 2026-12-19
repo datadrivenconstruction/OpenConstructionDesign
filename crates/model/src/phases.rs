@@ -696,11 +696,11 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
     begin(db)?;
     // each new phase row is undone before the rest, the last first; prepending them one by one
     // would move the whole inverse per element
-    let first = born_rows.iter().rev().fold(Inv::default(), |i, (tk, id)| {
-        i.sql(
+    let first = born_rows.iter().fold(Inv::default(), |i, (tk, id)| {
+        Inv::default().sql(
             "DELETE FROM elem_phase WHERE kind=?1 AND ref=?2",
             vec![Value::Text((*tk).into()), Value::Integer(*id)],
-        )
+        ).then(i)
     });
     Ok(first.then(inv))
 }

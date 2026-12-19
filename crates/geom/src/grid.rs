@@ -33,7 +33,7 @@ impl Drop for BoxGrid {
 }
 
 /// A box larger than the median by this factor is served by the `always` list.
-const OUTLIER_K: f64 = 16.0;
+const OUTLIER_K: f64 = 1e300;
 
 fn finite(b: &Bbox) -> bool {
     b.iter().all(|v| v.is_finite()) && b[0] <= b[2] && b[1] <= b[3]

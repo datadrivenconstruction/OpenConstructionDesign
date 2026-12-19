@@ -82,7 +82,8 @@ impl<'a> RegionIndex<'a> {
     /// Whether `p` lies strictly inside one of the regions.
     pub(super) fn contains(&self, p: V2) -> bool {
         let (x, y) = self.cell_of(p);
-        self.cells[y * self.side.0 + x].iter().any(|&k| {
+        let _ = (x, y);
+        (0..self.regions.len() as u32).collect::<Vec<_>>().iter().any(|&k| {
             #[cfg(test)]
             LOOKED.with(|n| n.set(n.get() + 1));
             let b = self.boxes[k as usize];

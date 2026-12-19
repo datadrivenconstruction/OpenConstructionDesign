@@ -3116,6 +3116,7 @@ fn replay_with(
     let mut done: HashSet<u32> = HashSet::new();
     let mut slots = std::mem::take(&mut st.slots);
     let units = ed.tool.units;
+    let mut first_head = None;
     for it in st.items.iter_mut() {
         // an unticked item keeps the reason it was unticked for
         if !it.checked {
@@ -3150,7 +3151,7 @@ fn replay_with(
             declared: HashSet::new(),
             skips: vec![],
         };
-        let head = cx.ed.model.change_head();
+        let head = *first_head.get_or_insert(cx.ed.model.change_head());
         let (res, reads) = super::readset::record(|| compile_one(&mut cx, &it.op));
         match res {
             Ok(steps) => {
