@@ -253,6 +253,59 @@ fn drawing_the_window_changes_nothing() {
     assert!(app.hvac_values.open && app.ed.revision == rev);
 }
 
+/// The command shows the button and writes nothing; the button is one undo step.
+#[test]
+fn the_room_loads_command_waits_for_the_button() {
+    let mut app = app();
+    app.sh.cat = Catalog::new(Lang::En);
+    let temps = |m: &mut Model| {
+        m.set_hvac_value("outdoor.heating_temp", Some(-12.0))?;
+        m.set_hvac_value("outdoor.cooling_temp", Some(32.0)).map(|_| ())
+    };
+    app.ed.run_op(OpFn(Arc::new(temps))).unwrap();
+    assert_eq!(crate::room_loads::blocked(&app.ed.model, None), None, "the scene can be calculated");
+    let state = |a: &EditorApp| (a.ed.model.content_hash().unwrap(), a.ed.revision, a.ed.undo_len());
+    let before = state(&app);
+
+    app.run("mep.room_loads");
+    crate::ui_kit::run_esc_frames(|c| window(&mut app, c));
+    assert!(!app.hvac_values.open);
+    assert_eq!(state(&app), before, "opened and cancelled");
+
+    app.run("mep.room_loads");
+    let (ctx, mut th) = crate::layout_contract::driven_ctx();
+    let id = egui::Id::new(("ddc.dialog", "hvac.values"));
+    let label = app.sh.cat.t("room_loads.run");
+    let mut pass = |app: &mut EditorApp, events: Vec<egui::Event>| {
+        crate::layout_contract::pass(&ctx, &mut th, id, events, &mut |c: &egui::Context| window(app, c))
+    };
+    let mut p = pass(&mut app, vec![]);
+    for _ in 0..12 {
+        p = pass(&mut app, vec![]);
+    }
+    assert_eq!(state(&app), before, "the open window waits");
+    let button = p.spans.iter().find(|s| s.0 == label).expect("the button is drawn").1;
+    let inner = p.inner.expect("the window is open");
+    assert!(inner.contains_rect(button), "the button is in view: {button:?} in {inner:?}");
+
+    let at = button.center();
+    let press = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    for e in [egui::Event::PointerMoved(at), press(true), press(false)] {
+        pass(&mut app, vec![e]);
+    }
+    let now = state(&app);
+    assert!(matches!(app.hvac_values.loads, Some((_, Ok(_)))), "calculated");
+    assert!(now.0 != before.0 && now.2 == before.2 + 1, "one undo step: {before:?} {now:?}");
+    app.run("edit.undo");
+    let back = state(&app);
+    assert_eq!((back.0, back.2), (before.0, before.2), "one undo takes all of it back");
+}
+
 #[test]
 fn a_legal_minimum_is_shown_as_the_law_has_it() {
     let f = field_of("nl", "vent.per_person");
