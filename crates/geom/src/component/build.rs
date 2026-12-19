@@ -6,6 +6,7 @@
 
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
 use super::look;
+use super::outline;
 use super::plant;
 use super::repeat::Chain;
 use super::smooth;
@@ -75,14 +76,14 @@ pub struct Built {
     pub plan: Vec<(V2, V2)>,
 }
 
-fn gerr(solid: &str, msg: impl Into<String>) -> FamilyError {
+pub(super) fn gerr(solid: &str, msg: impl Into<String>) -> FamilyError {
     FamilyError::Geometry {
         solid: solid.into(),
         msg: msg.into(),
     }
 }
 
-fn num(e: &Expr, r: &Resolved, d: Dim, what: &str) -> Result<f64, FamilyError> {
+pub(super) fn num(e: &Expr, r: &Resolved, d: Dim, what: &str) -> Result<f64, FamilyError> {
     let v = e
         .eval(&|s| r.nums.get(s).copied())
         .map_err(|m| gerr(what, m))?;
@@ -91,6 +92,9 @@ fn num(e: &Expr, r: &Resolved, d: Dim, what: &str) -> Result<f64, FamilyError> {
     }
     Ok(v.v)
 }
+
+/// Most points of a sweep: along the path times round the outline.
+const MAX_SWEPT: usize = 150_000;
 
 struct Prof {
     pts: Vec<V2>,
@@ -191,6 +195,29 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
                 hole: vec![],
             })
         }
+        Profile::Line(items) => {
+            let at = |n: usize| -> Result<(Vec<V2>, f64, V2), FamilyError> {
+                let t = outline::track(items, r, n, true, what)?;
+                let pts: Vec<V2> = t.pts.iter().map(|p| v2(p.x, p.y)).collect();
+                let chords = poly::area(&pts);
+                let a = chords + t.beyond;
+                let c = if a.abs() < 1e-15 { v2(0.0, 0.0) } else { (poly::centroid(&pts) * chords + t.moment) * (1.0 / a) };
+                Ok((pts, a, c))
+            };
+            let (mut pts, _, _) = at(n)?;
+            if pts.len() >= 3 && !simple(&pts) {
+                return Err(gerr(what, "profile crosses itself"));
+            }
+            // the same area at every level of detail
+            let (_, a, centroid) = at(96)?;
+            if pts.len() < 3 || a.abs() < 1e-12 {
+                return Err(gerr(what, "profile has no area"));
+            }
+            if a < 0.0 {
+                pts.reverse();
+            }
+            Ok(Prof { pts, area: a.abs(), centroid, circle: None, hole: vec![] })
+        }
         Profile::Curve(c, v) => {
             let k = v.len() - 1;
             let vals = v
@@ -258,7 +285,7 @@ impl Tf {
     }
     /// Counter-clockwise turn by `th` about the axis `ax` through `c`: for x the turn is in the
     /// (y, z) plane, for y in the (x, z) plane, as the profile of an extrusion along that axis.
-    fn turned(ax: Axis, th: f64, c: V3) -> Tf {
+    pub(super) fn turned(ax: Axis, th: f64, c: V3) -> Tf {
         let (s, k) = th.sin_cos();
         let m = match ax {
             Axis::Z => [[k, -s, 0.0], [s, k, 0.0], [0.0, 0.0, 1.0]],
@@ -769,8 +796,16 @@ fn shape(
         Shape::Sweep { profile, path, bend } => {
             let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
             let mut pts = vec![];
-            for q in path {
-                pts.push(v3(l(&q[0])?, l(&q[1])?, l(&q[2])?));
+            match outline::plain(path) {
+                Some(p) => {
+                    for q in &p {
+                        pts.push(v3(l(&q[0])?, l(&q[1])?, l(&q[2])?));
+                    }
+                }
+                None => pts = outline::track(path, r, lod.segments(), false, name)?.pts,
+            }
+            if pts.len() < 2 {
+                return Err(gerr(name, "path needs 2 or more points"));
             }
             if let Some(b) = bend {
                 let rad = l(b)?;
@@ -778,6 +813,12 @@ fn shape(
                     return Err(gerr(name, format!("bend radius must be 0 or more, got {rad}")));
                 }
                 pts = bent(&pts, rad, lod.segments());
+            }
+            if pts.len() * (p.pts.len() + p.hole.len()) > MAX_SWEPT {
+                return Err(gerr(name, format!(
+                    "the sweep has {} points along the path and {} in the outline, {MAX_SWEPT} together is the limit; use a simpler outline or fewer turns",
+                    pts.len(), p.pts.len() + p.hole.len()
+                )));
             }
             let mut dirs = vec![];
             for w in pts.windows(2) {
@@ -1117,6 +1158,14 @@ fn symbol_lines(
                 num(&a[4], r, ANGLE, "symbol")?,
             );
             arc(v2(l(&a[0])?, l(&a[1])?), l(&a[2])?, a0, a1, out)
+        }
+        SymShape::Drawn(i, closed) => {
+            let t = outline::track(i, r, lod.segments(), *closed, "symbol")?;
+            let pts: Vec<V2> = t.pts.iter().map(|p| v2(p.x, p.y)).collect();
+            out.extend(pts.windows(2).map(|w| (w[0], w[1])));
+            if *closed && pts.len() > 2 {
+                out.push((pts[pts.len() - 1], pts[0]));
+            }
         }
         SymShape::Poly(p, closed) => {
             let mut pts = vec![];

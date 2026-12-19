@@ -68,18 +68,21 @@ pub enum ProfileDef {
     /// `superellipse(cx, cy, rx, ry, n)`, `egg(cx, cy, width, length, k)`, and the hollow
     /// `ring(cx, cy, r_out, r_in)` and `frame(x0, y0, x1, y1, wall)`.
     Curve(String, Vec<String>),
+    /// `poly` with arcs and curves: its arguments as in the text (`outline`).
+    Line(Vec<String>),
 }
 
 /// Named outlines a definition may use, with their value counts.
-pub const CURVES: [(&str, usize); 6] =
-    [("ellipse", 4), ("rrect", 5), ("superellipse", 5), ("egg", 5), ("ring", 4), ("frame", 5)];
+pub const CURVES: [(&str, usize); 7] =
+    [("ngon", 4), ("ellipse", 4), ("rrect", 5), ("superellipse", 5), ("egg", 5), ("ring", 4), ("frame", 5)];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormShape {
     Extrude { profile: ProfileDef, dir: Axis, from: String, to: String },
     /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
     Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
-    Sweep { profile: ProfileDef, path: Vec<[String; 3]> },
+    /// `path`: coordinates, three for a point, and the items of `outline`.
+    Sweep { profile: ProfileDef, path: Vec<String> },
     Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String, dir: Axis },
     /// Outlines at heights along `dir` (same vertex count), joined in order.
     Loft { sections: Vec<ProfileDef>, at: Vec<String>, dir: Axis },
@@ -123,8 +126,8 @@ pub struct SymDef {
     /// `line(x0, y0, x1, y1)`, `arc(cx, cy, r, a0, a1)`, `circle(cx, cy, r)`, `rect(x0, y0, x1, y1)`.
     pub shape: String,
     pub args: Vec<String>,
-    /// Polyline points for `poly` (open) and `loop` (closed).
-    pub points: Vec<[String; 2]>,
+    /// Polyline points for `poly` (open) and `loop` (closed): two values each, or items of `outline`.
+    pub points: Vec<String>,
     pub detail: Vec<String>,
     pub visible: Option<String>,
     /// Placement clauses as of a form.
@@ -389,7 +392,7 @@ impl FamilyDef {
                 (format!("/connectors/{i}"), v)
             }))
             .chain(self.symbols.iter().enumerate().map(|(i, s)| {
-                let v: Vec<&str> = s.args.iter().chain(s.points.iter().flatten()).map(|s| s.as_str()).collect();
+                let v: Vec<&str> = s.args.iter().chain(&s.points).map(|s| s.as_str()).collect();
                 (format!("/symbols/{i}"), v)
             }))
             .chain(self.nests.iter().enumerate().flat_map(|(i, n)| {
@@ -465,7 +468,7 @@ impl FamilyDef {
             let Some((_, n)) = SYMBOLS.iter().find(|(k, _)| *k == s.shape) else {
                 return Err(rej(path, "invalid", "a symbol is line, arc, circle, rect, poly or loop"));
             };
-            if *n != s.args.len() || (*n == 0) != (s.points.len() >= 2) {
+            if *n != s.args.len() || (*n == 0) != (s.points.len() >= 4 || s.points.iter().any(|p| p.contains('('))) {
                 let m = match n {
                     0 => format!("{} needs 2 or more points", s.shape),
                     n => format!("{} needs {n} values", s.shape),
@@ -629,7 +632,7 @@ impl FamilyDef {
             }
             let body = match s.points.is_empty() {
                 true => s.args.iter().map(|a| a.trim()).collect::<Vec<_>>().join(", "),
-                false => join(&s.points),
+                false => flat(&s.points),
             };
             l.push_str(&format!(" {}({body})", s.shape));
             if let Some(p) = &s.pattern {
@@ -759,6 +762,10 @@ fn dir_clause(d: Axis) -> &'static str {
     }
 }
 
+fn flat(v: &[String]) -> String {
+    v.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", ")
+}
+
 fn join<const N: usize>(v: &[[String; N]]) -> String {
     v.iter()
         .map(|p| p.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", "))
@@ -772,7 +779,8 @@ impl ProfileDef {
             ProfileDef::Rect(a) => format!("rect({})", join(std::slice::from_ref(a))),
             ProfileDef::Circle(a) => format!("circle({})", join(std::slice::from_ref(a))),
             ProfileDef::Poly(p) => format!("poly({})", join(p)),
-            ProfileDef::Curve(n, a) => format!("{n}({})", a.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", ")),
+            ProfileDef::Curve(n, a) => format!("{n}({})", flat(a)),
+            ProfileDef::Line(a) => format!("poly({})", flat(a)),
         }
     }
     fn exprs(&self) -> Vec<&str> {
@@ -780,7 +788,7 @@ impl ProfileDef {
             ProfileDef::Rect(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Circle(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Poly(p) => p.iter().flatten().map(|s| s.as_str()).collect(),
-            ProfileDef::Curve(_, a) => a.iter().map(|s| s.as_str()).collect(),
+            ProfileDef::Curve(_, a) | ProfileDef::Line(a) => a.iter().map(|s| s.as_str()).collect(),
         }
     }
 }
@@ -809,7 +817,7 @@ impl FormDef {
                 }
             ),
             FormShape::Sweep { profile, path } => {
-                format!("sweep {} {} path({})", self.name, profile.text(), join(path))
+                format!("sweep {} {} path({})", self.name, profile.text(), flat(path))
             }
             FormShape::Blend { bottom, top, from, to, dir } => format!(
                 "blend {} {} {} z({}, {}){}",
@@ -890,7 +898,7 @@ impl FormDef {
             }
             FormShape::Sweep { profile, path } => {
                 let mut v = profile.exprs();
-                v.extend(path.iter().flatten().map(|s| s.as_str()));
+                v.extend(path.iter().map(|s| s.as_str()));
                 v
             }
             FormShape::Blend { bottom, top, from, to, .. } => {

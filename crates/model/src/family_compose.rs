@@ -735,6 +735,12 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
             }
             J::Array(a) => a.iter_mut().enumerate().for_each(|(i, x)| walk(x, u, format!("{path}/{i}"), out)),
             J::Object(m) => m.iter_mut().for_each(|(k, x)| match (k.as_str(), x) {
+                // a side count, the angle of an arc and the count of repeated points are no lengths
+                ("ngon", J::Array(a)) => a.iter_mut().take(3).enumerate().for_each(|(i, y)| walk(y, u, format!("{path}/{k}/{i}"), out)),
+                ("arc", J::Array(a)) => a.iter_mut().enumerate().for_each(|(i, y)| {
+                    walk(y, if i == 0 { u.map(|_| "deg") } else { u }, format!("{path}/{k}/{i}"), out)
+                }),
+                ("each", J::Array(a)) => a.iter_mut().enumerate().skip(2).for_each(|(i, y)| walk(y, u, format!("{path}/{k}/{i}"), out)),
                 // the 5th value of these profiles is a plain number (exponent, egg factor)
                 ("superellipse" | "egg", J::Array(a)) => {
                     a.iter_mut().take(4).enumerate().for_each(|(i, y)| walk(y, u, format!("{path}/{k}/{i}"), out))
@@ -909,7 +915,10 @@ fn copy_numbers(v: &J, out: &mut Vec<String>) {
             out.extend(s.split("each(").skip(1).filter_map(|t| t.split(',').next()).map(|n| n.trim().to_string()))
         }
         J::Array(a) => a.iter().for_each(|x| copy_numbers(x, out)),
-        J::Object(m) => m.get("pattern").into_iter().for_each(|x| copy_numbers(x, out)),
+        J::Object(m) => {
+            out.extend(m.get("each").and_then(|e| e[0].as_str()).map(str::to_string));
+            m.values().for_each(|x| copy_numbers(x, out))
+        }
         _ => {}
     }
 }
