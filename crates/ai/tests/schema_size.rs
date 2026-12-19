@@ -26,6 +26,57 @@ fn all_groups() -> BTreeSet<String> {
 /// The dearest single on-demand tool, as it lands on top of every loaded group.
 const MAX_ON_DEMAND_ONE: u64 = 1_200;
 
+/// What passed a cap and which tools weigh most, so that the reader knows where to cut; `None`
+/// within it.
+fn over_cap(what: &str, tools: &[ddc_ai::ToolSchema], cap: u64) -> Option<String> {
+    let got = tokens_est(tools);
+    let top: Vec<String> = toolset::biggest(tools, 10).iter().map(|(n, t)| format!("{n} {t}")).collect();
+    (got > cap).then(|| {
+        format!("{what}: {got} > {cap}; the biggest: {}. A rare tool belongs in an on_demand group of data/tool_groups.json", top.join(", "))
+    })
+}
+
+#[test]
+fn a_passed_cap_names_the_biggest_tools() {
+    let _off = toolset::generator_tools_scope(false);
+    let tools = chat_schemas(Mode::Propose, true, &all_groups());
+    let all = tokens_est(&tools);
+    assert_eq!(over_cap("all groups", &tools, all), None);
+    let said = over_cap("all groups", &tools, all - 1).expect("one token over is over");
+    let cost = |t: &ddc_ai::ToolSchema| tokens_est(std::slice::from_ref(t));
+    let dearest = tools.iter().max_by_key(|t| cost(t)).unwrap();
+    assert!(said.contains(&format!("{} {}", dearest.name, cost(dearest))) && said.contains("> "), "{said}");
+    let named = tools.iter().filter(|t| said.contains(&format!("{} {}", t.name, cost(t)))).count();
+    assert!(named >= 10, "{named} named: {said}");
+}
+
+/// What a plain request costs with its subject loaded: that one group, not all about editing.
+#[test]
+fn a_plain_edit_starts_far_below_the_caps() {
+    let _off = toolset::generator_tools_scope(false);
+    let cost = |text: &str| {
+        let loaded = toolset::intent_groups(text).iter().map(|s| s.to_string()).collect();
+        tokens_est(&chat_schemas(Mode::Propose, true, &loaded))
+    };
+    let mut over = Vec::new();
+    for (text, cap) in [
+        ("Make the north wall 300 mm thick", 4_300),
+        ("Move the door one metre to the left", 6_300),
+        ("Add a new level at 9 m", 6_900),
+        ("Change the wall type of the north wall", 5_900),
+        ("Build a two-storey house with three bedrooms", 5_900),
+        ("Route a supply duct to every room", 6_700),
+        ("Make a terrain from these points", 5_100),
+    ] {
+        let got = cost(text);
+        eprintln!("tokens with the subject loaded: {got} ({text})");
+        if got > cap {
+            over.push(format!("{text}: {got} > {cap}"));
+        }
+    }
+    assert!(over.is_empty(), "{over:?}");
+}
+
 #[test]
 fn the_chat_schemas_stay_within_their_token_caps() {
     let on = toolset::generator_tools_scope(true);
@@ -33,11 +84,15 @@ fn the_chat_schemas_stay_within_their_token_caps() {
     let all_on = tokens_est(&chat_schemas(Mode::Propose, true, &all_groups()));
     let delivery: BTreeSet<String> = ["delivery".to_string()].into();
     let delivery_cost = tokens_est(&chat_schemas(Mode::Propose, true, &delivery)).saturating_sub(core_on);
+    let said_on = over_cap("all groups, generators on", &chat_schemas(Mode::Propose, true, &all_groups()), MAX_ALL_ON);
+    let said_core = over_cap("core, generators on", &chat_schemas(Mode::Propose, true, &BTreeSet::new()), MAX_CORE_ON);
     drop(on);
     let off = toolset::generator_tools_scope(false);
     let core_off = tokens_est(&chat_schemas(Mode::Propose, true, &BTreeSet::new()));
     let all_off = tokens_est(&chat_schemas(Mode::Propose, true, &all_groups()));
+    let said_off = over_cap("all groups, generators off", &chat_schemas(Mode::Propose, true, &all_groups()), MAX_ALL_OFF);
     drop(off);
+    eprintln!("free: all groups on {}, off {}", MAX_ALL_ON.saturating_sub(all_on), MAX_ALL_OFF.saturating_sub(all_off));
     eprintln!(
         "schema tokens: all groups on {all_on}, core on {core_on}, delivery adds {delivery_cost}; \
          all groups off {all_off}, core off {core_off}"
@@ -53,7 +108,8 @@ fn the_chat_schemas_stay_within_their_token_caps() {
             over.push(format!("{what}: {got} > {cap}"));
         }
     }
-    assert!(over.is_empty(), "over the cap: {over:?}");
+    let said: Vec<String> = [said_on, said_core, said_off].into_iter().flatten().collect();
+    assert!(over.is_empty(), "over the cap: {over:?}\n{}", said.join("\n"));
 }
 
 /// The node a pointer such as `update_elements.target` or `create_drawing_set.drawings#1.pen_set`
@@ -147,6 +203,29 @@ fn a_group_loaded_later_only_appends_and_the_core_prefix_stays() {
     for (a, b) in core.iter().zip(&with) {
         assert_eq!((&a.name, a.input_schema.to_string()), (&b.name, b.input_schema.to_string()));
     }
+}
+
+/// Whatever the order of loading, a request repeats the one before it and adds at the end: the
+/// provider reads the old list from its cache. A cache point is looked for at most 20 blocks back.
+#[test]
+fn what_is_loaded_later_is_appended_whatever_its_place_in_the_file() {
+    let _on = toolset::generator_tools_scope(true);
+    let (mut order, mut loaded) = (Vec::new(), BTreeSet::new());
+    let mut before = toolset::chat_schemas_in(Mode::Propose, true, &order);
+    for name in ["mep", "edit_mass", "modify", "outlines", "data"] {
+        loaded.insert(name.to_string());
+        toolset::load_order(&mut order, &loaded);
+        let now = toolset::chat_schemas_in(Mode::Propose, true, &order);
+        assert!(now.len() > before.len(), "{name} adds nothing");
+        for (a, b) in before.iter().zip(&now) {
+            assert_eq!((&a.name, &a.description, a.input_schema.to_string()), (&b.name, &b.description, b.input_schema.to_string()), "{name}");
+        }
+        let names: BTreeSet<&str> = now.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names.len(), now.len(), "{name}: a tool is sent twice");
+        before = now;
+    }
+    let long: Vec<_> = toolset::groups().iter().filter(|g| g.tools.len() >= 20).map(|g| &g.name).collect();
+    assert!(long.is_empty(), "groups longer than the cache look-back: {long:?}");
 }
 
 #[test]

@@ -246,6 +246,9 @@ thread_local! {
     static VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// Rows written, by table.
+type Written = std::collections::HashMap<String, std::collections::HashSet<i64>>;
+
 /// Pairs (opening, component) on one wall that stand at the same place and are both unlinked.
 const PAIRS: &str = "SELECT o.id, c.id, c.ctype, o.kind, o.width, o.height, \
      ABS(c.x-o.along-o.width/2)<?2 AND ABS(c.z-o.sill)<?2 \
@@ -253,11 +256,17 @@ const PAIRS: &str = "SELECT o.id, c.id, c.ctype, o.kind, o.width, o.height, \
      FROM comp c JOIN opening o ON o.wall=c.host_wall \
      WHERE c.id NOT IN (SELECT comp FROM opening_comp)";
 
-/// After an operation that wrote the rows `openings` and `comps`: the fill of a deleted opening
+/// After an operation that wrote the rows `wrote` of `opening` and `comp`: the fill of a deleted opening
 /// goes with it, a link without its component goes, and a door or window opening whose fill came
 /// in as a loose component of the wall (paste, array, import) is linked to it again, so it stands
 /// once. Reads only the written rows and the walls they are in.
-pub(crate) fn after_op(db: &Connection, openings: &[i64], comps: &[i64], inv: Inv) -> Result<Inv, Error> {
+pub(crate) fn after_op(db: &Connection, wrote: &Written, inv: Inv) -> Result<Inv, Error> {
+    let ids = |table: &str| -> Vec<i64> {
+        let mut v: Vec<i64> = wrote.get(table).into_iter().flatten().copied().collect();
+        v.sort_unstable();
+        v
+    };
+    let (openings, comps) = (ids("opening"), ids("comp"));
     if openings.is_empty() && comps.is_empty() {
         return Ok(inv);
     }
@@ -271,10 +280,10 @@ pub(crate) fn after_op(db: &Connection, openings: &[i64], comps: &[i64], inv: In
             "SELECT opening, comp, 0 FROM opening_comp WHERE comp=?1 AND comp NOT IN (SELECT id FROM comp)",
         )?;
         let row = |r: &rusqlite::Row<'_>| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
-        for &id in openings {
+        for &id in &openings {
             gone.extend(by_opening.query_row([id], row).optional()?);
         }
-        for &id in comps {
+        for &id in &comps {
             gone.extend(by_comp.query_row([id], row).optional()?);
         }
     }
@@ -290,7 +299,7 @@ pub(crate) fn after_op(db: &Connection, openings: &[i64], comps: &[i64], inv: In
         }
     }
     let mut loose: std::collections::BTreeMap<(i64, i64), (i64, String, f64, f64)> = Default::default();
-    for (cond, ids) in [("o.id", openings), ("c.id", comps)] {
+    for (cond, ids) in [("o.id", &openings), ("c.id", &comps)] {
         let mut st = db.prepare_cached(&format!("{PAIRS} AND {cond}=?1"))?;
         for &id in ids {
             let mut rows = st.query(params![id, SAME_PLACE])?;

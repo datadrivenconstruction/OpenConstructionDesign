@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Editorul s-a oprit",
+ "web_stop.kept": "O eroare internă a oprit editorul. Reîncărcați pagina pentru a continua; dacă modificările nu erau încă salvate, ultima lor copie va fi oferită după aceea.",
+ "web_stop.lost": "O eroare internă a oprit editorul. Reîncărcați pagina pentru a-l porni din nou. Modificările făcute după ultimul export s-au pierdut.",
+ "web_stop.reload": "Reîncarcă"
+}

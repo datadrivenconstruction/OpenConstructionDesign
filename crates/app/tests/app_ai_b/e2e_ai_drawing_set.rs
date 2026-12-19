@@ -260,3 +260,33 @@ fn a_model_without_axes_gets_them_with_the_permit_set_in_one_call() {
     assert_eq!(again["unchanged"], true, "{again}");
     assert!(again["axes_added"].is_null(), "{again}");
 }
+
+/// The stage and the disciplines choose the sheets; the answer says what the set added to the
+/// model itself and what the model has nothing for, and a later call without a stage keeps it.
+#[test]
+fn a_construction_set_tells_what_it_added_and_what_it_could_not_make() {
+    use ddc_io::sheets::{dset_samples::{sample_into, Sample}, scope_of, Stage};
+    let mut ed = Editor::new_in_memory().unwrap();
+    sample_into(&mut ed.model, Sample::House).unwrap();
+    ed.reload().unwrap();
+    let args = json!({"title": "Drawings", "language": "en", "stage": "construction", "issue": {"mark": "A", "description": "First issue"}});
+    let (mut s, p) = run(&mut ed, vec![tool("create_drawing_set", args)]);
+    let r = tool_results(&p);
+    assert!(!r[0].1, "{r:?}");
+    let v: serde_json::Value = serde_json::from_str(&r[0].0).unwrap();
+    assert_eq!(v["rooms_numbered"], 8, "{v}");
+    assert!(v["axes_added"].as_u64().unwrap_or(0) >= 4, "{v}");
+    let left = v["not_made"].as_array().unwrap_or_else(|| panic!("{v}"));
+    assert!(left.iter().any(|x| x.as_str().unwrap().contains("ceiling")), "{v}");
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    let sheet = set_ids(&ed)[0];
+    assert_eq!(ed.model.sheet_revision_rows(sheet).unwrap().last().map(|r| r.mark.clone()), Some("A".into()));
+    let n = set_ids(&ed).len();
+    let (_, p) = run(&mut ed, vec![tool("create_drawing_set", json!({"title": "Drawings", "language": "en"}))]);
+    let r = tool_results(&p);
+    let v: serde_json::Value = serde_json::from_str(&r[0].0).unwrap();
+    assert_eq!(v["unchanged"], true, "the stage of the project is kept: {v}");
+    assert_eq!(set_ids(&ed).len(), n);
+    assert_eq!(scope_of(&ed.model).unwrap().expect("a scope").0, Stage::Construction);
+}

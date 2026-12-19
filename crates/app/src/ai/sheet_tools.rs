@@ -18,7 +18,7 @@ use super::plan::PlanOp;
 use super::session::{Core, Done};
 
 /// Scales offered when a view does not fit, finest first.
-const FIT_SCALES: [f64; 10] = [20.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0, 250.0, 400.0, 500.0];
+pub(super) const FIT_SCALES: [f64; 10] = [20.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0, 250.0, 400.0, 500.0];
 /// Paper distance of the first and the second chain from the drawing, mm.
 const TIER_MM: [f64; 2] = [10.0, 18.0];
 /// Room kept about a chain for its labels when a crop must show it, mm.
@@ -28,7 +28,7 @@ const LEVEL_RUN: f64 = 1.0;
 /// Points closer than this are one point of a chain, m.
 const SAME: f64 = 0.01;
 
-fn coded(code: ErrorCode, why: impl std::fmt::Display) -> String {
+pub(super) fn coded(code: ErrorCode, why: impl std::fmt::Display) -> String {
     CmdError::wire(code, why)
 }
 
@@ -37,7 +37,7 @@ fn r1(x: f64) -> J {
 }
 
 /// The JSON answer `text` with `key` set to `v` at its end, cleaned as every answer is.
-fn with_json(done: &mut Done, key: &str, v: &J) {
+pub(super) fn with_json(done: &mut Done, key: &str, v: &J) {
     let mut flagged = 0;
     let clean = fmt::sanitize(v, &mut flagged);
     if let Some(head) = done.reply.text.trim_end().strip_suffix('}') {
@@ -47,7 +47,7 @@ fn with_json(done: &mut Done, key: &str, v: &J) {
 }
 
 /// `view:ID` or `level:ID`, and the name of what a viewport shows.
-fn label_of(m: &Model, v: &ViewportDef) -> (String, String) {
+pub(super) fn label_of(m: &Model, v: &ViewportDef) -> (String, String) {
     match v.view {
         ViewRef::Plan { level, .. } => {
             let name = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == level)).map(|x| x.1);
@@ -182,6 +182,7 @@ pub fn place_viewport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     let (key, vname) = label_of(m, &old);
     let def = ViewportDef { center, scale, ..old };
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Viewport { id: vp, def }))?;
+    c.show_sheet = Some(sheet);
     with_json(&mut done, "sheet", &json!(format!("{} {}", fmt::text(&number), fmt::text(&name))));
     with_json(&mut done, "view", &json!(format!("{key} {}", fmt::text(&vname)).trim()));
     with_json(&mut done, "scale", &fmt::num(scale));
@@ -347,24 +348,15 @@ fn union(c: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     [c[0].min(b[0]), c[1].min(b[1]), c[2].max(b[2]), c[3].max(b[3])]
 }
 
-/// `dimension_view`: a height chain (every level, the drawing's top and bottom, then the
-/// overall height) and a width chain (the grids, then the overall width) on a section or
-/// elevation; a rerun replaces the chains of the same direction.
-pub fn dimension_view(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let view = match super::view_cmds::view_arg(c, a)? {
-        ViewKey::Section(id) => id,
-        _ => {
-            let why = bad("view", "needs a section or elevation (view:ID or its name); plans get their chains from annotate_plans");
-            return Err(coded(ErrorCode::InvalidArgs, why));
-        }
-    };
-    let axes: &[bool] = match a["axis"].as_str().unwrap_or("both") {
-        "both" => &[true, false],
-        "height" => &[true],
-        "width" => &[false],
-        _ => return Err(coded(ErrorCode::InvalidArgs, bad("axis", "needs height, width or both"))),
-    };
-    let m = &c.ed.model;
+/// What dimensioning a view comes to: the step, and per direction the spans in millimetres.
+pub struct Dims {
+    pub step: DimsStep,
+    report: Vec<J>,
+    places: Vec<(i64, i64)>,
+}
+
+/// The chains of section or elevation `view` as the model stands: in height (`true`) and width.
+pub fn dims_of(m: &Model, view: i64, axes: &[bool]) -> Result<Dims, String> {
     let places = m.placements(ViewRef::View(view)).map_err(|e| e.to_string())?;
     // chains belong to the view, not to one sheet: space them for the coarsest scale it is placed at
     let scale = coarsest(places.iter().filter_map(|p| m.viewport(p.0).ok()).map(|v| v.scale));
@@ -410,16 +402,38 @@ pub fn dimension_view(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         }
         view_crop = m.view_crop(ViewKey::Section(view)).map_err(|e| e.to_string())?.filter(|c| !covers(*c, b)).map(|c| union(c, b));
     }
+    Ok(Dims { step: DimsStep { view, drop, add, vp_crops, view_crop }, report, places })
+}
+
+/// `dimension_view`: a height chain (every level, the drawing's top and bottom, then the
+/// overall height) and a width chain (the grids, then the overall width) on a section or
+/// elevation; a rerun replaces the chains of the same direction.
+pub fn dimension_view(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let view = match super::view_cmds::view_arg(c, a)? {
+        ViewKey::Section(id) => id,
+        _ => {
+            let why = bad("view", "needs a section or elevation (view:ID or its name); plans get their chains from annotate_plans");
+            return Err(coded(ErrorCode::InvalidArgs, why));
+        }
+    };
+    let axes: &[bool] = match a["axis"].as_str().unwrap_or("both") {
+        "both" => &[true, false],
+        "height" => &[true],
+        "width" => &[false],
+        _ => return Err(coded(ErrorCode::InvalidArgs, bad("axis", "needs height, width or both"))),
+    };
+    let Dims { step, report, places } = dims_of(&c.ed.model, view, axes)?;
+    let m = &c.ed.model;
     let mut sheets: Vec<String> = places
         .iter()
         .filter_map(|p| m.sheet(p.1).ok().map(|s| fmt::text(&s.number)))
         .collect();
     sheets.sort();
     sheets.dedup();
-    let widened = vp_crops.len() + usize::from(view_crop.is_some());
-    let step = DimsStep { view, drop, add, vp_crops, view_crop };
+    let widened = step.vp_crops.len() + usize::from(step.view_crop.is_some());
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewDims(Box::new(step))))?;
     with_json(&mut done, "chains", &J::Array(report));
+    c.show_sheet = places.first().map(|p| p.1);
     if widened > 0 {
         with_json(&mut done, "crops_widened", &json!(widened));
     }

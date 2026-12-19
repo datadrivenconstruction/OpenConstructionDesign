@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Mga resulta ng spacing, gilid at banggaan ng mga koneksyon, kasama ang mga mungkahing ayos",
  "api.cmd.add_revision_cloud": "Revision cloud",
  "api.cmd.place_viewport": "Ilipat, baguhin ang iskala o igitna ang isang view sa sheet",
+ "api.cmd.check_drawings": "Suriin ang mga drawing laban sa modelo",
  "api.cmd.dimension_view": "Mga sukat ng taas at lapad sa seksiyon o elebasyon"
 }

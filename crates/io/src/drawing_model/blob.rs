@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use super::blocks::{BlockSrc, UBlocks, URef};
-use super::source::{Pen, UArc, UBlockHint, UFill, UInsert, ULayer, ULine, UPoly, UText, Underlay};
+use super::source::{Pen, UArc, UBlockHint, UFill, UImage, UInsert, ULayer, ULine, UPoly, UText, Underlay};
 use super::textfmt::TextFmt;
 use crate::dxf::{
     self as dx, AttDef, Attrib, Block, BlockKind, Common, Entity, HeaderVar, Insert, Layer,
@@ -15,6 +15,8 @@ use crate::dxf::{
 
 const MAGIC: &[u8; 4] = b"DDCU";
 const FORMAT: u32 = 1;
+/// The same record with pictures behind it; written only when there are any.
+const FORMAT_IMAGES: u32 = 2;
 /// Refuse to inflate past this: a damaged blob must not take all memory.
 const MAX_RAW: usize = 1 << 31;
 
@@ -852,6 +854,57 @@ fn read_body(r: &mut R) -> Result<Underlay, String> {
     Ok(u)
 }
 
+/// Pictures whose file was found; the others are frames among the lines already.
+fn pictures(u: &Underlay) -> impl Iterator<Item = &UImage> {
+    u.images.iter().filter(|i| !i.data.is_empty())
+}
+
+fn images(u: &Underlay, w: &mut W) {
+    // one file may be placed many times
+    let mut files: Vec<&std::sync::Arc<Vec<u8>>> = vec![];
+    let mut at = vec![];
+    for i in pictures(u) {
+        at.push(files.iter().position(|f| std::sync::Arc::ptr_eq(f, &i.data)).unwrap_or_else(|| {
+            files.push(&i.data);
+            files.len() - 1
+        }));
+    }
+    w.len(files.len());
+    for f in files {
+        w.len(f.len());
+        w.b.extend_from_slice(f);
+    }
+    w.len(at.len());
+    for (i, k) in pictures(u).zip(at) {
+        w.name(&i.layer);
+        i.corners.iter().chain(&i.uv).for_each(|q| w.p(*q));
+        w.str(crate::dxf::annot::file_name(&i.path));
+        w.len(k);
+    }
+}
+
+fn read_images(r: &mut R) -> Result<Vec<UImage>, String> {
+    let n = r.len(4)?;
+    let mut files = Vec::with_capacity(n);
+    for _ in 0..n {
+        let k = r.len(1)?;
+        files.push(std::sync::Arc::new(r.take(k)?.to_vec()));
+    }
+    let n = r.len(108)?;
+    (0..n)
+        .map(|_| {
+            let layer = r.name()?;
+            let mut q = [(0.0, 0.0); 6];
+            for p in &mut q {
+                *p = r.p()?;
+            }
+            let path = r.str()?;
+            let data = files.get(r.u32()? as usize).ok_or_else(|| bad("picture"))?.clone();
+            Ok(UImage { layer, corners: [q[0], q[1], q[2], q[3]], uv: [q[4], q[5]], path, data })
+        })
+        .collect()
+}
+
 /// Encoded and deflated record of `u`.
 pub fn encode(u: &Underlay) -> Vec<u8> {
     let mut w = W {
@@ -860,9 +913,15 @@ pub fn encode(u: &Underlay) -> Vec<u8> {
         table: vec![],
     };
     body(u, &mut w);
+    let format = if pictures(u).next().is_some() {
+        images(u, &mut w);
+        FORMAT_IMAGES
+    } else {
+        FORMAT
+    };
     let mut raw = Vec::with_capacity(w.b.len() + 1024);
     raw.extend_from_slice(MAGIC);
-    raw.extend_from_slice(&FORMAT.to_le_bytes());
+    raw.extend_from_slice(&format.to_le_bytes());
     raw.extend_from_slice(&(w.table.len() as u32).to_le_bytes());
     for s in &w.table {
         raw.extend_from_slice(&(s.len() as u32).to_le_bytes());
@@ -886,7 +945,7 @@ pub fn decode(blob: &[u8]) -> Result<Underlay, String> {
         return Err(bad("signature"));
     }
     let v = r.u32()?;
-    if v != FORMAT {
+    if v != FORMAT && v != FORMAT_IMAGES {
         return Err(format!("drawing record format {v} is newer than this version"));
     }
     let n = r.len(4)?;
@@ -894,7 +953,10 @@ pub fn decode(blob: &[u8]) -> Result<Underlay, String> {
         let s = r.str()?;
         r.table.push(s);
     }
-    let u = read_body(&mut r)?;
+    let mut u = read_body(&mut r)?;
+    if v == FORMAT_IMAGES {
+        u.images = read_images(&mut r)?;
+    }
     if r.at != raw.len() {
         return Err(bad("trailing bytes"));
     }

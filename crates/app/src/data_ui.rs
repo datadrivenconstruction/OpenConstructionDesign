@@ -206,6 +206,7 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("data.export_gltf", export_gltf);
     crate::mesh_io::register(a);
     crate::dwg_export::register(a);
+    crate::doc_export::register(a);
     a.register_command("mgr.project_info", open_info);
     a.register_command("mgr.coords", open_info);
     a.register_command("mgr.purge", open_purge);

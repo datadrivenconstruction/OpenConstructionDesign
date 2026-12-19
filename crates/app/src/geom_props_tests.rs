@@ -552,6 +552,12 @@ fn every_row_changes_geometry_and_undoes_exactly() {
             };
             ed.model.update_stair(id, &st).unwrap();
         }
+        if r.key == "geom.spiral_post" {
+            // only a spiral stair stands on a post
+            let mut st = ed.model.stair(id).unwrap();
+            st.shape = ddc_model::StairShape::Spiral { radius: 1.4, core: 0.1, turn: std::f64::consts::TAU };
+            ed.model.update_stair(id, &st).unwrap();
+        }
         let v0 = (r.get)(&ed.model, id).unwrap_or_else(|e| panic!("{who}: {e}"));
         let (s0, p0, q0) = (scene_fp(ed, &mut cache), plan_sig(ed), volume(ed, room));
         let v1 = match r.unit {

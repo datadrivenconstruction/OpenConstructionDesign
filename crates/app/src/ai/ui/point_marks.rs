@@ -49,7 +49,7 @@ pub struct Marks {
 fn temp_db(tag: &str) -> PathBuf {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    std::env::temp_dir().join(format!("{tag}-{}-{n}.db", std::process::id()))
+    ddc_model::temp_dir().join(format!("{tag}-{}-{n}.db", ddc_model::process_id()))
 }
 
 fn stamp_of(ed: &Editor, seq: i64) -> Option<i64> {

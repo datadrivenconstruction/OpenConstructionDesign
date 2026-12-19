@@ -227,7 +227,7 @@ fn int(p: &Pair) -> Result<i32, DxfError> {
 
 /// Point component: codes base, base+10, base+20 are x, y, z.
 fn pt(dst: &mut Pt, base: i32, p: &Pair) -> Result<bool, DxfError> {
-    match p.code - base {
+    match p.code.wrapping_sub(base) {
         0 => dst[0] = num(p)?,
         10 => dst[1] = num(p)?,
         20 => dst[2] = num(p)?,

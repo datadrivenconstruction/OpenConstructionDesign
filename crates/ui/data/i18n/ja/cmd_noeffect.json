@@ -2,5 +2,6 @@
  "cmd_noeffect.level": "{name}: プロジェクトにはまだ階がありません。先に階を追加してください。",
  "cmd_noeffect.select": "{name}: 何も選択されていません。先に要素を選択してから、もう一度実行してください。",
  "cmd_noeffect.type": "{name} は選択中の要素({what})には使えません。適用できる要素を選択してください。",
+ "cmd_noeffect.hidden": "{name}: 一時的に非表示または分離されている要素はありません。",
  "cmd_noeffect.none": "{name} では何も変更されませんでした。選択とアクティブな階を確認してください。"
 }

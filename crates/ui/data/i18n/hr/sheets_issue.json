@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Redaka nije prikazano: {n}",
  "sheets.paper.warn_hidden": "„{title}”: redaka nije prikazano: {n}",
  "sheets.paper.warn_clipped": "„{title}”: tekst skraćen u retcima: {n}",
+ "sheets.paper.warn_heavy": "„{title}”: model je prevelik za jedan pogled; objekti koji nedostaju ili ne skrivaju ono iza sebe: {n}",
  "sheets.paper.warn_revisions": "Starije revizije nisu prikazane: {n}",
  "sheets.print.hint": "Polja: {number}, {name}",
  "sheets.print.progress": "{n} od {of}: {sheet}",

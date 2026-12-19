@@ -1090,9 +1090,91 @@
           }
         ]
       },
-      "summary": "Offscreen image of one drawing sheet as it prints (not the screen): paper, title block, views and schedules. Look at every sheet of a drawing set with it and fix what is cut, overlapping, empty or unreadable.",
+      "summary": "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.",
       "surface": "all",
       "text": "api.cmd.render_sheet",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "check_drawings",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "sheet": {
+            "description": "Sheet id, number or name; default the whole set",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.",
+      "surface": "all",
+      "text": "api.cmd.check_drawings",
       "version": 1
     },
     {
@@ -6489,7 +6571,7 @@
           }
         ]
       },
-      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, lookup:[{key, params, rows:{size: [values]}}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `lookup` makes the listed params follow a size key (the first row whose size is >= the key, above the table the last row): types set the key only, e.g. DN 50: [165, 125, 4]; `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
@@ -18823,6 +18905,10 @@
             "maxItems": 200,
             "type": "array"
           },
+          "number": {
+            "description": "First give rooms a number and doors and windows a mark where they have none; use it when numbers must show",
+            "type": "boolean"
+          },
           "tags": {
             "description": "Kinds to tag where untagged; default all three, [] for none",
             "items": {
@@ -18951,7 +19037,7 @@
       "summary": "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.",
       "surface": "all",
       "text": "api.cmd.annotate_plans",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -19426,6 +19512,737 @@
       "summary": "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.",
       "surface": "all",
       "text": "api.cmd.place_foundation",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "size_members",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "dead": {
+            "description": "kN/m2 of finishes and partitions on floors besides their own weight, default 1.5",
+            "type": "number"
+          },
+          "level": {
+            "description": "Only the columns and beams of this level (level:3 or its name); default the whole frame",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "live": {
+            "description": "kN/m2 of live load on floors, default 3",
+            "type": "number"
+          },
+          "roof": {
+            "description": "kN/m2 on a light roof in all, snow included, default 1.5",
+            "type": "number"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.",
+      "surface": "all",
+      "text": "api.cmd.size_members",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "brace_frame",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "auto (default): braces in steel and timber frames, shear walls in concrete ones; x, single, chevron, v: that brace pattern; core: four concrete walls with a door per storey through all floors",
+            "enum": [
+              "auto",
+              "x",
+              "single",
+              "chevron",
+              "v",
+              "core"
+            ],
+            "type": "string"
+          },
+          "rect": {
+            "description": "core only: [x0, y0, x1, y1] in metres; default near the middle of the floors, clear of columns",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: what keeps a frame of columns and beams from swaying: braces or shear walls on two lines in each direction, through all storeys, clear of doors and windows, and bracing in the plane of a light roof; or a core. Directions that are stiff already and clear-span frames are left out with the reason. Run it after the openings are placed.",
+      "surface": "all",
+      "text": "api.cmd.brace_frame",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "size_foundations",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "cover": {
+            "description": "Least depth of the underside below the ground in metres (frost), default 0.8; with a terrain every pad follows it",
+            "type": "number"
+          },
+          "dead": {
+            "description": "kN/m2 of finishes and partitions on floors besides their own weight, default 1.5",
+            "type": "number"
+          },
+          "kind": {
+            "description": "auto (default): pads under columns and strips under walls, a raft when they would cover half of the plan, piles on soil under 75 kPa; pad, raft, pile_cap: that kind",
+            "enum": [
+              "auto",
+              "pad",
+              "raft",
+              "pile_cap"
+            ],
+            "type": "string"
+          },
+          "live": {
+            "description": "kN/m2 of live load on floors, default 3",
+            "type": "number"
+          },
+          "pile_d": {
+            "description": "Pile diameter in metres, default 0.4",
+            "type": "number"
+          },
+          "pile_l": {
+            "description": "Pile length in metres, default 12",
+            "type": "number"
+          },
+          "roof": {
+            "description": "kN/m2 on a light roof in all, snow included, default 1.5",
+            "type": "number"
+          },
+          "soil": {
+            "description": "Pressure the soil bears in kPa, default 150; say that it is assumed when the brief gives none",
+            "type": "number"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.",
+      "surface": "all",
+      "text": "api.cmd.size_foundations",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "connect_frame",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "Only the joints of this level (level:3 or its name); default the whole frame",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "precast": {
+            "description": "true: concrete members are precast and get seats and dowels; default false, cast in place concrete needs no joint",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a connection at every member end of the frame in one call: foot plates, beam to column, beam to beam, splices, brace gussets, purlin cleats, timber brackets and seats, by the materials that meet. Ends that have one are skipped, ends left without one are counted with the reason. One chosen joint: connect_members.",
+      "surface": "all",
+      "text": "api.cmd.connect_frame",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "reinforce_members",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "dead": {
+            "description": "kN/m2 of finishes and partitions on floors besides their own weight, default 1.5",
+            "type": "number"
+          },
+          "level": {
+            "description": "Only the elements of this level (level:3 or its name)",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "live": {
+            "description": "kN/m2 of live load on floors, default 3",
+            "type": "number"
+          },
+          "parts": {
+            "description": "Which concrete elements, default all of them",
+            "items": {
+              "enum": [
+                "beams",
+                "columns",
+                "slabs",
+                "walls",
+                "foundations"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "roof": {
+            "description": "kN/m2 on a light roof in all, snow included, default 1.5",
+            "type": "number"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.",
+      "surface": "all",
+      "text": "api.cmd.reinforce_members",
       "version": 1
     },
     {
@@ -20070,6 +20887,415 @@
       "summary": "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.",
       "surface": "all",
       "text": "api.cmd.dimension_view",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "edit_sheets",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "arrange": {
+            "description": "Pack the sheets again; what does not fit goes on to new sheets",
+            "type": "boolean"
+          },
+          "crop": {
+            "description": "Enlarged part of one plan around this element, such as room:ID; its level is taken when views is empty",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "dimension": {
+            "description": "Dimension the views named and the new section",
+            "type": "boolean"
+          },
+          "fields": {
+            "description": "Title block texts; empty clears",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 200,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "hide": {
+            "description": "Categories to hide in the views, such as furniture, mep, grid, dim",
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "name": {
+            "description": "Name of the sheet",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "paper": {
+            "description": "Paper such as A1, or fit: the smallest that holds the views. Like standard, fields and arrange: for sheet, else the views' sheets, else every sheet",
+            "maxLength": 12,
+            "type": "string"
+          },
+          "remove": {
+            "description": "Take the views off the sheet, or off all sheets; with sheet alone: delete that sheet",
+            "type": "boolean"
+          },
+          "renumber_from": {
+            "description": "Number the sheets in order from this number, such as A-101; with sheet: from that sheet on",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "scale": {
+            "description": "Scale denominator of the views; the sheets are packed again",
+            "type": "number"
+          },
+          "section_through": {
+            "description": "Make a section through this element and place it: stair:ID along its flight, wall:ID across it, room:ID or any other along its longer side",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "sheet": {
+            "description": "Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "show": {
+            "description": "Categories to show again",
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "standard": {
+            "description": "Frame and title block",
+            "enum": [
+              "iso",
+              "gost"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "views": {
+            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification",
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 60,
+            "type": "array"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.",
+      "surface": "all",
+      "text": "api.cmd.edit_sheets",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "write_documents",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "pdf": {
+            "description": "Also offer the PDF",
+            "type": "boolean"
+          },
+          "stated": {
+            "description": "Facts the person gave that the model does not hold",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "description": "A gap's id, or section.word for a new row",
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "label": {
+                  "description": "Row label of a new row, in the document's language",
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "value": {
+                  "description": "What the person said; empty removes it",
+                  "maxLength": 400,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 40,
+            "type": "array"
+          },
+          "texts": {
+            "description": "Prose by section; none given: the answer lists sections, fields and gaps",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "section": {
+                  "description": "Section id from the list",
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                "text": {
+                  "description": "Prose; a value is named as {field}, never typed; empty removes it",
+                  "maxLength": 4000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "section",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
+      "surface": "all",
+      "text": "api.cmd.write_documents",
       "version": 1
     },
     {
@@ -24362,13 +25588,56 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "axes": {
+            "description": "Add axes to a model without any; default true",
+            "type": "boolean"
+          },
+          "disciplines": {
+            "description": "Default those of the stage",
+            "items": {
+              "enum": [
+                "architecture",
+                "structure",
+                "services"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
           "elevations": {
-            "description": "Four elevations with level marks; default true",
+            "description": "Four elevations; default true",
             "type": "boolean"
           },
           "empty_levels": {
-            "description": "Also plans of levels with only site or nothing of their own; default false",
+            "description": "Also plans of empty or site-only levels; default false",
             "type": "boolean"
+          },
+          "issue": {
+            "additionalProperties": false,
+            "description": "Revision the sheets are issued with; date default today",
+            "properties": {
+              "author": {
+                "maxLength": 120,
+                "type": "string"
+              },
+              "date": {
+                "maxLength": 120,
+                "type": "string"
+              },
+              "description": {
+                "maxLength": 120,
+                "type": "string"
+              },
+              "mark": {
+                "maxLength": 20,
+                "type": "string"
+              }
+            },
+            "required": [
+              "mark"
+            ],
+            "type": "object"
           },
           "language": {
             "description": "Locale of the words on the sheets; default the person's interface language",
@@ -24422,7 +25691,7 @@
             "type": "string"
           },
           "paper": {
-            "description": "Sheet size, landscape; default the smallest that fits",
+            "description": "Default the smallest that fits",
             "enum": [
               "A3",
               "A2",
@@ -24433,7 +25702,7 @@
           },
           "pen_set": {
             "additionalProperties": false,
-            "description": "An own pen set (line-weight table), saved before drawing; replaces the set of its name",
+            "description": "Own line weights, saved under its name",
             "properties": {
               "base": {
                 "description": "Built-in profile the set starts from",
@@ -24449,28 +25718,23 @@
                 "type": "string"
               },
               "rows": {
-                "description": "Scale rows from fine to coarse, max ascending",
+                "description": "Scale rows from fine to coarse, max ascending; lines 0.05..5 and text heights 1..20 in paper mm",
                 "items": {
                   "additionalProperties": false,
                   "properties": {
                     "cut": {
-                      "description": "Cut lines, paper mm 0.05..5",
                       "type": "number"
                     },
                     "dim": {
-                      "description": "Dimension lines, paper mm 0.05..5",
                       "type": "number"
                     },
                     "dim_text": {
-                      "description": "Dimension text height, paper mm 1..20",
                       "type": "number"
                     },
                     "grid_text": {
-                      "description": "Grid bubble text height, paper mm 1..20",
                       "type": "number"
                     },
                     "hatch": {
-                      "description": "Hatching, paper mm 0.05..5",
                       "type": "number"
                     },
                     "max": {
@@ -24478,15 +25742,12 @@
                       "type": "number"
                     },
                     "outline": {
-                      "description": "Visible outlines, paper mm 0.05..5",
                       "type": "number"
                     },
                     "tag": {
-                      "description": "Tag text height, paper mm 1..20",
                       "type": "number"
                     },
                     "thin": {
-                      "description": "Thin lines, paper mm 0.05..5",
                       "type": "number"
                     }
                   },
@@ -24514,16 +25775,16 @@
             "type": "object"
           },
           "pens": {
-            "description": "Line weights: a pen set of the project or of pen_set, or iso, or gost; default pen_set's name, else the title block's own",
+            "description": "Pen set name, iso or gost; default pen_set's, else the title block's",
             "maxLength": 64,
             "type": "string"
           },
           "plans": {
-            "description": "A floor plan sheet per level with elements of its own; default true",
+            "description": "Floor plans; default true",
             "type": "boolean"
           },
           "scale": {
-            "description": "Scale denominator: 100 is 1:100; default the finest that fits",
+            "description": "N of 1:N; default the finest that fits",
             "enum": [
               "50",
               "100",
@@ -24535,16 +25796,25 @@
             "type": "string"
           },
           "schedules": {
-            "description": "Room, door and window schedules; default true",
+            "description": "Schedules; default true",
             "type": "boolean"
           },
           "sections": {
-            "description": "Two sections, through the stair and across the main span; default true",
+            "description": "Two sections; default true",
             "type": "boolean"
+          },
+          "stage": {
+            "description": "permit adds site, roof, notes, build-ups; construction also ceilings, enlarged rooms, details, opening types, quantities; default the project's, else permit",
+            "enum": [
+              "basic",
+              "permit",
+              "construction"
+            ],
+            "type": "string"
           },
           "stamp": {
             "additionalProperties": false,
-            "description": "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
+            "description": "Title block texts; those left out come from the project information",
             "properties": {
               "address": {
                 "maxLength": 120,
@@ -24595,7 +25865,7 @@
             "type": "object"
           },
           "standard": {
-            "description": "Title block: iso, or gost (GOST R 21.101 form 3); default the project's",
+            "description": "Title block; default the project's",
             "enum": [
               "gost",
               "iso"
@@ -24674,10 +25944,10 @@
           }
         ]
       },
-      "summary": "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with axes, dimension chains and room, door and window tags (alike floors share one typical floor plan); two sections; four elevations; room, door and window schedules split over sheets; title blocks filled from the project information; the sheet list on the first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
+      "summary": "Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.",
       "surface": "all",
       "text": "api.cmd.create_drawing_set",
-      "version": 5
+      "version": 6
     },
     {
       "destructive": true,
@@ -24863,7 +26133,7 @@
           }
         ]
       },
-      "summary": "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp. Refusals name the cell, what came and what is allowed.",
+      "summary": "Plan: an own title block (stamp template): save it with cells of fields, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set.",
       "surface": "all",
       "text": "api.cmd.stamp_template",
       "version": 1
@@ -24883,13 +26153,56 @@
               {
                 "additionalProperties": false,
                 "properties": {
+                  "axes": {
+                    "description": "Add axes to a model without any; default true",
+                    "type": "boolean"
+                  },
+                  "disciplines": {
+                    "description": "Default those of the stage",
+                    "items": {
+                      "enum": [
+                        "architecture",
+                        "structure",
+                        "services"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 3,
+                    "type": "array"
+                  },
                   "elevations": {
-                    "description": "Four elevations with level marks; default true",
+                    "description": "Four elevations; default true",
                     "type": "boolean"
                   },
                   "empty_levels": {
-                    "description": "Also plans of levels with only site or nothing of their own; default false",
+                    "description": "Also plans of empty or site-only levels; default false",
                     "type": "boolean"
+                  },
+                  "issue": {
+                    "additionalProperties": false,
+                    "description": "Revision the sheets are issued with; date default today",
+                    "properties": {
+                      "author": {
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      "date": {
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      "description": {
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      "mark": {
+                        "maxLength": 20,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "mark"
+                    ],
+                    "type": "object"
                   },
                   "language": {
                     "description": "Locale of the words on the sheets; default the person's interface language",
@@ -24943,7 +26256,7 @@
                     "type": "string"
                   },
                   "paper": {
-                    "description": "Sheet size, landscape; default the smallest that fits",
+                    "description": "Default the smallest that fits",
                     "enum": [
                       "A3",
                       "A2",
@@ -24954,7 +26267,7 @@
                   },
                   "pen_set": {
                     "additionalProperties": false,
-                    "description": "An own pen set (line-weight table), saved before drawing; replaces the set of its name",
+                    "description": "Own line weights, saved under its name",
                     "properties": {
                       "base": {
                         "description": "Built-in profile the set starts from",
@@ -24970,28 +26283,23 @@
                         "type": "string"
                       },
                       "rows": {
-                        "description": "Scale rows from fine to coarse, max ascending",
+                        "description": "Scale rows from fine to coarse, max ascending; lines 0.05..5 and text heights 1..20 in paper mm",
                         "items": {
                           "additionalProperties": false,
                           "properties": {
                             "cut": {
-                              "description": "Cut lines, paper mm 0.05..5",
                               "type": "number"
                             },
                             "dim": {
-                              "description": "Dimension lines, paper mm 0.05..5",
                               "type": "number"
                             },
                             "dim_text": {
-                              "description": "Dimension text height, paper mm 1..20",
                               "type": "number"
                             },
                             "grid_text": {
-                              "description": "Grid bubble text height, paper mm 1..20",
                               "type": "number"
                             },
                             "hatch": {
-                              "description": "Hatching, paper mm 0.05..5",
                               "type": "number"
                             },
                             "max": {
@@ -24999,15 +26307,12 @@
                               "type": "number"
                             },
                             "outline": {
-                              "description": "Visible outlines, paper mm 0.05..5",
                               "type": "number"
                             },
                             "tag": {
-                              "description": "Tag text height, paper mm 1..20",
                               "type": "number"
                             },
                             "thin": {
-                              "description": "Thin lines, paper mm 0.05..5",
                               "type": "number"
                             }
                           },
@@ -25035,16 +26340,16 @@
                     "type": "object"
                   },
                   "pens": {
-                    "description": "Line weights: a pen set of the project or of pen_set, or iso, or gost; default pen_set's name, else the title block's own",
+                    "description": "Pen set name, iso or gost; default pen_set's, else the title block's",
                     "maxLength": 64,
                     "type": "string"
                   },
                   "plans": {
-                    "description": "A floor plan sheet per level with elements of its own; default true",
+                    "description": "Floor plans; default true",
                     "type": "boolean"
                   },
                   "scale": {
-                    "description": "Scale denominator: 100 is 1:100; default the finest that fits",
+                    "description": "N of 1:N; default the finest that fits",
                     "enum": [
                       "50",
                       "100",
@@ -25056,16 +26361,25 @@
                     "type": "string"
                   },
                   "schedules": {
-                    "description": "Room, door and window schedules; default true",
+                    "description": "Schedules; default true",
                     "type": "boolean"
                   },
                   "sections": {
-                    "description": "Two sections, through the stair and across the main span; default true",
+                    "description": "Two sections; default true",
                     "type": "boolean"
+                  },
+                  "stage": {
+                    "description": "permit adds site, roof, notes, build-ups; construction also ceilings, enlarged rooms, details, opening types, quantities; default the project's, else permit",
+                    "enum": [
+                      "basic",
+                      "permit",
+                      "construction"
+                    ],
+                    "type": "string"
                   },
                   "stamp": {
                     "additionalProperties": false,
-                    "description": "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
+                    "description": "Title block texts; those left out come from the project information",
                     "properties": {
                       "address": {
                         "maxLength": 120,
@@ -25116,7 +26430,7 @@
                     "type": "object"
                   },
                   "standard": {
-                    "description": "Title block: iso, or gost (GOST R 21.101 form 3); default the project's",
+                    "description": "Title block; default the project's",
                     "enum": [
                       "gost",
                       "iso"
@@ -25992,10 +27306,10 @@
           }
         ]
       },
-      "summary": "Plan: a building from a brief through to files, in one call. Drafts the project as generate_project does and its drawing set as create_drawing_set does, as two items on one card; after the person's Apply the chosen outputs (PDF, IFC) are written in the background to the project's folder. Use it when the person wants drawings or files of a new building.",
+      "summary": "Plan: a building from a brief through to files in one call: the project as generate_project and its drawings as create_drawing_set, two items on one card; after the person's Apply the outputs (PDF, IFC) are written to the project's folder. For drawings or files of a new building.",
       "surface": "all",
       "text": "api.cmd.deliver_project",
-      "version": 8
+      "version": 9
     },
     {
       "destructive": false,

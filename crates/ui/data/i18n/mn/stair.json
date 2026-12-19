@@ -11,6 +11,11 @@
  "stair.broken": "Энэ шат түвшиндээ таарахгүй байна",
  "railing.host_stair": "Шат #{id} дээр суурилсан",
  "railing.host_path": "Эскизийн хашлага",
+ "railing.host_ramp": "Налуу зам #{id} дээр суурилсан",
+ "railing.host_floor": "Шал #{id} дээр суурилсан",
+ "railing.follows_host": "Суурь элементээ дагадаг: замыг өөрчлөхдөө суурийг засна уу",
+ "railing.select_host": "Суурь элемент сонгох",
+ "railing.edge_gone": "Ирмэг нь алга болсон тул байрандаа үлдсэн хашлага: {n}",
  "railing.length": "Урт",
  "stair.deleted_with": "{n} суурилсан хашлагатай"
 }

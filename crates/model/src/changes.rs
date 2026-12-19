@@ -387,6 +387,25 @@ pub(crate) fn tx_mark(t: &Mutex<Tracker>) -> Option<(u64, usize)> {
     t.lock().ok().map(|g| (g.txn, g.pending.len()))
 }
 
+/// Rows of `tables` the open transaction wrote after `mark` ([`tx_mark`]).
+pub(crate) fn tx_rows(
+    t: &Mutex<Tracker>,
+    mark: Option<(u64, usize)>,
+    tables: &[&str],
+) -> HashMap<String, HashSet<i64>> {
+    let mut rows: HashMap<String, HashSet<i64>> = HashMap::new();
+    let Ok(g) = t.lock() else {
+        return rows;
+    };
+    let from = mark.filter(|m| m.0 == g.txn).map_or(0, |m| m.1.min(g.pending.len()));
+    for (tb, id) in &g.pending[from..] {
+        if tables.contains(&&**tb) {
+            rows.entry(tb.to_string()).or_default().insert(*id);
+        }
+    }
+    rows
+}
+
 /// Every row the open transaction wrote after `mark` is in a table `quiet` accepts; false
 /// when `mark` names another transaction.
 pub(crate) fn quiet_since(
@@ -411,22 +430,6 @@ pub(crate) fn touch_of(t: &Mutex<Tracker>) -> Touch {
             del: t.tx_deleted.clone(),
         },
     )
-}
-
-/// How many rows the open transaction has written so far; a point for [`written_since`].
-pub(crate) fn written_mark(t: &Mutex<Tracker>) -> usize {
-    t.lock().map_or(0, |t| t.pending.len())
-}
-
-/// Rows of `table` the open transaction has written since `mark`, each once, ascending.
-pub(crate) fn written_since(t: &Mutex<Tracker>, mark: usize, table: &str) -> Vec<i64> {
-    let mut v: Vec<i64> = t.lock().map_or_else(
-        |_| vec![],
-        |t| t.pending.iter().skip(mark).filter(|r| &*r.0 == table).map(|r| r.1).collect(),
-    );
-    v.sort_unstable();
-    v.dedup();
-    v
 }
 
 /// Rows of one table written after a point, by commits that wrote no undo step.

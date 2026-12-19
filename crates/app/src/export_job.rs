@@ -37,7 +37,7 @@ fn temp_copy() -> PathBuf {
     // the counter keeps two copies made in the same clock tick apart
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    std::env::temp_dir().join(format!("ddc-export-{}-{ns}-{n}.ddc", std::process::id()))
+    ddc_model::temp_dir().join(format!("ddc-export-{}-{ns}-{n}.ddc", ddc_model::process_id()))
 }
 
 /// Snapshot into `t`; Windows may still hold the file for a moment (virus scan, a handle just closed).
@@ -269,7 +269,7 @@ thread_local! {
 }
 
 #[cfg(test)]
-fn hold(c: &Progress, go: Option<Arc<std::sync::atomic::AtomicBool>>) {
+pub(crate) fn hold(c: &Progress, go: Option<Arc<std::sync::atomic::AtomicBool>>) {
     while let Some(g) = &go {
         if g.load(std::sync::atomic::Ordering::Relaxed) || c.is_cancelled() {
             break;

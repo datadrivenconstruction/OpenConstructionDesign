@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "L'éditeur s'est arrêté",
+ "web_stop.kept": "Une erreur interne a arrêté l'éditeur. Rechargez la page pour continuer ; si des modifications n'étaient pas encore enregistrées, leur dernière copie sera proposée ensuite.",
+ "web_stop.lost": "Une erreur interne a arrêté l'éditeur. Rechargez la page pour le relancer. Les modifications faites depuis votre dernier export sont perdues.",
+ "web_stop.reload": "Recharger"
+}

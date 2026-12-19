@@ -84,6 +84,7 @@ pub struct Viewport {
     pub overlay_hover: bool,
     /// Timed frames while the picture still refines with no input (`view3d::settle`).
     pub settle: crate::view3d::settle::Settle,
+    indoors: Option<Indoors>,
 }
 
 /// The canvas moved from `r0` to `r1` in the same window: the camera follows so that what is
@@ -101,6 +102,14 @@ impl Default for Viewport {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// What lights the room the camera stands in, kept per scene and eye point.
+pub struct Indoors {
+    scene: u64,
+    panes: Vec<ddc_render::room::Pane>,
+    eye: Option<Vec3>,
+    room: Option<ddc_render::room::Room>,
 }
 
 /// Render settings of the realistic style chosen in the view bar.
@@ -173,6 +182,7 @@ impl Viewport {
             e3: Default::default(),
             overlay_hover: false,
             settle: Default::default(),
+            indoors: None,
         }
     }
 
@@ -298,7 +308,12 @@ impl Viewport {
         let index = self.index.clone();
         let cov = self.nav.coverage_table();
         let section = self.section_box();
-        let accept = |h: &ddc_render::Hit| crate::view3d::pickable(&cov, scene, section, h);
+        // what the realistic style leaves out is not picked there either
+        let aids = self.nav.style != ddc_render::VisualStyle::Realistic;
+        let accept = |h: &ddc_render::Hit| {
+            (aids || !scene.meshes.get(h.mesh).is_some_and(|m| ddc_render::scene::is_datum(m.tag)))
+                && crate::view3d::pickable(&cov, scene, section, h)
+        };
         let pick =
             |r: &ddc_render::Ray| crate::spatial::pick_where(index.as_deref(), scene, r, &accept);
         // no ray needed when orbiting a large scene: the pivot is the gesture start point
@@ -385,6 +400,25 @@ impl Viewport {
             (true, None, Some(_)) => u.with_atmosphere(ddc_render::sky::Atmosphere::default()),
             (true, None, None) => u,
         };
+        let u = if self.nav.style == ddc_render::VisualStyle::Realistic {
+            if self.indoors.as_ref().is_none_or(|i| i.scene != scene.serial()) {
+                self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), eye: None, room: None });
+            }
+            match self.indoors.as_mut() {
+                Some(i) => {
+                    let eye = self.camera.eye();
+                    // a ray per side: a big model keeps its last answer while it moves
+                    if i.eye != Some(eye) && !(resp.dragged() && crate::spatial::is_big(scene)) {
+                        i.eye = Some(eye);
+                        i.room = (!self.camera.ortho).then(|| ddc_render::room::around(scene, &i.panes, eye)).flatten();
+                    }
+                    u.with_room(i.room.as_ref())
+                }
+                None => u,
+            }
+        } else {
+            u
+        };
         // one-off camera jump (saved view): without a follow-up frame the motion budgets would linger
         let jumped = self.nav.perf.camera_jumped(u.view_proj);
         if jumped && ddc_render::perf::published().big {
@@ -393,7 +427,10 @@ impl Viewport {
         let fx = self
             .gfx
             .frame(dt_ms, jumped || resp.dragged(), self.nav.style)
-            .map(|f| self.render.apply(f));
+            .map(|f| {
+                let full = !self.render.fast && self.gfx.level != ddc_render::graphics::PerfLevel::Speed;
+                self.render.apply(if full { f.with_full_still(jumped || resp.dragged()) } else { f })
+            });
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
         let stats = ddc_render::perf::published();

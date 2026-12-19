@@ -60,6 +60,7 @@
  "geom.words": "altura,largura,comprimento,profundidade,espessura,desvio,cota,raio,diâmetro,perímetro,área,volume,inclinação,ângulo,peitoril,saliência",
  "geom.stair_shape": "Forma",
  "geom.stair_turn": "Viragem",
+ "geom.spiral_post": "Poste central",
  "geom.shape.straight": "Reta",
  "geom.shape.l": "Em L",
  "geom.shape.u": "Em U",

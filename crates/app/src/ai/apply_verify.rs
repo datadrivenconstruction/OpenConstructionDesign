@@ -246,6 +246,7 @@ impl Written {
             wrote: crate::editor::OpWritten {
                 wrote: Err(ddc_model::Error::Invalid(why.to_string())),
                 follow: vec![],
+                loose: vec![],
             },
             verdict: None,
         }

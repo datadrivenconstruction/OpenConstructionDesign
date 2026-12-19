@@ -60,6 +60,7 @@
  "geom.words": "ارتفاع,عرض,طول,عمق,ضخامت,افست,ارتفاع‌تراز,شعاع,قطر,محیط,مساحت,حجم,شیب,زاویه,آستانه,پیش‌آمدگی",
  "geom.stair_shape": "شکل",
  "geom.stair_turn": "گردش",
+ "geom.spiral_post": "ستون میانی",
  "geom.shape.straight": "مستقیم",
  "geom.shape.l": "L شکل",
  "geom.shape.u": "U شکل",

@@ -128,3 +128,67 @@ fn a_wrong_host_changes_nothing_and_the_same_one_writes_nothing() {
     set(&mut ed, &format!("stair {st} left")).unwrap();
     assert_eq!(journal_len(&ed.model), ops, "the same host writes nothing");
 }
+
+/// Railings the assistant makes along a ramp and a floor edge, then the assistant and the user
+/// edit the hosts: the railings stand on the new edges. On a spiral stair it takes the outer side.
+#[test]
+fn railings_made_by_the_assistant_follow_later_edits_of_their_hosts() {
+    let (mut ed, _) = fixture();
+    let lv = ed.level;
+    let top = ed.model.add_level("Over", 6.0).unwrap();
+    let st = ed.model.add_slab_type("floor of the test", &[ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(20.0, 0.0), (26.0, 0.0), (26.0, 4.0), (20.0, 4.0)];
+    let slab = ed.model.add_slab(&ddc_model::SlabSpec { level: lv, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let mut s = ddc_model::RampSpec::new(lv, None, vec![(20.0, 10.0), (28.0, 10.0)]);
+    s.top_offset = 0.5;
+    ed.model.fit_ramp(&mut s).unwrap();
+    let ramp = ed.model.add_ramp(&s).unwrap();
+    let mut sp = StairSpec::straight(lv, top, (40.0, 0.0), 0.0);
+    sp.shape = ddc_model::StairShape::Spiral { radius: 1.4, core: 0.1, turn: 2.0 * std::f64::consts::TAU };
+    let spiral = ed.model.add_stair(&sp).unwrap();
+    ed.reload().unwrap();
+    let items = json!([
+        {"ramp": format!("ramp:{ramp}"), "side": "right"},
+        {"floor": format!("floor:{slab}"), "from": [21.0, 0.0], "to": [25.0, 0.0]},
+        {"stair": format!("stair:{spiral}")}
+    ]);
+    let (mut s, provider) = run(&mut ed, vec![tool("create_elements", json!({"title": "Railings", "cat": "railing", "items": items}))]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    let on = |ed: &Editor, t: &str, id: i64| {
+        let v = ed.model.railings_on(t, id).unwrap();
+        assert_eq!(v.len(), 1, "{t}");
+        ed.model.railing_geom(v[0]).unwrap().path
+    };
+    let outer = on(&ed, "stair", spiral);
+    assert!(outer.iter().all(|q| ((q.x - 40.0).hypot(q.y) - 1.4).abs() < 1e-6), "the outer side: {outer:?}");
+
+    let wide = json!({"title": "Wider", "target": {"refs": [format!("ramp:{ramp}")]}, "set": {"width": 2.0}});
+    let (mut s, provider) = run(&mut ed, vec![tool("update_elements", wide)]);
+    assert!(!tool_results(&provider)[0].1, "{}", tool_results(&provider)[0].0);
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    let edge = ed.model.ramp_layout(ramp).unwrap().edge_paths()[1].clone();
+    let now = on(&ed, "ramp", ramp);
+    assert!(now.len() == edge.len() && now.iter().zip(&edge).all(|(a, b)| (*a - *b).len() < 1e-9), "{now:?} {edge:?}");
+
+    ed.model.set_slab_boundary(slab, &[(20.0, -1.0), (26.0, -1.0), (26.0, 4.0), (20.0, 4.0)], &[]).unwrap();
+    let now = on(&ed, "slab", slab);
+    assert!(now.len() == 2 && now.iter().all(|q| (q.y + 0.95).abs() < 1e-9), "{now:?}");
+
+    // an outline without that edge: the answer and the status line say the railing stands alone now
+    ed.reload().unwrap();
+    let call = json!({"title": "Outline", "ref": format!("floor:{slab}"), "name": "outer", "value": "[[28,-1],[32,-5],[32,3]]"});
+    let (mut s, provider) = run(&mut ed, vec![tool("elem_set", call)]);
+    let (text, failed) = tool_results(&provider)[0].clone();
+    let want = ddc_app::status::loose_text(1).unwrap();
+    assert!(!failed && text.contains(&want), "{text}");
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    // the window settles the line every frame
+    ed.settle_status();
+    assert!(ed.status.as_deref().is_some_and(|s| s.contains(&want)), "{:?}", ed.status);
+    assert!(ed.model.railings_on("slab", slab).unwrap().is_empty());
+}

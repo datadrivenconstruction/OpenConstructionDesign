@@ -412,7 +412,7 @@ impl Model {
         let _all = crate::perf::span("model.op");
         crate::struct_ext::clear_stash();
         let tx = scope(&mut self.db)?;
-        let start = crate::changes::written_mark(&self.tracker);
+        let start = crate::changes::tx_mark(&self.tracker);
         let pre = crate::perf::span("model.op.pre");
         let orphans = if crate::derives(kind) {
             orphan_dims(&tx)?.then(orphan_measures(&tx)?)
@@ -427,8 +427,8 @@ impl Model {
         let (out, element, inv) = f(&tx)?;
         drop(body);
         // the component of a door or window goes with its opening and stays linked to it
-        let wrote = |table: &str| crate::changes::written_since(&self.tracker, start, table);
-        let inv = crate::opening_comp::after_op(&tx, &wrote("opening"), &wrote("comp"), inv)?;
+        let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
+        let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;
         // roof layers, material conductivity and level elevation change the roof underside and the load-bearing layer;
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
@@ -444,6 +444,10 @@ impl Model {
             inv
         };
         let passes = crate::perf::span("model.op.passes");
+        // railings follow the hosts written so far; those of a deleted host go before the cascades
+        let rows = crate::changes::tx_rows(&self.tracker, start, &crate::edge_host::WATCH);
+        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
+        let followed = crate::changes::tx_mark(&self.tracker);
         // related distributions and host tags: their snapshots come first (undo runs in order)
         let inv = if crate::derives(kind) {
             // relayout first, as before the gating: the cascade sees what it deleted
@@ -463,6 +467,9 @@ impl Model {
         // outline edges linked to walls follow them in the same step
         let touch = crate::changes::touch_of(&self.tracker);
         let inv = crate::boundary_link::after_op(&tx, &touch, inv)?;
+        // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
+        let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
+        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
         // solid attachments to deleted hosts are removed in the same entry
         // only tables this operation deleted from or wrote to can leave dangling rows
         let t = crate::changes::touch_of(&self.tracker);

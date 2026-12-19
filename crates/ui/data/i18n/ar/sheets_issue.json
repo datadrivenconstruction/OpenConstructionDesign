@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "صفوف غير معروضة: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": صفوف غير معروضة: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": نص مقطوع في الصفوف: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": نموذج كبير جدًا لعرض واحد؛ عناصر غير مرسومة أو مرسومة دون إخفاء ما خلفها: {n}",
  "sheets.paper.warn_revisions": "مراجعات أقدم غير معروضة: {n}",
  "sheets.print.hint": "الحقول: {number}، {name}",
  "sheets.print.progress": "{n} من {of}: {sheet}",

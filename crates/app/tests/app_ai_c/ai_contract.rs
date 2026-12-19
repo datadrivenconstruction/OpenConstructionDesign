@@ -55,6 +55,8 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("create_drawing_set", "e2e_ai_drawing_set"),
     ("place_viewport", "e2e_ai_sheet_tools"),
     ("dimension_view", "e2e_ai_sheet_tools"),
+    ("edit_sheets", "e2e_ai_sheet_edit"),
+    ("write_documents", "e2e_ai_sheet_edit"),
     ("stamp_template", "e2e_ai_stamp_template"),
     ("deliver_project", "e2e_ai_deliver"),
     ("design_plant", "e2e_ai_plant"),
@@ -69,6 +71,11 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("match_properties", "e2e_ai_draft"),
     ("paste_elements", "e2e_ai_draft"),
     ("place_foundation", "e2e_ai_build"),
+    ("size_members", "e2e_ai_frames"),
+    ("brace_frame", "e2e_ai_frames"),
+    ("size_foundations", "e2e_ai_frames"),
+    ("connect_frame", "e2e_ai_frames"),
+    ("reinforce_members", "e2e_ai_frames"),
 ];
 
 struct Case {

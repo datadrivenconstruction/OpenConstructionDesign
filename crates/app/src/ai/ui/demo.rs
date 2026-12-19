@@ -173,17 +173,19 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
         });
         return Ok(());
     }
-    if which == "restored" {
+    if which == "restored" || which == "stopped" {
         // the chat a project file brings back: written to the model, then read as on open
         let (prompt, script) = asking(app.sh.cat.lang.code(), false);
         let reply = match script.first().and_then(|t| t.first()) {
             Some(Script::Text(r)) => r.clone(),
             _ => String::new(),
         };
-        app.ed
-            .model
-            .chat_save(&[("user".to_string(), prompt), ("assistant".to_string(), reply)])
-            .map_err(|e| e.to_string())?;
+        let mut talk = vec![("user".to_string(), prompt), ("assistant".to_string(), reply)];
+        if which == "stopped" {
+            // a turn that ended on a provider's English reason, read back as on open
+            talk.push(("stopped".to_string(), "Provider error 429: rate limit exceeded, retry in 20 s".to_string()));
+        }
+        app.ed.model.chat_save(&talk).map_err(|e| e.to_string())?;
         app.prefs.ai_panel_open = true;
         with(|st| {
             st.init(app);
@@ -257,10 +259,11 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     start(app, which, prompt, provider, mode, grow)
 }
 
-/// `scene:NAME`: a building of `demo_buildings.json` as a model writes it, every call in one turn.
+/// `scene:NAME`: a building of `demo_buildings.json` or a frame of `demo_frames.json` as a model writes it, every call in one turn.
 fn scene(name: &str) -> Result<(String, Vec<Vec<Script>>, ddc_ai::Mode), String> {
     let all: serde_json::Value = serde_json::from_str(include_str!("demo_buildings.json")).map_err(|e| e.to_string())?;
-    let s = all.get(name).ok_or_else(|| format!("ai-demo scene:NAME: no scene {name:?}"))?;
+    let frames: serde_json::Value = serde_json::from_str(include_str!("demo_frames.json")).map_err(|e| e.to_string())?;
+    let s = all.get(name).or_else(|| frames.get(name)).ok_or_else(|| format!("ai-demo scene:NAME: no scene {name:?}"))?;
     let mut script: Vec<Vec<Script>> = vec![];
     for c in s["turns"].as_array().into_iter().flatten().filter_map(|t| t.as_array()).flatten() {
         let name = c[0].as_str().unwrap_or_default().to_string();

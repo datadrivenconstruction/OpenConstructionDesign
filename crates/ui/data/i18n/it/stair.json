@@ -11,6 +11,11 @@
  "stair.broken": "Questa scala non si adatta ai suoi livelli",
  "railing.host_stair": "Ospitato sulla scala #{id}",
  "railing.host_path": "Parapetto a schizzo",
+ "railing.host_ramp": "Ospitato sulla rampa #{id}",
+ "railing.host_floor": "Ospitato sul solaio #{id}",
+ "railing.follows_host": "Segue il suo host: modificare l'host per cambiare il percorso",
+ "railing.select_host": "Scegli host",
+ "railing.edge_gone": "Parapetti rimasti al loro posto perché il bordo non esiste più: {n}",
  "railing.length": "Lunghezza",
  "stair.deleted_with": "con {n} parapetti ospitati"
 }

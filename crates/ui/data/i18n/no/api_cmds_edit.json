@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Avstand-, kant- og kollisjonsfunn for forbindelser, med løsningsforslag",
  "api.cmd.add_revision_cloud": "Revisjonssky",
  "api.cmd.place_viewport": "Flytt, skaler eller sentrer en visning på et ark",
+ "api.cmd.check_drawings": "Kontroller tegningene mot modellen",
  "api.cmd.dimension_view": "Høyde- og breddemål på et snitt eller en fasade"
 }

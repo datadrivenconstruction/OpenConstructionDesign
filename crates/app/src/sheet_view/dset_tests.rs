@@ -5,6 +5,8 @@ use super::dset::{build_drawing_set, marks_to_assign, plan_drawing_set, plan_dra
 use super::*;
 use crate::schedule::{self, Cat};
 use ddc_io::sheets::dset_fixture::{build_into, build_unmarked_into};
+use ddc_io::sheets::dset_samples::Sample;
+use ddc_io::sheets::{DsetOptions, Stage};
 
 fn editor(floors: usize) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -218,6 +220,78 @@ fn type_marks_reach_the_schedules_and_undo_with_the_set() {
         before,
         "marks undone with the set"
     );
+}
+
+/// A sample building in the editor with the set of `stage`, made as the dialog makes it.
+fn sample_set(s: Sample, stage: Stage, lang: &str) -> (Editor, Vec<i64>) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ddc_io::sheets::dset_samples::sample_into(&mut ed.model, s).unwrap();
+    ed.model.set_document_lang(Some(lang)).unwrap();
+    ed.reload().unwrap();
+    let issue = Some(ddc_model::Revision {
+        mark: "A".into(),
+        date: "2026-01-15".into(),
+        description: "Issue".into(),
+        author: "AB".into(),
+    });
+    let o = DsetOptions { stage, issue, standard: "iso".into(), ..Default::default() };
+    let ids = crate::with_test_lang(false, || build_drawing_set(&mut ed, o, false)).unwrap();
+    (ed, ids)
+}
+
+/// With the schedules the editor really prints, read before the set writes its marks: nothing on
+/// any sheet of any sample lies on something else, leaves the frame or loses rows.
+#[test]
+fn no_two_items_of_any_sheet_of_the_sample_sets_overlap() {
+    let mut bad = vec![];
+    for s in Sample::ALL {
+        for (stage, lang) in [(Stage::Basic, "en"), (Stage::Permit, "de"), (Stage::Construction, "en")] {
+            let (ed, ids) = sample_set(s, stage, lang);
+            let r = check_doc_set(&ed, &ids).unwrap();
+            assert!(r.schedules > 3, "{}: {} schedules", s.key(), r.schedules);
+            for (what, v) in [("overlap", &r.overlaps), ("outside", &r.outside), ("build", &r.warnings)] {
+                if !v.is_empty() {
+                    bad.push(format!("{} {} {lang} {what}: {v:?}", s.key(), stage.key()));
+                }
+            }
+            let quick = audit_tables(&ed, &ids).unwrap();
+            if !quick.is_empty() {
+                bad.push(format!("{} {} {lang}: {quick:?}", s.key(), stage.key()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A room gets a long name after the set was made: its schedule wraps beside its neighbour.
+#[test]
+fn a_schedule_that_grows_wraps_and_stays_off_the_next_one() {
+    let (mut ed, ids) = sample_set(Sample::Office, Stage::Construction, "en");
+    let name = "Meeting room with a terrace and a small kitchen";
+    let id: i64 = ed.model.sql().query_row("SELECT min(id) FROM room", [], |r| r.get(0)).unwrap();
+    let wide = |ed: &Editor| schedule_table(ed, "rooms").unwrap().rows.iter().flatten().any(|c| c == name);
+    ed.model.sql().execute("UPDATE room SET name=?1 WHERE id=?2", (name, id)).unwrap();
+    ed.reload().unwrap();
+    assert!(wide(&ed), "the schedule has the new name");
+    let r = check_doc_set(&ed, &ids).unwrap();
+    assert!(r.overlaps.is_empty() && r.outside.is_empty(), "{:?} {:?}", r.overlaps, r.outside);
+}
+
+/// A table put on another one is found by the full check and by the quick one after a set.
+#[test]
+fn the_check_names_a_table_that_lies_on_another() {
+    let (mut ed, ids) = sample_set(Sample::Office, Stage::Permit, "en");
+    let cover = ids[0];
+    let places = ed.model.schedule_places(cover).unwrap();
+    let (id, mut p) = places.last().cloned().unwrap();
+    p.pos = places[0].1.pos;
+    ed.model.delete_schedule_place(id).unwrap();
+    ed.model.add_schedule_place(&p).unwrap();
+    ed.reload().unwrap();
+    let full = audit_drawings(&ed, &[], Lang::En, &mut |_, _| true).unwrap();
+    for (what, v) in [("full", full.findings), ("quick", audit_tables(&ed, &ids).unwrap())] {
+        assert!(v.iter().any(|f| f.code == "overlap"), "{what}: {v:?}");
+    }
 }
 
 /// The dialog's Apply lays the set out off the UI thread: the call is back at once and the task

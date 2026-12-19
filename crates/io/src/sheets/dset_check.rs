@@ -39,6 +39,8 @@ pub struct DsetReport {
     pub level_marks: usize,
     /// Hatch strokes and fills of cut materials.
     pub hatches: usize,
+    /// «sheet: message» of the sheet build: rows or texts that did not fit, a missing pen set.
+    pub warnings: Vec<String>,
 }
 
 fn hit(a: [f64; 4], b: [f64; 4], shrink: f64) -> bool {
@@ -93,6 +95,7 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
             refs: ctx.refs,
         };
         let comp = compose_sheet(m, id, &c)?;
+        rep.warnings.extend(comp.warnings.iter().map(|w| format!("{}: {w}", s.number)));
         let reg = Region::of(&s.standard, &s.paper)?;
         let mut boxes: Vec<(String, [f64; 4])> = vec![];
         let mut vp = 0;
@@ -128,7 +131,10 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
                         [r[0], r[1], r[0] + r[2], r[1] + r[3]],
                     ));
                 }
-                _ => {}
+                PlacedKind::Legend(k) => {
+                    let r = p.rect;
+                    boxes.push((format!("legend {k}"), [r[0], r[1], r[0] + r[2], r[1] + r[3]]));
+                }
             }
         }
         for (what, b) in &boxes {

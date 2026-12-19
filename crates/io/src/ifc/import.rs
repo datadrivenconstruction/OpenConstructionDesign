@@ -261,6 +261,18 @@ pub struct PMember {
 pub enum MemberExact {
     Column(ddc_model::ColumnSpec, Option<String>),
     Beam(ddc_model::BeamSpec),
+    Brace(ddc_model::BraceSpec),
+}
+
+impl PMember {
+    /// The element table it becomes a row of.
+    pub(super) fn table(&self) -> &'static str {
+        match &self.exact {
+            Some(MemberExact::Brace(_)) => "brace",
+            _ if self.column => "col",
+            _ => "beam",
+        }
+    }
 }
 
 /// Roof: planes at `offset` above the level along the eave line.
@@ -1924,6 +1936,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             || ty == "IFCSPACE"
             || ty == "IFCVIRTUALELEMENT"
             || ty == "IFCFOOTING"
+            || ty == "IFCPILE"
             || member_kind(ty).is_some();
         if !interesting || done.contains(&id) || ddc.contains(&id) || stair_part.contains(&id) {
             continue;
@@ -1986,6 +1999,18 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             }
             continue;
         }
+        if ty == "IFCPILE" {
+            // a round shaft is a deep round footing; another pile stays a mesh of its class
+            let n = pl.footings.len();
+            let ok = footing(&mut rd, &mut pl, st, &ctx, id, e).is_ok();
+            if !ok || !pl.footings[n..].iter().all(|p| p.spec.round && p.spec.steps.len() == 1) {
+                pl.footings.truncate(n);
+            } else if pl.footings.len() > n {
+                link(&mut pl, "iso_footing", n, id, guid_of(id));
+                done.insert(id);
+            }
+            continue;
+        }
         if ty == "IFCFOOTING" {
             let (ni, ns) = (pl.footings.len(), pl.strip_footings.len());
             match footing(&mut rd, &mut pl, st, &ctx, id, e) {
@@ -2038,7 +2063,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             };
             match r {
                 Ok(()) => {
-                    let kind = if pl.members[n].column { "col" } else { "beam" };
+                    let kind = pl.members[n].table();
                     link(&mut pl, kind, n, id, guid_of(id));
                     done.insert(id);
                 }
@@ -3427,10 +3452,34 @@ fn footing(
 ) -> Result<(), Why> {
     use ddc_geom::footing::{Isolated, Step};
     let (m, _) = product_mesh(rd, e)?;
-    let fit = fit::steps(&m)?;
     let material = ctx
         .material_name(id)
         .unwrap_or_else(|| "Material".to_string());
+    let fit = match fit::steps(&m) {
+        Ok(f) => f,
+        // a band whose ends are cut where strips meet at a corner
+        Err(why) => {
+            let cut = (Rd::arg(e, 8).as_enum() == Some("STRIP_FOOTING")).then(|| fit::band(&m)).flatten();
+            let b = cut.ok_or(why)?;
+            let level = level_for(pl, storey, b.top);
+            pl.strip_footings.push(PStrip {
+                level,
+                spec: ddc_model::StripFootingSpec {
+                    level: 0,
+                    wall: None,
+                    a: b.a,
+                    b: b.b,
+                    bulge: 0.0,
+                    width: b.width,
+                    depth: b.height,
+                    ecc: 0.0,
+                    top_offset: snap(b.top - pl.levels[level].elevation),
+                    material,
+                },
+            });
+            return Ok(());
+        }
+    };
     let level = level_for(pl, storey, fit.top);
     let top_offset = snap(fit.top - pl.levels[level].elevation);
     if Rd::arg(e, 8).as_enum() == Some("STRIP_FOOTING") {
@@ -3811,7 +3860,7 @@ fn exact_member(
     storey: Option<usize>,
     kv: &HashMap<String, String>,
 ) -> Result<(), Why> {
-    use ddc_model::{BeamJoin, BeamSpec, ColumnSpec, Just, MemberShape};
+    use ddc_model::{BeamJoin, BeamSpec, BraceSpec, ColumnSpec, Just, MemberShape};
     let bad = "bad DDC_Member";
     let get = |k: &str| kv.get(k).map(String::as_str).ok_or(bad);
     let shape = MemberShape::parse(get("Shape")?).ok_or(bad)?;
@@ -3857,6 +3906,15 @@ fn exact_member(
             join_start: BeamJoin::parse(get("JoinStart")?),
             join_end: BeamJoin::parse(get("JoinEnd")?),
         }),
+        "brace" if v.len() == 7 => MemberExact::Brace(BraceSpec {
+            level: 0,
+            member_type: 0,
+            a: (req(0)?, req(1)?, req(2)?),
+            b: (req(3)?, req(4)?, req(5)?),
+            start: None,
+            end: None,
+            rotation: req(6)?,
+        }),
         _ => return Err(bad),
     };
     let level = level_for(pl, storey, 0.0);
@@ -3872,6 +3930,12 @@ fn exact_member(
             )
         }
         MemberExact::Beam(s) => (
+            false,
+            [s.a.0, s.a.1, e + s.a.2],
+            [s.b.0, s.b.1, e + s.b.2],
+            s.rotation,
+        ),
+        MemberExact::Brace(s) => (
             false,
             [s.a.0, s.a.1, e + s.a.2],
             [s.b.0, s.b.1, e + s.b.2],

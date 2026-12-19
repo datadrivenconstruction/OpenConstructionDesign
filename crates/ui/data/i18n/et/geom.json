@@ -60,6 +60,7 @@
  "geom.words": "kõrgus,laius,pikkus,sügavus,paksus,nihe,kõrgusmärk,raadius,läbimõõt,ümbermõõt,pindala,maht,kalle,nurk,aknalaud,üleulatus",
  "geom.stair_shape": "Kuju",
  "geom.stair_turn": "Pööre",
+ "geom.spiral_post": "Keskpost",
  "geom.shape.straight": "Sirge",
  "geom.shape.l": "L-kujuline",
  "geom.shape.u": "U-kujuline",

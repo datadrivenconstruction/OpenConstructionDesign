@@ -5,9 +5,12 @@
 //! (separate from the project). Nested `begin … end` blocks always stay at the end of the text.
 
 use super::kernel::{Kernel, SolidOp};
+use super::table::{self, Mode, Table};
 use super::{Axis, Category, Family, FamilyError, FamilyType, Hosting, Kind, Lod};
 
 const UNDO_DEPTH: usize = 200;
+/// Text the undo history may hold; a family with long tables keeps fewer steps.
+const UNDO_BYTES: usize = 64 << 20;
 
 /// Text operator: lines `first..=last` (0-based), head, name (second word), text on one line.
 #[derive(Clone, Debug, PartialEq)]
@@ -255,8 +258,9 @@ impl FamDoc {
         }
         Family::parse(&t)?;
         self.undo.push(std::mem::replace(&mut self.text, t));
-        if self.undo.len() > UNDO_DEPTH {
-            self.undo.remove(0);
+        let mut bytes: usize = self.undo.iter().map(String::len).sum();
+        while self.undo.len() > UNDO_DEPTH || (self.undo.len() > 1 && bytes > UNDO_BYTES) {
+            bytes -= self.undo.remove(0).len();
         }
         self.redo.clear();
         self.dirty = true;
@@ -603,6 +607,7 @@ impl FamDoc {
         let st = self.stmts();
         let mut l = self.lines();
         let olds: Vec<&Stmt> = st.iter().filter(|s| s.head == "type").collect();
+        let by_name: std::collections::HashMap<&str, &Stmt> = olds.iter().rev().map(|s| (s.name.as_str(), *s)).collect();
         let line = |t: &FamilyType| {
             format!(
                 "type \"{}\" {}",
@@ -615,7 +620,7 @@ impl FamDoc {
         let (mut replace, mut add): (Vec<(usize, usize, String)>, Vec<String>) = (vec![], vec![]);
         for t in types {
             let name = t.name.replace('"', "'");
-            match olds.iter().find(|s| s.name == name) {
+            match by_name.get(name.as_str()) {
                 Some(s) => replace.push((s.first, s.last, line(t))),
                 None => add.push(line(t)),
             }
@@ -627,6 +632,46 @@ impl FamDoc {
         for (first, last, text) in replace.into_iter().rev() {
             let end = last.min(l.len().saturating_sub(1));
             let _ = l.splice(first..=end, [text]);
+        }
+        self.commit(l)
+    }
+
+    /// Size table: replaces the one of the same name or adds it, one undo step.
+    pub fn set_table(&mut self, t: &Table) -> Result<(), FamilyError> {
+        self.upsert("table", &t.name, &t.to_text())
+    }
+
+    /// Every column of a size table becomes a parameter that reads it; types drop the values the
+    /// table now gives. One undo step.
+    pub fn link_table(&mut self, f: &Family, t: &Table, mode: Mode) -> Result<(), FamilyError> {
+        let links = table::links(f, t, mode).map_err(|msg| FamilyError::Param { name: t.name.clone(), msg })?;
+        let mut l = self.lines();
+        let mut edits: Vec<(usize, usize, Vec<String>)> = vec![];
+        let mut after = self.tail();
+        let types: std::collections::HashMap<&str, &FamilyType> = f.types.iter().map(|t| (t.name.as_str(), t)).collect();
+        for s in self.stmts() {
+            let end = (s.last + 1).min(l.len());
+            match s.head.as_str() {
+                "table" if s.name == t.name => after = end,
+                "param" => edits.extend(links.iter().find(|x| x.0 == s.name).map(|x| (s.first, end, vec![x.1.clone()]))),
+                "type" => {
+                    let Some(ty) = types.get(s.name.as_str()) else { continue };
+                    let (gone, kept): (Vec<_>, Vec<_>) =
+                        ty.values.iter().cloned().partition(|v| links.iter().any(|x| x.0 == v.0));
+                    if !gone.is_empty() {
+                        let line = format!("type \"{}\" {}", ty.name, f.assignments_text(&kept));
+                        edits.push((s.first, end, vec![line.trim_end().to_string()]));
+                    }
+                }
+                _ => {}
+            }
+        }
+        let new: Vec<String> = links.iter().filter(|x| f.param(&x.0).is_none()).map(|x| x.1.clone()).collect();
+        edits.push((after, after, new));
+        // from the last line up: earlier lines keep their numbers
+        edits.sort_by_key(|e| std::cmp::Reverse((e.0, e.1)));
+        for (first, end, text) in edits {
+            let _ = l.splice(first..end, text);
         }
         self.commit(l)
     }

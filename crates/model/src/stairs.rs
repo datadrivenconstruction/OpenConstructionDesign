@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Stairs and railings (schema 14). A stair is defined by bottom/top levels, shape (straight, L, U),
 //! width, maximum riser and tread (or the 2R + T rule); riser count, landings, stringers, exact
-//! solids and quantities come from `ddc_geom::stair`. A railing follows a stair edge or a sketch;
-//! `stair_qty`/`railing_qty` are derived.
+//! solids and quantities come from `ddc_geom::stair`. A railing follows a stair edge, an edge of
+//! another host (`edge_host`) or a sketch; `stair_qty`/`railing_qty` are derived.
 
 use ddc_geom::section::{Prism, Zfn};
 use ddc_geom::stair::{
@@ -11,7 +11,9 @@ use ddc_geom::stair::{
 };
 use ddc_geom::{v2, v3};
 use rusqlite::{params, Connection, OptionalExtension};
+use std::collections::BTreeSet;
 
+use crate::edge_host::{self, EdgeHost};
 use crate::ops::Inv;
 use crate::{Error, Model};
 
@@ -63,6 +65,8 @@ impl StairSpec {
 pub enum RailingHost {
     /// Stair edge: 0 is left, 1 is right (in the direction of ascent).
     Stair { stair: i64, side: u8 },
+    /// An edge of another element: the path is derived and follows the element.
+    Edge(EdgeHost),
     /// Sketch: points (x, y, z relative to the level).
     Path(Vec<(f64, f64, f64)>),
 }
@@ -125,6 +129,11 @@ fn layout(db: &Connection, s: &StairSpec) -> Result<Stair, Error> {
         .layout()
         .map(|l| Stair { post: s.post, ..l })
         .map_err(|e| Error::Invalid(format!("stair: {e:?}")))
+}
+
+/// Layout of a stored stair.
+pub(crate) fn layout_of(db: &Connection, id: i64) -> Result<Stair, Error> {
+    layout(db, &load(db, id)?)
 }
 
 pub(crate) fn load(db: &Connection, id: i64) -> Result<StairSpec, Error> {
@@ -231,6 +240,22 @@ pub(crate) fn detach_railing(db: &Connection, id: i64) -> Result<(), Error> {
     Ok(())
 }
 
+/// Stored path points (x, y, z relative to the level).
+pub(crate) fn vertices(db: &Connection, id: i64) -> Result<Vec<(f64, f64, f64)>, Error> {
+    let mut st = db.prepare_cached("SELECT x, y, z FROM railing_vertex WHERE railing=?1 ORDER BY idx")?;
+    let r = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    Ok(r.collect::<Result<_, _>>()?)
+}
+
+pub(crate) fn write_vertices(db: &Connection, id: i64, pts: &[(f64, f64, f64)]) -> Result<(), Error> {
+    db.execute("DELETE FROM railing_vertex WHERE railing=?1", [id])?;
+    let mut st = db.prepare_cached("INSERT INTO railing_vertex(railing, idx, x, y, z) VALUES (?1,?2,?3,?4,?5)")?;
+    for (i, p) in pts.iter().enumerate() {
+        st.execute(params![id, i as i64, p.0, p.1, p.2])?;
+    }
+    Ok(())
+}
+
 /// Railing path in world elevations.
 fn railing_def(db: &Connection, id: i64) -> Result<Railing, Error> {
     type Row = (i64, Option<i64>, Option<i64>, [f64; 7]);
@@ -258,12 +283,7 @@ fn railing_def(db: &Connection, id: i64) -> Result<Railing, Error> {
         }
         None => {
             let z = elev(db, h.0)?;
-            let mut st =
-                db.prepare("SELECT x, y, z FROM railing_vertex WHERE railing=?1 ORDER BY idx")?;
-            let v: Vec<(f64, f64, f64)> = st
-                .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-                .collect::<Result<_, _>>()?;
-            v.into_iter().map(|p| v3(p.0, p.1, p.2 + z)).collect()
+            vertices(db, id)?.into_iter().map(|p| v3(p.0, p.1, p.2 + z)).collect()
         }
     };
     let v = h.3;
@@ -284,6 +304,7 @@ fn spec_railing(db: &Connection, s: &RailingSpec) -> Result<Railing, Error> {
             let st = layout(db, &load(db, *stair)?)?;
             st.rail_paths()[(*side).min(1) as usize].clone()
         }
+        RailingHost::Edge(h) => edge_host::path_on(db, h)?,
         RailingHost::Path(p) => {
             let z = elev(db, s.level)?;
             p.iter().map(|q| v3(q.0, q.1, q.2 + z)).collect()
@@ -310,13 +331,17 @@ fn write_railing(db: &Connection, s: &RailingSpec) -> Result<i64, Error> {
 fn write_railing_as(db: &Connection, s: &RailingSpec, row: Option<i64>) -> Result<i64, Error> {
     let (stair, side) = match &s.host {
         RailingHost::Stair { stair, side } => (Some(*stair), Some(*side as i64)),
-        RailingHost::Path(_) => (None, None),
+        RailingHost::Path(_) | RailingHost::Edge(_) => (None, None),
+    };
+    let level = match &s.host {
+        RailingHost::Edge(h) => edge_host::level_of(db, h)?,
+        _ => s.level,
     };
     db.execute(
         "INSERT INTO railing(id,level,stair,side,height,post_spacing,baluster_spacing,post,baluster,rail_w,rail_h,material) \
          VALUES (?12,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
         params![
-            s.level,
+            level,
             stair,
             side,
             s.height,
@@ -331,13 +356,15 @@ fn write_railing_as(db: &Connection, s: &RailingSpec, row: Option<i64>) -> Resul
         ],
     )?;
     let id = db.last_insert_rowid();
-    if let RailingHost::Path(p) = &s.host {
-        for (i, q) in p.iter().enumerate() {
-            db.execute(
-                "INSERT INTO railing_vertex VALUES (?1,?2,?3,?4,?5)",
-                params![id, i as i64, q.0, q.1, q.2],
-            )?;
+    match &s.host {
+        RailingHost::Path(p) => write_vertices(db, id, p)?,
+        RailingHost::Edge(h) => {
+            let z = elev(db, level)?;
+            let pts: Vec<_> = edge_host::path_on(db, h)?.iter().map(|q| (q.x, q.y, q.z - z)).collect();
+            write_vertices(db, id, &pts)?;
+            edge_host::write(db, id, h)?;
         }
+        RailingHost::Stair { .. } => {}
     }
     Ok(id)
 }
@@ -357,7 +384,65 @@ fn ids(db: &Connection, sql: &str) -> Result<Vec<i64>, Error> {
 pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
     db.execute("DELETE FROM stair_qty", [])?;
     db.execute("DELETE FROM railing_qty", [])?;
-    for id in ids(db, "SELECT id FROM stair ORDER BY id")? {
+    let stairs = ids(db, "SELECT id FROM stair ORDER BY id")?;
+    let rails = ids(db, "SELECT id FROM railing ORDER BY id")?;
+    write_qty(db, &stairs, &rails)
+}
+
+/// Railings to take anew: on a changed stair, or with changed path points (`points` are rowids).
+pub(crate) fn dirty_railings(
+    db: &Connection,
+    stairs: &BTreeSet<i64>,
+    points: &[i64],
+    out: &mut BTreeSet<i64>,
+) -> Result<(), Error> {
+    for &s in stairs {
+        out.extend(edge_host::hosted_on(db, "stair", s)?);
+    }
+    let mut lost = false;
+    let mut st = db.prepare_cached("SELECT railing FROM railing_vertex WHERE rowid=?1")?;
+    for p in points {
+        match st.query_row([p], |r| r.get(0)).optional()? {
+            Some(r) => {
+                out.insert(r);
+            }
+            None => lost = true,
+        }
+    }
+    if lost {
+        // a path whose points are all gone names no owner any more
+        out.extend(ids(
+            db,
+            "SELECT q.railing FROM railing_qty q JOIN railing r ON r.id=q.railing \
+             WHERE r.stair IS NULL AND NOT EXISTS(SELECT 1 FROM railing_vertex v WHERE v.railing=q.railing)",
+        )?);
+    }
+    Ok(())
+}
+
+/// Quantities of these stairs and railings only.
+pub(crate) fn regenerate_ids(
+    db: &Connection,
+    stairs: &BTreeSet<i64>,
+    rails: &BTreeSet<i64>,
+) -> Result<(), Error> {
+    let alive = |table: &str, set: &BTreeSet<i64>| -> Result<Vec<i64>, Error> {
+        let mut del = db.prepare_cached(&format!("DELETE FROM {table}_qty WHERE {table}=?1"))?;
+        let mut has = db.prepare_cached(&format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE id=?1)"))?;
+        let mut out = vec![];
+        for &id in set {
+            del.execute([id])?;
+            if has.query_row([id], |r| r.get(0))? {
+                out.push(id);
+            }
+        }
+        Ok(out)
+    };
+    write_qty(db, &alive("stair", stairs)?, &alive("railing", rails)?)
+}
+
+fn write_qty(db: &Connection, stairs: &[i64], rails: &[i64]) -> Result<(), Error> {
+    for &id in stairs {
         let Ok(s) = layout(db, &load(db, id)?) else {
             continue;
         };
@@ -377,7 +462,7 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
             ],
         )?;
     }
-    for id in ids(db, "SELECT id FROM railing ORDER BY id")? {
+    for &id in rails {
         let Ok(r) = railing_def(db, id) else { continue };
         if r.check().is_err() {
             continue;
@@ -449,6 +534,7 @@ pub fn put_railing(db: &Connection, s: &RailingSpec, id: Option<i64>) -> Result<
     spec_railing(db, s)?;
     if let Some(old) = id {
         db.execute("DELETE FROM railing_vertex WHERE railing=?1", [old])?;
+        db.execute("DELETE FROM railing_host WHERE railing=?1", [old])?;
         db.execute("DELETE FROM railing WHERE id=?1", [old])?;
     }
     write_railing_as(db, s, id)
@@ -525,6 +611,7 @@ impl Model {
             let id = write_railing(db, s)?;
             let inv = Inv::default()
                 .delete("railing_vertex", "railing", id)
+                .delete("railing_host", "railing", id)
                 .delete("railing", "id", id);
             Ok((id, id, inv))
         })
@@ -533,22 +620,35 @@ impl Model {
     /// Railings along both stair edges in one operation.
     pub fn add_stair_railings(&mut self, stair: i64, tpl: &RailingSpec) -> Result<[i64; 2], Error> {
         let level = load(&self.db, stair)?.level;
-        let specs: Vec<RailingSpec> = (0..2u8)
-            .map(|side| RailingSpec {
-                level,
-                host: RailingHost::Stair { stair, side },
-                ..tpl.clone()
-            })
-            .collect();
+        self.add_two_railings([0, 1].map(|side| RailingSpec {
+            level,
+            host: RailingHost::Stair { stair, side },
+            ..tpl.clone()
+        }))
+    }
+
+    /// Railings along the left and the right edge of a stair or a ramp in one operation.
+    pub fn add_side_railings(&mut self, kind: &str, id: i64, tpl: &RailingSpec) -> Result<[i64; 2], Error> {
+        if kind == "stair" {
+            return self.add_stair_railings(id, tpl);
+        }
+        let left = self.railing_edge(kind, id, 0, None)?;
+        let right = self.railing_edge(kind, id, 1, None)?;
+        self.add_two_railings([left, right].map(|host| RailingSpec { host, ..tpl.clone() }))
+    }
+
+    fn add_two_railings(&mut self, specs: [RailingSpec; 2]) -> Result<[i64; 2], Error> {
         for s in &specs {
             spec_railing(&self.db, s)?;
         }
         self.op("railing_add", |db| {
             let a = write_railing(db, &specs[0])?;
             let b = write_railing(db, &specs[1])?;
-            let inv = Inv::default()
-                .delete("railing", "id", a)
-                .delete("railing", "id", b);
+            let inv = [a, b].iter().fold(Inv::default(), |inv, &r| {
+                inv.delete("railing_vertex", "railing", r)
+                    .delete("railing_host", "railing", r)
+                    .delete("railing", "id", r)
+            });
             Ok(([a, b], a, inv))
         })
     }
@@ -558,7 +658,7 @@ impl Model {
             "railing",
             "railing_delete",
             id,
-            &[("railing_vertex", "railing")],
+            &[("railing_vertex", "railing"), ("railing_host", "railing")],
         )
     }
 
@@ -566,6 +666,11 @@ impl Model {
     pub fn set_railing_path(&mut self, id: i64, pts: &[(f64, f64, f64)]) -> Result<(), Error> {
         if pts.len() < 2 {
             return Err(Error::Invalid("railing path needs 2+ points".into()));
+        }
+        if let Some((k, h)) = edge_host::host_of(&self.db, id)?.filter(|h| h.0 != "stair") {
+            return Err(Error::Invalid(format!(
+                "railing {id} follows {k} {h}: edit the {k}, or set the railing's host to path first"
+            )));
         }
         self.op("railing_path", |db| {
             let n: i64 = db.query_row(
@@ -579,19 +684,13 @@ impl Model {
             let inv = Inv::default()
                 .delete("railing_vertex", "railing", id)
                 .restore(db, "railing_vertex", "railing", id)?;
-            db.execute("DELETE FROM railing_vertex WHERE railing=?1", [id])?;
-            for (k, p) in pts.iter().enumerate() {
-                db.execute(
-                    "INSERT INTO railing_vertex(railing, idx, x, y, z) VALUES (?1, ?2, ?3, ?4, ?5)",
-                    rusqlite::params![id, k as i64, p.0, p.1, p.2],
-                )?;
-            }
+            write_vertices(db, id, pts)?;
             Ok(((), id, inv))
         })
     }
 
     /// Moves a railing to another host in one operation, keeping its id and its parameters: a
-    /// stair edge (the railing takes the stair's level), or a sketch path; an empty path keeps the
+    /// host's edge (the railing takes the host's level), or a sketch path; an empty path keeps the
     /// railing where it stands now.
     pub fn set_railing_host(&mut self, id: i64, host: RailingHost) -> Result<(), Error> {
         let mut s = self.railing(id)?;
@@ -605,20 +704,25 @@ impl Model {
                 s.level = load(&self.db, stair)?.level;
                 RailingHost::Stair { stair, side: side.min(1) }
             }
+            RailingHost::Edge(h) => {
+                s.level = edge_host::level_of(&self.db, &h)?;
+                RailingHost::Edge(h)
+            }
             h => h,
         };
         spec_railing(&self.db, &s)?;
         self.op("railing_host", |db| {
             let inv = Inv::default()
                 .delete("railing_vertex", "railing", id)
+                .delete("railing_host", "railing", id)
                 .restore(db, "railing", "id", id)?
-                .restore(db, "railing_vertex", "railing", id)?;
+                .restore(db, "railing_vertex", "railing", id)?
+                .restore(db, "railing_host", "railing", id)?;
             put_railing(db, &s, Some(id))?;
             Ok(((), id, inv))
         })
     }
 
-    /// Path points of a sketch railing (empty means the railing follows the stair).
     /// Stored railing parameters; the path or host is reported, not derived.
     pub fn railing(&self, id: i64) -> Result<RailingSpec, Error> {
         type Row = (i64, Option<i64>, Option<i64>, [f64; 7], String);
@@ -645,7 +749,10 @@ impl Model {
                 stair,
                 side: h.2.unwrap_or(0).clamp(0, 1) as u8,
             },
-            None => RailingHost::Path(self.railing_path(id)?),
+            None => match edge_host::load(&self.db, id)? {
+                Some(h) => RailingHost::Edge(h),
+                None => RailingHost::Path(self.railing_path(id)?),
+            },
         };
         let v = h.3;
         Ok(RailingSpec {
@@ -688,12 +795,9 @@ impl Model {
         })
     }
 
+    /// Path points relative to the level, also of a railing on an edge (empty: it follows a stair).
     pub fn railing_path(&self, id: i64) -> Result<Vec<(f64, f64, f64)>, Error> {
-        let mut st = self
-            .db
-            .prepare("SELECT x, y, z FROM railing_vertex WHERE railing=?1 ORDER BY idx")?;
-        let r = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-        Ok(r.collect::<Result<_, _>>()?)
+        vertices(&self.db, id)
     }
 
     pub fn railing_layout(&self, id: i64) -> Result<RailingLayout, Error> {

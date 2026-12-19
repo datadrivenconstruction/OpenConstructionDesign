@@ -725,10 +725,10 @@ fn detach_blocked() -> bool {
 pub fn stage_path(model_path: &str) -> PathBuf {
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let name = format!("add-{}-{n}.stage", std::process::id());
+    let name = format!("add-{}-{n}.stage", crate::process_id());
     match Path::new(model_path).parent().filter(|d| !d.as_os_str().is_empty()) {
         Some(d) => d.join(name),
-        None => std::env::temp_dir().join(name),
+        None => crate::temp_dir().join(name),
     }
 }
 
@@ -775,7 +775,7 @@ fn our_stage_file(name: &str) -> Option<(u32, &str, bool)> {
 /// Returns how many files were handled. Never fails the open.
 pub fn clean_stale_stages(model_path: &str) -> usize {
     match Path::new(model_path).parent().filter(|d| !d.as_os_str().is_empty()) {
-        Some(d) => clean_stale_in(d, session_start(), SystemTime::now(), std::process::id()),
+        Some(d) => clean_stale_in(d, session_start(), SystemTime::now(), crate::process_id()),
         None => 0,
     }
 }

@@ -91,6 +91,20 @@ fn faceset(c: &mut Ctx, m: &Mesh, elev: f64) -> u32 {
     )
 }
 
+/// A round footing of one step at least four times as deep as it is wide is a pile.
+fn is_pile(p: &StructBody) -> bool {
+    let [w, l, h] = p.size;
+    let full = p.volume / (w * l * h).max(1e-9);
+    p.kind == "footing" && (w - l).abs() < 1e-6 && h >= 4.0 * w && (0.7..0.8).contains(&full)
+}
+
+/// Plan box of a body.
+fn plan_box(p: &StructBody) -> [f64; 4] {
+    p.mesh.positions.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, v| {
+        [b[0].min(v.x), b[1].min(v.y), b[2].max(v.x), b[3].max(v.y)]
+    })
+}
+
 /// Entity, predefined type and quantity set of a single part.
 fn class(kind: &str, role: &str) -> (&'static str, &'static str, &'static str) {
     match (kind, role) {
@@ -163,14 +177,26 @@ pub(super) struct Bodies {
     axes: HashMap<i64, FootAxis>,
     spline_of: HashMap<i64, i64>,
     spline_axes: HashMap<i64, FootAxis>,
+    /// The exact row of every brace as `DDC_Member` fields.
+    braces: HashMap<i64, Vec<(&'static str, String)>>,
 }
 
 pub(super) fn load(model: &Model) -> Result<Bodies, String> {
     let mut b = Bodies::default();
+    let types = model.member_types().map_err(|e| e.to_string())?;
     for p in model.struct_part_bodies(None).map_err(|e| e.to_string())? {
         // an empty tessellation is invalid STEP: no product for it
         if p.mesh.triangles.is_empty() {
             continue;
+        }
+        if p.kind == "brace" {
+            let sp = model.brace(p.id).map_err(|e| e.to_string())?;
+            if let Some((_, name, shape, mat)) = types.iter().find(|t| t.0 == sp.member_type) {
+                let spec = [sp.a.0, sp.a.1, sp.a.2, sp.b.0, sp.b.1, sp.b.2, sp.rotation].map(|v| format!("{v:?}")).join(" ");
+                let field = |v: &str| format!("IFCTEXT({})", text(v));
+                let row = vec![("Kind", field("brace")), ("Type", field(name)), ("Shape", field(&shape.text())), ("Material", field(mat)), ("Spec", field(&spec))];
+                b.braces.insert(p.id, row);
+            }
         }
         if p.kind == "strip_footing" && !b.axes.contains_key(&p.id) && !b.spline_of.contains_key(&p.id) {
             match model.strip_footing_axis(p.id).map_err(|e| e.to_string())? {
@@ -282,6 +308,14 @@ pub(super) fn export(
     let o = c.point3(0.0, 0.0, 0.0);
     let ax = c.axis3(o, None);
     let mut kg: Option<u32> = None;
+    let piles: Vec<(f64, f64)> = parts
+        .iter()
+        .filter(|p| is_pile(p))
+        .map(|p| {
+            let b = plan_box(p);
+            ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)
+        })
+        .collect();
     let mut by_el: BTreeMap<(&str, i64), Vec<&StructBody>> = BTreeMap::new();
     // footings under the pieces of one spline wall: one IfcFooting along the spline
     let mut by_spline: BTreeMap<i64, Vec<&StructBody>> = BTreeMap::new();
@@ -314,7 +348,16 @@ pub(super) fn export(
         let asm_pl = assembly.then(|| c.placement(Some(g.storey_pl), ax));
         let mut ents = vec![];
         for p in &ps {
-            let (ent, pre, qs) = class(kind, p.role);
+            let pile = is_pile(p);
+            let (mut ent, mut pre, mut qs) = class(kind, p.role);
+            if pile {
+                (ent, pre, qs) = ("IFCPILE", "BORED", "Qto_PileBaseQuantities");
+            } else if kind == "footing" && !piles.is_empty() {
+                let b = plan_box(p);
+                if piles.iter().any(|c| c.0 > b[0] && c.0 < b[2] && c.1 > b[1] && c.1 < b[3]) {
+                    pre = "PILE_CAP";
+                }
+            }
             let key = part_key(kind, id, p.part);
             let pds = match bodies.axes.get(&id).filter(|_| kind == "strip_footing") {
                 Some(fa) => swept_body(c, g, &[&p.mesh], elev, fa),
@@ -323,24 +366,31 @@ pub(super) fn export(
             let ppl = c.placement(Some(asm_pl.unwrap_or(g.storey_pl)), ax);
             let pname = if assembly {
                 format!("{name}:{}", p.role)
+            } else if pile {
+                format!("Pile {id}")
             } else {
                 name.clone()
             };
             let ot = object_type(kind, p.role).map_or_else(|| s(NONE), text);
-            let e = c.rooted(
-                ent,
-                &key,
-                0,
-                &pname,
-                &[ot, r(ppl), r(pds), s(NONE), format!(".{pre}.")],
-            );
-            if matches!(kind, "footing" | "strip_footing" | "raft") {
+            let mut tail = vec![ot, r(ppl), r(pds), s(NONE), format!(".{pre}.")];
+            if pile {
+                tail.push(s(".CAST_IN_PLACE."));
+            }
+            let e = c.rooted(ent, &key, 0, &pname, &tail);
+            if let Some(row) = bodies.braces.get(&id).filter(|_| kind == "brace") {
+                super::mep::pset(c, "brace-pset", id, "DDC_Member", e, row.clone());
+            }
+            // the types of footings are IfcFootingType, which a pile cannot take
+            if !pile && matches!(kind, "footing" | "strip_footing" | "raft") {
                 let table = if kind == "footing" { "iso_footing" } else { kind };
                 c.elem_parts.entry((table.to_string(), id)).or_default().push(e);
             }
             let [len, wid, hgt] = p.size;
             let mut q: Vec<Q> = vec![];
             match kind {
+                "footing" if pile => {
+                    q.extend([("Length", 0, hgt), ("CrossSectionArea", 1, p.volume / hgt)]);
+                }
                 "footing" => {
                     q.extend([("Length", 0, len), ("Width", 0, wid), ("Height", 0, hgt)]);
                 }

@@ -11,6 +11,11 @@
  "stair.broken": "此楼梯与其标高不匹配",
  "railing.host_stair": "依附于楼梯 #{id}",
  "railing.host_path": "草绘栏杆",
+ "railing.host_ramp": "依附于坡道 #{id}",
+ "railing.host_floor": "依附于楼板 #{id}",
+ "railing.follows_host": "跟随其主体：编辑主体即可改变路径",
+ "railing.select_host": "选择主体",
+ "railing.edge_gone": "栏杆所依附的边已不存在，保留在原处：{n}",
  "railing.length": "长度",
  "stair.deleted_with": "连同 {n} 个依附栏杆"
 }

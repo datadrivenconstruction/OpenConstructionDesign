@@ -171,7 +171,7 @@ pub enum ToolAct {
     FootingsUnderColumns { level: i64 },
     /// Auto dimensions (`dims`) and tags of categories `cats` on each level, as the Annotate
     /// tab makes them.
-    Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
+    Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool, number: Option<ddc_model::MarkPrefix> },
     /// A revision cloud around `ring` on `view`, marked with the revision `revision` names.
     RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     /// A toposolid through survey points, as the terrain tool makes it.
@@ -182,6 +182,10 @@ pub enum ToolAct {
     Views(super::views_cmds::ViewsStep),
     /// A viewport moved or rescaled on its sheet (`place_viewport`), checked against its drawing area.
     Viewport { id: i64, def: ddc_model::ViewportDef },
+    /// Views and tables put on, moved between or taken off sheets (`edit_sheets`).
+    Sheets(Box<super::sheet_edit::SheetsStep>),
+    /// Prose and stated facts of the text documents, and their sheets (`write_documents`).
+    Documents(Box<super::doc_tool::DocStep>),
     /// Dimension chains on a section or elevation (`dimension_view`).
     ViewDims(Box<super::sheet_tools::DimsStep>),
     /// Zones and keynotes (`cover_cmds`).
@@ -300,12 +304,14 @@ pub enum ToolStep {
     AddRooms(Vec<RoomSpec>, String),
     Room(super::room_cmd::RoomBuild),
     Footings { columns: Vec<i64>, spec: FootingSpec },
-    Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
+    Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool, number: Option<ddc_model::MarkPrefix> },
     RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     AddTerrain(TopoSpec),
     TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
     Views(super::views_cmds::ViewsStep),
     Viewport { id: i64, def: ddc_model::ViewportDef },
+    Sheets(Box<super::sheet_edit::SheetsStep>),
+    Documents(Box<super::doc_tool::DocStep>),
     ViewDims(Box<super::sheet_tools::DimsStep>),
     Cover(super::cover_cmds::CoverOp),
     Build(super::build_tools::BuildStep),
@@ -825,8 +831,16 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             .into_iter()
             .map(|id| ("iso_footing", id))
             .collect()),
-        ToolStep::Annotate { levels, dims, cats, leader } => {
+        ToolStep::Annotate { levels, dims, cats, leader, number } => {
             let mut made = vec![];
+            if let Some(prefix) = number {
+                if cats.contains(&ddc_model::TagCat::Room) {
+                    m.number_rooms(levels)?;
+                }
+                if cats.iter().any(|c| matches!(c, ddc_model::TagCat::Door | ddc_model::TagCat::Window)) {
+                    m.mark_by_type(levels, prefix)?;
+                }
+            }
             // dimensions first: the tags then keep clear of their figures
             for &lv in levels {
                 if *dims {
@@ -852,6 +866,8 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.update_viewport(*id, def)?;
             Ok(vec![])
         }
+        ToolStep::Sheets(step) => step.run(m),
+        ToolStep::Documents(step) => step.run(m),
         ToolStep::ViewDims(step) => step.run(m),
         ToolStep::Build(b) => super::build_tools::run(m, b),
         ToolStep::AddMeasure(spec) => {
@@ -1525,17 +1541,24 @@ pub fn compile_tool(
             }
             ToolStep::Footings { columns, spec }
         }
-        ToolAct::Annotate { levels: lvs, dims, cats, leader } => {
+        ToolAct::Annotate { levels: lvs, dims, cats, leader, number } => {
             for lv in lvs {
                 level(*lv)?;
             }
             let untagged: usize =
                 lvs.iter().map(|lv| cx.ed.model.untagged(*lv, cats).map_or(0, |v| v.len())).sum();
-            if !*dims && untagged == 0 {
+            let blank = number.is_some() && cx.ed.model.unmarked_openings(lvs)? > 0;
+            if !*dims && untagged == 0 && !blank {
                 let why = "nothing to add: every element of those kinds has its tag already";
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
-            ToolStep::Annotate { levels: lvs.clone(), dims: *dims, cats: cats.clone(), leader: *leader }
+            ToolStep::Annotate {
+                levels: lvs.clone(),
+                dims: *dims,
+                cats: cats.clone(),
+                leader: *leader,
+                number: number.clone(),
+            }
         }
         ToolAct::RevisionCloud { view, ring, revision } => {
             ToolStep::RevisionCloud { view: *view, ring: ring.clone(), revision: revision.clone() }
@@ -1550,8 +1573,14 @@ pub fn compile_tool(
         }
         ToolAct::Views(step) => ToolStep::Views(step.clone()),
         ToolAct::Viewport { id, def } => ToolStep::Viewport { id: *id, def: def.clone() },
+        ToolAct::Sheets(step) => ToolStep::Sheets(step.clone()),
+        ToolAct::Documents(step) => ToolStep::Documents(step.clone()),
         ToolAct::ViewDims(step) => ToolStep::ViewDims(step.clone()),
-        ToolAct::Build(b) => ToolStep::Build(b.clone()),
+        ToolAct::Build(b) => {
+            let b = b.resolved(&cx.ed.model).map_err(PlanError)?;
+            cx.declared.extend(b.edited());
+            ToolStep::Build(b)
+        }
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })

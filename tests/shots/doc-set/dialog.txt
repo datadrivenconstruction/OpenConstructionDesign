@@ -1,0 +1,16 @@
+size 1366x900
+scale 1
+sample-demo office
+frames 4
+run view.drawing_set
+wait 3
+frames 8
+shot new.png
+reset
+sample-demo office
+drawing-set construction
+wait 3
+run view.drawing_set
+wait 3
+frames 8
+shot construction.png

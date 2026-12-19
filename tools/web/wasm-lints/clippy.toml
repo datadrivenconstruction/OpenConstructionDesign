@@ -1,0 +1,20 @@
+# Calls that compile for the browser but stop the editor there. Used with CLIPPY_CONF_DIR by the
+# wasm32 job of ci.yml only; desktop code and tests are not checked.
+disallowed-methods = [
+    { path = "std::process::id", reason = "panics in the browser: use ddc_model::process_id" },
+    { path = "std::env::temp_dir", reason = "panics in the browser: use ddc_model::temp_dir" },
+    { path = "std::thread::spawn", reason = "panics in the browser: use jobs::Job" },
+    { path = "std::thread::sleep", reason = "panics in the browser" },
+    { path = "std::thread::Scope::spawn", reason = "panics in the browser" },
+    { path = "std::time::Instant::now", reason = "panics in the browser: use web_time" },
+    { path = "std::time::Instant::elapsed", reason = "panics in the browser: use web_time" },
+    { path = "std::time::SystemTime::now", reason = "panics in the browser: use web_time" },
+    { path = "std::time::SystemTime::elapsed", reason = "panics in the browser: use web_time" },
+    { path = "std::sync::Condvar::wait", reason = "panics in the browser" },
+    { path = "std::sync::Condvar::wait_timeout", reason = "panics in the browser" },
+    { path = "std::sync::mpsc::Receiver::recv", reason = "never returns in the browser" },
+    { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "panics in the browser" },
+    { path = "std::thread::JoinHandle::join", reason = "no threads in the browser" },
+    { path = "std::thread::park", reason = "never returns in the browser" },
+    { path = "std::thread::park_timeout", reason = "panics in the browser" },
+]
