@@ -78,16 +78,17 @@ fn rules_pick_convex_axis_and_long_edges() {
     close(volume(&format!("extrude L {l} z(0, 1m) edges(round, 20mm, side)")), area - 4.0 * corner, 1e-4);
     // only the 1 m side edges are longer than 500 mm; the end edges stay sharp
     close(volume("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) edges(chamfer, 5mm, longer(500mm))"), 0.12 - 4.0 * 0.5 * 25e-6, 1e-9);
-    // along x: only the four 400 mm end edges, each a quarter-round prism; the rest stay sharp
-    let corner = (1.0 - PI / 4.0) * 0.01 * 0.01;
+    // along x: only the four 400 mm end edges, each a quarter-round prism; the rest stay sharp.
+    // The volume is that of the fixed 96-step mesh: a quarter arc of 24 equal chords
+    let corner = 0.01 * 0.01 * (1.0 - 12.0 * (PI / 48.0).sin());
     for t in ["edges(round, 10mm, along(x))", "edges(round, 10mm, top, bottom, longer(350mm))"] {
         let b = built(&format!("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) {t}"), Lod::Fine);
         assert!(b.mesh.is_watertight() && b.notes.is_empty(), "{t}: {:?}", b.notes);
-        close(0.12 - volume(&format!("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) {t}")), 4.0 * 0.4 * corner, 2e-3);
+        close(0.12 - volume(&format!("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) {t}")), 4.0 * 0.4 * corner, 1e-6);
     }
     // one end only: two quarter-round prisms on top
     let v = volume("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) edges(round, 10mm, top, along(x))");
-    close(0.12 - v, 2.0 * 0.4 * corner, 2e-3);
+    close(0.12 - v, 2.0 * 0.4 * corner, 1e-6);
 }
 
 #[test]
