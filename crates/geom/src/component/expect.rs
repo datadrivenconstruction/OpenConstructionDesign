@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What a request measures, checked against the family built from it. The spec names parts by a
-//! word of the request (leg, slat, handle): a part matches when its name holds the word, so the
+//! noun of the request: a part matches when its name holds the word, so the
 //! check does not depend on how the family calls its parts. Lengths in mm, 1 mm tolerance.
 //!
-//! `{"type", "size": [x, y, z], "parts": {"leg": {"count", "each": [a, b, c] (one copy, sorted),
-//! "material", "side": "+x".., "center": [x|null, ..]}}, "touch": [["leg", "top"]],
+//! `{"type", "size": [x, y, z], "parts": {"<noun>": {"count", "each": [a, b, c] (one copy, sorted),
+//! "material", "side": "+x".., "center": [x|null, ..]}}, "touch": [["<noun>", "<noun>"]],
 //! "drives": [{"set": {"Width": 1200}, "size": [x, y, z]}]}`
 
 use serde_json::Value as J;
@@ -56,7 +56,7 @@ fn nums(v: &J) -> Option<Vec<Option<f64>>> {
     v.as_array().map(|a| a.iter().map(|x| x.as_f64().map(|n| n / 1000.0)).collect())
 }
 
-/// Whether part `name` is meant by the request's word `word`: a leg is Legs, FrontLeg, LegPad.
+/// Whether part `name` is meant by the request's noun `word`: its name holds the noun or its singular.
 pub fn means(name: &str, word: &str) -> bool {
     let (n, w) = (name.to_lowercase(), word.to_lowercase());
     let stem = w.strip_suffix("es").filter(|s| s.ends_with(['s', 'x', 'h'])).or(w.strip_suffix('s')).unwrap_or(&w);
