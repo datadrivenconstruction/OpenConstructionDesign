@@ -1,5 +1,19 @@
 # Neuigkeiten
 
+## 2.0.7
+- Zeichnungen: Was hinter einer Wand steht, ist verdeckt; Grundrisse zeigen Stützen und Dächer; in Plansätzen hat jeder Grundriss einen Nordpfeil, und Beschriftungen und Maße halten Abstand voneinander. Plansätze bestehender Projekte ändern sich beim Aktualisieren: Vergleichen Sie sie mit den ausgegebenen.
+- Plansätze: Genehmigungs- und Ausführungspläne nach Fachbereich, mit Details, Aufbauten, Listen und einer Prüfung der Blätter gegen das Modell.
+- Projektdokumente: Baubeschreibung und Kurzspezifikation entstehen aus dem Modell und werden als PDF gespeichert; Unbekanntes wird als markierte Lücke gedruckt.
+- KI für ganze Tragwerke: Je Schritt eine Anfrage: bemisst Träger und Stützen für die angegebenen oder voreingestellten Lasten und ergänzt Aussteifung, Fundamente, Anschlüsse und Bewehrung. Wind-, Erdbeben- und Kranlasten werden nicht berücksichtigt, Anschlüsse nicht berechnet: Das Ergebnis muss ein Ingenieur prüfen. Nicht angegebene Lasten werden angenommen.
+- Größentabellen: Familien lesen Katalogdaten über Schlüssel aus Tabellen; aus CSV oder eingefügten Zellen werden Parameter und Typen.
+- Geländer: Sie folgen der Rampe, Treppe oder Deckenkante, auf der sie stehen; auch der Chat legt sie an.
+- Import: Volumenkörper, Bilder, Maße und dynamische Blöcke aus DWG und DXF; Farben, Strichlinien und Füllungen aus PDF. Der Bericht nennt, was übersprungen wurde.
+- Große Modelle: Nach einer Änderung an Wänden oder Öffnungen baut die 3D-Ansicht nur die geänderten Geschosse neu auf.
+- Anzahl der Türen und Fenster: Eine als Komponente platzierte Tür wurde doppelt gezählt. Exporte, Listen und Statistik zählen sie jetzt einmal, die Zahlen sinken auf die richtigen Werte.
+- Ungesicherte Arbeit im Browser: Sie wird während der Arbeit alle 20 bis 60 Sekunden in Ihrem Browser gesichert und nach dem Neuladen angeboten. Nichts verlässt Ihren Computer.
+- KI anhalten: Im Desktop-Programm wirkt das Anhalten jetzt auch mitten in einem langen Schritt. Ein angehaltener Schritt hinterlässt keine Spur im Modell.
+- Zuverlässigkeit: Das Speichern von IFC läuft weiter, wenn Sie ein anderes Projekt öffnen; der Browser-Editor meldet, wenn er angehalten hat, und erinnert an ungesicherte Arbeit.
+
 ## 2.0.6
 - Realistische 3D-Ansicht: Standbilder mitteln viele Abtastungen für saubere Beleuchtung, mit Tageslichthimmel und Wolken, Glas, das Himmel und Modell spiegelt, und offenem Gelände mit dem Schatten der Sonne.
 - KI-Familien: Teil beschreiben und in einem Aufruf erhalten, mit Größentabellen, verschachtelten Familien, Hohlprofilen, Biegungen, Planzeichen und Aussparungen; große Familien werden nur in der 3D-Ansicht vereinfacht, der Export bleibt exakt.

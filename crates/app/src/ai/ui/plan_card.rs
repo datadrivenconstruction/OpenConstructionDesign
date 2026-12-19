@@ -790,8 +790,26 @@ fn item_row(
         let c = logic::conflict_text(c, lang);
         kit::warn_note(ui, th, &cat.tf("ai.plan.conflict", &[("what", &c)]));
     }
+    if let crate::ai::plan::PlanOp::Tool(crate::ai::modify_plan::ToolAct::Build(crate::ai::build_tools::BuildStep::Auto(auto))) = &it.op {
+        kit::warn_note(ui, th, &assumed_note(cat, auto));
+    }
     if st.expanded.contains(&it.id) {
         diff_rows(ui, cx, it.id, &logic::rows_of(&plan.diff, it.id), acts, hot);
+    }
+}
+
+/// What a frame tool assumed, in the language of the person: every load left to its default with
+/// its value, then that the result is preliminary.
+pub(super) fn assumed_note(cat: &Catalog, auto: &crate::ai::struct_tools::Auto) -> String {
+    let parts: Vec<String> = crate::ai::struct_tools::assumed_loads(auto)
+        .iter()
+        .map(|(k, v)| cat.tf(&format!("ai.assumed.{k}"), &[("v", &fmt_num_lang(*v, 1, cat.lang))]))
+        .collect();
+    let prelim = cat.t("ai.assumed.prelim");
+    if parts.is_empty() {
+        prelim
+    } else {
+        format!("{} {prelim}", cat.tf("ai.assumed.list", &[("values", &parts.join(", "))]))
     }
 }
 
@@ -1772,6 +1790,21 @@ mod tests {
     fn counts_are_whole_numbers() {
         let line = qty_line(&cat(), &q("doors", 340.0, 343.0), Units::Metric);
         assert!(line.ends_with("+3"), "{line}");
+    }
+
+    #[test]
+    fn the_card_names_every_assumed_load_and_always_says_preliminary() {
+        use crate::ai::struct_tools::Auto;
+        let cat = Catalog::new(ddc_ui::Lang::En);
+        let mk = |given: u8| Auto::Size { level: None, loads: crate::ai::struct_load::Loads { given, ..Default::default() } };
+        let none = assumed_note(&cat, &mk(0));
+        for want in ["1.5", "3.0", "Preliminary"] {
+            assert!(none.contains(want), "{none}");
+        }
+        let all = assumed_note(&cat, &mk(7));
+        assert!(all.contains("Preliminary") && !all.contains("3.0") && !all.contains("Assumed"), "{all}");
+        let de = assumed_note(&Catalog::new(ddc_ui::Lang::De), &mk(0));
+        assert!(de.contains("3,0") && !de.contains("Preliminary"), "{de}");
     }
 
     #[test]
