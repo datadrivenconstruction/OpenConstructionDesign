@@ -187,8 +187,9 @@ fn the_fill_has_the_family_type_the_opening_sizes_and_the_properties_of_both() {
     assert_eq!(a.len(), 13);
     assert_eq!(f.args(one(&f, "IFCRELFILLSELEMENT").0)[5].as_ref(), Some(door));
     let (ty, a) = one(&f, "IFCDOORTYPE");
-    let (_, rel) = one(&f, "IFCRELDEFINESBYTYPE");
-    assert!(rel[5].as_ref() == Some(ty) && rel[4].refs().contains(&door), "{a:?}");
+    let rels: Vec<&[Value]> =
+        f.iter().filter(|x| x.1 == "IFCRELDEFINESBYTYPE").map(|x| f.args(x.0)).filter(|r| r[4].refs().contains(&door)).collect();
+    assert!(rels.len() == 1 && rels[0][5].as_ref() == Some(ty), "{a:?}");
     let value = |name: &str| -> Vec<String> {
         f.iter()
             .filter(|(id, t)| *t == "IFCPROPERTYSINGLEVALUE" && f.str_at(*id, 0) == Some(name))

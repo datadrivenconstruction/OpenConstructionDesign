@@ -1337,6 +1337,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s"),
     ]),
+    ("IFCFURNISHINGELEMENT", [
+        Some("s;r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+    ]),
     ("IFCFURNITURE", [
         None,
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BED|CHAIR|DESK|FILECABINET|NOTDEFINED|SHELF|SOFA|T\

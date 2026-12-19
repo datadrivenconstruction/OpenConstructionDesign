@@ -37,6 +37,7 @@ mod projinfo;
 mod provenance;
 #[cfg(test)]
 mod schema_names_tests;
+mod schema_guard;
 mod ramps;
 mod rebar;
 mod roof_edge;

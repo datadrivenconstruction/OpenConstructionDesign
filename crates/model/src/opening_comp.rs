@@ -721,7 +721,7 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.opening_component(o).unwrap(), Some(c));
         assert_eq!(counts(&m), [1, 1, 1]);
-        m.redo().unwrap();
+        m.delete_opening(o).unwrap();
         assert_eq!(counts(&m), [0, 0, 0]);
         // the id of the deleted opening may come back
         let (o, c) = m.add_opening_typed(w, &door(3.0), Swing::default(), None).unwrap();

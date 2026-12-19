@@ -129,8 +129,8 @@ fn classes(text: &str) -> BTreeMap<String, usize> {
     out
 }
 
-/// All differences between the model and its files: the three schemas, a second import and the
-/// export of what was imported.
+/// All differences between the model and its files: the three schemas, then import and export
+/// done twice.
 pub fn check(m: &Model) -> Vec<String> {
     let h = held(m);
     let mut bad = vec![];
@@ -139,17 +139,20 @@ pub fn check(m: &Model) -> Vec<String> {
         bad.extend(counted(&h, &t, name));
     }
     let first = export(m, IfcSchema::Ifc4);
-    let mut back = Model::open(":memory:").unwrap();
-    import_ifc(&mut back, first.as_bytes()).unwrap();
-    let h2 = held(&back);
-    if h2 != h {
-        bad.push(format!("after the import {h2:?}, before {h:?}"));
-    }
-    let second = export(&back, IfcSchema::Ifc4);
-    bad.extend(counted(&h2, &second, "re-export"));
-    let (a, b) = (classes(&first), classes(&second));
-    if a != b {
-        bad.push(format!("re-export holds {b:?}, the first export {a:?}"));
+    let mut last = first.clone();
+    for trip in ["first trip", "second trip"] {
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, last.as_bytes()).unwrap();
+        let h2 = held(&back);
+        if h2 != h {
+            bad.push(format!("{trip}: imported {h2:?}, before {h:?}"));
+        }
+        last = export(&back, IfcSchema::Ifc4);
+        bad.extend(counted(&h2, &last, trip));
+        let (a, b) = (classes(&first), classes(&last));
+        if a != b {
+            bad.push(format!("{trip}: the file holds {b:?}, the first export {a:?}"));
+        }
     }
     bad
 }

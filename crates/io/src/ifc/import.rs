@@ -400,6 +400,8 @@ pub struct PComp {
     /// Same relative to the storey — used when the host did not come along.
     pub world: ([f64; 4], bool),
     pub host: PCompHost,
+    /// The opening this door or window fills.
+    pub fills: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -2146,7 +2148,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     let mut comp_ent: HashMap<u32, usize> = HashMap::new();
     let mut fitting_ent: HashSet<u32> = HashSet::new();
     let mut door_comps = 0;
-    // the component stands in the wall at its opening; the import operation links the two by place
     for (id, at, mut kv) in filled {
         // the host is the wall the opening was read into, also when the file splits it in parts
         kv.remove("HostKind");
@@ -2157,8 +2158,14 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                 let o = &pl.openings[at];
                 let centre = o.along + o.width / 2.0;
                 c.host = PCompHost::Wall(o.wall);
+                c.fills = Some(at);
+                // an opening moved in another program takes its door along
                 if (c.local.0[0] - centre).abs() > 1e-3 {
                     c.local.0[0] = centre;
+                }
+                // the sill of a leaning wall reads a little lower
+                if (c.local.0[2] - o.sill).abs() > 0.05 {
+                    c.local.0[2] = o.sill;
                 }
                 door_comps += 1;
                 pl.comps.push(c);
@@ -2351,6 +2358,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                     local: frame,
                     world: frame,
                     host: PCompHost::None,
+                    fills: None,
                 });
                 pl.report.type_families += 1;
                 link(&mut pl, "comp", n, id, guid_of(id));
@@ -2582,6 +2590,7 @@ fn component(
         local: frame("Local")?,
         world: frame("World")?,
         host,
+        fills: None,
     })
 }
 

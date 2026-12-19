@@ -227,7 +227,7 @@ fn other_kept(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &HashSet<u
     };
     let mut by: BTreeMap<String, (String, String, Vec<(String, i64, u32)>)> = BTreeMap::new();
     for (kind, el, class, guid, name) in rows {
-        if SPECS.iter().any(|sp| sp.kind == kind) || !crate::ifc::step::is_global_id(&guid) {
+        if SPECS.iter().any(|sp| prop_kind(sp.kind) == kind) || !crate::ifc::step::is_global_id(&guid) {
             continue;
         }
         if let Some(&ent) = c.prod.get(&(kind.clone(), el)).filter(|e| !comp_typed.contains(*e)) {

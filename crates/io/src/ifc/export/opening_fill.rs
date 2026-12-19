@@ -152,13 +152,12 @@ impl Fill {
     }
 }
 
-/// Values the enumeration attribute `at` of `class` may take (IFC4, else IFC4X3).
-fn allowed(class: &str, at: usize) -> Option<Vec<&'static str>> {
-    [IfcSchema::Ifc4, IfcSchema::Ifc4x3].into_iter().find_map(|v| {
-        match attrs(class, v.column())??.into_iter().nth(at)?.kind {
-            Kind::Enum(vals) => Some(vals),
-            _ => None,
-        }
+/// Whether the enumeration attribute `at` of `class` takes `v` in IFC4 or IFC4X3; the later
+/// passes rewrite a value the schema of the file lacks.
+fn allowed(class: &str, at: usize, v: &str) -> bool {
+    [IfcSchema::Ifc4, IfcSchema::Ifc4x3].into_iter().any(|schema| {
+        let kind = attrs(class, schema.column()).flatten().and_then(|a| a.into_iter().nth(at)).map(|a| a.kind);
+        matches!(kind, Some(Kind::Enum(vals)) if vals.contains(&v))
     })
 }
 
@@ -172,7 +171,7 @@ pub(super) fn after_tag(
 ) -> Vec<String> {
     let e = |v: &str| format!(".{v}.");
     let opt = |v: Option<f64>| v.filter(|v| v.is_finite() && *v > 0.0).map_or(s(NONE), real);
-    let is = |at: usize| allowed(class, at).is_some_and(|v| v.contains(&pre));
+    let is = |at: usize| pre != "NOTDEFINED" && allowed(class, at, pre);
     match class {
         "IFCDOOR" | "IFCWINDOW" => {
             let door = class == "IFCDOOR";
@@ -182,7 +181,7 @@ pub(super) fn after_tag(
             let hung = swing.filter(|_| door).map(|(side, hinge)| {
                 if side == hinge { "SINGLE_SWING_LEFT" } else { "SINGLE_SWING_RIGHT" }
             });
-            let op = if is(11) && !matches!(pre, "USERDEFINED" | "NOTDEFINED") && !pre.starts_with("SINGLE_SWING_") {
+            let op = if is(11) && pre != "USERDEFINED" && !pre.starts_with("SINGLE_SWING_") {
                 Some(pre)
             } else {
                 hung
@@ -204,10 +203,7 @@ pub(super) fn after_tag(
                 return vec![e(pre)];
             };
             (8..n)
-                .map(|at| match allowed(class, at) {
-                    Some(v) if v.contains(&pre) => e(pre),
-                    _ => s(NONE),
-                })
+                .map(|at| if allowed(class, at, pre) { e(pre) } else { s(NONE) })
                 .collect()
         }
     }
