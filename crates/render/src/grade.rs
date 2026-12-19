@@ -61,6 +61,8 @@ pub struct Grade {
     /// Strength of the sunlight and of the sky light, 1 as computed.
     pub sun: f32,
     pub sky: f32,
+    /// Glow around bright light: 1 as the quality sets it, 0 none.
+    pub bloom: f32,
 }
 
 impl Default for Grade {
@@ -75,6 +77,7 @@ impl Default for Grade {
             vignette: 0.0,
             sun: 1.0,
             sky: 1.0,
+            bloom: 1.0,
         }
     }
 }
@@ -107,6 +110,7 @@ impl Grade {
             vignette: c(self.vignette, (0.0, 1.0), d.vignette),
             sun: c(self.sun, LIGHT, d.sun),
             sky: c(self.sky, LIGHT, d.sky),
+            bloom: c(self.bloom, (0.0, 3.0), d.bloom),
             ..self
         }
     }
@@ -175,6 +179,7 @@ impl FrameUniforms {
             }
         }
         let w = white_gains(g.white_k);
+        let (lens, ao) = (self.grade[3], self.grade[4]);
         self.grade = [
             [w[0], w[1], w[2], g.curve.code()],
             [
@@ -183,8 +188,89 @@ impl FrameUniforms {
                 g.vignette,
                 f32::from(u8::from(g.shapes_picture())),
             ],
-            [g.ev, f32::from(u8::from(g.auto_exposure)), 0.0, 1.0],
+            [g.ev, f32::from(u8::from(g.auto_exposure)), g.bloom, 1.0],
+            lens,
+            ao,
         ];
+        self
+    }
+
+    /// The lens of a perspective camera: with `vertical` the vertical lines of the model stay
+    /// vertical (the camera looks level, the picture shifts to keep the target in place); `dof`
+    /// is the focus distance in metres and the f-number, blurring over the accumulated samples.
+    pub fn with_lens(mut self, cam: &crate::camera::OrbitCamera, aspect: f32, vertical: bool, dof: Option<(f32, f32)>) -> Self {
+        use glam::{Mat4, Vec3};
+        if cam.ortho {
+            return self;
+        }
+        if vertical && cam.pitch.abs() > 1e-3 && cam.pitch.abs() < 1.2 {
+            let eye = cam.render_eye();
+            let fwd = -cam.back();
+            let level = Vec3::new(fwd.x, fwd.y, 0.0).normalize_or(Vec3::Y);
+            let vp = cam.proj(aspect) * Mat4::look_at_rh(eye, eye + level, Vec3::Z);
+            let at = vp.project_point3(cam.target);
+            let vp = Mat4::from_translation(Vec3::new(0.0, -at.y, 0.0)) * vp;
+            self.view_proj = vp.to_cols_array_2d();
+            self.inv_view_proj = vp.inverse().to_cols_array_2d();
+        }
+        if let Some((focus, f_number)) = dof {
+            // aperture diameter: focal length (this field of view on a full frame) over the f-number
+            let focal_m = 0.012 / (cam.fov_y * 0.5).tan().max(1e-3);
+            self.grade[3] = [focus.max(0.05), focal_m / f_number.max(0.5), 1.0, 0.0];
+        }
+        self
+    }
+
+    /// Sample `k` of a still frame through the lens: the eye moves within the aperture and the
+    /// plane at the focus distance stays where it is (thin lens).
+    pub(crate) fn lens_sample(mut self, k: u32) -> Self {
+        use glam::{Mat4, Vec3, Vec4};
+        if self.grade[3][2] < 0.5 || k == 0 {
+            return self;
+        }
+        let vp = Mat4::from_cols_array_2d(&self.view_proj);
+        let inv = Mat4::from_cols_array_2d(&self.inv_view_proj);
+        let un = |x: f32, y: f32| {
+            let h = inv * Vec4::new(x, y, 0.5, 1.0);
+            h.truncate() / h.w
+        };
+        let eye = Vec3::from_slice(&self.eye[..3]);
+        let (focus, aperture) = (self.grade[3][0], self.grade[3][1]);
+        let fwd = (un(0.0, 0.0) - eye).normalize_or(Vec3::NEG_Z);
+        let right = (un(1.0, 0.0) - un(0.0, 0.0)).reject_from(fwd).normalize_or(Vec3::X);
+        let up = (-fwd).cross(right);
+        // even over the disc: golden angle, square-root radius
+        let a = k as f32 * 2.399_963;
+        let r = 0.5 * aperture * (k as f32 * 0.618_034).fract().sqrt();
+        let (ox, oy) = (r * a.cos(), r * a.sin());
+        let view = Mat4::from_cols(right.extend(0.0), up.extend(0.0), (-fwd).extend(0.0), Vec4::W).transpose()
+            * Mat4::from_translation(-eye);
+        // view space: x' = x - ox - ox z / focus; the eye moves, depth -focus keeps its place
+        let lens = Mat4::from_cols(Vec4::X, Vec4::Y, Vec4::new(-ox / focus, -oy / focus, 1.0, 0.0), Vec4::new(-ox, -oy, 0.0, 1.0));
+        let out = vp * view.inverse() * lens * view;
+        self.view_proj = out.to_cols_array_2d();
+        self.inv_view_proj = out.inverse().to_cols_array_2d();
+        self
+    }
+
+    /// Occlusion: `reach` scales how far corners darken, `strength` how much (1 and 1 as before).
+    pub fn with_occlusion(mut self, reach: f32, strength: f32) -> Self {
+        if reach != 1.0 || strength != 1.0 {
+            self.grade[4] = [reach.clamp(0.1, 8.0), strength.clamp(0.0, 4.0), 0.0, 1.0];
+        }
+        self
+    }
+
+    /// Share of the bloom the picture settings ask for; 1 without them.
+    pub(crate) fn grade_bloom(&self) -> f32 {
+        if self.grade[2][3] > 0.5 { self.grade[2][2] } else { 1.0 }
+    }
+
+    /// The sun from a direction: towards it, z up, north +y. Below the horizon only the sky lights.
+    pub fn with_sun_dir(mut self, to_sun: glam::Vec3) -> Self {
+        let d = to_sun.normalize_or(glam::Vec3::Z);
+        self.light_dir = [-d.x, -d.y, -d.z, self.light_dir[3]];
+        self.tone[1] = f32::from(u8::from(d.z < 0.0));
         self
     }
 
@@ -271,5 +357,28 @@ mod tests {
         for c in ToneCurve::ALL {
             assert_eq!(ToneCurve::parse(c.key()), Some(c));
         }
+    }
+
+    #[test]
+    fn the_lens_keeps_verticals_and_the_focus_plane() {
+        use crate::camera::OrbitCamera;
+        use glam::{Mat4, Vec3};
+        let cam = OrbitCamera { pitch: 0.5, ..OrbitCamera::default() };
+        let u = FrameUniforms::new(&cam, 1.5, None);
+        assert_eq!(u.with_lens(&cam, 1.5, false, None).view_proj, u.view_proj, "off changes nothing");
+        let v = u.with_lens(&cam, 1.5, true, None);
+        let vp = Mat4::from_cols_array_2d(&v.view_proj);
+        let p = cam.target + Vec3::new(1.0, 0.5, 0.0);
+        let (a, b) = (vp.project_point3(p), vp.project_point3(p + Vec3::Z * 3.0));
+        assert!((a.x - b.x).abs() < 1e-4, "a vertical line stays vertical: {a:?} {b:?}");
+        assert!(vp.project_point3(cam.target).y.abs() < 1e-4, "the target stays in the middle");
+        // through the lens: the focus plane stays, nearer points move between samples
+        let d = u.with_lens(&cam, 1.5, false, Some((cam.distance, 2.0)));
+        let (s1, s2) = (d.lens_sample(3), d.lens_sample(7));
+        let m = |w: &FrameUniforms, q: Vec3| Mat4::from_cols_array_2d(&w.view_proj).project_point3(q);
+        let near = cam.eye() + (cam.target - cam.eye()) * 0.3;
+        assert!((m(&s1, cam.target) - m(&s2, cam.target)).truncate().length() < 1e-3);
+        assert!((m(&s1, near) - m(&s2, near)).truncate().length() > 1e-3);
+        assert_eq!(d.lens_sample(0).view_proj, d.view_proj);
     }
 }

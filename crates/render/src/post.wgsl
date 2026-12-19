@@ -54,7 +54,8 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     // the samples of a still realistic frame reach from the corner's crease to the room's scale:
     // their mean is a contact shadow with a wide soft skirt
     let wide = select(1.0, 1.0 + 3.0 * fract(u.post.z * 0.618034), hdr_out() && u.post.z > 0.5);
-    let radius = clamp(dist * 0.035, 0.25, 0.9) * wide;
+    let reach = select(1.0, u.grade[4].x, u.grade[4].x > 0.0);
+    let radius = clamp(dist * 0.035, 0.25, 0.9) * wide * reach;
     let t = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.8);
     let b1 = normalize(cross(n, t));
     let b2 = cross(n, b1);
@@ -82,7 +83,8 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
             occ = occ + smoothstep(0.0, 1.0, radius / max(abs(dist - dq), 1e-3));
         }
     }
-    let ao = clamp(1.0 - occ / f32(count) * 1.15, 0.0, 1.0);
+    let strength = select(1.0, u.grade[4].y, u.grade[4].w > 0.5);
+    let ao = clamp(1.0 - occ / f32(count) * 1.15 * strength, 0.0, 1.0);
     return vec4<f32>(ao, ao, ao, 1.0);
 }
 

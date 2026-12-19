@@ -90,7 +90,7 @@ pub struct FrameUniforms {
     /// horizon (`with_sun`), z: 1 / bloom levels, w: realistic style (set by `Renderer::prepare`).
     pub tone: [f32; 4],
     /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
-    pub grade: [[f32; 4]; 3],
+    pub grade: [[f32; 4]; 5],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -221,7 +221,7 @@ impl FrameUniforms {
             sky: SKY_DEFAULT,
             look: [1.0, 1.0, 0.0, 0.0],
             tone: [1.0, 0.0, 0.0, 0.0],
-            grade: [[0.0; 4]; 3],
+            grade: [[0.0; 4]; 5],
         }
     }
     /// Shifts the projection by a sub-pixel amount (pixels, y up) for frame accumulation.
@@ -2029,7 +2029,7 @@ impl Renderer {
             }
         }
         u.post[0] = flags as f32;
-        u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH } else { 0.0 };
+        u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH * u.grade_bloom() } else { 0.0 };
         u.post[2] = 0.0;
         u.tone[2] = 1.0 / levels as f32;
         u.wind = if fx.wind > 0.0 { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
@@ -2135,7 +2135,7 @@ impl Renderer {
         };
         if sample > 0 {
             let (jx, jy) = crate::accum::pixel_jitter(sample);
-            u = u.with_jitter(jx, jy, size);
+            u = u.with_jitter(jx, jy, size).lens_sample(sample);
             u.post[2] = sample as f32;
             // the sun moves within its disc for the shading only: the map of the plain sun serves
             // every sample, its penumbra comes from the turned taps (`sun_soft`)
