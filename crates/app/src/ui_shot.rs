@@ -36,7 +36,7 @@
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   doc-house         the sample house with services, footings and project data, for the text documents
-//!   doc-demo [N]      the description and the specification on new sheets, the N-th of them open, and every text document as a PDF and a Word file beside the script
+//!   doc-demo [N]      the description and the specification on new sheets, the N-th of them open, and every text document as a PDF and a Word file (house-*, documents-*) beside the script
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
@@ -784,11 +784,12 @@ pub fn run(
                 let n: usize = if s.arg.is_empty() { 1 } else { s.arg.parse().map_err(|_| err("doc-demo [N]"))? };
                 let ids = crate::doc_export::place_on_sheets(&mut app.ed).map_err(|e| err(&e))?;
                 let id = ids.get(n.max(1) - 1).ok_or_else(|| err("no such document sheet"))?;
+                let of = if text.lines().any(|l| l.trim() == "doc-house") { "house" } else { "documents" };
                 for key in ddc_io::sheets::documents(&app.ed.model).map_err(|e| err(&e.0))? {
                     let pdf = crate::doc_export::pdf(&app.ed, &[key.as_str()]).map_err(|e| err(&e))?;
                     let word = crate::doc_export::docx(&app.ed, &[key.as_str()]).map_err(|e| err(&e))?;
                     for (ending, bytes) in [("pdf", pdf), ("docx", word)] {
-                        let name = format!("{}-{}.{ending}", key.replace(':', "-"), app.sh.cat.lang.code());
+                        let name = format!("{of}-{}-{}.{ending}", key.replace(':', "-"), app.sh.cat.lang.code());
                         std::fs::write(path(&name), bytes).map_err(|e| err(&e.to_string()))?;
                     }
                 }

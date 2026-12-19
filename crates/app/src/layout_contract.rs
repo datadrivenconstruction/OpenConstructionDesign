@@ -988,6 +988,23 @@ macro_rules! en_ru {
     };
 }
 
+fn documents_to_save(lang: Lang) {
+    let mut app = app_in(lang);
+    let mut t = ddc_model::DocTexts::default();
+    t.texts.insert("building".into(), "A house.".into());
+    t.seen.insert("building".into(), [("building.storeys".to_string(), "0".to_string())].into());
+    app.ed.model.set_doc_texts(&t).unwrap();
+    assert!(app.run("data.export_documents"));
+    let p = probe("docs", |ctx| crate::doc_export::window(&mut app, ctx));
+    assert_contract(&format!("documents to save {lang:?}"), &p, false);
+    let list = &app.data.docs.as_ref().unwrap().list;
+    assert!(list.iter().any(|d| !d.notes.is_empty()), "the chapter that changed is named");
+    for d in list {
+        assert!(has_text(&p, &d.title), "{lang:?}: {} not drawn", d.title);
+    }
+}
+
+en_ru!(documents_to_save, documents_to_save_en, documents_to_save_ru);
 en_ru!(xlsx_preview_footer, xlsx_preview_footer_en, xlsx_preview_footer_ru);
 en_ru!(circuit_editor, circuit_editor_en, circuit_editor_ru);
 en_ru!(hvac_values, hvac_values_en, hvac_values_ru);
