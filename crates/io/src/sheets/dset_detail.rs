@@ -388,12 +388,12 @@ pub(super) fn dress(
             ViewPrim::Dim { side, .. } => Some(*side),
             _ => None,
         });
-    let band = DIM_MM * k;
+    let strip = DIM_MM * k;
     let gc = match side {
-        Some(Side::North) => [g[0], g[1], g[2], g[3] - band],
-        Some(Side::South) => [g[0], g[1] + band, g[2], g[3]],
-        Some(Side::West) => [g[0] + band, g[1], g[2], g[3]],
-        Some(Side::East) => [g[0], g[1], g[2] - band, g[3]],
+        Some(Side::North) => [g[0], g[1], g[2], g[3] - strip],
+        Some(Side::South) => [g[0], g[1] + strip, g[2], g[3]],
+        Some(Side::West) => [g[0] + strip, g[1], g[2], g[3]],
+        Some(Side::East) => [g[0], g[1], g[2] - strip, g[3]],
         None => g,
     };
     let (sized, kept) = clip_all(&all, &bands, gc);
