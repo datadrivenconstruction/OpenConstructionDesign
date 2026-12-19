@@ -66,7 +66,7 @@ pub fn outlines(ed: &Editor, s: Sel) -> Vec<Vec<V2>> {
             .map(|m| m.1.clone())
             .unwrap_or_default(),
         Sel::Mep(_) | Sel::Comp(_) => ed.big.outlines(s),
-        Sel::Ext(c, id) => ed.struct_fp.rings(c, id).to_vec(),
+        Sel::Ext(c, id) => ed.struct_fp.rings_of(&ed.model, c, id),
         Sel::Anno(id) => crate::annot_text::outlines(ed, id),
         Sel::Body(k, id) => ed
             .bodies

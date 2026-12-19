@@ -101,6 +101,17 @@ pub struct StructFp {
     /// (code, id, rings).
     pub items: Vec<(u16, i64, Vec<Vec<V2>>)>,
     index: HashMap<(u16, i64), usize>,
+    /// Plan box (min x, min y, max x, max y) of each solid by its place in `items`, whose rings
+    /// stay empty: the hull of 650 000 parts took 0.7 GB, so it is built from the mesh when a
+    /// pick or a selection outline asks for it (`rings_of`).
+    solid_box: HashMap<usize, [f64; 4]>,
+}
+
+/// The plan hull a solid is picked by; none for a body with fewer than three corners.
+pub fn solid_hull(m: &Model, id: i64) -> Option<Vec<V2>> {
+    let mesh = m.solid_mesh(id).ok()?;
+    let ring = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
+    (ring.len() >= 3).then_some(ring)
 }
 
 impl StructFp {
@@ -134,11 +145,13 @@ impl StructFp {
         }
         // a solid is picked in plan by the hull of its body
         for (id, _) in m.solids(Some(level)).unwrap_or_default() {
-            let Ok(mesh) = m.solid_mesh(id) else { continue };
-            let ring = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
-            if ring.len() >= 3 {
+            if let Some(ring) = solid_hull(m, id) {
+                let b = ring.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
+                    [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)]
+                });
                 fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
-                fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
+                fp.solid_box.insert(fp.items.len(), b);
+                fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![]));
             }
         }
         // terrains belong to the site: one outline on every level
@@ -153,6 +166,14 @@ impl StructFp {
         self.index
             .get(&(code, id))
             .map_or(&[], |&i| self.items[i].2.as_slice())
+    }
+
+    /// As [`Self::rings`], with a solid's hull built from the model.
+    pub fn rings_of(&self, m: &Model, code: u16, id: i64) -> Vec<Vec<V2>> {
+        if code == crate::scene_ids::EXT_SOLID && self.index.contains_key(&(code, id)) {
+            return solid_hull(m, id).into_iter().collect();
+        }
+        self.rings(code, id).to_vec()
     }
 
     pub fn contains(&self, code: u16, id: i64) -> bool {
@@ -297,11 +318,23 @@ impl Editor {
     fn fp_pick(&self, p: V2, hosted: bool) -> Option<(Sel, f64)> {
         let r = self.tool.radius;
         let mut best: Option<(Sel, f64, f64)> = None;
-        for (c, id, rings) in &self.struct_fp.items {
+        for (at, (c, id, rings)) in self.struct_fp.items.iter().enumerate() {
             // a terrain covers the whole site: `topo_pick` takes it where nothing else is
             if crate::elem::is_hosted_ext(*c) != hosted || *c == EXT_TOPO {
                 continue;
             }
+            let lazy;
+            let rings = match self.struct_fp.solid_box.get(&at) {
+                // the hull is no nearer than its box: only a solid within reach is built
+                Some(b) => {
+                    if (b[0] - p.x).max(p.x - b[2]).max(0.0).hypot((b[1] - p.y).max(p.y - b[3]).max(0.0)) > r {
+                        continue;
+                    }
+                    lazy = solid_hull(&self.model, *id).into_iter().collect::<Vec<_>>();
+                    &lazy
+                }
+                None => rings,
+            };
             for o in rings.iter().filter(|o| o.len() >= 2) {
                 let d = if o.len() >= 3 && !edge_only(*c) && inside_poly(p, o) {
                     0.0
@@ -448,6 +481,13 @@ mod tests {
         e.reload().unwrap();
         assert_eq!(e.struct_pick(v2(16.0, 1.0)).map(|x| x.0), Some(Sel::Ext(c, id)));
         assert!(e.struct_pick(v2(11.0, 1.0)).is_none());
+        // the hull is not held per solid: the item keeps a box, the outline is built on demand
+        let item = e.struct_fp.items.iter().find(|i| i.0 == c && i.1 == id).unwrap();
+        assert!(item.2.is_empty(), "no ring is stored for a solid");
+        let ring = &e.struct_fp.rings_of(&e.model, c, id)[0];
+        assert_eq!(ring, &solid_hull(&e.model, id).unwrap());
+        assert!(ring.iter().all(|p| p.x >= 15.0 - 1e-9 && p.x <= 17.0 + 1e-9), "{ring:?}");
+        assert!(e.struct_pick(v2(16.0, 1.0 + 100.0)).is_none(), "far from the box nothing is built or picked");
     }
 
     #[test]
