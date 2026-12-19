@@ -26,7 +26,7 @@ const GENERAL: [&str; 9] = [
 
 /// Whether entities of `class` are checked.
 pub(super) fn checked(class: &str) -> bool {
-    is_a(class, "IfcElement") || is_a(class, "IfcElementType")
+    class.is_empty() && (is_a(class, "IfcElement") || is_a(class, "IfcElementType"))
 }
 
 /// The class to write for an element or element type `class` the schema has not.
