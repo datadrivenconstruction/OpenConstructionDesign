@@ -75,13 +75,14 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     }
     let mut done = if add == DocTexts::default() {
         let (docs, all) = crate::sheet_view::with_doc_ctx(&c.ed, |x| {
+            let all = io::all_sections(&c.ed.model, x.units, x.text)?;
             let mut docs = vec![];
-            for k in io::documents(&c.ed.model)? {
-                let d = io::document(&c.ed.model, &k, x.units, x.text)?;
-                let chapters: Vec<&str> = d.sections.iter().map(|s| s.id.as_str()).collect();
-                docs.push(json!({"document": k, "title": d.title, "chapters": chapters}));
+            for k in &have {
+                let Some((title, mut chapters)) = io::document_plan(&c.ed.model, k, x.text) else { continue };
+                chapters.retain(|c| all.sections.iter().any(|s| s.id == *c));
+                docs.push(json!({"document": k, "title": title, "chapters": chapters}));
             }
-            Ok((docs, io::all_sections(&c.ed.model, x.units, x.text)?))
+            Ok((docs, all))
         })
         .map_err(e)?;
         let sections: Vec<J> = all

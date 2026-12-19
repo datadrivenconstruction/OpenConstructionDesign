@@ -103,8 +103,8 @@ pub use stamp_tpl::{
 };
 pub use report_docx::documents_docx;
 pub use report::{
-    all_sections, check_texts, document, document_pages, document_title, documents, documents_pdf, note_seen, Document, Fact,
-    BRIEF, DESCRIPTION, DOCUMENTS, DOC_PREFIX, KINDS, ROOM_BOOK, SPECIFICATION, TECHNICAL,
+    all_sections, check_texts, document, document_pages, document_plan, document_title, documents, documents_pdf,
+    note_seen, Document, Fact, BRIEF, DESCRIPTION, DOCUMENTS, DOC_PREFIX, KINDS, ROOM_BOOK, SPECIFICATION, TECHNICAL,
 };
 pub use place::{viewport_reach, CentreRange, Reach, SheetArea};
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};
