@@ -1676,3 +1676,70 @@ fn elevations_have_a_heavy_contour() {
     }
     assert!(views > 0);
 }
+
+/// Sections and elevations dimension their axes and their overall width under the building,
+/// and an elevation's level lines run from its sides to the marks, never across the facade.
+#[test]
+fn sections_and_elevations_dimension_their_axes_and_keep_levels_off_the_facade() {
+    let r = run("en", 2, &DsetOptions::default());
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&r.made);
+    let ctx = ctx_for(&text, &sched);
+    let (mut sections, mut elevations) = (0, 0);
+    for &id in &r.ids {
+        let kinds: Vec<ddc_model::ViewKind> = r
+            .m
+            .viewports(id)
+            .unwrap()
+            .into_iter()
+            .filter_map(|(_, v)| match v.view {
+                ddc_model::ViewRef::View(d) => Some(r.m.view_def(d).unwrap().kind),
+                _ => None,
+            })
+            .collect();
+        if kinds.is_empty() {
+            continue;
+        }
+        let c = compose_sheet(&r.m, id, &ctx).unwrap();
+        let dims = layer_texts(&c, super::DIMS);
+        let n = |s: &str| dims.iter().filter(|t| *t == s).count();
+        // the fixture's bays are 6 m: two bays at least under every view, and an overall width
+        assert!(n("6000") >= 2 * kinds.len(), "sheet {id}: {dims:?}");
+        let wide = dims.iter().filter_map(|t| t.parse::<f64>().ok()).filter(|v| *v >= 12000.0).count();
+        assert!(wide >= kinds.len(), "sheet {id}: {dims:?}");
+        sections += kinds.iter().filter(|k| **k == ddc_model::ViewKind::Section).count();
+        let elev = kinds.iter().filter(|k| **k == ddc_model::ViewKind::Elevation).count();
+        elevations += elev;
+        if elev == 0 {
+            continue;
+        }
+        // the facade contours of the sheet and its level lines
+        let mut fronts = vec![];
+        let mut levels = vec![];
+        for (_, m) in &c.drawing.marks {
+            match m {
+                super::Mark::Line { pts, closed: true, layer, .. } if *layer == super::PROJ => {
+                    let b = pts.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+                        [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]
+                    });
+                    fronts.push(b);
+                }
+                super::Mark::Line { pts, layer, .. } if *layer == super::LEVELS && pts.len() == 2 && (pts[0][1] - pts[1][1]).abs() < 1e-6 => {
+                    levels.push(pts.clone());
+                }
+                _ => {}
+            }
+        }
+        assert!(fronts.len() >= elev, "sheet {id}: {} contours", fronts.len());
+        assert!(!levels.is_empty(), "sheet {id}: no level lines");
+        for l in &levels {
+            let (x0, x1, y) = (l[0][0].min(l[1][0]), l[0][0].max(l[1][0]), l[0][1]);
+            for f in &fronts {
+                let inside = y > f[1] + 1e-3 && y < f[3] - 1e-3 && x1 > f[0] + 1e-3 && x0 < f[2] - 1e-3;
+                assert!(!inside, "sheet {id}: level line {l:?} crosses the facade {f:?}");
+            }
+        }
+    }
+    assert!(sections >= 2 && elevations >= 4, "{sections} sections, {elevations} elevations");
+}
