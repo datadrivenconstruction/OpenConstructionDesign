@@ -134,10 +134,20 @@ fn fs_composite(i: FOut) -> @location(0) vec4<f32> {
 // The sample mixed into the mean of the samples before it (32-bit buffers, weight in the shader).
 @fragment
 fn fs_resolve(i: FOut) -> @location(0) vec4<f32> {
-    let c = composite(i);
-    if (u.post.z < 0.5) { return c; }
+    var c = composite(i);
+    if (u.post.z < 0.5) { return select(vec4<f32>(0.0), c, finite4(c)); }
     let prev = textureLoad(aux_tex, vec2<i32>(i.clip.xy), 0);
+    // one sample that is not a number would stay in the mean for good, and the bloom would
+    // spread it into a black patch around the face: such a sample is left out
+    if (!finite4(c)) { return select(vec4<f32>(0.0), prev, finite4(prev)); }
+    if (!finite4(prev)) { return c; }
     return mix(prev, c, 1.0 / (u.post.z + 1.0));
+}
+
+// Every component a finite number (no NaN, no infinity), by the exponent bits.
+fn finite4(v: vec4<f32>) -> bool {
+    let e = bitcast<vec4<u32>>(v) & vec4<u32>(0x7f800000u);
+    return all(e != vec4<u32>(0x7f800000u));
 }
 
 fn composite(i: FOut) -> vec4<f32> {
