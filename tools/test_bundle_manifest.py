@@ -152,8 +152,30 @@ class BundleManifest(unittest.TestCase):
         (app / "samples/a.ddc").write_bytes(b"model" * 100)
         (app / "editor/gone.js.br").write_bytes(b"left from an earlier build")
         (app / "samples/a.ddc.br").write_bytes(brotli.compress(b"an earlier sample"))
+        (app / "index.html").write_text("<script src=editor/ddc-editor.js>", encoding="utf-8")
+        (app / ".htaccess").write_text("# rules of the owner", encoding="utf-8")
+
+        def refused(why, folder=app):
+            before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+            with self.assertRaisesRegex(ValueError, why):
+                bm.site(z, folder)
+            self.assertEqual({p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}, before, "nothing is touched")
+
+        refused("editor/gone.js.br: not a copy")
+        (app / "editor/gone.js.br").unlink()
+        (app / "backup.gz").write_bytes(b"the owner's")
+        refused("backup.gz: not a copy")
+        (app / "backup.gz").unlink()
+        refused("no index.html", app.parent)
+        (app.parent / "index.html").write_text("a site with editor/ in it", encoding="utf-8")
+        refused("also holds: app", app.parent)
+        with self.assertRaisesRegex(ValueError, "a drive"):
+            bm.site_plan(z, app.anchor)
+        self.assertEqual(bm.main(["site", str(z), str(app), "--dry"]), 0)
+        self.assertEqual((app / ".htaccess").read_text(encoding="utf-8"), "# rules of the owner")
+        self.assertEqual(brotli.decompress((app / "samples/a.ddc.br").read_bytes()), b"an earlier sample")
         bm.site(z, app)
-        self.assertFalse((app / "editor/gone.js.br").exists())
+        self.assertEqual((app.parent / "app.htaccess.before").read_text(encoding="utf-8"), "# rules of the owner")
         self.assertEqual(bm.site_problems(app), [])
         wasm = (app / "editor/ddc_web_editor_bg.wasm").read_bytes()
         self.assertEqual(brotli.decompress((app / "editor/ddc_web_editor_bg.wasm.br").read_bytes()), wasm)
@@ -170,10 +192,12 @@ class BundleManifest(unittest.TestCase):
                                                  "samples/a.ddc.gz: its file is not there"])
         (app / "editor/ddc_web_editor.js.br").unlink()
         self.assertIn("editor/ddc_web_editor.js.br: missing", bm.site_problems(app))
+        refused("samples/a.ddc.br: not a copy")
+        for ext in ("br", "gz"):
+            (app / f"samples/a.ddc.{ext}").unlink()
         bm.site(z, app)
         (app / "editor/ddc_web_editor_bg.wasm").write_bytes(wasm + b"x")
-        with self.assertRaises(ValueError):
-            bm.site(z, app)
+        refused("SHA-256|bytes")
 
     def test_the_bundle_is_built_with_the_size_profile(self):
         sh = (WEB / "build_bundle.sh").read_text(encoding="utf-8")

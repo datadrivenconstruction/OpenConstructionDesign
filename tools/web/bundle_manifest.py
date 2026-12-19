@@ -258,35 +258,64 @@ def site_problems(app):
     return out
 
 
-def site(zpath, app):
-    """Add the packed copies and the .htaccess to a site folder holding the same bundle in `editor/`.
-    Copies that were there before are removed, also when the rest fails."""
-    import brotli
-
-    app, n = Path(app), 0
-    for ext in (".br", ".gz"):
-        for p in list(app.rglob(f"*{ext}")):
-            p.unlink()
+def site_plan(zpath, app):
+    """What `site` is going to do with `app`: (copies to remove, copies to write). Raises before anything
+    is touched unless `app` is the folder of one editor page holding the bundle of `zpath`."""
+    app = Path(app).resolve()
+    if app.parent == app or app == Path.home():
+        raise ValueError(f"{app} is a drive or a home folder, not the folder of the editor page")
+    page = app / "index.html"
+    if not page.is_file() or b"editor/" not in page.read_bytes():
+        raise ValueError(f"{app} has no index.html of the editor page")
+    other = sorted(p.name for p in app.iterdir() if p.is_dir() and p.name not in ("editor", "samples"))
+    if other:
+        raise ValueError(f"{app} is not the folder of the editor page, it also holds: {', '.join(other[:5])}")
     with zipfile.ZipFile(zpath) as z:
         doc, names = json.loads(z.read(MANIFEST)), set(z.namelist())
-        here = app / "editor" / MANIFEST
-        if not here.is_file() or json.loads(here.read_bytes()) != doc:
-            raise ValueError(f"{app}/editor is not the bundle of {zpath}")
-        for f in doc["files"]:
-            for ext in (".br", ".gz"):
-                if f["path"] + ext in names:
-                    (app / "editor" / (f["path"] + ext)).write_bytes(z.read(f["path"] + ext))
-                    n += 1
-    for p in sorted((app / "samples").glob("*.ddc")):
-        raw = p.read_bytes()
-        Path(f"{p}.br").write_bytes(brotli.compress(raw, quality=11, lgwin=24))
-        Path(f"{p}.gz").write_bytes(gzip.compress(raw, 9, mtime=0))
-        n += 2
-    (app / ".htaccess").write_bytes((HERE / "site.htaccess").read_bytes())
+    here = app / "editor" / MANIFEST
+    if not here.is_file() or json.loads(here.read_bytes()) != doc:
+        raise ValueError(f"{app}/editor is not the bundle of {zpath}")
+    if not any(f["path"].endswith(".wasm") for f in doc["files"]):
+        raise ValueError(f"{app}/editor has no wasm")
+    problems = check_files(app / "editor", doc)
+    write = [app / "editor" / (f["path"] + ext) for f in doc["files"] for ext in (".br", ".gz") if f["path"] + ext in names]
+    write += [Path(f"{p}{ext}") for p in sorted((app / "samples").glob("*.ddc")) for ext in (".br", ".gz")]
+    have = {p for ext in (".br", ".gz") for p in app.rglob(f"*{ext}")}
+    problems += [f"{p.relative_to(app).as_posix()}: not a copy of a file packed here, remove it by hand"
+                 for p in sorted(have - set(write))]
+    if problems:
+        raise ValueError("; ".join(problems))
+    return sorted(have), write
+
+
+def site(zpath, app):
+    """Add the packed copies and the .htaccess to a site folder holding the same bundle in `editor/`.
+    Only copies beside a file packed here are replaced; an .htaccess of another content is kept
+    beside the folder."""
+    import brotli
+
+    remove, write = site_plan(zpath, app)
+    app = Path(app).resolve()
+    rules, ours = app / ".htaccess", (HERE / "site.htaccess").read_bytes()
+    if rules.is_file() and rules.read_bytes() != ours:
+        kept = app.parent / f"{app.name}.htaccess.before"
+        if kept.exists():
+            raise ValueError(f"{kept} is there already: the .htaccess before the last one")
+        kept.write_bytes(rules.read_bytes())
+    for p in remove:
+        p.unlink()
+    with zipfile.ZipFile(zpath) as z:
+        for p in write:
+            if p.parent == app / "samples":
+                raw = p.with_suffix("").read_bytes()
+                p.write_bytes(brotli.compress(raw, quality=11, lgwin=24) if p.suffix == ".br" else gzip.compress(raw, 9, mtime=0))
+            else:
+                p.write_bytes(z.read(p.relative_to(app / "editor").as_posix()))
+    rules.write_bytes(ours)
     problems = site_problems(app)
     if problems:
         raise ValueError("; ".join(problems))
-    return n
+    return len(write)
 
 
 def url_problems(app, url, version):
@@ -303,10 +332,15 @@ def url_problems(app, url, version):
             try:
                 with urllib.request.urlopen(q, timeout=180) as r:
                     body, enc = r.read(), (r.headers.get("Content-Encoding") or "").strip().lower()
+                    kind = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
                 same = enc in ("", "br", "gzip") and unpack(body, enc) == (app / rel).read_bytes()
             except Exception as e:  # network, status or unpacker
                 out.append(f"{rel} [{accept}]: {e}")
                 continue
+            if rel.endswith(".wasm") and kind != "application/wasm":
+                out.append(f"{rel} [{accept}]: sent as {kind or 'no type'}, a browser wants application/wasm")
+            if enc != {"br, gzip": "br", "gzip": "gzip"}.get(accept, ""):
+                out.append(f"{rel} [{accept}]: sent as {enc or 'plain'}")
             if not same:
                 out.append(f"{rel} [{accept}]: {len(body)} bytes as {enc or 'plain'} are not the file")
                 continue
@@ -335,6 +369,7 @@ def main(argv=None):
     t = sub.add_parser("site")
     t.add_argument("zip")
     t.add_argument("app")
+    t.add_argument("--dry", action="store_true", help="check and print what would be done, change nothing")
     k = sub.add_parser("site-check")
     k.add_argument("app")
     k.add_argument("--url")
@@ -349,6 +384,14 @@ def main(argv=None):
         return 1 if problems else 0
     if a.cmd == "site":
         try:
+            if a.dry:
+                remove, write = site_plan(a.zip, a.app)
+                for p in remove:
+                    print(f"would remove {p}")
+                for p in write:
+                    print(f"would write {p}")
+                print(f"site dry run: {len(remove)} removed, {len(write)} written, then .htaccess; nothing changed")
+                return 0
             n = site(a.zip, a.app)
         except (ValueError, OSError) as e:
             print(e, file=sys.stderr)

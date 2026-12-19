@@ -112,8 +112,12 @@ holds every file packed in advance; this adds those copies, and the `.htaccess` 
 python3 tools/web/bundle_manifest.py site OpenConstructionDesign-v<version>-web.zip <folder>
 ```
 
-Run it again after every change of a file there: it removes the old copies first, and `site-check
-<folder>` fails when a packed copy does not unpack to its file.
+The folder must be the one of the editor page (`index.html`, `editor/`, `samples/`) with the bundle of
+that zip; otherwise nothing is changed. Only packed copies beside a file it packs are replaced, and an
+`.htaccess` of your own is kept beside the folder; `--dry` prints the list first. Run it again after
+every change of a file there. `site-check <folder>` fails when a packed copy does not unpack to its
+file, and `bash tools/web/site_curl.sh <url> <folder> <version>` asks the running server for each file
+as brotli, gzip and plain.
 
 To check that the code still compiles for the browser without building a bundle:
 
