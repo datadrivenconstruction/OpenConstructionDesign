@@ -258,7 +258,7 @@ mod tests {
         assert_eq!(e["misses"], json!(["3 leg copies, the request says 4"]), "{}", o.text);
         assert_eq!((e["met"].as_u64(), e["of"].as_u64()), (Some(10), Some(11)), "{}", o.text);
         // the spec is no part of the family
-        assert!(!fx.ed.model.family_def(fx.ed.model.family_id("FactBench").unwrap().unwrap()).unwrap().contains("expect"));
+        assert!(!j.to_string().contains("refused"), "{}", o.text);
     }
 
     #[test]

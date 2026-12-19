@@ -278,3 +278,35 @@ fn lookup_problems_come_back_with_lookup_paths() {
     let p = prepare(&d);
     assert!(p.problems.iter().any(|x| x.path == "/types/0/values/D"), "{}", p.problems_text());
 }
+
+#[test]
+fn a_bare_number_added_to_a_length_is_a_length() {
+    let p = prepare(&json!({
+        "name": "Frame", "category": "generic", "unit": "mm",
+        "params": [{"name": "W", "type": "length", "default": 900}, {"name": "N", "type": "integer", "default": 3}],
+        "forms": [{"name": "Rail", "extrude": {"rect": ["-W/2+45", 0, "W/2-45", "(N - 1) * 20mm"]}, "z": [0, "60+W/10"]}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["extrude"]["rect"], json!(["-W/2+45mm", 0, "W/2-45mm", "(N - 1) * 20mm"]));
+    assert_eq!(p.def["forms"][0]["z"], json!([0, "60mm+W/10"]));
+    let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+    let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+    assert!(f.build(&f.resolve(&[], &[]).unwrap(), ddc_geom::component::Lod::Medium).is_ok());
+}
+
+#[test]
+fn a_material_or_a_connector_named_like_a_part_takes_a_name_of_its_own() {
+    let p = prepare(&json!({
+        "name": "Door", "category": "generic", "unit": "mm",
+        "params": [{"name": "Frame", "type": "material", "default": "Oak"}],
+        "forms": [{"name": "Frame", "extrude": {"rect": [0, 0, 100, 100]}, "z": [0, 10], "mat": "Frame"}],
+        "connectors": [{"name": "Frame", "kind": "duct", "at": [50, 50, 10], "dir": "z", "size": 50}],
+        "types": [{"name": "A", "values": {"Frame": "Pine"}}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["params"][0]["name"], "FrameMaterial");
+    assert_eq!(p.def["forms"][0]["mat"], "FrameMaterial");
+    assert_eq!(p.def["types"][0]["values"]["FrameMaterial"], "Pine");
+    assert_eq!(p.def["connectors"][0]["name"], "FramePort");
+    assert!(p.repairs.iter().any(|r| r.contains("material Frame -> FrameMaterial")), "{:?}", p.repairs);
+}

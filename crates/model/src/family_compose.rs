@@ -700,6 +700,99 @@ fn fill_defaults(o: &mut Map<String, J>, p: &mut Prepared) {
 }
 
 /// Bare non-zero numbers where a length (or angle) goes get the family unit (or `deg`).
+/// A formula of a length (or angle) whose terms are added at the top: a term that is a bare number
+/// is a length too, `W/2 - 45` -> `W/2 - 45mm`. Numbers in brackets, products and quotients are
+/// left alone: `(N - 1) * Step` stays. `None` when nothing changes.
+fn unit_terms(s: &str, u: &str) -> Option<String> {
+    let mut terms: Vec<(Option<char>, String)> = vec![(None, String::new())];
+    let mut depth = 0i32;
+    for c in s.chars() {
+        let last = terms.last().map(|t| t.1.trim_end().to_string()).unwrap_or_default();
+        // a sign after an operand ends a term; one after an operator or a number's `e` does not
+        let exponent = last.ends_with(['e', 'E']) && family_parts::bare_number(&last[..last.len() - 1]).is_some();
+        let operand = last.ends_with(|x: char| x.is_alphanumeric() || x == '.' || x == ')');
+        if depth == 0 && matches!(c, '+' | '-') && operand && !exponent {
+            terms.push((Some(c), String::new()));
+            continue;
+        }
+        depth += match c {
+            '(' => 1,
+            ')' => -1,
+            _ => 0,
+        };
+        if let Some(t) = terms.last_mut() {
+            t.1.push(c);
+        }
+    }
+    let mut changed = false;
+    let mut out = String::new();
+    for (sign, t) in &terms {
+        out.extend(sign);
+        let bare = t.trim();
+        if family_parts::bare_number(bare).is_some_and(|x| x != 0.0) && terms.len() > 1 {
+            out.push_str(&t.replacen(bare, &format!("{bare}{u}"), 1));
+            changed = true;
+        } else {
+            out.push_str(t);
+        }
+    }
+    changed.then_some(out)
+}
+
+/// A material parameter named like a part, or a connector named like one, would make two things of
+/// one name: the parameter becomes `<Name>Material`, the connector `<Name>Port`.
+fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
+    let forms: Vec<String> = ["forms", "parts"]
+        .iter()
+        .flat_map(|k| o.get(*k).and_then(J::as_array).into_iter().flatten())
+        .filter_map(|f| f.get("name").and_then(J::as_str).map(str::to_string))
+        .collect();
+    let mut notes = vec![];
+    let mats: Vec<String> = o
+        .get("params")
+        .and_then(J::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|q| q.get("type").and_then(J::as_str) == Some("material"))
+        .filter_map(|q| q.get("name").and_then(J::as_str).map(str::to_string))
+        .filter(|n| forms.contains(n))
+        .collect();
+    for n in &mats {
+        let new = format!("{n}Material");
+        for q in list_mut(o, "params").into_iter().flatten() {
+            if q.get("name").and_then(J::as_str) == Some(n.as_str()) {
+                q["name"] = J::String(new.clone());
+            }
+        }
+        for k in ["forms", "parts"] {
+            for f in list_mut(o, k).into_iter().flatten() {
+                for m in ["mat", "material"] {
+                    if f.get(m).and_then(J::as_str) == Some(n.as_str()) {
+                        f[m] = J::String(new.clone());
+                    }
+                }
+            }
+        }
+        for t in list_mut(o, "types").into_iter().flatten() {
+            if let Some(v) = t.get_mut("values").and_then(J::as_object_mut) {
+                if let Some(x) = v.remove(n.as_str()) {
+                    v.insert(new.clone(), x);
+                }
+            }
+        }
+        notes.push(format!("material {n} -> {new}"));
+    }
+    for c in list_mut(o, "connectors").into_iter().flatten() {
+        if let Some(n) = c.get("name").and_then(J::as_str).filter(|n| forms.iter().any(|f| f == n)).map(str::to_string) {
+            c["name"] = J::String(format!("{n}Port"));
+            notes.push(format!("connector {n} -> {n}Port"));
+        }
+    }
+    if !notes.is_empty() {
+        p.repairs.push(format!("names shared with a part: {}", notes.join(", ")));
+    }
+}
+
 fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
     /// Adds `u` to each bare non-zero number (`None`: only lists it).
     fn walk(v: &mut J, u: Option<&str>, path: String, out: &mut Vec<(String, String)>) {
@@ -716,6 +809,11 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                 if let Some(u) = u {
                     *s = format!("{t}{u}");
                 }
+                out.push((path, t));
+            }
+            J::String(s) if u.is_some() && unit_terms(s, u.unwrap_or_default()).is_some() => {
+                let t = s.clone();
+                *s = unit_terms(s, u.unwrap_or_default()).unwrap_or(t.clone());
                 out.push((path, t));
             }
             J::Array(a) => a.iter_mut().enumerate().for_each(|(i, x)| walk(x, u, format!("{path}/{i}"), out)),
@@ -1145,6 +1243,7 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
     let org = expand_parts(o, unit, p);
     repair_values(o, p);
     fill_defaults(o, p);
+    part_names(o, p);
     bare_numbers(o, unit, p);
     fix_case(o, p);
     org

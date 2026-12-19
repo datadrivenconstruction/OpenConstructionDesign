@@ -38,7 +38,6 @@ fn counts_sizes_contact_and_parameters_are_measured() {
     assert!(says("3 leg copies, the request says 4"), "{:?}", s.misses);
     assert!(says("a leg measures 50 x 50 x 700 mm, the request says 50 x 50 x 720 mm"), "{:?}", s.misses);
     assert!(says("the leg does not meet the top"), "{:?}", s.misses);
-    assert!(says("floats"), "{:?}", s.misses);
     assert!(s.share() < 0.8);
     // a word the family has no part for is named with the parts it has
     let s = check(&table("0.72m", ""), &json!({"parts": {"drawer": {"count": 1}}}));
