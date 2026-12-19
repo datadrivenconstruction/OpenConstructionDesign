@@ -561,6 +561,7 @@ impl Model {
             new: None,
         };
         log(&tx, kind, element, meta, &inv)?;
+        crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
         tx.commit()?;
         if crate::derives(kind) {
             self.regen.promote(self.change_head());
@@ -725,6 +726,7 @@ impl Model {
             let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
             if quiet {
                 join_top(&tx, &inv)?;
+                crate::regen::seal(&tx, &self.regen, true)?;
                 tx.commit()?;
                 return Ok(());
             }
@@ -734,6 +736,7 @@ impl Model {
                 new: None,
             };
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
+            crate::regen::seal(&tx, &self.regen, true)?;
             tx.commit()?;
             Ok(())
         })();
@@ -797,6 +800,7 @@ impl Model {
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
+        crate::regen::seal(&tx, &self.regen, true)?;
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();
@@ -839,6 +843,7 @@ impl Model {
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
+        crate::regen::seal(&tx, &self.regen, true)?;
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();
@@ -939,6 +944,7 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
     if rows.len() < 2 {
         return Ok(());
     }
+    let sealed = crate::regen::is_sealed(&tx)?;
     let mut all = vec![];
     for r in &rows {
         if let J::Array(mut a) = serde_json::from_str::<J>(&r.1)? {
@@ -961,6 +967,9 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
         "INSERT INTO op(element, kind, inv, actor, title, why, src) VALUES (?1,?2,?3,?4,?5,?6,?7)",
         rusqlite::params![element, kind, J::Array(all).to_string(), actor, title, why, src],
     )?;
+    if sealed {
+        crate::regen::reseal(&tx)?;
+    }
     tx.commit()?;
     Ok(())
 }

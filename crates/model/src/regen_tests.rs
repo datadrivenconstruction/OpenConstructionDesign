@@ -851,8 +851,8 @@ fn an_owed_recompute_is_done_at_the_next_opening() {
         }
         m.set_wall_axis(ids[0], (0.0, 0.0), (7.5, 0.0)).unwrap();
         // the process ends here: nothing settles
-        let by = super::stamp(m.sql()).unwrap();
-        assert_eq!(by, if hold { super::OWED } else { super::DERIVED_BY });
+        assert_eq!(super::stamp(m.sql()).unwrap() == super::OWED, hold);
+        assert_eq!(super::is_sealed(m.sql()).unwrap(), !hold);
     };
     let (held, plain, unmarked) = (file("held"), file("plain"), file("unmarked"));
     edit(&held, true);
@@ -865,7 +865,7 @@ fn an_owed_recompute_is_done_at_the_next_opening() {
     // a copy of the file or of the model is right too
     let m = Model::open(&held).unwrap();
     assert_eq!(diff(&snapshot(m.sql()).unwrap(), &want), None);
-    assert_eq!(super::stamp(m.sql()).unwrap(), super::DERIVED_BY, "done once");
+    assert!(super::is_sealed(m.sql()).unwrap(), "done once");
     let copy = m.worker_copy().unwrap().open().unwrap();
     assert_eq!(diff(&snapshot(copy.sql()).unwrap(), &want), None);
     drop((m, copy));
@@ -890,18 +890,70 @@ fn a_copy_of_a_model_with_held_operations_is_right() {
 
 #[test]
 fn opening_a_file_that_owes_nothing_writes_nothing() {
-    for by in [super::DERIVED_BY, 0] {
-        let p = file(&format!("still{by}"));
+    for sealed in [true, false] {
+        let p = file(&format!("still{sealed}"));
         {
             let mut m = Model::open(&p).unwrap();
             m.add_level("A", 0.0).unwrap();
-            m.sql().execute_batch(&format!("PRAGMA user_version={by}")).unwrap();
+            m.add_wall_type("W", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+            assert!(super::is_sealed(m.sql()).unwrap());
+            if !sealed {
+                m.sql().execute_batch("PRAGMA user_version=0").unwrap();
+            }
         }
         drop(Model::open(&p).unwrap());
         let was = std::fs::read(&p).unwrap();
         let m = Model::open(&p).unwrap();
         drop(m);
-        assert!(std::fs::read(&p).unwrap() == was, "user_version {by}");
+        assert!(std::fs::read(&p).unwrap() == was, "sealed: {sealed}");
         let _ = std::fs::remove_file(&p);
     }
+}
+
+/// A version that does not know the mark edits the file: whatever it left in the derived
+/// tables, also after a crash inside its own held run, the mark no longer fits.
+#[test]
+fn an_edit_by_a_version_without_the_mark_is_noticed() {
+    let (mut m, b) = base();
+    let w = m.add_wall(&wall(&mut Rng(4), &b)).unwrap();
+    m.set_wall_axis(w, (0.0, 0.0), (3.0, 0.0)).unwrap();
+    let top: i64 = m.sql().query_row("SELECT max(seq) FROM op", [], |r| r.get(0)).unwrap();
+    let edits = [
+        "UPDATE wall SET bx=7.5 WHERE id=?1",
+        "INSERT INTO op(element, kind, inv) VALUES (?1, 'wall_axis', '[]')",
+    ];
+    for k in 0..3 {
+        let mut old = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+        assert!(!old.derived_unknown(), "sealed as it is");
+        match k {
+            0 => edits.iter().for_each(|q| {
+                old.sql().execute(q, [w]).unwrap();
+            }),
+            // its undo takes the last journal row away
+            1 => drop(old.sql().execute("DELETE FROM op WHERE seq=(SELECT max(seq) FROM op)", []).unwrap()),
+            _ => crate::ops::rewind(&mut old.db, top - 1).unwrap(),
+        }
+        let mut new = Model::from_bytes(&old.to_bytes().unwrap()).unwrap();
+        assert!(new.derived_unknown(), "case {k}");
+        // the next operation recomputes the whole model and seals it
+        set_verify(true);
+        new.add_wall(&WallSpec { a: (20.0, 20.0), b: (25.0, 20.0), ..wall(&mut Rng(4), &b) }).unwrap();
+        set_verify(false);
+        assert!(super::is_sealed(new.sql()).unwrap());
+    }
+}
+
+/// Merging the journal rows of one Apply keeps the mark: the next opening needs no check.
+#[test]
+fn merged_journal_rows_keep_the_mark() {
+    let (mut m, b) = base();
+    let seq: i64 = m.sql().query_row("SELECT max(seq) FROM op", [], |r| r.get(0)).unwrap();
+    for y in [0.0, 5.0] {
+        m.add_wall(&WallSpec { a: (0.0, y), b: (5.0, y), ..wall(&mut Rng(4), &b) }).unwrap();
+    }
+    crate::ops::merge_ops(&mut m.db, "ai_apply", seq).unwrap();
+    assert!(super::is_sealed(m.sql()).unwrap());
+    m.sql().execute_batch("PRAGMA user_version=0").unwrap();
+    crate::ops::merge_ops(&mut m.db, "ai_apply", 0).unwrap();
+    assert!(!super::is_sealed(m.sql()).unwrap(), "what was not known stays so");
 }

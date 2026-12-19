@@ -270,6 +270,7 @@ impl Model {
             new: None,
         };
         log(&tx, "revert", 0, meta, &back)?;
+        crate::regen::seal(&tx, &self.regen, true)?;
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();

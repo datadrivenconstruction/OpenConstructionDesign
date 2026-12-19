@@ -300,7 +300,7 @@ pub(crate) struct Index {
     pub(crate) owed: bool,
     /// The change number the model was opened at: its derived tables are as its file has them.
     opened: Option<u64>,
-    /// The derived tables are what this version computes ([`DERIVED_BY`], or a full recompute).
+    /// The derived tables are what this version computes ([`sealed`], or a full recompute).
     trusted: bool,
     /// `trusted` is being checked on a copy; till then the tables count as right.
     checking: bool,
@@ -475,11 +475,6 @@ pub(crate) fn logged(
         }
     };
     idx.fresh = true;
-    let whole = idx.whole || idx.trusted;
-    let now = stamp(db)?;
-    if whole && now != DERIVED_BY || now == OWED {
-        db.execute_batch(&format!("PRAGMA user_version={}", if whole { DERIVED_BY } else { 0 }))?;
-    }
     // inside a longer transaction (`Model::atomic`) the next recompute skips the rows so far
     idx.mark = crate::changes::tx_mark(tracker);
     Ok(inv)
@@ -1061,15 +1056,22 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Option<String> {
     None
 }
 
-/// `PRAGMA user_version` of a file whose derived tables this version computed. Written with the
-/// rows themselves, in one transaction. 0: not known (another version, a file made by hand).
-const DERIVED_BY: i64 = match i64::from_str_radix(env!("CARGO_PKG_VERSION_MAJOR"), 10) {
-    Ok(a) => match (i64::from_str_radix(env!("CARGO_PKG_VERSION_MINOR"), 10), i64::from_str_radix(env!("CARGO_PKG_VERSION_PATCH"), 10)) {
-        (Ok(b), Ok(c)) => 1 + c + 1000 * (b + 1000 * a),
-        _ => 1,
-    },
-    Err(_) => 1,
-};
+/// `PRAGMA user_version` of a file whose derived tables this version computed for its last
+/// journal row. A version that does not know the mark adds or takes back journal rows with every
+/// edit (each has a random `stamp`), so the mark no longer fits and the tables count as unknown.
+/// 0: never marked.
+fn sealed(db: &Connection) -> Result<i64, Error> {
+    let top = db
+        .prepare_cached("SELECT seq||' '||coalesce(stamp,0)||' '||length(inv) FROM op ORDER BY seq DESC LIMIT 1")?
+        .query_row([], |r| r.get::<_, String>(0))
+        .optional()?
+        .unwrap_or_default();
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for b in env!("CARGO_PKG_VERSION").bytes().chain([b' ']).chain(top.bytes()) {
+        h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+    }
+    Ok(((h ^ (h >> 32)) & 0x7fff_ffff).max(1) as i64)
+}
 
 /// `user_version` while rows wait for a recompute ([`crate::Model::hold_derived`]): whoever
 /// opens the file or a copy of it recomputes first ([`crate::Model::adopt_derived`]).
@@ -1079,12 +1081,40 @@ fn stamp(db: &Connection) -> Result<i64, Error> {
     Ok(db.prepare_cached("PRAGMA user_version")?.query_row([], |r| r.get(0))?)
 }
 
-/// In the transaction of an operation that leaves its recompute for later.
-pub(crate) fn mark_owed(db: &Connection) -> Result<(), Error> {
-    if stamp(db)? != OWED {
-        db.execute_batch(&format!("PRAGMA user_version={OWED}"))?;
+fn set_stamp(db: &Connection, v: i64) -> Result<(), Error> {
+    if stamp(db)? != v {
+        db.execute_batch(&format!("PRAGMA user_version={v}"))?;
     }
     Ok(())
+}
+
+pub(crate) fn is_sealed(db: &Connection) -> Result<bool, Error> {
+    Ok(stamp(db)? == sealed(db)?)
+}
+
+/// For a writer of the journal that leaves the rows of the model as they are.
+pub(crate) fn reseal(db: &Connection) -> Result<(), Error> {
+    set_stamp(db, sealed(db)?)
+}
+
+/// At the end of every operation and undo, after its journal row. `ran`: this transaction
+/// recomputed the derived tables.
+pub(crate) fn seal(db: &Connection, idx: &Index, ran: bool) -> Result<(), Error> {
+    if !ran && stamp(db)? == OWED {
+        return Ok(());
+    }
+    if idx.trusted || ran && idx.whole {
+        reseal(db)
+    } else if ran && stamp(db)? == OWED {
+        set_stamp(db, 0)
+    } else {
+        Ok(())
+    }
+}
+
+/// In the transaction of an operation that leaves its recompute for later.
+pub(crate) fn mark_owed(db: &Connection) -> Result<(), Error> {
+    set_stamp(db, OWED)
 }
 
 impl Index {
@@ -1103,8 +1133,7 @@ impl crate::Model {
     /// Of a connection just opened: a recompute that an interrupted session owes is done now,
     /// before anything reads the derived tables. Nothing owed: nothing is written.
     pub(crate) fn adopt_derived(&mut self) -> Result<(), Error> {
-        let by = stamp(&self.db)?;
-        if by == OWED {
+        if stamp(&self.db)? == OWED {
             // a file that cannot be written still opens; the mark stays and the editor says it
             if self.settle_in(true).is_err() {
                 self.regen.owed = true;
@@ -1112,7 +1141,7 @@ impl crate::Model {
             return Ok(());
         }
         self.regen.opened = Some(self.change_head());
-        self.regen.trusted = by == DERIVED_BY;
+        self.regen.trusted = is_sealed(&self.db)?;
         Ok(())
     }
 
