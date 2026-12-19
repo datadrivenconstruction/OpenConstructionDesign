@@ -972,7 +972,7 @@ pub fn compose_stamped(
                         // the stairs and slabs in it: in full, else shorter
                         let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
                         let one = format!("{number} {name}");
-                        let short: [&[&str]; 3] = [&lines, &[one.trim(), area.as_str()], &[one.trim()]];
+                        let short: [&[&str]; 4] = [&lines, &[one.trim(), area.as_str()], &[one.trim()], &[number.as_str()]];
                         let mut best: Option<annot::Pending> = None;
                         for words in short {
                             let mut tag = annot::room_tag(tf(*pos), words, wt.tag, TAGS);
