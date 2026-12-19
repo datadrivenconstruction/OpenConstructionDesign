@@ -118,6 +118,7 @@ fn table() -> FamilyDef {
         symbols: vec![],
         families: vec![],
         nests: vec![],
+        groups: vec![],
     }
 }
 
