@@ -198,7 +198,9 @@ fn a_niche_and_a_hole_follow_the_instance_and_undo() {
         near(full - sum(&m, "wall", w), hole, 1e-6, "placed");
         let middle = |m: &Model| {
             let mesh = m.cut_mesh("wall", w).unwrap().unwrap();
-            let xs: Vec<f64> = mesh.positions.iter().map(|p| p.x).filter(|x| *x > 0.5 && *x < 7.5).collect();
+            // points on the bottom and top planes of the void: the boolean also splits other faces anywhere
+            let on = |z: f64| (z - 0.5).abs() < 1e-6 || (z - 1.3).abs() < 1e-6;
+            let xs: Vec<f64> = mesh.positions.iter().filter(|p| on(p.z)).map(|p| p.x).filter(|x| *x > 0.5 && *x < 7.5).collect();
             (xs.iter().copied().fold(f64::MAX, f64::min) + xs.iter().copied().fold(f64::MIN, f64::max)) / 2.0
         };
         near(middle(&m), 2.0, 1e-6, "where it stands");
