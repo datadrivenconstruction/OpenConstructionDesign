@@ -423,6 +423,27 @@ fn hindi_conjuncts_and_vowel_signs_are_shaped() {
 }
 
 #[test]
+fn right_to_left_lines_copy_back_as_their_source() {
+    for text in [
+        "\u{5E9}\u{5DC}\u{5D5}\u{5DD} 123 abc",
+        "abc \u{5E9}\u{5DC}\u{5D5}\u{5DD} 12",
+        "(\u{5E9}\u{5DC}\u{5D5}\u{5DD}) \u{5D0} (\u{5D1})",
+        "\u{645}\u{646} 2020-01-10 \u{625}\u{644}\u{649} 2020-02-01",
+        "\u{644}\u{627} \u{627}\u{644}\u{644}\u{647} \u{628}\u{644}\u{627}",
+    ] {
+        let e = exported_text(text);
+        assert_eq!(e.notdef, 0, "{text}");
+        assert_eq!(e.texts, [text], "copied text of {text}");
+        // without ActualText the glyph texts still hold every letter of the line
+        let mut a: Vec<char> = e.by_glyph[0].chars().filter(|c| !c.is_whitespace()).collect();
+        let mut b: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+        a.sort_unstable();
+        b.sort_unstable();
+        assert_eq!(a, b, "glyph texts of {text}");
+    }
+}
+
+#[test]
 fn hebrew_comes_out_in_letters() {
     let text = "\u{5E9}\u{5DC}\u{5D5}\u{5DD} 7";
     let e = exported_text(text);

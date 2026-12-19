@@ -301,6 +301,20 @@ mod tests {
     }
 
     #[test]
+    fn lam_before_alef_takes_its_own_form() {
+        // Noto Sans Arabic draws lam-alef with a dedicated lam (by GSUB contexts), not as the plain initial lam
+        let lam_alef = layout("\u{644}\u{627}", &faces());
+        let lam_beh = layout("\u{644}\u{628}", &faces());
+        assert_eq!(lam_alef.len(), 2);
+        let lam_of_alef = lam_alef.last().unwrap();
+        let lam_of_beh = lam_beh.last().unwrap();
+        assert_eq!(lam_of_alef.text, "\u{644}");
+        assert_ne!(lam_of_alef.gid, lam_of_beh.gid);
+        // and the pair copies back as its two letters
+        assert_eq!(texts("\u{644}\u{627}"), "\u{627}\u{644}");
+    }
+
+    #[test]
     fn hebrew_is_reversed() {
         assert_eq!(texts("\u{5E9}\u{5DC}\u{5D5}\u{5DD}"), "\u{5DD}\u{5D5}\u{5DC}\u{5E9}");
     }
