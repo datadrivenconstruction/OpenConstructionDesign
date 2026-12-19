@@ -2049,8 +2049,9 @@ mod hole_probe {
     fn hole_probe_prints_where_the_time_goes() {
         let mut out = vec![];
         for (n, def) in [
-            ("bin", "family Bin\nextrude Body ring(0, 0, 210mm, 208mm) z(60mm, 840mm)\nextrude Holes void circle(0, 160mm, 9mm) z(200mm, 215mm) dir(x) polar(24, 0, 0) array(10, 0, 0, 63mm)\n"),
-            ("plate", "family Plate\nextrude Body rect(0, 0, 2m, 1m) z(0, 5mm)\nextrude Holes void circle(50mm, 50mm, 10mm) z(-5mm, 10mm) grid(20, 12, 90mm, 80mm)\n"),
+            ("bin", "family Bin\nextrude Body ring(0, 0, 210mm, 208mm) z(60mm, 840mm)\nextrude Lid circle(0, 0, 218mm) z(840mm, 850mm)\nextrude Holes void circle(0, 160mm, 9mm) z(200mm, 215mm) dir(x) polar(24, 0, 0) array(10, 0, 0, 63mm)\n"),
+            ("shower", "family Tray\nextrude Body rrect(0, 0, 0.9m, 0.9m, 25mm) z(0, 40mm) round(8mm)\nextrude Lip rect(0, 0, 0.1m, 0.1m) z(0, 50mm)\nextrude Recess void rrect(50mm, 50mm, 0.85m, 0.85m, 30mm) z(18mm, 41mm)\n"),
+            ("plate", "family Plate\nextrude Body rect(0, 0, 2m, 1m) z(0, 5mm)\nextrude Holes void circle(50mm, 50mm, 10mm) z(0, 5mm) grid(20, 12, 90mm, 80mm)\n"),
         ] {
             let f = Family::parse(def).unwrap_or_else(|e| panic!("{n}: {e}"));
             let r = f.resolve(&[], &[]).unwrap();
