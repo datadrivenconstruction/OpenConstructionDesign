@@ -84,6 +84,7 @@
  "api.cmd.merge_copy": "Scal kopię współpracownika",
  "api.cmd.source_reimport": "Ponownie zaimportuj źródło IFC z jego pliku",
  "api.cmd.set_3d_view": "Dopasuj zoom widoku 3D lub włącz albo wyłącz jego pole przekroju",
+ "api.cmd.underlay_on_sheets": "Wyświetlić listę podkładów i włączać je na arkuszach i w wydruku",
  "api.cmd.list_groups": "Lista grup elementów z ich wystąpieniami i członkami",
  "api.cmd.list_boundary_links": "Lista krawędzi obrysu i ścian, za którymi podążają",
  "api.cmd.render_sheet": "Obraz arkusza rysunku renderowany poza ekranem",

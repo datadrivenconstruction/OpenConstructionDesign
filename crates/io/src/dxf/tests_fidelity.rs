@@ -314,7 +314,7 @@ fn endless_lines_end_at_the_drawing() {
 }
 
 /// A picture lies beside the drawing: it is placed, stored with the project and turned with the
-/// sheet. Without the file its frame and name stay and the report names it.
+/// sheet. Without the file its frame and name stay, also in the project, and the report names it.
 #[test]
 fn pictures_are_found_beside_the_drawing() {
     let img = raw(
@@ -364,8 +364,11 @@ fn pictures_are_found_beside_the_drawing() {
         let mut u = start.clone();
         u.load_images(at.as_deref(), &|_| usable);
         assert_eq!(u.unknown.get("IMAGE (site.png)"), Some(&1), "{:?}", u.unknown);
-        assert_eq!((u.texts.len(), u.texts[0].text.as_str()), (1, "site.png"));
-        assert!(crate::drawing_model::blob::decode(&crate::drawing_model::blob::encode(&u)).unwrap().images.is_empty());
+        let back = crate::drawing_model::blob::decode(&crate::drawing_model::blob::encode(&u)).unwrap();
+        for u in [&u, &back] {
+            assert!(u.texts.is_empty() && u.images[0].data.is_empty(), "the name is drawn at a fixed size");
+            assert_eq!(u.images[0].name(), "site.png");
+        }
     }
     let _ = std::fs::remove_file(dir.join("site.png"));
     let _ = std::fs::remove_dir(&dir);

@@ -1169,6 +1169,14 @@ fn set_3d_view() -> Schema {
     ])
 }
 
+fn underlay_on_sheets() -> Schema {
+    obj(vec![
+        ("name", opt(desc("Underlay by name; left out: every one", str_max(200)))),
+        ("on", opt(desc("Show it on sheets and in print", bool_()))),
+        ("look", opt(desc("grey: grey and thin, under the own drawing; drawn: its own colours and weights", enum_(&["grey", "drawn"])))),
+    ])
+}
+
 fn set_value_source() -> Schema {
     obj(vec![
         ("title", title()),
@@ -3147,6 +3155,7 @@ static CATALOG: &[ToolSpec] = &[
     read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View).at_version(2),
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
     read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
+    read("underlay_on_sheets", "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.", underlay_on_sheets).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     // point clouds: references beside the model; the model is not changed
     read("pointcloud_list", "Point clouds (scans): index, file, points, visibility, placement with pivot, color; floor and ceiling heights found; plan slice state. RCP/RCS: export E57.", no_args).as_kind(Kind::View),
@@ -3858,6 +3867,7 @@ mod tests {
     // adds one line here and no shared count changes.
     const CONTRACT_READS: &[&str] = &[
         "set_3d_view",
+        "underlay_on_sheets",
         "check_ids",
         "open_sample",
         "pointcloud_list",
@@ -4614,6 +4624,9 @@ mod tests {
         ok("color_by", json!({ "by": "level", "target": { "refs": ["wall:3"] } }));
         ok("reset_view", json!({}));
         ok("open_sample", json!({}));
+        ok("underlay_on_sheets", json!({}));
+        ok("underlay_on_sheets", json!({ "name": "plan", "on": true, "look": "grey" }));
+        bad("underlay_on_sheets", json!({ "look": "thin" }));
         bad("open_sample", json!({ "path": "x.ddc" }));
         bad("show_elements", json!({}));
         ok("select_similar", json!({ "target": { "refs": ["wall:3"] }, "scope": "level" }));

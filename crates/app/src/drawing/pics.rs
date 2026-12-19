@@ -9,8 +9,6 @@ use std::sync::Arc;
 use ddc_geom::{v2, V2};
 use egui::{Color32, Painter, Pos2, Rect, TextureHandle};
 
-use ddc_io::sheets::pictures::SheetPicture;
-
 use super::Drawing;
 use crate::jobs::{Job, Poll};
 
@@ -25,6 +23,8 @@ type Pixels = (usize, usize, Vec<u8>);
 
 struct Pic {
     file: Arc<Vec<u8>>,
+    /// Grey and pale, as "grey and thin" prints it.
+    pale: bool,
     tex: Option<TextureHandle>,
     bytes: usize,
     /// Longest side asked for last; 0 before the first time.
@@ -37,7 +37,7 @@ struct Pic {
 #[derive(Default)]
 pub(crate) struct Cache {
     pics: Vec<Pic>,
-    job: Option<(Arc<Vec<u8>>, Job<Pixels>)>,
+    job: Option<(Arc<Vec<u8>>, bool, Job<Pixels>)>,
     frame: u64,
     /// Pass of the window that counted `frame` last.
     pass: Option<u64>,
@@ -53,8 +53,11 @@ pub(crate) fn with<R>(f: impl FnOnce(&mut Cache) -> R) -> R {
 }
 
 /// Pixels for a printed page. Never on the UI thread.
-pub(crate) fn for_print(file: &[u8], side: usize) -> Option<ddc_io::pdf::PdfImage> {
-    let (w, h, rgba) = decode(file, side, PRINT_SIDE, PRINT_BYTES)?;
+pub(crate) fn for_print(file: &[u8], side: usize, pale: bool) -> Option<ddc_io::pdf::PdfImage> {
+    let (w, h, mut rgba) = decode(file, side, PRINT_SIDE, PRINT_BYTES)?;
+    if pale {
+        fade(&mut rgba);
+    }
     Some(ddc_io::pdf::PdfImage { width: w as u32, height: h as u32, rgba })
 }
 
@@ -76,6 +79,14 @@ fn decode(file: &[u8], side: usize, max: usize, bytes: usize) -> Option<Pixels> 
         k += 1;
     }
     Some(shrink(w, h, px, k))
+}
+
+/// Grey, and half way to white.
+fn fade(rgba: &mut [u8]) {
+    for p in rgba.chunks_exact_mut(4) {
+        let y = (u32::from(p[0]) * 299 + u32::from(p[1]) * 587 + u32::from(p[2]) * 114) / 1000;
+        p[..3].fill((127 + y / 2).min(255) as u8);
+    }
 }
 
 /// RGBA made `k` times smaller by averaging.
@@ -114,16 +125,16 @@ impl Cache {
         let own = |f: &Arc<Vec<u8>>| busy.as_ref().is_some_and(|b| Arc::ptr_eq(b, f));
         self.pics.retain(|p| own(&p.file) || Arc::strong_count(&p.file) > 1);
         drop(busy);
-        let Some((file, mut job)) = self.job.take() else { return };
+        let Some((file, pale, mut job)) = self.job.take() else { return };
         let done = match job.poll() {
             Poll::Running => {
-                self.job = Some((file, job));
+                self.job = Some((file, pale, job));
                 return;
             }
             Poll::Done(px) => Some(px),
             Poll::Failed(_) | Poll::Cancelled => None,
         };
-        let Some(p) = self.pics.iter_mut().find(|p| Arc::ptr_eq(&p.file, &file)) else { return };
+        let Some(p) = self.pics.iter_mut().find(|p| p.pale == pale && Arc::ptr_eq(&p.file, &file)) else { return };
         let Some((w, h, px)) = done else {
             p.bad = p.tex.is_none();
             return;
@@ -149,9 +160,9 @@ impl Cache {
     }
 
     /// Texture of `file`, `None` while there is none. `side`: pixels its longest side takes.
-    fn texture(&mut self, ctx: &egui::Context, file: &Arc<Vec<u8>>, side: usize) -> Option<egui::TextureId> {
-        let i = self.pics.iter().position(|p| Arc::ptr_eq(&p.file, file)).unwrap_or_else(|| {
-            self.pics.push(Pic { file: file.clone(), tex: None, bytes: 0, asked: 0, bad: false, used: 0 });
+    fn texture(&mut self, ctx: &egui::Context, file: &Arc<Vec<u8>>, pale: bool, side: usize) -> Option<egui::TextureId> {
+        let i = self.pics.iter().position(|p| p.pale == pale && Arc::ptr_eq(&p.file, file)).unwrap_or_else(|| {
+            self.pics.push(Pic { file: file.clone(), pale, tex: None, bytes: 0, asked: 0, bad: false, used: 0 });
             self.pics.len() - 1
         });
         self.pics[i].used = self.frame;
@@ -163,41 +174,34 @@ impl Cache {
             let room = (LIMIT - (shown - self.pics[i].bytes).min(LIMIT)).min(LIMIT_ONE);
             let (f, c) = (file.clone(), ctx.clone());
             let job = Job::spawn("job.title.import", move |_| {
-                let px = decode(&f, side, max, room).ok_or_else(|| "picture".to_string());
+                let mut px = decode(&f, side, max, room).ok_or_else(|| "picture".to_string());
+                if let (true, Ok(px)) = (pale, &mut px) {
+                    fade(&mut px.2);
+                }
                 c.request_repaint_after(std::time::Duration::from_millis(10));
                 px
             });
-            self.job = Some((file.clone(), job));
+            self.job = Some((file.clone(), pale, job));
         }
         self.pics[i].tex.as_ref().map(TextureHandle::id)
     }
 
-    pub(super) fn paint(&mut self, d: &Drawing, p: &Painter, to_s: &dyn Fn(V2) -> Pos2, clip: Rect) {
+    pub(super) fn paint(&mut self, d: &Drawing, p: &Painter, to_s: &dyn Fn(V2) -> Pos2, clip: Rect, pale: bool) {
         for i in d.u.images.iter().filter(|i| !i.data.is_empty() && d.shown(&i.layer)) {
             let at = i.corners.map(|c| to_s(v2(c.0, c.1)));
             if at.iter().any(|q| !q.is_finite()) || !Rect::from_points(&at).intersects(clip) {
                 continue;
             }
-            self.quad(p, &i.data, at, i.uv, Color32::WHITE);
-        }
-    }
-
-    /// A picture of a sheet; `to_s`: sheet mm to screen, `tint` as the rest of its viewport.
-    pub(crate) fn paint_sheet(&mut self, s: &SheetPicture, p: &Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, tint: Color32) {
-        let [x, y, w, h] = s.clip;
-        let clip = Rect::from_two_pos(to_s([x, y]), to_s([x + w, y + h])).intersect(p.clip_rect());
-        let at = s.corners.map(to_s);
-        if clip.is_positive() && Rect::from_points(&at).intersects(clip) {
-            self.quad(&p.with_clip_rect(clip), &s.data, at, s.uv, tint);
+            self.quad(p, &i.data, at, i.uv, pale);
         }
     }
 
     /// `at`: below left, below right, above right, above left.
-    fn quad(&mut self, p: &Painter, file: &Arc<Vec<u8>>, at: [Pos2; 4], uv: [(f64, f64); 2], tint: Color32) {
+    fn quad(&mut self, p: &Painter, file: &Arc<Vec<u8>>, at: [Pos2; 4], uv: [(f64, f64); 2], pale: bool) {
         let [lo, hi] = uv.map(|q| (q.0 as f32, q.1 as f32));
         let part = |len: f32, uv: f32| len * p.ctx().pixels_per_point() / uv.abs().max(1e-3);
         let side = part(at[0].distance(at[1]), hi.0 - lo.0).max(part(at[0].distance(at[3]), hi.1 - lo.1));
-        let Some(t) = self.texture(p.ctx(), file, side.min(1e6) as usize) else {
+        let Some(t) = self.texture(p.ctx(), file, pale, side.min(1e6) as usize) else {
             let grey = Color32::from_gray(128).gamma_multiply(0.25);
             p.add(egui::Shape::convex_polygon(at.to_vec(), grey, egui::Stroke::NONE));
             return;
@@ -205,7 +209,7 @@ impl Cache {
         let uv = [(lo.0, hi.1), (hi.0, hi.1), (hi.0, lo.1), (lo.0, lo.1)];
         let mut m = egui::Mesh::with_texture(t);
         for (pos, uv) in at.into_iter().zip(uv) {
-            m.vertices.push(egui::epaint::Vertex { pos, uv: uv.into(), color: tint });
+            m.vertices.push(egui::epaint::Vertex { pos, uv: uv.into(), color: Color32::WHITE });
         }
         m.add_triangle(0, 1, 2);
         m.add_triangle(0, 2, 3);
@@ -224,6 +228,13 @@ mod tests {
         let (w, h, out) = shrink(4, 2, px.clone(), 2);
         assert_eq!((w, h, out), (2, 1, vec![0, 0, 0, 0, 255, 255, 255, 255]));
         assert_eq!(shrink(4, 2, px.clone(), 1), (4, 2, px));
+    }
+
+    #[test]
+    fn a_pale_picture_is_grey_and_light() {
+        let mut px = vec![0, 0, 0, 255, 255, 0, 0, 9, 255, 255, 255, 255];
+        fade(&mut px);
+        assert_eq!(px, [127, 127, 127, 255, 165, 165, 165, 9, 254, 254, 254, 255]);
     }
 
     fn png(w: u32, h: u32) -> Arc<Vec<u8>> {
@@ -272,7 +283,7 @@ mod tests {
                 let p = ctx.debug_painter();
                 let clip = Rect::from_min_max(Pos2::ZERO, Pos2::new(shown, 100.0));
                 c.keep(ctx);
-                c.paint(&list[0], &p, &|q| Pos2::new(q.x as f32 * 10.0, q.y as f32 * 10.0), clip);
+                c.paint(&list[0], &p, &|q| Pos2::new(q.x as f32 * 10.0, q.y as f32 * 10.0), clip, false);
             });
         };
         frame(&mut c, 1000.0);

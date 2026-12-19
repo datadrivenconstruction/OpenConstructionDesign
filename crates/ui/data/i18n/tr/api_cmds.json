@@ -84,6 +84,7 @@
  "api.cmd.merge_copy": "Bir meslektaşın kopyasını birleştir",
  "api.cmd.source_reimport": "Bir IFC kaynağını dosyasından yeniden içe aktar",
  "api.cmd.set_3d_view": "3B görünümü sığacak şekilde yakınlaştır veya kesit kutusunu aç ya da kapat",
+ "api.cmd.underlay_on_sheets": "Yerleştirilmiş altlıkları listele ve paftalarda ve baskıda aç veya kapat",
  "api.cmd.list_groups": "Eleman gruplarını örnekleri ve üyeleriyle listele",
  "api.cmd.list_boundary_links": "Kontur kenarlarını ve izledikleri duvarları listele",
  "api.cmd.render_sheet": "Bir çizim paftasının ekran dışı görüntüsü",

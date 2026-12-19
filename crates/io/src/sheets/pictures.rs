@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Pictures of reference drawings on the plan viewports of a sheet: under its lines, cut to the
-//! viewport. Their files are decoded only when a page is written.
+//! What a sheet needs to show the reference drawings of a level in its plan viewports: where a
+//! viewport puts the model on the paper, and the items of a picture. Files are decoded only when
+//! a page is written.
 
 use std::sync::Arc;
 
@@ -10,34 +11,30 @@ use ddc_model::{Model, ViewRef};
 use super::{Composed, PlacedKind};
 use crate::pdf::{Item, PdfImage};
 
-/// A picture on a level, model metres. Corners: below left, below right, above right, above left.
+/// A plan viewport on a sheet, mm.
 #[derive(Clone, Debug, PartialEq)]
-pub struct LevelPicture {
-    pub level: i64,
-    pub corners: [(f64, f64); 4],
-    /// The shown part, 0..1 from the upper left corner: least, greatest.
-    pub uv: [(f64, f64); 2],
-    pub data: Arc<Vec<u8>>,
-}
-
-/// The same on a sheet, mm.
-#[derive(Clone, Debug, PartialEq)]
-pub struct SheetPicture {
+pub struct Window {
     /// Index of the viewport on the sheet.
     pub vp: usize,
-    pub corners: [[f64; 2]; 4],
-    /// The viewport: [x, y, w, h].
+    pub level: i64,
+    /// [x, y, w, h].
     pub clip: [f64; 4],
-    pub uv: [(f64, f64); 2],
-    pub data: Arc<Vec<u8>>,
+    /// The same point on the sheet and in the model.
+    at: [f64; 2],
+    model: [f64; 2],
+    /// Model metres per sheet mm.
+    pub per_mm: f64,
 }
 
-/// Pictures of the plans on `sheet`, also when the sheet was fitted to another paper.
-pub fn place(m: &Model, sheet: i64, c: &Composed, list: &[LevelPicture]) -> Vec<SheetPicture> {
-    let mut out = vec![];
-    if list.is_empty() {
-        return out;
+impl Window {
+    pub fn to_sheet(&self, x: f64, y: f64) -> [f64; 2] {
+        [self.at[0] + (x - self.model[0]) / self.per_mm, self.at[1] + (y - self.model[1]) / self.per_mm]
     }
+}
+
+/// The plan viewports of `sheet`, also when it was fitted to another paper.
+pub fn windows(m: &Model, sheet: i64, c: &Composed) -> Vec<Window> {
+    let mut out = vec![];
     for (vp, (id, def)) in m.viewports(sheet).unwrap_or_default().into_iter().enumerate() {
         let ViewRef::Plan { level, .. } = def.view else { continue };
         let Some(p) = c.placed.iter().find(|p| p.kind == PlacedKind::Viewport(id)) else { continue };
@@ -45,23 +42,37 @@ pub fn place(m: &Model, sheet: i64, c: &Composed, list: &[LevelPicture]) -> Vec<
         if !(per_mm > 0.0) {
             continue;
         }
-        let to = |x: f64, y: f64| [at[0] + (x - model[0]) / per_mm, at[1] + (y - model[1]) / per_mm];
+        let mut w = Window { vp, level, clip: [0.0; 4], at, model, per_mm };
         let fit = p.scale / 1000.0 / per_mm;
-        let (mid, w, h) = (to(p.model_c[0], p.model_c[1]), p.rect[2] * fit, p.rect[3] * fit);
-        let clip = [mid[0] - w / 2.0, mid[1] - h / 2.0, w, h];
-        for q in list.iter().filter(|q| q.level == level) {
-            let corners = q.corners.map(|c| to(c.0, c.1));
-            let span = |k: usize| {
-                corners.iter().fold((f64::MAX, f64::MIN), |r, c| (r.0.min(c[k]), r.1.max(c[k])))
-            };
-            let (x, y) = (span(0), span(1));
-            let seen = x.1 > clip[0] && x.0 < clip[0] + w && y.1 > clip[1] && y.0 < clip[1] + h;
-            if seen && corners.iter().flatten().all(|v| v.is_finite()) {
-                out.push(SheetPicture { vp, corners, clip, uv: q.uv, data: q.data.clone() });
-            }
+        let (mid, sx, sy) = (w.to_sheet(p.model_c[0], p.model_c[1]), p.rect[2] * fit, p.rect[3] * fit);
+        w.clip = [mid[0] - sx / 2.0, mid[1] - sy / 2.0, sx, sy];
+        if w.clip.iter().all(|v| v.is_finite()) {
+            out.push(w);
         }
     }
     out
+}
+
+/// A picture on a sheet, mm. Corners: below left, below right, above right, above left.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetPicture {
+    pub corners: [[f64; 2]; 4],
+    /// [x, y, w, h].
+    pub clip: [f64; 4],
+    /// The shown part, 0..1 from the upper left corner: least, greatest.
+    pub uv: [(f64, f64); 2],
+    pub data: Arc<Vec<u8>>,
+    pub layer: usize,
+}
+
+impl SheetPicture {
+    /// Whether any of it lies in its viewport.
+    pub fn seen(&self) -> bool {
+        let span = |k: usize| self.corners.iter().fold((f64::MAX, f64::MIN), |r, c| (r.0.min(c[k]), r.1.max(c[k])));
+        let ([x, y, w, h], (xs, ys)) = (self.clip, (span(0), span(1)));
+        let fine = self.corners.iter().flatten().all(|v| v.is_finite());
+        fine && xs.1 > x && xs.0 < x + w && ys.1 > y && ys.0 < y + h
+    }
 }
 
 /// Dots per inch a picture is printed with.
@@ -80,7 +91,7 @@ impl SheetPicture {
     }
 }
 
-/// Page items of `list`, to lie before all others. `decode`: file and wanted longest side to
+/// Page items of `list`. `decode`: file and wanted longest side to
 /// pixels; a file it cannot read is left out.
 pub fn items(list: &[SheetPicture], decode: &dyn Fn(&[u8], usize) -> Option<PdfImage>) -> Vec<Item> {
     let mut out = vec![];
@@ -91,7 +102,7 @@ pub fn items(list: &[SheetPicture], decode: &dyn Fn(&[u8], usize) -> Option<PdfI
             m: [b[0] - a[0], b[1] - a[1], d[0] - a[0], d[1] - a[1], a[0], a[1]],
             clip: p.clip,
             image: Arc::new(img),
-            layer: 0,
+            layer: p.layer,
         });
     }
     out
@@ -123,7 +134,6 @@ mod tests {
     fn a_picture_prints_in_its_viewport_at_its_place() {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L", 0.0).unwrap();
-        let other = m.add_level("M", 3.0).unwrap();
         let s = m.add_sheet(&ddc_model::SheetDef::new("A-1", "a")).unwrap();
         m.add_viewport(&ddc_model::ViewportDef {
             sheet: s,
@@ -135,18 +145,21 @@ mod tests {
         })
         .unwrap();
         let file = Arc::new(b"file".to_vec());
-        let pic = |level| LevelPicture {
-            level,
-            corners: [(4.0, 1.0), (4.0, 3.0), (2.0, 3.0), (2.0, 1.0)],
-            uv: [(0.0, 0.0), (0.5, 0.5)],
-            data: file.clone(),
-        };
         let (none, text) = (|_: &str| None, |k: &str| k.to_string());
         for (paper, f) in [(None, 1.0), (Some(("A4", true)), 210.0 / 297.0)] {
             let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper, text: &text, refs: None };
             let c = print_composed(&m, s, &ctx).unwrap();
-            let list = place(&m, s, &c, &[pic(lv), pic(other)]);
-            assert_eq!(list.len(), 1, "only the level of the plan");
+            let w = windows(&m, s, &c);
+            assert_eq!((w.len(), w[0].level), (1, lv));
+            let pic = |dx: f64| SheetPicture {
+                corners: [(4.0, 1.0), (4.0, 3.0), (2.0, 3.0), (2.0, 1.0)].map(|q| w[0].to_sheet(q.0 + dx, q.1)),
+                clip: w[0].clip,
+                uv: [(0.0, 0.0), (0.5, 0.5)],
+                data: file.clone(),
+                layer: 0,
+            };
+            assert!(pic(0.0).seen() && !pic(9.0).seen() && !pic(f64::NAN).seen());
+            let list = [pic(0.0)];
             let size = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
             let q = list[0].corners;
             assert!((size(q[0], q[1]) - 20.0 * f).abs() < 1e-3, "{q:?}");

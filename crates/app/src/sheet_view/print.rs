@@ -60,8 +60,8 @@ struct PreviewKey {
     page: usize,
     pages: usize,
     revision: u64,
-    /// Version of the reference drawings' pictures.
-    pictures: u64,
+    /// Version of the reference drawings.
+    underlays: Option<u64>,
     units: Units,
     paper: Option<String>,
     landscape: bool,
@@ -73,7 +73,7 @@ struct PreviewKey {
 struct PreviewPage {
     size: Vec2,
     /// Under the rest, sheet millimetres.
-    pictures: Vec<io::pictures::SheetPicture>,
+    under: Vec<crate::drawing::sheets::Placed>,
     prims: Vec<Prim>,
     texts: Vec<PaperText>,
     warnings: Vec<String>,
@@ -593,7 +593,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
         page: p.page,
         pages,
         revision: ed.revision,
-        pictures: ed.pictures.0,
+        underlays: ed.underlays.version,
         units: ed.tool.units,
         paper: p.paper.clone(),
         landscape: p.landscape,
@@ -760,7 +760,7 @@ struct BuildReq {
     /// Document language of the sheet words.
     lang: Lang,
     schedules: std::collections::HashMap<String, io::Table>,
-    pictures: std::sync::Arc<Vec<io::pictures::LevelPicture>>,
+    underlays: crate::drawing::sheets::OnSheets,
 }
 
 fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
@@ -785,7 +785,7 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         units: lu(key.units),
         lang: crate::doc_lang::doc_lang(&ed.model),
         schedules,
-        pictures: ed.pictures.1.clone(),
+        underlays: ed.underlays.clone(),
     }
 }
 
@@ -820,8 +820,8 @@ fn compose_on(model: &ddc_model::Model, req: &BuildReq) -> Result<PreviewPage, S
         refs: None,
     };
     let c = io::print_composed(model, req.sheet, &ctx).map_err(|e| e.0)?;
-    let pictures = io::pictures::place(model, req.sheet, &c, &req.pictures);
-    Ok(PreviewPage { pictures, ..build_page(c) })
+    let under = crate::drawing::sheets::of_sheet(model, req.sheet, &c, &req.underlays);
+    Ok(PreviewPage { under, ..build_page(c) })
 }
 
 /// Page layout in paper millimetres. Black on white whatever the theme: it shows the paper, not
@@ -879,7 +879,7 @@ fn build_page(c: Composed) -> PreviewPage {
     }
     PreviewPage {
         size,
-        pictures: vec![],
+        under: vec![],
         prims: shapes,
         texts,
         warnings,
@@ -897,13 +897,8 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
     painter.add(th.shadow(2).as_shape(page, 0.0));
     painter.rect_filled(page, 0.0, Color32::WHITE); // design-lint: data
     let at = |q: Pos2| page.min + q.to_vec2() * k;
-    if !p.pictures.is_empty() {
-        crate::drawing::pics::with(|c| {
-            c.keep(painter.ctx());
-            let to_s = |q: [f64; 2]| at(Pos2::new(q[0] as f32, p.size.y - q[1] as f32));
-            p.pictures.iter().for_each(|s| c.paint_sheet(s, painter, &to_s, Color32::WHITE)); // design-lint: data
-        });
-    }
+    let to_s = |q: [f64; 2]| at(Pos2::new(q[0] as f32, p.size.y - q[1] as f32));
+    p.under.iter().for_each(|d| d.paint(painter, &to_s, (ink, Color32::WHITE))); // design-lint: data
     for prim in &p.prims {
         match prim {
             Prim::Line { pts, width } => {
@@ -1090,7 +1085,7 @@ mod tests {
             page: 0,
             pages: 1,
             revision: ed.revision,
-            pictures: 0,
+            underlays: None,
             units: Units::Metric,
             paper: None,
             landscape: true,

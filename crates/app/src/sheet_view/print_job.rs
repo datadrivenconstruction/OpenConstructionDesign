@@ -207,7 +207,7 @@ fn free_name(target: &Path) -> PathBuf {
 struct Work {
     label: String,
     drawing: io::SheetDrawing,
-    pictures: Vec<io::pictures::SheetPicture>,
+    under: Vec<crate::drawing::sheets::Placed>,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
 }
@@ -313,7 +313,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
     };
     if w.pdf.is_some() || w.svg.is_some() || book.is_some() {
         let mut page = w.drawing.to_pdf_sheet();
-        page.items.splice(0..0, io::pictures::items(&w.pictures, &crate::drawing::pics::for_print));
+        crate::drawing::sheets::add_to(&mut page, &w.under);
         if let Some(path) = &w.svg {
             let o = ddc_io::svg::Options {
                 title: w.label.clone(),
@@ -628,9 +628,12 @@ impl PrintJob {
             Ok(c) => {
                 let warned = c.warnings.iter().map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(warned);
+                let win = io::pictures::windows(&ed.model, item.id, &c);
+                let heavy = ed.underlays.warnings(&win).map(|w| format!("{}: {w}", item.label));
+                self.out.warnings.extend(heavy);
                 self.pending = Some(ToWorker::Sheet(Box::new(Work {
                     label: item.label.clone(),
-                    pictures: io::pictures::place(&ed.model, item.id, &c, &ed.pictures.1),
+                    under: crate::drawing::sheets::place(&win, &ed.underlays.list),
                     drawing: c.drawing,
                     pdf: item.pdf.clone(),
                     svg: item.svg.clone(),
@@ -784,25 +787,30 @@ mod tests {
         let mut to = e.write_header().unwrap();
         to.write_image_data(&[200; 16]).unwrap();
         to.finish().unwrap();
-        let pic = io::pictures::LevelPicture {
-            level: lv,
+        let mut u = ddc_io::drawing_model::Underlay::default();
+        u.images.push(ddc_io::drawing_model::UImage {
+            layer: "0".into(),
             corners: [(1.0, 1.0), (3.0, 1.0), (3.0, 2.0), (1.0, 2.0)],
             uv: [(0.0, 0.0), (1.0, 1.0)],
+            path: "a.png".into(),
             data: std::sync::Arc::new(file),
-        };
+        });
+        let mut ds = crate::drawing::Drawings::default();
+        ds.add_underlay(u, 1.0, "plan", None, lv, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
         let dir = temp("pictures");
         let mut p = Print::new(None);
         p.svg = true;
-        let mut images = |pics: Vec<io::pictures::LevelPicture>, name: &str| {
-            ed.pictures = (1, std::sync::Arc::new(pics));
+        let mut images = |on: bool, name: &str| {
+            ds.list[0].on_sheets = on;
+            ed.underlays = ds.on_sheets();
             print_to(&ed, true, &p, &[a], &dir.join(name)).unwrap();
             let pdf = std::fs::read(dir.join(name)).unwrap();
             let svg = std::fs::read_to_string(dir.join("A-101 - a.svg")).unwrap();
             let n = b"/Subtype /Image";
             (pdf.windows(n.len()).filter(|w| w == n).count() > 0, svg.contains("<image"))
         };
-        assert_eq!(images(vec![], "none.pdf"), (false, false));
-        assert_eq!(images(vec![pic], "one.pdf"), (true, true));
+        assert_eq!(images(false, "none.pdf"), (false, false));
+        assert_eq!(images(true, "one.pdf"), (true, true));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

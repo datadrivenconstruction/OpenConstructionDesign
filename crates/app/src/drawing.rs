@@ -22,6 +22,7 @@ pub mod detail;
 pub mod edit;
 pub mod history;
 pub(crate) mod pics;
+pub(crate) mod sheets;
 pub mod store;
 pub mod tess;
 pub mod xform;
@@ -85,6 +86,9 @@ pub struct Drawing {
     pub layers: Vec<LayerState>,
     pub visible: bool,
     pub halftone: bool,
+    /// On sheets and in print, and there grey and thin instead of as drawn.
+    pub on_sheets: bool,
+    pub print_grey: bool,
     idx: HashMap<String, usize>,
     /// Layer chosen for drawing into this drawing; see [`Drawing::current_layer`].
     pub cur_layer: String,
@@ -635,7 +639,8 @@ pub struct Drawings {
     cache: std::cell::RefCell<Option<SnapCache>>,
     /// Tessellated underlays per (drawing, version, zoom bucket): pan and idle frames reuse them.
     tess: std::cell::RefCell<tess::Cache>,
-    /// Textures of the pictures under the drawings.
+    /// What each drawing has for a sheet, at a version; see [`Drawings::too_heavy`].
+    counted: std::cell::RefCell<(u64, Vec<usize>)>,
     /// Copy kept in the project file: see [`store`].
     store: store::Stored,
 }
@@ -781,22 +786,6 @@ impl Drawings {
             t.push_str("# no rules\n"); // an empty file would look like a torn write
         }
         crate::safe_file::write_atomic(&p, t.as_bytes()).map_err(|e| e.to_string())
-    }
-
-    /// Shown pictures of all levels, for the sheets.
-    pub fn level_pictures(&self) -> Vec<ddc_io::sheets::pictures::LevelPicture> {
-        let of = |d: &Drawing| {
-            let shown = d.u.images.iter().filter(|i| !i.data.is_empty() && d.shown(&i.layer));
-            shown
-                .map(|i| ddc_io::sheets::pictures::LevelPicture {
-                    level: d.level,
-                    corners: i.corners,
-                    uv: i.uv,
-                    data: i.data.clone(),
-                })
-                .collect::<Vec<_>>()
-        };
-        self.list.iter().filter(|d| d.visible).flat_map(of).collect()
     }
 
     pub fn touch(&mut self) {
@@ -1033,6 +1022,8 @@ impl Drawings {
             layers,
             visible: true,
             halftone: false,
+            on_sheets: true,
+            print_grey: true,
             idx,
             cur_layer: String::new(),
             dirty: false,
@@ -1506,6 +1497,8 @@ impl Drawings {
                     layers: d.layers.clone(),
                     visible: true,
                     halftone: d.halftone,
+                    on_sheets: d.on_sheets,
+                    print_grey: d.print_grey,
                     idx: d.idx.clone(),
                     cur_layer: d.cur_layer.clone(),
                     dirty: d.dirty,
@@ -1721,13 +1714,7 @@ impl Drawings {
         let mut cache = self.tess.borrow_mut();
         pics::with(|c| c.keep(p.ctx()));
         for (_, d) in self.on_level(level) {
-            pics::with(|c| c.paint(d, p, to_s, clip));
-            if !tess::paint_cached(&mut cache, self.version, d, p, to_s, clip, scale, &st) {
-                emit_geometry(d, to_s, scale, Some(clip), fg, paper, &mut |sh, _, _| {
-                    p.add(sh);
-                });
-            }
-            paint_texts(d, p, to_s, clip, scale, fg, paper);
+            paint_one(d, &mut cache, self.version, p, to_s, clip, scale, &st, (false, NAME_PX));
         }
     }
 
@@ -2064,6 +2051,51 @@ fn emit_geometry(
         let st = Stroke::new(width(pen.weight_mm), color(&a.layer, pen.color));
         out(dashed(&pts, st, &pen.dash, scale), false, to_s(v2(a.c.0, a.c.1)));
     }
+}
+
+/// Height of the name of a picture that was not found, on the screen.
+const NAME_PX: f32 = 12.0;
+
+/// One drawing: pictures, then fills, lines and arcs, then texts. The last pair: pictures grey
+/// and pale, and the height of the name of a picture that was not found.
+#[allow(clippy::too_many_arguments)]
+fn paint_one(
+    d: &Drawing,
+    cache: &mut tess::Cache,
+    version: u64,
+    p: &Painter,
+    to_s: &dyn Fn(V2) -> Pos2,
+    clip: Rect,
+    scale: f64,
+    st: &tess::Style,
+    (pale, name_px): (bool, f32),
+) {
+    pics::with(|c| c.paint(d, p, to_s, clip, pale));
+    if !tess::paint_cached(cache, version, d, p, to_s, clip, scale, st) {
+        emit_geometry(d, to_s, scale, Some(clip), st.fg, st.paper, &mut |sh, _, _| {
+            p.add(sh);
+        });
+    }
+    paint_texts(d, p, to_s, clip, scale, st.fg, st.paper);
+    for i in lost_pictures(d) {
+        let at = i.corners.map(|q| to_s(v2(q.0, q.1)));
+        let frame = Rect::from_points(&at);
+        // a frame smaller than its name in height stands without it
+        if at.iter().any(|q| !q.is_finite()) || !frame.intersects(clip) || frame.size().max_elem() < name_px {
+            continue;
+        }
+        let dir = at[1] - at[0];
+        let turn = egui::emath::Rot2::from_angle(dir.angle());
+        let c = layer_color(d, &i.layer, None, st.fg, st.paper);
+        let g = p.layout_no_wrap(i.name().to_string(), egui::FontId::proportional(name_px), c);
+        let top = at[0] + turn * egui::vec2(name_px * 0.3, -g.size().y);
+        p.add(egui::epaint::TextShape::new(top, g, c).with_angle(dir.angle()));
+    }
+}
+
+/// Shown pictures whose file was not found.
+fn lost_pictures(d: &Drawing) -> impl Iterator<Item = &dm::UImage> {
+    d.u.images.iter().filter(move |i| i.data.is_empty() && !i.name().is_empty() && d.shown(&i.layer))
 }
 
 /// Texts follow the exact zoom (font size), so they stay out of the cache.
