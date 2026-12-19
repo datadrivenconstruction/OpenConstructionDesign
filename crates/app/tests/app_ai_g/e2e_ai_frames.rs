@@ -230,7 +230,18 @@ fn the_structure_tools_do_not_repeat_themselves() {
 
 /// Members that pass through one another besides their joints, one line each.
 fn crossings(m: &Model) -> Vec<String> {
-    let at = |k: (&str, i64)| format!("{}:{}", k.0, k.1);
+    // the axis of a brace or a beam, level-relative, so a failure shows where the pieces lie
+    let at = |k: (&str, i64)| {
+        let row = |t: &str| {
+            m.sql()
+                .query_row(&format!("SELECT ax,ay,az,bx,by,bz FROM {t} WHERE id=?1"), [k.1], |r| Ok([0, 1, 2, 3, 4, 5].map(|i| r.get::<_, f64>(i).unwrap_or(0.0))))
+                .ok()
+        };
+        match (k.0, row(k.0)) {
+            ("beam" | "brace", Some(v)) => format!("{}:{} ({:.2},{:.2},{:.2})-({:.2},{:.2},{:.2})", k.0, k.1, v[0], v[1], v[2], v[3], v[4], v[5]),
+            _ => format!("{}:{}", k.0, k.1),
+        }
+    };
     let all = m.member_crossings(60).unwrap();
     all.iter().map(|c| format!("{} through {} at [{:.2}, {:.2}, {:.2}]", at(c.a), at(c.b), c.at[0], c.at[1], c.at[2])).collect()
 }
