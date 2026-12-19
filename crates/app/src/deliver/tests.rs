@@ -245,7 +245,7 @@ fn a_project_replaced_during_the_delivery_gets_no_file_of_its_own() {
         dir: dir.clone(),
         stem: "House".into(),
     };
-    let mut run = start(&mut app, &r).unwrap();
+    let mut run = start(&mut app, &r, false).unwrap();
     let sheets = app.ed.model.drawing_set_sheets().unwrap().len();
     let work = app.ed.project.work_path().unwrap().to_path_buf();
     assert!(!run.step(&app.ed), "more than one step");
@@ -311,13 +311,14 @@ fn a_print_keeps_its_units_when_a_project_with_other_units_opens() {
         dir: made.clone(),
         stem: "House".into(),
     };
-    start(&mut app, &r).unwrap();
+    start(&mut app, &r, false).unwrap();
     let ids: Vec<i64> = sheets_to_print(&app.ed).into_iter().take(4).collect();
     assert!(ids.len() > 2);
     let mut p = Print::new(None);
     p.svg = true;
     let print = |ed: &mut Editor, tag: &str, swap: bool| {
         let dir = temp_dir(tag);
+        std::fs::create_dir_all(&dir).unwrap();
         let mut run = PrintRun::start(ed, &p, &ids, &dir.join("set.pdf"));
         if swap {
             assert!(!run.step(ed));
