@@ -774,6 +774,10 @@ impl Run<'_, '_, '_> {
                     return self.power(n, puts, ids, &mut sum, &mut why);
                 }
                 let reqs = self.requests(n)?;
+                if reqs.is_empty() {
+                    sum.failed.extend(n.to.iter().cloned());
+                    return Ok(n.to.clone());
+                }
                 self.build(reqs, &keep, &mut sum, &mut why)?;
                 Ok(n.to.clone())
             })?;
