@@ -154,6 +154,14 @@ fn sky_dir(d: vec3<f32>) -> vec3<f32> {
 
 // Diffuse ambient light for a surface normal: ground below, sky above, the same colours the
 // viewport background is painted with.
+// The normal turned to the side of the face the eye sees. The side is the triangle's own (from
+// the screen derivatives): a smooth normal leaning past the eye at a grazing angle keeps its side.
+fn eye_side(n: vec3<f32>, dpx: vec3<f32>, dpy: vec3<f32>, to_eye: vec3<f32>) -> vec3<f32> {
+    let g = cross(dpx, dpy);
+    let s = select(dot(n, to_eye), dot(g, to_eye) * dot(g, n), dot(g, g) > 1e-24);
+    return select(n, -n, s < 0.0);
+}
+
 fn sky_ambient(n: vec3<f32>) -> vec3<f32> {
     let top = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
     return mix(u.sky[2].xyz, top, n.z * 0.5 + 0.5);
