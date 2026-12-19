@@ -78,7 +78,8 @@ fn under(db: &Connection, level: i64, b: [f64; 4]) -> Result<Vec<(&'static str, 
     Ok(out)
 }
 
-/// Rewrites both tables. True when some instance cuts a host: the recompute is then a full one.
+/// Rewrites both tables. True when some instance cuts a host or a cut came or went: the recompute
+/// is then a full one.
 pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
     let fams = families(db)?;
     let mut cuts: Vec<(i64, &'static str, i64)> = vec![];
@@ -127,7 +128,9 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
         .prepare_cached("SELECT comp, kind, ref FROM host_cut ORDER BY comp, kind, ref")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<Result<_, _>>()?;
+    let mut changed = false;
     if old.len() != cuts.len() || old.iter().zip(&cuts).any(|(a, b)| (a.0, a.1.as_str(), a.2) != *b) {
+        changed = true;
         db.execute("DELETE FROM host_cut", [])?;
         for c in &cuts {
             db.execute("INSERT INTO host_cut VALUES (?1,?2,?3)", params![c.0, c.1, c.2])?;
@@ -138,12 +141,13 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
     if old != shaped {
+        changed = true;
         db.execute("DELETE FROM opening_shape", [])?;
         for s in &shaped {
             db.execute("INSERT INTO opening_shape VALUES (?1,?2)", params![s.0, s.1])?;
         }
     }
-    Ok(any)
+    Ok(any || changed)
 }
 
 /// Voids of an instance for its host: the bodies in world coordinates, and for a door or window
