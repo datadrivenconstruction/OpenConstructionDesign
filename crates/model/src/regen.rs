@@ -116,6 +116,8 @@ const DERIVED: &[&str] = &[
     "comp_qty",
     "solid_qty",
     "solid_cut",
+    "host_cut",
+    "opening_shape",
     "solid_base",
     "mass_qty",
     "mass_cache",
@@ -478,6 +480,8 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     if sync {
         crate::cuts::sync_walls(db)?;
     }
+    // openings cut by a shape are known before the walls are measured
+    let cutting = crate::host_voids::sync(db)?;
     let st = crate::perf::span("regen.full.walls");
     let levels = crate::walls::regenerate(db, None)?;
     drop(st);
@@ -507,6 +511,9 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     crate::shafts::regenerate(db)?;
     crate::stairs::regenerate(db)?;
     crate::components::regenerate(db)?;
+    if cutting {
+        crate::host_voids::sync(db)?;
+    }
     drop(st);
     let st = crate::perf::span("regen.full.solids");
     crate::solids::regenerate(db)?;
@@ -566,7 +573,8 @@ impl Plan {
     ) -> Result<Option<Plan>, Error> {
         // connection rows rebuild one by one whatever their number
         let n: usize = rows.iter().filter(|(t, _)| t.as_str() != "steel_conn").map(|(_, v)| v.len()).sum();
-        if n > MAX_ROWS || exists(db, "geom_join")? {
+        // a component that cuts its host couples them as a join does
+        if crate::host_voids::sync(db)? || n > MAX_ROWS || exists(db, "geom_join")? {
             return Ok(None);
         }
         let mut p = Plan::default();

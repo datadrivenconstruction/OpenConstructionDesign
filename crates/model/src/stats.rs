@@ -159,7 +159,8 @@ pub struct WallFace {
 }
 
 const FACE_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, w.height, \
-     (SELECT COALESCE(SUM(o.width*o.height),0) FROM opening o WHERE o.wall=w.id) FROM wall w";
+     (SELECT COALESCE(SUM(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) \
+     FROM opening o WHERE o.wall=w.id) FROM wall w";
 
 impl Model {
     /// Face area of every wall. The one source for the summary, the AI quantities and the

@@ -506,6 +506,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::depth::migrate(&tx)?;
     crate::underlay_store::ensure(&tx)?;
     crate::opening_comp::migrate(&tx)?;
+    crate::host_voids::migrate(&tx)?;
     crate::joints::migrate(&tx)?;
     crate::elem_types::migrate(&tx)?;
     crate::opening_etype::migrate(&tx)?;

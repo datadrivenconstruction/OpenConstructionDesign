@@ -99,7 +99,7 @@ const SPECS: &[Spec] = &[
              NULL, NULL, NULL, (SELECT SUM(q.volume) FROM wall_qty q WHERE q.wall=w.id), NULL, ",
             "NULL,NULL,NULL,NULL,NULL,NULL",
             ", w.ax, w.ay, w.bx, w.by, w.bulge, w.height, \
-             (SELECT COALESCE(SUM(o.width*o.height),0) FROM opening o WHERE o.wall=w.id), \
+             (SELECT COALESCE(SUM(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.wall=w.id), \
              (SELECT COALESCE(SUM(l.thickness),0) FROM wall_type_layer l WHERE l.wtype=w.wtype) \
              FROM wall w JOIN wall_type t ON t.id=w.wtype ORDER BY w.id"
         ),

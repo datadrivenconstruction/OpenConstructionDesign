@@ -973,6 +973,13 @@ fn wall_openings(db: &Connection, wall: i64) -> Result<Vec<(i64, Opening)>, Erro
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Openings of a wall cut by the shape of their family (`host_voids`).
+fn shaped_in(db: &Connection, wall: i64) -> Result<Vec<i64>, Error> {
+    let mut st = db.prepare_cached("SELECT s.opening FROM opening_shape s JOIN opening o ON o.id=s.opening WHERE o.wall=?1")?;
+    let v = st.query_map([wall], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
 type WallRow = (i64, i64, [f64; 6], Option<f64>, f64, Option<String>);
 
 /// The top profile after editing axis a->b (and, if given, bulge/heights), before writing to the database.
@@ -1611,7 +1618,9 @@ fn build_walls(
             piece.faces.extend(f.iter().copied());
             faces.extend(f);
         }
-        let os = wall_openings(db, walls[i].0)?;
+        let shaped = shaped_in(db, walls[i].0)?;
+        // a shaped one is taken out by `mass`, with the body its family draws
+        let os: Vec<_> = wall_openings(db, walls[i].0)?.into_iter().filter(|o| !shaped.contains(&o.0)).collect();
         let ops: Vec<Opening> = os.iter().map(|o| o.1).collect();
         holes_all.push(
             ops.iter()

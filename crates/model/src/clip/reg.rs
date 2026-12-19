@@ -174,6 +174,8 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("mesh_proto", "derived: mesh body cache"),
     ("shaft_cut", "derived"),
     ("solid_cut", "derived"),
+    ("host_cut", "derived: which component cuts which host"),
+    ("opening_shape", "derived: openings cut by the shape of their family"),
     ("solid_base", "derived: quantities before voids"),
     ("comp_thumb", "derived"),
     ("meta", "model service"),

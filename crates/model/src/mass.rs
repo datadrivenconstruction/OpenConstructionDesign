@@ -1237,7 +1237,8 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         .as_ref()
         .map_or(h, |t| t.iter().map(|p| p.1).fold(h, f64::max));
     let ops: Vec<(f64, f64, f64, f64)> = db
-        .prepare_cached("SELECT along,width,sill,height FROM opening WHERE wall=?1 ORDER BY id")?
+        .prepare_cached("SELECT along,width,sill,height FROM opening WHERE wall=?1 \
+             AND id NOT IN (SELECT opening FROM opening_shape) ORDER BY id")?
         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
     // across the wall: wider than any layer footprint, but only this wall's layers are cut
@@ -1331,6 +1332,8 @@ fn element_parts_in(
         "curtain_wall" => mesh(crate::curtain::mesh_db(db, id)?),
         "col" | "beam" => mesh(bulk.member_mesh(db, member_kind(kind), id)?),
         "roof" => mesh(crate::roofs::mesh_db(db, id)?),
+        // a component cuts its host with its voids, not with its body
+        "comp" => crate::host_voids::bodies(db, id)?.into_iter().map(|b| (0, b)).collect(),
         _ => return invalid(format!("join: unsupported kind {kind}")),
     })
 }
@@ -1427,7 +1430,8 @@ impl Bulk {
 #[allow(clippy::type_complexity)]
 fn join_rows(db: &Connection) -> Result<Vec<((String, i64), (String, i64))>, Error> {
     let mut st =
-        db.prepare("SELECT winner_kind,winner,loser_kind,loser FROM geom_join ORDER BY rowid")?;
+        db.prepare("SELECT * FROM (SELECT winner_kind,winner,loser_kind,loser FROM geom_join ORDER BY rowid) \
+                    UNION ALL SELECT 'comp',comp,kind,ref FROM host_cut")?;
     let r = st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))?;
     Ok(r.collect::<Result<_, _>>()?)
 }
@@ -2122,6 +2126,7 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
             "SELECT * FROM opening WHERE wall IN (SELECT id FROM wall WHERE level=\
              (SELECT level FROM wall WHERE id=?1)) ORDER BY id",
             "SELECT * FROM wall_type_layer ORDER BY wtype,pos",
+            "SELECT * FROM opening_shape ORDER BY opening",
         ],
         "slab" => &[
             "SELECT * FROM slab WHERE id=?1",
@@ -2137,6 +2142,10 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
             "SELECT * FROM col ORDER BY id",
             "SELECT * FROM beam ORDER BY id",
             "SELECT * FROM member_type ORDER BY id",
+        ],
+        "comp" => &[
+            "SELECT * FROM comp WHERE id=?1",
+            "SELECT t.vals, f.def FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE c.id=?1",
         ],
         "curtain_wall" => &[
             "SELECT * FROM curtain_wall WHERE id=?1",
