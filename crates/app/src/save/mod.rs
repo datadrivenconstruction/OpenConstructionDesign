@@ -394,6 +394,7 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
     if a.save.running.is_some() {
         return false;
     }
+    a.ed.settle_index();
     // a finished import waits in the big slot; writing rows now would cost it
     if a.big.busy() {
         status(a, "job.busy");

@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What a user waits for in a large model: eight office storeys of joined walls, doors, windows,
 //! rooms, columns and slabs, about 100 000 elements, driven through the real window frame.
-//! Per action one `BIG` line: the blocking call, the longest frame after it, the time until the
+//! Per action one `BIG` line: the longest time the window stands still (the blocking call or a
+//! frame), both of them, the time until the
 //! window is at rest, and the slowest phases. Run by `perf.yml` with `big=true`.
 //! `DDC_BIG_LEVELS` sets the storeys. No GPU: a frame is the application's own share.
 
@@ -162,7 +163,8 @@ impl Bench {
         ph.sort_by(|a, b| b.ms.total_cmp(&a.ms));
         let ph: Vec<String> = ph.iter().take(9).map(|p| format!("{} {:.0}x{}", p.name, p.ms, p.calls)).collect();
         println!(
-            "BIG {name}: call {call:.0} ms, first frame {first:.0} ms, worst frame {worst:.0} ms, at rest {rest:.0} ms in {frames} frames, idle frame {:.1} ms, peak {} MB | {}",
+            "BIG {name}: longest standstill {:.0} ms, call {call:.0} ms, first frame {first:.0} ms, worst frame {worst:.0} ms, at rest {rest:.0} ms in {frames} frames, idle frame {:.1} ms, peak {} MB | {}",
+            call.max(worst),
             still[2],
             crate::headless_file::peak_memory().unwrap_or(0) >> 20,
             ph.join("; ")
@@ -273,6 +275,20 @@ fn big_model_actions() {
     b.step("section: open", |a| a.open_view(sec));
     b.step("section: edit one wall", |a| a.ed.run_op(set_heights(vec![w1], 2.8)).unwrap());
     b.step("section: edit one wall again", |a| a.ed.run_op(set_heights(vec![w2], 2.8)).unwrap());
+    b.step("section: first picture again", |a| {
+        a.sview = Default::default();
+        a.open_view(sec);
+    });
+    // the same file once more, edited in the first second after opening
+    let m = Model::open(file.to_str().unwrap()).unwrap();
+    b.a.view3d = false;
+    b.a.section = None;
+    b.a.ed.replace_model(m).unwrap();
+    b.frame();
+    b.step("edit right after opening", |a| {
+        let w = a.ed.walls[0].id;
+        a.ed.run_op(set_heights(vec![w], 3.0)).unwrap();
+    });
     let t = Instant::now();
     b.a.ed.model.save_project_to(&dir.join("again.ddc"), &mut |_, _| Ok(())).unwrap();
     println!("BIG save again: {:.0} ms", ms(t));

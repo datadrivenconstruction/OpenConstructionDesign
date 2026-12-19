@@ -606,6 +606,7 @@ pub use modify::{
 };
 pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
 pub use ops::Snapshots;
+pub use regen::RegenIndex;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};
 pub use num_text::{parse_invariant, parse_stored};

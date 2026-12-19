@@ -35,7 +35,7 @@ pub struct SectionView {
     pub act: Option<crate::section_hud::SvAct>,
     /// Rebuild of the drawing on a worker; the stale drawing shows meanwhile.
     regen: Option<Regen>,
-    /// (plan level, view) whose last rebuild in place took longer than [`SLOW_REGEN`].
+    /// (plan level, view) whose last rebuild took longer than [`SLOW_REGEN`].
     slow: Option<(Option<i64>, i64)>,
     /// A rebuild the user cancelled: not started again until the next edit or another view.
     skip: Option<RegenKey>,
@@ -238,14 +238,17 @@ impl SectionView {
         }
     }
 
-    /// Brings the drawing to `key`: in place, or on a worker for a view that was slow
-    /// (latest wins: a new key drops the old rebuild).
+    /// Brings the drawing to `key`: in place, or on a worker for a view that was slow and for
+    /// the first picture of a large model (latest wins: a new key drops the old rebuild).
     fn rebuild(&mut self, ed: &Editor, key: RegenKey) {
         if let Some(r) = &mut self.regen {
             if r.key == key {
                 match r.job.poll() {
                     crate::jobs::Poll::Running => return,
-                    crate::jobs::Poll::Done(d) => self.cache = Some((key.0, key.1, key.2, d)),
+                    crate::jobs::Poll::Done(d) => {
+                        self.slow = (r.job.elapsed() > SLOW_REGEN).then_some((key.0, key.1));
+                        self.cache = Some((key.0, key.1, key.2, d));
+                    }
                     // the stale drawing stays
                     _ => {}
                 }
@@ -259,7 +262,8 @@ impl SectionView {
             return;
         }
         let (pl, id, _) = key;
-        if ed.bg && self.slow == Some((pl, id)) {
+        let first = !matches!(&self.cache, Some((l, i, ..)) if (*l, *i) == (pl, id));
+        if ed.bg && (self.slow == Some((pl, id)) || (first && ed.large_model())) {
             if let Some(job) = spawn_regen(ed, pl, id) {
                 self.regen = Some(Regen { key, job });
                 return;
@@ -455,6 +459,19 @@ impl SectionView {
                 ui.ctx().request_repaint();
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
+        }
+        let stopped = self.skip == Some((plan_level, id, ed.revision));
+        if drawing.is_none() && (spec.is_some() || plan_level.is_some()) && (self.regen.is_some() || stopped) {
+            let title = crate::tr(if stopped { "job.cancelled" } else { "job.title.view" }, &[]);
+            if stopped {
+                let font = ddc_ui::theme::of(ui.ctx()).font(ddc_ui::theme::Role::Body);
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, title, font, t.text_dim);
+            } else {
+                ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                    ddc_ui::widgets::loading_state(ui, &ddc_ui::theme::of(ui.ctx()), &title);
+                });
+            }
+            return;
         }
         if let Some(k) = crate::section_hud::section_empty_kind(drawing.as_ref(), kind) {
             if let Some(h) = &hud {
@@ -1074,6 +1091,44 @@ fn draw_grips(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The first picture of a large model comes from a worker, also after an edit and an undo
+    /// in between, and is the one drawn in place; stopped, it does not start again by itself.
+    #[test]
+    fn the_first_section_of_a_large_model_comes_from_a_worker() {
+        use crate::elem::big_model::{storey, types};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ty = types(&mut ed.model);
+        let lv = ed.level;
+        let w = storey(&mut ed.model, lv, ty, 3, 2);
+        let spec = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-2.0, 2.5), b: (30.0, 2.5), depth: 12.0, far_clip: true };
+        let id = ed.model.add_view_def(&spec).unwrap();
+        ed.reload().unwrap();
+        ed.bg = true;
+        ed.set_large(0);
+        let mut v = SectionView::default();
+        assert!(v.drawing(&ed, id).is_none() && v.regen.is_some(), "nothing is drawn in place");
+        assert!(crate::shell::panels::edit_walls(&mut ed, &w[..2], None, Some(2.1)));
+        v.drawing(&ed, id);
+        ed.undo();
+        assert!(crate::shell::panels::edit_walls(&mut ed, &w[1..3], None, Some(2.3)));
+        let t = web_time::Instant::now();
+        let want = screen_drawing(ed.draw_view(id).unwrap());
+        while v.drawing(&ed, id).is_none() || v.regen.is_some() {
+            assert!(t.elapsed().as_secs() < 120, "the section never came");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(!want.prims.is_empty());
+        assert_eq!(v.drawing(&ed, id), Some(&want));
+        let mut v = SectionView::default();
+        v.drawing(&ed, id);
+        v.cancel_regen();
+        while v.regen.is_some() {
+            v.drawing(&ed, id);
+            assert!(t.elapsed().as_secs() < 120);
+        }
+        assert!(v.drawing(&ed, id).is_none() && v.regen.is_none(), "stopped until the next edit");
+    }
 
     #[test]
     fn material_classes() {

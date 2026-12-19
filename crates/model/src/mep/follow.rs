@@ -203,6 +203,10 @@ impl Model {
         if !self.regen.held || !self.any_ports(comps)? {
             return Ok(());
         }
+        if self.regen.warming() {
+            // no Apply: the hold is only for the index of a just opened model
+            return if self.regen.owed { self.settle_in(true) } else { Ok(()) };
+        }
         let settled = self.settle_derived();
         self.hold_derived();
         settled

@@ -207,6 +207,10 @@ impl Inv {
         self
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub fn then(mut self, mut other: Inv) -> Self {
         #[cfg(test)]
         MOVED.with(|n| n.set(n.get() + other.0.len()));
@@ -700,15 +704,31 @@ impl Model {
     pub fn settle_derived(&mut self) -> Result<(), Error> {
         self.regen.held = false;
         if !std::mem::take(&mut self.regen.owed) {
+            self.regen.stop_warming();
             return Ok(());
         }
+        self.settle_in(false)
+    }
+
+    /// The one recompute for held rows. `quiet`: it joins the record of the last operation
+    /// instead of making its own, so the person's undo steps stay as they are; rows an undo
+    /// brought back are taken as that undo would take them.
+    pub(crate) fn settle_in(&mut self, quiet: bool) -> Result<(), Error> {
         let _s = crate::perf::span("model.settle_derived");
         crate::struct_ext::clear_stash();
         let res = (|| -> Result<(), Error> {
             let tx = scope(&mut self.db)?;
             // dimension geometry is still as before the held operations: undo brings it back
             let orphans = orphan_dims(&tx)?.then(orphan_measures(&tx)?);
-            let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
+            crate::walls::LENIENT.with(|l| l.set(quiet));
+            let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
+            crate::walls::LENIENT.with(|l| l.set(false));
+            let inv = inv?.then(orphans);
+            if quiet {
+                join_top(&tx, &inv)?;
+                tx.commit()?;
+                return Ok(());
+            }
             let meta = Meta {
                 name: None,
                 old: None,
@@ -773,10 +793,7 @@ impl Model {
         tx.execute("DELETE FROM op WHERE seq=?1", [seq])?;
         crate::ai_audit::note_undo(&tx, seq)?;
         crate::struct_ext::clear_stash();
-        crate::walls::LENIENT.with(|l| l.set(true));
-        let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
-        crate::walls::LENIENT.with(|l| l.set(false));
-        regen?;
+        undone(&tx, &self.tracker, &mut self.regen)?;
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();
@@ -814,15 +831,44 @@ impl Model {
             return Ok(0);
         }
         crate::struct_ext::clear_stash();
-        crate::walls::LENIENT.with(|l| l.set(true));
-        let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
-        crate::walls::LENIENT.with(|l| l.set(false));
-        regen?;
+        undone(&tx, &self.tracker, &mut self.regen)?;
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();
         Ok(n)
     }
+}
+
+/// The recompute of an undo. While the index of a just opened model is on its way, its arrival
+/// recomputes these rows (`Model::end_warm`).
+fn undone(db: &Connection, tracker: &std::sync::Mutex<crate::changes::Tracker>, idx: &mut crate::regen::Index) -> Result<(), Error> {
+    if idx.warming() && !crate::constraints::any_dist(db)? {
+        idx.owed = true;
+        return Ok(());
+    }
+    crate::walls::LENIENT.with(|l| l.set(true));
+    let regen = crate::regen::logged(db, tracker, idx);
+    crate::walls::LENIENT.with(|l| l.set(false));
+    regen.map(drop)
+}
+
+/// Puts `inv` before the undo commands of the last operation. The record is written even when
+/// there is nothing to add: the rows of this transaction belong to it.
+fn join_top(db: &Connection, inv: &Inv) -> Result<(), Error> {
+    use rusqlite::OptionalExtension;
+    let top: Option<(i64, String)> = db
+        .query_row("SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let Some((seq, old)) = top else { return Ok(()) };
+    let all = match (inv.is_empty(), serde_json::from_str::<J>(&inv.encode())?, serde_json::from_str::<J>(&old)?) {
+        (false, J::Array(mut a), J::Array(b)) => {
+            a.extend(b);
+            J::Array(a).to_string()
+        }
+        _ => old,
+    };
+    db.execute("UPDATE op SET inv=?2 WHERE seq=?1", rusqlite::params![seq, all])?;
+    Ok(())
 }
 
 /// Executes the inverse commands of one journal entry.

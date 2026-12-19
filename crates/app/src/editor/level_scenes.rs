@@ -3,7 +3,8 @@
 //! 3D bodies of the storeys that are not active, kept between scene builds. Building one needs a
 //! reload of the storey and all its walls, so an edit rebuilds only the storeys whose walls or
 //! openings it changed; a change of any table not known to be harmless rebuilds them all. The
-//! scene is the same as the one built without the cache (`scoped_fuzz` compares them).
+//! scene is the same as the one built without the cache (`scoped_fuzz` compares them). On a large
+//! model `storeys_bg` builds the missing bodies on a worker and hands them in here.
 
 use super::levels::{OTHER_LEVEL, SITE};
 use super::Editor;
@@ -15,7 +16,7 @@ use std::sync::Arc;
 
 /// Tables besides `mep3d::NON_ARCH` that shape no wall, opening, slab or curtain wall by
 /// themselves: what they drive (wall rows, the view's paint) is followed on its own.
-const HARMLESS: &[&str] = &["prop", "pparam_val", "join_cache"];
+pub(super) const HARMLESS: &[&str] = &["prop", "pparam_val", "join_cache"];
 
 /// What every storey's bodies depend on besides the model rows.
 #[derive(Debug, PartialEq)]
@@ -28,7 +29,7 @@ struct Basis {
 }
 
 #[derive(Debug)]
-struct Storey {
+pub(super) struct Storey {
     dz: f32,
     meshes: Vec<Arc<SceneMesh>>,
     /// Heights before the shift by `dz`, mesh by mesh: another active level shifts them again
@@ -36,6 +37,54 @@ struct Storey {
     z: Vec<f32>,
     walls: HashSet<i64>,
     openings: HashSet<i64>,
+    /// The model moved on: shown only until a worker brings the new bodies.
+    pub(super) stale: bool,
+}
+
+/// Bodies of the active storey as `Editor::scene` gives them, numbered by the editor's lists.
+#[derive(Debug)]
+pub(super) struct Own {
+    level: i64,
+    /// Ids of those lists, in order: the bodies serve only an editor with the same ones.
+    ids: Vec<i64>,
+    walls: HashSet<i64>,
+    openings: HashSet<i64>,
+    meshes: Vec<Arc<SceneMesh>>,
+    pub(super) stale: bool,
+    /// A scene already shows them.
+    pub(super) used: bool,
+}
+
+impl Own {
+    pub(super) fn of(ed: &Editor) -> Own {
+        Own {
+            level: ed.level,
+            ids: list_ids(ed),
+            walls: ed.walls.iter().map(|w| w.id).collect(),
+            openings: ed.openings.iter().map(|o| o.id).collect(),
+            meshes: ed.scene().meshes,
+            stale: false,
+            used: false,
+        }
+    }
+
+    pub(super) fn level(&self) -> i64 {
+        self.level
+    }
+
+    pub(super) fn fits(&self, ed: &Editor) -> bool {
+        !self.stale && self.level == ed.level && self.ids == list_ids(ed)
+    }
+}
+
+/// The numbering of `Editor::scene`: every list in order, each behind its length.
+fn list_ids(ed: &Editor) -> Vec<i64> {
+    let mut v = vec![ed.walls.len() as i64, ed.openings.len() as i64, ed.curtains.len() as i64, ed.slabs.len() as i64, ed.bodies.len() as i64];
+    v.extend(ed.walls.iter().map(|w| w.id));
+    v.extend(ed.openings.iter().map(|o| o.id));
+    v.extend(ed.curtains.iter().map(|c| c.id));
+    v.extend(ed.slabs.iter().map(|s| s.id));
+    v
 }
 
 impl Storey {
@@ -60,13 +109,22 @@ pub struct LevelScenes {
     head: Option<u64>,
     basis: Option<Basis>,
     gfx: Option<Arc<GfxLayer>>,
-    by: HashMap<i64, Storey>,
+    pub(super) by: HashMap<i64, Storey>,
     /// Storeys built so far (tests and budgets read it).
     pub built: u64,
+    pub(super) own: Option<Own>,
+    pub(super) bg: super::storeys_bg::State,
+}
+
+/// What `ch` can change.
+struct Dirty {
+    levels: HashSet<i64>,
+    /// A wall or opening no kept storey knows: where it stood before is not known.
+    stray: bool,
 }
 
 /// Storeys whose bodies `ch` can change; None: any of them.
-fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, ch: &Changes) -> Option<HashSet<i64>> {
+fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, own: Option<&Own>, ch: &Changes) -> Option<Dirty> {
     let known = |t: &String| {
         matches!(t.as_str(), "wall" | "opening") || HARMLESS.contains(&t.as_str()) || crate::mep3d::NON_ARCH.contains(&t.as_str())
     };
@@ -74,6 +132,12 @@ fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, ch: &Changes) -> Option<HashSet
         return None;
     }
     let mut out = HashSet::new();
+    let mut stray = false;
+    let mut was = |out: &mut HashSet<i64>, has: &dyn Fn(&HashSet<i64>, &HashSet<i64>) -> bool| {
+        let n = by.iter().filter(|(_, s)| has(&s.walls, &s.openings)).map(|(l, _)| out.insert(*l)).count();
+        let o = own.filter(|o| has(&o.walls, &o.openings)).map(|o| out.insert(o.level)).is_some();
+        stray |= n == 0 && !o;
+    };
     let db = ed.model.sql();
     if ch.touched("wall") {
         let mut level = db.prepare_cached("SELECT level FROM wall WHERE id=?1").ok()?;
@@ -84,7 +148,7 @@ fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, ch: &Changes) -> Option<HashSet
                 return None;
             }
             out.extend(level.query_row([id], |r| r.get::<_, i64>(0)).ok());
-            out.extend(by.iter().filter(|(_, s)| s.walls.contains(&id)).map(|(l, _)| *l));
+            was(&mut out, &|w, _| w.contains(&id));
         }
     }
     if ch.touched("opening") {
@@ -93,44 +157,64 @@ fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, ch: &Changes) -> Option<HashSet
             .ok()?;
         for id in ch.ids("opening") {
             out.extend(level.query_row([id], |r| r.get::<_, i64>(0)).ok());
-            out.extend(by.iter().filter(|(_, s)| s.openings.contains(&id)).map(|(l, _)| *l));
+            was(&mut out, &|_, o| o.contains(&id));
         }
     }
-    Some(out)
+    Some(Dirty { levels: out, stray })
+}
+
+impl LevelScenes {
+    /// Marks the bodies the model left behind since the last call; returns the 3D paint.
+    /// Before any level switch: the graphics cache is tied to the revision.
+    pub(super) fn sync(&mut self, ed: &Editor) -> Arc<GfxLayer> {
+        let gfx = crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::ThreeD);
+        let basis = Basis {
+            levels: ed.levels().into_iter().map(|l| (l.0, l.2.to_bits())).collect(),
+            rules: ed.detail,
+            height: ed.height.to_bits(),
+            providers: ed.scene_providers,
+            textures: crate::mat_tex::layers(ed).fingerprint(),
+        };
+        let head = ed.model.change_head();
+        // a draft inside a transaction may roll back and the journal would not say so
+        let quiet = ed.model.sql().is_autocommit();
+        let same = quiet && self.basis.as_ref() == Some(&basis) && self.gfx.as_ref().is_some_and(|g| g.same_paint(&gfx));
+        let d = match self.head {
+            Some(h) if same && h == head => Some(Dirty { levels: HashSet::new(), stray: false }),
+            Some(h) if same => dirty(ed, &self.by, self.own.as_ref(), &ed.model.changes_since(h)),
+            _ => None,
+        };
+        let hit = |l: &i64| d.as_ref().is_none_or(|d| d.levels.contains(l));
+        self.by.iter_mut().filter(|(l, _)| hit(l)).for_each(|(_, s)| s.stale = true);
+        self.own.iter_mut().filter(|o| hit(&o.level)).for_each(|o| o.stale = true);
+        self.bg.changed(d.as_ref().is_none_or(|d| d.stray), hit);
+        (self.basis, self.gfx) = (Some(basis), Some(gfx.clone()));
+        self.head = quiet.then_some(head);
+        gfx
+    }
+
+    /// Bodies of the active storey a worker built for the model as it is now; kept while other
+    /// storeys are still to come.
+    pub(super) fn own_bodies(&mut self, ed: &Editor) -> Option<Vec<Arc<SceneMesh>>> {
+        self.own.as_ref()?;
+        self.sync(ed);
+        if self.bg.partial {
+            return self.own.as_ref().filter(|o| o.fits(ed)).map(|o| o.meshes.clone());
+        }
+        self.own.take().filter(|o| o.fits(ed)).map(|o| o.meshes)
+    }
 }
 
 impl Editor {
     /// Bodies of `others` (level, height above the active level) in that order, element
     /// `OTHER_LEVEL`; the editor's lists, revision and selection are as before the call.
     pub(super) fn other_level_meshes(&mut self, others: &[(i64, f64)], cache: &mut LevelScenes) -> Vec<Arc<SceneMesh>> {
-        // before the level switch: the graphics cache is tied to the revision, and the loop moves it
-        let gfx = crate::view_gfx_ui::layer(self, ddc_model::ViewKey::ThreeD);
-        let basis = Basis {
-            levels: self.levels().into_iter().map(|l| (l.0, l.2.to_bits())).collect(),
-            rules: self.detail,
-            height: self.height.to_bits(),
-            providers: self.scene_providers,
-            textures: crate::mat_tex::layers(self).fingerprint(),
-        };
-        let head = self.model.change_head();
-        let stale = match cache.head {
-            // a draft inside a transaction may roll back and the journal would not say so
-            Some(h)
-                if self.model.sql().is_autocommit()
-                    && cache.basis.as_ref() == Some(&basis)
-                    && cache.gfx.as_ref().is_some_and(|g| g.same_paint(&gfx)) =>
-            {
-                dirty(self, &cache.by, &self.model.changes_since(h))
-            }
-            _ => None,
-        };
-        match stale {
-            Some(d) => cache.by.retain(|l, _| !d.contains(l)),
-            None => cache.by.clear(),
+        let gfx = cache.sync(self);
+        // a partial scene shows what there is: a worker brings the rest (`storeys_bg`)
+        if !cache.bg.partial {
+            cache.by.retain(|_, s| !s.stale);
         }
-        (cache.basis, cache.gfx) = (Some(basis), Some(gfx.clone()));
-        cache.head = self.model.sql().is_autocommit().then_some(head);
-        if others.iter().any(|o| !cache.by.contains_key(&o.0)) {
+        if !cache.bg.partial && others.iter().any(|o| !cache.by.contains_key(&o.0)) {
             let (cur, sel, rev, under) = (self.level, self.selection.clone(), self.revision, self.underlay_on);
             self.underlay_on = false;
             for &(id, dz) in others {
@@ -161,7 +245,7 @@ impl Editor {
     }
 
     /// The bodies of level `id`, now active; None: it could not be read.
-    fn storey(&mut self, id: i64, dz: f32, gfx: &GfxLayer) -> Option<Storey> {
+    pub(super) fn storey(&mut self, id: i64, dz: f32, gfx: &GfxLayer) -> Option<Storey> {
         self.reload().ok()?;
         let mut s = Storey {
             dz,
@@ -169,6 +253,7 @@ impl Editor {
             z: vec![],
             walls: self.walls.iter().map(|w| w.id).collect(),
             openings: self.openings.iter().map(|o| o.id).collect(),
+            stale: false,
         };
         if self.walls.is_empty()
             && self.slabs.is_empty()
