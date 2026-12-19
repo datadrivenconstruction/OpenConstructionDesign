@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Накладаються: {names}",
  "dset.audit.stamp_empty": "Порожньо в штампі: {names}",
  "dset.audit.build": "Примітки до креслень: {names}",
- "dset.warn.rooms_max": "На збільшених планах санвузлів: {n}; ще {rest} інших розмірів пропущено, це межа одного комплекту"
+ "dset.warn.rooms_max": "На збільшених планах санвузлів: {n}; ще {rest} інших розмірів пропущено, це межа одного комплекту",
+ "dset.title.foundation": "План фундаментів {level}",
+ "dset.site.storeys": "Поверхів: {n}",
+ "dset.site.entrance": "Вхід",
+ "dset.roof.ridge": "Гребінь",
+ "dset.roof.eaves": "Карниз",
+ "dset.stair.risers": "{n} підйомів {rise}, ширина проступу {going}"
 }

@@ -7,6 +7,7 @@
 use ddc_model::{Model, PlanView, SectionSpec, SheetDef, ViewRef, ViewportDef};
 
 use super::dset::{flow_tables, footprint, pack_views, page_key, page_table, Foot, Region};
+use super::dset_content::Content;
 use super::place::{Reach, SheetArea};
 use super::set::{view_drawing, Ctx, PlanMarks};
 use super::table::{Layout, Table};
@@ -40,7 +41,11 @@ pub fn view_foot(
     let d = match draw {
         Some(d) => d,
         None => {
-            own = view_drawing(m, v)?;
+            let mut d = view_drawing(m, v)?;
+            if let Some(c) = Content::of(s) {
+                super::dset_content::show(m, &c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
+            }
+            own = d;
             &own
         }
     };
@@ -50,7 +55,7 @@ pub fn view_foot(
         ViewRef::Plan { level, .. } => {
             let z = m.level_list().map_err(me)?.into_iter().find(|l| l.0 == level).map(|l| l.2);
             let defs = m.view_defs().map_err(me)?.into_iter().map(|d| d.1).collect();
-            (defs, PlanMarks { levels: z.into_iter().collect(), note: None, north: super::North::of(m, &s.standard, ctx, super::set::of_building(s))? })
+            (defs, PlanMarks { levels: z.into_iter().collect(), note: None, north: super::North::of(m, &s.standard, ctx, super::set::north_of_set(s))? })
         }
         ViewRef::View(_) => (vec![], PlanMarks::default()),
     };
