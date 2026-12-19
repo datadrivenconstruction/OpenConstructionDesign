@@ -169,8 +169,8 @@ struct Fit {
     hosted: bool,
     /// On a wall with the outdoors behind it.
     outer: bool,
-    /// Its pipes rise in the wall: no window over it.
-    riser: bool,
+    /// Its pipes rise at the wall: no window over it, nor within this of its middle.
+    riser: Option<f64>,
     /// Its drain goes straight down this far from the wall.
     drain: Option<f64>,
     /// Its connectors into the wall, along the wall from its middle.
@@ -181,10 +181,10 @@ struct Fit {
     body: f64,
 }
 
-const WC: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.15), ports: &[-0.14, 0.14], cable: false, body: 0.0 };
-const BASIN: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.35), ports: &[-0.05, 0.05], cable: false, body: 0.0 };
-const RADIATOR: Fit = Fit { hosted: true, outer: false, riser: true, drain: None, ports: &[-0.47, 0.47], cable: false, body: 0.5 };
-const SOCKET: Fit = Fit { hosted: true, outer: false, riser: false, drain: None, ports: &[0.0], cable: true, body: 0.0 };
+const WC: Fit = Fit { hosted: true, outer: false, riser: None, drain: Some(0.15), ports: &[-0.14, 0.14], cable: false, body: 0.0 };
+const BASIN: Fit = Fit { hosted: true, outer: false, riser: None, drain: Some(0.35), ports: &[-0.05, 0.05], cable: false, body: 0.0 };
+const RADIATOR: Fit = Fit { hosted: true, outer: false, riser: Some(0.7), drain: None, ports: &[-0.47, 0.47], cable: false, body: 0.5 };
+const SOCKET: Fit = Fit { hosted: true, outer: false, riser: None, drain: None, ports: &[0.0], cable: true, body: 0.0 };
 /// Distance along a wall between connectors into it, from either side: wanted, and least where a
 /// wall is full. The thickest wall this is asked of, m.
 const PORTS_APART: [f64; 2] = [0.2, 0.12];
@@ -254,6 +254,11 @@ fn add(a: P, u: P, k: f64) -> P {
 
 fn dist(a: P, b: P) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
+}
+
+/// Whether a point at a wall is past the edge of every window by `side`.
+fn beside(windows: &[(P, f64)], p: P, side: f64) -> bool {
+    windows.iter().all(|(q, h)| dist(p, *q) > h + side)
 }
 
 fn bounds(points: &[P]) -> (P, P) {
@@ -540,10 +545,10 @@ impl Building {
             let inside = |q: P| self.rooms.iter().any(|o| o.level == r.level && o.area.contains(q));
             all.retain(|s| !inside(add(s.p, s.n, -0.6)));
         }
-        if riser {
-            // the pipes rise in the wall beside the window, never behind it
+        if let Some(side) = riser {
+            // the pipes rise beside the window, never behind it
             let win = &self.levels[r.level].windows;
-            all.retain(|s| win.iter().all(|(q, h)| dist(s.p, *q) > h + w / 2.0 + 0.2));
+            all.retain(|s| beside(win, s.p, side));
         }
         let li = r.level;
         let mut out: Vec<Spot> = vec![];
@@ -1075,6 +1080,14 @@ mod tests {
         // its own pipes are not a cable
         l.in_wall = vec![((4.0, 4.95), false)];
         assert!(suits(&l, 4.2, &RADIATOR));
+    }
+
+    /// The pipe of a water entry goes up beside the window at the end of a corridor.
+    #[test]
+    fn pipes_rise_beside_a_window() {
+        let win = [((42.0, 9.5), 0.6)];
+        assert!(!beside(&win, (41.95, 9.55), 0.3) && beside(&win, (41.95, 10.5), 0.3));
+        assert!(!beside(&win, (41.95, 10.5), RADIATOR.riser.unwrap()), "its pipes are at its ends");
     }
 
     #[test]
