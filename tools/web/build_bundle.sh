@@ -53,7 +53,7 @@ echo "== wasm-bindgen $want"
 opt="${WASM_OPT:-$(command -v wasm-opt || true)}"
 if [ -n "$opt" ] && [ -x "$opt" ]; then
   echo "== wasm-opt"
-  "$opt" -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals \
+  "$opt" -Oz -g --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals \
     -o "$STAGE/ddc_web_editor_bg.opt.wasm" "$STAGE/ddc_web_editor_bg.wasm"
   mv -f "$STAGE/ddc_web_editor_bg.opt.wasm" "$STAGE/ddc_web_editor_bg.wasm"
 else
