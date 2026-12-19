@@ -209,6 +209,20 @@ def work_survives_a_reload(p):
     return ok and p.alive(), [f"walls {all_}, 3 cut, after reload {fresh}, opened {again}", f"copies {n}, then {len(own)}", f"asked {asked}", *p.errs]
 
 
+def a_late_sample_does_not_replace_the_work(p):
+    sample = "ED.load_model(window.SAMPLE)"
+    all_ = walls(p)
+    cut(p, 2)
+    n = len(copies(p))
+    fresh, again = back(p)
+    p.g.evaluate("window.SAMPLE = ED.save_model()")
+    cut(p, 1)
+    p.g.evaluate(sample)  # the page's first model, late
+    late = walls(p)
+    p.g.evaluate(sample)  # asked for later: taken
+    return n and (again, late, walls(p)) == (all_ - 2, all_ - 3, all_ - 2) and p.alive(), [f"copies {n}, opened {again}, after the sample {late}, loaded again {walls(p)}", *p.errs]
+
+
 def work_survives_a_stop(p):
     all_ = walls(p)
     cut(p, 2)
@@ -253,7 +267,8 @@ a_closed_storage_asks_before_leaving.script = """Object.defineProperty(window, "
 
 CHECKS = (
     past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said,
-    an_untouched_page_keeps_nothing, work_survives_a_reload, work_survives_a_stop, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
+    an_untouched_page_keeps_nothing, work_survives_a_reload, work_survives_a_stop,
+    a_late_sample_does_not_replace_the_work, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
 )
 
 

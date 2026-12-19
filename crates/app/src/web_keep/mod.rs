@@ -84,6 +84,9 @@ pub trait Store {
 pub struct Keep {
     store: Box<dyn Store>,
     started: bool,
+    /// The page has put in its own first model, and the person chose the kept work.
+    loaded: bool,
+    resumed: bool,
     /// Asked the storage for earlier work; no copy is written before the answer.
     ready: bool,
     offers: Vec<Head>,
@@ -109,6 +112,8 @@ impl Keep {
         Keep {
             store,
             started: false,
+            loaded: false,
+            resumed: false,
             ready: false,
             offers: vec![],
             opening: false,
@@ -127,6 +132,12 @@ impl Keep {
     /// The last copy holds everything up to revision `rev`.
     pub fn holds(&self, rev: u64) -> bool {
         self.kept.as_ref().is_some_and(|k| k.0 == rev)
+    }
+
+    /// The page brings a model. Its first one may arrive after the person opened the kept work
+    /// (a slow download): that one stays out.
+    pub fn admits_load(&mut self) -> bool {
+        std::mem::replace(&mut self.loaded, true) || !self.resumed
     }
 
     /// There is a copy a reload would offer.
@@ -265,7 +276,8 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
 /// "Your work of 14:32 is here": Open or Discard; nothing is written before the answer.
 fn offer(a: &mut EditorApp, k: &mut Keep, ctx: &egui::Context) {
     let Some(h) = k.offers.first().cloned() else { return };
-    if k.opening {
+    // a view-only page could not go on with it
+    if k.opening || a.ed.model.query_only() {
         return;
     }
     let c = &a.sh.cat;
@@ -284,7 +296,7 @@ fn offer(a: &mut EditorApp, k: &mut Keep, ctx: &egui::Context) {
         });
     });
     if open {
-        k.opening = true;
+        (k.opening, k.resumed) = (true, true);
         k.store.open(&h);
     } else if discard {
         k.store.forget(Some(&own(&h)));
@@ -467,6 +479,8 @@ mod tests {
         };
         frame(&mut a, vec![enter]);
         assert_eq!(log.borrow().opened, [head("old", 2.0).key()], "Enter opens the newest");
+        let k = a.web_keep.as_mut().unwrap();
+        assert_eq!((k.admits_load(), k.admits_load()), (false, true), "the page's own sample comes too late");
         log.borrow_mut().events.push(Event::Opened(Some(b"cut".to_vec())));
         frame(&mut a, vec![]);
         assert_eq!(log.borrow().forgot, [Some(head("old", 2.0).key())], "a broken copy goes, the one before stays");

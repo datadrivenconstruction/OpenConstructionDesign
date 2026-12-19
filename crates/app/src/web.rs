@@ -277,6 +277,9 @@ impl WebEditor {
     fn adopt(&self, m: Model) -> Result<(), JsValue> {
         let view_only = self.host.borrow().view_only;
         self.with(|a| {
+            if a.web_keep.as_mut().is_some_and(|k| !k.admits_load()) {
+                return Ok(());
+            }
             a.ed.replace_model(m)?;
             crate::project_ui::show_whole_model(a);
             a.ed.model.set_query_only(view_only)
