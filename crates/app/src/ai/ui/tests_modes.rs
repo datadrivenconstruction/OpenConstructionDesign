@@ -103,20 +103,22 @@ impl Drop for Shell {
     }
 }
 
-/// The conversation is built when it is first asked for and then kept: a frame that puts a fresh
-/// panel in its place resolves the norm packs again each time.
+/// The conversation is built with the project and then kept: a frame that puts a fresh panel in
+/// its place resolves the norm packs again each time.
 #[test]
 fn the_panel_is_built_once_and_not_in_every_frame() {
     let built = || super::norms::BUILT.with(|b| b.get());
     let mut s = Shell::new(Lang::En, SIZES[1]);
+    // the first frame builds the panel and opens the project in it, which starts its checks anew
     drop(take_panel());
-    let before = built();
+    s.pass(vec![]);
+    let loaded = built();
     for open in [false, true] {
         s.app.prefs.ai_panel_open = open;
         s.settle();
         s.settle();
         assert_eq!(with(|st| st.open), open);
-        assert_eq!(built() - before, 1, "panel open: {open}");
+        assert_eq!(built() - loaded, 0, "panel open: {open}");
     }
 }
 
