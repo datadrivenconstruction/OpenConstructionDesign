@@ -17,7 +17,7 @@
   {"name": "Columns", "extrude": {"rect": ["-L/2+400mm", -60, "-L/2+520mm", 60]}, "z": [200, "H-60mm"], "pattern": "array(2, L - 920mm, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "SubFrame", "extrude": {"frame": ["-L/2+60mm", "-W/2+60mm", "L/2-60mm", "W/2-60mm", 40]}, "z": ["H-60mm", "H"], "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "MattressFoot", "extrude": {"rrect": ["X1", "-W/2+45mm", "L/2-70mm", "W/2-45mm", 60]}, "z": ["H", "H+130mm"], "round": [25], "material": "Blue vinyl", "detail": ["medium", "fine"]},
-  {"name": "MattressBack", "extrude": {"rrect": ["-L/2+70mm", "-W/2+45mm", "X1", "W/2-45mm", 60]}, "z": ["H", "H+130mm"], "round": [25], "turn": ["Back", "X1", "H", "y"], "material": "Blue vinyl", "detail": ["medium", "fine"]},
+  {"name": "MattressBack", "extrude": {"rrect": ["-L/2+70mm", "-W/2+45mm", "X1", "W/2-45mm", 60]}, "z": ["H", "H+130mm"], "round": [25], "turn": ["-Back", "X1", "H", "y"], "material": "Blue vinyl", "detail": ["medium", "fine"]},
   {"name": "HeadBoard", "extrude": {"rrect": ["-W/2", "H-100mm", "W/2", "H+480mm", 90]}, "z": ["-L/2", "-L/2+30mm"], "dir": "x", "round": [10], "material": "Light grey plastic", "detail": ["medium", "fine"]},
   {"name": "FootBoard", "extrude": {"rrect": ["-W/2", "H-100mm", "W/2", "H+350mm", 90]}, "z": ["L/2-30mm", "L/2"], "dir": "x", "round": [10], "material": "Light grey plastic", "detail": ["medium", "fine"]},
   {"name": "SideRailBars", "extrude": {"rrect": [-100, "H+60mm", 800, "H+95mm", 17]}, "z": ["-W/2-25mm", "-W/2"], "dir": "y", "pattern": "array(2, 0mm, W + 25mm, 0mm) array(3, 0mm, 0mm, 110mm)", "material": "Light grey plastic", "detail": ["medium", "fine"]},

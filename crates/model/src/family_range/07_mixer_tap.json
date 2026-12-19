@@ -19,7 +19,7 @@
   {"name": "Aerator", "extrude": {"circle": [0, "-Reach", 13]}, "z": ["H-234mm", "H-228mm"], "turn": ["Swing"], "material": "Black rubber", "detail": "fine"},
   {"name": "Cartridge", "extrude": {"circle": [0, 85, 21]}, "z": ["D/2-4mm", "D/2+28mm"], "dir": "x", "round": [3], "mat": "Finish", "detail": ["medium", "fine"]},
   {"name": "LeverArm", "loft": [{"rrect": ["D/2+8mm", -7, "D/2+26mm", 7, 4]}, {"rrect": ["D/2+11mm", -4, "D/2+23mm", 4, 3]}], "z": [85, 205], "turn": ["-Lever", 0, 85, "x"], "mat": "Finish", "detail": ["medium", "fine"]},
-  {"name": "Tails", "extrude": {"circle": [-12, 0, 5]}, "z": [-350, 0], "pattern": "array(2, 24mm, 0mm, 0mm)", "material": "Braided steel", "detail": "fine"}
+  {"name": "Tails", "extrude": {"circle": [-12, 0, 5]}, "z": [-350, 0], "pattern": "array(2, 24mm, 0mm, 0mm)", "material": "Braided steel", "detail": ["medium", "fine"]}
  ],
  "connectors": [
   {"name": "Cold", "kind": "pipe", "at": [12, 0, -350], "dir": [0, 0, -1], "size": 10, "system": "cold_water", "side": "inlet"},

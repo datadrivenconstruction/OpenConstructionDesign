@@ -112,3 +112,13 @@ fn compose_gives_a_nested_family_the_parent_unit() {
     let p = prepare(&bad);
     assert!(p.problems.iter().any(|x| x.path == "/families/0/forms/0"), "{}", p.problems_text());
 }
+
+#[test]
+fn bare_numbers_of_a_turn_take_their_units() {
+    let p = prepare(&json!({
+        "name": "Flap", "category": "generic", "unit": "mm",
+        "forms": [{"name": "Lid", "extrude": {"rect": [0, 0, 400, 300]}, "z": [100, 110], "turn": [35, 20, 100, "x"]}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["turn"], json!(["35deg", "20mm", "100mm", "x"]));
+}

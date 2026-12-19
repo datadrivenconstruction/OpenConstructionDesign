@@ -13,16 +13,16 @@
  "forms": [
   {"name": "Coarse", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": [0, "300mm+Hc"], "mat": "Steel", "detail": "coarse"},
   {"name": "Skirt", "extrude": {"frame": ["-W/2", 0, "W/2", "D", 2]}, "z": [0, 60], "mat": "Steel", "detail": ["medium", "fine"]},
-  {"name": "Canopy", "blend": [{"rect": ["-W/2", 0, "W/2", "D"]}, {"rect": [-130, "D-270mm", 130, "D"]}], "z": [60, 300], "mat": "Steel", "detail": ["medium", "fine"]},
-  {"name": "Chimney", "extrude": {"frame": [-130, "D-270mm", 130, "D", 2]}, "z": [300, "300mm+Hc"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Canopy", "blend": [{"rect": ["-W/2", 0, "W/2", "D"]}, {"rect": [-130, 0, 130, 270]}], "z": [60, 300], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Chimney", "extrude": {"frame": [-130, 0, 130, 270, 2]}, "z": [300, "300mm+Hc"], "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "Filters", "extrude": {"rect": ["-W/2+60mm", 50, -10, "D-50mm"]}, "z": [40, 60], "pattern": "array(2, W / 2 - 50mm, 0mm, 0mm)", "material": "Aluminium mesh", "detail": ["medium", "fine"]},
   {"name": "FilterSlots", "extrude": {"rect": ["-W/2+80mm", 70, "-W/2+90mm", "D-70mm"]}, "z": [36, 41], "pattern": "array(12, (W - 170mm) / 11, 0mm, 0mm)", "material": "Black plastic", "detail": "fine"},
-  {"name": "Buttons", "extrude": {"circle": [-60, 30, 7]}, "z": [-4, 2], "dir": "y", "pattern": "array(5, 30mm, 0mm, 0mm)", "material": "Chrome", "detail": "fine"},
-  {"name": "Collar", "extrude": {"ring": [0, "D-135mm", "Duct/2", "Duct/2-2mm"]}, "z": ["300mm+Hc", "360mm+Hc"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
-  {"name": "ChimneyTop", "extrude": {"rect": [-130, "D-270mm", 130, "D"]}, "z": ["298mm+Hc", "300mm+Hc"], "mat": "Steel", "detail": ["medium", "fine"]}
+  {"name": "Buttons", "extrude": {"circle": [-60, 30, 7]}, "z": ["D-2mm", "D+4mm"], "dir": "y", "pattern": "array(5, 30mm, 0mm, 0mm)", "material": "Chrome", "detail": "fine"},
+  {"name": "Collar", "extrude": {"ring": [0, 135, "Duct/2", "Duct/2-2mm"]}, "z": ["300mm+Hc", "360mm+Hc"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "ChimneyTop", "extrude": {"rect": [-130, 0, 130, 270]}, "z": ["298mm+Hc", "300mm+Hc"], "mat": "Steel", "detail": ["medium", "fine"]}
  ],
  "connectors": [
-  {"name": "Exhaust", "kind": "duct", "at": [0, "D-135mm", "360mm+Hc"], "dir": [0, 0, 1], "size": "Duct", "system": "exhaust_air", "side": "outlet"}
+  {"name": "Exhaust", "kind": "duct", "at": [0, 135, "360mm+Hc"], "dir": [0, 0, 1], "size": "Duct", "system": "exhaust_air", "side": "outlet"}
  ],
  "sizes": {"params": ["W", "Hc"], "rows": {"W600": [600, 600], "W900": [900, 650], "W1200": [1200, 800]}}
 }

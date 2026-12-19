@@ -433,6 +433,16 @@ impl Mb {
             }
         }
     }
+    /// Cap of an outline whose corners may have closed to one point.
+    fn cap_distinct(&mut self, pts: &[V2], ring: &[u32], flip: bool) {
+        let n = pts.len();
+        let keep: Vec<usize> = (0..n).filter(|&k| (pts[k] - pts[(k + n - 1) % n]).len() > 1e-9).collect();
+        if keep.len() == n {
+            return self.cap(pts, ring, flip);
+        }
+        let (p, r): (Vec<V2>, Vec<u32>) = keep.iter().map(|&k| (pts[k], ring[k])).unzip();
+        self.cap(&p, &r, flip);
+    }
     fn flip(&mut self) {
         for t in &mut self.tris {
             t.swap(1, 2);
@@ -883,8 +893,8 @@ fn shape(
                     })
                     .collect();
                 let last = ids.len() - 1;
-                m.cap(&rings[0].1, &ids[0], true);
-                m.cap(&rings[last].1, &ids[last], false);
+                m.cap_distinct(&rings[0].1, &ids[0], true);
+                m.cap_distinct(&rings[last].1, &ids[last], false);
                 for w in ids.windows(2) {
                     sides(&mut m, &w[0], &w[1]);
                 }
