@@ -260,6 +260,7 @@ def another_open_tab_keeps_its_copies(p):
     q.g.mouse.click(874, 488)  # Discard
     q.g.wait_for_timeout(2000)
     left = [h["session"] for h in q.g.evaluate(KEPT)]
+    said_no = q.g.evaluate("(s) => localStorage.getItem('ddc-editor-work:no:' + s) !== null", session)
     q.g.reload()
     q.started()
     q.g.wait_for_timeout(1500)
@@ -267,8 +268,8 @@ def another_open_tab_keeps_its_copies(p):
     q.g.wait_for_timeout(3000)
     again = walls(q)
     q.g.close()
-    ok = n and (open_tab, again) == (all_, all_) and session in left
-    return bool(ok) and p.alive(), [f"other tab offered {open_tab != all_}, after Discard kept {session in left}, offered again {again != all_}", *p.errs, *q.errs]
+    ok = n and said_no and (open_tab, again) == (all_, all_) and session in left
+    return bool(ok) and p.alive(), [f"other tab offered {open_tab != all_}, offered once silent and refused {said_no}, after Discard kept {session in left}, offered again {again != all_}", *p.errs, *q.errs]
 
 
 another_open_tab_keeps_its_copies.script = NO_LOCKS
