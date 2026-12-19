@@ -1007,7 +1007,11 @@ pub(super) fn print_window(
     }
     if go {
         let target = if p.separate || !p.pdf {
-            crate::file_pick::Dlg::new().pick_folder()
+            if crate::web_files::in_browser() {
+                Some(crate::web_io::downloads())
+            } else {
+                crate::file_pick::Dlg::new().pick_folder()
+            }
         } else {
             let name = match ids.as_slice() {
                 [one] => app

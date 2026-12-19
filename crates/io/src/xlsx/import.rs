@@ -6,7 +6,8 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
-use calamine::{open_workbook, Data, Reader, Xlsx};
+use crate::fsutil::open_workbook;
+use calamine::{Data, Reader, Xlsx};
 use ddc_model::{
     CurtainSpec, Edit, GridLines, LayerSpec, Model, MullionSection, OpeningSpec, RoomSpec,
     SlabSpec, Swing, WallSpec,
@@ -65,7 +66,7 @@ struct Tab {
     formulas: HashSet<(u32, usize)>,
 }
 
-type Book = Xlsx<std::io::BufReader<std::fs::File>>;
+type Book = Xlsx<std::io::BufReader<ddc_model::fs::File>>;
 
 /// Sheet name without case, spaces and a trailing copy suffix such as " (2)".
 fn sheet_key(n: &str) -> String {
@@ -2043,7 +2044,7 @@ fn staged_regions(model: &Model, geo: &[Edit], levels: &[i64]) -> StagedRegions 
     for ext in ["", "-wal", "-shm", "-journal"] {
         let mut p = path.clone().into_os_string();
         p.push(ext);
-        let _ = std::fs::remove_file(p);
+        let _ = ddc_model::fs::remove_file(p);
     }
     out.unwrap_or_else(|e| levels.iter().map(|l| (*l, Err(e.clone()))).collect())
 }

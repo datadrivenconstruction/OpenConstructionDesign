@@ -537,7 +537,7 @@ pub fn library_frame(
             m @ (Mode::List | Mode::Catalog(_)) => lib.mode = m,
         }
     }
-    if std::mem::take(&mut lib.pick_import) && ask.is_none() {
+    if (std::mem::take(&mut lib.pick_import) || crate::file_pick::ready("ui:types")) && ask.is_none() {
         ask = Some(Ask::Import);
     }
     match ask {
@@ -550,7 +550,7 @@ pub fn library_frame(
             let path = crate::file_pick::Dlg::new()
                 .set_title(tr("wall_type.lib.pick_file"))
                 .add_filter("DDC", &["ddc"])
-                .pick_file();
+                .pick_file_for("ui:types");
             if let Some(p) = path {
                 match load_pack(&ed.model, &p) {
                     Ok(im) => {

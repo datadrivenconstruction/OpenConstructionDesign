@@ -58,7 +58,7 @@ pub fn write_binary(set: &MeshSet, units: Units) -> Result<Vec<u8>, String> {
 
 pub fn write_file(set: &MeshSet, units: Units, path: &Path) -> Result<(), String> {
     let b = write_binary(set, units)?;
-    std::fs::write(path, b).map_err(|e| format!("{}: {e}", path.display()))
+    ddc_model::fs::write(path, b).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Welds corners with bit-equal coordinates.
@@ -222,7 +222,7 @@ pub fn read_file(path: &Path, units: Units, progress: Option<&Progress>) -> Resu
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.1);
     }
-    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let b = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     read_bytes(&b, &path.display().to_string(), units, progress)
 }
 

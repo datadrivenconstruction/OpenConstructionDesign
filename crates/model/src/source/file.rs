@@ -187,7 +187,7 @@ pub struct Stat {
 }
 
 pub fn stat_of(path: &Path) -> std::io::Result<Stat> {
-    let md = std::fs::metadata(path)?;
+    let md = crate::fs::metadata(path)?;
     let mtime = crate::wtime::modified(&md)
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
@@ -213,7 +213,7 @@ pub fn hash_bytes(b: &[u8]) -> String {
 
 /// SHA-256 of a file, streamed. `stop` is polled once per block: true gives `Interrupted`.
 pub fn hash_file(path: &Path, stop: &dyn Fn() -> bool) -> std::io::Result<String> {
-    let mut f = std::fs::File::open(path)?;
+    let mut f = crate::fs::File::open(path)?;
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
     loop {

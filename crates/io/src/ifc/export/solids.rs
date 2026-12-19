@@ -844,7 +844,7 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         let p = std::env::temp_dir().join(format!("ddc-w1-cls-{}.ifc", std::process::id()));
         let st = super::super::sink::export_ifc_file(&m, &p, "model.ifc", None).unwrap();
         assert_eq!(st.proxies, 1);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
 
         let mut back = Model::open(":memory:").unwrap();
         let r = import_ifc(&mut back, t.as_bytes()).unwrap();
@@ -1074,7 +1074,7 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         // voids find their hosts the same way when the lines are not kept
         let p = std::env::temp_dir().join(format!("ddc-o5-void-{}.ifc", std::process::id()));
         super::super::sink::export_ifc_file(&m, &p, "model.ifc", None).unwrap();
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), t);
+        assert_eq!(ddc_model::fs::read_to_string(&p).unwrap(), t);
     }
 
     use ddc_geom::frame3::{FrameMode, Law, Role, Seg, Smooth};

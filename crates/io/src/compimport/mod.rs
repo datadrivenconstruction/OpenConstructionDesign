@@ -85,7 +85,7 @@ pub fn read_path(path: &Path, axes: Axes) -> Result<Source, String> {
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut s = match ext.as_str() {
         "obj" => obj::read(&String::from_utf8_lossy(&bytes), axes)?,
         "glb" | "gltf" => gltf::read(&bytes, path.parent())?,

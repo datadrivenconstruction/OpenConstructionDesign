@@ -7,7 +7,7 @@ use calamine::{Data, Reader, Xlsx};
 use std::collections::HashSet;
 use std::path::Path;
 
-type Book = Xlsx<std::io::BufReader<std::fs::File>>;
+type Book = Xlsx<std::io::BufReader<ddc_model::fs::File>>;
 
 /// One cell read back from a worksheet.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,7 +33,7 @@ pub struct ReadSheet {
 }
 
 fn open_book(path: &Path) -> Result<Book, String> {
-    calamine::open_workbook(path).map_err(|e| format!("cannot open workbook: {e}"))
+    crate::fsutil::open_workbook(path).map_err(|e| format!("cannot open workbook: {e}"))
 }
 
 fn cell_of(d: &Data) -> SheetCell {
@@ -185,8 +185,8 @@ mod tests {
     /// Copies a book through [`fix_cells`].
     fn drop_results(src: &Path, dst: &Path) {
         use std::io::{Read, Write};
-        let mut z = zip::ZipArchive::new(std::fs::File::open(src).unwrap()).unwrap();
-        let mut out = zip::ZipWriter::new(std::fs::File::create(dst).unwrap());
+        let mut z = zip::ZipArchive::new(ddc_model::fs::File::open(src).unwrap()).unwrap();
+        let mut out = zip::ZipWriter::new(ddc_model::fs::File::create(dst).unwrap());
         for i in 0..z.len() {
             let mut e = z.by_index(i).unwrap();
             let name = e.name().unwrap().into_owned();
@@ -223,7 +223,7 @@ mod tests {
         wb.save(&raw).unwrap();
         let p = tmp(tag);
         drop_results(&raw, &p);
-        let _ = std::fs::remove_file(&raw);
+        let _ = ddc_model::fs::remove_file(&raw);
         p
     }
 
@@ -236,7 +236,7 @@ mod tests {
         assert_eq!(s.grid[2][1], SheetCell::Uncalc("=A3*2".into()), "{:?}", s.grid);
         assert_eq!(s.grid[3][1], SheetCell::Num(2.0), "{:?}", s.grid);
         assert!(s.formulas.contains(&(3, 1)) && !s.formulas.contains(&(2, 1)), "{:?}", s.formulas);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -246,7 +246,7 @@ mod tests {
         let got = read_first_of(&p, &groups, &|| false).unwrap();
         assert_eq!(got[0], None, "no foreign sheet stands in");
         assert_eq!(got[1].as_ref().map(|s| s.name.as_str()), Some("Other"));
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -254,6 +254,6 @@ mod tests {
         let p = book("stop");
         let e = read_first_of(&p, &[vec!["Walls".to_string()]], &|| true).unwrap_err();
         assert_eq!(e, crate::job::CANCELLED);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 }

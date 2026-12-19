@@ -10,7 +10,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use calamine::{open_workbook, Xlsx};
+use crate::fsutil::open_workbook;
+use calamine::{Xlsx};
 
 use super::baseline::{self, BVal};
 use super::export::V;
@@ -84,7 +85,7 @@ fn rows_of(cols: &[Col], rows: &[(i64, Vec<V>)]) -> Vec<Row> {
 /// Layer rows of the Baseline of `path`, by sheet; empty for a book without one.
 fn book_rows(path: &Path) -> HashMap<String, Vec<Row>> {
     let mut out = HashMap::new();
-    let wb: Result<Xlsx<std::io::BufReader<std::fs::File>>, _> = open_workbook(path);
+    let wb: Result<Xlsx<std::io::BufReader<ddc_model::fs::File>>, _> = open_workbook(path);
     let Ok(mut wb) = wb else {
         return out;
     };

@@ -51,7 +51,7 @@ pub struct Stored {
 
 /// FNV-1a 64 of a file, hex; `None` when it cannot be read.
 pub fn file_hash(p: &Path) -> Option<String> {
-    let mut f = std::fs::File::open(p).ok()?;
+    let mut f = ddc_model::fs::File::open(p).ok()?;
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut buf = vec![0u8; 1 << 20];
     loop {

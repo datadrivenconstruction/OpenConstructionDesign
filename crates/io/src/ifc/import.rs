@@ -4776,7 +4776,7 @@ pub fn import_ifc_file_with(
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
     let stat = ddc_model::source::file::stat_of(path).ok();
-    let b = std::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
+    let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
     let mut pl = plan_bytes(&b)?;
     pl.file = IfcFile::from_bytes(path, &b, stat);
     import_plan(model, pl, policy)
@@ -4814,7 +4814,7 @@ impl crate::Importer for IfcImporter {
         &["ifc", "ifczip"]
     }
     fn import(&self, path: &Path, sink: &mut dyn crate::Sink) -> Result<(), String> {
-        let b = std::fs::read(path).map_err(|e| e.to_string())?;
+        let b = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
         let pl = plan_bytes(&b).map_err(|e| e.to_string())?;
         for w in &pl.walls {
             let th: f64 = pl.types[w.wall_type].layers.iter().map(|l| l.1).sum();
@@ -5712,7 +5712,7 @@ END-ISO-10303-21;
         );
         let save = |i: usize| {
             let p = std::env::temp_dir().join(format!("ddc-ifc-mutation-{i}.ifc"));
-            std::fs::write(&p, &inputs[i]).ok();
+            ddc_model::fs::write(&p, &inputs[i]).ok();
             p.display().to_string()
         };
         let next = Arc::new(AtomicUsize::new(0));
@@ -5778,9 +5778,9 @@ END-ISO-10303-21;
             }
         }
         let dir = std::env::temp_dir().join(format!("ddc-ifc-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        ddc_model::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("s.IFC");
-        std::fs::write(&p, SAMPLE_2X3).unwrap();
+        ddc_model::fs::write(&p, SAMPLE_2X3).unwrap();
         let mut r = crate::Registry::default();
         r.register(Box::new(IfcImporter));
         let mut c = Count(0);
@@ -5788,7 +5788,7 @@ END-ISO-10303-21;
         assert_eq!(c.0, 2);
         let mut m = Model::open(":memory:").unwrap();
         assert_eq!(import_ifc_file(&mut m, &p).unwrap().walls, 1);
-        std::fs::remove_file(&p).ok();
+        ddc_model::fs::remove_file(&p).ok();
     }
 
     const TRIM: &str = "#90=IFCCARTESIANPOINT((0.,0.));#91=IFCDIRECTION((1.,0.));        #92=IFCVECTOR(#91,1.);#93=IFCLINE(#90,#92);        #94=IFCTRIMMEDCURVE(#93,(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(4000.)),.F.,.PARAMETER.);        #33=IFCSHAPEREPRESENTATION($,'Axis','Curve2D',(#94));";

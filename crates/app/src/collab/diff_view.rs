@@ -244,7 +244,7 @@ pub fn start(a: &mut EditorApp) {
         .add_filter(&a.sh.cat.t("collab_diff.diff.versions"), &["ddc", revision::EXT])
         .add_filter("DDC", &["ddc"])
         .add_filter(&a.sh.cat.t("collab_diff.diff.revisions"), &[revision::EXT])
-        .pick_file();
+        .pick_file_for("data.compare_version");
     if let Some(p) = picked {
         a.collab.diff.pending = Some(p);
     }

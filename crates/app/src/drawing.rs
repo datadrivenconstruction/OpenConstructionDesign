@@ -697,7 +697,7 @@ pub fn read_drawing_with(path: &Path, stop: &dyn Fn() -> bool) -> Result<DxfDocu
     match ext_of(path).as_str() {
         "dxf" | "dwg" => {
             if !ddc_io::dxf::DWG_SUPPORTED && ext_of(path) == "dwg" {
-                let head = std::fs::read(path).map_err(|e| e.to_string())?;
+                let head = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
                 if ddc_io::dxf::looks_like_dwg(&head) {
                     return Err(dwg_unavailable());
                 }
@@ -729,7 +729,7 @@ pub fn read_underlay_with(
 ) -> Result<(Underlay, f64), String> {
     if ext_of(path) == "pdf" {
         use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
-        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let bytes = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
         let f = PdfFile::parse(&bytes).map_err(|e| e.to_string())?;
         let pg = f
             .page(page.min(f.page_count().saturating_sub(1)))
@@ -774,7 +774,7 @@ impl Drawings {
     pub fn save_rules(&self) -> Result<(), String> {
         let p = rules_path().ok_or_else(|| crate::tr("dlg.dw.st.no_settings_dir", &[]))?;
         if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+            ddc_model::fs::create_dir_all(d).map_err(|e| e.to_string())?;
         }
         let mut t = self.rules.to_text();
         if t.is_empty() {

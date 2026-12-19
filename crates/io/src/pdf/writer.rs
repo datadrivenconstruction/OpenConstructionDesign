@@ -417,7 +417,7 @@ pub fn cjk_fallback_fonts() -> Vec<Vec<u8>> {
         });
     ["NotoSansSC.ttf", "NotoSansKR.ttf"]
         .iter()
-        .filter_map(|n| std::fs::read(dir.join(n)).ok())
+        .filter_map(|n| ddc_model::fs::read(dir.join(n)).ok())
         .collect()
 }
 

@@ -265,6 +265,6 @@ pub fn read_bytes_stop(bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<DxfDocum
 }
 
 pub fn read_file(path: &Path) -> Result<DxfDocument, DwgError> {
-    let bytes = std::fs::read(path).map_err(|e| err(e.to_string()))?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| err(e.to_string()))?;
     read_bytes(&bytes)
 }

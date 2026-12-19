@@ -543,11 +543,11 @@ fn share_export(ed: &mut Editor, st: &mut WinState, ru: bool) {
 fn share_import(ed: &mut Editor, st: &mut WinState, ru: bool) {
     if let Some(p) = crate::file_pick::Dlg::new()
         .add_filter("DDC shared parameters", &["txt"])
-        .pick_file()
+        .pick_file_for("ui:params")
     {
         st.exported = None;
         st.msg = Some(
-            match std::fs::read_to_string(&p)
+            match ddc_model::fs::read_to_string(&p)
                 .map_err(|e| e.to_string())
                 .and_then(|t| import_shared(ed, &t))
             {
@@ -742,6 +742,9 @@ pub fn window(
             if st.form.0 == Some(id) {
                 st.form = (None, blank());
             }
+        }
+        if crate::file_pick::ready("ui:params") {
+            share = Some(false);
         }
         match share {
             Some(true) => share_export(ed, &mut st, ru),

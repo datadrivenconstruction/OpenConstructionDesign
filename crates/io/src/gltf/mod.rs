@@ -409,5 +409,5 @@ pub fn write_gltf(scene: &Scene) -> Result<String, String> {
 /// Writes `scene` to `path` (.glb).
 pub fn write_glb_file(scene: &Scene, path: &Path) -> Result<(), String> {
     let bytes = write_glb(scene)?;
-    std::fs::write(path, bytes).map_err(|e| format!("gltf: {e}"))
+    ddc_model::fs::write(path, bytes).map_err(|e| format!("gltf: {e}"))
 }

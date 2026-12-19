@@ -10,7 +10,8 @@
 
 use std::path::Path;
 
-use calamine::{open_workbook, Data, Reader, Xlsx};
+use crate::fsutil::open_workbook;
+use calamine::{Data, Reader, Xlsx};
 use ddc_model::Model;
 use rust_xlsxwriter::Workbook;
 
@@ -251,7 +252,7 @@ mod tests {
         assert_eq!(r[0].state, "orphan");
         assert_eq!(r[0].reason, "orphan:1");
         assert!((r[0].value.unwrap() - 3.6).abs() < 1e-9);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -261,7 +262,7 @@ mod tests {
         let p = tmp("none");
         crate::xlsx::export_xlsx(&m, &p).unwrap();
         assert!(read(&p).unwrap().is_empty());
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -284,7 +285,7 @@ mod tests {
         let rep = import_report(&m, &p).unwrap();
         assert_eq!(rep.len(), 1, "{rep:?}");
         assert!(rep[0].contains("differs"));
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -323,6 +324,6 @@ mod tests {
         assert!((rows(&m).unwrap()[0].value.unwrap() - 3.6).abs() < 1e-9);
         assert!((y(&m) - before).abs() < 1e-9);
         let _ = MeasureSide::B;
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 }
