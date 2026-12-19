@@ -13,6 +13,8 @@ use ddc_io::sheets::{export_sheets_pdf, plan_drawing_set, print_composed, Ctx, D
 /// Weights (hundredths of mm) of the view lines of every sheet, and of each sheet's DXF.
 struct Set {
     sheets: Vec<(String, BTreeSet<i64>, BTreeSet<i32>)>,
+    /// Every view line's weight, sorted: the same set of weights in other proportions differs.
+    lines: Vec<i64>,
 }
 
 fn drawn(country: &str) -> Set {
@@ -32,10 +34,10 @@ fn drawn(country: &str) -> Set {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(format!("{dir}/std_{name}.pdf"), export_sheets_pdf(&m, &ids, &ctx).unwrap()).unwrap();
     }
-    let mut sheets = vec![];
+    let (mut sheets, mut lines) = (vec![], vec![]);
     for id in ids {
         let c = print_composed(&m, id, &ctx).unwrap();
-        let w: BTreeSet<i64> = c
+        let all: Vec<i64> = c
             .drawing
             .marks
             .iter()
@@ -44,6 +46,8 @@ fn drawn(country: &str) -> Set {
                 _ => None,
             })
             .collect();
+        let w: BTreeSet<i64> = all.iter().copied().collect();
+        lines.extend(all);
         let lw: BTreeSet<i32> = c
             .drawing
             .to_dxf()
@@ -58,11 +62,8 @@ fn drawn(country: &str) -> Set {
             .collect();
         sheets.push((m.sheet(id).unwrap().number, w, lw));
     }
-    Set { sheets }
-}
-
-fn all_weights(s: &Set) -> BTreeSet<i64> {
-    s.sheets.iter().flat_map(|x| x.1.iter().copied()).collect()
+    lines.sort_unstable();
+    Set { sheets, lines }
 }
 
 #[test]
@@ -86,11 +87,12 @@ fn every_drawing_has_a_hierarchy_of_line_weights_in_its_pdf_and_cad_file() {
 
 #[test]
 fn the_country_picks_its_drafting_tradition() {
-    let iso = all_weights(&drawn(""));
-    let din = all_weights(&drawn("de"));
-    let ncs = all_weights(&drawn("us"));
+    let iso = drawn("").lines;
+    let din = drawn("de").lines;
+    let ncs = drawn("us").lines;
     assert_ne!(iso, din, "DIN 1356 draws with the ISO pens");
     assert_ne!(iso, ncs, "the US National CAD Standard draws with the ISO pens");
     // DIN 1356-1 line group for 1:100 sees edges at 0.35 mm
-    assert!(din.contains(&35), "{din:?}");
+    let n35 = |v: &[i64]| v.iter().filter(|w| **w == 35).count();
+    assert!(n35(&din) > n35(&iso), "DIN {} lines of 0.35 mm, ISO {}", n35(&din), n35(&iso));
 }
