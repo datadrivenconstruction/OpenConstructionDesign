@@ -44,6 +44,10 @@ medical_gas; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool typ
 equal point counts; a cut ends with the word `void`.
 Smooth: outlines ellipse superellipse egg rrect; round(r) fillet, chamfer(c) bevel, shell(t) on extrude, loft (errors show the form):
 `loft Bowl egg(0,0,200mm,300mm,0.2) egg(0,0,360mm,480mm,0.2) z(0,H) round(9mm) shell(9mm)`
+Outlines and paths: `poly`, `path`, symbol `poly` and `loop` take between their coordinates `arc(angle, c1, c2)` from the last
+point round the centre (path: `arc(angle, c1, c2, z, rise)` is a helix), `via(mx, my, x, y)` an arc through a point,
+`smooth(x, y, ...)` a curve, `corner(x, y, r)` one rounded corner, `each(i, N, x, y, ...)` repeated points;
+`ngon(cx, cy, across, n)` is a regular polygon by its flats: `extrude Flight poly(0, 0, each(i, N, i*T, (i+1)*R, (i+1)*T, (i+1)*R), N*T, 0) z(0, W) dir(y)`
 Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleValve Hinge FloorFoot WeldFillet
 (`family_read` shows sizes).
 Repeat a body, never list copies (counts and steps are formulas, clauses multiply):

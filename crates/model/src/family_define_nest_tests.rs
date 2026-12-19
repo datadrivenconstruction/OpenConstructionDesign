@@ -148,3 +148,29 @@ fn a_part_set_aside_does_not_blame_its_group() {
     assert!(paths[0].starts_with("/forms/0") || paths[1].starts_with("/forms/0"), "{paths:?}");
     assert!(p.problems_text().contains("no body, nested part, symbol or group Gone"), "{}", p.problems_text());
 }
+
+#[test]
+fn arcs_and_repeated_points_come_through_the_definition() {
+    let p = prepare(&json!({
+        "name": "Lines", "category": "generic", "unit": "mm",
+        "params": [{"name": "N", "type": "number", "default": 4}],
+        "forms": [{"name": "Arch", "extrude": {"poly": [[500, 0], {"arc": [180, 0, 0]}]}, "dir": "y", "z": [0, 100]},
+                  {"name": "Steps", "extrude": {"poly": [[0, 0], {"each": ["n", "n_total", ["n * 300mm", "(n + 1) * 180mm"], ["(n + 1) * 300mm", "(n + 1) * 180mm"]]}, [1200, 0]]},
+                   "dir": "y", "z": [200, 1200]},
+                  {"name": "Nut", "extrude": {"ngon": [0, 2000, 24, 6]}, "z": [0, 10]},
+                  {"name": "Coil", "sweep": {"circle": [0, 0, 5]}, "path": [[100, 0, 0], {"arc": [720, 0, 0, 200]}, {"corner": [100, 300, 200, 50]}, [300, 300, 200]]}],
+        "symbols": [{"name": "Rim", "loop": [{"smooth": [[0, 0], [100, 0], [100, 100]]}]}]
+    }).to_string().replace("n_total", "N").parse::<serde_json::Value>().unwrap());
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["extrude"]["poly"][1]["arc"][0], json!("180deg"), "{:?}", p.repairs);
+    assert_eq!(p.def["forms"][2]["extrude"]["ngon"][3], json!(6));
+    let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+    let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+    let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap();
+    let vol = |n: &str| b.parts.iter().find(|p| p.name == n).unwrap().volume;
+    assert!((vol("Arch") - std::f64::consts::PI * 0.125 * 0.1).abs() < 1e-9);
+    assert!((vol("Steps") - 0.3 * 0.18 * 10.0).abs() < 1e-9);
+    let bad = p.def.to_string().replace("\"corner\"", "\"round\"");
+    let r = crate::family_define::family_def_from_json(&bad).unwrap_err();
+    assert!(r.path == "/forms/3/path/2" && r.msg.contains("between points stand"), "{r:?}");
+}

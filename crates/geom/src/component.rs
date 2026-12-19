@@ -32,6 +32,9 @@
 //! `void` on a body subtracts its volume.
 
 mod build;
+pub mod outline;
+#[cfg(test)]
+mod outline_tests;
 pub mod catalog;
 pub mod classify;
 pub mod ddcf;
@@ -327,6 +330,8 @@ pub enum Profile {
     /// cx, cy, r.
     Circle([Expr; 3]),
     Poly(Vec<[Expr; 2]>),
+    /// An outline with arcs, curves, rounded corners or repeated points.
+    Line(Vec<outline::Item<2>>),
     /// Formula outline and its values, see `smooth::Curve`.
     Curve(smooth::Curve, Vec<Expr>),
     /// cx, cy, outer r, inner r: an annulus (a pipe wall, a flange, a hollow torus).
@@ -366,7 +371,7 @@ pub enum Shape {
     /// Profile (u, v) in the plane normal to the path; u is left, v is up; joints are mitred on the bisector.
     Sweep {
         profile: Profile,
-        path: Vec<[Expr; 3]>,
+        path: Vec<outline::Item<3>>,
         /// `round(r)`: every corner of the path bent on an arc of this centre-line radius.
         bend: Option<Expr>,
     },
@@ -493,6 +498,8 @@ pub enum SymShape {
     Rect([Expr; 4]),
     /// Polyline; `true` means closed.
     Poly(Vec<[Expr; 2]>, bool),
+    /// The same with arcs and curves between its points.
+    Drawn(Vec<outline::Item<2>>, bool),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -878,17 +885,6 @@ fn exprs<const N: usize>(what: &str, a: &str) -> Result<[Expr; N], String> {
     v.try_into().map_err(|_| "arity".to_string())
 }
 
-fn tuples<const N: usize>(what: &str, a: &str) -> Result<Vec<[Expr; N]>, String> {
-    let v = split_top(a);
-    if v.is_empty() || v.len() % N != 0 {
-        return Err(format!("{what}() needs groups of {N} values"));
-    }
-    let e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
-    Ok(e.chunks(N)
-        .map(|c| c.to_vec().try_into().expect("chunk"))
-        .collect())
-}
-
 fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
     Ok(Some(match w {
         "rect" => Profile::Rect(exprs("rect", a)?),
@@ -896,11 +892,12 @@ fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
         "ring" => Profile::Ring(exprs("ring", a)?),
         "frame" => Profile::Frame(exprs("frame", a)?),
         "poly" => {
-            let p = tuples::<2>("poly", a)?;
-            if p.len() < 3 {
-                return Err("poly() needs at least 3 points".into());
+            let items = outline::parse::<2>("poly", &split_top(a))?;
+            match outline::plain(&items) {
+                Some(p) if p.len() < 3 => return Err("poly() needs at least 3 points".into()),
+                Some(p) => Profile::Poly(p),
+                None => Profile::Line(items),
             }
-            Profile::Poly(p)
         }
         w => {
             let Some(c) = smooth::Curve::parse(w) else { return Ok(None) };
@@ -1549,8 +1546,8 @@ impl Family {
             self.param(s).is_some() || self.refs.iter().any(|r| r.name == s) || self.ext.defines(s)
         };
         // a copy number is known to its part and to what stands in its group
-        let counted = |owner: &str, c: &repeat::Chain| -> Result<Vec<String>, FamilyError> {
-            let names: Vec<String> = c.counters().map(|x| x.0.clone()).collect();
+        let counted = |owner: &str, c: &repeat::Chain, own: Vec<String>| -> Result<Vec<String>, FamilyError> {
+            let names: Vec<String> = c.counters().map(|x| x.0.clone()).chain(own).collect();
             for (k, n) in names.iter().enumerate() {
                 if known(n) || names[..k].contains(n) {
                     return Err(FamilyError::Param {
@@ -1582,7 +1579,7 @@ impl Family {
             }
         }
         for s in &self.solids {
-            probe_in(&s.name, s.exprs(), &counted(&s.name, &self.ext.chain(&s.name, &s.pattern))?)?;
+            probe_in(&s.name, s.exprs(), &counted(&s.name, &self.ext.chain(&s.name, &s.pattern), s.point_numbers())?)?;
             if let Some(MatRef::Param(m)) = &s.material {
                 if !self.param(m).is_some_and(|p| p.kind.is_text()) {
                     return Err(FamilyError::Param {
@@ -1594,13 +1591,13 @@ impl Family {
         }
         for s in &self.symbols {
             let chain = self.ext.chain(s.name.as_deref().unwrap_or(""), &s.pattern);
-            probe_in("symbol", s.exprs(), &counted("symbol", &chain)?)?;
+            probe_in("symbol", s.exprs(), &counted("symbol", &chain, s.point_numbers())?)?;
         }
         for g in &self.ext.groups {
-            probe_in(&g.name, g.at.exprs().collect(), &counted(&g.name, &self.ext.chain(&g.name, &g.at))?)?;
+            probe_in(&g.name, g.at.exprs().collect(), &counted(&g.name, &self.ext.chain(&g.name, &g.at), vec![])?)?;
         }
         for n in &self.ext.nests {
-            counted(&n.name, &self.ext.chain(&n.name, &n.pattern))?;
+            counted(&n.name, &self.ext.chain(&n.name, &n.pattern), vec![])?;
         }
         for c in &self.connectors {
             probe(
@@ -1729,6 +1726,11 @@ impl Profile {
             Profile::Rect(a) => a.iter().collect(),
             Profile::Circle(a) => a.iter().collect(),
             Profile::Poly(p) => p.iter().flatten().collect(),
+            Profile::Line(i) => {
+                let mut v = vec![];
+                outline::exprs(i, &mut v);
+                v
+            }
             Profile::Curve(_, v) => v.iter().collect(),
             Profile::Ring(a) => a.iter().collect(),
             Profile::Frame(a) => a.iter().collect(),
@@ -1739,6 +1741,30 @@ impl Profile {
 impl Solid {
     fn exprs(&self) -> Vec<&Expr> {
         self.shape_exprs().into_iter().chain(self.pattern.exprs()).collect()
+    }
+
+    /// Copy numbers that only the points of an outline or path know.
+    fn point_numbers(&self) -> Vec<String> {
+        let mut out = vec![];
+        let profiles: Vec<&Profile> = match &self.shape {
+            Shape::Extrude { profile, .. } | Shape::Revolve { profile, .. } => vec![profile],
+            Shape::Sweep { profile, path, .. } => {
+                outline::counters(path, &mut out);
+                vec![profile]
+            }
+            Shape::Blend { bottom, top, .. } => vec![bottom, top],
+            Shape::Loft { sections, .. } => sections.iter().collect(),
+            _ => vec![],
+        };
+        for p in profiles {
+            if let Profile::Line(i) = p {
+                outline::counters(i, &mut out);
+            }
+        }
+        // sections may count with the same letter
+        out.sort();
+        out.dedup();
+        out
     }
 
     fn shape_exprs(&self) -> Vec<&Expr> {
@@ -1761,7 +1787,8 @@ impl Solid {
             }
             Shape::Sweep { profile, path, bend } => {
                 let mut v = profile.exprs();
-                v.extend(path.iter().flatten().chain(bend));
+                outline::exprs(path, &mut v);
+                v.extend(bend);
                 v
             }
             Shape::Blend {
@@ -1789,12 +1816,25 @@ impl Solid {
 }
 
 impl Symbol {
+    fn point_numbers(&self) -> Vec<String> {
+        let mut out = vec![];
+        if let SymShape::Drawn(i, _) = &self.shape {
+            outline::counters(i, &mut out);
+        }
+        out
+    }
+
     fn exprs(&self) -> Vec<&Expr> {
         let v: Vec<&Expr> = match &self.shape {
             SymShape::Line(a) | SymShape::Rect(a) => a.iter().collect(),
             SymShape::Arc(a) => a.iter().collect(),
             SymShape::Circle(a) => a.iter().collect(),
             SymShape::Poly(p, _) => p.iter().flatten().collect(),
+            SymShape::Drawn(i, _) => {
+                let mut v = vec![];
+                outline::exprs(i, &mut v);
+                v
+            }
         };
         v.into_iter().chain(self.pattern.exprs()).collect()
     }
@@ -1846,8 +1886,8 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     "axis" => ax = Some(exprs::<2>(w, a)?),
                     "angle" => angle = Some(ex(a)?),
                     "path" => {
-                        let p = tuples::<3>("path", a)?;
-                        if p.len() < 2 {
+                        let p = outline::parse::<3>("path", &split_top(a))?;
+                        if outline::plain(&p).is_some_and(|p| p.len() < 2) {
                             return Err("path() needs at least 2 points".into());
                         }
                         path = Some(p);
@@ -2026,7 +2066,14 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
             "arc" => SymShape::Arc(exprs("arc", &a)?),
             "circle" => SymShape::Circle(exprs("circle", &a)?),
             "rect" => SymShape::Rect(exprs("rect", &a)?),
-            "poly" | "loop" => SymShape::Poly(tuples::<2>(&w, &a)?, w == "loop"),
+            "poly" | "loop" => {
+                let items = outline::parse::<2>(&w, &split_top(&a))?;
+                match outline::plain(&items) {
+                    Some(p) if p.is_empty() => return Err(format!("{w}() needs groups of 2 values")),
+                    Some(p) => SymShape::Poly(p, w == "loop"),
+                    None => SymShape::Drawn(items, w == "loop"),
+                }
+            }
             "show" => {
                 v = vis(&a)?;
                 continue;

@@ -117,6 +117,45 @@ fn points<const N: usize>(v: Option<&J>, path: &str) -> Result<Vec<[String; N]>,
         .collect()
 }
 
+/// Points with arcs and curves between them, as the text of `outline`: `[x, y]`,
+/// `{"arc": [angle, cx, cy]}`, `{"via": [mx, my, x, y]}`, `{"smooth": [[x, y], ...]}`,
+/// `{"corner": [x, y, r]}`, `{"each": ["i", "N", [x, y], ...]}`; three values a point in a path.
+fn line<const N: usize>(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
+    let mut out = vec![];
+    for (k, q) in arr(v, path)?.iter().enumerate() {
+        let path = format!("{path}/{k}");
+        let Some(o) = q.as_object() else {
+            out.extend(exprs::<N>(Some(q), &path)?);
+            continue;
+        };
+        let Some((w, a)) = o.iter().next().filter(|(w, _)| o.len() == 1 && matches!(w.as_str(), "arc" | "via" | "smooth" | "corner" | "each")) else {
+            return Err(rej(&path, "between points stand {\"arc\": [angle, c1, c2]}, {\"via\": [mx, my, x, y]}, {\"smooth\": [[x, y], ...]}, {\"corner\": [x, y, r]} or {\"each\": [\"i\", \"N\", [x, y], ...]}"));
+        };
+        let path = format!("{path}/{w}");
+        let a = arr(Some(a), &path)?;
+        let args = match w.as_str() {
+            "each" if a.len() >= 3 => {
+                let mut v = vec![text(a.first(), &format!("{path}/0"))?, expr(a.get(1), &format!("{path}/1"))?];
+                v.extend(line::<N>(Some(&J::Array(a[2..].to_vec())), &path)?);
+                v
+            }
+            "each" => return Err(rej(&path, "each is [\"i\", \"N\", [x, y], ...]: the points repeated for i = 0 to N - 1")),
+            // a flat list or a list of points
+            _ => a
+                .iter()
+                .enumerate()
+                .map(|(i, x)| match x {
+                    J::Array(_) => exprs::<N>(Some(x), &format!("{path}/{i}")).map(|p| p.to_vec()),
+                    x => Ok(vec![expr(Some(x), &format!("{path}/{i}"))?]),
+                })
+                .collect::<Result<Vec<_>, Rejection>>()?
+                .concat(),
+        };
+        out.push(format!("{w}({})", args.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", ")));
+    }
+    Ok(out)
+}
+
 fn opt_num(v: Option<&J>, path: &str) -> Result<Option<f64>, Rejection> {
     match v {
         None | Some(J::Null) => Ok(None),
@@ -164,7 +203,12 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
         return Ok(ProfileDef::Circle(exprs::<3>(Some(c), &format!("{path}/circle"))?));
     }
     if let Some(p) = o.get("poly") {
-        return Ok(ProfileDef::Poly(points::<2>(Some(p), &format!("{path}/poly"))?));
+        let path = format!("{path}/poly");
+        let plain = arr(Some(p), &path)?.iter().all(|q| q.is_array());
+        return Ok(match plain {
+            true => ProfileDef::Poly(points::<2>(Some(p), &path)?),
+            false => ProfileDef::Line(line::<2>(Some(p), &path)?),
+        });
     }
     for (name, n) in define::CURVES {
         if let Some(c) = o.get(name) {
@@ -177,7 +221,7 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
             return Ok(ProfileDef::Curve(name.to_string(), v));
         }
     }
-    Err(rej(path, "profile must be rect, circle, poly, ring, frame, rrect, ellipse, superellipse or egg"))
+    Err(rej(path, "profile must be rect, circle, poly, ngon, ring, frame, rrect, ellipse, superellipse or egg"))
 }
 
 fn param(v: &J, path: &str) -> Result<ParamDef, Rejection> {
@@ -308,7 +352,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
     } else if let Some(pr) = o.get("sweep") {
         FormShape::Sweep {
             profile: profile(pr, &p("sweep"))?,
-            path: points::<3>(o.get("path"), &p("path"))?,
+            path: line::<3>(o.get("path"), &p("path"))?,
         }
     } else if let Some(pr) = o.get("blend") {
         let a = arr(Some(pr), &p("blend"))?;
@@ -402,7 +446,7 @@ fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
         return Err(rej(path, "symbol must be line, arc, circle, rect, poly or loop"));
     };
     let (args, points) = match n {
-        0 => (vec![], points::<2>(o.get(shape), &p(shape))?),
+        0 => (vec![], line::<2>(o.get(shape), &p(shape))?),
         n => {
             let a = arr(o.get(shape), &p(shape))?;
             if a.len() != n {
