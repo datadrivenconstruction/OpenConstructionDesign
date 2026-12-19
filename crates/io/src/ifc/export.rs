@@ -1222,15 +1222,16 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     };
                     let wpl = wpl_of(&mut c);
                     let fpl = c.placement(Some(wpl), ax);
-                    let items = fill_body(&mut c, door, width, oh, total);
-                    let rep = c.s.add(
-                        "IFCSHAPEREPRESENTATION",
-                        &[r(body_ctx), text("Body"), text("SweptSolid"), list(&items)],
-                    );
-                    let fds = c.s.add(
-                        "IFCPRODUCTDEFINITIONSHAPE",
-                        &[s(NONE), s(NONE), list(&[rep])],
-                    );
+                    // the family in the opening is written with its own body
+                    let family = model.opening_component(oid).map_err(|e| e.to_string())?.is_some();
+                    let fds = (!family).then(|| {
+                        let items = fill_body(&mut c, door, width, oh, total);
+                        let rep = c.s.add(
+                            "IFCSHAPEREPRESENTATION",
+                            &[r(body_ctx), text("Body"), text("SweptSolid"), list(&items)],
+                        );
+                        c.s.add("IFCPRODUCTDEFINITIONSHAPE", &[s(NONE), s(NONE), list(&[rep])])
+                    });
                     // LEFT: hinge on the door-local -X side; in the wall frame that is the
                     // `along` start unless the door is turned (side).
                     let op_type = match (door, side == hinge) {
@@ -1251,7 +1252,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         &[
                             s(NONE),
                             r(fpl),
-                            r(fds),
+                            fds.map_or(s(NONE), r),
                             s(NONE),
                             real(oh),
                             real(width),

@@ -336,7 +336,7 @@ fn derive_all(model: Model) -> Result<Derived, ddc_model::Error> {
         le.level = lv;
         le.reload()?;
         let z = le.elevation;
-        for m in le.scene().meshes {
+        for m in le.scene_panes().meshes {
             let k = le.sel_of_element(m.element).map_or(("join", lv), key);
             let i = *at.entry(k).or_insert_with(|| {
                 elems.push(Elem {

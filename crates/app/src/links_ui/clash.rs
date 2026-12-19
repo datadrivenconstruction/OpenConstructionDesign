@@ -69,7 +69,7 @@ pub fn host_bodies_in(
         if ed.reload().is_ok() {
             let z = ed.elevation;
             at.clear();
-            for m in ed.scene().meshes {
+            for m in ed.scene_panes().meshes {
                 let Some(s) = ed.sel_of_element(m.element) else {
                     continue;
                 };
