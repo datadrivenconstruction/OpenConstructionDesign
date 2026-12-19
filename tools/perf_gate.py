@@ -10,6 +10,8 @@ runs. The limit is the target, times how much slower this machine is than the re
 (`calib_cpu` against tools/perf_ref.json; never below 1), times PERF_HEADROOM (default 1.0).
 The scaling checks of crates/io (from_model, 4x elements must not cost much more than 4x time)
 pass when most of N runs pass. Any miss exits 1 with a table of measured value, limit and excess.
+REPORTS are times without a limit, for the trend: the work behind them is bounded by counts in the
+same tests. Only a report that was not printed is a miss.
 """
 import json
 import os
@@ -23,12 +25,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINE = re.compile(r"^(?P<name>[\w ]+): (?P<ms>[\d.]+) ms, target (?P<target>[\d.]+) ms bench_secs=(?P<secs>[\d.]+)", re.M)
 CALIB = re.compile(r"^calib: bench_secs=([\d.]+)", re.M)
 RATIO = re.compile(r"^from_model (\w+) n=\d+: .*ratio ([\d.]+)", re.M)
+REPORT = re.compile(r"^report ([^:\n]+): ([\d.]+) ms", re.M)
 TEST = re.compile(r"^test (\S+) \.\.\. (ok|FAILED)", re.M)
 APP = ["-p", "ddc-app", "--lib"]
 # (test, DDC_BENCH_SIDE): 50k walls; the two commits that assert at 10k walls in budget.rs
 BUDGETS = [("elem::budget::calib_cpu", "224")] + [(f"elem::budget::{n}", "224") for n in (
     "elem_plan_click_50k", "elem_hover_50k", "elem_box_select_50k", "elem_move_wall_50k", "elem_undo_50k",
     "cw_pick_50k")] + [(f"elem::budget::{n}", "100") for n in ("elem_property_commit_50k", "budget_door_edit_10k")]
+IO = ["-p", "ddc-io", "--lib"]
+REPORTS = [(APP, "readset_overhead_of_a_1000_item_plan"), (IO, "wall_flags_grow_in_step_with_the_walls")]
 TEST_TIMEOUT = 900  # seconds for one test run, building the 50k model included
 SCALE_LIMIT = {"columns": 8.0, "walls": 5.5}  # as asserted in crates/io/src/meshx.rs
 
@@ -59,6 +64,15 @@ def table(rows):
     return "\n".join(lines)
 
 
+def reports(outs):
+    """Lines (name, median ms, samples) of the times printed by the runs."""
+    got = {}
+    for out in outs:
+        for name, ms in REPORT.findall(out):
+            got.setdefault(name, []).append(float(ms))
+    return [f"{name:<52} {statistics.median(ms):>10.3f}  {', '.join(f'{x:.3f}' for x in ms)}" for name, ms in got.items()]
+
+
 def cargo(args, env=None, timeout=None):
     try:
         p = subprocess.run(["cargo", "test", "--release", "--locked", *args], cwd=ROOT, capture_output=True,
@@ -74,7 +88,7 @@ def main():
     deadline = time.time() + 60 * float(os.environ.get("PERF_DEADLINE_MIN", "60"))
     headroom = float(os.environ.get("PERF_HEADROOM", "1.0"))
     ref = json.load(open(os.path.join(ROOT, "tools", "perf_ref.json"), encoding="utf-8"))["calib_secs"]
-    for pkg in (APP, ["-p", "ddc-io", "--lib"]):
+    for pkg in (APP, IO):
         code, out = cargo([*pkg, "--no-run"])
         if code:
             print(out[-3000:])
@@ -111,7 +125,7 @@ def main():
     for i in range(n):
         if i and time.time() > deadline:
             break
-        _, out = cargo(["-p", "ddc-io", "--lib", "--", "--include-ignored", "--nocapture", "scale_linearly"], None, TEST_TIMEOUT)
+        _, out = cargo([*IO, "--", "--include-ignored", "--nocapture", "scale_linearly"], None, TEST_TIMEOUT)
         ratios = dict(RATIO.findall(out))
         print(f"[{time.time() - t0:5.0f}s] scaling run {i + 1}: {ratios}", flush=True)
         for name, v in TEST.findall(out):
@@ -126,6 +140,12 @@ def main():
         summary.append(f"{name.split('::')[-1]:<52} {', '.join(rs):<24} {SCALE_LIMIT[kind]}x  {passed}/{len(got)} ok")
         if passed * 2 <= len(got):
             bad.append(f"{name}: {len(got) - passed} of {len(got)} runs over {SCALE_LIMIT[kind]}x (ratios {', '.join(rs)})")
+    summary.append(f"{'time report (no limit)':<52} {'median ms':>10}  runs")
+    for pkg, name in REPORTS:
+        lines = reports(cargo([*pkg, "--", "--nocapture", name], None, TEST_TIMEOUT)[1] for _ in range(n))
+        summary += lines
+        if not lines:
+            bad.append(f"{name}: no time was reported")
     text = "\n".join(summary)
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):

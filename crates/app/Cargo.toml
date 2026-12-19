@@ -95,6 +95,7 @@ dxf-export = ["ddc-io/dxf-write"]
 sha2 = "0.10"
 
 [dev-dependencies]
+ddc-model = { path = "../model", features = ["sql-count"] }
 # DXF writer for drawing fixtures in tests only
 ddc-io = { path = "../io", features = ["dxf-write"] }
 # captures graphics validation errors in tests/offscreen_3d.rs; already in the tree: MIT OR Apache-2.0

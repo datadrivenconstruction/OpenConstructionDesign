@@ -357,22 +357,41 @@ mod tests {
     }
 
     /// `wall_flags` as the assistant's reads call it must grow in step with the model: a wall
-    /// looks at a few regions, however many walls its level has. Regions are counted, not time,
-    /// which a busy machine stretches.
+    /// looks at a few regions and takes as much SQL on a level of 10 000 walls as on one of 220.
+    /// Work is counted; the time, which a busy machine stretches, is a report of
+    /// tools/perf_gate.py. The work of the wall regions themselves: `ddc_geom::rooms`.
     #[test]
     fn wall_flags_grow_in_step_with_the_walls() {
-        for (levels, n) in [(1, 40), (1, 70), (10, 22)] {
-            let (m, count) = grid_model(levels, n);
+        use ddc_model::sql_count;
+        let mut small = None;
+        for (levels, n) in [(1, 10), (1, 40), (1, 70), (10, 22)] {
+            let (mut m, count) = grid_model(levels, n);
+            let t = web_time::Instant::now();
+            super::wall_flags(&m).unwrap();
+            eprintln!("report wall_flags of {levels} x {} walls: {:.3} ms", count / levels, t.elapsed().as_secs_f64() * 1e3);
+            m.count_sql().unwrap();
+            sql_count::take();
             super::LOOKED.with(|c| c.set(0));
             let all = super::wall_flags(&m).unwrap();
             let looked = super::LOOKED.with(|c| c.get());
+            let sql = sql_count::take();
             assert_eq!(all.len(), count);
             // the outer ring of the grid is exterior, every inner wall is interior
             let outside = all.values().filter(|v| **v).count();
             assert_eq!(outside, levels * 4 * n + levels * 2, "{n} cells wide");
-            eprintln!("WALLFLAGS {levels} levels x {count} walls: {looked} regions");
+            eprintln!("WALLFLAGS {levels} levels, {count} walls: {looked} regions, {sql:?}");
             assert!(looked >= count, "every wall is probed: {looked} for {count}");
             assert!(looked <= 16 * count, "{levels} levels, {count} walls looked at {looked} regions");
+            // rooms and properties: statements and steps per wall, the few of a level shared out
+            let per = |x: i64| x as f64 / count as f64;
+            let now = (per(sql.statements), per(sql.steps));
+            assert!(now.0 >= 1.0 && now.1 >= 1.0, "nothing was counted: {sql:?}");
+            assert!(now.0 <= 30.0 && now.1 <= 2000.0, "{levels} levels, {count} walls: {now:?} per wall");
+            let first = *small.get_or_insert(now);
+            assert!(
+                now.0 <= 1.25 * first.0 && now.1 <= 1.25 * first.1,
+                "{levels} levels, {count} walls: {now:?} statements and steps per wall, {first:?} on a small level"
+            );
         }
     }
 
