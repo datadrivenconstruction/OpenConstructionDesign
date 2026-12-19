@@ -853,6 +853,12 @@ impl Run<'_, '_, '_> {
             let mut two = [side(&h.a)?, side(&h.b)?];
             two.sort();
             let [(sa, a), (sb, b)] = two;
+            if tracing() {
+                for (table, id) in [&a, &b] {
+                    let run = (table == "mep_run").then(|| m.mep_run(*id).ok()).flatten();
+                    eprintln!("MEP-CROSS {sa} / {sb} {:.2?} {table}:{id} {:?}", h.at(), run.map(|r| (r.section.shape, r.points)));
+                }
+            }
             self.rep.crossings.push(Crossing { systems: format!("{sa} / {sb}"), level: h.level, a, b });
         }
         trace("crossings", t0);
