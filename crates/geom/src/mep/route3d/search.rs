@@ -475,6 +475,11 @@ impl<'a> Search<'a> {
         self.both_ways(n, d, c, c, c).0.is_finite() && self.free_of_tree(n, d, c, c)
     }
 
+    /// The edge crosses a slab at its edge, where the hole is cut smaller than the run.
+    pub fn tight(&mut self, n: u32, d: u8, c: f64) -> bool {
+        self.crossed(n, d, c, c).is_some_and(|i| i.tight > 0)
+    }
+
     /// The straight a target's port needs.
     pub fn reserve(&mut self, target: usize, r: Routed) {
         self.pending.push(r);

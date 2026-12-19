@@ -1326,7 +1326,8 @@ impl Grow<'_> {
         self.s.begin();
         let mut n = self.s.lat.node(e)?;
         while !level(self.s.lat.at(n).z) {
-            if !self.s.fits(n, dir, c) {
+            // a drop through a slab's edge is no straight way down: the search weighs it
+            if !self.s.fits(n, dir, c) || self.s.tight(n, dir, c) {
                 return None;
             }
             n = self.s.lat.step(n, dir)?;
