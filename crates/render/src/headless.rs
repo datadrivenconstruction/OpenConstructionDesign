@@ -299,6 +299,11 @@ pub fn render_rgba(
     size: (u32, u32),
     look: &Look<'_>,
 ) -> Result<Image, String> {
+    on_own_device(|device, queue, info| render_rgba_on(device, queue, info, scene, cam, size, look))
+}
+
+/// Runs `draw` on a device opened for it alone.
+fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::AdapterInfo) -> Result<T, String>) -> Result<T, String> {
     pollster::block_on(async {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
@@ -317,7 +322,7 @@ pub fn render_rgba(
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
             .map_err(|e| format!("no device: {e}"))?;
-        render_rgba_on(&device, &queue, &adapter.get_info(), scene, cam, size, look)
+        draw(&device, &queue, &adapter.get_info())
     })
 }
 
@@ -333,10 +338,26 @@ pub fn render_rgba_on(
     (w, h): (u32, u32),
     look: &Look<'_>,
 ) -> Result<Image, String> {
+    let rgba = render_bytes_on(device, queue, info, scene, cam, (w, h), look, wgpu::TextureFormat::Rgba8UnormSrgb)?;
+    Ok(Image { w, h, rgba })
+}
+
+/// The pixels of `render_rgba_on` as a target of `color_format` holds them, rows without padding.
+#[allow(clippy::too_many_arguments)]
+fn render_bytes_on(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    info: &wgpu::AdapterInfo,
+    scene: &Scene,
+    cam: &OrbitCamera,
+    (w, h): (u32, u32),
+    look: &Look<'_>,
+    color_format: wgpu::TextureFormat,
+) -> Result<Vec<u8>, String> {
     if w == 0 || h == 0 {
         return Err("empty frame".into());
     }
-    let color_format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let texel = color_format.block_copy_size(None).ok_or("no pixel size")?;
     let depth_format = wgpu::TextureFormat::Depth32Float;
     let tex = |format, usage| {
         device.create_texture(&wgpu::TextureDescriptor {
@@ -388,7 +409,7 @@ pub fn render_rgba_on(
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
-    let row = (w * 4).div_ceil(256) * 256;
+    let row = (w * texel).div_ceil(256) * 256;
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: row as u64 * h as u64,
@@ -493,15 +514,15 @@ pub fn render_rgba_on(
         .map_err(|e| format!("poll: {e}"))?;
     let rgba = {
         let d = slice.get_mapped_range();
-        let mut out = Vec::with_capacity((w * h * 4) as usize);
+        let mut out = Vec::with_capacity((w * h * texel) as usize);
         for y in 0..h as usize {
             let at = y * row as usize;
-            out.extend_from_slice(&d[at..at + (w * 4) as usize]);
+            out.extend_from_slice(&d[at..at + (w * texel) as usize]);
         }
         out
     };
     readback.unmap();
-    Ok(Image { w, h, rgba })
+    Ok(rgba)
 }
 
 fn srgb_to_linear(c: u8) -> f64 {
@@ -1374,38 +1395,60 @@ mod tests {
             scene_radius: 3.0,
             ..Default::default()
         };
-        // two samples: both frames on the accumulation path, only the bloom differs
+        // two samples: both frames on the accumulation path, only the bloom differs. The light of the
+        // frame before it is rounded to 8 bit: the glow is half a step of a channel there
         let shot = |bloom| {
-            render_rgba(&s, &cam, (96, 96), &Look { realistic: true, bloom, frames: 2, sky: Some(SkyPreset::Noon), ..Look::default() })
+            let look = Look { realistic: true, bloom, frames: 2, sky: Some(SkyPreset::Noon), ..Look::default() };
+            on_own_device(|d, q, i| render_bytes_on(d, q, i, &s, &cam, (96, 96), &look, wgpu::TextureFormat::Rgba16Float))
         };
         let (Ok(on), Ok(off)) = (shot(true), shot(false)) else {
             return eprintln!("offscreen skipped: no adapter");
         };
-        let sum = |i: &Image, x: usize, y: usize| px(i, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
-        assert!(sum(&off, 48, 48) > 600, "the sun's glint at the centre: {:?}", px(&off, 48, 48));
+        // normal halves only: a smaller light counts as none
+        let half = |b: &[u8]| {
+            let v = u16::from_le_bytes([b[0], b[1]]);
+            let (e, m) = (i32::from(v >> 10 & 31), f32::from(v & 1023));
+            if e == 0 { 0.0 } else { (1.0 + m / 1024.0) * 2f32.powi(e - 15) * if v >> 15 == 1 { -1.0 } else { 1.0 } }
+        };
+        let light = |i: &[u8], x: usize, y: usize| -> [f32; 3] { std::array::from_fn(|c| half(&i[(y * 96 + x) * 8 + c * 2..])) };
+        // what the screen shows, in steps of 8 bit but not rounded
+        let steps = |i: &[u8], x: usize, y: usize| {
+            light(i, x, y).map(|l| {
+                let l = l.clamp(0.0, 1.0);
+                255.0 * if l <= 0.003_130_8 { l * 12.92 } else { 1.055 * l.powf(1.0 / 2.4) - 0.055 }
+            })
+        };
+        let sum = |v: [f32; 3]| v.iter().sum::<f32>();
+        assert!(sum(steps(&off, 48, 48)) > 600.0, "the sun's glint at the centre: {:?}", steps(&off, 48, 48));
         // mean brightening (sum of channels) in rings around the glint
-        let ring = |r0: f32, r1: f32| {
-            let (mut g, mut n) = (0, 0);
+        let ring = |r0: f32, r1: f32, of: &dyn Fn(&[u8], usize, usize) -> [f32; 3]| {
+            let (mut g, mut n) = (0.0, 0);
             for y in 20..76_usize {
                 for x in 20..76_usize {
                     let d = ((x as f32 - 48.0).powi(2) + (y as f32 - 48.0).powi(2)).sqrt();
                     if (r0..r1).contains(&d) {
-                        g += sum(&on, x, y) - sum(&off, x, y);
+                        g += sum(of(&on, x, y)) - sum(of(&off, x, y));
                         n += 1;
                     }
                 }
             }
-            g as f32 / n as f32
+            g / n as f32
         };
-        let rings = [ring(2.0, 4.0), ring(4.0, 8.0), ring(8.0, 12.0), ring(12.0, 20.0)];
-        let seen = format!("rings {rings:?}, centre {:?} / {:?}, aside {:?} / {:?}", px(&on, 48, 48), px(&off, 48, 48), px(&on, 48, 20), px(&off, 48, 20));
+        let rings = |of: &dyn Fn(&[u8], usize, usize) -> [f32; 3]| [ring(2.0, 4.0, of), ring(4.0, 8.0, of), ring(8.0, 12.0, of), ring(12.0, 20.0, of)];
+        let (lit, shown) = (rings(&light), rings(&steps));
+        let seen = format!(
+            "light {lit:?}, steps {shown:?}, centre {:?} / {:?}, aside {:?} / {:?}",
+            steps(&on, 48, 48), steps(&off, 48, 48), steps(&on, 48, 20), steps(&off, 48, 20)
+        );
+        eprintln!("bloom rings: {seen}");
         // the glint saturates a core of some 8 pixels, where the bloom only spreads light out;
         // just outside it the frame brightens, less further out (subtle: 4% of the light)
-        assert!(sum(&off, 48, 48) > sum(&off, 48, 20) + 150, "a glint at the centre: {seen}");
-        assert!(rings[2] > 0.1, "glow around the glint: {seen}");
-        assert!(rings[2] > rings[3], "the glow fades outwards: {seen}");
+        assert!(sum(steps(&off, 48, 48)) > sum(steps(&off, 48, 20)) + 150.0, "a glint at the centre: {seen}");
+        assert!(shown[2] > 0.1, "glow around the glint: {seen}");
+        assert!(lit[2] > lit[3], "the glow fades outwards: {seen}");
         for (x, y) in [(1, 1), (94, 1), (1, 94), (94, 94)] {
-            assert!(diff(&px(&on, x, y), &px(&off, x, y)) <= 6, "far corner ({x},{y}) keeps its pixel");
+            let (a, b) = (steps(&on, x, y), steps(&off, x, y));
+            assert!((0..3).all(|c| (a[c] - b[c]).abs() <= 6.0), "far corner ({x},{y}) keeps its pixel");
         }
     }
 
