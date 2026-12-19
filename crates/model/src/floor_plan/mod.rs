@@ -42,6 +42,8 @@ pub struct Revised {
     /// Rooms in place with another size.
     pub resized: Vec<String>,
     pub kept: usize,
+    /// Rooms whose size asked for could not be met, with what came out and why.
+    pub missed: Vec<String>,
 }
 
 fn gross_of(b: &Brief) -> f64 {
@@ -190,7 +192,12 @@ pub fn propose(brief: &Brief, most: usize, stop: &dyn Fn() -> bool) -> Result<Ve
 
 /// `base` with the rooms of `brief`: the same corridor, stairs and, as far as it goes, the same places.
 pub fn revise(base: &Plan, brief: &Brief) -> Result<Revised, String> {
-    let storeys = brief.expand()?;
+    let mut storeys = brief.expand()?;
+    for (rs, was) in storeys.iter_mut().zip(&base.cfg.rooms) {
+        for r in rs {
+            r.firm = was.iter().find(|w| w.name == r.name).is_none_or(|w| w.firm || (w.area - r.area).abs() > 1e-6);
+        }
+    }
     let mut b = brief.clone();
     b.outline.clone_from(&base.brief.outline);
     b.storeys = base.brief.storeys;
@@ -216,7 +223,23 @@ pub fn revise(base: &Plan, brief: &Brief) -> Result<Revised, String> {
             }
         }
     }
-    Ok(Revised { plan, moved, resized, kept })
+    let mut missed = vec![];
+    for (k, (rs, s)) in storeys.iter().zip(&plan.drawn.storeys).enumerate() {
+        for q in rs.iter().filter(|q| q.firm) {
+            let Some(r) = s.rooms.iter().find(|r| r.name == q.name) else { continue };
+            let got = r.area();
+            if (got / q.area - 1.0).abs() > 0.03 {
+                let across = plan.cfg.across[k].iter().any(|x| plan.cfg.rooms[k][x.r].name == q.name);
+                let why = if across {
+                    "it fills the end of a wing up to the stairs or a passage, which stay in place".to_string()
+                } else {
+                    format!("the other rooms of its row are at their tolerance of {:.0} %", b.tol() * 100.0)
+                };
+                missed.push(format!("{}: {got:.1} m2 instead of {:.1}: {why}; change them too, raise tolerance, or plan without base", q.name, q.area));
+            }
+        }
+    }
+    Ok(Revised { plan, moved, resized, kept, missed })
 }
 
 fn r1(v: f64) -> f64 {

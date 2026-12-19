@@ -204,12 +204,44 @@ fn a_correction_changes_its_room_and_keeps_the_rest() {
     assert!(base.brief.same_shell(&b));
     let r = revise(&base, &b).expect("it fits");
     let area = |p: &Plan| p.drawn.storeys[0].rooms.iter().find(|r| r.name == "Waiting and reception").map_or(0.0, Room::area);
-    assert!((area(&r.plan) / 47.0 - 1.0).abs() <= 0.1, "{:.1} m2", area(&r.plan));
+    assert!((area(&r.plan) / 47.0 - 1.0).abs() <= 0.03, "{:.1} m2", area(&r.plan));
     assert!(area(&r.plan) > area(&base) + 1.0);
     assert!(r.moved.len() <= 4, "moved {:?}", r.moved);
     assert_eq!((r.plan.numbers.unreachable, r.plan.numbers.clash), (0, 0), "{:?}", r.plan.numbers.flaws);
     let stair = |p: &Plan| p.drawn.storeys[0].rooms[0].poly.clone();
     assert_eq!(stair(&r.plan).len(), stair(&base).len());
+}
+
+#[test]
+fn a_size_asked_for_is_met_or_the_answer_says_why() {
+    let mut bad = vec![];
+    for (name, v) in briefs().into_iter().filter(|b| ["clinic", "office", "school"].contains(&b.0)) {
+        let base = plans(&v).swap_remove(0);
+        let rooms: Vec<(String, f64)> =
+            base.drawn.storeys[0].rooms.iter().filter(|r| r.host.is_none() && r.unit.is_none()).filter_map(|r| Some((r.name.clone(), r.ask?))).take(6).collect();
+        for (room, was) in rooms {
+            for by in [0.88, 1.12, 1.25] {
+                let ask = (was * by * 10.0).round() / 10.0;
+                let mut b = base.brief.clone();
+                if b.change(&[json!({ "name": room, "area": ask })], &[]).is_err() {
+                    continue;
+                }
+                let what = format!("{name}: {room} from {was} to {ask} m2");
+                match revise(&base, &b) {
+                    Err(e) => log(&format!("SIZE {what}: {e}")),
+                    Ok(r) => {
+                        let got = r.plan.drawn.storeys[0].rooms.iter().find(|x| x.name == room).map_or(0.0, Room::area);
+                        log(&format!("SIZE {what}: {got:.1}, {:?}", r.missed));
+                        let told = r.missed.iter().any(|m| m.starts_with(&room) && m.contains(&format!("{got:.1} m2")));
+                        if (got / ask - 1.0).abs() > 0.03 && !told {
+                            bad.push(format!("{what}: {got:.1} and not a word"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 #[test]
@@ -501,10 +533,10 @@ fn moved(ring: &[[f64; 3]], deg: f64, away: P, mirror: bool, start: usize, round
         .collect()
 }
 
-#[test]
-fn the_plan_does_not_depend_on_where_the_outline_stands() {
+/// Outlines that stand somewhere else in the tests of the plan's own frame.
+fn standing() -> [(&'static str, Vec<[f64; 3]>); 6] {
     let flat = |v: &[(f64, f64)]| v.iter().map(|p| [p.0, p.1, 0.0]).collect::<Vec<_>>();
-    let shapes: [(&str, Vec<[f64; 3]>); 6] = [
+    [
         ("rectangle", flat(&[(0.0, 0.0), (32.0, 0.0), (32.0, 12.5), (0.0, 12.5)])),
         ("L", flat(&[(0.0, 0.0), (22.0, 0.0), (22.0, 14.0), (12.0, 14.0), (12.0, 40.0), (0.0, 40.0)])),
         (
@@ -514,7 +546,50 @@ fn the_plan_does_not_depend_on_where_the_outline_stands() {
         ("U", flat(&[(0.0, 0.0), (48.0, 0.0), (48.0, 22.0), (34.0, 22.0), (34.0, 12.0), (12.0, 12.0), (12.0, 32.0), (0.0, 32.0)])),
         ("bend", flat(&[(0.0, 0.0), (24.0, 0.0), (42.8, 10.85), (36.4, 21.93), (20.78, 12.91), (0.0, 12.91)])),
         ("curve", vec![[37.2, 0.0, 10.896], [0.0, 37.2, 0.0], [0.0, 24.0, -7.029], [24.0, 0.0, 0.0]]),
-    ];
+    ]
+}
+
+/// From every corner, at every angle, either way round: one normal form.
+#[test]
+fn an_outline_has_one_normal_form() {
+    let mut bad = vec![];
+    for (name, ring) in &standing() {
+        let curved = ring.iter().any(|p| p[2] != 0.0);
+        let form = |v: Vec<Vec<f64>>| shape::framed(&v.iter().map(|p| [p[0], p[1], p[2]]).collect::<Vec<_>>(), &|_| 0.0).ring;
+        let first = form(moved(ring, 0.0, (0.0, 0.0), false, 0, !curved));
+        for deg in (0..360).step_by(3) {
+            for mirror in [false, true] {
+                for start in 0..ring.len() {
+                    let got = form(moved(ring, f64::from(deg), (812.3, -77.7), mirror, start, !curved));
+                    let off = got.iter().zip(&first).map(|(a, b)| dist(*a, *b)).fold(0.0, f64::max);
+                    if got.len() != first.len() || off > 1e-9 {
+                        bad.push(format!("{name} at {deg}, mirrored {mirror}, from corner {start}: {off:.4} m off"));
+                    }
+                }
+            }
+        }
+    }
+    bad.iter().take(40).for_each(|b| log(&format!("FORM bad: {b}")));
+    assert!(bad.is_empty(), "{} differ, first {:?}", bad.len(), bad.first());
+}
+
+/// Two copies of a corner on either side of a rounding step are one corner.
+#[test]
+fn outlines_are_joined_by_their_corners_at_any_place() {
+    for k in 0..400 {
+        let a = f64::from(k) * 0.9f64.to_radians();
+        let at = |x: f64, y: f64, e: f64| (x * a.cos() - y * a.sin() + 0.000_05 + e, x * a.sin() + y * a.cos() + 0.000_05 - e);
+        let one = vec![at(0.0, 0.0, 0.0), at(9.0, 0.0, 0.0), at(9.0, 5.0, 0.0), at(0.0, 5.0, 0.0)];
+        let two = vec![at(0.0, 5.0, 1e-12), at(4.0, 5.0, 1e-12), at(4.0, 11.0, 0.0), at(0.0, 11.0, 0.0)];
+        let three = vec![at(4.0, 5.0, -1e-12), at(9.0, 5.0, 1e-12), at(9.0, 11.0, 0.0), at(4.0, 11.0, -1e-12)];
+        let r = geo::weld(&[one, two, three], false);
+        assert!(r.len() == 1 && (area(&r[0]) - 99.0).abs() < 1e-6, "step {k}: {} rings", r.len());
+    }
+}
+
+#[test]
+fn the_plan_does_not_depend_on_where_the_outline_stands() {
+    let shapes = standing();
     let mut bad = vec![];
     for (name, ring) in &shapes {
         let curved = ring.iter().any(|p| p[2] != 0.0);
@@ -536,7 +611,8 @@ fn the_plan_does_not_depend_on_where_the_outline_stands() {
             continue;
         };
         for deg in [0.0, 7.0, 17.0, 33.0, 45.0, 71.0, 90.0] {
-            for (away, mirror, start) in [((0.0, 0.0), false, 0), ((1234.5, -987.3), false, 0), ((0.0, 0.0), true, 0), ((-310.0, 55.5), true, 3), ((0.0, 0.0), false, 2)] {
+            let all = (0..if deg == 45.0 { ring.len() } else { 0 }).map(|s| ((0.0, 0.0), false, s));
+            for (away, mirror, start) in all.chain([((0.0, 0.0), false, 0), ((1234.5, -987.3), false, 0), ((0.0, 0.0), true, 0), ((-310.0, 55.5), true, 3), ((0.0, 0.0), false, 2)]) {
                 let what = format!("{name} turned by {deg}, moved by {away:?}, mirrored {mirror}, from corner {start}");
                 match look(moved(ring, deg, away, mirror, start, !curved), start) {
                     None => bad.push(format!("{what}: no plan")),

@@ -203,17 +203,31 @@ pub fn places(g: &Seg, items: &[Item], rooms: &[Req], tol: f64, lines: &[f64]) -
             sum = g.cap;
         }
     }
-    let f = g.cap / sum;
+    let firm: Vec<bool> = items.iter().map(|it| std::iter::once(&it.r).chain(&it.n).any(|i| rooms[*i].firm)).collect();
+    let held: f64 = ar.iter().zip(&firm).filter(|x| *x.1).map(|x| x.0).sum();
+    // rooms of a size asked for keep it as long as the others of the row stay within their tolerance
+    let (f, kept) = if held > 0.0 && sum - held > 1e-6 {
+        let f = ((g.cap - held) / (sum - held)).clamp(1.0 - tol, 1.0 + tol);
+        (f, (g.cap - f * (sum - held)) / held)
+    } else {
+        (g.cap / sum, g.cap / sum)
+    };
+    // others at their limit and still no place: all share what is missing or over
+    let (f, kept) = if kept < 0.5 { (g.cap / sum, g.cap / sum) } else { (f, kept) };
+    if held > 0.0 {
+        cost += 60.0 * (kept - 1.0).abs() / tol;
+    }
+    let share = |k: usize| if firm[k] { kept } else { f };
     let x = (f - 1.0).abs() / tol;
     cost += items.len() as f64 * if x <= 1.0 { 0.25 * x * x } else { 0.25 + 25.0 * (x - 1.0) };
     let (mut s, mut acc, last) = (g.s0, 0.0, items.len() - 1);
     let mut out = vec![];
     for (k, it) in items.iter().enumerate() {
-        acc += ar[k] * f;
+        acc += ar[k] * share(k);
         let e = if k < last { g.at(acc.min(g.cap)) } else { g.s1 };
         let r = &rooms[it.r];
         let w = (e - s).max(1e-6);
-        let d = ar[k] * f / w;
+        let d = ar[k] * share(k) / w;
         let ca = s.max(g.e0);
         let cw = e.min(g.e1) - ca;
         if cw < 1.25 {
@@ -248,7 +262,7 @@ pub fn places(g: &Seg, items: &[Item], rooms: &[Req], tol: f64, lines: &[f64]) -
         let lf = g.notch && k == 0;
         let mut front = (ca, ca + cw);
         if !it.n.is_empty() || lf {
-            let small: Vec<(f64, f64)> = it.n.iter().map(|i| (rooms[*i].area * f, rooms[*i].side)).collect();
+            let small: Vec<(f64, f64)> = it.n.iter().map(|i| (rooms[*i].area * share(k), rooms[*i].side)).collect();
             let (sp, bad) = bay(cw, d, &small, lf);
             cost += bad * 3.0 + 0.3 * it.n.len() as f64;
             if r.kind == FLAT {
@@ -863,7 +877,7 @@ pub fn configs(a: &Ask, only: Option<&[(usize, Way)]>, stop: &dyn Fn() -> bool) 
 
 /// The room across a wing's end at area `want`, clear of stairs and passages and without a sliver
 /// left beside a stair.
-fn fit_end(sh: &Shape, core: &[Core], t: Across, want: f64) -> Across {
+fn fit_end(sh: &Shape, core: &[Core], t: Across, want: f64, firm: bool) -> Across {
     let p = &sh.p[t.piece];
     let Some(mut w) = p.wide(t.end, want) else { return t };
     let room = |a: f64, b: f64| if t.end == 0 { a - p.lo } else { p.hi - b };
@@ -875,7 +889,7 @@ fn fit_end(sh: &Shape, core: &[Core], t: Across, want: f64) -> Across {
     }
     for q in core.iter().filter(|q| q.piece == t.piece) {
         let gap = room(q.a, q.b) - w;
-        if gap > 0.0 && gap < 1.6 && gap / w < 0.1 {
+        if gap > 0.0 && gap < 1.6 && gap / w < if firm { 0.02 } else { 0.1 } {
             w += gap;
         }
     }
@@ -1089,7 +1103,7 @@ pub fn rearrange(old: &Cfg, storeys: &[Vec<Req>], iters: usize) -> Option<Cfg> {
         for t in &old.across[k] {
             if let Some(r) = find(t.r) {
                 let t2 = Across { r, ..*t };
-                across.push(if rs[r].area == was[t.r].area { t2 } else { fit_end(&cfg.sh, &cfg.core, t2, rs[r].area) });
+                across.push(if rs[r].area == was[t.r].area { t2 } else { fit_end(&cfg.sh, &cfg.core, t2, rs[r].area, rs[r].firm) });
             }
         }
         cfg.across[k] = across;

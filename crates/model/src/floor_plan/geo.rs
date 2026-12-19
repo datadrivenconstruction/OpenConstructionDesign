@@ -150,32 +150,41 @@ pub fn shared(p: &[P], q: &[P]) -> Vec<(P, P)> {
 /// Union of outlines that only touch: shared stretches cancel, the rest is chained, largest first.
 /// `keep` leaves the points of straight runs in.
 pub fn weld(polys: &[Vec<P>], keep: bool) -> Vec<Vec<P>> {
-    type K = (i64, i64);
-    let key = |p: P| -> K { ((p.0 * 1e4).round() as i64, (p.1 * 1e4).round() as i64) };
-    let pts: Vec<P> = polys.iter().flatten().copied().collect();
+    // corners are told apart by their number: rounded coordinates could part two copies of one corner
+    type K = usize;
+    let mut pts: Vec<P> = vec![];
+    let ids: Vec<Vec<K>> = polys
+        .iter()
+        .map(|p| {
+            p.iter()
+                .map(|q| {
+                    pts.iter().position(|r| dist(*r, *q) < 1e-4).unwrap_or_else(|| {
+                        pts.push(*q);
+                        pts.len() - 1
+                    })
+                })
+                .collect()
+        })
+        .collect();
     let mut cnt: BTreeMap<(K, K), P> = BTreeMap::new();
-    for p in polys {
-        for i in 0..p.len() {
-            let (a, b) = (p[i], p[(i + 1) % p.len()]);
-            let l = dist(a, b);
-            if l < 1e-6 {
+    for r in &ids {
+        for i in 0..r.len() {
+            let (x, y) = (r[i], r[(i + 1) % r.len()]);
+            if x == y {
                 continue;
             }
-            let u = unit(sub(b, a));
-            let mut ts = vec![0.0, l];
-            for q in &pts {
-                let d = sub(*q, a);
-                let t = dot(u, d);
-                if cross(u, d).abs() < 1e-5 && t > 1e-5 && t < l - 1e-5 {
-                    ts.push(t);
+            let (a, b) = (pts[x], pts[y]);
+            let (u, l) = (unit(sub(b, a)), dist(a, b));
+            let mut on: Vec<(f64, K)> = vec![(0.0, x), (l, y)];
+            for (k, q) in pts.iter().enumerate() {
+                let (t, off) = (dot(u, sub(*q, a)), cross(u, sub(*q, a)));
+                if k != x && k != y && off.abs() < 1e-4 && t > 0.0 && t < l {
+                    on.push((t, k));
                 }
             }
-            ts.sort_by(f64::total_cmp);
-            for w in ts.windows(2) {
-                if w[1] - w[0] > 1e-4 {
-                    let (x, y) = (add(a, u, w[0]), add(a, u, w[1]));
-                    cnt.insert((key(x), key(y)), x);
-                }
+            on.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for w in on.windows(2) {
+                cnt.insert((w[0].1, w[1].1), pts[w[0].1]);
             }
         }
     }

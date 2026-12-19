@@ -96,6 +96,9 @@ pub fn plan_rooms(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String>
                 o.put("moved", &json!(some(&r.moved)));
                 o.put("resized", &json!(some(&r.resized)));
                 o.put("kept", &json!(r.kept));
+                if !r.missed.is_empty() {
+                    o.put_own("size_not_met", &json!(r.missed));
+                }
                 (vec![r.plan], dropped)
             } else {
                 o.put("base", &json!(id.trim()));

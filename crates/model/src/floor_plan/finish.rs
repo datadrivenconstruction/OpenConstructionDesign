@@ -87,7 +87,7 @@ pub struct Drawn {
 
 /// Walls of a row moved onto structure lines and round positions where the areas allow it; one
 /// position per wall between rooms.
-fn snap(g: &Seg, main: &[Place], ask: &[f64], spare: &[bool], side: &[f64], lines: &[f64], tol: f64) -> Vec<f64> {
+fn snap(g: &Seg, main: &[Place], ask: &[f64], spare: &[bool], firm: &[bool], side: &[f64], lines: &[f64], tol: f64) -> Vec<f64> {
     let n = main.len();
     let old: Vec<f64> = main.iter().map(|x| x.b).collect();
     if n < 2 {
@@ -110,7 +110,7 @@ fn snap(g: &Seg, main: &[Place], ask: &[f64], spare: &[bool], side: &[f64], line
                 }
                 let dev = (g.area_between(*s, e) / ask[i] - 1.0).abs();
                 let lim = (tol * 0.85).max(own[i] + 0.005);
-                let mut v = c + if spare[i] { 0.0 } else { 4.0 * (dev / tol).powi(2) };
+                let mut v = c + if spare[i] { 0.0 } else { if firm[i] { 200.0 } else { 4.0 } * (dev / tol).powi(2) };
                 if !spare[i] && dev > lim {
                     v += 30.0 * (dev - lim) / tol + if dev > tol && own[i] <= tol { 1000.0 } else { 0.0 };
                 }
@@ -217,7 +217,8 @@ fn row_rooms(cfg: &Cfg, k: usize, gi: usize, spare_no: &mut usize, out: &mut Vec
         .collect();
     let spare: Vec<bool> = its.iter().map(|it| rooms[it.r].kind == SPARE).collect();
     let side: Vec<f64> = its.iter().map(|it| rooms[it.r].side).collect();
-    let ends = snap(g, &main, &ask, &spare, &side, &sh.lines[g.piece], cfg.tol);
+    let firm: Vec<bool> = its.iter().map(|it| std::iter::once(&it.r).chain(&it.n).any(|i| rooms[*i].firm)).collect();
+    let ends = snap(g, &main, &ask, &spare, &firm, &side, &sh.lines[g.piece], cfg.tol);
     let mut a = g.s0;
     for (j, it) in its.iter().enumerate() {
         let b = ends[j];

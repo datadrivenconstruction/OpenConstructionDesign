@@ -56,6 +56,8 @@ pub struct Req {
     pub near: Vec<String>,
     /// Rooms of a flat.
     pub rooms: Vec<Req>,
+    /// Its size was asked for in a correction: the other rooms give way.
+    pub firm: bool,
 }
 
 impl Req {
@@ -222,6 +224,7 @@ fn one_by_one(list: &[BriefRoom], path: &str, bad: &mut Vec<String>) -> Vec<(Req
                 link: full(&r.link),
                 near: full(&r.near),
                 rooms: inner.clone(),
+                firm: false,
             };
             out.push((req, r.storey.clone()));
         }
