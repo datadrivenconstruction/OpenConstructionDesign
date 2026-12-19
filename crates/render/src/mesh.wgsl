@@ -514,6 +514,8 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     o.color = shade(i);
     o.depth = line_depth(i);
+    // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
+    if (o.depth <= 0.0) { discard; }
     return o;
 }
 
