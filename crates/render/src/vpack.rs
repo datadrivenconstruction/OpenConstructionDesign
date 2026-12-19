@@ -677,8 +677,8 @@ mod tests {
             let e = angle_deg(unoct(x.n), Vec3::new(-dx, -dy, 1.0).normalize());
             assert!(e < 2.0, "{e}");
         }
-        // a colour tag keeps flat faces
-        m.tag = crate::scene::tag_rgb([200, 10, 10], false);
+        // a section fill keeps flat faces (colour faces of services are shaded smooth)
+        m.tag = crate::style::cap_tag([200, 10, 10]);
         let s = same_triangles(&m, false, false);
         // flat fill of the wave: no more vertices than triangles, and fewer than three per triangle
         assert!(

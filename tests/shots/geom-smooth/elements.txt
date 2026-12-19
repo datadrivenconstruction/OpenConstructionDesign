@@ -1,0 +1,29 @@
+size 1366x1000
+scale 1
+run arch.column
+at 0,0
+key Escape
+key Escape
+run mep.pipe
+at 3,0
+at 6,0
+at 6,3
+key Escape
+key Escape
+mode wall
+at -4,0
+at -4,4
+key Escape
+key Escape
+run view.3d
+wait 2
+fit
+cam 9,-9,6 1,1,1
+wait 2
+shot smooth_overview.png
+cam 1.5,-1.5,1.2 0,0,1
+wait 2
+shot smooth_column.png
+cam 7.5,-1.5,1.5 6,0,0.5
+wait 2
+shot smooth_elbow.png

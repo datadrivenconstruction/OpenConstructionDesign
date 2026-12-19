@@ -213,10 +213,7 @@ pub fn gauss(a: f64, b: f64, f: impl Fn(f64) -> f64) -> f64 {
 
 /// Angle step that keeps the chord within `sag` of a circle of radius `r`.
 fn step_for(r: f64, sag: f64) -> f64 {
-    if r <= sag {
-        return PI / 8.0;
-    }
-    (2.0 * (1.0 - sag / r).acos()).clamp(1e-5, PI / 8.0)
+    crate::tess::arc_step(r, sag).max(1e-5)
 }
 
 fn seg_dist_pt(p: V3, a: V3, b: V3) -> f64 {

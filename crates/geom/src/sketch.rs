@@ -348,12 +348,7 @@ impl SketchCurve {
 }
 
 fn arc_steps(r: f64, sweep: f64, sag: f64) -> usize {
-    let step = if r <= sag {
-        PI / 8.0
-    } else {
-        (2.0 * (1.0 - sag / r).acos()).min(PI / 8.0)
-    };
-    (sweep / step).ceil().max(1.0) as usize
+    (sweep / crate::tess::arc_step(r, sag)).ceil().max(1.0) as usize
 }
 
 fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
