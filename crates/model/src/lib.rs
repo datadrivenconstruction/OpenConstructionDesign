@@ -918,6 +918,15 @@ impl Model {
         Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
     }
 
+    /// `f` over the bytes `to_bytes` gives, without the two copies in between (autosave of the page).
+    /// Refused inside an open transaction: those bytes would be half an edit.
+    pub fn with_file_bytes<R>(&mut self, f: impl FnOnce(&[u8]) -> R) -> Result<R, Error> {
+        if !self.db.is_autocommit() {
+            return Err(Error::Invalid("a write is open".into()));
+        }
+        Ok(f(&self.db.serialize(rusqlite::MAIN_DB)?))
+    }
+
     /// View-only (browser on a tablet or phone): SQLite itself refuses every write
     /// (`PRAGMA query_only`), so no tool, script or AI step can change the model.
     pub fn set_query_only(&self, on: bool) -> Result<(), Error> {

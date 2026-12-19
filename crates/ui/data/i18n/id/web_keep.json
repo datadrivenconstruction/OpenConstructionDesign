@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Pekerjaan Anda masih di sini",
+ "web_keep.body": "Peramban ini menyimpan pekerjaan Anda yang belum disimpan dari pukul {time}. Pekerjaan itu tetap di komputer ini dan tidak dikirim ke mana pun.",
+ "web_keep.open": "Buka",
+ "web_keep.discard": "Buang",
+ "web_keep.full": "Tidak ada ruang di peramban untuk salinan pekerjaan Anda. Simpan berkas.",
+ "web_keep.refused": "Peramban ini tidak menyimpan salinan pekerjaan Anda (jendela privat atau penyimpanan diblokir). Simpan berkas.",
+ "web_keep.damaged": "Salinan yang disimpan tidak dapat dibuka."
+}
