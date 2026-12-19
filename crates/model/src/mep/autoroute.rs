@@ -307,7 +307,7 @@ fn way_out(p: &WorldPort) -> Option<Routed> {
         return None;
     }
     let s = Section::new(p.domain, shape);
-    let r = mep::default_bend_radius(&s, false).max(mep::default_bend_radius(&s, true));
+    let r = ddc_geom::mep::default_bend_radius(&s, false).max(ddc_geom::mep::default_bend_radius(&s, true));
     let c = half(&s);
     let a = pv(p.at);
     Some(Routed { a, b: a + d.normalized() * (r * 1.05 + c + GAP), clearance: c, lift: c })
