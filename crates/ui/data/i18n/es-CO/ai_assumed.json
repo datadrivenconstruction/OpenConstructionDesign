@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Supuesto: {values}.",
+ "ai.assumed.dead": "acabados {v} kN/m²",
+ "ai.assumed.live": "sobrecarga de uso {v} kN/m²",
+ "ai.assumed.roof": "cubierta {v} kN/m²",
+ "ai.assumed.prelim": "Sin cargas de viento, sismo ni grúa. Preliminar, un ingeniero debe comprobarlo."
+}

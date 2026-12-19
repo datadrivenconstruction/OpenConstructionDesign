@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Παραδοχή: {values}.",
+ "ai.assumed.dead": "τελειώματα {v} kN/m²",
+ "ai.assumed.live": "κινητό φορτίο {v} kN/m²",
+ "ai.assumed.roof": "στέγη {v} kN/m²",
+ "ai.assumed.prelim": "Χωρίς φορτία ανέμου, σεισμού ή γερανού. Προκαταρκτικό, ένας μηχανικός πρέπει να το ελέγξει."
+}
