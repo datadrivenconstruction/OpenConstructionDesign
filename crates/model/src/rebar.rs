@@ -1336,8 +1336,9 @@ fn stirrups(
     rule: PathLayout,
     hk: Hook,
 ) -> Result<Vec<Piece>, &'static str> {
-    let Sect::Rect { y0, y1, z0, z1 } = sect else {
-        return Err("host_shape");
+    let (y0, y1, z0, z1) = match sect {
+        Sect::Rect { y0, y1, z0, z1 } => (y0, y1, z0, z1),
+        Sect::Circle { cy, cz, r } => return hoops(h, len, (cy, cz, r), column, t, rule),
     };
     let d = t.d;
     let [x0c, x1c, y0c, y1c, z0c, z1c] = h.lin_cov(column);
@@ -1370,6 +1371,42 @@ fn stirrups(
             hooks: (hk, hk),
             // outer dimensions of a closed stirrup: axis + d
             dims: vec![a + d, b + d],
+            ligature: true,
+        })
+        .collect())
+}
+
+/// Round ties of a circular member: a ring of two half arcs inside the cover at every position.
+fn hoops(
+    h: &Host,
+    len: f64,
+    (cy, cz, r): (f64, f64, f64),
+    column: bool,
+    t: &RebarType,
+    rule: PathLayout,
+) -> Result<Vec<Piece>, &'static str> {
+    let d = t.d;
+    let [x0c, x1c, y0c, ..] = h.lin_cov(column);
+    let rc = r - y0c - d / 2.0;
+    if rc <= d {
+        return Err("too_small");
+    }
+    let path = vec![
+        Prim2::Arc { c: v2(0.0, 0.0), r: rc, a0: 0.0, sweep: PI },
+        Prim2::Arc { c: v2(0.0, 0.0), r: rc, a0: PI, sweep: PI },
+    ];
+    let xs = rb::positions(x0c + d / 2.0, len - x1c - d / 2.0, rule);
+    if xs.len() > MAX_BARS {
+        return Err("too_many");
+    }
+    Ok(xs
+        .into_iter()
+        .map(|x| Piece {
+            bar: Bar { d, o: h.f.at(v3(x, cy, cz)), u: h.f.ey, v: h.f.ez, path: path.clone() },
+            rtype: t.id,
+            shape: ShapeCode::Stirrup,
+            hooks: (Hook::None, Hook::None),
+            dims: vec![2.0 * rc + d, 2.0 * rc + d],
             ligature: true,
         })
         .collect())
