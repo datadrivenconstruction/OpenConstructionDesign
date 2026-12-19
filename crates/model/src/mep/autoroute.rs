@@ -2806,30 +2806,20 @@ pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -
     // it and the slab's edge or an opening beside it is cut away with it
     const STRIP: f64 = 0.05;
     let (mut lo, mut hi) = (lo, hi);
-    // how far the slab reaches past a side, measured from its two ends and its middle
-    let reach = |pts: [V2; 3], u: V2| pts.iter().map(|q| rin(ring, *q, u)).fold(f64::INFINITY, f64::min);
-    let mx = (lo.x + hi.x) / 2.0;
-    let my = (lo.y + hi.y) / 2.0;
-    let d = [
-        reach([lo, v2(lo.x, hi.y), v2(lo.x, my)], v2(-1.0, 0.0)),
-        reach([v2(hi.x, lo.y), hi, v2(hi.x, my)], v2(1.0, 0.0)),
-        reach([lo, v2(hi.x, lo.y), v2(mx, lo.y)], v2(0.0, -1.0)),
-        reach([v2(lo.x, hi.y), hi, v2(mx, hi.y)], v2(0.0, 1.0)),
-    ];
-    let inside_now = |p: V2| ddc_geom::predicates::point_in_ring(p, ring) >= 0;
-    // a side already past the edge comes back to it; one a sliver short of it goes to it
-    let out = |p: V2| !inside_now(p);
-    if d[0] < STRIP || out(lo) || out(v2(lo.x, hi.y)) {
-        lo.x = if out(v2(lo.x, my)) { lo.x + rin(ring, v2(lo.x, my), v2(1.0, 0.0)) } else { lo.x - d[0] };
+    let (bl, bh) = ring.iter().fold((v2(f64::INFINITY, f64::INFINITY), v2(f64::NEG_INFINITY, f64::NEG_INFINITY)), |(a, b), p| {
+        (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y)))
+    });
+    if lo.x - bl.x < STRIP {
+        lo.x = bl.x;
     }
-    if d[1] < STRIP || out(hi) || out(v2(hi.x, lo.y)) {
-        hi.x = if out(v2(hi.x, my)) { hi.x - rin(ring, v2(hi.x, my), v2(-1.0, 0.0)) } else { hi.x + d[1] };
+    if lo.y - bl.y < STRIP {
+        lo.y = bl.y;
     }
-    if d[2] < STRIP || out(lo) || out(v2(hi.x, lo.y)) {
-        lo.y = if out(v2(mx, lo.y)) { lo.y + rin(ring, v2(mx, lo.y), v2(0.0, 1.0)) } else { lo.y - d[2] };
+    if bh.x - hi.x < STRIP {
+        hi.x = bh.x;
     }
-    if d[3] < STRIP || out(hi) || out(v2(lo.x, hi.y)) {
-        hi.y = if out(v2(mx, hi.y)) { hi.y - rin(ring, v2(mx, hi.y), v2(0.0, -1.0)) } else { hi.y + d[3] };
+    if bh.y - hi.y < STRIP {
+        hi.y = bh.y;
     }
     for h in holes {
         // an opening across the whole side: the side ends at it, or joins it over a sliver
@@ -2856,26 +2846,6 @@ pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -
         && [lo, v2(hi.x, lo.y), hi, v2(lo.x, hi.y)].iter().all(|p| on(*p))
         && !ring.iter().any(|p| p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y);
     ok.then_some((lo, hi))
-}
-
-/// From a point along `u` to the first edge of the ring (0 when none lies ahead).
-fn rin(ring: &[V2], q: V2, u: V2) -> f64 {
-    let mut best = f64::INFINITY;
-    for i in 0..ring.len() {
-        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-        let e = b - a;
-        let den = u.x * e.y - u.y * e.x;
-        if den.abs() < 1e-12 {
-            continue;
-        }
-        let w = a - q;
-        let t = (w.x * e.y - w.y * e.x) / den;
-        let s = (w.x * u.y - w.y * u.x) / den;
-        if t > -1e-9 && (-1e-9..=1.0 + 1e-9).contains(&s) {
-            best = best.min(t.max(0.0));
-        }
-    }
-    if best.is_finite() { best } else { 0.0 }
 }
 
 /// Strictly inside the ring.
