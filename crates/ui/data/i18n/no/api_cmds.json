@@ -84,6 +84,7 @@
  "api.cmd.merge_copy": "Slå sammen en kollegas kopi",
  "api.cmd.source_reimport": "Importer en IFC-kilde på nytt fra filen",
  "api.cmd.set_3d_view": "Zoom 3D-visningen til passende størrelse eller slå snittboksen av eller på",
+ "api.cmd.underlay_on_sheets": "List opp plasserte underlag og slå dem på for ark og utskrift",
  "api.cmd.list_groups": "Vis elementgrupper med forekomster og medlemmer",
  "api.cmd.list_boundary_links": "Vis konturkanter og veggene de følger",
  "api.cmd.render_sheet": "Bilde utenfor skjerm av et tegningsark",

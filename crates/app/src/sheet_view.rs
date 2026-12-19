@@ -910,6 +910,16 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         .collect();
     let act_k = st.active_vp.and_then(vp_index);
 
+    // the reference drawings lie under everything else
+    for d in crate::drawing::sheets::of_sheet(&ed.model, id, &c, &ed.underlays) {
+        let off = if moving_k.contains(&d.vp()) { delta } else { [0.0, 0.0] };
+        let mut p = painter.clone();
+        if act_k.is_some_and(|k| k != d.vp()) {
+            p.multiply_opacity(0.3);
+        }
+        d.paint(&p, &|q| to_s([q[0] + off[0], q[1] + off[1]]), (t.cut, t.paper));
+    }
+
     // sheet drawing
     for (vp, m) in &d.marks {
         let off = if vp.is_some_and(|k| moving_k.contains(&k)) {

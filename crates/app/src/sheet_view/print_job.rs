@@ -207,6 +207,7 @@ fn free_name(target: &Path) -> PathBuf {
 struct Work {
     label: String,
     drawing: io::SheetDrawing,
+    under: Vec<crate::drawing::sheets::Placed>,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
 }
@@ -311,7 +312,8 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
         }
     };
     if w.pdf.is_some() || w.svg.is_some() || book.is_some() {
-        let page = w.drawing.to_pdf_sheet();
+        let mut page = w.drawing.to_pdf_sheet();
+        crate::drawing::sheets::add_to(&mut page, &w.under);
         if let Some(path) = &w.svg {
             let o = ddc_io::svg::Options {
                 title: w.label.clone(),
@@ -626,8 +628,12 @@ impl PrintJob {
             Ok(c) => {
                 let warned = c.warnings.iter().map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(warned);
+                let win = io::pictures::windows(&ed.model, item.id, &c);
+                let heavy = ed.underlays.warnings(&win).map(|w| format!("{}: {w}", item.label));
+                self.out.warnings.extend(heavy);
                 self.pending = Some(ToWorker::Sheet(Box::new(Work {
                     label: item.label.clone(),
+                    under: crate::drawing::sheets::place(&win, &ed.underlays.list),
                     drawing: c.drawing,
                     pdf: item.pdf.clone(),
                     svg: item.svg.clone(),
@@ -757,6 +763,54 @@ mod tests {
         };
         assert!(!run(false, &dir), "SVG files were counted as a PDF");
         assert!(run(true, &dir.join("set.pdf")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A picture of a reference drawing is decoded and written by the worker, in PDF and SVG.
+    #[test]
+    fn pictures_of_a_drawing_are_printed() {
+        let (mut ed, a, _) = two_sheets();
+        let lv = ed.model.add_level("P", 0.0).unwrap();
+        let view = ddc_model::ViewportDef {
+            sheet: a,
+            view: ddc_model::ViewRef::Plan { level: lv, cut: 1.2 },
+            scale: 100.0,
+            center: (200.0, 150.0),
+            crop: Some([0.0, 0.0, 8.0, 6.0]),
+            title: String::new(),
+        };
+        ed.model.add_viewport(&view).unwrap();
+        let mut file = vec![];
+        let mut e = png::Encoder::new(&mut file, 2, 2);
+        e.set_color(png::ColorType::Rgba);
+        e.set_depth(png::BitDepth::Eight);
+        let mut to = e.write_header().unwrap();
+        to.write_image_data(&[200; 16]).unwrap();
+        to.finish().unwrap();
+        let mut u = ddc_io::drawing_model::Underlay::default();
+        u.images.push(ddc_io::drawing_model::UImage {
+            layer: "0".into(),
+            corners: [(1.0, 1.0), (3.0, 1.0), (3.0, 2.0), (1.0, 2.0)],
+            uv: [(0.0, 0.0), (1.0, 1.0)],
+            path: "a.png".into(),
+            data: std::sync::Arc::new(file),
+        });
+        let mut ds = crate::drawing::Drawings::default();
+        ds.add_underlay(u, 1.0, "plan", None, lv, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+        let dir = temp("pictures");
+        let mut p = Print::new(None);
+        p.svg = true;
+        let mut images = |on: bool, name: &str| {
+            ds.list[0].on_sheets = on;
+            ed.underlays = ds.on_sheets();
+            print_to(&ed, true, &p, &[a], &dir.join(name)).unwrap();
+            let pdf = std::fs::read(dir.join(name)).unwrap();
+            let svg = std::fs::read_to_string(dir.join("A-101 - a.svg")).unwrap();
+            let n = b"/Subtype /Image";
+            (pdf.windows(n.len()).filter(|w| w == n).count() > 0, svg.contains("<image"))
+        };
+        assert_eq!(images(false, "none.pdf"), (false, false));
+        assert_eq!(images(true, "one.pdf"), (true, true));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

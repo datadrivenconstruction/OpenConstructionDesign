@@ -84,6 +84,7 @@
  "api.cmd.merge_copy": "合并同事的副本",
  "api.cmd.source_reimport": "从文件重新导入 IFC 源",
  "api.cmd.set_3d_view": "缩放三维视图以适应，或开关其剖面框",
+ "api.cmd.underlay_on_sheets": "列出已放置的底图，并切换其在图纸和打印中的显示",
  "api.cmd.list_groups": "列出构件组及其实例和成员",
  "api.cmd.list_boundary_links": "列出轮廓边及其跟随的墙",
  "api.cmd.render_sheet": "图纸的离屏图像",
