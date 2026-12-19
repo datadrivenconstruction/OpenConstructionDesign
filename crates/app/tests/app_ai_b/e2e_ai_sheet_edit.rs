@@ -316,3 +316,23 @@ fn documents_are_written_from_the_model() {
     let pdf = ddc_app::doc_export::pdf(&ed, &io::DOCUMENTS).unwrap();
     assert!(pdf.starts_with(b"%PDF"), "a PDF of both documents");
 }
+
+#[test]
+fn the_assistant_makes_a_document_of_a_kind_nobody_foresaw() {
+    let mut ed = with_set();
+    let e = refused(&mut ed, "write_documents", json!({"title": "Read", "documents": [{"key": "doc:permit"}]}));
+    assert!(e["error"].as_str().unwrap().contains("doc:rooms"), "the list of what there is: {e}");
+    let args = json!({
+        "title": "Permit",
+        "documents": [{"key": "permit", "title": "Permit report", "chapters": ["building", "Fire safety", "rooms"]}],
+        "texts": [{"section": "Fire safety", "text": "The building has {building.storeys} storeys."}]
+    });
+    let r = done(&mut ed, "write_documents", args);
+    assert!(r["next"].as_str().unwrap().contains("doc:permit"), "{r}");
+    let d = io::document(&ed.model, "doc:permit", ddc_io::sheets::LengthUnits::Metric, &|k| k.to_string()).unwrap();
+    let ids: Vec<&str> = d.sections.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["building", "Fire safety", "rooms"]);
+    assert!(d.unsourced.is_empty() && !d.sections[1].prose.contains('{'), "{}", d.sections[1].prose);
+    edit(&mut ed, json!({"views": ["doc:permit"], "sheet": "A-002", "name": "Permit"}));
+    assert!(tables(&ed).iter().any(|t| t.1.starts_with("doc:permit")), "{:?}", tables(&ed));
+}

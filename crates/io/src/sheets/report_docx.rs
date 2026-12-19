@@ -8,7 +8,7 @@ use std::io::{Cursor, Write};
 
 use ddc_model::Model;
 
-use super::report::{document, Document};
+use super::report::{col_widths, document, figures, Block, Document};
 use super::report_facts::me;
 use super::{LengthUnits, SheetError};
 use crate::pdf;
@@ -120,14 +120,56 @@ impl Doc {
             }
             t.push_str("</w:tr>");
         }
-        self.body.push_str(&t);
-        self.body.push_str("</w:tbl>");
+        t.push_str("</w:tbl>");
+        self.put_table(&t);
+    }
+
+    /// Two tables in a row would grow together in Word without a paragraph between them.
+    fn put_table(&mut self, t: &str) {
+        if self.body.ends_with("</w:tbl>") {
+            self.body.push_str("<w:p><w:pPr><w:pStyle w:val=\"Cell\"/></w:pPr></w:p>");
+        }
+        self.body.push_str(t);
+    }
+
+    /// A table with a header row Word repeats on every page.
+    fn grid(&mut self, head: &[String], rows: &[Vec<String>]) {
+        let mm = col_widths(head, rows, 3.5, 170.0);
+        let sum: f64 = mm.iter().sum();
+        let widths: Vec<u32> = mm.iter().map(|w| (w / sum.max(1.0) * f64::from(TEXT_W)) as u32).collect();
+        let (side, bidi) = if self.rtl { ("<w:bidiVisual/>", "<w:bidi/>") } else { ("", "") };
+        let mut t = format!(
+            "<w:tbl><w:tblPr><w:tblStyle w:val=\"Facts\"/>{side}<w:tblW w:w=\"{TEXT_W}\" w:type=\"dxa\"/>\
+             <w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>"
+        );
+        widths.iter().for_each(|w| t.push_str(&format!("<w:gridCol w:w=\"{w}\"/>")));
+        t.push_str("</w:tblGrid>");
+        // Word turns "right" over in a right-to-left paragraph: the far side in both directions
+        let far = |k: usize| if k > 0 && figures(rows, k) { "<w:jc w:val=\"right\"/>" } else { "" };
+        let head = std::iter::once((head, "<w:tblHeader/>", "Label"));
+        for (cells, more, style) in head.chain(rows.iter().map(|r| (r.as_slice(), "", ""))) {
+            t.push_str(&format!("<w:tr><w:trPr><w:cantSplit/>{more}</w:trPr>"));
+            for (k, (s, w)) in cells.iter().zip(&widths).enumerate() {
+                let p = format!(
+                    "<w:p><w:pPr><w:pStyle w:val=\"Cell\"/>{bidi}{}</w:pPr>{}</w:p>",
+                    far(k),
+                    self.run(s, style)
+                );
+                t.push_str(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr>{p}</w:tc>"));
+            }
+            t.push_str("</w:tr>");
+        }
+        t.push_str("</w:tbl>");
+        self.put_table(&t);
     }
 
     fn document(&mut self, d: &Document, num: usize) {
         self.text("Title", &d.title);
         if !d.project.is_empty() {
             self.text("Subtitle", &d.project);
+        }
+        if !d.cover.is_empty() {
+            self.table(&d.cover, "");
         }
         let open = d.open_points();
         let mut titles: Vec<String> = d.sections.iter().map(|s| s.title.clone()).collect();
@@ -144,11 +186,12 @@ impl Doc {
             if !s.prose.is_empty() {
                 self.text("BodyText", &s.prose);
             }
-            let rows = d.body(s);
-            match rows.first() {
-                Some((label, value)) if label.is_empty() => self.text("Note", value),
-                Some(_) => self.table(&rows, ""),
-                None => {}
+            for b in d.blocks(s) {
+                match b {
+                    Block::Note(v) => self.text("Note", &v),
+                    Block::Facts(rows) => self.table(&rows, ""),
+                    Block::Grid { head, rows } => self.grid(&head, &rows),
+                }
             }
         }
         if !open.is_empty() {
