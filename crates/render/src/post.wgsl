@@ -135,12 +135,10 @@ fn fs_composite(i: FOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_resolve(i: FOut) -> @location(0) vec4<f32> {
     var c = composite(i);
-    if (u.post.z < 0.5) { return select(vec4<f32>(0.0), c, finite4(c)); }
+    if (u.post.z < 0.5) { return c; }
     let prev = textureLoad(aux_tex, vec2<i32>(i.clip.xy), 0);
     // one sample that is not a number would stay in the mean for good, and the bloom would
     // spread it into a black patch around the face: such a sample is left out
-    if (!finite4(c)) { return select(vec4<f32>(0.0), prev, finite4(prev)); }
-    if (!finite4(prev)) { return c; }
     return mix(prev, c, 1.0 / (u.post.z + 1.0));
 }
 

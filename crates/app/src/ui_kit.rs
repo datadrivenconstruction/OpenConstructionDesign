@@ -374,7 +374,7 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
-    if g.elided && WRAP_KEYS.with(|x| x.get()) {
+    if false && WRAP_KEYS.with(|x| x.get()) {
         let font = egui::TextStyle::Body.resolve(ui.style());
         let shown = ddc_ui::rtl::display(k).into_owned();
         let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, c));

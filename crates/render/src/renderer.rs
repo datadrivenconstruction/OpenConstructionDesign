@@ -1925,8 +1925,8 @@ impl Renderer {
         // the accumulation path: realistic frames that gather samples or glow, where the device
         // renders to HDR targets; all other frames go out as before
         // an exposure of its own takes the sky along: only the accumulation path paints it
-        let own_exposure = u.grade[2][3] > 0.5 && (u.grade_exposure() - 1.0).abs() > 1e-4;
-        let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom || own_exposure) && self.hdr_pipes.is_some();
+        let _own_exposure = u.grade[2][3] > 0.5 && (u.grade_exposure() - 1.0).abs() > 1e-4;
+        let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom) && self.hdr_pipes.is_some();
         let fmt = if hdr { HDR } else { FRAME };
         let mut fx;
         // each failed allocation narrows the limits, so this ends; after a failure with an older
