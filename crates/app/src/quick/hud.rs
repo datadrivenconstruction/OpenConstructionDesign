@@ -1094,10 +1094,16 @@ mod tests {
                 a.plan.fit(&a.ed);
                 ddc_ui::frecency::note("view.zoom_fit");
                 a.ed.selection = vec![Sel::Opening(door)];
+                frames(&mut a, &ctx, size, &mut t, vec![]);
+                // the view frames the door, as Zoom to selection does, before the bar is judged
+                assert!(a.run("view.zoom_sel"), "zoom to selection runs");
                 for _ in 0..4 {
                     frames(&mut a, &ctx, size, &mut t, vec![]);
                 }
-                let at = a.selection_screen().expect("the door is in view");
+                let at = a.selection_screen().unwrap_or_else(|| {
+                    let b = crate::view_cmds::selection_box(&a);
+                    panic!("{size:?} wall {wall}: the door is not in view: 3D {}, box {b:?}", a.view3d)
+                });
                 assert_eq!(a.quick.hud.rect, None, "{size:?} wall {wall}: the values are in the bar already");
                 let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA))).expect("the bar is drawn");
                 assert!(!bar.intersects(at), "{size:?} wall {wall}: {bar:?} over the door {at:?}");

@@ -597,7 +597,8 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
             let dy = (l.mid - line_y).abs();
             if dy > 1.0 {
                 let (t, role, name) = (&l.text, c.role, &c.label);
-                bad.push(format!("{what} {t:?} is {dy:.1} px off the line of {role:?} {name:?}"));
+                let lr = l.rect;
+                bad.push(format!("{what} {t:?} is {dy:.1} px off the line of {role:?} {name:?} (text {lr:?}, control {r:?})"));
             }
         }
     }

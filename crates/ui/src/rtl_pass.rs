@@ -53,7 +53,7 @@ pub fn install(ctx: &Context) {
 }
 
 /// The paragraph runs right to left when its first strong letter does (UAX #9 P2).
-fn first_strong_rtl(s: &str) -> bool {
+pub(crate) fn first_strong_rtl(s: &str) -> bool {
     s.chars()
         .find(|c| crate::rtl::contains_rtl(c.encode_utf8(&mut [0; 4])) || c.is_alphabetic())
         .is_some_and(|c| crate::rtl::contains_rtl(c.encode_utf8(&mut [0; 4])))

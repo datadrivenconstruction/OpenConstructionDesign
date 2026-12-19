@@ -174,8 +174,11 @@ fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
     let off = |g: &egui::Galley| crate::ui_kit::x_mid(g) - g.size().y / 2.0;
     let dy = off(&line) - off(&g);
     let cut = g.elided;
-    let (r, resp) = ui.allocate_exact_size(g.size(), egui::Sense::hover());
-    ui.painter().galley(r.min + egui::vec2(0.0, dy), g, col);
+    // as high as the field: a row of any height centres both boxes on the same line
+    let h = g.size().y.max(th.control_h(ddc_ui::theme::ControlSize::Medium));
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(g.size().x, h), egui::Sense::hover());
+    let top = r.center().y - g.size().y / 2.0 + dy;
+    ui.painter().galley(egui::pos2(r.left(), top), g, col);
     if cut {
         resp.on_hover_text(text)
     } else {
@@ -310,10 +313,13 @@ pub fn pick(
 ) -> egui::Response {
     let th = theme(ui);
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-    let w = if narrow { Some(NARROW_W) } else { None };
-    // a closed list keeps its width: in a wrapping row it starts a new line instead of running past the edge
-    fit(ui, w.unwrap_or(control::DROPDOWN_W));
-    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, w)
+    let asked = if narrow { NARROW_W } else { control::DROPDOWN_W };
+    // the width the closed list takes for its longest item (grown up to half again, as the kit
+    // does): in a wrapping row it starts a new line instead of running past the edge
+    let room = ui.available_width().max(asked);
+    let w = widgets::field::dropdown_want(ui, &th, &refs, asked).min((asked * 1.5).min(room));
+    fit(ui, w);
+    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, narrow.then_some(NARROW_W))
 }
 
 /// Dropdown of the tool's types: wide enough for its longest name whole (a steel truss reads
@@ -324,7 +330,7 @@ pub fn pick_type(ui: &mut egui::Ui, salt: &str, sel: &mut usize, items: &[String
     // the closed control also spends its padding and the arrow beside the text
     let w = (widgets::field::dropdown_want(ui, &th, &refs, control::DROPDOWN_W) + 2.0 * space::SM).min(260.0);
     fit(ui, w);
-    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, Some(w))
+    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, narrow.then_some(NARROW_W))
 }
 
 /// Dropdown whose choice is a small index (`u8` option fields).
