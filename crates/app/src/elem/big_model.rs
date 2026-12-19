@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What a user waits for in a large model: eight office storeys of joined walls, doors, windows,
 //! rooms, columns and slabs, about 100 000 elements, driven through the real window frame.
-//! Per action one `BIG` line: the blocking call, the longest frame after it, the time until the
+//! Per action one `BIG` line: the longest time the window stands still (the blocking call or a
+//! frame), both of them, the time until the
 //! window is at rest, and the slowest phases. Run by `perf.yml` with `big=true`.
 //! `DDC_BIG_LEVELS` sets the storeys. No GPU: a frame is the application's own share.
 
@@ -110,7 +111,24 @@ struct Bench {
     t: f64,
 }
 
+/// Memory the process holds now, MB.
+fn held() -> u64 {
+    let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let kb = s.lines().find_map(|l| l.strip_prefix("VmRSS:")).and_then(|l| l.split_whitespace().next()?.parse::<u64>().ok());
+    kb.unwrap_or(0) >> 10
+}
+
 impl Bench {
+    /// Half a minute in which nothing is done: the memory that stays.
+    fn idle(&mut self, name: &str) {
+        let t = Instant::now();
+        while t.elapsed() < Duration::from_secs(30) {
+            self.frame();
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        println!("BIG idle 30 s {name}: {} MB held", held());
+    }
+
     /// One window frame: its time and whether the window asked for another one soon.
     fn frame(&mut self) -> (f64, bool) {
         self.t += 0.016;
@@ -162,8 +180,10 @@ impl Bench {
         ph.sort_by(|a, b| b.ms.total_cmp(&a.ms));
         let ph: Vec<String> = ph.iter().take(9).map(|p| format!("{} {:.0}x{}", p.name, p.ms, p.calls)).collect();
         println!(
-            "BIG {name}: call {call:.0} ms, first frame {first:.0} ms, worst frame {worst:.0} ms, at rest {rest:.0} ms in {frames} frames, idle frame {:.1} ms, peak {} MB | {}",
+            "BIG {name}: longest standstill {:.0} ms, call {call:.0} ms, first frame {first:.0} ms, worst frame {worst:.0} ms, at rest {rest:.0} ms in {frames} frames, idle frame {:.1} ms, held {} MB, peak {} MB | {}",
+            call.max(worst),
             still[2],
+            held(),
             crate::headless_file::peak_memory().unwrap_or(0) >> 20,
             ph.join("; ")
         );
@@ -220,6 +240,7 @@ fn big_model_actions() {
     }
     println!("BIG open.file: {model_ms:.0} ms");
     b.step("open plan", |a| a.ed.replace_model(m).unwrap());
+    b.idle("after opening");
     let (lv, ws) = per[levels / 2].clone();
     b.step("change level", |a| {
         a.ed.level = lv;
@@ -273,6 +294,31 @@ fn big_model_actions() {
     b.step("section: open", |a| a.open_view(sec));
     b.step("section: edit one wall", |a| a.ed.run_op(set_heights(vec![w1], 2.8)).unwrap());
     b.step("section: edit one wall again", |a| a.ed.run_op(set_heights(vec![w2], 2.8)).unwrap());
+    b.step("section: first picture again", |a| {
+        a.sview = Default::default();
+        a.open_view(sec);
+    });
+    // the same file once more, edited in the first second after opening; then the file as
+    // another version would leave it
+    b.idle("at the end of the session");
+    for (name, other) in [("edit right after opening", false), ("edit right after opening, file of another version", true)] {
+        let m = Model::open(file.to_str().unwrap()).unwrap();
+        if other {
+            m.sql().execute_batch("PRAGMA user_version=0").unwrap();
+        }
+        let m = if other { Model::from_bytes(&m.to_bytes().unwrap()).unwrap() } else { m };
+        b.a.view3d = false;
+        b.a.section = None;
+        b.a.ed.replace_model(m).unwrap();
+        for _ in 0..5 {
+            b.frame();
+        }
+        b.step(name, |a| {
+            let w = a.ed.walls[0].id;
+            a.ed.run_op(set_heights(vec![w], 3.0)).unwrap();
+        });
+        b.idle("after it");
+    }
     let t = Instant::now();
     b.a.ed.model.save_project_to(&dir.join("again.ddc"), &mut |_, _| Ok(())).unwrap();
     println!("BIG save again: {:.0} ms", ms(t));
