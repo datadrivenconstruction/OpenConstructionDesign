@@ -2286,19 +2286,15 @@ impl Model {
         }
         runs.extend(extra_runs);
         // a leg too short for its elbows would give its corner away, and the run would cut across
-        // what lies beside it: the elbow turns tighter instead, down to the size of the section
+        // what lies beside it: the elbows turn tighter instead, down to the size of the section
         for r in runs.iter_mut() {
             let least = r.section.outer().wh().0.max(r.section.outer().wh().1);
-            for _ in 0..4 {
-                let short = matches!(
-                    ddc_geom::mep::route_rolled(&r.pts(), &|u| r.radius(u), (0.0, 0.0), r.roll),
-                    Err(ddc_geom::mep::RouteError::TooShort { .. })
-                );
-                let rad = r.radius(false).max(r.radius(true)) * 0.75;
-                if !short || rad < least {
-                    break;
-                }
-                r.bend = Some(rad);
+            let p = r.pts();
+            let n = p.len();
+            let room = (1..n).map(|i| (p[i] - p[i - 1]).len() / if i == 1 || i == n - 1 { 1.0 } else { 2.0 });
+            let cap = 0.9 * room.fold(f64::INFINITY, f64::min);
+            if n > 2 && r.radius(false).max(r.radius(true)) > cap && cap >= least {
+                r.bend = Some(cap);
             }
         }
         if req.flat {
