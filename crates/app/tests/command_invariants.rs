@@ -8,8 +8,8 @@
 //! - a model change is exactly one undo step, and undo restores the content byte for byte
 //!   (`content_hash`: every content row with its rowid); a project swap (new, open, sample) is
 //!   not an edit and is checked for integrity only;
-//! - a command that opens a window or modal changes nothing: content, revision, undo and redo
-//!   stay as they were while it is open and after Esc (`REDRAWS_ON_OPEN`: all but revision).
+//! - a command that opens a window or modal changes nothing: content, writes, revision, undo
+//!   and redo stay as they were while it is open and after Esc (`REDRAWS_ON_OPEN`: all but revision).
 //! A disabled ribbon command explains why in en and ru (catalog keys of both languages).
 //! Commands that cannot run headless are in `EXEMPT` with a reason; the list only shrinks.
 //! The process gets its own user-data folder, no update check and no native dialogs.
@@ -47,7 +47,7 @@ const EXEMPT: &[(&str, &str)] = &[
 const EXEMPT_MAX: usize = 2;
 
 /// Commands whose window also switches what the views draw: (id, one-line reason). Only the
-/// revision may grow, content and history stay. An entry that is not needed fails the sweep.
+/// revision may grow: no write, content and history stay. An entry that is not needed fails the sweep.
 const REDRAWS_ON_OPEN: &[(&str, &str)] = &[(
     "str.analytical",
     "shows the analytical lines in the views, which redraw when the revision grows",
@@ -371,9 +371,25 @@ fn integrity(m: &Model, base: &[ddc_model::Issue], tag: &str, bad: &mut Vec<Stri
 }
 
 /// What opening a window must leave alone.
-fn untouched(a: &EditorApp) -> (String, u64, usize, usize) {
-    let hash = format!("{:?}", a.ed.model.content_hash().unwrap());
-    (hash, a.ed.revision, a.ed.undo_len(), a.ed.redo_len())
+#[derive(Clone, Debug, PartialEq)]
+struct Untouched {
+    content: u64,
+    /// Grows with every write, also one that leaves the content equal.
+    writes: u64,
+    undo: usize,
+    redo: usize,
+    /// Grows with every redraw of the views too: see `REDRAWS_ON_OPEN`.
+    revision: u64,
+}
+
+fn untouched(a: &EditorApp) -> Untouched {
+    Untouched {
+        content: a.ed.model.content_hash().unwrap(),
+        writes: a.ed.model.change_head(),
+        undo: a.ed.undo_len(),
+        redo: a.ed.redo_len(),
+        revision: a.ed.revision,
+    }
 }
 
 /// The window `id` opened stays open for some frames and is cancelled with Esc.
@@ -432,11 +448,11 @@ fn exercise(id: &str, sc: Scenario) -> Vec<String> {
         if !swapped && !opened.is_empty() {
             let open = untouched(&a);
             let redraws = REDRAWS_ON_OPEN.iter().any(|(k, _)| *k == id);
-            if redraws && open.1 == state0.1 {
+            if redraws && open.revision == state0.revision {
                 bad.push(format!("{tag}: redraws nothing now, remove it from REDRAWS_ON_OPEN"));
             }
-            let want = (state0.0.clone(), if redraws { open.1 } else { state0.1 }, state0.2, state0.3);
-            if open != want {
+            let revision = if redraws { open.revision } else { state0.revision };
+            if open != (Untouched { revision, ..state0.clone() }) {
                 bad.push(format!("{tag}: opened {opened:?}: {state0:?} became {open:?}"));
             }
             wait_and_cancel(&mut a, &ctx, &mut t);
