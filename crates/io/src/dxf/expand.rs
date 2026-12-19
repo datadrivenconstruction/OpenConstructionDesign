@@ -214,8 +214,7 @@ pub(super) fn extra_f(extra: &[Pair], code: i32, dflt: f64) -> f64 {
     extra
         .iter()
         .find(|p| p.code == code)
-        .and_then(|p| p.value.trim().parse::<f64>().ok())
-        .filter(|v| v.is_finite())
+        .and_then(|p| ddc_model::parse_invariant(&p.value))
         .unwrap_or(dflt)
 }
 
@@ -273,7 +272,7 @@ pub(crate) fn unflip(e: &Entity) -> Option<Entity> {
             x.rotation = -x.rotation;
             // column spacing of an array runs along the mirrored x axis
             for p in x.common.extra.iter_mut().filter(|p| p.code == 44) {
-                if let Ok(v) = p.value.trim().parse::<f64>() {
+                if let Some(v) = ddc_model::parse_invariant(&p.value) {
                     p.value = (-v).to_string();
                 }
             }
@@ -283,7 +282,7 @@ pub(crate) fn unflip(e: &Entity) -> Option<Entity> {
             x.pos[0] = -x.pos[0];
             x.rotation = 180.0 - x.rotation;
             for p in x.common.extra.iter_mut().filter(|p| p.code == 11) {
-                if let Ok(v) = p.value.trim().parse::<f64>() {
+                if let Some(v) = ddc_model::parse_invariant(&p.value) {
                     p.value = (-v).to_string();
                 }
             }
@@ -994,7 +993,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
             let ax = t.common.extra.iter().position(|q| q.code == 11);
             let ay = t.common.extra.iter().position(|q| q.code == 21);
             if let (Some(i), Some(j)) = (ax, ay) {
-                let v = |k: usize| t.common.extra[k].value.trim().parse::<f64>().ok();
+                let v = |k: usize| ddc_model::parse_invariant(&t.common.extra[k].value);
                 if let (Some(x), Some(y)) = (v(i), v(j)) {
                     let q = mm.p(x, y);
                     o.common.extra[i].value = q.0.to_string();
