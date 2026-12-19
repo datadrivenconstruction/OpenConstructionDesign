@@ -401,7 +401,7 @@ fn old_stamps() {
     let Some(s) = local_store() else { return };
     let keys: Vec<String> = (0..s.length().unwrap_or(0)).filter_map(|i| s.key(i).ok()?).collect();
     for k in keys.iter().filter(|k| k.starts_with(BEAT) || k.starts_with(NO)) {
-        let at = s.get_item(k).ok().flatten().and_then(|v| v.parse::<f64>().ok());
+        let at: Option<f64> = s.get_item(k).ok().flatten().and_then(|v| v.parse().ok());
         if at.is_none_or(|at| js_sys::Date::now() - at > MAX_AGE_MS) {
             let _ = s.remove_item(k);
         }
