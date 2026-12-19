@@ -11,7 +11,7 @@
 
 use super::expr::{self, Expr, ANGLE, LENGTH, NUMBER};
 use super::outline;
-use super::{axis, axis_last, ex, exprs, split_top, Axis, Pattern, Resolved, MAX_PATTERN};
+use super::{axis, axis_last, ex, exprs, split_top, Pattern, Resolved, MAX_PATTERN};
 use std::borrow::Cow;
 
 /// Words `Repeat::clause` reads.
