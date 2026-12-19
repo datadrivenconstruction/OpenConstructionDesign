@@ -236,7 +236,8 @@ fn rooms_past_limit(m: &ddc_model::Model) -> Result<Option<(usize, usize)>, Stri
         Some((Stage::Construction, of)) if of.iter().any(|d| d == sheets_io::DISCIPLINES[0]) => {}
         _ => return Ok(None),
     }
-    let n = sheets_io::not_enlarged(m, &|k: &str| crate::sheet_view::words_in(ddc_ui::Lang::En, k)).map_err(|e| e.0)?;
+    let levels = sheets_io::set_levels(m).map_err(|e| e.0)?;
+    let n = sheets_io::not_enlarged(m, &levels, &|k: &str| crate::sheet_view::words_in(ddc_ui::Lang::En, k)).map_err(|e| e.0)?;
     Ok((n.1 > 0).then_some(n))
 }
 

@@ -743,9 +743,16 @@ fn wet_rooms_past_the_limit_are_named() {
         m.add_room(&ddc_model::RoomSpec { level: lv, name: "Bathroom".into(), number: String::new(), point, height: 2.5 }).unwrap();
     }
     let text = |k: &str| catalog("en").get(k).cloned().unwrap_or_else(|| k.to_string());
-    assert_eq!(super::not_enlarged(&m, &text).unwrap(), (12, 2));
+    assert_eq!(super::not_enlarged(&m, &[lv], &text).unwrap(), (12, 2));
+    // a storey without a plan in the set has no part in the count
+    assert_eq!(super::not_enlarged(&m, &[], &text).unwrap(), (0, 0));
+    m.add_level("Roof", 3.0).unwrap();
     let (p, _) = make(&mut m, &opt(Stage::Construction));
     assert!(p.warnings.iter().any(|w| w.contains("12") && w.contains('2') && w.contains("wet rooms")), "{:?}", p.warnings);
+    assert_eq!(super::set_levels(&m).unwrap(), [lv], "the empty storey is not in the set");
     let (p, _) = make(&mut m, &opt(Stage::Permit));
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    // the storeys of a typical floor are all in it
+    let (m, _, _) = sample(Sample::Block, Stage::Construction);
+    assert_eq!(super::set_levels(&m).unwrap(), super::dset::tag_levels(&m).unwrap());
 }

@@ -565,10 +565,22 @@ fn size_step(v: f64) -> i64 {
     (v * 20.0).round() as i64
 }
 
-/// Wet rooms of the model the enlarged plans draw, and how many more there are past the limit.
-pub fn not_enlarged(m: &Model, text: &dyn Fn(&str) -> String) -> Result<(usize, usize), SheetError> {
-    let levels: Vec<i64> = m.level_list().map_err(me)?.iter().map(|l| l.0).collect();
-    let n = wet_rooms(m, &levels, text)?.len();
+/// Levels the floor plans of the model's set stand for, the typical ones included, in level order.
+pub fn set_levels(m: &Model) -> Result<Vec<i64>, SheetError> {
+    let mut on: BTreeSet<i64> = BTreeSet::new();
+    for (id, key) in m.drawing_set_sheets().map_err(me)? {
+        if let Some(first) = key.strip_prefix("plan:") {
+            on.extend(first.parse::<i64>().ok());
+            let s = m.sheet(id).map_err(me)?;
+            on.extend(s.fields.get(DSET_LEVELS).into_iter().flat_map(|v| v.split(',')).filter_map(|t| t.trim().parse::<i64>().ok()));
+        }
+    }
+    Ok(m.level_list().map_err(me)?.into_iter().map(|l| l.0).filter(|l| on.contains(l)).collect())
+}
+
+/// Wet rooms of `levels` the enlarged plans draw, and how many more there are past the limit.
+pub fn not_enlarged(m: &Model, levels: &[i64], text: &dyn Fn(&str) -> String) -> Result<(usize, usize), SheetError> {
+    let n = wet_rooms(m, levels, text)?.len();
     Ok((n.min(ROOMS_MAX), n.saturating_sub(ROOMS_MAX)))
 }
 

@@ -9,7 +9,7 @@
 #[path = "dset_stage.rs"]
 mod stage;
 pub(super) use stage::raw_plan;
-pub use stage::{left_out, not_enlarged, scope_of, Stage, DISCIPLINES};
+pub use stage::{left_out, not_enlarged, scope_of, set_levels, Stage, DISCIPLINES};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -1174,7 +1174,8 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     view_sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay)?);
     let skipped = scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets)?;
     if scope.enlarges() {
-        let (drawn, rest) = not_enlarged(m, text)?;
+        let levels: Vec<i64> = plans.iter().map(|p| p.0).collect();
+        let (drawn, rest) = not_enlarged(m, &levels, text)?;
         if rest > 0 {
             warnings.push(text("dset.warn.rooms_max").replace("{n}", &drawn.to_string()).replace("{rest}", &rest.to_string()));
         }
