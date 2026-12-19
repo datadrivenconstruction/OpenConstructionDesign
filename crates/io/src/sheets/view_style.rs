@@ -488,7 +488,7 @@ mod tests {
         let ring = [vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]]];
         let lines = |m: &str, built: bool| {
             let mut out = vec![];
-            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, m, built, 0.1);
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, m, built, 0.1, 1.0);
             out.len()
         };
         assert!(lines("zzz unknown", true) > 3 && lines("", true) > 3);
@@ -500,7 +500,7 @@ mod tests {
         let far = [vec![[0.0, 0.0], [1e7, 0.0], [1e7, 1e7], [0.0, 1e7]]];
         for m in ["Brick", "concrete", "zzz unknown"] {
             let mut out = vec![];
-            st.hatch(&mut Pen { out: &mut out, vp: None }, &far, m, true, 0.1);
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &far, m, true, 0.1, 1.0);
             assert!(out.len() < 50_000, "{m}: {} strokes", out.len());
         }
         assert_eq!(super::super::dashed([0.0, 0.0], [1e9, 0.0], &[8.0, 2.0]).len(), 1);
@@ -520,7 +520,7 @@ mod tests {
             let mut st = styled(StyleOverride::default());
             st.hatches.insert("m".into(), (*k).to_string());
             let mut out = vec![];
-            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, "m", true, 0.1);
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, "m", true, 0.1, 1.0);
             assert!(out.len() >= 10, "{k}: {} strokes", out.len());
             assert!(out.iter().all(|m| matches!(&m.1, Mark::Line { layer: HATCH, .. })), "{k}");
             let shape: Vec<String> = out

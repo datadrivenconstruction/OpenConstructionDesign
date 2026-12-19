@@ -794,7 +794,9 @@ pub fn xref_label(ed: &Editor, view: i64) -> Option<String> {
 
 fn layer_color(t: &Tokens, layer: usize) -> Color32 {
     match io::LAYERS.get(layer).copied().unwrap_or("") {
-        "Hatch" | "Grid" | "Levels" | "Dims" => t.text_dim,
+        // hatching is a light hairline under the cut outline, as on paper
+        "Hatch" => t.text_dim.gamma_multiply(0.5),
+        "Grid" | "Levels" | "Dims" => t.text_dim,
         "Projection" => t.projected,
         "Beyond" => t.beyond,
         _ => t.cut,

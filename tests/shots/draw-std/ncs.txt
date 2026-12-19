@@ -9,26 +9,20 @@ open-sheet 2
 wait 2
 frames 6
 shot ncs_sheet2.png
-scroll 800,560 0,600
-frames 4
-scroll 800,560 0,600
+scroll 800,560 0,300
 frames 6
 shot ncs_sheet2_zoom.png
 open-sheet 4
 wait 2
 frames 6
 shot ncs_sheet4.png
-scroll 800,560 0,600
-frames 4
-scroll 800,560 0,600
+scroll 800,560 0,300
 frames 6
 shot ncs_sheet4_zoom.png
 open-sheet 5
 wait 2
 frames 6
 shot ncs_sheet5.png
-scroll 800,560 0,600
-frames 4
-scroll 800,560 0,600
+scroll 800,560 0,300
 frames 6
 shot ncs_sheet5_zoom.png
