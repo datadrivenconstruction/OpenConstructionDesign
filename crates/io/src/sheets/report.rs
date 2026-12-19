@@ -78,9 +78,13 @@ impl Document {
         }
     }
 
+    pub(super) fn open_title(&self) -> &str {
+        &self.open
+    }
+
     /// What a chapter prints as (label, value): all but its gaps; one with nothing else says
     /// where they are.
-    fn body(&self, s: &Section) -> Vec<(String, String)> {
+    pub(super) fn body(&self, s: &Section) -> Vec<(String, String)> {
         let known = s.rows.iter().filter(|r| r.fact != Fact::Gap);
         let out: Vec<(String, String)> = known.map(|r| (r.label.clone(), self.shown(r))).collect();
         if out.is_empty() && s.prose.is_empty() && !s.rows.is_empty() {
@@ -91,7 +95,7 @@ impl Document {
     }
 
     /// The missing facts of the whole document, one line a chapter: (chapter, what is missing).
-    fn open_points(&self) -> Vec<(String, String)> {
+    pub(super) fn open_points(&self) -> Vec<(String, String)> {
         let of = |s: &Section| {
             let what: Vec<&str> = s.rows.iter().filter(|r| r.fact == Fact::Gap).map(|r| r.label.as_str()).collect();
             (!what.is_empty()).then(|| (s.title.clone(), self.gap.replace("{what}", &what.join(", "))))
