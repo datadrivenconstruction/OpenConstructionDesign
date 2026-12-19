@@ -25,6 +25,7 @@ mod dset_check;
 mod dset_callout;
 mod dset_content;
 mod dset_country;
+mod dset_detail;
 mod dset_draft;
 #[cfg(test)]
 mod dset_country_tests;
@@ -1031,6 +1032,30 @@ pub fn compose_stamped(
                     let th = wt.dim_text;
                     let mid = [(pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0];
                     pen.text([mid[0] - text_w(&s, th) / 2.0, mid[1] + num(&dim, "text_gap")], th, 0.0, &s, DIMS);
+                }
+                // a detail's layer number: a circle with a white ground, its leader ends on a dot
+                ViewPrim::Tag { tag } if tag.spec.host == ddc_model::TagHost::Comp(dset_detail::NUM) => {
+                    let (th, r) = (wt.dim_text, dset_detail::RADIUS_MM);
+                    let (c, at) = (tf(tag.head), tf(tag.anchor));
+                    let ring = arc_pts(c, r, 0.0, 360.0);
+                    pen.fill(vec![ring.clone()], 255, TAGS);
+                    pen.line(ring, true, wt.thin, TAGS);
+                    let d = [at[0] - c[0], at[1] - c[1]];
+                    let l = d[0].hypot(d[1]);
+                    if tag.spec.leader && l > r {
+                        pen.line(vec![[c[0] + d[0] / l * r, c[1] + d[1] / l * r], at], false, wt.thin, TAGS);
+                        pen.fill(vec![arc_pts(at, th * 0.18, 0.0, 360.0)], 0, TAGS);
+                    }
+                    let s = &tag.text.mark;
+                    pen.text([c[0] - text_w(s, th) / 2.0, c[1] - th * 0.36], th, 0.0, s, TAGS);
+                    blocks.push([c[0] - r, c[1] - r, c[0] + r, c[1] + r]);
+                }
+                // a detail's plain text: left-aligned on its point, no frame
+                ViewPrim::Tag { tag } if tag.spec.host == ddc_model::TagHost::Comp(dset_detail::NOTE) => {
+                    let (th, c) = (wt.dim_text, tf(tag.head));
+                    let s = &tag.text.mark;
+                    pen.text([c[0], c[1] - th * 0.36], th, 0.0, s, TAGS);
+                    blocks.push([c[0], c[1] - th / 2.0, c[0] + text_w(s, th), c[1] + th / 2.0]);
                 }
                 ViewPrim::Tag { tag } => {
                     let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);

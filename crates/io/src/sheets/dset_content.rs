@@ -5,10 +5,10 @@
 //! away and added, chosen by the sheet field [`ddc_model::DSET_CONTENT`] each time the sheet is
 //! drawn, so every one of them follows the model.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use ddc_model::{
-    LineClass, Model, PlanView, SectionSpec, Side, SheetDef, StructClass, Tag, TagCat, TagHost, TagSpec, TagText, ViewKey, ViewKind, ViewPrim,
+    LineClass, Model, PlanView, SectionSpec, SheetDef, StructClass, Tag, TagCat, TagHost, TagSpec, TagText, ViewKey, ViewKind, ViewPrim,
     ViewRef, DSET_CONTENT, INNER_CHAIN,
 };
 
@@ -227,226 +227,8 @@ fn member_labels(m: &Model, level: i64) -> Result<Vec<ViewPrim>, SheetError> {
     Ok(out)
 }
 
-/// The text and leader of a note on a detail: `at` what it names, `head` the middle of the text.
-fn note(at: P, head: P, text: String) -> ViewPrim {
-    match label(0, at, (head.0 - at.0, head.1 - at.1), text) {
-        ViewPrim::Tag { mut tag } => {
-            tag.spec.leader = true;
-            ViewPrim::Tag { tag }
-        }
-        p => p,
-    }
-}
-
-/// Where a vertical line at `x` is inside `ring`: the middle of the widest stretch.
-fn mid_at(ring: &[P], x: f64) -> Option<f64> {
-    let mut ys: Vec<f64> = vec![];
-    for i in 0..ring.len() {
-        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-        if (a.0 > x) != (b.0 > x) {
-            ys.push(a.1 + (x - a.0) / (b.0 - a.0) * (b.1 - a.1));
-        }
-    }
-    ys.sort_by(f64::total_cmp);
-    ys.chunks_exact(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0]))).map(|c| (c[0] + c[1]) / 2.0)
-}
-
-/// Size of a note on paper: a character and the frame around the text, mm.
-const NOTE_CHAR: f64 = 2.5;
-const NOTE_STEP: f64 = 8.5;
 /// The scale details are drawn at; their notes are laid out for it.
 pub(super) const DETAIL_SCALE: f64 = 10.0;
-
-/// Room kept at a crop edge for the wall's dimension chains, m at the detail scale.
-const DIM_ROOM: f64 = 0.22;
-/// How far inside the crop a break line stands and how far its notch reaches, m.
-const BREAK_IN: f64 = 0.015;
-const BREAK_NOTCH: f64 = 0.025;
-
-/// What the cut parts of a detail are: wall layers beside the wall, floor layers under the
-/// floor, the roof above and the footing at the bottom, each with its thickness, mm, the names in
-/// one left-aligned column; a dimension chain over the wall layers, break lines where the cut runs
-/// out of the crop and the marks of the `levels` (name, elevation) it shows.
-fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4]) -> Vec<ViewPrim> {
-    let k = DETAIL_SCALE / 1000.0;
-    let mm = |v: f64| (v * 1000.0).round() as i64;
-    let half = |s: &str| (s.chars().count() as f64 + 1.0) * NOTE_CHAR * k / 2.0;
-    let (step, edge) = (NOTE_STEP * k, 3.0 * k);
-    // the cut pieces in the detail with their box
-    let mut walls: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
-    let mut floors: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
-    let mut out = vec![];
-    let mut footings = HashSet::new();
-    for p in prims {
-        let ViewPrim::SectionCut { table, element, material, rings, .. } = p else { continue };
-        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-        for q in rings {
-            b = [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)];
-        }
-        if !(b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]) {
-            continue;
-        }
-        match *table {
-            // stacked walls repeat their layers: the upper one is named
-            "wall" => {
-                let e = walls.entry(mm(b[0])).or_insert_with(|| (b, material.clone()));
-                if b[3] > e.0[3] {
-                    *e = (b, material.clone());
-                }
-            }
-            "slab" => {
-                floors.entry(-mm(b[3])).or_insert_with(|| (b, material.clone()));
-            }
-            t if t.contains("footing") && footings.insert(*element) => {
-                let s = format!("{} {} x {}", material_name(material), mm(b[2] - b[0]), mm(b[3] - b[1]));
-                let at = (b[0].max(c[0]) + 0.05, b[1].max(c[1]) + 0.1);
-                out.push(note(at, (c[0] + edge + half(&s), c[1] + step * 0.6), s));
-            }
-            _ => {}
-        }
-    }
-    let wall_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), mm(b[2] - b[0]));
-    let floor_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), mm(b[3] - b[1]));
-    // one column for the wall and floor names, its left edge in line
-    let widest = walls
-        .values()
-        .map(|(b, m)| wall_text(b, m))
-        .chain(floors.values().map(|(b, m)| floor_text(b, m)))
-        .map(|s| 2.0 * half(&s))
-        .fold(0.0, f64::max);
-    let col = c[2] - edge - widest;
-    let chain = detail_chain(&walls.values().map(|w| w.0).collect::<Vec<_>>(), c);
-    let dims_on_top = chain.iter().any(|p| matches!(p, ViewPrim::Dim { side: Side::North, .. }));
-    out.extend(chain);
-    // layers cut to a slope end at different heights: one column of names under the lowest
-    let wall_top = walls.values().map(|w| w.0[3]).fold(if dims_on_top { c[3] - DIM_ROOM } else { c[3] }, f64::min);
-    for (i, (b, material)) in walls.values().enumerate() {
-        let s = wall_text(b, material);
-        let y = wall_top - step * (i as f64 + 0.7);
-        out.push(note(((b[0] + b[2]) / 2.0, y), (col + half(&s), y), s));
-    }
-    // the lower a layer, the further left its leader ends: no two leaders cross
-    let under = floors.values().map(|f| f.0[1]).fold(f64::INFINITY, f64::min);
-    for (i, (b, material)) in floors.values().enumerate() {
-        let s = floor_text(b, material);
-        let x = (col - 0.08 - 0.06 * i as f64).max(b[0] + 0.02);
-        out.push(note((x, (b[1] + b[3]) / 2.0), (col + half(&s), under - step * (i as f64 + 0.7)), s));
-    }
-    // level marks stand outside the wall, clear of the name column, where the wall goes on above
-    let face = walls.values().map(|w| w.0[0]).fold(f64::INFINITY, f64::min);
-    if face.is_finite() && face - 0.21 > c[0] {
-        for (name, z) in levels {
-            let above = walls.values().any(|w| w.0[1] <= *z && w.0[3] > z + 0.3);
-            if above && *z > c[1] + 0.15 && *z < c[3] - DIM_ROOM {
-                let a = (face - 0.02, *z);
-                out.push(ViewPrim::Level { name: name.clone(), elevation: *z, a, b: (a.0 - 0.18, *z) });
-            }
-        }
-    }
-    out.extend(break_lines(prims, c));
-    // the roof's layers stand over its low end, where the junction is empty
-    let high = |x: f64| roof.first().and_then(|b| mid_at(&b.ring, x)).unwrap_or(f64::NEG_INFINITY);
-    let low_left = high(c[0] + edge) < high(c[2] - edge);
-    for (i, b) in roof.iter().enumerate() {
-        let s = format!("{} {}", material_name(&b.material), mm(b.thickness));
-        let y = c[3] - step * (i as f64 + 0.7);
-        let (x, at) = match low_left {
-            true => (c[0] + edge + half(&s), c[0] + 0.5 + 0.06 * i as f64),
-            false => (c[2] - edge - half(&s), c[2] - 0.5 - 0.06 * i as f64),
-        };
-        if let Some(h) = mid_at(&b.ring, at) {
-            out.push(note((at, h), (x, y), s));
-        }
-    }
-    // a note the frame would cut says half a word: it goes
-    out.retain(|p| match p {
-        ViewPrim::Tag { tag } => tag.head.1 - step / 2.0 >= c[1] && tag.head.1 + step / 2.0 <= c[3],
-        _ => true,
-    });
-    out
-}
-
-/// The dimension chains of the wall layers `walls` (boxes, outside first): one figure per layer
-/// and the whole wall, over the wall where it runs out at the top of crop `c`, else under it
-/// where it runs out at the bottom; nothing when it does neither.
-pub(super) fn detail_chain(walls: &[[f64; 4]], c: [f64; 4]) -> Vec<ViewPrim> {
-    let top = walls.iter().any(|b| b[3] >= c[3] - 1e-6);
-    let bottom = walls.iter().any(|b| b[1] <= c[1] + 1e-6);
-    let (side, y) = match (top, bottom) {
-        (true, _) => (Side::North, c[3] - DIM_ROOM),
-        (false, true) => (Side::South, c[1] + DIM_ROOM),
-        _ => return vec![],
-    };
-    let mut cut: Vec<[f64; 4]> = walls.iter().filter(|b| b[1] <= y && b[3] >= y && b[2] - b[0] > 1e-4).copied().collect();
-    cut.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    let (Some(first), Some(last)) = (cut.first(), cut.last()) else {
-        return vec![];
-    };
-    let dim = |chain: u8, x0: f64, x1: f64| ViewPrim::Dim { side, chain, a: (x0, y), b: (x1, y), value: x1 - x0 };
-    let mut out: Vec<ViewPrim> = cut.iter().map(|b| dim(0, b[0], b[2])).collect();
-    if cut.len() > 1 {
-        out.push(dim(1, first[0], last[2]));
-    }
-    out
-}
-
-/// Break lines where the cut parts run out of crop `c`: one across each run of touching parts
-/// at each edge, a straight thin line with a notch in its middle, standing just inside the edge.
-pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4]) -> Vec<ViewPrim> {
-    let rings: Vec<&Vec<P>> = prims
-        .iter()
-        .filter_map(|p| match p {
-            ViewPrim::SectionCut { rings, .. } => Some(rings),
-            _ => None,
-        })
-        .collect();
-    let mut out = vec![];
-    // (edge coordinate, inward sign, whether the edge is horizontal)
-    let edges: [(f64, f64, bool); 4] = [(c[3], -1.0, true), (c[1], 1.0, true), (c[0], 1.0, false), (c[2], -1.0, false)];
-    for (at, inward, horizontal) in edges {
-        // where each outline crosses the edge line: the stretches inside it, cut to the crop
-        let (lo, hi) = if horizontal { (c[0], c[2]) } else { (c[1], c[3]) };
-        let mut runs: Vec<[f64; 2]> = vec![];
-        for r in &rings {
-            let mut xs: Vec<f64> = vec![];
-            for i in 0..r.len() {
-                let (a, b) = (r[i], r[(i + 1) % r.len()]);
-                let (pa, pb, qa, qb) = if horizontal { (a.1, b.1, a.0, b.0) } else { (a.0, b.0, a.1, b.1) };
-                if (pa > at) != (pb > at) {
-                    xs.push(qa + (at - pa) / (pb - pa) * (qb - qa));
-                }
-            }
-            xs.sort_by(f64::total_cmp);
-            runs.extend(xs.chunks_exact(2).map(|w| [w[0].max(lo), w[1].min(hi)]).filter(|r| r[1] - r[0] > 1e-4));
-        }
-        runs.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        let mut merged: Vec<[f64; 2]> = vec![];
-        for r in runs {
-            match merged.last_mut() {
-                Some(m) if r[0] <= m[1] + 1e-3 => m[1] = m[1].max(r[1]),
-                _ => merged.push(r),
-            }
-        }
-        let line = at + inward * BREAK_IN;
-        let pt = |s: f64, o: f64| if horizontal { (s, line + o) } else { (line + o, s) };
-        for [s0, s1] in merged {
-            let mid = (s0 + s1) / 2.0;
-            let w = BREAK_NOTCH * 0.5;
-            let pts = [
-                pt(s0 - 0.03, 0.0),
-                pt(mid - w, 0.0),
-                pt(mid - w / 2.0, BREAK_NOTCH),
-                pt(mid + w / 2.0, -BREAK_NOTCH),
-                pt(mid + w, 0.0),
-                pt(s1 + 0.03, 0.0),
-            ];
-            for w in pts.windows(2) {
-                out.push(ViewPrim::Edge { table: "break", element: 0, class: LineClass::Beyond, a: w[0], b: w[1] });
-            }
-        }
-    }
-    out
-}
 
 /// Door and window marks of an enlarged part stay inside it; those of openings outside go.
 fn marks_inside(d: &mut PlanView, c: [f64; 4]) {
@@ -639,14 +421,33 @@ pub(super) fn show(
                     .collect();
                 d.prims.retain(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }));
                 if let Some(c) = crop {
-                    let roof = dset_draft::roof_layers(m, &mut d.prims, c)?;
-                    let notes = detail_notes(&d.prims, &roof, &levels, c);
-                    d.prims.extend(notes);
+                    super::dset_detail::dress(m, &mut d.prims, &levels, c, scale, &text("dset.area.decimal"))?;
                 }
             }
             return Ok(());
         }
     };
+    if *content == Content::Detail {
+        // a plan detail: the wall layers cut like a section, the window lines seen
+        let prims = std::mem::take(&mut d.prims);
+        d.prims = prims
+            .into_iter()
+            .filter_map(|p| match p {
+                ViewPrim::Cut { wall, material, ring, .. } => {
+                    Some(ViewPrim::SectionCut { table: "wall", element: wall, material, rings: ring, holes: vec![] })
+                }
+                ViewPrim::WindowLine { opening, a, b } => {
+                    Some(ViewPrim::Edge { table: "opening", element: opening, class: LineClass::Projection, a, b })
+                }
+                p @ (ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }) => Some(p),
+                _ => None,
+            })
+            .collect();
+        if let Some(c) = crop {
+            super::dset_detail::dress(m, &mut d.prims, &[], c, scale, &text("dset.area.decimal"))?;
+        }
+        return Ok(());
+    }
     let outer = |p: &ViewPrim| matches!(p, ViewPrim::Dim { chain, .. } if *chain > 0 && *chain < INNER_CHAIN);
     let mut dr = Draft::new(level, scale);
     match content {

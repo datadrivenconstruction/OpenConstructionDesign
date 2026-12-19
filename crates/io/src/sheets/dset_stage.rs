@@ -409,7 +409,7 @@ impl Scope {
                 add(&mut last, "enlarged", enlarged_sheets(m, lay, plans)?);
             }
             if full && self.sections {
-                add(&mut last, "details", detail_sheets(m, lay, sections)?);
+                add(&mut last, "details", detail_sheets(m, lay, sections, plans)?);
             }
             if full && self.schedules {
                 add(&mut last, "openings", opening_sheets(m, lay)?);
@@ -714,16 +714,24 @@ fn enlarged_sheets(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<View
     part_sheets(lay, &items, &scales, "enlarged", &Content::Enlarged)
 }
 
-/// Junctions of the first section with an outer wall: its base, the first floor above and its top.
-fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewSheet>, SheetError> {
+/// The junctions a building shows, found in the model by general rules: on the first section,
+/// the outer wall at its base, at the first floor above and at the roof, the sill and head of
+/// the first opening it cuts in that wall, the ridge of a pitched roof and a slab that runs out
+/// past an outer wall (a balcony); on the lowest plan with a window, a jamb cut horizontally.
+/// Each is cropped round its point with a band for its legend under it.
+fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item], plans: &[LevelPlan]) -> Result<Vec<ViewSheet>, SheetError> {
     let Some(sec) = sections.first() else {
         return Ok(vec![]);
+    };
+    let box_of = |rings: &[(f64, f64)]| {
+        let mut b = NOWHERE;
+        rings.iter().for_each(|q| grow(&mut b, [q.0, q.1]));
+        b
     };
     let mut walls: Vec<[f64; 4]> = vec![];
     for p in &sec.draw.prims {
         if let ViewPrim::SectionCut { table: "wall", rings, .. } = p {
-            let mut b = NOWHERE;
-            rings.iter().for_each(|q| grow(&mut b, [q.0, q.1]));
+            let b = box_of(rings);
             if b[0].is_finite() {
                 walls.push(b);
             }
@@ -732,20 +740,60 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
     let Some(left) = walls.iter().map(|b| b[0]).reduce(f64::min) else {
         return Ok(vec![]);
     };
+    let right = walls.iter().map(|b| b[2]).fold(f64::NEG_INFINITY, f64::max);
     walls.retain(|b| b[0] < left + JOINT);
+    let face = walls.iter().map(|b| b[2]).fold(f64::NEG_INFINITY, f64::max);
     let low = walls.iter().map(|b| b[1]).fold(f64::INFINITY, f64::min);
     let top = walls.iter().map(|b| b[3]).fold(f64::NEG_INFINITY, f64::max);
-    let mut at = vec![("base", low)];
+    let x = left + JOINT * 0.6;
+    let mut at: Vec<(&str, f64, f64)> = vec![("base", x, low)];
     let levels = m.level_list().map_err(me)?;
     if let Some(l) = levels.iter().find(|l| l.2 > low + 1.0 && l.2 < top - 1.0) {
-        at.push(("floor", l.2));
+        at.push(("floor", x, l.2));
     }
-    at.push(("top", top));
-    let x = left + JOINT * 0.6;
+    at.push(("top", x, top));
+    // the first opening cut in the outer wall: its sill and its head
+    let opening = sec.draw.prims.iter().find_map(|p| match p {
+        ViewPrim::SectionCut { table: "opening", rings, .. } => {
+            let b = box_of(rings);
+            (b[0] < face + 0.05 && b[2] > left - 0.05 && b[3] - b[1] > 0.3).then_some(b)
+        }
+        _ => None,
+    });
+    if let Some(b) = opening {
+        at.push(("sill", x, b[1]));
+        at.push(("head", x, b[3]));
+    }
+    // the ridge: the highest point of a roof away from the wall heads
+    let ridge = sec.draw.prims.iter().filter_map(|p| match p {
+        ViewPrim::SectionCut { table: "roof", rings, .. } => rings.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)),
+        _ => None,
+    }).max_by(|a, b| a.1.total_cmp(&b.1));
+    if let Some((rx, ry)) = ridge.filter(|r| r.0 > left + 1.5 && r.0 < right - 1.5 && r.1 > top + 0.5) {
+        at.push(("ridge", rx, ry - JOINT * 0.3));
+    }
+    // a slab running out past an outer face
+    let balcony = sec.draw.prims.iter().find_map(|p| match p {
+        ViewPrim::SectionCut { table: "slab", rings, .. } => {
+            let b = box_of(rings);
+            if b[0] < left - 0.6 {
+                Some((left, b[3]))
+            } else if b[2] > right + 0.6 {
+                Some((right, b[3]))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    });
+    if let Some((bx, bz)) = balcony {
+        at.push(("balcony", bx, bz));
+    }
+    let legend = super::dset_detail::LEGEND_MM * DETAIL_SCALE / 1000.0;
     let (mut items, mut scales) = (vec![], vec![]);
-    for (what, z) in at {
+    for (what, x, z) in at {
         let mut draw = sec.draw.clone();
-        let crop = [x - JOINT, z - JOINT, x + JOINT, z + JOINT];
+        let crop = [x - JOINT, z - JOINT - legend, x + JOINT, z + JOINT];
         show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text)?;
         draw.bbox = crop;
         items.push(Item {
@@ -759,6 +807,42 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
             again: None,
         });
         scales.push(DETAIL_SCALE);
+    }
+    // a jamb: the end of the first window on the lowest plan that has one, cut horizontally
+    for (lv, _, _, d) in plans {
+        let mut ends: Vec<(i64, [f64; 4])> = vec![];
+        for p in &d.prims {
+            if let ViewPrim::WindowLine { opening, a, b } = p {
+                match ends.iter_mut().find(|e| e.0 == *opening) {
+                    Some(e) => [*a, *b].iter().for_each(|q| grow(&mut e.1, [q.0, q.1])),
+                    None => {
+                        let mut bb = NOWHERE;
+                        [*a, *b].iter().for_each(|q| grow(&mut bb, [q.0, q.1]));
+                        ends.push((*opening, bb));
+                    }
+                }
+            }
+        }
+        let Some((_, b)) = ends.first() else { continue };
+        let along_x = b[2] - b[0] >= b[3] - b[1];
+        let (jx, jy) = if along_x { (b[0], (b[1] + b[3]) / 2.0) } else { ((b[0] + b[2]) / 2.0, b[1]) };
+        let crop = [jx - JOINT, jy - JOINT - legend, jx + JOINT, jy + JOINT];
+        let view = DsetRef::Plan { level: *lv, cut: DEFAULT_CUT };
+        let mut draw = d.clone();
+        show(m, &Content::Detail, &plan_ref(*lv), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text)?;
+        draw.bbox = crop;
+        items.push(Item {
+            view,
+            title: lay.text("dset.title.detail_jamb"),
+            draw,
+            crop: Some(Crop::Own(crop)),
+            seen: Default::default(),
+            shows: vec![],
+            marks: PlanMarks::default(),
+            again: None,
+        });
+        scales.push(DETAIL_SCALE);
+        break;
     }
     part_sheets(lay, &items, &scales, "details", &Content::Detail)
 }
