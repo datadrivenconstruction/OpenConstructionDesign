@@ -737,7 +737,7 @@ fn arc_openings(ed: &mut Editor) -> Result<(), String> {
         m.add_opening_with(w, &o(2.2, 1.5, "window"), Swing::default()).map_err(e)?;
         m.add_opening_typed(w, &o(4.4, 1.0, "door"), Swing { side: true, hinge: true }, None).map_err(e)?;
     }
-    ed.reload()
+    ed.reload().map_err(e)
 }
 
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
