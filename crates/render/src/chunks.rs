@@ -3275,12 +3275,18 @@ mod tests {
 
     /// Meshes of the synthetic model (all chunks and prototype levels): bytes of flat vertices at 32
     /// (glass — with u32 indices) versus compressed with shared vertices.
-    /// Bytes of the synthetic scene, flat (0) and smooth shaded meshes (1) apart:
-    /// (flat stream bytes, packed bytes, triangles).
-    fn synth_bytes(spec: &crate::synth::SynthSpec) -> [((u64, u64), (u64, u64), u64); 2] {
+    /// Bytes of the synthetic scene, flat opaque (0), smooth shaded (1) and translucent (2)
+    /// meshes apart: (flat stream bytes, packed bytes, triangles).
+    fn synth_bytes(spec: &crate::synth::SynthSpec) -> [((u64, u64), (u64, u64), u64); 3] {
         let scene = crate::synth::generate(spec);
-        let mut out = [((0u64, 0u64), (0u64, 0u64), 0u64); 2];
-        let smooth = |m: &SceneMesh| crate::shade::corner_normals(m).is_some();
+        let mut out = [((0u64, 0u64), (0u64, 0u64), 0u64); 3];
+        let kind = |m: &SceneMesh| {
+            if is_translucent(m.tag) {
+                2
+            } else {
+                usize::from(crate::shade::corner_normals(m).is_some())
+            }
+        };
         let mut add = |k: usize, t: &[Vertex], l: &[Vertex], glass: bool, b: (&Stream, &Stream)| {
             let (flat, packed, tris) = &mut out[k];
             flat.0 += t.len() as u64 * 32 + if glass { t.len() as u64 * 4 } else { 0 };
@@ -3290,11 +3296,11 @@ mod tests {
             *tris += t.len() as u64 / 3;
         };
         for p in plan(&scene) {
-            for k in 0..2 {
+            for k in 0..3 {
                 let list: Vec<MeshItem> = p
                     .meshes
                     .iter()
-                    .filter(|&&i| smooth(&scene.meshes[i]) == (k == 1))
+                    .filter(|&&i| kind(&scene.meshes[i]) == k)
                     .map(|&i| (scene.meshes[i].clone(), 0u8, None))
                     .collect();
                 if list.is_empty() {
@@ -3319,7 +3325,7 @@ mod tests {
                 if lines {
                     crease_vertices(m, &mut e);
                 }
-                add(usize::from(smooth(m.as_ref())), &t, &e, false, (&v, &l));
+                add(kind(m.as_ref()), &t, &e, false, (&v, &l));
             }
         }
         out
@@ -3345,6 +3351,9 @@ mod tests {
             if st > 0 {
                 assert!(sp.0 as f64 / st as f64 <= 30.0, "smooth {sp:?} / {st}");
             }
+            // translucent meshes: u32 indices in their own sorted order
+            let (_, gp, gt) = parts[2];
+            println!("synth glass {} el: {gt} tri; packed {:.2} B/tri faces", spec.elements, gp.0 as f64 / gt.max(1) as f64);
             let (flat, packed, tris) = parts[0];
             let (f, p) = (flat.0 + flat.1, packed.0 + packed.1);
             let ratio = f as f64 / p as f64;
