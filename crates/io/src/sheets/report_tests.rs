@@ -282,3 +282,64 @@ fn a_document_is_a_table_of_a_sheet_and_flows_over_sheets() {
     let parts = flow_tables(&[(DESCRIPTION.to_string(), t)], &reg, &text);
     assert!(parts.len() > 1 && parts.iter().all(|p| p.key.starts_with(DESCRIPTION)), "{parts:?}");
 }
+
+/// The parts of a Word file, each checked to be well-formed XML.
+fn word_parts(bytes: &[u8]) -> std::collections::BTreeMap<String, String> {
+    use std::io::Read;
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut out = std::collections::BTreeMap::new();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let mut s = String::new();
+        f.read_to_string(&mut s).unwrap();
+        let name = f.name().to_string();
+        roxmltree::Document::parse(&s).unwrap_or_else(|e| panic!("{name}: {e}"));
+        out.insert(name, s);
+    }
+    out
+}
+
+#[test]
+fn the_word_file_has_styles_numbering_contents_and_every_fact() {
+    let (mut m, _) = building(2).unwrap();
+    m.set_project_info(&ProjectInfo { name: "A & B <House>\u{1}".into(), ..m.project_info().unwrap() }).unwrap();
+    m.set_doc_texts(&texts(&[("building", "A house with {building.storeys} storeys.")], &[])).unwrap();
+    let parts = word_parts(&documents_docx(&m, &DOCUMENTS, Metric, &text, "en").unwrap());
+    let body = &parts["word/document.xml"];
+    let x = roxmltree::Document::parse(body).unwrap();
+    let is = |n: &roxmltree::Node, t: &str| n.tag_name().name() == t;
+    let words: String = x.descendants().filter(|n| is(n, "t")).filter_map(|n| n.text()).collect::<Vec<_>>().join("\n");
+    let mut heads = 0;
+    for key in DOCUMENTS {
+        let d = document(&m, key, Metric, &text).unwrap();
+        heads += d.sections.len() + 1;
+        for r in d.sections.iter().flat_map(|s| &s.rows) {
+            if let Fact::Known(v) = &r.fact {
+                assert!(words.contains(v.as_str()), "{}: {v}", r.id);
+            }
+        }
+    }
+    assert!(words.contains("A house with 2 storeys.") && words.contains("A & B <House>"));
+    let styled = |s: &str| body.matches(&format!("<w:pStyle w:val=\"{s}\"/>")).count();
+    assert_eq!((styled("Title"), styled("Heading1"), styled("TOC1")), (2, heads, heads));
+    // every entry of the contents leads to a heading, and every style used is defined
+    for n in x.descendants().filter(|n| is(n, "hyperlink")) {
+        let to = n.attributes().find(|a| a.name() == "anchor").unwrap().value();
+        assert!(body.contains(&format!("w:name=\"{to}\"")), "{to}");
+    }
+    for n in x.descendants().filter(|n| is(n, "pStyle") || is(n, "rStyle") || is(n, "tblStyle")) {
+        let id = n.attributes().find(|a| a.name() == "val").unwrap().value();
+        assert!(parts["word/styles.xml"].contains(&format!("w:styleId=\"{id}\"")), "{id}");
+    }
+    assert!(parts["word/footer1.xml"].contains("NUMPAGES") && parts["word/header1.xml"].contains("A &amp; B"));
+    assert!(!body.contains("<w:bidi/>"), "a left-to-right document");
+}
+
+#[test]
+fn a_right_to_left_word_file_turns_paragraphs_and_tables() {
+    let (m, _) = building(1).unwrap();
+    let parts = word_parts(&documents_docx(&m, &DOCUMENTS, Metric, &arabic, "ar").unwrap());
+    let body = &parts["word/document.xml"];
+    assert!(body.contains("<w:bidi/>") && body.contains("<w:rtl/>"));
+    assert_eq!(body.matches("<w:tbl>").count(), body.matches("<w:bidiVisual/>").count());
+}

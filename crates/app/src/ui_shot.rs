@@ -38,7 +38,7 @@
 //!   set-pdf FILE      every sheet of the project in one PDF
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
-//!   doc-demo [N]      both text documents on new sheets, the N-th of them open, and both as a PDF beside the script
+//!   doc-demo [N]      both text documents on new sheets, the N-th of them open, and both as a PDF and a Word file beside the script
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
@@ -798,6 +798,9 @@ pub fn run(
                 let pdf = crate::doc_export::pdf(&app.ed, &ddc_io::sheets::DOCUMENTS).map_err(|e| err(&e))?;
                 let out = path(&format!("documents-{}.pdf", app.sh.cat.lang.code()));
                 std::fs::write(out, pdf).map_err(|e| err(&e.to_string()))?;
+                let word = crate::doc_export::docx(&app.ed, &ddc_io::sheets::DOCUMENTS).map_err(|e| err(&e))?;
+                let out = path(&format!("documents-{}.docx", app.sh.cat.lang.code()));
+                std::fs::write(out, word).map_err(|e| err(&e.to_string()))?;
                 crate::sheet_view::open(*id);
             }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
