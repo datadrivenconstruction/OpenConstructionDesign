@@ -320,11 +320,53 @@ fn say(line: &str) {
     let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());
 }
 
+/// Set by a test binary that counts its Rust heap: (live MB, peak MB).
+pub static HEAP_PROBE: std::sync::OnceLock<fn() -> (u64, u64)> = std::sync::OnceLock::new();
+
+/// SQLite's own memory (all connections of the process): (in use MB, peak MB).
+pub fn sqlite_mb() -> (u64, u64) {
+    // SAFETY: both calls only read SQLite's global counters.
+    unsafe {
+        (
+            (rusqlite::ffi::sqlite3_memory_used() as u64) >> 20,
+            (rusqlite::ffi::sqlite3_memory_highwater(0) as u64) >> 20,
+        )
+    }
+}
+
 /// One memory line for a phase of a test (the process is shared by the tests that run beside it).
 pub fn mem_note(test: &str, phase: &str) {
     if let Some((rss, hwm, cg)) = memory_mb() {
-        say(&format!("mem {test} {phase}: rss {rss} MB, peak {hwm} MB, cgroup peak {cg:?} MB"));
+        let heap = HEAP_PROBE.get().map(|f| f()).map(|(l, p)| format!(", rust heap {l} MB (peak {p})")).unwrap_or_default();
+        let (sq, sqp) = sqlite_mb();
+        say(&format!("mem {test} {phase}: rss {rss} MB, peak {hwm} MB{heap}, sqlite {sq} MB (peak {sqp}), cgroup peak {cg:?} MB"));
     }
+}
+
+/// The biggest tables of a model by the bytes of their cells: "table rows MB" lines.
+pub fn mem_tables(test: &str, phase: &str, m: &Model) {
+    let db = m.sql();
+    let mut sizes: Vec<(String, i64, i64)> = vec![];
+    for t in crate::e2e_common::tables(m) {
+        let cols: Vec<String> = db
+            .prepare(&format!("SELECT name FROM pragma_table_info('{t}')"))
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(0))
+            .unwrap()
+            .map(|c| format!("COALESCE(LENGTH(CAST(\"{}\" AS BLOB)),0)", c.unwrap()))
+            .collect();
+        if cols.is_empty() {
+            continue;
+        }
+        let sql = format!("SELECT COUNT(*), COALESCE(SUM({}),0) FROM \"{t}\"", cols.join("+"));
+        if let Ok((n, b)) = db.query_row(&sql, [], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))) {
+            sizes.push((t, n, b));
+        }
+    }
+    sizes.sort_by_key(|s| std::cmp::Reverse(s.2));
+    let total: i64 = sizes.iter().map(|s| s.2).sum();
+    let top: Vec<String> = sizes.iter().take(8).map(|(t, n, b)| format!("{t} {n} rows {} MB", b >> 20)).collect();
+    say(&format!("tables {test} {phase}: cells {} MB; {}", total >> 20, top.join("; ")));
 }
 
 /// The size of the live model's database and of the session's work copy, in MB.
