@@ -10,6 +10,7 @@
  "doctext.open_see": "Hozircha ma'lumot yo'q, qarang: {chapter}",
  "doctext.figure": "{n}-rasm. {what}, 1:{scale}",
  "doctext.on_sheet": "{sheet}-varaq",
+ "doctext.changed": "Matn yozilganidan keyin o‘zgargan: {what}",
  "doctext.stated": "{value} (bildirilishicha)",
  "doctext.col.item": "Band",
  "doctext.col.text": "Tavsif",

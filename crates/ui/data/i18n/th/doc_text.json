@@ -10,6 +10,7 @@
  "doctext.open_see": "ยังไม่มีข้อมูล ดู {chapter}",
  "doctext.figure": "รูปที่ {n} {what} 1:{scale}",
  "doctext.on_sheet": "แผ่น {sheet}",
+ "doctext.changed": "เปลี่ยนแปลงหลังจากเขียนข้อความ: {what}",
  "doctext.stated": "{value} (ตามที่แจ้ง)",
  "doctext.col.item": "รายการ",
  "doctext.col.text": "คำอธิบาย",

@@ -10,6 +10,7 @@
  "doctext.open_see": "Belum ada data, lihat {chapter}",
  "doctext.figure": "Gambar {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "lembar {sheet}",
+ "doctext.changed": "Berubah sejak teks ditulis: {what}",
  "doctext.stated": "{value} (sesuai keterangan)",
  "doctext.col.item": "Butir",
  "doctext.col.text": "Uraian",

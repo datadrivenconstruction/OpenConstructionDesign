@@ -10,6 +10,7 @@
  "doctext.open_see": "未記入。{chapter} を参照",
  "doctext.figure": "図{n}　{what}、1:{scale}",
  "doctext.on_sheet": "図面 {sheet}",
+ "doctext.changed": "文章の作成後に変わった項目: {what}",
  "doctext.stated": "{value}（申告による）",
  "doctext.col.item": "項目",
  "doctext.col.text": "内容",

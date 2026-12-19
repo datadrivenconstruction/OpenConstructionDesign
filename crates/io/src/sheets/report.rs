@@ -99,6 +99,8 @@ pub struct Section {
     /// Somebody wrote the prose; otherwise it is the document's own.
     pub own: bool,
     pub rows: Vec<Row>,
+    /// Labels of the facts that changed after somebody wrote the prose.
+    pub changed: Vec<String>,
     /// Headings of the columns `Row::cells` go by.
     cols: Vec<String>,
 }
@@ -173,6 +175,12 @@ impl Document {
         }
         put(&mut out, None);
         out
+    }
+
+    /// The chapters whose words may no longer fit: (chapter, what changed since they were written).
+    pub fn outdated(&self) -> Vec<(&str, &[String])> {
+        let old = self.sections.iter().filter(|s| !s.changed.is_empty());
+        old.map(|s| (s.title.as_str(), s.changed.as_slice())).collect()
     }
 
     /// The missing facts of the whole document, one line a chapter: (chapter, what is missing).
@@ -297,6 +305,43 @@ fn pool(m: &Model, given: &DocTexts, units: LengthUnits, text: Text) -> Result<V
     Ok(out)
 }
 
+/// Fingerprint (FNV-1a) of a value: the same in every version of the program.
+fn print_of(v: &str) -> String {
+    let h = v.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    format!("{h:016x}")
+}
+
+/// Fingerprints of the facts every text is about: those of its section and those it names.
+/// Taken without language and units, so switching either changes none.
+fn prints(m: &Model, given: &DocTexts) -> Result<BTreeMap<String, BTreeMap<String, String>>, SheetError> {
+    let all = pool(m, given, LengthUnits::Metric, &|k| k.to_string())?;
+    let print = |r: &Row| {
+        let v = match &r.fact {
+            Fact::Known(v) | Fact::Stated(v) => v.as_str(),
+            Fact::Absent | Fact::Gap => "",
+        };
+        (r.id.clone(), print_of(v))
+    };
+    let of = |(id, text): (&String, &String)| {
+        let named: Vec<&str> = parts(text).into_iter().filter(|p| p.0).map(|p| p.1).collect();
+        let about = all.iter().flat_map(|(sec, rows)| rows.iter().map(move |r| (sec, r)));
+        let about = about.filter(|(sec, r)| *sec == id || named.contains(&r.id.as_str()));
+        (id.clone(), about.map(|(_, r)| print(r)).collect())
+    };
+    Ok(given.texts.iter().map(of).collect())
+}
+
+/// Notes in `t` the facts the texts of `sections` are written against: to call when they are stored.
+pub fn note_seen(m: &Model, t: &mut DocTexts, sections: &[&String]) -> Result<(), SheetError> {
+    let now = prints(m, t)?;
+    for id in sections {
+        if let Some(p) = now.get(*id) {
+            t.seen.insert((*id).clone(), p.clone());
+        }
+    }
+    Ok(())
+}
+
 /// Keys of the documents of the project: the built-in ones, then its own.
 pub fn documents(m: &Model) -> Result<Vec<String>, SheetError> {
     let own = m.doc_texts().map_err(me)?.documents;
@@ -373,6 +418,15 @@ fn build(
         let list = SENTENCES.iter().map(|k| (k, text(k))).filter(|(k, s)| **k != s.as_str() && whole(s));
         list.map(|(_, s)| fill(&s)).collect::<Vec<_>>().join(" ")
     };
+    let now = if given.seen.is_empty() { BTreeMap::new() } else { prints(m, given)? };
+    let labels: BTreeMap<String, String> =
+        all.iter().flat_map(|(_, rows)| rows).map(|r| (r.id.clone(), r.label.clone())).collect();
+    let changed = |id: &str| -> Vec<String> {
+        let (Some(was), Some(is)) = (given.seen.get(id), now.get(id)) else { return vec![] };
+        let ids: BTreeSet<&String> = was.keys().chain(is.keys()).filter(|f| was.get(*f) != is.get(*f)).collect();
+        // a fact that is gone has no label any more: its id names it
+        ids.into_iter().map(|f| labels.get(f).unwrap_or(f).clone()).collect()
+    };
     all.insert(0, (SUMMARY.to_string(), vec![]));
     let order: Vec<String> = match chapters {
         Some(c) => c.to_vec(),
@@ -388,6 +442,7 @@ fn build(
             title: section_key(&id).map_or_else(|| id.clone(), text),
             own: own.is_some(),
             prose: own.unwrap_or_else(|| if id == SUMMARY { said() } else { String::new() }),
+            changed: changed(&id),
             cols: columns(&id).iter().map(|k| text(k)).collect(),
             rows,
             id,

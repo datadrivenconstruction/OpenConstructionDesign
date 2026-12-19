@@ -10,6 +10,7 @@
  "doctext.open_see": "Noch keine Angaben, siehe {chapter}",
  "doctext.figure": "Abbildung {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "Plan {sheet}",
+ "doctext.changed": "Geändert, seit der Text geschrieben wurde: {what}",
  "doctext.stated": "{value} (laut Angabe)",
  "doctext.col.item": "Position",
  "doctext.col.text": "Beschreibung",

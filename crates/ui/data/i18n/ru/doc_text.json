@@ -10,6 +10,7 @@
  "doctext.open_see": "Данных пока нет, см. {chapter}",
  "doctext.figure": "Рисунок {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "лист {sheet}",
+ "doctext.changed": "Изменилось после написания текста: {what}",
  "doctext.stated": "{value} (по сообщённым данным)",
  "doctext.col.item": "Позиция",
  "doctext.col.text": "Описание",
