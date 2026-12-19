@@ -7,6 +7,7 @@
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
 use super::look;
 use super::plant;
+use super::repeat::Chain;
 use super::smooth;
 use super::{
     Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, SymShape, Vis, MAX_BUILT,
@@ -16,7 +17,9 @@ use super::{
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
 use crate::poly;
+use std::borrow::Cow;
 use std::f64::consts::TAU;
+use std::rc::Rc;
 
 /// Level of detail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -242,8 +245,8 @@ fn seg_for(ps: &[&Profile], r: &Resolved, base: usize, what: &str) -> Result<usi
 }
 
 /// Placement of one pattern copy: turn by the rotation `m` (rows) about the origin, then move by `t`.
-#[derive(Clone, Copy)]
-struct Tf {
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Tf {
     m: [[f64; 3]; 3],
     t: V3,
 }
@@ -265,15 +268,44 @@ impl Tf {
         let r = Tf { m, t: v3(0.0, 0.0, 0.0) };
         Tf { m, t: c - r.p3(c) }
     }
-    /// The copy stays upright: plan outlines can be turned with it.
+    /// Turned by `rot` about z, then moved to `at`.
+    pub(super) fn stood(at: [f64; 3], rot: f64) -> Tf {
+        let t = Tf::turned(Axis::Z, rot, v3(0.0, 0.0, 0.0));
+        Tf { m: t.m, t: v3(at[0], at[1], at[2]) }
+    }
+    /// The image across the plane at `at` on the axis `ax`.
+    fn image(ax: Axis, at: f64) -> Tf {
+        let mut tf = Tf::ID;
+        match ax {
+            Axis::X => (tf.m[0][0], tf.t.x) = (-1.0, 2.0 * at),
+            Axis::Y => (tf.m[1][1], tf.t.y) = (-1.0, 2.0 * at),
+            Axis::Z => (tf.m[2][2], tf.t.z) = (-1.0, 2.0 * at),
+        }
+        tf
+    }
+    pub(super) fn is_id(&self) -> bool {
+        *self == Tf::ID
+    }
+    /// The copy is an image: its triangles must be turned over to keep facing out.
+    pub(super) fn mirrored(&self) -> bool {
+        let [a, b, c] = self.m.map(|r| v3(r[0], r[1], r[2]));
+        a.cross(b).dot(c) < 0.0
+    }
+    /// Position and turn about z, when that is all it is.
+    pub(super) fn in_plan(&self) -> Option<([f64; 3], f64)> {
+        let m = &self.m;
+        let flat = [m[2][0], m[2][1], m[0][2], m[1][2], m[2][2] - 1.0].iter().all(|x| x.abs() < 1e-9);
+        (flat && !self.mirrored()).then(|| ([self.t.x, self.t.y, self.t.z], m[1][0].atan2(m[0][0])))
+    }
+    /// The copy stays upright (or exactly upside down): plan outlines can be turned with it.
     fn upright(&self) -> bool {
-        self.m[2] == [0.0, 0.0, 1.0] && self.m[0][2] == 0.0 && self.m[1][2] == 0.0
+        self.m[2][0] == 0.0 && self.m[2][1] == 0.0 && self.m[2][2].abs() == 1.0 && self.m[0][2] == 0.0 && self.m[1][2] == 0.0
     }
     fn p2(&self, p: V2) -> V2 {
         let q = self.p3(v3(p.x, p.y, 0.0));
         v2(q.x, q.y)
     }
-    fn p3(&self, p: V3) -> V3 {
+    pub(super) fn p3(&self, p: V3) -> V3 {
         let m = &self.m;
         v3(
             m[0][0] * p.x + m[0][1] * p.y + m[0][2] * p.z + self.t.x,
@@ -282,7 +314,7 @@ impl Tf {
         )
     }
     /// `self` after `a`.
-    fn after(&self, a: &Tf) -> Tf {
+    pub(super) fn after(&self, a: &Tf) -> Tf {
         let mut m = [[0.0; 3]; 3];
         for (i, row) in m.iter_mut().enumerate() {
             for (j, x) in row.iter_mut().enumerate() {
@@ -303,7 +335,7 @@ fn centre(ax: Axis, c1: f64, c2: f64) -> V3 {
 }
 
 /// Copies of a solid's pattern clauses (one identity placement without any).
-fn placements(pat: &[Pattern], r: &Resolved, name: &str) -> Result<Vec<Tf>, FamilyError> {
+pub(super) fn placements<'p>(pat: impl Iterator<Item = &'p Pattern>, r: &Resolved, name: &str) -> Result<Vec<Tf>, FamilyError> {
     let count = |e: &Expr| -> Result<usize, FamilyError> {
         let n = num(e, r, NUMBER, name)?;
         if !n.is_finite() || n < 0.5 || (n - n.round()).abs() > 1e-6 || n.round() as usize > MAX_PATTERN {
@@ -336,6 +368,11 @@ fn placements(pat: &[Pattern], r: &Resolved, name: &str) -> Result<Vec<Tf>, Fami
                 let (th, c) = (num(&a[0], r, ANGLE, name)?, centre(*ax, l(&a[1])?, l(&a[2])?));
                 vec![Tf::turned(*ax, th, c)]
             }
+            Pattern::Move(_) => vec![Tf::moved(v3(l(&a[0])?, l(&a[1])?, l(&a[2])?))],
+            Pattern::Mirror(_, ax, keep) => {
+                let image = Tf::image(*ax, l(&a[0])?);
+                if *keep { vec![Tf::ID, image] } else { vec![image] }
+            }
         };
         out = out.iter().flat_map(|a| step.iter().map(move |s| s.after(a))).collect();
         if out.len() > MAX_PATTERN {
@@ -346,7 +383,10 @@ fn placements(pat: &[Pattern], r: &Resolved, name: &str) -> Result<Vec<Tf>, Fami
 }
 
 fn placed(m: &Mb, outline: &[(V2, V2)], tf: &Tf) -> (Mb, Vec<(V2, V2)>) {
-    let body = Mb { pos: m.pos.iter().map(|p| tf.p3(*p)).collect(), tris: m.tris.clone() };
+    let mut body = Mb { pos: m.pos.iter().map(|p| tf.p3(*p)).collect(), tris: m.tris.clone() };
+    if tf.mirrored() {
+        body.flip();
+    }
     if tf.upright() {
         return (body, outline.iter().map(|(a, b)| (tf.p2(*a), tf.p2(*b))).collect());
     }
@@ -356,6 +396,26 @@ fn placed(m: &Mb, outline: &[(V2, V2)], tf: &Tf) -> (Mb, Vec<(V2, V2)>) {
         bbox_rect(&body, &mut plan);
     }
     (body, plan)
+}
+
+/// One body of a solid and the places it stands in.
+struct Copies<'r> {
+    env: Cow<'r, Resolved>,
+    body: Rc<(Mb, f64, Vec<(V2, V2)>)>,
+    tfs: Vec<Tf>,
+}
+
+/// Lines of a symbol that turns, mirrors or repeats.
+fn symbol_copies(s: &SymShape, chain: &Chain, r: &Resolved, lod: Lod) -> Result<Vec<(V2, V2)>, FamilyError> {
+    let mut out = vec![];
+    for env in chain.copies(r).map_err(|m| gerr("symbol", m))? {
+        let mut one = vec![];
+        symbol_lines(s, &env, lod, &mut one)?;
+        for tf in placements(chain.patterns(), &env, "symbol")? {
+            out.extend(one.iter().map(|(a, b)| (tf.p2(*a), tf.p2(*b))));
+        }
+    }
+    Ok(out)
 }
 
 /// Path with every corner replaced by an arc of radius `rad` (centre line), tangent to both
@@ -1276,10 +1336,10 @@ impl Family {
         // what a void takes from the counted bodies is measured on coarse meshes (cheap, the same
         // at every level); the display is cut at its own level
         let cutting = self.hosting != Hosting::Wall && self.solids.iter().any(|s| s.void && !r.hidden.contains(&s.name));
-        let coarse = |s: &super::Solid, tf: &Tf| -> Option<Mb> {
+        let coarse = |s: &super::Solid, env: &Resolved, tf: &Tf| -> Option<Mb> {
             match lod {
                 Lod::Coarse => None,
-                _ => shape(&s.shape, r, Lod::Coarse, &s.name).ok().map(|(m, _, o)| placed(&m, &o, tf).0),
+                _ => shape(&s.shape, env, Lod::Coarse, &s.name).ok().map(|(m, _, o)| placed(&m, &o, tf).0),
             }
         };
         // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted)
@@ -1293,14 +1353,14 @@ impl Family {
             if r.hidden.contains(&s.name) {
                 continue;
             }
-            let made = shape(&s.shape, r, lod, &s.name).and_then(|(m, v, o)| {
-                let tfs = placements(&s.pattern, r, &s.name)?;
-                if !s.pattern.is_empty() && parts.len() + tfs.len() > MAX_BUILT {
+            let made = self.copies_of(s, r, lod).and_then(|c| {
+                let n: usize = c.iter().map(|x| x.tfs.len()).sum();
+                if !self.ext.stands_alone(&s.name, &s.pattern) && parts.len() + n > MAX_BUILT {
                     return Err(gerr(&s.name, format!("patterns make more than {MAX_BUILT} bodies")));
                 }
-                Ok((m, v, o, tfs))
+                Ok(c)
             });
-            let (m0, v, outline0, tfs) = match (made, faults.as_mut()) {
+            let made = match (made, faults.as_mut()) {
                 (Ok(x), _) => x,
                 (Err(e), Some(f)) => {
                     f.push(Fault::of(&s.name, e));
@@ -1308,8 +1368,12 @@ impl Family {
                 }
                 (Err(e), None) => return Err(e),
             };
+            'copies: for Copies { env, body, tfs } in made {
+            let (m0, v, outline0) = &*body;
+            let v = *v;
+            let r = &*env;
             for tf in tfs {
-            let (m, outline) = placed(&m0, &outline0, &tf);
+            let (m, outline) = placed(m0, outline0, &tf);
             // a bare tree has no foliage: the part stays, empty, with its plan outline
             if m.pos.is_empty() && matches!(s.shape, Shape::Plant { .. }) {
                 if !s.void && s.vis & PLAN != 0 && s.vis & lod.bit() != 0 {
@@ -1339,7 +1403,7 @@ impl Family {
                     Some(f) => f.push(Fault::of(&s.name, e)),
                     None => return Err(e),
                 }
-                break;
+                break 'copies;
             }
             let visible = !s.void && s.vis & MODEL != 0 && s.vis & lod.bit() != 0;
             let b = bounds(&m);
@@ -1350,7 +1414,7 @@ impl Family {
                 }
                 voids.push((s.name.clone(), b, v, parts.len()));
                 if cutting {
-                    cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, coarse(s, &tf), b, v));
+                    cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, coarse(s, r, &tf), b, v));
                 }
             } else {
                 if !s.alt {
@@ -1370,7 +1434,7 @@ impl Family {
             }
             let counted = !s.void && !s.alt && !surface_only && !tone;
             if visible || (cutting && counted) {
-                let mc = if cutting && counted { coarse(s, &tf) } else { None };
+                let mc = if cutting && counted { coarse(s, r, &tf) } else { None };
                 pieces.push((parts.len() as u32, Mb { pos: m.pos.clone(), tris: m.tris.clone() }, mc, b, visible, counted));
             }
             let material = s.material.as_ref().map(|m| r.material_name(m)).unwrap_or_default();
@@ -1382,6 +1446,7 @@ impl Family {
                 visible,
                 size: (b[1].x - b[0].x).max(b[1].y - b[0].y).max(b[1].z - b[0].z),
             });
+            }
             }
         }
         let mut work = 0usize;
@@ -1508,7 +1573,12 @@ impl Family {
                 continue;
             }
             if sym.vis & PLAN != 0 && sym.vis & lod.bit() != 0 {
-                if let Err(e) = symbol_lines(&sym.shape, r, lod, &mut plan) {
+                let chain = self.ext.chain(sym.name.as_deref().unwrap_or(""), &sym.pattern);
+                let drawn = match chain.is_empty() {
+                    true => symbol_lines(&sym.shape, r, lod, &mut plan),
+                    false => symbol_copies(&sym.shape, &chain, r, lod).map(|l| plan.extend(l)),
+                };
+                if let Err(e) = drawn {
                     let Some(f) = faults.as_mut() else { return Err(e) };
                     f.push(Fault { symbol: Some(k), ..Fault::of("symbol", e) });
                 }
@@ -1531,15 +1601,40 @@ impl Family {
     pub fn void_meshes(&self, r: &Resolved, lod: Lod) -> Result<Vec<Mesh>, FamilyError> {
         let mut out = vec![];
         for s in self.solids.iter().filter(|s| s.void && !r.hidden.contains(&s.name)) {
-            let (m0, _, _) = shape(&s.shape, r, lod, &s.name)?;
-            for tf in placements(&s.pattern, r, &s.name)? {
-                let (m, _) = placed(&m0, &[], &tf);
-                out.push(Mesh {
-                    face_of: vec![0; m.tris.len()],
-                    positions: m.pos,
-                    triangles: m.tris,
-                });
+            for c in self.copies_of(s, r, lod)? {
+                for tf in &c.tfs {
+                    let (m, _) = placed(&c.body.0, &[], tf);
+                    out.push(Mesh {
+                        face_of: vec![0; m.tris.len()],
+                        positions: m.pos,
+                        triangles: m.tris,
+                    });
+                }
             }
+        }
+        Ok(out)
+    }
+
+    /// The bodies of one solid: a body for each copy number (one for all while no formula of the
+    /// shape reads the number) and where it stands.
+    fn copies_of<'r>(&self, s: &super::Solid, r: &'r Resolved, lod: Lod) -> Result<Vec<Copies<'r>>, FamilyError> {
+        let chain = self.ext.chain(&s.name, &s.pattern);
+        let mut read = vec![];
+        s.shape_exprs().iter().for_each(|e| e.vars(&mut read));
+        let varies = chain.counters().any(|c| read.contains(&c.0));
+        let mut out: Vec<Copies> = vec![];
+        let mut n = 0;
+        for env in chain.copies(r).map_err(|m| gerr(&s.name, m))? {
+            let body = match out.last().filter(|_| !varies) {
+                Some(l) => l.body.clone(),
+                None => Rc::new(shape(&s.shape, &env, lod, &s.name)?),
+            };
+            let tfs = placements(chain.patterns(), &env, &s.name)?;
+            n += tfs.len();
+            if n > MAX_PATTERN {
+                return Err(gerr(&s.name, format!("makes more than {MAX_PATTERN} copies; each and the patterns multiply")));
+            }
+            out.push(Copies { env, body, tfs });
         }
         Ok(out)
     }

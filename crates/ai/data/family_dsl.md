@@ -52,6 +52,9 @@ Repeat a body, never list copies (counts and steps are formulas, clauses multipl
 extrude Bolt circle(0, 0, 9mm) z(0, 60mm) grid(2, Rows, 120mm, Pitch)   # nx, ny, dx, dy
 extrude Rivet circle(0, 0, 8mm) z(0, 9mm) array(N, L / N, 0, 0)         # n, dx, dy, dz
 extrude Stud circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0)                # n, cx, cy[, sweep]
+extrude Tread rect(R0, -W/2, R, W/2) z(-40mm, 0) each(i, N) turn(i * Step, 0, 0) move(0, 0, (i + 1) * Rise)  # copy number i = 0 .. N - 1 in any formula
+extrude Fin rect(0, 0, 2mm, D) z(0, choose(i, 60mm, 80mm, 90mm)) each(i, 3) move(i * P, 0, 0) when(i != 1)     # choose: value i of a list; when: skip copies
+group Leaf parts(Panel, Grip, Swing) turn(Open, Hinge, 0) mirror(x, 0)  # bodies, nests, named symbols, groups as one; mirror(axis, at) adds the image, flip leaves only the image, move(dx, dy, dz)
 ```
 
 ## Reference planes, constraints, nesting

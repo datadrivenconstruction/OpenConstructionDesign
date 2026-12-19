@@ -87,9 +87,9 @@ pub const MAX_LISTED: usize = 30;
 /// Rounds of the check: each one finds one problem and sets its item aside.
 pub const MAX_ROUNDS: usize = 40;
 
-const LIST_KEYS: [&str; 12] = [
+const LIST_KEYS: [&str; 13] = [
     "params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols", "lookup", "nests", "families",
-    "tables",
+    "tables", "groups",
 ];
 
 pub(crate) fn problem(p: &mut Prepared, path: impl Into<String>, code: &str, msg: impl Into<String>, fix: Option<String>) {
@@ -559,6 +559,8 @@ fn expand_parts(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) ->
     };
     let mut forms = o.get("forms").and_then(|f| f.as_array()).cloned().unwrap_or_default();
     let mut conns = o.get("connectors").and_then(|f| f.as_array()).cloned().unwrap_or_default();
+    // a group may name a part: its forms go into the group
+    let mut made: Vec<(String, Vec<J>)> = vec![];
     for (i, e) in parts.iter().enumerate() {
         let used = e.get("use").or_else(|| e.get("part")).and_then(|u| u.as_str()).unwrap_or_default().to_string();
         org.uses.push(used.clone());
@@ -566,6 +568,9 @@ fn expand_parts(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) ->
             Ok(x) => {
                 for (a, b) in x.renamed {
                     p.repairs.push(format!("part {i} argument {a} read as {b}"));
+                }
+                if let Some(n) = e.get("name").and_then(|n| n.as_str()) {
+                    made.push((n.to_string(), x.forms.iter().map(|f| f["name"].clone()).collect()));
                 }
                 for f in x.forms {
                     forms.push(f);
@@ -584,6 +589,16 @@ fn expand_parts(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) ->
                 }
             }
         }
+    }
+    for g in list_mut(o, "groups").into_iter().flatten() {
+        let Some(a) = g.get_mut("parts").and_then(|p| p.as_array_mut()) else { continue };
+        *a = std::mem::take(a)
+            .into_iter()
+            .flat_map(|p| match made.iter().find(|m| p.as_str() == Some(&m.0)) {
+                Some(m) => m.1.clone(),
+                None => vec![p],
+            })
+            .collect();
     }
     o.insert("forms".into(), J::Array(forms));
     if !conns.is_empty() {
@@ -790,6 +805,19 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
             walk(v, u, format!("/nests/{i}/set/{k}"), &mut out);
         }
     }
+    for list in ["forms", "symbols", "nests", "groups"] {
+        for (i, it) in list_mut(o, list).into_iter().flatten().enumerate() {
+            match it.get_mut("pattern") {
+                Some(J::String(s)) => clause_units(s, unit, &format!("/{list}/{i}/pattern"), &mut out),
+                Some(J::Array(a)) => a.iter_mut().for_each(|c| {
+                    if let J::String(s) = c {
+                        clause_units(s, unit, &format!("/{list}/{i}/pattern"), &mut out);
+                    }
+                }),
+                _ => {}
+            }
+        }
+    }
     match unit {
         _ if out.is_empty() => {}
         Some(unit) => {
@@ -805,9 +833,84 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
     }
 }
 
+/// What the values of a placement clause measure: n a count, l a length, a an angle, - a word
+/// or a condition.
+fn clause_kinds(w: &str) -> Option<&'static str> {
+    Some(match w {
+        "array" => "nlll",
+        "grid" => "nnll",
+        "polar" => "nlla",
+        "turn" => "all",
+        "move" => "lll",
+        "mirror" | "flip" => "-l",
+        _ => return None,
+    })
+}
+
+/// Bare non-zero numbers in placement clauses take the family unit (or `deg`).
+fn clause_units(s: &mut String, unit: Option<&str>, path: &str, out: &mut Vec<(String, String)>) {
+    let (mut t, mut rest) = (String::new(), s.as_str());
+    while let Some(i) = rest.find('(') {
+        let word = rest[..i].rsplit(char::is_whitespace).next().unwrap_or_default();
+        let mut depth = 0;
+        let end = rest[i..].find(|c: char| {
+            depth += i32::from(c == '(') - i32::from(c == ')');
+            depth == 0
+        });
+        let (Some(end), kinds) = (end.map(|e| e + i), clause_kinds(word)) else { break };
+        t.push_str(&rest[..=i]);
+        let mut args = vec![];
+        let (mut from, mut d) = (i + 1, 0);
+        for (k, c) in rest[..end].char_indices().skip_while(|x| x.0 <= i) {
+            d += i32::from(c == '(') - i32::from(c == ')');
+            if c == ',' && d == 0 {
+                args.push(&rest[from..k]);
+                from = k + 1;
+            }
+        }
+        args.push(&rest[from..end]);
+        let done: Vec<String> = args
+            .iter()
+            .enumerate()
+            .map(|(k, a)| {
+                let u = match kinds.and_then(|x| x.as_bytes().get(k)) {
+                    Some(b'l') => unit,
+                    Some(b'a') => unit.map(|_| "deg"),
+                    _ => return a.to_string(),
+                };
+                match family_parts::bare_number(a).filter(|x| *x != 0.0) {
+                    Some(_) => {
+                        out.push((path.to_string(), a.trim().to_string()));
+                        format!("{}{}", a.trim_end(), u.unwrap_or_default())
+                    }
+                    None => a.to_string(),
+                }
+            })
+            .collect();
+        t.push_str(&done.join(","));
+        t.push(')');
+        rest = &rest[end + 1..];
+    }
+    t.push_str(rest);
+    *s = t;
+}
+
+/// Names the copy numbers of the definition: `each(i, N)`.
+fn copy_numbers(v: &J, out: &mut Vec<String>) {
+    match v {
+        J::String(s) => {
+            out.extend(s.split("each(").skip(1).filter_map(|t| t.split(',').next()).map(|n| n.trim().to_string()))
+        }
+        J::Array(a) => a.iter().for_each(|x| copy_numbers(x, out)),
+        J::Object(m) => m.get("pattern").into_iter().for_each(|x| copy_numbers(x, out)),
+        _ => {}
+    }
+}
+
 const WORDS: &[&str] = &[
     "if", "min", "max", "abs", "sqrt", "sin", "cos", "tan", "round", "floor", "ceil", "pi", "and", "or", "not", "true",
-    "false", "grid", "array", "polar", "rect", "circle", "poly",
+    "false", "grid", "array", "polar", "rect", "circle", "poly", "turn", "move", "mirror", "flip", "each", "when", "mod",
+    "choose",
 ];
 
 /// Rewrites names in an expression that match exactly one known name but for letter case.
@@ -856,6 +959,9 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
     for t in o.get("tables").and_then(|v| v.as_array()).into_iter().flatten() {
         known.extend(t["name"].as_str().map(str::to_string));
     }
+    for list in ["forms", "symbols", "nests", "groups"] {
+        o.get(list).into_iter().for_each(|l| copy_numbers(l, &mut known));
+    }
     let mut fixed = vec![];
     // a lookup names its key and columns: letter case only
     for it in list_mut(o, "lookup").into_iter().flatten() {
@@ -876,8 +982,8 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
             _ => {}
         }
     }
-    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family"];
-    for list in ["params", "refs", "constraints", "forms", "connectors", "symbols", "nests"] {
+    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family", "parts"];
+    for list in ["params", "refs", "constraints", "forms", "connectors", "symbols", "nests", "groups"] {
         let Some(items) = list_mut(o, list) else { continue };
         for it in items.iter_mut() {
             if list == "params" {
@@ -959,6 +1065,21 @@ fn fix_for(r: &Rejection, known: &[String]) -> Option<String> {
 
 /// Takes item `i` of list `k` out of the scratch definition and its index map.
 fn remove(scratch: &mut J, idx: &mut HashMap<&'static str, Vec<usize>>, k: &str, i: usize) -> bool {
+    // a part set aside leaves its group, so the group is not a problem of its own
+    if let Some(n) = scratch[k][i]["name"].as_str().filter(|_| k != "types").map(str::to_string) {
+        let mut empty = vec![];
+        for (j, g) in scratch["groups"].as_array_mut().into_iter().flatten().enumerate() {
+            let Some(a) = g.get_mut("parts").and_then(|p| p.as_array_mut()) else { continue };
+            let had = a.len();
+            a.retain(|p| p.as_str() != Some(&n));
+            if a.is_empty() && had > 0 && !(k == "groups" && i == j) {
+                empty.push(j);
+            }
+        }
+        for j in empty.into_iter().rev().filter(|_| k != "groups") {
+            remove(scratch, idx, "groups", j);
+        }
+    }
     let ok = scratch[k].as_array_mut().is_some_and(|a| {
         if i < a.len() {
             a.remove(i);
@@ -1065,7 +1186,7 @@ fn check(p: &mut Prepared, org: &Origins) {
                 continue;
             }
         }
-        if let Some((k @ ("forms" | "constraints" | "connectors" | "types" | "tests" | "symbols" | "lookup" | "nests" | "families"), i, _)) = at {
+        if let Some((k @ ("forms" | "constraints" | "connectors" | "types" | "tests" | "symbols" | "lookup" | "nests" | "families" | "groups"), i, _)) = at {
             if k == "families" {
                 if let Some(n) = scratch["families"][i]["name"].as_str() {
                     gone.push(n.to_string());

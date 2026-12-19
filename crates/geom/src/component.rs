@@ -58,6 +58,9 @@ pub mod meshbody;
 pub mod plant;
 pub mod parts;
 pub mod recipe;
+pub mod repeat;
+#[cfg(test)]
+mod repeat_tests;
 #[cfg(test)]
 mod recipe_tests;
 pub mod repair;
@@ -86,6 +89,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 pub use build::{plant_of, plant_part, Built, Fault, Lod, Part};
+use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -440,8 +444,8 @@ pub struct Solid {
     pub alt: bool,
     pub material: Option<MatRef>,
     pub vis: Vis,
-    /// Repeats of the body; several clauses multiply (an array of arrays).
-    pub pattern: Vec<Pattern>,
+    /// Turns and repeats of the body; several clauses multiply (an array of arrays).
+    pub pattern: Repeat,
 }
 
 /// Repeat clause of a solid; counts and steps are formulas.
@@ -459,6 +463,10 @@ pub enum Pattern {
     /// `turn(angle, cx, cy[, x|y])`: the one body turned counter-clockwise about the axis through
     /// (cx, cy), vertical unless named, so a parameter can swing a handle, a door leaf or a flap.
     Turn([Expr; 4], Axis),
+    /// `move(dx, dy, dz)`.
+    Move([Expr; 4]),
+    /// `mirror(x|y|z, at)`: the part and its image across the plane; `flip` (false): the image only.
+    Mirror([Expr; 4], Axis, bool),
 }
 
 /// Most bodies a family may build once its patterns are expanded.
@@ -471,6 +479,7 @@ impl Pattern {
     pub fn exprs(&self) -> &[Expr; 4] {
         match self {
             Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a, _) | Pattern::Turn(a, _) => a,
+            Pattern::Move(a) | Pattern::Mirror(a, _, _) => a,
         }
     }
 }
@@ -492,6 +501,7 @@ pub struct Symbol {
     pub vis: Vis,
     /// Name a `visible` condition can hide it by (`symbol SwingB arc(...)`).
     pub name: Option<String>,
+    pub pattern: Repeat,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1538,13 +1548,26 @@ impl Family {
         let known = |s: &str| {
             self.param(s).is_some() || self.refs.iter().any(|r| r.name == s) || self.ext.defines(s)
         };
-        let probe = |owner: &str, es: Vec<&Expr>| -> Result<(), FamilyError> {
+        // a copy number is known to its part and to what stands in its group
+        let counted = |owner: &str, c: &repeat::Chain| -> Result<Vec<String>, FamilyError> {
+            let names: Vec<String> = c.counters().map(|x| x.0.clone()).collect();
+            for (k, n) in names.iter().enumerate() {
+                if known(n) || names[..k].contains(n) {
+                    return Err(FamilyError::Param {
+                        name: owner.into(),
+                        msg: format!("each({n}, ..): the name {n} is taken; give the copy number another name"),
+                    });
+                }
+            }
+            Ok(names)
+        };
+        let probe_in = |owner: &str, es: Vec<&Expr>, more: &[String]| -> Result<(), FamilyError> {
             let mut v = vec![];
             es.iter().for_each(|e| e.vars(&mut v));
             if es.iter().any(|e| e.loose_lookup()) {
                 return Err(FamilyError::Param { name: owner.into(), msg: expr::LOOSE_LOOKUP.into() });
             }
-            if let Some(bad) = v.iter().find(|s| !known(s)) {
+            if let Some(bad) = v.iter().find(|s| !known(s) && !more.contains(s)) {
                 return Err(FamilyError::Param {
                     name: owner.into(),
                     msg: format!("unknown name '{bad}'; known: {}", self.known_names()),
@@ -1552,13 +1575,14 @@ impl Family {
             }
             Ok(())
         };
+        let probe = |owner: &str, es: Vec<&Expr>| probe_in(owner, es, &[]);
         for k in 0..self.params.len() + self.refs.len() {
             if let Some(e) = self.node_expr(k) {
                 probe(self.node_name(k), vec![e])?;
             }
         }
         for s in &self.solids {
-            probe(&s.name, s.exprs())?;
+            probe_in(&s.name, s.exprs(), &counted(&s.name, &self.ext.chain(&s.name, &s.pattern))?)?;
             if let Some(MatRef::Param(m)) = &s.material {
                 if !self.param(m).is_some_and(|p| p.kind.is_text()) {
                     return Err(FamilyError::Param {
@@ -1569,7 +1593,14 @@ impl Family {
             }
         }
         for s in &self.symbols {
-            probe("symbol", s.exprs())?;
+            let chain = self.ext.chain(s.name.as_deref().unwrap_or(""), &s.pattern);
+            probe_in("symbol", s.exprs(), &counted("symbol", &chain)?)?;
+        }
+        for g in &self.ext.groups {
+            probe_in(&g.name, g.at.exprs().collect(), &counted(&g.name, &self.ext.chain(&g.name, &g.at))?)?;
+        }
+        for n in &self.ext.nests {
+            counted(&n.name, &self.ext.chain(&n.name, &n.pattern))?;
         }
         for c in &self.connectors {
             probe(
@@ -1707,7 +1738,11 @@ impl Profile {
 
 impl Solid {
     fn exprs(&self) -> Vec<&Expr> {
-        let v: Vec<&Expr> = match &self.shape {
+        self.shape_exprs().into_iter().chain(self.pattern.exprs()).collect()
+    }
+
+    fn shape_exprs(&self) -> Vec<&Expr> {
+        match &self.shape {
             Shape::Extrude { profile, range, .. } => {
                 let mut v = profile.exprs();
                 v.extend(range.iter());
@@ -1749,21 +1784,19 @@ impl Solid {
                 v.extend([form, leaf, seed]);
                 v
             }
-        };
-        v.into_iter()
-        .chain(self.pattern.iter().flat_map(|p| p.exprs().iter()))
-        .collect()
+        }
     }
 }
 
 impl Symbol {
     fn exprs(&self) -> Vec<&Expr> {
-        match &self.shape {
+        let v: Vec<&Expr> = match &self.shape {
             SymShape::Line(a) | SymShape::Rect(a) => a.iter().collect(),
             SymShape::Arc(a) => a.iter().collect(),
             SymShape::Circle(a) => a.iter().collect(),
             SymShape::Poly(p, _) => p.iter().flatten().collect(),
-        }
+        };
+        v.into_iter().chain(self.pattern.exprs()).collect()
     }
 }
 
@@ -1780,7 +1813,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut alt = false;
-    let mut pattern = vec![];
+    let mut pattern = Repeat::default();
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
             ("void", None) => void = true,
@@ -1826,27 +1859,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         })
                     }
                     "show" => v = vis(a)?,
-                    "array" => pattern.push(Pattern::Array(exprs::<4>(w, a)?)),
-                    "grid" => pattern.push(Pattern::Grid(exprs::<4>(w, a)?)),
-                    "polar" => {
-                        let (v, ax) = axis_last(split_top(a), &[4, 5]);
-                        let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
-                        if e.len() == 3 {
-                            e.push(Expr::Num(expr::q(std::f64::consts::TAU, ANGLE)));
-                        }
-                        let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep][, x|y])".to_string())?;
-                        pattern.push(Pattern::Polar(e, ax));
-                    }
-                    "turn" => {
-                        let (v, ax) = axis_last(split_top(a), &[2, 4]);
-                        let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
-                        if e.len() == 1 {
-                            e.extend([Expr::Num(expr::q(0.0, LENGTH)), Expr::Num(expr::q(0.0, LENGTH))]);
-                        }
-                        e.push(Expr::Num(expr::q(0.0, NUMBER)));
-                        let e: [Expr; 4] = e.try_into().map_err(|_| "turn(angle[, cx, cy][, x|y])".to_string())?;
-                        pattern.push(Pattern::Turn(e, ax));
-                    }
+                    w if pattern.clause(w, a)? => {}
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
                     }
@@ -1859,7 +1872,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, mat, show, {}", repeat::WORDS.join(", "))),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
@@ -1999,6 +2012,7 @@ impl PlantClauses {
 fn symbol(rest: &str) -> Result<Symbol, String> {
     let it = items(rest)?;
     let (mut shape, mut v, mut name) = (None, ALL_LOD | PLAN, None);
+    let mut pattern = Repeat::default();
     for (k, (w, a)) in it.into_iter().enumerate() {
         let Some(a) = a else {
             if k == 0 && w.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') {
@@ -2017,6 +2031,7 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
                 v = vis(&a)?;
                 continue;
             }
+            w if pattern.clause(w, &a)? => continue,
             o => return Err(format!("unknown symbol {o}()")),
         };
         shape = Some(s);
@@ -2025,6 +2040,7 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
         shape: shape.ok_or("symbol needs line/arc/circle/rect/poly/loop")?,
         vis: v,
         name,
+        pattern,
     })
 }
 

@@ -38,9 +38,12 @@
 //! "set": {"H": "Height - Top"}}]` places one, or `"of": "LegKind"` takes the type a parameter
 //! `{"name": "LegKind", "type": "familytype", "default": "Leg:Round"}` holds; a text set value
 //! is quoted inside the string (`"\"Oak\""`).
+//! `"pattern": "each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise)"` places and repeats a form, symbol
+//! or nest (`ddc_geom::component::repeat`); `"groups": [{"name": "Leaf", "parts": ["Panel", "Handle"],
+//! "pattern": "turn(Open, Hinge, 0) mirror(x, 0)"}]` does it to several at once.
 
 use ddc_geom::component::define::{
-    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, Lit, NestDef, NestOf, ParamDef,
+    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, GroupDef, Lit, NestDef, NestOf, ParamDef,
     ProfileDef, RefAt, RefDef, Rejection, SweepRow, SymDef, TypeDef,
 };
 use ddc_geom::component::{Axis, Category, Family, Hosting, Kind};
@@ -360,12 +363,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         shape,
         void: o.get("void").and_then(|v| v.as_bool()).unwrap_or(false),
         material: opt_text(o.get("mat"), &p("mat"))?,
-        pattern: match opt_text(o.get("pattern"), &p("pattern"))? {
-            Some(t) if t.contains(['\n', '\r', '#']) || !["array(", "grid(", "polar("].iter().any(|k| t.trim_start().starts_with(k)) => {
-                return Err(rej(&p("pattern"), "pattern is array(n, dx, dy, dz), grid(nx, ny, dx, dy) or polar(n, cx, cy, sweep) clauses on one line"));
-            }
-            t => t,
-        },
+        pattern: pattern(o, path)?,
         detail: detail(o.get("detail"), &p("detail"))?,
         views: words(o.get("views"), &p("views"))?,
         visible: match o.get("visible") {
@@ -431,6 +429,41 @@ fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
         points,
         detail: detail(o.get("detail"), &p("detail"))?,
         visible,
+        pattern: pattern(o, path)?,
+    })
+}
+
+/// Placement clauses of a part, checked here so that a refusal names the clause:
+/// `"turn(Open, 0, 0) mirror(x, 0)"` or a list of such texts, in the order they act.
+fn pattern(o: &Map<String, J>, path: &str) -> Result<Option<String>, Rejection> {
+    let path = format!("{path}/pattern");
+    let t = match o.get("pattern") {
+        Some(J::Array(a)) => a.iter().map(|c| text(Some(c), &path)).collect::<Result<Vec<_>, _>>()?.join(" "),
+        v => match opt_text(v, &path)? {
+            Some(t) if !t.trim().is_empty() => t,
+            _ => return Ok(None),
+        },
+    };
+    if t.contains(['\n', '\r', '#']) {
+        return Err(rej(&path, "pattern is one line of clauses: turn(..) move(..) mirror(..) array(..) grid(..) polar(..) each(..) when(..)"));
+    }
+    ddc_geom::component::repeat::clauses(&t).map_err(|m| rej(&path, format!("pattern: {m}")))?;
+    Ok(Some(t))
+}
+
+/// `{"name", "parts": [names], "pattern": clauses, "visible"?}`: parts placed together.
+fn group(v: &J, path: &str) -> Result<GroupDef, Rejection> {
+    let o = obj(v, path)?;
+    let p = |k: &str| format!("{path}/{k}");
+    let parts = arr(o.get("parts"), &p("parts"))?;
+    Ok(GroupDef {
+        name: text(o.get("name"), &p("name"))?,
+        parts: parts.iter().enumerate().map(|(i, x)| text(Some(x), &format!("{}/{i}", p("parts")))).collect::<Result<_, _>>()?,
+        pattern: pattern(o, path)?.ok_or_else(|| rej(&p("pattern"), "a group needs its pattern: turn(angle, cx, cy), move, mirror, array, grid, polar, each"))?,
+        visible: match o.get("visible") {
+            None | Some(J::Null) => None,
+            v => Some(expr(v, &p("visible"))?),
+        },
     })
 }
 
@@ -509,6 +542,7 @@ fn nest(v: &J, path: &str) -> Result<NestDef, Rejection> {
             r => Some(expr(r, &p("rot"))?),
         },
         set,
+        pattern: pattern(o, path)?,
     })
 }
 
@@ -720,6 +754,7 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         symbols: list(o, "symbols", symbol)?,
         families: list(o, "families", nested_family)?,
         nests: list(o, "nests", nest)?,
+        groups: list(o, "groups", group)?,
     })
 }
 
