@@ -17,7 +17,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The first edit after opening a large file is complete at once, background builds need less memory, and the first plan shows before the index is built.
 
 ### 3D view
-- Realistic view: finished reveals on curved walls, wood grain the right way round. Exact edge depth only on the Balanced and High levels.
+- Realistic view: finished reveals on curved walls, wood grain the right way round.
 
 ### Drawings and documents
 - Drawing import keeps more solids with their names, layers and colours, and its pictures. Reference drawings can be shown on sheets and in print, with one switch per drawing.
@@ -27,7 +27,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### AI generation
 - Frame braces that pass a beam are split on it, each piece with its own gusset.
 - Families: what was built is measured and reported; lofts of different outlines and joined outlines close; parts can carry lettering. Checked on a set of 43 everyday products.
-- Floor plans from a room list (new tool plan_rooms): the wide entrance has one place whatever way the outline runs, and facades of one length share windows evenly.
 
 ### Browser
 - Unsaved work is kept in the browser and offered after a reload; chosen files are released after use.

@@ -227,7 +227,7 @@ impl Cache {
         let part = |len: f32, uv: f32| len * p.ctx().pixels_per_point() / uv.abs().max(1e-3);
         let side = part(at[0].distance(at[1]), hi.0 - lo.0).max(part(at[0].distance(at[3]), hi.1 - lo.1));
         let Some(t) = self.texture(p.ctx(), file, pale, side.min(1e6) as usize) else {
-            let grey = Color32::from_gray(128).gamma_multiply(0.25);
+            let grey = Color32::from_gray(128).gamma_multiply(0.25); // design-lint: data
             p.add(egui::Shape::convex_polygon(at.to_vec(), grey, egui::Stroke::NONE));
             return;
         };
