@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Кабыл алынды: {values}.",
+ "ai.assumed.dead": "жасалгалоо {v} kN/m²",
+ "ai.assumed.live": "пайдалуу жүк {v} kN/m²",
+ "ai.assumed.roof": "чатыр {v} kN/m²",
+ "ai.assumed.prelim": "Шамал, жер титирөө жана кран жүктөрүсүз. Алдын ала, инженер текшериши керек."
+}
