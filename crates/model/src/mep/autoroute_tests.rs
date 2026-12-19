@@ -1007,8 +1007,8 @@ fn a_hole_at_the_edge_stays_inside_the_outline() {
         // inside the outline or reaching its edge, never beyond
         assert!(a.x >= 0.0 && a.y >= 0.0 && b.x <= 10.0 && b.y <= 8.0, "{a:?} {b:?}");
         assert!(a.x < b.x && a.y < b.y, "{a:?} {b:?}");
-        let h = holes[0];
-        assert!(b.x <= h.0.x || a.x >= h.1.x || b.y <= h.0.y || a.y >= h.1.y, "{a:?} {b:?}");
+        // the run and its clearance are cut whole, beside an opening too
+        assert!(a.x <= lo.x.max(0.0) && a.y <= lo.y.max(0.0) && b.x >= hi.x.min(10.0) && b.y >= hi.y.min(8.0), "{a:?} {b:?}");
     }
     let (lo, hi) = box_of(-1.0, 4.0);
     assert!(within(&ring, &holes, v2(-1.0, 4.0), lo, hi).is_none(), "no slab there");
@@ -1035,6 +1035,32 @@ fn a_sliver_between_an_opening_and_the_edge_goes_with_the_opening() {
     assert_eq!((a, b), (v2(4.94, 7.84), v2(5.06, 8.0)), "40 mm strip goes");
     let (a, b) = within(&ring, &[], v2(5.0, 7.87), v2(4.94, 7.81), v2(5.06, 7.93)).unwrap();
     assert_eq!((a, b), (v2(4.94, 7.81), v2(5.06, 7.93)), "70 mm strip stays");
+}
+
+/// The rules of a cut beside openings: (a) inside one, no cut; (b) over its edge, the cut alone,
+/// the opening untouched; (c) a notch at the slab's edge only where no opening is met; (d) a
+/// sliver to an opening goes with the cut.
+#[test]
+fn a_cut_never_reshapes_an_opening_or_opens_it_to_the_edge() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    let shaft = [(v2(2.0, 0.03), v2(4.0, 2.0))];
+    let sq = |x: f64, y: f64| (v2(x - 0.06, y - 0.06), v2(x + 0.06, y + 0.06));
+    // (a)
+    let (lo, hi) = sq(3.0, 1.0);
+    assert_eq!(within(&ring, &shaft, v2(3.0, 1.0), lo, hi), None);
+    // (b)
+    let (lo, hi) = sq(4.0, 1.0);
+    assert_eq!(within(&ring, &shaft, v2(4.0, 1.0), lo, hi), Some((lo, hi)));
+    // (c): beside the slab's edge and far from openings, a notch; meeting the shaft, no notch
+    let (lo, hi) = sq(6.0, 0.05);
+    assert_eq!(within(&ring, &shaft, v2(6.0, 0.05), lo, hi), Some((v2(lo.x, 0.0), hi)));
+    let (lo, hi) = sq(4.03, 0.1);
+    let (a, _) = within(&ring, &shaft, v2(4.03, 0.1), lo, hi).unwrap();
+    assert!(a.y > 0.0, "{a:?}");
+    // (d)
+    let (lo, hi) = sq(4.1, 1.0);
+    let (a, b) = within(&ring, &shaft, v2(4.1, 1.0), lo, hi).unwrap();
+    assert_eq!((a, b), (v2(4.0, lo.y), hi), "the 40 mm sliver goes with the cut");
 }
 
 /// Beams right across a hall close its bays to each other: heads hung under the beams are fed

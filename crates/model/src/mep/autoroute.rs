@@ -2732,11 +2732,9 @@ fn finish(site: &Site, out: &mut Planned) {
                 let lo = v2(c0.x.min(c1.x), c0.y.min(c1.y)) - v2(rad, rad);
                 let hi = v2(c0.x.max(c1.x), c0.y.max(c1.y)) + v2(rad, rad);
                 let mid = v2((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
-                // a hole beside it that covers only a part of it is widened: the slab joins the two
+                // a cut over an opening's edge widens that opening there only, as a hole of its own
                 let open = s.holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y);
-                let apart: Vec<(V2, V2)> =
-                    s.holes.iter().copied().filter(|h| h.0.x >= hi.x || lo.x >= h.1.x || h.0.y >= hi.y || lo.y >= h.1.y).collect();
-                let cut = if !open && inside(&s.ring, mid) { within(&s.ring, &apart, mid, lo, hi) } else { None };
+                let cut = if !open && inside(&s.ring, mid) { within(&s.ring, &s.holes, mid, lo, hi) } else { None };
                 if let Some((lo, hi)) = cut {
                     holes.push((s.id, lo, hi));
                 } else if !open && std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
@@ -2802,43 +2800,47 @@ pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -
     if !inside(ring, mid) {
         return None;
     }
-    // the opening holds the run and its clearance whole; a sliver narrower than this between
-    // it and the slab's edge or an opening beside it is cut away with it
+    // inside an opening already: nothing to cut
+    if holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y) {
+        return None;
+    }
+    // the cut holds the run and its clearance whole; a sliver narrower than this between it and
+    // an opening or the slab's edge goes with the cut, never the opening with it
     const STRIP: f64 = 0.05;
     let (mut lo, mut hi) = (lo, hi);
+    for h in holes {
+        let across_y = h.0.y < hi.y && lo.y < h.1.y;
+        let across_x = h.0.x < hi.x && lo.x < h.1.x;
+        if across_y && h.1.x <= lo.x && lo.x - h.1.x < STRIP {
+            lo.x = h.1.x;
+        }
+        if across_y && h.0.x >= hi.x && h.0.x - hi.x < STRIP {
+            hi.x = h.0.x;
+        }
+        if across_x && h.1.y <= lo.y && lo.y - h.1.y < STRIP {
+            lo.y = h.1.y;
+        }
+        if across_x && h.0.y >= hi.y && h.0.y - hi.y < STRIP {
+            hi.y = h.0.y;
+        }
+    }
+    let touches = holes.iter().any(|h| h.0.x <= hi.x && lo.x <= h.1.x && h.0.y <= hi.y && lo.y <= h.1.y);
     let (bl, bh) = ring.iter().fold((v2(f64::INFINITY, f64::INFINITY), v2(f64::NEG_INFINITY, f64::NEG_INFINITY)), |(a, b), p| {
         (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y)))
     });
-    if lo.x - bl.x < STRIP {
-        lo.x = bl.x;
+    // a notch in the outline only where the cut meets no opening: it never opens one to the outside
+    let edge = |gap: f64| gap < STRIP && (!touches || gap < 0.0);
+    if edge(lo.x - bl.x) {
+        lo.x = if touches { bl.x.max(lo.x) } else { bl.x };
     }
-    if lo.y - bl.y < STRIP {
-        lo.y = bl.y;
+    if edge(lo.y - bl.y) {
+        lo.y = if touches { bl.y.max(lo.y) } else { bl.y };
     }
-    if bh.x - hi.x < STRIP {
-        hi.x = bh.x;
+    if edge(bh.x - hi.x) {
+        hi.x = if touches { bh.x.min(hi.x) } else { bh.x };
     }
-    if bh.y - hi.y < STRIP {
-        hi.y = bh.y;
-    }
-    for h in holes {
-        // an opening across the whole side: the side ends at it, or joins it over a sliver
-        if h.0.y <= lo.y && h.1.y >= hi.y {
-            if h.0.x <= lo.x + STRIP && h.1.x > lo.x - STRIP && h.1.x < hi.x {
-                lo.x = h.1.x;
-            }
-            if h.1.x >= hi.x - STRIP && h.0.x < hi.x + STRIP && h.0.x > lo.x {
-                hi.x = h.0.x;
-            }
-        }
-        if h.0.x <= lo.x && h.1.x >= hi.x {
-            if h.0.y <= lo.y + STRIP && h.1.y > lo.y - STRIP && h.1.y < hi.y {
-                lo.y = h.1.y;
-            }
-            if h.1.y >= hi.y - STRIP && h.0.y < hi.y + STRIP && h.0.y > lo.y {
-                hi.y = h.0.y;
-            }
-        }
+    if edge(bh.y - hi.y) {
+        hi.y = if touches { bh.y.min(hi.y) } else { bh.y };
     }
     let on = |p: V2| ddc_geom::predicates::point_in_ring(p, ring) >= 0;
     let ok = lo.x < hi.x
