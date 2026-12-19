@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Таамагласан: {values}.",
+ "ai.assumed.dead": "өнгөлгөө {v} kN/m²",
+ "ai.assumed.live": "түр ачаалал {v} kN/m²",
+ "ai.assumed.roof": "дээвэр {v} kN/m²",
+ "ai.assumed.prelim": "Урьдчилсан, инженер шалгах ёстой."
+}

@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Eeldatud: {values}.",
+ "ai.assumed.dead": "viimistlus {v} kN/m²",
+ "ai.assumed.live": "kasuskoormus {v} kN/m²",
+ "ai.assumed.roof": "katus {v} kN/m²",
+ "ai.assumed.prelim": "Esialgne, insener peab kontrollima."
+}

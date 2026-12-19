@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Прието: {values}.",
+ "ai.assumed.dead": "довършителни работи {v} kN/m²",
+ "ai.assumed.live": "полезен товар {v} kN/m²",
+ "ai.assumed.roof": "покрив {v} kN/m²",
+ "ai.assumed.prelim": "Предварително, инженер трябва да провери."
+}

@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "仮定: {values}。",
+ "ai.assumed.dead": "仕上げ {v} kN/m²",
+ "ai.assumed.live": "積載荷重 {v} kN/m²",
+ "ai.assumed.roof": "屋根 {v} kN/m²",
+ "ai.assumed.prelim": "暫定値です。技術者が確認してください。"
+}

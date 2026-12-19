@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Presupus: {values}.",
+ "ai.assumed.dead": "finisaje {v} kN/m²",
+ "ai.assumed.live": "sarcină utilă {v} kN/m²",
+ "ai.assumed.roof": "acoperiș {v} kN/m²",
+ "ai.assumed.prelim": "Preliminar, un inginer trebuie să verifice."
+}

@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "สมมติ: {values}.",
+ "ai.assumed.dead": "งานผิว {v} kN/m²",
+ "ai.assumed.live": "น้ำหนักบรรทุกจร {v} kN/m²",
+ "ai.assumed.roof": "หลังคา {v} kN/m²",
+ "ai.assumed.prelim": "เบื้องต้น วิศวกรต้องตรวจสอบ"
+}

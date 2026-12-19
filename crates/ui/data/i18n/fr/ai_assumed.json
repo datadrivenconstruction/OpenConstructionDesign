@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Hypothèses : {values}.",
+ "ai.assumed.dead": "finitions {v} kN/m²",
+ "ai.assumed.live": "charge d'exploitation {v} kN/m²",
+ "ai.assumed.roof": "toiture {v} kN/m²",
+ "ai.assumed.prelim": "Préliminaire, un ingénieur doit le vérifier."
+}

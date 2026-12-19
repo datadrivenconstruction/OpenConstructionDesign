@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Angenommen: {values}.",
+ "ai.assumed.dead": "Ausbau {v} kN/m²",
+ "ai.assumed.live": "Nutzlast {v} kN/m²",
+ "ai.assumed.roof": "Dach {v} kN/m²",
+ "ai.assumed.prelim": "Vorläufig, ein Ingenieur muss es prüfen."
+}
