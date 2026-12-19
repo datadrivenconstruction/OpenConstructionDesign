@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Hehku kiiltojen ympärillä",
  "v3d.render.quality": "Laatu",
  "v3d.render.fast": "Nopea",
- "v3d.render.high": "Korkea"
+ "v3d.render.high": "Korkea",
+ "cmd.view.services_3d": "Talotekniikka 3D:ssä",
+ "v3d.focus.imported": "Tuotu talotekniikka"
 }

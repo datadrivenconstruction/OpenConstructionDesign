@@ -313,6 +313,8 @@ pub(crate) struct Rig {
     pub(crate) size: (u32, u32),
     quality: Quality,
     style: VisualStyle,
+    /// Category coverage of the frames (`FrameUniforms::with_categories`).
+    pub(crate) cats: [f32; 16],
     _soft: Option<crate::soft_device::Hold>,
 }
 
@@ -369,6 +371,7 @@ pub(crate) async fn rig(
         size: (w, h),
         quality,
         style,
+        cats: [1.0; 16],
         _soft: soft,
     })
 }
@@ -390,7 +393,8 @@ impl Rig {
         let mut enc = self.device.create_command_encoder(&Default::default());
         let u = FrameUniforms::new(cam, aspect, None)
             .with_quality(self.quality)
-            .with_style(self.style);
+            .with_style(self.style)
+            .with_categories(&self.cats);
         r.prepare(&self.device, &self.queue, &mut enc, &u, self.size);
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -578,6 +582,44 @@ mod tests {
             v.extend(g.inst.iter().map(|i| i.element));
         }
         v
+    }
+
+    /// A frame with ghosts costs no more than the x-ray frame it replaces: ghosts are drawn
+    /// without edges and lights. The margin covers a busy machine.
+    #[test]
+    fn a_frame_with_ghosts_is_not_slower_than_xray() {
+        let scene = generate(&spec(3000));
+        let n = scene.meshes.len() + scene.instanced.len();
+        // one body in four is a service, the rest are the building
+        let scene = scene.with_cats((0..n).map(|i| if i % 4 == 0 { 6 } else { 1 }).collect());
+        let made = pollster::block_on(rig(wgpu::Backends::PRIMARY, (960, 640), Quality::Off, VisualStyle::XRay));
+        let mut rig = match made {
+            Ok(r) => r,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        let mut ghosts = [1.0; 16];
+        ghosts[1] = -0.08;
+        let mut mid = |style: VisualStyle, cats: [f32; 16]| {
+            (rig.style, rig.cats) = (style, cats);
+            let mut r = Renderer::new(&rig.device, rig.targets(), &scene);
+            r.redraw_at_rest = true;
+            let mut cam = OrbitCamera::default();
+            if let Some(b) = scene.bounds {
+                cam.fit(&b, 1.5);
+            }
+            rig.settle(&mut r, &cam);
+            let mut ms: Vec<f64> = (0..11)
+                .map(|_| {
+                    cam.orbit(0.5, 0.0);
+                    rig.frame(&mut r, &cam).0
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            ms[ms.len() / 2]
+        };
+        let (xray, focus) = (mid(VisualStyle::XRay, [1.0; 16]), mid(VisualStyle::ShadedEdges, ghosts));
+        eprintln!("SERVICES-VIEW frame: x-ray {xray:.2} ms, ghosts {focus:.2} ms");
+        assert!(focus <= xray * 1.3, "ghosts {focus:.2} ms, x-ray {xray:.2} ms");
     }
 
     #[test]

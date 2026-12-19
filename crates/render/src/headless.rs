@@ -272,6 +272,8 @@ pub struct Look<'a> {
     pub sky: Option<crate::style::SkyPreset>,
     /// Screen-space reflections on the accumulated samples of a realistic frame.
     pub reflections: bool,
+    /// Category coverage (`FrameUniforms::with_categories`); `None` draws every category as it is.
+    pub cats: Option<[f32; 16]>,
 }
 
 impl Default for Look<'_> {
@@ -288,6 +290,7 @@ impl Default for Look<'_> {
             bloom: true,
             sky: None,
             reflections: true,
+            cats: None,
         }
     }
 }
@@ -396,6 +399,9 @@ pub fn render_rgba_on(
         mapped_at_creation: false,
     });
     let mut u = FrameUniforms::new(cam, w as f32 / h as f32, None).with_quality(look.quality).with_style(look.style);
+    if let Some(c) = &look.cats {
+        u = u.with_categories(c);
+    }
     if let Some(at) = look.sun {
         u = u.with_sun(at);
     }
@@ -1168,6 +1174,61 @@ mod tests {
                 assert!(d <= 2, "x-ray face is even: {p:?} at ({x},{y}) vs {first:?}");
             }
         }
+    }
+
+    /// A box `[x0, y0, z0, x1, y1, z1]` with its crease edges.
+    fn slab_of(element: u32, tag: u32, b: [f32; 6]) -> SceneMesh {
+        let p = |i: usize| [b[if i & 1 == 0 { 0 } else { 3 }], b[if i & 2 == 0 { 1 } else { 4 }], b[if i & 4 == 0 { 2 } else { 5 }]];
+        let q = [[0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5], [0, 2, 3, 1], [4, 5, 7, 6]];
+        SceneMesh {
+            element,
+            tag,
+            positions: (0..8).map(p).collect(),
+            triangles: q.iter().flat_map(|f| [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]).collect(),
+        }
+    }
+
+    #[test]
+    fn ghosts_stay_behind_what_is_in_focus() {
+        use crate::scene::tag_rgb;
+        let wall = || slab_of(1, 0, [-2.0, 0.0, 0.0, 2.0, 0.2, 3.0]);
+        let pipe = || slab_of(2, tag_rgb([220, 40, 40], false), [0.5, 1.0, 1.0, 1.5, 1.3, 2.0]);
+        let chair = || slab_of(3, tag_rgb([90, 60, 30], false), [-1.5, -1.0, 1.0, -0.5, -0.8, 2.0]);
+        let mut cam = OrbitCamera { yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.1, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-2.5, -1.0, -0.5), max: Vec3::new(2.5, 1.3, 3.5) }, 1.5);
+        let mut cats = [1.0; 16];
+        (cats[1], cats[6], cats[9]) = (-0.08, 1.0, 0.0);
+        let look = Look { quality: Quality::Off, cats: Some(cats), ..Look::default() };
+        let shot = |m: Vec<SceneMesh>, c: Vec<u8>| render_rgba(&Scene::new(m).with_cats(c), &cam, (192, 128), &look);
+        let (all, alone, bare) = match (
+            shot(vec![wall(), pipe(), chair()], vec![1, 6, 9]),
+            shot(vec![pipe()], vec![6]),
+            shot(vec![wall()], vec![1]),
+        ) {
+            (Ok(a), Ok(b), Ok(c)) => (a, b, c),
+            _ => return eprintln!("offscreen skipped: no adapter"),
+        };
+        let at = |i: &Image, p: Vec3| {
+            let c = cam.view_proj(1.5) * p.extend(1.0);
+            px(i, ((c.x / c.w * 0.5 + 0.5) * 192.0) as usize, ((0.5 - c.y / c.w * 0.5) * 128.0) as usize)
+        };
+        let apart = |a: [u8; 3], b: [u8; 3]| a.iter().zip(b).map(|(x, y)| x.abs_diff(y)).max().unwrap_or(0);
+        let back = px(&all, 1, 1);
+        // the service behind the wall has the colour it has without any wall
+        let service = Vec3::new(1.0, 1.0, 1.5);
+        assert!(apart(at(&all, service), at(&alone, service)) <= 2, "{:?} {:?}", at(&all, service), at(&alone, service));
+        // the wall is there and pale; what is hidden leaves no trace on it
+        let face = Vec3::new(-1.0, 0.0, 0.6);
+        assert!((2..60).contains(&apart(at(&all, face), back)), "{:?} on {back:?}", at(&all, face));
+        let seat = Vec3::new(-1.0, -1.0, 1.5);
+        assert!(apart(at(&all, seat), at(&bare, seat)) <= 1, "hidden: {:?} {:?}", at(&all, seat), at(&bare, seat));
+        // the far top edge of the wall runs through its front face as a line in other styles
+        let (a, b) = (at(&bare, Vec3::new(0.0, 0.0, 1.0)), at(&bare, Vec3::new(0.0, 0.0, 2.8)));
+        assert!(apart(a, b) <= 12, "no inner edges: {a:?} {b:?}");
+        // the building's own outline is the only line: darker than both the ghost and the background
+        let lum = |p: [u8; 3]| p.iter().map(|&v| i32::from(v)).sum::<i32>();
+        let edge = (0..192).map(|x| lum(px(&bare, x, 70))).min().unwrap_or(0);
+        assert!(edge + 30 < lum(back).min(lum(at(&bare, face))), "outline {edge}, ghost {:?}, background {back:?}", at(&bare, face));
     }
 
     #[test]

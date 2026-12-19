@@ -79,5 +79,7 @@
  "v3d.render.bloom": "चमक के आसपास आभा",
  "v3d.render.quality": "गुणवत्ता",
  "v3d.render.fast": "तेज़",
- "v3d.render.high": "उच्च"
+ "v3d.render.high": "उच्च",
+ "cmd.view.services_3d": "3D में भवन सेवाएँ",
+ "v3d.focus.imported": "आयातित सेवाएँ"
 }

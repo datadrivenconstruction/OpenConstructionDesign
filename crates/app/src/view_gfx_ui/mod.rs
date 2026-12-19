@@ -118,7 +118,8 @@ pub fn fill_with(o: GfxOverride, base: Color32) -> Color32 {
 fn mesh_tag(o: GfxOverride, tag: u32) -> Option<u32> {
     let clear = o.transparency.unwrap_or(0) > 0;
     match o.fill {
-        Some(c) => Some(tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], clear)),
+        // a new colour, the same category
+        Some(c) => Some(tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], clear) | tag & ddc_render::renderer::CAT_MASK),
         None if clear && tag & TAG_RGB != 0 => Some(tag | TAG_TRANSLUCENT),
         None if clear => Some(TAG_GLASS),
         None => None,

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Сияние около отблясъците",
  "v3d.render.quality": "Качество",
  "v3d.render.fast": "Бързо",
- "v3d.render.high": "Високо"
+ "v3d.render.high": "Високо",
+ "cmd.view.services_3d": "Инсталации в 3D",
+ "v3d.focus.imported": "Импортирани инсталации"
 }

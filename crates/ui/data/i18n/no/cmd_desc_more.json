@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Viser midlertidig bare kategorien til det valgte elementet i 3D.",
  "cmd.view.reveal_3d.desc": "Henter tilbake alle midlertidig skjulte kategorier i 3D.",
  "cmd.view.orbit_center.desc": "Orbitdraging dreier rundt modellens sentrum i stedet for punktet under markøren, slik at modellen blir i bildet.",
- "cmd.view.orbit_auto.desc": "Kameraet går i bane rundt modellen av seg selv, til presentasjoner. Kjør på nytt for å stoppe."
+ "cmd.view.orbit_auto.desc": "Kameraet går i bane rundt modellen av seg selv, til presentasjoner. Kjør på nytt for å stoppe.",
+ "cmd.view.services_3d.desc": "Viser de tekniske anleggene i systemfargene og bygningen rundt som en blek skygge; møbler skjules. Kjør på nytt for å gå tilbake."
 }

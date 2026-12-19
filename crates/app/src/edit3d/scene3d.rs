@@ -913,7 +913,10 @@ fn imported(ed: &Editor, lv: i64) -> Vec<Part> {
         .map(|x| {
             one(
                 Cat::Mesh,
-                TAG_MESH,
+                ddc_render::renderer::with_cat(
+                    TAG_MESH,
+                    crate::view3d::focus::cat_of_role(ddc_model::discipline::Role::of_class(&x.category)),
+                ),
                 x.id,
                 std::slice::from_ref(&x.mesh),
                 ed.elevation,

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Kuma läigete ümber",
  "v3d.render.quality": "Kvaliteet",
  "v3d.render.fast": "Kiire",
- "v3d.render.high": "Kõrge"
+ "v3d.render.high": "Kõrge",
+ "cmd.view.services_3d": "Tehnosüsteemid 3D-s",
+ "v3d.focus.imported": "Imporditud tehnosüsteemid"
 }

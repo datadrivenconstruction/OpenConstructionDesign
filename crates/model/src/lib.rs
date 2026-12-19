@@ -106,6 +106,7 @@ mod curtain;
 mod cuts;
 mod datum;
 mod datum_view;
+pub mod discipline;
 pub mod drawq;
 mod datum_xf;
 mod drawing;

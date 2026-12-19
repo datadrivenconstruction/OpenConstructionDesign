@@ -415,6 +415,38 @@ fn fs(i: VOut) -> @location(0) vec4<f32> {
     return shade(i);
 }
 
+// Ghost pass: only the faces of ghost categories, before everything else and without depth, so
+// the solid categories are drawn over them untouched. Edges, fills and drawing aids stay out.
+@vertex
+fn vs_ghost(v: VIn) -> VOut {
+    var o = xform(v);
+    let t = v.tag & 0xF0007FFFu;
+    let face = v.tag < 0x80000000u && (v.tag & 0xF0000000u) != 0x10000000u && t != 26u && t != 27u;
+    if (face && cat_cov(v.tag) < 0.0) {
+        o.clip = u.view_proj * vec4<f32>(o.world, 1.0);
+    } else {
+        o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0);
+    }
+    return o;
+}
+
+// A pale face, a little denser where it turns from the eye: many layers settle at the pale
+// colour instead of going dark.
+@fragment
+fn fs_ghost(i: VOut) -> @location(0) vec4<f32> {
+    if (clipped(i.world)) { discard; }
+    let ea = anim_alpha(i.elem);
+    if (ea < 1.0 && bayer4(i.clip.xy) > ea) { discard; }
+    let n = normalize(i.nrm);
+    let to_eye = u.eye.xyz - i.world;
+    let turn = 1.0 - abs(dot(n, normalize(to_eye)));
+    let up = 0.92 + 0.08 * abs(n.z);
+    let pale = mix(vec3<f32>(0.62, 0.66, 0.72), vec3<f32>(0.20, 0.23, 0.28), u.params.x) * up;
+    let a = -cat_cov(i.tag) * (1.0 + 1.5 * turn * turn);
+    if (is_selected(i.elem)) { return vec4<f32>(u.accent.xyz, 0.35); }
+    return vec4<f32>(pale, a);
+}
+
 // X-ray: every face at the style's coverage, blended (no depth write), so the frame stays even.
 @fragment
 fn fs_xray(i: VOut) -> @location(0) vec4<f32> {
@@ -517,7 +549,9 @@ fn shade(i: VOut) -> vec4<f32> {
     let sun = wrap * sun_light(i.world, n);
     let fill = max(dot(n, normalize(vec3<f32>(0.6, 0.8, 0.3))), 0.0) * 0.10;
     let amb = u.light_dir.w;
-    let base = palette(base_tag(i.tag)) * tone;
+    var base = palette(base_tag(i.tag)) * tone;
+    // an imported service body has no system and so no colour: it still reads apart from a ghost
+    if ((i.tag & 0xFF000000u) == 0x08000000u && ghosts_on()) { base = vec3<f32>(0.10, 0.36, 0.42); }
     var ao = ambient_occ_at(i.clip.xy, i.world);
     if (u.params.z < 0.5) {
         // no effects: ground-contact shading approximation

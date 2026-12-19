@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Λάμψη γύρω από τις ανταύγειες",
  "v3d.render.quality": "Ποιότητα",
  "v3d.render.fast": "Γρήγορη",
- "v3d.render.high": "Υψηλή"
+ "v3d.render.high": "Υψηλή",
+ "cmd.view.services_3d": "Εγκαταστάσεις σε 3D",
+ "v3d.focus.imported": "Εισαγόμενες εγκαταστάσεις"
 }

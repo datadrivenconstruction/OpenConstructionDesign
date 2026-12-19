@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Affiche temporairement uniquement la catégorie de l'élément sélectionné en 3D.",
  "cmd.view.reveal_3d.desc": "Rétablit toutes les catégories masquées temporairement en 3D.",
  "cmd.view.orbit_center.desc": "Le glisser d’orbite tourne autour du centre du modèle plutôt qu’autour du point sous le curseur, le modèle reste donc visible.",
- "cmd.view.orbit_auto.desc": "La caméra tourne seule autour du modèle, pour les présentations. Relancez pour arrêter."
+ "cmd.view.orbit_auto.desc": "La caméra tourne seule autour du modèle, pour les présentations. Relancez pour arrêter.",
+ "cmd.view.services_3d.desc": "Affiche les réseaux techniques aux couleurs de leurs systèmes et le bâtiment autour comme une ombre pâle ; le mobilier est masqué. Relancez pour revenir."
 }

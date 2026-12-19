@@ -1,0 +1,17 @@
+size 1600x1000
+ai-demo scene:house_garage+services
+ai-wait 300 10
+ai-apply
+quiet
+run ui.panel.fold.ai_chat
+run view.3d
+wait 2
+run view.style_shaded
+run view.services_3d
+frames 6
+cam -10,-14,13 7,4,3
+frames 30
+shot house_all.png
+cam 8,-13,6 8,4,2.2
+frames 30
+shot house_side.png

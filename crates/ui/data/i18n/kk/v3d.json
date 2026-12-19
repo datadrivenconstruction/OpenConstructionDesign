@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Жылтырлар айналасындағы жарқыл",
  "v3d.render.quality": "Сапа",
  "v3d.render.fast": "Жылдам",
- "v3d.render.high": "Жоғары"
+ "v3d.render.high": "Жоғары",
+ "cmd.view.services_3d": "3D-де инженерлік желілер",
+ "v3d.focus.imported": "Импортталған желілер"
 }

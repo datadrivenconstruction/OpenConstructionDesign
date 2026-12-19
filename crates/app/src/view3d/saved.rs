@@ -125,6 +125,7 @@ pub fn apply_spec(
         })
         .collect::<BTreeMap<_, _>>();
     nav.temp = None;
+    nav.focus = None;
     nav.level_view = s.level;
     s.hidden
         .iter()

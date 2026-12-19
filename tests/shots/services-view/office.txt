@@ -1,0 +1,18 @@
+size 1600x1000
+ai-demo scene:office5+services
+ai-wait 300 10
+ai-apply
+quiet
+run ui.panel.fold.ai_chat
+run view.3d
+wait 2
+run view.style_shaded
+run view.services_3d
+frames 6
+cam -15,-25,30 22,10,8
+frames 30
+shot office_all.png
+storey 2
+cam 0,-16,20 22,10,4
+frames 30
+shot office_storey.png

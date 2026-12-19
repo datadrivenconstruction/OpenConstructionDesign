@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Näyttää väliaikaisesti 3D-näkymässä vain valitun elementin luokan.",
  "cmd.view.reveal_3d.desc": "Palauttaa kaikki väliaikaisesti piilotetut luokat 3D-näkymässä.",
  "cmd.view.orbit_center.desc": "Kiertovedon keskus on mallin keskipiste kohdistimen alla olevan pisteen sijaan, joten malli pysyy kuvassa.",
- "cmd.view.orbit_auto.desc": "Kamera kiertää mallia itsekseen esityksiä varten. Suorita uudelleen pysäyttääksesi."
+ "cmd.view.orbit_auto.desc": "Kamera kiertää mallia itsekseen esityksiä varten. Suorita uudelleen pysäyttääksesi.",
+ "cmd.view.services_3d.desc": "Näyttää talotekniikan järjestelmien väreissä ja rakennuksen sen ympärillä haaleana varjona; kalusteet piilotetaan. Palaa suorittamalla uudelleen."
 }
