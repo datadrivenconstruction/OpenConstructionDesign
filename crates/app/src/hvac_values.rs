@@ -36,6 +36,8 @@ pub struct HvacValues {
     msg: Option<String>,
     /// The last room load run: model revision after it, and what it wrote or why not.
     pub(crate) loads: Option<(u64, Result<Arc<ddc_model::room_loads::LoadsWritten>, String>)>,
+    /// Frames left in which the list scrolls to the room loads button.
+    pub(crate) seek_loads: u8,
 }
 
 #[derive(Default)]
@@ -178,7 +180,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
             ui.separator();
         }
         let mut run_it = false;
-        crate::room_loads::section(ui, cx, &w.loads, revision, &mut run_it);
+        crate::room_loads::section(ui, cx, &w.loads, revision, &mut run_it, &mut w.seek_loads);
         if run_it {
             acts.push(Act::RoomLoads);
         }
