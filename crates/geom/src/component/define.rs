@@ -159,7 +159,21 @@ pub struct GroupDef {
 }
 
 /// Symbol shapes with their value counts (0: a point list).
-pub const SYMBOLS: [(&str, usize); 6] = [("line", 4), ("arc", 5), ("circle", 3), ("rect", 4), ("poly", 0), ("loop", 0)];
+pub const SYMBOLS: [(&str, usize); 13] = [
+    ("line", 4),
+    ("arc", 5),
+    ("circle", 3),
+    ("rect", 4),
+    ("poly", 0),
+    ("loop", 0),
+    ("ellipse", 4),
+    ("rrect", 5),
+    ("superellipse", 5),
+    ("egg", 5),
+    ("ngon", 4),
+    ("ring", 4),
+    ("frame", 5),
+];
 
 /// Network connection: kind pipe, duct, cable_tray or conduit; system and side optional.
 #[derive(Clone, Debug, PartialEq)]
@@ -485,7 +499,7 @@ impl FamilyDef {
         for (i, s) in self.symbols.iter().enumerate() {
             let path = format!("/symbols/{i}");
             let Some((_, n)) = SYMBOLS.iter().find(|(k, _)| *k == s.shape) else {
-                return Err(rej(path, "invalid", "a symbol is line, arc, circle, rect, poly or loop"));
+                return Err(rej(path, "invalid", "a symbol is line, arc, circle, rect, poly, loop, ellipse, rrect, superellipse, egg, ngon, ring or frame"));
             };
             if *n != s.args.len() || (*n == 0) != (s.points.len() >= 4 || s.points.iter().any(|p| p.contains('('))) {
                 let m = match n {

@@ -392,7 +392,7 @@ pub(super) fn placements<'p>(pat: impl Iterator<Item = &'p Pattern>, r: &Resolve
                 let d = if sweep.abs() >= TAU - 1e-9 { sweep / n as f64 } else { sweep / (n.max(2) - 1) as f64 };
                 (0..n).map(|k| Tf::turned(*ax, d * k as f64, c)).collect()
             }
-            Pattern::Along(_, path) => spread(count(&a[0])?, &outline::track(path, r, 720, false, name)?.pts, name)?,
+            Pattern::Along(_, path) => spread(count(&a[0])?, &outline::track(path, r, 360, false, name)?.pts, name)?,
             Pattern::Turn(_, ax) => {
                 let (th, c) = (num(&a[0], r, ANGLE, name)?, centre(*ax, l(&a[1])?, l(&a[2])?));
                 vec![Tf::turned(*ax, th, c)]
@@ -1323,6 +1323,11 @@ fn symbol_lines(
                 num(&a[4], r, ANGLE, "symbol")?,
             );
             arc(v2(l(&a[0])?, l(&a[1])?), l(&a[2])?, a0, a1, out)
+        }
+        SymShape::Outline(p) => {
+            let q = prof(p, r, seg_for(&[p], r, lod.segments(), "symbol")?, "symbol")?;
+            ring_edges(&q.pts, out);
+            ring_edges(&q.hole, out);
         }
         SymShape::Drawn(i, closed) => {
             let t = outline::track(i, r, lod.segments(), *closed, "symbol")?;
