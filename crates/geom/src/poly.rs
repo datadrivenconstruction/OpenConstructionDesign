@@ -301,8 +301,8 @@ pub fn feature_edges(m: &Mesh, cos_tol: f64) -> Vec<(V3, V3)> {
         }
     }
     out.sort_by(|x, y| {
-        (x.0.x, x.0.y, x.0.z, x.1.x)
-            .partial_cmp(&(y.0.x, y.0.y, y.0.z, y.1.x))
+        (x.0.x, x.0.y, x.0.z, x.1.x, x.1.y, x.1.z)
+            .partial_cmp(&(y.0.x, y.0.y, y.0.z, y.1.x, y.1.y, y.1.z))
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     out
@@ -523,6 +523,22 @@ mod tests {
 
     fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<V2> {
         vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)]
+    }
+
+    /// Edges from one corner with ends at the same x: their order is the mesh's, not the hasher's.
+    #[test]
+    fn feature_edges_come_in_one_order() {
+        let p = |x: f64, y: f64, z: f64| V3 { x, y, z };
+        let m = Mesh {
+            positions: vec![p(0.0, 0.0, 0.0), p(0.0, 1.0, 0.0), p(0.0, 0.0, 1.0), p(0.0, 2.0, 2.0), p(1.0, 0.0, 0.0)],
+            triangles: vec![[0, 1, 4], [0, 4, 2], [0, 3, 4], [1, 3, 4]],
+            ..Default::default()
+        };
+        let want = feature_edges(&m, 0.99);
+        assert!(want.len() >= 8, "{want:?}");
+        for _ in 0..40 {
+            assert_eq!(feature_edges(&m, 0.99), want);
+        }
     }
 
     #[test]

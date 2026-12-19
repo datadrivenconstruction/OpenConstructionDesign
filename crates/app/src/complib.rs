@@ -428,7 +428,7 @@ impl FileJob {
         let work = move || {
             let _ = tx.send(read_family_file_in(&at, &p));
         };
-        let spawned = crate::jobs::spawn_guarded("family-file", work, move |msg| {
+        let spawned = crate::jobs::spawn_or_later("family-file", work, move |msg| {
             let _ = fail.send(Err(Some(FileRefusal::Read(msg))));
         });
         if let Err(e) = spawned {

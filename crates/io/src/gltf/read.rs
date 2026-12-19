@@ -76,7 +76,7 @@ pub fn read_file(
         p.phase("job.stage.read", 0.0, 0.2);
         p.set_bytes(true);
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: cannot read the file: {e}", path.display()))?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| format!("{}: cannot read the file: {e}", path.display()))?;
     read_bytes(&bytes, &name, path.parent(), progress)
 }
 
@@ -272,7 +272,7 @@ fn load_buffers<'a>(
                 })?;
                 let path = external_path(uri, base, i)?;
                 Cow::Owned(
-                    std::fs::read(&path)
+                    ddc_model::fs::read(&path)
                         .map_err(|e| format!("buffer {i}: cannot read {}: {e}", path.display()))?,
                 )
             }

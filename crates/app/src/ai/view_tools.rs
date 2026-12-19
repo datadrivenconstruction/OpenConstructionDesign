@@ -27,6 +27,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("color_by", color_by),
     ("reset_view", reset_view),
     ("set_3d_view", set_3d_view),
+    ("underlay_on_sheets", underlay_on_sheets),
     ("open_sample", open_sample),
 ];
 
@@ -94,6 +95,8 @@ pub enum ViewCmd {
     Reset,
     /// Open 3D, fit the model, and turn the section box on or off (`None`: as it is).
     ThreeD { fit: bool, section_box: Option<bool> },
+    /// The underlays with these ids: on sheets and in print, and there grey and thin.
+    Underlays { ids: Vec<u64>, on: Option<bool>, grey: Option<bool> },
     /// The start screen's Open sample (`help::open_sample`): asks first about unsaved edits.
     OpenSample,
     /// Opens Version history with the question to restore this kept version.
@@ -554,6 +557,61 @@ fn reset_view(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     c.send(FromWorker::View(ViewCmd::Reset));
     let mut o = Out::new(c.max_chars);
     o.put("reset", &json!(true));
+    Ok(o.finish().into())
+}
+
+/// A placed underlay as the tool names it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnderlayInfo {
+    pub id: u64,
+    pub name: String,
+    pub level: i64,
+    pub on: bool,
+    pub grey: bool,
+    /// Message when it is too heavy for a sheet.
+    pub heavy: Option<String>,
+}
+
+pub fn underlays(app: &crate::shell::EditorApp) -> Vec<UnderlayInfo> {
+    let ds = &app.plan.drawings;
+    let of = |(k, d): (usize, &crate::drawing::Drawing)| UnderlayInfo {
+        id: d.id,
+        name: d.name.clone(),
+        level: d.level,
+        on: d.on_sheets,
+        grey: d.print_grey,
+        heavy: ds.too_heavy(k),
+    };
+    ds.list.iter().enumerate().map(of).collect()
+}
+
+/// `underlay_on_sheets`: the switch of the Underlay layers window.
+fn underlay_on_sheets(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let name = a["name"].as_str().map(str::trim).filter(|n| !n.is_empty());
+    let hit = |u: &UnderlayInfo| name.is_none_or(|n| u.name.to_lowercase() == n.to_lowercase());
+    let (on, grey) = (a["on"].as_bool(), a["look"].as_str().map(|l| l == "grey"));
+    let ids: Vec<u64> = c.view.underlays.iter().filter(|u| hit(u)).map(|u| u.id).collect();
+    if let (Some(n), true) = (name, ids.is_empty()) {
+        let have: Vec<&str> = c.view.underlays.iter().take(20).map(|u| u.name.as_str()).collect();
+        return Err(format!("name: no underlay {}; placed: {}", super::fmt::clip(n, WHAT_CHARS), have.join(", ")));
+    }
+    if !ids.is_empty() && (on.is_some() || grey.is_some()) {
+        for u in c.view.underlays.iter_mut().filter(|u| ids.contains(&u.id)) {
+            (u.on, u.grey) = (on.unwrap_or(u.on), grey.unwrap_or(u.grey));
+        }
+        c.send(FromWorker::View(ViewCmd::Underlays { ids: ids.clone(), on, grey }));
+    }
+    let row = |u: &UnderlayInfo| {
+        let look = if u.grey { "grey" } else { "drawn" };
+        let mut r = json!({ "name": u.name, "level": u.level, "on": u.on, "look": look });
+        if let Some(h) = u.heavy.as_ref().filter(|_| u.on) {
+            r["left_out"] = json!(h);
+        }
+        r
+    };
+    let rows: Vec<J> = c.view.underlays.iter().filter(|u| ids.contains(&u.id)).map(row).collect();
+    let mut o = Out::new(c.max_chars);
+    o.put("underlays", &J::from(rows));
     Ok(o.finish().into())
 }
 

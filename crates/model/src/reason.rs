@@ -214,6 +214,16 @@ impl Model {
             [wall],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
+        let m = self.opening_margin(wall, o.width)?;
+        let room = len - o.width - m;
+        if m > 0.0 && (o.along < m - EPS || o.along > room + EPS) {
+            let r = if room < m {
+                Rejection::out_of_range("/width", 0.0, self.widest_opening(wall)?, "m", o.width)
+            } else {
+                Rejection::out_of_range("/along", m, room, "m", o.along)
+            };
+            return Ok(Some(r.with_ref(Ref::id(Cat::Wall, wall))));
+        }
         Ok(opening_fit(wall, len, height, profile.is_some(), o))
     }
 }

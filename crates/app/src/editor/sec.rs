@@ -358,53 +358,7 @@ impl Editor {
     /// Drawing of a view (sections, projections, levels, axes, dimensions) in (s, z) coordinates.
     pub fn draw_view(&self, id: i64) -> Option<PlanView> {
         let s = self.view_spec(id)?;
-        self.model.section_view(s, &self.grid_axes()).ok()
-    }
-
-    /// Axes by walls: vertical axes are digits (by x), horizontal ones are letters (by y).
-    pub fn grid_axes(&self) -> Vec<ddc_model::GridAxis> {
-        let (mut xs, mut ys) = (vec![], vec![]);
-        let mut bb = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
-        for w in self.walls.iter().filter(|w| w.bulge == 0.0) {
-            for p in [w.a, w.b] {
-                bb = [
-                    bb[0].min(p.x),
-                    bb[1].min(p.y),
-                    bb[2].max(p.x),
-                    bb[3].max(p.y),
-                ];
-            }
-            let d = w.b - w.a;
-            if d.x.abs() < 1e-6 {
-                xs.push(w.a.x);
-            } else if d.y.abs() < 1e-6 {
-                ys.push(w.a.y);
-            }
-        }
-        let uniq = |v: &mut Vec<f64>| {
-            v.sort_by(f64::total_cmp);
-            v.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
-            v.truncate(26);
-        };
-        uniq(&mut xs);
-        uniq(&mut ys);
-        let m = 1.5;
-        let mut out = vec![];
-        for (k, x) in xs.iter().enumerate() {
-            out.push(ddc_model::GridAxis {
-                label: (k + 1).to_string(),
-                a: (*x, bb[1] - m),
-                b: (*x, bb[3] + m),
-            });
-        }
-        for (k, y) in ys.iter().enumerate() {
-            out.push(ddc_model::GridAxis {
-                label: char::from(b'A' + k as u8).to_string(),
-                a: (bb[0] - m, *y),
-                b: (bb[2] + m, *y),
-            });
-        }
-        out
+        self.model.section_view(s, &[]).ok()
     }
 
     /// Replay of view commands; None means the command is not from here.

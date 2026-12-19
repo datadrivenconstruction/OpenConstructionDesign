@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Feltételezve: {values}.",
+ "ai.assumed.dead": "burkolatok {v} kN/m²",
+ "ai.assumed.live": "hasznos teher {v} kN/m²",
+ "ai.assumed.roof": "tető {v} kN/m²",
+ "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell."
+}

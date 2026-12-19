@@ -56,13 +56,23 @@ fn area_title(r: &AreaReport, text: Text) -> String {
 
 /// The area schedule table of a report.
 pub fn area_table(r: &AreaReport, text: Text) -> Table {
+    let mut t = all_areas(r, text);
+    // the standard counts every net area in full: one column says it
+    if !t.rows.is_empty() && t.rows.iter().all(|r| r[3] == r[4]) {
+        t.header.remove(3);
+        t.rows.iter_mut().for_each(|r| drop(r.remove(3)));
+    }
+    t
+}
+
+fn all_areas(r: &AreaReport, text: Text) -> Table {
     let sep = text("dset.area.decimal");
     let unit = text("sheets.paper.area_unit");
     let mut header: Vec<String> = ["storey", "use", "rooms", "net"]
         .iter()
         .map(|k| text(&format!("dset.area.col.{k}")))
         .collect();
-    header.push(format!("{}, {unit}", text(&format!("dset.area.std.{}", r.method.key()))));
+    header.push(format!("{}, {unit}", super::dset_content::material_name(&text(&format!("dset.area.std.{}", r.method.key())))));
     let mut rows = vec![];
     let mut rooms = 0;
     for s in &r.storeys {

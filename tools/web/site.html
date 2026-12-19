@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors -->
+<!-- The page around the browser editor on a plain web site: no host, nothing is uploaded.
+     Put it beside the bundle folder `editor/` and `samples/`; replace __VERSION__ by the
+     "version" of editor/manifest.json, it keeps a browser from pairing an old cached file
+     with a new editor. Asks: ?project=samples/<name>.ddc ?new ?lang=<code> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenConstruction Design</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f4f4; font: 15px/1.4 system-ui, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; }
+  #load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; color: #333; background: #f4f4f4; }
+  #load b { font-size: 18px; }
+  #load a { color: inherit; }
+  #bar { width: 260px; height: 4px; background: #ddd; border-radius: 2px; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: #e2552b; transition: width .2s; }
+</style>
+</head>
+<body>
+<canvas id="ddc"></canvas>
+<div id="load"><b id="ttl">Loading the editor…</b><div id="bar"><i></i></div><span id="msg">One download, then the editor runs right in this tab. Nothing is uploaded.</span><a href="../">Back to the site</a></div>
+<script type="module">
+  const V = "__VERSION__", KEY = "ddc.lang";
+  const at = (path) => `editor/${path}?v=${V}`;
+  const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+  const bar = document.querySelector("#bar i");
+  const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private window */ } } };
+  const project = /^samples\/[\w-]+\.ddc$/.test(q.get("project") || "") ? q.get("project") : "samples/housing.ddc";
+  const manifest = fetch(at("manifest.json")).then((r) => (r.ok ? r.json() : null), () => null);
+
+  async function wasm() {
+    const r = await fetch(at("ddc_web_editor_bg.wasm"));
+    if (!r.ok) throw new Error(`editor wasm: ${r.status}`);
+    // a compressed transfer reports the packed size: the unpacked one is in the manifest
+    const size = (await manifest)?.files?.find((f) => f.path === "ddc_web_editor_bg.wasm")?.bytes || 0;
+    const reader = r.body.getReader(), parts = [];
+    for (let got = 0; ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      if (size) {
+        const f = Math.min(1, got / size);
+        bar.style.width = `${Math.round(f * 900) / 10}%`;
+        $("ttl").textContent = `Loading the editor… ${Math.round(f * 90)}%`;
+      }
+    }
+    return new Response(new Blob(parts), { headers: { "content-type": "application/wasm" } });
+  }
+
+  // the texts and the script font of the chosen language, each only when it is needed; a file that
+  // does not arrive leaves English
+  async function asset(ed, path) {
+    const f = (await manifest)?.files?.find((x) => x.path === path && x.load === "on_demand");
+    if (!f) return;
+    try {
+      const r = await fetch(at(path));
+      if (!r.ok) return;
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if (globalThis.crypto?.subtle) {
+        const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        if ([...sum].map((b) => b.toString(16).padStart(2, "0")).join("") !== f.sha256) return;
+      }
+      ed.add_asset(path, bytes);
+    } catch (e) {
+      console.warn(`${path}: ${e}`);
+    }
+  }
+
+  try {
+    const sample = q.has("new") ? null : fetch(`${project}?v=${V}`).then((r) => (r.ok ? r.arrayBuffer() : null), () => null);
+    const { default: init, WebEditor } = await import(`./${at("ddc_web_editor.js")}`);
+    await init({ module_or_path: wasm() });
+    $("ttl").textContent = "Starting the editor…";
+    bar.style.width = "95%";
+    const ed = new WebEditor();
+    ed.on_assets((json) => JSON.parse(json).forEach((path) => asset(ed, path)));
+    await ed.start("ddc", false, false);
+    ed.set_locale(q.get("lang") || store.get() || "en");
+    const model = await sample;
+    if (model) ed.load_model(new Uint8Array(model));
+    const touch = navigator.maxTouchPoints > 0 && !matchMedia("(pointer: fine)").matches;
+    ed.set_view_only(touch || innerWidth < 900);
+    const keep = () => { try { store.set(ed.locale()); } catch { /* the editor stopped */ } };
+    addEventListener("pagehide", keep);
+    document.addEventListener("visibilitychange", keep);
+    window.ddc = { ed, started: true };
+    $("load").remove();
+  } catch (e) {
+    console.error(e);
+    $("ttl").textContent = "The editor could not start in this browser";
+    $("msg").textContent = "Try a current Chrome, Edge or Firefox on a computer, or download the desktop program.";
+  }
+</script>
+</body>
+</html>

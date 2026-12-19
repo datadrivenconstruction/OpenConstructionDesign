@@ -17,5 +17,6 @@
  "railing.select_host": "Select host",
  "railing.edge_gone": "Railings left in place because their edge is gone: {n}",
  "railing.length": "Length",
+ "stair.plan_up": "UP",
  "stair.deleted_with": "with {n} hosted railings"
 }

@@ -88,7 +88,7 @@ pub fn read_file_with(path: &Path, o: &ReadOptions) -> Result<TopoSource, String
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         return Err(format!("unsupported terrain file: .{ext}"));
     };
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     match kind {
         SourceKind::Xyz => parse_xyz_with(&String::from_utf8_lossy(&bytes), &o.xyz),
         SourceKind::Dxf => {

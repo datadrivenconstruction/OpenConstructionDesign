@@ -9,7 +9,8 @@ use crate::wall_tool::{Event, Key};
 use ddc_geom::detail::opening::{DoorType, Placement};
 use ddc_geom::detail::plan::{door_symbol, PlanPrim};
 use ddc_geom::detail::rules::DetailRules;
-use ddc_geom::{v2, V2};
+use ddc_geom::arc::ArcAxis;
+use ddc_geom::{v2, Tol, V2};
 use std::fmt;
 
 /// Position comparison tolerance, m.
@@ -95,6 +96,8 @@ pub struct HostWall {
     pub half: f64,
     /// Axis length along the arc: the opening's `along` is measured along it, as in the model.
     pub run: f64,
+    /// Curvature of the axis; 0 is straight.
+    pub bulge: f64,
 }
 
 impl HostWall {
@@ -112,8 +115,47 @@ impl HostWall {
         }
     }
 
+    fn arc(&self) -> Option<ArcAxis> {
+        (self.bulge != 0.0).then(|| ArcAxis::new(self.a, self.b, self.bulge, Tol::default()).ok()).flatten()
+    }
+
+    /// The straight wall an opening at `along` stands in: a straight wall is its own, an arc
+    /// wall gives the chord at the opening's middle. The hole is cut square to the same chord.
+    pub fn flat(&self, along: f64, width: f64) -> HostWall {
+        match self.arc() {
+            Some(ax) => {
+                let (a, b) = ax.opening_axis(along, width);
+                HostWall { a, b, bulge: 0.0, ..*self }
+            }
+            None => *self,
+        }
+    }
+
+    /// Wall length the hole needs beyond the opening on each side: on an arc its parallel sides
+    /// reach further along the wall at the inner face, in a straight wall nothing.
+    pub fn margin(&self, width: f64) -> f64 {
+        self.arc().map_or(0.0, |ax| ax.opening_margin(width, -self.half, self.half))
+    }
+
+    /// The nearest point of the axis and its position along it.
+    fn nearest(&self, p: V2) -> (V2, f64) {
+        match self.arc() {
+            Some(ax) => {
+                let s = ax.param_of(p).clamp(0.0, self.run);
+                (ax.point_at(s), s)
+            }
+            None => {
+                let q = closest_on_segment(p, self.a, self.b).0;
+                (q, self.along_of(q))
+            }
+        }
+    }
+
     /// Position along the axis (from a) for a plan point.
     pub fn along_of(&self, p: V2) -> f64 {
+        if let Some(ax) = self.arc() {
+            return ax.param_of(p);
+        }
         dot(p - self.a, self.dir()) / self.chord_per_run()
     }
 
@@ -151,7 +193,7 @@ pub fn void_under_ray(
         if op.kind != Kind::Void {
             continue;
         }
-        let Some(w) = ed.host_of(op.wall) else {
+        let Some(w) = ed.host_of(op.wall).map(|w| w.flat(op.along, op.width)) else {
             continue;
         };
         let (p, v) = (v2(o[0], o[1]) - w.a, v2(d[0], d[1]));
@@ -320,12 +362,10 @@ pub fn validate(
         return Err(PlaceError::NonPositive);
     }
     let len = w.len();
-    if along < -EPS || along + t.width > len + EPS {
-        return Err(PlaceError::Outside {
-            len,
-            from: along,
-            to: along + t.width,
-        });
+    let m = w.margin(t.width);
+    let (from, to) = (along - m, along + t.width + m);
+    if from < -EPS || to > len + EPS {
+        return Err(PlaceError::Outside { len, from, to });
     }
     if t.sill + t.height > w.height + EPS {
         return Err(PlaceError::TooTall {
@@ -351,8 +391,8 @@ pub fn nearest_wall(walls: &[HostWall], p: V2, radius: f64) -> Option<(usize, f6
         .iter()
         .enumerate()
         .map(|(i, w)| {
-            let (q, _) = closest_on_segment(p, w.a, w.b);
-            (i, (q - p).len() - w.half, w.along_of(q))
+            let (q, s) = w.nearest(p);
+            (i, (q - p).len() - w.half, s)
         })
         .filter(|(_, d, _)| *d <= radius)
         .min_by(|a, b| a.1.total_cmp(&b.1))
@@ -562,6 +602,7 @@ pub struct Symbol {
 
 /// Door: leaf perpendicular to the wall from the hinge + 90° arc; window: two glass lines.
 pub fn symbol(w: &HostWall, along: f64, width: f64, kind: Kind, flip: Flip, rules: &DetailRules) -> Symbol {
+    let w = w.flat(along, width);
     let h = w.half;
     let (s0, s1) = (along, along + width);
     let gap = vec![w.at(s0, -h), w.at(s1, -h), w.at(s1, h), w.at(s0, h)];
@@ -614,6 +655,7 @@ mod tests {
             height: 3.0,
             half: 0.1,
             run: 6.0,
+            bulge: 0.0,
         }
     }
 
@@ -807,6 +849,7 @@ mod tests {
             height: 3.0,
             half: 0.1,
             run: 0.0,
+            bulge: 0.0,
         });
         t.handle(Event::Move(v2(10.0, 10.0)));
         assert!(t.preview.as_ref().is_some_and(|p| p.error.is_some()));

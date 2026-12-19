@@ -685,7 +685,10 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
             let pct = (j.fraction * 100.0).round().clamp(0.0, 99.0) as u8;
             Some((!j.indeterminate).then_some(pct))
         }
-        None => app.view.nav.deco.busy().then_some(None),
+        None => match app.ed.big.storeys.view() {
+            Some(j) => Some(Some((j.fraction * 100.0).round().clamp(0.0, 99.0) as u8)),
+            None => app.view.nav.deco.busy().then_some(None),
+        },
     };
     if app.view.nav.north_rev != app.ed.revision {
         let settings = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
@@ -698,7 +701,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
     }
     // scene z is measured from the current level: on a level change the camera and box stay
     // in place in model coordinates
-    let e = app.ed.elevation;
+    let e = app.ed.scene_elevation();
     if let Some(old) = app.view.nav.elevation {
         let dz = (e - old) as f32;
         if dz != 0.0 {

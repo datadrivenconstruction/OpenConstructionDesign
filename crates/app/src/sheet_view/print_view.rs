@@ -37,7 +37,7 @@ impl<T: Send + 'static> Worker<T> {
         let c = ctl.clone();
         let on_panic = tx.clone();
         // a failed spawn drops the senders, which `poll` reports as a failure
-        let _ = crate::jobs::spawn_guarded(
+        let _ = crate::jobs::spawn_or_later(
             "print-preview",
             move || {
                 let _ = tx.send(work(&c));

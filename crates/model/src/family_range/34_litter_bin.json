@@ -1,0 +1,25 @@
+{
+ "name": "Litter bin with perforated skirt",
+ "category": "generic",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "D", "type": "length", "default": 420},
+  {"name": "H", "type": "length", "default": 900},
+  {"name": "Cols", "type": "int", "default": 24, "min": 8, "max": 48},
+  {"name": "Rows", "type": "int", "default": 10, "min": 3, "max": 20},
+  {"name": "Body", "type": "material", "default": "Anthracite painted steel"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": [0, 0, "D/2"]}, "z": [0, "H"], "mat": "Body", "detail": "coarse"},
+  {"name": "Skirt", "extrude": {"ring": [0, 0, "D/2", "D/2-3mm"]}, "z": [80, "H-170mm"], "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Perforation", "extrude": {"ngon": [0, 160, 18, 10]}, "z": ["D/2-10mm", "D/2+5mm"], "void": true, "dir": "x", "pattern": "polar(Cols, 0, 0) array(Rows, 0mm, 0mm, (H - 330mm) / (Rows - 1))", "detail": "fine"},
+  {"name": "Liner", "extrude": {"ring": [0, 0, "D/2-25mm", "D/2-27mm"]}, "z": [90, "H-180mm"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "LinerFloor", "extrude": {"circle": [0, 0, "D/2-25mm"]}, "z": [85, 90], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Foot", "extrude": {"circle": [0, 0, "D/2-40mm"]}, "z": [0, 85], "material": "Black steel", "detail": ["medium", "fine"]},
+  {"name": "BottomPlate", "extrude": {"circle": [0, 0, "D/2-2mm"]}, "z": [75, 85], "material": "Black steel", "detail": ["medium", "fine"]},
+  {"name": "Supports", "extrude": {"circle": ["D/2-12mm", 0, 8]}, "z": ["H-180mm", "H-60mm"], "pattern": "polar(3, 0, 0)", "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Lid", "revolve": {"poly": [[0, "H-60mm"], ["D/2+8mm", "H-60mm"], ["D/2+8mm", "H-40mm"], ["D*0.3", "H-8mm"], [0, "H"]]}, "mat": "Body", "detail": ["medium", "fine"]}
+ ],
+ "sizes": {"params": ["D", "H", "Cols"], "rows": {"40 l": [360, 800, 20], "60 l": [420, 900, 24], "100 l": [500, 1000, 30]}}
+}

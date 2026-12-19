@@ -19,24 +19,24 @@ fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
 pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     let tmp = with_suffix(path, "tmp");
     {
-        let mut f = std::fs::File::create(&tmp)?;
+        let mut f = ddc_model::fs::File::create(&tmp)?;
         f.write_all(data)?;
         f.sync_all()?;
     }
-    if std::fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false) {
-        let _ = std::fs::copy(path, with_suffix(path, "bak"));
+    if ddc_model::fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false) {
+        let _ = ddc_model::fs::copy(path, with_suffix(path, "bak"));
     }
     if let Err(e) = ddc_io::fsutil::rename_durably(&tmp, path) {
         // some Windows setups refuse to replace a busy target: the .bak is already
         // in place, so remove + rename is safe
-        if path.exists() && std::fs::remove_file(path).is_ok() {
-            let r = std::fs::rename(&tmp, path);
+        if path.exists() && ddc_model::fs::remove_file(path).is_ok() {
+            let r = ddc_model::fs::rename(&tmp, path);
             if r.is_err() {
-                let _ = std::fs::remove_file(&tmp);
+                let _ = ddc_model::fs::remove_file(&tmp);
             }
             return r;
         }
-        let _ = std::fs::remove_file(&tmp);
+        let _ = ddc_model::fs::remove_file(&tmp);
         return Err(e);
     }
     Ok(())
@@ -45,7 +45,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
 /// `write_atomic` that first creates the parent folder (a fresh profile has none yet).
 pub fn write_atomic_mkdir(path: &Path, data: &[u8]) -> std::io::Result<()> {
     if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d)?;
+        ddc_model::fs::create_dir_all(d)?;
     }
     write_atomic(path, data)
 }
@@ -88,7 +88,7 @@ fn move_aside(path: &Path) -> Option<PathBuf> {
         to = with_suffix(path, &format!("broken{n}"));
         n += 1;
     }
-    std::fs::rename(path, &to).ok().map(|_| to)
+    ddc_model::fs::rename(path, &to).ok().map(|_| to)
 }
 
 fn name_of(p: &Path) -> String {
@@ -98,7 +98,7 @@ fn name_of(p: &Path) -> String {
 }
 
 fn read_ok(p: &Path, ok: &dyn Fn(&str) -> bool) -> Option<String> {
-    let t = std::fs::read_to_string(p).ok()?;
+    let t = ddc_model::fs::read_to_string(p).ok()?;
     (!t.trim().is_empty() && ok(&t)).then_some(t)
 }
 

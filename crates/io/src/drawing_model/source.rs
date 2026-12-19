@@ -113,6 +113,13 @@ pub struct UImage {
     pub data: std::sync::Arc<Vec<u8>>,
 }
 
+impl UImage {
+    /// File name, without folders.
+    pub fn name(&self) -> &str {
+        crate::dxf::annot::file_name(&self.path)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Underlay {
     pub lines: Vec<ULine>,

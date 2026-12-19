@@ -799,7 +799,7 @@ pub struct Clip {
 }
 
 /// (id, ax, ay, bx, by, level) of the host wall.
-pub type ClipHost = (i64, f64, f64, f64, f64, Option<i64>);
+pub type ClipHost = (i64, f64, f64, f64, f64, Option<i64>, f64);
 
 /// What the OS text clipboard holds.
 #[derive(Clone, Debug, PartialEq)]
@@ -873,7 +873,7 @@ impl Clip {
             "roots": self.roots.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
             "bbox": self.bbox.map(|b| vec![b.0, b.1, b.2, b.3]),
             "ghost": self.ghost.iter().map(|g| g.to_vec()).collect::<Vec<_>>(),
-            "hosts": self.hosts.iter().map(|h| json!([h.0, h.1, h.2, h.3, h.4, h.5])).collect::<Vec<_>>(),
+            "hosts": self.hosts.iter().map(|h| json!([h.0, h.1, h.2, h.3, h.4, h.5, h.6])).collect::<Vec<_>>(),
             "schema": self.schema,
             "unsupported": self.unsupported.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
             "except": self.except.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
@@ -1042,6 +1042,7 @@ impl Clip {
                         f(h.get(3)?)?,
                         f(h.get(4)?)?,
                         level,
+                        h.get(6).and_then(J::as_f64).unwrap_or(0.0),
                     ))
                 })
                 .collect::<Option<_>>()?,
@@ -1755,17 +1756,21 @@ fn read_hosts(db: &Connection, clip: &mut Clip, set: &IdSet) -> Result<(), Error
             }
         }
     }
-    let mut st = db.prepare("SELECT ax,ay,bx,by,level FROM wall WHERE id=?1")?;
+    let mut st = db.prepare("SELECT ax,ay,bx,by,level,COALESCE(bulge,0) FROM wall WHERE id=?1")?;
     for w in hosts {
-        let (a, b, c, d, l): (f64, f64, f64, f64, Option<i64>) = st.query_row([w], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        let host = st.query_row([w], |r| {
+            Ok((w, r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
         })?;
-        clip.hosts.push((w, a, b, c, d, l));
+        clip.hosts.push(host);
     }
     Ok(())
 }
 
 fn host_point(h: &ClipHost, along: f64) -> Option<(f64, f64)> {
+    if let Ok(ax) = ddc_geom::arc::ArcAxis::new(ddc_geom::v2(h.1, h.2), ddc_geom::v2(h.3, h.4), h.6, ddc_geom::Tol::default()) {
+        let p = ax.point_at(along);
+        return Some((p.x, p.y));
+    }
     let (ux, uy) = (h.3 - h.1, h.4 - h.2);
     let len = ux.hypot(uy);
     (len > 1e-9).then(|| (h.1 + ux / len * along, h.2 + uy / len * along))

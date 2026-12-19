@@ -35,6 +35,12 @@ pub fn class_hatch(class_key: &str) -> &'static str {
     }
 }
 
+/// Whether a material text names a class of the library; a name it does not know tells a drawing
+/// nothing about the hatch.
+pub fn names_a_class(name: &str) -> bool {
+    look_of(name).is_some()
+}
+
 /// Hatch of a material text: its class hatch, "none" when the text names no class.
 pub fn default_hatch(name: &str) -> &'static str {
     look_of(name).map_or("none", |l| class_hatch(l.key))

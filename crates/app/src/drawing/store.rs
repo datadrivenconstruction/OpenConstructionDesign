@@ -51,7 +51,7 @@ pub struct Stored {
 
 /// FNV-1a 64 of a file, hex; `None` when it cannot be read.
 pub fn file_hash(p: &Path) -> Option<String> {
-    let mut f = std::fs::File::open(p).ok()?;
+    let mut f = ddc_model::fs::File::open(p).ok()?;
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut buf = vec![0u8; 1 << 20];
     loop {
@@ -115,7 +115,7 @@ fn parse_layers(s: &str) -> Result<Vec<LayerState>, String> {
 /// Everything a stored row of `d` depends on; geometry by its edit generation.
 fn item_sig(d: &Drawing) -> u64 {
     let mut h = DefaultHasher::new();
-    (&d.name, &d.path, d.level, d.visible, d.halftone).hash(&mut h);
+    (&d.name, &d.path, d.level, d.visible, d.halftone, d.on_sheets, d.print_grey).hash(&mut h);
     [d.unit, d.offset.x, d.offset.y, d.rot].map(f64::to_bits).hash(&mut h);
     for l in &d.layers {
         (&l.name, l.visible, l.frozen, l.file_color, l.color, l.halftone, l.count).hash(&mut h);
@@ -210,6 +210,8 @@ impl Drawings {
             rot: d.rot,
             visible: d.visible,
             halftone: d.halftone,
+            on_sheets: d.on_sheets,
+            print_grey: d.print_grey,
             layers: layers_json(&d.layers),
             entities: n as i64,
             geom: (*geom).clone(),
@@ -271,6 +273,8 @@ impl Drawings {
             layers,
             visible: r.visible,
             halftone: r.halftone,
+            on_sheets: r.on_sheets,
+            print_grey: r.print_grey,
             idx,
             cur_layer: String::new(),
             dirty: false,
@@ -497,7 +501,7 @@ fn rows_hash(rows: &[UnderlayRow]) -> u64 {
     for r in rows {
         (&r.name, &r.source, &r.source_hash, r.level).hash(&mut h);
         [r.unit, r.offset.0, r.offset.1, r.rot].map(f64::to_bits).hash(&mut h);
-        (r.visible, r.halftone, &r.layers, r.entities, &r.geom).hash(&mut h);
+        (r.visible, r.halftone, r.on_sheets, r.print_grey, &r.layers, r.entities, &r.geom).hash(&mut h);
     }
     h.finish()
 }
@@ -519,6 +523,7 @@ mod tests {
         let mut ds = placed();
         ds.list[0].rot = 0.3;
         ds.list[0].halftone = true;
+        (ds.list[0].on_sheets, ds.list[0].print_grey) = (true, false);
         ds.list[0].layers[0].visible = false;
         ds.list[0].layers[0].color = Some([10, 20, 30]);
         let rows = ds.rows();
@@ -529,6 +534,7 @@ mod tests {
         assert_eq!(a.layers, b.layers);
         assert_eq!((a.offset, a.rot, a.unit, a.level), (b.offset, b.rot, b.unit, b.level));
         assert_eq!((a.visible, a.halftone, &a.name), (b.visible, b.halftone, &b.name));
+        assert_eq!((a.on_sheets, a.print_grey), (b.on_sheets, b.print_grey));
         assert_eq!(a.bbox(), b.bbox());
         assert!(!b.shown(&b.layers[0].name));
     }

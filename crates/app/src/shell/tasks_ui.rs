@@ -183,6 +183,10 @@ pub const SOURCES: &[Source] = &[
         cancel: crate::web_files::save_cancel,
     },
     Source {
+        view: crate::web_io::reading,
+        cancel: crate::web_io::stop_reading,
+    },
+    Source {
         view: crate::pointcloud::task_view,
         cancel: crate::pointcloud::task_cancel,
     },
@@ -242,10 +246,18 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         ctx.request_repaint_after(Duration::from_millis(100));
         crate::export_job::pump(app);
     }
+    if crate::jobs::run_later() {
+        ctx.request_repaint();
+    }
+    crate::gfx_ui::warm_up(app, ctx);
     if crate::web_files::saving() {
         // one stage per frame: the next frame comes at once
         ctx.request_repaint();
         crate::web_files::pump(app);
+    }
+    app.ed.index_step();
+    if app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
+        ctx.request_repaint_after(Duration::from_millis(50));
     }
     if app.ed.heavy.is_some() {
         ctx.request_repaint_after(Duration::from_millis(50));

@@ -1821,8 +1821,16 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = prepared.def;
     super::geo_tools::check_family(&def)?;
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::DefineFamily { def }, cx.actor)?;
-    let mut done = reply(c, &added_of(added, vec![format!("family:{name}")]));
+    let same = |i: &super::plan::PlanItem| {
+        matches!(&i.op, PlanOp::DefineFamily { def: d } if d["name"] == def["name"]) && i.checked && i.actor == cx.actor
+    };
+    let mut done = match c.plan.items.iter().position(same) {
+        Some(k) => redefine(c, k, def, cx)?,
+        None => {
+            let added = c.add_item(title_of(a), why_of(a), PlanOp::DefineFamily { def }, cx.actor)?;
+            reply(c, &added_of(added, vec![format!("family:{name}")]))
+        }
+    };
     if !prepared.repairs.is_empty() {
         // the model hears what was read differently from how it wrote it
         let t = done.reply.text.trim_end();
@@ -1831,7 +1839,38 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             done.reply.text = format!("{head}{sep}\"repaired\":{}}}", json!(prepared.repairs));
         }
     }
+    super::fam_facts::add(c, &name, &mut done);
     Ok(done)
+}
+
+/// A family still in the draft, sent again under its name: the new definition takes its place,
+/// so what already stands on it follows. One that fails leaves the draft as it was.
+fn redefine(c: &mut Core, k: usize, def: J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let before = c.plan.items.clone();
+    let id = before[k].id;
+    c.plan.items[k].op = PlanOp::DefineFamily { def };
+    let ran = c.replan().map_err(|e| e.to_string());
+    let now = &c.plan.items[k];
+    let bad = match (&ran, now.checked) {
+        (Err(e), _) => Some(e.clone()),
+        (_, false) => Some(now.conflict.clone().unwrap_or_else(|| "the new definition does not build".into())),
+        _ => None,
+    };
+    if let Some(e) = bad {
+        c.plan.items = before;
+        c.replan().map_err(|e| e.to_string())?;
+        return Err(e);
+    }
+    c.audit_as(cx.actor, "tool_write", Some(format!("define again {id}")), None, "ok");
+    let fell: Vec<u32> = c.plan.items.iter().zip(&before).filter(|(n, o)| o.checked && !n.checked).map(|(n, _)| n.id).collect();
+    let mut o = Out::new(c.max_chars);
+    o.put("item", &json!(id));
+    o.put("replaced", &json!(true));
+    if !fell.is_empty() {
+        // items that named a parameter or type the new definition no longer has
+        o.put("unticked", &json!(fell));
+    }
+    Ok(o.finish().into())
 }
 
 /// The call's `level` goes to each solid, mass, member or plate operation without `level`, so a

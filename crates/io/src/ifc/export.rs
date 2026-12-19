@@ -1104,7 +1104,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 // `nl`: the wall's left normal there in the wall frame
                 let (oc, ox, nl) = match arc {
                     Some(ax) => {
-                        let m = ax.point_at(along + width / 2.0);
+                        let m = ax.chord_point(along + width / 2.0, width);
                         let t = ax.tangent_at(along + width / 2.0);
                         let nn = v2(-t.y, t.x);
                         let (mx, my) = loc(m + nn * (off0 + total / 2.0));
@@ -1117,6 +1117,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     }
                     None => ((along + width / 2.0, off0 + total / 2.0), None, (0.0, 1.0)),
                 };
+                // across the wall: the box holds the arc over its width, but ends at the centre
+                let (od, oy) = arc.map_or((total + 2.0 * OVERCUT, 0.0), |ax| {
+                    let (lo, hi) = ax.opening_depth(width, off0 - OVERCUT, off0 + total + OVERCUT);
+                    (hi - lo, (hi + lo) / 2.0 - (off0 + total / 2.0))
+                });
                 let (opl, sol, okind) = if leaning {
                     // the model's cutter: a box normal to the leaning surface
                     let o = ddc_geom::layered::Opening {
@@ -1139,7 +1144,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     let wpl = wpl_of(&mut c);
                     let ax = c.axis3(p, ox);
                     let opl = c.placement(Some(wpl), ax);
-                    let p2 = c.point2(0.0, 0.0);
+                    let p2 = c.point2(0.0, oy);
                     let pos2 = c.s.add("IFCAXIS2PLACEMENT2D", &[r(p2), s(NONE)]);
                     let rect = c.s.add(
                         "IFCRECTANGLEPROFILEDEF",
@@ -1148,7 +1153,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                             s(NONE),
                             r(pos2),
                             real(width),
-                            real(total + 2.0 * OVERCUT),
+                            real(od),
                         ],
                     );
                     let o3 = c.point3(0.0, 0.0, 0.0);
@@ -2783,7 +2788,7 @@ fn separators(
 }
 
 pub fn write_ifc_file(model: &Model, path: &Path) -> Result<(), String> {
-    std::fs::write(path, export_ifc(model)?).map_err(|e| e.to_string())
+    ddc_model::fs::write(path, export_ifc(model)?).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -3220,7 +3225,7 @@ mod tests {
             return;
         }
         let dir = std::env::temp_dir().join("ddc_ifc_val");
-        std::fs::create_dir_all(&dir).unwrap();
+        ddc_model::fs::create_dir_all(&dir).unwrap();
         for (name, m) in [
             ("walls.ifc", model()),
             ("doors.ifc", door_window_model()),
@@ -3279,7 +3284,7 @@ mod tests {
             let err = export_ifc(&m).unwrap_err();
             assert!(err.contains("non-finite") || err.contains("zero"), "{err}");
             let f = std::env::temp_dir().join("ddc_nan_wall.ifc");
-            let _ = std::fs::remove_file(&f);
+            let _ = ddc_model::fs::remove_file(&f);
             assert!(write_ifc_file(&m, &f).is_err());
             assert!(!f.exists());
         }

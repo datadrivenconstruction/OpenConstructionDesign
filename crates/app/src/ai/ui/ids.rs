@@ -151,7 +151,9 @@ fn view(
 ) {
     kit::section_title(ui, th, &cat.t("ids.title"));
     ui.horizontal(|ui| {
-        if Button::secondary(&cat.t("ids.load")).small().tooltip(&cat.t("ids.load_tip"), "").show(ui, th).clicked() {
+        if Button::secondary(&cat.t("ids.load")).small().tooltip(&cat.t("ids.load_tip"), "").show(ui, th).clicked()
+            || crate::file_pick::ready("ui:ids")
+        {
             acts.push(Action::Ids(Do::Load));
         }
         let tip = if source.is_some() { cat.t("ids.check_tip") } else { cat.t("ids.check_off") };
@@ -198,13 +200,13 @@ fn view(
 /// Reads the file at `path`, keeps it with the project and checks; a refusal stays on show.
 pub fn load(st: &mut IdsState, m: &mut Model, path: &Path) {
     let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let r = std::fs::metadata(path)
+    let r = ddc_model::fs::metadata(path)
         .map_err(|e| e.to_string())
         .and_then(|md| {
             if md.len() > ids::MAX_BYTES as u64 {
                 Err(format!("larger than {} MB", ids::MAX_BYTES >> 20))
             } else {
-                std::fs::read_to_string(path).map_err(|e| e.to_string())
+                ddc_model::fs::read_to_string(path).map_err(|e| e.to_string())
             }
         })
         .and_then(|xml| ids::store(m, &name, &xml));
@@ -222,7 +224,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
     let s = &mut st.checks.ids;
     match d {
         Do::Load => {
-            let Some(path) = crate::file_pick::Dlg::new().add_filter("IDS", &["ids", "xml"]).pick_file() else {
+            let Some(path) = crate::file_pick::Dlg::new().add_filter("IDS", &["ids", "xml"]).pick_file_for("ui:ids") else {
                 return;
             };
             load(s, &mut app.ed.model, &path);

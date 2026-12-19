@@ -33,6 +33,8 @@ use crate::predicates::orient3d;
 use bvh::Bvh;
 use num::{orient2, sgn, Lin, Store, P};
 use tri2::{SplitError, Tri2};
+#[cfg(test)]
+pub(crate) use tri2::LEGALIZE;
 
 /// Face pairs (faces of a times faces of b) from which `csg_check::checked_boolean` and the
 /// freeform booleans switch from the BSP path to this one.
@@ -139,6 +141,9 @@ enum Key {
     /// Edge of A crossing edge of B at interior points of both.
     Ee(u64, u64),
 }
+
+/// Points in one split triangle past which its splitter flips toward Delaunay.
+const FLIP_POINTS: usize = 64;
 
 fn ekey(a: u32, b: u32) -> u64 {
     (u64::from(a.min(b)) << 32) | u64::from(a.max(b))
@@ -494,7 +499,7 @@ impl Ctx {
             SplitError::Coincident => MeshBoolError::Split { which, tri, why: "coincident" },
         };
         let c = if self.ccw[t] { g } else { [g[0], g[2], g[1]] };
-        let mut tr = Tri2::new(&self.st, self.axis[t], c);
+        let mut tr = Tri2::new(&self.st, self.axis[t], c).with_flips(self.pts[t].len() > FLIP_POINTS);
         for &p in &self.pts[t] {
             tr.insert(p).map_err(bad)?;
         }
@@ -661,9 +666,21 @@ fn self_crossing(ctx: &Ctx, bvh: &Bvh, base: usize) -> bool {
         }
         bvh.query(&bvh.boxes[i], &mut cand);
         let p = ctx.corners(base + i);
+        let ti = ctx.tris[base + i];
         for &j in &cand {
             let j = j as usize;
-            if j > i && crosses(p, ctx.corners(base + j), ctx.axis[base + i]) {
+            if j <= i {
+                continue;
+            }
+            // neighbours across an edge cross only folded flat onto each other
+            let tj = ctx.tris[base + j];
+            let mut far = tj.iter().filter(|x| !ti.contains(x));
+            if let (Some(&f), None) = (far.next(), far.next()) {
+                if orient3d(p[0], p[1], p[2], ctx.pos[f as usize]) != 0.0 {
+                    continue;
+                }
+            }
+            if crosses(p, ctx.corners(base + j), ctx.axis[base + i]) {
                 return true;
             }
         }
@@ -697,6 +714,12 @@ impl Dsu {
 
 /// `a op b` on closed, consistently oriented triangle meshes. Neither mesh is changed.
 pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool, MeshBoolError> {
+    mesh_boolean_after(a, b, op, tol, false)
+}
+
+/// [`mesh_boolean`] where `a` is the output of an earlier boolean of checked operands, so
+/// its self-crossing check is skipped (repeated cuts check only what each cut adds).
+pub fn mesh_boolean_after(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol, a_checked: bool) -> Result<MeshBool, MeshBoolError> {
     let mut ctx = Ctx::new(a, b, tol)?;
     let (na, n) = (ctx.na, ctx.tris.len());
     let boxes: Vec<(V3, V3)> = (0..n).map(|t| tri_box(ctx.corners(t))).collect();
@@ -706,7 +729,7 @@ pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool
         if crate::cancel::requested() {
             return Err(MeshBoolError::OpenResult);
         }
-        if self_crossing(&ctx, bvh, base) {
+        if !(which == 'a' && a_checked) && self_crossing(&ctx, bvh, base) {
             return Err(MeshBoolError::SelfIntersecting { which });
         }
     }

@@ -67,6 +67,61 @@ pub fn row(ui: &mut egui::Ui, ed: &mut Editor, table: &str, id: i64) {
         return;
     }
     nest_rows(ui, ed, table, id, comp);
+    // a component shows its own rows; a door or window shows those of its family here
+    if table == "opening" {
+        values(ui, ed, comp);
+    }
+}
+
+/// Parameters of the family `comp` is made of, with the values it has here; computed ones are
+/// left out.
+pub(crate) fn params_of(ed: &Editor, comp: i64) -> Option<Vec<(String, String)>> {
+    use ddc_geom::component::{Kind, Value};
+    let m = &ed.model;
+    let s = m.component(comp).ok()?;
+    let fam = m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [s.ctype], |r| r.get(0)).ok()?;
+    let f = m.family(fam).ok()?;
+    let of_type = m.comp_type_values(s.ctype).ok()?;
+    let u = ed.tool.units;
+    let text = |k: Kind, v: &Value| match v {
+        Value::Text(t) => t.clone(),
+        Value::Num(x) => match k {
+            Kind::Length => format!("{} {}", crate::units::edit_length(*x, u), crate::units::unit_label(u)),
+            Kind::Angle => format!("{:.1}°", x.to_degrees()),
+            Kind::Bool => (if *x > 0.5 { "✓" } else { "–" }).to_string(),
+            _ => format!("{}", (x * 1e4).round() / 1e4),
+        },
+    };
+    let own = |n: &str| s.values.iter().chain(&of_type).find(|v| v.0 == n).map(|v| &v.1);
+    Some(
+        f.params
+            .iter()
+            .filter(|p| p.formula.is_none())
+            .map(|p| (p.name.clone(), text(p.kind, own(&p.name).unwrap_or(&p.default))))
+            .collect(),
+    )
+}
+
+type ParamHit = ((u64, u64), Vec<(String, String)>);
+
+fn values(ui: &mut egui::Ui, ed: &Editor, comp: i64) {
+    let key = egui::Id::new(("fam_swap.values", comp));
+    let rk = ed.cache_key();
+    let hit = ui.data(|d| d.get_temp::<ParamHit>(key)).filter(|h| h.0 == rk);
+    let rows = hit.map(|h| h.1).unwrap_or_else(|| {
+        let v = params_of(ed, comp).unwrap_or_default();
+        ui.data_mut(|d| d.insert_temp(key, (rk, v.clone())));
+        v
+    });
+    if rows.is_empty() {
+        return;
+    }
+    ui_kit::group_title(ui, &crate::tr("props.type_block", &[]));
+    ui_kit::props(ui, &format!("fam_swap.values.{comp}"), |ui| {
+        for (n, v) in &rows {
+            ui_kit::kv(ui, n, v.as_str());
+        }
+    });
 }
 
 /// A nested part's row: what it shows now, then (label, swap target or `None` = back to the type).

@@ -776,11 +776,11 @@ pub struct Parsed {
 
 /// Reads a BCF file whole, refusing one over the size limit.
 pub fn read_file(path: &std::path::Path) -> Result<Vec<u8>, BcfError> {
-    let len = std::fs::metadata(path)?.len();
+    let len = ddc_model::fs::metadata(path)?.len();
     if len > MAX_TOTAL_BYTES {
         return Err(BcfError::TooLarge(path.display().to_string()));
     }
-    Ok(std::fs::read(path)?)
+    Ok(ddc_model::fs::read(path)?)
 }
 
 /// Parses an archive without the model; `project` is the model's `topic_project_tag`.

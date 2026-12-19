@@ -207,6 +207,10 @@ impl Inv {
         self
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub fn then(mut self, mut other: Inv) -> Self {
         #[cfg(test)]
         MOVED.with(|n| n.set(n.get() + other.0.len()));
@@ -423,6 +427,9 @@ impl Model {
             return Err(Error::Cancelled);
         }
         crate::struct_ext::clear_stash();
+        if crate::derives(kind) {
+            self.cold_index()?;
+        }
         let tx = scope(&mut self.db)?;
         let start = crate::changes::tx_mark(&self.tracker);
         let pre = crate::perf::span("model.op.pre");
@@ -537,6 +544,7 @@ impl Model {
         let inv = if held {
             // `settle_derived` recomputes once for the rows of every held operation
             self.regen.owed = true;
+            crate::regen::mark_owed(&tx)?;
             inv
         } else if crate::derives(kind) {
             let _r = crate::perf::span("model.op.regen");
@@ -553,6 +561,7 @@ impl Model {
             new: None,
         };
         log(&tx, kind, element, meta, &inv)?;
+        crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
         tx.commit()?;
         if crate::derives(kind) {
             self.regen.promote(self.change_head());
@@ -702,6 +711,12 @@ impl Model {
         if !std::mem::take(&mut self.regen.owed) {
             return Ok(());
         }
+        self.settle_in(false)
+    }
+
+    /// `quiet`: for a file whose last session ended between held operations and their
+    /// recompute. The undo commands join the last operation's record, so the undo steps stay.
+    pub(crate) fn settle_in(&mut self, quiet: bool) -> Result<(), Error> {
         let _s = crate::perf::span("model.settle_derived");
         crate::struct_ext::clear_stash();
         let res = (|| -> Result<(), Error> {
@@ -709,12 +724,19 @@ impl Model {
             // dimension geometry is still as before the held operations: undo brings it back
             let orphans = orphan_dims(&tx)?.then(orphan_measures(&tx)?);
             let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
+            if quiet {
+                join_top(&tx, &inv)?;
+                crate::regen::seal(&tx, &self.regen, true)?;
+                tx.commit()?;
+                return Ok(());
+            }
             let meta = Meta {
                 name: None,
                 old: None,
                 new: None,
             };
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
+            crate::regen::seal(&tx, &self.regen, true)?;
             tx.commit()?;
             Ok(())
         })();
@@ -756,6 +778,7 @@ impl Model {
 
     pub fn undo(&mut self) -> Result<(), Error> {
         let _s = crate::perf::span("model.undo");
+        self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let (seq, inv): (i64, String) = tx
             .query_row(
@@ -777,6 +800,7 @@ impl Model {
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
+        crate::regen::seal(&tx, &self.regen, true)?;
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();
@@ -791,6 +815,7 @@ impl Model {
     }
 
     fn undo_to_now(&mut self, seq: i64) -> Result<usize, Error> {
+        self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let mut n = 0;
         loop {
@@ -818,11 +843,26 @@ impl Model {
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
+        crate::regen::seal(&tx, &self.regen, true)?;
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();
         Ok(n)
     }
+}
+
+/// Puts `inv` before the undo commands of the last operation.
+fn join_top(db: &Connection, inv: &Inv) -> Result<(), Error> {
+    use rusqlite::OptionalExtension;
+    let top: Option<(i64, String)> = db
+        .query_row("SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let (Some((seq, old)), false) = (top, inv.is_empty()) else { return Ok(()) };
+    if let (J::Array(mut a), J::Array(b)) = (serde_json::from_str::<J>(&inv.encode())?, serde_json::from_str::<J>(&old)?) {
+        a.extend(b);
+        db.execute("UPDATE op SET inv=?2 WHERE seq=?1", rusqlite::params![seq, J::Array(a).to_string()])?;
+    }
+    Ok(())
 }
 
 /// Executes the inverse commands of one journal entry.
@@ -904,6 +944,7 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
     if rows.len() < 2 {
         return Ok(());
     }
+    let sealed = crate::regen::is_sealed(&tx)?;
     let mut all = vec![];
     for r in &rows {
         if let J::Array(mut a) = serde_json::from_str::<J>(&r.1)? {
@@ -926,6 +967,9 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
         "INSERT INTO op(element, kind, inv, actor, title, why, src) VALUES (?1,?2,?3,?4,?5,?6,?7)",
         rusqlite::params![element, kind, J::Array(all).to_string(), actor, title, why, src],
     )?;
+    if sealed {
+        crate::regen::reseal(&tx)?;
+    }
     tx.commit()?;
     Ok(())
 }

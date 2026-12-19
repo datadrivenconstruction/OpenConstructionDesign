@@ -319,12 +319,14 @@ fn build(
 /// an unchanged input with a fixed identity the same bytes on every run.
 fn fix_key_stamps(copy: &Path, top: i64, revision_id: &str) -> Result<(), ddc_model::Error> {
     let m = ddc_model::Model::open(&copy.to_string_lossy())?;
+    let sealed = m.derived_sealed()?;
     let seqs: Vec<i64> = m.sql().prepare("SELECT seq FROM op WHERE seq > ?1")?.query_map([top], |r| r.get(0))?.collect::<Result<_, _>>()?;
     for seq in seqs {
         // FNV-1a: the same in every build, unlike the std hasher
         let h = format!("{revision_id}|{seq}").bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
         m.sql().execute("UPDATE op SET stamp = ?1 WHERE seq = ?2", [(h >> 1) as i64 | 1, seq])?;
     }
+    m.journal_restamped(sealed)?;
     m.sql().execute_batch("VACUUM")?;
     Ok(())
 }

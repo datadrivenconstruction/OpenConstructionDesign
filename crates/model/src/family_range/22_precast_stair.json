@@ -1,0 +1,28 @@
+{
+ "name": "Precast stair flight with landings",
+ "category": "stairs",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 1200},
+  {"name": "N", "type": "int", "default": 9, "min": 3, "max": 18},
+  {"name": "Riser", "type": "length", "default": 175},
+  {"name": "Going", "type": "length", "default": 280},
+  {"name": "Waist", "type": "length", "default": 160},
+  {"name": "Landing", "type": "length", "default": 400},
+  {"name": "Concrete", "type": "material", "default": "Precast concrete"},
+  {"name": "Run", "type": "length", "formula": "N*Going"},
+  {"name": "Rise", "type": "length", "formula": "N*Riser"},
+  {"name": "Vd", "type": "length", "formula": "Waist*sqrt(1+(Riser/Going)*(Riser/Going))"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"poly": [[0, "-Vd"], ["Run", "Rise-Vd"], ["Run", "Rise"], [0, 0]]}, "z": [0, "W"], "dir": "x", "mat": "Concrete", "detail": "coarse"},
+  {"name": "Flight", "extrude": {"poly": [["-Landing", "-Vd"], [0, "-Vd"], ["Run", "Rise-Vd"], ["Run+Landing", "Rise-Vd"], ["Run+Landing", "Rise"], {"each": ["i", "N", ["Run-(i+1)*Going", "Rise-i*Riser"], ["Run-(i+1)*Going", "Rise-(i+1)*Riser"]]}, ["-Landing", 0]]}, "z": [0, "W"], "dir": "x", "mat": "Concrete", "detail": ["medium", "fine"]},
+  {"name": "Nosings", "extrude": {"rect": [40, "Riser", 65, "Riser+2mm"]}, "z": [0, "W"], "dir": "x", "pattern": "array(N, 0mm, Going, Riser)", "material": "Black rubber", "detail": "fine"}
+ ],
+ "symbols": [
+  {"line": ["W/2", 0, "W/2", "Run"]},
+  {"line": [0, 0, "W", 0], "pattern": "array(N + 1, 0, Going, 0)"}
+ ],
+ "sizes": {"params": ["W", "N", "Riser", "Going"], "rows": {"9 x 175/280": [1200, 9, 175, 280], "12 x 170/290": [1300, 12, 170, 290], "15 x 180/270": [1000, 15, 180, 270]}}
+}

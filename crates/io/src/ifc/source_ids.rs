@@ -17,7 +17,7 @@ pub fn export_ifc_source_guids(model: &Model) -> Result<String, String> {
 }
 
 pub fn write_ifc_source_guids(model: &Model, path: &Path) -> Result<(), String> {
-    std::fs::write(path, export_ifc_source_guids(model)?).map_err(|e| e.to_string())
+    ddc_model::fs::write(path, export_ifc_source_guids(model)?).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

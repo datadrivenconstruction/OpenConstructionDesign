@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} finns i mappen för hämtade filer. Behåll den: filen är ditt projekt.",
+ "web_files.opened": "Öppnad: {name}",
+ "web_files.read_failed": "{name} kunde inte läsas: {why}",
+ "web_files.too_big": "{name} är {size} MB, webbläsaren tar högst {max} MB. Öppna den i skrivbordsprogrammet.",
+ "web_files.worker_failed": "Webbläsaren har för lite minne för den här filen. Öppna den i skrivbordsprogrammet.",
+ "web_files.ai_off": "AI kräver skrivbordsprogrammet eller en ansluten värd. Öppna projektet där.",
+ "web_files.look": "Förbereder material och ljus"
+}

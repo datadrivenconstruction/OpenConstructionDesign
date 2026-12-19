@@ -211,6 +211,7 @@ fn view(
             .tooltip(&cat.t("req.load_tip"), "")
             .show(ui, th)
             .clicked()
+            || crate::file_pick::ready("ui:requirements")
         {
             acts.push(Action::Req(Do::Load));
         }
@@ -413,7 +414,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
         Do::Load => {
             let Some(path) = crate::file_pick::Dlg::new()
                 .add_filter("XLSX", &["xlsx"])
-                .pick_file()
+                .pick_file_for("ui:requirements")
             else {
                 return;
             };

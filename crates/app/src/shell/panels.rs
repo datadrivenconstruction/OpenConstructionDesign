@@ -1539,13 +1539,25 @@ impl EditorApp {
         let fine = self.view.nav.style == ddc_render::VisualStyle::Realistic;
         let restyled = self.ed.big.plants_fine != fine;
         self.ed.big.plants_fine = fine;
-        let full = self.scene_rev != self.ed.revision
+        let mut full = self.scene_rev != self.ed.revision
             || restyled
             || self.scene_vis != vkey
             || self.clash.dirty3d
             || self.host_base.is_none();
         let links_rev = self.links.rev3d();
-        let relink = self.scene_links != links_rev;
+        let mut relink = self.scene_links != links_rev;
+        // a large model: its storeys come from a worker, the last picture stays meanwhile
+        if full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished() {
+            use crate::editor::storeys_bg::Step;
+            match self.ed.storeys_step(full) {
+                Step::Same => {}
+                Step::Show => full = true,
+                Step::Wait => {
+                    full = false;
+                    relink &= self.host_base.is_some();
+                }
+            }
+        }
         if full || relink || self.scene_prev != prev {
             // base scene before 3D view decorations (box fills, styles): shape previews
             // are layered on it, not on the `view3d` result
@@ -1593,10 +1605,12 @@ impl EditorApp {
             let span = ddc_model::perf::span("frame3d.scene");
             self.scene = ddc_render::Scene::shared(meshes).with_instanced(inst);
             drop(span);
-            self.scene_rev = self.ed.revision;
-            self.scene_vis = vkey;
             self.scene_prev = prev;
             if full {
+                self.scene_rev = self.ed.revision;
+                self.scene_vis = vkey;
+                // the scene numbers elements anew, also at the same revision
+                self.view.sel_cache = Default::default();
                 self.view.refit();
             }
         }
@@ -1644,7 +1658,7 @@ impl EditorApp {
             .map(crate::reveal::unpack)
             .and_then(|e| {
                 crate::mass_tools::hover_range(e)
-                    .or_else(|| ed.sel_of_element(e).and_then(|s| ed.element_range(s)))
+                    .or_else(|| ed.sel_of_element(e).and_then(|s| ed.element_range(ed.whole(s))))
             })
             .and_then(|r| pack.map_or(Some(r), |m| crate::reveal::packed_range(m, r)));
         view.accent = [t.accent.r(), t.accent.g(), t.accent.b()];
@@ -1682,6 +1696,7 @@ impl EditorApp {
         let ai = ai_modes::sync(ai_modes::base_of(self));
         // plan and section views show and snap to the 3D work plane
         crate::wp_views::sync(self);
+        crate::drawing::sheets::sync(self, ctx.input(|i| i.pointer.any_down()));
         // view panes take the area unless a sheet, a drafting view or an AI tab has it
         let panes_on = self.panes.on && sheet.is_none() && drafting.is_none() && ai.is_none();
         if panes_on {
@@ -1710,6 +1725,8 @@ impl EditorApp {
             || ai_3d
         {
             self.prepare_3d(rs, t);
+        } else {
+            self.ed.big.storeys.pause();
         }
         let mut titles: Vec<(i64, String)> = self
             .tabs

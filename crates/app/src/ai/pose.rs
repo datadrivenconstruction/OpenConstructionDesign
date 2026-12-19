@@ -317,11 +317,11 @@ pub fn facts_of(ed: &Editor) -> Facts {
         });
     }
 
-    type O = (i64, i64, String, f64, f64, f64, f64, f64, f64, f64, f64, f64);
+    type O = (i64, i64, String, f64, f64, f64, f64, [f64; 5], f64);
     let openings: Vec<O> = sql_rows(
         ed,
         "SELECT o.id, w.level, o.kind, o.along, o.width, o.sill, o.height, w.ax, w.ay, w.bx, w.by,
-                w.base_offset
+                COALESCE(w.bulge, 0), w.base_offset
          FROM opening o JOIN wall w ON w.id=o.wall ORDER BY o.id",
         |r| {
             Ok((
@@ -332,17 +332,15 @@ pub fn facts_of(ed: &Editor) -> Facts {
                 r.get(4)?,
                 r.get(5)?,
                 r.get(6)?,
-                r.get(7)?,
-                r.get(8)?,
-                r.get(9)?,
-                r.get(10)?,
-                r.get(11)?,
+                [r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?],
+                r.get(12)?,
             ))
         },
     );
-    for (id, level, kind, along, width, sill, h, ax, ay, bx, by, base) in openings {
+    for (id, level, kind, along, width, sill, h, [ax, ay, bx, by, bulge], base) in openings {
+        let (a, b) = ddc_geom::arc::opening_axis(ddc_geom::v2(ax, ay), ddc_geom::v2(bx, by), bulge, along, width);
+        let (ax, ay, bx, by) = (a.x, a.y, b.x, b.y);
         let len = (bx - ax).hypot(by - ay);
-        // an arc wall is pointed at by its chord: the label lands beside the opening, not on it
         let t = if len > 1e-9 {
             ((along + width / 2.0) / len).clamp(0.0, 1.0)
         } else {

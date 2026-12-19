@@ -389,7 +389,7 @@ impl EditorApp {
         else {
             return;
         };
-        let (lvl, key) = match std::fs::write(&path, self.prefs.mode_layouts.export()) {
+        let (lvl, key) = match ddc_model::fs::write(&path, self.prefs.mode_layouts.export()) {
             Ok(()) => (ddc_ui::notify::Level::Info, "theme.layout.exported"),
             Err(_) => (ddc_ui::notify::Level::Error, "theme.layout.export_failed"),
         };
@@ -400,11 +400,11 @@ impl EditorApp {
     pub(crate) fn mode_layout_import(&mut self) {
         let Some(path) = crate::file_pick::Dlg::new()
             .add_filter("JSON", &["json"])
-            .pick_file()
+            .pick_file_for("ui.layout.mode.import")
         else {
             return;
         };
-        let res = std::fs::read_to_string(&path)
+        let res = ddc_model::fs::read_to_string(&path)
             .map_err(|e| e.to_string())
             .and_then(|t| self.prefs.mode_layouts.import(&t));
         match res {

@@ -102,5 +102,11 @@
  "dset.audit.overlap": "חופפים זה לזה: {names}",
  "dset.audit.stamp_empty": "ריק במסגרת השרטוט: {names}",
  "dset.audit.build": "הערות שרטוט: {names}",
- "dset.warn.rooms_max": "התוכניות המוגדלות מציגות {n} חדרים רטובים; עוד {rest} בגדלים אחרים הושמטו, זו מגבלת ערכה אחת"
+ "dset.warn.rooms_max": "התוכניות המוגדלות מציגות {n} חדרים רטובים; עוד {rest} בגדלים אחרים הושמטו, זו מגבלת ערכה אחת",
+ "dset.title.foundation": "תוכנית יסודות {level}",
+ "dset.site.storeys": "קומות: {n}",
+ "dset.site.entrance": "כניסה",
+ "dset.roof.ridge": "רכס הגג",
+ "dset.roof.eaves": "קצה גג",
+ "dset.stair.risers": "{n} רומים {rise}, שלח {going}"
 }

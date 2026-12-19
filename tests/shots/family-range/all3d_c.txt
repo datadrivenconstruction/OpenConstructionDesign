@@ -1,0 +1,57 @@
+# each product of the family range set alone in 3D at medium detail, fitted to the object
+size 1100x1100
+range-demo 17
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_17_beam_to_column.png
+reset
+range-demo 18
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_18_beam_splice.png
+reset
+range-demo 19
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_19_glass_balustrade.png
+reset
+range-demo 20
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_20_stair_railing.png
+reset
+range-demo 21
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_21_double_tee.png
+reset
+range-demo 22
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_22_precast_stair.png
+reset
+range-demo 23
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_23_multistage_pump.png
+reset
+range-demo 24
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_24_axial_fan.png

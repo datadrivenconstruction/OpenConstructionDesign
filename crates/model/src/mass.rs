@@ -1296,7 +1296,10 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
                 at(along + width, w, 0.0),
                 at(along, w, 0.0),
             ];
-            let r2: Vec<V2> = r.iter().map(|p| v2(p.x, p.y)).collect();
+            let r2: Vec<V2> = match &arc {
+                Some(ax) => ax.opening_ring(along, width, 0.0, ax.radius + w).to_vec(),
+                None => r.iter().map(|p| v2(p.x, p.y)).collect(),
+            };
             body = body.subtract(&gm::extrude(&r2, z0 + sill, oh), TOL);
         }
         out.push((k, body));

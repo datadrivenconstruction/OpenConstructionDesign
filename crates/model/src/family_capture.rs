@@ -24,6 +24,9 @@ use crate::{Error, MeshScope, Model};
 /// Element kinds that go into a family as bodies.
 const BODY_KINDS: [&str; 3] = ["mass", "solid", "mesh"];
 
+/// Property of an imported body, and the parameter of a family made of it: its drawing layer.
+pub const LAYER_KEY: &str = "Layer";
+
 fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
     Err(Error::Invalid(m.into()))
 }
@@ -111,7 +114,58 @@ fn sub_mesh(m: &Mesh, keep: impl Fn(usize) -> bool) -> Mesh {
     out
 }
 
+/// The drawing layer a captured family keeps.
+pub(crate) fn layer_param(f: &Family) -> Option<String> {
+    match &f.param(LAYER_KEY)?.default {
+        Value::Text(s) => Some(s.clone()),
+        _ => None,
+    }
+}
+
 impl Model {
+    /// The drawing layer all `items` came from, when it is one and can be written in a family.
+    fn shared_layer(&self, items: &[(&str, i64)]) -> Result<Option<String>, Error> {
+        let mut out: Option<String> = None;
+        for (kind, id) in items {
+            let one: Option<rusqlite::types::Value> = self
+                .db
+                .query_row("SELECT value FROM prop WHERE kind=?1 AND ref=?2 AND key=?3", rusqlite::params![kind, id, LAYER_KEY], |r| r.get(0))
+                .optional()?;
+            let Some(rusqlite::types::Value::Text(s)) = one else { return Ok(None) };
+            if out.get_or_insert_with(|| s.clone()) != &s {
+                return Ok(None);
+            }
+        }
+        Ok(out.filter(|s| quoted(s, "layer").is_ok()))
+    }
+
+    /// Name for a family of `items`: the one name all of them have as imported bodies, with a
+    /// number when a family has it already.
+    pub fn family_name_for(&self, items: &[(&str, i64)]) -> Result<Option<String>, Error> {
+        let mut name: Option<String> = None;
+        for (kind, id) in items {
+            if *kind != "mesh" {
+                return Ok(None);
+            }
+            let s: String = self.db.query_row("SELECT name FROM mesh WHERE id=?1", [id], |r| r.get(0))?;
+            if name.get_or_insert_with(|| s.clone()) != &s {
+                return Ok(None);
+            }
+        }
+        let Some(name) = name else { return Ok(None) };
+        let clean: String = name.replace(['"', '#'], " ").split_whitespace().collect::<Vec<_>>().join(" ");
+        let base: String = clean.chars().take(100).collect();
+        if base.is_empty() {
+            return Ok(None);
+        }
+        let mut free = base.clone();
+        let mut n = 1;
+        while self.family_id(&free)?.is_some() {
+            n += 1;
+            free = format!("{base} {n}");
+        }
+        Ok(Some(free))
+    }
     /// World triangles of a body element by material; refuses what a family body cannot be.
     fn world_body(&self, kind: &str, id: i64) -> Result<WorldBody, Error> {
         match kind {
@@ -281,6 +335,7 @@ impl Model {
         name: &str,
         category: Category,
         uid: Option<&str>,
+        layer: Option<&str>,
         items: &[(&str, i64)],
         frame: &Frame,
     ) -> Result<String, Error> {
@@ -300,8 +355,12 @@ impl Model {
         }
         let len = |v: f64| expr::literal(expr::q(v, expr::LENGTH));
         let mut body = format!(
-            "family {name}\ncategory {}\nhost none\ntype {}\n",
+            "family {name}\ncategory {}\nhost none\n{}type {}\n",
             category.name(),
+            match layer {
+                Some(l) => format!("param {LAYER_KEY} text type {}\n", quoted(l, "layer")?),
+                None => String::new(),
+            },
             quoted(name, "name")?
         );
         for (k, b) in bodies.iter().enumerate() {
@@ -428,7 +487,8 @@ impl Model {
             at: ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, 0.0),
             rotation: 0.0,
         };
-        let text = self.capture_text(name, category, None, items, &frame)?;
+        let layer = self.shared_layer(items)?;
+        let text = self.capture_text(name, category, None, layer.as_deref(), items, &frame)?;
         let items: Vec<(String, i64)> = items.iter().map(|x| (x.0.to_string(), x.1)).collect();
         self.compound("family_capture", |m| {
             let fid = m.load_family(&text)?;
@@ -584,7 +644,9 @@ impl Model {
                     values: ivals,
                 });
             }
-            out.extend(m.add_components(&specs)?.into_iter().map(|i| ("comp", i)));
+            if !specs.is_empty() {
+                out.extend(m.add_components(&specs)?.into_iter().map(|i| ("comp", i)));
+            }
             Ok(out)
         })
     }

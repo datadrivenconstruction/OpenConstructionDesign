@@ -362,6 +362,9 @@ impl Model {
         dst: &Path,
         on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
     ) -> Result<(), Error> {
+        if cfg!(target_arch = "wasm32") {
+            return Ok(crate::fs::write(dst, self.to_bytes()?)?);
+        }
         safe_write(&self.db, dst, on_step)
     }
 
@@ -378,6 +381,18 @@ impl Model {
         let tmp = file::tmp_path(dst);
         let mut res = backup_into(&self.db, &tmp, true, &mut *on_step)
             .and_then(|_| crate::ai_audit::strip_for_copy(&tmp, keep_journal));
+        // in the page SQLite keeps its files apart from the page's store: the bytes cross over
+        #[cfg(target_arch = "wasm32")]
+        {
+            res = res.and_then(|_| {
+                let mut db = Connection::open(&tmp)?;
+                Ok(crate::fs::write(&tmp, &*db.serialize(rusqlite::MAIN_DB)?)?)
+            });
+            rusqlite::ffi::MemVfsUtil::<rusqlite::ffi::WasmOsCallback>::new().delete_db(&tmp.to_string_lossy());
+            if res.is_ok() {
+                return Ok(crate::fs::rename(&tmp, dst)?);
+            }
+        }
         if res.is_ok() {
             res = replace(&tmp, dst, on_step);
         }

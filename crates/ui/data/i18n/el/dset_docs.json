@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Επικαλύπτονται: {names}",
  "dset.audit.stamp_empty": "Κενό στο πλαίσιο τίτλου: {names}",
  "dset.audit.build": "Σημειώσεις σχεδίου: {names}",
- "dset.warn.rooms_max": "Οι μεγεθύνσεις δείχνουν {n} υγρούς χώρους· άλλοι {rest} διαφορετικών μεγεθών παραλείπονται, είναι το όριο ενός συνόλου"
+ "dset.warn.rooms_max": "Οι μεγεθύνσεις δείχνουν {n} υγρούς χώρους· άλλοι {rest} διαφορετικών μεγεθών παραλείπονται, είναι το όριο ενός συνόλου",
+ "dset.title.foundation": "Κάτοψη θεμελίωσης {level}",
+ "dset.site.storeys": "Όροφοι: {n}",
+ "dset.site.entrance": "Είσοδος",
+ "dset.roof.ridge": "Κορυφογραμμή",
+ "dset.roof.eaves": "Γείσο",
+ "dset.stair.risers": "{n} ύψη {rise}, πάτημα {going}"
 }
