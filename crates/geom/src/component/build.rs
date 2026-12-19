@@ -1349,8 +1349,8 @@ fn shape(
                             any |= wo.iter().chain(&wh).any(|x| *x > 0.0);
                             if joined {
                                 // matched outlines have new points: an end the rule takes is rounded whole
-                                let whole = |v: &[f64]| if v.iter().any(|x| *x > 0.0) { vec![] } else { vec![0.0; loft.sections[0].len()] };
-                                loft.weights[k] = whole(&wo);
+                                let n = loft.sections[0].len();
+                                loft.weights[k] = if wo.iter().chain(&wh).any(|x| *x > 0.0) { vec![] } else { vec![0.0; n] };
                             } else {
                                 loft.weights[k] = wo;
                                 loft.hole_weights[k] = wh;
