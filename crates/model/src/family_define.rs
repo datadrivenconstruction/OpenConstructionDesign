@@ -464,8 +464,11 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             v => Some(expr(v, &p("chamfer"))?),
         },
         shell: match o.get("shell") {
-            None | Some(J::Null) => None,
-            v => Some(expr(v, &p("shell"))?),
+            None | Some(J::Null) => vec![],
+            Some(J::Array(a)) => {
+                a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p("shell")))).collect::<Result<_, _>>()?
+            }
+            v => vec![expr(v, &p("shell"))?],
         },
     })
 }

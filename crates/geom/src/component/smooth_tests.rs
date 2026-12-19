@@ -97,6 +97,20 @@ fn shell_keeps_the_wall_and_the_floor() {
 }
 
 #[test]
+fn a_shell_has_its_own_floor_or_none() {
+    let tub = volume("extrude A rect(0, 0, 400mm, 300mm) z(0, 200mm) shell(10mm, 40mm)");
+    close(tub, 0.4 * 0.3 * 0.2 - 0.38 * 0.28 * 0.16, 1e-9);
+    let tube = volume("extrude A rrect(0, 0, 400mm, 300mm, 50mm) z(0, 2m) dir(x) shell(10mm, 0)");
+    let area = |w: f64, h: f64, r: f64| w * h - (4.0 - PI) * r * r;
+    close(tube, 2.0 * (area(0.4, 0.3, 0.05) - area(0.38, 0.28, 0.04)), 1e-3);
+    // a sleeve of changing section, open at both ends: nothing on its axis
+    let b = built("loft A circle(0, 0, 100mm) circle(0, 0, 60mm) z(0, 300mm) shell(5mm, 0)", Lod::Fine);
+    assert!(b.mesh.positions.iter().all(|p| p.x.hypot(p.y) > 0.054));
+    assert!(refused("extrude A rect(0, 0, 1m, 1m) z(0, 1m) shell(10mm, 1m)").contains("below the height"));
+    assert!(refused("extrude A rect(0, 0, 1m, 1m) z(0, 1m) shell(10mm, 1mm, 1mm)").contains("floor 0 opens both ends"));
+}
+
+#[test]
 fn sideways_shapes_face_outwards() {
     for d in ["x", "y", "z"] {
         let v = volume(&format!("extrude A rrect(0, 0, 200mm, 100mm, 20mm) dir({d}) z(0, 50mm) round(5mm)"));

@@ -103,7 +103,7 @@ fn table() -> FamilyDef {
             look: None,
             turn_axis: Axis::Z,
             round: vec![],
-            shell: None,
+            shell: vec![],
             chamfer: None,
         }],
         types: vec![TypeDef {

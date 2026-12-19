@@ -200,6 +200,8 @@ pub struct Loft {
     pub chamfer: bool,
     /// Wall and floor thickness, open at the last section.
     pub shell: Option<f64>,
+    /// Floor of the shell; 0 for a tube open at both ends.
+    pub floor: f64,
 }
 
 /// Monotone cubic through the values `y` at the places `z`: no overshoot, a straight line between
@@ -254,8 +256,11 @@ impl Loft {
             return Err("round radii must be 0 or more and fit the height".into());
         }
         if let Some(t) = self.shell {
-            if t <= 1e-9 || t >= hi - lo {
+            if t <= 1e-9 || (self.floor == t && t >= hi - lo) {
                 return Err("shell thickness must be above 0 and below the height".into());
+            }
+            if self.floor < 0.0 || self.floor >= hi - lo {
+                return Err("the floor of a shell is 0 (open at both ends) or more and below the height".into());
             }
             if r1 > 0.0 {
                 return Err("a shell is open at the top: use round(bottom, 0)".into());
@@ -278,7 +283,7 @@ impl Loft {
         zs.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
         let mut out = zs.iter().map(|&z| Ok((z, self.at(z, 0.0)?))).collect::<Result<Vec<_>, String>>()?;
         if let Some(t) = self.shell {
-            let floor = lo + t;
+            let floor = lo + self.floor;
             let mut inner: Vec<f64> = zs.into_iter().filter(|z| *z > floor + 1e-7).collect();
             inner.insert(0, floor);
             for z in inner.into_iter().rev() {

@@ -126,7 +126,8 @@ pub struct FormDef {
     /// of every path corner.
     pub round: Vec<String>,
     /// Extrude and loft: hollow with this wall, open at the top (a basin, a bowl, a tray).
-    pub shell: Option<String>,
+    /// `[wall]` or `[wall, floor]`, floor 0 for a tube.
+    pub shell: Vec<String>,
     /// Extrude: edges of both ends cut straight by this much (a formula), a bevel.
     pub chamfer: Option<String>,
 }
@@ -459,13 +460,16 @@ impl FamilyDef {
                 let m = "round is [r] or [first, last] on extrude and loft; bend is one radius on a sweep";
                 return Err(rej(format!("/forms/{i}/round"), "invalid", m));
             }
-            if f.shell.is_some() && !rounds {
+            if f.shell.len() > 2 {
+                return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell is a wall or [wall, floor]; floor 0 opens both ends"));
+            }
+            if !f.shell.is_empty() && !rounds {
                 return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell hollows an extrude or a loft only"));
             }
             if !f.cuts.is_empty() && !f.void {
                 return Err(rej(format!("/forms/{i}/cuts"), "invalid", "cuts names what a void cuts: add \"void\": true"));
             }
-            if f.void && (f.shell.is_some() || (!f.round.is_empty() && rounds)) {
+            if f.void && (!f.shell.is_empty() || (!f.round.is_empty() && rounds)) {
                 return Err(rej(format!("/forms/{i}/void"), "invalid", "a void is a plain body: no round or shell"));
             }
             if let FormShape::Loft { sections, at, .. } = &f.shape {
@@ -868,8 +872,8 @@ impl FormDef {
         if !self.round.is_empty() {
             s.push_str(&format!(" round({})", self.round.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
         }
-        if let Some(t) = &self.shell {
-            s.push_str(&format!(" shell({})", t.trim()));
+        if !self.shell.is_empty() {
+            s.push_str(&format!(" shell({})", self.shell.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
         }
         if self.void {
             s.push_str(" void");
