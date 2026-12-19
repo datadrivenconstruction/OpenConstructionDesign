@@ -512,6 +512,8 @@ pub enum SymShape {
     Poly(Vec<[Expr; 2]>, bool),
     /// The same with arcs and curves between its points.
     Drawn(Vec<outline::Item<2>>, bool),
+    /// Outline of a body drawn as a symbol: ellipse, rrect, ngon, ring, ...
+    Outline(Profile),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1844,6 +1846,7 @@ impl Symbol {
             SymShape::Arc(a) => a.iter().collect(),
             SymShape::Circle(a) => a.iter().collect(),
             SymShape::Poly(p, _) => p.iter().flatten().collect(),
+            SymShape::Outline(p) => p.exprs(),
             SymShape::Drawn(i, _) => {
                 let mut v = vec![];
                 outline::exprs(i, &mut v);
@@ -2129,7 +2132,10 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
                 continue;
             }
             w if pattern.clause(w, &a)? => continue,
-            o => return Err(format!("unknown symbol {o}()")),
+            w => match profile(w, &a)? {
+                Some(p) => SymShape::Outline(p),
+                None => return Err(format!("unknown symbol {w}(); one of line, arc, circle, rect, poly, loop, ellipse, rrect, superellipse, egg, ngon, ring, frame, show, {}", repeat::WORDS.join(", "))),
+            },
         };
         shape = Some(s);
     }
