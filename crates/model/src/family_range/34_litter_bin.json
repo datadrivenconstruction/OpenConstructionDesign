@@ -17,6 +17,7 @@
   {"name": "Liner", "extrude": {"ring": [0, 0, "D/2-25mm", "D/2-27mm"]}, "z": [90, "H-180mm"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
   {"name": "LinerFloor", "extrude": {"circle": [0, 0, "D/2-25mm"]}, "z": [85, 90], "material": "Galvanised steel", "detail": ["medium", "fine"]},
   {"name": "Foot", "extrude": {"circle": [0, 0, "D/2-40mm"]}, "z": [0, 85], "material": "Black steel", "detail": ["medium", "fine"]},
+  {"name": "BottomPlate", "extrude": {"circle": [0, 0, "D/2-2mm"]}, "z": [75, 85], "material": "Black steel", "detail": ["medium", "fine"]},
   {"name": "Supports", "extrude": {"circle": ["D/2-12mm", 0, 8]}, "z": ["H-180mm", "H-60mm"], "pattern": "polar(3, 0, 0)", "mat": "Body", "detail": ["medium", "fine"]},
   {"name": "Lid", "revolve": {"poly": [[0, "H-60mm"], ["D/2+8mm", "H-60mm"], ["D/2+8mm", "H-40mm"], ["D*0.3", "H-8mm"], [0, "H"]]}, "mat": "Body", "detail": ["medium", "fine"]}
  ],

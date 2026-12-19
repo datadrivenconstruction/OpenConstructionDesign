@@ -20,6 +20,7 @@
   {"name": "Shell", "extrude": {"frame": ["-W/2", "Plinth", "W/2", "H", 2]}, "z": [0, "D"], "dir": "y", "mat": "Door", "detail": ["medium", "fine"]},
   {"name": "BackWall", "extrude": {"rect": ["-W/2", "D-2mm", "W/2", "D"]}, "z": ["Plinth", "H"], "mat": "Door", "detail": ["medium", "fine"]},
   {"name": "MountingPlate", "extrude": {"rect": ["-W/2+50mm", "D-45mm", "W/2-50mm", "D-42mm"]}, "z": ["Plinth+50mm", "H-50mm"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Studs", "extrude": {"circle": ["-W/2+80mm", "Plinth+80mm", 6]}, "z": ["D-42mm", "D-2mm"], "dir": "y", "pattern": "array(2, W - 160mm, 0mm, 0mm) array(2, 0mm, 0mm, H - Plinth - 160mm)", "material": "Galvanised steel", "detail": ["medium", "fine"]},
   {"name": "DinRails", "extrude": {"rect": ["-W/2+70mm", "D-52mm", "W/2-70mm", "D-45mm"]}, "z": ["Plinth+180mm", "Plinth+215mm"], "pattern": "array(Rails, 0mm, 0mm, (H - Plinth - 350mm) / Rails)", "material": "Galvanised steel", "detail": ["medium", "fine"]},
   {"name": "Breakers", "extrude": {"rect": ["-W/2+80mm", "D-115mm", "-W/2+97mm", "D-52mm"]}, "z": ["Plinth+155mm", "Plinth+240mm"], "pattern": "array(floor((W - 160mm) / 18mm), 18mm, 0mm, 0mm) array(Rails, 0mm, 0mm, (H - Plinth - 350mm) / Rails)", "material": "White plastic", "detail": ["medium", "fine"]},
   {"name": "DoorLeft", "extrude": {"rect": ["-W/2+2mm", -22, "-W/2+DW-2mm", -2]}, "z": ["Plinth+2mm", "H-2mm"], "turn": ["-Open", "-W/2", 0], "mat": "Door", "detail": ["medium", "fine"]},

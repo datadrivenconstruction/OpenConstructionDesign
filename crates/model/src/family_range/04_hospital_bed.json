@@ -14,16 +14,19 @@
  "forms": [
   {"name": "Coarse", "extrude": {"rect": ["-L/2", "-W/2", "L/2", "W/2"]}, "z": [0, "H+100mm"], "mat": "Frame", "detail": "coarse"},
   {"name": "Chassis", "extrude": {"frame": ["-L/2+150mm", "-W/2+120mm", "L/2-150mm", "W/2-120mm", 50]}, "z": [150, 200], "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "CrossBarsLow", "extrude": {"rect": ["-L/2+420mm", "-W/2+140mm", "-L/2+500mm", "W/2-140mm"]}, "z": [150, 200], "pattern": "array(2, L - 920mm, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "CrossBarsTop", "extrude": {"rect": ["-L/2+420mm", "-W/2+80mm", "-L/2+500mm", "W/2-80mm"]}, "z": ["H-60mm", "H-5mm"], "pattern": "array(2, L - 920mm, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "Columns", "extrude": {"rect": ["-L/2+400mm", -60, "-L/2+520mm", 60]}, "z": [200, "H-60mm"], "pattern": "array(2, L - 920mm, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
-  {"name": "SubFrame", "extrude": {"frame": ["-L/2+60mm", "-W/2+60mm", "L/2-60mm", "W/2-60mm", 40]}, "z": ["H-60mm", "H"], "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "SubFrame", "extrude": {"frame": ["-L/2+30mm", "-W/2+60mm", "L/2-30mm", "W/2-60mm", 40]}, "z": ["H-60mm", "H"], "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "MattressFoot", "extrude": {"rrect": ["X1", "-W/2+45mm", "L/2-70mm", "W/2-45mm", 60]}, "z": ["H", "H+130mm"], "round": [25], "material": "Blue vinyl", "detail": ["medium", "fine"]},
   {"name": "MattressBack", "extrude": {"rrect": ["-L/2+70mm", "-W/2+45mm", "X1", "W/2-45mm", 60]}, "z": ["H", "H+130mm"], "round": [25], "turn": ["-Back", "X1", "H", "y"], "material": "Blue vinyl", "detail": ["medium", "fine"]},
   {"name": "HeadBoard", "extrude": {"rrect": ["-W/2", "H-100mm", "W/2", "H+480mm", 90]}, "z": ["-L/2", "-L/2+30mm"], "dir": "x", "round": [10], "material": "Light grey plastic", "detail": ["medium", "fine"]},
   {"name": "FootBoard", "extrude": {"rrect": ["-W/2", "H-100mm", "W/2", "H+350mm", 90]}, "z": ["L/2-30mm", "L/2"], "dir": "x", "round": [10], "material": "Light grey plastic", "detail": ["medium", "fine"]},
   {"name": "SideRailBars", "extrude": {"rrect": [-100, "H+60mm", 800, "H+95mm", 17]}, "z": ["-W/2-25mm", "-W/2"], "dir": "y", "pattern": "array(2, 0mm, W + 25mm, 0mm) array(3, 0mm, 0mm, 110mm)", "material": "Light grey plastic", "detail": ["medium", "fine"]},
+  {"name": "SideRailArms", "extrude": {"rect": [-60, "-W/2-20mm", -30, "-W/2+70mm"]}, "z": ["H-60mm", "H-30mm"], "pattern": "array(2, 0mm, W - 50mm, 0mm) array(2, 790mm, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "SideRailPosts", "extrude": {"rect": [-60, "-W/2-20mm", -30, "-W/2-5mm"]}, "z": ["H-60mm", "H+315mm"], "pattern": "array(2, 0mm, W + 25mm, 0mm) array(2, 790mm, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "Castors", "extrude": {"circle": ["-L/2+190mm", 75, 75]}, "z": ["-W/2+130mm", "-W/2+162mm"], "dir": "y", "pattern": "array(2, L - 380mm, 0mm, 0mm) array(2, 0mm, W - 292mm, 0mm)", "material": "Black rubber", "detail": ["medium", "fine"]},
-  {"name": "LiftPole", "sweep": {"circle": [0, 0, 17]}, "path": [["-L/2+50mm", "W/2-40mm", "H"], ["-L/2+50mm", "W/2-40mm", "H+1500mm"], ["-L/2+650mm", "W/2-300mm", "H+1750mm"]], "bend": 150, "mat": "Frame", "detail": "fine"}
+  {"name": "LiftPole", "sweep": {"circle": [0, 0, 17]}, "path": [["-L/2+50mm", "W/2-75mm", "H-30mm"], ["-L/2+50mm", "W/2-75mm", "H+1500mm"], ["-L/2+650mm", "W/2-300mm", "H+1750mm"]], "bend": 150, "mat": "Frame", "detail": "fine"}
  ],
  "symbols": [
   {"rect": ["-L/2", "-W/2", "L/2", "W/2"]},

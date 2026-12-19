@@ -14,8 +14,8 @@ use crate::mesh::Mesh;
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 
-/// Parts nearer than this touch, m.
-pub const TOUCH: f64 = 0.0015;
+/// Parts nearer than this touch, m: doors and drawers stand in their frames with such a play.
+pub const TOUCH: f64 = 0.003 + 1e-6;
 /// Types measured; further ones are counted.
 pub const TYPES_READ: usize = 6;
 /// Findings listed.

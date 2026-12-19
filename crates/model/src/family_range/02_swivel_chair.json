@@ -25,7 +25,7 @@
   {"name": "Mechanism", "extrude": {"rrect": [-70, -110, 70, 130, 20]}, "z": ["SeatH-95mm", "SeatH-60mm"], "round": [8], "material": "Black plastic", "detail": ["medium", "fine"]},
   {"name": "SeatPad", "loft": [{"superellipse": [0, 0, "SeatW/2-25mm", "SeatD/2-25mm", 3]}, {"superellipse": [0, 0, "SeatW/2", "SeatD/2", 3]}, {"superellipse": [0, 0, "SeatW/2-12mm", "SeatD/2-12mm", 3]}], "z": ["SeatH-60mm", "SeatH-25mm", "SeatH"], "round": [12], "mat": "Seat", "detail": ["medium", "fine"]},
   {"name": "Back", "extrude": {"rrect": ["-SeatW/2+30mm", "SeatH+120mm", "SeatW/2-30mm", "SeatH+BackH", 80]}, "z": ["SeatD/2-10mm", "SeatD/2+35mm"], "dir": "y", "round": [15], "turn": ["-10deg", "SeatD/2", "SeatH", "x"], "mat": "Seat", "detail": ["medium", "fine"]},
-  {"name": "Spine", "sweep": {"rrect": [-30, -8, 30, 8, 5]}, "path": [[0, 60, "SeatH-70mm"], [0, "SeatD/2+60mm", "SeatH-50mm"], [0, "SeatD/2+110mm", "SeatH+330mm"]], "bend": 60, "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "Spine", "sweep": {"rrect": [-30, -8, 30, 8, 5]}, "path": [[0, 60, "SeatH-70mm"], [0, "SeatD/2+60mm", "SeatH-50mm"], [0, "SeatD/2+95mm", "SeatH+330mm"]], "bend": 60, "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "ArmRail", "sweep": {"circle": [0, 0, 12]}, "path": [["-SeatW/2+60mm", 0, "SeatH-50mm"], ["-SeatW/2-40mm", 0, "SeatH-50mm"], ["-SeatW/2-40mm", 0, "SeatH+200mm"]], "bend": 45, "visible": "ArmRests", "pattern": "polar(2, 0, 0)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "ArmPad", "extrude": {"rrect": ["-SeatW/2-80mm", -130, "-SeatW/2", 130, 25]}, "z": ["SeatH+200mm", "SeatH+225mm"], "round": [8], "visible": "ArmRests", "pattern": "polar(2, 0, 0)", "material": "Black plastic", "detail": ["medium", "fine"]}
  ],
