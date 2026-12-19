@@ -520,7 +520,7 @@ fn empty_cuts(f: &Family, r: &Resolved, bs: &[Body], out: &mut Vec<String>) {
             // an opening passes the wall axis; a cut on one side of it was meant for the product
             let aside = cuts.iter().all(|c| c[0][1] > 1e-6 || c[1][1] < -1e-6);
             if aside && !hit.is_empty() {
-                out.push(format!("cut {} takes nothing from the product: in a family hosted by a wall a void cuts the wall only; name the bodies it cuts: cuts [\"Part\"]", s.name));
+                out.push(format!("cut {} takes nothing from the product: in a family hosted by a wall a void stands for the opening; name the bodies it cuts: cuts [\"Part\"]", s.name));
             }
         } else if hit.is_empty() {
             out.push(format!("cut {} takes nothing: it meets no part; check its z range and dir", s.name));
