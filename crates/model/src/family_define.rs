@@ -832,6 +832,13 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         .map(|(i, t)| Ok(std::sync::Arc::new(crate::family_tables::read(t, &format!("/tables/{i}"), "", &kind)?.0)))
         .collect::<Result<Vec<_>, Rejection>>()?;
     apply_lookup(arr(o.get("lookup"), "/lookup")?, &mut params, &types, &tests)?;
+    let mut forms: Vec<FormDef> = list(o, "forms", form)?;
+    if hosting == Hosting::Wall && matches!(category, Category::Door | Category::Window) {
+        // the void of a door or window is its hole in the wall
+        for f in forms.iter_mut().filter(|f| f.void && f.cuts.is_empty()) {
+            f.cuts.push(ddc_geom::component::HOST.into());
+        }
+    }
     Ok(FamilyDef {
         name: text(o.get("name"), "/name")?,
         category,
@@ -840,7 +847,7 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         params,
         refs: list(o, "refs", reference)?,
         constraints: list(o, "constraints", constraint)?,
-        forms: list(o, "forms", form)?,
+        forms,
         types,
         tests,
         connectors: list(o, "connectors", connector)?,

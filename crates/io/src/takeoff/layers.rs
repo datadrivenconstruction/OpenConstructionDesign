@@ -145,7 +145,7 @@ const CATS: &[Cat] = &[
         table: "wall",
         sql: "SELECT w.id, w.level, t.name, l.pos, l.material, l.thickness, NULL, q.volume, \
               w.ax, w.ay, w.bx, w.by, COALESCE(w.bulge,0), w.height, \
-              (SELECT COALESCE(SUM(o.width*o.height),0) FROM opening o WHERE o.wall=w.id), w.wtype \
+              (SELECT COALESCE(SUM(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.wall=w.id), w.wtype \
               FROM wall w JOIN wall_type t ON t.id=w.wtype \
               JOIN wall_type_layer l ON l.wtype=w.wtype \
               LEFT JOIN wall_qty q ON q.wall=w.id AND q.pos=l.pos ORDER BY w.id, l.pos",

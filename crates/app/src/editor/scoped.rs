@@ -63,7 +63,8 @@ pub(super) fn cut_walls(m: &Model) -> Option<HashSet<i64>> {
         .sql()
         .prepare(
             "SELECT winner FROM geom_join WHERE winner_kind='wall' \
-             UNION SELECT loser FROM geom_join WHERE loser_kind='wall'",
+             UNION SELECT loser FROM geom_join WHERE loser_kind='wall' \
+             UNION SELECT ref FROM host_cut WHERE kind='wall'",
         )
         .ok()?;
     let ids = st
