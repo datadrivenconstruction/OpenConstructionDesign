@@ -1332,15 +1332,15 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=CAISSON_FOUNDATION|FOOTING_BEAM|NOTDEFINED\
             |PAD_FOOTING|PILE_CAP|STRIP_FOOTING|USERDEFINED"),
     ]),
-    ("IFCFURNISHINGELEMENTTYPE", [
-        Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s"),
-        Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s"),
-        Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s"),
-    ]),
     ("IFCFURNISHINGELEMENT", [
         Some("s;r;?s;?s;?s;?r;?r;?s"),
         Some("s;?r;?s;?s;?s;?r;?r;?s"),
         Some("s;?r;?s;?s;?s;?r;?r;?s"),
+    ]),
+    ("IFCFURNISHINGELEMENTTYPE", [
+        Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s"),
+        Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s"),
+        Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s"),
     ]),
     ("IFCFURNITURE", [
         None,
