@@ -76,7 +76,8 @@ jobs:
         if: ${{ always() && inputs.router }}
         run: |
           cargo test -q --release -p ddc-io --test ifc_mep --test ifc_lossless 2>&1 | grep -E -A6 "test result|panicked|^error|FAILED"; a=${PIPESTATUS[0]}
-          cargo check -q --release -p ddc-gen -p ddc-app --tests 2>&1 | grep -E -A6 "^error"; b=${PIPESTATUS[0]}
+          cargo check -q --release -p ddc-gen -p ddc-app --tests > check.log 2>&1 && b=0 || b=1
+          grep -E -A6 "^error" check.log || true
           test $a -eq 0 -a $b -eq 0
       - name: router profile (release)
         if: ${{ always() && inputs.router }}

@@ -1125,8 +1125,9 @@ fn what_is_built_takes_the_place_the_router_booked() {
         })
         .collect();
     let (build, parts) = m.mep_plan_layout(&reqs, &[]).unwrap();
-    let lost: usize = parts.into_iter().map(|p| p.unwrap().failed.len()).sum();
-    assert!(lost <= 3, "{lost}");
+    let parts: Vec<RouteMetrics> = parts.into_iter().map(|p| p.unwrap()).collect();
+    let lost: Vec<_> = parts.iter().flat_map(|p| p.why.iter().zip(&p.shut)).collect();
+    assert!(lost.len() <= 3, "{lost:#?}");
     m.mep_build(&build).unwrap();
     let mut seen = 0;
     for (run, p, s) in m.mep_network(None).unwrap().pieces {

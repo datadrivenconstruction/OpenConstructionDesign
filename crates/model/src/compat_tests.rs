@@ -332,12 +332,12 @@ fn a_duct_of_an_older_file_keeps_the_place_it_had() {
     let was = mep::route(&pts, &|u| s.radius(u), (0.0, 0.0)).unwrap();
     let now = |m: &Model| m.mep_network(None).unwrap().pieces.into_iter().map(|x| x.1).collect::<Vec<_>>();
     assert_eq!(now(&m), was);
-    // along x after the rise it stood on its edge, 0.6 m high
+    // along x after the rise it stood on its edge, 0.6 m high and its walls
     let high = |m: &Model| {
         let z: Vec<f64> = m.mep_section((1.0, 0.0, 0.0), 2.0).unwrap()[0].1.iter().map(|q| q.2).collect();
         z.iter().copied().fold(f64::MIN, f64::max) - z.iter().copied().fold(f64::MAX, f64::min)
     };
-    assert!((high(&m) - 0.6).abs() < 1e-9, "{}", high(&m));
+    assert!((high(&m) - 0.602).abs() < 1e-9, "{}", high(&m));
     let mut edited = s.clone();
     edited.section.insulation = 0.03;
     m.mep_edit_run(1, &edited).unwrap();
@@ -345,5 +345,5 @@ fn a_duct_of_an_older_file_keeps_the_place_it_had() {
     edited.roll = Some(0.0);
     edited.section.insulation = 0.0;
     m.mep_edit_run(1, &edited).unwrap();
-    assert!((high(&m) - 0.25).abs() < 1e-9, "{}", high(&m));
+    assert!((high(&m) - 0.252).abs() < 1e-9, "{}", high(&m));
 }
