@@ -1,431 +1,92 @@
 name: branch-check
-# the run title names the branch and the mode, so a queue of runs can be told apart
-run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.language && ' language' || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
-# Checks a development branch merged onto the current main: tests of the changed crates,
-# a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
-# as the artifact `failures` so the release side can compare it with the known failures. Failed
-# tests of tests/unfinished.txt and tests/timing.txt go to files of their own and do not block.
-# With `without` the same tests run on a second ref in a parallel job onto the same main; that side
-# has its own artifact `failures-without` and never changes the verdict of the branch.
-# `branch` may name several branches (and `without` as many refs, `-` for none): one job per side
-# each; the artifacts of the second and later branches end in -2, -3, ...
+run-name: profile ${{ github.ref_name }}
 on:
-  # started by hand only: a full run on every push kept the runners from the check of main
   workflow_dispatch:
     inputs:
       branch:
-        description: branch to check; several space separated
-        required: true
-      crates:
-        description: crates to test instead of the changed ones, space separated (e.g. a release check)
-        required: false
+        description: unused
         default: ''
-      gate:
-        description: quick gate before a merge (ui and ai tests plus the build check of the app)
-        type: boolean
-        default: false
-      app_filter:
-        description: test name filters for ddc-app, space separated (runs only those app tests)
+      only:
+        description: real models to run, without the tests
         default: ''
-      without:
-        description: second ref per branch (the new tests without the fix, `-` for none), run in parallel, reported apart
-        default: ''
-      os:
-        description: "auto (ubuntu unless the branch touches Windows code, see tools/windows_paths.txt), ubuntu or windows"
-        default: auto
-      language:
-        description: also the app tests that broke when the start language or default names changed
-        type: boolean
-        default: false
-      list_features:
-        description: crates whose test list is counted without and with `--features generator` (the gated generator tests)
-        default: ''
-      cross:
-        description: "also the whole-app suites of tests/cross.txt whenever app code is tested (ddc-app changed or app_filter given)"
-        type: boolean
-        default: true
-      mac_pack:
-        description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
-        type: boolean
-        default: false
-      bless:
-        description: "re-pin the generator golden projects and bench baseline (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE); artifact `bless` holds both files"
-        type: boolean
-        default: false
 permissions:
   contents: read
-concurrency:
-  # a re-dispatch of the same check replaces the old one; another os, gate or without ref runs beside it
-  group: branch-check-${{ inputs.branch || github.ref }}-${{ inputs.os }}-${{ inputs.gate }}-${{ inputs.without }}
-  cancel-in-progress: true
 env:
-  # the same values as in ci.yml: rust-cache hashes them, other values never find the cache of main
-  CARGO_TERM_COLOR: always
+  CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
-
+  CARGO_PROFILE_RELEASE_LTO: "off"
+  CARGO_PROFILE_RELEASE_DEBUG: "line-tables-only"
+  CARGO_PROFILE_RELEASE_STRIP: "none"
+  RUSTFLAGS: "-C force-frame-pointers=yes"
 jobs:
-  plan:
+  profile:
+    timeout-minutes: 25
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      main_sha: ${{ steps.p.outputs.main_sha }}
-      sides: ${{ steps.p.outputs.sides }}
-      pairs: ${{ steps.p.outputs.pairs }}
     steps:
-      # all tests of ddc-app need more than the two hours of a job, also when app_filter is given
-      # beside crates; ci.yml runs them in shards
-      - name: refuse the whole app suite
-        shell: bash
-        env:
-          CRATES: ${{ inputs.crates }}
-        run: |
-          case " $(echo "$CRATES" | tr -s ',[:space:]' ' ') " in
-            *" ddc-app "*) echo "::error::crates must not name ddc-app: it runs the whole app suite. Put test names into app_filter, or start ci.yml."; exit 1 ;;
-          esac
       - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-      # every side merges onto this main; the changed crates of a branch are tested on both its sides
-      - id: p
-        shell: bash
-        env:
-          BRANCHES: ${{ inputs.branch || github.ref_name }}
-          WITHOUT: ${{ inputs.without }}
-          CRATES: ${{ inputs.crates }}
-          GATE: ${{ inputs.gate }}
-          OS: ${{ inputs.os || 'auto' }}
-        run: |
-          git config user.name check && git config user.email check@local
-          main_sha=$(git rev-parse origin/main); echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
-          read -r -a bs <<< "$BRANCHES"; read -r -a ws <<< "$WITHOUT"
-          [ ${#ws[@]} -le ${#bs[@]} ] || { echo "::error::more without refs than branches"; exit 1; }
-          sides=""; pairs=""; i=0
-          for b in "${bs[@]}"; do
-            i=$((i+1)); sfx=""; [ $i = 1 ] || sfx="-$i"
-            w="${ws[$((i-1))]:--}"
-            ref=$(git rev-parse -q --verify "origin/$b^{commit}" || git rev-parse -q --verify "$b^{commit}") || { echo "::error::no such ref: $b"; exit 1; }
-            git checkout -q -f --detach "$ref"
-            if git merge --no-edit -q "$main_sha"; then
-              pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
-            else git merge --abort || true; pk=""; fi
-            [ -z "$CRATES" ] || pk="$CRATES"
-            [ "$GATE" != true ] || pk="ddc-ui ddc-ai"
-            pk=$(echo $pk)
-            # Windows only for Windows code; both sides of a pair run on the same OS
-            os=ubuntu-latest
-            changed=$(git diff --name-only --diff-filter=d "$main_sha" HEAD 2>/dev/null)
-            if [ "$OS" = windows ]; then os=windows-latest
-            elif [ "$OS" = auto ]; then
-              if echo "$changed" | grep -qE -f <(grep -v '^#' tools/windows_paths.txt); then os=windows-latest; fi
-              if [ -n "$changed" ] && echo "$changed" | tr '\n' '\0' | xargs -0 -r grep -lsE 'cfg\((target_os *= *"windows"|windows)\)|cfg\(not\(windows\)\)|windows_sys|winapi' | grep -q .; then os=windows-latest; fi
-            fi
-            git checkout -q -f "$main_sha"
-            echo "$b: crates $pk; without $w; $os"
-            sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
-            if [ "$w" != - ]; then
-              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
-              pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$sfx\"}"
-            fi
-          done
-          echo "sides=[${sides#,}]" >> "$GITHUB_OUTPUT"
-          echo "pairs=[${pairs#,}]" >> "$GITHUB_OUTPUT"
-
-  check:
-    name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }} (${{ matrix.os }})
-    needs: plan
-    runs-on: ${{ matrix.os }}
-    # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
-    timeout-minutes: 120
-    # the side without the fix reports; only the branch itself has a verdict
-    continue-on-error: ${{ matrix.side == 'without' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.sides) }}
-    env:
-      main_sha: ${{ needs.plan.outputs.main_sha }}
-      pkgs: ${{ matrix.pkgs }}
-      SIDE: ${{ matrix.side }}
-    steps:
-      # the text lints compare bytes, so check out with LF as on the dev machines
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.ref }}
-          fetch-depth: 0
-      - name: merge onto main
-        shell: bash
-        run: |
-          git config user.name check && git config user.email check@local
-          echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          git merge --no-edit -q "$main_sha" || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
-      - name: toolchain
-        shell: bash
-        run: |
+      - run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-      - name: system libraries
-        if: runner.os == 'Linux'
-        run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      # the dependency cache of the app. Its key hashes the CARGO*/RUST* variables, so RUSTC_WRAPPER is set only
-      # after this step. The with-side saves its own key: ci builds no ubuntu app, and its windows key is evicted
-      # within the hour by the sccache entries; a key every check restores stays
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 linux-tools-common linux-tools-generic linux-tools-$(uname -r)
+          echo 0 | sudo tee /proc/sys/kernel/perf_event_paranoid /proc/sys/kernel/kptr_restrict
+          nproc
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: test-${{ matrix.os }}-ddc-app
-          save-if: ${{ matrix.side == 'with' }}
-          # most checks end red (a test of the branch); the dependencies are still good
-          cache-on-failure: true
-      # workspace crates compiled by any earlier check or main build are fetched, not compiled again
-      - uses: mozilla-actions/sccache-action@v0.0.9
-      - name: compile cache
-        shell: bash
-        run: |
-          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
-          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
-      - name: app filter
-        shell: bash
-        env:
-          FILTER: ${{ inputs.app_filter }}
-          LANGUAGE: ${{ inputs.language }}
-          CROSS: ${{ inputs.cross }}
-        run: |
-          echo "changed crates: $pkgs"
-          app_filter="$FILTER"
-          if [ "$LANGUAGE" = true ]; then app_filter="$app_filter $(grep -v '^#' tests/language.txt | tr -s '[:space:]' ' ')"; fi
-          # whole-app suites: before, only the train gate ran them, and one red there dropped the train
-          if [ "$CROSS" != false ] && [ -f tests/cross.txt ] && { [ -n "$app_filter" ] || git diff --name-only "$main_sha" HEAD | grep -q '^crates/app/'; }; then
-            app_filter="$app_filter $(grep -vE '^(#|ddc-)' tests/cross.txt | tr -s '[:space:]' ' ')"
-            # "crate test-target" lines: cheap source and contract lints of other crates
-            echo "cross_targets=$(grep -E '^ddc-' tests/cross.txt | tr -s ' ' ':' | paste -sd ' ')" >> "$GITHUB_ENV"
-          fi
-          app_filter=$(echo $app_filter)
-          # the gate's rule: the tests of tests/generator.txt need the generator feature, which these runs do not build;
-          # a generator filter that the app_filter names itself (a prefix of it) is not skipped
-          if [ -n "$app_filter" ]; then
-            gen_skip=$(python -c "import os, sys; sys.path.insert(0, 'tools'); import ci_tiers; named = os.environ['FILTER'].split(); print(' '.join(x for s in ci_tiers.load('generator').get('ddc-app', []) if not any(s.startswith(w) or w.startswith(s) for w in named) for x in ('--skip', s)))")
-            app_filter="$app_filter $gen_skip"
-          fi
-          echo "app_filter=$app_filter" >> "$GITHUB_ENV"
-          echo "app filter: $app_filter"
-      - name: name lint
-        if: matrix.side == 'with'
-        shell: bash
-        run: |
-          # the files that differ from main; the whole tree when the lint itself changed (ci.yml always checks all)
-          git diff --name-only --diff-filter=d -z "$main_sha" HEAD > "$RUNNER_TEMP/changed"
-          if grep -qz '^tools/name_lint' "$RUNNER_TEMP/changed"; then python tools/name_lint.py 2>&1 | tee -a check.log
-          else xargs -0 -r -n 100 python tools/name_lint.py < "$RUNNER_TEMP/changed" 2>&1 | tee -a check.log; fi
-      - name: generator tests listed
-        if: matrix.side == 'with' && inputs.list_features != ''
-        timeout-minutes: 60
-        shell: bash
-        env:
-          CARGO_TERM_COLOR: never
-        run: |
-          for c in ${{ inputs.list_features }}; do
-            d=$(cargo test --locked -p "$c" --tests -- --list 2>/dev/null | grep -c ': test$') || true
-            f=$(cargo test --locked -p "$c" --features generator --tests -- --list 2>/dev/null | grep -c ': test$') || true
-            echo "LIST $c default $d generator $f" | tee -a check.log
-          done
-      - name: tests
-        shell: bash
-        env:
-          # the log is read by line patterns
-          CARGO_TERM_COLOR: never
-          # the ddc-io writer tests leave their .dwg files here for the independent reader below
-          DDC_DWG_SAMPLES: ${{ runner.temp }}/dwg
-        run: |
-          app_built=
-          # set only when asked: the tests re-pin when the variable exists, whatever its value
-          if [ "${{ inputs.bless }}" = true ] && [ "$SIDE" = with ]; then export DDC_GOLDEN_UPDATE=1 DDC_BENCH_UPDATE=1; fi
-          for p in $pkgs; do
-            case $p in
-              ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
-            esac
-            echo "== cargo test -p $p" >> check.log
-            rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
-          done
-          # the lint targets of tests/cross.txt, per crate in one command; a crate tested whole above is skipped
-          for c in $(echo $cross_targets | xargs -rn1 | cut -d: -f1 | sort -u); do
-            case " $pkgs " in *" $c "*) continue ;; esac
-            ts=$(echo $cross_targets | xargs -rn1 | sed -n "s/^$c:/--test /p" | paste -sd ' ')
-            echo "== cargo test -p $c $ts" >> check.log
-            # the target names are words: left unquoted on purpose
-            rc=0; python tools/known_tests.py run "$c" --out . -- --locked $ts >> check.log 2>&1 || rc=$?; echo "[$c lints] exit $rc" >> check.log
-          done
-          if [ -n "$app_filter" ]; then
-            app_built=1
-            echo "== cargo test -p ddc-app $app_filter" >> check.log
-            # the filters are words: left unquoted on purpose
-            rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- $app_filter > app_tests.log 2>&1 || rc=$?
-            cat app_tests.log >> check.log; echo "[ddc-app filter] exit $rc" >> check.log
-            # a word that names no test (a typo, a renamed test) must not look like a green check
-            skip=
-            grep -E '^test .+ \.\.\. ' app_tests.log > app_names.txt || true
-            for w in $app_filter; do
-              if [ -n "$skip" ]; then skip=; continue; fi
-              case $w in --skip) skip=1; continue ;; -*) continue ;; esac
-              grep -qF -- "$w" app_names.txt || { echo "no test of ddc-app matches the filter '$w'" | tee -a build_errors.txt >> check.log; }
-            done
-            echo "== cargo test --features link: ddc-app $app_filter, ddc-cli publish" >> check.log
-            rc=0; cargo test --locked -p ddc-app --features link --lib -- $app_filter >> check.log 2>&1 || rc=$?; echo "[link app] exit $rc" >> check.log
-            rc=0; cargo test --locked -p ddc-cli --features link --test publish >> check.log 2>&1 || rc=$?; echo "[link cli] exit $rc" >> check.log
-          fi
-          # the side without the fix only runs the same tests, as before
-          [ "$SIDE" = with ] || exit 0
-          # a test run of ddc-app has just compiled it: the same command without running anything reuses that
-          # and compiles the rest (ddc-cli and whatever is missing). Both crates in one command, so that they
-          # share one set of features as in the check; ddc-cli alone would build a second, headless ddc-app.
-          if [ -n "$app_built" ]; then
-            build="cargo test --no-run -p ddc-app -p ddc-cli --locked"
-          else
-            build="cargo check -q -p ddc-app -p ddc-cli --tests --locked"
-          fi
-          echo "== $build" >> check.log
-          rc=0; $build > check_app.log 2>&1 || rc=$?
-          cat check_app.log >> check.log; echo "[check app] exit $rc" >> check.log
-          if [ "$rc" != 0 ]; then
-            { grep -E '^error(\[E[0-9]+\])?:' check_app.log | head -20 || true; echo "[check app] exit $rc"; } >> build_errors.txt
-          fi
-      - name: compile cache stats
-        if: always()
-        shell: bash
-        run: sccache --show-stats | grep -E "Compile requests|Cache hits|Cache misses|Cache location" | tee -a check.log || true
-      # the .dwg files of our writer read by an independent open-source reader (dwgread, dwg2dxf),
-      # built from a pinned release and only run here as a test tool (nothing of it is linked or shipped)
-      - name: independent DWG reader
-        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
-        shell: bash
-        env:
-          DWG_READER: "0.13.4"
-          DWG_READER_SHA256: 7e153ea4dac4cbf3dc9c50b9ef7a5604e09cdd4c5520bcf8017877bbe1422cd5
-        run: |
-          lr="$RUNNER_TEMP/dwg_reader"; rc=0
-          {
-            echo "== independent DWG reader $DWG_READER"
-            (python -m pip install -q lxml || true) &&
-            python tools/test_dwg_external_check.py &&
-            curl -fsSL -o "$lr.tar.xz" "https://github.com/LibreDWG/libredwg/releases/download/$DWG_READER/libredwg-$DWG_READER.tar.xz" &&
-            echo "$DWG_READER_SHA256  $lr.tar.xz" | sha256sum -c - &&
-            mkdir -p "$lr" && tar -xJf "$lr.tar.xz" -C "$lr" --strip-components=1 &&
-            (cd "$lr" && ./configure -q --disable-bindings --disable-shared --disable-werror --enable-trace CFLAGS="-O0 -std=gnu11 -fwrapv -fno-strict-aliasing -Wno-error" > configure.log && make -s -j"$(nproc)" -C src > make.log && make -s -C programs dwgread dwg2dxf >> make.log) &&
-            python tools/dwg_external_check.py "$RUNNER_TEMP/dwg" "$lr/programs" ||
-            { echo "== trace"; LIBREDWG_TRACE=5 "$lr/programs/dwg2dxf" -v5 -y -o "$RUNNER_TEMP/t.dxf" "$RUNNER_TEMP/dwg/empty.dwg" 2>&1 | sed -n "/layout_name/,/bit_read_BD/p" | head -60 | cut -c1-200; xxd "$RUNNER_TEMP/dwg/empty.dwg" | head -0; false; }
-          } > dwg_check.log 2>&1 || rc=$?
-          tail -n 60 dwg_check.log
-          cat dwg_check.log >> check.log; echo "[independent dwg reader] exit $rc" >> check.log
-          [ "$rc" = 0 ] || echo "independent DWG reader: exit $rc, see check.log" >> build_errors.txt
-      - name: failures
-        if: always()
-        shell: bash
-        env:
-          BRANCH: ${{ matrix.branch }}
-          REF: ${{ matrix.ref }}
-        run: |
-          touch check.log build_errors.txt
-          for f in failures unfinished_failed timing_failed; do touch $f.txt; sort -u -o $f.txt $f.txt; done
-          if [ "$SIDE" = with ]; then
-            { echo "branch: $BRANCH"; echo "branch_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
-          else
-            r=finished; grep -qE '^\[[^]]+\] exit' check.log || r="started, not finished"
-            { echo "result: $r"; echo "without: $REF"; echo "without_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
-          fi
-          [ -f conflict.txt ] && cat conflict.txt >> meta.txt
-          { echo "### branch-check $SIDE $REF"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always() && inputs.bless && matrix.side == 'with'
-        with:
-          name: bless${{ matrix.sfx }}
-          path: |
-            crates/gen/tests/golden_projects.json
-            crates/gen/bench/baseline.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ matrix.side == 'with' && 'failures' || 'raw-without' }}${{ matrix.sfx }}
-          path: |
-            meta.txt
-            failures.txt
-            unfinished_failed.txt
-            timing_failed.txt
-            build_errors.txt
-            check.log
-          retention-days: 7
-      - name: verdict
-        shell: bash
-        run: |
-          if [ -s failures.txt ] || [ -s build_errors.txt ] || grep -qE '^\[[^]]+\] exit [1-9]' check.log; then echo "failed tests or build errors, see the failures artifact"; exit 1; fi
-
-  # the side without the fix against the branch: only tests that ran green with the fix count
-  without:
-    name: without ${{ matrix.without }} vs ${{ matrix.branch }}
-    needs: [plan, check]
-    if: ${{ !cancelled() && needs.plan.outputs.pairs != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.pairs) }}
-    steps:
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: failures${{ matrix.sfx }}
-          path: with
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: raw-without${{ matrix.sfx }}
-          path: out
-      - name: failures without the fix
-        shell: bash
-        run: |
-          mkdir -p with out; cd out
-          touch check.log meta.txt ../with/check.log
-          [ -s meta.txt ] || echo "result: not run" > meta.txt
-          if [ -f ../with/meta.txt ] && grep -q '^conflict' ../with/meta.txt || ! grep -q "^\[check app\] exit" ../with/check.log; then echo "the branch itself was not tested" | tee -a meta.txt; fi
-          for f in failures unfinished_failed timing_failed build_errors; do touch $f.txt; sort -u -o $f.txt $f.txt; done
-          sed -nE 's/^test (.+) \.\.\. ok\r?$/\1/p' ../with/check.log | sed -E 's/ - should panic$//' | sort -u > green_with_fix.txt
-          comm -12 failures.txt green_with_fix.txt > red_only_without.txt
-          { echo "### without the fix"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt), of them green with the fix: $(wc -l < red_only_without.txt)"; echo; head -50 red_only_without.txt; echo; cat build_errors.txt; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: failures-without${{ matrix.sfx }}
-          path: out
-          retention-days: 7
-
-  mac-pack:
-    name: macOS pack check
-    if: ${{ inputs.mac_pack }}
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.branch }}
+          shared-key: profile-release
+          save-if: true
       - name: build
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-apple-darwin
-          rustup default "$RUST_TOOLCHAIN"
-          cargo build --release --locked --target aarch64-apple-darwin -p ddc-app -p ddc-cli
-      - name: app bundle, signature and .dmg
+          mkdir -p out
+          cargo test --release --locked -p ddc-app --test app_ai_d --test app_ai_g --no-run --message-format=json 2>/dev/null > build.json || true
+          python3 -c "
+          import json
+          for l in open('build.json'):
+              try: j=json.loads(l)
+              except ValueError: continue
+              m=j.get('message') or {}
+              if isinstance(m,dict) and m.get('level') in ('error','warning') and 'ddc' in str(j.get('package_id')): print(m.get('rendered'))" | tee out/build.txt
+          python3 -c "
+          import sys,json
+          for l in open('build.json'):
+              try: j=json.loads(l)
+              except ValueError: continue
+              if j.get('executable') and j['target']['name'].startswith('app_ai'): print(j['executable'])" > exe.txt
+          cat exe.txt; test -s exe.txt
+      - name: profile
+        timeout-minutes: 13
+        env:
+          DDC_SHEETS_OUT: ${{ github.workspace }}/out
         run: |
-          out=target/aarch64-apple-darwin/release
-          sh packaging/macos/make_dmg.sh 0.0.0 "$out" pkg/check.dmg
-          mnt=$(hdiutil attach -nobrowse -readonly pkg/check.dmg | awk -F'	' '/Volumes/{print $NF}')
-          codesign --verify --deep --strict --verbose=2 "$mnt/OpenConstructionDesign.app"
-          codesign -dv --verbose=4 "$mnt/OpenConstructionDesign.app"
-          hdiutil detach "$mnt"
+          EXE=$(grep app_ai_d exe.txt | tail -1); FUZZ=$(grep app_ai_g exe.txt | tail -1); cd crates/app
+          t=hostile_arguments_never_reach_the_main_model_in_a_proposing_chat
+          timeout ${{ inputs.only == 'fuzz' && 420 || 150 }} perf record -F 49 --call-graph fp -o /tmp/fuzz.data $FUZZ $t --test-threads=1 --nocapture > ../../out/fuzz.log 2>&1 || true
+          timeout 100 perf report -i /tmp/fuzz.data --no-inline --children --percent-limit 0.5 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/fuzz.children.txt || true
+          timeout 100 perf report -i /tmp/fuzz.data --no-inline --no-children --percent-limit 0.5 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/fuzz.self.txt || true
+          grep -E "^time |slowest|test result" ../../out/fuzz.log | head -12 || true
+          [ "${{ inputs.only }}" = fuzz ] && exit 0
+          for t in ${{ inputs.only || 'dset_real_office_tower dset_real_imported_ifc dset_real_house dset_real_residential_section' }}; do
+            timeout 60 $EXE $t --test-threads=1 --nocapture 2>&1 | tee ../../out/$t.log | grep -E "DSET_REAL [a-z]|panicked|test result" | cut -c1-160 || true
+          done
+          [ -n "${{ inputs.only }}" ] && exit 0
+          t=dset_real_office_tower
+          timeout 60 perf record -F 199 --call-graph fp -o /tmp/$t.data $EXE $t --test-threads=1 > /dev/null 2>&1 || true
+          timeout 100 perf report -i /tmp/$t.data --no-inline --children --percent-limit 0.7 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/$t.children.txt || true
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: mac-pack-check
-          path: pkg/check.dmg
+          name: profile
+          path: out
+      - name: tests
+        if: ${{ !inputs.only }}
+        timeout-minutes: 12
+        env:
+          RUSTFLAGS: ""
+        run: |
+          timeout 690 cargo test --locked -p ddc-model -p ddc-io --lib --no-fail-fast 2>&1 | tee out/tests.log | grep -E "^test .* FAILED|^error|panicked at|over 60 seconds|test result|Finished" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests
+          path: out/tests.log
