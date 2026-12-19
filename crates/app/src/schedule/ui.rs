@@ -657,9 +657,18 @@ impl View {
                     // centred in what the pane shows, not in the width of all columns
                     let view = ui.clip_rect().x_range();
                     let room = Rect::from_x_y_ranges(view, top..=top + ui.available_height().max(1.0));
-                    let clicked = ui
-                        .scope_builder(egui::UiBuilder::new().max_rect(room), |ui| empty_message(ui, th, k, &a))
-                        .inner;
+                    let shown = ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| empty_message(ui, th, k, &a));
+                    let clicked = shown.inner;
+                    // a pane too low for the header and the message shows the message, once: a
+                    // scroll of the person's own back to the header stays
+                    let once = egui::Id::new(("sched.empty.seen", k));
+                    let msg = shown.response.rect;
+                    if !ui.ctx().data(|d| d.get_temp::<bool>(once).unwrap_or(false)) {
+                        if !ui.clip_rect().contains_rect(msg) {
+                            ui.scroll_to_rect(msg, Some(egui::Align::Max));
+                        }
+                        ui.ctx().data_mut(|d| d.insert_temp(once, true));
+                    }
                     // the totals stay at the foot of a tall pane; a short one has no room for a
                     // zero count under the action
                     totals = ui.available_height() >= foot;

@@ -994,8 +994,8 @@ pub fn order(tb: &Table, filters: &[String], sort: Option<(usize, bool)>, u: Uni
 const REFS: [&str; 3] = ["id", "wall", "cw"];
 
 /// Sizes and offsets of one element: a sum of heights or thicknesses says nothing, unlike a sum
-/// of lengths and perimeters.
-const SIZES: [&str; 9] = ["h", "th", "w", "sill", "along", "top", "base", "riser", "tread"];
+/// of lengths, perimeters or opening widths (the clear width of exits).
+const SIZES: [&str; 8] = ["h", "th", "sill", "along", "top", "base", "riser", "tread"];
 
 fn additive(c: &Col) -> bool {
     c.kind.summed() && !REFS.contains(&c.key.as_str()) && !(c.kind == Kind::Len && SIZES.contains(&c.key.as_str()))

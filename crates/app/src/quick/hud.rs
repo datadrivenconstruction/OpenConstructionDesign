@@ -1089,6 +1089,8 @@ mod tests {
                 let o = ddc_model::OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
                 let door = a.ed.model.add_opening(id, &o).unwrap();
                 a.ed.reload().unwrap();
+                // the scene is built again with the door, as after a placing command
+                a.ed.revision += 1;
                 a.plan.fit(&a.ed);
                 ddc_ui::frecency::note("view.zoom_fit");
                 a.ed.selection = vec![Sel::Opening(door)];

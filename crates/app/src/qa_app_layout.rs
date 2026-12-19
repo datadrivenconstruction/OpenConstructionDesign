@@ -767,7 +767,9 @@ fn the_start_card_is_for_an_empty_project_only() {
 fn keys_typed_in_a_window_do_not_edit_the_model_behind_it() {
     on_big_stack(|| {
         isolate();
-        let key = |key, modifiers| egui::Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers };
+        let ev = |key, modifiers, pressed| egui::Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
+        // pressed and let go, as typed: a key still down is a held key, not a new press
+        let key = |key, m| [ev(key, m, true), ev(key, m, false)];
         for screen in SEEN_ON {
             for lang in [Lang::En, Lang::De, Lang::Ar] {
                 let mut a: EditorApp = app_in(lang);
@@ -781,7 +783,7 @@ fn keys_typed_in_a_window_do_not_edit_the_model_behind_it() {
                 }
                 let win = crate::family_editor::with(|s| s.win).expect("the editor is open").0;
                 click(&mut a, &ctx, &mut th, screen, win.center_top() + egui::vec2(0.0, 16.0));
-                let typed = || vec![key(egui::Key::A, egui::Modifiers::COMMAND), key(egui::Key::W, egui::Modifiers::NONE), key(egui::Key::A, egui::Modifiers::NONE)];
+                let typed = || [key(egui::Key::A, egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE }), key(egui::Key::W, egui::Modifiers::NONE), key(egui::Key::A, egui::Modifiers::NONE)].concat();
                 step(&mut a, &ctx, &mut th, screen, typed());
                 let at = format!("{screen:?} {lang:?}");
                 assert!(a.ed.selection.is_empty(), "{at}: Ctrl+A in the editor selected the model");
@@ -806,6 +808,7 @@ fn the_arabic_start_card_reads_from_its_first_line() {
         for screen in SEEN_ON {
             let mut a: EditorApp = app_in(Lang::Ar);
             let (ctx, mut th) = driven_ctx();
+            assert!(a.run("ui.start"));
             let mut p = Probe::default();
             for _ in 0..4 {
                 p = step(&mut a, &ctx, &mut th, screen, vec![]);

@@ -157,8 +157,11 @@ fn pair_w(ui: &egui::Ui, th: &Theme, label: &str, w: f32) -> f32 {
 fn fit(ui: &mut egui::Ui, need: f32) {
     // in a wrapping row `available_width` is the whole row, not what is left of it
     let left = ui.available_size_before_wrap().x;
-    if ui.layout().main_wrap && left < need && left < ui.max_rect().width() - 1.0 {
+    let wrap = ui.layout().main_wrap;
+    if left < need && (!wrap || left < ui.max_rect().width() - 1.0) {
         ui.end_row();
+        // a new row is as high as its first item: a caption would sit above its field's line
+        ui.set_row_height(ui.spacing().interact_size.y);
     }
 }
 
