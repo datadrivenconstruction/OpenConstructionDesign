@@ -568,7 +568,7 @@ const SOFT: [u8; 3] = [90, 90, 90];
 const MISSING: [u8; 3] = [176, 80, 0];
 
 /// A drawing item at another place of the page, on its one layer.
-fn moved(item: &Item, by: [f64; 2]) -> Item {
+pub(super) fn moved(item: &Item, by: [f64; 2]) -> Item {
     let at = |p: &[f64; 2]| [p[0] + by[0], p[1] + by[1]];
     let mut out = item.clone();
     match &mut out {

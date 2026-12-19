@@ -370,6 +370,9 @@ fn a_right_to_left_word_file_turns_paragraphs_and_tables() {
     let parts = word_parts(&documents_docx(&m, &DOCUMENTS, Metric, &arabic, "ar").unwrap());
     let body = &parts["word/document.xml"];
     assert!(body.contains("<w:bidi/>") && body.contains("<w:rtl/>"));
+    use super::report_docx::rtl_run;
+    assert!(rtl_run("المستوى 1") && rtl_run("גיליון") && !rtl_run("2026-12-09") && !rtl_run("House 12 × 9"));
+    assert!(parts["word/footer1.xml"].contains("<w:bidi w:val=\"0\"/>"), "page numbers in their order");
     assert_eq!(body.matches("<w:tbl>").count(), body.matches("<w:bidiVisual/>").count());
 }
 
@@ -567,6 +570,9 @@ fn plans_stand_in_the_room_book_with_scale_and_sheet() {
     assert!(!pics[1].caption.contains("sheet"), "no reference to a sheet that is not there: {}", pics[1].caption);
     for p in &pics {
         assert!(p.sheet.width_mm <= 170.0 && p.sheet.height_mm <= 130.0);
+        let b = super::report_pics::bounds(&p.sheet).unwrap();
+        let inside = b[0] >= -1e-6 && b[1] >= -1e-6 && b[2] <= p.sheet.width_mm + 1e-6 && b[3] <= p.sheet.height_mm + 1e-6;
+        assert!(inside, "grid heads and dimensions stay in the picture: {b:?} in {} x {}", p.sheet.width_mm, p.sheet.height_mm);
         let ink = crate::pdf::picture(&p.sheet, 4.0).rgba.chunks_exact(4).filter(|c| c[0] < 128).count();
         assert!(ink > 500, "walls are drawn: {ink}");
     }

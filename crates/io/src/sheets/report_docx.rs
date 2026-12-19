@@ -45,6 +45,12 @@ pub(super) fn esc(s: &str) -> String {
     out
 }
 
+/// A run reads from the right only with letters that do: a date, a number or a project code in a
+/// right-to-left document keeps its order.
+pub(super) fn rtl_run(s: &str) -> bool {
+    s.chars().any(|c| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
+}
+
 struct Doc {
     rtl: bool,
     marks: usize,
@@ -60,7 +66,7 @@ impl Doc {
         if !style.is_empty() {
             p.push_str(&format!("<w:rStyle w:val=\"{style}\"/>"));
         }
-        if self.rtl {
+        if self.rtl && rtl_run(s) {
             p.push_str("<w:rtl/>");
         }
         format!("<w:r><w:rPr>{p}</w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", esc(s))
@@ -341,7 +347,8 @@ pub fn documents_docx_ctl(
     );
     let header = format!("{HEAD}<w:hdr {NS}>{}</w:hdr>", w.para("Header", "", &w.run(project, "")));
     let pages = format!("{}<w:r><w:t xml:space=\"preserve\"> / </w:t></w:r>{}", field("PAGE"), field("NUMPAGES"));
-    let footer = format!("{HEAD}<w:ftr {NS}>{}</w:ftr>", w.para("Footer", "", &pages));
+    // "3 / 9" stays in that order on pages of either direction
+    let footer = format!("{HEAD}<w:ftr {NS}><w:p><w:pPr><w:pStyle w:val=\"Footer\"/><w:bidi w:val=\"0\"/></w:pPr>{pages}</w:p></w:ftr>");
     let part = |n: &str, t: &str| format!("<Override PartName=\"/{n}\" ContentType=\"{t}+xml\"/>");
     let types = format!(
         "{HEAD}<Types xmlns=\"{PKG}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\

@@ -12,7 +12,7 @@ use super::report::Document;
 use super::report_facts::me;
 use super::{compose, set, LengthUnits, SheetError, SheetSpec, Viewport};
 use crate::job::{Progress, CANCELLED};
-use crate::pdf;
+use crate::pdf::{self, Item};
 
 type Text<'a> = &'a dyn Fn(&str) -> String;
 
@@ -58,18 +58,33 @@ fn draw(m: &Model, view: ViewRef, units: LengthUnits, text: Text) -> Result<Opti
         return Ok(None);
     }
     super::dset_area::localize_finish(&mut d, text);
-    let mut size = [0.0, 0.0];
     for s in scales() {
         v.scale = s;
         d.bbox = v.crop.unwrap_or_else(|| set::extent_with_labels(&d, s, "iso"));
-        size = [(d.bbox[2] - d.bbox[0]) * 1000.0 / s, (d.bbox[3] - d.bbox[1]) * 1000.0 / s];
-        if size[0] <= ROOM[0] && size[1] <= ROOM[1] {
-            break;
+        let size = [(d.bbox[2] - d.bbox[0]) * 1000.0 / s, (d.bbox[3] - d.bbox[1]) * 1000.0 / s];
+        if size.iter().any(|s| !s.is_finite() || *s <= 0.0) {
+            return Ok(None);
+        }
+        if size[0] > ROOM[0] || size[1] > ROOM[1] {
+            continue;
+        }
+        let sheet = at_scale(&d, &v, size, units, text)?;
+        // grid heads and dimension chains reach past the extent: what is drawn decides
+        if sheet.width_mm <= ROOM[0] && sheet.height_mm <= ROOM[1] {
+            return Ok(Some((sheet, s)));
         }
     }
-    if size.iter().any(|s| !s.is_finite() || *s <= 0.0) || size[0] > ROOM[0] || size[1] > ROOM[1] {
-        return Ok(None);
-    }
+    Ok(None)
+}
+
+/// The view at the scale of `v` on a sheet as large as what it draws, its lower left at 0, 0.
+fn at_scale(
+    d: &ddc_model::PlanView,
+    v: &ViewportDef,
+    size: [f64; 2],
+    units: LengthUnits,
+    text: Text,
+) -> Result<pdf::Sheet, SheetError> {
     let rect = [0.0, 0.0, size[0], size[1]];
     let mut drawn = compose(&SheetSpec {
         paper: "A0".into(),
@@ -77,7 +92,7 @@ fn draw(m: &Model, view: ViewRef, units: LengthUnits, text: Text) -> Result<Opti
         standard: "iso".into(),
         pens: None,
         fields: BTreeMap::new(),
-        viewports: vec![Viewport { view: &d, scale: v.scale, rect: Some(rect), title: String::new() }],
+        viewports: vec![Viewport { view: d, scale: v.scale, rect: Some(rect), title: String::new() }],
         units,
         area_unit: Some(text("sheets.paper.area_unit")),
         logo: None,
@@ -89,8 +104,44 @@ fn draw(m: &Model, view: ViewRef, units: LengthUnits, text: Text) -> Result<Opti
         drawn.clip(0, rect);
     }
     let mut sheet = drawn.to_pdf_sheet();
-    (sheet.width_mm, sheet.height_mm) = (size[0], size[1]);
-    Ok(Some((sheet, v.scale)))
+    let b = match v.crop {
+        Some(_) => [0.0, 0.0, size[0], size[1]],
+        None => bounds(&sheet).unwrap_or([0.0, 0.0, size[0], size[1]]),
+    };
+    sheet.items = sheet.items.iter().map(|i| super::report::moved(i, [PAD - b[0], PAD - b[1]])).collect();
+    (sheet.width_mm, sheet.height_mm) = (b[2] - b[0] + 2.0 * PAD, b[3] - b[1] + 2.0 * PAD);
+    Ok(sheet)
+}
+
+/// White around a picture, mm.
+const PAD: f64 = 1.0;
+
+/// [x0, y0, x1, y1] of all a sheet draws, letters included; `None` when it draws nothing.
+pub(super) fn bounds(s: &pdf::Sheet) -> Option<[f64; 4]> {
+    let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    let mut put = |p: [f64; 2]| {
+        b = [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])];
+    };
+    for i in &s.items {
+        match i {
+            Item::Polyline { pts, weight_mm, .. } => {
+                let h = weight_mm / 2.0;
+                pts.iter().for_each(|p| [[-h, -h], [h, h]].iter().for_each(|o| put([p[0] + o[0], p[1] + o[1]])));
+            }
+            Item::Fill { rings, .. } => rings.iter().flatten().for_each(|p| put(*p)),
+            Item::Text { pos, height_mm: h, rotation, string, .. } => {
+                let (w, (sin, cos)) = (super::text_w(string, *h), rotation.to_radians().sin_cos());
+                for (x, y) in [(0.0, -0.3 * h), (w, -0.3 * h), (0.0, *h), (w, *h)] {
+                    put([pos[0] + x * cos - y * sin, pos[1] + x * sin + y * cos]);
+                }
+            }
+            Item::Image { rect, .. } => {
+                put([rect[0], rect[1]]);
+                put([rect[0] + rect[2], rect[1] + rect[3]]);
+            }
+        }
+    }
+    (b[0] <= b[2] && b[1] <= b[3]).then_some(b)
 }
 
 /// A view a document shows: its chapter, the row it follows, the view and its name.
