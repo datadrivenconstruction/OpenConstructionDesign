@@ -845,6 +845,10 @@ impl EditorApp {
         if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
             return self.run_cmd("ai.reject");
         }
+        // these read room areas and quantities; an edit right after opening may still owe them
+        if ["file.", "data.", "ai.", "sheet.", "print.", "collab."].iter().any(|p| id.starts_with(p)) {
+            self.ed.settle_index();
+        }
         if let Some(h) = self.handlers.get(id).copied() {
             crate::roof_edge_tools::reset();
             h(self);

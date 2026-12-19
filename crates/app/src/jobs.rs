@@ -221,6 +221,16 @@ impl<T: Send + 'static> Job<T> {
     where
         F: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
     {
+        Self::spawn_sized(title, None, work)
+    }
+
+    /// [`Self::spawn`] with an explicit stack size, for deep recursion.
+    pub fn spawn_sized<F>(title: &'static str, stack: Option<usize>, work: F) -> Self
+    where
+        F: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
+    {
+        #[cfg(target_arch = "wasm32")]
+        let _ = stack;
         let ctl = Progress::new();
         let (tx, rx) = channel();
         let c = ctl.clone();
@@ -242,8 +252,9 @@ impl<T: Send + 'static> Job<T> {
         #[cfg(not(target_arch = "wasm32"))]
         let tx_panic = tx.clone();
         #[cfg(not(target_arch = "wasm32"))]
-        let spawned = spawn_guarded(
+        let spawned = spawn_guarded_sized(
             &format!("job-{title}"),
+            stack,
             move || {
                 // kernel loops see the job's cancel flag
                 let tok = c.token();

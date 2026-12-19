@@ -298,6 +298,8 @@ pub(crate) struct Index {
     pub(crate) held: bool,
     /// An operation skipped its recompute while held: the next recompute covers its rows.
     pub(crate) owed: bool,
+    /// `held` until the index of a just opened model arrives (`Model::warm_index`).
+    warming: bool,
     /// The open transaction's rows the last recompute took in (`changes::tx_mark`).
     mark: Option<(u64, usize)>,
     wall_level: HashMap<i64, i64>,
@@ -321,6 +323,20 @@ enum Map {
 }
 
 impl Index {
+    pub(crate) fn warming(&self) -> bool {
+        self.warming
+    }
+
+    pub(crate) fn stop_warming(&mut self) {
+        self.warming = false;
+    }
+
+    /// Nothing is known any more; a hold for the index on its way stays, with a recompute due.
+    pub(crate) fn forget(&mut self) {
+        let w = self.warming;
+        *self = Index { held: w, owed: w, warming: w, ..Index::default() };
+    }
+
     /// After committing a transaction with regeneration: the index is valid up to number `head`.
     pub(crate) fn promote(&mut self, head: u64) {
         if std::mem::take(&mut self.fresh) {
@@ -429,6 +445,9 @@ pub(crate) fn logged(
     idx.fresh = false;
     // the rows since `head` include those of operations that held their recompute back
     idx.owed = false;
+    if std::mem::take(&mut idx.warming) {
+        idx.held = false;
+    }
     let covered = idx.mark.take();
     let since = idx.head.take().filter(|_| !force_full());
     let inv = match since {
@@ -972,18 +991,7 @@ type Snapshot = Vec<(&'static str, Vec<Vec<Value>>)>;
 fn snapshot(db: &Connection) -> Result<Snapshot, Error> {
     let mut out = vec![];
     for &t in DERIVED {
-        let Ok(mut st) = db.prepare(&format!("SELECT * FROM {t}")) else {
-            continue;
-        };
-        let n = st.column_count();
-        let mut rows: Vec<Vec<Value>> = st
-            .query_map([], |r| {
-                (0..n)
-                    .map(|i| r.get::<_, Value>(i))
-                    .collect::<rusqlite::Result<Vec<Value>>>()
-            })?
-            .collect::<Result<_, _>>()?;
-        rows.sort_by_cached_key(|r| r.iter().map(sort_key).collect::<Vec<String>>());
+        let Some(rows) = rows_of(db, t)? else { continue };
         out.push((t, rows));
     }
     Ok(out)
@@ -1028,6 +1036,102 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Option<String> {
         }
     }
     None
+}
+
+/// Rows of `name`, ordered as [`snapshot`] orders them; None: no such table.
+fn rows_of(db: &Connection, name: &str) -> Result<Option<Vec<Vec<Value>>>, Error> {
+    let Ok(mut st) = db.prepare(&format!("SELECT * FROM {name}")) else {
+        return Ok(None);
+    };
+    let n = st.column_count();
+    let mut rows: Vec<Vec<Value>> = st
+        .query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<rusqlite::Result<Vec<Value>>>())?
+        .collect::<Result<_, _>>()?;
+    rows.sort_by_cached_key(|r| r.iter().map(sort_key).collect::<Vec<String>>());
+    Ok(Some(rows))
+}
+
+/// The index a full recompute leaves behind, built over a copy of a just opened model.
+pub struct RegenIndex(Index);
+
+impl crate::WorkerCopy {
+    /// Full recompute of this copy. None: it changed something (a file of an older version), a
+    /// shape join needs a full recompute every time, or `go` (asked between the stages) said
+    /// no; the model then recomputes in full at its first edit.
+    pub fn recompute_index(self, go: &mut dyn FnMut() -> bool) -> Result<Option<RegenIndex>, Error> {
+        let m = self.open()?;
+        if exists(&m.db, "geom_join")? {
+            return Ok(None);
+        }
+        for t in DERIVED {
+            if m.db.prepare(&format!("SELECT * FROM {t}")).is_ok() {
+                m.db.execute_batch(&format!("CREATE TEMP TABLE keep_{t} AS SELECT * FROM main.{t}"))?;
+            }
+        }
+        if !go() {
+            return Ok(None);
+        }
+        let since = m.change_head();
+        let mut idx = Index::default();
+        let tx = m.db.unchecked_transaction()?;
+        let inv = full_in(&tx, Some(&mut idx), true)?;
+        tx.commit()?;
+        let ch = m.changes_since(since);
+        if !inv.is_empty() || ch.all || ch.rows.keys().any(|t| !DERIVED.contains(&t.as_str())) || !go() {
+            return Ok(None);
+        }
+        for t in DERIVED {
+            let (a, b) = (rows_of(&m.db, &format!("temp.keep_{t}"))?, rows_of(&m.db, &format!("main.{t}"))?);
+            let (Some(a), Some(b)) = (a, b) else { continue };
+            if diff(&vec![(*t, a)], &vec![(*t, b)]).is_some() {
+                return Ok(None);
+            }
+        }
+        Ok(go().then_some(RegenIndex(idx)))
+    }
+}
+
+impl crate::Model {
+    /// The next operation recomputes the derived tables of the whole model.
+    pub fn index_missing(&self) -> bool {
+        self.regen.head.is_none()
+    }
+
+    /// Operations leave their recompute to [`Self::end_warm`].
+    pub fn index_warming(&self) -> bool {
+        self.regen.warming
+    }
+
+    /// Rows were written whose derived tables wait for [`Self::end_warm`].
+    pub fn derived_owed(&self) -> bool {
+        self.regen.warming && self.regen.owed
+    }
+
+    /// Begins the index of a just opened model: a worker runs `recompute_index` over the copy.
+    /// Edits and undos until [`Self::end_warm`] write their rows at once and recompute then.
+    pub fn warm_index(&mut self) -> Result<(crate::WorkerCopy, u64), Error> {
+        let copy = self.worker_copy()?;
+        (self.regen.held, self.regen.warming) = (true, true);
+        Ok((copy, self.change_head()))
+    }
+
+    /// Takes the index built for change `head` (None: there is none) and recomputes what was
+    /// edited meanwhile. True: derived rows were written. Without a running [`Self::warm_index`]
+    /// (another recompute came first) nothing happens.
+    pub fn end_warm(&mut self, got: Option<(RegenIndex, u64)>) -> Result<bool, Error> {
+        if !self.regen.warming {
+            return Ok(false);
+        }
+        let owed = self.regen.owed;
+        self.regen = match got {
+            Some((i, head)) => Index { head: Some(head), ..i.0 },
+            None => Index::default(),
+        };
+        if owed {
+            self.settle_in(true)?;
+        }
+        Ok(owed)
+    }
 }
 
 /// Compares a partial regeneration with a full one: the full result stays in the database.

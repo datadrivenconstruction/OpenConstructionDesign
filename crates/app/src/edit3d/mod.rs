@@ -677,16 +677,24 @@ impl Edit3d {
         self.finish_reclick(ed, scene);
         if !self.plane_user {
             self.plane = WorkPlane::level(ed.level, 0.0);
-        } else if self.plane_elev != ed.elevation {
+        } else if self.plane_elev != ed.scene_elevation() {
             // the plane is in the scene frame (z from the active level): a level change does not move it in the world
-            self.plane.origin.z += (self.plane_elev - ed.elevation) as f32;
+            self.plane.origin.z += (self.plane_elev - ed.scene_elevation()) as f32;
         }
-        self.plane_elev = ed.elevation;
+        self.plane_elev = ed.scene_elevation();
         self.rect = Some(rect);
         view.capture =
             self.tool == Tool::Box || self.drag.is_some() || crate::mass_tools::capturing(ed);
         view.modelling = self.busy() || plan_route::live(ed);
-        let clicked = view.show(ui, scene);
+        // the picture may be of the model before the last change: what moved is not picked
+        let clicked = view.show(ui, scene).filter(|c| {
+            use crate::editor::storeys_bg::Old;
+            match (ed.scene_old(), c.and_then(|e| ed.sel_of_element(e))) {
+                (None, _) => true,
+                (Some(Old::All), _) => false,
+                (Some(Old::Some { sels, .. }), s) => s.is_none_or(|s| !sels.contains(&s)),
+            }
+        });
         // an armed floor pick (Point clouds window) takes the click for a new level
         let clicked = crate::pointcloud::after_show_3d(ed, view, clicked);
         // push-pull and a click on a shape face come before 3D selection
@@ -825,10 +833,12 @@ impl Edit3d {
         let pending = crate::spatial::index_pending(index.as_deref(), scene);
         let exact = pick::Query { full: true, ..q };
         // one ray hit per frame, shared by hover and snaps
-        let ray_hits = match pointer {
+        let mut ray_hits = match pointer {
             Some(p) => bodies.hits_px(scene, &cam, p, &q, pick::GRID_PX),
             None => vec![],
         };
+        let old = bodies.out_of_date(ed, scene);
+        ray_hits.retain(|h| !old.contains(&h.body));
         // hover, Tab and click share one list: the status bar filter and pins apply to all
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
@@ -851,9 +861,11 @@ impl Edit3d {
         });
 
         // snap for tools and drags
-        let exclude = self.snap_exclude(bodies);
-        let want_snap = self.tool.snaps()
-            || matches!(self.drag, Some(Drag3::Grip { .. } | Drag3::Gizmo { .. }));
+        let mut exclude = self.snap_exclude(bodies);
+        exclude.extend(old);
+        let moved = matches!(ed.scene_old(), Some(crate::editor::storeys_bg::Old::All));
+        let want_snap = !moved
+            && (self.tool.snaps() || matches!(self.drag, Some(Drag3::Grip { .. } | Drag3::Gizmo { .. })));
         let step_at = |p: Vec3| math::nice_step(cam.m_per_px(p) * 8.0);
         self.snap = None;
         let mut snap_list: Vec<Snap> = vec![];
