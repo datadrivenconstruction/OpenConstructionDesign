@@ -1275,15 +1275,16 @@ pub fn compose_stamped(
             if let Some([a, b]) = f.ground {
                 pen.line(vec![tf(a), tf(b)], false, wt.cut * GROUND_WEIGHT, CUT);
             }
-            // the marks stand on the ridge and on the eaves line, clear of its end
+            // a mark stands on the ridge and hangs under the eaves line, clear of its end
             let th = wt.tag;
             let k = th * 0.8;
-            let eaves = f.eaves.map(|h| (h, k + 2.0));
-            for (h, off) in f.top.map(|h| (h, 0.0)).into_iter().chain(eaves).filter(|_| vp.scale <= HEIGHTS_TO) {
+            let eaves = f.eaves.map(|h| (h, k + 2.0, -1.0));
+            for (h, off, up) in f.top.map(|h| (h, 0.0, 1.0)).into_iter().chain(eaves).filter(|_| vp.scale <= HEIGHTS_TO) {
                 let p = tf((h.x, h.z));
                 let p = [p[0] + off, p[1]];
-                pen.line(vec![p, [p[0] - k, p[1] + k], [p[0] + k, p[1] + k]], true, wt.thin, LEVELS);
-                pen.text([p[0] + k + 1.0, p[1] + k * 0.5], th, 0.0, &height_text(h.z, &sep), LEVELS);
+                pen.line(vec![p, [p[0] - k, p[1] + k * up], [p[0] + k, p[1] + k * up]], true, wt.thin, LEVELS);
+                let y = if up > 0.0 { p[1] + k * 0.5 } else { p[1] - k * 0.5 - th };
+                pen.text([p[0] + k + 1.0, y], th, 0.0, &height_text(h.z, &sep), LEVELS);
             }
         }
         chain_texts.extend(pending);
