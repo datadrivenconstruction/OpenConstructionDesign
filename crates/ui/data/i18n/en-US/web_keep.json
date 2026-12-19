@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Your work is still here",
+ "web_keep.body": "This browser kept your unsaved work of {time}. It stayed on this computer and was sent nowhere.",
+ "web_keep.open": "Open",
+ "web_keep.discard": "Discard",
+ "web_keep.full": "No room in the browser for a copy of your work. Save the file.",
+ "web_keep.refused": "This browser keeps no copy of your work (private window or blocked storage). Save the file.",
+ "web_keep.damaged": "The kept copy could not be opened."
+}

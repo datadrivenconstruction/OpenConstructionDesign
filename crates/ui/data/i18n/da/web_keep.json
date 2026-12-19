@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Dit arbejde er her stadig",
+ "web_keep.body": "Denne browser har beholdt dit ikke-gemte arbejde fra kl. {time}. Det blev på denne computer og er ikke sendt nogen steder.",
+ "web_keep.open": "Åbn",
+ "web_keep.discard": "Kassér",
+ "web_keep.full": "Der er ikke plads i browseren til en kopi af dit arbejde. Gem filen.",
+ "web_keep.refused": "Denne browser beholder ingen kopi af dit arbejde (privat vindue eller blokeret lager). Gem filen.",
+ "web_keep.damaged": "Den beholdte kopi kunne ikke åbnes."
+}

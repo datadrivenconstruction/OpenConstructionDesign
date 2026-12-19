@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Vaš je rad još ovdje",
+ "web_keep.body": "Ovaj je preglednik zadržao vaš nespremljeni rad od {time}. Ostao je na ovom računalu i nije nikamo poslan.",
+ "web_keep.open": "Otvori",
+ "web_keep.discard": "Odbaci",
+ "web_keep.full": "U pregledniku nema mjesta za kopiju vašeg rada. Spremite datoteku.",
+ "web_keep.refused": "Ovaj preglednik ne zadržava kopiju vašeg rada (privatni prozor ili blokirana pohrana). Spremite datoteku.",
+ "web_keep.damaged": "Zadržana kopija nije se mogla otvoriti."
+}

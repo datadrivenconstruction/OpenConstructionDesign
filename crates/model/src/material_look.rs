@@ -124,7 +124,7 @@ fn words(key: &str) -> &'static [&'static str] {
         "aluminium" => &["aluminium", "aluminum", "alu", "anodised", "anodized"],
         "iron" => &["iron", "ductile"],
         "steel" => &[
-            "steel", "metal", "strand", "cable", "rebar", "grating", "galvanis", "galvaniz", "tube",
+            "steel", "weld", "metal", "strand", "cable", "rebar", "grating", "galvanis", "galvaniz", "tube",
             "pipe", "chs", "rhs", "shs", "bolt", "plate", "rod", "wire", "finned",
         ],
         "concrete" => &["concrete", "beton", "cement", "screed", "precast", "reinforced", "grout", "mortar"],
@@ -235,11 +235,20 @@ pub fn look_of(name: &str) -> Option<&'static Look> {
     if n.is_empty() {
         return None;
     }
+    // "weld;leg=8": what stands before the first `;` names the material, the rest are its
+    // parameters; the whole text is tried when the name alone finds no class
+    match n.split_once(';') {
+        Some((head, _)) if !head.trim().is_empty() => class_of(head.trim(), head.trim()).or_else(|| class_of(&n, name)),
+        _ => class_of(&n, name),
+    }
+}
+
+fn class_of(n: &str, raw: &str) -> Option<&'static Look> {
     LOOKS
         .iter()
-        .find(|l| words(l.key).iter().any(|w| has_word(&n, w)))
-        .or_else(|| LOOKS.iter().find(|l| local_words(l.key).iter().any(|w| has_local_word(&n, w))))
-        .or_else(|| grade(&n, name).and_then(look_by_key))
+        .find(|l| words(l.key).iter().any(|w| has_word(n, w)))
+        .or_else(|| LOOKS.iter().find(|l| local_words(l.key).iter().any(|w| has_local_word(n, w))))
+        .or_else(|| grade(n, raw).and_then(look_by_key))
 }
 
 /// Colour word in a material text, if any.

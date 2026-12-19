@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Vaše práce je stále zde",
+ "web_keep.body": "Tento prohlížeč uchoval vaši neuloženou práci z {time}. Zůstala v tomto počítači a nikam nebyla odeslána.",
+ "web_keep.open": "Otevřít",
+ "web_keep.discard": "Zahodit",
+ "web_keep.full": "V prohlížeči není místo pro kopii vaší práce. Uložte soubor.",
+ "web_keep.refused": "Tento prohlížeč neuchovává kopii vaší práce (soukromé okno nebo blokované úložiště). Uložte soubor.",
+ "web_keep.damaged": "Uchovanou kopii se nepodařilo otevřít."
+}

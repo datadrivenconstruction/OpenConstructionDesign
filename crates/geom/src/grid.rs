@@ -15,6 +15,21 @@ pub(crate) struct BoxGrid {
     ny: usize,
     cells: Vec<Vec<u32>>,
     always: Vec<u32>,
+    #[cfg(test)]
+    found: std::sync::atomic::AtomicUsize,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Candidates, repeats included, that the grids dropped on this thread returned to all threads.
+    pub(crate) static FOUND: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+impl Drop for BoxGrid {
+    fn drop(&mut self) {
+        FOUND.with(|n| n.set(n.get() + *self.found.get_mut()));
+    }
 }
 
 /// A box larger than the median by this factor is served by the `always` list.
@@ -62,6 +77,8 @@ impl BoxGrid {
             ny: 1,
             cells: vec![vec![]],
             always: vec![],
+            #[cfg(test)]
+            found: Default::default(),
         };
         if cnt > 0 {
             let (w, h) = (ext[2] - ext[0], ext[3] - ext[1]);
@@ -118,6 +135,8 @@ impl BoxGrid {
         } else if self.inv != 0.0 {
             out.extend(self.cells.iter().flatten().map(|&k| k as usize));
         }
+        #[cfg(test)]
+        self.found.fetch_add(out.len(), std::sync::atomic::Ordering::Relaxed);
         out.sort_unstable();
         out.dedup();
     }

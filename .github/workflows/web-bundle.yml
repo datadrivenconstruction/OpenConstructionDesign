@@ -52,3 +52,5 @@ jobs:
           name: web-editor
           path: dist/web-editor
           retention-days: 14
+      - name: packed copies behind the site's .htaccess
+        run: bash tools/web/site_check.sh dist/web-editor

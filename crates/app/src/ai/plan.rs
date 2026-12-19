@@ -786,7 +786,7 @@ impl SlotOwners {
 }
 
 /// Live state of a plan on the scratch copy.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct PlanState {
     pub items: Vec<PlanItem>,
     pub next_item: u32,
@@ -1053,6 +1053,8 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
     };
     let res = res.and_then(|steps| match locked.refusal(&cx.ed.model)? {
         Some(why) => Err(PlanError(why)),
+        // a loop that met a stop may have left its work short without an error
+        None if ddc_geom::cancel::met() => Err(ddc_model::Error::Cancelled.into()),
         None => Ok(steps),
     });
     if res.is_err() {
@@ -1061,7 +1063,7 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
     }
     // the editor reads level data: a stale copy would misreport later items
     let _s = ddc_model::perf::span("draft.reload");
-    cx.ed.reload()?;
+    ddc_geom::cancel::shielded(|| cx.ed.reload())?;
     res
 }
 
@@ -1070,6 +1072,7 @@ pub(super) fn push(
     out: &mut Vec<ModelStep>,
     mut s: ModelStep,
 ) -> Result<Vec<i64>, PlanError> {
+    ddc_geom::cancel::check().map_err(|_| ddc_model::Error::Cancelled)?;
     let ids = exec::fill(&mut cx.ed.model, &mut s)?;
     out.push(s);
     Ok(ids)

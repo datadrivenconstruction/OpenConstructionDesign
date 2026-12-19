@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Arbeidet ditt er her fortsatt",
+ "web_keep.body": "Nettleseren har beholdt det ulagrede arbeidet ditt fra kl. {time}. Det ble på denne datamaskinen og er ikke sendt noe sted.",
+ "web_keep.open": "Åpne",
+ "web_keep.discard": "Forkast",
+ "web_keep.full": "Det er ikke plass i nettleseren til en kopi av arbeidet. Lagre filen.",
+ "web_keep.refused": "Nettleseren beholder ingen kopi av arbeidet (privat vindu eller blokkert lagring). Lagre filen.",
+ "web_keep.damaged": "Den beholdte kopien kunne ikke åpnes."
+}

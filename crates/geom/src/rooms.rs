@@ -40,6 +40,18 @@ pub struct Arrangement {
     pub outlines: Vec<Vec<V2>>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Nodes, edges, walls and faces looked at on this thread.
+    static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts candidates looked at; nothing outside the tests.
+fn looked(_n: usize) {
+    #[cfg(test)]
+    LOOKED.with(|c| c.set(c.get() + _n));
+}
+
 struct Snap {
     pts: Vec<V2>,
     grid: HashMap<(i64, i64), Vec<u32>>,
@@ -61,6 +73,7 @@ impl Snap {
                 // a far-off point saturates its key at the i64 range
                 let cell = (kx.saturating_add(dx), ky.saturating_add(dy));
                 for &i in self.grid.get(&cell).into_iter().flatten() {
+                    looked(1);
                     let d = (self.pts[i as usize] - p).len();
                     if d <= self.tol && best.is_none_or(|b| (d, i) < b) {
                         best = Some((d, i));
@@ -212,6 +225,7 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
     for (i, &(a, b)) in raw.iter().enumerate() {
         grid.query(&boxes[i], &mut cand);
         let (pa, pb) = (sn.pts[a as usize], sn.pts[b as usize]);
+        looked(cand.len());
         for &j in cand.iter().filter(|&&j| j > i) {
             let (c, d) = raw[j];
             let (pc, pd) = (sn.pts[c as usize], sn.pts[d as usize]);
@@ -236,6 +250,7 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
         let d = pb - pa;
         let l2 = d.dot(d);
         let mut on: Vec<(f64, u32)> = vec![(0.0, a), (1.0, b)];
+        looked(cand.len());
         for &k in &cand {
             let k = k as u32;
             if k == a || k == b {
@@ -354,6 +369,7 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
         let host = pos_faces
             .iter()
             .enumerate()
+            .inspect(|_| looked(1))
             .filter(|(_, f)| f.1 != *comp && point_in_ring(ring[0], &f.0) > 0)
             .min_by(|a, b| signed_area(&a.1 .0).total_cmp(&signed_area(&b.1 .0)))
             .map(|(i, _)| i);
@@ -378,6 +394,7 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
             continue;
         };
         wgrid.query(&bbox_of(&[p], 0.0), &mut cand);
+        looked(cand.len());
         if cand.iter().any(|&w| point_in_ring(p, walls[w]) > 0) {
             continue;
         }
@@ -466,6 +483,30 @@ mod tests {
         }
         out.extend(j.fillers);
         out
+    }
+
+    /// The regions of a level grow in step with its walls: nine times the walls, about as many
+    /// looks per wall. Looks are counted, not time, which a busy machine stretches.
+    #[test]
+    fn regions_grow_in_step_with_the_walls() {
+        let per_wall = |n: usize| {
+            let (c, mut axes) = (|k: usize| 4.0 * k as f64, vec![]);
+            for i in 0..n {
+                for j in 0..=n {
+                    axes.push(((c(i), c(j)), (c(i + 1), c(j))));
+                    axes.push(((c(j), c(i)), (c(j), c(i + 1))));
+                }
+            }
+            let polys = footprints(&axes, 0.2);
+            LOOKED.with(|c| c.set(0));
+            assert_eq!(arrange(&polys, Tol::default()).rooms.len(), n * n);
+            let looked = LOOKED.with(|c| c.get());
+            eprintln!("REGIONS {} walls: {looked} looks", axes.len());
+            looked as f64 / axes.len() as f64
+        };
+        let (small, big) = (per_wall(12), per_wall(36));
+        assert!(small >= 4.0, "the edges of a wall are looked at: {small}");
+        assert!(big <= 1.5 * small, "{big} looks per wall, {small} on the small level");
     }
 
     fn rect(w: f64, h: f64) -> Vec<((f64, f64), (f64, f64))> {
