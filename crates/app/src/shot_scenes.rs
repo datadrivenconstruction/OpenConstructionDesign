@@ -124,6 +124,60 @@ fn tower(ed: &mut Editor) -> Result<(), String> {
     Ok(())
 }
 
+/// A 3 x 3 m steel frame with a connection at every node: plates, bolts and welds in 3D.
+fn welds(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let l0 = ed.level;
+    let m = &mut ed.model;
+    let col_t = m.add_member_type("CHS 168x8", &MemberShape::Pipe { d: 0.1683, t: 0.008 }, "S355").map_err(e)?;
+    let ring_t = m
+        .add_member_type("IPE 200", &MemberShape::I { h: 0.2, b: 0.1, tw: 0.0056, tf: 0.0085 }, "S355")
+        .map_err(e)?;
+    let corners = [(0.0, 0.0), (3.0, 0.0), (3.0, 3.0), (0.0, 3.0)];
+    let cs: Vec<ColumnSpec> = corners
+        .iter()
+        .map(|&at| ColumnSpec {
+            level: l0,
+            top_level: None,
+            member_type: col_t,
+            structural: true,
+            at,
+            base_offset: 0.0,
+            top_offset: 3.2,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .collect();
+    m.add_columns(&cs).map_err(e)?;
+    let beam = |a: (f64, f64, f64), b: (f64, f64, f64)| BeamSpec {
+        top_level: None,
+        level: l0,
+        member_type: ring_t,
+        a,
+        b,
+        bulge: 0.0,
+        yjust: Default::default(),
+        zjust: Default::default(),
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    let bs: Vec<BeamSpec> = (0..4)
+        .map(|i| {
+            let (a, b) = (corners[i], corners[(i + 1) % 4]);
+            beam((a.0, a.1, 2.4), (b.0, b.1, 2.4))
+        })
+        .collect();
+    m.add_beams(&bs).map_err(e)?;
+    let all = m.steel_conn_candidates(None, Some(l0)).map_err(e)?;
+    m.add_steel_conns(&all).map_err(e)?;
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
+}
+
 /// Walls, roof, columns and MEP together; two walls removed and the roof covers half the plan
 /// so the MEP is visible.
 fn all3d(ed: &mut Editor) -> Result<(), String> {
@@ -448,6 +502,56 @@ fn elems(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
+/// Railings round a floor and its opening, along a ramp and up two spiral stairs; with `edited`
+/// the hosts are reshaped after the railings were made. The stairs are left selected.
+fn hosted_rails(ed: &mut Editor, edited: bool) -> Result<(), String> {
+    use ddc_model::*;
+    let e = |e: ddc_model::Error| e.to_string();
+    let lv = ed.level;
+    let top = ed.model.add_level(&t("sketch_edit.seed_level2"), 3.0).map_err(e)?;
+    let m = &mut ed.model;
+    let st = m.add_slab_type("Slab", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).map_err(e)?;
+    let hole = |x: f64| vec![rect(x, 2.0, x + 2.0, 4.0)];
+    let slab = SlabSpec { level: lv, slab_type: st, offset: 0.0, outer: rect(0.0, 0.0, 8.0, 6.0), holes: hole(3.0) };
+    let slab = m.add_slab(&slab).map_err(e)?;
+    let mut rs = RampSpec::new(lv, None, vec![(0.0, -3.0), (8.0, -3.0)]);
+    rs.top_offset = 0.6;
+    m.fit_ramp(&mut rs).map_err(e)?;
+    let ramp = m.add_ramp(&rs).map_err(e)?;
+    let mut stairs = vec![];
+    for (y, post) in [(1.0, true), (5.5, false)] {
+        let mut s = StairSpec::straight(lv, top, (12.0, y), 0.0);
+        s.shape = StairShape::Spiral { radius: 1.4, core: 0.1, turn: std::f64::consts::TAU };
+        s.post = post;
+        stairs.push((m.add_stair(&s).map_err(e)?, s));
+    }
+    for (line, ends) in [(0, Some([(0.0, 3.0), (8.0, 3.0)])), (1, None)] {
+        let host = m.railing_edge("slab", slab, line, ends).map_err(e)?;
+        m.add_railing(&RailingSpec::new(lv, host)).map_err(e)?;
+    }
+    m.add_side_railings("ramp", ramp, &RailingSpec::new(lv, RailingHost::Path(vec![]))).map_err(e)?;
+    for (id, _) in &stairs {
+        let side = m.railing_side("stair", *id).map_err(e)?;
+        let host = m.railing_edge("stair", *id, side, None).map_err(e)?;
+        m.add_railing(&RailingSpec::new(lv, host)).map_err(e)?;
+    }
+    if edited {
+        let outer = [(0.0, 0.0), (6.0, -1.5), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)];
+        m.set_slab_boundary(slab, &outer, &hole(5.0)).map_err(e)?;
+        rs.path = vec![(-2.0, -4.0), (5.0, -4.0), (5.0, -9.0)];
+        rs.width = 1.8;
+        m.fit_ramp(&mut rs).map_err(e)?;
+        m.update_ramp(ramp, &rs).map_err(e)?;
+        for (id, s) in &mut stairs {
+            s.shape = StairShape::Spiral { radius: 1.9, core: 0.1, turn: 0.75 * std::f64::consts::TAU };
+            m.update_stair(*id, s).map_err(e)?;
+        }
+    }
+    ed.reload().map_err(e)?;
+    ed.selection = stairs.iter().filter_map(|s| crate::editor::structx::sel("stair", s.0)).collect();
+    Ok(())
+}
+
 /// Outline of the spiked floor: a 45-degree run out to a tip and nearly straight back.
 fn spiked_ring() -> Vec<(f64, f64)> {
     let s = std::f64::consts::FRAC_1_SQRT_2;
@@ -629,6 +733,9 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "elems" => elems(ed)?,
         "elems_floor" => elems_floor(ed)?,
         "tower" => tower(ed)?,
+        "welds" => welds(ed)?,
+        "hosted_rails" => hosted_rails(ed, false)?,
+        "hosted_rails_edited" => hosted_rails(ed, true)?,
         _ => return Ok(false),
     }
     Ok(true)

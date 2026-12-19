@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Nicht angezeigte Zeilen: {n}",
  "sheets.paper.warn_hidden": "„{title}“: nicht angezeigte Zeilen: {n}",
  "sheets.paper.warn_clipped": "„{title}“: Text in Zeilen abgeschnitten: {n}",
+ "sheets.paper.warn_heavy": "„{title}“: Modell zu groß für eine Ansicht; Objekte, die fehlen oder nichts hinter sich verdecken: {n}",
  "sheets.paper.warn_revisions": "Ältere Revisionen nicht angezeigt: {n}",
  "sheets.print.hint": "Felder: {number}, {name}",
  "sheets.print.progress": "{n} von {of}: {sheet}",

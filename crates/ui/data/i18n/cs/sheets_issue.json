@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Nezobrazené řádky: {n}",
  "sheets.paper.warn_hidden": "„{title}“: nezobrazené řádky: {n}",
  "sheets.paper.warn_clipped": "„{title}“: text oříznut v řádcích: {n}",
+ "sheets.paper.warn_heavy": "„{title}“: model je pro jeden pohled příliš velký; objekty nevykreslené nebo nezakrývající nic za sebou: {n}",
  "sheets.paper.warn_revisions": "Starší revize nezobrazeny: {n}",
  "sheets.print.hint": "Pole: {number}, {name}",
  "sheets.print.progress": "{n} z {of}: {sheet}",

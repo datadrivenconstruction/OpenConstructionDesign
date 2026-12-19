@@ -24,6 +24,7 @@ use serde_json::{json, Map, Value as J};
 
 use crate::family_def_from_json;
 use crate::family_parts;
+use crate::family_tables;
 
 /// What is still wrong, where (a JSON pointer into the definition as sent) and how to fix it.
 #[derive(Clone, Debug, PartialEq)]
@@ -86,11 +87,12 @@ pub const MAX_LISTED: usize = 30;
 /// Rounds of the check: each one finds one problem and sets its item aside.
 pub const MAX_ROUNDS: usize = 40;
 
-const LIST_KEYS: [&str; 11] = [
+const LIST_KEYS: [&str; 12] = [
     "params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols", "lookup", "nests", "families",
+    "tables",
 ];
 
-fn problem(p: &mut Prepared, path: impl Into<String>, code: &str, msg: impl Into<String>, fix: Option<String>) {
+pub(crate) fn problem(p: &mut Prepared, path: impl Into<String>, code: &str, msg: impl Into<String>, fix: Option<String>) {
     let x = Problem { path: path.into(), code: code.into(), msg: msg.into(), fix };
     if !p.problems.iter().any(|q| q.path == x.path && q.code == x.code && q.msg == x.msg) {
         p.problems.push(x);
@@ -188,6 +190,12 @@ fn kind_alias(t: &str) -> Option<&'static str> {
         "mat" | "finish" => "material",
         _ => return None,
     })
+}
+
+/// Kind a parameter item names, by its word or a synonym.
+pub(crate) fn kind_of(q: &J) -> Option<Kind> {
+    let t = q.get("type").or_else(|| q.get("kind"))?.as_str()?;
+    Kind::parse(t).or_else(|| kind_alias(t).and_then(Kind::parse))
 }
 
 fn category_alias(c: &str) -> Option<&'static str> {
@@ -845,6 +853,9 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
             }
         }
     }
+    for t in o.get("tables").and_then(|v| v.as_array()).into_iter().flatten() {
+        known.extend(t["name"].as_str().map(str::to_string));
+    }
     let mut fixed = vec![];
     // a lookup names its key and columns: letter case only
     for it in list_mut(o, "lookup").into_iter().flatten() {
@@ -1121,6 +1132,7 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
         p.repairs.extend(q.repairs.into_iter().map(|r| format!("nested {name}: {r}")));
     }
     repair_header(o, p);
+    family_tables::expand(o, unit, p);
     repair_params(o, unit, p);
     sizes_to_types(o, p);
     let org = expand_parts(o, unit, p);
@@ -1145,6 +1157,10 @@ pub fn prepare(src: &J) -> Prepared {
     }
     let org = repair(&mut o, None, &mut p);
     p.def = J::Object(o);
+    // without its table every formula that reads it fails too: the table is the one problem to fix
+    if p.problems.iter().any(|x| x.path.contains("/tables/")) {
+        return p;
+    }
     // a number read in the wrong unit breaks geometry too: its item is named once, for the unit
     let unit_items: Vec<String> = p.problems.iter().filter(|x| x.code == "unit").map(|x| head(&x.path)).collect();
     let n = p.problems.len();

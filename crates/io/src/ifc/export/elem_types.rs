@@ -151,11 +151,13 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &Has
         let mut by: BTreeMap<(i64, Option<String>), (String, Vec<u32>, Vec<i64>)> = BTreeMap::new();
         for (ty, name, el) in rows {
             let key = (sp.kind.to_string(), el);
-            let ents: Vec<u32> = c
+            let mut ents: Vec<u32> = c
                 .elem_parts
                 .get(&key)
                 .cloned()
                 .unwrap_or_else(|| c.prod.get(&key).copied().into_iter().collect());
+            // a door or window filled by a component has the component's type
+            ents.retain(|e| !comp_typed.contains(e));
             if !ents.is_empty() {
                 let kept = kept_type(model, sp.kind, el);
                 let e = by.entry((ty, kept)).or_insert_with(|| (name, vec![], vec![]));
@@ -225,7 +227,7 @@ fn other_kept(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &HashSet<u
     };
     let mut by: BTreeMap<String, (String, String, Vec<(String, i64, u32)>)> = BTreeMap::new();
     for (kind, el, class, guid, name) in rows {
-        if SPECS.iter().any(|sp| sp.kind == kind) || !crate::ifc::step::is_global_id(&guid) {
+        if SPECS.iter().any(|sp| prop_kind(sp.kind) == kind) || !crate::ifc::step::is_global_id(&guid) {
             continue;
         }
         if let Some(&ent) = c.prod.get(&(kind.clone(), el)).filter(|e| !comp_typed.contains(*e)) {

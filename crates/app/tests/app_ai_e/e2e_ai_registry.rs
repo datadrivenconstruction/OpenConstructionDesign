@@ -189,6 +189,8 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_drawing_set", "e2e_ai_drawing_set: drawing_set_is_previewed_applied_and_regenerated_in_place"),
     ("place_viewport", "e2e_ai_sheet_tools: a_view_is_centred_and_rescaled_inside_the_drawing_area_on_apply"),
     ("dimension_view", "e2e_ai_sheet_tools: height_and_width_chains_of_an_elevation_print_on_its_sheet"),
+    ("edit_sheets", "e2e_ai_sheet_edit: twelve requests on the sheets"),
+    ("write_documents", "e2e_ai_sheet_edit: documents_are_written_from_the_model"),
     ("deliver_project", "e2e_ai_deliver: one_call_drafts_the_building_and_its_sheets_then_writes_the_files"),
     ("set_rule", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
     ("lock", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
@@ -204,6 +206,11 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("room_loads", "e2e_ai_levels: room_loads"),
     ("replace_text", "e2e_ai_find_replace: replace_all_matches_the_find_and_replace_dialog"),
     ("place_foundation", "e2e_ai_build: strip_footings_match_the_strip_command_and_are_not_doubled"),
+    ("size_members", "e2e_ai_frames: a_steel_hall_is_sized_braced_founded_and_joined"),
+    ("brace_frame", "e2e_ai_frames: a_steel_hall_is_sized_braced_founded_and_joined"),
+    ("size_foundations", "e2e_ai_frames: a_sloped_site_gets_pads_that_follow_the_ground"),
+    ("connect_frame", "e2e_ai_frames: a_timber_house_is_braced_and_joined"),
+    ("reinforce_members", "e2e_ai_frames: a_concrete_frame_gets_walls_foundations_and_bars"),
     ("add_dims", "e2e_ai_draft: linear_dims_chain_reads_back_and_matches_the_dimension_tool"),
     ("add_annotation", "e2e_ai_draft: annotations_read_back_and_match_the_model_call"),
     ("match_properties", "e2e_ai_draft: match_properties_copies_from_the_sample_like_the_ribbon"),
@@ -507,6 +514,40 @@ fn every_edit_command_applies_as_one_undo_step() {
     for (id, _) in APPLY_ELSEWHERE {
         assert!(edits.contains(id), "{id} is no longer an edit command");
     }
+}
+
+/// The assistant's family of one body holds nothing nested: the person can edit it in place and
+/// take it apart, one undo step each.
+#[test]
+fn a_family_made_by_the_assistant_is_edited_and_exploded() {
+    let (mut ed, mass) = fixture("make_family");
+    let tools = scenario("make_family", &ed, mass);
+    let (mut s, _provider) = run(&mut ed, tools);
+    if !plan_of(&s).unreviewed.is_empty() {
+        let rev = s.plan_rev();
+        s.review(Some(rev));
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    s.apply(&mut ed).unwrap();
+    let m = &mut ed.model;
+    let inst: i64 = m
+        .sql()
+        .query_row(
+            "SELECT c.id FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE f.name='Block'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let e = m.family_edit_begin(inst).unwrap();
+    assert!(!e.members.is_empty() && e.members.iter().all(|x| x.0 == "mesh"), "{:?}", e.members);
+    m.move_mesh(e.members[0].1, (1.0, 0.0, 0.0)).unwrap();
+    let top = m.op_top().unwrap();
+    m.family_edit_finish(&e, &[]).unwrap();
+    assert_eq!(m.op_top().unwrap(), top + 1);
+    let parts = m.family_explode(inst).unwrap();
+    assert_eq!((parts.len(), m.op_top().unwrap()), (e.members.len(), top + 2));
+    m.undo().unwrap();
+    assert!(m.component(inst).is_ok());
 }
 
 /// Idle right after an Apply means the worker took it: its copy already holds the Apply's

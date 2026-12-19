@@ -2,5 +2,6 @@
  "cmd_noeffect.level": "{name}: proyek belum memiliki level. Tambahkan level terlebih dahulu.",
  "cmd_noeffect.select": "{name}: tidak ada yang dipilih. Pilih elemen, lalu jalankan perintah lagi.",
  "cmd_noeffect.type": "{name} tidak berlaku pada {what} yang dipilih. Pilih elemen yang sesuai.",
+ "cmd_noeffect.hidden": "{name}: tidak ada elemen yang disembunyikan atau diisolasi sementara.",
  "cmd_noeffect.none": "{name} tidak mengubah apa pun. Periksa pilihan dan level aktif."
 }

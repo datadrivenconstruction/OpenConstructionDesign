@@ -11,6 +11,12 @@ use std::borrow::Cow;
 const MAX_STR_CHARS: usize = crate::limits::SCHEMA_STR.us();
 const MAX_ITEMS: usize = crate::limits::SCHEMA_ITEMS.us();
 const MAX_MAP_KEYS: usize = crate::limits::SCHEMA_KEYS.us();
+/// Largest number of a field without its own range: model coordinates fit, a slip of units does not.
+pub(crate) const MAX_NUM: i64 = crate::limits::SCHEMA_NUM.n() as i64;
+/// Largest map coordinate in metres: eastings may carry their zone number in front.
+pub(crate) const MAX_GEO: i64 = crate::limits::SCHEMA_GEO.n() as i64;
+/// Largest count in a free-form object.
+const MAX_COUNT: i64 = crate::limits::SCHEMA_COUNT.n() as i64;
 const MAX_FIELD_NAME_SHOWN: usize = crate::limits::SCHEMA_FIELD_SHOWN.us();
 
 fn check_str(v: &J, path: &str, max: usize) -> Result<(), String> {
@@ -21,6 +27,61 @@ fn check_str(v: &J, path: &str, max: usize) -> Result<(), String> {
         return Err(format!("{path}: at most {max} characters"));
     }
     Ok(())
+}
+
+/// Names of lengths and coordinates in free-form content; other numbers there (a modulus in Pa,
+/// a price) have no common bound.
+const LENGTH_KEYS: &[&str] = &[
+    "a", "at", "axis", "b", "base", "c", "center", "depth", "diameter", "dx", "dy", "dz", "elevation", "from",
+    "height", "holes", "length", "origin", "outer", "outline", "overhang", "path", "pitch", "points", "position",
+    "r", "radius", "ring", "rings", "rise", "size", "spacing", "span", "step", "thickness", "to", "top", "width",
+    "x", "y", "z",
+];
+
+/// 1e300 as it was sent, not as 300 digits.
+fn short(n: f64) -> String {
+    if n.abs() < 1e15 {
+        n.to_string()
+    } else {
+        format!("{n:e}")
+    }
+}
+
+fn is_count_key(k: &str) -> bool {
+    ["count", "copies", "rows", "cols", "columns", "repeat"].iter().any(|w| k == *w || k.strip_suffix(w).is_some_and(|p| p.ends_with('_')))
+}
+
+/// Sizes and counts inside content the schema leaves free. The key of a list holds for its items;
+/// `most` is the bound of a length there. Survey points under `terrain` are map coordinates, the
+/// third value of a point is a height.
+fn check_free(v: &J, key: &str, path: &str, most: i64) -> Result<(), String> {
+    match v {
+        J::Number(n) => {
+            let n = n.as_f64().unwrap_or(f64::INFINITY);
+            if is_count_key(key) && n > MAX_COUNT as f64 {
+                return Err(format!("{path}: {} is out of range; use 0 to {MAX_COUNT}", short(n)));
+            }
+            let length = LENGTH_KEYS.contains(&key) || key.ends_with("_spacing") || key.ends_with("_offset");
+            let most = if key == "z" { MAX_NUM } else { most };
+            if length && n.abs() > most as f64 {
+                return Err(format!("{path}: {} is out of range; use -{most} to {most}", short(n)));
+            }
+            Ok(())
+        }
+        J::Array(a) => a.iter().enumerate().try_for_each(|(i, x)| match x {
+            J::Number(_) if i >= 2 => check_free(x, key, &format!("{path}[{i}]"), MAX_NUM),
+            J::Number(_) | J::Array(_) | J::Object(_) => check_free(x, key, &format!("{path}[{i}]"), most),
+            _ => Ok(()),
+        }),
+        J::Object(o) => o.iter().try_for_each(|(k, x)| match x {
+            J::Number(_) | J::Array(_) | J::Object(_) => {
+                let shown: String = k.chars().filter(|c| !c.is_control()).take(MAX_FIELD_NAME_SHOWN).collect();
+                check_free(x, k, &format!("{path}.{shown}"), if k == "terrain" { MAX_GEO } else { most })
+            }
+            _ => Ok(()),
+        }),
+        _ => Ok(()),
+    }
 }
 
 fn edit_distance(a: &str, b: &str) -> usize {
@@ -69,6 +130,8 @@ pub enum Schema {
     Str,
     StrMax(usize),
     Num,
+    /// A map coordinate in metres. In a list the third value is a height, bounded as [`Schema::Num`].
+    Geo,
     Int {
         min: Option<i64>,
         max: Option<i64>,
@@ -109,6 +172,10 @@ pub fn str_max(max_chars: usize) -> Schema {
 
 pub fn num() -> Schema {
     Schema::Num
+}
+
+pub fn geo() -> Schema {
+    Schema::Geo
 }
 
 pub fn int() -> Schema {
@@ -181,6 +248,15 @@ pub fn desc(text: impl Into<Cow<'static, str>>, inner: Schema) -> Schema {
 }
 
 impl Schema {
+    /// The bound of a number without its own range.
+    pub(crate) fn most(&self) -> Option<i64> {
+        match self {
+            Schema::Num => Some(MAX_NUM),
+            Schema::Geo => Some(MAX_GEO),
+            _ => None,
+        }
+    }
+
     fn is_optional(&self) -> bool {
         match self {
             Schema::Opt(_) => true,
@@ -194,7 +270,7 @@ impl Schema {
             Schema::Any => json!({}),
             Schema::Str => json!({ "type": "string" }),
             Schema::StrMax(max) => json!({ "type": "string", "maxLength": max }),
-            Schema::Num => json!({ "type": "number" }),
+            Schema::Num | Schema::Geo => json!({ "type": "number" }),
             Schema::Int { min, max } => {
                 let mut v = json!({ "type": "integer" });
                 if let Some(m) = min {
@@ -247,10 +323,13 @@ impl Schema {
     fn check(&self, v: &J, path: &str) -> Result<(), String> {
         let mismatch = |want: &str| Err(format!("{path}: expected {want}"));
         match self {
-            Schema::Any => Ok(()),
+            Schema::Any => check_free(v, "", path, MAX_NUM),
             Schema::Str => check_str(v, path, MAX_STR_CHARS),
             Schema::StrMax(max) => check_str(v, path, *max),
-            Schema::Num => match v.as_f64() {
+            Schema::Num | Schema::Geo => match v.as_f64() {
+                Some(n) if n.is_finite() && n.abs() > self.most().unwrap_or(MAX_NUM) as f64 => {
+                    Err(format!("{path}: {} is out of range", short(n)))
+                }
                 Some(n) if n.is_finite() => Ok(()),
                 _ => mismatch("number"),
             },
@@ -287,6 +366,7 @@ impl Schema {
                     return Err(format!("{path}: at most {m} items, got {}", items.len()));
                 }
                 for (i, x) in items.iter().enumerate() {
+                    let item = if i >= 2 && **item == Schema::Geo { &Schema::Num } else { &**item };
                     item.check(x, &format!("{path}[{i}]"))?;
                 }
                 Ok(())
@@ -318,14 +398,14 @@ impl Schema {
                 }
                 Ok(())
             }
-            Schema::Shown(_) if v.is_object() => Ok(()),
+            Schema::Shown(_) if v.is_object() => check_free(v, "", path, MAX_NUM),
             Schema::Shown(_) => mismatch("object"),
             Schema::Map => match v.as_object() {
                 Some(o) if o.len() > MAX_MAP_KEYS => Err(format!(
                     "{path}: at most {MAX_MAP_KEYS} fields, got {}",
                     o.len()
                 )),
-                Some(_) => Ok(()),
+                Some(_) => check_free(v, "", path, MAX_NUM),
                 None => mismatch("object"),
             },
             Schema::OneOf(options) => {
@@ -391,6 +471,36 @@ mod tests {
         for bad in [json!(150), json!(100.5), json!(true)] {
             assert_eq!(s.validate(&json!({ "scale": bad })).unwrap_err(), "args.scale: expected one of 50, 100");
         }
+    }
+
+    #[test]
+    fn free_content_refuses_a_size_or_count_past_its_range_and_names_the_range() {
+        let s = obj(vec![("x", opt(num())), ("e", opt(map())), ("any", opt(any()))]);
+        let err = |v: J| s.validate(&v).unwrap_err();
+        assert!(err(json!({ "x": 1e12 })).ends_with("is out of range"));
+        let e = err(json!({ "e": { "items": [{ "kind": "wall", "a": [0, 0], "b": [1e12, 0] }] } }));
+        assert_eq!(e, "args.e.items[0].b[0]: 1000000000000 is out of range; use -10000000 to 10000000");
+        let e = err(json!({ "any": [{ "post_count": 1_000_000 }] }));
+        assert_eq!(e, "args.any[0].post_count: 1000000 is out of range; use 0 to 10000");
+        // a map easting, a modulus in Pa and a big count within the bound are honest values
+        let ok = json!({ "x": 5_400_000.5, "e": { "modulus": 2.1e11, "rows": 1000, "at": [4e6, 5e6] } });
+        assert_eq!(s.validate(&ok), Ok(()));
+    }
+
+    /// EPSG:4647 and the Gauss-Krueger zones put the zone number in front of the easting.
+    #[test]
+    fn map_coordinates_take_a_zone_in_front_and_model_coordinates_do_not() {
+        let s = obj(vec![("e", opt(geo())), ("pts", opt(arr(arr_max(geo(), 3)))), ("x", opt(num())), ("spec", opt(map()))]);
+        for e in [32_691_000.0, 38_500_000.0] {
+            assert_eq!(s.validate(&json!({ "e": e, "pts": [[e, 5_335_000.0, 520.0]] })), Ok(()));
+            assert_eq!(s.validate(&json!({ "spec": { "site": { "terrain": { "points": [[e, 5_335_000.0, 520.0]] } } } })), Ok(()));
+            assert!(s.validate(&json!({ "x": e })).unwrap_err().ends_with("is out of range"));
+            assert!(s.validate(&json!({ "pts": [[0.0, 0.0, e]] })).unwrap_err().starts_with("args.pts[0][2]: "));
+            assert!(s.validate(&json!({ "spec": { "points": [[e, 0.0]] } })).is_err());
+            assert!(s.validate(&json!({ "spec": { "terrain": { "points": [[0.0, 0.0, e]] } } })).is_err());
+            assert!(s.validate(&json!({ "spec": { "terrain": { "z": e } } })).is_err());
+        }
+        assert!(s.validate(&json!({ "e": 1.1e8 })).is_err());
     }
 
     #[test]

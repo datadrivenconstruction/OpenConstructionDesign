@@ -578,7 +578,8 @@ struct Remap {
     openings: HashMap<i64, i64>,
     cols: HashMap<i64, i64>,
     beams: HashMap<i64, i64>,
-    stairs: HashMap<i64, i64>,
+    /// Elements whose edges carry railings: (table, id).
+    hosts: HashMap<(&'static str, i64), i64>,
 }
 
 fn validate(db: &Connection, ts: &[Target]) -> Result<(), Error> {
@@ -678,7 +679,7 @@ fn ordered(ts: &[Target]) -> Vec<Target> {
         Target::Opening(_) | Target::Component(_) | Target::Solid(_) => 1,
         // after their hosts (column, wall, beam) so a copy can be re-hosted
         Target::Footing(_) | Target::StripFooting(_) | Target::Brace(_) => 1,
-        // a railing on a stair after the stair
+        // a railing on an edge after its host
         Target::Railing(_) => 1,
         // walls attached to the roof are placed first: their top profile follows the final roof
         Target::Roof(_) => 2,
@@ -765,10 +766,10 @@ pub(crate) fn apply(
                 Target::Grid(_) => crate::datum::copy_grid_row(db, id0)?,
                 _ => dup_rows(db, table, "id", id0, &[])?[0].1,
             };
+            if crate::edge_host::host_kind(table).is_some() {
+                map.hosts.insert((table, id0), n);
+            }
             match t {
-                Target::Stair(_) => {
-                    map.stairs.insert(id0, n);
-                }
                 Target::Railing(_) => {
                     dup_rows(db, "railing_vertex", "railing", id0, &[("railing", n)])?;
                 }
@@ -926,7 +927,7 @@ pub(crate) fn apply(
         }
         if copy && hosted {
             crate::struct_xf::rehost(db, t, nt, &map.walls, &map.cols, &map.beams)?;
-            crate::datum_xf::rehost(db, t, nt, &map.stairs, xf.mirrored())?;
+            crate::datum_xf::rehost(db, t, nt, &map.hosts, xf.mirrored())?;
         }
         if copy {
             out.push(nt);

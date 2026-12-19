@@ -2,5 +2,6 @@
  "cmd_noeffect.level": "{name}: projektissa ei ole vielä kerrosta. Lisää ensin kerros.",
  "cmd_noeffect.select": "{name}: mitään ei ole valittu. Valitse elementit ja suorita komento uudelleen.",
  "cmd_noeffect.type": "{name} ei toimi valitulle kohteelle ({what}). Valitse sopivia elementtejä.",
+ "cmd_noeffect.hidden": "{name}: mitään ei ole tilapäisesti piilotettu tai eristetty.",
  "cmd_noeffect.none": "{name} ei muuttanut mitään. Tarkista valinta ja aktiivinen kerros."
 }

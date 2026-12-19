@@ -317,13 +317,14 @@ struct ViewBodies {
 impl Model {
     fn view_bodies(&self) -> Result<ViewBodies, Error> {
         let mut parts = vec![];
+        let mut bulk = crate::mass::Bulk::many();
         for (k, id) in self.cut_elements()? {
             if k != "wall" && k != "slab" {
                 continue;
             }
             let table: &'static str = if k == "wall" { "wall" } else { "slab" };
             // the uncut prisms stay when the cut cannot be built
-            if let Ok(p) = self.joined_parts(table, id) {
+            if let Ok(p) = self.joined_parts_with(table, id, &mut bulk) {
                 parts.push((table, id, p));
             }
         }
@@ -383,6 +384,17 @@ impl Model {
                 if !site.contains(&("solid", id)) {
                     bb = [bb[0].min(e[0]), bb[1].min(e[1]), bb[2].max(e[2]), bb[3].max(e[3])];
                 }
+            }
+        }
+        Ok(bb[0].is_finite().then_some(bb))
+    }
+
+    /// Outside faces of the walls in plan, as the overall dimensions measure them; None: no walls.
+    pub fn walls_extent(&self) -> Result<Option<[f64; 4]>, Error> {
+        let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for (_, _, pts, _) in self.plan_solids()?.into_iter().filter(|s| s.0 == "wall") {
+            for p in pts {
+                bb = [bb[0].min(p.x), bb[1].min(p.y), bb[2].max(p.x), bb[3].max(p.y)];
             }
         }
         Ok(bb[0].is_finite().then_some(bb))
@@ -475,7 +487,20 @@ impl Model {
         }
         let n = v2(-u.y, u.x);
         let c = n.dot(a);
-        for (table, id, mat, b) in bodies {
+        let to = |p: ddc_geom::V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
+        // the hidden lines of thousands of members are the long part of a view of a frame
+        let seen: Vec<Vec<(V2, V2)>> = ddc_geom::layered::par_map(&bodies, |(_, _, _, b)| {
+            let mut out = vec![];
+            for (p, q) in b.feature_edges(1e-7, 0.966) {
+                let (wp, wq) = (n.dot(v2(p.x, p.y)) - c, n.dot(v2(q.x, q.y)) - c);
+                if is_cut && (wp < -1e-9 || wq < -1e-9) || wp > depth || wq > depth {
+                    continue;
+                }
+                out.extend(occ.visible(to(p), to(q), wp, wq));
+            }
+            out
+        });
+        for ((table, id, mat, b), seen) in bodies.into_iter().zip(seen) {
             let Some((lo, hi)) = b.bbox() else { continue };
             let ws = [lo.x, hi.x].map(|x| [lo.y, hi.y].map(|y| n.dot(v2(x, y)) - c));
             let (w0, w1) = ws
@@ -504,24 +529,16 @@ impl Model {
             } else {
                 LineClass::Beyond
             };
-            let to = |p: ddc_geom::V3| v2((v2(p.x, p.y) - a).dot(u), p.z);
-            for (p, q) in b.feature_edges(1e-7, 0.966) {
-                let (wp, wq) = (n.dot(v2(p.x, p.y)) - c, n.dot(v2(q.x, q.y)) - c);
-                if is_cut && (wp < -1e-9 || wq < -1e-9) || wp > depth || wq > depth {
-                    continue;
-                }
-                let (pa, pb) = (to(p), to(q));
-                for (x, y) in occ.visible(pa, pb, wp, wq) {
-                    grow(x);
-                    grow(y);
-                    prims.push(ViewPrim::Edge {
-                        table,
-                        element: id,
-                        class,
-                        a: (x.x, x.y),
-                        b: (y.x, y.y),
-                    });
-                }
+            for (x, y) in seen {
+                grow(x);
+                grow(y);
+                prims.push(ViewPrim::Edge {
+                    table,
+                    element: id,
+                    class,
+                    a: (x.x, x.y),
+                    b: (y.x, y.y),
+                });
             }
         }
         Ok(())
@@ -546,6 +563,25 @@ impl Model {
     /// levels with elevations, axes crossing the view line, the storey-height chain, and room
     /// tags on the section line.
     pub fn section_view(&self, spec: &SectionSpec, grids: &[GridAxis]) -> Result<PlanView, Error> {
+        self.section_view_within(spec, grids, crate::mesh_edit::VIEW_TRIS)
+    }
+
+    /// Bodies a section or an elevation cannot show in full, because the stored meshes and the
+    /// solids of the model pass the triangles of one view: meshes left out, and solids that are
+    /// drawn but hide nothing behind them.
+    pub fn view_overload(&self) -> Result<usize, Error> {
+        self.view_overload_within(crate::mesh_edit::VIEW_TRIS)
+    }
+
+    fn view_overload_within(&self, cap: usize) -> Result<usize, Error> {
+        let (used, out) = crate::mesh_edit::stored_load(&self.db)?;
+        let solids = crate::solids::view_meshes(&self.db)?;
+        Ok(out + solids.iter().zip(hiding_solids(&solids, cap.saturating_sub(used))).filter(|(s, h)| !h && !see_through(&s.1)).count())
+    }
+
+    /// [`Model::section_view`] with at most `cap` triangles of meshes and solids in the
+    /// hidden-line pass.
+    fn section_view_within(&self, spec: &SectionSpec, grids: &[GridAxis], cap: usize) -> Result<PlanView, Error> {
         check(spec)?;
         // the model's axes replace the passed ones (auto-axes from walls)
         let own;
@@ -562,7 +598,18 @@ impl Model {
         let stairs = self.stair_bodies()?;
         let plants = self.plant_bodies().unwrap_or_default();
         let stored = crate::mesh_edit::stored_meshes(&self.db)?;
+        let solids = crate::solids::view_meshes(&self.db)?;
         let vb = self.view_bodies()?;
+        let site = self.site_elements()?;
+        // trees and hedges about a building are drawn as outlines that never cover it; one the
+        // section plane cuts is drawn by its body
+        let built = !(sc.prisms.is_empty() && stored.is_empty() && vb.structural.is_empty() && vb.parts.is_empty() && solids.iter().all(|s| site.contains(&("solid", s.0))));
+        let passed = |m: &ddc_geom::mesh::Mesh| {
+            let d = m.positions.iter().map(|p| v2(-u.y, u.x).dot(v2(p.x, p.y) - a));
+            let (lo, hi) = d.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
+            is_cut && lo < 0.0 && hi > 0.0
+        };
+        let (garden, plants): (Vec<_>, Vec<_>) = plants.into_iter().partition(|p| built && site.contains(&(p.0, p.1)) && !passed(&p.3));
         // faces of every body hide the edges of the others (the prisms bring their own)
         let mut tris: Vec<[ddc_geom::V3; 3]> = vec![];
         let mut add = |m: &ddc_geom::mesh::Mesh| {
@@ -570,6 +617,9 @@ impl Model {
         };
         stored.iter().for_each(|(_, m)| add(m));
         stairs.iter().chain(&plants).for_each(|b| add(&b.3));
+        let used: usize = stored.iter().map(|s| s.1.triangles.len()).sum();
+        let hides = hiding_solids(&solids, cap.saturating_sub(used));
+        solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
         let fr = Frame {
@@ -635,6 +685,21 @@ impl Model {
         crate::mesh_edit::section_prims(&stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(&stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(&plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        for (tb, el, _, m) in &garden {
+            for (p, q) in plant_outline(m, &fr) {
+                for (a, b) in occ.visible(p, q, 1e6, 1e6) {
+                    grow(a);
+                    grow(b);
+                    prims.push(ViewPrim::Edge {
+                        table: *tb,
+                        element: *el,
+                        class: LineClass::Beyond,
+                        a: (a.x, a.y),
+                        b: (b.x, b.y),
+                    });
+                }
+            }
+        }
         for l in &out.lines {
             let (el, tb) = (sc.meta[l.item].0, sc.meta[l.item].2);
             grow(l.a);
@@ -656,7 +721,7 @@ impl Model {
         let depth = spec.far_clip.then_some(spec.depth);
         // a network with a graph error does not break the view: shown without it, but with a message
         let mep = self
-            .mep_section_prims(a, u, depth, is_cut)
+            .mep_section_seen(a, u, depth, is_cut, occ)
             .unwrap_or_else(|e| {
                 eprintln!("section: MEP skipped: {e}");
                 vec![]
@@ -674,7 +739,7 @@ impl Model {
             }
             prims.push(q);
         }
-        let (sp, spts) = crate::solids::section_prims(&self.db, a, u, fr.far, is_cut)?;
+        let (sp, spts) = crate::solids::section_prims(&solids, occ, a, u, fr.far, is_cut);
         spts.into_iter().for_each(&mut grow);
         prims.extend(sp);
         let (rp, rpts) = self.rebar_section_prims(a, u, fr.far, is_cut)?;
@@ -705,14 +770,21 @@ impl Model {
             });
         }
         // the level lines and the storey chain span the building, not the site about it
-        let site = self.site_elements()?;
         let bb = match site.is_empty() {
             true => bb,
             false => building_extent(&prims, &site).unwrap_or(bb),
         };
         // Levels: a line across the full view width with a 1 m extension; the storey-height chain on the left.
         let ext = 1.0;
+        // levels at one height (an imported ground floor on the project's own) share one mark
+        let mut levels: Vec<(String, f64)> = vec![];
         for (name, z) in &sc.levels {
+            match levels.last_mut().filter(|l| (l.1 - z).abs() < 1e-3) {
+                Some(l) => l.0 = format!("{} / {name}", l.0),
+                None => levels.push((name.clone(), *z)),
+            }
+        }
+        for (name, z) in &levels {
             prims.push(ViewPrim::Level {
                 name: name.clone(),
                 elevation: *z,
@@ -720,7 +792,7 @@ impl Model {
                 b: (bb[2] + ext, *z),
             });
         }
-        let zs: Vec<f64> = sc.levels.iter().map(|l| l.1).collect();
+        let zs: Vec<f64> = levels.iter().map(|l| l.1).collect();
         for w in zs.windows(2) {
             prims.push(ViewPrim::Dim {
                 side: Side::West,
@@ -769,6 +841,60 @@ impl Model {
         }
         Ok(PlanView { prims, bbox: bb })
     }
+}
+
+fn see_through(material: &str) -> bool {
+    crate::material_look::look_of(material).is_some_and(|l| l.key.contains("glass"))
+}
+
+/// Which solids hide what stands behind them: not glass, and no more than `budget` triangles in
+/// all, taken in view order as the stored meshes are.
+fn hiding_solids(solids: &[(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)], budget: usize) -> Vec<bool> {
+    let mut left = budget;
+    let mut take = |m: &str, t: usize| {
+        let ok = !see_through(m) && t <= left;
+        left -= if ok { t } else { 0 };
+        ok
+    };
+    solids.iter().map(|(_, m, b)| take(m, b.triangles.len())).collect()
+}
+
+/// Outline of a plant in the view: its left and right edge over the height, so a crown and a trunk
+/// stay apart; empty for a plant in front of the view line or beyond the view depth.
+fn plant_outline(m: &ddc_geom::mesh::Mesh, f: &Frame) -> Vec<(V2, V2)> {
+    const BANDS: usize = 24;
+    let n = v2(-f.u.y, f.u.x);
+    let at = |p: ddc_geom::V3| (v2(p.x, p.y) - f.o).dot(n);
+    let sz: Vec<V2> = m.positions.iter().map(|p| v2((v2(p.x, p.y) - f.o).dot(f.u), p.z)).collect();
+    let (lo, hi) = m.positions.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), &p| (l.min(at(p)), h.max(at(p))));
+    let (z0, z1) = sz.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p.y), h.max(p.y)));
+    if hi < 0.0 || f.far.is_some_and(|far| lo > far) || z1 - z0 <= 1e-6 {
+        return vec![];
+    }
+    let h = (z1 - z0) / BANDS as f64;
+    let mut side = [(f64::INFINITY, f64::NEG_INFINITY); BANDS + 1];
+    for t in &m.triangles {
+        for k in 0..3 {
+            let (a, b) = (sz[t[k] as usize], sz[t[(k + 1) % 3] as usize]);
+            let (a, b) = if a.y <= b.y { (a, b) } else { (b, a) };
+            // every level line the edge crosses takes its point there
+            let (i0, i1) = (((a.y - z0) / h).ceil() as usize, ((b.y - z0) / h).floor() as usize);
+            for (i, e) in side.iter_mut().enumerate().take(i1.min(BANDS) + 1).skip(i0) {
+                let z = z0 + h * i as f64;
+                let s = a.x + (b.x - a.x) * ((z - a.y) / (b.y - a.y).max(1e-12)).clamp(0.0, 1.0);
+                *e = (e.0.min(s), e.1.max(s));
+            }
+        }
+    }
+    let row: Vec<(f64, f64, f64)> = (0..=BANDS).filter(|&i| side[i].0 <= side[i].1).map(|i| (side[i].0, side[i].1, z0 + h * i as f64)).collect();
+    let (Some(first), Some(last)) = (row.first(), row.last()) else { return vec![] };
+    let mut out = vec![(v2(first.0, first.2), v2(first.1, first.2)), (v2(last.0, last.2), v2(last.1, last.2))];
+    for w in row.windows(2) {
+        out.push((v2(w[0].0, w[0].2), v2(w[1].0, w[1].2)));
+        out.push((v2(w[0].1, w[0].2), v2(w[1].1, w[1].2)));
+    }
+    out.retain(|(p, q)| (*q - *p).len() > 1e-9);
+    out
 }
 
 /// Extent of the element lines and cuts of a view but those of `site` elements (and toposolids);

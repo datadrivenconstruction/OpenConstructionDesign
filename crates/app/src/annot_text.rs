@@ -1997,7 +1997,10 @@ fn gray_swatch(ui: &mut egui::Ui, th: &Theme, gray: u8) {
 }
 
 fn bar_check(ui: &mut egui::Ui, th: &Theme, c: &Catalog, key: &str, v: &mut bool) -> bool {
-    widgets::checkbox(ui, th, v, &c.t(key)).changed()
+    // the bar scrolls sideways: the box keeps its whole label whatever is left in view
+    let label = c.t(key);
+    let w = widgets::checkbox_width(ui, th, &label);
+    ui.allocate_ui(egui::vec2(w, 24.0), |ui| widgets::checkbox(ui, th, v, &label)).inner.changed()
 }
 
 fn bar_button(ui: &mut egui::Ui, th: &Theme, c: &Catalog, key: &str, tip_key: &str) -> bool {

@@ -1,0 +1,12 @@
+# Railings on a floor edge, an opening, a ramp and two spiral stairs after the floor, its opening, the ramp and the stairs were reshaped: plan and 3D; both stairs selected show the post check box
+size 1500x950
+scene hosted_rails_edited
+quiet
+fit
+frames 12
+shot plan.png
+run view.3d
+wait 4
+cam -6,-18,13 6,0,0.8
+frames 30
+shot 3d.png

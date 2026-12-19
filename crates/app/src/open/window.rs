@@ -6,7 +6,7 @@ use std::path::Path;
 
 /// The process holding the lock of project `path`, when it is another one.
 pub fn holder(path: &Path) -> Option<u32> {
-    ddc_model::ProjectLock::holder_pid(path).filter(|p| *p != std::process::id())
+    ddc_model::ProjectLock::holder_pid(path).filter(|p| *p != ddc_model::process_id())
 }
 
 /// Brings the main window of process `pid` to the front; false when none was found.

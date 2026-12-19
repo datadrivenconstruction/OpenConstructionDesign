@@ -34,7 +34,7 @@ pub struct Bar {
     stair: Option<(usize, usize, f64, Vec<crate::elem::fields::stair::Check>)>,
     /// Selected railings: the guard checks, and the stairs they follow.
     railing: Option<Vec<crate::elem::fields::stair::Check>>,
-    railing_hosts: Vec<i64>,
+    railing_hosts: Vec<(&'static str, i64)>,
     /// Overhang per roof edge (None: the roof's) and the roof's overhang.
     eaves: Option<(Vec<Option<f64>>, f64)>,
     levels: Vec<String>,
@@ -458,21 +458,31 @@ impl EditorApp {
         }
     }
 
-    /// A railing's guard checks; one that follows a stair says so and offers that stair.
+    /// A railing's guard checks; one that follows a host says so and offers that host.
     fn click_railing(&mut self, ui: &mut egui::Ui, bar: &Bar) {
         let th = self.sh.theme.clone();
         if let Some(checks) = &bar.railing {
             self.click_check_chips(ui, checks);
         }
         if !bar.railing_hosts.is_empty() {
-            let text = tr("railing.follows", &[]);
+            let on_stairs = bar.railing_hosts.iter().all(|h| h.0 == "stair");
+            let (text, label) = if on_stairs {
+                ("railing.follows", "railing.select_stair")
+            } else {
+                ("railing.follows_host", "railing.select_host")
+            };
+            let text = tr(text, &[]);
             ui.label(th.rich(Role::Caption, &text).color(th.c("text.secondary")));
-            let label = tr("railing.select_stair", &[]);
+            let label = tr(label, &[]);
             let r = ui.add(egui::Button::new(th.rich(Role::Label, &label)).small().frame(true));
             let n = bar.railing_hosts.len().to_string();
-            let r = widgets::rich_tooltip(r, &th, &label, &tr("railing.select_stair_tip", &[("n", n.as_str())]), "");
+            let r = if on_stairs {
+                widgets::rich_tooltip(r, &th, &label, &tr("railing.select_stair_tip", &[("n", n.as_str())]), "")
+            } else {
+                r
+            };
             if r.clicked() {
-                ce::select_stairs(&mut self.ed, &bar.railing_hosts);
+                ce::select_hosts(&mut self.ed, &bar.railing_hosts);
             }
         }
     }

@@ -51,7 +51,7 @@ fn unzip_to_temp(path: &Path) -> Result<TempIfc, ImportError> {
         .duration_since(web_time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
     let t = TempIfc(
-        std::env::temp_dir().join(format!("ddc-ifczip-{}-{nanos}.ifc", std::process::id())),
+        ddc_model::temp_dir().join(format!("ddc-ifczip-{}-{nanos}.ifc", ddc_model::process_id())),
     );
     std::fs::write(&t.0, &member).map_err(io)?;
     Ok(t)

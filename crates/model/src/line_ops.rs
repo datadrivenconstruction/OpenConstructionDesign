@@ -495,10 +495,15 @@ fn line_in(db: &Connection, t: Target) -> Result<Line, Error> {
     Ok(l)
 }
 
-/// A railing on a stair and a footing under a wall have no axis of their own.
+/// A railing on a host's edge and a footing under a wall have no axis of their own.
 fn hosted_line(db: &Connection, table: &str, id: i64) -> Result<(), Error> {
     let host = match table {
-        "railing" => "stair",
+        "railing" => {
+            return match crate::edge_host::host_of(db, id)? {
+                Some((k, h)) if exists(db, k, h)? => why("hosted", format!("{k} {h}")),
+                _ => Ok(()),
+            }
+        }
         "strip_footing" => "wall",
         _ => return Ok(()),
     };

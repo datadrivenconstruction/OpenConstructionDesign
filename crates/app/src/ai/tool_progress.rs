@@ -5,7 +5,11 @@
 //! tool that counts its work (sheets, levels, elements) counts into [`current`]. The status bar
 //! and the task card show a call that runs past the calm delay; Cancel stops the turn.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use crate::jobs::{JobView, Progress, Watch};
 use crate::shell::EditorApp;
@@ -13,7 +17,61 @@ use crate::shell::EditorApp;
 pub const STAGES: &[&str] = &["job.stage.ai_tool"];
 
 /// The call running now, shared by a session's worker and its UI side.
-pub type Slot = Arc<Mutex<Option<Watch>>>;
+pub type Slot = Arc<Calls>;
+
+/// The running call and how long the session's calls took.
+#[derive(Default)]
+pub struct Calls {
+    now: Mutex<Option<Watch>>,
+    times: Mutex<Times>,
+}
+
+impl Calls {
+    pub(super) fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, Option<Watch>>> {
+        self.now.lock()
+    }
+}
+
+#[derive(Default)]
+struct Times {
+    running: Option<(String, String, Instant)>,
+    tools: BTreeMap<String, ToolTime>,
+}
+
+/// How long one tool took in a session.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ToolTime {
+    pub calls: u32,
+    pub total: Duration,
+    pub longest: Duration,
+    /// The start of the arguments of the longest call.
+    pub args: String,
+    /// Time in all of the calls that did no work: a refusal, a Cancel or a stop by its time.
+    pub refused: Duration,
+}
+
+/// The start of a call's arguments, kept with its time.
+const ARGS_KEPT: usize = 400;
+
+/// What the running call was given, for the time table.
+pub fn note_args(slot: &Slot, args: &serde_json::Value) {
+    if let Ok(mut t) = slot.times.lock() {
+        if let Some(r) = t.running.as_mut() {
+            r.1 = args.to_string().chars().take(ARGS_KEPT).collect();
+        }
+    }
+}
+
+/// Time per tool in this session.
+pub fn times(slot: &Slot) -> BTreeMap<String, ToolTime> {
+    slot.times.lock().map(|t| t.tools.clone()).unwrap_or_default()
+}
+
+/// The running call with its time so far: what a turn that does not end waits for.
+pub fn running(slot: &Slot) -> Option<(String, Duration, String)> {
+    let t = slot.times.lock().ok()?;
+    t.running.as_ref().map(|(n, a, t0)| (n.clone(), t0.elapsed(), a.clone()))
+}
 
 /// A tool call starts on the worker: the reporter it may count into.
 pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
@@ -23,12 +81,33 @@ pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
     if let Ok(mut g) = slot.lock() {
         *g = Some(Watch::new("job.title.ai", p.clone()));
     }
+    if let Ok(mut t) = slot.times.lock() {
+        t.running = Some((tool.to_string(), String::new(), Instant::now()));
+    }
     p
 }
 
-/// A local step (one tool call and its checks) longer than this is stopped: the turn goes on with
-/// the reason, the draft stays (#57).
-pub const LOCAL_STEP: std::time::Duration = std::time::Duration::from_secs(600);
+/// A call longer than this is stopped: the turn goes on with the reason, the draft stays (#57).
+pub const CALL_MAX: Duration = ddc_ai::limits::TOOL_TIME.dur();
+/// The same for [`BIG`] tools.
+pub const CALL_MAX_BIG: Duration = ddc_ai::limits::TOOL_TIME_BIG.dur();
+
+/// Tools whose honest work is a whole building, a project, a set of files or a new draft of
+/// every item of the plan.
+const BIG: &[&str] = &[
+    "author_scene", "check_ids", "check_layout", "clash", "compare_variants", "compare_versions", "create_drawing_set",
+    "create_elements", "create_geometry", "create_views", "deliver_project", "design_plant", "drop_item", "export_dwg",
+    "generate_block", "generate_options", "generate_project", "norms_check", "plan_station", "render_3d", "repeat_storey",
+    "replan_items", "restore_version", "route_mep", "run_checks", "run_generator", "run_script",
+];
+
+/// The time one call of `tool` may take.
+pub fn time_of(tool: &str) -> Duration {
+    match BIG.contains(&tool) {
+        true => CALL_MAX_BIG,
+        false => CALL_MAX,
+    }
+}
 
 /// Cancels `tok` once `after` has passed, unless [`TimeBox::stop`] came first.
 pub struct TimeBox {
@@ -45,7 +124,7 @@ impl TimeBox {
 }
 
 /// `None` where there are no threads (browser build): the task card's Cancel stays.
-pub fn time_box(tok: &ddc_geom::cancel::Token, after: std::time::Duration) -> Option<TimeBox> {
+pub fn time_box(tok: &ddc_geom::cancel::Token, after: Duration) -> Option<TimeBox> {
     if cfg!(target_arch = "wasm32") {
         return None;
     }
@@ -72,7 +151,7 @@ pub fn time_box_text(tool: &str) -> String {
         "{tool} was stopped after {} minutes on this computer: the step is too heavy (too many or too \
          detailed solids). Nothing of this call is in the draft; the draft before it is kept. Split the \
          work into smaller calls with simpler shapes. {PLANT_HINT}",
-        LOCAL_STEP.as_secs() / 60
+        time_of(tool).as_secs() / 60
     )
 }
 
@@ -83,8 +162,27 @@ pub const PLANT_HINT: &str = "For trees and plants use the bundled family \"Tree
 
 /// The call is over: nothing shows any more.
 pub fn end(slot: &Slot) {
+    end_as(slot, false);
+}
+
+/// [`end`]; `refused`: the call did no work.
+pub fn end_as(slot: &Slot, refused: bool) {
     if let Ok(mut g) = slot.lock() {
         *g = None;
+    }
+    if let Ok(mut t) = slot.times.lock() {
+        if let Some((tool, args, t0)) = t.running.take() {
+            let took = t0.elapsed();
+            let e = t.tools.entry(tool).or_default();
+            e.calls += 1;
+            e.total += took;
+            if refused {
+                e.refused += took;
+            }
+            if took >= e.longest {
+                (e.longest, e.args) = (took, args);
+            }
+        }
     }
 }
 
@@ -146,13 +244,28 @@ mod tests {
         assert!(d.contains(": ") && !d.contains('|') && !d.contains("mep.kind"), "{d}");
         end(&slot);
         assert!(view_of(&slot).is_none() && current(&slot).is_none());
+        begin(&slot, "create_drawing_set");
+        std::thread::sleep(Duration::from_millis(2));
+        end_as(&slot, true);
+        let t = times(&slot)["create_drawing_set"].clone();
+        assert_eq!(t.calls, 2);
+        assert!(t.refused >= Duration::from_millis(2) && t.refused <= t.total, "{t:?}");
     }
 }
 
 #[cfg(test)]
 mod time_box_tests {
     use super::*;
-    use std::time::Duration;
+
+    #[test]
+    fn every_tool_has_a_time_and_the_big_ones_are_tools() {
+        for t in BIG {
+            assert!(ddc_ai::catalog::find(t).is_some(), "no tool {t}");
+            assert_eq!(time_of(t), Duration::from_secs(600));
+        }
+        assert_eq!(time_of("join_elements"), Duration::from_secs(120));
+        assert!(time_box_text("join_elements").contains("after 2 minutes"));
+    }
 
     #[test]
     fn a_step_past_its_time_is_cancelled_and_says_so() {

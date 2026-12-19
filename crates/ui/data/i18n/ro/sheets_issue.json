@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Rânduri nearătate: {n}",
  "sheets.paper.warn_hidden": "„{title}”: rânduri nearătate: {n}",
  "sheets.paper.warn_clipped": "„{title}”: text tăiat în rânduri: {n}",
+ "sheets.paper.warn_heavy": "„{title}”: model prea mare pentru o singură vedere; obiecte omise sau care nu ascund ce se află în spate: {n}",
  "sheets.paper.warn_revisions": "Revizii mai vechi nearătate: {n}",
  "sheets.print.hint": "Câmpuri: {number}, {name}",
  "sheets.print.progress": "{n} din {of}: {sheet}",

@@ -261,6 +261,18 @@ pub struct PMember {
 pub enum MemberExact {
     Column(ddc_model::ColumnSpec, Option<String>),
     Beam(ddc_model::BeamSpec),
+    Brace(ddc_model::BraceSpec),
+}
+
+impl PMember {
+    /// The element table it becomes a row of.
+    pub(super) fn table(&self) -> &'static str {
+        match &self.exact {
+            Some(MemberExact::Brace(_)) => "brace",
+            _ if self.column => "col",
+            _ => "beam",
+        }
+    }
 }
 
 /// Roof: planes at `offset` above the level along the eave line.
@@ -400,6 +412,8 @@ pub struct PComp {
     /// Same relative to the storey — used when the host did not come along.
     pub world: ([f64; 4], bool),
     pub host: PCompHost,
+    /// The opening this door or window fills.
+    pub fills: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1789,6 +1803,8 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     crate::ifc::laps::mark("curtains");
     // openings; those voiding a slab or roof are cut once the hosts are read
     let mut slab_voids: Vec<(u32, u32)> = vec![];
+    // doors and windows of this exporter that carry the component filling the opening
+    let mut filled: Vec<(u32, usize, HashMap<String, String>)> = vec![];
     for (id, ty) in f.iter() {
         if !is_opening(ty) {
             continue;
@@ -1845,10 +1861,18 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                         done.insert(x);
                     }
                 }
+                let comp = filler
+                    .filter(|_| kind != "void")
+                    .and_then(|x| Some((x, pset(f, &props, x, "DDC_Component")?)));
                 let swing = match (kind, filler) {
-                    ("door", Some(x)) => door_swing(&mut rd, &pl.walls[wi], x),
+                    ("door", Some(x)) => door_swing(&mut rd, &pl.walls[wi], x)
+                        .or_else(|| stated_swing(&comp.as_ref()?.1))
+                        .unwrap_or_default(),
                     _ => (false, false),
                 };
+                if let Some((x, kv)) = comp {
+                    filled.push((x, pl.openings.len(), kv));
+                }
                 let n = pl.openings.len();
                 pl.openings.push(POpening {
                     wall: wi,
@@ -1917,6 +1941,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             || ty == "IFCSPACE"
             || ty == "IFCVIRTUALELEMENT"
             || ty == "IFCFOOTING"
+            || ty == "IFCPILE"
             || member_kind(ty).is_some();
         if !interesting || done.contains(&id) || ddc.contains(&id) || stair_part.contains(&id) {
             continue;
@@ -1979,6 +2004,18 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             }
             continue;
         }
+        if ty == "IFCPILE" {
+            // a round shaft is a deep round footing; another pile stays a mesh of its class
+            let n = pl.footings.len();
+            let ok = footing(&mut rd, &mut pl, st, &ctx, id, e).is_ok();
+            if !ok || !pl.footings[n..].iter().all(|p| p.spec.round && p.spec.steps.len() == 1) {
+                pl.footings.truncate(n);
+            } else if pl.footings.len() > n {
+                link(&mut pl, "iso_footing", n, id, guid_of(id));
+                done.insert(id);
+            }
+            continue;
+        }
         if ty == "IFCFOOTING" {
             let (ni, ns) = (pl.footings.len(), pl.strip_footings.len());
             match footing(&mut rd, &mut pl, st, &ctx, id, e) {
@@ -2031,7 +2068,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             };
             match r {
                 Ok(()) => {
-                    let kind = if pl.members[n].column { "col" } else { "beam" };
+                    let kind = pl.members[n].table();
                     link(&mut pl, kind, n, id, guid_of(id));
                     done.insert(id);
                 }
@@ -2140,6 +2177,42 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     let mut run_ent: HashMap<u32, usize> = HashMap::new();
     let mut comp_ent: HashMap<u32, usize> = HashMap::new();
     let mut fitting_ent: HashSet<u32> = HashSet::new();
+    let mut door_comps = 0;
+    for (id, at, mut kv) in filled {
+        // the host is the wall the opening was read into, also when the file splits it in parts
+        kv.remove("HostKind");
+        kv.remove("Host");
+        match component(&kv, storey_of(id), &hosts) {
+            Ok(mut c) => {
+                let n = pl.comps.len();
+                let o = &pl.openings[at];
+                let centre = o.along + o.width / 2.0;
+                c.host = PCompHost::Wall(o.wall);
+                c.fills = Some(at);
+                // an opening moved in another program takes its door along
+                if (c.local.0[0] - centre).abs() > 1e-3 {
+                    c.local.0[0] = centre;
+                }
+                // the sill of a leaning wall reads a little lower
+                if (c.local.0[2] - o.sill).abs() > 0.05 {
+                    c.local.0[2] = o.sill;
+                }
+                door_comps += 1;
+                pl.comps.push(c);
+                comp_ent.insert(id, n);
+                // the properties of the element went to the opening
+                pl.elems.push(PElem {
+                    kind: "comp",
+                    index: n,
+                    guid: kv.get("GlobalId").filter(|g| super::step::is_global_id(g)).cloned().unwrap_or_default(),
+                    props: vec![],
+                    parts: vec![],
+                });
+            }
+            // the opening keeps a plain door or window
+            Err(why) => pl.report.warnings.push(format!("{} #{id}: component not read: {why}", f.type_of(id).unwrap_or_default())),
+        }
+    }
     for (id, ty) in f.iter() {
         if is_resource(ty) || done.contains(&id) {
             continue;
@@ -2315,6 +2388,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                     local: frame,
                     world: frame,
                     host: PCompHost::None,
+                    fills: None,
                 });
                 pl.report.type_families += 1;
                 link(&mut pl, "comp", n, id, guid_of(id));
@@ -2424,7 +2498,8 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     pl.report.separators = pl.seps.len();
     pl.report.space_boundaries = pl.boundaries.len();
     pl.report.grids = pl.grids.len();
-    pl.report.components = pl.comps.len();
+    // doors and windows are counted as openings
+    pl.report.components = pl.comps.len() - door_comps;
     pl.report.mep_runs = pl.meps.len();
     pl.report.meshes = pl.meshes.len();
     pl.report.columns = pl.members.iter().filter(|m| m.column).count();
@@ -2545,6 +2620,7 @@ fn component(
         local: frame("Local")?,
         world: frame("World")?,
         host,
+        fills: None,
     })
 }
 
@@ -3381,10 +3457,34 @@ fn footing(
 ) -> Result<(), Why> {
     use ddc_geom::footing::{Isolated, Step};
     let (m, _) = product_mesh(rd, e)?;
-    let fit = fit::steps(&m)?;
     let material = ctx
         .material_name(id)
         .unwrap_or_else(|| "Material".to_string());
+    let fit = match fit::steps(&m) {
+        Ok(f) => f,
+        // a band whose ends are cut where strips meet at a corner
+        Err(why) => {
+            let cut = (Rd::arg(e, 8).as_enum() == Some("STRIP_FOOTING")).then(|| fit::band(&m)).flatten();
+            let b = cut.ok_or(why)?;
+            let level = level_for(pl, storey, b.top);
+            pl.strip_footings.push(PStrip {
+                level,
+                spec: ddc_model::StripFootingSpec {
+                    level: 0,
+                    wall: None,
+                    a: b.a,
+                    b: b.b,
+                    bulge: 0.0,
+                    width: b.width,
+                    depth: b.height,
+                    ecc: 0.0,
+                    top_offset: snap(b.top - pl.levels[level].elevation),
+                    material,
+                },
+            });
+            return Ok(());
+        }
+    };
     let level = level_for(pl, storey, fit.top);
     let top_offset = snap(fit.top - pl.levels[level].elevation);
     if Rd::arg(e, 8).as_enum() == Some("STRIP_FOOTING") {
@@ -3765,7 +3865,7 @@ fn exact_member(
     storey: Option<usize>,
     kv: &HashMap<String, String>,
 ) -> Result<(), Why> {
-    use ddc_model::{BeamJoin, BeamSpec, ColumnSpec, Just, MemberShape};
+    use ddc_model::{BeamJoin, BeamSpec, BraceSpec, ColumnSpec, Just, MemberShape};
     let bad = "bad DDC_Member";
     let get = |k: &str| kv.get(k).map(String::as_str).ok_or(bad);
     let shape = MemberShape::parse(get("Shape")?).ok_or(bad)?;
@@ -3811,6 +3911,15 @@ fn exact_member(
             join_start: BeamJoin::parse(get("JoinStart")?),
             join_end: BeamJoin::parse(get("JoinEnd")?),
         }),
+        "brace" if v.len() == 7 => MemberExact::Brace(BraceSpec {
+            level: 0,
+            member_type: 0,
+            a: (req(0)?, req(1)?, req(2)?),
+            b: (req(3)?, req(4)?, req(5)?),
+            start: None,
+            end: None,
+            rotation: req(6)?,
+        }),
         _ => return Err(bad),
     };
     let level = level_for(pl, storey, 0.0);
@@ -3826,6 +3935,12 @@ fn exact_member(
             )
         }
         MemberExact::Beam(s) => (
+            false,
+            [s.a.0, s.a.1, e + s.a.2],
+            [s.b.0, s.b.1, e + s.b.2],
+            s.rotation,
+        ),
+        MemberExact::Brace(s) => (
             false,
             [s.a.0, s.a.1, e + s.a.2],
             [s.b.0, s.b.1, e + s.b.2],
@@ -4432,27 +4547,34 @@ fn space(
 
 /// Door swing from OperationType and the door frame relative to its host wall axis.
 /// Only single-swing doors carry a side; anything else is the default (left of axis, hinge at start).
-fn door_swing(rd: &mut Rd, w: &PWall, door: u32) -> (bool, bool) {
-    let Ok(e) = rd.ent(door, &["IFCDOOR", "IFCDOORSTANDARDCASE"]) else {
-        return (false, false);
-    };
+fn door_swing(rd: &mut Rd, w: &PWall, door: u32) -> Option<(bool, bool)> {
+    let e = rd.ent(door, &["IFCDOOR", "IFCDOORSTANDARDCASE"]).ok()?;
     let left = match Rd::arg(e, 11).as_enum() {
         Some("SINGLE_SWING_LEFT") => true,
         Some("SINGLE_SWING_RIGHT") => false,
-        _ => return (false, false),
+        _ => return None,
     };
-    let Ok(fr) = rd.product_frame(e) else {
-        return (false, false);
-    };
+    let fr = rd.product_frame(e).ok()?;
     let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
     if len.is_nan() || len <= 0.0 {
-        return (false, false);
+        return None;
     }
     let u = [(w.b.0 - w.a.0) / len, (w.b.1 - w.a.1) / len];
     let side = fr.y[0] * -u[1] + fr.y[1] * u[0] < 0.0;
     let sx = if left { -1.0 } else { 1.0 };
     let hinge = sx * (fr.x[0] * u[0] + fr.x[1] * u[1]) > 0.0;
-    (side, hinge)
+    Some((side, hinge))
+}
+
+/// Swing a door of this exporter states when its operation is not a single swing.
+fn stated_swing(kv: &HashMap<String, String>) -> Option<(bool, bool)> {
+    match kv.get("Swing")?.as_str() {
+        "0 0" => Some((false, false)),
+        "0 1" => Some((false, true)),
+        "1 0" => Some((true, false)),
+        "1 1" => Some((true, true)),
+        _ => None,
+    }
 }
 
 /// Separator: virtual element with a straight two-point axis curve.

@@ -19,6 +19,9 @@ pub(super) fn catalog(lang: &str) -> BTreeMap<String, String> {
         ($l:literal) => {
             [
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/dset.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/dset_docs.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/type_dialog.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/data_export.json")),
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/sheets_issue.json")),
             ]
         };
@@ -67,6 +70,30 @@ fn tables(made: &Made) -> impl Fn(&str) -> Option<Table> {
         "doors" => Some(schedule(k, d)),
         "windows" => Some(schedule(k, w)),
         _ => None,
+    }
+}
+
+/// A stop at any check ends the planning with no plan; without one the plan is the same as ever.
+#[test]
+fn a_stop_ends_the_planning_of_a_set_at_the_next_view() {
+    use ddc_geom::cancel;
+    let m = building(2).unwrap().0;
+    let none = |_: &str| -> Option<Table> { None };
+    let text = |k: &str| k.to_string();
+    let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
+    let plan = |at: Option<u64>| {
+        let c0 = cancel::checks();
+        cancel::trip_at(at.map(|n| c0 + n));
+        let r = cancel::scope(&cancel::Token::new(), || plan_drawing_set(&m, &DsetOptions::default(), &ctx));
+        cancel::trip_at(None);
+        (r.map(|p| p.plan.sheets.len()).map_err(|e| e.0), cancel::checks() - c0)
+    };
+    let (whole, all) = plan(None);
+    assert!(whole.unwrap() > 3 && all > 10, "{all} checks");
+    for at in [1, all / 4, all / 2, all - 1, all] {
+        let (r, seen) = plan(Some(at));
+        assert_eq!(r.unwrap_err(), "cancelled", "stopped at check {at} of {all}");
+        assert!(seen <= all);
     }
 }
 
@@ -1239,6 +1266,89 @@ fn a_building_on_a_large_site_is_drawn_without_the_site() {
     assert!(rep.overlaps.is_empty(), "overlaps: {:?}", rep.overlaps);
 }
 
+/// Paving, gravel paths and an asphalt car park around the building are its site, as a lawn is:
+/// the plans stay at 1:100 and every view is cut to the building.
+#[test]
+fn paving_gravel_and_asphalt_around_the_building_are_its_site() {
+    let (mut m, made) = building(2).unwrap();
+    let lv = m.level_list().unwrap()[0].0;
+    ground(&mut m, lv, [-150.0, -150.0, 150.0, 150.0], "Paving");
+    ground(&mut m, lv, [-250.0, -20.0, -150.0, 20.0], "Gravel");
+    ground(&mut m, lv, [150.0, -60.0, 300.0, 60.0], "Asphalt");
+    let site = m.site_elements().unwrap();
+    assert_eq!(site.iter().filter(|s| s.0 == "solid").count(), 3, "{site:?}");
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
+    assert!((p.plan_scale - 100.0).abs() < 1e-9, "plans 1:{}", p.plan_scale);
+    assert!(p.view_scale <= 200.0, "sections and elevations 1:{}", p.view_scale);
+}
+
+/// The labels alone give the same room numbers as the whole plan they are read from.
+#[test]
+fn plan_tags_are_the_labels_of_the_plan() {
+    let (m, _) = building(2).unwrap();
+    for (level, ..) in m.level_list().unwrap() {
+        let whole = m.plan_view(&ddc_model::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+        let labels = ddc_model::PlanView { prims: m.plan_tags(level).unwrap(), bbox: [0.0; 4] };
+        let of = super::dset_rooms::room_numbers;
+        assert_eq!(format!("{:?}", of(&labels)), format!("{:?}", of(&whole)));
+    }
+}
+
+/// Paving slabs and lawns of the library about the building are its site as well.
+#[test]
+fn paving_components_around_the_building_are_its_site() {
+    let (mut m, _) = building(2).unwrap();
+    let lv = m.level_list().unwrap()[0].0;
+    let h = m.building_bbox().unwrap().unwrap();
+    let mut specs = vec![];
+    for family in ["Paving Slab", "Lawn"] {
+        let f = m.load_library_family(family).unwrap();
+        let t: i64 = m.sql().query_row("SELECT id FROM comp_type WHERE family = ?1 ORDER BY id LIMIT 1", [f], |r| r.get(0)).unwrap();
+        specs.push(ddc_model::CompSpec::at(lv, t, h[2] + 40.0, h[1]));
+    }
+    let ids = m.add_components(&specs).unwrap();
+    let site = m.site_elements().unwrap();
+    for id in ids {
+        assert!(site.contains(&("comp", id)), "{id} of {site:?}");
+    }
+}
+
+/// The bubble of an axis stands outside every dimension chain of its side, so no dimension
+/// line runs through the axis name.
+#[test]
+fn axis_bubbles_stand_outside_the_dimension_chains() {
+    let (mut m, made) = building(2).unwrap();
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let ctx = ctx_for(&text, &sched);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+    let mut seen = 0;
+    for id in ids {
+        let c = super::set::compose_sheet(&m, id, &ctx).unwrap();
+        let boxes = |layer: usize, ring: bool| -> Vec<[f64; 4]> {
+            let of = |(v, k): &(Option<usize>, super::Mark)| match k {
+                super::Mark::Line { pts, closed, layer: l, .. } if v.is_some() && *l == layer && *closed == ring && (!ring || pts.len() > 8) => {
+                    Some(super::dset::mark_box(k))
+                }
+                _ => None,
+            };
+            c.drawing.marks.iter().filter_map(of).collect()
+        };
+        let (bubbles, lines) = (boxes(super::GRID, true), boxes(super::DIMS, false));
+        for b in &bubbles {
+            seen += 1;
+            let hit = lines.iter().find(|l| l[0] < b[2] && b[0] < l[2].max(l[0] + 1e-9) && l[1] < b[3] && b[1] < l[3].max(l[1] + 1e-9));
+            assert!(hit.is_none(), "{}: a dimension line {hit:?} runs through the bubble {b:?}", m.sheet(id).unwrap().number);
+        }
+    }
+    assert!(seen > 8, "{seen} bubbles");
+}
+
 /// A view alone on a sheet stands in the middle of the room beside the title block, full
 /// height, not in the middle of the whole sheet (#72).
 #[test]
@@ -1417,4 +1527,106 @@ fn the_levels_left_without_a_plan_are_named() {
     form(&mut m, lv, [0.0, 0.0, 20.0, 12.0], (0.0, 6.0));
     ground(&mut m, bank, [-40.0, -40.0, 60.0, 50.0], "Lawn");
     assert_eq!(super::levels_without_plan(&m).unwrap(), vec!["River Bank".to_string(), "Top of Cornice".to_string()]);
+}
+
+/// Every sheet of the set: a hatch, a door swing, a piece of furniture or a dimension line stops
+/// at the figures and tags standing on it.
+#[test]
+fn no_line_runs_through_a_tag_or_a_figure() {
+    let r = run("en", 2, &DsetOptions::default());
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&r.made);
+    let ctx = ctx_for(&text, &sched);
+    let mut seen = 0;
+    for &id in &r.ids {
+        let c = compose_sheet(&r.m, id, &ctx).unwrap();
+        for (vp, t) in &c.drawing.marks {
+            let super::Mark::Text { pos, h, rot, s, layer } = t else { continue };
+            if vp.is_none() || ![super::TAGS, super::DIMS].contains(layer) || *rot != 0.0 || s.trim().is_empty() {
+                continue;
+            }
+            seen += 1;
+            // the heart of the text, clear of its margins
+            let w = super::annot::text_width(s, *h);
+            let b = [pos[0] + 0.1, pos[1] + 0.1, pos[0] + w - 0.1, pos[1] + 0.6 * h];
+            for (v, m) in &c.drawing.marks {
+                let super::Mark::Line { pts, layer, .. } = m else { continue };
+                let background = [super::HATCH, super::OPEN, super::PROJ, super::BEYOND, super::DIMS].contains(layer);
+                if v != vp || !background {
+                    continue;
+                }
+                for g in pts.windows(2) {
+                    assert!(!super::declutter::crosses(&(g[0], g[1]), b), "sheet {id}: a line of layer {layer} runs through {s:?}");
+                }
+            }
+        }
+    }
+    assert!(seen > 50, "{seen} texts");
+}
+
+/// A duct and the garden are the background of a plan: thin, grey, drawn under the building.
+#[test]
+fn services_and_the_site_stand_back_on_the_plans() {
+    use ddc_geom::mep::{Domain, Section, Shape};
+    use ddc_model::{RunSpec, SystemKind};
+    let (mut m, made) = building(1).unwrap();
+    let lv = made.levels[0];
+    ground(&mut m, lv, [-3.0, -3.0, 33.0, 18.0], "Grass");
+    let sys = m.add_mep_system("Exhaust air", SystemKind::ExhaustAir).unwrap();
+    let s = Section::new(Domain::Duct, Shape::Rect { w: 0.4, h: 0.2 });
+    m.add_mep_run(&RunSpec::new(sys, lv, s, vec![(2.0, 2.0, 2.6), (8.0, 2.0, 2.6)])).unwrap();
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let ctx = ctx_for(&text, &sched);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    let a = m.apply_drawing_set(&p.plan).unwrap();
+    let plan = a
+        .sheets
+        .iter()
+        .copied()
+        .find(|&id| m.sheet(id).unwrap().fields.get(ddc_model::DSET_FIELD).is_some_and(|k| k.starts_with("plan:")))
+        .expect("a plan sheet");
+    let c = compose_sheet(&m, plan, &ctx).unwrap();
+    let grey = |m: &super::Mark| matches!(m, super::Mark::Line { rgb: Some([150, 150, 150]), .. });
+    let back: Vec<usize> = (0..c.drawing.marks.len()).filter(|&k| grey(&c.drawing.marks[k].1)).collect();
+    assert!(!back.is_empty(), "no background lines on the plan");
+    let cut = c.drawing.marks.iter().position(|(_, m)| matches!(m, super::Mark::Line { layer: super::CUT, .. })).unwrap();
+    let thin = super::pen_weights(None, &m.sheet(plan).unwrap().standard, 100.0).unwrap().thin;
+    for k in back {
+        let super::Mark::Line { weight, .. } = &c.drawing.marks[k].1 else { unreachable!() };
+        assert!(*weight <= thin + 1e-9 && k < cut, "line {k} of weight {weight}, the first wall is {cut}");
+    }
+}
+
+/// The building's contour on an elevation is drawn heavier than the edges within it.
+#[test]
+fn elevations_have_a_heavy_contour() {
+    let r = run("en", 2, &DsetOptions::default());
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&r.made);
+    let ctx = ctx_for(&text, &sched);
+    let mut views = 0;
+    for &id in &r.ids {
+        let key = r.m.sheet(id).unwrap().fields.get(ddc_model::DSET_FIELD).cloned().unwrap_or_default();
+        if !key.starts_with("elevations") {
+            continue;
+        }
+        let c = compose_sheet(&r.m, id, &ctx).unwrap();
+        let mut w: Vec<f64> = c
+            .drawing
+            .marks
+            .iter()
+            .filter_map(|(v, m)| match m {
+                super::Mark::Line { weight, layer: super::PROJ, .. } if v.is_some() => Some(*weight),
+                _ => None,
+            })
+            .collect();
+        w.sort_by(f64::total_cmp);
+        assert!(w[w.len() - 1] >= 1.4 * w[w.len() / 2], "sheet {id}: {} over {}", w[w.len() - 1], w[w.len() / 2]);
+        views += 1;
+    }
+    assert!(views > 0);
 }

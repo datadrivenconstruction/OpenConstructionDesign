@@ -231,9 +231,9 @@ fn open(project: Option<&Path>) -> Result<Editor, String> {
     let mut ed = Editor::new_in_memory().map_err(|e| format!("editor: {e}"))?;
     ed.reload().map_err(|e| format!("editor: {e}"))?;
     if let Some(src) = project {
-        let copy = std::env::temp_dir().join(format!(
+        let copy = ddc_model::temp_dir().join(format!(
             "ddc_ai_{}_{}.ddc",
-            std::process::id(),
+            ddc_model::process_id(),
             web_time::SystemTime::now()
                 .duration_since(web_time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_nanos())
@@ -309,7 +309,7 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
         // no snapshots are allowed here: the model is not offered a picture tool the gate refuses
         profile: Profile { images: false, ..req.profile.clone() },
         limits: limits.clone(),
-        session: format!("cli-{}", std::process::id()),
+        session: format!("cli-{}", ddc_model::process_id()),
         allow_snapshots: Arc::new(AtomicBool::new(false)),
         extra_generators: vec![],
         extra_rules: vec![],
@@ -553,14 +553,14 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
 fn tool_run(project: Option<&Path>) -> Result<(Editor, crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
     use crate::ai::session::pure_exec::PureRun;
     let ed = open(project)?;
-    let base = std::env::temp_dir().join(format!("ddc_tool_{}.ddc", std::process::id()));
+    let base = ddc_model::temp_dir().join(format!("ddc_tool_{}.ddc", ddc_model::process_id()));
     let _ = std::fs::remove_file(&base);
     ed.model.snapshot_to(&base).map_err(|e| format!("snapshot: {e}"))?;
     let cfg = SessionCfg {
         provider: ddc_ai::fake::ScriptedProvider::new(vec![]),
         profile: ddc_ai::fake::profile(),
         limits: Limits::default(),
-        session: format!("tool-{}", std::process::id()),
+        session: format!("tool-{}", ddc_model::process_id()),
         allow_snapshots: Arc::new(AtomicBool::new(false)),
         extra_generators: vec![],
         extra_rules: vec![],
@@ -587,7 +587,7 @@ fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun,
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
     let e = ddc_model::AuditEntry {
-        session: format!("tool-{}", std::process::id()),
+        session: format!("tool-{}", ddc_model::process_id()),
         actor: "tool".to_string(),
         event: "apply".to_string(),
         plan: Some(format!("steps={}", compiled.steps.len())),

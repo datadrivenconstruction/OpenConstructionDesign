@@ -271,6 +271,9 @@ pub(super) fn builtin_table(
             Err(_) => Ok(Some(no_set(tr(text, "sheet_list"), text))),
         };
     }
+    if let Some(t) = super::report::table(m, key, ctx.units, text)? {
+        return Ok(Some(t));
+    }
     match key {
         super::dset_area::AREAS => super::dset_area::areas(m, text).map(Some),
         super::dset_area::FINISHES => super::dset_area::finishes(m, text).map(Some),
@@ -323,7 +326,7 @@ pub(super) fn builtin_table(
             let pens = super::sheet_pens(m, s)?.0;
             Ok(Some(legend_lines(&super::pen_weights(pens.as_ref(), &s.standard, denom)?, text)))
         }
-        _ => Ok(None),
+        _ => super::dset_blocks::block(m, key, ctx),
     }
 }
 
@@ -545,7 +548,16 @@ fn draw_mark(
             ];
             let mid = push(add(a, d, len / 2.0), away, &group);
             let c = add(mid, look, -(HEAD_R + 1.5));
-            triangle(pen, add(c, look, HEAD_R + 3.0), c, d, HEAD_R * 0.8);
+            // a solid pointer outside the circle, so the number in it reads whichever way it looks
+            let tip = HEAD_R + 3.0;
+            let half = (HEAD_R / tip).acos();
+            let from = look[1].atan2(look[0]);
+            let mut ring = vec![add(c, look, tip)];
+            ring.extend((0..=8).map(|k| {
+                let a = from + half * (1.0 - k as f64 / 4.0);
+                [c[0] + HEAD_R * a.cos(), c[1] + HEAD_R * a.sin()]
+            }));
+            pen.fill(vec![ring], 0, TAGS);
             head(pen, c, &spec.name, rf);
         }
     }
@@ -617,6 +629,11 @@ fn marks_on(
         for (spec, rf) in marks.iter().filter(|m| m.0.kind == kind) {
             let (a, b) = (tf(spec.a), tf(spec.b));
             draw_mark(&mut pen, spec, a, b, *rf, &wt, &dash, crop, band);
+        }
+        super::declutter::break_dashes(&mut dr.marks, k, from);
+        // a plan without axes and dimensions has no band: the section marks make it
+        if band.is_none() && dr.marks.len() > from {
+            band = Some([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
         }
         if let Some(bd) = band.as_mut() {
             for (_, m) in &dr.marks[from..] {

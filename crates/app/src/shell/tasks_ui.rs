@@ -175,6 +175,10 @@ pub const SOURCES: &[Source] = &[
         cancel: crate::sheet_view::dset_preview_cancel,
     },
     Source {
+        view: crate::sheet_view::dset_check_view,
+        cancel: crate::sheet_view::dset_check_cancel,
+    },
+    Source {
         view: crate::web_files::save_view,
         cancel: crate::web_files::save_cancel,
     },

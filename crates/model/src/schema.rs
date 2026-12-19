@@ -468,6 +468,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     migrate_19_masses(&tx)?;
     crate::sketch::ensure(&tx)?;
     crate::boundary_link::ensure(&tx)?;
+    crate::edge_host::ensure(&tx)?;
     add_sheets(&tx)?;
     crate::sheets::output::migrate(&tx)?;
     add_v22(&tx)?;

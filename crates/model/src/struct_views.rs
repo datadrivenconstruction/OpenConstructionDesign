@@ -140,14 +140,15 @@ impl Model {
         level: Option<i64>,
     ) -> Result<Vec<(&'static str, i64, Mesh, Option<Vec<(V3, V3)>>)>, Error> {
         let mut out = vec![];
-        let cut = self.cut_elements()?;
-        let is_cut = |k: &str, id: i64| cut.iter().any(|c| c.0 == k && c.1 == id);
+        let cut: std::collections::HashSet<(String, i64)> = self.cut_elements()?.into_iter().collect();
+        let is_cut = |k: &str, id: i64| !cut.is_empty() && cut.contains(&(k.to_string(), id));
+        let mut bulk = crate::mass::Bulk::many();
         let built = self.struct_build()?;
         for b in &built.members {
             if level.is_none_or(|l| l == b.level) {
                 let k = if b.kind == "column" { "col" } else { b.kind };
                 // a cut that fails (broken cutter history) shows the element uncut
-                let mesh = match is_cut(k, b.id).then(|| self.joined_body(k, b.id)) {
+                let mesh = match is_cut(k, b.id).then(|| self.joined_body_with(k, b.id, &mut bulk)) {
                     Some(Ok(j)) => j.to_mesh(),
                     _ => b.m.mesh(),
                 };
@@ -174,7 +175,7 @@ impl Model {
                 continue;
             }
             if is_cut("roof", id) {
-                if let Ok(j) = self.joined_body("roof", id) {
+                if let Ok(j) = self.joined_body_with("roof", id, &mut bulk) {
                     out.push(("roof", id, j.to_mesh(), None));
                     continue;
                 }
@@ -202,7 +203,7 @@ impl Model {
                 continue;
             }
             let b = match is_cut("mass", id) {
-                true => self.joined_body("mass", id).or_else(|_| self.mass_body(id)),
+                true => self.joined_body_with("mass", id, &mut bulk).or_else(|_| self.mass_body(id)),
                 false => self.mass_body(id),
             };
             // a broken history is reported by warnings, not by failing every view
@@ -419,5 +420,46 @@ mod tests {
         assert!(s
             .iter()
             .any(|x| x.kind == "column" && x.class == StructClass::Beyond));
+    }
+
+    /// The plan a sheet prints holds the columns in section, the roof of a roof level and the
+    /// edge of a slab no wall covers, as the live plan does.
+    #[test]
+    fn a_printed_plan_holds_columns_roof_and_slab_edge() {
+        use crate::{LineClass, PlanViewSpec, SlabSpec, ViewPrim};
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let top = m.add_level("Roof", 3.0).unwrap();
+        let ct = m.add_catalog_member_type("R 400x400").unwrap();
+        let column = ColumnSpec {
+            level: l,
+            top_level: None,
+            member_type: ct,
+            structural: true,
+            at: (1.0, 1.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let c = m.add_column(&column).unwrap();
+        let st = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+        m.add_slab(&SlabSpec { level: l, slab_type: st, offset: 0.0, outer: ring.clone(), holes: vec![] }).unwrap();
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(45.0); 4], mansard: None };
+        m.add_roof(&RoofSpec { level: top, slab_type: st, offset: 0.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let plan = |level| m.plan_view(&PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+        let v = plan(l);
+        let cut: Vec<_> = v.prims.iter().filter_map(|p| match p {
+            ViewPrim::SectionCut { table: "col", element, rings, .. } => Some((*element, rings.len())),
+            _ => None,
+        }).collect();
+        assert_eq!(cut, [(c, 4)]);
+        let edge = |v: &crate::PlanView, t: &str| v.count(|p| matches!(p, ViewPrim::Edge { table, class: LineClass::Projection, .. } if *table == t));
+        assert_eq!(edge(&v, "slab"), 4);
+        // the ridge stands above the cut plane and is drawn whole all the same
+        let v = plan(top);
+        assert!(edge(&v, "roof") >= 9, "{}", edge(&v, "roof"));
+        assert_eq!(v.count(|p| matches!(p, ViewPrim::SectionCut { .. })), 0);
     }
 }

@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Votre travail est toujours là",
+ "web_keep.body": "Ce navigateur a gardé votre travail non enregistré de {time}. Il est resté sur cet ordinateur et n'a été envoyé nulle part.",
+ "web_keep.open": "Ouvrir",
+ "web_keep.discard": "Abandonner",
+ "web_keep.full": "Plus de place dans le navigateur pour une copie de votre travail. Enregistrez le fichier.",
+ "web_keep.refused": "Ce navigateur ne garde aucune copie de votre travail (fenêtre privée ou stockage bloqué). Enregistrez le fichier.",
+ "web_keep.damaged": "La copie gardée n'a pas pu être ouverte."
+}

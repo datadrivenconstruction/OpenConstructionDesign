@@ -561,6 +561,10 @@ fn even(s0: f64, s1: f64, n: usize) -> Vec<f64> {
     }
 }
 
+/// Places a layout makes at most: far over what a caller accepts, so its own count check refuses
+/// a long path with a small step before the memory is taken.
+const MAX_PLACES: usize = 100_000;
+
 /// Positions along the path on the interval [s0, s1] (ascending).
 pub fn positions(s0: f64, s1: f64, l: PathLayout) -> Vec<f64> {
     let span = s1 - s0;
@@ -576,9 +580,9 @@ pub fn positions(s0: f64, s1: f64, l: PathLayout) -> Vec<f64> {
     }
     match l {
         PathLayout::Fixed(n) => even(s0, s1, n),
-        PathLayout::MaxSpacing(s) => even(s0, s1, (span / s - 1e-9).ceil() as usize + 1),
+        PathLayout::MaxSpacing(s) => even(s0, s1, ((span / s - 1e-9).ceil() as usize).min(MAX_PLACES) + 1),
         PathLayout::Spacing(s) => {
-            let n = (span / s + 1e-9).floor() as usize + 1;
+            let n = ((span / s + 1e-9).floor() as usize).min(MAX_PLACES) + 1;
             let start = s0 + (span - (n - 1) as f64 * s) / 2.0;
             (0..n).map(|k| start + k as f64 * s).collect()
         }
@@ -586,12 +590,12 @@ pub fn positions(s0: f64, s1: f64, l: PathLayout) -> Vec<f64> {
             if 2.0 * end >= span {
                 return positions(s0, s1, PathLayout::MaxSpacing(end_s));
             }
-            let ne = (end / end_s + 1e-9).floor() as usize + 1;
+            let ne = ((end / end_s + 1e-9).floor() as usize).min(MAX_PLACES) + 1;
             let left: Vec<f64> = (0..ne).map(|k| s0 + k as f64 * end_s).collect();
             let right: Vec<f64> = (0..ne).map(|k| s1 - k as f64 * end_s).collect();
             let (a, b) = (left[ne - 1], right[ne - 1]);
             let gap = b - a;
-            let m = ((gap / mid_s - 1e-9).ceil() as usize).saturating_sub(1);
+            let m = ((gap / mid_s - 1e-9).ceil() as usize).min(MAX_PLACES).saturating_sub(1);
             let mut out = left;
             out.extend((1..=m).map(|j| a + gap * j as f64 / (m + 1) as f64));
             out.extend(right.into_iter().rev());

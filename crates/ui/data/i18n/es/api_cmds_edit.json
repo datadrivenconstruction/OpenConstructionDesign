@@ -39,6 +39,7 @@
  "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la cronología de una masa",
  "api.cmd.add_revision_cloud": "Nube de revisión",
  "api.cmd.place_viewport": "Mover, reescalar o centrar una vista en una hoja",
+ "api.cmd.check_drawings": "Comprobar los planos con el modelo",
  "api.cmd.dimension_view": "Cotas de altura y anchura en una sección o alzado",
  "api.cmd.set_view_props": "Cambiar la escala, el nivel de detalle, el rango de vista, el recorte lejano o la plantilla de una vista",
  "api.cmd.join_geometry": "Unir, separar o recortar la geometría de dos elementos, también con un vacío",
@@ -74,5 +75,10 @@
  "api.cmd.add_annotation": "Añadir nota de texto, directriz, región o cota de punto a un plano",
  "api.cmd.match_properties": "Copiar el tipo y los parámetros de una muestra a otros elementos",
  "api.cmd.paste_elements": "Copiar elementos y pegarlos en el sitio, desplazados o en otros niveles",
- "api.cmd.place_foundation": "Zapatas corridas bajo muros o una losa de cimentación sobre un contorno"
+ "api.cmd.place_foundation": "Zapatas corridas bajo muros o una losa de cimentación sobre un contorno",
+ "api.cmd.size_members": "Secciones de pilares y vigas según luz y carga",
+ "api.cmd.brace_frame": "Arriostramiento, muros de cortante o un núcleo para una estructura",
+ "api.cmd.size_foundations": "Cimentación bajo pilares y muros según carga y suelo",
+ "api.cmd.connect_frame": "Uniones en todos los extremos de una estructura",
+ "api.cmd.reinforce_members": "Armadura de todos los elementos de hormigón"
 }

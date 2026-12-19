@@ -7,6 +7,7 @@
 //! the world's zero: courses line up from storey to storey.
 
 use ddc_render::anchor::{self, AnchorSet};
+use std::collections::HashMap;
 
 /// Ends closer than this (metres) are the same joint.
 const JOINT_TOL: f64 = 1e-3;
@@ -25,22 +26,35 @@ pub fn frames(walls: &[([f64; 2], [f64; 2])]) -> Vec<Option<Frame>> {
         (len > 1e-9 && len.is_finite()).then(|| (dx / len, dy / len))
     };
     let dirs: Vec<Option<(f64, f64)>> = walls.iter().map(dir).collect();
-    // the wall that ends where wall `i` starts and runs the same way
-    let before = |i: usize| -> Option<usize> {
-        let d = dirs[i]?;
-        (0..walls.len()).find(|&j| {
-            j != i
-                && dirs[j].is_some_and(|e| e.0 * d.0 + e.1 * d.1 > STRAIGHT_COS)
-                && (walls[j].1[0] - walls[i].0[0]).hypot(walls[j].1[1] - walls[i].0[1]) < JOINT_TOL
+    // wall ends by cell; twice the tolerance wide, so a joint lies in the cell or next to it
+    let cell = |p: [f64; 2]| p.map(|x| (x / (2.0 * JOINT_TOL)).floor() as i64);
+    let mut ends: HashMap<[i64; 2], Vec<usize>> = HashMap::new();
+    for (j, w) in walls.iter().enumerate().filter(|(j, _)| dirs[*j].is_some()) {
+        ends.entry(cell(w.1)).or_default().push(j);
+    }
+    // the first wall that ends where wall `i` starts and runs the same way
+    let before: Vec<Option<usize>> = (0..walls.len())
+        .map(|i| {
+            let (d, c) = (dirs[i]?, cell(walls[i].0));
+            let near = (-1..=1).flat_map(|x| (-1..=1).map(move |y| [c[0].saturating_add(x), c[1].saturating_add(y)]));
+            near.filter_map(|k| ends.get(&k))
+                .flatten()
+                .copied()
+                .filter(|&j| {
+                    j != i
+                        && dirs[j].is_some_and(|e| e.0 * d.0 + e.1 * d.1 > STRAIGHT_COS)
+                        && (walls[j].1[0] - walls[i].0[0]).hypot(walls[j].1[1] - walls[i].0[1]) < JOINT_TOL
+                })
+                .min()
         })
-    };
+        .collect();
     (0..walls.len())
         .map(|i| {
             dirs[i]?;
             // walk back to the first wall of the run; the step limit stops a malformed loop
             let mut head = i;
             for _ in 0..walls.len() {
-                match before(head) {
+                match before[head] {
                     Some(j) if j != i => head = j,
                     _ => break,
                 }
@@ -113,6 +127,54 @@ mod tests {
         for x in &f {
             assert_eq!(x.unwrap().0, [0.0, 0.0]);
         }
+    }
+
+    /// The frames by definition: every wall compared with every other.
+    fn by_search(walls: &[([f64; 2], [f64; 2])]) -> Vec<Option<Frame>> {
+        let dir = |w: &([f64; 2], [f64; 2])| {
+            let (dx, dy) = (w.1[0] - w.0[0], w.1[1] - w.0[1]);
+            let len = dx.hypot(dy);
+            (len > 1e-9).then(|| (dx / len, dy / len))
+        };
+        let before = |i: usize| {
+            let d = dir(&walls[i])?;
+            (0..walls.len()).find(|&j| {
+                j != i
+                    && dir(&walls[j]).is_some_and(|e| e.0 * d.0 + e.1 * d.1 > STRAIGHT_COS)
+                    && (walls[j].1[0] - walls[i].0[0]).hypot(walls[j].1[1] - walls[i].0[1]) < JOINT_TOL
+            })
+        };
+        (0..walls.len())
+            .map(|i| {
+                dir(&walls[i])?;
+                let mut head = i;
+                for _ in 0..walls.len() {
+                    match before(head) {
+                        Some(j) if j != i => head = j,
+                        _ => break,
+                    }
+                }
+                let d = dir(&walls[head])?;
+                Some((walls[head].0, d.1.atan2(d.0)))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_lookup_by_cell_finds_what_a_full_search_finds() {
+        // joints a little off on both sides of the tolerance, negative coordinates, doubles
+        let mut w = vec![];
+        for k in 0..400_i32 {
+            let (i, j) = (f64::from(k % 20 - 10), f64::from(k / 20 - 10));
+            let off = f64::from(k % 7 - 3) * 0.4e-3;
+            w.push(([i * 3.0 + off, j * 3.0], [(i + 1.0) * 3.0, j * 3.0 + off]));
+            w.push(([i * 3.0, j * 3.0 - off], [i * 3.0 + off, (j + 1.0) * 3.0]));
+            if k % 50 == 0 {
+                w.push(([i * 3.0, j * 3.0], [(i + 1.0) * 3.0, j * 3.0]));
+                w.push(([i, j], [i, j]));
+            }
+        }
+        assert_eq!(frames(&w), by_search(&w));
     }
 
     #[test]

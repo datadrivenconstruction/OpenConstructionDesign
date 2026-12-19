@@ -234,6 +234,8 @@ pub enum Entry {
         opts: Box<crate::ai::sched_tool::ExportOpts>,
         saved: bool,
     },
+    /// Text documents offered as one PDF; the card saves as `data.export_documents` does.
+    DocsExport(crate::doc_export::Card),
     /// Sheets offered for one DWG file; the card runs `data.export_dwg`.
     DwgExport {
         numbers: Vec<String>,
@@ -390,6 +392,8 @@ pub enum Action {
     Export(usize),
     /// The card of a DWG offer: run `data.export_dwg` for its sheets.
     ExportDwg(usize),
+    /// The card of the text documents: save them and say how it ended.
+    ExportDocs(usize),
     OpenSchedule(usize),
     ExportSchedule(usize),
     SaveRule(usize),
@@ -697,12 +701,23 @@ pub struct PanelUi {
 }
 
 thread_local! {
-    static PANEL: RefCell<PanelUi> = RefCell::new(PanelUi::default());
+    /// `None` while a frame holds the conversation ([`take_panel`]).
+    static PANEL: RefCell<Option<PanelUi>> = const { RefCell::new(None) };
+}
+
+/// The conversation, taken out for one frame; [`put_panel`] brings it back. Nothing stands in for
+/// it meanwhile: a fresh panel in every frame would cost more than drawing it.
+fn take_panel() -> PanelUi {
+    PANEL.with(|p| p.borrow_mut().take()).unwrap_or_default()
+}
+
+fn put_panel(st: PanelUi) {
+    PANEL.with(|p| *p.borrow_mut() = Some(st));
 }
 
 /// The Apply asked for in the last frame ([`crate::ai::apply_job::request`]).
 pub fn apply_asked(app: &mut EditorApp, rev: u64) {
-    PANEL.with(|p| p.borrow_mut().apply_now(app, rev, true));
+    with(|p| p.apply_now(app, rev, true));
 }
 
 /// An Apply whose write ran on a worker is finished with the model back: the receipt, the toast.
@@ -712,7 +727,7 @@ pub fn applied(
     done: Option<crate::ai::apply_verify::Written>,
     parts: Vec<crate::ai::exec::Part>,
 ) {
-    PANEL.with(|p| p.borrow_mut().finish_apply(app, job, done, parts));
+    with(|p| p.finish_apply(app, job, done, parts));
 }
 
 /// Files dropped on the window: over the open chat they attach (true), elsewhere they open.
@@ -753,7 +768,8 @@ pub(crate) fn card_folded() -> Option<bool> {
 }
 
 fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
-    PANEL.with(|p| f(&mut p.borrow_mut()))
+    // called inside a frame (the panel is out): a bare one answers, and is gone with the frame
+    PANEL.with(|p| f(p.borrow_mut().get_or_insert_with(PanelUi::default)))
 }
 
 /// Opens the checks tab on the findings of the last kept run.
@@ -1156,6 +1172,7 @@ impl PanelUi {
                 UiEvent::DwgOffer { numbers, n, path } => {
                     self.log.push(Entry::DwgExport { numbers, n, path, saved: false })
                 }
+                UiEvent::DocsOffer { keys } => self.log.push(Entry::DocsExport(crate::doc_export::Card::new(keys))),
                 UiEvent::View(cmd) => self.view_q.push(cmd),
                 UiEvent::FamilyDraft {
                     name,
@@ -2214,6 +2231,11 @@ impl PanelUi {
                     }
                 }
             }
+            Action::ExportDocs(i) => {
+                if let Some(Entry::DocsExport(card)) = self.log.get_mut(i) {
+                    card.press(app, None);
+                }
+            }
             Action::OpenSchedule(i) => {
                 // the same path as the table's "save as schedule": a view in the browser
                 if let Some(Entry::Schedule { made, .. }) = self.log.get(i) {
@@ -2619,7 +2641,7 @@ pub fn panel_shown() -> bool {
 
 /// Before the central area: the panel takes its width from it.
 pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
-    let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    let mut st = take_panel();
     st.init(app);
     if app.prefs.ai_panel_open != st.seen_open {
         st.seen_open = app.prefs.ai_panel_open;
@@ -2774,7 +2796,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     }
     st.save_chat(app);
     SHOWN.with(|v| v.set(st.visible()));
-    PANEL.with(|p| *p.borrow_mut() = st);
+    put_panel(st);
     // after the panel state is back: the command may open views that read it
     for id in offline {
         app.run(id);

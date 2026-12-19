@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Редове, които не се показват: {n}",
  "sheets.paper.warn_hidden": "„{title}“: редове, които не се показват: {n}",
  "sheets.paper.warn_clipped": "„{title}“: текст, отрязан в редове: {n}",
+ "sheets.paper.warn_heavy": "„{title}“: моделът е твърде голям за един изглед; обекти, които липсват или не скриват нищо зад себе си: {n}",
  "sheets.paper.warn_revisions": "По-стари ревизии не се показват: {n}",
  "sheets.print.hint": "Полета: {number}, {name}",
  "sheets.print.progress": "{n} от {of}: {sheet}",

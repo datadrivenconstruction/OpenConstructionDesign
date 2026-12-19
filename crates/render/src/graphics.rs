@@ -497,6 +497,31 @@ impl FrameFx {
         }
     }
 
+    /// A realistic picture is worth its light whatever the level: the still frame always takes the
+    /// sun's shadow (one map), occlusion and material images. In motion a level that has no
+    /// shadow budget stays as light as before, images aside.
+    pub fn with_full_still(mut self, moving: bool) -> Self {
+        if !self.realistic {
+            return self;
+        }
+        self.textures = true;
+        let bare = self.shadow_px == 0;
+        if bare {
+            self.shadow_px = 2048;
+        }
+        if self.ao_alloc == AoMode::Off {
+            self.ao_alloc = AoMode::Low;
+        }
+        if moving {
+            self.shadows &= !bare;
+            self.shadows_live &= !bare;
+        } else {
+            (self.shadows, self.shadows_live, self.materials) = (true, true, true);
+            self.ao = self.ao_alloc;
+        }
+        self
+    }
+
     /// Internal target size for a window-sized view.
     pub fn scaled(&self, full: (u32, u32)) -> (u32, u32) {
         let s = self.scale.clamp(0.1, 1.0);
@@ -660,6 +685,31 @@ mod tests {
         assert_eq!(PerfLevel::from_legacy("high"), PerfLevel::Quality);
         assert_eq!(PerfLevel::from_legacy("on"), PerfLevel::Quality);
         assert_eq!(PerfLevel::from_legacy("auto"), PerfLevel::Auto);
+    }
+
+    #[test]
+    fn a_still_realistic_frame_takes_the_light_a_weak_level_has_no_budget_for() {
+        let bare = FrameFx {
+            realistic: true,
+            shadow_px: 0,
+            shadows: false,
+            shadows_live: false,
+            ao: AoMode::Off,
+            ao_alloc: AoMode::Off,
+            textures: false,
+            ..FrameFx::from_quality(Quality::High)
+        };
+        let still = bare.with_full_still(false);
+        assert!(still.shadows && still.shadow_px > 0 && still.textures);
+        assert!(still.ao != AoMode::Off);
+        let moving = bare.with_full_still(true);
+        assert!(!moving.shadows && !moving.shadows_live, "motion stays as light as before");
+        assert!(moving.ao == AoMode::Off);
+        // the targets stay allocated, so stopping does not rebuild them
+        assert_eq!(moving.shadow_px, still.shadow_px);
+        assert!(moving.ao_alloc == still.ao_alloc);
+        let plain = FrameFx { realistic: false, ..bare }.with_full_still(false);
+        assert!(!plain.shadows && plain.shadow_px == 0 && !plain.textures, "other styles are untouched");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! What the country of the project asks of a drawing set: the coarsest scale of its views and
-//! the north arrow of its plans. No country, nothing asked.
+//! What the country of the project asks of a drawing set: the coarsest scale of its views (no
+//! country, nothing asked); and the north arrow, which stands on every plan of a set.
 
 use ddc_model::country_profile::Val;
 use ddc_model::Model;
@@ -74,15 +74,15 @@ pub struct North {
 }
 
 impl North {
-    /// The arrow of the floor plans when the project's country asks for one.
-    pub(super) fn of(m: &Model, standard: &str, ctx: &Ctx) -> Result<Option<North>, SheetError> {
-        let f = m.country_field("north.on").map_err(me)?;
-        let asked = match f.plain().map(|v| &v.value) {
-            Some(Val::List(l)) => l.iter().any(|s| s == "floor_plan"),
-            _ => false,
-        };
-        if !asked {
-            return Ok(None);
+    /// The arrow of the floor plans: every plan `of_set` has one; a sheet made by hand only where
+    /// the project's country asks for it.
+    pub(super) fn of(m: &Model, standard: &str, ctx: &Ctx, of_set: bool) -> Result<Option<North>, SheetError> {
+        if !of_set {
+            let f = m.country_field("north.on").map_err(me)?;
+            match f.plain().map(|v| &v.value) {
+                Some(Val::List(l)) if l.iter().any(|s| s == "floor_plan") => {}
+                _ => return Ok(None),
+            }
         }
         Ok(Some(North {
             deg: m.site().map_err(me)?.north_deg,

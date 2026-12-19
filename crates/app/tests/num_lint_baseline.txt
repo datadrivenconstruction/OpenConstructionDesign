@@ -21,7 +21,6 @@ crates/io/src/drawing_model/textfmt.rs 1
 crates/io/src/dxf/annot.rs 2
 crates/io/src/dxf/bridge.rs 1
 crates/io/src/dxf/entities.rs 1
-crates/io/src/dxf/expand.rs 2
 crates/io/src/dxf/lower.rs 1
 crates/io/src/dxf/mod.rs 1
 crates/io/src/dxf/reader.rs 2

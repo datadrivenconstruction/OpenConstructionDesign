@@ -35,6 +35,7 @@ pub mod delete_deps;
 pub mod hist;
 pub mod opening_fill;
 pub mod levels;
+pub(crate) mod level_scenes;
 pub mod ops_run;
 pub mod family_swap;
 pub mod wall_mass;
@@ -254,10 +255,12 @@ pub struct OpBefore {
     dups: crate::room_watch::Dups,
 }
 
-/// An operation written by [`op_write`]: whether it wrote rows, and the problems its follow found.
+/// An operation written by [`op_write`]: whether it wrote rows, and what its follow found.
 pub struct OpWritten {
     pub wrote: Result<bool, ddc_model::Error>,
     pub follow: Vec<(i64, ddc_model::MepIssue)>,
+    /// Railings whose edge the operation removed.
+    pub loose: Vec<i64>,
 }
 
 /// The write of [`Editor::run_op`] on whichever thread holds the model: a refused op undoes all
@@ -265,8 +268,9 @@ pub struct OpWritten {
 pub fn op_write(m: &mut Model, f: &OpFn) -> OpWritten {
     // the follow problems are kept per thread: only this op's are reported
     ddc_model::take_follow_problems();
+    ddc_model::take_loose_railings();
     let wrote = m.step(|m| (f.0)(m)).map(|((), w)| w);
-    OpWritten { wrote, follow: ddc_model::take_follow_problems() }
+    OpWritten { wrote, follow: ddc_model::take_follow_problems(), loose: ddc_model::take_loose_railings() }
 }
 
 /// A replayable model operation for [`Editor::run_op`].
@@ -347,6 +351,8 @@ pub struct Editor {
     pub status_entry: Option<u64>,
     /// Rooms that lost their enclosure after wall edits; see `room_watch.rs`.
     pub room_watch: crate::room_watch::Watch,
+    /// Railings the last operation set free, until the status line tells it; see `status.rs`.
+    pub(crate) loose_rails: crate::status::Kept,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
     /// Grows on every model change (for rebuilding 3D).
@@ -581,6 +587,7 @@ impl Editor {
             pending_delete: None,
             pick_filter: Default::default(),
             room_watch: Default::default(),
+            loose_rails: Default::default(),
             undo_kept: vec![],
             revision: 0,
             levels_memo: Default::default(),
@@ -1404,7 +1411,7 @@ impl Editor {
 
     /// Bodies of wall `i`'s projecting profiles (a groove is only in quantities) and of the
     /// tiers of a composite wall; world coordinates.
-    fn edit_meshes(&self, i: usize, s: &Strip) -> (Vec<ddc_geom::mesh::Mesh>, bool) {
+    fn edit_meshes(&self, i: usize, s: &Strip, openings: &[&Placed]) -> (Vec<ddc_geom::mesh::Mesh>, bool) {
         use ddc_geom::wall_edit::{FacadeHole, SweepOn};
         let tol = Tol::default();
         let w = &self.walls[i];
@@ -1435,10 +1442,8 @@ impl Editor {
             }
             out.push(m);
         };
-        let holes: Vec<FacadeHole> = self
-            .openings
+        let holes: Vec<FacadeHole> = openings
             .iter()
-            .filter(|o| o.wall == w.id)
             .map(|o| (o.along, o.along + o.width, o.sill, o.sill + o.height))
             .collect();
         for (_, sw) in self.model.wall_sweeps(w.id).unwrap_or_default() {
@@ -2065,6 +2070,7 @@ impl Editor {
         if note.is_some() {
             self.status = note;
         }
+        self.loose_rails = crate::status::Kept::new(w.loose.len());
         self.settle_status();
         r
     }
@@ -2516,13 +2522,17 @@ impl Editor {
         let lod = crate::view_gfx_ui::lod_3d(&self.model);
         let mut meshes = vec![];
         let mut issues = vec![];
+        let mut on_wall: HashMap<i64, Vec<&Placed>> = HashMap::new();
+        for o in &self.openings {
+            on_wall.entry(o.wall).or_default().push(o);
+        }
+        let openings = |wall: i64| on_wall.get(&wall).map_or(&[][..], |v| v.as_slice());
         let ops: Vec<Vec<ddc_geom::layered::Opening>> = self
             .walls
             .iter()
             .map(|w| {
-                self.openings
+                openings(w.id)
                     .iter()
-                    .filter(|o| o.wall == w.id)
                     .map(|o| ddc_geom::layered::Opening {
                         along: o.along,
                         width: o.width,
@@ -2592,7 +2602,7 @@ impl Editor {
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
-            let (extra, stacked) = self.edit_meshes(i, s);
+            let (extra, stacked) = self.edit_meshes(i, s, openings(self.walls[i].id));
             for m in &extra {
                 meshes.push(mesh(i as u32, 4, m));
             }

@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "سطرهای نمایش داده نشده: {n}",
  "sheets.paper.warn_hidden": "«{title}»: سطرهای نمایش داده نشده: {n}",
  "sheets.paper.warn_clipped": "«{title}»: متن در سطرها بریده شد: {n}",
+ "sheets.paper.warn_heavy": "«{title}»: مدل برای یک نما بسیار بزرگ است؛ اشیایی که رسم نشده‌اند یا پشت خود را نمی‌پوشانند: {n}",
  "sheets.paper.warn_revisions": "بازبینی‌های قدیمی‌تر نمایش داده نشدند: {n}",
  "sheets.print.hint": "فیلدها: {number}، {name}",
  "sheets.print.progress": "{n} از {of}: {sheet}",

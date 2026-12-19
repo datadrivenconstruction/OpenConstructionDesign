@@ -34,8 +34,10 @@ fn system_prompt(locale: &str, note: &str) -> String {
     format!("{}{note}\n\nThe person's interface language: `{locale}`.\n", system_base().trim_end())
 }
 pub const ACTOR_CHAT: &str = "chat";
-const MAX_RETRIES: u32 = crate::limits::RETRIES.u32v();
-const MAX_RETRY_WAIT_S: u64 = crate::limits::RETRY_WAIT.n();
+pub(crate) const MAX_RETRIES: u32 = crate::limits::RETRIES.u32v();
+pub(crate) const MAX_RETRY_WAIT_S: u64 = crate::limits::RETRY_WAIT.n();
+/// The first wait where the refusal names none; each next one is longer by as much.
+pub(crate) const RETRY_BACKOFF: Duration = Duration::from_secs(1);
 const IMAGE_TOKENS: u64 = 1500;
 const CANCEL_POLL: Duration = Duration::from_millis(50);
 const TRUNCATED: &str = "…[truncated]";
@@ -861,7 +863,7 @@ impl Conversation {
             cancel,
             messages,
             session: Usage::default(),
-            backoff: Duration::from_secs(1),
+            backoff: RETRY_BACKOFF,
             nonce: boundary_nonce(),
             loaded: Default::default(),
             load_order: Vec::new(),
@@ -1754,6 +1756,8 @@ impl Conversation {
         ev: &mut dyn FnMut(ConvoEvent),
     ) -> Result<StepAcc, ProviderError> {
         let mut attempts = 0u32;
+        // the browser cannot wait inside a frame: there the mailbox asks the host again
+        let retries = if cfg!(target_arch = "wasm32") { 0 } else { MAX_RETRIES };
         loop {
             let req = ChatRequest {
                 model: self.profile.model_for(self.role),
@@ -1775,7 +1779,7 @@ impl Conversation {
                     return Ok(acc);
                 }
                 Err(ProviderError::RateLimited { retry_after_s })
-                    if attempts < MAX_RETRIES && !acc.any =>
+                    if attempts < retries && !acc.any =>
                 {
                     match retry_after_s {
                         Some(s) => Duration::from_secs(u64::from(s).min(MAX_RETRY_WAIT_S)),
@@ -1784,7 +1788,7 @@ impl Conversation {
                 }
                 // waiting for the host page is no failure: the turn waits, nothing is retried
                 Err(e) if crate::host_bridge::is_pending(&e) => return Err(e),
-                Err(ProviderError::Network(_)) if attempts < MAX_RETRIES && !acc.any => {
+                Err(ProviderError::Network(_)) if attempts < retries && !acc.any => {
                     self.backoff * (attempts + 1)
                 }
                 Err(e) => return Err(e),

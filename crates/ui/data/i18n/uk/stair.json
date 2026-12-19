@@ -11,6 +11,11 @@
  "stair.broken": "Ці сходи не відповідають своїм рівням",
  "railing.host_stair": "На сходах #{id}",
  "railing.host_path": "Креслене огородження",
+ "railing.host_ramp": "На пандусі #{id}",
+ "railing.host_floor": "На перекритті #{id}",
+ "railing.follows_host": "Слідує за основою: щоб змінити шлях, змініть основу",
+ "railing.select_host": "Вибрати основу",
+ "railing.edge_gone": "Огородження залишилися на місці, їхнього краю більше немає: {n}",
  "railing.length": "Довжина",
  "stair.deleted_with": "з {n} огородженнями"
 }

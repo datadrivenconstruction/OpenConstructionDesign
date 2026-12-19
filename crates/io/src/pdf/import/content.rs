@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use super::clip::{self, Rect};
 use super::lexer::{Dict, Obj, Parser, Tok};
 use super::objects::Document;
 use super::{PageDrawing, PageImage, PathSeg, Shape, SubPath, TextRun, P};
@@ -61,6 +62,10 @@ struct Gs {
     th: f64,
     tl: f64,
     rise: f64,
+    /// Bounds of the clip region, sheet mm.
+    clip: Option<Rect>,
+    /// The fill colour is a tiling or shading pattern.
+    pattern: bool,
 }
 
 fn rgb(c: [f64; 3]) -> [u8; 3] {
@@ -433,6 +438,8 @@ struct Run {
     /// Nested BDC beyond the stack limit: their EMCs are ignored.
     mc_over: usize,
     base_layer: Option<usize>,
+    /// "W" was read: the next painting operator sets the clip.
+    clip: bool,
 }
 
 impl<'d> Interp<'d> {
@@ -446,6 +453,11 @@ impl<'d> Interp<'d> {
             points: 0,
             fonts: HashMap::new(),
         }
+    }
+
+    /// Counts content that has no place in the drawing.
+    fn skip(&mut self, what: &str) {
+        *self.out.skipped.entry(what.to_string()).or_default() += 1;
     }
 
     fn layer(&mut self, name: String) -> usize {
@@ -571,6 +583,8 @@ impl<'d> Interp<'d> {
             th: 1.0,
             tl: 0.0,
             rise: 0.0,
+            clip: None,
+            pattern: false,
         };
         self.run(content, &res, gs, None, 0);
     }
@@ -601,6 +615,7 @@ impl<'d> Interp<'d> {
             mc: vec![],
             mc_over: 0,
             base_layer,
+            clip: false,
         };
         let mut p = Parser::new(content, 0, false);
         let mut args: Vec<Obj> = Vec::with_capacity(16);
@@ -647,15 +662,16 @@ impl<'d> Interp<'d> {
                     }
                 }
                 b"G" => (gs.scs, gs.stroke) = (Cs::Gray, rgb([n(0); 3])),
-                b"g" => (gs.fcs, gs.fill) = (Cs::Gray, rgb([n(0); 3])),
+                b"g" => (gs.fcs, gs.fill, gs.pattern) = (Cs::Gray, rgb([n(0); 3]), false),
                 b"RG" => (gs.scs, gs.stroke) = (Cs::Rgb, rgb([n(0), n(1), n(2)])),
-                b"rg" => (gs.fcs, gs.fill) = (Cs::Rgb, rgb([n(0), n(1), n(2)])),
+                b"rg" => (gs.fcs, gs.fill, gs.pattern) = (Cs::Rgb, rgb([n(0), n(1), n(2)]), false),
                 b"K" => {
                     gs.scs = Cs::Cmyk;
                     gs.stroke = color(Cs::Cmyk, &[n(0), n(1), n(2), n(3)]).unwrap_or([0; 3]);
                 }
                 b"k" => {
                     gs.fcs = Cs::Cmyk;
+                    gs.pattern = false;
                     gs.fill = color(Cs::Cmyk, &[n(0), n(1), n(2), n(3)]).unwrap_or([0; 3]);
                 }
                 b"CS" | b"cs" => {
@@ -669,12 +685,16 @@ impl<'d> Interp<'d> {
                     } else {
                         gs.fcs = cs;
                         gs.fill = [0; 3];
+                        gs.pattern = false;
                     }
                 }
                 b"SC" | b"SCN" | b"sc" | b"scn" => {
                     let v = nums(&args);
                     let stroke = op[0] == b'S';
                     let cs = if stroke { gs.scs } else { gs.fcs };
+                    if !stroke {
+                        gs.pattern = args.last().is_some_and(|a| a.name().is_some());
+                    }
                     if let Some(c) = color(cs, &v) {
                         if stroke {
                             gs.stroke = c;
@@ -734,6 +754,8 @@ impl<'d> Interp<'d> {
                     });
                     r.cur = Some(c(x, y));
                 }
+                b"W" | b"W*" => r.clip = true,
+                b"sh" => self.skip("SHADING"),
                 b"S" | b"s" | b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*" | b"n" => {
                     if matches!(op, b"s" | b"b" | b"b*") {
                         if let Some(s) = r.path.last_mut() {
@@ -744,11 +766,18 @@ impl<'d> Interp<'d> {
                     let fill = matches!(op, b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*");
                     let subpaths = std::mem::take(&mut r.path);
                     r.cur = None;
+                    // the clip of "W" holds from the next object on
+                    let region = std::mem::take(&mut r.clip).then(|| clip::bounds(&subpaths)).flatten();
                     if (stroke || fill) && !subpaths.is_empty() {
                         let sc = gs.ctm[0] * gs.ctm[3] - gs.ctm[1] * gs.ctm[2];
                         let k = sc.abs().sqrt();
                         let layer = self.cur_layer(&r);
-                        self.out.shapes.push(Shape {
+                        if fill && gs.pattern {
+                            self.skip("PATTERN FILL");
+                        }
+                        let sh = Shape {
+                            fill_rgb: (fill && !gs.pattern).then_some(gs.fill),
+                            even_odd: matches!(op, b"f*" | b"B*" | b"b*"),
                             subpaths,
                             stroke,
                             fill,
@@ -756,7 +785,11 @@ impl<'d> Interp<'d> {
                             width_mm: gs.lw * k,
                             dash: gs.dash.iter().map(|v| v * k).collect(),
                             layer,
-                        });
+                        };
+                        self.out.shapes.extend(clip::shape(sh, gs.clip));
+                    }
+                    if let Some(b) = region {
+                        gs.clip = Some(clip::meet(gs.clip, b));
                     }
                 }
                 b"BT" => {
@@ -834,7 +867,10 @@ impl<'d> Interp<'d> {
                         r.mc.pop();
                     }
                 }
-                b"BI" => skip_inline_image(&mut p),
+                b"BI" => {
+                    self.skip("IMAGE");
+                    skip_inline_image(&mut p)
+                }
                 _ => {}
             }
             args.clear();
@@ -874,8 +910,12 @@ impl<'d> Interp<'d> {
 
     fn show(&mut self, r: &mut Run, gs: &Gs, items: &[Obj]) {
         let Some(font) = gs.font.clone() else {
+            if items.iter().any(|o| matches!(o, Obj::Str(s) if !s.is_empty())) {
+                self.skip("TEXT (no font)");
+            }
             return;
         };
+        let mut codes = 0;
         let trm = mul(&r.tm, &gs.ctm);
         let pos = apply(&trm, 0.0, gs.rise);
         let height = vec_len(&trm, 0.0, gs.fs);
@@ -885,6 +925,7 @@ impl<'d> Interp<'d> {
             match it {
                 Obj::Str(b) => {
                     for (code, len) in font.codes(b) {
+                        codes += 1;
                         font.unicode(code, &mut s);
                         let ws = if len == 1 && code == 32 { gs.tw } else { 0.0 };
                         let tx = (font.width(code) * gs.fs + gs.tc + ws) * gs.th;
@@ -900,6 +941,19 @@ impl<'d> Interp<'d> {
             }
         }
         let s: String = s.chars().filter(|c| *c != '\0').collect();
+        if s.is_empty() && codes > 0 {
+            self.skip("TEXT (no character map)");
+        }
+        let trm1 = mul(&r.tm, &gs.ctm);
+        let end = apply(&trm1, 0.0, gs.rise);
+        if let Some(c) = gs.clip {
+            let out = |k: usize| {
+                pos[k].max(end[k]) + height < c[k] || pos[k].min(end[k]) - height > c[k + 2]
+            };
+            if out(0) || out(1) {
+                return;
+            }
+        }
         if s.trim().is_empty() || !(pos[0].is_finite() && pos[1].is_finite() && height.is_finite())
         {
             return;
@@ -925,6 +979,7 @@ impl<'d> Interp<'d> {
         };
         let Obj::Stream(d, raw) = &*o else { return };
         if self.doc.get_in(d, b"Subtype").name() == Some(b"Image") {
+            self.skip("IMAGE");
             if let Some(list) = self.images.as_mut() {
                 if let Some((w, h, pixels)) = super::image::read(self.doc, d, raw) {
                     // the picture fills the unit square of its matrix: row 0 at y = 1
@@ -954,6 +1009,17 @@ impl<'d> Interp<'d> {
             let v: Vec<f64> = m.iter().map(|x| x.num().unwrap_or(0.0)).collect();
             if v.len() == 6 {
                 g.ctm = mul(&[v[0], v[1], v[2], v[3], v[4], v[5]], &g.ctm);
+            }
+        }
+        if let Some(b) = super::rect(&self.doc.get_in(d, b"BBox"), self.doc) {
+            let c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(|p| apply(&g.ctm, p[0], p[1]));
+            let area = SubPath {
+                start: c[0],
+                segs: c[1..].iter().map(|p| PathSeg::Line(*p)).collect(),
+                closed: true,
+            };
+            if let Some(b) = clip::bounds([&area]) {
+                g.clip = Some(clip::meet(g.clip, b));
             }
         }
         let fres = self.doc.get_in(d, b"Resources");

@@ -192,6 +192,12 @@ fn drop_if_empty(db: &Connection, args: &[Value]) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Undo statements moved from one list to another on this thread.
+    pub(crate) static MOVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[derive(Default)]
 pub(crate) struct Inv(Vec<(String, Vec<Value>)>);
 
@@ -202,6 +208,8 @@ impl Inv {
     }
 
     pub fn then(mut self, mut other: Inv) -> Self {
+        #[cfg(test)]
+        MOVED.with(|n| n.set(n.get() + other.0.len()));
         self.0.append(&mut other.0);
         self
     }
@@ -410,8 +418,13 @@ impl Model {
         f: impl FnOnce(&Connection) -> Result<(T, i64, Inv), Error>,
     ) -> Result<T, Error> {
         let _all = crate::perf::span("model.op");
+        // only a copy that can be thrown away has a stop: its caller takes the whole change back
+        if self.stop.is_some() && ddc_geom::cancel::requested() {
+            return Err(Error::Cancelled);
+        }
         crate::struct_ext::clear_stash();
         let tx = scope(&mut self.db)?;
+        let start = crate::changes::tx_mark(&self.tracker);
         let pre = crate::perf::span("model.op.pre");
         let orphans = if crate::derives(kind) {
             orphan_dims(&tx)?.then(orphan_measures(&tx)?)
@@ -425,6 +438,9 @@ impl Model {
         let body = crate::perf::span("model.op.body");
         let (out, element, inv) = f(&tx)?;
         drop(body);
+        // the component of a door or window goes with its opening and stays linked to it
+        let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
+        let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;
         // roof layers, material conductivity and level elevation change the roof underside and the load-bearing layer;
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
@@ -440,6 +456,10 @@ impl Model {
             inv
         };
         let passes = crate::perf::span("model.op.passes");
+        // railings follow the hosts written so far; those of a deleted host go before the cascades
+        let rows = crate::changes::tx_rows(&self.tracker, start, &crate::edge_host::WATCH);
+        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
+        let followed = crate::changes::tx_mark(&self.tracker);
         // related distributions and host tags: their snapshots come first (undo runs in order)
         let inv = if crate::derives(kind) {
             // relayout first, as before the gating: the cascade sees what it deleted
@@ -459,6 +479,9 @@ impl Model {
         // outline edges linked to walls follow them in the same step
         let touch = crate::changes::touch_of(&self.tracker);
         let inv = crate::boundary_link::after_op(&tx, &touch, inv)?;
+        // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
+        let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
+        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
         // solid attachments to deleted hosts are removed in the same entry
         // only tables this operation deleted from or wrote to can leave dangling rows
         let t = crate::changes::touch_of(&self.tracker);
@@ -764,6 +787,10 @@ impl Model {
     /// a rollback of n entries costs one regeneration, not n.
     pub(crate) fn undo_to(&mut self, seq: i64) -> Result<usize, Error> {
         let _s = crate::perf::span("model.undo_to");
+        ddc_geom::cancel::shielded(|| self.undo_to_now(seq))
+    }
+
+    fn undo_to_now(&mut self, seq: i64) -> Result<usize, Error> {
         let tx = scope(&mut self.db)?;
         let mut n = 0;
         loop {

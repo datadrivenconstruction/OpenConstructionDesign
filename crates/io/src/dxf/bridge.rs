@@ -11,8 +11,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use ddc_model::{Error, Model};
 use rusqlite::{params, Connection};
 
+use super::lower::{Fill, Lowered};
 use super::{
-    Arc, AttDef, Attrib, Block, Circle, Common, DxfDocument, Entity, Insert, Layer, Line,
+    Arc, AttDef, Attrib, Block, Circle, Common, DxfDocument, Entity, ExpandOptions, Insert, Layer, Line,
     LineType, LwPolyline, LwVertex, MText, Pair, Text,
 };
 use super::ltypes;
@@ -44,15 +45,29 @@ pub struct ImportReport {
     pub renamed_blocks: usize,
     /// Blocks whose name and content match an existing block, not imported again.
     pub reused_blocks: usize,
+    /// Solids of model space placed as 3D meshes.
+    pub solids: usize,
     /// ELLIPSE and SPLINE records turned into editable polylines.
     pub curves: usize,
     /// Dropped entities by kind: spline, ellipse, mtext, dimension, leader, solid, proxy, others.
     pub dropped: BTreeMap<String, usize>,
+    /// The same entities by the type name in the file, for the report.
+    pub dropped_types: BTreeMap<String, usize>,
+    /// Entities of paper layouts, left out when the file has model-space content.
+    pub paper: usize,
+    /// Copies of block arrays left out because all arrays together would exceed the limit.
+    pub array_limit: usize,
+}
+
+/// Record that is not an object of its own: a vertex, the end of a sequence, a layout window.
+fn is_part(e: &Entity) -> bool {
+    matches!(e, Entity::Unknown(r) if matches!(r[0].value.trim(), "VERTEX" | "SEQEND" | "VIEWPORT"))
 }
 
 /// Report bucket for a dropped record type.
 pub fn dropped_kind(rec: &str) -> &'static str {
-    let k = rec.trim().to_ascii_uppercase();
+    // a reason may follow the type: `3DSOLID (surface spline …)`
+    let k = rec.split(" (").next().unwrap_or(rec).trim().to_ascii_uppercase();
     match k.as_str() {
         "SPLINE" => "spline",
         "ELLIPSE" => "ellipse",
@@ -69,6 +84,8 @@ struct Ctx<'a> {
     db: &'a Connection,
     layers: HashMap<String, i64>,
     blocks: HashMap<String, i64>,
+    /// Upper-case block name to the name of the definition (names ignore case).
+    cases: HashMap<String, String>,
     /// Block id (new rows of this import) to the name it has in the document.
     owner_names: HashMap<i64, String>,
     /// (owner block, inserted block) pairs of the document that close a reference cycle.
@@ -82,9 +99,20 @@ struct Ctx<'a> {
     lim: f64,
     /// Block id to the largest coordinate/length among its kept entities, drawing units.
     extent: HashMap<i64, f64>,
+    /// Array copies this import may still make.
+    copies: usize,
+    /// Box endless lines of the current list are cut to.
+    ray_box: Option<super::lower::Box2>,
 }
 
 type P3 = [f64; 3];
+
+/// Copies that all block arrays of one import may make together.
+const MAX_ARRAY_COPIES: usize = 200_000;
+
+/// Blocks with endless lines whose extent one import may work out; in the others they are left
+/// out and named.
+const MAX_RAY_BLOCKS: usize = 64;
 
 /// Largest coordinate or length, in metres: beyond it the file is corrupt, and sums or
 /// products of such values overflow to inf in later geometry.
@@ -105,6 +133,96 @@ impl Ctx<'_> {
             .dropped
             .entry(dropped_kind(rec).to_string())
             .or_default() += 1;
+        *self.rep.dropped_types.entry(rec.trim().to_string()).or_default() += 1;
+    }
+
+    /// Imports a list, joining the records that make one object and lowering those that have
+    /// plan geometry but no typed form.
+    /// Without `paper` the objects of paper layouts are only counted.
+    fn entities(&mut self, list: &[Entity], block: Option<i64>, paper: bool) -> Result<(), Error> {
+        let mut k = 0;
+        while k < list.len() {
+            let start = k;
+            k += 1;
+            if !paper && super::lower::in_paper(&list[start]) {
+                self.rep.paper += usize::from(!is_part(&list[start]));
+                if matches!(&list[start], Entity::Unknown(r) if r[0].value.trim() == "POLYLINE") {
+                    k += super::lower::vertex_run(&list[k..]);
+                }
+                continue;
+            }
+            let Entity::Unknown(r) = &list[start] else {
+                self.entity(&list[start], block)?;
+                continue;
+            };
+            let kind = r[0].value.trim();
+            match kind {
+                "POLYLINE" => k += super::lower::vertex_run(&list[k..]),
+                "VERTEX" | "SEQEND" | "VIEWPORT" => continue,
+                "SOLID" | "TRACE" | "DIMENSION" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION"
+                | "MLINE" | "3DFACE" | "MESH" | "POINT" => {}
+                _ => {
+                    self.entity(&list[start], block)?;
+                    continue;
+                }
+            }
+            let mut rep = super::lower::LowerReport::default();
+            let low = super::lower::lower_list(&list[start..k], true, &mut rep);
+            let blockless = matches!(low.first(), Some(Lowered::Ent(Entity::Insert(i)))
+                if !self.cases.contains_key(&i.block.to_uppercase()));
+            if rep.unsupported > 0 || blockless {
+                self.drop_kind(kind);
+                continue;
+            }
+            for x in &low {
+                match x {
+                    Lowered::Ent(e) => self.entity(e, block)?,
+                    Lowered::Fill(f) => self.fill(f, block)?,
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Records how far the content of a block reaches; values past the limit are dropped elsewhere.
+    fn grow(&mut self, block: Option<i64>, r: f64) {
+        if let Some(b) = block.filter(|_| r.is_finite() && r <= self.lim) {
+            let x = self.extent.entry(b).or_insert(0.0);
+            *x = x.max(r);
+        }
+    }
+
+    /// A hatch or solid: its boundary loops as closed polylines with the pattern.
+    fn fill(&mut self, f: &Fill, block: Option<i64>) -> Result<(), Error> {
+        let (db, lim) = (self.db, self.lim);
+        if !f.loops.iter().all(|l| l.iter().all(|v| fit(lim, &[v.0, v.1]))) {
+            self.drop_kind("HATCH");
+            return Ok(());
+        }
+        self.grow(block, f.loops.iter().flatten().fold(0.0, |m, v| m.max(v.0.abs()).max(v.1.abs())));
+        let sx = if super::expand::flip_of(&f.common) == Some(true) { -1.0 } else { 1.0 };
+        let ly = self.layer(&f.common.layer)?;
+        let pattern = if f.solid { "SOLID".to_string() } else { f.pattern.clone() };
+        let mut first: Option<i64> = None;
+        for l in &f.loops {
+            db.prepare_cached(
+                "INSERT INTO d_polyline(layer,block,closed,hatch,hatch_id) VALUES (?1,?2,1,?3,?4)",
+            )?
+            .execute(params![ly, block, pattern, first])?;
+            let id = db.last_insert_rowid();
+            if first.is_none() {
+                first = Some(id);
+                db.prepare_cached("UPDATE d_polyline SET hatch_id=?1 WHERE id=?1")?
+                    .execute([id])?;
+            }
+            self.style("d_polyline", &f.common)?;
+            let mut st = db.prepare_cached("INSERT INTO d_vertex VALUES (?1,?2,?3,?4,0)")?;
+            for (i, v) in l.iter().enumerate() {
+                st.execute(params![id, i as i64, sx * v.0, v.1])?;
+            }
+        }
+        self.rep.hatches += 1;
+        Ok(())
     }
 
     fn layer(&mut self, name: &str) -> Result<i64, Error> {
@@ -135,16 +253,11 @@ impl Ctx<'_> {
 
     /// An entity in model space (`block` = None) or in a block definition.
     fn entity(&mut self, e: &Entity, block: Option<i64>) -> Result<(), Error> {
-        if let Some(b) = block {
-            let r = reach(e);
-            if r.is_finite() && r <= self.lim {
-                let x = self.extent.entry(b).or_insert(0.0);
-                *x = x.max(r);
-            }
-        }
+        self.grow(block, reach(e));
         let db = self.db;
         let lim = self.lim;
-        match e {
+        let world = super::expand::unflip(e);
+        match world.as_ref().unwrap_or(e) {
             Entity::Line(l) => {
                 if !fit(lim, &[l.start[0], l.start[1], l.end[0], l.end[1]]) {
                     self.drop_kind("LINE");
@@ -228,41 +341,7 @@ impl Ctx<'_> {
                     self.drop_kind("HATCH");
                     return Ok(());
                 };
-                if !f.loops.iter().all(|l| l.iter().all(|v| fit(lim, &[v.0, v.1]))) {
-                    self.drop_kind("HATCH");
-                    return Ok(());
-                }
-                if let Some(b) = block {
-                    let r = f.loops.iter().flatten().fold(0.0_f64, |m, v| m.max(v.0.abs()).max(v.1.abs()));
-                    let x = self.extent.entry(b).or_insert(0.0);
-                    *x = x.max(r);
-                }
-                let ly = self.layer(&f.common.layer)?;
-                let pattern = if f.solid {
-                    "SOLID".to_string()
-                } else {
-                    f.pattern.clone()
-                };
-                let mut first: Option<i64> = None;
-                for l in &f.loops {
-                    db.prepare_cached(
-                        "INSERT INTO d_polyline(layer,block,closed,hatch,hatch_id) VALUES (?1,?2,1,?3,?4)",
-                    )?
-                    .execute(params![ly, block, pattern, first])?;
-                    let id = db.last_insert_rowid();
-                    if first.is_none() {
-                        first = Some(id);
-                        db.prepare_cached("UPDATE d_polyline SET hatch_id=?1 WHERE id=?1")?
-                            .execute([id])?;
-                    }
-                    self.style("d_polyline", &f.common)?;
-                    let mut st =
-                        db.prepare_cached("INSERT INTO d_vertex VALUES (?1,?2,?3,?4,0)")?;
-                    for (i, v) in l.iter().enumerate() {
-                        st.execute(params![id, i as i64, v.0, v.1])?;
-                    }
-                }
-                self.rep.hatches += 1;
+                self.fill(&f, block)?;
             }
             Entity::Unknown(p) => {
                 let kind = p[0].value.trim();
@@ -276,9 +355,16 @@ impl Ctx<'_> {
                     }
                     return Ok(());
                 }
+                if let Some(l) = super::lower::ray(p).and_then(|r| r.clip(self.ray_box?)) {
+                    return self.entity(&l, block);
+                }
                 // Leaders, images and solids are kept as their plan stand-ins.
                 let low = super::annot::lower(p, &self.images);
-                if low.is_empty() {
+                if crate::acis::record::is_solid(p) {
+                    if let Some(name) = crate::acis::record::unread_name(p) {
+                        self.drop_kind(&name);
+                    }
+                } else if low.is_empty() {
                     self.drop_kind(kind);
                 }
                 for x in &low {
@@ -354,14 +440,42 @@ impl Ctx<'_> {
         Ok(())
     }
 
+    /// An insert, or every copy of a rectangular array (codes 70/71 columns and rows, 44/45 steps).
     fn insert(&mut self, i: &Insert, owner: Option<i64>) -> Result<(), Error> {
+        let x = |c: i32, d: f64| super::expand::extra_f(&i.common.extra, c, d);
+        let (cols, rows) = (x(70, 1.0).clamp(1.0, 1e9) as usize, x(71, 1.0).clamp(1.0, 1e9) as usize);
+        let n = cols.saturating_mul(rows);
+        if n == 1 {
+            return self.insert_one(i, owner);
+        }
+        if n > self.copies {
+            self.rep.array_limit = self.rep.array_limit.saturating_add(n);
+            return Ok(());
+        }
+        self.copies -= n;
+        let (dx, dy) = (x(44, 0.0), x(45, 0.0));
+        let (s, c) = i.rotation.to_radians().sin_cos();
+        for k in 0..n {
+            let (ox, oy) = ((k % cols) as f64 * dx, (k / cols) as f64 * dy);
+            let mut one = i.clone();
+            one.pos[0] += c * ox - s * oy;
+            one.pos[1] += s * ox + c * oy;
+            self.grow(owner, one.pos[0].abs().max(one.pos[1].abs()));
+            self.insert_one(&one, owner)?;
+        }
+        Ok(())
+    }
+
+    fn insert_one(&mut self, i: &Insert, owner: Option<i64>) -> Result<(), Error> {
         if let Some(o) = owner.and_then(|o| self.owner_names.get(&o)) {
-            if self.cyclic.contains(&(o.clone(), i.block.clone())) {
+            if self.cyclic.contains(&(o.to_uppercase(), i.block.to_uppercase())) {
                 self.rep.cyclic_inserts += 1;
                 return Ok(());
             }
         }
-        let Some(&def) = self.blocks.get(&i.block) else {
+        let Some(&def) = self.blocks.get(&i.block).or_else(|| {
+            self.cases.get(&i.block.to_uppercase()).and_then(|n| self.blocks.get(n))
+        }) else {
             self.rep.skipped_inserts += 1;
             return Ok(());
         };
@@ -470,13 +584,40 @@ fn layer_true_color(l: &Layer) -> Option<i32> {
 }
 
 /// Imports a document into the model as one journal operation (`Model::undo` removes everything).
+/// Solids come in twice: their edges as plan lines, and the closed ones as 3D meshes.
 /// Existing layers and blocks with the same name are reused unchanged.
 pub fn import_into(model: &mut Model, doc: &DxfDocument) -> Result<ImportReport, Error> {
+    if !has_solids(doc) {
+        return import_with(model, doc, MAX_ARRAY_COPIES);
+    }
+    let scene = crate::acis::scene(doc, crate::drawing_model::guess_unit(doc));
+    let both = model.step(|m| {
+        let mut rep = import_with(m, doc, MAX_ARRAY_COPIES)?;
+        if scene.left_out > 0 {
+            rep.skipped_unknown += scene.left_out;
+            *rep.dropped.entry("solid".into()).or_default() += scene.left_out;
+            *rep.dropped_types.entry("3DSOLID (3D limit)".into()).or_default() += scene.left_out;
+        }
+        if !scene.set.parts.is_empty() {
+            rep.solids = crate::meshx::import_into(m, &scene.set, "", None).map_err(Error::Invalid)?.meshes;
+        }
+        Ok(rep)
+    });
+    both.map(|(rep, _)| rep)
+}
+
+fn has_solids(doc: &DxfDocument) -> bool {
+    let mut all = doc.blocks.iter().flat_map(|b| &b.entities).chain(&doc.entities);
+    all.any(|e| matches!(e, Entity::Unknown(r) if crate::acis::record::is_solid(r)))
+}
+
+pub(super) fn import_with(model: &mut Model, doc: &DxfDocument, copies: usize) -> Result<ImportReport, Error> {
     model.batch("draw_import_dxf", |db| {
         let mut cx = Ctx {
             db,
             layers: HashMap::new(),
             blocks: HashMap::new(),
+            cases: HashMap::new(),
             owner_names: HashMap::new(),
             cyclic: cyclic_pairs(doc),
             rep: ImportReport::default(),
@@ -484,6 +625,13 @@ pub fn import_into(model: &mut Model, doc: &DxfDocument) -> Result<ImportReport,
             sag: doc.unit_meters().map_or(f64::INFINITY, |u| 2e-4 / u),
             lim: doc.unit_meters().map_or(MAX_ABS_M, |u| MAX_ABS_M / u),
             extent: HashMap::new(),
+            copies,
+            ray_box: None,
+        };
+        let has_ray = |l: &[Entity]| l.iter().any(|e| matches!(e, Entity::Unknown(r) if super::lower::ray(r).is_some()));
+        let ray_box = |l: &[Entity], paper: bool| {
+            let opt = ExpandOptions { paper, max_entities: 200_000, ..ExpandOptions::default() };
+            super::expand::expand_list(doc, l, &opt).ray_box
         };
         for (table, map) in [("d_layer", &mut cx.layers), ("d_block", &mut cx.blocks)] {
             let mut st = db.prepare(&format!("SELECT name, id FROM {table}"))?;
@@ -515,10 +663,12 @@ pub fn import_into(model: &mut Model, doc: &DxfDocument) -> Result<ImportReport,
         let existing = cx.blocks.clone();
         let mut todo = vec![];
         let mut seen = HashSet::new();
-        for b in doc.blocks.iter().filter(|b| !b.name.starts_with('*')) {
-            if !seen.insert(b.name.clone()) {
+        let used = used_anonymous(doc);
+        for b in doc.blocks.iter().filter(|b| !b.name.starts_with('*') || used.contains(&b.name.to_uppercase())) {
+            if !seen.insert(b.name.to_uppercase()) {
                 continue;
             }
+            cx.cases.insert(b.name.to_uppercase(), b.name.clone());
             let clash = existing.get(&b.name).copied();
             let mut name = b.name.clone();
             if clash.is_some() {
@@ -547,28 +697,79 @@ pub fn import_into(model: &mut Model, doc: &DxfDocument) -> Result<ImportReport,
             cx.owner_names.insert(id, b.name.clone());
             todo.push((b, id, clash));
         }
+        let mut boxes = MAX_RAY_BLOCKS;
         for (b, id, _) in &todo {
-            for e in &b.entities {
-                cx.entity(e, Some(*id))?;
+            cx.ray_box = None;
+            if boxes > 0 && has_ray(&b.entities) {
+                boxes -= 1;
+                cx.ray_box = ray_box(&b.entities, true);
             }
+            cx.entities(&b.entities, Some(*id), true)?;
         }
         resolve_clashes(&mut cx, &todo)?;
         cx.rep.blocks += todo.len() - cx.rep.reused_blocks;
-        for e in &doc.entities {
-            cx.entity(e, None)?;
+        let layouts = doc.blocks.iter().filter(|b| b.name.to_uppercase().starts_with("*PAPER"));
+        cx.rep.paper = layouts.flat_map(|b| &b.entities).filter(|e| !is_part(e)).count();
+        // a file drawn only on paper still comes in
+        let only_paper = doc.entities.iter().all(super::lower::in_paper);
+        cx.ray_box = has_ray(&doc.entities).then(|| ray_box(&doc.entities, only_paper)).flatten();
+        cx.entities(&doc.entities, None, only_paper)?;
+        for (k, n) in &doc.unread {
+            cx.rep.skipped_unknown += n;
+            *cx.rep.dropped.entry(dropped_kind(k).to_string()).or_default() += n;
+            *cx.rep.dropped_types.entry(k.clone()).or_default() += n;
+        }
+        for n in doc.xrefs() {
+            cx.drop_kind(&format!("XREF {n}"));
         }
         Ok(cx.rep)
     })
 }
 
-/// (owner, inserted) block-name pairs of the document that lie on a reference cycle (an insert of
+/// Block a raw record draws: the picture of a dimension or table, a derived block reference.
+fn raw_block(e: &Entity) -> Option<&str> {
+    match e {
+        Entity::Insert(i) => Some(i.block.as_str()),
+        Entity::Unknown(r) if r[0].value.trim() != "HATCH" => r
+            .iter()
+            .skip(1)
+            .find(|p| p.code == 2)
+            .map(|p| p.value.trim())
+            .filter(|n| !n.is_empty()),
+        _ => None,
+    }
+}
+
+/// Anonymous blocks (upper case) the drawing places, directly or through other blocks:
+/// dimension pictures `*D`, copies of dynamic blocks `*U`, tables `*T`, old hatches `*X`.
+/// The layouts themselves are not blocks to place.
+fn used_anonymous(doc: &DxfDocument) -> HashSet<String> {
+    let by: HashMap<String, &Block> = doc.blocks.iter().map(|b| (b.name.to_uppercase(), b)).collect();
+    let layout = |n: &str| n.starts_with("*MODEL") || n.starts_with("*PAPER");
+    let mut out = HashSet::new();
+    let mut todo: Vec<&[Entity]> = vec![&doc.entities];
+    todo.extend(doc.blocks.iter().filter(|b| !b.name.starts_with('*')).map(|b| b.entities.as_slice()));
+    while let Some(list) = todo.pop() {
+        for n in list.iter().filter_map(raw_block).filter(|n| n.starts_with('*')) {
+            let n = n.to_uppercase();
+            if let Some(b) = by.get(&n).filter(|_| !layout(&n)) {
+                if out.insert(n) {
+                    todo.push(&b.entities);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// (owner, inserted) upper-case block-name pairs of the document that lie on a reference cycle (an insert of
 /// a block that reaches the owner again, itself included). Strongly connected components, iterative.
 fn cyclic_pairs(doc: &DxfDocument) -> HashSet<(String, String)> {
-    let blocks: Vec<&Block> = doc.blocks.iter().filter(|b| !b.name.starts_with('*')).collect();
-    let idx: HashMap<&str, usize> = blocks
+    let blocks: Vec<&Block> = doc.blocks.iter().collect();
+    let idx: HashMap<String, usize> = blocks
         .iter()
         .enumerate()
-        .map(|(i, b)| (b.name.as_str(), i))
+        .map(|(i, b)| (b.name.to_uppercase(), i))
         .collect();
     let n = blocks.len();
     let adj: Vec<Vec<usize>> = blocks
@@ -576,10 +777,7 @@ fn cyclic_pairs(doc: &DxfDocument) -> HashSet<(String, String)> {
         .map(|b| {
             b.entities
                 .iter()
-                .filter_map(|e| match e {
-                    Entity::Insert(i) => idx.get(i.block.as_str()).copied(),
-                    _ => None,
-                })
+                .filter_map(|e| idx.get(&raw_block(e)?.to_uppercase()).copied())
                 .collect()
         })
         .collect();
@@ -635,7 +833,7 @@ fn cyclic_pairs(doc: &DxfDocument) -> HashSet<(String, String)> {
     for (o, b) in blocks.iter().enumerate() {
         for &t in &adj[o] {
             if comp[o] == comp[t] {
-                out.insert((b.name.clone(), blocks[t].name.clone()));
+                out.insert((b.name.to_uppercase(), blocks[t].name.to_uppercase()));
             }
         }
     }

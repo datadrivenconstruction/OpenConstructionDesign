@@ -11,6 +11,11 @@
  "stair.broken": "Bu merdiven seviyelerine uymuyor",
  "railing.host_stair": "{id} numaralı merdivene bağlı",
  "railing.host_path": "Eskiz korkuluk",
+ "railing.host_ramp": "{id} numaralı rampaya bağlı",
+ "railing.host_floor": "{id} numaralı döşemeye bağlı",
+ "railing.follows_host": "Taşıyıcısını izler: yolu değiştirmek için taşıyıcıyı düzenleyin",
+ "railing.select_host": "Taşıyıcıyı seç",
+ "railing.edge_gone": "Kenarları artık olmadığı için yerinde bırakılan korkuluklar: {n}",
  "railing.length": "Uzunluk",
  "stair.deleted_with": "{n} bağlı korkuluk ile birlikte"
 }

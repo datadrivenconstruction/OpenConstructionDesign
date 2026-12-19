@@ -301,7 +301,7 @@ pub fn snapshot_name(project: Option<&Path>, read_only: bool, first: bool) -> St
     if owner.is_some() || (first && !read_only) {
         base
     } else {
-        format!("{base}.i{}", std::process::id())
+        format!("{base}.i{}", ddc_model::process_id())
     }
 }
 
@@ -316,7 +316,7 @@ pub fn recovered_name(bad: &Path, first: bool) -> String {
     if first {
         base
     } else {
-        format!("{base}.i{}", std::process::id())
+        format!("{base}.i{}", ddc_model::process_id())
     }
 }
 
@@ -449,7 +449,7 @@ pub fn begin_session(folder: &Path) -> bool {
     let lock = folder.join(SESSION_LOCK);
     let crashed = lock.exists();
     let _ = std::fs::create_dir_all(folder);
-    let _ = std::fs::write(&lock, std::process::id().to_string());
+    let _ = std::fs::write(&lock, ddc_model::process_id().to_string());
     crashed
 }
 
@@ -460,7 +460,7 @@ pub fn end_session(folder: &Path) {
 
 /// Clean exit of this window: nobody will offer its own snapshots any more.
 fn remove_instance_snapshots(folder: &Path) {
-    let tag = format!(".i{}.snap-", std::process::id());
+    let tag = format!(".i{}.snap-", ddc_model::process_id());
     for e in std::fs::read_dir(folder).into_iter().flatten().flatten() {
         if e.file_name().to_string_lossy().contains(&tag) {
             let _ = std::fs::remove_file(e.path());
@@ -862,8 +862,12 @@ impl EditorApp {
     }
 
     /// Every frame: schedule a snapshot, write the scheduled one, remind about saving.
-    pub(super) fn autosave_tick(&mut self, ctx: &egui::Context) {
-        if !self.prefs.autosave {
+    pub(crate) fn autosave_tick(&mut self, ctx: &egui::Context) {
+        if !self.autosave_on() {
+            // no folder for a copy: the reminder is all the person has
+            if self.prefs.autosave {
+                self.remind_to_save(ctx);
+            }
             return;
         }
         if self.autosave.job.is_some() {
@@ -898,13 +902,27 @@ impl EditorApp {
         } else if changes > 0 {
             ctx.request_repaint_after(Duration::from_secs(5));
         }
-        let remind = Duration::from_secs(u64::from(p.remind_min) * 60);
-        if p.remind_min > 0 && changes > 0 && !a.reminded && a.remind_at.elapsed() >= remind {
-            a.remind_at = Instant::now();
-            a.reminded = true;
-            let msg = self.sh.cat.t("autosave.remind_toast");
-            self.sh.toasts.push_passing(Level::Info, msg);
+        self.remind_to_save(ctx);
+    }
+
+    /// Once per unsaved stretch, after the interval of the settings.
+    fn remind_to_save(&mut self, ctx: &egui::Context) {
+        let edited = self.ed.is_dirty();
+        let a = &mut self.autosave;
+        let min = self.prefs.remind_min;
+        if min == 0 || !edited || a.reminded || a.changes(self.ed.revision) == 0 {
+            return;
         }
+        let wait = Duration::from_secs(u64::from(min) * 60);
+        let gone = a.remind_at.elapsed();
+        if gone < wait {
+            ctx.request_repaint_after(wait - gone);
+            return;
+        }
+        a.remind_at = Instant::now();
+        a.reminded = true;
+        let msg = self.sh.cat.t("autosave.remind_toast");
+        self.sh.toasts.push_passing(Level::Info, msg);
     }
 
     /// The background snapshot, if one runs: settled when it ended; `true` while it still runs.
@@ -1010,11 +1028,20 @@ impl EditorApp {
         }
     }
 
+    /// Snapshots are wanted and have a folder to go to; the browser has none.
+    fn autosave_on(&self) -> bool {
+        self.prefs.autosave && self.prefs.autosave_folder().is_some()
+    }
+
     /// Autosave indicator text and an error flag.
     pub fn autosave_label(&self) -> (String, bool) {
         let c = &self.sh.cat;
         let a = &self.autosave;
-        if !self.prefs.autosave {
+        if let Some(k) = &self.web_keep {
+            let (key, time, bad) = k.label();
+            return (time.map_or_else(|| c.t(key), |t| c.tf(key, &[("time", t)])), bad);
+        }
+        if !self.autosave_on() {
             return (c.t("autosave.off"), false);
         }
         if a.failed.is_some() {
@@ -2376,6 +2403,29 @@ mod tests {
         frame(vec![btn(false)], &mut a);
         assert!(a.autosave.pending, "due again after the release");
         assert!(a.autosave.held_since.is_none(), "the release ends the hold");
+        drop(a);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The page keeps no copy, so the reminder matters there most: once, after its interval.
+    #[test]
+    fn the_page_still_reminds_of_unsaved_work() {
+        let d = scratch("webremind");
+        let mut a = autosave_app(d.join("auto"));
+        a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(5.0, 0.0))]);
+        crate::web_files::play(true);
+        let want = a.sh.cat.t("autosave.remind_toast");
+        let shown = |a: &EditorApp| a.sh.toasts.live.iter().filter(|t| t.text == want).count();
+        let ctx = egui::Context::default();
+        a.autosave_tick(&ctx);
+        assert_eq!(shown(&a), 0, "not before its time");
+        a.prefs.remind_min = 1;
+        a.autosave.remind_at = Instant::now() - Duration::from_secs(61);
+        a.autosave_tick(&ctx);
+        a.autosave_tick(&ctx);
+        crate::web_files::play(false);
+        assert_eq!(shown(&a), 1);
+        assert!(!a.autosave.pending, "and no snapshot is scheduled");
         drop(a);
         let _ = std::fs::remove_dir_all(&d);
     }

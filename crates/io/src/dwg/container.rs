@@ -17,6 +17,8 @@ pub(crate) struct Sections<'a> {
     pub handles: Vec<u8>,
     /// Handle-map offsets index into this (whole file for R13..R2000).
     pub objects: Cow<'a, [u8]>,
+    /// Data store of solids (AC1027 and later), empty when there is none.
+    pub acds: Vec<u8>,
     pub codepage: u16,
 }
 
@@ -100,6 +102,7 @@ fn r2000(raw: &[u8]) -> R<Sections<'_>> {
         classes: classes.unwrap_or_default(),
         handles: handles.ok_or_else(|| err("object map missing"))?,
         objects: Cow::Borrowed(raw),
+        acds: vec![],
         codepage,
     })
 }
@@ -110,6 +113,9 @@ const SECTION_NAMES: [&str; 4] = [
     "AcDb:Handles",
     "AcDb:AcDbObjects",
 ];
+
+/// Optional section: the data store of solids.
+const ACDS: &str = "AcDb:AcDsPrototype_1b";
 
 /// System page (page map or section map): 20-byte header, then compressed data.
 fn system_page(raw: &[u8], at: usize, magic: u32, max_page: usize) -> R<Vec<u8>> {
@@ -195,6 +201,7 @@ fn r2004<'a>(raw: &'a [u8], lim: &DwgLimits, rep: &mut DwgReport) -> R<Sections<
     let count = le32(&sm, 0)? as usize;
     let codepage = le16(raw, 0x13)?;
     let mut found: [Option<Vec<u8>>; 4] = Default::default();
+    let mut acds = vec![];
     let mut names = HashSet::new();
     let mut pos = 20usize;
     for _ in 0..count.min(4096) {
@@ -223,52 +230,64 @@ fn r2004<'a>(raw: &'a [u8], lim: &DwgLimits, rep: &mut DwgReport) -> R<Sections<
         if !names.insert(name.clone()) {
             return Err(err(format!("section map: duplicate section {name}")));
         }
-        let Some(slot) = SECTION_NAMES.iter().position(|n| *n == name) else {
+        let slot = SECTION_NAMES.iter().position(|n| *n == name);
+        if slot.is_none() && name != ACDS {
             continue;
-        };
+        }
         if encrypted == 1 {
             return Err(err(
                 "encrypted (password-protected) drawing is not supported",
             ));
         }
-        if max == 0 || max > bud.page {
-            return Err(err(format!(
-                "section {name}: page size {max} exceeds the page limit"
-            )));
-        }
-        bud.section(&name, size)?;
-        let mut out = Vec::new();
-        for (pid, csize, off) in entries {
-            bud.claim(&name, pid)?;
-            let Some(&at) = pages.get(&pid) else {
-                rep.warn(format!("{name}: page {pid} missing"));
-                continue;
-            };
-            let Ok(magic) = le32(raw, at) else {
-                rep.warn(format!("{name}: page {pid} past end of file"));
-                continue;
-            };
-            if magic ^ (0x4164_536Bu32 ^ at as u32) != 0x4163_043B {
-                rep.warn(format!("{name}: data page header mismatch"));
+        let read = || -> R<Vec<u8>> {
+            if max == 0 || max > bud.page {
+                return Err(err(format!(
+                    "section {name}: page size {max} exceeds the page limit"
+                )));
             }
-            let Ok(data) = slice(raw, at.saturating_add(32), csize) else {
-                rep.warn(format!("{name}: page {pid} past end of file"));
-                continue;
-            };
-            let page = if compressed == 2 {
-                match expand2004(data, max) {
-                    Ok(p) => p,
-                    Err(e) => {
-                        rep.warn(format!("{name}: page {pid}: {}", e.0));
-                        continue;
-                    }
+            bud.section(&name, size)?;
+            let mut out = Vec::new();
+            for (pid, csize, off) in entries {
+                bud.claim(&name, pid)?;
+                let Some(&at) = pages.get(&pid) else {
+                    rep.warn(format!("{name}: page {pid} missing"));
+                    continue;
+                };
+                let Ok(magic) = le32(raw, at) else {
+                    rep.warn(format!("{name}: page {pid} past end of file"));
+                    continue;
+                };
+                if magic ^ (0x4164_536Bu32 ^ at as u32) != 0x4163_043B {
+                    rep.warn(format!("{name}: data page header mismatch"));
                 }
-            } else {
-                data[..data.len().min(max)].to_vec()
-            };
-            place(&mut out, off, &page, size)?;
+                let Ok(data) = slice(raw, at.saturating_add(32), csize) else {
+                    rep.warn(format!("{name}: page {pid} past end of file"));
+                    continue;
+                };
+                let page = if compressed == 2 {
+                    match expand2004(data, max) {
+                        Ok(p) => p,
+                        Err(e) => {
+                            rep.warn(format!("{name}: page {pid}: {}", e.0));
+                            continue;
+                        }
+                    }
+                } else {
+                    data[..data.len().min(max)].to_vec()
+                };
+                place(&mut out, off, &page, size)?;
+            }
+            Ok(out)
+        };
+        let res = read();
+        match slot {
+            Some(slot) => found[slot] = Some(res?),
+            // the drawing opens without its solids
+            None => match res {
+                Ok(out) => acds = out,
+                Err(e) => rep.warn(format!("{name}: {}", e.0)),
+            },
         }
-        found[slot] = Some(out);
     }
     let [header, classes, handles, objects] = found;
     Ok(Sections {
@@ -276,6 +295,7 @@ fn r2004<'a>(raw: &'a [u8], lim: &DwgLimits, rep: &mut DwgReport) -> R<Sections<
         classes: classes.unwrap_or_default(),
         handles: handles.ok_or_else(|| err("object map missing"))?,
         objects: Cow::Owned(objects.ok_or_else(|| err("object section missing"))?),
+        acds,
         codepage,
     })
 }
@@ -414,6 +434,7 @@ fn r2007<'a>(raw: &'a [u8], lim: &DwgLimits, rep: &mut DwgReport) -> R<Sections<
         classes: classes.unwrap_or_default(),
         handles: handles.ok_or_else(|| err("object map missing"))?,
         objects: Cow::Owned(objects.ok_or_else(|| err("object section missing"))?),
+        acds: vec![],
         codepage: le16(raw, 0x13).unwrap_or(30),
     })
 }

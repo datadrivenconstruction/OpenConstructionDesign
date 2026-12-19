@@ -279,7 +279,7 @@ fn system_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, c: &MepSystemCheck) ->
 fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
     let (cat, th) = (cx.cat, cx.th);
     let row = th.d().row;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let lbl = cat.t("mep.browser.new");
         let lr = ui.label(RichText::new(&lbl).color(th.sem().text_secondary));
         let hint = cat.t("mep_browser.name_hint");
@@ -484,7 +484,7 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
             },
             |ui, k| {
                 let r = &c.runs[k];
-                if ui.link(r.run.to_string()).clicked() {
+                if crate::ui_kit::link(ui, r.run.to_string()).clicked() {
                     acts.push(Act::ShowRun(r.run));
                 }
                 ui.label(hvac_units::size_text(&r.size, cx.units, cat));
@@ -568,7 +568,7 @@ fn table(
 fn device_row(ui: &mut egui::Ui, cx: &Cx, w: &MepBrowser, d: &MepDeviceRow, acts: &mut Vec<Act>) {
     let (cat, th) = (cx.cat, cx.th);
     let s = th.sem();
-    if ui.link(d.comp.to_string()).clicked() {
+    if crate::ui_kit::link(ui, d.comp.to_string()).clicked() {
         acts.push(Act::ShowComp(d.comp));
     }
     let cap = ui.label(&d.connector);

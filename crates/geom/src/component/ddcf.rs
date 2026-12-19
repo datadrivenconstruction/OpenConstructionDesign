@@ -283,13 +283,21 @@ fn parens(code: &str) -> i32 {
     code.matches('(').count() as i32 - code.matches(')').count() as i32
 }
 
-/// Single spaces outside double quotes; the name of `family` stays as written.
+/// Single spaces outside double quotes; the name of `family` stays as written, a size table keeps
+/// one row per line.
 fn normalize(code: &str) -> String {
     let code = code.trim();
     let (head, rest) = code.split_once(char::is_whitespace).unwrap_or((code, ""));
     if head == "family" {
         return format!("family {}", rest.trim());
     }
+    if head == "table" {
+        return code.lines().map(one_spaced).collect::<Vec<_>>().join("\n");
+    }
+    one_spaced(code)
+}
+
+fn one_spaced(code: &str) -> String {
     let mut out = String::with_capacity(code.len());
     let (mut q, mut sp) = (false, false);
     for ch in code.chars() {
@@ -321,6 +329,7 @@ pub(super) fn rank(head: &str) -> u8 {
         "category" => 5,
         "host" => 6,
         "ifc" => 7,
+        "table" => 9,
         "param" => 10,
         "limit" | "source" => 11,
         "ref" => 12,
@@ -374,7 +383,7 @@ fn print(text: &str, header: Option<&[String]>) -> String {
         if open > 0 {
             let it = items.last_mut().expect("open statement");
             if !code.trim().is_empty() {
-                it.code.push(' ');
+                it.code.push(if head_of(&it.code) == "table" { '\n' } else { ' ' });
                 it.code.push_str(code.trim());
             }
             it.tail.extend(comment);

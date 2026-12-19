@@ -71,7 +71,7 @@ egui-wgpu = { version = "0.32", default-features = false, features = ["fragile-s
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
-web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlCanvasElement", "Performance", "console", "Blob", "Url", "HtmlElement", "HtmlAnchorElement"] }
+web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlCanvasElement", "Performance", "console", "Blob", "Url", "HtmlElement", "HtmlAnchorElement", "Node", "Event", "EventTarget", "Location", "Navigator", "IdbDatabase", "IdbFactory", "IdbKeyRange", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "Storage"] }
 
 [features]
 # tests of the offline generator: off by default, run with `--features generator`
@@ -95,6 +95,7 @@ dxf-export = ["ddc-io/dxf-write"]
 sha2 = "0.10"
 
 [dev-dependencies]
+ddc-model = { path = "../model", features = ["sql-count"] }
 # DXF writer for drawing fixtures in tests only
 ddc-io = { path = "../io", features = ["dxf-write"] }
 # captures graphics validation errors in tests/offscreen_3d.rs; already in the tree: MIT OR Apache-2.0

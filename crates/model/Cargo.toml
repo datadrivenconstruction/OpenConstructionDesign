@@ -29,3 +29,5 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 generator = []
 # per-thread SQL statement counter for the idle-frame budget test; absent from release builds
 test-hooks = ["rusqlite/trace"]
+# `Model::count_sql`: work of the SQL a model runs, for tests that bound it; tests only
+sql-count = ["rusqlite/trace"]

@@ -178,6 +178,22 @@ impl Store {
     pub fn len(&self) -> usize {
         self.ents.len()
     }
+
+    /// Adds an instance built in memory: one part, or the parts of a complex one; its number.
+    pub fn add(&mut self, parts: Vec<(&str, Vec<P>)>) -> u64 {
+        let id = self.ents.len() as u64 + 1;
+        let mut recs: Vec<Rec> = parts
+            .into_iter()
+            .map(|(n, args)| Rec { name: self.intern(n), args })
+            .collect();
+        let ent = if recs.len() == 1 {
+            Ent::One(recs.remove(0))
+        } else {
+            Ent::Many(recs)
+        };
+        self.ents.insert(id, ent);
+        id
+    }
 }
 
 /// Parses a whole exchange file. Progress counts entity instances against an estimate.

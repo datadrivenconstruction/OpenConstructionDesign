@@ -37,7 +37,7 @@ fn temp_copy() -> PathBuf {
     // the counter keeps two copies made in the same clock tick apart
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    std::env::temp_dir().join(format!("ddc-export-{}-{ns}-{n}.ddc", std::process::id()))
+    ddc_model::temp_dir().join(format!("ddc-export-{}-{ns}-{n}.ddc", ddc_model::process_id()))
 }
 
 /// Snapshot into `t`; Windows may still hold the file for a moment (virus scan, a handle just closed).
@@ -65,6 +65,60 @@ enum Src {
     /// The model as bytes (the browser).
     #[allow(dead_code)]
     Bytes(Vec<u8>),
+}
+
+/// A project file a worker may copy: kept on disk until it has.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) enum Kept {
+    Work(Arc<crate::project::WorkFile>),
+    /// A copy of a project in memory, removed after use.
+    Temp(PathBuf),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Kept {
+    pub(crate) fn in_memory(m: &ddc_model::Model) -> Result<Self, String> {
+        let t = temp_copy();
+        match snapshot_retry(m, &t) {
+            Ok(()) => Ok(Kept::Temp(t)),
+            Err(e) => {
+                ddc_model::remove_db_files(&t);
+                Err(e)
+            }
+        }
+    }
+}
+
+/// `f` on an editor of this thread's own copy of the project. For workers.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn on_copy<R>(
+    src: Kept,
+    units: crate::units::Units,
+    c: &Progress,
+    f: impl FnOnce(&Editor) -> R,
+) -> Result<R, String> {
+    struct Gone(PathBuf);
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            ddc_model::remove_db_files(&self.0);
+        }
+    }
+    let t = match src {
+        Kept::Temp(t) => Gone(t),
+        Kept::Work(w) => {
+            let t = Gone(temp_copy());
+            let m = ddc_model::Model::open_copy(&w.path().to_string_lossy()).map_err(|e| e.to_string())?;
+            snapshot_retry(&m, &t.0)?;
+            t
+        }
+    };
+    check(c)?;
+    let m = ddc_model::Model::open_copy(&t.0.to_string_lossy()).map_err(|e| e.to_string())?;
+    let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
+    ed.replace_model(m).map_err(|e| e.to_string())?;
+    ed.set_units(units);
+    check(c)?;
+    Ok(f(&ed))
 }
 
 fn check(c: &Progress) -> Result<(), String> {
@@ -149,13 +203,14 @@ where
     // the browser has no files: the model goes over as bytes, read on the job's own frame
     #[cfg(target_arch = "wasm32")]
     let src = Src::Bytes(a.ed.model.to_bytes().map_err(|e| e.to_string())?);
-    let (units, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
+    let look = crate::units::Look::now();
     let units_ed = a.ed.tool.units;
+    let held = a.ed.project.work_hold();
     #[cfg(test)]
     let go = HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn(title, move |c: &Arc<Progress>| {
-        crate::units::set_active_units(units);
-        crate::units::set_ui_decimal_mark(mark);
+        let _held = held;
+        let _look = look.enter();
         c.phase(first, 0.0, 0.1);
         #[cfg(test)]
         hold(c, go);
@@ -269,7 +324,7 @@ thread_local! {
 }
 
 #[cfg(test)]
-fn hold(c: &Progress, go: Option<Arc<std::sync::atomic::AtomicBool>>) {
+pub(crate) fn hold(c: &Progress, go: Option<Arc<std::sync::atomic::AtomicBool>>) {
     while let Some(g) = &go {
         if g.load(std::sync::atomic::Ordering::Relaxed) || c.is_cancelled() {
             break;

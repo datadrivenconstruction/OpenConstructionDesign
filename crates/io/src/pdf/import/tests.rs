@@ -862,3 +862,83 @@ fn scanned_pictures_in_one_bit_indexed_and_jpeg_form() {
     // the drawing read without pictures stays as it was
     assert_eq!(f.page(0).unwrap(), f.page_with_images(0).unwrap().0);
 }
+
+fn underlay(page: &PageDrawing) -> crate::drawing_model::Underlay {
+    crate::drawing_model::Underlay::from_pdf(page, &ImportOptions::default()).unwrap()
+}
+
+#[test]
+fn clipped_content_is_cut_at_the_viewport() {
+    let content = b"q 0 0 100 100 re W n 50 50 m 200 50 l S 300 300 m 400 300 l S \
+        80 80 40 40 re f Q 0 0 m 300 0 l S";
+    let page = PdfFile::parse(&one_page(content, "<< >>", "", &[])).unwrap().page(0).unwrap();
+    let ents = page.entities(&CurveOptions::default(), true);
+    assert_eq!(ents.len(), 3, "{ents:?}");
+    let x1 = |e: &Entity| match &e.geom {
+        Geom::Line { b, .. } => b[0],
+        Geom::Polyline { pts, .. } => pts.iter().map(|p| p[0]).fold(0.0, f64::max),
+        g => panic!("{g:?}"),
+    };
+    near(x1(&ents[0]), 100.0 * K, 0.06);
+    near(x1(&ents[1]), 100.0 * K, 0.06);
+    near(x1(&ents[2]), 300.0 * K, 1e-9); // after Q the clip is gone
+}
+
+#[test]
+fn colours_weights_dashes_and_fills_reach_the_underlay() {
+    let content = b"1 0 0 RG 2 w [6 3] 0 d 0 0 m 100 0 l S [] 0 d 0 0 0 RG 0 10 m 100 10 l S \
+        0 0 1 rg 0 0 100 100 re 20 20 10 10 re f* 1 g 5 5 50 50 re f";
+    let page = PdfFile::parse(&one_page(content, "<< >>", "", &[])).unwrap().page(0).unwrap();
+    let u = underlay(&page);
+    let red = u.pen(u.lines[0].pen);
+    assert_eq!(red.color, Some([255, 0, 0]));
+    near(f64::from(red.weight_mm), 2.0 * K, 1e-4);
+    assert_eq!(red.dash.len(), 2);
+    assert!(red.dash[0] > 0.0 && red.dash[1] < 0.0);
+    assert_eq!(u.pen(u.lines[1].pen).color, None, "black is the foreground of the canvas");
+    assert_eq!(u.fills.len(), 1, "white is bare paper: {:?}", u.fills);
+    assert_eq!((u.fills[0].loops.len(), u.fills[0].solid), (2, true), "the hole stays open");
+    assert_eq!(u.pen(u.fills[0].pen).color, Some([0, 0, 255]));
+    assert_eq!(u.lines.len(), 2 + 8, "a white mask leaves no outline");
+}
+
+#[test]
+fn nested_rings_follow_the_fill_rule() {
+    let rings = |c: &[u8]| -> Vec<usize> {
+        let page = PdfFile::parse(&one_page(c, "<< >>", "", &[])).unwrap().page(0).unwrap();
+        page.areas().iter().map(|a| a.rings.len()).collect()
+    };
+    let back = b"0 0 90 90 re 20 20 m 20 30 l 30 30 l 30 20 l h f";
+    assert_eq!(rings(back), [2], "an opposite ring is a hole");
+    assert_eq!(rings(b"0 0 90 90 re 20 20 10 10 re f"), [1], "same direction: filled through");
+    assert_eq!(rings(b"0 0 90 90 re 20 20 60 60 re 40 40 9 9 re f*"), [2, 1], "an island in a hole");
+    assert_eq!(rings(b"0 0 9 9 re 20 20 9 9 re f"), [1, 1], "side by side");
+}
+
+#[test]
+fn skipped_page_content_is_named() {
+    let img = stream("/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8", b"0");
+    let content = b"/Im0 Do /S0 sh BI /W 1 /H 1 ID x EI BT (abc) Tj ET /Pattern cs /P0 scn 0 0 5 5 re f";
+    let note = "/Annots [<< /Type /Annot /Subtype /Stamp /AP << >> >> << /Type /Annot /Subtype /Link >>]";
+    let page = PdfFile::parse(&one_page(content, "<< /XObject << /Im0 5 0 R >> >>", note, &[img])).unwrap().page(0).unwrap();
+    let want = [("ANNOTATION (Stamp)", 1), ("IMAGE", 2), ("PATTERN FILL", 1), ("SHADING", 1), ("TEXT (no font)", 1)];
+    let got: Vec<(&str, usize)> = page.skipped.iter().map(|(k, n)| (k.as_str(), *n)).collect();
+    assert_eq!(got, want);
+    assert_eq!(underlay(&page).unknown, page.skipped);
+    assert!(underlay(&page).fills.is_empty(), "the colour of a pattern is not known");
+}
+
+#[test]
+fn layers_the_file_switches_off_start_hidden() {
+    let objs = vec![
+        b"<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [5 0 R 6 0 R] /D << /OFF [5 0 R] >> >> >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 595 842] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Properties << /A 5 0 R /B 6 0 R >> >> >>".to_vec(),
+        stream("", b"/OC /A BDC 0 0 m 9 0 l S EMC /OC /B BDC 0 5 m 9 5 l S EMC"),
+        b"<< /Type /OCG /Name (Old) >>".to_vec(),
+        b"<< /Type /OCG /Name (New) >>".to_vec(),
+    ];
+    let u = underlay(&PdfFile::parse(&pdf(&objs, "")).unwrap().page(0).unwrap());
+    let off: Vec<(&str, bool)> = u.layers.iter().map(|l| (l.name.as_str(), l.off)).collect();
+    assert_eq!(off, [("Old", true), ("New", false)]);
+}

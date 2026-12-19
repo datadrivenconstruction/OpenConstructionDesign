@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Kapcsolatok távolság-, szél- és ütközési megállapításai javítási tippekkel",
  "api.cmd.add_revision_cloud": "Revíziófelhő",
  "api.cmd.place_viewport": "Nézet áthelyezése, átméretezése vagy középre igazítása a lapon",
+ "api.cmd.check_drawings": "A rajzok ellenőrzése a modellel",
  "api.cmd.dimension_view": "Magassági és szélességi méretek metszeten vagy homlokzaton"
 }
