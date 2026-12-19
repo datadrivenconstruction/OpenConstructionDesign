@@ -855,26 +855,10 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
 /// Accepted draft: family id and where each limited parameter's sweep breaks.
 pub type Defined = Result<(i64, Vec<SweepRow>), Rejection>;
 
-/// The type whose values are the defaults placed first: the defaults are the size asked, and a
-/// family is placed with its first type. Size rows read from a JSON map come in name order.
-fn asked_first(d: &FamilyDef) -> FamilyDef {
-    let mut d = d.clone();
-    let asked = |t: &define::TypeDef| {
-        !t.values.is_empty()
-            && t.values.iter().all(|(k, v)| d.params.iter().find(|p| &p.name == k).is_some_and(|p| p.default.as_ref() == Some(v)))
-    };
-    if let Some(k) = d.types.iter().position(asked).filter(|k| *k > 0) {
-        let t = d.types.remove(k);
-        d.types.insert(0, t);
-    }
-    d
-}
-
 impl Model {
     /// Validates, flex-checks and stores a program-defined family as a draft (one undo step).
     /// A refusal is returned as `Ok(Err(..))`; `Err` is a storage failure.
     pub fn define_family(&mut self, d: &FamilyDef) -> Result<Defined, Error> {
-        let d = &asked_first(d);
         let a = match define::define(d) {
             Ok(a) => a,
             Err(r) => return Ok(Err(r)),
@@ -896,6 +880,22 @@ impl Model {
             Ok(d) => self.define_family(&d),
             Err(r) => Ok(Err(r)),
         }
+    }
+
+    /// The type to place when none is named: the one whose values are the family's defaults (the
+    /// size asked), else the first. Types of a JSON size map come in name order.
+    pub fn asked_type(&self, family: i64) -> Result<Option<(i64, String)>, Error> {
+        let types = self.comp_types(family)?;
+        let f = self.family(family)?;
+        let same = |a: &ddc_geom::component::Value, b: &ddc_geom::component::Value| match (a, b) {
+            (ddc_geom::component::Value::Num(x), ddc_geom::component::Value::Num(y)) => (x - y).abs() <= 1e-9 * x.abs().max(1.0),
+            _ => a == b,
+        };
+        let asked = f.types.iter().find(|t| {
+            !t.values.is_empty() && t.values.iter().all(|(k, v)| f.param(k).is_some_and(|p| p.formula.is_none() && same(&p.default, v)))
+        });
+        let pick = asked.and_then(|t| types.iter().find(|x| x.1 == t.name)).or(types.first());
+        Ok(pick.cloned())
     }
 
     pub fn family_is_draft(&self, id: i64) -> Result<bool, Error> {

@@ -36,7 +36,7 @@ pub(super) fn comp_type(c: &Core, o: &J) -> Result<ElRef, String> {
     let types = c.ed.model.comp_types(fid).map_err(|e| e.to_string())?;
     let want = match name {
         Some(n) => n.to_lowercase(),
-        None => match types.first() {
+        None => match c.ed.model.asked_type(fid).map_err(|e| e.to_string())?.or_else(|| types.first().cloned()).as_ref() {
             Some(t) => t.1.to_lowercase(),
             None => return Err(format!("family {} has no type: create one with create_elements cat comp_type", fmt::text(&fname))),
         },

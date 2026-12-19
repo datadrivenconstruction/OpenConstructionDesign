@@ -333,6 +333,7 @@ fn the_type_of_the_size_asked_is_placed_first() {
     assert!(p.ok(), "{}", p.problems_text());
     let mut m = Model::open(":memory:").unwrap();
     let (id, _) = m.define_family_json(&p.def.to_string()).unwrap().unwrap();
-    // placing without a type takes the first one
-    assert_eq!(m.comp_types(id).unwrap()[0].1, "900 wide");
+    // types keep their order; placing without a type takes the one of the size asked
+    assert_eq!(m.comp_types(id).unwrap()[0].1, "1000 wide");
+    assert_eq!(m.asked_type(id).unwrap().map(|t| t.1).as_deref(), Some("900 wide"));
 }
