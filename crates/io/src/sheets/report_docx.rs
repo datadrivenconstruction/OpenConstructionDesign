@@ -28,7 +28,7 @@ const TEXT_W: u32 = 9638;
 const LABEL_W: u32 = 3288;
 
 /// Text safe inside XML: escaped, without the control characters XML 1.0 has no place for.
-fn esc(s: &str) -> String {
+pub(super) fn esc(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {

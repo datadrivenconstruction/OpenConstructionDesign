@@ -308,9 +308,10 @@ fn word_parts(bytes: &[u8]) -> std::collections::BTreeMap<String, String> {
 #[test]
 fn the_word_file_has_styles_numbering_contents_and_every_fact() {
     let (mut m, _) = building(2).unwrap();
-    m.set_project_info(&ProjectInfo { name: "A & B <House>\u{1}".into(), ..m.project_info().unwrap() }).unwrap();
+    m.set_project_info(&ProjectInfo { name: "A & B <House>".into(), ..m.project_info().unwrap() }).unwrap();
     m.set_doc_texts(&texts(&[("building", "A house with {building.storeys} storeys.")], &[])).unwrap();
     let parts = word_parts(&documents_docx(&m, &DOCUMENTS, Metric, &text, "en").unwrap());
+    assert_eq!(super::report_docx::esc("a\u{1}<b>"), "a &lt;b&gt;", "nothing XML has no place for");
     let body = &parts["word/document.xml"];
     let x = roxmltree::Document::parse(body).unwrap();
     let is = |n: &roxmltree::Node, t: &str| n.tag_name().name() == t;
@@ -516,6 +517,7 @@ fn types_stand_in_columns_and_figures_at_the_far_edge() {
 #[test]
 fn the_title_page_names_who_and_when_as_far_as_known() {
     let (mut m, _) = building(1).unwrap();
+    m.set_project_info(&ProjectInfo::default()).unwrap();
     assert!(description(&m).cover.is_empty(), "nothing given, nothing printed");
     let info = ProjectInfo { author: "A. Planner".into(), issue_date: "2026-12-09".into(), ..Default::default() };
     m.set_project_info(&info).unwrap();
