@@ -23,8 +23,25 @@ pub fn to_std(t: SystemTime) -> StdTime {
 }
 
 /// `Metadata::modified` as the code's time.
-pub fn modified(m: &crate::fs::Metadata) -> std::io::Result<SystemTime> {
-    m.modified().map(from_std)
+pub fn modified(m: &impl Modified) -> std::io::Result<SystemTime> {
+    m.written_at().map(from_std)
+}
+
+/// Metadata of a file on the disk or of one in the page's store.
+pub trait Modified {
+    fn written_at(&self) -> std::io::Result<StdTime>;
+}
+
+impl Modified for std::fs::Metadata {
+    fn written_at(&self) -> std::io::Result<StdTime> {
+        self.modified()
+    }
+}
+
+impl Modified for crate::webfs::Metadata {
+    fn written_at(&self) -> std::io::Result<StdTime> {
+        self.modified()
+    }
 }
 
 #[cfg(test)]

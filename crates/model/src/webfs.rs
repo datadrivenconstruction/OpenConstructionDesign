@@ -143,7 +143,7 @@ pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
 }
 
 pub fn copy(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<u64> {
-    let data = File::open(from)?.data;
+    let data = File::open(from)?.data.clone();
     let len = data.len() as u64;
     store().insert(key(to.as_ref()), Node { data: Some(data), len, modified: now() });
     Ok(len)

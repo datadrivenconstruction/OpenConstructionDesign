@@ -385,7 +385,7 @@ impl Model {
         #[cfg(target_arch = "wasm32")]
         {
             res = res.and_then(|_| {
-                let db = Connection::open(&tmp)?;
+                let mut db = Connection::open(&tmp)?;
                 Ok(crate::fs::write(&tmp, &*db.serialize(rusqlite::MAIN_DB)?)?)
             });
             rusqlite::ffi::MemVfsUtil::<rusqlite::ffi::WasmOsCallback>::new().delete_db(&tmp.to_string_lossy());
