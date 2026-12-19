@@ -1496,6 +1496,7 @@ impl Model {
         let sizing = route3d::Sizing {
             lane: &lane_of,
             source: ddc_geom::mep::junction_leg(&rise.0).max(ddc_geom::mep::junction_leg(&trunk.0)),
+            riser: if matches!(req.from, RouteFrom::Riser { .. }) { half(&rise.0) } else { 0.0 },
         };
         let sizing = sized.then_some(&sizing);
         // the straight from each target's port is its own run (sized by its own load, at least

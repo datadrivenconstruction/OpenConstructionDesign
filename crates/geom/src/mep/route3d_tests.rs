@@ -563,7 +563,7 @@ fn a_branch_takes_the_room_of_what_it_carries() {
         let c = if of.len() > 1 { 0.4 } else { 0.15 };
         Lane { clearance: c, lift: c, min_leg: 2.0 * c, tangent: c, tee_leg: 2.0 * c, main: c }
     };
-    let z = Sizing { lane: &lane, source: 0.4 };
+    let z = Sizing { lane: &lane, source: 0.4, riser: 0.0 };
     let t = route_tree_sized(&ix, &rules, &src, &to, &mut RoutedIndex::default(), Some(&z));
     assert!(t.failed.is_empty(), "{:?}", t.failed);
     // nothing joins a branch that has no room for it
@@ -759,6 +759,55 @@ fn check_tree(s: &Storey, tree: &Tree, laid: &RoutedIndex) {
     assert_eq!(all, (0..s.to.len()).collect::<Vec<_>>(), "{}", s.name);
 }
 
+/// The riser of the tree is in the way of its own branches.
+#[test]
+fn a_branch_goes_round_the_riser_of_its_tree() {
+    let ix = Index::new(vec![]);
+    let mut rules = Rules::new(0.1, 0.4, vec![3.2, 2.6], (v2(0.0, 0.0), v2(10.0, 10.0)));
+    rules.level_tees = true;
+    let (foot, top) = (v3(5.0, 5.0, 0.0), v3(5.0, 5.0, 3.2));
+    rules.open_end = Some(top);
+    let src = Source::Lines(vec![(foot, top)]);
+    let to = [v3(9.0, 5.0, 3.2), v3(1.0, 5.0, 2.6)].map(|at| Terminal { at, dir: None });
+    let lane = |_: &[usize]| Lane { clearance: 0.1, lift: 0.1, min_leg: 0.4, tangent: 0.15, tee_leg: 0.25, main: 0.1 };
+    let sizing = Sizing { lane: &lane, source: 0.1, riser: 0.15 };
+    let t = route_tree_sized(&ix, &rules, &src, &to, &mut RoutedIndex::default(), Some(&sizing));
+    assert!(t.failed.is_empty(), "{:?}", t.why);
+    for b in t.branches.iter().filter(|b| (b.join - top).len() > 1e-6) {
+        for w in b.points.windows(2) {
+            assert!(seg_seg_dist(w[0], w[1], foot, top) > 0.25 - 1e-6, "{b:?}");
+        }
+    }
+    assert_eq!(t.branches.iter().filter(|b| b.parent.is_some()).count(), 1, "{:?}", t.branches);
+}
+
+/// A main too wide to turn on the short drop to a ceiling terminal gets its size above it.
+#[test]
+fn a_wide_main_starts_at_the_end_of_a_narrow_drop() {
+    let ix = Index::new(vec![]);
+    let mut rules = Rules::new(0.3, 1.5, vec![3.2], (v2(0.0, 0.0), v2(20.0, 10.0)));
+    let top = v3(1.0, 5.0, 3.2);
+    rules.open_end = Some(top);
+    let src = Source::Lines(vec![(v3(1.0, 5.0, 0.0), top)]);
+    let to: Vec<Terminal> = (0..6).map(|i| port(6.0 + 2.5 * i as f64, 3.0 + 4.0 * (i % 2) as f64, 2.7, UP)).collect();
+    let lane = |of: &[usize]| match of.len() {
+        1 => Lane { clearance: 0.1, lift: 0.1, min_leg: 0.3, tangent: 0.15, tee_leg: 0.5, main: 0.1 },
+        _ => Lane { clearance: 0.3, lift: 0.3, min_leg: 1.5, tangent: 0.75, tee_leg: 1.0, main: 0.3 },
+    };
+    rules.ends = vec![Some(EndRun { clearance: 0.1, tangent: 0.15 }); to.len()];
+    let sizing = Sizing { lane: &lane, source: 0.3, riser: 0.3 };
+    let mut laid = RoutedIndex::default();
+    let t = route_tree_sized(&ix, &rules, &src, &to, &mut laid, Some(&sizing));
+    assert!(t.failed.is_empty(), "{:?} {:?}", t.failed, t.why);
+    assert!(laid.segs.iter().any(|r| r.clearance == 0.3), "the main is as wide as all need");
+    for b in &t.branches {
+        assert_eq!(b.points[0], to[b.target].at);
+        assert!(b.points.windows(2).all(|w| (w[1] - w[0]).len() > 0.3 - 1e-6), "{b:?}");
+        let onto = b.parent.map(|p| t.branches[p].points.windows(2).any(|w| (w[0].z - w[1].z).abs() > 1e-6 && seg_seg_dist(b.join, b.join, w[0], w[1]) < 1e-6));
+        assert_ne!(onto, Some(true), "a tee on a drop: {b:?}");
+    }
+}
+
 /// No passage takes a main for all heads: each side gets one of its own from the riser.
 #[test]
 fn heads_a_common_main_cannot_reach_get_their_own() {
@@ -771,7 +820,7 @@ fn heads_a_common_main_cannot_reach_get_their_own() {
     let source = riser(9.0, 5.0, &mut rules);
     let side = |x: f64| (0..24).map(move |i| port(x + 0.6 * (i % 6) as f64, [3.0, 4.0, 6.0, 7.0][i / 6], 2.7, UP));
     let to: Vec<Terminal> = side(1.5).chain(side(17.0)).collect();
-    let sizing = Sizing { lane: &by_heads, source: 0.1 };
+    let sizing = Sizing { lane: &by_heads, source: 0.1, riser: 0.0 };
     let mut laid = RoutedIndex::default();
     let t = route_tree_sized(&ix, &rules, &source, &to, &mut laid, Some(&sizing));
     assert!(t.failed.is_empty(), "{:?}", t.failed);
@@ -786,7 +835,7 @@ fn heads_a_common_main_cannot_reach_get_their_own() {
 fn storeys_route_soundly_and_look_at_little() {
     let mut bad: Vec<String> = vec![];
     for s in storeys() {
-        let sizing = Sizing { lane: &by_heads, source: 0.1 };
+        let sizing = Sizing { lane: &by_heads, source: 0.1, riser: 0.0 };
         for z in [None, Some(&sizing)] {
             let run = || {
                 let mut laid = RoutedIndex::default();
@@ -920,7 +969,7 @@ fn systems_of_a_storey_route_one_after_another() {
         let top = v3(*x, 10.0, *main);
         r.open_end = Some(top);
         let source = Source::Lines(vec![(v3(*x, 10.0, 0.0), top)]);
-        let sizing = Sizing { lane: &lane, source: trunk.main };
+        let sizing = Sizing { lane: &lane, source: trunk.main, riser: 0.0 };
         let before = laid.segs.len();
         let t0 = std::time::Instant::now();
         let t = route_tree_sized(&ix, &r, &source, to, &mut laid, Some(&sizing));

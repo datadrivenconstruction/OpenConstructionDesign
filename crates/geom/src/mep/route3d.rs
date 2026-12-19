@@ -357,6 +357,8 @@ pub struct Sizing<'a> {
     pub lane: &'a dyn Fn(&[usize]) -> Lane,
     /// `Lane::main` of the source lines.
     pub source: f64,
+    /// Half the run the source lines are, what others keep clear of; 0 where they stand already.
+    pub riser: f64,
 }
 
 impl Rules {
@@ -780,6 +782,9 @@ pub fn route_tree_sized(
     s.routed = vec![false; targets.len()];
     if let Source::Lines(l) = source {
         s.touch(l);
+        for &(a, b) in l.iter().filter(|_| sizing.is_some_and(|z| z.riser > 0.0)) {
+            s.keep_clear(Routed::new(a, b, sizing.map_or(0.0, |z| z.riser)));
+        }
     }
     for (i, t) in targets.iter().enumerate().filter(|(_, t)| t.dir.is_some()) {
         let clearance = end_of(i).map_or(rules.clearance, |e| e.clearance);
@@ -905,6 +910,14 @@ impl Part {
         let (u0, u1) = (comp(self.a + dir * self.margin.0, k), comp(self.b - dir * self.margin.1, k));
         Some((u0.min(u1), u0.max(u1)))
     }
+}
+
+/// The way from a port up or down to the height of the mains, as wide as the target alone needs:
+/// the wider run starts at its end, on the go along `dir`.
+struct Drop {
+    points: Vec<V3>,
+    dir: u8,
+    lane: Lane,
 }
 
 /// A branch of a sized tree: what it was searched for and the targets it carries.
@@ -1118,7 +1131,7 @@ impl Grow<'_> {
                     let n = first.len();
                     first = vec![first[0], first[1], first[n / 2], first[n - 1]];
                 }
-                let Some(ti) = first.into_iter().find(|ti| self.reach(*ti, trunk)) else {
+                let Some(ti) = first.into_iter().find(|ti| self.reach(*ti, trunk) || self.reach_over(*ti, trunk)) else {
                     let n = left.len();
                     self.drop_cut_off(left);
                     if left.len() < n {
@@ -1164,7 +1177,7 @@ impl Grow<'_> {
                     continue;
                 }
                 last = lane.clearance;
-                ok = self.reach(ti, lane);
+                ok = self.reach(ti, lane) || (k < 2 && self.reach_over(ti, lane));
                 if ok {
                     lost[k] = lost[k].saturating_sub(1);
                     break;
@@ -1187,20 +1200,63 @@ impl Grow<'_> {
     /// Joins target `ti` to the tree with a run of this size.
     fn reach(&mut self, ti: usize, lane: Lane) -> bool {
         self.s.routed[ti] = true;
-        let ok = self.join(ti, lane, false);
+        let ok = self.join(ti, lane, false, None);
         self.why[ti] = self.s.why;
         // in a sized tree its turn comes again: the straight at its port stays free
         self.s.routed[ti] = ok || self.sizing.is_none();
         ok
     }
 
-    /// `exact`: the room of every branch is asked for this very target.
-    fn join(&mut self, ti: usize, lane: Lane, exact: bool) -> bool {
-        let (rules, source, targets) = (self.rules, self.source, self.targets);
+    /// `reach` with a run that gets its size at the height of the mains: the turns of a wide one
+    /// may not fit between there and the port.
+    fn reach_over(&mut self, ti: usize, lane: Lane) -> bool {
+        self.s.routed[ti] = true;
+        let ok = self.drop_of(ti).is_some_and(|d| self.join(ti, lane, false, Some(&d)));
+        self.s.routed[ti] = ok;
+        ok
+    }
+
+    fn drop_of(&mut self, ti: usize) -> Option<Drop> {
+        let (rules, t, lane) = (self.rules, self.targets[ti], self.single[ti]);
         let end = rules.ends.get(ti).copied().flatten();
+        let (e, dir, _) = escape(&t, rules, end);
+        let level = |z: f64| z >= rules.zone.0 - 1e-4 && z <= rules.zone.1 + 1e-4;
+        if level(e.z) {
+            return None;
+        }
+        let up = if rules.zone.0 > e.z { 4 } else { 5 };
+        let (dir, port) = match dir {
+            Some(d) if d >= 4 => (d, true),
+            _ => (up, false),
+        };
+        let c = end.map_or(lane.clearance, |x| x.clearance.min(lane.clearance));
+        self.s.take(lane);
+        self.s.begin();
+        let mut n = self.s.lat.node(e)?;
+        while !level(self.s.lat.at(n).z) {
+            if !self.s.fits(n, dir, c) {
+                return None;
+            }
+            n = self.s.lat.step(n, dir)?;
+        }
+        let at = self.s.lat.at(n);
+        // off a port that looks aside it turns twice
+        if !port && (at - e).len() < lane.min_leg - 1e-9 {
+            return None;
+        }
+        Some(Drop { points: vec![t.at, e, at], dir, lane })
+    }
+
+    /// `exact`: the room of every branch is asked for this very target.
+    fn join(&mut self, ti: usize, lane: Lane, exact: bool, drop: Option<&Drop>) -> bool {
+        let (rules, source, targets) = (self.rules, self.source, self.targets);
+        let end = rules.ends.get(ti).copied().flatten().filter(|_| drop.is_none());
         self.s.take(lane);
         let t = targets[ti];
-        let (e, edir, eacc) = escape(&t, rules, end);
+        let (e, edir, eacc) = match drop {
+            Some(d) => (d.points[2], Some(d.dir), lane.tangent.max(lane.min_leg)),
+            None => escape(&t, rules, end),
+        };
         // what a tee on each branch needs; None where it has no room for this target
         let legs: Vec<Option<f64>> = self
             .carriers(ti, exact)
@@ -1273,7 +1329,10 @@ impl Grow<'_> {
         }
         let Some(mut pts) = way else { return false };
         let end = *pts.last().expect("a path has points");
-        let mut full = vec![t.at];
+        let mut full = match drop {
+            Some(_) => vec![],
+            None => vec![t.at],
+        };
         full.append(&mut pts);
         let tee = goal.is_none();
         let (parent, join) = match port {
@@ -1287,7 +1346,7 @@ impl Grow<'_> {
             }
         };
         if !exact && parent.is_some_and(|p| !self.carries(p, ti)) {
-            return self.join(ti, lane, true);
+            return self.join(ti, lane, true, drop);
         }
         if port.is_some() {
             // the port is taken: from now on paths join the tree
@@ -1303,8 +1362,15 @@ impl Grow<'_> {
         }
         let bi = self.tree.branches.len();
         self.held.push(Held { lane, down: vec![], room: vec![] });
-        for w in full.windows(2) {
-            self.add(w[0], w[1], Some(bi));
+        // no tee lands on the part that has only its own target's size
+        let thin = drop.map_or(vec![], |d| clean(&d.points));
+        for (i, w) in thin.windows(2).chain(full.windows(2)).enumerate() {
+            let own = drop.filter(|_| i + 1 < thin.len());
+            let lane = own.map_or(lane, |d| d.lane);
+            match own {
+                Some(_) => self.segs.push(Part { a: w[0], b: w[1], owner: Some(bi), margin: (0.0, 0.0), gap: self.gap, axis: None, open: vec![] }),
+                None => self.add(w[0], w[1], Some(bi)),
+            }
             for (near, t) in self.near.iter_mut().zip(targets) {
                 *near = near.min(seg_seg_dist(t.at, t.at, w[0], w[1]));
             }
@@ -1316,6 +1382,7 @@ impl Grow<'_> {
                 lift: if level { lane.lift } else { lane.clearance },
             });
         }
+        let full = if thin.is_empty() { full } else { clean(&[thin, full].concat()) };
         // the joined part stays a straight part of the tree, split at the join
         if let Some(i) = self.segs.iter().position(|x| {
             seg_seg_dist(join, join, x.a, x.b) < 1e-6

@@ -65,7 +65,7 @@ impl Lattice {
         v3(self.xs[i as usize], self.ys[j as usize], self.zs[k as usize])
     }
     #[inline]
-    fn step(&self, n: u32, d: u8) -> Option<u32> {
+    pub fn step(&self, n: u32, d: u8) -> Option<u32> {
         ((self.dirs[n as usize] >> d) & 1 == 1).then(|| (n as i64 + self.delta[d as usize]) as u32)
     }
 }
@@ -431,6 +431,17 @@ impl<'a> Search<'a> {
                 self.add_body(body_of(OWN, &r, self.pad));
             }
         }
+    }
+
+    /// A source line that is a run of the tree: branches meet it at their tees alone.
+    pub fn keep_clear(&mut self, r: Routed) {
+        self.own.push(r);
+        self.add_body(body_of(OWN, &r, self.pad));
+    }
+
+    /// Whether a run of clearance `c` fits an edge, with the tree in the way.
+    pub fn fits(&mut self, n: u32, d: u8, c: f64) -> bool {
+        self.both_ways(n, d, c, c, c).0.is_finite() && self.free_of_tree(n, d, c, c)
     }
 
     /// The straight a target's port needs.
