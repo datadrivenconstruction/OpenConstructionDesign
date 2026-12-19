@@ -350,8 +350,34 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             dir: axis(o.get("dir"), &p("dir"), Some(Axis::Z))?,
         }
     } else if let Some(pr) = o.get("sweep") {
+        // one outline, or a list of them along the path
+        let mut all = match pr {
+            J::Array(a) if !a.is_empty() => a
+                .iter()
+                .enumerate()
+                .map(|(k, x)| profile(x, &format!("{}/{k}", p("sweep"))))
+                .collect::<Result<Vec<_>, _>>()?,
+            pr => vec![profile(pr, &p("sweep"))?],
+        };
+        let numbers = |k: &str| -> Result<Vec<String>, Rejection> {
+            match o.get(k) {
+                None | Some(J::Null) => Ok(vec![]),
+                Some(J::Array(a)) => a.iter().enumerate().map(|(i, x)| expr(Some(x), &format!("{}/{i}", p(k)))).collect(),
+                v => Ok(vec![expr(v, &p(k))?]),
+            }
+        };
         FormShape::Sweep {
-            profile: profile(pr, &p("sweep"))?,
+            profile: all.remove(0),
+            vary: define::VaryDef {
+                more: all,
+                at: numbers("at")?,
+                scale: numbers("scale")?,
+                twist: match o.get("twist") {
+                    None | Some(J::Null) => None,
+                    v => Some(expr(v, &p("twist"))?),
+                },
+                upright: o.get("upright").and_then(|v| v.as_bool()).unwrap_or(false),
+            },
             path: line::<3>(o.get("path"), &p("path"))?,
         }
     } else if let Some(pr) = o.get("blend") {

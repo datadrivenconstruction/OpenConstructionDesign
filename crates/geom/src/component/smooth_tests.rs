@@ -112,7 +112,7 @@ fn wrong_calls_say_the_right_form() {
     assert!(refused("extrude A rect(0, 0, 1m, 1m) z(0, 1m) shell(10mm) round(0, 10mm)").contains("open at the top"));
     assert!(refused("loft A circle(0, 0, 1m) z(0)").contains("at least 2"));
     assert!(refused("loft A circle(0, 0, 1m) circle(0, 0, 1m) z(0)").contains("one height per outline"));
-    assert!(refused("loft A circle(0, 0, 1m) ellipse(0, 0, 1m, 1m) z(0, 1m)").contains("one kind"));
+    assert!(refused("loft A circle(0, 0, 1m) ring(0, 0, 1m, 0.5m) z(0, 1m)").contains("ring and frame outlines"));
     assert!(refused("loft A circle(0, 0, 1m) circle(0, 0, 2m) z(1m, 0)").contains("must grow"));
     assert!(refused("revolve A circle(1m, 0, 10mm) round(1mm)").contains("extrude, loft"));
 }

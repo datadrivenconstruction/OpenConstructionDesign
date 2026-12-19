@@ -10,6 +10,7 @@ use super::outline;
 use super::plant;
 use super::repeat::Chain;
 use super::smooth;
+use super::sweep::{self, Vary};
 use super::{
     Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, SymShape, Vis, MAX_BUILT,
     MAX_PATTERN,
@@ -556,7 +557,7 @@ impl Mb {
     }
 }
 
-const HOLLOW_ONLY: &str = "ring and frame outlines extrude, revolve or sweep; for a blend or loft use a solid outline and a void, or shell";
+const HOLLOW_ONLY: &str = "ring and frame outlines extrude, revolve or sweep; a sweep with two of them along a straight path joins them, for a blend or loft use a solid outline and a void, or shell";
 
 /// Cap between an outline and its inner outline, vertex by vertex (both counter-clockwise in
 /// the profile plane); `flip` turns it to face the other way, as `Mb::cap`.
@@ -589,6 +590,25 @@ fn ring_edges(pts: &[V2], out: &mut Vec<(V2, V2)>) {
     }
 }
 
+/// `sides` for rings that turn or change shape: a quad that is not flat gets a middle point, so its
+/// volume does not lean to one diagonal.
+fn warped(m: &mut Mb, lo: &[u32], hi: &[u32]) {
+    let n = lo.len();
+    for k in 0..n {
+        let j = (k + 1) % n;
+        let q = [lo[k], lo[j], hi[j], hi[k]];
+        let p = q.map(|i| m.pos[i as usize]);
+        let (a, b, c) = (p[1] - p[0], p[2] - p[0], p[3] - p[0]);
+        let size = a.len().max(b.len()).max(c.len());
+        if a.cross(b).dot(c).abs() <= 1e-7 * size.powi(3) {
+            m.quad(q[0], q[1], q[2], q[3]);
+            continue;
+        }
+        let mid = m.v((p[0] + p[1] + p[2] + p[3]) * 0.25);
+        (0..4).for_each(|i| m.tris.push([q[i], q[(i + 1) % 4], mid]));
+    }
+}
+
 fn bbox_rect(m: &Mb, out: &mut Vec<(V2, V2)>) {
     let (mut lo, mut hi) = (v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN));
     for p in &m.pos {
@@ -601,7 +621,7 @@ fn bbox_rect(m: &Mb, out: &mut Vec<(V2, V2)>) {
 }
 
 /// Rotation taking unit `a` to unit `b` (Rodrigues), applied to `v`.
-fn rotate_to(a: V3, b: V3, v: V3) -> V3 {
+pub(super) fn rotate_to(a: V3, b: V3, v: V3) -> V3 {
     let k = a.cross(b);
     let s = k.len();
     let c = a.dot(b);
@@ -793,7 +813,14 @@ fn shape(
             }
             th * p.area * p.centroid.x
         }
-        Shape::Sweep { profile, path, bend } => {
+        Shape::Sweep { profile, path, bend, vary } if !vary.is_empty() => {
+            m = changing_sweep(profile, path, bend.as_ref(), vary, r, lod.segments(), name)?.0;
+            bbox_rect(&m, &mut plan);
+            // one fixed fine mesh, so the volume is the same at every level of detail
+            let (fine, exact) = changing_sweep(profile, path, bend.as_ref(), vary, r, 96, name)?;
+            fine.volume() * exact
+        }
+        Shape::Sweep { profile, path, bend, .. } => {
             let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
             let mut pts = vec![];
             match outline::plain(path) {
@@ -898,7 +925,7 @@ fn shape(
                 return Err(gerr(
                     name,
                     format!(
-                        "blend profiles differ in vertex count ({} and {})",
+                        "blend profiles differ in vertex count ({} and {}); loft joins different outlines",
                         p0.pts.len(),
                         p1.pts.len()
                     ),
@@ -950,16 +977,13 @@ fn shape(
                 return Err(gerr(name, HOLLOW_ONLY));
             }
             let mesh_at = |segments: usize| -> Result<(Mb, smooth::Loft), FamilyError> {
-                let same = sections.windows(2).all(|w| match (&w[0], &w[1]) {
-                    (Profile::Curve(a, _), Profile::Curve(b, _)) => a == b,
-                    (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
-                });
-                let pts = sections
+                let same = sections.windows(2).all(|w| same_kind(&w[0], &w[1]));
+                let mut pts = sections
                     .iter()
                     .map(|p| Ok(prof(p, r, segments, name)?.pts))
                     .collect::<Result<Vec<Vec<V2>>, FamilyError>>()?;
                 if !same || pts.windows(2).any(|w| w[0].len() != w[1].len()) {
-                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts"));
+                    pts = sweep::matched(&pts);
                 }
                 let mut z = at.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 if sections.len() == 2 && sections[0] == sections[1] && z[0] > z[1] {
@@ -1077,6 +1101,98 @@ fn shape(
 /// Body of a component timeline: parameters named like family parameters take their resolved
 /// values. One shared node cache, so instances differing in one value rebuild only what
 /// depends on it.
+/// Mesh of a sweep whose outline changes on the way, and the exact area of its outlines over
+/// the area of their chords.
+fn changing_sweep(
+    profile: &Profile,
+    path: &[outline::Item<3>],
+    bend: Option<&Expr>,
+    vary: &Vary,
+    r: &Resolved,
+    segments: usize,
+    name: &str,
+) -> Result<(Mb, f64), FamilyError> {
+    let all: Vec<&Profile> = std::iter::once(profile).chain(&vary.more).collect();
+    let seg = seg_for(&all, r, segments, name)?;
+    let profs = all.iter().map(|p| prof(p, r, seg, name)).collect::<Result<Vec<Prof>, _>>()?;
+    let hollow = !profs[0].hole.is_empty();
+    if profs.iter().any(|p| p.hole.is_empty() == hollow) {
+        return Err(gerr(name, "a sweep joins solid outlines or hollow ones (ring, frame), not both"));
+    }
+    let mut lines: Vec<Vec<V2>> = profs.iter().flat_map(|p| [p.pts.clone(), p.hole.clone()]).filter(|p| !p.is_empty()).collect();
+    let alike = all.windows(2).all(|w| same_kind(w[0], w[1])) && lines.windows(2).all(|w| w[0].len() == w[1].len());
+    if !alike {
+        lines = sweep::matched(&lines);
+    }
+    let (outer, inner): (Vec<Vec<V2>>, Vec<Vec<V2>>) = match hollow {
+        true => lines.chunks(2).map(|c| (c[0].clone(), c[1].clone())).unzip(),
+        false => (lines, vec![]),
+    };
+    let mut pts = outline::track(path, r, segments, false, name)?.pts;
+    if let Some(b) = bend {
+        let rad = num(b, r, LENGTH, name)?;
+        if rad.is_nan() || rad < 0.0 {
+            return Err(gerr(name, format!("bend radius must be 0 or more, got {rad}")));
+        }
+        pts = bent(&pts, rad, segments);
+    }
+    if pts.len() < 2 {
+        return Err(gerr(name, "path needs 2 or more points"));
+    }
+    let n = |e: &Expr| num(e, r, NUMBER, name);
+    let at = match vary.at.is_empty() {
+        true => (0..outer.len()).map(|k| k as f64 / (outer.len() - 1).max(1) as f64).collect(),
+        false => vary.at.iter().map(n).collect::<Result<Vec<f64>, _>>()?,
+    };
+    if outer.len() > 1 && (at[0].abs() > 1e-9 || (at[at.len() - 1] - 1.0).abs() > 1e-9 || at.windows(2).any(|w| w[1] - w[0] < 1e-4)) {
+        return Err(gerr(name, "at() grows from 0 at the start of the path to 1 at its end, one number for each outline"));
+    }
+    let mut scale = vary.scale.iter().map(n).collect::<Result<Vec<f64>, _>>()?;
+    if scale.len() == 1 {
+        scale.insert(0, 1.0);
+    }
+    if scale.iter().any(|s| !(1e-3..=1e3).contains(s)) {
+        return Err(gerr(name, "scale() takes numbers from 0.001 to 1000: 1 keeps the size, 0.5 halves it"));
+    }
+    let twist = vary.twist.as_ref().map_or(Ok(0.0), |e| num(e, r, ANGLE, name))?;
+    if twist.abs() > 200.0 * TAU {
+        return Err(gerr(name, "twist is the turn over the whole path, at most 200 turns"));
+    }
+    let run = |sections: &[Vec<V2>]| {
+        let run = sweep::Run { path: &pts, sections, at: &at, scale: &scale, twist, upright: vary.upright, steps: segments };
+        run.rings().map_err(|e| gerr(name, e))
+    };
+    let rings = run(&outer)?;
+    let holes = if hollow { run(&inner)? } else { vec![] };
+    let size = (rings.len() + holes.len()) * outer[0].len();
+    if size > MAX_SWEPT {
+        return Err(gerr(name, format!("the sweep has {size} points, {MAX_SWEPT} is the limit; use a simpler outline or fewer turns")));
+    }
+    let mut m = Mb::default();
+    let mut put = |rings: &[(Vec<V2>, Vec<V3>)]| -> Vec<Vec<u32>> { rings.iter().map(|(_, r)| r.iter().map(|p| m.v(*p)).collect()).collect() };
+    let (ids, inside) = (put(&rings), put(&holes));
+    let last = ids.len() - 1;
+    if hollow {
+        annulus(&mut m, &ids[0], &inside[0], true);
+        annulus(&mut m, &ids[last], &inside[last], false);
+    } else {
+        m.cap(&rings[0].0, &ids[0], true);
+        m.cap(&rings[last].0, &ids[last], false);
+    }
+    ids.windows(2).for_each(|w| warped(&mut m, &w[0], &w[1]));
+    inside.windows(2).for_each(|w| warped(&mut m, &w[1], &w[0]));
+    let exact: f64 = profs.iter().map(|p| p.area / (poly::area(&p.pts) - poly::area(&p.hole))).sum::<f64>() / profs.len() as f64;
+    Ok((m, exact))
+}
+
+/// Outlines whose points answer one another in order.
+fn same_kind(a: &Profile, b: &Profile) -> bool {
+    match (a, b) {
+        (Profile::Curve(a, _), Profile::Curve(b, _)) => a == b,
+        (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
+    }
+}
+
 fn feature_body(tl: &crate::feature::Timeline, r: &Resolved) -> Result<crate::csg::Body, String> {
     use crate::feature::{rebuild, standard, Cache};
     use std::sync::{Mutex, OnceLock};
