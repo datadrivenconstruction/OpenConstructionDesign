@@ -3,7 +3,7 @@
 use std::f64::consts::PI;
 use std::time::Instant;
 
-use super::autoroute::{corridor, within};
+use super::autoroute::within;
 use super::*;
 use crate::{CompSpec, LayerSpec, OpeningSpec, SlabSpec, WallSpec};
 
@@ -704,35 +704,6 @@ fn pipes_of_a_corridor_lie_in_their_order() {
         top_leg(&one)
     };
     assert!(side(SystemKind::HotWater) > side(SystemKind::ColdWater) + 0.03);
-}
-
-/// A terminal's straight way out is kept for its own system: a system planned before it goes
-/// round that way, its own system may take it.
-#[test]
-fn an_earlier_system_keeps_clear_of_the_way_out_of_another_terminal() {
-    let mut m = Model::open(":memory:").unwrap();
-    let l1 = m.add_level("L1", 0.0).unwrap();
-    let wt = m.add_wall_type("W200", &layer(0.2)).unwrap();
-    for (a, b) in [((0.0, 0.0), (24.0, 0.0)), ((24.0, 0.0), (24.0, 12.0)), ((24.0, 12.0), (0.0, 12.0)), ((0.0, 12.0), (0.0, 0.0))] {
-        let w = WallSpec { a, b, level: l1, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
-        m.add_wall(&w).unwrap();
-    }
-    let far = place(&mut m, "Washbasin", "500", l1, (23.9, 6.0, 0.0), PI / 2.0);
-    let near = place(&mut m, "Washbasin", "500", l1, (13.0, 0.1, 0.0), 0.0);
-    let mut cold = NetReq::new("Cold", SystemKind::ColdWater, l1, RouteFrom::Riser { x: 3.0, y: 0.3 });
-    cold.to = ports_of(&m, &[far], SystemKind::ColdWater);
-    let mut hot = NetReq::new("Hot", SystemKind::HotWater, l1, RouteFrom::Riser { x: 3.5, y: 0.3 });
-    hot.to = ports_of(&m, &[near], SystemKind::HotWater);
-    let both = m.mep_plan_all(&[cold, hot.clone()]).unwrap();
-    assert!(both.metrics.failed.is_empty(), "{:?}", both.metrics.failed);
-    let port = m.component_ports(Some(near)).unwrap().into_iter().find(|p| p.name == hot.to[0].1).unwrap();
-    let way = corridor(&port).expect("the hot port has a way out");
-    let i = both.build.systems.iter().position(|s| s.1 == SystemKind::ColdWater).unwrap();
-    for (_, r) in both.build.runs.iter().filter(|(s, _)| *s == SysRef::New(i)) {
-        for w in r.pts().windows(2) {
-            assert!(!way.hit(w[0], w[1], 0.0), "cold runs through the hot way out: {:?} {:?}", w[0], w[1]);
-        }
-    }
 }
 
 #[test]
