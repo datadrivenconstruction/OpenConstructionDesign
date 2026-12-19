@@ -1446,8 +1446,8 @@ mod tests {
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
-    /// A flat wall with openings, cut into many triangles, is one even surface: finishing its
-    /// reveals changes nothing on the wall's own face, along no edge or diagonal of a triangle.
+    /// A flat wall with openings, cut into many triangles, is one even surface: its face looks like
+    /// that of a wall painted all over, along every edge and diagonal of its triangles.
     #[test]
     fn a_wall_face_cut_into_triangles_stays_even() {
         use crate::anchor::{publish, AnchorSet, ELEM_BASE, TURN};
@@ -1476,25 +1476,33 @@ mod tests {
             quad([[a, 0., d], [b, 0., d], [b, 0.3, d], [a, 0.3, d]]);
             quad([[b, 0., c], [a, 0., c], [a, 0.3, c], [b, 0.3, c]]);
         }
+        // the same wall painted all over in the finish of the side that is looked at
+        let plain = Scene::new(vec![SceneMesh { tag: tag_rgb([200, 30, 30], false), ..m.clone() }]);
         let s = Scene::new(vec![m]);
-        let cam = OrbitCamera { target: Vec3::new(3., 0., 1.5), yaw: -1.2, pitch: 0.2, distance: 7.5, scene_radius: 4.0, ..Default::default() };
-        let size = (256_u32, 160_u32);
+        let cam = OrbitCamera { target: Vec3::new(3., 0., 1.5), yaw: -0.9, pitch: 0.2, distance: 7.5, scene_radius: 4.0, ..Default::default() };
+        let size = (512_u32, 320_u32);
         let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
         let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let items = vec![(E, [0.0_f32; 3], 0.0_f32)];
         for looks in [true, false] {
-            let shot = |finishes| {
-                publish(AnchorSet { items: items.clone(), finishes });
-                let mut v = Views::new(&s, 1, size)?;
+            let shot = |s: &Scene, finishes| {
+                publish(AnchorSet { items: items.clone(), finishes, ..Default::default() });
+                let mut v = Views::new(s, 1, size)?;
                 v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks, ..realistic_fx(1, false) });
                 Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
             };
             let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
-            let (done, bare) = match (shot(vec![(E, 0.15, tags)]), shot(vec![])) {
-                (Ok(a), Ok(b)) => (a, b),
-                (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
+            let (done, bare, raw) = match (shot(&s, vec![(E, 0.15, tags)]), shot(&plain, vec![]), shot(&s, vec![])) {
+                (Ok(a), Ok(b), Ok(c)) => (a, b, c),
+                (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return eprintln!("offscreen skipped: {e}"),
             };
-            let off = |k: usize| (0..3).map(|c| done[k + c].abs_diff(bare[k + c])).max().unwrap();
+            let at = |x: f32, y: f32, z: f32| {
+                let c = vp * Vec3::new(x, y, z).extend(1.0);
+                let (px, py) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                let seen = px >= 0.0 && py >= 0.0 && px < size.0 as f32 && py < size.1 as f32;
+                seen.then(|| (py as usize * size.0 as usize + px as usize) * 4)
+            };
+            let off = |a: &[u8], b: &[u8], k: usize| (0..3).map(|c| a[k + c].abs_diff(b[k + c])).max().unwrap();
             let (mut bad, mut seen) = (vec![], 0);
             for i in 2..118 {
                 for j in 2..58 {
@@ -1502,13 +1510,9 @@ mod tests {
                     if holes.iter().any(|h| x > h[0] - 0.09 && x < h[1] + 0.09 && z > h[2] - 0.09 && z < h[3] + 0.09) {
                         continue;
                     }
-                    let c = vp * Vec3::new(x, 0., z).extend(1.0);
-                    let (px, py) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
-                    if px < 0.0 || py < 0.0 || px >= size.0 as f32 || py >= size.1 as f32 {
-                        continue;
-                    }
+                    let Some(k) = at(x, 0.0, z) else { continue };
                     seen += 1;
-                    let d = off((py as usize * size.0 as usize + px as usize) * 4);
+                    let d = off(&done, &bare, k);
                     if d > 2 {
                         bad.push((x, z, d));
                     }
@@ -1516,10 +1520,93 @@ mod tests {
             }
             assert!(seen > 2000, "the face fills the picture: {seen}");
             assert!(bad.is_empty(), "looks {looks}: {} of {seen} points of the face changed, first {:?}", bad.len(), &bad[..bad.len().min(8)]);
-            let reveals = (0..done.len()).step_by(4).filter(|&k| off(k) > 25).count();
-            assert!(reveals > 60, "looks {looks}: the reveals are finished: {reveals} pixels");
+            // the jamb of every opening that faces the eye: nowhere the bare layer
+            for h in holes {
+                let pts: Vec<[f32; 2]> = (2..9).flat_map(|i| (2..9).map(move |j| [i as f32 * 0.03, h[2] + (h[3] - h[2]) * j as f32 * 0.1])).collect();
+                let left: Vec<_> = pts.iter().filter(|p| at(h[0], p[0], p[1]).is_none_or(|k| off(&done, &raw, k) <= 25)).collect();
+                assert!(left.is_empty(), "looks {looks}: opening {h:?}: {} of {} points of its jamb are not finished: {left:?}", left.len(), pts.len());
+            }
         }
         publish(AnchorSet::default());
+    }
+
+    /// The grain of a wooden post runs up the post, whether the number of its colour is odd or even.
+    #[test]
+    fn wood_grain_runs_along_a_post() {
+        use crate::texture::{publish, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        for rgb in [[0xB2, 0x7B, 0x45], [0xB2, 0x7B, 0x40]] {
+            crate::grain::mark(rgb);
+            publish(TextureSet { layers: vec![TexLayer::look("wood", rgb, 0.8, 0.6, 0.0).unwrap()], faces: vec![Some(rgb)] });
+            let m = SceneMesh {
+                element: 5,
+                tag: crate::scene::tag_rgb(rgb, false),
+                positions: vec![[0., 0., 0.], [0.6, 0., 0.], [0.6, 0., 3.], [0., 0., 3.]],
+                triangles: vec![[0, 1, 2], [0, 2, 3]],
+            };
+            let s = Scene::new(vec![m]);
+            let cam = OrbitCamera { target: Vec3::new(0.3, 0., 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 1.0, scene_radius: 2.0, ..Default::default() };
+            let mut v = match Views::new(&s, 1, (256, 256)) {
+                Ok(v) => v,
+                Err(e) => return eprintln!("offscreen skipped: {e}"),
+            };
+            v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks: true, ..realistic_fx(1, false) });
+            let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+            let at = |x: usize, y: usize| (0..3).map(|c| i32::from(px[(y * 256 + x) * 4 + c])).sum::<i32>();
+            let (mut across, mut along) = (0, 0);
+            for y in 80..176 {
+                for x in 96..160 {
+                    across += (at(x + 4, y) - at(x, y)).abs();
+                    along += (at(x, y + 4) - at(x, y)).abs();
+                }
+            }
+            assert!(across > 6144, "{rgb:?}: the grain shows: {across}");
+            assert!(across > 2 * along, "{rgb:?}: {across} across the post, {along} along it");
+        }
+        publish(TextureSet::default());
+    }
+
+    /// Walls of two layers with a window each and wooden posts, all textured: what the finished
+    /// reveals and the grain cost. Returns the scene and the frames of the walls.
+    fn walled_street() -> (Scene, Vec<(u32, [f32; 3], f32)>) {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let (wood, inner) = ([0xB2, 0x7B, 0x45], [0xE6, 0xE0, 0xD5]);
+        let look = |k: &str, c| TexLayer::look(k, c, 0.8, 0.6, 0.0).unwrap();
+        publish(TextureSet {
+            layers: vec![look("brick", [0xC0, 0xB0, 0xA0]), look("concrete", inner), look("wood", wood)],
+            faces: vec![None, Some(inner), Some(wood)],
+        });
+        let (mut meshes, mut frames) = (vec![], vec![]);
+        for k in 0..240u32 {
+            let (x, y, e) = ((k % 12) as f32 * 7.0, (k / 12) as f32 * 5.0, crate::anchor::ELEM_BASE + k);
+            frames.push((e, [x, y, 0.0], 0.0));
+            for (tag, y0, y1) in [(with_layer(1, 1), y - 0.2, y), (crate::scene::tag_rgb(inner, false), y, y + 0.2)] {
+                let mut m = SceneMesh { element: e, tag, ..Default::default() };
+                let mut quad = |p: [[f32; 3]; 4]| {
+                    let k = m.positions.len() as u32;
+                    m.positions.extend(p);
+                    m.triangles.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+                };
+                for [a, b, c, d] in [[0.0, 2.0, 0.0, 3.0], [4.0, 6.0, 0.0, 3.0], [2.0, 4.0, 0.0, 0.9], [2.0, 4.0, 2.4, 3.0]] {
+                    let (a, b) = (x + a, x + b);
+                    quad([[a, y0, c], [b, y0, c], [b, y0, d], [a, y0, d]]);
+                    quad([[b, y1, c], [a, y1, c], [a, y1, d], [b, y1, d]]);
+                    quad([[a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d]]);
+                    quad([[b, y0, c], [b, y1, c], [b, y1, d], [b, y0, d]]);
+                    quad([[a, y1, c], [a, y0, c], [a, y0, d], [a, y1, d]]);
+                }
+                meshes.push(m);
+            }
+            let (a, b, c, d) = (x + 6.2, x + 6.6, y - 0.2, y + 0.2);
+            let p = [[a, c], [b, c], [b, d], [a, d]];
+            meshes.push(SceneMesh {
+                element: 0x5800_0000 + k,
+                tag: crate::scene::tag_rgb(wood, false),
+                positions: p.iter().flat_map(|q| [[q[0], q[1], 0.0], [q[0], q[1], 3.0]]).collect(),
+                triangles: (0..4u32).flat_map(|i| { let (i, j) = (i * 2, (i + 1) % 4 * 2); [[i, j, j + 1], [i, j + 1, i + 1]] }).collect(),
+            });
+        }
+        (Scene::new(meshes), frames)
     }
 
     /// Milliseconds per frame at 1280 x 720, per level and setting, for before/after comparisons
@@ -1531,10 +1618,21 @@ mod tests {
         use crate::renderer::Looks;
         use crate::VisualStyle;
         let all = [Tier::Speed, Tier::Lite, Tier::Balanced];
-        for (style, elements, tiers) in [(VisualStyle::Realistic, 2_000, &all[..]), (VisualStyle::ShadedEdges, 30_000, &[Tier::Speed, Tier::Balanced][..])] {
-            let s = crate::synth::generate(&crate::synth::SynthSpec { elements, ..Default::default() });
+        for (style, elements, tiers) in [(VisualStyle::Realistic, 2_000, &all[..]), (VisualStyle::Realistic, 0, &all[..]), (VisualStyle::ShadedEdges, 30_000, &[Tier::Speed, Tier::Balanced][..])] {
             let mut cam = OrbitCamera::default();
-            cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+            let s = if elements > 0 {
+                let s = crate::synth::generate(&crate::synth::SynthSpec { elements, ..Default::default() });
+                cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+                s
+            } else {
+                crate::grain::mark([0xB2, 0x7B, 0x45]);
+                let (s, items) = walled_street();
+                let sides = [crate::texture::with_layer(1, 1), crate::scene::tag_rgb([0xE6, 0xE0, 0xD5], false)];
+                let finishes = items.iter().map(|i| (i.0, 0.0, sides)).collect();
+                crate::anchor::publish(crate::anchor::AnchorSet { items, finishes, ..Default::default() });
+                cam = OrbitCamera { target: Vec3::new(30.0, 20.0, 1.2), yaw: -1.1, pitch: 0.12, distance: 34.0, scene_radius: 60.0, ..Default::default() };
+                s
+            };
             for &tier in tiers {
                 // the extras of the higher levels one by one, then all the settings as they ship
                 let mut runs = vec![("fast, still", true, false, None), ("fast, moving", true, true, None), ("high, still", false, false, None)];
@@ -1567,7 +1665,8 @@ mod tests {
                     };
                     step(crate::perf::LADDER + 10);
                     let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
-                    eprintln!("RENDER-TIME {style:?} {elements} {tier:?} {name}: {best:.1} ms");
+                    let what = if elements == 0 { "walls".into() } else { elements.to_string() };
+                    eprintln!("RENDER-TIME {style:?} {what} {tier:?} {name}: {best:.1} ms");
                 }
             }
         }

@@ -24,3 +24,6 @@ shot balanced-arc.png
 cam 20,7,1.8 25,2,1.4
 frames 24
 shot balanced-arc_in.png
+run view.section_box
+frames 24
+shot balanced-box.png

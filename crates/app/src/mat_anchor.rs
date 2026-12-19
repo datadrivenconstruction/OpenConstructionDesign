@@ -114,9 +114,13 @@ pub fn publish(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>)
             (sides[i].is_some() || texl.wall_textured(w.wall_type)).then(|| slot_of(w.id)).flatten()
         });
         for ((w, st), side) in ed.walls.iter().zip(ed.strips(&ed.walls)).zip(&sides) {
-            // the faces of an arc wall turn with it: its cross faces are not told by one frame
-            let (Some(t), true) = (side, w.bulge == 0.0) else { continue };
+            let Some(t) = side else { continue };
             let Some(e) = slot_of(w.id) else { continue };
+            if w.bulge != 0.0 {
+                // the sides of an arc are told apart by the distance from its centre
+                let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) else { continue };
+                set.arcs.push((e, [ax.center.x as f32, ax.center.y as f32], (ax.radius * w.bulge.signum()) as f32));
+            }
             let thick: f64 = st.layers.iter().map(|l| l.thickness).sum();
             set.finishes.push((e, parting(st.offset0, thick) as f32, *t));
         }
