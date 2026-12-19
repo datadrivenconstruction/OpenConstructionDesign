@@ -12,6 +12,8 @@ pub enum Curve {
     Superellipse,
     Egg,
     Rrect,
+    /// Regular polygon.
+    Ngon,
 }
 
 impl Curve {
@@ -21,6 +23,7 @@ impl Curve {
             "superellipse" => Curve::Superellipse,
             "egg" => Curve::Egg,
             "rrect" => Curve::Rrect,
+            "ngon" => Curve::Ngon,
             _ => return None,
         })
     }
@@ -31,19 +34,20 @@ impl Curve {
             Curve::Superellipse => "superellipse(cx, cy, rx, ry, n), n from 1.2 to 20, 2 is an ellipse",
             Curve::Egg => "egg(cx, cy, width, length, k), k from -0.4 to 0.4, above 0 narrows towards +y",
             Curve::Rrect => "rrect(x0, y0, x1, y1, r)",
+            Curve::Ngon => "ngon(cx, cy, across, n): n sides, `across` from flat to flat, a flat at the bottom",
         }
     }
 
     pub fn arity(self) -> usize {
         match self {
-            Curve::Ellipse => 4,
+            Curve::Ellipse | Curve::Ngon => 4,
             _ => 5,
         }
     }
 
     /// The last value of these is a plain number, not a length.
     pub fn last_is_number(self) -> bool {
-        matches!(self, Curve::Superellipse | Curve::Egg)
+        matches!(self, Curve::Superellipse | Curve::Egg | Curve::Ngon)
     }
 
     /// Counter-clockwise outline; `n` is the number of segments per turn.
@@ -77,6 +81,19 @@ impl Curve {
         }
         if v[2] <= 1e-9 || v[3] <= 1e-9 {
             return Err(bad());
+        }
+        if self == Curve::Ngon {
+            if !(3.0..=200.0).contains(&v[3]) || (v[3] - v[3].round()).abs() > 1e-6 {
+                return Err(format!("a regular polygon has 3 to 200 sides, a whole number: {}", self.usage()));
+            }
+            let half = std::f64::consts::PI / v[3].round();
+            let r = v[2] / 2.0 / half.cos();
+            return Ok((0..v[3].round() as usize)
+                .map(|k| {
+                    let t = half * (2 * k + 1) as f64 - FRAC_PI_2;
+                    v2(v[0] + r * t.cos(), v[1] + r * t.sin())
+                })
+                .collect());
         }
         match self {
             Curve::Superellipse => {
