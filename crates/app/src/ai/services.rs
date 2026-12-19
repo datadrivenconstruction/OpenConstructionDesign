@@ -151,16 +151,16 @@ struct Level {
     /// Least height of ceiling terminals above the level.
     drop: f64,
     walls: Vec<Wall>,
-    doors: Vec<P>,
-    /// Middle and half width of the windows.
+    /// Middle and half width of the doors and the windows.
+    doors: Vec<(P, f64)>,
     windows: Vec<(P, f64)>,
     /// Plan boxes taken near the floor, and at the ceiling.
     floor: Vec<(P, P)>,
     ceiling: Vec<(P, P)>,
     /// Beams under the floor and overhead.
     beams: [Vec<(P, P)>; 2],
-    /// Connectors that look into a wall: their pipes and cables run inside it.
-    in_wall: Vec<P>,
+    /// Connectors that look into a wall, true for a cable: what they are joined by runs inside it.
+    in_wall: Vec<(P, bool)>,
 }
 
 /// What a piece along a wall asks of its place.
@@ -175,16 +175,22 @@ struct Fit {
     drain: Option<f64>,
     /// Its connectors into the wall, along the wall from its middle.
     ports: &'static [f64],
+    /// Cables, whose bend needs the whole of a thin wall and some of what is behind it.
+    cable: bool,
+    /// Half the width of a body close to the wall.
+    body: f64,
 }
 
-const WC: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.15), ports: &[-0.14, 0.14] };
-const BASIN: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.35), ports: &[-0.05, 0.05] };
-const RADIATOR: Fit = Fit { hosted: true, outer: false, riser: true, drain: None, ports: &[-0.47, 0.47] };
-const SOCKET: Fit = Fit { hosted: true, outer: false, riser: false, drain: None, ports: &[0.0] };
+const WC: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.15), ports: &[-0.14, 0.14], cable: false, body: 0.0 };
+const BASIN: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.35), ports: &[-0.05, 0.05], cable: false, body: 0.0 };
+const RADIATOR: Fit = Fit { hosted: true, outer: false, riser: true, drain: None, ports: &[-0.47, 0.47], cable: false, body: 0.5 };
+const SOCKET: Fit = Fit { hosted: true, outer: false, riser: false, drain: None, ports: &[0.0], cable: true, body: 0.0 };
 /// Distance along a wall between connectors into it, from either side: wanted, and least where a
 /// wall is full. The thickest wall this is asked of, m.
 const PORTS_APART: [f64; 2] = [0.2, 0.12];
 const WALL: f64 = 0.45;
+/// From the axis of a cable in a wall to what stands against the other side, m.
+const BEHIND: f64 = 0.1;
 /// From a drain's axis to a beam, m.
 const DRAIN_CLEAR: f64 = 0.12;
 
@@ -402,20 +408,21 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             id,
             |r| Ok(Wall { id: r.get(0)?, a: (r.get(1)?, r.get(2)?), b: (r.get(3)?, r.get(4)?), half: r.get::<_, f64>(5)? / 2.0 }),
         )?;
-        let windows = rows(
-            m,
-            "SELECT w.ax, w.ay, w.bx, w.by, o.along + o.width / 2, o.width / 2 FROM opening o JOIN wall w ON w.id=o.wall \
-             WHERE o.kind='window' AND w.level=?1",
-            id,
-            |r| {
+        let openings = |kind: &str| {
+            let q = format!(
+                "SELECT w.ax, w.ay, w.bx, w.by, o.along + o.width / 2, o.width / 2 FROM opening o JOIN wall w ON w.id=o.wall \
+                 WHERE o.kind='{kind}' AND w.level=?1"
+            );
+            rows(m, &q, id, |r| {
                 let (a, b): (P, P) = ((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?));
                 let t = r.get::<_, f64>(4)? / dist(a, b).max(1e-6);
-                Ok(((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), r.get(5)?))
-            },
-        )?;
+                Ok(((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), r.get::<_, f64>(5)?))
+            })
+        };
+        let (doors, windows) = (openings("door")?, openings("window")?);
         let columns = m.mep_columns_on(id)?;
         let in_wall = ports.iter().filter(|p| p.dir.2.abs() < 0.5 && (0.0..1.6).contains(&(p.at.2 - z)));
-        let in_wall = in_wall.map(|p| (p.at.0, p.at.1)).collect();
+        let in_wall = in_wall.map(|p| ((p.at.0, p.at.1), p.system == Some(SystemKind::Power))).collect();
         b.levels.push(Level {
             id,
             name,
@@ -424,7 +431,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             soffit,
             drop,
             walls,
-            doors: fit::doors(m, id),
+            doors,
             windows,
             floor: [columns.clone(), fit::occupied(m, id, false)].concat(),
             ceiling: [columns, fit::occupied(m, id, true)].concat(),
@@ -487,7 +494,7 @@ impl Building {
         let bx = bounds(&c);
         let ok = c.iter().all(|p| r.area.contains(*p))
             && l.floor.iter().all(|o| apart(&bx, o))
-            && l.doors.iter().all(|q| dist(s.p, *q) > w / 2.0 + 0.75);
+            && l.doors.iter().all(|(q, h)| dist(s.p, *q) > w / 2.0 + h + 0.3);
         ok.then_some(bx)
     }
 
@@ -497,16 +504,27 @@ impl Building {
     }
 
     /// Whether the pipes of a piece at a spot find their way in the wall and through the floor.
-    fn suits(l: &Level, s: &Spot, fit: &Fit, apart: f64) -> bool {
+    fn suits(l: &Level, s: &Spot, fit: &Fit, gap: f64) -> bool {
         let dot = |a: P, b: P| a.0 * b.0 + a.1 * b.1;
         let ports = fit.ports.iter().all(|k| {
             let c = add(s.p, s.u, *k);
             l.in_wall.iter().all(|o| {
-                let v = (o.0 - c.0, o.1 - c.1);
-                dot(v, s.u).abs() >= apart || dot(v, s.n).abs() >= WALL
+                let v = (o.0 .0 - c.0, o.0 .1 - c.1);
+                dot(v, s.u).abs() >= gap || dot(v, s.n).abs() >= WALL
             })
         });
-        ports && fit.drain.is_none_or(|k| !covered(&l.beams[0], add(s.p, s.n, k), DRAIN_CLEAR))
+        // a cable and a body on the two sides of a thin wall are not opposite each other
+        let behind = |k: &f64| {
+            let c = add(s.p, s.u, *k);
+            let q = [(-BEHIND, -0.06), (BEHIND, -0.06), (-BEHIND, -0.3), (BEHIND, -0.3)];
+            let bx = bounds(&q.map(|(x, y)| add(add(c, s.u, x), s.n, y)));
+            l.floor.iter().all(|o| apart(&bx, o))
+        };
+        let clear = l.in_wall.iter().filter(|o| o.1 && fit.body > 0.0).all(|o| {
+            let v = (o.0 .0 - s.p.0, o.0 .1 - s.p.1);
+            dot(v, s.u).abs() >= fit.body + BEHIND || dot(v, s.n).abs() >= WALL
+        }) && (!fit.cable || fit.ports.iter().all(behind));
+        ports && clear && fit.drain.is_none_or(|k| !covered(&l.beams[0], add(s.p, s.n, k), DRAIN_CLEAR))
     }
 
     /// `along` for a piece with connectors. Where no place suits them all, any free one is taken:
@@ -549,7 +567,7 @@ impl Building {
             let hit = PORTS_APART.iter().find_map(|k| open.iter().find(|(s, _)| Self::suits(l, s, fit, *k))).or(open.first()).copied();
             let Some((s, bx)) = hit else { break };
             self.levels[li].floor.push(bx);
-            self.levels[li].in_wall.extend(fit.ports.iter().map(|k| add(s.p, s.u, *k)));
+            self.levels[li].in_wall.extend(fit.ports.iter().map(|k| (add(s.p, s.u, *k), fit.cable)));
             out.push(s);
         }
         out
@@ -1029,16 +1047,34 @@ mod tests {
         let mut l = bare();
         let at = |x: f64| Spot { p: (x, 5.05), u: (1.0, 0.0), n: (0.0, 1.0), wall: None };
         // a socket on the far side of the 0.1 m wall
-        l.in_wall.push((4.0, 4.95));
+        l.in_wall.push(((4.0, 4.95), true));
         let suits = |l: &Level, s: Spot, f: &Fit| Building::suits(l, &s, f, PORTS_APART[0]);
         assert!(!suits(&l, at(4.1), &SOCKET) && suits(&l, at(4.24), &SOCKET));
         assert!(!suits(&l, at(4.5), &RADIATOR), "its left pipe meets the socket's cable");
         // a wall far away is another wall
-        l.in_wall = vec![(4.0, 3.0)];
+        l.in_wall = vec![((4.0, 3.0), true)];
         assert!(suits(&l, at(4.0), &SOCKET));
         l.beams[0] = vec![((3.0, 4.85), (9.0, 5.15))];
         assert!(!suits(&l, at(5.0), &WC), "over the edge of the beam under the wall");
         assert!(suits(&l, at(5.0), &BASIN) && suits(&l, at(2.0), &WC));
+    }
+
+    /// The bend of a cable comes out of a thin wall: a radiator behind it leaves no room for it.
+    #[test]
+    fn a_socket_and_a_radiator_are_not_back_to_back() {
+        let suits = |l: &Level, x: f64, f: &Fit| {
+            Building::suits(l, &Spot { p: (x, 5.05), u: (1.0, 0.0), n: (0.0, 1.0), wall: None }, f, PORTS_APART[0])
+        };
+        let mut l = bare();
+        l.floor = vec![((3.5, 4.75), (4.5, 4.92))];
+        assert!(!suits(&l, 4.2, &SOCKET) && suits(&l, 4.65, &SOCKET));
+        assert!(suits(&l, 4.2, &BASIN), "its pipes bend inside the wall");
+        l.floor.clear();
+        l.in_wall = vec![((4.0, 4.95), true)];
+        assert!(!suits(&l, 4.2, &RADIATOR) && suits(&l, 4.7, &RADIATOR));
+        // its own pipes are not a cable
+        l.in_wall = vec![((4.0, 4.95), false)];
+        assert!(suits(&l, 4.2, &RADIATOR));
     }
 
     #[test]

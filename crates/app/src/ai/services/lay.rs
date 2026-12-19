@@ -214,7 +214,10 @@ impl Run<'_, '_, '_> {
         let mut avoid: Vec<(P, P)> = vec![];
         for l in &self.b.levels {
             avoid.extend(l.floor.iter().copied());
-            avoid.extend(l.doors.iter().map(|d| ((d.0 - 0.7, d.1 - 0.7), (d.0 + 0.7, d.1 + 0.7))));
+            avoid.extend(l.doors.iter().map(|(d, h)| {
+                let r = h + 0.25;
+                ((d.0 - r, d.1 - r), (d.0 + r, d.1 + r))
+            }));
         }
         let storeys: Vec<Vec<Vec<P>>> = (0..self.b.levels.len())
             .map(|i| rooms.iter().filter(|r| r.level == i && !r.core()).map(|r| r.area.outer.clone()).collect())
@@ -288,7 +291,7 @@ impl Run<'_, '_, '_> {
             all.push(((hi.0 + off, c.1 + k), -PI / 2.0));
         }
         let doors = &self.b.levels[li].doors;
-        all.retain(|(p, _)| doors.iter().all(|q| dist(*q, *p) > w / 2.0 + 2.5));
+        all.retain(|(p, _)| doors.iter().all(|(q, h)| dist(*q, *p) > w / 2.0 + h + 2.0));
         all.into_iter().min_by(|x, y| dist(x.0, c).total_cmp(&dist(y.0, c)))
     }
 
@@ -598,7 +601,8 @@ impl Run<'_, '_, '_> {
                     self.b.rooms[*a].level.cmp(&self.b.rooms[*b].level).then(far(*a).cmp(&far(*b)))
                 });
                 if let Some(e) = self.unit(&near, &mut puts, entry) {
-                    nets.push(Net::new("sprinklers", "Fire water", SystemKind::Sprinkler, 0.06, 0.3));
+                    // short and wide: it finds no way through what is laid already
+                    nets.insert(0, Net::new("sprinklers", "Fire water", SystemKind::Sprinkler, 0.06, 0.3));
                     sources.push((e, "Fire water".into(), "Outlet"));
                     pump = Some(i);
                 }
