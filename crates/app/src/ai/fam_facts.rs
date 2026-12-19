@@ -121,7 +121,7 @@ pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, &'static str)> {
         .collect();
     let paint = |k: u32| tint.get(k as usize).copied().unwrap_or((TINTS[0], false));
     // a product on a wall shows its face to the room, y > 0
-    let room = f.hosting == Hosting::Wall && !f.solids.iter().any(|s| s.void);
+    let room = f.hosting == Hosting::Wall && !f.solids.iter().any(|s| f.opens_wall(s));
     let s = if room { -1.0 } else { 1.0 };
     let looks = [v3(0.0, s, 0.0), v3(-1.0, 0.0, 0.0), v3(0.0, 0.0, -1.0), v3(-s, s, -0.8)];
     let n = VIEW_PX as usize;

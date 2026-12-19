@@ -171,7 +171,7 @@ fn side(f: &Family, r: &Resolved, bx: &Bx) -> (String, Option<String>) {
     let (y0, y1, z0, z1) = (bx[0][1], bx[1][1], bx[0][2], bx[1][2]);
     match f.hosting {
         Hosting::Wall => {
-            let cuts = f.solids.iter().any(|s| s.void && !r.hidden.contains(&s.name));
+            let cuts = f.solids.iter().any(|s| f.opens_wall(s) && !r.hidden.contains(&s.name));
             if cuts {
                 // the model sets a window on its sill
                 let sill = f.param("Sill").and(r.num("Sill")).filter(|s| matches!(f.category, Category::Door | Category::Window) && *s > TOUCH && z0 > s / 2.0);
@@ -520,7 +520,8 @@ pub fn facts(f: &Family) -> Facts {
 
 /// Cuts that take nothing from the product.
 fn empty_cuts(f: &Family, r: &Resolved, bs: &[Body], out: &mut Vec<String>) {
-    for s in f.solids.iter().filter(|s| s.void && !r.hidden.contains(&s.name)) {
+    // one that names its bodies is checked by the build
+    for s in f.solids.iter().filter(|s| s.void && s.cuts.is_none() && !r.hidden.contains(&s.name)) {
         let one = Family { solids: vec![s.clone()], ..f.clone() };
         let Ok(ms) = one.void_meshes(r, Lod::Coarse) else { continue };
         let cuts: Vec<Bx> = ms.iter().map(|m| box_of(&m.positions)).collect();
@@ -529,7 +530,7 @@ fn empty_cuts(f: &Family, r: &Resolved, bs: &[Body], out: &mut Vec<String>) {
             // an opening passes the wall axis; a cut on one side of it was meant for the product
             let aside = cuts.iter().all(|c| c[0][1] > 1e-6 || c[1][1] < -1e-6);
             if aside && !hit.is_empty() {
-                out.push(format!("cut {} takes nothing from the product: in a family hosted by a wall a void stands for the opening and leaves the product whole; shape the part itself (frame, ring, poly)", s.name));
+                out.push(format!("cut {} takes nothing from the product: in a family hosted by a wall a void cuts the wall only; name the bodies it cuts: cuts [\"Part\"]", s.name));
             }
         } else if hit.is_empty() {
             out.push(format!("cut {} takes nothing: it meets no part; check its z range and dir", s.name));

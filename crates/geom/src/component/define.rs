@@ -103,6 +103,8 @@ pub struct FormDef {
     pub name: String,
     pub shape: FormShape,
     pub void: bool,
+    /// What a void cuts (`Solid::cuts`); empty: the rule of the host.
+    pub cuts: Vec<String>,
     /// Material parameter name.
     pub material: Option<String>,
     /// Placement clauses as in the text (`repeat::WORDS`): `grid(2, 4, 100mm, 80mm)`, `mirror(x, 0)`.
@@ -459,6 +461,9 @@ impl FamilyDef {
             }
             if f.shell.is_some() && !rounds {
                 return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell hollows an extrude or a loft only"));
+            }
+            if !f.cuts.is_empty() && !f.void {
+                return Err(rej(format!("/forms/{i}/cuts"), "invalid", "cuts names what a void cuts: add \"void\": true"));
             }
             if f.void && (f.shell.is_some() || (!f.round.is_empty() && rounds)) {
                 return Err(rej(format!("/forms/{i}/void"), "invalid", "a void is a plain body: no round or shell"));
@@ -868,6 +873,9 @@ impl FormDef {
         }
         if self.void {
             s.push_str(" void");
+            if !self.cuts.is_empty() {
+                s.push_str(&format!(" cuts({})", self.cuts.join(", ")));
+            }
         } else if self.detail == ["coarse"] {
             // a coarse-only form stands in for the finer parts: drawn, not counted twice
             s.push_str(" alt");
