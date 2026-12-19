@@ -715,9 +715,9 @@ fn enlarged_sheets(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<View
 }
 
 /// The junctions a building shows, found in the model by general rules: on the first section,
-/// the outer wall at its base, at the first floor above and at the roof, the sill and head of
-/// the first opening it cuts in that wall, the ridge of a pitched roof and a slab that runs out
-/// past an outer wall (a balcony); on the lowest plan with a window, a jamb cut horizontally.
+/// the outer wall at its base, at the first floor above and at the roof, and a slab that runs
+/// out past an outer wall (a balcony); on the first section that cuts an opening in an outer
+/// wall, its sill and head; on the lowest plan with a window, a jamb cut horizontally.
 /// Each is cropped round its point with a band for its legend under it.
 fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item], plans: &[LevelPlan]) -> Result<Vec<ViewSheet>, SheetError> {
     let Some(sec) = sections.first() else {
@@ -742,36 +742,15 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item], plans: &[LevelPlan]) -
     };
     let right = walls.iter().map(|b| b[2]).fold(f64::NEG_INFINITY, f64::max);
     walls.retain(|b| b[0] < left + JOINT);
-    let face = walls.iter().map(|b| b[2]).fold(f64::NEG_INFINITY, f64::max);
     let low = walls.iter().map(|b| b[1]).fold(f64::INFINITY, f64::min);
     let top = walls.iter().map(|b| b[3]).fold(f64::NEG_INFINITY, f64::max);
     let x = left + JOINT * 0.6;
-    let mut at: Vec<(&str, f64, f64)> = vec![("base", x, low)];
+    let mut at: Vec<(&str, usize, f64, f64)> = vec![("base", 0, x, low)];
     let levels = m.level_list().map_err(me)?;
     if let Some(l) = levels.iter().find(|l| l.2 > low + 1.0 && l.2 < top - 1.0) {
-        at.push(("floor", x, l.2));
+        at.push(("floor", 0, x, l.2));
     }
-    at.push(("top", x, top));
-    // the first opening cut in the outer wall: its sill and its head
-    let opening = sec.draw.prims.iter().find_map(|p| match p {
-        ViewPrim::SectionCut { table: "opening", rings, .. } => {
-            let b = box_of(rings);
-            (b[0] < face + 0.05 && b[2] > left - 0.05 && b[3] - b[1] > 0.3).then_some(b)
-        }
-        _ => None,
-    });
-    if let Some(b) = opening {
-        at.push(("sill", x, b[1]));
-        at.push(("head", x, b[3]));
-    }
-    // the ridge: the highest point of a roof away from the wall heads
-    let ridge = sec.draw.prims.iter().filter_map(|p| match p {
-        ViewPrim::SectionCut { table: "roof", rings, .. } => rings.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)),
-        _ => None,
-    }).max_by(|a, b| a.1.total_cmp(&b.1));
-    if let Some((rx, ry)) = ridge.filter(|r| r.0 > left + 1.5 && r.0 < right - 1.5 && r.1 > top + 0.5) {
-        at.push(("ridge", rx, ry - JOINT * 0.3));
-    }
+    at.push(("top", 0, x, top));
     // a slab running out past an outer face
     let balcony = sec.draw.prims.iter().find_map(|p| match p {
         ViewPrim::SectionCut { table: "slab", rings, .. } => {
@@ -787,11 +766,34 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item], plans: &[LevelPlan]) -
         _ => None,
     });
     if let Some((bx, bz)) = balcony {
-        at.push(("balcony", bx, bz));
+        at.push(("balcony", 0, bx, bz));
+    }
+    // the sill and head of the first opening a section cuts in an outer wall
+    'sections: for (i, sc) in sections.iter().enumerate() {
+        let mut outer: Vec<[f64; 4]> = vec![];
+        for p in &sc.draw.prims {
+            if let ViewPrim::SectionCut { table: "wall", rings, .. } = p {
+                outer.push(box_of(rings));
+            }
+        }
+        let Some(l) = outer.iter().map(|b| b[0]).reduce(f64::min) else { continue };
+        let r = outer.iter().map(|b| b[2]).fold(f64::NEG_INFINITY, f64::max);
+        for p in &sc.draw.prims {
+            let ViewPrim::SectionCut { table: "opening", rings, .. } = p else { continue };
+            let b = box_of(rings);
+            let near = |w: f64| b[0] < w + JOINT && b[2] > w - JOINT;
+            if b[3] - b[1] > 0.3 && (near(l) || near(r)) {
+                let ox = if near(l) { l + JOINT * 0.6 } else { r - JOINT * 0.6 };
+                at.push(("sill", i, ox, b[1]));
+                at.push(("head", i, ox, b[3]));
+                break 'sections;
+            }
+        }
     }
     let legend = crate::sheets::dset_detail::LEGEND_MM * DETAIL_SCALE / 1000.0;
     let (mut items, mut scales) = (vec![], vec![]);
-    for (what, x, z) in at {
+    for (what, si, x, z) in at {
+        let sec = &sections[si];
         let mut draw = sec.draw.clone();
         let crop = [x - JOINT, z - JOINT - legend, x + JOINT, z + JOINT];
         show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text)?;

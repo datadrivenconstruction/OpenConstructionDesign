@@ -445,6 +445,12 @@ pub(super) fn show(
             .collect();
         if let Some(c) = crop {
             super::dset_detail::dress(m, &mut d.prims, &[], c, scale, &text("dset.area.decimal"))?;
+            // a plan keeps only the marks of its own level
+            for p in &mut d.prims {
+                if let ViewPrim::Tag { tag } = p {
+                    tag.spec.level = level;
+                }
+            }
         }
         return Ok(());
     }
