@@ -605,14 +605,14 @@ impl Ext {
                 let bodies = || f.solids.iter().filter(|s| !s.void).map(|s| s.name.as_str()).take(12).collect::<Vec<_>>().join(", ");
                 let wrong = match n.as_str() {
                     "all" => continue,
-                    "wall" if f.hosting == Hosting::Wall => continue,
-                    "wall" => "cuts: wall is for a family hosted by a wall; name the bodies instead".to_string(),
+                    "host" if f.hosting != Hosting::None => continue,
+                    "host" => "cuts: host is for a family hosted by a wall, floor, ceiling or face; name the bodies instead".to_string(),
                     _ if f.solids.iter().any(|s| !s.void && &s.name == n) || self.groups.iter().any(|g| &g.name == n) => continue,
                     _ if f.solids.iter().any(|s| &s.name == n) => format!("cuts: {n} is a void itself; name the bodies it cuts: {}", bodies()),
                     _ if self.nests.iter().any(|x| &x.name == n) => {
                         format!("cuts: {n} is a nested family, a void reaches only bodies of its own family; put the void into {n}")
                     }
-                    _ => format!("cuts: no body or group {n}; the bodies are {}", bodies()),
+                    _ => format!("cuts: no body or group {n}; the bodies are {}{}", bodies(), if f.hosting == Hosting::None { "" } else { ", the wall, floor or ceiling under the product is host" }),
                 };
                 return Err(err(&s.name, wrong));
             }

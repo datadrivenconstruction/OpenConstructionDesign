@@ -147,13 +147,17 @@ end
 
 #[test]
 fn a_grouped_void_cuts_where_the_group_puts_it() {
-    let b = built("family Plate
+    const PLATE: &str = "family Plate
 extrude Slab rect(-1m, -1m, 1m, 1m) z(0, 0.1m)
 extrude Slot rect(0.5m, -0.1m, 0.7m, 0.1m) z(0, 0.1m) void
 group Slots parts(Slot) polar(4, 0, 0)
-").unwrap();
+";
+    let b = built(PLATE).unwrap();
     near(b.volume, (4.0 - 4.0 * 0.04) * 0.1);
-    assert!((signed(&b) - b.volume).abs() < 1e-6, "{} {}", signed(&b), b.volume);
+    // `build` leaves the display whole, `build_shown` cuts it
+    let f = Family::parse(PLATE).unwrap();
+    let shown = f.build_shown(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap();
+    assert!((signed(&shown) - b.volume).abs() < 1e-6, "{} {}", signed(&shown), b.volume);
 }
 
 #[test]

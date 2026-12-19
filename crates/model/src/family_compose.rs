@@ -591,6 +591,16 @@ fn expand_parts(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) ->
         }
     }
     let in_groups = o.get_mut("groups").and_then(|g| g.as_array_mut()).into_iter().flatten().filter_map(|g| g.get_mut("parts"));
+    // the host has one name, whatever it is
+    let own = |n: &str| forms.iter().any(|f| f["name"].as_str() == Some(n)) || made.iter().any(|m| m.0 == n);
+    let hosts: Vec<&str> = ["wall", "floor", "slab", "ceiling", "roof"].into_iter().filter(|n| !own(n)).collect();
+    for c in forms.iter_mut().filter_map(|f| f.get_mut("cuts")) {
+        let all: Vec<&mut J> = match c {
+            J::Array(a) => a.iter_mut().collect(),
+            c => vec![c],
+        };
+        all.into_iter().filter(|x| x.as_str().is_some_and(|s| hosts.contains(&s))).for_each(|x| *x = J::from("host"));
+    }
     let in_cuts = forms.iter_mut().filter_map(|f| f.get_mut("cuts"));
     for l in in_groups.chain(in_cuts) {
         let Some(a) = l.as_array_mut() else { continue };

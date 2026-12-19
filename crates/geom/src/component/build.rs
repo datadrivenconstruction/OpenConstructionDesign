@@ -565,6 +565,26 @@ impl Mb {
             }
         }
     }
+    /// Cap of an outline with points on its straight sides: each of them stays a corner of the cap,
+    /// so it closes with the side faces.
+    fn cap_all(&mut self, pts: &[V2], ring: &[u32], flip: bool) -> bool {
+        let (n, k) = (pts.len(), 1.0 / pts.len() as f64);
+        let c = pts.iter().fold(v2(0.0, 0.0), |s, p| s + *p) * k;
+        if (0..n).all(|i| (pts[i] - c).cross(pts[(i + 1) % n] - c) > 1e-12) {
+            let mid = ring.iter().fold(v3(0.0, 0.0, 0.0), |s, i| s + self.pos[*i as usize]) * k;
+            self.pos.push(mid);
+            let m = self.pos.len() as u32 - 1;
+            let mut put = |a: u32, b: u32, c: u32| self.tris.push(if flip { [a, c, b] } else { [a, b, c] });
+            (0..n).for_each(|i| put(ring[i], ring[(i + 1) % n], m));
+            return true;
+        }
+        let Some(tris) = crate::mesh_ops::triangulate_region(pts, &[]) else { return false };
+        for t in tris {
+            let [a, b, c] = t.map(|i| ring[i]);
+            self.tris.push(if flip { [a, c, b] } else { [a, b, c] });
+        }
+        true
+    }
     /// Cap of an outline whose corners may have closed to one point.
     fn cap_distinct(&mut self, pts: &[V2], ring: &[u32], flip: bool) {
         let n = pts.len();
@@ -617,6 +637,66 @@ fn annulus(m: &mut Mb, outer: &[u32], inner: &[u32], flip: bool) {
             m.t(outer[k], inner[j], inner[k]);
         }
     }
+}
+
+/// Mesh, volume and plan lines of raised lettering.
+fn raised(t: &letters::Letters, dir: Axis, range: &[Expr; 2], r: &Resolved, lod: Lod, name: &str) -> Result<(Mb, f64, Vec<(V2, V2)>), FamilyError> {
+    let l = |e: &Expr| num(e, r, LENGTH, name);
+    let mut m = Mb::default();
+    let mut plan = vec![];
+    let say = t.text(r).map_err(|m| gerr(name, m))?;
+    let (c, h) = (v2(l(&t.at[0])?, l(&t.at[1])?), l(&t.height)?);
+    let w = t.width.as_ref().map(|e| l(e)).transpose()?;
+    let (a, b) = (l(&range[0])?, l(&range[1])?);
+    let depth = (b - a).abs();
+    if depth <= 1e-9 {
+        return Err(gerr(name, "extrusion has no depth"));
+    }
+    // seen from the side of `b`, up is the second axis and the first runs to the right
+    let back = (dir == Axis::Y) != (b < a);
+    let (a, b) = (a.min(b), a.max(b));
+    let map = |q: V2, w: f64| match dir {
+        Axis::Z => v3(q.x, q.y, w),
+        Axis::X => v3(w, q.x, q.y),
+        Axis::Y => v3(q.x, w, q.y),
+    };
+    let at = |steps: usize| letters::regions(&say, h, w, steps).map_err(|m| gerr(name, m));
+    for (outer, holes) in at((lod.segments() / 12).clamp(1, 6))? {
+        let put = |l: Vec<V2>| -> Vec<V2> {
+            let mut l: Vec<V2> = l.into_iter().map(|p| c + v2(if back { -p.x } else { p.x }, p.y)).collect();
+            if back {
+                l.reverse();
+            }
+            l
+        };
+        let (outer, holes) = (put(outer), holes.into_iter().map(put).collect::<Vec<_>>());
+        let tris = crate::mesh_ops::triangulate_region(&outer, &holes)
+            .ok_or_else(|| gerr(name, format!("the letters of \"{say}\" do not close at this size")))?;
+        let (mut lo, mut hi) = (vec![], vec![]);
+        for ring in std::iter::once(&outer).chain(&holes) {
+            let x: Vec<u32> = ring.iter().map(|q| m.v(map(*q, a))).collect();
+            let y: Vec<u32> = ring.iter().map(|q| m.v(map(*q, b))).collect();
+            sides(&mut m, &x, &y);
+            if dir == Axis::Z {
+                ring_edges(ring, &mut plan);
+            }
+            lo.extend(x);
+            hi.extend(y);
+        }
+        for [i, j, k] in tris {
+            m.tris.push([lo[k], lo[j], lo[i]]);
+            m.tris.push([hi[i], hi[j], hi[k]]);
+        }
+    }
+    if dir == Axis::Y {
+        m.flip(); // (x, w, y) is a reflection
+    }
+    if dir != Axis::Z {
+        bbox_rect(&m, &mut plan);
+    }
+    // the same at every level of detail
+    let vol = letters::area(&at(16)?) * depth;
+    Ok((m, vol, plan))
 }
 
 /// Profile prism between two rings (side faces from vertex pairs).
@@ -722,65 +802,14 @@ fn shape(
     let mut m = Mb::default();
     let mut plan = vec![];
     let vol = match sh {
-        Shape::Extrude { profile: Profile::Letters(t), dir, range } => {
-            let say = t.text(r).map_err(|m| gerr(name, m))?;
-            let (c, h) = (v2(l(&t.at[0])?, l(&t.at[1])?), l(&t.height)?);
-            let w = t.width.as_ref().map(|e| l(e)).transpose()?;
-            let (a, b) = (l(&range[0])?, l(&range[1])?);
-            let depth = (b - a).abs();
-            if depth <= 1e-9 {
-                return Err(gerr(name, "extrusion has no depth"));
-            }
-            // seen from the side of `b`, up is the second axis and the first runs to the right
-            let back = (*dir == Axis::Y) != (b < a);
-            let (a, b) = (a.min(b), a.max(b));
-            let map = |q: V2, w: f64| match dir {
-                Axis::Z => v3(q.x, q.y, w),
-                Axis::X => v3(w, q.x, q.y),
-                Axis::Y => v3(q.x, w, q.y),
-            };
-            let at = |steps: usize| letters::regions(&say, h, w, steps).map_err(|m| gerr(name, m));
-            for (outer, holes) in at((lod.segments() / 12).clamp(1, 6))? {
-                let put = |l: Vec<V2>| -> Vec<V2> {
-                    let mut l: Vec<V2> = l.into_iter().map(|p| c + v2(if back { -p.x } else { p.x }, p.y)).collect();
-                    if back {
-                        l.reverse();
-                    }
-                    l
-                };
-                let (outer, holes) = (put(outer), holes.into_iter().map(put).collect::<Vec<_>>());
-                let tris = crate::mesh_ops::triangulate_region(&outer, &holes)
-                    .ok_or_else(|| gerr(name, format!("the letters of \"{say}\" do not close at this size")))?;
-                let (mut lo, mut hi) = (vec![], vec![]);
-                for ring in std::iter::once(&outer).chain(&holes) {
-                    let x: Vec<u32> = ring.iter().map(|q| m.v(map(*q, a))).collect();
-                    let y: Vec<u32> = ring.iter().map(|q| m.v(map(*q, b))).collect();
-                    sides(&mut m, &x, &y);
-                    if *dir == Axis::Z {
-                        ring_edges(ring, &mut plan);
-                    }
-                    lo.extend(x);
-                    hi.extend(y);
-                }
-                for [i, j, k] in tris {
-                    m.tris.push([lo[k], lo[j], lo[i]]);
-                    m.tris.push([hi[i], hi[j], hi[k]]);
-                }
-            }
-            if *dir == Axis::Y {
-                m.flip(); // (x, w, y) is a reflection
-            }
-            if *dir != Axis::Z {
-                bbox_rect(&m, &mut plan);
-            }
-            // the same at every level of detail
-            letters::area(&at(16)?) * depth
-        }
         Shape::Extrude {
             profile,
             dir,
             range,
         } => {
+            if let Profile::Letters(t) = profile {
+                return raised(t, *dir, range, r, lod, name);
+            }
             let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
             let (a, b) = (l(&range[0])?, l(&range[1])?);
             let (a, b) = (a.min(b), a.max(b));
@@ -1281,8 +1310,13 @@ fn changing_sweep(
         annulus(&mut m, &ids[0], &inside[0], true);
         annulus(&mut m, &ids[last], &inside[last], false);
     } else {
-        m.cap(&rings[0].0, &ids[0], true);
-        m.cap(&rings[last].0, &ids[last], false);
+        for (k, flip) in [(0, true), (last, false)] {
+            if alike {
+                m.cap(&rings[k].0, &ids[k], flip);
+            } else if !m.cap_all(&rings[k].0, &ids[k], flip) {
+                return Err(gerr(name, "an end outline crosses itself"));
+            }
+        }
     }
     ids.windows(2).for_each(|w| warped(&mut m, &w[0], &w[1]));
     inside.windows(2).for_each(|w| warped(&mut m, &w[1], &w[0]));
@@ -1418,6 +1452,9 @@ fn inside(a: &[V3; 2], b: &[V3; 2]) -> bool {
         && a[1].y <= b[1].y + e
         && a[1].z <= b[1].z + e
 }
+
+/// What a void names to cut the wall, floor, ceiling or face its family is placed on.
+pub const HOST: &str = "host";
 
 /// Work one build may spend cutting voids, in operand triangles (well under 0.1 s); a count,
 /// not a clock, so volumes do not depend on the machine. Past it the display stays uncut and
@@ -1615,14 +1652,14 @@ impl Family {
         }
     }
 
-    /// Whether the void `s` opens the wall that hosts the family.
+    /// Whether the void `s` is meant for the wall that hosts the family: it says so or names nothing.
     pub fn opens_wall(&self, s: &super::Solid) -> bool {
-        s.void && self.hosting == Hosting::Wall && s.cuts.as_ref().is_none_or(|l| l.iter().any(|t| t == "wall"))
+        s.void && self.hosting == Hosting::Wall && s.cuts.as_ref().is_none_or(|l| l.iter().any(|t| t == HOST))
     }
 
     /// Whether the void `s` cuts anything of the family itself.
     fn cuts_bodies(&self, s: &super::Solid) -> bool {
-        s.cuts.as_ref().map_or(self.hosting != Hosting::Wall, |l| l.iter().any(|t| t != "wall"))
+        s.cuts.as_ref().map_or(self.hosting != Hosting::Wall, |l| l.iter().any(|t| t != HOST))
     }
 
     /// `faults`: bad members are reported there and left out, not refused. `cut`: what is
@@ -1776,7 +1813,7 @@ impl Family {
             }
         }
         for (s, ..) in lost.into_iter().filter(|l| l.1 && !l.2) {
-            let names = s.cuts.iter().flatten().filter(|n| *n != "wall").cloned().collect::<Vec<_>>().join(", ");
+            let names = s.cuts.iter().flatten().filter(|n| *n != HOST).cloned().collect::<Vec<_>>().join(", ");
             let e = gerr(&s.name, format!("the void meets none of the bodies it cuts ({names}); check its place, z range and dir"));
             match faults.as_mut() {
                 Some(f) => f.push(Fault { bbox, miss: true, ..Fault::of(&s.name, e) }),
