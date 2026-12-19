@@ -338,13 +338,19 @@ fn print_times(mode: Mode, s: &UiSession) {
 }
 
 /// One turn with the calls of `tool`. The program gives a big tool minutes for honest work on a
-/// full draft, so its turn may take that long; every other turn ends within [`WAIT`].
+/// full draft, so its turn may take that long; every other turn ends within [`WAIT`], and so
+/// does all that a turn does outside its tools, such as refusing arguments by the schema.
 fn turn_of(s: &mut UiSession, ed: &mut Editor, tool: &str, mode: Mode) {
+    let in_tools = |s: &UiSession| s.tool_times().values().map(|t| t.total).sum::<Duration>();
+    let before = in_tools(s);
     let view = view_of(ed);
     s.send_turn(ed, "go".to_string(), view, mode).unwrap();
     let t = Instant::now();
     let idle = s.wait_idle(ed, time_of(tool).max(WAIT));
-    assert!(idle, "{tool}: the turn did not finish after {:?}: {}", t.elapsed(), s.idle_report());
+    let took = t.elapsed();
+    assert!(idle, "{tool}: the turn did not finish after {took:?}: {}", s.idle_report());
+    let outside = took.saturating_sub(in_tools(s) - before);
+    assert!(outside <= WAIT, "{tool}: {outside:?} of the turn went outside the tools");
 }
 
 /// A refusal answers within the common time, also of a tool that may work longer.
