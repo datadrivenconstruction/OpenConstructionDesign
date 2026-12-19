@@ -1568,6 +1568,9 @@ mod tests {
                 let pts: Vec<[f32; 2]> = (2..9).flat_map(|i| (2..9).map(move |j| [i as f32 * 0.03, h[2] + (h[3] - h[2]) * j as f32 * 0.1])).collect();
                 let left: Vec<_> = pts.iter().filter(|p| at(h[0], p[0], p[1]).is_none_or(|k| off(&done, &raw, k) <= 25)).collect();
                 assert!(left.is_empty(), "looks {looks}: opening {h:?}: {} of {} points of its jamb are not finished: {left:?}", left.len(), pts.len());
+                // per pixel the far half takes the finish of the far side
+                let near = pts.iter().filter(|p| p[0] > 0.17 && at(h[0], p[0], p[1]).is_none_or(|k| off(&done, &bare, k) <= 25)).count();
+                assert!(!looks || near == 0, "opening {h:?}: {near} points of the far half wear the near finish");
             }
         }
         publish(AnchorSet::default());
