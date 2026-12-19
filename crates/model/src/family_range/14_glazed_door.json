@@ -22,25 +22,22 @@
   {"name": "Opening", "extrude": {"rect": ["-Width/2", -500, "Width/2", 500]}, "z": [0, "Height"], "void": true},
   {"name": "Coarse", "extrude": {"rect": ["-Width/2", -25, "Width/2", 25]}, "z": [0, "Height"], "mat": "Leaf", "detail": "coarse"},
   {"name": "Frame", "extrude": {"poly": [["-Width/2", 0], ["-Width/2+FrameW", 0], ["-Width/2+FrameW", "Height-FrameW"], ["Width/2-FrameW", "Height-FrameW"], ["Width/2-FrameW", 0], ["Width/2", 0], ["Width/2", "Height"], ["-Width/2", "Height"]]}, "z": ["-FrameD/2", "FrameD/2"], "dir": "y", "mat": "Leaf", "detail": ["medium", "fine"]},
-  {"name": "LeafA", "extrude": {"frame": ["Xa", 8, "Xa+LW", "Height-FrameW-3mm", "Stile"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "turn": ["OpenAngle", "Xa", 0], "mat": "Leaf", "detail": ["medium", "fine"]},
-  {"name": "KickA", "extrude": {"rect": ["Xa+Stile", 8, "Xa+LW-Stile", "Kick"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "turn": ["OpenAngle", "Xa", 0], "mat": "Leaf", "detail": ["medium", "fine"]},
-  {"name": "GlassA", "extrude": {"rect": ["Xa+Stile-10mm", "Kick-10mm", "Xa+LW-Stile+10mm", "Height-FrameW-Stile+7mm"]}, "z": [-12, 12], "dir": "y", "turn": ["OpenAngle", "Xa", 0], "material": "Clear glass", "detail": ["medium", "fine"]},
-  {"name": "LeafB", "extrude": {"frame": ["-Xa-LW", 8, "-Xa", "Height-FrameW-3mm", "Stile"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "turn": ["-OpenAngle", "-Xa", 0], "mat": "Leaf", "detail": ["medium", "fine"]},
-  {"name": "KickB", "extrude": {"rect": ["-Xa-LW+Stile", 8, "-Xa-Stile", "Kick"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "turn": ["-OpenAngle", "-Xa", 0], "mat": "Leaf", "detail": ["medium", "fine"]},
-  {"name": "GlassB", "extrude": {"rect": ["-Xa-LW+Stile-10mm", "Kick-10mm", "-Xa-Stile+10mm", "Height-FrameW-Stile+7mm"]}, "z": [-12, 12], "dir": "y", "turn": ["-OpenAngle", "-Xa", 0], "material": "Clear glass", "detail": ["medium", "fine"]},
-  {"name": "RoseA", "extrude": {"circle": ["Xa+LW-60mm", 1050, 26]}, "z": ["LeafT/2", "LeafT/2+9mm"], "dir": "y", "turn": ["OpenAngle", "Xa", 0], "mat": "Hardware", "detail": ["medium", "fine"]},
-  {"name": "LeverA", "sweep": {"circle": [0, 0, 9]}, "path": [["Xa+LW-60mm", "LeafT/2", 1050], ["Xa+LW-60mm", "LeafT/2+55mm", 1050], ["Xa+LW-190mm", "LeafT/2+55mm", 1050]], "bend": 20, "turn": ["OpenAngle", "Xa", 0], "mat": "Hardware", "detail": ["medium", "fine"]},
-  {"name": "LeverAIn", "sweep": {"circle": [0, 0, 9]}, "path": [["Xa+LW-60mm", "-LeafT/2", 1050], ["Xa+LW-60mm", "-LeafT/2-55mm", 1050], ["Xa+LW-190mm", "-LeafT/2-55mm", 1050]], "bend": 20, "turn": ["OpenAngle", "Xa", 0], "mat": "Hardware", "detail": ["medium", "fine"]},
-  {"name": "HingesA", "extrude": {"circle": ["Xa", "LeafT/2+6mm", 8]}, "z": [200, 290], "pattern": "array(3, 0mm, 0mm, (Height - 600mm) / 2)", "mat": "Hardware", "detail": ["medium", "fine"]},
-  {"name": "HingesB", "extrude": {"circle": ["-Xa", "LeafT/2+6mm", 8]}, "z": [200, 290], "pattern": "array(3, 0mm, 0mm, (Height - 600mm) / 2)", "mat": "Hardware", "detail": ["medium", "fine"]},
+  {"name": "Panel", "extrude": {"frame": ["Xa", 8, "Xa+LW", "Height-FrameW-3mm", "Stile"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "mat": "Leaf", "detail": ["medium", "fine"]},
+  {"name": "KickPlate", "extrude": {"rect": ["Xa+Stile", 8, "Xa+LW-Stile", "Kick"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "mat": "Leaf", "detail": ["medium", "fine"]},
+  {"name": "Glass", "extrude": {"rect": ["Xa+Stile-10mm", "Kick-10mm", "Xa+LW-Stile+10mm", "Height-FrameW-Stile+7mm"]}, "z": [-12, 12], "dir": "y", "material": "Clear glass", "detail": ["medium", "fine"]},
+  {"name": "Rose", "extrude": {"circle": ["Xa+LW-60mm", 1050, 26]}, "z": ["LeafT/2", "LeafT/2+9mm"], "dir": "y", "mat": "Hardware", "detail": ["medium", "fine"]},
+  {"name": "Lever", "sweep": {"circle": [0, 0, 9]}, "path": [["Xa+LW-60mm", "LeafT/2", 1050], ["Xa+LW-60mm", "LeafT/2+55mm", 1050], ["Xa+LW-190mm", "LeafT/2+55mm", 1050]], "bend": 20, "mat": "Hardware", "detail": ["medium", "fine"]},
+  {"name": "LeverIn", "sweep": {"circle": [0, 0, 9]}, "path": [["Xa+LW-60mm", "-LeafT/2", 1050], ["Xa+LW-60mm", "-LeafT/2-55mm", 1050], ["Xa+LW-190mm", "-LeafT/2-55mm", 1050]], "bend": 20, "mat": "Hardware", "detail": ["medium", "fine"]},
+  {"name": "Hinges", "extrude": {"circle": ["Xa", "LeafT/2+6mm", 8]}, "z": [200, 290], "pattern": "array(3, 0mm, 0mm, (Height - 600mm) / 2) mirror(x, 0)", "mat": "Hardware", "detail": ["medium", "fine"]},
   {"name": "CloserBody", "extrude": {"rect": ["Xa+60mm", "LeafT/2", "Xa+300mm", "LeafT/2+45mm"]}, "z": ["Height-FrameW-100mm", "Height-FrameW-40mm"], "chamfer": "3mm", "visible": "Closer", "turn": ["OpenAngle", "Xa", 0], "mat": "Hardware", "detail": ["medium", "fine"]},
   {"name": "Threshold", "extrude": {"rect": ["-Width/2+FrameW", -40, "Width/2-FrameW", 40]}, "z": [0, 8], "material": "Anodised aluminium", "detail": ["medium", "fine"]}
  ],
  "symbols": [
-  {"line": ["Xa", 0, "Xa", "LW"]},
-  {"arc": ["Xa", 0, "LW", 0, 90]},
-  {"line": ["-Xa", 0, "-Xa", "LW"]},
-  {"arc": ["-Xa", 0, "LW", 90, 180]}
+  {"line": ["Xa", 0, "Xa", "LW"], "pattern": "mirror(x, 0)"},
+  {"arc": ["Xa", 0, "LW", 0, 90], "pattern": "mirror(x, 0)"}
  ],
- "sizes": {"params": ["Width", "Height", "Stile"], "rows": {"1400x2100": [1400, 2100, 110], "1800x2200": [1800, 2200, 130], "2200x2600": [2200, 2600, 150]}}
+ "sizes": {"params": ["Width", "Height", "Stile"], "rows": {"1400x2100": [1400, 2100, 110], "1800x2200": [1800, 2200, 130], "2200x2600": [2200, 2600, 150]}},
+ "groups": [
+  {"name": "Leaves", "parts": ["Panel", "KickPlate", "Glass", "Rose", "Lever", "LeverIn"], "pattern": "turn(OpenAngle, Xa, 0) mirror(x, 0)"}
+ ]
 }

@@ -114,6 +114,68 @@ fn compose_gives_a_nested_family_the_parent_unit() {
 }
 
 #[test]
+fn groups_and_copy_numbers_come_through_the_definition() {
+    let p = prepare(&json!({
+        "name": "Swing", "category": "generic", "unit": "mm",
+        "params": [{"name": "Open", "type": "angle", "unit": "deg", "default": 30}, {"name": "N", "type": "number", "default": 3}],
+        "parts": [{"use": "box", "name": "Post", "at": [0, 0, 0], "w": 50, "d": 50, "h": 900}],
+        "forms": [{"name": "Panel", "extrude": {"rect": [0, 0, 800, 40]}, "z": [0, 2000]},
+                  {"name": "Bar", "extrude": {"rect": [0, -20, 800, 0]}, "z": [0, 20], "pattern": "each(n, N) move(0, 0, 100mm + n * 300mm)"}],
+        "symbols": [{"name": "Sweep", "arc": [0, 0, 800, 0, 90]}],
+        "groups": [{"name": "Leaf", "parts": ["Panel", "Bar", "Sweep", "Post"], "pattern": ["turn(open, 0, 0)", "mirror(x, -900)"]}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["groups"][0]["pattern"], json!(["turn(Open, 0, 0)", "mirror(x, -900mm)"]), "{:?}", p.repairs);
+    let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+    let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+    let b = f.build(&f.resolve(&[], &[]).unwrap(), ddc_geom::component::Lod::Medium).unwrap();
+    assert_eq!(b.parts.iter().filter(|p| p.name == "Bar").count(), 6);
+    // the bar corner (800, -20) turned by 30deg, its image across x = -900
+    let corner = 0.8 * 30f64.to_radians().cos() + 0.02 * 30f64.to_radians().sin();
+    assert!((b.bbox[0].x + 1.8 + corner).abs() < 1e-6, "{:?}", b.bbox);
+}
+
+#[test]
+fn a_part_set_aside_does_not_blame_its_group() {
+    let p = prepare(&json!({
+        "name": "Bad", "category": "generic", "unit": "mm",
+        "forms": [{"name": "A", "extrude": {"rect": [0, 0, 800, 40]}, "z": [0, 0]},
+                  {"name": "B", "extrude": {"rect": [0, 0, 800, 40]}, "z": [0, 10]}],
+        "groups": [{"name": "G", "parts": ["A", "B"], "pattern": "move(0, 0, 10)"}, {"name": "H", "parts": ["Gone"], "pattern": "move(0, 0, 10)"}]
+    }));
+    let paths: Vec<&str> = p.problems.iter().map(|x| x.path.as_str()).collect();
+    assert_eq!(paths.len(), 2, "{}", p.problems_text());
+    assert!(paths[0].starts_with("/forms/0") || paths[1].starts_with("/forms/0"), "{paths:?}");
+    assert!(p.problems_text().contains("no body, nested part, connector, symbol or group Gone"), "{}", p.problems_text());
+}
+
+#[test]
+fn arcs_and_repeated_points_come_through_the_definition() {
+    let p = prepare(&json!({
+        "name": "Lines", "category": "generic", "unit": "mm",
+        "params": [{"name": "N", "type": "number", "default": 4}],
+        "forms": [{"name": "Arch", "extrude": {"poly": [[500, 0], {"arc": [180, 0, 0]}]}, "dir": "y", "z": [0, 100]},
+                  {"name": "Steps", "extrude": {"poly": [[0, 0], {"each": ["n", "n_total", ["n * 300mm", "(n + 1) * 180mm"], ["(n + 1) * 300mm", "(n + 1) * 180mm"]]}, [1200, 0]]},
+                   "dir": "y", "z": [200, 1200]},
+                  {"name": "Nut", "extrude": {"ngon": [0, 2000, 24, 6]}, "z": [0, 10]},
+                  {"name": "Coil", "sweep": {"circle": [0, 0, 5]}, "path": [[100, 0, 0], {"arc": [720, 0, 0, 200]}, {"corner": [100, 300, 200, 50]}, [300, 300, 200]]}],
+        "symbols": [{"name": "Rim", "loop": [{"smooth": [[0, 0], [100, 0], [100, 100]]}]}]
+    }).to_string().replace("n_total", "N").parse::<serde_json::Value>().unwrap());
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["extrude"]["poly"][1]["arc"][0], json!("180deg"), "{:?}", p.repairs);
+    assert_eq!(p.def["forms"][2]["extrude"]["ngon"][3], json!(6));
+    let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+    let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+    let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap();
+    let vol = |n: &str| b.parts.iter().find(|p| p.name == n).unwrap().volume;
+    assert!((vol("Arch") - std::f64::consts::PI * 0.125 * 0.1).abs() < 1e-9);
+    assert!((vol("Steps") - 0.3 * 0.18 * 10.0).abs() < 1e-9);
+    let bad = p.def.to_string().replace("\"corner\"", "\"round\"");
+    let r = crate::family_define::family_def_from_json(&bad).unwrap_err();
+    assert!(r.path == "/forms/3/path/2" && r.msg.contains("between points stand"), "{r:?}");
+}
+
+#[test]
 fn bare_numbers_of_a_turn_take_their_units() {
     let p = prepare(&json!({
         "name": "Flap", "category": "generic", "unit": "mm",
@@ -121,4 +183,39 @@ fn bare_numbers_of_a_turn_take_their_units() {
     }));
     assert!(p.ok(), "{}", p.problems_text());
     assert_eq!(p.def["forms"][0]["turn"], json!(["35deg", "20mm", "100mm", "x"]));
+}
+
+#[test]
+fn a_cut_names_parts_forms_and_groups() {
+    let def = |cuts: serde_json::Value| {
+        json!({
+            "name": "Crate", "category": "generic", "unit": "mm",
+            "forms": [
+                {"name": "Base", "extrude": {"rect": [0, 0, 400, 300]}, "z": [0, 20]},
+                {"name": "Lid", "extrude": {"rect": [0, 0, 400, 300]}, "z": [200, 220]},
+                {"name": "Hole", "extrude": {"circle": [200, 150, 40]}, "z": [-10, 230], "void": true, "cuts": cuts}
+            ]
+        })
+    };
+    let volume = |cuts: serde_json::Value| {
+        let p = prepare(&def(cuts));
+        assert!(p.ok(), "{}", p.problems_text());
+        let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+        let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+        f.build(&f.resolve(&[], &[]).unwrap(), ddc_geom::component::Lod::Fine).unwrap().volume
+    };
+    let (plate, hole) = (0.4 * 0.3 * 0.02, std::f64::consts::PI * 0.04 * 0.04 * 0.02);
+    assert!((volume(json!(["Lid"])) / (2.0 * plate - hole) - 1.0).abs() < 2e-3);
+    assert!((volume(json!("all")) / (2.0 * plate - 2.0 * hole) - 1.0).abs() < 2e-3);
+}
+
+#[test]
+fn bare_numbers_along_a_path_take_their_units() {
+    let p = prepare(&json!({
+        "name": "Rail", "category": "generic", "unit": "mm",
+        "forms": [{"name": "Post", "extrude": {"circle": [0, 0, 10]}, "z": [0, 900], "pattern": "along(5, 1000, 0, 0, arc(90, 0, 0, z, 500), 0, 3000, 500)"}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    let text = p.def["forms"][0]["pattern"].as_str().unwrap().replace(' ', "");
+    assert_eq!(text, "along(5,1000mm,0,0,arc(90deg,0,0,z,500mm),0,3000mm,500mm)");
 }

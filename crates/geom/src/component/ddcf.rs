@@ -338,7 +338,7 @@ pub(super) fn rank(head: &str) -> u8 {
         "extrude" | "revolve" | "sweep" | "blend" | "loft" | "mesh" | "feature" | "plant" => 15,
         "symbol" => 16,
         "connector" => 17,
-        "visible" | "origin" | "nest" => 18,
+        "visible" | "origin" | "nest" | "group" => 18,
         "recipe" | "work" | "resource" => 19,
         "begin" => 30,
         _ => UNRANKED,
