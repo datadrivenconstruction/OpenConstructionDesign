@@ -233,7 +233,7 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
     let dim = vec2<i32>(textureDimensions(frame_tex));
     let ip = clamp(vec2<i32>(i.uv * vec2<f32>(dim)), vec2<i32>(0), dim - vec2<i32>(1));
     var c = textureLoad(frame_tex, ip, 0);
-    if (u.post.y > 0.0) {
+    if (u.post.y > 1e9) {
         // the levels add up to their count: tone.z normalises
         let b = textureSampleLevel(aux_tex, frame_smp, i.uv, 0.0) * u.tone.z;
         // light only: spreading the coverage would thin the model's edges and the ground's shadow
