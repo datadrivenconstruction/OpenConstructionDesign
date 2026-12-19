@@ -128,6 +128,8 @@ struct Done {
     comps: i64,
     /// Hard clashes the model check finds in the finished model.
     clashes: usize,
+    /// Clashes by the kinds of the two elements, most first.
+    clash_kinds: Vec<(String, usize)>,
 }
 
 fn inside(p: (f64, f64), r: &[(f64, f64)]) -> bool {
@@ -190,6 +192,23 @@ fn done(ed: &Editor) -> Done {
             joined.push((word, all.iter().filter(|t| links.contains(*t)).count(), all.len()));
         }
     }
+    let clashes = ddc_model::checks::run_with_build(m, Some(&["clashes"][..]), &ddc_model::checks::CheckScope::All, 1000).unwrap_or_default();
+    let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
+    for c in &clashes {
+        let what = |e: &(String, i64)| match e.0.as_str() {
+            "comp" => {
+                let q = "SELECT COALESCE(f.name, '') FROM comp c JOIN comp_type t ON t.id=c.ctype LEFT JOIN comp_family f ON f.id=t.family WHERE c.id=?1";
+                m.sql().query_row(q, [e.1], |r| r.get::<_, String>(0)).unwrap_or_default()
+            }
+            "mep_run" => m.sql().query_row("SELECT domain FROM mep_run WHERE id=?1", [e.1], |r| r.get::<_, String>(0)).map_or("mep_run".into(), |d| format!("{d} run")),
+            t => t.to_string(),
+        };
+        let mut k: Vec<String> = c.elements.iter().map(what).collect();
+        k.sort();
+        *kinds.entry(k.join(" x ")).or_default() += 1;
+    }
+    let mut clash_kinds: Vec<(String, usize)> = kinds.into_iter().collect();
+    clash_kinds.sort_by(|a, b| b.1.cmp(&a.1));
     let on_sheet = |key: &str| int(m, &format!("SELECT count(*) FROM sheet_schedule WHERE schedule LIKE '{key}%'")) > 0;
     let rows = |key: &str| if on_sheet(key) { ddc_app::sheet_view::schedule_table(ed, key).map_or(0, |t| t.rows.len()) } else { 0 };
     let schedules = vec![
@@ -207,7 +226,8 @@ fn done(ed: &Editor) -> Done {
         schedules,
         unplanned: int(m, "SELECT count(*) FROM (SELECT DISTINCT level FROM room WHERE level NOT IN (SELECT level FROM viewport WHERE level IS NOT NULL))"),
         comps: comps.len() as i64,
-        clashes: ddc_model::checks::run_with_build(m, Some(&["clashes"][..]), &ddc_model::checks::CheckScope::All, 1000).map_or(0, |v| v.len()),
+        clashes: clashes.len(),
+        clash_kinds,
     }
 }
 
@@ -265,6 +285,7 @@ fn report(name: &str) -> (Run, Done, usize, String) {
         joined.join(", "), d.sheets, sched.join(", "), d.unplanned
     ));
     say(format!("PROJECT {name} bare: {}", d.bare.join(", ")));
+    say(format!("PROJECT {name} clash kinds: {:?}", d.clash_kinds));
     say(format!("PROJECT {name} missed: {}", d.missed.join("; ")));
     say(format!("PROJECT {name} audit:\n{}", f.text()));
     for (i, (text, err)) in r.replies.iter().enumerate() {
@@ -283,6 +304,7 @@ fn report(name: &str) -> (Run, Done, usize, String) {
 /// The project came out whole: nothing refused or cut short, every used room fitted out and lit,
 /// every room, door and window in the schedules.
 fn whole(name: &str) -> Done {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let (r, d, refused, _) = report(name);
     assert_eq!(r.replies.len(), r.names.len(), "{name}: calls left without a reply");
     assert_eq!(refused, 0, "{name}: refused calls");
