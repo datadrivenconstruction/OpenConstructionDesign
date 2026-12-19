@@ -927,7 +927,7 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
                 continue;
             }
             let r = refs[*ri];
-            if mep::route_rolled(p, &|u| radius(r, u), (trim[e][0], trim[e][1]), Some(0.0)).is_ok() || done.contains(&ns[0]) || done.contains(&ns[1]) {
+            if mep::route(p, &|u| radius(r, u), (trim[e][0], trim[e][1])).is_ok() || done.contains(&ns[0]) || done.contains(&ns[1]) {
                 continue;
             }
             let s = rule("services.tap_pitch").max(2.5 * mep::junction_leg(&refs[*ri].section));
@@ -955,7 +955,7 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
                     // a short first leg steps back half its length; the jog must still take its bends
                     let back = at + ds[k] * s.min(first(k) / 2.0);
                     let rest = net.edges[e].1[if end == 0 { 1 } else { net.edges[e].1.len() - 2 }];
-                    if mep::route_rolled(&[tap, back + t * s, back, rest], &|u| radius(refs[run], u), (0.0, 0.0), Some(0.0)).is_err() {
+                    if mep::route(&[tap, back + t * s, back, rest], &|u| radius(refs[run], u), (0.0, 0.0)).is_err() {
                         continue;
                     }
                     edits.push((run, end, [back, back + t * s, tap]));
@@ -1243,7 +1243,7 @@ pub(crate) fn net_faults_through(runs: &[&GRun], ports: &[V3], through: &[(V3, V
     let trim = node_trims(runs, &net, ports, &mut out);
     for (e, (ri, p, _, _)) in net.edges.iter().enumerate() {
         let r = runs[*ri];
-        if let Err(x) = mep::route_rolled(p, &|u| radius(r, u), (trim[e][0], trim[e][1]), Some(0.0)) {
+        if let Err(x) = mep::route(p, &|u| radius(r, u), (trim[e][0], trim[e][1])) {
             let axis: Vec<(f64, f64, f64)> = p.iter().map(|q| (q.x, q.y, q.z)).collect();
             out.push((
                 p[p.len() / 2],
