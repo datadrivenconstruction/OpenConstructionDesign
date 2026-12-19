@@ -469,7 +469,7 @@ impl Deco {
         }
         let base = self.base.as_ref()?;
         let hidden =
-            |e: u32| !vh.is_empty() && ed.sel_of_element(e).is_some_and(|s| vh.contains(&s));
+            |e: u32| !vh.is_empty() && ed.sel_of_element(e).is_some_and(|s| vh.contains(&s) || vh.contains(&ed.whole(s)));
         let caps: &[(usize, Arc<SceneMesh>)] = match (&self.caps, key) {
             (Some((_, c)), Some(_)) => c,
             _ => &[],

@@ -328,8 +328,11 @@ pub struct Editor {
     pub selection: Vec<Sel>,
     /// Openings of the current floor (side/hinges are read from the model).
     pub openings: Vec<Placed>,
-    /// Openings whose fill is a linked component: the plan draws the component, not the symbol.
-    pub opening_filled: std::collections::HashSet<i64>,
+    /// Openings whose fill is a linked component (opening to component): plan and 3D draw the
+    /// component alone.
+    pub opening_filled: HashMap<i64, i64>,
+    /// The same the other way: component to the opening it fills.
+    pub fills: HashMap<i64, i64>,
     /// Detail rules of the model's project: door and window types, railings, roof edges.
     pub detail: ddc_geom::detail::rules::DetailRules,
     /// The "Door/Window" tool is active (otherwise the "Wall" tool in its own mode).
@@ -582,6 +585,7 @@ impl Editor {
             selection: vec![],
             openings: vec![],
             opening_filled: Default::default(),
+            fills: Default::default(),
             detail: Default::default(),
             opening_mode: false,
             otool: OpeningTool::new(),
@@ -793,11 +797,12 @@ impl Editor {
         let rows = st.query_map([self.level], opening_row)?;
         let openings = rows.collect::<Result<Vec<_>, _>>()?;
         drop(st);
-        let mut st = db.prepare("SELECT opening FROM opening_comp")?;
+        let mut st = db.prepare("SELECT opening, comp FROM opening_comp")?;
         let filled = st
-            .query_map([], |r| r.get::<_, i64>(0))?
-            .collect::<Result<std::collections::HashSet<_>, _>>()?;
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<HashMap<i64, i64>, _>>()?;
         drop(st);
+        self.fills = filled.iter().map(|(o, c)| (*c, *o)).collect();
         self.opening_filled = filled;
         self.detail = opening_fill::rules(&self.model);
         // the drawing type is an index: keep it on the same type if the list shifted
@@ -925,7 +930,7 @@ impl Editor {
     pub fn opening_symbols(&self) -> Vec<(i64, Symbol)> {
         self.openings
             .iter()
-            .filter(|o| !self.opening_filled.contains(&o.id))
+            .filter(|o| !self.opening_filled.contains_key(&o.id))
             .filter_map(|o| {
                 let h = self.host_of(o.wall)?;
                 let along = match &self.drag {
@@ -2438,7 +2443,27 @@ impl Editor {
         if let Sel::Mass(id) = s {
             return crate::mass_tools::mass_range(&self.model, id);
         }
+        if let Some(r) = self.fill_of(s).and_then(|c| self.big.range(c)) {
+            return Some(r);
+        }
         self.big.range(s).or_else(|| self.scene_range(s))
+    }
+
+    /// A door or window and the family in it are one thing: the opening of a component that fills
+    /// one on this level, the selection itself otherwise.
+    pub fn whole(&self, s: Sel) -> Sel {
+        match s {
+            Sel::Comp(c) => self.fills.get(&c).filter(|o| self.opening(**o).is_some()).map_or(s, |o| Sel::Opening(*o)),
+            _ => s,
+        }
+    }
+
+    /// The component that draws an opening.
+    fn fill_of(&self, s: Sel) -> Option<Sel> {
+        match s {
+            Sel::Opening(o) => self.opening_filled.get(&o).map(|c| Sel::Comp(*c)),
+            _ => None,
+        }
     }
 
     /// The numbers `scene` itself gives: places in the editor's lists. `element_range` gives the
@@ -2481,7 +2506,7 @@ impl Editor {
         if crate::solid_tools::select_scene(self, e) {
             return;
         }
-        self.selection = e.and_then(|e| self.sel_of_element(e)).into_iter().collect();
+        self.selection = e.and_then(|e| self.sel_of_element(e)).map(|s| self.whole(s)).into_iter().collect();
     }
 
     /// Scene element for highlighting in 3D.
@@ -2502,7 +2527,16 @@ impl Editor {
 
     /// The model's 3D scene: layer bodies; an element is a wall index in `walls`, then openings.
     pub fn scene(&self) -> Scene {
-        let (scene, issues) = self.scene_report();
+        self.scene_said(true)
+    }
+
+    /// `scene` for the 3D view, which draws the family in a door or window itself: no pane there.
+    pub(crate) fn scene_drawn(&self) -> Scene {
+        self.scene_said(false)
+    }
+
+    fn scene_said(&self, panes: bool) -> Scene {
+        let (scene, issues) = self.scene_in(panes);
         for m in issues {
             eprintln!("3D: {m}");
         }
@@ -2541,6 +2575,26 @@ impl Editor {
 
     /// The scene and a problem list: a piece that could not be cut is shown without cuts.
     pub fn scene_report(&self) -> (Scene, Vec<String>) {
+        self.scene_in(true)
+    }
+
+    /// Plan outline of the pane of an opening.
+    fn pane(h: &HostWall, o: &Placed) -> Vec<V2> {
+        let t = h.half.min(0.02);
+        let (s0, s1) = (o.along, o.along + o.width);
+        vec![h.at(s0, -t), h.at(s1, -t), h.at(s1, t), h.at(s0, t)]
+    }
+
+    /// The pane in an opening a family fills: never drawn, a click through the family meets it.
+    pub fn pick_pane(&self, o: &Placed) -> Option<ddc_geom::mesh::Mesh> {
+        let h = self.host_of(o.wall).filter(|_| o.kind != Kind::Void)?;
+        let tol = Tol::default();
+        let p = ddc_geom::Profile::new(Self::pane(&h, o), vec![], tol).ok()?;
+        ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill).triangulate().ok()
+    }
+
+    /// `panes`: a pane also in an opening filled by a family, for scenes that draw no components.
+    fn scene_in(&self, panes: bool) -> (Scene, Vec<String>) {
         let tol = Tol::default();
         let strips: Vec<Strip> = self.walls.iter().map(|w| self.strip(w)).collect();
         let prefs = self.join_prefs();
@@ -2803,15 +2857,16 @@ impl Editor {
                     }
                 }
             };
-            if !self.opening_filled.contains(&o.id) && h.half > 0.01 {
+            let filled = self.opening_filled.contains_key(&o.id);
+            if filled && !panes {
+                continue;
+            }
+            if !filled && h.half > 0.01 {
                 meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail));
                 tilt_from(&mut meshes);
                 continue;
             }
-            let t = h.half.min(0.02);
-            let (s0, s1) = (o.along, o.along + o.width);
-            let poly = vec![h.at(s0, -t), h.at(s1, -t), h.at(s1, t), h.at(s0, t)];
-            let Ok(p) = ddc_geom::Profile::new(poly, vec![], tol) else {
+            let Ok(p) = ddc_geom::Profile::new(Self::pane(&h, o), vec![], tol) else {
                 continue;
             };
             let solid = ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill);
