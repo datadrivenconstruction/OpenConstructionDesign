@@ -4,7 +4,7 @@ use std::f64::consts::PI;
 
 use super::fixture::*;
 use super::token::Tok;
-use super::{read, record, volume, Body};
+use super::{read, record, volume, Body, MESHED};
 use crate::drawing_model::Underlay;
 use crate::dxf::{self, DxfDocument, Entity, HeaderVar, Insert, Pair, RawSection};
 
@@ -56,6 +56,24 @@ fn round_bodies_keep_volume_and_extents() {
     assert!(b.tri.len() < 5_000, "{} triangles", b.tri.len());
     check(&ring(5.0, 1.0, true), PI * PI * 5.0 / 2.0, 1.5e-2);
     check(&quarter_spline(2.0, 3.0), PI * 3.0, 6e-3);
+}
+
+/// Round faces stored only as a curve and its motion.
+#[test]
+fn swept_faces_are_built_from_their_curves() {
+    for kind in ["cylsur", "sumsur", "ruledsur"] {
+        let b = check(&quarter_swept(kind, 2.0, 3.0), PI * 3.0, 8e-3);
+        near(b.bbox().1, [2.0, 2.0, 3.0], 1e-9);
+    }
+    // the square of 2 + 2t(1 - t) over t
+    let b = check(&barrel(6.0), PI * 6.0 * (4.0 + 8.0 / 6.0 + 4.0 / 30.0), 1.5e-2);
+    assert!((b.bbox().1[0] - 2.5).abs() < 4e-2, "{:?}", b.bbox());
+    // an axis elsewhere does not meet the edges: named, not built
+    let mut s = barrel(6.0);
+    let n = s.faces[0].0 .1.len();
+    s.faces[0].0 .1[n - 7] = Tok::Num(0.5);
+    let e = read(sat(&s).as_bytes()).unwrap_err();
+    assert!(e.contains("surface spline rotsur"), "{e}");
 }
 
 /// Every place of the cut on the ball: around a pole of its parameters and beside them.
@@ -274,6 +292,51 @@ fn solids_of_a_drawing_reach_the_model() {
     assert!((lo.0.abs() + lo.1.abs()) < 1e-9 && (hi.0 - 10.0).abs() < 1e-9 && (hi.1 - 2.0).abs() < 1e-9);
 }
 
+/// A solid of a placed block becomes a family that has the name of the block, the layer as a
+/// parameter and the material; the layer stays when the family is edited in place.
+#[test]
+fn a_solid_becomes_a_family_with_its_name_layer_and_material() {
+    let mut s = solid(&cuboid(1000.0, 2000.0, 3000.0));
+    let Entity::Unknown(r) = &mut s else { unreachable!() };
+    r.iter_mut().find(|p| p.code == 8).unwrap().value = "0".into();
+    r.insert(1, Pair::new(420, "16711680"));
+    let block = dxf::Block { entities: vec![s], ..dxf::Block::new("Part") };
+    let mut ins = Insert { block: "PART".into(), ..Default::default() };
+    ins.common.layer = "Pipes #2".into();
+    let d = doc(vec![Entity::Insert(ins)], vec![block]);
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    m.add_level("Ground", 0.0).unwrap();
+    dxf::import_into(&mut m, &d).unwrap();
+    let id: i64 = m.sql().query_row("SELECT id FROM mesh", [], |r| r.get(0)).unwrap();
+    let items = [("mesh", id)];
+    assert_eq!(m.drawing_body_color(id).unwrap(), Some(0xFF0000));
+    m.mesh_cache_build(&mut |_, _| true).unwrap();
+    assert!(m.instanced_mesh_ids().unwrap().is_empty(), "drawn in its own colour");
+    assert_eq!(m.family_name_for(&items).unwrap().as_deref(), Some("Part"));
+    let layer = |m: &ddc_model::Model| {
+        let p = m.props("mesh", id).unwrap().into_iter().find(|p| p.0 == ddc_model::LAYER_KEY);
+        format!("{:?}", p.map(|p| p.1))
+    };
+    assert!(layer(&m).contains("Pipes #2"));
+    // a layer name that a definition cannot hold is left out of the family
+    let (fam, _) = m.family_capture("Part", ddc_geom::component::Category::Generic, &items).unwrap();
+    assert!(m.family(fam).unwrap().param("Layer").is_none());
+    m.undo().unwrap();
+    m.set_prop("mesh", id, "Layer", Some(("Pipes".to_string().into(), ""))).unwrap();
+    let (fam, inst) = m.family_capture("Part", ddc_geom::component::Category::Generic, &items).unwrap();
+    let f = format!("{:?}", m.family(fam).unwrap().param("Layer").map(|p| &p.default));
+    assert!(f.contains("Pipes"), "{f}");
+    let def = |m: &ddc_model::Model| -> String {
+        m.sql().query_row("SELECT def FROM comp_family WHERE id=?1", [fam], |r| r.get(0)).unwrap()
+    };
+    assert!(def(&m).contains("mat(\"Pipes  2 FF0000\")"));
+    let e = m.family_edit_begin(inst).unwrap();
+    let part: i64 = m.sql().query_row("SELECT id FROM mesh", [], |r| r.get(0)).unwrap();
+    m.move_mesh(part, (1.0, 0.0, 0.0)).unwrap();
+    m.family_edit_finish(&e, &[]).unwrap();
+    assert!(def(&m).contains("param Layer text type \"Pipes\""));
+}
+
 /// A solid that cannot be read is named with the reason, in both ways of opening a drawing.
 #[test]
 fn an_unread_solid_is_named_with_its_surface() {
@@ -312,4 +375,25 @@ fn data_section_is_joined_by_handle() {
     let before = d.clone();
     record::attach(&mut d);
     assert_eq!(d, before, "joined once");
+}
+
+/// A drawing larger than the memory of read bodies: the job reads them all, the import after it
+/// builds none on its own thread.
+#[test]
+fn bodies_read_ahead_are_not_built_again() {
+    let d = doc((1..=6).map(|r| solid(&ball(r as f64, None))).collect(), vec![]);
+    let of = d.clone();
+    let c = crate::job::Progress::default();
+    let held = std::thread::scope(|s| s.spawn(|| dxf::read_solids(&of, &c).unwrap()).join().unwrap());
+    let before = MESHED.with(|n| n.get());
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    assert_eq!(dxf::import_into(&mut m, &d).unwrap().solids, 6);
+    assert!(Underlay::from_dxf(&d, 0.001).unknown.is_empty());
+    assert_eq!(MESHED.with(|n| n.get()), before, "a body was built by the import");
+    drop(held);
+
+    let c = crate::job::Progress::default();
+    c.cancel();
+    let e = dxf::read_solids(&doc(vec![solid(&ball(7.0, None))], vec![]), &c).unwrap_err();
+    assert!(e.to_string().contains(crate::job::CANCELLED), "{e}");
 }

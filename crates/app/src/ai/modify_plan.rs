@@ -722,7 +722,7 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             vec![]
         }
         ModifyAct::MakeFamily { name } => {
-            let name = name.clone().unwrap_or_else(|| crate::family_make::free_name(m));
+            let name = name.clone().unwrap_or_else(|| crate::family_make::name_for(m, rows));
             let cat = crate::family_make::category_of(m, rows);
             vec![Target::Component(m.family_capture(&name, cat, rows)?.1)]
         }
@@ -1375,7 +1375,7 @@ pub fn compile(
     let a = match a {
         ModifyAct::Group { name: None } => ModifyAct::Group { name: Some(free_group_name(&cx.ed.model)) },
         ModifyAct::MakeFamily { name: None } => {
-            ModifyAct::MakeFamily { name: Some(crate::family_make::free_name(&cx.ed.model)) }
+            ModifyAct::MakeFamily { name: Some(crate::family_make::name_for(&cx.ed.model, &rows)) }
         }
         other => other.clone(),
     };

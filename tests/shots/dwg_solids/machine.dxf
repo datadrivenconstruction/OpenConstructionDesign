@@ -1,0 +1,1216 @@
+0
+SECTION
+2
+HEADER
+9
+$ACADVER
+1
+AC1015
+9
+$INSUNITS
+70
+4
+0
+ENDSEC
+0
+SECTION
+2
+TABLES
+0
+TABLE
+2
+LAYER
+70
+7
+0
+LAYER
+2
+PLATE
+70
+0
+62
+8
+6
+CONTINUOUS
+0
+LAYER
+2
+FLANGE
+70
+0
+62
+5
+6
+CONTINUOUS
+0
+LAYER
+2
+PIPE
+70
+0
+62
+4
+6
+CONTINUOUS
+0
+LAYER
+2
+DOME
+70
+0
+62
+3
+6
+CONTINUOUS
+0
+LAYER
+2
+CONE
+70
+0
+62
+30
+6
+CONTINUOUS
+0
+LAYER
+2
+RING
+70
+0
+62
+2
+6
+CONTINUOUS
+0
+LAYER
+2
+BOLTS
+70
+0
+62
+1
+6
+CONTINUOUS
+0
+ENDTAB
+0
+ENDSEC
+0
+SECTION
+2
+BLOCKS
+0
+ENDSEC
+0
+SECTION
+2
+ENTITIES
+0
+3DSOLID
+5
+31
+8
+PLATE
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo rmooqo rnjoqo oqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {no {m {rn {go 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {nn {m {rn {gn 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {h {nm {m {rn {gm 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {g {nl {m {rn {gl 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {f {nk {m {rn {gk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {nj {m {rn {gj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {rn {ni {k |
+1
+300/ {rn rn {rn {rn {mo {j |
+1
+300/ {rn rn {rn {rn {mk {i |
+1
+300/ {rn rn {rn {rn {mg {h |
+1
+300/ {rn rn {rn {rn {lm {g |
+1
+300/ {rn rn {rn {rn {li {f |
+1
+<0:;8: {rn rn {rn {nh {nf {rn {ko 90-(>-; {no {rn |
+1
+<0:;8: {rn rn {rn {ng {ni {rn {kn 90-(>-; {no {rn |
+1
+<0:;8: {rn rn {rn {nf {nh {rn {km 90-(>-; {no {rn |
+1
+<0:;8: {rn rn {rn {ni {ng {rn {kl 90-(>-; {no {rn |
+1
+<0:;8: {rn rn {rn {mn {ml {rn {kk 90-(>-; {nn {rn |
+1
+<0:;8: {rn rn {rn {mm {mo {rn {kj 90-(>-; {nn {rn |
+1
+<0:;8: {rn rn {rn {ml {mn {rn {ki 90-(>-; {nn {rn |
+1
+<0:;8: {rn rn {rn {mo {mm {rn {kh 90-(>-; {nn {rn |
+1
+<0:;8: {rn rn {rn {mj {mh {rn {kl -:):-,:; {nm {rn |
+1
+<0:;8: {rn rn {rn {mi {mk {rn {kg 90-(>-; {nm {rn |
+1
+<0:;8: {rn rn {rn {mh {mj {rn {kk -:):-,:; {nm {rn |
+1
+<0:;8: {rn rn {rn {mk {mi {rn {kf 90-(>-; {nm {rn |
+1
+<0:;8: {rn rn {rn {mf {ln {rn {km -:):-,:; {nl {rn |
+1
+<0:;8: {rn rn {rn {lo {mg {rn {jo 90-(>-; {nl {rn |
+1
+<0:;8: {rn rn {rn {ln {mf {rn {kj -:):-,:; {nl {rn |
+1
+<0:;8: {rn rn {rn {mg {lo {rn {kg -:):-,:; {nl {rn |
+1
+<0:;8: {rn rn {rn {ll {lj {rn {kn -:):-,:; {nk {rn |
+1
+<0:;8: {rn rn {rn {lk {lm {rn {jn 90-(>-; {nk {rn |
+1
+<0:;8: {rn rn {rn {lj {ll {rn {ki -:):-,:; {nk {rn |
+1
+<0:;8: {rn rn {rn {lm {lk {rn {jo -:):-,:; {nk {rn |
+1
+<0:;8: {rn rn {rn {lh {lf {rn {ko -:):-,:; {nj {rn |
+1
+<0:;8: {rn rn {rn {lg {li {rn {kf -:):-,:; {nj {rn |
+1
+<0:;8: {rn rn {rn {lf {lh {rn {kh -:):-,:; {nj {rn |
+1
+<0:;8: {rn rn {rn {li {lg {rn {jn -:):-,:; {nj {rn |
+1
+:;8: {rn rn {rn {jm o {jj n {rn {ig 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jj o {jk n {rn {if 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jk o {jl n {rn {ho 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jl o {jm n {rn {hn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ji o {jh n {rn {hm 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jh o {jg n {rn {hl 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jg o {jf n {rn {hk 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jf o {ji n {rn {hj 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jl o {jh n {rn {hi 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ji o {jm n {rn {hh 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jk o {jg n {rn {hg 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {jj o {jf n {rn {hf 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {io |
+1
+):-+:' {rn rn {rn {rn {in |
+1
+):-+:' {rn rn {rn {rn {im |
+1
+):-+:' {rn rn {rn {rn {il |
+1
+):-+:' {rn rn {rn {rn {ik |
+1
+):-+:' {rn rn {rn {rn {ij |
+1
+):-+:' {rn rn {rn {rn {ii |
+1
+):-+:' {rn rn {rn {rn {ih |
+1
+/061+ {rn rn {rn o o o |
+1
+/061+ {rn rn {rn koo o o |
+1
+/061+ {rn rn {rn koo loo o |
+1
+/061+ {rn rn {rn o loo o |
+1
+/061+ {rn rn {rn o o mo |
+1
+/061+ {rn rn {rn koo o mo |
+1
+/061+ {rn rn {rn koo loo mo |
+1
+/061+ {rn rn {rn o loo mo |
+1
+,+->687+r<*-): {rn rn {rn o o o oqo nqo oqo |
+1
+,+->687+r<*-): {rn rn {rn o loo o nqo oqo oqo |
+1
+,+->687+r<*-): {rn rn {rn koo loo o oqo rnqo oqo |
+1
+,+->687+r<*-): {rn rn {rn koo o o rnqo oqo oqo |
+1
+,+->687+r<*-): {rn rn {rn o o mo nqo oqo oqo |
+1
+,+->687+r<*-): {rn rn {rn koo o mo oqo nqo oqo |
+1
+,+->687+r<*-): {rn rn {rn koo loo mo rnqo oqo oqo |
+1
+,+->687+r<*-): {rn rn {rn o loo mo oqo rnqo oqo |
+1
+,+->687+r<*-): {rn rn {rn koo o o oqo oqo nqo |
+1
+,+->687+r<*-): {rn rn {rn o o mo oqo oqo rnqo |
+1
+,+->687+r<*-): {rn rn {rn koo loo o oqo oqo nqo |
+1
+,+->687+r<*-): {rn rn {rn o loo o oqo oqo nqo |
+1
+/3>1:r,*-9><: {rn rn {rn o o o oqo oqo rnqo |
+1
+/3>1:r,*-9><: {rn rn {rn o o mo oqo oqo nqo |
+1
+/3>1:r,*-9><: {rn rn {rn o o o oqo rnqo oqo |
+1
+/3>1:r,*-9><: {rn rn {rn koo o o nqo oqo oqo |
+1
+/3>1:r,*-9><: {rn rn {rn koo loo o oqo nqo oqo |
+1
+/3>1:r,*-9><: {rn rn {rn o loo o rnqo oqo oqo |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+32
+8
+FLANGE
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo oqo oqo moqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {g {m {rn {ko 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {no {m {rn {kn -:):-,:; ,6183: |
+1
+9><: {rn rn {rn {h {nm {m {rn {km 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {nk {m {rn {kl 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {f {ni {k |
+1
+300/ {rn rn {rn {rn {nh {k |
+1
+300/ {rn rn {rn {nn {ng {j |
+1
+300/ {rn rn {rn {rn {nf {j |
+1
+300/ {rn rn {rn {nl {mo {i |
+1
+300/ {rn rn {rn {rn {mn {i |
+1
+300/ {rn rn {rn {nj {mm {h |
+1
+300/ {rn rn {rn {rn {ml {h |
+1
+<0:;8: {rn rn {rn {ni {ni {rn {mk 90-(>-; {g {rn |
+1
+<0:;8: {rn rn {rn {nh {nh {rn {mj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {ng {ng {rn {mi -:):-,:; {no {rn |
+1
+<0:;8: {rn rn {rn {nf {nf {rn {mh 90-(>-; {nn {rn |
+1
+<0:;8: {rn rn {rn {mo {mo {rn {mk -:):-,:; {nm {rn |
+1
+<0:;8: {rn rn {rn {mn {mn {rn {mi 90-(>-; {nl {rn |
+1
+<0:;8: {rn rn {rn {mm {mm {rn {mj 90-(>-; {nk {rn |
+1
+<0:;8: {rn rn {rn {ml {ml {rn {mh -:):-,:; {nj {rn |
+1
+:;8: {rn rn {rn {mg o {mg n {rn {li 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {mf o {mf n {rn {lh 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {lo o {lo n {rn {lg 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ln o {ln n {rn {lf 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {lm |
+1
+):-+:' {rn rn {rn {rn {ll |
+1
+):-+:' {rn rn {rn {rn {lk |
+1
+):-+:' {rn rn {rn {rn {lj |
+1
+/061+ {rn rn {rn noo o o |
+1
+/061+ {rn rn {rn noo o mo |
+1
+/061+ {rn rn {rn ko o o |
+1
+/061+ {rn rn {rn ko o mo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n noo o o n |
+1
+:336/,:r<*-): {rn rn {rn o o mo o o n noo o o n |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n ko o o n |
+1
+:336/,:r<*-): {rn rn {rn o o mo o o n ko o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n noo o o n 90-(>-; 90-(>-; o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n ko o o n 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o mo o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+33
+8
+PIPE
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo oqo oqo koqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {g {m {rn {ko 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {no {m {rn {kn -:):-,:; ,6183: |
+1
+9><: {rn rn {rn {h {nm {m {rn {km 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {nk {m {rn {kl 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {f {ni {k |
+1
+300/ {rn rn {rn {rn {nh {k |
+1
+300/ {rn rn {rn {nn {ng {j |
+1
+300/ {rn rn {rn {rn {nf {j |
+1
+300/ {rn rn {rn {nl {mo {i |
+1
+300/ {rn rn {rn {rn {mn {i |
+1
+300/ {rn rn {rn {nj {mm {h |
+1
+300/ {rn rn {rn {rn {ml {h |
+1
+<0:;8: {rn rn {rn {ni {ni {rn {mk 90-(>-; {g {rn |
+1
+<0:;8: {rn rn {rn {nh {nh {rn {mj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {ng {ng {rn {mi -:):-,:; {no {rn |
+1
+<0:;8: {rn rn {rn {nf {nf {rn {mh 90-(>-; {nn {rn |
+1
+<0:;8: {rn rn {rn {mo {mo {rn {mk -:):-,:; {nm {rn |
+1
+<0:;8: {rn rn {rn {mn {mn {rn {mi 90-(>-; {nl {rn |
+1
+<0:;8: {rn rn {rn {mm {mm {rn {mj 90-(>-; {nk {rn |
+1
+<0:;8: {rn rn {rn {ml {ml {rn {mh -:):-,:; {nj {rn |
+1
+:;8: {rn rn {rn {mg o {mg n {rn {li 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {mf o {mf n {rn {lh 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {lo o {lo n {rn {lg 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ln o {ln n {rn {lf 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {lm |
+1
+):-+:' {rn rn {rn {rn {ll |
+1
+):-+:' {rn rn {rn {rn {lk |
+1
+):-+:' {rn rn {rn {rn {lj |
+1
+/061+ {rn rn {rn io o o |
+1
+/061+ {rn rn {rn io o moo |
+1
+/061+ {rn rn {rn ko o o |
+1
+/061+ {rn rn {rn ko o moo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n io o o n |
+1
+:336/,:r<*-): {rn rn {rn o o moo o o n io o o n |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n ko o o n |
+1
+:336/,:r<*-): {rn rn {rn o o moo o o n ko o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n io o o n 90-(>-; 90-(>-; o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n ko o o n 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o moo o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+34
+8
+PIPE
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn rnqo oqo oqo oqo oqo nqo oqo nqo oqo nmoqo oqo mkoqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {h {m {rn {ml 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {f {m {rn {mk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {no {m {rn {mj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {g {nn {k |
+1
+300/ {rn rn {rn {rn {nm {k |
+1
+300/ {rn rn {rn {rn {nl {j |
+1
+300/ {rn rn {rn {rn {nk {i |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nj 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nm {nm {rn {ni -:):-,:; {g {rn |
+1
+<0:;8: {rn rn {rn {nl {nl {rn {nj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {nk {nk {rn {ni 90-(>-; {no {rn |
+1
+:;8: {rn rn {rn {nh o {nh n {rn {mn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ng o {ng n {rn {mm 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nf |
+1
+):-+:' {rn rn {rn {rn {mo |
+1
+/061+ {rn rn {rn ngo o o |
+1
+/061+ {rn rn {rn o ngo o |
+1
+:336/,:r<*-): {rn rn {rn nmo o o o n o io o o n |
+1
+:336/,:r<*-): {rn rn {rn o nmo o rn o o o io o n |
+1
++0-*,r,*-9><: {rn rn {rn o o o o o n nmo io n o o |
+1
+/3>1:r,*-9><: {rn rn {rn nmo o o o rn o |
+1
+/3>1:r,*-9><: {rn rn {rn o nmo o rn o o |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+35
+8
+DOME
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo nloqo foqo moqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {i {m {rn {nk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {h {m {rn {nj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {rn {g {k |
+1
+300/ {rn rn {rn {rn {f {j |
+1
+<0:;8: {rn rn {rn {g {g {rn {no -:):-,:; {i {rn |
+1
+<0:;8: {rn rn {rn {f {f {rn {no 90-(>-; {h {rn |
+1
+:;8: {rn rn {rn {nn o {nn n {rn {nl 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nm |
+1
+/061+ {rn rn {rn oqo joqo oqo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n oqo joqo oqo n |
+1
+,/7:-:r,*-9><: {rn rn {rn o o o jo n o o o o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+36
+8
+CONE
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo rnloqo foqo moqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {i {m {rn {nf 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {g {m {rn {mo 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {h {f {k |
+1
+300/ {rn rn {rn {rn {no {k |
+1
+300/ {rn rn {rn {rn {nn {j |
+1
+<0:;8: {rn rn {rn {f {f {rn {nm 90-(>-; {i {rn |
+1
+<0:;8: {rn rn {rn {no {no {rn {nl 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nm -:):-,:; {g {rn |
+1
+:;8: {rn rn {rn {nk o {nk n {rn {ng 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {nj o {nj n {rn {rn 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {ni |
+1
+):-+:' {rn rn {rn {rn {nh |
+1
+/061+ {rn rn {rn ko o o |
+1
+/061+ {rn rn {rn o o fo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n ko o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n ko o o n 90-(>-; 90-(>-; roqkoinlgkiiojl oqfnlgnnjkgim |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+37
+8
+RING
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo rnloqo rfoqo lmqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {rn {rn {m {rn {j 90-(>-; ,6183: |
+1
++0-*,r,*-9><: {rn rn {rn o o o o o n ko nm n o o |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+38
+8
+CONE
+62
+6
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo nloqo rfoqo moqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {h {m {rn {ml 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {f {m {rn {mk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {no {m {rn {mj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {g {nn {k |
+1
+300/ {rn rn {rn {rn {nm {k |
+1
+300/ {rn rn {rn {rn {nl {j |
+1
+300/ {rn rn {rn {rn {nk {i |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nj 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nm {nm {rn {ni -:):-,:; {g {rn |
+1
+<0:;8: {rn rn {rn {nl {nl {rn {nj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {nk {nk {rn {ni 90-(>-; {no {rn |
+1
+:;8: {rn rn {rn {nh o {nh n {rn {mn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ng o {ng n {rn {mm 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nf |
+1
+):-+:' {rn rn {rn {rn {mo |
+1
+/061+ {rn rn {rn kj o o |
+1
+/061+ {rn rn {rn kj o io |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n kj o o oqj |
+1
+:336/,:r<*-): {rn rn {rn o o io o o n kj o o oqj |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n kj o o oqj 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o io o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+39
+8
+BOLTS
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo goqo oqo loqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {h {m {rn {ml 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {f {m {rn {mk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {no {m {rn {mj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {g {nn {k |
+1
+300/ {rn rn {rn {rn {nm {k |
+1
+300/ {rn rn {rn {rn {nl {j |
+1
+300/ {rn rn {rn {rn {nk {i |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nj 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nm {nm {rn {ni -:):-,:; {g {rn |
+1
+<0:;8: {rn rn {rn {nl {nl {rn {nj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {nk {nk {rn {ni 90-(>-; {no {rn |
+1
+:;8: {rn rn {rn {nh o {nh n {rn {mn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ng o {ng n {rn {mm 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nf |
+1
+):-+:' {rn rn {rn {rn {mo |
+1
+/061+ {rn rn {rn h o o |
+1
+/061+ {rn rn {rn h o lo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n h o o n |
+1
+:336/,:r<*-): {rn rn {rn o o lo o o n h o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n h o o n 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o lo o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+3A
+8
+BOLTS
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo koqo ifqmgmolmlomhjj loqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {h {m {rn {ml 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {f {m {rn {mk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {no {m {rn {mj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {g {nn {k |
+1
+300/ {rn rn {rn {rn {nm {k |
+1
+300/ {rn rn {rn {rn {nl {j |
+1
+300/ {rn rn {rn {rn {nk {i |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nj 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nm {nm {rn {ni -:):-,:; {g {rn |
+1
+<0:;8: {rn rn {rn {nl {nl {rn {nj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {nk {nk {rn {ni 90-(>-; {no {rn |
+1
+:;8: {rn rn {rn {nh o {nh n {rn {mn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ng o {ng n {rn {mm 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nf |
+1
+):-+:' {rn rn {rn {rn {mo |
+1
+/061+ {rn rn {rn h o o |
+1
+/061+ {rn rn {rn h o lo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n h o o n |
+1
+:336/,:r<*-): {rn rn {rn o o lo o o n h o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n h o o n 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o lo o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+3B
+8
+BOLTS
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo rkoqo ifqmgmolmlomhjj loqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {h {m {rn {ml 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {f {m {rn {mk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {no {m {rn {mj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {g {nn {k |
+1
+300/ {rn rn {rn {rn {nm {k |
+1
+300/ {rn rn {rn {rn {nl {j |
+1
+300/ {rn rn {rn {rn {nk {i |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nj 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nm {nm {rn {ni -:):-,:; {g {rn |
+1
+<0:;8: {rn rn {rn {nl {nl {rn {nj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {nk {nk {rn {ni 90-(>-; {no {rn |
+1
+:;8: {rn rn {rn {nh o {nh n {rn {mn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ng o {ng n {rn {mm 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nf |
+1
+):-+:' {rn rn {rn {rn {mo |
+1
+/061+ {rn rn {rn h o o |
+1
+/061+ {rn rn {rn h o lo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n h o o n |
+1
+:336/,:r<*-): {rn rn {rn o o lo o o n h o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n h o o n 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o lo o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+3C
+8
+BOLTS
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo rgoqo oqo loqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {h {m {rn {ml 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {f {m {rn {mk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {no {m {rn {mj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {g {nn {k |
+1
+300/ {rn rn {rn {rn {nm {k |
+1
+300/ {rn rn {rn {rn {nl {j |
+1
+300/ {rn rn {rn {rn {nk {i |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nj 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nm {nm {rn {ni -:):-,:; {g {rn |
+1
+<0:;8: {rn rn {rn {nl {nl {rn {nj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {nk {nk {rn {ni 90-(>-; {no {rn |
+1
+:;8: {rn rn {rn {nh o {nh n {rn {mn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ng o {ng n {rn {mm 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nf |
+1
+):-+:' {rn rn {rn {rn {mo |
+1
+/061+ {rn rn {rn h o o |
+1
+/061+ {rn rn {rn h o lo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n h o o n |
+1
+:336/,:r<*-): {rn rn {rn o o lo o o n h o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n h o o n 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o lo o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+3D
+8
+BOLTS
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo rkoqo rifqmgmolmlomhjj loqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {h {m {rn {ml 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {f {m {rn {mk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {no {m {rn {mj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {g {nn {k |
+1
+300/ {rn rn {rn {rn {nm {k |
+1
+300/ {rn rn {rn {rn {nl {j |
+1
+300/ {rn rn {rn {rn {nk {i |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nj 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nm {nm {rn {ni -:):-,:; {g {rn |
+1
+<0:;8: {rn rn {rn {nl {nl {rn {nj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {nk {nk {rn {ni 90-(>-; {no {rn |
+1
+:;8: {rn rn {rn {nh o {nh n {rn {mn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ng o {ng n {rn {mm 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nf |
+1
+):-+:' {rn rn {rn {rn {mo |
+1
+/061+ {rn rn {rn h o o |
+1
+/061+ {rn rn {rn h o lo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n h o o n |
+1
+:336/,:r<*-): {rn rn {rn o o lo o o n h o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n h o o n 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o lo o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+3DSOLID
+5
+3E
+8
+BOLTS
+100
+AcDbModelerGeometry
+70
+1
+1
+hoo o n o
+1
+_g 0*- +:,+ _f ^ \VL hqo ^  _l 10(
+1
+n n:roi n:rno
+1
+=0;& {rn rn {rn {n {rn {l |
+1
+3*2/ {rn rn {rn {rn {m {o |
+1
+,7:33 {rn rn {rn {rn {rn {k {rn {n |
+1
++->1,90-2 {rn rn {rn nqo oqo oqo oqo nqo oqo oqo oqo nqo koqo rifqmgmolmlomhjj loqo nqo 10@-0+>+: 10@-:93:<+ 10@,7:>- |
+1
+9><: {rn rn {rn {j {h {m {rn {ml 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {i {f {m {rn {mk 90-(>-; ,6183: |
+1
+9><: {rn rn {rn {rn {no {m {rn {mj 90-(>-; ,6183: |
+1
+300/ {rn rn {rn {g {nn {k |
+1
+300/ {rn rn {rn {rn {nm {k |
+1
+300/ {rn rn {rn {rn {nl {j |
+1
+300/ {rn rn {rn {rn {nk {i |
+1
+<0:;8: {rn rn {rn {nn {nn {rn {nj 90-(>-; {h {rn |
+1
+<0:;8: {rn rn {rn {nm {nm {rn {ni -:):-,:; {g {rn |
+1
+<0:;8: {rn rn {rn {nl {nl {rn {nj -:):-,:; {f {rn |
+1
+<0:;8: {rn rn {rn {nk {nk {rn {ni 90-(>-; {no {rn |
+1
+:;8: {rn rn {rn {nh o {nh n {rn {mn 90-(>-; *1410(1 |
+1
+:;8: {rn rn {rn {ng o {ng n {rn {mm 90-(>-; *1410(1 |
+1
+):-+:' {rn rn {rn {rn {nf |
+1
+):-+:' {rn rn {rn {rn {mo |
+1
+/061+ {rn rn {rn h o o |
+1
+/061+ {rn rn {rn h o lo |
+1
+:336/,:r<*-): {rn rn {rn o o o o o n h o o n |
+1
+:336/,:r<*-): {rn rn {rn o o lo o o n h o o n |
+1
+<01:r,*-9><: {rn rn {rn o o o o o n h o o n 90-(>-; 90-(>-; o n |
+1
+/3>1:r,*-9><: {rn rn {rn o o o o o rn |
+1
+/3>1:r,*-9><: {rn rn {rn o o lo o o n |
+1
+Z1;r09r^ \VLr;>+>
+0
+ENDSEC
+0
+EOF

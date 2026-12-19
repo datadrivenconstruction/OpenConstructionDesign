@@ -547,7 +547,8 @@ pub fn start_underlay(
         for (i, (p, pick)) in work.into_iter().enumerate() {
             check(c)?;
             c.set_detail(&p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default());
-            let r = crate::drawing::read_underlay_with(&p, unit, ratio, 0, &|| c.is_cancelled());
+            let part = c.child();
+            let r = crate::drawing::read_underlay_with(&p, unit, ratio, 0, &part);
             check(c)?;
             c.set(i as u64 + 1);
             out.push((p, pick, r));

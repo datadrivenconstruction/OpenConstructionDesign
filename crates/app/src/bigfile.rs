@@ -281,9 +281,15 @@ enum RvtDone {
     Staged(Staged<ddc_io::bridge::Report>),
 }
 
+/// A read DXF, or its import already staged in a copy of the model.
+enum DxfDone {
+    Doc(Arc<ddc_io::dxf::DxfDocument>, ddc_io::dxf::Solids),
+    Staged(Staged<ddc_io::dxf::ImportReport>),
+}
+
 enum Running {
     Ifc(PathBuf, Job<IfcDone>),
-    Dxf(Job<Arc<ddc_io::dxf::DxfDocument>>),
+    Dxf(Job<DxfDone>),
     Rvt(PathBuf, Job<RvtDone>),
     Meshes(Job<CacheStats>),
     /// A glTF/STEP/STL/OBJ file read on a worker, written into the project on the UI thread.
@@ -293,7 +299,7 @@ enum Running {
 }
 
 pub(crate) const STAGES_IFC: &[&str] = &["job.stage.read", "job.stage.plan", "job.stage.commit"];
-pub(crate) const STAGES_DXF: &[&str] = &["job.stage.read", "job.stage.parse"];
+pub(crate) const STAGES_DXF: &[&str] = &["job.stage.read", "job.stage.parse", "job.stage.meshes", "job.stage.commit"];
 const STAGES_RVT: &[&str] = &["job.stage.bridge", "job.stage.commit"];
 const STAGES_MESHES: &[&str] = &["job.stage.meshes"];
 pub(crate) const STAGES_MESH_FILE: &[&str] = &["job.stage.read", "job.stage.parse", "job.stage.plan"];
@@ -491,13 +497,24 @@ pub fn start(a: &mut EditorApp, path: PathBuf) {
         }
         "dxf" => {
             let p = path.clone();
+            let mp = model_file(a);
             Running::Dxf(Job::spawn("job.title.import", move |c: &Arc<Progress>| {
                 #[cfg(test)]
                 hold(&p, c);
-                let d = ddc_io::dxf::read_file_ctl(&p, c).map_err(|e| e.to_string())?;
-                ddc_io::dxf::read_solids(&d, c).map_err(|e| e.to_string())?;
+                let d = ddc_io::dxf::read_file_part(&p, c, 0.6).map_err(|e| e.to_string())?;
+                c.phase("job.stage.meshes", 0.6, 0.9);
+                let solids = ddc_io::dxf::read_solids(&d, c).map_err(|e| e.to_string())?;
+                let Some((mp, since)) = mp else {
+                    c.finish();
+                    return Ok(DxfDone::Doc(Arc::new(d), solids));
+                };
+                c.phase("job.stage.commit", 0.9, 1.0);
+                let st = stage(&mp, since, |m| ddc_io::dxf::import_into(m, &d).map_err(|e| e.to_string()))?;
+                if c.is_cancelled() {
+                    return Err(crate::jobs::CANCELLED.to_string());
+                }
                 c.finish();
-                Ok(Arc::new(d))
+                Ok(DxfDone::Staged(st))
             }))
         }
         e if ddc_io::meshx::READ_EXTS.contains(&e) => {
@@ -679,6 +696,16 @@ fn take<T>(
         .ok_or_else(|| ddc_model::Error::Invalid(redo.to_string()))
 }
 
+fn say_dxf(a: &mut EditorApp, r: Option<ddc_io::dxf::ImportReport>) {
+    let done = a.sh.cat.t("job.done");
+    let (text, warn) = match r {
+        Some(r) => dxf_summary(&r, &done, &|k, args| crate::tr(k, args)),
+        None => (done, false),
+    };
+    let sev = if warn { crate::status::Severity::Warning } else { crate::status::Severity::Info };
+    a.ed.say(sev, text);
+}
+
 /// The status line of a finished DXF/DWG import: `done`, then what was skipped, renamed or
 /// not imported. The flag is true when anything was skipped or dropped.
 fn dxf_summary(
@@ -809,8 +836,22 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
             }
         }
         Running::Dxf(j) => {
-            let doc = once(poll!(j));
             let redo = a.sh.cat.t("job.redo_reimport");
+            let (doc, _solids) = match poll!(j) {
+                DxfDone::Doc(doc, solids) => (once(doc), solids),
+                DxfDone::Staged(st) => {
+                    match a.ed.add_staged_warn(st, redo) {
+                        Ok((r, warn)) => {
+                            say_dxf(a, Some(r));
+                            if warn.is_some() {
+                                a.ed.status = warn;
+                            }
+                        }
+                        Err(e) => status(a, "job.failed", Some(e)),
+                    }
+                    return None;
+                }
+            };
             let report: Arc<std::sync::Mutex<Option<ddc_io::dxf::ImportReport>>> =
                 Arc::new(std::sync::Mutex::new(None));
             let out = report.clone();
@@ -826,17 +867,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
             match a.ed.run_op(op) {
                 Ok(()) => {
                     let r = report.lock().ok().and_then(|mut g| g.take());
-                    let done = a.sh.cat.t("job.done");
-                    let (text, warn) = match r {
-                        Some(r) => dxf_summary(&r, &done, &|k, args| crate::tr(k, args)),
-                        None => (done, false),
-                    };
-                    let sev = if warn {
-                        crate::status::Severity::Warning
-                    } else {
-                        crate::status::Severity::Info
-                    };
-                    a.ed.say(sev, text);
+                    say_dxf(a, r);
                 }
                 Err(e) => status(a, "job.failed", Some(e.to_string())),
             }
@@ -1106,10 +1137,44 @@ mod tests {
         assert_eq!(c.len(), 1);
     }
 
+    /// In a project file the worker also imports: the UI thread only attaches the rows.
+    #[test]
+    fn a_drawing_is_imported_on_the_worker() {
+        let d = std::env::temp_dir().join(format!("ddc_dxf_stage_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (file, dxf) = (d.join("p.ddc"), d.join("plan.dxf"));
+        drop(Model::open(file.to_str().unwrap()).unwrap());
+        let line = "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n5\n21\n5\n0\nENDSEC\n0\nEOF\n";
+        std::fs::write(&dxf, line).unwrap();
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        a.ed.open_project(&file).unwrap();
+        start(&mut a, dxf);
+        let Some(Running::Dxf(mut j)) = a.big.job.take() else { panic!("no job") };
+        let t = web_time::Instant::now();
+        let done = loop {
+            match j.poll() {
+                Poll::Running if t.elapsed() < Duration::from_secs(60) => std::thread::sleep(Duration::from_millis(5)),
+                Poll::Done(v) => break v,
+                _ => panic!("the import did not finish"),
+            }
+        };
+        let DxfDone::Staged(st) = done else { panic!("the import is left to the UI thread") };
+        let lines = |a: &EditorApp| -> i64 {
+            a.ed.model.sql().query_row("SELECT count(*) FROM d_line", [], |r| r.get(0)).unwrap()
+        };
+        assert_eq!(lines(&a), 0, "nothing written before the result is taken");
+        let r = a.ed.add_staged(st, String::new()).unwrap();
+        assert_eq!((r.lines, lines(&a)), (1, 1));
+        a.ed.undo();
+        assert_eq!(lines(&a), 0);
+        drop(a);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn every_reader_can_be_cancelled() {
         let dxf = Job::spawn("t", |_: &Arc<Progress>| {
-            Err::<Arc<ddc_io::dxf::DxfDocument>, _>("x".to_string())
+            Err::<DxfDone, _>("x".to_string())
         });
         assert!(Running::Dxf(dxf).view(None).cancellable);
         let meshes = Job::spawn("t", |_: &Arc<Progress>| {

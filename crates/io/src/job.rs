@@ -57,6 +57,11 @@ impl Progress {
         Arc::new(Self::default())
     }
 
+    /// Own counters, the same cancel: for a step inside a counted one.
+    pub fn child(&self) -> Self {
+        Self { cancel: self.cancel.clone(), ..Self::default() }
+    }
+
     pub fn cancel(&self) {
         self.cancel.store(true, Ordering::Relaxed);
     }
