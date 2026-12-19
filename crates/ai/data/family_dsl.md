@@ -23,6 +23,7 @@ type "1600x800" Width=1600mm, Depth=800mm
 extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(medium, fine, 3d)
 revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
 sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
+sweep Grip circle(0, 0, 9mm) path(0,0,0, 60mm,0,80mm, 0,0,160mm) curve(spline)  # or curve(arc), bulge(..), helix(r, pitch, turns); twist(a) up(x,y,z) scale(s) end outline, closed
 blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
 connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
