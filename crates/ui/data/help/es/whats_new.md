@@ -1,17 +1,17 @@
 # Novedades
 
 ## 2.0.7
-- Planos: Lo que está detrás de un muro queda oculto; las plantas muestran pilares, cubiertas y una flecha de norte; las etiquetas y las cotas no se pisan. Los juegos de planos de proyectos existentes cambian al actualizarlos: compárelos con los emitidos.
+- Planos: Lo que está detrás de un muro queda oculto; las plantas muestran pilares y cubiertas; en los juegos de planos cada planta lleva flecha de norte y las etiquetas y las cotas no se pisan. Los juegos de planos de proyectos existentes cambian al actualizarlos: compárelos con los emitidos.
 - Juegos de planos: Juegos de licencia y de ejecución por disciplina, con detalles, composiciones, listados y una revisión de las hojas frente al modelo.
 - Documentos del proyecto: La memoria descriptiva y la especificación resumida salen del modelo y se guardan en PDF; lo desconocido se imprime como un hueco marcado.
-- IA para estructuras completas: Dimensiona vigas y pilares y añade arriostramiento, cimientos, uniones y armado en una petición. No considera cargas de viento, sismo ni grúa, y las uniones no se calculan: un ingeniero debe revisar el resultado.
+- IA para estructuras completas: Una petición por paso dimensiona vigas y pilares para las cargas indicadas o las predeterminadas y añade arriostramiento, cimientos, uniones y armado. No considera cargas de viento, sismo ni grúa, y las uniones no se calculan: un ingeniero debe revisar el resultado. Las cargas que no indique se suponen.
 - Tablas de tamaños: Las familias leen datos de catálogo por clave desde tablas; un CSV o celdas pegadas se convierten en parámetros y tipos.
 - Barandillas: Siguen la rampa, la escalera o el borde de forjado donde están, y el chat también las crea.
 - Importación: Sólidos, imágenes, cotas y bloques dinámicos de DWG y DXF; colores, trazos y rellenos de PDF. El informe nombra lo omitido.
-- Modelos grandes: Tras un cambio, la vista 3D solo reconstruye las plantas modificadas.
+- Modelos grandes: Tras editar muros o huecos, la vista 3D reconstruye solo las plantas que cambiaron.
 - Número de puertas y ventanas: Una puerta colocada como componente se contaba dos veces. Las exportaciones, los listados y las estadísticas la cuentan ahora una vez, así que las cifras bajan a los valores correctos.
-- Trabajo sin guardar en el navegador: Se queda en su navegador y se ofrece tras recargar. Nada sale de su ordenador.
-- Detener la IA: Detener funciona ahora también en medio de un paso largo. Un paso detenido no deja rastro en el modelo.
+- Trabajo sin guardar en el navegador: Se copia en su navegador cada 20 a 60 segundos mientras trabaja y se ofrece tras recargar. Nada sale de su ordenador.
+- Detener la IA: En el programa de escritorio, detener funciona también en medio de un paso largo. Un paso detenido no deja rastro en el modelo.
 - Fiabilidad: Guardar IFC continúa cuando abre otro proyecto; el editor del navegador avisa si se ha detenido y recuerda el trabajo sin guardar.
 
 ## 2.0.6
