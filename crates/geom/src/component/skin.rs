@@ -14,12 +14,12 @@ use crate::nurbs::{self, Curve, Surface, SurfaceMesh, TessTol};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 
-/// Tolerance of the drawn facets; the angle stays under the 25 degree crease of the shading,
+/// Tolerance of the drawn facets; the angle stays under `tess::CREASE_DEG` of the shading,
 /// so every level reads round.
 fn draw_tol(lod: Lod) -> TessTol {
     let (chord, deg, max) = match lod {
-        Lod::Coarse => (4e-3, 22.0, 64),
-        Lod::Medium => (1e-3, 12.0, 160),
+        Lod::Coarse => (4e-3, crate::tess::SMALL_STEP.to_degrees(), 64),
+        Lod::Medium => (1e-3, crate::tess::MID_STEP.to_degrees(), 160),
         Lod::Fine => (2.5e-4, 6.0, 320),
     };
     TessTol { chord, angle: f64::to_radians(deg), max_per_dir: max }

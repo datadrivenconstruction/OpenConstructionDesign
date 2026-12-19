@@ -1414,10 +1414,7 @@ pub fn plan_cut(m: &Mesh, z: f64) -> Vec<(Vec<V2>, Vec<Vec<V2>>)> {
     nest(chain_directed(&segs, 1e-9))
 }
 
-/// Crease threshold (cos 25°): faces of a smooth surface (cylinder, revolution, path arc) are finer.
-pub const CREASE_COS: f64 = 0.906;
-
-/// View lines for view direction `d`: boundaries, creases sharper than [`CREASE_COS`], and the
+/// View lines for view direction `d`: boundaries, creases sharper than `tess::CREASE_DEG`, and the
 /// silhouette (faces on opposite sides of the view). Order is deterministic (by vertex index).
 pub fn view_edges(m: &Mesh, d: V3) -> Vec<(V3, V3)> {
     use std::collections::{BTreeMap, HashMap};
@@ -1458,7 +1455,7 @@ pub fn view_edges(m: &Mesh, d: V3) -> Vec<(V3, V3)> {
         let keep = ts.len() != 2 || {
             let (n0, n1) = (normal(&m.triangles[ts[0]]), normal(&m.triangles[ts[1]]));
             let (s0, s1) = (n0.dot(d), n1.dot(d));
-            n0.dot(n1) < CREASE_COS || (s0 > 1e-9 && s1 < -1e-9) || (s0 < -1e-9 && s1 > 1e-9)
+            n0.dot(n1) < crate::tess::crease_cos() || (s0 > 1e-9 && s1 < -1e-9) || (s0 < -1e-9 && s1 > 1e-9)
         };
         if keep {
             out.push((m.positions[a as usize], m.positions[b as usize]));

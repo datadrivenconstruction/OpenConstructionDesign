@@ -10,9 +10,9 @@ use super::super::{PathCurve, SweepMore};
 use super::*;
 use std::f64::consts::PI;
 
-/// Largest turn of the path between two rings: under the renderer's 25 deg crease limit, so a
-/// curved sweep is shaded smooth along its length.
-const MAX_TURN: f64 = 20.0 * PI / 180.0;
+/// Largest turn of the path between two rings: the widest facet turn of `tess`, under its
+/// smooth-shading crease, so a curved sweep is shaded smooth along its length.
+const MAX_TURN: f64 = crate::tess::SMALL_STEP;
 
 /// Steps of the volume integral on one curved piece (Simpson, even).
 const VOL_STEPS: usize = 128;
@@ -26,19 +26,13 @@ fn tol(lod: Lod) -> f64 {
     }
 }
 
-/// Chords for an arc of `radius` through `angle` (radians) so that no chord leaves the arc by
-/// more than `tol`, and none turns more than `MAX_TURN`.
+/// Chords for an arc of `radius` through `angle` (radians): `tess::arc_segments`, one chord for
+/// a degenerate arc.
 pub(crate) fn chord_segments(radius: f64, angle: f64, tol: f64) -> usize {
-    let angle = angle.abs();
-    if !(radius > 0.0) || !angle.is_finite() || angle < 1e-12 {
+    if !(radius > 0.0) || !angle.is_finite() || angle.abs() < 1e-12 {
         return 1;
     }
-    let step = if tol >= radius {
-        PI
-    } else {
-        2.0 * (1.0 - tol / radius).acos()
-    };
-    ((angle / step.min(MAX_TURN)).ceil() as usize).clamp(1, 4096)
+    crate::tess::arc_segments(radius, angle, tol)
 }
 
 /// One piece of the path, parameter t in [0, 1].
