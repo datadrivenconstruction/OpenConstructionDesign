@@ -37,8 +37,6 @@ pub struct Print {
     preview: Slot<PreviewKey, PreviewPage>,
     lists: Option<Rc<PrintLists>>,
     job: Option<PrintJob>,
-    /// The project the running job prints.
-    origin: Option<crate::project::Origin>,
     confirm: Option<Confirm>,
 }
 
@@ -108,7 +106,6 @@ impl Print {
             preview: Slot::default(),
             lists: None,
             job: None,
-            origin: None,
             confirm: None,
         }
     }
@@ -130,7 +127,6 @@ impl Print {
 
     fn start(&mut self, plan: OutPlan) {
         self.msg.clear();
-        self.origin = None;
         self.job = Some(PrintJob::start(plan, self.paper.clone(), self.landscape));
     }
 
@@ -214,6 +210,11 @@ impl PrintRun {
     /// One frame of work; true once the run has ended.
     pub fn step(&mut self, ed: &Editor) -> bool {
         self.job.step(ed, STEP_BUDGET)
+    }
+
+    /// The sheet or step it is at.
+    pub fn at(&self) -> &str {
+        self.job.progress().2
     }
 
     /// Sheets done of all.
@@ -962,16 +963,7 @@ pub(super) fn print_window(
     let mut go = false;
     let mut dwg = false;
     if let Some(job) = &mut p.job {
-        let origin = p.origin.get_or_insert_with(|| crate::project::Origin::of(&app.ed));
-        let over = match origin.editor(&app.ed) {
-            Some(ed) => job.step(ed, STEP_BUDGET),
-            None => {
-                job.cancel();
-                job.step(&app.ed, STEP_BUDGET)
-            }
-        };
-        if over {
-            p.origin = None;
+        if job.step(&app.ed, STEP_BUDGET) {
             if let Some(job) = p.job.take() {
                 finished(app, ru, p, &job.into_outcome(), &mut keep);
             }
@@ -1070,7 +1062,6 @@ mod tests {
         let target = dir.join("set.pdf");
         let mut p = Print::new(None);
         p.start(plan_outputs(&a.ed, &p, &ids, &target));
-        p.origin = Some(crate::project::Origin::of(&a.ed));
         a.ed.new_project().unwrap();
         assert!(a.ed.model.sheets().unwrap().is_empty());
         let ctx = egui::Context::default();

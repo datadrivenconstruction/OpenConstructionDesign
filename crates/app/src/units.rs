@@ -359,7 +359,10 @@ static VOLUME_DEC: AtomicUsize = AtomicUsize::new(VOLUME_DECIMALS);
 
 /// Current display precision (area, volume) — shared by the whole application.
 pub fn precision() -> (usize, usize) {
-    (AREA_DEC.load(Relaxed), VOLUME_DEC.load(Relaxed))
+    match look() {
+        Some(l) => (l.area, l.volume),
+        None => (AREA_DEC.load(Relaxed), VOLUME_DEC.load(Relaxed)),
+    }
 }
 
 pub fn set_precision(area: usize, volume: usize) {
@@ -373,7 +376,7 @@ static LEN_DEC: AtomicUsize = AtomicUsize::new(LENGTH_DECIMALS);
 
 /// Decimals of a metric length shown in a field (imperial uses the fraction denominator).
 pub fn length_decimals() -> usize {
-    LEN_DEC.load(Relaxed)
+    look().map_or_else(|| LEN_DEC.load(Relaxed), |l| l.length)
 }
 
 pub fn set_length_decimals(d: usize) {
@@ -402,6 +405,67 @@ pub fn shown_length(m: f64, u: Units, mark: DecimalMark, dec: usize, den: usize)
 static FRAC_DEN: AtomicUsize = AtomicUsize::new(DEFAULT_FRAC);
 /// Setting: show areas below 1 ft² in in² (otherwise ft² with extra digits).
 static SMALL_AREA_IN2: AtomicBool = AtomicBool::new(false);
+
+fn small_area_in2() -> bool {
+    look().map_or_else(|| SMALL_AREA_IN2.load(Relaxed), |l| l.small_in2)
+}
+
+/// Every setting the written numbers and words depend on, as it was when a job began. While a
+/// [`Look::enter`] guard lives, its thread reads these and not the live settings.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Look {
+    pub units: Units,
+    pub mark: DecimalMark,
+    pub lang: ddc_ui::i18n::Lang,
+    pub area: usize,
+    pub volume: usize,
+    pub length: usize,
+    pub frac: usize,
+    pub small_in2: bool,
+}
+
+thread_local! {
+    static LOOK: std::cell::Cell<Option<Look>> = const { std::cell::Cell::new(None) };
+}
+
+pub(crate) fn look() -> Option<Look> {
+    LOOK.with(|c| c.get())
+}
+
+/// Puts back what the thread had before [`Look::enter`].
+pub(crate) struct LookGuard(Option<Look>, Units, Option<DecimalMark>);
+
+impl Drop for LookGuard {
+    fn drop(&mut self) {
+        LOOK.with(|c| c.set(self.0));
+        ACTIVE_UNITS.with(|c| c.set(self.1));
+        UI_MARK.with(|c| c.set(self.2));
+    }
+}
+
+impl Look {
+    pub(crate) fn now() -> Self {
+        let (area, volume) = precision();
+        Self {
+            units: active_units(),
+            mark: ui_decimal_mark(),
+            lang: crate::ui_lang(),
+            area,
+            volume,
+            length: length_decimals(),
+            frac: frac_denominator(),
+            small_in2: small_area_in2(),
+        }
+    }
+
+    pub(crate) fn enter(self) -> LookGuard {
+        LookGuard(
+            LOOK.with(|c| c.replace(Some(self))),
+            ACTIVE_UNITS.with(|c| c.replace(self.units)),
+            UI_MARK.with(|c| c.replace(Some(self.mark))),
+        )
+    }
+}
 
 pub fn set_small_area_in2(on: bool) {
     SMALL_AREA_IN2.store(on, Relaxed);
@@ -436,7 +500,7 @@ pub fn clamp_frac(d: usize) -> usize {
 }
 
 pub fn frac_denominator() -> usize {
-    FRAC_DEN.load(Relaxed)
+    look().map_or_else(|| FRAC_DEN.load(Relaxed), |l| l.frac)
 }
 
 pub fn set_frac_denominator(d: usize) {
@@ -471,7 +535,7 @@ pub fn volume_in_units(m3: f64, u: Units) -> f64 {
 /// Area in system `u`: "12,35 m²" (unit localized) / "132.90 ft²". Below 1 ft²: two extra digits
 /// or (setting) in "in²".
 pub fn fmt_area_in(m2: f64, u: Units) -> String {
-    fmt_area_with(m2, u, precision().0, SMALL_AREA_IN2.load(Relaxed))
+    fmt_area_with(m2, u, precision().0, small_area_in2())
 }
 
 pub fn fmt_area_with(m2: f64, u: Units, d: usize, small_in2: bool) -> String {
@@ -480,7 +544,7 @@ pub fn fmt_area_with(m2: f64, u: Units, d: usize, small_in2: bool) -> String {
 
 /// Area in the project units for an explicit language (global precision and small-area setting).
 pub fn fmt_area_in_lang(m2: f64, u: Units, lang: Lang) -> String {
-    fmt_area_lang(m2, u, precision().0, SMALL_AREA_IN2.load(Relaxed), lang)
+    fmt_area_lang(m2, u, precision().0, small_area_in2(), lang)
 }
 
 /// Number in the style of the language (`data/number_formats.json`): `1,234.5`, `1.234,5`, `1 234,5`.
@@ -878,6 +942,22 @@ mod tests {
     #[test]
     fn display_numbers_grouped_with_units() {
         use super::*;
+
+    /// A job reads the settings it began with, and the thread gets its own back.
+    #[test]
+    fn a_job_reads_the_settings_it_began_with() {
+        let (live, mark) = (precision(), ui_decimal_mark());
+        let other = if mark == DecimalMark::Comma { DecimalMark::Point } else { DecimalMark::Comma };
+        set_active_units(Units::Metric);
+        let l = Look { units: Units::Imperial, mark: other, area: 5, frac: 64, ..Look::now() };
+        {
+            let _look = l.enter();
+            assert_eq!((active_units(), ui_decimal_mark()), (Units::Imperial, other));
+            assert_eq!((precision().0, frac_denominator()), (5, 64));
+            assert_eq!(Look::now().area, 5, "a job started by a job");
+        }
+        assert_eq!((active_units(), ui_decimal_mark(), precision()), (Units::Metric, mark, live));
+    }
         assert_eq!(fmt_num_comma(1234567.891, 2), "1\u{a0}234\u{a0}567,89");
         assert_eq!(fmt_num_comma(-0.0001, 3), "0,000");
         assert_eq!(fmt_num_comma(-1500.0, 0), "-1\u{a0}500");
