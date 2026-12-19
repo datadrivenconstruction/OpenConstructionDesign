@@ -1,0 +1,951 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Sweep along a curved path: straight legs, arcs (`bulge`, `curve(arc)`, `round`), a Catmull-Rom
+//! spline or a helix, sampled to a chord tolerance. The section rides a rotation-minimising frame
+//! (no flips), may turn (`twist`), grow (`scale`) or blend into a second outline, and a closed path
+//! joins its ends without caps. The volume is integrated on the exact path (generalised Pappus),
+//! independent of the level of detail.
+
+use super::super::{PathCurve, SweepMore};
+use super::*;
+use std::f64::consts::PI;
+
+/// Largest turn of the path between two rings: under the renderer's 25 deg crease limit, so a
+/// curved sweep is shaded smooth along its length.
+const MAX_TURN: f64 = 20.0 * PI / 180.0;
+
+/// Steps of the volume integral on one curved piece (Simpson, even).
+const VOL_STEPS: usize = 128;
+
+/// Largest gap between a curve and its chords at a level of detail, m.
+fn tol(lod: Lod) -> f64 {
+    match lod {
+        Lod::Coarse => 0.002,
+        Lod::Medium => 0.0005,
+        Lod::Fine => 0.0001,
+    }
+}
+
+/// Chords for an arc of `radius` through `angle` (radians) so that no chord leaves the arc by
+/// more than `tol`, and none turns more than `MAX_TURN`.
+pub(crate) fn chord_segments(radius: f64, angle: f64, tol: f64) -> usize {
+    let angle = angle.abs();
+    if !(radius > 0.0) || !angle.is_finite() || angle < 1e-12 {
+        return 1;
+    }
+    let step = if tol >= radius {
+        PI
+    } else {
+        2.0 * (1.0 - tol / radius).acos()
+    };
+    ((angle / step.min(MAX_TURN)).ceil() as usize).clamp(1, 4096)
+}
+
+/// One piece of the path, parameter t in [0, 1].
+#[derive(Clone, Copy, Debug)]
+enum Piece {
+    Line(V3, V3),
+    /// Centre, unit vector to the start, unit vector a quarter turn ahead, radius, angle.
+    Arc {
+        c: V3,
+        x: V3,
+        y: V3,
+        r: f64,
+        th: f64,
+    },
+    Cubic([V3; 4]),
+    /// Base centre on a vertical axis, radius, rise per radian, signed angle (negative: left hand).
+    Helix {
+        c: V3,
+        r: f64,
+        k: f64,
+        th: f64,
+    },
+}
+
+impl Piece {
+    fn at(&self, t: f64) -> V3 {
+        match *self {
+            Piece::Line(a, b) => a + (b - a) * t,
+            Piece::Arc { c, x, y, r, th } => c + (x * (th * t).cos() + y * (th * t).sin()) * r,
+            Piece::Cubic(b) => {
+                let s = 1.0 - t;
+                b[0] * (s * s * s)
+                    + b[1] * (3.0 * s * s * t)
+                    + b[2] * (3.0 * s * t * t)
+                    + b[3] * (t * t * t)
+            }
+            Piece::Helix { c, r, k, th } => {
+                let a = th * t;
+                c + v3(r * a.cos(), r * a.sin(), k * a.abs())
+            }
+        }
+    }
+    fn d1(&self, t: f64) -> V3 {
+        match *self {
+            Piece::Line(a, b) => b - a,
+            Piece::Arc { x, y, r, th, .. } => (y * (th * t).cos() - x * (th * t).sin()) * (r * th),
+            Piece::Cubic(b) => {
+                let s = 1.0 - t;
+                (b[1] - b[0]) * (3.0 * s * s)
+                    + (b[2] - b[1]) * (6.0 * s * t)
+                    + (b[3] - b[2]) * (3.0 * t * t)
+            }
+            Piece::Helix { r, k, th, .. } => {
+                let a = th * t;
+                v3(-r * a.sin() * th, r * a.cos() * th, k * th.abs())
+            }
+        }
+    }
+    fn d2(&self, t: f64) -> V3 {
+        match *self {
+            Piece::Line(..) => v3(0.0, 0.0, 0.0),
+            Piece::Arc { x, y, r, th, .. } => {
+                (x * (th * t).cos() + y * (th * t).sin()) * (-r * th * th)
+            }
+            Piece::Cubic(b) => {
+                let s = 1.0 - t;
+                (b[2] - b[1] * 2.0 + b[0]) * (6.0 * s) + (b[3] - b[2] * 2.0 + b[1]) * (6.0 * t)
+            }
+            Piece::Helix { r, th, .. } => {
+                let a = th * t;
+                v3(-r * a.cos(), -r * a.sin(), 0.0) * (th * th)
+            }
+        }
+    }
+    /// Parameters of the mesh rings on this piece, 0 and 1 included.
+    fn params(&self, tol: f64) -> Vec<f64> {
+        let even = |n: usize| -> Vec<f64> { (0..=n).map(|k| k as f64 / n as f64).collect() };
+        match *self {
+            Piece::Line(..) => vec![0.0, 1.0],
+            Piece::Arc { r, th, .. } | Piece::Helix { r, th, .. } => {
+                even(chord_segments(r, th, tol))
+            }
+            Piece::Cubic(_) => {
+                let mut out = vec![0.0];
+                self.split(0.0, 1.0, tol, 0, &mut out);
+                out
+            }
+        }
+    }
+    /// Halves [t0, t1] until its chord is within `tol` of the curve and turns at most `MAX_TURN`.
+    fn split(&self, t0: f64, t1: f64, tol: f64, depth: u32, out: &mut Vec<f64>) {
+        let (a, b) = (self.at(t0), self.at(t1));
+        let gap = |t: f64| {
+            let (p, d) = (self.at(t), b - a);
+            let l = d.len();
+            if l < 1e-12 {
+                (p - a).len()
+            } else {
+                (p - a).cross(d).len() / l
+            }
+        };
+        let turn = angle(self.d1(t0), self.d1(t1));
+        let flat = [0.25, 0.5, 0.75]
+            .iter()
+            .all(|f| gap(t0 + (t1 - t0) * f) <= tol);
+        if depth >= 12 || (flat && turn <= MAX_TURN) {
+            out.push(t1);
+        } else {
+            let tm = (t0 + t1) / 2.0;
+            self.split(t0, tm, tol, depth + 1, out);
+            self.split(tm, t1, tol, depth + 1, out);
+        }
+    }
+    /// Length (exact for lines, arcs and helices).
+    fn len(&self) -> f64 {
+        match *self {
+            Piece::Line(a, b) => (b - a).len(),
+            Piece::Arc { r, th, .. } => r * th.abs(),
+            Piece::Helix { r, k, th, .. } => th.abs() * (r * r + k * k).sqrt(),
+            Piece::Cubic(_) => simpson(|t| self.d1(t).len(), VOL_STEPS),
+        }
+    }
+}
+
+fn angle(a: V3, b: V3) -> f64 {
+    let (la, lb) = (a.len(), b.len());
+    if la < 1e-15 || lb < 1e-15 {
+        return 0.0;
+    }
+    (a.dot(b) / (la * lb)).clamp(-1.0, 1.0).acos()
+}
+
+fn simpson(f: impl Fn(f64) -> f64, n: usize) -> f64 {
+    let h = 1.0 / n as f64;
+    (0..=n)
+        .map(|j| {
+            let w = if j == 0 || j == n {
+                1.0
+            } else if j % 2 == 1 {
+                4.0
+            } else {
+                2.0
+            };
+            w * f(j as f64 * h)
+        })
+        .sum::<f64>()
+        * h
+        / 3.0
+}
+
+/// The arc from `a` to `e` through `m`.
+fn arc3(a: V3, m: V3, e: V3) -> Option<Piece> {
+    let (u, v) = (m - a, e - a);
+    let w = u.cross(v);
+    let ww = w.dot(w);
+    if ww <= 1e-18 * u.dot(u) * v.dot(v) || ww < 1e-24 {
+        return None;
+    }
+    let c = a + (v.cross(w) * u.dot(u) + w.cross(u) * v.dot(v)) * (1.0 / (2.0 * ww));
+    let r = (a - c).len();
+    let x = (a - c) * (1.0 / r);
+    let y = w.normalized().cross(x);
+    let mut th = ((e - c).dot(y)).atan2((e - c).dot(x));
+    if th <= 0.0 {
+        th += TAU;
+    }
+    Some(Piece::Arc { c, x, y, r, th })
+}
+
+/// The arc from `a` to `e` with DXF bulge `b` = tan(angle / 4), counter-clockwise seen from `up`
+/// when positive; None when the leg runs along `up`.
+fn bulge_arc(a: V3, e: V3, b: f64, up: V3) -> Option<Piece> {
+    let d = e - a;
+    let l = d.len();
+    let d = d * (1.0 / l);
+    let side = up.cross(d);
+    if side.len() < 1e-9 {
+        return None;
+    }
+    let side = side.normalized();
+    let th = 4.0 * b.atan();
+    let r = l / (2.0 * (th.abs() / 2.0).sin());
+    let c = (a + e) * 0.5 + side * (th.signum() * r * (th.abs() / 2.0).cos());
+    let x = (a - c) * (1.0 / r);
+    let y = d.cross(side).cross(x) * th.signum();
+    Some(Piece::Arc {
+        c,
+        x,
+        y,
+        r,
+        th: th.abs(),
+    })
+}
+
+/// Legs of a polyline with every corner bent on an arc of centre-line radius `rad` (as `bent`).
+fn bend_pieces(pts: &[V3], rad: f64) -> Vec<Piece> {
+    let mut out = vec![];
+    let mut from = pts[0];
+    for i in 1..pts.len() - 1 {
+        let (a, v, b) = (pts[i - 1], pts[i], pts[i + 1]);
+        let (la, lb) = ((v - a).len(), (b - v).len());
+        let (din, dout) = ((v - a) * (1.0 / la), (b - v) * (1.0 / lb));
+        let phi = din.dot(dout).clamp(-1.0, 1.0).acos();
+        if rad <= 0.0 || phi < 1e-6 || phi > PI - 1e-6 {
+            continue;
+        }
+        let half = (phi / 2.0).tan();
+        let tl = (rad * half).min(la / 2.0).min(lb / 2.0);
+        let rr = tl / half;
+        let n = (dout - din * din.dot(dout)).normalized();
+        let start = v - din * tl;
+        let c = start + n * rr;
+        if (start - from).len() > 1e-9 {
+            out.push(Piece::Line(from, start));
+        }
+        out.push(Piece::Arc {
+            c,
+            x: n * -1.0,
+            y: din,
+            r: rr,
+            th: phi,
+        });
+        from = v + dout * tl;
+    }
+    let last = pts[pts.len() - 1];
+    if (last - from).len() > 1e-9 || out.is_empty() {
+        out.push(Piece::Line(from, last));
+    }
+    if out.len() > 1 {
+        // a leg used up by two arcs: drop empty lines between them
+        out.retain(|p| !matches!(p, Piece::Line(a, b) if (*b - *a).len() < 1e-9));
+    }
+    out
+}
+
+/// Section along the path: the outline (blended into `end`), grown by `scale`, at fraction u.
+struct Sect<'a> {
+    p0: &'a Prof,
+    p1: Option<&'a Prof>,
+    scale: f64,
+    /// Exact area over polygon area at both ends (round outlines).
+    k: [f64; 2],
+}
+
+impl Sect<'_> {
+    fn grow(&self, u: f64) -> f64 {
+        1.0 + (self.scale - 1.0) * u
+    }
+    /// Outline and inner outline at u, scaled, not turned.
+    fn pts(&self, u: f64) -> (Vec<V2>, Vec<V2>) {
+        let g = self.grow(u);
+        let mix = |a: &[V2], b: Option<&[V2]>| -> Vec<V2> {
+            match b {
+                None => a.iter().map(|q| *q * g).collect(),
+                Some(b) => a
+                    .iter()
+                    .zip(b)
+                    .map(|(p, q)| (*p * (1.0 - u) + *q * u) * g)
+                    .collect(),
+            }
+        };
+        (
+            mix(&self.p0.pts, self.p1.map(|p| p.pts.as_slice())),
+            mix(&self.p0.hole, self.p1.map(|p| p.hole.as_slice())),
+        )
+    }
+    /// Exact area and centroid at u (centroid scaled, not turned).
+    fn area(&self, u: f64) -> (f64, V2) {
+        let g = self.grow(u);
+        match self.p1 {
+            None => (self.p0.area * g * g, self.p0.centroid * g),
+            Some(_) => {
+                let (o, h) = self.pts(u);
+                let (ao, ah) = (
+                    poly::area(&o),
+                    if h.is_empty() { 0.0 } else { poly::area(&h) },
+                );
+                let mo = poly::centroid(&o) * ao;
+                let mh = if h.is_empty() {
+                    v2(0.0, 0.0)
+                } else {
+                    poly::centroid(&h) * ah
+                };
+                let a = ao - ah;
+                let k = self.k[0] * (1.0 - u) + self.k[1] * u;
+                (a * k, (mo - mh) * (1.0 / a))
+            }
+        }
+    }
+}
+
+/// Section axes (u left, v up) at a start tangent: u across `up`, or across +y when the path
+/// starts along `up`.
+fn start_frame(up: V3, t0: V3) -> (V3, V3) {
+    let mut s = up.cross(t0);
+    if s.len() < 1e-9 {
+        s = v3(0.0, -1.0, 0.0).cross(t0) * -1.0;
+    }
+    let s = s.normalized();
+    (s, t0.cross(s))
+}
+
+fn turn2(q: V2, a: f64) -> V2 {
+    let (s, c) = a.sin_cos();
+    v2(q.x * c - q.y * s, q.x * s + q.y * c)
+}
+
+fn poly_k(p: &Prof) -> f64 {
+    let a = poly::area(&p.pts)
+        - if p.hole.is_empty() {
+            0.0
+        } else {
+            poly::area(&p.hole)
+        };
+    if a.abs() < 1e-18 {
+        1.0
+    } else {
+        p.area / a
+    }
+}
+
+/// Body of a sweep with `SweepMore` clauses into `m`; returns its exact volume.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn build(
+    m: &mut Mb,
+    plan: &mut Vec<(V2, V2)>,
+    profile: &Profile,
+    path: &[[Expr; 3]],
+    bend: Option<&Expr>,
+    more: &SweepMore,
+    r: &Resolved,
+    lod: Lod,
+    name: &str,
+) -> Result<f64, FamilyError> {
+    let l = |e: &Expr| num(e, r, LENGTH, name);
+    let n_ = |e: &Expr| num(e, r, NUMBER, name);
+    let fin = |v: f64, what: &str| {
+        if v.is_finite() {
+            Ok(v)
+        } else {
+            Err(gerr(name, format!("{what} is not a number")))
+        }
+    };
+    let mut outlines: Vec<&Profile> = vec![profile];
+    outlines.extend(more.end.as_ref());
+    let seg = seg_for(&outlines, r, lod.segments(), name)?;
+    let p0 = prof(profile, r, seg, name)?;
+    let p1 = match &more.end {
+        Some(e) => Some(prof(e, r, seg, name)?),
+        None => None,
+    };
+    if let Some(p1) = &p1 {
+        if p1.pts.len() != p0.pts.len() || p1.hole.len() != p0.hole.len() {
+            let m =
+                format!(
+                "the end outline has {} points{} and the start {}{}: use two outlines of one kind",
+                p1.pts.len(),
+                if p1.hole.is_empty() { "" } else { " with a hole" },
+                p0.pts.len(),
+                if p0.hole.is_empty() { "" } else { " with a hole" }
+            );
+            return Err(gerr(name, m));
+        }
+    }
+    let scale = match &more.scale {
+        Some(e) => {
+            let s = fin(n_(e)?, "scale")?;
+            if s <= 0.0 {
+                return Err(gerr(
+                    name,
+                    format!(
+                        "scale(s) is the end size over the start size and must be above 0, got {s}"
+                    ),
+                ));
+            }
+            s
+        }
+        None => 1.0,
+    };
+    let twist = match &more.twist {
+        Some(e) => fin(num(e, r, ANGLE, name)?, "twist")?,
+        None => 0.0,
+    };
+    let up_given = more.up.is_some();
+    let up = match &more.up {
+        Some(u) => {
+            let c = |e: &Expr| n_(e).or_else(|_| l(e));
+            let v = v3(c(&u[0])?, c(&u[1])?, c(&u[2])?);
+            if !(v.len() > 1e-12) || !v.len().is_finite() {
+                return Err(gerr(name, "up(x, y, z) needs a direction, not zero"));
+            }
+            v.normalized()
+        }
+        None => v3(0.0, 0.0, 1.0),
+    };
+    let closed = more.closed;
+    if closed && (p1.is_some() || scale != 1.0) {
+        return Err(gerr(
+            name,
+            "a closed sweep has one section all round: leave out scale() and the end outline",
+        ));
+    }
+    if closed && ((twist / TAU) - (twist / TAU).round()).abs() > 1e-6 {
+        return Err(gerr(
+            name,
+            "a closed sweep twists by whole turns only (0, 360deg ...), or its ends would not meet",
+        ));
+    }
+    let sect = Sect {
+        p0: &p0,
+        p1: p1.as_ref(),
+        scale,
+        k: [poly_k(&p0), p1.as_ref().map_or(poly_k(&p0), poly_k)],
+    };
+    // the farthest any section point gets from the path
+    let reach = {
+        let far = |u: f64| {
+            let (o, h) = sect.pts(u);
+            o.iter().chain(&h).map(|q| q.len()).fold(0.0, f64::max)
+        };
+        far(0.0).max(far(1.0))
+    };
+
+    // path pieces
+    let mut pts = vec![];
+    for q in path {
+        pts.push(v3(
+            fin(l(&q[0])?, "a path point")?,
+            fin(l(&q[1])?, "a path point")?,
+            fin(l(&q[2])?, "a path point")?,
+        ));
+    }
+    if closed
+        && pts.len() > 1
+        && (pts[0] - pts[pts.len() - 1]).len() < 1e-9
+        && more.curve != PathCurve::Arc
+    {
+        pts.pop();
+    }
+    let pieces: Vec<Piece> = if !more.helix.is_empty() {
+        let h = &more.helix;
+        let (rad, pitch, turns) = (
+            fin(l(&h[0])?, "helix radius")?,
+            fin(l(&h[1])?, "helix pitch")?,
+            fin(n_(&h[2])?, "helix turns")?,
+        );
+        let c = if h.len() == 6 {
+            v3(l(&h[3])?, l(&h[4])?, l(&h[5])?)
+        } else {
+            v3(0.0, 0.0, 0.0)
+        };
+        if rad <= 0.0 {
+            return Err(gerr(
+                name,
+                format!("helix radius must be above 0, got {rad}"),
+            ));
+        }
+        if pitch <= 0.0 {
+            return Err(gerr(
+                name,
+                format!("helix pitch (rise per turn) must be above 0, got {pitch}"),
+            ));
+        }
+        if turns == 0.0 || turns.abs() > 1000.0 {
+            return Err(gerr(name, format!("helix turns must be from -1000 to 1000 and not 0 (negative: left hand), got {turns}")));
+        }
+        if pitch < 2.0 * reach {
+            let m = format!(
+                "helix pitch {:.1} mm is under the section size {:.1} mm: the coils would overlap",
+                pitch * 1e3,
+                2e3 * reach
+            );
+            return Err(gerr(name, m));
+        }
+        vec![Piece::Helix {
+            c,
+            r: rad,
+            k: pitch / TAU,
+            th: TAU * turns,
+        }]
+    } else {
+        let need = if closed { 3 } else { 2 };
+        if pts.len() < need {
+            return Err(gerr(
+                name,
+                format!(
+                    "a {}path needs at least {need} different points",
+                    if closed { "closed " } else { "" }
+                ),
+            ));
+        }
+        match more.curve {
+            PathCurve::Line => {
+                let mut legs: Vec<(V3, V3)> = pts.windows(2).map(|w| (w[0], w[1])).collect();
+                if closed {
+                    legs.push((pts[pts.len() - 1], pts[0]));
+                }
+                if let Some((k, _)) = legs
+                    .iter()
+                    .enumerate()
+                    .find(|(_, (a, b))| (*b - *a).len() < 1e-9)
+                {
+                    return Err(gerr(
+                        name,
+                        format!("path has a zero-length segment: leg {}", k + 1),
+                    ));
+                }
+                if !more.bulge.is_empty() {
+                    if more.bulge.len() != legs.len() {
+                        let m = format!(
+                            "bulge() takes one value per path leg: {} legs, {} values",
+                            legs.len(),
+                            more.bulge.len()
+                        );
+                        return Err(gerr(name, m));
+                    }
+                    let mut out = vec![];
+                    for (k, ((a, e), b)) in legs.iter().zip(&more.bulge).enumerate() {
+                        let b = fin(n_(b)?, "bulge")?;
+                        if b.abs() < 1e-9 {
+                            out.push(Piece::Line(*a, *e));
+                        } else if b.abs() > 1e3 {
+                            return Err(gerr(name, format!("bulge of leg {} is {b}: keep it within -1000..1000 (1 is a half circle)", k + 1)));
+                        } else {
+                            let arc = bulge_arc(*a, *e, b, up).ok_or_else(|| {
+                                gerr(
+                                    name,
+                                    format!(
+                                        "path leg {} runs along up(); a bulge needs up() across it",
+                                        k + 1
+                                    ),
+                                )
+                            })?;
+                            out.push(arc);
+                        }
+                    }
+                    out
+                } else if let Some(b) = bend {
+                    let rad = l(b)?;
+                    if rad.is_nan() || rad < 0.0 {
+                        return Err(gerr(
+                            name,
+                            format!("bend radius must be 0 or more, got {rad}"),
+                        ));
+                    }
+                    let mut p = pts.clone();
+                    if closed {
+                        p.push(pts[0]);
+                    }
+                    bend_pieces(&p, rad)
+                } else {
+                    legs.iter().map(|(a, b)| Piece::Line(*a, *b)).collect()
+                }
+            }
+            PathCurve::Arc => {
+                if pts.len() < 3 || pts.len() % 2 == 0 {
+                    let m = format!("curve(arc) takes start, through, end, through, end ... points: 3, 5, 7 ..., got {}", pts.len());
+                    return Err(gerr(name, m));
+                }
+                if closed && (pts[0] - pts[pts.len() - 1]).len() > 1e-9 {
+                    return Err(gerr(
+                        name,
+                        "a closed curve(arc) path ends on its first point",
+                    ));
+                }
+                let mut out = vec![];
+                for (k, w) in pts.windows(3).step_by(2).enumerate() {
+                    out.push(arc3(w[0], w[1], w[2]).ok_or_else(|| {
+                        gerr(
+                            name,
+                            format!(
+                                "arc {} of the path: its three points are on one line or repeat",
+                                k + 1
+                            ),
+                        )
+                    })?);
+                }
+                out
+            }
+            PathCurve::Spline => {
+                let n = pts.len();
+                if let Some(k) = (0..n - 1).find(|&k| (pts[k + 1] - pts[k]).len() < 1e-9) {
+                    return Err(gerr(
+                        name,
+                        format!(
+                            "path has a zero-length segment: points {} and {} are the same",
+                            k + 1,
+                            k + 2
+                        ),
+                    ));
+                }
+                let get = |i: isize| -> V3 {
+                    if closed {
+                        pts[i.rem_euclid(n as isize) as usize]
+                    } else if i < 0 {
+                        pts[0] * 2.0 - pts[1]
+                    } else if i as usize >= n {
+                        pts[n - 1] * 2.0 - pts[n - 2]
+                    } else {
+                        pts[i as usize]
+                    }
+                };
+                let legs = if closed { n } else { n - 1 };
+                (0..legs as isize)
+                    .map(|i| {
+                        let (a, b, c, d) = (get(i - 1), get(i), get(i + 1), get(i + 2));
+                        Piece::Cubic([b, b + (c - a) * (1.0 / 6.0), c - (d - b) * (1.0 / 6.0), c])
+                    })
+                    .collect()
+            }
+        }
+    };
+
+    // rings along the sampled path
+    let tl = tol(lod);
+    let whole: f64 = pieces.iter().map(Piece::len).sum();
+    let mut at: Vec<V3> = vec![];
+    for pc in &pieces {
+        let mut ps = pc.params(tl);
+        // a twisting section also needs a ring every `MAX_TURN` of its turn
+        let need = (twist.abs() * pc.len() / whole.max(1e-12) / MAX_TURN).ceil() as usize;
+        if need > ps.len() - 1 {
+            let k = need.div_ceil(ps.len() - 1).min(4096);
+            ps = ps
+                .windows(2)
+                .flat_map(|w| (0..k).map(move |j| w[0] + (w[1] - w[0]) * j as f64 / k as f64))
+                .chain([1.0])
+                .collect();
+        }
+        for (j, t) in ps.into_iter().enumerate() {
+            if j == 0 && !at.is_empty() {
+                continue;
+            }
+            at.push(pc.at(t));
+        }
+    }
+    if closed && at.len() > 1 && (at[0] - at[at.len() - 1]).len() < 1e-9 {
+        at.pop();
+    }
+    let n = at.len();
+    let legs = if closed { n } else { n - 1 };
+    let mut dirs = Vec::with_capacity(legs);
+    let mut lens = Vec::with_capacity(legs);
+    for k in 0..legs {
+        let d = at[(k + 1) % n] - at[k];
+        if d.len() < 1e-9 {
+            return Err(gerr(name, "path has a zero-length segment"));
+        }
+        lens.push(d.len());
+        dirs.push(d.normalized());
+    }
+    let total: f64 = lens.iter().sum();
+    let d0 = dirs[0];
+    // the frame starts on the exact tangent, as in `volume`, then turns onto the first chord
+    let t0 = pieces[0].d1(0.0);
+    let t0 = if t0.len() > 1e-12 {
+        t0.normalized()
+    } else {
+        d0
+    };
+    if up_given && up.cross(t0).len() < 1e-9 {
+        return Err(gerr(
+            name,
+            "up(x, y, z) runs along the start of the path: give a direction across it",
+        ));
+    }
+    let (s, w) = start_frame(up, t0);
+    let (s_start, w_start) = (s, w);
+    let t_end = pieces[pieces.len() - 1].d1(1.0);
+    let s = rotate_to(t0, d0, s);
+    let mut frames = vec![(s, rotate_to(t0, d0, w))];
+    for k in 1..legs {
+        if (dirs[k - 1] + dirs[k]).len() < 1e-9 {
+            return Err(gerr(name, "path folds back on itself"));
+        }
+        let (s, w) = frames[k - 1];
+        frames.push((
+            rotate_to(dirs[k - 1], dirs[k], s),
+            rotate_to(dirs[k - 1], dirs[k], w),
+        ));
+    }
+    // a closed path: the frame comes back turned by `hol`, taken out evenly along the path
+    let hol = if closed {
+        if (dirs[legs - 1] + d0).len() < 1e-9 {
+            return Err(gerr(name, "path folds back on itself"));
+        }
+        let back = rotate_to(dirs[legs - 1], d0, frames[legs - 1].0);
+        s.cross(back).dot(d0).atan2(s.dot(back))
+    } else {
+        0.0
+    };
+    let mut arc_at = vec![0.0; n];
+    for i in 1..n {
+        arc_at[i] = arc_at[i - 1] + lens[i - 1];
+    }
+    let mut rings: Vec<Vec<u32>> = vec![];
+    let mut holes: Vec<Vec<u32>> = vec![];
+    let mut ends: Vec<(Vec<V2>, Vec<V2>)> = vec![];
+    for i in 0..n {
+        let fi = match i {
+            0 if closed => legs - 1,
+            0 => 0,
+            _ => i - 1,
+        };
+        let mut din = dirs[fi];
+        let dout = if closed {
+            dirs[i % legs]
+        } else {
+            dirs.get(i).copied().unwrap_or(din)
+        };
+        // open ends lie square to the exact end tangents, not to the first and last chords
+        let t = match i {
+            0 if !closed => t0,
+            _ if i == n - 1 && !closed && t_end.len() > 1e-12 => t_end.normalized(),
+            _ => (din + dout).normalized(),
+        };
+        let u = if i == 0 && closed {
+            1.0
+        } else {
+            arc_at[i] / total
+        };
+        let (o, h) = sect.pts(if closed { 0.0 } else { u });
+        let a = (twist - hol) * u;
+        let (o, h): (Vec<V2>, Vec<V2>) = (
+            o.iter().map(|q| turn2(*q, a)).collect(),
+            h.iter().map(|q| turn2(*q, a)).collect(),
+        );
+        let (fs, fw) = if i == 0 && !closed {
+            din = t0;
+            (s_start, w_start)
+        } else if i == n - 1 && !closed && t_end.len() > 1e-12 {
+            let (fs, fw) = frames[fi];
+            let te = t_end.normalized();
+            let turned = (rotate_to(din, te, fs), rotate_to(din, te, fw));
+            din = te;
+            turned
+        } else {
+            frames[fi]
+        };
+        let v = at[i];
+        let mut on_joint = |q: &V2| {
+            let pp = v + fs * q.x + fw * q.y;
+            let k = (pp - v).dot(t) / din.dot(t);
+            m.v(pp - din * k)
+        };
+        rings.push(o.iter().map(&mut on_joint).collect());
+        holes.push(h.iter().map(&mut on_joint).collect());
+        if i == 0 || i == n - 1 {
+            ends.push((o, h));
+        }
+    }
+    if !closed {
+        let (first, last) = (rings[0].clone(), rings[n - 1].clone());
+        if p0.hole.is_empty() {
+            m.cap(&ends[0].0, &first, true);
+            m.cap(&ends[1].0, &last, false);
+        } else {
+            let (h0, h1) = (holes[0].clone(), holes[n - 1].clone());
+            annulus(m, &first, &h0, true);
+            annulus(m, &last, &h1, false);
+        }
+    }
+    for k in 0..legs {
+        let (a, b) = (rings[k].clone(), rings[(k + 1) % n].clone());
+        sides(m, &a, &b);
+        if !p0.hole.is_empty() {
+            let (a, b) = (holes[k].clone(), holes[(k + 1) % n].clone());
+            sides(m, &b, &a);
+        }
+    }
+    bbox_rect(m, plan);
+    volume(&pieces, closed, &sect, twist, up, reach, name)
+}
+
+/// Volume on the exact path: the integral of A (1 - kappa N . c) ds over the pieces (Pappus's
+/// theorem along a curve), plus the mitre wedges at corners between pieces.
+fn volume(
+    pieces: &[Piece],
+    closed: bool,
+    sect: &Sect,
+    twist: f64,
+    up: V3,
+    reach: f64,
+    name: &str,
+) -> Result<f64, FamilyError> {
+    struct Node {
+        t: V3,
+        kn: V3,
+        /// Simpson weight times speed (ds per unit of the piece's parameter).
+        w: f64,
+        s: f64,
+        /// First node of a piece after the first: a corner when the tangent jumps.
+        joint: bool,
+    }
+    let total: f64 = pieces.iter().map(Piece::len).sum();
+    if !(total > 1e-9) {
+        return Err(gerr(name, "path has no length"));
+    }
+    let mut nodes: Vec<Node> = vec![];
+    let mut s0 = 0.0;
+    for (pi, pc) in pieces.iter().enumerate() {
+        let steps = if matches!(pc, Piece::Line(..)) {
+            8
+        } else {
+            VOL_STEPS
+        };
+        let h = 1.0 / steps as f64;
+        let mut s = s0;
+        let mut prev_speed = pc.d1(0.0).len();
+        for j in 0..=steps {
+            let t = j as f64 * h;
+            let (d1, d2) = (pc.d1(t), pc.d2(t));
+            let sp = d1.len();
+            if j > 0 {
+                s += (sp + prev_speed) * 0.5 * h;
+            }
+            prev_speed = sp;
+            let tt = if sp > 1e-15 {
+                d1 * (1.0 / sp)
+            } else {
+                nodes.last().map_or(v3(1.0, 0.0, 0.0), |n| n.t)
+            };
+            let kn = if sp > 1e-15 {
+                (d2 - tt * tt.dot(d2)) * (1.0 / (sp * sp))
+            } else {
+                v3(0.0, 0.0, 0.0)
+            };
+            let w = if j == 0 || j == steps {
+                1.0
+            } else if j % 2 == 1 {
+                4.0
+            } else {
+                2.0
+            };
+            nodes.push(Node {
+                t: tt,
+                kn,
+                w: w * h / 3.0 * sp,
+                s,
+                joint: j == 0 && pi > 0,
+            });
+        }
+        s0 += pc.len();
+    }
+    // closing joint of a loop
+    let close = closed.then(|| (nodes[nodes.len() - 1].t, nodes[0].t));
+    let start = |t0: V3| start_frame(up, t0);
+    // pass 1: the turn a loop's frame comes back with
+    let hol = match close {
+        Some((a, b)) => {
+            let (s, _) = start(nodes[0].t);
+            let mut f = s;
+            for k in 1..nodes.len() {
+                f = rotate_to(nodes[k - 1].t, nodes[k].t, f);
+            }
+            let back = rotate_to(a, b, f);
+            s.cross(back).dot(nodes[0].t).atan2(s.dot(back))
+        }
+        None => 0.0,
+    };
+    let (mut fs, mut fw) = start(nodes[0].t);
+    let mut vol = 0.0;
+    // the section's centroid in space at a node, and its area
+    let at = |fs: V3, fw: V3, s: f64| {
+        let u = (s / total).clamp(0.0, 1.0);
+        let (a, c) = sect.area(if closed { 0.0 } else { u });
+        let c = turn2(c, (twist - hol) * u);
+        (a, fs * c.x + fw * c.y)
+    };
+    let wedge = |din: V3, dout: V3, a: f64, c: V3| -> f64 {
+        let phi = angle(din, dout);
+        if phi < 1e-9 {
+            return 0.0;
+        }
+        let inward = (dout - din * din.dot(dout)).normalized();
+        -2.0 * a * c.dot(inward) * (phi / 2.0).tan()
+    };
+    let mut tightest = f64::INFINITY;
+    for k in 0..nodes.len() {
+        let nd = &nodes[k];
+        if k > 0 {
+            let pt = nodes[k - 1].t;
+            if nd.joint {
+                let (a, c) = at(fs, fw, nd.s);
+                vol += wedge(pt, nd.t, a, c);
+            }
+            fs = rotate_to(pt, nd.t, fs);
+            fw = rotate_to(pt, nd.t, fw);
+        }
+        let (a, c) = at(fs, fw, nd.s);
+        vol += a * (1.0 - nd.kn.dot(c)) * nd.w;
+        let kl = nd.kn.len();
+        if kl > 1e-12 {
+            tightest = tightest.min(1.0 / kl);
+        }
+    }
+    if let Some((a, b)) = close {
+        let (ar, c) = at(fs, fw, total);
+        vol += wedge(a, b, ar, c);
+    }
+    if tightest <= reach {
+        let m = format!(
+            "the path bends tighter (radius {:.1} mm) than the section reaches from it ({:.1} mm): the body would fold; bend wider or make the section smaller",
+            tightest * 1e3,
+            reach * 1e3
+        );
+        return Err(gerr(name, m));
+    }
+    Ok(vol)
+}

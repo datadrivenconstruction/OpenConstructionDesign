@@ -79,10 +79,28 @@ pub enum FormShape {
     Extrude { profile: ProfileDef, dir: Axis, from: String, to: String },
     /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
     Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
-    Sweep { profile: ProfileDef, path: Vec<[String; 3]> },
+    /// `path` is empty when `more.helix` gives the path.
+    Sweep { profile: ProfileDef, path: Vec<[String; 3]>, more: SweepDef },
     Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String, dir: Axis },
     /// Outlines at heights along `dir` (same vertex count), joined in order.
     Loft { sections: Vec<ProfileDef>, at: Vec<String>, dir: Axis },
+}
+
+/// Sweep clauses beyond profile and path (formulas as text), see `component::SweepMore`.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct SweepDef {
+    /// Outline at the end, blended from the first.
+    pub end: Option<ProfileDef>,
+    /// `line`, `arc` (start, through, end ... points) or `spline`.
+    pub curve: Option<String>,
+    /// One bulge per path leg, tan(arc angle / 4).
+    pub bulge: Vec<String>,
+    /// radius, pitch, turns[, cx, cy, z0].
+    pub helix: Vec<String>,
+    pub twist: Option<String>,
+    pub up: Option<[String; 3]>,
+    pub scale: Option<String>,
+    pub closed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -427,6 +445,15 @@ impl FamilyDef {
                 let m = "round is [r] or [first, last] on extrude and loft; bend is one radius on a sweep";
                 return Err(rej(format!("/forms/{i}/round"), "invalid", m));
             }
+            if let FormShape::Sweep { path, more, .. } = &f.shape {
+                if let Some(c) = more.curve.as_deref().filter(|c| !matches!(c.trim(), "line" | "arc" | "spline")) {
+                    return Err(rej(format!("/forms/{i}/curve"), "invalid", format!("curve '{c}': use line, arc or spline")));
+                }
+                if path.is_empty() == more.helix.is_empty() {
+                    let m = "a sweep follows path points or a helix [radius, pitch, turns], one of the two";
+                    return Err(rej(format!("/forms/{i}/path"), "invalid", m));
+                }
+            }
             if f.shell.is_some() && !rounds {
                 return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell hollows an extrude or a loft only"));
             }
@@ -761,8 +788,37 @@ impl FormDef {
                     Axis::Z => "",
                 }
             ),
-            FormShape::Sweep { profile, path } => {
-                format!("sweep {} {} path({})", self.name, profile.text(), join(path))
+            FormShape::Sweep { profile, path, more } => {
+                let list = |v: &[String]| v.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ");
+                let mut s = format!("sweep {} {}", self.name, profile.text());
+                if let Some(e) = &more.end {
+                    s.push_str(&format!(" {}", e.text()));
+                }
+                if !path.is_empty() {
+                    s.push_str(&format!(" path({})", join(path)));
+                }
+                if let Some(c) = &more.curve {
+                    s.push_str(&format!(" curve({})", c.trim()));
+                }
+                if !more.bulge.is_empty() {
+                    s.push_str(&format!(" bulge({})", list(&more.bulge)));
+                }
+                if !more.helix.is_empty() {
+                    s.push_str(&format!(" helix({})", list(&more.helix)));
+                }
+                if let Some(t) = &more.twist {
+                    s.push_str(&format!(" twist({})", t.trim()));
+                }
+                if let Some(u) = &more.up {
+                    s.push_str(&format!(" up({})", join(std::slice::from_ref(u))));
+                }
+                if let Some(k) = &more.scale {
+                    s.push_str(&format!(" scale({})", k.trim()));
+                }
+                if more.closed {
+                    s.push_str(" closed");
+                }
+                s
             }
             FormShape::Blend { bottom, top, from, to, dir } => format!(
                 "blend {} {} {} z({}, {}){}",
@@ -841,9 +897,11 @@ impl FormDef {
                 v.push(angle.as_str());
                 v
             }
-            FormShape::Sweep { profile, path } => {
+            FormShape::Sweep { profile, path, more } => {
                 let mut v = profile.exprs();
                 v.extend(path.iter().flatten().map(|s| s.as_str()));
+                v.extend(more.end.iter().flat_map(|p| p.exprs()));
+                v.extend(more.bulge.iter().chain(&more.helix).chain(&more.twist).chain(more.up.iter().flatten()).chain(&more.scale).map(|s| s.as_str()));
                 v
             }
             FormShape::Blend { bottom, top, from, to, .. } => {
