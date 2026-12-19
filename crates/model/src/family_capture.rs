@@ -584,7 +584,9 @@ impl Model {
                     values: ivals,
                 });
             }
-            out.extend(m.add_components(&specs)?.into_iter().map(|i| ("comp", i)));
+            if !specs.is_empty() {
+                out.extend(m.add_components(&specs)?.into_iter().map(|i| ("comp", i)));
+            }
             Ok(out)
         })
     }
