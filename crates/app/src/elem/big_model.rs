@@ -160,7 +160,7 @@ impl Bench {
         still.sort_by(f64::total_cmp);
         let mut ph = ddc_model::perf::take();
         ph.sort_by(|a, b| b.ms.total_cmp(&a.ms));
-        let ph: Vec<String> = ph.iter().take(9).map(|p| format!("{} {:.0}x{}", p.name, p.ms, p.calls)).collect();
+        let ph: Vec<String> = ph.iter().enumerate().filter(|(i, p)| *i < 9 || p.name == "compose.anchor").map(|(_, p)| format!("{} {:.0}x{}", p.name, p.ms, p.calls)).collect();
         println!(
             "BIG {name}: call {call:.0} ms, first frame {first:.0} ms, worst frame {worst:.0} ms, at rest {rest:.0} ms in {frames} frames, idle frame {:.1} ms, peak {} MB | {}",
             still[2],
@@ -236,7 +236,7 @@ fn big_model_actions() {
         let o = ed.openings.iter().map(|o| Sel::Opening(o.id));
         w.chain(o).chain(ed.rooms.iter().map(|r| Sel::Room(r.id))).take(10_000).collect()
     };
-    println!("BIG selection holds {}", many.len());
+    println!("BIG selection holds {}, the level has {} walls", many.len(), b.a.ed.walls.len());
     b.step("plan: select 10k", |a| a.ed.selection = many.clone());
     b.step("plan: clear selection", |a| a.ed.selection.clear());
     b.step("3D: first frame", |a| a.view3d = true);

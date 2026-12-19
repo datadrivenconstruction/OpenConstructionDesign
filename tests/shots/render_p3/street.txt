@@ -1,0 +1,13 @@
+size 1366x900
+scene street
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+cam -5,-12,1.7 26,0,4
+sky noon
+frames 30
+shot street-noon.png
+sky evening
+frames 30
+shot street-evening.png
