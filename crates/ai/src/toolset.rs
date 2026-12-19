@@ -59,8 +59,8 @@ struct Data {
     short: BTreeMap<String, String>,
     /// `tool.parameter`: what the chat says of it; `help <tool>` keeps the whole text.
     params: BTreeMap<String, String>,
-    /// Parameters whose fields the chat names in the `params` text instead of one schema each.
-    fold: Vec<String>,
+    /// Parameters whose fields keep name and type; the `params` text says what they mean.
+    bare: Vec<String>,
     /// Tools whose limits are said by `help` and by the refusal, not in every request.
     quiet_limits: Vec<String>,
     recipes: BTreeMap<String, String>,
@@ -123,7 +123,7 @@ fn data() -> &'static Data {
                 .collect(),
             short: text_map(&v["short"]),
             params: text_map(&v["params"]),
-            fold: strings(&v["fold"]),
+            bare: strings(&v["bare"]),
             quiet_limits: strings(&v["quiet_limits"]),
             recipes: text_map(&v["recipes"]),
         }
@@ -516,9 +516,12 @@ pub fn wire(s: &ToolSpec) -> ToolSchema {
             if let Some(t) = data().params.get(&at) {
                 x.insert("description".into(), J::String(t.clone()));
             }
-            if data().fold.contains(&at) {
-                x.remove("properties");
-                x.remove("required");
+            if data().bare.contains(&at) {
+                for f in x.get_mut("properties").and_then(J::as_object_mut).into_iter().flat_map(|o| o.values_mut()) {
+                    if let Some(o) = f.as_object_mut() {
+                        o.remove("description");
+                    }
+                }
             }
         }
     }
@@ -1349,13 +1352,13 @@ mod tests {
         }
     }
 
-    /// A shortened parameter exists, is shorter than the catalog's text, and a folded one still
-    /// names every field; `help <tool>` gives the whole schema and the limits.
+    /// A shortened parameter exists, is shorter than the catalog's text, and a bare one keeps every
+    /// field with its type and names it; `help <tool>` gives the whole schema and the limits.
     #[test]
     fn the_shortened_parameters_lose_no_field_and_help_has_them_whole() {
         let d = data();
-        for k in d.fold.iter() {
-            assert!(d.params.contains_key(k), "{k} is folded without a text");
+        for k in &d.bare {
+            assert!(d.params.contains_key(k), "{k} is bare without a text");
         }
         for (at, text) in &d.params {
             let (tool, field) = at.split_once('.').unwrap();
@@ -1364,10 +1367,16 @@ mod tests {
             let x = &full["properties"][field];
             assert!(x.is_object(), "no parameter {at}");
             assert!(text.len() < x.to_string().len(), "{at} is not shorter");
-            if d.fold.contains(at) {
+            if d.bare.contains(at) {
+                let chat = wire(s).input_schema;
+                let sent = &chat["properties"][field]["properties"];
                 let words: BTreeSet<&str> = text.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
-                for f in x["properties"].as_object().unwrap().keys() {
+                for (f, whole) in x["properties"].as_object().unwrap() {
                     assert!(words.contains(f.as_str()), "{at} does not name {f}");
+                    for k in ["type", "enum", "oneOf"] {
+                        let lost = whole.get(k).is_some() && sent[f].get(k).is_none() && !(k == "type" && sent[f].get("enum").is_some());
+                        assert!(!lost, "{at}.{f} lost its {k}");
+                    }
                 }
             }
         }
