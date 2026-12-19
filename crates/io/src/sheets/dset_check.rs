@@ -131,7 +131,10 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
                         [r[0], r[1], r[0] + r[2], r[1] + r[3]],
                     ));
                 }
-                _ => {}
+                PlacedKind::Legend(k) => {
+                    let r = p.rect;
+                    boxes.push((format!("legend {k}"), [r[0], r[1], r[0] + r[2], r[1] + r[3]]));
+                }
             }
         }
         for (what, b) in &boxes {

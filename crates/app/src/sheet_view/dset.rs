@@ -198,11 +198,44 @@ fn sheet_error(e: io::SheetError) -> ddc_model::Error {
 }
 
 /// Model schedules a set carries, as the schedule window shows them.
-fn set_tables(ed: &Editor) -> Vec<(String, io::Table)> {
-    io::SCHEDULES
-        .iter()
-        .filter_map(|k| schedule_table(ed, k).map(|t| (k.to_string(), t)))
-        .collect()
+fn set_tables(ed: &Editor) -> Vec<SetTable> {
+    let of = |k: &&str| {
+        let (table, from) = super::schedule_rows(ed, k)?;
+        let col = from.cols.iter().position(|c| c.key == if *k == "rooms" { "number" } else { "mark" });
+        let ids = from.rows.iter().map(|r| r.id).collect();
+        Some(SetTable { key: k.to_string(), table, named: col.map(|c| (c, ids)) })
+    };
+    io::SCHEDULES.iter().filter_map(of).collect()
+}
+
+/// A schedule read before the set is made, and the column with the elements of its rows that the
+/// set writes marks and numbers into.
+struct SetTable {
+    key: String,
+    table: io::Table,
+    named: Option<(usize, Vec<i64>)>,
+}
+
+/// The tables with the marks and numbers `m` has now: they are printed with them, so the layout
+/// counts their width.
+fn named_tables(m: &ddc_model::Model, tables: &[SetTable]) -> Result<Vec<(String, io::Table)>, ddc_model::Error> {
+    let mut out = vec![];
+    for t in tables {
+        let mut table = t.table.clone();
+        if let Some((col, ids)) = t.named.as_ref().filter(|_| ["rooms", "doors", "windows"].contains(&t.key.as_str())) {
+            for (row, &id) in table.rows.iter_mut().zip(ids) {
+                let name = m.mark(match t.key == "rooms" {
+                    true => ddc_model::TagHost::Room(id),
+                    false => ddc_model::TagHost::Opening(id),
+                })?;
+                if let Some(c) = row.get_mut(*col) {
+                    *c = name;
+                }
+            }
+        }
+        out.push((t.key.clone(), table));
+    }
+    Ok(out)
 }
 
 /// The plan for the model as it stands, words in the UI language of `ru`.
@@ -257,6 +290,12 @@ pub fn audit_drawings(
     with_ctx_in(ed, lang, None, None, None, |ctx| io::audit_set(&ed.model, ids, ctx, progress)).map_err(|e| e.0)
 }
 
+/// What is wrong on the sheets of tables among `ids`, as they are printed; quick enough to run
+/// each time a set is made.
+pub fn audit_tables(ed: &Editor, ids: &[i64]) -> Result<Vec<io::Finding>, String> {
+    with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::audit_tables(&ed.model, ids, ctx)).map_err(|e| e.0)
+}
+
 /// A finding of the self-check in words.
 pub fn finding_words(f: &io::Finding, lang: Lang) -> String {
     f.words(&|k: &str| msg_in(lang, k, &[]))
@@ -272,10 +311,11 @@ fn tag_and_plan(
     m: &mut ddc_model::Model,
     o: &DsetOptions,
     lang: Lang,
-    tables: &[(String, io::Table)],
+    tables: &[SetTable],
     units: LengthUnits,
 ) -> Result<ddc_model::DsetPlan, ddc_model::Error> {
     tag(m, lang, o.axes)?;
+    let tables = named_tables(m, tables)?;
     let text = |k: &str| msg_in(lang, k, &[]);
     let sched = |k: &str| tables.iter().find(|t| t.0 == k).map(|t| t.1.clone());
     let ctx = Ctx {
@@ -408,6 +448,14 @@ fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
         }
     }
     app.sh.toasts.push(Level::Info, m, None);
+    let lang = app.sh.cat.lang;
+    let wrong = match audit_tables(&app.ed, ids) {
+        Ok(v) => v.iter().map(|f| finding_words(f, lang)).collect::<Vec<_>>().join("\n"),
+        Err(e) => e,
+    };
+    if !wrong.is_empty() {
+        app.sh.toasts.push(Level::Warning, wrong, None);
+    }
     if let Some(&first) = ids.first() {
         with(|s| open_sheet(s, first));
     }

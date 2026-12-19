@@ -114,24 +114,39 @@ mod tests {
             let says = text.lines().filter_map(|l| l.strip_prefix("say = ")).filter_map(|q| serde_json::from_str::<String>(q.trim()).ok());
             asked.extend(says.map(|s| (lang.clone(), s)));
         }
-        let mut over = vec![];
+        let (mut over, mut table) = (vec![], String::new());
         for (gen, main) in MAIN_CORE {
             let _g = toolset::generator_tools_scope(gen);
             for l in [Lang::En, Lang::De, Lang::Es] {
                 let (mut sum, mut n) = (0, 0);
+                let mut sent = std::collections::BTreeMap::<String, (u64, u64)>::new();
                 for (_, t) in asked.iter().filter(|a| a.0 == l.code()) {
                     let loaded = tools_for(t, l, &[], false).into_iter().map(str::to_string).collect();
-                    sum += toolset::tokens_est(&toolset::chat_schemas(Mode::Propose, true, &loaded));
+                    let tools = toolset::chat_schemas(Mode::Propose, true, &loaded);
+                    sum += toolset::tokens_est(&tools);
+                    for t in &tools {
+                        let at = sent.entry(t.name.clone()).or_default();
+                        *at = (toolset::tokens_est(std::slice::from_ref(t)), at.1 + 1);
+                    }
                     n += 1;
                 }
                 assert!(n >= 40, "{}: only {n} requests", l.code());
                 let line = format!("generators {gen}, {}: {} tokens a request over {n}, main {main}", l.code(), sum / n);
-                println!("{line}");
+                table += &format!("request cost: {line}\n");
+                if !gen {
+                    let mut rows: Vec<_> = sent.into_iter().collect();
+                    rows.sort_by_key(|r| std::cmp::Reverse(r.1 .0 * r.1 .1));
+                    for (t, (tokens, k)) in rows {
+                        table += &format!("request cost {}: {t} {tokens} tokens in {} % of requests\n", l.code(), k * 100 / n);
+                    }
+                }
                 if sum * 100 > main * n * 105 {
                     over.push(line);
                 }
             }
         }
+        // past the capture of green tests, so that a run shows it
+        std::io::Write::write_all(&mut std::io::stderr(), table.as_bytes()).unwrap();
         assert!(over.is_empty(), "{}", over.join("\n"));
     }
 

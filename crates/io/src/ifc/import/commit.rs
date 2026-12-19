@@ -1234,7 +1234,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             [lv[m.level]],
             |r| r.get(0),
         )?;
-        let kind = if m.column { "col" } else { "beam" };
+        let kind = m.table();
         let ex = lk.existing(kind, k)?;
         let id = match &m.exact {
             Some(MemberExact::Column(sp, top)) => {
@@ -1252,6 +1252,10 @@ pub(in crate::ifc) fn commit_with_ctl(
                 s.level = lv[m.level];
                 s.member_type = mt;
                 ddc_model::put_beam(db, &s, ex)
+            }
+            Some(MemberExact::Brace(sp)) => {
+                let s = ddc_model::BraceSpec { level: lv[m.level], member_type: mt, ..sp.clone() };
+                ddc_model::put_brace(db, &s, ex)
             }
             None if m.column => {
                 let vertical = (m.a[0] - m.b[0]).abs() < 1e-9 && (m.a[1] - m.b[1]).abs() < 1e-9;

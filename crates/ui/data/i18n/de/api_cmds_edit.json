@@ -75,5 +75,10 @@
  "api.cmd.add_annotation": "Textnotiz, Hinweislinie, Fläche oder Höhenpunkt in einen Plan setzen",
  "api.cmd.match_properties": "Typ und Parameter eines Musters auf andere Bauteile übertragen",
  "api.cmd.paste_elements": "Bauteile kopieren und am Ort, versetzt oder auf andere Ebenen einfügen",
- "api.cmd.place_foundation": "Streifenfundamente unter Wänden oder eine Bodenplatte über einer Kontur"
+ "api.cmd.place_foundation": "Streifenfundamente unter Wänden oder eine Bodenplatte über einer Kontur",
+ "api.cmd.size_members": "Querschnitte für Stützen und Träger aus Spannweite und Last",
+ "api.cmd.brace_frame": "Verbände, Wandscheiben oder ein Kern für ein Tragwerk",
+ "api.cmd.size_foundations": "Fundamente unter Stützen und Wänden aus Last und Boden",
+ "api.cmd.connect_frame": "Anschlüsse an allen Stabenden eines Tragwerks",
+ "api.cmd.reinforce_members": "Bewehrung aller Betonbauteile"
 }
