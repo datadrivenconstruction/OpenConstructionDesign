@@ -1,0 +1,8 @@
+family Bent Pipe
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+sweep Pipe ring(0, 0, 50mm, 44mm) path(0,0,20mm, 0,0,500mm, 300mm,0,800mm, 780mm,0,800mm) bulge(0, 0.41421356, 0) up(0, 1, 0) mat("Steel")
+extrude FlangeA ring(0, 0, 90mm, 44mm) z(0, 20mm) mat("Steel")
+extrude FlangeB ring(0, 800mm, 90mm, 44mm) z(780mm, 800mm) dir(x) mat("Steel")
