@@ -1145,6 +1145,8 @@ fn what_is_built_takes_the_place_the_router_booked() {
     assert!(seen > 10, "{seen}");
     let met = m.mep_crossings().unwrap();
     assert!(met.is_empty(), "{:?}", met.iter().map(|h| (h.a.clone(), h.b.clone(), h.at())).collect::<Vec<_>>());
-    // four extract grilles find no straight left for a tee: no more than these
+    // ten grilles 0.7 m beside the other system's, under one slab: a few may find no straight length
+    // left for a tee. No end is ever lost for another reason
+    assert!(lost.iter().all(|l| *l.0 == ddc_geom::mep::route3d::Why::NoTee), "{lost:?}");
     assert!(lost.len() <= 4, "{lost:?}");
 }

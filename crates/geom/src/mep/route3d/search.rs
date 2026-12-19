@@ -1113,6 +1113,9 @@ impl<'a> Search<'a> {
             }
         }
         out.places = seen.len();
+        let gap = |r: &Routed| seg_seg_dist(start, start, r.a, r.b) - r.clearance;
+        let next = self.foreign.segs.iter().min_by(|a, b| gap(a).total_cmp(&gap(b)));
+        out.run = next.map(|r| (r.a, r.b, r.clearance));
         out
     }
 

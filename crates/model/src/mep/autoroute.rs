@@ -2799,3 +2799,23 @@ fn sleeve(w: &WallInfo, a: V2, b: V2, s0: f64, p: V3, q: V3, rad: f64) -> Option
     }
     Some([s0 + u0, s0 + u1, z0, z1])
 }
+
+#[cfg(test)]
+mod thread_tests {
+    use super::each_of;
+
+    #[test]
+    fn a_stop_reaches_every_thread_and_the_order_stays() {
+        ddc_geom::layered::set_threads(4);
+        assert_eq!(each_of(9, &|i| i * i), (0..9).map(|i| i * i).collect::<Vec<_>>());
+        let token = ddc_geom::cancel::Token::new();
+        let seen = ddc_geom::cancel::scope(&token, || {
+            each_of(4, &|_| {
+                token.cancel();
+                ddc_geom::cancel::requested()
+            })
+        });
+        ddc_geom::layered::set_threads(0);
+        assert_eq!(seen, vec![true; 4]);
+    }
+}

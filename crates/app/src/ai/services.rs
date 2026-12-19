@@ -758,7 +758,7 @@ fn trace(what: &str, since: web_time::Instant) {
 fn lost(system: &str, level: i64, m: &RouteMetrics) {
     for (((comp, port), why), s) in m.failed.iter().zip(&m.why).zip(&m.shut) {
         let by = format!("places {} structure {} others {} tree {} kept {}", s.places, s.structure, s.others, s.tree, s.kept);
-        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?} by {:?}", s.at, s.by);
+        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?} by {:?} next {:.2?}", s.at, s.by, s.run);
     }
 }
 

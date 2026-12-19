@@ -362,6 +362,11 @@ fn after(name: &str) -> Score {
     for (sys, cut) in &s.sources {
         println!("MEP-FED {name} {sys}: {}", if cut.is_empty() { "yes".to_string() } else { format!("no, {}", cut.join("; ")) });
     }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for id in ed.model.mep_runs(None).unwrap() {
+        std::hash::Hash::hash(&format!("{id} {:?}", ed.model.mep_run(id).unwrap()), &mut h);
+    }
+    println!("MEP-HASH {name} {:016x}", std::hash::Hasher::finish(&h));
     println!("MEP-REPLY-WHY {name} assumed {} not_done {}", s.replies[0]["assumptions"], s.replies[0]["not_done"]);
     let cut: BTreeSet<&String> = s.sources.iter().filter(|(_, cut)| !cut.is_empty()).map(|(n, _)| n).collect();
     let told: BTreeSet<&String> = s.replies[0]["no_source"].as_object().into_iter().flat_map(|o| o.keys()).collect();
