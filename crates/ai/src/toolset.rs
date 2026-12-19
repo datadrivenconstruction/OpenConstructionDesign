@@ -57,6 +57,12 @@ struct Data {
     groups: Vec<Group>,
     intents: Vec<Intent>,
     short: BTreeMap<String, String>,
+    /// `tool.parameter`: what the chat says of it; `help <tool>` keeps the whole text.
+    params: BTreeMap<String, String>,
+    /// Parameters whose fields keep name and type; the `params` text says what they mean.
+    bare: Vec<String>,
+    /// Tools whose limits are said by `help` and by the refusal, not in every request.
+    quiet_limits: Vec<String>,
     recipes: BTreeMap<String, String>,
 }
 
@@ -116,6 +122,9 @@ fn data() -> &'static Data {
                 })
                 .collect(),
             short: text_map(&v["short"]),
+            params: text_map(&v["params"]),
+            bare: strings(&v["bare"]),
+            quiet_limits: strings(&v["quiet_limits"]),
             recipes: text_map(&v["recipes"]),
         }
     })
@@ -501,9 +510,26 @@ fn lean(v: &mut J, top: bool) {
 pub fn wire(s: &ToolSpec) -> ToolSchema {
     let mut input = (s.input)().to_json();
     lean(&mut input, true);
-    let description = match data().short.get(s.name) {
-        Some(t) => crate::limits::with_limits(s.name, t),
-        None => crate::limits::with_limits(s.name, &compact(s.summary)),
+    if let Some(p) = input.get_mut("properties").and_then(J::as_object_mut) {
+        for (k, x) in p.iter_mut().filter_map(|(k, x)| Some((k, x.as_object_mut()?))) {
+            let at = format!("{}.{k}", s.name);
+            if let Some(t) = data().params.get(&at) {
+                x.insert("description".into(), J::String(t.clone()));
+            }
+            if data().bare.contains(&at) {
+                for f in x.get_mut("properties").and_then(J::as_object_mut).into_iter().flat_map(|o| o.values_mut()) {
+                    if let Some(o) = f.as_object_mut() {
+                        o.remove("description");
+                    }
+                }
+            }
+        }
+    }
+    let text = data().short.get(s.name).cloned().unwrap_or_else(|| compact(s.summary));
+    let description = if data().quiet_limits.iter().any(|t| t == s.name) {
+        text
+    } else {
+        crate::limits::with_limits(s.name, &text)
     };
     ToolSchema {
         name: s.name.to_string(),
@@ -983,7 +1009,7 @@ pub fn meta_call(
     match tool {
         Some(s) => {
             let mut out = json!({"tool": s.name, "group": group_of(s.name).unwrap_or("core"),
-                   "description": s.summary, "input": (s.input)().to_json()});
+                   "description": crate::limits::with_limits(s.name, s.summary), "input": (s.input)().to_json()});
             if s.name == "define_family" {
                 out["parts"] = json!(ddc_model::family_parts::index());
                 out["compose"] = json!(FAMILY_COMPOSE_HELP);
@@ -1323,6 +1349,43 @@ mod tests {
             let w = wire(catalog::find(tool).unwrap()).description;
             assert!(w.contains(pointer), "{tool}: {w}");
             assert!(w.len() < catalog::find(tool).unwrap().summary.len() / 2, "{tool} still long");
+        }
+    }
+
+    /// A shortened parameter exists, is shorter than the catalog's text, and a bare one keeps every
+    /// field with its type and names it; `help <tool>` gives the whole schema and the limits.
+    #[test]
+    fn the_shortened_parameters_lose_no_field_and_help_has_them_whole() {
+        let d = data();
+        for k in &d.bare {
+            assert!(d.params.contains_key(k), "{k} is bare without a text");
+        }
+        for (at, text) in &d.params {
+            let (tool, field) = at.split_once('.').unwrap();
+            let s = catalog::find(tool).unwrap_or_else(|| panic!("no tool {tool}"));
+            let full = (s.input)().to_json();
+            let x = &full["properties"][field];
+            assert!(x.is_object(), "no parameter {at}");
+            assert!(text.len() < x.to_string().len(), "{at} is not shorter");
+            if d.bare.contains(at) {
+                let chat = wire(s).input_schema;
+                let sent = &chat["properties"][field]["properties"];
+                let words: BTreeSet<&str> = text.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
+                for (f, whole) in x["properties"].as_object().unwrap() {
+                    assert!(words.contains(f.as_str()), "{at} does not name {f}");
+                    for k in ["type", "enum", "oneOf"] {
+                        let lost = whole.get(k).is_some() && sent[f].get(k).is_none() && !(k == "type" && sent[f].get("enum").is_some());
+                        assert!(!lost, "{at}.{f} lost its {k}");
+                    }
+                }
+            }
+        }
+        for tool in &d.quiet_limits {
+            let s = catalog::find(tool).unwrap_or_else(|| panic!("no tool {tool}"));
+            let limits = crate::limits::describe(tool);
+            assert!(!limits.is_empty() && !wire(s).description.contains(limits.trim()), "{tool}");
+            let r = meta_call(HELP, Some(&json!({"topic": tool})), Mode::Propose, true, &mut BTreeSet::new());
+            assert!(r.text.contains(limits.trim()), "help {tool}: {}", r.text);
         }
     }
 

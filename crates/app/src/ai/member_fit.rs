@@ -374,13 +374,13 @@ pub(super) fn loose_ends(m: &Model, made: &[(String, i64)]) -> Vec<String> {
 
 /// What a member is made of, for the size of a section.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Stuff {
+pub(super) enum Stuff {
     Steel,
     Concrete,
     Timber,
 }
 
-fn stuff(material: &str) -> Stuff {
+pub(super) fn stuff(material: &str) -> Stuff {
     let m = material.to_lowercase();
     if ["concrete", "beton", "béton", "hormig"].iter().any(|w| m.contains(w)) {
         Stuff::Concrete
@@ -405,7 +405,7 @@ fn sane(column: bool, length: f64, shape: &MemberShape, material: &str) -> bool 
     (4.0..=40.0).contains(&r)
 }
 
-fn up(v: f64, step: f64) -> f64 {
+pub(super) fn up(v: f64, step: f64) -> f64 {
     (v / step - 1e-9).ceil() * step
 }
 
@@ -415,9 +415,9 @@ fn rolled(prefix: &str, sizes: &[u32], depth: f64) -> String {
     format!("{prefix} {mm}")
 }
 
-const IPE: [u32; 16] = [120, 140, 160, 180, 200, 220, 240, 270, 300, 330, 360, 400, 450, 500, 550, 600];
-const HEB: [u32; 16] = [160, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360, 400, 450, 500, 550, 600];
-const HEA_DEEP: [u32; 5] = [650, 700, 800, 900, 1000];
+pub(super) const IPE: [u32; 16] = [120, 140, 160, 180, 200, 220, 240, 270, 300, 330, 360, 400, 450, 500, 550, 600];
+pub(super) const HEB: [u32; 16] = [160, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360, 400, 450, 500, 550, 600];
+pub(super) const HEA_DEEP: [u32; 5] = [650, 700, 800, 900, 1000];
 
 /// Name, section and material of a member of `length` that names no type: steel beams about a
 /// 25th of the span deep, columns a 25th of the height; concrete a 12th; timber a 17th.
@@ -452,7 +452,7 @@ fn pick(column: bool, length: f64, kind: Stuff) -> (String, MemberShape, String)
     }
 }
 
-fn steel(name: String) -> (String, MemberShape, String) {
+pub(super) fn steel(name: String) -> (String, MemberShape, String) {
     let shape = ddc_geom::member::catalog()
         .into_iter()
         .find(|c| c.0 == name)
