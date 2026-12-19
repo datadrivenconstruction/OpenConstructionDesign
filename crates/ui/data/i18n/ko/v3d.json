@@ -79,5 +79,7 @@
  "v3d.render.bloom": "하이라이트 주변 글로우",
  "v3d.render.quality": "품질",
  "v3d.render.fast": "빠름",
- "v3d.render.high": "높음"
+ "v3d.render.high": "높음",
+ "cmd.view.services_3d": "3D에서 건물 설비 보기",
+ "v3d.focus.imported": "가져온 설비"
 }

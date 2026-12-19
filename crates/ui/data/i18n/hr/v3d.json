@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Sjaj oko odsjaja",
  "v3d.render.quality": "Kvaliteta",
  "v3d.render.fast": "Brzo",
- "v3d.render.high": "Visoko"
+ "v3d.render.high": "Visoko",
+ "cmd.view.services_3d": "Instalacije u 3D",
+ "v3d.focus.imported": "Uvezene instalacije"
 }

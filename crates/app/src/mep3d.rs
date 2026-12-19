@@ -14,6 +14,10 @@ use crate::ui_kit;
 use ddc_geom::{v2, V2};
 use ddc_model::{Lod, MepDomain, MepPart, MepShape, Model, PipeMaterial, RunInfo, RunSpec};
 use ddc_render::glam::{Mat4, Vec3, Vec4};
+use crate::view3d::focus::cat_of_role;
+use crate::view3d::scene::cat_index;
+use ddc_model::discipline::Role;
+use ddc_render::renderer::with_cat;
 use ddc_render::scene::mesh_box;
 use ddc_render::{tag_rgb, Aabb, Inst, Instanced, Scene, SceneMesh};
 use ddc_ui::Lang;
@@ -59,7 +63,7 @@ pub(crate) const NON_ARCH: &[&str] = &[
 ];
 const COMP_TABLES: [&str; 4] = ["comp", "comp_qty", "comp_type", "comp_family"];
 /// Colour of the circuit cables in 3D: apart from the trays they lie in.
-const CABLE_RGB: [u8; 3] = [230, 30, 30];
+pub(crate) const CABLE_RGB: [u8; 3] = [230, 30, 30];
 
 /// Stable numbers: row id to slot.
 #[derive(Debug, Default)]
@@ -663,7 +667,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
                     OTHER_LEVEL
                 };
                 let shell = matches!(b.part, MepPart::Insulation | MepPart::Lining);
-                let tag = tag_rgb(ri.color, shell);
+                let tag = with_cat(tag_rgb(ri.color, shell), cat_index("mep"));
                 match prior.remove(&i).filter(|(m, _)| m.element == element && m.tag == tag) {
                     Some((m, bx)) => {
                         tm.mep_meshes_kept += 1;
@@ -762,7 +766,7 @@ pub fn cable_meshes(m: &Model, dz: f64) -> (Vec<Arc<SceneMesh>>, Vec<Aabb>) {
     let mut out = vec![];
     for (_, t) in m.circuit_cables(None).unwrap_or_default() {
         let mesh = ddc_model::cable_mesh(&t.points);
-        out.push(Arc::new(to_scene(&mesh, OTHER_LEVEL, tag_rgb(CABLE_RGB, false), dz)));
+        out.push(Arc::new(to_scene(&mesh, OTHER_LEVEL, with_cat(tag_rgb(CABLE_RGB, false), cat_index("mep")), dz)));
     }
     let boxes = out.iter().map(|m| mesh_box(m)).collect();
     (out, boxes)
@@ -826,13 +830,26 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
     }
     let mut groups = vec![vec![]; cs.meshes.len()];
     let mut colours: HashMap<String, [u8; 3]> = HashMap::new();
+    let mut roles: HashMap<i64, u8> = HashMap::new();
     for (k, out) in groups.iter_mut().enumerate() {
         if !used[k] {
             continue;
         }
         let mut rgb_of = |n: &str| comp_rgb(m, n, &mut colours);
-        let groups = comp_meshes(&cs.meshes[k], &cs.materials[k], &mut rgb_of);
-        let lods: Vec<Vec<SceneMesh>> = cs.lods[k].iter().map(|(x, mats, _)| comp_meshes(x, mats, &mut rgb_of)).collect();
+        // a placement on another level has no element to ask: its tag says what it is
+        let cat = *roles.entry(fam[k]).or_insert_with(|| {
+            match m.family(fam[k]).map_or(Role::Building, |f| Role::of_family(&f)) {
+                Role::Building => cat_index("other"),
+                r => cat_of_role(r),
+            }
+        });
+        let mark = |mut v: Vec<SceneMesh>| {
+            v.iter_mut().for_each(|x| x.tag = with_cat(x.tag, cat));
+            v
+        };
+        let groups = mark(comp_meshes(&cs.meshes[k], &cs.materials[k], &mut rgb_of));
+        let lods: Vec<Vec<SceneMesh>> =
+            cs.lods[k].iter().map(|(x, mats, _)| mark(comp_meshes(x, mats, &mut rgb_of))).collect();
         for (g, proto) in groups.into_iter().enumerate() {
             let tag = proto.tag;
             // coarser pictures of a plant, one per colour group
@@ -1769,6 +1786,37 @@ mod tests {
         assert!(ed.big.timing.arch_reused);
         assert!(!ed.big.outlines(Sel::Mep(main)).is_empty());
         assert!(crate::selection::all(&ed).contains(&Sel::Mep(main)));
+    }
+
+    /// Every level's services stay services and its furniture small parts, whatever level is open.
+    #[test]
+    fn bodies_say_what_they_are_on_every_level() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        demo(&mut ed).unwrap();
+        let first = ed.level;
+        let up = ed.model.add_level("Scene T2", ed.elevation + 3.0).unwrap();
+        for name in ["Table", "Radiator"] {
+            let fam = ed.model.load_library_family(name).unwrap();
+            let t = ed.model.comp_types(fam).unwrap()[0].0;
+            for (i, lv) in [first, up].into_iter().enumerate() {
+                ed.model.add_component(&ddc_model::CompSpec::at(lv, t, 4.0 * i as f64, 1.0)).unwrap();
+            }
+        }
+        ed.reload().unwrap();
+        for lv in [first, up] {
+            ed.set_level(lv);
+            let sc = scene(&mut ed);
+            let cats = crate::view3d::scene::categories(&ed, &sc);
+            let (meshes, groups) = cats.split_at(sc.meshes.len());
+            for cat in [crate::view3d::focus::CAT_EQUIPMENT, crate::view3d::focus::CAT_SMALL] {
+                let placed = sc.instanced.iter().zip(groups).filter(|(_, c)| **c == cat).flat_map(|(g, _)| g.inst.iter());
+                let off: HashSet<bool> = placed.map(|i| i.element == OTHER_LEVEL).collect();
+                assert_eq!(off.len(), 2, "category {cat} on both levels, open {lv}");
+            }
+            let runs: usize = ed.big.mep.values().map(|v| v.0.len()).sum();
+            assert!(runs > 0);
+            assert_eq!(meshes.iter().filter(|c| **c == cat_index("mep")).count(), runs, "open {lv}");
+        }
     }
 
     /// What a scene shows, with its own numbers reduced to "this level" or "another level".

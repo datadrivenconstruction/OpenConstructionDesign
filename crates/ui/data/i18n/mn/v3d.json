@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Гялбааны эргэн тойрны туяа",
  "v3d.render.quality": "Чанар",
  "v3d.render.fast": "Хурдан",
- "v3d.render.high": "Өндөр"
+ "v3d.render.high": "Өндөр",
+ "cmd.view.services_3d": "3D дахь инженерийн шугам",
+ "v3d.focus.imported": "Импортолсон шугам"
 }

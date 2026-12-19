@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Жылтырактардын айланасындагы жаркыроо",
  "v3d.render.quality": "Сапат",
  "v3d.render.fast": "Тез",
- "v3d.render.high": "Жогорку"
+ "v3d.render.high": "Жогорку",
+ "cmd.view.services_3d": "3Dде инженердик тармактар",
+ "v3d.focus.imported": "Импорттолгон тармактар"
 }

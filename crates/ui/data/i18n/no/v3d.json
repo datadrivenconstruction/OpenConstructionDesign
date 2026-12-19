@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glød rundt høylys",
  "v3d.render.quality": "Kvalitet",
  "v3d.render.fast": "Rask",
- "v3d.render.high": "Høy"
+ "v3d.render.high": "Høy",
+ "cmd.view.services_3d": "Tekniske anlegg i 3D",
+ "v3d.focus.imported": "Importerte anlegg"
 }

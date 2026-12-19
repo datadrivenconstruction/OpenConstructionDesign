@@ -309,7 +309,7 @@ impl Viewport {
         let cov = self.nav.coverage_table();
         let section = self.section_box();
         // what the realistic style leaves out is not picked there either
-        let aids = self.nav.style != ddc_render::VisualStyle::Realistic;
+        let aids = self.nav.drawn_style() != ddc_render::VisualStyle::Realistic;
         let accept = |h: &ddc_render::Hit| {
             (aids || !scene.meshes.get(h.mesh).is_some_and(|m| ddc_render::scene::is_datum(m.tag)))
                 && crate::view3d::pickable(&cov, scene, section, h)
@@ -385,7 +385,7 @@ impl Viewport {
             )
             .with_quality(self.nav.quality(Quality::High))
             .with_clip(self.section_box)
-            .with_style(self.nav.style)
+            .with_style(self.nav.drawn_style())
             .with_categories(&cov)
             .with_caps_hidden(self.nav.deco.caps_stale);
         let u = match self.sun {
@@ -393,14 +393,14 @@ impl Viewport {
             None => u,
         };
         // the realistic style takes its light from the sky of the sun's height
-        let u = match (self.nav.style == ddc_render::VisualStyle::Realistic, self.sky, self.sun) {
+        let u = match (self.nav.drawn_style() == ddc_render::VisualStyle::Realistic, self.sky, self.sun) {
             (false, ..) => u,
             (true, Some(p), Some(_)) => u.with_atmosphere(p.atmosphere()).with_painted_sky(true),
             (true, Some(p), None) => u.with_sky_preset(p).with_painted_sky(true),
             (true, None, Some(_)) => u.with_atmosphere(ddc_render::sky::Atmosphere::default()),
             (true, None, None) => u,
         };
-        let u = if self.nav.style == ddc_render::VisualStyle::Realistic {
+        let u = if self.nav.drawn_style() == ddc_render::VisualStyle::Realistic {
             if self.indoors.as_ref().is_none_or(|i| i.scene != scene.serial()) {
                 self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), eye: None, room: None });
             }
@@ -426,7 +426,7 @@ impl Viewport {
         }
         let fx = self
             .gfx
-            .frame(dt_ms, jumped || resp.dragged(), self.nav.style)
+            .frame(dt_ms, jumped || resp.dragged(), self.nav.drawn_style())
             .map(|f| {
                 let full = !self.render.fast && self.gfx.level != ddc_render::graphics::PerfLevel::Speed;
                 self.render.apply(if full { f.with_full_still(jumped || resp.dragged()) } else { f })

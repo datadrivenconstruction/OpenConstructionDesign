@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Resplandor en los brillos",
  "v3d.render.quality": "Calidad",
  "v3d.render.fast": "Rápida",
- "v3d.render.high": "Alta"
+ "v3d.render.high": "Alta",
+ "cmd.view.services_3d": "Instalaciones en 3D",
+ "v3d.focus.imported": "Instalaciones importadas"
 }

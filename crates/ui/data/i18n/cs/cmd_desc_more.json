@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Dočasně zobrazí ve 3D jen kategorii vybraného prvku.",
  "cmd.view.reveal_3d.desc": "Vrátí všechny dočasně skryté kategorie ve 3D.",
  "cmd.view.orbit_center.desc": "Tažení při orbitu se otáčí kolem středu modelu místo bodu pod kurzorem, takže model zůstává v záběru.",
- "cmd.view.orbit_auto.desc": "Kamera obíhá model sama, pro prezentace. Dalším spuštěním se zastaví."
+ "cmd.view.orbit_auto.desc": "Kamera obíhá model sama, pro prezentace. Dalším spuštěním se zastaví.",
+ "cmd.view.services_3d.desc": "Zobrazí technické rozvody v barvách jejich systémů, budovu kolem nich jako bledý obrys a nábytek skryje. Dalším spuštěním se vrátíte zpět."
 }

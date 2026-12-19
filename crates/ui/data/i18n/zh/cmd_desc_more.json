@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "在三维中仅临时显示所选图元的类别。",
  "cmd.view.reveal_3d.desc": "恢复三维中所有被临时隐藏的类别。",
  "cmd.view.orbit_center.desc": "轨道拖动绕模型中心旋转，而不是光标下的点，使模型始终保持在视野内。",
- "cmd.view.orbit_auto.desc": "相机自动环绕模型，适用于演示。再次运行即可停止。"
+ "cmd.view.orbit_auto.desc": "相机自动环绕模型，适用于演示。再次运行即可停止。",
+ "cmd.view.services_3d.desc": "以系统颜色显示机电管线，周围的建筑显示为淡淡的虚影，家具隐藏。再次运行即可返回。"
 }

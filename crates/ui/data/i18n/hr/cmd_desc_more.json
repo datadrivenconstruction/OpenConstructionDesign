@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Privremeno prikazuje samo kategoriju odabranog elementa u 3D.",
  "cmd.view.reveal_3d.desc": "Vraća svaku privremeno skrivenu kategoriju u 3D.",
  "cmd.view.orbit_center.desc": "Povlačenje orbite okreće se oko središta modela umjesto oko točke ispod kursora, pa model ostaje u prikazu.",
- "cmd.view.orbit_auto.desc": "Kamera sama kruži oko modela, za prezentacije. Pokrenite ponovno za zaustavljanje."
+ "cmd.view.orbit_auto.desc": "Kamera sama kruži oko modela, za prezentacije. Pokrenite ponovno za zaustavljanje.",
+ "cmd.view.services_3d.desc": "Prikazuje instalacije u bojama njihovih sustava, a zgradu oko njih kao blijedu sjenu; namještaj je skriven. Pokrenite ponovno za povratak."
 }

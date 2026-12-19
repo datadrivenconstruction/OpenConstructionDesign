@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Strălucire în jurul reflexelor",
  "v3d.render.quality": "Calitate",
  "v3d.render.fast": "Rapidă",
- "v3d.render.high": "Înaltă"
+ "v3d.render.high": "Înaltă",
+ "cmd.view.services_3d": "Instalații în 3D",
+ "v3d.focus.imported": "Instalații importate"
 }

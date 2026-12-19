@@ -101,7 +101,7 @@ impl Layers {
         if let Some((c, clear)) = self.elem_rgb.get(&(table, id)) {
             // voids keep their own tag
             if ddc_render::style::base_tag(tag) != ddc_render::scene::TAG_GLASS {
-                return ddc_render::tag_rgb(*c, *clear);
+                return ddc_render::tag_rgb(*c, *clear) | tag & ddc_render::renderer::CAT_MASK;
             }
         }
         match self.elem.get(&(table, id)) {
