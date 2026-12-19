@@ -652,6 +652,10 @@ fn hatch_rings(rings: &[Vec<[f64; 2]>], deg: f64, step: f64) -> Vec<[[f64; 2]; 2
             (a.0.min(p.1), a.1.max(p.1))
         });
     let mut out = vec![];
+    let rows = (vmax - vmin) / step;
+    if !rows.is_finite() || rows > MOST_STROKES / 25.0 {
+        return out;
+    }
     let mut k = (vmin / step).floor() as i64 + 1;
     while (k as f64) * step < vmax {
         let v = k as f64 * step;
@@ -675,10 +679,17 @@ fn hatch_rings(rings: &[Vec<[f64; 2]>], deg: f64, step: f64) -> Vec<[[f64; 2]; 2
     out
 }
 
+/// Dashes of one line: some ten metres of paper, longer than any sheet. A longer line (a model
+/// with parts kilometres apart) is drawn solid.
+const MOST_DASHES: f64 = 4000.0;
+/// Strokes and dots of one hatched region; a region that needs more covers no sheet.
+const MOST_STROKES: f64 = 1e6;
+
 /// Dashed line by pattern `dash` (dash, gap, …), sheet mm.
 fn dashed(a: [f64; 2], b: [f64; 2], dash: &[f64]) -> Vec<[[f64; 2]; 2]> {
     let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
-    if dash.is_empty() || len <= 0.0 || dash.iter().sum::<f64>() <= 0.0 {
+    let turn = dash.iter().sum::<f64>();
+    if dash.is_empty() || len <= 0.0 || turn <= 0.0 || !len.is_finite() || len / turn * dash.len() as f64 > 2.0 * MOST_DASHES {
         return vec![[a, b]];
     }
     let at = |t: f64| {

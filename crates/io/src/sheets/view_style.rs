@@ -82,6 +82,15 @@ fn over_paper(c: u32, transparency: Option<u8>) -> [u8; 3] {
     rgb_of(c).map(|x| (f64::from(x) * a + 255.0 * (1.0 - a)).round() as u8)
 }
 
+/// Whether rows of dots every `step` mm over the box of `rs` stay a drawable number.
+fn dots_fit(rs: &[Vec<[f64; 2]>], step: f64) -> bool {
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for q in rs.iter().flatten() {
+        (0..2).for_each(|k| (lo[k], hi[k]) = (lo[k].min(q[k]), hi[k].max(q[k])));
+    }
+    (hi[0] - lo[0]) / step * ((hi[1] - lo[1]) / step) <= super::MOST_STROKES
+}
+
 impl ViewStyle {
     pub fn of(m: &Model, v: &ViewRef) -> Result<ViewStyle, Error> {
         let key = match *v {
@@ -190,7 +199,7 @@ impl ViewStyle {
                 pen.line(s.to_vec(), false, weight, HATCH);
             }
         }
-        if let Some(step) = dots {
+        if let Some(step) = dots.filter(|s| dots_fit(rs, *s)) {
             let dash = [DOTS_DASH[0], step - DOTS_DASH[0]];
             for s in hatch_rings(rs, 0.0, step) {
                 for d in dashed(s[0], s[1], &dash) {
@@ -486,6 +495,14 @@ mod tests {
         assert!(lines("Brick", true) > 0);
         assert!(lines("stone_sand-lime", true) > 3, "the pattern of the class its name says");
         assert_eq!(lines("Polyethylene Vapour Membrane", true), 0);
+        // a slab of a hundred kilometres covers no sheet: its marks stay few
+        let far = [vec![[0.0, 0.0], [1e7, 0.0], [1e7, 1e7], [0.0, 1e7]]];
+        for m in ["Brick", "concrete", "zzz unknown"] {
+            let mut out = vec![];
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &far, m, true, 0.1);
+            assert!(out.len() < 50_000, "{m}: {} strokes", out.len());
+        }
+        assert_eq!(super::super::dashed([0.0, 0.0], [1e9, 0.0], &[8.0, 2.0]).len(), 1);
     }
 
     /// Every built-in material hatch prints as it shows on screen: none of them leaves a cut
