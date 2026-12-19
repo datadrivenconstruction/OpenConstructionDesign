@@ -381,10 +381,8 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     let selected = is_selected(i.elem);
     let hovered = is_hovered(i.elem);
     var n = normalize(i.nrm);
-    // a smooth face reads its interpolated normal; the flat one is its first corner's
-    if ((i.tag & 0xF0008000u) == 0x8000u) { n = normalize(i.snrm); }
     let to_eye = u.eye.xyz - i.world;
-    n = eye_side(n, dp_x, dp_y, to_eye);
+    if (dot(n, to_eye) < 0.0) { n = -n; }
     if ((i.tag & 0xF0000000u) == 0x10000000u) {
         let pc = vec3<f32>(f32((i.tag >> 16u) & 255u), f32((i.tag >> 8u) & 255u), f32(i.tag & 255u)) / 255.0;
         return vec4<f32>(mark(srgb_to_linear(pc), n, to_eye, selected, hovered, i.elem), 1.0);

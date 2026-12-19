@@ -449,8 +449,6 @@ fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
 fn shade(i: VOut) -> vec4<f32> {
     let gx = dpdx(i.uv);
     let gy = dpdy(i.uv);
-    let wx = dpdx(i.world);
-    let wy = dpdy(i.world);
     let selected = is_selected(i.elem);
     let hovered = is_hovered(i.elem);
     let dark = u.params.x;
@@ -500,7 +498,7 @@ fn shade(i: VOut) -> vec4<f32> {
     var n = normalize(i.nrm);
     if (is_card(i.tag) || ((i.tag & 0xF0008000u) == 0x8000u)) { n = normalize(i.snrm); }
     let to_eye = u.eye.xyz - i.world;
-    if (!is_card(i.tag)) { n = eye_side(n, wx, wy, to_eye); }
+    if (dot(n, to_eye) < 0.0 && !is_card(i.tag)) { n = -n; }
     let l = normalize(-u.light_dir.xyz);
     if ((i.tag & 0xF0000000u) == 0x10000000u) {
         // section fill (poche): material colour from the tag, unlit
