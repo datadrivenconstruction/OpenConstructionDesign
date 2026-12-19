@@ -14,7 +14,7 @@ use ddc_ai::mcp::{McpCall, McpPolicy};
 use ddc_ai::schema::Schema;
 use ddc_ai::{Mode, ToolOutcome};
 use ddc_app::ai::mcp_bridge::set_policy;
-use ddc_app::ai::tool_progress::{time_of, CALL_MAX};
+use ddc_app::ai::tool_progress::time_of;
 use ddc_app::ai::UiSession;
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
@@ -338,28 +338,28 @@ fn print_times(mode: Mode, s: &UiSession) {
 }
 
 /// One turn with the calls of `tool`. The program gives a big tool minutes for honest work on a
-/// full draft, so its turn may take that long; every other turn ends within [`WAIT`], and so
-/// does all that a turn does outside its tools, such as refusing arguments by the schema.
+/// full draft, so its turn may take that long. Every other turn ends within [`WAIT`], and so does
+/// all of a turn that is no such work: its refusals together and what goes on outside the tools.
 fn turn_of(s: &mut UiSession, ed: &mut Editor, tool: &str, mode: Mode) {
-    let in_tools = |s: &UiSession| s.tool_times().values().map(|t| t.total).sum::<Duration>();
-    let before = in_tools(s);
+    let worked = |s: &UiSession| s.tool_times().values().map(|t| t.total - t.refused).sum::<Duration>();
+    let before = worked(s);
     let view = view_of(ed);
     s.send_turn(ed, "go".to_string(), view, mode).unwrap();
     let t = Instant::now();
     let idle = s.wait_idle(ed, time_of(tool).max(WAIT));
     let took = t.elapsed();
     assert!(idle, "{tool}: the turn did not finish after {took:?}: {}", s.idle_report());
-    let outside = took.saturating_sub(in_tools(s) - before);
-    assert!(outside <= WAIT, "{tool}: {outside:?} of the turn went outside the tools");
+    let rest = took.saturating_sub(worked(s) - before);
+    assert!(rest <= WAIT, "{tool}: {rest:?} of the turn went into refusals and outside the tools");
 }
 
-/// A refusal answers within the common time, also of a tool that may work longer.
+/// No call took longer than the program allows its tool.
 fn check_times(s: &UiSession) {
     let late: Vec<String> = s
         .tool_times()
         .into_iter()
-        .filter(|(name, t)| t.refused > CALL_MAX || t.longest > time_of(name))
-        .map(|(name, t)| format!("{name}: refused after {:.1?}, longest {:.1?} of {:?}", t.refused, t.longest, time_of(&name)))
+        .filter(|(name, t)| t.longest > time_of(name))
+        .map(|(name, t)| format!("{name}: {:.1?} of {:?}", t.longest, time_of(&name)))
         .collect();
     assert!(late.is_empty(), "{}", late.join("\n"));
 }
