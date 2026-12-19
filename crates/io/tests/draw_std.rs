@@ -23,7 +23,9 @@ fn drawn(country: &str) -> Set {
     if !country.is_empty() {
         m.set_project_country(country).unwrap();
     }
-    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    // the ISO title block, as new projects get it; the country, when set, picks the graphic standard
+    let opt = DsetOptions { standard: "iso".into(), ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx).unwrap();
     let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
     if let Ok(dir) = std::env::var("DDC_SHEETS_OUT") {
         let name = if country.is_empty() { "none" } else { country };
