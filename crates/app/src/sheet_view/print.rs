@@ -909,7 +909,7 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
             Prim::Line { pts, width } => {
                 let v: Vec<Pos2> = pts.iter().map(|q| at(*q)).collect();
                 // a thin line stays visible while the difference between weights stays readable
-                let w = (width * k).max(0.4);
+                let w = ddc_io::sheets::screen_width(f64::from(*width), f64::from(k));
                 painter.add(egui::Shape::line(v, Stroke::new(w, ink)));
             }
             Prim::Fill(mesh) => {

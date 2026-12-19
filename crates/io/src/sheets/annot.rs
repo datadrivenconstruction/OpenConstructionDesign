@@ -434,6 +434,10 @@ pub(super) struct Ctx<'a> {
 impl Ctx<'_> {
     fn tick(&self, pen: &mut Pen, p: [f64; 2], u: [f64; 2], n: [f64; 2]) {
         let sz = num(self.dim, "size");
+        if super::text(self.dim, "terminator") == "dot" {
+            pen.fill(vec![arc_pts(p, super::DOT_R, 0.0, 360.0)], 0, DIMS);
+            return;
+        }
         if super::text(self.dim, "terminator") == "tick" {
             let t = [
                 (u[0] + n[0]) * sz / 2.0 / 2f64.sqrt(),

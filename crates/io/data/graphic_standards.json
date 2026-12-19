@@ -1,0 +1,586 @@
+{
+ "profiles": {
+  "as": {
+   "norm": "AS 1100.101, AS 1100.301",
+   "terminator": "tick",
+   "hidden": [
+    3,
+    1.5
+   ],
+   "chain": [
+    12,
+    3,
+    1,
+    3
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.5,
+     "thin": 0.25,
+     "hatch": 0.18,
+     "dim": 0.25,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 50,
+     "cut": 0.7,
+     "outline": 0.35,
+     "thin": 0.25,
+     "hatch": 0.18,
+     "dim": 0.25,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 100,
+     "cut": 0.5,
+     "outline": 0.35,
+     "thin": 0.18,
+     "hatch": 0.18,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.35,
+     "outline": 0.25,
+     "thin": 0.18,
+     "hatch": 0.18,
+     "dim": 0.18,
+     "tag": 2.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    }
+   ]
+  },
+  "bs": {
+   "norm": "BS 8888, BS EN ISO 128, BS 1192",
+   "terminator": "tick",
+   "hidden": [
+    3,
+    1.5
+   ],
+   "chain": [
+    12,
+    3,
+    1.5,
+    3
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.5,
+     "thin": 0.25,
+     "hatch": 0.18,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 50,
+     "cut": 0.7,
+     "outline": 0.35,
+     "thin": 0.25,
+     "hatch": 0.18,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 100,
+     "cut": 0.5,
+     "outline": 0.35,
+     "thin": 0.18,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.35,
+     "outline": 0.25,
+     "thin": 0.13,
+     "hatch": 0.1,
+     "dim": 0.13,
+     "tag": 2.5,
+     "dim_text": 1.8,
+     "grid_text": 2.5
+    }
+   ]
+  },
+  "din": {
+   "norm": "DIN 1356-1, DIN 919-1, DIN ISO 128",
+   "terminator": "tick",
+   "hidden": [
+    3,
+    1.5
+   ],
+   "chain": [
+    12,
+    3,
+    1,
+    3
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.7,
+     "thin": 0.5,
+     "hatch": 0.25,
+     "dim": 0.35,
+     "tag": 5,
+     "dim_text": 3.5,
+     "grid_text": 5
+    },
+    {
+     "max": 50,
+     "cut": 0.7,
+     "outline": 0.5,
+     "thin": 0.35,
+     "hatch": 0.18,
+     "dim": 0.35,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 100,
+     "cut": 0.5,
+     "outline": 0.35,
+     "thin": 0.25,
+     "hatch": 0.18,
+     "dim": 0.25,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.35,
+     "outline": 0.25,
+     "thin": 0.18,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 2.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    }
+   ]
+  },
+  "gb": {
+   "norm": "GB/T 50001, GB/T 50104",
+   "terminator": "tick",
+   "hidden": [
+    3,
+    1
+   ],
+   "chain": [
+    15,
+    3,
+    1,
+    3
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.7,
+     "thin": 0.5,
+     "hatch": 0.25,
+     "dim": 0.25,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 50,
+     "cut": 0.7,
+     "outline": 0.5,
+     "thin": 0.35,
+     "hatch": 0.18,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 100,
+     "cut": 0.5,
+     "outline": 0.35,
+     "thin": 0.25,
+     "hatch": 0.13,
+     "dim": 0.13,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.35,
+     "outline": 0.25,
+     "thin": 0.18,
+     "hatch": 0.13,
+     "dim": 0.13,
+     "tag": 2.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    }
+   ]
+  },
+  "gost": {
+   "norm": "GOST 2.303, GOST 21.101",
+   "terminator": "tick",
+   "hidden": [
+    5,
+    1.5
+   ],
+   "chain": [
+    15,
+    4,
+    1,
+    4
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.5,
+     "thin": 0.3,
+     "hatch": 0.25,
+     "dim": 0.3,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 50,
+     "cut": 0.8,
+     "outline": 0.4,
+     "thin": 0.25,
+     "hatch": 0.2,
+     "dim": 0.25,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 100,
+     "cut": 0.6,
+     "outline": 0.3,
+     "thin": 0.2,
+     "hatch": 0.18,
+     "dim": 0.2,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.5,
+     "outline": 0.25,
+     "thin": 0.18,
+     "hatch": 0.18,
+     "dim": 0.18,
+     "tag": 2.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    }
+   ]
+  },
+  "iso": {
+   "norm": "ISO 128-2, ISO 128-3, ISO 129-1, ISO 7518",
+   "terminator": "arrow",
+   "hidden": [
+    3,
+    1.5
+   ],
+   "chain": [
+    12,
+    3,
+    1,
+    3
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.5,
+     "thin": 0.25,
+     "hatch": 0.18,
+     "dim": 0.25,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 50,
+     "cut": 0.7,
+     "outline": 0.35,
+     "thin": 0.18,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 100,
+     "cut": 0.5,
+     "outline": 0.25,
+     "thin": 0.13,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.35,
+     "outline": 0.18,
+     "thin": 0.13,
+     "hatch": 0.1,
+     "dim": 0.13,
+     "tag": 2.5,
+     "dim_text": 1.8,
+     "grid_text": 2.5
+    }
+   ]
+  },
+  "jis": {
+   "norm": "JIS Z 8114, JIS Z 8312, JIS A 0150",
+   "terminator": "dot",
+   "hidden": [
+    3,
+    1
+   ],
+   "chain": [
+    10,
+    2,
+    0.5,
+    2
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.5,
+     "thin": 0.25,
+     "hatch": 0.18,
+     "dim": 0.25,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 50,
+     "cut": 0.7,
+     "outline": 0.35,
+     "thin": 0.18,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 100,
+     "cut": 0.5,
+     "outline": 0.25,
+     "thin": 0.13,
+     "hatch": 0.13,
+     "dim": 0.13,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.35,
+     "outline": 0.18,
+     "thin": 0.13,
+     "hatch": 0.1,
+     "dim": 0.13,
+     "tag": 2.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    }
+   ]
+  },
+  "ncs": {
+   "norm": "US National CAD Standard (UDS drafting conventions)",
+   "terminator": "tick",
+   "hidden": [
+    3.2,
+    1.6
+   ],
+   "chain": [
+    19,
+    3.2,
+    3.2,
+    3.2
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.5,
+     "thin": 0.25,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 3.2,
+     "dim_text": 2.4,
+     "grid_text": 4.8
+    },
+    {
+     "max": 50,
+     "cut": 0.7,
+     "outline": 0.35,
+     "thin": 0.25,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 3.2,
+     "dim_text": 2.4,
+     "grid_text": 4.8
+    },
+    {
+     "max": 100,
+     "cut": 0.5,
+     "outline": 0.35,
+     "thin": 0.18,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 3.2,
+     "dim_text": 2.4,
+     "grid_text": 4.8
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.35,
+     "outline": 0.25,
+     "thin": 0.13,
+     "hatch": 0.13,
+     "dim": 0.13,
+     "tag": 2.4,
+     "dim_text": 2.4,
+     "grid_text": 3.2
+    }
+   ]
+  },
+  "nf": {
+   "norm": "NF EN ISO 128, NF P 02-005",
+   "terminator": "tick",
+   "hidden": [
+    3,
+    1.5
+   ],
+   "chain": [
+    12,
+    3,
+    1,
+    3
+   ],
+   "rows": [
+    {
+     "max": 20,
+     "cut": 1.0,
+     "outline": 0.5,
+     "thin": 0.25,
+     "hatch": 0.18,
+     "dim": 0.25,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 5
+    },
+    {
+     "max": 50,
+     "cut": 0.7,
+     "outline": 0.35,
+     "thin": 0.25,
+     "hatch": 0.13,
+     "dim": 0.18,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 100,
+     "cut": 0.5,
+     "outline": 0.35,
+     "thin": 0.18,
+     "hatch": 0.13,
+     "dim": 0.13,
+     "tag": 3.5,
+     "dim_text": 2.5,
+     "grid_text": 3.5
+    },
+    {
+     "max": 1000000000.0,
+     "cut": 0.35,
+     "outline": 0.25,
+     "thin": 0.13,
+     "hatch": 0.1,
+     "dim": 0.13,
+     "tag": 2.5,
+     "dim_text": 1.8,
+     "grid_text": 2.5
+    }
+   ]
+  }
+ },
+ "countries": {
+  "ae": "iso",
+  "ar": "iso",
+  "at": "din",
+  "au": "as",
+  "be": "iso",
+  "br": "iso",
+  "ca": "ncs",
+  "ch": "din",
+  "cn": "gb",
+  "cz": "iso",
+  "de": "din",
+  "dk": "iso",
+  "es": "iso",
+  "fi": "iso",
+  "fr": "nf",
+  "id": "iso",
+  "ie": "bs",
+  "in": "iso",
+  "it": "iso",
+  "jp": "jis",
+  "kr": "iso",
+  "kz": "gost",
+  "mx": "iso",
+  "nl": "iso",
+  "no": "iso",
+  "nz": "as",
+  "pl": "iso",
+  "pt": "iso",
+  "ru": "gost",
+  "sa": "iso",
+  "se": "iso",
+  "sg": "bs",
+  "tr": "iso",
+  "tw": "jis",
+  "ua": "gost",
+  "uk": "bs",
+  "us": "ncs",
+  "uy": "iso",
+  "vn": "iso",
+  "za": "iso"
+ }
+}

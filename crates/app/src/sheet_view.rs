@@ -967,7 +967,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 rgb,
                 layer,
             } => {
-                let w = (*weight as f32 * k).clamp(0.5, 8.0);
+                let w = ddc_io::sheets::screen_width(*weight, f64::from(k));
                 let pts: Vec<Pos2> = pts.iter().map(sp).collect();
                 let bb = Rect::from_points(&pts);
                 if !bb.expand(w).intersects(rect) {
