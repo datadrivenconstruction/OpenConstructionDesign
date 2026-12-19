@@ -597,6 +597,7 @@ impl Ext {
             f.solids.iter().any(|s| s.name == n)
                 || self.nests.iter().any(|s| s.name == n)
                 || f.symbols.iter().any(|s| s.name.as_deref() == Some(n))
+                || f.connectors.iter().any(|c| c.name == n)
         };
         repeat::check(&self.groups, &member, &|n| member(n) || known_geo(n)).map_err(|(n, m)| err(&n, m))?;
         for s in f.solids.iter().filter(|s| s.void) {
