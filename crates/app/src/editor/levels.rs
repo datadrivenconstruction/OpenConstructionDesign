@@ -465,7 +465,7 @@ impl Editor {
     /// Meshes of `scene_all`; only the other levels whose bodies changed since `cache` are built.
     pub(crate) fn level_meshes(&mut self, cache: &mut super::level_scenes::LevelScenes) -> Vec<std::sync::Arc<ddc_render::SceneMesh>> {
         let span = ddc_model::perf::span("compose.walls");
-        let mut meshes = self.scene_drawn().meshes;
+        let mut meshes = cache.own_bodies(self).unwrap_or_else(|| self.scene_drawn().meshes);
         drop(span);
         crate::topo::append_scene(self, &mut meshes);
         let (cur, z0) = (self.level, self.elevation);

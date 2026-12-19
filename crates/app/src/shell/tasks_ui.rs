@@ -255,6 +255,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         ctx.request_repaint();
         crate::web_files::pump(app);
     }
+    app.ed.index_step();
+    if app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
+        ctx.request_repaint_after(Duration::from_millis(50));
+    }
     if app.ed.heavy.is_some() {
         ctx.request_repaint_after(Duration::from_millis(50));
         if app.ed.pump_heavy().is_some() {

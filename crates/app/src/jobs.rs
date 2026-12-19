@@ -221,6 +221,17 @@ impl<T: Send + 'static> Job<T> {
     where
         F: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
     {
+        Self::spawn_sized(title, None, work)
+    }
+
+    /// [`Self::spawn`] for a large build: an explicit stack size for deep recursion, and its
+    /// working memory goes back to the system at the end.
+    pub fn spawn_sized<F>(title: &'static str, stack: Option<usize>, work: F) -> Self
+    where
+        F: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
+    {
+        #[cfg(target_arch = "wasm32")]
+        let _ = stack;
         let ctl = Progress::new();
         let (tx, rx) = channel();
         let c = ctl.clone();
@@ -242,12 +253,16 @@ impl<T: Send + 'static> Job<T> {
         #[cfg(not(target_arch = "wasm32"))]
         let tx_panic = tx.clone();
         #[cfg(not(target_arch = "wasm32"))]
-        let spawned = spawn_guarded(
+        let spawned = spawn_guarded_sized(
             &format!("job-{title}"),
+            stack,
             move || {
                 // kernel loops see the job's cancel flag
                 let tok = c.token();
                 let _ = tx.send(ddc_geom::cancel::scope(&tok, || work(&c)));
+                if stack.is_some() {
+                    give_back();
+                }
             },
             move |msg| {
                 let _ = tx_panic.send(Err(msg));
@@ -339,6 +354,20 @@ pub fn run_later() -> bool {
         f();
     }
     LATER.with(|q| !q.borrow().is_empty())
+}
+
+/// The C library of Linux keeps what a thread freed for that thread's own later use, and these
+/// threads end: without this each large build would add its working memory to the process.
+#[cfg(not(target_arch = "wasm32"))]
+fn give_back() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn malloc_trim(pad: usize) -> i32;
+        }
+        // SAFETY: takes no pointer and may be called from any thread.
+        unsafe { malloc_trim(0) };
+    }
 }
 
 fn log_spawn(e: &std::io::Error) {
