@@ -457,6 +457,9 @@ pub struct Solid {
     /// Bodies or groups a void cuts, `all`, and `wall` for the host wall. None: every body, or in
     /// a family on a wall the wall alone.
     pub cuts: Option<Vec<String>>,
+    /// The body this one lies in on purpose (a bar in concrete, a bolt through a member): it may
+    /// be hidden there; it is drawn and counted all the same.
+    pub inside: Option<String>,
     /// `alt`: another level-of-detail picture of other solids; drawn, not counted in volume.
     pub alt: bool,
     pub material: Option<MatRef>,
@@ -1905,6 +1908,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut cuts: Option<Vec<String>> = None;
+    let mut inside: Option<String> = None;
     let mut alt = false;
     let mut pattern = Repeat::default();
     let mut vary = sweep::Vary::default();
@@ -1966,6 +1970,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         }
                         cuts = Some(names);
                     }
+                    "inside" if !a.trim().is_empty() => inside = Some(a.trim().to_string()),
                     w if pattern.clause(w, a)? => {}
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
@@ -2081,6 +2086,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         shape,
         void,
         cuts,
+        inside,
         alt,
         material,
         vis: v,

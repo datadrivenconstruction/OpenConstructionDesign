@@ -452,6 +452,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             }
             v => vec![text(v, &p("cuts"))?],
         },
+        inside: opt_text(o.get("inside"), &p("inside"))?,
         material: opt_text(o.get("mat"), &p("mat"))?,
         pattern: pattern(o, path)?,
         detail: detail(o.get("detail"), &p("detail"))?,

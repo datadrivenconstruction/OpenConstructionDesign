@@ -50,3 +50,31 @@ fn a_word_means_its_parts_whatever_they_are_called() {
     assert!(means("Benches", "bench") && !means("Top", "leg"));
     assert!(means("Shelves", "shelf") && means("Knives", "knife"));
 }
+
+#[test]
+fn a_part_said_to_lie_inside_another_is_no_overlap_and_still_counts() {
+    let post = |inside: &str| {
+        Family::parse(&format!(
+            "family Post\nparam Concrete material type \"Concrete\"\nparam Steel material type \"Steel\"\n\
+             extrude Column rect(0, 0, 300mm, 300mm) z(0, 3m) mat(Concrete)\n\
+             extrude Bars circle(50mm, 50mm, 8mm) z(50mm, 2.95m) grid(2, 2, 200mm, 200mm) mat(Steel){inside}\n"
+        ))
+        .unwrap()
+    };
+    let spec = json!({"parts": {"bar": {"count": 4}}});
+    let hidden = check(&post(""), &spec);
+    assert!(hidden.misses.iter().any(|m| m.contains("lies wholly inside Column") && m.contains("inside: Column")), "{:?}", hidden.misses);
+    let meant = check(&post(" inside(Column)"), &spec);
+    assert!(meant.misses.is_empty(), "{:?}", meant.misses);
+    // the bars are drawn and counted
+    let f = post(" inside(Column)");
+    let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap();
+    assert_eq!(b.parts.iter().filter(|p| p.name == "Bars").count(), 4);
+    let bars = 4.0 * std::f64::consts::PI * 0.008 * 0.008 * 2.9;
+    assert!((b.volume - (0.09 * 3.0 + bars)).abs() < 1e-4, "{}", b.volume);
+    // a name that is no body is refused with the bodies there are
+    let e = Family::parse("family P\nextrude A rect(0, 0, 1m, 1m) z(0, 1m)\nextrude B rect(0, 0, 1m, 1m) z(0, 1m) inside(C)\n")
+        .map_err(|e| e.to_string())
+        .and_then(|f| f.build(&f.resolve(&[], &[]).map_err(|e| e.to_string())?, Lod::Medium).map(|_| ()).map_err(|e| e.to_string()));
+    assert!(e.as_ref().is_err_and(|m| m.contains("inside: no body C to lie in; the bodies are A")), "{e:?}");
+}

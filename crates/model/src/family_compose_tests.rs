@@ -321,3 +321,19 @@ fn a_material_or_a_connector_named_like_a_part_takes_a_name_of_its_own() {
     assert_eq!(p.def["forms"][0]["pattern"], "array(FinsCount, 20mm, 0, 0)");
     assert!(p.def.to_string().contains("100mm * FinsCount"), "{}", p.def);
 }
+
+#[test]
+fn the_type_of_the_size_asked_is_placed_first() {
+    let p = prepare(&json!({
+        "name": "Panel", "category": "generic", "unit": "mm",
+        "params": [{"name": "Width", "type": "length", "default": 900}],
+        "forms": [{"name": "Board", "extrude": {"rect": [0, 0, "Width", 40]}, "z": [0, 2000]}],
+        "sizes": {"params": ["Width"], "rows": {"900 wide": [900], "1000 wide": [1000], "1200 wide": [1200]}}
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["types"][0]["name"], "900 wide", "{}", p.def["types"]);
+    let mut m = Model::open(":memory:").unwrap();
+    let (id, _) = m.define_family_json(&p.def.to_string()).unwrap().unwrap();
+    // placing without a type takes the first one
+    assert_eq!(m.comp_types(id).unwrap()[0].1, "900 wide");
+}

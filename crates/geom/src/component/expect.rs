@@ -124,7 +124,7 @@ pub fn check(f: &Family, spec: &J) -> Score {
     let floats: Vec<&String> = found.iter().filter(|c| c.contains(" floats: ")).collect();
     s.item(floats.is_empty(), || floats.iter().map(|c| c.as_str()).collect::<Vec<_>>().join("; "));
     let mut found = vec![];
-    crossing(&b, &bs, &mut found);
+    crossing(f, &b, &bs, &mut found);
     s.item(found.is_empty(), || found.join("; "));
     let bare: Vec<&str> = bs.iter().map(|x| &b.parts[x.part]).filter(|p| p.material.trim().is_empty()).map(|p| p.name.as_str()).collect();
     s.item(bare.is_empty(), || format!("parts without a material: {}", bare.join(", ")));
