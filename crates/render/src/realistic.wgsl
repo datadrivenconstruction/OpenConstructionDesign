@@ -298,6 +298,8 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     let selected = is_selected(i.elem);
     let hovered = is_hovered(i.elem);
     var n = normalize(i.nrm);
+    // round bodies carry corner normals (shade.rs), as in the plain styles
+    if ((i.tag & 0xF0008000u) == 0x8000u) { n = normalize(i.snrm); }
     let to_eye = u.eye.xyz - i.world;
     if (dot(n, to_eye) < 0.0) { n = -n; }
     if ((i.tag & 0xF0000000u) == 0x10000000u) {

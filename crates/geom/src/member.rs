@@ -69,6 +69,11 @@ fn rect(y0: f64, z0: f64, y1: f64, z1: f64) -> Vec<V2> {
     vec![v2(y0, z0), v2(y1, z0), v2(y1, z1), v2(y0, z1)]
 }
 
+/// Facets of a round section of radius `r` (`tess` rule, at least [`CIRCLE_SEGS`]).
+fn round_segs(r: f64) -> usize {
+    crate::tess::turn_segments(r, crate::gsolid::VIEW_SAG, CIRCLE_SEGS)
+}
+
 fn circle(r: f64, n: usize) -> Vec<V2> {
     (0..n)
         .map(|i| {
@@ -114,7 +119,7 @@ impl Shape {
     pub fn rings(&self) -> (Vec<V2>, Option<Vec<V2>>) {
         match *self {
             Shape::Rect { b, h } => (rect(-b / 2.0, -h / 2.0, b / 2.0, h / 2.0), None),
-            Shape::Circle { d } => (circle(d / 2.0, CIRCLE_SEGS), None),
+            Shape::Circle { d } => (circle(d / 2.0, round_segs(d / 2.0)), None),
             Shape::I { h, b, tw, tf } => {
                 let (y, z, w) = (b / 2.0, h / 2.0, tw / 2.0);
                 let zi = z - tf;
@@ -184,9 +189,9 @@ impl Shape {
                 )
             }
             Shape::Pipe { d, t } => {
-                let mut i = circle(d / 2.0 - t, CIRCLE_SEGS);
+                let mut i = circle(d / 2.0 - t, round_segs(d / 2.0));
                 i.reverse();
-                (circle(d / 2.0, CIRCLE_SEGS), Some(i))
+                (circle(d / 2.0, round_segs(d / 2.0)), Some(i))
             }
             Shape::Tube { h, b, t } => {
                 let (y, z) = (b / 2.0, h / 2.0);

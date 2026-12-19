@@ -7,8 +7,14 @@ use crate::scene::{SceneMesh, TAG_SMOOTH};
 use glam::Vec3;
 use std::collections::HashMap;
 
-/// Faces meeting at more than this angle keep a hard edge (the same limit as the drawn creases).
-const SMOOTH_COS: f32 = 0.906; // 25 degrees
+/// Faces meeting at more than this angle keep a hard edge; the same as `ddc_geom::tess::CREASE_DEG`,
+/// above every facet turn of a tessellated round.
+pub const CREASE_DEG: f32 = 30.0;
+
+/// Cosine of [`CREASE_DEG`].
+pub fn crease_cos() -> f32 {
+    CREASE_DEG.to_radians().cos()
+}
 /// Larger meshes keep flat shading: the hashing is not worth it for them.
 const MAX_TRIS: usize = 40_000;
 
@@ -42,6 +48,7 @@ pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
             at.entry(key(*q)).or_default().push(*c);
         }
     }
+    let smooth_cos = crease_cos();
     let mut changed = false;
     let out = tris
         .iter()
@@ -53,7 +60,7 @@ pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
                 }
                 let mut s = Vec3::ZERO;
                 for o in &at[&key(q)] {
-                    if o.normalize_or_zero().dot(f) >= SMOOTH_COS {
+                    if o.normalize_or_zero().dot(f) >= smooth_cos {
                         s += *o;
                     }
                 }
@@ -112,6 +119,20 @@ mod tests {
         let mut m = tube(4);
         m.triangles.extend(m.triangles.clone());
         assert!(corner_normals(&m).is_none());
+    }
+
+    #[test]
+    fn coarse_facets_are_smooth_and_real_edges_stay_sharp() {
+        // the coarse level gives 24 facets (15 degrees); a 36 degree turn is a real edge
+        assert!(corner_normals(&tube(24)).is_some());
+        assert!(corner_normals(&tube(10)).is_none());
+        assert!((crease_cos() - 30f32.to_radians().cos()).abs() < 1e-6);
+    }
+
+    #[test]
+    fn realistic_style_shades_round_bodies_with_corner_normals() {
+        let src = include_str!("realistic.wgsl");
+        assert!(src.contains("if ((i.tag & 0xF0008000u) == 0x8000u) { n = normalize(i.snrm); }"));
     }
 
     #[test]
