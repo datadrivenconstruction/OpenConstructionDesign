@@ -258,7 +258,7 @@ const NOTE_STEP: f64 = 8.5;
 pub(super) const DETAIL_SCALE: f64 = 10.0;
 
 /// Room kept at a crop edge for the wall's dimension chains, m at the detail scale.
-const DIM_ROOM: f64 = 0.27;
+const DIM_ROOM: f64 = 0.22;
 /// How far inside the crop a break line stands and how far its notch reaches, m.
 const BREAK_IN: f64 = 0.015;
 const BREAK_NOTCH: f64 = 0.025;
@@ -332,12 +332,14 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         let x = (col - 0.08 - 0.06 * i as f64).max(b[0] + 0.02);
         out.push(note((x, (b[1] + b[3]) / 2.0), (col + half(&s), under - step * (i as f64 + 0.7)), s));
     }
-    let face = walls.values().map(|w| w.0[2]).fold(f64::NEG_INFINITY, f64::max);
-    if face.is_finite() {
+    // level marks stand outside the wall, clear of the name column, where the wall goes on above
+    let face = walls.values().map(|w| w.0[0]).fold(f64::INFINITY, f64::min);
+    if face.is_finite() && face - 0.21 > c[0] {
         for (name, z) in levels {
-            if *z > c[1] + 0.15 && *z < c[3] - DIM_ROOM {
-                let a = (face + 0.02, *z);
-                out.push(ViewPrim::Level { name: name.clone(), elevation: *z, a, b: (a.0 + 0.25, *z) });
+            let above = walls.values().any(|w| w.0[1] <= *z && w.0[3] > z + 0.3);
+            if above && *z > c[1] + 0.15 && *z < c[3] - DIM_ROOM {
+                let a = (face - 0.02, *z);
+                out.push(ViewPrim::Level { name: name.clone(), elevation: *z, a, b: (a.0 - 0.18, *z) });
             }
         }
     }
@@ -391,27 +393,32 @@ pub(super) fn detail_chain(walls: &[[f64; 4]], c: [f64; 4]) -> Vec<ViewPrim> {
 /// Break lines where the cut parts run out of crop `c`: one across each run of touching parts
 /// at each edge, a straight thin line with a notch in its middle, standing just inside the edge.
 pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4]) -> Vec<ViewPrim> {
-    let mut boxes = vec![];
-    for p in prims {
-        let ViewPrim::SectionCut { rings, .. } = p else { continue };
-        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-        for q in rings {
-            b = [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)];
-        }
-        if b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1] {
-            boxes.push(b);
-        }
-    }
+    let rings: Vec<&Vec<P>> = prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::SectionCut { rings, .. } => Some(rings),
+            _ => None,
+        })
+        .collect();
     let mut out = vec![];
     // (edge coordinate, inward sign, whether the edge is horizontal)
     let edges: [(f64, f64, bool); 4] = [(c[3], -1.0, true), (c[1], 1.0, true), (c[0], 1.0, false), (c[2], -1.0, false)];
     for (at, inward, horizontal) in edges {
-        let mut runs: Vec<[f64; 2]> = boxes
-            .iter()
-            .filter(|b| if horizontal { b[1] < at && b[3] > at } else { b[0] < at && b[2] > at })
-            .map(|b| if horizontal { [b[0].max(c[0]), b[2].min(c[2])] } else { [b[1].max(c[1]), b[3].min(c[3])] })
-            .filter(|r| r[1] - r[0] > 1e-4)
-            .collect();
+        // where each outline crosses the edge line: the stretches inside it, cut to the crop
+        let (lo, hi) = if horizontal { (c[0], c[2]) } else { (c[1], c[3]) };
+        let mut runs: Vec<[f64; 2]> = vec![];
+        for r in &rings {
+            let mut xs: Vec<f64> = vec![];
+            for i in 0..r.len() {
+                let (a, b) = (r[i], r[(i + 1) % r.len()]);
+                let (pa, pb, qa, qb) = if horizontal { (a.1, b.1, a.0, b.0) } else { (a.0, b.0, a.1, b.1) };
+                if (pa > at) != (pb > at) {
+                    xs.push(qa + (at - pa) / (pb - pa) * (qb - qa));
+                }
+            }
+            xs.sort_by(f64::total_cmp);
+            runs.extend(xs.chunks_exact(2).map(|w| [w[0].max(lo), w[1].min(hi)]).filter(|r| r[1] - r[0] > 1e-4));
+        }
         runs.sort_by(|a, b| a[0].total_cmp(&b[0]));
         let mut merged: Vec<[f64; 2]> = vec![];
         for r in runs {
