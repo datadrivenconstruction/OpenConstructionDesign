@@ -210,6 +210,19 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
             false => ProfileDef::Line(line::<2>(Some(p), &path)?),
         });
     }
+    if let Some(t) = o.get("letters") {
+        let p = format!("{path}/letters");
+        let a = arr(Some(t), &p)?;
+        if !matches!(a.len(), 4 | 5) {
+            return Err(rej(&p, "letters is [\"text {Param}\", cx, cy, height] or with the most width it may take as the 5th value"));
+        }
+        let say = match &a[0] {
+            J::Number(n) => n.to_string(),
+            x => text(Some(x), &format!("{p}/0"))?,
+        };
+        let v = a.iter().enumerate().skip(1).map(|(k, x)| expr(Some(x), &format!("{p}/{k}"))).collect::<Result<_, _>>()?;
+        return Ok(ProfileDef::Letters(say, v));
+    }
     for (name, n) in define::CURVES {
         if let Some(c) = o.get(name) {
             let p = format!("{path}/{name}");
@@ -221,7 +234,7 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
             return Ok(ProfileDef::Curve(name.to_string(), v));
         }
     }
-    Err(rej(path, "profile must be rect, circle, poly, ngon, ring, frame, rrect, ellipse, superellipse or egg"))
+    Err(rej(path, "profile must be rect, circle, poly, ngon, ring, frame, rrect, ellipse, superellipse, egg or letters"))
 }
 
 fn param(v: &J, path: &str) -> Result<ParamDef, Rejection> {

@@ -742,6 +742,8 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                 ("arc", J::Array(a)) => a.iter_mut().enumerate().for_each(|(i, y)| {
                     walk(y, if i == 0 { u.map(|_| "deg") } else { u }, format!("{path}/{k}/{i}"), out)
                 }),
+                // the text itself is none
+                ("letters", J::Array(a)) => a.iter_mut().enumerate().skip(1).for_each(|(i, y)| walk(y, u, format!("{path}/{k}/{i}"), out)),
                 ("each", J::Array(a)) => a.iter_mut().enumerate().skip(2).for_each(|(i, y)| walk(y, u, format!("{path}/{k}/{i}"), out)),
                 // the 5th value of these profiles is a plain number (exponent, egg factor)
                 ("superellipse" | "egg", J::Array(a)) => {
@@ -1020,7 +1022,7 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
             _ => {}
         }
     }
-    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family", "parts", "cuts"];
+    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family", "parts", "cuts", "letters"];
     for list in ["params", "refs", "constraints", "forms", "connectors", "symbols", "nests", "groups"] {
         let Some(items) = list_mut(o, list) else { continue };
         for it in items.iter_mut() {
