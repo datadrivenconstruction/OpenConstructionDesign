@@ -671,13 +671,14 @@ impl Model {
         Ok(self.clash_input(p)?.run(&|_, _| true))
     }
 
-    /// Where services lie in each other or in a beam or column. Two runs of one network that
+    /// Where services lie in each other or in the structure: beams and columns, walls and slabs
+    /// where no opening lets them through. Two runs of one network that
     /// meet at their common joint are no crossing: the fitting there belongs to both.
     pub fn mep_crossings(&self) -> Result<Vec<ClashHit>, Error> {
         const SERVICES: [&str; 4] = ["duct", "pipe", "conduit", "tray"];
         let hits = self.clash_find(&ClashParams {
             a: ClashSide::cats(&SERVICES),
-            b: ClashSide::cats(&["duct", "pipe", "conduit", "tray", "column", "beam"]),
+            b: ClashSide::cats(&["duct", "pipe", "conduit", "tray", "column", "beam", "wall", "slab"]),
             tolerance: 0.01,
             clearance: false,
         })?;

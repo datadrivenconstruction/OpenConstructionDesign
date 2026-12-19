@@ -131,11 +131,11 @@ fn score(m: &Model, s: &mut Score) {
     s.first.extend(net.open_ends.iter().take(4).map(|e| format!("open end run {} {:?}", e.0, e.1)));
     let systems: BTreeMap<i64, String> = m.mep_systems().unwrap().into_iter().map(|s| (s.id, s.name)).collect();
     let name = |k: &(String, i64)| match k.0.as_str() {
-        "beam" | "column" => k.0.clone(),
+        "beam" | "column" | "wall" | "slab" => k.0.clone(),
         _ => systems[&m.mep_run(k.1).unwrap().system].clone(),
     };
     for h in m.mep_crossings().unwrap() {
-        let structure = [&h.a.0, &h.b.0].iter().any(|k| matches!(k.as_str(), "column" | "beam"));
+        let structure = [&h.a.0, &h.b.0].iter().any(|k| matches!(k.as_str(), "column" | "beam" | "wall" | "slab"));
         if structure {
             s.clash_structure += 1;
         } else {
@@ -389,6 +389,14 @@ fn after(name: &str) -> Score {
     }
     let told: u64 = s.replies[0]["crossings"].as_array().unwrap().iter().map(|c| c["count"].as_u64().unwrap()).sum();
     assert_eq!(told as usize, s.clash_services + s.clash_structure, "crossings the reply hides\n{l}");
+    // what the app itself checks after an Apply finds no run in the structure that this count misses
+    let found = ddc_model::checks::run_all(&ed.model, Some(&["clashes"]), &ddc_model::checks::CheckScope::All, 500).unwrap();
+    let hit = found.iter().filter(|f| f.measure.as_ref().is_some_and(|v| v.unit == "m3" && v.value > 1e-6) && f.elements.iter().any(|e| e.0 == "mep_run"));
+    let hit: Vec<_> = hit.map(|f| (&f.elements, f.at)).collect();
+    for h in &hit {
+        println!("MEP-CHECK {name} {h:?}");
+    }
+    assert_eq!(hit.len(), s.clash_structure, "{hit:?}\n{l}");
     assert!(s.cabled > 0 && s.fullest <= ddc_model::cable_fill_limit() + 1e-6, "{l}");
     assert_eq!(level_drains(&ed.model), Vec::<String>::new(), "{l}");
     let told = named(&s.replies[0]);
