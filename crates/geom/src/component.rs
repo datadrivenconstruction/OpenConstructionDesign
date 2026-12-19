@@ -2041,3 +2041,27 @@ pub fn cache_key(r: &Resolved) -> String {
         .collect::<Vec<_>>()
         .join(";")
 }
+
+#[cfg(test)]
+mod hole_probe {
+    use super::*;
+    #[test]
+    fn hole_probe_prints_where_the_time_goes() {
+        let mut out = vec![];
+        for (n, def) in [
+            ("bin", "family Bin\nextrude Body ring(0, 0, 210mm, 208mm) z(60mm, 840mm)\nvoid Holes circle(0, 160mm, 9mm) z(200mm, 215mm) dir(x) polar(24, 0, 0) array(10, 0, 0, 63mm)\n"),
+            ("plate", "family Plate\nextrude Body rect(0, 0, 2m, 1m) z(0, 5mm)\nvoid Holes circle(50mm, 50mm, 10mm) z(-5mm, 10mm) grid(20, 12, 90mm, 80mm)\n"),
+        ] {
+            let f = Family::parse(def).unwrap_or_else(|e| panic!("{n}: {e}"));
+            let r = f.resolve(&[], &[]).unwrap();
+            for lod in [Lod::Medium, Lod::Fine] {
+                let t = web_time::Instant::now();
+                let b = f.build_shown(&r, lod).unwrap_or_else(|e| panic!("{n}: {e}"));
+                let ms = t.elapsed().as_millis();
+                let laps = crate::csg2::LAPS.with(|l| std::mem::take(&mut *l.borrow_mut()));
+                out.push(format!("{n} {lod:?} total={ms} tris={} laps={laps:?}", b.mesh.triangles.len()));
+            }
+        }
+        panic!("PROBE\n{}", out.join("\n"));
+    }
+}

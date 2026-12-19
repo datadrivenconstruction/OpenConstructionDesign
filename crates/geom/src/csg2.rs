@@ -695,9 +695,20 @@ impl Dsu {
     }
 }
 
+thread_local! { pub static LAPS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) }; }
+struct Lap(web_time::Instant, String);
+impl Lap {
+    fn lap(&mut self, n: &str) {
+        self.1 += &format!(" {n}={}", self.0.elapsed().as_millis());
+        self.0 = web_time::Instant::now();
+    }
+}
+
 /// `a op b` on closed, consistently oriented triangle meshes. Neither mesh is changed.
 pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool, MeshBoolError> {
+    let mut lap = Lap(web_time::Instant::now(), format!("{}+{}", a.triangles.len(), b.triangles.len()));
     let mut ctx = Ctx::new(a, b, tol)?;
+    lap.lap("new");
     let (na, n) = (ctx.na, ctx.tris.len());
     let boxes: Vec<(V3, V3)> = (0..n).map(|t| tri_box(ctx.corners(t))).collect();
     let bvh_a = Bvh::new(boxes[..na].to_vec());
@@ -710,6 +721,7 @@ pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool
             return Err(MeshBoolError::SelfIntersecting { which });
         }
     }
+    lap.lap("self");
     let mut cand = Vec::new();
     for ia in 0..na {
         // a stop gives no solid; the caller tells it from a real failure by `cancel::requested`
@@ -721,6 +733,8 @@ pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool
             ctx.pair(ia, na + j as usize);
         }
     }
+    lap.lap("pairs");
+    lap.1 += &format!(" maxseg={}", ctx.segs.iter().map(|s| s.len()).max().unwrap_or(0));
     let mut frags: [Vec<Frag>; 2] = [Vec::with_capacity(na), Vec::with_capacity(n - na)];
     let mut fixed: [HashSet<(u32, u32)>; 2] = Default::default();
     for t in 0..n {
@@ -746,6 +760,7 @@ pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool
             });
         }
     }
+    lap.lap("split");
     for s in 0..2 {
         if crate::cancel::requested() {
             return Err(MeshBoolError::OpenResult);
@@ -756,12 +771,17 @@ pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool
     if crate::cancel::requested() {
         return Err(MeshBoolError::OpenResult);
     }
+    lap.lap("classify");
     let mut out = assemble(&ctx, &frags, op);
+    lap.lap("assemble");
     // planar faces come back as fragments of every earlier split; refilled from their boundary
     // loops they hold boundary + 2 * holes - 2 triangles, so repeated cuts stay linear
     let all = vec![true; out.positions.len()];
     crate::face_fill::refill_flat_faces(&mut out, &all, 0);
+    lap.lap("refill");
     flip_caps(&mut out, tol.length);
+    lap.lap("caps");
+    LAPS.with(|l| l.borrow_mut().push(lap.1.clone()));
     if !out.is_watertight() {
         return Err(MeshBoolError::OpenResult);
     }
