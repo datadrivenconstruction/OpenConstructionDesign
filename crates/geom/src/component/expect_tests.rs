@@ -48,4 +48,5 @@ fn counts_sizes_contact_and_parameters_are_measured() {
 fn a_word_means_its_parts_whatever_they_are_called() {
     assert!(means("Legs", "leg") && means("FrontLeg", "legs") && means("GlassPanes", "glass"));
     assert!(means("Benches", "bench") && !means("Top", "leg"));
+    assert!(means("Shelves", "shelf") && means("Knives", "knife"));
 }

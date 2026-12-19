@@ -60,7 +60,9 @@ fn nums(v: &J) -> Option<Vec<Option<f64>>> {
 pub fn means(name: &str, word: &str) -> bool {
     let (n, w) = (name.to_lowercase(), word.to_lowercase());
     let stem = w.strip_suffix("es").filter(|s| s.ends_with(['s', 'x', 'h'])).or(w.strip_suffix('s')).unwrap_or(&w);
-    n.contains(stem)
+    // a plural in -ves: shelf, shelves
+    let ves = stem.strip_suffix("fe").or(stem.strip_suffix('f')).map(|s| format!("{s}ves"));
+    n.contains(stem) || ves.is_some_and(|v| n.contains(&v))
 }
 
 fn build(f: &Family, vals: &[(String, Value)]) -> Result<Built, String> {
