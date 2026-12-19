@@ -1324,20 +1324,11 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             )?;
         }
         Target::MepRun(id) => {
-            let pts: String =
-                db.query_row("SELECT points FROM mep_run WHERE id=?1", [id], |r| r.get(0))?;
-            let pts = crate::parse_points(&pts)
-                .ok_or_else(|| Error::Invalid(format!("run {id}: bad points")))?;
-            let moved: Vec<(f64, f64, f64)> = pts
-                .iter()
-                .map(|&(x, y, z)| {
-                    let p = xf.p((x, y));
-                    (p.0, p.1, z)
-                })
-                .collect();
+            let mut s = crate::mep::read_run(db, id)?;
+            s.map_plan(xf.m, |p| xf.p(p));
             db.execute(
-                "UPDATE mep_run SET points=?2 WHERE id=?1",
-                params![id, crate::points_text(&moved)],
+                "UPDATE mep_run SET points=?2,roll=?3 WHERE id=?1",
+                params![id, crate::points_text(&s.points), s.roll],
             )?;
         }
         Target::Solid(id) => crate::solids::transform(db, id, xf.m, xf.t)?,

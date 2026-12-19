@@ -312,9 +312,48 @@ fn degenerate_direction_gives_a_finite_frame() {
     assert!(sweep(Shape::Round { d: 0.1 }, &[], 8).positions.is_empty());
 }
 
+/// Both parts of a run cut anywhere keep the section of the whole, and a move in plan takes the
+/// section along: the corners of the moved run are the moved corners.
+#[test]
+fn a_cut_and_a_move_in_plan_keep_the_section() {
+    let same = |a: Frame, b: Frame| a.side.dot(b.side) > 1.0 - 1e-9 && a.up.dot(b.up) > 1.0 - 1e-9;
+    let runs = [
+        vec![v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 3.0), v3(0.0, 4.0, 3.0), v3(4.0, 4.0, 3.0)],
+        vec![v3(0.0, 0.0, 0.0), v3(3.0, 0.0, 0.0), v3(3.0, 0.0, 3.0), v3(3.0, 3.0, 3.0)],
+        vec![v3(0.0, 0.0, 3.0), v3(0.0, 0.0, 0.0)],
+        vec![v3(0.0, 0.0, 0.0), v3(2.0, 1.0, 0.0), v3(5.0, 1.0, 0.0)],
+    ];
+    for w in &runs {
+        for roll in [0.0, 0.5] {
+            let f = leg_frames(w, Some(roll));
+            for k in 0..w.len() - 1 {
+                let c = (w[k] + w[k + 1]) * 0.5;
+                let head: Vec<V3> = w[..=k].iter().copied().chain([c]).collect();
+                let tail: Vec<V3> = [c].into_iter().chain(w[k + 1..].iter().copied()).collect();
+                let (_, h) = end_frames(&head, Some(part_roll(w, roll, &head)));
+                let (t, l) = end_frames(&tail, Some(part_roll(w, roll, &tail)));
+                assert!(same(h, f[k]) && same(t, f[k]) && same(l, f[f.len() - 1]), "{w:?} {roll} {k}");
+            }
+            let (s, c) = 0.7f64.sin_cos();
+            for m in [[[c, -s], [s, c]], [[0.0, -1.0], [1.0, 0.0]], [[-1.0, 0.0], [0.0, 1.0]], [[c, s], [s, -c]]] {
+                let to = |p: V3| v3(m[0][0] * p.x + m[0][1] * p.y, m[1][0] * p.x + m[1][1] * p.y, p.z);
+                let n: Vec<V3> = w.iter().map(|p| to(*p)).collect();
+                let g = leg_frames(&n, Some(moved_roll(w, roll, &n, m)));
+                for (a, b) in f.iter().zip(&g) {
+                    assert!(to(a.side).dot(b.side).abs() > 1.0 - 1e-9, "{w:?} {roll} {m:?}");
+                    assert!(to(a.up).dot(b.up) > 1.0 - 1e-9, "{w:?} {roll} {m:?}");
+                }
+            }
+        }
+    }
+    let (x, mir) = (&runs[3], [[-1.0, 0.0], [0.0, 1.0]]);
+    let n: Vec<V3> = x.iter().map(|p| v3(-p.x, p.y, p.z)).collect();
+    assert_eq!(moved_roll(x, 0.5, &n, mir), -0.5);
+}
+
 #[test]
 fn the_first_level_straight_after_a_riser_lies_flat() {
-    for (to, side) in [(v3(3.0, 0.0, 2.0), v3(0.0, 1.0, 0.0)), (v3(0.0, 3.0, 2.0), v3(1.0, 0.0, 0.0))] {
+    for (to, side) in [(v3(3.0, 0.0, 2.0), v3(0.0, 1.0, 0.0)), (v3(0.0, 3.0, 2.0), v3(-1.0, 0.0, 0.0)), (v3(-3.0, 0.0, 2.0), v3(0.0, -1.0, 0.0))] {
         let pts = [v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 2.0), to];
         let last = |roll| match route_rolled(&pts, &|_| 0.3, (0.0, 0.0), roll).unwrap().last() {
             Some(Piece::Straight { frame, .. }) => *frame,
@@ -324,6 +363,7 @@ fn the_first_level_straight_after_a_riser_lies_flat() {
         assert_eq!(last(None).side.z.abs() > 0.9, to.y == 0.0);
         // turned by hand it stands where it lay
         assert!(last(Some(PI / 2.0)).side.z.abs() > 1.0 - 1e-9);
+        assert!(last(Some(0.0)).up.z > 1.0 - 1e-9, "an open tray keeps its top up");
         let (f, l) = end_frames(&pts, Some(0.0));
         assert!(f.side.dot(side).abs() > 1.0 - 1e-9 && (l.side - last(Some(0.0)).side).len() < 1e-9);
         for p in &route_rolled(&pts, &|_| 0.3, (0.0, 0.0), Some(0.0)).unwrap() {

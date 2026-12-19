@@ -94,6 +94,16 @@ impl RunSpec {
             p
         }
     }
+    /// Moves every point in plan by `p`, of matrix `m` (a turn, a mirror or a uniform scale),
+    /// the section with it.
+    pub fn map_plan(&mut self, m: [[f64; 2]; 2], p: impl Fn((f64, f64)) -> (f64, f64)) {
+        let was = self.pts();
+        for q in &mut self.points {
+            let r = p((q.0, q.1));
+            *q = (r.0, r.1, q.2);
+        }
+        self.roll = self.roll.map(|r| mep::moved_roll(&was, r, &self.pts(), m));
+    }
     /// Elbow radius on the axis: the run's own, its catalogue pipe's, else the section default.
     pub fn radius(&self, normal_along_up: bool) -> f64 {
         if let Some(r) = self.bend {
@@ -623,6 +633,8 @@ struct Edge {
     nodes: [usize; 2],
     /// A true run end (0/1) or a tap (2).
     end_tag: [u8; 2],
+    /// The run's roll, for the part of the run this edge is.
+    roll: Option<f64>,
 }
 
 impl Model {
@@ -901,6 +913,7 @@ impl Model {
                 a.0.cmp(&b.0)
                     .then(((a.1 - p[a.0]).len()).total_cmp(&(b.1 - p[b.0]).len()))
             });
+            let from = edges.len();
             let mut cur = vec![p[0]];
             let mut tag0 = 0u8;
             let mut k = 0;
@@ -914,6 +927,7 @@ impl Model {
                         trim: [0.0; 2],
                         nodes: [0; 2],
                         end_tag: [tag0, 2],
+                        roll: specs[i].roll,
                     });
                     cur = vec![sp[k].1];
                     tag0 = 2;
@@ -928,7 +942,13 @@ impl Model {
                 trim: [0.0; 2],
                 nodes: [0; 2],
                 end_tag: [tag0, 1],
+                roll: specs[i].roll,
             });
+            if let (Some(r), false) = (specs[i].roll, sp.is_empty()) {
+                for e in &mut edges[from..] {
+                    e.roll = Some(mep::part_roll(p, r, &e.pts));
+                }
+            }
         }
         // nodes by tolerance grid
         let mut net = MepNetwork::default();
@@ -1012,7 +1032,7 @@ impl Model {
         // a fitting lies as the run it belongs to does where that keeps a roll
         let lies = |e: &Edge, end: usize, d: V3| -> Frame {
             let plain = mep::start_frame(d);
-            let Some(roll) = specs[e.spec].roll else { return plain };
+            let Some(roll) = e.roll else { return plain };
             let (first, last) = mep::end_frames(&e.pts, Some(roll));
             let side = if end == 0 { first.side } else { last.side };
             let side = if side.dot(plain.side) < -1e-9 { side * -1.0 } else { side };
@@ -1235,7 +1255,7 @@ impl Model {
         }
         for e in &edges {
             let s = &specs[e.spec];
-            let pieces = route_fitted(&e.pts, &|u| s.radius(u), (e.trim[0], e.trim[1]), s.roll)
+            let pieces = route_fitted(&e.pts, &|u| s.radius(u), (e.trim[0], e.trim[1]), e.roll)
                 .map_err(|x| {
                     let len: f64 = e.pts.windows(2).map(|w| (w[1] - w[0]).len()).sum();
                     let pts: Vec<String> = e
