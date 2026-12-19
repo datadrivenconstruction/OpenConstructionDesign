@@ -271,6 +271,7 @@ pub(super) fn write(
     let mut vtypes: BTreeMap<(String, i64), BTreeMap<String, String>> = BTreeMap::new();
     let mut on_type: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
     for (k, id, key, v, u) in rows {
+        let (k, id) = carrier(c, k, id);
         if key == crate::ifc::import::TYPE_SETS {
             if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(&(k.clone(), id))) {
                 on_type.insert((k, id), t.split(';').map(str::to_string).collect());
@@ -312,11 +313,13 @@ pub(super) fn write(
             continue;
         }
         let (set, name) = key.split_once('.').unwrap_or(("Properties", key.as_str()));
-        by.entry((k, id))
-            .or_default()
-            .entry(set.to_string())
-            .or_default()
-            .push((name.to_string(), v, u));
+        let fill = !c.fill_of.is_empty() && k == "opening";
+        let props = by.entry((k, id)).or_default().entry(set.to_string()).or_default();
+        if fill {
+            // the opening's own value comes after the one of its component and wins
+            props.retain(|p| p.0 != name);
+        }
+        props.push((name.to_string(), v, u));
     }
     // one Pset_WallCommon per wall: IsExternal is merged into it, replacing a stored value
     for (id, ext) in wall_ext {
@@ -668,6 +671,15 @@ fn depth(c: &mut Ctx, model: &ddc_model::Model) -> Result<(), String> {
     Ok(())
 }
 
+/// The row whose product carries the data of `(kind, id)`: the component of a door or window is
+/// written as the fill of its opening.
+fn carrier(c: &Ctx, kind: String, id: i64) -> (String, i64) {
+    match c.fill_of.get(&id).filter(|_| kind == "comp") {
+        Some(&opening) => ("opening".into(), opening),
+        None => (kind, id),
+    }
+}
+
 /// Product that carries the data of `(kind, id)`: a door or window opening has both an
 /// IfcOpeningElement and the IfcDoor/IfcWindow filling it; its data belongs to the filling.
 pub(super) fn target(c: &Ctx, kind: &str, id: i64) -> u32 {
@@ -754,10 +766,21 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
                     }
                 }
             }
+            if tables.contains(&"comp") {
+                for (comp, opening) in &c.fill_of {
+                    let on = ("opening".to_string(), *opening);
+                    let ty = model.type_of("comp", *comp).map_err(e)?;
+                    let v = ty.and_then(|(tt, tid)| vals.get(&(tt.to_string(), tid)));
+                    if let Some(v) = v.filter(|_| !got.iter().any(|g| g.0 == on)) {
+                        got.push((on, v.clone()));
+                    }
+                }
+            }
         } else {
             for (key, v) in &vals {
-                if c.prod.contains_key(key) {
-                    got.push((key.clone(), v.clone()));
+                let on = carrier(c, key.0.clone(), key.1);
+                if c.prod.contains_key(&on) && (on == *key || !vals.contains_key(&on)) {
+                    got.push((on, v.clone()));
                 }
             }
             // param_values is a HashMap: without this the entity numbering differs per export

@@ -752,6 +752,12 @@ impl PackSet {
         PackSet::from_files(&files)
     }
 
+    /// The packs shipped with the program, parsed once: they are compiled in and never change.
+    pub fn shipped() -> &'static PackSet {
+        static SET: std::sync::OnceLock<PackSet> = std::sync::OnceLock::new();
+        SET.get_or_init(PackSet::embedded)
+    }
+
     /// Reads packs from `(relative path, text)` pairs, `<pack id>/<file>`.
     pub fn from_files(files: &[(String, String)]) -> PackSet {
         let mut set = PackSet::default();

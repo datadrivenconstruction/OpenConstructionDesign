@@ -455,14 +455,17 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
         replace_wait: RENAME_WAIT,
     };
     // the worker opens the working file late: a project replaced before that must not take it away
-    let work = a.ed.project.work_hold();
+    let work = a.ed.project.save_hold();
     #[cfg(test)]
     let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn("save.job.save", move |c: &Arc<Progress>| {
-        let _work = work;
         #[cfg(test)]
         crate::export_job::hold(c, go);
-        Ok(job::run(&req, c, &mut |_| Ok(())))
+        let r = job::run(&req, c, &mut |_| Ok(()));
+        if let Some(w) = work {
+            w.end(r.as_ref().map_or_else(|f| f.cancelled, |_| true));
+        }
+        Ok(r)
     });
     a.save.running = Some(Running {
         job,

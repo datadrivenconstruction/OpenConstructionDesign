@@ -21,8 +21,8 @@ pub const HANDLERS: [(&str, Handler); 3] = [
     ("norms_programme", norms_programme),
 ];
 
-fn pack_of(c: &Core, a: &J) -> Result<(PackSet, NormPack), String> {
-    let set = PackSet::embedded();
+fn pack_of(c: &Core, a: &J) -> Result<(&'static PackSet, NormPack), String> {
+    let set = PackSet::shipped();
     let id = match a["pack"].as_str() {
         Some(p) => p.to_string(),
         None => c
@@ -142,7 +142,7 @@ pub fn with_pack_norms(c: &Core, pack: Option<&str>, mut spec: J) -> Result<J, S
     if id.is_empty() {
         return Ok(spec);
     }
-    let set = PackSet::embedded();
+    let set = PackSet::shipped();
     if !set.has(&id) {
         return Err(format!("no norm pack {id:?}; packs: {}", set.ids().join(", ")));
     }

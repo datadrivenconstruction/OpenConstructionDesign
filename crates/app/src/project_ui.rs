@@ -814,17 +814,27 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         };
     };
     let to = target.clone();
+    let held = a.ed.project.save_hold();
+    #[cfg(test)]
+    let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn("project.job.save", move |c: &Arc<Progress>| {
+        #[cfg(test)]
+        crate::export_job::hold(c, go);
         c.phase("project.stage.save", 0.0, 1.0);
         let mut step = |done: u64, total: u64| progress(c, done, total);
-        save_project_file(&work, &to, &mut step).map_err(|e| {
-            if c.is_cancelled() {
-                CANCELLED.to_string()
-            } else {
-                e.to_string()
-            }
-        })?;
-        crate::drawing::store::check_file(&to, want, &missing)?;
+        let r = save_project_file(&work, &to, &mut step)
+            .map_err(|e| {
+                if c.is_cancelled() {
+                    CANCELLED.to_string()
+                } else {
+                    e.to_string()
+                }
+            })
+            .and_then(|_| crate::drawing::store::check_file(&to, want, &missing));
+        if let Some(h) = held {
+            h.end(r.as_ref().map_or_else(|e| e == CANCELLED, |_| true));
+        }
+        r?;
         save_thumb(&to, &lines, logo.as_ref());
         crate::collab::versions_win::after_save(&to);
         Ok(())
@@ -1944,6 +1954,25 @@ mod tests {
         assert!(start_save(a, Some(p.clone())));
         wait_for_job(a);
         p
+    }
+
+    #[test]
+    fn a_project_replaced_before_the_save_starts_is_still_saved() {
+        let (mut a, d) = app("swap-early");
+        add_level(&mut a, "of the first project", 9.0);
+        let p = d.join("first.ddc");
+        let work = a.ed.project.work_path().unwrap().to_path_buf();
+        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        assert!(start_save(&mut a, Some(p.clone())));
+        a.ed.new_project().unwrap();
+        assert!(work.exists(), "the save still needs it");
+        go.store(true, std::sync::atomic::Ordering::Relaxed);
+        wait_for_job(&mut a);
+        let m = Model::open_copy(p.to_str().unwrap()).unwrap();
+        assert!(m.level_list().unwrap().iter().any(|l| l.1 == "of the first project"));
+        assert!(!has_level(&a, "of the first project") && a.ed.project.path().is_none());
+        assert!(!work.exists(), "goes with the save");
     }
 
     /// Each save that changed the project keeps a version beside it; a save of the same content

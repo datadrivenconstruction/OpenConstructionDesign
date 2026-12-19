@@ -1743,7 +1743,7 @@ impl Core {
         if let Some(b) = boxed {
             b.stop();
         }
-        super::tool_progress::end(&self.tools_now);
+        super::tool_progress::end_as(&self.tools_now, stopped || ran.is_err());
         let note = note.filter(|_| !tok.heard());
         if stopped {
             if let Some(was) = was {
