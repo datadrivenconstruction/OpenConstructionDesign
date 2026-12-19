@@ -18,6 +18,8 @@ use crate::job::Progress;
 
 /// Refinement stops growing a face beyond this many triangles.
 const MAX_TRI: usize = 200_000;
+/// In the strict mode a solid beyond this many triangles is refused.
+const MAX_STRICT_TRI: usize = 2_000_000;
 
 pub const SOLIDS: [&str; 4] = [
     "MANIFOLD_SOLID_BREP",
@@ -128,6 +130,9 @@ pub struct Tess<'a> {
     progress: Option<&'a Progress>,
     done: u64,
     pub cancelled: bool,
+    /// Faces whose loops leave the surface or run against the face are refused, and a loop
+    /// around the rest of a closed surface is read by its direction.
+    pub strict: bool,
 }
 
 impl<'a> Tess<'a> {
@@ -141,6 +146,7 @@ impl<'a> Tess<'a> {
             progress,
             done: 0,
             cancelled: false,
+            strict: false,
         }
     }
 
@@ -161,6 +167,10 @@ impl<'a> Tess<'a> {
         }
         for (f, flip) in fs {
             if self.cancelled {
+                break;
+            }
+            if self.strict && m.tri.len() > MAX_STRICT_TRI {
+                *self.skipped.entry("too many triangles".into()).or_default() += 1;
                 break;
             }
             if let Err(e) = self.face(f, flip, &mut m) {
@@ -220,7 +230,13 @@ impl<'a> Tess<'a> {
             None => newell(&loops, self.tol)?,
         };
         let uv: Vec<UvLoop> = loops.iter().map(|l| to_uv(&surf, l)).collect();
-        let (outer, holes) = domain(&surf, uv, sense, self.tol)?;
+        if self.strict {
+            let on = |l: &UvLoop| l.q.iter().zip(&l.p).all(|(q, p)| dist(surf.eval(*q), *p) <= 2.0 * self.tol);
+            if !uv.iter().all(on) {
+                return Err("edges leave their surface".into());
+            }
+        }
+        let (outer, holes) = domain(&surf, uv, sense, self.tol, self.strict)?;
         self.mesh(&surf, outer, holes, flip ^ !sense, m, id)
     }
 
@@ -483,7 +499,12 @@ impl<'a> Tess<'a> {
             }
         }
         if s.curved() {
-            refine(s, &mut q, &mut p, &mut tri, &bnd, tol);
+            if self.strict {
+                relax(s, &q, lo, span, &mut tri, &bnd);
+                seed(s, &mut q, &mut p, lo, span, &mut tri, &bnd, tol);
+                relax(s, &q, lo, span, &mut tri, &bnd);
+            }
+            refine(s, &mut q, &mut p, &mut tri, &bnd, tol, self.strict.then_some((lo, span)));
         }
         let mut n = 0;
         let mut map = vec![u32::MAX; q.len()];
@@ -517,12 +538,167 @@ fn mid2(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])]
 }
 
+/// Turns interior edges until the triangles are as round as the points allow (Delaunay, with the
+/// parameters scaled to lengths): long slivers across a round face would be split over and over.
+fn relax(s: &Surf, q: &[[f64; 2]], lo: [f64; 2], span: [f64; 2], tri: &mut [[usize; 3]], bnd: &HashSet<(usize, usize)>) {
+    let mid = [lo[0] + span[0] / 2.0, lo[1] + span[1] / 2.0];
+    let scale = [0, 1].map(|d| {
+        let (mut a, mut b) = (mid, mid);
+        a[d] -= span[d] * 1e-3;
+        b[d] += span[d] * 1e-3;
+        dist(s.eval(a), s.eval(b)) / (span[d] * 2e-3)
+    });
+    if !scale.iter().all(|x| x.is_finite() && *x > 0.0) {
+        return;
+    }
+    let at = |i: usize| [(q[i][0] - lo[0]) * scale[0], (q[i][1] - lo[1]) * scale[1]];
+    // twice the area and the scalar product of the corner at `o`
+    let corner = |o: usize, a: usize, b: usize| {
+        let (o, a, b) = (at(o), at(a), at(b));
+        let (u, w) = ([a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]]);
+        let l = (u[0].hypot(u[1]) * w[0].hypot(w[1])).max(1e-300);
+        ((u[0] * w[1] - u[1] * w[0]) / l, (u[0] * w[0] + u[1] * w[1]) / l)
+    };
+    let key = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
+    let mut of: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
+    for (i, t) in tri.iter().enumerate() {
+        for k in 0..3 {
+            of.entry(key(t[k], t[(k + 1) % 3])).or_default().push(i);
+        }
+    }
+    let mut todo: Vec<(usize, usize)> = of.keys().copied().collect();
+    todo.sort_unstable();
+    let mut left = tri.len().saturating_mul(tri.len()).clamp(1_000, 5_000_000);
+    while let Some(e) = todo.pop() {
+        if left == 0 {
+            break;
+        }
+        left -= 1;
+        let Some(&[t1, t2]) = of.get(&e).map(Vec::as_slice) else { continue };
+        if bnd.contains(&e) {
+            continue;
+        }
+        let Some(k) = (0..3).find(|&k| key(tri[t1][k], tri[t1][(k + 1) % 3]) == e) else { continue };
+        let (a, b, c) = (tri[t1][k], tri[t1][(k + 1) % 3], tri[t1][(k + 2) % 3]);
+        let Some(j) = (0..3).find(|&j| tri[t2][j] == b && tri[t2][(j + 1) % 3] == a) else { continue };
+        let d = tri[t2][(j + 2) % 3];
+        let ((sc, cc), (sd, cd)) = (corner(c, a, b), corner(d, b, a));
+        let turn = sc * cd + cc * sd < -1e-9;
+        if !turn || c == d || corner(d, c, a).0 <= 1e-9 || corner(d, b, c).0 <= 1e-9 || of.contains_key(&key(c, d)) {
+            continue;
+        }
+        tri[t1] = [a, d, c];
+        tri[t2] = [d, b, c];
+        of.remove(&e);
+        of.insert(key(c, d), vec![t1, t2]);
+        for (edge, from, to) in [(key(a, d), t2, t1), (key(b, c), t1, t2)] {
+            if let Some(x) = of.get_mut(&edge).and_then(|v| v.iter_mut().find(|x| **x == from)) {
+                *x = to;
+            }
+        }
+        todo.extend([key(a, d), key(d, b), key(b, c), key(c, a)]);
+    }
+}
+
+/// How far `x` lies from the surface at `q`; a shift along the surface counts for a quarter.
+fn off(s: &Surf, q: [f64; 2], x: V) -> f64 {
+    let d = sub(s.eval(q), x);
+    let Some(n) = s.normal(q) else { return len(d) };
+    let k = dot(d, n);
+    k.hypot((dot(d, d) - k * k).max(0.0).sqrt() / 4.0)
+}
+
+/// Puts a grid of points inside a round face, as wide as its curvature allows. Splitting alone
+/// would halve the edges of both directions and needs ten times the triangles.
+#[allow(clippy::too_many_arguments)]
+fn seed(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, lo: [f64; 2], span: [f64; 2], tri: &mut Vec<[usize; 3]>, bnd: &HashSet<(usize, usize)>, tol: f64) {
+    const PROBE: f64 = 16.0;
+    let mut n = [1.0f64; 2];
+    for d in 0..2 {
+        let h = span[d] / PROBE / 2.0;
+        for k in 0..25 {
+            let mut m = [lo[0] + span[0] * f64::from(k % 5) / 4.0, lo[1] + span[1] * f64::from(k / 5) / 4.0];
+            m[d] = m[d].clamp(lo[d] + h, lo[d] + span[d] - h);
+            let (mut a, mut b) = (m, m);
+            a[d] -= h;
+            b[d] += h;
+            let dev = off(s, m, lerp(s.eval(a), s.eval(b), 0.5));
+            let turn = match (s.normal(a), s.normal(b)) {
+                (Some(x), Some(y)) => dot(x, y).clamp(-1.0, 1.0).acos(),
+                _ => 0.0,
+            };
+            let parts = (dev / (0.45 * tol)).sqrt().max(turn / MAX_STEP);
+            n[d] = n[d].max((PROBE * parts).ceil());
+        }
+    }
+    if !(n[0] * n[1] > 1.0 && n[0] * n[1] <= (MAX_TRI / 2) as f64) {
+        return;
+    }
+    let grid = |x: [f64; 2]| [(x[0] - lo[0]) / span[0] * n[0], (x[1] - lo[1]) / span[1] * n[1]];
+    let mut used: HashSet<(i64, i64)> = HashSet::new();
+    for &(a, b) in bnd {
+        let (a, b) = (grid(q[a]), grid(q[b]));
+        let k = (2.0 * (a[0] - b[0]).abs().max((a[1] - b[1]).abs())).ceil() as usize + 1;
+        for i in 0..=k {
+            let t = i as f64 / k as f64;
+            let x = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            let r = x.map(f64::round);
+            if (x[0] - r[0]).abs().max((x[1] - r[1]).abs()) < 0.35 {
+                used.insert((r[0] as i64, r[1] as i64));
+            }
+        }
+    }
+    let cross2 = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let inside = |c: [[f64; 2]; 3], x: [f64; 2]| (0..3).all(|k| cross2(c[k], c[(k + 1) % 3], x) >= -1e-12);
+    // points of one straight row cannot be relaxed, so each is a little off its place
+    let shake = |h: i64| ((h.wrapping_mul(2_654_435_761) & 0xFFFF_FFFF) as f64 / 4_294_967_296.0 - 0.5) * 0.2;
+    let mut work: Vec<(usize, Vec<[f64; 2]>)> = vec![];
+    for (t, v) in tri.iter().enumerate() {
+        let c = v.map(|i| grid(q[i]));
+        let range = |d: usize| {
+            let (a, b) = c.iter().fold((f64::MAX, f64::MIN), |r, x| (r.0.min(x[d]), r.1.max(x[d])));
+            (a.ceil().max(1.0) as i64)..=(b.floor().min(n[d] - 1.0) as i64)
+        };
+        let mut pts = vec![];
+        for i in range(0) {
+            for j in range(1) {
+                let x = [i as f64 + shake(i * 7_919 + j), j as f64 + shake(j * 104_729 + i + 1)];
+                if inside(c, x) && used.insert((i, j)) {
+                    pts.push(x);
+                }
+            }
+        }
+        work.push((t, pts));
+    }
+    while let Some((t, mut pts)) = work.pop() {
+        if pts.is_empty() {
+            continue;
+        }
+        let x = pts.swap_remove(pts.len() / 2);
+        let k = q.len();
+        q.push([lo[0] + x[0] / n[0] * span[0], lo[1] + x[1] / n[1] * span[1]]);
+        p.push(s.eval(q[k]));
+        let [a, b, c] = tri[t];
+        let parts = [(t, [a, b, k]), (tri.len(), [b, c, k]), (tri.len() + 1, [c, a, k])];
+        tri[t] = parts[0].1;
+        tri.extend([parts[1].1, parts[2].1]);
+        for (i, v) in parts {
+            let c = v.map(|i| grid(q[i]));
+            let (own, rest): (Vec<_>, Vec<_>) = pts.into_iter().partition(|y| inside(c, *y));
+            pts = rest;
+            work.push((i, own));
+        }
+    }
+}
+
 /// Splits interior edges whose midpoint leaves the chord by more than `tol` or whose end
-/// normals turn by more than [`MAX_STEP`]; boundary edges stay as sampled.
-fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize; 3]>, bnd: &HashSet<(usize, usize)>, tol: f64) {
+/// normals turn by more than [`MAX_STEP`]; boundary edges stay as sampled. With `round` (corner and size
+/// of the parameters) the triangles are relaxed after each pass.
+fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize; 3]>, bnd: &HashSet<(usize, usize)>, tol: f64, round: Option<([f64; 2], [f64; 2])>) {
     let key = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
     let mut nrm: Vec<Option<V>> = q.iter().map(|&x| s.normal(x)).collect();
-    let cos_step = MAX_STEP.cos();
+    // the diagonals of a relaxed grid turn by both of its steps
+    let cos_step = if round.is_some() { (1.5 * MAX_STEP).cos() } else { MAX_STEP.cos() };
     for _ in 0..12 {
         if tri.len() > MAX_TRI {
             break;
@@ -537,7 +713,8 @@ fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize;
                 }
                 let need = *test.entry(e).or_insert_with(|| {
                     let (a, b) = e;
-                    let dev = dist(s.eval(mid2(q[a], q[b])), lerp(p[a], p[b], 0.5));
+                    let (m, half) = (mid2(q[a], q[b]), lerp(p[a], p[b], 0.5));
+                    let dev = if round.is_some() { off(s, m, half) } else { dist(s.eval(m), half) };
                     let turn = match (nrm[a], nrm[b]) {
                         (Some(x), Some(y)) => dot(x, y) < cos_step && dist(p[a], p[b]) > tol,
                         _ => false,
@@ -550,7 +727,8 @@ fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize;
             }
             let c = [0, 1].map(|d| (q[t[0]][d] + q[t[1]][d] + q[t[2]][d]) / 3.0);
             let pc = [0, 1, 2].map(|d| (p[t[0]][d] + p[t[1]][d] + p[t[2]][d]) / 3.0);
-            if dist(s.eval(c), pc) > tol {
+            let dev = if round.is_some() { off(s, c, pc) } else { dist(s.eval(c), pc) };
+            if dev > tol {
                 let longest = (0..3)
                     .map(|k| key(t[k], t[(k + 1) % 3]))
                     .filter(|e| !bnd.contains(e))
@@ -599,6 +777,9 @@ fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize;
             }
         }
         *tri = next;
+        if let Some((lo, span)) = round {
+            relax(s, q, lo, span, tri, bnd);
+        }
     }
 }
 
@@ -761,7 +942,7 @@ fn increasing(l: UvLoop, d: usize) -> (Vec<[f64; 2]>, Vec<V>) {
 }
 
 /// Outer ring and holes in parameter space.
-fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring, Vec<Ring>), String> {
+fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64, strict: bool) -> Result<(Ring, Vec<Ring>), String> {
     let layout = || "unsupported loop layout on a closed surface".to_string();
     if ls.is_empty() {
         let r = s.full().ok_or_else(|| "face without edge loops".to_string())?;
@@ -775,8 +956,12 @@ fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring,
                     .max_by(|&a, &b| area(&ls[a].q).abs().total_cmp(&area(&ls[b].q).abs()))
                     .unwrap_or(0)
             });
-            let l = ls.remove(k);
-            l.q.into_iter().zip(l.p).collect()
+            if strict && (area(&ls[k].q) > 0.0) != sense {
+                rest(s, &ls, tol).ok_or_else(|| "face loop runs the wrong way".to_string())?
+            } else {
+                let l = ls.remove(k);
+                l.q.into_iter().zip(l.p).collect()
+            }
         }
         1 | 2 => {
             let d = if ls[wr[0]].wrap[0] != 0 { 0 } else { 1 };
@@ -784,8 +969,11 @@ fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring,
                 return Err(layout());
             }
             if wr.len() == 2 {
-                let b = ls.remove(wr[1]);
+                let mut b = ls.remove(wr[1]);
                 let a = ls.remove(wr[0]);
+                if strict {
+                    face_between(s, &a, &mut b, d, sense).ok_or_else(|| "face loop runs the wrong way".to_string())?;
+                }
                 band(s, a, b, d, tol)
             } else {
                 let a = ls.remove(wr[0]);
@@ -811,6 +999,58 @@ fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring,
         holes.push(q.into_iter().zip(l.p).collect());
     }
     Ok((outer, holes))
+}
+
+/// The whole closed surface as the outer ring, for loops that only cut holes into it. Its seams
+/// are laid where no hole crosses them.
+fn rest(s: &Surf, holes: &[UvLoop], tol: f64) -> Option<Ring> {
+    let mut r = s.full()?;
+    for (d, side) in r.iter_mut().enumerate() {
+        let Some(per) = s.per[d] else { continue };
+        let spans: Vec<(f64, f64)> = holes
+            .iter()
+            .map(|l| l.q.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q[d]), a.1.max(q[d]))))
+            .collect();
+        // free width behind each hole, its middle is the seam
+        let best = spans
+            .iter()
+            .filter_map(|&(_, end)| {
+                let free = spans
+                    .iter()
+                    .map(|&(lo, hi)| {
+                        let next = lo + per * ((end - lo) / per).ceil();
+                        if next + (hi - lo) > end + per * (1.0 + 1e-9) { 0.0 } else { next - end }
+                    })
+                    .fold(per, f64::min);
+                (free > per * 1e-6).then_some((free, end + free / 2.0))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))?;
+        *side = [best.1, best.1 + per];
+    }
+    Some(rect(s, r, tol))
+}
+
+/// Puts `b` on the side of `a` the face lies on; on a torus both sides are possible.
+fn face_between(s: &Surf, a: &UvLoop, b: &mut UvLoop, d: usize, sense: bool) -> Option<()> {
+    let e = 1 - d;
+    // the face lies left of its bound when the surface normal is the face normal
+    let up = |l: &UvLoop| if d == 0 { (l.wrap[d] > 0) == sense } else { (l.wrap[d] > 0) != sense };
+    let mean = |l: &UvLoop| l.q.iter().map(|x| x[e]).sum::<f64>() / l.q.len() as f64;
+    if up(a) == up(b) {
+        return None;
+    }
+    let (ma, mb) = (mean(a), mean(b));
+    match s.per[e] {
+        Some(per) => {
+            let gap = if up(a) { (mb - ma).rem_euclid(per) } else { -(ma - mb).rem_euclid(per) };
+            for q in &mut b.q {
+                q[e] += ma + gap - mb;
+            }
+        }
+        None if (mb > ma) != up(a) => return None,
+        None => {}
+    }
+    Some(())
 }
 
 /// A loop that goes once around a closed direction and ends at a pole (sphere cap, cone).

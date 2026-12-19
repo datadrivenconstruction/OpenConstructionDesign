@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Niewyświetlone wiersze: {n}",
  "sheets.paper.warn_hidden": "„{title}”: niewyświetlone wiersze: {n}",
  "sheets.paper.warn_clipped": "„{title}”: tekst obcięty w wierszach: {n}",
+ "sheets.paper.warn_heavy": "„{title}”: model zbyt duży dla jednego widoku; obiekty pominięte lub niezasłaniające tego, co za nimi: {n}",
  "sheets.paper.warn_revisions": "Starsze rewizje niewyświetlone: {n}",
  "sheets.print.hint": "Pola: {number}, {name}",
  "sheets.print.progress": "{n} z {of}: {sheet}",

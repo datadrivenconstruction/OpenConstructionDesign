@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Các phát hiện về khoảng cách, mép và va chạm của liên kết, kèm gợi ý sửa",
  "api.cmd.add_revision_cloud": "Đám mây hiệu chỉnh",
  "api.cmd.place_viewport": "Di chuyển, đổi tỷ lệ hoặc căn giữa một hình chiếu trên bản vẽ",
+ "api.cmd.check_drawings": "Kiểm tra bản vẽ theo mô hình",
  "api.cmd.dimension_view": "Kích thước chiều cao và chiều rộng trên mặt cắt hoặc mặt đứng"
 }

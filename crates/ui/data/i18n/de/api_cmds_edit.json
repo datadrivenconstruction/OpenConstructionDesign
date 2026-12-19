@@ -39,6 +39,7 @@
  "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
  "api.cmd.add_revision_cloud": "Revisionswolke",
  "api.cmd.place_viewport": "Ansicht auf einem Plan verschieben, skalieren oder zentrieren",
+ "api.cmd.check_drawings": "Zeichnungen gegen das Modell prüfen",
  "api.cmd.dimension_view": "Höhen- und Breitenmaße in Schnitt oder Ansicht",
  "api.cmd.set_view_props": "Maßstab, Detailgrad, Ansichtsbereich, ferne Begrenzung oder Vorlage einer Ansicht ändern",
  "api.cmd.join_geometry": "Die Geometrie zweier Elemente verbinden, trennen oder ausschneiden, auch mit einem Hohlkörper",

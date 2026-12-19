@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Railing (RL): path sketch (Enter) or "Pick host" — click a stair.
+//! Railing (RL): path sketch (Enter) or "Pick host": click a stair, a ramp or a floor edge.
 
 use super::{Active, Rec};
 use crate::editor::Editor;
@@ -19,17 +19,34 @@ pub fn rec(a: &Active, pts: &[V2]) -> Result<Rec, String> {
     }))
 }
 
+/// How far from a floor edge a click still picks it, m.
+const EDGE_REACH: f64 = 0.3;
+
 pub fn pick(ed: &Editor, a: &Active, p: V2) -> Result<Rec, String> {
-    let stair = ed
-        .tool
-        .layer
-        .stair_at(p)
-        .ok_or_else(|| a.t("tool.err.no_host"))?;
     let (level, height) = (a.level, a.opts.height);
+    let host = match ed.tool.layer.stair_at(p) {
+        Some(stair) => RailingHost::Stair { stair, side: 0 },
+        None => ed
+            .model
+            .railing_host_at(level, (p.x, p.y), EDGE_REACH)
+            .map_err(|e| e.to_string())?
+            .map(RailingHost::Edge)
+            .ok_or_else(|| a.t("tool.err.no_host"))?,
+    };
     Ok(Rec::new("railing", move |m| {
-        let mut tpl = m.country_railing(level, RailingHost::Stair { stair, side: 0 });
+        let mut tpl = m.country_railing(level, host.clone());
         tpl.height = height;
-        m.add_stair_railings(stair, &tpl)?;
+        match &host {
+            RailingHost::Stair { stair, .. } => {
+                m.add_side_railings("stair", *stair, &tpl)?;
+            }
+            RailingHost::Edge(h) if h.span.is_none() => {
+                m.add_side_railings(h.kind, h.id, &tpl)?;
+            }
+            _ => {
+                m.add_railing(&tpl)?;
+            }
+        }
         Ok(1)
     }))
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Plan transforms of stairs, railings, grids and reference planes, the helper behind the
-//! matching `Target`s. A railing on a stair rides along with it; a grid moves in place, so
+//! matching `Target`s. A railing on a host's edge rides along with it; a grid moves in place, so
 //! dimensions that reference it stay attached, and only columns placed on its intersections
 //! follow it.
 
@@ -20,14 +20,11 @@ fn refuse<T>(what: &'static str, t: Target) -> Result<T, Error> {
     Err(Error::Modify(ModifyError::Unsupported(what, t)))
 }
 
-/// True for a railing on a stair that moves in the same gesture.
+/// True for a railing whose host moves in the same gesture.
 pub(crate) fn rides_along(db: &Connection, t: Target, all: &[Target]) -> Result<bool, Error> {
     Ok(match t {
-        Target::Railing(id) => {
-            let s: Option<i64> =
-                db.query_row("SELECT stair FROM railing WHERE id=?1", [id], |r| r.get(0))?;
-            s.is_some_and(|s| all.contains(&Target::Stair(s)))
-        }
+        Target::Railing(id) => crate::edge_host::host_of(db, id)?
+            .is_some_and(|h| all.iter().any(|t| crate::modify::table_of(*t) == h)),
         _ => false,
     })
 }
@@ -40,12 +37,12 @@ pub(crate) fn detach(db: &Connection, orig: Target, new: i64) -> Result<(), Erro
     Ok(())
 }
 
-/// The copy of a railing goes to the copy of its stair; a mirror swaps the stair side.
+/// The copy of a railing goes to the copy of its host; a mirror swaps the side.
 pub(crate) fn rehost(
     db: &Connection,
     orig: Target,
     new: Target,
-    stairs: &HashMap<i64, i64>,
+    hosts: &HashMap<(&'static str, i64), i64>,
     mir: bool,
 ) -> Result<(), Error> {
     if let (Target::Railing(o), Target::Railing(n)) = (orig, new) {
@@ -53,7 +50,10 @@ pub(crate) fn rehost(
             db.query_row("SELECT stair,side FROM railing WHERE id=?1", [o], |r| {
                 Ok((r.get(0)?, r.get(1)?))
             })?;
-        if let (Some(s), Some(side)) = (s.and_then(|s| stairs.get(&s)), side) {
+        if let Some(host) = crate::edge_host::load(db, o)?.and_then(|h| hosts.get(&(h.kind, h.id))) {
+            crate::edge_host::rehost(db, o, n, *host, mir)?;
+        }
+        if let (Some(s), Some(side)) = (s.and_then(|s| hosts.get(&("stair", s))), side) {
             let side = if mir { 1 - side } else { side };
             db.execute(
                 "UPDATE railing SET stair=?2,side=?3 WHERE id=?1",
@@ -69,7 +69,7 @@ pub(crate) fn watermarks(db: &Connection, s: &mut Snapshots, ts: &[Target]) -> R
     for t in ts {
         let tables: &[&str] = match t {
             Target::Stair(_) => &["stair"],
-            Target::Railing(_) => &["railing", "railing_vertex"],
+            Target::Railing(_) => &["railing", "railing_vertex", "railing_host"],
             Target::Grid(_) => &["grid"],
             Target::RefPlane(_) => &["ref_plane"],
             _ => &[],
@@ -132,8 +132,8 @@ pub(crate) fn followers(db: &Connection, ts: &[Target]) -> Result<Vec<Follower>,
     Ok(out)
 }
 
-/// After the transform: the followers go to the new crossing, a railing that rode along with a
-/// mirrored stair changes its side.
+/// After the transform: the followers go to the new crossing, the railings on a moved host keep
+/// their place on it (a mirror swaps the sides).
 pub(crate) fn settle(
     db: &Connection,
     s: &mut Snapshots,
@@ -165,15 +165,9 @@ pub(crate) fn settle(
             params![f.col, dx, dy],
         )?;
     }
-    if mir {
-        for t in ts {
-            if let Target::Railing(r) = t {
-                if rides_along(db, *t, ts)? {
-                    s.save(db, "railing", "id", *r)?;
-                    db.execute("UPDATE railing SET side=1-side WHERE id=?1", [r])?;
-                }
-            }
-        }
+    for t in ts {
+        let (table, id) = crate::modify::table_of(*t);
+        crate::edge_host::transformed(db, s, table, id, mir)?;
     }
     Ok(())
 }
@@ -210,10 +204,10 @@ pub(crate) fn transform(
             )?;
         }
         Target::Railing(id) => {
-            let host: Option<i64> =
-                db.query_row("SELECT stair FROM railing WHERE id=?1", [id], |r| r.get(0))?;
-            if host.is_some() {
-                return refuse("moving a railing that follows its stair", t);
+            match crate::edge_host::host_of(db, id)? {
+                Some(("stair", _)) => return refuse("moving a railing that follows its stair", t),
+                Some(_) => return refuse("moving a railing that follows an edge of its host", t),
+                None => {}
             }
             let pts: Vec<(i64, f64, f64)> = {
                 let mut st = db.prepare("SELECT idx,x,y FROM railing_vertex WHERE railing=?1")?;

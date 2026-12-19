@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "ממצאי מרווחים, קצוות והתנגשויות של חיבורים, עם רמזים לתיקון",
  "api.cmd.add_revision_cloud": "ענן רוויזיה",
  "api.cmd.place_viewport": "הזזה, שינוי קנה מידה או מרכוז של תצוגה בגיליון",
+ "api.cmd.check_drawings": "בדיקת השרטוטים מול המודל",
  "api.cmd.dimension_view": "מידות גובה ורוחב בחתך או בחזית"
 }

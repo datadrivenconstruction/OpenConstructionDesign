@@ -80,7 +80,11 @@ impl SheetArea {
     /// The area of sheet `id`: its paper, profile and own title block template, as the sheet
     /// keeps its views in when it is drawn.
     pub fn of(m: &Model, id: i64) -> Result<SheetArea, SheetError> {
-        let s = m.sheet(id).map_err(|e| SheetError(e.to_string()))?;
+        SheetArea::of_def(m, &m.sheet(id).map_err(|e| SheetError(e.to_string()))?)
+    }
+
+    /// Same for a sheet that need not be in the model.
+    pub fn of_def(m: &Model, s: &ddc_model::SheetDef) -> Result<SheetArea, SheetError> {
         let (w, h) = paper_size(&s.paper, s.landscape)?;
         let st = &data()["standards"][s.standard.as_str()];
         if st.is_null() {
@@ -88,7 +92,7 @@ impl SheetArea {
         }
         let fr = &st["frame"];
         let frame = [num(fr, "left"), num(fr, "bottom"), w - num(fr, "right"), h - num(fr, "top")];
-        let (sw, sh) = match sheet_template(m, &s)? {
+        let (sw, sh) = match sheet_template(m, s)? {
             Some(t) => (t.w, t.h),
             None => (num(&st["stamp"], "w"), num(&st["stamp"], "h")),
         };

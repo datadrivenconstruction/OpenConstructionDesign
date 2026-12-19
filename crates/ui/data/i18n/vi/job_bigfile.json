@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "Đã bỏ qua {n} khối chèn vòng lặp",
  "job.dxf.renamed": "{n} khối đã đổi tên (cùng tên, nội dung khác)",
  "job.dxf.reused": "{n} khối đã tái sử dụng",
+ "job.dxf.paper": "{n} đối tượng trên bố cục giấy không được nhập",
+ "job.dxf.array_limit": "{n} bản sao của mảng khối không được nhập: quá nhiều trong một bản vẽ",
  "job.dxf.dropped": "chưa nhập: {list}",
  "job.dxf.kind.spline": "spline",
  "job.dxf.kind.ellipse": "elip",

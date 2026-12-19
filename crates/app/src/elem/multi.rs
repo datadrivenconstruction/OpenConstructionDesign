@@ -139,12 +139,8 @@ pub fn apply(ed: &mut Editor, row: &MRow, v: f64) -> Result<usize, Error> {
         return Ok(0);
     }
     let op = OpFn(Arc::new(move |m: &mut Model| {
-        m.atomic("props_multi", |m| {
-            for (set, id) in &sets {
-                set(m, *id, v)?;
-            }
-            Ok(())
-        })
+        // the derived tables are recomputed once, not once per element
+        m.atomic("props_multi", |m| m.with_derived_held(|m| sets.iter().try_for_each(|(set, id)| set(m, *id, v))))
     }));
     ed.run_op(op)?;
     Ok(n)
@@ -305,6 +301,10 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
             });
             ui.data_mut(|d| d.insert_temp(id, buf));
             out.filter(|v| differs(cur, *v))
+        }
+        Unit::Flag => {
+            let v = ui_kit::kv_check(ui, &label, cur.map(|c| c >= 0.5)).map(|on| f64::from(u8::from(on)));
+            v.filter(|v| differs(cur, *v))
         }
         Unit::Type(_) | Unit::Choice(_) => {
             let (opts, name): (Vec<(i64, String)>, Option<String>) = match r.unit {

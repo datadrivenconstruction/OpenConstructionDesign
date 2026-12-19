@@ -74,6 +74,7 @@
  "ai.tool.set_material": "Bereite eine Materialänderung vor",
  "ai.tool.add_revision_cloud": "Füge eine Revisionswolke hinzu",
  "ai.tool.place_viewport": "Platziere eine Ansicht auf dem Plan",
+ "ai.tool.check_drawings": "Prüfe die Zeichnungen",
  "ai.tool.dimension_view": "Bemaße einen Schnitt",
  "ai.tool.set_georef": "Lege die Georeferenz fest",
  "ai.tool.set_project_units": "Lege Projekteinheiten fest",

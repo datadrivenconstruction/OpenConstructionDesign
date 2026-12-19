@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang",
  "geom.stair_shape": "Forma",
  "geom.stair_turn": "Svolta",
+ "geom.spiral_post": "Montante centrale",
  "geom.shape.straight": "Dritta",
  "geom.shape.l": "A L",
  "geom.shape.u": "A U",

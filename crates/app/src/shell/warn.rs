@@ -298,7 +298,7 @@ impl EditorApp {
     }
 
     /// The shown warnings are older than the model; the check of the newest state is on its way.
-    pub(super) fn warnings_stale(&self) -> bool {
+    pub(crate) fn warnings_stale(&self) -> bool {
         self.warn_bg.wake().is_some()
     }
 

@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang,висота,ширина,довжина,глибина,товщина,зсув,відмітка,радіус,діаметр,периметр,площа,об'єм,ухил,кут,підвіконня,виступ",
  "geom.stair_shape": "Форма",
  "geom.stair_turn": "Поворот",
+ "geom.spiral_post": "Центральна стійка",
  "geom.shape.straight": "Пряма",
  "geom.shape.l": "Г-подібна",
  "geom.shape.u": "П-подібна",

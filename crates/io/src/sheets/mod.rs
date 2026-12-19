@@ -14,9 +14,15 @@ use crate::pdf;
 
 mod anno;
 mod annot;
+mod arrange;
+mod declutter;
 mod dset;
 mod dset_area;
+mod dset_audit;
+mod dset_blocks;
 mod dset_check;
+mod dset_callout;
+mod dset_content;
 mod dset_country;
 #[cfg(test)]
 mod dset_country_tests;
@@ -25,6 +31,10 @@ mod dset_tags;
 mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
+#[doc(hidden)]
+pub mod dset_samples;
+#[cfg(test)]
+mod dset_docs_tests;
 #[cfg(test)]
 mod dset_permit_tests;
 #[cfg(test)]
@@ -32,6 +42,10 @@ mod dset_tests;
 mod output;
 mod pens;
 mod place;
+mod report;
+mod report_facts;
+#[cfg(test)]
+mod report_tests;
 #[cfg(test)]
 mod pens_tests;
 mod set;
@@ -49,11 +63,16 @@ mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
 pub use annot::text_width;
+pub use arrange::{area_of, arrange, fits, free_spot, table_on, table_size, view_foot, Page};
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
-    plan_drawing_set, tag_levels,
-    DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
+    plan_drawing_set, section_through, tag_levels,
+    left_out, not_enlarged, scope_of, DsetOptions, Foot, Part, Planned, Region, Stage, DISCIPLINES, SCHEDULES,
 };
+pub use dset_audit::{audit_set, AuditReport, Finding, FINDINGS};
+pub use dset_callout::Callout;
+pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
+pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
 pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
@@ -79,6 +98,10 @@ pub use stamp_tpl::{
     sheet_stamp_cells, sheet_template, stamp_marks, template, template_names, templates, CellSource, OwnStamp, SheetScope,
     StampChange, StampEdit, StampFail, StampIssue, StampTemplate, TplCell, MAX_CELLS, MAX_ROWS, MAX_SIDE,
     SHEET_FIELDS, STAMP_TEMPLATE_FIELD,
+};
+pub use report::{
+    check_texts, document, document_pages, documents_pdf, fields as document_fields, Document, Fact, DESCRIPTION,
+    DOCUMENTS, SPECIFICATION,
 };
 pub use place::{viewport_reach, CentreRange, Reach, SheetArea};
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};
@@ -374,6 +397,53 @@ pub enum Mark {
     },
 }
 
+/// Paper position of the outermost implicit dimension chain of each side: south, north, west, east.
+fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first: f64, step: f64) -> [Option<f64>; 4] {
+    let mut out = [None; 4];
+    for p in prims {
+        let ViewPrim::Dim { side, chain, a, .. } = p else { continue };
+        if *chain >= ddc_model::INNER_CHAIN {
+            continue;
+        }
+        let (q, o) = (tf(*a), first + *chain as f64 * step);
+        let (k, at) = match side {
+            Side::South => (0, q[1] - o),
+            Side::North => (1, q[1] + o),
+            Side::West => (2, q[0] - o),
+            Side::East => (3, q[0] + o),
+        };
+        let far = if k % 2 == 0 { f64::min } else { f64::max };
+        out[k] = Some(out[k].map_or(at, |v| far(v, at)));
+    }
+    out
+}
+
+/// End `p` of an axis running from `q`, moved on along the axis until it is `gap` outside the
+/// chains of the side it points to; a slanting axis, or a side without chains, keeps its end.
+fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<f64>; 4], gap: f64) -> [f64; 2] {
+    let d = [p[0] - q[0], p[1] - q[1]];
+    let l = d[0].hypot(d[1]);
+    if l < 1e-9 {
+        return p;
+    }
+    let (i, k) = if (d[0] / l).abs() < 1e-3 {
+        (1, usize::from(d[1] > 0.0))
+    } else if (d[1] / l).abs() < 1e-3 {
+        (0, 2 + usize::from(d[0] > 0.0))
+    } else {
+        return p;
+    };
+    let sg = d[i].signum();
+    match chains[k].map(|c| c + sg * gap) {
+        Some(c) if (c - p[i]) * sg > 0.0 => {
+            let mut e = p;
+            e[i] = c;
+            e
+        }
+        _ => p,
+    }
+}
+
 /// A finished sheet: marks in sheet mm; `vp` — viewport index (None — frame/title block).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SheetDrawing {
@@ -545,8 +615,12 @@ pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: boo
 
 /// Half width and half height of a tag's frame about its head, mm; a window frame reaches
 /// `0.6 * half height` further on each side.
-pub(super) fn tag_half(lines: &[String], th: f64) -> (f64, f64) {
+pub(super) fn tag_half(cat: TagCat, lines: &[String], th: f64) -> (f64, f64) {
     let tw = lines.iter().map(|l| text_w(l, th)).fold(0.0, f64::max);
+    if cat == TagCat::Room {
+        // no frame: the letters with their descenders
+        return (tw / 2.0 + th * 0.15, (lines.len() as f64 - 1.0) * th * 0.8 + th * 0.65);
+    }
     (tw / 2.0 + th * 0.45, lines.len() as f64 * th * 0.8 + th * 0.25)
 }
 
@@ -790,11 +864,21 @@ pub fn compose_stamped(
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
+        let chains = outer_chains(&vp.view.prims, &tf, num(&dim, "first"), num(&dim, "step"));
+        // the figures of a chain stand on its line
+        let past = num(&dim, "gap") + num(&dim, "text_gap") + wt.dim_text;
         let mut inner = vec![];
         // an edge twice in the view (two bodies share it) or without length draws once, or not at all
         let mut seen_edges = std::collections::HashSet::new();
         let style = styles.get(k).and_then(|s| s.as_ref());
-        for p in &vp.view.prims {
+        let first = pen.out.len();
+        let walls = declutter::cut_edges(&vp.view.prims, &tf);
+        let mut blocks: Vec<[f64; 4]> = vec![];
+        let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
+        let soft = declutter::seen_edges(&vp.view.prims, &quiet, &tf);
+        // the background of a building drawing goes first, so the building covers it
+        let back = vp.view.prims.iter().filter(|p| quiet(p));
+        for p in back.chain(vp.view.prims.iter().filter(|p| !quiet(p))) {
             let first_mark = pen.out.len();
             let paint = style.and_then(|s| s.paint_of(p));
             // under the hatch: the override fill; at a small scale a solid fill replaces it
@@ -853,7 +937,7 @@ pub fn compose_stamped(
                     if let (true, Some(f)) = (show, finish.as_deref().filter(|f| !f.is_empty())) {
                         lines.push(f);
                     }
-                    let tag = annot::room_tag(
+                    let mut tag = annot::room_tag(
                         tf(*pos),
                         &lines,
                         wt.tag,
@@ -865,6 +949,13 @@ pub fn compose_stamped(
                         r[2] - r[0] <= paper_mm(w, vp.scale) && r[3] - r[1] <= paper_mm(h, vp.scale)
                     });
                     if fits {
+                        if let Some((w, h)) = *cut {
+                            let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
+                            let d = declutter::shift_in(r, tf(*pos), room, &soft, &walls);
+                            for (q, _) in &mut tag.lines {
+                                *q = [q[0] + d[0], q[1] + d[1]];
+                            }
+                        }
                         pending.push(tag);
                     }
                 }
@@ -883,10 +974,11 @@ pub fn compose_stamped(
                 }
                 ViewPrim::Tag { tag } => {
                     let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
-                    let lines = tag_lines(tag, &unit, &sep, show);
                     let th = wt.tag;
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
-                    let (hw, hh) = tag_half(&lines, th);
+                    let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
+                    let (hw, hh) = tag_half(tag.cat, &lines, th);
+                    blocks.push([c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh]);
                     let frame = match tag.cat {
                         TagCat::Window => {
                             let k = hh * 0.6;
@@ -917,6 +1009,10 @@ pub fn compose_stamped(
                             at[1].clamp(c[1] - hh, c[1] + hh),
                         ];
                         pen.line(vec![from, at], false, wt.thin, TAGS);
+                        if tag.cat == TagCat::Room {
+                            // the dot says which room a tag standing in another one belongs to
+                            pen.fill(vec![arc_pts(at, th * 0.2, 0.0, 360.0)], 0, TAGS);
+                        }
                     }
                     let n = lines.len() as f64;
                     for (i, l) in lines.iter().enumerate() {
@@ -930,7 +1026,14 @@ pub fn compose_stamped(
                     b,
                     bubbles,
                 } => {
-                    let (pa, pb) = (tf(*a), tf(*b));
+                    let (mut pa, mut pb) = (tf(*a), tf(*b));
+                    // a bubble stands outside the dimension chains of its side, never on them
+                    if bubbles.0 {
+                        pa = past_chains(pa, pb, &chains, past);
+                    }
+                    if bubbles.1 {
+                        pb = past_chains(pb, pa, &chains, past);
+                    }
                     for s in dashed(pa, pb, &dash) {
                         pen.line(s.to_vec(), false, wt.thin, GRID);
                     }
@@ -980,8 +1083,10 @@ pub fn compose_stamped(
                         pen.line(r, true, wt.cut, CUT);
                     }
                 }
-                ViewPrim::Edge { class, a, b, .. } => {
+                ViewPrim::Edge { class, a, b, table, .. } => {
                     let (w, l) = match class {
+                        // furniture and fixtures stand back behind the building's own edges
+                        LineClass::Projection if *table == "comp" => (wt.thin, PROJ),
                         LineClass::Projection => (wt.outline, PROJ),
                         LineClass::Beyond | LineClass::Overhead => (wt.thin, BEYOND),
                     };
@@ -1121,11 +1226,18 @@ pub fn compose_stamped(
             }
             if let Some(s) = style {
                 s.restyle(pen.out, first_mark, p, paint, &wt);
+                if s.is_quiet(p) {
+                    view_style::soften(&mut pen.out[first_mark..], wt.thin);
+                }
             }
+        }
+        for ring in declutter::contours(&declutter::facade_edges(&vp.view.prims, &quiet, &tf)) {
+            pen.line(ring, true, (wt.cut + wt.outline) / 2.0, PROJ);
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
-        actx.flush_inner(&mut pen, inner);
+        actx.flush_inner(&mut pen, inner, &walls, &blocks);
+        declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);
             let th = wt.tag + 1.5;
@@ -1320,6 +1432,7 @@ impl SheetDrawing {
             model.extend(ent(m, &back, s));
         }
         dxf::DxfDocument {
+            unread: Default::default(),
             header: vec![
                 dxf::HeaderVar {
                     name: "$INSUNITS".into(),

@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use ddc_geom::math::{v2, v3, V2, V3};
 use ddc_geom::mep::{self, FittingKind, Piece, Plane, Section, Shape};
 use ddc_geom::mesh::Mesh;
+use ddc_geom::section::Occluders;
 
 use crate::{Error, LineClass, Model, ViewPrim, WorldPort};
 
@@ -170,6 +171,18 @@ impl Model {
         depth: Option<f64>,
         cut: bool,
     ) -> Result<Vec<ViewPrim>, Error> {
+        self.mep_section_seen(a, u, depth, cut, &Occluders::default())
+    }
+
+    /// [`Model::mep_section_prims`] without the outlines hidden by the faces of `occ`.
+    pub(crate) fn mep_section_seen(
+        &self,
+        a: V2,
+        u: V2,
+        depth: Option<f64>,
+        cut: bool,
+        occ: &Occluders,
+    ) -> Result<Vec<ViewPrim>, Error> {
         if self.mep_runs(None)?.is_empty() {
             return Ok(vec![]);
         }
@@ -224,17 +237,25 @@ impl Model {
             } else {
                 LineClass::Projection
             };
-            out.extend(
-                silhouette(s.envelope(), &path, ns, &sz)
-                    .into_iter()
-                    .map(|(a, b)| ViewPrim::Edge {
+            // a run on the face of a wall is seen: its near side counts, not its axis
+            let (wd, ht) = s.envelope().wh();
+            let near = wd.max(ht) / 2.0;
+            let deep = |p: (f64, f64)| {
+                let at = path.iter().map(|(q, _)| (sz(*q), d(*q)));
+                let by = |w: (f64, f64)| (w.0 - p.0).hypot(w.1 - p.1);
+                at.min_by(|x, y| by(x.0).total_cmp(&by(y.0))).map_or(0.0, |x| (x.1 - near).max(0.0))
+            };
+            for (p, q) in silhouette(s.envelope(), &path, ns, &sz) {
+                for (a, b) in occ.visible(v2(p.0, p.1), v2(q.0, q.1), deep(p), deep(q)) {
+                    out.push(ViewPrim::Edge {
                         table: "mep_run",
                         element: *run,
                         class,
-                        a,
-                        b,
-                    }),
-            );
+                        a: (a.x, a.y),
+                        b: (b.x, b.y),
+                    });
+                }
+            }
         }
         // a run with a section: its projection outlines are also section lines
         for q in &mut out {

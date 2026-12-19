@@ -2,6 +2,6 @@
  "cmd_noeffect.level": "{name}: loyihada hali sath yo'q. Avval sath qo'shing.",
  "cmd_noeffect.select": "{name}: hech narsa tanlanmagan. Elementlarni tanlab, buyruqni qayta ishga tushiring.",
  "cmd_noeffect.type": "{name} tanlangan {what} uchun ishlamaydi. Mos elementlarni tanlang.",
- "cmd_noeffect.hidden": "{name}: vaqtincha yashirilgan yoki ajratilgan hech narsa yo'q.",
+ "cmd_noeffect.hidden": "{name}: vaqtincha yashirilgan yoki ajratilgan elementlar yo'q.",
  "cmd_noeffect.none": "{name} hech narsani o'zgartirmadi. Tanlov va faol sathni tekshiring."
 }

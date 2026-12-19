@@ -899,6 +899,16 @@ pub fn kv_widget_w<R>(
     out
 }
 
+/// A yes or no row: the box in the value column; `None` is a multi-selection that disagrees.
+/// The new value when the box was clicked.
+pub fn kv_check(ui: &mut egui::Ui, k: &str, v: Option<bool>) -> Option<bool> {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let mut on = v.unwrap_or(false);
+    kv_widget(ui, k, |ui| {
+        ddc_ui::widgets::checkbox_bare(ui, &th, &mut on, v.is_none(), k).changed().then_some(on)
+    })
+}
+
 /// A dropdown row: the value grows left into the free label cell until its widest label shows
 /// whole (see `kv_widget_w`).
 pub fn kv_dropdown(

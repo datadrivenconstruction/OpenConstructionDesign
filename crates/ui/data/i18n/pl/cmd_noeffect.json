@@ -2,6 +2,6 @@
  "cmd_noeffect.level": "{name}: projekt nie ma jeszcze kondygnacji. Najpierw dodaj kondygnację.",
  "cmd_noeffect.select": "{name}: nic nie jest zaznaczone. Zaznacz elementy i uruchom polecenie ponownie.",
  "cmd_noeffect.type": "{name} nie działa na zaznaczony element ({what}). Zaznacz odpowiednie elementy.",
- "cmd_noeffect.hidden": "{name}: nic nie jest tymczasowo ukryte ani wyizolowane.",
+ "cmd_noeffect.hidden": "{name}: nic nie jest tymczasowo ukryte ani izolowane.",
  "cmd_noeffect.none": "{name} niczego nie zmieniło. Sprawdź zaznaczenie i aktywną kondygnację."
 }

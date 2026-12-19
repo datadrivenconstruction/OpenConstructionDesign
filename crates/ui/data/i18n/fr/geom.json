@@ -60,6 +60,7 @@
  "geom.words": "hauteur,largeur,longueur,profondeur,épaisseur,décalage,cote,rayon,diamètre,périmètre,surface,volume,pente,angle,appui,débord",
  "geom.stair_shape": "Forme",
  "geom.stair_turn": "Virage",
+ "geom.spiral_post": "Poteau central",
  "geom.shape.straight": "Droit",
  "geom.shape.l": "En L",
  "geom.shape.u": "En U",

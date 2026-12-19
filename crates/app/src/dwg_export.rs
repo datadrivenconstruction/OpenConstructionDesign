@@ -102,7 +102,7 @@ impl Snap {
         }
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let file = std::env::temp_dir().join(format!("ddc_dwg_snap_{}_{n}.ddc", std::process::id()));
+        let file = ddc_model::temp_dir().join(format!("ddc_dwg_snap_{}_{n}.ddc", ddc_model::process_id()));
         m.backup_to(&file).map_err(|e| e.to_string())?;
         let files = Files(file);
         let model = ddc_model::Model::open_copy(&files.0.to_string_lossy()).map_err(|e| e.to_string())?;
@@ -276,7 +276,7 @@ fn free_name(target: &Path) -> PathBuf {
 /// open by a CAD viewer keeps its content and the new file goes under a free name (`true`).
 pub fn put(target: &Path, bytes: &[u8], cancelled: impl Fn() -> bool) -> Result<(PathBuf, bool), String> {
     let name = target.file_name().map_or_else(|| "export".into(), |n| n.to_string_lossy());
-    let tmp = target.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+    let tmp = target.with_file_name(format!(".{name}.{}.tmp", ddc_model::process_id()));
     let staged = std::fs::write(&tmp, bytes).map_err(|e| e.to_string());
     let moved = staged.and_then(|()| {
         if cancelled() {

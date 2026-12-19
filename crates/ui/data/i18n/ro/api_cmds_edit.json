@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Constatări de distanță, margine și intersecție ale conexiunilor, cu indicii de corectare",
  "api.cmd.add_revision_cloud": "Nor de revizie",
  "api.cmd.place_viewport": "Mută, rescalează sau centrează o vedere pe o planșă",
+ "api.cmd.check_drawings": "Verifică planșele față de model",
  "api.cmd.dimension_view": "Cote de înălțime și lățime pe o secțiune sau fațadă"
 }
