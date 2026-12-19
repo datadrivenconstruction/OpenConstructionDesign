@@ -124,6 +124,31 @@ fn tower(ed: &mut Editor) -> Result<(), String> {
     Ok(())
 }
 
+/// Layered walls with windows and doors: a long one made of three pieces, one across, an arc.
+fn wall_finish(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::OpeningSpec;
+    let e = |e: ddc_model::Error| e.to_string();
+    let lv = ed.level;
+    let m = &mut ed.model;
+    let ls = [("facade render", 0.02), ("mineral wool", 0.16), ("brick", 0.24), ("plaster", 0.015)]
+        .map(|(n, thickness)| LayerSpec { material: n.into(), thickness });
+    let wt = m.add_wall_type("Finish wall", &ls).map_err(e)?;
+    let spec = |a, b| WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
+    let mut ids = vec![];
+    for (a, b) in [((0.0, 0.0), (7.0, 0.0)), ((7.0, 0.0), (13.0, 0.0)), ((13.0, 0.0), (20.0, 0.0)), ((0.0, 8.0), (0.0, 0.0))] {
+        ids.push(m.add_wall(&spec(a, b)).map_err(e)?);
+    }
+    ids.push(m.add_arc_wall(&spec((20.0, 0.0), (27.0, 7.0)), 0.41).map_err(e)?);
+    for id in ids {
+        for (along, width, sill, height, kind) in [(1.0, 1.2, 0.9, 1.4, "window"), (2.9, 1.0, 0.0, 2.2, "door"), (4.5, 1.2, 0.9, 1.4, "window")] {
+            m.add_opening(id, &OpeningSpec { along, width, sill, height, kind: kind.into() }).map_err(e)?;
+        }
+    }
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
+}
+
 /// A long street front: layered walls, three rows of windows and a door in every third bay.
 fn street(ed: &mut Editor) -> Result<(), String> {
     use ddc_model::{OpeningSpec, SlabSpec};
@@ -725,6 +750,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "elems_floor" => elems_floor(ed)?,
         "tower" => tower(ed)?,
         "street" => street(ed)?,
+        "wall_finish" => wall_finish(ed)?,
         "hosted_rails" => hosted_rails(ed, false)?,
         "hosted_rails_edited" => hosted_rails(ed, true)?,
         _ => return Ok(false),

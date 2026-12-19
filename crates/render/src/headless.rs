@@ -1446,6 +1446,82 @@ mod tests {
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
+    /// A flat wall with openings, cut into many triangles, is one even surface: finishing its
+    /// reveals changes nothing on the wall's own face, along no edge or diagonal of a triangle.
+    #[test]
+    fn a_wall_face_cut_into_triangles_stays_even() {
+        use crate::anchor::{publish, AnchorSet, ELEM_BASE, TURN};
+        use crate::scene::tag_rgb;
+        const E: u32 = ELEM_BASE + 700;
+        let holes = [[1.0_f32, 2.0, 1.0, 2.0], [3.0, 4.0, 0.0, 2.1], [4.6, 5.4, 1.0, 2.0]];
+        let (xs, zs) = ([0.0_f32, 1.0, 2.0, 3.0, 4.0, 4.6, 5.4, 6.0], [0.0_f32, 1.0, 2.0, 2.1, 3.0]);
+        let mut m = SceneMesh { element: E, tag: tag_rgb([200, 198, 190], false), ..Default::default() };
+        let mut quad = |p: [[f32; 3]; 4]| {
+            let k = m.positions.len() as u32;
+            m.positions.extend(p);
+            m.triangles.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+        };
+        for i in 0..xs.len() - 1 {
+            for j in 0..zs.len() - 1 {
+                let (a, b, c, d) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
+                if !holes.iter().any(|h| a >= h[0] && b <= h[1] && c >= h[2] && d <= h[3]) {
+                    quad([[a, 0., c], [b, 0., c], [b, 0., d], [a, 0., d]]);
+                    quad([[b, 0.3, c], [a, 0.3, c], [a, 0.3, d], [b, 0.3, d]]);
+                }
+            }
+        }
+        for [a, b, c, d] in holes {
+            quad([[a, 0., c], [a, 0., d], [a, 0.3, d], [a, 0.3, c]]);
+            quad([[b, 0., d], [b, 0., c], [b, 0.3, c], [b, 0.3, d]]);
+            quad([[a, 0., d], [b, 0., d], [b, 0.3, d], [a, 0.3, d]]);
+            quad([[b, 0., c], [a, 0., c], [a, 0.3, c], [b, 0.3, c]]);
+        }
+        let s = Scene::new(vec![m]);
+        let cam = OrbitCamera { target: Vec3::new(3., 0., 1.5), yaw: -1.2, pitch: 0.2, distance: 7.5, scene_radius: 4.0, ..Default::default() };
+        let size = (256_u32, 160_u32);
+        let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let items = vec![(E, [0.0_f32; 3], 0.0_f32)];
+        for looks in [true, false] {
+            let shot = |finishes| {
+                publish(AnchorSet { items: items.clone(), finishes });
+                let mut v = Views::new(&s, 1, size)?;
+                v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks, ..realistic_fx(1, false) });
+                Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
+            };
+            let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
+            let (done, bare) = match (shot(vec![(E, 0.15, tags)]), shot(vec![])) {
+                (Ok(a), Ok(b)) => (a, b),
+                (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
+            };
+            let off = |k: usize| (0..3).map(|c| done[k + c].abs_diff(bare[k + c])).max().unwrap();
+            let (mut bad, mut seen) = (vec![], 0);
+            for i in 2..118 {
+                for j in 2..58 {
+                    let (x, z) = (i as f32 * 0.05, j as f32 * 0.05);
+                    if holes.iter().any(|h| x > h[0] - 0.09 && x < h[1] + 0.09 && z > h[2] - 0.09 && z < h[3] + 0.09) {
+                        continue;
+                    }
+                    let c = vp * Vec3::new(x, 0., z).extend(1.0);
+                    let (px, py) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                    if px < 0.0 || py < 0.0 || px >= size.0 as f32 || py >= size.1 as f32 {
+                        continue;
+                    }
+                    seen += 1;
+                    let d = off((py as usize * size.0 as usize + px as usize) * 4);
+                    if d > 2 {
+                        bad.push((x, z, d));
+                    }
+                }
+            }
+            assert!(seen > 2000, "the face fills the picture: {seen}");
+            assert!(bad.is_empty(), "looks {looks}: {} of {seen} points of the face changed, first {:?}", bad.len(), &bad[..bad.len().min(8)]);
+            let reveals = (0..done.len()).step_by(4).filter(|&k| off(k) > 25).count();
+            assert!(reveals > 60, "looks {looks}: the reveals are finished: {reveals} pixels");
+        }
+        publish(AnchorSet::default());
+    }
+
     /// Milliseconds per frame at 1280 x 720, per level and setting, for before/after comparisons
     /// (perf.yml, `render_time`): the realistic style, and the shaded one with a big model.
     #[test]

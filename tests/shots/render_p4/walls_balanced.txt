@@ -1,0 +1,26 @@
+size 1366x900
+scene wall_finish
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_balanced
+sky noon
+cam -1.5,-2.2,1.7 9,0,1.4
+frames 24
+shot balanced-long.png
+cam 8,-5,1.7 10,0,1.5
+frames 24
+shot balanced-outside.png
+cam 10,5,1.7 9,0,1.4
+frames 24
+shot balanced-inside.png
+cam -4,-4,2.2 2,1,1.3
+frames 24
+shot balanced-corner.png
+cam 19,-5,2 25,2,1.3
+frames 24
+shot balanced-arc.png
+cam 20,7,1.8 25,2,1.4
+frames 24
+shot balanced-arc_in.png

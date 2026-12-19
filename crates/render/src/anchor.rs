@@ -121,6 +121,10 @@ pub fn current(seen: u64) -> Option<(u64, Arc<AnchorSet>)> {
     Some((s.rev, s.set.clone()))
 }
 
+/// The published set is one for the process: tests that publish take turns.
+#[cfg(test)]
+pub(crate) static TURN: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,6 +183,7 @@ mod tests {
 
     #[test]
     fn same_set_keeps_the_revision() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let a = AnchorSet {
             items: vec![(ELEM_BASE + 7, [1.0, 0.0, 0.0], 0.5)],
             ..Default::default()
