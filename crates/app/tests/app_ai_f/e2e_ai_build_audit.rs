@@ -126,6 +126,9 @@ impl Found {
     pub fn count(&self, kind: &str) -> usize {
         self.0.get(kind).map_or(0, |e| e.0)
     }
+    pub fn total(&self) -> usize {
+        self.0.values().map(|e| e.0).sum()
+    }
     pub fn text(&self) -> String {
         self.0.iter().map(|(k, (n, ex))| format!("  {k} x{n}: {}", ex.join(" | "))).collect::<Vec<_>>().join("\n")
     }
