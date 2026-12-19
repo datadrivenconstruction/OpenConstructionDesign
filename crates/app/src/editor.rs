@@ -349,8 +349,6 @@ pub struct Editor {
     pub room_watch: crate::room_watch::Watch,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
-    /// Pictures of the reference drawings for the sheets, and the drawings' version they are from.
-    pub(crate) pictures: (u64, std::sync::Arc<Vec<ddc_io::sheets::pictures::LevelPicture>>),
     /// Grows on every model change (for rebuilding 3D).
     pub revision: u64,
     /// `levels()` result keyed by (revision, total_changes).
@@ -584,7 +582,6 @@ impl Editor {
             pick_filter: Default::default(),
             room_watch: Default::default(),
             undo_kept: vec![],
-            pictures: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
             rev_top: 0,

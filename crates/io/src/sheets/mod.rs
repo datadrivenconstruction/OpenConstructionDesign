@@ -30,7 +30,6 @@ mod dset_permit_tests;
 #[cfg(test)]
 mod dset_tests;
 mod output;
-pub mod pictures;
 mod pens;
 mod place;
 #[cfg(test)]

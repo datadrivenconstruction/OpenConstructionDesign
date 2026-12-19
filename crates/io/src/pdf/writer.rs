@@ -60,10 +60,6 @@ pub(super) fn write_utf16_hex(out: &mut Vec<u8>, s: &str) {
     out.push(b'>');
 }
 
-fn whole(i: &PdfImage) -> bool {
-    i.width > 0 && i.height > 0 && i.rgba.len() as u64 == u64::from(i.width) * u64::from(i.height) * 4
-}
-
 /// All sheet numbers must be finite: otherwise `NaN`/`inf` would appear in the stream.
 pub(super) fn validate(sheets: &[Sheet]) -> Result<(), super::PdfError> {
     let bad =
@@ -92,9 +88,12 @@ pub(super) fn validate(sheets: &[Sheet]) -> Result<(), super::PdfError> {
                     .iter()
                     .flatten()
                     .all(|p| p[0].is_finite() && p[1].is_finite()),
-                Item::Image { rect, image, .. } => rect.iter().all(|v| v.is_finite()) && whole(image),
-                Item::Picture { m, clip, image, .. } => {
-                    m.iter().chain(clip).all(|v| v.is_finite()) && whole(image)
+                Item::Image { rect, image, .. } => {
+                    rect.iter().all(|v| v.is_finite())
+                        && image.width > 0
+                        && image.height > 0
+                        && image.rgba.len() as u64
+                            == u64::from(image.width) * u64::from(image.height) * 4
                 }
             };
             if !ok {
@@ -127,8 +126,7 @@ fn item_layer(it: &Item) -> usize {
         Item::Polyline { layer, .. }
         | Item::Text { layer, .. }
         | Item::Fill { layer, .. }
-        | Item::Image { layer, .. }
-        | Item::Picture { layer, .. } => *layer,
+        | Item::Image { layer, .. } => *layer,
     }
 }
 
@@ -171,7 +169,7 @@ pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>) -> Vec<u8> {
                 Item::Polyline { .. } => emit_poly(&mut o, it),
                 Item::Text { .. } => emit_text(&mut o, it, font),
                 Item::Fill { .. } => emit_fill(&mut o, it),
-                Item::Image { .. } | Item::Picture { .. } => emit_image(&mut o, it, &images),
+                Item::Image { .. } => emit_image(&mut o, it, &images),
             }
         }
         if opened {
@@ -185,7 +183,7 @@ pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>) -> Vec<u8> {
 pub(super) fn sheet_images(sh: &Sheet) -> Vec<Arc<PdfImage>> {
     let mut v: Vec<Arc<PdfImage>> = Vec::new();
     for it in &sh.items {
-        if let Item::Image { image, .. } | Item::Picture { image, .. } = it {
+        if let Item::Image { image, .. } = it {
             if !v.iter().any(|x| Arc::ptr_eq(x, image) || **x == **image) {
                 v.push(image.clone());
             }
@@ -195,10 +193,8 @@ pub(super) fn sheet_images(sh: &Sheet) -> Vec<Arc<PdfImage>> {
 }
 
 fn emit_image(o: &mut Vec<u8>, it: &Item, images: &[Arc<PdfImage>]) {
-    let (m, clip, image) = match it {
-        Item::Image { rect, image, .. } => ([rect[2], 0.0, 0.0, rect[3], rect[0], rect[1]], None, image),
-        Item::Picture { m, clip, image, .. } => (*m, Some(clip), image),
-        _ => return,
+    let Item::Image { rect, image, .. } = it else {
+        return;
     };
     let Some(k) = images
         .iter()
@@ -207,11 +203,7 @@ fn emit_image(o: &mut Vec<u8>, it: &Item, images: &[Arc<PdfImage>]) {
         return;
     };
     o.extend_from_slice(b"q ");
-    if let Some(c) = clip {
-        c.iter().for_each(|v| num(o, *v));
-        o.extend_from_slice(b"re W n ");
-    }
-    for v in m {
+    for v in [rect[2], 0.0, 0.0, rect[3], rect[0], rect[1]] {
         num(o, v);
     }
     o.extend_from_slice(format!("cm /Im{k} Do Q
