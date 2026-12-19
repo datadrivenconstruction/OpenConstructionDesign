@@ -120,10 +120,9 @@ fn audit(label: &str, mut ed: Editor) {
                 off += 1;
             }
         }
-        // from 1:200 on cut walls are filled, not hatched; a roof plan cuts no wall; the walls of
-        // the imported file name no material, which the screen leaves plain as well
+        // from 1:200 on cut walls are filled, not hatched; a roof plan cuts no wall
         let fine = c.placed.iter().all(|p| p.scale < 200.0);
-        let cut = fine && label != "ifc_architecture" && (key.starts_with("section") || (key.starts_with("plan:") && !sh.name.contains("Roof")));
+        let cut = fine && !(label == "ifc_architecture" && key == "plan:1") && (key.starts_with("section") || (key.starts_with("plan:") && !sh.name.contains("Roof")));
         let mut note = |ok: bool, what: String| {
             if !ok {
                 bad.push(format!("{label} {name}: {what}"));

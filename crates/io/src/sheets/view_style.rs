@@ -154,8 +154,13 @@ impl ViewStyle {
             .hatches
             .get(material)
             .map_or_else(|| material_default_hatch(material), String::as_str);
-        // a cut wall or slab of a material nobody knows is still cut: wide plain strokes
-        if built && matches!(key, "none" | "") && !ddc_model::material_hatch::names_a_class(material) {
+        // a row made without a pattern takes the one of the class its name says; a cut wall or slab
+        // of a material nobody knows is still cut: wide plain strokes
+        let key = match key {
+            "none" | "" if built => ddc_model::material_hatch::default_hatch(material),
+            k => k,
+        };
+        if built && key == "none" && !ddc_model::material_hatch::names_a_class(material) {
             for s in hatch_rings(rs, 45.0, NEUTRAL_STEP) {
                 pen.line(s.to_vec(), false, weight, HATCH);
             }
@@ -478,6 +483,9 @@ mod tests {
         assert!(lines("zzz unknown", true) > 3 && lines("", true) > 3);
         assert_eq!((lines("zzz unknown", false), lines("", false)), (0, 0));
         assert!(lines("Brick", true) > 0);
+        st.hatches.insert("stone_sand-lime".into(), "none".into());
+        assert!(lines("stone_sand-lime", true) > 3, "the pattern of the class its name says");
+        assert_eq!(lines("Polyethylene Vapour Membrane", true), 0);
     }
 
     /// Every built-in material hatch prints as it shows on screen: none of them leaves a cut
