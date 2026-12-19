@@ -9,7 +9,7 @@
 //!   (`content_hash`: every content row with its rowid); a project swap (new, open, sample) is
 //!   not an edit and is checked for integrity only;
 //! - a command that opens a window or modal changes nothing: content, revision, undo and redo
-//!   stay as they were while it is open and after Esc.
+//!   stay as they were while it is open and after Esc (`REDRAWS_ON_OPEN`: all but revision).
 //! A disabled ribbon command explains why in en and ru (catalog keys of both languages).
 //! Commands that cannot run headless are in `EXEMPT` with a reason; the list only shrinks.
 //! The process gets its own user-data folder, no update check and no native dialogs.
@@ -45,6 +45,13 @@ const EXEMPT: &[(&str, &str)] = &[
 
 /// Ceiling of the exempt list (baseline): lower it with every command made runnable.
 const EXEMPT_MAX: usize = 2;
+
+/// Commands whose window also switches what the views draw: (id, one-line reason). Only the
+/// revision may grow, content and history stay. An entry that is not needed fails the sweep.
+const REDRAWS_ON_OPEN: &[(&str, &str)] = &[(
+    "str.analytical",
+    "shows the analytical lines in the views, which redraw when the revision grows",
+)];
 
 /// Hide, Isolate, Selection filter: with nothing selected they must say why.
 const UX68D: [&str; 3] = ["mod.hide", "mod.isolate", "mod.select_filter"];
@@ -424,7 +431,12 @@ fn exercise(id: &str, sc: Scenario) -> Vec<String> {
     if !changed {
         if !swapped && !opened.is_empty() {
             let open = untouched(&a);
-            if open != state0 {
+            let redraws = REDRAWS_ON_OPEN.iter().any(|(k, _)| *k == id);
+            if redraws && open.1 == state0.1 {
+                bad.push(format!("{tag}: redraws nothing now, remove it from REDRAWS_ON_OPEN"));
+            }
+            let want = (state0.0.clone(), if redraws { open.1 } else { state0.1 }, state0.2, state0.3);
+            if open != want {
                 bad.push(format!("{tag}: opened {opened:?}: {state0:?} became {open:?}"));
             }
             wait_and_cancel(&mut a, &ctx, &mut t);
@@ -548,9 +560,9 @@ fn the_sweep_covers_every_command_and_the_exempt_list_only_shrinks() {
     assert!(EXEMPT.len() <= EXEMPT_MAX, "EXEMPT has {}, ceiling {EXEMPT_MAX}", EXEMPT.len());
     assert!(EXEMPT.len() == EXEMPT_MAX, "EXEMPT shrank to {}: lower EXEMPT_MAX", EXEMPT.len());
     let mut seen = BTreeSet::new();
-    for (id, why) in EXEMPT {
-        assert!(seen.insert(*id), "duplicate EXEMPT entry {id}");
-        assert!(ids.contains(*id), "EXEMPT names no command: {id}");
+    for (id, why) in EXEMPT.iter().chain(REDRAWS_ON_OPEN) {
+        assert!(seen.insert(*id), "duplicate entry {id}");
+        assert!(ids.contains(*id), "the lists name no command: {id}");
         assert!(!why.trim().is_empty() && !why.contains('\n'), "{id}: one-line reason");
     }
 }
