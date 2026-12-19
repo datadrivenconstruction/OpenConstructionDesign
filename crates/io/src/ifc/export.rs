@@ -23,6 +23,7 @@ mod elem_types;
 mod library_types;
 mod ext_walls;
 mod extra;
+mod family_exact;
 mod foreign;
 mod freeform;
 mod shell_elem;
@@ -1444,7 +1445,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     Ok((c.s, c.g))
 }
 
-/// Components: one IfcRepresentationMap (triangulated body in the family frame) per type and
+/// Components: one IfcRepresentationMap (exact swept solids where the family has them, else a
+/// triangulated body, in the family frame) per type and
 /// instance values, placed by IfcMappedItem; a mirrored instance maps with x scale −1. The exact
 /// definition, type, values and placement go to `DDC_Component`, so a round trip is exact.
 #[allow(clippy::too_many_arguments)]
@@ -1533,6 +1535,14 @@ fn components(
         let map = match maps.get(&key) {
             Some(&m) => m,
             None => {
+                let exact = if plant { None } else { fam.exact_bodies(&res, lod) };
+                if let Some(rep) = exact.and_then(|ex| family_exact::body(c, g, &ex)) {
+                    let o = c.point3(0.0, 0.0, 0.0);
+                    let ax = c.axis3(o, None);
+                    let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
+                    maps.insert(key, m);
+                    m
+                } else {
                 let mesh = &built.mesh;
                 let coords = mesh
                     .positions
@@ -1566,6 +1576,7 @@ fn components(
                 let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
                 maps.insert(key, m);
                 m
+                }
             }
         };
         let (wx, wy, wz, wr) = (w.world[0], w.world[1], w.world[2] - elev, w.world[3]);
