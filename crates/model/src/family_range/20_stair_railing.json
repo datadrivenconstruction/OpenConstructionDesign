@@ -1,0 +1,28 @@
+{
+ "name": "Wrought iron stair railing with scrolls",
+ "category": "generic",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "Run", "type": "length", "default": 2800},
+  {"name": "Rise", "type": "length", "default": 1800},
+  {"name": "H", "type": "length", "default": 950},
+  {"name": "N", "type": "int", "default": 14, "min": 3, "max": 40},
+  {"name": "Bar", "type": "length", "default": 14},
+  {"name": "Iron", "type": "material", "default": "Black wrought iron"},
+  {"name": "Dx", "type": "length", "formula": "Run/N"},
+  {"name": "Dz", "type": "length", "formula": "Rise/N"},
+  {"name": "Zc", "type": "length", "formula": "H*0.45+Dz/2"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"poly": [[0, 0], ["Run", "Rise"], ["Run", "Rise+H"], [0, "H"]]}, "z": [-15, 15], "dir": "y", "mat": "Iron", "detail": "coarse"},
+  {"name": "TopRail", "sweep": {"rrect": [-22, -8, 22, 8, 5]}, "path": [[0, 0, "H"], ["Run", 0, "Rise+H"]], "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "BottomRail", "sweep": {"rect": [-15, -6, 15, 6]}, "path": [[0, 0, 120], ["Run", 0, "Rise+120mm"]], "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "Balusters", "sweep": {"rect": ["-Bar/2", "-Bar/2", "Bar/2", "Bar/2"]}, "path": [["Dx/2", 0, "120mm+Dz/2"], ["Dx/2", 0, "H+Dz/2"]], "twist": "720deg", "pattern": "array(N, Dx, 0, Dz)", "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "Newels", "extrude": {"rect": [-25, -25, 25, 25]}, "z": [0, "H+60mm"], "pattern": "array(2, Run, 0mm, Rise)", "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "Finials", "revolve": {"poly": [[0, "H+60mm"], [22, "H+62mm"], [14, "H+75mm"], [30, "H+100mm"], [26, "H+125mm"], [0, "H+140mm"]]}, "pattern": "array(2, Run, 0mm, Rise)", "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "Scrolls", "sweep": {"circle": [0, 0, 5]}, "path": [["Dx/2", 0, "Zc"], {"smooth": [["Dx/2+45mm", 0, "Zc+30mm"], ["Dx/2+55mm", 0, "Zc+75mm"], ["Dx/2+20mm", 0, "Zc+95mm"], ["Dx/2+5mm", 0, "Zc+70mm"], ["Dx/2+25mm", 0, "Zc+55mm"]]}], "scale": 0.5, "pattern": "array(N, Dx, 0, Dz)", "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "Collars", "extrude": {"rrect": ["Dx/2-Bar/2-4mm", "-Bar/2-4mm", "Dx/2+Bar/2+4mm", "Bar/2+4mm", 3]}, "z": ["Zc", "Zc+16mm"], "pattern": "array(N, Dx, 0mm, Dz)", "mat": "Iron", "detail": "fine"}
+ ],
+ "sizes": {"params": ["Run", "Rise", "N"], "rows": {"8 steps": [2000, 1400, 10], "10 steps": [2800, 1800, 14], "16 steps": [4200, 2800, 21]}}
+}

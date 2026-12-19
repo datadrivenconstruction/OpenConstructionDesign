@@ -854,16 +854,11 @@ fn read_body(r: &mut R) -> Result<Underlay, String> {
     Ok(u)
 }
 
-/// Pictures whose file was found; the others are frames among the lines already.
-fn pictures(u: &Underlay) -> impl Iterator<Item = &UImage> {
-    u.images.iter().filter(|i| !i.data.is_empty())
-}
-
 fn images(u: &Underlay, w: &mut W) {
     // one file may be placed many times
     let mut files: Vec<&std::sync::Arc<Vec<u8>>> = vec![];
     let mut at = vec![];
-    for i in pictures(u) {
+    for i in &u.images {
         at.push(files.iter().position(|f| std::sync::Arc::ptr_eq(f, &i.data)).unwrap_or_else(|| {
             files.push(&i.data);
             files.len() - 1
@@ -875,7 +870,7 @@ fn images(u: &Underlay, w: &mut W) {
         w.b.extend_from_slice(f);
     }
     w.len(at.len());
-    for (i, k) in pictures(u).zip(at) {
+    for (i, k) in u.images.iter().zip(at) {
         w.name(&i.layer);
         i.corners.iter().chain(&i.uv).for_each(|q| w.p(*q));
         w.str(crate::dxf::annot::file_name(&i.path));
@@ -913,7 +908,7 @@ pub fn encode(u: &Underlay) -> Vec<u8> {
         table: vec![],
     };
     body(u, &mut w);
-    let format = if pictures(u).next().is_some() {
+    let format = if !u.images.is_empty() {
         images(u, &mut w);
         FORMAT_IMAGES
     } else {

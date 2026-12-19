@@ -105,6 +105,8 @@ pub struct ViewCtx {
     /// Chips the person took out of the context: the note of the turn leaves them out.
     pub hide_view: bool,
     pub hide_level: bool,
+    /// The placed underlays, for `underlay_on_sheets`; never part of the prompt.
+    pub underlays: Vec<super::view_tools::UnderlayInfo>,
     /// The saved project file, for the version history tools; never part of the prompt.
     pub project: Option<PathBuf>,
 }
@@ -543,6 +545,8 @@ pub struct Core {
     /// Session language of refusal texts the chat model reads (`refusal::langs`, else English).
     pub(crate) lang: &'static str,
     before: Option<Editor>,
+    /// The shapes drawn last: the card at the end of a turn shows what its last step drew.
+    shapes: partial::Shapes,
     /// Files on desktop, memory in the browser build (`MemCopies`): the same calls.
     copies: Box<dyn CopyStore>,
     pub sets: Sets,
@@ -1363,18 +1367,7 @@ impl Core {
         self.note_variant_audit(&issues);
         let span = ddc_model::perf::span("draft.view.preview");
         let shown = if with_preview && !diff.is_empty() {
-            // the base is read only for what the plan changes or deletes: a plan that only
-            // creates does not open it
-            let old = diff.iter().any(|e| {
-                e.kind != ddc_model::RowKind::Created
-                    && super::rows::ELEMENT_TABLES.contains(&e.key.0.as_str())
-            });
-            if old && self.before.is_none() {
-                let _b = ddc_model::perf::span("draft.view.before");
-                self.before = Some(open_editor(self.copies.base(), self.view.units)?);
-            }
-            let before = if old { self.before.as_mut() } else { None };
-            preview::build(&mut self.ed, before, &diff)
+            self.shapes_of(&diff, preview::max_elements())?
         } else {
             preview::PreviewSet::default()
         };
@@ -1541,6 +1534,7 @@ impl Core {
     ) -> Result<(), AiError> {
         self.broken = true;
         self.before = None;
+        self.shapes = Default::default();
         self.close_scratch()?;
         let copied = self.take_copy(source);
         self.open_scratch()?;
@@ -1626,6 +1620,7 @@ impl Core {
     ) {
         let _s = ddc_model::perf::span("worker.applied");
         self.before = None;
+        self.shapes = Default::default();
         let mut res = Ok(());
         if let Some((cells, src)) = &stamped {
             let _s = ddc_model::perf::span("worker.applied.stamp");
@@ -2429,6 +2424,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         ed: Editor::new_in_memory()?,
         lang,
         before: None,
+        shapes: Default::default(),
         copies,
         sets: Sets::default(),
         plan: PlanState::default(),

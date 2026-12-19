@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Saling bertumpuk: {names}",
  "dset.audit.stamp_empty": "Kosong pada blok judul: {names}",
  "dset.audit.build": "Catatan gambar: {names}",
- "dset.warn.rooms_max": "Denah detail menampilkan {n} ruang basah; {rest} lainnya dengan ukuran berbeda dilewati, batas satu set"
+ "dset.warn.rooms_max": "Denah detail menampilkan {n} ruang basah; {rest} lainnya dengan ukuran berbeda dilewati, batas satu set",
+ "dset.title.foundation": "Denah pondasi {level}",
+ "dset.site.storeys": "Lantai: {n}",
+ "dset.site.entrance": "Pintu masuk",
+ "dset.roof.ridge": "Bubungan",
+ "dset.roof.eaves": "Tritisan",
+ "dset.stair.risers": "{n} anak tangga {rise}, injakan {going}"
 }

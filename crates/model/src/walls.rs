@@ -81,6 +81,21 @@ pub(crate) fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Erro
     Ok(n > 0)
 }
 
+/// Arc axis of a wall and the offsets of its two faces; None when it is straight.
+pub(crate) fn arc_and_faces(db: &Connection, wall: i64) -> Result<Option<(ArcAxis, f64, f64)>, Error> {
+    let (a, b, bulge, off, t) = db.query_row(
+        "SELECT ax, ay, bx, by, bulge, offset0, \
+         COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0) FROM wall w WHERE id=?1",
+        [wall],
+        |r| {
+            let p = |k: usize| Ok::<_, rusqlite::Error>(v2(r.get(k)?, r.get(k + 1)?));
+            Ok((p(0)?, p(2)?, r.get::<_, f64>(4)?, r.get::<_, Option<f64>>(5)?, r.get::<_, f64>(6)?))
+        },
+    )?;
+    let off = off.unwrap_or(-t / 2.0);
+    Ok(ArcAxis::new(a, b, bulge, Tol::default()).ok().map(|ax| (ax, off, off + t)))
+}
+
 impl Model {
     /// All levels (id, name, elevation) by ascending elevation.
     pub fn level_list(&self) -> Result<Vec<(i64, String, f64)>, Error> {
@@ -356,6 +371,20 @@ impl Model {
         )?)
     }
 
+    /// Wall length the hole of an opening needs beyond it on each side: 0 in a straight wall; on
+    /// an arc its parallel sides reach further along the wall at the inner face.
+    pub fn opening_margin(&self, wall: i64, width: f64) -> Result<f64, Error> {
+        Ok(arc_and_faces(&self.db, wall)?.map_or(0.0, |(ax, o0, o1)| ax.opening_margin(width, o0, o1)))
+    }
+
+    /// The widest opening the wall takes; its length when straight.
+    pub fn widest_opening(&self, wall: i64) -> Result<f64, Error> {
+        match arc_and_faces(&self.db, wall)? {
+            Some((ax, o0, o1)) => Ok(ax.widest_opening(o0, o1)),
+            None => self.wall_length(wall),
+        }
+    }
+
     /// An opening fits its host wall: along the axis within its extent, the sill not below the bottom, the top not
     /// above the wall height (for a wall with a top profile a protrusion is clipped at assembly, not an error).
     pub fn opening_fits(&self, wall: i64, o: &OpeningSpec) -> Result<(), Error> {
@@ -366,14 +395,16 @@ impl Model {
             [wall],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        let along_ok = o.along >= -EPS && o.along + o.width <= len + EPS;
+        let m = self.opening_margin(wall, o.width)?;
+        let along_ok = o.along >= m - EPS && o.along + o.width <= len - m + EPS;
         let head_ok = profile.is_some() || o.sill + o.height <= height + EPS;
         if !along_ok || o.sill < -EPS || !head_ok {
             return Err(Error::Invalid(format!(
-                "opening outside its wall {wall}: along {:.3}+{:.3} of {len:.3}, head {:.3} of {height:.3}",
+                "opening outside its wall {wall}: along {:.3}+{:.3} of {len:.3}, head {:.3} of {height:.3}{}",
                 o.along,
                 o.width,
-                o.sill + o.height
+                o.sill + o.height,
+                if m > 0.0 { format!(", the curve needs {m:.3} more on each side") } else { String::new() }
             )));
         }
         Ok(())
@@ -1684,18 +1715,18 @@ fn build_walls(
                     (Some(c), Some(true)) => c,
                     _ => top,
                 };
-                // on an arc an opening is a sector: the layer thickness along its mean circle
-                let ring_k = arc_ax.as_ref().map_or(1.0, |ax| {
-                    let bo = s.bounds();
-                    (ax.radius - ax.sigma() * (bo[k] + bo[k + 1]) / 2.0) / ax.radius
-                });
-                let cut: f64 = ops
-                    .iter()
-                    .map(|o| {
-                        ddc_geom::top::area_under(top, o.along, o.along + o.width, o.sill, o.sill + o.height)
-                    })
-                    .sum::<f64>()
-                    * ring_k;
+                let under = |o: &Opening, p: f64, q: f64| {
+                    ddc_geom::top::area_under(top, p, q, o.sill, o.sill + o.height)
+                };
+                let cut: f64 = match &arc_ax {
+                    None => ops.iter().map(|o| under(o, o.along, o.along + o.width)).sum::<f64>() * l.thickness,
+                    Some(ax) => {
+                        let bo = s.bounds();
+                        ops.iter()
+                            .map(|o| ax.hole_volume(o.along, o.width, bo[k], bo[k + 1], |p, q| under(o, p, q)))
+                            .sum()
+                    }
+                };
                 let flat: f64 = rings.iter().map(|r| r.area().abs()).sum::<f64>() * s.height;
                 let real: f64 = rings
                     .iter()
@@ -1704,7 +1735,7 @@ fn build_walls(
                         None => ddc_geom::top::integral(&r.tessellate(CHORD_SAG), s.a, s.dir(), top).abs(),
                     })
                     .sum();
-                lq.volume += real - flat - cut * l.thickness;
+                lq.volume += real - flat - cut;
             }
         }
         if !leans[i].is_plain() {
@@ -2762,24 +2793,43 @@ mod tests {
         assert!((m.wall_length(w).unwrap() - 3.0 * PI).abs() < 1e-12);
         m.add_opening(w, &op_spec("door", 4.0, 1.0, 0.0, 2.0))
             .unwrap();
-        assert!((vol(&m)[0].1 - (1.8 * PI - 0.4)).abs() < 1e-9);
+        // the door's parallel sides between the faces at 2.9 and 3.1 m, 2 m high
+        let band = |r: f64| 0.5 * (r * r - 0.25).sqrt() + r * r * (0.5 / r).asin();
+        let cut = 2.0 * (band(3.1) - band(2.9));
+        assert!((vol(&m)[0].1 - (1.8 * PI - cut)).abs() < 1e-9);
         assert!(m
             .add_opening(w, &op_spec("door", 9.0, 1.0, 0.0, 2.0))
             .is_err());
         m.set_wall_bulge(w, 0.0).unwrap();
         assert!((vol(&m)[0].1 - (6.0 * 0.2 * 3.0 - 0.4)).abs() < 1e-9);
         m.undo().unwrap();
-        assert!((vol(&m)[0].1 - (1.8 * PI - 0.4)).abs() < 1e-9);
+        assert!((vol(&m)[0].1 - (1.8 * PI - cut)).abs() < 1e-9);
         assert!(m.set_wall_bulge(w, f64::NAN).is_err());
         assert!(m.set_wall_bulge(w, 1e-12).is_err());
         // splitting by axis length preserves volume
         let new = m.split_wall(w, 3.0 * PI / 2.0 + 1.0).unwrap();
-        assert!((vol(&m)[0].1 - (1.8 * PI - 0.4)).abs() < 1e-9);
+        assert!((vol(&m)[0].1 - (1.8 * PI - cut)).abs() < 1e-9);
         let l = m.wall_length(w).unwrap() + m.wall_length(new).unwrap();
         assert!((l - 3.0 * PI).abs() < 1e-9);
         assert!(m.split_wall(w, 100.0).is_err());
         m.undo().unwrap();
         assert!((m.wall_bulge(w).unwrap() - 1.0).abs() < 1e-15);
+    }
+
+    /// A top profile at the wall's own height changes nothing: a hole has one volume.
+    #[test]
+    fn a_hole_in_an_arc_wall_has_one_volume_with_and_without_a_top_profile() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (w, _) = semicircle(&mut m);
+        let flat = [(0.0, 3.0), (m.wall_length(w).unwrap(), 3.0)];
+        let (bare, door) = (vol(&m)[0].1, op_spec("door", 4.0, 1.0, 0.0, 2.0));
+        m.set_wall_top_profile(w, Some(&flat)).unwrap();
+        let bare_top = vol(&m)[0].1;
+        m.add_opening(w, &door).unwrap();
+        let cut_top = bare_top - vol(&m)[0].1;
+        m.set_wall_top_profile(w, None).unwrap();
+        let cut = bare - vol(&m)[0].1;
+        assert!((cut - cut_top).abs() < 1e-9 && cut > 0.4, "{cut} vs {cut_top}");
     }
 
     #[test]

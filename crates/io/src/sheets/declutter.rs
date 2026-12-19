@@ -85,7 +85,7 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
         .iter()
         .filter(|p| !quiet(p))
         .filter_map(|p| match p {
-            ViewPrim::Edge { class: LineClass::Projection, a, b, .. } => Some((tf(*a), tf(*b))),
+            ViewPrim::Edge { class: LineClass::Projection | LineClass::Beyond, a, b, .. } => Some((tf(*a), tf(*b))),
             _ => None,
         })
         .collect()
@@ -94,31 +94,54 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
 /// stand off stairs and slabs the view cuts and beside the doors behind it.
 pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> [f64; 2] {
+    shift_counted(r, at, room, soft, cut).0
+}
+
+/// [`shift_in`] and how many places it looked at: bounded by the reach, not by the room's size.
+fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize) {
     /// The prices of a cut line and of an edge under the name, in mm of moving; the search step.
     const CUT_LINE: f64 = 100.0;
     const EDGE: f64 = 10.0;
     const STEP: f64 = 1.0;
+    /// A name further than this from the middle of its room is no longer read as its name, mm.
+    const REACH: f64 = 150.0;
     let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
     let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, all)).copied().collect() };
     let (soft, cut) = (near(soft), near(cut));
-    let span = |lo: f64, hi: f64| (lo / STEP).ceil() as i64..=(hi / STEP).floor() as i64;
+    let span = |lo: f64, hi: f64| ((lo / STEP).ceil() as i64, (hi / STEP).floor() as i64);
+    let (x, y) = (span(all[0] + 0.5 - r[0], all[2] - 0.5 - r[2]), span(all[1] + 0.5 - r[1], all[3] - 0.5 - r[3]));
+    if x.0 > x.1 || y.0 > y.1 {
+        return ([0.0, 0.0], 0);
+    }
+    let cost = |d: [f64; 2]| {
+        let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
+        let n = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count() as f64;
+        d[0].hypot(d[1]) + CUT_LINE * n(&cut) + EDGE * n(&soft)
+    };
+    // the place nearest to the middle sets the price: no place further away than that is better
+    let home = [0i64.clamp(x.0, x.1), 0i64.clamp(y.0, y.1)];
+    let most = cost([home[0] as f64 * STEP, home[1] as f64 * STEP]);
+    let near = |v: (i64, i64), h: i64| {
+        let l = (most.min(REACH) / STEP).ceil() as i64;
+        v.0.max(h.min(-l))..=v.1.min(h.max(l))
+    };
     let mut best = (f64::INFINITY, [0.0, 0.0]);
-    for i in span(all[0] + 0.5 - r[0], all[2] - 0.5 - r[2]) {
-        for j in span(all[1] + 0.5 - r[1], all[3] - 0.5 - r[3]) {
+    let mut seen = 0;
+    for i in near(x, home[0]) {
+        for j in near(y, home[1]) {
             let d = [i as f64 * STEP, j as f64 * STEP];
+            seen += 1;
             let way = d[0].hypot(d[1]);
-            if way >= best.0 {
+            if way >= best.0 || way > most {
                 continue;
             }
-            let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
-            let n = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count() as f64;
-            let cost = way + CUT_LINE * n(&cut) + EDGE * n(&soft);
-            if cost < best.0 {
-                best = (cost, d);
+            let c = cost(d);
+            if c < best.0 {
+                best = (c, d);
             }
         }
     }
-    best.1
+    (best.1, seen)
 }
 
 /// Paper box a line keeps out of for the text of `m`; None for a text no line stops at (titles,
@@ -368,9 +391,130 @@ pub(super) fn facade_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool
         .collect()
 }
 
+/// A height an elevation writes on the building itself: where its mark stands, in the view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Height {
+    pub x: f64,
+    pub z: f64,
+}
+
+/// The line the ground meets the building at and the heights of its top and its eaves, for an
+/// elevation; levels that say the same height already are not repeated.
+pub(super) struct Facade {
+    /// Ends of the ground line.
+    pub ground: Option<[(f64, f64); 2]>,
+    pub top: Option<Height>,
+    pub eaves: Option<Height>,
+}
+
+pub(super) fn facade(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool) -> Facade {
+    /// A lower roof than this has no eaves of its own to tell.
+    const PITCHED: f64 = 0.8;
+    const SAME: f64 = 5e-3;
+    let levels: Vec<(f64, f64, f64)> = prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Level { elevation, a, b, .. } => Some((*elevation, a.0, b.0)),
+            _ => None,
+        })
+        .collect();
+    // a drawn terrain is the ground itself
+    let terrain = prims.iter().any(|p| matches!(p, ViewPrim::Edge { table: "toposolid", .. }));
+    let ground = levels
+        .iter()
+        .filter(|_| !terrain)
+        .min_by(|p, q| p.0.abs().total_cmp(&q.0.abs()))
+        .map(|&(z, a, b)| [(a, z), (b, z)]);
+    let of = |tables: &[&str]| -> Vec<[(f64, f64); 2]> {
+        prims
+            .iter()
+            .filter(|p| !quiet(p))
+            .filter_map(|p| match p {
+                ViewPrim::Edge { table, class: LineClass::Projection, a, b, .. } if tables.contains(table) => Some([*a, *b]),
+                _ => None,
+            })
+            .collect()
+    };
+    let said = |z: f64| levels.iter().any(|l| (l.0 - z).abs() < SAME);
+    // the longest level edge at `z`, left to right, else a point there
+    let edge_at = |e: &[[(f64, f64); 2]], z: f64| -> Option<(f64, f64)> {
+        let on = |p: (f64, f64)| (p.1 - z).abs() < SAME;
+        let flat = e.iter().filter(|s| on(s[0]) && on(s[1])).map(|s| (s[0].0.min(s[1].0), s[0].0.max(s[1].0)));
+        flat.max_by(|p, q| (p.1 - p.0).total_cmp(&(q.1 - q.0)))
+            .or_else(|| e.iter().flatten().find(|p| on(**p)).map(|p| (p.0, p.0)))
+    };
+    let span = |e: &[[(f64, f64); 2]]| e.iter().flatten().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p.1), h.max(p.1)));
+    let roof = of(&["roof"]);
+    let all = of(&["wall", "curtain_wall", "slab", "roof", "mass", "solid"]);
+    let hi = span(&all).1;
+    let top = (hi.is_finite() && !said(hi)).then(|| edge_at(&all, hi)).flatten().map(|(a, b)| Height { x: (a + b) / 2.0, z: hi });
+    let (lo, ridge) = span(&roof);
+    let eaves = (ridge - lo > PITCHED && !said(lo)).then(|| edge_at(&roof, lo)).flatten().map(|(a, _)| Height { x: a, z: lo });
+    Facade { ground, top, eaves }
+}
+
+/// Strokes that make a pane (box on paper) read as glass; none on a pane too small for them.
+pub(super) fn glints(r: Box4) -> Vec<Seg> {
+    const LEAST: f64 = 4.0;
+    let k = (r[2] - r[0]).min(r[3] - r[1]);
+    if k < LEAST {
+        return vec![];
+    }
+    let c = [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0];
+    let at = |off: f64, half: f64| ([c[0] + off - half, c[1] - off - half], [c[0] + off + half, c[1] - off + half]);
+    vec![at(-0.05 * k, 0.2 * k), at(0.05 * k, 0.12 * k)]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn edge(table: &'static str, a: (f64, f64), b: (f64, f64)) -> ViewPrim {
+        ViewPrim::Edge { table, element: 1, class: LineClass::Projection, a, b }
+    }
+
+    #[test]
+    fn an_elevation_has_a_ground_line_and_the_heights_no_level_says() {
+        let level = |z: f64| ViewPrim::Level { name: "L".into(), elevation: z, a: (-1.0, z), b: (11.0, z) };
+        let mut v = vec![
+            level(0.0),
+            level(6.0),
+            edge("wall", (0.0, -0.3), (10.0, -0.3)),
+            edge("roof", (-0.5, 5.4), (10.5, 5.4)),
+            edge("roof", (-0.5, 5.4), (3.0, 9.0)),
+            edge("roof", (3.0, 9.0), (7.0, 9.0)),
+            edge("solid", (20.0, 0.0), (20.0, 30.0)),
+        ];
+        // the solid is a tree beside the house
+        let quiet = |p: &ViewPrim| matches!(p, ViewPrim::Edge { table: "solid", .. });
+        let f = facade(&v, &quiet);
+        assert_eq!(f.ground, Some([(-1.0, 0.0), (11.0, 0.0)]));
+        assert_eq!(f.top, Some(Height { x: 5.0, z: 9.0 }));
+        assert_eq!(f.eaves, Some(Height { x: -0.5, z: 5.4 }));
+        v.push(level(9.0));
+        v.push(edge("toposolid", (-9.0, 0.2), (19.0, 0.1)));
+        let f = facade(&v, &quiet);
+        assert!(f.ground.is_none() && f.top.is_none() && f.eaves.is_some());
+    }
+
+    #[test]
+    fn glints_stay_inside_their_pane() {
+        let r = [10.0, 10.0, 16.0, 24.0];
+        let g = glints(r);
+        assert_eq!(g.len(), 2);
+        assert!(g.iter().flat_map(|s| [s.0, s.1]).all(|p| p[0] > r[0] && p[0] < r[2] && p[1] > r[1] && p[1] < r[3]), "{g:?}");
+        assert!(glints([0.0, 0.0, 3.0, 20.0]).is_empty());
+    }
+
+    #[test]
+    fn a_door_behind_the_cut_is_under_a_name_as_much_as_one_beside_it() {
+        let mut far = edge("opening", (1.0, 0.0), (1.0, 2.0));
+        if let ViewPrim::Edge { class, .. } = &mut far {
+            *class = LineClass::Beyond;
+        }
+        let tf = |p: (f64, f64)| [p.0, p.1];
+        assert_eq!(seen_edges(&[far], &|_| false, &tf).len(), 1);
+    }
 
     fn text(x: f64, y: f64, rot: f64, s: &str, layer: usize) -> (Option<usize>, Mark) {
         (Some(0), Mark::Text { pos: [x, y], h: 2.5, rot, s: s.into(), layer })
@@ -443,6 +587,10 @@ mod tests {
         let stair = [([-20.0, -10.0], [0.0, 5.0])];
         let door = [([-4.0, -15.0], [-4.0, 6.0]), ([4.0, -15.0], [4.0, 6.0])];
         assert_eq!(shift_in(r, [0.0, 0.0], [40.0, 30.0], &[], &[]), [0.0, 0.0]);
+        // a room 200 km wide is searched no further than a name may stand from its middle
+        let wall = ([0.0, -1e9], [0.0, 1e9]);
+        let (d, seen) = shift_counted(r, [0.0, 0.0], [2e9, 2e9], &[], &[wall; 9]);
+        assert!(d[0].abs() > 1.0 && seen < 100_000, "{d:?} after {seen} places");
         let d = shift_in(r, [0.0, 0.0], [40.0, 30.0], &door, &stair);
         let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
         assert!(!stair.iter().chain(&door).any(|s| crosses(s, b)), "{d:?}");

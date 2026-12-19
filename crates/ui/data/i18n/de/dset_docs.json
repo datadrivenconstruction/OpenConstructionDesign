@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Überlagern sich: {names}",
  "dset.audit.stamp_empty": "Leer im Schriftfeld: {names}",
  "dset.audit.build": "Hinweise beim Zeichnen: {names}",
- "dset.warn.rooms_max": "Vergrößerte Grundrisse zeigen {n} Nassräume; {rest} weitere mit anderen Maßen fehlen, Grenze eines Plansatzes"
+ "dset.warn.rooms_max": "Vergrößerte Grundrisse zeigen {n} Nassräume; {rest} weitere mit anderen Maßen fehlen, Grenze eines Plansatzes",
+ "dset.title.foundation": "{level} Fundamentplan",
+ "dset.site.storeys": "Geschosse: {n}",
+ "dset.site.entrance": "Eingang",
+ "dset.roof.ridge": "First",
+ "dset.roof.eaves": "Traufe",
+ "dset.stair.risers": "{n} Steigungen {rise}, Auftritt {going}"
 }

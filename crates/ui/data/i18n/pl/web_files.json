@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} jest w folderze pobranych plików. Zachowaj go: ten plik to Twój projekt.",
+ "web_files.opened": "Otwarto: {name}",
+ "web_files.read_failed": "Nie można odczytać {name}: {why}",
+ "web_files.too_big": "{name} ma {size} MB, przeglądarka przyjmuje najwyżej {max} MB. Otwórz go w programie na komputer.",
+ "web_files.worker_failed": "Przeglądarka ma za mało pamięci na ten plik. Otwórz go w programie na komputer.",
+ "web_files.ai_off": "AI wymaga programu na komputer lub połączonego hosta. Otwórz tam swój projekt.",
+ "web_files.look": "Przygotowanie materiałów i światła"
+}

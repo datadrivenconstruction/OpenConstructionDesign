@@ -15,7 +15,7 @@ use ddc_ai::{
     ToolCalling,
 };
 use ddc_model::Model;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use web_time::{SystemTime, UNIX_EPOCH};
 
@@ -362,9 +362,13 @@ pub fn page_profile() -> Profile {
     p
 }
 
+/// The page around the editor answers AI requests (`WebEditor::set_ai_host`). Without it nobody
+/// takes them, so the panel says so instead of waiting.
+pub static PAGE_ANSWERS: AtomicBool = AtomicBool::new(false);
+
 /// What the panel uses with no profile chosen: the host page in the browser, nothing elsewhere.
 pub fn default_profile() -> Option<Profile> {
-    ON_WEB.then(page_profile)
+    (ON_WEB && PAGE_ANSWERS.load(Ordering::Relaxed)).then(page_profile)
 }
 
 /// Only the browser build has a host page: elsewhere this address is an ordinary (bad) one.
@@ -682,6 +686,7 @@ pub fn view_ctx(app: &EditorApp, with_selection: bool) -> ViewCtx {
             vec![]
         },
         bounds: None,
+        underlays: crate::ai::view_tools::underlays(app),
         project: app.ed.project.path().map(std::path::Path::to_path_buf),
         ..ViewCtx::default()
     }

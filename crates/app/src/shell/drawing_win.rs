@@ -496,10 +496,10 @@ impl EditorApp {
                 }
             });
         });
-        if pick {
+        if pick || crate::file_pick::ready("ui:drawings") {
             if let Some(files) = crate::file_pick::Dlg::new()
                 .add_filter(crate::tr("dlg.dw.filter", &[]), drawing_exts())
-                .pick_files()
+                .pick_files_for("ui:drawings")
             {
                 let picks = self.assign_levels(files.len());
                 self.drawing_form.files = files.into_iter().zip(picks).collect();
@@ -562,6 +562,7 @@ impl EditorApp {
             let full_w = ui.available_width();
             widgets::dropdown(ui, &th, "dwg_sel", &mut ds.sel, &item_names, Some(full_w));
             let k = ds.sel;
+            let heavy = if ds.list[k].on_sheets { ds.too_heavy(k) } else { None };
             let d = &mut ds.list[k];
             ui.horizontal(|ui| {
                 changed |= widgets::checkbox(ui, &th, &mut d.visible, &crate::tr("dlg.dw.show", &[]))
@@ -573,6 +574,22 @@ impl EditorApp {
                     remove = Some(k);
                 }
             });
+            ui.horizontal_wrapped(|ui| {
+                changed |= widgets::checkbox(ui, &th, &mut d.on_sheets, &crate::tr("dlg.dw.on_sheets", &[]))
+                    .changed();
+                if d.on_sheets {
+                    let looks = [crate::tr("dlg.dw.print_grey", &[]), crate::tr("dlg.dw.print_drawn", &[])];
+                    let mut at = usize::from(!d.print_grey);
+                    let names = [looks[0].as_str(), looks[1].as_str()];
+                    if widgets::dropdown(ui, &th, "dwg_print", &mut at, &names, Some(DW_OPTION_W / 2.0)).changed() {
+                        d.print_grey = at == 0;
+                        changed = true;
+                    }
+                }
+            });
+            if let Some(msg) = heavy {
+                ui.label(RichText::new(msg).color(ui.visuals().warn_fg_color));
+            }
             ui.horizontal(|ui| {
                 ui.label(RichText::new(crate::tr("dlg.dw.level", &[])).color(th.sem().text_secondary));
                 let lv_names: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();

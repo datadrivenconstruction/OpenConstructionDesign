@@ -3,7 +3,7 @@
 //! The file system speaks `std::time::SystemTime`, the rest of the code `web_time` (the same type
 //! on desktop, its own in the browser build). Every crossing goes through these two functions.
 
-use std::time::{SystemTime as StdTime, UNIX_EPOCH as STD_EPOCH};
+pub(crate) use std::time::{SystemTime as StdTime, UNIX_EPOCH as STD_EPOCH};
 use web_time::{SystemTime, UNIX_EPOCH};
 
 /// A time from the file system (`Metadata::modified`) as the code's time.
@@ -23,8 +23,25 @@ pub fn to_std(t: SystemTime) -> StdTime {
 }
 
 /// `Metadata::modified` as the code's time.
-pub fn modified(m: &std::fs::Metadata) -> std::io::Result<SystemTime> {
-    m.modified().map(from_std)
+pub fn modified(m: &impl Modified) -> std::io::Result<SystemTime> {
+    m.written_at().map(from_std)
+}
+
+/// Metadata of a file on the disk or of one in the page's store.
+pub trait Modified {
+    fn written_at(&self) -> std::io::Result<StdTime>;
+}
+
+impl Modified for std::fs::Metadata {
+    fn written_at(&self) -> std::io::Result<StdTime> {
+        self.modified()
+    }
+}
+
+impl Modified for crate::webfs::Metadata {
+    fn written_at(&self) -> std::io::Result<StdTime> {
+        self.modified()
+    }
 }
 
 #[cfg(test)]

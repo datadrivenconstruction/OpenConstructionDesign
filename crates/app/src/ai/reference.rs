@@ -36,11 +36,11 @@ pub fn get_reference(
 
 /// Reads a PNG, a JPEG or a PDF (first page) and returns it as a small PNG image.
 pub fn load(path: &std::path::Path) -> Result<ImageData, String> {
-    let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    let len = ddc_model::fs::metadata(path).map_err(|e| e.to_string())?.len();
     if len > MAX_BYTES {
         return Err("file is too big".to_string());
     }
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
     from_bytes(&bytes)
 }
 

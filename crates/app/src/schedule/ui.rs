@@ -458,6 +458,9 @@ impl View {
         if let Some(p) = self.poll_save() {
             acts.push(Action::Export(p));
         }
+        if crate::file_pick::ready("ui:schedule") {
+            self.start_open(ui.ctx());
+        }
         if let Some(p) = self.poll_open() {
             acts.push(Action::Import(p));
         }
@@ -950,7 +953,7 @@ impl View {
         let (cur, ctx) = (self.export_path.clone(), ctx.clone());
         let wake = ctx.clone();
         // a file dialog only; a crash drops the sender, which poll_save reads as "cancelled"
-        let _ = crate::jobs::spawn_guarded(
+        let _ = crate::jobs::spawn_or_later(
             "sched-save-dialog",
             move || {
                 let _ = tx.send(save_dialog(&cur));
@@ -986,7 +989,7 @@ impl View {
         let (cur, ctx) = (self.export_path.clone(), ctx.clone());
         let wake = ctx.clone();
         // a file dialog only; a crash drops the sender, which poll_open reads as "cancelled"
-        let _ = crate::jobs::spawn_guarded(
+        let _ = crate::jobs::spawn_or_later(
             "sched-open-dialog",
             move || {
                 let _ = tx.send(open_dialog(&cur));
@@ -1167,7 +1170,7 @@ pub(crate) fn open_dialog(current: &str) -> Option<std::path::PathBuf> {
     if let Some(dir) = cur.parent().filter(|d| d.is_dir()) {
         d = d.set_directory(dir);
     }
-    d.pick_file()
+    d.pick_file_for("ui:schedule")
 }
 
 #[cfg(test)]

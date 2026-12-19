@@ -71,12 +71,12 @@ pub fn expand(inputs: &[PathBuf], sub: bool) -> Expanded {
         if p.is_dir() {
             out.folders += 1;
             walk(p, sub, 0, &mut out);
-        } else if !p.exists() {
+        } else if !ddc_model::fs::exists(p).unwrap_or(false) {
             out.missing.push(p.clone());
         } else if family(p) == Family::Unsupported {
             out.unsupported.push(p.clone());
         } else if !out.files.contains(p) {
-            out.bytes += std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+            out.bytes += ddc_model::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
             out.files.push(p.clone());
         }
     }

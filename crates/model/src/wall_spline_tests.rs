@@ -109,10 +109,14 @@ fn update_moves_the_pieces_and_keeps_openings_along_the_axis() {
     assert!(lens[k] > 1.0, "{lens:?}");
     let along = (lens[k] - 0.9) / 2.0;
     let before: f64 = lens[..k].iter().sum::<f64>() + along;
+    let bare = m.spline_wall_quantities(id).unwrap()[0].volume;
     let o = m
         .add_opening(ps[k], &OpeningSpec { along, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() })
         .unwrap();
     let vol0 = m.spline_wall_quantities(id).unwrap()[0].volume;
+    // the door's hole as cut in its piece, which may be curved
+    let hole = bare - vol0;
+    assert!(hole > 0.0);
     // moved 1 m east and raised to 3.5 m: same chain, opening at the same distance
     let c = &s.axis;
     let ctrl = c.ctrl().iter().map(|p| v3(p.x + 1.0, p.y, 0.0)).collect();
@@ -130,7 +134,7 @@ fn update_moves_the_pieces_and_keeps_openings_along_the_axis() {
     let after: f64 = ps[..pos].iter().map(|&w| m.wall_length(w).unwrap()).sum::<f64>() + a;
     assert!((after - before).abs() < 1e-9, "{after} {before}");
     let vol1 = m.spline_wall_quantities(id).unwrap()[0].volume;
-    assert!((vol1 - (vol0 + 0.5 * (vol0 + 0.9 * 2.1 * 0.3) / 3.0)).abs() < 1e-8, "{vol0} {vol1}");
+    assert!((vol1 - (vol0 + 0.5 * (vol0 + hole) / 3.0)).abs() < 1e-8, "{vol0} {vol1}");
     assert_eq!(m.spline_wall(id).unwrap(), s2);
     m.undo().unwrap();
     assert_eq!(m.spline_wall(id).unwrap(), s);

@@ -54,7 +54,7 @@ impl Model {
             let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
             rows.collect::<Result<_, _>>()?
         };
-        let net = self.mep_network(None)?;
+        let net = self.network_now()?;
         let mut out: Vec<FittingRef> = net
             .fittings
             .iter()

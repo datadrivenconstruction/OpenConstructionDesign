@@ -62,7 +62,7 @@ fn library_entries(ed: &Editor) -> std::rc::Rc<Vec<crate::complib::Entry>> {
     let dir = crate::complib::user_dir();
     let stamp = dir
         .as_deref()
-        .and_then(|d| std::fs::metadata(d).and_then(|m| ddc_model::wtime::modified(&m)).ok());
+        .and_then(|d| ddc_model::fs::metadata(d).and_then(|m| ddc_model::wtime::modified(&m)).ok());
     let key = (&ed.model as *const Model as usize, ed.cache_key(), stamp);
     if let Some(v) = with(|s| s.lib_memo.as_ref().filter(|m| m.0 == key).map(|m| m.1.clone())) {
         return v;
@@ -261,7 +261,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         }
         if std::mem::take(&mut lib.open_dir) {
             if let Some(d) = crate::complib::user_dir() {
-                match std::fs::create_dir_all(&d) {
+                match ddc_model::fs::create_dir_all(&d) {
                     Ok(()) => crate::gfx::open_path(&d),
                     Err(e) => app.ed.status = Some(e.to_string()),
                 }
@@ -340,7 +340,7 @@ fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
         if p.extension().is_none() {
             p.set_extension("ddcf");
         }
-        a.ed.status = Some(match std::fs::write(&p, def.as_bytes()) {
+        a.ed.status = Some(match ddc_model::fs::write(&p, def.as_bytes()) {
             Ok(()) => a.sh.cat.tf("complib.card.saved", &[("file", &p.display().to_string())]),
             Err(e) => e.to_string(),
         });

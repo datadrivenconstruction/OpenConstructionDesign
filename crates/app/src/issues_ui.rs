@@ -731,7 +731,9 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         if Button::primary(&c.t("issues.issues.new")).small().show(ui, th).clicked() {
             acts.push(Act::New);
         }
-        if Button::secondary(&c.t("issues.issues.import")).small().show(ui, th).clicked() {
+        if Button::secondary(&c.t("issues.issues.import")).small().show(ui, th).clicked()
+            || crate::file_pick::ready("ui:issues")
+        {
             acts.push(Act::Import);
         }
         for (v, key) in [
@@ -1204,7 +1206,7 @@ fn import(app: &mut EditorApp, st: &mut State) {
     let Some(path) = crate::file_pick::Dlg::new()
         .set_title(app.sh.cat.t("issues.bcf.import_title"))
         .add_filter("BCF", &["bcfzip", "bcf", "zip"])
-        .pick_file()
+        .pick_file_for("ui:issues")
     else {
         return;
     };

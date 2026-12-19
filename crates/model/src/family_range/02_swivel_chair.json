@@ -1,0 +1,36 @@
+{
+ "name": "Swivel office chair",
+ "category": "furniture",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "SeatH", "type": "length", "default": 470},
+  {"name": "SeatW", "type": "length", "default": 490},
+  {"name": "SeatD", "type": "length", "default": 470},
+  {"name": "BackH", "type": "length", "default": 580},
+  {"name": "BaseR", "type": "length", "default": 340},
+  {"name": "Spokes", "type": "int", "default": 5, "min": 4, "max": 6},
+  {"name": "ArmRests", "type": "bool", "default": true, "scope": "instance"},
+  {"name": "Seat", "type": "material", "default": "Black fabric"},
+  {"name": "Frame", "type": "material", "default": "Polished aluminium"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": [0, 0, "SeatW/2"]}, "z": [0, "SeatH+BackH"], "mat": "Seat", "detail": "coarse"},
+  {"name": "BaseArms", "loft": [{"rect": [-25, 70, 25, 105]}, {"rect": [-14, 62, 14, 85]}], "z": [25, "BaseR"], "dir": "x", "pattern": "polar(Spokes, 0, 0)", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "Hub", "extrude": {"circle": [0, 0, 38]}, "z": [55, 120], "round": [6], "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "Wheels", "extrude": {"circle": ["BaseR-10mm", 28, 28]}, "z": [-22, -6], "dir": "y", "pattern": "array(2, 0mm, 28mm, 0mm) polar(Spokes, 0, 0)", "material": "Black plastic", "detail": ["medium", "fine"]},
+  {"name": "ForkPins", "extrude": {"circle": ["BaseR-10mm", 0, 6]}, "z": [28, 72], "pattern": "polar(Spokes, 0, 0)", "material": "Black plastic", "detail": "fine"},
+  {"name": "GasLift", "extrude": {"circle": [0, 0, 25]}, "z": [110, "SeatH-190mm"], "material": "Black plastic", "detail": ["medium", "fine"]},
+  {"name": "Piston", "extrude": {"circle": [0, 0, 14]}, "z": ["SeatH-190mm", "SeatH-90mm"], "material": "Chrome", "detail": ["medium", "fine"]},
+  {"name": "Mechanism", "extrude": {"rrect": [-70, -110, 70, 130, 20]}, "z": ["SeatH-95mm", "SeatH-60mm"], "round": [8], "material": "Black plastic", "detail": ["medium", "fine"]},
+  {"name": "SeatPad", "loft": [{"superellipse": [0, 0, "SeatW/2-25mm", "SeatD/2-25mm", 3]}, {"superellipse": [0, 0, "SeatW/2", "SeatD/2", 3]}, {"superellipse": [0, 0, "SeatW/2-12mm", "SeatD/2-12mm", 3]}], "z": ["SeatH-60mm", "SeatH-25mm", "SeatH"], "round": [12], "mat": "Seat", "detail": ["medium", "fine"]},
+  {"name": "Back", "extrude": {"rrect": ["-SeatW/2+30mm", "SeatH+120mm", "SeatW/2-30mm", "SeatH+BackH", 80]}, "z": ["SeatD/2-10mm", "SeatD/2+35mm"], "dir": "y", "round": [15], "turn": ["-10deg", "SeatD/2", "SeatH", "x"], "mat": "Seat", "detail": ["medium", "fine"]},
+  {"name": "Spine", "sweep": {"rrect": [-30, -8, 30, 8, 5]}, "path": [[0, 60, "SeatH-70mm"], [0, "SeatD/2+60mm", "SeatH-50mm"], [0, "SeatD/2+95mm", "SeatH+330mm"]], "bend": 60, "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "ArmRail", "sweep": {"circle": [0, 0, 12]}, "path": [["-SeatW/2+60mm", 0, "SeatH-50mm"], ["-SeatW/2-40mm", 0, "SeatH-50mm"], ["-SeatW/2-40mm", 0, "SeatH+200mm"]], "bend": 45, "visible": "ArmRests", "pattern": "polar(2, 0, 0)", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "ArmPad", "extrude": {"rrect": ["-SeatW/2-80mm", -130, "-SeatW/2", 130, 25]}, "z": ["SeatH+200mm", "SeatH+225mm"], "round": [8], "visible": "ArmRests", "pattern": "polar(2, 0, 0)", "material": "Black plastic", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"circle": [0, 0, "SeatW/2"]}
+ ],
+ "sizes": {"params": ["SeatH", "SeatW", "BackH", "BaseR"], "rows": {"Task": [460, 470, 480, 320], "Manager": [480, 500, 620, 350], "Counter": [620, 460, 420, 360]}}
+}

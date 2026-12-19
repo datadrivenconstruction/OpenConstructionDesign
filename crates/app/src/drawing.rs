@@ -21,7 +21,8 @@ use crate::selection::BoxMode;
 pub mod detail;
 pub mod edit;
 pub mod history;
-mod pics;
+pub(crate) mod pics;
+pub(crate) mod sheets;
 pub mod store;
 pub mod tess;
 pub mod xform;
@@ -85,6 +86,9 @@ pub struct Drawing {
     pub layers: Vec<LayerState>,
     pub visible: bool,
     pub halftone: bool,
+    /// On sheets and in print, and there grey and thin instead of as drawn.
+    pub on_sheets: bool,
+    pub print_grey: bool,
     idx: HashMap<String, usize>,
     /// Layer chosen for drawing into this drawing; see [`Drawing::current_layer`].
     pub cur_layer: String,
@@ -635,8 +639,8 @@ pub struct Drawings {
     cache: std::cell::RefCell<Option<SnapCache>>,
     /// Tessellated underlays per (drawing, version, zoom bucket): pan and idle frames reuse them.
     tess: std::cell::RefCell<tess::Cache>,
-    /// Textures of the pictures under the drawings.
-    pics: std::cell::RefCell<pics::Cache>,
+    /// What each drawing has for a sheet, at a version; see [`Drawings::too_heavy`].
+    counted: std::cell::RefCell<(u64, Vec<usize>)>,
     /// Copy kept in the project file: see [`store`].
     store: store::Stored,
 }
@@ -697,7 +701,7 @@ pub fn read_drawing_with(path: &Path, stop: &dyn Fn() -> bool) -> Result<DxfDocu
     match ext_of(path).as_str() {
         "dxf" | "dwg" => {
             if !ddc_io::dxf::DWG_SUPPORTED && ext_of(path) == "dwg" {
-                let head = std::fs::read(path).map_err(|e| e.to_string())?;
+                let head = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
                 if ddc_io::dxf::looks_like_dwg(&head) {
                     return Err(dwg_unavailable());
                 }
@@ -716,20 +720,20 @@ pub fn read_underlay(
     pdf_ratio: f64,
     page: usize,
 ) -> Result<(Underlay, f64), String> {
-    read_underlay_with(path, unit, pdf_ratio, page, &|| false)
+    read_underlay_with(path, unit, pdf_ratio, page, &Default::default())
 }
 
-/// [`read_underlay`] with a stop check (DXF and DWG poll it while reading).
+/// [`read_underlay`] in a job: `c` carries the cancel and counts the solids of the drawing.
 pub fn read_underlay_with(
     path: &Path,
     unit: Option<f64>,
     pdf_ratio: f64,
     page: usize,
-    stop: &dyn Fn() -> bool,
+    c: &ddc_io::job::Progress,
 ) -> Result<(Underlay, f64), String> {
     if ext_of(path) == "pdf" {
         use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
-        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let bytes = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
         let f = PdfFile::parse(&bytes).map_err(|e| e.to_string())?;
         let pg = f
             .page(page.min(f.page_count().saturating_sub(1)))
@@ -741,7 +745,8 @@ pub fn read_underlay_with(
         let u = Underlay::from_pdf(&pg, &opt).map_err(|e| e.to_string())?;
         return Ok((u, 0.001 * pdf_ratio));
     }
-    let doc = read_drawing_with(path, stop)?;
+    let doc = read_drawing_with(path, &|| c.is_cancelled())?;
+    let _solids = ddc_io::dxf::read_solids(&doc, c).map_err(|e| e.to_string())?;
     let unit = unit.unwrap_or_else(|| dm::guess_unit(&doc));
     let mut u = Underlay::from_dxf(&doc, unit);
     u.load_images(path.parent(), &|b| crate::mat_tex::decode_image(b).is_some());
@@ -774,7 +779,7 @@ impl Drawings {
     pub fn save_rules(&self) -> Result<(), String> {
         let p = rules_path().ok_or_else(|| crate::tr("dlg.dw.st.no_settings_dir", &[]))?;
         if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+            ddc_model::fs::create_dir_all(d).map_err(|e| e.to_string())?;
         }
         let mut t = self.rules.to_text();
         if t.is_empty() {
@@ -1017,6 +1022,8 @@ impl Drawings {
             layers,
             visible: true,
             halftone: false,
+            on_sheets: true,
+            print_grey: true,
             idx,
             cur_layer: String::new(),
             dirty: false,
@@ -1490,6 +1497,8 @@ impl Drawings {
                     layers: d.layers.clone(),
                     visible: true,
                     halftone: d.halftone,
+                    on_sheets: d.on_sheets,
+                    print_grey: d.print_grey,
                     idx: d.idx.clone(),
                     cur_layer: d.cur_layer.clone(),
                     dirty: d.dirty,
@@ -1703,15 +1712,9 @@ impl Drawings {
             opts: p.ctx().tessellation_options(|o| *o),
         };
         let mut cache = self.tess.borrow_mut();
-        self.pics.borrow_mut().keep(&self.list);
+        pics::with(|c| c.keep(p.ctx()));
         for (_, d) in self.on_level(level) {
-            self.pics.borrow_mut().paint(d, p, to_s, clip);
-            if !tess::paint_cached(&mut cache, self.version, d, p, to_s, clip, scale, &st) {
-                emit_geometry(d, to_s, scale, Some(clip), fg, paper, &mut |sh, _, _| {
-                    p.add(sh);
-                });
-            }
-            paint_texts(d, p, to_s, clip, scale, fg, paper);
+            paint_one(d, &mut cache, self.version, p, to_s, clip, scale, &st, (false, NAME_PX));
         }
     }
 
@@ -2048,6 +2051,51 @@ fn emit_geometry(
         let st = Stroke::new(width(pen.weight_mm), color(&a.layer, pen.color));
         out(dashed(&pts, st, &pen.dash, scale), false, to_s(v2(a.c.0, a.c.1)));
     }
+}
+
+/// Height of the name of a picture that was not found, on the screen.
+const NAME_PX: f32 = 12.0;
+
+/// One drawing: pictures, then fills, lines and arcs, then texts. The last pair: pictures grey
+/// and pale, and the height of the name of a picture that was not found.
+#[allow(clippy::too_many_arguments)]
+fn paint_one(
+    d: &Drawing,
+    cache: &mut tess::Cache,
+    version: u64,
+    p: &Painter,
+    to_s: &dyn Fn(V2) -> Pos2,
+    clip: Rect,
+    scale: f64,
+    st: &tess::Style,
+    (pale, name_px): (bool, f32),
+) {
+    pics::with(|c| c.paint(d, p, to_s, clip, pale));
+    if !tess::paint_cached(cache, version, d, p, to_s, clip, scale, st) {
+        emit_geometry(d, to_s, scale, Some(clip), st.fg, st.paper, &mut |sh, _, _| {
+            p.add(sh);
+        });
+    }
+    paint_texts(d, p, to_s, clip, scale, st.fg, st.paper);
+    for i in lost_pictures(d) {
+        let at = i.corners.map(|q| to_s(v2(q.0, q.1)));
+        let frame = Rect::from_points(&at);
+        // a frame smaller than its name in height stands without it
+        if at.iter().any(|q| !q.is_finite()) || !frame.intersects(clip) || frame.size().max_elem() < name_px {
+            continue;
+        }
+        let dir = at[1] - at[0];
+        let turn = egui::emath::Rot2::from_angle(dir.angle());
+        let c = layer_color(d, &i.layer, None, st.fg, st.paper);
+        let g = p.layout_no_wrap(i.name().to_string(), egui::FontId::proportional(name_px), c);
+        let top = at[0] + turn * egui::vec2(name_px * 0.3, -g.size().y);
+        p.add(egui::epaint::TextShape::new(top, g, c).with_angle(dir.angle()));
+    }
+}
+
+/// Shown pictures whose file was not found.
+fn lost_pictures(d: &Drawing) -> impl Iterator<Item = &dm::UImage> {
+    d.u.images.iter().filter(move |i| i.data.is_empty() && !i.name().is_empty() && d.shown(&i.layer))
 }
 
 /// Texts follow the exact zoom (font size), so they stay out of the cache.
@@ -2887,5 +2935,55 @@ mod tests {
         let len = ((l.b.0 - l.a.0).powi(2) + (l.b.1 - l.a.1).powi(2)).sqrt();
         assert!((len - 0.001).abs() < 1e-6, "{len}");
         assert!(l.a.0.abs() < FAR_M && (l.a.0 as f32) != (l.b.0 as f32));
+    }
+}
+
+// a sheet copy is settled here, apart from the sheets' tessellation cache
+impl Drawing {
+    fn for_sheets(&self) -> Drawing {
+        fn keep<T: Clone>(v: &[T], on: impl Fn(&T) -> bool) -> Vec<T> {
+            v.iter().filter(|x| on(x)).cloned().collect()
+        }
+        let (d, grey) = (&self.u, self.print_grey);
+        let mut u = Underlay {
+            lines: keep(&d.lines, |x| self.shown(&x.layer)),
+            arcs: keep(&d.arcs, |x| self.shown(&x.layer)),
+            texts: keep(&d.texts, |x| self.shown(&x.layer)),
+            fills: keep(&d.fills, |x| self.shown(&x.layer)),
+            images: keep(&d.images, |x| self.shown(&x.layer)),
+            pens: d.pens.clone(),
+            ..Underlay::default()
+        };
+        let mut layers = self.layers.clone();
+        if grey {
+            for p in &mut u.pens {
+                (p.color, p.weight_mm) = (None, 0.0);
+            }
+            for l in &mut layers {
+                (l.color, l.file_color) = (None, None);
+            }
+        }
+        Drawing {
+            id: self.id,
+            name: self.name.clone(),
+            path: None,
+            level: self.level,
+            u,
+            unit: self.unit,
+            offset: self.offset,
+            rot: self.rot,
+            layers,
+            visible: true,
+            halftone: self.halftone || grey,
+            on_sheets: true,
+            print_grey: grey,
+            idx: self.idx.clone(),
+            cur_layer: String::new(),
+            dirty: false,
+            gen: self.gen,
+            saved_gen: self.gen,
+            next_gen: self.gen,
+            parked: Default::default(),
+        }
     }
 }

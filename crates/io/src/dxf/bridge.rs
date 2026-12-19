@@ -18,6 +18,7 @@ use super::{
 };
 use super::ltypes;
 use super::text::mtext_lines;
+use crate::dwg::annot::ImageDef;
 
 const TAU: f64 = std::f64::consts::TAU;
 const DEFAULT_WEIGHT: f64 = 0.25;
@@ -358,7 +359,10 @@ impl Ctx<'_> {
                 if let Some(l) = super::lower::ray(p).and_then(|r| r.clip(self.ray_box?)) {
                     return self.entity(&l, block);
                 }
-                // Leaders, images and solids are kept as their plan stand-ins.
+                if let Some(r) = super::annot::image_ref(p, &self.images).filter(|_| kind == "IMAGE") {
+                    return self.image(&r, block);
+                }
+                // Leaders and solids are kept as their plan stand-ins.
                 let low = super::annot::lower(p, &self.images);
                 if crate::acis::record::is_solid(p) {
                     if let Some(name) = crate::acis::record::unread_name(p) {
@@ -372,6 +376,22 @@ impl Ctx<'_> {
                 }
             }
             Entity::Insert(_) | Entity::AttDef(_) => self.drop_kind("INSERT"),
+        }
+        Ok(())
+    }
+
+    /// A picture is its frame, which edits like any polyline, and what it shows.
+    fn image(&mut self, r: &super::annot::ImageRef, block: Option<i64>) -> Result<(), Error> {
+        let vertices = r.corners.map(|c| LwVertex { x: c.0, y: c.1, ..Default::default() }).to_vec();
+        let n = self.rep.polylines;
+        self.entity(&Entity::LwPolyline(LwPolyline { common: r.common.clone(), flags: 1, vertices }), block)?;
+        if self.rep.polylines > n {
+            let [lo, hi] = r.uv;
+            let name = super::annot::file_name(&r.path);
+            let text = format!("{} {} {} {} {} {} {name}", r.size.0, r.size.1, lo.0, lo.1, hi.0, hi.1);
+            self.db
+                .prepare_cached("UPDATE d_polyline SET image=?1 WHERE id=(SELECT max(id) FROM d_polyline)")?
+                .execute([text])?;
         }
         Ok(())
     }
@@ -599,7 +619,15 @@ pub fn import_into(model: &mut Model, doc: &DxfDocument) -> Result<ImportReport,
             *rep.dropped_types.entry("3DSOLID (3D limit)".into()).or_default() += scene.left_out;
         }
         if !scene.set.parts.is_empty() {
-            rep.solids = crate::meshx::import_into(m, &scene.set, "", None).map_err(Error::Invalid)?.meshes;
+            let st = crate::meshx::import_into(m, &scene.set, "", None).map_err(Error::Invalid)?;
+            rep.solids = st.meshes;
+            let of = |(id, layer): (&i64, &String)| ddc_model::PropWrite {
+                kind: "mesh",
+                id: *id,
+                key: ddc_model::LAYER_KEY,
+                value: Some((layer.clone().into(), "")),
+            };
+            m.set_props(&st.ids.iter().zip(&scene.layers).map(of).collect::<Vec<_>>())?;
         }
         Ok(rep)
     });
@@ -869,7 +897,7 @@ fn block_sig(
         (
             "P",
             "d_polyline",
-            "quote(e.closed)||'|'||quote(e.hatch)||'|'||quote(e.id-e.hatch_id)",
+            "quote(e.closed)||'|'||quote(e.hatch)||'|'||quote(e.id-e.hatch_id)||'|'||quote(e.image)",
         ),
     ];
     for (tag, table, cols) in simple {
@@ -1033,11 +1061,57 @@ fn pt(x: f64, y: f64) -> P3 {
     [x, y, 0.0]
 }
 
+/// IMAGE record of a picture row; its definition is numbered from 1 in `defs`. `None` when the
+/// frame is no parallelogram any more.
+fn image_record(text: &str, v: &[LwVertex], c: &Common, defs: &mut Vec<ImageDef>) -> Option<Entity> {
+    let mut it = text.splitn(7, ' ');
+    let mut n = [0.0; 6];
+    for x in &mut n {
+        *x = ddc_model::parse_invariant(it.next()?)?;
+    }
+    let ([sx, sy, u0, v0, u1, v1], path) = (n, it.next()?);
+    let [bl, br, tr, tl] = v else { return None };
+    let (a, b) = ([br.x - bl.x, br.y - bl.y], [tl.x - bl.x, tl.y - bl.y]);
+    let off = (bl.x + a[0] + b[0] - tr.x).hypot(bl.y + a[1] + b[1] - tr.y);
+    if sx <= 0.0 || sy <= 0.0 || u1 <= u0 || v1 <= v0 || off > 1e-6 * (a[0].hypot(a[1]) + b[0].hypot(b[1])) {
+        return None;
+    }
+    // one pixel along the picture and up it
+    let (u, w) = (a.map(|x| x / (u1 - u0) / sx), b.map(|x| x / (v1 - v0) / sy));
+    let at = |k: usize, p: f64| p - u[k] * u0 * sx - w[k] * (1.0 - v1) * sy;
+    let i = defs.iter().position(|d| d.path == path && d.size == [sx, sy]).unwrap_or_else(|| {
+        defs.push(ImageDef { size: [sx, sy], path: path.into(), loaded: true, units: 0, pixel: [1.0, 1.0] });
+        defs.len() - 1
+    });
+    let mut p = vec![Pair::new(0, "IMAGE"), Pair::new(100, "AcDbEntity"), Pair::new(8, c.layer.clone())];
+    p.extend(c.color.map(|x| Pair::new(62, x.to_string())));
+    p.extend(c.true_color.map(|x| Pair::new(420, x.to_string())));
+    p.push(Pair::new(100, "AcDbRasterImage"));
+    let mut put = |code: i32, v: f64| p.push(Pair::new(code, format!("{v}")));
+    for (code, q) in [(10, [at(0, bl.x), at(1, bl.y)]), (11, u), (12, w)] {
+        put(code, q[0]);
+        put(code + 10, q[1]);
+        put(code + 20, 0.0);
+    }
+    put(13, sx);
+    put(23, sy);
+    p.push(Pair::new(340, format!("{:X}", i + 1)));
+    let clipped = [u0, v0, u1, v1] != [0.0, 0.0, 1.0, 1.0];
+    p.extend([(70, "7"), (280, if clipped { "1" } else { "0" }), (281, "50"), (282, "50"), (283, "0")].map(|(c, v)| Pair::new(c, v)));
+    p.extend([Pair::new(71, "1"), Pair::new(91, "2")]);
+    for (x, y) in [(u0, v0), (u1, v1)] {
+        p.push(Pair::new(14, format!("{}", x * sx - 0.5)));
+        p.push(Pair::new(24, format!("{}", y * sy - 0.5)));
+    }
+    Some(Entity::Unknown(p))
+}
+
 /// Contents of `block` (None = model space) as DXF entities.
 fn entities(
     db: &Connection,
     block: Option<i64>,
     layers: &HashMap<i64, String>,
+    defs: &mut Vec<ImageDef>,
 ) -> Result<Vec<Entity>, Error> {
     let cm = |id: i64| Common::on_layer(layers.get(&id).map_or("0", |s| s.as_str()));
     // Row style: NULL fields stay None, i.e. recorded as "by layer".
@@ -1066,7 +1140,7 @@ fn entities(
     }
     let mut vs = db.prepare("SELECT x,y,bulge FROM d_vertex WHERE polyline=?1 ORDER BY idx")?;
     let mut st =
-        db.prepare("SELECT id,layer,closed,color,true_color,linetype,lineweight,hatch,hatch_id FROM d_polyline WHERE block IS ?1 ORDER BY id")?;
+        db.prepare("SELECT id,layer,closed,color,true_color,linetype,lineweight,hatch,hatch_id,image FROM d_polyline WHERE block IS ?1 ORDER BY id")?;
     let rows = st.query_map([block], |r| {
         let mut c = Common::default();
         sty(&mut c, r, 3)?;
@@ -1075,12 +1149,13 @@ fn entities(
                 (Some(p), Some(h)) => Some((p, h)),
                 _ => None,
             };
-        Ok((r.get(0)?, r.get(1)?, r.get(2)?, c, hatch))
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?, c, hatch, r.get(9)?))
     })?;
     // the outlines of one hatch are gathered into one HATCH record (at the place of the first outline)
     let mut hatches: Vec<(i64, Common, String, Vec<Vec<(f64, f64)>>)> = vec![];
     for r in rows {
-        let (id, l, closed, st, hatch): (i64, i64, bool, Common, Option<(String, i64)>) = r?;
+        type Row = (i64, i64, bool, Common, Option<(String, i64)>, Option<String>);
+        let (id, l, closed, st, hatch, image): Row = r?;
         if let Some((pattern, hid)) = hatch {
             let ring: Vec<(f64, f64)> = vs
                 .query_map([id], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?)))?
@@ -1091,7 +1166,7 @@ fn entities(
             }
             continue;
         }
-        let vertices = vs
+        let vertices: Vec<LwVertex> = vs
             .query_map([id], |r| {
                 Ok(LwVertex {
                     x: r.get(0)?,
@@ -1101,11 +1176,12 @@ fn entities(
                 })
             })?
             .collect::<Result<_, _>>()?;
-        out.push(Entity::LwPolyline(LwPolyline {
-            common: with_layer(st, cm(l)),
-            flags: closed as i32,
-            vertices,
-        }));
+        let common = with_layer(st, cm(l));
+        if let Some(e) = image.and_then(|t| image_record(&t, &vertices, &common, defs)) {
+            out.push(e);
+            continue;
+        }
+        out.push(Entity::LwPolyline(LwPolyline { common, flags: closed as i32, vertices }));
     }
     for (_, c, pattern, loops) in hatches {
         out.push(Entity::Unknown(super::lower::hatch_record(
@@ -1253,6 +1329,7 @@ fn entities(
 pub fn export_from(model: &Model) -> Result<DxfDocument, Error> {
     let db = model.sql();
     let mut doc = DxfDocument::default();
+    let mut images = vec![];
     let mut layers = HashMap::new();
     let mut st =
         db.prepare("SELECT id,name,color,linetype,weight,true_color FROM d_layer ORDER BY id")?;
@@ -1331,10 +1408,15 @@ pub fn export_from(model: &Model) -> Result<DxfDocument, Error> {
             })
         })?;
         b.attdefs = rows.collect::<Result<_, _>>()?;
-        b.entities = entities(db, Some(id), &layers)?;
+        b.entities = entities(db, Some(id), &layers, &mut images)?;
         doc.blocks.push(b);
     }
-    doc.entities = entities(db, None, &layers)?;
+    doc.entities = entities(db, None, &layers, &mut images)?;
+    if !images.is_empty() {
+        let defs: Vec<(u64, ImageDef)> = (1..).zip(images).collect();
+        let max = defs.len() as u64;
+        doc.other_sections.push(crate::dwg::build::image_objects(max, defs.iter().map(|(h, d)| (h, d))));
+    }
     // Every linetype name used by a layer or an entity needs a table record.
     let mut used: Vec<String> = doc.layers.iter().map(|l| l.linetype.clone()).collect();
     for t in ["d_line", "d_polyline", "d_arc", "d_text", "d_insert"] {

@@ -489,6 +489,11 @@ impl WebEditor {
         self.with(|a| a.set_lang(a.sh.cat.lang))
     }
 
+    /// Code of the interface language: the page keeps it for the next visit.
+    pub fn locale(&self) -> Result<String, JsValue> {
+        self.with(|a| a.sh.cat.lang.code().to_string())
+    }
+
     /// `light` or `dark`.
     pub fn set_theme(&self, theme: &str) -> Result<(), JsValue> {
         if theme != "light" && theme != "dark" {
@@ -501,6 +506,7 @@ impl WebEditor {
     /// answers with the project's ERP AI profile; no key reaches the page.
     pub fn set_ai_host(&self, cb: js_sys::Function) {
         self.host.borrow_mut().ai = Some(cb);
+        crate::ai::ui::connect::PAGE_ANSWERS.store(true, std::sync::atomic::Ordering::Relaxed);
         // a frame to post what waits (before `start` there is none to wake)
         let _ = self.with(|_| ());
     }

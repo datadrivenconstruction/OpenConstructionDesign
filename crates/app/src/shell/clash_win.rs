@@ -520,7 +520,7 @@ impl EditorApp {
         let cancel = Arc::new(AtomicBool::new(false));
         let (d2, c2) = (done.clone(), cancel.clone());
         // pure computation over a copied input; a crash drops the sender, read below as "stopped"
-        let _ = crate::jobs::spawn_guarded(
+        let _ = crate::jobs::spawn_or_later(
             "clash-run",
             move || {
                 let hits = input.run(&|i, n| {

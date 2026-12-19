@@ -84,6 +84,7 @@
  "api.cmd.merge_copy": "Kopie van een collega samenvoegen",
  "api.cmd.source_reimport": "Een IFC-bron opnieuw importeren uit het bestand",
  "api.cmd.set_3d_view": "De 3D-weergave passend zoomen of het doorsnedekader in- of uitschakelen",
+ "api.cmd.underlay_on_sheets": "Geplaatste onderlegtekeningen tonen en ze op bladen en in druk aan- of uitzetten",
  "api.cmd.list_groups": "Elementgroepen met hun instanties en leden tonen",
  "api.cmd.list_boundary_links": "Contourranden en de muren die ze volgen tonen",
  "api.cmd.render_sheet": "Afbeelding buiten beeld van een tekeningblad",

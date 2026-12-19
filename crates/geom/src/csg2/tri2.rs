@@ -36,6 +36,12 @@ pub(super) struct Tri2<'a> {
     fixed: HashSet<(u32, u32)>,
     rng: u64,
     last: u32,
+    flips: bool,
+}
+
+thread_local! {
+    /// Off only in tests that compare against the plain insertion.
+    pub(crate) static LEGALIZE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
 fn key(a: u32, b: u32) -> (u32, u32) {
@@ -57,7 +63,15 @@ impl<'a> Tri2<'a> {
             fixed: HashSet::new(),
             rng: 0x9E37_79B9_7F4A_7C15,
             last: 0,
+            flips: false,
         }
+    }
+
+    /// In-circle flips after each insertion: worth it only for many points, and off keeps
+    /// the fragments of small splits as they were.
+    pub fn with_flips(mut self, on: bool) -> Self {
+        self.flips = on && LEGALIZE.with(|l| l.get());
+        self
     }
 
     fn o(&self, a: u32, b: u32, c: u32) -> i8 {
@@ -132,17 +146,20 @@ impl<'a> Tri2<'a> {
                 }
             }
             let zeros: Vec<usize> = (0..3).filter(|i| os[*i] == 0).collect();
-            match zeros.len() {
+            let around = match zeros.len() {
                 0 => self.split3(t, q),
                 1 => self.split_edge(t, zeros[0], q),
                 _ => return Err(SplitError::Coincident),
+            };
+            if self.flips {
+                self.legalize(around, q);
             }
             self.last = t;
             return Ok(());
         }
     }
 
-    fn split3(&mut self, t: u32, q: u32) {
+    fn split3(&mut self, t: u32, q: u32) -> Vec<u32> {
         let [a, b, c] = self.t[t as usize];
         let [na, nb, nc] = self.n[t as usize];
         let t1 = self.t.len() as u32;
@@ -152,9 +169,10 @@ impl<'a> Tri2<'a> {
         self.set(t2, [c, a, q], [t, t1, nb]);
         self.renbr(na, t, t1);
         self.renbr(nb, t, t2);
+        vec![t, t1, t2]
     }
 
-    fn split_edge(&mut self, t: u32, i: usize, q: u32) {
+    fn split_edge(&mut self, t: u32, i: usize, q: u32) -> Vec<u32> {
         let tv = self.t[t as usize];
         let (a, b, c) = (tv[i], tv[(i + 1) % 3], tv[(i + 2) % 3]);
         let tn = self.n[t as usize];
@@ -185,6 +203,58 @@ impl<'a> Tri2<'a> {
             self.fixed.insert(key(b, q));
             self.fixed.insert(key(q, c));
         }
+        if u == NONE {
+            vec![t, t1]
+        } else {
+            vec![t, t1, u, u0]
+        }
+    }
+
+    /// Lawson flips around the new vertex `q`: a near-Delaunay triangulation keeps vertex
+    /// degrees and the edges a later segment crosses few. The float in-circle test only picks
+    /// flips; each flip is still checked exactly, so a wrong pick costs speed, not validity.
+    fn legalize(&mut self, mut stack: Vec<u32>, q: u32) {
+        let mut guard = 4 * self.t.len() + 64;
+        while let Some(t) = stack.pop() {
+            guard -= 1;
+            if guard == 0 {
+                return;
+            }
+            let tv = self.t[t as usize];
+            let Some(i) = tv.iter().position(|x| *x == q) else {
+                continue;
+            };
+            let u = self.n[t as usize][i];
+            let (b, c) = (tv[(i + 1) % 3], tv[(i + 2) % 3]);
+            if u == NONE || self.fixed.contains(&key(b, c)) {
+                continue;
+            }
+            let uv = self.t[u as usize];
+            let d = *uv
+                .iter()
+                .find(|x| **x != b && **x != c)
+                .expect("opposite");
+            if self.in_circle(q, b, c, d) && self.o(q, d, b) < 0 && self.o(q, d, c) > 0 {
+                self.flip(t, i);
+                stack.push(t);
+                stack.push(u);
+            }
+        }
+    }
+
+    /// `d` lies clearly inside the circle through a, b, c (projected, approximate).
+    fn in_circle(&self, a: u32, b: u32, c: u32, d: u32) -> bool {
+        let p = [a, b, c, d].map(|x| super::num::proj(self.k, self.st.approx(self.v[x as usize])));
+        let (dx, dy) = p[3];
+        let r = [0, 1, 2].map(|i| {
+            let (x, y) = (p[i].0 - dx, p[i].1 - dy);
+            (x, y, x * x + y * y)
+        });
+        let det = r[0].0 * (r[1].1 * r[2].2 - r[2].1 * r[1].2) - r[0].1 * (r[1].0 * r[2].2 - r[2].0 * r[1].2)
+            + r[0].2 * (r[1].0 * r[2].1 - r[2].0 * r[1].1);
+        let o = (p[1].0 - p[0].0) * (p[2].1 - p[0].1) - (p[1].1 - p[0].1) * (p[2].0 - p[0].0);
+        let s = r.iter().map(|v| v.2).fold(0.0, f64::max);
+        det.is_finite() && o != 0.0 && det * o.signum() > 1e-9 * s * s
     }
 
     /// Triangles around local vertex `a`.

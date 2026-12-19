@@ -43,6 +43,15 @@ fn english(key: &str) -> String {
         .to_string()
 }
 
+/// Message when reference drawings are switched on for the sheets: files written without the
+/// window do not show them.
+pub fn drawings_left_out(m: &Model) -> Option<String> {
+    let names = m.underlays_on_sheets().ok().filter(|n| !n.is_empty())?;
+    let more = if names.len() > 5 { ", ..." } else { "" };
+    let first: Vec<&str> = names.iter().take(5).map(String::as_str).collect();
+    Some(format!("reference drawings are not written here, print the sheets from the program: {}{more}", first.join(", ")))
+}
+
 /// Sheets composed one by one, then written as one file.
 pub struct DwgBuild {
     sheets: Vec<(i64, SheetDef)>,
@@ -58,7 +67,7 @@ impl DwgBuild {
             return Err(NO_SHEET.into());
         }
         let refs = SheetRefs::load(m).map_err(|e| e.to_string())?;
-        Ok(DwgBuild { sheets, refs, done: vec![], notes: vec![] })
+        Ok(DwgBuild { sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect() })
     }
 
     pub fn total(&self) -> usize {

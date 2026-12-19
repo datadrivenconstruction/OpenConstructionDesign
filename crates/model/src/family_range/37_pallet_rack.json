@@ -1,0 +1,34 @@
+{
+ "name": "Pallet rack bay",
+ "category": "generic",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 2700},
+  {"name": "D", "type": "length", "default": 1100},
+  {"name": "H", "type": "length", "default": 5000},
+  {"name": "Levels", "type": "int", "default": 3, "min": 1, "max": 6},
+  {"name": "Bays", "type": "int", "default": 2, "min": 1, "max": 10},
+  {"name": "Braces", "type": "int", "default": 6, "min": 2, "max": 14},
+  {"name": "Upright", "type": "material", "default": "Blue painted steel"},
+  {"name": "Beam", "type": "material", "default": "Orange painted steel"},
+  {"name": "Bw", "type": "length", "formula": "W+90mm"},
+  {"name": "Hb", "type": "length", "formula": "(H-400mm)/Braces"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": [0, 0, "Bays*Bw", "D"]}, "z": [0, "H"], "mat": "Upright", "detail": "coarse"},
+  {"name": "Uprights", "extrude": {"poly": [[0, 0], [90, 0], [90, 70], [70, 70], [70, 20], [20, 20], [20, 70], [0, 70]]}, "z": [0, "H"], "pattern": "grid(Bays + 1, 2, Bw, D - 70mm)", "mat": "Upright", "detail": ["medium", "fine"]},
+  {"name": "FootPlates", "extrude": {"rect": [-20, -20, 110, 110]}, "z": [0, 6], "pattern": "grid(Bays + 1, 2, Bw, D - 90mm)", "mat": "Upright", "detail": ["medium", "fine"]},
+  {"name": "BraceTies", "extrude": {"rect": [35, 70, 55, "D-70mm"]}, "z": [180, 210], "pattern": "array(Braces + 1, 0mm, 0mm, Hb) array(Bays + 1, Bw, 0mm, 0mm)", "mat": "Upright", "detail": ["medium", "fine"]},
+  {"name": "BraceDiagonals", "sweep": {"rect": [-10, -15, 10, 15]}, "path": [[45, 60, 195], [45, "D-60mm", "195mm+Hb"]], "pattern": "array(Braces, 0mm, 0mm, Hb) array(Bays + 1, Bw, 0mm, 0mm)", "mat": "Upright", "detail": ["medium", "fine"]},
+  {"name": "Beams", "extrude": {"rect": [90, 10, "Bw", 60]}, "z": ["H/(Levels+0.5)-120mm", "H/(Levels+0.5)"], "pattern": "array(2, 0mm, D - 70mm, 0mm) array(Levels, 0mm, 0mm, H / (Levels + 0.5)) array(Bays, Bw, 0mm, 0mm)", "mat": "Beam", "detail": ["medium", "fine"]},
+  {"name": "EndHooks", "extrude": {"rect": [88, 0, 93, 70]}, "z": ["H/(Levels+0.5)-160mm", "H/(Levels+0.5)+40mm"], "pattern": "array(2, 0mm, D - 70mm, 0mm) array(2, W, 0mm, 0mm) array(Levels, 0mm, 0mm, H / (Levels + 0.5)) array(Bays, Bw, 0mm, 0mm)", "mat": "Beam", "detail": "fine"},
+  {"name": "Decks", "extrude": {"rect": [95, 0, "Bw-5mm", "D"]}, "z": ["H/(Levels+0.5)", "H/(Levels+0.5)+30mm"], "pattern": "array(Levels, 0mm, 0mm, H / (Levels + 0.5)) array(Bays, Bw, 0mm, 0mm)", "material": "Galvanised mesh", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"rect": [0, 0, "Bays*Bw", "D"]},
+  {"line": [0, 0, "Bays*Bw", "D"]},
+  {"line": [0, "D", "Bays*Bw", 0]}
+ ],
+ "sizes": {"params": ["W", "H", "Levels", "Bays"], "rows": {"1825 x 3000": [1825, 3000, 2, 2], "2700 x 5000": [2700, 5000, 3, 2], "2700 x 7500": [2700, 7500, 5, 3]}}
+}

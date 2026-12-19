@@ -38,6 +38,9 @@ struct VOut {
     @location(5) snrm: vec3<f32>,
     // leaf card: the picture's coordinates (the corner bits of the vertex tag); -1 elsewhere
     @location(6) uv: vec2<f32>,
+    // what the realistic style knows of the whole face (`vs_real`). Vertices are shared between
+    // faces, so it must be flat: only the provoking vertex speaks for the triangle
+    @location(7) @interpolate(flat) face: vec3<f32>,
 };
 
 // 32-bit avalanche (xorshift-multiply, public-domain constants): integer maths, equal on every GPU
@@ -98,6 +101,7 @@ fn xform(v: VIn) -> VOut {
     o.elem = e;
     o.tag = v.tag;
     o.uv = vec2<f32>(-1.0);
+    o.face = vec3<f32>(0.0);
     if (is_card(v.tag)) { o.uv = vec2<f32>(f32((v.tag >> 1u) & 1u), f32((v.tag >> 2u) & 1u)); }
     let at = bitcast<vec3<u32>>(v.m3.xyz);
     o.seed = mix32(e * 0x9e3779b1u ^ mix32(at.x ^ mix32(at.y ^ mix32(at.z))));
@@ -197,6 +201,7 @@ fn vs_ground(@builtin(vertex_index) k: u32) -> VOut {
     o.seed = 0u;
     o.snrm = o.nrm;
     o.uv = vec2<f32>(-1.0);
+    o.face = vec3<f32>(0.0);
     return o;
 }
 
@@ -337,7 +342,7 @@ fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
         // the painted meadow itself, opaque: it hides what lies in the ground, loses the sun in
         // shadow and the sky where it is occluded
         if (u.eye.z < u.view.w) { discard; }
-        return vec4<f32>(ground_at(i.world.xy, eye_len(i.world), s, ao) * u.tone.x, fade);
+        return vec4<f32>(ground_at(i.world.xy, eye_len(i.world), s, ao, true) * u.tone.x, fade);
     }
     let k = clamp((1.0 - s) * mix(0.22, 0.38, u.params.x) + (1.0 - ao) * 0.45, 0.0, 0.6);
     // shadow over a light shading of the ground: "over" of two layers in one output

@@ -1,0 +1,27 @@
+{
+ "name": "Duct transition square to round",
+ "category": "duct_fitting",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 400},
+  {"name": "H", "type": "length", "default": 300},
+  {"name": "D", "type": "length", "default": 250},
+  {"name": "L", "type": "length", "default": 300},
+  {"name": "T", "type": "length", "default": 1},
+  {"name": "Sheet", "type": "material", "default": "Galvanised steel"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", "-H/2", "W/2", "H/2"]}, "z": [0, "L"], "dir": "x", "mat": "Sheet", "detail": "coarse"},
+  {"name": "Body", "sweep": [{"frame": ["-W/2", "-H/2", "W/2", "H/2", "T"]}, {"ring": [0, 0, "D/2", "D/2-T"]}], "path": [[30, 0, 0], ["L-40mm", 0, 0]], "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "SquareEnd", "extrude": {"frame": ["-W/2", "-H/2", "W/2", "H/2", "T"]}, "z": [0, 30], "dir": "x", "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "SquareFlange", "extrude": {"frame": ["-W/2-20mm", "-H/2-20mm", "W/2+20mm", "H/2+20mm", 20]}, "z": [0, 4], "dir": "x", "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "RoundEnd", "extrude": {"ring": [0, 0, "D/2", "D/2-T"]}, "z": ["L-40mm", "L"], "dir": "x", "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "Bead", "extrude": {"ring": [0, 0, "D/2+4mm", "D/2"]}, "z": ["L-25mm", "L-19mm"], "dir": "x", "mat": "Sheet", "detail": "fine"}
+ ],
+ "connectors": [
+  {"name": "Square", "kind": "duct", "at": [0, 0, 0], "dir": [-1, 0, 0], "size": "W", "height": "H", "side": "inlet"},
+  {"name": "Round", "kind": "duct", "at": ["L", 0, 0], "dir": [1, 0, 0], "size": "D", "side": "outlet"}
+ ],
+ "sizes": {"params": ["W", "H", "D", "L"], "rows": {"300x200-160": [300, 200, 160, 250], "400x300-250": [400, 300, 250, 300], "600x400-355": [600, 400, 355, 400]}}
+}

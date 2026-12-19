@@ -13,7 +13,7 @@ mod refs;
 mod types;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::File;
+use ddc_model::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::sync::Arc;
@@ -738,7 +738,7 @@ fn copy(
 /// Windows also case-insensitively, which covers short 8.3 names the canonical form expands;
 /// same volume and file index, which covers hard links), or when that cannot be told.
 pub fn is_same_file(src: &Path, out: &Path) -> bool {
-    let (Ok(a), Ok(b)) = (std::fs::canonicalize(src), std::fs::canonicalize(out)) else {
+    let (Ok(a), Ok(b)) = (ddc_model::fs::canonicalize(src), ddc_model::fs::canonicalize(out)) else {
         return false;
     };
     if a == b {
@@ -778,7 +778,7 @@ fn file_identity(p: &Path) -> Option<(u64, u64)> {
     extern "system" {
         fn GetFileInformationByHandle(h: *mut std::ffi::c_void, info: *mut Info) -> i32;
     }
-    let f = std::fs::File::open(p).ok()?;
+    let f = ddc_model::fs::File::open(p).ok()?;
     let mut info = Info::default();
     // SAFETY: the handle is open for the call and `info` matches BY_HANDLE_FILE_INFORMATION.
     let ok = unsafe { GetFileInformationByHandle(f.as_raw_handle().cast(), &mut info) };
@@ -793,7 +793,7 @@ fn file_identity(p: &Path) -> Option<(u64, u64)> {
 #[cfg(unix)]
 fn file_identity(p: &Path) -> Option<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
-    let m = std::fs::metadata(p).ok()?;
+    let m = ddc_model::fs::metadata(p).ok()?;
     Some((m.dev(), m.ino()))
 }
 
@@ -818,7 +818,7 @@ pub fn patch_file(
     check_shared(model, source)?;
     let mut work = gather(model, source)?;
     if work.is_empty() {
-        let bytes = std::fs::copy(src, out).map_err(failed)?;
+        let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;
         return Ok(PatchOutput {
             stats: ExportStats {
                 bytes,
@@ -925,7 +925,7 @@ pub fn patch_file(
             // a cancel or a write error must not leave half a file under the output name;
             // a file this call never opened for writing is not touched
             if created {
-                let _ = std::fs::remove_file(out);
+                let _ = ddc_model::fs::remove_file(out);
             }
             return Err(e);
         }
@@ -1014,10 +1014,10 @@ mod tests {
 
     fn paths(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
         let d = std::env::temp_dir().join(format!("ddc-sv1-copy-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
+        let _ = ddc_model::fs::remove_dir_all(&d);
+        ddc_model::fs::create_dir_all(&d).unwrap();
         let src = d.join("a.ifc");
-        std::fs::write(&src, FILE).unwrap();
+        ddc_model::fs::write(&src, FILE).unwrap();
         (src, d.join("out.ifc"))
     }
 
@@ -1085,7 +1085,7 @@ mod tests {
         o.replace.insert(1, b"#1=IFCSIUNIT()".to_vec());
         o.remove.insert(1);
         copy(&src, &out, &o, None, &mut false).unwrap();
-        let t = std::fs::read_to_string(&out).unwrap();
+        let t = ddc_model::fs::read_to_string(&out).unwrap();
         assert!(t.contains("#2=IFCUNITASSIGNMENT(());") && !t.contains("#1="));
     }
 }

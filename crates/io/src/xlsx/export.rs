@@ -785,7 +785,7 @@ pub fn export_xlsx_hooked(
         super::value_sources::write(model, &mut wb)?;
     }
     super::measure::write(&mut wb, model)?;
-    crate::fsutil::replace_durably(path, |p| wb.save(p).map_err(err))
+    crate::fsutil::replace_durably(path, |p| crate::fsutil::save_book(&mut wb, p).map_err(err))
 }
 
 /// Table export cell as in the app schedule: a number (in header units) or text.
@@ -1084,7 +1084,7 @@ fn table_lines_in(
         }
         ks.set_hidden(true);
     }
-    crate::fsutil::replace_durably(path, |p| wb.save(p).map_err(err))
+    crate::fsutil::replace_durably(path, |p| crate::fsutil::save_book(&mut wb, p).map_err(err))
 }
 
 #[cfg(test)]
@@ -1093,7 +1093,7 @@ mod count_label_tests {
     use std::io::Read;
 
     fn sheet_xml(p: &Path) -> String {
-        let mut z = zip::ZipArchive::new(std::fs::File::open(p).unwrap()).unwrap();
+        let mut z = zip::ZipArchive::new(ddc_model::fs::File::open(p).unwrap()).unwrap();
         let mut s = String::new();
         z.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut s).unwrap();
         s
@@ -1108,7 +1108,7 @@ mod count_label_tests {
         ];
         export_table(&p, "S", &heads, &[], rows, Some(&tot)).unwrap();
         let x = sheet_xml(&p);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
         x
     }
 
@@ -1139,7 +1139,7 @@ mod logo_tests {
     use super::*;
 
     fn media(p: &Path) -> Vec<String> {
-        let z = zip::ZipArchive::new(std::fs::File::open(p).unwrap()).unwrap();
+        let z = zip::ZipArchive::new(ddc_model::fs::File::open(p).unwrap()).unwrap();
         z.file_names()
             .map(|n| n.unwrap().into_owned())
             .filter(|n| n.starts_with("xl/media/"))
@@ -1161,7 +1161,7 @@ mod logo_tests {
         export_xlsx(&m, &with).unwrap();
         assert_eq!(media(&with).len(), 1, "{:?}", media(&with));
         for f in [plain, with] {
-            let _ = std::fs::remove_file(f);
+            let _ = ddc_model::fs::remove_file(f);
         }
     }
 }
