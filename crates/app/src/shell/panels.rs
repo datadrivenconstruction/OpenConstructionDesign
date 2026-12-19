@@ -1674,6 +1674,10 @@ impl EditorApp {
         let ai = ai_modes::sync(ai_modes::base_of(self));
         // plan and section views show and snap to the 3D work plane
         crate::wp_views::sync(self);
+        let drawn = self.plan.drawings.version;
+        if self.ed.pictures.0 != drawn {
+            self.ed.pictures = (drawn, std::sync::Arc::new(self.plan.drawings.level_pictures()));
+        }
         // view panes take the area unless a sheet, a drafting view or an AI tab has it
         let panes_on = self.panes.on && sheet.is_none() && drafting.is_none() && ai.is_none();
         if panes_on {

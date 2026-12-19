@@ -9,12 +9,17 @@ use std::sync::Arc;
 use ddc_geom::{v2, V2};
 use egui::{Color32, Painter, Pos2, Rect, TextureHandle};
 
+use ddc_io::sheets::pictures::SheetPicture;
+
 use super::Drawing;
 use crate::jobs::{Job, Poll};
 
 /// Texture memory of all pictures together, and of one, bytes.
 const LIMIT: usize = 256 << 20;
 const LIMIT_ONE: usize = LIMIT / 4;
+/// The same for one picture of a printed page.
+const PRINT_SIDE: usize = 8192;
+const PRINT_BYTES: usize = 128 << 20;
 
 type Pixels = (usize, usize, Vec<u8>);
 
@@ -30,10 +35,27 @@ struct Pic {
 }
 
 #[derive(Default)]
-pub(super) struct Cache {
+pub(crate) struct Cache {
     pics: Vec<Pic>,
     job: Option<(Arc<Vec<u8>>, Job<Pixels>)>,
     frame: u64,
+    /// Pass of the window that counted `frame` last.
+    pass: Option<u64>,
+}
+
+thread_local! {
+    /// One cache, hence one limit, for the plan and the sheets.
+    static SHARED: std::cell::RefCell<Cache> = std::cell::RefCell::default();
+}
+
+pub(crate) fn with<R>(f: impl FnOnce(&mut Cache) -> R) -> R {
+    SHARED.with(|c| f(&mut c.borrow_mut()))
+}
+
+/// Pixels for a printed page. Never on the UI thread.
+pub(crate) fn for_print(file: &[u8], side: usize) -> Option<ddc_io::pdf::PdfImage> {
+    let (w, h, rgba) = decode(file, side, PRINT_SIDE, PRINT_BYTES)?;
+    Some(ddc_io::pdf::PdfImage { width: w as u32, height: h as u32, rgba })
 }
 
 #[cfg(test)]
@@ -80,12 +102,18 @@ fn shrink(w: usize, h: usize, px: Vec<u8>, k: usize) -> Pixels {
 }
 
 impl Cache {
-    /// Start of a frame: forgets pictures no drawing uses any more and takes what the worker
-    /// has ready.
-    pub(super) fn keep(&mut self, list: &[Drawing], ctx: &egui::Context) {
-        self.frame += 1;
-        let used = |f: &Arc<Vec<u8>>| list.iter().any(|d| d.u.images.iter().any(|i| Arc::ptr_eq(&i.data, f)));
-        self.pics.retain(|p| used(&p.file));
+    /// Before painting: forgets pictures of which nobody else holds the file any more and takes
+    /// what the worker has ready.
+    pub(crate) fn keep(&mut self, ctx: &egui::Context) {
+        let pass = Some(ctx.cumulative_pass_nr());
+        if self.pass != pass {
+            self.pass = pass;
+            self.frame += 1;
+        }
+        let busy = self.job.as_ref().map(|j| j.0.clone());
+        let own = |f: &Arc<Vec<u8>>| busy.as_ref().is_some_and(|b| Arc::ptr_eq(b, f));
+        self.pics.retain(|p| own(&p.file) || Arc::strong_count(&p.file) > 1);
+        drop(busy);
         let Some((file, mut job)) = self.job.take() else { return };
         let done = match job.poll() {
             Poll::Running => {
@@ -150,23 +178,38 @@ impl Cache {
             if at.iter().any(|q| !q.is_finite()) || !Rect::from_points(&at).intersects(clip) {
                 continue;
             }
-            let [lo, hi] = i.uv.map(|q| (q.0 as f32, q.1 as f32));
-            let part = |len: f32, uv: f32| len * p.ctx().pixels_per_point() / uv.abs().max(1e-3);
-            let side = part(at[0].distance(at[1]), hi.0 - lo.0).max(part(at[0].distance(at[3]), hi.1 - lo.1));
-            let Some(t) = self.texture(p.ctx(), &i.data, side.min(1e6) as usize) else {
-                let grey = Color32::from_gray(128).gamma_multiply(0.25);
-                p.add(egui::Shape::convex_polygon(at.to_vec(), grey, egui::Stroke::NONE));
-                continue;
-            };
-            let uv = [(lo.0, hi.1), (hi.0, hi.1), (hi.0, lo.1), (lo.0, lo.1)];
-            let mut m = egui::Mesh::with_texture(t);
-            for (pos, uv) in at.into_iter().zip(uv) {
-                m.vertices.push(egui::epaint::Vertex { pos, uv: uv.into(), color: Color32::WHITE });
-            }
-            m.add_triangle(0, 1, 2);
-            m.add_triangle(0, 2, 3);
-            p.add(egui::Shape::mesh(m));
+            self.quad(p, &i.data, at, i.uv, Color32::WHITE);
         }
+    }
+
+    /// A picture of a sheet; `to_s`: sheet mm to screen, `tint` as the rest of its viewport.
+    pub(crate) fn paint_sheet(&mut self, s: &SheetPicture, p: &Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, tint: Color32) {
+        let [x, y, w, h] = s.clip;
+        let clip = Rect::from_two_pos(to_s([x, y]), to_s([x + w, y + h])).intersect(p.clip_rect());
+        let at = s.corners.map(to_s);
+        if clip.is_positive() && Rect::from_points(&at).intersects(clip) {
+            self.quad(&p.with_clip_rect(clip), &s.data, at, s.uv, tint);
+        }
+    }
+
+    /// `at`: below left, below right, above right, above left.
+    fn quad(&mut self, p: &Painter, file: &Arc<Vec<u8>>, at: [Pos2; 4], uv: [(f64, f64); 2], tint: Color32) {
+        let [lo, hi] = uv.map(|q| (q.0 as f32, q.1 as f32));
+        let part = |len: f32, uv: f32| len * p.ctx().pixels_per_point() / uv.abs().max(1e-3);
+        let side = part(at[0].distance(at[1]), hi.0 - lo.0).max(part(at[0].distance(at[3]), hi.1 - lo.1));
+        let Some(t) = self.texture(p.ctx(), file, side.min(1e6) as usize) else {
+            let grey = Color32::from_gray(128).gamma_multiply(0.25);
+            p.add(egui::Shape::convex_polygon(at.to_vec(), grey, egui::Stroke::NONE));
+            return;
+        };
+        let uv = [(lo.0, hi.1), (hi.0, hi.1), (hi.0, lo.1), (lo.0, lo.1)];
+        let mut m = egui::Mesh::with_texture(t);
+        for (pos, uv) in at.into_iter().zip(uv) {
+            m.vertices.push(egui::epaint::Vertex { pos, uv: uv.into(), color: tint });
+        }
+        m.add_triangle(0, 1, 2);
+        m.add_triangle(0, 2, 3);
+        p.add(egui::Shape::mesh(m));
     }
 }
 
@@ -228,7 +271,7 @@ mod tests {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
                 let p = ctx.debug_painter();
                 let clip = Rect::from_min_max(Pos2::ZERO, Pos2::new(shown, 100.0));
-                c.keep(&list, ctx);
+                c.keep(ctx);
                 c.paint(&list[0], &p, &|q| Pos2::new(q.x as f32 * 10.0, q.y as f32 * 10.0), clip);
             });
         };
