@@ -132,6 +132,114 @@ jobs:
           echo "sides=[${sides#,}]" >> "$GITHUB_OUTPUT"
           echo "pairs=[${pairs#,}]" >> "$GITHUB_OUTPUT"
 
+  budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # the dependency cache of the app. Its key hashes the CARGO*/RUST* variables, so RUSTC_WRAPPER is set only
+      # after this step. The with-side saves its own key: ci builds no ubuntu app, and its windows key is evicted
+      # within the hour by the sccache entries; a key every check restores stays
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-ubuntu-latest-ddc-app
+          save-if: false
+          # most checks end red (a test of the branch); the dependencies are still good
+          cache-on-failure: true
+      # workspace crates compiled by any earlier check or main build are fetched, not compiled again
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: compile cache
+        shell: bash
+        run: |
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+      - name: budget train
+        if: "!cancelled()"
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          git log -1 --format='== train %h %s' | tee budget_train.txt
+          rc=0; cargo test --locked -p ddc-app --lib ai::tool_hints -- --nocapture > b.log 2>&1 || rc=$?
+          grep -E "tokens a request|^test |test result|^error|panicked" b.log | tee -a budget_train.txt; echo "exit $rc" | tee -a budget_train.txt
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: budget_train
+          path: budget_train.txt
+      - name: budget ai-tool-groups
+        if: "!cancelled()"
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          git checkout -q -f 66f7efe07
+          git log -1 --format='== ai-tool-groups %h %s' | tee budget_ai-tool-groups.txt
+          rc=0; cargo test --locked -p ddc-app --lib ai::tool_hints -- --nocapture > b.log 2>&1 || rc=$?
+          grep -E "tokens a request|^test |test result|^error|panicked" b.log | tee -a budget_ai-tool-groups.txt; echo "exit $rc" | tee -a budget_ai-tool-groups.txt
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: budget_ai-tool-groups
+          path: budget_ai-tool-groups.txt
+      - name: budget hosted-railings
+        if: "!cancelled()"
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          git checkout -q -f 3494bda10
+          git log -1 --format='== hosted-railings %h %s' | tee budget_hosted-railings.txt
+          rc=0; cargo test --locked -p ddc-app --lib ai::tool_hints -- --nocapture > b.log 2>&1 || rc=$?
+          grep -E "tokens a request|^test |test result|^error|panicked" b.log | tee -a budget_hosted-railings.txt; echo "exit $rc" | tee -a budget_hosted-railings.txt
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: budget_hosted-railings
+          path: budget_hosted-railings.txt
+      - name: budget family-tables
+        if: "!cancelled()"
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          git checkout -q -f 91fe9d3bf
+          git log -1 --format='== family-tables %h %s' | tee budget_family-tables.txt
+          rc=0; cargo test --locked -p ddc-app --lib ai::tool_hints -- --nocapture > b.log 2>&1 || rc=$?
+          grep -E "tokens a request|^test |test result|^error|panicked" b.log | tee -a budget_family-tables.txt; echo "exit $rc" | tee -a budget_family-tables.txt
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: budget_family-tables
+          path: budget_family-tables.txt
+      - name: budget ai-report
+        if: "!cancelled()"
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          git checkout -q -f 214b0aad9
+          git log -1 --format='== ai-report %h %s' | tee budget_ai-report.txt
+          rc=0; cargo test --locked -p ddc-app --lib ai::tool_hints -- --nocapture > b.log 2>&1 || rc=$?
+          grep -E "tokens a request|^test |test result|^error|panicked" b.log | tee -a budget_ai-report.txt; echo "exit $rc" | tee -a budget_ai-report.txt
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: budget_ai-report
+          path: budget_ai-report.txt
+
   check:
     name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }} (${{ matrix.os }})
     needs: plan
