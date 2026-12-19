@@ -808,6 +808,59 @@ fn a_wide_main_starts_at_the_end_of_a_narrow_drop() {
     }
 }
 
+/// The unit on the lowest storey weighs as much as all it feeds: it joins the foot of the riser
+/// and leaves the main to the storey.
+#[test]
+fn plant_joins_the_foot_of_the_riser_and_the_storey_gets_its_main() {
+    let ix = Index::new(vec![]);
+    let mut rules = Rules::new(0.3, 0.9, vec![3.2], (v2(0.0, 0.0), v2(24.0, 10.0)));
+    let (foot, top) = (v3(10.0, 5.0, 2.3), v3(10.0, 5.0, 3.2));
+    rules.open_end = Some(top);
+    let src = Source::Lines(vec![(foot, top)]);
+    let mut to: Vec<Terminal> = (0..12).map(|i| port(2.0 + 1.8 * i as f64, if i % 2 == 0 { 2.0 } else { 8.0 }, 2.7, UP)).collect();
+    to.push(port(11.6, 5.0, 1.7, UP));
+    let small = Lane { clearance: 0.1, lift: 0.1, min_leg: 0.3, tangent: 0.15, tee_leg: 0.5, main: 0.1 };
+    let large = Lane { clearance: 0.3, lift: 0.3, min_leg: 0.9, tangent: 0.45, tee_leg: 0.6, main: 0.3 };
+    let lane = |of: &[usize]| if of.len() > 4 || of.contains(&12) { large } else { small };
+    rules.ends = (0..13).map(|i| Some(if i == 12 { EndRun { clearance: 0.3, tangent: 0.45 } } else { EndRun { clearance: 0.1, tangent: 0.15 } })).collect();
+    let sizing = Sizing { lane: &lane, source: 0.3, riser: 0.3 };
+    let go = |r: &Rules| route_tree_sized(&ix, r, &src, &to, &mut RoutedIndex::default(), Some(&sizing));
+    assert!(go(&rules).failed.len() > 6, "with one free end the unit takes it");
+    rules.foot = Some(foot);
+    let t = go(&rules);
+    assert!(t.failed.is_empty(), "{:?} {:?}", t.failed, t.why);
+    let unit = t.branches.iter().find(|b| b.target == 12).unwrap();
+    assert!((unit.join - foot).len() < 1e-6, "{unit:?}");
+    assert!(t.branches.iter().any(|b| (b.join - top).len() < 1e-6));
+}
+
+/// Cables leave their tray anywhere: no straight is kept between branches.
+#[test]
+fn branches_of_a_tray_stand_as_close_as_they_fit() {
+    let ix = Index::new(vec![]);
+    let mut rules = Rules::new(0.05, 1.0, vec![3.2], (v2(0.0, 0.0), v2(12.0, 8.0)));
+    let top = v3(1.0, 5.0, 3.2);
+    rules.open_end = Some(top);
+    let src = Source::Lines(vec![(v3(1.0, 5.0, 0.5), top)]);
+    let mut to: Vec<Terminal> = (0..10).map(|i| Terminal { at: v3(4.0 + 0.35 * i as f64, 4.0, 3.2), dir: None }).collect();
+    to.push(Terminal { at: v3(11.0, 5.0, 3.2), dir: None });
+    let lane = |of: &[usize]| match of.len() {
+        1 => Lane { clearance: 0.04, lift: 0.04, min_leg: 0.3, tangent: 0.1, tee_leg: 0.1, main: 0.05 },
+        _ => Lane { clearance: 0.05, lift: 0.05, min_leg: 1.0, tangent: 0.5, tee_leg: 0.6, main: 0.05 },
+    };
+    let sizing = Sizing { lane: &lane, source: 0.05, riser: 0.0 };
+    let go = |r: &Rules| route_tree_sized(&ix, r, &src, &to, &mut RoutedIndex::default(), Some(&sizing));
+    let fitted = go(&rules);
+    assert!(!fitted.failed.is_empty(), "a duct main has no straight for so many tees");
+    rules.free_tees = true;
+    let t = go(&rules);
+    assert!(t.failed.is_empty(), "{:?} {:?}", t.failed, t.why);
+    let joins: Vec<V3> = t.branches.iter().map(|b| b.join).collect();
+    for (i, a) in joins.iter().enumerate() {
+        assert!(joins[i + 1..].iter().all(|b| (*a - *b).len() > 0.08 - 1e-6), "{joins:?}");
+    }
+}
+
 /// No passage takes a main for all heads: each side gets one of its own from the riser.
 #[test]
 fn heads_a_common_main_cannot_reach_get_their_own() {

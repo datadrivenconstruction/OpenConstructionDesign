@@ -320,6 +320,11 @@ pub struct Rules {
     pub max_states: usize,
     /// The free end of a source line: one branch may leave there, turning or going on as a tee.
     pub open_end: Option<V3>,
+    /// The free end at the foot of the lowest riser: plant joins there.
+    pub foot: Option<V3>,
+    /// Cables leave a tray or a conduit anywhere: a branch needs no straight for a fitting, only
+    /// to stay off the bends and off the next branch.
+    pub free_tees: bool,
     /// Per target (by index): the run of its own size on the straight leaving its port, where
     /// it is not the trunk's. Empty or None: the trunk's clearance and tangent.
     pub ends: Vec<Option<EndRun>>,
@@ -416,6 +421,8 @@ impl Rules {
             stoppable: false,
             max_states: 400_000,
             open_end: None,
+            foot: None,
+            free_tees: false,
             ends: vec![],
         }
     }
@@ -799,7 +806,7 @@ pub fn route_tree_sized(
     // a tee keeps a leg from either end of the straight it is on and from the next tee: the
     // branch's own straight (`tee_leg`) is off the main, so two tees need not hold two of it;
     // a grid of that cell answers "any close?" in O(1)
-    let gap = rules.min_leg.max(rules.tee_leg);
+    let gap = if rules.free_tees { 2.0 * least.0 } else { rules.min_leg.max(rules.tee_leg) };
     // a port's straight (its escape) carries what sits on the port: no tee lands on it
     let mut port_runs: Vec<(V3, f64)> = targets
         .iter()
@@ -831,7 +838,7 @@ pub fn route_tree_sized(
             for &(a, b) in l {
                 g.add(a, b, None);
             }
-            if let Some((p, n)) = rules.open_end.and_then(|p| Some((p, g.s.lat.node(p)?))) {
+            for (p, n) in g.free_ends() {
                 for i in 0..g.segs.len() {
                     let part = &g.segs[i];
                     if let Some(k) = part.axis.filter(|_| part.ends_at(p)) {
@@ -957,14 +964,34 @@ const TRUNK_TRIES: usize = 4;
 const NEW_LINES: usize = 3;
 
 impl Grow<'_> {
+    /// The free ends of the source lines and their nodes.
+    fn free_ends(&self) -> Vec<(V3, u32)> {
+        let ends = [self.rules.open_end, self.rules.foot];
+        ends.into_iter().flatten().filter_map(|p| Some((p, self.s.lat.node(p)?))).collect()
+    }
+
+    /// No run has taken this free end, nor the straight up to it; the other end is far enough.
+    fn untaken(&self, p: V3, gap: f64) -> bool {
+        let ends = [self.rules.open_end, self.rules.foot];
+        let other = |j: V3| ends.iter().flatten().any(|e| (*e - j).len() < 1e-6 && (*e - p).len() > 1e-6);
+        self.tree.branches.iter().all(|b| (b.join - p).len() >= gap - 1e-6 || other(b.join))
+    }
+
     fn gap_of(&self, owner: Option<usize>) -> f64 {
+        if self.rules.free_tees {
+            return self.gap;
+        }
         owner.map_or(self.gap, |b| self.held[b].lane.min_leg.max(self.held[b].lane.tee_leg)).min(self.gap)
     }
 
     fn add(&mut self, a: V3, b: V3, owner: Option<usize>) {
         let gap = self.gap_of(owner);
+        let off = match self.rules.free_tees {
+            true => owner.map_or(self.rules.tangent, |b| self.held[b].lane.tangent),
+            false => gap,
+        };
         let margin = |p: V3| {
-            self.port_runs.iter().filter(|(q, _)| (p - *q).len() < 1e-9).fold(gap, |m, &(_, l)| m.max(l))
+            self.port_runs.iter().filter(|(q, _)| (p - *q).len() < 1e-9).fold(off, |m, &(_, l)| m.max(l))
         };
         let axis = axis_of(b - a).map(|d| (d / 2) as usize).filter(|k| !(self.rules.level_tees && *k == 2));
         let mut part = Part { a, b, owner, margin: (margin(a), margin(b)), gap, axis, open: vec![] };
@@ -1106,12 +1133,14 @@ impl Grow<'_> {
         // is served: it may get a main of its own
         let mut later: Vec<usize> = vec![];
         let mut mains = 0;
+        let mut main_due = true;
         // per width tried: searches that failed more often than they served are left out
         let mut lost = [0usize; 3];
         while !left.is_empty() || !later.is_empty() {
             if left.is_empty() {
                 lost = [0; 3];
                 left.append(&mut later);
+                main_due = true;
             }
             if self.rules.stoppable && crate::cancel::requested() {
                 return;
@@ -1119,40 +1148,56 @@ impl Grow<'_> {
             if left.len() + again.len() < self.targets.len() && !second {
                 tick();
             }
-            if self.tree.branches.is_empty() {
-                let trunk = (z.lane)(left);
-                // what feeds the rest needs the trunk's size of its own, then the farthest
-                let mut first: Vec<usize> = left.clone();
-                let heavy = |i: usize| self.single[i].clearance >= 0.8 * trunk.clearance;
+            if main_due {
+                // the main of the storey: for all but a unit, pump or board that weighs as much
+                // as the rest. With two free ends on the riser the main takes one and leaves the
+                // other to it, else the main comes after it
+                let all = (z.lane)(left).clearance;
+                let heavy = |i: usize| self.single[i].clearance >= 0.8 * all;
+                let light: Vec<usize> = left.iter().copied().filter(|i| !heavy(*i)).collect();
+                let apart = !light.is_empty() && light.len() < left.len();
+                let mut pool = if apart && self.rules.foot.is_some() { light } else { left.clone() };
+                let trunk = (z.lane)(&pool);
+                let plant: Vec<usize> = left.iter().copied().filter(|i| apart && heavy(*i)).collect();
+                // the farthest target first: the others tee into its run
+                let mut first = pool.clone();
                 first.sort_by(|a, b| {
-                    heavy(*b).cmp(&heavy(*a)).then(self.near[*b].total_cmp(&self.near[*a])).then(a.cmp(b))
+                    plant.contains(b).cmp(&plant.contains(a)).then(self.near[*b].total_cmp(&self.near[*a])).then(a.cmp(b))
                 });
                 if first.len() > TRUNK_TRIES {
                     let n = first.len();
                     first = vec![first[0], first[1], first[n / 2], first[n - 1]];
                 }
-                let Some(ti) = first.into_iter().find(|ti| self.reach(*ti, trunk) || self.reach_over(*ti, trunk)) else {
-                    let n = left.len();
-                    self.drop_cut_off(left);
-                    if left.len() < n {
-                        continue;
-                    }
-                    // no way for all: the part nearest to the source is served
-                    left.sort_by(|a, b| self.near[*a].total_cmp(&self.near[*b]).then(a.cmp(b)));
-                    // a narrower main is another search: it gets all the states once more
-                    self.s.given_up = self.s.given_up.min(FULL_SEARCHES - 1);
-                    if left.len() > 1 {
-                        later.extend(left.split_off(left.len() / 2));
-                        continue;
-                    }
-                    self.tree.failed.append(left);
+                let begun = !self.tree.branches.is_empty();
+                if let Some(ti) = first.into_iter().find(|ti| self.reach(*ti, trunk) || self.reach_over(*ti, trunk)) {
+                    left.retain(|i| *i != ti);
+                    main_due = plant.contains(&ti);
+                    continue;
+                }
+                if begun {
+                    main_due = false;
+                    continue;
+                }
+                let n = left.len();
+                self.drop_cut_off(left);
+                if left.len() < n {
+                    continue;
+                }
+                // no way for all: the part nearest to the source is served
+                pool.sort_by(|a, b| self.near[*a].total_cmp(&self.near[*b]).then(a.cmp(b)));
+                // a narrower main is another search: it gets all the states once more
+                self.s.given_up = self.s.given_up.min(FULL_SEARCHES - 1);
+                let cut = pool.split_off(pool.len() / 2);
+                left.retain(|i| !cut.contains(i));
+                if pool.is_empty() {
+                    self.tree.failed.extend(cut);
                     mains += 1;
                     if mains == TRUNK_TRIES {
                         self.tree.failed.append(&mut later);
                     }
-                    continue;
-                };
-                left.retain(|i| *i != ti);
+                } else {
+                    later.extend(cut);
+                }
                 continue;
             }
             let all = (z.lane)(left).clearance;
@@ -1407,18 +1452,15 @@ impl Grow<'_> {
     /// Offers the path every place on the tree it may join at.
     fn offer(&mut self, leg_of: &dyn Fn(Option<usize>) -> Option<f64>) {
         self.s.begin();
+        let ends = self.free_ends();
         for i in 0..self.segs.len() {
             let p = &self.segs[i];
             let Some(leg) = leg_of(p.owner) else { continue };
             let Some(axis) = p.axis else { continue };
             let nodes = self.nodes(p);
-            let tip = self.rules.open_end.filter(|t| {
-                p.owner.is_none()
-                    && p.ends_at(*t)
-                    && !self.joined.any_within(*t, p.gap - 1e-6)
-            });
-            let tip = tip.and_then(|t| self.s.lat.node(t));
-            for n in tip.into_iter().chain(nodes) {
+            let mine = |(t, _): &(V3, u32)| p.owner.is_none() && p.ends_at(*t) && self.untaken(*t, p.gap);
+            let tips: Vec<u32> = ends.iter().filter(|e| mine(e)).map(|e| e.1).collect();
+            for n in tips.into_iter().chain(nodes) {
                 self.s.offer(n, axis as u8, leg, i);
             }
         }

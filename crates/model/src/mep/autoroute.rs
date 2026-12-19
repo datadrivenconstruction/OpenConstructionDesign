@@ -387,6 +387,11 @@ fn domain_of(kind: SystemKind) -> Domain {
     }
 }
 
+/// Cables leave their tray or conduit at any point; ducts and pipes need a fitting with a straight.
+fn branches_anywhere(kind: SystemKind) -> bool {
+    matches!(domain_of(kind), Domain::Conduit | Domain::CableTray)
+}
+
 /// Distance of the kind's layer below the ceiling limit, m: networks stack instead of meeting.
 fn layer_drop(kind: SystemKind) -> f64 {
     match kind {
@@ -1663,7 +1668,9 @@ impl Model {
                         let dip = (layer_drop(req.kind) + clearance + 0.1).max(0.4);
                         match part {
                             Some(p) if p.lowest => {
-                                ((top - (3.0 * r_max).max(0.6)).max(zl + 0.1), top)
+                                // an elbow at either end: the main leaves above, plant comes in below
+                                let legs = spec_of(req.level, rise, &[]).min_leg();
+                                ((top - (3.0 * r_max).max(0.6).max(legs)).max(zl + 0.1), top)
                             }
                             _ => (lowest - dip, top),
                         }
@@ -1723,6 +1730,10 @@ impl Model {
             }
             // the riser of this storey ends at the main's height: the main leaves there
             rules.open_end = ris.filter(|_| !gravity && ends.1.is_none()).map(|r| r.1);
+            // plant joins the riser at its foot
+            let base = part.is_some_and(|p| p.lowest) && !gravity && ends.0.is_none();
+            rules.foot = ris.filter(|_| base).map(|r| r.0);
+            rules.free_tees = branches_anywhere(req.kind);
             rules.tee_leg = rules.tee_leg.max(tee);
             rules.tangent = rules.tangent.max(r_trunk);
             if sized {
