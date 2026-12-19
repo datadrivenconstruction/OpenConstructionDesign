@@ -2847,39 +2847,7 @@ pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -
         && lo.y < hi.y
         && [lo, v2(hi.x, lo.y), hi, v2(lo.x, hi.y)].iter().all(|p| on(*p))
         && !ring.iter().any(|p| p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y);
-    if ok {
-        return Some((lo, hi));
-    }
-    // over a bend of the outline (an opening drawn into it): a notch there, if the slab stays one
-    // piece; a side within a sliver of an outline edge reaches it
-    if touches {
-        return None;
-    }
-    for i in 0..ring.len() {
-        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-        if (a.y - b.y).abs() < 1e-9 && a.x.max(b.x) > lo.x && a.x.min(b.x) < hi.x {
-            if a.y < lo.y && lo.y - a.y < STRIP {
-                lo.y = a.y;
-            }
-            if a.y > hi.y && a.y - hi.y < STRIP {
-                hi.y = a.y;
-            }
-        }
-        if (a.x - b.x).abs() < 1e-9 && a.y.max(b.y) > lo.y && a.y.min(b.y) < hi.y {
-            if a.x < lo.x && lo.x - a.x < STRIP {
-                lo.x = a.x;
-            }
-            if a.x > hi.x && a.x - hi.x < STRIP {
-                hi.x = a.x;
-            }
-        }
-    }
-    let rect = |l: V2, h: V2| vec![l, v2(h.x, l.y), h, v2(l.x, h.y)];
-    let host: Vec<Vec<V2>> = std::iter::once(ring.to_vec()).chain(holes.iter().map(|h| rect(h.0, h.1))).collect();
-    match ddc_geom::poly::subtract(&host, &[rect(lo, hi)]).as_deref() {
-        Some([_]) => Some((lo, hi)),
-        _ => None,
-    }
+    ok.then_some((lo, hi))
 }
 
 /// Strictly inside the ring.
