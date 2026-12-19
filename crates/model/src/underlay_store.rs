@@ -25,14 +25,28 @@ CREATE TABLE IF NOT EXISTS underlay(
     halftone INTEGER NOT NULL,
     layers TEXT NOT NULL,
     entities INTEGER NOT NULL,
-    geom BLOB NOT NULL
+    geom BLOB NOT NULL,
+    sheets INTEGER NOT NULL DEFAULT 0
 );
 ";
+
+/// Bits of `sheets`.
+const ON: i64 = 1;
+const AS_DRAWN: i64 = 2;
 
 /// Additive, by table existence; called from `schema::upgrade` on every open.
 pub(crate) fn ensure(db: &Connection) -> Result<(), Error> {
     db.execute_batch(DDL)?;
+    if !has_sheets(db)? {
+        db.execute_batch("ALTER TABLE underlay ADD COLUMN sheets INTEGER NOT NULL DEFAULT 0")?;
+    }
     Ok(())
+}
+
+/// Files written before the column keep their drawings off the sheets.
+fn has_sheets(db: &Connection) -> Result<bool, Error> {
+    let sql = "SELECT count(*) FROM pragma_table_info('underlay') WHERE name='sheets'";
+    Ok(db.query_row(sql, [], |r| r.get::<_, i64>(0))? > 0)
 }
 
 /// One placed drawing as stored.
@@ -48,6 +62,9 @@ pub struct UnderlayRow {
     pub rot: f64,
     pub visible: bool,
     pub halftone: bool,
+    /// On sheets and in print, and there grey and thin instead of as drawn.
+    pub on_sheets: bool,
+    pub print_grey: bool,
     /// Layer states, JSON written and read by the app.
     pub layers: String,
     /// Primitive count of `geom`: checked after the write.
@@ -98,10 +115,11 @@ impl Model {
         if !has_table(&self.db)? {
             return Ok(vec![]);
         }
-        let mut st = self.db.prepare(
+        let sheets = if has_sheets(&self.db)? { "sheets" } else { "0" };
+        let mut st = self.db.prepare(&format!(
             "SELECT name, source, source_hash, level, unit, off_x, off_y, rot, visible, halftone, \
-             layers, entities, geom FROM underlay ORDER BY pos, id",
-        )?;
+             layers, entities, geom, {sheets} FROM underlay ORDER BY pos, id",
+        ))?;
         let rows = st.query_map([], |r| {
             Ok(UnderlayRow {
                 name: r.get(0)?,
@@ -113,11 +131,24 @@ impl Model {
                 rot: r.get(7)?,
                 visible: r.get::<_, i64>(8)? != 0,
                 halftone: r.get::<_, i64>(9)? != 0,
+                on_sheets: r.get::<_, i64>(13)? & ON != 0,
+                print_grey: r.get::<_, i64>(13)? & AS_DRAWN == 0,
                 layers: r.get(10)?,
                 entities: r.get(11)?,
                 geom: r.get(12)?,
             })
         })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Names of the drawings that the sheets of the window and the print show.
+    pub fn underlays_on_sheets(&self) -> Result<Vec<String>, Error> {
+        if !has_table(&self.db)? || !has_sheets(&self.db)? {
+            return Ok(vec![]);
+        }
+        let mut st =
+            self.db.prepare("SELECT name FROM underlay WHERE visible<>0 AND sheets&?1<>0 ORDER BY pos, id")?;
+        let rows = st.query_map([ON], |r| r.get(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
@@ -132,13 +163,13 @@ impl Model {
         }
         // a savepoint inside `atomic`: a plain transaction would refuse to nest
         let tx = crate::ops::scope(&mut self.db)?;
-        tx.execute_batch(DDL)?;
+        ensure(&tx)?;
         tx.execute("DELETE FROM underlay", [])?;
         {
             let mut ins = tx.prepare(
                 "INSERT INTO underlay(pos, name, source, source_hash, level, unit, off_x, off_y, \
-                 rot, visible, halftone, layers, entities, geom) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                 rot, visible, halftone, layers, entities, geom, sheets) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             )?;
             for (k, r) in rows.iter().enumerate() {
                 ins.execute(params![
@@ -156,6 +187,7 @@ impl Model {
                     r.layers,
                     r.entities,
                     r.geom,
+                    if r.on_sheets { ON } else { 0 } | if r.print_grey { 0 } else { AS_DRAWN },
                 ])?;
             }
         }
@@ -217,6 +249,8 @@ mod tests {
             rot: 0.25,
             visible: true,
             halftone: true,
+            on_sheets: true,
+            print_grey: name == "a",
             layers: "[]".into(),
             entities: 3,
             geom: vec![1, 2, 3, 4],
@@ -245,6 +279,23 @@ mod tests {
         assert_eq!(m.underlays().unwrap().len(), 1);
         ensure(&m.db).unwrap();
         assert_eq!(m.underlays().unwrap().len(), 1, "ensure keeps rows");
+    }
+
+    #[test]
+    fn drawings_of_an_older_file_stay_off_the_sheets() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.set_underlays(&[row("x")]).unwrap();
+        m.db.execute_batch("ALTER TABLE underlay DROP COLUMN sheets").unwrap();
+        let off = |m: &Model| m.underlays().unwrap().iter().all(|r| !r.on_sheets && r.print_grey);
+        assert!(off(&m), "read without the column");
+        assert!(m.underlays_on_sheets().unwrap().is_empty());
+        ensure(&m.db).unwrap();
+        ensure(&m.db).unwrap();
+        assert!(off(&m), "and after the upgrade");
+        let hidden = UnderlayRow { visible: false, ..row("y") };
+        m.set_underlays(&[UnderlayRow { visible: true, ..row("x") }, hidden]).unwrap();
+        assert!(!off(&m));
+        assert_eq!(m.underlays_on_sheets().unwrap(), ["x"]);
     }
 
     #[test]
