@@ -13,7 +13,7 @@ use ddc_model::{DocTexts, Model};
 use super::report_facts::{self as facts, me, Facts, Sections};
 use super::table::{wrap, Table};
 use super::{text_w, LengthUnits, SheetError};
-use crate::pdf::{self, Item, SheetLayer};
+use crate::pdf::{self, Item, Place, SheetLayer};
 
 /// Schedule keys of the two documents on a sheet.
 pub const DESCRIPTION: &str = "doc:description";
@@ -352,6 +352,15 @@ struct Pages {
     pages: Vec<Vec<Item>>,
     y: f64,
     rtl: bool,
+    /// Headings as they were set: text, page, height of its top.
+    heads: Vec<(String, usize, f64)>,
+}
+
+/// The pages of a document with the places its contents lead to: rectangle on the first page.
+struct Laid {
+    sheets: Vec<pdf::Sheet>,
+    places: Vec<Place>,
+    links: Vec<[f64; 4]>,
 }
 
 impl Pages {
@@ -371,10 +380,15 @@ impl Pages {
 
     /// One line from the top at `y`, starting `x` from the edge reading starts at.
     fn line(&mut self, s: &str, h: f64, x: f64, rgb: [u8; 3]) {
+        let item = self.placed(s, h, x, self.y - h, rgb, false);
+        self.push(item);
+    }
+
+    /// A line at height `y`, `x` from the edge reading starts at, or (`far`) ending `x` from the other.
+    fn placed(&self, s: &str, h: f64, x: f64, y: f64, rgb: [u8; 3], far: bool) -> Item {
         let s = if self.rtl { pdf::in_rtl(s) } else { s.into() };
-        let px = if self.rtl { (PAGE[0] - x - text_w(&s, h)).max(2.0) } else { x };
-        let pos = [px, self.y - h];
-        self.push(Item::Text { pos, height_mm: h, rotation: 0.0, string: s.into_owned(), rgb, layer: 0 });
+        let px = if self.rtl != far { (PAGE[0] - x - text_w(&s, h)).max(2.0) } else { x };
+        Item::Text { pos: [px, y], height_mm: h, rotation: 0.0, string: s.into_owned(), rgb, layer: 0 }
     }
 
     fn block(&mut self, s: &str, h: f64, rgb: [u8; 3]) {
@@ -409,6 +423,7 @@ impl Pages {
         self.y -= 5.0;
         // a heading keeps its first rows with it
         self.room(22.0);
+        self.heads.push((s.to_string(), self.pages.len() - 1, self.y));
         self.block(s, 4.4, INK);
         let y = self.y + 0.6;
         self.push(Item::Polyline {
@@ -424,12 +439,23 @@ impl Pages {
 
 /// A4 portrait pages of a document; right-to-left languages read from the right edge.
 pub fn document_pages(d: &Document) -> Vec<pdf::Sheet> {
-    let mut p = Pages { pages: vec![vec![]], y: PAGE[1] - MARGIN, rtl: pdf::first_strong_is_rtl(&d.title) };
+    lay_out(d).sheets
+}
+
+fn lay_out(d: &Document) -> Laid {
+    let rtl = pdf::first_strong_is_rtl(&d.title);
+    let mut p = Pages { pages: vec![vec![]], y: PAGE[1] - MARGIN, rtl, heads: vec![] };
     p.block(&d.title, 6.0, INK);
     if !d.project.is_empty() {
         p.y -= 1.0;
         p.block(&d.project, 4.0, SOFT);
     }
+    let open = d.open_points();
+    // the contents stand here, filled in when the pages of the chapters are known
+    const ENTRY: f64 = 5.2;
+    let contents = p.y - 6.0;
+    let before = p.pages[0].len();
+    p.y = contents - (d.sections.len() + usize::from(!open.is_empty())) as f64 * ENTRY;
     for (i, s) in d.sections.iter().enumerate() {
         p.heading(&format!("{}. {}", i + 1, s.title));
         if !s.prose.is_empty() {
@@ -443,13 +469,30 @@ pub fn document_pages(d: &Document) -> Vec<pdf::Sheet> {
             }
         }
     }
-    let open = d.open_points();
     if !open.is_empty() {
         p.heading(&format!("{}. {}", d.sections.len() + 1, d.open));
         for (label, value) in open {
             p.fact(&label, &value, MISSING);
         }
     }
+    let (mut links, mut entries) = (vec![], vec![]);
+    for (i, (title, page, _)) in p.heads.clone().into_iter().enumerate() {
+        let y = contents - (i + 1) as f64 * ENTRY;
+        let entry = p.placed(&title, BODY, MARGIN, y, INK, false);
+        let number = p.placed(&(page + 1).to_string(), BODY, MARGIN, y, SOFT, true);
+        entries.extend([entry, number]);
+        links.push([MARGIN, y - 1.0, PAGE[0] - 2.0 * MARGIN, ENTRY]);
+    }
+    p.pages[0].splice(before..before, entries);
+    for k in 1..p.pages.len() {
+        let y = PAGE[1] - 12.0;
+        let title = p.placed(&d.title, 2.8, MARGIN, y, SOFT, false);
+        let project = p.placed(&d.project, 2.8, MARGIN, y, SOFT, true);
+        p.pages[k].extend([title, project]);
+    }
+    let chapters = p.heads.iter().map(|(t, page, y)| Place { title: t.clone(), page: *page, y: *y, chapter: true });
+    let first = Place { title: d.title.clone(), page: 0, y: PAGE[1], chapter: false };
+    let places = std::iter::once(first).chain(chapters).collect();
     let n = p.pages.len();
     let sheet = |(i, mut items): (usize, Vec<Item>)| {
         let s = format!("{} / {n}", i + 1);
@@ -462,14 +505,28 @@ pub fn document_pages(d: &Document) -> Vec<pdf::Sheet> {
             items,
         }
     };
-    p.pages.into_iter().enumerate().map(sheet).collect()
+    Laid { sheets: p.pages.into_iter().enumerate().map(sheet).collect(), places, links }
 }
 
-/// One PDF with the documents of `keys`, each from its own first page.
+/// One PDF with the documents of `keys`, each from its own first page, with bookmarks and
+/// contents that lead to the chapters.
 pub fn documents_pdf(m: &Model, keys: &[&str], units: LengthUnits, text: Text) -> Result<Vec<u8>, SheetError> {
-    let mut pages = vec![];
-    for k in keys {
-        pages.extend(document_pages(&document(m, k, units, text)?));
+    let docs = keys.iter().map(|k| document(m, k, units, text)).collect::<Result<Vec<_>, _>>()?;
+    let mut book = pdf::PdfBook::new(Vec::new()).map_err(me)?;
+    let name = docs.iter().map(|d| d.title.as_str()).collect::<Vec<_>>().join(", ");
+    book.set_info(&name, pdf::PRODUCER);
+    let mut places: Vec<Place> = vec![];
+    for d in &docs {
+        let laid = lay_out(d);
+        let (page, place) = (book.page_count(), places.len());
+        for (i, rect) in laid.links.iter().enumerate() {
+            book.link_on_next_page(*rect, place + 1 + i);
+        }
+        places.extend(laid.places.into_iter().map(|p| Place { page: page + p.page, ..p }));
+        for s in &laid.sheets {
+            book.add_page(s).map_err(me)?;
+        }
     }
-    pdf::export_pdf(&pages).map_err(me)
+    book.set_places(places);
+    book.finish().map_err(me)
 }
