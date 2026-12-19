@@ -89,6 +89,42 @@ fn h11_russian_tower_through_the_tools_meets_every_oracle() {
 /// (the default test threads) used to take the memory of a 16 GB runner.
 static ONE_TOWER: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// A `Write` that keeps `#id=CLASS(` of the lines whose class is wanted, and nothing else.
+struct EntityHeads {
+    want: Vec<String>,
+    line: Vec<u8>,
+    out: std::sync::Arc<std::sync::Mutex<String>>,
+}
+
+impl EntityHeads {
+    fn end_line(&mut self) {
+        let text = String::from_utf8_lossy(&self.line);
+        if let (Some(eq), Some(open)) = (text.find('='), text.find('(')) {
+            let class = &text[eq + 1..open];
+            if eq < open && self.want.iter().any(|w| w == class) {
+                self.out.lock().unwrap().push_str(&format!("{}\n", &text[..=open]));
+            }
+        }
+        self.line.clear();
+    }
+}
+
+impl std::io::Write for EntityHeads {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        for &b in buf {
+            if b == b'\n' {
+                self.end_line();
+            } else if self.line.len() < 256 {
+                self.line.push(b);
+            }
+        }
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     // a failed oracle of the other tower poisons the lock; the lock is still ours
     let _one = ONE_TOWER.lock().unwrap_or_else(|e| e.into_inner());
@@ -168,7 +204,17 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
 
     let sway = metric(&results[2].0, "sway_top_mm").unwrap_or_else(|| panic!("no sway_top_mm in {}", results[2].0));
     answer = reply(&said(&facts, sway));
-    let ifc = ddc_io::ifc::export_ifc(&ed.model).ok();
+    // the oracles count entities of a few classes: the export streams past and keeps those lines
+    let wanted: Vec<String> = case
+        .oracle
+        .ifc
+        .iter()
+        .flat_map(|i| i.classes_min.keys())
+        .flat_map(|k| k.split('|').map(|c| c.trim().to_uppercase()).collect::<Vec<_>>())
+        .collect();
+    let kept = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let sink = EntityHeads { want: wanted, line: vec![], out: kept.clone() };
+    let ifc = ddc_io::ifc::export_ifc_to(&ed.model, Box::new(sink), "model.ifc", None).ok().map(|_| kept.lock().unwrap().clone());
     mem_note(file, &format!("ifc exported, text {} MB", ifc.as_ref().map_or(0, |t| t.len() >> 20)));
     let cx = EvalCx {
         ed: &ed,
