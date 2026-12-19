@@ -98,17 +98,17 @@ fn vs_real(v: VIn) -> VOut {
         if ((b.z != 0.0 || b.w != 0.0) && (o.tag & 0xB0000000u) == 0u) {
             if (LOOK_FINISH && is_cross(b, o.elem, o.world, o.nrm)) {
                 o.face.x = -1.0;
-            } else {
+            } else if (LOOK_FINISH) {
                 o.tag = finish_tag(b, finish_left(b, o.elem, o.world), o.tag);
             }
         }
     }
-    if ((o.tag & 0xF0000000u) == 0x40000000u && o.uv.y < 10.0) {
+    if ((o.tag & 0xF0000000u) == 0x40000000u && o.face.x >= 0.0) {
         let ax = v.m0.xy / max(length(v.m0.xy), 1e-12);
         let x = select(vec2<f32>(1.0, 0.0), ax, dot(ax, ax) > 0.5);
         var layer = 0u;
         if (u.fx.z > 0.5) { layer = rgb_layer(o.tag); }
-        o.uv = vec2<f32>(8.0 * f32(layer), 0.0) + vec2<f32>(2.0) + x;
+        o.face = vec3<f32>(f32(layer), x);
     }
     return o;
 }
@@ -170,7 +170,7 @@ fn rgb_layer(tag: u32) -> u32 {
 // Axis of the grain of a wooden part, 1..3 for the body's own x, y, z; 0 without one.
 fn grain_of(tag: u32, layer: u32) -> u32 {
     let k = layer - 1u;
-    return (tag ^ (u32(max(tex_par[64u + k / 4u][k % 4u], 1.0)) - 1u)) & 3u;
+    return (tag ^ u32(max(tex_par[64u + k / 4u][k % 4u] - 0.5, 0.0))) & 3u;
 }
 
 // x: brightness variation, y: roughness
@@ -388,8 +388,11 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         return vec4<f32>(mark(srgb_to_linear(pc), n, to_eye, selected, hovered, i.elem), 1.0);
     }
     var face = i.tag;
-    let cross_face = LOOK_FINISH && i.uv.y > 10.0;
-    if (cross_face) { face = finish_tag(finish_texel(i.elem, 1u), i.uv.x > 100.0, i.tag); }
+    let cross_face = LOOK_FINISH && i.face.x < -0.5;
+    if (cross_face) {
+        let b = finish_texel(i.elem, 1u);
+        face = finish_tag(b, finish_left(b, i.elem, i.world), i.tag);
+    }
     let tag = base_tag(face);
     let v = normalize(to_eye);
     if (is_card(i.tag)) {
@@ -422,7 +425,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (part && cross_face && u.fx.z > 0.5) {
         layer = rgb_layer(face);
     } else if (part && (face & 0xF0000000u) == 0x40000000u) {
-        layer = u32(i.uv.x * 0.125);
+        layer = u32(i.face.x + 0.5);
     }
     if (layer > 0u && u.fx.z * u.fx.w > 0.5) {
         let k = layer - 1u;
@@ -447,7 +450,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
             let gr = grain_of(face, layer);
             if (gr > 0u) {
                 // along the member; its cut ends keep the plain projection
-                let ax = vec2<f32>(i.uv.x - 8.0 * f32(layer), i.uv.y) - vec2<f32>(2.0);
+                let ax = i.face.yz;
                 var dir = vec3<f32>(0.0, 0.0, 1.0);
                 if (gr == 1u) { dir = vec3<f32>(ax, 0.0); }
                 if (gr == 2u) { dir = vec3<f32>(-ax.y, ax.x, 0.0); }
