@@ -1,0 +1,242 @@
+{
+ "request": "Inset stainless steel kitchen sink: a bowl 500 x 400 mm in plan (centred at the origin) and 180 mm deep below the worktop (z -180 to 0), 1.2 mm sheet, plan corners on a 40 mm radius, bottom edges rounded 10 mm, open at the top. A flat rim 30 mm wide all round lies on the worktop (z 0 to 1.2). A 90 mm waste hole in the middle of the bowl floor carries a 110 mm strainer 3 mm thick lying on the floor and a 40 mm tailpiece running 80 mm below the bowl. Bowl width is the parameter; 600 mm as a second type.",
+ "expect": {
+  "size": [
+   560,
+   460,
+   261.2
+  ],
+  "parts": {
+   "bowl": {
+    "count": 1,
+    "each": [
+     500,
+     400,
+     180
+    ],
+    "material": "steel"
+   },
+   "rim": {
+    "count": 1,
+    "each": [
+     560,
+     460,
+     1.2
+    ],
+    "material": "steel"
+   },
+   "strainer": {
+    "count": 1,
+    "each": [
+     110,
+     110,
+     3
+    ]
+   },
+   "tailpiece": {
+    "count": 1,
+    "each": [
+     40,
+     40,
+     81.2
+    ]
+   }
+  },
+  "touch": [
+   [
+    "rim",
+    "bowl"
+   ],
+   [
+    "strainer",
+    "bowl"
+   ],
+   [
+    "tailpiece",
+    "strainer"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "W": 600
+    },
+    "size": [
+     660,
+     460,
+     261.2
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Inset sink",
+  "category": "plumbing",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "W",
+    "type": "length",
+    "default": 500,
+    "min": 300,
+    "max": 900
+   },
+   {
+    "name": "D",
+    "type": "length",
+    "default": 400
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 180
+   },
+   {
+    "name": "R",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "T",
+    "type": "length",
+    "default": 1.2
+   },
+   {
+    "name": "Rim",
+    "type": "length",
+    "default": 30
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Bowl",
+    "extrude": {
+     "rrect": [
+      "-W/2",
+      "-D/2",
+      "W/2",
+      "D/2",
+      "R"
+     ]
+    },
+    "z": [
+     "-Depth",
+     0
+    ],
+    "mat": "Steel",
+    "round": [
+     10,
+     0
+    ],
+    "shell": [
+     "T"
+    ]
+   },
+   {
+    "name": "Rim",
+    "extrude": {
+     "rrect": [
+      "-W/2-Rim",
+      "-D/2-Rim",
+      "W/2+Rim",
+      "D/2+Rim",
+      "R+Rim"
+     ]
+    },
+    "z": [
+     0,
+     "T"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "RimHole",
+    "extrude": {
+     "rrect": [
+      "-W/2",
+      "-D/2",
+      "W/2",
+      "D/2",
+      "R"
+     ]
+    },
+    "z": [
+     -1,
+     "T+1"
+    ],
+    "void": true,
+    "cuts": [
+     "Rim"
+    ]
+   },
+   {
+    "name": "Waste",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      45
+     ]
+    },
+    "z": [
+     "-Depth-1",
+     "-Depth+T+1"
+    ],
+    "void": true,
+    "cuts": [
+     "Bowl"
+    ]
+   },
+   {
+    "name": "Strainer",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      55,
+      20
+     ]
+    },
+    "z": [
+     "-Depth+T",
+     "-Depth+T+3"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Tailpiece",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      20
+     ]
+    },
+    "z": [
+     "-Depth-80",
+     "-Depth+T"
+    ],
+    "mat": "Steel"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "W"
+   ],
+   "rows": {
+    "500": [
+     500
+    ],
+    "600": [
+     600
+    ]
+   }
+  }
+ }
+}

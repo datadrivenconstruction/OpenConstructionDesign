@@ -4,7 +4,7 @@
 //! family written for it. The check (`facts::expect`) says how much of the request was built.
 
 /// (key, {request, expect, family}) of every request of the bench.
-pub const SET: [(&str, &str); 30] = [
+pub const SET: [(&str, &str); 60] = [
     ("single_door_oak", include_str!("family_fidelity/01_single_door_oak.json")),
     ("double_glass_door", include_str!("family_fidelity/02_double_glass_door.json")),
     ("sliding_patio_door", include_str!("family_fidelity/03_sliding_patio_door.json")),
@@ -35,6 +35,36 @@ pub const SET: [(&str, &str); 30] = [
     ("street_light", include_str!("family_fidelity/28_street_light.json")),
     ("wall_hung_basin", include_str!("family_fidelity/29_wall_hung_basin.json")),
     ("corner_shower", include_str!("family_fidelity/30_corner_shower.json")),
+    ("flanged_pipe_spool", include_str!("family_fidelity/31_flanged_pipe_spool.json")),
+    ("coil_spring", include_str!("family_fidelity/32_coil_spring.json")),
+    ("spiral_stair", include_str!("family_fidelity/33_spiral_stair.json")),
+    ("column_base", include_str!("family_fidelity/34_column_base.json")),
+    ("drawer_cabinet", include_str!("family_fidelity/35_drawer_cabinet.json")),
+    ("louvre_vent", include_str!("family_fidelity/36_louvre_vent.json")),
+    ("turned_spindle", include_str!("family_fidelity/37_turned_spindle.json")),
+    ("pendant_shade_lamp", include_str!("family_fidelity/38_pendant_shade_lamp.json")),
+    ("cantilever_chair", include_str!("family_fidelity/39_cantilever_chair.json")),
+    ("newel_post", include_str!("family_fidelity/40_newel_post.json")),
+    ("warren_truss", include_str!("family_fidelity/41_warren_truss.json")),
+    ("bolt_set", include_str!("family_fidelity/42_bolt_set.json")),
+    ("ceiling_fan", include_str!("family_fidelity/43_ceiling_fan.json")),
+    ("precast_stair_flight", include_str!("family_fidelity/44_precast_stair_flight.json")),
+    ("cable_ladder", include_str!("family_fidelity/45_cable_ladder.json")),
+    ("arched_window", include_str!("family_fidelity/46_arched_window.json")),
+    ("duct_elbow", include_str!("family_fidelity/47_duct_elbow.json")),
+    ("dome_skylight", include_str!("family_fidelity/48_dome_skylight.json")),
+    ("manhole_cover", include_str!("family_fidelity/49_manhole_cover.json")),
+    ("park_bench", include_str!("family_fidelity/50_park_bench.json")),
+    ("handrail_bracket", include_str!("family_fidelity/51_handrail_bracket.json")),
+    ("rebar_cage", include_str!("family_fidelity/52_rebar_cage.json")),
+    ("inset_sink", include_str!("family_fidelity/53_inset_sink.json")),
+    ("two_door_wardrobe", include_str!("family_fidelity/54_two_door_wardrobe.json")),
+    ("turbine_ventilator", include_str!("family_fidelity/55_turbine_ventilator.json")),
+    ("spur_gear", include_str!("family_fidelity/56_spur_gear.json")),
+    ("bollard_light", include_str!("family_fidelity/57_bollard_light.json")),
+    ("pad_footing", include_str!("family_fidelity/58_pad_footing.json")),
+    ("machine_handwheel", include_str!("family_fidelity/59_machine_handwheel.json")),
+    ("glass_canopy", include_str!("family_fidelity/60_glass_canopy.json")),
 ];
 
 #[cfg(test)]
