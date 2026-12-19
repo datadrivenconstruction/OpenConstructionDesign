@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Ұзындық емес: {text}",
  "edit_status.seed.level": "1-деңгей",
  "edit_status.seed.wt_masonry": "Қалау 200",
- "edit_status.ed.opening_placed": "Ойық №{id} орналастырылды",
+ "edit_status.ed.opening_placed": "{what} #{id}: орналастырылды",
  "edit_status.ed.opening_not_placed": "Ойық орналастырылмады: {e}",
  "edit_status.ed.no_opening": "Мұндай ойық жоқ",
  "edit_status.ed.no_host": "Ойықтың қабырғасы жоқ",

@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "See pole pikkus: {text}",
  "edit_status.seed.level": "Tase 1",
  "edit_status.seed.wt_masonry": "Müüritis 200",
- "edit_status.ed.opening_placed": "Avaus #{id} paigutatud",
+ "edit_status.ed.opening_placed": "{what} #{id}: paigutatud",
  "edit_status.ed.opening_not_placed": "Avausi ei paigutatud: {e}",
  "edit_status.ed.no_opening": "Sellist avaust pole",
  "edit_status.ed.no_host": "Avausel pole seina",

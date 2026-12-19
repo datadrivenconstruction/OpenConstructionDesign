@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "लंबाई नहीं है: {text}",
  "edit_status.seed.level": "लेवल 1",
  "edit_status.seed.wt_masonry": "चिनाई 200",
- "edit_status.ed.opening_placed": "ओपनिंग #{id} लगाई गई",
+ "edit_status.ed.opening_placed": "{what} #{id}: लगाया गया",
  "edit_status.ed.opening_not_placed": "ओपनिंग नहीं लगी: {e}",
  "edit_status.ed.no_opening": "ऐसी कोई ओपनिंग नहीं",
  "edit_status.ed.no_host": "ओपनिंग की कोई दीवार नहीं है",

@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Nem hossz: {text}",
  "edit_status.seed.level": "1. szint",
  "edit_status.seed.wt_masonry": "Falazat 200",
- "edit_status.ed.opening_placed": "A #{id} nyílás elhelyezve",
+ "edit_status.ed.opening_placed": "{what} #{id}: elhelyezve",
  "edit_status.ed.opening_not_placed": "A nyílás nincs elhelyezve: {e}",
  "edit_status.ed.no_opening": "Nincs ilyen nyílás",
  "edit_status.ed.no_host": "A nyílásnak nincs befogadó fala",

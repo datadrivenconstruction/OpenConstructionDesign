@@ -1,7 +1,7 @@
 {
  "schv.browser": "Staten",
  "schv.new": "+ Nieuwe staat",
- "schv.new_tip": "Het open tabblad opslaan als staat van het project",
+ "schv.new_tip": "Kies een categorie: de staat opent in de tabel en blijft in het project",
  "schv.row_tip": "Klik om te openen · sleep naar een blad om te plaatsen",
  "schv.default": "Staat",
  "schv.gone": "Deze staat staat niet meer in het project",

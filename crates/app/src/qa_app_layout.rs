@@ -682,3 +682,179 @@ fn qa_probe_reaches_a_nested_area_through_its_parent() {
     // a parent that is itself below the screen reaches nothing
     assert!(ancestor_points(nested, &[r(56.0, 740.0, 900.0, 770.0)], screen).is_empty());
 }
+
+/// Left click at `at`: move, press, release, one frame each, then one that shows the result.
+fn click(app: &mut EditorApp, ctx: &egui::Context, th: &mut ddc_ui::Theme, screen: (f32, f32), at: egui::Pos2) -> Probe {
+    let b = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    for ev in [egui::Event::PointerMoved(at), b(true), b(false)] {
+        step(app, ctx, th, screen, vec![ev]);
+    }
+    step(app, ctx, th, screen, vec![])
+}
+
+/// Screens and languages every check of a user-reported fault runs on.
+const SEEN_ON: [(f32, f32); 2] = [(1280.0, 720.0), (1440.0, 900.0)];
+
+/// The key hints of a running tool lie on the plan and take no click: a door goes into the wall
+/// under them, like into the wall beside them.
+#[test]
+fn a_tool_works_under_its_hint_card() {
+    on_big_stack(|| {
+        isolate();
+        for screen in SEEN_ON {
+            for lang in [Lang::En, Lang::De, Lang::Ar] {
+                let mut a: EditorApp = app_in(lang);
+                a.prefs.hint_card = true;
+                crate::layout_contract::select_room_walls(&mut a);
+                a.ed.selection.clear();
+                let (ctx, mut th) = driven_ctx();
+                step(&mut a, &ctx, &mut th, screen, vec![]);
+                assert!(a.run("arch.door"));
+                for _ in 0..4 {
+                    step(&mut a, &ctx, &mut th, screen, vec![]);
+                }
+                let card = ddc_ui::z::on_view_rect(&ctx, egui::Id::new("ix_hint_card")).expect("the card is drawn");
+                // the middle of the lower wall comes to lie under the middle of the card
+                let mid = ddc_geom::v2(3.0, 0.0);
+                let now = a.plan.screen_of(mid).expect("the plan is drawn");
+                let d = card.center() - now;
+                let (c, s) = (a.plan.center, a.plan.scale);
+                a.plan.center = ddc_geom::v2(c.x - f64::from(d.x) / s, c.y + f64::from(d.y) / s);
+                step(&mut a, &ctx, &mut th, screen, vec![]);
+                let at = a.plan.screen_of(mid).unwrap();
+                let card = ddc_ui::z::on_view_rect(&ctx, egui::Id::new("ix_hint_card")).unwrap();
+                assert!(card.shrink(4.0).contains(at), "{lang:?} {screen:?}: {at:?} is under {card:?}");
+                assert!(a.ed.openings.is_empty());
+                click(&mut a, &ctx, &mut th, screen, at);
+                assert_eq!(a.ed.openings.len(), 1, "{lang:?} {screen:?}: the click at {at:?} placed the door, {:?}", a.ed.status);
+            }
+        }
+    });
+}
+
+/// A new empty level of a project with walls shows its plan, not the start card; an empty
+/// project still starts with the card.
+#[test]
+fn the_start_card_is_for_an_empty_project_only() {
+    on_big_stack(|| {
+        isolate();
+        for screen in SEEN_ON {
+            let mut a: EditorApp = app_in(Lang::De);
+            let (ctx, mut th) = driven_ctx();
+            step(&mut a, &ctx, &mut th, screen, vec![]);
+            assert!(a.plan.welcome, "{screen:?}: an empty project has the card");
+            crate::layout_contract::select_room_walls(&mut a);
+            a.ed.selection.clear();
+            a.ed.add_level("OG", 3.0).unwrap();
+            let mut p = Probe::default();
+            for _ in 0..3 {
+                p = step(&mut a, &ctx, &mut th, screen, vec![]);
+            }
+            let lead = a.sh.cat.t("welcome.lead");
+            assert!(!a.plan.welcome && !p.text.contains(&lead), "{screen:?}: the start card lies over the new level");
+        }
+    });
+}
+
+/// A window the person works in keeps the keys: select all and the two-letter codes do not reach
+/// the model behind it. The same keys work again once the window is closed.
+#[test]
+fn keys_typed_in_a_window_do_not_edit_the_model_behind_it() {
+    on_big_stack(|| {
+        isolate();
+        let ev = |key, modifiers, pressed| egui::Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
+        // pressed and let go, as typed: a key still down is a held key, not a new press
+        let key = |key, m| [ev(key, m, true), ev(key, m, false)];
+        for screen in SEEN_ON {
+            for lang in [Lang::En, Lang::De, Lang::Ar] {
+                let mut a: EditorApp = app_in(lang);
+                let (ctx, mut th) = driven_ctx();
+                crate::layout_contract::select_room_walls(&mut a);
+                a.ed.selection.clear();
+                crate::family_editor::with(|s| *s = Default::default());
+                crate::family_editor::open_for_layout(&mut a);
+                for _ in 0..4 {
+                    step(&mut a, &ctx, &mut th, screen, vec![]);
+                }
+                let win = crate::family_editor::with(|s| s.win).expect("the editor is open").0;
+                click(&mut a, &ctx, &mut th, screen, win.center_top() + egui::vec2(0.0, 16.0));
+                let typed = || [key(egui::Key::A, egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE }), key(egui::Key::W, egui::Modifiers::NONE), key(egui::Key::A, egui::Modifiers::NONE)].concat();
+                step(&mut a, &ctx, &mut th, screen, typed());
+                let at = format!("{screen:?} {lang:?}");
+                assert!(a.ed.selection.is_empty(), "{at}: Ctrl+A in the editor selected the model");
+                assert!(!a.ed.tool_armed(), "{at}: letters typed in the editor started a tool");
+                crate::family_editor::with(|s| *s = Default::default());
+                for _ in 0..3 {
+                    step(&mut a, &ctx, &mut th, screen, vec![]);
+                }
+                step(&mut a, &ctx, &mut th, screen, typed());
+                assert!(!a.ed.selection.is_empty() || a.ed.tool_armed(), "{at}: the keys work again without the window");
+            }
+        }
+    });
+}
+
+/// The description on the Arabic start card is broken into lines before it is ordered for the
+/// screen: its first words stand in the first line.
+#[test]
+fn the_arabic_start_card_reads_from_its_first_line() {
+    on_big_stack(|| {
+        isolate();
+        for screen in SEEN_ON {
+            let mut a: EditorApp = app_in(Lang::Ar);
+            let (ctx, mut th) = driven_ctx();
+            assert!(a.run("ui.start"));
+            let mut p = Probe::default();
+            for _ in 0..4 {
+                p = step(&mut a, &ctx, &mut th, screen, vec![]);
+            }
+            let text = a.sh.cat.t("start.ai.sub");
+            let mut words = text.split(' ').map(|w| ddc_ui::rtl::display_for(w, true).into_owned());
+            let first = words.next().unwrap();
+            let last = words.last().unwrap();
+            let l = p.lines.iter().find(|l| l.text.contains(&first) && l.text.contains(&last));
+            let l = l.unwrap_or_else(|| panic!("{screen:?}: {text:?} is not drawn: {:?}", p.text));
+            let rows: Vec<&str> = l.text.split('\n').collect();
+            assert_eq!(rows.len(), l.rows, "{screen:?}: lines broken after the text was ordered: {rows:?}");
+            assert!(rows[0].contains(&first) && rows[rows.len() - 1].contains(&last), "{screen:?}: {rows:?}");
+        }
+    });
+}
+
+/// With a sheet open and nothing selected, Properties is about the sheet, not about the plan of
+/// the level that was open before it.
+#[test]
+fn properties_follow_the_open_sheet() {
+    on_big_stack(|| {
+        isolate();
+        for screen in SEEN_ON {
+            let mut a: EditorApp = app_in(Lang::En);
+            let (ctx, mut th) = driven_ctx();
+            crate::layout_contract::select_room_walls(&mut a);
+            a.ed.selection.clear();
+            let id = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-9", "Plans")).unwrap();
+            a.ed.reload().unwrap();
+            let title = |name: &str| a.sh.cat.tf("view_props.title", &[("name", name)]).to_lowercase();
+            let sheet = title("A-9 Plans");
+            let plan = title(&a.sh.cat.tf("view_gfx.view.plan", &[("name", &a.ed.level_name())]));
+            let mut seen = |a: &mut EditorApp| {
+                let mut p = Probe::default();
+                for _ in 0..4 {
+                    p = step(a, &ctx, &mut th, screen, vec![]);
+                }
+                p.text.iter().map(|t| t.to_lowercase()).collect::<Vec<_>>()
+            };
+            let before = seen(&mut a);
+            assert!(before.contains(&plan), "{screen:?}: the plan's settings show on the plan: {before:?}");
+            crate::sheet_view::open(id);
+            let on_sheet = seen(&mut a);
+            crate::sheet_view::deactivate();
+            assert!(on_sheet.contains(&sheet) && !on_sheet.contains(&plan), "{screen:?}: {on_sheet:?}");
+        }
+    });
+}
