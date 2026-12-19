@@ -757,8 +757,38 @@ impl Family {
         p[0].1 != p[1].1 || p[1].1 != p[2].1
     }
 
-    /// Connections for the evaluated values.
+    /// Connections for the evaluated values. One in a group stands and turns with it; copies
+    /// after the first are named `Name_2`, `Name_3`.
     pub fn ports(&self, r: &Resolved) -> Result<Vec<Port>, FamilyError> {
+        let (own, mut out) = (Repeat::default(), vec![]);
+        for (c, p) in self.connectors.iter().zip(self.ports_drawn(r)?) {
+            let chain = self.ext.chain(&c.name, &own);
+            if chain.is_empty() {
+                out.push(p);
+                continue;
+            }
+            if repeat::around(&self.ext.groups, &c.name).iter().any(|g| r.hidden.contains(&g.name)) {
+                continue;
+            }
+            let o = self.ext.origin_at(r)?;
+            let first = out.len();
+            for env in chain.copies(r).map_err(|msg| FamilyError::Param { name: c.name.clone(), msg })? {
+                for tf in build::placements(chain.patterns(), &env, &c.name)? {
+                    let n = out.len() - first + 1;
+                    out.push(Port {
+                        name: if n == 1 { c.name.clone() } else { format!("{}_{n}", c.name) },
+                        at: tf.p3(p.at + o) - o,
+                        dir: tf.p3(p.dir) - tf.p3(crate::math::v3(0.0, 0.0, 0.0)),
+                        ..p.clone()
+                    });
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The connectors where their own coordinates put them.
+    fn ports_drawn(&self, r: &Resolved) -> Result<Vec<Port>, FamilyError> {
         let env = |s: &str| r.nums.get(s).copied();
         self.connectors
             .iter()

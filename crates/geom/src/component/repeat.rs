@@ -53,7 +53,7 @@ pub fn clauses(s: &str) -> Result<Repeat, String> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
     pub name: String,
-    /// Bodies, nested parts, symbols and other groups.
+    /// Bodies, nested parts, connectors, symbols and other groups.
     pub parts: Vec<String>,
     pub at: Repeat,
 }
@@ -245,7 +245,7 @@ pub(super) fn check(groups: &[Group], exists: &dyn Fn(&str) -> bool, taken: &dyn
         }
         for (j, p) in g.parts.iter().enumerate() {
             if !exists(p) && !groups.iter().any(|o| o.name == *p) {
-                return e(format!("parts: no body, nested part, symbol or group {p}"));
+                return e(format!("parts: no body, nested part, connector, symbol or group {p}"));
             }
             if g.parts[..j].contains(p) || groups[..k].iter().any(|o| o.parts.contains(p)) {
                 return e(format!("parts: {p} is already in a group; a part stands in one group, put that group into this one"));

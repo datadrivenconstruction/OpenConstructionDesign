@@ -170,7 +170,7 @@ fn refusals_say_what_to_write() {
         let m = refused(&format!("{p}{tail}\n"));
         assert!(m.contains(want), "{tail}: {m}");
     };
-    is("group G parts(A, C) move(1m, 0, 0)", "no body, nested part, symbol or group C");
+    is("group G parts(A, C) move(1m, 0, 0)", "no body, nested part, connector, symbol or group C");
     is("group G parts(A) move(1m, 0, 0)\ngroup H parts(A) move(1m, 0, 0)", "already in a group");
     is("group G parts(H) move(1m, 0, 0)\ngroup H parts(G) move(1m, 0, 0)", "holds itself");
     is("group G parts(A, B)", "does nothing");
@@ -213,4 +213,24 @@ fn copies_spread_along_a_path() {
     }
     assert!(refused(&format!("{post} along(N, 0, 0, 0)\n")).contains("n copies spread over the path"));
     assert!(refused(&format!("{post} along(N, 0, 0, 0, 0, 0, 0)\n")).contains("length"));
+}
+
+#[test]
+fn a_connector_stands_with_its_group() {
+    let t = "family V\nparam Turn angle type 90deg\nextrude Arm circle(0, 0, 20mm) z(0, 300mm) dir(x)\nconnector Out pipe at(300mm, 0, 0) dir(1, 0, 0) size(20mm)\n";
+    let ports = |tail: &str| {
+        let f = Family::parse(&format!("{t}{tail}\n")).unwrap();
+        f.ports(&f.resolve(&[], &[]).unwrap()).unwrap()
+    };
+    assert_eq!(ports("").len(), 1);
+    let p = ports("group Spout parts(Arm, Out) turn(Turn, 0, 0) move(0, 0, 1m)");
+    near(p[0].at.x, 0.0);
+    near(p[0].at.y, 0.3);
+    near(p[0].at.z, 1.0);
+    near(p[0].dir.y, 1.0);
+    let p = ports("group Spout parts(Arm, Out) mirror(x, -100mm)");
+    assert_eq!(p.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Out", "Out_2"]);
+    near(p[1].at.x, -0.5);
+    near(p[1].dir.x, -1.0);
+    assert!(ports("param On yesno type false\ngroup Spout parts(Arm, Out) move(1m, 0, 0)\nvisible Spout On").is_empty());
 }
