@@ -17,6 +17,68 @@ pub struct Outline {
     pub ring: Vec<P>,
     pub edge: Vec<usize>,
     pub arc: Option<ArcBar>,
+    /// Where the plan's own frame stands, and the points of `ring` as the brief gives them.
+    pub pose: Pose,
+    pub real: Vec<P>,
+}
+
+/// A frame of the plan's own: its origin, its x axis, and whether y runs to the right of it.
+#[derive(Clone, Copy, Debug)]
+pub struct Pose {
+    o: P,
+    u: P,
+    mirror: bool,
+}
+
+impl Pose {
+    const HERE: Pose = Pose { o: (0.0, 0.0), u: (1.0, 0.0), mirror: false };
+    pub fn dir(&self, v: P) -> P {
+        let y = if self.mirror { -v.1 } else { v.1 };
+        (self.u.0 * v.0 - self.u.1 * y, self.u.1 * v.0 + self.u.0 * y)
+    }
+    fn put(&self, q: P) -> P {
+        add(self.o, self.dir(q), 1.0)
+    }
+    fn own(&self, q: P) -> P {
+        let d = sub(q, self.o);
+        let y = cross(self.u, d);
+        (dot(self.u, d), if self.mirror { -y } else { y })
+    }
+    pub fn mirrored(&self) -> bool {
+        self.mirror
+    }
+}
+
+impl Outline {
+    /// A point of the plan where the building stands; one on the outline stays on the brief's edge.
+    pub fn put(&self, q: P) -> P {
+        let n = self.ring.len();
+        let side = (0..n).find(|i| self.arc.is_none() && on_seg(q, self.ring[*i], self.ring[(i + 1) % n], 1e-5));
+        side.map_or_else(
+            || self.pose.put(q),
+            |i| {
+                let (a, b) = (self.ring[i], self.ring[(i + 1) % n]);
+                let (c, d) = (self.real[i], self.real[(i + 1) % n]);
+                add(c, sub(d, c), (dist(a, q) / dist(a, b).max(1e-9)).min(1.0))
+            },
+        )
+    }
+
+    /// The outline as the brief gives it.
+    fn placed(&self) -> Outline {
+        let arc = self.arc.clone().map(|a| ArcBar { frame: a.frame.put(&self.pose), ..a });
+        Outline { ring: self.real.clone(), edge: self.edge.clone(), arc, pose: Pose::HERE, real: self.real.clone() }
+    }
+}
+
+impl Frame {
+    fn put(self, at: &Pose) -> Frame {
+        match self {
+            Frame::Line { o, u } => Frame::Line { o: at.put(o), u: at.dir(u) },
+            // a ring sector is never mirrored, see `framed`
+            Frame::Arc { c, r, a0 } => Frame::Arc { c: at.put(c), r, a0: a0 + at.u.1.atan2(at.u.0) },
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -28,8 +90,10 @@ pub struct ArcBar {
     pub edges: [usize; 4],
 }
 
-/// Points [x, y, bend]: `bend` is how far the edge to the next point bulges outward, metres.
-pub fn outline_of(points: &[[f64; 3]]) -> Outline {
+type Corners = (Vec<[f64; 3]>, Vec<usize>);
+
+/// The corners against the clock, with the number of the edge each starts.
+fn turned(points: &[[f64; 3]]) -> Corners {
     let mut pts: Vec<[f64; 3]> = points.to_vec();
     let n = pts.len();
     let flat: Vec<P> = pts.iter().map(|p| (p[0], p[1])).collect();
@@ -39,6 +103,94 @@ pub fn outline_of(points: &[[f64; 3]]) -> Outline {
         pts = (0..n).rev().map(|i| [points[i][0], points[i][1], points[(i + n - 1) % n][2]]).collect();
         name = (0..n).rev().map(|i| (i + n - 1) % n).collect();
     }
+    (pts, name)
+}
+
+/// Points [x, y, bend]: `bend` is how far the edge to the next point bulges outward, metres.
+pub fn outline_of(points: &[[f64; 3]]) -> Outline {
+    let (pts, name) = turned(points);
+    traced(&pts, &name)
+}
+
+/// Coordinates nearer than this are one coordinate while the plan is made.
+const ALIGN: f64 = 0.03;
+
+/// Coordinates to the centimetre, those almost equal made equal.
+fn aligned(v: &mut [f64]) {
+    let mut order: Vec<usize> = (0..v.len()).collect();
+    order.sort_by(|a, b| v[*a].total_cmp(&v[*b]));
+    let mut at = 0;
+    while at < order.len() {
+        let low = v[order[at]];
+        let n = order[at..].iter().take_while(|i| v[**i] - low < ALIGN).count();
+        let mean = order[at..at + n].iter().map(|i| v[*i]).sum::<f64>() / n as f64;
+        for i in &order[at..at + n] {
+            v[*i] = (mean * 100.0).round() / 100.0;
+        }
+        at += n;
+    }
+}
+
+/// The outline in a frame that depends on its shape alone: the longest edge on the x axis, the
+/// building above it, the first corner and the handedness chosen by the corners that follow. `mark`:
+/// what else tells one edge from another. Turned, moved, mirrored or begun at another corner, an
+/// outline gets the same plan.
+pub fn framed(points: &[[f64; 3]], mark: &dyn Fn(usize) -> f64) -> Outline {
+    let (pts, name) = turned(points);
+    let n = pts.len();
+    let sector = traced(&pts, &name).arc.is_some();
+    let bent = pts.iter().any(|p| p[2].abs() >= 1e-6);
+    let xy = |p: &[f64; 3]| (p[0], p[1]);
+    let long = (0..n).map(|i| dist(xy(&pts[i]), xy(&pts[(i + 1) % n]))).fold(0.0, f64::max);
+    let mut best: Option<(Vec<[f64; 4]>, Corners, Pose)> = None;
+    for mirror in [false, true] {
+        if mirror && sector {
+            continue;
+        }
+        // the other way round, an edge starts at what was its end
+        let (p, e): Corners =
+            if mirror { (0..n).rev().map(|i| ([pts[i][0], pts[i][1], pts[(i + n - 1) % n][2]], name[(i + n - 1) % n])).unzip() } else { (pts.clone(), name.clone()) };
+        for i in 0..n {
+            let (a, b) = (xy(&p[i]), xy(&p[(i + 1) % n]));
+            if dist(a, b) < long - ALIGN {
+                continue;
+            }
+            let pose = Pose { o: a, u: unit(sub(b, a)), mirror };
+            let turn = |j: usize| (i + j) % n;
+            let key: Vec<[f64; 4]> = (0..n)
+                .map(|j| {
+                    let q = pose.own(xy(&p[turn(j)]));
+                    [q.0, q.1, p[turn(j)][2], mark(e[turn(j)])]
+                })
+                .collect();
+            // differences below the tolerance are noise of the numbers given
+            let less = |k: &Vec<[f64; 4]>| {
+                let first = key.iter().flatten().zip(k.iter().flatten()).find(|(x, y)| (**x - **y).abs() > 2.0 * ALIGN);
+                first.is_some_and(|(x, y)| x < y)
+            };
+            if best.as_ref().is_none_or(|b| less(&b.0)) {
+                best = Some((key, ((0..n).map(|j| p[turn(j)]).collect(), (0..n).map(|j| e[turn(j)]).collect()), pose));
+            }
+        }
+    }
+    let Some((key, (real, name), pose)) = best else { return traced(&pts, &name) };
+    let (mut x, mut y): (Vec<f64>, Vec<f64>) = key.iter().map(|k| (k[0], k[1])).unzip();
+    if !bent {
+        aligned(&mut x);
+        aligned(&mut y);
+        if (0..n).any(|i| dist((x[i], y[i]), (x[(i + 1) % n], y[(i + 1) % n])) < 0.02) {
+            (x, y) = key.iter().map(|k| (k[0], k[1])).unzip();
+        }
+    }
+    let own: Vec<[f64; 3]> = (0..n).map(|i| [x[i], y[i], key[i][2]]).collect();
+    let mut out = traced(&own, &name);
+    out.real = if bent { out.ring.iter().map(|q| pose.put(*q)).collect() } else { real.iter().map(xy).collect() };
+    out.pose = pose;
+    out
+}
+
+fn traced(pts: &[[f64; 3]], name: &[usize]) -> Outline {
+    let n = pts.len();
     let (mut ring, mut edge, mut arcs) = (vec![], vec![], vec![]);
     for i in 0..n {
         let (p, q) = (pts[i], pts[(i + 1) % n]);
@@ -79,7 +231,7 @@ pub fn outline_of(points: &[[f64; 3]]) -> Outline {
             });
         }
     }
-    Outline { ring, edge, arc }
+    Outline { real: ring.clone(), ring, edge, arc, pose: Pose::HERE }
 }
 
 #[derive(Clone, Debug)]
@@ -479,6 +631,16 @@ pub fn bays(p: &Piece, target: f64) -> Vec<f64> {
 }
 
 impl Shape {
+    /// The shape where the building stands, for what is asked of its outer edges.
+    pub fn placed(&self) -> Shape {
+        let mut s = self.clone();
+        for p in &mut s.p {
+            p.f = p.f.put(&self.out.pose);
+        }
+        s.out = self.out.placed();
+        s
+    }
+
     /// `entry`: a passage through the row on one side, where a flat's hall meets the landing.
     pub fn new(out: &Outline, blind: &[Vec<usize>], x: &Cutting, c: f64, f: f64, link: usize, entry: Option<(i8, f64, f64)>, grid: f64) -> Option<Shape> {
         let mut p = match &out.arc {

@@ -401,8 +401,7 @@ impl Doors<'_> {
     }
 }
 
-fn openings(cfg: &Cfg, st: &mut Storey, k: usize, front: Option<usize>) {
-    let sh = cfg.sh.clone();
+fn openings(sh: &Shape, st: &mut Storey, k: usize, front: Option<usize>) {
     let count = st.rooms.len();
     let names: Vec<String> = st.rooms.iter().map(|r| r.name.clone()).collect();
     let idx = |n: &String| names.iter().position(|x| x == n);
@@ -479,7 +478,7 @@ fn openings(cfg: &Cfg, st: &mut Storey, k: usize, front: Option<usize>) {
         }
     }
     for i in 0..count {
-        let w = windows(&sh, d.st, k, i);
+        let w = windows(sh, d.st, k, i);
         d.st.rooms[i].wins = w;
     }
 }
@@ -641,11 +640,14 @@ fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Draw
     // a bent bar is drawn with facets of its own
     let ring: &[P] = if sh.out.arc.is_some() { &[] } else { &sh.out.ring };
     let fixed: Vec<P> = ring.iter().copied().chain(cuts.iter().flat_map(|c| c.0.iter().map(|x| x.1))).collect();
+    let real = sh.placed();
+    let real_ring: &[P] = if sh.out.arc.is_some() { &[] } else { &real.out.ring };
+    let real_fixed: Vec<P> = fixed.iter().map(|q| sh.out.put(*q)).collect();
     for (p, lines) in sh.p.iter().zip(&sh.lines).filter(|_| frame) {
         for s in lines {
             let (lo, hi) = span(&p.poly, s.clamp(p.lo + 1e-3, p.hi - 1e-3));
             if hi - lo > 1.0 {
-                out.grid.push((p.f.xy((*s, lo)), p.f.xy((*s, hi))));
+                out.grid.push((sh.out.put(p.f.xy((*s, lo))), sh.out.put(p.f.xy((*s, hi)))));
             }
         }
     }
@@ -718,16 +720,35 @@ fn draw(cfg: &Cfg, front: Option<usize>, frame: bool, flats: &mut Flats) -> Draw
                 st.columns = columns(sh, &st.rooms);
             }
             split_flats(cfg, &mut st, k, flats);
-            tidy(&mut st, &fixed, ring);
-            openings(cfg, &mut st, k, front);
+            put(&mut st, &sh.out);
+            tidy(&mut st, &real_fixed, real_ring);
+            openings(&real, &mut st, k, front);
         }
         if k == 0 {
             out.lift = st.rooms.iter().find(|r| r.kind == "lift").map(|r| inset(&r.poly, 0.1));
-            out.stairs = stairs;
+            let at = &sh.out.pose;
+            let turn = |s: Stair| Stair { foot: sh.out.put(s.foot), dir: at.dir(s.dir), left: s.left != at.mirrored(), ..s };
+            out.stairs = stairs.into_iter().map(turn).collect();
         }
         out.storeys.push(st);
     }
     out
+}
+
+/// The storey where the building stands.
+fn put(st: &mut Storey, out: &Outline) {
+    let turn = |p: &mut Vec<P>| {
+        p.iter_mut().for_each(|q| *q = out.put(*q));
+        if out.pose.mirrored() {
+            p.reverse();
+        }
+    };
+    for r in &mut st.rooms {
+        turn(&mut r.poly);
+        r.holes.iter_mut().for_each(turn);
+        r.door_at = r.door_at.map(|d| (out.put(d.0), d.1));
+    }
+    st.columns.iter_mut().for_each(|q| *q = out.put(*q));
 }
 
 fn is_core(r: &Room) -> bool {

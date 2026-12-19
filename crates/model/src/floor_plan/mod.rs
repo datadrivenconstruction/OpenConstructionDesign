@@ -19,7 +19,7 @@ use serde_json::{json, Value as J};
 use arrange::{best_of, configs, rearrange, Ask, Cfg, Effort, FLAT, SPARE};
 use brief::Req;
 use geo::{area, dist, dot, mid, on_seg, sub, P};
-use shape::outline_of;
+use shape::{framed, outline_of};
 
 pub use brief::{Blind, Brief, BriefRoom, On, MOST_ROOMS, MOST_STOREYS, TOLERANCE};
 pub use finish::{measure, Door, Drawn, Numbers, Room, Stair, Storey};
@@ -55,7 +55,11 @@ fn shapes(b: &Brief, storeys: &[Vec<Req>], stop: &dyn Fn() -> bool) -> Vec<Cfg> 
 }
 
 fn with_ask<T>(b: &Brief, storeys: &[Vec<Req>], f: impl FnOnce(&Ask) -> T) -> T {
-    let out = outline_of(&b.ring());
+    let mark = |e: usize| {
+        let seen = |x: &Blind| if x.storeys.is_empty() { 2.0 } else { x.storeys.iter().map(|k| 4.0 + *k as f64).sum::<f64>() };
+        f64::from(b.front == Some(e)) + b.blind.iter().filter(|x| x.edge == e).map(seen).sum::<f64>()
+    };
+    let out = framed(&b.ring(), &mark);
     let blind: Vec<Vec<usize>> =
         (0..storeys.len()).map(|k| b.blind.iter().filter(|x| x.storeys.is_empty() || x.storeys.contains(&k)).map(|x| x.edge).collect()).collect();
     let ask = Ask {

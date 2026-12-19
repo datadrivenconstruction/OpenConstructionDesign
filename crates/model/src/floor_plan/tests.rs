@@ -457,3 +457,73 @@ fn walls_and_openings_are_clean_on_every_outline() {
     assert!(bad.is_empty(), "{} of {} outlines:\n{}", bad.len(), jobs.len(), bad.join("\n"));
     assert!(none.is_empty(), "{} of {} without a plan:\n{}", none.len(), jobs.len(), none.join("\n"));
 }
+
+/// The same outline in other places: turned, far from the origin, mirrored, begun at another corner.
+/// `round`: coordinates given to the millimetre.
+fn moved(ring: &[[f64; 3]], deg: f64, away: P, mirror: bool, start: usize, round: bool) -> Vec<Vec<f64>> {
+    let (s, c) = deg.to_radians().sin_cos();
+    let r3 = |v: f64| if round { (v * 1000.0).round() / 1000.0 } else { v };
+    let n = ring.len();
+    // a mirrored outline runs the other way round, its edges keep their bend
+    (0..n)
+        .map(|i| {
+            let p = ring[(i + start) % n];
+            let x = if mirror { -p[0] } else { p[0] };
+            vec![r3(x * c - p[1] * s + away.0), r3(x * s + p[1] * c + away.1), p[2]]
+        })
+        .collect()
+}
+
+#[test]
+fn the_plan_does_not_depend_on_where_the_outline_stands() {
+    let flat = |v: &[(f64, f64)]| v.iter().map(|p| [p.0, p.1, 0.0]).collect::<Vec<_>>();
+    let shapes: [(&str, Vec<[f64; 3]>); 6] = [
+        ("rectangle", flat(&[(0.0, 0.0), (32.0, 0.0), (32.0, 12.5), (0.0, 12.5)])),
+        ("L", flat(&[(0.0, 0.0), (22.0, 0.0), (22.0, 14.0), (12.0, 14.0), (12.0, 40.0), (0.0, 40.0)])),
+        (
+            "T with a notch",
+            flat(&[(0.0, 0.0), (8.0, 0.0), (8.0, 1.0), (13.0, 1.0), (13.0, 0.0), (44.0, 0.0), (44.0, 13.0), (28.5, 13.0), (28.5, 27.0), (15.5, 27.0), (15.5, 13.0), (0.0, 13.0)]),
+        ),
+        ("U", flat(&[(0.0, 0.0), (48.0, 0.0), (48.0, 22.0), (34.0, 22.0), (34.0, 12.0), (12.0, 12.0), (12.0, 32.0), (0.0, 32.0)])),
+        ("bend", flat(&[(0.0, 0.0), (24.0, 0.0), (42.8, 10.85), (36.4, 21.93), (20.78, 12.91), (0.0, 12.91)])),
+        ("curve", vec![[37.2, 0.0, 10.896], [0.0, 37.2, 0.0], [0.0, 24.0, -7.029], [24.0, 0.0, 0.0]]),
+    ];
+    let mut bad = vec![];
+    for (name, ring) in &shapes {
+        let curved = ring.iter().any(|p| p[2] != 0.0);
+        let total = area(&outline_of(ring).ring).abs();
+        let n = ((total * 0.72 - 30.0) / 19.0).floor() as usize;
+        // sorted areas of the rooms, number of doors and windows, flaws
+        let look = |ring: Vec<Vec<f64>>, start: usize| -> Option<(Vec<f64>, usize, usize, Vec<String>)> {
+            let v = json!({ "outline": ring, "front": (ring.len() - start) % ring.len(), "rooms": [
+                { "name": "Office", "use": "office", "area": 19, "count": n }, { "name": "WC", "use": "wc", "area": 6, "count": 2 }, { "name": "Store", "use": "storage", "area": 8 }] });
+            let p = quick(&brief(&v))?;
+            let s = &p.drawn.storeys[0];
+            let mut a: Vec<f64> = s.rooms.iter().map(Room::area).collect();
+            a.sort_by(f64::total_cmp);
+            let wrong = flaws_of(s, (!curved).then(|| gross_of(&p.brief)));
+            Some((a, s.doors.len(), s.rooms.iter().map(|r| r.wins.len()).sum(), wrong))
+        };
+        let Some(first) = look(moved(ring, 0.0, (0.0, 0.0), false, 0, !curved), 0) else {
+            bad.push(format!("{name}: no plan"));
+            continue;
+        };
+        for deg in [0.0, 7.0, 17.0, 33.0, 45.0, 71.0, 90.0] {
+            for (away, mirror, start) in [((0.0, 0.0), false, 0), ((1234.5, -987.3), false, 0), ((0.0, 0.0), true, 0), ((-310.0, 55.5), true, 3), ((0.0, 0.0), false, 2)] {
+                let what = format!("{name} turned by {deg}, moved by {away:?}, mirrored {mirror}, from corner {start}");
+                match look(moved(ring, deg, away, mirror, start, !curved), start) {
+                    None => bad.push(format!("{what}: no plan")),
+                    Some(x) => {
+                        bad.extend(x.3.iter().map(|w| format!("{what}: {w}")));
+                        let off = x.0.iter().zip(&first.0).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+                        if x.0.len() != first.0.len() || off > 0.1 || x.1 != first.1 || x.2 != first.2 {
+                            bad.push(format!("{what}: {} rooms, {} doors, {} windows, an area {off:.2} m2 off; unturned {} rooms, {} doors, {} windows", x.0.len(), x.1, x.2, first.0.len(), first.1, first.2));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    bad.iter().for_each(|b| log(&format!("FRAME bad: {b}")));
+    assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n"));
+}
