@@ -32,6 +32,8 @@ impl DocStep {
     pub fn run(&self, m: &mut Model) -> Result<Made, Error> {
         let mut t = m.doc_texts()?;
         t.merge(&self.add);
+        let new: Vec<&String> = self.add.texts.keys().collect();
+        io::note_seen(m, &mut t, &new).map_err(|e| Error::Invalid(e.0))?;
         m.set_doc_texts(&t)?;
         Ok(vec![])
     }
@@ -89,6 +91,9 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
                 let rows: serde_json::Map<String, J> =
                     s.rows.iter().take(FIELDS).map(|r| (r.id.clone(), shown(&r.fact))).collect();
                 let mut v = json!({"section": s.id, "has_text": s.own, "fields": rows});
+                if !s.changed.is_empty() {
+                    v["changed_since_text"] = json!(s.changed.iter().take(FIELDS).collect::<Vec<_>>());
+                }
                 if s.rows.len() > FIELDS {
                     v["more_fields"] = json!(s.rows.len() - FIELDS);
                 }
@@ -136,7 +141,7 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         c.send(FromWorker::DocsOffer { keys: keys.clone(), titles });
         with_json(&mut done, "pdf", &json!("offered on a card: the person saves it as PDF or Word, with the changes applied by then"));
     }
-    let next = format!("gaps print as open points at the end: ask the person, never guess; on sheets: edit_sheets with views {}", json!(keys));
+    let next = format!("gaps print as open points at the end: ask the person, never guess; a text with changed_since_text may no longer fit: write it anew, or the same again when it does; on sheets: edit_sheets with views {}", json!(keys));
     with_json(&mut done, "next", &json!(next));
     Ok(done)
 }

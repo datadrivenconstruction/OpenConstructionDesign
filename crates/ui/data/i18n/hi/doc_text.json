@@ -10,6 +10,7 @@
  "doctext.open_see": "अभी कोई जानकारी नहीं, देखें {chapter}",
  "doctext.figure": "चित्र {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "शीट {sheet}",
+ "doctext.changed": "पाठ लिखे जाने के बाद बदला: {what}",
  "doctext.stated": "{value} (बताए अनुसार)",
  "doctext.col.item": "मद",
  "doctext.col.text": "विवरण",

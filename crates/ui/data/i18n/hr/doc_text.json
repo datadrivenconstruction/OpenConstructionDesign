@@ -10,6 +10,7 @@
  "doctext.open_see": "Još nema podataka, vidi {chapter}",
  "doctext.figure": "Slika {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "list {sheet}",
+ "doctext.changed": "Promijenjeno otkad je tekst napisan: {what}",
  "doctext.stated": "{value} (prema navodu)",
  "doctext.col.item": "Stavka",
  "doctext.col.text": "Opis",

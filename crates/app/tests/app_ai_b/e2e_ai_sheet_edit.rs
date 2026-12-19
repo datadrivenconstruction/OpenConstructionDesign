@@ -333,6 +333,7 @@ fn the_assistant_makes_a_document_of_a_kind_nobody_foresaw() {
     let ids: Vec<&str> = d.sections.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["building", "Fire safety", "rooms"]);
     assert!(d.unsourced.is_empty() && !d.sections[1].prose.contains('{'), "{}", d.sections[1].prose);
+    assert!(!ed.model.doc_texts().unwrap().seen.is_empty(), "the tool notes what the text was written against");
     edit(&mut ed, json!({"views": ["doc:permit"], "sheet": "A-002", "name": "Permit"}));
     assert!(tables(&ed).iter().any(|t| t.1.starts_with("doc:permit")), "{:?}", tables(&ed));
 }

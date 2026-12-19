@@ -10,6 +10,7 @@
  "doctext.open_see": "Ancora nessun dato, vedere {chapter}",
  "doctext.figure": "Figura {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "tavola {sheet}",
+ "doctext.changed": "Modificato da quando è stato scritto il testo: {what}",
  "doctext.stated": "{value} (come dichiarato)",
  "doctext.col.item": "Voce",
  "doctext.col.text": "Descrizione",

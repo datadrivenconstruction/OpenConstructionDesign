@@ -10,6 +10,7 @@
  "doctext.open_see": "Ingenting oppgitt ennå, se {chapter}",
  "doctext.figure": "Figur {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "tegning {sheet}",
+ "doctext.changed": "Endret siden teksten ble skrevet: {what}",
  "doctext.stated": "{value} (som oppgitt)",
  "doctext.col.item": "Post",
  "doctext.col.text": "Beskrivelse",
