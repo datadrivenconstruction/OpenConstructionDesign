@@ -1726,7 +1726,8 @@ impl Core {
         let tok = ctl.token().following(cx.cancel.flag()).until(Instant::now() + limit);
         let boxed = super::tool_progress::time_box(&tok, limit);
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
-            .then(|| self.mark_draft()).flatten();
+            .then(|| self.mark_draft())
+            .flatten();
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
         let ran = ddc_geom::cancel::scope(&tok, || run(self, args, cx));
         // an answer made without meeting the stop is whole and stays
@@ -1737,7 +1738,9 @@ impl Core {
             }
             _ => None,
         };
-        drop(boxed.map(super::tool_progress::TimeBox::stop));
+        if let Some(b) = boxed {
+            b.stop();
+        }
         super::tool_progress::end(&self.tools_now);
         let note = note.filter(|_| !tok.heard());
         if stopped {

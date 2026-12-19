@@ -3678,11 +3678,11 @@ impl Model {
                 }
             }
             if pairs.len() > JOIN_PAIRS_MAX {
-                return invalid(format!(
+                return Err(Error::Invalid(format!(
                     "join: more than {JOIN_PAIRS_MAX} pairs of these {} elements meet; one call joins 1 to \
                      {JOIN_PAIRS_MAX} pairs: give fewer elements, for example one level or two categories",
                     keys.len()
-                ));
+                )));
             }
         }
         pairs.sort_unstable();
