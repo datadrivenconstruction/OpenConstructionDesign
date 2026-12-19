@@ -25,6 +25,8 @@ const IMPORTED_RGB: [u8; 3] = [89, 162, 173];
 /// Levels closer than this are one storey, m.
 const STOREY_MIN: f64 = 0.5;
 const LEGEND_ROWS: usize = 14;
+/// Pane height below which the legend is left out, px.
+const LEGEND_MIN_H: f32 = 360.0;
 
 /// The category number a body carries in its tag for its role; 0: the rules find it themselves.
 pub fn cat_of_role(r: ddc_model::discipline::Role) -> u8 {
@@ -229,7 +231,8 @@ pub(super) fn show(
     rect: egui::Rect,
     scene: &Scene,
 ) -> Option<egui::Rect> {
-    if !is_on(&v.nav) {
+    // a short pane has no room beside the section box and the view bar: the colours speak alone
+    if !is_on(&v.nav) || rect.height() < LEGEND_MIN_H {
         return None;
     }
     let dark = v.dark;
