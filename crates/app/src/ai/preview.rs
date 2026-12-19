@@ -86,6 +86,13 @@ pub struct PreviewSet {
     pub fresh: HashSet<ElKey>,
 }
 
+impl PreviewSet {
+    /// The same shapes as a set of their own.
+    pub(crate) fn again(&self) -> PreviewSet {
+        PreviewSet { rev: next_rev(), ..self.clone() }
+    }
+}
+
 fn next_rev() -> u64 {
     REV.fetch_add(1, Ordering::Relaxed) + 1
 }
