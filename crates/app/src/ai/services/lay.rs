@@ -85,10 +85,6 @@ impl Run<'_, '_, '_> {
         let ports = self.cx.ed.model.component_ports(None)?;
         let mut puts = vec![];
         let put = |spec: DeviceSpec, room: usize| Put { spec, room: Some(room), role: "fixture" };
-        // drains go straight down: not where a beam lies under the floor
-        for l in self.b.levels.iter_mut().skip(1) {
-            l.floor.extend(self.cx.ed.model.mep_beams_below(l.id)?);
-        }
         for i in 0..self.b.rooms.len() {
             let r = &self.b.rooms[i];
             let (li, z) = (r.level, self.b.levels[r.level].z);
@@ -106,30 +102,25 @@ impl Run<'_, '_, '_> {
             if r.wet() {
                 // a public toilet of some size gets a row
                 let n = if bath { 1 } else { ceil(r.area.area / 8.0).clamp(1, 6) };
-                for s in self.b.along(i, n, 0.8, 0.95, true, &[]) {
+                for s in self.b.spread(i, n, (0.8, 0.95), &WC, &[]) {
                     puts.extend(self.b.on_wall(li, "WC", "Floor 650", &s, 0.0).map(|d| put(d, i)));
                 }
-                for s in self.b.along(i, n.div_ceil(2), 0.7, 0.75, true, &[]) {
+                for s in self.b.spread(i, n.div_ceil(2), (0.7, 0.75), &BASIN, &[]) {
                     puts.extend(self.b.on_wall(li, "Washbasin", "500", &s, 0.0).map(|d| put(d, i)));
                 }
                 if bath {
-                    for s in self.b.along(i, 1, 0.9, 0.95, false, &[]) {
+                    for s in self.b.spread(i, 1, (0.9, 0.95), &Fit { drain: Some(0.5), ..Fit::default() }, &[]) {
                         puts.push(put(self.b.on_floor(li, "Shower Tray", "900x900", &s, 0.9), i));
                     }
                 }
             } else if kitchen {
-                for s in self.b.along(i, 1, 0.9, 0.6, false, &[]) {
+                for s in self.b.spread(i, 1, (0.9, 0.6), &Fit { drain: Some(0.3), ..Fit::default() }, &[]) {
                     puts.push(put(self.b.on_floor(li, "Sink", "800x500", &s, 0.5), i));
                 }
             }
         }
         let n = puts.len();
         self.place(&puts)?;
-        // the plant may stand over a beam
-        for l in self.b.levels.iter_mut().skip(1) {
-            let beams = self.cx.ed.model.mep_beams_below(l.id)?;
-            l.floor.retain(|b| !beams.contains(b));
-        }
         if n > 0 {
             self.rep.assumed.push(format!("{n} fixtures placed in wet rooms and kitchens that had none"));
         }
@@ -584,7 +575,8 @@ impl Run<'_, '_, '_> {
             let u = Unit {
                 family: "Water Heater",
                 ty: "150 l",
-                size: (0.65, 0.65, 2.1),
+                // both its water connectors look down: their pipes part beside it
+                size: (1.0, 0.65, 2.1),
                 flow: 0.0,
                 what: "hot water".into(),
                 wall: Some(0.0),
@@ -657,7 +649,7 @@ impl Run<'_, '_, '_> {
                 let r = &self.b.rooms[i];
                 let under: Vec<P> =
                     self.b.levels[li].windows.iter().map(|w| w.0).filter(|w| r.area.clearance(*w) < 0.5).collect();
-                let spots = self.b.along_wall(i, n.radiators, (1.0, 0.2), true, true, &under);
+                let spots = self.b.spread(i, n.radiators, (1.0, 0.2), &RADIATOR, &under);
                 let q = heat / (4186.0 * assume::HEAT_DT) / spots.len().max(1) as f64;
                 for s in &spots {
                     if let Some(mut spec) = self.b.on_wall(li, "Radiator", "1000x500", s, 0.0) {
@@ -667,7 +659,7 @@ impl Run<'_, '_, '_> {
                 }
             }
             if power && n.sockets > 0 {
-                for s in self.b.along(i, n.sockets, 0.2, 0.05, true, &[]) {
+                for s in self.b.spread(i, n.sockets, (0.2, 0.05), &SOCKET, &[]) {
                     let spec = self.b.on_wall(li, "Socket Outlet", "Double", &s, 0.3);
                     puts.extend(spec.map(|spec| Put { spec, room: Some(i), role: "socket" }));
                 }

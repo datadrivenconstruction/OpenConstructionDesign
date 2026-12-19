@@ -1052,12 +1052,12 @@ fn heads_under_beams_are_fed_from_under_the_beams() {
     let low = m.mep_soffits(l, &[room(0.1, 5.9), room(5.0, 11.95)]).unwrap();
     assert!((low[0] - m.mep_underside(l).unwrap()).abs() < 1e-9, "{low:?}");
     assert!((low[1] - 3.2).abs() < 1e-6, "{low:?}");
-    // fixtures of the storey above keep off the axis of a beam, not off the wall over it
-    let axes = m.mep_beams_below(l2).unwrap();
-    assert_eq!(axes.len(), 3);
-    assert!(axes.iter().all(|b| b.1 .0 - b.0 .0 < 0.03 && b.1 .1 - b.0 .1 > 8.0), "{axes:?}");
-    assert_eq!(m.mep_beams_below(l).unwrap(), vec![]);
-    // and off the columns of their own
+    // the same beams carry the floor above and hang over the hall
+    let [below, over] = m.mep_beams_at(l2).unwrap();
+    assert!(over.is_empty() && below.len() == 3, "{below:?} {over:?}");
+    assert!(below.iter().all(|b| (b.1 .0 - b.0 .0 - 0.3).abs() < 1e-6 && b.1 .1 - b.0 .1 > 8.0), "{below:?}");
+    assert_eq!(m.mep_beams_at(l).unwrap(), [vec![], below]);
+    // nothing is placed in a column
     m.add_column(&crate::ColumnSpec {
         level: l,
         top_level: Some(l2),

@@ -144,7 +144,34 @@ struct Level {
     /// Plan boxes taken near the floor, and at the ceiling.
     floor: Vec<(P, P)>,
     ceiling: Vec<(P, P)>,
+    /// Beams under the floor and overhead.
+    beams: [Vec<(P, P)>; 2],
+    /// Connectors that look into a wall: their pipes and cables run inside it.
+    in_wall: Vec<P>,
 }
+
+/// What a piece along a wall asks of its place.
+#[derive(Default)]
+struct Fit {
+    hosted: bool,
+    /// Its pipes rise in the wall: no window over it.
+    riser: bool,
+    /// Its drain goes straight down this far from the wall.
+    drain: Option<f64>,
+    /// Its connectors into the wall, along the wall from its middle.
+    ports: &'static [f64],
+}
+
+const WC: Fit = Fit { hosted: true, riser: false, drain: Some(0.15), ports: &[-0.14, 0.14] };
+const BASIN: Fit = Fit { hosted: true, riser: false, drain: Some(0.35), ports: &[-0.05, 0.05] };
+const RADIATOR: Fit = Fit { hosted: true, riser: true, drain: None, ports: &[-0.47, 0.47] };
+const SOCKET: Fit = Fit { hosted: true, riser: false, drain: None, ports: &[0.0] };
+/// Least distance along a wall between connectors into it, from either side, and the thickest
+/// wall this is asked of, m.
+const PORTS_APART: f64 = 0.25;
+const WALL: f64 = 0.45;
+/// From a drain's axis to a beam, m.
+const DRAIN_CLEAR: f64 = 0.12;
 
 struct Room {
     level: usize,
@@ -214,6 +241,32 @@ fn bounds(points: &[P]) -> (P, P) {
     })
 }
 
+/// Whether a point lies in one of the boxes or nearer than `by` to it.
+fn covered(boxes: &[(P, P)], p: P, by: f64) -> bool {
+    boxes.iter().any(|(a, b)| p.0 > a.0 - by && p.0 < b.0 + by && p.1 > a.1 - by && p.1 < b.1 + by)
+}
+
+/// A ceiling piece moved out from under a beam, where its duct or pipe cannot come down to it, to
+/// the nearest free place within a metre; the point itself when there is none.
+fn beside_beams(a: &Area, l: &Level, p: P, half: f64, clear: f64) -> P {
+    let by = half.min(0.15) + 0.1;
+    if !covered(&l.beams[1], p, by) {
+        return p;
+    }
+    for k in 1..=10 {
+        let d = 0.1 * k as f64;
+        for (x, y) in [(d, 0.0), (-d, 0.0), (0.0, d), (0.0, -d), (d, d), (-d, d), (d, -d), (-d, -d)] {
+            let q = (p.0 + x, p.1 + y);
+            let bx = ((q.0 - half, q.1 - half), (q.0 + half, q.1 + half));
+            let free = !covered(&l.beams[1], q, by) && l.ceiling.iter().all(|o| apart(&bx, o));
+            if free && a.contains(q) && a.clearance(q) + 1e-9 >= clear.min(a.clearance(p)) {
+                return q;
+            }
+        }
+    }
+    p
+}
+
 fn apart(a: &(P, P), b: &(P, P)) -> bool {
     a.1 .0 <= b.0 .0 || a.0 .0 >= b.1 .0 || a.1 .1 <= b.0 .1 || a.0 .1 >= b.1 .1
 }
@@ -278,6 +331,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         Err(_) => HashMap::new(),
     };
     let mut b = Building { levels: vec![], rooms: vec![], guessed: loads.is_empty() };
+    let ports = m.component_ports(None)?;
     for (id, name, z) in list.iter().map(|l| (l.0, l.1.clone(), l.2)) {
         let named = rows(m, "SELECT id, name, number, height FROM room WHERE level=?1 ORDER BY id", id, |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, f64>(3)?))
@@ -345,6 +399,8 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             },
         )?;
         let columns = m.mep_columns_on(id)?;
+        let in_wall = ports.iter().filter(|p| p.dir.2.abs() < 0.5 && (0.0..1.6).contains(&(p.at.2 - z)));
+        let in_wall = in_wall.map(|p| (p.at.0, p.at.1)).collect();
         b.levels.push(Level {
             id,
             name,
@@ -357,6 +413,8 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             windows,
             floor: [columns.clone(), fit::occupied(m, id, false)].concat(),
             ceiling: [columns, fit::occupied(m, id, true)].concat(),
+            beams: m.mep_beams_at(id)?,
+            in_wall,
         });
         b.rooms.extend(here);
     }
@@ -420,11 +478,26 @@ impl Building {
 
     /// Up to `n` free spots spread evenly along the walls; the taken places are marked.
     fn along(&mut self, ri: usize, n: usize, w: f64, d: f64, hosted: bool, near: &[P]) -> Vec<Spot> {
-        self.along_wall(ri, n, (w, d), hosted, false, near)
+        self.spread(ri, n, (w, d), &Fit { hosted, ..Fit::default() }, near)
     }
 
-    /// `along`; `riser`: with no window over the place.
-    fn along_wall(&mut self, ri: usize, n: usize, (w, d): (f64, f64), hosted: bool, riser: bool, near: &[P]) -> Vec<Spot> {
+    /// Whether the pipes of a piece at a spot find their way in the wall and through the floor.
+    fn suits(l: &Level, s: &Spot, fit: &Fit) -> bool {
+        let dot = |a: P, b: P| a.0 * b.0 + a.1 * b.1;
+        let ports = fit.ports.iter().all(|k| {
+            let c = add(s.p, s.u, *k);
+            l.in_wall.iter().all(|o| {
+                let v = (o.0 - c.0, o.1 - c.1);
+                dot(v, s.u).abs() >= PORTS_APART || dot(v, s.n).abs() >= WALL
+            })
+        });
+        ports && fit.drain.is_none_or(|k| !covered(&l.beams[0], add(s.p, s.n, k), DRAIN_CLEAR))
+    }
+
+    /// `along` for a piece with connectors. Where no place suits them all, any free one is taken:
+    /// what cannot be joined there is named.
+    fn spread(&mut self, ri: usize, n: usize, (w, d): (f64, f64), fit: &Fit, near: &[P]) -> Vec<Spot> {
+        let (hosted, riser) = (fit.hosted, fit.riser);
         let r = &self.rooms[ri];
         let mut all = self.spots(r);
         if hosted {
@@ -451,9 +524,13 @@ impl Building {
                 }
             }
             let r = &self.rooms[ri];
-            let hit = order.into_iter().find_map(|i| self.free(r, &all[i], w, d).map(|b| (all[i], b)));
+            let l = &self.levels[li];
+            let open: Vec<(Spot, (P, P))> =
+                order.into_iter().filter_map(|i| self.free(r, &all[i], w, d).map(|b| (all[i], b))).collect();
+            let hit = open.iter().find(|(s, _)| Self::suits(l, s, fit)).or(open.first()).copied();
             let Some((s, bx)) = hit else { break };
             self.levels[li].floor.push(bx);
+            self.levels[li].in_wall.extend(fit.ports.iter().map(|k| add(s.p, s.u, *k)));
             out.push(s);
         }
         out
@@ -477,6 +554,7 @@ impl Building {
         pts.iter()
             .map(|p| {
                 let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
+                let q = beside_beams(&r.area, l, q, half, clear);
                 l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
                 q
             })
@@ -905,5 +983,56 @@ mod tests {
         // beams over most of the storey: the mains go under them
         assert_eq!(main_soffit(&[(40.0, 3.0), (40.0, 3.0), (15.0, 3.4)], 0.0), 3.0);
         assert_eq!(main_soffit(&[(40.0, 2.4), (10.0, 2.6)], 0.0), 2.6);
+    }
+
+    fn bare() -> Level {
+        Level {
+            id: 1,
+            name: "L1".into(),
+            z: 0.0,
+            under: 3.0,
+            soffit: 2.6,
+            drop: 2.3,
+            walls: vec![],
+            doors: vec![],
+            windows: vec![],
+            floor: vec![],
+            ceiling: vec![],
+            beams: [vec![], vec![]],
+            in_wall: vec![],
+        }
+    }
+
+    /// Pieces on both sides of a partition do not want the same place in it, and a drain does not
+    /// go down into a beam.
+    #[test]
+    fn pipes_in_a_wall_and_drains_under_it_find_room() {
+        let mut l = bare();
+        let at = |x: f64| Spot { p: (x, 5.05), u: (1.0, 0.0), n: (0.0, 1.0), wall: None };
+        // a socket on the far side of the 0.1 m wall
+        l.in_wall.push((4.0, 4.95));
+        assert!(!Building::suits(&l, &at(4.1), &SOCKET) && Building::suits(&l, &at(4.3), &SOCKET));
+        assert!(!Building::suits(&l, &at(4.5), &RADIATOR), "its left pipe meets the socket's cable");
+        // a wall far away is another wall
+        l.in_wall = vec![(4.0, 3.0)];
+        assert!(Building::suits(&l, &at(4.0), &SOCKET));
+        l.beams[0] = vec![((3.0, 4.85), (9.0, 5.15))];
+        assert!(!Building::suits(&l, &at(5.0), &WC), "over the edge of the beam under the wall");
+        assert!(Building::suits(&l, &at(5.0), &BASIN) && Building::suits(&l, &at(2.0), &WC));
+    }
+
+    #[test]
+    fn a_ceiling_terminal_moves_out_from_under_a_beam() {
+        let mut l = bare();
+        l.beams[1] = vec![((4.85, 0.0), (5.15, 8.0))];
+        let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+        let a = Area { label: "R".into(), outer, holes: vec![], area: 80.0, height: None };
+        let q = beside_beams(&a, &l, (5.0, 4.0), 0.2, 0.4);
+        assert!((q.0 - 5.0).abs() >= 0.4 - 1e-9 && (q.0 - 5.0).abs() < 0.6 && q.1 == 4.0, "{q:?}");
+        assert_eq!(beside_beams(&a, &l, (3.0, 4.0), 0.2, 0.4), (3.0, 4.0));
+        // what hangs beside the beam is kept clear of
+        l.ceiling = vec![((5.15, 3.0), (6.0, 5.0)), ((4.0, 3.0), (4.85, 5.0))];
+        let q = beside_beams(&a, &l, (5.0, 4.0), 0.2, 0.4);
+        assert!(!covered(&l.beams[1], q, 0.2) || q == (5.0, 4.0), "{q:?}");
     }
 }
