@@ -722,7 +722,7 @@ pub fn area_floor(ed: &mut Editor) -> Result<Vec<i64>, String> {
 
 /// Curved walls bending both ways and a wide one, each with built-in and family openings.
 fn arc_openings(ed: &mut Editor) -> Result<(), String> {
-    use ddc_model::Swing;
+    use ddc_model::{OpeningSpec, Swing};
     let e = |e: ddc_model::Error| e.to_string();
     let (level, wall_type) = (ed.level, ed.types[1].id);
     let m = &mut ed.model;
