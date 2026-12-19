@@ -424,10 +424,23 @@ fn after(name: &str) -> Score {
     let told = named(&s.replies[0]);
     let silent: Vec<_> = s.loose_ports.difference(&told).collect();
     assert!(silent.is_empty(), "not named in the reply: {silent:?}\n{l}");
-    if !cfg!(debug_assertions) {
-        assert!(s.seconds < 20.0, "{l}");
-    }
     s
+}
+
+/// The time of one layout in release: a house within 3 s, a school within 12 s, an office of five
+/// storeys within 20 s. Runner speeds differ, so it is a timing test (tests/timing.txt).
+#[test]
+fn layouts_of_a_house_a_school_and_an_office_keep_their_time() {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let over: Vec<String> = [("house_garage", 3.0), ("school", 12.0), ("office5", 20.0)]
+        .into_iter()
+        .map(|(name, budget)| (name, budget, after(name).seconds))
+        .filter(|t| t.2 >= t.1)
+        .map(|(name, budget, s)| format!("{name} {s:.1} s of {budget} s"))
+        .collect();
+    assert!(over.is_empty(), "{over:?}");
 }
 
 fn before(name: &str, at: (f64, f64), sprinklers: bool) {
