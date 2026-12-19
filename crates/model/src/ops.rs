@@ -192,6 +192,12 @@ fn drop_if_empty(db: &Connection, args: &[Value]) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Undo statements moved from one list to another on this thread.
+    pub(crate) static MOVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[derive(Default)]
 pub(crate) struct Inv(Vec<(String, Vec<Value>)>);
 
@@ -202,6 +208,8 @@ impl Inv {
     }
 
     pub fn then(mut self, mut other: Inv) -> Self {
+        #[cfg(test)]
+        MOVED.with(|n| n.set(n.get() + other.0.len()));
         self.0.append(&mut other.0);
         self
     }
@@ -410,6 +418,10 @@ impl Model {
         f: impl FnOnce(&Connection) -> Result<(T, i64, Inv), Error>,
     ) -> Result<T, Error> {
         let _all = crate::perf::span("model.op");
+        // only a copy that can be thrown away has a stop: its caller takes the whole change back
+        if self.stop.is_some() && ddc_geom::cancel::requested() {
+            return Err(Error::Cancelled);
+        }
         crate::struct_ext::clear_stash();
         let tx = scope(&mut self.db)?;
         let start = crate::changes::tx_mark(&self.tracker);
@@ -426,6 +438,9 @@ impl Model {
         let body = crate::perf::span("model.op.body");
         let (out, element, inv) = f(&tx)?;
         drop(body);
+        // the component of a door or window goes with its opening and stays linked to it
+        let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
+        let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;
         // roof layers, material conductivity and level elevation change the roof underside and the load-bearing layer;
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
@@ -772,6 +787,10 @@ impl Model {
     /// a rollback of n entries costs one regeneration, not n.
     pub(crate) fn undo_to(&mut self, seq: i64) -> Result<usize, Error> {
         let _s = crate::perf::span("model.undo_to");
+        ddc_geom::cancel::shielded(|| self.undo_to_now(seq))
+    }
+
+    fn undo_to_now(&mut self, seq: i64) -> Result<usize, Error> {
         let tx = scope(&mut self.db)?;
         let mut n = 0;
         loop {

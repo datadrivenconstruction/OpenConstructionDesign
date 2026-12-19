@@ -6,7 +6,7 @@
 use crate::convo::Mode;
 use crate::provider::ToolSchema;
 use crate::schema::{
-    arr, arr_max, bool_, desc, enum_, int, int_range, map, num, obj, one_of, opt, pair, shown, str_,
+    arr, arr_max, bool_, desc, enum_, geo, int, int_range, map, num, obj, one_of, opt, pair, shown, str_,
     str_max, Schema,
 };
 use ddc_gen::project::{self, limits::*};
@@ -1086,6 +1086,61 @@ fn place_foundation() -> Schema {
     ])
 }
 
+/// The loads the structure tools assume, each with its default.
+fn load_args(mut v: Vec<(&'static str, Schema)>) -> Schema {
+    v.push(("dead", opt(desc("kN/m2 of finishes and partitions on floors besides their own weight, default 1.5", num()))));
+    v.push(("live", opt(desc("kN/m2 of live load on floors, default 3", num()))));
+    v.push(("roof", opt(desc("kN/m2 on a light roof in all, snow included, default 1.5", num()))));
+    obj(v)
+}
+
+fn size_members() -> Schema {
+    load_args(vec![
+        ("title", title()),
+        ("why", why()),
+        ("level", opt(desc("Only the columns and beams of this level (level:3 or its name); default the whole frame", str_max(80)))),
+    ])
+}
+
+fn brace_frame() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", opt(desc("auto (default): braces in steel and timber frames, shear walls in concrete ones; x, single, chevron, v: that brace pattern; core: four concrete walls with a door per storey through all floors", enum_(&["auto", "x", "single", "chevron", "v", "core"])))),
+        ("rect", opt(desc("core only: [x0, y0, x1, y1] in metres; default near the middle of the floors, clear of columns", arr_max(num(), 4)))),
+    ])
+}
+
+fn size_foundations() -> Schema {
+    load_args(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", opt(desc("auto (default): pads under columns and strips under walls, a raft when they would cover half of the plan, piles on soil under 75 kPa; pad, raft, pile_cap: that kind", enum_(&["auto", "pad", "raft", "pile_cap"])))),
+        ("soil", opt(desc("Pressure the soil bears in kPa, default 150; say that it is assumed when the brief gives none", num()))),
+        ("cover", opt(desc("Least depth of the underside below the ground in metres (frost), default 0.8; with a terrain every pad follows it", num()))),
+        ("pile_d", opt(desc("Pile diameter in metres, default 0.4", num()))),
+        ("pile_l", opt(desc("Pile length in metres, default 12", num()))),
+    ])
+}
+
+fn connect_frame() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("level", opt(desc("Only the joints of this level (level:3 or its name); default the whole frame", str_max(80)))),
+        ("precast", opt(desc("true: concrete members are precast and get seats and dowels; default false, cast in place concrete needs no joint", bool_()))),
+    ])
+}
+
+fn reinforce_members() -> Schema {
+    load_args(vec![
+        ("title", title()),
+        ("why", why()),
+        ("parts", opt(desc("Which concrete elements, default all of them", arr_max(enum_(&["beams", "columns", "slabs", "walls", "foundations"]), 5)))),
+        ("level", opt(desc("Only the elements of this level (level:3 or its name)", str_max(80)))),
+    ])
+}
+
 fn level_ref() -> Schema {
     desc("Level id (2 or level:2) or the exact level name", one_of(vec![int(), str_max(80)]))
 }
@@ -1524,8 +1579,8 @@ fn set_georef() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("eastings", opt(desc("Map easting of the project origin, metres (IfcMapConversion.Eastings)", num()))),
-        ("northings", opt(desc("Map northing of the project origin, metres", num()))),
+        ("eastings", opt(desc("Map easting of the project origin, metres (IfcMapConversion.Eastings)", geo()))),
+        ("northings", opt(desc("Map northing of the project origin, metres", geo()))),
         ("height", opt(desc("Orthogonal height of the project origin, metres", num()))),
         ("rotation", opt(desc("True north, degrees counter-clockwise from the project +Y; the map conversion x axis is (cos, -sin) of it", num()))),
         ("scale", opt(desc("Map units per project unit, above 0; 1 for none", num()))),
@@ -1579,11 +1634,11 @@ fn edit_circuit() -> Schema {
 }
 
 fn create_terrain() -> Schema {
-    let xy = || pair(num());
+    let xy = || pair(geo());
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("points", opt(desc("Survey points [[x, y, z], ...] m, 3 or more", arr_max(arr_max(num(), 3), crate::limits::TERRAIN_POINTS.hi() as usize)))),
+        ("points", opt(desc("Survey points [[x, y, z], ...] m, 3 or more", arr_max(arr_max(geo(), 3), crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("boundary", opt(desc("Plan outline [[x, y], ...] m; without points the terrain is a plane over it", arr_max(xy(), 500)))),
         ("z", opt(desc("Without points: height at the outline's centre, m; default 0", num()))),
         ("slope", opt(desc("Without points: fall in percent, 0..100; default 0", num()))),
@@ -1598,7 +1653,7 @@ pub const TERRAIN_EDITS: [&str; 6] = ["add_points", "move_points", "delete_point
 const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] lifts); delete_points removes them (3 must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3); flatten sets them to z. Points are numbered from 0 in the order added; a deleted number is not reused.";
 
 fn edit_terrain() -> Schema {
-    let pts = |max: usize| arr_max(arr_max(num(), 3), max);
+    let pts = |max: usize| arr_max(arr_max(geo(), 3), max);
     obj(vec![
         ("title", title()),
         ("why", why()),
@@ -1607,9 +1662,9 @@ fn edit_terrain() -> Schema {
         ("points", opt(desc("add_points: survey points [[x, y, z], ...] m", pts(crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("indices", opt(desc("move_points, delete_points: point numbers", arr_max(int_range(0, u32::MAX as i64), crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("to", opt(desc("move_points: new positions [[x, y, z], ...] m, one per index", pts(crate::limits::TERRAIN_POINTS.hi() as usize)))),
-        ("by", opt(desc("move_points: offset [dx, dy] or [dx, dy, dz] m for every index", arr_max(num(), 3)))),
-        ("boundary", opt(desc("set_boundary: plan outline [[x, y], ...] m, 3 or more", arr_max(pair(num()), 500)))),
-        ("region", opt(desc("smooth, flatten: plan area [[x, y], ...] m, 3 or more", arr_max(pair(num()), 500)))),
+        ("by", opt(desc("move_points: offset [dx, dy] or [dx, dy, dz] m for every index", arr_max(geo(), 3)))),
+        ("boundary", opt(desc("set_boundary: plan outline [[x, y], ...] m, 3 or more", arr_max(pair(geo()), 500)))),
+        ("region", opt(desc("smooth, flatten: plan area [[x, y], ...] m, 3 or more", arr_max(pair(geo()), 500)))),
         ("passes", opt(desc("smooth: averaging passes, default 3", int_range(1, 50)))),
         ("z", opt(desc("flatten: height m", num()))),
     ])
@@ -1810,7 +1865,7 @@ fn underlay_trace() -> Schema {
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
         ("level", opt(desc("Level id; the current level when left out", int()))),
-        ("offset", opt(desc("[x, y] shift in metres", pair(num())))),
+        ("offset", opt(desc("[x, y] shift in metres", pair(geo())))),
         ("min_confidence", opt(desc("Skip walls traced with less confidence, 0..1 (default 0.5)", num()))),
     ])
 }
@@ -1827,7 +1882,7 @@ fn underlay_detail() -> Schema {
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
         ("level", opt(desc("Level id; the current level when left out", int()))),
-        ("offset", opt(desc("[x, y] shift in metres", pair(num())))),
+        ("offset", opt(desc("[x, y] shift in metres", pair(geo())))),
     ])
 }
 
@@ -2804,7 +2859,7 @@ fn isolate_elements() -> Schema {
 fn pointcloud_place() -> Schema {
     obj(vec![
         ("cloud", desc("Index from pointcloud_list", int_range(0, 999))),
-        ("offset", opt(desc("Shift X, Y, Z (m) added to file coordinates", arr_max(num(), 3)))),
+        ("offset", opt(desc("Shift X, Y, Z (m) added to file coordinates", arr_max(geo(), 3)))),
         ("rotation_deg", opt(desc("Degrees about Z around the pivot from pointcloud_list, before the offset", num()))),
         ("color", opt(desc("rgb: scan colors; intensity; elevation: by height; single: one color", enum_(&["rgb", "intensity", "elevation", "single"])))),
     ])
@@ -3275,6 +3330,11 @@ static CATALOG: &[ToolSpec] = &[
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
     propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
+    propose("size_members", "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.", size_members).plan_item().with_effect(Effect::Overwrites),
+    propose("brace_frame", "Plan: what keeps a frame of columns and beams from swaying: braces or shear walls on two lines in each direction, through all storeys, clear of doors and windows, and bracing in the plane of a light roof; or a core. Directions that are stiff already and clear-span frames are left out with the reason. Run it after the openings are placed.", brace_frame).plan_item(),
+    propose("size_foundations", "Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.", size_foundations).plan_item(),
+    propose("connect_frame", "Plan: a connection at every member end of the frame in one call: foot plates, beam to column, beam to beam, splices, brace gussets, purlin cleats, timber brackets and seats, by the materials that meet. Ends that have one are skipped, ends left without one are counted with the reason. One chosen joint: connect_members.", connect_frame).plan_item(),
+    propose("reinforce_members", "Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.", reinforce_members).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
@@ -3827,6 +3887,8 @@ mod tests {
             "rename_view",
             "convert_meshes",
             "set_value_source",
+            // a sized member gets another section
+            "size_members",
             // a material change replaces the look of what is there
             "set_material",
             "place_viewport",
@@ -4122,6 +4184,11 @@ mod tests {
         "match_properties",
         "paste_elements",
         "place_foundation",
+        "size_members",
+        "brace_frame",
+        "size_foundations",
+        "connect_frame",
+        "reinforce_members",
         "add_room_separator",
         "verify_values",
         "add_railing",
@@ -4269,6 +4336,12 @@ mod tests {
         ok("write_documents", json!({ "title": "Description", "texts": [{ "section": "building", "text": "A house of {building.storeys} storeys." }] }));
         bad("write_documents", json!({ "title": "Description", "texts": "A house" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
+        for (e, crs) in [(32_691_000.0, "EPSG:4647"), (38_500_000.0, "EPSG:4526")] {
+            ok("set_georef", json!({ "title": "Zone", "eastings": e, "northings": 5335000.0, "crs": crs }));
+            ok("create_terrain", json!({ "title": "Survey", "points": [[e, 0.0, 1.0], [e, 9.0, 1.0], [e + 9.0, 0.0, 2.0]] }));
+            bad("set_georef", json!({ "title": "Zone", "height": e }));
+            bad("create_terrain", json!({ "title": "Survey", "points": [[0.0, 0.0, e]] }));
+        }
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));
         bad("set_project_units", json!({ "title": "Yards", "length_unit": "yd" }));

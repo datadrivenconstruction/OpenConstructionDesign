@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Rules of preliminary sizing: which section carries a span and a load, how large a footing and
+//! how many piles a column needs, how many bars a section takes. One utilisation per rule, the
+//! largest governs. Strengths are ordinary ones of no particular code; every caller repeats
+//! [`PRELIMINARY`] and the assumptions with its result.
+
+use super::member_fit::{steel, up, Stuff, HEA_DEEP, HEB, IPE};
+use ddc_geom::section_props::of_shape;
+use ddc_model::MemberShape;
+
+/// The words every sized result carries.
+pub(super) const PRELIMINARY: &str = "Preliminary sizing, not a code verification: a structural engineer must check it.";
+
+/// Steel yield strength, kN/m2, the part of it bending may use between lateral supports, and E.
+const FY: f64 = 235e3;
+const LTB: f64 = 0.8;
+const E_STEEL: f64 = 210e6;
+/// Timber: bending, compression along the grain and shear strength of design, and E.
+const FM: f64 = 14.5e3;
+const FC0: f64 = 13e3;
+const FV: f64 = 1.8e3;
+const E_TIMBER: f64 = 11e6;
+/// Concrete: mean stress a column works at, bending M/(b d2) and shear V/(b d), kN/m2.
+const SIGMA_C: f64 = 12e3;
+const MU_C: f64 = 4e3;
+const TAU_C: f64 = 3e3;
+/// Reinforcing steel design strength, kN/m2.
+const FYD: f64 = 435e3;
+
+/// The rules above in words, for the materials that were sized.
+pub(super) fn rules(kinds: &[Stuff]) -> Vec<String> {
+    let mut out = vec![];
+    if kinds.contains(&Stuff::Steel) {
+        out.push("steel: yield 235 MPa, 0.8 of it in bending, deflection span/250, columns by buckling with slenderness up to 150".to_string());
+    }
+    if kinds.contains(&Stuff::Concrete) {
+        out.push("concrete: cylinder strength 30 MPa, columns at 12 MPa on the gross section, beams M/(b d2) up to 4 MPa, V/(b d) up to 3 MPa, depth at least span/18".to_string());
+    }
+    if kinds.contains(&Stuff::Timber) {
+        out.push("timber: glulam of strength 24 MPa, 14.5 MPa in bending, deflection span/300, columns by buckling with slenderness up to 120".to_string());
+    }
+    out
+}
+
+/// What a section must carry: design moment kNm, shear and axial force kN, the characteristic
+/// moment the deflection follows, span (or buckling length) m.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Demand {
+    pub column: bool,
+    pub l: f64,
+    pub m: f64,
+    pub v: f64,
+    pub n: f64,
+    pub mk: f64,
+    /// Deflection of a simple span the member has (frames with stiff knees: 0.6).
+    pub bend: f64,
+}
+
+/// How much of a section the demand uses and what governs; above 1 it does not pass.
+pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'static str) {
+    let p = of_shape(s);
+    let (b, h) = s.size();
+    let w = p.wy.max(1e-9);
+    let i = p.iy.max(1e-12);
+    let thin = p.iy.min(p.iz).max(1e-12);
+    let slender = d.l / (thin / p.area.max(1e-9)).sqrt();
+    // Rankine: squash and Euler loads in series
+    let axial = |f: f64, e: f64| d.n / (p.area * f) + d.n * d.l * d.l / (std::f64::consts::PI.powi(2) * e * thin);
+    let sag = |e: f64, limit: f64| 5.0 / 48.0 * d.mk * d.bend * d.l * d.l / (e * i) / (d.l / limit).max(1e-9);
+    let all: Vec<(f64, &'static str)> = match (stuff, d.column) {
+        (Stuff::Steel, true) => vec![
+            (axial(FY / 1.1, E_STEEL / 1.1) + d.m / (w * FY), if d.m > 0.0 { "axial force and frame moment" } else { "buckling" }),
+            (slender / 150.0, "slenderness"),
+        ],
+        (Stuff::Steel, false) => vec![
+            (d.m / (w * FY * LTB), "bending"),
+            (sag(E_STEEL, 250.0), "deflection"),
+            (d.v / (shear_area(s) * FY / 3f64.sqrt()), "shear"),
+            // stiff knees allow a shallower beam
+            (d.l / h / if d.bend < 1.0 { 50.0 } else { 35.0 }, "depth"),
+        ],
+        (Stuff::Timber, true) => vec![(axial(FC0, E_TIMBER / 1.5) + d.m / (w * FM), "buckling"), (slender / 120.0, "slenderness")],
+        (Stuff::Timber, false) => vec![
+            (d.m / (w * FM), "bending"),
+            (sag(E_TIMBER, 300.0), "deflection"),
+            (1.5 * d.v / (p.area * FV), "shear"),
+            (d.l / h / 28.0, "depth"),
+        ],
+        (Stuff::Concrete, true) => vec![
+            (d.n / (p.area * SIGMA_C) + d.m / (MU_C * b * h * h), "axial force"),
+            (d.l / b.min(h) / 20.0, "slenderness"),
+        ],
+        (Stuff::Concrete, false) => {
+            let eff = (h - 0.05).max(0.05);
+            vec![(d.m / (b * eff * eff * MU_C), "bending"), (d.v / (b * eff * TAU_C), "shear"), (d.l / h / 18.0, "depth")]
+        }
+    };
+    all.into_iter().fold((0.0, "nothing"), |a, x| if x.0 > a.0 { x } else { a })
+}
+
+fn shear_area(s: &MemberShape) -> f64 {
+    let h = s.size().1;
+    match *s {
+        MemberShape::Tube { t, .. } => 2.0 * t * h,
+        MemberShape::Pipe { .. } => s.area() * 0.6,
+        _ => s.web_flange().map_or(s.area() * 0.8, |w| w.0 * h),
+    }
+}
+
+pub(super) type Section = (String, MemberShape, String);
+
+/// The sections of a family from small to large; `like` keeps its shape (hollow, round, width).
+fn series(stuff: Stuff, column: bool, like: &MemberShape) -> Vec<Section> {
+    let mm = |v: f64| (v * 1000.0).round() as i64;
+    let rect = |word: &str, b: f64, h: f64, mat: &str| (format!("{word} {}x{}", mm(b), mm(h)), MemberShape::Rect { b, h }, mat.to_string());
+    let round = |word: &str, d: f64, mat: &str| (format!("{word} D{}", mm(d)), MemberShape::Circle { d }, mat.to_string());
+    let steps = |from: i64, to: i64, by: i64| (0..=(to - from) / by).map(move |i| (from + i * by) as f64 / 1000.0);
+    match (stuff, column, like) {
+        (Stuff::Steel, true, MemberShape::Tube { .. }) => [(100, 5), (120, 6), (140, 6), (160, 8), (180, 8), (200, 10), (250, 10), (300, 12), (350, 14), (400, 16)]
+            .into_iter()
+            .map(|(a, t)| {
+                let (s, w) = (a as f64 / 1000.0, t as f64 / 1000.0);
+                (format!("SHS {a}x{a}x{t}"), MemberShape::Tube { h: s, b: s, t: w }, "Steel".to_string())
+            })
+            .collect(),
+        (Stuff::Steel, true, MemberShape::Pipe { .. }) => pipes(),
+        (Stuff::Steel, true, _) => HEB.iter().map(|h| steel(format!("HEB {h}"))).collect(),
+        (Stuff::Steel, false, _) => {
+            let deep = HEA_DEEP.iter().map(|h| steel(format!("HEA {h}")));
+            IPE.iter().filter(|h| **h >= 160).map(|h| steel(format!("IPE {h}"))).chain(deep).collect()
+        }
+        (Stuff::Concrete, true, MemberShape::Circle { .. }) => steps(300, 1500, 50).map(|d| round("Concrete", d, "Concrete")).collect(),
+        (Stuff::Concrete, true, _) => steps(300, 1500, 50).map(|s| rect("Concrete", s, s, "Concrete")).collect(),
+        (Stuff::Concrete, false, _) => steps(300, 1800, 50).map(|h| rect("Concrete", up((h / 2.0).max(0.25), 0.05), h, "Concrete")).collect(),
+        (Stuff::Timber, true, MemberShape::Circle { .. }) => steps(160, 600, 20).map(|d| round("Glulam", d, "Timber")).collect(),
+        (Stuff::Timber, true, _) => steps(120, 600, 40).map(|s| rect("Glulam", s, s, "Timber")).collect(),
+        (Stuff::Timber, false, _) => steps(160, 2000, 40)
+            .map(|h| {
+                let b = if h <= 0.28 {
+                    0.1
+                } else if h <= 0.48 {
+                    0.14
+                } else if h <= 1.0 {
+                    0.2
+                } else {
+                    0.24
+                };
+                rect("Glulam", b, h, "Timber")
+            })
+            .collect(),
+    }
+}
+
+fn pipes() -> Vec<Section> {
+    [(88.9, 5.0), (114.3, 6.0), (139.7, 6.0), (168.3, 8.0), (193.7, 8.0), (219.1, 10.0), (273.0, 10.0), (323.9, 12.5), (406.4, 12.5)]
+        .into_iter()
+        .map(|(d, t): (f64, f64)| (format!("CHS {d}x{t}"), MemberShape::Pipe { d: d / 1000.0, t: t / 1000.0 }, "Steel".to_string()))
+        .collect()
+}
+
+/// A sized section: what to use, how much of it the worst member needs and what governs.
+#[derive(Clone, Debug)]
+pub(super) struct Sized {
+    pub section: Section,
+    pub used: f64,
+    pub by: &'static str,
+}
+
+/// The smallest section of the family that passes every demand; the largest, above 1, when none
+/// does.
+pub(super) fn smallest(stuff: Stuff, like: &MemberShape, demands: &[Demand]) -> Option<Sized> {
+    let column = demands.first()?.column;
+    let worst = |s: &MemberShape| demands.iter().map(|d| use_of(stuff, s, d)).fold((0.0, "nothing"), |a, x| if x.0 > a.0 { x } else { a });
+    let mut last = None;
+    for section in series(stuff, column, like) {
+        let (used, by) = worst(&section.1);
+        last = Some(Sized { section, used, by });
+        if used <= 1.0 {
+            break;
+        }
+    }
+    last
+}
+
+/// A brace of `l` metres held at its ends: tension or slenderness up to 180 (steel), 150 (timber).
+pub(super) fn brace_section(stuff: Stuff, l: f64) -> Section {
+    if stuff == Stuff::Timber {
+        let s = up((l / 43.0).max(0.12), 0.02);
+        let mm = (s * 1000.0).round() as i64;
+        return (format!("Glulam {mm}x{mm}"), MemberShape::Rect { b: s, h: s }, "Timber".to_string());
+    }
+    let all = pipes();
+    let fits = |s: &MemberShape| {
+        let p = of_shape(s);
+        l / (p.iy / p.area.max(1e-9)).sqrt() <= 180.0
+    };
+    let k = all.iter().position(|s| fits(&s.1)).unwrap_or(all.len() - 1);
+    all[k].clone()
+}
+
+/// Rounded up to a step, the step's own error aside.
+fn to(v: f64, step: f64) -> f64 {
+    (up(v, step) * 1e6).round() / 1e6
+}
+
+/// Side and depth of a square pad for `n` kN on soil that bears `soil` kPa: the area with a tenth
+/// for the pad's own weight, the depth half of what it stands out beyond the column, 0.4 m least.
+pub(super) fn pad(n: f64, soil: f64, column: f64) -> (f64, f64) {
+    let side = to((1.1 * n / soil).max(0.0).sqrt(), 0.1).max(to(column + 0.3, 0.1)).max(0.8);
+    (side, pad_depth(side, column))
+}
+
+pub(super) fn pad_depth(side: f64, column: f64) -> f64 {
+    to(((side - column) / 4.0).max(0.4), 0.05)
+}
+
+/// Width and depth of a strip for `n` kN per metre under a wall `t` thick.
+pub(super) fn strip(n: f64, soil: f64, t: f64) -> (f64, f64) {
+    let w = to(1.1 * n / soil, 0.1).max(to(t + 0.2, 0.1)).max(0.5);
+    (w, to(((w - t) / 2.0).max(0.4), 0.05))
+}
+
+/// Load one bored pile takes, kN: shaft 40 kPa and foot 1500 kPa, half of the sum.
+pub(super) fn pile_load(d: f64, l: f64) -> f64 {
+    use std::f64::consts::PI;
+    (40.0 * PI * d * l + 1500.0 * PI * d * d / 4.0) / 2.0
+}
+
+/// Rows and columns of the pile group for `n` kN, two piles at least.
+pub(super) fn pile_grid(n: f64, each: f64) -> (usize, usize) {
+    let need = ((1.1 * n / each).ceil() as usize).max(2);
+    (1..=need)
+        .flat_map(|r| (r..=need).map(move |c| (r, c)))
+        .filter(|(r, c)| r * c >= need && *c <= r + 1)
+        .min_by_key(|(r, c)| (r * c, c - r))
+        .unwrap_or((1, need))
+}
+
+/// Bar diameters a group uses, mm.
+const BARS: [i64; 7] = [12, 14, 16, 20, 25, 28, 32];
+
+pub(super) fn bar_area(mm: i64) -> f64 {
+    std::f64::consts::PI * (mm as f64 / 1000.0).powi(2) / 4.0
+}
+
+/// Steel area of bars, m2, for a design moment `m` kNm at the effective depth `d`.
+pub(super) fn steel_for(m: f64, d: f64) -> f64 {
+    m / (0.9 * d.max(0.05) * FYD)
+}
+
+/// Number and diameter (mm) of bars in one layer of a beam `b` wide that give `area` m2.
+pub(super) fn beam_bars(area: f64, b: f64) -> (usize, i64) {
+    for mm in BARS {
+        let d = mm as f64 / 1000.0;
+        let most = (((b - 0.08 + 0.03) / (d + 0.03)).floor() as usize).max(2);
+        let need = ((area / bar_area(mm)).ceil() as usize).max(2);
+        if need <= most {
+            return (need, mm);
+        }
+    }
+    let d = 0.032;
+    ((((b - 0.05) / (d + 0.03)).floor() as usize).max(2), 32)
+}
+
+/// Steel area, m2, a column needs: 1 % of the section or the axial force beyond the concrete's share.
+pub(super) fn column_steel(b: f64, h: f64, n: f64) -> f64 {
+    (0.01 * b * h).max((n - 0.45 * 20e3 * b * h) / FYD)
+}
+
+/// Bars per face (corners counted) and diameter (mm) of a column that give 1 % of the section or
+/// what the axial force beyond the concrete's share needs.
+pub(super) fn column_bars(b: f64, h: f64, n: f64) -> (usize, i64) {
+    let area = column_steel(b, h, n);
+    let per = ((b.max(h) / 0.25).ceil() as usize + 1).clamp(2, 7);
+    for k in per..=8 {
+        let total = (4 * k - 4) as f64;
+        for mm in [16, 20, 25, 28, 32] {
+            if total * bar_area(mm) >= area {
+                return (k, mm);
+            }
+        }
+    }
+    (8, 32)
+}
+
+/// Diameter (mm) and spacing (m) of a mesh giving `area` m2 of steel per metre.
+pub(super) fn mesh(area: f64) -> (i64, f64) {
+    for mm in [8, 10, 12, 14, 16, 20, 25] {
+        for s in [0.2, 0.15, 0.1] {
+            if bar_area(mm) / s >= area && !(mm >= 14 && s < 0.12) {
+                return (mm, s);
+            }
+        }
+    }
+    (25, 0.1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const I: MemberShape = MemberShape::Rect { b: 0.2, h: 0.3 };
+
+    fn beam(l: f64, w: f64) -> Demand {
+        let mk = w * l * l / 8.0;
+        Demand { column: false, l, m: 1.4 * mk, v: 1.4 * w * l / 2.0, n: 0.0, mk, bend: 1.0 }
+    }
+
+    #[test]
+    fn a_beam_grows_with_span_and_load() {
+        let h = |l: f64, w: f64, s: Stuff| smallest(s, &I, &[beam(l, w)]).unwrap();
+        for s in [Stuff::Steel, Stuff::Concrete, Stuff::Timber] {
+            let (a, b, c) = (h(5.0, 10.0, s), h(8.0, 10.0, s), h(8.0, 30.0, s));
+            let d = |x: &Sized| x.section.1.size().1;
+            assert!(d(&a) < d(&b) && d(&b) < d(&c), "{s:?}: {} {} {}", a.section.0, b.section.0, c.section.0);
+            assert!(c.used <= 1.0, "{s:?} {}", c.used);
+        }
+        // 6 m at 25 kN/m: M = 157 kNm needs 840 cm3 at 188 MPa
+        assert_eq!(h(6.0, 25.0, Stuff::Steel).section.0, "IPE 360");
+        let none = smallest(Stuff::Steel, &I, &[beam(60.0, 60.0)]).unwrap();
+        assert!(none.used > 1.0, "past the table the largest is returned with its overuse");
+    }
+
+    #[test]
+    fn a_column_keeps_its_shape_and_passes_buckling() {
+        let d = Demand { column: true, l: 4.0, n: 1500.0, ..Demand::default() };
+        let heb = smallest(Stuff::Steel, &steel("HEB 200".into()).1, &[d]).unwrap();
+        assert!(heb.section.0.starts_with("HEB "), "{}", heb.section.0);
+        let shs = smallest(Stuff::Steel, &MemberShape::Tube { h: 0.1, b: 0.1, t: 0.005 }, &[d]).unwrap();
+        assert!(shs.section.0.starts_with("SHS "), "{}", shs.section.0);
+        let c = smallest(Stuff::Concrete, &MemberShape::Circle { d: 0.3 }, &[d]).unwrap();
+        assert_eq!(c.section.0, "Concrete D400");
+        let long = Demand { l: 9.0, ..d };
+        assert!(smallest(Stuff::Steel, &I, &[long]).unwrap().section.1.area() > heb.section.1.area());
+    }
+
+    #[test]
+    fn foundations_follow_the_load_and_the_soil() {
+        assert_eq!(pad(1000.0, 150.0, 0.4), (2.8, 0.6));
+        assert_eq!(pad(10.0, 150.0, 0.3), (0.8, 0.4));
+        assert!(pad(1000.0, 300.0, 0.4).0 < 2.1);
+        assert_eq!(strip(100.0, 150.0, 0.2).0, 0.8);
+        assert_eq!(pile_grid(100.0, 400.0), (1, 2));
+        assert_eq!(pile_grid(1300.0, 400.0), (2, 2));
+        assert_eq!(pile_grid(3000.0, 400.0), (3, 3));
+        assert!((pile_load(0.4, 12.0) - 395.8).abs() < 1.0, "{}", pile_load(0.4, 12.0));
+    }
+
+    #[test]
+    fn bars_give_the_area_they_are_asked_for() {
+        let (n, mm) = beam_bars(0.0012, 0.3);
+        assert!(n as f64 * bar_area(mm) >= 0.0012 && n <= 6, "{n} of {mm}");
+        let (k, mm) = column_bars(0.4, 0.4, 1000.0);
+        assert!((4 * k - 4) as f64 * bar_area(mm) >= 0.0016);
+        let (mm, s) = mesh(0.0005);
+        assert!(bar_area(mm) / s >= 0.0005);
+    }
+
+    #[test]
+    fn a_brace_is_not_too_slender() {
+        assert_eq!(brace_section(Stuff::Steel, 6.5).0, "CHS 114.3x6");
+        assert!(brace_section(Stuff::Timber, 5.0).0.starts_with("Glulam 1"));
+    }
+
+    /// When the table ends, the caller can see that the bars fall short.
+    #[test]
+    fn bars_past_the_table_fall_short_visibly() {
+        let (n, mm) = beam_bars(0.02, 0.3);
+        assert!(n as f64 * bar_area(mm) < 0.02 * 0.98);
+        let (k, mm) = column_bars(0.3, 0.3, 20_000.0);
+        assert!(((4 * k - 4) as f64) * bar_area(mm) < column_steel(0.3, 0.3, 20_000.0) * 0.98);
+        let (k, mm) = column_bars(0.4, 0.4, 2000.0);
+        assert!(((4 * k - 4) as f64) * bar_area(mm) >= column_steel(0.4, 0.4, 2000.0));
+    }
+}

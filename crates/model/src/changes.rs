@@ -594,6 +594,8 @@ impl crate::Model {
         }
         let mut rows: HashMap<String, HashSet<i64>> = HashMap::new();
         for (tb, id) in &t.log[(since - t.base) as usize..] {
+            #[cfg(feature = "sql-count")]
+            crate::sql_count::journal_entry();
             if not_content(tb) {
                 continue;
             }

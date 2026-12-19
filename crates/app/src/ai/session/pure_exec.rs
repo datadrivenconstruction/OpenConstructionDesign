@@ -159,6 +159,10 @@ mod refusal_contract_tests;
 mod own_contract_tests;
 
 #[cfg(test)]
+#[path = "stopped_call_tests.rs"]
+mod stopped_call_tests;
+
+#[cfg(test)]
 #[path = "universal_edit_tests.rs"]
 mod universal_edit_tests;
 

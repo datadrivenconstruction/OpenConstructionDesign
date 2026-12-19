@@ -22,19 +22,20 @@ pub fn mark(rgb: [u8; 3]) {
     }
 }
 
-/// Longest side of a box: 1, 2, 3 for x, y, z; 0 for a compact one.
-fn longest(lo: [f32; 3], hi: [f32; 3]) -> u32 {
+/// Longest side of a box: 1, 2, 3 for x, y, z; 0 when it is not `over` times the next one.
+fn longest(lo: [f32; 3], hi: [f32; 3], over: f32) -> u32 {
     let d: [f32; 3] = std::array::from_fn(|k| hi[k] - lo[k]);
     let a = (0..3).max_by(|a, b| d[*a].total_cmp(&d[*b])).unwrap_or(0);
     let next = (0..3).filter(|b| *b != a).map(|b| d[b]).fold(0.0, f32::max);
-    if d[a] > next * 1.15 {
+    if d[a] > next * over {
         a as u32 + 1
     } else {
         0
     }
 }
 
-/// Grain axis of every triangle of a wooden body, by its connected parts; `None` for other bodies.
+/// Grain axis of every triangle of a wooden body: its own if it is slender, else that of its
+/// connected part; `None` for other bodies.
 pub(crate) fn axes(m: &SceneMesh) -> Option<Vec<u32>> {
     if m.tag & 0xF000_0000 != TAG_RGB
         || !WOODEN
@@ -68,15 +69,19 @@ pub(crate) fn axes(m: &SceneMesh) -> Option<Vec<u32>> {
             }
         }
     }
-    Some(
-        m.triangles
-            .iter()
-            .map(|t| {
-                let b = boxes[root(&mut up, t[0]) as usize];
-                longest(b.0, b.1)
-            })
-            .collect(),
-    )
+    let axis = |t: &[u32; 3]| {
+        let p = t.map(|v| m.positions[v as usize]);
+        let lo = std::array::from_fn(|k| p[0][k].min(p[1][k]).min(p[2][k]));
+        let hi = std::array::from_fn(|k| p[0][k].max(p[1][k]).max(p[2][k]));
+        // members joined into one mesh: a slender triangle lies along its own member
+        longest(lo, hi, 3.0)
+    };
+    let own: Vec<u32> = m.triangles.iter().map(axis).collect();
+    let part = |t: &[u32; 3], up: &mut [u32]| {
+        let b = boxes[root(up, t[0]) as usize];
+        longest(b.0, b.1, 1.15)
+    };
+    Some(m.triangles.iter().zip(own).map(|(t, a)| if a > 0 { a } else { part(t, &mut up) }).collect())
 }
 
 #[cfg(test)]
@@ -98,6 +103,13 @@ mod tests {
         assert_eq!(axes(&m), None, "not marked as wood");
         mark([0xB1, 0x7A, 0x44]);
         assert_eq!(axes(&m), Some(vec![3, 2]));
+        // a top along x joined to a leg at one vertex: the leg keeps its own direction
+        let joined = SceneMesh {
+            positions: vec![[0., 0., 0.7], [1.6, 0., 0.7], [0., 0.8, 0.7], [0.06, 0., 0.7], [0., 0., 0.]],
+            triangles: vec![[0, 1, 2], [0, 3, 4]],
+            ..m.clone()
+        };
+        assert_eq!(axes(&joined), Some(vec![1, 3]));
         let mut out = vec![];
         crate::chunks::tri_vertices(&m, &mut out);
         assert!(

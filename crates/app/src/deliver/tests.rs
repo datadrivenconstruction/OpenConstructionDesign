@@ -229,3 +229,125 @@ fn files_of_an_earlier_run_are_replaced_only_after_a_second_press() {
     assert!(r.hold_for_agreement(), "another folder or name asks again");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Another project opens after the first sheet: PDF and IFC are still those of the first one.
+#[test]
+fn a_project_replaced_during_the_delivery_gets_no_file_of_its_own() {
+    let mut app = app_in(Lang::En);
+    app.ed = Editor::start_project().unwrap();
+    build_into(&mut app.ed.model, 2).unwrap();
+    app.ed.reload().unwrap();
+    app.ed.model.add_level("of the first project", 60.0).unwrap();
+    let dir = temp_dir("swap");
+    let mut r = Review::new(&app, false);
+    r.outputs = Outputs::defaults();
+    r.target = Target {
+        dir: dir.clone(),
+        stem: "House".into(),
+    };
+    let mut run = start(&mut app, &r, false).unwrap();
+    let sheets = app.ed.model.drawing_set_sheets().unwrap().len();
+    let work = app.ed.project.work_path().unwrap().to_path_buf();
+    assert!(!run.step(&app.ed), "more than one step");
+    app.ed.new_project().unwrap();
+    assert!(work.exists(), "the delivery still reads it");
+    assert!(app.ed.model.drawing_set_sheets().unwrap().is_empty());
+    finish(&mut run, &app.ed);
+    let pdf = std::fs::read(&files(&run, Kind::Print)[0]).unwrap();
+    let page = b"<< /Type /Page /";
+    let pages = pdf.windows(page.len()).filter(|w| w == page).count();
+    assert!(pages == sheets && sheets > 2, "{pages} pages of {sheets} sheets");
+    match &run.rows()[0].state {
+        State::Done { note: Some(n), .. } => assert!(!n.contains('\n'), "every sheet printed, nothing to report: {n}"),
+        s => panic!("{s:?}"),
+    }
+    let ifc = std::fs::read_to_string(&files(&run, Kind::Ifc)[0]).unwrap();
+    assert!(ifc.contains("of the first project"), "the IFC of the old project");
+    assert!(!run.can_retry(&app.ed));
+    assert!(!work.exists(), "goes with the delivery");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The IFC worker has not opened the file yet when another project opens.
+#[test]
+fn a_project_replaced_before_the_ifc_worker_starts_is_still_delivered() {
+    let mut ed = Editor::start_project().unwrap();
+    ed.model.add_level("of the first project", 9.0).unwrap();
+    let dir = temp_dir("swap-ifc");
+    let o = Outputs {
+        pdf: false,
+        ifc: true,
+        schema: IfcSchema::Ifc4x3,
+    };
+    let t = Target {
+        dir: dir.clone(),
+        stem: "House".into(),
+    };
+    let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+    let mut run = Run::start(o, t, vec![], false);
+    assert!(!run.step(&ed));
+    ed.new_project().unwrap();
+    go.store(true, std::sync::atomic::Ordering::Relaxed);
+    finish(&mut run, &ed);
+    let ifc = std::fs::read_to_string(&files(&run, Kind::Ifc)[0]).unwrap();
+    assert!(ifc.contains("of the first project"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The sheets of a print under way keep the units it began with, whatever the next project uses.
+#[test]
+fn a_print_keeps_its_units_when_a_project_with_other_units_opens() {
+    use crate::sheet_view::{Print, PrintRun};
+    use crate::units::Units;
+    let mut app = app_in(Lang::En);
+    app.ed = Editor::start_project().unwrap();
+    build_into(&mut app.ed.model, 2).unwrap();
+    app.ed.reload().unwrap();
+    let mut r = Review::new(&app, false);
+    r.outputs = Outputs::defaults();
+    let made = temp_dir("units-set");
+    r.target = Target {
+        dir: made.clone(),
+        stem: "House".into(),
+    };
+    start(&mut app, &r, false).unwrap();
+    let ids: Vec<i64> = sheets_to_print(&app.ed).into_iter().take(4).collect();
+    assert!(ids.len() > 2);
+    let mut p = Print::new(None);
+    p.svg = true;
+    let print = |ed: &mut Editor, tag: &str, swap: bool| {
+        let dir = temp_dir(tag);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut run = PrintRun::start(ed, &p, &ids, &dir.join("set.pdf"));
+        if swap {
+            assert!(!run.step(ed));
+            ed.new_project().unwrap();
+            ed.set_units(Units::Metric);
+        }
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(300);
+        while !run.step(ed) {
+            assert!(std::time::Instant::now() < end, "the print did not end");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let done = run.finish(false);
+        assert!(done.clean && !done.cancelled, "{}", done.report);
+        let mut svg: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+        svg.retain(|f| f.extension().is_some_and(|e| e == "svg"));
+        svg.sort();
+        let texts: Vec<String> = svg.iter().map(|f| std::fs::read_to_string(f).unwrap()).collect();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(texts.len(), ids.len());
+        texts
+    };
+    let metric = print(&mut app.ed, "units-m", false);
+    app.ed.set_units(Units::Imperial);
+    let feet = print(&mut app.ed, "units-ft", false);
+    assert!(metric != feet, "the sheets show units");
+    let swapped = print(&mut app.ed, "units-swap", true);
+    for (k, (a, b)) in feet.iter().zip(&swapped).enumerate() {
+        assert!(a == b, "sheet {k} changed with the new project");
+    }
+    app.ed.set_units(Units::Metric);
+    let _ = std::fs::remove_dir_all(&made);
+}

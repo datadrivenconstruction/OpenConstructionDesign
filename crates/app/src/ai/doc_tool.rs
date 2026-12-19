@@ -95,7 +95,7 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         c.send(FromWorker::DocsOffer { keys: keys.iter().map(|k| k.to_string()).collect() });
         with_json(&mut done, "pdf", &json!("offered on a card: the person saves it, with the changes applied by then"));
     }
-    let next = format!("gaps print as marked gaps: ask the person, never guess; on sheets: edit_sheets with views {}", json!(keys));
+    let next = format!("gaps print as open points at the end: ask the person, never guess; on sheets: edit_sheets with views {}", json!(keys));
     with_json(&mut done, "next", &json!(next));
     Ok(done)
 }
@@ -104,6 +104,7 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
 fn shown(f: &io::Fact) -> J {
     match f {
         io::Fact::Known(v) | io::Fact::Stated(v) => json!(v.chars().take(VALUE_CHARS).collect::<String>()),
+        io::Fact::Absent => json!("none in the model"),
         io::Fact::Gap => J::Null,
     }
 }

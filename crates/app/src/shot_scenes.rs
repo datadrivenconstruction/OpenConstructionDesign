@@ -124,6 +124,31 @@ fn tower(ed: &mut Editor) -> Result<(), String> {
     Ok(())
 }
 
+/// Layered walls with windows and doors: a long one made of three pieces, one across, an arc.
+fn wall_finish(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::OpeningSpec;
+    let e = |e: ddc_model::Error| e.to_string();
+    let lv = ed.level;
+    let m = &mut ed.model;
+    let ls = [("facade render", 0.02), ("mineral wool", 0.16), ("brick", 0.24), ("plaster", 0.015)]
+        .map(|(n, thickness)| LayerSpec { material: n.into(), thickness });
+    let wt = m.add_wall_type("Finish wall", &ls).map_err(e)?;
+    let spec = |a, b| WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
+    let mut ids = vec![];
+    for (a, b) in [((0.0, 0.0), (7.0, 0.0)), ((7.0, 0.0), (13.0, 0.0)), ((13.0, 0.0), (20.0, 0.0)), ((0.0, 8.0), (0.0, 0.0))] {
+        ids.push(m.add_wall(&spec(a, b)).map_err(e)?);
+    }
+    ids.push(m.add_arc_wall(&spec((20.0, 0.0), (27.0, 7.0)), 0.41).map_err(e)?);
+    for id in ids {
+        for (along, width, sill, height, kind) in [(1.0, 1.2, 0.9, 1.4, "window"), (2.9, 1.0, 0.0, 2.2, "door"), (4.5, 1.2, 0.9, 1.4, "window")] {
+            m.add_opening(id, &OpeningSpec { along, width, sill, height, kind: kind.into() }).map_err(e)?;
+        }
+    }
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
+}
+
 /// A long street front: layered walls, three rows of windows and a door in every third bay.
 fn street(ed: &mut Editor) -> Result<(), String> {
     use ddc_model::{OpeningSpec, SlabSpec};
@@ -164,6 +189,60 @@ fn street(ed: &mut Editor) -> Result<(), String> {
         };
         m.add_opening(front.unwrap_or_default(), &o).map_err(e)?;
     }
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
+}
+
+/// A 3 x 3 m steel frame with a connection at every node: plates, bolts and welds in 3D.
+fn welds(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let l0 = ed.level;
+    let m = &mut ed.model;
+    let col_t = m.add_member_type("CHS 168x8", &MemberShape::Pipe { d: 0.1683, t: 0.008 }, "S355").map_err(e)?;
+    let ring_t = m
+        .add_member_type("IPE 200", &MemberShape::I { h: 0.2, b: 0.1, tw: 0.0056, tf: 0.0085 }, "S355")
+        .map_err(e)?;
+    let corners = [(0.0, 0.0), (3.0, 0.0), (3.0, 3.0), (0.0, 3.0)];
+    let cs: Vec<ColumnSpec> = corners
+        .iter()
+        .map(|&at| ColumnSpec {
+            level: l0,
+            top_level: None,
+            member_type: col_t,
+            structural: true,
+            at,
+            base_offset: 0.0,
+            top_offset: 3.2,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .collect();
+    m.add_columns(&cs).map_err(e)?;
+    let beam = |a: (f64, f64, f64), b: (f64, f64, f64)| BeamSpec {
+        top_level: None,
+        level: l0,
+        member_type: ring_t,
+        a,
+        b,
+        bulge: 0.0,
+        yjust: Default::default(),
+        zjust: Default::default(),
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    let bs: Vec<BeamSpec> = (0..4)
+        .map(|i| {
+            let (a, b) = (corners[i], corners[(i + 1) % 4]);
+            beam((a.0, a.1, 2.4), (b.0, b.1, 2.4))
+        })
+        .collect();
+    m.add_beams(&bs).map_err(e)?;
+    let all = m.steel_conn_candidates(None, Some(l0)).map_err(e)?;
+    m.add_steel_conns(&all).map_err(e)?;
     ed.reload().map_err(e)?;
     ed.selection.clear();
     Ok(())
@@ -725,6 +804,8 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "elems_floor" => elems_floor(ed)?,
         "tower" => tower(ed)?,
         "street" => street(ed)?,
+        "wall_finish" => wall_finish(ed)?,
+        "welds" => welds(ed)?,
         "hosted_rails" => hosted_rails(ed, false)?,
         "hosted_rails_edited" => hosted_rails(ed, true)?,
         _ => return Ok(false),

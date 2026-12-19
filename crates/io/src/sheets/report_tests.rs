@@ -14,6 +14,8 @@ fn text(k: &str) -> String {
     match k {
         "doctext.gap" => "[not given: {what}]".into(),
         "doctext.stated" => "{value} (as stated)".into(),
+        "doctext.open_see" => "nothing yet, see {chapter}".into(),
+        "mat.brick" => "Ziegel".into(),
         "dset.area.decimal" => ".".into(),
         _ => k.to_string(),
     }
@@ -89,6 +91,84 @@ fn an_unknown_fact_is_a_marked_gap_until_somebody_states_it() {
     assert_eq!(value(&d, "site.ground"), Fact::Stated("dense sand".into()));
     assert_eq!(value(&d, "site.access"), Fact::Stated("from the north".into()), "a row of one's own");
     assert!(!d.gaps().contains(&"site.ground"));
+}
+
+#[test]
+fn open_points_stand_in_one_list_at_the_end() {
+    let (m, _) = building(2).unwrap();
+    for key in DOCUMENTS {
+        let d = document(&m, key, Metric, &text).unwrap();
+        let missing: Vec<&str> =
+            d.sections.iter().flat_map(|s| &s.rows).filter(|r| r.fact == Fact::Gap).map(|r| r.label.as_str()).collect();
+        assert!(!missing.is_empty());
+        let t = super::report::table(&m, key, Metric, &text).unwrap().unwrap();
+        let head = format!("{}. doctext.open", d.sections.len() + 1);
+        let at = t.rows.iter().position(|r| r[0] == head).unwrap_or_else(|| panic!("no list in {key}"));
+        assert!(t.rows[..at].iter().all(|r| !r[1].contains("[not given")), "{key}: a gap inside the text");
+        assert!(t.rows[at + 1..].iter().all(|r| r[1].starts_with("[not given: ")), "{key}: {:?}", &t.rows[at..]);
+        let list: String = t.rows[at..].iter().map(|r| r[1].as_str()).collect();
+        assert!(missing.iter().all(|l| list.contains(l)), "{key}: {missing:?} in {list}");
+        let printed: Vec<String> = lines(&d).into_iter().flatten().map(|l| l.2).collect();
+        let at = printed.iter().position(|s| *s == head).expect("the list on the pages");
+        assert!(printed[..at].iter().all(|s| !s.contains("[not given")), "{key}: a gap inside the pages");
+        assert!(printed[at..].iter().any(|s| s.starts_with("[not given")));
+    }
+    let t = super::report::table(&m, DESCRIPTION, Metric, &text).unwrap().unwrap();
+    assert!(t.rows.iter().any(|r| r[1] == "nothing yet, see 10. doctext.open"), "a chapter of gaps points to the list");
+}
+
+#[test]
+fn what_the_model_has_none_of_is_not_called_not_given() {
+    let (mut m, _) = building(1).unwrap();
+    let roofs: i64 = m.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get(0)).unwrap();
+    assert_eq!(roofs, 0);
+    let d = description(&m);
+    for id in ["construction.roof", "services.heating", "services.power"] {
+        assert_eq!(value(&d, id), Fact::Absent, "{id}");
+        assert!(!d.gaps().contains(&id));
+    }
+    assert_eq!(value(&d, "site.ground"), Fact::Gap, "a fact nobody gave stays an open point");
+    let told = texts(&[], &[("services.heating", "", "district heating")]);
+    assert_eq!(check_texts(&m, &told, Metric, &text).unwrap(), Vec::<String>::new());
+    m.set_doc_texts(&told).unwrap();
+    assert_eq!(value(&description(&m), "services.heating"), Fact::Stated("district heating".into()));
+}
+
+#[test]
+fn volumes_heights_and_rules_are_called_what_they_are() {
+    let (m, _) = building(2).unwrap();
+    let d = description(&m);
+    let sum: f64 = m.sql().query_row("SELECT total(volume) FROM room_qty", [], |r| r.get(0)).unwrap();
+    assert!(known(&d, "areas.volume").starts_with(&format!("{sum:.2} ")), "the figure is the sum over the rooms");
+    let words = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/data/i18n/en/doc_text.json");
+    let words: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(words).unwrap()).unwrap();
+    assert_eq!(words["doctext.volume"], "Sum of room volumes");
+    assert_eq!(words["doctext.height"], "Wall height");
+    assert_eq!(known(&d, "assumptions.areas"), "Dset.area.std.net", "no name of a rule file beside the rule");
+}
+
+#[test]
+fn materials_are_named_in_the_language_of_the_document() {
+    let (m, made) = building(1).unwrap();
+    m.sql().execute("UPDATE wall_type_layer SET material='brick'", []).unwrap();
+    let wall = known(&description(&m), &format!("buildups.wall.{}", made.wall_type));
+    assert!(wall.contains("Ziegel ") && !wall.contains("brick"), "{wall}");
+    m.sql().execute("UPDATE wall_type_layer SET material='Own clay'", []).unwrap();
+    let wall = known(&description(&m), &format!("buildups.wall.{}", made.wall_type));
+    assert!(wall.contains("Own clay "), "a material of the project keeps its name: {wall}");
+}
+
+#[test]
+fn a_flight_of_stairs_is_described_once() {
+    let (m, _) = building(2).unwrap();
+    let d = description(&m);
+    let stairs: Vec<&str> = d.sections.iter().flat_map(|s| &s.rows).map(|r| r.id.as_str()).filter(|i| i.contains("stair")).collect();
+    assert_eq!(stairs, ["construction.stairs"]);
+    let s = document(&m, SPECIFICATION, Metric, &text).unwrap();
+    let flights = s.sections.iter().find(|s| s.id == "spec.stairs").unwrap();
+    let Fact::Known(flight) = &flights.rows[0].fact else { panic!("{:?}", flights.rows[0]) };
+    let told = known(&d, "construction.stairs");
+    assert!(flight.contains(" × ") && !told.contains(" × "), "{flight} / {told}");
 }
 
 #[test]

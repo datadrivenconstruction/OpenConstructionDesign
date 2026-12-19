@@ -1617,22 +1617,23 @@ mod tests {
                 wall(v2(x, y), v2(x + 1.0, y), &[0.2])
             })
             .collect();
-        let t0 = web_time::Instant::now();
-        let base = join(&walls, Tol::default()).unwrap();
-        let t_base = t0.elapsed();
+        // candidates are counted, not time, which a busy machine stretches
+        let count = |walls: &[Strip]| {
+            crate::grid::FOUND.with(|c| c.set(0));
+            let j = join(walls, Tol::default()).unwrap();
+            (j, crate::grid::FOUND.with(|c| c.get()))
+        };
+        let (base, n_base) = count(&walls);
         walls.push(wall(v2(0.0, -50.0), v2(1e9, -50.0), &[0.2]));
-        let t1 = web_time::Instant::now();
-        let with = join(&walls, Tol::default()).unwrap();
-        let t_with = t1.elapsed();
+        let (with, n_with) = count(&walls);
         assert_eq!(
             format!("{:?}", base.pieces),
             format!("{:?}", &with.pieces[..10_000])
         );
         assert_eq!(base.fillers, with.fillers);
-        assert!(
-            t_with <= t_base * 2 + std::time::Duration::from_millis(200),
-            "{t_with:?} vs {t_base:?}"
-        );
+        eprintln!("GIANTWALL {n_base} candidates, {n_with} with the giant wall");
+        // the giant wall itself may come up in every one of the two queries per wall end
+        assert!(n_base >= 40_000 && n_with <= 2 * n_base + 4 * 20_002, "{n_with} vs {n_base}");
     }
 
     /// Corner of two walls at any bend: pieces neither overlap nor leave gaps at the node,

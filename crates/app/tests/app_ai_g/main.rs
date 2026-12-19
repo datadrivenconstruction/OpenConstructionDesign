@@ -57,6 +57,7 @@ mod e2e_ai_slab_shape_parity;
 mod e2e_ai_wall_location_parity;
 mod e2e_ai_steel;
 mod e2e_ai_structure;
+mod e2e_ai_frames;
 mod e2e_ai_tool_fuzz;
 mod e2e_ai_views_sheets;
 mod plant_run_site;

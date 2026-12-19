@@ -1469,10 +1469,12 @@ mod tests {
     }
 
     /// Every new element of one operation takes its phase row: four times the elements cost
-    /// about four times the time, and one undo takes all the rows back.
+    /// about four times the steps, and one undo takes all the rows back. Counted are the steps
+    /// of SQLite and the undo statements moved, not time, which a busy machine stretches.
     #[test]
     fn phase_rows_of_a_large_operation_settle_in_linear_time() {
-        let mut ms = vec![];
+        use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+        let mut steps = vec![];
         for n in [5_000usize, 20_000] {
             let (mut m, lv, _) = model();
             let shape = crate::MemberShape::Rect { b: 0.2, h: 0.2 };
@@ -1490,9 +1492,16 @@ mod tests {
                     top_at: None,
                 })
                 .collect();
-            let t = web_time::Instant::now();
+            let sql = std::sync::Arc::new(AtomicUsize::new(0));
+            let seen = sql.clone();
+            let tick = move || {
+                seen.fetch_add(1, Relaxed);
+                false
+            };
+            m.db.progress_handler(100, Some(tick)).unwrap();
+            crate::ops::MOVED.with(|c| c.set(0));
             m.add_columns(&specs).unwrap();
-            ms.push(t.elapsed().as_secs_f64());
+            steps.push((sql.load(Relaxed), crate::ops::MOVED.with(|c| c.get())));
             let rows = |m: &Model| -> i64 {
                 m.sql().query_row("SELECT count(*) FROM elem_phase WHERE kind='col'", [], |r| r.get(0)).unwrap()
             };
@@ -1500,7 +1509,11 @@ mod tests {
             m.undo().unwrap();
             assert_eq!(rows(&m), 0, "one undo step");
         }
-        assert!(ms[1] <= 7.0 * ms[0], "4x columns took {:.2} s vs {:.2} s", ms[1], ms[0]);
+        let [(sql, moved), (sql4, moved4)] = steps[..] else { unreachable!() };
+        eprintln!("PHASEROWS 5000: {sql}00 steps, {moved} moved; 20000: {sql4}00 steps, {moved4} moved");
+        assert!(sql > 0 && moved > 0, "nothing was counted");
+        assert!(sql4 <= 5 * sql, "4x columns took {sql4}00 steps of SQLite, {sql}00 before");
+        assert!(moved4 <= 5 * moved, "4x columns moved {moved4} undo statements, {moved} before");
     }
 
     #[test]

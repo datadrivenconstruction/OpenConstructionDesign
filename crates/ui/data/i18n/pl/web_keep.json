@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Twoja praca nadal tu jest",
+ "web_keep.body": "Ta przeglądarka zachowała niezapisaną pracę z {time}. Pozostała na tym komputerze i nigdzie nie została wysłana.",
+ "web_keep.open": "Otwórz",
+ "web_keep.discard": "Odrzuć",
+ "web_keep.full": "W przeglądarce brakuje miejsca na kopię pracy. Zapisz plik.",
+ "web_keep.refused": "Ta przeglądarka nie zachowuje kopii pracy (okno prywatne lub zablokowana pamięć). Zapisz plik.",
+ "web_keep.damaged": "Nie udało się otworzyć zachowanej kopii."
+}

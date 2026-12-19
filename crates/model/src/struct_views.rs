@@ -140,14 +140,15 @@ impl Model {
         level: Option<i64>,
     ) -> Result<Vec<(&'static str, i64, Mesh, Option<Vec<(V3, V3)>>)>, Error> {
         let mut out = vec![];
-        let cut = self.cut_elements()?;
-        let is_cut = |k: &str, id: i64| cut.iter().any(|c| c.0 == k && c.1 == id);
+        let cut: std::collections::HashSet<(String, i64)> = self.cut_elements()?.into_iter().collect();
+        let is_cut = |k: &str, id: i64| !cut.is_empty() && cut.contains(&(k.to_string(), id));
+        let mut bulk = crate::mass::Bulk::many();
         let built = self.struct_build()?;
         for b in &built.members {
             if level.is_none_or(|l| l == b.level) {
                 let k = if b.kind == "column" { "col" } else { b.kind };
                 // a cut that fails (broken cutter history) shows the element uncut
-                let mesh = match is_cut(k, b.id).then(|| self.joined_body(k, b.id)) {
+                let mesh = match is_cut(k, b.id).then(|| self.joined_body_with(k, b.id, &mut bulk)) {
                     Some(Ok(j)) => j.to_mesh(),
                     _ => b.m.mesh(),
                 };
@@ -174,7 +175,7 @@ impl Model {
                 continue;
             }
             if is_cut("roof", id) {
-                if let Ok(j) = self.joined_body("roof", id) {
+                if let Ok(j) = self.joined_body_with("roof", id, &mut bulk) {
                     out.push(("roof", id, j.to_mesh(), None));
                     continue;
                 }
@@ -202,7 +203,7 @@ impl Model {
                 continue;
             }
             let b = match is_cut("mass", id) {
-                true => self.joined_body("mass", id).or_else(|_| self.mass_body(id)),
+                true => self.joined_body_with("mass", id, &mut bulk).or_else(|_| self.mass_body(id)),
                 false => self.mass_body(id),
             };
             // a broken history is reported by warnings, not by failing every view

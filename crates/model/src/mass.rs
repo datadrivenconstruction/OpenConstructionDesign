@@ -1366,7 +1366,7 @@ pub fn join_priority(kind: &str) -> i32 {
     }
 }
 
-fn is_void(db: &Connection, kind: &str, id: i64) -> Result<bool, Error> {
+pub(crate) fn is_void(db: &Connection, kind: &str, id: i64) -> Result<bool, Error> {
     if kind != "mass" {
         return Ok(false);
     }
@@ -1386,11 +1386,18 @@ pub(crate) struct Bulk {
     levels: HashMap<i64, Rc<crate::walls::LevelWalls>>,
     members: Option<HashMap<(String, i64), ddc_geom::mesh::Mesh>>,
     joins: Option<Rc<Vec<JoinRow>>>,
+    /// A pass over many elements: every join is read once instead of a query per element.
+    many: bool,
 }
 
-type JoinRow = ((String, i64), (String, i64));
+/// Joined pair: winner, loser.
+pub(crate) type JoinRow = ((String, i64), (String, i64));
 
 impl Bulk {
+    pub(crate) fn many() -> Bulk {
+        Bulk { many: true, ..Bulk::default() }
+    }
+
     fn level_walls(&mut self, db: &Connection, level: i64) -> Result<Rc<crate::walls::LevelWalls>, Error> {
         if let Some(l) = self.levels.get(&level) {
             return Ok(l.clone());
@@ -1432,6 +1439,16 @@ fn join_rows(db: &Connection) -> Result<Vec<((String, i64), (String, i64))>, Err
     Ok(r.collect::<Result<_, _>>()?)
 }
 
+/// The joins of one element, in the order of [`join_rows`].
+fn joins_of(db: &Connection, kind: &str, id: i64) -> Result<Vec<JoinRow>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT winner_kind,winner,loser_kind,loser FROM geom_join \
+         WHERE (winner_kind=?1 AND winner=?2) OR (loser_kind=?1 AND loser=?2) ORDER BY rowid",
+    )?;
+    let r = st.query_map(params![kind, id], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))?;
+    Ok(r.collect::<Result<_, _>>()?)
+}
+
 /// Who cuts the element: join winners and any voids joined to it.
 fn cutters(db: &Connection, kind: &str, id: i64) -> Result<Vec<(String, i64)>, Error> {
     cutters_in(db, kind, id, &mut Bulk::default())
@@ -1444,7 +1461,8 @@ fn cutters_in(
     bulk: &mut Bulk,
 ) -> Result<Vec<(String, i64)>, Error> {
     let mut out = vec![];
-    for (w, l) in bulk.joins(db)?.iter() {
+    let rows = if bulk.many { bulk.joins(db)? } else { Rc::new(joins_of(db, kind, id)?) };
+    for (w, l) in rows.iter() {
         if l.0 == kind && l.1 == id && !is_void(db, kind, id)? {
             out.push(w.clone());
         } else if w.0 == kind && w.1 == id && is_void(db, &l.0, l.1)? {
@@ -1487,13 +1505,45 @@ fn joined_parts_in(
                 break;
             }
             *b = b.subtract(&c.clone().retagged(fresh), TOL);
+            not_stopped()?;
         }
     }
     Ok(parts)
 }
 
+/// A stopped boolean leaves a partial solid: nothing made after the stop may be used.
+fn not_stopped() -> Result<(), Error> {
+    ddc_geom::cancel::check().map_err(|_| Error::Cancelled)
+}
+
 fn joined_db(db: &Connection, kind: &str, id: i64) -> Result<Body, Error> {
-    Ok(concat(joined_parts(db, kind, id)?, kind == "mass"))
+    joined_body_in(db, kind, id, &mut Bulk::default())
+}
+
+fn joined_body_in(db: &Connection, kind: &str, id: i64, bulk: &mut Bulk) -> Result<Body, Error> {
+    Ok(concat(joined_parts_in(db, kind, id, bulk)?, kind == "mass"))
+}
+
+/// Box of the element after its cuts (`cut`) or before them; `None` for an empty solid.
+pub(crate) fn join_box(
+    db: &Connection,
+    kind: &str,
+    id: i64,
+    cut: bool,
+    bulk: &mut Bulk,
+) -> Result<Option<[V3; 2]>, Error> {
+    not_stopped()?;
+    let parts = match cut {
+        true => joined_parts_in(db, kind, id, bulk)?,
+        false => element_parts_in(db, kind, id, bulk)?,
+    };
+    let mut out: Option<[V3; 2]> = None;
+    for p in parts.iter().flat_map(|p| p.1.polys.iter()).flat_map(|p| p.pts.iter()) {
+        let [lo, hi] = out.get_or_insert([*p, *p]);
+        *lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
+        *hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
+    }
+    Ok(out)
 }
 
 fn classify(n: V3) -> FaceClass {
@@ -2189,13 +2239,15 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
         .prepare("SELECT kind,ref FROM join_cache WHERE kind<>'levels'")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
-    for c in cached.iter().filter(|c| !targets.contains(c)) {
+    for c in cached.iter().filter(|c| !seen.contains(*c)) {
         db.execute(
             "DELETE FROM join_cache WHERE kind=?1 AND ref=?2",
             params![c.0, c.1],
         )?;
     }
+    let mut bulk = Bulk::many();
     for (kind, id) in targets {
+        not_stopped()?;
         let sql = match kind.as_str() {
             "wall" => "UPDATE wall_qty SET volume=volume*?1 WHERE wall=?2 AND pos=?3",
             "slab" => "UPDATE slab_qty SET volume=volume*?1 WHERE slab=?2 AND pos=?3",
@@ -2204,7 +2256,7 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             _ => continue,
         };
         let mut src = element_sig(db, &kind, id)?;
-        for (k, i) in cutters(db, &kind, id)? {
+        for (k, i) in cutters_in(db, &kind, id, &mut bulk)? {
             src.push_str(&element_sig(db, &k, i)?);
         }
         let key = cache_key(&src, 0.0, &[]);
@@ -2218,9 +2270,11 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
         let ratios: Vec<(i64, f64)> = match hit {
             Some((k, r)) if k == key => serde_json::from_str(&r).unwrap_or_default(),
             _ => {
-                let (Ok(plain), Ok(cut)) =
-                    (element_parts(db, &kind, id), joined_parts(db, &kind, id))
-                else {
+                let (Ok(plain), Ok(cut)) = (
+                    element_parts_in(db, &kind, id, &mut bulk),
+                    joined_parts_in(db, &kind, id, &mut bulk),
+                ) else {
+                    not_stopped()?;
                     continue;
                 };
                 let r: Vec<(i64, f64)> = plain
@@ -2562,9 +2616,12 @@ impl Model {
                 Ok(v)
             }
             Err(e) => {
-                while top(self)? > before {
-                    self.undo()?;
-                }
+                ddc_geom::cancel::shielded(|| -> Result<(), Error> {
+                    while top(self)? > before {
+                        self.undo()?;
+                    }
+                    Ok(())
+                })?;
                 Err(e)
             }
         }
@@ -2765,27 +2822,41 @@ impl Model {
         } else {
             (w, l)
         };
-        self.op("mass_join", |db| {
-            let mut inv = Inv::default();
-            for (x, y) in [(w, l), (l, w)] {
-                let rows: Vec<i64> = db
-                    .prepare("SELECT rowid FROM geom_join WHERE winner_kind=?1 AND winner=?2 AND loser_kind=?3 AND loser=?4")?
-                    .query_map(params![x.0, x.1, y.0, y.1], |r| r.get(0))?
-                    .collect::<Result<_, _>>()?;
-                for r in rows {
-                    inv = inv.restore(db, "geom_join", "rowid", r)?;
-                    db.execute("DELETE FROM geom_join WHERE rowid=?1", [r])?;
+        self.write_joins("mass_join", &[], &[((w.0.to_string(), w.1), (l.0.to_string(), l.1))])
+    }
+
+    /// One operation that takes away the joins `gone` (in either order) and writes `add`
+    /// (winner, loser), each in place of what its pair had. The derived quantities follow once.
+    pub(crate) fn write_joins(
+        &mut self,
+        kind: &str,
+        gone: &[JoinRow],
+        add: &[JoinRow],
+    ) -> Result<(), Error> {
+        let mut pairs = gone.iter().map(|p| (p, false)).chain(add.iter().map(|p| (p, true)));
+        let first = gone.first().or(add.first()).map_or(0, |p| p.0 .1);
+        self.op(kind, |db| {
+            let (mut made, mut back) = (Inv::default(), Inv::default());
+            pairs.try_for_each(|((w, l), put)| {
+                not_stopped()?;
+                for (x, y) in [(w, l), (l, w)] {
+                    let rows: Vec<i64> = db
+                        .prepare_cached("SELECT rowid FROM geom_join WHERE winner_kind=?1 AND winner=?2 AND loser_kind=?3 AND loser=?4")?
+                        .query_map(params![x.0, x.1, y.0, y.1], |r| r.get(0))?
+                        .collect::<Result<_, _>>()?;
+                    for r in rows {
+                        back = std::mem::take(&mut back).restore(db, "geom_join", "rowid", r)?;
+                        db.execute("DELETE FROM geom_join WHERE rowid=?1", [r])?;
+                    }
                 }
-            }
-            db.execute(
-                "INSERT INTO geom_join VALUES (?1,?2,?3,?4)",
-                params![w.0, w.1, l.0, l.1],
-            )?;
-            let id = db.last_insert_rowid();
-            let inv = Inv::default()
-                .sql("DELETE FROM geom_join WHERE rowid=?1", vec![id.into()])
-                .then(inv);
-            Ok(((), w.1, inv))
+                if put {
+                    db.prepare_cached("INSERT INTO geom_join VALUES (?1,?2,?3,?4)")?
+                        .execute(params![w.0, w.1, l.0, l.1])?;
+                    made = std::mem::take(&mut made).delete("geom_join", "rowid", db.last_insert_rowid());
+                }
+                Ok::<_, Error>(())
+            })?;
+            Ok(((), first, made.then(back)))
         })
     }
 
@@ -2809,25 +2880,15 @@ impl Model {
     }
 
     pub fn unjoin_geometry(&mut self, a: (&str, i64), b: (&str, i64)) -> Result<(), Error> {
-        self.op("mass_unjoin", |db| {
-            let mut inv = Inv::default();
-            let mut n = 0;
-            for (x, y) in [(a, b), (b, a)] {
-                let rows: Vec<i64> = db
-                    .prepare("SELECT rowid FROM geom_join WHERE winner_kind=?1 AND winner=?2 AND loser_kind=?3 AND loser=?4")?
-                    .query_map(params![x.0, x.1, y.0, y.1], |r| r.get(0))?
-                    .collect::<Result<_, _>>()?;
-                for r in rows {
-                    n += 1;
-                    inv = inv.restore(db, "geom_join", "rowid", r)?;
-                    db.execute("DELETE FROM geom_join WHERE rowid=?1", [r])?;
-                }
-            }
-            if n == 0 {
-                return invalid("unjoin: elements are not joined");
-            }
-            Ok(((), a.1, inv))
-        })
+        let is = |x: &(String, i64), y: (&str, i64)| x.0 == y.0 && x.1 == y.1;
+        let gone: Vec<JoinRow> = joins_of(&self.db, a.0, a.1)?
+            .into_iter()
+            .filter(|(w, l)| (is(w, a) && is(l, b)) || (is(w, b) && is(l, a)))
+            .collect();
+        if gone.is_empty() {
+            return invalid("unjoin: elements are not joined");
+        }
+        self.write_joins("mass_unjoin", &gone, &[])
     }
 
     /// Joins: (winner, loser).
@@ -2839,6 +2900,16 @@ impl Model {
     /// Element solid after joins: minus all winners (a void form always cuts).
     pub fn joined_body(&self, kind: &str, id: i64) -> Result<Body, Error> {
         joined_db(&self.db, kind, id)
+    }
+
+    /// [`Self::joined_body`] in a pass over many elements of the unchanged model.
+    pub(crate) fn joined_body_with(&self, kind: &str, id: i64, bulk: &mut Bulk) -> Result<Body, Error> {
+        joined_body_in(&self.db, kind, id, bulk)
+    }
+
+    /// [`Self::joined_parts`] in a pass over many elements of the unchanged model.
+    pub(crate) fn joined_parts_with(&self, kind: &str, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPart>, Error> {
+        joined_parts_in(&self.db, kind, id, bulk)
     }
 
     /// Elements that something cuts (for rendering, plans and sections), without duplicates.
@@ -2896,7 +2967,7 @@ impl Model {
             .prepare(&format!("SELECT id FROM {table} ORDER BY id"))?
             .query_map([], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
-        let mut bulk = Bulk::default();
+        let mut bulk = Bulk::many();
         Ok(ids
             .into_iter()
             .map(|id| (id, joined_parts_in(&self.db, kind, id, &mut bulk)))
