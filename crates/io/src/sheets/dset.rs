@@ -1672,12 +1672,13 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
     let cost = |p: &[Page]| p.iter().map(|p| lay.papers[p.paper].cost).sum::<f64>();
     let fits = |f: &Foot| lay.papers.iter().any(|p| p.reg.fits(f));
     let (mut scales, mut feet) = (scales.to_vec(), sizes(scales)?);
-    for k in 0..items.len() {
-        for s in STEPS.into_iter().filter(|s| lay.free && *s > scales[k] + 1e-9) {
+    for (k, item) in items.iter().enumerate() {
+        let own = scales[k];
+        for s in STEPS.into_iter().filter(|s| lay.free && *s > own + 1e-9) {
             if fits(&feet[k]) {
                 break;
             }
-            let f = lay.foot(items[k], s)?;
+            let f = lay.foot(item, s)?;
             if fits(&f) || s == STEPS[STEPS.len() - 1] {
                 (scales[k], feet[k]) = (s, f);
             }
