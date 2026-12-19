@@ -229,3 +229,66 @@ fn files_of_an_earlier_run_are_replaced_only_after_a_second_press() {
     assert!(r.hold_for_agreement(), "another folder or name asks again");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Another project opens after the first sheet: PDF and IFC are still those of the first one.
+#[test]
+fn a_project_replaced_during_the_delivery_gets_no_file_of_its_own() {
+    let mut app = app_in(Lang::En);
+    app.ed = Editor::start_project().unwrap();
+    build_into(&mut app.ed.model, 2).unwrap();
+    app.ed.reload().unwrap();
+    app.ed.model.add_level("of the first project", 60.0).unwrap();
+    let dir = temp_dir("swap");
+    let mut r = Review::new(&app, false);
+    r.outputs = Outputs::defaults();
+    r.target = Target {
+        dir: dir.clone(),
+        stem: "House".into(),
+    };
+    let mut run = start(&mut app, &r).unwrap();
+    let sheets = app.ed.model.drawing_set_sheets().unwrap().len();
+    let work = app.ed.project.work_path().unwrap().to_path_buf();
+    assert!(!run.step(&app.ed), "more than one step");
+    app.ed.new_project().unwrap();
+    assert!(work.exists(), "the delivery still reads it");
+    assert!(app.ed.model.drawing_set_sheets().unwrap().is_empty());
+    finish(&mut run, &app.ed);
+    assert!(starts_with(&files(&run, Kind::Print)[0], b"%PDF"));
+    match &run.rows()[0].state {
+        State::Done { note: Some(n), .. } => assert!(n.contains(&sheets.to_string()) && !n.contains('
+'), "{n}"),
+        s => panic!("{s:?}"),
+    }
+    let ifc = std::fs::read_to_string(&files(&run, Kind::Ifc)[0]).unwrap();
+    assert!(ifc.contains("of the first project"), "the IFC of the old project");
+    assert!(!run.can_retry(&app.ed));
+    assert!(!work.exists(), "goes with the delivery");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The IFC worker has not opened the file yet when another project opens.
+#[test]
+fn a_project_replaced_before_the_ifc_worker_starts_is_still_delivered() {
+    let mut ed = Editor::start_project().unwrap();
+    ed.model.add_level("of the first project", 9.0).unwrap();
+    let dir = temp_dir("swap-ifc");
+    let o = Outputs {
+        pdf: false,
+        ifc: true,
+        schema: IfcSchema::Ifc4x3,
+    };
+    let t = Target {
+        dir: dir.clone(),
+        stem: "House".into(),
+    };
+    let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+    let mut run = Run::start(o, t, vec![], false);
+    assert!(!run.step(&ed));
+    ed.new_project().unwrap();
+    go.store(true, std::sync::atomic::Ordering::Relaxed);
+    finish(&mut run, &ed);
+    let ifc = std::fs::read_to_string(&files(&run, Kind::Ifc)[0]).unwrap();
+    assert!(ifc.contains("of the first project"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

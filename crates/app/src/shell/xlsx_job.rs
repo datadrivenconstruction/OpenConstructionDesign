@@ -240,8 +240,14 @@ impl XlsxJob {
         let (c, s, p, t) = (cancel.clone(), stage.clone(), progress.clone(), target.to_path_buf());
         let locale = locale.to_string();
         let tx_panic = tx.clone();
+        let held = crate::project::hold_db(&db);
+        #[cfg(test)]
+        let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
         // the worker reads a copy of the model and writes only the book: the model is untouched
         let spawned = crate::jobs::spawn_guarded("xl-export", move || {
+            let _held = held;
+            #[cfg(test)]
+            crate::export_job::hold(&crate::jobs::Progress::new(), go);
             // removes the temp copy of a file-less model also when the export panics
             struct Cleanup(Option<String>);
             impl Drop for Cleanup {
@@ -741,6 +747,37 @@ mod tests {
         assert!(book.exists());
         assert!(!part_of(&book).exists());
         assert_eq!(ed.revision, rev);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_project_replaced_before_the_export_starts_still_gives_its_book() {
+        let mut ed = Editor::start_project().unwrap();
+        ed.model.add_level("of the first project", 9.0).unwrap();
+        let dir = ddc_model::temp_dir().join(format!("ddc_xl_swap_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let book = dir.join("b.xlsx");
+        let snap = ed.content_snap();
+        let go = Arc::new(AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        let work = db(&ed);
+        let job = XlsxJob::start(work.clone(), &book, false, xlsx::Units::Metric, "en", snap);
+        ed.new_project().unwrap();
+        go.store(true, Ordering::Relaxed);
+        assert!(matches!(wait(&job), Outcome::Done));
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&book).unwrap()).unwrap();
+        let mut text = String::new();
+        for i in 0..zip.len() {
+            let mut part = vec![];
+            std::io::Read::read_to_end(&mut zip.by_index(i).unwrap(), &mut part).unwrap();
+            text.push_str(&String::from_utf8_lossy(&part));
+        }
+        assert!(text.contains("of the first project"), "the book of the old project");
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while Path::new(&work).exists() {
+            assert!(std::time::Instant::now() < end, "goes with the export");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
