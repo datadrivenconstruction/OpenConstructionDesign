@@ -1,92 +1,64 @@
 # each product of the family range set alone in 3D at medium detail, fitted to the object
-size 900x700
-range-demo 31
+size 1100x1100
+range-demo 19
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_31_swing_set.png
+shot rng_19_glass_balustrade.png
 reset
-range-demo 32
+range-demo 20
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_32_park_bench.png
+shot rng_20_stair_railing.png
 reset
-range-demo 33
+range-demo 21
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_33_bike_rack.png
+shot rng_21_double_tee.png
 reset
-range-demo 34
+range-demo 22
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_34_litter_bin.png
+shot rng_22_precast_stair.png
 reset
-range-demo 35
+range-demo 23
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_35_planter_tree.png
+shot rng_23_multistage_pump.png
 reset
-range-demo 36
+range-demo 24
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_36_surgical_light.png
+shot rng_24_axial_fan.png
 reset
-range-demo 37
+range-demo 25
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_37_pallet_rack.png
+shot rng_25_square_to_round.png
 reset
-range-demo 38
+range-demo 26
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_38_exit_sign.png
+shot rng_26_duct_branch.png
 reset
-range-demo 39
+range-demo 27
 run view.3d
 wait 2
 frame-comps
 frames 20
-shot rng_39_monolith_sign.png
-reset
-range-demo 40
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_40_panel_radiator.png
-reset
-range-demo 41
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_41_spiral_stair.png
-reset
-range-demo 42
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_42_steel_shelving.png
-reset
-range-demo 43
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_43_treatment_chair.png
+shot rng_27_control_cabinet.png
