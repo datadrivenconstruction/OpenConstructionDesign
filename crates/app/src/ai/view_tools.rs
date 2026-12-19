@@ -593,7 +593,7 @@ fn underlay_on_sheets(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
     let ids: Vec<u64> = c.view.underlays.iter().filter(|u| hit(u)).map(|u| u.id).collect();
     if let (Some(n), true) = (name, ids.is_empty()) {
         let have: Vec<&str> = c.view.underlays.iter().take(20).map(|u| u.name.as_str()).collect();
-        return Err(format!("name: no underlay {}; placed: {}", fmt::clip(n, WHAT_CHARS), have.join(", ")));
+        return Err(format!("name: no underlay {}; placed: {}", super::fmt::clip(n, WHAT_CHARS), have.join(", ")));
     }
     if !ids.is_empty() && (on.is_some() || grey.is_some()) {
         for u in c.view.underlays.iter_mut().filter(|u| ids.contains(&u.id)) {

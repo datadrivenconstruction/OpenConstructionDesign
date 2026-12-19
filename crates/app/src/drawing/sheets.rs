@@ -38,7 +38,7 @@ pub(crate) struct OnSheets {
 impl OnSheets {
     /// Messages for the levels that the plans of a page show.
     pub fn warnings<'a>(&'a self, w: &'a [Window]) -> impl Iterator<Item = &'a str> {
-        let seen = |l: i64| w.iter().any(|w| w.level == l);
+        let seen = move |l: i64| w.iter().any(|w| w.level == l);
         self.heavy.iter().filter(move |h| seen(h.0)).map(|h| h.1.as_str())
     }
 }
