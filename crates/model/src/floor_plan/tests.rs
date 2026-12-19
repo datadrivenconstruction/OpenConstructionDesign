@@ -129,26 +129,6 @@ fn log(s: &str) {
     let _ = writeln!(std::io::stderr(), "PLAN {s}");
 }
 
-fn dump(name: &str, p: &Plan) {
-    let r3 = |v: f64| (v * 1e3).round() / 1e3;
-    let pt = |q: &P| json!([r3(q.0), r3(q.1)]);
-    let pts = |v: &[P]| v.iter().map(pt).collect::<Vec<_>>();
-    let st: Vec<J> = p
-        .drawn
-        .storeys
-        .iter()
-        .map(|s| {
-            json!({
-                "rooms": s.rooms.iter().map(|r| json!([r.name, r.kind, r3(r.ask.unwrap_or(0.0)), pts(&r.poly), r.wins.iter().map(|w| [pt(&w.0), pt(&w.1)]).collect::<Vec<_>>()])).collect::<Vec<_>>(),
-                "doors": s.doors.iter().map(|d| json!([pt(&d.at), pt(&d.u), r3(d.w), d.other.is_none()])).collect::<Vec<_>>(),
-                "cols": pts(&s.columns),
-            })
-        })
-        .collect();
-    let stairs: Vec<J> = p.drawn.stairs.iter().map(|s| json!([pt(&s.foot), pt(&s.dir), s.left, s.width])).collect();
-    log(&format!("DUMP {}", json!({ "name": name, "row": row(name, &p.numbers), "flaws": p.numbers.flaws, "stairs": stairs, "lift": p.drawn.lift.as_ref().map(|l| pts(l)), "storeys": st })));
-}
-
 #[test]
 fn six_briefs_are_planned_soundly() {
     for (name, v) in briefs() {
@@ -160,7 +140,6 @@ fn six_briefs_are_planned_soundly() {
         let all = plans(&v);
         for (i, p) in all.iter().enumerate() {
             log(&row(&format!("{name} {}", ['A', 'B', 'C'][i]), &p.numbers));
-            dump(&format!("{name} {}", ['A', 'B', 'C'][i]), p);
         }
         let n = &all[0].numbers;
         assert_eq!((n.unreachable, n.through, n.clash), (0, 0, 0), "{name}: {:?}", n.flaws);
