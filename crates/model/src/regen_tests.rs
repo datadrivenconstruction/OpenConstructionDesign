@@ -775,3 +775,63 @@ fn bench_single_edits_on_10k_walls() {
     );
     assert_eq!(i1 - i0, if super::force_full() { 0 } else { calls });
 }
+
+/// Edits and undos made while the index of a just opened model is being built end as the same
+/// edits with a recompute each; the edits after it are partial and stay right too.
+#[test]
+fn edits_before_the_index_end_as_with_direct_recomputes() {
+    for seed in 1..5u64 {
+        let (mut m, b) = base();
+        let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        for _ in 0..40 {
+            step(&mut r, &mut m, &b);
+        }
+        let bytes = m.to_bytes().unwrap();
+        let open = || Model::from_bytes(&bytes).unwrap();
+        let (mut warm, mut direct) = (open(), open());
+        let (copy, head) = warm.warm_index().unwrap();
+        let state = r.0;
+        for m in [&mut warm, &mut direct] {
+            let mut r = Rng(state);
+            for _ in 0..6 {
+                step(&mut r, m, &b);
+            }
+            m.undo().unwrap();
+            step(&mut r, m, &b);
+        }
+        let idx = copy.recompute_index(&mut || true).unwrap();
+        warm.end_warm(idx.map(|i| (i, head))).unwrap();
+        let same = |a: &Model, b: &Model, what: &str| {
+            assert_eq!(diff(&snapshot(a.sql()).unwrap(), &snapshot(b.sql()).unwrap()), None, "seed {seed}, {what}");
+        };
+        same(&warm, &direct, "the index arrived");
+        let state = r.0 ^ 77;
+        for m in [&mut warm, &mut direct] {
+            m.undo().unwrap();
+            m.undo().unwrap();
+            let mut r = Rng(state | 1);
+            for _ in 0..4 {
+                step(&mut r, m, &b);
+            }
+        }
+        same(&warm, &direct, "undo and edits after it");
+    }
+}
+
+#[test]
+fn an_opened_model_gets_its_index_without_a_recompute() {
+    let (mut m, b) = base();
+    let mut r = Rng(5);
+    for _ in 0..12 {
+        let _ = m.add_wall(&wall(&mut r, &b));
+    }
+    let w = ids(&m, "wall")[0];
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let (copy, head) = m.warm_index().unwrap();
+    let idx = copy.recompute_index(&mut || true).unwrap().expect("a file of this version is as a recompute leaves it");
+    assert!(!m.end_warm(Some((idx, head))).unwrap());
+    let (i0, f0) = stats();
+    m.set_wall_axis(w, (0.0, 0.0), (5.0, 0.0)).unwrap();
+    let (i1, f1) = stats();
+    assert_eq!((i1 - i0, f1 - f0), (1, 0), "the first edit is partial");
+}
