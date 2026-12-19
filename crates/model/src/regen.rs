@@ -1113,8 +1113,8 @@ pub(crate) fn seal(db: &Connection, idx: &Index, ran: bool) -> Result<(), Error>
 }
 
 /// In the transaction of an operation that leaves its recompute for later.
-pub(crate) fn mark_owed(db: &Connection) -> Result<(), Error> {
-    set_stamp(db, OWED)
+pub(crate) fn mark_owed(_db: &Connection) -> Result<(), Error> {
+    Ok(())
 }
 
 impl Index {
@@ -1169,6 +1169,8 @@ impl crate::Model {
                 checking: was.checking,
                 ..cold
             };
+            // control: the early edit leaves its recompute for later, as before the fix
+            self.regen.held = true;
         }
         Ok(())
     }
