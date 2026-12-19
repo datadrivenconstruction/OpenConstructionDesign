@@ -305,7 +305,7 @@
     {"groups": ["mep"], "words": ["furniture", "furnish", "sofa", "wardrobe", "luminaire", "diffuser", "möbel", "möblier", "schrank", "schreibtisch", "leuchte", "luftauslass", "mueble", "amuebl", "armario", "escritorio", "luminaria", "difusor", "meuble", "armoire", "luminaire", "diffuseur", "móvel", "móveis", "mobília", "mobilie", "mobiliar", "guarda-roupa", "luminária", "arredo", "mobilia", "lampada", "diffusore", "أثاث", "اثاث", "فرش", "أريكة", "خزانة", "سرير", "كرسي", "مصباح", "ناشر هواء", "موزع هواء", "家具", "ソファ", "ソファー", "ベッド", "椅子", "照明器具", "吹出口", "ディフューザー", "沙发", "衣柜", "办公桌", "桌椅", "灯具", "吸顶灯", "风口", "散流器", "फर्नीचर", "सोफा", "अलमारी", "कुर्सी", "बिस्तर", "पलंग", "ल्यूमिनेयर", "डिफ्यूज़र", "мебел", "обстав", "диван", "шкаф", "светильник", "диффузор"]}
   ],
   "params": {
-    "view_snapshot.pose": "One view; none: the screen. {plan: level, rect?: [x0, y0, x1, y1] m} | {section: id or name} | {compass: N|NE|E|SE|S|SW|W|NW, eye_h?: m} | {iso: degrees clockwise from north} | {top: true} | {room: \"2.14\", cut?: 0.1..1 of storey height} | {exploded: m between levels} | {current: true} the screen camera",
+    "view_snapshot.pose": "One view; none: the screen. plan (level; rect [x0, y0, x1, y1] m frames it), section (id or name), compass N|NE|E|SE|S|SW|W|NW (eye_h m), iso (degrees clockwise from north), top, room \"2.14\" (cut 0.1..1 of storey height), exploded (m between levels) or current (the screen camera)",
     "view_snapshot.labels": "Elements to place in pixels: references, filters (door:*@L3) or query text",
     "query_elements.fields": "More columns: name, mark, a number or property; bbox; outline of a floor, ceiling or room; axis of a beam, brace, column or straight solid",
     "query_elements.offset": "Rows to skip",
@@ -316,7 +316,7 @@
     "render_plan.level": "Id or full name; default the first",
     "render_plan.region": "[x0, y0, x1, y1] m; default the whole level",
     "render_3d.target": "\"all\" or {refs: [\"wall:12\"]}: what the frame must contain",
-    "render_3d.camera": "{preset: iso|top|front|back|left|right} or {yaw, pitch} in degrees",
+    "render_3d.camera": "preset, or yaw and pitch in degrees",
     "attachments_read.id": "From attachments_list",
     "attachments_read.page": "First page, from 1",
     "attachments_read.pages": "Page count",
@@ -351,7 +351,7 @@
     "add_ramp.top_level": "level:ID or name; this or rise_m",
     "add_ramp.width_m": "Default 1.2"
   },
-  "fold": ["view_snapshot.pose", "render_3d.camera"],
+  "bare": ["view_snapshot.pose", "render_3d.camera"],
   "quiet_limits": ["view_snapshot", "render_plan", "render_3d", "run_checks", "attachments_list", "get_reference"],
   "short": {
     "query_elements": "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial, not by paging ids.",
