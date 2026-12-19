@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "לא אורך: {text}",
  "edit_status.seed.level": "מפלס 1",
  "edit_status.seed.wt_masonry": "בנייה 200",
- "edit_status.ed.opening_placed": "הפתח #{id} מוקם",
+ "edit_status.ed.opening_placed": "{what} #{id}: ההצבה בוצעה",
  "edit_status.ed.opening_not_placed": "הפתח לא מוקם: {e}",
  "edit_status.ed.no_opening": "אין פתח כזה",
  "edit_status.ed.no_host": "לפתח אין קיר מארח",

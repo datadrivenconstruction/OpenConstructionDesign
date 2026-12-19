@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Koppelt een apparaat of een tracé-uiteinde los van het net. Kies de aansluiting of het tracé-uiteinde.",
  "cmd.mep.browser": "Systeembrowser",
  "cmd.mep.browser.desc": "Toont systemen, debiet en maten per tracé, apparaten en eenvoudige controlebevindingen.",
- "fe.cat.air_terminal": "Luchtdiffusors",
- "fe.cat.electrical": "Elektrische apparaten",
  "tool.conduit": "Kabelbuis",
  "tool.terminal": "Luchtdiffusor",
  "tool.fixture": "Sanitair toestel",
