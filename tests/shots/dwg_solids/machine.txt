@@ -1,0 +1,28 @@
+size 1366x900
+import ../tests/shots/dwg_solids/machine.dxf
+fit
+frames 4
+shot plan.png
+run view.3d
+wait 2
+cam -0.7,-0.9,0.8 0,0,0.12
+frames 6
+shot 3d1.png
+cam 0.8,0.8,0.5 0,0,0.12
+frames 6
+shot 3d2.png
+cam 0.5,-0.7,-0.5 0,0,0.1
+frames 6
+shot 3d3.png
+run view.style_realistic
+frames 40
+shot real.png
+drawing-set
+open-sheet 1
+frames 8
+wait 1
+shot sheet1.png
+open-sheet 2
+frames 8
+wait 1
+shot sheet2.png

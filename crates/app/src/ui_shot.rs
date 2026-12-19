@@ -33,6 +33,7 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
+//!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
@@ -98,6 +99,7 @@ const ACTIONS: &[&str] = &[
     "open-sheet",
     "drawing-set",
     "office-demo",
+    "import",
     "onboard",
     "sheet-demo",
     "issues-demo",
@@ -765,6 +767,26 @@ pub fn run(
                     }
                 }
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
+            "import" => {
+                let (file, under) = match s.arg.strip_suffix(" underlay") {
+                    Some(f) => (path(f.trim()), true),
+                    None => (path(&s.arg), false),
+                };
+                if under {
+                    let u = crate::drawing::read_underlay(&file, None, 100.0, 0);
+                    let level = crate::shell::drawing_win::LevelPick::Existing(app.ed.level);
+                    if let Ok((u, _)) = &u {
+                        println!("import {}: not drawn {:?}, pictures {}", s.arg, u.unknown, u.images.len());
+                    }
+                    app.place_read(vec![(file, level, u)]);
+                } else {
+                    let doc = crate::drawing::read_drawing(&file).map_err(|e| err(&e))?;
+                    let rep = ddc_io::dxf::import_into(&mut app.ed.model, &doc).map_err(|e| err(&e.to_string()))?;
+                    println!("import {}: solids {}, not imported {:?}", s.arg, rep.solids, rep.dropped_types);
+                    app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                }
                 app.plan.fit(&app.ed);
             }
             "drawing-set" => {
