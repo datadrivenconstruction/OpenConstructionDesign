@@ -108,7 +108,7 @@ fn lean_is_refused_out_of_range() {
 
 /// An arc wall leans by the radial map: every face a cone about the arc's centre. The layer
 /// section at z is the annular sector of sweep th between radii r - (+-t/2 k + shift), area
-/// th t k (r - shift), quadratic in z; a door removes its section turned about the centre.
+/// th t k (r - shift), quadratic in z; a door removes the box it stands in.
 #[test]
 fn arc_wall_leans_and_tapers_with_analytic_volume() {
     let mut m = Model::open(":memory:").unwrap();
@@ -125,7 +125,7 @@ fn arc_wall_leans_and_tapers_with_analytic_volume() {
     let want = h / 6.0 * (f(0.0) + 4.0 * f(h / 2.0) + f(h));
     assert!((volume(&m) - want).abs() < 1e-9, "{} vs {want}", volume(&m));
     assert!((plain - th * t * r * h).abs() < 1e-9);
-    // a door: the cut section's area times the radius of its centroid times the door's angle
+    // a door: the volume its box takes out of the body, checked against the solid in ddc-geom
     let door = OpeningSpec {
         along: 2.0,
         width: 0.9,

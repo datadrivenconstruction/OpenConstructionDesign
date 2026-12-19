@@ -52,6 +52,8 @@ pub(crate) mod scoped;
 mod wall_off_tests;
 mod scoped_more;
 #[cfg(test)]
+mod arc_opening_tests;
+#[cfg(test)]
 mod import_steps;
 pub use cw::{CurtainDefaults, CurtainItem, SlabItem};
 pub use levels::RoomItem;
@@ -907,6 +909,7 @@ impl Editor {
                 .type_by_id(w.wall_type)
                 .map_or(0.05, |t| t.thickness() / 2.0),
             run: ddc_geom::arc::axis_length(w.a, w.b, w.bulge),
+            bulge: w.bulge,
         }
     }
 
@@ -1055,6 +1058,7 @@ impl Editor {
     pub fn opening_at(&self, p: V2) -> Option<i64> {
         self.openings.iter().find_map(|o| {
             let h = self.host_of(o.wall)?;
+            let h = h.flat(o.along, o.width);
             let s = h.along_of(p);
             let n = dot(p - h.a, h.normal()).abs();
             let r = self.tool.radius;
@@ -1149,12 +1153,13 @@ impl Editor {
     pub fn opening_fit_along(&self, id: i64, width: f64, height: f64, sill: f64) -> Option<f64> {
         let o = self.opening(id)?;
         let h = self.host_of(o.wall)?;
-        let room = h.len() - width;
-        if !(room >= 0.0) {
+        let m = h.margin(width);
+        let room = h.len() - width - m;
+        if !(room >= m) {
             return None;
         }
         let ty = OpeningType { kind: o.kind, width, height, sill, like: None };
-        let along = o.along.clamp(0.0, room);
+        let along = o.along.clamp(m, room);
         let moved = (along - o.along).abs() > 1e-9;
         (moved && validate(&h, &self.openings, Some(id), along, &ty).is_ok()).then_some(along)
     }
@@ -2775,6 +2780,8 @@ impl Editor {
             let Some(h) = self.host_of(o.wall) else {
                 continue;
             };
+            // everything below stands on the opening's own straight axis
+            let h = h.flat(o.along, o.width);
             let el = (self.walls.len() + k) as u32;
             let start = meshes.len();
             // in a leaning wall the fill turns about its sill line with the normal cut
@@ -2782,11 +2789,12 @@ impl Editor {
                 .filter(|&wi| !leans[wi].is_plain());
             let tilt_from = |meshes: &mut Vec<SceneMesh>| {
                 let Some(wi) = tilt else { return };
+                let flat = ddc_geom::wall_lean::flat_strip(&strips[wi], bulges[wi], o.along, o.width);
                 for m in &mut meshes[start..] {
                     for p in &mut m.positions {
                         let q = ddc_geom::wall_lean::tilt(
-                            &strips[wi],
-                            bulges[wi],
+                            &flat,
+                            0.0,
                             &leans[wi],
                             ddc_geom::v3(p[0] as f64, p[1] as f64, p[2] as f64),
                             o.sill,

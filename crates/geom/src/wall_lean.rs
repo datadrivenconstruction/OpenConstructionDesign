@@ -18,7 +18,7 @@
 //! quadratic in `z` (Simpson exact). Openings are cut in the radial planes, normal to the cone;
 //! their removed volume is the section's moment about the centre times the opening's angle.
 
-use crate::arc::{edge_parts, edge_point, meet, ArcAxis, BulgeRing, Curve as Cut, CHORD_SAG};
+use crate::arc::{edge_parts, edge_point, meet, sagitta, ArcAxis, BulgeRing, Curve as Cut, CHORD_SAG};
 use crate::layered::{Opening, Strip};
 use crate::math::{v2, v3, Tol, V2, V3};
 use crate::mesh::Mesh;
@@ -454,13 +454,34 @@ pub fn head_z(l: &Lean, sill: f64, height: f64) -> f64 {
 
 /// Opening `o` as a closed box normal to the axis surface, through the whole wall (`o.sill`
 /// vertical at the axis surface, `o.height` along the surface). A sill at the base or a head
-/// at the top is carried past the wall so the hole is open there. On an arc wall the box is
-/// bent: its sections are the radial ones along the opening, chords within the arc sag.
+/// at the top is carried past the wall so the hole is open there. On an arc wall the box
+/// stands on the opening's own straight axis ([`ArcAxis::opening_axis`]).
 pub fn opening_cutter(st: &Strip, bulge: f64, l: &Lean, o: &Opening) -> Mesh {
-    let bd = bend(st, bulge);
-    let ax = bd.and_then(|_| ArcAxis::new(st.a, st.b, bulge, Tol::default()).ok());
-    let cs = l.angle.cos();
     let r = reach(st, l);
+    let Ok(ax) = ArcAxis::new(st.a, st.b, bulge, Tol::default()) else {
+        return box_cutter(st, l, o, -r, r);
+    };
+    // deeper by the rise of the wall's tightest circle over the hole, but not past the centre
+    let tight = ax.radius - r - st.height * l.angle.tan().abs();
+    let wide = r + sagitta(tight.max(o.width / 2.0), o.width);
+    let chord = ax.radius - sagitta(ax.radius, o.width);
+    let deep = wide.min(chord / l.angle.cos());
+    let st = flat_strip(st, bulge, o.along, o.width);
+    let (w0, w1) = if ax.sigma() > 0.0 { (-wide, deep) } else { (-deep, wide) };
+    box_cutter(&st, l, o, w0, w1)
+}
+
+/// `st` with the straight axis of an opening on it ([`crate::arc::opening_axis`]): the fill of
+/// a leaning arc wall tilts with it, as the hole does.
+pub fn flat_strip(st: &Strip, bulge: f64, along: f64, width: f64) -> Strip {
+    let (a, b) = crate::arc::opening_axis(st.a, st.b, bulge, along, width);
+    Strip { a, b, ..st.clone() }
+}
+
+/// Box of `o` on the straight axis of `st`, from `w0` to `w1` across it.
+fn box_cutter(st: &Strip, l: &Lean, o: &Opening, w0: f64, w1: f64) -> Mesh {
+    let cs = l.angle.cos();
+    let r = w0.abs().max(w1.abs());
     let ext = (r * l.angle.tan().abs() + 0.05) / cs;
     let mut v0 = o.sill / cs;
     let mut v1 = v0 + o.height;
@@ -470,44 +491,25 @@ pub fn opening_cutter(st: &Strip, bulge: f64, l: &Lean, o: &Opening) -> Mesh {
     if head_z(l, o.sill, o.height) >= st.height - 1e-9 {
         v1 += ext;
     }
-    // axis point and plan normal at `u` along the axis
-    let foot = |u: f64| match ax {
-        Some(a) => {
-            let p = a.point_at(u);
-            (p, frame_at(st, bd, p).1)
-        }
-        None => (st.a + st.dir() * u, st.normal()),
-    };
-    let parts = match ax {
-        Some(a) => {
-            let (p, q) = (a.point_at(o.along), a.point_at(o.along + o.width));
-            let b = (a.sigma() * o.width / a.radius / 4.0).tan();
-            edge_parts(p, q, b, CHORD_SAG)
-        }
-        None => 1,
-    };
+    let (up, nn) = surface_frame(st.normal(), l);
     let mut m = Mesh::default();
-    for k in 0..=parts {
-        let (p, n) = foot(o.along + o.width * k as f64 / parts as f64);
-        let (up, nn) = surface_frame(n, l);
+    for u in [o.along, o.along + o.width] {
+        let p = st.a + st.dir() * u;
         for &v in &[v0, v1] {
-            for &w in &[-r, r] {
+            for &w in &[w0, w1] {
                 m.positions.push(v3(p.x, p.y, st.base) + up * v + nn * w);
             }
         }
     }
-    // vertex index = 4k + 2v + w: the two end caps, then the four sides of every part
-    let e = 4 * parts as u32;
-    let mut quads: Vec<[u32; 4]> = vec![[0, 2, 3, 1], [e, e + 1, e + 3, e + 2]];
-    for k in 0..parts as u32 {
-        let (a, b) = (4 * k, 4 * k + 4);
-        quads.extend([
-            [a, a + 1, b + 1, b],
-            [a + 2, b + 2, b + 3, a + 3],
-            [a, b, b + 2, a + 2],
-            [a + 1, a + 3, b + 3, b + 1],
-        ]);
-    }
+    // vertex index = 4u + 2v + w: the two end caps, then the four sides
+    let quads: [[u32; 4]; 6] = [
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+    ];
     for (f, q) in quads.iter().enumerate() {
         m.triangles.push([q[0], q[1], q[2]]);
         m.triangles.push([q[0], q[2], q[3]]);
@@ -541,16 +543,6 @@ fn clip_half(poly: &[V2], o: V2, m: V2) -> Vec<V2> {
 /// with sill `sill` and size `oh` along the surface (cut normal to the axis surface; open
 /// below/above at the base/top).
 pub fn cut_area(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> f64 {
-    let p = cut_section(l, h, s0, s1, sill, oh);
-    if p.len() < 3 {
-        return 0.0;
-    }
-    poly::area(&p).abs()
-}
-
-/// The removed part of the layer's cross-section as a polygon (x = offset, y = z).
-fn cut_section(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> Vec<V2> {
-    let (z0, z1) = (sill, head_z(l, sill, oh));
     // (x = offset, y = z)
     let sec = vec![
         v2(s0, 0.0),
@@ -558,6 +550,13 @@ fn cut_section(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> Vec<V2
         v2(l.offset_at(s1, h, h), h),
         v2(l.offset_at(s0, h, h), h),
     ];
+    cut_section(l, h, sec, sill, oh)
+}
+
+/// Area of the part of a cross-section (x = offset from the opening's axis, y = z) between the
+/// sill and the head.
+fn cut_section(l: &Lean, h: f64, sec: Vec<V2>, sill: f64, oh: f64) -> f64 {
+    let (z0, z1) = (sill, head_z(l, sill, oh));
     let (sn, cs) = l.angle.sin_cos();
     let up = v2(sn, cs);
     let mut p = sec;
@@ -567,12 +566,15 @@ fn cut_section(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> Vec<V2
     if z1 < h - 1e-9 {
         p = clip_half(&p, v2(l.shift(z1), z1), up * -1.0);
     }
-    p
+    if p.len() < 3 {
+        return 0.0;
+    }
+    poly::area(&p).abs()
 }
 
 /// Volume removed from layer `s0..s1` by the openings. On an arc wall (`arc`: axis radius and
-/// sense) an opening spans the angle width / r and removes its section turned about the
-/// centre: angle times the section's moment of the radius `r - sg x` (Pappus).
+/// sense) the hole is the box of [`opening_cutter`]: the section at every place across its
+/// width, between the circles of the faces at each height.
 pub fn openings_volume(
     l: &Lean,
     h: f64,
@@ -583,15 +585,21 @@ pub fn openings_volume(
 ) -> f64 {
     ops.iter()
         .map(|o| {
-            let p = cut_section(l, h, s0, s1, o.sill, o.height);
-            if p.len() < 3 {
-                return 0.0;
-            }
-            let a = poly::area(&p).abs();
-            match arc {
-                None => o.width * a,
-                Some((r, sg)) => o.width / r * a * (r - sg * poly::centroid(&p).x),
-            }
+            let Some((r, sg)) = arc else {
+                return o.width * cut_area(l, h, s0, s1, o.sill, o.height);
+            };
+            let chord = r - sagitta(r, o.width);
+            crate::frame3::gauss(-o.width / 2.0, o.width / 2.0, |u| {
+                // a leaning face is a hyperbola in this plane: drawn in steps
+                const STEPS: usize = 8;
+                let face = |s: f64, i: usize| {
+                    let z = h * i as f64 / STEPS as f64;
+                    let rz = (r - sg * l.offset_at(s, z, h)).max(0.0);
+                    v2(sg * (chord - rz + sagitta(rz, 2.0 * u.abs())), z)
+                };
+                let sec = (0..=STEPS).map(|i| face(s1, i)).chain((0..=STEPS).rev().map(|i| face(s0, i))).collect();
+                cut_section(l, h, sec, o.sill, o.height)
+            })
         })
         .sum()
 }

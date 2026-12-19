@@ -1117,22 +1117,17 @@ impl Model {
                         ))
                     })?
                     .collect::<Result<_, _>>()?;
-                // an arc-wall opening is a wedge from the centre by the end angles (along is the length along the axis)
+                // an arc-wall opening has parallel sides, square to the radius at its middle
                 let wedges: Vec<ArcVoid> = match &w.arc {
                     Some(ax) => ops
                         .iter()
                         .filter(|o| o.2 > 0.0 && o.2 < ax.length())
-                        .map(|o| {
-                            let (t0, t1) = (ax.angle_at(o.1), ax.angle_at(o.1 + o.2));
-                            let (t0, t1) = if t0 <= t1 { (t0, t1) } else { (t1, t0) };
-                            let t1 = t1.min(t0 + std::f64::consts::PI - 1e-6);
-                            ArcVoid {
-                                c: ax.center,
-                                r0: v2(t0.cos(), t0.sin()),
-                                r1: v2(t1.cos(), t1.sin()),
-                                z0: base + o.3,
-                                z1: base + o.3 + o.4,
-                            }
+                        .map(|o| ArcVoid {
+                            c: ax.center,
+                            dir: ax.point_at(o.1 + o.2 / 2.0) - ax.center,
+                            width: o.2,
+                            z0: base + o.3,
+                            z1: base + o.3 + o.4,
                         })
                         .collect(),
                     None => vec![],

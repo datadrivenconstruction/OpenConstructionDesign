@@ -279,11 +279,12 @@ fn opening_outline(ed: &Editor, id: i64) -> Vec<(f64, f64)> {
         return vec![];
     };
     let w = &ed.walls[i];
-    let len = v2(w.b.x - w.a.x, w.b.y - w.a.y).len();
+    let (a, b) = ddc_geom::arc::opening_axis(w.a, w.b, w.bulge, o.along, o.width);
+    let len = (b - a).len();
     if len < 1e-9 {
         return vec![];
     }
-    let d = v2((w.b.x - w.a.x) / len, (w.b.y - w.a.y) / len);
+    let d = v2((b.x - a.x) / len, (b.y - a.y) / len);
     let n = v2(-d.y, d.x);
     let half = ed
         .types
@@ -292,8 +293,8 @@ fn opening_outline(ed: &Editor, id: i64) -> Vec<(f64, f64)> {
         .map_or(0.1, |t| t.thickness() / 2.0);
     let at = |along: f64, side: f64| {
         (
-            w.a.x + d.x * along + n.x * side,
-            w.a.y + d.y * along + n.y * side,
+            a.x + d.x * along + n.x * side,
+            a.y + d.y * along + n.y * side,
         )
     };
     vec![

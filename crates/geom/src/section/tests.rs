@@ -272,8 +272,8 @@ fn arc_wall_opening_is_cut_in_section() {
     let w = arc_wall(5.0, 5.2, 0.0, 90.0, 1.0);
     let door = vec![vec![ArcVoid {
         c: v2(0.0, 0.0),
-        r0: ray(30.0),
-        r1: ray(40.0),
+        dir: ray(35.0),
+        width: 2.0 * 5.1 * 5f64.to_radians().sin(),
         z0: 0.0,
         z1: 2.1,
     }]];

@@ -28,9 +28,9 @@ pub struct Refused {
     pub why: PlaceError,
 }
 
-fn host(id: i64, a: V2, b: V2, height: f64, bulge: f64) -> HostWall {
+fn host(id: i64, a: V2, b: V2, height: f64, half: f64, bulge: f64) -> HostWall {
     let run = ddc_geom::arc::axis_length(a, b, bulge);
-    HostWall { id, a, b, height, half: 0.05, run }
+    HostWall { id, a, b, height, half, run, bulge }
 }
 
 impl Fit {
@@ -45,12 +45,15 @@ impl Fit {
         let db = m.sql();
         let e = |e: rusqlite::Error| e.to_string();
         let mut st = db
-            .prepare("SELECT id, ax, ay, bx, by, height, bulge FROM wall")
+            .prepare(
+                "SELECT id, ax, ay, bx, by, height, bulge, \
+                 COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=wall.wtype), 0.1) FROM wall",
+            )
             .map_err(e)?;
         let rows = st
             .query_map([], |r| {
                 let (a, b) = (v2(r.get(1)?, r.get(2)?), v2(r.get(3)?, r.get(4)?));
-                Ok(host(r.get(0)?, a, b, r.get(5)?, r.get(6)?))
+                Ok(host(r.get(0)?, a, b, r.get(5)?, r.get::<_, f64>(7)? / 2.0, r.get(6)?))
             })
             .map_err(e)?;
         let mut walls = HashMap::new();
@@ -109,7 +112,7 @@ fn stand(fit: &Fit, edits: &[Edit], walls_out: &BTreeMap<usize, Refused>) -> Sta
             Edit::Wall { id, spec, bulge } if !walls_out.contains_key(&i) => {
                 if let Some(h) = walls.get_mut(id) {
                     let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
-                    *h = host(*id, a, b, spec.height, *bulge);
+                    *h = host(*id, a, b, spec.height, h.half, *bulge);
                 }
             }
             Edit::Delete { table: "wall", id } => {

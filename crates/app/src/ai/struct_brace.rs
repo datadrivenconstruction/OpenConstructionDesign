@@ -155,10 +155,12 @@ struct Hole {
 }
 
 fn holes(m: &Model) -> Vec<Hole> {
-    let sql = "SELECT w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, o.along, o.width, o.sill, o.height \
+    let sql = "SELECT w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, o.along, o.width, o.sill, o.height, COALESCE(w.bulge, 0) \
                FROM opening o JOIN wall w ON w.id = o.wall JOIN level l ON l.id = w.level";
     sql_rows(m, sql, |r| {
-        let v: Vec<f64> = (0..9).map(|i| r.get::<_, f64>(i)).collect::<Result<_, _>>()?;
+        let mut v: Vec<f64> = (0..10).map(|i| r.get::<_, f64>(i)).collect::<Result<_, _>>()?;
+        let (a, b) = ddc_geom::arc::opening_axis(ddc_geom::v2(v[0], v[1]), ddc_geom::v2(v[2], v[3]), v[9], v[5], v[6]);
+        v[..4].copy_from_slice(&[a.x, a.y, b.x, b.y]);
         let len = (v[2] - v[0]).hypot(v[3] - v[1]).max(1e-9);
         let at = |s: f64| (v[0] + (v[2] - v[0]) * s / len, v[1] + (v[3] - v[1]) * s / len);
         Ok(Hole { a: at(v[5]), b: at(v[5] + v[6]), z0: v[4] + v[7], z1: v[4] + v[7] + v[8] })
