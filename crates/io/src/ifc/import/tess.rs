@@ -3908,3 +3908,7 @@ mod tests {
         assert!((ring_perimeter(i) / (TAU * 0.9) - 1.0).abs() < 1e-2);
     }
 }
+
+#[cfg(test)]
+#[path = "tess_family_tests.rs"]
+mod family_tests;
