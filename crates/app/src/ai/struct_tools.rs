@@ -342,7 +342,7 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
     if groups.keys().any(|g| g.portal) {
         rep.assumed.push("clear-span roof frames: stiff knees, a moment of w L2 / 12 in rafters and columns".into());
     }
-    out.lifts = lifts(m, &td, &out);
+    out.lifts = lifts(m, &td, &out, level);
     if !out.lifts.is_empty() {
         rep.notes.push(format!("{} beams went up or down with the new depths: they lie on their girders, steel and timber ones under the slab, concrete ones flush with its top", out.lifts.len()));
     }
@@ -355,8 +355,8 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
 
 /// How far every beam that lies on top of others (purlins on rafters) moves so that it lies on
 /// them with the new sections. A beam framed in between, nearer to flush, stays. A beam that
-/// carries a slab and reaches into it ends up flush with its top in concrete, under it else.
-fn lifts(m: &Model, td: &TakeDown, f: &Frame) -> Vec<(i64, f64)> {
+/// carries a slab on the sized `level` and reaches into it ends up flush with its top in concrete, under it else.
+fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f64)> {
     let depth = |u: &Unit| {
         let new = f.swaps.iter().find(|s| s.0 == "beam" && u.ids.contains(&s.1));
         new.map_or(u.h, |s| f.types[s.2].1.size().1)
@@ -365,10 +365,10 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame) -> Vec<(i64, f64)> {
     // top and underside of the slab a level beam touches; an upstand beam has none
     let slab = |i: usize, u: &Unit| {
         let z = u.pts[0].2;
-        let level = u.pts.iter().all(|p| (p.2 - z).abs() < 0.01);
+        let flat = level.is_none_or(|l| l == u.level) && u.pts.iter().all(|p| (p.2 - z).abs() < 0.01);
         let centred = u.ids.iter().all(|id| m.beam(*id).is_ok_and(|b| b.zjust == Just::Center));
         let mid = u.at(u.len() / 2.0);
-        let on_it = td.decks.iter().filter(|d| level && centred && d.slab.is_some() && (d.by.contains(&i) || inside(&d.rings, (mid.0, mid.1))));
+        let on_it = td.decks.iter().filter(|d| flat && centred && d.slab.is_some() && (d.by.contains(&i) || inside(&d.rings, (mid.0, mid.1))));
         on_it.map(|d| (d.top, d.top - d.thick)).find(|(top, low)| z <= *top && z + u.h / 2.0 >= low - 0.08)
     };
     for (i, u) in td.units.iter().enumerate().filter(|(_, u)| u.kind == Kind::Beam && !u.on.is_empty()) {
@@ -803,6 +803,9 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
                     let c = m.column(*id).map_err(|e| e.to_string())?;
                     let shape = shape_of(m, c.member_type);
                     let (k, mm) = size::column_bars(u.b, u.h, u.total() * f);
+                    if (4 * k - 4) as f64 * size::bar_area(mm) < size::column_steel(u.b, u.h, u.total() * f) * 0.98 {
+                        rep.notes.push(format!("column:{id} needs more steel than fits: give it a larger section"));
+                    }
                     let count = if matches!(shape, Some(MemberShape::Circle { .. })) { (4 * k - 4).max(6) } else { k };
                     let tie = if mm > 28 { 10 } else { 8 };
                     let (least, d) = (u.b.min(u.h), mm as f64 / 1000.0);
@@ -825,6 +828,9 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
                     // half of the span moment over the supports, or all of a cantilever's
                     let above = size::steel_for((worst(false) / 2.0).max(worst(true)), eff).max(least);
                     let ((n, mm), (nt, mt)) = (size::beam_bars(below, u.b), size::beam_bars(above, u.b));
+                    if n as f64 * size::bar_area(mm) < below * 0.98 || nt as f64 * size::bar_area(mt) < above * 0.98 {
+                        rep.notes.push(format!("beam:{id} needs more bars than one layer holds: make it deeper or wider"));
+                    }
                     let l = u.len() / u.ids.len() as f64;
                     out.bars.push(Bars { host: ("beam", *id), mm, layout: long(LongPos::Bottom, n) });
                     out.bars.push(Bars { host: ("beam", *id), mm: mt, layout: long(LongPos::Top, nt) });

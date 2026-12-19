@@ -240,7 +240,7 @@ pub(super) fn pile_grid(n: f64, each: f64) -> (usize, usize) {
 /// Bar diameters a group uses, mm.
 const BARS: [i64; 7] = [12, 14, 16, 20, 25, 28, 32];
 
-fn bar_area(mm: i64) -> f64 {
+pub(super) fn bar_area(mm: i64) -> f64 {
     std::f64::consts::PI * (mm as f64 / 1000.0).powi(2) / 4.0
 }
 
@@ -263,10 +263,15 @@ pub(super) fn beam_bars(area: f64, b: f64) -> (usize, i64) {
     ((((b - 0.05) / (d + 0.03)).floor() as usize).max(2), 32)
 }
 
+/// Steel area, m2, a column needs: 1 % of the section or the axial force beyond the concrete's share.
+pub(super) fn column_steel(b: f64, h: f64, n: f64) -> f64 {
+    (0.01 * b * h).max((n - 0.45 * 20e3 * b * h) / FYD)
+}
+
 /// Bars per face (corners counted) and diameter (mm) of a column that give 1 % of the section or
 /// what the axial force beyond the concrete's share needs.
 pub(super) fn column_bars(b: f64, h: f64, n: f64) -> (usize, i64) {
-    let area = (0.01 * b * h).max((n - 0.45 * 20e3 * b * h) / FYD);
+    let area = column_steel(b, h, n);
     let per = ((b.max(h) / 0.25).ceil() as usize + 1).clamp(2, 7);
     for k in per..=8 {
         let total = (4 * k - 4) as f64;
@@ -356,5 +361,16 @@ mod tests {
     fn a_brace_is_not_too_slender() {
         assert_eq!(brace_section(Stuff::Steel, 6.5).0, "CHS 114.3x6");
         assert!(brace_section(Stuff::Timber, 5.0).0.starts_with("Glulam 1"));
+    }
+
+    /// When the table ends, the caller can see that the bars fall short.
+    #[test]
+    fn bars_past_the_table_fall_short_visibly() {
+        let (n, mm) = beam_bars(0.02, 0.3);
+        assert!(n as f64 * bar_area(mm) < 0.02 * 0.98);
+        let (k, mm) = column_bars(0.3, 0.3, 20_000.0);
+        assert!(((4 * k - 4) as f64) * bar_area(mm) < column_steel(0.3, 0.3, 20_000.0) * 0.98);
+        let (k, mm) = column_bars(0.4, 0.4, 2000.0);
+        assert!(((4 * k - 4) as f64) * bar_area(mm) >= column_steel(0.4, 0.4, 2000.0));
     }
 }
