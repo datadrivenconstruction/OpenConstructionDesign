@@ -196,9 +196,13 @@ impl Model {
         let sz = |p: V3| ((v2(p.x, p.y) - a).dot(u), p.z);
         let d = |p: V3| (v2(p.x, p.y) - a).dot(n);
         let far = depth.unwrap_or(f64::INFINITY);
-        let mut out = vec![];
-        let mut cut_runs = vec![];
-        for (run, p, s) in net.pieces.iter().chain(&net.fitting_pieces) {
+        let pieces: Vec<_> = net.pieces.iter().chain(&net.fitting_pieces).collect();
+        // each piece on its own, on every core: the outlines of one and whether the plane cuts it
+        let seen = ddc_geom::layered::par_map(&pieces, |(run, p, s)| {
+            let mut out = vec![];
+            if ddc_geom::cancel::requested() {
+                return (out, false);
+            }
             let rgb = info.get(run).map_or([96, 104, 116], |i| i.color);
             let ns = segments(s.envelope());
             if cut {
@@ -224,13 +228,12 @@ impl Model {
                             });
                         }
                     }
-                    cut_runs.push(*run);
-                    continue;
+                    return (out, true);
                 }
             }
             let path = p.samples(8);
             if path.iter().any(|(q, _)| d(*q) < -1e-9 || d(*q) > far) {
-                continue;
+                return (out, false);
             }
             let class = if cut {
                 LineClass::Beyond
@@ -255,6 +258,14 @@ impl Model {
                         b: (b.x, b.y),
                     });
                 }
+            }
+            (out, false)
+        });
+        let (mut out, mut cut_runs) = (vec![], vec![]);
+        for ((run, ..), (prims, through)) in pieces.iter().zip(seen) {
+            out.extend(prims);
+            if through {
+                cut_runs.push(*run);
             }
         }
         // a run with a section: its projection outlines are also section lines
