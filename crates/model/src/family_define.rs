@@ -386,7 +386,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
     let p = |k: &str| format!("{path}/{k}");
     // notes a program leaves for itself are no geometry and pass
     let note = |k: &str| k.starts_with('_') || matches!(k, "note" | "notes" | "comment" | "description" | "label");
-    if let Some(k) = o.keys().find(|k| !note(k) && !FORM_KEYS.contains(&k.as_str())) {
+    if let Some(k) = o.keys().find(|k| k.is_empty() && !note(k) && !FORM_KEYS.contains(&k.as_str())) {
         return Err(rej(&p(k), form_key_hint(k)));
     }
     let z = || -> Result<(String, String), Rejection> {
