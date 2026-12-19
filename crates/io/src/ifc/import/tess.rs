@@ -2289,7 +2289,8 @@ impl Rd<'_> {
                     return Err("bad swept disk");
                 }
                 let c = |r: f64, rev: bool| -> Vec<V3> {
-                    let n = 16;
+                    // 16 sides kept only 97.4 % of the volume, 64 keep 99.8 %
+                    let n = 64;
                     let mut v: Vec<V3> = (0..n)
                         .map(|i| {
                             let a = TAU * i as f64 / n as f64;
@@ -3908,3 +3909,7 @@ mod tests {
         assert!((ring_perimeter(i) / (TAU * 0.9) - 1.0).abs() < 1e-2);
     }
 }
+
+#[cfg(test)]
+#[path = "tess_family_tests.rs"]
+mod family_tests;
