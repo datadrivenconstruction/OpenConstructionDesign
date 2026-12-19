@@ -429,7 +429,8 @@ impl WallRow {
         };
         let t = self.reach();
         let mut st = db.prepare_cached(
-            "SELECT along, width, sill, height FROM opening WHERE wall=?1 ORDER BY id",
+            "SELECT along, width, sill, height FROM opening WHERE wall=?1 \
+             AND id NOT IN (SELECT opening FROM opening_shape) ORDER BY id",
         )?;
         let rows: Vec<(f64, f64, f64, f64)> = st
             .query_map([self.id], |r| {

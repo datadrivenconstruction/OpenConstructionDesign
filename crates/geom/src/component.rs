@@ -95,7 +95,7 @@ mod validate_tests;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
-pub use build::{plant_of, plant_part, Built, Fault, Lod, Part};
+pub use build::{plant_of, plant_part, Built, Fault, Lod, Part, HOST};
 use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 

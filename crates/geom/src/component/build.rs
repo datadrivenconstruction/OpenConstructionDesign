@@ -1661,6 +1661,17 @@ impl Family {
         s.void && self.hosting == Hosting::Wall && s.cuts.as_ref().is_none_or(|l| l.iter().any(|t| t == HOST))
     }
 
+    /// Whether a placed instance takes the void `s` out of its host. Only the word does it, so a
+    /// family written without it leaves its host as it is.
+    pub fn cuts_host(&self, s: &super::Solid) -> bool {
+        s.void && self.hosting != Hosting::None && s.cuts.iter().flatten().any(|t| t == HOST)
+    }
+
+    /// Voids of an instance for its host, in component coordinates; hidden ones are left out.
+    pub fn host_voids(&self, r: &Resolved, lod: Lod) -> Result<Vec<Mesh>, FamilyError> {
+        self.meshes_of(r, lod, |s| self.cuts_host(s))
+    }
+
     /// Whether the void `s` cuts anything of the family itself.
     fn cuts_bodies(&self, s: &super::Solid) -> bool {
         s.cuts.as_ref().map_or(self.hosting != Hosting::Wall, |l| l.iter().any(|t| t != HOST))
@@ -1679,6 +1690,8 @@ impl Family {
         let (mut volume, mut surface) = (0.0, 0.0);
         let mut bbox: Option<[V3; 2]> = None;
         let mut voids = vec![];
+        // voids for the host end at its faces, not at the family's
+        let mut for_host = vec![];
         // what a void takes from the counted bodies is measured on coarse meshes (cheap, the same
         // at every level); the display is cut at its own level
         let cutting = self.solids.iter().any(|s| s.void && self.cuts_bodies(s) && !r.hidden.contains(&s.name));
@@ -1764,6 +1777,9 @@ impl Family {
                     volume -= v;
                 }
                 voids.push((s.name.clone(), b, if weighs { v } else { 0.0 }, parts.len()));
+                if self.cuts_host(s) && self.hosting != Hosting::Wall {
+                    for_host.push(voids.len() - 1);
+                }
                 if bodies {
                     cutters.push((s, voids.len() - 1));
                     cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, coarse(s, r, &tf), b, v));
@@ -1914,7 +1930,7 @@ impl Family {
         let mut kept = vec![];
         for (i, (name, b, v, k)) in voids.into_iter().enumerate() {
             // one that names its bodies may reach past them
-            let named = named.contains(&i);
+            let named = named.contains(&i) || for_host.contains(&i);
             if self.hosting == Hosting::Wall && !named {
                 continue;
             }
@@ -1983,9 +1999,12 @@ impl Family {
     /// Void bodies (cuts) in component coordinates: what a wall-hosted family removes from its
     /// host. Hidden voids are left out, and on a wall those that cut only the family.
     pub fn void_meshes(&self, r: &Resolved, lod: Lod) -> Result<Vec<Mesh>, FamilyError> {
+        self.meshes_of(r, lod, |s| s.void && (self.hosting != Hosting::Wall || self.opens_wall(s)))
+    }
+
+    fn meshes_of(&self, r: &Resolved, lod: Lod, take: impl Fn(&super::Solid) -> bool) -> Result<Vec<Mesh>, FamilyError> {
         let mut out = vec![];
-        let opens = |s: &super::Solid| self.hosting != Hosting::Wall || self.opens_wall(s);
-        for s in self.solids.iter().filter(|s| s.void && opens(s) && !r.hidden.contains(&s.name)) {
+        for s in self.solids.iter().filter(|s| take(s) && !r.hidden.contains(&s.name)) {
             for c in self.copies_of(s, r, lod)? {
                 for tf in &c.tfs {
                     let (m, _) = placed(&c.body.0, &[], tf);

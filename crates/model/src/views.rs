@@ -481,6 +481,8 @@ impl Model {
         let mut op_st = db.prepare(
             "SELECT id,along,width,sill,height,kind,swing_side,swing_hinge FROM opening WHERE wall=?1 ORDER BY along, id",
         )?;
+        let hosts: std::collections::HashSet<i64> =
+            self.host_cuts()?.into_iter().filter(|h| h.1 == "wall").map(|h| h.2).collect();
         for (i, w) in walls.iter().enumerate() {
             let rel = spec.cut_height - w.base_offset;
             // under a roof the top follows the profile: cut where the wall is above the plane, "behind" it below
@@ -523,7 +525,22 @@ impl Model {
                 .into_iter()
                 .filter(|o| rel >= o.sill && rel < o.sill + o.height)
                 .collect();
-            for (l, profs) in joined.rings[i].iter().enumerate() {
+            // cut by a placed component: the section of the cut body, not the rectangles
+            let holed = match hosts.contains(&w.id) {
+                true => self.cut_section_layers("wall", w.id, elev + spec.cut_height)?,
+                false => None,
+            };
+            for (l, rings) in holed.iter().flatten() {
+                for r in rings.iter().filter(|r| ddc_geom::poly::area(r) > 1e-9) {
+                    prims.push(ViewPrim::Cut {
+                        wall: w.id,
+                        layer: *l as usize,
+                        material: w.mats.get(*l as usize).cloned().unwrap_or_default(),
+                        ring: r.iter().map(|p| (p.x, p.y)).collect(),
+                    });
+                }
+            }
+            for (l, profs) in joined.rings[i].iter().enumerate().filter(|_| holed.is_none()) {
                 for pr in profs {
                     let ring: Vec<P> = pr
                         .tessellate(CHORD_SAG)

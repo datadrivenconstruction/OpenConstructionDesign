@@ -188,10 +188,10 @@ fn side(f: &Family, r: &Resolved, bx: &Bx) -> (String, Option<String>) {
     let (y0, y1, z0, z1) = (bx[0][1], bx[1][1], bx[0][2], bx[1][2]);
     match f.hosting {
         Hosting::Wall => {
-            let cuts = f.solids.iter().any(|s| f.opens_wall(s) && !r.hidden.contains(&s.name));
-            if cuts {
+            let door = matches!(f.category, Category::Door | Category::Window);
+            if door && f.solids.iter().any(|s| f.opens_wall(s) && !r.hidden.contains(&s.name)) {
                 // the model sets a window on its sill
-                let sill = f.param("Sill").and(r.num("Sill")).filter(|s| matches!(f.category, Category::Door | Category::Window) && *s > TOUCH && z0 > s / 2.0);
+                let sill = f.param("Sill").and(r.num("Sill")).filter(|s| *s > TOUCH && z0 > s / 2.0);
                 if let Some(s) = sill {
                     return (
                         format!("in an opening of the wall: z = 0 is the lower edge of the opening, the body runs z {} to {} mm", mm(z0), mm(z1)),
@@ -203,7 +203,7 @@ fn side(f: &Family, r: &Resolved, bx: &Bx) -> (String, Option<String>) {
             let s = format!("on the wall: its face is y = 0, the room is y > 0, the body runs y {} to {} mm, z {} to {} mm from the foot of the wall", mm(y0), mm(y1), mm(z0), mm(z1));
             let bad = if y1 <= TOUCH {
                 Some(format!("the body lies behind the wall: y runs {} to {} mm, but y must be >= 0 (wall face y = 0, room y > 0); mirror the y values", mm(y0), mm(y1)))
-            } else if -y0 > y1 {
+            } else if -y0 > y1 && !f.solids.iter().any(|s| f.cuts_host(s)) {
                 Some(format!("most of the body is inside the wall (y {} to {} mm): the wall face is y = 0 and the body belongs at y >= 0", mm(y0), mm(y1)))
             } else if y0 > TOUCH {
                 Some(format!("the body hangs {} mm off the wall: nothing reaches the wall face y = 0", mm(y0)))
@@ -568,8 +568,9 @@ fn empty_cuts(f: &Family, r: &Resolved, bs: &[Body], out: &mut Vec<String>) {
         if f.hosting == Hosting::Wall {
             // an opening passes the wall axis; a cut on one side of it was meant for the product
             let aside = cuts.iter().all(|c| c[0][1] > 1e-6 || c[1][1] < -1e-6);
-            if aside && !hit.is_empty() {
-                out.push(format!("cut {} takes nothing from the product: in a family hosted by a wall a void stands for the opening; name the bodies it cuts: cuts [\"Part\"]", s.name));
+            let door = matches!(f.category, Category::Door | Category::Window);
+            if !door || aside && !hit.is_empty() {
+                out.push(format!("cut {} takes nothing from the product: in a family hosted by a wall a void stands for the opening; say what it cuts: cuts [\"Part\"], or [\"host\"] for a hole or a niche in the wall", s.name));
             }
         } else if hit.is_empty() {
             out.push(format!("cut {} takes nothing: it meets no part; check its z range and dir", s.name));
