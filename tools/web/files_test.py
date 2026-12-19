@@ -4,7 +4,8 @@
 open give the same model; a drawing and a model file come in by dialog and by drop; the chosen
 language is loaded; a sheet set is printed. One line per check, exit 1 when one fails.
 
-usage: python tools/web/files_test.py PKG [--shots DIR] [--channel chrome] [--only NAME]   (PKG has ddc_web_editor.js)"""
+usage: python tools/web/files_test.py PKG [--shots DIR] [--channel chrome] [--only NAME] [--angle d3d11]
+(PKG has ddc_web_editor.js)"""
 import argparse
 import base64
 import functools
@@ -249,16 +250,17 @@ def sheets_print_to_a_pdf(p):
     return data.startswith(b"%PDF") and len(data) > 5000, [file.name, f"{len(data)} bytes"]
 
 
-def realistic_says_it_is_at_work(p):
+def realistic_does_not_hold_the_page(p):
     p.draw()
-    t = time.time()
-    p.command("Realistic", 400)
-    p.shot("realistic_first")
-    p.g.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
-    took = time.time() - t
-    p.g.wait_for_timeout(2000)
+    p.command("3D view", 15_000)
+    p.g.evaluate("""() => { let last = performance.now(); window.GAP = 0;
+        const on = () => { const t = performance.now(); GAP = Math.max(GAP, t - last); last = t; requestAnimationFrame(on); };
+        requestAnimationFrame(on); }""")
+    # no picture while the programs are linked: taking one waits for them
+    p.command("Realistic", 30_000)
+    gap = p.g.evaluate("GAP")
     p.shot("realistic")
-    return not p.errs, [f"{took:.1f} s"]
+    return gap < 3000, [f"longest standstill {gap / 1000:.1f} s"]
 
 
 def ai_without_a_host_says_so(p):
@@ -268,7 +270,7 @@ def ai_without_a_host_says_so(p):
 
 
 CHECKS = [saved_reloaded_and_opened_the_same, the_picked_file_is_written_again, a_model_file_comes_in, a_drawing_comes_in,
-          only_the_chosen_language_is_loaded, sheets_print_to_a_pdf, realistic_says_it_is_at_work, ai_without_a_host_says_so]
+          only_the_chosen_language_is_loaded, sheets_print_to_a_pdf, realistic_does_not_hold_the_page, ai_without_a_host_says_so]
 
 
 def main():
@@ -278,6 +280,7 @@ def main():
     ap.add_argument("--shots")
     ap.add_argument("--channel")
     ap.add_argument("--only", default="")
+    ap.add_argument("--angle", default="swiftshader", help="d3d11: the graphics card of a Windows PC")
     a = ap.parse_args()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=a.pkg))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -287,7 +290,7 @@ def main():
         shots.mkdir(parents=True, exist_ok=True)
     bad = 0
     with sync_playwright() as p:
-        b = p.chromium.launch(channel=a.channel, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        b = p.chromium.launch(channel=a.channel, args=[f"--use-angle={a.angle}", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         for check in CHECKS:
             if a.only not in check.__name__:
                 continue

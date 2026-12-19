@@ -913,7 +913,7 @@ impl PanelUi {
         self.kept = app.ed.model.db_path().and_then(|p| crate::ai::draft_keep::find(std::path::Path::new(&p)));
         self.kept_end = None;
         self.rescue_job = None;
-        if let Some(p) = app.ed.model.db_path().filter(|_| !cfg!(target_arch = "wasm32")) {
+        if let Some(p) = app.ed.model.db_path().filter(|_| !crate::web_files::in_browser()) {
             let (tx, rx) = std::sync::mpsc::channel();
             let failed = tx.clone();
             let started = crate::jobs::spawn_guarded(

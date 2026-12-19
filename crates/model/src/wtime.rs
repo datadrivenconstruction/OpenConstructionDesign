@@ -3,7 +3,7 @@
 //! The file system speaks `std::time::SystemTime`, the rest of the code `web_time` (the same type
 //! on desktop, its own in the browser build). Every crossing goes through these two functions.
 
-use std::time::{SystemTime as StdTime, UNIX_EPOCH as STD_EPOCH};
+pub(crate) use std::time::{SystemTime as StdTime, UNIX_EPOCH as STD_EPOCH};
 use web_time::{SystemTime, UNIX_EPOCH};
 
 /// A time from the file system (`Metadata::modified`) as the code's time.

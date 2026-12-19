@@ -3671,6 +3671,7 @@ mod tests {
         let mut card = app.xlsx_card.take().unwrap();
         assert!(app.xlsx_export_scoped(&mut card));
         let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
         let mut frames = |app: &mut EditorApp| {
             for _ in 0..6 {
                 crate::jobs::run_later();

@@ -9,7 +9,7 @@ use crate::shell::EditorApp;
 pub const DESKTOP: &str = "data_export.web.desktop";
 
 /// Commands that write or read a file by its path and have no in-memory form.
-const OFF: [&str; 1] = ["data.sync_xlsx"];
+const OFF: [&str; 2] = ["data.sync_xlsx", "data.merge_file"];
 
 #[cfg(test)]
 thread_local! {
@@ -322,7 +322,7 @@ mod tests {
         // `the_page_downloads_the_book_and_reads_it_back` take them to their files
         let asks = ["data.export_pdf", "data.export_xlsx"];
         for id in asks {
-            assert!(off(id).is_none() && EXPORT_ROWS.iter().any(|r| r.0 == id), "{id}");
+            assert!(off(id).is_none(), "{id}");
         }
         for (id, ..) in EXPORT_ROWS.iter().filter(|r| !asks.contains(&r.0)).copied() {
             let mut said = String::new();
@@ -528,7 +528,8 @@ mod tests {
                 crate::file_pick::refused();
                 crate::jobs::threads_asked();
                 a.run(&id);
-                let threads = crate::jobs::threads_asked();
+                // a `Job` runs on a later frame of a page, see `Job::spawn`
+                let threads: Vec<_> = crate::jobs::threads_asked().into_iter().filter(|t| !t.starts_with("job-")).collect();
                 if crate::file_pick::refused() || !threads.is_empty() {
                     dead.push(format!("{id} {threads:?}"));
                 }

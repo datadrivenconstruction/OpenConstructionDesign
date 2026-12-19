@@ -134,6 +134,8 @@ mod imp {
         then(a, None);
     }
 
+    pub fn let_go(_held: bool) {}
+
     pub fn unread(_: &Path) -> bool {
         false
     }

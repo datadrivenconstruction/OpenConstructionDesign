@@ -296,6 +296,11 @@ pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) {
     crate::web_io::listen_drops();
     if crate::web_files::in_browser() {
         crate::web_io::deliver(app);
+        let held = !SLOTS.with(|s| s.borrow().is_empty())
+            || !app.drawing_form.files.is_empty()
+            || app.xlsx_load.is_some()
+            || crate::shell::tasks_ui::running(app);
+        crate::web_io::let_go(held);
     }
     if REFUSED.with(|r| r.take()) {
         app.ed.status = Some(app.sh.cat.t(crate::web_files::DESKTOP));
@@ -428,7 +433,7 @@ impl Dlg {
         app: &mut crate::shell::EditorApp,
         then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
     ) {
-        if cfg!(target_arch = "wasm32") {
+        if crate::web_files::in_browser() {
             let first = |v: Vec<PathBuf>| v.into_iter().next();
             return crate::web_io::choose(app, &self.exts, false, false, move |a, v| then(a, v.and_then(first)));
         }
@@ -452,7 +457,7 @@ impl Dlg {
         app: &mut crate::shell::EditorApp,
         then: impl FnOnce(&mut crate::shell::EditorApp, Option<Vec<PathBuf>>) + Send + 'static,
     ) {
-        if cfg!(target_arch = "wasm32") {
+        if crate::web_files::in_browser() {
             return crate::web_io::choose(app, &self.exts, true, true, then);
         }
         let Self { inner, blocked, .. } = self;

@@ -34,6 +34,7 @@ thread_local! {
     static COUNT: Cell<u64> = const { Cell::new(0) };
     static READING: RefCell<Option<Reading>> = const { RefCell::new(None) };
     static LISTENS: Cell<bool> = const { Cell::new(false) };
+    static QUIET: Cell<u32> = const { Cell::new(0) };
     static DROPPED: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -157,6 +158,17 @@ pub fn file_of(path: &Path) -> Option<web_sys::File> {
     FILES.with(|m| m.borrow().get(path).cloned())
 }
 
+/// Once per frame. The bytes of chosen files go once nothing has held them for a while; the
+/// browser keeps its file, so `read_then` can read it again.
+pub fn let_go(held: bool) {
+    const FRAMES: u32 = 60;
+    const SMALL: u64 = 1 << 20;
+    QUIET.set(if held { 0 } else { QUIET.get().saturating_add(1) });
+    if QUIET.get() == FRAMES {
+        ddc_model::webfs::release_all(Path::new("/files"), SMALL);
+    }
+}
+
 pub fn unread(path: &Path) -> bool {
     file_of(path).is_some() && ddc_model::webfs::File::open(path).is_err()
 }
@@ -254,6 +266,7 @@ pub fn read_then(a: &mut EditorApp, files: Vec<PathBuf>, then: impl FnOnce(&mut 
         too_big(a, p, f.size() as u64, MAX_READ);
         return then(a, false);
     }
+    QUIET.set(0);
     let ctl = Progress::new();
     ctl.phase(READ[0], 0.0, 1.0);
     ctl.set_bytes(true);

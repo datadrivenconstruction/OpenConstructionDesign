@@ -9,14 +9,16 @@ use std::collections::BTreeMap;
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
+
+use crate::wtime::{to_std, StdTime, STD_EPOCH};
 
 #[derive(Clone)]
 struct Node {
     /// `None`: a chosen file whose bytes stay with the browser; only its size is known here.
     data: Option<Arc<Vec<u8>>>,
     len: u64,
-    modified: SystemTime,
+    modified: StdTime,
 }
 
 static STORE: Mutex<BTreeMap<PathBuf, Node>> = Mutex::new(BTreeMap::new());
@@ -44,9 +46,8 @@ fn missing(p: &Path) -> io::Error {
     io::Error::new(ErrorKind::NotFound, format!("{}: not found", p.display()))
 }
 
-fn now() -> SystemTime {
-    let since = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).unwrap_or_default();
-    UNIX_EPOCH + since
+fn now() -> StdTime {
+    to_std(web_time::SystemTime::now())
 }
 
 fn node(p: &Path) -> io::Result<Node> {
@@ -61,7 +62,7 @@ fn is_dir(p: &Path) -> bool {
 
 /// A chosen file whose bytes are not read yet: its size and time, `modified_ms` since 1970.
 pub fn announce(path: &Path, len: u64, modified_ms: u64) {
-    let modified = UNIX_EPOCH + Duration::from_millis(modified_ms);
+    let modified = STD_EPOCH + Duration::from_millis(modified_ms);
     store().insert(key(path), Node { data: None, len, modified });
 }
 
@@ -71,6 +72,15 @@ pub fn fill(path: &Path, bytes: Vec<u8>) {
     let modified = s.get(&key(path)).map_or_else(now, |n| n.modified);
     let len = bytes.len() as u64;
     s.insert(key(path), Node { data: Some(Arc::new(bytes)), len, modified });
+}
+
+/// Frees the bytes of every announced file of at least `min` bytes; names, sizes and times stay.
+pub fn release_all(under: &Path, min: u64) {
+    for (p, n) in store().iter_mut() {
+        if n.len >= min && p.starts_with(under) {
+            n.data = None;
+        }
+    }
 }
 
 /// Frees the bytes of `path` and keeps its name, size and time.
@@ -84,7 +94,7 @@ pub fn release(path: &Path) {
 pub struct Metadata {
     len: u64,
     dir: bool,
-    modified: SystemTime,
+    modified: StdTime,
 }
 
 impl Metadata {
@@ -98,7 +108,7 @@ impl Metadata {
     pub fn is_dir(&self) -> bool {
         self.dir
     }
-    pub fn modified(&self) -> io::Result<SystemTime> {
+    pub fn modified(&self) -> io::Result<StdTime> {
         Ok(self.modified)
     }
 }
@@ -107,7 +117,7 @@ pub fn metadata(p: impl AsRef<Path>) -> io::Result<Metadata> {
     let p = p.as_ref();
     match node(p) {
         Ok(n) => Ok(Metadata { len: n.len, dir: false, modified: n.modified }),
-        Err(_) if is_dir(p) => Ok(Metadata { len: 0, dir: true, modified: UNIX_EPOCH }),
+        Err(_) if is_dir(p) => Ok(Metadata { len: 0, dir: true, modified: STD_EPOCH }),
         Err(e) => Err(e),
     }
 }
@@ -177,7 +187,7 @@ pub struct File {
     path: PathBuf,
     data: Arc<Vec<u8>>,
     at: u64,
-    modified: SystemTime,
+    modified: StdTime,
     writes: bool,
 }
 
@@ -289,11 +299,16 @@ mod tests {
         announce(p, 4, 86_400_000);
         let m = metadata(p).unwrap();
         assert!(m.is_file() && m.len() == 4);
-        assert_eq!(m.modified().unwrap(), UNIX_EPOCH + Duration::from_secs(86_400));
+        assert_eq!(m.modified().unwrap(), STD_EPOCH + Duration::from_secs(86_400));
         assert_eq!(read(p).unwrap_err().kind(), ErrorKind::WouldBlock);
         fill(p, b"0\nSE".to_vec());
         assert_eq!(read("/webfs-a/./x/../plan.dxf").unwrap(), b"0\nSE");
-        assert_eq!(metadata(p).unwrap().modified().unwrap(), UNIX_EPOCH + Duration::from_secs(86_400));
+        assert_eq!(metadata(p).unwrap().modified().unwrap(), STD_EPOCH + Duration::from_secs(86_400));
+        release_all(Path::new("/webfs-a"), 5);
+        assert!(read(p).is_ok(), "a small file stays");
+        release_all(Path::new("/webfs-a"), 1);
+        assert!(read(p).is_err());
+        fill(p, b"0\nSE".to_vec());
         release(p);
         assert!(read(p).is_err() && metadata(p).unwrap().len() == 4);
         assert!(metadata("/webfs-a").unwrap().is_dir() && metadata("/webfs-none").is_err());
