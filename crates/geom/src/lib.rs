@@ -26,6 +26,7 @@ pub mod frame3;
 pub mod framing;
 mod grid;
 pub mod gsolid;
+pub mod tess;
 pub mod host;
 mod gsolid_vol;
 pub mod instance;

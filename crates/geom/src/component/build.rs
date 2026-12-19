@@ -34,13 +34,31 @@ impl Lod {
             Lod::Fine => FINE,
         }
     }
-    /// Segments per full turn.
+    /// Segments per full turn of an ordinary round (coarse stays under the smooth-shading crease).
     pub fn segments(self) -> usize {
         match self {
-            Lod::Coarse => 12,
+            Lod::Coarse => 24,
             Lod::Medium => 32,
             Lod::Fine => 64,
         }
+    }
+    /// Chord sag of this level (the medium one matches the view).
+    pub fn sag(self) -> f64 {
+        crate::gsolid::VIEW_SAG * Lod::Medium.segments() as f64 / self.segments() as f64
+    }
+    /// Segments per full turn of a round of radius `r`: the size rule of `look::scale_segments`,
+    /// refined so the chord stays within [`Lod::sag`] and the facet turn within `tess`.
+    pub fn turn_segments(self, r: f64) -> usize {
+        let base = super::look::scale_segments(self.segments(), r);
+        if !(r.is_finite() && r > 0.0) {
+            return base;
+        }
+        if self == Lod::Coarse {
+            let n = crate::tess::turn_segments_capped(r, self.sag(), base, crate::tess::SMALL_STEP);
+            let k = COARSE_SCALE.with(|c| c.get());
+            return if k < 1.0 { ((n as f64 * k / 4.0).floor() as usize * 4).max(8).min(n) } else { n };
+        }
+        crate::tess::turn_segments_capped(r, self.sag(), base, crate::tess::max_step(r))
     }
 }
 
@@ -238,7 +256,23 @@ fn seg_for(ps: &[&Profile], r: &Resolved, base: usize, what: &str) -> Result<usi
         let far = q.pts.iter().map(|x| (*x - q.centroid).len()).fold(0.0, f64::max);
         rad = Some(rad.map_or(far, |o| o.max(far)));
     }
-    Ok(rad.map_or(base, |x| look::scale_segments(base, x)))
+    Ok(rad.map_or(base, |x| lod_of(base).map_or_else(|| look::scale_segments(base, x), |l| l.turn_segments(x))))
+}
+
+thread_local! {
+    /// Share of the coarse facet count kept while a heavy body is rebuilt within its budget.
+    static COARSE_SCALE: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
+}
+
+fn with_coarse_scale<T>(k: f64, f: impl FnOnce() -> T) -> T {
+    let old = COARSE_SCALE.with(|c| c.replace(k));
+    let out = f();
+    COARSE_SCALE.with(|c| c.set(old));
+    out
+}
+
+fn lod_of(base: usize) -> Option<Lod> {
+    [Lod::Coarse, Lod::Medium, Lod::Fine].into_iter().find(|l| l.segments() == base)
 }
 
 /// Placement of one pattern copy: turn by the rotation `m` (rows) about the origin, then move by `t`.
@@ -619,7 +653,7 @@ fn shape(
                 return Err(gerr(name, "revolve profile crosses the axis (r < 0)"));
             }
             let full = th > TAU - 1e-9;
-            let seg = look::scale_segments(lod.segments(), p.pts.iter().map(|q| q.x).fold(0.0, f64::max));
+            let seg = lod.turn_segments(p.pts.iter().map(|q| q.x).fold(0.0, f64::max));
             let n = ((seg as f64 * th / TAU).ceil() as usize).max(3);
             let rings = if full { n } else { n + 1 };
             // x is a cyclic relabelling of z (winding kept); y keeps the (x, z) axis of `Extrude`
@@ -1262,7 +1296,36 @@ impl Family {
 
     /// `faults`: bad members are reported there and left out, not refused. `cut`: what is
     /// worked out about the voids.
+    /// `build_in_full`; at the coarse level a body over the medium triangle cap (many round
+    /// copies) is rebuilt with rounds of fewer facets, the count derived from that budget.
     pub(super) fn build_in(
+        &self,
+        r: &Resolved,
+        lod: Lod,
+        faults: Option<&mut Vec<Fault>>,
+        cut: Cut,
+    ) -> Result<Built, FamilyError> {
+        let watch = lod == Lod::Coarse && faults.is_none();
+        let mut b = self.build_in_full(r, lod, faults, cut)?;
+        let cap = look::tri_cap(Lod::Medium);
+        let mut scale = 1.0;
+        for _ in 0..3 {
+            let t = b.mesh.triangles.len();
+            if !watch || t <= cap {
+                break;
+            }
+            scale *= cap as f64 / t as f64 * 0.95;
+            let before = t;
+            let c = with_coarse_scale(scale, || self.build_in_full(r, lod, None, cut))?;
+            if c.mesh.triangles.len() >= before {
+                break;
+            }
+            b = c;
+        }
+        Ok(b)
+    }
+
+    fn build_in_full(
         &self,
         r: &Resolved,
         lod: Lod,

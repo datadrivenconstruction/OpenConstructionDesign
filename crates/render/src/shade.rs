@@ -3,12 +3,18 @@
 //! Smooth shading of round bodies: a corner takes the mean normal of the faces that meet there
 //! at a shallow angle, so a cylinder or sphere shades round without more triangles.
 
-use crate::scene::{SceneMesh, TAG_SMOOTH};
+use crate::scene::{is_rgb_face, SceneMesh, TAG_RGB_SMOOTH, TAG_SMOOTH};
 use glam::Vec3;
 use std::collections::HashMap;
 
-/// Faces meeting at more than this angle keep a hard edge (the same limit as the drawn creases).
-const SMOOTH_COS: f32 = 0.906; // 25 degrees
+/// Faces meeting at more than this angle keep a hard edge; the same as `ddc_geom::tess::CREASE_DEG`,
+/// above every facet turn of a tessellated round.
+pub const CREASE_DEG: f32 = 30.0;
+
+/// Cosine of [`CREASE_DEG`].
+pub fn crease_cos() -> f32 {
+    CREASE_DEG.to_radians().cos()
+}
 /// Larger meshes keep flat shading: the hashing is not worth it for them.
 const MAX_TRIS: usize = 40_000;
 
@@ -20,9 +26,9 @@ fn key(p: Vec3) -> K {
 }
 
 /// Per corner normals when at least one corner differs from its face normal, else `None`.
-/// Only plain face tags are smoothed (not colour, foliage, line or section tags).
+/// Plain and colour (service) face tags are smoothed, not foliage, line or section tags.
 pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
-    if m.tag & 0xF000_0000 != 0 || m.tag == crate::scene::TAG_GLASS || m.triangles.len() > MAX_TRIS || m.triangles.len() < 8 {
+    if (m.tag & 0xF000_0000 != 0 && !is_rgb_face(m.tag)) || m.tag == crate::scene::TAG_GLASS || m.triangles.len() > MAX_TRIS || m.triangles.len() < 8 {
         return None;
     }
     let tris: Vec<([Vec3; 3], Vec3)> = m
@@ -33,13 +39,23 @@ pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
             (p, (p[1] - p[0]).cross(p[2] - p[0]))
         })
         .collect();
-    let mut at: HashMap<K, Vec<Vec3>> = HashMap::new();
+    // faces at a corner form smooth groups (seed normal, area-weighted sum): a face joins the
+    // first group whose seed is within the crease, so a corner has one normal per group and
+    // packed vertices stay shared
+    let smooth_cos = crease_cos();
+    let group = |gs: &[(Vec3, Vec3)], f: Vec3| gs.iter().position(|g| g.0.dot(f) >= smooth_cos);
+    let mut at: HashMap<K, Vec<(Vec3, Vec3)>> = HashMap::new();
     for (p, c) in &tris {
-        if c.length_squared() == 0.0 {
+        let f = c.normalize_or_zero();
+        if f == Vec3::ZERO {
             continue;
         }
         for q in p {
-            at.entry(key(*q)).or_default().push(*c);
+            let gs = at.entry(key(*q)).or_default();
+            match group(gs, f) {
+                Some(i) => gs[i].1 += *c,
+                None => gs.push((f, *c)),
+            }
         }
     }
     let mut changed = false;
@@ -51,13 +67,8 @@ pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
                 if f == Vec3::ZERO {
                     return f;
                 }
-                let mut s = Vec3::ZERO;
-                for o in &at[&key(q)] {
-                    if o.normalize_or_zero().dot(f) >= SMOOTH_COS {
-                        s += *o;
-                    }
-                }
-                let n = s.normalize_or(f);
+                let gs = &at[&key(q)];
+                let n = group(gs, f).map_or(f, |i| gs[i].1.normalize_or(f));
                 if n.dot(f) < 0.99999 {
                     changed = true;
                 }
@@ -70,7 +81,11 @@ pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
 
 /// The tag of a smooth shaded face (the shader reads the interpolated normal).
 pub fn smooth_tag(tag: u32) -> u32 {
-    tag | TAG_SMOOTH
+    if is_rgb_face(tag) {
+        tag | TAG_RGB_SMOOTH
+    } else {
+        tag | TAG_SMOOTH
+    }
 }
 
 #[cfg(test)]
@@ -115,9 +130,46 @@ mod tests {
     }
 
     #[test]
-    fn colour_and_foliage_tags_stay_flat() {
+    fn coarse_facets_are_smooth_and_real_edges_stay_sharp() {
+        // the coarse level gives 24 facets (15 degrees); a 36 degree turn is a real edge
+        assert!(corner_normals(&tube(24)).is_some());
+        assert!(corner_normals(&tube(10)).is_none());
+        assert!((crease_cos() - 30f32.to_radians().cos()).abs() < 1e-6);
+    }
+
+    #[test]
+    fn realistic_style_shades_round_bodies_with_corner_normals() {
+        let src = include_str!("realistic.wgsl");
+        assert!(src.contains("if (smooth_face(i.tag)) { n = normalize(i.snrm); }"));
+        assert!(include_str!("mesh.wgsl").contains("smooth_face(i.tag)"));
+        assert!(include_str!("common.wgsl").contains("fn smooth_face("));
+    }
+
+    #[test]
+    fn foliage_tags_stay_flat() {
         let mut m = tube(24);
-        m.tag = crate::scene::tag_rgb([200, 10, 10], false);
+        m.tag = crate::scene::tag_foliage([200, 10, 10]);
         assert!(corner_normals(&m).is_none());
+    }
+
+    #[test]
+    fn service_colour_meshes_get_smooth_normals_and_their_boxes_stay_flat() {
+        let mut m = tube(48);
+        m.tag = crate::scene::tag_rgb([200, 10, 11], false);
+        assert!(corner_normals(&m).is_some(), "pipes and ducts shade round");
+        assert!(crate::scene::is_smooth(smooth_tag(m.tag)));
+        assert!(!crate::scene::is_smooth(crate::scene::flat_tag(m.tag)), "an odd blue is not smooth");
+        let mut v = vec![];
+        crate::chunks::tri_vertices(&m, &mut v);
+        assert!(v.iter().all(|x| crate::scene::is_smooth(x.tag)));
+        let mut b = tube(4);
+        b.tag = m.tag;
+        b.triangles.extend(b.triangles.clone());
+        let mut v = vec![];
+        crate::chunks::tri_vertices(&b, &mut v);
+        assert!(v.iter().all(|x| !crate::scene::is_smooth(x.tag)), "a rectangular duct keeps flat faces");
+        let t = crate::scene::tag_rgb([90, 90, 91], true);
+        assert!(crate::scene::is_smooth(smooth_tag(t)), "translucent shells too");
+        assert!(!crate::scene::is_smooth(crate::scene::tag_foliage([60, 120, 51])));
     }
 }
