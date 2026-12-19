@@ -169,7 +169,8 @@ impl Track {
         let e = r * r / 2.0 * (d - d.sin());
         let t = d.abs();
         let far = if t < 1e-2 { r } else { 4.0 * r * (t / 2.0).sin().powi(3) / (3.0 * (t - t.sin())) };
-        let mid = (u + v).normalized();
+        let w = u + v;
+        let mid = w * (1.0 / w.len().max(1e-12));
         self.beyond += e;
         self.moment = self.moment + (v2(c.x, c.y) + mid * far) * e;
     }
