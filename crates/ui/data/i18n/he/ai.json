@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "מחפש רק במחשב זה שרתי Ollama (פורט 11434) ו-LM Studio (פורט 1234). שום דבר לא נשלח לאינטרנט.",
  "ai.simple.detecting": "מחפש שרתים מקומיים…",
  "ai.simple.local_none": "לא נמצא שרת בפורטים 11434 או 1234. הפעל את Ollama או את LM Studio, ואז חפש שוב.",
- "ai.simple.local_no_models": "{server} פועל, אך עדיין אין בו מודלים. הורד מודל ב-{server}, ואז חפש שוב.",
- "ai.tool.plan_rooms": "תוכניות הקומה בעריכה"
+ "ai.simple.local_no_models": "{server} פועל, אך עדיין אין בו מודלים. הורד מודל ב-{server}, ואז חפש שוב."
 }

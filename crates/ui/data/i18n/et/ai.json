@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "Otsitakse ainult sellel arvutil Ollamat (port 11434) ja LM Studiot (port 1234). Mitte midagi ei saadeta internetti.",
  "ai.simple.detecting": "Kohalikke servereid otsitakse…",
  "ai.simple.local_none": "Pordilt 11434 ega 1234 serverit ei leitud. Käivita Ollama või LM Studio ja otsi uuesti.",
- "ai.simple.local_no_models": "{server} töötab, kuid mudeleid pole veel. Laadi üks alla rakenduses {server} ja otsi uuesti.",
- "ai.tool.plan_rooms": "Korruseplaanide koostamine"
+ "ai.simple.local_no_models": "{server} töötab, kuid mudeleid pole veel. Laadi üks alla rakenduses {server} ja otsi uuesti."
 }

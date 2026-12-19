@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "Caută doar pe acest calculator Ollama (portul 11434) și LM Studio (portul 1234). Nimic nu este trimis pe internet.",
  "ai.simple.detecting": "Se caută servere locale…",
  "ai.simple.local_none": "Nu s-a găsit niciun server pe porturile 11434 sau 1234. Porniți Ollama sau LM Studio, apoi căutați din nou.",
- "ai.simple.local_no_models": "{server} rulează, dar nu are încă modele. Descărcați unul în {server}, apoi căutați din nou.",
- "ai.tool.plan_rooms": "Se întocmesc planurile"
+ "ai.simple.local_no_models": "{server} rulează, dar nu are încă modele. Descărcați unul în {server}, apoi căutați din nou."
 }

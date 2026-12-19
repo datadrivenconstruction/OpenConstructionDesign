@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "Traži samo na ovom računalu Ollama (port 11434) i LM Studio (port 1234). Ništa se ne šalje na internet.",
  "ai.simple.detecting": "Tražim lokalne poslužitelje…",
  "ai.simple.local_none": "Nije pronađen poslužitelj na portovima 11434 ili 1234. Pokrenite Ollama ili LM Studio, zatim ponovno pretražite.",
- "ai.simple.local_no_models": "{server} je pokrenut, ali nema modela. Preuzmite jedan u {server}, zatim ponovno pretražite.",
- "ai.tool.plan_rooms": "Izrada tlocrta"
+ "ai.simple.local_no_models": "{server} je pokrenut, ali nema modela. Preuzmite jedan u {server}, zatim ponovno pretražite."
 }

@@ -369,6 +369,5 @@
  "ai.simple.detect_tip": "Busca solo en este equipo Ollama (puerto 11434) y LM Studio (puerto 1234). No se envía nada a internet.",
  "ai.simple.detecting": "Buscando servidores locales…",
  "ai.simple.local_none": "No hay servidor en los puertos 11434 ni 1234. Inicie Ollama o LM Studio y busque de nuevo.",
- "ai.simple.local_no_models": "{server} está en marcha pero aún no tiene modelos. Descargue uno en {server} y busque de nuevo.",
- "ai.tool.plan_rooms": "Distribuyendo plantas"
+ "ai.simple.local_no_models": "{server} está en marcha pero aún no tiene modelos. Descargue uno en {server} y busque de nuevo."
 }

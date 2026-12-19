@@ -96,6 +96,5 @@
  "api.cmd.open_sample": "Abrir o projeto de exemplo",
  "api.cmd.list_versions": "Listar as versões guardadas do projeto",
  "api.cmd.compare_versions": "Comparar duas versões guardadas",
- "api.cmd.restore_version": "Pedir para restaurar uma versão guardada",
- "api.cmd.plan_rooms": "Plantas a partir de uma lista de compartimentos, com os seus números"
+ "api.cmd.restore_version": "Pedir para restaurar uma versão guardada"
 }

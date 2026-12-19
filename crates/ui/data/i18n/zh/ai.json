@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "仅在本机查找 Ollama（端口 11434）和 LM Studio（端口 1234）。不会向互联网发送任何内容。",
  "ai.simple.detecting": "正在查找本地服务器…",
  "ai.simple.local_none": "在端口 11434 或 1234 上未找到服务器。请启动 Ollama 或 LM Studio，然后重新查找。",
- "ai.simple.local_no_models": "{server} 正在运行，但尚无模型。请在 {server} 中下载模型，然后重新查找。",
- "ai.tool.plan_rooms": "正在布置平面图"
+ "ai.simple.local_no_models": "{server} 正在运行，但尚无模型。请在 {server} 中下载模型，然后重新查找。"
 }

@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "Chỉ tìm trên máy tính này máy chủ Ollama (cổng 11434) và LM Studio (cổng 1234). Không có gì được gửi lên internet.",
  "ai.simple.detecting": "Đang tìm máy chủ cục bộ…",
  "ai.simple.local_none": "Không tìm thấy máy chủ nào ở cổng 11434 hoặc 1234. Hãy khởi động Ollama hoặc LM Studio, rồi tìm lại.",
- "ai.simple.local_no_models": "{server} đang chạy nhưng chưa có mô hình nào. Hãy tải một mô hình trong {server}, rồi tìm lại.",
- "ai.tool.plan_rooms": "Đang bố trí mặt bằng"
+ "ai.simple.local_no_models": "{server} đang chạy nhưng chưa có mô hình nào. Hãy tải một mô hình trong {server}, rồi tìm lại."
 }

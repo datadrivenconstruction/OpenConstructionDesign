@@ -96,6 +96,5 @@
  "api.cmd.open_sample": "打开示例项目",
  "api.cmd.list_versions": "列出项目中保留的版本",
  "api.cmd.compare_versions": "比较两个保留的版本",
- "api.cmd.restore_version": "请求恢复一个保留的版本",
- "api.cmd.plan_rooms": "根据房间清单生成平面图及其指标"
+ "api.cmd.restore_version": "请求恢复一个保留的版本"
 }

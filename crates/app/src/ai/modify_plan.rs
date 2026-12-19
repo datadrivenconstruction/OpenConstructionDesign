@@ -1853,12 +1853,5 @@ fn compile_scene(
     if !keys.is_empty() {
         super::plan::compile_delete(cx, &keys, out)?;
     }
-    super::plan::compile_create(cx, s.slot0, &items, out)?;
-    if s.flips.is_empty() {
-        return Ok(());
-    }
-    let door = |i: &usize| super::plan::ElRef { cat: "door".into(), id: super::plan::IdOrNew::New(s.slot0 + *i as u32) };
-    let doors = Targets::Refs(s.flips.iter().map(door).collect());
-    compile(cx, &doors, &ModifyAct::Flip { hand: true }, out)?;
-    compile(cx, &doors, &ModifyAct::Flip { hand: false }, out)
+    super::plan::compile_create(cx, s.slot0, &items, out)
 }

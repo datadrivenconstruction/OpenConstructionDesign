@@ -96,6 +96,5 @@
  "api.cmd.list_groups": "Elementgruppen mit Instanzen und Mitgliedern auflisten",
  "api.cmd.list_boundary_links": "Umrisskanten und die Wände, denen sie folgen, auflisten",
  "api.cmd.render_sheet": "Offscreen-Bild eines Zeichnungsblatts",
- "api.cmd.check_layout": "Türfreiraum, Erreichbarkeit und Raumbreite",
- "api.cmd.plan_rooms": "Grundrisse aus einer Raumliste, mit Kennzahlen"
+ "api.cmd.check_layout": "Türfreiraum, Erreichbarkeit und Raumbreite"
 }
