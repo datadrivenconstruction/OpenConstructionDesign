@@ -636,6 +636,13 @@ fn the_plan_does_not_depend_on_where_the_outline_stands() {
 fn the_plans_are_the_same_on_every_platform() {
     let fnv = |s: &str| s.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
     let got: Vec<String> = briefs().iter().map(|(n, v)| format!("{n} {:016x}", fnv(&format!("{:?}", plans(v))))).collect();
-    let pinned = ["clinic 0", "office 0", "school 0", "house 0", "hotel 0", "flats 0"];
+    let pinned = [
+        "clinic ec88a6029da5d53a",
+        "office 5d258dedeef48fd3",
+        "school 9ab56236a0c61bb2",
+        "house a5dde9ebbc25166a",
+        "hotel 86ffb981f0681b56",
+        "flats d4b42cdb97f53a10",
+    ];
     assert_eq!(got, pinned);
 }
