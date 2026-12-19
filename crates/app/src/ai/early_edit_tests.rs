@@ -19,8 +19,12 @@ fn ask() -> J {
     json!({"target": {"filter": "wall"}, "group_by": "cat"})
 }
 
-/// The file opened as the window opens it, some frames, one edit.
+/// The file opened as the window opens it, some frames, one edit. Not `large`: a file without
+/// the mark, so its edit recomputes the whole model directly.
 fn edited(path: &str, lv: i64, walls: &[i64], large: bool) -> Editor {
+    if !large {
+        Model::open(path).unwrap().sql().execute_batch("PRAGMA user_version=0").unwrap();
+    }
     let mut ed = Editor::new_in_memory().unwrap();
     ed.swap_model(Model::open(path).unwrap(), Some(lv)).unwrap();
     if large {
