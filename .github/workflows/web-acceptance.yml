@@ -1,0 +1,74 @@
+# Throwaway: the build part of web-erp-release.yml; nothing is signed, uploaded or published.
+name: web-acceptance
+on:
+  push:
+    branches: ['pick/webcheck-keep-*']
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  WEB_VERSION: 0.0.1-web.1
+  ERP_COMMIT: 8667ba4d1db439798611c2e8515b0c3b2af616cc
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: version format
+        run: echo "$WEB_VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+-web\.[0-9]+'
+      - name: toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.95.0
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen minisign
+          pip install brotli cryptography httpx
+          want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          curl -sSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          echo "WASM_BINDGEN=$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" >> "$GITHUB_ENV"
+      - name: release version (this checkout only)
+        run: |
+          awk -v v="$WEB_VERSION" '/^\[workspace.package\]/ {s=1} s && /^version = / && !d {print "version = \"" v "\""; d=1; next} {print}' Cargo.toml > Cargo.toml.new
+          mv Cargo.toml.new Cargo.toml
+          grep -n "^version" Cargo.toml | head -2
+      - name: build bundle
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+          CARGO_TARGET_DIR: ${{ runner.temp }}/tgt
+          BUNDLE_JOBS: "4"
+          PYTHON: python3
+        run: /usr/bin/time -v bash tools/web/build_bundle.sh
+      - name: the editor keeps running past the autosave interval
+        run: |
+          pip install playwright
+          python3 tools/web/stop_test.py dist/web-editor --channel chrome
+      - name: zip and feed
+        run: python3 tools/web/bundle_manifest.py release dist/web-editor --tag "v$WEB_VERSION" --out dist/web-release
+      - name: verify with the ERP installer code
+        run: |
+          mkdir -p "$RUNNER_TEMP/erp/app/core" "$RUNNER_TEMP/erp/app/modules/design"
+          cd "$RUNNER_TEMP/erp"
+          base="https://raw.githubusercontent.com/datadrivenconstruction/OpenConstructionERP/$ERP_COMMIT/backend/app/modules/design"
+          curl -fsSL "$base/web_release.py" -o app/modules/design/web_release.py
+          curl -fsSL "$base/data/web-release.pub" -o web-release.pub
+          touch app/__init__.py app/core/__init__.py app/modules/__init__.py app/modules/design/__init__.py
+          printf 'class UnsafeUrlError(Exception):\n    pass\nasync def resolve_and_validate_external_url(url):\n    return url\n' > app/core/url_safety.py
+          printf 'class DesignSettings: pass\ndef get_design_settings(): return DesignSettings()\n' > app/modules/design/settings.py
+          cat > check.py <<'PY'
+          import hashlib, json, sys, tempfile
+          from pathlib import Path
+          from app.modules.design import web_release as w
+          out = Path(sys.argv[1])
+          feed = w.parse_feed(json.loads((out / "latest-web.json").read_text()), 200 * 1024**2)
+          z = out / feed.zip_url.rsplit("/", 1)[1]
+          data = z.read_bytes()
+          assert len(data) == feed.zip_bytes and hashlib.sha256(data).hexdigest() == feed.zip_sha256
+          inst = w.unpack(z, Path(tempfile.mkdtemp()), 800 * 1024**2)
+          print("feed", feed.version, feed.tag, "bridge", feed.bridge, "ok:", w.bridge_ok(feed.bridge))
+          print("unpacked", inst.version, inst.entry, len(inst.files), "files", inst.bytes, "bytes")
+          PY
+          python3 check.py "$GITHUB_WORKSPACE/dist/web-release"
+      - name: what came out
+        run: ls -la dist/web-release && unzip -l dist/web-release/*.zip | grep -E 'wasm|files' && cat dist/web-release/latest-web.json
