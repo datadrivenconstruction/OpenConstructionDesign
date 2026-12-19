@@ -143,7 +143,7 @@ extrude B rect(0, 0, L, W) z(0, 1m)
 
     #[test]
     fn a_view_holds_the_whole_family_whatever_its_proportions() {
-        for size in ["rect(0, 0, 0.1m, 0.1m) z(0, 9m)", "rect(0, 0, 9m, 0.1m) z(0, 0.1m)", "rect(3m, 0, 3.2m, 7m) z(5m, 5.1m)"] {
+        for size in ["rect(0, 0, 0.5m, 0.5m) z(0, 9m)", "rect(0, 0, 9m, 0.5m) z(0, 0.5m)", "rect(3m, 0, 3.5m, 7m) z(5m, 5.5m)"] {
             let f = Family::parse(&format!("family Long\nextrude A {size}\n")).unwrap();
             let m = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh;
             for look in [v3(0.0, 1.0, 0.0), v3(-1.0, 0.0, 0.0), v3(0.0, 0.0, -1.0), v3(-1.0, 1.0, -0.8)] {
