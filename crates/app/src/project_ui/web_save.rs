@@ -135,11 +135,7 @@ pub(super) fn open(a: &mut EditorApp, path: PathBuf) {
 
 /// The file starts with the SQLite header; only its first 100 bytes are read, not the whole file.
 fn has_sqlite_header(path: &std::path::Path) -> bool {
-    use std::io::Read;
-    let mut head = Vec::with_capacity(100);
-    ddc_model::fs::File::open(path).and_then(|f| f.take(100).read_to_end(&mut head)).is_ok()
-        && head.len() == 100
-        && head.starts_with(b"SQLite format 3\0")
+    ddc_model::fs::read(path).is_ok_and(|b| b.starts_with(b"SQLite format 3\0"))
 }
 
 #[cfg(test)]
