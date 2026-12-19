@@ -35,7 +35,9 @@ pub mod delete_deps;
 pub mod hist;
 pub mod opening_fill;
 pub mod levels;
+pub(crate) mod index_bg;
 pub(crate) mod level_scenes;
+pub(crate) mod storeys_bg;
 pub mod ops_run;
 pub mod family_swap;
 pub mod wall_mass;
@@ -402,7 +404,7 @@ pub struct Editor {
     /// snapshot that reads elements per level does not build them.
     pub scene_one_level: bool,
     /// Cut wall bodies by their geometric input, shared by the storeys of a typical floor.
-    pub wall_cuts: crate::wall_cuts::WallCuts,
+    pub wall_cuts: std::sync::Arc<crate::wall_cuts::WallCuts>,
     /// Underlay: wall outlines of the level below (faded); a toggle.
     pub underlay: Vec<Vec<Vec<V2>>>,
     pub underlay_on: bool,
@@ -419,6 +421,8 @@ pub struct Editor {
     pub hosted: crate::rebar_scene::Shown,
     /// The running heavy edit: computed on a worker, applied here as one undo step.
     pub heavy: Option<crate::heavy::Heavy>,
+    /// The recompute index of a large model just opened (`index_bg`).
+    pub(crate) index_job: index_bg::IndexJob,
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
@@ -623,6 +627,7 @@ impl Editor {
             struct_fp: Default::default(),
             hosted: Default::default(),
             heavy: None,
+            index_job: Default::default(),
             bg: false,
             undo: vec![],
             redo: vec![],
@@ -680,6 +685,7 @@ impl Editor {
         drop(old);
         // whatever this is, it is not the open file: Save must not write it there
         self.project.detach(&self.model);
+        self.index_job = Default::default();
         crate::ai::mcp_bridge::on_model_replaced();
         crate::roof_edge_tools::reset();
         self.undo.clear();

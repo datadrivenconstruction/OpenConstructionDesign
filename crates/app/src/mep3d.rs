@@ -220,6 +220,20 @@ impl Big {
         self.comp_src.clone_from(&other.comp_src);
     }
 
+    /// The next scene builds the architecture anew, not only places it.
+    pub(crate) fn arch_due(&self, ed: &Editor) -> bool {
+        let Some(h) = self.head else { return true };
+        let ch = ed.model.changes_since(h);
+        self.key != Some((ed.level, ed.elevation.to_bits(), ed.scene_one_level))
+            || ch.all
+            || ch.rows.keys().any(|t| !NON_ARCH.contains(&t.as_str()))
+    }
+
+    /// Model change, level and elevation bits of the last scene.
+    pub(crate) fn built_at(&self) -> Option<(u64, i64, u64)> {
+        Some((self.head?, self.key?.0, self.key?.1))
+    }
+
     fn lang(&self) -> Lang {
         self.lang.unwrap_or_else(crate::ui_lang)
     }
@@ -548,7 +562,8 @@ pub fn scene(ed: &mut Editor) -> Scene {
     let mut tm = Timing::default();
 
     let t = Instant::now();
-    if fresh || ch.rows.keys().any(|t| !NON_ARCH.contains(&t.as_str())) {
+    let grown = big.storeys.take_grown();
+    if fresh || grown || ch.rows.keys().any(|t| !NON_ARCH.contains(&t.as_str())) {
         if big.key != Some(key) || big.aslots.back.len() > (SPAN / 2) as usize {
             big.aslots = ArchSlots::default();
         }
