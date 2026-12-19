@@ -537,7 +537,7 @@ fn windows(sh: &Shape, st: &Storey, k: usize, i: usize) -> Vec<(P, P)> {
         // (start of the facade, its direction, middle of the stretch, the widest window there)
         let free: Vec<(P, P, f64, f64)> = ed[at..at + n]
             .iter()
-            .flat_map(|(a, b)| free_of(st, *a, *b).into_iter().map(|(x, y)| (*a, unit(sub(*b, *a)), (x + y) / 2.0, y - x - 0.5)))
+            .flat_map(|(a, b)| free_of(st, *a, *b).into_iter().map(move |(x, y)| (*a, unit(sub(*b, *a)), (x + y) / 2.0, y - x - 0.5)))
             .collect();
         at += n;
         let room: f64 = free.iter().map(|f| f.3).sum();

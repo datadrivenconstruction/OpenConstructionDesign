@@ -815,8 +815,12 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         };
         let mut stairs: Vec<Flight> = vec![];
         for (j, s) in l["stairs"].as_array().into_iter().flatten().enumerate() {
-            if let (Some(foot), Some(d), Some(w)) = (pair(&s["at"]), pair(&s["dir"]), finite(&s["width"])) {
-                stairs.push(Flight { path: format!("{path}.stairs[{j}]"), foot, toward: (foot.0 + d.0, foot.1 + d.1), back: Some((s["left"] == true, w)) });
+            let path = format!("{path}.stairs[{j}]");
+            match (pair(&s["at"]), pair(&s["dir"]), finite(&s["width"])) {
+                (Some(foot), Some(d), Some(w)) if w > 0.0 && d != (0.0, 0.0) => {
+                    stairs.push(Flight { path, foot, toward: (foot.0 + d.0, foot.1 + d.1), back: Some((s["left"] == true, w)) });
+                }
+                _ => p.add(path, "needs at [x, y], dir [x, y] and width in metres"),
             }
         }
         let stair = match &l["stair"] {
