@@ -852,7 +852,7 @@ fn join_selected_is_one_step_and_respects_priority() {
 }
 
 /// 30 storeys of 34 columns on a slab: 1020 columns. A column stands on its slab and reaches up
-/// to the next one, so every column but those of the top storey meets two slabs.
+/// to the next one, so every column but those of the top storey meets two slabs and the column on it.
 fn tower(m: &mut Model, b: &Base) -> Vec<(&'static str, i64)> {
     let mut items = vec![];
     for s in 0..30 {
@@ -880,7 +880,7 @@ fn join_selected_takes_a_tower_of_a_thousand_columns_in_one_step() {
     let items = tower(&mut m, &b);
     let (before, top) = (content_hash(&m), m.op_top().unwrap());
     let n = m.join_selected(&items).unwrap();
-    assert!((1020..=2040).contains(&n), "{n} pairs");
+    assert_eq!(n, 30 * 34 + 2 * 29 * 34, "own slab, the slab above, the column above");
     assert_eq!((m.joins().unwrap().len(), m.op_top().unwrap()), (n, top + 1), "one journal entry");
     assert!(m.joins().unwrap().iter().all(|j| j.0 .0 == "col"), "columns cut slabs");
     assert!(m.join_selected(&items).is_err(), "nothing is left to join");
