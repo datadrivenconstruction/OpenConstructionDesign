@@ -18,6 +18,8 @@ use super::{dashed, hatch_rings, Mark, Pen, Weights, HATCH};
 const PX_MM: f64 = 0.25;
 /// Spacing and dash of the "dots" pattern on paper, mm.
 const DOTS_STEP: f64 = 2.5;
+/// Step of the strokes in a cut of unknown material, mm.
+const NEUTRAL_STEP: f64 = 3.0;
 const DOTS_DASH: [f64; 2] = [0.2, 2.3];
 
 /// Pixels per mm for judging whether a line pattern is readable on paper.
@@ -114,7 +116,7 @@ impl ViewStyle {
             ViewPrim::Edge { table, element, .. } => {
                 matches!(*table, "mep_run" | "elec_circuit" | "elec_cable") || site.contains(&(*table, *element))
             }
-            ViewPrim::SectionCut { table, .. } => *table == "mep_run",
+            ViewPrim::SectionCut { table, element, .. } => *table == "mep_run" || *table == "comp" && site.contains(&(*table, *element)),
             _ => false,
         }
     }
@@ -142,6 +144,7 @@ impl ViewStyle {
         pen: &mut Pen<'_>,
         rs: &[Vec<[f64; 2]>],
         material: &str,
+        built: bool,
         weight: f64,
     ) {
         if self.paint.detail == DetailLevel::Coarse {
@@ -151,6 +154,13 @@ impl ViewStyle {
             .hatches
             .get(material)
             .map_or_else(|| material_default_hatch(material), String::as_str);
+        // a cut wall or slab of a material nobody knows is still cut: wide plain strokes
+        if built && matches!(key, "none" | "") && !ddc_model::material_hatch::names_a_class(material) {
+            for s in hatch_rings(rs, 45.0, NEUTRAL_STEP) {
+                pen.line(s.to_vec(), false, weight, HATCH);
+            }
+            return;
+        }
         if is_lib_hatch(key) {
             self.lib_hatch(pen, rs, &key[LIB_HATCH_PREFIX.len()..], weight);
             return;
@@ -453,6 +463,23 @@ mod tests {
         assert!(matches!(&marks[1].1, Mark::Line { rgb: Some(_), .. }));
     }
 
+    /// An imported wall names a material the library does not know: the cut still reads as one. A
+    /// class drawn plain, and a cut that is no part of the building, stay plain.
+    #[test]
+    fn a_cut_of_an_unknown_material_gets_a_neutral_hatch() {
+        let mut st = plain();
+        st.hatches.insert("zzz unknown".into(), "none".into());
+        let ring = [vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]]];
+        let lines = |m: &str, built: bool| {
+            let mut out = vec![];
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, m, built, 0.1);
+            out.len()
+        };
+        assert!(lines("zzz unknown", true) > 3 && lines("", true) > 3);
+        assert_eq!((lines("zzz unknown", false), lines("", false)), (0, 0));
+        assert!(lines("Brick", true) > 0);
+    }
+
     /// Every built-in material hatch prints as it shows on screen: none of them leaves a cut
     /// blank, and each draws its own pattern.
     #[test]
@@ -467,7 +494,7 @@ mod tests {
             let mut st = styled(StyleOverride::default());
             st.hatches.insert("m".into(), (*k).to_string());
             let mut out = vec![];
-            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, "m", 0.1);
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, "m", true, 0.1);
             assert!(out.len() >= 10, "{k}: {} strokes", out.len());
             assert!(out.iter().all(|m| matches!(&m.1, Mark::Line { layer: HATCH, .. })), "{k}");
             let shape: Vec<String> = out
