@@ -1,0 +1,7 @@
+family Curved Handle
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude Base rrect(-60mm, -45mm, 420mm, 45mm, 12mm) z(0, 18mm) mat("Oak")
+sweep Grip circle(0, 0, 12mm) path(0,0,18mm, 0,0,120mm, 60mm,0,230mm, 180mm,0,265mm, 300mm,0,230mm, 360mm,0,120mm, 360mm,0,18mm) curve(spline) mat("Steel")

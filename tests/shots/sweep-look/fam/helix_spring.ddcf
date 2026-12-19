@@ -1,0 +1,8 @@
+family Helix Spring
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude Bottom circle(0, 0, 75mm) z(0, 8mm) mat("Steel")
+sweep Coil circle(0, 0, 6mm) helix(60mm, 30mm, 8, 0, 0, 14mm) mat("Steel")
+extrude Top circle(0, 0, 75mm) z(254mm, 262mm) mat("Steel")

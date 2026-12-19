@@ -19,6 +19,8 @@
 //! revolve Ball poly(0,-20mm, 20mm,-20mm, 20mm,20mm, 0,20mm) axis(0, 50mm) dir(x)  # about a horizontal axis
 //! extrude Arm rect(0, -8mm, 120mm, 8mm) z(80mm, 86mm) turn(Angle, 0, 0)  # turned in plan by a parameter
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
+//! sweep Grip circle(0, 0, 12mm) path(0,0,0, 60mm,0,80mm, 0,0,160mm) curve(spline)  # curve(arc), bulge(b, ..),
+//!                               # helix(r, pitch, turns), twist(a), up(x, y, z), scale(s), end outline, closed
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 //! loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm) smooth(3)  # any outlines: smooth(1|2|3), path(x,y,z per outline)
 //! loft Shade circle(0,0,R) circle(0,0,r) z(0, H) thick(3mm) side(in) cap(first)  # sheet: side(out|in|both), open poly(...)
@@ -73,6 +75,8 @@ mod smooth_tests;
 mod skin_tests;
 #[cfg(test)]
 mod pattern_tests;
+#[cfg(test)]
+mod sweep_tests;
 pub mod source;
 pub mod table;
 #[cfg(test)]
@@ -371,6 +375,8 @@ pub enum Shape {
         path: Vec<[Expr; 3]>,
         /// `round(r)`: every corner of the path bent on an arc of this centre-line radius.
         bend: Option<Expr>,
+        /// Curved path, frame and changing section; `None` is the plain polyline sweep.
+        more: Option<Box<SweepMore>>,
     },
     /// Linear loft between two profiles with the same vertex count; axes are as in `Extrude`.
     Blend {
@@ -447,6 +453,48 @@ impl Skin {
             }
         };
         v.extend(&self.thick);
+        v
+    }
+}
+
+/// How the points of a sweep's `path` are joined: `curve(line|arc|spline)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PathCurve {
+    /// Straight legs, mitred at the corners (or bent by `round`, or arcs by `bulge`).
+    #[default]
+    Line,
+    /// Start, through, end, through, end ...: a circular arc through each three points.
+    Arc,
+    /// Smooth Catmull-Rom spline through every point.
+    Spline,
+}
+
+/// Sweep clauses beyond profile, path and bend: `curve`, `bulge`, `helix`, `twist`, `up`,
+/// `scale`, a second (end) outline and `closed`.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct SweepMore {
+    pub curve: PathCurve,
+    /// One bulge per path leg: tan(arc angle / 4), positive counter-clockwise seen from `up` (DXF).
+    pub bulge: Vec<Expr>,
+    /// `helix(r, pitch, turns[, cx, cy, z0])` instead of a path: about a vertical axis.
+    pub helix: Vec<Expr>,
+    /// Turn of the section about the path from start to end.
+    pub twist: Option<Expr>,
+    /// Direction the section's v axis starts from (default +z).
+    pub up: Option<[Expr; 3]>,
+    /// Size of the section at the end over its size at the start, linear along the path.
+    pub scale: Option<Expr>,
+    /// Outline at the end, blended linearly from the first one.
+    pub end: Option<Profile>,
+    /// The path is a loop: no caps, the last point joins the first.
+    pub closed: bool,
+}
+
+impl SweepMore {
+    fn exprs(&self) -> Vec<&Expr> {
+        let mut v: Vec<&Expr> = self.bulge.iter().chain(&self.helix).chain(&self.twist).chain(self.up.iter().flatten()).collect();
+        v.extend(self.scale.iter());
+        v.extend(self.end.iter().flat_map(|p| p.exprs()));
         v
     }
 }
@@ -1785,9 +1833,10 @@ impl Solid {
                 v.extend(skin.iter().flat_map(|k| k.exprs()));
                 v
             }
-            Shape::Sweep { profile, path, bend } => {
+            Shape::Sweep { profile, path, bend, more } => {
                 let mut v = profile.exprs();
                 v.extend(path.iter().flatten().chain(bend));
+                v.extend(more.iter().flat_map(|m| m.exprs()));
                 v
             }
             Shape::Blend {
@@ -1840,6 +1889,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let (mut heights, mut round, mut shell) = (vec![], vec![], None);
     let mut chamfer = false;
     let (mut smooth, mut thick, mut side, mut cap, mut open, mut ax6) = (None, None, Side::Out, [false, false], false, None);
+    let mut sw = SweepMore::default();
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut alt = false;
@@ -1849,6 +1899,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             ("void", None) => void = true,
             ("alt", None) => alt = true,
             ("open", None) if matches!(head, "loft" | "revolve") => open = true,
+            ("closed", None) if head == "sweep" => sw.closed = true,
             (w, Some(a)) => {
                 if let Some(p) = profile(w, a)? {
                     profs.push(p);
@@ -1937,15 +1988,35 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         tl = Some(std::sync::Arc::new(crate::feature::json::from_data(a)?))
                     }
                     "scale" if head == "mesh" => scale = Some(exprs::<3>(w, a)?),
+                    "scale" if head == "sweep" => sw.scale = Some(ex(a)?),
+                    "twist" if head == "sweep" => sw.twist = Some(ex(a)?),
+                    "up" if head == "sweep" => sw.up = Some(exprs::<3>(w, a)?),
+                    "bulge" if head == "sweep" => {
+                        sw.bulge = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?
+                    }
+                    "helix" if head == "sweep" => {
+                        sw.helix = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if !matches!(sw.helix.len(), 3 | 6) {
+                            return Err("helix(radius, pitch, turns[, cx, cy, z0])".into());
+                        }
+                    }
+                    "curve" if head == "sweep" => {
+                        sw.curve = match a.trim() {
+                            "line" => PathCurve::Line,
+                            "arc" => PathCurve::Arc,
+                            "spline" => PathCurve::Spline,
+                            o => return Err(format!("curve({o}): use curve(line), curve(arc) or curve(spline)")),
+                        }
+                    }
                     "part" | "form" | "height" | "crown" | "trunk" | "clear" | "leaf" | "seed"
                         if head == "plant" =>
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, curve, bulge, helix, twist, up, scale (sweep), mat, show, array, grid, polar, turn")),
                 }
             }
-            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt, open (loft, revolve)")),
+            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt, open (loft, revolve), closed (sweep)")),
         }
     }
     let need = match head {
@@ -1953,6 +2024,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         "loft" => profs.len(),
         "blend" => 2,
         "mesh" | "feature" | "plant" => 0,
+        "sweep" if profs.len() == 2 => 2,
         _ => 1,
     };
     if profs.len() != need {
@@ -2021,15 +2093,33 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             tl: tl.ok_or("feature needs data(...)")?,
         },
         "plant" => pl.finish()?,
-        "sweep" => Shape::Sweep {
-            profile: p(),
-            path: path.ok_or("sweep needs path(...)")?,
-            bend: match round.as_slice() {
+        "sweep" => {
+            let profile = p();
+            if need == 2 {
+                sw.end = Some(p());
+            }
+            let path = match (path, sw.helix.is_empty()) {
+                (Some(_), false) => return Err("give path(...) or helix(...), not both".into()),
+                (None, true) => return Err("sweep needs path(...) or helix(radius, pitch, turns)".into()),
+                (p, _) => p.unwrap_or_default(),
+            };
+            let bend = match round.as_slice() {
                 [] => None,
                 [r] => Some(r.clone()),
                 _ => return Err("a sweep takes one bend radius: round(r)".into()),
-            },
-        },
+            };
+            if bend.is_some() && (sw.curve != PathCurve::Line || !sw.bulge.is_empty() || !sw.helix.is_empty()) {
+                return Err("round(r) bends the corners of a straight path; a curve, bulge or helix has none".into());
+            }
+            if !sw.bulge.is_empty() && sw.curve != PathCurve::Line {
+                return Err("bulge() arcs the legs of a straight path; leave out curve(arc|spline)".into());
+            }
+            if sw.closed && !sw.helix.is_empty() {
+                return Err("a helix is not closed: leave out closed".into());
+            }
+            let more = (sw != SweepMore::default()).then(|| Box::new(sw));
+            Shape::Sweep { profile, path, bend, more }
+        }
         _ => Shape::Blend {
             bottom: p(),
             top: p(),
