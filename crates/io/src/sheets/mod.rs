@@ -897,6 +897,7 @@ pub fn compose_stamped(
         let mut pending = vec![];
         // labels of level and height marks: laid out last, clear of every text and line
         let mut marks: Vec<annot::Pending> = vec![];
+        let mut heights: Vec<annot::Pending> = vec![];
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
@@ -1324,13 +1325,15 @@ pub fn compose_stamped(
                 let t = height_text(h.z, &sep);
                 // beside its tick on the right, else on the left, else a little higher
                 let left = -(2.0 * k + 2.0 + text_w(&t, th));
-                marks.push(annot::Pending { lines: vec![([p[0] + k + 1.0, y], t)], h: th, rot: 0.0, layer: LEVELS, moves: vec![[0.0, 0.0], [left, 0.0], [0.0, th * up], [left, th * up]] });
+                heights.push(annot::Pending { lines: vec![([p[0] + k + 1.0, y], t)], h: th, rot: 0.0, layer: LEVELS, moves: vec![[0.0, 0.0], [left, 0.0], [0.0, th * up], [left, th * up]] });
             }
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
         annot::flush_clear(&mut pen, std::mem::take(&mut marks));
+        // heights of the building go after the level marks, so they keep clear of them
+        annot::flush_clear(&mut pen, heights);
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);

@@ -105,8 +105,11 @@ impl Pending {
     }
 }
 
+/// Clearance of a mark's label from other texts and lines, in letter heights.
+pub(super) const CLEAR: f64 = 0.5;
+
 /// Lays out labels of marks (levels, heights) clear of every text and line the view has drawn
-/// so far, and emits them.
+/// so far, and emits them; labels of one call keep off each other but need no clearance.
 pub(super) fn flush_clear(pen: &mut Pen, items: Vec<Pending>) {
     let mut texts: Vec<Rect> = vec![];
     let mut lines: Vec<[[f64; 2]; 2]> = vec![];
@@ -115,7 +118,11 @@ pub(super) fn flush_clear(pen: &mut Pen, items: Vec<Pending>) {
             continue;
         }
         match m {
-            super::Mark::Text { pos, h, rot, s, .. } => texts.push(text_rect(*pos, *h, *rot, s)),
+            // a mark's label keeps half a letter clear of the texts about it, not merely off them
+            super::Mark::Text { pos, h, rot, s, .. } => {
+                let (r, g) = (text_rect(*pos, *h, *rot, s), h * CLEAR);
+                texts.push([r[0] - g, r[1] - g, r[2] + g, r[3] + g]);
+            }
             super::Mark::Line { pts, closed, .. } => {
                 lines.extend(pts.windows(2).map(|w| [w[0], w[1]]));
                 if *closed && pts.len() > 2 {
