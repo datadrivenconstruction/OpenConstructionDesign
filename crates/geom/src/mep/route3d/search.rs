@@ -75,8 +75,6 @@ impl Lattice {
 pub(super) struct EdgeInfo {
     pub walls: Vec<i64>,
     pub slabs: Vec<i64>,
-    /// Slabs crossed so near their edge that the hole is cut smaller than the run.
-    pub tight: usize,
 }
 
 /// Outdoors, the lowest z of a level run, off the preferred regions: at a plan point.
@@ -127,8 +125,6 @@ struct Buckets {
     count: usize,
 }
 
-/// Slab crossings one crossing at a slab's edge costs.
-const EDGE_HOLE: usize = 100;
 const WIDTH: f64 = 0.1;
 /// Dearer entries share the last bucket.
 const LAST: usize = 1 << 16;
@@ -475,11 +471,6 @@ impl<'a> Search<'a> {
         self.both_ways(n, d, c, c, c).0.is_finite() && self.free_of_tree(n, d, c, c)
     }
 
-    /// The edge crosses a slab at its edge, where the hole is cut smaller than the run.
-    pub fn tight(&mut self, n: u32, d: u8, c: f64) -> bool {
-        self.crossed(n, d, c, c).is_some_and(|i| i.tight > 0)
-    }
-
     /// The straight a target's port needs.
     pub fn reserve(&mut self, target: usize, r: Routed) {
         self.pending.push(r);
@@ -769,7 +760,7 @@ impl<'a> Search<'a> {
     /// What a run along an edge crosses; None when blocked by structure or equipment.
     fn crossed(&mut self, n: u32, d: u8, c: f64, lift: f64) -> Option<EdgeInfo> {
         let m = self.lat.step(n, d)?;
-        let mut info = EdgeInfo { walls: vec![], slabs: vec![], tight: 0 };
+        let mut info = EdgeInfo { walls: vec![], slabs: vec![] };
         if self.marks_of(n.min(m), d) & SOLID == 0 {
             return Some(info);
         }
@@ -778,20 +769,11 @@ impl<'a> Search<'a> {
             match o.pass {
                 Pass::Block => return None,
                 Pass::Slab if d < 4 => return None,
-                Pass::Slab => {
-                    info.tight += Self::at_edge(&o.ring, self.lat.at(n), c) as usize;
-                    info.slabs.push(o.tag)
-                }
+                Pass::Slab => info.slabs.push(o.tag),
                 Pass::Wall => info.walls.push(o.tag),
             }
         }
         Some(info)
-    }
-
-    /// The run's body reaches within its clearance of the slab's edge.
-    fn at_edge(ring: &[V2], p: V3, c: f64) -> bool {
-        let q = v2(p.x, p.y);
-        (0..ring.len()).any(|i| seg_point(ring[i], ring[(i + 1) % ring.len()], q) < c - 1e-6)
     }
 
     #[inline]
@@ -838,8 +820,7 @@ impl<'a> Search<'a> {
                 f *= r.axis_gain;
             }
         }
-        // a hole at a slab's edge is cut smaller than the run: only where nothing else goes
-        let base = l * f + (info.slabs.len() + EDGE_HOLE * info.tight) as f64 * r.slab_cost;
+        let base = l * f + info.slabs.len() as f64 * r.slab_cost;
         let (mut there, mut back) = (base, base);
         if !info.walls.is_empty() {
             let (from, to) = (self.walls_at(n, c_in), self.walls_at(m, c_in));

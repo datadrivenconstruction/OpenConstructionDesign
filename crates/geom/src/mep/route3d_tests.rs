@@ -474,28 +474,6 @@ fn branches_tee_square_into_a_main_across_lattice_lines_near_it() {
     }
 }
 
-/// A hole at a slab's edge is cut smaller than the run: a crossing there is the last resort.
-#[test]
-fn a_crossing_at_a_slab_edge_costs_more_than_one_inside() {
-    let slab = Obstacle::aabb(v3(-1.0, -1.0, 3.0), v3(6.0, 5.0, 3.2), Pass::Slab, 9);
-    let ix = Index::new(vec![slab]);
-    let rules = Rules::new(0.1, 0.3, vec![2.5, 3.6], (v2(0.0, 0.0), v2(5.0, 4.0)));
-    let extra = [v3(5.95, 1.0, 2.5), v3(5.95, 1.0, 3.6), v3(5.0, 1.0, 2.5), v3(5.0, 1.0, 3.6)];
-    let mut s = Search::new(&ix, &rules, &extra, RoutedIndex::default());
-    let up = |s: &mut Search<'_>, x: f64| {
-        let mut n = s.lat.node(v3(x, 1.0, 2.5)).unwrap();
-        let mut cost = 0.0;
-        while s.lat.at(n).z < 3.6 - 1e-9 {
-            assert_eq!(s.edge(n, 4, 0.1).map(|e| e.slabs.len() <= 1), Some(true));
-            cost += s.price(n, 4);
-            n = s.lat.step(n, 4).unwrap();
-        }
-        cost
-    };
-    let (inside, edge) = (up(&mut s, 5.0), up(&mut s, 5.95));
-    assert!(inside.is_finite() && edge > inside + 2.0 * rules.slab_cost, "{inside} {edge}");
-}
-
 /// A line added to the lattice splits edges; what stays known of the others is what a search that
 /// never asked before finds.
 #[test]
