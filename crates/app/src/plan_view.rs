@@ -1517,7 +1517,9 @@ impl PlanView {
         // openings: clear gap in the background color, then the symbol
         let draw_sym = |sym: &Symbol, color: Color32| {
             let gap: Vec<Pos2> = sym.gap.iter().map(|&p| to_s(p)).collect();
-            painter.add(egui::Shape::convex_polygon(gap, t.paper, Stroke::NONE));
+            if gap.len() > 2 {
+                painter.add(egui::Shape::convex_polygon(gap, t.paper, Stroke::NONE));
+            }
             // jambs and leaf use the main line; the swing arc and glass are thin
             let door = sym.lines.iter().any(|l| l.len() > 2);
             for (i, l) in sym.lines.iter().enumerate() {
@@ -1531,7 +1533,11 @@ impl PlanView {
                 painter.add(egui::Shape::line(pts, st));
             }
         };
-        for (id, sym) in ed.opening_symbols() {
+        for (id, mut sym) in ed.opening_symbols() {
+            if ed.shaped.contains(&id) {
+                // the wall is drawn with its real hole
+                sym.gap.clear();
+            }
             let sel = selset.contains(&Sel::Opening(id));
             let bad = ed
                 .drag
