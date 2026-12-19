@@ -10,6 +10,13 @@ mod e2e_ai_common;
 #[path = "../e2e_common/mod.rs"]
 mod e2e_common;
 
+#[path = "../heap_probe/mod.rs"]
+mod heap_probe;
+
+// counts the Rust heap for the memory lines of the tower tests
+#[global_allocator]
+static HEAP: heap_probe::Counting = heap_probe::Counting;
+
 mod e2e_ai_data;
 mod e2e_ai_digest;
 mod e2e_ai_drawing_set;

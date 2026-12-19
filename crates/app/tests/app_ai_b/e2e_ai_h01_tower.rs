@@ -93,6 +93,7 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     // a failed oracle of the other tower poisons the lock; the lock is still ours
     let _one = ONE_TOWER.lock().unwrap_or_else(|e| e.into_inner());
     watch_memory(14_500);
+    let _ = HEAP_PROBE.set(crate::heap_probe::probe);
     mem_note(file, "start");
     let case = Case::load(&evals_dir().join("cases").join(file)).unwrap();
     let brief = &case.turns[0].say;
@@ -134,15 +135,22 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     assert!(results[0].0.contains("steel_frame") && results[0].0.contains("connect_members"), "{}", results[0].0);
 
     mem_note(file, &format!("turn done; {}", model_sizes(&s, &ed)));
+    if let Some(w) = s.work_path() {
+        if let Ok(m) = ddc_model::Model::open_copy(&w.to_string_lossy()) {
+            mem_tables(file, "work copy at turn done", &m);
+        }
+    }
     let plan = plan_of(&s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
     // the phases of the Apply go out with its times (process-wide: H01 and H11 add up)
     ddc_model::perf::enable(true);
     let seq = apply_and_check(&mut s, &mut ed);
     mem_note(file, "applied");
+    mem_tables(file, "live model applied", &ed.model);
     let line = format!("{file} apply phases: {}\n", phases());
     let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
+    mem_note(file, "before the session is dropped");
     drop(s);
 
     mem_note(file, "session dropped");
@@ -161,7 +169,7 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     let sway = metric(&results[2].0, "sway_top_mm").unwrap_or_else(|| panic!("no sway_top_mm in {}", results[2].0));
     answer = reply(&said(&facts, sway));
     let ifc = ddc_io::ifc::export_ifc(&ed.model).ok();
-    mem_note(file, "ifc exported");
+    mem_note(file, &format!("ifc exported, text {} MB", ifc.as_ref().map_or(0, |t| t.len() >> 20)));
     let cx = EvalCx {
         ed: &ed,
         facts: &facts,
