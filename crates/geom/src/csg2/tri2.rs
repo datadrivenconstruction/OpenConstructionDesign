@@ -214,6 +214,7 @@ impl<'a> Tri2<'a> {
     /// degrees and the edges a later segment crosses few. The float in-circle test only picks
     /// flips; each flip is still checked exactly, so a wrong pick costs speed, not validity.
     fn legalize(&mut self, mut stack: Vec<u32>, q: u32) {
+        stack.clear();
         let mut guard = 4 * self.t.len() + 64;
         while let Some(t) = stack.pop() {
             guard -= 1;

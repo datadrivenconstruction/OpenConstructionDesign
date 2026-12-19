@@ -675,7 +675,7 @@ fn self_crossing(ctx: &Ctx, bvh: &Bvh, base: usize) -> bool {
             // neighbours across an edge cross only folded flat onto each other
             let tj = ctx.tris[base + j];
             let mut far = tj.iter().filter(|x| !ti.contains(x));
-            if let (Some(&f), None) = (far.next(), far.next()) {
+            if let (Some(&f), None, true) = (far.next(), far.next(), false) {
                 if orient3d(p[0], p[1], p[2], ctx.pos[f as usize]) != 0.0 {
                     continue;
                 }
@@ -729,7 +729,8 @@ pub fn mesh_boolean_after(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol, a_checked: b
         if crate::cancel::requested() {
             return Err(MeshBoolError::OpenResult);
         }
-        if !(which == 'a' && a_checked) && self_crossing(&ctx, bvh, base) {
+        let _ = a_checked;
+        if self_crossing(&ctx, bvh, base) {
             return Err(MeshBoolError::SelfIntersecting { which });
         }
     }
