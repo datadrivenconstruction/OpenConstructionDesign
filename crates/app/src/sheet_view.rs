@@ -857,6 +857,19 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         .collect();
     let act_k = st.active_vp.and_then(vp_index);
 
+    // pictures of the reference drawings lie under everything else
+    let under = io::pictures::place(&ed.model, id, &c, &ed.pictures.1);
+    if !under.is_empty() {
+        crate::drawing::pics::with(|cache| {
+            cache.keep(ui.ctx());
+            for s in &under {
+                let off = if moving_k.contains(&s.vp) { delta } else { [0.0, 0.0] };
+                let tint = if act_k.is_some_and(|k| k != s.vp) { Color32::WHITE.gamma_multiply(0.3) } else { Color32::WHITE };
+                cache.paint_sheet(s, &painter, &|p| to_s([p[0] + off[0], p[1] + off[1]]), tint);
+            }
+        });
+    }
+
     // sheet drawing
     for (vp, m) in &d.marks {
         let off = if vp.is_some_and(|k| moving_k.contains(&k)) {

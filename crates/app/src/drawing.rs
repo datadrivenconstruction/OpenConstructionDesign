@@ -21,7 +21,7 @@ use crate::selection::BoxMode;
 pub mod detail;
 pub mod edit;
 pub mod history;
-mod pics;
+pub(crate) mod pics;
 pub mod store;
 pub mod tess;
 pub mod xform;
@@ -636,7 +636,6 @@ pub struct Drawings {
     /// Tessellated underlays per (drawing, version, zoom bucket): pan and idle frames reuse them.
     tess: std::cell::RefCell<tess::Cache>,
     /// Textures of the pictures under the drawings.
-    pics: std::cell::RefCell<pics::Cache>,
     /// Copy kept in the project file: see [`store`].
     store: store::Stored,
 }
@@ -782,6 +781,22 @@ impl Drawings {
             t.push_str("# no rules\n"); // an empty file would look like a torn write
         }
         crate::safe_file::write_atomic(&p, t.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    /// Shown pictures of all levels, for the sheets.
+    pub fn level_pictures(&self) -> Vec<ddc_io::sheets::pictures::LevelPicture> {
+        let of = |d: &Drawing| {
+            let shown = d.u.images.iter().filter(|i| !i.data.is_empty() && d.shown(&i.layer));
+            shown
+                .map(|i| ddc_io::sheets::pictures::LevelPicture {
+                    level: d.level,
+                    corners: i.corners,
+                    uv: i.uv,
+                    data: i.data.clone(),
+                })
+                .collect::<Vec<_>>()
+        };
+        self.list.iter().filter(|d| d.visible).flat_map(of).collect()
     }
 
     pub fn touch(&mut self) {
@@ -1704,9 +1719,9 @@ impl Drawings {
             opts: p.ctx().tessellation_options(|o| *o),
         };
         let mut cache = self.tess.borrow_mut();
-        self.pics.borrow_mut().keep(&self.list, p.ctx());
+        pics::with(|c| c.keep(p.ctx()));
         for (_, d) in self.on_level(level) {
-            self.pics.borrow_mut().paint(d, p, to_s, clip);
+            pics::with(|c| c.paint(d, p, to_s, clip));
             if !tess::paint_cached(&mut cache, self.version, d, p, to_s, clip, scale, &st) {
                 emit_geometry(d, to_s, scale, Some(clip), fg, paper, &mut |sh, _, _| {
                     p.add(sh);

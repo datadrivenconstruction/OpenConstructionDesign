@@ -67,6 +67,14 @@ pub enum Item {
         image: std::sync::Arc<PdfImage>,
         layer: usize,
     },
+    /// A raster image placed by the matrix `m` (unit square to mm, the image upright in it),
+    /// seen only within the rectangle `clip`.
+    Picture {
+        m: [f64; 6],
+        clip: [f64; 4],
+        image: std::sync::Arc<PdfImage>,
+        layer: usize,
+    },
 }
 
 /// An 8-bit RGBA image, rows top to bottom.
