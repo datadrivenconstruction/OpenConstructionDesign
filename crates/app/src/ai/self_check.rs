@@ -264,7 +264,7 @@ fn extent(p: &[ddc_geom::math::V3]) -> Option<[f64; 3]> {
 }
 
 /// A cell: the thumbnail over the background (or the failure colour), framed by a grid line.
-fn paint_cell(img: &mut [u8], w: usize, (x0, y0): (usize, usize), n: usize, cell: Option<&[u8]>, failed: bool) {
+pub(super) fn paint_cell(img: &mut [u8], w: usize, (x0, y0): (usize, usize), n: usize, cell: Option<&[u8]>, failed: bool) {
     let bg = if failed { CELL_FAILED } else { CELL_BG };
     for y in 0..n {
         for x in 0..n {

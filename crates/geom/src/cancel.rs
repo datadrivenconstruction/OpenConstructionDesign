@@ -16,8 +16,8 @@ use web_time::Instant;
 #[derive(Clone, Debug, Default)]
 pub struct Token {
     flag: Arc<AtomicBool>,
-    /// Another owner's stop this token follows (a turn around one of its calls).
-    also: Option<Arc<AtomicBool>>,
+    /// Other owners' stops this token follows (a turn around one of its calls).
+    also: Vec<Arc<AtomicBool>>,
     end: Option<Instant>,
     /// Some work under the token was told to stop, so its result may be partial.
     heard: Arc<AtomicBool>,
@@ -41,7 +41,17 @@ impl Token {
 
     /// This token, cancelled with `flag` too; cancelling the token leaves `flag` alone.
     pub fn following(&self, flag: Arc<AtomicBool>) -> Self {
-        Self { also: Some(flag), ..self.clone() }
+        let mut t = self.clone();
+        t.also.push(flag);
+        t
+    }
+
+    /// A token for optional work inside this one's: it ends at `at`, or with this token, and
+    /// meeting its stop is not heard here, so what was done before that work stays whole.
+    pub fn part(&self, at: Instant) -> Self {
+        let mut also = self.also.clone();
+        also.push(self.flag.clone());
+        Self { also, end: Some(self.end.map_or(at, |e| e.min(at))), ..Self::default() }
     }
 
     /// Whether any work under the token met the stop. Work that ended without meeting it is whole.
@@ -57,7 +67,7 @@ impl Token {
         if self.flag.load(Ordering::Relaxed) {
             return true;
         }
-        let over = self.also.as_ref().is_some_and(|f| f.load(Ordering::Relaxed))
+        let over = self.also.iter().any(|f| f.load(Ordering::Relaxed))
             || self.end.is_some_and(|at| Instant::now() >= at);
         if over {
             self.cancel();
@@ -191,6 +201,22 @@ mod tests {
     }
 
     #[test]
+    fn optional_work_stops_alone_and_with_its_owner() {
+        let far = Instant::now() + std::time::Duration::from_secs(3600);
+        let turn = Arc::new(AtomicBool::new(false));
+        let call = Token::new().following(turn.clone()).until(far);
+        let part = call.part(Instant::now());
+        scope(&call, || scope(&part, || assert!(requested())));
+        assert!(part.heard() && !call.heard() && !call.is_cancelled(), "the call goes on whole");
+        let part = call.part(far);
+        assert!(!part.is_cancelled());
+        turn.store(true, Ordering::Relaxed);
+        assert!(part.is_cancelled(), "the stop of the turn reaches it");
+        let call = Token::new().until(Instant::now());
+        assert!(call.part(far).is_cancelled(), "so does the end of the call");
+    }
+
+    #[test]
     fn cancel_token_with_an_end_stops_its_work_but_not_shielded_work() {
         let t = Token::new();
         let far = Instant::now() + std::time::Duration::from_secs(3600);
@@ -215,7 +241,7 @@ mod tests {
         assert!(t.heard());
         let call = Token::new().following(Arc::new(AtomicBool::new(false)));
         call.cancel();
-        assert!(!call.also.as_ref().unwrap().load(Ordering::Relaxed), "the turn goes on");
+        assert!(!call.also[0].load(Ordering::Relaxed), "the turn goes on");
     }
 
     #[test]

@@ -765,6 +765,13 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     }
                     continue;
                 }
+                if let ("forms", "turn", J::Array(a)) = (list, k.as_str(), &mut *v) {
+                    // turn [angle, c1, c2, axis]
+                    for (j, y) in a.iter_mut().take(3).enumerate() {
+                        walk(y, if j == 0 { unit.map(|_| "deg") } else { unit }, format!("/{list}/{i}/turn/{j}"), &mut out);
+                    }
+                    continue;
+                }
                 let u = if lens.contains(&k.as_str()) {
                     unit
                 } else if angles.contains(&k.as_str()) {

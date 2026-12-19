@@ -1,0 +1,30 @@
+{
+ "name": "Playground slide with tower",
+ "category": "generic",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "Hp", "type": "length", "default": 1500},
+  {"name": "L", "type": "length", "default": 2800},
+  {"name": "Ws", "type": "length", "default": 500},
+  {"name": "Tw", "type": "length", "default": 1000},
+  {"name": "Rungs", "type": "int", "default": 5, "min": 3, "max": 9},
+  {"name": "Slide", "type": "material", "default": "Red plastic"},
+  {"name": "Wood", "type": "material", "default": "Larch wood"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-Tw/2", 0, "Tw/2", "Tw+L"]}, "z": [0, "Hp"], "mat": "Wood", "detail": "coarse"},
+  {"name": "Posts", "extrude": {"rrect": ["-Tw/2", 0, "-Tw/2+90mm", 90, 10]}, "z": [0, "Hp+1100mm"], "pattern": "grid(2, 2, Tw - 90mm, Tw - 90mm)", "mat": "Wood", "detail": ["medium", "fine"]},
+  {"name": "Deck", "extrude": {"rect": ["-Tw/2", 0, "Tw/2", "Tw"]}, "z": ["Hp-40mm", "Hp"], "mat": "Wood", "detail": ["medium", "fine"]},
+  {"name": "Chute", "sweep": {"poly": [["-Ws/2", 0], ["-Ws/2-20mm", 0], ["-Ws/2-20mm", 180], ["-Ws/2", 180], ["-Ws/2", 20], ["Ws/2", 20], ["Ws/2", 180], ["Ws/2+20mm", 180], ["Ws/2+20mm", 0]]}, "path": [[0, "Tw-50mm", "Hp"], [0, "Tw+250mm", "Hp"], [0, "Tw+L-500mm", 200], [0, "Tw+L", 200]], "bend": 400, "mat": "Slide", "detail": ["medium", "fine"]},
+  {"name": "ChuteLegs", "extrude": {"circle": ["-Ws/2+30mm", "Tw+L-300mm", 24]}, "z": [0, 202], "pattern": "array(2, Ws - 60mm, 0mm, 0mm)", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "LadderSides", "extrude": {"rect": ["-Ws/2-40mm", -40, "-Ws/2", 0]}, "z": [0, "Hp+400mm"], "pattern": "array(2, Ws + 40mm, 0mm, 0mm)", "mat": "Wood", "detail": ["medium", "fine"]},
+  {"name": "RungBars", "extrude": {"circle": [-20, "Hp/(Rungs+1)", 17]}, "z": ["-Ws/2", "Ws/2"], "dir": "x", "pattern": "array(Rungs, 0mm, 0mm, Hp / (Rungs + 1))", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "SideBoards", "extrude": {"rect": ["-Tw/2+10mm", 90, "-Tw/2+35mm", "Tw-90mm"]}, "z": ["Hp+80mm", "Hp+680mm"], "pattern": "array(2, Tw - 45mm, 0mm, 0mm)", "mat": "Wood", "detail": ["medium", "fine"]},
+  {"name": "Roof", "extrude": {"poly": [["-Tw/2-150mm", "Hp+1100mm"], ["Tw/2+150mm", "Hp+1100mm"], [0, "Hp+1650mm"]]}, "z": [-150, "Tw+150mm"], "dir": "y", "material": "Red plastic", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"rect": ["-Ws/2", "Tw", "Ws/2", "Tw+L"]}
+ ],
+ "sizes": {"params": ["Hp", "L", "Rungs"], "rows": {"H900": [900, 1800, 3], "H1500": [1500, 2800, 5], "H2000": [2000, 3800, 7]}}
+}

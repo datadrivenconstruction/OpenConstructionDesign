@@ -25,6 +25,7 @@ pub mod sheet_edit;
 pub mod sheet_tools;
 pub mod eval;
 pub mod exec;
+pub mod fam_facts;
 pub mod fam_find;
 mod fam_inst;
 pub mod fam_tools;
