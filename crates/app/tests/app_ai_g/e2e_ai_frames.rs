@@ -276,7 +276,7 @@ fn crossings(m: &Model) -> Vec<String> {
 #[test]
 fn no_member_of_any_frame_passes_through_another() {
     let mut all = vec![];
-    for name in ["hall", "concrete", "timber", "fan", "slope", "hallflush"] {
+    for name in ["hall", "concrete", "timber", "fan", "slope", "hallflush", "lplan", "curve", "setback", "mixed", "longspan"] {
         let (ed, _) = build(name);
         all.extend(crossings(&ed.model).into_iter().map(|l| format!("{name}: {l}")));
     }
@@ -294,6 +294,36 @@ fn roof_bracing_clears_purlins_that_lie_in_its_plane() {
     assert!(n(&ed.model, "brace") >= 12, "{}", reply(&r, "brace_frame"));
     assert_eq!(crossings(&ed.model), Vec::<String>::new());
     sound(&ed);
+}
+
+/// Frames of other shapes than a box: an L plan, a quarter ring with curved beams, storeys set
+/// back, concrete under steel and a long-span hall. Each is sized, braced, founded, stands as a
+/// structure, has no member through another and goes through IFC and back.
+#[test]
+fn frames_of_other_shapes_are_built_whole() {
+    for (name, parts) in [("lplan", 60), ("curve", 60), ("setback", 80), ("mixed", 60), ("longspan", 150)] {
+        let (ed, r) = build(name);
+        honest(&r);
+        let m = &ed.model;
+        sound(&ed);
+        assert!(n(m, "col") + n(m, "beam") >= parts / 2, "{name}: {} columns {} beams", n(m, "col"), n(m, "beam"));
+        assert!(n(m, "iso_footing") + n(m, "strip_footing") + n(m, "raft") > 0, "{name}: no foundations");
+        assert!(n(m, "brace") + n(m, "wall") > 0, "{name}: nothing resists sideways\n{}", reply(&r, "brace_frame"));
+        assert_eq!(crossings(m), Vec::<String>::new(), "{name}");
+        through_ifc(&ed);
+    }
+}
+
+/// Concrete under steel: the storeys keep their own materials and both are reinforced or joined
+/// by their kind.
+#[test]
+fn a_concrete_storey_under_a_steel_one_keeps_both_materials() {
+    let (ed, r) = build("mixed");
+    let m = &ed.model;
+    let on = |mat: &str| num(m, &format!("SELECT count(*) FROM col c JOIN member_type t ON t.id = c.mtype WHERE t.material = '{mat}'")) as i64;
+    assert!(on("concrete") >= 12 && on("steel") >= 12, "{} {}", on("concrete"), on("steel"));
+    let bars = num(m, "SELECT count(*) FROM rebar_set") as i64;
+    assert!(bars > 0, "{}", reply(&r, "reinforce_members"));
 }
 
 /// What a reply says in its lists, in one text.

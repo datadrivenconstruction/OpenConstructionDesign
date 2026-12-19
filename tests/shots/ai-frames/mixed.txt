@@ -1,0 +1,14 @@
+# The mixed frame of the structure tools, applied: the whole model, then from below.
+size 1600x1000
+ai-demo scene:mixed
+ai-apply
+quiet
+run ai.panel
+run view.3d
+wait 2
+cam -14,-24,18 8,6,4
+frames 30
+shot mixed.png
+cam -14,-24,-10 8,6,4
+frames 30
+shot mixed_below.png
