@@ -983,6 +983,9 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
     }
     rep.lines = counted(lines);
     rep.assumed.push("wind is not in the bars: columns take the axial force of the load take-down only, beams and slabs their span moments".into());
+    if want("foundations") {
+        rep.assumed.push("foundations: pads and strips by the cantilever moment of the soil pressure over the outstand, pile caps by the strut and tie N (2 s - c) / (8 z) between the piles, piles with 0.6 % of the section in bars of at least 6 and ties of 8 mm; no cage was designed for the soil or the driving".into());
+    }
     rep.assumed.push("bars of 500 MPa steel: beams by M / (0.9 d 435 MPa), half of it above; columns 1 % or what the axial force needs; meshes by w L2 / 10 and 0.15 % at least; closer ties at the ends of columns and beams".into());
     Ok((out, rep))
 }
@@ -991,6 +994,8 @@ fn shape_of(m: &Model, t: i64) -> Option<MemberShape> {
     m.member_types().ok()?.into_iter().find(|x| x.0 == t).map(|x| x.2)
 }
 
+/// Bars of the foundations: pads and caps by the moment of the soil pressure or the strut and tie
+/// of the piles, strips across their width, rafts as slabs, bored piles as cages.
 #[allow(clippy::too_many_arguments)]
 fn foundation_bars(
     m: &Model,
@@ -1004,28 +1009,51 @@ fn foundation_bars(
     seen: &mut usize,
 ) -> Result<(), String> {
     let ids = |t: &str| sql_rows(m, &format!("SELECT id FROM {t} ORDER BY id"), |r| r.get::<_, i64>(0));
-    let mut piles = 0;
-    for id in ids("iso_footing") {
-        let s = m.footing(id).map_err(|e| e.to_string())?;
+    let footings: Vec<(i64, FootingSpec)> = ids("iso_footing").into_iter().filter_map(|id| Some((id, m.footing(id).ok()?))).collect();
+    let is_pile = |s: &FootingSpec| s.round && s.steps.first().is_some_and(|b| b.h >= 4.0 * b.w);
+    let piles: Vec<P2> = footings.iter().filter(|(_, s)| is_pile(s)).map(|(_, s)| s.at).collect();
+    for (id, s) in &footings {
         let Some(base) = s.steps.first().cloned() else { continue };
         if !here(s.level) {
             continue;
         }
-        if s.round && base.h >= 4.0 * base.w {
-            piles += 1;
+        if is_pile(s) {
+            *seen += 1;
+            if !free("pile", *id) {
+                continue;
+            }
+            let (len, d) = (s.steps.iter().map(|x| x.h).sum::<f64>(), base.w);
+            let (k, mm) = size::pile_bars(d);
+            let tie = if mm > 25 { 10 } else { 8 };
+            out.bars.push(Bars { host: ("pile", *id), mm, layout: long(LongPos::Perimeter, k) });
+            out.bars.push(Bars { host: ("pile", *id), mm: tie, layout: ties((len / 6.0).clamp(d, 2.0), 0.1, 0.2) });
+            lines.push(format!("pile {d:.2} x {len:.1} m: {k} D{mm}, ties D{tie} at 100 mm at the head and 200 mm below"));
+            *rep.volume.entry("pile").or_default() += std::f64::consts::PI * d * d / 4.0 * len;
             continue;
         }
         *seen += 1;
-        if !free("footing", id) {
+        if !free("footing", *id) {
             continue;
         }
-        let (n, c) = s.column.and_then(|c| td.of(Kind::Column, c)).map_or((0.0, 0.3), |u| (u.total() * f, u.b.min(u.h)));
-        let out_by = ((base.w.max(base.l) - c) / 2.0).max(0.0);
-        let q = n / (base.w * base.l).max(0.01);
-        let (mm, sp) = size::mesh(size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0013 * base.h));
-        let mm = mm.max(12);
-        out.bars.push(Bars { host: ("footing", id), mm, layout: area(Faces::Bottom, sp) });
-        lines.push(format!("footing {:.1} x {:.1} m: bottom mesh D{mm} at {:.0} mm", base.w, base.l, sp * 1e3));
+        let col = s.column.and_then(|c| td.of(Kind::Column, c));
+        let (n, c) = col.map_or((0.0, 0.3), |u| (u.total() * f, u.b.min(u.h)));
+        // a cap: the piles that stand under it
+        let centre = s.column.and_then(|c| m.column(c).ok()).map(|c| (c.at.0 + s.at.0, c.at.1 + s.at.1));
+        let reach = base.w.hypot(base.l) / 2.0 + 0.05;
+        let under: Vec<P2> = centre.map_or(vec![], |at| piles.iter().copied().filter(|p| (p.0 - at.0).hypot(p.1 - at.1) <= reach).collect());
+        let apart = (0..under.len()).flat_map(|i| (0..i).map(move |j| (i, j))).map(|(i, j)| (under[i].0 - under[j].0).hypot(under[i].1 - under[j].1)).fold(f64::INFINITY, f64::min);
+        let (mm, sp, what) = if under.len() >= 2 && apart.is_finite() {
+            let need = size::cap_steel(n, apart, c, base.h - 0.1, base.w.min(base.l)).max(0.0013 * base.h);
+            let (mm, sp) = size::mesh(need);
+            (mm.max(12), sp, format!("cap {:.1} x {:.1} m on {} piles: bottom mesh", base.w, base.l, under.len()))
+        } else {
+            let out_by = ((base.w.max(base.l) - c) / 2.0).max(0.0);
+            let q = n / (base.w * base.l).max(0.01);
+            let (mm, sp) = size::mesh(size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0013 * base.h));
+            (mm.max(12), sp, format!("footing {:.1} x {:.1} m: bottom mesh", base.w, base.l))
+        };
+        out.bars.push(Bars { host: ("footing", *id), mm, layout: area(Faces::Bottom, sp) });
+        lines.push(format!("{what} D{mm} at {:.0} mm", sp * 1e3));
         *rep.volume.entry("footing").or_default() += s.steps.iter().map(|s| s.w * s.l * s.h).sum::<f64>();
     }
     for id in ids("raft") {
@@ -1047,12 +1075,45 @@ fn foundation_bars(
         lines.push(format!("raft {:.0} mm: mesh D{mm} at {:.0} mm on both faces", s.thickness * 1e3, sp * 1e3));
         *rep.volume.entry("raft").or_default() += a * s.thickness;
     }
-    if piles > 0 {
-        rep.notes.push(format!("{piles} piles get no bars here: their cages are the piling contractor's design"));
-    }
-    let strips = ids("strip_footing").len();
-    if strips > 0 {
-        rep.notes.push(format!("{strips} strip footings take no bar sets yet: note their longitudinal bars in the text"));
+    // strips: main bars across, from the cantilever moment of the soil pressure under the outstand
+    type Row = (i64, i64, Option<i64>, f64, f64, [f64; 4]);
+    let strips: Vec<Row> = sql_rows(m, "SELECT id, level, wall, width, depth, ax, ay, bx, by FROM strip_footing ORDER BY id", |r| {
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, [r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?]))
+    });
+    let columns: Vec<&Unit> = td.bases().into_iter().filter(|u| u.kind == Kind::Column).collect();
+    for (id, level, wall, width, depth, e) in strips {
+        if !here(level) {
+            continue;
+        }
+        *seen += 1;
+        if !free("strip_footing", id) {
+            continue;
+        }
+        let len = (e[2] - e[0]).hypot(e[3] - e[1]).max(0.1);
+        let (load, thick) = match wall.and_then(|w| td.of(Kind::Wall, w)) {
+            Some(u) => (u.total() * f / u.len().max(0.1), u.b),
+            None => {
+                // a combined footing: the columns that stand in it
+                let (d, o) = ((e[2] - e[0]) / len, (e[3] - e[1]) / len);
+                let on: Vec<&&Unit> = columns
+                    .iter()
+                    .filter(|u| {
+                        let (vx, vy) = (u.pts[0].0 - e[0], u.pts[0].1 - e[1]);
+                        let (along, off) = (vx * d + vy * o, vx * o - vy * d);
+                        along > -0.2 && along < len + 0.2 && off.abs() <= width / 2.0 + 0.1
+                    })
+                    .collect();
+                (on.iter().map(|u| u.total()).sum::<f64>() * f / len, on.iter().map(|u| u.b.max(u.h)).fold(0.0, f64::max))
+            }
+        };
+        let out_by = ((width - thick) / 2.0).max(0.0);
+        let q = load / width.max(0.1);
+        let (mm, sp) = size::mesh(size::steel_for(q * out_by * out_by / 2.0, depth - 0.07).max(0.0013 * depth));
+        let mm = mm.max(12);
+        let layout = RebarLayout::Area { faces: Faces::Bottom, angle: std::f64::consts::FRAC_PI_2, spacing: sp, minor_type: 0, minor_spacing: sp };
+        out.bars.push(Bars { host: ("strip_footing", id), mm, layout });
+        lines.push(format!("strip {width:.1} x {depth:.2} m: bottom mesh D{mm} at {:.0} mm, main bars across", sp * 1e3));
+        *rep.volume.entry("strip_footing").or_default() += width * depth * len;
     }
     Ok(())
 }

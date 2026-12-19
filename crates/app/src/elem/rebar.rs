@@ -238,7 +238,7 @@ fn field_of(m: &Model, id: i64, f: Field) -> Result<f64, Error> {
 fn main_face(host_kind: &str) -> &'static str {
     match host_kind {
         "wall" => "face",
-        "slab" | "footing" | "raft" => "bottom",
+        "slab" | "footing" | "raft" | "strip_footing" => "bottom",
         _ => "side",
     }
 }
