@@ -672,6 +672,7 @@ fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.holes += m.holes;
     into.clashes += m.clashes;
     into.failed.extend(m.failed.iter().cloned());
+    into.bad_cuts.extend(m.bad_cuts.iter().cloned());
     into.min_slope = match (into.min_slope, m.min_slope) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),

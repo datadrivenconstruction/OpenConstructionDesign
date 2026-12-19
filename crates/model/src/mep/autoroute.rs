@@ -7,7 +7,7 @@
 //! gravity drains their fall and yields a `MepBuild` with metrics. Nothing is written: the
 //! caller applies the build (one undo step) or shows the variants.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use ddc_geom::math::{v2, v3, V2, V3};
 use ddc_geom::mep::clash;
@@ -208,6 +208,8 @@ pub struct RouteMetrics {
     pub riser_shift: Option<(f64, f64)>,
     /// Metres laid outside the house.
     pub outdoors: f64,
+    /// Runs that would need a slab cut larger than their body and clearance: errors, no cut made.
+    pub bad_cuts: Vec<String>,
     /// Metres of level air duct below the ceiling, or below head height where there is none.
     pub low: f64,
 }
@@ -254,6 +256,7 @@ impl RouteMetrics {
         self.riser_shift = self.riser_shift.or(o.riser_shift);
         self.outdoors += o.outdoors;
         self.low += o.low;
+        self.bad_cuts.extend(o.bad_cuts.iter().cloned());
         if o.critical_pa > self.critical_pa {
             self.critical_pa = o.critical_pa;
             self.critical_to = o.critical_to.clone();
@@ -264,7 +267,7 @@ impl RouteMetrics {
         self.length
             + 1.0 * (self.elbows + self.tees) as f64
             + 2.0 * (self.sleeves + self.holes) as f64
-            + 1000.0 * (self.failed.len() + self.clashes) as f64
+            + 1000.0 * (self.failed.len() + self.clashes + self.bad_cuts.len()) as f64
     }
 }
 
@@ -377,6 +380,9 @@ struct Site {
     /// Riser points the requests of this plan ask for (system name, level, plan point, half
     /// size): other systems route clear of them before those risers are laid.
     reserved: Vec<(String, i64, V2, f64)>,
+    /// The straight way out of every free port in the model: other systems keep clear of it,
+    /// the system that serves the port may use it.
+    corridors: Vec<((i64, String), Obstacle)>,
     levels: Vec<(i64, f64)>,
     ports: HashMap<(i64, String), WorldPort>,
     axes: (Vec<f64>, Vec<f64>),
@@ -414,6 +420,36 @@ struct Known {
     systems: Vec<super::MepSystem>,
     /// The run the route starts from.
     run: Option<RunSpec>,
+}
+
+/// The straight out of a free port: its size and clearance across, an elbow and a fitting long
+/// (about two and a half sizes) along its direction, and short of every booked layer ahead of it
+/// (a level `booked` z that services run at). None where hardly any way is left.
+pub(super) fn corridor(p: &WorldPort, booked: &[f64]) -> Option<Obstacle> {
+    const CLEAR: f64 = 0.05;
+    let d = pv(p.dir);
+    if d.len() < 1e-9 || !(p.size > 0.0) {
+        return None;
+    }
+    let d = d.normalized();
+    let w = p.size.max(p.height.unwrap_or(0.0)) / 2.0 + CLEAR;
+    let a = pv(p.at);
+    let mut len = (2.5 * p.size).max(0.1);
+    if d.z.abs() > 1e-6 {
+        for &z in booked {
+            let ahead = (z - a.z) * d.z.signum();
+            if ahead > 0.0 {
+                len = len.min((ahead - w - GAP) / d.z.abs());
+            }
+        }
+    }
+    if len < 0.1 {
+        return None;
+    }
+    let b = a + d * len;
+    let lo = v3(a.x.min(b.x) - w, a.y.min(b.y) - w, a.z.min(b.z) - w);
+    let hi = v3(a.x.max(b.x) + w, a.y.max(b.y) + w, a.z.max(b.z) + w);
+    Some(Obstacle::aabb(lo, hi, Pass::Block, -5))
 }
 
 fn pv(p: (f64, f64, f64)) -> V3 {
@@ -989,12 +1025,16 @@ impl Model {
                 && (lo.y..=hi.y).contains(&p.y)
                 && (o.z0..=o.z1).contains(&p.z)
         };
+        let mine = |k: &(i64, String)| {
+            req.to.contains(k) || matches!(&req.from, RouteFrom::Port { comp, connector } if *comp == k.0 && *connector == k.1)
+        };
         site.bodies
             .iter()
             .filter(|(c, o)| {
                 c.is_none_or(|c| !own.contains(&c)) && !ends.iter().any(|p| holds(o, p))
             })
             .map(|(_, o)| o.clone())
+            .chain(site.corridors.iter().filter(|(k, o)| !mine(k) && !ends.iter().any(|p| holds(o, p))).map(|(_, o)| o.clone()))
             .collect()
     }
 
@@ -1120,6 +1160,7 @@ impl Model {
                     z1: z0 + h,
                     pass: Pass::Wall,
                     tag: id,
+                    edges: vec![],
                 });
                 // doors and windows are never crossed
                 for ([along, width, sill, oh], kind) in opens.get(&id).into_iter().flatten() {
@@ -1136,6 +1177,7 @@ impl Model {
                             z1: z0 + sill + oh,
                             pass: Pass::Block,
                             tag: id,
+                            edges: vec![],
                         });
                     }
                 }
@@ -1185,7 +1227,9 @@ impl Model {
                 .collect();
             // a concave outline counts by its box: runs only cross slabs vertically anyway
             let (lo, hi) = (v3(l.x, l.y, top - t), v3(h.x, h.y, top));
-            obstacles.push(Obstacle::aabb(lo, hi, Pass::Slab, id));
+            let mut o = Obstacle::aabb(lo, hi, Pass::Slab, id);
+            o.edges = rings.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+            obstacles.push(o);
             slabs.push(SlabInfo {
                 id,
                 level,
@@ -1262,6 +1306,7 @@ impl Model {
             stacks,
             feet,
             reserved: vec![],
+            corridors: vec![],
             levels,
             ports,
             axes,
@@ -1310,6 +1355,24 @@ impl Model {
     /// Every riser asked for is known before any system routes: an earlier system's branches must
     /// not take the point a later one rises at.
     fn reserve_risers(&self, site: &mut Site, reqs: &[NetReq]) {
+        // every system routes in a call of its own: the ports of the others come from the model
+        let linked: HashSet<(i64, String)> = self
+            .mep_port_links(None)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|l| l.system.is_some())
+            .map(|l| (l.comp, l.connector))
+            .collect();
+        let booked: Vec<f64> = reqs
+            .iter()
+            .filter_map(|r| r.part.as_ref())
+            .flat_map(|p| std::iter::once(p.layer).chain(p.hops.iter().copied()))
+            .chain(site.others.iter().filter(|r| (r.a.z - r.b.z).abs() < 1e-6).map(|r| r.a.z))
+            .collect();
+        let mut keys: Vec<&(i64, String)> = site.ports.keys().filter(|k| !linked.contains(*k)).collect();
+        keys.sort();
+        let ways: Vec<_> = keys.into_iter().filter_map(|k| Some((k.clone(), corridor(&site.ports[k], &booked)?))).collect();
+        site.corridors = ways;
         for req in reqs {
             let RouteFrom::Riser { x, y } = &req.from else { continue };
             let Ok((_, loads)) = self.terminals(site, req) else { continue };
@@ -1562,6 +1625,8 @@ impl Model {
             };
             bodies.iter().filter(|o| z.1 > o.z0 && z.0 < o.z1).all(|o| {
                 gap(o).is_none_or(|g| route3d::seg_ring_dist(&o.ring, p, p) >= g && !inside(&o.ring, p))
+                    // a riser keeps off a slab's edges and openings, or its cut would not lie inside it
+                    && (o.pass != Pass::Slab || o.vertical(p, r + GAP).is_some())
             }) && avoid.iter().all(|(lo, hi)| {
                 p.x + r < lo.0 || p.x - r > hi.0 || p.y + r < lo.1 || p.y - r > hi.1
             }) && storeys.iter().all(|s| s.iter().any(|ring| inside(ring, p)))
@@ -2699,7 +2764,8 @@ impl MepBuild {
 fn finish(site: &Site, out: &mut Planned) {
     let mut sleeves: Vec<(i64, [f64; 4])> = vec![];
     let mut holes: Vec<(i64, V2, V2)> = vec![];
-    for (_, r) in &out.build.runs {
+    let mut bad = vec![];
+    for (sys, r) in &out.build.runs {
         let rad = half(&r.section) + GAP;
         let p = r.pts();
         // an elbow cuts its corner: its body lies between the corner and the chord
@@ -2713,35 +2779,10 @@ fn finish(site: &Site, out: &mut Planned) {
                 }
             }
             for s in &site.slabs {
-                if w[0].z.max(w[1].z) <= s.z0 - rad || w[0].z.min(w[1].z) >= s.z1 + rad {
-                    continue;
-                }
-                // the part of the segment in the slab band, in plan
-                let (za, zb) = (s.z0 - rad, s.z1 + rad);
-                let d = w[1] - w[0];
-                let (t0, t1) = if d.z.abs() > 1e-9 {
-                    let (ta, tb) = ((za - w[0].z) / d.z, (zb - w[0].z) / d.z);
-                    (ta.min(tb).max(0.0), ta.max(tb).min(1.0))
-                } else {
-                    (0.0, 1.0)
-                };
-                if t1 < t0 {
-                    continue;
-                }
-                let (c0, c1) = (w[0] + d * t0, w[0] + d * t1);
-                let lo = v2(c0.x.min(c1.x), c0.y.min(c1.y)) - v2(rad, rad);
-                let hi = v2(c0.x.max(c1.x), c0.y.max(c1.y)) + v2(rad, rad);
-                let mid = v2((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
-                // a cut over an opening's edge widens that opening there only, as a hole of its own
-                let open = s.holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y);
-                let cut = if !open && inside(&s.ring, mid) { within(&s.ring, &s.holes, mid, lo, hi) } else { None };
-                if let Some((lo, hi)) = cut {
-                    holes.push((s.id, lo, hi));
-                } else if !open && std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
-                    eprintln!(
-                        "MEP-NOHOLE slab {} rect {:.3?} {:.3?} inside {} holes {:.3?} outline {:.3?}",
-                        s.id, lo, hi, inside(&s.ring, mid), s.holes, s.ring
-                    );
+                match slab_cut(s, w[0], w[1], rad, duct_half(&r.section)) {
+                    Ok(Some((lo, hi))) => holes.push((s.id, lo, hi)),
+                    Ok(None) => {}
+                    Err(e) => bad.push(format!("system {sys:?}: {e}")),
                 }
             }
         }
@@ -2792,7 +2833,93 @@ fn finish(site: &Site, out: &mut Planned) {
     }
     out.metrics.sleeves = out.build.sleeves.len();
     out.metrics.holes = out.build.holes.len();
+    out.metrics.bad_cuts.extend(bad);
 }
+
+/// The cut a piece a..b of a run needs in slab `s`; `rad` is its half across plus clearance,
+/// `lv` its half height plus clearance where the piece is level. A cut never reaches more than
+/// STRIP past the piece's own box: where it would, or where the piece lies along the slab
+/// instead of through it, the piece is an error and the slab stays whole.
+fn slab_cut(s: &SlabInfo, a: V3, b: V3, rad: f64, lv: f64) -> Result<Option<(V2, V2)>, String> {
+    let d = b - a;
+    let level = d.z.abs() < 1e-9;
+    let r = if level { lv.min(rad) } else { rad };
+    if a.z.max(b.z) <= s.z0 - r || a.z.min(b.z) >= s.z1 + r {
+        return Ok(None);
+    }
+    let (t0, t1) = if level {
+        (0.0, 1.0)
+    } else {
+        let (ta, tb) = ((s.z0 - rad - a.z) / d.z, (s.z1 + rad - a.z) / d.z);
+        (ta.min(tb).max(0.0), ta.max(tb).min(1.0))
+    };
+    if t1 < t0 {
+        return Ok(None);
+    }
+    let (c0, c1) = (a + d * t0, a + d * t1);
+    let (p0, p1) = (v2(c0.x, c0.y), v2(c1.x, c1.y));
+    let lo = v2(c0.x.min(c1.x), c0.y.min(c1.y)) - v2(rad, rad);
+    let hi = v2(c0.x.max(c1.x), c0.y.max(c1.y)) + v2(rad, rad);
+    let mid = v2((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
+    let span = (p1 - p0).len();
+    // a level piece beside the slab, or a steep one outside it, touches nothing
+    let n = (span / 0.05).ceil().max(1.0) as usize;
+    let touches = (0..=n).any(|k| {
+        let q = p0 + (p1 - p0) * (k as f64 / n as f64);
+        inside(&s.ring, q) || ring_dist(&s.ring, q) < r - 1e-6
+    });
+    if !touches {
+        return Ok(None);
+    }
+    if level || span > (s.z1 - s.z0) + 2.0 * rad + 1e-6 {
+        return Err(format!(
+            "a run lies along slab {} from ({:.2}, {:.2}) to ({:.2}, {:.2}) at {:.2} m instead of crossing it",
+            s.id, p0.x, p0.y, p1.x, p1.y, c0.z
+        ));
+    }
+    // a cut over an opening's edge widens that opening there only, as a hole of its own
+    let open = s.holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y);
+    if open {
+        return Ok(None);
+    }
+    let cut = if inside(&s.ring, mid) { within(&s.ring, &s.holes, mid, lo, hi) } else { None };
+    let Some((cl, ch)) = cut else {
+        if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+            eprintln!("MEP-NOHOLE slab {} rect {lo:.3?} {hi:.3?} holes {:.3?} outline {:.3?}", s.id, s.holes, s.ring);
+        }
+        return Ok(None);
+    };
+    let room = STRIP + 1e-9;
+    if cl.x < lo.x - room || cl.y < lo.y - room || ch.x > hi.x + room || ch.y > hi.y + room {
+        return Err(format!(
+            "the cut in slab {} at ({:.2}, {:.2}) would be {:.2} x {:.2} m, more than the run's {:.2} x {:.2} m and clearance",
+            s.id,
+            mid.x,
+            mid.y,
+            ch.x - cl.x,
+            ch.y - cl.y,
+            hi.x - lo.x,
+            hi.y - lo.y
+        ));
+    }
+    Ok(Some((cl, ch)))
+}
+
+/// Distance in plan from `q` to the ring's sides.
+fn ring_dist(ring: &[V2], q: V2) -> f64 {
+    (0..ring.len())
+        .map(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            let d = b - a;
+            let dd = d.dot(d);
+            let t = if dd > 1e-18 { ((q - a).dot(d) / dd).clamp(0.0, 1.0) } else { 0.0 };
+            (a + d * t - q).len()
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// A sliver narrower than this between a cut and an opening or the slab's edge goes with the cut.
+const STRIP: f64 = 0.05;
 
 /// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
 /// cuts what slab there is beside it, and one beside a hole stops at it. None where hardly anything is left.
@@ -2804,9 +2931,8 @@ pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -
     if holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y) {
         return None;
     }
-    // the cut holds the run and its clearance whole; a sliver narrower than this between it and
-    // an opening or the slab's edge goes with the cut, never the opening with it
-    const STRIP: f64 = 0.05;
+    // the cut holds the run and its clearance whole; a sliver between it and an opening or the
+    // slab's edge goes with the cut, never the opening with it
     let (mut lo, mut hi) = (lo, hi);
     for h in holes {
         let across_y = h.0.y < hi.y && lo.y < h.1.y;
@@ -2913,6 +3039,33 @@ mod sleeve_tests {
         m.mep_build(&out.build).unwrap();
         let met = m.mep_crossings().unwrap();
         assert!(met.is_empty(), "{:?}", met.iter().map(|h| (h.a.clone(), h.b.clone(), h.lo, h.hi)).collect::<Vec<_>>());
+    }
+
+    /// A slab cut never outgrows the run's box and clearance; a run along a slab is an error, not a cut.
+    #[test]
+    fn a_slab_cut_is_never_larger_than_the_run() {
+        let ring = vec![v2(0.0, 0.0), v2(10.0, 0.0), v2(10.0, 8.0), v2(0.0, 8.0)];
+        let s = SlabInfo { id: 7, level: 1, ring, holes: vec![(v2(6.0, 2.0), v2(8.0, 4.0))], z0: 3.0, z1: 3.2 };
+        let rad = 0.1;
+        for (x, y) in [(5.0, 5.0), (0.2, 4.0), (5.9, 3.0), (9.8, 7.8)] {
+            let (lo, hi) = (v2(x - rad, y - rad), v2(x + rad, y + rad));
+            match slab_cut(&s, v3(x, y, 2.0), v3(x, y, 4.0), rad, rad) {
+                Ok(Some((a, b))) => assert!(
+                    a.x >= lo.x - STRIP - 1e-9 && a.y >= lo.y - STRIP - 1e-9 && b.x <= hi.x + STRIP + 1e-9 && b.y <= hi.y + STRIP + 1e-9,
+                    "cut {a:?} {b:?} at {x}, {y}"
+                ),
+                other => assert!(other.is_err() || other == Ok(None), "{other:?}"),
+            }
+        }
+        assert!(matches!(slab_cut(&s, v3(5.0, 5.0, 2.0), v3(5.0, 5.0, 4.0), rad, rad), Ok(Some(_))));
+        // level in the slab: the box would be the whole run
+        let along = slab_cut(&s, v3(1.0, 1.0, 3.1), v3(9.0, 1.0, 3.1), rad, 0.05);
+        assert!(along.as_ref().is_err_and(|e| e.contains("slab 7")), "{along:?}");
+        // a long slant through the slab
+        assert!(slab_cut(&s, v3(1.0, 5.0, 3.0), v3(4.0, 5.0, 3.2), rad, rad).is_err());
+        // level just under it, or beside it: no cut and no error
+        assert_eq!(slab_cut(&s, v3(1.0, 1.0, 2.9), v3(9.0, 1.0, 2.9), rad, 0.1), Ok(None));
+        assert_eq!(slab_cut(&s, v3(-1.0, 1.0, 3.1), v3(-1.0, 7.0, 3.1), rad, 0.1), Ok(None));
     }
 }
 

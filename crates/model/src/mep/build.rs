@@ -54,6 +54,8 @@ pub struct Built {
     pub runs: Vec<i64>,
     pub circuits: Vec<i64>,
     pub changed: Vec<i64>,
+    /// Slab cuts the slab could not take (it would split): the run stays, the slab stays whole.
+    pub refused: Vec<String>,
 }
 
 impl Built {
@@ -125,7 +127,10 @@ impl Model {
                 }
             }
             for (slab, ring) in &b.holes {
-                m.cut_slab_hole(*slab, ring)?;
+                // one cut the slab cannot take is reported, never the whole system lost for it
+                if let Err(e) = m.cut_slab_hole(*slab, ring) {
+                    out.refused.push(format!("slab {slab}: {e}"));
+                }
             }
             // what the standing runs are now: a system they leave is checked like one they join
             let mut old = BTreeMap::new();

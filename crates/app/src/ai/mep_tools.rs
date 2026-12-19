@@ -229,6 +229,7 @@ fn metrics_json(p: &MepPlanned) -> J {
         "z_max": fmt::num(m.z_max),
         "min_slope_pct": m.min_slope.map(fmt::num),
         "failed": m.failed.iter().map(|f| format!("comp:{}/{}", f.0, f.1)).collect::<Vec<_>>(),
+        "bad_cuts": &m.bad_cuts,
         "circuits": p.build.circuits.len(),
         "critical_pa": m.critical_pa.map(fmt::num),
         "critical_to": m.critical_to.as_ref().map(|f| format!("comp:{}/{}", f.0, f.1)),
