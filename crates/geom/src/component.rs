@@ -432,7 +432,7 @@ pub enum PathCurve {
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SweepMore {
     pub curve: PathCurve,
-    /// One bulge per path leg: tan(arc angle / 4), positive to the left of the leg seen from `up`.
+    /// One bulge per path leg: tan(arc angle / 4), positive counter-clockwise seen from `up` (DXF).
     pub bulge: Vec<Expr>,
     /// `helix(r, pitch, turns[, cx, cy, z0])` instead of a path: about a vertical axis.
     pub helix: Vec<Expr>,
