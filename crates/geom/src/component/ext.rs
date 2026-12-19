@@ -600,6 +600,16 @@ impl Ext {
                 || f.connectors.iter().any(|c| c.name == n)
         };
         repeat::check(&self.groups, &member, &|n| member(n) || known_geo(n)).map_err(|(n, m)| err(&n, m))?;
+        for g in self.groups.iter().filter(|g| g.op.is_some()) {
+            for p in &g.parts {
+                let body = f.solids.iter().find(|s| &s.name == p);
+                if !body.is_some_and(|s| !s.void && !s.alt) {
+                    let what = if body.is_some() { "a void or a stand-in" } else { "not a body" };
+                    return Err(err(&g.name, format!("parts: {p} is {what}; union, subtract and intersect join bodies of this family")));
+                }
+            }
+        }
+        let operand = |n: &str| self.groups.iter().find(|g| g.op.is_some() && g.parts.iter().any(|p| p == n));
         for s in f.solids.iter().filter(|s| s.void) {
             for n in s.cuts.iter().flatten() {
                 let bodies = || f.solids.iter().filter(|s| !s.void).map(|s| s.name.as_str()).take(12).collect::<Vec<_>>().join(", ");
@@ -607,6 +617,7 @@ impl Ext {
                     "all" => continue,
                     "host" if f.hosting != Hosting::None => continue,
                     "host" => "cuts: host is for a family hosted by a wall, floor, ceiling or face; name the bodies instead".to_string(),
+                    _ if operand(n.as_str()).is_some() => format!("cuts: {n} is joined into {}; name that group", operand(n.as_str()).map_or("", |g| g.name.as_str())),
                     _ if f.solids.iter().any(|s| !s.void && &s.name == n) || self.groups.iter().any(|g| &g.name == n) => continue,
                     _ if f.solids.iter().any(|s| &s.name == n) => format!("cuts: {n} is a void itself; name the bodies it cuts: {}", bodies()),
                     _ if self.nests.iter().any(|x| &x.name == n) => {

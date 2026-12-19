@@ -1010,7 +1010,7 @@ pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String>
     use ddc_model::{CompSpec, DetailLevel, ViewKey};
     let e = |x: ddc_model::Error| x.to_string();
     let level = DetailLevel::from_key(lod).ok_or(format!("detail coarse|medium|fine, not {lod}"))?;
-    let fid = match LOOK_SET.iter().find(|(n, _)| *n == name) {
+    let fid = match LOOK_SET.iter().chain(&OPS_SET).find(|(n, _)| *n == name) {
         Some((_, text)) => ed.model.load_family(text).map_err(e)?,
         None => ed.model.load_library_family(name).map_err(e)?,
     };
@@ -1019,3 +1019,12 @@ pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String>
     ed.model.edit_view_gfx(ViewKey::ThreeD, |g| g.detail = level).map_err(e)?;
     ed.reload().map_err(e)
 }
+
+/// The families of `tests/shots/ops2`: boolean groups, arrays, mirror, lettering, a helix thread.
+pub const OPS_SET: [(&str, &str); 5] = [
+    ("Ops Bolt", include_str!("../../../tests/shots/ops2/fam/bolt.ddcf")),
+    ("Ops Perforated Panel", include_str!("../../../tests/shots/ops2/fam/panel.ddcf")),
+    ("Ops Mirrored Bracket", include_str!("../../../tests/shots/ops2/fam/bracket.ddcf")),
+    ("Ops Engraved Plate", include_str!("../../../tests/shots/ops2/fam/plate.ddcf")),
+    ("Ops Radial Fan", include_str!("../../../tests/shots/ops2/fam/fan.ddcf")),
+];
