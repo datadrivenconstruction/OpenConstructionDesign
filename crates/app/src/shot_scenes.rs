@@ -881,7 +881,7 @@ pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
 
 /// The families of `tests/shots/family-look`: smooth, bevelled, in several materials, with
 /// details that show only at the finer levels.
-pub const LOOK_SET: [(&str, &str); 11] = [
+pub const LOOK_SET: [(&str, &str); 12] = [
     ("Floor Lamp", include_str!("../../../tests/shots/family-look/fam/floor_lamp.ddcf")),
     ("Stool", include_str!("../../../tests/shots/family-look/fam/stool.ddcf")),
     ("Kettle", include_str!("../../../tests/shots/family-look/fam/kettle.ddcf")),
@@ -893,6 +893,7 @@ pub const LOOK_SET: [(&str, &str); 11] = [
     ("Edge Table", include_str!("../../../tests/shots/edges/fam/table_top.ddcf")),
     ("Edge Column", include_str!("../../../tests/shots/edges/fam/column.ddcf")),
     ("Edge Handle", include_str!("../../../tests/shots/edges/fam/handle.ddcf")),
+    ("Edge Frame", include_str!("../../../tests/shots/edges/fam/frame_ring.ddcf")),
 ];
 
 /// A family of `LOOK_SET` or of the library alone on the floor, its first type, with the 3D

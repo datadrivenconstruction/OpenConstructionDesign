@@ -249,6 +249,8 @@ pub struct Accepted {
     pub text: String,
     pub family: Family,
     pub sweeps: Vec<SweepRow>,
+    /// What the build changed to make the bodies fit (an edge size cut down), "body: message".
+    pub notes: Vec<String>,
 }
 
 /// Steps of the range sweep per limited parameter.
@@ -1104,9 +1106,16 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
         }
     }
     let sweeps = sweep_limits(&f, &base);
+    let notes = f
+        .resolve(&base, &[])
+        .ok()
+        .and_then(|r| f.build(&r, super::Lod::Medium).ok())
+        .map(|b| b.notes.into_iter().map(|(s, m)| format!("{s}: {m}")).collect())
+        .unwrap_or_default();
     Ok(Accepted {
         text,
         family: f,
         sweeps,
+        notes,
     })
 }

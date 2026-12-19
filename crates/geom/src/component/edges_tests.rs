@@ -78,9 +78,43 @@ fn rules_pick_convex_axis_and_long_edges() {
     close(volume(&format!("extrude L {l} z(0, 1m) edges(round, 20mm, side)")), area - 4.0 * corner, 1e-4);
     // only the 1 m side edges are longer than 500 mm; the end edges stay sharp
     close(volume("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) edges(chamfer, 5mm, longer(500mm))"), 0.12 - 4.0 * 0.5 * 25e-6, 1e-9);
-    // along x: no side edge; the ends are rounded as rings, and that is said
-    let b = built("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) edges(round, 10mm, along(x))", Lod::Fine);
-    assert!(b.volume < 0.12 && b.notes.iter().any(|n| n.1.contains("2 of 4")), "{:?}", b.notes);
+    // along x: only the four 400 mm end edges, each a quarter-round prism; the rest stay sharp
+    let corner = (1.0 - PI / 4.0) * 0.01 * 0.01;
+    for t in ["edges(round, 10mm, along(x))", "edges(round, 10mm, top, bottom, longer(350mm))"] {
+        let b = built(&format!("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) {t}"), Lod::Fine);
+        assert!(b.mesh.is_watertight() && b.notes.is_empty(), "{t}: {:?}", b.notes);
+        close(0.12 - volume(&format!("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) {t}")), 4.0 * 0.4 * corner, 2e-3);
+    }
+    // one end only: two quarter-round prisms on top
+    let v = volume("extrude C rect(0, 0, 400mm, 300mm) z(0, 1m) edges(round, 10mm, top, along(x))");
+    close(0.12 - v, 2.0 * 0.4 * corner, 2e-3);
+}
+
+#[test]
+fn frames_and_rings_round_inside_and_out() {
+    // frame 400 x 300, wall 50: the top bevel runs round the outside and round the opening
+    let (a, b, ah, bh, d) = (0.4, 0.3, 0.3, 0.2, 0.01);
+    let outer = a * b * d - (a + b) * d * d + 4.0 * d * d * d / 3.0;
+    let hole = ah * bh * d + (ah + bh) * d * d + 4.0 * d * d * d / 3.0;
+    let full = (a * b - ah * bh) * 0.1;
+    let v = volume("extrude F frame(0, 0, 400mm, 300mm, 50mm) z(0, 100mm) edges(chamfer, 10mm, top)");
+    close(v, full - (a * b * d - outer) - (hole - ah * bh * d), 1e-9);
+    // convex only: the four outer corners round, the opening keeps its sharp corners
+    let r = 0.02;
+    let v = volume("extrude F frame(0, 0, 400mm, 300mm, 50mm) z(0, 100mm) edges(round, 20mm, side, convex)");
+    close(v, full - 4.0 * (1.0 - PI / 4.0) * r * r * 0.1, 1e-4);
+    // all sides: the opening's corners fill in by the same amount
+    let v = volume("extrude F frame(0, 0, 400mm, 300mm, 50mm) z(0, 100mm) edges(round, 20mm, side)");
+    close(v, full, 1e-4);
+    // a ring rounded on both ends at every edge: a torus quarter per edge (Pappus)
+    let (ro, ri, h, r) = (0.1, 0.06, 0.1, 0.01);
+    let removed = (1.0 - PI / 4.0) * r * r;
+    let arm = r * (1.0 / 6.0) / (1.0 - PI / 4.0);
+    let cut = 2.0 * removed * 2.0 * PI * ((ro - r + arm) + (ri + r - arm));
+    let v = volume("extrude R ring(0, 0, 100mm, 60mm) z(0, 100mm) edges(round, 10mm)");
+    // the volume comes from a 96-sided mesh: compare like with like
+    let k = 96.0 / (2.0 * PI) * (2.0 * PI / 96.0).sin();
+    close(k * PI * (ro * ro - ri * ri) * h - v, k * cut, 5e-3);
 }
 
 #[test]
@@ -120,13 +154,14 @@ fn the_edge_showcase_builds_clean() {
         (include_str!("../../../../tests/shots/edges/fam/table_top.ddcf"), [("SharpTop", "RoundTop"), ("SharpLeg", "RoundLeg")]),
         (include_str!("../../../../tests/shots/edges/fam/column.ddcf"), [("SharpShaft", "CutShaft"), ("SharpBase", "CutBase")]),
         (include_str!("../../../../tests/shots/edges/fam/handle.ddcf"), [("SharpGrip", "RoundGrip"), ("SharpGrip", "RoundGrip")]),
+        (include_str!("../../../../tests/shots/edges/fam/frame_ring.ddcf"), [("SharpFrame", "RoundFrame"), ("RoundFrame", "RoundFrame")]),
     ] {
         let f = Family::parse(text).unwrap();
         let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap();
         assert!(b.mesh.is_watertight() && b.notes.is_empty(), "{}: {:?}", f.name, b.notes);
         let vol = |n: &str| b.parts.iter().filter(|p| p.name == n).map(|p| p.volume).sum::<f64>();
         for (sharp, soft) in pairs {
-            assert!(vol(soft) < vol(sharp) && vol(soft) > 0.9 * vol(sharp), "{}: {sharp} {soft}", f.name);
+            assert!((sharp == soft || vol(soft) < vol(sharp)) && vol(soft) > 0.9 * vol(sharp), "{}: {sharp} {soft}", f.name);
         }
     }
 }

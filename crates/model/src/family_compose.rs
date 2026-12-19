@@ -765,6 +765,13 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     }
                     continue;
                 }
+                if let ("edges", J::Object(e)) = (k.as_str(), &mut *v) {
+                    // edges {round: r} or {chamfer: d | [d1, d2]}: the sizes are lengths
+                    for (kk, y) in e.iter_mut().filter(|(kk, _)| matches!(kk.as_str(), "round" | "chamfer")) {
+                        walk(y, unit, format!("/{list}/{i}/edges/{kk}"), &mut out);
+                    }
+                    continue;
+                }
                 let u = if lens.contains(&k.as_str()) {
                     unit
                 } else if angles.contains(&k.as_str()) {

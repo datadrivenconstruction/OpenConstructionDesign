@@ -99,39 +99,66 @@ impl Rule {
         self.side && len > self.longer && self.along.is_none_or(|a| Some(a) == dir)
     }
 
-    /// Whether an end ring of `outline` is taken, and a note when only some of its edges match
-    /// (an end is rounded as one ring).
-    pub fn end(&self, outline: &[V2], dir: Axis) -> (bool, Option<String>) {
+    /// Which end edges of an outline (edge k runs from point k to k + 1) the rule takes, 0 or 1
+    /// each; a smooth outline (`smooth`) is one closed edge, its length the perimeter.
+    pub fn end_edges(&self, outline: &[V2], dir: Axis, smooth: bool) -> Vec<f64> {
         let n = outline.len();
-        let hit = |k: usize| {
-            let e = outline[(k + 1) % n] - outline[k];
-            let l = e.len();
-            let par = match (self.along, dir) {
-                (None, _) => true,
-                (Some(a), d) if a == d => false,
-                // in-plane axes of the outline: z: (x, y); x: (y, z); y: (x, z)
-                (Some(a), d) => {
-                    let u = matches!((a, d), (Axis::X, _) | (Axis::Y, Axis::X));
-                    let t = if u { v2(1.0, 0.0) } else { v2(0.0, 1.0) };
-                    l > 0.0 && e.cross(t).abs() < 1e-6 * l
-                }
-            };
-            par && l > self.longer
-        };
-        let got = (0..n).filter(|&k| hit(k)).count();
-        let note = (got > 0 && got < n).then(|| format!("{got} of {n} end edges match; the whole end ring is rounded"));
-        (got > 0, note)
+        let seg = |k: usize| outline[(k + 1) % n] - outline[k];
+        if smooth {
+            let perim: f64 = (0..n).map(|k| seg(k).len()).sum();
+            let on = self.along.is_none() && perim > self.longer;
+            return vec![if on { 1.0 } else { 0.0 }; n];
+        }
+        (0..n)
+            .map(|k| {
+                let e = seg(k);
+                let l = e.len();
+                let par = match (self.along, dir) {
+                    (None, _) => true,
+                    (Some(a), d) if a == d => false,
+                    // in-plane axes of the outline: z: (x, y); x: (y, z); y: (x, z)
+                    (Some(a), d) => {
+                        let u = matches!((a, d), (Axis::X, _) | (Axis::Y, Axis::X));
+                        let t = if u { v2(1.0, 0.0) } else { v2(0.0, 1.0) };
+                        l > 0.0 && e.cross(t).abs() < 1e-6 * l
+                    }
+                };
+                if par && l > self.longer { 1.0 } else { 0.0 }
+            })
+            .collect()
+    }
+}
+
+/// An outline with rounded or cut corners.
+pub struct Rounded {
+    pub pts: Vec<V2>,
+    /// Exact area change, arcs as true circles.
+    pub da: f64,
+    /// The largest share a size was cut down to so that it fits its edges; 1 when all fit.
+    pub fit: f64,
+    /// Per segment (point i to i + 1): the edges of the input it follows, `(e0, e1, t)`: a
+    /// straight run is `(k, k, 0)`, a corner run between edge e0 and e1 sits at share t.
+    pub tags: Vec<(usize, usize, f64)>,
+}
+
+impl Rounded {
+    /// Unchanged outline: every segment is its own edge.
+    pub fn plain(p: &[V2]) -> Rounded {
+        Rounded { pts: p.to_vec(), da: 0.0, fit: 1.0, tags: (0..p.len()).map(|k| (k, k, 0.0)).collect() }
+    }
+
+    /// Per-edge values `w` of the input carried to the segments; across a corner they blend.
+    pub fn carry(&self, w: &[f64]) -> Vec<f64> {
+        self.tags.iter().map(|&(a, b, t)| w[a] * (1.0 - t) + w[b] * t).collect()
     }
 }
 
 /// Corners of a counter-clockwise outline rounded on an arc of radius `a`, or cut back `a` along
 /// the edge before and `b` along the edge after, where `pick(convex)` says; straight runs stay.
-/// Returns the outline, its exact area change (arcs as true circles) and the largest share by
-/// which a size had to be cut down to fit its edges (1 when everything fit).
-pub fn corners(p: &[V2], chamfer: bool, a: f64, b: f64, seg: usize, pick: &dyn Fn(bool) -> bool) -> (Vec<V2>, f64, f64) {
+pub fn corners(p: &[V2], chamfer: bool, a: f64, b: f64, seg: usize, pick: &dyn Fn(bool) -> bool) -> Rounded {
     let n = p.len();
     if n < 3 || a <= 0.0 {
-        return (p.to_vec(), 0.0, 1.0);
+        return Rounded::plain(p);
     }
     let geo = |k: usize| {
         let c = p[k];
@@ -148,16 +175,18 @@ pub fn corners(p: &[V2], chamfer: bool, a: f64, b: f64, seg: usize, pick: &dyn F
             PI - th > 1e-3 && th > 1e-6 && pick(convex)
         })
         .collect();
-    let (mut out, mut da, mut fit) = (vec![], 0.0, 1.0f64);
+    let (mut out, mut da, mut fit, mut tags) = (vec![], 0.0, 1.0f64, vec![]);
     for k in 0..n {
         let (c, u, w, li, lo, th, convex) = geo(k);
+        let before = (k + n - 1) % n;
         if !take[k] {
             out.push(c);
+            tags.push((k, k, 0.0));
             continue;
         }
         // an edge is shared with the next corner only when that one is cut too
         let share = |j: usize| if take[j] { 0.5 } else { 0.999 };
-        let (ri, ro) = (li * share((k + n - 1) % n) * 0.999, lo * share((k + 1) % n) * 0.999);
+        let (ri, ro) = (li * share(before) * 0.999, lo * share((k + 1) % n) * 0.999);
         let sign = if convex { -1.0 } else { 1.0 };
         if chamfer {
             let f = 1f64.min(ri / a).min(ro / b);
@@ -165,6 +194,7 @@ pub fn corners(p: &[V2], chamfer: bool, a: f64, b: f64, seg: usize, pick: &dyn F
             let (ta, tb) = (a * f, b * f);
             out.push(c + u * ta);
             out.push(c + w * tb);
+            tags.push((before, k, 0.5));
             da += sign * 0.5 * ta * tb * th.sin();
         } else {
             let half = (th / 2.0).tan();
@@ -181,9 +211,13 @@ pub fn corners(p: &[V2], chamfer: bool, a: f64, b: f64, seg: usize, pick: &dyn F
             for j in 0..=m {
                 let (sn, cs) = (dirn * sweep * j as f64 / m as f64).sin_cos();
                 out.push(o + v2(s.x * cs - s.y * sn, s.x * sn + s.y * cs));
+                if j < m {
+                    tags.push((before, k, (j as f64 + 0.5) / m as f64));
+                }
             }
             da += sign * (r * t - r * r * sweep / 2.0);
         }
+        tags.push((k, k, 0.0));
     }
-    (out, da, fit)
+    Rounded { pts: out, da, fit, tags }
 }
