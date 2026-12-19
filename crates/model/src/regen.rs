@@ -1185,6 +1185,16 @@ impl crate::Model {
         self.regen.checking = true;
     }
 
+    /// For a writer that changes the stamps of journal rows and nothing else: the mark of
+    /// computed tables follows them, or (`false`) is cleared, so equal input gives equal bytes.
+    pub fn journal_restamped(&self, sealed: bool) -> Result<(), Error> {
+        if sealed { reseal(&self.db) } else { set_stamp(&self.db, 0) }
+    }
+
+    pub fn derived_sealed(&self) -> Result<bool, Error> {
+        is_sealed(&self.db)
+    }
+
     /// [`Self::derived_checking`] was said and the answer is not there.
     pub fn derived_awaits(&self) -> bool {
         self.regen.checking && !self.regen.trusted

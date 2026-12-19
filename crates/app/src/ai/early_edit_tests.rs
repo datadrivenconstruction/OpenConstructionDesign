@@ -53,7 +53,9 @@ fn session(ed: &mut Editor, p: Arc<ScriptedProvider>) -> UiSession {
         auto_replan: false,
     };
     let view = crate::ai::headless::plain_view(ed);
-    UiSession::start(ed, cfg, view).unwrap()
+    let mut s = UiSession::start(ed, cfg, view).unwrap();
+    assert!(s.wait_idle(ed, WAIT), "the session did not open");
+    s
 }
 
 fn by_chat(ed: &mut Editor) -> String {
