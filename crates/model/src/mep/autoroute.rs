@@ -334,9 +334,6 @@ fn kept_ways(site: &Site, req: &NetReq) -> Vec<Routed> {
         if mine.contains(&(*comp, name.as_str())) {
             own.push(w);
         } else if !taken(w.a) {
-            // where the way ends its elbow turns: room for that bend on every side
-            let turn = (w.b - w.a).len() - w.clearance - GAP;
-            out.push(Routed { a: w.b, b: w.b, clearance: w.clearance + turn / 1.05, lift: w.clearance + turn / 1.05 });
             out.push(w);
         }
     }
