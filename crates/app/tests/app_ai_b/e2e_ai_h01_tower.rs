@@ -186,10 +186,23 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     let line = format!("{file} apply phases: {}\n", phases());
     let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
-    mem_note(file, "before the session is dropped");
+    mem_note(
+        file,
+        &format!(
+            "before the session is dropped; plan: {} items, {} steps, {} diff rows (truncated {}), {} preview meshes, {} boxes",
+            plan.items.len(),
+            plan.compiled.steps.len(),
+            plan.diff.len(),
+            plan.truncated,
+            plan.preview.meshes.len(),
+            plan.preview.boxes.len()
+        ),
+    );
     drop(s);
 
     mem_note(file, "session dropped");
+    drop(plan);
+    mem_note(file, "plan view dropped");
     let facts = Facts::read(&ed.model).unwrap();
     mem_note(file, "facts read");
     let mut short = vec![];
@@ -227,6 +240,9 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     };
     let all = evaluate(&case, &cx);
     mem_note(file, "oracles done");
+    drop(cx);
+    drop(facts);
+    mem_note(file, "facts dropped");
     let failed: Vec<_> = all.iter().filter(|r| !r.pass).collect();
     assert!(!all.is_empty() && failed.is_empty(), "{failed:#?}");
 }
