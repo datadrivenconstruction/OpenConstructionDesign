@@ -903,6 +903,67 @@ pub fn export_keyed_table_lines_with_key(
     table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, Some(key))
 }
 
+/// Longest text of a column in characters that still fits one line.
+const COL_MAX: f64 = 48.0;
+const COL_MIN: f64 = 10.0;
+
+/// A sheet name every spreadsheet program accepts: at most 31 characters, none of `[]:*?/\\`, no quote at either end.
+fn safe_sheet_name(s: &str) -> String {
+    let t: String = s
+        .chars()
+        .map(|c| if "[]:*?/\\".contains(c) || c.is_control() { '-' } else { c })
+        .take(31)
+        .collect();
+    let t = t.trim_matches('\'').trim().to_string();
+    if t.is_empty() { "Sheet1".into() } else { t }
+}
+
+/// Shown length of a number under the column's format (`0.00` is two decimals).
+fn number_chars(x: f64, format: &str) -> usize {
+    let dec = format.split_once('.').map_or(0, |(_, d)| d.chars().filter(|c| *c == '0' || *c == '#').count());
+    format!("{x:.dec$}").chars().count()
+}
+
+/// Width per column and whether its longest text was cut at the cap (the cell then wraps).
+/// Group header lines spill over their neighbours and do not count.
+fn column_widths(
+    headers: &[String],
+    formats: &[&str],
+    rows: &[Vec<TableCell>],
+    lines: &[TableLine],
+    totals: Option<&[TableCell]>,
+) -> Vec<(f64, bool)> {
+    let mut longest: Vec<f64> = headers.iter().map(|h| h.chars().count() as f64 + 3.0).collect();
+    let mut see = |j: usize, n: usize| {
+        if let Some(w) = longest.get_mut(j) {
+            *w = w.max(n as f64 + 2.0);
+        }
+    };
+    let mut cells = |row: &[TableCell]| {
+        for (j, c) in row.iter().enumerate() {
+            let f = formats.get(j).copied().unwrap_or("");
+            match c {
+                TableCell::Num(x) | TableCell::Subtotal(_, x) | TableCell::Partial(x, _) if x.is_finite() => see(j, number_chars(*x, f)),
+                TableCell::Text(t) => see(j, t.lines().map(|l| l.chars().count()).max().unwrap_or(0)),
+                TableCell::CountLabel { pre, post, n } => see(j, pre.chars().count() + post.chars().count() + n.to_string().len()),
+                _ => {}
+            }
+        }
+    };
+    for r in rows {
+        cells(r);
+    }
+    for l in lines {
+        if let TableLine::Sub { cells: c } = l {
+            cells(c);
+        }
+    }
+    if let Some(t) = totals {
+        cells(t);
+    }
+    longest.into_iter().map(|w| (w.clamp(COL_MIN, COL_MAX), w > COL_MAX)).collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn table_lines_in(
     path: &Path,
@@ -917,9 +978,11 @@ fn table_lines_in(
 ) -> Result<(), String> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
+    let sheet = &safe_sheet_name(sheet);
     ws.set_name(sheet).map_err(err)?;
     let head = Format::new()
         .set_bold()
+        .set_text_wrap()
         .set_background_color(Color::RGB(0xDDEBF7));
     let grey = |f: Format| {
         f.set_font_color(Color::RGB(0x666666))
@@ -937,12 +1000,16 @@ fn table_lines_in(
         }
     }
     let head_key = grey(Format::new().set_bold());
-    for (j, h) in headers.iter().enumerate() {
+    // a column is as wide as its longest cell up to a cap; a longer text wraps inside it
+    let widths = column_widths(headers, formats, rows, lines, totals);
+    for (j, (h, (w, capped))) in headers.iter().zip(&widths).enumerate() {
         let f = if keyed && j == 0 { &head_key } else { &head };
         ws.write_string_with_format(0, j as u16, h, f)
             .map_err(err)?;
-        ws.set_column_width(j as u16, (h.chars().count() as f64 + 4.0).max(10.0))
-            .map_err(err)?;
+        ws.set_column_width(j as u16, *w).map_err(err)?;
+        if *capped {
+            fmt[j] = fmt[j].clone().set_text_wrap();
+        }
     }
     let n = lines.len() as u32;
     // 1-based sheet rows of the header and subtotal lines
@@ -1043,6 +1110,11 @@ fn table_lines_in(
         put(ws, lines.len() as u32 + 1, t, true, (2, n + 1))?;
     }
     ws.set_freeze_panes(1, 0).map_err(err)?;
+    // printed: landscape, one page wide, the header row on every page, page numbers at the foot
+    ws.set_landscape();
+    ws.set_print_fit_to_pages(1, 0);
+    ws.set_repeat_rows(0, 0).map_err(err)?;
+    ws.set_footer("&L&A&R&P / &N");
     if !headers.is_empty() {
         // the totals row stays outside the filter range, also for an empty table
         let last = if totals.is_some() { n } else { n.max(1) };
@@ -1163,5 +1235,67 @@ mod logo_tests {
         for f in [plain, with] {
             let _ = ddc_model::fs::remove_file(f);
         }
+    }
+}
+
+#[cfg(test)]
+mod sheet_setup_tests {
+    use super::*;
+    use std::io::Read;
+
+    fn part(p: &Path, name: &str) -> String {
+        let mut z = zip::ZipArchive::new(ddc_model::fs::File::open(p).unwrap()).unwrap();
+        let mut s = String::new();
+        z.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+        s
+    }
+
+    fn book(name: &str, sheet: &str, rows: &[Vec<TableCell>]) -> (String, String) {
+        let p = std::env::temp_dir().join(name);
+        let heads: Vec<String> = vec!["Name".into(), "Area, m\u{b2}".into()];
+        export_table(&p, sheet, &heads, &["", "0.00"], rows, None).unwrap();
+        let out = (part(&p, "xl/worksheets/sheet1.xml"), part(&p, "xl/workbook.xml"));
+        let _ = ddc_model::fs::remove_file(&p);
+        out
+    }
+
+    fn width(x: &str, col: usize) -> f64 {
+        let tag = format!("<col min=\"{col}\" max=\"{col}\" width=\"");
+        let i = x.find(&tag).unwrap_or_else(|| panic!("no width for column {col}: {x}")) + tag.len();
+        x[i..].split('"').next().unwrap().parse().unwrap()
+    }
+
+    #[test]
+    fn a_column_is_as_wide_as_its_text_and_a_long_one_wraps() {
+        let long = "x".repeat(120);
+        let rows = vec![
+            vec![TableCell::Text("Wall".into()), TableCell::Num(1.0)],
+            vec![TableCell::Text(long), TableCell::Num(123456.789)],
+        ];
+        let (x, _) = book("ddc_w1.xlsx", "S", &rows);
+        let (w1, w2) = (width(&x, 1), width(&x, 2));
+        assert!((47.0..=50.0).contains(&w1), "the cap holds: {w1}");
+        assert!(w2 > 10.0 && w2 < 20.0, "numbers fit their digits: {w2}");
+    }
+
+    #[test]
+    fn a_printed_table_is_landscape_one_page_wide_with_its_header_on_every_page() {
+        let rows = vec![vec![TableCell::Text("Wall".into()), TableCell::Num(1.0)]];
+        let (x, wb) = book("ddc_w2.xlsx", "S", &rows);
+        assert!(x.contains("orientation=\"landscape\""), "{x}");
+        assert!(x.contains("fitToHeight=\"0\""), "{x}");
+        assert!(x.contains("<oddFooter>"), "{x}");
+        assert!(wb.contains("_xlnm.Print_Titles"), "{wb}");
+    }
+
+    #[test]
+    fn a_sheet_name_a_spreadsheet_would_refuse_is_made_valid() {
+        let rows = vec![vec![TableCell::Text("Wall".into()), TableCell::Num(1.0)]];
+        let (_, wb) = book("ddc_w3.xlsx", "A/B [x]", &rows);
+        assert!(wb.contains("name=\"A-B -x-\""), "{wb}");
+        let (_, wb) = book("ddc_w4.xlsx", "'Quoted'", &rows);
+        assert!(wb.contains("name=\"Quoted\""), "{wb}");
+        let (_, wb) = book("ddc_w5.xlsx", &"a".repeat(40), &rows);
+        assert!(wb.contains(&format!("name=\"{}\"", "a".repeat(31))), "{wb}");
     }
 }
