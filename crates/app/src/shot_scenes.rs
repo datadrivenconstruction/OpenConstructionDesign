@@ -461,7 +461,7 @@ fn ifc(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
-/// false — the name is not in this list.
+/// false â€” the name is not in this list.
 /// Ids made by the `elems` scene, for `--select-elem`.
 pub static ELEMS: std::sync::Mutex<Vec<(&'static str, i64)>> = std::sync::Mutex::new(Vec::new());
 
