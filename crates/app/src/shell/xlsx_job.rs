@@ -776,9 +776,9 @@ mod tests {
             text.push_str(&String::from_utf8_lossy(&part));
         }
         assert!(text.contains("of the first project"), "the book of the old project");
-        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let end = web_time::Instant::now() + std::time::Duration::from_secs(20);
         while Path::new(&work).exists() {
-            assert!(std::time::Instant::now() < end, "goes with the export");
+            assert!(web_time::Instant::now() < end, "goes with the export");
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         let _ = std::fs::remove_dir_all(&dir);
