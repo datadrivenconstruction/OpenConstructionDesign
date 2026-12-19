@@ -908,7 +908,8 @@ pub fn route_tree_sized(
     tree
 }
 
-fn tick() {
+/// Tells the listener of this thread that a target is done with.
+pub fn tick() {
     TICK.with(|c| c.borrow().iter().for_each(|f| f()));
 }
 

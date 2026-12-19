@@ -783,6 +783,33 @@ impl Run<'_, '_, '_> {
         }
     }
 
+    /// The order the nets are routed in: one after another, but air systems of different storeys
+    /// together, as long as none passes an earlier one of its own storey.
+    fn waves(&self, nets: &[Net]) -> Result<Vec<Vec<usize>>, PlanError> {
+        let air = |n: &Net| ddc_geom::mep::Domain::Duct == n.kind.domains()[0];
+        let mut left: Vec<(usize, HashSet<i64>)> = vec![];
+        for (k, n) in nets.iter().enumerate() {
+            let on = if air(n) { self.requests(n)?.iter().map(|r| r.level).collect() } else { HashSet::new() };
+            left.push((k, on));
+        }
+        let mut out = vec![];
+        while !left.is_empty() {
+            let mut wave = vec![left[0].0];
+            let mut met = left[0].1.clone();
+            if air(&nets[wave[0]]) {
+                for (k, on) in left[1..].iter().take_while(|l| air(&nets[l.0])) {
+                    if on.len() == 1 && left[0].1.len() == 1 && on.is_disjoint(&met) {
+                        wave.push(*k);
+                    }
+                    met.extend(on);
+                }
+            }
+            left.retain(|l| !wave.contains(&l.0));
+            out.push(wave);
+        }
+        Ok(out)
+    }
+
     /// Routes the nets in order, drains first, each clear of those before it and of the risers
     /// still to come.
     fn route(&mut self, nets: Vec<Net>, puts: &[Put], ids: &[i64], room_of: &HashMap<i64, usize>) -> Result<(), PlanError> {
@@ -797,58 +824,74 @@ impl Run<'_, '_, '_> {
             split("placing");
         }
         let mut done = 0;
-        for (k, n) in nets.iter().enumerate() {
+        let mut laid: HashSet<usize> = HashSet::new();
+        for wave in self.waves(&nets)? {
             stopped()?;
-            let keep: Vec<(String, i64, P, f64)> = nets[k + 1..]
+            let first = &nets[wave[0]];
+            // a system never keeps clear of its own riser, so the wave itself may be named too
+            let ahead: Vec<&Net> = nets.iter().enumerate().filter(|(i, _)| !laid.contains(i)).map(|(_, n)| n).collect();
+            laid.extend(&wave);
+            let mut keep: Vec<(String, i64, P, f64)> = ahead
                 .iter()
                 .filter_map(|o| o.riser.map(|p| (o, p)))
                 .flat_map(|(o, p)| levels.iter().map(move |l| (o.name.to_string(), *l, p, o.half)))
                 .collect();
             // the connectors of plant still to be joined keep the way up or down free
-            let mut keep = keep;
-            for (o, (comp, port)) in nets[k + 1..].iter().filter_map(|o| o.source.as_ref().map(|s| (o, s))) {
+            for (o, (comp, port)) in ahead.iter().filter_map(|o| o.source.as_ref().map(|s| (o, s))) {
                 let p = self.cx.ed.model.component_ports(Some(*comp))?;
                 if let Some(p) = p.iter().find(|p| p.name == *port && p.dir.2.abs() > 0.5) {
                     keep.push((o.name.to_string(), self.level_of(*comp), (p.at.0, p.at.1), p.size / 2.0 + 0.05));
                 }
             }
             let t0 = web_time::Instant::now();
-            let (mut sum, mut why) = (RouteMetrics::default(), vec![]);
-            let to = phase(n.kind, (done, n.to.len(), total), || -> Result<Vec<(i64, String)>, PlanError> {
-                if n.kind == SystemKind::Power {
-                    return self.power(n, puts, ids, &mut sum, &mut why);
+            let mut got = Got::new();
+            let own = wave.iter().map(|k| nets[*k].to.len()).sum();
+            let of = phase(first.kind, (done, own, total), || -> Result<Vec<Vec<(i64, String)>>, PlanError> {
+                if first.kind == SystemKind::Power {
+                    let (sum, why) = got.entry(first.name.clone()).or_default();
+                    return Ok(vec![self.power(first, puts, ids, sum, why)?]);
                 }
-                let reqs = self.requests(n)?;
-                if reqs.is_empty() {
-                    sum.failed.extend(n.to.iter().cloned());
-                    return Ok(n.to.clone());
+                let mut all = vec![];
+                for n in wave.iter().map(|k| &nets[*k]) {
+                    let reqs = self.requests(n)?;
+                    if reqs.is_empty() {
+                        got.entry(n.name.clone()).or_default().0.failed.extend(n.to.iter().cloned());
+                    }
+                    all.extend(reqs);
                 }
-                self.build(reqs, &keep, &mut sum, &mut why)?;
-                Ok(n.to.clone())
+                if !all.is_empty() {
+                    self.build(all, &keep, &mut got)?;
+                }
+                Ok(wave.iter().map(|k| nets[*k].to.clone()).collect())
             })?;
-            done += n.to.len();
-            trace(&n.name, t0);
-            for t in &to {
-                if let Some(r) = room_of.get(&t.0) {
-                    wants.entry(n.group.to_string()).or_default().insert(*r);
-                    if !sum.failed.contains(t) {
-                        served.entry(n.group.to_string()).or_default().insert(*r);
+            let names: Vec<&str> = wave.iter().map(|k| nets[*k].name.as_str()).collect();
+            trace(&names.join(" + "), t0);
+            for (k, to) in wave.iter().zip(of) {
+                let n = &nets[*k];
+                let (sum, why) = got.remove(&n.name).unwrap_or_default();
+                done += n.to.len();
+                for t in &to {
+                    if let Some(r) = room_of.get(&t.0) {
+                        wants.entry(n.group.to_string()).or_default().insert(*r);
+                        if !sum.failed.contains(t) {
+                            served.entry(n.group.to_string()).or_default().insert(*r);
+                        }
                     }
                 }
+                if n.kind == SystemKind::Sanitary {
+                    waste.0.to.extend(to);
+                    metrics(&mut waste.1, &sum);
+                    waste.2.extend(why);
+                    continue;
+                }
+                if n.source.is_none() && n.kind != SystemKind::Power {
+                    self.rep.not_done.push(format!("{}: it has no plant to come from", n.name));
+                }
+                let mut shown = Net::new(n.group, &n.name, n.kind, n.half, n.depth);
+                shown.source = n.source.clone();
+                shown.to = to;
+                self.note(&shown, &sum, &why);
             }
-            if n.kind == SystemKind::Sanitary {
-                waste.0.to.extend(to);
-                metrics(&mut waste.1, &sum);
-                waste.2.extend(why);
-                continue;
-            }
-            if n.source.is_none() && n.kind != SystemKind::Power {
-                self.rep.not_done.push(format!("{}: it has no plant to come from", n.name));
-            }
-            let mut shown = Net::new(n.group, &n.name, n.kind, n.half, n.depth);
-            shown.source = n.source.clone();
-            shown.to = to;
-            self.note(&shown, &sum, &why);
         }
         if !waste.0.to.is_empty() {
             self.note(&waste.0, &waste.1, &waste.2);

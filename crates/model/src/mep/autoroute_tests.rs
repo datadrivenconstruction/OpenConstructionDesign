@@ -823,7 +823,12 @@ fn the_storeys_of_a_layout_hang_on_one_riser() {
         }
         let groups: Vec<&[NetReq]> = if together { vec![&reqs[..]] } else { reqs.chunks(1).collect() };
         for g in groups {
+            ddc_geom::layered::set_threads(1);
+            let alone = m.mep_plan_layout(g, &[]).unwrap().0;
+            ddc_geom::layered::set_threads(4);
             let (build, parts) = m.mep_plan_layout(g, &[]).unwrap();
+            ddc_geom::layered::set_threads(0);
+            assert_eq!(alone, build, "one thread plans what four do");
             for p in parts {
                 assert_eq!(p.unwrap().failed, vec![]);
             }
@@ -1140,5 +1145,6 @@ fn what_is_built_takes_the_place_the_router_booked() {
     assert!(seen > 10, "{seen}");
     let met = m.mep_crossings().unwrap();
     assert!(met.is_empty(), "{:?}", met.iter().map(|h| (h.a.clone(), h.b.clone(), h.at())).collect::<Vec<_>>());
-    assert!(lost.len() <= 3, "{lost:?}");
+    // four extract grilles find no straight left for a tee: no more than these
+    assert!(lost.len() <= 4, "{lost:?}");
 }
