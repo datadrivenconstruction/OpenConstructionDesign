@@ -940,14 +940,14 @@ fn shape(
             }
             th * p.area * p.centroid.x
         }
-        Shape::Sweep { profile, path, bend, vary } if !vary.is_empty() => {
-            m = changing_sweep(profile, path, bend.as_ref(), vary, r, lod.segments(), name)?.0;
-            bbox_rect(&m, &mut plan);
-            // one fixed fine mesh, so the volume is the same at every level of detail
-            let (fine, exact) = changing_sweep(profile, path, bend.as_ref(), vary, r, 96, name)?;
-            fine.volume() * exact
-        }
-        Shape::Sweep { profile, path, bend, .. } => {
+        Shape::Sweep { profile, path, bend, vary } => {
+            if !vary.is_empty() {
+                m = changing_sweep(profile, path, bend.as_ref(), vary, r, lod.segments(), name)?.0;
+                bbox_rect(&m, &mut plan);
+                // one fixed fine mesh, so the volume is the same at every level of detail
+                let (fine, exact) = changing_sweep(profile, path, bend.as_ref(), vary, r, 96, name)?;
+                return Ok((m, fine.volume() * exact, plan));
+            }
             let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
             let mut pts = vec![];
             match outline::plain(path) {
@@ -1109,7 +1109,8 @@ fn shape(
                     .iter()
                     .map(|p| Ok(prof(p, r, segments, name)?.pts))
                     .collect::<Result<Vec<Vec<V2>>, FamilyError>>()?;
-                if !same || pts.windows(2).any(|w| w[0].len() != w[1].len()) {
+                let joined = !same || pts.windows(2).any(|w| w[0].len() != w[1].len());
+                if joined {
                     pts = sweep::matched(&pts);
                 }
                 let mut z = at.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
@@ -1151,8 +1152,11 @@ fn shape(
                     // the inside comes back down to the first ring
                     sides(&mut m, &ids[last], &ids[0]);
                 } else {
-                    m.cap_distinct(&rings[0].1, &ids[0], true);
-                    m.cap_distinct(&rings[last].1, &ids[last], false);
+                    for (k, flip) in [(0, true), (last, false)] {
+                        if !joined || !m.cap_all(&rings[k].1, &ids[k], flip) {
+                            m.cap_distinct(&rings[k].1, &ids[k], flip);
+                        }
+                    }
                 }
                 for w in ids.windows(2) {
                     sides(&mut m, &w[0], &w[1]);
