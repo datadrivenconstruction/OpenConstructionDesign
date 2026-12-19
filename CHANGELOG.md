@@ -3,6 +3,35 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.0.8 (Unreleased)
+
+### Models and quantities
+- Doors and windows in curved walls stand in their holes, and the opening volume of a curved wall is now exactly the hole that is cut. **Saved projects with curved walls may show opening volumes up to about 5 % different.**
+- Cuts with many holes in a family stay fast (a test builds a family with 200 voids within a time budget).
+- A family in a door or window is drawn alone in the 3D view, and the opening is picked through it.
+- Families made only of bodies can be edited in place and exploded.
+- Opening a command window no longer writes to the project; only its button does.
+- Norm packs are parsed once, and plan badges are read once per change.
+
+### Large models
+- The first edit after opening a large file is complete at once, background builds need less memory, and the first plan shows before the index is built.
+
+### 3D view
+- Realistic view: finished reveals on curved walls, wood grain the right way round. Exact edge depth only on the Balanced and High levels.
+
+### Drawings and documents
+- Drawing import keeps more solids with their names, layers and colours, and its pictures. Reference drawings can be shown on sheets and in print, with one switch per drawing.
+- What a view draws is bounded by its sheet, not by the model's extent: a model kilometres wide no longer slows a drawing set.
+- Sheets of a set take the paper their content needs and use it up to 5 mm from the title block; a split table keeps at least two rows on each part. **Refreshed drawing sets of existing projects can change.**
+
+### AI generation
+- Frame braces that pass a beam are split on it, each piece with its own gusset.
+- Families: what was built is measured and reported; lofts of different outlines and joined outlines close; parts can carry lettering. Checked on a set of 43 everyday products.
+- Floor plans from a room list (new tool plan_rooms): the wide entrance has one place whatever way the outline runs, and facades of one length share windows evenly.
+
+### Browser
+- Unsaved work is kept in the browser and offered after a reload; chosen files are released after use.
+
 ## 2.0.7 (2026-12-19)
 
 ### Drawings
