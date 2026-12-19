@@ -342,6 +342,39 @@ pub fn render_rgba_on(
     Ok(Image { w, h, rgba })
 }
 
+/// What `look` asks of a frame, with the light of the room the camera stands in.
+fn uniforms_of(scene: &Scene, cam: &OrbitCamera, aspect: f32, look: &Look<'_>) -> FrameUniforms {
+    let mut u = FrameUniforms::new(cam, aspect, None).with_quality(look.quality).with_style(look.style);
+    if let Some(at) = look.sun {
+        u = u.with_sun(at);
+    }
+    if let Some(p) = look.sky {
+        u = match look.sun {
+            Some(_) => u.with_atmosphere(p.atmosphere()),
+            None => u.with_sky_preset(p),
+        };
+        u = u.with_painted_sky(true);
+    }
+    if look.realistic && !cam.ortho {
+        let eye = cam.eye();
+        u = u.with_room(crate::room::around(scene, &crate::room::panes(scene), eye).as_ref());
+    }
+    match look.highlight {
+        [] => {}
+        [r] => u.sel = [r.0, r.1, NO_SELECTION, NO_SELECTION],
+        set => u = u.with_selection_set(set, 1),
+    }
+    if let Some(c) = look.accent {
+        let l = |v: u8| srgb_to_linear(v) as f32;
+        u.accent = [l(c[0]), l(c[1]), l(c[2]), 1.0];
+    }
+    if let Some(b) = look.clip {
+        u.clip_min = [b[0], b[1], b[2], 1.0];
+        u.clip_max = [b[3], b[4], b[5], 1.0];
+    }
+    u
+}
+
 /// The pixels of `render_rgba_on` as a target of `color_format` holds them, rows without padding.
 #[allow(clippy::too_many_arguments)]
 fn render_bytes_on(
@@ -416,30 +449,7 @@ fn render_bytes_on(
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    let mut u = FrameUniforms::new(cam, w as f32 / h as f32, None).with_quality(look.quality).with_style(look.style);
-    if let Some(at) = look.sun {
-        u = u.with_sun(at);
-    }
-    if let Some(p) = look.sky {
-        u = match look.sun {
-            Some(_) => u.with_atmosphere(p.atmosphere()),
-            None => u.with_sky_preset(p),
-        };
-        u = u.with_painted_sky(true);
-    }
-    match look.highlight {
-        [] => {}
-        [r] => u.sel = [r.0, r.1, NO_SELECTION, NO_SELECTION],
-        set => u = u.with_selection_set(set, 1),
-    }
-    if let Some(c) = look.accent {
-        let l = |v: u8| srgb_to_linear(v) as f32;
-        u.accent = [l(c[0]), l(c[1]), l(c[2]), 1.0];
-    }
-    if let Some(b) = look.clip {
-        u.clip_min = [b[0], b[1], b[2], 1.0];
-        u.clip_max = [b[3], b[4], b[5], 1.0];
-    }
+    let u = uniforms_of(scene, cam, w as f32 / h as f32, look);
     let clear = wgpu::Color {
         r: srgb_to_linear(CLEAR[0]),
         g: srgb_to_linear(CLEAR[1]),
@@ -1450,6 +1460,24 @@ mod tests {
             let (a, b) = (steps(&on, x, y), steps(&off, x, y));
             assert!((0..3).all(|c| (a[c] - b[c]).abs() <= 6.0), "far corner ({x},{y}) keeps its pixel");
         }
+    }
+
+    #[test]
+    fn a_realistic_picture_indoors_takes_the_light_of_the_room() {
+        let wall = |element, p: [[f32; 3]; 4]| SceneMesh { element, tag: 0, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let s = Scene::new(vec![
+            wall(1, [[0., 0., 0.], [4., 0., 0.], [4., 4., 0.], [0., 4., 0.]]),
+            wall(2, [[0., 0., 3.], [4., 0., 3.], [4., 4., 3.], [0., 4., 3.]]),
+            wall(3, [[0., 0., 0.], [4., 0., 0.], [4., 0., 3.], [0., 0., 3.]]),
+            wall(4, [[0., 4., 0.], [4., 4., 0.], [4., 4., 3.], [0., 4., 3.]]),
+            wall(5, [[0., 0., 0.], [0., 4., 0.], [0., 4., 3.], [0., 0., 3.]]),
+            wall(6, [[4., 0., 0.], [4., 4., 0.], [4., 4., 3.], [4., 0., 3.]]),
+        ]);
+        let cam = |distance| OrbitCamera { target: Vec3::new(2.0, 2.0, 1.5), yaw: 0.3, pitch: 0.0, distance, ..Default::default() };
+        let gain = |distance, realistic| uniforms_of(&s, &cam(distance), 1.0, &Look { realistic, ..Look::default() }).room_gain();
+        assert!(gain(1.0, true) > 1.5, "indoors: {}", gain(1.0, true));
+        assert_eq!(gain(20.0, true), 1.0, "outdoors");
+        assert_eq!(gain(1.0, false), 1.0, "the plain styles have no exposure");
     }
 
     /// Water mirrors a red block standing behind it once the frame has gathered samples (screen

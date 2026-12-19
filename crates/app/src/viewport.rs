@@ -108,8 +108,7 @@ impl Default for Viewport {
 pub struct Indoors {
     scene: u64,
     panes: Vec<ddc_render::room::Pane>,
-    eye: Option<Vec3>,
-    room: Option<ddc_render::room::Room>,
+    light: ddc_render::room::Adapt,
 }
 
 /// Render settings of the realistic style chosen in the view bar.
@@ -402,17 +401,19 @@ impl Viewport {
         };
         let u = if self.nav.style == ddc_render::VisualStyle::Realistic {
             if self.indoors.as_ref().is_none_or(|i| i.scene != scene.serial()) {
-                self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), eye: None, room: None });
+                self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), light: Default::default() });
             }
             match self.indoors.as_mut() {
                 Some(i) => {
                     let eye = self.camera.eye();
                     // a ray per side: a big model keeps its last answer while it moves
-                    if i.eye != Some(eye) && !(resp.dragged() && crate::spatial::is_big(scene)) {
-                        i.eye = Some(eye);
-                        i.room = (!self.camera.ortho).then(|| ddc_render::room::around(scene, &i.panes, eye)).flatten();
+                    if i.light.eye() != Some(eye) && !(resp.dragged() && crate::spatial::is_big(scene)) {
+                        i.light.stand(eye, (!self.camera.ortho).then(|| ddc_render::room::around(scene, &i.panes, eye)).flatten());
                     }
-                    u.with_room(i.room.as_ref())
+                    if i.light.step(ui.input(|i| i.stable_dt).min(0.1)) {
+                        ui.ctx().request_repaint();
+                    }
+                    u.with_adapted(&i.light)
                 }
                 None => u,
             }

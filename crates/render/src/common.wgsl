@@ -15,7 +15,7 @@ struct U {
     view: vec4<f32>,        // xy: frame size in pixels, z: shading-frame divisor, w: ground level
     style: vec4<f32>,       // x: style 0 shaded/1 colours/2 hidden lines/3 wireframe/4 x-ray, y: x-ray coverage, z: no fills, w: ortho eye offset
     cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27)
-    room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w on; per pane (centre, area), (normal, 0)
+    room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w share (0 outdoors); per pane (centre, area), (normal, 0)
     sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
     post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky; y: bloom share, z: accumulation sample, w: sun radius
     fx: vec4<f32>,          // x: edges of unselected chunks, y: silhouette, w: surface detail

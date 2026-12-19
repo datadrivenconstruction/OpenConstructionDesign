@@ -496,13 +496,14 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (u.params.z < 0.5) { ao = mix(0.8, 1.0, smoothstep(0.0, 0.9, i.world.z - u.view.w)); }
     let aoc = ao_bounce(ao, clamp(base, vec3<f32>(0.0), vec3<f32>(1.0)));
     var hemi = cool_fill(sky_ambient(n));
-    if (u.room[0].w > 0.5) {
+    if (u.room[0].w > 0.0) {
         // indoors the sky comes through the panes; bounces give the rest, warmed by the finishes
         let open = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
-        hemi = open * (vec3<f32>(1.0, 0.97, 0.92) * u.room[0].y + vec3<f32>(pane_light(i.world, n, i.clip.xy) * 1.6));
+        let inside = open * (vec3<f32>(1.0, 0.97, 0.92) * u.room[0].y + vec3<f32>(pane_light(i.world, n, i.clip.xy) * 1.6));
+        hemi = mix(hemi, inside, u.room[0].w);
     }
     // indoors the eye is adapted to the room: a patch of sun stays bright without burning out
-    let sun_c = u.sun.xyz * select(1.0 + 0.45 * low_sun(), 0.45, u.room[0].w > 0.5);
+    let sun_c = u.sun.xyz * mix(1.0 + 0.45 * low_sun(), 0.45, u.room[0].w);
     // a metal has little diffuse light; its highlight and reflection take its own colour
     var c = base * (hemi * 0.62 * aoc + sun_c * sun) * (1.0 - 0.6 * metal);
 
@@ -525,7 +526,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         env = mix(env_at(i.world, rr), hit.rgb, hit.w);
     }
     // a room's surfaces mirror the room, not the sky behind its walls
-    if (u.room[0].w > 0.5) { env = env * 0.3; }
+    env = env * mix(1.0, 0.3, u.room[0].w);
     let refl = env * spec_c;
     let f0 = mix(0.04, 0.6, metal);
     c = mix(c, refl * ao, (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6);
@@ -565,7 +566,7 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     let l = normalize(-u.light_dir.xyz);
     // coated panes mirror a fifth of the day face-on and nearly all of it at flat angles; from a
     // room they read as clear
-    let face_on = select(0.20, 0.06, u.room[0].w > 0.5);
+    let face_on = mix(0.20, 0.06, u.room[0].w);
     let fres = face_on + (1.0 - face_on) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
     // the sun's glint keeps the true normal, so it stays one round spot
     let r = reflect(-v, normalize(n + tilt * 0.035));
