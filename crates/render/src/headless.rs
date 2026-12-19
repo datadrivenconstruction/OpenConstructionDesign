@@ -1666,17 +1666,18 @@ mod tests {
             return eprintln!("offscreen skipped: no adapter");
         };
         let vp = cam.view_proj(1.5);
-        // the near top edge of the inner block against the faces above and below it
+        // the near top edge of the inner block against the faces beside it; other edges cross there, so
+        // the lighter side counts
         let dark = |i: &Image| {
             let sum = |x: usize, y: usize| px(i, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
             let at = |k: i32| {
                 let c = vp * Vec3::new(1.0 + 4.0 * k as f32 / 40.0, 1.0, 0.4).extend(1.0);
                 (((c.x / c.w * 0.5 + 0.5) * 192.0) as usize, ((0.5 - c.y / c.w * 0.5) * 128.0) as usize)
             };
-            let line = |x: usize, y: usize| (y - 1..=y + 1).map(|y| sum(x, y)).min().unwrap() + 12 < sum(x, y - 4).min(sum(x, y + 4));
+            let line = |x: usize, y: usize| (y - 1..=y + 1).map(|y| sum(x, y)).min().unwrap() + 12 < sum(x, y - 4).max(sum(x, y + 4));
             (4..36).filter(|&k| { let (x, y) = at(k); line(x, y) }).count()
         };
-        assert!(dark(&a) >= 28 && dark(&b) <= 8, "of 32 points of an inner edge {} are dark, without the inner block {}", dark(&a), dark(&b));
+        assert!(dark(&a) >= 28 && dark(&b) <= 4, "of 32 points of an inner edge {} are dark, without the inner block {}", dark(&a), dark(&b));
     }
 
     /// The edges of a visible block are unbroken lines, seen flat and from far too.
