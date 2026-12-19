@@ -120,7 +120,7 @@ impl Lay<'_> {
     fn scale_of(&self, i: &Item, scales: &[f64]) -> Result<f64, SheetError> {
         let mut at = scales.last().copied().unwrap_or(100.0);
         for &s in scales {
-            if self.reg.fits(&self.foot(i, s)?) {
+            if may_fit(i, s, self.reg) && self.reg.fits(&self.foot(i, s)?) {
                 at = s;
                 break;
             }
