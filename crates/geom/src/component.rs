@@ -2041,3 +2041,40 @@ pub fn cache_key(r: &Resolved) -> String {
         .collect::<Vec<_>>()
         .join(";")
 }
+
+#[cfg(test)]
+mod hole_speed {
+    use super::*;
+
+    /// Timing tier (tests/heavy.txt): families with 200 voids build within budget and well
+    /// faster than with the plain splitter, into the same body.
+    #[test]
+    fn families_with_two_hundred_voids_build_within_budget() {
+        let budget = if cfg!(debug_assertions) { 60.0 } else { 5.0 };
+        let (mut report, mut fast, mut plain) = (vec![], 0.0, 0.0);
+        // the ring's wall triangles take hundreds of points each, the plate's few
+        for (n, def) in [
+            ("ring", "family Ring\nextrude Body ring(0, 0, 210mm, 208mm) z(60mm, 840mm)\nextrude Lid circle(0, 0, 218mm) z(840mm, 850mm)\nextrude Holes void circle(0, 160mm, 9mm) z(200mm, 215mm) dir(x) polar(20, 0, 0) array(10, 0, 0, 63mm)\n"),
+            ("plate", "family Plate\nextrude Body rect(0, 0, 2m, 1m) z(0, 5mm)\nextrude Holes void circle(50mm, 50mm, 10mm) z(0, 5mm) grid(20, 10, 90mm, 80mm)\n"),
+        ] {
+            let f = Family::parse(def).unwrap_or_else(|e| panic!("{n}: {e}"));
+            let r = f.resolve(&[], &[]).unwrap();
+            let mut timed = |flips: bool| {
+                crate::csg2::LEGALIZE.with(|l| l.set(flips));
+                let t = web_time::Instant::now();
+                let b = f.build_shown(&r, Lod::Medium).unwrap_or_else(|e| panic!("{n}: {e}"));
+                (t.elapsed().as_secs_f64(), b.mesh)
+            };
+            let (old_s, old) = timed(false);
+            let (s, new) = timed(true);
+            if n == "ring" {
+                (fast, plain) = (s, old_s);
+            }
+            report.push(format!("{n}: {s:.2} s, plain {old_s:.2} s, {} triangles", new.triangles.len()));
+            assert!(new.triangles.len() > 200 * 8, "{n}: voids not cut");
+            assert!((new.volume() - old.volume()).abs() < 1e-12, "{n}: volume {} vs {}", new.volume(), old.volume());
+            assert!(s < budget, "{report:?}");
+        }
+        assert!(1.4 * fast < plain, "{report:?}");
+    }
+}
