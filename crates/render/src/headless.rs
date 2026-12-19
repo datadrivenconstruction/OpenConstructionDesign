@@ -272,6 +272,8 @@ pub struct Look<'a> {
     pub sky: Option<crate::style::SkyPreset>,
     /// Screen-space reflections on the accumulated samples of a realistic frame.
     pub reflections: bool,
+    /// Picture settings of a realistic frame; `None` the plain ones.
+    pub grade: Option<crate::grade::Grade>,
 }
 
 impl Default for Look<'_> {
@@ -288,6 +290,7 @@ impl Default for Look<'_> {
             bloom: true,
             sky: None,
             reflections: true,
+            grade: None,
         }
     }
 }
@@ -354,6 +357,9 @@ fn uniforms_of(scene: &Scene, cam: &OrbitCamera, aspect: f32, look: &Look<'_>) -
             None => u.with_sky_preset(p),
         };
         u = u.with_painted_sky(true);
+    }
+    if let (true, Some(g)) = (look.realistic, look.grade.as_ref()) {
+        u = u.with_grade(g);
     }
     if look.realistic && !cam.ortho {
         let eye = cam.eye();
@@ -1478,6 +1484,45 @@ mod tests {
         assert!(gain(1.0, true) > 1.5, "indoors: {}", gain(1.0, true));
         assert_eq!(gain(20.0, true), 1.0, "outdoors");
         assert_eq!(gain(1.0, false), 1.0, "the plain styles have no exposure");
+    }
+
+    /// Every picture setting moves the frame the way its name says; the default one is the frame
+    /// without settings, pixel for pixel.
+    #[test]
+    fn picture_settings_change_the_frame_the_right_way() {
+        use crate::grade::{Grade, ToneCurve};
+        let (s, cam) = box_on_plate();
+        let shot = |g: Option<Grade>| {
+            let look = Look { realistic: true, frames: 1, bloom: false, sky: Some(crate::style::SkyPreset::Noon), grade: g, ..Look::default() };
+            render_rgba(&s, &cam, (96, 64), &look).map(|i| i.rgba)
+        };
+        let Ok(plain) = shot(None) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        assert_eq!(shot(Some(Grade::default())).unwrap(), plain, "the default changes nothing");
+        // mean of a channel over the frame, and over its corners
+        let mean = |p: &[u8], c: usize| p.chunks_exact(4).map(|q| f64::from(q[c])).sum::<f64>() / (p.len() / 4) as f64;
+        let luma = |p: &[u8]| (0..3).map(|c| mean(p, c)).sum::<f64>();
+        let corners = |p: &[u8]| {
+            let at = |x: usize, y: usize| (0..3).map(|c| f64::from(p[(y * 96 + x) * 4 + c])).sum::<f64>();
+            at(1, 1) + at(94, 1) + at(1, 62) + at(94, 62)
+        };
+        let spread = |p: &[u8]| {
+            let m = luma(p) / 3.0;
+            p.chunks_exact(4).map(|q| (f64::from(q[0]) - m).abs()).sum::<f64>() / (p.len() / 4) as f64
+        };
+        let chroma = |p: &[u8]| p.chunks_exact(4).map(|q| f64::from(q[0].max(q[1]).max(q[2]) - q[0].min(q[1]).min(q[2]))).sum::<f64>();
+        let with = |g: Grade| shot(Some(g)).unwrap();
+        let d = Grade::default();
+        assert!(luma(&with(Grade { ev: 1.0, ..d })) > luma(&plain) + 20.0, "brighter by a stop");
+        assert!(luma(&with(Grade { ev: -1.0, ..d })) < luma(&plain) - 20.0, "darker by a stop");
+        let warm = with(Grade { white_k: 9000.0, ..d });
+        assert!(mean(&warm, 0) - mean(&warm, 2) > mean(&plain, 0) - mean(&plain, 2) + 3.0, "balanced for cool light the frame warms");
+        assert!(spread(&with(Grade { contrast: 1.5, ..d })) > spread(&plain) + 2.0, "more contrast");
+        assert!(chroma(&with(Grade { saturation: 0.0, ..d })) < chroma(&plain) * 0.2, "grey without saturation");
+        assert!(corners(&with(Grade { vignette: 1.0, ..d })) < corners(&plain) - 40.0, "darker corners");
+        assert_ne!(with(Grade { curve: ToneCurve::Aces, ..d }), plain, "another curve");
+        assert!(luma(&with(Grade { sun: 0.2, ..d })) < luma(&plain) - 10.0, "weaker sun");
     }
 
     /// Water mirrors a red block standing behind it once the frame has gathered samples (screen

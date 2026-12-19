@@ -244,8 +244,8 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
         // covered pixels take the curve on their own colour (the hue of a half-covered edge
         // stays); glow over the background is light added, curved as it is
         let a = clamp(c.a, 0.0, 1.0);
-        let own = tone_neutral(c.rgb / max(a, 1e-3)) * a;
-        c = vec4<f32>(mix(tone_neutral(c.rgb), own, a), c.a);
+        let own = tone_out(c.rgb / max(a, 1e-3), i.uv) * a;
+        c = vec4<f32>(mix(tone_out(c.rgb, i.uv), own, a), c.a);
     }
     if ((flags & 2u) != 0u && c.a < 1.0) {
         let ndc = vec2<f32>(i.uv.x * 2.0 - 1.0, 1.0 - i.uv.y * 2.0);
@@ -254,7 +254,7 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
         let o = p0.xyz / p0.w;
         let d = normalize(p1.xyz / p1.w - o);
         // the sky with the sun's disc above the horizon, the open ground below it
-        let sky = tone_neutral(sky_env(o, d, true) * u.tone.x);
+        let sky = tone_out(sky_env(o, d, true) * u.tone.x, i.uv);
         return vec4<f32>(c.rgb + sky * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
     }
     return c;

@@ -24,6 +24,7 @@ struct U {
     sky: array<vec4<f32>, 3>, // linear colours: zenith, horizon (w: haze density), ground
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
     tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels, w: realistic style
+    grade: array<vec4<f32>, 3>, // picture settings (`grade.rs`): white balance gains, curve; contrast, saturation, vignette, on; exposure (CPU side)
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
@@ -181,6 +182,34 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
 // Filmic curve (published fit): contrast and soft shoulder, for the realistic style.
 fn tone_filmic(c: vec3<f32>) -> vec3<f32> {
     return c * (2.51 * c + vec3<f32>(0.03)) / (c * (2.43 * c + vec3<f32>(0.59)) + vec3<f32>(0.14));
+}
+
+// Hable's film curve, white at 11.2, with its exposure bias of 2.
+fn tone_hable(c: vec3<f32>) -> vec3<f32> {
+    let f = fn_hable(c * 2.0) / fn_hable(vec3<f32>(11.2));
+    return f;
+}
+
+fn fn_hable(x: vec3<f32>) -> vec3<f32> {
+    return ((x * (0.15 * x + 0.05) + 0.004) / (x * (0.15 * x + 0.5) + 0.06)) - 0.0667;
+}
+
+// The tone curve of the realistic style with the picture settings of the view; `at` is the
+// place in the frame, 0..1. Without settings the neutral curve alone.
+fn tone_out(c0: vec3<f32>, at: vec2<f32>) -> vec3<f32> {
+    if (u.grade[1].w < 0.5) { return tone_neutral(c0); }
+    let c = max(c0, vec3<f32>(0.0)) * u.grade[0].xyz;
+    let curve = u32(u.grade[0].w + 0.5);
+    var t = tone_neutral(c);
+    if (curve == 1u) { t = tone_hable(c); }
+    if (curve == 2u) { t = tone_filmic(c); }
+    let y = dot(t, vec3<f32>(0.2126, 0.7152, 0.0722));
+    t = max(mix(vec3<f32>(y), t, u.grade[1].y), vec3<f32>(0.0));
+    // contrast around the mid grey, in stops
+    t = 0.18 * pow(t / 0.18 + vec3<f32>(1e-6), vec3<f32>(u.grade[1].x));
+    let q = at * 2.0 - vec2<f32>(1.0);
+    t = t * (1.0 - u.grade[1].z * smoothstep(0.35, 1.6, dot(q, q)));
+    return min(t, vec3<f32>(1.0));
 }
 
 // Neutral curve: colours below the shoulder pass unchanged (material colours stay true),

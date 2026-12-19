@@ -240,7 +240,7 @@ fn foliage(base0: vec3<f32>, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, world: ve
     // only a faint sky sheen at grazing angles (rough)
     let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     c = mix(c, mix(bounce, sky, 0.7) * ao, fres * 0.1 * 0.5);
-    return select(tone_neutral(c * u.tone.x), c * u.tone.x, hdr_out());
+    return select(tone_out(c * u.tone.x, px / u.view.xy), c * u.tone.x, hdr_out());
 }
 
 // The mean of the earlier samples of this still frame (accumulation path; a placeholder
@@ -537,7 +537,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     }
     // filmic curve keeps highlights from clipping, then distance haze; on the accumulation path
     // the curve comes after the samples are averaged and the bloom is added
-    c = haze(select(tone_neutral(c * u.tone.x), c * u.tone.x, hdr_out()), dist);
+    c = haze(select(tone_out(c * u.tone.x, i.clip.xy / u.view.xy), c * u.tone.x, hdr_out()), dist);
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
 }
 

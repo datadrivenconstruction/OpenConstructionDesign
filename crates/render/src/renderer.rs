@@ -89,6 +89,8 @@ pub struct FrameUniforms {
     /// x: exposure before the tone curve of the realistic style, y > 0.5: the sun is below the
     /// horizon (`with_sun`), z: 1 / bloom levels, w: realistic style (set by `Renderer::prepare`).
     pub tone: [f32; 4],
+    /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
+    pub grade: [[f32; 4]; 3],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -219,6 +221,7 @@ impl FrameUniforms {
             sky: SKY_DEFAULT,
             look: [1.0, 1.0, 0.0, 0.0],
             tone: [1.0, 0.0, 0.0, 0.0],
+            grade: [[0.0; 4]; 3],
         }
     }
     /// Shifts the projection by a sub-pixel amount (pixels, y up) for frame accumulation.
@@ -2014,7 +2017,7 @@ impl Renderer {
         u.look[2] = f32::from(u8::from(fx.shadow_px >= 2048));
         // without multisampling the composite smooths the stair steps (a scaled frame is filtered already)
         u.look[3] = f32::from(u8::from(key.samples == 1 && !self.cpu));
-        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) * u.room_gain() } else { 1.0 };
+        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) * u.room_gain() * u.grade_exposure() } else { 1.0 };
         u.tone[3] = f32::from(u8::from(fx.realistic));
         // the accumulation path: linear HDR from the realistic faces, bloom, a painted sky
         let levels = self.frame.as_ref().and_then(|f| f.hdr.as_ref()).map_or(1, |h| h.bloom.len());

@@ -25,6 +25,7 @@ pub mod points;
 pub mod renderer;
 pub mod reveal;
 pub mod reveal_export;
+pub mod grade;
 pub mod grain;
 pub mod room;
 pub mod scene;
