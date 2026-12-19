@@ -334,6 +334,9 @@ fn kept_ways(site: &Site, req: &NetReq) -> Vec<Routed> {
         if mine.contains(&(*comp, name.as_str())) {
             own.push(w);
         } else if !taken(w.a) {
+            // where the way ends its elbow turns: room for that bend on every side
+            let turn = (w.b - w.a).len() - w.clearance - GAP;
+            out.push(Routed { a: w.b, b: w.b, clearance: w.clearance + turn / 1.05, lift: w.clearance + turn / 1.05 });
             out.push(w);
         }
     }
@@ -2285,18 +2288,6 @@ impl Model {
             site.lay_riser(&req.name, a, b);
         }
         runs.extend(extra_runs);
-        // a leg too short for its elbows would give its corner away, and the run would cut across
-        // what lies beside it: the elbows turn tighter instead, down to the size of the section
-        for r in runs.iter_mut() {
-            let least = r.section.outer().wh().0.max(r.section.outer().wh().1);
-            let p = r.pts();
-            let n = p.len();
-            let room = (1..n).map(|i| (p[i] - p[i - 1]).len() / if i == 1 || i == n - 1 { 1.0 } else { 2.0 });
-            let cap = 0.9 * room.fold(f64::INFINITY, f64::min);
-            if n > 2 && r.radius(false).max(r.radius(true)) > cap && cap >= least {
-                r.bend = Some(cap);
-            }
-        }
         if req.flat {
             for r in &mut runs {
                 let tight = flat_bend(&r.section);
