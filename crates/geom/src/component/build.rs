@@ -1035,14 +1035,16 @@ fn shape(
                     return Err(gerr(name, "heights in z() must grow"));
                 }
                 let rd = round.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
-                let round = match (rd.as_slice(), shell) {
+                let round = match (rd.as_slice(), shell.is_empty()) {
                     ([], _) => [0.0, 0.0],
-                    ([a], Some(_)) => [*a, 0.0],
-                    ([a], None) => [*a, *a],
+                    ([a], false) => [*a, 0.0],
+                    ([a], true) => [*a, *a],
                     (v, _) => [v[0], v[1]],
                 };
-                let shell = shell.as_ref().map(|e| l(e)).transpose()?;
-                let loft = smooth::Loft { sections: pts, z, round, chamfer: *chamfer, shell };
+                let walls = shell.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
+                let (shell, floor) = (walls.first().copied(), walls.last().copied().unwrap_or(0.0));
+                let tube = shell.is_some() && floor == 0.0;
+                let loft = smooth::Loft { sections: pts, z, round, chamfer: *chamfer, shell, floor };
                 let rings = loft.rings(segments).map_err(|e| gerr(name, e))?;
                 let mut m = Mb::default();
                 let ids: Vec<Vec<u32>> = rings
@@ -1060,8 +1062,13 @@ fn shape(
                     })
                     .collect();
                 let last = ids.len() - 1;
-                m.cap_distinct(&rings[0].1, &ids[0], true);
-                m.cap_distinct(&rings[last].1, &ids[last], false);
+                if tube {
+                    // the inside comes back down to the first ring
+                    sides(&mut m, &ids[last], &ids[0]);
+                } else {
+                    m.cap_distinct(&rings[0].1, &ids[0], true);
+                    m.cap_distinct(&rings[last].1, &ids[last], false);
+                }
                 for w in ids.windows(2) {
                     sides(&mut m, &w[0], &w[1]);
                 }

@@ -457,7 +457,7 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
         look: None,
         turn_axis: GAxis::Z,
         round: vec![],
-        shell: None,
+        shell: vec![],
         chamfer: None,
     })
 }
