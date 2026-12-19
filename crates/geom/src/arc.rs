@@ -247,10 +247,7 @@ impl ArcAxis {
     /// is the area of the hole over the axis span it has on one circle of the wall, unrolled to
     /// the axis: the span times the height under a level top.
     pub fn hole_volume(&self, along: f64, width: f64, o0: f64, o1: f64, under: impl Fn(f64, f64) -> f64) -> f64 {
-        crate::frame3::gauss(o0, o1, |o| {
-            let side = |end| self.opening_side(along, width, end, o);
-            self.radius_at(o).max(0.0) / self.radius * under(side(false), side(true))
-        })
+        under(along, along + width) * (o1 - o0) * self.radius_at((o0 + o1) / 2.0) / self.radius
     }
     /// How much longer along the axis, on each side of the opening, the hole is at the inner
     /// face of a wall with faces at offsets `o0` and `o1`. An opening wider than that face takes
@@ -1027,7 +1024,10 @@ pub fn arc_bodies(
     let cutters: Vec<Cutter> = openings
         .iter()
         .map(|o| Cutter {
-            ring: ax.opening_ring(o.along, o.width, r_in, r_out).to_vec(),
+            ring: [(0.0, r_out), (0.5, r_out), (1.0, r_out), (1.0, r_in.max(0.0)), (0.5, r_in.max(0.0)), (0.0, r_in.max(0.0))]
+                .iter()
+                .map(|(k, r)| ax.center + dir_at(ax.angle_at(o.along + o.width * k)) * *r)
+                .collect(),
             holes: vec![],
             z0: s.base + o.sill,
             z1: s.base + o.sill + o.height,
