@@ -46,7 +46,7 @@ pub struct ToolTime {
     pub longest: Duration,
     /// The start of the arguments of the longest call.
     pub args: String,
-    /// The longest call that did no work: a refusal, a Cancel or a stop by its time.
+    /// Time in all of the calls that did no work: a refusal, a Cancel or a stop by its time.
     pub refused: Duration,
 }
 
@@ -177,7 +177,7 @@ pub fn end_as(slot: &Slot, refused: bool) {
             e.calls += 1;
             e.total += took;
             if refused {
-                e.refused = e.refused.max(took);
+                e.refused += took;
             }
             if took >= e.longest {
                 (e.longest, e.args) = (took, args);
@@ -242,7 +242,7 @@ mod tests {
         end_as(&slot, true);
         let t = times(&slot)["create_drawing_set"].clone();
         assert_eq!(t.calls, 2);
-        assert!(t.refused >= Duration::from_millis(2) && t.refused <= t.longest, "{t:?}");
+        assert!(t.refused >= Duration::from_millis(2) && t.refused <= t.total, "{t:?}");
     }
 }
 
