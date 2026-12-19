@@ -1,0 +1,24 @@
+# Doors and windows of curved walls: built-in and family, both bends and a wide radius; plan, then 3D from outside and inside
+size 1500x950
+scene arc_openings
+quiet
+fit
+frames 12
+shot plan.png
+run view.3d
+wait 4
+cam 2.5,-7,2.4 2.5,-0.8,1.2
+frames 25
+shot tight_outside.png
+cam 2.5,4,1.7 2.5,-1.4,1.2
+frames 25
+shot tight_inside.png
+cam 11.5,6,2.4 11.5,0.8,1.2
+frames 25
+shot other_bend_outside.png
+cam 11.5,-4,1.7 11.5,1.4,1.2
+frames 25
+shot other_bend_inside.png
+cam 4,7,2.4 4.5,13.5,1.2
+frames 25
+shot wide.png
