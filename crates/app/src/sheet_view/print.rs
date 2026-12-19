@@ -80,7 +80,8 @@ struct PreviewPage {
 }
 
 enum Prim {
-    Line { pts: Vec<Pos2>, width: f32 },
+    /// `rgb` None: ink.
+    Line { pts: Vec<Pos2>, width: f32, rgb: Option<[u8; 3]> },
     Fill(egui::Mesh),
 }
 
@@ -848,7 +849,8 @@ fn build_page(c: Composed) -> PreviewPage {
                 pts,
                 closed,
                 weight,
-                ..
+                rgb,
+                layer,
             } => {
                 let mut v: Vec<Pos2> = pts.iter().map(sp).collect();
                 if closed {
@@ -856,9 +858,12 @@ fn build_page(c: Composed) -> PreviewPage {
                         v.push(first);
                     }
                 }
+                // as the PDF prints it: hatching is a grey hairline
+                let rgb = rgb.or((layer == io::HATCH).then_some(io::HATCH_GREY));
                 shapes.push(Prim::Line {
                     pts: v,
                     width: weight as f32 * k,
+                    rgb,
                 });
             }
             Mark::Fill { rings, gray, rgb, .. } => {
@@ -906,11 +911,12 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
     p.under.iter().for_each(|d| d.paint(painter, &to_s, (ink, Color32::WHITE))); // design-lint: data
     for prim in &p.prims {
         match prim {
-            Prim::Line { pts, width } => {
+            Prim::Line { pts, width, rgb } => {
                 let v: Vec<Pos2> = pts.iter().map(|q| at(*q)).collect();
                 // a thin line stays visible while the difference between weights stays readable
-                let w = (width * k).max(0.4);
-                painter.add(egui::Shape::line(v, Stroke::new(w, ink)));
+                let w = ddc_io::sheets::screen_width(f64::from(*width), f64::from(k));
+                let c = rgb.map_or(ink, |c| Color32::from_rgb(c[0], c[1], c[2])); // design-lint: data
+                painter.add(egui::Shape::line(v, Stroke::new(w, c)));
             }
             Prim::Fill(mesh) => {
                 let mut m = mesh.clone();

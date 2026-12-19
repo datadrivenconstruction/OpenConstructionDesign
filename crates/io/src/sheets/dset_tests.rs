@@ -205,9 +205,15 @@ fn long_schedules_flow_over_sheets_without_loss() {
     assert_eq!(rows["doors"], 200);
 }
 
+/// The GOST title block these tests check (form 3, its fields and its decimal comma); a new set
+/// takes the country's, ISO without one.
+fn gost_options() -> DsetOptions {
+    DsetOptions { standard: "gost".into(), ..Default::default() }
+}
+
 #[test]
 fn three_storey_set_is_complete_and_clean() {
-    let r = run("ru", 3, &DsetOptions::default());
+    let r = run("ru", 3, &gost_options());
     // cover + 3 plans + sections + elevations (+ schedule overflow)
     assert!(r.ids.len() >= 6, "{} sheets", r.ids.len());
     let cat = catalog("ru");
@@ -291,7 +297,7 @@ pub(super) fn layer_texts(c: &super::set::Composed, layer: usize) -> Vec<String>
 
 #[test]
 fn plans_carry_axes_both_sides_three_chains_and_floor_level() {
-    let r = run("ru", 2, &DsetOptions::default());
+    let r = run("ru", 2, &gost_options());
     let cat = catalog("ru");
     let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
     let sched = tables(&r.made);
@@ -510,7 +516,7 @@ fn alike_floors_make_one_typical_floor_plan() {
     let ctx = ctx_for(&text, &sched);
     let lv = super::dset::tag_levels(&m).unwrap();
     m.tag_for_drawings(&lv, &pfx()).unwrap();
-    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    let p = plan_drawing_set(&m, &gost_options(), &ctx).unwrap();
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
     let plans: Vec<&ddc_model::DsetSheet> = p
         .plan
@@ -1173,7 +1179,7 @@ fn stamp_options_reach_every_sheet_of_the_set() {
         stamp: [("name", "House, working drawings"), ("author", "A. Smith")]
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .into(),
-        ..Default::default()
+        ..gost_options()
     };
     let r = run("en", 1, &opt);
     assert!(!r.ids.is_empty());

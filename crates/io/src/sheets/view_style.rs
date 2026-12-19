@@ -155,6 +155,7 @@ impl ViewStyle {
         material: &str,
         built: bool,
         weight: f64,
+        k: f64,
     ) {
         if self.paint.detail == DetailLevel::Coarse {
             return;
@@ -170,7 +171,7 @@ impl ViewStyle {
             k => k,
         };
         if built && key == "none" && !ddc_model::material_hatch::names_a_class(material) {
-            for s in hatch_rings(rs, 45.0, NEUTRAL_STEP) {
+            for s in hatch_rings(rs, 45.0, NEUTRAL_STEP * k) {
                 pen.line(s.to_vec(), false, weight, HATCH);
             }
             return;
@@ -195,11 +196,11 @@ impl ViewStyle {
             _ => return,
         };
         for (deg, step) in lines {
-            for s in hatch_rings(rs, *deg, *step) {
+            for s in hatch_rings(rs, *deg, *step * k) {
                 pen.line(s.to_vec(), false, weight, HATCH);
             }
         }
-        if let Some(step) = dots.filter(|s| dots_fit(rs, *s)) {
+        if let Some(step) = dots.map(|s| s * k).filter(|s| dots_fit(rs, *s)) {
             let dash = [DOTS_DASH[0], step - DOTS_DASH[0]];
             for s in hatch_rings(rs, 0.0, step) {
                 for d in dashed(s[0], s[1], &dash) {
@@ -487,7 +488,7 @@ mod tests {
         let ring = [vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]]];
         let lines = |m: &str, built: bool| {
             let mut out = vec![];
-            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, m, built, 0.1);
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, m, built, 0.1, 1.0);
             out.len()
         };
         assert!(lines("zzz unknown", true) > 3 && lines("", true) > 3);
@@ -499,7 +500,7 @@ mod tests {
         let far = [vec![[0.0, 0.0], [1e7, 0.0], [1e7, 1e7], [0.0, 1e7]]];
         for m in ["Brick", "concrete", "zzz unknown"] {
             let mut out = vec![];
-            st.hatch(&mut Pen { out: &mut out, vp: None }, &far, m, true, 0.1);
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &far, m, true, 0.1, 1.0);
             assert!(out.len() < 50_000, "{m}: {} strokes", out.len());
         }
         assert_eq!(super::super::dashed([0.0, 0.0], [1e9, 0.0], &[8.0, 2.0]).len(), 1);
@@ -519,7 +520,7 @@ mod tests {
             let mut st = styled(StyleOverride::default());
             st.hatches.insert("m".into(), (*k).to_string());
             let mut out = vec![];
-            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, "m", true, 0.1);
+            st.hatch(&mut Pen { out: &mut out, vp: None }, &ring, "m", true, 0.1, 1.0);
             assert!(out.len() >= 10, "{k}: {} strokes", out.len());
             assert!(out.iter().all(|m| matches!(&m.1, Mark::Line { layer: HATCH, .. })), "{k}");
             let shape: Vec<String> = out

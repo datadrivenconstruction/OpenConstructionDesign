@@ -525,7 +525,7 @@ fn draw_mark(
             pen.line(vec![a, add(a, d, stub)], false, wt.cut, TAGS);
             pen.line(vec![b, add(b, d, -stub)], false, wt.cut, TAGS);
             if len > 2.0 * stub {
-                for s in dashed(add(a, d, stub), add(b, d, -stub), dash) {
+                for s in dashed(add(a, d, stub), add(b, d, -stub), &super::draw_std::dash_for(dash, wt.thin)) {
                     pen.line(s.to_vec(), false, wt.thin, TAGS);
                 }
             }

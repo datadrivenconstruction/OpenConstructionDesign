@@ -816,7 +816,9 @@ pub fn xref_label(ed: &Editor, view: i64) -> Option<String> {
 
 fn layer_color(t: &Tokens, layer: usize) -> Color32 {
     match io::LAYERS.get(layer).copied().unwrap_or("") {
-        "Hatch" | "Grid" | "Levels" | "Dims" => t.text_dim,
+        // hatching is a light hairline under the cut outline, as on paper
+        "Hatch" => t.text_dim.gamma_multiply(0.5),
+        "Grid" | "Levels" | "Dims" => t.text_dim,
         "Projection" => t.projected,
         "Beyond" => t.beyond,
         _ => t.cut,
@@ -967,7 +969,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 rgb,
                 layer,
             } => {
-                let w = (*weight as f32 * k).clamp(0.5, 8.0);
+                let w = ddc_io::sheets::screen_width(*weight, f64::from(k));
                 let pts: Vec<Pos2> = pts.iter().map(sp).collect();
                 let bb = Rect::from_points(&pts);
                 if !bb.expand(w).intersects(rect) {
