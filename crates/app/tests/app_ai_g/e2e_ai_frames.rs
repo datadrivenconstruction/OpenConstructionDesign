@@ -227,3 +227,35 @@ fn the_structure_tools_do_not_repeat_themselves() {
         assert!(text.contains(want), "call {i}: {text}");
     }
 }
+
+/// Members that pass through one another besides their joints, one line each.
+fn crossings(m: &Model) -> Vec<String> {
+    let at = |k: (&str, i64)| format!("{}:{}", k.0, k.1);
+    let all = m.member_crossings(60).unwrap();
+    all.iter().map(|c| format!("{} through {} at [{:.2}, {:.2}, {:.2}]", at(c.a), at(c.b), c.at[0], c.at[1], c.at[2])).collect()
+}
+
+/// Every frame above: no brace runs through a purlin or a beam, no beam through a column. All
+/// offenders are listed at once.
+#[test]
+fn no_member_of_any_frame_passes_through_another() {
+    let mut all = vec![];
+    for name in ["hall", "concrete", "timber", "fan", "slope", "hallflush"] {
+        let (ed, _) = build(name);
+        all.extend(crossings(&ed.model).into_iter().map(|l| format!("{name}: {l}")));
+    }
+    assert!(all.is_empty(), "{} crossings:\n{}", all.len(), all.join("\n"));
+}
+
+/// Purlins framed in between the rafters lie in the plane of the roof diagonals: the diagonals
+/// are moved below or above them or split at them, and say so.
+#[test]
+fn roof_bracing_clears_purlins_that_lie_in_its_plane() {
+    let (ed, r) = build("hallflush");
+    honest(&r);
+    let notes: Vec<String> = reply(&r, "brace_frame")["notes"].as_array().map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    assert!(notes.iter().any(|x| x.contains("pass through beams") || x.contains("split where they cross")), "{notes:?}");
+    assert!(n(&ed.model, "brace") >= 12, "{}", reply(&r, "brace_frame"));
+    assert_eq!(crossings(&ed.model), Vec::<String>::new());
+    sound(&ed);
+}

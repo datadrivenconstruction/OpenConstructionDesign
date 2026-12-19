@@ -14,6 +14,7 @@ use super::plan::PlanOp;
 use super::rows::sql_rows;
 use super::session::{Core, Done};
 use super::struct_brace::{core, stiffen, Found};
+use super::struct_cross::clear;
 use super::struct_load::{hull, inside, layers_of, ring_area, take_down, Kind, Loads, TakeDown, Unit};
 use super::struct_size as size;
 use crate::tools::structx::{brace_spec, BRACE_SNAP, CONCRETE};
@@ -419,11 +420,27 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> R
             let mine: Vec<_> = braces.iter().filter(|b| b.4 == roof && (b.3 == st)).collect();
             let Some(l) = mine.iter().map(|b| long(b)).reduce(f64::max) else { continue };
             let s = size::brace_section(st, l);
-            rep.lines.push(format!("{} {} braces {} up to {l:.1} m", mine.len(), if roof { "roof plane" } else { "wall" }, s.0));
+            let bh = s.1.size().0.max(s.1.size().1);
+            let name = s.0.clone();
             let t = out.type_at(s);
+            let (mut n, mut moved, mut cut) = (0, vec![], 0);
             for (a, b, level, _, _) in mine {
                 let e = lz(*level);
-                out.braces.push((brace_spec(m, *level, (a.0, a.1, a.2 - e), (b.0, b.1, b.2 - e), BRACE_SNAP), t));
+                let c = clear(&td, *a, *b, bh, roof);
+                moved.extend(c.moved);
+                cut += c.split;
+                for (p, q) in c.pieces {
+                    n += 1;
+                    out.braces.push((brace_spec(m, *level, (p.0, p.1, p.2 - e), (q.0, q.1, q.2 - e), BRACE_SNAP), t));
+                }
+            }
+            rep.lines.push(format!("{n} {} braces {name} up to {l:.1} m", if roof { "roof plane" } else { "wall" }));
+            if !moved.is_empty() {
+                let by = moved.iter().fold(0.0f64, |a, d| a.max(d.abs())) * 1000.0;
+                rep.notes.push(format!("{} braces would pass through beams between their ends: they lie in a plane of their own up to {by:.0} mm {} the beams", moved.len(), if moved[0] < 0.0 { "below" } else { "above" }));
+            }
+            if cut > 0 {
+                rep.notes.push(format!("{cut} braces are split where they cross a beam that leaves no room to pass: the pieces end on its axis"));
             }
         }
     }
