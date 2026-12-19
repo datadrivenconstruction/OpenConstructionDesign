@@ -196,7 +196,7 @@ pub(crate) fn picture(sheet: &Sheet, px_per_mm: f64) -> PdfImage {
                     along += f64::from(face.glyph_hor_advance(id).unwrap_or(0)) * k;
                 }
             }
-            Item::Image { .. } => {}
+            Item::Image { .. } | Item::Picture { .. } => {}
         }
     }
     PdfImage { width: w as u32, height: h as u32, rgba: c.rgba }
