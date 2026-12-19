@@ -1108,10 +1108,10 @@ mod tests {
         ed.set_large(0);
         let mut v = SectionView::default();
         assert!(v.drawing(&ed, id).is_none() && v.regen.is_some(), "nothing is drawn in place");
-        assert!(crate::shell::panels::edit_walls(&mut ed, &w[..2], None, Some(2.1)));
+        assert!(crate::shell::panels::edit_walls(&mut ed, &w[..2], None, Some(2.6)));
         v.drawing(&ed, id);
         ed.undo();
-        assert!(crate::shell::panels::edit_walls(&mut ed, &w[1..3], None, Some(2.3)));
+        assert!(crate::shell::panels::edit_walls(&mut ed, &w[1..3], None, Some(2.7)));
         let t = web_time::Instant::now();
         let want = screen_drawing(ed.draw_view(id).unwrap());
         while v.drawing(&ed, id).is_none() || v.regen.is_some() {

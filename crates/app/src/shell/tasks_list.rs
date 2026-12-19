@@ -23,6 +23,20 @@ pub struct Quiet {
 pub const QUIET: &[Quiet] = &[
     Quiet {
         source: Source {
+            view: |_| crate::ai::ui::unseen_turn(),
+            cancel: crate::ai::ui::stop_turn,
+        },
+        open: crate::ai::ui::open_panel,
+    },
+    Quiet {
+        source: Source {
+            view: |_| crate::deliver::ui::unseen_run(),
+            cancel: |_| crate::deliver::ui::stop(),
+        },
+        open: |_| crate::deliver::ui::show_again(),
+    },
+    Quiet {
+        source: Source {
             view: |a| a.ed.big.storeys.view(),
             cancel: |a| a.ed.big.storeys.cancel(),
         },
@@ -41,20 +55,6 @@ pub const QUIET: &[Quiet] = &[
             cancel: |_| crate::sheet_view::canvas_stop(),
         },
         open: |_| {},
-    },
-    Quiet {
-        source: Source {
-            view: |_| crate::ai::ui::unseen_turn(),
-            cancel: crate::ai::ui::stop_turn,
-        },
-        open: crate::ai::ui::open_panel,
-    },
-    Quiet {
-        source: Source {
-            view: |_| crate::deliver::ui::unseen_run(),
-            cancel: |_| crate::deliver::ui::stop(),
-        },
-        open: |_| crate::deliver::ui::show_again(),
     },
 ];
 

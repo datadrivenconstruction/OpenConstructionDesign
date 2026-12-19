@@ -185,7 +185,7 @@ fn a_wall_that_moved_is_not_picked_before_its_new_body_is_there() {
     let mut p = Pair::new();
     p.same("opened");
     let w = p.per[0].1[0];
-    p.both(|a| heights(a, &[w], 2.2));
+    p.both(|a| heights(a, &[w], 2.8));
     frame(&mut p.bg);
     let Some(Old::Some { sels, others }) = p.bg.ed.scene_old() else { panic!("{:?}", p.bg.ed.scene_old()) };
     assert!(sels.contains(&Sel::Wall(w)) && !others);
