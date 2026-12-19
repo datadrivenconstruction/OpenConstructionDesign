@@ -1,0 +1,32 @@
+{
+ "name": "Modular sofa",
+ "category": "furniture",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 2100},
+  {"name": "D", "type": "length", "default": 920},
+  {"name": "H", "type": "length", "default": 780},
+  {"name": "SeatH", "type": "length", "default": 430},
+  {"name": "ArmW", "type": "length", "default": 180},
+  {"name": "Seats", "type": "int", "default": 3, "min": 1, "max": 5},
+  {"name": "Cover", "type": "material", "default": "Grey wool"},
+  {"name": "SW", "type": "length", "formula": "(W - 2 * ArmW) / Seats"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": [0, "SeatH"], "mat": "Cover", "detail": "coarse"},
+  {"name": "Base", "extrude": {"rrect": ["-W/2+20mm", 20, "W/2-20mm", "D-20mm", 40]}, "z": [120, "SeatH-160mm"], "round": [15], "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "Seat", "extrude": {"rrect": ["-W/2+ArmW+3mm", 0, "-W/2+ArmW+SW-3mm", "D-240mm", 50]}, "z": ["SeatH-160mm", "SeatH"], "round": [45], "pattern": "array(Seats, SW, 0mm, 0mm)", "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "BackCushion", "extrude": {"rrect": ["-W/2+ArmW+3mm", "SeatH", "-W/2+ArmW+SW-3mm", "H", 70]}, "z": ["D-260mm", "D-90mm"], "dir": "y", "round": [50], "pattern": "array(Seats, SW, 0mm, 0mm)", "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "BackRest", "extrude": {"rrect": ["-W/2", 120, "W/2", "H-80mm", 40]}, "z": ["D-110mm", "D"], "dir": "y", "round": [25], "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "Arms", "extrude": {"rrect": [0, 120, "D", "H-170mm", 60]}, "z": ["-W/2", "-W/2+ArmW"], "dir": "x", "round": [40], "pattern": "array(2, W - ArmW, 0mm, 0mm)", "mat": "Cover", "detail": ["medium", "fine"]},
+  {"name": "Legs", "extrude": {"circle": ["-W/2+70mm", 70, 14]}, "z": [0, 120], "pattern": "grid(2, 2, W - 140mm, D - 140mm)", "material": "Black steel", "detail": ["medium", "fine"]},
+  {"name": "Piping", "sweep": {"circle": [0, 0, 4]}, "path": [["-W/2+ArmW+10mm", 6, "SeatH-40mm"], ["W/2-ArmW-10mm", 6, "SeatH-40mm"]], "mat": "Cover", "detail": "fine"}
+ ],
+ "symbols": [
+  {"rect": ["-W/2", 0, "W/2", "D"]},
+  {"line": ["-W/2+ArmW", 0, "-W/2+ArmW", "D-110mm"]},
+  {"line": ["W/2-ArmW", 0, "W/2-ArmW", "D-110mm"]}
+ ],
+ "sizes": {"params": ["W", "D", "Seats"], "rows": {"Armchair": [960, 900, 1], "Two seats": [1600, 920, 2], "Three seats": [2200, 920, 3], "Four seats": [2900, 960, 4]}}
+}

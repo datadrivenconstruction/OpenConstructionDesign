@@ -835,10 +835,26 @@ mod tests {
 /// Object `k` (1-based) of the family coverage set alone, in its second type (its only one
 /// otherwise): wall-hosted ones in a wall cut to their size, ceiling-hosted ones at 2.7 m.
 pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
-    use ddc_geom::component::{Family, Hosting, Lod};
-    use ddc_model::{family_coverage::SET, CompHost, CompSpec, Swing};
-    let e = |x: ddc_model::Error| x.to_string();
+    use ddc_model::family_coverage::SET;
     let (_, json) = SET.get(k.wrapping_sub(1)).ok_or(format!("coverage-demo 1..{}", SET.len()))?;
+    one_family(ed, json)
+}
+
+/// Product `k` (1-based) of the family range set alone, placed the same way.
+pub fn range_family(ed: &mut Editor, k: usize) -> Result<(), String> {
+    use ddc_model::family_range::SET;
+    let (_, json) = SET.get(k.wrapping_sub(1)).ok_or(format!("range-demo 1..{}", SET.len()))?;
+    let p = ddc_model::family_compose::prepare_text(json);
+    if !p.ok() {
+        return Err(p.problems_text());
+    }
+    one_family(ed, &p.def.to_string())
+}
+
+fn one_family(ed: &mut Editor, json: &str) -> Result<(), String> {
+    use ddc_geom::component::{Family, Hosting, Lod};
+    use ddc_model::{CompHost, CompSpec, Swing};
+    let e = |x: ddc_model::Error| x.to_string();
     let (fid, _) = ed.model.define_family_json(json).map_err(e)?.map_err(|r| r.to_string())?;
     let types = ed.model.comp_types(fid).map_err(e)?;
     let (ctype, ty) = types.get(1).or(types.first()).cloned().ok_or("no type")?;
@@ -853,11 +869,14 @@ pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
             let len = (bb[1].x - bb[0].x) + 0.8;
             let wall_type = ed.types[0].id;
             let half = ed.types[0].layers.iter().sum::<f64>() / 2.0;
+            let door = f.param("Width").is_some() && f.param("Height").is_some();
+            // the room side of the wall (left of its axis) faces the camera
+            let x = if door { -len / 2.0 } else { len / 2.0 };
             let w = ed
                 .model
                 .add_wall(&WallSpec {
-                    a: (-len / 2.0, 0.0),
-                    b: (len / 2.0, 0.0),
+                    a: (x, 0.0),
+                    b: (-x, 0.0),
                     level,
                     base_offset: 0.0,
                     height: sill + bb[1].z + 0.3,
@@ -865,7 +884,7 @@ pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
                     offset0: None,
                 })
                 .map_err(e)?;
-            if f.param("Width").is_some() && f.param("Height").is_some() {
+            if door {
                 ed.model.add_opening_component(w, ctype, len / 2.0, Swing::default()).map_err(e)?;
                 return ed.reload().map_err(e);
             }

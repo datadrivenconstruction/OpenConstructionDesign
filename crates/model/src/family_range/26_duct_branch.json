@@ -1,0 +1,26 @@
+{
+ "name": "Duct Y-branch with two bends",
+ "category": "duct_fitting",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 600},
+  {"name": "H", "type": "length", "default": 300},
+  {"name": "Wb", "type": "length", "default": 300},
+  {"name": "R", "type": "length", "default": 200},
+  {"name": "L", "type": "length", "default": 500},
+  {"name": "Angle", "type": "angle", "default": 90, "min": 30, "max": 90},
+  {"name": "Sheet", "type": "material", "default": "Galvanised steel"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": [0, "-W/2", "R+Wb", "W/2"]}, "z": ["-H/2", "H/2"], "mat": "Sheet", "detail": "coarse"},
+  {"name": "Inlet", "extrude": {"frame": ["-W/2", "-H/2", "W/2", "H/2", 1]}, "z": [-150, 0], "dir": "x", "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "BendLeft", "revolve": {"frame": ["R", "-H/2", "R+Wb", "H/2", 1]}, "axis": [0, "W/2+R"], "angle": "Angle", "turn": ["-90deg", 0, "W/2+R"], "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "BendRight", "revolve": {"frame": ["R", "-H/2", "R+Wb", "H/2", 1]}, "axis": [0, "-W/2-R"], "angle": "Angle", "turn": ["90deg - Angle", 0, "-W/2-R"], "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "Flange", "extrude": {"frame": ["-W/2-20mm", "-H/2-20mm", "W/2+20mm", "H/2+20mm", 20]}, "z": [-154, -150], "dir": "x", "mat": "Sheet", "detail": ["medium", "fine"]}
+ ],
+ "connectors": [
+  {"name": "Inlet_end", "kind": "duct", "at": [-154, 0, 0], "dir": [-1, 0, 0], "size": "W", "height": "H", "side": "inlet"}
+ ],
+ "sizes": {"params": ["W", "H", "Wb", "R"], "rows": {"400x200": [400, 200, 200, 150], "600x300": [600, 300, 300, 200], "800x400": [800, 400, 400, 250]}}
+}

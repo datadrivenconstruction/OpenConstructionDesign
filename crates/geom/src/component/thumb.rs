@@ -24,14 +24,25 @@ pub fn render(mesh: &Mesh, size: u32, rgb: [u8; 3]) -> Vec<u8> {
 pub fn render_view(mesh: &Mesh, size: u32, rgb: [u8; 3], yaw_deg: f64) -> Vec<u8> {
     let (sy, cy) = yaw_deg.to_radians().sin_cos();
     let rot = |p: V3| v3(p.x * cy - p.y * sy, p.x * sy + p.y * cy, p.z);
+    draw(mesh, size, v3(-1.0, 1.0, -0.8), &rot, &|_| (rgb, false))
+}
+
+/// The mesh seen along `look` (z up; straight down keeps y up), each triangle in the colour of
+/// its `face_of`; `true` beside the colour lets what lies behind show through (glass).
+pub fn render_along(mesh: &Mesh, size: u32, look: V3, paint: &dyn Fn(u32) -> ([u8; 3], bool)) -> Vec<u8> {
+    draw(mesh, size, look, &|p| p, paint)
+}
+
+fn draw(mesh: &Mesh, size: u32, look: V3, rot: &dyn Fn(V3) -> V3, paint: &dyn Fn(u32) -> ([u8; 3], bool)) -> Vec<u8> {
     let n = clamp_size(size) as usize;
     let mut img = vec![0u8; n * n * 4];
     if mesh.triangles.is_empty() {
         return img;
     }
     // view: the camera looks along d; screen axes u (right) and w (up)
-    let d = v3(-1.0, 1.0, -0.8).normalized();
-    let u = v3(1.0, 1.0, 0.0).normalized();
+    let d = look.normalized();
+    let flat = v3(d.y, -d.x, 0.0);
+    let u = if flat.len() < 1e-9 { v3(1.0, 0.0, 0.0) } else { flat.normalized() };
     let w = u.cross(d).normalized() * -1.0;
     let w = if w.z < 0.0 { w * -1.0 } else { w };
     let proj = |p: V3| (p.dot(u), p.dot(w), p.dot(d));
@@ -54,7 +65,8 @@ pub fn render_view(mesh: &Mesh, size: u32, rgb: [u8; 3], yaw_deg: f64) -> Vec<u8
     };
     let light = v3(0.4, -0.5, 0.9).normalized();
     let mut zb = vec![f64::MAX; n * n];
-    for t in &mesh.triangles {
+    for (ti, t) in mesh.triangles.iter().enumerate() {
+        let (rgb, clear) = paint(mesh.face_of.get(ti).copied().unwrap_or(0));
         let [a, b, c] =
             t.map(|i| mesh.positions.get(i as usize).copied().map(rot).unwrap_or_default());
         let nrm = (b - a).cross(c - a);
@@ -77,6 +89,9 @@ pub fn render_view(mesh: &Mesh, size: u32, rgb: [u8; 3], yaw_deg: f64) -> Vec<u8
         }
         for y in miny..=maxy {
             for x in minx..=maxx {
+                if clear && (x + y) % 2 == 0 {
+                    continue;
+                }
                 let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
                 let w0 = ((p1.0 - px) * (p2.1 - py) - (p2.0 - px) * (p1.1 - py)) / area;
                 let w1 = ((p2.0 - px) * (p0.1 - py) - (p0.0 - px) * (p2.1 - py)) / area;
@@ -124,6 +139,24 @@ extrude B rect(0, 0, L, W) z(0, 1m)
         let base = render(&m, 64, [176, 160, 140]);
         assert_eq!(base, render_view(&m, 64, [176, 160, 140], 0.0));
         assert_ne!(base, render_view(&m, 64, [176, 160, 140], 90.0));
+    }
+
+    #[test]
+    fn a_view_along_an_axis_shows_that_side_and_glass_lets_the_back_through() {
+        let f = Family::parse("family Two
+extrude Front rect(0, 0, 1m, 0.1m) z(0, 1m)
+extrude Back rect(0, 0.5m, 1m, 0.6m) z(0, 1m)
+").unwrap();
+        let m = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh;
+        let at = |look: V3, clear: bool, dx: usize| {
+            let img = render_along(&m, 64, look, &|k| if k == 0 { ([200, 0, 0], clear) } else { ([0, 0, 200], false) });
+            let i = (32 * 64 + 32 + dx) * 4;
+            [img[i], img[i + 2]]
+        };
+        assert!(at(v3(0.0, 1.0, 0.0), false, 0)[0] > 0 && at(v3(0.0, 1.0, 0.0), false, 1)[0] > 0);
+        assert!(at(v3(0.0, -1.0, 0.0), false, 0)[1] > 0, "from behind the back part is in front");
+        let (p, q) = (at(v3(0.0, 1.0, 0.0), true, 0), at(v3(0.0, 1.0, 0.0), true, 1));
+        assert!((p[1] > 0) != (q[1] > 0), "{p:?} {q:?}");
     }
 
     #[test]

@@ -433,6 +433,16 @@ impl Mb {
             }
         }
     }
+    /// Cap of an outline whose corners may have closed to one point.
+    fn cap_distinct(&mut self, pts: &[V2], ring: &[u32], flip: bool) {
+        let n = pts.len();
+        let keep: Vec<usize> = (0..n).filter(|&k| (pts[k] - pts[(k + n - 1) % n]).len() > 1e-9).collect();
+        if keep.len() == n {
+            return self.cap(pts, ring, flip);
+        }
+        let (p, r): (Vec<V2>, Vec<u32>) = keep.iter().map(|&k| (pts[k], ring[k])).unzip();
+        self.cap(&p, &r, flip);
+    }
     fn flip(&mut self) {
         for t in &mut self.tris {
             t.swap(1, 2);
@@ -613,10 +623,10 @@ fn shape(
             let (ax, ay) = (l(&axis[0])?, l(&axis[1])?);
             let th = num(angle, r, ANGLE, name)?;
             if th <= 1e-9 || th > TAU + 1e-9 {
-                return Err(gerr(name, "revolve angle must be in (0, 360deg]"));
+                return Err(gerr(name, "revolve angle must be in (0, 360deg]; `turn` moves where it starts"));
             }
             if p.pts.iter().chain(&p.hole).any(|q| q.x < -1e-9) {
-                return Err(gerr(name, "revolve profile crosses the axis (r < 0)"));
+                return Err(gerr(name, "revolve profile crosses the axis (r < 0): its points are (r, h), r from the axis and h along it; `axis` places the axis"));
             }
             let full = th > TAU - 1e-9;
             let seg = look::scale_segments(lod.segments(), p.pts.iter().map(|q| q.x).fold(0.0, f64::max));
@@ -883,8 +893,8 @@ fn shape(
                     })
                     .collect();
                 let last = ids.len() - 1;
-                m.cap(&rings[0].1, &ids[0], true);
-                m.cap(&rings[last].1, &ids[last], false);
+                m.cap_distinct(&rings[0].1, &ids[0], true);
+                m.cap_distinct(&rings[last].1, &ids[last], false);
                 for w in ids.windows(2) {
                     sides(&mut m, &w[0], &w[1]);
                 }
@@ -1473,7 +1483,17 @@ impl Family {
                 kept.push((name, v, k));
                 continue;
             }
-            let e = gerr(&name, "void reaches outside the solids");
+            // the axis it leaves by is the hint: mostly a wrong dir or a range of another axis
+            let (p, q) = ([b[0].x, b[0].y, b[0].z, b[1].x, b[1].y, b[1].z], [bbox[0].x, bbox[0].y, bbox[0].z, bbox[1].x, bbox[1].y, bbox[1].z]);
+            let ax = (0..3).max_by(|i, j| {
+                let over = |k: usize| (q[k] - p[k]).max(p[k + 3] - q[k + 3]);
+                over(*i).total_cmp(&over(*j))
+            }).unwrap_or(0);
+            let mm = |v: f64| (v * 1e4).round() / 10.0;
+            let e = gerr(&name, format!(
+                "void reaches outside the solids: along {} it runs {} to {} mm, the solids {} to {} mm; end it at their faces",
+                ["x", "y", "z"][ax], mm(p[ax]), mm(p[ax + 3]), mm(q[ax]), mm(q[ax + 3])
+            ));
             let Some(f) = faults.as_mut() else { return Err(e) };
             let miss = apart(&b, &bbox);
             f.push(Fault { bbox: Some(bbox), miss, ..Fault::of(&name, e) });
