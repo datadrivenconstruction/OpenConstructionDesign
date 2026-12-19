@@ -32,7 +32,7 @@ fn exact(body: &str, want: f64, drawn: f64) -> [Built; 3] {
 
 #[test]
 fn a_loft_of_a_square_into_a_circle_is_closed_and_finer_at_finer_levels() {
-    let body = "loft Basin rect(-200mm, -200mm, 200mm, 200mm) circle(0, 0, 150mm) circle(0, 0, 220mm) z(0, 250mm, 400mm)";
+    let body = "loft Basin rect(-200mm, -200mm, 200mm, 200mm) circle(0, 0, 150mm) circle(0, 0, 220mm) z(0, 250mm, 400mm) smooth(3)";
     let bs = [Lod::Coarse, Lod::Medium, Lod::Fine].map(|lod| built(body, lod));
     for b in &bs {
         assert!(b.mesh.is_watertight() && b.mesh.volume() > 0.0);
