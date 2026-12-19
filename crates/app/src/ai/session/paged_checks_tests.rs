@@ -62,6 +62,21 @@ fn more(issues: &[crate::ai::validate::PlanIssue]) -> Option<Vec<String>> {
         .map(|i| i.args.clone())
 }
 
+/// The card at the end of a turn shows the shapes its last step drew; a further step draws anew.
+#[test]
+fn shapes_of_one_draft_are_built_once() {
+    let mut run = columns("shapes_once", 100, 10_000);
+    let a = run.core.build_view(true).unwrap().preview;
+    let b = run.core.build_view(true).unwrap().preview;
+    assert_eq!((a.kinds.len(), a.marks.len()), (100, b.marks.len()));
+    assert!(a.rev != b.rev && a.boxes == b.boxes);
+    assert_eq!(run.core.shapes.built, 1);
+    let o = run.call("create_elements", &json!({"title": "One more", "cat": "column", "items": [{"at": [0.0, 50.0]}]}));
+    assert!(!o.is_error, "{}", o.text);
+    assert_eq!(run.core.build_view(true).unwrap().preview.kinds.len(), 101);
+    assert_eq!(run.core.shapes.built, 2);
+}
+
 /// 300 columns on pages of fewer than 200 rows: the card and the critic list 200 findings of
 /// the whole plan, not 200 per page, and say how many more there are.
 #[test]
