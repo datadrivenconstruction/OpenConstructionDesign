@@ -661,9 +661,21 @@ fn self_crossing(ctx: &Ctx, bvh: &Bvh, base: usize) -> bool {
         }
         bvh.query(&bvh.boxes[i], &mut cand);
         let p = ctx.corners(base + i);
+        let ti = ctx.tris[base + i];
         for &j in &cand {
             let j = j as usize;
-            if j > i && crosses(p, ctx.corners(base + j), ctx.axis[base + i]) {
+            if j <= i {
+                continue;
+            }
+            // neighbours across an edge cross only folded flat onto each other
+            let tj = ctx.tris[base + j];
+            let mut far = tj.iter().filter(|x| !ti.contains(x));
+            if let (Some(&f), None) = (far.next(), far.next()) {
+                if orient3d(p[0], p[1], p[2], ctx.pos[f as usize]) != 0.0 {
+                    continue;
+                }
+            }
+            if crosses(p, ctx.corners(base + j), ctx.axis[base + i]) {
                 return true;
             }
         }
@@ -697,6 +709,12 @@ impl Dsu {
 
 /// `a op b` on closed, consistently oriented triangle meshes. Neither mesh is changed.
 pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool, MeshBoolError> {
+    mesh_boolean_after(a, b, op, tol, false)
+}
+
+/// [`mesh_boolean`] where `a` is the output of an earlier boolean of checked operands, so
+/// its self-crossing check is skipped (repeated cuts check only what each cut adds).
+pub fn mesh_boolean_after(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol, a_checked: bool) -> Result<MeshBool, MeshBoolError> {
     let mut ctx = Ctx::new(a, b, tol)?;
     let (na, n) = (ctx.na, ctx.tris.len());
     let boxes: Vec<(V3, V3)> = (0..n).map(|t| tri_box(ctx.corners(t))).collect();
@@ -706,7 +724,7 @@ pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool
         if crate::cancel::requested() {
             return Err(MeshBoolError::OpenResult);
         }
-        if self_crossing(&ctx, bvh, base) {
+        if !(which == 'a' && a_checked) && self_crossing(&ctx, bvh, base) {
             return Err(MeshBoolError::SelfIntersecting { which });
         }
     }

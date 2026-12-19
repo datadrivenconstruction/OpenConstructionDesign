@@ -2041,3 +2041,27 @@ pub fn cache_key(r: &Resolved) -> String {
         .collect::<Vec<_>>()
         .join(";")
 }
+
+#[cfg(test)]
+mod hole_speed {
+    use super::*;
+
+    /// Timing tier (tests/heavy.txt): families with 200 voids build within budget.
+    #[test]
+    fn families_with_two_hundred_voids_build_within_budget() {
+        let budget = if cfg!(debug_assertions) { 60.0 } else { 5.0 };
+        for (n, def) in [
+            ("ring", "family Ring\nextrude Body ring(0, 0, 210mm, 208mm) z(60mm, 840mm)\nextrude Holes void circle(0, 160mm, 9mm) z(200mm, 215mm) dir(x) polar(20, 0, 0) array(10, 0, 0, 63mm)\n"),
+            ("plate", "family Plate\nextrude Body rect(0, 0, 2m, 1m) z(0, 5mm)\nextrude Holes void circle(50mm, 50mm, 10mm) z(0, 5mm) grid(20, 10, 90mm, 80mm)\n"),
+        ] {
+            let f = Family::parse(def).unwrap_or_else(|e| panic!("{n}: {e}"));
+            let r = f.resolve(&[], &[]).unwrap();
+            let t = web_time::Instant::now();
+            let b = f.build_shown(&r, Lod::Medium).unwrap_or_else(|e| panic!("{n}: {e}"));
+            let s = t.elapsed().as_secs_f64();
+            eprintln!("{n}: {s:.2} s, {} triangles", b.mesh.triangles.len());
+            assert!(b.mesh.triangles.len() > 200 * 8, "{n}: voids not cut");
+            assert!(s < budget, "{n}: {s:.2} s over {budget} s");
+        }
+    }
+}

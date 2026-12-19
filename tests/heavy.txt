@@ -22,3 +22,7 @@ ddc-io corpus_500_mutations_never_panic
 # 2026-12-19: builds every scripted eval building and exports, imports and exports it twice;
 # the gate runs three of them (three_scripted_eval_buildings_are_in_their_ifc_once).
 ddc-app every_scripted_eval_building_is_in_its_ifc_once
+
+# 2026-12-19: build time of bodies with 200 holes.
+ddc-geom two_hundred_holes_cut_in_one_boolean_within_budget
+ddc-geom families_with_two_hundred_voids_build_within_budget
