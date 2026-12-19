@@ -103,7 +103,7 @@ fn sample(s: &Schema, full: bool) -> J {
     match s {
         Schema::Any => json!(1),
         Schema::Str | Schema::StrMax(_) => json!("a"),
-        Schema::Num => json!(1.5),
+        Schema::Num | Schema::Geo => json!(1.5),
         Schema::Int { min, max } => {
             json!(1i64
                 .max(min.unwrap_or(i64::MIN))
