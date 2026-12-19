@@ -11,6 +11,7 @@
  "ai.items.edit_family": "ویرایش در محل",
  "ai.items.edit_family.tip": "این خانواده را باز کنید تا پیش از قرار دادن تغییرش دهید؛ این مورد از اعمال خارج می‌شود",
  "ai.items.layout_again": "چیدمان دوباره",
+ "ai.items.layout_cut": "انتهای متصل به بخشی بدون منبع تغذیه: {ends}",
  "ai.items.layout_left": "برخوردهای باقی‌مانده: {crossings}، انتهای متصل‌نشده: {ends}",
  "ai.items.apply": {
   "one": "اعمال # مورد",

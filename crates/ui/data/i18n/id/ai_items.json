@@ -11,6 +11,7 @@
  "ai.items.edit_family": "Edit di tempat",
  "ai.items.edit_family.tip": "Buka family ini untuk mengubahnya sebelum ditempatkan; item keluar dari Terapkan",
  "ai.items.layout_again": "Tata ulang",
+ "ai.items.layout_cut": "Ujung yang tersambung ke bagian tanpa sumber: {ends}",
  "ai.items.layout_left": "Persilangan tersisa: {crossings}, ujung belum tersambung: {ends}",
  "ai.items.apply": {
   "one": "Terapkan # item",

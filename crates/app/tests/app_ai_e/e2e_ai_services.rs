@@ -176,7 +176,8 @@ fn sources(m: &Model, net: &ddc_model::MepNetwork, family: &BTreeMap<i64, String
                     if port == "Main" {
                         feeders.insert(r);
                     }
-                    let plant = PLANT.contains(&family[comp].as_str());
+                    // a water heater feeds hot water only; cold water and power come to it
+                    let plant = PLANT.contains(&family[comp].as_str()) && (family[comp] != "Water Heater" || port == "Hot");
                     p.0 += usize::from(!plant);
                     p.1 |= plant;
                 }
@@ -355,6 +356,9 @@ fn after(name: &str) -> Score {
         println!("MEP-FED {name} {sys}: {}", if cut.is_empty() { "yes".to_string() } else { format!("no, {}", cut.join("; ")) });
     }
     println!("MEP-REPLY-WHY {name} assumed {} not_done {}", s.replies[0]["assumptions"], s.replies[0]["not_done"]);
+    let cut: BTreeSet<&String> = s.sources.iter().filter(|(_, cut)| !cut.is_empty()).map(|(n, _)| n).collect();
+    let told: BTreeSet<&String> = s.replies[0]["no_source"].as_object().into_iter().flat_map(|o| o.keys()).collect();
+    assert_eq!(told, cut, "parts without a source the reply hides or invents\n{l}");
     let unfed: Vec<_> = s.sources.iter().filter(|(_, cut)| !cut.is_empty()).collect();
     assert!(!s.sources.is_empty() && unfed.is_empty(), "without a source: {unfed:?}\n{l}");
     assert_eq!(s.refused, 0, "{l}");

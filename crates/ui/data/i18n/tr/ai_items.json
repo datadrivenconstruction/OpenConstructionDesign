@@ -11,6 +11,7 @@
  "ai.items.edit_family": "Yerinde düzenle",
  "ai.items.edit_family.tip": "Yerleştirmeden önce değiştirmek için bu aileyi açın; öğe Uygula dışında kalır",
  "ai.items.layout_again": "Yeniden yerleştir",
+ "ai.items.layout_cut": "Kaynağı olmayan bölüme bağlı uçlar: {ends}",
  "ai.items.layout_left": "Kalan çakışmalar: {crossings}, bağlanmamış uçlar: {ends}",
  "ai.items.apply": {
   "one": "# öğeyi uygula",

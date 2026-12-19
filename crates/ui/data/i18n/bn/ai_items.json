@@ -11,6 +11,7 @@
  "ai.items.edit_family": "এখানেই সম্পাদনা",
  "ai.items.edit_family.tip": "বসানোর আগে পরিবর্তন করতে এই ফ্যামিলি খুলুন; আইটেমটি প্রয়োগ থেকে বাদ যায়",
  "ai.items.layout_again": "আবার বিন্যাস করুন",
+ "ai.items.layout_cut": "উৎসবিহীন অংশে সংযুক্ত প্রান্ত: {ends}",
  "ai.items.layout_left": "অবশিষ্ট ছেদ: {crossings}, সংযুক্ত নয় এমন প্রান্ত: {ends}",
  "ai.items.apply": {
   "one": "# টি আইটেম প্রয়োগ করুন",

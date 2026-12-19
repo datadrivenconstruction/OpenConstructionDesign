@@ -11,6 +11,7 @@
  "ai.items.edit_family": "Szerkesztés helyben",
  "ai.items.edit_family.tip": "Nyissa meg a családot, hogy elhelyezés előtt módosítsa; a tétel kikerül az Alkalmazásból",
  "ai.items.layout_again": "Elrendezés újra",
+ "ai.items.layout_cut": "Forrás nélküli részhez kötött végek: {ends}",
  "ai.items.layout_left": "Maradt ütközések: {crossings}, be nem kötött végek: {ends}",
  "ai.items.apply": {
   "one": "# tétel alkalmazása",

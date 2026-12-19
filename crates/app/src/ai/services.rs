@@ -86,6 +86,8 @@ pub struct Report {
     /// The same ends, and the places where services lie in each other or in the structure.
     pub ends: Vec<(i64, String)>,
     pub crossings: Vec<Crossing>,
+    /// Ends that are joined, but only to a part of the system no plant feeds, by system.
+    pub unfed: BTreeMap<String, BTreeSet<(i64, String)>>,
 }
 
 /// Two elements in each other: the systems (or the kind of structure), and both elements.
@@ -112,7 +114,7 @@ impl Report {
     /// The elements to look at: those that cross, then those left open.
     pub fn left(&self) -> Vec<(String, i64)> {
         let mut v: Vec<(String, i64)> = self.crossings.iter().flat_map(|c| [c.a.clone(), c.b.clone()]).collect();
-        v.extend(self.ends.iter().map(|e| ("comp".to_string(), e.0)));
+        v.extend(self.ends.iter().chain(self.unfed.values().flatten()).map(|e| ("comp".to_string(), e.0)));
         v.sort();
         v.dedup();
         v

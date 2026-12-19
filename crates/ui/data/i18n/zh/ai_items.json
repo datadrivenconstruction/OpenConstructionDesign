@@ -11,6 +11,7 @@
  "ai.items.edit_family": "就地编辑",
  "ai.items.edit_family.tip": "放置前打开此族进行修改；该项退出应用",
  "ai.items.layout_again": "重新布置",
+ "ai.items.layout_cut": "连接到无供应源部分的端点：{ends}",
  "ai.items.layout_left": "剩余碰撞：{crossings}，未连接的端点：{ends}",
  "ai.items.apply": {
   "one": "应用 # 项",

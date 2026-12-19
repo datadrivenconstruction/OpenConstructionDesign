@@ -11,6 +11,7 @@
  "ai.items.edit_family": "Muuda kohapeal",
  "ai.items.edit_family.tip": "Ava see perekond, et seda enne paigutamist muuta; punkt jääb rakendamisest välja",
  "ai.items.layout_again": "Paiguta uuesti",
+ "ai.items.layout_cut": "Otsad, mis on ühendatud toiteta osaga: {ends}",
  "ai.items.layout_left": "Järelejäänud ristumised: {crossings}, ühendamata otsad: {ends}",
  "ai.items.apply": {
   "one": "Rakenda # rida",

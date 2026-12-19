@@ -11,6 +11,7 @@
  "ai.items.edit_family": "जगह पर संपादित करें",
  "ai.items.edit_family.tip": "रखने से पहले बदलने के लिए यह फ़ैमिली खोलें; आइटम लागू करने से हट जाता है",
  "ai.items.layout_again": "फिर से विन्यास करें",
+ "ai.items.layout_cut": "बिना स्रोत वाले भाग से जुड़े सिरे: {ends}",
  "ai.items.layout_left": "शेष टकराव: {crossings}, न जुड़े सिरे: {ends}",
  "ai.items.apply": {
   "one": "# आइटम लागू करें",

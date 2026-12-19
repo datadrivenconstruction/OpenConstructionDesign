@@ -809,6 +809,7 @@ impl Run<'_, '_, '_> {
             self.note(&waste.0, &waste.1, &waste.2);
         }
         self.left_open(ids)?;
+        self.unfed(&nets, puts, ids)?;
         self.crossings()?;
         self.rep.rooms = self.b.rooms.iter().filter(|r| !r.core()).count();
         self.rep.served = served.into_iter().map(|(k, v)| (k, v.len())).collect();
@@ -838,6 +839,45 @@ impl Run<'_, '_, '_> {
             self.rep.open.insert("no network".to_string(), named(&rest));
         }
         self.rep.ends = self.open.iter().cloned().chain(rest).collect();
+        Ok(())
+    }
+
+    /// Parts of a system that hang together without its source: pipes and ducts that lead nowhere.
+    /// Drains run to the ground and need none.
+    fn unfed(&mut self, nets: &[Net], puts: &[Put], ids: &[i64]) -> Result<(), PlanError> {
+        let m = &self.cx.ed.model;
+        let mine: HashSet<i64> = ids.iter().copied().chain(nets.iter().flat_map(|n| n.to.iter().map(|t| t.0))).collect();
+        let sources: HashSet<&(i64, String)> = nets.iter().filter_map(|n| n.source.as_ref()).collect();
+        // a board feeds its circuits; the boards themselves hang on the lowest one
+        let boards: Vec<i64> = puts.iter().zip(ids).filter(|(p, _)| p.role == "board").map(|(_, id)| *id).collect();
+        let feeds = |p: &(i64, String)| sources.contains(p) || (boards.contains(&p.0) && (p.1 != "Main" || boards.first() == Some(&p.0)));
+        for s in m.mep_systems()?.into_iter().filter(|s| s.kind != SystemKind::Sanitary) {
+            let net = m.mep_network(Some(s.id))?;
+            let mut up: Vec<usize> = (0..net.nodes.len()).collect();
+            let root = |up: &[usize], mut i: usize| {
+                while up[i] != i {
+                    i = up[i];
+                }
+                i
+            };
+            for (_, a, b) in &net.edges {
+                let (a, b) = (root(&up, *a), root(&up, *b));
+                up[a.max(b)] = a.min(b);
+            }
+            let mut parts: BTreeMap<usize, (bool, Vec<(i64, String)>)> = BTreeMap::new();
+            for (i, n) in net.nodes.iter().enumerate().filter(|(_, n)| !n.arms.is_empty()) {
+                let part = parts.entry(root(&up, i)).or_default();
+                if let Some(p) = &n.port {
+                    part.0 |= feeds(p);
+                    part.1.push(p.clone());
+                }
+            }
+            let cut: BTreeSet<(i64, String)> =
+                parts.into_values().filter(|p| !p.0).flat_map(|p| p.1).filter(|p| mine.contains(&p.0)).collect();
+            if !cut.is_empty() {
+                self.rep.unfed.insert(s.name, cut);
+            }
+        }
         Ok(())
     }
 
@@ -1032,7 +1072,7 @@ pub(super) fn compile(cx: &mut CompileCx<'_>, op: &Layout, b: Building, out: &mu
 const LOW_NAMED: usize = 12;
 /// Crossings of one pair of systems named in the reply; the card shows all of them.
 const CROSSINGS_NAMED: usize = 5;
-const UNFINISHED: &str = "not finished: tell the person how many crossings and open ends are left, by system, and that the card shows them; never call the services complete";
+const UNFINISHED: &str = "not finished: tell the person how many crossings, open ends and ends no plant feeds (no_source) are left, by system, and that the card shows them; never call the services complete";
 const PRELIMINARY: &str = "preliminary sizing from the assumptions below; a services engineer must verify it";
 /// What no layout covers; the reply says so each time.
 const LEFT: &str = "outdoor air intake, discharge and drain vents through the roof, condensate drains, valves, dampers, controls and the connection to the site networks";
@@ -1071,7 +1111,7 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     out.put("item", &json!(r.0));
     out.put("changes", &json!({"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2}));
     out.put("status", &json!(PRELIMINARY));
-    if !rep.crossings.is_empty() || !rep.ends.is_empty() {
+    if !rep.crossings.is_empty() || !rep.ends.is_empty() || !rep.unfed.is_empty() {
         out.put("unfinished", &json!(UNFINISHED));
     }
     let crossed: Vec<J> = rep
@@ -1093,6 +1133,10 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     out.put("not_done", &json!(rep.not_done));
     // component ids by system and connector; before the lists, which a short reply cuts
     out.put("not_connected", &json!(rep.open));
+    if !rep.unfed.is_empty() {
+        let cut: BTreeMap<&str, J> = rep.unfed.iter().map(|(s, e)| (s.as_str(), json!({"ends": e.len(), "at": named(e)}))).collect();
+        out.put("no_source", &json!(cut));
+    }
     out.list("systems", &rep.systems);
     out.list("plant", &rep.plant);
     out.put("assumptions", &json!(rep.assumed));
