@@ -718,9 +718,12 @@ impl Model {
         if !is_cut {
             prims.extend(panes(sc, &fr, occ));
         }
-        crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        // the front of an elevation, by the building's own edges: meshes and stairs are cued by it too
+        let near = (!is_cut).then(|| near_band(&out.lines).unwrap_or(f64::INFINITY));
+        let cue = near.unwrap_or(f64::INFINITY);
+        crate::mesh_edit::section_prims_cued(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ, cue);
+        crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ, cue);
+        crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ, cue);
         for (tb, el, _, m) in &garden {
             for (p, q) in plant_outline(m, &fr) {
                 for (a, b) in occ.visible(p, q, 1e6, 1e6) {
@@ -736,7 +739,6 @@ impl Model {
                 }
             }
         }
-        let near = (!is_cut).then(|| near_band(&out.lines).unwrap_or(f64::INFINITY));
         for l in &out.lines {
             let (el, tb) = (sc.meta[l.item].0, sc.meta[l.item].2);
             grow(l.a);

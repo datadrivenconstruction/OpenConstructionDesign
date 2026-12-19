@@ -895,6 +895,8 @@ pub fn compose_stamped(
             sep: &sep,
         };
         let mut pending = vec![];
+        // labels of level and height marks: laid out last, clear of every text and line
+        let mut marks: Vec<annot::Pending> = vec![];
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
@@ -1184,8 +1186,19 @@ pub fn compose_stamped(
                         LEVELS,
                     );
                     let e = height_text(*elevation, &sep);
-                    pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
-                    pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
+                    let (x, up, down) = (pb[0] + k + 1.0, pb[1] + k + 0.5, pb[1] - th - 0.5);
+                    // the value stands on the mark, the name under the line; either steps aside
+                    // from a line or a text in its way, the name also over the value
+                    let right = |n: f64| [n * 2.0 * k, 0.0];
+                    marks.push(annot::Pending { lines: vec![([x, up], e)], h: th, rot: 0.0, layer: LEVELS, moves: vec![[0.0, 0.0], [0.0, th * 0.6], right(1.0), right(2.0)] });
+                    let over = up + th + 1.0 - down;
+                    marks.push(annot::Pending {
+                        lines: vec![([x, down], name.clone())],
+                        h: th,
+                        rot: 0.0,
+                        layer: LEVELS,
+                        moves: vec![[0.0, 0.0], [0.0, -th * 0.6], [0.0, over], right(1.0), [right(1.0)[0], over], right(2.0)],
+                    });
                 }
                 ViewPrim::Dim {
                     side,
@@ -1308,12 +1321,16 @@ pub fn compose_stamped(
                 let p = [p[0] + off, p[1]];
                 pen.line(vec![p, [p[0] - k, p[1] + k * up], [p[0] + k, p[1] + k * up]], true, wt.thin, LEVELS);
                 let y = if up > 0.0 { p[1] + k * 0.5 } else { p[1] - k * 0.5 - th };
-                pen.text([p[0] + k + 1.0, y], th, 0.0, &height_text(h.z, &sep), LEVELS);
+                let t = height_text(h.z, &sep);
+                // beside its tick on the right, else on the left, else a little higher
+                let left = -(2.0 * k + 2.0 + text_w(&t, th));
+                marks.push(annot::Pending { lines: vec![([p[0] + k + 1.0, y], t)], h: th, rot: 0.0, layer: LEVELS, moves: vec![[0.0, 0.0], [left, 0.0], [0.0, th * up], [left, th * up]] });
             }
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
+        annot::flush_clear(&mut pen, std::mem::take(&mut marks));
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);
