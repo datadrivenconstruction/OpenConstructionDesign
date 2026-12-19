@@ -397,7 +397,8 @@ pub enum Shape {
         round: Vec<Expr>,
         /// The cap edges are cut straight (a bevel of the `round` size) instead of rounded.
         chamfer: bool,
-        shell: Option<Expr>,
+        /// Wall, then the floor when it differs: 0 leaves both ends open. Empty: a full body.
+        shell: Vec<Expr>,
     },
     /// Free-form mesh from the insertion point; `scale(sx, sy, sz)` (numbers, usually
     /// `Width / 900mm`) stretches it about the insertion point.
@@ -1861,7 +1862,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let (mut profs, mut range, mut dir, mut ax, mut angle, mut path) =
         (vec![], None, Axis::Z, None, None, None);
     let (mut data, mut scale, mut tl) = (None, None, None);
-    let (mut heights, mut round, mut shell) = (vec![], vec![], None);
+    let (mut heights, mut round, mut shell) = (vec![], vec![], vec![]);
     let mut chamfer = false;
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
@@ -1896,7 +1897,12 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                             return Err(format!("use {w}(r) or {w}(first, last)"));
                         }
                     }
-                    "shell" if matches!(head, "extrude" | "loft") => shell = Some(ex(a)?),
+                    "shell" if matches!(head, "extrude" | "loft") => {
+                        shell = split_top(a).iter().map(|s| ex(s)).collect::<Result<Vec<_>, _>>()?;
+                        if shell.is_empty() || shell.len() > 2 {
+                            return Err("shell(wall) leaves a floor as thick as the wall, shell(wall, floor) another one; floor 0 opens both ends".into());
+                        }
+                    }
                     "z" | "range" => range = Some(exprs::<2>(w, a)?),
                     "dir" => dir = axis(a)?,
                     "axis" => ax = Some(exprs::<2>(w, a)?),
@@ -1974,7 +1980,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             }
             Shape::Loft { sections, at: heights, dir, round, chamfer, shell }
         }
-        "extrude" if !round.is_empty() || shell.is_some() => {
+        "extrude" if !round.is_empty() || !shell.is_empty() => {
             let s = p();
             let at = range.ok_or("extrude needs z(a, b)")?.to_vec();
             Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell }
