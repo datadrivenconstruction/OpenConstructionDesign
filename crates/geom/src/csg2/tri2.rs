@@ -40,7 +40,7 @@ pub(super) struct Tri2<'a> {
 
 thread_local! {
     /// Off only in tests that compare against the plain insertion.
-    pub(super) static LEGALIZE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    pub(crate) static LEGALIZE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
 fn key(a: u32, b: u32) -> (u32, u32) {

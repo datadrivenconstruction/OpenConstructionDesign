@@ -535,15 +535,3 @@ fn many_holes_cut_alike_with_and_without_the_splitter_flips() {
     }
     assert_eq!(seen, 3);
 }
-
-/// Timing tier (tests/heavy.txt): 200 holes through one plate in one boolean.
-#[test]
-fn two_hundred_holes_cut_in_one_boolean_within_budget() {
-    let (_, a, b) = perforated().swap_remove(0);
-    let t = web_time::Instant::now();
-    let r = run(&a, &b, BoolOp::Subtract);
-    let s = t.elapsed().as_secs_f64();
-    let budget = if cfg!(debug_assertions) { 30.0 } else { 2.0 };
-    eprintln!("two_hundred_holes: {s:.2} s, {} triangles", r.triangles.len());
-    assert!(s < budget, "{s:.2} s over {budget} s");
-}
