@@ -85,11 +85,12 @@ fn check_size(s: &mut Score, what: &str, got: [f64; 3], want: &J) {
     }
 }
 
-/// Values of type `ty` (the first type when `None`) with `set` on top; mm become m for lengths.
+/// Values of type `ty` (the defaults when `None`: types come in name order, the defaults are what
+/// was asked) with `set` on top; mm become m for lengths.
 fn values(f: &Family, ty: Option<&str>, set: Option<&serde_json::Map<String, J>>) -> Result<Vec<(String, Value)>, String> {
     let mut v: Vec<(String, Value)> = match ty {
         Some(t) => f.type_values(t).ok_or_else(|| format!("the family has no type {t}"))?.to_vec(),
-        None => f.types.first().map(|t| t.values.clone()).unwrap_or_default(),
+        None => vec![],
     };
     for (k, x) in set.into_iter().flatten() {
         let p = f.param(k).ok_or_else(|| format!("the family has no parameter {k}: the request changes it"))?;

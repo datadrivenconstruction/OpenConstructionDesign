@@ -6,7 +6,7 @@ use super::*;
 
 fn table(leg_top: &str, legs: &str) -> Family {
     Family::parse(&format!(
-        "family Table\nparam W length type 1.2m\nparam Wood material type \"Oak\"\ntype \"Std\" W=1200mm\n\
+        "family Table\nparam W length type 1.2m\nparam Wood material type \"Oak\"\ntype \"Wide\" W=1800mm\n\
          extrude Top rect(0, 0, W, 0.8m) z(0.72m, 0.75m) mat(Wood)\n\
          extrude Legs rect(0, 0, 50mm, 50mm) z(0, {leg_top}) {legs} mat(Wood)\n"
     ))

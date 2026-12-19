@@ -300,7 +300,7 @@ fn a_material_or_a_connector_named_like_a_part_takes_a_name_of_its_own() {
         "name": "Door", "category": "generic", "unit": "mm",
         "params": [{"name": "Frame", "type": "material", "default": "Oak"}],
         "forms": [{"name": "Frame", "extrude": {"rect": [0, 0, 100, 100]}, "z": [0, 10], "mat": "Frame"}],
-        "connectors": [{"name": "Frame", "kind": "duct", "at": [50, 50, 10], "dir": "z", "size": 50}],
+        "connectors": [{"name": "Frame", "kind": "duct", "at": [50, 50, 10], "dir": [0, 0, 1], "size": 50}],
         "types": [{"name": "A", "values": {"Frame": "Pine"}}]
     }));
     assert!(p.ok(), "{}", p.problems_text());
@@ -308,5 +308,16 @@ fn a_material_or_a_connector_named_like_a_part_takes_a_name_of_its_own() {
     assert_eq!(p.def["forms"][0]["mat"], "FrameMaterial");
     assert_eq!(p.def["types"][0]["values"]["FrameMaterial"], "Pine");
     assert_eq!(p.def["connectors"][0]["name"], "FramePort");
-    assert!(p.repairs.iter().any(|r| r.contains("material Frame -> FrameMaterial")), "{:?}", p.repairs);
+    assert!(p.repairs.iter().any(|r| r.contains("parameter Frame -> FrameMaterial")), "{:?}", p.repairs);
+    // a count named like the part it repeats is renamed in its formulas too
+    let p = prepare(&json!({
+        "name": "Grid", "category": "generic", "unit": "mm",
+        "params": [{"name": "Fins", "type": "int", "default": 5}, {"name": "Pitch", "type": "length", "formula": "100mm * Fins"}],
+        "forms": [{"name": "Fins", "extrude": {"rect": [0, 0, 2, 50]}, "z": [0, 300], "pattern": "array(Fins, 20mm, 0, 0)"}],
+        "sizes": {"params": ["Fins"], "rows": {"Few": [3], "Many": [9]}}
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!((p.def["params"][0]["name"].as_str(), p.def["forms"][0]["name"].as_str()), (Some("FinsCount"), Some("Fins")));
+    assert_eq!(p.def["forms"][0]["pattern"], "array(FinsCount, 20mm, 0, 0)");
+    assert!(p.def.to_string().contains("100mm * FinsCount"), "{}", p.def);
 }

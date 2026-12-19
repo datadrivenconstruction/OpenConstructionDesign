@@ -739,8 +739,9 @@ fn unit_terms(s: &str, u: &str) -> Option<String> {
     changed.then_some(out)
 }
 
-/// A material parameter named like a part, or a connector named like one, would make two things of
-/// one name: the parameter becomes `<Name>Material`, the connector `<Name>Port`.
+/// A parameter named like a part, or a connector named like one, would make two things of one
+/// name: the parameter takes a suffix by its kind (`FinsCount`, `FrameMaterial`, `WidthSize`) in
+/// every formula, pattern, size column and type, the connector becomes `<Name>Port`.
 fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
     let forms: Vec<String> = ["forms", "parts"]
         .iter()
@@ -748,39 +749,63 @@ fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
         .filter_map(|f| f.get("name").and_then(J::as_str).map(str::to_string))
         .collect();
     let mut notes = vec![];
-    let mats: Vec<String> = o
+    let clash: Vec<(String, String)> = o
         .get("params")
         .and_then(J::as_array)
         .into_iter()
         .flatten()
-        .filter(|q| q.get("type").and_then(J::as_str) == Some("material"))
-        .filter_map(|q| q.get("name").and_then(J::as_str).map(str::to_string))
-        .filter(|n| forms.contains(n))
+        .filter_map(|q| {
+            let n = q.get("name").and_then(J::as_str).filter(|n| forms.iter().any(|f| f == n))?;
+            let suffix = match q.get("type").and_then(J::as_str).unwrap_or("") {
+                "material" => "Material",
+                "int" | "integer" | "count" => "Count",
+                "length" => "Size",
+                _ => "Value",
+            };
+            Some((n.to_string(), format!("{n}{suffix}")))
+        })
         .collect();
-    for n in &mats {
-        let new = format!("{n}Material");
+    /// Renames the identifier `old` in formulas; names of parts and lists of parts stay.
+    fn rename(v: &mut J, key: &str, old: &str, new: &str) {
+        match v {
+            J::String(s) if !matches!(key, "name" | "cuts" | "parts" | "members" | "of" | "family") => {
+                let mut out = String::new();
+                let mut word = String::new();
+                for c in s.chars().chain(std::iter::once('\0')) {
+                    if c.is_alphanumeric() || c == '_' {
+                        word.push(c);
+                        continue;
+                    }
+                    out.push_str(if word == old { new } else { &word });
+                    word.clear();
+                    if c != '\0' {
+                        out.push(c);
+                    }
+                }
+                *s = out;
+            }
+            J::Array(a) => a.iter_mut().for_each(|x| rename(x, key, old, new)),
+            J::Object(m) => {
+                if key == "values" {
+                    if let Some(x) = m.remove(old) {
+                        m.insert(new.to_string(), x);
+                    }
+                }
+                m.iter_mut().for_each(|(k, x)| rename(x, k, old, new));
+            }
+            _ => {}
+        }
+    }
+    for (n, new) in &clash {
         for q in list_mut(o, "params").into_iter().flatten() {
             if q.get("name").and_then(J::as_str) == Some(n.as_str()) {
                 q["name"] = J::String(new.clone());
             }
         }
-        for k in ["forms", "parts"] {
-            for f in list_mut(o, k).into_iter().flatten() {
-                for m in ["mat", "material"] {
-                    if f.get(m).and_then(J::as_str) == Some(n.as_str()) {
-                        f[m] = J::String(new.clone());
-                    }
-                }
-            }
+        for (k, v) in o.iter_mut().filter(|(k, _)| !matches!(k.as_str(), "name" | "families")) {
+            rename(v, k, n, new);
         }
-        for t in list_mut(o, "types").into_iter().flatten() {
-            if let Some(v) = t.get_mut("values").and_then(J::as_object_mut) {
-                if let Some(x) = v.remove(n.as_str()) {
-                    v.insert(new.clone(), x);
-                }
-            }
-        }
-        notes.push(format!("material {n} -> {new}"));
+        notes.push(format!("parameter {n} -> {new}"));
     }
     for c in list_mut(o, "connectors").into_iter().flatten() {
         if let Some(n) = c.get("name").and_then(J::as_str).filter(|n| forms.iter().any(|f| f == n)).map(str::to_string) {
