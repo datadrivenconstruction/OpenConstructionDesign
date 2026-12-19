@@ -65,6 +65,52 @@ pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameU
     u.with_grade(&grade(r)).with_occlusion(r.ao_radius as f32, r.ao_strength as f32)
 }
 
+/// Settings from `key=value` words (`ev=1 white=4500 curve=aces sun=270/8 dof=6/2 preset=final`;
+/// `reset` first starts from the defaults), for scripts and the command line.
+pub fn parse_words(now: &ViewRender, words: &str) -> Result<ViewRender, String> {
+    let mut r = now.clone();
+    for w in words.split_whitespace() {
+        if w == "reset" {
+            r = ViewRender::default();
+            continue;
+        }
+        let (k, v) = w.split_once('=').ok_or_else(|| format!("{w}: key=value"))?;
+        let n = |v: &str| v.parse::<f64>().map_err(|_| format!("{k}: a number"));
+        let pair = |v: &str| -> Result<(f64, f64), String> {
+            let (a, b) = v.split_once('/').ok_or_else(|| format!("{k}: a/b"))?;
+            Ok((n(a)?, n(b)?))
+        };
+        match k {
+            "ev" => r.ev = n(v)?,
+            "auto" => r.auto_exposure = v == "on",
+            "white" => r.white_k = n(v)?,
+            "curve" => r.curve = v.to_string(),
+            "contrast" => r.contrast = n(v)?,
+            "saturation" => r.saturation = n(v)?,
+            "vignette" => r.vignette = n(v)?,
+            "bloom" => r.bloom = n(v)?,
+            "sun_strength" => r.sun_strength = n(v)?,
+            "sky_strength" => r.sky_strength = n(v)?,
+            "haze" => r.turbidity = Some(n(v)?),
+            "softness" => r.shadow_softness = n(v)?,
+            "ao_radius" => r.ao_radius = n(v)?,
+            "ao_strength" => r.ao_strength = n(v)?,
+            "focal" => r.focal_mm = Some(n(v)?),
+            "vertical" => r.vertical_correction = v == "on",
+            "dof" => r.dof = Some(pair(v)?),
+            "sun" => {
+                let (azimuth, altitude) = pair(v)?;
+                r.sun = SunSetting::Angle { azimuth, altitude };
+            }
+            "preset" => {
+                r.preset = RenderPreset::ALL.into_iter().find(|p| p.key() == v).ok_or_else(|| format!("{k}: draft|presentation|final"))?
+            }
+            _ => return Err(format!("{k}: unknown setting")),
+        }
+    }
+    Ok(r.clamped())
+}
+
 /// The quality preset on the effects of a frame: Presentation keeps the level's own, Draft the
 /// fast setting, Final twice the samples. Depth of field needs samples to blur.
 pub fn preset_fx(r: &ViewRender, mut fx: ddc_render::graphics::FrameFx) -> ddc_render::graphics::FrameFx {
@@ -131,5 +177,13 @@ mod tests {
         assert_eq!(at(RenderPreset::Presentation), fx, "the default keeps the frame");
         assert!(at(RenderPreset::Draft).accum <= crate::viewport::FAST_SAMPLES && !at(RenderPreset::Draft).reflections);
         assert!(at(RenderPreset::Final).accum >= fx.accum);
+    }
+
+    #[test]
+    fn words_set_the_settings() {
+        let r = parse_words(&ViewRender::default(), "ev=1 curve=aces sun=270/8 dof=6/2 vertical=on").unwrap();
+        assert_eq!((r.ev, r.curve.as_str(), r.vertical_correction, r.dof), (1.0, "aces", true, Some((6.0, 2.0))));
+        assert_eq!(parse_words(&r, "reset").unwrap(), ViewRender::default());
+        assert!(parse_words(&r, "glow=2").is_err());
     }
 }

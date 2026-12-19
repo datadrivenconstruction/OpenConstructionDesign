@@ -648,6 +648,12 @@ pub fn run(
                     k => Some(ddc_render::SkyPreset::parse(k).ok_or_else(|| err("sky morning|noon|evening|overcast|off"))?),
                 };
             }
+            "render" => {
+                let now = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|g| g.effective.render).unwrap_or_default();
+                let r = crate::render_look::parse_words(&now, &s.arg).map_err(|e| err(&e))?;
+                let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.set_view_render(ddc_model::ViewKey::ThreeD, r.clone())));
+                app.ed.run_op(op).map_err(|e| err(&e.to_string()))?;
+            }
             "seq" => {
                 let d = path(&s.arg);
                 std::fs::create_dir_all(&d).map_err(|e| err(&format!("{}: {e}", d.display())))?;
