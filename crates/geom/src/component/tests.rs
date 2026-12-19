@@ -688,16 +688,16 @@ fn a_void_cuts_the_bodies_it_names() {
     // on a wall: the wall alone, the product too, the product alone
     let wall = "host wall\n";
     check(wall, "", 1.0, 1.0);
-    check(wall, "cuts(wall, B)", 1.0, 0.75);
+    check(wall, "cuts(host, B)", 1.0, 0.75);
     let openings = |cut: &str| {
         let f = Family::parse(&format!("family V\n{wall}{two}{hole} z(-1m, 3m) {cut}\n")).unwrap();
         f.void_meshes(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().len()
     };
-    assert_eq!((openings(""), openings("cuts(wall, B)"), openings("cuts(B)")), (1, 1, 0));
+    assert_eq!((openings(""), openings("cuts(host, B)"), openings("cuts(B)")), (1, 1, 0));
     // what cannot be meant is refused with the way out
     let refused = |host: &str, cut: &str| build(host, cut, Lod::Fine).map(|b| b.volume).unwrap_err().to_string();
     assert!(refused("", &format!("{hole} z(0, 1m) cuts(C)")).contains("no body or group C; the bodies are A, B"));
-    assert!(refused("", &format!("{hole} z(0, 1m) cuts(wall)")).contains("hosted by a wall"));
+    assert!(refused("", &format!("{hole} z(0, 1m) cuts(host)")).contains("hosted by a wall"));
     assert!(refused("", &format!("{hole} z(0, 0.5m) cuts(B)")).contains("meets none of the bodies it cuts (B)"));
     assert!(refused("", "extrude H rect(0, 0, 1m, 1m) z(0, 1m) cuts(B)").contains("add the word void"));
 }

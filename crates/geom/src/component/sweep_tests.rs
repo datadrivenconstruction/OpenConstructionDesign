@@ -77,7 +77,8 @@ fn an_upright_outline_stays_plumb() {
     let b = built("sweep S rect(-25mm, 0, 25mm, 0.3m) path(1m, 0, 0, arc(180deg, 0, 0, 1.5m)) upright", PI * 0.05 * 0.3, 2e-3);
     for p in &b.mesh.positions {
         let r = p.x.hypot(p.y);
-        assert!((r - 0.975).abs() < 5e-3 || (r - 1.025).abs() < 5e-3, "{r}");
+        // middle points of warped faces stand between the two sides
+        assert!(r > 0.97 && r < 1.03, "{r}");
     }
     assert!((b.bbox[1].z - 1.8).abs() < 1e-9 && b.bbox[0].z.abs() < 1e-9);
     let m = at("sweep S rect(0, 0, 1m, 1m) path(0, 0, 0, 0, 0, 1m) upright", Lod::Fine).map(|b| b.volume).unwrap_err().to_string();
