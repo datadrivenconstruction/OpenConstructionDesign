@@ -487,7 +487,7 @@ fn openings(sh: &Shape, st: &mut Storey, k: usize, front: Option<usize>) {
 }
 
 /// Stretches of the facade `a b` free for a window: no wall ends there, no column, no outer door.
-fn free_of(st: &Storey, a: P, b: P) -> Vec<(f64, f64)> {
+pub(super) fn free_of(st: &Storey, a: P, b: P) -> Vec<(f64, f64)> {
     let (l, u) = (dist(a, b), unit(sub(b, a)));
     let mut shut: Vec<(f64, f64)> = vec![];
     // a window stands in one stretch of wall: the wall of another room or wing may end on this one

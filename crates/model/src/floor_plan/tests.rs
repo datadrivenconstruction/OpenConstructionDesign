@@ -630,3 +630,37 @@ fn the_plan_does_not_depend_on_where_the_outline_stands() {
     bad.iter().for_each(|b| log(&format!("FRAME bad: {b}")));
     assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n"));
 }
+
+/// The facades of the U and of its mirror image, room by room, for the run's log.
+#[test]
+fn facades_of_the_u_and_its_mirror() {
+    let ring = &standing()[3].1;
+    let n = ((area(&outline_of(ring).ring).abs() * 0.72 - 30.0) / 19.0).floor() as usize;
+    for mirror in [false, true] {
+        let v = json!({ "outline": moved(ring, 0.0, (0.0, 0.0), mirror, 0, true), "front": 0, "rooms": [
+            { "name": "Office", "use": "office", "area": 19, "count": n }, { "name": "WC", "use": "wc", "area": 6, "count": 2 }, { "name": "Store", "use": "storage", "area": 8 }] });
+        let p = quick(&brief(&v)).expect("a plan");
+        let s = &p.drawn.storeys[0];
+        let mut lines = vec![];
+        for r in &s.rooms {
+            let mut eds: Vec<String> = p
+                .cfg
+                .sh
+                .lit_edges(&r.poly, 0)
+                .iter()
+                .map(|e| {
+                    let l = dist(e.0, e.1);
+                    let f = finish::free_of(s, e.0, e.1);
+                    format!("{l:.4}:{}", f.iter().map(|(x, y)| format!("[{x:.4},{y:.4}|{:.4},{:.4}]", l - y, l - x)).collect::<String>())
+                })
+                .collect();
+            eds.sort();
+            let mut w: Vec<String> = r.wins.iter().map(|w| format!("{:.2}", dist(w.0, w.1))).collect();
+            w.sort();
+            lines.push(format!("{} {:.3} edges {} wins {}", r.kind, r.area(), eds.join(" "), w.join(",")));
+        }
+        lines.sort();
+        log(&format!("U mirror {mirror}: {} windows, {} doors", s.rooms.iter().map(|r| r.wins.len()).sum::<usize>(), s.doors.len()));
+        lines.iter().for_each(|l| log(&format!("U mirror {mirror}: {l}")));
+    }
+}
