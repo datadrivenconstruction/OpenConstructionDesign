@@ -27,7 +27,7 @@ pub struct Calls {
 }
 
 impl Calls {
-    fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, Option<Watch>>> {
+    pub(super) fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, Option<Watch>>> {
         self.now.lock()
     }
 }
