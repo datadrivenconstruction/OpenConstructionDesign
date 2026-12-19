@@ -6,6 +6,9 @@ on:
       branch:
         description: unused
         default: ''
+      only:
+        description: real models to run, without the tests
+        default: ''
 permissions:
   contents: read
 env:
@@ -56,9 +59,13 @@ jobs:
         env:
           DDC_SHEETS_OUT: ${{ github.workspace }}/out
         run: |
-          EXE=$(tail -1 exe.txt); cd crates/app; t=dset_real_residential_section
-          timeout 120 $EXE $t --test-threads=1 --nocapture 2>&1 | tee ../../out/$t.log | grep -E "DSET_REAL [a-z]|panicked|test result" | cut -c1-160 || true
-          timeout 120 perf record -F 199 --call-graph fp -o /tmp/$t.data $EXE $t --test-threads=1 > /dev/null 2>&1 || true
+          EXE=$(tail -1 exe.txt); cd crates/app
+          for t in ${{ inputs.only || 'dset_real_office_tower dset_real_imported_ifc dset_real_house dset_real_residential_section' }}; do
+            timeout 60 $EXE $t --test-threads=1 --nocapture 2>&1 | tee ../../out/$t.log | grep -E "DSET_REAL [a-z]|panicked|test result" | cut -c1-160 || true
+          done
+          [ -n "${{ inputs.only }}" ] && exit 0
+          t=dset_real_office_tower
+          timeout 60 perf record -F 199 --call-graph fp -o /tmp/$t.data $EXE $t --test-threads=1 > /dev/null 2>&1 || true
           timeout 60 perf report -i /tmp/$t.data --no-inline --children --percent-limit 0.7 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/$t.children.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -66,6 +73,7 @@ jobs:
           name: profile
           path: out
       - name: tests
+        if: ${{ !inputs.only }}
         timeout-minutes: 12
         env:
           RUSTFLAGS: ""
