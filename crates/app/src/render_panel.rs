@@ -146,7 +146,8 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey) {
     let mut next = None;
     ui_kit::props(ui, "render_pro", |ui| next = rows(ui, &now));
     let th = ddc_ui::theme::of(ui.ctx());
-    let reset = ddc_ui::widgets::Button::quiet(&tr("reset")).small();
+    let reset_label = tr("reset");
+    let reset = ddc_ui::widgets::Button::quiet(&reset_label).small();
     if now != ViewRender::default() && reset.show(ui, &th).clicked() {
         next = Some(ViewRender::default());
     }
