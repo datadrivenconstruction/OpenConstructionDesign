@@ -1,0 +1,20 @@
+size 1366x900
+scene welds
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+cam 5,-4,3.2 1.5,1.5,2.6
+sky noon
+frames 60
+shot real-near.png
+cam 9,-9,6 1.5,1.5,2
+frames 60
+shot real-far.png
+run view.style_shaded
+cam 5,-4,3.2 1.5,1.5,2.6
+frames 30
+shot shaded-near.png
+cam 9,-9,6 1.5,1.5,2
+frames 30
+shot shaded-far.png

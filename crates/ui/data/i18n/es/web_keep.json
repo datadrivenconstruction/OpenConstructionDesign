@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Su trabajo sigue aquí",
+ "web_keep.body": "Este navegador guardó su trabajo sin guardar de las {time}. Se quedó en este equipo y no se envió a ninguna parte.",
+ "web_keep.open": "Abrir",
+ "web_keep.discard": "Descartar",
+ "web_keep.full": "No hay espacio en el navegador para una copia de su trabajo. Guarde el archivo.",
+ "web_keep.refused": "Este navegador no conserva ninguna copia de su trabajo (ventana privada o almacenamiento bloqueado). Guarde el archivo.",
+ "web_keep.damaged": "No se pudo abrir la copia conservada."
+}

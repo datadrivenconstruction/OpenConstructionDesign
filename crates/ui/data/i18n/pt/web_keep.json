@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "O seu trabalho ainda está aqui",
+ "web_keep.body": "Este navegador guardou o seu trabalho não gravado das {time}. Ficou neste computador e não foi enviado para lado nenhum.",
+ "web_keep.open": "Abrir",
+ "web_keep.discard": "Descartar",
+ "web_keep.full": "Não há espaço no navegador para uma cópia do seu trabalho. Guarde o ficheiro.",
+ "web_keep.refused": "Este navegador não guarda nenhuma cópia do seu trabalho (janela privada ou armazenamento bloqueado). Guarde o ficheiro.",
+ "web_keep.damaged": "Não foi possível abrir a cópia guardada."
+}

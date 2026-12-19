@@ -195,6 +195,9 @@ impl StairDef {
             ));
         }
         let n = (self.height / self.max_riser - 1e-9).ceil().max(1.0) as usize;
+        if n > MAX_RISERS {
+            return Err(StairError::Input(TOO_MANY_RISERS));
+        }
         let r = self.height / n as f64;
         if let Shape::Spiral { radius, core, turn } = self.shape {
             if !(core > 0.0 && radius > core && turn > 0.0 && radius.is_finite() && turn.is_finite()) {
@@ -733,6 +736,12 @@ pub struct Railing {
     pub rail: (f64, f64),
 }
 
+/// Posts and balusters of one railing: 5 km at the usual spacing.
+const MAX_BALUSTERS: f64 = 50_000.0;
+/// Risers of one stair: a flight up 300 m.
+pub(crate) const MAX_RISERS: usize = 2_000;
+pub(crate) const TOO_MANY_RISERS: &str = "a stair has 1 to 2000 risers: lower the height or raise max_riser";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RailingLayout {
     pub posts: Vec<V3>,
@@ -776,6 +785,10 @@ impl Railing {
                 .any(|p| !(p.x.is_finite() && p.y.is_finite() && p.z.is_finite()))
         {
             return Err("railing path needs two finite points");
+        }
+        let long: f64 = self.path.windows(2).map(|w| (w[1] - w[0]).len()).sum();
+        if long / self.post_spacing + long / self.baluster_spacing > MAX_BALUSTERS {
+            return Err("a railing has 1 to 50000 posts and balusters: widen post_spacing or baluster_spacing, or shorten the path");
         }
         Ok(())
     }

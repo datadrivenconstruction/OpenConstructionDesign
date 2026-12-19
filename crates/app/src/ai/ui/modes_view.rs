@@ -7,7 +7,7 @@ use super::kit::{self, space, Button, Tone};
 use super::modes::{
     build_step, AiMode, BuildForm, BuildStep, Layout, Preview, OUTPUTS,
 };
-use super::{chat, checks, logic, preview, Action, Cx, Facts, PanelUi, PANEL};
+use super::{chat, checks, logic, preview, Action, Cx, Facts, PanelUi};
 use super::modes::AiFold;
 use crate::shell::{fold, EditorApp};
 use ddc_ai::Mode;
@@ -85,12 +85,12 @@ pub(super) fn offer(app: &EditorApp, form: &BuildForm) -> Offer {
 
 /// Draws the AI tab in `lay` and runs what it asked for. The conversation is the panel's.
 pub fn workspace(app: &mut EditorApp, ctx: &egui::Context, lay: &Layout) {
-    let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    let mut st = super::take_panel();
     let mut cmds = vec![];
     if let Some(mode) = st.modes.cur {
         cmds = frame(app, ctx, &mut st, mode, lay);
     }
-    PANEL.with(|p| *p.borrow_mut() = st);
+    super::put_panel(st);
     // commands run with the conversation back in place: their handlers may open the panel
     for id in cmds {
         app.run(id);

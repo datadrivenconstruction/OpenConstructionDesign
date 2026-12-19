@@ -25,6 +25,13 @@ class Gate(unittest.TestCase):
         self.assertTrue(g.judge(runs, 1.0, 2.0)[0][0][3])
         self.assertFalse(g.judge(runs, 1.0, 0.5)[0][0][3])
 
+    def test_reports_take_the_median_and_have_no_limit(self):
+        outs = [f"x\nreport wall_flags of 1 x 220 walls: {ms} ms\nreport b: 1.0 ms\n" for ms in (9.0, 2.0, 3.5)]
+        rows = g.reports(outs)
+        self.assertEqual(len(rows), 2)
+        self.assertRegex(rows[0], r"^wall_flags of 1 x 220 walls +3\.500  9\.000, 2\.000, 3\.500$")
+        self.assertEqual(g.reports(["test result: ok"]), [])
+
     def test_missing_run_fails(self):
         rows, _ = g.judge([{"a": (5.0, 0.001)}, {}], None, None)
         self.assertFalse(rows[0][3])

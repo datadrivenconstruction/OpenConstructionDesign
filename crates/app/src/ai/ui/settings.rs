@@ -1007,7 +1007,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                         ui.horizontal(|ui| {
                             keys::secret_actions(ui, th, cat, key_field_id(), &s.key);
                             if let Some(url) = key_page {
-                                ui.hyperlink_to(cat.t("ai.simple.get_key"), url).on_hover_text(url);
+                                crate::ui_kit::hyperlink_to(ui, cat.t("ai.simple.get_key"), url).on_hover_text(url);
                             }
                             if stored
                                 && Button::quiet(&cat.t("ai.settings.key_remove"))
@@ -1520,7 +1520,7 @@ fn simple_cloud(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, v: &simple::Vendor) 
                     keys::secret_edit(ui, &mut s.key, key_field_id(), &hint);
                     ui.horizontal(|ui| {
                         keys::secret_actions(ui, th, cat, key_field_id(), &s.key);
-                        ui.hyperlink_to(cat.t("ai.simple.get_key"), v.key_page)
+                        crate::ui_kit::hyperlink_to(ui, cat.t("ai.simple.get_key"), v.key_page)
                             .on_hover_text(v.key_page);
                     });
                     if let Some(k) = session_only_note(ddc_ai::secret::store_is_session_only()) {

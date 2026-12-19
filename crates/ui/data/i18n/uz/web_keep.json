@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Ishingiz hali shu yerda",
+ "web_keep.body": "Bu brauzer {time} dagi saqlanmagan ishingizni saqlab qoldi. U shu kompyuterda qoldi va hech qayerga yuborilmadi.",
+ "web_keep.open": "Ochish",
+ "web_keep.discard": "Bekor qilish",
+ "web_keep.full": "Brauzerda ishingiz nusxasi uchun joy yoʻq. Faylni saqlang.",
+ "web_keep.refused": "Bu brauzer ishingiz nusxasini saqlamaydi (maxfiy oyna yoki bloklangan xotira). Faylni saqlang.",
+ "web_keep.damaged": "Saqlangan nusxani ochib boʻlmadi."
+}

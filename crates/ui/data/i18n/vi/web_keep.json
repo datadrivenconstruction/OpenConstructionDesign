@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Công việc của bạn vẫn ở đây",
+ "web_keep.body": "Trình duyệt này đã giữ công việc chưa lưu của bạn lúc {time}. Nó vẫn ở trên máy tính này và không được gửi đi đâu.",
+ "web_keep.open": "Mở",
+ "web_keep.discard": "Bỏ",
+ "web_keep.full": "Trình duyệt không còn chỗ cho bản sao công việc của bạn. Hãy lưu tệp.",
+ "web_keep.refused": "Trình duyệt này không giữ bản sao công việc của bạn (cửa sổ riêng tư hoặc bộ nhớ bị chặn). Hãy lưu tệp.",
+ "web_keep.damaged": "Không thể mở bản sao đã giữ."
+}
