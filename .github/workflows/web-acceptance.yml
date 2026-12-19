@@ -1,0 +1,21 @@
+# Throwaway: browser checks on the files of the web-bundle run named in tools/accept/keep.txt.
+name: web-acceptance
+on:
+  push:
+    branches: ['pick/webcheck-guard-*', 'pick/webcheck-keep-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  norms:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh run download 50422858688 -R ${{ github.repository }} -n web-editor -D before
+          gh run download 50430082863 -R ${{ github.repository }} -n web-editor -D after
+          pip install playwright && python -m playwright install --with-deps chromium > /dev/null
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: |
+          for i in 1 2 3; do for d in before after; do python tools/accept/norms_speed.py "$(dirname "$(find $d -name ddc_web_editor.js | head -1)")" $d; done; done
