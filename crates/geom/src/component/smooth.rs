@@ -139,27 +139,67 @@ pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
     (kept && poly::area(&out) > 1e-12).then_some(out)
 }
 
+/// Outline with edge k (point k to k + 1) moved inwards by `d[k]`, outwards when negative; same
+/// vertex count, each point where its two moved edges meet. `None` when an edge would vanish or
+/// turn over.
+pub fn offset(p: &[V2], d: &[f64]) -> Option<Vec<V2>> {
+    let n = p.len();
+    let normal = |k: usize| {
+        let e = p[(k + 1) % n] - p[k];
+        v2(-e.y, e.x) * (1.0 / e.len().max(1e-15))
+    };
+    let out: Vec<V2> = (0..n)
+        .map(|k| {
+            let j = (k + n - 1) % n;
+            let (a, b, da, db) = (normal(j), normal(k), d[j], d[k]);
+            let det = a.cross(b);
+            if det.abs() < 1e-9 {
+                // the edges run on in one line: the point moves square to it
+                return p[k] + a * ((da + db) / 2.0);
+            }
+            p[k] + v2((da * b.y - db * a.y) / det, (a.x * db - b.x * da) / det)
+        })
+        .collect();
+    let kept = (0..n).all(|k| {
+        let j = (k + 1) % n;
+        (out[j] - out[k]).dot(p[j] - p[k]) > 0.0
+    });
+    (kept && poly::area(&out) > 1e-12).then_some(out)
+}
+
+/// One station of a loft: height, outline and, for a hollow outline, its inner outline.
+pub type Ring = (f64, Vec<V2>, Vec<V2>);
+
 /// A loft with evaluated sizes; sections have equal vertex counts, `z` grows.
 pub struct Loft {
     pub sections: Vec<Vec<V2>>,
+    /// Inner outlines (counter-clockwise), one per section, or none.
+    pub holes: Vec<Vec<V2>>,
     pub z: Vec<f64>,
     /// Edge radius at the first and the last section.
     pub round: [f64; 2],
     /// The edge is a straight bevel of that size, not a quarter circle.
     pub chamfer: bool,
+    /// Bevel run across the end per unit of depth down the side: 1 is 45 degrees.
+    pub run: f64,
+    /// Share (0 to 1) of the end size each outline edge takes at the first and the last
+    /// section; empty: every edge whole.
+    pub weights: [Vec<f64>; 2],
+    /// The same for the edges of the inner outline.
+    pub hole_weights: [Vec<f64>; 2],
     /// Wall and floor thickness, open at the last section.
     pub shell: Option<f64>,
 }
 
 impl Loft {
-    /// Monotone cubic through the sections: no overshoot, a straight line between two sections.
-    fn section(&self, z: f64) -> Vec<V2> {
+    /// Monotone cubic through `secs` (one per height): no overshoot, a straight line between two.
+    fn interp(&self, secs: &[Vec<V2>], z: f64) -> Vec<V2> {
         let last = self.z.len() - 2;
         let k = (0..=last).find(|&k| z <= self.z[k + 1]).unwrap_or(last);
         let h = self.z[k + 1] - self.z[k];
         let t = ((z - self.z[k]) / h).clamp(0.0, 1.0);
         let axis = |i: usize, f: fn(&V2) -> f64| {
-            let y = |j: usize| f(&self.sections[j][i]);
+            let y = |j: usize| f(&secs[j][i]);
             let sec = |j: usize| (y(j + 1) - y(j)) / (self.z[j + 1] - self.z[j]);
             let slope = |j: usize| {
                 if j == 0 {
@@ -177,30 +217,78 @@ impl Loft {
                 + (3.0 * t2 - 2.0 * t3) * y(k + 1)
                 + (t3 - t2) * h * slope(k + 1)
         };
-        (0..self.sections[0].len()).map(|i| v2(axis(i, |p| p.x), axis(i, |p| p.y))).collect()
+        (0..secs[0].len()).map(|i| v2(axis(i, |p| p.x), axis(i, |p| p.y))).collect()
     }
 
-    fn at(&self, z: f64, wall: f64) -> Result<Vec<V2>, String> {
+    fn at(&self, z: f64, wall: f64) -> Result<(Vec<V2>, Vec<V2>), String> {
         let (lo, hi) = (self.z[0], self.z[self.z.len() - 1]);
-        let chamfer = self.chamfer;
+        let (chamfer, run) = (self.chamfer, self.run);
         let arc = |r: f64, d: f64| match (d <= 0.0, chamfer) {
             (true, _) => 0.0,
-            (_, true) => d,
+            (_, true) => d * run,
             _ => r - (r * r - d * d).max(0.0).sqrt(),
         };
-        let d = arc(self.round[0], lo + self.round[0] - z) + arc(self.round[1], z - hi + self.round[1]);
-        inset(&self.section(z), d + wall)
-            .ok_or_else(|| "round or shell is larger than the outline allows; make it smaller".to_string())
+        let (d0, d1) = (arc(self.round[0], lo + self.round[0] - z), arc(self.round[1], z - hi + self.round[1]));
+        let big = || "round or shell is larger than the outline allows; make it smaller".to_string();
+        let outline = self.interp(&self.sections, z);
+        let per_edge = |w: &[Vec<f64>; 2], n: usize, sign: f64, wall: f64| -> Vec<f64> {
+            let at = |v: &Vec<f64>, k: usize| v.get(k).copied().unwrap_or(1.0);
+            (0..n).map(|k| sign * (d0 * at(&w[0], k) + d1 * at(&w[1], k)) + wall).collect()
+        };
+        let outer = if self.weights.iter().all(|w| w.is_empty()) {
+            inset(&outline, d0 + d1 + wall)
+        } else {
+            offset(&outline, &per_edge(&self.weights, outline.len(), 1.0, wall))
+        }
+        .ok_or_else(big)?;
+        if self.holes.is_empty() {
+            return Ok((outer, vec![]));
+        }
+        // a rounded end edge of the inner outline takes material from the hole side: it grows
+        let hole = self.interp(&self.holes, z);
+        let hole = offset(&hole, &per_edge(&self.hole_weights, hole.len(), -1.0, 0.0)).ok_or_else(big)?;
+        if !hole.iter().all(|q| poly::contains(std::slice::from_ref(&outer), *q)) {
+            return Err(big());
+        }
+        Ok((outer, hole))
+    }
+
+    /// `rings` with the end sizes cut down to the largest share that fits (found by halving);
+    /// returns the share, 1 when everything fit.
+    pub fn rings_fitted(&mut self, segments: usize) -> Result<(Vec<Ring>, f64), String> {
+        let base = self.round;
+        let h = self.z[self.z.len() - 1] - self.z[0];
+        let sum = base[0] + base[1];
+        let top = if sum > h * 0.999 { h * 0.999 / sum } else { 1.0 };
+        self.round = base.map(|r| r * top);
+        if let Ok(r) = self.rings(segments) {
+            return Ok((r, top));
+        }
+        let (mut lo, mut hi) = (0.0, top);
+        for _ in 0..30 {
+            let mid = (lo + hi) / 2.0;
+            self.round = base.map(|r| r * mid);
+            if self.rings(segments).is_ok() {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        self.round = base.map(|r| r * lo);
+        Ok((self.rings(segments)?, lo))
     }
 
     /// Rings in order, outside first; for a shell the inside follows from the rim down to the floor.
-    pub fn rings(&self, segments: usize) -> Result<Vec<(f64, Vec<V2>)>, String> {
+    pub fn rings(&self, segments: usize) -> Result<Vec<Ring>, String> {
         let (lo, hi) = (self.z[0], self.z[self.z.len() - 1]);
         let [r0, r1] = self.round;
         if r0 < 0.0 || r1 < 0.0 || r0 + r1 > hi - lo + 1e-9 {
             return Err("round radii must be 0 or more and fit the height".into());
         }
         if let Some(t) = self.shell {
+            if !self.holes.is_empty() {
+                return Err("a ring or frame outline has its opening already: no shell".into());
+            }
             if t <= 1e-9 || t >= hi - lo {
                 return Err("shell thickness must be above 0 and below the height".into());
             }
@@ -223,13 +311,19 @@ impl Loft {
         }
         zs.sort_by(f64::total_cmp);
         zs.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
-        let mut out = zs.iter().map(|&z| Ok((z, self.at(z, 0.0)?))).collect::<Result<Vec<_>, String>>()?;
+        let mut out = zs
+            .iter()
+            .map(|&z| {
+                let (o, h) = self.at(z, 0.0)?;
+                Ok((z, o, h))
+            })
+            .collect::<Result<Vec<_>, String>>()?;
         if let Some(t) = self.shell {
             let floor = lo + t;
             let mut inner: Vec<f64> = zs.into_iter().filter(|z| *z > floor + 1e-7).collect();
             inner.insert(0, floor);
             for z in inner.into_iter().rev() {
-                out.push((z, self.at(z, t)?));
+                out.push((z, self.at(z, t)?.0, vec![]));
             }
         }
         Ok(out)

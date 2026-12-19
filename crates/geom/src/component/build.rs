@@ -7,6 +7,7 @@
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
 use super::look;
 use super::plant;
+use super::edges::{self, Edges, Rule};
 use super::smooth;
 use super::{
     Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, SymShape, Vis, MAX_BUILT,
@@ -91,6 +92,123 @@ pub struct Built {
     pub parts: Vec<Part>,
     /// Plan lines: symbols and outlines of bodies with `plan` visibility.
     pub plan: Vec<(V2, V2)>,
+    /// (body, message): what the build changed to make it work, such as an edge size cut down.
+    pub notes: Vec<(String, String)>,
+}
+
+thread_local! {
+    /// Notes of the build in progress and how deep builds are nested.
+    static NOTES: std::cell::RefCell<(Vec<(String, String)>, usize)> = const { std::cell::RefCell::new((vec![], 0)) };
+}
+
+fn note(solid: &str, msg: String) {
+    NOTES.with(|n| {
+        let v = &mut n.borrow_mut().0;
+        let x = (solid.to_string(), msg);
+        if !v.contains(&x) && v.len() < 64 {
+            v.push(x);
+        }
+    })
+}
+
+/// Collects the notes of one outermost build; nested builds leave theirs to it.
+struct NoteScope;
+
+impl NoteScope {
+    fn open() -> NoteScope {
+        NOTES.with(|n| {
+            let mut n = n.borrow_mut();
+            if n.1 == 0 {
+                n.0.clear();
+            }
+            n.1 += 1;
+        });
+        NoteScope
+    }
+    fn take(&self) -> Vec<(String, String)> {
+        NOTES.with(|n| {
+            let mut n = n.borrow_mut();
+            if n.1 == 1 { std::mem::take(&mut n.0) } else { vec![] }
+        })
+    }
+}
+
+impl Drop for NoteScope {
+    fn drop(&mut self) {
+        NOTES.with(|n| n.borrow_mut().1 -= 1);
+    }
+}
+
+/// A size cut down by less than this is a rounding detail, not worth a note.
+const NOTE_FIT: f64 = 0.995;
+
+fn mm(x: f64) -> String {
+    format!("{} mm", (x * 1e4).round() / 10.0)
+}
+
+/// Sizes of `e` in metres; `len` is the body length the side edges run.
+fn rule(e: &Edges, r: &Resolved, name: &str) -> Result<Rule, FamilyError> {
+    let l = |x: &Expr| num(x, r, LENGTH, name);
+    let a = l(&e.size[0])?;
+    let b = match e.size.get(1) {
+        Some(x) => l(x)?,
+        None => a,
+    };
+    if !(a > 0.0 && b > 0.0) {
+        return Err(gerr(name, format!("edge size must be above 0; use {}", edges::USAGE)));
+    }
+    let longer = e.longer.as_ref().map(|x| l(x)).transpose()?.unwrap_or(0.0);
+    Ok(Rule { chamfer: e.chamfer, a, b, top: e.top, bottom: e.bottom, side: e.side, convex: e.convex, along: e.along, longer })
+}
+
+/// Side edges of a cornered outline rounded or cut by `ru`, the corners of the inner outline of
+/// a frame too (concave ones for the material); the exact area follows. Returns how the new
+/// segments follow the old edges, outline and inner outline.
+fn side_corners(p: &mut Prof, ru: &Rule, seg: usize, name: &str) -> (edges::Rounded, edges::Rounded) {
+    if p.circle.is_some() {
+        return (edges::Rounded::plain(&p.pts), edges::Rounded::plain(&p.hole));
+    }
+    let convex_only = ru.convex;
+    let o = edges::corners(&p.pts, ru.chamfer, ru.a, ru.b, seg, &|c| c || !convex_only);
+    // a corner the inner outline turns left at is a concave edge of the material
+    let h = if p.hole.is_empty() {
+        edges::Rounded::plain(&p.hole)
+    } else {
+        edges::corners(&p.hole, ru.chamfer, ru.a, ru.b, seg, &|c| !c || !convex_only)
+    };
+    let fit = o.fit.min(h.fit);
+    if fit < NOTE_FIT {
+        note(name, format!("edge {} cut to {} to fit the outline", mm(ru.a), mm(ru.a * fit)));
+    }
+    p.area += o.da - h.da;
+    p.pts = o.pts.clone();
+    p.hole = h.pts.clone();
+    p.centroid = poly::centroid(&p.pts);
+    (o, h)
+}
+
+/// Profiles whose outlines have real corners: the ones `edges(..)` rounds along the body.
+fn cornered(p: &Profile) -> bool {
+    matches!(p, Profile::Rect(_) | Profile::Poly(_) | Profile::Frame(_))
+}
+
+/// End cap between an outline and its inner outline; vertex by vertex when the counts match,
+/// else triangulated with the hole.
+fn ring_cap(m: &mut Mb, pts: &[V2], ring: &[u32], hole_pts: &[V2], hole: &[u32], flip: bool) {
+    if ring.len() == hole.len() {
+        annulus(m, ring, hole, flip);
+        return;
+    }
+    let rev: Vec<V2> = hole_pts.iter().rev().copied().collect();
+    let ids: Vec<u32> = ring.iter().copied().chain(hole.iter().rev().copied()).collect();
+    for t in crate::gsolid::cap(pts, &[rev]) {
+        let [a, b, c] = t.map(|i| ids[i]);
+        if flip {
+            m.t(a, c, b);
+        } else {
+            m.t(a, b, c);
+        }
+    }
 }
 
 fn gerr(solid: &str, msg: impl Into<String>) -> FamilyError {
@@ -499,7 +617,7 @@ impl Mb {
     }
 }
 
-const HOLLOW_ONLY: &str = "ring and frame outlines extrude, revolve or sweep; for a blend or loft use a solid outline and a void, or shell";
+const HOLLOW_ONLY: &str = "ring and frame outlines extrude, revolve, sweep or loft; for a blend use a solid outline and a void";
 
 /// Cap between an outline and its inner outline, vertex by vertex (both counter-clockwise in
 /// the profile plane); `flip` turns it to face the other way, as `Mb::cap`.
@@ -740,13 +858,26 @@ fn shape(
             }
             th * p.area * p.centroid.x
         }
-        Shape::Sweep { profile, path, bend, more } => match more {
-            Some(more) => sweep::build(&mut m, &mut plan, profile, path, bend.as_ref(), more, r, lod, name)?,
+        Shape::Sweep { profile, path, bend, more, edges } => match more {
+            Some(more) => {
+                if edges.is_some() {
+                    return Err(gerr(name, "edges(..) rounds a sweep with a straight path only: leave out curve, bulge, helix, twist, up, scale, end outline and closed"));
+                }
+                sweep::build(&mut m, &mut plan, profile, path, bend.as_ref(), more, r, lod, name)?
+            }
             None => {
-            let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
+            let seg = seg_for(&[profile], r, lod.segments(), name)?;
+            let mut p = prof(profile, r, seg, name)?;
             let mut pts = vec![];
             for q in path {
                 pts.push(v3(l(&q[0])?, l(&q[1])?, l(&q[2])?));
+            }
+            if let Some(e) = edges {
+                let ru = rule(e, r, name)?;
+                let len: f64 = pts.windows(2).map(|w| (w[1] - w[0]).len()).sum();
+                if cornered(profile) && ru.sides(None, len) {
+                    side_corners(&mut p, &ru, lod.segments(), name);
+                }
             }
             if let Some(b) = bend {
                 let rad = l(b)?;
@@ -803,8 +934,8 @@ fn shape(
                 m.cap(&p.pts, &last, false);
             } else {
                 let (h0, h1) = (holes[0].clone(), holes[holes.len() - 1].clone());
-                annulus(&mut m, &first, &h0, true);
-                annulus(&mut m, &last, &h1, false);
+                ring_cap(&mut m, &p.pts, &first, &p.hole, &h0, true);
+                ring_cap(&mut m, &p.pts, &last, &p.hole, &h1, false);
             }
             for k in 0..rings.len() - 1 {
                 let (a, b) = (rings[k].clone(), rings[k + 1].clone());
@@ -881,28 +1012,43 @@ fn shape(
             };
             (b - a) / 6.0 * (a0 + 4.0 * am + a1)
         }
-        Shape::Loft { sections, at, dir, round, chamfer, shell, skin } => {
+        Shape::Loft { sections, at, dir, round, chamfer, shell, skin, edges } => {
             if let Some(k) = skin {
                 return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
             }
-            if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
-                return Err(gerr(name, HOLLOW_ONLY));
+            let ru = edges.as_ref().map(|e| rule(e, r, name)).transpose()?;
+            let hollow = |p: &Profile| matches!(p, Profile::Ring(_) | Profile::Frame(_));
+            if sections.iter().any(hollow) && !sections.iter().all(hollow) {
+                return Err(gerr(name, "a loft is hollow in every outline or in none"));
             }
             let mesh_at = |segments: usize| -> Result<(Mb, smooth::Loft), FamilyError> {
                 let same = sections.windows(2).all(|w| match (&w[0], &w[1]) {
                     (Profile::Curve(a, _), Profile::Curve(b, _)) => a == b,
                     (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
                 });
-                let pts = sections
-                    .iter()
-                    .map(|p| Ok(prof(p, r, segments, name)?.pts))
-                    .collect::<Result<Vec<Vec<V2>>, FamilyError>>()?;
-                if !same || pts.windows(2).any(|w| w[0].len() != w[1].len()) {
-                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts; outlines of other kinds loft with smooth(3)"));
-                }
                 let mut z = at.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 if sections.len() == 2 && sections[0] == sections[1] && z[0] > z[1] {
                     z.swap(0, 1);
+                }
+                let height = z[z.len() - 1] - z[0];
+                // per section: outline, inner outline and how their segments follow the edges
+                let mut secs = vec![];
+                for p in sections {
+                    let mut q = prof(p, r, segments, name)?;
+                    let (orig, orig_hole) = (q.pts.clone(), q.hole.clone());
+                    let (o, h) = match &ru {
+                        Some(ru) if cornered(p) && ru.sides(Some(*dir), height) => side_corners(&mut q, ru, segments, name),
+                        _ => (edges::Rounded::plain(&q.pts), edges::Rounded::plain(&q.hole)),
+                    };
+                    secs.push((q.pts, q.hole, o, h, orig, orig_hole, !cornered(p)));
+                }
+                let pts: Vec<Vec<V2>> = secs.iter().map(|s| s.0.clone()).collect();
+                let holes: Vec<Vec<V2>> = if secs[0].1.is_empty() { vec![] } else { secs.iter().map(|s| s.1.clone()).collect() };
+                if !same
+                    || pts.windows(2).any(|w| w[0].len() != w[1].len())
+                    || holes.windows(2).any(|w| w[0].len() != w[1].len())
+                {
+                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts; outlines of other kinds loft with smooth(3)"));
                 }
                 if z.windows(2).any(|w| w[1] - w[0] <= 1e-6) {
                     return Err(gerr(name, "heights in z() must grow"));
@@ -915,28 +1061,73 @@ fn shape(
                     (v, _) => [v[0], v[1]],
                 };
                 let shell = shell.as_ref().map(|e| l(e)).transpose()?;
-                let loft = smooth::Loft { sections: pts, z, round, chamfer: *chamfer, shell };
-                let rings = loft.rings(segments).map_err(|e| gerr(name, e))?;
+                let mut loft = smooth::Loft {
+                    sections: pts,
+                    holes,
+                    z,
+                    round,
+                    chamfer: *chamfer,
+                    run: 1.0,
+                    weights: [vec![], vec![]],
+                    hole_weights: [vec![], vec![]],
+                    shell,
+                };
+                let rings = match &ru {
+                    None => loft.rings(segments).map_err(|e| gerr(name, e))?,
+                    Some(ru) => {
+                        // the end edges the rule takes, carried onto the rounded outline
+                        let last = secs.len() - 1;
+                        let mut any = false;
+                        for (k, on, s) in [(0, ru.bottom, &secs[0]), (1, ru.top, &secs[last])] {
+                            let (_, _, o, h, orig, orig_hole, smooth) = s;
+                            let w = |e: &edges::Rounded, src: &[V2]| {
+                                if on { e.carry(&ru.end_edges(src, *dir, *smooth)) } else { vec![0.0; e.pts.len()] }
+                            };
+                            loft.weights[k] = w(o, orig);
+                            loft.hole_weights[k] = w(h, orig_hole);
+                            any |= loft.weights[k].iter().chain(&loft.hole_weights[k]).any(|x| *x > 0.0);
+                        }
+                        // a chamfer is `a` across the end face and `b` down the side
+                        let down = if ru.chamfer { ru.b } else { ru.a };
+                        let end = |k: usize| loft.weights[k].iter().chain(&loft.hole_weights[k]).any(|x| *x > 0.0);
+                        loft.round = [if end(0) { down } else { 0.0 }, if end(1) { down } else { 0.0 }];
+                        loft.chamfer = ru.chamfer;
+                        loft.run = if ru.chamfer { ru.a / ru.b } else { 1.0 };
+                        let (rings, fit) = loft.rings_fitted(segments).map_err(|e| gerr(name, e))?;
+                        // rounded side corners are polygons: the end ring stops a facet short of them
+                        if any && fit < NOTE_FIT * (std::f64::consts::PI / segments as f64).cos() {
+                            note(name, format!("end edge {} cut to {} to fit the body", mm(ru.a), mm(ru.a * fit)));
+                        }
+                        rings
+                    }
+                };
                 let mut m = Mb::default();
-                let ids: Vec<Vec<u32>> = rings
-                    .iter()
-                    .map(|(w, pts)| {
-                        pts.iter()
-                            .map(|q| {
-                                m.v(match dir {
-                                    Axis::Z => v3(q.x, q.y, *w),
-                                    Axis::X => v3(*w, q.x, q.y),
-                                    Axis::Y => v3(q.x, *w, q.y),
-                                })
+                let place = |m: &mut Mb, w: f64, pts: &[V2]| -> Vec<u32> {
+                    pts.iter()
+                        .map(|q| {
+                            m.v(match dir {
+                                Axis::Z => v3(q.x, q.y, w),
+                                Axis::X => v3(w, q.x, q.y),
+                                Axis::Y => v3(q.x, w, q.y),
                             })
-                            .collect()
-                    })
-                    .collect();
+                        })
+                        .collect()
+                };
+                let ids: Vec<Vec<u32>> = rings.iter().map(|(w, o, _)| place(&mut m, *w, o)).collect();
+                let hids: Vec<Vec<u32>> = rings.iter().map(|(w, _, h)| place(&mut m, *w, h)).collect();
                 let last = ids.len() - 1;
-                m.cap(&rings[0].1, &ids[0], true);
-                m.cap(&rings[last].1, &ids[last], false);
-                for w in ids.windows(2) {
-                    sides(&mut m, &w[0], &w[1]);
+                if loft.holes.is_empty() {
+                    m.cap(&rings[0].1, &ids[0], true);
+                    m.cap(&rings[last].1, &ids[last], false);
+                } else {
+                    ring_cap(&mut m, &rings[0].1, &ids[0], &rings[0].2, &hids[0], true);
+                    ring_cap(&mut m, &rings[last].1, &ids[last], &rings[last].2, &hids[last], false);
+                }
+                for k in 0..last {
+                    sides(&mut m, &ids[k], &ids[k + 1]);
+                    if !loft.holes.is_empty() {
+                        sides(&mut m, &hids[k + 1], &hids[k]);
+                    }
                 }
                 if *dir == Axis::Y {
                     m.flip();
@@ -947,7 +1138,7 @@ fn shape(
             let (body, loft) = mesh_at(seg_for(&secs, r, lod.segments(), name)?)?;
             m = body;
             if *dir == Axis::Z {
-                loft.sections.iter().for_each(|s| ring_edges(s, &mut plan));
+                loft.sections.iter().chain(&loft.holes).for_each(|s| ring_edges(s, &mut plan));
             } else {
                 bbox_rect(&m, &mut plan);
             }
@@ -1348,6 +1539,7 @@ impl Family {
         mut faults: Option<&mut Vec<Fault>>,
         cut: Cut,
     ) -> Result<Built, FamilyError> {
+        let notes = NoteScope::open();
         let mut mesh = Mesh::default();
         let (mut volume, mut surface) = (0.0, 0.0);
         let mut bbox: Option<[V3; 2]> = None;
@@ -1590,6 +1782,7 @@ impl Family {
             bbox,
             parts,
             plan,
+            notes: notes.take(),
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         Ok(b)

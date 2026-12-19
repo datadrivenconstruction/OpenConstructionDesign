@@ -48,6 +48,7 @@ medical_gas; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool typ
 equal point counts; a cut ends with the word `void`.
 Smooth: outlines ellipse superellipse egg rrect; round(r) fillet, chamfer(c) bevel, shell(t) on extrude, loft (errors show the form):
 `loft Bowl egg(0,0,200mm,300mm,0.2) egg(0,0,360mm,480mm,0.2) z(0,H) round(9mm) shell(9mm)`
+Edges by rule, too big is cut to fit: `edges(round, 8mm)`, `edges(chamfer, 5mm, 3mm, top, convex)`; rules all top bottom side convex along(x) longer(L)
 Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleValve Hinge FloorFoot WeldFillet
 (`family_read` shows sizes).
 Repeat a body, never list copies (counts and steps are formulas, clauses multiply):

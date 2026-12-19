@@ -881,7 +881,7 @@ pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
 
 /// The families of `tests/shots/family-look`: smooth, bevelled, in several materials, with
 /// details that show only at the finer levels.
-pub const LOOK_SET: [(&str, &str); 8] = [
+pub const LOOK_SET: [(&str, &str); 12] = [
     ("Floor Lamp", include_str!("../../../tests/shots/family-look/fam/floor_lamp.ddcf")),
     ("Stool", include_str!("../../../tests/shots/family-look/fam/stool.ddcf")),
     ("Kettle", include_str!("../../../tests/shots/family-look/fam/kettle.ddcf")),
@@ -890,6 +890,10 @@ pub const LOOK_SET: [(&str, &str); 8] = [
     ("Bollard", include_str!("../../../tests/shots/family-look/fam/bollard.ddcf")),
     ("Cabinet", include_str!("../../../tests/shots/family-look/fam/cabinet.ddcf")),
     ("Bench", include_str!("../../../tests/shots/family-look/fam/bench.ddcf")),
+    ("Edge Table", include_str!("../../../tests/shots/edges/fam/table_top.ddcf")),
+    ("Edge Column", include_str!("../../../tests/shots/edges/fam/column.ddcf")),
+    ("Edge Handle", include_str!("../../../tests/shots/edges/fam/handle.ddcf")),
+    ("Edge Frame", include_str!("../../../tests/shots/edges/fam/frame_ring.ddcf")),
 ];
 
 /// Curved sweeps of `tests/shots/sweep-look`: a spline handle, a bent pipe, a helix spring and a
