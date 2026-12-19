@@ -1,0 +1,182 @@
+{
+ "request": "Glass balustrade section of 1800 mm length (x, centred): one laminated glass panel 12 mm thick, 1800 wide and 1000 high standing on z = 0, centred on y = 0, with a stainless steel handrail tube of 50 mm diameter and 1800 length lying on top of the glass (tube axis at z = 1025). Four stainless steel standoff discs of 40 mm diameter and 15 mm height on the +y face of the glass, 150 mm in from both side edges and 150 mm from the bottom and the top edge. The length is the parameter, 2400 as a second type (standoffs stay 150 in from the edges).",
+ "expect": {
+  "size": [
+   1800,
+   50,
+   1050
+  ],
+  "parts": {
+   "glass": {
+    "count": 1,
+    "each": [
+     12,
+     1000,
+     1800
+    ],
+    "material": "glass"
+   },
+   "handrail": {
+    "count": 1,
+    "each": [
+     50,
+     50,
+     1800
+    ],
+    "material": "steel",
+    "side": "+z"
+   },
+   "standoff": {
+    "count": 4,
+    "each": [
+     15,
+     40,
+     40
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "glass",
+    "handrail"
+   ],
+   [
+    "standoff",
+    "glass"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 2400
+    },
+    "size": [
+     2400,
+     50,
+     1050
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Glass balustrade",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 1800,
+    "min": 800,
+    "max": 3000
+   },
+   {
+    "name": "GlassH",
+    "type": "length",
+    "default": 1000
+   },
+   {
+    "name": "GlassT",
+    "type": "length",
+    "default": 12
+   },
+   {
+    "name": "TubeD",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "StandD",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "StandT",
+    "type": "length",
+    "default": 15
+   },
+   {
+    "name": "Edge",
+    "type": "length",
+    "default": 150
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Laminated glass"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Glass",
+    "extrude": {
+     "rect": [
+      "-Length/2",
+      0,
+      "Length/2",
+      "GlassH"
+     ]
+    },
+    "z": [
+     "-GlassT/2",
+     "GlassT/2"
+    ],
+    "mat": "Glass",
+    "dir": "y"
+   },
+   {
+    "name": "Handrail",
+    "extrude": {
+     "circle": [
+      0,
+      "GlassH+TubeD/2",
+      "TubeD/2"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "Length/2"
+    ],
+    "mat": "Steel",
+    "dir": "x"
+   },
+   {
+    "name": "Standoff",
+    "extrude": {
+     "circle": [
+      "-Length/2+Edge",
+      "Edge",
+      "StandD/2"
+     ]
+    },
+    "z": [
+     "GlassT/2",
+     "GlassT/2+StandT"
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "array(2, Length - 2 * Edge, 0mm, 0mm) array(2, 0mm, 0mm, GlassH - 2 * Edge)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "1800": [
+     1800
+    ],
+    "2400": [
+     2400
+    ]
+   }
+  }
+ }
+}

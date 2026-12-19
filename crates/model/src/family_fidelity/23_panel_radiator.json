@@ -1,0 +1,225 @@
+{
+ "request": "Double panel radiator for a wall, 1000 long, 600 high, painted steel. Two flat steel panels of 15 mm thickness (y from 40 to 55 and from 75 to 90), the lower edge of both 100 mm above z = 0. Two wall brackets of 30 wide, 40 deep (y 0 to 40) and 30 high at 350 mm each side of the middle, at 450 mm height, touching wall and panel. Below the panels at 450 mm each side of the middle two chrome plated steel connection stubs of 15 mm diameter and 30 mm length pointing down, centred in y at 47.5, ending at 70 mm height; connectors named Flow (left) and Return (right) at their ends. Length is a parameter, 1200 as a second type.",
+ "expect": {
+  "size": [
+   1000,
+   90,
+   630
+  ],
+  "parts": {
+   "panel": {
+    "count": 2,
+    "each": [
+     15,
+     600,
+     1000
+    ],
+    "material": "steel"
+   },
+   "bracket": {
+    "count": 2,
+    "each": [
+     30,
+     30,
+     40
+    ]
+   },
+   "stub": {
+    "count": 2,
+    "each": [
+     15,
+     15,
+     30
+    ],
+    "material": "chrome",
+    "side": "-z"
+   }
+  },
+  "touch": [
+   [
+    "bracket",
+    "panel"
+   ],
+   [
+    "stub",
+    "panel"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 1200
+    },
+    "size": [
+     1200,
+     90,
+     630
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Panel radiator",
+  "category": "equipment",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 1000,
+    "min": 400,
+    "max": 2000
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 600,
+    "min": 300,
+    "max": 900
+   },
+   {
+    "name": "Bottom",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "PanelT",
+    "type": "length",
+    "default": 15
+   },
+   {
+    "name": "Gap",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Standoff",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "StubD",
+    "type": "length",
+    "default": 15
+   },
+   {
+    "name": "StubL",
+    "type": "length",
+    "default": 30
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Painted steel"
+   },
+   {
+    "name": "Chrome",
+    "type": "material",
+    "default": "Chrome plated steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Panel",
+    "extrude": {
+     "rect": [
+      "-Length/2",
+      "Bottom",
+      "Length/2",
+      "Bottom+Height"
+     ]
+    },
+    "z": [
+     "Standoff",
+     "Standoff+PanelT"
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "array(2, 0mm, PanelT + Gap, 0mm)"
+   },
+   {
+    "name": "Bracket",
+    "extrude": {
+     "rect": [
+      "-Length/2+135mm",
+      0,
+      "-Length/2+165mm",
+      "Standoff"
+     ]
+    },
+    "z": [
+     450,
+     480
+    ],
+    "mat": "Steel",
+    "pattern": "array(2, Length - 300mm, 0mm, 0mm)"
+   },
+   {
+    "name": "Stub",
+    "extrude": {
+     "circle": [
+      "-Length/2+50mm",
+      "Standoff+PanelT/2",
+      "StubD/2"
+     ]
+    },
+    "z": [
+     "Bottom-StubL",
+     "Bottom"
+    ],
+    "mat": "Chrome",
+    "pattern": "array(2, Length - 100mm, 0mm, 0mm)"
+   }
+  ],
+  "connectors": [
+   {
+    "name": "Flow",
+    "kind": "pipe",
+    "at": [
+     "-Length/2+50mm",
+     "Standoff+PanelT/2",
+     "Bottom-StubL"
+    ],
+    "dir": [
+     0,
+     0,
+     -1
+    ],
+    "size": "StubD",
+    "system": "heating",
+    "side": "inlet"
+   },
+   {
+    "name": "Return",
+    "kind": "pipe",
+    "at": [
+     "Length/2-50mm",
+     "Standoff+PanelT/2",
+     "Bottom-StubL"
+    ],
+    "dir": [
+     0,
+     0,
+     -1
+    ],
+    "size": "StubD",
+    "system": "heating",
+    "side": "outlet"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "1000": [
+     1000
+    ],
+    "1200": [
+     1200
+    ]
+   }
+  }
+ }
+}

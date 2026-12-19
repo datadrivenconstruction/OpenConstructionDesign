@@ -1,0 +1,276 @@
+{
+ "request": "Single-leaf interior door for a wall: frame opening 900 wide and 2100 high, frame profile 60 mm wide and 100 mm deep (the wall axis runs through its middle), oak. The leaf is 40 mm thick oak, fills the frame exactly (780 x 2040) and has three round hinge knuckles of 14 mm diameter and 100 mm height on the left (-x) edge, the lowest one 250 mm above the leaf bottom and the highest ending 250 mm below the leaf top. A lever handle of 18 mm round stainless steel bar sits at 1050 mm height on each leaf face near the right (+x) edge, projecting 21 mm to the bar axis, grip pointing towards the hinges; hinges and handles are stainless steel. Also offer a 1000 mm wide type.",
+ "expect": {
+  "size": [
+   900,
+   100,
+   2100
+  ],
+  "parts": {
+   "leaf": {
+    "count": 1,
+    "each": [
+     40,
+     780,
+     2040
+    ],
+    "material": "oak"
+   },
+   "frame": {
+    "material": "oak"
+   },
+   "hinge": {
+    "count": 3,
+    "each": [
+     14,
+     14,
+     100
+    ],
+    "material": "steel",
+    "side": "-x"
+   },
+   "handle": {
+    "count": 2,
+    "material": "steel",
+    "side": "+x"
+   }
+  },
+  "touch": [
+   [
+    "hinge",
+    "frame"
+   ],
+   [
+    "leaf",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 1000
+    },
+    "size": [
+     1000,
+     100,
+     2100
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Single door oak",
+  "category": "door",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 900,
+    "min": 700,
+    "max": 1200
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 2100,
+    "min": 1900,
+    "max": 2400
+   },
+   {
+    "name": "FrameW",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "FrameD",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "LeafT",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "Leaf",
+    "type": "material",
+    "default": "Oak"
+   },
+   {
+    "name": "Hardware",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Opening",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      -500,
+      "Width/2",
+      500
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "void": true
+   },
+   {
+    "name": "Frame",
+    "extrude": {
+     "poly": [
+      [
+       "-Width/2",
+       0
+      ],
+      [
+       "-Width/2+FrameW",
+       0
+      ],
+      [
+       "-Width/2+FrameW",
+       "Height-FrameW"
+      ],
+      [
+       "Width/2-FrameW",
+       "Height-FrameW"
+      ],
+      [
+       "Width/2-FrameW",
+       0
+      ],
+      [
+       "Width/2",
+       0
+      ],
+      [
+       "Width/2",
+       "Height"
+      ],
+      [
+       "-Width/2",
+       "Height"
+      ]
+     ]
+    },
+    "z": [
+     "-FrameD/2",
+     "FrameD/2"
+    ],
+    "mat": "Leaf",
+    "dir": "y"
+   },
+   {
+    "name": "Leaf",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW",
+      0,
+      "Width/2-FrameW",
+      "Height-FrameW"
+     ]
+    },
+    "z": [
+     "-LeafT/2",
+     "LeafT/2"
+    ],
+    "mat": "Leaf",
+    "dir": "y"
+   },
+   {
+    "name": "Hinges",
+    "extrude": {
+     "circle": [
+      "-Width/2+FrameW",
+      0,
+      7
+     ]
+    },
+    "z": [
+     250,
+     350
+    ],
+    "mat": "Hardware",
+    "pattern": "array(3, 0mm, 0mm, (Height - FrameW - 600mm) / 2)"
+   },
+   {
+    "name": "HandleRoom",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      9
+     ]
+    },
+    "path": [
+     [
+      "Width/2-FrameW-45",
+      "LeafT/2",
+      1050
+     ],
+     [
+      "Width/2-FrameW-45",
+      "LeafT/2+21",
+      1050
+     ],
+     [
+      "Width/2-FrameW-155",
+      "LeafT/2+21",
+      1050
+     ]
+    ],
+    "mat": "Hardware"
+   },
+   {
+    "name": "HandleHall",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      9
+     ]
+    },
+    "path": [
+     [
+      "Width/2-FrameW-45",
+      "-LeafT/2",
+      1050
+     ],
+     [
+      "Width/2-FrameW-45",
+      "-LeafT/2-21",
+      1050
+     ],
+     [
+      "Width/2-FrameW-155",
+      "-LeafT/2-21",
+      1050
+     ]
+    ],
+    "mat": "Hardware"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width",
+    "Height"
+   ],
+   "rows": {
+    "900x2100": [
+     900,
+     2100
+    ],
+    "1000x2100": [
+     1000,
+     2100
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,182 @@
+{
+ "request": "Glulam beam GL24h 4800 mm long (x, centred), 140 mm wide (y, centred) and 360 mm high from z = 0. Three through bolts of 16 mm diameter in zinc plated steel, 140 mm long across the beam width, at x = -1500, 0 and 1500, at mid height. Each bolt has a round head of 24 mm diameter and 8 mm thickness at both ends, sitting outside the beam faces, so six heads in total. Length is the parameter, 6000 mm as a second type.",
+ "expect": {
+  "size": [
+   4800,
+   156,
+   360
+  ],
+  "parts": {
+   "beam": {
+    "count": 1,
+    "each": [
+     140,
+     360,
+     4800
+    ],
+    "material": "glulam"
+   },
+   "bolt": {
+    "count": 3,
+    "each": [
+     16,
+     16,
+     140
+    ],
+    "material": "steel"
+   },
+   "head": {
+    "count": 6,
+    "each": [
+     8,
+     24,
+     24
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "head",
+    "beam"
+   ],
+   [
+    "bolt",
+    "head"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 6000
+    },
+    "size": [
+     6000,
+     156,
+     360
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Glulam beam with bolts",
+  "category": "structural",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 4800,
+    "min": 2000,
+    "max": 12000
+   },
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 140
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 360
+   },
+   {
+    "name": "BoltD",
+    "type": "length",
+    "default": 16
+   },
+   {
+    "name": "HeadD",
+    "type": "length",
+    "default": 24
+   },
+   {
+    "name": "HeadT",
+    "type": "length",
+    "default": 8
+   },
+   {
+    "name": "BoltPitch",
+    "type": "length",
+    "default": 1500
+   },
+   {
+    "name": "Glulam",
+    "type": "material",
+    "default": "Glulam GL24h"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Zinc plated steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Beam",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      0,
+      "Width/2",
+      "Height"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "Length/2"
+    ],
+    "mat": "Glulam",
+    "dir": "x"
+   },
+   {
+    "name": "Bolts",
+    "extrude": {
+     "circle": [
+      "-BoltPitch",
+      "Height/2",
+      "BoltD/2"
+     ]
+    },
+    "z": [
+     "-Width/2",
+     "Width/2"
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "array(3, BoltPitch, 0mm, 0mm)"
+   },
+   {
+    "name": "Heads",
+    "extrude": {
+     "circle": [
+      "-BoltPitch",
+      "Height/2",
+      "HeadD/2"
+     ]
+    },
+    "z": [
+     "Width/2",
+     "Width/2+HeadT"
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "array(2, 0mm, -(Width + HeadT), 0mm) array(3, BoltPitch, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "4800": [
+     4800
+    ],
+    "6000": [
+     6000
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,198 @@
+{
+ "request": "Round fixed window for a wall, outer diameter 800 mm: a powder-coated steel ring 50 mm wide radially and 100 mm deep (centred on the wall axis) holds one clear glass disc of 10 mm thickness and 700 mm diameter. Eight stainless steel screw heads of 20 mm diameter and 6 mm height sit recessed in the ring face on the room side, evenly spaced on the 750 mm diameter circle (flush with the ring face, not protruding). The window centre is at 400 mm above the lower opening edge. Offer a 600 mm diameter type; the diameter is the main parameter.",
+ "expect": {
+  "size": [
+   800,
+   100,
+   800
+  ],
+  "parts": {
+   "frame": {
+    "material": "steel"
+   },
+   "glass": {
+    "count": 1,
+    "each": [
+     10,
+     700,
+     700
+    ],
+    "material": "glass"
+   },
+   "screw": {
+    "count": 8,
+    "each": [
+     6,
+     20,
+     20
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "screw",
+    "frame"
+   ],
+   [
+    "glass",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Dia": 600
+    },
+    "size": [
+     600,
+     100,
+     600
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Round window",
+  "category": "window",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Dia",
+    "type": "length",
+    "default": 800,
+    "min": 400,
+    "max": 1500
+   },
+   {
+    "name": "Width",
+    "type": "length",
+    "formula": "Dia"
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "formula": "Dia"
+   },
+   {
+    "name": "Sill",
+    "type": "length",
+    "default": 900,
+    "scope": "instance"
+   },
+   {
+    "name": "RingW",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "RingD",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "GlassT",
+    "type": "length",
+    "default": 10
+   },
+   {
+    "name": "Frame",
+    "type": "material",
+    "default": "Powder coated steel"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Clear glass"
+   },
+   {
+    "name": "Hardware",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Opening",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      -500,
+      "Width/2",
+      500
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "void": true
+   },
+   {
+    "name": "Frame",
+    "revolve": {
+     "rect": [
+      "Dia/2-RingW",
+      "-RingD/2",
+      "Dia/2",
+      "RingD/2"
+     ]
+    },
+    "axis": [
+     0,
+     "Dia/2"
+    ],
+    "dir": "y",
+    "angle": "360deg",
+    "mat": "Frame"
+   },
+   {
+    "name": "Glass",
+    "extrude": {
+     "circle": [
+      0,
+      "Dia/2",
+      "Dia/2-RingW"
+     ]
+    },
+    "z": [
+     "-GlassT/2",
+     "GlassT/2"
+    ],
+    "mat": "Glass",
+    "dir": "y"
+   },
+   {
+    "name": "Screws",
+    "extrude": {
+     "circle": [
+      "Dia/2-RingW/2",
+      "Dia/2",
+      10
+     ]
+    },
+    "z": [
+     "RingD/2-6",
+     "RingD/2"
+    ],
+    "mat": "Hardware",
+    "dir": "y",
+    "pattern": "polar(8, 0mm, Dia/2)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Dia"
+   ],
+   "rows": {
+    "800": [
+     800
+    ],
+    "600": [
+     600
+    ]
+   }
+  }
+ }
+}

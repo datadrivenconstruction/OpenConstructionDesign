@@ -1,0 +1,220 @@
+{
+ "request": "Free-standing bookshelf 800 wide, 300 deep, 1800 high in birch plywood boards 18 mm thick: two full-height side panels, a top and a bottom board between them, and five loose shelves between the top and bottom board so that the six compartments are equally high (279 mm clear). All boards are 296 mm deep; a white hardboard back of 4 mm covers the full 800 x 1800 area on the rear (y 296 to 300). Height is the parameter; the shelves keep equal compartments.",
+ "expect": {
+  "size": [
+   800,
+   300,
+   1800
+  ],
+  "parts": {
+   "side": {
+    "count": 2,
+    "each": [
+     18,
+     296,
+     1800
+    ],
+    "material": "birch"
+   },
+   "shelf": {
+    "count": 5,
+    "each": [
+     18,
+     296,
+     764
+    ],
+    "material": "birch"
+   },
+   "back": {
+    "count": 1,
+    "each": [
+     4,
+     800,
+     1800
+    ],
+    "material": "hardboard"
+   }
+  },
+  "touch": [
+   [
+    "shelf",
+    "side"
+   ],
+   [
+    "back",
+    "side"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 2100
+    },
+    "size": [
+     800,
+     300,
+     2100
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Bookshelf",
+  "category": "furniture",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 800,
+    "min": 500,
+    "max": 1200
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 1800,
+    "min": 900,
+    "max": 2400
+   },
+   {
+    "name": "T",
+    "type": "length",
+    "default": 18
+   },
+   {
+    "name": "BackT",
+    "type": "length",
+    "default": 4
+   },
+   {
+    "name": "Shelves",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 8
+   },
+   {
+    "name": "Gap",
+    "type": "length",
+    "formula": "(Height - 2 * T - Shelves * T) / (Shelves + 1)"
+   },
+   {
+    "name": "Carcass",
+    "type": "material",
+    "default": "Birch plywood"
+   },
+   {
+    "name": "Back",
+    "type": "material",
+    "default": "White hardboard"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Side",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      0,
+      "-Width/2+T",
+      "Depth-BackT"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Carcass",
+    "pattern": "array(2, Width - T, 0mm, 0mm)"
+   },
+   {
+    "name": "Top",
+    "extrude": {
+     "rect": [
+      "-Width/2+T",
+      0,
+      "Width/2-T",
+      "Depth-BackT"
+     ]
+    },
+    "z": [
+     "Height-T",
+     "Height"
+    ],
+    "mat": "Carcass"
+   },
+   {
+    "name": "Bottom",
+    "extrude": {
+     "rect": [
+      "-Width/2+T",
+      0,
+      "Width/2-T",
+      "Depth-BackT"
+     ]
+    },
+    "z": [
+     0,
+     "T"
+    ],
+    "mat": "Carcass"
+   },
+   {
+    "name": "Shelf",
+    "extrude": {
+     "rect": [
+      "-Width/2+T",
+      0,
+      "Width/2-T",
+      "Depth-BackT"
+     ]
+    },
+    "z": [
+     "T+Gap",
+     "2*T+Gap"
+    ],
+    "mat": "Carcass",
+    "pattern": "array(Shelves, 0mm, 0mm, Gap + T)"
+   },
+   {
+    "name": "Back",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      "Depth-BackT",
+      "Width/2",
+      "Depth"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Back"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width",
+    "Height"
+   ],
+   "rows": {
+    "800x1800": [
+     800,
+     1800
+    ],
+    "800x2100": [
+     800,
+     2100
+    ]
+   }
+  }
+ }
+}

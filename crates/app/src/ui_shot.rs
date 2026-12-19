@@ -144,6 +144,7 @@ const ACTIONS: &[&str] = &[
     "pc-demo",
     "coverage-demo",
     "range-demo",
+    "fidelity-demo",
     "area-plan",
     "area-cat",
     "area-sheet",
@@ -892,6 +893,20 @@ pub fn run(
                 cam.target = c;
                 // the bounding sphere fills about eight tenths of the frame height
                 cam.distance = (r.max(0.02) / (cam.fov_y / 2.0).tan() * 1.25).clamp(0.05, 1.0e6);
+                // a side to look from; `close` comes to the upper front right corner, where small parts are
+                let (yaw, pitch, near) = match s.arg.trim() {
+                    "" => (cam.yaw, cam.pitch, 1.0),
+                    "front" => (-std::f32::consts::FRAC_PI_2, 0.0, 1.0),
+                    "side" => (0.0, 0.0, 1.0),
+                    "top" => (-std::f32::consts::FRAC_PI_2, 1.55, 1.0),
+                    "close" => (-1.1, 0.45, 0.45),
+                    x => return Err(err(&format!("frame-comps [front|side|top|close], not {x}"))),
+                };
+                (cam.yaw, cam.pitch, cam.distance) = (yaw, pitch, cam.distance * near);
+                if near < 1.0 {
+                    let up = ddc_render::glam::Vec3::new((b[1].0 - b[0].0) as f32 / 4.0, -(b[1].1 - b[0].1) as f32 / 4.0, (b[1].2 - b[0].2) as f32 / 4.0);
+                    cam.target = c + up;
+                }
             }
             "coverage-demo" => {
                 let k = s.arg.trim().parse().map_err(|_| err("coverage-demo N"))?;
@@ -901,6 +916,11 @@ pub fn run(
             "range-demo" => {
                 let k = s.arg.trim().parse().map_err(|_| err("range-demo N"))?;
                 crate::shot_scenes::range_family(&mut app.ed, k).map_err(|e| err(&e))?;
+                app.plan.fit(&app.ed);
+            }
+            "fidelity-demo" => {
+                let k = s.arg.trim().parse().map_err(|_| err("fidelity-demo N"))?;
+                crate::shot_scenes::fidelity_family(&mut app.ed, k).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
             "pc-demo" => {

@@ -1,0 +1,271 @@
+{
+ "request": "Single-leaf steel fire door for a wall, painted steel: frame opening 1000 wide and 2100 high, frame profile 50 mm wide and 120 mm deep. The leaf is solid, 50 mm thick, fills the frame (900 x 2050). Three hinge knuckles of 16 mm diameter and 100 mm height on the right (+x) edge, the lowest 250 mm above the leaf bottom and the top one ending 250 mm below the leaf top. On the room face (+y) a stainless steel push bar of 30 x 30 mm section, 780 mm long, centred on the leaf at 1000 mm height, and a stainless steel kick plate 1.5 mm thick, 780 wide and 250 high, with its lower edge 100 mm above the bottom.",
+ "expect": {
+  "size": [
+   1000,
+   120,
+   2100
+  ],
+  "parts": {
+   "leaf": {
+    "count": 1,
+    "each": [
+     50,
+     900,
+     2050
+    ],
+    "material": "steel"
+   },
+   "hinge": {
+    "count": 3,
+    "each": [
+     16,
+     16,
+     100
+    ],
+    "side": "+x"
+   },
+   "push": {
+    "count": 1,
+    "each": [
+     30,
+     30,
+     780
+    ],
+    "material": "steel",
+    "center": [
+     null,
+     null,
+     1000
+    ],
+    "side": "+y"
+   },
+   "kick": {
+    "count": 1,
+    "each": [
+     1.5,
+     250,
+     780
+    ],
+    "material": "stainless"
+   }
+  },
+  "touch": [
+   [
+    "push",
+    "leaf"
+   ],
+   [
+    "kick",
+    "leaf"
+   ],
+   [
+    "hinge",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 1200
+    },
+    "size": [
+     1200,
+     120,
+     2100
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Steel fire door",
+  "category": "door",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 1000,
+    "min": 800,
+    "max": 1400
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 2100,
+    "min": 1900,
+    "max": 2400
+   },
+   {
+    "name": "FrameW",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "FrameD",
+    "type": "length",
+    "default": 120
+   },
+   {
+    "name": "LeafT",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Painted steel"
+   },
+   {
+    "name": "Hardware",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Opening",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      -500,
+      "Width/2",
+      500
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "void": true
+   },
+   {
+    "name": "Frame",
+    "extrude": {
+     "poly": [
+      [
+       "-Width/2",
+       0
+      ],
+      [
+       "-Width/2+FrameW",
+       0
+      ],
+      [
+       "-Width/2+FrameW",
+       "Height-FrameW"
+      ],
+      [
+       "Width/2-FrameW",
+       "Height-FrameW"
+      ],
+      [
+       "Width/2-FrameW",
+       0
+      ],
+      [
+       "Width/2",
+       0
+      ],
+      [
+       "Width/2",
+       "Height"
+      ],
+      [
+       "-Width/2",
+       "Height"
+      ]
+     ]
+    },
+    "z": [
+     "-FrameD/2",
+     "FrameD/2"
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "Leaf",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW",
+      0,
+      "Width/2-FrameW",
+      "Height-FrameW"
+     ]
+    },
+    "z": [
+     "-LeafT/2",
+     "LeafT/2"
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "Hinges",
+    "extrude": {
+     "circle": [
+      "Width/2-FrameW",
+      0,
+      8
+     ]
+    },
+    "z": [
+     250,
+     350
+    ],
+    "mat": "Hardware",
+    "pattern": "array(3, 0mm, 0mm, (Height - FrameW - 600mm) / 2)"
+   },
+   {
+    "name": "PushBar",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW+60mm",
+      "LeafT/2",
+      "Width/2-FrameW-60mm",
+      "LeafT/2+30mm"
+     ]
+    },
+    "z": [
+     985,
+     1015
+    ],
+    "mat": "Hardware"
+   },
+   {
+    "name": "Kickplate",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW+60mm",
+      "LeafT/2",
+      "Width/2-FrameW-60mm",
+      "LeafT/2+1.5mm"
+     ]
+    },
+    "z": [
+     100,
+     350
+    ],
+    "mat": "Hardware"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width",
+    "Height"
+   ],
+   "rows": {
+    "1000x2100": [
+     1000,
+     2100
+    ],
+    "1200x2100": [
+     1200,
+     2100
+    ]
+   }
+  }
+ }
+}

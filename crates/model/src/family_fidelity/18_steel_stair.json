@@ -1,0 +1,159 @@
+{
+ "request": "Straight steel stair, 1000 mm wide (x), 12 treads of 280 mm going and 175 mm rise, running along +y from y = 0 and climbing in z. Each tread is a steel plate 40 mm thick and 1000 wide with its top at 175 mm times its number (first top at 175, last at 2100) and occupying y from 280 times (number - 1) to 280 times number. Two stringer plates of 8 mm thickness at the two outer sides (x from -500 to -492 and 492 to 500) follow the slope: the lower edge of each runs from (y 0, z 0) to (y 3360, z 2100), the upper edge is 135 mm higher measured vertically (it touches the tread undersides). Going is the parameter, 300 mm as a second type.",
+ "expect": {
+  "size": [
+   1000,
+   3360,
+   2235
+  ],
+  "parts": {
+   "tread": {
+    "count": 12,
+    "each": [
+     40,
+     280,
+     1000
+    ],
+    "material": "steel"
+   },
+   "stringer": {
+    "count": 2,
+    "each": [
+     8,
+     2235,
+     3360
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "tread",
+    "stringer"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Going": 300
+    },
+    "size": [
+     1000,
+     3600,
+     2235
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Steel stair",
+  "category": "stairs",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 1000
+   },
+   {
+    "name": "N",
+    "type": "int",
+    "default": 12,
+    "min": 3,
+    "max": 24
+   },
+   {
+    "name": "Going",
+    "type": "length",
+    "default": 280,
+    "min": 220,
+    "max": 350
+   },
+   {
+    "name": "Rise",
+    "type": "length",
+    "default": 175,
+    "min": 140,
+    "max": 210
+   },
+   {
+    "name": "TreadT",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "StringT",
+    "type": "length",
+    "default": 8
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Painted steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Tread",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      0,
+      "Width/2",
+      "Going"
+     ]
+    },
+    "z": [
+     "Rise-TreadT",
+     "Rise"
+    ],
+    "mat": "Steel",
+    "pattern": "array(N, 0mm, Going, Rise)"
+   },
+   {
+    "name": "Stringer",
+    "extrude": {
+     "poly": [
+      [
+       0,
+       0
+      ],
+      [
+       "N*Going",
+       "N*Rise"
+      ],
+      [
+       "N*Going",
+       "N*Rise+Rise-TreadT"
+      ],
+      [
+       0,
+       "Rise-TreadT"
+      ]
+     ]
+    },
+    "z": [
+     "-Width/2",
+     "-Width/2+StringT"
+    ],
+    "mat": "Steel",
+    "dir": "x",
+    "pattern": "array(2, Width - StringT, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Going"
+   ],
+   "rows": {
+    "280": [
+     280
+    ],
+    "300": [
+     300
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,171 @@
+{
+ "request": "Round coffee table of 800 mm diameter and 420 mm height, front edge at y = 0. Walnut top 25 mm thick; below it a single central column of 120 mm diameter in black steel, and a round black steel foot of 400 mm diameter and 20 mm thickness on the floor. The column fills the space between foot and top. Diameter is the parameter; make a 900 type too.",
+ "expect": {
+  "size": [
+   800,
+   800,
+   420
+  ],
+  "parts": {
+   "top": {
+    "count": 1,
+    "each": [
+     25,
+     800,
+     800
+    ],
+    "material": "walnut"
+   },
+   "column": {
+    "count": 1,
+    "each": [
+     120,
+     120,
+     375
+    ],
+    "material": "steel"
+   },
+   "foot": {
+    "count": 1,
+    "each": [
+     20,
+     400,
+     400
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "column",
+    "top"
+   ],
+   [
+    "column",
+    "foot"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Dia": 900
+    },
+    "size": [
+     900,
+     900,
+     420
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Round coffee table",
+  "category": "furniture",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Dia",
+    "type": "length",
+    "default": 800,
+    "min": 500,
+    "max": 1200
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 420
+   },
+   {
+    "name": "TopT",
+    "type": "length",
+    "default": 25
+   },
+   {
+    "name": "ColDia",
+    "type": "length",
+    "default": 120
+   },
+   {
+    "name": "FootDia",
+    "type": "length",
+    "default": 400
+   },
+   {
+    "name": "FootT",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Top",
+    "type": "material",
+    "default": "Walnut"
+   },
+   {
+    "name": "Base",
+    "type": "material",
+    "default": "Black steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Top",
+    "extrude": {
+     "circle": [
+      0,
+      "Dia/2",
+      "Dia/2"
+     ]
+    },
+    "z": [
+     "Height-TopT",
+     "Height"
+    ],
+    "mat": "Top"
+   },
+   {
+    "name": "Column",
+    "extrude": {
+     "circle": [
+      0,
+      "Dia/2",
+      "ColDia/2"
+     ]
+    },
+    "z": [
+     "FootT",
+     "Height-TopT"
+    ],
+    "mat": "Base"
+   },
+   {
+    "name": "Foot",
+    "extrude": {
+     "circle": [
+      0,
+      "Dia/2",
+      "FootDia/2"
+     ]
+    },
+    "z": [
+     0,
+     "FootT"
+    ],
+    "mat": "Base"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Dia"
+   ],
+   "rows": {
+    "800": [
+     800
+    ],
+    "900": [
+     900
+    ]
+   }
+  }
+ }
+}
