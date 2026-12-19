@@ -70,10 +70,11 @@ fn hits(td: &TakeDown, a: P, b: P, bh: f64) -> Vec<Hit> {
     out
 }
 
-/// How far a brace end can move up or down and still lie on the member it ends on.
+/// How far a brace end can move up or down and still lie on the member it ends on (its gusset
+/// needs the end inside the member's depth).
 fn held(td: &TakeDown, p: P, bh: f64) -> f64 {
     let on = td.units.iter().filter(|u| matches!(u.kind, Kind::Beam | Kind::Column) && near(u, p) <= reach(u));
-    on.map(|u| if u.kind == Kind::Column { 1.0 } else { (u.h / 2.0 - bh / 2.0 - 0.005).max(0.0) }).fold(0.0, f64::max)
+    on.map(|u| (u.b.max(u.h) / 2.0 - bh / 2.0 - 0.005).max(0.0)).fold(0.0, f64::max)
 }
 
 /// A brace from `a` to `b` (world metres) with a section `bh` deep, clear of the beams between its
