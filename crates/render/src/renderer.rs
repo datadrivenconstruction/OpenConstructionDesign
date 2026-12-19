@@ -856,6 +856,8 @@ impl MainSet {
 pub struct Renderer {
     sets: Vec<MainSet>,
     failed_samples: Vec<(u32, wgpu::TextureFormat)>,
+    /// The last `ensure_set` found its programs still being linked (browser only).
+    linking: bool,
     shader: wgpu::ShaderModule,
     main_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
@@ -1252,6 +1254,7 @@ impl Renderer {
         Self {
             sets: warm_sets,
             failed_samples: vec![],
+            linking: false,
             shader,
             main_layout,
             real_layout,
@@ -1613,9 +1616,15 @@ impl Renderer {
         if self.failed_samples.contains(&(samples, format)) {
             return None;
         }
-        let (set, ok) = scoped(device, wgpu::ErrorFilter::Validation, || {
-            MainSet::build(device, &self.main_layout, &self.shader, samples, format)
+        let built = crate::prelink::staged(&format!("set {samples} {format:?}"), || {
+            scoped(device, wgpu::ErrorFilter::Validation, || {
+                MainSet::build(device, &self.main_layout, &self.shader, samples, format)
+            })
         });
+        let Some((set, ok)) = built else {
+            self.linking = true;
+            return None;
+        };
         if !ok {
             self.failed_samples.push((samples, format));
             return None;
@@ -1653,8 +1662,11 @@ impl Renderer {
             self.real_module = Some(m);
         }
         let (samples, format) = (self.sets[set].samples, self.sets[set].format);
-        let ((p, glass), ok) = match &self.real_module {
-            Some(module) => scoped(device, wgpu::ErrorFilter::Validation, || {
+        let Some(module) = &self.real_module else {
+            return false;
+        };
+        let built = crate::prelink::staged(&format!("real {samples} {format:?}"), || {
+            scoped(device, wgpu::ErrorFilter::Validation, || {
                 let faces = P {
                     layout: &self.real_layout,
                     module,
@@ -1675,8 +1687,12 @@ impl Renderer {
                     ..faces
                 });
                 (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
-            }),
-            None => return false,
+            })
+        });
+        // shaded until the programs are linked
+        let Some(((p, glass), ok)) = built else {
+            self.unrest();
+            return false;
         };
         if !ok {
             self.limits.realistic = false;
@@ -1856,7 +1872,12 @@ impl Renderer {
         let mut tries = 0;
         let key = loop {
             fx = self.limits.apply(asked);
+            self.linking = false;
             if self.ensure_set(device, fx.samples, fmt).is_none() {
+                if self.linking {
+                    self.unrest();
+                    return;
+                }
                 if hdr {
                     // HDR main pipelines refused: from the next frame on the plain path
                     self.hdr_pipes = None;
@@ -1866,6 +1887,10 @@ impl Renderer {
                 self.limits.max_samples = 1;
                 fx.samples = 1;
                 if self.ensure_set(device, 1, fmt).is_none() {
+                    if self.linking {
+                        self.unrest();
+                        return;
+                    }
                     self.health.usable = false;
                     return;
                 }

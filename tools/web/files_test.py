@@ -102,9 +102,23 @@ class Page:
             s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }""")
         return rows(base64.b64decode(data))
 
-    def example(self):
-        self.g.evaluate("ED.generate_example('DE')")
-        self.g.wait_for_timeout(1500)
+    def draw(self):
+        """A house outline, drawn with the mouse."""
+        self.g.keyboard.press("Escape")
+        self.g.mouse.click(42, 98)  # Wall on the ribbon
+        self.g.wait_for_timeout(1000)
+        for x, y in [(560, 560), (980, 560), (980, 760), (560, 760), (560, 560)]:
+            self.g.mouse.move(x - 8, y - 8)
+            self.g.mouse.move(x, y, steps=4)
+            self.g.wait_for_timeout(250)
+            self.g.mouse.click(x, y)
+            self.g.wait_for_timeout(350)
+        self.g.keyboard.press("Escape")
+        self.g.keyboard.press("Escape")
+        self.g.wait_for_timeout(800)
+        walls = self.model()[0]["wall"]
+        self.shot("drawn")
+        assert walls >= 3, f"{walls} walls drawn"
 
     def move(self):
         return self.g.evaluate("ED.select_wall(0); ED.move_selection(0.5, 0)") == ""
@@ -123,7 +137,7 @@ class Page:
 
 
 def saved_reloaded_and_opened_the_same(p):
-    p.example()
+    p.draw()
     moved = p.move()
     before = p.model()
     with p.g.expect_download(timeout=60_000) as d:
@@ -145,7 +159,7 @@ def saved_reloaded_and_opened_the_same(p):
 
 
 def the_picked_file_is_written_again(p):
-    p.example()
+    p.draw()
     p.key("Control+s")
     first = p.until(lambda: len(p.g.evaluate("DISK.writes")) == 1, 30)
     p.move()
@@ -163,7 +177,7 @@ def drop(p, name, text):
 
 
 def a_model_file_comes_in(p):
-    p.example()
+    p.draw()
     walls = p.model()[0]["wall"]
     with p.g.expect_download(timeout=120_000) as d:
         p.command("Export IFC", 500)
@@ -187,11 +201,20 @@ def a_model_file_comes_in(p):
 
 
 def a_drawing_comes_in(p):
-    before = p.g.evaluate("ED.revision()")
     drop(p, "plan.dxf", DXF)
     p.g.wait_for_timeout(5000)
     p.shot("dxf")
-    return not p.errs, [f"revision {before} -> {p.g.evaluate('ED.revision()')}"]
+    p.g.mouse.click(910, 684)  # Place in the form the drop opened
+    p.g.wait_for_timeout(3000)
+    p.shot("dxf_placed")
+    with p.g.expect_download(timeout=60_000) as d:
+        p.key("Control+s")
+    file = TMP / "with_drawing.ddc"
+    d.value.save_as(file)
+    db = sqlite3.connect(file)
+    kept = db.execute("SELECT count(*) FROM underlay").fetchone()[0]
+    db.close()
+    return kept == 1, [f"{kept} drawing in the saved project"]
 
 
 def only_the_chosen_language_is_loaded(p):
@@ -211,13 +234,13 @@ def only_the_chosen_language_is_loaded(p):
 
 
 def sheets_print_to_a_pdf(p):
-    p.example()
+    p.draw()
     p.command("Plan sheets for all levels")
     p.command("Export sheets to PDF")
     p.g.wait_for_timeout(3000)
     p.shot("print")
     with p.g.expect_download(timeout=120_000) as d:
-        p.g.keyboard.press("Enter")
+        p.g.mouse.click(578, 576)  # Save 1 sheet
     file = TMP / d.value.suggested_filename
     d.value.save_as(file)
     p.g.wait_for_timeout(1500)
@@ -227,7 +250,7 @@ def sheets_print_to_a_pdf(p):
 
 
 def realistic_says_it_is_at_work(p):
-    p.example()
+    p.draw()
     t = time.time()
     p.command("Realistic", 400)
     p.shot("realistic_first")

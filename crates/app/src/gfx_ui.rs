@@ -429,29 +429,54 @@ pub fn apply_cli(a: &mut EditorApp, argv: &[String]) {
     }
 }
 
-thread_local! {
-    static WARM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+#[derive(Clone, Copy, PartialEq, Default)]
+struct Warm {
+    look: Option<(VisualStyle, bool)>,
+    /// Frames still asked for: the view starts and takes up its programs while it is drawn.
+    frames: u8,
+    card: bool,
 }
 
-/// The first realistic frame of a page builds its shaders and holds the page for seconds: the card
-/// is drawn first and stays on screen for that frame. Called before the view is drawn.
-pub fn warm_up(a: &mut EditorApp) {
+thread_local! {
+    static WARM: std::cell::Cell<Warm> = std::cell::Cell::default();
+}
+
+/// In the browser the programs of a 3D view or of a style are linked in the background: frames go
+/// on until they are in use, with a card meanwhile. Cancel goes back to the shaded style.
+pub fn warm_up(a: &mut EditorApp, ctx: &egui::Context) {
     const LOOK: &[&str] = &["web_files.look"];
-    if !crate::web_files::in_browser() || WARM.get() || a.view.nav.style != VisualStyle::Realistic || !a.view3d {
+    if !crate::web_files::in_browser() {
         return;
     }
-    a.view.nav.style = VisualStyle::Shaded;
-    if crate::web_files::saving() {
-        // tried again in the next frame, after the running card
-        crate::file_pick::later_on_ui(|a| a.view.nav.style = VisualStyle::Realistic);
-        return;
+    let mut w = WARM.get();
+    let waiting = ddc_render::prelink::waiting().is_some();
+    let look = Some((a.view.nav.style, a.view3d));
+    if waiting || w.look != look {
+        (w.look, w.frames) = (look, 4);
     }
-    let show: crate::web_files::Step = Box::new(|a, _| {
-        WARM.set(true);
-        a.view.nav.style = VisualStyle::Realistic;
-        Ok(true)
-    });
-    crate::web_files::run_steps(a, LOOK[0], LOOK, String::new(), vec![show], Box::new(|_, _| {}));
+    if w.frames > 0 {
+        w.frames -= 1;
+        ctx.request_repaint();
+    }
+    if !waiting {
+        w.card = false;
+    } else if !crate::web_files::saving() {
+        if !w.card {
+            w.card = true;
+            let wait: crate::web_files::Step = Box::new(|_, ctl| {
+                let now = ddc_render::prelink::waiting();
+                if let Some((done, all)) = now {
+                    ctl.set_total(all.into());
+                    ctl.set(done.into());
+                }
+                Ok(now.is_none())
+            });
+            crate::web_files::run_steps(a, LOOK[0], LOOK, String::new(), vec![wait], Box::new(|_, _| {}));
+        } else if a.view.nav.style == VisualStyle::Realistic {
+            a.view.nav.style = VisualStyle::Shaded;
+        }
+    }
+    WARM.set(w);
 }
 
 /// A style chosen on the command line stays over the one saved in the project.

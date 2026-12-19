@@ -1293,6 +1293,7 @@ dependencies = [
  "glam",
  "naga",
  "pollster",
+ "wasm-bindgen",
  "web-time",
  "wgpu",
 ]

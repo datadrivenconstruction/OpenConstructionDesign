@@ -245,7 +245,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
     if crate::jobs::run_later() {
         ctx.request_repaint();
     }
-    crate::gfx_ui::warm_up(app);
+    crate::gfx_ui::warm_up(app, ctx);
     if crate::web_files::saving() {
         // one stage per frame: the next frame comes at once
         ctx.request_repaint();
