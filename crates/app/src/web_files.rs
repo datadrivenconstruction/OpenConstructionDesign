@@ -222,6 +222,23 @@ mod tests {
     use crate::project_ui::EXPORT_ROWS;
     use ddc_geom::v2;
 
+    /// The page has no folder for snapshots: past the edit count and the interval nothing is
+    /// scheduled, and the status bar does not promise a copy.
+    #[test]
+    fn autosave_is_off_in_the_page() {
+        page(|a| {
+            a.prefs.autosave = true;
+            a.prefs.autosave_dir = std::env::temp_dir().display().to_string();
+            a.prefs.autosave_edits = 1;
+            let ctx = egui::Context::default();
+            for _ in 0..3 {
+                let _ = ctx.run(egui::RawInput::default(), |c| a.autosave_tick(c));
+            }
+            assert!(a.ed.is_dirty() && a.autosave_file().is_none());
+            assert_eq!(a.autosave_label(), (a.sh.cat.t("autosave.off"), false));
+        });
+    }
+
     /// The frames a browser save takes, to its end.
     fn settle(a: &mut EditorApp) {
         for _ in 0..10 {

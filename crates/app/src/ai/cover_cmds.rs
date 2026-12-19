@@ -489,6 +489,7 @@ pub fn add_railing(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     spec.height = height;
     let host = match &spec.host {
         RailingHost::Path(p) => json!({"path_points": p.len()}),
+        RailingHost::Edge(h) => json!({"host": format!("{}:{}", h.kind, h.id)}),
         RailingHost::Stair { stair, .. } => json!({"stair": format!("stair:{stair}"), "side": if both { "both" } else { a["side"].as_str().unwrap_or("left") }}),
     };
     let done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Cover(CoverOp::Railing { spec, both })))?;

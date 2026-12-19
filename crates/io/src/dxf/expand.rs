@@ -11,6 +11,9 @@ use super::lower::{self, Fill, LowerReport, Lowered};
 use super::text::decode_unicode;
 use super::{Block, DxfDocument, Pair};
 
+/// Pictures one drawing may place.
+const MAX_IMAGES: usize = 10_000;
+
 #[derive(Debug, Clone)]
 pub struct ExpandOptions {
     /// Maximum block nesting (an INSERT at top level has depth 1).
@@ -88,6 +91,10 @@ pub struct Expanded {
     pub fills: Vec<Fill>,
     pub inserts: Vec<InsertInfo>,
     pub lower: LowerReport,
+    /// Pictures placed in the drawing; their frames and file names are among the entities.
+    pub images: Vec<super::ImageRef>,
+    /// Box XLINE and RAY were cut to, when the drawing has any.
+    pub ray_box: Option<lower::Box2>,
 }
 
 pub fn block_kind(name: &str) -> Option<BlockKind> {
@@ -210,7 +217,7 @@ fn resolve(c: &Common, ctx: &Ctx) -> Common {
     r
 }
 
-fn extra_f(extra: &[Pair], code: i32, dflt: f64) -> f64 {
+pub(crate) fn extra_f(extra: &[Pair], code: i32, dflt: f64) -> f64 {
     extra
         .iter()
         .find(|p| p.code == code)
@@ -220,7 +227,7 @@ fn extra_f(extra: &[Pair], code: i32, dflt: f64) -> f64 {
 }
 
 /// `Some(true)`: extrusion (0,0,-1) (x mirrored); `Some(false)`: normal; `None`: not horizontal.
-fn flip_of(c: &Common) -> Option<bool> {
+pub(super) fn flip_of(c: &Common) -> Option<bool> {
     let n = [
         extra_f(&c.extra, 210, 0.0),
         extra_f(&c.extra, 220, 0.0),
@@ -234,6 +241,65 @@ fn flip_of(c: &Common) -> Option<bool> {
         return None;
     }
     Some(n[2] < 0.0)
+}
+
+/// World-coordinate copy of an entity drawn with extrusion (0,0,-1), which CAD leaves behind
+/// after a mirror: x changes sign. `None` when the coordinates already are world ones.
+pub(crate) fn unflip(e: &Entity) -> Option<Entity> {
+    let c = match e {
+        Entity::Circle(x) => &x.common,
+        Entity::Arc(x) => &x.common,
+        Entity::LwPolyline(x) => &x.common,
+        Entity::Insert(x) => &x.common,
+        Entity::Text(x) => &x.common,
+        _ => return None,
+    };
+    if flip_of(c) != Some(true) {
+        return None;
+    }
+    let mut e = e.clone();
+    let c = match &mut e {
+        Entity::Circle(x) => {
+            x.center[0] = -x.center[0];
+            &mut x.common
+        }
+        Entity::Arc(x) => {
+            x.center[0] = -x.center[0];
+            (x.start_angle, x.end_angle) = (180.0 - x.end_angle, 180.0 - x.start_angle);
+            &mut x.common
+        }
+        Entity::LwPolyline(x) => {
+            for v in &mut x.vertices {
+                (v.x, v.bulge) = (-v.x, -v.bulge);
+            }
+            &mut x.common
+        }
+        Entity::Insert(x) => {
+            x.pos[0] = -x.pos[0];
+            x.scale[0] = -x.scale[0];
+            x.rotation = -x.rotation;
+            // column spacing of an array runs along the mirrored x axis
+            for p in x.common.extra.iter_mut().filter(|p| p.code == 44) {
+                if let Ok(v) = p.value.trim().parse::<f64>() {
+                    p.value = (-v).to_string();
+                }
+            }
+            &mut x.common
+        }
+        Entity::Text(x) => {
+            x.pos[0] = -x.pos[0];
+            x.rotation = 180.0 - x.rotation;
+            for p in x.common.extra.iter_mut().filter(|p| p.code == 11) {
+                if let Ok(v) = p.value.trim().parse::<f64>() {
+                    p.value = (-v).to_string();
+                }
+            }
+            &mut x.common
+        }
+        _ => return None,
+    };
+    c.extra.retain(|p| !(210..=230).contains(&p.code));
+    Some(e)
 }
 
 /// Matrix for entity coordinates: its OCS mirror, then the block placement.
@@ -260,9 +326,69 @@ struct St<'a> {
     stack: Vec<String>,
     /// IMAGEDEF handle to file path, for image stand-ins.
     images: HashMap<String, String>,
+    /// Endless lines in world coordinates, cut once the extent of the rest is known.
+    rays: Vec<lower::Ray>,
 }
 
 impl St<'_> {
+    fn image(&mut self, rec: &[Pair], m: &Aff, ctx: Option<&Ctx>) {
+        if self.out.images.len() >= MAX_IMAGES || rec[0].value.trim() != "IMAGE" {
+            return;
+        }
+        if let Some(mut r) = super::annot::image_ref(rec, &self.images) {
+            r.corners = r.corners.map(|c| m.p(c.0, c.1));
+            if let Some(c) = ctx {
+                r.common = resolve(&r.common, c);
+            }
+            self.out.images.push(r);
+        }
+    }
+    /// Draws the endless lines up to a little beyond everything else.
+    fn cut_rays(&mut self) {
+        if self.rays.is_empty() {
+            return;
+        }
+        let mut pts: Vec<(f64, f64)> = vec![];
+        for e in &self.out.entities {
+            match e {
+                Entity::Line(l) => pts.extend([(l.start[0], l.start[1]), (l.end[0], l.end[1])]),
+                Entity::LwPolyline(p) => pts.extend(p.vertices.iter().map(|v| (v.x, v.y))),
+                Entity::Circle(Circle { center: c, radius: r, .. }) | Entity::Arc(Arc { center: c, radius: r, .. }) => {
+                    pts.extend([(c[0] - r, c[1] - r), (c[0] + r, c[1] + r)]);
+                }
+                Entity::Text(t) => pts.push((t.pos[0], t.pos[1])),
+                Entity::MText(t) => pts.push((t.pos[0], t.pos[1])),
+                _ => {}
+            }
+        }
+        pts.extend(self.out.fills.iter().flat_map(|f| f.loops.iter().flatten()));
+        if pts.is_empty() {
+            pts.extend(self.rays.iter().map(|r| r.at));
+        }
+        pts.retain(|p| p.0.is_finite() && p.1.is_finite());
+        if pts.is_empty() {
+            return;
+        }
+        let (lo, hi) = pts.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
+            ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
+        });
+        let m = match (hi.0 - lo.0).max(hi.1 - lo.1) * 0.05 {
+            m if m > 0.0 => m,
+            _ => 1.0,
+        };
+        let b = ((lo.0 - m, lo.1 - m), (hi.0 + m, hi.1 + m));
+        self.out.ray_box = Some(b);
+        for r in std::mem::take(&mut self.rays) {
+            match r.clip(b) {
+                Some(l) => self.push(l),
+                None => {
+                    self.out.lower.unsupported += 1;
+                    let kind = if r.half { "RAY" } else { "XLINE" };
+                    *self.out.lower.unsupported_types.entry(kind.into()).or_default() += 1;
+                }
+            }
+        }
+    }
     fn charge(&mut self) -> bool {
         if self.count >= self.opt.max_entities {
             self.out.report.truncated = true;
@@ -288,6 +414,11 @@ impl St<'_> {
 }
 
 pub fn expand_inserts(doc: &DxfDocument, opt: &ExpandOptions) -> Expanded {
+    expand_list(doc, &doc.entities, opt)
+}
+
+/// [`expand_inserts`] for a list of its own (the content of one block).
+pub(super) fn expand_list(doc: &DxfDocument, list: &[Entity], opt: &ExpandOptions) -> Expanded {
     let mut st = St {
         opt,
         blocks: doc
@@ -304,14 +435,23 @@ pub fn expand_inserts(doc: &DxfDocument, opt: &ExpandOptions) -> Expanded {
         count: 0,
         stack: vec![],
         images: super::annot::image_paths(doc),
+        rays: vec![],
     };
     let mut rep = LowerReport::default();
-    let top = lower::lower_list(&doc.entities, opt.paper, &mut rep);
+    let top = lower::lower_list(list, opt.paper, &mut rep);
     for e in &top {
         match e {
             Lowered::Ent(Entity::Insert(i)) => insert(&mut st, i, &Aff::ID, None),
             Lowered::Ent(Entity::Unknown(p)) => {
-                st.push(Entity::Unknown(p.clone()));
+                if let Some(r) = lower::ray(p) {
+                    st.rays.push(r);
+                    continue;
+                }
+                // the modeler data is large and its plan lines follow
+                if !crate::acis::record::is_solid(p) {
+                    st.push(Entity::Unknown(p.clone()));
+                }
+                st.image(p, &Aff::ID, None);
                 for x in super::annot::lower(p, &st.images) {
                     match x {
                         Entity::Insert(i) => insert(&mut st, &i, &Aff::ID, None),
@@ -326,6 +466,7 @@ pub fn expand_inserts(doc: &DxfDocument, opt: &ExpandOptions) -> Expanded {
             break;
         }
     }
+    st.cut_rays();
     let inner = std::mem::take(&mut st.out.lower);
     let mut types = rep.unsupported_types;
     for (k, v) in inner.unsupported_types {
@@ -945,9 +1086,8 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
             st.push(Entity::Text(o));
         }
         Entity::MText(t) => {
-            let Some(mm) = with_ocs(m, &t.common) else {
-                return;
-            };
+            // multiline text keeps its place and direction in world coordinates
+            let mm = m;
             let p = mm.p(t.pos[0], t.pos[1]);
             let mut o = t.clone();
             o.common = resolve(&t.common, ctx);
@@ -958,6 +1098,19 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
             st.push(Entity::MText(o));
         }
         Entity::Unknown(p) => {
+            if let Some(mut r) = lower::ray(p) {
+                if st.charge() {
+                    let tip = m.p(r.at.0 + r.dir.0, r.at.1 + r.dir.1);
+                    r.at = m.p(r.at.0, r.at.1);
+                    r.dir = (tip.0 - r.at.0, tip.1 - r.at.1);
+                    r.common = resolve(&r.common, ctx);
+                    if r.dir.0.hypot(r.dir.1) > 1e-12 {
+                        st.rays.push(r);
+                    }
+                }
+                return;
+            }
+            st.image(p, m, Some(ctx));
             for x in super::annot::lower(p, &st.images) {
                 match x {
                     Entity::Insert(i) => insert(st, &i, m, Some(ctx)),

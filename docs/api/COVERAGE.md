@@ -156,6 +156,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |
+| `data.export_documents` | api | `write_documents` | saves the text documents as PDF |
 | `data.export_dwg` | api | `export_dwg` | exports sheets as one DWG file |
 | `data.export_gltf` | file |  | exports glTF file |
 | `data.export_ifc` | api | `export_ifc` | exports IFC copy |

@@ -113,22 +113,12 @@ fn what(items: &[(String, i64)]) -> String {
         .join(", ")
 }
 
-/// Items of the selection with the railings hosted on a deleted stair, railings first so a stair
+/// Items of the selection with the railings hosted on a deleted element, railings first so a stair
 /// is never blocked by its own railing. Returns the list and how many railings were added.
 pub(crate) fn delete_list(m: &Model, items: Vec<(String, i64)>) -> (Vec<(String, i64)>, usize) {
     let mut extra: Vec<(String, i64)> = vec![];
     for (t, id) in &items {
-        if t != "stair" {
-            continue;
-        }
-        let Ok(mut st) = m.sql().prepare("SELECT id FROM railing WHERE stair=?1") else {
-            continue;
-        };
-        let hosted: Vec<i64> = st
-            .query_map([*id], |r| r.get(0))
-            .map(|it| it.flatten().collect())
-            .unwrap_or_default();
-        for r in hosted {
+        for r in m.railings_on(t, *id).unwrap_or_default() {
             let pair = ("railing".to_string(), r);
             if !items.contains(&pair) && !extra.contains(&pair) {
                 extra.push(pair);
@@ -210,6 +200,10 @@ fn railing_info(ui: &mut egui::Ui, ed: &Editor, id: i64) {
     let host = match s.host {
         RailingHost::Stair { stair, .. } => {
             tr("railing.host_stair", &[("id", stair.to_string().as_str())])
+        }
+        RailingHost::Edge(h) => {
+            let key = if h.kind == "ramp" { "railing.host_ramp" } else { "railing.host_floor" };
+            tr(key, &[("id", h.id.to_string().as_str())])
         }
         RailingHost::Path(_) => tr("railing.host_path", &[]),
     };

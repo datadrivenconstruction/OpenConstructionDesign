@@ -11,6 +11,11 @@
  "stair.broken": "Această scară nu se potrivește cu nivelurile ei",
  "railing.host_stair": "Găzduită pe scara #{id}",
  "railing.host_path": "Balustradă desenată",
+ "railing.host_ramp": "Găzduită pe rampa #{id}",
+ "railing.host_floor": "Găzduită pe planșeul #{id}",
+ "railing.follows_host": "Urmează elementul gazdă: editați gazda pentru a schimba traseul",
+ "railing.select_host": "Alege gazda",
+ "railing.edge_gone": "Balustrade rămase pe loc deoarece muchia lor nu mai există: {n}",
  "railing.length": "Lungime",
  "stair.deleted_with": "cu {n} balustrade găzduite"
 }

@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex};
 pub const LAYER_PX: u32 = 256;
 /// Layers the shader table holds (`tex_par` in realistic.wgsl).
 pub const MAX_LAYERS: usize = 64;
+/// Rows of the shader table: one per layer, then the colours of `TextureSet::faces`.
+pub const TABLE_ROWS: usize = MAX_LAYERS + MAX_LAYERS / 4;
 /// Smallest and largest tile size accepted, metres.
 pub const SCALE_MIN: f32 = 0.01;
 pub const SCALE_MAX: f32 = 100.0;
@@ -168,17 +170,26 @@ impl TexLayer {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TextureSet {
     pub layers: Vec<TexLayer>,
+    /// Colour (sRGB) whose faces take layer `i` although their tag carries no layer: component
+    /// bodies keep the material's colour in the tag (`rgb_layer` in realistic.wgsl).
+    pub faces: Vec<Option<[u8; 3]>>,
 }
 
 impl TextureSet {
     /// Shader table: 1/scale, cos, sin, surface. Unused rows are zero. The surface packs
     /// roughness (0..1) and metallic in eighths: roughness + 2 * eighths (`tex_surface` in
     /// realistic.wgsl), so the table keeps its size.
-    pub fn params(&self) -> [[f32; 4]; MAX_LAYERS] {
-        let mut out = [[0.0; 4]; MAX_LAYERS];
+    /// Rows from `MAX_LAYERS` on: colour + 1 of `faces`, four layers a row.
+    pub fn params(&self) -> [[f32; 4]; TABLE_ROWS] {
+        let mut out = [[0.0; 4]; TABLE_ROWS];
         for (o, l) in out.iter_mut().zip(&self.layers) {
             let (s, c) = l.rotation_deg.to_radians().sin_cos();
             *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic)];
+        }
+        for (i, c) in self.faces.iter().take(MAX_LAYERS.min(self.layers.len())).enumerate() {
+            if let Some([r, g, b]) = *c {
+                out[MAX_LAYERS + i / 4][i % 4] = (u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b)) as f32 + 1.0;
+            }
         }
         out
     }
@@ -888,11 +899,14 @@ mod tests {
     fn params_table_matches_the_layers() {
         let set = TextureSet {
             layers: vec![TexLayer::builtin("brick", Some(0.5), 90.0).unwrap()],
+            faces: vec![Some([1, 2, 3])],
         };
         let p = set.params();
         assert!((p[0][0] - 2.0).abs() < 1e-5);
         assert!(p[0][1].abs() < 1e-5 && (p[0][2] - 1.0).abs() < 1e-5);
         assert_eq!(p[1], [0.0; 4]);
+        // a face of the layer's colour finds it: colour + 1, so black is not an empty slot
+        assert_eq!(p[MAX_LAYERS], [66052.0, 0.0, 0.0, 0.0]);
         assert!(TexLayer::builtin("nope", None, 0.0).is_none());
     }
 
@@ -943,7 +957,7 @@ mod tests {
         }
         assert!(tinted("nope", [1, 2, 3]).is_none());
         let l = TexLayer::look("wood", [0xB0, 0x7A, 0x45], 0.8, 0.6, 1.0).unwrap();
-        let set = TextureSet { layers: vec![l] };
+        let set = TextureSet { layers: vec![l], ..Default::default() };
         let (r, m) = unpack_surface(set.params()[0][3]);
         assert!((r - 0.6).abs() < 1e-4 && m == 1.0, "{r} {m}");
     }

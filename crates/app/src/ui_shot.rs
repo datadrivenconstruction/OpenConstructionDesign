@@ -22,7 +22,7 @@
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
-//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json)
+//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
@@ -35,9 +35,11 @@
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
+//!   doc-demo [N]      both text documents on new sheets, the N-th of them open, and both as a PDF beside the script
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
+//!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
@@ -97,6 +99,7 @@ const ACTIONS: &[&str] = &[
     "target",
     "open-sheet",
     "drawing-set",
+    "doc-demo",
     "office-demo",
     "onboard",
     "sheet-demo",
@@ -131,6 +134,7 @@ const ACTIONS: &[&str] = &[
     "area-demo",
     "scene",
     "look-demo",
+    "table-demo",
     "pc-demo",
     "coverage-demo",
     "area-plan",
@@ -770,6 +774,15 @@ pub fn run(
             "drawing-set" => {
                 crate::sheet_view::drawing_set_now(&mut app.ed, app.sh.cat.lang).map_err(|e| err(&e))?;
             }
+            "doc-demo" => {
+                let n: usize = if s.arg.is_empty() { 1 } else { s.arg.parse().map_err(|_| err("doc-demo [N]"))? };
+                let ids = crate::doc_export::place_on_sheets(&mut app.ed).map_err(|e| err(&e))?;
+                let id = ids.get(n.max(1) - 1).ok_or_else(|| err("no such document sheet"))?;
+                let pdf = crate::doc_export::pdf(&app.ed, &ddc_io::sheets::DOCUMENTS).map_err(|e| err(&e))?;
+                let out = path(&format!("documents-{}.pdf", app.sh.cat.lang.code()));
+                std::fs::write(out, pdf).map_err(|e| err(&e.to_string()))?;
+                crate::sheet_view::open(*id);
+            }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
             "library-demo" => crate::shell::panels::browser::library_demo(&s.arg).map_err(|e| err(&e))?,
             "sched-demo" => app.sched_demo(&s.arg).map_err(|e| err(&e))?,
@@ -828,6 +841,7 @@ pub fn run(
                 crate::shot_scenes::look_family(&mut app.ed, name.trim(), lod).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
+            "table-demo" => crate::family_editor::size_tables::demo(s.arg.trim().parse().unwrap_or(40)).map_err(|e| err(&e))?,
             "area-demo" => {
                 crate::shot_scenes::area_floor(&mut app.ed).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);

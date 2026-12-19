@@ -33,6 +33,67 @@ fn count(m: &mut Bits, max: usize, min_bits: usize) -> R<usize> {
     Ok(n)
 }
 
+// ---------------------------------------------------------------- MLINE
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct MLineD {
+    pub scale: f64,
+    pub just: u8,
+    pub base: P3,
+    pub ext: P3,
+    pub closed: bool,
+    /// Elements of the style.
+    pub lines: usize,
+    pub verts: Vec<MLineV>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct MLineV {
+    pub at: P3,
+    pub dir: P3,
+    pub miter: P3,
+    /// Segment parameters of each element; the first one is its offset along `miter`.
+    pub params: Vec<Vec<f64>>,
+}
+
+/// BS count of BD values, bounded by the bits left.
+fn reals(m: &mut Bits) -> R<Vec<f64>> {
+    let n = m.bs()? as usize;
+    if n.saturating_mul(2) > m.left() {
+        return Err(err("value count exceeds record"));
+    }
+    (0..n).map(|_| m.bd()).collect()
+}
+
+pub(crate) fn mline(t: &mut Tri) -> R<MLineD> {
+    let m = &mut t.m;
+    let scale = m.bd()?;
+    let just = m.rc()?;
+    let base = m.p3()?;
+    let ext = m.p3()?;
+    let closed = m.bs()? & 2 != 0;
+    let lines = m.rc()? as usize;
+    let n = m.bs()? as usize;
+    // 9 BD per vertex and two BS per element at 2 bits each
+    if n < 2 || n.saturating_mul(18 + 4 * lines) > m.left() {
+        return Err(err("multiline vertex count"));
+    }
+    let mut verts = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (at, dir, miter) = (m.p3()?, m.p3()?, m.p3()?);
+        let mut params = Vec::with_capacity(lines);
+        for _ in 0..lines {
+            params.push(reals(m)?);
+            reals(m)?; // fill cuts
+        }
+        if at.iter().chain(&miter).any(|v| !v.is_finite()) {
+            return Err(err("multiline vertex"));
+        }
+        verts.push(MLineV { at, dir, miter, params });
+    }
+    Ok(MLineD { scale, just, base, ext, closed, lines, verts })
+}
+
 // ---------------------------------------------------------------- LEADER
 
 #[derive(Debug, Clone, PartialEq)]
@@ -449,6 +510,20 @@ pub(crate) fn acis(t: &mut Tri) -> R<Option<String>> {
     Ok(Some(String::from_utf8_lossy(&out).into_owned()))
 }
 
+/// Binary modeler data that [`acis`] stopped in front of; empty without its signature. The
+/// data ends itself, so what follows in the record may be read along.
+pub(crate) fn acis_binary(t: &mut Tri) -> Vec<u8> {
+    let mut out = vec![];
+    while t.m.left() >= 8 && out.len() < MAX_SAT {
+        let Ok(c) = t.m.rc() else { break };
+        out.push(c);
+        if out.len() == 15 && !crate::acis::is_binary(&out) {
+            return vec![];
+        }
+    }
+    if out.len() < 15 { vec![] } else { out }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -501,6 +576,37 @@ mod tests {
         p3(w, [0.0; 3]);
         p3(w, [0.0, 0.0, 1.0]);
         p3(w, [1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn multiline_elements_and_the_report_of_unread_records() {
+        let mut w = BitW::default();
+        w.bd(1.0).rc(0);
+        p3(&mut w, [0.0; 3]);
+        p3(&mut w, [0.0, 0.0, 1.0]);
+        w.bs(3).rc(2).bs(2);
+        for x in [0.0, 6.0] {
+            p3(&mut w, [x, 0.0, 0.0]);
+            p3(&mut w, [1.0, 0.0, 0.0]);
+            p3(&mut w, [0.0, 1.0, 0.0]);
+            w.bs(2).bd(0.1).bd(0.0).bs(0);
+            w.bs(1).bd(-0.1).bs(0);
+        }
+        let d = mline(&mut tri(&w.d, w.n, None)).unwrap();
+        assert_eq!((d.closed, d.lines, d.verts.len()), (true, 2, 2));
+        assert_eq!(d.verts[1].at, [6.0, 0.0, 0.0]);
+        assert_eq!(d.verts[1].params, vec![vec![0.1, 0.0], vec![-0.1]]);
+        // a vertex count beyond the record is refused before anything is allocated
+        let mut w = BitW::default();
+        w.bd(1.0).rc(0);
+        p3(&mut w, [0.0; 3]);
+        p3(&mut w, [0.0, 0.0, 1.0]);
+        w.bs(1).rc(2).bs(30_000);
+        assert!(mline(&mut tri(&w.d, w.n, None)).is_err());
+        let mut rep = crate::dwg::DwgReport { failed: 3, ..Default::default() };
+        rep.skip("SHAPE");
+        let got: Vec<_> = rep.unread().into_iter().collect();
+        assert_eq!(got, vec![("SHAPE".to_string(), 1), ("UNREADABLE RECORD".to_string(), 3)]);
     }
 
     #[test]

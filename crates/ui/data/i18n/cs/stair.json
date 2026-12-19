@@ -11,6 +11,11 @@
  "stair.broken": "Toto schodiště neodpovídá svým podlažím",
  "railing.host_stair": "Nese schodiště č. {id}",
  "railing.host_path": "Zábradlí kreslené skicou",
+ "railing.host_ramp": "Nese rampa č. {id}",
+ "railing.host_floor": "Nese podlaha č. {id}",
+ "railing.follows_host": "Sleduje nosný prvek: trasu změníte úpravou prvku",
+ "railing.select_host": "Vybrat nosný prvek",
+ "railing.edge_gone": "Zábradlí ponechaná na místě, jejich hrana už neexistuje: {n}",
  "railing.length": "Délka",
  "stair.deleted_with": "s {n} nesenými zábradlími"
 }

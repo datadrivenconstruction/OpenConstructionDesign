@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "{n} sisipan blok siklik dilewati",
  "job.dxf.renamed": "{n} blok diganti nama (nama sama, isi berbeda)",
  "job.dxf.reused": "{n} blok dipakai ulang",
+ "job.dxf.paper": "{n} objek pada layout kertas tidak diimpor",
+ "job.dxf.array_limit": "{n} salinan larik blok tidak diimpor: terlalu banyak dalam satu gambar",
  "job.dxf.dropped": "tidak diimpor: {list}",
  "job.dxf.kind.spline": "spline",
  "job.dxf.kind.ellipse": "elips",

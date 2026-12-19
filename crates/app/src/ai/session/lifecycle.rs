@@ -35,7 +35,7 @@ impl UiSession {
         let Some(done) = &self.done else {
             return true;
         };
-        match done.recv_timeout(wait) {
+        match ddc_model::recv_timeout(done, wait) {
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 eprintln!(
                     "assistant worker: still in a call {} ms after the session ended, left to finish alone",
@@ -116,7 +116,7 @@ fn snap_pid(name: &str) -> Option<u32> {
 /// Removes left-over snapshot files in `dir`: only that exact name pattern, only files, never
 /// this process's own (a live session may hold one), never one younger than `min_age`.
 pub fn sweep_stale_snapshots(dir: &Path, min_age: Duration) -> usize {
-    let me = std::process::id();
+    let me = ddc_model::process_id();
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };
@@ -149,7 +149,7 @@ pub fn sweep_on_start() {
     let _ = crate::jobs::spawn_guarded(
         "ai-snap-sweep",
         || {
-            let n = sweep_stale_snapshots(&std::env::temp_dir(), SNAP_STALE_AGE);
+            let n = sweep_stale_snapshots(&ddc_model::temp_dir(), SNAP_STALE_AGE);
             if n > 0 {
                 eprintln!("assistant: removed {n} stale snapshot files");
             }

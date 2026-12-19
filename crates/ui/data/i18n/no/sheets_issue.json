@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Rader som ikke vises: {n}",
  "sheets.paper.warn_hidden": "«{title}»: rader som ikke vises: {n}",
  "sheets.paper.warn_clipped": "«{title}»: tekst kuttet i rader: {n}",
+ "sheets.paper.warn_heavy": "«{title}»: modellen er for stor for én visning; objekter som mangler eller ikke skjuler det bak seg: {n}",
  "sheets.paper.warn_revisions": "Eldre revisjoner vises ikke: {n}",
  "sheets.print.hint": "Felt: {number}, {name}",
  "sheets.print.progress": "{n} av {of}: {sheet}",

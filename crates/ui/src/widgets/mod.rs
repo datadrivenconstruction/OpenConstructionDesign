@@ -29,7 +29,7 @@ mod polish_tests;
 
 pub use button::{Button, Variant};
 pub use choice::{
-    checkbox, checkbox_error, checkbox_mixed, checkbox_width, radio, radio_group, slider, toggle,
+    checkbox, checkbox_bare, checkbox_error, checkbox_mixed, checkbox_width, radio, radio_group, slider, toggle,
     toggle_bare,
 };
 pub use field::{

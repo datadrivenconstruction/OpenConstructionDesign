@@ -456,18 +456,18 @@ pub fn railing_checks(m: &Model, items: &[(&'static str, i64)]) -> Option<Vec<cr
     crate::elem::fields::railing::checks(m, &ids).ok()
 }
 
-/// The stairs the selected railings follow, when every selected element is a railing on a stair.
-pub fn railing_hosts(m: &Model, items: &[(&'static str, i64)]) -> Vec<i64> {
-    railing_ids(items).map(|ids| crate::elem::fields::railing::host_stairs(m, &ids)).unwrap_or_default()
+/// The elements the selected railings follow, when every selected element is a railing on a host.
+pub fn railing_hosts(m: &Model, items: &[(&'static str, i64)]) -> Vec<(&'static str, i64)> {
+    railing_ids(items).map(|ids| crate::elem::fields::railing::hosts(m, &ids)).unwrap_or_default()
 }
 
 fn railing_ids(items: &[(&'static str, i64)]) -> Option<Vec<i64>> {
     (!items.is_empty() && items.iter().all(|i| i.0 == "railing")).then(|| items.iter().map(|i| i.1).collect())
 }
 
-/// Selects the stairs `stairs`: the action of a railing that follows its stair.
-pub fn select_stairs(ed: &mut Editor, stairs: &[i64]) {
-    ed.selection = stairs.iter().filter_map(|&id| crate::editor::structx::sel("stair", id)).collect();
+/// Selects `hosts`: the action of a railing that follows its host.
+pub fn select_hosts(ed: &mut Editor, hosts: &[(&'static str, i64)]) {
+    ed.selection = hosts.iter().filter_map(|&(t, id)| crate::section_view::sel_of(t, id)).collect();
 }
 
 /// A 10 x 6 m house for pictures of the bar (`--ui-shot`, `click-demo`): four walls (one higher),

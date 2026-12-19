@@ -372,6 +372,7 @@ fn sample() -> dxf::DxfDocument {
             }),
         ],
         other_sections: vec![],
+        unread: Default::default(),
     }
 }
 

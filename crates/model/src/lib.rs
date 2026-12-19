@@ -88,6 +88,7 @@ mod ddcf_library_tests;
 mod ddcf_library2_tests;
 mod annot_text;
 mod boundary_link;
+pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
 mod changes;
@@ -200,6 +201,7 @@ pub mod room_program;
 pub mod room_loads;
 mod saved_filters;
 mod schedule_defs;
+mod doc_texts;
 mod schema;
 mod sections;
 mod shafts;
@@ -236,6 +238,7 @@ mod type_catalog;
 pub mod type_pick;
 mod family_swap;
 pub mod family_compose;
+mod family_tables;
 pub mod family_parts;
 mod nest_swap;
 pub use nest_swap::NestPart;
@@ -283,6 +286,24 @@ pub fn temp_dir() -> std::path::PathBuf {
         std::env::temp_dir()
     }
 }
+
+/// `recv_timeout`; in the browser nothing else runs meanwhile and the std call panics, so only
+/// what is already there is taken.
+pub fn recv_timeout<T>(
+    rx: &std::sync::mpsc::Receiver<T>,
+    wait: std::time::Duration,
+) -> Result<T, std::sync::mpsc::RecvTimeoutError> {
+    use std::sync::mpsc::{RecvTimeoutError, TryRecvError};
+    if cfg!(target_arch = "wasm32") {
+        rx.try_recv().map_err(|e| match e {
+            TryRecvError::Empty => RecvTimeoutError::Timeout,
+            TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
+        })
+    } else {
+        rx.recv_timeout(wait)
+    }
+}
+
 /// Parametric feature timelines of masses (param1).
 pub mod feature_tl;
 /// Assembly joints between component instances (param1, schema 53).
@@ -382,6 +403,7 @@ pub use boundary_link::{
     LinkedEdge,
 };
 pub use annot_text::AnnoBatchItem;
+pub use edge_host::{host_kind as railing_host_kind, take_loose_railings, Anchor as EdgeAnchor, EdgeHost};
 pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
@@ -555,6 +577,7 @@ pub use project_logo::{png_size, MAX_LOGO_BYTES};
 pub use purge::{PurgeItem, PURGE_TABLES};
 pub use saved_filters::{LEGACY_FILTER_MARK, SAVED_FILTERS_KEY};
 pub use schedule_defs::SCHEDULE_DEFS_KEY;
+pub use doc_texts::{DocTexts, Stated, DOC_TEXTS_KEY};
 pub use ramps::{put_ramp, RampSpec};
 pub use rebar::{
     default_covers as rebar_default_covers, layout_fits as rebar_layout_fits,

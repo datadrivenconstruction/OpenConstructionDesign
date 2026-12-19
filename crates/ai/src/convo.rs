@@ -1754,6 +1754,8 @@ impl Conversation {
         ev: &mut dyn FnMut(ConvoEvent),
     ) -> Result<StepAcc, ProviderError> {
         let mut attempts = 0u32;
+        // the browser cannot wait inside a frame: the person sees the refusal and asks again
+        let retries = if cfg!(target_arch = "wasm32") { 0 } else { MAX_RETRIES };
         loop {
             let req = ChatRequest {
                 model: self.profile.model_for(self.role),
@@ -1775,7 +1777,7 @@ impl Conversation {
                     return Ok(acc);
                 }
                 Err(ProviderError::RateLimited { retry_after_s })
-                    if attempts < MAX_RETRIES && !acc.any =>
+                    if attempts < retries && !acc.any =>
                 {
                     match retry_after_s {
                         Some(s) => Duration::from_secs(u64::from(s).min(MAX_RETRY_WAIT_S)),
@@ -1784,7 +1786,7 @@ impl Conversation {
                 }
                 // waiting for the host page is no failure: the turn waits, nothing is retried
                 Err(e) if crate::host_bridge::is_pending(&e) => return Err(e),
-                Err(ProviderError::Network(_)) if attempts < MAX_RETRIES && !acc.any => {
+                Err(ProviderError::Network(_)) if attempts < retries && !acc.any => {
                     self.backoff * (attempts + 1)
                 }
                 Err(e) => return Err(e),

@@ -76,7 +76,7 @@ pub const THUMB_SIZE: (u32, u32) = (320, 200);
 /// Application data folder; unit tests stay out of the user's real one.
 pub(crate) fn app_dir() -> Option<PathBuf> {
     if cfg!(test) {
-        Some(std::env::temp_dir().join(format!("ddc-f1-app-{}", std::process::id())))
+        Some(ddc_model::temp_dir().join(format!("ddc-f1-app-{}", ddc_model::process_id())))
     } else {
         crate::gfx::data_dir()
     }
@@ -160,7 +160,7 @@ impl WorkFile {
             .map_or(0, |d| d.as_millis());
         let path = dir.join(format!(
             "{}-{}-{ms}.{PROJECT_EXT}",
-            std::process::id(),
+            ddc_model::process_id(),
             SEQ.fetch_add(1, Ordering::Relaxed)
         ));
         // without the lock a later start could take this live file for a dead one
@@ -526,6 +526,11 @@ impl ProjectState {
 
     pub fn read_only(&self) -> bool {
         self.read_only
+    }
+
+    /// Number of this model in the process: tells unsaved projects apart, which have no path.
+    pub(crate) fn model_no(&self) -> u64 {
+        self.model
     }
 
     /// The damaged file this unbound copy was restored for, until a Save As binds it.

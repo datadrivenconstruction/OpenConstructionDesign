@@ -27,7 +27,7 @@ const SIDE_W: f32 = 176.0;
 /// Width of the right pane (the picked family).
 const DETAILS_W: f32 = 340.0;
 /// Card of the grid and its thumbnail.
-const CARD_W: f32 = 132.0;
+const CARD_W: f32 = 168.0;
 const CARD_H: f32 = 176.0;
 const THUMB: u32 = thumb::SIZE;
 /// New thumbnails rendered per frame; the rest follow on the next frames.
@@ -710,7 +710,7 @@ fn card(
     tui.spacing_mut().item_spacing.y = space::XXS;
     // two lines before the cut: a long family name stays readable in the grid
     widgets::wrapped_label(&mut tui, &family_label(cat, &e.fam.name), th.font(Role::Small), s.text_primary, 2);
-    kit::elided_weak(&mut tui, &category_label(cat, e.fam.category.name()));
+    widgets::elided_label(&mut tui, &category_label(cat, e.fam.category.name()), th.font(Role::Small), s.text_secondary);
     if let Some(pk) = pick_of(e, None) {
         resp.dnd_set_drag_payload(pk);
     }

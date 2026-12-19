@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Rækker ikke vist: {n}",
  "sheets.paper.warn_hidden": "„{title}“: rækker ikke vist: {n}",
  "sheets.paper.warn_clipped": "„{title}“: tekst afskåret i rækker: {n}",
+ "sheets.paper.warn_heavy": "„{title}“: modellen er for stor til én visning; objekter, der mangler eller ikke skjuler noget bag sig: {n}",
  "sheets.paper.warn_revisions": "Ældre revisioner ikke vist: {n}",
  "sheets.print.hint": "Felter: {number}, {name}",
  "sheets.print.progress": "{n} af {of}: {sheet}",

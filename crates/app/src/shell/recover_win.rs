@@ -301,7 +301,7 @@ pub fn snapshot_name(project: Option<&Path>, read_only: bool, first: bool) -> St
     if owner.is_some() || (first && !read_only) {
         base
     } else {
-        format!("{base}.i{}", std::process::id())
+        format!("{base}.i{}", ddc_model::process_id())
     }
 }
 
@@ -316,7 +316,7 @@ pub fn recovered_name(bad: &Path, first: bool) -> String {
     if first {
         base
     } else {
-        format!("{base}.i{}", std::process::id())
+        format!("{base}.i{}", ddc_model::process_id())
     }
 }
 
@@ -449,7 +449,7 @@ pub fn begin_session(folder: &Path) -> bool {
     let lock = folder.join(SESSION_LOCK);
     let crashed = lock.exists();
     let _ = std::fs::create_dir_all(folder);
-    let _ = std::fs::write(&lock, std::process::id().to_string());
+    let _ = std::fs::write(&lock, ddc_model::process_id().to_string());
     crashed
 }
 
@@ -460,7 +460,7 @@ pub fn end_session(folder: &Path) {
 
 /// Clean exit of this window: nobody will offer its own snapshots any more.
 fn remove_instance_snapshots(folder: &Path) {
-    let tag = format!(".i{}.snap-", std::process::id());
+    let tag = format!(".i{}.snap-", ddc_model::process_id());
     for e in std::fs::read_dir(folder).into_iter().flatten().flatten() {
         if e.file_name().to_string_lossy().contains(&tag) {
             let _ = std::fs::remove_file(e.path());
@@ -862,8 +862,8 @@ impl EditorApp {
     }
 
     /// Every frame: schedule a snapshot, write the scheduled one, remind about saving.
-    pub(super) fn autosave_tick(&mut self, ctx: &egui::Context) {
-        if !self.prefs.autosave {
+    pub(crate) fn autosave_tick(&mut self, ctx: &egui::Context) {
+        if !self.autosave_on() {
             return;
         }
         if self.autosave.job.is_some() {
@@ -1010,11 +1010,16 @@ impl EditorApp {
         }
     }
 
+    /// Snapshots are wanted and have a folder to go to; the browser has none.
+    fn autosave_on(&self) -> bool {
+        self.prefs.autosave && self.prefs.autosave_folder().is_some()
+    }
+
     /// Autosave indicator text and an error flag.
     pub fn autosave_label(&self) -> (String, bool) {
         let c = &self.sh.cat;
         let a = &self.autosave;
-        if !self.prefs.autosave {
+        if !self.autosave_on() {
             return (c.t("autosave.off"), false);
         }
         if a.failed.is_some() {

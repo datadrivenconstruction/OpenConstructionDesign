@@ -23,11 +23,13 @@ pub use bridge::export_from;
 pub use bridge::{dropped_kind, import_into, ImportReport};
 #[cfg(any(test, feature = "dxf-write"))]
 pub use comp_blocks::{append_components, attr_tag, category_layer, CompBlocksReport};
+pub use annot::ImageRef;
 pub use entities::*;
 pub use expand::{
     block_kind, expand_inserts, BlockKind, ExpandOptions, ExpandReport, Expanded, InsertHint,
     InsertInfo,
 };
+pub(crate) use expand::{extra_f, unflip};
 pub use lower::{Fill, LowerReport, PatLine};
 pub use reader::{
     read_bytes, read_bytes_with, read_file, read_file_ctl, read_file_with, read_str,
@@ -36,6 +38,32 @@ pub use reader::{
 pub use text::{decode_unicode, mtext_lines, mtext_plain, text_plain};
 #[cfg(any(test, feature = "dxf-write"))]
 pub use writer::{check_text_round_trip, write_file, write_string};
+
+/// Reads the solids of the document ahead, on the thread of a job: an import then finds them
+/// ready. `c` counts them and carries the cancel.
+pub fn read_solids(doc: &DxfDocument, c: &crate::job::Progress) -> Result<(), DxfError> {
+    let all = || {
+        let lists = doc.blocks.iter().map(|b| &b.entities).chain(std::iter::once(&doc.entities));
+        lists.flatten().filter_map(|e| match e {
+            Entity::Unknown(r) if crate::acis::record::is_solid(r) => Some(r),
+            _ => None,
+        })
+    };
+    let n = all().count() as u64;
+    if n == 0 {
+        return Ok(());
+    }
+    c.set_total(n);
+    for (k, r) in all().enumerate() {
+        if c.is_cancelled() {
+            return Err(DxfError(crate::job::CANCELLED.into()));
+        }
+        c.set(k as u64);
+        crate::acis::record::body(r);
+    }
+    c.set(n);
+    Ok(())
+}
 
 /// True when this build includes the native .dwg reader (`src/dwg`, detected by build.rs).
 pub const DWG_SUPPORTED: bool = cfg!(ddc_dwg);
@@ -163,9 +191,19 @@ pub struct DxfDocument {
     pub blocks: Vec<Block>,
     pub entities: Vec<Entity>,
     pub other_sections: Vec<RawSection>,
+    /// What the reader met but could not carry into this document (DWG only): kind, count.
+    pub unread: std::collections::BTreeMap<String, usize>,
 }
 
 impl DxfDocument {
+    /// External references whose file is not loaded: the picture they hold is not in this file.
+    pub fn xrefs(&self) -> impl Iterator<Item = &str> {
+        self.blocks
+            .iter()
+            .filter(|b| b.flags & 4 != 0 && b.entities.is_empty())
+            .map(|b| b.name.as_str())
+    }
+
     fn header_pair(&self, name: &str, code: i32) -> Option<&Pair> {
         self.header
             .iter()
@@ -258,3 +296,5 @@ pub fn units_meters(code: i32) -> Option<f64> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_fidelity;

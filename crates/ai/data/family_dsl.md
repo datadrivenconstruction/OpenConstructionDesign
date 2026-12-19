@@ -16,6 +16,8 @@ ifc IfcFurniture TABLE        # optional
 param Width length type 1600mm
 param LegH length type = Height - Top      # formula
 param Material material type "Oak"
+table Sizes cols(key DN length mm, D length mm, N int) rows(50, 165, 4; 80, 200, 8)  # see `table`
+param D length type = lookup(Sizes, D, DN)  # also lookup_lower, lookup_upper, lookup_linear
 ref Left x = -Width / 2       # reference plane
 type "1600x800" Width=1600mm, Depth=800mm
 extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(medium, fine, 3d)
@@ -32,6 +34,10 @@ plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1
 ```
 
 `void` on a body subtracts its volume.
+
+A catalogue is one `table`, never nested if(): rows end with `;`, an empty cell is blank, a text is quoted, a length
+column names its unit. Several `key` columns: `lookup(T, Col, key1, key2)`. `lookup` wants the exact key, `lookup_lower` and
+`lookup_upper` take the nearest row, `lookup_linear` interpolates. Only `param` and `ref` formulas read tables.
 
 Systems: supply_air return_air exhaust_air cold_water hot_water sanitary heating chilled_water sprinkler power
 medical_gas; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool type true`. `blend` outlines need

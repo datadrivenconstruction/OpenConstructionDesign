@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Не показано строк: {n}",
  "sheets.paper.warn_hidden": "«{title}»: не показано строк: {n}",
  "sheets.paper.warn_clipped": "«{title}»: текст обрезан в строках: {n}",
+ "sheets.paper.warn_heavy": "«{title}»: модель слишком велика для одного вида; объекты не показаны или не закрывают то, что за ними: {n}",
  "sheets.paper.warn_revisions": "Не показано старых ревизий: {n}",
  "sheets.print.hint": "Поля: {number}, {name}",
  "sheets.print.progress": "{n} из {of}: {sheet}",
