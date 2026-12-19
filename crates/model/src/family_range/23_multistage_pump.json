@@ -29,7 +29,7 @@
   {"name": "TieRods", "extrude": {"circle": ["Ds/2+14mm", 0, 7]}, "z": [120, "Z1+20mm"], "pattern": "polar(4, 0, 0)", "material": "Galvanised steel", "detail": ["medium", "fine"]},
   {"name": "Head", "extrude": {"circle": [0, 0, "Ds/2+22mm"]}, "z": ["Z1", "Z1+30mm"], "round": [4], "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "Lantern", "extrude": {"ring": [0, 0, "Ds/2", "Ds/2-12mm"]}, "z": ["Z1+30mm", "Z2"], "mat": "Steel", "detail": ["medium", "fine"]},
-  {"name": "LanternWindows", "extrude": {"rect": [-35, "Z1+50mm", 35, "Z2-20mm"]}, "z": ["-Ds", "Ds"], "void": true, "dir": "y", "detail": ["medium", "fine"]},
+  {"name": "LanternWindows", "extrude": {"rect": [-35, "Z1+50mm", 35, "Z2-20mm"]}, "z": ["-Ds/2", "Ds/2"], "void": true, "dir": "y", "detail": ["medium", "fine"]},
   {"name": "Coupling", "extrude": {"circle": [0, 0, 28]}, "z": ["Z1+30mm", "Z2"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
   {"name": "MotorFlange", "extrude": {"circle": [0, 0, "Dm/2"]}, "z": ["Z2", "Z2+16mm"], "mat": "Motor", "detail": ["medium", "fine"]},
   {"name": "MotorBody", "extrude": {"circle": [0, 0, "Dm/2-14mm"]}, "z": ["Z2+16mm", "Z2+Hm-50mm"], "mat": "Motor", "detail": ["medium", "fine"]},

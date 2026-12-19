@@ -133,7 +133,8 @@ impl Curve {
     }
 }
 
-/// Outline moved inwards by `d`, same vertex count; `None` when an edge would vanish or turn over.
+/// Outline moved inwards by `d`, same vertex count. Edges that vanish on the way (the arc of a
+/// corner no larger than `d`) close to one point; `None` when nothing is left.
 pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
     if d <= 0.0 {
         return Some(p.to_vec());
@@ -153,7 +154,40 @@ pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
         let j = (k + 1) % n;
         (out[j] - out[k]).dot(p[j] - p[k]) > 0.0
     });
-    (kept && poly::area(&out) > 1e-12).then_some(out)
+    if kept {
+        return (poly::area(&out) > 1e-12).then_some(out);
+    }
+    let mut live: Vec<usize> = (0..n).filter(|&k| (p[(k + 1) % n] - p[k]).len() > 1e-12).collect();
+    loop {
+        let m = live.len();
+        if m < 3 {
+            return None;
+        }
+        // where the moved lines of two neighbouring edges meet
+        let meet = |a: usize, b: usize| -> Option<V2> {
+            let (u, v) = (p[(a + 1) % n] - p[a], p[(b + 1) % n] - p[b]);
+            let (s, t) = (p[a] + normal(a) * d, p[b] + normal(b) * d);
+            let x = u.cross(v);
+            if x.abs() < 1e-9 * u.len() * v.len() {
+                return (u.dot(v) > 0.0 && (t - s).cross(u).abs() < 1e-9 * u.len()).then_some(t);
+            }
+            Some(s + u * ((t - s).cross(v) / x))
+        };
+        let at = (0..m).map(|i| meet(live[(i + m - 1) % m], live[i])).collect::<Option<Vec<V2>>>()?;
+        // the edge that turned over most goes first
+        let left = |i: usize| {
+            let e = p[(live[i] + 1) % n] - p[live[i]];
+            (at[(i + 1) % m] - at[i]).dot(e) / e.dot(e)
+        };
+        let worst = (0..m).min_by(|a, b| left(*a).total_cmp(&left(*b)))?;
+        if left(worst) < 1e-9 {
+            live.remove(worst);
+            continue;
+        }
+        // vertex k lies between the last live edge before it and the next one from it
+        let out: Vec<V2> = (0..n).map(|k| at[live.iter().position(|&e| e >= k).unwrap_or(0)]).collect();
+        return (poly::area(&at) > 1e-12).then_some(out);
+    }
 }
 
 /// A loft with evaluated sizes; sections have equal vertex counts, `z` grows.

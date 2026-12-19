@@ -12,17 +12,17 @@
   {"name": "Case", "type": "material", "default": "White plastic"}
  ],
  "forms": [
-  {"name": "Coarse", "extrude": {"rect": ["-W/2", "-D", "W/2", 0]}, "z": ["Zm-H/2", "Zm+H/2"], "mat": "Case", "detail": "coarse"},
-  {"name": "Housing", "extrude": {"rrect": ["-W/2", "Zm-H/2", "W/2", "Zm+H/2", 50]}, "z": ["-D", 0], "dir": "y", "round": [18], "mat": "Case", "detail": ["medium", "fine"]},
-  {"name": "FrontPanel", "extrude": {"rrect": ["-W/2+25mm", "Zm-H/2+60mm", "W/2-25mm", "Zm+H/2-25mm", 30]}, "z": ["-D-4mm", "-D+5mm"], "dir": "y", "round": [2], "material": "Black glass", "detail": ["medium", "fine"]},
-  {"name": "LightBar", "extrude": {"rrect": [-60, "Zm+H/2-60mm", 60, "Zm+H/2-52mm", 4]}, "z": ["-D-6mm", "-D-3mm"], "dir": "y", "material": "Green light", "detail": "fine"},
-  {"name": "Holster", "extrude": {"circle": [0, "Zm-H/2+40mm", 32]}, "z": ["-D-40mm", "-D+5mm"], "dir": "y", "round": [6], "material": "Black plastic", "detail": ["medium", "fine"]},
-  {"name": "CableLoop1", "revolve": {"circle": [150, "-D/2-10mm", "Cable/2"]}, "axis": [0, "Zm-H/2-100mm"], "dir": "y", "material": "Black rubber", "detail": ["medium", "fine"]},
-  {"name": "CableLoop2", "revolve": {"circle": [170, "-D/2+18mm", "Cable/2"]}, "axis": [0, "Zm-H/2-115mm"], "dir": "y", "material": "Black rubber", "detail": ["medium", "fine"]},
-  {"name": "Hook", "extrude": {"rect": [-25, "-D", 25, -1]}, "z": ["Zm-H/2-30mm", "Zm-H/2"], "round": [8], "mat": "Case", "detail": ["medium", "fine"]}
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": ["Zm-H/2", "Zm+H/2"], "mat": "Case", "detail": "coarse"},
+  {"name": "Housing", "extrude": {"rrect": ["-W/2", "Zm-H/2", "W/2", "Zm+H/2", 50]}, "z": [0, "D"], "dir": "y", "round": [18], "mat": "Case", "detail": ["medium", "fine"]},
+  {"name": "FrontPanel", "extrude": {"rrect": ["-W/2+25mm", "Zm-H/2+60mm", "W/2-25mm", "Zm+H/2-25mm", 30]}, "z": ["D-5mm", "D+4mm"], "dir": "y", "round": [2], "material": "Black glass", "detail": ["medium", "fine"]},
+  {"name": "LightBar", "extrude": {"rrect": [-60, "Zm+H/2-60mm", 60, "Zm+H/2-52mm", 4]}, "z": ["D+3mm", "D+6mm"], "dir": "y", "material": "Green light", "detail": "fine"},
+  {"name": "Holster", "extrude": {"circle": [0, "Zm-H/2+40mm", 32]}, "z": ["D-5mm", "D+40mm"], "dir": "y", "round": [6], "material": "Black plastic", "detail": ["medium", "fine"]},
+  {"name": "CableLoop1", "revolve": {"circle": [150, "D/2+10mm", "Cable/2"]}, "axis": [0, "Zm-H/2-100mm"], "dir": "y", "material": "Black rubber", "detail": ["medium", "fine"]},
+  {"name": "CableLoop2", "revolve": {"circle": [170, "D/2-18mm", "Cable/2"]}, "axis": [0, "Zm-H/2-115mm"], "dir": "y", "material": "Black rubber", "detail": ["medium", "fine"]},
+  {"name": "Hook", "extrude": {"rect": [-25, 1, 25, "D"]}, "z": ["Zm-H/2-30mm", "Zm-H/2"], "round": [8], "mat": "Case", "detail": ["medium", "fine"]}
  ],
  "connectors": [
-  {"name": "Supply", "kind": "conduit", "at": [0, "-D/2", "Zm+H/2"], "dir": [0, 0, 1], "size": 32, "system": "power"}
+  {"name": "Supply", "kind": "conduit", "at": [0, "D/2", "Zm+H/2"], "dir": [0, 0, 1], "size": 32, "system": "power"}
  ],
  "sizes": {"params": ["W", "H", "D"], "rows": {"11 kW": [240, 360, 110], "22 kW": [280, 440, 130], "Double": [480, 440, 140]}}
 }

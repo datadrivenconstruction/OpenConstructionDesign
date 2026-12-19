@@ -13,7 +13,7 @@
  "forms": [
   {"name": "Coarse", "extrude": {"circle": [0, 0, "D/2"]}, "z": [0, "H"], "mat": "Body", "detail": "coarse"},
   {"name": "Skirt", "extrude": {"ring": [0, 0, "D/2", "D/2-3mm"]}, "z": [80, "H-170mm"], "mat": "Body", "detail": ["medium", "fine"]},
-  {"name": "Perforation", "extrude": {"circle": [0, 160, 9]}, "z": ["D/2-10mm", "D/2+10mm"], "void": true, "dir": "x", "pattern": "polar(Cols, 0, 0) array(Rows, 0mm, 0mm, (H - 330mm) / (Rows - 1))", "detail": "fine"},
+  {"name": "Perforation", "extrude": {"circle": [0, 160, 9]}, "z": ["D/2-10mm", "D/2+5mm"], "void": true, "dir": "x", "pattern": "polar(Cols, 0, 0) array(Rows, 0mm, 0mm, (H - 330mm) / (Rows - 1))", "detail": "fine"},
   {"name": "Liner", "extrude": {"ring": [0, 0, "D/2-25mm", "D/2-27mm"]}, "z": [90, "H-180mm"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
   {"name": "LinerFloor", "extrude": {"circle": [0, 0, "D/2-25mm"]}, "z": [85, 90], "material": "Galvanised steel", "detail": ["medium", "fine"]},
   {"name": "Foot", "extrude": {"circle": [0, 0, "D/2-40mm"]}, "z": [0, 85], "material": "Black steel", "detail": ["medium", "fine"]},

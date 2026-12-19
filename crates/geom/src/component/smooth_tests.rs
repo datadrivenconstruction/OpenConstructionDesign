@@ -186,3 +186,28 @@ fn the_toilet_text_is_several_times_shorter() {
     close(vol(new), vol(old), 0.05);
     assert!(new.len() * 4 < old.len(), "{} vs {}", new.len(), old.len());
 }
+
+#[test]
+fn an_edge_may_be_rounded_as_much_as_the_corner_and_more() {
+    let build = |t: &str, lod| {
+        let f = Family::parse(&format!("family B\nextrude P {t}\n")).unwrap();
+        f.build(&f.resolve(&[], &[]).unwrap(), lod)
+    };
+    for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+        // corner and edges of one radius: a box grown by a ball
+        let b = build("rrect(0, 0, 100mm, 60mm, 6mm) z(0, 40mm) round(6mm)", lod).unwrap();
+        let (a, w, h, r) = (0.088, 0.048, 0.028, 0.006f64);
+        let pi = std::f64::consts::PI;
+        let want = a * w * h + 2.0 * r * (a * w + w * h + h * a) + pi * r * r * (a + w + h) + 4.0 / 3.0 * pi * r.powi(3);
+        close(b.volume, want, 1e-3);
+        // an edge larger than the corner closes it to a point
+        let c = build("rrect(0, 0, 100mm, 60mm, 3mm) z(0, 40mm) round(12mm)", lod).unwrap();
+        assert!(c.volume < 0.1 * 0.06 * 0.04 && c.volume > 0.076 * 0.036 * 0.04, "{}", c.volume);
+        let p = |i: u32| c.mesh.positions[i as usize];
+        let v: f64 = c.mesh.triangles.iter().map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2]))) / 6.0).sum();
+        close(v, c.volume, 0.02);
+        // more than half the width leaves nothing
+        let m = build("rrect(0, 0, 100mm, 20mm, 3mm) z(0, 40mm) round(12mm)", lod).map(|b| b.volume).unwrap_err().to_string();
+        assert!(m.contains("larger than the outline allows"), "{m}");
+    }
+}

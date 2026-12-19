@@ -174,3 +174,13 @@ fn arcs_and_repeated_points_come_through_the_definition() {
     let r = crate::family_define::family_def_from_json(&bad).unwrap_err();
     assert!(r.path == "/forms/3/path/2" && r.msg.contains("between points stand"), "{r:?}");
 }
+
+#[test]
+fn bare_numbers_of_a_turn_take_their_units() {
+    let p = prepare(&json!({
+        "name": "Flap", "category": "generic", "unit": "mm",
+        "forms": [{"name": "Lid", "extrude": {"rect": [0, 0, 400, 300]}, "z": [100, 110], "turn": [35, 20, 100, "x"]}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["turn"], json!(["35deg", "20mm", "100mm", "x"]));
+}

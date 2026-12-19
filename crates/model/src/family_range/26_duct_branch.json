@@ -15,8 +15,8 @@
  "forms": [
   {"name": "Coarse", "extrude": {"rect": [0, "-W/2", "R+Wb", "W/2"]}, "z": ["-H/2", "H/2"], "mat": "Sheet", "detail": "coarse"},
   {"name": "Inlet", "extrude": {"frame": ["-W/2", "-H/2", "W/2", "H/2", 1]}, "z": [-150, 0], "dir": "x", "mat": "Sheet", "detail": ["medium", "fine"]},
-  {"name": "BendLeft", "revolve": {"frame": ["R", "-H/2", "R+Wb", "H/2", 1]}, "axis": [0, "W/2+R-Wb+Wb"], "angle": "-Angle", "turn": ["-90deg", 0, "W/2+R"], "mat": "Sheet", "detail": ["medium", "fine"]},
-  {"name": "BendRight", "revolve": {"frame": ["R", "-H/2", "R+Wb", "H/2", 1]}, "axis": [0, "-W/2-R"], "angle": "Angle", "turn": ["90deg", 0, "-W/2-R"], "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "BendLeft", "revolve": {"frame": ["R", "-H/2", "R+Wb", "H/2", 1]}, "axis": [0, "W/2+R"], "angle": "Angle", "turn": ["-90deg", 0, "W/2+R"], "mat": "Sheet", "detail": ["medium", "fine"]},
+  {"name": "BendRight", "revolve": {"frame": ["R", "-H/2", "R+Wb", "H/2", 1]}, "axis": [0, "-W/2-R"], "angle": "Angle", "turn": ["90deg - Angle", 0, "-W/2-R"], "mat": "Sheet", "detail": ["medium", "fine"]},
   {"name": "Flange", "extrude": {"frame": ["-W/2-20mm", "-H/2-20mm", "W/2+20mm", "H/2+20mm", 20]}, "z": [-154, -150], "dir": "x", "mat": "Sheet", "detail": ["medium", "fine"]}
  ],
  "connectors": [

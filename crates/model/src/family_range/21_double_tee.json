@@ -18,7 +18,7 @@
   {"name": "Coarse", "extrude": {"rect": ["-W/2", 0, "W/2", "L"]}, "z": ["-H", 0], "mat": "Concrete", "detail": "coarse"},
   {"name": "Flange", "extrude": {"rect": ["-W/2", 0, "W/2", "L"]}, "z": ["-Tf", 0], "chamfer": "10mm", "mat": "Concrete", "detail": ["medium", "fine"]},
   {"name": "Webs", "extrude": {"poly": [["-Sp/2-Wt/2", "-Tf"], ["-Sp/2+Wt/2", "-Tf"], ["-Sp/2+Wb/2", "-H"], ["-Sp/2-Wb/2", "-H"]]}, "z": [0, "L"], "dir": "y", "pattern": "array(2, Sp, 0mm, 0mm)", "mat": "Concrete", "detail": ["medium", "fine"]},
-  {"name": "EndNotches", "extrude": {"rect": ["-W/2", -1, "W/2", "Notch"]}, "z": ["-H-1mm", "-H*0.6"], "void": true, "pattern": "array(2, 0mm, L - Notch + 1mm, 0mm)", "detail": ["medium", "fine"]},
+  {"name": "EndNotches", "extrude": {"rect": ["-W/2", 0, "W/2", "Notch"]}, "z": ["-H", "-H*0.6"], "void": true, "pattern": "array(2, 0mm, L - Notch, 0mm)", "detail": ["medium", "fine"]},
   {"name": "BearingPads", "extrude": {"rect": ["-Sp/2-Wb/2+10mm", 20, "-Sp/2+Wb/2-10mm", "Notch-20mm"]}, "z": ["-H*0.6-15mm", "-H*0.6"], "pattern": "grid(2, 2, Sp, L - Notch)", "material": "Black rubber", "detail": ["medium", "fine"]},
   {"name": "LiftLoops", "sweep": {"circle": [0, 0, 8]}, "path": [["-Sp/2-80mm", "L*0.15", -50], ["-Sp/2-80mm", "L*0.15", 70], ["-Sp/2+80mm", "L*0.15", 70], ["-Sp/2+80mm", "L*0.15", -50]], "bend": 60, "pattern": "grid(2, 2, Sp, L * 0.7)", "material": "Rebar", "detail": "fine"},
   {"name": "Strands", "extrude": {"circle": ["-Sp/2", "-H*0.6+60mm", 6.5]}, "z": [-40, "L+40mm"], "dir": "y", "pattern": "array(3, 0mm, 0mm, 50mm) array(2, Sp, 0mm, 0mm)", "material": "Rebar", "detail": "fine"}
