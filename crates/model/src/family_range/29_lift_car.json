@@ -1,0 +1,38 @@
+{
+ "name": "Passenger lift car with doors",
+ "category": "equipment",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 1100},
+  {"name": "D", "type": "length", "default": 1400},
+  {"name": "H", "type": "length", "default": 2200},
+  {"name": "DoorW", "type": "length", "default": 900},
+  {"name": "Open", "type": "length", "default": 600, "scope": "instance", "min": 0, "max": 900},
+  {"name": "Wall", "type": "material", "default": "Brushed stainless steel"},
+  {"name": "Trim", "type": "material", "default": "Black plastic"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2-50mm", 0, "W/2+50mm", "D+50mm"]}, "z": [-100, "H+100mm"], "mat": "Wall", "detail": "coarse"},
+  {"name": "Floor", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": [-100, 0], "material": "Grey stone", "detail": ["medium", "fine"]},
+  {"name": "SideWalls", "extrude": {"rect": ["-W/2-30mm", 60, "-W/2", "D"]}, "z": [-100, "H"], "pattern": "array(2, W + 30mm, 0mm, 0mm)", "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "RearWall", "extrude": {"rect": ["-W/2-30mm", "D", "W/2+30mm", "D+30mm"]}, "z": [-100, "H"], "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "Ceiling", "extrude": {"rect": ["-W/2-30mm", 0, "W/2+30mm", "D+30mm"]}, "z": ["H", "H+60mm"], "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "CeilingLights", "extrude": {"circle": ["-W/4", "D*0.25", 45]}, "z": ["H-6mm", "H+1mm"], "pattern": "grid(2, 3, W / 2, D / 4)", "material": "Opal glass", "detail": ["medium", "fine"]},
+  {"name": "FrontReturns", "extrude": {"poly": [["-W/2-30mm", 0], ["-DoorW/2", 0], ["-DoorW/2", 60], ["-W/2-30mm", 60]]}, "z": [-100, "H"], "pattern": "polar(1, 0, 0)", "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "FrontReturnR", "extrude": {"rect": ["DoorW/2", 0, "W/2+30mm", 60]}, "z": [-100, "H"], "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "DoorLeft", "extrude": {"rect": ["-DoorW/2-Open/2", -35, "-Open/2", -5]}, "z": [0, "H-100mm"], "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "DoorRight", "extrude": {"rect": ["Open/2", -35, "DoorW/2+Open/2", -5]}, "z": [0, "H-100mm"], "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "Handrail", "sweep": {"circle": [0, 0, 19]}, "path": [["-W/2", 100, 900], ["-W/2+70mm", 100, 900], ["-W/2+70mm", "D-70mm", 900], ["W/2-70mm", "D-70mm", 900], ["W/2-70mm", 100, 900], ["W/2", 100, 900]], "bend": 40, "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "ControlPanel", "extrude": {"rrect": [250, 850, 480, 1500, 8]}, "z": ["W/2-12mm", "W/2"], "dir": "x", "chamfer": "2mm", "mat": "Wall", "detail": ["medium", "fine"]},
+  {"name": "CallButtons", "extrude": {"circle": [330, 950, 15]}, "z": ["W/2-18mm", "W/2-11mm"], "dir": "x", "pattern": "array(2, 0mm, 70mm, 0mm) array(5, 0mm, 0mm, 70mm)", "material": "White light", "detail": ["medium", "fine"]},
+  {"name": "Display", "extrude": {"rrect": [300, 1350, 430, 1440, 5]}, "z": ["W/2-14mm", "W/2-11mm"], "dir": "x", "material": "Black glass", "detail": ["medium", "fine"]},
+  {"name": "Mirror", "extrude": {"rect": ["-W/2+100mm", "D-6mm", "W/2-100mm", "D"]}, "z": [1000, "H-100mm"], "material": "Mirror", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"rect": ["-W/2", 0, "W/2", "D"]},
+  {"line": ["-W/2", 0, "W/2", "D"]},
+  {"line": ["W/2", 0, "-W/2", "D"]}
+ ],
+ "sizes": {"params": ["W", "D", "DoorW"], "rows": {"450 kg": [1000, 1250, 800], "630 kg": [1100, 1400, 900], "1000 kg": [1100, 2100, 900], "1600 kg": [1400, 2400, 1100]}}
+}

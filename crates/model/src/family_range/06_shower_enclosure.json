@@ -1,0 +1,38 @@
+{
+ "name": "Corner shower enclosure with tray",
+ "category": "plumbing",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 900},
+  {"name": "D", "type": "length", "default": 900},
+  {"name": "H", "type": "length", "default": 2000},
+  {"name": "TrayH", "type": "length", "default": 40},
+  {"name": "Open", "type": "angle", "default": 0, "scope": "instance", "min": 0, "max": 90},
+  {"name": "Glass", "type": "material", "default": "Clear glass"},
+  {"name": "Trim", "type": "material", "default": "Chrome"},
+  {"name": "DN", "type": "length", "default": 40}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": [0, 0, "W", "D"]}, "z": [0, "H"], "mat": "Glass", "detail": "coarse"},
+  {"name": "Tray", "extrude": {"rrect": [0, 0, "W", "D", 25]}, "z": [0, "TrayH"], "round": [8], "material": "White acrylic", "detail": ["medium", "fine"]},
+  {"name": "TrayRecess", "extrude": {"rrect": [50, 50, "W-50mm", "D-50mm", 30]}, "z": [18, "TrayH+1mm"], "void": true, "detail": ["medium", "fine"]},
+  {"name": "FixedPane", "extrude": {"rect": ["W-8mm", 0, "W", "D"]}, "z": ["TrayH", "H"], "mat": "Glass", "detail": ["medium", "fine"]},
+  {"name": "SidePane", "extrude": {"rect": [0, 0, "W*0.35", 8]}, "z": ["TrayH", "H"], "mat": "Glass", "detail": ["medium", "fine"]},
+  {"name": "Door", "extrude": {"rect": ["W*0.35+4mm", 0, "W-12mm", 8]}, "z": ["TrayH+8mm", "H-8mm"], "turn": ["-Open", "W*0.35+4mm", 4], "mat": "Glass", "detail": ["medium", "fine"]},
+  {"name": "Hinges", "extrude": {"rect": ["W*0.35-25mm", -6, "W*0.35+45mm", 14]}, "z": ["TrayH+200mm", "TrayH+260mm"], "pattern": "array(2, 0mm, 0mm, H - TrayH - 460mm)", "mat": "Trim", "detail": ["medium", "fine"]},
+  {"name": "WallProfiles", "extrude": {"rect": ["W-20mm", "D-15mm", "W+2mm", "D"]}, "z": ["TrayH", "H"], "mat": "Trim", "detail": ["medium", "fine"]},
+  {"name": "Grip", "sweep": {"circle": [0, 0, 8]}, "path": [["W-70mm", 0, "H/2-150mm"], ["W-70mm", -45, "H/2-150mm"], ["W-70mm", -45, "H/2+150mm"], ["W-70mm", 0, "H/2+150mm"]], "bend": 15, "turn": ["-Open", "W*0.35+4mm", 4], "mat": "Trim", "detail": ["medium", "fine"]},
+  {"name": "StabiliserBar", "extrude": {"circle": ["W*0.35", "H-20mm", 9]}, "z": [0, "D"], "dir": "y", "mat": "Trim", "detail": "fine"},
+  {"name": "DrainCover", "extrude": {"circle": ["W/2", "D/2", 45]}, "z": [18, 22], "round": [2], "mat": "Trim", "detail": ["medium", "fine"]}
+ ],
+ "connectors": [
+  {"name": "Waste_out", "kind": "pipe", "at": ["W/2", "D/2", 0], "dir": [0, 0, -1], "size": "DN", "system": "sanitary", "side": "outlet"}
+ ],
+ "symbols": [
+  {"rect": [0, 0, "W", "D"]},
+  {"line": [50, 50, "W-50mm", "D-50mm"]},
+  {"line": ["W-50mm", 50, 50, "D-50mm"]}
+ ],
+ "sizes": {"params": ["W", "D"], "rows": {"800x800": [800, 800], "900x900": [900, 900], "1200x900": [1200, 900]}}
+}

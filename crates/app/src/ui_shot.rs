@@ -43,6 +43,7 @@
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
+//!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
@@ -142,6 +143,7 @@ const ACTIONS: &[&str] = &[
     "table-demo",
     "pc-demo",
     "coverage-demo",
+    "range-demo",
     "area-plan",
     "area-cat",
     "area-sheet",
@@ -888,12 +890,17 @@ pub fn run(
                 let r = (((b[1].0 - b[0].0).powi(2) + (b[1].1 - b[0].1).powi(2) + (b[1].2 - b[0].2).powi(2)).sqrt() / 2.0) as f32;
                 let cam = &mut app.view.camera;
                 cam.target = c;
-                // the bounding sphere fills about nine tenths of the frame height
-                cam.distance = (r.max(0.02) / (cam.fov_y / 2.0).tan() * 1.1).clamp(0.05, 1.0e6);
+                // the bounding sphere fills about eight tenths of the frame height
+                cam.distance = (r.max(0.02) / (cam.fov_y / 2.0).tan() * 1.25).clamp(0.05, 1.0e6);
             }
             "coverage-demo" => {
                 let k = s.arg.trim().parse().map_err(|_| err("coverage-demo N"))?;
                 crate::shot_scenes::coverage_family(&mut app.ed, k).map_err(|e| err(&e))?;
+                app.plan.fit(&app.ed);
+            }
+            "range-demo" => {
+                let k = s.arg.trim().parse().map_err(|_| err("range-demo N"))?;
+                crate::shot_scenes::range_family(&mut app.ed, k).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
             "pc-demo" => {
@@ -1155,6 +1162,23 @@ shot a.png").unwrap_err().contains("line 1"));
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         assert!(crate::shot_scenes::coverage_family(&mut ed, n + 1).is_err());
         assert!(parse("coverage-demo 3\nrun view.3d\nshot a.png\n").is_ok());
+    }
+
+    /// Every product of the family range set places alone too.
+    #[test]
+    fn range_demo_places_each_product_of_the_set() {
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
+        let n = ddc_model::family_range::SET.len();
+        let mut bad = vec![];
+        for k in 1..=n {
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            match crate::shot_scenes::range_family(&mut ed, k) {
+                Ok(()) => assert_eq!(ed.model.components(None).unwrap().len(), 1, "{k}"),
+                Err(e) => bad.push(format!("{k}: {e}")),
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+        assert!(parse("range-demo 3\nrun view.3d\nshot a.png\n").is_ok());
     }
 
     #[test]
