@@ -764,8 +764,8 @@ fn check_tree(s: &Storey, tree: &Tree, laid: &RoutedIndex) {
 fn a_branch_goes_round_the_riser_of_its_tree() {
     let ix = Index::new(vec![]);
     let mut rules = Rules::new(0.1, 0.4, vec![3.2, 2.6], (v2(0.0, 0.0), v2(10.0, 10.0)));
-    rules.level_tees = true;
-    let (foot, top) = (v3(5.0, 5.0, 0.0), v3(5.0, 5.0, 3.2));
+    // too short for a tee between its ends
+    let (foot, top) = (v3(5.0, 5.0, 2.5), v3(5.0, 5.0, 3.2));
     rules.open_end = Some(top);
     let src = Source::Lines(vec![(foot, top)]);
     let to = [v3(9.0, 5.0, 3.2), v3(1.0, 5.0, 2.6)].map(|at| Terminal { at, dir: None });
