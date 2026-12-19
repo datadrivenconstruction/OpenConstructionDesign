@@ -24,7 +24,7 @@ extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(me
 revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
 sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
-loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm)  # any outlines; smooth(1|2|3), path(x,y,z per outline)
+loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm) smooth(3)  # any outlines: smooth(1|2|3), path(x,y,z per outline)
 loft Shade circle(0,0,R) circle(0,0,r) z(0, H) thick(3mm) side(in) cap(first)  # sheet: side(out|in|both), open poly(...)
 revolve Canopy poly(2m,0, 2m,3m) open axis(0, 0) angle(90deg) thick(80mm)  # or axis(x,y,z, dx,dy,dz)
 symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)

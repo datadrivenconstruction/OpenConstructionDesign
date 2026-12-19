@@ -611,7 +611,11 @@ fn shape(
             axis,
             angle,
             dir,
+            skin,
         } => {
+            if let Some(k) = skin {
+                return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
+            }
             let p = prof(profile, r, lod.segments(), name)?;
             let (ax, ay) = (l(&axis[0])?, l(&axis[1])?);
             let th = num(angle, r, ANGLE, name)?;
@@ -837,19 +841,12 @@ fn shape(
             };
             (b - a) / 6.0 * (a0 + 4.0 * am + a1)
         }
-        Shape::Loft { sections, at, dir, round, chamfer, shell } => {
+        Shape::Loft { sections, at, dir, round, chamfer, shell, skin } => {
+            if let Some(k) = skin {
+                return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
+            }
             if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
                 return Err(gerr(name, HOLLOW_ONLY));
-            }
-            // outlines of other kinds or point counts: the exact surface kernel lofts them
-            let kinds = sections.windows(2).all(|w| match (&w[0], &w[1]) {
-                (Profile::Curve(a, _), Profile::Curve(b, _)) => a == b,
-                (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
-            });
-            let counts = sections.iter().map(|p| prof(p, r, lod.segments(), name).map(|q| q.pts.len())).collect::<Result<Vec<_>, _>>()?;
-            if round.is_empty() && shell.is_none() && (!kinds || counts.windows(2).any(|w| w[0] != w[1])) {
-                let form = super::SkinForm::Loft { sections: sections.clone(), at: at.clone(), guide: None, smooth: None };
-                return skin::skin(&form, *dir, false, None, super::Side::Out, [false, false], r, lod, name);
             }
             let mesh_at = |segments: usize| -> Result<(Mb, smooth::Loft), FamilyError> {
                 let same = sections.windows(2).all(|w| match (&w[0], &w[1]) {
@@ -861,7 +858,7 @@ fn shape(
                     .map(|p| Ok(prof(p, r, segments, name)?.pts))
                     .collect::<Result<Vec<Vec<V2>>, FamilyError>>()?;
                 if !same || pts.windows(2).any(|w| w[0].len() != w[1].len()) {
-                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts"));
+                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts; outlines of other kinds loft with smooth(3)"));
                 }
                 let mut z = at.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 if sections.len() == 2 && sections[0] == sections[1] && z[0] > z[1] {
@@ -916,9 +913,6 @@ fn shape(
             }
             // one fixed fine mesh, so the volume is the same at every level of detail
             mesh_at(96)?.0.volume()
-        }
-        Shape::Skin { form, dir, open, thick, side, cap } => {
-            return skin::skin(form, *dir, *open, thick.as_ref(), *side, *cap, r, lod, name);
         }
         Shape::Mesh { body, scale } => {
             let s = match scale {

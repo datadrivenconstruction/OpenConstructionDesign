@@ -20,7 +20,7 @@
 //! extrude Arm rect(0, -8mm, 120mm, 8mm) z(80mm, 86mm) turn(Angle, 0, 0)  # turned in plan by a parameter
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
-//! loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm)  # any outlines; smooth(1|2|3), path(x,y,z per outline)
+//! loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm) smooth(3)  # any outlines: smooth(1|2|3), path(x,y,z per outline)
 //! loft Shade circle(0,0,R) circle(0,0,r) z(0, H) thick(3mm) side(in) cap(first)  # sheet: side(out|in|both), open poly(...)
 //! revolve Canopy poly(2m,0, 2m,3m) open axis(0, 0) angle(90deg) thick(80mm)  # or axis(x,y,z, dx,dy,dz)
 //! symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
@@ -362,6 +362,8 @@ pub enum Shape {
         axis: [Expr; 2],
         angle: Expr,
         dir: Axis,
+        /// About any axis or as a sheet: built on the surface kernel instead.
+        skin: Option<Box<Skin>>,
     },
     /// Profile (u, v) in the plane normal to the path; u is left, v is up; joints are mitred on the bisector.
     Sweep {
@@ -388,19 +390,8 @@ pub enum Shape {
         /// The cap edges are cut straight (a bevel of the `round` size) instead of rounded.
         chamfer: bool,
         shell: Option<Expr>,
-    },
-    /// Skin on the exact surface kernel, tessellated by chord tolerance: a loft through outlines
-    /// of any kind (or with `smooth`, `path`, `thick`, `open`, `cap`), a revolve about any axis
-    /// (`axis(x, y, z, dx, dy, dz)`) or with `thick`/`open`. Closed body, or with `thick(t)` a
-    /// sheet offset `side(out|in|both)`; out is away from the middle of the skin.
-    Skin {
-        form: SkinForm,
-        dir: Axis,
-        open: bool,
-        thick: Option<Expr>,
-        side: Side,
-        /// `cap(first|last|both)`: a thick skin closed at that end outline.
-        cap: [bool; 2],
+        /// Outlines of any kind, a guide, a degree or a sheet: built on the surface kernel instead.
+        skin: Option<Box<Skin>>,
     },
     /// Free-form mesh from the insertion point; `scale(sx, sy, sz)` (numbers, usually
     /// `Width / 900mm`) stretches it about the insertion point.
@@ -427,7 +418,40 @@ pub enum Shape {
     },
 }
 
-/// Surface of a [`Shape::Skin`].
+/// A loft or revolve on the exact surface kernel, tessellated by chord tolerance: a loft
+/// through outlines of any kind (`smooth`, `path`), a revolve about any axis
+/// (`axis(x, y, z, dx, dy, dz)`). Closed body, or with `thick(t)` a sheet offset
+/// `side(out|in|both)`; out is away from the middle of the skin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Skin {
+    pub form: SkinForm,
+    pub open: bool,
+    pub thick: Option<Expr>,
+    pub side: Side,
+    /// `cap(first|last|both)`: a thick skin closed at that end outline.
+    pub cap: [bool; 2],
+}
+
+impl Skin {
+    fn exprs(&self) -> Vec<&Expr> {
+        let mut v: Vec<&Expr> = match &self.form {
+            SkinForm::Loft { sections, at, guide, smooth } => {
+                let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
+                v.extend(at.iter().chain(guide.iter().flatten().flatten()).chain(smooth));
+                v
+            }
+            SkinForm::Revolve { profile, axis, angle } => {
+                let mut v = profile.exprs();
+                v.extend(axis.iter().chain([angle]));
+                v
+            }
+        };
+        v.extend(&self.thick);
+        v
+    }
+}
+
+/// Surface of a [`Skin`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum SkinForm {
     /// Outlines placed at heights `at` along `dir`, or with their origins on the `guide` points;
@@ -922,8 +946,8 @@ fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
         "frame" => Profile::Frame(exprs("frame", a)?),
         "poly" => {
             let p = tuples::<2>("poly", a)?;
-            if p.len() < 3 {
-                return Err("poly() needs at least 3 points".into());
+            if p.len() < 2 {
+                return Err("poly() needs at least 2 points (3 for an outline)".into());
             }
             Profile::Poly(p)
         }
@@ -1752,11 +1776,13 @@ impl Solid {
                 profile,
                 axis,
                 angle,
+                skin,
                 ..
             } => {
                 let mut v = profile.exprs();
                 v.extend(axis.iter());
                 v.push(angle);
+                v.extend(skin.iter().flat_map(|k| k.exprs()));
                 v
             }
             Shape::Sweep { profile, path, bend } => {
@@ -1772,25 +1798,10 @@ impl Solid {
                 v.extend(range.iter());
                 v
             }
-            Shape::Loft { sections, at, round, shell, .. } => {
+            Shape::Loft { sections, at, round, shell, skin, .. } => {
                 let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
                 v.extend(at.iter().chain(round).chain(shell));
-                v
-            }
-            Shape::Skin { form, thick, .. } => {
-                let mut v: Vec<&Expr> = match form {
-                    SkinForm::Loft { sections, at, guide, smooth } => {
-                        let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
-                        v.extend(at.iter().chain(guide.iter().flatten().flatten()).chain(smooth));
-                        v
-                    }
-                    SkinForm::Revolve { profile, axis, angle } => {
-                        let mut v = profile.exprs();
-                        v.extend(axis.iter().chain([angle]));
-                        v
-                    }
-                };
-                v.extend(thick);
+                v.extend(skin.iter().flat_map(|k| k.exprs()));
                 v
             }
             Shape::Mesh { scale, .. } => scale.iter().flatten().collect(),
@@ -1959,25 +1970,31 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let shape = match head {
         "loft" if skin => {
             let sections: Vec<Profile> = (0..need).map(|_| p()).collect();
-            let form = SkinForm::Loft { sections, at: heights, guide: path.take(), smooth };
-            Shape::Skin { form, dir, open, thick, side, cap }
+            let form = SkinForm::Loft { sections: sections.clone(), at: heights.clone(), guide: path.take(), smooth };
+            let skin = Some(Box::new(Skin { form, open, thick, side, cap }));
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin }
         }
         "revolve" if skin => {
-            let axis = ax6.unwrap_or_else(|| ax.map_or_else(|| vec![Expr::Num(expr::q(0.0, LENGTH)), Expr::Num(expr::q(0.0, LENGTH))], |a| a.to_vec()));
+            let zero = || Expr::Num(expr::q(0.0, LENGTH));
+            let two = ax.clone().unwrap_or_else(|| [zero(), zero()]);
+            let axis = ax6.unwrap_or_else(|| two.to_vec());
             let angle = angle.take().unwrap_or(Expr::Num(expr::q(2.0 * std::f64::consts::PI, ANGLE)));
-            Shape::Skin { form: SkinForm::Revolve { profile: p(), axis, angle }, dir, open, thick, side, cap }
+            let profile = p();
+            let form = SkinForm::Revolve { profile: profile.clone(), axis, angle: angle.clone() };
+            let skin = Some(Box::new(Skin { form, open, thick, side, cap }));
+            Shape::Revolve { profile, axis: two, angle, dir, skin }
         }
         "loft" => {
             let sections: Vec<Profile> = (0..need).map(|_| p()).collect();
             if heights.len() != need {
                 return Err(format!("loft needs one height per outline: z() has {}, outlines {need}", heights.len()));
             }
-            Shape::Loft { sections, at: heights, dir, round, chamfer, shell }
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin: None }
         }
         "extrude" if !round.is_empty() || shell.is_some() => {
             let s = p();
             let at = range.ok_or("extrude needs z(a, b)")?.to_vec();
-            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell }
+            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell, skin: None }
         }
         "extrude" => Shape::Extrude {
             profile: p(),
@@ -1994,6 +2011,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             }),
             angle: angle.unwrap_or(Expr::Num(expr::q(2.0 * std::f64::consts::PI, ANGLE))),
             dir,
+            skin: None,
         },
         "mesh" => Shape::Mesh {
             body: data.ok_or("mesh needs data(...)")?,

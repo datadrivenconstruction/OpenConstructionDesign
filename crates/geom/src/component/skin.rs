@@ -11,7 +11,6 @@ use crate::component::{Axis, Expr, FamilyError, Profile, Resolved, Side, SkinFor
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
 use crate::nurbs::{self, Curve, Surface, SurfaceMesh, TessTol};
-use crate::poly;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 
@@ -41,7 +40,7 @@ struct Spec {
     cap: [bool; 2],
 }
 
-/// Body of a `Shape::Skin`: (mesh, volume, plan lines).
+/// Body of a loft or revolve with a [`crate::component::Skin`]: (mesh, volume, plan lines).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn skin(
     form: &SkinForm,
@@ -433,10 +432,7 @@ fn cap_loop(m: &mut Mesh, lp: &[u32], normals: Option<&mut Vec<Option<V3>>>) -> 
     let u = (ex - n * ex.dot(n)).normalized();
     let w = n.cross(u);
     let q: Vec<V2> = p.iter().map(|x| v2(x.dot(u), x.dot(w))).collect();
-    let tris = poly::triangulate(&q);
-    if tris.len() + 2 != q.len() {
-        return None;
-    }
+    let tris = ear_clip(&q)?;
     for t in tris {
         let [a, b, c] = t.map(|k| rev[k]);
         let [pa, pb, pc] = [a, b, c].map(|i| m.positions[i as usize]);
@@ -459,4 +455,56 @@ fn cap_loop(m: &mut Mesh, lp: &[u32], normals: Option<&mut Vec<Option<V3>>>) -> 
         }
     }
     Some(n)
+}
+
+/// Ear clipping that keeps every point: a point on a straight run is cut off as a flat ear, so
+/// the cap shares each boundary vertex with the side and the mesh stays closed. Triangles are
+/// counter-clockwise in the plane; None for a crossing outline.
+fn ear_clip(q: &[V2]) -> Option<Vec<[usize; 3]>> {
+    let n = q.len();
+    if n < 3 {
+        return None;
+    }
+    let area: f64 = (0..n).map(|i| q[i].cross(q[(i + 1) % n])).sum::<f64>() / 2.0;
+    let mut idx: Vec<usize> = if area >= 0.0 { (0..n).collect() } else { (0..n).rev().collect() };
+    let scale = q.iter().fold(0.0f64, |m, p| m.max(p.x.abs()).max(p.y.abs())).max(1e-9);
+    let eps = 1e-12 * scale * scale;
+    let cr = |a: V2, b: V2, c: V2| (b - a).cross(c - a);
+    let mut out = Vec::with_capacity(n - 2);
+    while idx.len() > 3 {
+        let m = idx.len();
+        let mut cut = None;
+        for k in 0..m {
+            let (a, b, c) = (q[idx[(k + m - 1) % m]], q[idx[k]], q[idx[(k + 1) % m]]);
+            let turn = cr(a, b, c);
+            if turn.abs() <= eps {
+                // a straight point between its neighbours goes as a flat ear
+                if (b - a).dot(c - b) >= 0.0 {
+                    cut = Some(k);
+                    break;
+                }
+                continue;
+            }
+            if turn < 0.0 {
+                continue;
+            }
+            let inside = idx.iter().any(|&j| {
+                let p = q[j];
+                if (p - a).len() == 0.0 || (p - b).len() == 0.0 || (p - c).len() == 0.0 {
+                    return false;
+                }
+                cr(a, b, p) > eps && cr(b, c, p) > eps && cr(c, a, p) > eps
+            });
+            if !inside {
+                cut = Some(k);
+                break;
+            }
+        }
+        let k = cut?;
+        let m = idx.len();
+        out.push([idx[(k + m - 1) % m], idx[k], idx[(k + 1) % m]]);
+        idx.remove(k);
+    }
+    out.push([idx[0], idx[1], idx[2]]);
+    Some(out)
 }
