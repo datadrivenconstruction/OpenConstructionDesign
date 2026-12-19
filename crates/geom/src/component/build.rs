@@ -1485,14 +1485,14 @@ impl Family {
             }
             // the axis it leaves by is the hint: mostly a wrong dir or a range of another axis
             let (p, q) = ([b[0].x, b[0].y, b[0].z, b[1].x, b[1].y, b[1].z], [bbox[0].x, bbox[0].y, bbox[0].z, bbox[1].x, bbox[1].y, bbox[1].z]);
-            let k = (0..3).max_by(|i, j| {
+            let ax = (0..3).max_by(|i, j| {
                 let over = |k: usize| (q[k] - p[k]).max(p[k + 3] - q[k + 3]);
                 over(*i).total_cmp(&over(*j))
             }).unwrap_or(0);
             let mm = |v: f64| (v * 1e4).round() / 10.0;
             let e = gerr(&name, format!(
                 "void reaches outside the solids: along {} it runs {} to {} mm, the solids {} to {} mm; end it at their faces",
-                ["x", "y", "z"][k], mm(p[k]), mm(p[k + 3]), mm(q[k]), mm(q[k + 3])
+                ["x", "y", "z"][ax], mm(p[ax]), mm(p[ax + 3]), mm(q[ax]), mm(q[ax + 3])
             ));
             let Some(f) = faults.as_mut() else { return Err(e) };
             let miss = apart(&b, &bbox);
