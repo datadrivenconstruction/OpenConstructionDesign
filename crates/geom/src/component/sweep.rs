@@ -706,6 +706,8 @@ pub(super) fn build(
         ));
     }
     let (s, w) = start_frame(up, t0);
+    let (s_start, w_start) = (s, w);
+    let t_end = pieces[pieces.len() - 1].d1(1.0);
     let s = rotate_to(t0, d0, s);
     let mut frames = vec![(s, rotate_to(t0, d0, w))];
     for k in 1..legs {
@@ -741,13 +743,18 @@ pub(super) fn build(
             0 => 0,
             _ => i - 1,
         };
-        let din = dirs[fi];
+        let mut din = dirs[fi];
         let dout = if closed {
             dirs[i % legs]
         } else {
             dirs.get(i).copied().unwrap_or(din)
         };
-        let t = (din + dout).normalized();
+        // open ends lie square to the exact end tangents, not to the first and last chords
+        let t = match i {
+            0 if !closed => t0,
+            _ if i == n - 1 && !closed && t_end.len() > 1e-12 => t_end.normalized(),
+            _ => (din + dout).normalized(),
+        };
         let u = if i == 0 && closed {
             1.0
         } else {
@@ -759,7 +766,18 @@ pub(super) fn build(
             o.iter().map(|q| turn2(*q, a)).collect(),
             h.iter().map(|q| turn2(*q, a)).collect(),
         );
-        let (fs, fw) = frames[fi];
+        let (fs, fw) = if i == 0 && !closed {
+            din = t0;
+            (s_start, w_start)
+        } else if i == n - 1 && !closed && t_end.len() > 1e-12 {
+            let (fs, fw) = frames[fi];
+            let te = t_end.normalized();
+            let turned = (rotate_to(din, te, fs), rotate_to(din, te, fw));
+            din = te;
+            turned
+        } else {
+            frames[fi]
+        };
         let v = at[i];
         let mut on_joint = |q: &V2| {
             let pp = v + fs * q.x + fw * q.y;
