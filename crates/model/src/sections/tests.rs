@@ -775,6 +775,24 @@ fn elevation_south() -> SectionSpec {
     SectionSpec { kind: ViewKind::Elevation, name: "S".into(), a: (-20.0, -20.0), b: (26.0, -20.0), depth: 60.0, far_clip: false }
 }
 
+/// The window of the north wall is glass on the north elevation alone: on the south one the
+/// building hides it, with the curtain wall inside, and a section draws no panes.
+#[test]
+fn an_elevation_has_the_panes_it_sees() {
+    let (m, _) = house();
+    let panes = |s: &SectionSpec| -> Vec<Vec<(f64, f64)>> {
+        let v = m.section_view(s, &[]).unwrap();
+        v.prims.into_iter().filter_map(|p| match p { ViewPrim::Pane { table: "opening", ring, .. } => Some(ring), _ => None }).collect()
+    };
+    let north = SectionSpec { a: (26.0, 24.0), b: (-20.0, 24.0), ..elevation_south() };
+    let got = panes(&north);
+    assert_eq!(got.len(), 1, "{got:?}");
+    let (w, h) = (got[0][1].0 - got[0][0].0, got[0][2].1 - got[0][1].1);
+    assert!(w > 0.3 && h > 0.3, "{got:?}");
+    assert!(panes(&elevation_south()).is_empty());
+    assert!(panes(&SectionSpec { kind: ViewKind::Section, ..north }).is_empty());
+}
+
 /// Edges of one table on a view: (a, b) in metres of the view.
 fn table_edges(v: &PlanView, table: &str) -> Vec<((f64, f64), (f64, f64))> {
     let pick = |p: &ViewPrim| match p {

@@ -7,6 +7,7 @@
 //! from the branch count and sections: elbow, tee, cross, transition, cap.
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use ddc_geom::math::{v2, v3, V2, V3};
 use ddc_geom::mep::clash::{self, Body, Convex};
@@ -297,6 +298,33 @@ pub struct MepPlanPrim {
     pub prim: PlanPrim,
 }
 
+/// Every component connection of the model, ordered by component.
+#[derive(Default)]
+pub(crate) struct Ports {
+    pub all: Vec<WorldPort>,
+    /// Component: its part of `all`.
+    of: HashMap<i64, std::ops::Range<usize>>,
+}
+
+impl Ports {
+    pub fn of(&self, comp: i64) -> &[WorldPort] {
+        self.of.get(&comp).map_or(&[][..], |r| &self.all[r.clone()])
+    }
+}
+
+/// The connections and the whole network of one model state: every plan and section of a drawing
+/// set reads them.
+#[derive(Default)]
+pub(crate) struct NetCache(Mutex<Option<NetAt>>);
+
+struct NetAt {
+    key: NetKey,
+    ports: Option<Arc<Ports>>,
+    net: Option<Arc<MepNetwork>>,
+}
+
+type NetKey = (u64, i64);
+
 /// Component connection in world coordinates.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorldPort {
@@ -485,9 +513,11 @@ pub fn replace_mep_run(db: &Connection, id: i64, s: &RunSpec) -> Result<(), Erro
 
 pub(crate) fn read_run(db: &Connection, id: i64) -> Result<RunSpec, Error> {
     let row = db
-        .query_row(
+        .prepare_cached(
             "SELECT system,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,\
              points,cap0,cap1 FROM mep_run WHERE id=?1",
+        )?
+        .query_row(
             [id],
             |r| {
                 Ok((
@@ -766,6 +796,63 @@ impl Model {
 
     /// Component connections (all when None) in world coordinates.
     pub fn component_ports(&self, comp: Option<i64>) -> Result<Vec<WorldPort>, Error> {
+        match comp {
+            None => Ok(self.ports_now()?.all.clone()),
+            Some(c) => match self.net_at()?.0 {
+                Some(p) => Ok(p.of(c).to_vec()),
+                None => self.read_ports(comp),
+            },
+        }
+    }
+
+    /// What the cache holds for the model as it stands, and the key of that state.
+    fn net_at(&self) -> Result<(Option<Arc<Ports>>, Option<Arc<MepNetwork>>, NetKey), Error> {
+        let key = self
+            .drawn_rev(crate::changes::Drawn::Bodies)
+            .ok_or_else(|| Error::Invalid("change journal unavailable".into()))?;
+        let g = self.net_cache.0.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(match &*g {
+            Some(n) if n.key == key => (n.ports.clone(), n.net.clone(), key),
+            _ => (None, None, key),
+        })
+    }
+
+    /// Keeps what was built for state `key`, beside what is kept of the same state already.
+    fn net_keep(&self, key: NetKey, ports: Option<Arc<Ports>>, net: Option<Arc<MepNetwork>>) {
+        let mut g = self.net_cache.0.lock().unwrap_or_else(|e| e.into_inner());
+        let old = g.take().filter(|n| n.key == key);
+        let (p, n) = old.map_or((None, None), |o| (o.ports, o.net));
+        *g = Some(NetAt { key, ports: ports.or(p), net: net.or(n) });
+    }
+
+    /// All component connections, read once per model state.
+    pub(crate) fn ports_now(&self) -> Result<Arc<Ports>, Error> {
+        let (ports, _, key) = self.net_at()?;
+        if let Some(p) = ports {
+            return Ok(p);
+        }
+        let all = self.read_ports(None)?;
+        let mut of: HashMap<i64, std::ops::Range<usize>> = HashMap::new();
+        for (k, p) in all.iter().enumerate() {
+            of.entry(p.comp).or_insert(k..k).end = k + 1;
+        }
+        let p = Arc::new(Ports { all, of });
+        self.net_keep(key, Some(p.clone()), None);
+        Ok(p)
+    }
+
+    /// The network of all systems, built once per model state.
+    pub(crate) fn network_now(&self) -> Result<Arc<MepNetwork>, Error> {
+        let (_, net, key) = self.net_at()?;
+        if let Some(n) = net {
+            return Ok(n);
+        }
+        let n = Arc::new(self.mep_network_with(None, &self.ports_now()?.all)?);
+        self.net_keep(key, None, Some(n.clone()));
+        Ok(n)
+    }
+
+    pub(crate) fn read_ports(&self, comp: Option<i64>) -> Result<Vec<WorldPort>, Error> {
         let ids: Vec<i64> = {
             let mut st = self.db.prepare(
                 "SELECT c.id FROM comp c JOIN comp_type t ON t.id=c.ctype \
@@ -803,7 +890,10 @@ impl Model {
 
     /// Network graph of a system (all systems when None).
     pub fn mep_network(&self, system: Option<i64>) -> Result<MepNetwork, Error> {
-        self.mep_network_with(system, &self.component_ports(None)?)
+        match system {
+            None => Ok((*self.network_now()?).clone()),
+            Some(_) => self.mep_network_with(system, &self.ports_now()?.all),
+        }
     }
 
     /// Network graph with already-read connections (checking all systems reads them once).
@@ -1532,7 +1622,7 @@ impl Model {
             .map(|l| l.1)
             .filter(|&e| e > el + 1e-9)
             .fold(f64::INFINITY, f64::min);
-        let net = self.mep_network(None)?;
+        let net = self.network_now()?;
         let colors = self.run_colors()?;
         let mut out = vec![];
         for (run, p, s) in net.pieces.iter().chain(&net.fitting_pieces) {
@@ -1558,7 +1648,7 @@ impl Model {
             n: v3(n.0, n.1, n.2).normalized(),
             c: c / v3(n.0, n.1, n.2).len(),
         };
-        let net = self.mep_network(None)?;
+        let net = self.network_now()?;
         let mut out = vec![];
         for (run, p, s) in &net.pieces {
             if let Some(r) = mep::section_cut(s.envelope(), p, plane, 24) {

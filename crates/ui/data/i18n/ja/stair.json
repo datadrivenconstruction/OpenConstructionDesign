@@ -17,5 +17,6 @@
  "railing.select_host": "ホストを選択",
  "railing.edge_gone": "縁がなくなったため、その場に残した手すり: {n}",
  "railing.length": "長さ",
+ "stair.plan_up": "上り",
  "stair.deleted_with": "ホストされている手すり {n} 件とともに"
 }

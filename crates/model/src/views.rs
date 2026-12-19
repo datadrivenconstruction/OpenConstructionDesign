@@ -44,6 +44,8 @@ pub enum ViewPrim {
     Anno { item: crate::Anno },
     /// A room of an area plan filled with the colour of its DIN 277 category: [outer, holes...].
     AreaFill { room: i64, rgb: [u8; 3], rings: Vec<Vec<P>> },
+    /// A pane of glass an elevation looks at, seen in full: it is toned as glass under the lines.
+    Pane { table: &'static str, element: i64, ring: Vec<P> },
     /// A wall layer section (fill/hatch by material, outline is the cut line).
     Cut {
         wall: i64,
@@ -427,6 +429,10 @@ impl Model {
     /// A level plan: sections of walls cut by the section plane, with gaps at openings,
     /// door/window symbols, room tags, axes, dimension chains along the outer walls.
     pub fn plan_view(&self, spec: &PlanViewSpec) -> Result<PlanView, Error> {
+        self.kept_view(crate::changes::Drawn::Plan, || format!("{spec:?}"), || self.draw_plan(spec))
+    }
+
+    fn draw_plan(&self, spec: &PlanViewSpec) -> Result<PlanView, Error> {
         let tol = Tol::default();
         let db = &self.db;
         let elev: f64 = db
