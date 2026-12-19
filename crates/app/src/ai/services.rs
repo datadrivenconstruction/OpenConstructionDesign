@@ -1105,7 +1105,7 @@ mod tests {
         let mut l = bare();
         l.beams[1] = vec![((4.85, 0.0), (5.15, 8.0))];
         let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-        let a = Area { label: "R".into(), outer, holes: vec![], area: 80.0, height: None };
+        let a = Area { room: None, name: String::new(), label: "R".into(), outer, holes: vec![], area: 80.0, height: None };
         let q = beside_beams(&a, &l, (5.0, 4.0), 0.2, 0.4);
         assert!((q.0 - 5.0).abs() >= 0.4 - 1e-9 && (q.0 - 5.0).abs() < 0.6 && q.1 == 4.0, "{q:?}");
         assert_eq!(beside_beams(&a, &l, (3.0, 4.0), 0.2, 0.4), (3.0, 4.0));
