@@ -477,7 +477,16 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>, give
                 cut += c.split;
                 for (p, q) in c.pieces {
                     n += 1;
-                    out.braces.push((brace_spec(m, *level, (p.0, p.1, p.2 - e), (q.0, q.1, q.2 - e), BRACE_SNAP), t));
+                    let mut sp = brace_spec(m, *level, (p.0, p.1, p.2 - e), (q.0, q.1, q.2 - e), BRACE_SNAP);
+                    // an end that was lifted off its member's axis must not snap back onto it
+                    let off = |x: P, y: P| (x.0 - y.0).hypot(x.1 - y.1) < 1e-6 && (x.2 - y.2).abs() > 1e-6;
+                    if off(p, *a) || off(p, *b) {
+                        sp.start = None;
+                    }
+                    if off(q, *a) || off(q, *b) {
+                        sp.end = None;
+                    }
+                    out.braces.push((sp, t));
                 }
             }
             let kn = if force > 0.0 { format!(", {force:.0} kN in the worst") } else { String::new() };
