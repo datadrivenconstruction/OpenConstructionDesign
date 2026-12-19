@@ -114,11 +114,37 @@ fn compose_gives_a_nested_family_the_parent_unit() {
 }
 
 #[test]
-fn bare_numbers_of_a_turn_take_their_units() {
+fn groups_and_copy_numbers_come_through_the_definition() {
     let p = prepare(&json!({
-        "name": "Flap", "category": "generic", "unit": "mm",
-        "forms": [{"name": "Lid", "extrude": {"rect": [0, 0, 400, 300]}, "z": [100, 110], "turn": [35, 20, 100, "x"]}]
+        "name": "Swing", "category": "generic", "unit": "mm",
+        "params": [{"name": "Open", "type": "angle", "unit": "deg", "default": 30}, {"name": "N", "type": "number", "default": 3}],
+        "parts": [{"use": "box", "name": "Post", "at": [0, 0, 0], "w": 50, "d": 50, "h": 900}],
+        "forms": [{"name": "Panel", "extrude": {"rect": [0, 0, 800, 40]}, "z": [0, 2000]},
+                  {"name": "Bar", "extrude": {"rect": [0, -20, 800, 0]}, "z": [0, 20], "pattern": "each(n, N) move(0, 0, 100 + n * 300mm)"}],
+        "symbols": [{"name": "Sweep", "arc": [0, 0, 800, 0, 90]}],
+        "groups": [{"name": "Leaf", "parts": ["Panel", "Bar", "Sweep", "Post"], "pattern": ["turn(open, 0, 0)", "mirror(x, -900)"]}]
     }));
     assert!(p.ok(), "{}", p.problems_text());
-    assert_eq!(p.def["forms"][0]["turn"], json!(["35deg", "20mm", "100mm", "x"]));
+    assert_eq!(p.def["groups"][0]["pattern"], json!(["turn(Open, 0, 0)", "mirror(x, -900mm)"]), "{:?}", p.repairs);
+    let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+    let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+    let b = f.build(&f.resolve(&[], &[]).unwrap(), ddc_geom::component::Lod::Medium).unwrap();
+    assert_eq!(b.parts.iter().filter(|p| p.name == "Bar").count(), 6);
+    // the bar corner (800, -20) turned by 30deg, its image across x = -900
+    let corner = 0.8 * 30f64.to_radians().cos() + 0.02 * 30f64.to_radians().sin();
+    assert!((b.bbox[0].x + 1.8 + corner).abs() < 1e-6, "{:?}", b.bbox);
+}
+
+#[test]
+fn a_part_set_aside_does_not_blame_its_group() {
+    let p = prepare(&json!({
+        "name": "Bad", "category": "generic", "unit": "mm",
+        "forms": [{"name": "A", "extrude": {"rect": [0, 0, 800, 40]}, "z": [0, 0]},
+                  {"name": "B", "extrude": {"rect": [0, 0, 800, 40]}, "z": [0, 10]}],
+        "groups": [{"name": "G", "parts": ["A", "B"], "pattern": "move(0, 0, 10)"}, {"name": "H", "parts": ["Gone"], "pattern": "move(0, 0, 10)"}]
+    }));
+    let paths: Vec<&str> = p.problems.iter().map(|x| x.path.as_str()).collect();
+    assert_eq!(paths.len(), 2, "{}", p.problems_text());
+    assert!(paths[0].starts_with("/forms/0") || paths[1].starts_with("/forms/0"), "{paths:?}");
+    assert!(p.problems_text().contains("no body, nested part, symbol or group Gone"), "{}", p.problems_text());
 }

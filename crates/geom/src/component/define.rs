@@ -92,7 +92,7 @@ pub struct FormDef {
     pub void: bool,
     /// Material parameter name.
     pub material: Option<String>,
-    /// Repeat clauses as in the text: `grid(2, 4, 100mm, 80mm)`, `array(..)`, `polar(..)`.
+    /// Placement clauses as in the text (`repeat::WORDS`): `grid(2, 4, 100mm, 80mm)`, `mirror(x, 0)`.
     pub pattern: Option<String>,
     /// Levels of detail the part shows at (`coarse`, `medium`, `fine`); empty: all of them. A
     /// form shown only when coarse stands in for finer parts and is not counted in volume.
@@ -126,6 +126,19 @@ pub struct SymDef {
     /// Polyline points for `poly` (open) and `loop` (closed).
     pub points: Vec<[String; 2]>,
     pub detail: Vec<String>,
+    pub visible: Option<String>,
+    /// Placement clauses as of a form.
+    pub pattern: Option<String>,
+}
+
+/// Parts that turn, mirror and repeat together (`group` lines).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroupDef {
+    pub name: String,
+    /// Forms, nests, named symbols and other groups.
+    pub parts: Vec<String>,
+    /// Placement clauses: `turn(Open, Hinge, 0) mirror(x, 0)`.
+    pub pattern: String,
     pub visible: Option<String>,
 }
 
@@ -176,6 +189,7 @@ pub struct FamilyDef {
     pub families: Vec<FamilyDef>,
     /// Placed nested families (`nest` lines).
     pub nests: Vec<NestDef>,
+    pub groups: Vec<GroupDef>,
 }
 
 /// What a nest places: a nested family (and optional type), or the type a familytype
@@ -195,6 +209,8 @@ pub struct NestDef {
     pub rot: Option<String>,
     /// Nested parameter and its expression over the parent's names; a text literal is quoted.
     pub set: Vec<(String, String)>,
+    /// Placement clauses as of a form, after `at` and `rot`.
+    pub pattern: Option<String>,
 }
 
 /// Refusal a program can act on: JSON-pointer-like path into the definition, stable code,
@@ -318,7 +334,8 @@ impl FamilyDef {
             .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())))
             .chain(self.connectors.iter().enumerate().map(|(i, c)| (format!("/connectors/{i}"), c.name.as_str())))
             .chain(self.symbols.iter().enumerate().filter_map(|(i, s)| Some((format!("/symbols/{i}"), s.name.as_deref()?))))
-            .chain(self.nests.iter().enumerate().map(|(i, x)| (format!("/nests/{i}"), x.name.as_str())));
+            .chain(self.nests.iter().enumerate().map(|(i, x)| (format!("/nests/{i}"), x.name.as_str())))
+            .chain(self.groups.iter().enumerate().map(|(i, x)| (format!("/groups/{i}"), x.name.as_str())));
         for (path, n) in names {
             if !ident(n) {
                 return Err(rej(path, "invalid", format!("name '{n}' is not an identifier")));
@@ -491,6 +508,24 @@ impl FamilyDef {
                 return Err(rej(format!("{path}/set/{k}"), "invalid", format!("'{k}' is not a parameter name")));
             }
         }
+        let of = |k: &str, i: usize, c: &str| (format!("/{k}/{i}/pattern"), c.to_string());
+        let forms = self.forms.iter().enumerate().filter_map(|(i, x)| Some(of("forms", i, x.pattern.as_ref()?)));
+        let symbols = self.symbols.iter().enumerate().filter_map(|(i, x)| Some(of("symbols", i, x.pattern.as_ref()?)));
+        let nests = self.nests.iter().enumerate().filter_map(|(i, x)| Some(of("nests", i, x.pattern.as_ref()?)));
+        let groups = self.groups.iter().enumerate().map(|(i, x)| of("groups", i, &x.pattern));
+        for (path, c) in forms.chain(symbols).chain(nests).chain(groups) {
+            if !line_safe(&c) {
+                return Err(rej(path, "invalid", "pattern is one line of clauses"));
+            }
+        }
+        for (i, g) in self.groups.iter().enumerate() {
+            if g.parts.is_empty() || !g.parts.iter().all(|p| ident(p)) {
+                return Err(rej(format!("/groups/{i}/parts"), "invalid", "parts is a list of the names that move together"));
+            }
+            if g.visible.as_ref().is_some_and(|v| !line_safe(v) || !balanced_expr(v)) {
+                return Err(rej(format!("/groups/{i}/visible"), "invalid", "visible must be one balanced line"));
+            }
+        }
         let mut kids: Vec<&str> = vec![];
         for (i, c) in self.families.iter().enumerate() {
             c.check().map_err(|r| nested(i, r))?;
@@ -597,6 +632,9 @@ impl FamilyDef {
                 false => join(&s.points),
             };
             l.push_str(&format!(" {}({body})", s.shape));
+            if let Some(p) = &s.pattern {
+                l.push_str(&format!(" {}", p.trim()));
+            }
             if !s.detail.is_empty() {
                 l.push_str(&format!(" show({})", s.detail.join(", ")));
             }
@@ -648,7 +686,16 @@ impl FamilyDef {
                 let s: Vec<String> = n.set.iter().map(|(k, v)| format!("{k} = {}", v.trim())).collect();
                 l.push_str(&format!(" set({})", s.join(", ")));
             }
+            if let Some(p) = &n.pattern {
+                l.push_str(&format!(" {}", p.trim()));
+            }
             out.push((l, format!("/nests/{i}")));
+        }
+        for (i, g) in self.groups.iter().enumerate() {
+            out.push((format!("group {} parts({}) {}", g.name, g.parts.join(", "), g.pattern.trim()), format!("/groups/{i}")));
+            if let Some(v) = &g.visible {
+                out.push((format!("visible {} {}", g.name, v.trim()), format!("/groups/{i}/visible")));
+            }
         }
         for (i, c) in self.families.iter().enumerate() {
             let path = format!("/families/{i}");
@@ -883,6 +930,7 @@ fn reject(d: &FamilyDef, paths: &[String], e: &FamilyError) -> Rejection {
             .or_else(|| d.forms.iter().position(|x| x.name == n).map(|i| format!("/forms/{i}")))
             .or_else(|| d.connectors.iter().position(|x| x.name == n).map(|i| format!("/connectors/{i}")))
             .or_else(|| d.nests.iter().position(|x| x.name == n).map(|i| format!("/nests/{i}")))
+            .or_else(|| d.groups.iter().position(|x| x.name == n).map(|i| format!("/groups/{i}")))
     };
     match e {
         FamilyError::Parse { line, msg } => rej(
