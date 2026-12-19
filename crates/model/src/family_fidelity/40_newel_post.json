@@ -1,0 +1,162 @@
+{
+ "request": "Oak newel post 1200 mm high overall on z = 0 at the origin: a square shaft 90 x 90 mm and 1100 mm high with its top edges chamfered 6 mm, a cap that tapers from 110 x 110 mm to 60 x 60 mm over 40 mm, and a 60 mm ball on top. Overall height is the parameter; 1000 mm as a second type.",
+ "expect": {
+  "size": [
+   110,
+   110,
+   1200
+  ],
+  "parts": {
+   "shaft": {
+    "count": 1,
+    "each": [
+     90,
+     90,
+     1100
+    ],
+    "material": "oak"
+   },
+   "cap": {
+    "count": 1,
+    "each": [
+     110,
+     110,
+     40
+    ],
+    "material": "oak"
+   },
+   "ball": {
+    "count": 1,
+    "each": [
+     60,
+     60,
+     60
+    ],
+    "material": "oak"
+   }
+  },
+  "touch": [
+   [
+    "cap",
+    "shaft"
+   ],
+   [
+    "ball",
+    "cap"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 1000
+    },
+    "size": [
+     110,
+     110,
+     1000
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Newel post",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 1200,
+    "min": 800,
+    "max": 1600
+   },
+   {
+    "name": "Oak",
+    "type": "material",
+    "default": "Oak"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Shaft",
+    "extrude": {
+     "rect": [
+      -45,
+      -45,
+      45,
+      45
+     ]
+    },
+    "z": [
+     0,
+     "Height-100"
+    ],
+    "mat": "Oak",
+    "chamfer": 6
+   },
+   {
+    "name": "Cap",
+    "blend": [
+     {
+      "rect": [
+       -55,
+       -55,
+       55,
+       55
+      ]
+     },
+     {
+      "rect": [
+       -30,
+       -30,
+       30,
+       30
+      ]
+     }
+    ],
+    "z": [
+     "Height-100",
+     "Height-60"
+    ],
+    "mat": "Oak"
+   },
+   {
+    "name": "Ball",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       "Height-60"
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        "Height-30"
+       ]
+      }
+     ]
+    },
+    "mat": "Oak",
+    "axis": [
+     0,
+     0
+    ]
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "1200": [
+     1200
+    ],
+    "1000": [
+     1000
+    ]
+   }
+  }
+ }
+}

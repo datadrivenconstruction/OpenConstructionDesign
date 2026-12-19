@@ -1,0 +1,267 @@
+{
+ "request": "Drawer base cabinet 600 wide (x, centred), 560 deep (carcass from y = 0 to 560) and 720 high from the floor, 18 mm birch plywood carcass: two full-height sides, a bottom and a top deck between them, and a 6 mm back panel set between the decks at the rear. Three walnut drawer fronts 18 mm thick overlay the carcass face (y -18 to 0), 2 mm in from each side, 3 mm gaps between them, edges rounded 2 mm, equal heights filling the 720. Each front carries a bow pull of 12 mm round brushed steel bar, 128 mm between its legs, projecting 35 mm to the bar axis, corners bent on a 10 mm radius, centred on the front. Width and the number of drawers are parameters; offer an 800 wide type.",
+ "expect": {
+  "size": [
+   600,
+   619,
+   720
+  ],
+  "parts": {
+   "side": {
+    "count": 2,
+    "each": [
+     18,
+     560,
+     720
+    ],
+    "material": "birch"
+   },
+   "deck": {
+    "count": 2,
+    "each": [
+     564,
+     560,
+     18
+    ]
+   },
+   "back": {
+    "count": 1,
+    "each": [
+     6,
+     564,
+     684
+    ]
+   },
+   "front": {
+    "count": 3,
+    "each": [
+     18,
+     596,
+     238
+    ],
+    "material": "walnut"
+   },
+   "pull": {
+    "count": 3,
+    "each": [
+     12,
+     41,
+     140
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "front",
+    "side"
+   ],
+   [
+    "pull",
+    "front"
+   ],
+   [
+    "back",
+    "side"
+   ],
+   [
+    "deck",
+    "side"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 800
+    },
+    "size": [
+     800,
+     619,
+     720
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Drawer cabinet",
+  "category": "casework",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 600,
+    "min": 300,
+    "max": 1200
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 560
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 720
+   },
+   {
+    "name": "T",
+    "type": "length",
+    "default": 18
+   },
+   {
+    "name": "Drawers",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 6
+   },
+   {
+    "name": "Gap",
+    "type": "length",
+    "default": 3
+   },
+   {
+    "name": "FrontH",
+    "type": "length",
+    "formula": "(Height - (Drawers - 1) * Gap) / Drawers"
+   },
+   {
+    "name": "Ply",
+    "type": "material",
+    "default": "Birch plywood"
+   },
+   {
+    "name": "Face",
+    "type": "material",
+    "default": "Walnut"
+   },
+   {
+    "name": "Metal",
+    "type": "material",
+    "default": "Brushed steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Side",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      0,
+      "-Width/2+T",
+      "Depth"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Ply",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Deck",
+    "extrude": {
+     "rect": [
+      "-Width/2+T",
+      0,
+      "Width/2-T",
+      "Depth"
+     ]
+    },
+    "z": [
+     0,
+     "T"
+    ],
+    "mat": "Ply",
+    "pattern": "array(2, 0mm, 0mm, Height - T)"
+   },
+   {
+    "name": "Back",
+    "extrude": {
+     "rect": [
+      "-Width/2+T",
+      "Depth-6",
+      "Width/2-T",
+      "Depth"
+     ]
+    },
+    "z": [
+     "T",
+     "Height-T"
+    ],
+    "mat": "Ply"
+   },
+   {
+    "name": "Front",
+    "extrude": {
+     "rect": [
+      "-Width/2+2",
+      "-T",
+      "Width/2-2",
+      0
+     ]
+    },
+    "z": [
+     0,
+     "FrontH"
+    ],
+    "mat": "Face",
+    "round": [
+     2
+    ],
+    "pattern": "array(Drawers, 0mm, 0mm, FrontH + Gap)"
+   },
+   {
+    "name": "Pull",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      6
+     ]
+    },
+    "path": [
+     [
+      -64,
+      "-T",
+      "FrontH/2"
+     ],
+     [
+      -64,
+      "-T-35",
+      "FrontH/2"
+     ],
+     [
+      64,
+      "-T-35",
+      "FrontH/2"
+     ],
+     [
+      64,
+      "-T",
+      "FrontH/2"
+     ]
+    ],
+    "mat": "Metal",
+    "bend": 10,
+    "pattern": "array(Drawers, 0mm, 0mm, FrontH + Gap)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "600": [
+     600
+    ],
+    "800": [
+     800
+    ]
+   }
+  }
+ }
+}

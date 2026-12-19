@@ -1,0 +1,209 @@
+{
+ "request": "Ceiling fan: a 180 mm round hub from z = 0 to 80 with its edges rounded 10 mm, a frosted glass light bowl under it (a half sphere of 120 mm diameter, z -60 to 0), five walnut blades 570 mm long (from 80 mm off the axis to 650 mm), 140 mm wide with 20 mm rounded corners and 10 mm thick, at z 30 to 40, evenly round the hub. A 24 mm downrod rises 300 mm from the hub top to a 140 mm round canopy 60 mm high. Downrod length is the parameter; 500 mm as a second type.",
+ "expect": {
+  "size": [
+   null,
+   null,
+   500
+  ],
+  "parts": {
+   "blade": {
+    "count": 5,
+    "material": "walnut"
+   },
+   "hub": {
+    "count": 1,
+    "each": [
+     180,
+     180,
+     80
+    ]
+   },
+   "bowl": {
+    "count": 1,
+    "each": [
+     120,
+     120,
+     60
+    ],
+    "material": "glass"
+   },
+   "canopy": {
+    "count": 1,
+    "each": [
+     140,
+     140,
+     60
+    ]
+   }
+  },
+  "touch": [
+   [
+    "blade",
+    "hub"
+   ],
+   [
+    "rod",
+    "hub"
+   ],
+   [
+    "canopy",
+    "rod"
+   ],
+   [
+    "bowl",
+    "hub"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Rod": 500
+    },
+    "size": [
+     null,
+     null,
+     700
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Ceiling fan",
+  "category": "equipment",
+  "host": "ceiling",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Rod",
+    "type": "length",
+    "default": 300,
+    "min": 100,
+    "max": 1500
+   },
+   {
+    "name": "Metal",
+    "type": "material",
+    "default": "Brushed nickel steel"
+   },
+   {
+    "name": "Wood",
+    "type": "material",
+    "default": "Walnut"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Frosted glass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Hub",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      90
+     ]
+    },
+    "z": [
+     0,
+     80
+    ],
+    "mat": "Metal",
+    "round": [
+     10
+    ]
+   },
+   {
+    "name": "Bowl",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       0
+      ],
+      [
+       60,
+       0
+      ],
+      {
+       "arc": [
+        "-90deg",
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "mat": "Glass",
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "Blade",
+    "extrude": {
+     "rrect": [
+      80,
+      -70,
+      650,
+      70,
+      20
+     ]
+    },
+    "z": [
+     30,
+     40
+    ],
+    "mat": "Wood",
+    "pattern": "polar(5, 0mm, 0mm)"
+   },
+   {
+    "name": "Rod",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      12
+     ]
+    },
+    "z": [
+     80,
+     "80+Rod"
+    ],
+    "mat": "Metal"
+   },
+   {
+    "name": "Canopy",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      70
+     ]
+    },
+    "z": [
+     "80+Rod",
+     "140+Rod"
+    ],
+    "mat": "Metal"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Rod"
+   ],
+   "rows": {
+    "300": [
+     300
+    ],
+    "500": [
+     500
+    ]
+   }
+  }
+ }
+}

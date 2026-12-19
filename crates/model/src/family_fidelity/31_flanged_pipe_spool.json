@@ -1,0 +1,218 @@
+{
+ "request": "Flanged steel pipe spool along x, centred, axis at y = z = 0: overall flange-face to flange-face length 1000 mm. Pipe 114 mm outside diameter with a 6 mm wall runs between two flat flanges of 220 mm diameter and 20 mm thickness that are part of the 1000 mm; the flange bore equals the pipe outside, outer flange edges rounded 3 mm. Each flange has 8 bolt holes of 18 mm on a 180 mm pitch circle, and in each hole a 16 mm galvanised steel bolt 60 mm long that sticks out 20 mm on both flange faces (16 bolts). Length is the parameter, 1500 mm as a second type.",
+ "expect": {
+  "size": [
+   1040,
+   220,
+   220
+  ],
+  "parts": {
+   "flange": {
+    "count": 2,
+    "each": [
+     20,
+     220,
+     220
+    ],
+    "material": "steel"
+   },
+   "pipe": {
+    "count": 1,
+    "each": [
+     960,
+     114,
+     114
+    ],
+    "material": "steel"
+   },
+   "bolt": {
+    "count": 16,
+    "each": [
+     16,
+     16,
+     60
+    ],
+    "material": "galvanised"
+   }
+  },
+  "touch": [
+   [
+    "pipe",
+    "flange"
+   ],
+   [
+    "bolt",
+    "flange"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 1500
+    },
+    "size": [
+     1540,
+     220,
+     220
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Flanged pipe spool",
+  "category": "plumbing",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 1000,
+    "min": 300,
+    "max": 6000
+   },
+   {
+    "name": "OD",
+    "type": "length",
+    "default": 114
+   },
+   {
+    "name": "Wall",
+    "type": "length",
+    "default": 6
+   },
+   {
+    "name": "FD",
+    "type": "length",
+    "default": 220
+   },
+   {
+    "name": "FT",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "PCD",
+    "type": "length",
+    "default": 180
+   },
+   {
+    "name": "Hole",
+    "type": "length",
+    "default": 18
+   },
+   {
+    "name": "BoltD",
+    "type": "length",
+    "default": 16
+   },
+   {
+    "name": "Bolts",
+    "type": "int",
+    "default": 8,
+    "min": 4,
+    "max": 16
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Carbon steel"
+   },
+   {
+    "name": "Galv",
+    "type": "material",
+    "default": "Galvanised steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Pipe",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      "OD/2",
+      "OD/2-Wall"
+     ]
+    },
+    "z": [
+     "-Length/2+FT",
+     "Length/2-FT"
+    ],
+    "mat": "Steel",
+    "dir": "x"
+   },
+   {
+    "name": "Flange",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      "FD/2",
+      "OD/2"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "-Length/2+FT"
+    ],
+    "mat": "Steel",
+    "dir": "x",
+    "round": [
+     3
+    ],
+    "pattern": "array(2, Length - FT, 0mm, 0mm)"
+   },
+   {
+    "name": "BoltHoles",
+    "extrude": {
+     "circle": [
+      "PCD/2",
+      0,
+      "Hole/2"
+     ]
+    },
+    "z": [
+     "-Length/2-1",
+     "Length/2+1"
+    ],
+    "void": true,
+    "cuts": [
+     "Flange"
+    ],
+    "dir": "x",
+    "pattern": "polar(Bolts, 0mm, 0mm, 360deg, x)"
+   },
+   {
+    "name": "Bolt",
+    "extrude": {
+     "circle": [
+      "PCD/2",
+      0,
+      "BoltD/2"
+     ]
+    },
+    "z": [
+     "-Length/2-20",
+     "-Length/2+FT+20"
+    ],
+    "mat": "Galv",
+    "dir": "x",
+    "pattern": "polar(Bolts, 0mm, 0mm, 360deg, x) array(2, Length - FT, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "1000": [
+     1000
+    ],
+    "1500": [
+     1500
+    ]
+   }
+  }
+ }
+}

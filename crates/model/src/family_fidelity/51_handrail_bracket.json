@@ -1,0 +1,200 @@
+{
+ "request": "Wall handrail with brackets: a round oak handrail of 42 mm diameter and 1000 mm long (x, centred), its axis 75 mm from the wall (y = 75) and 89 mm above the bracket axis level z = 0. One stainless steel bracket in the middle: a wall rose disc of 64 mm diameter and 8 mm thick on the wall (y 0 to 8) centred at z = 0, a 16 mm round arm running out from the rose to y = 75 and then up 60 mm, bent on a 20 mm radius, and a flat saddle 50 x 30 x 8 mm (x by y by z) on the arm top under the rail. The wall distance is the parameter; 100 mm as a second type.",
+ "expect": {
+  "size": [
+   1000,
+   96,
+   142
+  ],
+  "parts": {
+   "rose": {
+    "count": 1,
+    "each": [
+     8,
+     64,
+     64
+    ],
+    "material": "steel"
+   },
+   "arm": {
+    "count": 1,
+    "material": "steel"
+   },
+   "saddle": {
+    "count": 1,
+    "each": [
+     8,
+     30,
+     50
+    ]
+   },
+   "rail": {
+    "count": 1,
+    "each": [
+     42,
+     42,
+     1000
+    ],
+    "material": "oak"
+   }
+  },
+  "touch": [
+   [
+    "arm",
+    "rose"
+   ],
+   [
+    "saddle",
+    "arm"
+   ],
+   [
+    "rail",
+    "saddle"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Proj": 100
+    },
+    "size": [
+     1000,
+     121,
+     142
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Handrail with bracket",
+  "category": "generic",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Proj",
+    "type": "length",
+    "default": 75,
+    "min": 50,
+    "max": 150
+   },
+   {
+    "name": "Rise",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "RailD",
+    "type": "length",
+    "default": 42
+   },
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 1000
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Stainless steel"
+   },
+   {
+    "name": "Oak",
+    "type": "material",
+    "default": "Oak"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Rose",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      32
+     ]
+    },
+    "z": [
+     0,
+     8
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "Arm",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      8
+     ]
+    },
+    "path": [
+     [
+      0,
+      8,
+      0
+     ],
+     [
+      0,
+      "Proj",
+      0
+     ],
+     [
+      0,
+      "Proj",
+      "Rise"
+     ]
+    ],
+    "mat": "Steel",
+    "bend": 20
+   },
+   {
+    "name": "Saddle",
+    "extrude": {
+     "rect": [
+      -25,
+      "Proj-15",
+      25,
+      "Proj+15"
+     ]
+    },
+    "z": [
+     "Rise",
+     "Rise+8"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Rail",
+    "extrude": {
+     "circle": [
+      "Proj",
+      "Rise+8+RailD/2",
+      "RailD/2"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "Length/2"
+    ],
+    "mat": "Oak",
+    "dir": "x"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Proj"
+   ],
+   "rows": {
+    "75": [
+     75
+    ],
+    "100": [
+     100
+    ]
+   }
+  }
+ }
+}
