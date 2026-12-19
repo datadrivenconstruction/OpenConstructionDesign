@@ -20,7 +20,7 @@ fn built(ed: &Editor, before: &[i64]) -> Result<Family, String> {
     let all = ed.model.families().map_err(|e| e.to_string())?;
     let (id, _) = all.into_iter().filter(|f| !before.contains(&f.0)).max_by_key(|f| f.0).ok_or("no family was built")?;
     let text = ed.model.family_def(id).map_err(|e| e.to_string())?;
-    Family::parse(&text).ok_or_else(|| "the family text does not parse".to_string())
+    Family::parse(&text).map_err(|e| format!("the family text does not parse: {e:?}"))
 }
 
 fn one(key: &'static str, spec: &J, live: &Live) -> (Fit, Tokens, u128, Vec<String>) {
