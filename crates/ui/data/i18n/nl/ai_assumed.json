@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Aangenomen: {values}.",
+ "ai.assumed.dead": "afwerking {v} kN/m²",
+ "ai.assumed.live": "nuttige belasting {v} kN/m²",
+ "ai.assumed.roof": "dak {v} kN/m²",
+ "ai.assumed.prelim": "Zonder wind-, aardbevings- en kraanbelasting. Voorlopig, een ingenieur moet het controleren."
+}

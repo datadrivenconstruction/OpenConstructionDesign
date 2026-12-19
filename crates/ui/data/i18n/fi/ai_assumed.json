@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Oletus: {values}.",
+ "ai.assumed.dead": "pintarakenteet {v} kN/m²",
+ "ai.assumed.live": "hyötykuorma {v} kN/m²",
+ "ai.assumed.roof": "katto {v} kN/m²",
+ "ai.assumed.prelim": "Ilman tuuli-, maanjäristys- ja nosturikuormia. Alustava, insinöörin on tarkistettava."
+}

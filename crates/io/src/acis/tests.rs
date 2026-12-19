@@ -274,6 +274,32 @@ fn solids_of_a_drawing_reach_the_model() {
     assert!((lo.0.abs() + lo.1.abs()) < 1e-9 && (hi.0 - 10.0).abs() < 1e-9 && (hi.1 - 2.0).abs() < 1e-9);
 }
 
+/// A family made of an imported solid holds nothing but its body: it is edited in place and
+/// exploded, one undo step each.
+#[test]
+fn a_family_of_an_imported_solid_is_edited_and_exploded() {
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    m.add_level("Ground", 0.0).unwrap();
+    dxf::import_into(&mut m, &doc(vec![solid(&cuboid(1000.0, 2000.0, 3000.0))], vec![])).unwrap();
+    let id: i64 = m.sql().query_row("SELECT id FROM mesh", [], |r| r.get(0)).unwrap();
+    let cat = ddc_geom::component::Category::Generic;
+    let (_, inst) = m.family_capture("Part", cat, &[("mesh", id)]).unwrap();
+    let s = m.family_edit_begin(inst).unwrap();
+    assert_eq!(s.members.len(), 1);
+    m.move_mesh(s.members[0].1, (1.0, 0.0, 0.0)).unwrap();
+    let top = m.op_top().unwrap();
+    m.family_edit_finish(&s, &[]).unwrap();
+    assert_eq!(m.op_top().unwrap(), top + 1);
+    let parts = m.family_explode(inst).unwrap();
+    assert_eq!((parts.len(), m.op_top().unwrap()), (1, top + 2));
+    let got = meshes(&m);
+    assert!((volume(&got[0].0, &got[0].1) - 6.0).abs() < 1e-9);
+    let x = got[0].0.iter().map(|p| p[0]).fold(f64::MAX, f64::min);
+    assert!((x - 1.0).abs() < 1e-9, "moved by 1 m: {x}");
+    m.undo().unwrap();
+    assert!(meshes(&m).is_empty() && m.component(inst).is_ok());
+}
+
 /// A solid that cannot be read is named with the reason, in both ways of opening a drawing.
 #[test]
 fn an_unread_solid_is_named_with_its_surface() {
