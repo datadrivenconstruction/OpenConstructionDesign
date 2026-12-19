@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "가정: {values}.",
+ "ai.assumed.dead": "마감 {v} kN/m²",
+ "ai.assumed.live": "활하중 {v} kN/m²",
+ "ai.assumed.roof": "지붕 {v} kN/m²",
+ "ai.assumed.prelim": "예비 값이며 기술자가 확인해야 합니다."
+}

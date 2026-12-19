@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Ipinagpalagay: {values}.",
+ "ai.assumed.dead": "mga finish {v} kN/m²",
+ "ai.assumed.live": "live load {v} kN/m²",
+ "ai.assumed.roof": "bubong {v} kN/m²",
+ "ai.assumed.prelim": "Paunang, kailangang suriin ng inhinyero."
+}

@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Принято: {values}.",
+ "ai.assumed.dead": "отделка {v} кН/м²",
+ "ai.assumed.live": "полезная нагрузка {v} кН/м²",
+ "ai.assumed.roof": "кровля {v} кН/м²",
+ "ai.assumed.prelim": "Предварительно, инженер должен проверить."
+}

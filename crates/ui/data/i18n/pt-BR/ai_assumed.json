@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Assumido: {values}.",
+ "ai.assumed.dead": "acabamentos {v} kN/m²",
+ "ai.assumed.live": "sobrecarga {v} kN/m²",
+ "ai.assumed.roof": "cobertura {v} kN/m²",
+ "ai.assumed.prelim": "Preliminar, um engenheiro deve verificar."
+}

@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Қабылданды: {values}.",
+ "ai.assumed.dead": "әрлеу {v} kN/m²",
+ "ai.assumed.live": "пайдалы жүктеме {v} kN/m²",
+ "ai.assumed.roof": "шатыр {v} kN/m²",
+ "ai.assumed.prelim": "Алдын ала, инженер тексеруі керек."
+}
