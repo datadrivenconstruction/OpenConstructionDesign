@@ -1,0 +1,111 @@
+{
+ "request": "Brass mushroom knob 50 mm across and 35 mm high on z = 0, axis at the origin: a 16 mm neck 14 mm high widening to a 44 mm collar at 16 mm, the full 50 mm at 20 mm, and a domed top closing at 35 mm. A 4 mm fixing screw runs from 20 mm below into the knob up to z = 10.",
+ "expect": {
+  "size": [
+   50,
+   50,
+   55
+  ],
+  "parts": {
+   "knob": {
+    "count": 1,
+    "each": [
+     50,
+     50,
+     35
+    ],
+    "material": "brass"
+   },
+   "screw": {
+    "count": 1,
+    "each": [
+     4,
+     4,
+     30
+    ]
+   }
+  },
+  "touch": [
+   [
+    "screw",
+    "knob"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Mushroom knob",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Brass",
+    "type": "material",
+    "default": "Brass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Knob",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       0
+      ],
+      [
+       8,
+       0
+      ],
+      [
+       8,
+       14
+      ],
+      [
+       22,
+       16
+      ],
+      [
+       25,
+       20
+      ],
+      [
+       22,
+       28
+      ],
+      [
+       12,
+       33
+      ],
+      [
+       0,
+       35
+      ]
+     ]
+    },
+    "mat": "Brass",
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "Screw",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      2
+     ]
+    },
+    "z": [
+     -20,
+     10
+    ],
+    "mat": "Brass",
+    "inside": "Knob"
+   }
+  ]
+ }
+}

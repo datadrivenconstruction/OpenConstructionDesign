@@ -1,0 +1,199 @@
+{
+ "request": "Steel angle bracket 100 mm wide (x, centred): an 8 mm base plate 60 deep (y 0 to 60) on z = 0 and an 8 mm upright plate 80 high at its back edge (y 0 to 8), edges chamfered 1 mm. A triangular stiffening rib 6 mm thick in the middle (x -3 to 3) fills the corner, 48 mm along the base and 68 mm up the upright. Two slots 20 x 10 mm with round ends in the base at x = -25 and +25, y = 30; two 9 mm holes in the upright at x = -30 and +30, 55 mm high. Width is the parameter; 150 mm as a second type.",
+ "expect": {
+  "size": [
+   100,
+   60,
+   80
+  ],
+  "parts": {
+   "base": {
+    "count": 1,
+    "each": [
+     100,
+     60,
+     8
+    ],
+    "material": "steel"
+   },
+   "upright": {
+    "count": 1,
+    "each": [
+     100,
+     8,
+     80
+    ]
+   },
+   "rib": {
+    "count": 1,
+    "each": [
+     6,
+     48,
+     68
+    ]
+   }
+  },
+  "touch": [
+   [
+    "rib",
+    "base"
+   ],
+   [
+    "rib",
+    "upright"
+   ],
+   [
+    "upright",
+    "base"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 150
+    },
+    "size": [
+     150,
+     60,
+     80
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Slotted angle bracket",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 100,
+    "min": 60,
+    "max": 300
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Base",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      0,
+      "Width/2",
+      60
+     ]
+    },
+    "z": [
+     0,
+     8
+    ],
+    "mat": "Steel",
+    "chamfer": 1
+   },
+   {
+    "name": "Upright",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      8,
+      "Width/2",
+      80
+     ]
+    },
+    "z": [
+     0,
+     8
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "chamfer": 1
+   },
+   {
+    "name": "Rib",
+    "extrude": {
+     "poly": [
+      [
+       8,
+       8
+      ],
+      [
+       56,
+       8
+      ],
+      [
+       8,
+       76
+      ]
+     ]
+    },
+    "z": [
+     -3,
+     3
+    ],
+    "mat": "Steel",
+    "dir": "x"
+   },
+   {
+    "name": "Slot",
+    "extrude": {
+     "rrect": [
+      -35,
+      25,
+      -15,
+      35,
+      5
+     ]
+    },
+    "z": [
+     -1,
+     9
+    ],
+    "void": true,
+    "cuts": [
+     "Base"
+    ],
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "UprightHole",
+    "extrude": {
+     "circle": [
+      -30,
+      55,
+      4.5
+     ]
+    },
+    "z": [
+     -1,
+     9
+    ],
+    "void": true,
+    "cuts": [
+     "Upright"
+    ],
+    "dir": "y",
+    "pattern": "mirror(x, 0)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "100": [
+     100
+    ],
+    "150": [
+     150
+    ]
+   }
+  }
+ }
+}

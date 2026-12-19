@@ -1,0 +1,191 @@
+{
+ "request": "Fixed castor: a rubber tyre 100 mm diameter and 30 mm wide on a hub 50 mm outside, 36 mm wide, both on an axle along y at 50 mm height (wheel touching z = 0); an 8 mm axle 48 mm long; two fork plates 40 x 70 x 4 mm at y 18 to 22 and -22 to -18 from z 40 to 110; an 80 x 80 x 4 mm top mounting plate (z 110 to 114) with four 8 mm holes on a 60 mm square.",
+ "expect": {
+  "size": [
+   100,
+   80,
+   114
+  ],
+  "parts": {
+   "wheel": {
+    "count": 1,
+    "each": [
+     100,
+     30,
+     100
+    ],
+    "material": "rubber"
+   },
+   "hub": {
+    "count": 1,
+    "each": [
+     50,
+     36,
+     50
+    ]
+   },
+   "axle": {
+    "count": 1,
+    "each": [
+     8,
+     48,
+     8
+    ]
+   },
+   "fork": {
+    "count": 2,
+    "each": [
+     40,
+     4,
+     70
+    ]
+   },
+   "mount": {
+    "count": 1,
+    "each": [
+     80,
+     80,
+     4
+    ]
+   }
+  },
+  "touch": [
+   [
+    "hub",
+    "wheel"
+   ],
+   [
+    "axle",
+    "fork"
+   ],
+   [
+    "fork",
+    "mount"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Castor wheel",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   },
+   {
+    "name": "Rubber",
+    "type": "material",
+    "default": "Black rubber"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Wheel",
+    "revolve": {
+     "rect": [
+      25,
+      -15,
+      50,
+      15
+     ]
+    },
+    "mat": "Rubber",
+    "axis": [
+     0,
+     50
+    ],
+    "dir": "y"
+   },
+   {
+    "name": "Hub",
+    "revolve": {
+     "rect": [
+      4,
+      -18,
+      25,
+      18
+     ]
+    },
+    "mat": "Steel",
+    "axis": [
+     0,
+     50
+    ],
+    "dir": "y"
+   },
+   {
+    "name": "Axle",
+    "extrude": {
+     "circle": [
+      0,
+      50,
+      4
+     ]
+    },
+    "z": [
+     -24,
+     24
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "Fork",
+    "extrude": {
+     "rect": [
+      -20,
+      40,
+      20,
+      110
+     ]
+    },
+    "z": [
+     18,
+     22
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "mirror(y, 0)"
+   },
+   {
+    "name": "Mount",
+    "extrude": {
+     "rect": [
+      -40,
+      -40,
+      40,
+      40
+     ]
+    },
+    "z": [
+     110,
+     114
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "MountHole",
+    "extrude": {
+     "circle": [
+      -30,
+      -30,
+      4
+     ]
+    },
+    "z": [
+     109,
+     115
+    ],
+    "void": true,
+    "cuts": [
+     "Mount"
+    ],
+    "pattern": "grid(2, 2, 60mm, 60mm)"
+   }
+  ]
+ }
+}

@@ -1,0 +1,168 @@
+{
+ "request": "Cast iron pillow block bearing for a shaft along x at 45 mm height: base 160 x 50 x 15 mm (centred, z 0 to 15) with edges chamfered 1 mm and two 12 mm wide round-ended slots 20 mm long centred at x = +-60; a housing ring 50 mm wide (x -25 to 25), 80 mm outside and 40 mm inside, on the axis; a steel bearing ring 24 wide, 40 outside, 20 inside, in it; a 6 mm grease nipple 10 mm high on top of the housing.",
+ "expect": {
+  "size": [
+   160,
+   80,
+   95
+  ],
+  "parts": {
+   "base": {
+    "count": 1,
+    "each": [
+     160,
+     50,
+     15
+    ],
+    "material": "iron"
+   },
+   "housing": {
+    "count": 1,
+    "each": [
+     50,
+     80,
+     80
+    ]
+   },
+   "bearing": {
+    "count": 1,
+    "each": [
+     24,
+     40,
+     40
+    ],
+    "material": "steel"
+   },
+   "nipple": {
+    "count": 1,
+    "each": [
+     6,
+     6,
+     10
+    ]
+   }
+  },
+  "touch": [
+   [
+    "housing",
+    "base"
+   ],
+   [
+    "bearing",
+    "housing"
+   ],
+   [
+    "nipple",
+    "housing"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Pillow block",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Iron",
+    "type": "material",
+    "default": "Cast iron"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Base",
+    "extrude": {
+     "rect": [
+      -80,
+      -25,
+      80,
+      25
+     ]
+    },
+    "z": [
+     0,
+     15
+    ],
+    "mat": "Iron",
+    "chamfer": 1
+   },
+   {
+    "name": "Slot",
+    "extrude": {
+     "rrect": [
+      -70,
+      -6,
+      -50,
+      6,
+      6
+     ]
+    },
+    "z": [
+     -1,
+     16
+    ],
+    "void": true,
+    "cuts": [
+     "Base"
+    ],
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Housing",
+    "revolve": {
+     "rect": [
+      20,
+      -25,
+      40,
+      25
+     ]
+    },
+    "mat": "Iron",
+    "axis": [
+     0,
+     45
+    ],
+    "dir": "x"
+   },
+   {
+    "name": "Bearing",
+    "revolve": {
+     "rect": [
+      10,
+      -12,
+      20,
+      12
+     ]
+    },
+    "mat": "Steel",
+    "axis": [
+     0,
+     45
+    ],
+    "dir": "x"
+   },
+   {
+    "name": "Nipple",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      3
+     ]
+    },
+    "z": [
+     85,
+     95
+    ],
+    "mat": "Steel"
+   }
+  ]
+ }
+}

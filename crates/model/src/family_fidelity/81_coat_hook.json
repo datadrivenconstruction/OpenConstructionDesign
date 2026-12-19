@@ -1,0 +1,149 @@
+{
+ "request": "Brass coat hook on a wall (wall face y = 0): a back plate 40 x 80 mm (x centred, z 0 to 80), 6 mm thick, corners rounded 8 mm, with two 5 mm screw holes at z 15 and 65; a 10 mm round arm from the plate at z = 60 straight out to y = 60 and up to z = 90 on a 15 mm bend; a 16 mm ball on its tip.",
+ "expect": {
+  "size": [
+   40,
+   68,
+   106
+  ],
+  "parts": {
+   "plate": {
+    "count": 1,
+    "each": [
+     40,
+     6,
+     80
+    ],
+    "material": "brass"
+   },
+   "arm": {
+    "count": 1,
+    "material": "brass"
+   },
+   "ball": {
+    "count": 1,
+    "each": [
+     16,
+     16,
+     16
+    ]
+   }
+  },
+  "touch": [
+   [
+    "arm",
+    "plate"
+   ],
+   [
+    "ball",
+    "arm"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Coat hook",
+  "category": "generic",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Brass",
+    "type": "material",
+    "default": "Brass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Plate",
+    "extrude": {
+     "rrect": [
+      -20,
+      0,
+      20,
+      80,
+      8
+     ]
+    },
+    "z": [
+     0,
+     6
+    ],
+    "mat": "Brass",
+    "dir": "y"
+   },
+   {
+    "name": "ScrewHole",
+    "extrude": {
+     "circle": [
+      0,
+      15,
+      2.5
+     ]
+    },
+    "z": [
+     -1,
+     7
+    ],
+    "void": true,
+    "cuts": [
+     "Plate"
+    ],
+    "dir": "y",
+    "pattern": "array(2, 0mm, 0mm, 50mm)"
+   },
+   {
+    "name": "Arm",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      5
+     ]
+    },
+    "path": [
+     [
+      0,
+      6,
+      60
+     ],
+     [
+      0,
+      60,
+      60
+     ],
+     [
+      0,
+      60,
+      90
+     ]
+    ],
+    "mat": "Brass",
+    "bend": 15
+   },
+   {
+    "name": "Ball",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       90
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        98
+       ]
+      }
+     ]
+    },
+    "mat": "Brass",
+    "axis": [
+     0,
+     60
+    ]
+   }
+  ]
+ }
+}

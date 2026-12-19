@@ -1,0 +1,131 @@
+{
+ "request": "Aluminium window handle: a base 30 x 80 x 12 mm (centred, z 0 to 12) with plan corners rounded 8 mm and its top edges rounded 3 mm, a 7 mm square steel spindle 35 mm long below it, and a 16 mm round lever rising from the base to 30 mm height and running out to y = 110, bent on 12 mm.",
+ "expect": {
+  "size": [
+   30,
+   150,
+   73
+  ],
+  "parts": {
+   "base": {
+    "count": 1,
+    "each": [
+     30,
+     80,
+     12
+    ],
+    "material": "aluminium"
+   },
+   "spindle": {
+    "count": 1,
+    "each": [
+     7,
+     7,
+     35
+    ],
+    "material": "steel"
+   },
+   "lever": {
+    "count": 1,
+    "material": "aluminium"
+   }
+  },
+  "touch": [
+   [
+    "lever",
+    "base"
+   ],
+   [
+    "spindle",
+    "base"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Window handle",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Anodised aluminium"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Base",
+    "extrude": {
+     "rrect": [
+      -15,
+      -40,
+      15,
+      40,
+      8
+     ]
+    },
+    "z": [
+     0,
+     12
+    ],
+    "mat": "Alu",
+    "round": [
+     0,
+     3
+    ]
+   },
+   {
+    "name": "Spindle",
+    "extrude": {
+     "rect": [
+      -3.5,
+      -3.5,
+      3.5,
+      3.5
+     ]
+    },
+    "z": [
+     -35,
+     0
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Lever",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      8
+     ]
+    },
+    "path": [
+     [
+      0,
+      0,
+      12
+     ],
+     [
+      0,
+      0,
+      30
+     ],
+     [
+      0,
+      110,
+      30
+     ]
+    ],
+    "mat": "Alu",
+    "bend": 12
+   }
+  ]
+ }
+}

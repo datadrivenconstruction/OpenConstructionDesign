@@ -1,0 +1,178 @@
+{
+ "request": "MDF speaker cabinet 240 wide (x, centred), 200 deep (y 0 to 200), 380 high from z = 0, edges rounded 6 mm. On the front face (y = 0): a 130 mm woofer cut-out centred at 120 mm height with a 140 mm black trim ring 5 mm proud (y -5 to 0), a 40 mm tweeter cut-out at 300 mm with a 50 mm ring 4 mm proud, and a 50 mm bass port at 40 mm height running 150 mm deep.",
+ "expect": {
+  "size": [
+   240,
+   205,
+   380
+  ],
+  "parts": {
+   "cabinet": {
+    "count": 1,
+    "each": [
+     240,
+     200,
+     380
+    ],
+    "material": "mdf"
+   },
+   "woofer": {
+    "count": 1,
+    "each": [
+     140,
+     5,
+     140
+    ]
+   },
+   "tweeter": {
+    "count": 1,
+    "each": [
+     50,
+     4,
+     50
+    ]
+   }
+  },
+  "touch": [
+   [
+    "woofer",
+    "cabinet"
+   ],
+   [
+    "tweeter",
+    "cabinet"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Speaker box",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Mdf",
+    "type": "material",
+    "default": "Black MDF"
+   },
+   {
+    "name": "Trim",
+    "type": "material",
+    "default": "Black plastic"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Cabinet",
+    "extrude": {
+     "rect": [
+      -120,
+      0,
+      120,
+      200
+     ]
+    },
+    "z": [
+     0,
+     380
+    ],
+    "mat": "Mdf",
+    "round": [
+     6
+    ]
+   },
+   {
+    "name": "WooferCut",
+    "extrude": {
+     "circle": [
+      0,
+      120,
+      65
+     ]
+    },
+    "z": [
+     -1,
+     20
+    ],
+    "void": true,
+    "cuts": [
+     "Cabinet"
+    ],
+    "dir": "y"
+   },
+   {
+    "name": "TweeterCut",
+    "extrude": {
+     "circle": [
+      0,
+      300,
+      20
+     ]
+    },
+    "z": [
+     -1,
+     20
+    ],
+    "void": true,
+    "cuts": [
+     "Cabinet"
+    ],
+    "dir": "y"
+   },
+   {
+    "name": "Port",
+    "extrude": {
+     "circle": [
+      0,
+      40,
+      25
+     ]
+    },
+    "z": [
+     -1,
+     150
+    ],
+    "void": true,
+    "cuts": [
+     "Cabinet"
+    ],
+    "dir": "y"
+   },
+   {
+    "name": "WooferRing",
+    "extrude": {
+     "ring": [
+      0,
+      120,
+      70,
+      60
+     ]
+    },
+    "z": [
+     -5,
+     0
+    ],
+    "mat": "Trim",
+    "dir": "y"
+   },
+   {
+    "name": "TweeterRing",
+    "extrude": {
+     "ring": [
+      0,
+      300,
+      25,
+      20
+     ]
+    },
+    "z": [
+     -4,
+     0
+    ],
+    "mat": "Trim",
+    "dir": "y"
+   }
+  ]
+ }
+}

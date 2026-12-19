@@ -1,0 +1,154 @@
+{
+ "request": "Stone column 300 mm diameter and 2000 mm high from z = 0, centred, with a capital: a smooth transition from the round shaft to a 400 x 400 mm square with well rounded corners over 250 mm (z 2000 to 2250), and a 450 x 450 x 50 mm abacus slab on top with 10 mm chamfered edges. Shaft height is the parameter; 2400 mm as a second type.",
+ "expect": {
+  "size": [
+   450,
+   450,
+   2300
+  ],
+  "parts": {
+   "shaft": {
+    "count": 1,
+    "each": [
+     300,
+     300,
+     2000
+    ],
+    "material": "stone"
+   },
+   "capital": {
+    "count": 1,
+    "each": [
+     400,
+     400,
+     250
+    ]
+   },
+   "abacus": {
+    "count": 1,
+    "each": [
+     450,
+     450,
+     50
+    ]
+   }
+  },
+  "touch": [
+   [
+    "capital",
+    "shaft"
+   ],
+   [
+    "abacus",
+    "capital"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 2400
+    },
+    "size": [
+     450,
+     450,
+     2700
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Column capital",
+  "category": "structural",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 2000,
+    "min": 1000,
+    "max": 6000
+   },
+   {
+    "name": "Stone",
+    "type": "material",
+    "default": "Limestone stone"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Shaft",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      150
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Stone"
+   },
+   {
+    "name": "Capital",
+    "loft": [
+     {
+      "superellipse": [
+       0,
+       0,
+       150,
+       150,
+       2
+      ]
+     },
+     {
+      "superellipse": [
+       0,
+       0,
+       200,
+       200,
+       8
+      ]
+     }
+    ],
+    "z": [
+     "Height",
+     "Height+250"
+    ],
+    "mat": "Stone"
+   },
+   {
+    "name": "Abacus",
+    "extrude": {
+     "rect": [
+      -225,
+      -225,
+      225,
+      225
+     ]
+    },
+    "z": [
+     "Height+250",
+     "Height+300"
+    ],
+    "mat": "Stone",
+    "chamfer": 10
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "2000": [
+     2000
+    ],
+    "2400": [
+     2400
+    ]
+   }
+  }
+ }
+}

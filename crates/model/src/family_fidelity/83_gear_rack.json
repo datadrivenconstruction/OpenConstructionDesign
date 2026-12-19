@@ -1,0 +1,138 @@
+{
+ "request": "Steel gear rack 300 mm long (x, centred), 20 x 20 mm bar from z = 0, with 37 trapezoid teeth on top 8 mm apart, centred on the bar, 7.8 mm wide at the root, 3.2 mm at the tip and 5 mm high. Three counterbored 6.6 mm fixing holes from below at x = -125, 0 and 125, counterbores 11 mm wide and 6 mm deep.",
+ "expect": {
+  "size": [
+   300,
+   20,
+   25
+  ],
+  "parts": {
+   "bar": {
+    "count": 1,
+    "each": [
+     300,
+     20,
+     20
+    ],
+    "material": "steel"
+   },
+   "tooth": {
+    "count": 37,
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "tooth",
+    "bar"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Gear rack",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Teeth",
+    "type": "int",
+    "default": 37,
+    "min": 5,
+    "max": 100
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Bar",
+    "extrude": {
+     "rect": [
+      -150,
+      -10,
+      150,
+      10
+     ]
+    },
+    "z": [
+     0,
+     20
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Tooth",
+    "extrude": {
+     "poly": [
+      [
+       -147.9,
+       20
+      ],
+      [
+       -140.1,
+       20
+      ],
+      [
+       -142.4,
+       25
+      ],
+      [
+       -145.6,
+       25
+      ]
+     ]
+    },
+    "z": [
+     -10,
+     10
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "array(Teeth, 8mm, 0mm, 0mm)"
+   },
+   {
+    "name": "Hole",
+    "extrude": {
+     "circle": [
+      -125,
+      0,
+      3.3
+     ]
+    },
+    "z": [
+     -1,
+     21
+    ],
+    "void": true,
+    "cuts": [
+     "Bar"
+    ],
+    "pattern": "array(3, 125mm, 0mm, 0mm)"
+   },
+   {
+    "name": "Cbore",
+    "extrude": {
+     "circle": [
+      -125,
+      0,
+      5.5
+     ]
+    },
+    "z": [
+     -1,
+     6
+    ],
+    "void": true,
+    "cuts": [
+     "Bar"
+    ],
+    "pattern": "array(3, 125mm, 0mm, 0mm)"
+   }
+  ]
+ }
+}
