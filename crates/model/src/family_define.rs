@@ -384,7 +384,9 @@ fn strsim_lev(a: &str, b: &str) -> usize {
 fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
     let o = obj(v, path)?;
     let p = |k: &str| format!("{path}/{k}");
-    if let Some(k) = o.keys().find(|k| !k.starts_with('_') && !FORM_KEYS.contains(&k.as_str())) {
+    // notes a program leaves for itself are no geometry and pass
+    let note = |k: &str| k.starts_with('_') || matches!(k, "note" | "notes" | "comment" | "description" | "label");
+    if let Some(k) = o.keys().find(|k| !note(k) && !FORM_KEYS.contains(&k.as_str())) {
         return Err(rej(&p(k), form_key_hint(k)));
     }
     let z = || -> Result<(String, String), Rejection> {
@@ -1022,6 +1024,8 @@ mod tests {
         assert!(r.msg.contains("did you mean 'chamfer'"), "{}", r.msg);
         let r = m.define_family_json(&with("array")).unwrap().unwrap_err();
         assert!(r.msg.contains("pattern"), "{}", r.msg);
+        // a note is no geometry: it passes
+        assert!(m.define_family_json(&with("note").replace("\"note\": 5", "\"note\": \"top board\"")).unwrap().is_ok());
     }
 
     #[test]
