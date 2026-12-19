@@ -121,7 +121,9 @@ pub fn on_view(
     ui.style_mut().interaction.selectable_labels = false;
     add(&mut ui);
     let r = ui.min_rect();
-    ctx.data_mut(|d| d.insert_temp(on_view_id(id), (ctx.cumulative_pass_nr(), r)));
+    // read before the write lock below: asking `ctx` inside it would lock it twice and hang
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(on_view_id(id), (pass, r)));
     if last.is_some_and(|l| (l - r.size()).abs().max_elem() > 0.5) {
         ctx.request_repaint();
     }
