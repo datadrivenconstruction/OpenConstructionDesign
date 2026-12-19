@@ -238,6 +238,15 @@ fn score_cables(m: &Model, s: &mut Score) {
     s.cabled = fill.len();
     s.trays = fill.iter().filter(|f| f.domain.name() == "cable_tray").count();
     s.fullest = fill.iter().map(|f| f.fill).fold(0.0, f64::max);
+    // circuits, cables and route metres per panel: a check that fewer pieces lose no service
+    let mut panels: Vec<i64> = m.circuits(None).unwrap().iter().map(|c| c.spec.panel).collect();
+    panels.dedup();
+    for p in panels {
+        let rows = m.cable_log(p, "tray").unwrap_or_default();
+        let len: f64 = rows.iter().map(|r| r.route).sum();
+        let unrouted = rows.iter().filter(|r| !(r.route > 0.0)).count();
+        eprintln!("MEP-CABLES panel {p} cables {} unrouted {unrouted} route {len:.1} m", rows.len());
+    }
 }
 
 /// The ends a reply names as not connected.
