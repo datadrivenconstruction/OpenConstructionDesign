@@ -543,16 +543,6 @@ fn clip_half(poly: &[V2], o: V2, m: V2) -> Vec<V2> {
 /// with sill `sill` and size `oh` along the surface (cut normal to the axis surface; open
 /// below/above at the base/top).
 pub fn cut_area(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> f64 {
-    let p = cut_section(l, h, s0, s1, sill, oh);
-    if p.len() < 3 {
-        return 0.0;
-    }
-    poly::area(&p).abs()
-}
-
-/// The removed part of the layer's cross-section as a polygon (x = offset, y = z).
-fn cut_section(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> Vec<V2> {
-    let (z0, z1) = (sill, head_z(l, sill, oh));
     // (x = offset, y = z)
     let sec = vec![
         v2(s0, 0.0),
@@ -560,6 +550,13 @@ fn cut_section(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> Vec<V2
         v2(l.offset_at(s1, h, h), h),
         v2(l.offset_at(s0, h, h), h),
     ];
+    cut_section(l, h, sec, sill, oh)
+}
+
+/// Area of the part of a cross-section (x = offset from the opening's axis, y = z) between the
+/// sill and the head.
+fn cut_section(l: &Lean, h: f64, sec: Vec<V2>, sill: f64, oh: f64) -> f64 {
+    let (z0, z1) = (sill, head_z(l, sill, oh));
     let (sn, cs) = l.angle.sin_cos();
     let up = v2(sn, cs);
     let mut p = sec;
@@ -569,12 +566,15 @@ fn cut_section(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> Vec<V2
     if z1 < h - 1e-9 {
         p = clip_half(&p, v2(l.shift(z1), z1), up * -1.0);
     }
-    p
+    if p.len() < 3 {
+        return 0.0;
+    }
+    poly::area(&p).abs()
 }
 
 /// Volume removed from layer `s0..s1` by the openings. On an arc wall (`arc`: axis radius and
-/// sense) an opening spans the angle width / r and removes its section turned about the
-/// centre: angle times the section's moment of the radius `r - sg x` (Pappus).
+/// sense) the hole is the box of [`opening_cutter`]: the section at every place across its
+/// width, between the circles of the faces at each height.
 pub fn openings_volume(
     l: &Lean,
     h: f64,
@@ -585,15 +585,21 @@ pub fn openings_volume(
 ) -> f64 {
     ops.iter()
         .map(|o| {
-            let p = cut_section(l, h, s0, s1, o.sill, o.height);
-            if p.len() < 3 {
-                return 0.0;
-            }
-            let a = poly::area(&p).abs();
-            match arc {
-                None => o.width * a,
-                Some((r, sg)) => o.width / r * a * (r - sg * poly::centroid(&p).x),
-            }
+            let Some((r, sg)) = arc else {
+                return o.width * cut_area(l, h, s0, s1, o.sill, o.height);
+            };
+            let chord = r - sagitta(r, o.width);
+            crate::frame3::gauss(-o.width / 2.0, o.width / 2.0, |u| {
+                // a leaning face is a hyperbola in this plane: drawn in steps
+                const STEPS: usize = 8;
+                let face = |s: f64, i: usize| {
+                    let z = h * i as f64 / STEPS as f64;
+                    let rz = (r - sg * l.offset_at(s, z, h)).max(0.0);
+                    v2(sg * (chord - rz + sagitta(rz, 2.0 * u.abs())), z)
+                };
+                let sec = (0..=STEPS).map(|i| face(s1, i)).chain((0..=STEPS).rev().map(|i| face(s0, i))).collect();
+                cut_section(l, h, sec, o.sill, o.height)
+            })
         })
         .sum()
 }

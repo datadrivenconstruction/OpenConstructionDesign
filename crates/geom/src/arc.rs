@@ -243,6 +243,15 @@ impl ArcAxis {
         let half = (width / 2.0 / self.radius_at(o).max(1e-300)).clamp(-1.0, 1.0).asin() * self.radius;
         along + width / 2.0 + if end { half } else { -half }
     }
+    /// Volume the hole takes out of the wall between faces at offsets `o0` and `o1`. `under(s0, s1)`
+    /// is the area of the hole over the axis span it has on one circle of the wall, unrolled to
+    /// the axis: the span times the height under a level top.
+    pub fn hole_volume(&self, along: f64, width: f64, o0: f64, o1: f64, under: impl Fn(f64, f64) -> f64) -> f64 {
+        crate::frame3::gauss(o0, o1, |o| {
+            let side = |end| self.opening_side(along, width, end, o);
+            self.radius_at(o).max(0.0) / self.radius * under(side(false), side(true))
+        })
+    }
     /// How much longer along the axis, on each side of the opening, the hole is at the inner
     /// face of a wall with faces at offsets `o0` and `o1`. An opening wider than that face takes
     /// the whole circle, so it fits no wall.
@@ -985,12 +994,16 @@ pub fn wall_quantities(
         .enumerate()
         .map(|(k, (f, l))| {
             let area: f64 = f.iter().map(|r| r.area().abs()).sum();
-            let ratio = ax.map_or(1.0, |a| {
-                a.radius_at(0.5 * (bounds[k] + bounds[k + 1])) / a.radius
-            });
+            let cut = match ax {
+                None => cut * l.thickness,
+                Some(a) => openings
+                    .iter()
+                    .map(|o| a.hole_volume(o.along, o.width, bounds[k], bounds[k + 1], |p, q| (q - p) * o.height))
+                    .sum(),
+            };
             LayerQty {
                 plan_area: area,
-                volume: area * s.height - cut * l.thickness * ratio,
+                volume: area * s.height - cut,
             }
         })
         .collect())
@@ -1211,10 +1224,13 @@ mod tests {
             height: 2.0,
         };
         let q = wall_quantities(&s, 1.0, &w.rings[0], &[o], 0).unwrap();
-        near(q[0].volume, 1.8 * PI - 0.4, 1e-12);
+        // faces at 2.9 and 3.1 m, the door 1 m wide and 2 m high between parallel sides
+        let cut = 2.0 * (disc_band(3.1, 1.0) - disc_band(2.9, 1.0));
+        near(cut, 0.803_755_078, 1e-9);
+        near(q[0].volume, 1.8 * PI - cut, 1e-12);
         let bodies = arc_bodies(&s, 1.0, &w.rings[0], &[o], Tol::default()).unwrap();
         let v: f64 = bodies[0].iter().map(|b| b.as_ref().unwrap().volume).sum();
-        near(v, 1.8 * PI - 0.4, 1e-9);
+        near(v, 1.8 * PI - cut, 1e-9);
         let o2 = Opening { along: 9.0, ..o };
         assert_eq!(
             wall_quantities(&s, 1.0, &w.rings[0], &[o2], 0),
@@ -1223,6 +1239,53 @@ mod tests {
                 opening: 0
             })
         );
+    }
+
+    /// Half of the area of a disc of radius `r` within `w / 2` of a diameter: the strip
+    /// between parallel lines is the two triangles and the two sectors at its ends.
+    fn disc_band(r: f64, w: f64) -> f64 {
+        let h = w / 2.0;
+        h * (r * r - h * h).sqrt() + r * r * (h / r).asin()
+    }
+
+    /// The quantity loses what the solid loses, layer by layer; the solid is drawn with chords
+    /// that leave the circle by `CHORD_SAG` at most.
+    #[test]
+    fn the_quantity_of_a_hole_is_what_the_body_loses() {
+        let tol = Tol::default();
+        for (r, sweep, along, width) in HOLES {
+            let (mut s, bulge) = round(r, sweep, 0.35);
+            s.layers = [0.05, 0.2, 0.1].map(Layer::new).to_vec();
+            s.offset0 = -0.2;
+            let ax = ArcAxis::new(s.a, s.b, bulge, tol).unwrap();
+            let o = Opening { along: along.max(0.1), width, sill: 0.4, height: 1.7 };
+            let w = arc_walls(&[s.clone()], &[bulge], tol).unwrap();
+            let (whole, cut) = (
+                wall_quantities(&s, bulge, &w.rings[0], &[], 0).unwrap(),
+                wall_quantities(&s, bulge, &w.rings[0], &[o], 0).unwrap(),
+            );
+            let solid = |ops: &[Opening]| -> Vec<f64> {
+                let b = arc_bodies(&s, bulge, &w.rings[0], ops, tol).unwrap();
+                b.iter().map(|l| l.iter().map(|b| b.as_ref().unwrap().mesh.volume()).sum()).collect()
+            };
+            let (full, left) = (solid(&[]), solid(&[o]));
+            let b = s.bounds();
+            for k in 0..3 {
+                let lost = whole[k].volume - cut[k].volume;
+                let (r0, r1) = (ax.radius_at(b[k]), ax.radius_at(b[k + 1]));
+                near(lost, 1.7 * (disc_band(r0, width) - disc_band(r1, width)).abs(), 1e-9);
+                near(lost, full[k] - left[k], CHORD_SAG * width * 1.7);
+                let upright = crate::wall_lean::openings_volume(
+                    &crate::wall_lean::Lean::new(0.0, 1.0),
+                    s.height,
+                    b[k],
+                    b[k + 1],
+                    &[o],
+                    Some((ax.radius, ax.sigma())),
+                );
+                near(lost, upright, 1e-9);
+            }
+        }
     }
 
     #[test]
@@ -1242,7 +1305,7 @@ mod tests {
         near(q[0].plan_area, area, 1e-12);
         near(
             q[0].volume,
-            area * 3.0 - 1.5 / 3.0 * 0.3 * 2.85 * 2.0,
+            area * 3.0 - 2.0 * (disc_band(3.0, 1.5) - disc_band(2.7, 1.5)),
             1e-12,
         );
     }
