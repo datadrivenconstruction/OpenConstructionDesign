@@ -37,6 +37,7 @@ mod place;
 mod report;
 mod report_docx;
 mod report_facts;
+mod report_pics;
 #[cfg(test)]
 mod report_tests;
 #[cfg(test)]

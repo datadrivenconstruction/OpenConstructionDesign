@@ -8,6 +8,8 @@
  "doctext.none": "non presente nel modello",
  "doctext.open": "Punti aperti",
  "doctext.open_see": "Ancora nessun dato, vedere {chapter}",
+ "doctext.figure": "Figura {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "tavola {sheet}",
  "doctext.stated": "{value} (come dichiarato)",
  "doctext.col.item": "Voce",
  "doctext.col.text": "Descrizione",

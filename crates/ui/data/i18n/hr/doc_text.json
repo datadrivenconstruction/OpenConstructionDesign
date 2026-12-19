@@ -8,6 +8,8 @@
  "doctext.none": "nema u modelu",
  "doctext.open": "Otvorena pitanja",
  "doctext.open_see": "Još nema podataka, vidi {chapter}",
+ "doctext.figure": "Slika {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "list {sheet}",
  "doctext.stated": "{value} (prema navodu)",
  "doctext.col.item": "Stavka",
  "doctext.col.text": "Opis",

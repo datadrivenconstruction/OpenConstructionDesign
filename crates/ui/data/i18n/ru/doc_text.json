@@ -8,6 +8,8 @@
  "doctext.none": "в модели нет",
  "doctext.open": "Открытые вопросы",
  "doctext.open_see": "Данных пока нет, см. {chapter}",
+ "doctext.figure": "Рисунок {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "лист {sheet}",
  "doctext.stated": "{value} (по сообщённым данным)",
  "doctext.col.item": "Позиция",
  "doctext.col.text": "Описание",

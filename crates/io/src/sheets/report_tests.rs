@@ -292,6 +292,9 @@ fn word_parts(bytes: &[u8]) -> std::collections::BTreeMap<String, String> {
     let mut out = std::collections::BTreeMap::new();
     for i in 0..z.len() {
         let mut f = z.by_index(i).unwrap();
+        if f.name().ends_with(".png") {
+            continue;
+        }
         let mut s = String::new();
         f.read_to_string(&mut s).unwrap();
         let name = f.name().to_string();
@@ -521,4 +524,36 @@ fn the_title_page_names_who_and_when_as_far_as_known() {
     assert!(strings(&d).contains(&"A. Planner".to_string()));
     let pdf = documents_pdf(&m, &DOCUMENTS, Metric, &text).unwrap();
     assert!(String::from_utf8_lossy(&pdf).contains("/CreationDate (D:20261209)"));
+}
+
+#[test]
+fn plans_stand_in_the_room_book_with_scale_and_sheet() {
+    use super::report_pics::pictures;
+    let (mut m, _) = building(2).unwrap();
+    let level = m.level_list().unwrap()[0].0;
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-101", "Plan")).unwrap();
+    let view = ddc_model::ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
+    let on = ddc_model::ViewportDef { sheet, view, scale: 100.0, center: (200.0, 150.0), crop: None, title: "P".into() };
+    m.add_viewport(&on).unwrap();
+    let w = words("en");
+    let d = document(&m, ROOM_BOOK, Metric, &w).unwrap();
+    let pics = pictures(&m, &d, Metric, &w).unwrap();
+    assert_eq!(pics.len(), 2, "a plan for each storey");
+    assert!(pics[0].caption.starts_with("Figure 1. ") && pics[0].caption.ends_with("(sheet A-101)"), "{}", pics[0].caption);
+    assert!(!pics[1].caption.contains("sheet"), "no reference to a sheet that is not there: {}", pics[1].caption);
+    for p in &pics {
+        assert!(p.sheet.width_mm <= 170.0 && p.sheet.height_mm <= 130.0);
+        let ink = crate::pdf::picture(&p.sheet, 4.0).rgba.chunks_exact(4).filter(|c| c[0] < 128).count();
+        assert!(ink > 500, "walls are drawn: {ink}");
+    }
+    let file = documents_docx(&m, &[ROOM_BOOK], Metric, &w, "en").unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();
+    for n in ["word/media/image1.png", "word/media/image2.png"] {
+        let mut b = vec![];
+        std::io::Read::read_to_end(&mut z.by_name(n).unwrap(), &mut b).unwrap();
+        assert!(b.starts_with(b"\x89PNG"), "{n}");
+    }
+    let empty = Model::open(":memory:").unwrap();
+    let d = document(&empty, DESCRIPTION, Metric, &w).unwrap();
+    assert!(pictures(&empty, &d, Metric, &w).unwrap().is_empty());
 }

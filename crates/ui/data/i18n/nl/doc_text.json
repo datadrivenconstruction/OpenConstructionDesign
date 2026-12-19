@@ -8,6 +8,8 @@
  "doctext.none": "niet in het model",
  "doctext.open": "Open punten",
  "doctext.open_see": "Nog niets opgegeven, zie {chapter}",
+ "doctext.figure": "Figuur {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "blad {sheet}",
  "doctext.stated": "{value} (volgens opgave)",
  "doctext.col.item": "Onderdeel",
  "doctext.col.text": "Omschrijving",

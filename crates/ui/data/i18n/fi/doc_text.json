@@ -8,6 +8,8 @@
  "doctext.none": "ei mallissa",
  "doctext.open": "Avoimet kohdat",
  "doctext.open_see": "Ei vielä tietoja, katso {chapter}",
+ "doctext.figure": "Kuva {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "piirustus {sheet}",
  "doctext.stated": "{value} (ilmoituksen mukaan)",
  "doctext.col.item": "Kohta",
  "doctext.col.text": "Kuvaus",

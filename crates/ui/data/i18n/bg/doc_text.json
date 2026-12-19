@@ -8,6 +8,8 @@
  "doctext.none": "няма в модела",
  "doctext.open": "Отворени въпроси",
  "doctext.open_see": "Все още няма данни, вижте {chapter}",
+ "doctext.figure": "Фигура {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "лист {sheet}",
  "doctext.stated": "{value} (по заявени данни)",
  "doctext.col.item": "Позиция",
  "doctext.col.text": "Описание",

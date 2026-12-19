@@ -8,6 +8,8 @@
  "doctext.none": "modelde yok",
  "doctext.open": "Açık konular",
  "doctext.open_see": "Henüz bilgi yok, bkz. {chapter}",
+ "doctext.figure": "Şekil {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "pafta {sheet}",
  "doctext.stated": "{value} (beyana göre)",
  "doctext.col.item": "Kalem",
  "doctext.col.text": "Açıklama",

@@ -8,6 +8,8 @@
  "doctext.none": "모델에 없음",
  "doctext.open": "미결 사항",
  "doctext.open_see": "아직 기재된 내용 없음, {chapter} 참조",
+ "doctext.figure": "그림 {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "도면 {sheet}",
  "doctext.stated": "{value} (제공 정보 기준)",
  "doctext.col.item": "항목",
  "doctext.col.text": "내용",
