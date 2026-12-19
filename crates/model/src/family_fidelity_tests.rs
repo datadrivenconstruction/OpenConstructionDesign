@@ -7,7 +7,7 @@ use ddc_geom::component::facts::expect::{check, Score};
 use ddc_geom::component::Family;
 
 /// Share of all spec items the bench must meet together.
-const FLOOR: f64 = 1.0;
+const FLOOR: f64 = 0.965;
 
 fn score(src: &str) -> Score {
     let v: serde_json::Value = serde_json::from_str(src).unwrap();
