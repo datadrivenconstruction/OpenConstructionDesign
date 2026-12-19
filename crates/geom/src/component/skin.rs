@@ -427,23 +427,24 @@ fn cap_loop(m: &mut Mesh, lp: &[u32], normals: Option<&mut Vec<Option<V3>>>) -> 
     if nw.len().is_nan() || nw.len() <= 1e-15 {
         return None;
     }
-    let n = nw.normalized();
-    let ex = if n.x.abs() < 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0) };
-    let u = (ex - n * ex.dot(n)).normalized();
-    let w = n.cross(u);
+    let nw = nw.normalized();
+    let ex = if nw.x.abs() < 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0) };
+    let u = (ex - nw * ex.dot(nw)).normalized();
+    let w = nw.cross(u);
     let q: Vec<V2> = p.iter().map(|x| v2(x.dot(u), x.dot(w))).collect();
-    let tris = ear_clip(&q)?;
-    for t in tris {
+    // every triangle follows the reversed loop, flat ones too, so each cap edge meets its twin
+    let mut sum = v3(0.0, 0.0, 0.0);
+    for t in ear_clip(&q)? {
         let [a, b, c] = t.map(|k| rev[k]);
         let [pa, pb, pc] = [a, b, c].map(|i| m.positions[i as usize]);
-        let f = (pb - pa).cross(pc - pa);
-        if f.dot(n) >= 0.0 {
-            m.triangles.push([a, b, c]);
-        } else {
-            m.triangles.push([a, c, b]);
-        }
+        sum = sum + (pb - pa).cross(pc - pa);
+        m.triangles.push([a, b, c]);
         m.face_of.push(0);
     }
+    if sum.len() <= 1e-30 {
+        return None;
+    }
+    let n = sum.normalized();
     if let Some(ns) = normals {
         for i in lp {
             let k = *i as usize;
@@ -459,14 +460,15 @@ fn cap_loop(m: &mut Mesh, lp: &[u32], normals: Option<&mut Vec<Option<V3>>>) -> 
 
 /// Ear clipping that keeps every point: a point on a straight run is cut off as a flat ear, so
 /// the cap shares each boundary vertex with the side and the mesh stays closed. Triangles are
-/// counter-clockwise in the plane; None for a crossing outline.
+/// in the order of `q` (clockwise or not); None for a crossing outline.
 fn ear_clip(q: &[V2]) -> Option<Vec<[usize; 3]>> {
     let n = q.len();
     if n < 3 {
         return None;
     }
     let area: f64 = (0..n).map(|i| q[i].cross(q[(i + 1) % n])).sum::<f64>() / 2.0;
-    let mut idx: Vec<usize> = if area >= 0.0 { (0..n).collect() } else { (0..n).rev().collect() };
+    let flip = area < 0.0;
+    let mut idx: Vec<usize> = if flip { (0..n).rev().collect() } else { (0..n).collect() };
     let scale = q.iter().fold(0.0f64, |m, p| m.max(p.x.abs()).max(p.y.abs())).max(1e-9);
     let eps = 1e-12 * scale * scale;
     let cr = |a: V2, b: V2, c: V2| (b - a).cross(c - a);
@@ -506,5 +508,8 @@ fn ear_clip(q: &[V2]) -> Option<Vec<[usize; 3]>> {
         idx.remove(k);
     }
     out.push([idx[0], idx[1], idx[2]]);
+    if flip {
+        out.iter_mut().for_each(|t| t.swap(1, 2));
+    }
     Some(out)
 }
