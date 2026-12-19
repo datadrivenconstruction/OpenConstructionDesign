@@ -706,7 +706,7 @@ thread_local! {
 /// The conversation, taken out for one frame; [`put_panel`] brings it back. Nothing stands in for
 /// it meanwhile: a fresh panel in every frame would cost more than drawing it.
 fn take_panel() -> PanelUi {
-    PANEL.with(|p| p.borrow_mut().take()).unwrap_or_default()
+    PANEL.with(|p| p.borrow_mut().replace(PanelUi::default())).unwrap_or_default()
 }
 
 fn put_panel(st: PanelUi) {
