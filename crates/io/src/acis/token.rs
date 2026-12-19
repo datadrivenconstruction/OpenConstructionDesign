@@ -55,9 +55,9 @@ fn word(s: &str) -> Tok {
             if let Ok(i) = s.parse::<i64>() {
                 return Tok::Int(i);
             }
-            match s.parse::<f64>() {
-                Ok(v) if v.is_finite() && s.starts_with(|c: char| c.is_ascii_digit() || "+-.".contains(c)) => Tok::Num(v),
-                _ => Tok::Word(s.to_string()),
+            match ddc_model::parse_invariant(s) {
+                Some(v) => Tok::Num(v),
+                None => Tok::Word(s.to_string()),
             }
         }
     }

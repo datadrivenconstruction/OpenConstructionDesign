@@ -393,7 +393,7 @@ impl<'a> Conv<'a> {
                 Tok::Int(i) => v.push(*i as f64),
                 Tok::Num(n) => v.push(*n),
                 // some writers keep the whole transform as one text
-                Tok::Str(s) => v.extend(s.split_whitespace().filter_map(|w| w.parse::<f64>().ok())),
+                Tok::Str(s) => v.extend(s.split_whitespace().filter_map(ddc_model::parse_invariant)),
                 _ => {}
             }
         }
