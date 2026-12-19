@@ -7,7 +7,9 @@
 //! structural and building service plans. A sheet the model has nothing for is left out and
 //! named, never drawn empty.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use super::*;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
@@ -84,8 +86,8 @@ const STAIR_SCALES: [f64; 2] = [50.0, 100.0];
 const ROOM_MM: f64 = 190.0;
 /// What an enlarged part shows around the room or the stair, m.
 const ROOM_EDGE: f64 = 0.5;
-/// Half the side of a junction, m.
-const JOINT: f64 = 0.6;
+/// Half the side of a junction, m: three stand side by side on A3.
+const JOINT: f64 = 0.58;
 /// Enlarged rooms of a set: one of each kind and size, this many at most.
 const ROOMS_MAX: usize = 12;
 /// Room kinds with fixtures and tiling to set out.
@@ -96,6 +98,13 @@ const NOWHERE: [f64; 4] = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64:
 /// What the layout of every sheet shares.
 pub(super) struct Lay<'a> {
     pub reg: &'a Region,
+    /// Papers a sheet may take, smallest first; the last is the set's.
+    pub papers: &'a [PaperRoom],
+    /// 1:50 is taken where the paper has the room.
+    pub fine: bool,
+    /// No scale was asked for: a view that does not fit may take a coarser one.
+    pub free: bool,
+    pub m: &'a Model,
     pub std: &'a str,
     pub pens: Option<&'a crate::sheets::PenSet>,
     pub ctx: &'a Ctx<'a>,
@@ -107,18 +116,107 @@ impl Lay<'_> {
         (self.ctx.text)(k)
     }
 
-    /// One view alone on a sheet at the finest of `scales` it fits at, else the coarsest.
-    fn single(&self, i: &Item, scales: &[f64]) -> Result<DsetViewport, SheetError> {
+    /// The finest of `scales` at which the view fits the set's paper alone, else the coarsest.
+    fn scale_of(&self, i: &Item, scales: &[f64]) -> Result<f64, SheetError> {
         let mut at = scales.last().copied().unwrap_or(100.0);
         for &s in scales {
-            if self.reg.fits(&foot(i, s, self.std, self.pens, self.ctx)?) {
+            if may_fit(i, s, self.reg) && self.reg.fits(&self.foot(i, s)?) {
                 at = s;
                 break;
             }
         }
-        let f = foot(i, at, self.std, self.pens, self.ctx)?;
-        viewport(i, pack_views(&[f], self.reg)[0][0].1, at, self.std, self.pens, self.ctx)
+        Ok(at)
     }
+
+    /// Item `i` as it is drawn at 1:`scale`; None: as it is.
+    fn at(&self, i: &Item, scale: f64) -> Result<Option<Rc<Item>>, SheetError> {
+        let Some(a) = i.again.as_ref().filter(|a| (a.scale - scale).abs() > 1e-9) else {
+            return Ok(None);
+        };
+        if let Some(x) = a.seen.borrow().iter().find(|x| x.0 == scale) {
+            return Ok(Some(x.1.clone()));
+        }
+        let mut n = drawn(self.m, self, a.level, &i.marks.levels, &a.content, scale, &a.raw, i.title.clone())?;
+        (n.shows, n.marks) = (i.shows.clone(), i.marks.clone());
+        if let Some(Crop::Own(c)) = i.crop {
+            (n.draw.bbox, n.crop) = (c, Some(Crop::Own(c)));
+        }
+        let n = Rc::new(n);
+        a.seen.borrow_mut().push((scale, n.clone()));
+        Ok(Some(n))
+    }
+
+    /// Paper extent of item `i` as printed at 1:`scale`.
+    pub fn foot(&self, i: &Item, scale: f64) -> Result<Foot, SheetError> {
+        foot(self.at(i, scale)?.as_deref().unwrap_or(i), scale, self.std, self.pens, self.ctx)
+    }
+
+    pub fn viewport(&self, i: &Item, center: (f64, f64), scale: f64) -> Result<DsetViewport, SheetError> {
+        viewport(self.at(i, scale)?.as_deref().unwrap_or(i), center, scale, self.std, self.pens, self.ctx)
+    }
+
+    /// One view alone on a sheet of its own.
+    fn single(&self, i: &Item, scales: &[f64], key: String, c: Content) -> Result<ViewSheet, SheetError> {
+        let at = self.scale_of(i, scales)?;
+        let (pages, scales) = arrange(&[i], &[at], true, self)?;
+        Ok(ViewSheet {
+            key,
+            name: i.title.clone(),
+            viewports: on_page(&pages[0], &[i], &scales, self)?,
+            content: Some(c),
+            paper: self.papers[pages[0].paper].name.clone(),
+            ..Default::default()
+        })
+    }
+
+    /// Plans of one content: as many levels on a sheet as belong on its paper, a typical floor
+    /// alone. `title` is the catalog key with the place for the levels.
+    fn levels(&self, v: Vec<Floor>, key: &str, title: &str, c: &Content) -> Result<Vec<ViewSheet>, SheetError> {
+        let items: Vec<&Item> = v.iter().map(|f| &f.item).collect();
+        let at: Vec<f64> = items.iter().map(|i| self.scale_of(i, &SCALES)).collect::<Result<_, _>>()?;
+        let apart = self.papers.len() == 1 || v.iter().any(|f| f.levels.len() > 1);
+        let (pages, scales) = arrange(&items, &at, apart, self)?;
+        let mut out = vec![];
+        for p in &pages {
+            let on: Vec<&Floor> = p.views.iter().map(|x| &v[x.0]).collect();
+            let name = match on[..] {
+                [f] => f.item.title.clone(),
+                _ => {
+                    let names: Vec<&str> = on.iter().map(|f| f.name.as_str()).collect();
+                    self.text(title).replace("{level}", &levels_name(&names))
+                }
+            };
+            out.push(ViewSheet {
+                key: format!("{key}:{}", on[0].levels[0]),
+                name,
+                viewports: on_page(p, &items, &scales, self)?,
+                typical: match on[..] {
+                    [f] => ids(&f.levels),
+                    _ => None,
+                },
+                content: Some(c.clone()),
+                paper: self.papers[p.paper].name.clone(),
+                ..Default::default()
+            });
+        }
+        Ok(out)
+    }
+}
+
+/// The plan an item was drawn from, for another scale: its notes keep their size on paper.
+pub(super) struct Again {
+    level: i64,
+    content: Content,
+    raw: PlanView,
+    scale: f64,
+    seen: RefCell<Vec<(f64, Rc<Item>)>>,
+}
+
+/// A plan of one content and the levels it stands for.
+struct Floor {
+    item: Item,
+    levels: Vec<i64>,
+    name: String,
 }
 
 pub(super) struct Scope {
@@ -204,6 +302,11 @@ impl Scope {
         self.architecture && self.plans && self.stage == Stage::Construction
     }
 
+    /// Every sheet takes the paper its content needs.
+    pub fn fits_each_sheet(&self) -> bool {
+        self.extended()
+    }
+
     fn extended(&self) -> bool {
         self.stage != Stage::Basic
     }
@@ -222,7 +325,7 @@ impl Scope {
     pub fn floors(&self, m: &Model, plans: &mut [(Item, Vec<i64>)], text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
         if self.split_services {
             for (i, lvs) in plans {
-                show(m, &Content::Floor, &plan_ref(lvs[0]), None, &mut i.draw, text)?;
+                show(m, &Content::Floor, &plan_ref(lvs[0]), None, SCALES[0], &mut i.draw, text)?;
             }
         }
         Ok(())
@@ -351,10 +454,19 @@ pub(in crate::sheets) fn raw_plan(m: &Model, level: i64) -> Result<PlanView, She
     view_drawing(m, &vp)
 }
 
-/// The plan item of `level` showing `c` of drawing `d`, the site left out but on a site plan.
-fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, d: &PlanView, title: String) -> Result<Item, SheetError> {
+/// The plan item of `level` showing `c` of drawing `d` at about 1:`scale`, the site left out but on a site plan.
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
+fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d: &PlanView, title: String) -> Result<Item, SheetError> {
+    let mut i = drawn(m, lay, level, z, c, scale, d, title)?;
+    i.again = Some(Again { level, content: c.clone(), raw: d.clone(), scale, seen: Default::default() });
+    Ok(i)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d: &PlanView, title: String) -> Result<Item, SheetError> {
     let mut d = d.clone();
-    show(m, c, &plan_ref(level), None, &mut d, lay.ctx.text)?;
+    show(m, c, &plan_ref(level), None, scale, &mut d, lay.ctx.text)?;
     d.bbox = extent(&d);
     let view = DsetRef::Plan { level, cut: DEFAULT_CUT };
     let (draw, crop) = match c {
@@ -371,19 +483,13 @@ fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, d: &Pl
         marks: PlanMarks {
             levels: z.to_vec(),
             note: None,
-            north: crate::sheets::North::of(m, lay.std, lay.ctx, true)?,
+            north: match c {
+                Content::Enlarged => None,
+                _ => crate::sheets::North::of(m, lay.std, lay.ctx, true)?,
+            },
         },
+        again: None,
     })
-}
-
-fn one(key: String, i: &Item, vp: DsetViewport, c: Content) -> ViewSheet {
-    ViewSheet {
-        key,
-        name: i.title.clone(),
-        viewports: vec![vp],
-        content: Some(c),
-        ..Default::default()
-    }
 }
 
 /// The plan of the level nearest to zero among those that draw the site; terrain lies under any.
@@ -396,9 +502,8 @@ fn site_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Option<ViewSh
     let Some((lv, _, z, d)) = on else {
         return Ok(None);
     };
-    let i = content_item(m, lay, *lv, &[*z], &Content::Site, d, lay.text("dset.title.site"))?;
-    let vp = lay.single(&i, &SITE_SCALES)?;
-    Ok(Some(one("site".into(), &i, vp, Content::Site)))
+    let i = content_item(m, lay, *lv, &[*z], &Content::Site, SITE_SCALES[1], d, lay.text("dset.title.site"))?;
+    Ok(Some(lay.single(&i, &SITE_SCALES, "site".into(), Content::Site)?))
 }
 
 fn roof_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan], ends: &[SectionSpec]) -> Result<Option<ViewSheet>, SheetError> {
@@ -410,10 +515,9 @@ fn roof_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan], ends: &[SectionSpec]) -
     let Some((lv, _, z, d)) = plans.iter().rfind(walls).or(plans.last()).filter(|_| n > 0) else {
         return Ok(None);
     };
-    let mut i = content_item(m, lay, *lv, &[*z], &Content::Roof, d, lay.text("dset.title.roof"))?;
+    let mut i = content_item(m, lay, *lv, &[*z], &Content::Roof, SCALES[0], d, lay.text("dset.title.roof"))?;
     i.shows = ends.to_vec();
-    let vp = lay.single(&i, &SCALES)?;
-    Ok(Some(one("roof".into(), &i, vp, Content::Roof)))
+    Ok(Some(lay.single(&i, &SCALES, "roof".into(), Content::Roof)?))
 }
 
 fn has_rooms(d: &PlanView) -> bool {
@@ -456,17 +560,14 @@ fn ceiling_sheets(m: &Model, lay: &Lay, plans: &[LevelPlan], floors: &[(Item, Ve
             let names: Vec<&str> = own.iter().map(|p| p.1.as_str()).collect();
             let zs: Vec<f64> = own.iter().map(|p| p.2).collect();
             let title = lay.text("dset.title.ceiling").replace("{level}", &levels_name(&names));
-            let mut i = content_item(m, lay, on[0], &zs, &Content::Ceiling, &f.draw, title)?;
+            let mut i = content_item(m, lay, on[0], &zs, &Content::Ceiling, SCALES[0], &f.draw, title)?;
             if on.len() == lvs.len() {
                 i.marks.note = f.marks.note.clone();
             }
-            let vp = lay.single(&i, &SCALES)?;
-            let mut s = one(format!("ceiling:{}", on[0]), &i, vp, Content::Ceiling);
-            s.typical = ids(&on);
-            out.push(s);
+            out.push(Floor { item: i, name: levels_name(&names), levels: on });
         }
     }
-    Ok(out)
+    lay.levels(out, "ceiling", "dset.title.ceiling", &Content::Ceiling)
 }
 
 /// A part of a level's plan to draw larger; `plan` is the index of the level's plan.
@@ -517,10 +618,22 @@ fn size_step(v: f64) -> i64 {
     (v * 20.0).round() as i64
 }
 
-/// Wet rooms of the model the enlarged plans draw, and how many more there are past the limit.
-pub fn not_enlarged(m: &Model, text: &dyn Fn(&str) -> String) -> Result<(usize, usize), SheetError> {
-    let levels: Vec<i64> = m.level_list().map_err(me)?.iter().map(|l| l.0).collect();
-    let n = wet_rooms(m, &levels, text)?.len();
+/// Levels the floor plans of the model's set stand for, the typical ones included, in level order.
+pub fn set_levels(m: &Model) -> Result<Vec<i64>, SheetError> {
+    let mut on: BTreeSet<i64> = BTreeSet::new();
+    for (id, key) in m.drawing_set_sheets().map_err(me)? {
+        if let Some(first) = key.strip_prefix("plan:") {
+            on.extend(first.parse::<i64>().ok());
+            let s = m.sheet(id).map_err(me)?;
+            on.extend(s.fields.get(DSET_LEVELS).into_iter().flat_map(|v| v.split(',')).filter_map(|t| t.trim().parse::<i64>().ok()));
+        }
+    }
+    Ok(m.level_list().map_err(me)?.into_iter().map(|l| l.0).filter(|l| on.contains(l)).collect())
+}
+
+/// Wet rooms of `levels` the enlarged plans draw, and how many more there are past the limit.
+pub fn not_enlarged(m: &Model, levels: &[i64], text: &dyn Fn(&str) -> String) -> Result<(usize, usize), SheetError> {
+    let n = wet_rooms(m, levels, text)?.len();
     Ok((n.min(ROOMS_MAX), n.saturating_sub(ROOMS_MAX)))
 }
 
@@ -583,7 +696,7 @@ fn rooms_of(m: &Model, level: i64) -> Result<Vec<(i64, String, String)>, SheetEr
 
 /// Items cut to their own crop, packed on sheets `<key>:<n>`.
 fn part_sheets(lay: &Lay, items: &[Item], scales: &[f64], key: &str, c: &Content) -> Result<Vec<ViewSheet>, SheetError> {
-    let mut v = packed_sheets(items, key, &[], scales, lay.reg, lay.std, lay.pens, lay.ctx)?;
+    let mut v = packed_sheets(items, key, &[], scales, &Lay { fine: false, ..*lay })?;
     v.iter_mut().for_each(|s| s.content = Some(c.clone()));
     Ok(v)
 }
@@ -592,7 +705,7 @@ fn enlarged_sheets(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<View
     let (mut items, mut scales) = (vec![], vec![]);
     for p in enlarged_parts(m, lay, plans)? {
         let (lv, _, z, d) = &plans[p.plan];
-        let mut i = content_item(m, lay, *lv, &[*z], &Content::Enlarged, d, p.title)?;
+        let mut i = content_item(m, lay, *lv, &[*z], &Content::Enlarged, p.scale, d, p.title)?;
         i.draw.bbox = p.crop;
         i.crop = Some(Crop::Own(p.crop));
         items.push(i);
@@ -633,7 +746,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
     for (what, z) in at {
         let mut draw = sec.draw.clone();
         let crop = [x - JOINT, z - JOINT, x + JOINT, z + JOINT];
-        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), &mut draw, lay.ctx.text)?;
+        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text)?;
         draw.bbox = crop;
         items.push(Item {
             view: sec.view,
@@ -643,6 +756,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
+            again: None,
         });
         scales.push(DETAIL_SCALE);
     }
@@ -651,11 +765,12 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
 
 fn opening_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {
     let n = opening_types(m)?.len();
-    let r = lay.reg;
-    let per = cells(r.left(), r.top(), r.right(), r.bottom(), r.stamp).len();
-    if per == 0 {
+    let on = |r: &Region| cells(r.left(), r.top(), r.right(), r.bottom(), r.stamp, n).len();
+    let cost = |p: &PaperRoom| n.div_ceil(on(&p.reg).max(1)) as f64 * p.cost;
+    let Some(p) = lay.papers.iter().filter(|p| on(&p.reg) > 0).min_by(|a, b| cost(a).total_cmp(&cost(b))) else {
         return Ok(vec![]);
-    }
+    };
+    let (r, per) = (&p.reg, on(&p.reg));
     let sheet = |k: usize| ViewSheet {
         key: format!("{OPENING_TYPES}:{}", k + 1),
         name: lay.text("dset.sheet.openings"),
@@ -664,45 +779,53 @@ fn opening_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {
             pos: (r.left(), r.top()),
             max_h: r.top() - r.bottom(),
         }],
+        paper: p.name.clone(),
         ..Default::default()
     };
     Ok((0..n.div_ceil(per)).map(sheet).collect())
 }
 
-/// A structural plan per level with members, alike neighbours merged.
+/// The foundation plans, then the structural plans of the levels with a frame, alike neighbours
+/// merged.
 fn structure_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {
+    let mut out = framework(m, lay, &Content::Foundation, "structure:foundation", "dset.title.foundation")?;
+    out.extend(framework(m, lay, &Content::Structure, "structure", "dset.title.structure")?);
+    Ok(out)
+}
+
+fn framework(m: &Model, lay: &Lay, c: &Content, key: &str, title: &str) -> Result<Vec<ViewSheet>, SheetError> {
     let (mut plans, mut raw): (Vec<LevelPlan>, Vec<PlanView>) = (vec![], vec![]);
     for (lv, name, z) in m.level_list().map_err(me)? {
-        if !has_structure(m, lv)? {
+        let (frame, foundation) = has_structure(m, lv)?;
+        if !(if *c == Content::Foundation { foundation } else { frame }) {
             continue;
         }
         let d = raw_plan(m, lv)?;
         let mut shown = d.clone();
-        show(m, &Content::Structure, &plan_ref(lv), None, &mut shown, lay.ctx.text)?;
+        show(m, c, &plan_ref(lv), None, SCALES[0], &mut shown, lay.ctx.text)?;
         shown.bbox = extent(&shown);
         raw.push(d);
         plans.push((lv, name, z, shown));
     }
     let none = vec![Numbers::new(); plans.len()];
-    let mut out = vec![];
+    let mut all = vec![];
     for g in typical_floors(&plans, &none) {
         let names: Vec<&str> = g.iter().map(|&k| plans[k].1.as_str()).collect();
         let zs: Vec<f64> = g.iter().map(|&k| plans[k].2).collect();
-        let lvs: Vec<i64> = g.iter().map(|&k| plans[k].0).collect();
-        let title = lay.text("dset.title.structure").replace("{level}", &levels_name(&names));
-        let i = content_item(m, lay, lvs[0], &zs, &Content::Structure, &raw[g[0]], title)?;
-        let vp = lay.single(&i, &SCALES)?;
-        let mut s = one(format!("structure:{}", lvs[0]), &i, vp, Content::Structure);
-        s.typical = ids(&lvs);
-        s.prefix = "dset.prefix_structure";
-        out.push(s);
+        let levels: Vec<i64> = g.iter().map(|&k| plans[k].0).collect();
+        let name = levels_name(&names);
+        let of = lay.text(title).replace("{level}", &name);
+        let item = content_item(m, lay, levels[0], &zs, c, SCALES[0], &raw[g[0]], of)?;
+        all.push(Floor { item, levels, name });
     }
+    let mut out = lay.levels(all, key, title, c)?;
+    out.iter_mut().for_each(|s| s.prefix = "dset.prefix_structure");
     Ok(out)
 }
 
-/// A plan per level and service domain with runs.
+/// The plans of every service domain with runs, level by level.
 fn service_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {
-    let mut out = vec![];
+    let mut by: BTreeMap<String, Vec<Floor>> = BTreeMap::new();
     for (lv, name, z) in m.level_list().map_err(me)? {
         let on = domains(m, lv)?;
         if on.is_empty() {
@@ -712,12 +835,16 @@ fn service_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {
         for domain in on {
             let title = lay.text(&format!("dset.title.service_{domain}")).replace("{level}", &name);
             let c = Content::Service(domain.clone());
-            let i = content_item(m, lay, lv, &[z], &c, &d, title)?;
-            let vp = lay.single(&i, &SCALES)?;
-            let mut s = one(format!("service:{domain}:{lv}"), &i, vp, c);
-            s.prefix = "dset.prefix_services";
-            out.push(s);
+            let item = content_item(m, lay, lv, &[z], &c, SCALES[0], &d, title)?;
+            by.entry(domain).or_default().push(Floor { item, levels: vec![lv], name: name.clone() });
         }
+    }
+    let mut out = vec![];
+    for (domain, v) in by {
+        let title = format!("dset.title.service_{domain}");
+        let mut s = lay.levels(v, &format!("service:{domain}"), &title, &Content::Service(domain.clone()))?;
+        s.iter_mut().for_each(|s| s.prefix = "dset.prefix_services");
+        out.extend(s);
     }
     Ok(out)
 }

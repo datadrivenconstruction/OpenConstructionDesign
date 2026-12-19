@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Se superponen: {names}",
  "dset.audit.stamp_empty": "Vacío en el cajetín: {names}",
  "dset.audit.build": "Avisos del dibujo: {names}",
- "dset.warn.rooms_max": "Las plantas ampliadas muestran {n} locales húmedos; quedan fuera {rest} más de otros tamaños, el límite de un juego"
+ "dset.warn.rooms_max": "Las plantas ampliadas muestran {n} locales húmedos; quedan fuera {rest} más de otros tamaños, el límite de un juego",
+ "dset.title.foundation": "{level}: planta de cimentación",
+ "dset.site.storeys": "Plantas: {n}",
+ "dset.site.entrance": "Entrada",
+ "dset.roof.ridge": "Cumbrera",
+ "dset.roof.eaves": "Alero",
+ "dset.stair.risers": "{n} contrahuellas {rise}, huella {going}"
 }

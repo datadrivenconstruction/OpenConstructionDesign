@@ -330,6 +330,12 @@ fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn
                 }
                 continue;
             }
+            Cls::StairHigh => {
+                for w in s.windows(2) {
+                    dashed(p, w[0], w[1], Stroke::new(t.lw[2], tone(t.projected)), 5.0, 4.0);
+                }
+                continue;
+            }
             Cls::RoomSep => {
                 let n = s.len();
                 for i in 0..dash_segs(n, *closed) {

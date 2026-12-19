@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Nakładają się: {names}",
  "dset.audit.stamp_empty": "Puste w tabliczce rysunkowej: {names}",
  "dset.audit.build": "Uwagi do rysunku: {names}",
- "dset.warn.rooms_max": "Rzuty powiększone pokazują pomieszczeń mokrych: {n}; pominięto jeszcze {rest} o innych wymiarach, to limit jednego kompletu"
+ "dset.warn.rooms_max": "Rzuty powiększone pokazują pomieszczeń mokrych: {n}; pominięto jeszcze {rest} o innych wymiarach, to limit jednego kompletu",
+ "dset.title.foundation": "Rzut fundamentów: {level}",
+ "dset.site.storeys": "Kondygnacje: {n}",
+ "dset.site.entrance": "Wejście",
+ "dset.roof.ridge": "Kalenica",
+ "dset.roof.eaves": "Okap",
+ "dset.stair.risers": "Podniesienia: {n} x {rise}, głębokość stopnia {going}"
 }

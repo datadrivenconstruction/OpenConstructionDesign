@@ -17,5 +17,6 @@
  "railing.select_host": "Elegir anfitrión",
  "railing.edge_gone": "Barandillas que quedan en su sitio porque su borde ya no existe: {n}",
  "railing.length": "Longitud",
+ "stair.plan_up": "SUBE",
  "stair.deleted_with": "con {n} barandillas alojadas"
 }
