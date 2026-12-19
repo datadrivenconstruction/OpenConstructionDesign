@@ -331,22 +331,16 @@ impl Model {
             let b = Backup::new(&self.db, &mut db)?;
             b.run_to_completion(COPY_PAGES, Duration::ZERO, None)?;
         }
-        Ok(WorkerCopy(db, self.regen.owed && self.regen.warming()))
+        Ok(WorkerCopy(db))
     }
 }
 
 /// A row-for-row copy of a model not yet opened: a bare connection, safe to move to a worker.
-/// The flag: the model's derived tables wait for the index of a just opened file
-/// (`Model::warm_index`), so the copy recomputes them when it is opened.
-pub struct WorkerCopy(pub(crate) Connection, bool);
+pub struct WorkerCopy(pub(crate) Connection);
 
 impl WorkerCopy {
     pub fn open(self) -> Result<Model, Error> {
-        let mut m = Model::adopt_conn(self.0, None, false)?;
-        if self.1 {
-            m.settle_in(true)?;
-        }
-        Ok(m)
+        Model::adopt_conn(self.0, None, false)
     }
 }
 

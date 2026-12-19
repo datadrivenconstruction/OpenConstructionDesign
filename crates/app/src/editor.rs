@@ -683,6 +683,10 @@ impl Editor {
         }
         crate::shell::xlsx_applied::on_model_replaced(&old, &self.model);
         drop(old);
+        // only what opening could not finish: nothing otherwise
+        if let Err(e) = self.model.settle_derived() {
+            self.status = Some(e.to_string());
+        }
         // whatever this is, it is not the open file: Save must not write it there
         self.project.detach(&self.model);
         self.index_job = Default::default();

@@ -606,7 +606,6 @@ pub use modify::{
 };
 pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
 pub use ops::Snapshots;
-pub use regen::RegenIndex;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};
 pub use num_text::{parse_invariant, parse_stored};
@@ -966,7 +965,7 @@ impl Model {
         groups::pin_triggers(&db)?;
         mep::clash_track(&db)?;
         let tracker = changes::install(&mut db)?;
-        Ok(Self {
+        let mut m = Self {
             db,
             tracker,
             struct_cache: Default::default(),
@@ -977,7 +976,9 @@ impl Model {
             plant_rank: Default::default(),
             stop: None,
             serial: trial::next_serial(),
-        })
+        };
+        m.adopt_derived()?;
+        Ok(m)
     }
 
     /// Lets the owner of this model end its long loops early (a session that was closed or a turn

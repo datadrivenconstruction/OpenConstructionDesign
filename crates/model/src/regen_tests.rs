@@ -776,62 +776,132 @@ fn bench_single_edits_on_10k_walls() {
     assert_eq!(i1 - i0, if super::force_full() { 0 } else { calls });
 }
 
-/// Edits and undos made while the index of a just opened model is being built end as the same
-/// edits with a recompute each; the edits after it are partial and stay right too.
+/// The first edits and undos of a model just opened recompute only their neighbourhood, and
+/// every one of them leaves the tables a full recompute gives (`set_verify` compares).
 #[test]
-fn edits_before_the_index_end_as_with_direct_recomputes() {
-    for seed in 1..5u64 {
+fn the_first_edits_after_opening_are_partial_and_right() {
+    set_verify(true);
+    let (i0, f0) = stats();
+    let mut opened = 0;
+    for seed in 1..7u64 {
         let (mut m, b) = base();
         let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         for _ in 0..40 {
             step(&mut r, &mut m, &b);
         }
-        let bytes = m.to_bytes().unwrap();
-        let open = || Model::from_bytes(&bytes).unwrap();
-        let (mut warm, mut direct) = (open(), open());
-        let (copy, head) = warm.warm_index().unwrap();
-        let state = r.0;
-        for m in [&mut warm, &mut direct] {
-            let mut r = Rng(state);
-            for _ in 0..6 {
-                step(&mut r, m, &b);
+        for k in 0..10 {
+            m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+            opened += 1;
+            if k % 4 == 3 {
+                let _ = m.undo();
             }
-            m.undo().unwrap();
-            step(&mut r, m, &b);
+            step(&mut r, &mut m, &b);
+            step(&mut r, &mut m, &b);
         }
-        let idx = copy.recompute_index(&mut || true).unwrap();
-        warm.end_warm(idx.map(|i| (i, head))).unwrap();
-        let same = |a: &Model, b: &Model, what: &str| {
-            assert_eq!(diff(&snapshot(a.sql()).unwrap(), &snapshot(b.sql()).unwrap()), None, "seed {seed}, {what}");
-        };
-        same(&warm, &direct, "the index arrived");
-        let state = r.0 ^ 77;
-        for m in [&mut warm, &mut direct] {
-            m.undo().unwrap();
-            m.undo().unwrap();
-            let mut r = Rng(state | 1);
-            for _ in 0..4 {
-                step(&mut r, m, &b);
-            }
+    }
+    let (i1, f1) = stats();
+    assert!(2 * (i1 - i0) > opened, "partial {} full {} of {opened} openings", i1 - i0, f1 - f0);
+    set_verify(false);
+}
+
+/// Columns edited first: the walls of every storey they reach are not in the index yet.
+#[test]
+fn a_column_edited_first_takes_its_deduction_from_the_walls() {
+    let (mut m, b) = base();
+    let w = m.add_wall(&WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: b.lv[0], base_offset: 0.0, height: 3.0, wall_type: b.wt, offset0: None }).unwrap();
+    let mut c = column(&mut Rng(3), &b);
+    (c.level, c.top_level, c.structural, c.at) = (b.lv[0], Some(b.lv[1]), true, (50.0, 50.0));
+    (c.top_offset, c.rotation) = (0.0, 0.0);
+    let id = m.add_column(&c).unwrap();
+    let vol = |m: &Model| m.sql().query_row("SELECT sum(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get::<_, f64>(0)).unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    set_verify(true);
+    let (i0, f0) = stats();
+    let was = vol(&m);
+    c.at = (3.0, 0.0);
+    m.update_column(id, &c).unwrap();
+    let (i1, f1) = stats();
+    assert_eq!((i1 - i0, f1 - f0), (1, 0));
+    assert!(vol(&m) < was, "{} of {was}", vol(&m));
+    set_verify(false);
+}
+
+fn file(name: &str) -> String {
+    let p = std::env::temp_dir().join(format!("ddc-owed-{name}-{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&p);
+    p.to_str().unwrap().to_string()
+}
+
+/// A program that ends between a held operation and its recompute: the file says that the
+/// recompute is owed and the next opening does it, before anything can read the old quantities.
+#[test]
+fn an_owed_recompute_is_done_at_the_next_opening() {
+    let edit = |path: &str, hold: bool| {
+        let mut m = Model::open(path).unwrap();
+        let (_, b) = base();
+        let lay = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wt = m.add_wall_type("W", &[lay]).unwrap();
+        let lv = m.add_level("A", 0.0).unwrap();
+        let mut r = Rng(9);
+        let ids: Vec<i64> = (0..8)
+            .filter_map(|_| m.add_wall(&WallSpec { level: lv, wall_type: wt, ..wall(&mut r, &b) }).ok())
+            .collect();
+        if hold {
+            m.hold_derived();
         }
-        same(&warm, &direct, "undo and edits after it");
+        m.set_wall_axis(ids[0], (0.0, 0.0), (7.5, 0.0)).unwrap();
+        // the process ends here: nothing settles
+        let by = super::stamp(m.sql()).unwrap();
+        assert_eq!(by, if hold { super::OWED } else { super::DERIVED_BY });
+    };
+    let (held, plain, unmarked) = (file("held"), file("plain"), file("unmarked"));
+    edit(&held, true);
+    edit(&plain, false);
+    edit(&unmarked, true);
+    rusqlite::Connection::open(&unmarked).unwrap().execute_batch("PRAGMA user_version=0").unwrap();
+    let rows = |p: &str| snapshot(Model::open(p).unwrap().sql()).unwrap();
+    let want = rows(&plain);
+    assert!(diff(&rows(&unmarked), &want).is_some(), "without the mark the old quantities stay");
+    // a copy of the file or of the model is right too
+    let m = Model::open(&held).unwrap();
+    assert_eq!(diff(&snapshot(m.sql()).unwrap(), &want), None);
+    assert_eq!(super::stamp(m.sql()).unwrap(), super::DERIVED_BY, "done once");
+    let copy = m.worker_copy().unwrap().open().unwrap();
+    assert_eq!(diff(&snapshot(copy.sql()).unwrap(), &want), None);
+    drop((m, copy));
+    for p in [held, plain, unmarked] {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+/// A copy taken while operations are held recomputes by itself.
+#[test]
+fn a_copy_of_a_model_with_held_operations_is_right() {
+    let (mut m, b) = base();
+    let w = m.add_wall(&wall(&mut Rng(4), &b)).unwrap();
+    m.hold_derived();
+    m.set_wall_axis(w, (0.0, 0.0), (7.5, 0.0)).unwrap();
+    let copies = [m.worker_copy().unwrap().open().unwrap(), Model::from_bytes(&m.to_bytes().unwrap()).unwrap()];
+    m.settle_derived().unwrap();
+    for c in &copies {
+        assert_eq!(diff(&snapshot(c.sql()).unwrap(), &snapshot(m.sql()).unwrap()), None);
     }
 }
 
 #[test]
-fn an_opened_model_gets_its_index_without_a_recompute() {
-    let (mut m, b) = base();
-    let mut r = Rng(5);
-    for _ in 0..12 {
-        let _ = m.add_wall(&wall(&mut r, &b));
+fn opening_a_file_that_owes_nothing_writes_nothing() {
+    for by in [super::DERIVED_BY, 0] {
+        let p = file(&format!("still{by}"));
+        {
+            let mut m = Model::open(&p).unwrap();
+            m.add_level("A", 0.0).unwrap();
+            m.sql().execute_batch(&format!("PRAGMA user_version={by}")).unwrap();
+        }
+        drop(Model::open(&p).unwrap());
+        let was = std::fs::read(&p).unwrap();
+        let m = Model::open(&p).unwrap();
+        drop(m);
+        assert!(std::fs::read(&p).unwrap() == was, "user_version {by}");
+        let _ = std::fs::remove_file(&p);
     }
-    let w = ids(&m, "wall")[0];
-    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
-    let (copy, head) = m.warm_index().unwrap();
-    let idx = copy.recompute_index(&mut || true).unwrap().expect("a file of this version is as a recompute leaves it");
-    assert!(!m.end_warm(Some((idx, head))).unwrap());
-    let (i0, f0) = stats();
-    m.set_wall_axis(w, (0.0, 0.0), (5.0, 0.0)).unwrap();
-    let (i1, f1) = stats();
-    assert_eq!((i1 - i0, f1 - f0), (1, 0), "the first edit is partial");
 }

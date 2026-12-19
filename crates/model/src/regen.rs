@@ -298,8 +298,14 @@ pub(crate) struct Index {
     pub(crate) held: bool,
     /// An operation skipped its recompute while held: the next recompute covers its rows.
     pub(crate) owed: bool,
-    /// `held` until the index of a just opened model arrives (`Model::warm_index`).
-    warming: bool,
+    /// The change number the model was opened at: its derived tables are as its file has them.
+    opened: Option<u64>,
+    /// The derived tables are what this version computes ([`DERIVED_BY`], or a full recompute).
+    trusted: bool,
+    /// `trusted` is being checked on a copy; till then the tables count as right.
+    checking: bool,
+    /// The last recompute was a full one: trusted once committed.
+    whole: bool,
     /// The open transaction's rows the last recompute took in (`changes::tx_mark`).
     mark: Option<(u64, usize)>,
     wall_level: HashMap<i64, i64>,
@@ -323,24 +329,11 @@ enum Map {
 }
 
 impl Index {
-    pub(crate) fn warming(&self) -> bool {
-        self.warming
-    }
-
-    pub(crate) fn stop_warming(&mut self) {
-        self.warming = false;
-    }
-
-    /// Nothing is known any more; a hold for the index on its way stays, with a recompute due.
-    pub(crate) fn forget(&mut self) {
-        let w = self.warming;
-        *self = Index { held: w, owed: w, warming: w, ..Index::default() };
-    }
-
     /// After committing a transaction with regeneration: the index is valid up to number `head`.
     pub(crate) fn promote(&mut self, head: u64) {
         if std::mem::take(&mut self.fresh) {
             self.head = Some(head);
+            self.trusted |= std::mem::take(&mut self.whole);
         }
     }
 
@@ -442,18 +435,16 @@ pub(crate) fn logged(
     tracker: &Mutex<Tracker>,
     idx: &mut Index,
 ) -> Result<Inv, Error> {
-    idx.fresh = false;
+    (idx.fresh, idx.whole) = (false, false);
     // the rows since `head` include those of operations that held their recompute back
     idx.owed = false;
-    if std::mem::take(&mut idx.warming) {
-        idx.held = false;
-    }
     let covered = idx.mark.take();
     let since = idx.head.take().filter(|_| !force_full());
     let inv = match since {
         None => {
             tally(false);
             let _s = crate::perf::span("regen.full");
+            idx.whole = true;
             full_in(db, Some(&mut *idx), true)?
         }
         Some(since) => {
@@ -468,6 +459,7 @@ pub(crate) fn logged(
                 None => {
                     tally(false);
                     let _s = crate::perf::span("regen.full");
+                    idx.whole = true;
                     full_in(db, Some(&mut *idx), false)?
                 }
                 Some(p) => {
@@ -483,6 +475,11 @@ pub(crate) fn logged(
         }
     };
     idx.fresh = true;
+    let whole = idx.whole || idx.trusted;
+    let now = stamp(db)?;
+    if whole && now != DERIVED_BY || now == OWED {
+        db.execute_batch(&format!("PRAGMA user_version={}", if whole { DERIVED_BY } else { 0 }))?;
+    }
     // inside a longer transaction (`Model::atomic`) the next recompute skips the rows so far
     idx.mark = crate::changes::tx_mark(tracker);
     Ok(inv)
@@ -951,6 +948,9 @@ fn rewrite_walls(db: &Connection, p: &Plan, idx: &mut Index) -> Result<Vec<Vec<W
     }
     let done: HashSet<i64> = out.iter().flatten().map(|l| l.0).collect();
     let mut hit = BTreeSet::new();
+    if !p.col_hits.is_empty() {
+        load_levels(db, idx, &p.col_hits)?;
+    }
     for (bb, zr) in &p.col_hits {
         for c in idx.levels.values() {
             let Some((eb, z0, z1)) = c.env else { continue };
@@ -983,6 +983,29 @@ fn rewrite_walls(db: &Connection, p: &Plan, idx: &mut Index) -> Result<Vec<Vec<W
         out.push(layers);
     }
     Ok(out)
+}
+
+/// Wall contributions of the levels a column in `hits` can reach that the index does not hold
+/// yet (a model opened without a full recompute).
+fn load_levels(db: &Connection, idx: &mut Index, hits: &[([f64; 4], (f64, f64))]) -> Result<(), Error> {
+    for (l, e) in crate::walls::levels(db)? {
+        if idx.levels.contains_key(&l) {
+            continue;
+        }
+        let (lo, hi): (Option<f64>, Option<f64>) = db
+            .prepare_cached("SELECT min(base_offset), max(base_offset+height) FROM wall WHERE level=?1")?
+            .query_row([l], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        // a sloped or stepped bottom or top may pass the row's own: a storey of slack
+        let (Some(lo), Some(hi)) = (lo.map(|z| e + z - 3.0), hi.map(|z| e + z + 3.0)) else { continue };
+        if hits.iter().any(|(_, z)| z.0 <= hi && lo <= z.1) {
+            let w = crate::walls::level_walls(db, l, e)?;
+            idx.levels.insert(
+                l,
+                LevelCache { env: envelope(&w.pieces), overlaps: !w.overlaps.is_empty(), pieces: w.pieces },
+            );
+        }
+    }
+    Ok(())
 }
 
 /// Rows of derived tables: ordered, numbers are compared with a tolerance.
@@ -1038,47 +1061,137 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Option<String> {
     None
 }
 
-/// Rows of `name`, ordered as [`snapshot`] orders them; None: no such table.
-fn rows_of(db: &Connection, name: &str) -> Result<Option<Vec<Vec<Value>>>, Error> {
-    let Ok(mut st) = db.prepare(&format!("SELECT * FROM {name}")) else {
-        return Ok(None);
-    };
-    let n = st.column_count();
-    let mut rows: Vec<Vec<Value>> = st
-        .query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<rusqlite::Result<Vec<Value>>>())?
-        .collect::<Result<_, _>>()?;
-    rows.sort_by_cached_key(|r| r.iter().map(sort_key).collect::<Vec<String>>());
-    Ok(Some(rows))
+/// `PRAGMA user_version` of a file whose derived tables this version computed. Written with the
+/// rows themselves, in one transaction. 0: not known (another version, a file made by hand).
+const DERIVED_BY: i64 = match i64::from_str_radix(env!("CARGO_PKG_VERSION_MAJOR"), 10) {
+    Ok(a) => match (i64::from_str_radix(env!("CARGO_PKG_VERSION_MINOR"), 10), i64::from_str_radix(env!("CARGO_PKG_VERSION_PATCH"), 10)) {
+        (Ok(b), Ok(c)) => 1 + c + 1000 * (b + 1000 * a),
+        _ => 1,
+    },
+    Err(_) => 1,
+};
+
+/// `user_version` while rows wait for a recompute ([`crate::Model::hold_derived`]): whoever
+/// opens the file or a copy of it recomputes first ([`crate::Model::adopt_derived`]).
+const OWED: i64 = -1;
+
+fn stamp(db: &Connection) -> Result<i64, Error> {
+    Ok(db.prepare_cached("PRAGMA user_version")?.query_row([], |r| r.get(0))?)
 }
 
-/// The index a full recompute leaves behind, built over a copy of a just opened model.
-pub struct RegenIndex(Index);
+/// In the transaction of an operation that leaves its recompute for later.
+pub(crate) fn mark_owed(db: &Connection) -> Result<(), Error> {
+    if stamp(db)? != OWED {
+        db.execute_batch(&format!("PRAGMA user_version={OWED}"))?;
+    }
+    Ok(())
+}
+
+impl Index {
+    /// The index of a model as opened, without a recompute: owners of rows, slab extents and
+    /// bars. Wall contributions come level by level when an edit reaches them.
+    fn cold(db: &Connection, opened: u64) -> Result<Index, Error> {
+        let members = crate::structure::build_all(db)?.iter().map(|b| MemberRec::new(b, b.cut)).collect();
+        let mut idx = Index { head: Some(opened), ..Index::default() };
+        idx.rebuild(db, vec![], members, None)?;
+        load_slabs(&mut idx.slabs, db)?;
+        Ok(idx)
+    }
+}
+
+impl crate::Model {
+    /// Of a connection just opened: a recompute that an interrupted session owes is done now,
+    /// before anything reads the derived tables. Nothing owed: nothing is written.
+    pub(crate) fn adopt_derived(&mut self) -> Result<(), Error> {
+        let by = stamp(&self.db)?;
+        if by == OWED {
+            // a file that cannot be written still opens; the mark stays and the editor says it
+            if self.settle_in(true).is_err() {
+                self.regen.owed = true;
+            }
+            return Ok(());
+        }
+        self.regen.opened = Some(self.change_head());
+        self.regen.trusted = by == DERIVED_BY;
+        Ok(())
+    }
+
+    /// Before the first operation after opening: the index from the rows as they are, so the
+    /// operation recomputes its own neighbourhood and not the whole model. A model with other
+    /// changes or with tables of unknown origin is left to a full recompute.
+    pub(crate) fn cold_index(&mut self) -> Result<(), Error> {
+        if self.regen.head.is_some() || !(self.regen.trusted || self.regen.checking) {
+            return Ok(());
+        }
+        let Some(opened) = self.regen.opened else { return Ok(()) };
+        let clean = crate::changes::dirty(&self.tracker, opened).is_some_and(|r| r.keys().all(|t| unread(t)));
+        if !clean {
+            return Ok(());
+        }
+        let _s = crate::perf::span("regen.cold");
+        // rows no element can be built from: the full recompute reports them
+        if let Ok(cold) = Index::cold(&self.db, opened) {
+            let was = std::mem::take(&mut self.regen);
+            self.regen = Index {
+                held: was.held,
+                owed: was.owed,
+                opened: was.opened,
+                trusted: was.trusted,
+                checking: was.checking,
+                ..cold
+            };
+        }
+        Ok(())
+    }
+
+    /// The derived tables come from another version of the program: the next operation
+    /// recomputes the whole model unless [`Self::derived_checking`] says otherwise.
+    pub fn derived_unknown(&self) -> bool {
+        !self.regen.trusted && self.regen.opened.is_some() && self.regen.head.is_none()
+    }
+
+    /// A worker compares the tables with a full recompute ([`crate::WorkerCopy::derived_current`]);
+    /// till then they count as right.
+    pub fn derived_checking(&mut self) {
+        self.regen.checking = true;
+    }
+
+    /// [`Self::derived_checking`] was said and the answer is not there.
+    pub fn derived_awaits(&self) -> bool {
+        self.regen.checking && !self.regen.trusted
+    }
+
+    /// The answer of that check; `false`: the next operation recomputes the whole model.
+    pub fn derived_checked(&mut self, current: bool) {
+        if std::mem::take(&mut self.regen.checking) && !self.regen.trusted {
+            self.regen.trusted = current;
+            if !current {
+                (self.regen.opened, self.regen.head) = (None, None);
+            }
+        }
+    }
+}
 
 impl crate::WorkerCopy {
-    /// Full recompute of this copy. None: it changed something (a file of an older version), a
-    /// shape join needs a full recompute every time, or `go` (asked between the stages) said
-    /// no; the model then recomputes in full at its first edit.
-    pub fn recompute_index(self, go: &mut dyn FnMut() -> bool) -> Result<Option<RegenIndex>, Error> {
+    /// Whether a full recompute leaves this copy as it is. `go` is asked between the stages;
+    /// after its `false` the answer is `false`.
+    pub fn derived_current(self, go: &mut dyn FnMut() -> bool) -> Result<bool, Error> {
         let m = self.open()?;
-        if exists(&m.db, "geom_join")? {
-            return Ok(None);
-        }
         for t in DERIVED {
             if m.db.prepare(&format!("SELECT * FROM {t}")).is_ok() {
                 m.db.execute_batch(&format!("CREATE TEMP TABLE keep_{t} AS SELECT * FROM main.{t}"))?;
             }
         }
         if !go() {
-            return Ok(None);
+            return Ok(false);
         }
         let since = m.change_head();
-        let mut idx = Index::default();
         let tx = m.db.unchecked_transaction()?;
-        let inv = full_in(&tx, Some(&mut idx), true)?;
+        let inv = full_in(&tx, None, true)?;
         tx.commit()?;
         let ch = m.changes_since(since);
         if !inv.is_empty() || ch.all || ch.rows.keys().any(|t| !DERIVED.contains(&t.as_str())) || !go() {
-            return Ok(None);
+            return Ok(false);
         }
         for t in DERIVED {
             let Ok(n) = m.db.query_row(
@@ -1093,54 +1206,24 @@ impl crate::WorkerCopy {
             let (keep, main) = (format!("temp.keep_{t}"), format!("main.{t}"));
             let (a, b) = (only(&keep, &main)?.unwrap_or_default(), only(&main, &keep)?.unwrap_or_default());
             if n != 0 || diff(&vec![(*t, a)], &vec![(*t, b)]).is_some() {
-                return Ok(None);
+                return Ok(false);
             }
         }
-        Ok(go().then_some(RegenIndex(idx)))
+        Ok(go())
     }
 }
 
-impl crate::Model {
-    /// The next operation recomputes the derived tables of the whole model.
-    pub fn index_missing(&self) -> bool {
-        self.regen.head.is_none()
-    }
-
-    /// Operations leave their recompute to [`Self::end_warm`].
-    pub fn index_warming(&self) -> bool {
-        self.regen.warming
-    }
-
-    /// Rows were written whose derived tables wait for [`Self::end_warm`].
-    pub fn derived_owed(&self) -> bool {
-        self.regen.warming && self.regen.owed
-    }
-
-    /// Begins the index of a just opened model: a worker runs `recompute_index` over the copy.
-    /// Edits and undos until [`Self::end_warm`] write their rows at once and recompute then.
-    pub fn warm_index(&mut self) -> Result<(crate::WorkerCopy, u64), Error> {
-        let copy = self.worker_copy()?;
-        (self.regen.held, self.regen.warming) = (true, true);
-        Ok((copy, self.change_head()))
-    }
-
-    /// Takes the index built for change `head` (None: there is none) and recomputes what was
-    /// edited meanwhile. True: derived rows were written. Without a running [`Self::warm_index`]
-    /// (another recompute came first) nothing happens.
-    pub fn end_warm(&mut self, got: Option<(RegenIndex, u64)>) -> Result<bool, Error> {
-        if !self.regen.warming {
-            return Ok(false);
-        }
-        let owed = self.regen.owed;
-        self.regen = match got {
-            Some((i, head)) => Index { head: Some(head), ..i.0 },
-            None => Index::default(),
-        };
-        if owed {
-            self.settle_in(true)?;
-        }
-        Ok(owed)
-    }
+/// Rows of `name`, ordered as [`snapshot`] orders them; None: no such table.
+fn rows_of(db: &Connection, name: &str) -> Result<Option<Vec<Vec<Value>>>, Error> {
+    let Ok(mut st) = db.prepare(&format!("SELECT * FROM {name}")) else {
+        return Ok(None);
+    };
+    let n = st.column_count();
+    let mut rows: Vec<Vec<Value>> = st
+        .query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<rusqlite::Result<Vec<Value>>>())?
+        .collect::<Result<_, _>>()?;
+    rows.sort_by_cached_key(|r| r.iter().map(sort_key).collect::<Vec<String>>());
+    Ok(Some(rows))
 }
 
 /// Compares a partial regeneration with a full one: the full result stays in the database.
