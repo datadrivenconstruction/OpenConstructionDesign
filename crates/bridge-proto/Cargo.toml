@@ -1,6 +1,6 @@
 [package]
 name = "ddc-bridge-proto"
-version = "2.0.6"
+version = "2.0.7"
 edition.workspace = true
 # Permissive so that out-of-process bridges may link it; the rest of the tree is AGPL.
 license = "Apache-2.0"
