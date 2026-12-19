@@ -1,0 +1,106 @@
+# each product of the family range set alone in 3D at medium detail, fitted to the object
+size 900x700
+range-demo 1
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_01_sofa.png
+reset
+range-demo 2
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_02_swivel_chair.png
+reset
+range-demo 3
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_03_sliding_wardrobe.png
+reset
+range-demo 4
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_04_hospital_bed.png
+reset
+range-demo 5
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_05_bathtub.png
+reset
+range-demo 6
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_06_shower_enclosure.png
+reset
+range-demo 7
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_07_mixer_tap.png
+reset
+range-demo 8
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_08_urinal.png
+reset
+range-demo 9
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_09_pendant_lamp.png
+reset
+range-demo 10
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_10_street_light.png
+reset
+range-demo 11
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_11_kitchen_base.png
+reset
+range-demo 12
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_12_range_cooker.png
+reset
+range-demo 13
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_13_extractor_hood.png
+reset
+range-demo 14
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_14_glazed_door.png
+reset
+range-demo 15
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_15_sectional_door.png

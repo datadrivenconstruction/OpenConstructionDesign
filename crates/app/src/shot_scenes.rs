@@ -762,11 +762,14 @@ fn one_family(ed: &mut Editor, json: &str) -> Result<(), String> {
             let len = (bb[1].x - bb[0].x) + 0.8;
             let wall_type = ed.types[0].id;
             let half = ed.types[0].layers.iter().sum::<f64>() / 2.0;
+            let door = f.param("Width").is_some() && f.param("Height").is_some();
+            // the room side of the wall (left of its axis) faces the camera
+            let x = if door { -len / 2.0 } else { len / 2.0 };
             let w = ed
                 .model
                 .add_wall(&WallSpec {
-                    a: (-len / 2.0, 0.0),
-                    b: (len / 2.0, 0.0),
+                    a: (x, 0.0),
+                    b: (-x, 0.0),
                     level,
                     base_offset: 0.0,
                     height: sill + bb[1].z + 0.3,
@@ -774,7 +777,7 @@ fn one_family(ed: &mut Editor, json: &str) -> Result<(), String> {
                     offset0: None,
                 })
                 .map_err(e)?;
-            if f.param("Width").is_some() && f.param("Height").is_some() {
+            if door {
                 ed.model.add_opening_component(w, ctype, len / 2.0, Swing::default()).map_err(e)?;
                 return ed.reload().map_err(e);
             }
