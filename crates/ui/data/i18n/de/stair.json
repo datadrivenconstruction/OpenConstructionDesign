@@ -17,5 +17,6 @@
  "railing.select_host": "Bauteil wählen",
  "railing.edge_gone": "Geländer bleiben stehen, ihre Kante gibt es nicht mehr: {n}",
  "railing.length": "Länge",
+ "stair.plan_up": "AUF",
  "stair.deleted_with": "mit {n} aufgesetzten Geländern"
 }

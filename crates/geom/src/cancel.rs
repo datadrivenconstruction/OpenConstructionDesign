@@ -132,6 +132,16 @@ pub fn requested() -> bool {
     })
 }
 
+/// [`requested`] for work done before and taken whole now (a kept drawing): the checks it made
+/// count again, so a stop asked for within them still ends the work here.
+pub fn passed(checks: u64) -> bool {
+    if checks == 0 {
+        return false;
+    }
+    CHECKS.with(|c| c.set(c.get() + checks - 1));
+    requested()
+}
+
 /// Whether work under this thread's token already met a stop ([`Token::heard`]).
 pub fn met() -> bool {
     CURRENT.with(|c| c.borrow().as_ref().is_some_and(Token::heard))

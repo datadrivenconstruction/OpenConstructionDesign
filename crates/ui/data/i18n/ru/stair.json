@@ -17,5 +17,6 @@
  "railing.select_host": "Выбрать основу",
  "railing.edge_gone": "Ограждения остались на месте, их кромки больше нет: {n}",
  "railing.length": "Длина",
- "stair.deleted_with": "вместе с ограждениями: {n}"
+ "stair.deleted_with": "вместе с ограждениями: {n}",
+ "stair.plan_up": "ВВЕРХ"
 }

@@ -764,6 +764,32 @@ mod tests {
         vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)]
     }
 
+    /// A section through the hip end: the hips run from the cut up to the ridge behind it, and a
+    /// view too shallow for the whole ridge shows it as far as it reaches.
+    #[test]
+    fn a_section_shows_the_hips_between_the_cut_and_the_ridge() {
+        let (mut m, l, st) = setup();
+        let kind = RoofKind::Footprint { ring: rect(), slopes: vec![Some(30.0); 4], mansard: None };
+        let id = m.add_roof(&RoofSpec { level: l, slab_type: st, offset: 3.0, overhang: 0.0, fascia: 0.2, kind }).unwrap();
+        let top = m.roof_mesh(id).unwrap().positions.iter().fold(f64::MIN, |z, p| z.max(p.z));
+        // across the 10 m length, 1.5 m in from the hip end and looking along the ridge
+        let edges = |depth: f64| -> Vec<((f64, f64), (f64, f64))> {
+            let s = crate::SectionSpec { kind: crate::ViewKind::Section, name: "A".into(), a: (1.5, 8.0), b: (1.5, -2.0), depth, far_clip: true };
+            let v = m.section_view(&s, &[]).unwrap();
+            let e = |p: &crate::ViewPrim| match p {
+                crate::ViewPrim::Edge { table: "roof", a, b, .. } => Some((*a, *b)),
+                _ => None,
+            };
+            v.prims.iter().filter_map(e).collect()
+        };
+        for depth in [12.0, 4.0] {
+            let v = edges(depth);
+            let at_top = |p: (f64, f64)| (p.1 - top).abs() < 1e-6;
+            let slanted = v.iter().filter(|(a, b)| at_top(*a) != at_top(*b) && (a.0 - b.0).abs() > 0.5).count();
+            assert!(slanted >= 2, "depth {depth}: no hips up to the ridge in {v:?}");
+        }
+    }
+
     #[test]
     fn hip_roof_quantities_layers_and_undo() {
         let (mut m, l, st) = setup();
