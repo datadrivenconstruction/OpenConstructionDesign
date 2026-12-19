@@ -1100,7 +1100,10 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
             }
         }
     }
-    for (i, p) in ports.iter().enumerate() {
+    for p in &ports {
+        // a copy in a group answers for the connector it is a copy of
+        let of = |c: &str| p.name.strip_prefix(c).is_some_and(|t| t.is_empty() || t.strip_prefix('_').is_some_and(|n| n.parse::<usize>().is_ok()));
+        let i = f.connectors.iter().position(|c| c.name == p.name).or_else(|| f.connectors.iter().position(|c| of(&c.name))).unwrap_or(0);
         let path = format!("/connectors/{i}");
         let bad = |m: String| Err(rej(&path, "connector", format!("{what}: connector {}: {m}", p.name)));
         if !(p.size.is_finite() && p.size > 0.0) {
