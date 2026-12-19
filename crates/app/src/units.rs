@@ -939,13 +939,10 @@ fn gcd(a: i64, b: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn display_numbers_grouped_with_units() {
-        use super::*;
-
     /// A job reads the settings it began with, and the thread gets its own back.
     #[test]
     fn a_job_reads_the_settings_it_began_with() {
+        use super::*;
         let (live, mark) = (precision(), ui_decimal_mark());
         let other = if mark == DecimalMark::Comma { DecimalMark::Point } else { DecimalMark::Comma };
         set_active_units(Units::Metric);
@@ -958,6 +955,10 @@ mod tests {
         }
         assert_eq!((active_units(), ui_decimal_mark(), precision()), (Units::Metric, mark, live));
     }
+
+    #[test]
+    fn display_numbers_grouped_with_units() {
+        use super::*;
         assert_eq!(fmt_num_comma(1234567.891, 2), "1\u{a0}234\u{a0}567,89");
         assert_eq!(fmt_num_comma(-0.0001, 3), "0,000");
         assert_eq!(fmt_num_comma(-1500.0, 0), "-1\u{a0}500");
