@@ -300,9 +300,34 @@ impl Model {
             let h = upright(&rest.remove(k)).unwrap_or(b);
             b = [b[0].min(h[0]), b[1].max(h[1]), b[2].min(h[2]), b[3].max(h[3])];
         }
-        rest.push(vec![(b[0], b[2]), (b[1], b[2]), (b[1], b[3]), (b[0], b[3])]);
-        let outer = outer.clone();
-        self.set_slab_boundary(slab, &outer, &rest)
+        let v = |r: &[(f64, f64)]| r.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect::<Vec<_>>();
+        let ring = v(outer);
+        let inner = |x: f64, y: f64| ddc_geom::predicates::point_in_ring(ddc_geom::v2(x, y), &ring) > 0;
+        if [(b[0], b[2]), (b[1], b[2]), (b[1], b[3]), (b[0], b[3])].iter().all(|p| inner(p.0, p.1)) {
+            rest.push(vec![(b[0], b[2]), (b[1], b[2]), (b[1], b[3]), (b[0], b[3])]);
+            let outer = outer.clone();
+            return self.set_slab_boundary(slab, &outer, &rest);
+        }
+        // an opening at the edge is a notch in the outline: the sides on the edge reach past it
+        const PAST: f64 = 0.01;
+        let (lo, hi) = ring.iter().fold((ring[0], ring[0]), |(a, c), p| {
+            (ddc_geom::v2(a.x.min(p.x), a.y.min(p.y)), ddc_geom::v2(c.x.max(p.x), c.y.max(p.y)))
+        });
+        let c = [
+            if b[0] <= lo.x + 1e-9 { b[0] - PAST } else { b[0] },
+            if b[1] >= hi.x - 1e-9 { b[1] + PAST } else { b[1] },
+            if b[2] <= lo.y + 1e-9 { b[2] - PAST } else { b[2] },
+            if b[3] >= hi.y - 1e-9 { b[3] + PAST } else { b[3] },
+        ];
+        let cut = vec![ddc_geom::v2(c[0], c[2]), ddc_geom::v2(c[1], c[2]), ddc_geom::v2(c[1], c[3]), ddc_geom::v2(c[0], c[3])];
+        let host: Vec<Vec<ddc_geom::V2>> = std::iter::once(ring.clone()).chain(rest.iter().map(|h| v(h))).collect();
+        match ddc_geom::poly::subtract(&host, &[cut]).as_deref() {
+            Some([(o, hs)]) => {
+                let back = |r: &Vec<ddc_geom::V2>| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
+                self.set_slab_boundary(slab, &back(o), &hs.iter().map(back).collect::<Vec<_>>())
+            }
+            _ => invalid(format!("an opening at the edge would split slab {slab}")),
+        }
     }
 }
 
@@ -323,6 +348,25 @@ mod cut_tests {
     fn only_upright_rectangles_are_joined() {
         assert_eq!(upright(&[(0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.0, 2.0)]), Some([0.0, 1.0, 0.0, 2.0]));
         assert_eq!(upright(&[(0.0, 0.0), (1.0, 0.5), (1.0, 2.0), (0.0, 2.0)]), None);
+    }
+
+    /// An opening that reaches the slab's edge is a notch in its outline: the slab stays one
+    /// valid region and its volume is exact.
+    #[test]
+    fn an_opening_at_the_edge_notches_the_slab() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let st = m.add_slab_type("S200", &crate::mep::autoroute_tests::layer(0.2)).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let slab = m.add_slab(&crate::SlabSpec { level: l, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let notch = vec![(2.0, 3.8), (2.3, 3.8), (2.3, 4.0), (2.0, 4.0)];
+        m.mep_build(&MepBuild { holes: vec![(slab, notch)], ..MepBuild::default() }).unwrap();
+        let rings = m.slab_rings(slab).unwrap();
+        assert_eq!(rings.len(), 1, "a notch, no hole: {rings:?}");
+        assert_eq!(rings[0].len(), 8, "{rings:?}");
+        assert!(rings[0].iter().all(|p| (0.0..=6.0).contains(&p.0) && (0.0..=4.0).contains(&p.1)), "{rings:?}");
+        let v: f64 = m.slab_quantities(slab).unwrap().iter().map(|q| q.volume).sum();
+        assert!((v - (24.0 - 0.06) * 0.2).abs() < 1e-9, "{v}");
     }
 
     /// Two networks laid one after another through the same wall and slab, side by side.

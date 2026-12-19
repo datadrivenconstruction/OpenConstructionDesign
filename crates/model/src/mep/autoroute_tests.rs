@@ -1004,13 +1004,37 @@ fn a_hole_at_the_edge_stays_inside_the_outline() {
     for (x, y) in [(0.1, 4.0), (9.92, 7.93), (5.1, 4.5), (6.0, 2.0)] {
         let (lo, hi) = box_of(x, y);
         let (a, b) = within(&ring, &holes, v2(x, y), lo, hi).unwrap_or_else(|| panic!("no hole at {x}, {y}"));
-        assert!(a.x > 0.0 && a.y > 0.0 && b.x < 10.0 && b.y < 8.0, "{a:?} {b:?}");
+        // inside the outline or reaching its edge, never beyond
+        assert!(a.x >= 0.0 && a.y >= 0.0 && b.x <= 10.0 && b.y <= 8.0, "{a:?} {b:?}");
         assert!(a.x < b.x && a.y < b.y, "{a:?} {b:?}");
         let h = holes[0];
         assert!(b.x <= h.0.x || a.x >= h.1.x || b.y <= h.0.y || a.y >= h.1.y, "{a:?} {b:?}");
     }
     let (lo, hi) = box_of(-1.0, 4.0);
     assert!(within(&ring, &holes, v2(-1.0, 4.0), lo, hi).is_none(), "no slab there");
+}
+
+/// An opening holds the run and its clearance whole, however near the slab's edge it lies.
+#[test]
+fn an_opening_is_never_smaller_than_the_run_and_its_clearance() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    for (x, y) in [(5.0, 4.0), (0.07, 4.0), (5.0, 7.97), (9.95, 0.04)] {
+        let (lo, hi) = (v2(x - 0.06, y - 0.06), v2(x + 0.06, y + 0.06));
+        let (a, b) = within(&ring, &[], v2(x, y), lo, hi).unwrap_or_else(|| panic!("no opening at {x}, {y}"));
+        let (lo, hi) = (v2(lo.x.max(0.0), lo.y.max(0.0)), v2(hi.x.min(10.0), hi.y.min(8.0)));
+        assert!(a.x <= lo.x && a.y <= lo.y && b.x >= hi.x && b.y >= hi.y, "{x}, {y}: {a:?} {b:?}");
+    }
+}
+
+/// A strip of slab narrower than 50 mm between an opening and the edge is cut away with it;
+/// a wider one stays.
+#[test]
+fn a_sliver_between_an_opening_and_the_edge_goes_with_the_opening() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    let (a, b) = within(&ring, &[], v2(5.0, 7.9), v2(4.94, 7.84), v2(5.06, 7.96)).unwrap();
+    assert_eq!((a, b), (v2(4.94, 7.84), v2(5.06, 8.0)), "40 mm strip goes");
+    let (a, b) = within(&ring, &[], v2(5.0, 7.87), v2(4.94, 7.81), v2(5.06, 7.93)).unwrap();
+    assert_eq!((a, b), (v2(4.94, 7.81), v2(5.06, 7.93)), "70 mm strip stays");
 }
 
 /// Beams right across a hall close its bays to each other: heads hung under the beams are fed

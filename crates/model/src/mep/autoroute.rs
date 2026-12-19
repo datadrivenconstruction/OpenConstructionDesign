@@ -2799,26 +2799,53 @@ fn finish(site: &Site, out: &mut Planned) {
 /// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
 /// cuts what slab there is beside it, and one beside a hole stops at it. None where hardly anything is left.
 pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
-    const EDGE: f64 = 0.02;
-    let fits = |lo: V2, hi: V2| {
-        let (a, b) = (lo - v2(EDGE, EDGE), hi + v2(EDGE, EDGE));
-        [a, v2(b.x, a.y), b, v2(a.x, b.y)].iter().all(|p| inside(ring, *p))
-            && !ring.iter().any(|p| p.x > a.x && p.x < b.x && p.y > a.y && p.y < b.y)
-            && !holes.iter().any(|h| h.0.x < b.x && a.x < h.1.x && h.0.y < b.y && a.y < h.1.y)
-    };
-    if fits(lo, hi) {
-        return Some((lo, hi));
+    if !inside(ring, mid) {
+        return None;
     }
-    // every side on its own comes in as little as it must
-    let step = |i: usize, t: f64| {
-        let k = |j: usize| if i == j { t } else { 0.0 };
-        let at = |a: f64, t: f64, m: f64| a + (m - a) * t;
-        (v2(at(lo.x, k(0), mid.x), at(lo.y, k(1), mid.y)), v2(at(hi.x, k(2), mid.x), at(hi.y, k(3), mid.y)))
-    };
-    let one = (1..=9).flat_map(|n| (0..4).map(move |i| (i, n as f64 / 10.0))).map(|(i, t)| step(i, t)).find(|r| fits(r.0, r.1));
-    one.or_else(|| {
-        (1..=9).map(|n| n as f64 / 10.0).map(|t| (lo + (mid - lo) * t, hi + (mid - hi) * t)).find(|r| fits(r.0, r.1))
-    })
+    // the opening holds the run and its clearance whole; a sliver narrower than this between
+    // it and the slab's edge or an opening beside it is cut away with it
+    const STRIP: f64 = 0.05;
+    let (mut lo, mut hi) = (lo, hi);
+    let (bl, bh) = ring.iter().fold((v2(f64::INFINITY, f64::INFINITY), v2(f64::NEG_INFINITY, f64::NEG_INFINITY)), |(a, b), p| {
+        (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y)))
+    });
+    if lo.x - bl.x < STRIP {
+        lo.x = bl.x;
+    }
+    if lo.y - bl.y < STRIP {
+        lo.y = bl.y;
+    }
+    if bh.x - hi.x < STRIP {
+        hi.x = bh.x;
+    }
+    if bh.y - hi.y < STRIP {
+        hi.y = bh.y;
+    }
+    for h in holes {
+        // an opening across the whole side: the side ends at it, or joins it over a sliver
+        if h.0.y <= lo.y && h.1.y >= hi.y {
+            if h.0.x <= lo.x + STRIP && h.1.x > lo.x - STRIP && h.1.x < hi.x {
+                lo.x = h.1.x;
+            }
+            if h.1.x >= hi.x - STRIP && h.0.x < hi.x + STRIP && h.0.x > lo.x {
+                hi.x = h.0.x;
+            }
+        }
+        if h.0.x <= lo.x && h.1.x >= hi.x {
+            if h.0.y <= lo.y + STRIP && h.1.y > lo.y - STRIP && h.1.y < hi.y {
+                lo.y = h.1.y;
+            }
+            if h.1.y >= hi.y - STRIP && h.0.y < hi.y + STRIP && h.0.y > lo.y {
+                hi.y = h.0.y;
+            }
+        }
+    }
+    let on = |p: V2| ddc_geom::predicates::point_in_ring(p, ring) >= 0;
+    let ok = lo.x < hi.x
+        && lo.y < hi.y
+        && [lo, v2(hi.x, lo.y), hi, v2(lo.x, hi.y)].iter().all(|p| on(*p))
+        && !ring.iter().any(|p| p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y);
+    ok.then_some((lo, hi))
 }
 
 /// Strictly inside the ring.
