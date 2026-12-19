@@ -258,3 +258,29 @@ fn floors_and_roofs_are_cut_too() {
     assert!(before - after > 0.08 * 0.2 && before - after < 0.08 * 0.35, "{before} {after}");
     near(sum(&m, "roof", r) / qty, after / before, 1e-3, "roof quantity");
 }
+
+#[test]
+fn diag_niche_mesh() {
+    let mut out = String::new();
+    for depth in [-150, -400] {
+        let (mut m, lv, w) = model(0.0);
+        let t = cabinet(&mut m, depth, r#","cuts":["host"]"#);
+        let c = m.add_component(&at(lv, t, (2.0, T / 2.0, 0.0), CompHost::Wall(w))).unwrap();
+        let row: (f64, f64, f64, f64) =
+            m.sql().query_row("SELECT x, y, z, rot FROM comp WHERE id=?1", [c], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
+        out += &format!("\n== depth {depth} comp {row:?}\n");
+        for v in m.host_void_meshes(c).unwrap() {
+            let mut xs: Vec<String> = v.positions.iter().map(|p| format!("({:.3},{:.3},{:.3})", p.x, p.y, p.z)).collect();
+            xs.sort();
+            xs.dedup();
+            out += &format!(" void {xs:?}\n");
+        }
+        let mesh = m.cut_mesh("wall", w).unwrap().unwrap();
+        let mut xs: Vec<String> =
+            mesh.positions.iter().filter(|p| p.x > 0.5 && p.x < 7.5).map(|p| format!("({:.3},{:.3},{:.3})", p.x, p.y, p.z)).collect();
+        xs.sort();
+        xs.dedup();
+        out += &format!(" cut {xs:?}\n");
+    }
+    panic!("DIAG{out}");
+}
