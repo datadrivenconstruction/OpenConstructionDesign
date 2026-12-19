@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+use ddc_ui::i18n::Catalog;
 use web_time::Instant;
 
 use crate::shell::EditorApp;
@@ -254,6 +255,7 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
             Event::Opened(_) if k.offers.is_empty() => k.opening = false,
             Event::Opened(bytes) => {
                 k.opening = false;
+                let came = bytes.is_some();
                 let m = bytes.and_then(|b| ddc_model::Model::from_bytes(&b).ok());
                 let shown = m.is_some_and(|m| a.ed.replace_model(m).is_ok());
                 if shown {
@@ -262,9 +264,11 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
                     k.opened = Some(own(&k.offers[0]));
                     k.offers.clear();
                 } else {
-                    // the copy before it may be whole
+                    // the copy before it may be whole; one the storage did not give now stays there
                     let bad = k.offers.remove(0);
-                    k.store.forget(Some(&bad.key()));
+                    if came {
+                        k.store.forget(Some(&bad.key()));
+                    }
                     let text = a.sh.cat.t("web_keep.damaged");
                     a.sh.toasts.push(ddc_ui::notify::Level::Error, text, None);
                 }
@@ -280,7 +284,21 @@ fn offer(a: &mut EditorApp, k: &mut Keep, ctx: &egui::Context) {
     if k.opening || a.ed.model.query_only() {
         return;
     }
-    let c = &a.sh.cat;
+    match ask(&a.sh.cat, &h, ctx) {
+        Some(true) => {
+            (k.opening, k.resumed) = (true, true);
+            k.store.open(&h);
+        }
+        Some(false) => {
+            k.store.forget(Some(&own(&h)));
+            k.offers.retain(|o| o.session != h.session);
+        }
+        None => {}
+    }
+}
+
+/// The question itself: `true` opens the copy `h`, `false` discards it.
+pub(crate) fn ask(c: &Catalog, h: &Head, ctx: &egui::Context) -> Option<bool> {
     let (mut open, mut discard) = (false, false);
     // Esc and a click beside it decide nothing: one of them would throw the work away
     kit::modal_dialog("web_keep", ctx, |ui| {
@@ -295,13 +313,12 @@ fn offer(a: &mut EditorApp, k: &mut Keep, ctx: &egui::Context) {
             discard = kit::confirm_danger_button(ui, c.t("web_keep.discard"), true).clicked();
         });
     });
-    if open {
-        (k.opening, k.resumed) = (true, true);
-        k.store.open(&h);
-    } else if discard {
-        k.store.forget(Some(&own(&h)));
-        k.offers.retain(|o| o.session != h.session);
-    }
+    (open || discard).then_some(open)
+}
+
+#[cfg(test)]
+pub(crate) fn sample() -> Head {
+    Head { v: VERSION, session: "old".into(), at: 1.0, parts: 1, bytes: 1, when: "14:32".into(), name: None }
 }
 
 #[cfg(test)]
@@ -356,7 +373,11 @@ mod tests {
         let _ = ctx.run(input, |c| tick(a, c));
     }
 
-    thread_local!(static CTX: egui::Context = egui::Context::default());
+    thread_local!(static CTX: egui::Context = {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        ctx
+    });
     fn a_ctx() -> egui::Context {
         CTX.with(Clone::clone)
     }
@@ -376,7 +397,7 @@ mod tests {
     }
 
     fn head(session: &str, at: f64) -> Head {
-        Head { v: VERSION, session: session.into(), at, parts: 1, bytes: 1, when: "14:32".into(), name: None }
+        Head { session: session.into(), at, ..sample() }
     }
 
     #[test]
