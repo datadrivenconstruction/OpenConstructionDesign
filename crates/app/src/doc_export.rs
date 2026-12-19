@@ -352,7 +352,7 @@ mod tests {
     }
 
     fn until_done(a: &mut EditorApp) {
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         while a.export_job.is_some() {
             assert!(t.elapsed().as_secs() < 120, "the save never ended");
             crate::export_job::pump(a);
