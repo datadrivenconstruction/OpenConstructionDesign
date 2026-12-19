@@ -20,6 +20,8 @@ const MAX_TRI: usize = 4_000_000;
 #[derive(Debug, Default)]
 pub(crate) struct Scene {
     pub set: MeshSet,
+    /// Layer of every part.
+    pub layers: Vec<String>,
     pub left_out: usize,
 }
 
@@ -30,6 +32,8 @@ struct Walk<'a> {
     layers: HashMap<&'a str, [u8; 3]>,
     inserts: usize,
     tris: usize,
+    /// Named block placed in model space around the entities read now.
+    block: Option<&'a str>,
     out: Scene,
 }
 
@@ -48,6 +52,7 @@ pub(crate) fn scene(doc: &DxfDocument, to_m: f64) -> Scene {
             .collect(),
         inserts: 0,
         tris: 0,
+        block: None,
         out: Scene::default(),
     };
     if to_m > 0.0 && to_m.is_finite() {
@@ -125,6 +130,9 @@ impl<'a> Walk<'a> {
         let [sx, sy, sz] = i.scale;
         let common = merged(&i.common, from);
         stack.push(key);
+        let outer = self.block;
+        // names with a star are made by the drawing program
+        self.block = outer.or(Some(b.name.trim()).filter(|n| !n.is_empty() && !n.starts_with('*')));
         for k in 0..cols.saturating_mul(rows) {
             self.inserts += 1;
             if self.inserts > MAX_INSERTS {
@@ -140,6 +148,7 @@ impl<'a> Walk<'a> {
             let m = at.after(&frame).after(&place).after(&base);
             self.list(&b.entities, &m, Some(&common), stack);
         }
+        self.block = outer;
         stack.pop();
     }
 
@@ -167,9 +176,11 @@ impl<'a> Walk<'a> {
         let by_layer = self.layers.get(c.layer.as_str()).copied();
         let rgb = exact.or(by_layer).unwrap_or([200, 200, 200]);
         let name = match exact.filter(|e| Some(*e) != by_layer) {
-            Some([r, g, b]) => format!("{} #{r:02X}{g:02X}{b:02X}", c.layer),
+            Some([r, g, b]) => format!("{} {r:02X}{g:02X}{b:02X}", c.layer),
             None => c.layer.clone(),
         };
+        // a family definition has no way to write these in a material name
+        let name = name.replace(['#', '"'], " ");
         let [r, g, bl] = rgb.map(srgb8_to_linear);
         let material = Some(self.out.set.material(&name, [r, g, bl, 1.0]));
         let mut triangles = b.tri.clone();
@@ -178,13 +189,14 @@ impl<'a> Walk<'a> {
         }
         self.out.set.push(Part {
             key: format!("solid:{n}"),
-            name: format!("{} {n}", rec[0].value.trim()),
+            name: self.block.map_or_else(|| format!("{} {n}", rec[0].value.trim()), str::to_string),
             category: GENERIC.into(),
             level: None,
             material,
             positions: b.pos.iter().map(|p| at.apply(*p)).collect(),
             triangles,
         });
+        self.out.layers.resize(self.out.set.parts.len(), c.layer);
     }
 }
 

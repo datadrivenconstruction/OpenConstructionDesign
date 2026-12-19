@@ -1236,12 +1236,12 @@ fn image_key(path: &str, i: usize, seen: &mut HashSet<String>) -> String {
 }
 
 /// OBJECTS for the image definitions: root, group and image dictionaries (numbered above
-/// every file handle), then one IMAGEDEF per definition under its own handle.
-fn image_objects(t: &Tables) -> RawSection {
+/// `max_handle`), then one IMAGEDEF per definition under its own handle.
+pub(crate) fn image_objects<'a>(max_handle: u64, defs: impl Iterator<Item = (&'a u64, &'a ImageDef)>) -> RawSection {
     let hex = |h: u64| format!("{h:X}");
-    let root = t.max_handle + 1;
+    let root = max_handle + 1;
     let (group, dict) = (root + 1, root + 2);
-    let mut defs: Vec<(&u64, &ImageDef)> = t.imagedefs.iter().collect();
+    let mut defs: Vec<(&u64, &ImageDef)> = defs.collect();
     defs.sort_by_key(|d| *d.0);
     let mut v = vec![
         p(0, "DICTIONARY"),
@@ -1604,7 +1604,7 @@ fn assemble(
     rep.entities += list.len();
     doc.entities.extend(list);
     if !t.imagedefs.is_empty() {
-        doc.other_sections.push(image_objects(t));
+        doc.other_sections.push(image_objects(t.max_handle, t.imagedefs.iter()));
     }
     let n = ctx.unresolved.get();
     if n > 0 {

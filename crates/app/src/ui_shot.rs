@@ -36,6 +36,7 @@
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
 //!   set-pdf FILE      every sheet of the project in one PDF
+//!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   doc-demo [N]      both text documents on new sheets, the N-th of them open, and both as a PDF beside the script
@@ -106,6 +107,7 @@ const ACTIONS: &[&str] = &[
     "sample-demo",
     "doc-demo",
     "office-demo",
+    "import",
     "onboard",
     "sheet-demo",
     "issues-demo",
@@ -780,6 +782,26 @@ pub fn run(
                 let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall"))?;
                 ddc_io::sheets::dset_samples::sample_into(&mut app.ed.model, kind).map_err(|e| err(&e.to_string()))?;
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
+            "import" => {
+                let (file, under) = match s.arg.strip_suffix(" underlay") {
+                    Some(f) => (path(f.trim()), true),
+                    None => (path(&s.arg), false),
+                };
+                if under {
+                    let u = crate::drawing::read_underlay(&file, None, 100.0, 0);
+                    let level = crate::shell::drawing_win::LevelPick::Existing(app.ed.level);
+                    if let Ok((u, _)) = &u {
+                        println!("import {}: not drawn {:?}, pictures {}", s.arg, u.unknown, u.images.len());
+                    }
+                    app.place_read(vec![(file, level, u)]);
+                } else {
+                    let doc = crate::drawing::read_drawing(&file).map_err(|e| err(&e))?;
+                    let rep = ddc_io::dxf::import_into(&mut app.ed.model, &doc).map_err(|e| err(&e.to_string()))?;
+                    println!("import {}: solids {}, not imported {:?}", s.arg, rep.solids, rep.dropped_types);
+                    app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                }
                 app.plan.fit(&app.ed);
             }
             "drawing-set" => {
