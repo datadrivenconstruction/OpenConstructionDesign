@@ -147,6 +147,8 @@ pub struct Loft {
     pub round: [f64; 2],
     /// The edge is a straight bevel of that size, not a quarter circle.
     pub chamfer: bool,
+    /// Bevel run across the end per unit of depth down the side: 1 is 45 degrees.
+    pub run: f64,
     /// Wall and floor thickness, open at the last section.
     pub shell: Option<f64>,
 }
@@ -182,15 +184,40 @@ impl Loft {
 
     fn at(&self, z: f64, wall: f64) -> Result<Vec<V2>, String> {
         let (lo, hi) = (self.z[0], self.z[self.z.len() - 1]);
-        let chamfer = self.chamfer;
+        let (chamfer, run) = (self.chamfer, self.run);
         let arc = |r: f64, d: f64| match (d <= 0.0, chamfer) {
             (true, _) => 0.0,
-            (_, true) => d,
+            (_, true) => d * run,
             _ => r - (r * r - d * d).max(0.0).sqrt(),
         };
         let d = arc(self.round[0], lo + self.round[0] - z) + arc(self.round[1], z - hi + self.round[1]);
         inset(&self.section(z), d + wall)
             .ok_or_else(|| "round or shell is larger than the outline allows; make it smaller".to_string())
+    }
+
+    /// `rings` with the end sizes cut down to the largest share that fits (found by halving);
+    /// returns the share, 1 when everything fit.
+    pub fn rings_fitted(&mut self, segments: usize) -> Result<(Vec<(f64, Vec<V2>)>, f64), String> {
+        let base = self.round;
+        let h = self.z[self.z.len() - 1] - self.z[0];
+        let sum = base[0] + base[1];
+        let top = if sum > h * 0.999 { h * 0.999 / sum } else { 1.0 };
+        self.round = base.map(|r| r * top);
+        if let Ok(r) = self.rings(segments) {
+            return Ok((r, top));
+        }
+        let (mut lo, mut hi) = (0.0, top);
+        for _ in 0..30 {
+            let mid = (lo + hi) / 2.0;
+            self.round = base.map(|r| r * mid);
+            if self.rings(segments).is_ok() {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        self.round = base.map(|r| r * lo);
+        Ok((self.rings(segments)?, lo))
     }
 
     /// Rings in order, outside first; for a shell the inside follows from the rim down to the floor.

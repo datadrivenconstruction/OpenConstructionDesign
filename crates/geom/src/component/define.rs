@@ -114,6 +114,8 @@ pub struct FormDef {
     pub shell: Option<String>,
     /// Extrude: edges of both ends cut straight by this much (a formula), a bevel.
     pub chamfer: Option<String>,
+    /// Extrude, loft, sweep: the parts of `edges(..)`: round|chamfer, sizes, edge rules.
+    pub edges: Vec<String>,
 }
 
 /// Plan symbol: 2D lines drawn in plan views; a name lets `visible` hide it.
@@ -406,6 +408,22 @@ impl FamilyDef {
             }
             if f.chamfer.is_some() && (f.void || !matches!(f.shape, FormShape::Extrude { .. })) {
                 return Err(rej(format!("/forms/{i}/chamfer"), "invalid", "chamfer is for a solid extrude; a cut, revolve, sweep or blend has none"));
+            }
+            if !f.edges.is_empty() {
+                let path = format!("/forms/{i}/edges");
+                if f.void || !matches!(f.shape, FormShape::Extrude { .. } | FormShape::Loft { .. } | FormShape::Sweep { .. }) {
+                    return Err(rej(path, "invalid", "edges round or cut the edges of a solid extrude, loft or sweep"));
+                }
+                if (!f.round.is_empty() && !matches!(f.shape, FormShape::Sweep { .. })) || f.chamfer.is_some() || f.shell.is_some() {
+                    return Err(rej(path, "invalid", "edges replaces round, chamfer and shell: give one of them"));
+                }
+                if let Some(bad) = f.edges.iter().find(|e| !line_safe(e) || !balanced_expr(e) || e.contains(',')) {
+                    return Err(rej(path, "invalid", format!("'{bad}' must be one balanced value without commas")));
+                }
+                let args: Vec<String> = f.edges.iter().map(|e| e.trim().to_string()).collect();
+                if let Err(m) = super::edges::Edges::parse(&args, &|x| super::expr::parse(x).map_err(|e| format!("'{x}' {e}"))) {
+                    return Err(rej(path, "invalid", m));
+                }
             }
             if let Some(l) = &f.look {
                 if !line_safe(l) || l.contains(['"', '(', ')']) {
@@ -811,6 +829,9 @@ impl FormDef {
         if let Some(c) = &self.chamfer {
             s.push_str(&format!(" chamfer({})", c.trim()));
         }
+        if !self.edges.is_empty() {
+            s.push_str(&format!(" edges({})", self.edges.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
+        }
         if let Some(p) = &self.pattern {
             s.push(' ');
             s.push_str(p.trim());
@@ -826,6 +847,15 @@ impl FormDef {
         v.extend(self.turn.iter().flatten().map(|s| s.as_str()));
         v.extend(self.round.iter().chain(&self.shell).map(|s| s.as_str()));
         v.extend(self.chamfer.iter().map(|s| s.as_str()));
+        // sizes and the length of longer(L): every edge part that is not a word of the rule
+        let words = ["round", "fillet", "chamfer", "bevel", "all", "top", "bottom", "side", "sides", "convex"];
+        for e in self.edges.iter().map(|e| e.trim()) {
+            if let Some(l) = e.strip_prefix("longer(").and_then(|r| r.strip_suffix(')')) {
+                v.push(l);
+            } else if !words.contains(&e) && !e.starts_with("along(") {
+                v.push(e);
+            }
+        }
         v
     }
     fn shape_exprs(&self) -> Vec<&str> {

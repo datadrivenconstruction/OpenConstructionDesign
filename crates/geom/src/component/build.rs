@@ -7,6 +7,7 @@
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
 use super::look;
 use super::plant;
+use super::edges::{self, Edges, Rule};
 use super::smooth;
 use super::{
     Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, SymShape, Vis, MAX_BUILT,
@@ -70,6 +71,93 @@ pub struct Built {
     pub parts: Vec<Part>,
     /// Plan lines: symbols and outlines of bodies with `plan` visibility.
     pub plan: Vec<(V2, V2)>,
+    /// (body, message): what the build changed to make it work, such as an edge size cut down.
+    pub notes: Vec<(String, String)>,
+}
+
+thread_local! {
+    /// Notes of the build in progress and how deep builds are nested.
+    static NOTES: std::cell::RefCell<(Vec<(String, String)>, usize)> = const { std::cell::RefCell::new((vec![], 0)) };
+}
+
+fn note(solid: &str, msg: String) {
+    NOTES.with(|n| {
+        let v = &mut n.borrow_mut().0;
+        let x = (solid.to_string(), msg);
+        if !v.contains(&x) && v.len() < 64 {
+            v.push(x);
+        }
+    })
+}
+
+/// Collects the notes of one outermost build; nested builds leave theirs to it.
+struct NoteScope;
+
+impl NoteScope {
+    fn open() -> NoteScope {
+        NOTES.with(|n| {
+            let mut n = n.borrow_mut();
+            if n.1 == 0 {
+                n.0.clear();
+            }
+            n.1 += 1;
+        });
+        NoteScope
+    }
+    fn take(&self) -> Vec<(String, String)> {
+        NOTES.with(|n| {
+            let mut n = n.borrow_mut();
+            if n.1 == 1 { std::mem::take(&mut n.0) } else { vec![] }
+        })
+    }
+}
+
+impl Drop for NoteScope {
+    fn drop(&mut self) {
+        NOTES.with(|n| n.borrow_mut().1 -= 1);
+    }
+}
+
+/// A size cut down by less than this is a rounding detail, not worth a note.
+const NOTE_FIT: f64 = 0.995;
+
+fn mm(x: f64) -> String {
+    format!("{} mm", (x * 1e4).round() / 10.0)
+}
+
+/// Sizes of `e` in metres; `len` is the body length the side edges run.
+fn rule(e: &Edges, r: &Resolved, name: &str) -> Result<Rule, FamilyError> {
+    let l = |x: &Expr| num(x, r, LENGTH, name);
+    let a = l(&e.size[0])?;
+    let b = match e.size.get(1) {
+        Some(x) => l(x)?,
+        None => a,
+    };
+    if !(a > 0.0 && b > 0.0) {
+        return Err(gerr(name, format!("edge size must be above 0; use {}", edges::USAGE)));
+    }
+    let longer = e.longer.as_ref().map(|x| l(x)).transpose()?.unwrap_or(0.0);
+    Ok(Rule { chamfer: e.chamfer, a, b, top: e.top, bottom: e.bottom, side: e.side, convex: e.convex, along: e.along, longer })
+}
+
+/// Side edges of a straight-edged outline rounded or cut by `ru`; the exact area follows.
+fn side_corners(p: &mut Prof, ru: &Rule, seg: usize, name: &str) {
+    if p.circle.is_some() || !p.hole.is_empty() {
+        return;
+    }
+    let convex_only = ru.convex;
+    let (pts, da, fit) = edges::corners(&p.pts, ru.chamfer, ru.a, ru.b, seg, &|c| c || !convex_only);
+    if fit < NOTE_FIT {
+        note(name, format!("edge {} cut to {} to fit the outline", mm(ru.a), mm(ru.a * fit)));
+    }
+    p.area += da;
+    p.centroid = poly::centroid(&pts);
+    p.pts = pts;
+}
+
+/// Profiles whose outline has real corners: the ones `edges(..)` rounds along the body.
+fn cornered(p: &Profile) -> bool {
+    matches!(p, Profile::Rect(_) | Profile::Poly(_))
 }
 
 fn gerr(solid: &str, msg: impl Into<String>) -> FamilyError {
@@ -696,11 +784,19 @@ fn shape(
             }
             th * p.area * p.centroid.x
         }
-        Shape::Sweep { profile, path, bend } => {
-            let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
+        Shape::Sweep { profile, path, bend, edges } => {
+            let seg = seg_for(&[profile], r, lod.segments(), name)?;
+            let mut p = prof(profile, r, seg, name)?;
             let mut pts = vec![];
             for q in path {
                 pts.push(v3(l(&q[0])?, l(&q[1])?, l(&q[2])?));
+            }
+            if let Some(e) = edges {
+                let ru = rule(e, r, name)?;
+                let len: f64 = pts.windows(2).map(|w| (w[1] - w[0]).len()).sum();
+                if cornered(profile) && ru.sides(None, len) {
+                    side_corners(&mut p, &ru, lod.segments(), name);
+                }
             }
             if let Some(b) = bend {
                 let rad = l(b)?;
@@ -834,7 +930,8 @@ fn shape(
             };
             (b - a) / 6.0 * (a0 + 4.0 * am + a1)
         }
-        Shape::Loft { sections, at, dir, round, chamfer, shell } => {
+        Shape::Loft { sections, at, dir, round, chamfer, shell, edges } => {
+            let ru = edges.as_ref().map(|e| rule(e, r, name)).transpose()?;
             if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
                 return Err(gerr(name, HOLLOW_ONLY));
             }
@@ -843,16 +940,25 @@ fn shape(
                     (Profile::Curve(a, _), Profile::Curve(b, _)) => a == b,
                     (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
                 });
-                let pts = sections
-                    .iter()
-                    .map(|p| Ok(prof(p, r, segments, name)?.pts))
-                    .collect::<Result<Vec<Vec<V2>>, FamilyError>>()?;
-                if !same || pts.windows(2).any(|w| w[0].len() != w[1].len()) {
-                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts"));
-                }
                 let mut z = at.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 if sections.len() == 2 && sections[0] == sections[1] && z[0] > z[1] {
                     z.swap(0, 1);
+                }
+                let height = z[z.len() - 1] - z[0];
+                let pts = sections
+                    .iter()
+                    .map(|p| {
+                        let mut q = prof(p, r, segments, name)?;
+                        if let Some(ru) = &ru {
+                            if cornered(p) && ru.sides(Some(*dir), height) {
+                                side_corners(&mut q, ru, segments, name);
+                            }
+                        }
+                        Ok(q.pts)
+                    })
+                    .collect::<Result<Vec<Vec<V2>>, FamilyError>>()?;
+                if !same || pts.windows(2).any(|w| w[0].len() != w[1].len()) {
+                    return Err(gerr(name, "loft outlines must be of one kind with equal point counts"));
                 }
                 if z.windows(2).any(|w| w[1] - w[0] <= 1e-6) {
                     return Err(gerr(name, "heights in z() must grow"));
@@ -865,8 +971,32 @@ fn shape(
                     (v, _) => [v[0], v[1]],
                 };
                 let shell = shell.as_ref().map(|e| l(e)).transpose()?;
-                let loft = smooth::Loft { sections: pts, z, round, chamfer: *chamfer, shell };
-                let rings = loft.rings(segments).map_err(|e| gerr(name, e))?;
+                let mut loft = smooth::Loft { sections: pts, z, round, chamfer: *chamfer, run: 1.0, shell };
+                let rings = match &ru {
+                    None => loft.rings(segments).map_err(|e| gerr(name, e))?,
+                    Some(ru) => {
+                        let mut ends = [false; 2];
+                        for (k, on) in [(0, ru.bottom), (1, ru.top)] {
+                            let s = &loft.sections[if k == 0 { 0 } else { loft.sections.len() - 1 }];
+                            let (hit, part) = if on { ru.end(s, *dir) } else { (false, None) };
+                            ends[k] = hit;
+                            if let Some(m) = part {
+                                note(name, m);
+                            }
+                        }
+                        // a chamfer is `a` across the end face and `b` down the side
+                        let down = if ru.chamfer { ru.b } else { ru.a };
+                        loft.round = [if ends[0] { down } else { 0.0 }, if ends[1] { down } else { 0.0 }];
+                        loft.chamfer = ru.chamfer;
+                        loft.run = if ru.chamfer { ru.a / ru.b } else { 1.0 };
+                        let (rings, fit) = loft.rings_fitted(segments).map_err(|e| gerr(name, e))?;
+                        // rounded side corners are polygons: the end ring stops a facet short of them
+                        if fit < NOTE_FIT * (std::f64::consts::PI / segments as f64).cos() {
+                            note(name, format!("end edge {} cut to {} to fit the body", mm(ru.a), mm(ru.a * fit)));
+                        }
+                        rings
+                    }
+                };
                 let mut m = Mb::default();
                 let ids: Vec<Vec<u32>> = rings
                     .iter()
@@ -1269,6 +1399,7 @@ impl Family {
         mut faults: Option<&mut Vec<Fault>>,
         cut: Cut,
     ) -> Result<Built, FamilyError> {
+        let notes = NoteScope::open();
         let mut mesh = Mesh::default();
         let (mut volume, mut surface) = (0.0, 0.0);
         let mut bbox: Option<[V3; 2]> = None;
@@ -1511,6 +1642,7 @@ impl Family {
             bbox,
             parts,
             plan,
+            notes: notes.take(),
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         Ok(b)
