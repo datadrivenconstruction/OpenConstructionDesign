@@ -397,6 +397,10 @@ pub fn watch_memory(limit_mb: u64) {
 
 pub fn assert_copy_is_live(s: &UiSession, ed: &Editor) {
     let work = Model::open_copy(&s.work_path().unwrap().to_string_lossy()).unwrap();
+    // equal digests are the common case: two whole models as text are gigabytes at 650 000 solids
+    if digest_except(&ed.model, NOT_MODEL, true) == digest_except(&work, NOT_MODEL, true) {
+        return;
+    }
     assert_same(
         &dump_except(&ed.model, NOT_MODEL),
         &dump_except(&work, NOT_MODEL),
