@@ -486,58 +486,69 @@ fn openings(sh: &Shape, st: &mut Storey, k: usize, front: Option<usize>) {
     }
 }
 
-/// An eighth of the floor as glass, spread along the facade between columns and doors.
+/// Stretches of the facade `a b` free for a window: no wall ends there, no column, no outer door.
+fn free_of(st: &Storey, a: P, b: P) -> Vec<(f64, f64)> {
+    let (l, u) = (dist(a, b), unit(sub(b, a)));
+    let mut shut: Vec<(f64, f64)> = vec![];
+    // a window stands in one stretch of wall: the wall of another room or wing may end on this one
+    for q in st.rooms.iter().flat_map(|r| r.poly.iter().chain(r.holes.iter().flatten())) {
+        let x = dot(u, sub(*q, a));
+        if cross(u, sub(*q, a)).abs() < JOINT && x > JOINT && x < l - JOINT {
+            shut.push((x, x));
+        }
+    }
+    for q in &st.columns {
+        let x = dot(u, sub(*q, a));
+        if cross(u, sub(*q, a)).abs() < 0.3 && x > 0.3 && x < l - 0.3 {
+            shut.push((x, x));
+        }
+    }
+    for d in st.doors.iter().filter(|d| d.other.is_none()) {
+        let x = dot(u, sub(d.at, a));
+        if cross(u, sub(d.at, a)).abs() < 0.05 && x > 0.0 && x < l {
+            shut.push((x - d.w / 2.0, x + d.w / 2.0));
+        }
+    }
+    shut.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let (mut free, mut s) = (vec![], 0.0f64);
+    for (x, y) in shut.into_iter().chain([(l, l)]) {
+        if x - s > 1.095 {
+            free.push((s, x));
+        }
+        s = s.max(y);
+    }
+    free
+}
+
+/// An eighth of the floor as glass on the longest facade, then the next; facades of one length share
+/// it evenly, so no side is preferred.
 fn windows(sh: &Shape, st: &Storey, k: usize, i: usize) -> Vec<(P, P)> {
     let r = &st.rooms[i];
-    let mut ed: Vec<(P, P)> = sh.lit_edges(&r.poly, k).into_iter().map(|e| (e.0, e.1)).filter(|e| dist(e.0, e.1) > 0.9).collect();
-    if matches!(r.kind.as_str(), "lift" | "stair") || ed.is_empty() {
+    if matches!(r.kind.as_str(), "lift" | "stair") {
         return vec![];
     }
-    ed.sort_by_cached_key(|e| (-(dist(e.0, e.1) * 100.0).round() as i64, sh.out.pose.key(mid(e.0, e.1))));
-    let want = if r.day { r.area() / 8.0 } else { (r.area() / 12.0).min(2.0) } / WINDOW_H;
-    let (mut got, mut out) = (0.0, vec![]);
-    for (a, b) in ed {
-        if got >= want - 0.05 {
+    let mut ed: Vec<(P, P)> = sh.lit_edges(&r.poly, k).into_iter().map(|e| (e.0, e.1)).filter(|e| dist(e.0, e.1) > 0.9).collect();
+    ed.sort_by(|a, b| dist(b.0, b.1).total_cmp(&dist(a.0, a.1)));
+    let mut left = if r.day { r.area() / 8.0 } else { (r.area() / 12.0).min(2.0) } / WINDOW_H;
+    let (mut out, mut at) = (vec![], 0);
+    while at < ed.len() {
+        let long = dist(ed[at].0, ed[at].1);
+        let n = ed[at..].iter().take_while(|e| long - dist(e.0, e.1) < 0.055).count();
+        // (start of the facade, its direction, middle of the stretch, the widest window there)
+        let free: Vec<(P, P, f64, f64)> = ed[at..at + n]
+            .iter()
+            .flat_map(|(a, b)| free_of(st, *a, *b).into_iter().map(|(x, y)| (*a, unit(sub(*b, *a)), (x + y) / 2.0, y - x - 0.5)))
+            .collect();
+        at += n;
+        let room: f64 = free.iter().map(|f| f.3).sum();
+        for (a, u, m, most) in &free {
+            let w = ((left * most / room).max(0.6).min(*most).min(4.0) * 20.0).round() / 20.0;
+            out.push((add(*a, *u, m - w / 2.0), add(*a, *u, m + w / 2.0)));
+        }
+        // what these facades can hold settles it, not the rounding of their windows
+        left -= free.iter().map(|f| f.3.min(4.0)).sum::<f64>();
+        if left < 0.1 {
             break;
-        }
-        let l = dist(a, b);
-        let u = unit(sub(b, a));
-        let mut shut: Vec<(f64, f64)> = vec![];
-        // a window stands in one stretch of wall: the wall of another room or wing may end on this one
-        for q in st.rooms.iter().flat_map(|r| r.poly.iter().chain(r.holes.iter().flatten())) {
-            let x = dot(u, sub(*q, a));
-            if cross(u, sub(*q, a)).abs() < JOINT && x > JOINT && x < l - JOINT {
-                shut.push((x, x));
-            }
-        }
-        for q in &st.columns {
-            let x = dot(u, sub(*q, a));
-            if cross(u, sub(*q, a)).abs() < 0.3 && x > 0.3 && x < l - 0.3 {
-                shut.push((x, x));
-            }
-        }
-        for d in st.doors.iter().filter(|d| d.other.is_none()) {
-            let x = dot(u, sub(d.at, a));
-            if cross(u, sub(d.at, a)).abs() < 0.05 && x > 0.0 && x < l {
-                shut.push((x - d.w / 2.0, x + d.w / 2.0));
-            }
-        }
-        shut.sort_by(|x, y| x.0.total_cmp(&y.0));
-        let (mut free, mut s) = (vec![], 0.0f64);
-        for (x, y) in shut.into_iter().chain([(l, l)]) {
-            if x - s > 1.1 {
-                free.push((s, x));
-            }
-            s = s.max(y);
-        }
-        let room: f64 = free.iter().map(|f| f.1 - f.0 - 0.5).sum();
-        let left = want - got;
-        for (x, y) in free {
-            let most = y - x - 0.5;
-            let w = (((left * most / room).max(0.6).min(most).min(4.0)) * 20.0).round() / 20.0;
-            let m = (x + y) / 2.0;
-            out.push((add(a, u, m - w / 2.0), add(a, u, m + w / 2.0)));
-            got += w;
         }
     }
     out
