@@ -2081,6 +2081,17 @@ impl Model {
             let search = crate::perf::span("mep.tree");
             tree = route3d::route_tree_sized(&ix, &rules, &source, &targets, &mut others.clone(), sizing);
             drop(search);
+            if domain_of(req.kind) == Domain::Duct && std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                let mut level_z: Vec<i64> = tree.branches.iter().flat_map(|b| b.points.windows(2))
+                    .filter(|w| (w[0].z - w[1].z).abs() < 1e-6).map(|w| (w[0].z * 100.0).round() as i64).collect();
+                level_z.sort_unstable();
+                level_z.dedup();
+                let ends: Vec<(f64, Option<V3>)> = targets.iter().map(|t| (t.at.z, t.dir)).collect();
+                eprintln!(
+                    "MEP-LAYERS {} level {} layers {:.2?} zone {:.2?} head {:.2} heads {:.2?} level runs at {level_z:?} cm, ends {ends:.2?}",
+                    req.name, req.level, rules.layers, rules.zone, rules.head, rules.heads.iter().map(|h| h.1).collect::<Vec<_>>()
+                );
+            }
             tried = (tried.0 + tree.tried.0, tried.1 + tree.tried.1);
             let stop = || if ddc_geom::cancel::requested() { Err(Error::Cancelled) } else { Ok(()) };
             stop()?;
@@ -2691,7 +2702,9 @@ fn finish(site: &Site, out: &mut Planned) {
     for (_, r) in &out.build.runs {
         let rad = half(&r.section) + GAP;
         let p = r.pts();
-        for w in p.windows(2) {
+        // an elbow cuts its corner: its body lies between the corner and the chord
+        let segs: Vec<[V3; 2]> = p.windows(2).map(|w| [w[0], w[1]]).chain(elbow_chords(r).into_iter().map(|c| [c.0, c.1])).collect();
+        for w in &segs {
             for wall in &site.walls {
                 for &(a, b, s0) in &wall.chords {
                     if let Some(rect) = sleeve(wall, a, b, s0, w[0], w[1], rad) {
@@ -2719,12 +2732,12 @@ fn finish(site: &Site, out: &mut Planned) {
                 let lo = v2(c0.x.min(c1.x), c0.y.min(c1.y)) - v2(rad, rad);
                 let hi = v2(c0.x.max(c1.x), c0.y.max(c1.y)) + v2(rad, rad);
                 let mid = v2((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
-                let open = s
-                    .holes
-                    .iter()
-                    .any(|h| mid.x > h.0.x && mid.x < h.1.x && mid.y > h.0.y && mid.y < h.1.y);
+                // a hole beside it that covers only a part of it is widened: the slab joins the two
+                let open = s.holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y);
+                let apart: Vec<(V2, V2)> =
+                    s.holes.iter().copied().filter(|h| h.0.x >= hi.x || lo.x >= h.1.x || h.0.y >= hi.y || lo.y >= h.1.y).collect();
                 if !open && inside(&s.ring, mid) {
-                    if let Some((lo, hi)) = within(&s.ring, &s.holes, mid, lo, hi) {
+                    if let Some((lo, hi)) = within(&s.ring, &apart, mid, lo, hi) {
                         holes.push((s.id, lo, hi));
                     }
                 }
@@ -2843,6 +2856,31 @@ fn sleeve(w: &WallInfo, a: V2, b: V2, s0: f64, p: V3, q: V3, rad: f64) -> Option
         return None;
     }
     Some([s0 + u0, s0 + u1, z0, z1])
+}
+
+#[cfg(test)]
+mod sleeve_tests {
+    use super::*;
+
+    /// A wide duct turns just before a wall: its elbow passes the wall where the corner does not.
+    #[test]
+    fn the_sleeve_takes_the_elbow_that_cuts_the_corner() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let layers = vec![crate::LayerSpec { material: "Concrete".into(), thickness: 0.3 }];
+        let wall_type = m.add_wall_type("W300", &layers).unwrap();
+        let spec = crate::WallSpec { a: (3.0, -2.0), b: (3.0, 2.0), level: l, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        m.add_wall(&spec).unwrap();
+        let sec = Section::new(Domain::Duct, Shape::Round { d: 0.5 });
+        let run = spec_of(l, (sec, None, None), &[v3(2.45, -3.0, 2.0), v3(2.45, 0.0, 2.0), v3(6.0, 0.0, 2.0)]);
+        let mut out = Planned::default();
+        out.build.systems.push(("Supply air".into(), SystemKind::SupplyAir));
+        out.build.runs.push((SysRef::New(0), run));
+        finish(&m.read_site().unwrap(), &mut out);
+        m.mep_build(&out.build).unwrap();
+        let met = m.mep_crossings().unwrap();
+        assert!(met.is_empty(), "{:?}", met.iter().map(|h| (h.a.clone(), h.b.clone(), h.lo, h.hi)).collect::<Vec<_>>());
+    }
 }
 
 #[cfg(test)]
