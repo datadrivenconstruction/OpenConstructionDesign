@@ -474,6 +474,7 @@ mod tests {
     fn a_cut_of_an_unknown_material_gets_a_neutral_hatch() {
         let mut st = styled(StyleOverride::default());
         st.hatches.insert("zzz unknown".into(), "none".into());
+        st.hatches.insert("stone_sand-lime".into(), "none".into());
         let ring = [vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]]];
         let lines = |m: &str, built: bool| {
             let mut out = vec![];
@@ -483,7 +484,6 @@ mod tests {
         assert!(lines("zzz unknown", true) > 3 && lines("", true) > 3);
         assert_eq!((lines("zzz unknown", false), lines("", false)), (0, 0));
         assert!(lines("Brick", true) > 0);
-        st.hatches.insert("stone_sand-lime".into(), "none".into());
         assert!(lines("stone_sand-lime", true) > 3, "the pattern of the class its name says");
         assert_eq!(lines("Polyethylene Vapour Membrane", true), 0);
     }
