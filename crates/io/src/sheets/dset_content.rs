@@ -5,7 +5,7 @@
 //! away and added, chosen by the sheet field [`ddc_model::DSET_CONTENT`] each time the sheet is
 //! drawn, so every one of them follows the model.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use ddc_model::{
     LineClass, Model, PlanView, SectionSpec, SheetDef, StructClass, Tag, TagCat, TagHost, TagSpec, TagText, ViewKey, ViewKind, ViewPrim,
@@ -227,110 +227,8 @@ fn member_labels(m: &Model, level: i64) -> Result<Vec<ViewPrim>, SheetError> {
     Ok(out)
 }
 
-/// The text and leader of a note on a detail: `at` what it names, `head` the middle of the text.
-fn note(at: P, head: P, text: String) -> ViewPrim {
-    match label(0, at, (head.0 - at.0, head.1 - at.1), text) {
-        ViewPrim::Tag { mut tag } => {
-            tag.spec.leader = true;
-            ViewPrim::Tag { tag }
-        }
-        p => p,
-    }
-}
-
-/// Where a vertical line at `x` is inside `ring`: the middle of the widest stretch.
-fn mid_at(ring: &[P], x: f64) -> Option<f64> {
-    let mut ys: Vec<f64> = vec![];
-    for i in 0..ring.len() {
-        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-        if (a.0 > x) != (b.0 > x) {
-            ys.push(a.1 + (x - a.0) / (b.0 - a.0) * (b.1 - a.1));
-        }
-    }
-    ys.sort_by(f64::total_cmp);
-    ys.chunks_exact(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0]))).map(|c| (c[0] + c[1]) / 2.0)
-}
-
-/// Size of a note on paper: a character and the frame around the text, mm.
-const NOTE_CHAR: f64 = 2.5;
-const NOTE_STEP: f64 = 8.5;
 /// The scale details are drawn at; their notes are laid out for it.
 pub(super) const DETAIL_SCALE: f64 = 10.0;
-
-/// What the cut parts of a detail are: wall layers beside the wall, floor layers under the
-/// floor, the roof above and the footing at the bottom, each with its thickness, mm.
-fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], c: [f64; 4]) -> Vec<ViewPrim> {
-    let k = DETAIL_SCALE / 1000.0;
-    let mm = |v: f64| (v * 1000.0).round() as i64;
-    let half = |s: &str| (s.chars().count() as f64 + 1.0) * NOTE_CHAR * k / 2.0;
-    let (step, edge) = (NOTE_STEP * k, 3.0 * k);
-    // the cut pieces in the detail with their box
-    let mut walls: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
-    let mut floors: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
-    let mut out = vec![];
-    let mut footings = HashSet::new();
-    for p in prims {
-        let ViewPrim::SectionCut { table, element, material, rings, .. } = p else { continue };
-        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-        for q in rings {
-            b = [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)];
-        }
-        if !(b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]) {
-            continue;
-        }
-        match *table {
-            // stacked walls repeat their layers: the upper one is named
-            "wall" => {
-                let e = walls.entry(mm(b[0])).or_insert_with(|| (b, material.clone()));
-                if b[3] > e.0[3] {
-                    *e = (b, material.clone());
-                }
-            }
-            "slab" => {
-                floors.entry(-mm(b[3])).or_insert_with(|| (b, material.clone()));
-            }
-            t if t.contains("footing") && footings.insert(*element) => {
-                let s = format!("{} {} x {}", material_name(material), mm(b[2] - b[0]), mm(b[3] - b[1]));
-                let at = (b[0].max(c[0]) + 0.05, b[1].max(c[1]) + 0.1);
-                out.push(note(at, (c[0] + edge + half(&s), c[1] + step * 0.6), s));
-            }
-            _ => {}
-        }
-    }
-    // layers cut to a slope end at different heights: one column of names under the lowest
-    let wall_top = walls.values().map(|w| w.0[3]).fold(c[3], f64::min);
-    for (i, (b, material)) in walls.values().enumerate() {
-        let s = format!("{} {}", material_name(material), mm(b[2] - b[0]));
-        let y = wall_top - step * (i as f64 + 0.7);
-        out.push(note(((b[0] + b[2]) / 2.0, y), (c[2] - edge - half(&s), y), s));
-    }
-    let under = floors.values().map(|f| f.0[1]).fold(f64::INFINITY, f64::min);
-    for (i, (b, material)) in floors.values().enumerate() {
-        let s = format!("{} {}", material_name(material), mm(b[3] - b[1]));
-        let at = (c[2] - 0.5 + 0.06 * i as f64, (b[1] + b[3]) / 2.0);
-        out.push(note(at, (c[2] - edge - half(&s), under - step * (i as f64 + 0.7)), s));
-    }
-    // the roof's layers stand over its low end, where the junction is empty
-    let high = |x: f64| roof.first().and_then(|b| mid_at(&b.ring, x)).unwrap_or(f64::NEG_INFINITY);
-    let low_left = high(c[0] + edge) < high(c[2] - edge);
-    for (i, b) in roof.iter().enumerate() {
-        let s = format!("{} {}", material_name(&b.material), mm(b.thickness));
-        let y = c[3] - step * (i as f64 + 0.7);
-        let (x, at) = match low_left {
-            true => (c[0] + edge + half(&s), c[0] + 0.5 + 0.06 * i as f64),
-            false => (c[2] - edge - half(&s), c[2] - 0.5 - 0.06 * i as f64),
-        };
-        if let Some(h) = mid_at(&b.ring, at) {
-            out.push(note((at, h), (x, y), s));
-        }
-    }
-    // a note the frame would cut says half a word: it goes
-    out.retain(|p| match p {
-        ViewPrim::Tag { tag } => tag.head.1 - step / 2.0 >= c[1] && tag.head.1 + step / 2.0 <= c[3],
-        _ => true,
-    });
-    out
-}
 
 /// Door and window marks of an enlarged part stay inside it; those of openings outside go.
 fn marks_inside(d: &mut PlanView, c: [f64; 4]) {
@@ -513,16 +411,49 @@ pub(super) fn show(
         ViewRef::Plan { level, cut } => (level, cut),
         ViewRef::View(_) => {
             if *content == Content::Detail {
+                let levels: Vec<(String, f64)> = d
+                    .prims
+                    .iter()
+                    .filter_map(|p| match p {
+                        ViewPrim::Level { name, elevation, .. } => Some((name.clone(), *elevation)),
+                        _ => None,
+                    })
+                    .collect();
                 d.prims.retain(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }));
                 if let Some(c) = crop {
-                    let roof = dset_draft::roof_layers(m, &mut d.prims, c)?;
-                    let notes = detail_notes(&d.prims, &roof, c);
-                    d.prims.extend(notes);
+                    super::dset_detail::dress(m, &mut d.prims, &levels, c, scale, &text("dset.area.decimal"))?;
                 }
             }
             return Ok(());
         }
     };
+    if *content == Content::Detail {
+        // a plan detail: the wall layers cut like a section, the window lines seen
+        let prims = std::mem::take(&mut d.prims);
+        d.prims = prims
+            .into_iter()
+            .filter_map(|p| match p {
+                ViewPrim::Cut { wall, material, ring, .. } => {
+                    Some(ViewPrim::SectionCut { table: "wall", element: wall, material, rings: ring, holes: vec![] })
+                }
+                ViewPrim::WindowLine { opening, a, b } => {
+                    Some(ViewPrim::Edge { table: "opening", element: opening, class: LineClass::Projection, a, b })
+                }
+                p @ (ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }) => Some(p),
+                _ => None,
+            })
+            .collect();
+        if let Some(c) = crop {
+            super::dset_detail::dress(m, &mut d.prims, &[], c, scale, &text("dset.area.decimal"))?;
+            // a plan keeps only the marks of its own level
+            for p in &mut d.prims {
+                if let ViewPrim::Tag { tag } = p {
+                    tag.spec.level = level;
+                }
+            }
+        }
+        return Ok(());
+    }
     let outer = |p: &ViewPrim| matches!(p, ViewPrim::Dim { chain, .. } if *chain > 0 && *chain < INNER_CHAIN);
     let mut dr = Draft::new(level, scale);
     match content {

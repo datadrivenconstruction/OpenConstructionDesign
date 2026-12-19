@@ -302,6 +302,77 @@ fn the_wall_ends_at_the_roof_of_the_detail() {
     }
 }
 
+/// Every detail is laid out as a detail sheet: the cut stays in its field, every kind of part
+/// has its number in the legend and on the drawing, no number or text stands on a line of the
+/// cut or on another mark, the wall chain has no figure thinner than it can carry and adds up,
+/// break lines end the cut; the house shows its window sill, head and a jamb in plan.
+#[test]
+fn details_are_laid_out_without_overlaps() {
+    use super::dset_detail::{clip_seg, field, mark_boxes, seg_dist, RADIUS_MM};
+    let cat = catalog("en");
+    for s in [Sample::House, Sample::Office] {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let views: Vec<ddc_model::ViewportDef> = m
+            .drawing_set_sheets()
+            .unwrap()
+            .into_iter()
+            .filter(|s| s.1.starts_with("details"))
+            .flat_map(|s| m.viewports(s.0).unwrap())
+            .map(|v| v.1)
+            .collect();
+        if s == Sample::House {
+            for k in ["base", "floor", "top", "sill", "head", "jamb"] {
+                let t = &cat[&format!("dset.title.detail_{k}")];
+                assert!(views.iter().any(|v| &v.title == t), "{k}: {:?}", views.iter().map(|v| &v.title).collect::<Vec<_>>());
+            }
+        }
+        for v in &views {
+            let key = format!("{} {}", s.key(), v.title);
+            let mut d = super::set::view_drawing(&m, v).unwrap();
+            super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+            let g = field(v.crop.unwrap(), v.scale);
+            let k = v.scale / 1000.0;
+            let mut segs = vec![];
+            for p in &d.prims {
+                if let ViewPrim::SectionCut { rings, .. } = p {
+                    for (i, q) in rings.iter().enumerate() {
+                        assert!(q.0 >= g[0] - 1e-6 && q.0 <= g[2] + 1e-6 && q.1 >= g[1] - 1e-6 && q.1 <= g[3] + 1e-6, "{key}: {q:?} out of the field");
+                        segs.push((*q, rings[(i + 1) % rings.len()]));
+                    }
+                }
+            }
+            assert!(!segs.is_empty(), "{key}: nothing cut");
+            let marks = mark_boxes(&d.prims, v.scale);
+            let nums = marks.iter().filter(|m| m.0 == "num").count();
+            assert!(nums >= 4, "{key}: {nums} numbers");
+            for (i, a) in marks.iter().enumerate() {
+                let c = ((a.1[0] + a.1[2]) / 2.0, (a.1[1] + a.1[3]) / 2.0);
+                for s in &segs {
+                    let clear = match a.0 {
+                        "num" => seg_dist(c, s.0, s.1) >= RADIUS_MM * k * 0.99,
+                        _ => clip_seg(s.0, s.1, [a.1[0] + 1e-5, a.1[1] + 1e-5, a.1[2] - 1e-5, a.1[3] - 1e-5]).is_none(),
+                    };
+                    assert!(clear, "{key}: a {} mark at {c:?} stands on the cut {s:?}", a.0);
+                }
+                for b in &marks[i + 1..] {
+                    let hit = a.1[0] < b.1[2] - 1e-6 && b.1[0] < a.1[2] - 1e-6 && a.1[1] < b.1[3] - 1e-6 && b.1[1] < a.1[3] - 1e-6;
+                    assert!(!hit, "{key}: marks overlap {a:?} {b:?}");
+                }
+            }
+            let dims: Vec<(u8, f64)> = d.prims.iter().filter_map(|p| match p { ViewPrim::Dim { chain, value, .. } => Some((*chain, *value)), _ => None }).collect();
+            for x in dims.iter().filter(|x| x.0 == 0) {
+                assert!(x.1 / k >= 4.0 - 1e-9, "{key}: a figure of {} mm on paper", x.1 / k);
+            }
+            if let Some(w) = dims.iter().find(|x| x.0 == 1) {
+                let sum: f64 = dims.iter().filter(|x| x.0 == 0).map(|x| x.1).sum();
+                assert!((w.1 - sum).abs() < 1e-6, "{key}: {dims:?}");
+            }
+            let breaks = d.count(|p| matches!(p, ViewPrim::Edge { table: "break", .. }));
+            assert!(breaks >= 5, "{key}: {breaks} break strokes");
+        }
+    }
+}
+
 /// Foundations are the subject of their own plan, with sizes; the frame has the plans after it.
 #[test]
 fn the_foundation_plan_comes_first_and_gives_the_sizes() {
@@ -429,7 +500,7 @@ fn sheets_take_the_paper_their_content_needs() {
     let (m, p, ids) = sample(Sample::House, Stage::Construction);
     assert!(papers(&m, &ids).iter().all(|p| p != "A1" && p != "A0"), "{:?}", papers(&m, &ids));
     assert_eq!(p.paper.split(", ").map(String::from).collect::<BTreeSet<_>>(), papers(&m, &ids));
-    assert_eq!(m.viewports(sheet_of(&m, "details")).unwrap().len(), 3, "the junctions stand together");
+    assert!(m.viewports(sheet_of(&m, "details")).unwrap().len() >= 3, "the junctions stand together");
     let (m, _, ids) = sample(Sample::Office, Stage::Construction);
     assert_eq!(papers(&m, &ids).len(), 2, "{:?}", papers(&m, &ids));
     let ceilings: Vec<i64> = ids.iter().copied().filter(|&i| m.sheet(i).unwrap().fields[DSET_FIELD].starts_with("ceiling")).collect();
