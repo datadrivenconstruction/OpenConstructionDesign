@@ -14,6 +14,7 @@ use ddc_io::sheets::{text_width, Composed};
 use egui::{Color32, Painter, Pos2, Rect};
 
 use super::{arc_pts, layer_color, lost_pictures, paint_one, pics, tess, Drawing, Drawings, Underlay};
+use crate::shell::EditorApp;
 
 /// Lines, arcs, texts and hatch lines of one drawing that go on a sheet; a heavier one stays off.
 pub(crate) const MAX_PARTS: usize = 500_000;
@@ -28,18 +29,47 @@ const NAME_MM: f64 = 2.5;
 /// The drawings switched on, ready to show.
 #[derive(Clone, Default)]
 pub(crate) struct OnSheets {
-    /// `Drawings::version` this was made from.
-    pub version: Option<u64>,
+    /// Project and `Drawings::version` this was made from.
+    pub version: Option<(u64, u64)>,
     pub list: Arc<Vec<Drawing>>,
     /// Level and message of every drawing too heavy to show.
     pub heavy: Arc<Vec<(i64, String)>>,
 }
 
 impl OnSheets {
+    /// What the project `m` stores, for an editor without a window.
+    pub fn stored(m: &ddc_model::Model) -> OnSheets {
+        let mut rows = m.underlays().unwrap_or_else(|e| {
+            eprintln!("drawing store: table not read: {e}");
+            vec![]
+        });
+        rows.retain(|r| r.visible && r.on_sheets);
+        let mut ds = Drawings::default();
+        let _ = ds.load_rows(rows);
+        ds.on_sheets(0)
+    }
+
     /// Messages for the levels that the plans of a page show.
     pub fn warnings<'a>(&'a self, w: &'a [Window]) -> impl Iterator<Item = &'a str> {
         let seen = move |l: i64| w.iter().any(|w| w.level == l);
         self.heavy.iter().filter(move |h| seen(h.0)).map(|h| h.1.as_str())
+    }
+}
+
+/// The copy for the sheets, made while a sheet, the print window or a delivery can show it and
+/// dropped after. A drag changes a drawing on every frame: the sheets take the end of it.
+pub(crate) fn sync(a: &mut EditorApp, dragging: bool) {
+    let has = a.ed.underlays.version;
+    let shown = crate::sheet_view::active().is_some() || crate::sheet_view::printing();
+    if !shown && !crate::deliver::ui::running() {
+        if has.is_some() {
+            a.ed.underlays = OnSheets::default();
+        }
+        return;
+    }
+    let now = (a.ed.project_id(), a.plan.drawings.version);
+    if has != Some(now) && (has.is_none_or(|h| h.0 != now.0) || !dragging) {
+        a.ed.underlays = a.plan.drawings.on_sheets(now.0);
     }
 }
 
@@ -116,7 +146,7 @@ impl Drawings {
         })
     }
 
-    pub(crate) fn on_sheets(&self) -> OnSheets {
+    pub(crate) fn on_sheets(&self, project: u64) -> OnSheets {
         let (mut list, mut heavy) = (vec![], vec![]);
         for (k, d) in self.list.iter().enumerate().filter(|(_, d)| d.visible && d.on_sheets) {
             match self.too_heavy(k) {
@@ -124,7 +154,7 @@ impl Drawings {
                 None => list.push(d.for_sheets()),
             }
         }
-        OnSheets { version: Some(self.version), list: Arc::new(list), heavy: Arc::new(heavy) }
+        OnSheets { version: Some((project, self.version)), list: Arc::new(list), heavy: Arc::new(heavy) }
     }
 }
 
@@ -513,7 +543,7 @@ mod tests {
         ds.list[0].level = lv;
         let page = |ds: &Drawings| {
             let mut page = Sheet { width_mm: 420.0, height_mm: 297.0, layers: vec![], items: vec![] };
-            add_to(&mut page, &of_sheet(&m, s, &c, &ds.on_sheets()));
+            add_to(&mut page, &of_sheet(&m, s, &c, &ds.on_sheets(0)));
             page
         };
         let grey = page(&ds);
@@ -561,12 +591,12 @@ mod tests {
         let seg = ((0.0, 0.0), (1.0, 1.0));
         ds.list[0].u.fills[0].segs = vec![seg; MAX_PARTS];
         ds.touch();
-        let on = ds.on_sheets();
+        let on = ds.on_sheets(0);
         assert!(on.list.is_empty());
         assert!(on.heavy[0].1.contains("plan") && on.heavy[0].1.contains(&MAX_PARTS.to_string()), "{}", on.heavy[0].1);
         // hiding the layer brings the rest back
         ds.list[0].layers[0].visible = false;
         ds.touch();
-        assert!(ds.too_heavy(0).is_none() && ds.on_sheets().heavy.is_empty());
+        assert!(ds.too_heavy(0).is_none() && ds.on_sheets(0).heavy.is_empty());
     }
 }

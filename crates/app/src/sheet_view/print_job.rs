@@ -8,6 +8,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::sync::mpsc::{
     channel, sync_channel, Receiver, Sender, SyncSender, TryRecvError, TrySendError,
 };
@@ -16,6 +17,9 @@ use web_time::{Duration, Instant};
 use ddc_io::pdf::PdfBook;
 
 use super::*;
+use crate::drawing::sheets::OnSheets;
+use crate::jobs::{Job, Poll};
+use crate::project::Origin;
 
 /// Sheets queued for the worker thread.
 const QUEUE: usize = 2;
@@ -41,6 +45,9 @@ pub(super) struct OutPlan {
     failures: Vec<String>,
     /// Author and issue date of the project, for the PDF information.
     credit: (String, String),
+    origin: Origin,
+    /// The reference drawings of the project the issue was started for.
+    under: OnSheets,
 }
 
 pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -> OutPlan {
@@ -81,6 +88,8 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
         total: ids.len(),
         failures,
         credit: ed.model.project_info().map(|i| (i.author, i.issue_date)).unwrap_or_default(),
+        origin: Origin::of(ed),
+        under: if ed.underlays.version.is_some() { ed.underlays.clone() } else { OnSheets::stored(&ed.model) },
     }
 }
 
@@ -480,6 +489,19 @@ pub(super) struct PrintJob {
     done: usize,
     current: String,
     out: Outcome,
+    /// Sheets of the whole issue, also while a worker holds `items`.
+    count: usize,
+    origin: Origin,
+    under: OnSheets,
+    /// Another project is open: the rest of the job runs on a worker, on a copy of its own one.
+    away: Option<Away>,
+}
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+struct Away {
+    job: Job<PrintJob>,
+    /// Sheets processed and the line to show.
+    seen: Arc<Mutex<(usize, String)>>,
 }
 
 impl PrintJob {
@@ -492,6 +514,8 @@ impl PrintJob {
             total,
             failures,
             credit,
+            origin,
+            under,
         } = plan;
         let (tx, work) = sync_channel(QUEUE);
         let (ev, rx) = channel();
@@ -525,6 +549,10 @@ impl PrintJob {
             }
         };
         PrintJob {
+            count: items.len(),
+            origin,
+            under,
+            away: None,
             items,
             next: 0,
             total,
@@ -545,7 +573,7 @@ impl PrintJob {
 
     /// (processed, total, sheet in progress).
     pub(super) fn progress(&self) -> (usize, usize, &str) {
-        (self.done, self.items.len(), &self.current)
+        (self.done, self.count, &self.current)
     }
 
     pub(super) fn is_cancelling(&self) -> bool {
@@ -557,6 +585,9 @@ impl PrintJob {
         self.cancel.store(true, Ordering::Relaxed);
         self.pending = None;
         self.tx = None;
+        if let Some(a) = &self.away {
+            a.job.cancel();
+        }
     }
 
     pub(super) fn into_outcome(self) -> Outcome {
@@ -629,11 +660,11 @@ impl PrintJob {
                 let warned = c.warnings.iter().map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(warned);
                 let win = io::pictures::windows(&ed.model, item.id, &c);
-                let heavy = ed.underlays.warnings(&win).map(|w| format!("{}: {w}", item.label));
+                let heavy = self.under.warnings(&win).map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(heavy);
                 self.pending = Some(ToWorker::Sheet(Box::new(Work {
                     label: item.label.clone(),
-                    under: crate::drawing::sheets::place(&win, &ed.underlays.list),
+                    under: crate::drawing::sheets::place(&win, &self.under.list),
                     drawing: c.drawing,
                     pdf: item.pdf.clone(),
                     svg: item.svg.clone(),
@@ -649,6 +680,127 @@ impl PrintJob {
     /// One step per frame: at least one sheet if the queue is free, then more until `budget` runs out.
     /// Returns true when the issue is finished.
     pub(super) fn step(&mut self, ed: &Editor, budget: Duration) -> bool {
+        if let Some(a) = &mut self.away {
+            let end = a.job.poll_finished();
+            if let Ok(s) = a.seen.lock() {
+                self.done = s.0;
+                self.current.clone_from(&s.1);
+            }
+            match end {
+                Poll::Running => return false,
+                Poll::Done(job) => *self = job,
+                Poll::Cancelled => self.out.cancelled = true,
+                Poll::Failed(e) => self.out.failures.push(Failure::Text(e)),
+            }
+            self.away = None;
+            self.finished = true;
+            return true;
+        }
+        let composing = !self.finished && !self.is_cancelling() && self.next < self.items.len();
+        let open = self.origin.open_in(ed);
+        if composing && !(open && ed.tool.units == self.origin.look.units) {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                use crate::export_job::Kept;
+                let src = match self.origin.work.take() {
+                    Some(w) => Some(Kept::Work(w)),
+                    None if open => Kept::in_memory(&ed.model).ok(),
+                    None => None,
+                };
+                if let Some(src) = src {
+                    self.go_away(src);
+                    return false;
+                }
+            }
+            if !open {
+                // a project in memory is gone for good: never sheets of another one
+                self.cancel();
+            }
+        }
+        let _look = self.origin.look.enter();
+        self.advance(ed, budget)
+    }
+
+    /// Loading a project can take long, so the rest of the job leaves the window's thread.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn go_away(&mut self, src: crate::export_job::Kept) {
+        let label = msg(crate::ui_is_ru(), "job.stage.open", &[]);
+        let seen = Arc::new(Mutex::new((self.done, label.clone())));
+        let stub = PrintJob {
+            items: vec![],
+            next: 0,
+            total: self.total,
+            paper: None,
+            landscape: self.landscape,
+            pending: None,
+            tx: None,
+            rx: channel().1,
+            cancel: self.cancel.clone(),
+            refs: None,
+            finish_sent: true,
+            finished: false,
+            done: self.done,
+            current: label,
+            out: Outcome {
+                files: 0,
+                cancelled: false,
+                sheets: 0,
+                replaced: self.out.replaced,
+                failures: vec![],
+                warnings: vec![],
+                saved_as: vec![],
+                dir: self.out.dir.clone(),
+            },
+            count: self.count,
+            origin: Origin {
+                work: None,
+                ..self.origin
+            },
+            under: OnSheets::default(),
+            away: None,
+        };
+        let mut job = std::mem::replace(self, stub);
+        job.refs = None;
+        let shown = seen.clone();
+        let run = Job::spawn("shv.print_sheets", move |c| {
+            let look = job.origin.look;
+            let r = crate::export_job::on_copy(src, look.units, c, |ed| {
+                let _look = look.enter();
+                while !job.turn(ed) {
+                    if let Ok(mut s) = shown.lock() {
+                        *s = (job.done, job.current.clone());
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            });
+            if let Err(e) = r {
+                let stopped = job.is_cancelling();
+                job.cancel();
+                while !job.finished {
+                    job.drain();
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                if !stopped {
+                    job.out.cancelled = false;
+                    job.out.failures.push(Failure::Text(e));
+                }
+            }
+            Ok(job)
+        });
+        self.away = Some(Away { job: run, seen });
+    }
+
+    /// One sheet on the worker. A cancel there reaches only the shared flag: closing the queue
+    /// wakes the file writer, which else waits for the next sheet for good.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn turn(&mut self, ed: &Editor) -> bool {
+        if self.is_cancelling() {
+            self.cancel();
+        }
+        self.advance(ed, Duration::ZERO)
+    }
+
+    fn advance(&mut self, ed: &Editor, budget: Duration) -> bool {
         self.drain();
         if self.finished || self.is_cancelling() {
             return self.finished;
@@ -766,20 +918,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A picture of a reference drawing is decoded and written by the worker, in PDF and SVG.
-    #[test]
-    fn pictures_of_a_drawing_are_printed() {
-        let (mut ed, a, _) = two_sheets();
+    /// A plan with a picture as its reference drawing on each of `sheets`; only in the list yet.
+    fn with_picture(ed: &mut Editor, sheets: &[i64]) -> crate::drawing::Drawings {
         let lv = ed.model.add_level("P", 0.0).unwrap();
-        let view = ddc_model::ViewportDef {
-            sheet: a,
-            view: ddc_model::ViewRef::Plan { level: lv, cut: 1.2 },
-            scale: 100.0,
-            center: (200.0, 150.0),
-            crop: Some([0.0, 0.0, 8.0, 6.0]),
-            title: String::new(),
-        };
-        ed.model.add_viewport(&view).unwrap();
+        for sheet in sheets {
+            let view = ddc_model::ViewportDef {
+                sheet: *sheet,
+                view: ddc_model::ViewRef::Plan { level: lv, cut: 1.2 },
+                scale: 100.0,
+                center: (200.0, 150.0),
+                crop: Some([0.0, 0.0, 8.0, 6.0]),
+                title: String::new(),
+            };
+            ed.model.add_viewport(&view).unwrap();
+        }
         let mut file = vec![];
         let mut e = png::Encoder::new(&mut file, 2, 2);
         e.set_color(png::ColorType::Rgba);
@@ -797,12 +949,20 @@ mod tests {
         });
         let mut ds = crate::drawing::Drawings::default();
         ds.add_underlay(u, 1.0, "plan", None, lv, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+        ds
+    }
+
+    /// A picture of a reference drawing is decoded and written by the worker, in PDF and SVG.
+    #[test]
+    fn pictures_of_a_drawing_are_printed() {
+        let (mut ed, a, _) = two_sheets();
+        let mut ds = with_picture(&mut ed, &[a]);
         let dir = temp("pictures");
         let mut p = Print::new(None);
         p.svg = true;
         let mut images = |on: bool, name: &str| {
             ds.list[0].on_sheets = on;
-            ed.underlays = ds.on_sheets();
+            ed.underlays = ds.on_sheets(0);
             print_to(&ed, true, &p, &[a], &dir.join(name)).unwrap();
             let pdf = std::fs::read(dir.join(name)).unwrap();
             let svg = std::fs::read_to_string(dir.join("A-101 - a.svg")).unwrap();
@@ -811,6 +971,59 @@ mod tests {
         };
         assert_eq!(images(false, "none.pdf"), (false, false));
         assert_eq!(images(true, "one.pdf"), (true, true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Units switched or another project opened after the first sheet: the others keep the
+    /// reference drawings of the print's own project, unsaved ones too.
+    #[test]
+    fn a_print_that_moves_to_a_worker_keeps_its_drawings() {
+        for other in [false, true] {
+            let mut ed = Editor::start_project().unwrap();
+            let ids: Vec<i64> =
+                ["A-101", "A-102", "A-103"].iter().map(|n| ed.model.add_sheet(&SheetDef::new(n, "s")).unwrap()).collect();
+            ed.underlays = with_picture(&mut ed, &ids).on_sheets(0);
+            let dir = temp(if other { "keeps_project" } else { "keeps_units" });
+            let mut p = Print::new(None);
+            p.separate = true;
+            p.svg = true;
+            let mut job = PrintJob::start(plan_outputs(&ed, &p, &ids, &dir), None, true);
+            assert!(!job.step(&ed, Duration::ZERO) && job.next == 1);
+            if other {
+                ed.new_project().unwrap();
+                ed.underlays = Default::default();
+            } else {
+                ed.set_units(crate::units::Units::Imperial);
+            }
+            assert!(!job.step(&ed, Duration::ZERO) && job.away.is_some(), "the rest goes to the worker");
+            let end = Instant::now() + Duration::from_secs(120);
+            while !job.step(&ed, Duration::ZERO) {
+                assert!(Instant::now() < end, "the print did not end");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            let o = job.into_outcome();
+            assert!(o.failures.is_empty() && !o.cancelled && o.files == 6, "{other}: {} files", o.files);
+            for n in ["A-101", "A-102", "A-103"] {
+                let pdf = std::fs::read(dir.join(format!("{n} - s.pdf"))).unwrap();
+                let svg = std::fs::read_to_string(dir.join(format!("{n} - s.svg"))).unwrap();
+                let image = b"/Subtype /Image";
+                assert!(pdf.windows(image.len()).any(|w| w == image) && svg.contains("<image"), "{n} {other}");
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// Without a window the drawings come from the project itself.
+    #[test]
+    fn a_print_without_a_window_takes_the_stored_drawings() {
+        let (mut ed, a, _) = two_sheets();
+        let mut ds = with_picture(&mut ed, &[a]);
+        ds.persist(&mut ed.model).unwrap();
+        let dir = temp("stored");
+        let mut p = Print::new(None);
+        p.svg = true;
+        print_to(&ed, true, &p, &[a], &dir.join("one.pdf")).unwrap();
+        assert!(std::fs::read_to_string(dir.join("A-101 - a.svg")).unwrap().contains("<image"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -995,6 +1208,32 @@ mod tests {
         std::fs::create_dir_all(&busy).unwrap();
         assert!(write_or_beside(&busy, b"x").is_err());
         only_temp_free(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The window cancels a print on the worker between two sheets, while the file writer has
+    /// nothing to write: the print still ends and leaves no file.
+    #[test]
+    fn a_cancel_between_sheets_ends_a_print_on_the_worker() {
+        let (ed, a, b) = two_sheets();
+        let dir = temp("cancel_away");
+        let plan = plan_outputs(&ed, &Print::new(None), &[a, b], &dir.join("set.pdf"));
+        let mut job = PrintJob::start(plan, None, true);
+        let end = Instant::now() + Duration::from_secs(60);
+        assert!(!job.turn(&ed));
+        while job.done == 0 {
+            assert!(Instant::now() < end, "the first sheet was not written");
+            job.drain();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // all the window's side can do once the job has moved
+        job.cancel.store(true, Ordering::Relaxed);
+        while !job.turn(&ed) {
+            assert!(Instant::now() < end, "the cancelled print did not end");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(job.into_outcome().cancelled);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

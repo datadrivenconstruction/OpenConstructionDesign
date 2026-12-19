@@ -141,6 +141,17 @@ impl Model {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// Names of the drawings that the sheets of the window and the print show.
+    pub fn underlays_on_sheets(&self) -> Result<Vec<String>, Error> {
+        if !has_table(&self.db)? || !has_sheets(&self.db)? {
+            return Ok(vec![]);
+        }
+        let mut st =
+            self.db.prepare("SELECT name FROM underlay WHERE visible<>0 AND sheets&?1<>0 ORDER BY pos, id")?;
+        let rows = st.query_map([ON], |r| r.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Replaces every stored drawing with `rows`, in one transaction, then reads back counts
     /// and sizes: any mismatch is an error and nothing is changed.
     pub fn set_underlays(&mut self, rows: &[UnderlayRow]) -> Result<(), Error> {
@@ -277,11 +288,14 @@ mod tests {
         m.db.execute_batch("ALTER TABLE underlay DROP COLUMN sheets").unwrap();
         let off = |m: &Model| m.underlays().unwrap().iter().all(|r| !r.on_sheets && r.print_grey);
         assert!(off(&m), "read without the column");
+        assert!(m.underlays_on_sheets().unwrap().is_empty());
         ensure(&m.db).unwrap();
         ensure(&m.db).unwrap();
         assert!(off(&m), "and after the upgrade");
-        m.set_underlays(&[row("x")]).unwrap();
+        let hidden = UnderlayRow { visible: false, ..row("y") };
+        m.set_underlays(&[UnderlayRow { visible: true, ..row("x") }, hidden]).unwrap();
         assert!(!off(&m));
+        assert_eq!(m.underlays_on_sheets().unwrap(), ["x"]);
     }
 
     #[test]

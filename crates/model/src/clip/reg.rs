@@ -270,7 +270,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("elem_type", "project level; types of stairs, railings and curtain walls, which the clipboard does not carry"),
     ("asm_joint", "joints tie instances by id; a copied instance is a loose part"),
     ("solid_comp", "role tag of a recipe solid; a copy is a plain solid"),
-    ("opening_comp", "door/window link of an opening; a pasted opening is a plain cut"),
+    ("opening_comp", "door/window link of an opening; `opening_comp::after_op` links the pasted pair again"),
     ("freeform", "its control net has no clipboard transform; made by the freeform ops"),
     ("panel_system", "derived from its host freeform on every read; goes with the host"),
     ("shell_elem", "follows its host freeform patch; its surface is a copy of the host"),

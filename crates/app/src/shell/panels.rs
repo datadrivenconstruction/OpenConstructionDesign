@@ -1681,10 +1681,7 @@ impl EditorApp {
         let ai = ai_modes::sync(ai_modes::base_of(self));
         // plan and section views show and snap to the 3D work plane
         crate::wp_views::sync(self);
-        // a drag changes the drawing on every frame: the sheets take the end of it
-        if self.ed.underlays.version != Some(self.plan.drawings.version) && !ctx.input(|i| i.pointer.any_down()) {
-            self.ed.underlays = self.plan.drawings.on_sheets();
-        }
+        crate::drawing::sheets::sync(self, ctx.input(|i| i.pointer.any_down()));
         // view panes take the area unless a sheet, a drafting view or an AI tab has it
         let panes_on = self.panes.on && sheet.is_none() && drafting.is_none() && ai.is_none();
         if panes_on {

@@ -45,6 +45,12 @@ pub enum Do {
     Pack(Option<usize>),
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How often this thread built the tab's state, with the starter pack resolved for it.
+    pub(crate) static BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub struct Norms {
     ran: bool,
     failed: bool,
@@ -77,6 +83,8 @@ pub struct Norms {
 
 impl Default for Norms {
     fn default() -> Self {
+        #[cfg(test)]
+        BUILT.with(|b| b.set(b.get() + 1));
         let mut n = Norms {
             ran: false,
             failed: false,
@@ -90,7 +98,7 @@ impl Default for Norms {
             people_upper: None,
             height_text: String::new(),
             height_focus: false,
-            packs: PackSet::embedded().ids().iter().map(|s| s.to_string()).collect(),
+            packs: shipped_packs().ids().iter().map(|s| s.to_string()).collect(),
             locale: NormLocale::default(),
             auto_pack: String::new(),
             chosen: None,
@@ -403,8 +411,7 @@ pub(crate) fn view(
 /// Fire class, building height and the people on the busiest upper floor: what the stair
 /// width rule reads from the building as a whole.
 fn shipped_packs() -> &'static PackSet {
-    static SET: std::sync::OnceLock<PackSet> = std::sync::OnceLock::new();
-    SET.get_or_init(PackSet::embedded)
+    PackSet::shipped()
 }
 
 /// The shipped pack nearest to a UI language.

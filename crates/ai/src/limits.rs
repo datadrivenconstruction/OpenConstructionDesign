@@ -358,8 +358,10 @@ limits! {
         tools: [], doc: "", src: ["ai/src/sse.rs::MAX_EVENT_BYTES"];
     SCHEMA_STR = "schema_str", 256 * 1024, Chars, G, "one argument string is checked in memory",
         tools: [], doc: "", src: ["ai/src/schema.rs::MAX_STR_CHARS"];
-    SCHEMA_NUM = "schema_num", 10_000_000, Count, G, "a number without its own range; map coordinates fit, a slip of units does not",
+    SCHEMA_NUM = "schema_num", 10_000_000, Count, G, "a number without its own range; model coordinates fit, a slip of units does not",
         tools: [], doc: "", src: ["ai/src/schema.rs::MAX_NUM"];
+    SCHEMA_GEO = "schema_geo", 100_000_000, Count, G, "metres of a map coordinate; an easting with its zone in front (32 691 000) fits",
+        tools: [], doc: "", src: ["ai/src/schema.rs::MAX_GEO"];
     SCHEMA_COUNT = "schema_count", 10_000, Count, G, "a count in free-form content cannot flood the model",
         tools: [], doc: "", src: ["ai/src/schema.rs::MAX_COUNT"];
     TOOL_TIME = "tool_time", 120, Seconds, G, "one tool call ends well before the turn does",

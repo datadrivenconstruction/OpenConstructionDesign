@@ -151,6 +151,10 @@ pub fn after_apply(app: &mut EditorApp, o: Outputs) {
 }
 
 /// The run whose window is closed, as a background task.
+pub(crate) fn running() -> bool {
+    with(|s| s.run.as_ref().is_some_and(|r| !r.finished()))
+}
+
 pub fn unseen_run() -> Option<crate::jobs::JobView> {
     with(|s| s.run.as_ref().filter(|r| !s.shown && !r.finished()).map(Run::as_job))
 }
@@ -171,6 +175,9 @@ pub fn show_again() {
 /// Every frame: the run moves on whether or not the window is shown.
 pub fn frame(ctx: &egui::Context, app: &mut EditorApp) {
     let ru = app.sh.cat.lang == Lang::Ru;
+    if running() {
+        crate::drawing::sheets::sync(app, false);
+    }
     let mut st = with(std::mem::take);
     if let Some(run) = &mut st.run {
         if !run.finished() {
@@ -231,7 +238,7 @@ fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, st: &mut Deliver) 
         .show(ctx, |ui| {
             let why = blocked.as_deref();
             kit::pinned_footer(ui, |ui, footer| match (&mut st.run, &mut st.review) {
-                (Some(run), _) if footer => run_footer(ui, ru, run, &mut acts),
+                (Some(run), _) if footer => run_footer(ui, ru, run, run.can_retry(&app.ed), &mut acts),
                 (Some(run), _) => run_body(ui, ru, run),
                 (None, Some(r)) if footer => review_footer(ui, ru, r, why, &mut acts),
                 (None, Some(r)) => review_body(ui, ru, r, &mut acts),
@@ -485,7 +492,7 @@ fn run_body(ui: &mut egui::Ui, ru: bool, run: &Run) {
     }
 }
 
-fn run_footer(ui: &mut egui::Ui, ru: bool, run: &Run, acts: &mut Vec<Act>) {
+fn run_footer(ui: &mut egui::Ui, ru: bool, run: &Run, retry: bool, acts: &mut Vec<Act>) {
     let t = |k: &str| crate::tr_lang(ru, k, &[]);
     if !run.finished() {
         if kit::secondary_button(ui, t("deliver.hide")).clicked() {
@@ -507,7 +514,7 @@ fn run_footer(ui: &mut egui::Ui, ru: bool, run: &Run, acts: &mut Vec<Act>) {
     if kit::primary_action(ui, t("deliver.show_folder"), None) {
         crate::shell::xlsx_head::show_in_folder(&first);
     }
-    if run.retry().is_some() && kit::secondary_button(ui, t("deliver.retry")).clicked() {
+    if retry && kit::secondary_button(ui, t("deliver.retry")).clicked() {
         acts.push(Act::Retry);
     }
     if kit::cancel_button(ui, t("deliver.close")).clicked() {

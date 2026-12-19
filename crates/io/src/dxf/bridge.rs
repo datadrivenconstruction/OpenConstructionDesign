@@ -1067,7 +1067,7 @@ fn image_record(text: &str, v: &[LwVertex], c: &Common, defs: &mut Vec<ImageDef>
     let mut it = text.splitn(7, ' ');
     let mut n = [0.0; 6];
     for x in &mut n {
-        *x = it.next()?.parse::<f64>().ok().filter(|v| v.is_finite())?;
+        *x = ddc_model::parse_invariant(it.next()?)?;
     }
     let ([sx, sy, u0, v0, u1, v1], path) = (n, it.next()?);
     let [bl, br, tr, tl] = v else { return None };

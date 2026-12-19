@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Pictures of a drawing, painted under its lines. A worker decodes one file at a time, as
 //! large as it is on screen; until then a grey area stands in its place. All textures together
-//! stay below [`LIMIT`]: pictures out of view make room first.
+//! stay near [`LIMIT`]: pictures out of view make room first.
 
 use std::sync::Arc;
 
@@ -18,6 +18,8 @@ const LIMIT_ONE: usize = LIMIT / 4;
 /// The same for one picture of a printed page.
 const PRINT_SIDE: usize = 8192;
 const PRINT_BYTES: usize = 128 << 20;
+/// What a picture gets when the others in view leave less.
+const LEAST: usize = 1 << 20;
 
 type Pixels = (usize, usize, Vec<u8>);
 
@@ -29,9 +31,18 @@ struct Pic {
     bytes: usize,
     /// Longest side asked for last; 0 before the first time.
     asked: usize,
+    /// Bytes it was allowed then.
+    room: usize,
     bad: bool,
     /// Frame that showed it last.
     used: u64,
+}
+
+impl Pic {
+    /// Made smaller for lack of `room`, and there is clearly more of it now.
+    fn cramped(&self, room: usize) -> bool {
+        self.asked > 0 && room >= self.room * 2 && self.bytes * 4 >= self.room
+    }
 }
 
 #[derive(Default)]
@@ -123,7 +134,14 @@ impl Cache {
         }
         let busy = self.job.as_ref().map(|j| j.0.clone());
         let own = |f: &Arc<Vec<u8>>| busy.as_ref().is_some_and(|b| Arc::ptr_eq(b, f));
-        self.pics.retain(|p| own(&p.file) || Arc::strong_count(&p.file) > 1);
+        // the pale and the plain picture of one file hold it twice
+        let here: Vec<usize> =
+            self.pics.iter().map(|p| self.pics.iter().filter(|q| Arc::ptr_eq(&p.file, &q.file)).count()).collect();
+        let mut here = here.into_iter();
+        self.pics.retain(|p| {
+            let here = here.next().unwrap_or(1);
+            own(&p.file) || Arc::strong_count(&p.file) > here
+        });
         drop(busy);
         let Some((file, pale, mut job)) = self.job.take() else { return };
         let done = match job.poll() {
@@ -159,19 +177,26 @@ impl Cache {
         }
     }
 
+    /// Bytes picture `i` may take beside the others in view.
+    fn room(&self, i: usize) -> usize {
+        let others = (0..self.pics.len()).filter(|k| *k != i && self.live(&self.pics[*k]));
+        let taken: usize = others.map(|k| self.pics[k].bytes).sum();
+        LIMIT.saturating_sub(taken).clamp(LEAST, LIMIT_ONE)
+    }
+
     /// Texture of `file`, `None` while there is none. `side`: pixels its longest side takes.
     fn texture(&mut self, ctx: &egui::Context, file: &Arc<Vec<u8>>, pale: bool, side: usize) -> Option<egui::TextureId> {
         let i = self.pics.iter().position(|p| p.pale == pale && Arc::ptr_eq(&p.file, file)).unwrap_or_else(|| {
-            self.pics.push(Pic { file: file.clone(), pale, tex: None, bytes: 0, asked: 0, bad: false, used: 0 });
+            self.pics.push(Pic { file: file.clone(), pale, tex: None, bytes: 0, asked: 0, room: 0, bad: false, used: 0 });
             self.pics.len() - 1
         });
         self.pics[i].used = self.frame;
         let max = ctx.input(|i| i.max_texture_side);
         let side = side.clamp(64, max.max(64)).next_power_of_two();
-        if side > self.pics[i].asked && !self.pics[i].bad && self.job.is_none() {
-            self.pics[i].asked = side;
-            let shown: usize = self.pics.iter().filter(|p| self.live(p)).map(|p| p.bytes).sum();
-            let room = (LIMIT - (shown - self.pics[i].bytes).min(LIMIT)).min(LIMIT_ONE);
+        let room = if self.job.is_none() && !self.pics[i].bad { self.room(i) } else { 0 };
+        if room > 0 && (side > self.pics[i].asked || self.pics[i].cramped(room)) {
+            let side = side.max(self.pics[i].asked);
+            (self.pics[i].asked, self.pics[i].room) = (side, room);
             let (f, c) = (file.clone(), ctx.clone());
             let job = Job::spawn("job.title.import", move |_| {
                 let mut px = decode(&f, side, max, room).ok_or_else(|| "picture".to_string());
@@ -302,5 +327,44 @@ mod tests {
         c.evict();
         assert!(c.pics.iter().map(|p| p.bytes).sum::<usize>() <= LIMIT);
         assert!(Arc::ptr_eq(&c.pics[0].file, &files[0]), "the one in view stays");
+        // one cut down for lack of room is taken anew once there is room, and only once
+        let big = png(1200, 1000);
+        let ask = |c: &mut Cache| {
+            let t = web_time::Instant::now();
+            c.texture(&ctx, &big, false, 1200);
+            while c.job.is_some() && t.elapsed().as_secs() < 60 {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                if let Some((f, pale, mut job)) = c.job.take() {
+                    match job.poll() {
+                        Poll::Running => c.job = Some((f, pale, job)),
+                        Poll::Done((w, h, _)) => c.pics.last_mut().unwrap().bytes = w * h * 4,
+                        _ => panic!("not decoded"),
+                    }
+                }
+            }
+            c.pics.last().unwrap().bytes
+        };
+        let i = c.pics.iter().position(|p| Arc::ptr_eq(&p.file, &files[0])).unwrap();
+        (c.pics[i].bytes, c.pics[i].used) = (LIMIT, c.frame + 100);
+        assert_eq!(ask(&mut c), 400 * 334 * 4, "small but not a single point");
+        c.pics[i].bytes = 0;
+        assert_eq!(ask(&mut c), 1200 * 1000 * 4);
+        c.pics.last_mut().unwrap().bytes = 1;
+        assert_eq!(ask(&mut c), 1, "full size is not asked for twice");
+        // a file shown pale and plain goes when its drawing does
+        let gone = Arc::downgrade(&big);
+        c.texture(&ctx, &big, true, 64);
+        let t = web_time::Instant::now();
+        while c.job.is_some() && t.elapsed().as_secs() < 60 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            c.keep(&ctx);
+        }
+        assert_eq!(c.pics.iter().filter(|p| Arc::ptr_eq(&p.file, &big)).count(), 2);
+        drop(big);
+        while gone.strong_count() > 0 && t.elapsed().as_secs() < 60 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            c.keep(&ctx);
+        }
+        assert_eq!(gone.strong_count(), 0);
     }
 }

@@ -135,6 +135,52 @@ class BundleManifest(unittest.TestCase):
         self.assertIn("manifest.json", names)
         self.assertIn("snippets/ddc-app-0/inline0.js.br", names)
 
+    def test_site_adds_the_packed_copies_of_the_same_bundle_only(self):
+        try:
+            import brotli
+        except ImportError:
+            self.skipTest("pip install brotli")
+        import gzip, shutil
+        self.write()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        app = Path(tmp.name) / "app"
+        bm.release(self.dist, "v0.0.1", tmp.name)
+        z = Path(tmp.name) / "OpenConstructionDesign-v0.0.1-web.zip"
+        shutil.copytree(self.dist, app / "editor")
+        (app / "samples").mkdir()
+        (app / "samples/a.ddc").write_bytes(b"model" * 100)
+        (app / "editor/gone.js.br").write_bytes(b"left from an earlier build")
+        (app / "samples/a.ddc.br").write_bytes(brotli.compress(b"an earlier sample"))
+        bm.site(z, app)
+        self.assertFalse((app / "editor/gone.js.br").exists())
+        self.assertEqual(bm.site_problems(app), [])
+        wasm = (app / "editor/ddc_web_editor_bg.wasm").read_bytes()
+        self.assertEqual(brotli.decompress((app / "editor/ddc_web_editor_bg.wasm.br").read_bytes()), wasm)
+        self.assertEqual(gzip.decompress((app / "editor/ddc_web_editor_bg.wasm.gz").read_bytes()), wasm)
+        self.assertEqual(brotli.decompress((app / "samples/a.ddc.br").read_bytes()), b"model" * 100)
+        self.assertIn("RewriteRule", (app / ".htaccess").read_text(encoding="utf-8"))
+        sample = app / "samples/a.ddc"
+        sample.write_bytes(b"a new sample under old copies")
+        self.assertEqual(bm.site_problems(app), ["samples/a.ddc.br: does not unpack to its file",
+                                                 "samples/a.ddc.gz: does not unpack to its file"])
+        self.assertEqual(bm.main(["site-check", str(app)]), 1)
+        sample.unlink()
+        self.assertEqual(bm.site_problems(app), ["samples/a.ddc.br: its file is not there",
+                                                 "samples/a.ddc.gz: its file is not there"])
+        (app / "editor/ddc_web_editor.js.br").unlink()
+        self.assertIn("editor/ddc_web_editor.js.br: missing", bm.site_problems(app))
+        bm.site(z, app)
+        (app / "editor/ddc_web_editor_bg.wasm").write_bytes(wasm + b"x")
+        with self.assertRaises(ValueError):
+            bm.site(z, app)
+
+    def test_the_bundle_is_built_with_the_size_profile(self):
+        sh = (WEB / "build_bundle.sh").read_text(encoding="utf-8")
+        self.assertIn('profile="${BUNDLE_PROFILE:-web}"', sh)
+        for y in (WEB.parents[1] / ".github/workflows").glob("web-*.yml"):
+            self.assertNotRegex(y.read_text(encoding="utf-8"), r"BUNDLE_PROFILE:\s*release", y.name)
+
     def test_release_refuses_a_tag_other_than_the_manifest_version(self):
         self.write()
         with self.assertRaises(ValueError):

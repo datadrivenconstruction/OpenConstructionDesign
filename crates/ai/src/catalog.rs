@@ -6,7 +6,7 @@
 use crate::convo::Mode;
 use crate::provider::ToolSchema;
 use crate::schema::{
-    arr, arr_max, bool_, desc, enum_, int, int_range, map, num, obj, one_of, opt, pair, shown, str_,
+    arr, arr_max, bool_, desc, enum_, geo, int, int_range, map, num, obj, one_of, opt, pair, shown, str_,
     str_max, Schema,
 };
 use ddc_gen::project::{self, limits::*};
@@ -1587,8 +1587,8 @@ fn set_georef() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("eastings", opt(desc("Map easting of the project origin, metres (IfcMapConversion.Eastings)", num()))),
-        ("northings", opt(desc("Map northing of the project origin, metres", num()))),
+        ("eastings", opt(desc("Map easting of the project origin, metres (IfcMapConversion.Eastings)", geo()))),
+        ("northings", opt(desc("Map northing of the project origin, metres", geo()))),
         ("height", opt(desc("Orthogonal height of the project origin, metres", num()))),
         ("rotation", opt(desc("True north, degrees counter-clockwise from the project +Y; the map conversion x axis is (cos, -sin) of it", num()))),
         ("scale", opt(desc("Map units per project unit, above 0; 1 for none", num()))),
@@ -1642,11 +1642,11 @@ fn edit_circuit() -> Schema {
 }
 
 fn create_terrain() -> Schema {
-    let xy = || pair(num());
+    let xy = || pair(geo());
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("points", opt(desc("Survey points [[x, y, z], ...] m, 3 or more", arr_max(arr_max(num(), 3), crate::limits::TERRAIN_POINTS.hi() as usize)))),
+        ("points", opt(desc("Survey points [[x, y, z], ...] m, 3 or more", arr_max(arr_max(geo(), 3), crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("boundary", opt(desc("Plan outline [[x, y], ...] m; without points the terrain is a plane over it", arr_max(xy(), 500)))),
         ("z", opt(desc("Without points: height at the outline's centre, m; default 0", num()))),
         ("slope", opt(desc("Without points: fall in percent, 0..100; default 0", num()))),
@@ -1661,7 +1661,7 @@ pub const TERRAIN_EDITS: [&str; 6] = ["add_points", "move_points", "delete_point
 const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] lifts); delete_points removes them (3 must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3); flatten sets them to z. Points are numbered from 0 in the order added; a deleted number is not reused.";
 
 fn edit_terrain() -> Schema {
-    let pts = |max: usize| arr_max(arr_max(num(), 3), max);
+    let pts = |max: usize| arr_max(arr_max(geo(), 3), max);
     obj(vec![
         ("title", title()),
         ("why", why()),
@@ -1670,9 +1670,9 @@ fn edit_terrain() -> Schema {
         ("points", opt(desc("add_points: survey points [[x, y, z], ...] m", pts(crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("indices", opt(desc("move_points, delete_points: point numbers", arr_max(int_range(0, u32::MAX as i64), crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("to", opt(desc("move_points: new positions [[x, y, z], ...] m, one per index", pts(crate::limits::TERRAIN_POINTS.hi() as usize)))),
-        ("by", opt(desc("move_points: offset [dx, dy] or [dx, dy, dz] m for every index", arr_max(num(), 3)))),
-        ("boundary", opt(desc("set_boundary: plan outline [[x, y], ...] m, 3 or more", arr_max(pair(num()), 500)))),
-        ("region", opt(desc("smooth, flatten: plan area [[x, y], ...] m, 3 or more", arr_max(pair(num()), 500)))),
+        ("by", opt(desc("move_points: offset [dx, dy] or [dx, dy, dz] m for every index", arr_max(geo(), 3)))),
+        ("boundary", opt(desc("set_boundary: plan outline [[x, y], ...] m, 3 or more", arr_max(pair(geo()), 500)))),
+        ("region", opt(desc("smooth, flatten: plan area [[x, y], ...] m, 3 or more", arr_max(pair(geo()), 500)))),
         ("passes", opt(desc("smooth: averaging passes, default 3", int_range(1, 50)))),
         ("z", opt(desc("flatten: height m", num()))),
     ])
@@ -1873,7 +1873,7 @@ fn underlay_trace() -> Schema {
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
         ("level", opt(desc("Level id; the current level when left out", int()))),
-        ("offset", opt(desc("[x, y] shift in metres", pair(num())))),
+        ("offset", opt(desc("[x, y] shift in metres", pair(geo())))),
         ("min_confidence", opt(desc("Skip walls traced with less confidence, 0..1 (default 0.5)", num()))),
     ])
 }
@@ -1890,7 +1890,7 @@ fn underlay_detail() -> Schema {
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
         ("level", opt(desc("Level id; the current level when left out", int()))),
-        ("offset", opt(desc("[x, y] shift in metres", pair(num())))),
+        ("offset", opt(desc("[x, y] shift in metres", pair(geo())))),
     ])
 }
 
@@ -2867,7 +2867,7 @@ fn isolate_elements() -> Schema {
 fn pointcloud_place() -> Schema {
     obj(vec![
         ("cloud", desc("Index from pointcloud_list", int_range(0, 999))),
-        ("offset", opt(desc("Shift X, Y, Z (m) added to file coordinates", arr_max(num(), 3)))),
+        ("offset", opt(desc("Shift X, Y, Z (m) added to file coordinates", arr_max(geo(), 3)))),
         ("rotation_deg", opt(desc("Degrees about Z around the pivot from pointcloud_list, before the offset", num()))),
         ("color", opt(desc("rgb: scan colors; intensity; elevation: by height; single: one color", enum_(&["rgb", "intensity", "elevation", "single"])))),
     ])
@@ -4346,6 +4346,12 @@ mod tests {
         ok("write_documents", json!({ "title": "Description", "texts": [{ "section": "building", "text": "A house of {building.storeys} storeys." }] }));
         bad("write_documents", json!({ "title": "Description", "texts": "A house" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
+        for (e, crs) in [(32_691_000.0, "EPSG:4647"), (38_500_000.0, "EPSG:4526")] {
+            ok("set_georef", json!({ "title": "Zone", "eastings": e, "northings": 5335000.0, "crs": crs }));
+            ok("create_terrain", json!({ "title": "Survey", "points": [[e, 0.0, 1.0], [e, 9.0, 1.0], [e + 9.0, 0.0, 2.0]] }));
+            bad("set_georef", json!({ "title": "Zone", "height": e }));
+            bad("create_terrain", json!({ "title": "Survey", "points": [[0.0, 0.0, e]] }));
+        }
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));
         bad("set_project_units", json!({ "title": "Yards", "length_unit": "yd" }));

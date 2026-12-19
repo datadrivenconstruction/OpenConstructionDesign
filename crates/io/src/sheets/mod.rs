@@ -76,7 +76,7 @@ pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_
 pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
-pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
+pub use dwg_model::{drawings_left_out, model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,
