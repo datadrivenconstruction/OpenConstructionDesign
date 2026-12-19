@@ -2,5 +2,6 @@
  "cmd_noeffect.level": "{name}: Das Projekt hat noch kein Geschoss. Legen Sie zuerst ein Geschoss an.",
  "cmd_noeffect.select": "{name}: Nichts ist ausgewählt. Wählen Sie zuerst Elemente aus und starten Sie den Befehl erneut.",
  "cmd_noeffect.type": "{name} funktioniert nicht für die gewählte Auswahl ({what}). Wählen Sie passende Elemente aus.",
+ "cmd_noeffect.hidden": "{name}: Es ist nichts vorübergehend ausgeblendet oder isoliert.",
  "cmd_noeffect.none": "{name} hat nichts verändert. Prüfen Sie die Auswahl und das aktive Geschoss."
 }

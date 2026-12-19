@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Lignes non affichées : {n}",
  "sheets.paper.warn_hidden": "« {title} » : lignes non affichées : {n}",
  "sheets.paper.warn_clipped": "« {title} » : texte tronqué dans les lignes : {n}",
+ "sheets.paper.warn_heavy": "« {title} » : modèle trop volumineux pour une vue ; objets omis ou ne masquant pas ce qui est derrière : {n}",
  "sheets.paper.warn_revisions": "Anciennes révisions non affichées : {n}",
  "sheets.print.hint": "Champs : {number}, {name}",
  "sheets.print.progress": "{n} sur {of} : {sheet}",

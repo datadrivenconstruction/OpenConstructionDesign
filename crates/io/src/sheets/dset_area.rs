@@ -114,7 +114,7 @@ pub fn areas(m: &Model, text: Text) -> Result<Table, SheetError> {
     Ok(area_table(&m.area_report(&pack).map_err(me)?, text))
 }
 
-fn finish_name(id: &str, text: Text) -> String {
+pub(super) fn finish_name(id: &str, text: Text) -> String {
     let key = format!("dset.finish.{id}");
     let t = text(&key);
     if t == key { id.to_string() } else { t }

@@ -32,6 +32,11 @@ The ERP taking the draft removes the copy. At the next open the editor asks "Res
 work?" (English, German, Spanish, Arabic, Japanese and more) and changes nothing before the answer.
 Where IndexedDB is blocked, nothing is kept locally.
 
+A page without a host (the demo) keeps no copy: the browser asks before such a page is closed or
+reloaded with unsaved edits. If the editor stops on an internal error, the page says so over the
+picture and offers a reload. `tools/web/stop_test.py PKG` checks both, and that edits past the
+autosave interval do not stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
+
 The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
 holds the page for its length. What can leave that thread does: the check of a draft package
 (SHA-256 of up to 64 MiB) runs in a Web Worker, which reports its progress and takes a stop.

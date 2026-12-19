@@ -448,9 +448,77 @@ pub(super) fn steps(m: &tess::Tri) -> Result<Steps, Why> {
     })
 }
 
+/// A straight band of one width and height between level faces; its ends may be cut askew.
+pub(super) struct Band {
+    pub a: (f64, f64),
+    pub b: (f64, f64),
+    pub width: f64,
+    pub height: f64,
+    pub top: f64,
+}
+
+/// The band a body is, with the axis that keeps its volume: each side's ends averaged.
+pub(super) fn band(m: &tess::Tri) -> Option<Band> {
+    let zs = levels(m);
+    let &[z0, z1] = zs.as_slice() else { return None };
+    let at = |z: f64| -> BTreeMap<K, (f64, f64)> {
+        let on = m.t.iter().flatten().map(|&i| m.p[i as usize]).filter(|p| (p[2] - z).abs() <= EPS);
+        on.map(|p| (key(p[0], p[1]), (p[0], p[1]))).collect()
+    };
+    let (lo, hi) = (at(z0), at(z1));
+    if lo.len() != hi.len() || lo.len() < 4 || lo.len() > 64 || !lo.keys().all(|k| hi.contains_key(k)) {
+        return None;
+    }
+    let p: Vec<(f64, f64)> = hi.into_values().collect();
+    // the longest pair of points with all others on one side: a long side of the band
+    let mut best: Option<(f64, (f64, f64), (f64, f64))> = None;
+    for a in &p {
+        for b in &p {
+            let l = (b.0 - a.0).hypot(b.1 - a.1);
+            if l < 1e-3 || best.is_some_and(|x| l <= x.0) {
+                continue;
+            }
+            let u = ((b.0 - a.0) / l, (b.1 - a.1) / l);
+            if p.iter().all(|q| u.0 * (q.1 - a.1) - u.1 * (q.0 - a.0) >= -1e-4) {
+                best = Some((l, *a, u));
+            }
+        }
+    }
+    let (_, o, u) = best?;
+    let uv: Vec<(f64, f64)> = p.iter().map(|q| ((q.0 - o.0) * u.0 + (q.1 - o.1) * u.1, u.0 * (q.1 - o.1) - u.1 * (q.0 - o.0))).collect();
+    let width = uv.iter().map(|q| q.1).fold(0.0, f64::max);
+    let side = |v: f64| {
+        let s = uv.iter().filter(|q| (q.1 - v).abs() < 1e-4).map(|q| q.0);
+        s.fold((f64::INFINITY, f64::NEG_INFINITY), |a, x| (a.0.min(x), a.1.max(x)))
+    };
+    let (n, f) = (side(0.0), side(width));
+    let (s, t) = ((n.0 + f.0) / 2.0, (n.1 + f.1) / 2.0);
+    let height = z1 - z0;
+    let v = width * (t - s) * height;
+    if width < 1e-3 || !v.is_finite() || t - s < width || (volume(m) - v).abs() > 0.01 * v {
+        return None;
+    }
+    let on = |x: f64| (snap(o.0 + u.0 * x - u.1 * width / 2.0), snap(o.1 + u.1 * x + u.0 * width / 2.0));
+    Some(Band { a: on(s), b: on(t), width: snap(width), height: snap(height), top: z1 })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_band_with_cut_ends_keeps_its_axis_and_volume() {
+        let mut m = tess::Tri::default();
+        // 0.6 wide along x, mitred at both ends
+        prism_mesh(&mut m, &[(0.0, 0.0), (6.0, 0.0), (5.4, 0.6), (0.6, 0.6)], -0.8, 0.0);
+        let b = band(&m).unwrap();
+        assert!((b.width - 0.6).abs() < 1e-6 && (b.height - 0.8).abs() < 1e-6 && b.top.abs() < 1e-9);
+        let (p, q) = if b.a.0 < b.b.0 { (b.a, b.b) } else { (b.b, b.a) };
+        assert!((p.0 - 0.3).abs() < 1e-6 && (q.0 - 5.7).abs() < 1e-6 && (p.1 - 0.3).abs() < 1e-6, "{p:?} {q:?}");
+        let mut l = tess::Tri::default();
+        prism_mesh(&mut l, &[(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (0.0, 0.5)], 0.0, 0.5);
+        assert!(band(&l).is_none(), "a wedge is no band");
+    }
 
     /// Closed box prism over the ring (counter-clockwise), from z0 to z1.
     fn prism_mesh(m: &mut tess::Tri, r: &[(f64, f64)], z0: f64, z1: f64) {

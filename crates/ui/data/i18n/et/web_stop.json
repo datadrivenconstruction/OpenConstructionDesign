@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Redaktor peatus",
+ "web_stop.kept": "Sisemine viga peatas redaktori. Jätkamiseks laadige leht uuesti; kui muudatused olid veel salvestamata, pakutakse seejärel nende viimast koopiat.",
+ "web_stop.lost": "Sisemine viga peatas redaktori. Selle käivitamiseks laadige leht uuesti. Pärast viimast eksporti tehtud muudatused on kadunud.",
+ "web_stop.reload": "Laadi uuesti"
+}

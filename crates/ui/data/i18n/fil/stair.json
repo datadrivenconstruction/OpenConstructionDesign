@@ -11,6 +11,11 @@
  "stair.broken": "Hindi bagay sa mga antas nito ang hagdan na ito",
  "railing.host_stair": "Nakakabit sa hagdan #{id}",
  "railing.host_path": "Sketch na railing",
+ "railing.host_ramp": "Nakakabit sa rampa #{id}",
+ "railing.host_floor": "Nakakabit sa sahig #{id}",
+ "railing.follows_host": "Sumusunod sa kinakabitan: baguhin iyon para mabago ang daan",
+ "railing.select_host": "Piliin ang kinakabitan",
+ "railing.edge_gone": "Mga riles na naiwan sa puwesto dahil wala na ang gilid nila: {n}",
  "railing.length": "Haba",
  "stair.deleted_with": "kasama ang {n} na nakakabit na railing"
 }

@@ -487,7 +487,7 @@ pub fn threads() -> usize {
 
 /// Chunked map across threads; the result order equals the input order for any
 /// thread count, so the output is bit-for-bit identical.
-pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let n = threads();
     if n <= 1 || items.len() < 512 {
         return items.iter().map(f).collect();

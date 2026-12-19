@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Bağlantıların aralık, kenar ve çakışma bulguları; düzeltme ipuçlarıyla",
  "api.cmd.add_revision_cloud": "Revizyon bulutu",
  "api.cmd.place_viewport": "Paftadaki bir görünüşü taşı, ölçeklendir veya ortala",
+ "api.cmd.check_drawings": "Çizimleri modele göre denetle",
  "api.cmd.dimension_view": "Kesit veya görünüşte yükseklik ve genişlik ölçüleri"
 }

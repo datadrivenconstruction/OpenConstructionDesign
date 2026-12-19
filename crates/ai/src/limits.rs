@@ -368,6 +368,8 @@ limits! {
         tools: ["place_fixtures"], doc: "at most {n} fixtures per call", src: ["app/src/ai/mep_tools.rs::MAX_FIXTURES"];
     DIFF_CHARS = "diff_chars", 200_000, Chars, G, "one page of a plan diff is held in memory; a larger plan is read page by page",
         tools: [], doc: "", src: ["app/src/ai/options_gen.rs::DIFF_LIMIT", "app/src/ai/session.rs::DIFF_LIMIT"];
+    HINT_SELECTION = "hint_selection", 200, Count, G, "more selected elements say nothing more about a request",
+        tools: [], doc: "", src: ["app/src/ai/tool_hints.rs::SELECTION_MAX"];
     METRIC_KEYS = "metric_keys", 8, Count, G, "an option compares on a few metrics",
         tools: [], doc: "", src: ["app/src/ai/options_keep.rs::MAX_METRIC_KEYS"];
     SUGGEST_ARGS = "suggest_args", 1200, Chars, G, "a corrected call is sent back only while it is short",

@@ -20,6 +20,8 @@ pub(super) struct Probe {
     command: Option<&'static str>,
     armed: (bool, bool),
     view: (bool, bool, String),
+    /// What hide, isolate and reveal change: it is in no other field.
+    hidden: crate::isolate::VisKey,
     windows: [bool; 6],
     dirty: bool,
 }
@@ -43,6 +45,7 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
         command: a.active_command(),
         armed: (a.ed.tool_armed(), a.ed.opening_mode),
         view: (a.view3d, a.section.is_some(), a.layout.to_string()),
+        hidden: a.plan.b.vis.key(),
         windows: [
             crate::ui_kit::modal_up(),
             a.settings_open,
@@ -69,6 +72,10 @@ impl EditorApp {
     /// Key and arguments of the reason `id` did nothing now.
     fn no_effect_reason(&self, id: &str) -> (&'static str, Vec<(&'static str, String)>) {
         let name = ("name", self.label(id));
+        // it works on what is hidden, not on the selection
+        if self.sh.reg.resolve(id) == "mod.reveal" {
+            return ("cmd_noeffect.hidden", vec![name]);
+        }
         let ctx = self.sh.reg.get(self.sh.reg.resolve(id)).map(|c| c.context.clone()).unwrap_or_default();
         if !ctx.is_empty() {
             match self.selection_category() {
@@ -154,6 +161,27 @@ mod tests {
         assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
         assert!(a.run("mod.move"), "a second press is no reason either");
         assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
+    }
+
+    /// Reveal after hide and isolate changes the view: no refusal. With nothing hidden it says
+    /// that, and never asks for a selection.
+    #[test]
+    fn reveal_speaks_of_hidden_elements_not_of_the_selection() {
+        let mut a = app();
+        let w = room(&mut a);
+        for hide in ["mod.hide", "mod.isolate"] {
+            a.ed.selection = vec![Sel::Wall(w)];
+            let seq = a.ed.status_seq;
+            assert!(a.run(hide));
+            assert!(a.plan.b.vis.temp_on(), "{hide} hides nothing");
+            a.ed.selection.clear();
+            assert!(a.run("mod.reveal"));
+            assert!(!a.plan.b.vis.temp_on());
+            assert_eq!(a.ed.status_seq, seq, "{hide}, then reveal: {:?}", a.ed.status);
+        }
+        assert!(a.run("mod.reveal"));
+        let want = a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label("mod.reveal").as_str())]);
+        assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
     }
 
     /// Every watched command, with and without a selection, either did something or said why.

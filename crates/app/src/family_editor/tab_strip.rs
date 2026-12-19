@@ -228,7 +228,7 @@ mod tests {
             }
             let (lay, _) = seen.unwrap();
             assert!(lay.hidden.is_empty(), "{lang:?}: {lay:?}");
-            assert_eq!(lay.rows.iter().map(Vec::len).sum::<usize>(), 8);
+            assert_eq!(lay.rows.iter().map(Vec::len).sum::<usize>(), super::super::Tab::ALL.len());
         }
     }
 

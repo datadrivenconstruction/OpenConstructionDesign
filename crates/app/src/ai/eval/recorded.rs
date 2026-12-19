@@ -51,7 +51,7 @@ pub fn run_recorded(case: &Case, root: &Path) -> CaseMetrics {
         Ok(r) => r,
         Err(e) => return CaseMetrics::not_run(&case.id, &e),
     };
-    let copy = std::env::temp_dir().join(format!("ddc_eval_rec_{}_{}.ddc", case.id, std::process::id()));
+    let copy = ddc_model::temp_dir().join(format!("ddc_eval_rec_{}_{}.ddc", case.id, ddc_model::process_id()));
     let mut ed = match Editor::new_in_memory() {
         Ok(e) => e,
         Err(e) => return CaseMetrics::not_run(&case.id, &format!("editor: {e:?}")),

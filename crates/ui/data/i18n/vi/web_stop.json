@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Trình chỉnh sửa đã dừng",
+ "web_stop.kept": "Một lỗi nội bộ đã làm dừng trình chỉnh sửa. Hãy tải lại trang để tiếp tục; nếu các thay đổi chưa được lưu, bản sao cuối cùng sẽ được đề xuất sau đó.",
+ "web_stop.lost": "Một lỗi nội bộ đã làm dừng trình chỉnh sửa. Hãy tải lại trang để khởi động lại. Các thay đổi từ lần xuất cuối đã bị mất.",
+ "web_stop.reload": "Tải lại"
+}

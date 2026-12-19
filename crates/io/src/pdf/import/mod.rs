@@ -4,13 +4,14 @@
 //! 2D entities in sheet mm → model at the chosen scale in one undoable operation.
 //! Order:`PdfFile::parse` → `page(i)` → `entities` → `import_page` / `propose_walls`.
 
+mod clip;
 mod content;
 mod filters;
 mod image;
 mod lexer;
 mod objects;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::f64::consts::TAU;
 use std::rc::Rc;
 
@@ -89,7 +90,12 @@ pub struct Shape {
     pub subpaths: Vec<SubPath>,
     pub stroke: bool,
     pub fill: bool,
+    /// Colour of the stroke, or of the fill when there is no stroke.
     pub rgb: [u8; 3],
+    /// Colour of the fill; `None` without one and for patterns.
+    pub fill_rgb: Option<[u8; 3]>,
+    /// Filled by the even-odd rule, else by winding.
+    pub even_odd: bool,
     pub width_mm: f64,
     pub dash: Vec<f64>,
     pub layer: usize,
@@ -117,6 +123,10 @@ pub struct PageDrawing {
     pub texts: Vec<TextRun>,
     /// A budget tripped (operations, points, form depth) — part of the content was skipped.
     pub truncated: bool,
+    /// Page content without a place in the drawing (pictures, shadings, unreadable text): kind, count.
+    pub skipped: BTreeMap<String, usize>,
+    /// Layers the document opens switched off.
+    pub hidden: Vec<String>,
 }
 
 /// A picture placed on a page, such as a scanned plan.
@@ -275,6 +285,51 @@ impl PdfFile {
         })
     }
 
+    /// Names of the optional-content groups the default configuration switches off.
+    fn hidden_layers(&self) -> Vec<String> {
+        let doc = &self.doc;
+        let root = doc.get_in(&doc.trailer, b"Root");
+        let Some(oc) = root.dict().map(|d| doc.get_in(d, b"OCProperties")) else { return vec![] };
+        let Some(oc) = oc.dict() else { return vec![] };
+        let conf = doc.get_in(oc, b"D");
+        let Some(conf) = conf.dict() else { return vec![] };
+        let names = |list: &Obj| -> Vec<String> {
+            list.array()
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|o| {
+                    let g = doc.resolve(o);
+                    let n = doc.get_in(g.dict()?, b"Name");
+                    match &*n {
+                        Obj::Str(s) | Obj::Name(s) => Some(content::text_of(s).trim().to_string()),
+                        _ => None,
+                    }
+                })
+                .collect()
+        };
+        if doc.get_in(conf, b"BaseState").name() == Some(b"OFF") {
+            let on = names(&doc.get_in(conf, b"ON"));
+            let mut all = names(&doc.get_in(oc, b"OCGs"));
+            all.retain(|n| !on.contains(n));
+            return all;
+        }
+        names(&doc.get_in(conf, b"OFF"))
+    }
+
+    /// Annotations with a picture of their own (stamps, notes drawn on the page), by type.
+    fn annotations(&self, page: &Dict, out: &mut BTreeMap<String, usize>) {
+        let doc = &self.doc;
+        for a in doc.get_in(page, b"Annots").array().unwrap_or_default() {
+            let a = doc.resolve(a);
+            let Some(d) = a.dict() else { continue };
+            let kind = doc.get_in(d, b"Subtype");
+            let kind = kind.name().map(content::text_of).unwrap_or_default();
+            if doc.get_in(d, b"AP").dict().is_some() && !matches!(kind.as_str(), "Link" | "Popup") {
+                *out.entry(format!("ANNOTATION ({kind})")).or_default() += 1;
+            }
+        }
+    }
+
     /// Parses the content of page `i` (zero-based).
     pub fn page(&self, i: usize) -> Result<PageDrawing, ImportError> {
         Ok(self.read_page(i, false)?.0)
@@ -332,6 +387,7 @@ impl PdfFile {
         let out = PageDrawing {
             width_mm: wm,
             height_mm: hm,
+            hidden: self.hidden_layers(),
             ..Default::default()
         };
         let mut it = Interp::new(doc, out);
@@ -339,6 +395,7 @@ impl PdfFile {
             it.images = Some(vec![]);
         }
         it.run_page(&data, p.res.clone(), base);
+        self.annotations(d, &mut it.out.skipped);
         if doc.budget_exhausted() {
             return Err(ImportError::Filter(
                 "total decoded size budget exceeded".into(),
@@ -404,7 +461,17 @@ pub struct Entity {
     /// Line width on the sheet, mm (not scaled).
     pub width_mm: f64,
     pub dashed: bool,
+    /// Dash lengths on the sheet, mm (not scaled).
+    pub dash: Vec<f64>,
     pub filled: bool,
+}
+
+/// A filled area in sheet mm: the outline and its holes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Area {
+    pub layer: usize,
+    pub rgb: [u8; 3],
+    pub rings: Vec<Vec<P>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -619,13 +686,84 @@ fn subpath_geom(sp: &SubPath, o: &CurveOptions) -> Option<Geom> {
     })
 }
 
+fn white(c: [u8; 3]) -> bool {
+    c.iter().all(|v| *v >= 250)
+}
+
+/// Shapes with more rings than this keep each ring as an area of its own.
+const MAX_RINGS: usize = 256;
+
+fn twice_area(r: &[P]) -> f64 {
+    let next = r.iter().cycle().skip(1);
+    r.iter().zip(next).map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum()
+}
+
+fn ring_has(r: &[P], p: P) -> bool {
+    let mut odd = false;
+    for (i, a) in r.iter().enumerate() {
+        let b = r[(i + 1) % r.len()];
+        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] {
+            odd = !odd;
+        }
+    }
+    odd
+}
+
 impl PageDrawing {
+    /// Filled areas, white ones left out: white on the sheet is bare paper.
+    pub fn areas(&self) -> Vec<Area> {
+        let mut out = vec![];
+        for sh in &self.shapes {
+            let Some(rgb) = sh.fill_rgb.filter(|c| sh.fill && !white(*c)) else { continue };
+            let rings: Vec<Vec<P>> =
+                sh.subpaths.iter().map(clip::flat).filter(|r| r.len() >= 3).collect();
+            let area = |rings| Area { layer: sh.layer, rgb, rings };
+            if rings.len() == 1 || rings.len() > MAX_RINGS {
+                out.extend(rings.into_iter().map(|r| area(vec![r])));
+                continue;
+            }
+            let inside: Vec<Vec<usize>> = rings
+                .iter()
+                .enumerate()
+                .map(|(i, r)| (0..rings.len()).filter(|&j| j != i && ring_has(&rings[j], r[0])).collect())
+                .collect();
+            let turn: Vec<i64> = rings.iter().map(|r| if twice_area(r) < 0.0 { -1 } else { 1 }).collect();
+            let full: Vec<bool> = (0..rings.len())
+                .map(|i| {
+                    if sh.even_odd {
+                        inside[i].len() % 2 == 0
+                    } else {
+                        turn[i] + inside[i].iter().map(|&j| turn[j]).sum::<i64>() != 0
+                    }
+                })
+                .collect();
+            let parent = |i: usize| inside[i].iter().copied().max_by_key(|&j| inside[j].len());
+            let outer = |i: usize| full[i] && parent(i).is_none_or(|p| !full[p]);
+            let mut at: HashMap<usize, usize> = HashMap::new();
+            for i in (0..rings.len()).filter(|&i| outer(i)) {
+                at.insert(i, out.len());
+                out.push(area(vec![rings[i].clone()]));
+            }
+            for i in (0..rings.len()).filter(|&i| !full[i] && parent(i).is_some_and(|p| full[p])) {
+                // up through rings that only repeat the filling, to the one that starts it
+                let mut p = parent(i);
+                for _ in 0..rings.len() {
+                    p = p.and_then(|k| if outer(k) { Some(k) } else { parent(k) });
+                }
+                if let Some(k) = p.and_then(|k| at.get(&k)) {
+                    out[*k].rings.push(rings[i].clone());
+                }
+            }
+        }
+        out
+    }
+
     /// Page entities in sheet mm. Paths without a stroke (fills) are governed by `fills`.
     pub fn entities(&self, o: &CurveOptions, fills: bool) -> Vec<Entity> {
         let mut out = vec![];
         for sh in &self.shapes {
-            if !sh.stroke && !fills {
-                continue;
+            if !sh.stroke && (!fills || sh.fill_rgb.is_some_and(white)) {
+                continue; // a white area hides what is under it and has no outline of its own
             }
             for sp in &sh.subpaths {
                 if let Some(geom) = subpath_geom(sp, o) {
@@ -635,6 +773,7 @@ impl PageDrawing {
                         rgb: sh.rgb,
                         width_mm: sh.width_mm,
                         dashed: !sh.dash.is_empty(),
+                        dash: sh.dash.clone(),
                         filled: sh.fill,
                     });
                 }
@@ -652,6 +791,7 @@ impl PageDrawing {
                 rgb: t.rgb,
                 width_mm: 0.0,
                 dashed: false,
+                dash: vec![],
                 filled: true,
             });
         }
@@ -719,6 +859,8 @@ pub struct ImportReport {
     pub arcs: usize,
     pub texts: usize,
     pub truncated: bool,
+    /// Page content that was not imported: kind, count.
+    pub skipped: BTreeMap<String, usize>,
 }
 
 fn scaled(g: &Geom, k: f64) -> Geom {
@@ -788,6 +930,7 @@ pub fn import_page(
     let rep = model.batch("draw_import_pdf", |db| {
         let mut rep = ImportReport {
             truncated: page.truncated,
+            skipped: page.skipped.clone(),
             ..Default::default()
         };
         let mut layers: HashMap<String, i64> = HashMap::new();

@@ -59,8 +59,17 @@ const PIN_TABLES: &[(&str, &[&str])] = &[
     ("d_text", &["x", "y"]),
     ("d_insert", &["x", "y"]),
 ];
-/// (table, column, host reference): while the reference is set the host moves the column.
-const PIN_FOLLOWS: &[(&str, &str, &str)] = &[("brace", "az", "ref_a"), ("brace", "bz", "ref_b")];
+/// (table, column, condition on the row `{r}`): the pin holds the column only while it is true,
+/// otherwise the host moves it.
+const PIN_FOLLOWS: &[(&str, &str, &str)] = &[
+    ("brace", "az", "{r}.ref_a IS NULL"),
+    ("brace", "bz", "{r}.ref_b IS NULL"),
+    (
+        "railing",
+        "level",
+        "{r}.stair IS NULL AND NOT EXISTS(SELECT 1 FROM main.railing_host h WHERE h.railing={r}.id)",
+    ),
+];
 /// An edit that rewrites the whole row (INSERT OR REPLACE) fires no update trigger, so an insert
 /// trigger holds the place too. Not for runs: the merge of an import decides about their place.
 const PIN_FREE_REWRITE: &str = "mep_run";
@@ -147,7 +156,7 @@ fn table_cols(db: &Connection, t: &str) -> Result<Vec<String>, Error> {
 /// Trigger condition: a held column leaves the value it had in row `was`.
 fn place_changed(table: &str, col: &str, was: &str) -> String {
     let host = PIN_FOLLOWS.iter().find(|f| f.0 == table && f.1 == col);
-    let free = host.map_or(String::new(), |f| format!(" AND {was}.{} IS NULL", f.2));
+    let free = host.map_or(String::new(), |f| format!(" AND {}", f.2.replace("{r}", was)));
     format!("(NEW.{col} IS NOT {was}.{col}{free})")
 }
 
@@ -200,8 +209,12 @@ pub(crate) fn pin_triggers(db: &Connection) -> Result<(), Error> {
             continue;
         }
         let raise = format!("BEGIN SELECT RAISE(ABORT,'{PINNED_MSG}: {parent}'); END;");
-        let pinned =
+        let mut pinned =
             format!("EXISTS(SELECT 1 FROM el_pin WHERE kind='{parent}' AND ref=OLD.{owner})");
+        if *parent == "railing" {
+            // a derived path follows its host; editing it by hand is refused where it is written
+            pinned += " AND NOT EXISTS(SELECT 1 FROM main.railing_host h WHERE h.railing=OLD.railing)";
+        }
         sql += &format!(
             "CREATE TEMP TRIGGER IF NOT EXISTS ddc_pin_{v}_u BEFORE UPDATE ON main.{v} WHEN {pinned} {raise}\
              CREATE TEMP TRIGGER IF NOT EXISTS ddc_pin_{v}_d BEFORE DELETE ON main.{v} WHEN {pinned} {raise}"
@@ -262,6 +275,13 @@ pub(crate) fn is_pinned_in(db: &Connection, kind: &str, id: i64) -> Result<bool,
 pub(crate) fn pin_blocks_delete(db: &Connection, kind: &str, id: i64) -> Result<bool, Error> {
     if is_pinned_in(db, kind, id)? {
         return Ok(true);
+    }
+    if crate::edge_host::host_kind(kind).is_some() {
+        for r in crate::edge_host::hosted_on(db, kind, id)? {
+            if is_pinned_in(db, "railing", r)? {
+                return Ok(true);
+            }
+        }
     }
     let hosted: &[(&str, &str)] = match kind {
         "wall" => &[("opening", "wall"), ("comp", "host_wall")],

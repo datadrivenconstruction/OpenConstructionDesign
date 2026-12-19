@@ -143,7 +143,7 @@ fn open_base(ed: &mut Editor, case: &Case, o: &Opts) -> Result<bool, String> {
     if !src.is_file() {
         return Err(format!("base {} is missing", src.display()));
     }
-    let copy = std::env::temp_dir().join(format!("ddc_eval_{}_{}.ddc", case.id, std::process::id()));
+    let copy = ddc_model::temp_dir().join(format!("ddc_eval_{}_{}.ddc", case.id, ddc_model::process_id()));
     std::fs::copy(&src, &copy).map_err(|e| format!("{}: {e}", src.display()))?;
     ed.open_project(&copy).map_err(|e| format!("{}: {e:?}", src.display()))?;
     Ok(true)

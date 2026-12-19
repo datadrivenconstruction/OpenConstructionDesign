@@ -40,6 +40,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("soffit", "roof", "roof"),
     ("shaft_vertex", "shaft", "shaft"),
     ("railing_vertex", "railing", "railing"),
+    ("railing_host", "railing", "railing"),
     ("raft_vertex", "raft", "raft"),
     ("beam_system_vertex", "sys", "beam_system"),
 ];

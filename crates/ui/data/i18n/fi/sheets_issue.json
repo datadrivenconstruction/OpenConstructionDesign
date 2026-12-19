@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Rivejä ei näytetä: {n}",
  "sheets.paper.warn_hidden": "”{title}”: rivejä ei näytetä: {n}",
  "sheets.paper.warn_clipped": "”{title}”: teksti leikattu riveillä: {n}",
+ "sheets.paper.warn_heavy": "”{title}”: malli on liian suuri yhteen näkymään; kohteet, jotka puuttuvat tai eivät peitä takanaan olevaa: {n}",
  "sheets.paper.warn_revisions": "Vanhempia revisioita ei näytetä: {n}",
  "sheets.print.hint": "Kentät: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",

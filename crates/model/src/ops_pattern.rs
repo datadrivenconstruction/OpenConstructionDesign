@@ -232,6 +232,7 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                 name: name.clone(),
                 category: Category::parse(cat.key()).unwrap_or(Category::Generic),
                 hosting: Hosting::None,
+                tables: vec![],
                 params: params
                     .iter()
                     .enumerate()

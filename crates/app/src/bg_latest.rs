@@ -161,7 +161,7 @@ impl<K: Clone + PartialEq + Send + 'static, T: Send + Sync + 'static> Latest<K, 
         };
         let r = match budget {
             None => f.rx.recv().unwrap_or_else(|_| Err(crate::jobs::internal_error())),
-            Some(d) => match f.rx.recv_timeout(d) {
+            Some(d) => match ddc_model::recv_timeout(&f.rx, d) {
                 Ok(r) => r,
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return false,
                 Err(_) => Err(crate::jobs::internal_error()),

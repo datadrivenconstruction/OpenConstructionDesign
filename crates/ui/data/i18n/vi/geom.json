@@ -60,6 +60,7 @@
  "geom.words": "chiều cao,chiều rộng,chiều dài,chiều sâu,độ dày,độ lệch,cao độ,bán kính,đường kính,chu vi,diện tích,thể tích,độ dốc,góc,ngưỡng cửa,phần nhô ra",
  "geom.stair_shape": "Hình dạng",
  "geom.stair_turn": "Chiều rẽ",
+ "geom.spiral_post": "Trụ giữa",
  "geom.shape.straight": "Thẳng",
  "geom.shape.l": "Hình chữ L",
  "geom.shape.u": "Hình chữ U",

@@ -99,6 +99,8 @@ impl Lower<'_> {
             E::Neg(x) => E::Neg(Box::new(self.go(x)?)),
             E::Not(x) => E::Not(Box::new(self.go(x)?)),
             E::Bin(o, a, b) => E::Bin(*o, Box::new(self.go(a)?), Box::new(self.go(b)?)),
+            // only the formulas of a family are tied to size tables
+            E::Lookup(l) => return Err(crate::tr("sch.f.no_function", &[("f", l.head().0)])),
             E::Call(f, a) if AGGS.contains(&f.as_str()) => {
                 let col = match a.as_slice() {
                     [E::Var(n)] => self.column(n),

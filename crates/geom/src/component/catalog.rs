@@ -75,14 +75,26 @@ impl Plan {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sheet {
     sep: char,
-    head: (usize, Vec<String>),
-    body: Vec<(usize, Vec<String>)>,
+    pub(super) head: (usize, Vec<String>),
+    pub(super) body: Vec<(usize, Vec<String>)>,
 }
 
 impl Sheet {
     /// Comma-separated columns: the decimal mark can only be the point.
     pub fn comma_separated(&self) -> bool {
         self.sep == ','
+    }
+
+    /// Number parts of every cell that reads as a number: the vote for a size table, whose columns
+    /// belong to no parameter yet.
+    pub fn all_number_cells(&self) -> Vec<String> {
+        self.body
+            .iter()
+            .flat_map(|(_, r)| r)
+            .map(|c| split_unit(c).0)
+            .filter(|n| is_number_text(n))
+            .map(str::to_string)
+            .collect()
     }
 
     /// Number parts (unit cut off) of the numeric columns: input of the file's mark vote.
@@ -159,7 +171,7 @@ pub fn plain_num(sheet: &Sheet) -> impl Fn(&str) -> Result<f64, String> {
 }
 
 /// `450mm` -> (`450`, `mm`); without a unit the second part is empty.
-fn split_unit(s: &str) -> (&str, &str) {
+pub(super) fn split_unit(s: &str) -> (&str, &str) {
     let t = s.trim();
     let end = t
         .rfind(|c: char| c.is_ascii_digit() || c == '.' || c == ',')
@@ -168,7 +180,7 @@ fn split_unit(s: &str) -> (&str, &str) {
 }
 
 /// Digits with marks, spaces, sign or exponent only: text meant as a plain number.
-fn is_number_text(s: &str) -> bool {
+pub(super) fn is_number_text(s: &str) -> bool {
     s.chars().any(|c| c.is_ascii_digit())
         && s.chars().all(|c| {
             c.is_ascii_digit()
@@ -180,7 +192,7 @@ fn is_number_text(s: &str) -> bool {
 }
 
 /// Equal within the precision the catalog text carries.
-fn same(a: &Value, b: &Value) -> bool {
+pub(super) fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Num(x), Value::Num(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
         _ => a == b,
@@ -193,7 +205,7 @@ impl std::fmt::Display for CatalogError {
     }
 }
 
-fn unit_of(kind: Kind) -> &'static str {
+pub(super) fn unit_of(kind: Kind) -> &'static str {
     match kind {
         Kind::Length => "mm",
         Kind::Angle => "deg",
@@ -203,7 +215,7 @@ fn unit_of(kind: Kind) -> &'static str {
     }
 }
 
-fn unit_scale(u: &str) -> Option<(f64, Dim)> {
+pub(super) fn unit_scale(u: &str) -> Option<(f64, Dim)> {
     Some(match u.trim().to_ascii_lowercase().as_str() {
         "mm" | "millimeters" => (1e-3, LENGTH),
         "cm" | "centimeters" => (1e-2, LENGTH),
@@ -220,7 +232,7 @@ fn unit_scale(u: &str) -> Option<(f64, Dim)> {
     })
 }
 
-fn num_text(v: f64) -> String {
+pub(super) fn num_text(v: f64) -> String {
     let s = format!("{:.9}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" {
@@ -335,7 +347,7 @@ fn rows(text: &str, sep: char) -> Result<Vec<(usize, Vec<String>)>, CatalogError
 }
 
 /// Header `Name (unit)` / `Name [unit]` / `Name##kind##unit` → (name, unit).
-fn header(h: &str) -> (String, Option<String>) {
+pub(super) fn header(h: &str) -> (String, Option<String>) {
     let h = h.trim();
     if let Some((n, rest)) = h.split_once("##") {
         let u = rest.rsplit("##").next().unwrap_or("").to_string();

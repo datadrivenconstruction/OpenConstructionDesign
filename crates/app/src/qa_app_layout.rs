@@ -87,7 +87,14 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
     let mut deepest: Vec<(egui::Rect, u64, String, egui::Rect)> = vec![];
     for c in &p.controls {
         let r = c.rect;
-        if r.left() < -EPS || r.right() > screen.0 + EPS {
+        // a bar that scrolls sideways reaches its far controls by scrolling
+        let by_scroll = p.hscrolls.iter().any(|h| {
+            h.is_positive()
+                && h.left() >= -EPS
+                && h.right() <= screen.0 + EPS
+                && h.y_range().contains(r.center().y)
+        });
+        if (r.left() < -EPS || r.right() > screen.0 + EPS) && !by_scroll {
             out.insert(format!("{:?} {:?} leaves the screen sideways", c.label, r));
         }
         if r.bottom() <= screen.1 + EPS {
@@ -101,7 +108,13 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
                 .max_by(|a, b| a.bottom().total_cmp(&b.bottom()))
                 .copied()
         };
-        let clip = viewport_clip(&p, r).or_else(|| c.clipped_out.then(culled).flatten());
+        // a control its scroll hides paints nothing: the clips painted over its place (the bars
+        // at the screen's foot) are not its own, so it belongs to the viewport above it
+        let clip = if c.clipped_out {
+            culled().or_else(|| viewport_clip(&p, r))
+        } else {
+            viewport_clip(&p, r)
+        };
         // nested clips can meet upside down (a row's clip below the viewport's bottom): the
         // area that scrolls is then the recorded viewport that ends on that bottom
         let clip = clip.map(|k| {
@@ -194,8 +207,13 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             }
         }
         if !seen {
+            let end = p.controls.iter().find(|c| c.id == cid).map(|c| (c.rect, c.clipped_out));
+            let named: Vec<_> = p.controls.iter().filter(|c| c.label == label).map(|c| c.rect).collect();
             out.insert(format!(
-                "{label:?} {r0:?} cannot be scrolled into view inside {clip:?}"
+                "{label:?} {r0:?} cannot be scrolled into view inside {clip:?} (wheel at {first:?}, \
+                 on top {:?}, own {own:?}; ends at {end:?}, same label {named:?}, areas {:?})",
+                ctx.layer_id_at(first),
+                p.scrolls
             ));
         }
     }
@@ -329,6 +347,86 @@ fn qa_layout_ru_1920() {
     sweep(Lang::Ru, (1920.0, 1080.0));
 }
 
+/// The links of the start page are links for screen readers while they are on screen.
+#[test]
+fn start_page_links_are_links_at_1080() {
+    on_big_stack(|| {
+        isolate();
+        let mut a: EditorApp = app_in(Lang::En);
+        a.open_start();
+        let (ctx, mut th) = driven_ctx();
+        let mut p = Probe::default();
+        for _ in 0..4 {
+            p = step(&mut a, &ctx, &mut th, (1920.0, 1080.0), vec![]);
+        }
+        let skip = a.sh.cat.t("start.skip");
+        for name in [skip.as_str(), "OpenConstructionERP", "OpenConstructionAcademy"] {
+            let on = p.controls.iter().any(|c| {
+                c.label == name && c.role == egui::accesskit::Role::Link && !c.clipped_out
+            });
+            assert!(on, "{name:?} is no visible link in {:?}", p.controls.iter().map(|c| (&c.label, c.role)).collect::<Vec<_>>());
+        }
+    });
+}
+
+/// The schedule in a 1280x720 window: a wheel over the table brings the action of an empty one
+/// into view at once. The frame times go to the real stderr, past the capture of a passed test.
+#[test]
+fn schedule_scrolls_at_once_at_1280() {
+    on_big_stack(|| {
+        use std::io::Write as _;
+        isolate();
+        let screen = (1280.0, 720.0);
+        let mut steps = None;
+        let mut whole_at_end = false;
+        for rows in [false, true] {
+            let mut a: EditorApp = app_in(Lang::En);
+            if rows {
+                crate::layout_contract::select_room_walls(&mut a);
+            }
+            let (ctx, mut th) = driven_ctx();
+            step(&mut a, &ctx, &mut th, screen, vec![]);
+            a.run("view.schedule");
+            let mut p = Probe::default();
+            for _ in 0..4 {
+                p = step(&mut a, &ctx, &mut th, screen, vec![]);
+            }
+            let label = crate::tr("empty.schedule.action", &[]);
+            let pane = *p
+                .scrolls
+                .iter()
+                .filter(|v| v.width() > 700.0 && v.top() < screen.1)
+                .max_by(|x, y| x.top().total_cmp(&y.top()))
+                .unwrap_or_else(|| panic!("no table area in {:?}", p.scrolls));
+            let at = egui::pos2(pane.center().x, pane.top() + 8.0);
+            let mut ms = vec![];
+            for n in 0..60 {
+                let t = web_time::Instant::now();
+                p = step(&mut a, &ctx, &mut th, screen, wheel(at));
+                ms.push(t.elapsed().as_secs_f64() * 1e3);
+                let shown = p.controls.iter().any(|c| {
+                    c.label == label && !c.clipped_out && c.rect.top() >= pane.top() - EPS
+                        && c.rect.bottom() <= pane.bottom() + EPS
+                });
+                if !rows {
+                    whole_at_end = shown;
+                }
+                if !rows && shown && steps.is_none() {
+                    steps = Some(n + 1);
+                }
+            }
+            ms.sort_by(f64::total_cmp);
+            let (med, max) = (ms[ms.len() / 2], ms[ms.len() - 1]);
+            let _ = writeln!(
+                std::io::stderr(),
+                "schedule 1280x720 rows={rows}: frame median {med:.1} ms, max {max:.1} ms, action after {steps:?} wheel frames"
+            );
+        }
+        assert!(whole_at_end, "scrolled to its end, the empty schedule cuts its action");
+        assert!(steps.is_some_and(|n| n <= 30), "the empty schedule's action after {steps:?} wheel frames");
+    });
+}
+
 /// Runs `f` on a thread with the stack a whole shell frame needs.
 fn on_big_stack(f: impl FnOnce() + Send + 'static) {
     let h = crate::jobs::spawn_guarded_sized("qa big stack", Some(16 << 20), f, |_| {}).unwrap();
@@ -360,6 +458,8 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
             .collect();
         let mut bad = vec![];
         let mut dead = 0;
+        // why a command is no dead end, for the message below
+        let mut why: std::collections::BTreeMap<String, Vec<&str>> = Default::default();
         for id in &ids {
             let mut a: EditorApp = app_in(Lang::En);
             let (ctx, mut th) = driven_ctx();
@@ -369,7 +469,17 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
             let (before, rev) = (said(&a), a.ed.revision);
             a.run(id);
             let empty = said(&a);
-            if empty == before || a.active_command().is_some() || a.ed.revision != rev || !a.ed.selection.is_empty() {
+            let skip = if empty == before {
+                Some("silent".to_string())
+            } else if let Some(c) = a.active_command() {
+                Some(format!("runs {c}"))
+            } else if a.ed.revision != rev {
+                Some("writes".to_string())
+            } else {
+                (!a.ed.selection.is_empty()).then(|| "selects".to_string())
+            };
+            if let Some(s) = skip {
+                why.entry(s).or_default().push(id);
                 continue;
             }
             let mut b: EditorApp = app_in(Lang::En);
@@ -383,6 +493,8 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
             let picked = (picked.0, picked.1.into_iter().filter(|t| !base.contains(t)).collect::<Vec<_>>());
             let empty = (empty.0, empty.1.into_iter().filter(|t| !before.1.contains(t)).collect::<Vec<_>>());
             if picked == empty {
+                let s = format!("same words, {} walls, {} selected: {picked:?}", b.ed.walls.len(), b.ed.selection.len());
+                why.entry(s).or_default().push(id);
                 continue;
             }
             dead += 1;
@@ -390,7 +502,7 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
                 bad.push(format!("{id}: says {empty:?} with nothing selected, yet it is not dimmed"));
             }
         }
-        assert!(dead >= 5, "only {dead} selection dead ends found among {ids:?}");
+        assert!(dead >= 5, "only {dead} selection dead ends found: {why:#?}");
         assert!(bad.is_empty(), "{} tools:\n{}", bad.len(), bad.join("\n"));
     });
 }

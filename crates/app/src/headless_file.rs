@@ -483,7 +483,7 @@ fn save_and_reopen(ed: &mut Editor, dr: &mut Drawings, target: &Path) -> Result<
 }
 
 fn xlsx_dry_run(ed: &mut Editor) -> Result<Value, String> {
-    let book = std::env::temp_dir().join(format!("ddc_headless_{}.xlsx", std::process::id()));
+    let book = ddc_model::temp_dir().join(format!("ddc_headless_{}.xlsx", ddc_model::process_id()));
     let t = Instant::now();
     ddc_io::xlsx::export_xlsx(&ed.model, &book)?;
     let export_ms = ms(t);
@@ -758,9 +758,9 @@ fn execute(
         }
         "ddc" => {
             // a project is opened as a temp copy: opening may touch journal/lock files
-            let copy = std::env::temp_dir().join(format!(
+            let copy = ddc_model::temp_dir().join(format!(
                 "ddc_headless_in_{}_{}.ddc",
-                std::process::id(),
+                ddc_model::process_id(),
                 a.file.file_name().and_then(|n| n.to_str()).unwrap_or("x")
             ));
             std::fs::copy(&a.file, &copy).map_err(|x| format!("copy {}: {x}", a.file.display()))?;

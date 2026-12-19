@@ -28,8 +28,8 @@ pub(crate) enum Liveness {
 pub(crate) fn work_dir(tag: &str) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     static SWEPT: Mutex<bool> = Mutex::new(false);
-    let pid = std::process::id();
-    let root = std::env::temp_dir();
+    let pid = ddc_model::process_id();
+    let root = ddc_model::temp_dir();
     {
         let mut swept = SWEPT.lock().unwrap_or_else(|e| e.into_inner());
         if !*swept {

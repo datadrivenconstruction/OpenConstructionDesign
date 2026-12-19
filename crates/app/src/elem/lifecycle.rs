@@ -458,6 +458,12 @@ fn props_cell(l: &mut Life, f: &Family) -> Probe {
             st.shape = ddc_model::StairShape::U { left: true, first: None, gap: 0.1 };
             l.c.ed.model.update_stair(id, &st).map_err(|e| format!("{who}: {e}"))?;
         }
+        if r.key == "geom.spiral_post" {
+            // only a spiral stair stands on a post
+            let mut st = l.c.ed.model.stair(id).map_err(|e| format!("{who}: {e}"))?;
+            st.shape = ddc_model::StairShape::Spiral { radius: 1.4, core: 0.1, turn: std::f64::consts::TAU };
+            l.c.ed.model.update_stair(id, &st).map_err(|e| format!("{who}: {e}"))?;
+        }
         let v0 = match (r.get)(&l.c.ed.model, id) {
             Ok(v) => v,
             // the fixture's layout has no such number (rebar spacing on a bar-count rule)
@@ -492,6 +498,7 @@ fn props_cell(l: &mut Life, f: &Family) -> Probe {
                         }
                     }
                 }
+                Unit::Flag => {}
                 Unit::Choice(keys) => {
                     for i in 0..keys.len() {
                         let v = i as f64;

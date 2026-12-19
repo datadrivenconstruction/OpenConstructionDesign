@@ -39,6 +39,7 @@
  "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成",
  "api.cmd.add_revision_cloud": "改訂雲マーク",
  "api.cmd.place_viewport": "シート上のビューを移動・縮尺変更・中央配置",
+ "api.cmd.check_drawings": "図面をモデルと照合",
  "api.cmd.dimension_view": "断面図・立面図に高さと幅の寸法",
  "api.cmd.set_view_props": "ビューの縮尺、詳細度、ビュー範囲、遠方クリップ、テンプレートを変更",
  "api.cmd.join_geometry": "2つの要素のジオメトリを結合、分離、またはカット（ボイドでも可）",
@@ -74,5 +75,10 @@
  "api.cmd.add_annotation": "平面図にテキストノート、引出線、領域、スポット表示を追加する",
  "api.cmd.match_properties": "見本のタイプとパラメータを他の要素にコピーする",
  "api.cmd.paste_elements": "要素をコピーして同じ位置、オフセット、または他の階に貼り付ける",
- "api.cmd.place_foundation": "壁の下の布基礎、または輪郭上のべた基礎"
+ "api.cmd.place_foundation": "壁の下の布基礎、または輪郭上のべた基礎",
+ "api.cmd.size_members": "スパンと荷重から柱と梁の断面を仮定",
+ "api.cmd.brace_frame": "架構のブレース、耐力壁またはコア",
+ "api.cmd.size_foundations": "荷重と地盤から柱と壁の下の基礎を仮定",
+ "api.cmd.connect_frame": "架構の全部材端の接合部",
+ "api.cmd.reinforce_members": "全コンクリート部材の配筋"
 }

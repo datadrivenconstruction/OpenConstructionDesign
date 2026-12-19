@@ -60,6 +60,7 @@
  "geom.words": "Höhe,Breite,Länge,Tiefe,Dicke,Versatz,Kote,Radius,Durchmesser,Umfang,Fläche,Volumen,Neigung,Winkel,Brüstung,Überstand",
  "geom.stair_shape": "Form",
  "geom.stair_turn": "Wendung",
+ "geom.spiral_post": "Mittelpfosten",
  "geom.shape.straight": "Gerade",
  "geom.shape.l": "L-förmig",
  "geom.shape.u": "U-förmig",

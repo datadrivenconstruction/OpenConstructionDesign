@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 99] = [
+pub const HANDLERS: [(&str, Handler); 106] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -78,6 +78,11 @@ pub const HANDLERS: [(&str, Handler); 99] = [
     ("add_revision_cloud", super::modify_cmds::add_revision_cloud),
     ("room_loads", super::modify_cmds::room_loads),
     ("place_foundation", super::build_tools::place_foundation),
+    ("size_members", super::struct_tools::size_members),
+    ("brace_frame", super::struct_tools::brace_frame),
+    ("size_foundations", super::struct_tools::size_foundations),
+    ("connect_frame", super::struct_tools::connect_frame),
+    ("reinforce_members", super::struct_tools::reinforce_members),
     ("create_terrain", super::modify_cmds::create_terrain),
     (ddc_ai::catalog::EDIT_TERRAIN, super::terrain_cmds::edit_terrain),
     ("set_material", super::modify_cmds::set_material),
@@ -118,6 +123,8 @@ pub const HANDLERS: [(&str, Handler); 99] = [
     ("create_drawing_set", super::dset_tool::create_drawing_set),
     ("place_viewport", super::sheet_tools::place_viewport),
     ("dimension_view", super::sheet_tools::dimension_view),
+    ("edit_sheets", super::sheet_edit::edit_sheets),
+    ("write_documents", super::doc_tool::write_documents),
     ("stamp_template", super::dset_tool::stamp_template),
     ("deliver_project", super::deliver_tool::deliver_project),
 ];

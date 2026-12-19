@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Editor berhenti",
+ "web_stop.kept": "Kesalahan internal menghentikan editor. Muat ulang halaman untuk melanjutkan; jika perubahan belum disimpan, salinan terakhirnya ditawarkan setelah itu.",
+ "web_stop.lost": "Kesalahan internal menghentikan editor. Muat ulang halaman untuk memulainya lagi. Perubahan sejak ekspor terakhir hilang.",
+ "web_stop.reload": "Muat ulang"
+}

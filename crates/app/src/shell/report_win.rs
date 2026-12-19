@@ -434,7 +434,7 @@ pub(super) fn facts(app: &EditorApp) -> Facts {
 fn reports_root(app: &EditorApp) -> PathBuf {
     app.prefs
         .autosave_folder()
-        .map_or_else(std::env::temp_dir, |d| d.join("reports"))
+        .map_or_else(ddc_model::temp_dir, |d| d.join("reports"))
 }
 
 fn take_shot(ctx: &egui::Context) -> Option<Vec<u8>> {
@@ -560,7 +560,7 @@ fn save(app: &mut EditorApp, st: &mut State) {
 
 /// A copy of the project without AI consent or journal, read back as bytes.
 fn model_copy(app: &mut EditorApp) -> Result<Vec<u8>, String> {
-    let tmp = std::env::temp_dir().join(format!("ddc-report-{}.ddc", std::process::id()));
+    let tmp = ddc_model::temp_dir().join(format!("ddc-report-{}.ddc", ddc_model::process_id()));
     let r = app
         .ed
         .model

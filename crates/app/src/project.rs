@@ -12,6 +12,7 @@
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use web_time::{SystemTime, UNIX_EPOCH};
 
 use ddc_model::{
@@ -76,7 +77,7 @@ pub const THUMB_SIZE: (u32, u32) = (320, 200);
 /// Application data folder; unit tests stay out of the user's real one.
 pub(crate) fn app_dir() -> Option<PathBuf> {
     if cfg!(test) {
-        Some(std::env::temp_dir().join(format!("ddc-f1-app-{}", std::process::id())))
+        Some(ddc_model::temp_dir().join(format!("ddc-f1-app-{}", ddc_model::process_id())))
     } else {
         crate::gfx::data_dir()
     }
@@ -160,7 +161,7 @@ impl WorkFile {
             .map_or(0, |d| d.as_millis());
         let path = dir.join(format!(
             "{}-{}-{ms}.{PROJECT_EXT}",
-            std::process::id(),
+            ddc_model::process_id(),
             SEQ.fetch_add(1, Ordering::Relaxed)
         ));
         // without the lock a later start could take this live file for a dead one
@@ -504,7 +505,7 @@ pub struct ProjectState {
     host_name: Option<String>,
     read_only: bool,
     lock: Option<ProjectLock>,
-    work: Option<WorkFile>,
+    work: Option<Arc<WorkFile>>,
     saved_head: u64,
     /// Model state the file holds: undo back to it is not a change.
     saved_state: Option<ddc_model::EditState>,
@@ -528,6 +529,11 @@ impl ProjectState {
         self.read_only
     }
 
+    /// Number of this model in the process: tells unsaved projects apart, which have no path.
+    pub(crate) fn model_no(&self) -> u64 {
+        self.model
+    }
+
     /// The damaged file this unbound copy was restored for, until a Save As binds it.
     pub fn recovered_from(&self) -> Option<&Path> {
         self.recovered_from.as_deref()
@@ -539,7 +545,12 @@ impl ProjectState {
     }
 
     pub fn work_path(&self) -> Option<&Path> {
-        self.work.as_ref().map(WorkFile::path)
+        self.work.as_deref().map(WorkFile::path)
+    }
+
+    /// Keeps the working file on disk for a job that reads it, also when the project is replaced.
+    pub(crate) fn work_hold(&self) -> Option<Arc<WorkFile>> {
+        self.work.clone()
     }
 
     /// Device-loss handoff: the new process takes the file over, this one writes no more.
@@ -749,7 +760,7 @@ impl Editor {
         };
         let mut e = Self::seeded(m)?;
         crate::logo_ui::apply_default(&mut e.model, app_dir().as_deref());
-        e.project.work = Some(work);
+        e.project.work = Some(Arc::new(work));
         e.project.mark_clean(&e.model);
         Ok(e)
     }
@@ -765,7 +776,7 @@ impl Editor {
         self.set_mode(Mode::Select);
         self.swap_model(fresh.model, Some(fresh.level))?;
         self.current_type = fresh.current_type;
-        self.project.work = work;
+        self.project.work = work.map(Arc::new);
         self.project.mark_clean(&self.model);
         Ok(())
     }
@@ -826,7 +837,7 @@ impl Editor {
         }
         self.current_type = self.current_type.min(self.types.len().saturating_sub(1));
         let p = &mut self.project;
-        p.work = Some(o.work);
+        p.work = Some(Arc::new(o.work));
         // a kept copy of a damaged file binds nothing: Save never reaches it or the damaged file
         let unbound = o.recovered_from.is_some();
         p.path = (!unbound).then_some(o.path);
@@ -847,7 +858,7 @@ impl Editor {
     ) -> Result<(), Error> {
         self.set_mode(Mode::Select);
         self.swap_model(m, level)?;
-        self.project.work = Some(work);
+        self.project.work = Some(Arc::new(work));
         self.project.mark_clean(&self.model);
         Ok(())
     }
@@ -863,7 +874,7 @@ impl Editor {
         match on_disk {
             Some((d, w)) => {
                 self.swap_model(d, level)?;
-                self.project.work = Some(w);
+                self.project.work = Some(Arc::new(w));
             }
             None => self.swap_model(m, level)?,
         }
@@ -875,7 +886,7 @@ impl Editor {
     /// state but not what the file holds, so it counts as modified.
     pub(crate) fn project_recovered(&mut self, work: WorkFile, project: Option<&Path>) {
         let p = &mut self.project;
-        p.work = Some(work);
+        p.work = Some(Arc::new(work));
         p.forced_dirty = true;
         if let Some(path) = project {
             p.path = Some(path.to_path_buf());
@@ -890,7 +901,7 @@ impl Editor {
     /// file, so Save asks for a new name and autosave writes only snapshots.
     pub(crate) fn project_recovered_unbound(&mut self, work: WorkFile, damaged: &Path) {
         let p = &mut self.project;
-        p.work = Some(work);
+        p.work = Some(Arc::new(work));
         p.forced_dirty = true;
         p.path = None;
         p.lock = None;

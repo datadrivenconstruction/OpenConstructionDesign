@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Editoren har stoppet",
+ "web_stop.kept": "En intern feil stoppet editoren. Last inn siden på nytt for å fortsette; var endringer ikke lagret ennå, tilbys den siste kopien etterpå.",
+ "web_stop.lost": "En intern feil stoppet editoren. Last inn siden på nytt for å starte den igjen. Endringer siden siste eksport er tapt.",
+ "web_stop.reload": "Last inn på nytt"
+}
