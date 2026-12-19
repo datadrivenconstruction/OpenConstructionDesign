@@ -839,3 +839,57 @@ fn wet_rooms_past_the_limit_are_named() {
     let (m, _, _) = sample(Sample::Block, Stage::Construction);
     assert_eq!(super::set_levels(&m).unwrap(), super::dset::tag_levels(&m).unwrap());
 }
+
+/// The level and height marks of every section and elevation of the samples stand clear: no
+/// other text of the view on their labels and no line through them (ground, roof, slab, marks).
+#[test]
+fn level_and_height_labels_stand_clear_of_texts_and_lines() {
+    let mut bad = vec![];
+    for s in [Sample::House, Sample::Office, Sample::Hall] {
+        let (m, _, ids) = sample(s, Stage::Basic);
+        for &id in &ids {
+            let views = m.viewports(id).unwrap().into_iter().filter(|(_, v)| matches!(v.view, ViewRef::View(_))).count();
+            if views == 0 {
+                continue;
+            }
+            let c = with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap();
+            let rect = |pos: [f64; 2], h: f64, rot: f64, t: &str| {
+                let r = super::annot::text_rect(pos, h, rot, t);
+                // a hair inside: a line that only touches the box is clear of it
+                [r[0] + 0.05, r[1] + 0.05, r[2] - 0.05, r[3] - 0.05]
+            };
+            let marks = &c.drawing.marks;
+            for (i, (vp, mk)) in marks.iter().enumerate() {
+                let Mark::Text { pos, h, rot, s: t, layer } = mk else { continue };
+                if *layer != super::LEVELS || vp.is_none() {
+                    continue;
+                }
+                let r = rect(*pos, *h, *rot, t);
+                for (j, (wp, other)) in marks.iter().enumerate() {
+                    if j == i || wp != vp {
+                        continue;
+                    }
+                    match other {
+                        Mark::Text { pos, h, rot, s: o, .. } => {
+                            let q = rect(*pos, *h, *rot, o);
+                            if q[0] < r[2] && r[0] < q[2] && q[1] < r[3] && r[1] < q[3] {
+                                bad.push(format!("{} sheet {id}: '{t}' on text '{o}'", s.key()));
+                            }
+                        }
+                        Mark::Line { pts, closed, layer: l, .. } => {
+                            let mut segs: Vec<([f64; 2], [f64; 2])> = pts.windows(2).map(|w| (w[0], w[1])).collect();
+                            if *closed && pts.len() > 2 {
+                                segs.push((pts[pts.len() - 1], pts[0]));
+                            }
+                            if segs.iter().any(|(a, b)| ddc_geom::label::inside_len(*a, *b, &r) > 0.05) {
+                                bad.push(format!("{} sheet {id}: '{t}' crossed by a line of layer {l}", s.key()));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
