@@ -308,7 +308,7 @@ pub(crate) struct Ports {
 
 impl Ports {
     pub fn of(&self, comp: i64) -> &[WorldPort] {
-        self.of.get(&comp).map_or(&[], |r| &self.all[r.clone()])
+        self.of.get(&comp).map_or(&[][..], |r| &self.all[r.clone()])
     }
 }
 
