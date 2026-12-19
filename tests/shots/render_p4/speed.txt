@@ -9,14 +9,3 @@ cam -5,-12,1.7 26,0,4
 sky noon
 frames 30
 shot speed-street.png
-run help.sample
-quiet
-frames 8
-run view.3d
-frames 8
-cam -9,-13,2 6,4.5,3.5
-frames 30
-shot speed-low.png
-cam 5.6,4.6,1.6 1,0.5,1
-frames 30
-shot speed-room.png
