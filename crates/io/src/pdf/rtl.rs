@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Direction helpers for the PDF writer: the paragraph direction from the first strong letter, a mark that
 //! makes a mixed line read from the right, and the number isolates that keep dates and decimals whole.
-//! Joining, ligatures, marks and glyph order come from `shape.rs` (rustybuzz and the Unicode bidi algorithm).
+//! Joining, ligatures, marks and glyph order come from `shape.rs` (harfrust and the Unicode bidi algorithm).
 use std::borrow::Cow;
 
 const LRI: char = '\u{2066}';

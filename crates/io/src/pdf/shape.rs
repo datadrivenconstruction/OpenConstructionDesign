@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Text to glyphs for the PDF writer. The Unicode bidi algorithm (`unicode-bidi`) splits a line into
 //! directional runs; a run of a script that needs it (Arabic, Hebrew, Indic, Thai, Khmer, ...) and every
-//! right-to-left run is shaped with rustybuzz (joining, ligatures, conjuncts, matras, marks, mirroring);
+//! right-to-left run is shaped with harfrust (the HarfBuzz port; joining, ligatures, conjuncts, matras, marks, mirroring);
 //! other text is one nominal glyph per character, as before. The glyphs come out in drawing order.
 use super::font::glyph_or_alike;
 use super::rtl::{bidi_control, first_strong_is_rtl, has_rtl, isolate_numbers};
@@ -20,7 +20,7 @@ pub(crate) struct Glyph {
     /// The letters this glyph stands for: several for a ligature or a conjunct, none for a glyph that
     /// completes the cluster of the one before (or after) it.
     pub text: String,
-    /// Shaped by rustybuzz: placed by its own advance and offsets. Else a nominal glyph of `text`.
+    /// Shaped by harfrust: placed by its own advance and offsets. Else a nominal glyph of `text`.
     pub shaped: bool,
 }
 
@@ -145,14 +145,17 @@ fn shape_run(
     bytes: &[u8],
     parsed: Option<&ttf_parser::Face>,
 ) -> Vec<Glyph> {
-    let Some(face) = rustybuzz::Face::from_slice(bytes, 0) else {
+    let Ok(font_ref) = harfrust::FontRef::from_index(bytes, 0) else {
         return text.chars().map(|c| nominal(c, font, parsed)).collect();
     };
-    let mut buf = rustybuzz::UnicodeBuffer::new();
+    let data = harfrust::ShaperData::new(&font_ref);
+    let shaper = data.shaper(&font_ref).build();
+    let mut buf = harfrust::UnicodeBuffer::new();
     buf.push_str(text);
-    buf.set_direction(if rtl { rustybuzz::Direction::RightToLeft } else { rustybuzz::Direction::LeftToRight });
-    let g = rustybuzz::shape(&face, &[], buf);
-    let upem = face.units_per_em().max(1) as f64;
+    buf.set_direction(if rtl { harfrust::Direction::RightToLeft } else { harfrust::Direction::LeftToRight });
+    buf.guess_segment_properties();
+    let g = shaper.shape(buf, harfrust::ShapeOptions::new());
+    let upem = shaper.units_per_em().max(1) as f64;
     let (infos, pos) = (g.glyph_infos(), g.glyph_positions());
     let mut starts: Vec<usize> = infos.iter().map(|i| i.cluster as usize).collect();
     starts.sort_unstable();
@@ -227,14 +230,17 @@ pub(crate) fn measured_em(s: &str) -> f64 {
     w
 }
 
-/// Width in ems of `s` shaped straight by rustybuzz in one face: what tests compare layout against.
+/// Width in ems of `s` shaped straight by harfrust in one face: what tests compare layout against.
 #[cfg(test)]
 pub(crate) fn shaped_em(face: &[u8], s: &str) -> f64 {
-    let face = rustybuzz::Face::from_slice(face, 0).unwrap();
-    let mut buf = rustybuzz::UnicodeBuffer::new();
+    let font = harfrust::FontRef::from_index(face, 0).unwrap();
+    let data = harfrust::ShaperData::new(&font);
+    let shaper = data.shaper(&font).build();
+    let mut buf = harfrust::UnicodeBuffer::new();
     buf.push_str(s);
-    let g = rustybuzz::shape(&face, &[], buf);
-    g.glyph_positions().iter().map(|p| p.x_advance as f64).sum::<f64>() / face.units_per_em() as f64
+    buf.guess_segment_properties();
+    let g = shaper.shape(buf, harfrust::ShapeOptions::new());
+    g.glyph_positions().iter().map(|p| p.x_advance as f64).sum::<f64>() / shaper.units_per_em() as f64
 }
 
 #[cfg(test)]

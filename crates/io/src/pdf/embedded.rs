@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Fonts for the characters Noto Sans (Latin, Greek, Cyrillic) lacks: the script subsets with their layout
-//! tables, which rustybuzz needs (`assets/fonts/shaping/`, built by `tools/build_i18n_fonts.py shaping`;
+//! tables, which the shaper needs (`assets/fonts/shaping/`, built by `tools/build_i18n_fonts.py shaping`;
 //! Noto, SIL OFL 1.1, see THIRD_PARTY_LICENSES.txt).
 //! A PDF embeds only the glyphs it uses, so a sheet in Arabic, Hebrew, Thai, Hindi, Bengali,
 //! Chinese, Japanese or Korean comes out in letters, never as "?" or a box. The browser build
