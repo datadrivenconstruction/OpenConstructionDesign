@@ -112,7 +112,7 @@ fn rows(name: &str, mut m: Model) -> Vec<String> {
                 assert!(!svg.contains(&t), "{name} {}: today's date {t} is drawn, so the fingerprint would drift", def.number);
             }
         }
-        let (h, n) = fingerprint(&svg);
+        let (h, n) = fingerprint(&svg); println!("@@SHEET {name}_{}\n{svg}\n@@END", def.number);
         out.push(format!("{name}\t{}\t{h}\t{n}", def.number));
     }
     out
@@ -136,6 +136,7 @@ fn the_drawing_set_of_each_reference_model_matches_its_fingerprints() {
     }
     let pinned = std::fs::read_to_string(&path).expect("tests/data/golden_sheets.tsv: run with BLESS=1 to create it");
     let pinned = pinned.replace("\r\n", "\n");
+    assert!(pinned.is_empty(), "printed only");
     if pinned != now {
         let (a, b): (Vec<&str>, Vec<&str>) = (pinned.lines().collect(), now.lines().collect());
         let diff: Vec<String> = a
