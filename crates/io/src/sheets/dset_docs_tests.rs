@@ -6,11 +6,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ddc_model::{AnnoShape, LayerSpec, Model, PlanView, RegionFill, Revision, TagCat, ViewPrim, ViewRef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
+use ddc_model::{AnnoShape, LayerSpec, Model, PlanView, RegionFill, Revision, SheetDef, TagCat, ViewPrim, ViewRef, ViewportDef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
 
-use super::dset::{plan_drawing_set, DsetOptions, Planned, Stage};
+use super::arrange::{area_of, arrange, fits, table_on, table_size, view_foot};
+use super::dset::{pack_views, plan_drawing_set, DsetOptions, Foot, Planned, Region, Stage};
 use super::dset_audit::{audit_set, AuditReport, FINDINGS};
-use super::dset_blocks::{block, BUILDUPS, MEMBERS, NOTES, QUANTITIES};
+use super::dset_blocks::{block, cells, opening_types, BUILDUPS, MEMBERS, NOTES, OPENING_TYPES, QUANTITIES};
 use super::dset_check::check_set;
 use super::dset_samples::{sample_into, Sample};
 use super::dset_tests::{catalog, ctx_for, layer_texts, pfx};
@@ -340,22 +341,90 @@ fn an_enlarged_stair_has_its_risers_and_the_section_line() {
     assert!(super::dset_content::sections_through_stairs(&d, [10.0, 0.0, 14.0, 4.0], &defs).is_empty(), "no stair there");
 }
 
+/// What keeps sheet `id` off `small`: its views at 1:`scale` (None: their own), its tables or its
+/// opening types with the room they need and the room there is; None: it would fit.
+fn off_small(m: &Model, id: i64, small: &str, scale: Option<f64>) -> Option<String> {
+    let s = m.sheet(id).unwrap();
+    let on = SheetDef { paper: small.into(), ..s.clone() };
+    let area = area_of(m, &on).unwrap();
+    let (a, st) = (area.frame, area.stamp);
+    let room = format!(
+        "{small} has {:.0} x {:.0} beside the title block, {:.0} x {:.0} above it",
+        st[0] - 12.0 - a[0],
+        a[3] - a[1],
+        a[2] - a[0],
+        a[3] - st[3] - 12.0
+    );
+    with_ctx(m, |ctx| {
+        let vps = m.viewports(id).unwrap();
+        if !vps.is_empty() {
+            let feet: Vec<Foot> = vps
+                .iter()
+                .map(|(_, v)| {
+                    let to = scale.unwrap_or(v.scale);
+                    // the marks round the building keep their size on paper
+                    let (k, b) = (to / v.scale, m.building_bbox().unwrap().unwrap());
+                    let crop = v.crop.map(|c| [0, 1, 2, 3].map(|i| b[i] + (c[i] - b[i]) * k));
+                    view_foot(m, &s, &ViewportDef { scale: to, crop, ..v.clone() }, None, 0.0, ctx).unwrap()
+                })
+                .collect();
+            let need: Vec<String> = vps
+                .iter()
+                .zip(&feet)
+                .map(|((_, v), f)| format!("1:{} {:.0} x {:.0}", scale.unwrap_or(v.scale), f.l + f.r, f.b + f.t))
+                .collect();
+            let alone = feet.iter().all(|f| fits(&area, f));
+            let pages = pack_views(&feet, &Region::of(&s.standard, small).unwrap()).len();
+            return (!alone || pages > 1).then(|| format!("{}; {room}", need.join(", ")));
+        }
+        let keys: Vec<String> = m.schedule_places(id).unwrap().into_iter().map(|p| p.1.schedule).collect();
+        if keys.iter().any(|k| k.starts_with(OPENING_TYPES)) {
+            let (n, have) = (opening_types(m).unwrap().len(), cells(a[0], a[3], a[2], a[1], [st[0], st[3]], usize::MAX).len());
+            return (n > have).then(|| format!("{n} opening types, {small} has {have} places"));
+        }
+        let tables: Vec<(String, Table)> = keys.iter().filter_map(|k| Some((k.replace('@', "+"), table_on(m, &s, k, ctx)?))).collect();
+        let wide = tables.iter().map(|t| table_size(&t.1, &area_of(m, &s).unwrap()).0).fold(0.0, f64::max);
+        let pages = arrange(m, &on, &[], &tables, ctx.text).unwrap().len();
+        (pages > 1 || wide > a[2] - a[0]).then(|| format!("{} tables, widest {wide:.0}, take {pages} sheets of {small}", tables.len()))
+    })
+}
+
+/// No sheet of a set on its large paper could have gone on the small one at its scale, and no
+/// plan at 1:50 could have at 1:100: the large paper is there for the content.
+#[test]
+fn no_sheet_takes_a_larger_paper_than_its_content_needs() {
+    let mut idle = vec![];
+    for s in [Sample::House, Sample::Block, Sample::Office, Sample::Hall] {
+        let (m, _, ids) = sample(s, Stage::Construction);
+        let mut papers: Vec<(f64, String)> = ids.iter().map(|&i| m.sheet(i).unwrap().paper).map(|p| (super::paper_size(&p, true).unwrap().0, p)).collect();
+        papers.sort_by(|a, b| a.0.total_cmp(&b.0));
+        papers.dedup();
+        assert!(papers.len() <= 2, "{}: {papers:?}", s.key());
+        let [small, large] = &papers[..] else { continue };
+        for &id in &ids {
+            let d = m.sheet(id).unwrap();
+            if d.paper != large.1 {
+                println!("PAPER {} {} {} {}", s.key(), d.number, d.name, d.paper);
+                continue;
+            }
+            let plan = d.fields[DSET_FIELD].starts_with("plan:");
+            let own = off_small(&m, id, &small.1, None);
+            let coarse = if plan { off_small(&m, id, &small.1, Some(100.0)) } else { own.clone() };
+            println!("PAPER {} {} {} {}: {own:?}{}", s.key(), d.number, d.name, d.paper, if plan { format!(" / {coarse:?}") } else { String::new() });
+            if own.is_none() || coarse.is_none() {
+                idle.push(format!("{} {} {}", s.key(), d.number, d.name));
+            }
+        }
+    }
+    assert!(idle.is_empty(), "on large paper without need: {idle:?}");
+}
+
 /// Every sheet of a set takes the paper its content needs, and related views share one.
 #[test]
 fn sheets_take_the_paper_their_content_needs() {
     let papers = |m: &Model, ids: &[i64]| -> BTreeSet<String> { ids.iter().map(|&i| m.sheet(i).unwrap().paper).collect() };
     let (m, p, ids) = sample(Sample::House, Stage::Construction);
-    let mut small = 0;
-    for &id in &ids {
-        let s = m.sheet(id).unwrap();
-        assert!(s.paper != "A1" && s.paper != "A0", "{}: {}", s.number, s.paper);
-        small += (s.paper != "A2") as usize;
-        // the large paper is there for a plan at 1:50, not for an empty sheet
-        if s.paper == "A2" && s.fields[DSET_FIELD].starts_with("plan:") {
-            assert!(m.viewports(id).unwrap().iter().all(|v| v.1.scale == 50.0), "{}", s.number);
-        }
-    }
-    assert!(2 * small > ids.len(), "{small} of {} on small paper", ids.len());
+    assert!(papers(&m, &ids).iter().all(|p| p != "A1" && p != "A0"), "{:?}", papers(&m, &ids));
     assert_eq!(p.paper.split(", ").map(String::from).collect::<BTreeSet<_>>(), papers(&m, &ids));
     assert_eq!(m.viewports(sheet_of(&m, "details")).unwrap().len(), 3, "the junctions stand together");
     let (m, _, ids) = sample(Sample::Office, Stage::Construction);
