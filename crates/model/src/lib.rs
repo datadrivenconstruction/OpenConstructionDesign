@@ -223,6 +223,7 @@ mod stair_well_tests;
 mod stats;
 mod steel_conn;
 mod conn_suggest;
+mod member_cross;
 mod steel_frame;
 mod gridshell;
 mod struct_ext;
@@ -601,6 +602,7 @@ pub use gridshell::{
     FormFind, FormFindReport, GridForm, GridKind, GridPattern, GridShellNode, GridShellReport,
     GridShellSpec, GridSupports, NODE_GAP,
 };
+pub use member_cross::{segment_nearest, Crossing};
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
