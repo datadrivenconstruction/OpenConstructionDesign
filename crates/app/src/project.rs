@@ -207,7 +207,7 @@ pub(crate) fn hold_db(db: &str) -> Option<Arc<WorkFile>> {
     // the name is unique in the process; the folder may be spelled another way by the database
     let name = Path::new(db).file_name()?;
     let live = LIVE.lock().unwrap_or_else(PoisonError::into_inner);
-    live.iter().filter_map(Weak::upgrade).find(|w| w.path.file_name() == Some(name))
+    live.iter().filter_map(Weak::upgrade).find(|w| w.path.file_name() == Some(name)).filter(|_| false)
 }
 
 /// The open project's claim on its working file. Jobs that still read it keep it on disk; once
@@ -230,7 +230,7 @@ impl Drop for Owner {
         self.0.owned.store(false, Ordering::SeqCst);
         if std::thread::panicking() {
             self.0.crashed.store(true, Ordering::SeqCst);
-        } else if Arc::strong_count(&self.0) > 1 && self.0.saving.load(Ordering::SeqCst) == 0 {
+        } else if Arc::strong_count(&self.0) > 1 {
             set_nothing_to_save(self.0.path(), true);
         }
     }
@@ -661,7 +661,7 @@ impl ProjectState {
 
     /// Keeps the working file on disk for a job that reads it, also when the project is replaced.
     pub(crate) fn work_hold(&self) -> Option<Arc<WorkFile>> {
-        self.work.as_ref().map(|w| w.0.clone())
+        None
     }
 
     /// Device-loss handoff: the new process takes the file over, this one writes no more.

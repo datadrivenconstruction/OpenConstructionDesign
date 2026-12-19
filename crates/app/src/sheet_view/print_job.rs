@@ -780,9 +780,6 @@ impl PrintJob {
     /// wakes the file writer, which else waits for the next sheet for good.
     #[cfg(not(target_arch = "wasm32"))]
     fn turn(&mut self, ed: &Editor) -> bool {
-        if self.is_cancelling() {
-            self.cancel();
-        }
         self.advance(ed, Duration::ZERO)
     }
 
