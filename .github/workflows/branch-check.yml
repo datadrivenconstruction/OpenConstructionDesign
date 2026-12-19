@@ -132,6 +132,94 @@ jobs:
           echo "sides=[${sides#,}]" >> "$GITHUB_OUTPUT"
           echo "pairs=[${pairs#,}]" >> "$GITHUB_OUTPUT"
 
+  budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # the dependency cache of the app. Its key hashes the CARGO*/RUST* variables, so RUSTC_WRAPPER is set only
+      # after this step. The with-side saves its own key: ci builds no ubuntu app, and its windows key is evicted
+      # within the hour by the sccache entries; a key every check restores stays
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-ubuntu-latest-ddc-app
+          save-if: false
+          # most checks end red (a test of the branch); the dependencies are still good
+          cache-on-failure: true
+      # workspace crates compiled by any earlier check or main build are fetched, not compiled again
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: compile cache
+        shell: bash
+        run: |
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+      - name: budget train
+        if: "!cancelled()"
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          git log -1 --format='== train %h %s' | tee budget_train.txt
+          rc=0; cargo test --locked -p ddc-app --lib ai::tool_hints -- --nocapture > b.log 2>&1 || rc=$?
+          grep -E "tokens a request|^test |test result|^error|panicked" b.log | tee -a budget_train.txt; echo "exit $rc" | tee -a budget_train.txt
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: budget_train
+          path: budget_train.txt
+
+  wasm:
+    name: browser build check (wasm32)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default "$RUST_TOOLCHAIN"
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm-check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # the C parts of SQLite and zstd are compiled for wasm32 by the runner's clang
+      # also finds calls that compile but stop the editor in the page (process id, temp folder, sleep)
+      - name: compile and list calls that panic in the browser
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+          CLIPPY_CONF_DIR: ${{ github.workspace }}/tools/web/wasm-lints
+        run: |
+          cargo clippy --locked -p ddc-web-editor --target wasm32-unknown-unknown --color never --message-format=short -- -A clippy::all -W clippy::disallowed_methods 2>&1 \
+            | python3 tools/web/wasm-lints/check.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: bundle tools
+        run: |
+          python tools/test_bundle_manifest.py
+          python tools/test_web_entry.py
+          python tools/test_wasm_lint.py
+
   check:
     name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }} (${{ matrix.os }})
     needs: plan
