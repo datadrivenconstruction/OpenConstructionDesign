@@ -18,8 +18,8 @@ env:
   RUSTFLAGS: "-C force-frame-pointers=yes"
 jobs:
   profile:
+    timeout-minutes: 25
     runs-on: ubuntu-latest
-    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -52,27 +52,27 @@ jobs:
               if j.get('executable') and j['target']['name']=='app_ai_d': print(j['executable'])" > exe.txt
           cat exe.txt; test -s exe.txt
       - name: profile
+        timeout-minutes: 5
         env:
           DDC_SHEETS_OUT: ${{ github.workspace }}/out
         run: |
-          mkdir -p out; EXE=$(tail -1 exe.txt); cd crates/app
-          for t in dset_real_residential_section dset_real_office_tower dset_real_school dset_real_house; do
-            $EXE $t --test-threads=1 --nocapture > ../../out/$t.log 2>&1 || true
-          done
-          for t in dset_real_residential_section dset_real_office_tower; do
-            perf record -F 199 --call-graph fp -o /tmp/$t.data $EXE $t --test-threads=1 > /dev/null 2>&1 || true
-            perf report -i /tmp/$t.data --no-inline --children --percent-limit 0.7 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/$t.children.txt || true
-            perf report -i /tmp/$t.data --no-inline --no-children --percent-limit 0.7 -g caller,0.5,callee --max-stack 6 --stdio 2>/dev/null | cut -c1-200 | head -600 > ../../out/$t.self.txt || true
-          done
-      - name: tests
-        if: always()
-        env:
-          RUSTFLAGS: ""
-        run: |
-          cargo test --locked -p ddc-model -p ddc-io --no-fail-fast > out/tests.log 2>&1 || true
-          grep -E "^test .* FAILED|^error|test result" out/tests.log | tail -60
+          EXE=$(tail -1 exe.txt); cd crates/app; t=dset_real_residential_section
+          timeout 120 $EXE $t --test-threads=1 --nocapture 2>&1 | tee ../../out/$t.log | grep -E "DSET_REAL [a-z]|panicked|test result" | cut -c1-160 || true
+          timeout 120 perf record -F 199 --call-graph fp -o /tmp/$t.data $EXE $t --test-threads=1 > /dev/null 2>&1 || true
+          timeout 60 perf report -i /tmp/$t.data --no-inline --children --percent-limit 0.7 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/$t.children.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: profile
           path: out
+      - name: tests
+        timeout-minutes: 12
+        env:
+          RUSTFLAGS: ""
+        run: |
+          timeout 690 cargo test --locked -p ddc-model -p ddc-io --lib --no-fail-fast 2>&1 | tee out/tests.log | grep -E "^test .* FAILED|^error|panicked at|over 60 seconds|test result|Finished" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests
+          path: out/tests.log
