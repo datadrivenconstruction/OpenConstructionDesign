@@ -746,7 +746,7 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         })
         .collect();
     let slots: [(&str, &[&str], &[&str]); 6] = [
-        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend"], &["angle", "twist"]),
+        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend", "thick"], &["angle", "twist"]),
         ("symbols", &["line", "circle", "rect", "poly", "loop"], &[]),
         ("refs", &["at", "free"], &[]),
         ("constraints", &["dim"], &["angle"]),
@@ -764,6 +764,15 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                         walk(y, if j < 3 { unit } else { unit.map(|_| "deg") }, format!("/{list}/{i}/arc/{j}"), &mut out);
                     }
                     continue;
+                }
+                if let ("axis", J::Array(a)) = (k.as_str(), &mut *v) {
+                    if a.len() == 6 {
+                        // axis [x, y, z, dx, dy, dz] of a revolve: the direction is plain numbers
+                        for (j, y) in a.iter_mut().enumerate().take(3) {
+                            walk(y, unit, format!("/{list}/{i}/axis/{j}"), &mut out);
+                        }
+                        continue;
+                    }
                 }
                 if let ("helix", J::Array(a)) = (k.as_str(), &mut *v) {
                     // helix [r, pitch, turns, cx, cy, z0]: the turns are a plain number
