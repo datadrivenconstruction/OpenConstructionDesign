@@ -291,7 +291,7 @@ mod tests {
         };
         assert_eq!(ViewRender::from_json(&r.to_json()), r);
         let wild = ViewRender::from_json(
-            &json!({"ev": 99, "curve": "x", "dpi": 1, "sun": {"from": "angle", "altitude": 400}}),
+            &json!({"ev": 99, "curve": "x", "export": {"dpi": 1}, "sun": {"from": "angle", "altitude": 400}}),
         );
         assert_eq!(
             (wild.ev, wild.curve.as_str(), wild.dpi),

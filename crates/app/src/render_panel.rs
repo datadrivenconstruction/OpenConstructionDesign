@@ -55,7 +55,7 @@ pub fn rows(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
     changed |= num(ui, "vignette", &mut r.vignette, 0.0, 1.0, 2, 0.05, "");
     changed |= num(ui, "bloom", &mut r.bloom, 0.0, 3.0, 2, 0.1, "");
     // sun and sky
-    let suns = [tr("sun.sky"), tr("sun.place"), tr("sun.angle")];
+    let suns = [crate::tr("render_pro.sun.sky", &[]), crate::tr("render_pro.sun.place", &[]), crate::tr("render_pro.sun.angle", &[])];
     let refs: Vec<&str> = suns.iter().map(String::as_str).collect();
     let mut s = match r.sun {
         SunSetting::Sky => 0,

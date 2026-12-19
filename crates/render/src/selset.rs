@@ -240,12 +240,13 @@ mod tests {
         let size = std::mem::size_of::<FrameUniforms>();
         assert_eq!(size % 16, 0);
         // the new fields are last, in the order of the shader struct
-        assert_eq!(std::mem::offset_of!(FrameUniforms, tone), size - 16);
-        assert_eq!(std::mem::offset_of!(FrameUniforms, look), size - 32);
-        assert_eq!(std::mem::offset_of!(FrameUniforms, sky), size - 80);
-        assert_eq!(std::mem::offset_of!(FrameUniforms, wind), size - 96);
-        assert_eq!(std::mem::offset_of!(FrameUniforms, sel_n), size - 112);
-        assert_eq!(std::mem::offset_of!(FrameUniforms, fx), size - 128);
+        assert_eq!(std::mem::offset_of!(FrameUniforms, grade), size - 80);
+        assert_eq!(std::mem::offset_of!(FrameUniforms, tone), size - 96);
+        assert_eq!(std::mem::offset_of!(FrameUniforms, look), size - 112);
+        assert_eq!(std::mem::offset_of!(FrameUniforms, sky), size - 160);
+        assert_eq!(std::mem::offset_of!(FrameUniforms, wind), size - 176);
+        assert_eq!(std::mem::offset_of!(FrameUniforms, sel_n), size - 192);
+        assert_eq!(std::mem::offset_of!(FrameUniforms, fx), size - 208);
     }
 
     #[test]

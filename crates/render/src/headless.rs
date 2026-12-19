@@ -1514,8 +1514,11 @@ mod tests {
         let chroma = |p: &[u8]| p.chunks_exact(4).map(|q| f64::from(q[0].max(q[1]).max(q[2]) - q[0].min(q[1]).min(q[2]))).sum::<f64>();
         let with = |g: Grade| shot(Some(g)).unwrap();
         let d = Grade::default();
-        assert!(luma(&with(Grade { ev: 1.0, ..d })) > luma(&plain) + 20.0, "brighter by a stop");
-        assert!(luma(&with(Grade { ev: -1.0, ..d })) < luma(&plain) - 20.0, "darker by a stop");
+        // a noon plate is near white already: a stop up is measured from a stop down
+        let (lo, lo2) = (luma(&with(Grade { ev: -1.0, ..d })), luma(&with(Grade { ev: -2.0, ..d })));
+        let (mid, hi) = (luma(&plain), luma(&with(Grade { ev: 1.0, ..d })));
+        assert!(mid > lo + 20.0 && hi > mid, "brighter by a stop: {lo2:.0} {lo:.0} {mid:.0} {hi:.0}");
+        assert!(lo2 < lo - 20.0, "darker by a stop: {lo2:.0} {lo:.0} {mid:.0} {hi:.0}");
         let warm = with(Grade { white_k: 9000.0, ..d });
         assert!(mean(&warm, 0) - mean(&warm, 2) > mean(&plain, 0) - mean(&plain, 2) + 3.0, "balanced for cool light the frame warms");
         assert!(spread(&with(Grade { contrast: 1.5, ..d })) > spread(&plain) + 2.0, "more contrast");

@@ -86,6 +86,7 @@ const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
 const ACTIONS: &[&str] = &[
     "cam",
     "sky",
+    "render",
     "error",
     "scroll",
     "drag",
