@@ -445,7 +445,7 @@ fn spans(
                 }
                 Inline::Topic(id) => {
                     let title = lib.get(id).map_or(id.as_str(), |t| t.title.as_str());
-                    if ui.link(title).clicked() {
+                    if crate::ui_kit::link(ui, title).clicked() {
                         go = Some(id.clone());
                     }
                 }

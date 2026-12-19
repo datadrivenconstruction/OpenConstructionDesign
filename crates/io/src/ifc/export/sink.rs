@@ -197,6 +197,14 @@ fn table_ids(model: &Model, table: &str) -> Result<Vec<i64>, String> {
     Ok(ids)
 }
 
+/// Component -> the opening it fills.
+fn fills(model: &Model) -> Result<HashMap<i64, i64>, String> {
+    let e = |e: rusqlite::Error| format!("db: {e}");
+    let mut st = model.sql().prepare("SELECT comp, opening FROM opening_comp").map_err(e)?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
+    rows.collect::<Result<_, _>>().map_err(e)
+}
+
 fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String> {
     let mut out = ExportStats {
         bytes,
@@ -206,8 +214,12 @@ fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String>
     let tracked: HashSet<&str> = TRACKED.iter().flat_map(|(_, k)| k.iter().copied()).collect();
     let mut issued: HashMap<(String, i64), &str> = HashMap::new();
     out.all_guids.reserve_exact(g.issued().count());
+    let fills = fills(model)?;
     for (kind, id, guid) in g.issued() {
-        out.all_guids.push(guid.to_string());
+        // the component of a door states its own id as a property; no entity has it
+        if kind != "comp" || !fills.contains_key(&id) {
+            out.all_guids.push(guid.to_string());
+        }
         if let Some(k) = normal_kind(kind, id).filter(|k| tracked.contains(k.0.as_str())) {
             issued.entry(k).or_insert(guid);
         }
@@ -227,6 +239,11 @@ fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String>
     };
     for (table, kinds) in TRACKED {
         for id in table_ids(model, table)? {
+            // the component of a door or window is in the file as that door or window
+            let door = fills.get(&id).filter(|_| *table == "comp");
+            if door.is_some_and(|o| ["door", "window"].iter().any(|k| issued.contains_key(&(k.to_string(), *o)))) {
+                continue;
+            }
             let hit = kinds
                 .iter()
                 .find_map(|k| issued.get(&((*k).to_string(), id)));
@@ -524,6 +541,12 @@ pub fn element_global_ids(model: &Model) -> Result<HashMap<(String, i64), String
             if first == Some(k.as_str()) {
                 out.insert((table.to_string(), *row), guid.to_string());
             }
+        }
+    }
+    for (comp, opening) in fills(model)? {
+        let door = ["door", "window"].iter().find_map(|k| issued.get(&(k.to_string(), opening)));
+        if let Some(guid) = door {
+            out.insert(("comp".to_string(), comp), guid.to_string());
         }
     }
     Ok(out)

@@ -1624,7 +1624,7 @@ mod tests {
                 Ok(v) => v,
                 Err(e) => return eprintln!("offscreen skipped: {e}"),
             };
-            v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks: true, ..realistic_fx(1, false) });
+            v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
             let px = v.frame(std::slice::from_ref(&cam)).remove(0);
             let at = |x: usize, y: usize| (0..3).map(|c| i32::from(px[(y * 256 + x) * 4 + c])).sum::<i32>();
             let (mut across, mut along) = (0, 0);

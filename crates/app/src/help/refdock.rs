@@ -227,7 +227,7 @@ fn content(ui: &mut egui::Ui, app: &EditorApp, st: &mut State, out: &mut Out, do
             } else {
                 "help.ref.dock"
             };
-            if ui.link(c.t(flip)).clicked() {
+            if crate::ui_kit::link(ui, c.t(flip)).clicked() {
                 out.flip = true;
             }
         });
@@ -253,7 +253,7 @@ fn content(ui: &mut egui::Ui, app: &EditorApp, st: &mut State, out: &mut Out, do
             }
         });
     ui.add_space(4.0);
-    if ui.link(c.t("help.ref.all_keys")).clicked() {
+    if crate::ui_kit::link(ui, c.t("help.ref.all_keys")).clicked() {
         out.all_keys = true;
     }
 }

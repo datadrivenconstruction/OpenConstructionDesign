@@ -231,7 +231,7 @@ fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, st: &mut Deliver) 
         .show(ctx, |ui| {
             let why = blocked.as_deref();
             kit::pinned_footer(ui, |ui, footer| match (&mut st.run, &mut st.review) {
-                (Some(run), _) if footer => run_footer(ui, ru, run, &mut acts),
+                (Some(run), _) if footer => run_footer(ui, ru, run, run.can_retry(&app.ed), &mut acts),
                 (Some(run), _) => run_body(ui, ru, run),
                 (None, Some(r)) if footer => review_footer(ui, ru, r, why, &mut acts),
                 (None, Some(r)) => review_body(ui, ru, r, &mut acts),
@@ -485,7 +485,7 @@ fn run_body(ui: &mut egui::Ui, ru: bool, run: &Run) {
     }
 }
 
-fn run_footer(ui: &mut egui::Ui, ru: bool, run: &Run, acts: &mut Vec<Act>) {
+fn run_footer(ui: &mut egui::Ui, ru: bool, run: &Run, retry: bool, acts: &mut Vec<Act>) {
     let t = |k: &str| crate::tr_lang(ru, k, &[]);
     if !run.finished() {
         if kit::secondary_button(ui, t("deliver.hide")).clicked() {
@@ -507,7 +507,7 @@ fn run_footer(ui: &mut egui::Ui, ru: bool, run: &Run, acts: &mut Vec<Act>) {
     if kit::primary_action(ui, t("deliver.show_folder"), None) {
         crate::shell::xlsx_head::show_in_folder(&first);
     }
-    if run.retry().is_some() && kit::secondary_button(ui, t("deliver.retry")).clicked() {
+    if retry && kit::secondary_button(ui, t("deliver.retry")).clicked() {
         acts.push(Act::Retry);
     }
     if kit::cancel_button(ui, t("deliver.close")).clicked() {

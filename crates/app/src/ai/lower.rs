@@ -120,7 +120,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::Sheets(_) => return Err("a sheet edit has no v1 form yet".into()),
         ToolAct::Documents(_) => return Err("document texts have no v1 form yet".into()),
         ToolAct::ViewDims(_) => return Err("dimension chains of a view have no v1 form yet".into()),
-        ToolAct::Build(_) => return Err("strip footings and rafts have no v1 form yet".into()),
+        ToolAct::Build(_) => return Err("foundations and frame sizing have no v1 form yet".into()),
         ToolAct::SetMaterial { .. } => return Err("a material look has no v1 form yet".into()),
         ToolAct::Georef(_) => return Err("a georeference change has no v1 form yet".into()),
         ToolAct::LengthUnit(_) => return Err("a project unit change has no v1 form yet".into()),

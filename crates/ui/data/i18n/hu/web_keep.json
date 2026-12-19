@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "A munkája még megvan",
+ "web_keep.body": "Ez a böngésző megőrizte a nem mentett munkáját ({time}). Ezen a számítógépen maradt, sehová nem küldtük el.",
+ "web_keep.open": "Megnyitás",
+ "web_keep.discard": "Elvetés",
+ "web_keep.full": "Nincs hely a böngészőben a munkája másolatának. Mentse a fájlt.",
+ "web_keep.refused": "Ez a böngésző nem őriz másolatot a munkájáról (privát ablak vagy letiltott tárhely). Mentse a fájlt.",
+ "web_keep.damaged": "A megőrzött másolatot nem sikerült megnyitni."
+}

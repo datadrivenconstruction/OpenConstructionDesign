@@ -44,8 +44,21 @@ pub struct ItemSets {
     pub fp: u64,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Rows put into read sets on this thread, the same row again included.
+    static PUT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts rows put into a set; nothing outside the tests.
+fn put(_n: usize) {
+    #[cfg(test)]
+    PUT.with(|c| c.set(c.get() + _n));
+}
+
 impl ReadSet {
     pub fn row(&mut self, table: &'static str, id: i64) {
+        put(1);
         if !self.tables.contains(table) {
             self.rows.entry(table).or_default().insert(id);
         }
@@ -85,6 +98,7 @@ impl ReadSet {
             if self.tables.contains(t) {
                 continue;
             }
+            put(ids.len());
             self.rows.entry(t).or_default().extend(ids);
         }
     }
@@ -108,7 +122,7 @@ impl ReadSet {
                 w.table(t);
             } else {
                 let ids = ch.ids(t).filter(|id| made.is_empty() || !made.contains(&(t.to_string(), *id)));
-                w.rows.entry(t).or_default().extend(ids);
+                w.rows.entry(t).or_default().extend(ids.inspect(|_| put(1)));
             }
         }
         w.rows.retain(|_, ids| !ids.is_empty());
@@ -599,40 +613,68 @@ mod tests {
         assert_eq!(*st.items[1].sets, first);
     }
 
-    /// The budget: noting reads and writes costs at most 5 % of compiling the plan.
+    /// The budget: an item notes its own rows only, and noting them costs the same few lookups for
+    /// the last of a thousand as for the first, a small part of compiling the plan. Work is
+    /// counted; the time, which a busy machine stretches, is a report of tools/perf_gate.py.
     #[test]
     fn readset_overhead_of_a_1000_item_plan() {
-        use super::super::plan::replay;
+        use super::super::plan::{replay, PlanItem};
         use super::super::sets::Sets;
+        use ddc_model::sql_count;
         let (mut ed, mut st, walls) = wall_plan(1000);
-        let mut compile = std::time::Duration::MAX;
-        let mut noting = std::time::Duration::MAX;
-        for _ in 0..3 {
-            let top = ed.model.op_top().unwrap();
-            let t = web_time::Instant::now();
-            replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
-            compile = compile.min(t.elapsed());
-            assert!(st.items.iter().all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
-            ed.model.rollback_to(top).unwrap();
-            ed.reload().unwrap();
-            // the same bookkeeping alone
-            let head = ed.model.change_head();
-            let t = web_time::Instant::now();
-            for (it, w) in st.items.iter().zip(&walls) {
-                let ((), r) = record(|| {
-                    note(|r| r.keys(ed.model.sql(), &[Key { cat: "wall", id: *w }]))
-                });
-                let mut own = (*it.sets).clone();
-                own.reads.merge(r);
-                own.writes = ReadSet::from_changes(&ed.model.changes_since(head));
-                std::hint::black_box(std::sync::Arc::new(own));
+        let top = ed.model.op_top().unwrap();
+        let t = web_time::Instant::now();
+        replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
+        let compile = t.elapsed();
+        assert!(st.items.iter().all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
+        let size = |s: &ReadSet| (s.row_count(), s.tables.len());
+        let (reads, writes) = (size(&st.items[0].sets.reads), size(&st.items[0].sets.writes));
+        eprintln!("READSET reads {reads:?}, writes {writes:?}");
+        for i in &st.items {
+            for (s, first) in [(size(&i.sets.reads), reads), (size(&i.sets.writes), writes)] {
+                assert!(s.0 <= first.0 + 4 && s.1 <= first.1, "item {}: {s:?}, the first {first:?}", i.id);
             }
-            noting = noting.min(t.elapsed());
         }
-        assert!(
-            noting.as_secs_f64() <= 0.05 * compile.as_secs_f64(),
-            "noting {noting:?} vs compiling {compile:?}"
-        );
+        // the same bookkeeping alone
+        fn book(ed: &crate::editor::Editor, it: &PlanItem, wall: i64, head: ChangeToken) {
+            let ((), r) = record(|| note(|r| r.keys(ed.model.sql(), &[Key { cat: "wall", id: wall }])));
+            let mut own = (*it.sets).clone();
+            own.reads.merge(r);
+            own.writes = ReadSet::from_changes(&ed.model.changes_since(head));
+            std::hint::black_box(std::sync::Arc::new(own));
+        }
+        ed.model.rollback_to(top).unwrap();
+        ed.reload().unwrap();
+        let head = ed.model.change_head();
+        let t = web_time::Instant::now();
+        for (it, w) in st.items.iter().zip(&walls) {
+            book(&ed, it, *w, head);
+        }
+        let noting = t.elapsed();
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+        eprintln!("report read sets of 1000 items, noting: {:.3} ms", ms(noting));
+        eprintln!("report read sets of 1000 items, compiling: {:.3} ms", ms(compile));
+
+        ed.model.count_sql().unwrap();
+        sql_count::take();
+        let mut work = vec![];
+        for (it, w) in st.items.iter().zip(&walls) {
+            PUT.with(|c| c.set(0));
+            book(&ed, it, *w, head);
+            let w = sql_count::take();
+            work.push([w.statements, w.steps, w.journal, PUT.with(|c| c.get()) as i64]);
+        }
+        replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
+        let whole = sql_count::take();
+        let steps: i64 = work.iter().map(|w| w[1]).sum();
+        eprintln!("READSET per item [statements, steps, journal, put] {:?}; {steps} of {whole:?}", work[0]);
+        assert!(work[0][0] >= 1 && work[0][1] >= 1 && work[0][3] >= 1, "nothing was counted: {:?}", work[0]);
+        for (w, it) in work.iter().zip(&st.items) {
+            let most = [4, 200, 16, 32];
+            assert!(w.iter().zip(most).all(|(n, m)| *n <= m), "item {}: {w:?}, at most {most:?}", it.id);
+            assert!(w.iter().zip(work[0]).all(|(n, f)| *n <= f + 4), "item {}: {w:?}, the first {:?}", it.id, work[0]);
+        }
+        assert!(20 * steps <= whole.steps, "noting {steps} steps, compiling {}", whole.steps);
     }
 
     #[test]

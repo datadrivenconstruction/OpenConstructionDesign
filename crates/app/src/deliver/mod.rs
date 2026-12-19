@@ -16,6 +16,7 @@ use serde_json::Value as J;
 
 use crate::editor::Editor;
 use crate::jobs::{Job, Poll, Progress};
+use crate::project::WorkFile;
 use crate::save::job::{Failure, Outcome as IfcDone, RewriteAs, SaveRequest};
 use crate::sheet_view::{Print, PrintRun};
 
@@ -24,6 +25,8 @@ use crate::sheet_view::{Print, PrintRun};
 pub struct Snapshot {
     path: PathBuf,
     temp: bool,
+    /// Keeps the work file while a worker reads it, also when the project is replaced.
+    _work: Option<Arc<WorkFile>>,
 }
 
 impl Drop for Snapshot {
@@ -45,11 +48,12 @@ pub fn snapshot_of(ed: &Editor) -> Result<Arc<Snapshot>, String> {
         return Ok(Arc::new(Snapshot {
             path: w.to_path_buf(),
             temp: false,
+            _work: ed.project.work_hold(),
         }));
     }
     // in memory: no second connection can reach it, so a copy is taken on this thread
     let path = crate::save::temp_copy();
-    let snapshot = Arc::new(Snapshot { path, temp: true });
+    let snapshot = Arc::new(Snapshot { path, temp: true, _work: None });
     ed.model
         .save_project_to(&snapshot.path, &mut |_, _| Ok(()))
         .map_err(|e| e.to_string())?;
@@ -242,6 +246,8 @@ pub struct Run {
     sheets: Vec<i64>,
     snapshot: Option<Arc<Snapshot>>,
     active: Option<Active>,
+    /// The project the files are made of, known at the first step.
+    model: Option<u64>,
     began: web_time::Instant,
     /// Cancel was pressed and the running output has not ended yet.
     stopping: bool,
@@ -269,6 +275,7 @@ impl Run {
             sheets,
             snapshot: None,
             active: None,
+            model: None,
             began: web_time::Instant::now(),
             stopping: false,
             ru,
@@ -324,6 +331,10 @@ impl Run {
             },
             fraction: self.fraction(),
             elapsed: self.began.elapsed().as_secs_f64(),
+            detail: match &self.active {
+                Some(Active::Print(p)) => p.at().to_string(),
+                _ => String::new(),
+            },
             cancelling: self.stopping,
             cancellable: true,
             ..Default::default()
@@ -363,6 +374,13 @@ impl Run {
 
     /// One frame of work; true once every output has ended.
     pub fn step(&mut self, ed: &Editor) -> bool {
+        if self.model.is_none() {
+            self.model = Some(ed.project.model_no());
+            // held from the start: the IFC comes last, and another project may be open by then
+            if self.outputs.ifc && ed.project.work_path().is_some() {
+                self.snapshot = snapshot_of(ed).ok();
+            }
+        }
         if self.active.is_none() {
             self.begin_next(ed);
         }
@@ -370,7 +388,16 @@ impl Run {
         if self.active.is_none() && !self.finished() {
             self.begin_next(ed);
         }
-        self.finished()
+        let over = self.finished();
+        if over {
+            self.snapshot = None;
+        }
+        over
+    }
+
+    /// Whether the failed outputs can run again: only on the project they belong to.
+    pub fn can_retry(&self, ed: &Editor) -> bool {
+        self.model.is_none_or(|m| m == ed.project.model_no()) && self.retry().is_some()
     }
 
     fn at(&mut self, kind: Kind) -> &mut State {
@@ -383,6 +410,12 @@ impl Run {
             return;
         };
         let kind = self.rows[i].kind;
+        let open = self.model == Some(ed.project.model_no());
+        if !open && (kind == Kind::Print || self.snapshot.is_none()) {
+            // a project in memory is gone for good: never files of another one
+            self.rows[i].state = State::Cancelled;
+            return;
+        }
         if let Err(e) = std::fs::create_dir_all(&self.target.dir) {
             let shown = self.target.dir.display().to_string();
             let why = crate::tr_lang(self.ru, "deliver.err.folder", &[("dir", &shown)]);
@@ -433,9 +466,13 @@ impl Run {
             last_journal: None,
             replace_wait: ddc_model::RENAME_WAIT,
         };
+        #[cfg(test)]
+        let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
         let job = Job::spawn("deliver.job.ifc", move |c: &Arc<Progress>| {
             // the snapshot lives until the file is written
             let _hold = &snap;
+            #[cfg(test)]
+            crate::export_job::hold(c, go);
             Ok(crate::save::job::run(&req, c, &mut |_| Ok(())))
         });
         self.active = Some(Active::Ifc(job, target));

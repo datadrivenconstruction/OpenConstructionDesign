@@ -573,7 +573,7 @@ pub fn flow_tables(
 }
 
 /// Sheet list table as the sheet draws it (number, name, revision, date).
-fn sheet_list(rows: &[(String, String)], text: &dyn Fn(&str) -> String) -> Table {
+fn sheet_list(rows: &[(String, String)], issued: Option<&Revision>, text: &dyn Fn(&str) -> String) -> Table {
     let tr = |k: &str| text(&format!("sheets.paper.{k}"));
     Table {
         title: tr("sheet_list"),
@@ -582,7 +582,10 @@ fn sheet_list(rows: &[(String, String)], text: &dyn Fn(&str) -> String) -> Table
             .to_vec(),
         rows: rows
             .iter()
-            .map(|(n, s)| vec![n.clone(), s.clone(), String::new(), String::new()])
+            .map(|(n, s)| {
+                let (mark, date) = issued.map(|r| (r.mark.clone(), r.date.clone())).unwrap_or_default();
+                vec![n.clone(), s.clone(), mark, date]
+            })
             .collect(),
         swatches: vec![],
     }
@@ -905,6 +908,15 @@ struct Item {
     marks: PlanMarks,
 }
 
+/// A long set ends at the next view once a stop is asked for; a loop below that met one may have
+/// left its view short, so the plan is never handed on then.
+fn go_on() -> Result<(), SheetError> {
+    match ddc_geom::cancel::requested() || ddc_geom::cancel::met() {
+        true => Err(SheetError(ddc_geom::cancel::Cancelled.to_string())),
+        false => Ok(()),
+    }
+}
+
 fn foot(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Foot, SheetError> {
     Ok(measured(i, scale, std, pens, ctx)?.0)
 }
@@ -915,6 +927,7 @@ fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
     if let Some(&(_, f, c)) = i.seen.borrow().iter().find(|x| x.0 == scale) {
         return Ok((f, c));
     }
+    go_on()?;
     let crop = crop_box(i, scale, std, pens, ctx)?;
     let f = footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop)?;
     i.seen.borrow_mut().push((scale, f, crop));
@@ -996,7 +1009,8 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     super::check_pens_name(m, &opt.pens, opt.pen_set.as_ref())?;
     let pens = layout_pens(m, opt)?;
     let scope = stage::Scope::of(m, opt)?;
-    let rev_h = stage::revisions_height(m, opt, ctx)?;
+    let revisions = stage::set_revisions(m, opt)?;
+    let rev_h = stage::revisions_height(&revisions, ctx);
     let grids = m.grid_axes(None).map_err(me)?;
     let site = m.site_elements().map_err(me)?;
     let (plans, bb, body) = level_plans(m, &site, opt.empty_levels)?;
@@ -1085,7 +1099,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         fields: fields.clone(),
     };
     let tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
-    let mut sheets = number_sheets(view_sheets, &tables, &reg, text, &def);
+    let mut sheets = number_sheets(view_sheets, &tables, &reg, revisions.last(), text, &def);
     if let (Some(s), Some(c)) = (scope.stored(), sheets.first_mut()) {
         c.def.fields.insert(DSET_SCOPE.into(), s);
     }
@@ -1095,6 +1109,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         let rooms = room_rings(m, &i.draw)?;
         tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
     }
+    go_on()?;
     Ok(Planned {
         plan: DsetPlan {
             set_name: text("dset.set_name"),
@@ -1177,6 +1192,7 @@ fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPla
     ];
     let (mut bb, mut body) = (empty, empty);
     for (lv, name, z) in m.level_list().map_err(me)? {
+        go_on()?;
         let vp = ViewportDef {
             sheet: 0,
             view: ViewRef::Plan {
@@ -1319,6 +1335,7 @@ fn view_items(
 ) -> Result<(Vec<Item>, Vec<Item>), SheetError> {
     let (mut secs, mut elevs) = (vec![], vec![]);
     for (k, s) in views.iter().enumerate() {
+        go_on()?;
         let section = s.kind == ViewKind::Section;
         let view = DsetRef::Def(k);
         let (draw, crop) = framed(m, &view, Some(s), &m.section_view(s, grids).map_err(me)?, site)?;
@@ -1615,6 +1632,7 @@ fn number_sheets(
     view_sheets: Vec<ViewSheet>,
     tables: &[(String, Table)],
     reg: &Region,
+    issued: Option<&Revision>,
     text: &dyn Fn(&str) -> String,
     def: &dyn Fn(String, String) -> SheetDef,
 ) -> Vec<DsetSheet> {
@@ -1645,7 +1663,7 @@ fn number_sheets(
             rows.push((number(view_sheets.len() + k), sched.clone()));
         }
         rows.extend(others.iter().map(|(n, v)| (n.clone(), v.name.clone())));
-        let mut flow = vec![(format!("sheet_list:{DSET_SET}"), sheet_list(&rows, text))];
+        let mut flow = vec![(format!("sheet_list:{DSET_SET}"), sheet_list(&rows, issued, text))];
         flow.extend(tables.iter().cloned());
         parts = flow_tables(&flow, reg, text);
         let need = parts.iter().map(|p| p.page + 1).max().unwrap_or(1);

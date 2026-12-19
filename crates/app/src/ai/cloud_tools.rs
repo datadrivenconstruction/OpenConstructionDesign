@@ -104,7 +104,7 @@ fn pointcloud_place(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
             .as_array()
             .map(|v| v.iter().filter_map(J::as_f64).collect())
             .unwrap_or_default();
-        if v.len() != 3 || v.iter().any(|x| !x.is_finite() || x.abs() > 1e7) {
+        if v.len() != 3 || v.iter().any(|x| !x.is_finite() || x.abs() > ddc_ai::limits::SCHEMA_GEO.n() as f64) {
             return Err("offset: three numbers X, Y, Z in metres".into());
         }
         r.offset = [v[0], v[1], v[2]];
