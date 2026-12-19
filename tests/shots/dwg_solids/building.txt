@@ -1,0 +1,28 @@
+size 1366x900
+import ../tests/shots/dwg_solids/building.dxf
+fit
+frames 4
+shot plan.png
+run view.3d
+wait 2
+cam -8,-12,10 7,4,1.5
+frames 6
+shot 3d1.png
+cam 24,16,9 8,4,1.5
+frames 6
+shot 3d2.png
+cam 7,-6,-6 7,4,1.5
+frames 6
+shot 3d3.png
+run view.style_realistic
+frames 40
+shot real.png
+drawing-set
+open-sheet 1
+frames 8
+wait 1
+shot sheet1.png
+open-sheet 2
+frames 8
+wait 1
+shot sheet2.png

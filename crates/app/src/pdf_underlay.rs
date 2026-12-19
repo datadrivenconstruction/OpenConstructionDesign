@@ -103,7 +103,7 @@ mod tests {
         assert_eq!(pick, crate::shell::drawing_win::LevelPick::Existing(level));
         let ratio = a.drawing_form.pdf_ratio;
         assert_eq!(ratio, 100.0);
-        let read = crate::drawing::read_underlay_with(&file, None, ratio, 0, &|| false);
+        let read = crate::drawing::read_underlay_with(&file, None, ratio, 0, &Default::default());
         assert!(read.is_ok(), "{:?}", read.as_ref().err());
         let files = std::mem::take(&mut a.drawing_form.files);
         a.place_read(files.into_iter().map(|(f, l)| (f, l, read.clone())).collect());
