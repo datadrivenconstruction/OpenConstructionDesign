@@ -1081,9 +1081,18 @@ impl crate::WorkerCopy {
             return Ok(None);
         }
         for t in DERIVED {
-            let (a, b) = (rows_of(&m.db, &format!("temp.keep_{t}"))?, rows_of(&m.db, &format!("main.{t}"))?);
-            let (Some(a), Some(b)) = (a, b) else { continue };
-            if diff(&vec![(*t, a)], &vec![(*t, b)]).is_some() {
+            let Ok(n) = m.db.query_row(
+                &format!("SELECT (SELECT COUNT(*) FROM temp.keep_{t}) - (SELECT COUNT(*) FROM main.{t})"),
+                [],
+                |r| r.get::<_, i64>(0),
+            ) else {
+                continue;
+            };
+            // only rows that are not equal to the bit are read
+            let only = |a: &str, b: &str| rows_of(&m.db, &format!("(SELECT * FROM {a} EXCEPT SELECT * FROM {b})"));
+            let (keep, main) = (format!("temp.keep_{t}"), format!("main.{t}"));
+            let (a, b) = (only(&keep, &main)?.unwrap_or_default(), only(&main, &keep)?.unwrap_or_default());
+            if n != 0 || diff(&vec![(*t, a)], &vec![(*t, b)]).is_some() {
                 return Ok(None);
             }
         }

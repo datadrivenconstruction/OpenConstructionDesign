@@ -284,7 +284,9 @@ fn big_model_actions() {
     b.a.view3d = false;
     b.a.section = None;
     b.a.ed.replace_model(m).unwrap();
-    b.frame();
+    for _ in 0..5 {
+        b.frame();
+    }
     b.step("edit right after opening", |a| {
         let w = a.ed.walls[0].id;
         a.ed.run_op(set_heights(vec![w], 3.0)).unwrap();
