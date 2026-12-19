@@ -126,8 +126,8 @@ impl Model {
             }
             for (slab, ring) in &b.holes {
                 let cut = m.cut_slab_hole(*slab, ring);
-                if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
-                    eprintln!("MEP-CUT slab {slab} {ring:.3?} {:?}", cut.as_ref().err());
+                if let (Err(e), Some(_)) = (&cut, std::env::var_os("DDC_LAYOUT_TRACE")) {
+                    eprintln!("MEP-CUT slab {slab} {ring:.3?} {e:?}");
                 }
                 cut?;
             }
