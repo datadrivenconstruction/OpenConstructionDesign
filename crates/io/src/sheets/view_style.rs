@@ -467,7 +467,7 @@ mod tests {
     /// class drawn plain, and a cut that is no part of the building, stay plain.
     #[test]
     fn a_cut_of_an_unknown_material_gets_a_neutral_hatch() {
-        let mut st = plain();
+        let mut st = styled(StyleOverride::default());
         st.hatches.insert("zzz unknown".into(), "none".into());
         let ring = [vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]]];
         let lines = |m: &str, built: bool| {
