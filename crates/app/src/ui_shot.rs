@@ -95,6 +95,7 @@ const ACTIONS: &[&str] = &[
     "ai-wait",
     "ai-apply",
     "save",
+    "model",
     "reveal",
     "zoom",
     "frame-comps",
@@ -464,6 +465,27 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "fit" => app.plan.fit(&app.ed),
+            // a model built by editor tool calls (a JSON list of {"name", "args"}), saved and opened
+            "model" => {
+                let src = path(&s.arg);
+                let text = std::fs::read_to_string(&src).map_err(|e| err(&format!("{}: {e}", src.display())))?;
+                let list: Vec<serde_json::Value> = serde_json::from_str(&text).map_err(|e| err(&format!("{}: {e}", src.display())))?;
+                let calls: Vec<(String, serde_json::Value)> = list
+                    .iter()
+                    .map(|c| (c["name"].as_str().unwrap_or_default().to_string(), c["args"].clone()))
+                    .collect();
+                let stem = src.file_stem().and_then(|x| x.to_str()).unwrap_or("model");
+                let out = std::env::temp_dir().join(format!("ddc-shot-{stem}-{}.ddc", std::process::id()));
+                let rep = crate::ai::headless::run_calls(None, Some(&out), &calls);
+                if let Some((n, c)) = rep.calls.iter().enumerate().find(|(_, c)| c.is_error) {
+                    return Err(err(&format!("call {} ({}): {}", n + 1, calls[n].0, c.text)));
+                }
+                if !rep.saved {
+                    return Err(err(&rep.error.unwrap_or_else(|| "nothing was built".to_string())));
+                }
+                app.ed.open_project(&out).map_err(|e| err(&open_msg(&out, &e)))?;
+                app.plan.fit(&app.ed);
+            }
             "open" => {
                 let (c, sc, cam, fitted) = (
                     app.plan.center,
