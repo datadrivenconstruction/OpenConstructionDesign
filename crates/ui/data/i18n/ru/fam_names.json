@@ -168,5 +168,6 @@
  "fam.type.span": "пролёт",
  "fam.name.heat_generator": "Теплогенератор",
  "fam.name.cooling_cassette": "Охлаждающая кассета",
+ "fam.name.fire_water_entry": "Ввод противопожарного водопровода",
  "fam.name.water_entry": "Ввод воды"
 }
