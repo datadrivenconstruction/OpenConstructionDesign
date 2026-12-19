@@ -840,6 +840,19 @@ fn wet_rooms_past_the_limit_are_named() {
     assert_eq!(super::set_levels(&m).unwrap(), super::dset::tag_levels(&m).unwrap());
 }
 
+/// Whether segment `a`-`b` runs through box `r` (sampled at a twentieth of a millimetre).
+fn crosses_box(a: [f64; 2], b: [f64; 2], r: &[f64; 4]) -> bool {
+    if a[0].max(b[0]) <= r[0] || a[0].min(b[0]) >= r[2] || a[1].max(b[1]) <= r[1] || a[1].min(b[1]) >= r[3] {
+        return false;
+    }
+    let n = ((b[0] - a[0]).hypot(b[1] - a[1]) / 0.05).ceil().max(1.0) as usize;
+    (0..=n).any(|i| {
+        let t = i as f64 / n as f64;
+        let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        p[0] > r[0] && p[0] < r[2] && p[1] > r[1] && p[1] < r[3]
+    })
+}
+
 /// The level and height marks of every section and elevation of the samples stand clear: no
 /// other text of the view on their labels and no line through them (ground, roof, slab, marks).
 #[test]
@@ -872,7 +885,7 @@ fn level_and_height_labels_stand_clear_of_texts_and_lines() {
                     match other {
                         Mark::Text { pos, h, rot, s: o, .. } => {
                             // texts also keep a quarter of a letter apart: none crowds a mark
-                            let (q, g) = (rect(*pos, *h, *rot, o), h * super::annot::CLEAR / 2.0);
+                            let (q, g) = (rect(*pos, *h, *rot, o), h * 0.25);
                             let q = [q[0] - g, q[1] - g, q[2] + g, q[3] + g];
                             if q[0] < r[2] && r[0] < q[2] && q[1] < r[3] && r[1] < q[3] {
                                 bad.push(format!("{} sheet {id}: '{t}' on text '{o}'", s.key()));
@@ -883,7 +896,7 @@ fn level_and_height_labels_stand_clear_of_texts_and_lines() {
                             if *closed && pts.len() > 2 {
                                 segs.push((pts[pts.len() - 1], pts[0]));
                             }
-                            if segs.iter().any(|(a, b)| ddc_geom::label::inside_len(*a, *b, &r) > 0.05) {
+                            if segs.iter().any(|(a, b)| crosses_box(*a, *b, &r)) {
                                 bad.push(format!("{} sheet {id}: '{t}' crossed by a line of layer {l}", s.key()));
                             }
                         }
