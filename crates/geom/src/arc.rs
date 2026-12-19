@@ -1020,7 +1020,8 @@ pub fn arc_bodies(
     let q = wall_quantities(s, bulge, rings, openings, 0)?;
     let total: f64 = s.layers.iter().map(|l| l.thickness).sum();
     let (r_a, r_b) = (ax.radius_at(s.offset0), ax.radius_at(s.offset0 + total));
-    let (r_in, r_out) = (r_a.min(r_b) - 1e-3, r_a.max(r_b) + 1e-3);
+    // the inner face is drawn with chords that come up to CHORD_SAG closer to the centre
+    let (r_in, r_out) = (r_a.min(r_b) - CHORD_SAG - 1e-3, r_a.max(r_b) + 1e-3);
     let cutters: Vec<Cutter> = openings
         .iter()
         .map(|o| Cutter {
@@ -1226,7 +1227,7 @@ mod tests {
         let q = wall_quantities(&s, 1.0, &w.rings[0], &[o], 0).unwrap();
         // faces at 2.9 and 3.1 m, the door 1 m wide and 2 m high between parallel sides
         let cut = 2.0 * (disc_band(3.1, 1.0) - disc_band(2.9, 1.0));
-        near(cut, 0.803_755_078, 1e-9);
+        near(cut, 0.401_877_539, 1e-9);
         near(q[0].volume, 1.8 * PI - cut, 1e-12);
         let bodies = arc_bodies(&s, 1.0, &w.rings[0], &[o], Tol::default()).unwrap();
         let v: f64 = bodies[0].iter().map(|b| b.as_ref().unwrap().volume).sum();
