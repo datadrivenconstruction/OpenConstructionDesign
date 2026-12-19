@@ -1009,35 +1009,19 @@ impl Grow<'_> {
         if self.rules.free_tees {
             return self.gap;
         }
-        // the bodies of two tees touch at most
-        let main = self.main_of(owner);
-        let tees = if main > 0.0 { 2.0 * main + 0.05 } else { f64::INFINITY };
-        owner.map_or(self.gap, |b| self.held[b].lane.min_leg.max(self.held[b].lane.tee_leg)).min(self.gap).min(tees)
-    }
-
-    /// Half the body of a tee on the main `owner` is; not above 0 where the tree has one size.
-    fn main_of(&self, owner: Option<usize>) -> f64 {
-        owner.map_or(self.sizing.map_or(f64::NEG_INFINITY, |z| z.source), |b| self.held[b].lane.main)
+        owner.map_or(self.gap, |b| self.held[b].lane.min_leg.max(self.held[b].lane.tee_leg)).min(self.gap)
     }
 
     fn add(&mut self, a: V3, b: V3, owner: Option<usize>) {
         let gap = self.gap_of(owner);
         let off = match self.rules.free_tees {
-            // an elbow, then half the tee
-            true => owner.map_or(self.rules.tangent, |b| self.held[b].lane.tangent) + self.main_of(owner).max(0.0),
-            false => match (owner, self.main_of(owner)) {
-                (Some(b), main) if main > 0.0 => (self.held[b].lane.tangent + main + 0.05).min(self.gap),
-                _ => gap,
-            },
+            true => owner.map_or(self.rules.tangent, |b| self.held[b].lane.tangent),
+            false => gap,
         };
-        let body = self.main_of(owner).max(0.0);
         let margin = |p: V3| {
             // a straight split at a tee goes on there: it is no bend
             let off = if self.splits.iter().any(|q| (p - *q).len() < 1e-9) { gap } else { off };
-            // where it tees into a wider main that tee reaches farther than an elbow
-            let met = self.segs.iter().filter(|x| body > 0.0 && x.owner != owner && seg_seg_dist(p, p, x.a, x.b) < 1e-6);
-            let off = met.map(|x| self.main_of(x.owner) + body + 0.05).fold(off, f64::max);
-            self.port_runs.iter().filter(|(q, _)| (p - *q).len() < 1e-9).fold(off, |m, &(_, l)| m.max(l + body))
+            self.port_runs.iter().filter(|(q, _)| (p - *q).len() < 1e-9).fold(off, |m, &(_, l)| m.max(l))
         };
         let axis = axis_of(b - a).map(|d| (d / 2) as usize).filter(|k| !(self.rules.level_tees && *k == 2));
         let mut part = Part { a, b, owner, margin: (margin(a), margin(b)), gap, axis, open: vec![] };
