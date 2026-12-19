@@ -442,7 +442,6 @@ fn fs_ghost(i: VOut) -> @location(0) vec4<f32> {
     let up = 0.92 + 0.08 * abs(n.z);
     let pale = mix(vec3<f32>(0.62, 0.66, 0.72), vec3<f32>(0.20, 0.23, 0.28), u.params.x) * up;
     let a = -cat_cov(i.tag) * (1.0 + 1.5 * turn * turn);
-    if (is_selected(i.elem)) { return vec4<f32>(u.accent.xyz, 0.35); }
     return vec4<f32>(pale, a);
 }
 

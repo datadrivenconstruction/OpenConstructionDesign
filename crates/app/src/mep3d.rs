@@ -1795,7 +1795,7 @@ mod tests {
         demo(&mut ed).unwrap();
         let first = ed.level;
         let up = ed.model.add_level("Scene T2", ed.elevation + 3.0).unwrap();
-        for name in ["Table", "Radiator"] {
+        for name in ["Table", "Centrifugal Pump"] {
             let fam = ed.model.load_library_family(name).unwrap();
             let t = ed.model.comp_types(fam).unwrap()[0].0;
             for (i, lv) in [first, up].into_iter().enumerate() {
