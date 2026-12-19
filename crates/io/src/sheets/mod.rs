@@ -16,6 +16,7 @@ mod anno;
 mod annot;
 mod arrange;
 mod declutter;
+mod detail_hatch;
 mod dset;
 mod dset_area;
 mod dset_audit;
@@ -1135,7 +1136,9 @@ pub fn compose_stamped(
                         if under {
                             pen.fill(rs.clone(), 255, CUT);
                         }
-                        hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch);
+                        if !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch) {
+                            hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch);
+                        }
                     }
                     for r in rs {
                         pen.line(r, true, wt.cut, CUT);
