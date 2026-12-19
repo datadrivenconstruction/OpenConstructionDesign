@@ -198,7 +198,8 @@ fn a_hole_leaving_a_curved_wall_is_refused_with_its_room() {
         assert_eq!(m.opening_fit_rejection(w, &o).unwrap().is_none(), fits, "{along} {width}");
         assert_eq!(m.add_opening_typed(w, &o, Swing::default(), None).is_ok(), fits, "{along} {width}");
     }
-    // the same wall straight needs nothing beyond the opening
+    // a straight wall needs nothing beyond the opening
+    let (mut m, _, w, _) = wall(1.4, 2.4);
     m.set_wall_bulge(w, 0.0).unwrap();
     assert_eq!(m.opening_margin(w, 0.9).unwrap(), 0.0);
     assert!(m.opening_fits(w, &door(0.0, 0.9)).is_ok());

@@ -1291,28 +1291,30 @@ pub(crate) mod tests {
         assert!((v.bbox[3] - 5.0).abs() < 2e-3, "{:?}", v.bbox);
         let area: f64 = rings.iter().map(|r| area(r).abs()).sum();
         let full = std::f64::consts::PI / 2.0 * (25.0 - 4.8 * 4.8);
-        let gap = 0.9 / 5.0 * (25.0 - 4.8 * 4.8) / 2.0;
+        // The gap has parallel sides 0.9 apart: between circles of 5 and 4.8 m it is the difference
+        // of two half bands, half * sqrt(r^2 - half^2) + r^2 asin(half / r).
+        let band = |r: f64| 0.45 * (r * r - 0.45 * 0.45).sqrt() + r * r * (0.45 / r).asin();
+        let gap = band(5.0) - band(4.8);
         assert!(
             (area - (full - gap)).abs() < 2e-3,
             "{area} vs {}",
             full - gap
         );
-        // The door hinge is on the arc at s=12.
+        // The door hinge is on a face of the opening's straight axis: the chord of the gap,
+        // square to the radius at s = 12.45.
         let leaf = v.prims.iter().find_map(|p| match p {
             ViewPrim::DoorLeaf { a, .. } => Some(*a),
             _ => None,
         });
         let h = leaf.unwrap();
-        let rad = (h.0 * h.0 + h.1 * h.1).sqrt();
+        let (sn, cs) = (12.45f64 / 5.0).sin_cos();
+        let (out, along) = (h.0 * cs + h.1 * sn, h.1 * cs - h.0 * sn);
+        let chord = (25.0f64 - 0.45 * 0.45).sqrt();
         assert!(
-            (rad - 4.8).abs() < 1e-9 || (rad - 5.0).abs() < 1e-9,
-            "{rad}"
+            (out - chord).abs() < 1e-9 || (out - (chord - 0.2)).abs() < 1e-9,
+            "{out}"
         );
-        let ang = h.1.atan2(h.0);
-        assert!(
-            (ang - 12.0 / 5.0).abs() < 1e-9 || (ang - 12.9 / 5.0).abs() < 1e-9,
-            "{ang}"
-        );
+        assert!((along.abs() - 0.45).abs() < 1e-9, "{along}");
         // No dimensions are built along arc walls; the overall extent exists.
         assert_eq!(v.count(|p| matches!(p, ViewPrim::Dim { chain: 0, .. })), 0);
     }
