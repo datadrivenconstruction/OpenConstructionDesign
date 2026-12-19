@@ -484,6 +484,8 @@ struct FrameKey {
     /// The accumulation path: an HDR frame, the accumulation buffer at `out` size and bloom.
     hdr: bool,
     out: (u32, u32),
+    /// Element ids of the exact edge test (`MainSet::exact`); without it a texel stands in.
+    seen: bool,
 }
 
 #[cfg(feature = "gpu")]
@@ -1825,7 +1827,7 @@ impl Renderer {
         let l = &self.layouts;
         let (frame, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
             let depth1 = target(device, "ddc-depth1", size, DEPTH, 1, sampled);
-            let seen = target(device, "ddc-seen", size, SEEN, 1, sampled);
+            let seen = target(device, "ddc-seen", if key.seen { size } else { (1, 1) }, SEEN, 1, sampled);
             let ao = target(device, "ddc-ao", ao_size, AO, 1, sampled);
             let fmt = key.format();
             let msaa =
@@ -1969,6 +1971,7 @@ impl Renderer {
                 shadow_px: self.shadow_map.as_ref().map_or(1, |m| m.0),
                 hdr,
                 out: if hdr { full } else { (0, 0) },
+                seen: fx.looks,
             };
             self.ensure_frame(device, want);
             if let Some(f) = self.frame.as_ref() {
