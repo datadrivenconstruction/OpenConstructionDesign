@@ -40,6 +40,7 @@ mod doc_lang_tests;
 mod issue;
 mod print;
 mod print_job;
+pub(crate) use print_job::write_or_beside;
 mod print_view;
 mod props;
 pub mod rev_cloud;
@@ -428,10 +429,8 @@ pub(crate) fn with_doc_ctx<R>(ed: &Editor, f: impl FnOnce(&Ctx) -> R) -> R {
 /// Every table a sheet can carry: its key and its name in the document language.
 pub(crate) fn table_items(ed: &Editor) -> Vec<(String, String)> {
     let named = |k: String| {
-        let t = match io::DOCUMENTS.contains(&k.as_str()) {
-            true => with_doc_ctx(ed, |c| document_title(&k, c.text)),
-            false => item_title(ed, &k, false),
-        };
+        let own = with_doc_ctx(ed, |c| io::document_title(&ed.model, &k, c.text));
+        let t = own.unwrap_or_else(|| item_title(ed, &k, false));
         (k, t)
     };
     place_items(ed, false)
@@ -441,10 +440,6 @@ pub(crate) fn table_items(ed: &Editor) -> Vec<(String, String)> {
             Payload::View(..) => None,
         })
         .collect()
-}
-
-fn document_title(key: &str, text: &dyn Fn(&str) -> String) -> String {
-    text(if key == io::SPECIFICATION { "doctext.specification" } else { "doctext.description" })
 }
 
 /// Sheet `id` composed as the canvas draws it, in the project's document language.
@@ -760,7 +755,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         .chain(std::iter::once(io::AREA_PLAN.to_string()))
         .chain(io::SET_BLOCKS.iter().map(|k| k.to_string()))
         .chain(std::iter::once(io::OPENING_TYPES.to_string()))
-        .chain(io::DOCUMENTS.iter().map(|k| k.to_string()));
+        .chain(io::documents(&ed.model).unwrap_or_default());
     for key in keys {
         let label = item_title(ed, &key, ru);
         out.push((Payload::Schedule(key), label, String::new()));
@@ -801,9 +796,7 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
         io::AREA_PLAN => msg(ru, "area_plan.title", &[]),
         io::OPENING_TYPES => msg(ru, "dset.sheet.openings", &[]),
         k if io::SET_BLOCKS.contains(&k) => msg(ru, &format!("dset.{k}.title"), &[]),
-        io::DESCRIPTION => msg(ru, "doctext.description", &[]),
-        io::SPECIFICATION => msg(ru, "doctext.specification", &[]),
-        _ => key.to_string(),
+        _ => io::document_title(&ed.model, key, &|k| msg(ru, k, &[])).unwrap_or_else(|| key.to_string()),
     }
 }
 

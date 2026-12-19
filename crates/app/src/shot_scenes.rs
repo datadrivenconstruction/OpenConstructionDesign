@@ -810,6 +810,71 @@ fn arc_openings(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
+/// The sample house with what a set of text documents speaks of: project data, strip footings,
+/// water, drainage and heating, properties of walls and doors, and facts a person gave.
+pub fn doc_house(ed: &mut Editor, lang: ddc_ui::i18n::Lang) -> Result<(), String> {
+    use ddc_model::{
+        DocTexts, MepDomain, MepSection, MepShape, OwnDoc, ProjectInfo, RunSpec, Stated, StripFootingSpec, SystemKind,
+    };
+    let e = |e: ddc_model::Error| e.to_string();
+    let mut m = crate::help::sample::build_in(lang).map_err(e)?;
+    let levels: Vec<i64> = m.level_list().map_err(e)?.into_iter().map(|l| l.0).collect();
+    let l1 = *levels.first().ok_or("no level")?;
+    m.set_project_info(&ProjectInfo {
+        name: "House 12 × 9".into(),
+        number: "2026-014".into(),
+        address: "14 Mill Lane".into(),
+        client: "J. Miller".into(),
+        organization: "Studio North".into(),
+        author: "A. Planner".into(),
+        issue_date: "2026-12-09".into(),
+        ..Default::default()
+    })
+    .map_err(e)?;
+    let (w, d) = crate::help::sample::SIZE;
+    let ring = rect(0.0, 0.0, w, d);
+    let strips: Vec<StripFootingSpec> = (0..4)
+        .map(|k| StripFootingSpec {
+            level: l1,
+            wall: None,
+            a: ring[k],
+            b: ring[(k + 1) % 4],
+            bulge: 0.0,
+            width: 0.6,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: -0.4,
+            material: "concrete".into(),
+        })
+        .collect();
+    m.add_strip_footings(&strips).map_err(e)?;
+    let runs: [(SystemKind, f64, &[(f64, f64, f64)]); 3] = [
+        (SystemKind::ColdWater, 0.025, &[(6.5, 8.6, 0.3), (11.5, 8.6, 0.3), (11.5, 5.5, 0.3)]),
+        (SystemKind::Sanitary, 0.11, &[(6.5, 8.3, 0.2), (11.2, 8.3, 0.1)]),
+        (SystemKind::Heating, 0.02, &[(0.5, 0.5, 0.1), (11.5, 0.5, 0.1), (11.5, 4.5, 0.1)]),
+    ];
+    for (kind, dia, path) in runs {
+        let name = crate::tr_in(lang, &format!("mep.kind.{}", kind.name()), &[]);
+        let sys = m.add_mep_system(&name, kind).map_err(e)?;
+        let section = MepSection::new(MepDomain::Pipe, MepShape::Round { d: dia });
+        m.add_mep_run(&RunSpec::new(sys, l1, section, path.to_vec())).map_err(e)?;
+    }
+    let mut texts = DocTexts::default();
+    for (id, value) in [("site.plot", "214/7"), ("structure.strength", "C25/30"), ("structure.loads", "2.0 kN/m²")] {
+        texts.stated.insert(id.into(), Stated { label: String::new(), value: value.into() });
+    }
+    if lang == ddc_ui::i18n::Lang::En {
+        // a document nobody foresaw, as the assistant makes it
+        let chapters = ["building", "Fire safety", "Access", "openings"].map(String::from).to_vec();
+        texts.documents.insert("doc:permit".into(), OwnDoc { title: "Permit report".into(), chapters });
+        let prose = "The house has {building.storeys} storeys and a net area of {areas.net}. The stair is the only \
+                     way out of the upper storey.";
+        texts.texts.insert("Fire safety".into(), prose.into());
+    }
+    m.set_doc_texts(&texts).map_err(e)?;
+    ed.adopt_untitled(m, Some(l1)).map_err(e)
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -837,6 +902,26 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_document_house_has_services_structure_and_a_roof() {
+        use ddc_io::sheets as io;
+        let mut ed = Editor::new_in_memory().unwrap();
+        doc_house(&mut ed, ddc_ui::i18n::Lang::En).unwrap();
+        let text = |k: &str| crate::tr_in(ddc_ui::i18n::Lang::En, k, &[]);
+        let d = io::document(&ed.model, io::DESCRIPTION, io::LengthUnits::Metric, &text).unwrap();
+        for id in ["construction.roof", "structure.columns", "structure.beams", "structure.strips", "site.plot"] {
+            let row = d.sections.iter().flat_map(|s| &s.rows).find(|r| r.id == id);
+            assert!(matches!(row.map(|r| &r.fact), Some(io::Fact::Known(_) | io::Fact::Stated(_))), "{id}: {row:?}");
+        }
+        let services = d.sections.iter().find(|s| s.id == "services").unwrap();
+        assert!(services.rows.iter().filter(|r| r.id.starts_with("services.system.")).count() >= 4);
+        assert!(d.unsourced.is_empty(), "{:?}", d.unsourced);
+        for k in io::documents(&ed.model).unwrap() {
+            assert!(crate::doc_export::pdf(&ed, &[k.as_str()]).unwrap().starts_with(b"%PDF"), "{k}");
+            assert!(crate::doc_export::docx(&ed, &[k.as_str()]).unwrap().starts_with(b"PK"), "{k}");
+        }
+    }
 
     fn cyr(s: &str) -> bool {
         s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c))

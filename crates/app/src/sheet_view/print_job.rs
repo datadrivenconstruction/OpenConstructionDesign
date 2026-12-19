@@ -142,7 +142,7 @@ fn stage(target: &Path, bytes: &[u8]) -> std::io::Result<PathBuf> {
 
 /// Like `write_atomic`, but a file that cannot be replaced (open in a viewer) does not lose
 /// the work: it is written next to it under a free name, and that path is returned.
-fn write_or_beside(target: &Path, bytes: &[u8]) -> std::io::Result<Option<PathBuf>> {
+pub(crate) fn write_or_beside(target: &Path, bytes: &[u8]) -> std::io::Result<Option<PathBuf>> {
     let tmp = stage(target, bytes)?;
     let Err(first) = ddc_model::fs::rename(&tmp, target) else {
         return Ok(None);

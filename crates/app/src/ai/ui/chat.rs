@@ -1593,15 +1593,17 @@ fn log(
             Entry::DocsExport(card) => {
                 kit::card(ui, th, |ui| {
                     ui.label(
-                        RichText::new(cat.t("ai.export_docs.offer"))
+                        RichText::new(ddc_ui::rtl::display(&card.titles).into_owned())
                             .font(th.font(Role::Label))
                             .color(th.c("text.primary")),
                     );
-                    if let Some(s) = card.status(cat) {
+                    let first = (!card.in_project(&cx.ed.model)).then(|| cat.t("doctext.pdf.first"));
+                    if let Some(s) = first.clone().or_else(|| card.status(cat)) {
                         kit::caption(ui, th, &s);
                     }
-                    let label = cat.t(if card.saved() { "ai.export.saved" } else { "ai.export_docs.save" });
-                    if Button::secondary(&label).small().enabled(!card.saved()).show(ui, th).clicked() {
+                    let saved = cat.t("ai.export.saved");
+                    let label = if card.saved() { saved } else { crate::doc_export::save_label(cat) };
+                    if Button::secondary(&label).small().enabled(first.is_none() && card.idle()).show(ui, th).clicked() {
                         acts.push(Action::ExportDocs(i));
                     }
                 });
