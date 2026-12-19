@@ -4,7 +4,7 @@
 //! held in memory, and the first write error stops the job. Also what was and was not exported.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::File;
+use ddc_model::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -312,7 +312,7 @@ fn export_file_steps(
     let tmp = ["part", "kept", "post", "unit"].map(|x| PathBuf::from(format!("{}.{x}", path.display())));
     let done = post_steps(model, path, file_name, &ctl, opts, &tmp, on_step);
     for t in &tmp {
-        let _ = std::fs::remove_file(t);
+        let _ = ddc_model::fs::remove_file(t);
     }
     done
 }
@@ -333,7 +333,7 @@ fn stream_opts(len: u64) -> StreamOptions {
 }
 
 fn open_index(path: &Path, ctl: &Option<Arc<Progress>>) -> Result<StepFile, String> {
-    let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    let len = ddc_model::fs::metadata(path).map_err(|e| e.to_string())?.len();
     StepFile::open_with(path, &stream_opts(len), ctl.clone()).map_err(|e| match e {
         OpenError::Cancelled => CANCELLED.to_string(),
         e => format!("post-pass: {e}"),
@@ -405,13 +405,13 @@ fn post_steps(
     drop(f);
     w.finish()?;
     // the body is no longer needed: the disk holds two copies at most
-    let _ = std::fs::remove_file(part);
-    let _ = std::fs::remove_file(kept_at);
+    let _ = ddc_model::fs::remove_file(part);
+    let _ = ddc_model::fs::remove_file(kept_at);
     let mut fin: &Path = post_at.as_path();
     let unit = opts.length_unit.unwrap_or_default();
     if unit != super::units::LengthUnit::Metre {
         step("units", Some("job.kind.elements"))?;
-        let len = std::fs::metadata(post_at).map_err(|e| e.to_string())?.len();
+        let len = ddc_model::fs::metadata(post_at).map_err(|e| e.to_string())?.len();
         if let Some(c) = ctl {
             c.set_bytes(true);
             c.set_total(2 * len);
@@ -436,8 +436,8 @@ fn post_steps(
         c.set_bytes(true);
     }
     check_step_file(fin, ctl.as_ref())?;
-    std::fs::rename(fin, path).map_err(|e| e.to_string())?;
-    stats.bytes = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    ddc_model::fs::rename(fin, path).map_err(|e| e.to_string())?;
+    stats.bytes = ddc_model::fs::metadata(path).map_err(|e| e.to_string())?.len();
     Ok(stats)
 }
 
@@ -785,7 +785,7 @@ mod tests {
     #[test]
     fn the_hash_is_of_the_bytes() {
         let p = std::env::temp_dir().join(format!("ddc-o5-hash-{}.txt", std::process::id()));
-        std::fs::write(&p, b"abc").unwrap();
+        ddc_model::fs::write(&p, b"abc").unwrap();
         assert_eq!(
             file_sha256(&p).unwrap(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
@@ -795,7 +795,7 @@ mod tests {
     #[test]
     fn a_hash_stops_between_chunks_when_asked() {
         let p = std::env::temp_dir().join(format!("ddc-sv2-hash-{}.bin", std::process::id()));
-        std::fs::write(&p, vec![7u8; 5 << 20]).unwrap();
+        ddc_model::fs::write(&p, vec![7u8; 5 << 20]).unwrap();
         let polls = std::cell::Cell::new(0);
         let stop = || {
             polls.set(polls.get() + 1);
@@ -804,7 +804,7 @@ mod tests {
         assert_eq!(file_sha256_until(&p, &stop).unwrap(), None);
         assert_eq!(polls.get(), 3, "stopped at the third chunk, not at the end");
         assert!(file_sha256_until(&p, &|| false).unwrap().is_some());
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     fn at(schema: IfcSchema, unit: Option<super::super::units::LengthUnit>) -> super::super::post::IfcOptions {
@@ -829,14 +829,14 @@ mod tests {
         use super::super::units::LengthUnit;
         let (m, _) = model();
         let dir = std::env::temp_dir().join(format!("ddc-sv3-eq-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        ddc_model::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("m.ifc");
         let data = |t: &str| t.split_once("DATA;\n").unwrap().1.to_string();
         for schema in [IfcSchema::Ifc4, IfcSchema::Ifc4x3, IfcSchema::Ifc2x3] {
             for unit in [None, Some(LengthUnit::Millimetre), Some(LengthUnit::Foot)] {
                 let o = at(schema, unit);
                 let st = export_ifc_file_with(&m, &p, "m.ifc", None, &o).unwrap();
-                let file = std::fs::read_to_string(&p).unwrap();
+                let file = ddc_model::fs::read_to_string(&p).unwrap();
                 let (mem, notes) = crate::ifc::export_ifc_with(&m, &o).unwrap();
                 assert_eq!(data(&file), data(&mem), "{schema:?} {unit:?}");
                 assert_eq!(st.bytes, file.len() as u64);
@@ -844,14 +844,14 @@ mod tests {
                 assert!(temps_left(&dir).is_empty(), "{:?}", temps_left(&dir));
             }
         }
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = ddc_model::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn cancel_between_the_steps_of_a_save_leaves_no_file() {
         let (m, _) = model();
         let dir = std::env::temp_dir().join(format!("ddc-sv3-cancel-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        ddc_model::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("m.ifc");
         let o = at(IfcSchema::Ifc4, Some(super::super::units::LengthUnit::Millimetre));
         let c = Progress::new();
@@ -867,7 +867,7 @@ mod tests {
         assert!(shown[2..].iter().all(|d| d.starts_with("job.kind.")), "{shown:?}");
         assert_eq!(c.detail(), "job.kind.elements");
         assert!(c.counts().0 > 0 && c.is_bytes(), "{:?}", c.counts());
-        std::fs::remove_file(&p).unwrap();
+        ddc_model::fs::remove_file(&p).unwrap();
         for step in &seen {
             let c = Progress::new();
             let e = export_file_steps(&m, &p, "m.ifc", Some(c.clone()), &o, &mut |s| {
@@ -880,7 +880,7 @@ mod tests {
             assert!(!p.exists(), "{step}");
             assert!(temps_left(&dir).is_empty(), "{step}: {:?}", temps_left(&dir));
         }
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = ddc_model::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -11,7 +11,7 @@ use calamine::{Data, Reader, Xlsx};
 use super::book::{self, KeyRows};
 use super::{units, Col};
 
-type Book = Xlsx<std::io::BufReader<std::fs::File>>;
+type Book = Xlsx<std::io::BufReader<ddc_model::fs::File>>;
 
 /// A sheet is proposed when this share of the expected columns is in its header row.
 pub(crate) const MIN_PERCENT: usize = 80;

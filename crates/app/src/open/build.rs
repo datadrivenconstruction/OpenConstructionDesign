@@ -62,12 +62,28 @@ pub enum Done {
 /// working file is removed.
 pub struct Built {
     pub model: Model,
-    pub work: WorkFile,
+    /// `None` in the browser, where the model is in memory only.
+    pub work: Option<WorkFile>,
     pub source: PathBuf,
     pub level: Option<i64>,
     pub done: Done,
     /// Came from the import cache: nothing was read.
     pub cached: bool,
+}
+
+impl Built {
+    /// A project built by the browser's worker.
+    pub fn in_memory(model: Model, source: PathBuf) -> Self {
+        let level = imported_level(&model).or_else(|| crate::bigfile::open_level(&model));
+        Self { model, work: None, source, level, done: Done::Ifc, cached: false }
+    }
+}
+
+/// The model file `path` as the model of a new project, for the browser's worker.
+pub fn in_memory(path: &Path, c: &Arc<Progress>) -> Result<Model, String> {
+    let shared = Arc::default();
+    let read = if matches!(super::decide::ext(path).as_str(), "ifc" | "ifczip") { build_ifc } else { build_mesh };
+    read(path.to_path_buf(), shared, c).map(|b| b.model)
 }
 
 enum Kind {
@@ -103,7 +119,12 @@ impl Task {
 
     pub fn cancel(&self) {
         match self {
-            Task::Build(b) => b.job.cancel(),
+            Task::Build(b) => {
+                b.job.cancel();
+                // a busy worker hears nothing: it is ended
+                #[cfg(target_arch = "wasm32")]
+                crate::web_worker::cancel();
+            }
             Task::Underlay(u) => u.job.cancel(),
         }
     }
@@ -137,7 +158,12 @@ fn step(c: &Progress, done: u64, total: u64) -> Result<(), ddc_model::Error> {
 
 /// A new working file with an empty seeded model. The model is declared after the file so that
 /// on any early return it closes first.
-pub(crate) fn fresh(shared: &Mutex<Option<PathBuf>>) -> Result<(WorkFile, Model, i64), String> {
+pub(crate) fn fresh(shared: &Mutex<Option<PathBuf>>) -> Result<(Option<WorkFile>, Model, i64), String> {
+    if cfg!(target_arch = "wasm32") {
+        let mut model = Model::open(":memory:").map_err(|e| e.to_string())?;
+        let level = Editor::seed_model(&mut model).map_err(|e| e.to_string())?;
+        return Ok((None, model, level));
+    }
     let work = WorkFile::create().map_err(|e| e.to_string())?;
     // a crash in the middle must not offer this half-built file as lost work
     set_nothing_to_save(work.path(), true);
@@ -147,7 +173,7 @@ pub(crate) fn fresh(shared: &Mutex<Option<PathBuf>>) -> Result<(WorkFile, Model,
     if let Ok(mut s) = shared.lock() {
         *s = Some(work.path().to_path_buf());
     }
-    Ok((work, model, level))
+    Ok((Some(work), model, level))
 }
 
 /// The default level goes when the file brought its own, and a model without views gets the
@@ -261,7 +287,7 @@ fn from_cache(
     };
     Ok(Some(Built {
         model,
-        work,
+        work: Some(work),
         source: source.to_path_buf(),
         level,
         done,
@@ -483,10 +509,20 @@ pub fn start(a: &mut EditorApp, path: PathBuf) -> bool {
             return false;
         }
     };
+    if crate::web_io::unread(&path) && crate::bigfile::file_size(&path).is_some_and(|n| n > crate::web_io::MAX_WORKER) {
+        let size = crate::bigfile::file_size(&path).unwrap_or(0);
+        crate::web_io::too_big(a, &path, size, crate::web_io::MAX_WORKER);
+        return false;
+    }
     a.open.early.reset();
     let shared = a.open.early.path.clone();
     let p = path.clone();
     let (job, stages) = match kind {
+        #[cfg(target_arch = "wasm32")]
+        Kind::Ifc => (crate::web_worker::start(p), STAGES_IFC),
+        #[cfg(target_arch = "wasm32")]
+        Kind::Mesh => (crate::web_worker::start(p), STAGES_MESH),
+        #[cfg(not(target_arch = "wasm32"))]
         Kind::Ifc => {
             #[cfg(test)]
             let held = HOLD.with(|h| h.borrow_mut().take());
@@ -497,6 +533,7 @@ pub fn start(a: &mut EditorApp, path: PathBuf) -> bool {
             });
             (job, STAGES_IFC)
         }
+        #[cfg(not(target_arch = "wasm32"))]
         Kind::Mesh => (
             Job::spawn("job.title.import", move |c: &Arc<Progress>| {
                 build_mesh(p, shared, c)
@@ -510,8 +547,11 @@ pub fn start(a: &mut EditorApp, path: PathBuf) -> bool {
             STAGES_RVT,
         ),
     };
-    a.prefs.touch_recent(&path.to_string_lossy());
-    a.prefs.save();
+    // a file chosen in the page has no path to come back to
+    if !crate::web_files::in_browser() {
+        a.prefs.touch_recent(&path.to_string_lossy());
+        a.prefs.save();
+    }
     a.big.set_open(
         Task::Build(Box::new(BuildTask { job, stages })),
         path.file_name().map(|n| n.to_string_lossy().into_owned()),
@@ -688,7 +728,9 @@ pub fn adopt(a: &mut EditorApp, b: Built) {
         cached,
     } = b;
     // from here a crash leaves a recoverable untitled project
-    set_nothing_to_save(work.path(), false);
+    if let Some(w) = &work {
+        set_nothing_to_save(w.path(), false);
+    }
     if let Err(e) = a.ed.adopt_built(model, work, level) {
         failed(a, &e.to_string());
         return;
@@ -888,7 +930,7 @@ mod tests {
         // the working file goes with the value, whatever stage the worker stops in
         let shared = Mutex::new(None);
         let path = {
-            let (work, model, _) = fresh(&shared).unwrap();
+            let (work, model, _) = fresh(&shared).map(|(w, m, l)| (w.unwrap(), m, l)).unwrap();
             let p = work.path().to_path_buf();
             assert!(p.exists());
             drop(model);

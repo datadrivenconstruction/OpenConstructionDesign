@@ -4,7 +4,7 @@
 //! compression run on a worker thread. The queue between them is short, so at most a couple of
 //! sheets are held in memory. A failed sheet does not stop the batch; a file appears whole or not at all.
 
-use std::fs::File;
+use ddc_model::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -107,9 +107,9 @@ fn temp_beside(target: &Path) -> PathBuf {
 #[cfg(test)]
 pub(super) fn write_atomic(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = stage(target, bytes)?;
-    let renamed = std::fs::rename(&tmp, target);
+    let renamed = ddc_model::fs::rename(&tmp, target);
     if renamed.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+        let _ = ddc_model::fs::remove_file(&tmp);
     }
     renamed
 }
@@ -125,7 +125,7 @@ fn stage(target: &Path, bytes: &[u8]) -> std::io::Result<PathBuf> {
     match written {
         Ok(()) => Ok(tmp),
         Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
+            let _ = ddc_model::fs::remove_file(&tmp);
             Err(e)
         }
     }
@@ -135,17 +135,17 @@ fn stage(target: &Path, bytes: &[u8]) -> std::io::Result<PathBuf> {
 /// the work: it is written next to it under a free name, and that path is returned.
 fn write_or_beside(target: &Path, bytes: &[u8]) -> std::io::Result<Option<PathBuf>> {
     let tmp = stage(target, bytes)?;
-    let Err(first) = std::fs::rename(&tmp, target) else {
+    let Err(first) = ddc_model::fs::rename(&tmp, target) else {
         return Ok(None);
     };
     // a directory target is not a busy file: a name next to it does not work around it
     if !target.is_dir() {
         let other = free_name(target);
-        if std::fs::rename(&tmp, &other).is_ok() {
+        if ddc_model::fs::rename(&tmp, &other).is_ok() {
             return Ok(Some(other));
         }
     }
-    let _ = std::fs::remove_file(&tmp);
+    let _ = ddc_model::fs::remove_file(&tmp);
     Err(first)
 }
 
@@ -249,7 +249,7 @@ impl Book {
         match pdf {
             Ok(pdf) => Ok(Book { tmp, target, pdf }),
             Err(e) => {
-                let _ = std::fs::remove_file(&tmp);
+                let _ = ddc_model::fs::remove_file(&tmp);
                 Err(e)
             }
         }
@@ -258,7 +258,7 @@ impl Book {
     fn discard(self) {
         let Book { tmp, pdf, .. } = self;
         drop(pdf);
-        let _ = std::fs::remove_file(tmp);
+        let _ = ddc_model::fs::remove_file(tmp);
     }
 
     fn finish(self, ev: &Sender<Event>) {
@@ -271,18 +271,18 @@ impl Book {
             f.sync_all().map_err(|e| e.to_string())
         });
         if let Err(e) = closed {
-            let _ = std::fs::remove_file(&tmp);
+            let _ = ddc_model::fs::remove_file(&tmp);
             let _ = ev.send(Event::Failed(format!("{}: {e}", target.display())));
             return;
         }
-        let Err(first) = std::fs::rename(&tmp, &target) else {
+        let Err(first) = ddc_model::fs::rename(&tmp, &target) else {
             let _ = ev.send(Event::File);
             return;
         };
         // the work of the whole issue is not lost because of a file open in a viewer
         let other = free_name(&target);
-        if std::fs::rename(&tmp, &other).is_err() {
-            let _ = std::fs::remove_file(&tmp);
+        if ddc_model::fs::rename(&tmp, &other).is_err() {
+            let _ = ddc_model::fs::remove_file(&tmp);
             let _ = ev.send(io_failure(&target.display().to_string(), &first));
             return;
         }
@@ -344,6 +344,49 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
     let _ = ev.send(Event::Sheet { ok: ok.get() });
 }
 
+/// Writes the composed sheets: on a thread of its own, in the browser between two frames.
+struct Writer {
+    ev: Sender<Event>,
+    cancel: Arc<AtomicBool>,
+    book: Option<Book>,
+}
+
+impl Writer {
+    fn open(ev: Sender<Event>, cancel: Arc<AtomicBool>, single: Option<PathBuf>, credit: &(String, String)) -> Self {
+        let mut book = None;
+        if let Some(target) = single {
+            let shown = target.display().to_string();
+            match Book::open(target, credit) {
+                Ok(b) => book = Some(b),
+                Err(e) => drop(ev.send(Event::Failed(format!("{shown}: {e}")))),
+            }
+        }
+        Self { ev, cancel, book }
+    }
+
+    /// Does one message (`None`: the sender is gone). True once nothing more is to come.
+    fn take(&mut self, m: Option<ToWorker>) -> bool {
+        let cancelled = match m {
+            Some(_) if self.cancel.load(Ordering::Relaxed) => true,
+            Some(ToWorker::Sheet(w)) => {
+                write_sheet(&w, &mut self.book, &self.ev);
+                return false;
+            }
+            Some(ToWorker::Finish) => false,
+            None => true,
+        };
+        if let Some(b) = self.book.take() {
+            if cancelled {
+                b.discard();
+            } else {
+                b.finish(&self.ev);
+            }
+        }
+        let _ = self.ev.send(Event::Finished { cancelled });
+        true
+    }
+}
+
 fn worker(
     rx: Receiver<ToWorker>,
     ev: Sender<Event>,
@@ -351,30 +394,8 @@ fn worker(
     single: Option<PathBuf>,
     credit: (String, String),
 ) {
-    let mut book = None;
-    if let Some(target) = single {
-        let shown = target.display().to_string();
-        match Book::open(target, &credit) {
-            Ok(b) => book = Some(b),
-            Err(e) => drop(ev.send(Event::Failed(format!("{shown}: {e}")))),
-        }
-    }
-    let cancelled = loop {
-        match rx.recv() {
-            Ok(_) if cancel.load(Ordering::Relaxed) => break true,
-            Ok(ToWorker::Sheet(w)) => write_sheet(&w, &mut book, &ev),
-            Ok(ToWorker::Finish) => break false,
-            Err(_) => break true,
-        }
-    };
-    if let Some(b) = book {
-        if cancelled {
-            b.discard();
-        } else {
-            b.finish(&ev);
-        }
-    }
-    let _ = ev.send(Event::Finished { cancelled });
+    let mut w = Writer::open(ev, cancel, single, &credit);
+    while !w.take(rx.recv().ok()) {}
 }
 
 /// Issue result; the text is built in the UI language.
@@ -469,6 +490,8 @@ pub(super) struct PrintJob {
     pending: Option<ToWorker>,
     tx: Option<SyncSender<ToWorker>>,
     rx: Receiver<Event>,
+    /// Browser: no threads, `step` writes the waiting sheets itself.
+    here: Option<(Writer, Receiver<ToWorker>)>,
     cancel: Arc<AtomicBool>,
     /// The query covers all sheets: one per issue while the model does not change.
     refs: Option<(u64, io::SheetRefs)>,
@@ -496,15 +519,22 @@ impl PrintJob {
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = cancel.clone();
         let ev_panic = ev.clone();
+        let mut here = None;
         // writes the PDF files only; the model is not touched
-        let spawned = crate::jobs::spawn_guarded(
-            "sheet-print",
-            move || worker(work, ev, flag, single, credit),
-            move |msg| {
-                let _ = ev_panic.send(Event::Failed(msg));
-                let _ = ev_panic.send(Event::Finished { cancelled: true });
-            },
-        );
+        let spawned = if crate::web_files::in_browser() {
+            here = Some((Writer::open(ev, flag, single, &credit), work));
+            Ok(())
+        } else {
+            crate::jobs::spawn_guarded(
+                "sheet-print",
+                move || worker(work, ev, flag, single, credit),
+                move |msg| {
+                    let _ = ev_panic.send(Event::Failed(msg));
+                    let _ = ev_panic.send(Event::Finished { cancelled: true });
+                },
+            )
+            .map(drop)
+        };
         let mut out = Outcome {
             files: 0,
             cancelled: false,
@@ -531,6 +561,7 @@ impl PrintJob {
             pending: None,
             tx: Some(tx),
             rx,
+            here,
             cancel,
             refs: None,
             finish_sent: false,
@@ -559,6 +590,17 @@ impl PrintJob {
 
     pub(super) fn into_outcome(self) -> Outcome {
         self.out
+    }
+
+    fn write_here(&mut self) {
+        let Some((w, rx)) = self.here.as_mut() else { return };
+        let m = match rx.try_recv() {
+            Err(TryRecvError::Empty) => return,
+            m => m.ok(),
+        };
+        if w.take(m) {
+            self.here = None;
+        }
     }
 
     fn drain(&mut self) {
@@ -643,6 +685,7 @@ impl PrintJob {
     /// One step per frame: at least one sheet if the queue is free, then more until `budget` runs out.
     /// Returns true when the issue is finished.
     pub(super) fn step(&mut self, ed: &Editor, budget: Duration) -> bool {
+        self.write_here();
         self.drain();
         if self.finished || self.is_cancelling() {
             return self.finished;
@@ -825,6 +868,31 @@ mod tests {
         assert!(!dir.join("x.pdf").exists());
         only_temp_free(&dir);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Without threads the sheets are written between frames and the PDF is a download.
+    #[test]
+    fn the_page_prints_a_pdf_download() {
+        crate::web_files::play(true);
+        crate::web_files::downloaded();
+        let (ed, a, b) = two_sheets();
+        let target = crate::file_pick::Dlg::new().add_filter("PDF", &["pdf"]).set_file_name("set").save_file().unwrap();
+        let plan = plan_outputs(&ed, &Print::new(None), &[a, b], &target);
+        let mut job = PrintJob::start(plan, None, true);
+        let mut frames = 0;
+        while !job.step(&ed, Duration::ZERO) {
+            frames += 1;
+            assert!(frames < 50, "the print never ended");
+        }
+        let o = job.into_outcome();
+        assert_eq!((o.files, o.cancelled, o.clean()), (1, false, true), "{}", o.report(false));
+        let mut app = crate::shell::EditorApp::new(ed, None, "test".into());
+        crate::file_pick::frame(&mut app, &egui::Context::default());
+        let got = crate::web_files::downloaded();
+        crate::web_files::play(false);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].0, "set.pdf");
+        assert!(got[0].1.starts_with(b"%PDF") && got[0].1.len() > 500);
     }
 
     #[test]

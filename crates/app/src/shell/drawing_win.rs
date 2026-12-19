@@ -496,10 +496,10 @@ impl EditorApp {
                 }
             });
         });
-        if pick {
+        if pick || crate::file_pick::ready("ui:drawings") {
             if let Some(files) = crate::file_pick::Dlg::new()
                 .add_filter(crate::tr("dlg.dw.filter", &[]), drawing_exts())
-                .pick_files()
+                .pick_files_for("ui:drawings")
             {
                 let picks = self.assign_levels(files.len());
                 self.drawing_form.files = files.into_iter().zip(picks).collect();

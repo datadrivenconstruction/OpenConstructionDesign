@@ -229,13 +229,13 @@ struct Scan {
 }
 
 struct Pkg {
-    zip: zip::ZipArchive<std::fs::File>,
+    zip: zip::ZipArchive<ddc_model::fs::File>,
 }
 
 impl Pkg {
     fn scan(path: &Path) -> Result<Scan, String> {
         let unread = |e: &dyn std::fmt::Display| format!("{}: {e}", super::extra::UNREADABLE);
-        let f = std::fs::File::open(path).map_err(|e| unread(&e))?;
+        let f = ddc_model::fs::File::open(path).map_err(|e| unread(&e))?;
         let zip = zip::ZipArchive::new(f).map_err(|e| unread(&e))?;
         let mut pkg = Pkg { zip };
         let book = pkg.text("xl/workbook.xml").ok_or_else(|| unread(&"no xl/workbook.xml"))?;
@@ -431,7 +431,7 @@ fn col_num(r: &str) -> Option<usize> {
 /// package cannot be read (the loss check itself reports an unreadable book).
 pub(super) fn sheet_xmls(path: &Path, want: impl Fn(&str) -> bool) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    let Some(zip) = std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()) else {
+    let Some(zip) = ddc_model::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()) else {
         return out;
     };
     let mut pkg = Pkg { zip };

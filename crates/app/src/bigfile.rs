@@ -578,7 +578,7 @@ fn hold(p: &Path, c: &Progress) {
 
 /// One stat, no read: the loading window shows the size before the reader starts.
 pub(crate) fn file_size(p: &Path) -> Option<u64> {
-    std::fs::metadata(p).ok().map(|m| m.len())
+    ddc_model::fs::metadata(p).ok().map(|m| m.len())
 }
 
 /// Screenshots of the stage window: a job that never ends until it is cancelled.

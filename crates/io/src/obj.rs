@@ -107,8 +107,8 @@ pub fn write_file(set: &MeshSet, path: &Path, o: ObjOptions) -> Result<(), Strin
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "materials.mtl".into());
     let (obj, mtl) = write(set, &mtl_name, o)?;
-    std::fs::write(path, obj).map_err(|e| format!("{}: {e}", path.display()))?;
-    std::fs::write(&mtl_path, mtl).map_err(|e| format!("{}: {e}", mtl_path.display()))
+    ddc_model::fs::write(path, obj).map_err(|e| format!("{}: {e}", path.display()))?;
+    ddc_model::fs::write(&mtl_path, mtl).map_err(|e| format!("{}: {e}", mtl_path.display()))
 }
 
 /// MTL text into `(name, linear rgba)`.
@@ -340,7 +340,7 @@ pub fn read_file(path: &Path, o: ObjOptions, progress: Option<&Progress>) -> Res
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.1);
     }
-    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let b = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let text = String::from_utf8_lossy(&b);
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut mtl = |f: &str| -> Option<String> {
@@ -348,7 +348,7 @@ pub fn read_file(path: &Path, o: ObjOptions, progress: Option<&Progress>) -> Res
         if p.is_absolute() || p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
             return None;
         }
-        std::fs::read(dir.join(p)).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+        ddc_model::fs::read(dir.join(p)).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
     };
     read_str(&text, &path.display().to_string(), o, &mut mtl, progress)
 }

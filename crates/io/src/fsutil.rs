@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Durable replacement of a user file: the new content is written beside it, synced to the
 //! disk and renamed over it, so a failure or a power cut leaves the old file whole.
-use std::fs::{self, File, OpenOptions};
+use ddc_model::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -15,7 +15,33 @@ pub fn part_path(target: &Path) -> PathBuf {
 
 /// Flushes the content of `path` to the disk.
 pub fn sync_file(path: &Path) -> std::io::Result<()> {
-    OpenOptions::new().write(true).open(path)?.sync_all()
+    #[cfg(target_arch = "wasm32")]
+    let r = fs::metadata(path).map(|_| ());
+    #[cfg(not(target_arch = "wasm32"))]
+    let r = fs::OpenOptions::new().write(true).open(path)?.sync_all();
+    r
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use calamine::open_workbook;
+
+/// `calamine::open_workbook` over a file of the page.
+#[cfg(target_arch = "wasm32")]
+pub fn open_workbook<R, P>(path: P) -> Result<R, R::Error>
+where
+    R: calamine::Reader<std::io::BufReader<File>>,
+    P: AsRef<Path>,
+{
+    R::new(std::io::BufReader::new(File::open(path)?))
+}
+
+/// `Workbook::save`; in the browser the book goes to a file of the page.
+pub fn save_book(wb: &mut rust_xlsxwriter::Workbook, path: &Path) -> Result<(), rust_xlsxwriter::XlsxError> {
+    #[cfg(target_arch = "wasm32")]
+    let r = Ok(fs::write(path, wb.save_to_buffer()?)?);
+    #[cfg(not(target_arch = "wasm32"))]
+    let r = wb.save(path);
+    r
 }
 
 #[cfg(windows)]

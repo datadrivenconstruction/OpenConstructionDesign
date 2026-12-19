@@ -607,7 +607,7 @@ pub fn resolve_pending(app: &mut EditorApp, how: Resolution) {
 
 /// Export only the user's own changes (not all default keys).
 pub fn export_to(app: &EditorApp, path: &std::path::Path) -> std::io::Result<()> {
-    std::fs::write(path, app.quick.keys.overrides(&app.sh.reg).to_json())
+    ddc_model::fs::write(path, app.quick.keys.overrides(&app.sh.reg).to_json())
 }
 
 /// Read a key file into the preview; nothing changes until [`apply_import`]. An unreadable or
@@ -615,7 +615,7 @@ pub fn export_to(app: &EditorApp, path: &std::path::Path) -> std::io::Result<()>
 /// preview ends any recording, pending question or two-letter edit: capture() skips them while
 /// the preview waits, so a recording started earlier would hang.
 pub fn import_from(app: &mut EditorApp, path: &std::path::Path) -> Result<(), String> {
-    let t = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let t = ddc_model::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let k = UserKeys::from_json(&t)?;
     let file = path
         .file_name()
@@ -769,7 +769,7 @@ fn file_dialog(save: bool) -> Option<std::path::PathBuf> {
     if save {
         d.save_file()
     } else {
-        d.pick_file()
+        d.pick_file_for("ui:keys")
     }
 }
 
@@ -1030,6 +1030,9 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
         }
         Some((_, Act::Cancel)) => app.quick.keys_ui.seq_edit = None,
         None => {}
+    }
+    if crate::file_pick::ready("ui:keys") {
+        io = Some(false);
     }
     match io {
         Some(true) => {

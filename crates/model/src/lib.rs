@@ -266,6 +266,13 @@ pub use depth::{DepthSettings, Discipline, ElemDepth};
 pub mod recipe;
 pub use recipe::{Recipe, RecipeHeld, RecipePart};
 
+pub mod webfs;
+/// Files by path: `std::fs`, in the browser the page's own store with the same calls.
+#[cfg(not(target_arch = "wasm32"))]
+pub use std::fs;
+#[cfg(target_arch = "wasm32")]
+pub use webfs as fs;
+
 /// Process id for unique names and ids; 0 in the browser, where `std::process::id` panics
 /// (the clock and counters keep names apart there).
 pub fn process_id() -> u32 {
@@ -276,11 +283,10 @@ pub fn process_id() -> u32 {
     }
 }
 
-/// Temp folder; empty in the browser, where `std::env::temp_dir` panics (a file op there then
-/// fails with an error instead of stopping the editor).
+/// Temp folder; a folder of `webfs` in the browser, where `std::env::temp_dir` panics.
 pub fn temp_dir() -> std::path::PathBuf {
     if cfg!(target_arch = "wasm32") {
-        std::path::PathBuf::new()
+        std::path::PathBuf::from("/tmp")
     } else {
         std::env::temp_dir()
     }
@@ -815,6 +821,11 @@ impl Model {
     }
 
     fn open_with(path: &str, check: bool) -> Result<Self, Error> {
+        // SQLite has no files in the page: a file of the page's store opens in memory
+        #[cfg(target_arch = "wasm32")]
+        if let Ok(b) = fs::read(path) {
+            return Self::from_bytes(&b);
+        }
         let db = Connection::open(path)?;
         // a worker connection (mesh cache) may hold the write lock for a batch: wait, not fail
         db.busy_timeout(std::time::Duration::from_secs(5))?;

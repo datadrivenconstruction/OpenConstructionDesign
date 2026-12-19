@@ -271,6 +271,76 @@ impl<T: Send + 'static> Job<T> {
     }
 }
 
+impl<T> Job<T> {
+    /// A job done elsewhere (the browser's import worker): whoever does it reports through `ctl`
+    /// and sends the outcome.
+    pub fn outside(title: &'static str) -> (Self, std::sync::mpsc::Sender<Result<T, String>>) {
+        let (tx, rx) = channel();
+        let job = Self {
+            title,
+            ctl: Progress::new(),
+            rx,
+            started: Instant::now(),
+            eta: Eta::default(),
+            #[cfg(target_arch = "wasm32")]
+            deferred: None,
+        };
+        (job, tx)
+    }
+}
+
+type Later = Box<dyn FnOnce()>;
+thread_local! {
+    /// Browser: work that has a thread of its own on the desktop, with the frames it still waits.
+    static LATER: std::cell::RefCell<VecDeque<(u8, Later)>> = const { std::cell::RefCell::new(VecDeque::new()) };
+}
+
+/// [`spawn_guarded`] for work that only computes and sends its result: the browser has no threads,
+/// there it runs between two later frames, once the card that announces it was drawn.
+pub fn spawn_or_later<R, F, P>(name: &str, work: F, on_panic: P) -> std::io::Result<()>
+where
+    R: Send + 'static,
+    F: FnOnce() -> R + Send + 'static,
+    P: FnOnce(String) + Send + 'static,
+{
+    if crate::web_files::in_browser() {
+        LATER.with(|q| q.borrow_mut().push_back((2, Box::new(move || drop(work())))));
+        return Ok(());
+    }
+    spawn_guarded(name, work, on_panic).map(drop)
+}
+
+#[cfg(test)]
+thread_local! {
+    static NO_THREADS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Tests that play the page: threads asked for since the last call; in a page none of them starts.
+#[cfg(test)]
+pub(crate) fn threads_asked() -> Vec<String> {
+    NO_THREADS.with(|t| std::mem::take(&mut *t.borrow_mut()))
+}
+
+/// Once per frame: one waiting work at most. True while something waits: the caller asks for the
+/// next frame.
+pub fn run_later() -> bool {
+    let due = LATER.with(|q| {
+        let mut q = q.borrow_mut();
+        match q.front_mut() {
+            Some((0, _)) => q.pop_front().map(|w| w.1),
+            Some((n, _)) => {
+                *n -= 1;
+                None
+            }
+            None => None,
+        }
+    });
+    if let Some(f) = due {
+        f();
+    }
+    LATER.with(|q| !q.borrow().is_empty())
+}
+
 fn log_spawn(e: &std::io::Error) {
     eprintln!("job thread: {e}");
 }
@@ -355,6 +425,10 @@ where
 {
     install_panic_note();
     let name = name.to_string();
+    #[cfg(test)]
+    if crate::web_files::in_browser() {
+        NO_THREADS.with(|t| t.borrow_mut().push(name.clone()));
+    }
     #[cfg(test)]
     let inject = INJECT.with(|c| {
         let mut c = c.borrow_mut();

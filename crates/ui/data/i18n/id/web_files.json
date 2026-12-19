@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} ada di folder unduhan Anda. Simpan baik-baik: berkas ini adalah proyek Anda.",
+ "web_files.opened": "Dibuka: {name}",
+ "web_files.read_failed": "{name} tidak dapat dibaca: {why}",
+ "web_files.too_big": "{name} berukuran {size} MB, peramban menerima paling banyak {max} MB. Buka di program desktop.",
+ "web_files.worker_failed": "Memori peramban tidak cukup untuk berkas ini. Buka di program desktop.",
+ "web_files.ai_off": "AI memerlukan program desktop atau host yang terhubung. Buka proyek Anda di sana.",
+ "web_files.look": "Menyiapkan material dan cahaya"
+}

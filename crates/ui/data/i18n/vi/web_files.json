@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} nằm trong thư mục tải xuống. Hãy giữ lại: tệp này chính là dự án của bạn.",
+ "web_files.opened": "Đã mở: {name}",
+ "web_files.read_failed": "Không đọc được {name}: {why}",
+ "web_files.too_big": "{name} có dung lượng {size} MB, trình duyệt nhận tối đa {max} MB. Hãy mở bằng chương trình trên máy tính.",
+ "web_files.worker_failed": "Trình duyệt không đủ bộ nhớ cho tệp này. Hãy mở bằng chương trình trên máy tính.",
+ "web_files.ai_off": "AI cần chương trình trên máy tính hoặc máy chủ đã kết nối. Hãy mở dự án của bạn ở đó.",
+ "web_files.look": "Đang chuẩn bị vật liệu và ánh sáng"
+}

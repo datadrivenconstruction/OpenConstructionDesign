@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} is in your download folder. Keep it: this file is your project.",
+ "web_files.opened": "Opened: {name}",
+ "web_files.read_failed": "Could not read {name}: {why}",
+ "web_files.too_big": "{name} is {size} MB, the browser takes at most {max} MB. Open it in the desktop program.",
+ "web_files.worker_failed": "The browser has too little memory for this file. Open it in the desktop program.",
+ "web_files.ai_off": "AI needs the desktop program or a connected host. Open your project there to use it.",
+ "web_files.look": "Preparing materials and light"
+}

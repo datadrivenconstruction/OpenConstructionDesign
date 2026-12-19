@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} liegt in Ihrem Download-Ordner. Bewahren Sie die Datei auf: Sie ist Ihr Projekt.",
+ "web_files.opened": "Geöffnet: {name}",
+ "web_files.read_failed": "{name} konnte nicht gelesen werden: {why}",
+ "web_files.too_big": "{name} hat {size} MB, der Browser nimmt höchstens {max} MB. Öffnen Sie die Datei im Desktop-Programm.",
+ "web_files.worker_failed": "Der Browser hat zu wenig Speicher für diese Datei. Öffnen Sie sie im Desktop-Programm.",
+ "web_files.ai_off": "KI braucht das Desktop-Programm oder einen verbundenen Host. Öffnen Sie Ihr Projekt dort.",
+ "web_files.look": "Materialien und Licht werden vorbereitet"
+}

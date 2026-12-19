@@ -375,7 +375,7 @@ pub fn check_step(text: &str) -> Result<usize, String> {
 /// [`check_step`] of a file on disk, reading it as written. A file cut short has no end marker
 /// and fails here. `ctl` counts bytes and stops the check on cancel.
 pub fn check_step_file(path: &Path, ctl: Option<&Arc<Progress>>) -> Result<usize, String> {
-    let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let f = ddc_model::fs::File::open(path).map_err(|e| e.to_string())?;
     if let Some(c) = ctl {
         c.set_total(f.metadata().map_err(|e| e.to_string())?.len());
     }
@@ -660,7 +660,7 @@ mod tests {
 
     fn file(tag: &str, body: &str) -> std::path::PathBuf {
         let p = std::env::temp_dir().join(format!("ddc-o5-step-{tag}-{}.ifc", std::process::id()));
-        std::fs::write(&p, body).unwrap();
+        ddc_model::fs::write(&p, body).unwrap();
         p
     }
 

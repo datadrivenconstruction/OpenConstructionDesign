@@ -55,11 +55,11 @@ impl AttachData {
 }
 
 pub fn load(path: &Path, id: u32) -> Result<AttachData, String> {
-    let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    let len = ddc_model::fs::metadata(path).map_err(|e| e.to_string())?.len();
     if len > attach::MAX_BYTES {
         return Err(format!("file is too big ({} MB at most)", attach::MAX_BYTES >> 20));
     }
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
     let name = path.file_name().map_or_else(|| "file".into(), |n| n.to_string_lossy().into_owned());
     let mut d = from_bytes(&name, bytes, id)?;
     d.path = Some(path.to_path_buf());

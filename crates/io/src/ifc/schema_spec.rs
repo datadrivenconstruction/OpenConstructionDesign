@@ -85,7 +85,7 @@ impl IfcSchema {
     pub fn of_file(path: &std::path::Path) -> Option<Self> {
         use std::io::Read;
         let mut head = Vec::new();
-        let f = std::fs::File::open(path).ok()?;
+        let f = ddc_model::fs::File::open(path).ok()?;
         f.take(64 * 1024).read_to_end(&mut head).ok()?;
         Self::of_header(&String::from_utf8_lossy(&head))
     }
