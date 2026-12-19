@@ -151,6 +151,10 @@ pub fn after_apply(app: &mut EditorApp, o: Outputs) {
 }
 
 /// The run whose window is closed, as a background task.
+pub(crate) fn running() -> bool {
+    with(|s| s.run.as_ref().is_some_and(|r| !r.finished()))
+}
+
 pub fn unseen_run() -> Option<crate::jobs::JobView> {
     with(|s| s.run.as_ref().filter(|r| !s.shown && !r.finished()).map(Run::as_job))
 }
@@ -171,6 +175,9 @@ pub fn show_again() {
 /// Every frame: the run moves on whether or not the window is shown.
 pub fn frame(ctx: &egui::Context, app: &mut EditorApp) {
     let ru = app.sh.cat.lang == Lang::Ru;
+    if running() {
+        crate::drawing::sheets::sync(app, false);
+    }
     let mut st = with(std::mem::take);
     if let Some(run) = &mut st.run {
         if !run.finished() {

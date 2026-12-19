@@ -355,6 +355,8 @@ pub struct Editor {
     pub(crate) loose_rails: crate::status::Kept,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
+    /// The reference drawings that go on sheets and in print.
+    pub(crate) underlays: crate::drawing::sheets::OnSheets,
     /// Grows on every model change (for rebuilding 3D).
     pub revision: u64,
     /// `levels()` result keyed by (revision, total_changes).
@@ -591,6 +593,7 @@ impl Editor {
             room_watch: Default::default(),
             loose_rails: Default::default(),
             undo_kept: vec![],
+            underlays: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
             markers_memo: Default::default(),

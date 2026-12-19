@@ -105,6 +105,8 @@ pub struct ViewCtx {
     /// Chips the person took out of the context: the note of the turn leaves them out.
     pub hide_view: bool,
     pub hide_level: bool,
+    /// The placed underlays, for `underlay_on_sheets`; never part of the prompt.
+    pub underlays: Vec<super::view_tools::UnderlayInfo>,
     /// The saved project file, for the version history tools; never part of the prompt.
     pub project: Option<PathBuf>,
 }

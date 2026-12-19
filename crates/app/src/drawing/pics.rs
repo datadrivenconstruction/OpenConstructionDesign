@@ -15,6 +15,9 @@ use crate::jobs::{Job, Poll};
 /// Texture memory of all pictures together, and of one, bytes.
 const LIMIT: usize = 256 << 20;
 const LIMIT_ONE: usize = LIMIT / 4;
+/// The same for one picture of a printed page.
+const PRINT_SIDE: usize = 8192;
+const PRINT_BYTES: usize = 128 << 20;
 /// What a picture gets when the others in view leave less.
 const LEAST: usize = 1 << 20;
 
@@ -22,6 +25,8 @@ type Pixels = (usize, usize, Vec<u8>);
 
 struct Pic {
     file: Arc<Vec<u8>>,
+    /// Grey and pale, as "grey and thin" prints it.
+    pale: bool,
     tex: Option<TextureHandle>,
     bytes: usize,
     /// Longest side asked for last; 0 before the first time.
@@ -41,10 +46,30 @@ impl Pic {
 }
 
 #[derive(Default)]
-pub(super) struct Cache {
+pub(crate) struct Cache {
     pics: Vec<Pic>,
-    job: Option<(Arc<Vec<u8>>, Job<Pixels>)>,
+    job: Option<(Arc<Vec<u8>>, bool, Job<Pixels>)>,
     frame: u64,
+    /// Pass of the window that counted `frame` last.
+    pass: Option<u64>,
+}
+
+thread_local! {
+    /// One cache, hence one limit, for the plan and the sheets.
+    static SHARED: std::cell::RefCell<Cache> = std::cell::RefCell::default();
+}
+
+pub(crate) fn with<R>(f: impl FnOnce(&mut Cache) -> R) -> R {
+    SHARED.with(|c| f(&mut c.borrow_mut()))
+}
+
+/// Pixels for a printed page. Never on the UI thread.
+pub(crate) fn for_print(file: &[u8], side: usize, pale: bool) -> Option<ddc_io::pdf::PdfImage> {
+    let (w, h, mut rgba) = decode(file, side, PRINT_SIDE, PRINT_BYTES)?;
+    if pale {
+        fade(&mut rgba);
+    }
+    Some(ddc_io::pdf::PdfImage { width: w as u32, height: h as u32, rgba })
 }
 
 #[cfg(test)]
@@ -65,6 +90,14 @@ fn decode(file: &[u8], side: usize, max: usize, bytes: usize) -> Option<Pixels> 
         k += 1;
     }
     Some(shrink(w, h, px, k))
+}
+
+/// Grey, and half way to white.
+fn fade(rgba: &mut [u8]) {
+    for p in rgba.chunks_exact_mut(4) {
+        let y = (u32::from(p[0]) * 299 + u32::from(p[1]) * 587 + u32::from(p[2]) * 114) / 1000;
+        p[..3].fill((127 + y / 2).min(255) as u8);
+    }
 }
 
 /// RGBA made `k` times smaller by averaging.
@@ -91,22 +124,35 @@ fn shrink(w: usize, h: usize, px: Vec<u8>, k: usize) -> Pixels {
 }
 
 impl Cache {
-    /// Start of a frame: forgets pictures no drawing uses any more and takes what the worker
-    /// has ready.
-    pub(super) fn keep(&mut self, list: &[Drawing], ctx: &egui::Context) {
-        self.frame += 1;
-        let used = |f: &Arc<Vec<u8>>| list.iter().any(|d| d.u.images.iter().any(|i| Arc::ptr_eq(&i.data, f)));
-        self.pics.retain(|p| used(&p.file));
-        let Some((file, mut job)) = self.job.take() else { return };
+    /// Before painting: forgets pictures of which nobody else holds the file any more and takes
+    /// what the worker has ready.
+    pub(crate) fn keep(&mut self, ctx: &egui::Context) {
+        let pass = Some(ctx.cumulative_pass_nr());
+        if self.pass != pass {
+            self.pass = pass;
+            self.frame += 1;
+        }
+        let busy = self.job.as_ref().map(|j| j.0.clone());
+        let own = |f: &Arc<Vec<u8>>| busy.as_ref().is_some_and(|b| Arc::ptr_eq(b, f));
+        // the pale and the plain picture of one file hold it twice
+        let here: Vec<usize> =
+            self.pics.iter().map(|p| self.pics.iter().filter(|q| Arc::ptr_eq(&p.file, &q.file)).count()).collect();
+        let mut here = here.into_iter();
+        self.pics.retain(|p| {
+            let here = here.next().unwrap_or(1);
+            own(&p.file) || Arc::strong_count(&p.file) > here
+        });
+        drop(busy);
+        let Some((file, pale, mut job)) = self.job.take() else { return };
         let done = match job.poll() {
             Poll::Running => {
-                self.job = Some((file, job));
+                self.job = Some((file, pale, job));
                 return;
             }
             Poll::Done(px) => Some(px),
             Poll::Failed(_) | Poll::Cancelled => None,
         };
-        let Some(p) = self.pics.iter_mut().find(|p| Arc::ptr_eq(&p.file, &file)) else { return };
+        let Some(p) = self.pics.iter_mut().find(|p| p.pale == pale && Arc::ptr_eq(&p.file, &file)) else { return };
         let Some((w, h, px)) = done else {
             p.bad = p.tex.is_none();
             return;
@@ -139,9 +185,9 @@ impl Cache {
     }
 
     /// Texture of `file`, `None` while there is none. `side`: pixels its longest side takes.
-    fn texture(&mut self, ctx: &egui::Context, file: &Arc<Vec<u8>>, side: usize) -> Option<egui::TextureId> {
-        let i = self.pics.iter().position(|p| Arc::ptr_eq(&p.file, file)).unwrap_or_else(|| {
-            self.pics.push(Pic { file: file.clone(), tex: None, bytes: 0, asked: 0, room: 0, bad: false, used: 0 });
+    fn texture(&mut self, ctx: &egui::Context, file: &Arc<Vec<u8>>, pale: bool, side: usize) -> Option<egui::TextureId> {
+        let i = self.pics.iter().position(|p| p.pale == pale && Arc::ptr_eq(&p.file, file)).unwrap_or_else(|| {
+            self.pics.push(Pic { file: file.clone(), pale, tex: None, bytes: 0, asked: 0, room: 0, bad: false, used: 0 });
             self.pics.len() - 1
         });
         self.pics[i].used = self.frame;
@@ -153,38 +199,46 @@ impl Cache {
             (self.pics[i].asked, self.pics[i].room) = (side, room);
             let (f, c) = (file.clone(), ctx.clone());
             let job = Job::spawn("job.title.import", move |_| {
-                let px = decode(&f, side, max, room).ok_or_else(|| "picture".to_string());
+                let mut px = decode(&f, side, max, room).ok_or_else(|| "picture".to_string());
+                if let (true, Ok(px)) = (pale, &mut px) {
+                    fade(&mut px.2);
+                }
                 c.request_repaint_after(std::time::Duration::from_millis(10));
                 px
             });
-            self.job = Some((file.clone(), job));
+            self.job = Some((file.clone(), pale, job));
         }
         self.pics[i].tex.as_ref().map(TextureHandle::id)
     }
 
-    pub(super) fn paint(&mut self, d: &Drawing, p: &Painter, to_s: &dyn Fn(V2) -> Pos2, clip: Rect) {
+    pub(super) fn paint(&mut self, d: &Drawing, p: &Painter, to_s: &dyn Fn(V2) -> Pos2, clip: Rect, pale: bool) {
         for i in d.u.images.iter().filter(|i| !i.data.is_empty() && d.shown(&i.layer)) {
             let at = i.corners.map(|c| to_s(v2(c.0, c.1)));
             if at.iter().any(|q| !q.is_finite()) || !Rect::from_points(&at).intersects(clip) {
                 continue;
             }
-            let [lo, hi] = i.uv.map(|q| (q.0 as f32, q.1 as f32));
-            let part = |len: f32, uv: f32| len * p.ctx().pixels_per_point() / uv.abs().max(1e-3);
-            let side = part(at[0].distance(at[1]), hi.0 - lo.0).max(part(at[0].distance(at[3]), hi.1 - lo.1));
-            let Some(t) = self.texture(p.ctx(), &i.data, side.min(1e6) as usize) else {
-                let grey = Color32::from_gray(128).gamma_multiply(0.25);
-                p.add(egui::Shape::convex_polygon(at.to_vec(), grey, egui::Stroke::NONE));
-                continue;
-            };
-            let uv = [(lo.0, hi.1), (hi.0, hi.1), (hi.0, lo.1), (lo.0, lo.1)];
-            let mut m = egui::Mesh::with_texture(t);
-            for (pos, uv) in at.into_iter().zip(uv) {
-                m.vertices.push(egui::epaint::Vertex { pos, uv: uv.into(), color: Color32::WHITE }); // design-lint: data
-            }
-            m.add_triangle(0, 1, 2);
-            m.add_triangle(0, 2, 3);
-            p.add(egui::Shape::mesh(m));
+            self.quad(p, &i.data, at, i.uv, pale);
         }
+    }
+
+    /// `at`: below left, below right, above right, above left.
+    fn quad(&mut self, p: &Painter, file: &Arc<Vec<u8>>, at: [Pos2; 4], uv: [(f64, f64); 2], pale: bool) {
+        let [lo, hi] = uv.map(|q| (q.0 as f32, q.1 as f32));
+        let part = |len: f32, uv: f32| len * p.ctx().pixels_per_point() / uv.abs().max(1e-3);
+        let side = part(at[0].distance(at[1]), hi.0 - lo.0).max(part(at[0].distance(at[3]), hi.1 - lo.1));
+        let Some(t) = self.texture(p.ctx(), file, pale, side.min(1e6) as usize) else {
+            let grey = Color32::from_gray(128).gamma_multiply(0.25);
+            p.add(egui::Shape::convex_polygon(at.to_vec(), grey, egui::Stroke::NONE));
+            return;
+        };
+        let uv = [(lo.0, hi.1), (hi.0, hi.1), (hi.0, lo.1), (lo.0, lo.1)];
+        let mut m = egui::Mesh::with_texture(t);
+        for (pos, uv) in at.into_iter().zip(uv) {
+            m.vertices.push(egui::epaint::Vertex { pos, uv: uv.into(), color: Color32::WHITE }); // design-lint: data
+        }
+        m.add_triangle(0, 1, 2);
+        m.add_triangle(0, 2, 3);
+        p.add(egui::Shape::mesh(m));
     }
 }
 
@@ -199,6 +253,13 @@ mod tests {
         let (w, h, out) = shrink(4, 2, px.clone(), 2);
         assert_eq!((w, h, out), (2, 1, vec![0, 0, 0, 0, 255, 255, 255, 255]));
         assert_eq!(shrink(4, 2, px.clone(), 1), (4, 2, px));
+    }
+
+    #[test]
+    fn a_pale_picture_is_grey_and_light() {
+        let mut px = vec![0, 0, 0, 255, 255, 0, 0, 9, 255, 255, 255, 255];
+        fade(&mut px);
+        assert_eq!(px, [127, 127, 127, 255, 165, 165, 165, 9, 254, 254, 254, 255]);
     }
 
     fn png(w: u32, h: u32) -> Arc<Vec<u8>> {
@@ -246,8 +307,8 @@ mod tests {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
                 let p = ctx.debug_painter();
                 let clip = Rect::from_min_max(Pos2::ZERO, Pos2::new(shown, 100.0));
-                c.keep(&list, ctx);
-                c.paint(&list[0], &p, &|q| Pos2::new(q.x as f32 * 10.0, q.y as f32 * 10.0), clip);
+                c.keep(ctx);
+                c.paint(&list[0], &p, &|q| Pos2::new(q.x as f32 * 10.0, q.y as f32 * 10.0), clip, false);
             });
         };
         frame(&mut c, 1000.0);
@@ -270,12 +331,12 @@ mod tests {
         let big = png(1200, 1000);
         let ask = |c: &mut Cache| {
             let t = web_time::Instant::now();
-            c.texture(&ctx, &big, 1200);
+            c.texture(&ctx, &big, false, 1200);
             while c.job.is_some() && t.elapsed().as_secs() < 60 {
                 std::thread::sleep(std::time::Duration::from_millis(2));
-                if let Some((f, mut job)) = c.job.take() {
+                if let Some((f, pale, mut job)) = c.job.take() {
                     match job.poll() {
-                        Poll::Running => c.job = Some((f, job)),
+                        Poll::Running => c.job = Some((f, pale, job)),
                         Poll::Done((w, h, _)) => c.pics.last_mut().unwrap().bytes = w * h * 4,
                         _ => panic!("not decoded"),
                     }
@@ -290,5 +351,20 @@ mod tests {
         assert_eq!(ask(&mut c), 1200 * 1000 * 4);
         c.pics.last_mut().unwrap().bytes = 1;
         assert_eq!(ask(&mut c), 1, "full size is not asked for twice");
+        // a file shown pale and plain goes when its drawing does
+        let gone = Arc::downgrade(&big);
+        c.texture(&ctx, &big, true, 64);
+        let t = web_time::Instant::now();
+        while c.job.is_some() && t.elapsed().as_secs() < 60 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            c.keep(&ctx);
+        }
+        assert_eq!(c.pics.iter().filter(|p| Arc::ptr_eq(&p.file, &big)).count(), 2);
+        drop(big);
+        while gone.strong_count() > 0 && t.elapsed().as_secs() < 60 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            c.keep(&ctx);
+        }
+        assert_eq!(gone.strong_count(), 0);
     }
 }

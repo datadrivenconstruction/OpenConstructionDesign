@@ -811,6 +811,7 @@ pub fn run(
                 let ids: Vec<i64> = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?.into_iter().map(|s| s.0).collect();
                 let print = crate::sheet_view::Print::new(None);
                 let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
+                app.ed.underlays = app.plan.drawings.on_sheets(app.ed.project_id());
                 crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg)).map_err(|e| err(&e))?;
             }
             "doc-demo" => {
