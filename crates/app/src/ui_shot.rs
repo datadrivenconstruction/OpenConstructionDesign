@@ -36,6 +36,7 @@
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
 //!   set-pdf FILE      every sheet of the project in one PDF
+//!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx and .tsv
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
@@ -107,6 +108,7 @@ const ACTIONS: &[&str] = &[
     "country",
     "drawing-set",
     "set-pdf",
+    "sched-dump",
     "sample-demo",
     "doc-demo",
     "doc-house",
@@ -823,6 +825,20 @@ pub fn run(
                 let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
                 app.ed.underlays = app.plan.drawings.on_sheets(app.ed.project_id());
                 crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg)).map_err(|e| err(&e))?;
+            }
+            "sched-dump" => {
+                let u = app.ed.tool.units;
+                for c in crate::schedule::Cat::ALL {
+                    let tb = crate::schedule::build_building_in(&app.ed, c, app.sh.cat.lang);
+                    if tb.rows.is_empty() {
+                        continue;
+                    }
+                    let ord = crate::schedule::order(&tb, &[], None, u);
+                    let cols: Vec<usize> = (0..tb.cols.len()).collect();
+                    let stem = format!("{}_{}", s.arg, c.title_in(ddc_ui::Lang::En).to_lowercase().replace(' ', "_"));
+                    crate::schedule::export_xlsx(&tb, &ord, &cols, u, &path(&format!("{stem}.xlsx"))).map_err(|e| err(&e))?;
+                    std::fs::write(path(&format!("{stem}.tsv")), crate::schedule::tsv(&tb, &ord, &cols, u)).map_err(|e| err(&e.to_string()))?;
+                }
             }
             "doc-house" => {
                 crate::shot_scenes::doc_house(&mut app.ed, app.sh.cat.lang).map_err(|e| err(&e))?;
