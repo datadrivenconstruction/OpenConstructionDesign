@@ -1479,8 +1479,8 @@ mod tests {
         // the same wall painted all over in the finish of the side that is looked at
         let plain = Scene::new(vec![SceneMesh { tag: tag_rgb([200, 30, 30], false), ..m.clone() }]);
         let s = Scene::new(vec![m]);
-        let cam = OrbitCamera { target: Vec3::new(3., 0., 1.5), yaw: -1.2, pitch: 0.2, distance: 7.5, scene_radius: 4.0, ..Default::default() };
-        let size = (256_u32, 160_u32);
+        let cam = OrbitCamera { target: Vec3::new(3., 0., 1.5), yaw: -0.9, pitch: 0.2, distance: 7.5, scene_radius: 4.0, ..Default::default() };
+        let size = (512_u32, 320_u32);
         let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
         let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let items = vec![(E, [0.0_f32; 3], 0.0_f32)];
@@ -1492,11 +1492,17 @@ mod tests {
                 Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
             };
             let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
-            let (done, bare) = match (shot(&s, vec![(E, 0.15, tags)]), shot(&plain, vec![])) {
-                (Ok(a), Ok(b)) => (a, b),
-                (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
+            let (done, bare, raw) = match (shot(&s, vec![(E, 0.15, tags)]), shot(&plain, vec![]), shot(&s, vec![])) {
+                (Ok(a), Ok(b), Ok(c)) => (a, b, c),
+                (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return eprintln!("offscreen skipped: {e}"),
             };
-            let off = |k: usize| (0..3).map(|c| done[k + c].abs_diff(bare[k + c])).max().unwrap();
+            let at = |x: f32, y: f32, z: f32| {
+                let c = vp * Vec3::new(x, y, z).extend(1.0);
+                let (px, py) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                let seen = px >= 0.0 && py >= 0.0 && px < size.0 as f32 && py < size.1 as f32;
+                seen.then(|| (py as usize * size.0 as usize + px as usize) * 4)
+            };
+            let off = |a: &[u8], b: &[u8], k: usize| (0..3).map(|c| a[k + c].abs_diff(b[k + c])).max().unwrap();
             let (mut bad, mut seen) = (vec![], 0);
             for i in 2..118 {
                 for j in 2..58 {
@@ -1504,13 +1510,9 @@ mod tests {
                     if holes.iter().any(|h| x > h[0] - 0.09 && x < h[1] + 0.09 && z > h[2] - 0.09 && z < h[3] + 0.09) {
                         continue;
                     }
-                    let c = vp * Vec3::new(x, 0., z).extend(1.0);
-                    let (px, py) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
-                    if px < 0.0 || py < 0.0 || px >= size.0 as f32 || py >= size.1 as f32 {
-                        continue;
-                    }
+                    let Some(k) = at(x, 0.0, z) else { continue };
                     seen += 1;
-                    let d = off((py as usize * size.0 as usize + px as usize) * 4);
+                    let d = off(&done, &bare, k);
                     if d > 2 {
                         bad.push((x, z, d));
                     }
@@ -1518,8 +1520,12 @@ mod tests {
             }
             assert!(seen > 2000, "the face fills the picture: {seen}");
             assert!(bad.is_empty(), "looks {looks}: {} of {seen} points of the face changed, first {:?}", bad.len(), &bad[..bad.len().min(8)]);
-            let reveals = (0..done.len()).step_by(4).filter(|&k| off(k) > 25).count();
-            assert!(reveals > 60, "looks {looks}: the reveals are finished: {reveals} pixels");
+            // the jamb of every opening that faces the eye: nowhere the bare layer
+            for h in holes {
+                let pts: Vec<[f32; 2]> = (2..9).flat_map(|i| (2..9).map(move |j| [i as f32 * 0.03, h[2] + (h[3] - h[2]) * j as f32 * 0.1])).collect();
+                let left: Vec<_> = pts.iter().filter(|p| at(h[0], p[0], p[1]).is_none_or(|k| off(&done, &raw, k) <= 25)).collect();
+                assert!(left.is_empty(), "looks {looks}: opening {h:?}: {} of {} points of its jamb are not finished: {left:?}", left.len(), pts.len());
+            }
         }
         publish(AnchorSet::default());
     }
@@ -1540,21 +1546,21 @@ mod tests {
             };
             let s = Scene::new(vec![m]);
             let cam = OrbitCamera { target: Vec3::new(0.3, 0., 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 1.0, scene_radius: 2.0, ..Default::default() };
-            let mut v = match Views::new(&s, 1, (200, 200)) {
+            let mut v = match Views::new(&s, 1, (256, 256)) {
                 Ok(v) => v,
                 Err(e) => return eprintln!("offscreen skipped: {e}"),
             };
             v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks: true, ..realistic_fx(1, false) });
             let px = v.frame(std::slice::from_ref(&cam)).remove(0);
-            let at = |x: usize, y: usize| (0..3).map(|c| i32::from(px[(y * 200 + x) * 4 + c])).sum::<i32>();
+            let at = |x: usize, y: usize| (0..3).map(|c| i32::from(px[(y * 256 + x) * 4 + c])).sum::<i32>();
             let (mut across, mut along) = (0, 0);
-            for y in 60..140 {
-                for x in 70..130 {
+            for y in 80..176 {
+                for x in 96..160 {
                     across += (at(x + 4, y) - at(x, y)).abs();
                     along += (at(x, y + 4) - at(x, y)).abs();
                 }
             }
-            assert!(across > 4800, "{rgb:?}: the grain shows: {across}");
+            assert!(across > 6144, "{rgb:?}: the grain shows: {across}");
             assert!(across > 2 * along, "{rgb:?}: {across} across the post, {along} along it");
         }
         publish(TextureSet::default());
