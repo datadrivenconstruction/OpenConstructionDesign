@@ -1225,6 +1225,21 @@ impl Model {
         Ok(low)
     }
 
+    /// Plan boxes of the columns that stand on a level or pass it: nothing is placed there.
+    #[allow(clippy::type_complexity)]
+    pub fn mep_columns_on(&self, level: i64) -> Result<Vec<((f64, f64), (f64, f64))>, Error> {
+        const PAD: f64 = 0.05;
+        let (z, _) = self.storey_band(level)?;
+        let mut out = vec![];
+        for (kind, _, _, m) in self.member_meshes()? {
+            let b = clash::Aabb::of(m.positions.iter().copied());
+            if kind == "column" && b.min.z < z + 1.2 && b.max.z > z + 0.2 {
+                out.push(((b.min.x - PAD, b.min.y - PAD), (b.max.x + PAD, b.max.y + PAD)));
+            }
+        }
+        Ok(out)
+    }
+
     /// Axes, as narrow plan boxes, of the beams under a level's floor: no drain goes down through
     /// them. A beam under a wall does not keep fixtures off that wall.
     #[allow(clippy::type_complexity)]

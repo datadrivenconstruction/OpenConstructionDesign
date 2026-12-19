@@ -981,7 +981,7 @@ fn heads_under_beams_are_fed_from_under_the_beams() {
     use crate::{BeamJoin, BeamSpec, Just, MemberShape};
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
-    m.add_level("L2", 4.2).unwrap();
+    let l2 = m.add_level("L2", 4.2).unwrap();
     house(&mut m, l, &[
         ((0.0, 0.0), (24.0, 0.0)), ((24.0, 0.0), (24.0, 8.0)),
         ((24.0, 8.0), (0.0, 8.0)), ((0.0, 8.0), (0.0, 0.0)),
@@ -1018,4 +1018,25 @@ fn heads_under_beams_are_fed_from_under_the_beams() {
     let low = m.mep_soffits(l, &[room(0.1, 5.9), room(5.0, 11.95)]).unwrap();
     assert!((low[0] - m.mep_underside(l).unwrap()).abs() < 1e-9, "{low:?}");
     assert!((low[1] - 3.2).abs() < 1e-6, "{low:?}");
+    // fixtures of the storey above keep off the axis of a beam, not off the wall over it
+    let axes = m.mep_beams_below(l2).unwrap();
+    assert_eq!(axes.len(), 3);
+    assert!(axes.iter().all(|b| b.1 .0 - b.0 .0 < 0.03 && b.1 .1 - b.0 .1 > 8.0), "{axes:?}");
+    assert_eq!(m.mep_beams_below(l).unwrap(), vec![]);
+    // and off the columns of their own
+    m.add_column(&crate::ColumnSpec {
+        level: l,
+        top_level: Some(l2),
+        member_type: t,
+        structural: true,
+        at: (3.0, 2.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    })
+    .unwrap();
+    let on = m.mep_columns_on(l).unwrap();
+    assert!(on.len() == 1 && on[0].0 .0 < 2.86 && on[0].1 .0 > 3.14, "{on:?}");
+    assert_eq!(m.mep_columns_on(l2).unwrap(), vec![]);
 }

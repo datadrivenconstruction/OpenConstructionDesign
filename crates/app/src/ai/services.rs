@@ -342,6 +342,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
                 Ok(((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), r.get(5)?))
             },
         )?;
+        let columns = m.mep_columns_on(id)?;
         b.levels.push(Level {
             id,
             name,
@@ -352,8 +353,8 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             walls,
             doors: fit::doors(m, id),
             windows,
-            floor: fit::occupied(m, id, false),
-            ceiling: fit::occupied(m, id, true),
+            floor: [columns.clone(), fit::occupied(m, id, false)].concat(),
+            ceiling: [columns, fit::occupied(m, id, true)].concat(),
         });
         b.rooms.extend(here);
     }
