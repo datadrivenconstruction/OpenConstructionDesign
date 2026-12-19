@@ -14,6 +14,8 @@ use ddc_geom::mep::clash::{Aabb, Body, Bvh, Convex};
 use ddc_geom::mep::Domain;
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
+use crate::links;
+use crate::member_cross::{joined, Axis};
 use crate::ops::Inv;
 use crate::walls::OpeningSpec;
 use crate::{Error, Model};
@@ -21,9 +23,65 @@ use crate::{Error, Model};
 use super::RunSpec;
 
 /// Selection categories: MEP runs and structures.
-pub const CLASH_CATS: [&str; 8] = [
-    "duct", "pipe", "tray", "conduit", "wall", "slab", "column", "beam",
+pub const CLASH_CATS: [&str; 15] = [
+    "duct", "pipe", "tray", "conduit", "wall", "slab", "column", "beam", "brace", "footing", "stair",
+    "railing", "roof", "ceiling", "comp",
 ];
+
+/// The first categories are the ones a new check starts with; the rest are picked on purpose.
+pub const CLASH_CORE: usize = 8;
+
+/// The category a kind of element is checked under: strips and rafts are footings.
+pub fn clash_cat_of(kind: &str) -> &str {
+    match kind {
+        "strip_footing" | "raft" => "footing",
+        k => k,
+    }
+}
+
+/// Categories whose body is the mesh of the element, not a set of convex pieces.
+fn is_mesh_kind(kind: &str) -> bool {
+    matches!(
+        clash_cat_of(kind),
+        "brace" | "footing" | "stair" | "railing" | "roof" | "ceiling" | "comp"
+    )
+}
+
+/// The body of a convex set as triangles (the pieces that add, not the holes).
+fn convex_tris(b: &Body) -> links::Body {
+    let (mut pos, mut tri) = (vec![], vec![]);
+    for (c, sign) in &b.pieces {
+        if *sign <= 0.0 {
+            continue;
+        }
+        for f in &c.faces {
+            let base = pos.len() as u32;
+            pos.extend(f.iter().map(|p| [p.x, p.y, p.z]));
+            for k in 1..f.len().saturating_sub(1) {
+                tri.push([base, base + k as u32, base + k as u32 + 1]);
+            }
+        }
+    }
+    links::Body { pos, tri }
+}
+
+fn mesh_tris(m: &ddc_geom::mesh::Mesh) -> links::Body {
+    links::Body { pos: m.positions.iter().map(|p| [p.x, p.y, p.z]).collect(), tri: m.triangles.clone() }
+}
+
+/// The world box of an element as a closed mesh (a family body is known by its box).
+fn box_mesh(b: &Aabb) -> ddc_geom::mesh::Mesh {
+    let (l, h) = (b.min, b.max);
+    let positions = vec![
+        v3(l.x, l.y, l.z), v3(h.x, l.y, l.z), v3(h.x, h.y, l.z), v3(l.x, h.y, l.z),
+        v3(l.x, l.y, h.z), v3(h.x, l.y, h.z), v3(h.x, h.y, h.z), v3(l.x, h.y, h.z),
+    ];
+    let triangles = vec![
+        [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
+        [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7],
+    ];
+    ddc_geom::mesh::Mesh { face_of: vec![0; triangles.len()], positions, triangles }
+}
 
 /// Element: (category, id in its own table).
 pub type ElKey = (String, i64);
@@ -38,6 +96,7 @@ pub fn is_body(kind: &str) -> bool {
     matches!(
         kind,
         "opening" | "curtain_wall" | "comp" | "roof" | "ceiling" | "stair" | "railing" | "mesh" | "mass"
+            | "brace" | "footing" | "strip_footing" | "raft"
     )
 }
 
@@ -71,7 +130,7 @@ impl ClashSide {
         }
     }
     fn takes(&self, kind: &str, id: i64, level: Option<i64>) -> bool {
-        self.cats.iter().any(|c| c == kind)
+        self.cats.iter().any(|c| c == clash_cat_of(kind))
             && self.level.is_none_or(|l| level == Some(l))
             && self
                 .only
@@ -138,6 +197,13 @@ pub struct ClashInput {
     tied: HashSet<i64>,
     /// Wall pairs (lower id first) joined by hand: their overlap is the join.
     joined: HashSet<(i64, i64)>,
+    /// Elements that are meshes (braces, footings, stairs, railings, roofs, ceilings, family
+    /// bodies): a pair with one of them is tested triangle against triangle.
+    meshes: HashMap<ElKey, links::Body>,
+    /// Axes of columns, beams and braces: a brace that ends on a member or crosses its twin is joined.
+    axes: HashMap<ElKey, Axis>,
+    /// Contact tolerance of the triangle test, m.
+    contact: f64,
 }
 
 /// L/T junction: an end of one wall lies inside the other (on its axis, give or take half its
@@ -261,6 +327,24 @@ impl ClashInput {
         &self.test
     }
 
+    /// Overlap of a pair of which one is a mesh: the box of the triangles that cut each other,
+    /// and its volume as a measure of the size (the mesh has no volume of the overlap).
+    fn mesh_overlap(&self, ka: &ElKey, ba: &Body, kb: &ElKey, bb: &Body) -> (f64, Option<Aabb>) {
+        let tris = |k: &ElKey, b: &Body| match self.meshes.get(k) {
+            Some(m) => std::borrow::Cow::Borrowed(m),
+            None => std::borrow::Cow::Owned(convex_tris(b)),
+        };
+        let (ta, tb) = (tris(ka, ba), tris(kb, bb));
+        match links::clash(std::slice::from_ref(&*ta), std::slice::from_ref(&*tb), self.contact, 1).first() {
+            Some(h) => {
+                let (lo, hi) = (v3(h.min[0], h.min[1], h.min[2]), v3(h.max[0], h.max[1], h.max[2]));
+                let v = ((hi.x - lo.x) * (hi.y - lo.y) * (hi.z - lo.z)).max(1e-12);
+                (v, Some(Aabb { min: lo, max: hi }))
+            }
+            None => (0.0, None),
+        }
+    }
+
     /// Computation; `progress(done, total)` returning `false` aborts (the result is partial).
     pub fn run(&self, progress: &dyn Fn(usize, usize) -> bool) -> Vec<ClashHit> {
         let tree = Bvh::build(&self.b.iter().map(|x| x.1.aabb).collect::<Vec<_>>());
@@ -283,8 +367,20 @@ impl ClashInput {
                 if !seen.insert((x.clone(), y.clone())) {
                     continue;
                 }
-                let (v, bounds) = ba.intersection_bounds(bb);
-                let Some(bx) = bounds.filter(|_| v > self.min_volume) else {
+                let meshed = self.meshes.contains_key(x) || self.meshes.contains_key(y);
+                if meshed {
+                    if let (Some(p), Some(q)) = (self.axes.get(x), self.axes.get(y)) {
+                        if (x.0 == "brace" || y.0 == "brace") && joined(p, q) {
+                            continue;
+                        }
+                    }
+                }
+                let (v, bounds) = if meshed {
+                    self.mesh_overlap(ka, ba, kb, bb)
+                } else {
+                    ba.intersection_bounds(bb)
+                };
+                let Some(bx) = bounds.filter(|_| meshed || v > self.min_volume) else {
                     continue;
                 };
                 let (lo, hi) = ([bx.min.x, bx.min.y, bx.min.z], [bx.max.x, bx.max.y, bx.max.z]);
@@ -485,12 +581,21 @@ pub(crate) fn clash_gone(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
 }
 
 /// Element table and the pair categories it holds.
-const HOSTS: [(&str, &str); 5] = [
+const HOSTS: [(&str, &str); 14] = [
     ("wall", "'wall'"),
     ("slab", "'slab'"),
     ("col", "'column'"),
     ("beam", "'beam'"),
     ("mep_run", "'duct','pipe','tray','conduit'"),
+    ("brace", "'brace'"),
+    ("iso_footing", "'footing'"),
+    ("strip_footing", "'strip_footing'"),
+    ("raft", "'raft'"),
+    ("stair", "'stair'"),
+    ("railing", "'railing'"),
+    ("roof", "'roof'"),
+    ("ceiling", "'ceiling'"),
+    ("comp", "'comp'"),
 ];
 
 /// Deleting an element (and undoing its creation) deletes its pairs: ids are reused.
@@ -545,9 +650,10 @@ impl Model {
         let want_mep = [&p.a, &p.b]
             .iter()
             .any(|s| s.cats.iter().any(|c| is_mep(c)));
-        let want_str = [&p.a, &p.b]
-            .iter()
-            .any(|s| s.cats.iter().any(|c| !is_mep(c)));
+        let core = |c: &String| CLASH_CATS[..CLASH_CORE].contains(&c.as_str()) && !is_mep(c);
+        let want_str = [&p.a, &p.b].iter().any(|s| s.cats.iter().any(core));
+        let want_mesh = [&p.a, &p.b].iter().any(|s| s.cats.iter().any(|c| is_mesh_kind(c)));
+        let mut meshes: HashMap<ElKey, links::Body> = HashMap::new();
         if want_mep {
             let meta: HashMap<i64, (&'static str, i64)> = {
                 let mut st = self.db.prepare("SELECT id, domain, level FROM mep_run")?;
@@ -600,9 +706,32 @@ impl Model {
                 }
             }
         }
+        let mut axes: HashMap<ElKey, Axis> = HashMap::new();
+        if want_mesh {
+            for (key, level, mesh) in self.mesh_elements(&[&p.a, &p.b])? {
+                let aabb = Aabb::of(mesh.positions.iter().copied());
+                let body = Body { pieces: vec![], aabb };
+                levels.insert(key.clone(), level);
+                meshes.insert(key.clone(), mesh_tris(&mesh));
+                if p.a.takes(&key.0, key.1, level) {
+                    a.push((key.clone(), body.clone()));
+                }
+                if p.b.takes(&key.0, key.1, level) {
+                    b.push((key, body));
+                }
+            }
+            if [&p.a, &p.b].iter().any(|s| s.cats.iter().any(|c| c == "brace")) {
+                for ((k, id), ax) in self.member_axes()? {
+                    axes.insert((k.to_string(), id), ax);
+                }
+            }
+        }
         Ok(ClashInput {
             a,
             b,
+            meshes,
+            axes,
+            contact: p.tolerance.max(0.001),
             // openings are pieces with sign −1: passing through a sleeve yields ±1e-17 noise, not a clash
             min_volume: if p.clearance {
                 1e-9
@@ -615,6 +744,67 @@ impl Model {
             tied: if want_str { self.tied_walls()? } else { HashSet::new() },
             joined: if want_str { self.joined_walls()? } else { HashSet::new() },
         })
+    }
+
+    /// Elements of the categories the sides ask for whose body is a mesh: (key, level, mesh).
+    fn mesh_elements(&self, sides: &[&ClashSide]) -> Result<Vec<(ElKey, Option<i64>, ddc_geom::mesh::Mesh)>, Error> {
+        let wants = |kind: &str| sides.iter().any(|s| s.cats.iter().any(|c| c == clash_cat_of(kind)));
+        let mut out = vec![];
+        let level_of = |table: &str| -> Result<HashMap<i64, i64>, Error> {
+            if !crate::mesh_edit::has_table(&self.db, table)? {
+                return Ok(HashMap::new());
+            }
+            let mut st = self.db.prepare(&format!("SELECT id, level FROM {table}"))?;
+            let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        };
+        if ["brace", "footing", "strip_footing", "raft"].iter().any(|k| wants(k)) {
+            let mut lv: HashMap<&str, HashMap<i64, i64>> = HashMap::new();
+            for (kind, table) in [("brace", "brace"), ("footing", "iso_footing"), ("strip_footing", "strip_footing"), ("raft", "raft")] {
+                if wants(kind) {
+                    lv.insert(kind, level_of(table)?);
+                }
+            }
+            for (kind, id, mesh) in self.struct_meshes(None)? {
+                if let Some(l) = lv.get(kind) {
+                    out.push(((kind.to_string(), id), l.get(&id).copied(), mesh));
+                }
+            }
+        }
+        let ids = |table: &str| -> Result<Vec<i64>, Error> {
+            if !crate::mesh_edit::has_table(&self.db, table)? {
+                return Ok(vec![]);
+            }
+            let mut st = self.db.prepare(&format!("SELECT id FROM {table} ORDER BY id"))?;
+            let rows = st.query_map([], |r| r.get::<_, i64>(0))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        };
+        for kind in ["stair", "railing", "roof", "ceiling", "comp"] {
+            if !wants(kind) {
+                continue;
+            }
+            for id in ids(kind)? {
+                let meshes: Vec<ddc_geom::mesh::Mesh> = match kind {
+                    "stair" => self.stair_meshes(id).unwrap_or_default(),
+                    "railing" => self.railing_meshes(id).unwrap_or_default(),
+                    "roof" => self.roof_mesh(id).into_iter().collect(),
+                    "ceiling" => self.ceiling_mesh(id).into_iter().collect(),
+                    _ => self.body_box("comp", id)?.map(|b| box_mesh(&b)).into_iter().collect(),
+                };
+                // one body per element: its pieces in one mesh
+                let (mut pos, mut tri) = (vec![], vec![]);
+                for m in &meshes {
+                    let base = pos.len() as u32;
+                    pos.extend(m.positions.iter().copied());
+                    tri.extend(m.triangles.iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
+                }
+                if !tri.is_empty() {
+                    let face_of = vec![0; tri.len()];
+                    out.push(((kind.to_string(), id), None, ddc_geom::mesh::Mesh { positions: pos, triangles: tri, face_of }));
+                }
+            }
+        }
+        Ok(out)
     }
 
     fn tied_walls(&self) -> Result<HashSet<i64>, Error> {
@@ -931,6 +1121,13 @@ impl Model {
             "stair" => of_meshes(self.stair_meshes(id).unwrap_or_default()),
             "railing" => of_meshes(self.railing_meshes(id).unwrap_or_default()),
             "mass" => of_meshes(self.mass_body(id).map(|b| b.to_mesh()).into_iter().collect()),
+            "brace" | "footing" | "strip_footing" | "raft" => of_meshes(
+                self.struct_meshes(None)?
+                    .into_iter()
+                    .filter(|m| m.0 == kind && m.1 == id)
+                    .map(|m| m.2)
+                    .collect(),
+            ),
             // the derived cache holds the world box; a row not built yet is read from the mesh
             "mesh" => match self.stored_box(
                 "SELECT minx,miny,minz,maxx,maxy,maxz FROM mesh_geo WHERE mesh=?1 AND proto IS NOT NULL",
