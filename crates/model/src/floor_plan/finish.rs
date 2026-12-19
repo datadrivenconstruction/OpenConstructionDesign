@@ -460,7 +460,10 @@ fn openings(sh: &Shape, st: &mut Storey, k: usize, front: Option<usize>) {
                 break;
             }
         }
-        for (a, b, _) in outer(d.st, 0) {
+        // the wide entrance: on the front, else at one place of the own frame, never where the outline begins
+        let mut ends = outer(d.st, 0);
+        ends.sort_by_cached_key(|e| (front.is_none_or(|f| f != e.2), sh.out.pose.key(mid(e.0, e.1))));
+        for (a, b, _) in ends {
             let l = dist(a, b);
             if l <= 1.2 {
                 continue;
@@ -487,7 +490,7 @@ fn openings(sh: &Shape, st: &mut Storey, k: usize, front: Option<usize>) {
 }
 
 /// Stretches of the facade `a b` free for a window: no wall ends there, no column, no outer door.
-pub(super) fn free_of(st: &Storey, a: P, b: P) -> Vec<(f64, f64)> {
+fn free_of(st: &Storey, a: P, b: P) -> Vec<(f64, f64)> {
     let (l, u) = (dist(a, b), unit(sub(b, a)));
     let mut shut: Vec<(f64, f64)> = vec![];
     // a window stands in one stretch of wall: the wall of another room or wing may end on this one
