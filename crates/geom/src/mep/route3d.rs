@@ -17,7 +17,7 @@ use crate::predicates::point_in_ring;
 
 mod search;
 
-use search::{Lattice, Search, FULL_SEARCHES};
+use search::{risen, Lattice, Search, FULL_SEARCHES};
 
 const EPS: f64 = 1e-6;
 /// Spatial hash cell, m.
@@ -289,6 +289,9 @@ pub struct Rules {
     pub zone: (f64, f64),
     /// Factor on horizontal metres outside the band.
     pub off_zone: f64,
+    /// The section is wider than high and stays flat: out of a level straight it may rise and go
+    /// on along the same axis only.
+    pub lie_flat: bool,
     /// Outlines of the house: metres outside all of them cost `shun` times. Empty: no rule.
     pub house: Vec<Vec<V2>>,
     /// Regions and the lowest z of a level run in them; the first region holding a point counts.
@@ -412,6 +415,7 @@ impl Rules {
             shun: 20.0,
             prefer: vec![],
             stray: 1.0,
+            lie_flat: false,
             axes: (vec![], vec![]),
             axis_gain: 1.0,
             far_first: false,
@@ -1303,7 +1307,10 @@ impl Grow<'_> {
         self.s.take(lane);
         let t = targets[ti];
         let (e, edir, eacc) = match drop {
-            Some(d) => (d.points[2], Some(d.dir), lane.tangent.max(lane.min_leg)),
+            Some(d) => {
+                let out = axis_of(d.points[1] - d.points[0]).filter(|k| rules.lie_flat && *k < 4);
+                (d.points[2], Some(out.map_or(d.dir, |k| risen(d.dir, k / 2))), lane.tangent.max(lane.min_leg))
+            }
             None => escape(&t, rules, end),
         };
         // what a tee on each branch needs; None where it has no room for this target

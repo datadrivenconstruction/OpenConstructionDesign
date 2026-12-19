@@ -690,6 +690,18 @@ fn spec_of(level: i64, sec: (Section, Option<PipeMaterial>, Option<u32>), pts: &
     r
 }
 
+/// From where each elbow of a run begins to where it ends.
+fn elbow_chords(r: &RunSpec) -> Vec<(V3, V3)> {
+    let (p, rad) = (r.pts(), r.radius(false).max(r.radius(true)));
+    let turns = p.windows(3).filter_map(|w| {
+        let (u, v) = (w[0] - w[1], w[2] - w[1]);
+        let half = u.normalized().dot(v.normalized()).clamp(-1.0, 1.0).acos() / 2.0;
+        let t = (rad / half.tan()).min(u.len()).min(v.len());
+        (t > 1e-6).then(|| (w[1] + u.normalized() * t, w[1] + v.normalized() * t))
+    });
+    turns.collect()
+}
+
 /// Arc length of the point `q` on the polyline.
 fn param_on(p: &[V3], q: V3) -> f64 {
     let (mut best, mut at, mut acc) = (f64::INFINITY, 0.0, 0.0);
@@ -1759,6 +1771,8 @@ impl Model {
             let base = part.is_some_and(|p| p.lowest) && !gravity && ends.0.is_none();
             rules.foot = ris.filter(|_| base).map(|r| r.0);
             rules.free_tees = branches_anywhere(req.kind);
+            let (w, h) = trunk.0.envelope().wh();
+            rules.lie_flat = w > h + 1e-6;
             rules.tee_leg = rules.tee_leg.max(tee);
             rules.tangent = rules.tangent.max(r_trunk);
             if sized {
@@ -2008,6 +2022,20 @@ impl Model {
                 }
             }
         }
+        // an elbow of a duct cuts its corner: where that meets something it turns as tight as it can
+        let mut chords = vec![];
+        for r in runs.iter_mut().filter(|r| r.section.domain == Domain::Duct) {
+            let c = half(&r.section);
+            let met = |q: &(V3, V3)| {
+                !base_others.clear(q.0, q.1, c, None) || ix.obstacles.iter().any(|o| o.pass == Pass::Block && o.hit(q.0, q.1, c))
+            };
+            let mut own = elbow_chords(r);
+            if own.iter().any(met) {
+                r.bend = Some(flat_bend(&r.section).min(r.radius(false).min(r.radius(true))));
+                own = elbow_chords(r);
+            }
+            chords.extend(own.into_iter().map(|(a, b)| Routed { a, b, clearance: c, lift: c }));
+        }
         // metrics and the next request's clearances
         let mut m = RouteMetrics {
             variant: req.variant,
@@ -2071,6 +2099,7 @@ impl Model {
                 }
             }
         }
+        site.others.extend(chords);
         m.z_min = if zmin.is_finite() { zmin } else { 0.0 };
         m.z_max = if zmax.is_finite() { zmax } else { 0.0 };
         build.runs = runs.into_iter().map(|r| (sys, r)).collect();

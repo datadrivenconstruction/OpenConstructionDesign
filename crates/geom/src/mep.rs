@@ -634,6 +634,14 @@ pub fn route(
     cut[0].0 = trim.0;
     cut[n - 2].1 = trim.1;
     let mut frame = start_frame(dir(0));
+    let level = |d: V3| v2(d.x, d.y).len() > 1e-6;
+    if let Some(h) = (1..n - 1).map(dir).find(|d| level(*d)).filter(|_| !level(dir(0))) {
+        // up or down first: the first level straight lies flat, not on its edge
+        let side = v3(-h.y, h.x, 0.0).normalized();
+        let back = side.x < -1e-9 || side.x < 1e-9 && side.y < 0.0;
+        let side = if back { side * -1.0 } else { side };
+        frame = Frame { side, up: dir(0).cross(side).normalized() };
+    }
     let mut bends = vec![];
     for i in 1..n - 1 {
         let (a, b) = (dir(i - 1), dir(i));

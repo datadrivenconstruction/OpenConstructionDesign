@@ -1050,3 +1050,52 @@ fn systems_of_a_storey_route_one_after_another() {
     }
     eprintln!("storey of all systems: {} targets, {loose} loose, {all:.1} ms, {places} places", systems.iter().map(|s| s.6.len()).sum::<usize>());
 }
+
+#[test]
+fn a_flat_duct_goes_on_along_the_axis_it_rose_from() {
+    // the port looks along x below the main, the source lies along x: a plain run rises and turns off along y
+    let way = |flat: bool| {
+        let mut r = rules();
+        r.lie_flat = flat;
+        let src = Source::Lines(vec![(v3(0.0, 6.0, 2.6), v3(10.0, 6.0, 2.6))]);
+        let to = [port(4.0, 1.0, 0.6, v3(1.0, 0.0, 0.0))];
+        let t = route_tree(&Index::new(vec![]), &r, &src, &to, &mut RoutedIndex::default());
+        assert!(t.failed.is_empty());
+        t.branches[0].points.clone()
+    };
+    let edge = |p: &[V3]| {
+        let mut along = None;
+        p.windows(2).any(|w| {
+            let k = axis_of(w[1] - w[0]).map(|d| d / 2).expect("an axis");
+            if k == 2 {
+                return false;
+            }
+            let rose = (w[0].z - 2.6).abs() < 1e-6 && along.is_some_and(|(a, z): (u8, f64)| a != k && (z - w[0].z).abs() > 1e-6);
+            along = Some((k, w[0].z));
+            rose
+        })
+    };
+    assert!(edge(&way(false)), "the case has a shorter way on the edge");
+    assert!(!edge(&way(true)), "{:?}", way(true));
+}
+
+#[test]
+fn a_way_that_comes_back_into_itself_is_seen() {
+    let (r, ix) = (rules(), Index::new(vec![]));
+    let corners = [v3(4.0, 6.0, 2.6), v3(4.0, 4.0, 2.6), v3(4.0, 4.0, 1.0), v3(4.0, 5.0, 1.0), v3(4.0, 5.0, 3.6)];
+    let s = Search::new(&ix, &r, &corners, RoutedIndex::default());
+    let nodes = |corners: &[V3]| {
+        let mut pts = vec![corners[0]];
+        for w in corners.windows(2) {
+            let d = axis_of(w[1] - w[0]).expect("an axis");
+            while (*pts.last().unwrap() - w[1]).len() > 1e-9 {
+                let n = s.lat.node(*pts.last().unwrap()).expect("a node");
+                pts.push(s.lat.at(s.lat.step(n, d).expect("a step")));
+            }
+        }
+        pts
+    };
+    let met = s.in_itself(&nodes(&corners));
+    assert!(!met.is_empty() && met.iter().all(|(_, d)| *d >= 4), "{met:?}");
+    assert!(s.in_itself(&nodes(&corners[..4])).is_empty());
+}

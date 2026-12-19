@@ -311,3 +311,16 @@ fn degenerate_direction_gives_a_finite_frame() {
     assert!(m.positions.iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite()));
     assert!(sweep(Shape::Round { d: 0.1 }, &[], 8).positions.is_empty());
 }
+
+#[test]
+fn the_first_level_straight_after_a_riser_lies_flat() {
+    for (to, side) in [(v3(3.0, 0.0, 2.0), v3(0.0, 1.0, 0.0)), (v3(0.0, 3.0, 2.0), v3(1.0, 0.0, 0.0))] {
+        let ps = route(&[v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 2.0), to], &|_| 0.3, (0.0, 0.0)).unwrap();
+        for p in &ps {
+            for (_, f) in p.samples(4) {
+                assert!(f.side.dot(side).abs() > 1.0 - 1e-9, "{to:?}: {f:?}");
+                assert!(f.side.z.abs() < 1e-9);
+            }
+        }
+    }
+}

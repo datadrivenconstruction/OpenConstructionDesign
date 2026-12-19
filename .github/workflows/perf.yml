@@ -69,7 +69,10 @@ jobs:
           done
       - name: router (release)
         if: ${{ inputs.router }}
-        run: cargo test -q --release -p ddc-geom --lib route3d -- --nocapture --test-threads 1 2>&1 | grep -E -A6 "places|targets|test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
+        run: cargo test -q --release -p ddc-geom --lib mep -- --nocapture --test-threads 1 2>&1 | grep -E -A6 "places|targets|test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
+      - name: routed networks in the model (release)
+        if: ${{ always() && inputs.router }}
+        run: cargo test -q --release -p ddc-model --lib mep 2>&1 | grep -E -A6 "test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
       - name: router profile (release)
         if: ${{ always() && inputs.router }}
         run: |
