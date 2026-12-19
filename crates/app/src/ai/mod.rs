@@ -95,6 +95,7 @@ pub mod cover_cmds;
 pub mod mep_net_tools;
 pub mod mep_tools;
 pub mod furnish_tool;
+pub mod place_fit;
 pub mod opt_merge;
 pub mod option_exec;
 pub mod option_freeze;

@@ -2979,7 +2979,7 @@ fn place_fixtures() -> Schema {
         (
             "items",
             opt(desc(
-                "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
+                "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow. Host and side are picked (host wall|wall:ID|floor|ceiling forces a face family). snap grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID + count seats it; along wall:ID + count or spacing_m. Overlaps with walls, door swings or elements are refused with a free spot unless overlap true",
                 arr_max(map(), 200),
             )),
         ),
