@@ -349,6 +349,11 @@ pub fn documents(m: &Model) -> Result<Vec<String>, SheetError> {
     Ok(KINDS.iter().map(|b| b.0.to_string()).chain(more).collect())
 }
 
+/// Title and chapter ids of a document as planned, without reading the model's figures.
+pub fn document_plan(m: &Model, key: &str, text: Text) -> Option<(String, Vec<String>)> {
+    plan(&m.doc_texts().ok()?, key, text)
+}
+
 /// Title of a document; `None`: the project has none of that key.
 pub fn document_title(m: &Model, key: &str, text: Text) -> Option<String> {
     plan(&m.doc_texts().ok()?, key, text).map(|p| p.0)
