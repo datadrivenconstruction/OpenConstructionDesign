@@ -6,7 +6,7 @@
 //! open point at the end. Prose and stated facts come from [`DocTexts`], where a figure is named as
 //! `{field}`. The same document goes on sheets (a table that flows) and on A4 pages.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ddc_model::{DocTexts, Model};
 
@@ -47,6 +47,8 @@ pub struct Section {
     pub title: String,
     /// Prose with its fields filled in; empty when nobody wrote any.
     pub prose: String,
+    /// Somebody wrote the prose; otherwise it is the document's own.
+    pub own: bool,
     pub rows: Vec<Row>,
 }
 
@@ -55,6 +57,8 @@ pub struct Document {
     pub title: String,
     pub project: String,
     pub sections: Vec<Section>,
+    /// Numbers in the prose that no value of the documents has.
+    pub unsourced: Vec<String>,
     gap: String,
     stated: String,
     none: String,
@@ -104,9 +108,22 @@ impl Document {
     }
 }
 
+/// The chapter the description opens with: prose alone.
+const SUMMARY: &str = "summary";
+/// Its sentences; one is left out when the model has not all it names.
+const SENTENCES: [&str; 3] = ["doctext.say.building", "doctext.say.areas", "doctext.say.construction"];
+
+/// The numbers of a text: digits of any script with the points and commas between them.
+fn numbers(s: &str) -> impl Iterator<Item = &str> {
+    s.split(|c: char| !(c.is_numeric() || c == '.' || c == ','))
+        .map(|n| n.trim_matches(['.', ',']))
+        .filter(|n| n.chars().any(char::is_numeric))
+}
+
 /// Catalogue key of a section heading.
 fn section_key(id: &str) -> &'static str {
     match id {
+        SUMMARY => "doctext.sec.summary",
         "site" => "doctext.sec.site",
         "building" => "doctext.sec.building",
         "areas" => "doctext.sec.areas",
@@ -188,21 +205,45 @@ pub fn document(m: &Model, key: &str, units: LengthUnits, text: Text) -> Result<
         parts(s).into_iter().map(one).collect()
     };
     let spec = key == SPECIFICATION;
-    let sections = if spec { specification } else { description }
+    let known: BTreeSet<&str> = description
+        .iter()
+        .flat_map(|(_, rows)| rows)
+        .filter(|r| matches!(r.fact, Fact::Known(_) | Fact::Stated(_)))
+        .map(|r| r.id.as_str())
+        .collect();
+    let said = || -> String {
+        let whole = |s: &String| parts(s).iter().all(|(field, p)| !field || known.contains(p));
+        let list = SENTENCES.iter().map(|k| (k, text(k))).filter(|(k, s)| **k != s.as_str() && whole(s));
+        list.map(|(_, s)| fill(&s)).collect::<Vec<_>>().join(" ")
+    };
+    let own = given.texts.get(SUMMARY).map(|s| fill(s));
+    let opening = (!spec).then(|| Section {
+        id: SUMMARY,
+        title: text(section_key(SUMMARY)),
+        own: own.is_some(),
+        prose: own.unwrap_or_else(said),
+        rows: vec![],
+    });
+    let chapters = if spec { specification } else { description }
         .into_iter()
         .map(|(id, rows)| Section {
             id,
             title: text(section_key(id)),
+            own: given.texts.contains_key(id),
             prose: given.texts.get(id).map_or(String::new(), |s| fill(s)),
             rows,
-        })
-        .collect();
+        });
+    let sections: Vec<Section> = opening.into_iter().filter(|s| !s.prose.is_empty()).chain(chapters).collect();
+    let sourced: BTreeSet<&str> = values.values().flat_map(|v| numbers(v)).collect();
+    let stray = sections.iter().flat_map(|s| numbers(&s.prose)).filter(|n| !sourced.contains(n));
+    let unsourced = stray.map(String::from).collect();
     let info = m.project_info().map_err(me)?;
     let project: Vec<String> = [info.number, info.name].into_iter().filter(|s| !s.trim().is_empty()).collect();
     Ok(Document {
         title: text(if spec { "doctext.specification" } else { "doctext.description" }),
         project: project.join("  "),
         sections,
+        unsourced,
         gap,
         stated: text("doctext.stated"),
         none,
@@ -228,7 +269,7 @@ pub fn check_texts(m: &Model, new: &DocTexts, units: LengthUnits, text: Text) ->
     let mut all = m.doc_texts().map_err(me)?;
     all.merge(new);
     let (d, s) = both(m, &all, units, text)?;
-    let sections: Vec<&str> = d.iter().chain(&s).map(|(id, _)| *id).collect();
+    let sections: Vec<&str> = d.iter().chain(&s).map(|(id, _)| *id).chain([SUMMARY]).collect();
     let rows: BTreeMap<&str, &Fact> =
         d.iter().chain(&s).flat_map(|(_, r)| r).map(|r| (r.id.as_str(), &r.fact)).collect();
     let mut out = vec![];

@@ -63,10 +63,14 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
                     .iter()
                     .map(|s| {
                         let rows: serde_json::Map<String, J> = s.rows.iter().map(|r| (r.id.clone(), shown(&r.fact))).collect();
-                        json!({"section": s.id, "has_text": !s.prose.is_empty(), "fields": rows})
+                        json!({"section": s.id, "has_text": s.own, "fields": rows})
                     })
                     .collect();
-                out.push(json!({"document": k, "sections": sections}));
+                let mut doc = json!({"document": k, "sections": sections});
+                if !d.unsourced.is_empty() {
+                    doc["numbers_not_in_the_model"] = json!(d.unsourced);
+                }
+                out.push(doc);
             }
             Ok(out)
         })

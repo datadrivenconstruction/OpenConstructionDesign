@@ -343,3 +343,46 @@ fn a_right_to_left_word_file_turns_paragraphs_and_tables() {
     assert!(body.contains("<w:bidi/>") && body.contains("<w:rtl/>"));
     assert_eq!(body.matches("<w:tbl>").count(), body.matches("<w:bidiVisual/>").count());
 }
+
+/// The texts of a language as the application gives them.
+fn words(lang: &str) -> impl Fn(&str) -> String {
+    let file = format!("{}/../ui/data/i18n/{lang}/doc_text.json", env!("CARGO_MANIFEST_DIR"));
+    let all: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    move |k| all[k].as_str().map_or_else(|| text(k), String::from)
+}
+
+#[test]
+fn the_summary_is_made_of_the_figures_of_the_model_in_every_language() {
+    let (mut m, _) = building(2).unwrap();
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/data/i18n");
+    let langs = std::fs::read_dir(dir).unwrap().flatten().filter(|e| e.path().join("doc_text.json").exists());
+    let langs: Vec<String> = langs.map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert!(langs.len() >= 45, "{}", langs.len());
+    for l in &langs {
+        let w = words(l);
+        let d = document(&m, DESCRIPTION, Metric, &w).unwrap();
+        let s = &d.sections[0];
+        assert_eq!((s.id, s.own), ("summary", false), "{l}");
+        for id in ["building.size", "building.storeys", "areas.net", "areas.usable", "construction.walls"] {
+            assert!(s.prose.contains(&known(&d, id)), "{l}: {id} in {}", s.prose);
+        }
+        assert!(!s.prose.contains('{') && d.unsourced.is_empty(), "{l}: {} {:?}", s.prose, d.unsourced);
+    }
+    let en = words("en");
+    let before = document(&m, DESCRIPTION, Metric, &en).unwrap().sections[0].prose.clone();
+    m.set_doc_texts(&texts(&[("summary", "An office of {building.storeys} storeys.")], &[])).unwrap();
+    let d = document(&m, DESCRIPTION, Metric, &en).unwrap();
+    assert_eq!((d.sections[0].own, d.sections[0].prose.as_str()), (true, "An office of 2 storeys."));
+    assert_ne!(before, d.sections[0].prose);
+}
+
+#[test]
+fn a_number_the_model_does_not_have_is_found_in_the_text() {
+    let (mut m, _) = building(2).unwrap();
+    // stored past the check of the tool, as an old or a foreign file may hold it
+    m.set_doc_texts(&texts(&[("building", "It has {building.storeys} storeys and 777.5 m of fence.")], &[])).unwrap();
+    assert_eq!(description(&m).unsourced, ["777.5"]);
+    let empty = Model::open(":memory:").unwrap();
+    let d = document(&empty, DESCRIPTION, Metric, &words("en")).unwrap();
+    assert!(d.sections.iter().all(|s| s.id != "summary"), "nothing known, nothing said");
+}
