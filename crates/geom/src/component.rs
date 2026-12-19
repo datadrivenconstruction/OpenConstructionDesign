@@ -450,6 +450,9 @@ pub struct Solid {
     pub name: String,
     pub shape: Shape,
     pub void: bool,
+    /// Bodies or groups a void cuts, `all`, and `wall` for the host wall. None: every body, or in
+    /// a family on a wall the wall alone.
+    pub cuts: Option<Vec<String>>,
     /// `alt`: another level-of-detail picture of other solids; drawn, not counted in volume.
     pub alt: bool,
     pub material: Option<MatRef>,
@@ -1859,6 +1862,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let mut chamfer = false;
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
+    let mut cuts: Option<Vec<String>> = None;
     let mut alt = false;
     let mut pattern = Repeat::default();
     let mut vary = sweep::Vary::default();
@@ -1908,6 +1912,13 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         })
                     }
                     "show" => v = vis(a)?,
+                    "cuts" => {
+                        let names: Vec<String> = split_top(a).iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                        if names.is_empty() {
+                            return Err("cuts() names the bodies this void cuts: cuts(Body, Lid), cuts(all), cuts(wall)".into());
+                        }
+                        cuts = Some(names);
+                    }
                     w if pattern.clause(w, a)? => {}
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
@@ -1930,7 +1941,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, at, scale, twist (sweep), mat, show, {}", repeat::WORDS.join(", "))),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright")),
@@ -2012,6 +2023,9 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             dir,
         },
     };
+    if cuts.is_some() && !void {
+        return Err("cuts() belongs to a void body: add the word void".into());
+    }
     if alt && void {
         return Err("a solid is either void or alt".into());
     }
@@ -2019,6 +2033,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         name,
         shape,
         void,
+        cuts,
         alt,
         material,
         vis: v,

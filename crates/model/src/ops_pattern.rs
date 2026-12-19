@@ -447,6 +447,7 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
             to: mm(o[2] + end.to_m()),
         },
         void: false,
+        cuts: vec![],
         material: f.material.clone(),
         pattern: None,
         detail: vec![],

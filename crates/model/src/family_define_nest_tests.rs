@@ -184,3 +184,27 @@ fn bare_numbers_of_a_turn_take_their_units() {
     assert!(p.ok(), "{}", p.problems_text());
     assert_eq!(p.def["forms"][0]["turn"], json!(["35deg", "20mm", "100mm", "x"]));
 }
+
+#[test]
+fn a_cut_names_parts_forms_and_groups() {
+    let def = |cuts: serde_json::Value| {
+        json!({
+            "name": "Crate", "category": "generic", "unit": "mm",
+            "forms": [
+                {"name": "Base", "extrude": {"rect": [0, 0, 400, 300]}, "z": [0, 20]},
+                {"name": "Lid", "extrude": {"rect": [0, 0, 400, 300]}, "z": [200, 220]},
+                {"name": "Hole", "extrude": {"circle": [200, 150, 40]}, "z": [-10, 230], "void": true, "cuts": cuts}
+            ]
+        })
+    };
+    let volume = |cuts: serde_json::Value| {
+        let p = prepare(&def(cuts));
+        assert!(p.ok(), "{}", p.problems_text());
+        let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+        let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+        f.build(&f.resolve(&[], &[]).unwrap(), ddc_geom::component::Lod::Fine).unwrap().volume
+    };
+    let (plate, hole) = (0.4 * 0.3 * 0.02, std::f64::consts::PI * 0.04 * 0.04 * 0.02);
+    assert!((volume(json!(["Lid"])) / (2.0 * plate - hole) - 1.0).abs() < 2e-3);
+    assert!((volume(json!("all")) / (2.0 * plate - 2.0 * hole) - 1.0).abs() < 2e-3);
+}
