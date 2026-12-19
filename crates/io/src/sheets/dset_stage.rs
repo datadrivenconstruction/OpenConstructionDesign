@@ -789,7 +789,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item], plans: &[LevelPlan]) -
     if let Some((bx, bz)) = balcony {
         at.push(("balcony", bx, bz));
     }
-    let legend = super::dset_detail::LEGEND_MM * DETAIL_SCALE / 1000.0;
+    let legend = crate::sheets::dset_detail::LEGEND_MM * DETAIL_SCALE / 1000.0;
     let (mut items, mut scales) = (vec![], vec![]);
     for (what, x, z) in at {
         let mut draw = sec.draw.clone();
