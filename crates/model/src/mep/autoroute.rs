@@ -1651,7 +1651,8 @@ impl Model {
         // the axis over the main
         if let (Some(_), RouteFrom::Riser { x, y }) = (part.filter(|_| !gravity), &req.from) {
             let r = half(&rise.0);
-            let from = top + clearance + r + 0.01;
+            // the riser itself ends under it: it is often wider than the main of its storey
+            let from = top + clearance.max(r_clear) + r + 0.01;
             if from < ceiling {
                 base_others.push(Routed {
                     a: v3(*x, *y, from),

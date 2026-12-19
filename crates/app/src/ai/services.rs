@@ -181,9 +181,9 @@ const WC: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.15
 const BASIN: Fit = Fit { hosted: true, outer: false, riser: false, drain: Some(0.35), ports: &[-0.05, 0.05] };
 const RADIATOR: Fit = Fit { hosted: true, outer: false, riser: true, drain: None, ports: &[-0.47, 0.47] };
 const SOCKET: Fit = Fit { hosted: true, outer: false, riser: false, drain: None, ports: &[0.0] };
-/// Least distance along a wall between connectors into it, from either side, and the thickest
-/// wall this is asked of, m.
-const PORTS_APART: f64 = 0.25;
+/// Distance along a wall between connectors into it, from either side: wanted, and least where a
+/// wall is full. The thickest wall this is asked of, m.
+const PORTS_APART: [f64; 2] = [0.2, 0.12];
 const WALL: f64 = 0.45;
 /// From a drain's axis to a beam, m.
 const DRAIN_CLEAR: f64 = 0.12;
@@ -497,13 +497,13 @@ impl Building {
     }
 
     /// Whether the pipes of a piece at a spot find their way in the wall and through the floor.
-    fn suits(l: &Level, s: &Spot, fit: &Fit) -> bool {
+    fn suits(l: &Level, s: &Spot, fit: &Fit, apart: f64) -> bool {
         let dot = |a: P, b: P| a.0 * b.0 + a.1 * b.1;
         let ports = fit.ports.iter().all(|k| {
             let c = add(s.p, s.u, *k);
             l.in_wall.iter().all(|o| {
                 let v = (o.0 - c.0, o.1 - c.1);
-                dot(v, s.u).abs() >= PORTS_APART || dot(v, s.n).abs() >= WALL
+                dot(v, s.u).abs() >= apart || dot(v, s.n).abs() >= WALL
             })
         });
         ports && fit.drain.is_none_or(|k| !covered(&l.beams[0], add(s.p, s.n, k), DRAIN_CLEAR))
@@ -546,7 +546,7 @@ impl Building {
             let l = &self.levels[li];
             let open: Vec<(Spot, (P, P))> =
                 order.into_iter().filter_map(|i| self.free(r, &all[i], w, d).map(|b| (all[i], b))).collect();
-            let hit = open.iter().find(|(s, _)| Self::suits(l, s, fit)).or(open.first()).copied();
+            let hit = PORTS_APART.iter().find_map(|k| open.iter().find(|(s, _)| Self::suits(l, s, fit, *k))).or(open.first()).copied();
             let Some((s, bx)) = hit else { break };
             self.levels[li].floor.push(bx);
             self.levels[li].in_wall.extend(fit.ports.iter().map(|k| add(s.p, s.u, *k)));
@@ -1030,14 +1030,15 @@ mod tests {
         let at = |x: f64| Spot { p: (x, 5.05), u: (1.0, 0.0), n: (0.0, 1.0), wall: None };
         // a socket on the far side of the 0.1 m wall
         l.in_wall.push((4.0, 4.95));
-        assert!(!Building::suits(&l, &at(4.1), &SOCKET) && Building::suits(&l, &at(4.3), &SOCKET));
-        assert!(!Building::suits(&l, &at(4.5), &RADIATOR), "its left pipe meets the socket's cable");
+        let suits = |l: &Level, s: Spot, f: &Fit| Building::suits(l, &s, f, PORTS_APART[0]);
+        assert!(!suits(&l, at(4.1), &SOCKET) && suits(&l, at(4.24), &SOCKET));
+        assert!(!suits(&l, at(4.5), &RADIATOR), "its left pipe meets the socket's cable");
         // a wall far away is another wall
         l.in_wall = vec![(4.0, 3.0)];
-        assert!(Building::suits(&l, &at(4.0), &SOCKET));
+        assert!(suits(&l, at(4.0), &SOCKET));
         l.beams[0] = vec![((3.0, 4.85), (9.0, 5.15))];
-        assert!(!Building::suits(&l, &at(5.0), &WC), "over the edge of the beam under the wall");
-        assert!(Building::suits(&l, &at(5.0), &BASIN) && Building::suits(&l, &at(2.0), &WC));
+        assert!(!suits(&l, at(5.0), &WC), "over the edge of the beam under the wall");
+        assert!(suits(&l, at(5.0), &BASIN) && suits(&l, at(2.0), &WC));
     }
 
     #[test]
