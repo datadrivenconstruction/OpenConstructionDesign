@@ -326,7 +326,7 @@ pub(super) fn builtin_table(
             let pens = super::sheet_pens(m, s)?.0;
             Ok(Some(legend_lines(&super::pen_weights(pens.as_ref(), &s.standard, denom)?, text)))
         }
-        _ => Ok(None),
+        _ => super::dset_blocks::block(m, key, ctx),
     }
 }
 

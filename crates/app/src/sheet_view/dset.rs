@@ -7,7 +7,7 @@
 use super::props::pick_row;
 use super::*;
 use crate::doc_lang::AsLang;
-use ddc_io::sheets::DsetOptions;
+use ddc_io::sheets::{DsetOptions, Stage, DISCIPLINES};
 use ddc_ui::widgets;
 
 const SCALES: [&str; 6] = ["50", "100", "200", "250", "400", "500"];
@@ -21,6 +21,15 @@ pub struct DsetDialog {
     sections: bool,
     elevations: bool,
     schedules: bool,
+    /// Index in [`Stage::ALL`] and the disciplines of [`DISCIPLINES`] with sheets.
+    stage: usize,
+    of: [bool; 3],
+    /// Axes are added where the model has none.
+    axes: bool,
+    /// Findings of the last self-check of the sheets, in words.
+    found: Option<Vec<String>>,
+    /// The self-check was asked for.
+    check: bool,
     scale: usize,
     paper: usize,
     standard: usize,
@@ -48,6 +57,11 @@ impl Default for DsetDialog {
             sections: true,
             elevations: true,
             schedules: true,
+            stage: 0,
+            of: [true, false, false],
+            axes: true,
+            found: None,
+            check: false,
             scale: 0,
             paper: 0,
             standard: 0,
@@ -90,14 +104,28 @@ impl DsetDialog {
         let std = project_standard(m).unwrap_or_default();
         let tpls = io::template_names(m);
         let now = io::drawing_set_template(m);
+        let (stage, of) = default_scope(m).unwrap_or_default();
+        let mut d = Self::default();
+        d.set_stage(stage);
+        if !of.is_empty() {
+            d.of = DISCIPLINES.map(|x| of.iter().any(|o| o == x));
+        }
         Self {
             standard: STANDARDS.iter().position(|s| *s == std).unwrap_or(0),
             pens: set_pens(m).unwrap_or_default(),
             tpl: now.as_ref().and_then(|n| tpls.iter().position(|x| x == n)).map_or(0, |k| k + 1),
             had_tpl: now.is_some(),
             tpls,
-            ..Self::default()
+            ..d
         }
+    }
+
+    /// The stage and the disciplines it asks for.
+    pub fn set_stage(&mut self, s: Stage) {
+        self.stage = Stage::ALL.iter().position(|x| *x == s).unwrap_or(0);
+        let full = s == Stage::Construction;
+        self.of = [true, full, full];
+        self.preview = None;
     }
 
     /// The title block is ISO in every language.
@@ -119,6 +147,10 @@ impl DsetDialog {
             pens: self.pens.clone(),
             pen_set: None,
             empty_levels: false,
+            stage: Stage::ALL[self.stage],
+            disciplines: DISCIPLINES.iter().zip(self.of).filter(|(_, on)| *on).map(|(d, _)| d.to_string()).collect(),
+            issue: None,
+            axes: self.axes,
         }
     }
 
@@ -189,6 +221,47 @@ pub fn marks_to_assign(ed: &Editor) -> Result<usize, String> {
     ed.model.unmarked_openings(&lv).map_err(|e| e.to_string())
 }
 
+/// Rooms the set will number: those without a number on the levels it tags.
+pub fn rooms_to_number(ed: &Editor) -> Result<usize, String> {
+    let lv = io::tag_levels(&ed.model).map_err(|e| e.0)?;
+    ed.model.unnumbered_rooms(&lv).map_err(|e| e.to_string())
+}
+
+/// Stage and disciplines of the set the project has; a permit set in a project without one.
+pub fn default_scope(m: &ddc_model::Model) -> Result<(Stage, Vec<String>), String> {
+    if let Some(s) = io::scope_of(m).map_err(|e| e.0)? {
+        return Ok(s);
+    }
+    let have = !m.drawing_set_sheets().map_err(|e| e.to_string())?.is_empty();
+    Ok((if have { Stage::Basic } else { Stage::Permit }, vec![]))
+}
+
+/// Today as the revisions are dated: `2026-03-01`; empty where the clock gives no day.
+pub fn today() -> String {
+    io::today_local().map_or_else(String::new, |(y, m, d)| format!("{y:04}-{m:02}-{d:02}"))
+}
+
+/// A catalog text in `lang`.
+pub fn words_in(lang: Lang, key: &str) -> String {
+    msg_in(lang, key, &[])
+}
+
+/// The documentation checked against the model: sheets `ids`, or the drawing set; `progress`
+/// hears (done, total) and stops the check by returning false.
+pub fn audit_drawings(
+    ed: &Editor,
+    ids: &[i64],
+    lang: Lang,
+    progress: &mut dyn FnMut(usize, usize) -> bool,
+) -> Result<io::AuditReport, String> {
+    with_ctx_in(ed, lang, None, None, None, |ctx| io::audit_set(&ed.model, ids, ctx, progress)).map_err(|e| e.0)
+}
+
+/// A finding of the self-check in words.
+pub fn finding_words(f: &io::Finding, lang: Lang) -> String {
+    f.words(&|k: &str| msg_in(lang, k, &[]))
+}
+
 /// Door and window mark prefixes in a UI language.
 pub fn mark_prefix(lang: Lang) -> ddc_model::MarkPrefix {
     io::mark_prefix(&|k: &str| msg_in(lang, k, &[]))
@@ -202,7 +275,7 @@ fn tag_and_plan(
     tables: &[(String, io::Table)],
     units: LengthUnits,
 ) -> Result<ddc_model::DsetPlan, ddc_model::Error> {
-    tag(m, lang)?;
+    tag(m, lang, o.axes)?;
     let text = |k: &str| msg_in(lang, k, &[]);
     let sched = |k: &str| tables.iter().find(|t| t.0 == k).map(|t| t.1.clone());
     let ctx = Ctx {
@@ -216,10 +289,10 @@ fn tag_and_plan(
     Ok(io::plan_drawing_set(m, o, &ctx).map_err(sheet_error)?.plan)
 }
 
-fn tag(m: &mut ddc_model::Model, lang: Lang) -> Result<(), ddc_model::Error> {
+fn tag(m: &mut ddc_model::Model, lang: Lang, axes: bool) -> Result<(), ddc_model::Error> {
     let lv = io::tag_levels(m).map_err(sheet_error)?;
     let text = |k: &str| msg_in(lang, k, &[]);
-    m.tag_for_drawings(&lv, &io::mark_prefix(&text)).map(|_| ())
+    m.tag_for_drawings_with(&lv, &io::mark_prefix(&text), axes).map(|_| ())
 }
 
 /// The sheets of the set, in sheet order.
@@ -258,6 +331,8 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
     let ui = app.sh.cat.lang;
     let ru = ui == Lang::Ru;
     let base = app.ed.model.change_head();
+    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()) };
+    let axes = o.axes;
     crate::export_job::start_copy(
         app,
         "dset.dlg.title",
@@ -271,15 +346,25 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
                 .atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units))
                 .map_err(|e| err_text(ru, &e))
         },
-        move |app, r| write_planned(app, r, base, marks, ui),
+        move |app, r| write_planned(app, r, base, added, axes, ui),
     )
+}
+
+/// What the set adds to the model besides its sheets: marks, room numbers; `axes` are those
+/// there before.
+#[derive(Clone, Copy)]
+struct Added {
+    marks: usize,
+    rooms: usize,
+    axes: usize,
 }
 
 fn write_planned(
     app: &mut EditorApp,
     planned: Result<ddc_model::DsetPlan, String>,
     base: u64,
-    marks: usize,
+    mut added: Added,
+    axes: bool,
     ui: Lang,
 ) {
     let ru = ui == Lang::Ru;
@@ -291,7 +376,7 @@ fn write_planned(
         let plan = Arc::new(plan);
         op_in(&mut app.ed, ru, move |m| {
             m.atomic("drawing_set", |m| {
-                tag(m, lang)?;
+                tag(m, lang, axes)?;
                 m.apply_drawing_set(&plan)?;
                 Ok(())
             })
@@ -299,7 +384,10 @@ fn write_planned(
         set_ids(&app.ed)
     });
     match written {
-        Ok(ids) => set_done(app, ru, marks, &ids),
+        Ok(ids) => {
+            added.axes = app.ed.model.grids().map_or(0, |g| g.len()).saturating_sub(added.axes);
+            set_done(app, ru, added, &ids)
+        }
         Err(e) => {
             app.ed.status = Some(e.clone());
             app.sh.toasts.push(Level::Warning, e, None);
@@ -307,12 +395,17 @@ fn write_planned(
     }
 }
 
-fn set_done(app: &mut EditorApp, ru: bool, marks: usize, ids: &[i64]) {
+fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
     let n = ids.len().to_string();
     let mut m = msg(ru, "dset.dlg.done", &[("n", &n)]);
-    if marks > 0 {
-        let k = marks.to_string();
-        m = format!("{m}; {}", msg(ru, "dset.marks_assigned", &[("n", &k)]));
+    for (k, key) in [
+        (added.marks, "dset.marks_assigned"),
+        (added.rooms, "dset.rooms_numbered"),
+        (added.axes, "dset.axes_added"),
+    ] {
+        if k > 0 {
+            m = format!("{m}; {}", msg(ru, key, &[("n", &k.to_string())]));
+        }
     }
     app.sh.toasts.push(Level::Info, m, None);
     if let Some(&first) = ids.first() {
@@ -350,7 +443,14 @@ fn preview(ed: &Editor, o: &DsetOptions, ui: Lang) -> Preview {
         line = format!("{line}
 {}", msg(ru, "dset.marks_assigned", &[("n", &n)]));
     }
-    for w in &p.warnings {
+    let rooms = rooms_to_number(ed)?;
+    if rooms > 0 {
+        line = format!("{line}\n{}", msg(ru, "dset.rooms_numbered", &[("n", &rooms.to_string())]));
+    }
+    if o.axes && ed.model.grids().map_err(|e| e.to_string())?.is_empty() {
+        line = format!("{line}\n{}", msg(ru, "dset.axes_will", &[]));
+    }
+    for w in p.warnings.iter().chain(&p.skipped) {
         line = format!("{line}\n{w}");
     }
     Ok((line, rows))
@@ -415,12 +515,23 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     ];
     let th = ddc_ui::theme::of(ui.ctx());
     let mut changed = false;
+    let stages: Vec<String> = Stage::ALL.iter().map(|s| msg(ru, &format!("dset.stage.{}", s.key()), &[])).collect();
+    let mut at = d.stage;
+    let names: Vec<&str> = stages.iter().map(String::as_str).collect();
+    if pick_row(ui, &th, &msg(ru, "dset.dlg.stage", &[]), "dset.stage", &mut at, &names, "") {
+        d.set_stage(Stage::ALL[at]);
+    }
+    for (on, key) in d.of.iter_mut().zip(DISCIPLINES) {
+        changed |= widgets::checkbox(ui, &th, on, &msg(ru, &format!("dset.discipline.{key}"), &[])).changed();
+    }
+    ui.add_space(space::SM);
     ui.label(RichText::new(msg(ru, "dset.dlg.content", &[])).strong());
     for (on, key) in [
         (&mut d.plans, "dset.dlg.plans"),
         (&mut d.sections, "dset.dlg.sections"),
         (&mut d.elevations, "dset.dlg.elevations"),
         (&mut d.schedules, "dset.dlg.schedules"),
+        (&mut d.axes, "dset.dlg.axes"),
     ] {
         changed |= widgets::checkbox(ui, &th, on, &msg(ru, key, &[])).changed();
     }
@@ -572,6 +683,74 @@ pub(crate) fn refresh_off_thread(app: &EditorApp, d: &mut DsetDialog) {
     }
 }
 
+/// Stages of the self-check in the task card: the copy, then the sheets one by one.
+pub const CHECK_STAGES: &[&str] = &["save.stage.snapshot", "dset.check.stage"];
+
+thread_local! {
+    static CHECK: std::cell::RefCell<Option<crate::jobs::Job<Vec<String>>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The self-check the dialog asked for, on a copy of the project off the UI thread.
+fn check_off_thread(app: &EditorApp, d: &mut DsetDialog) {
+    use crate::jobs::Poll;
+    if std::mem::take(&mut d.check) && CHECK.with(|c| c.borrow().is_none()) {
+        d.found = None;
+        let lang = app.sh.cat.lang;
+        let job = crate::export_job::copy_job(app, "dset.check.title", CHECK_STAGES, move |ed, p| {
+            let r = audit_drawings(ed, &[], lang, &mut |done, total| {
+                p.set_total(total as u64);
+                p.set(done as u64);
+                !p.is_cancelled()
+            })?;
+            Ok(r.findings.iter().map(|f| finding_words(f, lang)).collect::<Vec<String>>())
+        });
+        match job {
+            Ok(j) => CHECK.with(|c| *c.borrow_mut() = Some(j)),
+            Err(e) => d.err = e,
+        }
+    }
+    let polled = CHECK.with(|c| c.borrow_mut().as_mut().map(|j| j.poll()));
+    let Some(r) = polled.filter(|r| !matches!(r, Poll::Running)) else {
+        return;
+    };
+    CHECK.with(|c| *c.borrow_mut() = None);
+    match r {
+        Poll::Done(v) => d.found = Some(v),
+        Poll::Failed(e) => d.err = e,
+        _ => {}
+    }
+}
+
+/// The running self-check for the status bar and the task card.
+pub fn check_view(_a: &EditorApp) -> Option<crate::jobs::JobView> {
+    CHECK.with(|c| c.borrow().as_ref().map(|j| j.view(CHECK_STAGES, None)))
+}
+
+pub fn check_cancel(_a: &mut EditorApp) {
+    CHECK.with(|c| {
+        if let Some(j) = c.borrow().as_ref() {
+            j.cancel();
+        }
+    });
+}
+
+/// What the self-check found, or that the sheets agree with the model.
+fn found_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
+    let Some(v) = &d.found else { return };
+    let th = ddc_ui::theme::of(ui.ctx());
+    ui.add_space(space::SM);
+    if v.is_empty() {
+        ui.label(RichText::new(msg(ru, "dset.check.clean", &[])).color(th.sem().success));
+        return;
+    }
+    ui.label(RichText::new(msg(ru, "dset.check.found", &[("n", &v.len().to_string())])).strong());
+    egui::ScrollArea::vertical().id_salt("dset.found").max_height(space::XXXL * 4.0).show(ui, |ui| {
+        for s in v {
+            ui.label(s);
+        }
+    });
+}
+
 /// The running preview for the status bar and the task card.
 pub fn preview_view(_a: &EditorApp) -> Option<crate::jobs::JobView> {
     PREVIEW.with(|p| p.borrow().as_ref().map(|(_, j)| j.view(PREVIEW_STAGES, None)))
@@ -607,6 +786,7 @@ pub(super) fn dset_window(
     }
     d.sync_templates(&app.ed.model);
     refresh_off_thread(app, d);
+    check_off_thread(app, d);
     // the pen editor is a step of this dialog: it stands in its place until Save or Cancel,
     // so the taller form behind never shows its edges and buttons around the editor
     if d.editor.is_some() {
@@ -622,6 +802,7 @@ pub(super) fn dset_window(
         let th = ddc_ui::theme::of(ui.ctx());
         d.controls(ui, ru);
         pens_actions(ui, app, ru, d);
+        found_ui(ui, ru, d);
         if !d.err.is_empty() {
             ui.label(RichText::new(&d.err).color(th.sem().error));
         }
@@ -633,6 +814,11 @@ pub(super) fn dset_window(
             }
             if kit::cancel_button(ui, msg(ru, "sheets.cancel", &[])).clicked() {
                 keep = false;
+            }
+            let have = app.ed.model.drawing_set_sheets().is_ok_and(|v| !v.is_empty());
+            if have {
+                let b = widgets::Button::secondary(&msg(ru, "dset.check.run", &[])).show(ui, &th);
+                d.check |= b.on_hover_text(msg(ru, "dset.check.tip", &[])).clicked();
             }
         });
     });
@@ -654,6 +840,9 @@ pub(super) fn dset_window(
     if !(keep && open) {
         // a closed dialog wants no preview
         if let Some((_, j)) = PREVIEW.with(|p| p.borrow_mut().take()) {
+            j.cancel();
+        }
+        if let Some(j) = CHECK.with(|c| c.borrow_mut().take()) {
             j.cancel();
         }
     }

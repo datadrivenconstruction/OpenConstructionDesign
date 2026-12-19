@@ -50,7 +50,7 @@ mod ux56c_tests;
 mod no_sheets_tests;
 
 pub use dset::{
-    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
+    audit_drawings, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
     preview_view as dset_preview_view, project_standard, DsetDialog,
 };
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
@@ -490,7 +490,7 @@ fn composed_live(
         // schedules need the editor: their tables are made here, the drawing on the worker
         let mut tables = std::collections::HashMap::new();
         for (_, p) in ed.model.schedule_places(id).map_err(|e| e.to_string())? {
-            let k = p.schedule.split('@').next().unwrap_or_default().to_string();
+            let k = p.schedule.split(['@', '#']).next().unwrap_or_default().to_string();
             if !tables.contains_key(&k) {
                 let t = schedule_table(ed, &k);
                 tables.insert(k, t);
@@ -723,6 +723,8 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         )
         .chain(io::LEGENDS.iter().map(|k| k.to_string()))
         .chain(std::iter::once(io::AREA_PLAN.to_string()))
+        .chain(io::SET_BLOCKS.iter().map(|k| k.to_string()))
+        .chain(std::iter::once(io::OPENING_TYPES.to_string()))
         .chain(io::DOCUMENTS.iter().map(|k| k.to_string()));
     for key in keys {
         let label = item_title(ed, &key, ru);
@@ -733,6 +735,9 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
 
 /// Name of a placeable table: schedule, sheet list or legend.
 pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
+    // the part of a schedule on this sheet and its total row do not change what it is
+    let key = io::page_key(key).0;
+    let key = key.strip_suffix(io::TOTAL_KEY).unwrap_or(key);
     if schedule::views::is_key(key) {
         return schedule::views::title(ed, key)
             .unwrap_or_else(|| msg(ru, "schv.missing", &[]));
@@ -759,6 +764,8 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
         io::LEGEND_WALL_TYPES => msg(ru, "sheets.item.legend_wall_types", &[]),
         io::LEGEND_LINES => msg(ru, "sheets.item.legend_lines", &[]),
         io::AREA_PLAN => msg(ru, "area_plan.title", &[]),
+        io::OPENING_TYPES => msg(ru, "dset.sheet.openings", &[]),
+        k if io::SET_BLOCKS.contains(&k) => msg(ru, &format!("dset.{k}.title"), &[]),
         io::DESCRIPTION => msg(ru, "doctext.description", &[]),
         io::SPECIFICATION => msg(ru, "doctext.specification", &[]),
         _ => key.to_string(),
@@ -2833,13 +2840,22 @@ pub const PLAN_SHEETS_CMD: &str = "view.plan_sheets";
 /// The whole drawing set with the assistant's defaults, as `create_drawing_set` with no
 /// options builds it: tags, axes, plans, sections, elevations, schedules; one undo step.
 pub fn drawing_set_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
-    let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &serde_json::json!({}), ui.code())?;
+    drawing_set_at(ed, "", ui)
+}
+
+/// [`drawing_set_now`] for a stage; empty: the stage the project has, else permit.
+pub fn drawing_set_at(ed: &mut Editor, stage: &str, ui: Lang) -> Result<Vec<i64>, String> {
+    let a = match stage {
+        "" => serde_json::json!({}),
+        s => serde_json::json!({ "stage": s }),
+    };
+    let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
     build_drawing_set(ed, o, ui)
 }
 
 /// The sheet ids `PLAN_SHEETS_CMD` made, in order; one undo step.
 pub fn plan_sheets_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
-    let a = serde_json::json!({ "sections": false, "elevations": false, "schedules": false });
+    let a = serde_json::json!({ "stage": "basic", "sections": false, "elevations": false, "schedules": false });
     let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
     build_drawing_set(ed, o, ui)
 }

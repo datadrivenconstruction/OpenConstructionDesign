@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Ulanishlarning oraliq, chekka va to'qnashuv topilmalari, tuzatish maslahatlari bilan",
  "api.cmd.add_revision_cloud": "Qayta ko'rib chiqish buluti",
  "api.cmd.place_viewport": "Varaqdagi ko'rinishni ko'chirish, masshtabini o'zgartirish yoki markazlash",
+ "api.cmd.check_drawings": "Chizmalarni model bilan solishtirib tekshirish",
  "api.cmd.dimension_view": "Qirqim yoki fasadda balandlik va kenglik o'lchamlari"
 }

@@ -6,16 +6,22 @@
 //! parts are packed on sheets without overlaps and clear of the title block. Same model and
 //! options, same plan; the stable sheet keys let a second run update the same sheets.
 
+#[path = "dset_stage.rs"]
+mod stage;
+pub(super) use stage::raw_plan;
+pub use stage::{left_out, not_enlarged, scope_of, Stage, DISCIPLINES};
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
 use ddc_model::{
     DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, GridAxis, LineClass, Model, PlanView,
     SectionSpec, SheetDef, TagHost, ViewKey, ViewKind, ViewPrim, ViewRef, ViewportDef, COMPASS, DEFAULT_CUT,
-    DSET_LEVELS, DSET_SET, MarkPrefix,
+    DSET_CONTENT, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, Revision,
 };
 
 use super::output::stamp_from_project;
+use super::dset_content::Content;
 use super::dset_country::{within, Limits};
 use super::dset_rooms::{room_note, room_numbers, show_rooms, typical_rooms, Numbers};
 use super::dset_tags::settle_tags;
@@ -72,6 +78,14 @@ pub struct DsetOptions {
     /// Also plans of levels with no building element of their own: only the site, or what
     /// other levels show through.
     pub empty_levels: bool,
+    /// How much the set holds.
+    pub stage: Stage,
+    /// Which of [`DISCIPLINES`] the set has sheets of; empty: what the stage asks for.
+    pub disciplines: Vec<String>,
+    /// The revision the sheets are issued with.
+    pub issue: Option<Revision>,
+    /// Axes are added on the walls of a model without any, before the set is laid out.
+    pub axes: bool,
 }
 
 impl Default for DsetOptions {
@@ -88,6 +102,10 @@ impl Default for DsetOptions {
             pens: String::new(),
             pen_set: None,
             empty_levels: false,
+            stage: Stage::Basic,
+            disciplines: vec![],
+            issue: None,
+            axes: true,
         }
     }
 }
@@ -103,6 +121,8 @@ pub struct Planned {
     pub view_scale: f64,
     pub paper: String,
     pub warnings: Vec<String>,
+    /// Sheets of the stage the model has nothing for, in words.
+    pub skipped: Vec<String>,
 }
 
 /// Paper extent of a view around its viewport centre, mm: left, right, bottom, top.
@@ -149,6 +169,11 @@ impl Region {
             frame: f,
             stamp: [f[2] - num(sp, "w"), f[1] + num(sp, "h")],
         })
+    }
+    /// The region with `h` mm above the title block taken by the revision table.
+    fn under(mut self, h: f64) -> Region {
+        self.stamp[1] += h;
+        self
     }
     fn left(&self) -> f64 {
         self.frame[0] + MARGIN
@@ -808,6 +833,8 @@ fn elevation_title(s: &SectionSpec, grids: &[GridAxis], text: &dyn Fn(&str) -> S
 enum Crop {
     Building,
     View([f64; 4]),
+    /// A part of the view at a larger scale: the viewport's own crop.
+    Own([f64; 4]),
 }
 
 /// Site elements a drawing frames out, by (table, id).
@@ -904,7 +931,7 @@ fn crop_at(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &
 fn crop_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
     match i.crop {
         None => Ok(None),
-        Some(Crop::View(c)) => Ok(Some(c)),
+        Some(Crop::View(c) | Crop::Own(c)) => Ok(Some(c)),
         Some(Crop::Building) => {
             let mut d = i.draw.clone();
             d.bbox = extent_with_pens(&d, scale, std, pens);
@@ -940,8 +967,19 @@ fn feet(items: &[&Item], scale: f64, std: &str, pens: Option<&super::PenSet>, ct
 /// A level's plan: id, name, elevation, drawing.
 type LevelPlan = (i64, String, f64, PlanView);
 
-/// A sheet of views: stable key, name, viewports, ids of the levels of a typical floor.
-type ViewSheet = (String, String, Vec<DsetViewport>, Option<String>);
+/// A sheet of views.
+#[derive(Clone, Debug, Default)]
+struct ViewSheet {
+    key: String,
+    name: String,
+    viewports: Vec<DsetViewport>,
+    /// Ids of the levels of a typical floor.
+    typical: Option<String>,
+    content: Option<Content>,
+    blocks: Vec<DsetSchedule>,
+    /// Catalog key of the number prefix; empty: the set's own.
+    prefix: &'static str,
+}
 
 /// Scales of the plans and of the other views, and the paper of every sheet.
 struct Fit {
@@ -957,28 +995,32 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let mut warnings = vec![];
     super::check_pens_name(m, &opt.pens, opt.pen_set.as_ref())?;
     let pens = layout_pens(m, opt)?;
+    let scope = stage::Scope::of(m, opt)?;
+    let rev_h = stage::revisions_height(m, opt, ctx)?;
     let grids = m.grid_axes(None).map_err(me)?;
     let site = m.site_elements().map_err(me)?;
     let (plans, bb, body) = level_plans(m, &site, opt.empty_levels)?;
     if plans.is_empty() {
         return Err(SheetError(text("dset.err.empty")));
     }
-    let secs = if opt.sections {
+    // a set without architecture has no sheet for a section or an elevation: it stores none
+    let secs = if opt.sections && scope.architecture() {
         sections(m, bb, &grids)?
     } else {
         vec![]
     };
-    let elevs = if opt.elevations {
+    let elevs = if opt.elevations && scope.architecture() {
         ddc_model::compass_elevations_around(body, ELEVATION_OFF)
     } else {
         vec![]
     };
     let ends: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
-    let plan_items = if opt.plans {
+    let mut plan_items = if opt.plans {
         plan_items(m, &plans, &ends, text, super::North::of(m, &opt.standard, ctx, true)?, &site)?
     } else {
         vec![]
     };
+    scope.floors(m, &mut plan_items, text)?;
     let views: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
     let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site)?;
     let plan_refs: Vec<&Item> = plan_items.iter().map(|(i, _)| i).collect();
@@ -989,18 +1031,18 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let view_limit = limits.views(!sec_items.is_empty(), !elev_items.is_empty());
     let fit = match limits.any() {
-        true => fit_country(opt, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
+        true => fit_country(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
         false => None,
     };
     let fit = match fit {
         Some(f) => f,
         None => {
-            let f = choose_fit(opt, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut warnings)?;
+            let f = choose_fit(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut warnings)?;
             warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text));
             f
         }
     };
-    let reg = Region::of(&opt.standard, &fit.paper)?;
+    let reg = Region::of(&opt.standard, &fit.paper)?.under(rev_h);
     // each view at the finest scale it fits the paper at alone, never coarser than the set's
     let finest = opt.scale.unwrap_or(SCALES[0]);
     let own = |items: &[&Item], cap: f64| own_scales(items, finest, cap, &reg, &opt.standard, pens.as_ref(), ctx);
@@ -1023,6 +1065,14 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         pens.as_ref(),
         ctx,
     )?);
+    let lay = stage::Lay { reg: &reg, std, pens: pens.as_ref(), ctx, site: &site };
+    let skipped = scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets)?;
+    if scope.enlarges() {
+        let (drawn, rest) = not_enlarged(m, text)?;
+        if rest > 0 {
+            warnings.push(text("dset.warn.rooms_max").replace("{n}", &drawn.to_string()).replace("{rest}", &rest.to_string()));
+        }
+    }
     let mut project = m.project_fields().map_err(me)?;
     project.extend(opt.stamp.iter().filter(|(_, v)| !v.trim().is_empty()).map(|(k, v)| (k.clone(), v.trim().to_string())));
     let fields = with_pens(stamp_from_project(&opt.standard, &project), &opt.pens);
@@ -1034,7 +1084,11 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         standard: opt.standard.clone(),
         fields: fields.clone(),
     };
-    let sheets = number_sheets(view_sheets, &schedule_tables(opt, m, ctx)?, &reg, text, &def);
+    let tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
+    let mut sheets = number_sheets(view_sheets, &tables, &reg, text, &def);
+    if let (Some(s), Some(c)) = (scope.stored(), sheets.first_mut()) {
+        c.def.fields.insert(DSET_SCOPE.into(), s);
+    }
     let mut tags = vec![];
     for ((i, _), &sc) in plan_items.iter().zip(&plan_scales) {
         let std = &opt.standard;
@@ -1047,11 +1101,13 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
             views,
             sheets,
             tags,
+            issue: opt.issue.clone(),
         },
         plan_scale: fit.plan_scale,
         view_scale: fit.view_scale,
         paper: fit.paper,
         warnings,
+        skipped,
     })
 }
 
@@ -1178,6 +1234,16 @@ fn shows_building(p: &ViewPrim, site: &Site) -> bool {
     draws_element(p) && !is_site(p, site) && !matches!(p, ViewPrim::Edge { class: LineClass::Beyond, .. } | ViewPrim::Edge { table: "slab" | "roof", .. })
 }
 
+/// `p` draws an element at least partly inside `crop`.
+pub(super) fn draws_in(p: &ViewPrim, crop: Option<[f64; 4]>) -> bool {
+    let Some(c) = crop else {
+        return draws_element(p);
+    };
+    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    element_points(p, &mut |q| grow(&mut b, [q.0, q.1]));
+    draws_element(p) && b[0] <= c[2] && b[2] >= c[0] && b[1] <= c[3] && b[3] >= c[1]
+}
+
 /// A primitive of a model element, not an axis, level line, dimension or note.
 fn draws_element(p: &ViewPrim) -> bool {
     matches!(
@@ -1283,6 +1349,7 @@ fn view_items(
 /// which each fits that paper. A view that fits nowhere adds the `too_big` warning once.
 fn choose_fit(
     opt: &DsetOptions,
+    rev_h: f64,
     pens: Option<&super::PenSet>,
     ctx: &Ctx,
     plans: &[&Item],
@@ -1302,7 +1369,7 @@ fn choose_fit(
     'find: for &s in &scales {
         let f = feet(lead, s, &opt.standard, pens, ctx)?;
         for p in &papers {
-            let reg = Region::of(&opt.standard, p)?;
+            let reg = Region::of(&opt.standard, p)?.under(rev_h);
             if f.iter().all(|f| reg.fits(f)) {
                 chosen = Some((s, p.clone()));
                 break 'find;
@@ -1318,7 +1385,7 @@ fn choose_fit(
             (s, papers.last().cloned().unwrap_or_default())
         }
     };
-    let reg = Region::of(&opt.standard, &paper)?;
+    let reg = Region::of(&opt.standard, &paper)?.under(rev_h);
     let coarser = SCALES.iter().copied().filter(|&s| s > plan_scale);
     let mut view_scale = None;
     for s in std::iter::once(plan_scale).chain(coarser) {
@@ -1345,8 +1412,10 @@ fn choose_fit(
 
 /// The fit with no scale coarser than the project's country allows: a larger paper instead.
 /// None: the views fit no paper so.
+#[allow(clippy::too_many_arguments)]
 fn fit_country(
     opt: &DsetOptions,
+    rev_h: f64,
     pens: Option<&super::PenSet>,
     ctx: &Ctx,
     plans: &[&Item],
@@ -1367,7 +1436,7 @@ fn fit_country(
             tries.push((v, feet(views, v, &opt.standard, pens, ctx)?));
         }
         for p in &papers {
-            let reg = Region::of(&opt.standard, p)?;
+            let reg = Region::of(&opt.standard, p)?.under(rev_h);
             let fits = |f: &[Foot]| f.iter().all(|f| reg.fits(f));
             if !fits(&f) {
                 continue;
@@ -1411,7 +1480,7 @@ fn own_scales(
         // the drawing alone, without its marks, bounds the footprint from below: a scale it
         // does not fit at is not composed
         let b = match i.crop {
-            Some(Crop::View(c)) => c,
+            Some(Crop::View(c) | Crop::Own(c)) => c,
             _ => extent(&i.draw),
         };
         let room = (reg.right() - reg.left(), reg.top() - reg.bottom());
@@ -1442,7 +1511,7 @@ fn viewport(
     ctx: &Ctx,
 ) -> Result<DsetViewport, SheetError> {
     let crop = match i.crop {
-        Some(Crop::Building) => crop_at(i, scale, std, pens, ctx)?,
+        Some(Crop::Building | Crop::Own(_)) => crop_at(i, scale, std, pens, ctx)?,
         _ => None,
     };
     Ok(DsetViewport {
@@ -1472,7 +1541,13 @@ fn plan_sheets(
             ids.join(",")
         });
         let key = format!("plan:{}", lvs[0]);
-        out.push((key, i.title.clone(), vec![viewport(i, c, scale, &opt.standard, pens, ctx)?], typical));
+        out.push(ViewSheet {
+            key,
+            name: i.title.clone(),
+            viewports: vec![viewport(i, c, scale, &opt.standard, pens, ctx)?],
+            typical,
+            ..Default::default()
+        });
     }
     Ok(out)
 }
@@ -1505,7 +1580,7 @@ fn packed_sheets(
             let on: Vec<&str> = page.iter().map(|&(i, _)| names[i]).collect();
             nm = format!("{nm} {}", on.join(", "));
         }
-        out.push((format!("{key}:{}", k + 1), nm, vps, None));
+        out.push(ViewSheet { key: format!("{key}:{}", k + 1), name: nm, viewports: vps, ..Default::default() });
     }
     Ok(out)
 }
@@ -1547,17 +1622,29 @@ fn number_sheets(
     let number = |i: usize| format!("{prefix}{}", i + 1);
     let cover = text("dset.sheet.cover");
     let sched = text("dset.sheet.schedules");
+    // sheets of another discipline follow the schedules, each counting from 1 under its prefix
+    let (view_sheets, others): (Vec<ViewSheet>, Vec<ViewSheet>) = view_sheets.into_iter().partition(|v| v.prefix.is_empty());
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    let others: Vec<(String, ViewSheet)> = others
+        .into_iter()
+        .map(|v| {
+            let n = counts.entry(v.prefix).or_default();
+            *n += 1;
+            (format!("{}{n}", text(v.prefix)), v)
+        })
+        .collect();
     // the sheet list grows with the sheet count it lists: settle in a few rounds
     let mut pages = 1;
     let mut parts = vec![];
     for _ in 0..4 {
         let mut rows = vec![(number(0), cover.clone())];
-        for (k, (_, nm, ..)) in view_sheets.iter().enumerate() {
-            rows.push((number(k + 1), nm.clone()));
+        for (k, v) in view_sheets.iter().enumerate() {
+            rows.push((number(k + 1), v.name.clone()));
         }
         for k in 1..pages {
             rows.push((number(view_sheets.len() + k), sched.clone()));
         }
+        rows.extend(others.iter().map(|(n, v)| (n.clone(), v.name.clone())));
         let mut flow = vec![(format!("sheet_list:{DSET_SET}"), sheet_list(&rows, text))];
         flow.extend(tables.iter().cloned());
         parts = flow_tables(&flow, reg, text);
@@ -1584,18 +1671,17 @@ fn number_sheets(
         viewports: vec![],
         schedules: sched_of(0),
     }];
-    for (k, (key, nm, vps, typical)) in view_sheets.into_iter().enumerate() {
-        let mut d = def(number(k + 1), nm);
-        if let Some(t) = typical {
+    let sheet = |number: String, v: ViewSheet| {
+        let mut d = def(number, v.name);
+        if let Some(t) = v.typical {
             d.fields.insert(DSET_LEVELS.into(), t);
         }
-        sheets.push(DsetSheet {
-            key,
-            def: d,
-            viewports: vps,
-            schedules: vec![],
-        });
-    }
+        if let Some(c) = v.content {
+            d.fields.insert(DSET_CONTENT.into(), c.key());
+        }
+        DsetSheet { key: v.key, def: d, viewports: v.viewports, schedules: v.blocks }
+    };
+    sheets.extend(view_sheets.into_iter().enumerate().map(|(k, v)| sheet(number(k + 1), v)));
     let first_sched = sheets.len();
     for p in 1..pages {
         sheets.push(DsetSheet {
@@ -1605,6 +1691,7 @@ fn number_sheets(
             schedules: sched_of(p),
         });
     }
+    sheets.extend(others.into_iter().map(|(n, v)| sheet(n, v)));
     sheets
 }
 
