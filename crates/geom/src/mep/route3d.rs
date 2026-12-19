@@ -832,7 +832,7 @@ pub fn route_tree_sized(
                 .fold(f64::INFINITY, f64::min),
         })
         .collect();
-    let mut g = Grow { s, rules, source, targets, port_runs, sizing, single, gap, joined: PointGrid::new(gap), near, segs: vec![], held: vec![], why: vec![Why::Main; targets.len()], tree: Tree::default() };
+    let mut g = Grow { s, rules, source, targets, port_runs, sizing, single, gap, joined: PointGrid::new(gap), near, segs: vec![], splits: vec![], held: vec![], why: vec![Why::Main; targets.len()], tree: Tree::default() };
     match source {
         Source::Lines(l) => {
             for &(a, b) in l {
@@ -951,6 +951,8 @@ struct Grow<'a> {
     /// Distance of each target to the tree.
     near: Vec<f64>,
     segs: Vec<Part>,
+    /// Tees inside straight parts.
+    splits: Vec<V3>,
     held: Vec<Held>,
     /// Why each target was refused last.
     why: Vec<Why>,
@@ -991,6 +993,8 @@ impl Grow<'_> {
             false => gap,
         };
         let margin = |p: V3| {
+            // a straight split at a tee goes on there: it is no bend
+            let off = if self.splits.iter().any(|q| (p - *q).len() < 1e-9) { gap } else { off };
             self.port_runs.iter().filter(|(q, _)| (p - *q).len() < 1e-9).fold(off, |m, &(_, l)| m.max(l))
         };
         let axis = axis_of(b - a).map(|d| (d / 2) as usize).filter(|k| !(self.rules.level_tees && *k == 2));
@@ -1436,6 +1440,7 @@ impl Grow<'_> {
                 && x.owner != Some(bi)
         }) {
             let Part { a, b, owner, .. } = self.segs.remove(i);
+            self.splits.push(join);
             self.add(a, join, owner);
             self.add(join, b, owner);
         }

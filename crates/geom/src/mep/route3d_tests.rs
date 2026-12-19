@@ -821,7 +821,12 @@ fn plant_joins_the_foot_of_the_riser_and_the_storey_gets_its_main() {
     to.push(port(11.6, 5.0, 1.7, UP));
     let small = Lane { clearance: 0.1, lift: 0.1, min_leg: 0.3, tangent: 0.15, tee_leg: 0.5, main: 0.1 };
     let large = Lane { clearance: 0.3, lift: 0.3, min_leg: 0.9, tangent: 0.45, tee_leg: 0.6, main: 0.3 };
-    let lane = |of: &[usize]| if of.len() > 4 || of.contains(&12) { large } else { small };
+    let main = Lane { clearance: 0.2, lift: 0.2, min_leg: 0.6, tangent: 0.3, tee_leg: 0.5, main: 0.2 };
+    let lane = |of: &[usize]| match of.len() {
+        _ if of.contains(&12) => large,
+        0..=4 => small,
+        _ => main,
+    };
     rules.ends = (0..13).map(|i| Some(if i == 12 { EndRun { clearance: 0.3, tangent: 0.45 } } else { EndRun { clearance: 0.1, tangent: 0.15 } })).collect();
     let sizing = Sizing { lane: &lane, source: 0.3, riser: 0.3 };
     let go = |r: &Rules| route_tree_sized(&ix, r, &src, &to, &mut RoutedIndex::default(), Some(&sizing));
