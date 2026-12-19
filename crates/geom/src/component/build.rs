@@ -18,6 +18,9 @@ use crate::mesh::Mesh;
 use crate::poly;
 use std::f64::consts::TAU;
 
+#[path = "skin.rs"]
+mod skin;
+
 /// Level of detail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Lod {
@@ -838,6 +841,16 @@ fn shape(
             if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
                 return Err(gerr(name, HOLLOW_ONLY));
             }
+            // outlines of other kinds or point counts: the exact surface kernel lofts them
+            let kinds = sections.windows(2).all(|w| match (&w[0], &w[1]) {
+                (Profile::Curve(a, _), Profile::Curve(b, _)) => a == b,
+                (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
+            });
+            let counts = sections.iter().map(|p| prof(p, r, lod.segments(), name).map(|q| q.pts.len())).collect::<Result<Vec<_>, _>>()?;
+            if round.is_empty() && shell.is_none() && (!kinds || counts.windows(2).any(|w| w[0] != w[1])) {
+                let form = super::SkinForm::Loft { sections: sections.clone(), at: at.clone(), guide: None, smooth: None };
+                return skin::skin(&form, *dir, false, None, super::Side::Out, [false, false], r, lod, name);
+            }
             let mesh_at = |segments: usize| -> Result<(Mb, smooth::Loft), FamilyError> {
                 let same = sections.windows(2).all(|w| match (&w[0], &w[1]) {
                     (Profile::Curve(a, _), Profile::Curve(b, _)) => a == b,
@@ -903,6 +916,9 @@ fn shape(
             }
             // one fixed fine mesh, so the volume is the same at every level of detail
             mesh_at(96)?.0.volume()
+        }
+        Shape::Skin { form, dir, open, thick, side, cap } => {
+            return skin::skin(form, *dir, *open, thick.as_ref(), *side, *cap, r, lod, name);
         }
         Shape::Mesh { body, scale } => {
             let s = match scale {
