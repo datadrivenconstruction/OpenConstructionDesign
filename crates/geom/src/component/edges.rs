@@ -56,19 +56,17 @@ impl Edges {
                         });
                     } else if let Some(x) = inner(w, "longer") {
                         e.longer = Some(ex(&x)?);
-                    } else if e.size.len() < 2 && !e.top && !e.bottom && !e.side && !e.convex && e.along.is_none() && e.longer.is_none() {
+                    } else if (e.size.is_empty() || (chamfer && e.size.len() < 2)) && !e.top && !e.bottom && !e.side && !e.convex && e.along.is_none() && e.longer.is_none() {
                         e.size.push(ex(w)?);
                     } else {
-                        return Err(bad(&format!("unknown edge rule '{w}'")));
+                        let why = if chamfer || e.size.is_empty() { "" } else { " (a round takes one radius)" };
+                        return Err(bad(&format!("unknown edge rule '{w}'{why}")));
                     }
                 }
             }
         }
         if e.size.is_empty() {
             return Err(bad("give the size"));
-        }
-        if e.size.len() == 2 && !chamfer {
-            return Err(bad("a round takes one radius"));
         }
         if !(e.top || e.bottom || e.side) {
             (e.top, e.bottom, e.side) = (true, true, true);

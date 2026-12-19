@@ -60,9 +60,9 @@ fn chamfers_take_exact_prisms_off() {
 #[test]
 fn a_swept_handle_has_rounded_edges_along_its_path() {
     let r = 0.005;
-    let v = volume("sweep H rect(-15mm, -10mm, 15mm, 10mm) path((0, 0, 0), (0, 0, 1m)) edges(round, 5mm)");
+    let v = volume("sweep H rect(-15mm, -10mm, 15mm, 10mm) path(0, 0, 0, 0, 0, 1m) edges(round, 5mm)");
     close(v, 0.03 * 0.02 - (4.0 - PI) * r * r, 1e-9);
-    let bent = "sweep H rect(-15mm, -10mm, 15mm, 10mm) path((0, 0, 0), (0, 0, 100mm), (120mm, 0, 100mm), (120mm, 0, 0)) round(25mm) edges(round, 5mm)";
+    let bent = "sweep H rect(-15mm, -10mm, 15mm, 10mm) path(0, 0, 0, 0, 0, 100mm, 120mm, 0, 100mm, 120mm, 0, 0) round(25mm) edges(round, 5mm)";
     let sharp = bent.replace(" edges(round, 5mm)", "");
     let (b, s) = (built(bent, Lod::Fine), built(&sharp, Lod::Fine));
     assert!(b.mesh.is_watertight() && b.volume < s.volume && b.volume > 0.9 * s.volume);
@@ -71,7 +71,7 @@ fn a_swept_handle_has_rounded_edges_along_its_path() {
 #[test]
 fn rules_pick_convex_axis_and_long_edges() {
     // L outline: five convex corners, one concave
-    let l = "poly((0, 0), (600mm, 0), (600mm, 200mm), (200mm, 200mm), (200mm, 500mm), (0, 500mm))";
+    let l = "poly(0, 0, 600mm, 0, 600mm, 200mm, 200mm, 200mm, 200mm, 500mm, 0, 500mm)";
     let (area, r) = (0.6 * 0.2 + 0.2 * 0.3, 0.02);
     let corner = (1.0 - PI / 4.0) * r * r;
     close(volume(&format!("extrude L {l} z(0, 1m) edges(round, 20mm, side, convex)")), area - 5.0 * corner, 1e-4);
@@ -108,7 +108,7 @@ fn wrong_edges_say_the_right_form() {
     assert!(refused("extrude A rect(0, 0, 1m, 1m) z(0, 1m) edges(round)").contains("give the size"));
     assert!(refused("extrude A rect(0, 0, 1m, 1m) z(0, 1m) edges(round, 0)").contains("above 0"));
     assert!(refused("extrude A rect(0, 0, 1m, 1m) z(0, 1m) round(5mm) edges(round, 5mm)").contains("replaces round"));
-    assert!(refused("sweep A rect(0, 0, 1m, 1m) path((0, 0, 0), (0, 0, 1m)) edges(round, 5mm, top)").contains("along its path"));
+    assert!(refused("sweep A rect(0, 0, 1m, 1m) path(0, 0, 0, 0, 0, 1m) edges(round, 5mm, top)").contains("along its path"));
     assert!(refused("revolve A circle(1m, 0, 10mm) edges(round, 1mm)").contains("unknown clause"));
 }
 
