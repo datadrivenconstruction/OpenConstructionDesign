@@ -1203,7 +1203,7 @@ pub fn compose_stamped(
                     // from a line or a text in its way, the name also over the value
                     let right = |n: f64| [n * 2.0 * k, 0.0];
                     marks.push(annot::Pending { lines: vec![([x, up], e)], h: th, rot: 0.0, layer: LEVELS, moves: vec![[0.0, 0.0], [0.0, th * 0.6], right(1.0), right(2.0)] });
-                    let over = up + th + 1.0 - down;
+                    let over = up + 1.6 * th - down;
                     marks.push(annot::Pending {
                         lines: vec![([x, down], name.clone())],
                         h: th,
@@ -1342,9 +1342,9 @@ pub fn compose_stamped(
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
-        annot::flush_clear(&mut pen, std::mem::take(&mut marks));
+        annot::flush_clear(&mut pen, std::mem::take(&mut marks), annot::CLEAR);
         // heights of the building go after the level marks, so they keep clear of them
-        annot::flush_clear(&mut pen, heights);
+        annot::flush_clear(&mut pen, heights, annot::CLEAR_HEIGHT);
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);

@@ -890,6 +890,13 @@ fn level_and_height_labels_stand_clear_of_texts_and_lines() {
                             if q[0] < r[2] && r[0] < q[2] && q[1] < r[3] && r[1] < q[3] {
                                 bad.push(format!("{} sheet {id}: '{t}' on text '{o}'", s.key()));
                             }
+                            // two heights side by side on one row read as one value: a letter apart at least
+                            let height = |x: &str| x.starts_with(['+', '-', '\u{b1}']);
+                            let row = q[1] + g < r[3] && r[1] < q[3] - g;
+                            let gap = (q[0] + g - r[2]).max(r[0] - q[2] + g);
+                            if height(t) && height(o) && row && gap < 0.9 * h {
+                                bad.push(format!("{} sheet {id}: '{t}' crowds '{o}' ({gap:.2} mm)", s.key()));
+                            }
                         }
                         Mark::Line { pts, closed, layer: l, .. } => {
                             let mut segs: Vec<([f64; 2], [f64; 2])> = pts.windows(2).map(|w| (w[0], w[1])).collect();
