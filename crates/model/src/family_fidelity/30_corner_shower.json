@@ -1,0 +1,210 @@
+{
+ "request": "Corner shower for a wall: square acrylic tray of 900 x 900 mm and 40 mm height on the floor (x centred, y 0 to 900, z 0 to 40). Two tempered glass panels of 8 mm thickness and 1900 mm height standing on the tray: the back panel along the wall (x from -450 to 450, y 0 to 8) and the side panel on the right (x 442 to 450, y 0 to 900). Stainless steel round drain grate of 90 mm diameter and 3 mm height on the tray centre. Sanitary waste connector of 50 mm at the tray bottom centre pointing down. Side length is the parameter, 1000 mm as a second type.",
+ "expect": {
+  "size": [
+   900,
+   900,
+   1940
+  ],
+  "parts": {
+   "tray": {
+    "count": 1,
+    "each": [
+     40,
+     900,
+     900
+    ],
+    "material": "acrylic"
+   },
+   "panel": {
+    "count": 2,
+    "each": [
+     8,
+     900,
+     1900
+    ],
+    "material": "glass"
+   },
+   "grate": {
+    "count": 1,
+    "each": [
+     3,
+     90,
+     90
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "panel",
+    "tray"
+   ],
+   [
+    "grate",
+    "tray"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Side": 1000
+    },
+    "size": [
+     1000,
+     1000,
+     1940
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Corner shower",
+  "category": "plumbing",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Side",
+    "type": "length",
+    "default": 900,
+    "min": 700,
+    "max": 1400
+   },
+   {
+    "name": "TrayH",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "PanelH",
+    "type": "length",
+    "default": 1900
+   },
+   {
+    "name": "GlassT",
+    "type": "length",
+    "default": 8
+   },
+   {
+    "name": "DrainD",
+    "type": "length",
+    "default": 90
+   },
+   {
+    "name": "Acrylic",
+    "type": "material",
+    "default": "White acrylic"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Tempered glass"
+   },
+   {
+    "name": "Metal",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Tray",
+    "extrude": {
+     "rect": [
+      "-Side/2",
+      0,
+      "Side/2",
+      "Side"
+     ]
+    },
+    "z": [
+     0,
+     "TrayH"
+    ],
+    "mat": "Acrylic"
+   },
+   {
+    "name": "PanelBack",
+    "extrude": {
+     "rect": [
+      "-Side/2",
+      "TrayH",
+      "Side/2",
+      "TrayH+PanelH"
+     ]
+    },
+    "z": [
+     0,
+     "GlassT"
+    ],
+    "mat": "Glass",
+    "dir": "y"
+   },
+   {
+    "name": "PanelSide",
+    "extrude": {
+     "rect": [
+      0,
+      "TrayH",
+      "Side",
+      "TrayH+PanelH"
+     ]
+    },
+    "z": [
+     "Side/2-GlassT",
+     "Side/2"
+    ],
+    "mat": "Glass",
+    "dir": "x"
+   },
+   {
+    "name": "Grate",
+    "extrude": {
+     "circle": [
+      0,
+      "Side/2",
+      "DrainD/2"
+     ]
+    },
+    "z": [
+     "TrayH",
+     "TrayH+3mm"
+    ],
+    "mat": "Metal"
+   }
+  ],
+  "connectors": [
+   {
+    "name": "Waste",
+    "kind": "pipe",
+    "at": [
+     0,
+     "Side/2",
+     0
+    ],
+    "dir": [
+     0,
+     0,
+     -1
+    ],
+    "size": 50,
+    "system": "sanitary",
+    "side": "outlet"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Side"
+   ],
+   "rows": {
+    "900": [
+     900
+    ],
+    "1000": [
+     1000
+    ]
+   }
+  }
+ }
+}

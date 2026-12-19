@@ -1,0 +1,181 @@
+{
+ "request": "Reinforced concrete column 300 mm wide (x) and 500 mm deep (y), 3200 mm high, centred on x = 0 and y = 0, concrete C30/37. On its +x face a corbel block of 250 mm projection, 500 mm width and 200 mm height with its top at 2900 mm. Four vertical reinforcing steel bars of 20 mm diameter, one in each corner with 40 mm concrete cover to the bar surface, running from 40 mm above the bottom to 40 mm below the top. Height is the parameter; make a 3600 type.",
+ "expect": {
+  "size": [
+   550,
+   500,
+   3200
+  ],
+  "parts": {
+   "column": {
+    "count": 1,
+    "each": [
+     300,
+     500,
+     3200
+    ],
+    "material": "concrete"
+   },
+   "corbel": {
+    "count": 1,
+    "each": [
+     200,
+     250,
+     500
+    ],
+    "material": "concrete",
+    "side": "+x"
+   },
+   "bar": {
+    "count": 4,
+    "each": [
+     20,
+     20,
+     3120
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "corbel",
+    "column"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 3600
+    },
+    "size": [
+     550,
+     500,
+     3600
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Concrete column with corbel",
+  "category": "structural",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 500
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 3200,
+    "min": 2000,
+    "max": 6000
+   },
+   {
+    "name": "CorbelProj",
+    "type": "length",
+    "default": 250
+   },
+   {
+    "name": "CorbelH",
+    "type": "length",
+    "default": 200
+   },
+   {
+    "name": "CorbelTop",
+    "type": "length",
+    "default": 2900
+   },
+   {
+    "name": "Cover",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "BarD",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Concrete",
+    "type": "material",
+    "default": "Concrete C30/37"
+   },
+   {
+    "name": "Rebar",
+    "type": "material",
+    "default": "Reinforcing steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Column",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      "-Depth/2",
+      "Width/2",
+      "Depth/2"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Concrete"
+   },
+   {
+    "name": "Corbel",
+    "extrude": {
+     "rect": [
+      "Width/2",
+      "-Depth/2",
+      "Width/2+CorbelProj",
+      "Depth/2"
+     ]
+    },
+    "z": [
+     "CorbelTop-CorbelH",
+     "CorbelTop"
+    ],
+    "mat": "Concrete"
+   },
+   {
+    "name": "Bars",
+    "extrude": {
+     "circle": [
+      "-Width/2+Cover+BarD/2",
+      "-Depth/2+Cover+BarD/2",
+      "BarD/2"
+     ]
+    },
+    "z": [
+     "Cover",
+     "Height-Cover"
+    ],
+    "mat": "Rebar",
+    "pattern": "array(2, Width - 2 * Cover - BarD, 0mm, 0mm) array(2, 0mm, Depth - 2 * Cover - BarD, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "3200": [
+     3200
+    ],
+    "3600": [
+     3600
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "request": "Wall-mounted handrail for a wall, beech: round rail of 42 mm diameter and 2000 mm length (x, centred), its axis 60 mm from the wall face (y = 60) at 900 mm height. Three chrome plated steel brackets at x = -800, 0 and 800: each a square wall plate of 50 x 50 mm and 6 mm thickness on the wall (y 0 to 6), centred at 900 mm height, with a round arm of 12 mm diameter from the plate (y 6) to the underside of the rail. Length is the parameter, 2400 as a second type, bracket spacing stays 800.",
+ "expect": {
+  "size": [
+   2000,
+   81,
+   50
+  ],
+  "parts": {
+   "handrail": {
+    "count": 1,
+    "each": [
+     42,
+     42,
+     2000
+    ],
+    "material": "beech"
+   },
+   "plate": {
+    "count": 3,
+    "each": [
+     6,
+     50,
+     50
+    ],
+    "material": "steel"
+   },
+   "arm": {
+    "count": 3,
+    "each": [
+     12,
+     12,
+     33
+    ]
+   }
+  },
+  "touch": [
+   [
+    "arm",
+    "plate"
+   ],
+   [
+    "arm",
+    "handrail"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 2400
+    },
+    "size": [
+     2400,
+     81,
+     50
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Wall handrail",
+  "category": "generic",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 2000,
+    "min": 800,
+    "max": 4000
+   },
+   {
+    "name": "TubeD",
+    "type": "length",
+    "default": 42
+   },
+   {
+    "name": "Clear",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 900
+   },
+   {
+    "name": "PlateS",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "PlateT",
+    "type": "length",
+    "default": 6
+   },
+   {
+    "name": "ArmD",
+    "type": "length",
+    "default": 12
+   },
+   {
+    "name": "Spacing",
+    "type": "length",
+    "default": 800
+   },
+   {
+    "name": "Wood",
+    "type": "material",
+    "default": "Beech"
+   },
+   {
+    "name": "Metal",
+    "type": "material",
+    "default": "Chrome plated steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Handrail",
+    "extrude": {
+     "circle": [
+      "Clear",
+      "Height",
+      "TubeD/2"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "Length/2"
+    ],
+    "mat": "Wood",
+    "dir": "x"
+   },
+   {
+    "name": "Plates",
+    "extrude": {
+     "rect": [
+      "-Spacing-PlateS/2",
+      "Height-PlateS/2",
+      "-Spacing+PlateS/2",
+      "Height+PlateS/2"
+     ]
+    },
+    "z": [
+     0,
+     "PlateT"
+    ],
+    "mat": "Metal",
+    "dir": "y",
+    "pattern": "array(3, Spacing, 0mm, 0mm)"
+   },
+   {
+    "name": "Arms",
+    "extrude": {
+     "circle": [
+      "-Spacing",
+      "Height",
+      "ArmD/2"
+     ]
+    },
+    "z": [
+     "PlateT",
+     "Clear-TubeD/2"
+    ],
+    "mat": "Metal",
+    "dir": "y",
+    "pattern": "array(3, Spacing, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "2000": [
+     2000
+    ],
+    "2400": [
+     2400
+    ]
+   }
+  }
+ }
+}

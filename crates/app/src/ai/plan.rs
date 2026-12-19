@@ -1206,8 +1206,9 @@ fn compile_place_family(
         .family_id(&p.name)?
         .ok_or_else(|| PlanError(format!("family {} did not load", super::fmt::text(&p.name))))?;
     let types = m.comp_types(fam)?;
+    let asked = m.asked_type(fam)?;
     let ctype = match &p.ty {
-        None => types.first(),
+        None => asked.as_ref(),
         Some(t) => types.iter().find(|x| ddc_ai::names::same(&x.1, t)),
     }
     .map(|t| t.0)

@@ -1,0 +1,220 @@
+{
+ "request": "Straight rectangular supply air duct section from galvanised steel sheet, 1000 mm long along x from x = 0, 600 wide (y, centred) and 400 high (z from 0), sheet thickness 2 mm. It consists of a top and a bottom cover plate (600 x 2 mm, full length), two side walls between them (396 mm high, 2 mm thick, full length) and a flange frame at each end: 50 mm wide, 4 mm thick, standing 20 mm proud of the duct on all four sides and lying inside the 1000 length. Duct connectors at both ends. Width is a parameter; make an 800 wide type.",
+ "expect": {
+  "size": [
+   1000,
+   640,
+   440
+  ],
+  "parts": {
+   "plate": {
+    "count": 2,
+    "each": [
+     2,
+     600,
+     1000
+    ],
+    "material": "steel"
+   },
+   "wall": {
+    "count": 2,
+    "each": [
+     2,
+     396,
+     1000
+    ],
+    "material": "steel"
+   },
+   "flange": {
+    "count": 2,
+    "each": [
+     4,
+     440,
+     640
+    ]
+   }
+  },
+  "touch": [
+   [
+    "plate",
+    "wall"
+   ],
+   [
+    "flange",
+    "plate"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "W": 800
+    },
+    "size": [
+     1000,
+     840,
+     440
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Rectangular duct section",
+  "category": "duct_fitting",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 1000
+   },
+   {
+    "name": "W",
+    "type": "length",
+    "default": 600,
+    "min": 200,
+    "max": 1600
+   },
+   {
+    "name": "H",
+    "type": "length",
+    "default": 400,
+    "min": 200,
+    "max": 1000
+   },
+   {
+    "name": "T",
+    "type": "length",
+    "default": 2
+   },
+   {
+    "name": "FlangeW",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "FlangeT",
+    "type": "length",
+    "default": 4
+   },
+   {
+    "name": "Over",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Sheet",
+    "type": "material",
+    "default": "Galvanised steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "CoverPlate",
+    "extrude": {
+     "rect": [
+      "-W/2",
+      0,
+      "W/2",
+      "T"
+     ]
+    },
+    "z": [
+     0,
+     "Length"
+    ],
+    "mat": "Sheet",
+    "dir": "x",
+    "pattern": "array(2, 0mm, 0mm, H - T)"
+   },
+   {
+    "name": "SideWall",
+    "extrude": {
+     "rect": [
+      "-W/2",
+      "T",
+      "-W/2+T",
+      "H-T"
+     ]
+    },
+    "z": [
+     0,
+     "Length"
+    ],
+    "mat": "Sheet",
+    "dir": "x",
+    "pattern": "array(2, 0mm, W - T, 0mm)"
+   },
+   {
+    "name": "Flange",
+    "extrude": {
+     "frame": [
+      "-W/2-Over",
+      "-Over",
+      "W/2+Over",
+      "H+Over",
+      "FlangeW"
+     ]
+    },
+    "z": [
+     0,
+     "FlangeT"
+    ],
+    "mat": "Sheet",
+    "dir": "x",
+    "pattern": "array(2, Length - FlangeT, 0mm, 0mm)"
+   }
+  ],
+  "connectors": [
+   {
+    "name": "Inlet",
+    "kind": "duct",
+    "at": [
+     0,
+     0,
+     "H/2"
+    ],
+    "dir": [
+     -1,
+     0,
+     0
+    ],
+    "size": "W",
+    "height": "H",
+    "system": "supply_air",
+    "side": "inlet"
+   },
+   {
+    "name": "Outlet",
+    "kind": "duct",
+    "at": [
+     "Length",
+     0,
+     "H/2"
+    ],
+    "dir": [
+     1,
+     0,
+     0
+    ],
+    "size": "W",
+    "height": "H",
+    "system": "supply_air",
+    "side": "outlet"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "W"
+   ],
+   "rows": {
+    "600": [
+     600
+    ],
+    "800": [
+     800
+    ]
+   }
+  }
+ }
+}

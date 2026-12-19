@@ -1029,6 +1029,18 @@ pub fn range_family(ed: &mut Editor, k: usize) -> Result<(), String> {
     one_family(ed, &p.def.to_string())
 }
 
+/// Request `k` (1-based) of the fidelity bench: its family alone, placed the same way.
+pub fn fidelity_family(ed: &mut Editor, k: usize) -> Result<(), String> {
+    use ddc_model::family_fidelity::SET;
+    let (_, src) = SET.get(k.wrapping_sub(1)).ok_or(format!("fidelity-demo 1..{}", SET.len()))?;
+    let v: serde_json::Value = serde_json::from_str(src).map_err(|e| e.to_string())?;
+    let p = ddc_model::family_compose::prepare(&v["family"]);
+    if !p.ok() {
+        return Err(p.problems_text());
+    }
+    one_family(ed, &p.def.to_string())
+}
+
 fn one_family(ed: &mut Editor, json: &str) -> Result<(), String> {
     use ddc_geom::component::{Family, Hosting, Lod};
     use ddc_model::{CompHost, CompSpec, Swing};

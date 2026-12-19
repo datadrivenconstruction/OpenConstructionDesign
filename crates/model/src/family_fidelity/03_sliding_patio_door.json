@@ -1,0 +1,211 @@
+{
+ "request": "Two-panel sliding patio door in dark aluminium: outer frame 2400 wide and 2200 high, frame profile 80 mm wide all round and 150 mm deep. The two sliding panels sit side by side on two tracks, each 1120 x 2040 mm and 40 mm thick, built as 50 mm wide frames; the left one is 5 mm behind the wall axis on the street side (y from -45 to -5), the right one 5 mm in front (y 5 to 45). Each panel holds an insulated glass unit 24 mm thick inset 50 mm from the panel edges (1020 x 1940). A 3000 wide type is wanted too.",
+ "expect": {
+  "size": [
+   2400,
+   150,
+   2200
+  ],
+  "parts": {
+   "frame": {
+    "material": "aluminium"
+   },
+   "panel": {
+    "count": 2,
+    "each": [
+     40,
+     1120,
+     2040
+    ],
+    "material": "aluminium"
+   },
+   "glass": {
+    "count": 2,
+    "each": [
+     24,
+     1020,
+     1940
+    ],
+    "material": "glass"
+   }
+  },
+  "touch": [
+   [
+    "panel",
+    "frame"
+   ],
+   [
+    "glass",
+    "panel"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 3000
+    },
+    "size": [
+     3000,
+     150,
+     2200
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Sliding patio door",
+  "category": "door",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 2400,
+    "min": 1800,
+    "max": 4000
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 2200,
+    "min": 2000,
+    "max": 2600
+   },
+   {
+    "name": "FrameW",
+    "type": "length",
+    "default": 80
+   },
+   {
+    "name": "FrameD",
+    "type": "length",
+    "default": 150
+   },
+   {
+    "name": "PanelT",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "Stile",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "GlassT",
+    "type": "length",
+    "default": 24
+   },
+   {
+    "name": "PW",
+    "type": "length",
+    "formula": "(Width - 2 * FrameW) / 2"
+   },
+   {
+    "name": "PH",
+    "type": "length",
+    "formula": "Height - 2 * FrameW"
+   },
+   {
+    "name": "Frame",
+    "type": "material",
+    "default": "Dark aluminium"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Insulated glass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Opening",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      -500,
+      "Width/2",
+      500
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "void": true
+   },
+   {
+    "name": "Frame",
+    "extrude": {
+     "frame": [
+      "-Width/2",
+      0,
+      "Width/2",
+      "Height",
+      "FrameW"
+     ]
+    },
+    "z": [
+     "-FrameD/2",
+     "FrameD/2"
+    ],
+    "mat": "Frame",
+    "dir": "y"
+   },
+   {
+    "name": "Panel",
+    "extrude": {
+     "frame": [
+      "-Width/2+FrameW",
+      "FrameW",
+      "-Width/2+FrameW+PW",
+      "FrameW+PH",
+      "Stile"
+     ]
+    },
+    "z": [
+     "-PanelT-5",
+     "-5"
+    ],
+    "mat": "Frame",
+    "dir": "y",
+    "pattern": "array(2, PW, PanelT + 10mm, 0mm)"
+   },
+   {
+    "name": "Glass",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW+Stile",
+      "FrameW+Stile",
+      "-Width/2+FrameW+PW-Stile",
+      "FrameW+PH-Stile"
+     ]
+    },
+    "z": [
+     "-PanelT/2-5-GlassT/2",
+     "-PanelT/2-5+GlassT/2"
+    ],
+    "mat": "Glass",
+    "dir": "y",
+    "pattern": "array(2, PW, PanelT + 10mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width",
+    "Height"
+   ],
+   "rows": {
+    "2400x2200": [
+     2400,
+     2200
+    ],
+    "3000x2200": [
+     3000,
+     2200
+    ]
+   }
+  }
+ }
+}

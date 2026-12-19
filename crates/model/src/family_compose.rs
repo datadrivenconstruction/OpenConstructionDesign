@@ -727,6 +727,124 @@ fn fill_defaults(o: &mut Map<String, J>, p: &mut Prepared) {
 }
 
 /// Bare non-zero numbers where a length (or angle) goes get the family unit (or `deg`).
+/// A formula of a length (or angle) whose terms are added at the top: a term that is a bare number
+/// is a length too, `W/2 - 45` -> `W/2 - 45mm`. Numbers in brackets, products and quotients are
+/// left alone: `(N - 1) * Step` stays. `None` when nothing changes.
+fn unit_terms(s: &str, u: &str) -> Option<String> {
+    let mut terms: Vec<(Option<char>, String)> = vec![(None, String::new())];
+    let mut depth = 0i32;
+    for c in s.chars() {
+        let last = terms.last().map(|t| t.1.trim_end().to_string()).unwrap_or_default();
+        // a sign after an operand ends a term; one after an operator or a number's `e` does not
+        let exponent = last.ends_with(['e', 'E']) && family_parts::bare_number(&last[..last.len() - 1]).is_some();
+        let operand = last.ends_with(|x: char| x.is_alphanumeric() || x == '.' || x == ')');
+        if depth == 0 && matches!(c, '+' | '-') && operand && !exponent {
+            terms.push((Some(c), String::new()));
+            continue;
+        }
+        depth += match c {
+            '(' => 1,
+            ')' => -1,
+            _ => 0,
+        };
+        if let Some(t) = terms.last_mut() {
+            t.1.push(c);
+        }
+    }
+    let mut changed = false;
+    let mut out = String::new();
+    for (sign, t) in &terms {
+        out.extend(sign);
+        let bare = t.trim();
+        if family_parts::bare_number(bare).is_some_and(|x| x != 0.0) && terms.len() > 1 {
+            out.push_str(&t.replacen(bare, &format!("{bare}{u}"), 1));
+            changed = true;
+        } else {
+            out.push_str(t);
+        }
+    }
+    changed.then_some(out)
+}
+
+/// A parameter named like a part, or a connector named like one, would make two things of one
+/// name: the parameter takes a suffix by its kind (`FinsCount`, `FrameMaterial`, `WidthSize`) in
+/// every formula, pattern, size column and type, the connector becomes `<Name>Port`.
+fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
+    let forms: Vec<String> = ["forms", "parts"]
+        .iter()
+        .flat_map(|k| o.get(*k).and_then(J::as_array).into_iter().flatten())
+        .filter_map(|f| f.get("name").and_then(J::as_str).map(str::to_string))
+        .collect();
+    let mut notes = vec![];
+    let clash: Vec<(String, String)> = o
+        .get("params")
+        .and_then(J::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|q| {
+            let n = q.get("name").and_then(J::as_str).filter(|n| forms.iter().any(|f| f == n))?;
+            let suffix = match q.get("type").and_then(J::as_str).unwrap_or("") {
+                "material" => "Material",
+                "int" | "integer" | "count" => "Count",
+                "length" => "Size",
+                _ => "Value",
+            };
+            Some((n.to_string(), format!("{n}{suffix}")))
+        })
+        .collect();
+    /// Renames the identifier `old` in formulas; names of parts and lists of parts stay.
+    fn rename(v: &mut J, key: &str, old: &str, new: &str) {
+        match v {
+            J::String(s) if !matches!(key, "name" | "cuts" | "inside" | "parts" | "members" | "of" | "family") => {
+                let mut out = String::new();
+                let mut word = String::new();
+                for c in s.chars().chain(std::iter::once('\0')) {
+                    if c.is_alphanumeric() || c == '_' {
+                        word.push(c);
+                        continue;
+                    }
+                    out.push_str(if word == old { new } else { &word });
+                    word.clear();
+                    if c != '\0' {
+                        out.push(c);
+                    }
+                }
+                *s = out;
+            }
+            J::Array(a) => a.iter_mut().for_each(|x| rename(x, key, old, new)),
+            J::Object(m) => {
+                if key == "values" {
+                    if let Some(x) = m.remove(old) {
+                        m.insert(new.to_string(), x);
+                    }
+                }
+                m.iter_mut().for_each(|(k, x)| rename(x, k, old, new));
+            }
+            _ => {}
+        }
+    }
+    for (n, new) in &clash {
+        for q in list_mut(o, "params").into_iter().flatten() {
+            if q.get("name").and_then(J::as_str) == Some(n.as_str()) {
+                q["name"] = J::String(new.clone());
+            }
+        }
+        for (k, v) in o.iter_mut().filter(|(k, _)| !matches!(k.as_str(), "name" | "families")) {
+            rename(v, k, n, new);
+        }
+        notes.push(format!("parameter {n} -> {new}"));
+    }
+    for c in list_mut(o, "connectors").into_iter().flatten() {
+        if let Some(n) = c.get("name").and_then(J::as_str).filter(|n| forms.iter().any(|f| f == n)).map(str::to_string) {
+            c["name"] = J::String(format!("{n}Port"));
+            notes.push(format!("connector {n} -> {n}Port"));
+        }
+    }
+    if !notes.is_empty() {
+        p.repairs.push(format!("names shared with a part: {}", notes.join(", ")));
+    }
+}
+
 fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
     /// Adds `u` to each bare non-zero number (`None`: only lists it).
     fn walk(v: &mut J, u: Option<&str>, path: String, out: &mut Vec<(String, String)>) {
@@ -743,6 +861,11 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                 if let Some(u) = u {
                     *s = format!("{t}{u}");
                 }
+                out.push((path, t));
+            }
+            J::String(s) if u.is_some() && unit_terms(s, u.unwrap_or_default()).is_some() => {
+                let t = s.clone();
+                *s = unit_terms(s, u.unwrap_or_default()).unwrap_or(t.clone());
                 out.push((path, t));
             }
             J::Array(a) => a.iter_mut().enumerate().for_each(|(i, x)| walk(x, u, format!("{path}/{i}"), out)),
@@ -1032,7 +1155,7 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
             _ => {}
         }
     }
-    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family", "parts", "cuts", "letters"];
+    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family", "parts", "cuts", "inside", "letters"];
     for list in ["params", "refs", "constraints", "forms", "connectors", "symbols", "nests", "groups"] {
         let Some(items) = list_mut(o, list) else { continue };
         for it in items.iter_mut() {
@@ -1317,6 +1440,7 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
     let org = expand_parts(o, unit, p);
     repair_values(o, p);
     fill_defaults(o, p);
+    part_names(o, p);
     bare_numbers(o, unit, p);
     fix_case(o, p);
     org

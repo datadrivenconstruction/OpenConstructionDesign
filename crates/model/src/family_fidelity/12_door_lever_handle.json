@@ -1,0 +1,163 @@
+{
+ "request": "Door lever handle with round rose, stainless steel, as a loose fitting with its axis along y and the rose centre at the origin. The rose is a disc of 56 mm diameter and 8 mm thick, starting at y = 0. A neck of 20 mm diameter and 55 mm length stands on it. The grip is a 20 mm round bar, 140 mm long, running along +x with its first end 10 mm behind the neck axis, its top flush with the neck end at y = 63. Make the grip length a parameter; 160 mm as a second type.",
+ "expect": {
+  "size": [
+   158,
+   63,
+   56
+  ],
+  "parts": {
+   "rose": {
+    "count": 1,
+    "each": [
+     8,
+     56,
+     56
+    ],
+    "material": "steel"
+   },
+   "neck": {
+    "count": 1,
+    "each": [
+     20,
+     20,
+     55
+    ]
+   },
+   "grip": {
+    "count": 1,
+    "each": [
+     20,
+     20,
+     140
+    ],
+    "side": "+x"
+   }
+  },
+  "touch": [
+   [
+    "rose",
+    "neck"
+   ],
+   [
+    "neck",
+    "grip"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "GripLen": 160
+    },
+    "size": [
+     178,
+     63,
+     56
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Door lever handle",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "GripLen",
+    "type": "length",
+    "default": 140,
+    "min": 100,
+    "max": 200
+   },
+   {
+    "name": "RoseD",
+    "type": "length",
+    "default": 56
+   },
+   {
+    "name": "RoseT",
+    "type": "length",
+    "default": 8
+   },
+   {
+    "name": "NeckL",
+    "type": "length",
+    "default": 55
+   },
+   {
+    "name": "BarD",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Metal",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Rose",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "RoseD/2"
+     ]
+    },
+    "z": [
+     0,
+     "RoseT"
+    ],
+    "mat": "Metal",
+    "dir": "y"
+   },
+   {
+    "name": "Neck",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "BarD/2"
+     ]
+    },
+    "z": [
+     "RoseT",
+     "RoseT+NeckL"
+    ],
+    "mat": "Metal",
+    "dir": "y"
+   },
+   {
+    "name": "Grip",
+    "extrude": {
+     "circle": [
+      "RoseT+NeckL-BarD/2",
+      0,
+      "BarD/2"
+     ]
+    },
+    "z": [
+     "-BarD/2",
+     "GripLen-BarD/2"
+    ],
+    "mat": "Metal",
+    "dir": "x"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "GripLen"
+   ],
+   "rows": {
+    "140": [
+     140
+    ],
+    "160": [
+     160
+    ]
+   }
+  }
+ }
+}

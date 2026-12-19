@@ -1,0 +1,208 @@
+{
+ "request": "Wall-hung washbasin of white ceramic, 600 wide, 450 deep (y 0 to 450, back on the wall), bowl block 160 mm high with 60 mm corner radius in plan, its rim at 850 mm above the floor. On the rim at the middle, 60 mm from the wall, a chrome tap body of 35 mm diameter and 110 mm height; at its top a chrome spout of 20 mm diameter and 110 mm length pointing out along +y from the tap axis (spout axis 10 mm below the tap top). A sanitary waste connector of 32 mm at the basin bottom centre pointing down. Width is a parameter, 500 as a second type.",
+ "expect": {
+  "size": [
+   600,
+   450,
+   270
+  ],
+  "parts": {
+   "basin": {
+    "count": 1,
+    "each": [
+     160,
+     450,
+     600
+    ],
+    "material": "ceramic"
+   },
+   "tap": {
+    "count": 1,
+    "each": [
+     35,
+     35,
+     110
+    ],
+    "material": "chrome"
+   },
+   "spout": {
+    "count": 1,
+    "each": [
+     20,
+     20,
+     110
+    ],
+    "material": "chrome"
+   }
+  },
+  "touch": [
+   [
+    "tap",
+    "basin"
+   ],
+   [
+    "spout",
+    "tap"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 500
+    },
+    "size": [
+     500,
+     450,
+     270
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Wall hung basin",
+  "category": "plumbing",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 600,
+    "min": 400,
+    "max": 900
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 450
+   },
+   {
+    "name": "BowlH",
+    "type": "length",
+    "default": 160
+   },
+   {
+    "name": "RimH",
+    "type": "length",
+    "default": 850
+   },
+   {
+    "name": "Corner",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "TapD",
+    "type": "length",
+    "default": 35
+   },
+   {
+    "name": "TapH",
+    "type": "length",
+    "default": 110
+   },
+   {
+    "name": "SpoutD",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "SpoutL",
+    "type": "length",
+    "default": 110
+   },
+   {
+    "name": "Ceramic",
+    "type": "material",
+    "default": "White ceramic"
+   },
+   {
+    "name": "Chrome",
+    "type": "material",
+    "default": "Chrome"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Basin",
+    "extrude": {
+     "rrect": [
+      "-Width/2",
+      0,
+      "Width/2",
+      "Depth",
+      "Corner"
+     ]
+    },
+    "z": [
+     "RimH-BowlH",
+     "RimH"
+    ],
+    "mat": "Ceramic"
+   },
+   {
+    "name": "TapBody",
+    "extrude": {
+     "circle": [
+      0,
+      60,
+      "TapD/2"
+     ]
+    },
+    "z": [
+     "RimH",
+     "RimH+TapH"
+    ],
+    "mat": "Chrome"
+   },
+   {
+    "name": "Spout",
+    "extrude": {
+     "circle": [
+      0,
+      "RimH+TapH-10mm",
+      "SpoutD/2"
+     ]
+    },
+    "z": [
+     60,
+     "60+SpoutL"
+    ],
+    "mat": "Chrome",
+    "dir": "y"
+   }
+  ],
+  "connectors": [
+   {
+    "name": "Waste",
+    "kind": "pipe",
+    "at": [
+     0,
+     "Depth/2",
+     "RimH-BowlH"
+    ],
+    "dir": [
+     0,
+     0,
+     -1
+    ],
+    "size": 32,
+    "system": "sanitary",
+    "side": "outlet"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "600": [
+     600
+    ],
+    "500": [
+     500
+    ]
+   }
+  }
+ }
+}
