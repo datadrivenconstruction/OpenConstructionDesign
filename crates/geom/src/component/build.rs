@@ -1121,13 +1121,13 @@ fn subtract(body: &Mb, hits: &[(usize, &Mb)], cuts: &[(Mb, Option<Mb>, [V3; 2], 
     }
     let mut cur = closed(&[body]);
     let before = vol(&cur);
-    for bt in batches {
+    for (lap, bt) in batches.into_iter().enumerate() {
         let tool = closed(&bt.iter().map(|&k| hits[k].1).collect::<Vec<_>>());
         *work += cur.triangles.len() + tool.triangles.len();
         if *work > CUT_WORK_MAX {
             return None;
         }
-        cur = crate::csg2::mesh_boolean(&cur, &tool, BoolOp::Subtract, crate::Tol::default()).ok()?.mesh;
+        cur = crate::csg2::mesh_boolean_after(&cur, &tool, BoolOp::Subtract, crate::Tol::default(), lap > 0).ok()?.mesh;
     }
     let after = vol(&cur);
     Some((cur, before - after))
