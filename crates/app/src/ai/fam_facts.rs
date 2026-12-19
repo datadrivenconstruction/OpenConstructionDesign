@@ -233,17 +233,21 @@ mod tests {
         let whole = first.call("define_family", &def);
         let total = checks() - n;
         assert!(!whole.is_error && !whole.text.contains("not_measured"), "{}", whole.text);
-        // the same call again, stopped at its last looks: they are the measuring's
-        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_stop_b");
-        trip_at(Some(checks() + total - 2));
-        let o = run.call("define_family", &def);
-        trip_at(None);
-        assert!(!o.is_error, "{}", o.text);
-        assert_eq!(run.items(), 1, "the family is in the draft");
-        let j: J = serde_json::from_str(&o.text).unwrap();
-        let left = j["facts"]["not_measured"].as_str().unwrap_or_default();
-        assert!(left.contains("parameters") && left.contains("The family itself is complete"), "{}", o.text);
-        assert_eq!(j["facts"]["types"][0]["size"], json!([1000, 500, 5]), "{}", o.text);
+        // the same call stopped at points all along: in the building it is refused and leaves
+        // nothing, in the measuring the family stays and the rest is named
+        let mut cut_short = 0;
+        for k in 0..8 {
+            let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, &format!("fam_stop_{k}"));
+            trip_at(Some(checks() + 1 + total * k / 8));
+            let o = run.call("define_family", &def);
+            trip_at(None);
+            assert_eq!(run.items(), usize::from(!o.is_error), "stop {k}: {}", o.text);
+            if o.text.contains("not_measured") {
+                cut_short += 1;
+                assert!(o.text.contains("parameters that") && o.text.contains("The family itself is complete"), "{}", o.text);
+            }
+        }
+        assert!(cut_short > 0, "no stop fell into the measuring");
     }
 
     #[test]
