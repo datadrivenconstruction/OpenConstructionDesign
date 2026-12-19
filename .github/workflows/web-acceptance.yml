@@ -1,0 +1,27 @@
+# Throwaway: browser checks on the files of the web-bundle run named in tools/accept/keep.txt.
+name: web-acceptance
+on:
+  push:
+    branches: ['pick/webcheck-guard-*', 'pick/webcheck-keep-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stop:
+    strategy:
+      fail-fast: false
+      matrix: {browser: [chrome, firefox, webkit]}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download "$(cat tools/accept/keep.txt)" -R ${{ github.repository }} -n web-editor -D pkg
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: pip install playwright && { [ ${{ matrix.browser }} = chrome ] || python -m playwright install --with-deps ${{ matrix.browser }} > /dev/null; }
+      - run: |
+          D=$(dirname "$(find pkg -name ddc_web_editor.js | head -1)")
+          if [ ${{ matrix.browser }} = chrome ]; then python tools/web/stop_test.py "$D" --channel chrome --shots shots
+          else xvfb-run -a python tools/web/stop_test.py "$D" --browser ${{ matrix.browser }} --shots shots; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'shots-${{ matrix.browser }}', path: shots}
