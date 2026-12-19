@@ -137,6 +137,9 @@ pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
         let j = (k + 1) % n;
         (out[j] - out[k]).dot(p[j] - p[k]) > 0.0
     });
+    if !kept {
+        return None;
+    }
     if kept {
         return (poly::area(&out) > 1e-12).then_some(out);
     }

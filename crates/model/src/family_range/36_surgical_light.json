@@ -21,7 +21,7 @@
   {"name": "ArmTwo", "sweep": {"rrect": [-35, -35, 35, 35, 20]}, "path": [["Arm1", 0, "-Drop-170mm"], ["Arm1+Arm2*0.95", 0, "-Drop-170mm-Arm2*0.35"]], "turn": ["Turn1"], "mat": "Arm", "detail": ["medium", "fine"]},
   {"name": "Yoke", "extrude": {"circle": ["Arm1+Arm2*0.95", 0, 28]}, "z": ["-Drop-450mm-Arm2*0.35", "-Drop-150mm-Arm2*0.35"], "turn": ["Turn1"], "mat": "Arm", "detail": ["medium", "fine"]},
   {"name": "HeadBody", "extrude": {"circle": ["Arm1+Arm2*0.95", 0, "Head/2"]}, "z": ["-Drop-520mm-Arm2*0.35", "-Drop-440mm-Arm2*0.35"], "round": [30], "turn": ["Turn1"], "mat": "Arm", "detail": ["medium", "fine"]},
-  {"name": "Lenses", "extrude": {"circle": ["Arm1+Arm2*0.95+Head*0.33", 0, 38]}, "z": ["-Drop-526mm-Arm2*0.35", "-Drop-518mm-Arm2*0.35"], "pattern": "polar(Leds, (Arm1 + Arm2 * 0.95) * cos(Turn1), (Arm1 + Arm2 * 0.95) * sin(Turn1))", "turn": ["Turn1"], "material": "Clear glass", "detail": ["medium", "fine"]},
+  {"name": "Lenses", "extrude": {"circle": ["Arm1+Arm2*0.95+Head*0.33", 0, 38]}, "z": ["-Drop-526mm-Arm2*0.35", "-Drop-518mm-Arm2*0.35"], "pattern": "polar(Leds, Arm1 + Arm2 * 0.95, 0mm)", "turn": ["Turn1"], "material": "Clear glass", "detail": ["medium", "fine"]},
   {"name": "SterileGrip", "extrude": {"circle": ["Arm1+Arm2*0.95", 0, 18]}, "z": ["-Drop-640mm-Arm2*0.35", "-Drop-520mm-Arm2*0.35"], "round": [8], "turn": ["Turn1"], "material": "Grey plastic", "detail": ["medium", "fine"]}
  ],
  "sizes": {"params": ["Head", "Leds", "Arm2"], "rows": {"D500": [500, 10, 700], "D600": [600, 12, 800], "D700": [700, 18, 900]}}

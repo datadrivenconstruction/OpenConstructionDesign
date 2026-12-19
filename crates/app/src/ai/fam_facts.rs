@@ -150,7 +150,7 @@ pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, &'static str)> {
 
 /// `run` on a time of its own inside the call's: when that runs out only `run` stops.
 fn apart<R>(time: Duration, run: impl FnOnce() -> R) -> (R, bool) {
-    let t = cancel::current().unwrap_or_default().part(Instant::now() + time);
+    let t = cancel::current().unwrap_or_default().until(Instant::now() + time);
     let r = cancel::scope(&t, run);
     (r, !t.heard())
 }

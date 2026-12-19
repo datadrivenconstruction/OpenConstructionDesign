@@ -1824,7 +1824,7 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let same = |i: &super::plan::PlanItem| {
         matches!(&i.op, PlanOp::DefineFamily { def: d } if d["name"] == def["name"]) && i.checked && i.actor == cx.actor
     };
-    let mut done = match c.plan.items.iter().position(same) {
+    let mut done = match c.plan.items.iter().position(|i| same(i) && c.max_chars == 0) {
         Some(k) => redefine(c, k, def, cx)?,
         None => {
             let added = c.add_item(title_of(a), why_of(a), PlanOp::DefineFamily { def }, cx.actor)?;
