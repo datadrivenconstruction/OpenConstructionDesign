@@ -861,7 +861,7 @@ fn asked_first(d: &FamilyDef) -> FamilyDef {
     let mut d = d.clone();
     let asked = |t: &define::TypeDef| {
         !t.values.is_empty()
-            && t.values.iter().all(|(k, v)| d.params.iter().find(|p| &p.name == k).is_none_or(|p| p.default.as_ref().is_none_or(|x| x == v)))
+            && t.values.iter().all(|(k, v)| d.params.iter().find(|p| &p.name == k).is_some_and(|p| p.default.as_ref() == Some(v)))
     };
     if let Some(k) = d.types.iter().position(asked).filter(|k| *k > 0) {
         let t = d.types.remove(k);
