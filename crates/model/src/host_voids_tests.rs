@@ -258,3 +258,44 @@ fn floors_and_roofs_are_cut_too() {
     assert!(before - after > 0.08 * 0.2 && before - after < 0.08 * 0.35, "{before} {after}");
     near(sum(&m, "roof", r) / qty, after / before, 1e-3, "roof quantity");
 }
+
+#[test]
+fn diag_host_cut_straight_against_curved() {
+    let bb = |ps: &mut dyn Iterator<Item = ddc_geom::V3>| {
+        ps.fold([f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN], |b, p| {
+            [b[0].min(p.x), b[1].min(p.y), b[2].min(p.z), b[3].max(p.x), b[4].max(p.y), b[5].max(p.z)]
+        })
+    };
+    let mut out = String::new();
+    for bulge in [0.0, 0.2] {
+        let (mut m, _, w) = model(bulge);
+        let full = volumes(&m, "wall", w);
+        let t = shaped_window(&mut m, ROUND, "");
+        let (o, _) = m.add_opening_component(w, t, 4.0, Swing::default()).unwrap();
+        let c: i64 = m.sql().query_row("SELECT comp FROM opening_comp WHERE opening=?1", [o], |r| r.get(0)).unwrap();
+        let row: (f64, f64, Option<f64>) = m
+            .sql()
+            .query_row("SELECT c.x, c.y, w.offset0 FROM comp c, wall w WHERE c.id=?1 AND w.id=?2", [c, w], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap();
+        out += &format!("\n== bulge {bulge}: comp {c} x,y,offset0 {row:?}\n host_cuts {:?} shaped {:?}\n", m.host_cuts().unwrap(), m.shaped_openings().unwrap());
+        for v in m.host_void_meshes(c).unwrap() {
+            out += &format!(" void bbox {:?} vol {}\n", bb(&mut v.positions.iter().copied()), v.volume());
+        }
+        out += &format!(" cutters {}\n", m.cutter_bodies("wall", w).unwrap().len());
+        for (k, b) in m.joined_parts("wall", w).unwrap() {
+            let me = b.to_mesh();
+            out += &format!(" joined layer {k} bbox {:?} vol {}\n", bb(&mut me.positions.iter().copied()), me.volume());
+        }
+        out += &format!(" qty full {full:?}\n qty now {:?}\n cut_mesh {}\n", volumes(&m, "wall", w), m.cut_mesh("wall", w).unwrap().is_some());
+        let jc: Vec<(String, i64, String)> = m
+            .sql()
+            .prepare("SELECT kind, ref, ratios FROM join_cache WHERE kind<>'levels'")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        out += &format!(" join_cache {jc:?}\n");
+    }
+    panic!("DIAG{out}");
+}
