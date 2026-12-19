@@ -302,6 +302,71 @@ fn the_wall_ends_at_the_roof_of_the_detail() {
     }
 }
 
+/// A detail reads as a drafted detail: the wall and floor names stand in one left-aligned column
+/// whose leaders never cross, a dimension chain gives every wall layer and the whole wall, break
+/// lines end the cut where it leaves the crop, and the floor junction marks its level.
+#[test]
+fn details_have_chains_breaks_levels_and_a_clean_column() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let cat = catalog("en");
+    let views: Vec<ddc_model::ViewportDef> = m
+        .drawing_set_sheets()
+        .unwrap()
+        .into_iter()
+        .filter(|s| s.1.starts_with("details"))
+        .flat_map(|s| m.viewports(s.0).unwrap())
+        .map(|v| v.1)
+        .collect();
+    for key in ["base", "floor"] {
+        let title = cat[&format!("dset.title.detail_{key}")].clone();
+        let v = views.iter().find(|v| v.title == title).expect("the junction");
+        let mut d = super::set::view_drawing(&m, v).unwrap();
+        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+        let breaks = d.count(|p| matches!(p, ViewPrim::Edge { table: "break", .. }));
+        assert!(breaks >= 5, "{key}: {breaks} break strokes");
+        let layers: Vec<f64> = d
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Dim { chain: 0, value, .. } => Some(*value),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(layers.len(), 4, "{key}: {layers:?}");
+        let whole: Vec<f64> = d.prims.iter().filter_map(|p| match p { ViewPrim::Dim { chain: 1, value, .. } => Some(*value), _ => None }).collect();
+        assert_eq!(whole.len(), 1, "{key}");
+        assert!((whole[0] - layers.iter().sum::<f64>()).abs() < 1e-6, "{key}: {whole:?} {layers:?}");
+        if key == "floor" {
+            assert!(d.count(|p| matches!(p, ViewPrim::Level { .. })) >= 1, "the floor level is marked");
+        }
+        // (left edge, anchor, where the leader leaves the label)
+        let notes: Vec<(f64, (f64, f64), (f64, f64))> = d
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Tag { tag } if !tag.text.mark.contains(" x ") => {
+                    let half = (tag.text.mark.chars().count() as f64 + 1.0) * 2.5 * 0.01 / 2.0;
+                    Some((tag.head.0 - half, tag.anchor, (tag.head.0 - half, tag.head.1)))
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(notes.len() >= 7, "{key}: {}", notes.len());
+        for n in &notes {
+            assert!((n.0 - notes[0].0).abs() < 1e-6, "{key}: the column is ragged: {notes:?}");
+        }
+        let cross = |a: (f64, f64), b: (f64, f64), c: (f64, f64), e: (f64, f64)| {
+            let o = |p: (f64, f64), q: (f64, f64), r: (f64, f64)| (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0);
+            o(a, b, c) * o(a, b, e) < -1e-12 && o(c, e, a) * o(c, e, b) < -1e-12
+        };
+        for (i, p) in notes.iter().enumerate() {
+            for q in &notes[i + 1..] {
+                assert!(!cross(p.1, p.2, q.1, q.2), "{key}: leaders cross: {p:?} {q:?}");
+            }
+        }
+    }
+}
+
 /// Foundations are the subject of their own plan, with sizes; the frame has the plans after it.
 #[test]
 fn the_foundation_plan_comes_first_and_gives_the_sizes() {
