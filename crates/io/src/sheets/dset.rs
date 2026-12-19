@@ -1286,11 +1286,12 @@ fn room_rings(m: &Model, d: &PlanView) -> Result<HashMap<i64, Vec<Vec<(f64, f64)
 }
 
 /// The pen set the sheets will draw with, for the layout to measure with: a set given with the
-/// options, else one of the project, else a built-in profile; None: the title block's own.
+/// options, else one of the project, else a built-in profile; without a name, the graphic
+/// standard of the project's country, as the sheets will draw.
 fn layout_pens(m: &Model, opt: &DsetOptions) -> Result<Option<super::PenSet>, SheetError> {
     let name = opt.pens.trim();
     if name.is_empty() {
-        return Ok(None);
+        return Ok(Some(super::DrawStd::of_model(m, &opt.standard)?.pens));
     }
     if let Some(p) = opt.pen_set.as_ref().filter(|p| p.name.trim() == name) {
         return Ok(Some(p.clone()));

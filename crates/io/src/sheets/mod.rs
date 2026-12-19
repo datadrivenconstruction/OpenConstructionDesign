@@ -16,6 +16,7 @@ mod anno;
 mod annot;
 mod arrange;
 mod declutter;
+mod draw_std;
 mod dset;
 mod dset_area;
 mod dset_audit;
@@ -75,6 +76,7 @@ pub use dset_callout::Callout;
 pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
 pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;
+pub use draw_std::{profile_of_country, profiles as graphic_standards, screen_width, DrawStd, STD_PREFIX};
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
 pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
@@ -730,6 +732,8 @@ const BUILT: [&str; 11] = ["wall", "slab", "roof", "col", "beam", "stair", "mesh
 const GLASS_GRAY: u8 = 226;
 /// The ground line of an elevation against the outline of a cut.
 const GROUND_WEIGHT: f64 = 1.6;
+/// Radius of a dot that ends a dimension line, mm (JIS A 0150, ISO 129-1).
+const DOT_R: f64 = 0.4;
 /// Smallest scale (denominator) an elevation writes its ridge and eaves heights at.
 const HEIGHTS_TO: f64 = 200.0;
 
@@ -853,7 +857,12 @@ pub fn compose_stamped(
         spec.words,
     );
 
-    let dim = st["dim"].clone();
+    let mut dim = st["dim"].clone();
+    let gstd = draw_std::DrawStd::of_pens(spec.pens);
+    if let (Some(g), Some(o)) = (&gstd, dim.as_object_mut()) {
+        o.insert("terminator".into(), Value::from(g.terminator.clone()));
+    }
+    let hidden = gstd.as_ref().map_or_else(|| vec![3.0, 1.5], |g| g.hidden.clone());
     let grid = st["grid"].clone();
     let dash: Vec<f64> = grid["dash"]
         .as_array()
@@ -1149,7 +1158,14 @@ pub fn compose_stamped(
                     };
                     let (qa, qb) = (q(pa), q(pb));
                     if qa != qb && seen_edges.insert((qa.min(qb), qa.max(qb), l)) {
-                        pen.line(vec![pa, pb], false, w, l);
+                        // what lies above the cut plane is hidden: a dashed line
+                        if matches!(class, LineClass::Overhead) {
+                            for s in dashed(pa, pb, &hidden) {
+                                pen.line(s.to_vec(), false, w, l);
+                            }
+                        } else {
+                            pen.line(vec![pa, pb], false, w, l);
+                        }
                     }
                 }
                 ViewPrim::Level {
@@ -1223,7 +1239,9 @@ pub fn compose_stamped(
                     }
                     let sz = num(&dim, "size");
                     for (p, dir) in [(da, 1.0), (db, -1.0)] {
-                        if text(&dim, "terminator") == "tick" {
+                        if text(&dim, "terminator") == "dot" {
+                            pen.fill(vec![arc_pts(p, DOT_R, 0.0, 360.0)], 0, DIMS);
+                        } else if text(&dim, "terminator") == "tick" {
                             let t = [
                                 (u[0] + n[0]) * sz / 2.0 / 2f64.sqrt(),
                                 (u[1] + n[1]) * sz / 2.0 / 2f64.sqrt(),
@@ -1280,7 +1298,7 @@ pub fn compose_stamped(
         }
         let facade = declutter::facade_edges(&vp.view.prims, &quiet, &tf);
         for ring in declutter::contours(&facade) {
-            pen.line(ring, true, (wt.cut + wt.outline) / 2.0, PROJ);
+            pen.line(ring, true, wt.cut, PROJ);
         }
         if !facade.is_empty() {
             let f = declutter::facade(&vp.view.prims, &quiet);
