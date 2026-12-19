@@ -259,10 +259,11 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     start(app, which, prompt, provider, mode, grow)
 }
 
-/// `scene:NAME`: a building of `demo_buildings.json` as a model writes it, every call in one turn.
+/// `scene:NAME`: a building of `demo_buildings.json` or a frame of `demo_frames.json` as a model writes it, every call in one turn.
 fn scene(name: &str) -> Result<(String, Vec<Vec<Script>>, ddc_ai::Mode), String> {
     let all: serde_json::Value = serde_json::from_str(include_str!("demo_buildings.json")).map_err(|e| e.to_string())?;
-    let s = all.get(name).ok_or_else(|| format!("ai-demo scene:NAME: no scene {name:?}"))?;
+    let frames: serde_json::Value = serde_json::from_str(include_str!("demo_frames.json")).map_err(|e| e.to_string())?;
+    let s = all.get(name).or_else(|| frames.get(name)).ok_or_else(|| format!("ai-demo scene:NAME: no scene {name:?}"))?;
     let mut script: Vec<Vec<Script>> = vec![];
     for c in s["turns"].as_array().into_iter().flatten().filter_map(|t| t.as_array()).flatten() {
         let name = c[0].as_str().unwrap_or_default().to_string();

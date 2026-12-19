@@ -1,0 +1,1161 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The structure tools of the assistant: one call sizes the members of a frame, stiffens it, puts
+//! foundations under it, joins its member ends or reinforces its concrete, by the load take-down
+//! of [`struct_load`](super::struct_load) and the rules of [`struct_size`](super::struct_size).
+//! A call is resolved on the model of the moment into plain model specs, so the preview, Apply
+//! and a rebuild after an edit go through the same rule. Every reply says what was assumed.
+
+use super::build_tools::{positive, word, BuildStep};
+use super::member_fit::{stuff, Stuff, P};
+use super::modify_cmds::{add_op, bad, finite, level_arg};
+use super::modify_plan::{Made, ToolAct, P2};
+use super::plan::PlanOp;
+use super::rows::sql_rows;
+use super::session::{Core, Done};
+use super::struct_brace::{core, stiffen, Found};
+use super::struct_load::{hull, inside, layers_of, ring_area, take_down, Kind, Loads, TakeDown, Unit};
+use super::struct_size as size;
+use crate::tools::structx::{brace_spec, BRACE_SNAP, CONCRETE};
+use ddc_ai::registry::{CmdError, ErrorCode};
+use ddc_ai::CallCx;
+use ddc_geom::v2;
+use ddc_model::{
+    BraceSpec, Error, FootingSpec, FootingStep, Just, LayerSpec, MemberShape, Model, OpeningSpec, RaftSpec, RebarFaces as Faces, RebarHook as Hook,
+    RebarLayout, RebarPath as PathLayout, RebarPos as LongPos, RebarSetSpec, RebarShape as ShapeCode, SteelConnSpec, StripFootingSpec, WallSpec,
+};
+use serde_json::{json, Value as J};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// A request as given, resolved against the model each time it is compiled.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Auto {
+    Size { level: Option<i64>, loads: Loads },
+    Brace { pattern: String, core: Option<Option<(P2, P2)>> },
+    Found { kind: String, soil: f64, cover: f64, pile: (f64, f64), loads: Loads },
+    Join { level: Option<i64>, precast: bool },
+    Rebar { parts: Vec<String>, level: Option<i64>, loads: Loads },
+}
+
+/// A reinforcement set by bar diameters (mm); the bar types are looked up when it is placed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bars {
+    host: (&'static str, i64),
+    mm: i64,
+    layout: RebarLayout,
+}
+
+/// What a request comes to: model specs, types by name.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Frame {
+    types: Vec<(String, MemberShape, String)>,
+    /// Table (`col`, `beam`), id, index into `types`.
+    swaps: Vec<(&'static str, i64, usize)>,
+    /// Beams on others or under a slab, and how far they go up (m) to fit with the new sections.
+    lifts: Vec<(i64, f64)>,
+    braces: Vec<(BraceSpec, usize)>,
+    /// Walls of concrete with their thickness.
+    walls: Vec<(WallSpec, f64)>,
+    doors: Vec<(usize, OpeningSpec)>,
+    pads: Vec<FootingSpec>,
+    strips: Vec<StripFootingSpec>,
+    rafts: Vec<RaftSpec>,
+    joints: Vec<SteelConnSpec>,
+    bars: Vec<Bars>,
+}
+
+/// What the reply tells besides the created elements.
+#[derive(Default)]
+struct Report {
+    /// Results, one line per group.
+    lines: Vec<String>,
+    assumed: Vec<String>,
+    notes: Vec<String>,
+    /// Concrete volume by host kind, m3.
+    volume: BTreeMap<&'static str, f64>,
+}
+
+impl Frame {
+    /// Elements that change besides the new ones.
+    pub fn edited(&self) -> Vec<(String, i64)> {
+        let lifted = self.lifts.iter().map(|l| ("beam".to_string(), l.0));
+        let mut all: Vec<_> = self.swaps.iter().map(|s| (s.0.to_string(), s.1)).chain(lifted).collect();
+        all.sort();
+        all.dedup();
+        all
+    }
+
+    fn type_at(&mut self, s: size::Section) -> usize {
+        self.types.iter().position(|t| *t == s).unwrap_or_else(|| {
+            self.types.push(s);
+            self.types.len() - 1
+        })
+    }
+
+    /// Places everything; the rows it created.
+    pub fn run(&self, m: &mut Model) -> Result<Made, Error> {
+        let mut made: Made = vec![];
+        let mut types = vec![];
+        for (name, shape, material) in &self.types {
+            let have = m.member_types()?;
+            let same = have.iter().find(|t| t.2.text() == shape.text() && t.3 == *material);
+            types.push(match same {
+                Some(t) => t.0,
+                None => {
+                    let taken = |n: &str| have.iter().any(|t| t.1 == n);
+                    let free = (2..).map(|k| format!("{name} ({k})")).find(|n| !taken(n));
+                    let name = if taken(name) { free.unwrap_or_default() } else { name.clone() };
+                    let id = m.add_member_type(&name, shape, material)?;
+                    made.push(("member_type", id));
+                    id
+                }
+            });
+        }
+        for (table, id, t) in &self.swaps {
+            if *table == "col" {
+                let mut s = m.column(*id)?;
+                s.member_type = types[*t];
+                m.update_column(*id, &s)?;
+            } else {
+                let mut s = m.beam(*id)?;
+                s.member_type = types[*t];
+                m.update_beam(*id, &s)?;
+            }
+        }
+        for (id, up) in &self.lifts {
+            let mut s = m.beam(*id)?;
+            s.a.2 += up;
+            s.b.2 += up;
+            m.update_beam(*id, &s)?;
+        }
+        if !self.braces.is_empty() {
+            let specs: Vec<BraceSpec> = self.braces.iter().map(|(s, t)| BraceSpec { member_type: types[*t], ..s.clone() }).collect();
+            made.extend(m.add_braces(&specs)?.into_iter().map(|id| ("brace", id)));
+        }
+        let mut walls = vec![];
+        for (s, t) in &self.walls {
+            let (wall_type, new) = wall_type(m, *t)?;
+            if new {
+                made.push(("wall_type", wall_type));
+            }
+            let id = m.add_walls(&[WallSpec { wall_type, ..s.clone() }])?[0];
+            walls.push(id);
+            made.push(("wall", id));
+        }
+        for (w, o) in &self.doors {
+            made.push(("opening", m.add_opening(walls[*w], o)?));
+        }
+        if !self.pads.is_empty() {
+            made.extend(m.add_footings(&self.pads)?.into_iter().map(|id| ("iso_footing", id)));
+        }
+        if !self.strips.is_empty() {
+            made.extend(m.add_strip_footings(&self.strips)?.into_iter().map(|id| ("strip_footing", id)));
+        }
+        for s in &self.rafts {
+            made.push(("raft", m.add_raft(s)?));
+        }
+        if !self.joints.is_empty() {
+            made.extend(m.add_steel_conns(&self.joints)?.into_iter().map(|id| ("steel_conn", id)));
+        }
+        if !self.bars.is_empty() {
+            let mut of = HashMap::new();
+            for b in &self.bars {
+                if let std::collections::hash_map::Entry::Vacant(e) = of.entry(b.mm) {
+                    let (id, new) = bar_type(m, b.mm)?;
+                    if new {
+                        made.push(("rebar_type", id));
+                    }
+                    e.insert(id);
+                }
+            }
+            let specs: Vec<RebarSetSpec> = self
+                .bars
+                .iter()
+                .map(|b| {
+                    let mut layout = b.layout.clone();
+                    if let RebarLayout::Area { minor_type, .. } = &mut layout {
+                        *minor_type = of[&b.mm];
+                    }
+                    RebarSetSpec { host_kind: b.host.0.into(), host: b.host.1, rtype: of[&b.mm], layout, mark: None }
+                })
+                .collect();
+            made.extend(m.add_rebar_sets(&specs)?.into_iter().map(|id| ("rebar_set", id)));
+        }
+        Ok(made)
+    }
+}
+
+/// The wall type of one concrete layer `t` thick, made when there is none; true when made.
+fn wall_type(m: &mut Model, t: f64) -> Result<(i64, bool), Error> {
+    let name = format!("Concrete {:.0} mm", t * 1000.0);
+    let have: Option<i64> = m.sql().query_row("SELECT id FROM wall_type WHERE name=?1", [&name], |r| r.get(0)).ok();
+    Ok(match have {
+        Some(id) => (id, false),
+        None => (m.add_wall_type(&name, &[LayerSpec { material: CONCRETE.into(), thickness: t }])?, true),
+    })
+}
+
+fn bar_type(m: &mut Model, mm: i64) -> Result<(i64, bool), Error> {
+    let d = mm as f64 / 1000.0;
+    if let Some(t) = m.rebar_types()?.into_iter().find(|t| (t.d - d).abs() < 1e-6) {
+        return Ok((t.id, false));
+    }
+    Ok((m.add_rebar_type(&format!("\u{d8}{mm}"), d, "B500", 0.0)?, true))
+}
+
+impl Auto {
+    /// The specs the request comes to on this model, or why it comes to nothing.
+    pub fn resolve(&self, m: &Model) -> Result<Frame, String> {
+        self.work(m).map(|r| r.0)
+    }
+
+    fn work(&self, m: &Model) -> Result<(Frame, Report), String> {
+        match self {
+            Auto::Size { level, loads } => size_frame(m, *level, loads),
+            Auto::Brace { pattern, core } => brace_frame_of(m, pattern, *core),
+            Auto::Found { kind, soil, cover, pile, loads } => found(m, kind, *soil, *cover, *pile, loads),
+            Auto::Join { level, precast } => join(m, *level, *precast),
+            Auto::Rebar { parts, level, loads } => reinforce(m, parts, *level, loads),
+        }
+    }
+}
+
+fn assumed(l: &Loads) -> Vec<String> {
+    vec![
+        format!(
+            "floors: own weight + {:.1} kN/m2 finishes and partitions + {:.1} kN/m2 live load; light roofs {:.1} kN/m2 in all; factor {:.2} on all loads for strength",
+            l.dead, l.live, l.roof, l.factor
+        ),
+        "loads go to the nearest support and down the frame, beams as simple spans; no wind, earthquake or crane loads".to_string(),
+    ]
+}
+
+/// A group of members that get one section.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Group {
+    column: bool,
+    portal: bool,
+    level: i64,
+    mtype: i64,
+    span: i64,
+}
+
+fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Report), String> {
+    let td = take_down(m, loads);
+    let f = loads.factor;
+    // the moment a stiff knee brings into the columns of a clear-span frame
+    let mut knee: HashMap<i64, f64> = HashMap::new();
+    for u in td.units.iter().filter(|u| td.portal(u) && u.stuff != Stuff::Timber) {
+        let mk = u.spans().iter().map(|s| s.m).fold(0.0, f64::max) * 8.0 / 12.0;
+        for o in &u.on {
+            let e = knee.entry(td.units[o.1].ids[0]).or_insert(0.0);
+            *e = e.max(mk);
+        }
+    }
+    let mut groups: BTreeMap<Group, (Vec<&Unit>, Vec<size::Demand>)> = BTreeMap::new();
+    for u in td.units.iter().filter(|u| level.is_none_or(|l| u.level == l)) {
+        let (column, portal, demands) = match u.kind {
+            Kind::Column => {
+                let m = knee.get(&u.ids[0]).copied().unwrap_or(0.0) * f;
+                let d = size::Demand { column: true, l: u.buckling(), n: u.total() * f, m, ..Default::default() };
+                (true, m > 0.0, vec![d])
+            }
+            Kind::Beam => {
+                let portal = td.portal(u) && u.stuff != Stuff::Timber;
+                let k = if portal { 8.0 / 12.0 } else { 1.0 };
+                let of = |s: &super::struct_load::Span| size::Demand {
+                    column: false,
+                    l: if s.cantilever { 2.0 * s.l } else { s.l },
+                    m: s.m * f * k,
+                    v: s.v * f,
+                    n: 0.0,
+                    mk: s.m * k,
+                    bend: if portal { 0.6 } else { 1.0 },
+                };
+                (false, portal, u.spans().iter().map(of).collect())
+            }
+            _ => continue,
+        };
+        if demands.is_empty() {
+            continue;
+        }
+        let long = demands.iter().map(|d| d.l).fold(0.0, f64::max);
+        let span = if column { 0 } else { (long / 1.5).round() as i64 };
+        let g = groups.entry(Group { column, portal, level: u.level, mtype: u.mtype, span }).or_default();
+        g.0.push(u);
+        g.1.extend(demands);
+    }
+    if groups.is_empty() {
+        return Err("no column or beam rests on anything there: place the frame first".into());
+    }
+    let types = m.member_types().map_err(|e| e.to_string())?;
+    let (mut out, mut rep) = (Frame::default(), Report { assumed: assumed(loads), notes: td.notes.clone(), ..Default::default() });
+    let mut kinds = vec![];
+    let names: HashMap<i64, String> = m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.1)).collect();
+    // the same line of several levels is one, with their names
+    let mut lines: Vec<(String, Vec<String>)> = vec![];
+    for (g, (units, demands)) in &groups {
+        let mut say = |text: String| {
+            let level = names.get(&g.level).cloned().unwrap_or_default();
+            match lines.iter_mut().find(|l| l.0 == text) {
+                Some(l) => l.1.push(level),
+                None => lines.push((text, vec![level])),
+            }
+        };
+        let Some((_, name, shape, material)) = types.iter().find(|t| t.0 == g.mtype) else { continue };
+        let st = stuff(material);
+        if !kinds.contains(&st) {
+            kinds.push(st);
+        }
+        let Some(best) = size::smallest(st, shape, demands) else { continue };
+        let now = demands.iter().map(|d| size::use_of(st, shape, d)).fold((0.0, "nothing"), |a, x| if x.0 > a.0 { x } else { a });
+        let n: usize = units.iter().map(|u| u.ids.len()).sum();
+        let l = demands.iter().map(|d| d.l).fold(0.0, f64::max);
+        let what = match (g.column, g.portal) {
+            (true, _) => format!("{n} columns up to {l:.1} m, {:.0} kN", demands.iter().map(|d| d.n).fold(0.0, f64::max)),
+            (false, true) => format!("{n} rafters of clear frames over {l:.1} m"),
+            (false, false) => format!("{n} beam{} over {l:.1} m", if n == 1 { "" } else { "s" }),
+        };
+        let mut section = best.section.clone();
+        section.2 = material.clone();
+        let same = section.1.text() == shape.text();
+        let keeps = same || (0.45..=1.0).contains(&now.0);
+        if keeps && now.0 <= 1.0 {
+            say(format!("{what}: {name} stays, {} {:.0} %", now.1, now.0 * 100.0));
+            continue;
+        }
+        if best.used > 1.0 {
+            rep.notes.push(format!("{what}: past the section table ({} {:.0} %); use a truss, a deeper built-up girder or a closer grid", best.by, best.used * 100.0));
+        }
+        if same {
+            continue;
+        }
+        say(format!("{what}: {name} to {}, {} {:.0} %", section.0, best.by, best.used * 100.0));
+        let t = out.type_at(section);
+        for u in units {
+            let table = if g.column { "col" } else { "beam" };
+            out.swaps.extend(u.ids.iter().map(|id| (table, *id, t)));
+        }
+    }
+    rep.lines = lines.into_iter().map(|(text, at)| format!("{}: {text}", at.join(", "))).collect();
+    rep.assumed.extend(size::rules(&kinds));
+    if groups.keys().any(|g| g.portal) {
+        rep.assumed.push("clear-span roof frames: stiff knees, a moment of w L2 / 12 in rafters and columns".into());
+    }
+    out.lifts = lifts(m, &td, &out, level);
+    if !out.lifts.is_empty() {
+        rep.notes.push(format!("{} beams went up or down with the new depths: they lie on their girders, steel and timber ones under the slab, concrete ones flush with its top", out.lifts.len()));
+    }
+    if out.swaps.is_empty() {
+        let why = if rep.notes.iter().any(|n| n.contains("past the section table")) { rep.notes.join("; ") } else { rep.lines.join("; ") };
+        return Err(format!("nothing to change: every member passes the rule already or no table section does. {why}"));
+    }
+    Ok((out, rep))
+}
+
+/// How far every beam that lies on top of others (purlins on rafters) moves so that it lies on
+/// them with the new sections. A beam framed in between, nearer to flush, stays. A beam that
+/// carries a slab on the sized `level` and reaches into it ends up flush with its top in concrete, under it else.
+fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f64)> {
+    let depth = |u: &Unit| {
+        let new = f.swaps.iter().find(|s| s.0 == "beam" && u.ids.contains(&s.1));
+        new.map_or(u.h, |s| f.types[s.2].1.size().1)
+    };
+    let mut out = vec![];
+    // top and underside of the slab a level beam touches; an upstand beam has none
+    let slab = |i: usize, u: &Unit| {
+        let z = u.pts[0].2;
+        let flat = level.is_none_or(|l| l == u.level) && u.pts.iter().all(|p| (p.2 - z).abs() < 0.01);
+        let centred = u.ids.iter().all(|id| m.beam(*id).is_ok_and(|b| b.zjust == Just::Center));
+        let mid = u.at(u.len() / 2.0);
+        let on_it = td.decks.iter().filter(|d| flat && centred && d.slab.is_some() && (d.by.contains(&i) || inside(&d.rings, (mid.0, mid.1))));
+        on_it.map(|d| (d.top, d.top - d.thick)).find(|(top, low)| z <= *top && z + u.h / 2.0 >= low - 0.08)
+    };
+    for (i, u) in td.units.iter().enumerate().filter(|(_, u)| u.kind == Kind::Beam && !u.on.is_empty()) {
+        if let Some((top, low)) = slab(i, u) {
+            let face = if u.stuff == Stuff::Concrete { top } else { low };
+            let v = ((face - depth(u) / 2.0 - u.pts[0].2) * 1000.0).round() / 1000.0;
+            if v.abs() > 0.005 {
+                out.extend(u.ids.iter().map(|id| (*id, v)));
+            }
+            continue;
+        }
+        let mut up: Option<f64> = None;
+        let mut all = true;
+        for (s, j, t) in &u.on {
+            let o = &td.units[*j];
+            let dz = u.at(*s).2 - o.at(*t).2;
+            let (flush, top) = ((o.h - u.h) / 2.0, (o.h + u.h) / 2.0);
+            if o.kind != Kind::Beam || dz < 0.08 || (dz - top).abs() >= (dz - flush).abs() {
+                all = false;
+                break;
+            }
+            let need = (depth(o) + depth(u)) / 2.0 - dz;
+            up = Some(up.map_or(need, |v| v.max(need)));
+        }
+        if let Some(v) = up.filter(|v| all && v.abs() > 0.005) {
+            let v = (v * 1000.0).round() / 1000.0;
+            out.extend(u.ids.iter().map(|id| (*id, v)));
+        }
+    }
+    out
+}
+
+fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> Result<(Frame, Report), String> {
+    let td = take_down(m, &Loads::default());
+    let Found { braces, walls, doors, notes } = match rect {
+        Some(r) => core(&td, r)?,
+        None => stiffen(m, &td, pattern)?,
+    };
+    if braces.is_empty() && walls.is_empty() {
+        return Err(format!("nothing to add: {}", notes.join("; ")));
+    }
+    let z = levels(m);
+    let lz = |l: i64| z.get(&l).copied().unwrap_or(0.0);
+    let (mut out, mut rep) = (Frame::default(), Report { notes, ..Default::default() });
+    let long = |b: &(P, P, i64, Stuff, bool)| ((b.1 .0 - b.0 .0).powi(2) + (b.1 .1 - b.0 .1).powi(2) + (b.1 .2 - b.0 .2).powi(2)).sqrt();
+    for roof in [false, true] {
+        for st in [Stuff::Steel, Stuff::Timber] {
+            let mine: Vec<_> = braces.iter().filter(|b| b.4 == roof && (b.3 == st)).collect();
+            let Some(l) = mine.iter().map(|b| long(b)).reduce(f64::max) else { continue };
+            let s = size::brace_section(st, l);
+            rep.lines.push(format!("{} {} braces {} up to {l:.1} m", mine.len(), if roof { "roof plane" } else { "wall" }, s.0));
+            let t = out.type_at(s);
+            for (a, b, level, _, _) in mine {
+                let e = lz(*level);
+                out.braces.push((brace_spec(m, *level, (a.0, a.1, a.2 - e), (b.0, b.1, b.2 - e), BRACE_SNAP), t));
+            }
+        }
+    }
+    for (a, b, foot, height, t, level) in &walls {
+        let s = WallSpec { a: *a, b: *b, level: *level, base_offset: foot - lz(*level), height: *height, wall_type: 0, offset0: None };
+        out.walls.push((s, *t));
+    }
+    if let Some(t) = walls.iter().map(|w| w.4).reduce(f64::max) {
+        rep.lines.push(format!("{} concrete walls up to {:.0} mm through all storeys", walls.len(), t * 1000.0));
+    }
+    for (w, along, width, height) in doors {
+        out.doors.push((w, OpeningSpec { along, width, sill: 0.0, height, kind: "door".into() }));
+    }
+    rep.assumed.push("placement rule: two lines per direction on the outer columns, clear of doors and windows, through all storeys; braces by slenderness (steel 180, timber 150), walls at least 200 mm and storey height / 25; wind and earthquake were not calculated".into());
+    Ok((out, rep))
+}
+
+fn levels(m: &Model) -> HashMap<i64, f64> {
+    m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.2)).collect()
+}
+
+/// Height of the terrain at a point, the highest of those there.
+fn ground(m: &Model, at: P2) -> Option<f64> {
+    let z = m.toposolids().ok()?.into_iter().filter_map(|t| m.topo_built_shared(t.0).ok()?.tin.z_at(v2(at.0, at.1)));
+    z.reduce(f64::max)
+}
+
+/// The outline `e` metres outside a convex one.
+fn grown(r: &[P2], e: f64) -> Vec<P2> {
+    let n = r.len();
+    let normal = |a: P2, b: P2| {
+        let l = (b.0 - a.0).hypot(b.1 - a.1).max(1e-9);
+        ((b.1 - a.1) / l, -(b.0 - a.0) / l)
+    };
+    (0..n)
+        .map(|k| {
+            let (p, v, q) = (r[(k + n - 1) % n], r[k], r[(k + 1) % n]);
+            let (a, b) = (normal(p, v), normal(v, q));
+            let s = (1.0 + a.0 * b.0 + a.1 * b.1).max(0.2);
+            let at = |x: f64| (x * 1000.0).round() / 1000.0;
+            (at(v.0 + (a.0 + b.0) / s * e), at(v.1 + (a.1 + b.1) / s * e))
+        })
+        .collect()
+}
+
+struct Post<'a> {
+    u: &'a Unit,
+    at: P2,
+    n: f64,
+    side: f64,
+    /// What stands on the concrete: the column, in steel the foot plate around it.
+    foot: f64,
+    /// From the column foot down to the underside the cover asks for.
+    down: f64,
+}
+
+/// Column bases grouped by pads that would overlap.
+fn clusters(posts: &[Post]) -> Vec<Vec<usize>> {
+    let mut of: Vec<usize> = (0..posts.len()).collect();
+    for i in 0..posts.len() {
+        for j in 0..i {
+            let (a, b) = (&posts[i], &posts[j]);
+            let reach = (a.side + b.side) / 2.0 + 0.05;
+            if (a.at.0 - b.at.0).abs() < reach && (a.at.1 - b.at.1).abs() < reach {
+                let (x, y) = (of[i], of[j]);
+                of.iter_mut().filter(|v| **v == x).for_each(|v| *v = y);
+            }
+        }
+    }
+    let mut out: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (i, k) in of.into_iter().enumerate() {
+        out.entry(k).or_default().push(i);
+    }
+    out.into_values().collect()
+}
+
+fn round_to(v: f64, step: f64) -> f64 {
+    ((v / step).round() * step * 1e6).round() / 1e6
+}
+
+/// Lines that repeat as one with their count.
+fn counted(lines: Vec<String>) -> Vec<String> {
+    let mut n: BTreeMap<String, usize> = BTreeMap::new();
+    for l in lines {
+        *n.entry(l).or_default() += 1;
+    }
+    n.into_iter().map(|(l, n)| format!("{n} x {l}")).collect()
+}
+
+fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: &Loads) -> Result<(Frame, Report), String> {
+    let td = take_down(m, loads);
+    let z = levels(m);
+    let lz = |l: i64| z.get(&l).copied().unwrap_or(0.0);
+    let ids = |sql: &str| sql_rows(m, sql, |r| r.get::<_, i64>(0)).into_iter().collect::<HashSet<_>>();
+    let padded = ids("SELECT col FROM iso_footing WHERE col IS NOT NULL");
+    let strung = ids("SELECT wall FROM strip_footing WHERE wall IS NOT NULL");
+    let mut slabs: Vec<Vec<P2>> = vec![];
+    for id in ids("SELECT id FROM raft") {
+        slabs.push(m.raft(id).map_err(|e| e.to_string())?.ring);
+    }
+    // a combined footing has no host: it is an oblong the columns stand in
+    let combined: Vec<[f64; 5]> = sql_rows(m, "SELECT ax, ay, bx, by, width FROM strip_footing WHERE wall IS NULL", |r| {
+        Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])
+    });
+    let on_strip = |p: P2| {
+        combined.iter().any(|s| {
+            let (d, v) = ((s[2] - s[0], s[3] - s[1]), (p.0 - s[0], p.1 - s[1]));
+            let l = d.0.hypot(d.1).max(1e-9);
+            let (along, off) = ((v.0 * d.0 + v.1 * d.1) / l, (v.0 * d.1 - v.1 * d.0) / l);
+            along > -0.1 && along < l + 0.1 && off.abs() <= s[4] / 2.0
+        })
+    };
+    let founded = |u: &Unit| {
+        let a = u.at(u.len() / 2.0);
+        let p = (a.0, a.1);
+        let hosted = if u.kind == Kind::Column { padded.contains(&u.ids[0]) || on_strip(p) } else { strung.contains(&u.ids[0]) };
+        hosted || slabs.iter().any(|r| inside(std::slice::from_ref(r), p))
+    };
+    let all = td.bases();
+    let bases: Vec<&Unit> = all.iter().copied().filter(|u| !founded(u)).collect();
+    if bases.is_empty() {
+        let why = if all.is_empty() { "no column or bearing wall (140 mm or thicker) reaches the ground" } else { "every column and bearing wall has its foundation already" };
+        return Err(why.into());
+    }
+    let (mut out, mut rep) = (Frame::default(), Report { notes: td.notes.clone(), ..Default::default() });
+    let mut slope = false;
+    let mut depth_at = |p: P2, foot: f64| {
+        let g = ground(m, p);
+        slope |= g.is_some_and(|g| (g - foot).abs() > 0.2);
+        (foot - g.unwrap_or(foot) + cover).clamp(0.0, 6.0)
+    };
+    let posts: Vec<Post> = bases
+        .iter()
+        .filter(|u| u.kind == Kind::Column)
+        .map(|u| {
+            let f = u.pts[0];
+            let n = u.total();
+            let foot = u.b.max(u.h) + if u.stuff == Stuff::Steel { 0.3 } else { 0.0 };
+            Post { u, at: (f.0, f.1), n, foot, side: size::pad(n, soil, foot).0, down: depth_at((f.0, f.1), f.2) }
+        })
+        .collect();
+    let walls: Vec<&Unit> = bases.iter().copied().filter(|u| u.kind == Kind::Wall).collect();
+    let per_metre = |u: &Unit| u.total() / u.len().max(0.1);
+    let spots: Vec<P2> = posts.iter().map(|p| p.at).chain(walls.iter().flat_map(|w| w.pts.iter().map(|p| (p.0, p.1)))).collect();
+    let outline = hull(&spots);
+    let plan = if outline.len() < 3 { 0.0 } else { ring_area(&outline) };
+    let spread: f64 = posts.iter().map(|p| p.side * p.side).sum::<f64>() + walls.iter().map(|w| size::strip(per_metre(w), soil, w.b).0 * w.len()).sum::<f64>();
+    let total: f64 = bases.iter().map(|u| u.total()).sum();
+    let kind = match kind {
+        "auto" if soil < 75.0 => "pile_cap",
+        "auto" if plan > 20.0 && spread > 0.5 * plan => "raft",
+        "auto" => "pad",
+        k => k,
+    };
+    rep.assumed.push(format!("soil bears {soil:.0} kPa, the foundation's own weight is a tenth of the load; underside at least {cover:.2} m below the ground"));
+    let mut lines = vec![];
+    match kind {
+        "raft" => {
+            if plan <= 0.0 {
+                return Err("a raft needs supports that span an area: take pads or strips for one line of columns".into());
+            }
+            let foot = bases.iter().map(|u| u.pts[0].2).fold(f64::INFINITY, f64::min);
+            let high = bases.iter().map(|u| u.pts[0].2).fold(f64::NEG_INFINITY, f64::max);
+            if high - foot > 0.3 {
+                rep.notes.push(format!("the feet differ by {:.2} m in height: the raft lies under the lowest, check the others", high - foot));
+            }
+            let ring = grown(&outline, 0.5);
+            let span = (plan / bases.len() as f64).sqrt();
+            let t = round_to((span / 14.0).clamp(0.3, 1.5), 0.05);
+            let p = total / ring_area(&ring);
+            lines.push(format!("raft {:.0} m2, {:.0} mm thick, {p:.0} kPa on the soil", ring_area(&ring), t * 1000.0));
+            if 1.1 * p > soil {
+                rep.notes.push(format!("the raft presses {p:.0} kPa and the soil bears {soil:.0}: take kind pile_cap or a larger outline"));
+            }
+            let level = bases[0].level;
+            let edge = round_to((cover - t).max(0.0), 0.05);
+            let (edge_width, edge_depth) = if edge >= 0.1 { (0.5, edge) } else { (0.0, 0.0) };
+            out.rafts.push(RaftSpec { level, ring, thickness: t, edge_width, edge_depth, top_offset: foot - lz(level), material: CONCRETE.into() });
+            rep.assumed.push("raft thickness: support spacing / 14, 0.3 m at least".into());
+        }
+        "pile_cap" => {
+            let (d, l) = pile;
+            let each = size::pile_load(d, l);
+            rep.assumed.push(format!("bored piles of {d:.2} m, {l:.1} m long, {each:.0} kN each (shaft 40 kPa, foot 1500 kPa, half of the sum), 3 diameters apart"));
+            for p in &posts {
+                let (r, c) = size::pile_grid(p.n, each);
+                let (w, b) = ((c - 1) as f64 * 3.0 * d + 2.0 * d, (r - 1) as f64 * 3.0 * d + 2.0 * d);
+                let h = round_to((1.5 * d).max(0.6), 0.05);
+                let rot = m.column(p.u.ids[0]).map(|c| c.rotation).unwrap_or(0.0);
+                out.pads.push(pad_spec(p, w.max(p.foot + 0.2), b.max(p.foot + 0.2), h));
+                let deep = p.down.max(h);
+                let top = p.u.pts[0].2 - deep - lz(p.u.level);
+                for i in 0..r {
+                    for j in 0..c {
+                        let v = ((j as f64 - (c - 1) as f64 / 2.0) * 3.0 * d, (i as f64 - (r - 1) as f64 / 2.0) * 3.0 * d);
+                        let at = (p.at.0 + v.0 * rot.cos() - v.1 * rot.sin(), p.at.1 + v.0 * rot.sin() + v.1 * rot.cos());
+                        out.pads.push(pile_spec(p.u.level, at, d, l, top));
+                    }
+                }
+                lines.push(format!("cap {w:.1} x {b:.1} x {h:.2} m on {} piles", r * c));
+            }
+            for w in &walls {
+                let deep = wall_depth(w, &mut depth_at, 0.5);
+                let width = round_to((2.0 * d).max(w.b + 0.2), 0.1);
+                out.strips.push(strip_spec(w, width, deep));
+                let n = ((1.1 * w.total() / each).ceil() as usize).max((w.len() / 4.0).ceil() as usize + 1).max(2);
+                let edge = (d / 2.0 + 0.1).min(w.len() / 4.0);
+                for k in 0..n {
+                    let a = w.at(edge + (w.len() - 2.0 * edge) * k as f64 / (n - 1) as f64);
+                    out.pads.push(pile_spec(w.level, (a.0, a.1), d, l, w.pts[0].2 - deep - lz(w.level)));
+                }
+                lines.push(format!("ground beam {width:.1} x {deep:.2} m on piles under a wall"));
+            }
+        }
+        _ => {
+            for g in clusters(&posts) {
+                let first = &posts[g[0]];
+                if g.len() == 1 {
+                    let (side, h) = size::pad(first.n, soil, first.foot);
+                    out.pads.push(pad_spec(first, side, side, h));
+                    lines.push(format!("pad {side:.1} x {side:.1} x {h:.2} m"));
+                    continue;
+                }
+                // pads that run into each other become one footing
+                let at: Vec<P2> = g.iter().map(|i| posts[*i].at).collect();
+                let far = at.iter().copied().max_by(|a, b| {
+                    let k = |p: &P2| (p.0 - at[0].0).hypot(p.1 - at[0].1);
+                    k(a).total_cmp(&k(b))
+                });
+                let a = far.unwrap_or(at[0]);
+                let b = at.iter().copied().max_by(|p, q| (p.0 - a.0).hypot(p.1 - a.1).total_cmp(&(q.0 - a.0).hypot(q.1 - a.1))).unwrap_or(a);
+                let l = (b.0 - a.0).hypot(b.1 - a.1).max(0.01);
+                let u = ((b.0 - a.0) / l, (b.1 - a.1) / l);
+                let off = at.iter().map(|p| ((p.0 - a.0) * u.1 - (p.1 - a.1) * u.0).abs()).fold(0.0, f64::max);
+                let n: f64 = g.iter().map(|i| posts[*i].n).sum();
+                let e = g.iter().map(|i| posts[*i].side).fold(0.0, f64::max) / 2.0;
+                let deep = g.iter().map(|i| posts[*i].down).fold(0.0, f64::max);
+                let size_of = g.iter().map(|i| posts[*i].foot).fold(0.0, f64::max);
+                let len = l + 2.0 * e;
+                let width = round_to((1.1 * n / soil / len).max(size_of + 0.3) + 2.0 * off + 0.049, 0.1);
+                let depth = round_to(size::pad_depth(width, size_of).max(0.5).max(deep), 0.05);
+                out.strips.push(StripFootingSpec {
+                    level: first.u.level,
+                    wall: None,
+                    a: (a.0 - u.0 * e, a.1 - u.1 * e),
+                    b: (b.0 + u.0 * e, b.1 + u.1 * e),
+                    bulge: 0.0,
+                    width,
+                    depth,
+                    ecc: 0.0,
+                    top_offset: first.u.pts[0].2 - lz(first.u.level),
+                    material: CONCRETE.into(),
+                });
+                lines.push(format!("combined footing {len:.1} x {width:.1} x {depth:.2} m under {} columns", g.len()));
+            }
+            for w in &walls {
+                let (width, d) = size::strip(per_metre(w), soil, w.b);
+                let deep = wall_depth(w, &mut depth_at, d);
+                out.strips.push(strip_spec(w, width, deep));
+                lines.push(format!("strip {width:.1} x {deep:.2} m under a wall"));
+            }
+            rep.assumed.push("pad side: root of 1.1 N / soil, 0.1 m steps; depth: half of what it stands out beyond the column, 0.4 m at least; strips the same per metre".into());
+            if plan > 20.0 && spread > 0.5 * plan {
+                rep.notes.push("the footings cover more than half of the plan: a raft may serve better".into());
+            }
+        }
+    }
+    if slope {
+        rep.notes.push("the undersides follow the terrain: each column foot stands on a pedestal down to its own pad".into());
+    }
+    rep.lines = counted(lines);
+    rep.lines.push(format!("{total:.0} kN on the soil in all, without factors"));
+    rep.assumed.extend(assumed(loads));
+    Ok((out, rep))
+}
+
+/// How deep a strip under a wall reaches: the rule's depth or the cover below the lowest ground.
+fn wall_depth(w: &Unit, at: &mut dyn FnMut(P2, f64) -> f64, least: f64) -> f64 {
+    let need = [0.0, 0.5, 1.0].iter().map(|t| w.at(w.len() * t)).map(|p| at((p.0, p.1), p.2)).fold(least, f64::max);
+    round_to(need + 0.024, 0.05)
+}
+
+fn strip_spec(w: &Unit, width: f64, depth: f64) -> StripFootingSpec {
+    StripFootingSpec {
+        level: w.level,
+        wall: Some(w.ids[0]),
+        a: (w.pts[0].0, w.pts[0].1),
+        b: (w.pts[1].0, w.pts[1].1),
+        bulge: 0.0,
+        width,
+        depth,
+        ecc: 0.0,
+        top_offset: 0.0,
+        material: CONCRETE.into(),
+    }
+}
+
+/// A pad or cap under a column; a pedestal takes up what the cover asks beyond its depth.
+fn pad_spec(p: &Post, w: f64, l: f64, h: f64) -> FootingSpec {
+    let mut steps = vec![FootingStep { w, l, h }];
+    if p.down > h + 0.1 {
+        let c = round_to(p.foot + if p.u.stuff == Stuff::Steel { 0.1 } else { 0.2 }, 0.05);
+        steps.push(FootingStep { w: c.min(w), l: c.min(l), h: round_to(p.down - h, 0.01) });
+    }
+    FootingSpec {
+        level: p.u.level,
+        column: Some(p.u.ids[0]),
+        at: (0.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps,
+        top_offset: 0.0,
+        material: CONCRETE.into(),
+    }
+}
+
+fn pile_spec(level: i64, at: P2, d: f64, l: f64, top: f64) -> FootingSpec {
+    FootingSpec {
+        level,
+        column: None,
+        at,
+        rotation: 0.0,
+        round: true,
+        steps: vec![FootingStep { w: d, l: d, h: l }],
+        top_offset: round_to(top, 0.001),
+        material: CONCRETE.into(),
+    }
+}
+
+fn join(m: &Model, level: Option<i64>, precast: bool) -> Result<(Frame, Report), String> {
+    let j = m.conn_frame(level, precast).map_err(|e| e.to_string())?;
+    let left: Vec<String> = j.left.iter().map(|(why, n)| format!("{n} ends left: {why}")).collect();
+    if j.specs.is_empty() {
+        let why = if left.is_empty() { "no free member end meets another member, or every node has its connection".to_string() } else { left.join("; ") };
+        return Err(why);
+    }
+    let lines = counted(j.specs.iter().map(|s| s.kind.key().to_string()).collect());
+    let mut rep = Report { lines, notes: left, ..Default::default() };
+    rep.assumed.push("kinds by the materials and the way the members meet; plates, bolts and welds by detailing rules, member forces were not checked".into());
+    Ok((Frame { joints: j.specs, ..Default::default() }, rep))
+}
+
+/// Straight bars along a member.
+fn long(pos: LongPos, count: usize) -> RebarLayout {
+    RebarLayout::Long { pos, count, shape: ShapeCode::Straight, hooks: (Hook::None, Hook::None), leg: 0.0 }
+}
+
+fn ties(end: f64, end_s: f64, mid_s: f64) -> RebarLayout {
+    let down = |v: f64| ((v / 0.025 + 1e-6).floor() * 0.025).max(0.05);
+    RebarLayout::Stirrup { rule: PathLayout::Zones { end, end_s: down(end_s), mid_s: down(mid_s) }, hook: Hook::H135 }
+}
+
+fn area(faces: Faces, spacing: f64) -> RebarLayout {
+    RebarLayout::Area { faces, angle: 0.0, spacing, minor_type: 0, minor_spacing: spacing }
+}
+
+/// Kinds `reinforce_members` takes and the host kind of their sets.
+const PARTS: [&str; 5] = ["beams", "columns", "slabs", "walls", "foundations"];
+
+fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> Result<(Frame, Report), String> {
+    let td = take_down(m, loads);
+    let f = loads.factor;
+    let have: HashSet<(String, i64)> = sql_rows(m, "SELECT DISTINCT host_kind, host FROM rebar_set", |r| Ok((r.get(0)?, r.get(1)?))).into_iter().collect();
+    let free = |kind: &str, id: i64| !have.contains(&(kind.to_string(), id));
+    let here = |l: i64| level.is_none_or(|x| x == l);
+    let want = |p: &str| parts.iter().any(|x| x == p);
+    let (mut out, mut rep) = (Frame::default(), Report { notes: td.notes.clone(), assumed: assumed(loads), ..Default::default() });
+    let (mut lines, mut seen) = (vec![], 0usize);
+    for u in td.units.iter().filter(|u| u.stuff == Stuff::Concrete && here(u.level)) {
+        for id in &u.ids {
+            match u.kind {
+                Kind::Column if want("columns") => {
+                    seen += 1;
+                    if !free("column", *id) {
+                        continue;
+                    }
+                    let c = m.column(*id).map_err(|e| e.to_string())?;
+                    let shape = shape_of(m, c.member_type);
+                    let (k, mm) = size::column_bars(u.b, u.h, u.total() * f);
+                    if (4 * k - 4) as f64 * size::bar_area(mm) < size::column_steel(u.b, u.h, u.total() * f) * 0.98 {
+                        rep.notes.push(format!("column:{id} needs more steel than fits: give it a larger section"));
+                    }
+                    let count = if matches!(shape, Some(MemberShape::Circle { .. })) { (4 * k - 4).max(6) } else { k };
+                    let tie = if mm > 28 { 10 } else { 8 };
+                    let (least, d) = (u.b.min(u.h), mm as f64 / 1000.0);
+                    let mid = (15.0 * d).min(least).min(0.3);
+                    out.bars.push(Bars { host: ("column", *id), mm, layout: long(LongPos::Perimeter, count) });
+                    out.bars.push(Bars { host: ("column", *id), mm: tie, layout: ties((u.len() / 6.0).max(u.b.max(u.h)).min(u.len() / 3.0), mid * 0.6, mid) });
+                    lines.push(format!("column {:.0} x {:.0}: {} D{mm}, ties D{tie} at {:.0} mm", u.b * 1e3, u.h * 1e3, if count == k { 4 * k - 4 } else { count }, (mid / 0.025).floor() * 25.0));
+                    *rep.volume.entry("column").or_default() += u.b * u.h * u.len();
+                }
+                Kind::Beam if want("beams") => {
+                    seen += 1;
+                    if !free("beam", *id) {
+                        continue;
+                    }
+                    let spans = u.spans();
+                    let worst = |c: bool| spans.iter().filter(|s| s.cantilever == c).map(|s| s.m * f).fold(0.0, f64::max);
+                    let eff = (u.h - 0.06).max(0.1);
+                    let least = 0.0015 * u.b * eff;
+                    let below = size::steel_for(worst(false), eff).max(least);
+                    // half of the span moment over the supports, or all of a cantilever's
+                    let above = size::steel_for((worst(false) / 2.0).max(worst(true)), eff).max(least);
+                    let ((n, mm), (nt, mt)) = (size::beam_bars(below, u.b), size::beam_bars(above, u.b));
+                    if n as f64 * size::bar_area(mm) < below * 0.98 || nt as f64 * size::bar_area(mt) < above * 0.98 {
+                        rep.notes.push(format!("beam:{id} needs more bars than one layer holds: make it deeper or wider"));
+                    }
+                    let l = u.len() / u.ids.len() as f64;
+                    out.bars.push(Bars { host: ("beam", *id), mm, layout: long(LongPos::Bottom, n) });
+                    out.bars.push(Bars { host: ("beam", *id), mm: mt, layout: long(LongPos::Top, nt) });
+                    if u.h > 0.7 {
+                        out.bars.push(Bars { host: ("beam", *id), mm: 12, layout: long(LongPos::Sides, 2) });
+                    }
+                    out.bars.push(Bars { host: ("beam", *id), mm: 8, layout: ties(l / 4.0, (eff / 2.0).min(0.15), (0.75 * eff).min(0.25)) });
+                    lines.push(format!("beam {:.0} x {:.0}: {n} D{mm} below, {nt} D{mt} above, stirrups D8", u.b * 1e3, u.h * 1e3));
+                    *rep.volume.entry("beam").or_default() += u.b * u.h * l;
+                }
+                Kind::Wall if want("walls") => {
+                    seen += 1;
+                    if !free("wall", *id) {
+                        continue;
+                    }
+                    let (mm, s) = size::mesh((0.0015 * u.b).max(0.00039));
+                    let mm = mm.max(10);
+                    out.bars.push(Bars { host: ("wall", *id), mm, layout: area(Faces::Both, s) });
+                    lines.push(format!("wall {:.0} mm: mesh D{mm} at {:.0} mm on both faces", u.b * 1e3, s * 1e3));
+                    *rep.volume.entry("wall").or_default() += u.b * u.h * u.len();
+                }
+                _ => {}
+            }
+        }
+    }
+    if want("slabs") {
+        let layers = layers_of(m, "slab_type_layer", "stype");
+        let rows: Vec<(i64, i64, i64)> = sql_rows(m, "SELECT id, level, stype FROM slab ORDER BY id", |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)));
+        for (id, l, t) in rows {
+            let thick: f64 = layers.iter().filter(|x| x.0 == t && stuff(&x.1) == Stuff::Concrete).map(|x| x.2).sum();
+            if thick < 0.08 || !here(l) {
+                continue;
+            }
+            seen += 1;
+            if !free("slab", id) {
+                continue;
+            }
+            let deck = td.decks.iter().find(|d| d.slab == Some(id));
+            let (span, load) = deck.filter(|d| !d.by.is_empty()).map_or((0.0, 0.0), |d| (d.span, d.load));
+            let need = size::steel_for(load * f * span * span / 10.0, thick - 0.035);
+            let (mm, s) = size::mesh(need.max(0.0015 * thick));
+            if need > 0.015 * thick {
+                rep.notes.push(format!("slab:{id} is thin for its span of {span:.1} m ({:.0} mm): thicken it or add beams", thick * 1e3));
+            }
+            out.bars.push(Bars { host: ("slab", id), mm, layout: area(Faces::Both, s) });
+            lines.push(format!("slab {:.0} mm: mesh D{mm} at {:.0} mm on both faces, both ways", thick * 1e3, s * 1e3));
+            let net = deck.map_or(0.0, |d| ring_area(&d.rings[0]) - d.rings[1..].iter().map(|r| ring_area(r)).sum::<f64>());
+            *rep.volume.entry("slab").or_default() += net * thick;
+        }
+    }
+    if want("foundations") {
+        foundation_bars(m, &td, f, &free, &here, &mut out, &mut rep, &mut lines, &mut seen)?;
+    }
+    if out.bars.is_empty() {
+        return Err(if seen == 0 { format!("no concrete {} there", parts.join(", ")) } else { format!("all {seen} concrete elements have reinforcement already") });
+    }
+    rep.lines = counted(lines);
+    rep.assumed.push("bars of 500 MPa steel: beams by M / (0.9 d 435 MPa), half of it above; columns 1 % or what the axial force needs; meshes by w L2 / 10 and 0.15 % at least; closer ties at the ends of columns and beams".into());
+    Ok((out, rep))
+}
+
+fn shape_of(m: &Model, t: i64) -> Option<MemberShape> {
+    m.member_types().ok()?.into_iter().find(|x| x.0 == t).map(|x| x.2)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn foundation_bars(
+    m: &Model,
+    td: &TakeDown,
+    f: f64,
+    free: &dyn Fn(&str, i64) -> bool,
+    here: &dyn Fn(i64) -> bool,
+    out: &mut Frame,
+    rep: &mut Report,
+    lines: &mut Vec<String>,
+    seen: &mut usize,
+) -> Result<(), String> {
+    let ids = |t: &str| sql_rows(m, &format!("SELECT id FROM {t} ORDER BY id"), |r| r.get::<_, i64>(0));
+    let mut piles = 0;
+    for id in ids("iso_footing") {
+        let s = m.footing(id).map_err(|e| e.to_string())?;
+        let Some(base) = s.steps.first().cloned() else { continue };
+        if !here(s.level) {
+            continue;
+        }
+        if s.round && base.h >= 4.0 * base.w {
+            piles += 1;
+            continue;
+        }
+        *seen += 1;
+        if !free("footing", id) {
+            continue;
+        }
+        let (n, c) = s.column.and_then(|c| td.of(Kind::Column, c)).map_or((0.0, 0.3), |u| (u.total() * f, u.b.min(u.h)));
+        let out_by = ((base.w.max(base.l) - c) / 2.0).max(0.0);
+        let q = n / (base.w * base.l).max(0.01);
+        let (mm, sp) = size::mesh(size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0013 * base.h));
+        let mm = mm.max(12);
+        out.bars.push(Bars { host: ("footing", id), mm, layout: area(Faces::Bottom, sp) });
+        lines.push(format!("footing {:.1} x {:.1} m: bottom mesh D{mm} at {:.0} mm", base.w, base.l, sp * 1e3));
+        *rep.volume.entry("footing").or_default() += s.steps.iter().map(|s| s.w * s.l * s.h).sum::<f64>();
+    }
+    for id in ids("raft") {
+        let s = m.raft(id).map_err(|e| e.to_string())?;
+        if !here(s.level) {
+            continue;
+        }
+        *seen += 1;
+        if !free("raft", id) {
+            continue;
+        }
+        let a = ring_area(&s.ring);
+        let on: Vec<f64> = td.bases().iter().filter(|u| inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1))).map(|u| u.total()).collect();
+        let span2 = a / on.len().max(1) as f64;
+        let w = on.iter().sum::<f64>() * f / a.max(0.1);
+        let (mm, sp) = size::mesh(size::steel_for(w * span2 / 10.0, s.thickness - 0.07).max(0.0015 * s.thickness));
+        let mm = mm.max(12);
+        out.bars.push(Bars { host: ("raft", id), mm, layout: area(Faces::Both, sp) });
+        lines.push(format!("raft {:.0} mm: mesh D{mm} at {:.0} mm on both faces", s.thickness * 1e3, sp * 1e3));
+        *rep.volume.entry("raft").or_default() += a * s.thickness;
+    }
+    if piles > 0 {
+        rep.notes.push(format!("{piles} piles get no bars here: their cages are the piling contractor's design"));
+    }
+    let strips = ids("strip_footing").len();
+    if strips > 0 {
+        rep.notes.push(format!("{strips} strip footings take no bar sets yet: note their longitudinal bars in the text"));
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------- tools
+
+/// `key` with any JSON value added to a JSON reply.
+fn with_json(text: &str, key: &str, value: &J) -> String {
+    match text.trim_end().strip_suffix('}') {
+        Some(head) if serde_json::from_str::<J>(text).is_ok() => format!("{head},\"{key}\":{value}}}"),
+        _ => text.to_string(),
+    }
+}
+
+/// The `created` list of a reply with runs of ids written as one (`beam:4..18`): a whole frame
+/// makes hundreds, and the list must not push the assumptions past the length of a reply.
+fn short_ids(text: &str) -> String {
+    const KEY: &str = "\"created\":[";
+    let Some(from) = text.find(KEY).map(|i| i + KEY.len()) else { return text.to_string() };
+    let Some(len) = text[from..].find(']') else { return text.to_string() };
+    let ids: Vec<(&str, i64)> = text[from..from + len]
+        .split(',')
+        .filter_map(|x| x.trim().trim_matches('"').split_once(':'))
+        .filter_map(|(t, i)| Some((t, i.parse().ok()?)))
+        .collect();
+    if ids.len() < 12 {
+        return text.to_string();
+    }
+    let mut runs: Vec<(&str, i64, i64)> = vec![];
+    for (t, i) in ids {
+        match runs.last_mut() {
+            Some(r) if r.0 == t && r.2 + 1 == i => r.2 = i,
+            _ => runs.push((t, i, i)),
+        }
+    }
+    let all: Vec<String> = runs.iter().map(|(t, a, b)| if a == b { format!("{t}:{a}") } else { format!("{t}:{a}..{b}") }).collect();
+    format!("{}{}{}", &text[..from], all.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(","), &text[from + len..])
+}
+
+/// Lines of a list, at most `n` with the count of the rest.
+fn cut(mut v: Vec<String>, n: usize) -> Vec<String> {
+    if v.len() > n {
+        let more = v.len() - n;
+        v.truncate(n);
+        v.push(format!("and {more} more"));
+    }
+    v
+}
+
+fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
+    let none = |why: String| CmdError::wire(ErrorCode::NoEffect, why);
+    let (_, rep) = auto.work(&c.ed.model).map_err(none)?;
+    let sized = !matches!(auto, Auto::Join { .. });
+    let before: HashSet<i64> = sql_rows(&c.ed.model, "SELECT id FROM rebar_set", |r| r.get(0)).into_iter().collect();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Build(BuildStep::Auto(auto))))?;
+    done.reply.text = short_ids(&done.reply.text);
+    let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
+    put("result", json!(cut(rep.lines, 16)));
+    if !rep.volume.is_empty() {
+        let mut kg: BTreeMap<&str, f64> = BTreeMap::new();
+        for r in c.ed.model.rebar_set_schedule(None).unwrap_or_default().iter().filter(|r| !before.contains(&r.set)) {
+            *kg.entry(r.host_kind).or_default() += r.weight;
+        }
+        let per: Vec<String> = kg
+            .iter()
+            .map(|(k, w)| {
+                let v = rep.volume.get(k).copied().unwrap_or(0.0);
+                format!("{k}: {w:.0} kg, {:.0} kg/m3 of concrete", w / v.max(1e-3))
+            })
+            .collect();
+        put("steel", json!(per));
+    }
+    put("assumptions", json!(rep.assumed));
+    if !rep.notes.is_empty() {
+        put("notes", json!(cut(rep.notes, 8)));
+    }
+    if sized {
+        put("status", json!(size::PRELIMINARY));
+    } else {
+        put("status", json!("Detailing only, no joint was calculated: a structural engineer must check it."));
+    }
+    Ok(done)
+}
+
+/// A number of `unit` from zero up, or the default.
+fn at_least_zero(a: &J, k: &str, default: f64) -> Result<f64, String> {
+    match &a[k] {
+        J::Null => Ok(default),
+        v => finite(v).filter(|x| (0.0..=100.0).contains(x)).ok_or_else(|| bad(k, "needs a number from 0 to 100")),
+    }
+}
+
+fn loads(a: &J) -> Result<Loads, String> {
+    let d = Loads::default();
+    Ok(Loads {
+        dead: at_least_zero(a, "dead", d.dead)?,
+        live: at_least_zero(a, "live", d.live)?,
+        roof: at_least_zero(a, "roof", d.roof)?,
+        factor: d.factor,
+    })
+}
+
+fn maybe_level(c: &Core, a: &J) -> Result<Option<i64>, String> {
+    match &a["level"] {
+        J::Null => Ok(None),
+        _ => level_arg(c, a, "level").map(Some),
+    }
+}
+
+/// One of `allowed`, or the first of them when left out.
+fn choice(a: &J, k: &str, allowed: &[&str]) -> Result<String, String> {
+    match &a[k] {
+        J::Null => Ok(allowed[0].to_string()),
+        _ => word(a, k, allowed),
+    }
+}
+
+pub fn size_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let auto = Auto::Size { level: maybe_level(c, a)?, loads: loads(a)? };
+    call(c, a, cx, auto)
+}
+
+pub fn brace_frame(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let kind = choice(a, "kind", &["auto", "x", "single", "chevron", "v", "core"])?;
+    let core = if kind != "core" {
+        None
+    } else {
+        match &a["rect"] {
+            J::Null => Some(None),
+            v => {
+                let n: Option<Vec<f64>> = v.as_array().and_then(|r| r.iter().map(finite).collect());
+                match n.as_deref() {
+                    Some([x0, y0, x1, y1]) => Some(Some(((*x0, *y0), (*x1, *y1)))),
+                    _ => return Err(bad("rect", "needs [x0, y0, x1, y1] in metres")),
+                }
+            }
+        }
+    };
+    call(c, a, cx, Auto::Brace { pattern: kind, core })
+}
+
+pub fn size_foundations(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let kind = choice(a, "kind", &["auto", "pad", "raft", "pile_cap"])?;
+    let soil = positive(a, "soil", "kPa", 150.0)?;
+    if !(20.0..=5000.0).contains(&soil) {
+        return Err(bad("soil", "is the pressure the soil bears in kPa, 20 to 5000"));
+    }
+    let pile = (positive(a, "pile_d", "metres", 0.4)?, positive(a, "pile_l", "metres", 12.0)?);
+    if pile.0 > 3.0 || pile.1 > 80.0 || pile.1 < 4.0 * pile.0 {
+        return Err(bad("pile_l", "piles are up to 3 m thick, up to 80 m long and at least 4 times as long as thick"));
+    }
+    let cover = at_least_zero(a, "cover", 0.8)?.min(5.0);
+    let loads = loads(a)?;
+    call(c, a, cx, Auto::Found { kind, soil, cover, pile, loads })
+}
+
+pub fn connect_frame(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let precast = match &a["precast"] {
+        J::Null => false,
+        J::Bool(b) => *b,
+        _ => return Err(bad("precast", "needs true or false")),
+    };
+    let level = maybe_level(c, a)?;
+    call(c, a, cx, Auto::Join { level, precast })
+}
+
+pub fn reinforce_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let parts: Vec<String> = match &a["parts"] {
+        J::Null => PARTS.iter().map(|p| p.to_string()).collect(),
+        J::Array(v) if !v.is_empty() => {
+            let one = |x: &J| word(&json!({ "parts": x }), "parts", &PARTS);
+            v.iter().map(one).collect::<Result<_, _>>()?
+        }
+        _ => return Err(bad("parts", &format!("needs a list of {}", PARTS.join(", ")))),
+    };
+    let level = maybe_level(c, a)?;
+    let loads = loads(a)?;
+    call(c, a, cx, Auto::Rebar { parts, level, loads })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_outline_grows_by_its_margin() {
+        let r = grown(&[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], 0.5);
+        assert_eq!(r, vec![(-0.5, -0.5), (6.5, -0.5), (6.5, 4.5), (-0.5, 4.5)]);
+    }
+
+    #[test]
+    fn a_reply_stays_json_with_more_fields() {
+        let t = with_json("{\"item\":1}", "result", &json!(["a"]));
+        assert_eq!(serde_json::from_str::<J>(&t).unwrap(), json!({"item": 1, "result": ["a"]}));
+        assert_eq!(with_json("no json", "x", &json!(1)), "no json");
+        let ids: Vec<String> = (1..=20).map(|i| format!("beam:{i}")).chain(["brace:3".into()]).collect();
+        let t = short_ids(&json!({"changes": {"created": 21}, "created": ids}).to_string());
+        assert_eq!(serde_json::from_str::<J>(&t).unwrap()["created"], json!(["beam:1..20", "brace:3"]));
+        assert_eq!(cut(vec!["a".into(), "b".into(), "c".into()], 2), ["a", "b", "and 1 more"]);
+    }
+}
