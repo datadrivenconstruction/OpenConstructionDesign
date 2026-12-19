@@ -24,6 +24,9 @@ use std::borrow::Cow;
 use std::f64::consts::TAU;
 use std::rc::Rc;
 
+#[path = "skin.rs"]
+mod skin;
+
 /// Level of detail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Lod {
@@ -852,7 +855,11 @@ fn shape(
             axis,
             angle,
             dir,
+            skin,
         } => {
+            if let Some(k) = skin {
+                return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
+            }
             let p = prof(profile, r, lod.segments(), name)?;
             let (ax, ay) = (l(&axis[0])?, l(&axis[1])?);
             let th = num(angle, r, ANGLE, name)?;
@@ -1099,7 +1106,10 @@ fn shape(
             };
             (b - a) / 6.0 * (a0 + 4.0 * am + a1)
         }
-        Shape::Loft { sections, at, dir, round, chamfer, shell } => {
+        Shape::Loft { sections, at, dir, round, chamfer, shell, skin } => {
+            if let Some(k) = skin {
+                return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
+            }
             if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
                 return Err(gerr(name, HOLLOW_ONLY));
             }
