@@ -213,6 +213,34 @@ fn default_sheets(m: &Model) -> Result<Vec<i64>, SheetError> {
     })
 }
 
+/// What lies outside, on each other or did not fit on the sheets of `drawn`.
+fn layout(book: &mut Book, drawn: &super::DsetReport) {
+    for (code, v) in [("outside", &drawn.outside), ("overlap", &drawn.overlaps), ("build", &drawn.warnings)] {
+        let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for s in v {
+            let (sheet, what) = s.split_once(": ").unwrap_or(("", s.as_str()));
+            by.entry(sheet.to_string()).or_default().push(what.to_string());
+        }
+        for (sheet, names) in by {
+            book.put(code, &sheet, "", names);
+        }
+    }
+}
+
+/// The layout of those sheets of `ids` that hold tables and no view: the part of the check that
+/// takes no drawing of the model.
+pub fn audit_tables(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<Finding>, SheetError> {
+    let mut on = vec![];
+    for &id in ids {
+        if m.viewports(id).map_err(me)?.is_empty() && !m.schedule_places(id).map_err(me)?.is_empty() {
+            on.push(id);
+        }
+    }
+    let mut book = Book { findings: vec![] };
+    layout(&mut book, &super::check_set(m, &on, ctx)?);
+    Ok(book.findings)
+}
+
 /// Checks sheets `ids` (empty: the drawing set, or every sheet) against the model. `progress`
 /// hears (done, total) before each sheet and stops the check by returning false.
 pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usize, usize) -> bool) -> Result<AuditReport, SheetError> {
@@ -407,19 +435,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
         book.put("ref_missing", "", "", lost);
     }
     book.put("stamp_empty", "", "", blank.into_iter().map(|f| (ctx.text)(&format!("data_export.info.{f}"))).collect());
-    let by_sheet = |v: &[String]| {
-        let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for s in v {
-            let (sheet, what) = s.split_once(": ").unwrap_or(("", s.as_str()));
-            by.entry(sheet.to_string()).or_default().push(what.to_string());
-        }
-        by
-    };
-    for (code, v) in [("outside", &drawn.outside), ("overlap", &drawn.overlaps), ("build", &drawn.warnings)] {
-        for (sheet, names) in by_sheet(v) {
-            book.put(code, &sheet, "", names);
-        }
-    }
+    layout(&mut book, &drawn);
     let rank = |c: &str| FINDINGS.iter().position(|f| f.0 == c).unwrap_or(usize::MAX);
     rep.findings = book.findings;
     rep.findings.sort_by_key(|f| rank(f.code));

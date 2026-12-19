@@ -70,7 +70,7 @@ pub use dset::{
     plan_drawing_set, section_through, tag_levels,
     left_out, not_enlarged, scope_of, set_levels, DsetOptions, Foot, Part, Planned, Region, Stage, DISCIPLINES, SCHEDULES,
 };
-pub use dset_audit::{audit_set, AuditReport, Finding, FINDINGS};
+pub use dset_audit::{audit_set, audit_tables, AuditReport, Finding, FINDINGS};
 pub use dset_callout::Callout;
 pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
 pub use dset_content::{member_types, Content, MemberType};

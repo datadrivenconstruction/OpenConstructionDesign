@@ -203,6 +203,15 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     if let Some((drawn, rest)) = rooms_past_limit(m)? {
         o.put("enlarged_rooms", &json!({"drawn": drawn, "left_out": rest, "why": "limit of one set, one room per kind and size"}));
     }
+    let drawn: Vec<i64> = ids.iter().map(|s| s.1).collect();
+    let wrong: Vec<String> = crate::sheet_view::audit_tables(&c.ed, &drawn)?
+        .iter()
+        .take(LISTED)
+        .map(|f| fmt::text(&crate::sheet_view::finding_words(f, ddc_ui::Lang::En)))
+        .collect();
+    if !wrong.is_empty() {
+        o.put("to_fix", &json!(wrong));
+    }
     if !dropped.is_empty() {
         let names: Vec<String> = dropped.iter().take(LISTED).map(|n| fmt::text(n)).collect();
         o.put("levels_without_plan", &json!(names));
@@ -214,8 +223,11 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     if !pens.is_empty() {
         o.put("pens", &json!(fmt::text(&pens)));
     }
-    if let Some(p) = sheets.first() {
-        o.put("paper", &json!(p.2));
+    let mut papers: Vec<&str> = sheets.iter().map(|s| s.2.as_str()).collect();
+    papers.sort_unstable();
+    papers.dedup();
+    if !papers.is_empty() {
+        o.put("paper", &json!(papers.join(", ")));
     }
     let list: Vec<J> = sheets
         .iter()

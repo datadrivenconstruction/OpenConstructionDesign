@@ -394,10 +394,7 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
     }
     if t.rows.iter().all(|r| r.len() == wide) && t.header.len() == wide {
         let empty = |s: &String| s.trim().is_empty() || s == "\u{2014}";
-        // the set is laid out before its marks and numbers are in the table: their columns stay
-        let filled = ["sched.col.mark", "sched.col.number"].map(|k| (ctx.text)(k));
-        let keep: Vec<bool> =
-            (0..wide).map(|j| j == 0 || filled.contains(&t.header[j]) || !t.rows.iter().all(|r| empty(&r[j]))).collect();
+        let keep: Vec<bool> = (0..wide).map(|j| j == 0 || !t.rows.iter().all(|r| empty(&r[j]))).collect();
         for r in t.rows.iter_mut().chain(std::iter::once(&mut t.header)) {
             let mut on = keep.iter();
             r.retain(|_| on.next().copied().unwrap_or(true));

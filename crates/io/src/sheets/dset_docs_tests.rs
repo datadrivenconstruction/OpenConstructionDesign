@@ -404,23 +404,6 @@ fn the_area_schedule_says_one_number_once() {
     }
 }
 
-/// The set is laid out from tables read before the doors were marked: the mark column counts
-/// already, or the printed table is wider than its place.
-#[test]
-fn a_table_is_planned_with_the_columns_it_is_drawn_with() {
-    use super::dset_blocks::with_total;
-    let (m, _, _) = sample(Sample::House, Stage::Permit);
-    let table = |mark: &str| Table {
-        title: "Doors".into(),
-        header: ["No.", "Mark", "Rating"].map(String::from).to_vec(),
-        rows: vec![vec!["1".into(), mark.into(), String::new()]],
-        swatches: vec![],
-    };
-    let of = |mark: &str| with_ctx(&m, |ctx| with_total(&m, "doors", table(mark), ctx)).unwrap().header;
-    assert_eq!(of(""), of("D1"));
-    assert_eq!(of("D1"), ["No.", "Mark"]);
-}
-
 /// A detail names the layers it cuts with their thickness, inside its frame.
 #[test]
 fn details_name_their_layers() {

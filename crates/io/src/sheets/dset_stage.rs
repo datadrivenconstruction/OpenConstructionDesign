@@ -191,8 +191,8 @@ pub(super) struct Scope {
     schedules: bool,
 }
 
-/// Height the revision table takes above the title block on the set's sheets, mm.
-pub(super) fn revisions_height(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<f64, SheetError> {
+/// The revisions a sheet of the set has once it is made.
+pub(super) fn set_revisions(m: &Model, opt: &DsetOptions) -> Result<Vec<Revision>, SheetError> {
     let mut most: Vec<Revision> = vec![];
     for (id, s) in m.sheets().map_err(me)? {
         if s.fields.contains_key(ddc_model::DSET_FIELD) {
@@ -207,19 +207,24 @@ pub(super) fn revisions_height(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Resul
             most.push(r.clone());
         }
     }
+    Ok(most)
+}
+
+/// Height the revision table takes above the title block on the set's sheets, mm.
+pub(super) fn revisions_height(most: &[Revision], ctx: &Ctx) -> f64 {
     if most.is_empty() {
-        return Ok(0.0);
+        return 0.0;
     }
     let t = Table {
         title: (ctx.text)("sheets.paper.revisions"),
         header: ["rev_mark", "rev_date", "rev_desc", "rev_by"]
             .map(|k| (ctx.text)(&format!("sheets.paper.{k}")))
             .to_vec(),
-        rows: most.into_iter().map(|r| vec![r.mark, r.date, r.description, r.author]).collect(),
+        rows: most.iter().map(|r| vec![r.mark.clone(), r.date.clone(), r.description.clone(), r.author.clone()]).collect(),
         swatches: vec![],
     };
     let l = Layout::new(&t, &t.title, TEXT_H, 400.0, 1000.0);
-    Ok(l.head_h() + l.heights.iter().sum::<f64>() + 2.0)
+    l.head_h() + l.heights.iter().sum::<f64>() + 2.0
 }
 
 impl Scope {

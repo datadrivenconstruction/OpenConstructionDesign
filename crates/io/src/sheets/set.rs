@@ -1125,7 +1125,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         bottom: frame_bottom,
         stamp: [stamp_left, room_top],
     };
+    let mut places = vec![];
     for (pid, p) in m.schedule_places(id).map_err(me)? {
+        places.push((pid, p, m.schedule_split(pid).map_err(me)?));
+    }
+    let of_set = s.fields.contains_key(ddc_model::DSET_FIELD);
+    for (n, (pid, p, sp)) in places.iter().enumerate() {
+        let pid = *pid;
         // «doors@0-24»: rows 0..24 of the doors schedule, a part split across sheets
         let (key, rows) = super::dset::page_key(&p.schedule);
         if key == OPENING_TYPES {
@@ -1165,7 +1171,11 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             rows: vec![vec![(ctx.text)("sheets.paper.no_data")]],
             swatches: vec![],
         });
-        let sp = m.schedule_split(pid).map_err(me)?;
+        let own = match of_set {
+            true => beside(&places, n, &t, &room),
+            false => None,
+        };
+        let (room, max_h) = own.unwrap_or((room, sp.max_h));
         let mut pen = Pen {
             out: &mut dr.marks,
             vp: None,
@@ -1176,7 +1186,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &t,
             2.5,
             SCHED,
-            sp.max_h,
+            max_h,
             sp.gap,
             &room,
             ctx.text,
@@ -1226,6 +1236,35 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         placed,
         warnings,
     })
+}
+
+/// Space kept between two tables of a set when one has outgrown its place, mm.
+const TABLE_CLEAR: f64 = 2.0;
+
+/// A table of a set that is now wider than its place (a longer room name, say) stays off the one
+/// beside it: its room ends there, so its text wraps, and it may grow down to the table below.
+/// None: it fits as it is.
+fn beside(
+    places: &[(i64, ddc_model::SchedulePlace, ddc_model::ScheduleSplit)],
+    n: usize,
+    t: &Table,
+    room: &Room,
+) -> Option<(Room, f64)> {
+    let (_, p, sp) = &places[n];
+    let low = |y: f64, h: f64| if h > 0.0 { y - h } else { f64::NEG_INFINITY };
+    let others = || places.iter().enumerate().filter(move |o| o.0 != n).map(|o| o.1);
+    let next = others()
+        .filter(|(_, o, s)| o.pos.0 > p.pos.0 + 1.0 && o.pos.1 > low(p.pos.1, sp.max_h) && low(o.pos.1, s.max_h) < p.pos.1)
+        .map(|(_, o, _)| o.pos.0)
+        .reduce(f64::min)?;
+    let free = Layout::new(t, &t.title, 2.5, room.right - p.pos.0, 1e6).width();
+    let right = (next - TABLE_CLEAR).min(room.right);
+    if p.pos.0 + free <= right {
+        return None;
+    }
+    let below = others().filter(|(_, o, _)| o.pos.1 < p.pos.1 - 1.0 && o.pos.0 < right && o.pos.0 > p.pos.0 - 1.0);
+    let max_h = below.map(|(_, o, _)| p.pos.1 - o.pos.1 - TABLE_CLEAR).reduce(f64::min).unwrap_or(0.0);
+    Some((Room { right, ..*room }, max_h))
 }
 
 /// Build message from the catalog: `{title}` — the table, `{n}` — how many rows.
