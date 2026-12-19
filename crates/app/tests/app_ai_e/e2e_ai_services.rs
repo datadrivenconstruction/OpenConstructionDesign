@@ -47,6 +47,8 @@ struct Score {
     /// Runs of cable tray, pieces with cables, and the fullest of them, part of its inside.
     trays: usize,
     cabled: usize,
+    /// Cables of every panel's circuits: loads a source still serves.
+    cables: usize,
     fullest: f64,
     /// Loose connectors, and what the replies say of them.
     loose_ports: BTreeSet<(i64, String)>,
@@ -245,6 +247,7 @@ fn score_cables(m: &Model, s: &mut Score) {
         let rows = m.cable_log(p, "tray").unwrap_or_default();
         let len: f64 = rows.iter().map(|r| r.route).sum();
         let unrouted = rows.iter().filter(|r| !(r.route > 0.0)).count();
+        s.cables += rows.len();
         eprintln!("MEP-CABLES panel {p} cables {} unrouted {unrouted} route {len:.1} m", rows.len());
     }
 }
@@ -465,6 +468,8 @@ fn before(name: &str, at: (f64, f64), sprinklers: bool) {
 #[test]
 fn services_of_a_house_come_from_one_call() {
     let s = after("house_garage");
+    // loads served, pinned at the last layout known good: loose connectors alone miss a cut-off storey
+    assert!(s.cables >= 41, "cables {} of 41: {s:?}", s.cables);
     for k in [SystemKind::SupplyAir, SystemKind::ReturnAir, SystemKind::Heating, SystemKind::ColdWater, SystemKind::HotWater, SystemKind::Power] {
         assert!(s.fed.contains(k.name()), "{} has no plant: {s:?}", k.name());
     }
@@ -474,6 +479,8 @@ fn services_of_a_house_come_from_one_call() {
 #[test]
 fn services_of_an_office_come_from_one_call() {
     let s = after("office5");
+    // loads served, pinned at the last layout known good: loose connectors alone miss a cut-off storey
+    assert!(s.cables >= 560, "cables {} of 560: {s:?}", s.cables);
     for k in [SystemKind::SupplyAir, SystemKind::ReturnAir, SystemKind::Sprinkler, SystemKind::Heating, SystemKind::Power] {
         assert!(s.fed.contains(k.name()), "{} has no plant: {s:?}", k.name());
     }
@@ -483,6 +490,8 @@ fn services_of_an_office_come_from_one_call() {
 #[test]
 fn services_of_a_school_come_from_one_call() {
     let s = after("school");
+    // loads served, pinned at the last layout known good: loose connectors alone miss a cut-off storey
+    assert!(s.cables >= 269, "cables {} of 269: {s:?}", s.cables);
     assert!(s.rooms[SystemKind::SupplyAir.name()] >= 12, "{s:?}");
     assert!(s.rooms[SystemKind::Heating.name()] >= 12, "{s:?}");
 }
@@ -490,6 +499,8 @@ fn services_of_a_school_come_from_one_call() {
 #[test]
 fn services_of_a_hall_come_from_one_call() {
     let s = after("warehouse");
+    // loads served, pinned at the last layout known good: loose connectors alone miss a cut-off storey
+    assert!(s.cables >= 133, "cables {} of 133: {s:?}", s.cables);
     assert!(s.fed.contains(SystemKind::SupplyAir.name()) && s.fed.contains(SystemKind::Sprinkler.name()), "{s:?}");
 }
 
