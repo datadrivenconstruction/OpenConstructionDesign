@@ -479,7 +479,7 @@ fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
     let o = obj(v, path)?;
     let p = |k: &str| format!("{path}/{k}");
     let Some(&(shape, n)) = define::SYMBOLS.iter().find(|s| o.contains_key(s.0)) else {
-        return Err(rej(path, "symbol must be line, arc, circle, rect, poly or loop"));
+        return Err(rej(path, "symbol must be line, arc, circle, rect, poly, loop, ellipse, rrect, superellipse, egg, ngon, ring or frame"));
     };
     let (args, points) = match n {
         0 => (vec![], line::<2>(o.get(shape), &p(shape))?),

@@ -770,7 +770,11 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         .collect();
     let slots: [(&str, &[&str], &[&str]); 6] = [
         ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend"], &["angle", "twist"]),
-        ("symbols", &["line", "circle", "rect", "poly", "loop"], &[]),
+        (
+            "symbols",
+            &["line", "circle", "rect", "poly", "loop", "ellipse", "rrect", "superellipse", "egg", "ngon", "ring", "frame"],
+            &[],
+        ),
         ("refs", &["at", "free"], &[]),
         ("constraints", &["dim"], &["angle"]),
         ("connectors", &["at", "size", "height"], &[]),
@@ -786,6 +790,12 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     for (j, y) in a.iter_mut().enumerate() {
                         walk(y, if j < 3 { unit } else { unit.map(|_| "deg") }, format!("/{list}/{i}/arc/{j}"), &mut out);
                     }
+                    continue;
+                }
+                if let ("symbols", "ngon" | "superellipse" | "egg", J::Array(a)) = (list, k.as_str(), &mut *v) {
+                    // the last value is a side count or a plain factor
+                    let n = a.len().saturating_sub(1);
+                    a.iter_mut().take(n).enumerate().for_each(|(j, y)| walk(y, unit, format!("/{list}/{i}/{k}/{j}"), &mut out));
                     continue;
                 }
                 if let ("forms", "turn", J::Array(a)) = (list, k.as_str(), &mut *v) {

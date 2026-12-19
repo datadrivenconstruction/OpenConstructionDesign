@@ -148,3 +148,21 @@ fn refusals_say_how_the_word_goes() {
     is("extrude A poly(0, 0, each(i, 1900, i * 1mm, 0), each(j, 900, j * 1mm, 1m)) z(0, 1m)", "more than 2000 points");
     is("sweep A circle(0, 0, 1mm) path(1m, 0, 0, arc(360deg * 400, 0, 0, 1m))", "more than 2000 points");
 }
+
+#[test]
+fn any_outline_is_a_plan_symbol_and_repeats() {
+    let plan = |t: &str| {
+        let f = Family::parse(&format!("family S\nextrude A rect(0, 0, 1m, 1m) z(0, 1m) show(3d, coarse, medium, fine)\n{t}\n")).unwrap();
+        f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap().plan
+    };
+    let none = plan("").len();
+    let hex = plan("symbol ngon(0, 0, 200mm, 6)");
+    assert_eq!(hex.len() - none, 6);
+    assert_eq!(plan("symbol frame(0, 0, 1m, 1m, 50mm)").len() - none, 8);
+    assert_eq!(plan("symbol ngon(0, 0, 200mm, 6) array(3, 1m, 0, 0)").len() - none, 18);
+    // an ellipse keeps its two widths
+    let wide = plan("symbol ellipse(5m, 5m, 1m, 0.5m)").iter().map(|l| l.0.x).fold(0.0, f64::max);
+    assert!((wide - 6.0).abs() < 1e-6, "{wide}");
+    let m = Family::parse("family S\nsymbol blob(0, 0)\n").map(|_| ()).unwrap_err().to_string();
+    assert!(m.contains("unknown symbol blob()") && m.contains("ellipse"), "{m}");
+}
