@@ -205,6 +205,9 @@ pub fn note_part(r: &ddc_model::material_look::Resolved) {
         return;
     }
     let t = LookTex::of(r);
+    if t.texture == "wood" {
+        ddc_render::grain::mark(t.rgb);
+    }
     PARTS.with(|p| {
         p.borrow_mut().entry(t.key()).or_insert(t);
     });

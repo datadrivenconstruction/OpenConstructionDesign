@@ -22,6 +22,21 @@ pub const MAX_ELEM: u32 = 1 << 16;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AnchorSet {
     pub items: Vec<(u32, [f32; 3], f32)>,
+    /// Walls whose cross faces (reveals, free ends, tops) are drawn finished: element, the line
+    /// between the two sides across the wall in its frame, face tags of the right and left side.
+    pub finishes: Vec<(u32, f32, [u32; 2])>,
+    /// Arc walls among them: element, centre and radius of the axis, below zero for a clockwise arc.
+    pub arcs: Vec<(u32, [f32; 2], f32)>,
+}
+
+/// Face tag as a float the texture holds exactly: plain tags with their layer above zero, colour
+/// tags below, 0 when there is none (or the tag is of another kind).
+fn tag_code(tag: u32) -> f32 {
+    match tag & 0xF000_0000 {
+        0 => (tag & 0x00FF_FFFF) as f32 + 1.0,
+        crate::scene::TAG_RGB => -((tag & 0x00FF_FFFF) as f32) - 1.0,
+        _ => 0.0,
+    }
 }
 
 impl AnchorSet {
@@ -37,7 +52,8 @@ impl AnchorSet {
     }
 
     /// RGBA32F texels, `ROW_TEXELS` per row: element `e` is at row `e / PER_ROW`, texels
-    /// `(e % PER_ROW) * 2` (origin, 1) and the next (cos, sin, 0, 0). Zero means no anchor.
+    /// `(e % PER_ROW) * 2` (origin, 1) and the next (cos, sin, 0, 0). Zero means no anchor. With a
+    /// finish the 1 is 100 + its dividing line and the zeros are the tags of the two sides.
     pub fn texels(&self) -> Vec<f32> {
         let mut out = vec![0.0f32; (self.rows() * ROW_TEXELS * 4) as usize];
         for &(e, o, a) in &self.items {
@@ -49,6 +65,25 @@ impl AnchorSet {
             let (s, c) = a.sin_cos();
             out[t..t + 4].copy_from_slice(&[o[0], o[1], o[2], 1.0]);
             out[t + 4..t + 8].copy_from_slice(&[c, s, 0.0, 0.0]);
+        }
+        for &(e, mid, tags) in &self.finishes {
+            let Some(e) = slot(e) else { continue };
+            let t = ((e / PER_ROW) * ROW_TEXELS + (e % PER_ROW) * 2) as usize * 4;
+            // only with a frame: the sides are told apart in it
+            if mid.abs() < 50.0 && out.get(t + 3).is_some_and(|w| *w > 0.5) {
+                out[t + 3] = 100.0 + mid;
+                out[t + 6] = tag_code(tags[0]);
+                out[t + 7] = tag_code(tags[1]);
+            }
+        }
+        for &(e, c, r) in &self.arcs {
+            let Some(e) = slot(e) else { continue };
+            let t = ((e / PER_ROW) * ROW_TEXELS + (e % PER_ROW) * 2) as usize * 4;
+            // the left side of a counter-clockwise arc is the inner one
+            let part = |w: f32| r - (w - 100.0);
+            if let Some(w) = out.get(t + 3).copied().filter(|w| *w > 50.0 && part(*w) * r > 0.0) {
+                out[t..t + 4].copy_from_slice(&[c[0], c[1], part(w), 300.0]);
+            }
         }
         out
     }
@@ -97,6 +132,10 @@ pub fn current(seen: u64) -> Option<(u64, Arc<AnchorSet>)> {
     Some((s.rev, s.set.clone()))
 }
 
+/// The published set is one for the process: tests that publish take turns.
+#[cfg(test)]
+pub(crate) static TURN: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,6 +147,7 @@ mod tests {
                 (ELEM_BASE, [1.0, 2.0, 3.0], 0.0),
                 (ELEM_BASE + 1025, [4.0, 5.0, 6.0], std::f32::consts::FRAC_PI_2),
             ],
+            ..Default::default()
         };
         assert_eq!(set.rows(), 2);
         let t = set.texels();
@@ -131,6 +171,7 @@ mod tests {
                 (ELEM_BASE + 3, [f32::NAN, 0.0, 0.0], 0.0),
                 (ELEM_BASE + 4, [0.0; 3], f32::INFINITY),
             ],
+            ..Default::default()
         };
         assert_eq!(set.rows(), 1);
         assert!(set.texels().iter().all(|&v| v == 0.0));
@@ -138,9 +179,40 @@ mod tests {
     }
 
     #[test]
+    fn a_finish_keeps_both_tags_and_needs_a_frame() {
+        let rgb = crate::scene::tag_rgb([0xE6, 0xE0, 0xD4], false);
+        let set = AnchorSet {
+            items: vec![(ELEM_BASE, [1.0, 2.0, 0.0], 0.0)],
+            finishes: vec![(ELEM_BASE, -0.05, [rgb, 0x0007_0003]), (ELEM_BASE + 1, 0.0, [rgb, rgb])],
+            ..Default::default()
+        };
+        let t = set.texels();
+        assert!((t[3] - 99.95).abs() < 1e-4);
+        assert_eq!(t[6], -(0xE6_E0_D4 as f32) - 1.0);
+        assert_eq!(t[7], 0x0007_0003 as f32 + 1.0);
+        assert_eq!(&t[8..16], &[0.0; 8], "no frame, no finish");
+    }
+
+    #[test]
+    fn an_arc_is_parted_by_a_radius() {
+        let set = |r: f32| AnchorSet {
+            items: vec![(ELEM_BASE, [1.0, 2.0, 0.0], 0.0)],
+            finishes: vec![(ELEM_BASE, 0.25, [1, 2])],
+            arcs: vec![(ELEM_BASE, [7.0, 8.0], r), (ELEM_BASE + 1, [7.0, 8.0], r)],
+        };
+        // left of the axis is towards the centre of a counter-clockwise arc, away from it otherwise
+        let t = set(4.0).texels();
+        assert_eq!((&t[0..4], &t[6..8]), (&[7.0, 8.0, 3.75, 300.0][..], &[2.0, 3.0][..]));
+        assert_eq!(&t[8..16], &[0.0; 8], "no finish, no arc");
+        assert_eq!(&set(-4.0).texels()[0..4], &[7.0, 8.0, -4.25, 300.0]);
+    }
+
+    #[test]
     fn same_set_keeps_the_revision() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let a = AnchorSet {
             items: vec![(ELEM_BASE + 7, [1.0, 0.0, 0.0], 0.5)],
+            ..Default::default()
         };
         publish(a.clone());
         let (rev, got) = current(0).expect("published");

@@ -1,0 +1,24 @@
+size 1366x900
+run help.sample
+quiet
+frames 8
+run view.3d
+frames 8
+tap 323,790
+frames 2
+run view.style_realistic
+run view.gfx_balanced
+cam -9,-13,2 6,4.5,3.5
+sky noon
+frames 30
+shot low-noon.png
+sky evening
+frames 30
+shot low-evening.png
+cam -14,-16,14 6,4.5,2
+sky noon
+frames 30
+shot aerial-noon.png
+sky evening
+frames 30
+shot aerial-evening.png

@@ -107,6 +107,8 @@ pub struct Budgets {
     pub still_fx: bool,
     /// Surface relief from the image (two more texture samples per pixel).
     pub relief: bool,
+    /// Per-pixel extras of the realistic style (`renderer::Looks`); off, its shader lacks them.
+    pub looks: bool,
 }
 
 impl Budgets {
@@ -126,6 +128,7 @@ impl Budgets {
                 textures: false,
                 still_fx: false,
                 relief: false,
+                looks: false,
             },
             Tier::Lite => Self {
                 render_scale: 1.0,
@@ -141,6 +144,7 @@ impl Budgets {
                 textures: true,
                 still_fx: true,
                 relief: false,
+                looks: false,
             },
             Tier::Balanced => Self {
                 render_scale: 1.0,
@@ -156,6 +160,7 @@ impl Budgets {
                 textures: true,
                 still_fx: false,
                 relief: true,
+                looks: true,
             },
             Tier::Quality => Self {
                 render_scale: 1.0,
@@ -171,6 +176,7 @@ impl Budgets {
                 textures: true,
                 still_fx: false,
                 relief: true,
+                looks: true,
             },
         };
         // a CPU rasterizer pays per pixel: stay usable rather than sharp
@@ -435,6 +441,8 @@ pub struct FrameFx {
     pub shadows: bool,
     /// Image relief on realistic faces; off keeps one texture sample per pixel.
     pub relief: bool,
+    /// Per-pixel extras of the realistic style; off, its shader is compiled without them.
+    pub looks: bool,
     /// Occlusion this frame, and the mode its targets are allocated for: dropping it during
     /// motion must not reallocate.
     pub ao: AoMode,
@@ -476,6 +484,7 @@ impl FrameFx {
             shadows_live: true,
             shadows: true,
             relief: true,
+            looks: true,
             ao: if q == Quality::High {
                 AoMode::High
             } else {
@@ -553,6 +562,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         shadows_live: r.shadows_live && !still_only,
         shadows: !still_only,
         relief: b.relief,
+        looks: b.looks,
         ao: if r.ao && !still_only { ao_alloc } else { AoMode::Off },
         ao_alloc,
         edges: style.has_edges() && (lines || edges_now),

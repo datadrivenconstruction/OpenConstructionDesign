@@ -594,6 +594,16 @@ mod foliage_tests {
         }
     }
 
+    /// Vertices are shared between faces: what `vs_real` says of a whole face goes out flat, a
+    /// blended value would draw bands along the edges of the triangles.
+    #[test]
+    fn realistic_face_data_is_flat() {
+        assert!(include_str!("mesh.wgsl").contains("@location(7) @interpolate(flat) face: vec3<f32>"));
+        let real = include_str!("realistic.wgsl");
+        let vs = &real[real.find("fn vs_real").unwrap()..real.find("fn surface_uv").unwrap()];
+        assert!(vs.contains("o.face") && !vs.contains("o.uv"));
+    }
+
     /// Lit shaded faces are tone mapped with the neutral curve and lit by the sky uniform, not
     /// by constants of their own; the realistic style shares the sky and the filmic curve.
     #[test]
