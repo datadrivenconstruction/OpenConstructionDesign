@@ -652,6 +652,31 @@ mod tests {
     }
 
     #[test]
+    fn a_column_aligns_by_one_rule_not_per_cell() {
+        let t = Table {
+            title: String::new(),
+            header: vec!["A".into(), "B".into()],
+            rows: vec![
+                vec!["1".into(), "12".into()],
+                vec!["100".into(), "word".into()],
+            ],
+            swatches: vec![],
+        };
+        let (marks, _) = drawn(&t, [30.0, 250.0], 0.0);
+        let at = |w: &str| -> (f64, f64) {
+            marks
+                .iter()
+                .find_map(|(_, m)| match m {
+                    Mark::Text { s, pos, h, .. } if s == w => Some((pos[0], pos[0] + text_w(s, *h))),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert!((at("1").1 - at("100").1).abs() < 1e-9, "all-number column: right edges equal");
+        assert!((at("12").0 - at("word").0).abs() < 1e-9, "a lone number in a text column stays left");
+    }
+
+    #[test]
     fn split_keeps_every_row_once_in_order() {
         let free = |_: usize| Some(60.0);
         // 5 mm row, 10 mm header, 60 mm column: 10 rows per column
