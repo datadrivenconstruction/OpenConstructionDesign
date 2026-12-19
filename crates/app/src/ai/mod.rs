@@ -80,6 +80,7 @@ pub mod views_cmds;
 pub mod modify_plan;
 pub mod room_cmd;
 mod room_fixed;
+pub mod plan_rooms;
 pub mod scene_cmd;
 pub mod form_cmds;
 pub mod terrain_cmds;
