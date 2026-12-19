@@ -505,7 +505,7 @@ mod tests {
         b.add_page(&page("two", "A")).unwrap();
         b.set_places(vec![place("Book", 0, false), place("First", 0, true), place("Second", 1, true), place("Gone", 9, true)]);
         let bytes = b.finish().unwrap();
-        assert_eq!(PdfFile::open(&bytes).unwrap().page_count(), 2);
+        assert_eq!(PdfFile::parse(&bytes).unwrap().page_count(), 2);
         let t = String::from_utf8_lossy(&bytes).into_owned();
         assert_eq!(t.matches("/Subtype /Link").count(), 1, "the link is on the first page alone");
         assert!(t.contains("/Outlines ") && t.contains("/Dest /p1 ") && t.contains("/p2 ["));

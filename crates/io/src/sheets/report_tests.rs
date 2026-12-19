@@ -7,6 +7,7 @@ use ddc_model::{DocTexts, Model, OpeningSpec, OwnDoc, ProjectInfo, Stated};
 
 use super::dset_fixture::building;
 use super::report::*;
+use super::report_docx::documents_docx;
 use super::LengthUnits::Metric;
 use crate::pdf::Item;
 
@@ -292,12 +293,12 @@ fn word_parts(bytes: &[u8]) -> std::collections::BTreeMap<String, String> {
     let mut out = std::collections::BTreeMap::new();
     for i in 0..z.len() {
         let mut f = z.by_index(i).unwrap();
-        if f.name().ends_with(".png") {
+        if f.name().unwrap().ends_with(".png") {
             continue;
         }
         let mut s = String::new();
         f.read_to_string(&mut s).unwrap();
-        let name = f.name().to_string();
+        let name = f.name().unwrap().to_string();
         roxmltree::Document::parse(&s).unwrap_or_else(|e| panic!("{name}: {e}"));
         out.insert(name, s);
     }
