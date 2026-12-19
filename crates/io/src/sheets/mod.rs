@@ -690,6 +690,8 @@ fn arc_pts(c: [f64; 2], r: f64, a0: f64, a1: f64) -> Vec<[f64; 2]> {
         .collect()
 }
 
+/// Parts of the building whose cut is hatched even when nobody knows their material.
+const BUILT: [&str; 11] = ["wall", "slab", "roof", "col", "beam", "stair", "mesh", "solid", "iso_footing", "strip_footing", "raft"];
 /// Tone of a window pane in an elevation.
 const GLASS_GRAY: u8 = 226;
 /// The ground line of an elevation against the outline of a cut.
@@ -713,12 +715,13 @@ fn hatch_section(
     pen: &mut Pen<'_>,
     rs: &[Vec<[f64; 2]>],
     material: &str,
+    built: bool,
     rules: &[Value],
     style: Option<&ViewStyle>,
     weight: f64,
 ) {
     if let Some(s) = style {
-        s.hatch(pen, rs, material, weight);
+        s.hatch(pen, rs, material, built, weight);
         return;
     }
     let m = material.to_lowercase();
@@ -904,7 +907,7 @@ pub fn compose_stamped(
                             pen.fill(vec![r.clone()], 255, CUT);
                         }
                         let rs = std::slice::from_ref(&r);
-                        hatch_section(&mut pen, rs, material, &hatch_rules, style, wt.hatch);
+                        hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch);
                     }
                     pen.line(r, true, wt.cut, CUT);
                 }
@@ -942,27 +945,36 @@ pub fn compose_stamped(
                     if let (true, Some(f)) = (show, finish.as_deref().filter(|f| !f.is_empty())) {
                         lines.push(f);
                     }
-                    let mut tag = annot::room_tag(
-                        tf(*pos),
-                        &lines,
-                        wt.tag,
-                        TAGS,
-                    );
-                    // a section names a room only where its tag fits the room's cut on paper
-                    let r = tag.rect();
-                    let fits = cut.is_none_or(|(w, h)| {
-                        r[2] - r[0] <= paper_mm(w, vp.scale) && r[3] - r[1] <= paper_mm(h, vp.scale)
-                    });
-                    if fits {
-                        if let Some((w, h)) = *cut {
-                            let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
+                    if let Some((w, h)) = *cut {
+                        // a section names a room where its tag fits the room's cut on paper, clear of
+                        // the stairs and slabs in it: in full, else shorter
+                        let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
+                        let one = format!("{number} {name}");
+                        let short: [&[&str]; 3] = [&lines, &[one.trim(), area.as_str()], &[one.trim()]];
+                        let mut best: Option<annot::Pending> = None;
+                        for words in short {
+                            let mut tag = annot::room_tag(tf(*pos), words, wt.tag, TAGS);
+                            let r = tag.rect();
+                            if r[2] - r[0] > room[0] || r[3] - r[1] > room[1] {
+                                continue;
+                            }
                             let d = declutter::shift_in(r, tf(*pos), room, &soft, &walls);
                             for (q, _) in &mut tag.lines {
                                 *q = [q[0] + d[0], q[1] + d[1]];
                             }
+                            let r = tag.rect();
+                            let clear = !walls.iter().any(|s| declutter::crosses(s, r));
+                            if clear || best.is_none() {
+                                best = Some(tag);
+                            }
+                            if clear {
+                                break;
+                            }
                         }
-                        pending.push(tag);
+                        pending.extend(best);
+                        continue;
                     }
+                    pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));
                 }
                 ViewPrim::Annot { tier, geom, .. } => {
                     pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
@@ -1069,6 +1081,7 @@ pub fn compose_stamped(
                     }
                 }
                 ViewPrim::SectionCut {
+                    table,
                     material,
                     rings,
                     holes,
@@ -1076,13 +1089,14 @@ pub fn compose_stamped(
                 } => {
                     let mut rs: Vec<Vec<[f64; 2]>> = vec![rings.iter().map(|&q| tf(q)).collect()];
                     rs.extend(holes.iter().map(|h| h.iter().map(|&q| tf(q)).collect()));
-                    if vp.scale >= POCHE_FROM {
+                    // a tree or a duct the plane cuts is an outline, not a piece of the building
+                    if vp.scale >= POCHE_FROM && !quiet(p) {
                         pen.fill(rs.clone(), set::POCHE_GRAY, CUT);
-                    } else {
+                    } else if vp.scale < POCHE_FROM {
                         if under {
                             pen.fill(rs.clone(), 255, CUT);
                         }
-                        hatch_section(&mut pen, &rs, material, &hatch_rules, style, wt.hatch);
+                        hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch);
                     }
                     for r in rs {
                         pen.line(r, true, wt.cut, CUT);
