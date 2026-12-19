@@ -287,14 +287,14 @@ fn skins_take_units_and_build_from_json() {
             {"name": "Basin", "loft": [{"rect": [-200, -200, 200, 200]}, {"circle": [0, 0, 220]}], "z": [0, 400], "smooth": 1},
             {"name": "Horn", "loft": [{"circle": [0, 0, "R"]}, {"circle": [0, 0, 40]}], "path": [[0, 0, 0], [300, 0, 300]], "follow": true},
             {"name": "Shade", "loft": [{"circle": [0, 0, 300]}, {"circle": [0, 0, 150]}], "z": [500, 800], "thick": 3, "side": "in", "cap": "first"},
-            {"name": "Canopy", "revolve": {"poly": [[2000, 0], [2000, 3000]]}, "axis": [0, 0, 0, 0, 1, 0], "angle": 90, "thick": 80, "open": true}]});
+            {"name": "Canopy", "revolve": {"poly": [[2000, 0], [2000, 3000]]}, "axis": [100, 0, 0, 0, 1, 0], "angle": 90, "thick": 80, "open": true}]});
     let p = prepare(&d);
     assert!(p.ok(), "{}", p.problems_text());
     let f = &p.def["forms"];
-    assert_eq!((&f[2]["thick"], &f[3]["axis"]), (&json!("3mm"), &json!(["0mm", "0mm", "0mm", 0, 1, 0])));
+    assert_eq!((&f[2]["thick"], &f[3]["axis"]), (&json!("3mm"), &json!(["100mm", 0, 0, 0, 1, 0])));
     let def = crate::family_def_from_json(&p.def.to_string()).unwrap();
     let text = define::define(&def).unwrap_or_else(|e| panic!("{e:?}")).text;
-    for k in ["smooth(1)", "path(0mm, 0mm, 0mm, 300mm, 0mm, 300mm) follow", "thick(3mm) side(in) cap(first)", "axis(0mm, 0mm, 0mm, 0, 1, 0)", "thick(80mm) open"] {
+    for k in ["smooth(1)", "300mm, 0, 300mm) follow", "thick(3mm) side(in) cap(first)", "axis(100mm, 0, 0, 0, 1, 0)", "thick(80mm) open"] {
         assert!(text.contains(k), "{k} in {text}");
     }
     // sheet words without a thickness, a guide with heights, and a side it does not know
