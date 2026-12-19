@@ -10,7 +10,9 @@
 use std::collections::BTreeMap;
 
 use ddc_geom::{poly, v2};
-use ddc_model::{LineClass, Model, Side, Tag, TagCat, TagHost, TagSpec, TagText, ViewPrim};
+use ddc_model::{
+    LineClass, Model, SectionSpec, Side, Tag, TagCat, TagHost, TagSpec, TagText, ViewKind, ViewPrim,
+};
 
 use super::dset_content::material_name;
 use super::{dset_draft, SheetError};
@@ -281,25 +283,15 @@ fn seg_box(a: P, b: P, x: [f64; 4]) -> bool {
     clip_seg(a, b, x).is_some()
 }
 
-/// Lays a cut out as a detail: clips `prims` to the field of crop `c` and adds the marks.
-/// `levels` are the (name, elevation) of the levels a section shows; `plan` says the cut is
-/// horizontal (no levels, no roof).
-pub(super) fn dress(
-    m: &Model,
-    prims: &mut Vec<ViewPrim>,
-    levels: &[(String, f64)],
-    c: [f64; 4],
-    scale: f64,
-    sep: &str,
-) -> Result<(), SheetError> {
-    let k = kk(scale);
-    let g = field(c, scale);
-    // a roof is cut into its layers first; they are named like any other part
-    let bands = dset_draft::roof_layers(m, prims, g)?;
-    // the cut ends at the field: what lies outside goes, the legend band stays empty
+/// The cut parts and seen lines of `prims` inside box `g`, with the name of each part.
+fn clip_all(
+    prims: &[ViewPrim],
+    bands: &[dset_draft::Band],
+    g: [f64; 4],
+) -> (Vec<(String, Vec<P>)>, Vec<ViewPrim>) {
     let mut sized: Vec<(String, Vec<P>)> = vec![];
     let mut kept = vec![];
-    for p in std::mem::take(prims) {
+    for p in prims.iter().cloned() {
         match p {
             ViewPrim::SectionCut {
                 table,
@@ -355,6 +347,56 @@ pub(super) fn dress(
             _ => {}
         }
     }
+    (sized, kept)
+}
+
+fn wall_boxes(prims: &[ViewPrim]) -> Vec<[f64; 4]> {
+    prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::SectionCut {
+                table: "wall",
+                rings,
+                ..
+            } => Some(bbox(rings)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Lays a cut out as a detail: clips `prims` to the field of crop `c` and adds the marks.
+/// `levels` are the (name, elevation) of the levels a section shows; `plan` says the cut is
+/// horizontal (no levels, no roof).
+pub(super) fn dress(
+    m: &Model,
+    prims: &mut Vec<ViewPrim>,
+    levels: &[(String, f64)],
+    c: [f64; 4],
+    scale: f64,
+    sep: &str,
+) -> Result<(), SheetError> {
+    let k = kk(scale);
+    let g = field(c, scale);
+    // a roof is cut into its layers first; they are named like any other part
+    let bands = dset_draft::roof_layers(m, prims, g)?;
+    // the wall chain needs a band clear of the cut: where the wall runs out, the cut stops short
+    let all = std::mem::take(prims);
+    let (_, first) = clip_all(&all, &bands, g);
+    let side = chain(&wall_boxes(&first), g, k)
+        .iter()
+        .find_map(|d| match d {
+            ViewPrim::Dim { side, .. } => Some(*side),
+            _ => None,
+        });
+    let band = DIM_MM * k;
+    let gc = match side {
+        Some(Side::North) => [g[0], g[1], g[2], g[3] - band],
+        Some(Side::South) => [g[0], g[1] + band, g[2], g[3]],
+        Some(Side::West) => [g[0] + band, g[1], g[2], g[3]],
+        Some(Side::East) => [g[0], g[1], g[2] - band, g[3]],
+        None => g,
+    };
+    let (sized, kept) = clip_all(&all, &bands, gc);
     *prims = kept;
     let mut out = vec![];
     let mut room = Room {
@@ -399,17 +441,15 @@ pub(super) fn dress(
             _ => None,
         })
         .collect();
-    let chain = chain(&walls, g, k);
-    for d in &chain {
-        if let ViewPrim::Dim { side, a, b, .. } = d {
-            let (lo, hi) = (a.0.min(b.0), a.0.max(b.0));
-            room.boxes.push(match side {
-                Side::North => [lo - 3.0 * k, a.1, hi + 3.0 * k, g[3]],
-                Side::South => [lo - 3.0 * k, g[1], hi + 3.0 * k, a.1],
-                Side::West => [g[0], a.1.min(b.1), a.0, a.1.max(b.1)],
-                Side::East => [a.0, a.1.min(b.1), g[2], a.1.max(b.1)],
-            });
-        }
+    let chain = chain(&walls, gc, k);
+    if side.is_some() {
+        // the band between the cut and the field edge holds the chain and nothing else
+        room.boxes.push(match side {
+            Some(Side::North) => [g[0], gc[3], g[2], g[3]],
+            Some(Side::South) => [g[0], g[1], g[2], gc[1]],
+            Some(Side::West) => [g[0], g[1], gc[0], g[3]],
+            _ => [gc[2], g[1], g[2], g[3]],
+        });
     }
     out.extend(chain);
     // levels outside the wall, where it goes on above
@@ -417,24 +457,23 @@ pub(super) fn dress(
     if face.is_finite() && face - 21.0 * k > g[0] {
         for (name, z) in levels {
             let above = walls.iter().any(|w| w[1] <= *z && w[3] > z + 30.0 * k);
-            let b = [face - 20.0 * k, z - 5.0 * k, face - 1.0 * k, z + 6.0 * k];
-            if above
-                && *z > g[1] + 15.0 * k
-                && *z < g[3] - DIM_MM * k
-                && !room.boxes.iter().any(|o| hits(*o, b))
-            {
-                let a = (face - 2.0 * k, *z);
-                out.push(ViewPrim::Level {
-                    name: name.clone(),
-                    elevation: *z,
-                    a,
-                    b: (a.0 - 18.0 * k, *z),
-                });
+            let a = (face - 2.0 * k, *z);
+            let lv = ViewPrim::Level {
+                name: name.clone(),
+                elevation: *z,
+                a,
+                b: (a.0 - 18.0 * k, *z),
+            };
+            let Some(b) = level_box(&lv, scale) else {
+                continue;
+            };
+            if above && *z > gc[1] + 15.0 * k && *z < gc[3] && room.free_box(b) {
+                out.push(lv);
                 room.boxes.push(b);
             }
         }
     }
-    let breaks = break_lines(prims, g, k);
+    let breaks = break_lines(prims, gc, k);
     for b in &breaks {
         if let ViewPrim::Edge { a, b, .. } = b {
             room.segs.push((*a, *b));
@@ -617,15 +656,15 @@ fn frame(g: [f64; 4], k: f64) -> Vec<ViewPrim> {
 /// A layer thinner on paper than a figure joins the next one; the last chain gives the whole wall.
 pub(super) fn chain(walls: &[[f64; 4]], g: [f64; 4], k: f64) -> Vec<ViewPrim> {
     let e = 1e-6;
-    let room = DIM_MM * k;
+    // the chain stands on the edge where the wall runs out; its lines go out from there
     let (side, at, horizontal) = if walls.iter().any(|b| b[3] >= g[3] - e && b[1] < g[3]) {
-        (Side::North, g[3] - room, true)
+        (Side::North, g[3] - e, true)
     } else if walls.iter().any(|b| b[1] <= g[1] + e && b[3] > g[1]) {
-        (Side::South, g[1] + room, true)
+        (Side::South, g[1] + e, true)
     } else if walls.iter().any(|b| b[0] <= g[0] + e && b[2] > g[0]) {
-        (Side::West, g[0] + room, false)
+        (Side::West, g[0] + e, false)
     } else if walls.iter().any(|b| b[2] >= g[2] - e && b[0] < g[2]) {
-        (Side::East, g[2] - room, false)
+        (Side::East, g[2] - e, false)
     } else {
         return vec![];
     };
@@ -776,6 +815,180 @@ pub(super) fn break_lines(prims: &[ViewPrim], g: [f64; 4], k: f64) -> Vec<ViewPr
 }
 
 /// Boxes of the marks of a dressed detail on the model, m: (kind, box) with kind "num" or "text".
+/// How deep under its head a window's frame is taken for the jamb, m.
+const HEAD_BAND: f64 = 0.3;
+
+/// The frame and glass of the window whose plan lines end at jamb `j`, cut horizontally: the
+/// model is cut vertically through the window's middle, the parts at its head (frame, sash,
+/// glass with their real depths) are turned into the plan at the jamb, the head edge on the
+/// jamb line. Returns the window's id and its parts; None where no window ends at `j`.
+pub(super) fn jamb_parts(
+    m: &Model,
+    prims: &[ViewPrim],
+    j: P,
+) -> Result<Option<(i64, Vec<ViewPrim>)>, SheetError> {
+    let mut boxes: BTreeMap<i64, [f64; 4]> = BTreeMap::new();
+    for p in prims {
+        if let ViewPrim::WindowLine { opening, a, b } = p {
+            let e = boxes.entry(*opening).or_insert([
+                f64::INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+            ]);
+            for q in [a, b] {
+                *e = [e[0].min(q.0), e[1].min(q.1), e[2].max(q.0), e[3].max(q.1)];
+            }
+        }
+    }
+    let gap = |b: &[f64; 4]| {
+        (b[0] - j.0)
+            .max(j.0 - b[2])
+            .max(0.0)
+            .hypot((b[1] - j.1).max(j.1 - b[3]).max(0.0))
+    };
+    let Some((&id, b)) = boxes
+        .iter()
+        .filter(|(_, b)| gap(b) < 0.05)
+        .min_by(|x, y| gap(x.1).total_cmp(&gap(y.1)))
+    else {
+        return Ok(None);
+    };
+    let c = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+    let along_x = b[2] - b[0] >= b[3] - b[1];
+    // d runs along the wall from the jamb into the opening, n across the wall
+    let (d, n) = if along_x {
+        ((if c.0 >= j.0 { 1.0 } else { -1.0 }, 0.0), (0.0, 1.0))
+    } else {
+        ((0.0, if c.1 >= j.1 { 1.0 } else { -1.0 }), (1.0, 0.0))
+    };
+    let reach = 3.0;
+    let a = (c.0 - n.0 * reach, c.1 - n.1 * reach);
+    let spec = SectionSpec {
+        kind: ViewKind::Section,
+        name: String::new(),
+        a,
+        b: (c.0 + n.0 * reach, c.1 + n.1 * reach),
+        depth: 0.05,
+        far_clip: true,
+    };
+    let v = m
+        .section_view(&spec, &[])
+        .map_err(|e| SheetError(e.to_string()))?;
+    let parts: Vec<(&str, &Vec<P>)> = v
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::SectionCut {
+                table: "opening",
+                element,
+                material,
+                rings,
+                ..
+            } if *element == id => Some((material.as_str(), rings)),
+            _ => None,
+        })
+        .collect();
+    let Some(top) = parts
+        .iter()
+        .flat_map(|p| p.1.iter().map(|q| q.1))
+        .reduce(f64::max)
+    else {
+        return Ok(None);
+    };
+    // the jamb along the wall from the opening's middle
+    let shift = (j.0 - c.0) * d.0 + (j.1 - c.1) * d.1;
+    let to_plan = |q: &P| {
+        let (s, down) = (q.0, top - q.1);
+        (
+            a.0 + n.0 * s + d.0 * (shift + down),
+            a.1 + n.1 * s + d.1 * (shift + down),
+        )
+    };
+    let mut out = vec![];
+    for (material, ring) in parts {
+        let r = clip_ring(
+            ring,
+            [-1e9, top - HEAD_BAND, 1e9, top + 1.0],
+        );
+        if r.is_empty() {
+            continue;
+        }
+        out.push(ViewPrim::SectionCut {
+            table: "opening",
+            element: id,
+            material: material.to_string(),
+            rings: r.iter().map(to_plan).collect(),
+            holes: vec![],
+        });
+    }
+    Ok((!out.is_empty()).then_some((id, out)))
+}
+
+/// Paper sizes of the sheet's marks as the standard prints them at detail scale, mm: level text
+/// and its mark, dimension text, the first chain's distance and the step to the next, the gap
+/// between a dimension line and its figure.
+const LEVEL_TEXT_MM: f64 = 3.5;
+const DIM_FIRST_MM: f64 = 10.0;
+const DIM_STEP_MM: f64 = 8.0;
+const DIM_GAP_MM: f64 = 1.0;
+
+/// The box a level mark takes with its texts, m; None for anything else.
+fn level_box(p: &ViewPrim, scale: f64) -> Option<[f64; 4]> {
+    let ViewPrim::Level {
+        name, elevation, b, ..
+    } = p
+    else {
+        return None;
+    };
+    let k = kk(scale);
+    let th = LEVEL_TEXT_MM;
+    let tri = th * 0.8;
+    let e = format!("+{:.3}", elevation.abs());
+    let w = super::text_w(&e, th).max(super::text_w(name, th));
+    Some([
+        b.0 - tri * k,
+        b.1 - (th + 0.9) * k,
+        b.0 + (tri + 1.0 + w) * k,
+        b.1 + (tri + 0.5 + th) * k,
+    ])
+}
+
+/// The box of the figure of a chain dimension, m, centred on its line as the sheet sets it.
+fn figure_box(side: Side, chain: u8, a: P, b: P, value: f64, k: f64) -> [f64; 4] {
+    let s = format!("{}", (value * 1000.0).round() as i64);
+    let (w, h) = (text_mm(&s) * k, TEXT_MM * k);
+    let o = (DIM_FIRST_MM + f64::from(chain) * DIM_STEP_MM) * k;
+    let g = DIM_GAP_MM * k;
+    let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+    match side {
+        Side::North => [
+            mid.0 - w / 2.0,
+            a.1 + o + g,
+            mid.0 + w / 2.0,
+            a.1 + o + g + h,
+        ],
+        Side::South => [
+            mid.0 - w / 2.0,
+            a.1 - o + g,
+            mid.0 + w / 2.0,
+            a.1 - o + g + h,
+        ],
+        Side::West => [
+            a.0 - o - g - h,
+            mid.1 - w / 2.0,
+            a.0 - o - g,
+            mid.1 + w / 2.0,
+        ],
+        Side::East => [
+            a.0 + o - g - h,
+            mid.1 - w / 2.0,
+            a.0 + o - g,
+            mid.1 + w / 2.0,
+        ],
+    }
+}
+
 pub(super) fn mark_boxes(prims: &[ViewPrim], scale: f64) -> Vec<(&'static str, [f64; 4])> {
     let k = kk(scale);
     let r = RADIUS_MM * k;
@@ -799,6 +1012,14 @@ pub(super) fn mark_boxes(prims: &[ViewPrim], scale: f64) -> Vec<(&'static str, [
                     [tag.head.0, tag.head.1 - h, tag.head.0 + w, tag.head.1 + h],
                 ))
             }
+            ViewPrim::Level { .. } => level_box(p, scale).map(|b| ("level", b)),
+            ViewPrim::Dim {
+                side,
+                chain,
+                a,
+                b,
+                value,
+            } => Some(("dim", figure_box(*side, *chain, *a, *b, *value, k))),
             _ => None,
         })
         .collect()

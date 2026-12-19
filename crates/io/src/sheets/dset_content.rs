@@ -428,8 +428,16 @@ pub(super) fn show(
         }
     };
     if *content == Content::Detail {
-        // a plan detail: the wall layers cut like a section, the window lines seen
-        let prims = std::mem::take(&mut d.prims);
+        // a plan detail: the wall layers cut like a section; a window ending at the jamb in the
+        // middle of the crop shows its frame and glass cut with their real depths
+        let mut prims = std::mem::take(&mut d.prims);
+        if let Some(c) = crop {
+            let j = ((c[0] + c[2]) / 2.0, c[3] - (c[2] - c[0]) / 2.0);
+            if let Some((id, parts)) = super::dset_detail::jamb_parts(m, &prims, j)? {
+                prims.retain(|p| !matches!(p, ViewPrim::WindowLine { opening, .. } if *opening == id));
+                prims.extend(parts);
+            }
+        }
         d.prims = prims
             .into_iter()
             .filter_map(|p| match p {

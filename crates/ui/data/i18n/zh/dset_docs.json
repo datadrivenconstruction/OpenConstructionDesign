@@ -20,7 +20,6 @@
  "dset.title.detail_sill": "窗台",
  "dset.title.detail_head": "窗过梁",
  "dset.title.detail_jamb": "窗侧口，平面",
- "dset.title.detail_ridge": "屋脊",
  "dset.title.detail_balcony": "阳台与墙交接",
  "dset.skip.site": "模型中没有场地：不生成总平面",
  "dset.skip.roof": "模型中没有屋顶：不生成屋顶平面",

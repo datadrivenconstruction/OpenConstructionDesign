@@ -846,7 +846,35 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item], plans: &[LevelPlan]) -
         scales.push(DETAIL_SCALE);
         break;
     }
-    part_sheets(lay, &items, &scales, "details", &Content::Detail)
+    top_sheets(lay, &items, &scales, "details", &Content::Detail)
+}
+
+/// Views packed like any part sheet, then moved up as one block to the top of the frame: a row
+/// of details starts under the frame, the room left stays at the foot beside the title block.
+fn top_sheets(lay: &Lay, items: &[Item], scales: &[f64], key: &str, c: &Content) -> Result<Vec<ViewSheet>, SheetError> {
+    let lay = Lay { fine: false, ..*lay };
+    let refs: Vec<&Item> = items.iter().collect();
+    let (mut pages, scales) = arrange(&refs, scales, false, &lay)?;
+    let mut out = vec![];
+    for (n, p) in pages.iter_mut().enumerate() {
+        let mut top = f64::NEG_INFINITY;
+        for &(i, at) in &p.views {
+            top = top.max(at.1 + lay.foot(refs[i], scales[i])?.t);
+        }
+        let up = lay.papers[p.paper].reg.top() - top;
+        if up > 1.0 {
+            p.views.iter_mut().for_each(|v| v.1 .1 += up);
+        }
+        out.push(ViewSheet {
+            key: format!("{key}:{}", n + 1),
+            name: (lay.ctx.text)(&format!("dset.sheet.{key}")),
+            viewports: on_page(p, &refs, &scales, &lay)?,
+            paper: lay.papers[p.paper].name.clone(),
+            content: Some(c.clone()),
+            ..Default::default()
+        });
+    }
+    Ok(out)
 }
 
 fn opening_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {

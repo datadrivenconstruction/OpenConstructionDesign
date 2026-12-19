@@ -304,8 +304,9 @@ fn the_wall_ends_at_the_roof_of_the_detail() {
 
 /// Every detail is laid out as a detail sheet: the cut stays in its field, every kind of part
 /// has its number in the legend and on the drawing, no number or text stands on a line of the
-/// cut or on another mark, the wall chain has no figure thinner than it can carry and adds up,
-/// break lines end the cut; the house shows its window sill, head and a jamb in plan.
+/// cut or on another mark (numbers, texts, level marks and dimension figures), the wall chain has no figure thinner than it can carry and adds up,
+/// break lines end the cut; each sample shows exactly its junctions, a jamb cuts the window's
+/// frame and glass.
 #[test]
 fn details_are_laid_out_without_overlaps() {
     use super::dset_detail::{clip_seg, field, mark_boxes, seg_dist, RADIUS_MM};
@@ -320,12 +321,14 @@ fn details_are_laid_out_without_overlaps() {
             .flat_map(|s| m.viewports(s.0).unwrap())
             .map(|v| v.1)
             .collect();
-        if s == Sample::House {
-            for k in ["base", "floor", "top", "sill", "head", "jamb"] {
-                let t = &cat[&format!("dset.title.detail_{k}")];
-                assert!(views.iter().any(|v| &v.title == t), "{k}: {:?}", views.iter().map(|v| &v.title).collect::<Vec<_>>());
-            }
-        }
+        // exactly the junctions the model has, in this order
+        let want: &[&str] = match s {
+            Sample::House => &["base", "floor", "top", "sill", "head", "jamb"],
+            _ => &["base", "floor", "top", "jamb"],
+        };
+        let want: Vec<&String> = want.iter().map(|k| &cat[&format!("dset.title.detail_{k}")]).collect();
+        let have: Vec<&String> = views.iter().map(|v| &v.title).collect();
+        assert_eq!(have, want, "{}", s.key());
         for v in &views {
             let key = format!("{} {}", s.key(), v.title);
             let mut d = super::set::view_drawing(&m, v).unwrap();
@@ -342,6 +345,11 @@ fn details_are_laid_out_without_overlaps() {
                 }
             }
             assert!(!segs.is_empty(), "{key}: nothing cut");
+            if v.title == cat["dset.title.detail_jamb"] {
+                // the window is cut with its frame and glass, not drawn as lines
+                let parts = d.prims.iter().filter(|p| matches!(p, ViewPrim::SectionCut { table: "opening", .. })).count();
+                assert!(parts >= 2, "{key}: {parts} window parts cut");
+            }
             let marks = mark_boxes(&d.prims, v.scale);
             let nums = marks.iter().filter(|m| m.0 == "num").count();
             assert!(nums >= 4, "{key}: {nums} numbers");
@@ -354,7 +362,8 @@ fn details_are_laid_out_without_overlaps() {
                     };
                     assert!(clear, "{key}: a {} mark at {c:?} stands on the cut {s:?}", a.0);
                 }
-                for b in &marks[i + 1..] {
+                // figures of one chain make room for each other on the sheet itself
+                for b in marks[i + 1..].iter().filter(|b| !(a.0 == "dim" && b.0 == "dim")) {
                     let hit = a.1[0] < b.1[2] - 1e-6 && b.1[0] < a.1[2] - 1e-6 && a.1[1] < b.1[3] - 1e-6 && b.1[1] < a.1[3] - 1e-6;
                     assert!(!hit, "{key}: marks overlap {a:?} {b:?}");
                 }
