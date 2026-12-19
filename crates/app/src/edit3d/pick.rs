@@ -1456,13 +1456,13 @@ pub(crate) mod tests {
         use ddc_geom::component::gen::{window, WindowKind};
         // the second family is a frame around nothing
         let bare = "family Bare\ncategory window\nhost wall\nparam Width length type 1m\nparam Height length type 1m\n\
-            param Sill length type 0.9m\nextrude Frame frame(-Width / 2, 0, Width / 2, Height, 60mm) z(-40mm, 40mm) dir(y)\n";
+            param Sill length type 0.9m\ntype \"1000 x 1000\" Width=1000mm\nextrude Frame frame(-Width / 2, 0, Width / 2, Height, 60mm) z(-40mm, 40mm) dir(y)\n";
         for def in [window(WindowKind::Fixed), bare.to_string()] {
             let (mut ed, o, c) = family_window(&def);
             let pane = |ed: &Editor, sc: &Scene| sc.meshes.iter().filter(|m| ed.sel_of_element(m.element) == Some(Sel::Opening(o))).count();
-            let plain = ed.scene();
-            assert_eq!(pane(&ed, &plain), 0, "the opening draws nothing of its own");
-            let with = ed.scene_panes();
+            let drawn = ed.scene_drawn();
+            assert_eq!(pane(&ed, &drawn), 0, "the opening draws nothing of its own");
+            let with = ed.scene();
             assert_eq!(pane(&ed, &with), 1, "a pane where no component is drawn");
             let sc = crate::mep3d::scene(&mut ed);
             assert_eq!(pane(&ed, &sc), 0);

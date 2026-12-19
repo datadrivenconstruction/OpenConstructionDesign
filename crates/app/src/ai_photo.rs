@@ -257,7 +257,7 @@ pub fn scene_of(project: &Path) -> Result<Scene, String> {
         return Err(format!("{}: {e}", project.display()));
     }
     let opened = ed.open_project(&copy);
-    let scene = opened.map(|_| ed.scene_panes());
+    let scene = opened.map(|_| ed.scene());
     // close the copy before deleting it (Windows keeps open files)
     drop(ed);
     remove_copy(&copy);

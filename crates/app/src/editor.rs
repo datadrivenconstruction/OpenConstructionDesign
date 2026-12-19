@@ -2502,17 +2502,20 @@ impl Editor {
 
     /// The model's 3D scene: layer bodies; an element is a wall index in `walls`, then openings.
     pub fn scene(&self) -> Scene {
-        let (scene, issues) = self.scene_report();
+        self.scene_said(true)
+    }
+
+    /// `scene` for the 3D view, which draws the family in a door or window itself: no pane there.
+    pub(crate) fn scene_drawn(&self) -> Scene {
+        self.scene_said(false)
+    }
+
+    fn scene_said(&self, panes: bool) -> Scene {
+        let (scene, issues) = self.scene_in(panes);
         for m in issues {
             eprintln!("3D: {m}");
         }
         scene
-    }
-
-    /// `scene` for pictures and checks that draw no components: a plain pane stands for the
-    /// family in a door or window.
-    pub fn scene_panes(&self) -> Scene {
-        self.scene_in(true).0
     }
 
     /// Floor slabs of all levels as cutters, heights from the current level elevation;
@@ -2547,7 +2550,7 @@ impl Editor {
 
     /// The scene and a problem list: a piece that could not be cut is shown without cuts.
     pub fn scene_report(&self) -> (Scene, Vec<String>) {
-        self.scene_in(false)
+        self.scene_in(true)
     }
 
     /// Plan outline of the pane of an opening.
@@ -2565,7 +2568,7 @@ impl Editor {
         ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill).triangulate().ok()
     }
 
-    /// `panes`: a pane also in an opening filled by a family (no component is drawn there).
+    /// `panes`: a pane also in an opening filled by a family, for scenes that draw no components.
     fn scene_in(&self, panes: bool) -> (Scene, Vec<String>) {
         let tol = Tol::default();
         let strips: Vec<Strip> = self.walls.iter().map(|w| self.strip(w)).collect();
