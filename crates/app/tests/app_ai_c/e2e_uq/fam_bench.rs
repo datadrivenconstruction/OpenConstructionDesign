@@ -66,8 +66,8 @@ fn family_bench_live() {
         .collect();
     let (mut rows, mut lines, mut share_sum, mut sum) = (vec![], vec![], 0.0, Tokens::default());
     let mut stopped = None;
-    let picked = SET.iter().filter(|(k, _)| only.is_empty() || only.iter().any(|o| o == k)).take(MAX_REQUESTS);
-    for (key, src) in picked {
+    let picked = SET.iter().filter(|e| only.is_empty() || only.iter().any(|o| o == e.0)).take(MAX_REQUESTS);
+    for &(key, src) in picked {
         if spent_dollars() >= cap_dollars() {
             stopped = Some(format!("UQ_CAP ${:.2} reached before {key}", cap_dollars()));
             break;
