@@ -8,6 +8,8 @@
  "doctext.none": "ไม่มีในแบบจำลอง",
  "doctext.open": "ประเด็นที่ยังเปิดอยู่",
  "doctext.open_see": "ยังไม่มีข้อมูล ดู {chapter}",
+ "doctext.figure": "รูปที่ {n} {what} 1:{scale}",
+ "doctext.on_sheet": "แผ่น {sheet}",
  "doctext.stated": "{value} (ตามที่แจ้ง)",
  "doctext.col.item": "รายการ",
  "doctext.col.text": "คำอธิบาย",

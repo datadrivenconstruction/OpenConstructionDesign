@@ -8,6 +8,8 @@
  "doctext.none": "モデルになし",
  "doctext.open": "未決事項",
  "doctext.open_see": "未記入。{chapter} を参照",
+ "doctext.figure": "図{n}　{what}、1:{scale}",
+ "doctext.on_sheet": "図面 {sheet}",
  "doctext.stated": "{value}（申告による）",
  "doctext.col.item": "項目",
  "doctext.col.text": "内容",

@@ -8,6 +8,8 @@
  "doctext.none": "none in the model",
  "doctext.open": "Open points",
  "doctext.open_see": "Nothing given yet, see {chapter}",
+ "doctext.figure": "Figure {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "sheet {sheet}",
  "doctext.stated": "{value} (as stated)",
  "doctext.col.item": "Item",
  "doctext.col.text": "Description",

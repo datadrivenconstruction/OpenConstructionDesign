@@ -8,6 +8,8 @@
  "doctext.none": "brak w modelu",
  "doctext.open": "Kwestie otwarte",
  "doctext.open_see": "Brak danych, zob. {chapter}",
+ "doctext.figure": "Rysunek {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "arkusz {sheet}",
  "doctext.stated": "{value} (według podanych danych)",
  "doctext.col.item": "Pozycja",
  "doctext.col.text": "Opis",

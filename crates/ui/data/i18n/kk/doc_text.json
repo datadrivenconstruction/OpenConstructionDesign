@@ -8,6 +8,8 @@
  "doctext.none": "модельде жоқ",
  "doctext.open": "Ашық мәселелер",
  "doctext.open_see": "Әзірге дерек жоқ, {chapter} қараңыз",
+ "doctext.figure": "{n}-сурет. {what}, 1:{scale}",
+ "doctext.on_sheet": "{sheet} парағы",
  "doctext.stated": "{value} (хабарланған дерек бойынша)",
  "doctext.col.item": "Бап",
  "doctext.col.text": "Сипаттама",
