@@ -8,7 +8,7 @@
   {"name": "D", "type": "length", "default": 1400},
   {"name": "H", "type": "length", "default": 2200},
   {"name": "DoorW", "type": "length", "default": 900},
-  {"name": "Open", "type": "length", "default": 0, "scope": "instance", "min": 0, "max": 900},
+  {"name": "Open", "type": "length", "default": 600, "scope": "instance", "min": 0, "max": 900},
   {"name": "Wall", "type": "material", "default": "Brushed stainless steel"},
   {"name": "Trim", "type": "material", "default": "Black plastic"}
  ],

@@ -27,7 +27,7 @@
   {"name": "GlassArch", "revolve": {"rect": [0, -12, "Width/2-Fr+5mm", 12]}, "axis": [0, "Zs"], "dir": "y", "angle": "180deg", "material": "Clear glass", "detail": ["medium", "fine"]},
   {"name": "BarsV", "extrude": {"rect": ["-Width/2+Fr+Cw-Bar/2", -16, "-Width/2+Fr+Cw+Bar/2", 16]}, "z": ["Fr", "Zs"], "visible": "Cols > 1", "pattern": "array(max(Cols - 1, 1), Cw, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "BarsH", "extrude": {"rect": ["-Width/2+Fr", -16, "Width/2-Fr", 16]}, "z": ["Fr+Rh-Bar/2", "Fr+Rh+Bar/2"], "pattern": "array(Rows, 0mm, 0mm, Rh)", "mat": "Frame", "detail": ["medium", "fine"]},
-  {"name": "BarsFan", "extrude": {"rect": [0, "Zs-Bar/2", "Width/2-Fr", "Zs+Bar/2"]}, "z": [-16, 16], "dir": "y", "pattern": "polar(5, 0mm, Zs, -180deg, y)", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "BarsFan", "extrude": {"rect": [0, "Zs-Bar/2", "Width/2-Fr", "Zs+Bar/2"]}, "z": [-16, 16], "dir": "y", "pattern": "polar(5, 0mm, Zs, 180deg, y)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "FanRing", "revolve": {"rect": ["Width/4-Bar/2", -16, "Width/4+Bar/2", 16]}, "axis": [0, "Zs"], "dir": "y", "angle": "180deg", "mat": "Frame", "detail": "fine"},
   {"name": "SillBoard", "extrude": {"rect": ["-Width/2-50mm", "-FrD/2-60mm", "Width/2+50mm", "-FrD/2+10mm"]}, "z": [-30, 0], "round": [6], "mat": "Frame", "detail": ["medium", "fine"]}
  ],

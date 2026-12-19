@@ -890,8 +890,8 @@ pub fn run(
                 let r = (((b[1].0 - b[0].0).powi(2) + (b[1].1 - b[0].1).powi(2) + (b[1].2 - b[0].2).powi(2)).sqrt() / 2.0) as f32;
                 let cam = &mut app.view.camera;
                 cam.target = c;
-                // the bounding sphere fills about nine tenths of the frame height
-                cam.distance = (r.max(0.02) / (cam.fov_y / 2.0).tan() * 1.1).clamp(0.05, 1.0e6);
+                // the bounding sphere fills about eight tenths of the frame height
+                cam.distance = (r.max(0.02) / (cam.fov_y / 2.0).tan() * 1.25).clamp(0.05, 1.0e6);
             }
             "coverage-demo" => {
                 let k = s.arg.trim().parse().map_err(|_| err("coverage-demo N"))?;

@@ -1,5 +1,12 @@
 # each product of the family range set alone in 3D at medium detail, fitted to the object
 size 1100x1100
+range-demo 9
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_09_pendant_lamp.png
+reset
 range-demo 10
 run view.3d
 wait 2
@@ -48,17 +55,3 @@ wait 2
 frame-comps
 frames 20
 shot rng_16_arched_window.png
-reset
-range-demo 17
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_17_beam_to_column.png
-reset
-range-demo 18
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_18_beam_splice.png

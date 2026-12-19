@@ -55,10 +55,3 @@ wait 2
 frame-comps
 frames 20
 shot rng_08_urinal.png
-reset
-range-demo 9
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_09_pendant_lamp.png

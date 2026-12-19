@@ -1,5 +1,26 @@
 # each product of the family range set alone in 3D at medium detail, fitted to the object
 size 1100x1100
+range-demo 25
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_25_square_to_round.png
+reset
+range-demo 26
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_26_duct_branch.png
+reset
+range-demo 27
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_27_control_cabinet.png
+reset
 range-demo 28
 run view.3d
 wait 2
@@ -27,31 +48,3 @@ wait 2
 frame-comps
 frames 20
 shot rng_31_swing_set.png
-reset
-range-demo 32
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_32_park_bench.png
-reset
-range-demo 33
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_33_bike_rack.png
-reset
-range-demo 34
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_34_litter_bin.png
-reset
-range-demo 35
-run view.3d
-wait 2
-frame-comps
-frames 20
-shot rng_35_planter_tree.png

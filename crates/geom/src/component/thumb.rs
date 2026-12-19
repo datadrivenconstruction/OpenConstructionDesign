@@ -142,6 +142,22 @@ extrude B rect(0, 0, L, W) z(0, 1m)
     }
 
     #[test]
+    fn a_view_holds_the_whole_family_whatever_its_proportions() {
+        for size in ["rect(0, 0, 0.1m, 0.1m) z(0, 9m)", "rect(0, 0, 9m, 0.1m) z(0, 0.1m)", "rect(3m, 0, 3.2m, 7m) z(5m, 5.1m)"] {
+            let f = Family::parse(&format!("family Long\nextrude A {size}\n")).unwrap();
+            let m = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh;
+            for look in [v3(0.0, 1.0, 0.0), v3(-1.0, 0.0, 0.0), v3(0.0, 0.0, -1.0), v3(-1.0, 1.0, -0.8)] {
+                let n = 64usize;
+                let img = render_along(&m, n as u32, look, &|_| ([200, 0, 0], false));
+                let on: Vec<(usize, usize)> = (0..n * n).filter(|i| img[i * 4 + 3] > 0).map(|i| (i % n, i / n)).collect();
+                assert!(!on.is_empty(), "{size} {look:?}");
+                let cut = on.iter().any(|&(x, y)| x == 0 || y == 0 || x == n - 1 || y == n - 1);
+                assert!(!cut, "{size} {look:?} reaches the edge of its picture");
+            }
+        }
+    }
+
+    #[test]
     fn a_view_along_an_axis_shows_that_side_and_glass_lets_the_back_through() {
         let f = Family::parse("family Two
 extrude Front rect(0, 0, 1m, 0.1m) z(0, 1m)
