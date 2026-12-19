@@ -25,6 +25,8 @@ pub struct AnchorSet {
     /// Walls whose cross faces (reveals, free ends, tops) are drawn finished: element, the line
     /// between the two sides across the wall in its frame, face tags of the right and left side.
     pub finishes: Vec<(u32, f32, [u32; 2])>,
+    /// Arc walls among them: element, centre and radius of the axis, below zero for a clockwise arc.
+    pub arcs: Vec<(u32, [f32; 2], f32)>,
 }
 
 /// Face tag as a float the texture holds exactly: plain tags with their layer above zero, colour
@@ -72,6 +74,15 @@ impl AnchorSet {
                 out[t + 3] = 100.0 + mid;
                 out[t + 6] = tag_code(tags[0]);
                 out[t + 7] = tag_code(tags[1]);
+            }
+        }
+        for &(e, c, r) in &self.arcs {
+            let Some(e) = slot(e) else { continue };
+            let t = ((e / PER_ROW) * ROW_TEXELS + (e % PER_ROW) * 2) as usize * 4;
+            // the left side of a counter-clockwise arc is the inner one
+            let part = |w: f32| r - (w - 100.0);
+            if let Some(w) = out.get(t + 3).copied().filter(|w| *w > 50.0 && part(*w) * r > 0.0) {
+                out[t..t + 4].copy_from_slice(&[c[0], c[1], part(w), 300.0]);
             }
         }
         out
@@ -173,12 +184,27 @@ mod tests {
         let set = AnchorSet {
             items: vec![(ELEM_BASE, [1.0, 2.0, 0.0], 0.0)],
             finishes: vec![(ELEM_BASE, -0.05, [rgb, 0x0007_0003]), (ELEM_BASE + 1, 0.0, [rgb, rgb])],
+            ..Default::default()
         };
         let t = set.texels();
         assert!((t[3] - 99.95).abs() < 1e-4);
         assert_eq!(t[6], -(0xE6_E0_D4 as f32) - 1.0);
         assert_eq!(t[7], 0x0007_0003 as f32 + 1.0);
         assert_eq!(&t[8..16], &[0.0; 8], "no frame, no finish");
+    }
+
+    #[test]
+    fn an_arc_is_parted_by_a_radius() {
+        let set = |r: f32| AnchorSet {
+            items: vec![(ELEM_BASE, [1.0, 2.0, 0.0], 0.0)],
+            finishes: vec![(ELEM_BASE, 0.25, [1, 2])],
+            arcs: vec![(ELEM_BASE, [7.0, 8.0], r), (ELEM_BASE + 1, [7.0, 8.0], r)],
+        };
+        // left of the axis is towards the centre of a counter-clockwise arc, away from it otherwise
+        let t = set(4.0).texels();
+        assert_eq!((&t[0..4], &t[6..8]), (&[7.0, 8.0, 3.75, 300.0][..], &[2.0, 3.0][..]));
+        assert_eq!(&t[8..16], &[0.0; 8], "no finish, no arc");
+        assert_eq!(&set(-4.0).texels()[0..4], &[7.0, 8.0, -4.25, 300.0]);
     }
 
     #[test]

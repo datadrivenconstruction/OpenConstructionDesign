@@ -1446,8 +1446,8 @@ mod tests {
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
-    /// A flat wall with openings, cut into many triangles, is one even surface: finishing its
-    /// reveals changes nothing on the wall's own face, along no edge or diagonal of a triangle.
+    /// A flat wall with openings, cut into many triangles, is one even surface: its face looks like
+    /// that of a wall painted all over, along every edge and diagonal of its triangles.
     #[test]
     fn a_wall_face_cut_into_triangles_stays_even() {
         use crate::anchor::{publish, AnchorSet, ELEM_BASE, TURN};
@@ -1476,6 +1476,8 @@ mod tests {
             quad([[a, 0., d], [b, 0., d], [b, 0.3, d], [a, 0.3, d]]);
             quad([[b, 0., c], [a, 0., c], [a, 0.3, c], [b, 0.3, c]]);
         }
+        // the same wall painted all over in the finish of the side that is looked at
+        let plain = Scene::new(vec![SceneMesh { tag: tag_rgb([200, 30, 30], false), ..m.clone() }]);
         let s = Scene::new(vec![m]);
         let cam = OrbitCamera { target: Vec3::new(3., 0., 1.5), yaw: -1.2, pitch: 0.2, distance: 7.5, scene_radius: 4.0, ..Default::default() };
         let size = (256_u32, 160_u32);
@@ -1483,14 +1485,14 @@ mod tests {
         let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let items = vec![(E, [0.0_f32; 3], 0.0_f32)];
         for looks in [true, false] {
-            let shot = |finishes| {
-                publish(AnchorSet { items: items.clone(), finishes });
-                let mut v = Views::new(&s, 1, size)?;
+            let shot = |s: &Scene, finishes| {
+                publish(AnchorSet { items: items.clone(), finishes, ..Default::default() });
+                let mut v = Views::new(s, 1, size)?;
                 v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks, ..realistic_fx(1, false) });
                 Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
             };
             let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
-            let (done, bare) = match (shot(vec![(E, 0.15, tags)]), shot(vec![])) {
+            let (done, bare) = match (shot(&s, vec![(E, 0.15, tags)]), shot(&plain, vec![])) {
                 (Ok(a), Ok(b)) => (a, b),
                 (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
             };
@@ -1520,6 +1522,42 @@ mod tests {
             assert!(reveals > 60, "looks {looks}: the reveals are finished: {reveals} pixels");
         }
         publish(AnchorSet::default());
+    }
+
+    /// The grain of a wooden post runs up the post, whether the number of its colour is odd or even.
+    #[test]
+    fn wood_grain_runs_along_a_post() {
+        use crate::texture::{publish, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        for rgb in [[0xB2, 0x7B, 0x45], [0xB2, 0x7B, 0x40]] {
+            crate::grain::mark(rgb);
+            publish(TextureSet { layers: vec![TexLayer::look("wood", rgb, 0.8, 0.6, 0.0).unwrap()], faces: vec![Some(rgb)] });
+            let m = SceneMesh {
+                element: 5,
+                tag: crate::scene::tag_rgb(rgb, false),
+                positions: vec![[0., 0., 0.], [0.6, 0., 0.], [0.6, 0., 3.], [0., 0., 3.]],
+                triangles: vec![[0, 1, 2], [0, 2, 3]],
+            };
+            let s = Scene::new(vec![m]);
+            let cam = OrbitCamera { target: Vec3::new(0.3, 0., 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 1.0, scene_radius: 2.0, ..Default::default() };
+            let mut v = match Views::new(&s, 1, (200, 200)) {
+                Ok(v) => v,
+                Err(e) => return eprintln!("offscreen skipped: {e}"),
+            };
+            v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks: true, ..realistic_fx(1, false) });
+            let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+            let at = |x: usize, y: usize| (0..3).map(|c| i32::from(px[(y * 200 + x) * 4 + c])).sum::<i32>();
+            let (mut across, mut along) = (0, 0);
+            for y in 60..140 {
+                for x in 70..130 {
+                    across += (at(x + 4, y) - at(x, y)).abs();
+                    along += (at(x, y + 4) - at(x, y)).abs();
+                }
+            }
+            assert!(across > 4800, "{rgb:?}: the grain shows: {across}");
+            assert!(across > 2 * along, "{rgb:?}: {across} across the post, {along} along it");
+        }
+        publish(TextureSet::default());
     }
 
     /// Milliseconds per frame at 1280 x 720, per level and setting, for before/after comparisons
