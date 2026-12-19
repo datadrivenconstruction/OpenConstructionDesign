@@ -10,6 +10,7 @@
  "doctext.open_see": "暂无信息，参见 {chapter}",
  "doctext.figure": "图 {n} {what}，1:{scale}",
  "doctext.on_sheet": "图纸 {sheet}",
+ "doctext.changed": "文字写成后有变化：{what}",
  "doctext.stated": "{value}（据告知）",
  "doctext.col.item": "项目",
  "doctext.col.text": "说明",

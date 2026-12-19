@@ -49,6 +49,10 @@ pub struct DocTexts {
     /// Documents by key (`doc:rooms`, `doc:permit`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub documents: BTreeMap<String, OwnDoc>,
+    /// For each text the fingerprints of the facts it was written against, by field: what
+    /// differs today may no longer fit the words.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub seen: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 impl DocTexts {
@@ -56,7 +60,10 @@ impl DocTexts {
     pub fn merge(&mut self, more: &DocTexts) {
         for (k, v) in &more.texts {
             match v.trim() {
-                "" => drop(self.texts.remove(k)),
+                "" => {
+                    self.texts.remove(k);
+                    self.seen.remove(k);
+                }
                 t => drop(self.texts.insert(k.clone(), t.to_string())),
             }
         }

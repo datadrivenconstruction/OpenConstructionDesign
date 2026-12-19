@@ -10,6 +10,7 @@
  "doctext.open_see": "Все още няма данни, вижте {chapter}",
  "doctext.figure": "Фигура {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "лист {sheet}",
+ "doctext.changed": "Променено след написването на текста: {what}",
  "doctext.stated": "{value} (по заявени данни)",
  "doctext.col.item": "Позиция",
  "doctext.col.text": "Описание",

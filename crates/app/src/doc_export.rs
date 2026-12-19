@@ -120,15 +120,42 @@ pub fn place_on_sheets(ed: &mut crate::editor::Editor) -> Result<Vec<i64>, Strin
     Ok(made)
 }
 
-/// The documents to save: key, title, chosen.
+pub struct Choice {
+    pub key: String,
+    pub title: String,
+    pub on: bool,
+    /// Chapters whose words may no longer fit the model, one line each.
+    pub notes: Vec<String>,
+}
+
+/// The documents to save.
 pub struct Dlg {
-    pub list: Vec<(String, String, bool)>,
+    pub list: Vec<Choice>,
+}
+
+/// What changed in a document after its texts were written, in the language of the interface.
+fn notes(a: &EditorApp, key: &str) -> Vec<String> {
+    let d = crate::sheet_view::with_doc_ctx(&a.ed, |x| io::document(&a.ed.model, key, x.units, x.text));
+    let Ok(d) = d else { return vec![] };
+    let line = |(chapter, what): (&str, &[String])| {
+        let mut what: Vec<&str> = what.iter().map(String::as_str).take(5).collect();
+        if d.outdated().iter().any(|o| o.0 == chapter && o.1.len() > 5) {
+            what.push("...");
+        }
+        format!("{chapter}. {}", a.sh.cat.tf("doctext.changed", &[("what", &what.join(", "))]))
+    };
+    d.outdated().into_iter().map(line).collect()
 }
 
 fn command(a: &mut EditorApp) {
     let keys = io::documents(&a.ed.model).unwrap_or_default();
-    let first = |k: &String| io::DOCUMENTS.contains(&k.as_str());
-    let list = keys.into_iter().map(|k| (k.clone(), title(&a.ed, &k), first(&k))).collect();
+    let one = |key: String| Choice {
+        title: title(&a.ed, &key),
+        on: io::DOCUMENTS.contains(&key.as_str()),
+        notes: notes(a, &key),
+        key,
+    };
+    let list = keys.into_iter().map(one).collect();
     a.data.docs = Some(Dlg { list });
 }
 
@@ -142,10 +169,14 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
             .id(egui::Id::new("ddc.docs"))
             .open(&mut open)
             .show(ctx, |ui| {
-                for (_, title, on) in &mut dlg.list {
-                    ddc_ui::widgets::checkbox(ui, th, on, title);
+                for d in &mut dlg.list {
+                    ddc_ui::widgets::checkbox(ui, th, &mut d.on, &d.title);
+                    for n in &d.notes {
+                        let n = egui::RichText::new(ddc_ui::rtl::display(n).into_owned());
+                        ui.add(egui::Label::new(n.color(th.sem().text_secondary)).wrap());
+                    }
                 }
-                let any = dlg.list.iter().any(|d| d.2);
+                let any = dlg.list.iter().any(|d| d.on);
                 kit::dialog_footer(ui, |ui| {
                     ui.add_enabled_ui(any, |ui| go = kit::primary_click(ui, save_label(c), None));
                     cancel = kit::secondary_button(ui, c.t("dlg.cancel")).clicked();
@@ -153,7 +184,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
             });
     }
     if go {
-        let keys: Vec<&str> = dlg.list.iter().filter(|d| d.2).map(|d| d.0.as_str()).collect();
+        let keys: Vec<&str> = dlg.list.iter().filter(|d| d.on).map(|d| d.key.as_str()).collect();
         if matches!(save(a, &keys, None), End::Saved(_)) {
             return;
         }
@@ -242,9 +273,10 @@ mod tests {
         assert!(a.run(CMD));
         let list = &a.data.docs.as_ref().expect("the window is up").list;
         assert_eq!(list.len(), io::KINDS.len());
-        let on: Vec<&str> = list.iter().filter(|d| d.2).map(|d| d.0.as_str()).collect();
+        let on: Vec<&str> = list.iter().filter(|d| d.on).map(|d| d.key.as_str()).collect();
         assert_eq!(on, io::DOCUMENTS);
-        assert!(list.iter().all(|d| !d.1.is_empty() && !d.1.contains("doc")), "titles, not keys");
+        assert!(list.iter().all(|d| !d.title.is_empty() && !d.title.contains("doc")), "titles, not keys");
+        assert!(list.iter().all(|d| d.notes.is_empty()), "nothing written, nothing out of date");
         let ctx = egui::Context::default();
         let _ = ctx.run(egui::RawInput::default(), |c| window(&mut a, c));
         assert!(a.data.docs.is_some(), "it stays up until it is answered");

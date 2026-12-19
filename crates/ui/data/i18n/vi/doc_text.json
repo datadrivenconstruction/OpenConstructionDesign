@@ -10,6 +10,7 @@
  "doctext.open_see": "Chưa có thông tin, xem {chapter}",
  "doctext.figure": "Hình {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "bản vẽ {sheet}",
+ "doctext.changed": "Đã thay đổi từ khi viết văn bản: {what}",
  "doctext.stated": "{value} (theo khai báo)",
  "doctext.col.item": "Mục",
  "doctext.col.text": "Mô tả",
