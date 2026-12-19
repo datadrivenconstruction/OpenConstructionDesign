@@ -1021,10 +1021,12 @@ pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String>
 }
 
 /// The families of `tests/shots/skins`: lofts, revolves and thick sheets on the surface kernel.
-pub const SKIN_SET: [(&str, &str); 5] = [
+pub const SKIN_SET: [(&str, &str); 7] = [
     ("Skin Vase", include_str!("../../../tests/shots/skins/fam/vase.ddcf")),
     ("Skin Basin", include_str!("../../../tests/shots/skins/fam/basin.ddcf")),
     ("Skin Baluster", include_str!("../../../tests/shots/skins/fam/baluster.ddcf")),
     ("Skin Canopy", include_str!("../../../tests/shots/skins/fam/canopy.ddcf")),
     ("Skin Ring", include_str!("../../../tests/shots/skins/fam/ring.ddcf")),
+    ("Skin Horn", include_str!("../../../tests/shots/skins/fam/horn.ddcf")),
+    ("Skin Hood", include_str!("../../../tests/shots/skins/fam/hood.ddcf")),
 ];

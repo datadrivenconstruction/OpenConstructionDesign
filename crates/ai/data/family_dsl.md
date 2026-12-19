@@ -25,11 +25,13 @@ revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
 sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm) smooth(3)  # any outlines: smooth(1|2|3), path(x,y,z per outline)
+loft Horn circle(0,0,90mm) circle(0,0,40mm) path(0,0,0, 300mm,0,300mm) follow  # outlines turn square to the path
 loft Shade circle(0,0,R) circle(0,0,r) z(0, H) thick(3mm) side(in) cap(first)  # sheet: side(out|in|both), open poly(...)
 revolve Canopy poly(2m,0, 2m,3m) open axis(0, 0) angle(90deg) thick(80mm)  # or axis(x,y,z, dx,dy,dz)
 symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
 connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
 mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
+mesh Hood data(eJx...) thick(4mm) side(in)  # a sheet or shell along the vertex normals
 feature Body data(eJx...)     # feature timeline
 plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1) seed(Seed) mat(Leaves)
                               # tree: part(wood | foliage), form round oval conical columnar
