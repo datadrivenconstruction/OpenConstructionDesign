@@ -19546,6 +19546,10 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Wind pressure in kN/m2, or a speed in m/s above 5; default 0.6 kN/m2 (31 m/s), not a code value; say that it is assumed",
+            "type": "number"
           }
         },
         "required": [
@@ -19689,6 +19693,10 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Wind pressure in kN/m2, or a speed in m/s above 5; default 0.6 kN/m2 (31 m/s), not a code value; say that it is assumed",
+            "type": "number"
           }
         },
         "required": [
@@ -19850,6 +19858,10 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Wind pressure in kN/m2, or a speed in m/s above 5; default 0.6 kN/m2 (31 m/s), not a code value; say that it is assumed",
+            "type": "number"
           }
         },
         "required": [

@@ -15,8 +15,18 @@ const FRAMES: &str = include_str!("../../src/ai/ui/demo_frames.json");
 
 /// The scene applied, and the parsed replies of the structure tools by name.
 fn build(name: &str) -> (Editor, Vec<(String, J)>) {
+    build_in(name, None)
+}
+
+/// The same with a wind given to the tools that take one.
+fn build_in(name: &str, wind: Option<f64>) -> (Editor, Vec<(String, J)>) {
     let all: J = serde_json::from_str(FRAMES).unwrap();
-    let calls = all[name]["turns"][0].as_array().unwrap_or_else(|| panic!("no scene {name}")).clone();
+    let mut calls = all[name]["turns"][0].as_array().unwrap_or_else(|| panic!("no scene {name}")).clone();
+    for c in calls.iter_mut().filter(|c| matches!(c[0].as_str(), Some("size_members" | "brace_frame" | "size_foundations"))) {
+        if let Some(w) = wind {
+            c[1]["wind"] = json!(w);
+        }
+    }
     let mut ed = Editor::new_in_memory().unwrap();
     let (mut s, p) = run(&mut ed, calls.iter().map(|c| tool(c[0].as_str().unwrap(), c[1].clone())).collect());
     let mut out = vec![];
@@ -269,4 +279,45 @@ fn roof_bracing_clears_purlins_that_lie_in_its_plane() {
     assert!(n(&ed.model, "brace") >= 12, "{}", reply(&r, "brace_frame"));
     assert_eq!(crossings(&ed.model), Vec::<String>::new());
     sound(&ed);
+}
+
+/// What a reply says in its lists, in one text.
+fn said(r: &[(String, J)], tool: &str) -> String {
+    let j = reply(r, tool);
+    ["result", "assumptions", "notes"].iter().filter_map(|k| j[*k].as_array()).flatten().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" | ")
+}
+
+fn concrete_in_footings(m: &Model) -> f64 {
+    m.struct_part_bodies(None).unwrap().iter().filter(|p| matches!(p.kind, "footing" | "strip_footing" | "raft")).map(|p| p.volume).sum()
+}
+
+/// The wind is one input with a stated default: named in every reply that used it, a speed is
+/// taken as a speed, none given says so, and more wind makes deeper pads.
+#[test]
+fn wind_is_an_input_with_a_default_and_every_assumption_is_named() {
+    let (calm, rc) = build_in("hall", Some(0.0));
+    let (base, rb) = build("hall");
+    let (gale, rg) = build_in("hall", Some(40.0));
+    for tool in ["size_members", "brace_frame", "size_foundations"] {
+        let a = said(&rb, tool);
+        assert!(a.contains("wind: 0.60 kN/m2 (31 m/s) assumed, none was given") && a.contains("no country standard"), "{tool}: {a}");
+        assert!(said(&rc, tool).contains("no wind load is in the result"), "{tool}: {}", said(&rc, tool));
+        assert!(said(&rg, tool).contains("wind: 0.98 kN/m2 (40 m/s) given"), "{tool}: {}", said(&rg, tool));
+    }
+    for r in [&rc, &rb, &rg] {
+        honest(r);
+    }
+    // forces appear with a wind, none without
+    assert!(!said(&rc, "brace_frame").contains("kN in the worst") && said(&rb, "brace_frame").contains("kN in the worst"));
+    assert!(said(&rg, "size_foundations").contains("wind lifts"), "{}", said(&rg, "size_foundations"));
+    // the columns of the outer line are named as the place wind bends them
+    assert!(said(&rg, "size_members").contains("outer line"));
+    let (v0, v1, v2) = (concrete_in_footings(&calm.model), concrete_in_footings(&base.model), concrete_in_footings(&gale.model));
+    assert!(v1 >= v0 - 1e-9 && v2 > v0 + 0.5, "footing concrete {v0:.2} / {v1:.2} / {v2:.2} m3 without, with the default and with 40 m/s");
+    // wrong values name their argument
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (_, p) = run(&mut ed, vec![tool("size_foundations", json!({"title": "x", "wind": -2})), tool("brace_frame", json!({"title": "x", "wind": "strong"}))]);
+    for (text, err) in tool_results(&p) {
+        assert!(err && text.contains("wind"), "{text}");
+    }
 }

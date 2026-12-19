@@ -27,11 +27,13 @@ pub struct Loads {
     /// light roofing with snow or maintenance load, on roof beams that carry no slab
     pub roof: f64,
     pub factor: f64,
+    /// Wind pressure, kN/m2; none given means the default of [`struct_wind`](super::struct_wind).
+    pub wind: Option<f64>,
 }
 
 impl Default for Loads {
     fn default() -> Self {
-        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4 }
+        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4, wind: None }
     }
 }
 
