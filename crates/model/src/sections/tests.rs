@@ -882,3 +882,65 @@ fn a_solid_too_heavy_for_a_view_is_drawn_and_counted() {
     assert_eq!(seen(1000), [true, true, true, false]);
     assert_eq!(m.view_overload_within(1000).unwrap(), 1);
 }
+
+/// Two walls, the second 8 m further back: (model, front wall, back wall).
+fn setback() -> (Model, i64, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    m.add_level("L2", 3.0).unwrap();
+    let wt = m.add_wall_type("W", &layer("Brick", 0.2)).unwrap();
+    let wall = |a, b| WallSpec { a, b, level: l1, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: Some(0.0) };
+    let ids = m.add_walls(&[wall((0.0, 0.0), (6.0, 0.0)), wall((8.0, 8.0), (14.0, 8.0))]).unwrap();
+    (m, ids[0], ids[1])
+}
+
+/// Depth cueing: an elevation draws the front of the building with the seen pen and what stands
+/// back thin; a section keeps its own rule (cut elements seen, the rest beyond).
+#[test]
+fn an_elevation_draws_what_stands_back_thinner() {
+    let (m, front, back) = setback();
+    let v = m.section_view(&elevation_south(), &[]).unwrap();
+    let class_of = |el: i64| -> Vec<LineClass> {
+        v.prims.iter().filter_map(|p| match p { ViewPrim::Edge { table: "wall", element, class, .. } if *element == el => Some(*class), _ => None }).collect()
+    };
+    let (f, b) = (class_of(front), class_of(back));
+    assert!(!f.is_empty() && f.iter().all(|c| *c == LineClass::Projection), "{f:?}");
+    assert!(!b.is_empty() && b.iter().all(|c| *c == LineClass::Beyond), "{b:?}");
+    // one wall alone is all front
+    let mut solo = setback().0;
+    solo.delete_walls(&[back]).unwrap();
+    let v = solo.section_view(&elevation_south(), &[]).unwrap();
+    assert!(v.prims.iter().all(|p| !matches!(p, ViewPrim::Edge { class: LineClass::Beyond, .. })));
+}
+
+/// A section and an elevation dimension their axes under the building: one chain between
+/// neighbouring axes and the overall size of the building below it.
+#[test]
+fn a_section_dimensions_its_axes_under_the_building() {
+    let (m, ..) = setback();
+    let axis = |l: &str, x: f64| GridAxis { label: l.into(), a: (x, -5.0), b: (x, 12.0) };
+    let gs = [axis("1", 0.0), axis("2", 6.0), axis("3", 14.0)];
+    for kind in [ViewKind::Elevation, ViewKind::Section] {
+        let spec = match kind {
+            ViewKind::Section => SectionSpec { kind, a: (-20.0, -1.0), b: (26.0, -1.0), ..elevation_south() },
+            _ => elevation_south(),
+        };
+        let v = m.section_view(&spec, &gs).unwrap();
+        let south: Vec<(u8, f64)> = v.prims.iter().filter_map(|p| match p { ViewPrim::Dim { side: Side::South, chain, value, .. } => Some((*chain, *value)), _ => None }).collect();
+        let axes: Vec<f64> = south.iter().filter(|d| d.0 == 0).map(|d| d.1).collect();
+        assert_eq!(axes.len(), 2, "{kind:?} {south:?}");
+        assert!((axes[0] - 6.0).abs() < 1e-9 && (axes[1] - 8.0).abs() < 1e-9, "{kind:?} {south:?}");
+        let all: Vec<f64> = south.iter().filter(|d| d.0 == 1).map(|d| d.1).collect();
+        assert_eq!(all.len(), 1, "{kind:?} {south:?}");
+        assert!(all[0] > 14.0 - 1e-9, "{kind:?} {south:?}");
+        // the chains stand under the lowest point of the building
+        for p in &v.prims {
+            if let ViewPrim::Dim { side: Side::South, a, b, .. } = p {
+                assert!((a.1 - v.bbox[1]).abs() < 1e-9 && (b.1 - v.bbox[1]).abs() < 1e-9, "{p:?}");
+            }
+        }
+    }
+    // one axis alone gives no chain between axes, the overall size stays
+    let v = m.section_view(&elevation_south(), &gs[..1]).unwrap();
+    assert!(v.prims.iter().all(|p| !matches!(p, ViewPrim::Dim { side: Side::South, chain: 0, .. })));
+}
