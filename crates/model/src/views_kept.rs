@@ -124,9 +124,10 @@ mod tests {
         let (p, s) = specs(level);
         let got = [m.plan_view(&p).unwrap(), m.section_view(&s, &[]).unwrap()];
         let again = [m.plan_view(&p).unwrap(), m.section_view(&s, &[]).unwrap()];
-        let mut bare = m.worker_copy().unwrap().open().unwrap();
-        bare.view_cache = Default::default();
-        let fresh = [bare.plan_view(&p).unwrap(), bare.section_view(&s, &[]).unwrap()];
+        // no copy of the model here: a backup out of an open transaction never ends
+        let held = std::mem::take(&mut *m.kept());
+        let fresh = [m.plan_view(&p).unwrap(), m.section_view(&s, &[]).unwrap()];
+        *m.kept() = held;
         assert!(got == again && got == fresh, "a kept view differs from the model");
         got
     }

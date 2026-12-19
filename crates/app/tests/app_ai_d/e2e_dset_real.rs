@@ -94,6 +94,7 @@ fn audit(label: &str, mut ed: Editor) {
         let t = Instant::now();
         let c = compose_doc(&ed, id).unwrap();
         let ms = t.elapsed().as_millis();
+        eprintln!("DSET_REAL {label} {name}: {ms} ms");
         let rep = check_doc_set(&ed, &[id]).unwrap();
         let (w, h) = (c.drawing.width, c.drawing.height);
         let mut views = vec![];
