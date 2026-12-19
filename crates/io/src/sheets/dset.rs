@@ -1019,6 +1019,17 @@ struct Item {
     again: Option<stage::Again>,
 }
 
+/// The drawing of item `i` alone, without its marks, has room on the sheet at 1:`scale`: it
+/// bounds the footprint from below, so a scale it does not fit at is not composed.
+fn may_fit(i: &Item, scale: f64, reg: &Region) -> bool {
+    let b = match i.crop {
+        Some(Crop::View(c) | Crop::Own(c)) => c,
+        _ => extent(&i.draw),
+    };
+    let k = 1000.0 / scale;
+    (b[2] - b[0]) * k <= reg.right() - reg.left() && (b[3] - b[1]) * k <= reg.top() - reg.bottom()
+}
+
 fn foot(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Foot, SheetError> {
     Ok(measured(i, scale, std, pens, ctx)?.0)
 }
@@ -1604,19 +1615,8 @@ fn own_scales(
     let mut out = vec![];
     for i in items {
         let mut got = cap;
-        // the drawing alone, without its marks, bounds the footprint from below: a scale it
-        // does not fit at is not composed
-        let b = match i.crop {
-            Some(Crop::View(c) | Crop::Own(c)) => c,
-            _ => extent(&i.draw),
-        };
-        let room = (reg.right() - reg.left(), reg.top() - reg.bottom());
         for s in SCALES.iter().copied().filter(|&s| s >= finest - 1e-9 && s < cap - 1e-9) {
-            let k = 1000.0 / s;
-            if (b[2] - b[0]) * k > room.0 || (b[3] - b[1]) * k > room.1 {
-                continue;
-            }
-            if reg.fits(&foot(i, s, std, pens, ctx)?) {
+            if may_fit(i, s, reg) && reg.fits(&foot(i, s, std, pens, ctx)?) {
                 got = s;
                 break;
             }
@@ -1678,8 +1678,12 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
             if fits(&feet[k]) {
                 break;
             }
+            let last = s == STEPS[STEPS.len() - 1];
+            if !last && !lay.papers.iter().any(|p| may_fit(item, s, &p.reg)) {
+                continue;
+            }
             let f = lay.foot(item, s)?;
-            if fits(&f) || s == STEPS[STEPS.len() - 1] {
+            if fits(&f) || last {
                 (scales[k], feet[k]) = (s, f);
             }
         }
@@ -1689,11 +1693,7 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
         return Ok((base, scales));
     }
     // a drawing larger than the sheet without any of its marks is not composed to find that out
-    let big = base.iter().flat_map(|p| p.views.iter().map(|v| (v.0, &lay.papers[p.paper].reg))).any(|(i, r)| {
-        let b = extent(&items[i].draw);
-        let k = 1000.0 / FINE;
-        (b[2] - b[0]) * k > r.right() - r.left() || (b[3] - b[1]) * k > r.top() - r.bottom()
-    });
+    let big = base.iter().flat_map(|p| p.views.iter().map(|v| (v.0, &lay.papers[p.paper].reg))).any(|(i, r)| !may_fit(items[i], FINE, r));
     if big {
         return Ok((base, scales));
     }
