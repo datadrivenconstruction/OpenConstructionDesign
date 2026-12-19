@@ -65,32 +65,29 @@ fn finish_tag(b: vec4<f32>, left: bool, tag: u32) -> u32 {
     return tag;
 }
 
-// On the left side of the line between the finishes of a wall?
-fn finish_left(b: vec4<f32>, elem: u32, p: vec3<f32>) -> bool {
-    let a = finish_texel(elem, 0u);
-    return -b.y * (p.x - a.x) + b.x * (p.y - a.y) > a.w - 100.0;
-}
-
 // Realistic faces. What is the same over a whole face is found here and not per pixel:
 // - the cross face of a wall (a reveal, a free end, a top) is drawn finished, with the finish of
-//   the side it lies on instead of the bare layer. `face.x` is -1 there and the pixel finds its
-//   side, or the vertex decides for its triangle;
-// - a coloured body hands on its material layer and where its own x axis points, face = (layer, x, y).
+//   the side it lies on instead of the bare layer. `uv` hands on 100 + the distance from the line
+//   between the sides and the mark 50, or the vertex decides for its triangle;
+// - a coloured body hands on its material layer and where its own x axis points:
+//   uv = (8 * layer + 2 + x, 2 + y).
 @vertex
 fn vs_real(v: VIn) -> VOut {
     var o = xform(v);
     if (o.elem >= 0x48000000u && o.elem - 0x48000000u < 65536u) {
         let b = finish_texel(o.elem, 1u);
         if ((b.z != 0.0 || b.w != 0.0) && abs(-b.y * o.nrm.x + b.x * o.nrm.y) < 0.3) {
-            if (LOOK_FINISH) { o.face.x = -1.0; } else { o.tag = finish_tag(b, finish_left(b, o.elem, o.world), o.tag); }
+            let a = finish_texel(o.elem, 0u);
+            let across = -b.y * (o.world.x - a.x) + b.x * (o.world.y - a.y) - (a.w - 100.0);
+            if (LOOK_FINISH) { o.uv = vec2<f32>(100.0 + across, 50.0); } else { o.tag = finish_tag(b, across > 0.0, o.tag); }
         }
     }
-    if ((o.tag & 0xF0000000u) == 0x40000000u && o.face.x >= 0.0) {
+    if ((o.tag & 0xF0000000u) == 0x40000000u && o.uv.y < 10.0) {
         let ax = v.m0.xy / max(length(v.m0.xy), 1e-12);
         let x = select(vec2<f32>(1.0, 0.0), ax, dot(ax, ax) > 0.5);
         var layer = 0u;
         if (u.fx.z > 0.5) { layer = rgb_layer(o.tag); }
-        o.face = vec3<f32>(f32(layer), x);
+        o.uv = vec2<f32>(8.0 * f32(layer), 0.0) + vec2<f32>(2.0) + x;
     }
     return o;
 }
@@ -370,11 +367,8 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         return vec4<f32>(mark(srgb_to_linear(pc), n, to_eye, selected, hovered, i.elem), 1.0);
     }
     var face = i.tag;
-    let cross_face = LOOK_FINISH && i.face.x < -0.5;
-    if (cross_face) {
-        let b = finish_texel(i.elem, 1u);
-        face = finish_tag(b, finish_left(b, i.elem, i.world), i.tag);
-    }
+    let cross_face = LOOK_FINISH && i.uv.y > 10.0;
+    if (cross_face) { face = finish_tag(finish_texel(i.elem, 1u), i.uv.x > 100.0, i.tag); }
     let tag = base_tag(face);
     let v = normalize(to_eye);
     if (is_card(i.tag)) {
@@ -407,7 +401,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (part && cross_face && u.fx.z > 0.5) {
         layer = rgb_layer(face);
     } else if (part && (face & 0xF0000000u) == 0x40000000u) {
-        layer = u32(i.face.x + 0.5);
+        layer = u32(i.uv.x * 0.125);
     }
     if (layer > 0u && u.fx.z * u.fx.w > 0.5) {
         let k = layer - 1u;
@@ -432,7 +426,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
             let gr = grain_of(face, layer);
             if (gr > 0u) {
                 // along the member; its cut ends keep the plain projection
-                let ax = i.face.yz;
+                let ax = vec2<f32>(i.uv.x - 8.0 * f32(layer), i.uv.y) - vec2<f32>(2.0);
                 var dir = vec3<f32>(0.0, 0.0, 1.0);
                 if (gr == 1u) { dir = vec3<f32>(ax, 0.0); }
                 if (gr == 2u) { dir = vec3<f32>(-ax.y, ax.x, 0.0); }
