@@ -481,6 +481,9 @@ pub struct Shut {
     pub tree: usize,
     /// Straights kept for ports of the system still to be joined.
     pub kept: usize,
+    /// What bars the six ways from the start itself, +x -x +y -y +z -z: 0 nothing, the tag of an
+    /// obstacle, -1 another run, -2 the tree, -3 a way kept free, -4 the edge of the plan.
+    pub by: [i64; 6],
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

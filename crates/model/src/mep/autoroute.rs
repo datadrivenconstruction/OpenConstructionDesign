@@ -296,6 +296,63 @@ struct SlabInfo {
     z1: f64,
 }
 
+/// The straight a connector needs before a run of its own size can turn, with that run's size.
+fn way_out(p: &WorldPort) -> Option<Routed> {
+    let d = pv(p.dir);
+    let shape = match p.height {
+        Some(h) => Shape::Rect { w: p.size, h },
+        None => Shape::Round { d: p.size },
+    };
+    if d.len() < 1e-9 || !shape.valid() {
+        return None;
+    }
+    let s = Section::new(p.domain, shape);
+    let r = mep::default_bend_radius(&s, false).max(mep::default_bend_radius(&s, true));
+    let c = half(&s);
+    let a = pv(p.at);
+    Some(Routed { a, b: a + d.normalized() * (r * 1.05 + c + GAP), clearance: c, lift: c })
+}
+
+/// The ways out of connectors no run has reached yet, those of `req` aside: a run laid across one
+/// would leave its device without a connection. One too close to a connector of `req` is left
+/// out, the two devices stand where no distance can be kept.
+fn kept_ways(site: &Site, req: &NetReq) -> Vec<Routed> {
+    let cell = |p: V3| ((p.x * 100.0).round() as i64, (p.y * 100.0).round() as i64, (p.z * 100.0).round() as i64);
+    let met: std::collections::HashSet<(i64, i64, i64)> =
+        site.others.iter().flat_map(|r| [cell(r.a), cell(r.b)]).collect();
+    let taken = |p: V3| {
+        let (x, y, z) = cell(p);
+        (-1..=1).any(|i| (-1..=1).any(|j| (-1..=1).any(|k| met.contains(&(x + i, y + j, z + k)))))
+    };
+    let mut mine: std::collections::HashSet<(i64, &str)> = req.to.iter().map(|t| (t.0, t.1.as_str())).collect();
+    if let RouteFrom::Port { comp, connector } = &req.from {
+        mine.insert((*comp, connector.as_str()));
+    }
+    let (mut own, mut out) = (vec![], vec![]);
+    for ((comp, name), p) in &site.ports {
+        let Some(w) = way_out(p) else { continue };
+        if mine.contains(&(*comp, name.as_str())) {
+            own.push(w);
+        } else if !taken(w.a) {
+            out.push(w);
+        }
+    }
+    let far = |a: &Routed, b: &Routed| {
+        let c = a.clearance + b.clearance + GAP;
+        let apart = |a0: f64, a1: f64, b0: f64, b1: f64| a0.min(a1) > b0.max(b1) + c || b0.min(b1) > a0.max(a1) + c;
+        apart(a.a.x, a.b.x, b.a.x, b.b.x)
+            || apart(a.a.y, a.b.y, b.a.y, b.b.y)
+            || apart(a.a.z, a.b.z, b.a.z, b.b.z)
+            || route3d::seg_seg_dist(a.a, a.b, b.a, b.b) > c
+    };
+    out.retain(|w| own.iter().all(|o| far(w, o)));
+    // the order of a map must not reach the plan
+    out.sort_by(|a, b| {
+        a.a.x.total_cmp(&b.a.x).then(a.a.y.total_cmp(&b.a.y)).then(a.a.z.total_cmp(&b.a.z)).then(a.clearance.total_cmp(&b.clearance))
+    });
+    out
+}
+
 /// The structure and the runs around a plan, read once.
 #[derive(Clone)]
 struct Site {
@@ -1660,6 +1717,11 @@ impl Model {
                     clearance: *r,
                     lift: *r,
                 });
+            }
+        }
+        if part.is_some() {
+            for w in kept_ways(site, req) {
+                base_others.push(w);
             }
         }
         // the riser of the next storey stands on this one: no branch of its own system crosses

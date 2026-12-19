@@ -1074,17 +1074,38 @@ impl<'a> Search<'a> {
         let mut todo = vec![n0];
         seen.insert(n0, ());
         while let Some(n) = todo.pop().filter(|_| seen.len() <= POCKET) {
-            for d in (0..6u8).filter(|d| n != n0 || d0 == NONE || *d == d0) {
-                let Some(m) = self.lat.step(n, d) else { continue };
-                let size = if n == n0 { (c, c) } else { (lane.clearance, if d < 4 { lane.lift } else { lane.clearance }) };
+            for d in (0..6u8).filter(|d| n != n0 || d0 == NONE || *d != d0 ^ 1) {
+                let first = n == n0;
+                let Some(m) = self.lat.step(n, d) else {
+                    if first {
+                        out.by[d as usize] = -4;
+                    }
+                    continue;
+                };
+                let size = if first && (d0 == NONE || d == d0) { (c, c) } else { (lane.clearance, if d < 4 { lane.lift } else { lane.clearance }) };
                 let (a, b) = (self.lat.at(n), self.lat.at(m));
+                let mut bars = |by: i64| {
+                    if first {
+                        out.by[d as usize] = by;
+                    }
+                };
                 if self.crossed(n, d, size.0, size.1).is_none() {
+                    let hit = self.hits(a, b, size.0, size.1);
+                    let solid = |i: &&u32| match self.ix.obstacles[**i as usize].pass {
+                        Pass::Block => true,
+                        Pass::Slab => d < 4,
+                        Pass::Wall => false,
+                    };
+                    bars(hit.iter().find(solid).map_or(0, |i| self.ix.obstacles[*i as usize].tag));
                     out.structure += 1;
                 } else if !self.foreign.clear_but(a, b, size, None, |id| self.touching[id as usize]) {
+                    bars(-1);
                     out.others += 1;
                 } else if !self.own.clear_but(a, b, size, None, |_| false) {
+                    bars(-2);
                     out.tree += 1;
                 } else if !self.clear_of_tree(a, b, None, size) {
+                    bars(-3);
                     out.kept += 1;
                 } else if seen.insert(m, ()).is_none() {
                     todo.push(m);
