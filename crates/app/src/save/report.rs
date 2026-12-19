@@ -437,7 +437,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                             let left = egui::Layout::top_down(egui::Align::Min);
                             ui.with_layout(left, |ui| match r.id.and_then(|i| sel_of(&r.kind, i)) {
                                 Some(s) => {
-                                    if ui.link(text).clicked() {
+                                    if crate::ui_kit::link(ui, text).clicked() {
                                         pick = Some(s);
                                     }
                                 }
