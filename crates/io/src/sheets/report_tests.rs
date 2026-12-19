@@ -258,12 +258,27 @@ fn the_pages_stay_inside_the_paper_and_read_from_the_right_in_arabic() {
     for (a, b, s) in pages.iter().flatten() {
         assert!(*a >= 1.9 && *b <= 208.1, "{s}: {a}..{b}");
     }
-    let ar = lines(&document(&m, DESCRIPTION, Metric, &arabic).unwrap());
+    let doc = document(&m, DESCRIPTION, Metric, &arabic).unwrap();
+    // columns of the tables count from the right margin; one of figures is flush at its left end
+    let (mut starts, mut ends) = (vec![190.0, 132.0], vec![]);
+    for b in doc.sections.iter().flat_map(|s| doc.blocks(s, &[])) {
+        let Block::Grid { head, rows } = b else { continue };
+        let mut x = 190.0;
+        for (k, w) in col_widths(&head, &rows, 2.9, 170.0).into_iter().enumerate() {
+            match k > 0 && figures(&rows, k) {
+                true => ends.push(x - w + 3.0),
+                false => starts.push(x),
+            }
+            x -= w;
+        }
+    }
+    let ar = lines(&doc);
     let title = &ar[0][0];
     assert!((title.1 - 190.0).abs() < 0.1, "the title ends at the right margin: {title:?}");
-    for (_, b, s) in ar.iter().flatten().filter(|l| l.2.contains('م')) {
+    for (a, b, s) in ar.iter().flatten().filter(|l| l.2.contains('م')) {
         assert!(crate::pdf::first_strong_is_rtl(s), "{s} reads from the left");
-        assert!([190.0, 132.0].iter().any(|e| (b - e).abs() < 0.1), "{s} ends at {b}, off its column");
+        let flush = starts.iter().any(|e: &f64| (b - e).abs() < 0.1) || ends.iter().any(|e: &f64| (a - e).abs() < 0.1);
+        assert!(flush, "{s} stands at {a}..{b}, off its column");
     }
     for t in [&text as &dyn Fn(&str) -> String, &arabic] {
         let pdf = documents_pdf(&m, &DOCUMENTS, Metric, t).unwrap();
@@ -341,6 +356,12 @@ fn the_word_file_has_styles_numbering_contents_and_every_fact() {
     }
     assert!(parts["word/footer1.xml"].contains("NUMPAGES") && parts["word/header1.xml"].contains("A &amp; B"));
     assert!(!body.contains("<w:bidi/>"), "a left-to-right document");
+    // an imported file may carry what the project form refuses
+    let odd = "UPDATE prop SET value='Old' || char(1) || 'House' WHERE kind='project_info' AND key='name'";
+    assert_eq!(m.sql().execute(odd, []).unwrap(), 1);
+    assert!(m.project_info().unwrap().name.contains('\u{1}'));
+    let parts = word_parts(&documents_docx(&m, &DOCUMENTS, Metric, &text, "en").unwrap());
+    assert!(parts["word/document.xml"].contains("Old House"), "still a file Word can read");
 }
 
 #[test]
