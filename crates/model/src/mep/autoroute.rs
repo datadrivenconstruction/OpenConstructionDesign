@@ -2285,6 +2285,22 @@ impl Model {
             site.lay_riser(&req.name, a, b);
         }
         runs.extend(extra_runs);
+        // a leg too short for its elbows would give its corner away, and the run would cut across
+        // what lies beside it: the elbow turns tighter instead, down to the size of the section
+        for r in runs.iter_mut() {
+            let least = r.section.outer().wh().0.max(r.section.outer().wh().1);
+            for _ in 0..4 {
+                let short = matches!(
+                    ddc_geom::mep::route_rolled(&r.pts(), &|u| r.radius(u), (0.0, 0.0), r.roll),
+                    Err(ddc_geom::mep::RouteError::TooShort { .. })
+                );
+                let rad = r.radius(false).max(r.radius(true)) * 0.75;
+                if !short || rad < least {
+                    break;
+                }
+                r.bend = Some(rad);
+            }
+        }
         if req.flat {
             for r in &mut runs {
                 let tight = flat_bend(&r.section);
@@ -2736,10 +2752,14 @@ fn finish(site: &Site, out: &mut Planned) {
                 let open = s.holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y);
                 let apart: Vec<(V2, V2)> =
                     s.holes.iter().copied().filter(|h| h.0.x >= hi.x || lo.x >= h.1.x || h.0.y >= hi.y || lo.y >= h.1.y).collect();
-                if !open && inside(&s.ring, mid) {
-                    if let Some((lo, hi)) = within(&s.ring, &apart, mid, lo, hi) {
-                        holes.push((s.id, lo, hi));
-                    }
+                let cut = if !open && inside(&s.ring, mid) { within(&s.ring, &apart, mid, lo, hi) } else { None };
+                if let Some((lo, hi)) = cut {
+                    holes.push((s.id, lo, hi));
+                } else if !open && std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                    eprintln!(
+                        "MEP-NOHOLE slab {} rect {:.3?} {:.3?} inside {} holes {:.3?} outline {:.3?}",
+                        s.id, lo, hi, inside(&s.ring, mid), s.holes, s.ring
+                    );
                 }
             }
         }

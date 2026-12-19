@@ -55,9 +55,10 @@ mod assume {
     /// Clear height kept under ceiling terminals, and the least void over them, m.
     pub const CLEAR: f64 = 2.1;
     pub const VOID: f64 = 0.15;
-    /// Ceiling terminals of a tall room hang this far under its beams: half the widest main
-    /// (0.63 m) and its gap above them, then the elbow and the straight of their own duct (0.4 m).
-    pub const HANG: f64 = 0.63 / 2.0 + 0.05 + 1.5 * 0.4 * (1.0 + 1.05);
+    /// Ceiling terminals of a tall room hang this far under its beams: the supply main (0.63 m)
+    /// with its gap, the extract main under it (half of it) with its gap, then the elbow and the
+    /// straight of their own duct (0.4 m).
+    pub const HANG: f64 = 0.63 + 0.05 + 0.63 / 2.0 + 0.05 + 1.5 * 0.4 * (1.0 + 1.05);
     /// Fall of drains, percent.
     pub const FALL: f64 = 2.0;
     /// Drains farther apart than this in plan get a stack of their own, m.
@@ -852,7 +853,9 @@ impl Run<'_, '_, '_> {
             r.slope = assume::FALL;
             // mains keep their height under the beams; where two meet, one passes at another of
             // the heights between the slab and the terminals
-            let layer = l.soffit - n.depth;
+            // in a tall room the extract main passes under the supply main, not beside it
+            let under = if n.kind == SystemKind::ReturnAir && l.soffit - l.z > assume::TALL { 3.0 * n.half + 0.12 } else { 0.0 };
+            let layer = l.soffit - n.depth - under;
             let floor = l.z + l.drop;
             let planes = (((l.under - 0.12 - floor - 0.1) / HOP).floor().max(0.0) as usize).min(7);
             r.part = Some(LayoutPart {

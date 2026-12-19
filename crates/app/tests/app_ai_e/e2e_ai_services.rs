@@ -145,6 +145,9 @@ fn score(m: &Model, s: &mut Score) {
         two.sort();
         *s.crossed.entry(two.join(" / ")).or_default() += 1;
         s.places.push(format!("crossing {two:?} {:?} {:?} {:.2?} {:.2?}", h.a, h.b, h.lo, h.hi));
+        for k in [&h.a, &h.b].into_iter().filter(|k| k.0 == "slab") {
+            s.places.push(format!("slab {} outline and holes {:.2?}", k.1, m.slab_rings(k.1).ok()));
+        }
         if s.first.len() < 20 {
             s.first.push(format!("crossing {two:?} {:?} {:?} {:.5} m3 level {:?} {:.2?} {:.2?}", h.a, h.b, h.volume, h.level, h.lo, h.hi));
         }
