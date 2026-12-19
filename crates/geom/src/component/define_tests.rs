@@ -94,6 +94,7 @@ fn table() -> FamilyDef {
             },
             void: false,
             cuts: vec![],
+            inside: None,
             material: Some(s("Finish")),
             pattern: None,
             detail: vec![],

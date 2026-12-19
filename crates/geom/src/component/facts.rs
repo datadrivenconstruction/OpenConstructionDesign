@@ -317,7 +317,7 @@ fn floating(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
     }
 }
 
-fn crossing(b: &Built, bs: &[Body], out: &mut Vec<String>) {
+fn crossing(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
     let size = |i: usize| b.parts[bs[i].part].volume;
     let mut work = OVERLAP_WORK;
     let mut seen: Vec<(&str, &str)> = vec![];
@@ -343,8 +343,12 @@ fn crossing(b: &Built, bs: &[Body], out: &mut Vec<String>) {
             seen.push((na, nb));
             let share = crate::gsolid_vol::intersect_volume(&bs[l].mesh, &bs[s].mesh).abs() / size(s);
             let (sn, ln) = (&b.parts[bs[s].part].name, &b.parts[bs[l].part].name);
+            let meant = f.solids.iter().any(|x| &x.name == sn && x.inside.as_deref() == Some(ln.as_str()));
+            if meant {
+                continue;
+            }
             if share > 0.99 {
-                found.push((share, format!("part {sn} lies wholly inside {ln}: it cannot be seen unless {ln} is glass; hollow {ln} out or move {sn} to its surface")));
+                found.push((share, format!("part {sn} lies wholly inside {ln}: it cannot be seen unless {ln} is glass; hollow {ln} out, move {sn} to its surface, or say inside: {ln} when it belongs there")));
             } else if share > 0.5 {
                 found.push((share, format!("part {sn} crosses {ln}: {:.0} % of it is inside", share * 100.0)));
             }
@@ -531,7 +535,7 @@ pub fn facts(f: &Family) -> Facts {
         let bs = bodies(b);
         step("parts that float", &mut check, &mut skipped, |c| floating(f, b, &bs, c));
         step("cuts that cut nothing", &mut check, &mut skipped, |c| empty_cuts(f, r, &bs, c));
-        step("parts that cross", &mut check, &mut skipped, |c| crossing(b, &bs, c));
+        step("parts that cross", &mut check, &mut skipped, |c| crossing(f, b, &bs, c));
     }
     let gone: Vec<String> = never
         .into_iter()
@@ -572,6 +576,9 @@ fn empty_cuts(f: &Family, r: &Resolved, bs: &[Body], out: &mut Vec<String>) {
         }
     }
 }
+
+#[path = "expect.rs"]
+pub mod expect;
 
 #[cfg(test)]
 #[path = "facts_tests.rs"]

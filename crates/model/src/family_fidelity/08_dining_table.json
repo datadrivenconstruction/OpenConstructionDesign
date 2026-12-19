@@ -1,0 +1,158 @@
+{
+ "request": "Dining table 1600 long (x), 900 deep (y) and 750 high, with an oak top 30 mm thick. Four square legs of 60 x 60 mm in black steel, each set in 50 mm from the nearest long and short edges of the top, reaching from the floor to the underside of the top. The length is the parameter to change; also make an 1800 type.",
+ "expect": {
+  "size": [
+   1600,
+   900,
+   750
+  ],
+  "parts": {
+   "top": {
+    "count": 1,
+    "each": [
+     30,
+     900,
+     1600
+    ],
+    "material": "oak"
+   },
+   "leg": {
+    "count": 4,
+    "each": [
+     60,
+     60,
+     720
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "leg",
+    "top"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 1800
+    },
+    "size": [
+     1800,
+     900,
+     750
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Dining table",
+  "category": "furniture",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 1600,
+    "min": 1200,
+    "max": 2400
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 900,
+    "min": 700,
+    "max": 1100
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 750
+   },
+   {
+    "name": "TopT",
+    "type": "length",
+    "default": 30
+   },
+   {
+    "name": "Leg",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "Inset",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "Top",
+    "type": "material",
+    "default": "Oak"
+   },
+   {
+    "name": "LegMat",
+    "type": "material",
+    "default": "Black steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Top",
+    "extrude": {
+     "rect": [
+      "-Length/2",
+      0,
+      "Length/2",
+      "Depth"
+     ]
+    },
+    "z": [
+     "Height-TopT",
+     "Height"
+    ],
+    "mat": "Top"
+   },
+   {
+    "name": "Legs",
+    "extrude": {
+     "rect": [
+      "-Length/2+Inset",
+      "Inset",
+      "-Length/2+Inset+Leg",
+      "Inset+Leg"
+     ]
+    },
+    "z": [
+     0,
+     "Height-TopT"
+    ],
+    "mat": "LegMat",
+    "pattern": "array(2, Length - 2 * Inset - Leg, 0mm, 0mm) array(2, 0mm, Depth - 2 * Inset - Leg, 0mm)"
+   }
+  ],
+  "symbols": [
+   {
+    "rect": [
+     "-Length/2",
+     0,
+     "Length/2",
+     "Depth"
+    ]
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "1600": [
+     1600
+    ],
+    "1800": [
+     1800
+    ]
+   }
+  }
+ }
+}

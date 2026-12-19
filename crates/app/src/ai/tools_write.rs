@@ -1814,7 +1814,10 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
 /// A family from structured JSON. It lands as a draft: the person promotes it. Library parts and
 /// a size table are expanded, trivial slips repaired, and every problem is answered at once.
 fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let prepared = ddc_model::family_compose::prepare(&a["family"]);
+    // what the request measures is checked against the build, it is no part of the definition
+    let mut family = a["family"].clone();
+    let expect = family.as_object_mut().and_then(|o| o.remove("expect"));
+    let prepared = ddc_model::family_compose::prepare(&family);
     if !prepared.ok() {
         return Err(prepared.problems_text());
     }
@@ -1839,7 +1842,7 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             done.reply.text = format!("{head}{sep}\"repaired\":{}}}", json!(prepared.repairs));
         }
     }
-    super::fam_facts::add(c, &name, &mut done);
+    super::fam_facts::add(c, &name, &mut done, expect.as_ref());
     Ok(done)
 }
 

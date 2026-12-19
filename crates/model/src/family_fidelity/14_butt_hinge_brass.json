@@ -1,0 +1,175 @@
+{
+ "request": "Butt hinge as a loose fitting, polished brass: two flat leaves of 30 x 75 mm and 2 mm thickness lying in the plane y = 0 (y from -1 to 1) either side of a barrel of 10 mm diameter and 75 mm height whose axis is the z axis through the origin (leaves x from -35 to -5 and 5 to 35, z from 0 to 75). Each leaf has three stainless steel countersunk screw heads of 5 mm diameter and 1 mm height on its +y face, at 12.5, 37.5 and 62.5 mm height and 20 mm from the barrel axis. The height is the parameter; also a 100 mm type (screws then at one sixth, half and five sixths of the height).",
+ "expect": {
+  "size": [
+   70,
+   10,
+   75
+  ],
+  "parts": {
+   "leaf": {
+    "count": 2,
+    "each": [
+     2,
+     30,
+     75
+    ],
+    "material": "brass"
+   },
+   "barrel": {
+    "count": 1,
+    "each": [
+     10,
+     10,
+     75
+    ],
+    "material": "brass"
+   },
+   "screw": {
+    "count": 6,
+    "each": [
+     1,
+     5,
+     5
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "leaf",
+    "barrel"
+   ],
+   [
+    "screw",
+    "leaf"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 100
+    },
+    "size": [
+     70,
+     10,
+     100
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Butt hinge",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 75,
+    "min": 50,
+    "max": 150
+   },
+   {
+    "name": "LeafW",
+    "type": "length",
+    "default": 30
+   },
+   {
+    "name": "LeafT",
+    "type": "length",
+    "default": 2
+   },
+   {
+    "name": "BarrelD",
+    "type": "length",
+    "default": 10
+   },
+   {
+    "name": "ScrewD",
+    "type": "length",
+    "default": 5
+   },
+   {
+    "name": "ScrewT",
+    "type": "length",
+    "default": 1
+   },
+   {
+    "name": "Brass",
+    "type": "material",
+    "default": "Polished brass"
+   },
+   {
+    "name": "Screw",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Leaves",
+    "extrude": {
+     "rect": [
+      "-BarrelD/2-LeafW",
+      "-LeafT/2",
+      "-BarrelD/2",
+      "LeafT/2"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Brass",
+    "pattern": "array(2, BarrelD + LeafW, 0mm, 0mm)"
+   },
+   {
+    "name": "Barrel",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "BarrelD/2"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Brass"
+   },
+   {
+    "name": "Screws",
+    "extrude": {
+     "circle": [
+      -20,
+      "Height/6",
+      "ScrewD/2"
+     ]
+    },
+    "z": [
+     "LeafT/2",
+     "LeafT/2+ScrewT"
+    ],
+    "mat": "Screw",
+    "dir": "y",
+    "pattern": "array(2, 40mm, 0mm, 0mm) array(3, 0mm, 0mm, Height / 3)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "75": [
+     75
+    ],
+    "100": [
+     100
+    ]
+   }
+  }
+ }
+}

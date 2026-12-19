@@ -107,6 +107,8 @@ pub struct FormDef {
     pub void: bool,
     /// What a void cuts (`Solid::cuts`); empty: the rule of the host.
     pub cuts: Vec<String>,
+    /// The body this one lies in on purpose (`Solid::inside`).
+    pub inside: Option<String>,
     /// Material parameter name.
     pub material: Option<String>,
     /// Placement clauses as in the text (`repeat::WORDS`): `grid(2, 4, 100mm, 80mm)`, `mirror(x, 0)`.
@@ -891,6 +893,9 @@ impl FormDef {
         }
         if !self.shell.is_empty() {
             s.push_str(&format!(" shell({})", self.shell.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
+        }
+        if let Some(n) = &self.inside {
+            s.push_str(&format!(" inside({n})"));
         }
         if self.void {
             s.push_str(" void");

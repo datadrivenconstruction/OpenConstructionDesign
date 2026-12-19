@@ -1,0 +1,266 @@
+{
+ "request": "Double glass entrance door for a wall, anodised aluminium: outer frame 1600 wide and 2100 high, frame profile 70 mm wide and 100 mm deep. Two leaves of 730 x 2030 mm, 40 mm thick, built as 50 mm wide frames, standing on the floor and meeting at the middle; each holds one tempered glass pane of 10 mm thickness inset 50 mm from every leaf edge (630 x 1930). On each leaf a vertical pull handle of 25 mm round stainless steel tube, 600 mm long and centred at 1050 mm height, sits 60 mm from the middle on the room side (+y). Offer a 1800 wide type too.",
+ "expect": {
+  "size": [
+   1600,
+   100,
+   2100
+  ],
+  "parts": {
+   "leaf": {
+    "count": 2,
+    "each": [
+     40,
+     730,
+     2030
+    ],
+    "material": "aluminium"
+   },
+   "glass": {
+    "count": 2,
+    "each": [
+     10,
+     630,
+     1930
+    ],
+    "material": "glass"
+   },
+   "handle": {
+    "count": 2,
+    "each": [
+     25,
+     25,
+     600
+    ],
+    "material": "steel",
+    "center": [
+     null,
+     null,
+     1050
+    ],
+    "side": "+y"
+   }
+  },
+  "touch": [
+   [
+    "glass",
+    "leaf"
+   ],
+   [
+    "leaf",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 1800
+    },
+    "size": [
+     1800,
+     100,
+     2100
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Double glass door",
+  "category": "door",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 1600,
+    "min": 1200,
+    "max": 2400
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 2100,
+    "min": 1900,
+    "max": 2600
+   },
+   {
+    "name": "FrameW",
+    "type": "length",
+    "default": 70
+   },
+   {
+    "name": "FrameD",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "LeafT",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "Rail",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "GlassT",
+    "type": "length",
+    "default": 10
+   },
+   {
+    "name": "LW",
+    "type": "length",
+    "formula": "(Width - 2 * FrameW) / 2"
+   },
+   {
+    "name": "Frame",
+    "type": "material",
+    "default": "Anodised aluminium"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Tempered glass"
+   },
+   {
+    "name": "Hardware",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Opening",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      -500,
+      "Width/2",
+      500
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "void": true
+   },
+   {
+    "name": "Frame",
+    "extrude": {
+     "poly": [
+      [
+       "-Width/2",
+       0
+      ],
+      [
+       "-Width/2+FrameW",
+       0
+      ],
+      [
+       "-Width/2+FrameW",
+       "Height-FrameW"
+      ],
+      [
+       "Width/2-FrameW",
+       "Height-FrameW"
+      ],
+      [
+       "Width/2-FrameW",
+       0
+      ],
+      [
+       "Width/2",
+       0
+      ],
+      [
+       "Width/2",
+       "Height"
+      ],
+      [
+       "-Width/2",
+       "Height"
+      ]
+     ]
+    },
+    "z": [
+     "-FrameD/2",
+     "FrameD/2"
+    ],
+    "mat": "Frame",
+    "dir": "y"
+   },
+   {
+    "name": "Leaf",
+    "extrude": {
+     "frame": [
+      "-Width/2+FrameW",
+      0,
+      "-Width/2+FrameW+LW",
+      "Height-FrameW",
+      "Rail"
+     ]
+    },
+    "z": [
+     "-LeafT/2",
+     "LeafT/2"
+    ],
+    "mat": "Frame",
+    "dir": "y",
+    "pattern": "array(2, LW, 0mm, 0mm)"
+   },
+   {
+    "name": "Glass",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW+Rail",
+      "Rail",
+      "-Width/2+FrameW+LW-Rail",
+      "Height-FrameW-Rail"
+     ]
+    },
+    "z": [
+     "-GlassT/2",
+     "GlassT/2"
+    ],
+    "mat": "Glass",
+    "dir": "y",
+    "pattern": "array(2, LW, 0mm, 0mm)"
+   },
+   {
+    "name": "PullHandle",
+    "extrude": {
+     "circle": [
+      -60,
+      37.5,
+      12.5
+     ]
+    },
+    "z": [
+     750,
+     1350
+    ],
+    "mat": "Hardware",
+    "pattern": "array(2, 120mm, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width",
+    "Height"
+   ],
+   "rows": {
+    "1600x2100": [
+     1600,
+     2100
+    ],
+    "1800x2100": [
+     1800,
+     2100
+    ]
+   }
+  }
+ }
+}

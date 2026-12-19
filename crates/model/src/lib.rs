@@ -170,6 +170,7 @@ mod family_part;
 mod family_define;
 pub mod family_coverage;
 pub mod family_range;
+pub mod family_fidelity;
 mod family_params;
 mod family_edit;
 mod fastload;

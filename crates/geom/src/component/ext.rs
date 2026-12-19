@@ -600,6 +600,13 @@ impl Ext {
                 || f.connectors.iter().any(|c| c.name == n)
         };
         repeat::check(&self.groups, &member, &|n| member(n) || known_geo(n)).map_err(|(n, m)| err(&n, m))?;
+        for s in f.solids.iter() {
+            let Some(n) = &s.inside else { continue };
+            if !f.solids.iter().any(|o| !o.void && &o.name == n && o.name != s.name) {
+                let bodies = f.solids.iter().filter(|o| !o.void && o.name != s.name).map(|o| o.name.as_str()).take(12).collect::<Vec<_>>().join(", ");
+                return Err(err(&s.name, format!("inside: no body {n} to lie in; the bodies are {bodies}")));
+            }
+        }
         for s in f.solids.iter().filter(|s| s.void) {
             for n in s.cuts.iter().flatten() {
                 let bodies = || f.solids.iter().filter(|s| !s.void).map(|s| s.name.as_str()).take(12).collect::<Vec<_>>().join(", ");

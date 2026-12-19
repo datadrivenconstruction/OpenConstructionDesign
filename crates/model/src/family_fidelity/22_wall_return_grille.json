@@ -1,0 +1,222 @@
+{
+ "request": "Return air wall grille, aluminium: outer frame 500 wide and 300 high, 25 mm deep (y 0 to 25), frame bars 20 mm wide. Inside it nine fixed horizontal fins of 3 mm height and 25 mm depth running the full clear width of 460 mm, the first with its lower edge 30 mm above the bottom of the grille and then every 30 mm. Behind the frame a duct spigot box of 400 x 200 mm, centred on the grille, 50 mm deep (y 25 to 75), with a duct connector on its back face pointing +y. Width is a parameter; 600 wide as a second type.",
+ "expect": {
+  "size": [
+   500,
+   75,
+   300
+  ],
+  "parts": {
+   "frame": {
+    "count": 1,
+    "each": [
+     25,
+     300,
+     500
+    ],
+    "material": "alumin"
+   },
+   "fin": {
+    "count": 9,
+    "each": [
+     3,
+     25,
+     460
+    ]
+   },
+   "spigot": {
+    "count": 1,
+    "each": [
+     50,
+     200,
+     400
+    ],
+    "side": "+y"
+   }
+  },
+  "touch": [
+   [
+    "fin",
+    "frame"
+   ],
+   [
+    "spigot",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 600
+    },
+    "size": [
+     600,
+     75,
+     300
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Wall return grille",
+  "category": "air_terminal",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 500,
+    "min": 300,
+    "max": 1000
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 300,
+    "min": 200,
+    "max": 600
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 25
+   },
+   {
+    "name": "FrameW",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "FinT",
+    "type": "length",
+    "default": 3
+   },
+   {
+    "name": "FinPitch",
+    "type": "length",
+    "default": 30
+   },
+   {
+    "name": "FinStart",
+    "type": "length",
+    "default": 30
+   },
+   {
+    "name": "Fins",
+    "type": "int",
+    "default": 9,
+    "min": 3,
+    "max": 15
+   },
+   {
+    "name": "SpigotW",
+    "type": "length",
+    "default": 400
+   },
+   {
+    "name": "SpigotH",
+    "type": "length",
+    "default": 200
+   },
+   {
+    "name": "SpigotD",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Anodised aluminium"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Frame",
+    "extrude": {
+     "frame": [
+      "-Width/2",
+      0,
+      "Width/2",
+      "Height",
+      "FrameW"
+     ]
+    },
+    "z": [
+     0,
+     "Depth"
+    ],
+    "mat": "Alu",
+    "dir": "y"
+   },
+   {
+    "name": "Fins",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW",
+      "FinStart",
+      "Width/2-FrameW",
+      "FinStart+FinT"
+     ]
+    },
+    "z": [
+     0,
+     "Depth"
+    ],
+    "mat": "Alu",
+    "dir": "y",
+    "pattern": "array(Fins, 0mm, 0mm, FinPitch)"
+   },
+   {
+    "name": "Spigot",
+    "extrude": {
+     "rect": [
+      "-SpigotW/2",
+      "(Height-SpigotH)/2",
+      "SpigotW/2",
+      "(Height+SpigotH)/2"
+     ]
+    },
+    "z": [
+     "Depth",
+     "Depth+SpigotD"
+    ],
+    "mat": "Alu",
+    "dir": "y"
+   }
+  ],
+  "connectors": [
+   {
+    "name": "Duct",
+    "kind": "duct",
+    "at": [
+     0,
+     "Depth+SpigotD",
+     "Height/2"
+    ],
+    "dir": [
+     0,
+     1,
+     0
+    ],
+    "size": "SpigotW",
+    "height": "SpigotH",
+    "system": "return_air",
+    "side": "outlet"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "500": [
+     500
+    ],
+    "600": [
+     600
+    ]
+   }
+  }
+ }
+}

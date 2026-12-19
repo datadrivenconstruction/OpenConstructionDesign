@@ -1,0 +1,174 @@
+{
+ "request": "Shelf angle bracket for a wall, zinc plated steel plate 4 mm thick and 40 mm wide, centred on x = 0. Upright leg against the wall (y 0 to 4) 150 mm high from z = 0; the arm lies on top of it, flush with the upper end: z from 146 to 150, 200 mm long out from the wall. Two stainless steel pan head screws of 8 mm diameter and 3 mm height sit on the room face of the upright at 40 and 110 mm height, on the centre line. Arm length as parameter, 250 as second type.",
+ "expect": {
+  "size": [
+   40,
+   200,
+   150
+  ],
+  "parts": {
+   "upright": {
+    "count": 1,
+    "each": [
+     4,
+     40,
+     150
+    ],
+    "material": "steel"
+   },
+   "arm": {
+    "count": 1,
+    "each": [
+     4,
+     40,
+     200
+    ]
+   },
+   "screw": {
+    "count": 2,
+    "each": [
+     3,
+     8,
+     8
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "screw",
+    "upright"
+   ],
+   [
+    "arm",
+    "upright"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "ArmLen": 250
+    },
+    "size": [
+     40,
+     250,
+     150
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Shelf angle bracket",
+  "category": "generic",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "ArmLen",
+    "type": "length",
+    "default": 200,
+    "min": 100,
+    "max": 400
+   },
+   {
+    "name": "UpH",
+    "type": "length",
+    "default": 150
+   },
+   {
+    "name": "Wd",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "T",
+    "type": "length",
+    "default": 4
+   },
+   {
+    "name": "ScrewD",
+    "type": "length",
+    "default": 8
+   },
+   {
+    "name": "ScrewH",
+    "type": "length",
+    "default": 3
+   },
+   {
+    "name": "Plate",
+    "type": "material",
+    "default": "Zinc plated steel"
+   },
+   {
+    "name": "ScrewMat",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Upright",
+    "extrude": {
+     "rect": [
+      "-Wd/2",
+      0,
+      "Wd/2",
+      "T"
+     ]
+    },
+    "z": [
+     0,
+     "UpH"
+    ],
+    "mat": "Plate"
+   },
+   {
+    "name": "Arm",
+    "extrude": {
+     "rect": [
+      "-Wd/2",
+      0,
+      "Wd/2",
+      "ArmLen"
+     ]
+    },
+    "z": [
+     "UpH-T",
+     "UpH"
+    ],
+    "mat": "Plate"
+   },
+   {
+    "name": "Screws",
+    "extrude": {
+     "circle": [
+      0,
+      40,
+      "ScrewD/2"
+     ]
+    },
+    "z": [
+     "T",
+     "T+ScrewH"
+    ],
+    "mat": "ScrewMat",
+    "dir": "y",
+    "pattern": "array(2, 0mm, 0mm, 70mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "ArmLen"
+   ],
+   "rows": {
+    "200": [
+     200
+    ],
+    "250": [
+     250
+    ]
+   }
+  }
+ }
+}
