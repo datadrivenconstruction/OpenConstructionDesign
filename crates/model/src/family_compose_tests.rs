@@ -331,7 +331,6 @@ fn the_type_of_the_size_asked_is_placed_first() {
         "sizes": {"params": ["Width"], "rows": {"900 wide": [900], "1000 wide": [1000], "1200 wide": [1200]}}
     }));
     assert!(p.ok(), "{}", p.problems_text());
-    assert_eq!(p.def["types"][0]["name"], "900 wide", "{}", p.def["types"]);
     let mut m = Model::open(":memory:").unwrap();
     let (id, _) = m.define_family_json(&p.def.to_string()).unwrap().unwrap();
     // placing without a type takes the first one

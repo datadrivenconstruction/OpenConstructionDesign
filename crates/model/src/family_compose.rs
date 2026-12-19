@@ -845,41 +845,6 @@ fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
     }
 }
 
-/// The type whose values are the defaults goes first: the defaults are the size asked, and the
-/// first type is what is placed. A JSON map of size rows comes in name order, so "1000" before "900".
-fn asked_type_first(o: &mut Map<String, J>, p: &mut Prepared) {
-    fn num(v: &J) -> Option<(f64, String)> {
-        let t = match v {
-            J::Number(n) => return n.as_f64().map(|x| (x, String::new())),
-            J::String(s) => s.trim().to_lowercase(),
-            _ => return None,
-        };
-        let cut = t.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '+'))).unwrap_or(t.len());
-        Some((t[..cut].parse().ok()?, t[cut..].trim().to_string()))
-    }
-    let same = |a: &J, b: &J| match (num(a), num(b)) {
-        (Some((x, u)), Some((y, w))) => (x - y).abs() < 1e-9 && (u == w || u.is_empty() || w.is_empty()),
-        _ => a == b,
-    };
-    let defaults: Vec<(String, J)> = o
-        .get("params")
-        .and_then(J::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|q| Some((q.get("name")?.as_str()?.to_string(), q.get("default").filter(|d| !d.is_null())?.clone())))
-        .collect();
-    let Some(types) = list_mut(o, "types") else { return };
-    let asked = |t: &J| {
-        let Some(v) = t.get("values").and_then(J::as_object) else { return false };
-        !v.is_empty() && v.iter().all(|(k, x)| defaults.iter().find(|d| &d.0 == k).is_none_or(|d| same(&d.1, x)))
-    };
-    let Some(k) = types.iter().position(asked).filter(|k| *k > 0) else { return };
-    let t = types.remove(k);
-    let name = t.get("name").and_then(J::as_str).unwrap_or("?").to_string();
-    types.insert(0, t);
-    p.repairs.push(format!("type {name} first: its values are the defaults"));
-}
-
 fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
     /// Adds `u` to each bare non-zero number (`None`: only lists it).
     fn walk(v: &mut J, u: Option<&str>, path: String, out: &mut Vec<(String, String)>) {
@@ -1477,7 +1442,6 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
     fill_defaults(o, p);
     part_names(o, p);
     bare_numbers(o, unit, p);
-    asked_type_first(o, p);
     fix_case(o, p);
     org
 }

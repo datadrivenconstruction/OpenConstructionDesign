@@ -855,10 +855,26 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
 /// Accepted draft: family id and where each limited parameter's sweep breaks.
 pub type Defined = Result<(i64, Vec<SweepRow>), Rejection>;
 
+/// The type whose values are the defaults placed first: the defaults are the size asked, and a
+/// family is placed with its first type. Size rows read from a JSON map come in name order.
+fn asked_first(d: &FamilyDef) -> FamilyDef {
+    let mut d = d.clone();
+    let asked = |t: &define::TypeDef| {
+        !t.values.is_empty()
+            && t.values.iter().all(|(k, v)| d.params.iter().find(|p| &p.name == k).is_none_or(|p| p.default.as_ref().is_none_or(|x| x == v)))
+    };
+    if let Some(k) = d.types.iter().position(asked).filter(|k| *k > 0) {
+        let t = d.types.remove(k);
+        d.types.insert(0, t);
+    }
+    d
+}
+
 impl Model {
     /// Validates, flex-checks and stores a program-defined family as a draft (one undo step).
     /// A refusal is returned as `Ok(Err(..))`; `Err` is a storage failure.
     pub fn define_family(&mut self, d: &FamilyDef) -> Result<Defined, Error> {
+        let d = &asked_first(d);
         let a = match define::define(d) {
             Ok(a) => a,
             Err(r) => return Ok(Err(r)),
