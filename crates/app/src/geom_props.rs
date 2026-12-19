@@ -32,6 +32,8 @@ pub enum Unit {
     Pct,
     /// Whole number of items, at least one.
     Count,
+    /// 0 or 1, a check box.
+    Flag,
     /// Row id in this type table.
     Type(&'static str),
     /// Index into these i18n keys.
@@ -127,7 +129,6 @@ pub const ELSEWHERE: &[(&str, &str, &str)] = &[
     ("stair", "origin", "move grip"),
     ("stair", "angle", "rotate grip"),
     ("stair", "material", "not geometry"),
-    ("stair", "post", "chosen when placed: a core up to 0.2 m stands on a post"),
     ("railing", "level", "railing tool"),
     ("railing", "host", "vertex grips"),
     ("railing", "material", "not geometry"),
@@ -1170,6 +1171,17 @@ pub fn rows() -> Vec<Row> {
             pair(stair_turn_get, stair_turn_set),
         ),
         row(
+            "stair",
+            "geom.spiral_post",
+            Unit::Flag,
+            (0.0, 1.0),
+            1.0,
+            Scene,
+            &["post", "spiral_post"],
+            true,
+            pair(stair_post_get, stair_post_set),
+        ),
+        row(
             "railing",
             "geom.height",
             Unit::Len,
@@ -1431,6 +1443,23 @@ fn stair_turn_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     m.update_stair(id, &s)
 }
 
+/// Only a spiral whose core is narrow enough for a post has the row.
+fn stair_post_get(m: &Model, id: i64) -> Result<f64, Error> {
+    let s = m.stair(id)?;
+    if s.shape.takes_post() {
+        Ok(f64::from(u8::from(s.post)))
+    } else {
+        Err(Error::Invalid("only a spiral stair with a core up to 0.2 m has a post".into()))
+    }
+}
+
+fn stair_post_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
+    stair_post_get(m, id)?;
+    let mut s = m.stair(id)?;
+    s.post = v >= 0.5;
+    m.update_stair(id, &s)
+}
+
 fn no_stringer() -> Error {
     Error::Invalid("stair has no stringer".into())
 }
@@ -1497,6 +1526,13 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &Row, id: i64, known: Option<f64>
         }
         Unit::Pct => ui_kit::kv_field(ui, key, &label, &mut v, ui_kit::NumKind::PCT, r.lo, r.hi, "%"),
         Unit::Count => ui_kit::kv_field(ui, key, &label, &mut v, ui_kit::NumKind::COUNT, r.lo, r.hi, ""),
+        Unit::Flag => match ui_kit::kv_check(ui, &label, Some(v >= 0.5)) {
+            Some(on) => {
+                v = f64::from(u8::from(on));
+                true
+            }
+            None => false,
+        },
         Unit::Type(table) => {
             let tk = egui::Id::new(("geom_props.types", table));
             let opts = match ui
@@ -2129,6 +2165,7 @@ fn multi_row(
             ui.data_mut(|d| d.insert_temp(key, (rev, buf)));
             out
         }
+        Unit::Flag => ui_kit::kv_check(ui, &label, common.map(|v| v >= 0.5)).map(|on| f64::from(u8::from(on))),
         Unit::Type(table) => {
             let opts = type_options(&ed.model, table);
             let name = match common {

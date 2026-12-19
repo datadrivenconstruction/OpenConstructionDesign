@@ -185,8 +185,8 @@ fn host_of(db: &Connection, t: Target, all: &[Target]) -> Result<Option<(String,
     Ok(match t {
         Target::Footing(id) => one("SELECT col FROM iso_footing WHERE id=?1", id)?
             .map(|c| (format!("footing {id} stands under"), format!("column {c}"))),
-        Target::Railing(id) => one("SELECT stair FROM railing WHERE id=?1", id)?
-            .map(|s| (format!("railing {id} stands on"), format!("stair {s}"))),
+        Target::Railing(id) => crate::edge_host::host_of(db, id)?
+            .map(|(k, h)| (format!("railing {id} stands on"), format!("{k} {h}"))),
         Target::Brace(id) => {
             let (ha, ra, hb, rb): Ends = db.query_row(
                 "SELECT host_a,ref_a,host_b,ref_b FROM brace WHERE id=?1",

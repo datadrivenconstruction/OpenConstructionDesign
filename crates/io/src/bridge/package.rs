@@ -298,7 +298,7 @@ fn unique_name() -> String {
             .unwrap_or_default()
             .as_nanos(),
     );
-    format!("ddc-bridge-run-{}-{:016x}", std::process::id(), h.finish())
+    format!("ddc-bridge-run-{}-{:016x}", ddc_model::process_id(), h.finish())
 }
 
 /// Folder only the current user can open (Windows: protected DACL with one ACE for the user's SID;
@@ -389,7 +389,7 @@ fn create_private_dir(p: &Path) -> std::io::Result<()> {
 
 /// Copies the listed files into a fresh private folder, locks and hashes the copies.
 pub fn stage(v: &Verified, deadline: Option<Instant>) -> Result<Staged, String> {
-    let dir = std::env::temp_dir().join(unique_name());
+    let dir = ddc_model::temp_dir().join(unique_name());
     create_private_dir(&dir).map_err(|e| format!("private folder: {e}"))?;
     let mut st = Staged {
         exe: dir.join(&v.manifest.exe),

@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Edytor się zatrzymał",
+ "web_stop.kept": "Błąd wewnętrzny zatrzymał edytor. Odśwież stronę, aby kontynuować; jeśli zmiany nie były jeszcze zapisane, potem zostanie zaproponowana ich ostatnia kopia.",
+ "web_stop.lost": "Błąd wewnętrzny zatrzymał edytor. Odśwież stronę, aby uruchomić go ponownie. Zmiany od ostatniego eksportu przepadły.",
+ "web_stop.reload": "Odśwież"
+}

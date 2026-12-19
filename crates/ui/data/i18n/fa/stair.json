@@ -11,6 +11,11 @@
  "stair.broken": "این پله با ترازهایش جور نیست",
  "railing.host_stair": "میزبانی‌شده روی پلهٔ {id}",
  "railing.host_path": "نرده با طرح اولیه",
+ "railing.host_ramp": "میزبانی‌شده روی رمپ {id}",
+ "railing.host_floor": "میزبانی‌شده روی کف {id}",
+ "railing.follows_host": "از میزبان خود پیروی می‌کند: برای تغییر مسیر، میزبان را ویرایش کنید",
+ "railing.select_host": "انتخاب میزبان",
+ "railing.edge_gone": "نرده‌هایی که در جای خود ماندند، چون لبهٔ آن‌ها دیگر وجود ندارد: {n}",
  "railing.length": "طول",
  "stair.deleted_with": "همراه با {n} نردهٔ میزبان"
 }

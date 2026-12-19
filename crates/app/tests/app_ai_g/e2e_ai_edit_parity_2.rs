@@ -33,7 +33,8 @@ fn stored(ed: &Editor, table: &str) -> Vec<String> {
 /// Panel on copy A, one commit per row; update_elements on copy B, one item; same element.
 fn same_by_panel_and_ai(build: fn() -> (Editor, i64), table: &str, cat: &str, cases: &[Case]) {
     let rows: Vec<Row> = geom_props::rows().into_iter().filter(|r| r.kind == table).collect();
-    let want: BTreeSet<&str> = rows.iter().map(|r| r.key).collect();
+    // the post belongs to spiral stairs alone and has a test of its own
+    let want: BTreeSet<&str> = rows.iter().map(|r| r.key).filter(|k| *k != "geom.spiral_post").collect();
     let have: BTreeSet<&str> = cases.iter().map(|c| c.0).collect();
     assert_eq!(have, want, "{table}: every panel row is compared");
 
@@ -147,6 +148,37 @@ fn a_stair_edited_by_the_panel_and_by_the_ai_is_the_same() {
             ("geom.width", "width", 1.4, json!(1.4)),
         ],
     );
+}
+
+#[test]
+fn the_post_of_a_spiral_stair_is_switched_by_the_panel_and_by_the_ai_alike() {
+    let spiral = || {
+        let (mut ed, id) = stair();
+        let mut s = ed.model.stair(id).unwrap();
+        s.shape = StairShape::Spiral { radius: 1.4, core: 0.1, turn: std::f64::consts::TAU };
+        s.stringer = None;
+        s.post = true;
+        ed.model.update_stair(id, &s).unwrap();
+        ed.reload().unwrap();
+        (ed, id)
+    };
+    let row = geom_props::rows().into_iter().find(|r| r.kind == "stair" && r.key == "geom.spiral_post").unwrap();
+    let (mut a, id) = spiral();
+    geom_props::commit(&mut a, &row, id, 0.0);
+    assert!(!a.model.stair(id).unwrap().post);
+    let (mut b, twin) = spiral();
+    assert_eq!(id, twin);
+    let (mut s, provider) = run(
+        &mut b,
+        vec![tool(
+            "update_elements",
+            json!({"title": "No post", "target": {"refs": [format!("stair:{id}")]}, "set": {"spiral_post": false}}),
+        )],
+    );
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut b);
+    assert_eq!(stored(&b, "stair"), stored(&a, "stair"));
 }
 
 #[test]

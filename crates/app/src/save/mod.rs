@@ -454,7 +454,14 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
         last_journal: row.as_ref().map(|r| r.last_journal),
         replace_wait: RENAME_WAIT,
     };
+    // the worker opens the working file late: a project replaced before that must not take it away
+    let work = a.ed.project.work_hold();
+    #[cfg(test)]
+    let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn("save.job.save", move |c: &Arc<Progress>| {
+        let _work = work;
+        #[cfg(test)]
+        crate::export_job::hold(c, go);
         Ok(job::run(&req, c, &mut |_| Ok(())))
     });
     a.save.running = Some(Running {
@@ -1447,6 +1454,23 @@ mod tests {
         wait(&mut a);
         assert_eq!(a.ed.model.save_target(FORMAT).unwrap(), None);
         assert!(t.exists(), "the file itself is fine");
+    }
+
+    #[test]
+    fn a_project_replaced_before_the_worker_starts_is_still_saved() {
+        let (mut a, d) = app("swap-early");
+        edit(&mut a, "L1", 0.0);
+        let t = d.join("x.ifc");
+        let work = a.ed.project.work_path().unwrap().to_path_buf();
+        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        assert!(start(&mut a, to(&t)));
+        a.ed.new_project().unwrap();
+        assert!(work.exists(), "the save still needs it");
+        go.store(true, std::sync::atomic::Ordering::Relaxed);
+        wait(&mut a);
+        assert!(t.exists(), "{:?}", a.save.strip.as_ref().map(|s| &s.text));
+        assert!(!work.exists(), "goes with the save");
     }
 
     #[test]

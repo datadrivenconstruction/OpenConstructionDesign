@@ -99,9 +99,9 @@ fn handle(model: &ddc_model::Model) -> Result<Handle, String> {
         return Ok(Handle { model: Some(model), temp: None });
     }
     static N: AtomicU32 = AtomicU32::new(0);
-    let tmp = std::env::temp_dir().join(format!(
+    let tmp = ddc_model::temp_dir().join(format!(
         "ddc_xl_verify_{}_{}.ddc",
-        std::process::id(),
+        ddc_model::process_id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
     // from here on the guard removes the copy, also when it cannot be opened

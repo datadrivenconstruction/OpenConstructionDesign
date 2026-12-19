@@ -510,6 +510,20 @@ pub(crate) fn acis(t: &mut Tri) -> R<Option<String>> {
     Ok(Some(String::from_utf8_lossy(&out).into_owned()))
 }
 
+/// Binary modeler data that [`acis`] stopped in front of; empty without its signature. The
+/// data ends itself, so what follows in the record may be read along.
+pub(crate) fn acis_binary(t: &mut Tri) -> Vec<u8> {
+    let mut out = vec![];
+    while t.m.left() >= 8 && out.len() < MAX_SAT {
+        let Ok(c) = t.m.rc() else { break };
+        out.push(c);
+        if out.len() == 15 && !crate::acis::is_binary(&out) {
+            return vec![];
+        }
+    }
+    if out.len() < 15 { vec![] } else { out }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

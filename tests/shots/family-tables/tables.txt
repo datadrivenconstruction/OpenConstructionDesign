@@ -1,0 +1,14 @@
+# the Tables tab of the family editor: 40 sizes with a row picked, 2 sizes with every control in
+# view, then a family without a table
+size 1500x950
+table-demo
+frames 6
+shot family_tables.png
+reset
+table-demo 2
+frames 6
+shot family_tables_short.png
+reset
+table-demo 0
+frames 6
+shot family_tables_empty.png

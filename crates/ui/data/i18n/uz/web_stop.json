@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Muharrir toʻxtadi",
+ "web_stop.kept": "Ichki xato muharrirni toʻxtatdi. Davom etish uchun sahifani qayta yuklang; oʻzgarishlar hali saqlanmagan boʻlsa, keyin ularning oxirgi nusxasi taklif qilinadi.",
+ "web_stop.lost": "Ichki xato muharrirni toʻxtatdi. Uni qayta ishga tushirish uchun sahifani qayta yuklang. Oxirgi eksportdan keyingi oʻzgarishlar yoʻqoldi.",
+ "web_stop.reload": "Qayta yuklash"
+}

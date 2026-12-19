@@ -303,6 +303,38 @@ fn railing_path_and_pick_stair() {
 }
 
 #[test]
+fn railing_pick_a_ramp_and_a_floor_edge_and_they_follow() {
+    use ddc_model::{RailingHost, RampSpec, SlabSpec};
+    let mut e = ed();
+    let (lv, st) = (e.level, {
+        let layer = ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 };
+        e.model.add_slab_type("floor of the test", &[layer]).unwrap()
+    });
+    let mut s = RampSpec::new(lv, None, vec![(0.0, 10.0), (8.0, 10.0)]);
+    s.top_offset = 0.5;
+    e.model.fit_ramp(&mut s).unwrap();
+    let ramp = e.model.add_ramp(&s).unwrap();
+    let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let slab = e.model.add_slab(&SlabSpec { level: lv, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    e.reload().unwrap();
+    arm(&mut e, Kind::Railing, Lang::En);
+    e.model_tool_mut().unwrap().opts.pick = true;
+    click(&mut e, 3.0, 2.0);
+    assert_eq!(count(&e, "railing"), 0, "the middle of a floor is no edge");
+    click(&mut e, 4.0, 10.1);
+    assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "both edges of the ramp");
+    click(&mut e, 3.0, 0.1);
+    let on = e.model.railings_on("slab", slab).unwrap();
+    assert_eq!(on.len(), 1, "the edge clicked");
+    let y = |e: &Editor| e.model.railing_path(on[0]).unwrap().iter().map(|p| p.1).fold(f64::MIN, f64::max);
+    assert!((y(&e) - 0.05).abs() < 1e-9 && e.model.railing_path(on[0]).unwrap().len() == 2);
+    e.set_mode(Mode::Select);
+    e.model.set_slab_boundary(slab, &[(0.0, -2.0), (6.0, -2.0), (6.0, 4.0), (0.0, 4.0)], &[]).unwrap();
+    assert!((y(&e) + 1.95).abs() < 1e-9);
+    assert!(matches!(e.model.railing(on[0]).unwrap().host, RailingHost::Edge(_)));
+}
+
+#[test]
 fn shaft_sketch_backspace_and_ctrl_z_point() {
     let mut e = ed();
     arm(&mut e, Kind::Shaft, Lang::Ru);

@@ -185,8 +185,23 @@ pub fn lower_list(list: &[Entity], paper: bool, rep: &mut LowerReport) -> Vec<Lo
                 }
             }
             // Kept verbatim; INSERT expansion draws their annot stand-ins (arrowheads, frames).
-            "LEADER" | "MULTILEADER" | "MLEADER" | "IMAGE" | "3DSOLID" | "REGION" | "BODY"
-            | "ACIDBLOCKREFERENCE" | "ACAD_TABLE" => {
+            "3DSOLID" | "REGION" | "BODY" => {
+                if !super::annot::lower(rec, &Default::default()).is_empty() {
+                    out.push(Lowered::Ent(e.clone()));
+                }
+                // extents alone do not count as read
+                if let Some(name) = crate::acis::record::unread_name(rec) {
+                    rep.unsupported += 1;
+                    *rep.unsupported_types.entry(name).or_default() += 1;
+                    continue;
+                }
+            }
+            "XLINE" | "RAY" => {
+                if ray(rec).is_some() {
+                    out.push(Lowered::Ent(e.clone()));
+                }
+            }
+            "LEADER" | "MULTILEADER" | "MLEADER" | "IMAGE" | "ACIDBLOCKREFERENCE" | "ACAD_TABLE" => {
                 if !super::annot::lower(rec, &Default::default()).is_empty() {
                     out.push(Lowered::Ent(e.clone()));
                 }
@@ -236,6 +251,64 @@ fn line(c: &Common, a: (f64, f64), b: (f64, f64)) -> Lowered {
         start: [a.0, a.1, 0.0],
         end: [b.0, b.1, 0.0],
     }))
+}
+
+/// Corners of a box: least, greatest.
+pub type Box2 = ((f64, f64), (f64, f64));
+
+/// Endless line of an XLINE, or half of one for a RAY.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Ray {
+    pub common: Common,
+    pub at: (f64, f64),
+    pub dir: (f64, f64),
+    /// Starts at `at` and runs one way only.
+    pub half: bool,
+}
+
+/// `None` for other records, and without a direction in plan.
+pub(crate) fn ray(rec: &[Pair]) -> Option<Ray> {
+    let half = match rec.first()?.value.trim() {
+        "RAY" => true,
+        "XLINE" => false,
+        _ => return None,
+    };
+    let r = Ray {
+        common: common_of(rec, true),
+        at: (getf(rec, 10, 0.0), getf(rec, 20, 0.0)),
+        dir: (getf(rec, 11, 0.0), getf(rec, 21, 0.0)),
+        half,
+    };
+    (r.dir.0.hypot(r.dir.1) > 1e-12).then_some(r)
+}
+
+impl Ray {
+    /// The part inside the box as a line.
+    pub fn clip(&self, b: Box2) -> Option<Entity> {
+        let n = self.dir.0.hypot(self.dir.1);
+        let d = (self.dir.0 / n, self.dir.1 / n);
+        let (mut t0, mut t1) = (if self.half { 0.0 } else { f64::MIN }, f64::MAX);
+        for (o, d, lo, hi) in [(self.at.0, d.0, b.0 .0, b.1 .0), (self.at.1, d.1, b.0 .1, b.1 .1)] {
+            if d.abs() < 1e-12 {
+                if o < lo || o > hi {
+                    return None;
+                }
+                continue;
+            }
+            let (a, z) = ((lo - o) / d, (hi - o) / d);
+            t0 = f64::max(t0, a.min(z));
+            t1 = f64::min(t1, a.max(z));
+        }
+        if !(t1 > t0 && t0.is_finite() && t1.is_finite()) {
+            return None;
+        }
+        let at = |t: f64| [self.at.0 + d.0 * t, self.at.1 + d.1 * t, 0.0];
+        Some(Entity::Line(Line {
+            common: self.common.clone(),
+            start: at(t0),
+            end: at(t1),
+        }))
+    }
 }
 
 /// Largest number of elements of one multiline style.

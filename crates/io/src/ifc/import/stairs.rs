@@ -384,7 +384,7 @@ fn exact_railing(
     spec.material = kv.get("Material").cloned().unwrap_or_default();
     let path = match &spec.host {
         RailingHost::Path(p) => p.iter().map(|q| v3(q.0, q.1, q.2)).collect(),
-        RailingHost::Stair { .. } => vec![v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0)],
+        RailingHost::Stair { .. } | RailingHost::Edge(_) => vec![v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0)],
     };
     Railing {
         path,

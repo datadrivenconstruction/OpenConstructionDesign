@@ -93,6 +93,13 @@ pub(crate) fn drop_element(
         db.execute(&format!("DELETE FROM comp WHERE {col}=?1"), [id])?;
         Ok(())
     };
+    if table != "stair" {
+        // a railing on a host gone from the file stays as a path of its own
+        for r in crate::edge_host::hosted_on(db, table, id)? {
+            snaps.save(db, "railing_host", "railing", r)?;
+            db.execute("DELETE FROM railing_host WHERE railing=?1", [r])?;
+        }
+    }
     match kind {
         "wall" => {
             let ops: Vec<i64> = db
@@ -143,6 +150,8 @@ pub(crate) fn drop_element(
             }
         }
         "railing" => {
+            snaps.save(db, "railing_host", "railing", id)?;
+            db.execute("DELETE FROM railing_host WHERE railing=?1", [id])?;
             snaps.save(db, "railing_vertex", "railing", id)?;
             db.execute("DELETE FROM railing_vertex WHERE railing=?1", [id])?;
             snaps.save(db, "railing_qty", "railing", id)?;

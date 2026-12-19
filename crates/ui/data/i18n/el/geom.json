@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang,ύψος,πλάτος,μήκος,βάθος,πάχος,μετατόπιση,υψόμετρο,ακτίνα,διάμετρος,περίμετρος,εμβαδόν,όγκος,κλίση,γωνία,ποδιά,προεξοχή",
  "geom.stair_shape": "Σχήμα",
  "geom.stair_turn": "Στροφή",
+ "geom.spiral_post": "Κεντρικός στύλος",
  "geom.shape.straight": "Ευθύ",
  "geom.shape.l": "Σχήμα L",
  "geom.shape.u": "Σχήμα U",

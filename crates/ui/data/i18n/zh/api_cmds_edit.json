@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "检查连接的间距、边距和冲突结果，并附修复提示",
  "api.cmd.add_revision_cloud": "修订云线",
  "api.cmd.place_viewport": "在图纸上移动、缩放或居中视图",
+ "api.cmd.check_drawings": "对照模型检查图纸",
  "api.cmd.dimension_view": "在剖面图或立面图上标注高度和宽度尺寸"
 }

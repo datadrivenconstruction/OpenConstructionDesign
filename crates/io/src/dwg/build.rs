@@ -70,6 +70,8 @@ struct Tables {
     dimstyles: HashMap<u64, String>,
     /// Image definitions (IMAGE references), emitted into OBJECTS.
     imagedefs: HashMap<u64, ImageDef>,
+    /// Binary modeler data of solids from the data store.
+    solids: HashMap<u64, Vec<u8>>,
     /// Largest handle in the file; synthetic OBJECTS records are numbered above it.
     max_handle: u64,
 }
@@ -88,6 +90,17 @@ pub(crate) fn document(secs: &Sections, ver: Version, rep: &mut DwgReport) -> R<
     rep.objects = map.len();
     let objs: &[u8] = &secs.objects;
     let mut t = Tables::default();
+    if !secs.acds.is_empty() {
+        match super::acds::solids(&secs.acds) {
+            Ok((solids, bad)) => {
+                t.solids = solids;
+                if bad > 0 {
+                    rep.warn(format!("{bad} record(s) of the data store of solids not read"));
+                }
+            }
+            Err(e) => rep.warn(format!("data store of solids not read: {}", e.0)),
+        }
+    }
     let mut ents: Vec<Ent> = vec![];
     let mut failed_kinds: HashMap<String, (usize, String)> = HashMap::new();
     let mut types: HashMap<u64, u16> = HashMap::new();
@@ -1087,10 +1100,18 @@ impl Ctx<'_> {
                 };
                 out.push(self.raw(name, &c, subs, b));
             }
+            Kind::AcisBinary { name, sab } => {
+                let mut b = vec![p(70, "1")];
+                b.extend(crate::acis::record::hex_pairs(sab));
+                out.push(self.raw(name, &c, &["AcDbModelerGeometry"], b));
+            }
             Kind::Acis { name, sat } => {
                 let mut b = vec![p(70, "1")];
                 if let Some(s) = sat {
                     sat_pairs(&mut b, s);
+                }
+                if let Some(sab) = self.t.solids.get(&e.h) {
+                    b.extend(crate::acis::record::hex_pairs(sab));
                 }
                 out.push(self.raw(name, &c, &["AcDbModelerGeometry"], b));
             }
@@ -1184,7 +1205,9 @@ fn mleader_pairs(d: &annot::MLeaderD) -> Vec<Pair> {
 /// Modeler text as DXF stores it: one encoded line per code 1, longer lines continued in 3.
 fn sat_pairs(b: &mut Vec<Pair>, sat: &str) {
     for line in sat.lines() {
-        let enc: Vec<char> = crate::dxf::annot::sat_crypt(line).chars().collect();
+        // an enciphered caret is written with a blank behind it
+        let enc = crate::dxf::annot::sat_crypt(line).replace('^', "^ ");
+        let enc: Vec<char> = enc.chars().collect();
         if enc.is_empty() {
             b.push(p(1, ""));
         }

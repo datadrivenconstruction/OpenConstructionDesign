@@ -11,6 +11,11 @@
  "stair.broken": "Cet escalier ne correspond pas à ses niveaux",
  "railing.host_stair": "Hébergé par l'escalier #{id}",
  "railing.host_path": "Garde-corps esquissé",
+ "railing.host_ramp": "Hébergé par la rampe #{id}",
+ "railing.host_floor": "Hébergé par le plancher #{id}",
+ "railing.follows_host": "Suit son hôte : modifier l'hôte pour changer le tracé",
+ "railing.select_host": "Choisir l'hôte",
+ "railing.edge_gone": "Garde-corps laissés en place, leur bord n'existe plus : {n}",
  "railing.length": "Longueur",
  "stair.deleted_with": "avec {n} garde-corps hébergés"
 }

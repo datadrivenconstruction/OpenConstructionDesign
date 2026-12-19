@@ -3,7 +3,7 @@
 //! Schedule grouping: rows ordered by the group columns (user sort kept within a group),
 //! a group header with the row count, and subtotals after each group.
 
-use super::{agg_col, cmp_val, fmt, sum_col, Agg, Table};
+use super::{agg_col, cmp_val, fmt, partial, sum_col, Agg, Partial, Table};
 use crate::units::Units;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -23,6 +23,8 @@ pub enum Line {
         common: Vec<Common>,
         /// Per column: count, min and max of the group's numbers (`None`: not a quantity).
         agg: Vec<Option<Agg>>,
+        /// Per column: the rows its sum leaves out.
+        part: Vec<Option<Partial>>,
     },
 }
 
@@ -123,6 +125,7 @@ pub fn lines(tb: &Table, ord: &[u32], by: &[usize], subtotals: bool, u: Units) -
                     agg: (0..tb.cols.len())
                         .map(|j| agg_col(tb, &ord[st..end], j))
                         .collect(),
+                    part: (0..tb.cols.len()).map(|j| partial(tb, &ord[st..end], j)).collect(),
                 });
             }
         }
@@ -303,6 +306,29 @@ mod tests {
             })
             .collect();
         assert_eq!(subs, vec![(3, Some(6.0)), (1, Some(7.0))]);
+    }
+
+    /// A sum that leaves rows out says so, in a group and in the total, also when no row has a
+    /// value at all: a bare 0 reads as a measured quantity.
+    #[test]
+    fn a_sum_without_every_value_is_marked() {
+        let mut t = text_tb(&[("a", 1.0), ("a", 2.0), ("b", 0.0), ("b", 0.0), ("c", 4.0)]);
+        for i in [1, 2, 3] {
+            t.rows[i].vals[1] = Val::T(String::new());
+        }
+        let ord: Vec<u32> = (0..5).collect();
+        let got: Vec<Option<(usize, usize)>> = lines(&t, &ord, &[0], true, Units::Metric)
+            .iter()
+            .filter_map(|l| match l {
+                Line::Sub { part, .. } => Some(part[1].as_ref().map(|p| (p.n, p.m))),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(got, [Some((1, 2)), Some((0, 2)), None]);
+        let none = crate::schedule::partial(&t, &[2, 3], 1).expect("no row has a value");
+        assert_eq!((none.n, none.m), (0, 2));
+        assert!(none.label("0").contains("0 of 2") || none.label("0").contains('2'), "{}", none.label("0"));
+        assert!(crate::schedule::partial(&t, &[0, 4], 1).is_none());
     }
 
     #[test]

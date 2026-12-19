@@ -24,15 +24,24 @@ fn metrics() -> &'static (f64, Vec<Option<u16>>) {
                 *slot = Some(face.glyph_hor_advance(g).unwrap_or(0));
             }
         }
-        (face.units_per_em().max(1) as f64, w)
+        let upem = face.units_per_em().max(1) as f64;
+        for script in crate::pdf::SCRIPTS.iter().filter_map(|f| ttf_parser::Face::parse(f, 0).ok()) {
+            let scale = upem / script.units_per_em().max(1) as f64;
+            for (c, slot) in w.iter_mut().enumerate().filter(|(_, s)| s.is_none()) {
+                let g = char::from_u32(c as u32).and_then(|ch| script.glyph_index(ch));
+                *slot = g.map(|g| (script.glyph_hor_advance(g).unwrap_or(0) as f64 * scale).round() as u16);
+            }
+        }
+        (upem, w)
     })
 }
 
-/// Width of a line of height `h` from the built-in font's glyph widths (no kerning — PDF does not
-/// apply it). No glyph: wide characters (CJK) — 1 em, others — 0.55 em.
+/// Width of a line of height `h` from the glyph widths of the built-in fonts (no kerning: PDF does not
+/// apply it). No glyph: wide characters (CJK) take 1 em, others 0.55 em. Right-to-left text is
+/// measured as drawn, in its joined forms.
 pub fn text_width(s: &str, h: f64) -> f64 {
     let (upem, w) = metrics();
-    let em: f64 = s
+    let em: f64 = crate::pdf::visual(s)
         .chars()
         .map(|c| match w.get(c as usize).copied().flatten() {
             None if c as u32 >= 0x2E80 => 1.0,
@@ -625,6 +634,25 @@ mod tests {
         assert_eq!(text_width("\u{2300}", 4.0), text_width("\u{D8}", 4.0));
         // zero-width spaces take no room either
         assert_eq!(text_width("a\u{200B}b", 4.0), text_width("ab", 4.0));
+    }
+
+    #[test]
+    fn other_scripts_are_as_wide_as_the_glyphs_the_pdf_draws() {
+        let words = [
+            (0, "\u{645}\u{643}\u{62A}\u{628}"),
+            (1, "\u{5E9}\u{5DC}\u{5D5}\u{5DD}"),
+            (2, "\u{E1C}\u{E31}\u{E07}"),
+            (3, "\u{928}\u{915}\u{94D}\u{936}\u{93E}"),
+            (4, "\u{9A8}\u{995}\u{9B6}\u{9BE}"),
+        ];
+        for (k, word) in words {
+            let face = ttf_parser::Face::parse(crate::pdf::SCRIPTS[k], 0).unwrap();
+            let upem = face.units_per_em() as f64;
+            let one = |c: char| face.glyph_hor_advance(face.glyph_index(c).unwrap()).unwrap_or(0) as f64 / upem;
+            let drawn: f64 = crate::pdf::visual(word).chars().map(one).sum();
+            assert!((text_width(word, 4.0) - drawn * 4.0).abs() < 0.02, "{word}: {} {}", text_width(word, 4.0), drawn * 4.0);
+            assert!((drawn - 0.55 * word.chars().count() as f64).abs() > 0.02, "{word}: no better than the guess");
+        }
     }
 
     #[test]

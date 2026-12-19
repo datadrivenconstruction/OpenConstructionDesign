@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "El editor se detuvo",
+ "web_stop.kept": "Un error interno detuvo el editor. Recargue la página para continuar; si había cambios sin guardar, después se ofrecerá su última copia.",
+ "web_stop.lost": "Un error interno detuvo el editor. Recargue la página para iniciarlo de nuevo. Los cambios hechos desde la última exportación se han perdido.",
+ "web_stop.reload": "Recargar"
+}

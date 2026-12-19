@@ -266,3 +266,15 @@ fn rules_catch_planted_names() {
     assert!(bad_key(&r, "tut.zzplanted.title") && bad_file(&r, "zzplanted_win"));
     assert!(!bad_key(&r, "tut.spreadsheet.title"));
 }
+
+/// Sheets of a drawing set print in the language of the project: its texts are in every locale.
+#[test]
+fn the_texts_of_a_drawing_set_are_in_every_locale() {
+    let of = |l: &str| json_keys(&data().join("i18n").join(l).join("dset_docs.json"));
+    let en = of("en");
+    let all = locales();
+    assert!(all.len() >= 45, "{all:?}");
+    for l in all {
+        assert_eq!(of(&l), en, "{l}");
+    }
+}

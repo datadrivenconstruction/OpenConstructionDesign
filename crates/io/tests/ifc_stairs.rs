@@ -261,3 +261,24 @@ fn a_spiral_stair_goes_out_as_treads_and_its_post() {
         assert!((v - w).abs() < 1e-6, "core {core} post {post}: {v} {w}");
     }
 }
+
+/// A railing on a floor edge goes out on the edge as it is after the floor was reshaped.
+#[test]
+fn a_hosted_railing_is_written_where_its_host_is_now() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("L1", 0.0).unwrap();
+    let st = m.add_slab_type("f", &[ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let slab = m.add_slab(&ddc_model::SlabSpec { level: a, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let host = m.railing_edge("slab", slab, 0, Some([(1.0, 0.0), (5.0, 0.0)])).unwrap();
+    let r = m.add_railing(&RailingSpec::new(a, host)).unwrap();
+    m.set_slab_boundary(slab, &[(0.0, -2.0), (6.0, -2.0), (6.0, 4.0), (0.0, 4.0)], &[]).unwrap();
+    let text = export_ifc(&m).unwrap();
+    assert_eq!(count(&text, "IFCRAILING"), 1);
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, text.as_bytes()).unwrap();
+    let id = ids(&back, "railing")[0];
+    let path = back.railing_path(id).unwrap();
+    assert_eq!(path, m.railing_path(r).unwrap());
+    assert!(path.len() == 2 && path.iter().all(|p| (p.1 + 1.95).abs() < 1e-9), "{path:?}");
+}

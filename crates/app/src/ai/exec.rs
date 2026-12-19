@@ -174,7 +174,7 @@ pub enum ModelStep {
     },
     /// Room, door and window tags on these levels, for a drawing set; unmarked doors and
     /// windows marked by type with these prefixes first.
-    DrawingTags(Vec<i64>, ddc_model::MarkPrefix),
+    DrawingTags(Vec<i64>, ddc_model::MarkPrefix, bool),
     /// Sheets of a drawing set, updated in place on a second run.
     DrawingSet(Box<ddc_model::DsetPlan>),
     /// An own pen set saved by name before the sheets that draw with it.
@@ -541,8 +541,8 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             }
             vec![]
         }
-        ModelStep::DrawingTags(levels, prefix) => {
-            m.tag_for_drawings(levels, prefix)?;
+        ModelStep::DrawingTags(levels, prefix, axes) => {
+            m.tag_for_drawings_with(levels, prefix, *axes)?;
             vec![]
         }
         ModelStep::DrawingSet(p) => {

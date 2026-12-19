@@ -8,8 +8,10 @@
 //! `status draft`; a person promotes it with `promoted`.
 
 use std::fmt;
+use std::sync::Arc;
 
 use super::flex::{self, Failure};
+use super::table::Table;
 use super::{Axis, Category, Family, FamilyError, Hosting, Kind, Lod, Value, OUT_OF_RANGE};
 
 /// Literal: a number in the parameter's unit (SI when the unit is empty) or a text.
@@ -157,6 +159,8 @@ pub struct FamilyDef {
     pub name: String,
     pub category: Category,
     pub hosting: Hosting,
+    /// Size tables the formulas read with `lookup`.
+    pub tables: Vec<Arc<Table>>,
     pub params: Vec<ParamDef>,
     pub refs: Vec<RefDef>,
     pub constraints: Vec<ConsDef>,
@@ -527,6 +531,10 @@ impl FamilyDef {
         }
         if let Some(c) = &self.ifc {
             out.push((format!("ifc {}", c.split_whitespace().collect::<Vec<_>>().join(" ")), "/ifc".into()));
+        }
+        for (i, t) in self.tables.iter().enumerate() {
+            // a text line each: a parse error is found by its line number
+            out.extend(t.to_text().lines().map(|l| (l.to_string(), format!("/tables/{i}"))));
         }
         for (i, p) in self.params.iter().enumerate() {
             let path = format!("/params/{i}");

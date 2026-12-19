@@ -154,7 +154,7 @@ pub fn probe(project: &Path) -> Option<std::io::Error> {
 }
 
 fn write_error(at: &Path) -> Option<std::io::Error> {
-    let probe = at.join(format!(".ddc-probe-{}", std::process::id()));
+    let probe = at.join(format!(".ddc-probe-{}", crate::process_id()));
     let res = fs::OpenOptions::new().write(true).create_new(true).open(&probe);
     let _ = fs::remove_file(&probe);
     res.err()

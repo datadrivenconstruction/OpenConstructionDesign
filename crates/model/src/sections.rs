@@ -388,6 +388,17 @@ impl Model {
         Ok(bb[0].is_finite().then_some(bb))
     }
 
+    /// Outside faces of the walls in plan, as the overall dimensions measure them; None: no walls.
+    pub fn walls_extent(&self) -> Result<Option<[f64; 4]>, Error> {
+        let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for (_, _, pts, _) in self.plan_solids()?.into_iter().filter(|s| s.0 == "wall") {
+            for p in pts {
+                bb = [bb[0].min(p.x), bb[1].min(p.y), bb[2].max(p.x), bb[3].max(p.y)];
+            }
+        }
+        Ok(bb[0].is_finite().then_some(bb))
+    }
+
     /// Scene solids in plan (walls with their thickness and arcs, slabs, curtain walls, stairs):
     /// element table and id, outline points, and the highest point of the top, m.
     pub(crate) fn plan_solids(&self) -> Result<Vec<(&'static str, i64, Vec<V2>, f64)>, Error> {

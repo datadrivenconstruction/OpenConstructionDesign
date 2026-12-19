@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Temuan jarak, tepi, dan tabrakan sambungan, dengan petunjuk perbaikan",
  "api.cmd.add_revision_cloud": "Awan revisi",
  "api.cmd.place_viewport": "Pindahkan, ubah skala, atau tengahkan tampilan pada lembar",
+ "api.cmd.check_drawings": "Periksa gambar terhadap model",
  "api.cmd.dimension_view": "Dimensi tinggi dan lebar pada potongan atau tampak"
 }

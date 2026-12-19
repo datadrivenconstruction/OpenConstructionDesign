@@ -60,6 +60,7 @@
  "geom.words": "balandlik,kenglik,uzunlik,chuqurlik,qalinlik,siljish,sath,radius,diametr,perimetr,maydon,hajm,qiyalik,burchak,tokcha,konsol",
  "geom.stair_shape": "Shakl",
  "geom.stair_turn": "Burilish",
+ "geom.spiral_post": "Markaziy ustun",
  "geom.shape.straight": "To'g'ri",
  "geom.shape.l": "L-simon",
  "geom.shape.u": "U-simon",

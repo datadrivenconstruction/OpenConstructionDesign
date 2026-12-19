@@ -11,6 +11,11 @@
  "stair.broken": "یہ سیڑھی اپنی سطحوں میں فٹ نہیں بیٹھتی",
  "railing.host_stair": "سیڑھی #{id} پر میزبان",
  "railing.host_path": "اسکیچ ریلنگ",
+ "railing.host_ramp": "ریمپ #{id} پر میزبان",
+ "railing.host_floor": "فرش #{id} پر میزبان",
+ "railing.follows_host": "اپنے میزبان کا پیچھا کرتا ہے: راستہ بدلنے کے لیے میزبان میں ترمیم کریں",
+ "railing.select_host": "میزبان منتخب کریں",
+ "railing.edge_gone": "کنارہ باقی نہ رہنے کی وجہ سے اپنی جگہ پر رہنے والی ریلنگ: {n}",
  "railing.length": "لمبائی",
  "stair.deleted_with": "{n} میزبان ریلنگز کے ساتھ"
 }

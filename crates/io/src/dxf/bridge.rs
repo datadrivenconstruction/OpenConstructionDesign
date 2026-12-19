@@ -13,7 +13,7 @@ use rusqlite::{params, Connection};
 
 use super::lower::{Fill, Lowered};
 use super::{
-    Arc, AttDef, Attrib, Block, Circle, Common, DxfDocument, Entity, Insert, Layer, Line,
+    Arc, AttDef, Attrib, Block, Circle, Common, DxfDocument, Entity, ExpandOptions, Insert, Layer, Line,
     LineType, LwPolyline, LwVertex, MText, Pair, Text,
 };
 use super::ltypes;
@@ -45,6 +45,8 @@ pub struct ImportReport {
     pub renamed_blocks: usize,
     /// Blocks whose name and content match an existing block, not imported again.
     pub reused_blocks: usize,
+    /// Solids of model space placed as 3D meshes.
+    pub solids: usize,
     /// ELLIPSE and SPLINE records turned into editable polylines.
     pub curves: usize,
     /// Dropped entities by kind: spline, ellipse, mtext, dimension, leader, solid, proxy, others.
@@ -64,7 +66,8 @@ fn is_part(e: &Entity) -> bool {
 
 /// Report bucket for a dropped record type.
 pub fn dropped_kind(rec: &str) -> &'static str {
-    let k = rec.trim().to_ascii_uppercase();
+    // a reason may follow the type: `3DSOLID (surface spline …)`
+    let k = rec.split(" (").next().unwrap_or(rec).trim().to_ascii_uppercase();
     match k.as_str() {
         "SPLINE" => "spline",
         "ELLIPSE" => "ellipse",
@@ -98,12 +101,18 @@ struct Ctx<'a> {
     extent: HashMap<i64, f64>,
     /// Array copies this import may still make.
     copies: usize,
+    /// Box endless lines of the current list are cut to.
+    ray_box: Option<super::lower::Box2>,
 }
 
 type P3 = [f64; 3];
 
 /// Copies that all block arrays of one import may make together.
 const MAX_ARRAY_COPIES: usize = 200_000;
+
+/// Blocks with endless lines whose extent one import may work out; in the others they are left
+/// out and named.
+const MAX_RAY_BLOCKS: usize = 64;
 
 /// Largest coordinate or length, in metres: beyond it the file is corrupt, and sums or
 /// products of such values overflow to inf in later geometry.
@@ -346,9 +355,16 @@ impl Ctx<'_> {
                     }
                     return Ok(());
                 }
+                if let Some(l) = super::lower::ray(p).and_then(|r| r.clip(self.ray_box?)) {
+                    return self.entity(&l, block);
+                }
                 // Leaders, images and solids are kept as their plan stand-ins.
                 let low = super::annot::lower(p, &self.images);
-                if low.is_empty() {
+                if crate::acis::record::is_solid(p) {
+                    if let Some(name) = crate::acis::record::unread_name(p) {
+                        self.drop_kind(&name);
+                    }
+                } else if low.is_empty() {
                     self.drop_kind(kind);
                 }
                 for x in &low {
@@ -568,9 +584,31 @@ fn layer_true_color(l: &Layer) -> Option<i32> {
 }
 
 /// Imports a document into the model as one journal operation (`Model::undo` removes everything).
+/// Solids come in twice: their edges as plan lines, and the closed ones as 3D meshes.
 /// Existing layers and blocks with the same name are reused unchanged.
 pub fn import_into(model: &mut Model, doc: &DxfDocument) -> Result<ImportReport, Error> {
-    import_with(model, doc, MAX_ARRAY_COPIES)
+    if !has_solids(doc) {
+        return import_with(model, doc, MAX_ARRAY_COPIES);
+    }
+    let scene = crate::acis::scene(doc, crate::drawing_model::guess_unit(doc));
+    let both = model.step(|m| {
+        let mut rep = import_with(m, doc, MAX_ARRAY_COPIES)?;
+        if scene.left_out > 0 {
+            rep.skipped_unknown += scene.left_out;
+            *rep.dropped.entry("solid".into()).or_default() += scene.left_out;
+            *rep.dropped_types.entry("3DSOLID (3D limit)".into()).or_default() += scene.left_out;
+        }
+        if !scene.set.parts.is_empty() {
+            rep.solids = crate::meshx::import_into(m, &scene.set, "", None).map_err(Error::Invalid)?.meshes;
+        }
+        Ok(rep)
+    });
+    both.map(|(rep, _)| rep)
+}
+
+fn has_solids(doc: &DxfDocument) -> bool {
+    let mut all = doc.blocks.iter().flat_map(|b| &b.entities).chain(&doc.entities);
+    all.any(|e| matches!(e, Entity::Unknown(r) if crate::acis::record::is_solid(r)))
 }
 
 pub(super) fn import_with(model: &mut Model, doc: &DxfDocument, copies: usize) -> Result<ImportReport, Error> {
@@ -588,6 +626,12 @@ pub(super) fn import_with(model: &mut Model, doc: &DxfDocument, copies: usize) -
             lim: doc.unit_meters().map_or(MAX_ABS_M, |u| MAX_ABS_M / u),
             extent: HashMap::new(),
             copies,
+            ray_box: None,
+        };
+        let has_ray = |l: &[Entity]| l.iter().any(|e| matches!(e, Entity::Unknown(r) if super::lower::ray(r).is_some()));
+        let ray_box = |l: &[Entity], paper: bool| {
+            let opt = ExpandOptions { paper, max_entities: 200_000, ..ExpandOptions::default() };
+            super::expand::expand_list(doc, l, &opt).ray_box
         };
         for (table, map) in [("d_layer", &mut cx.layers), ("d_block", &mut cx.blocks)] {
             let mut st = db.prepare(&format!("SELECT name, id FROM {table}"))?;
@@ -653,7 +697,13 @@ pub(super) fn import_with(model: &mut Model, doc: &DxfDocument, copies: usize) -
             cx.owner_names.insert(id, b.name.clone());
             todo.push((b, id, clash));
         }
+        let mut boxes = MAX_RAY_BLOCKS;
         for (b, id, _) in &todo {
+            cx.ray_box = None;
+            if boxes > 0 && has_ray(&b.entities) {
+                boxes -= 1;
+                cx.ray_box = ray_box(&b.entities, true);
+            }
             cx.entities(&b.entities, Some(*id), true)?;
         }
         resolve_clashes(&mut cx, &todo)?;
@@ -662,6 +712,7 @@ pub(super) fn import_with(model: &mut Model, doc: &DxfDocument, copies: usize) -
         cx.rep.paper = layouts.flat_map(|b| &b.entities).filter(|e| !is_part(e)).count();
         // a file drawn only on paper still comes in
         let only_paper = doc.entities.iter().all(super::lower::in_paper);
+        cx.ray_box = has_ray(&doc.entities).then(|| ray_box(&doc.entities, only_paper)).flatten();
         cx.entities(&doc.entities, None, only_paper)?;
         for (k, n) in &doc.unread {
             cx.rep.skipped_unknown += n;

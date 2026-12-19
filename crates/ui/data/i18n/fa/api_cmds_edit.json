@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "یافته‌های فاصله، لبه و برخورد اتصال‌ها، با راهنمای اصلاح",
  "api.cmd.add_revision_cloud": "ابر بازبینی",
  "api.cmd.place_viewport": "جابجایی، تغییر مقیاس یا وسط‌چین کردن یک نما روی شیت",
+ "api.cmd.check_drawings": "بررسی نقشه‌ها با مدل",
  "api.cmd.dimension_view": "اندازه‌های ارتفاع و عرض در برش یا نما"
 }
