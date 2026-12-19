@@ -9,6 +9,7 @@ pub mod blob;
 mod blocks;
 mod extra;
 pub mod fixture;
+mod images;
 mod propose;
 mod source;
 mod textfmt;
@@ -30,9 +31,10 @@ pub use propose::{
     propose, propose_openings, propose_rooms, propose_walls, wall_types, WallProposal,
 };
 pub use source::{
-    aci_rgb, guess_unit, Affine2, Pen, Pick, UArc, UBlockHint, UFill, UInsert, ULayer, ULine, UPoly,
-    UText, Underlay,
+    aci_rgb, guess_unit, Affine2, Pen, Pick, UArc, UBlockHint, UFill, UImage, UInsert, ULayer, ULine,
+    UPoly, UText, Underlay,
 };
+pub(crate) use source::true_rgb;
 pub use textfmt::TextFmt;
 #[cfg(any(test, feature = "dxf-write"))]
 pub use write::{append_underlay, to_dxf, Placement, WriteReport};

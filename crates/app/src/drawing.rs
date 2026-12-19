@@ -21,6 +21,7 @@ use crate::selection::BoxMode;
 pub mod detail;
 pub mod edit;
 pub mod history;
+mod pics;
 pub mod store;
 pub mod tess;
 pub mod xform;
@@ -634,6 +635,8 @@ pub struct Drawings {
     cache: std::cell::RefCell<Option<SnapCache>>,
     /// Tessellated underlays per (drawing, version, zoom bucket): pan and idle frames reuse them.
     tess: std::cell::RefCell<tess::Cache>,
+    /// Textures of the pictures under the drawings.
+    pics: std::cell::RefCell<pics::Cache>,
     /// Copy kept in the project file: see [`store`].
     store: store::Stored,
 }
@@ -740,7 +743,9 @@ pub fn read_underlay_with(
     }
     let doc = read_drawing_with(path, stop)?;
     let unit = unit.unwrap_or_else(|| dm::guess_unit(&doc));
-    Ok((Underlay::from_dxf(&doc, unit), unit))
+    let mut u = Underlay::from_dxf(&doc, unit);
+    u.load_images(path.parent(), &|b| crate::mat_tex::decode_image(b).is_some());
+    Ok((u, unit))
 }
 
 impl Drawings {
@@ -1698,7 +1703,9 @@ impl Drawings {
             opts: p.ctx().tessellation_options(|o| *o),
         };
         let mut cache = self.tess.borrow_mut();
+        self.pics.borrow_mut().keep(&self.list);
         for (_, d) in self.on_level(level) {
+            self.pics.borrow_mut().paint(d, p, to_s, clip);
             if !tess::paint_cached(&mut cache, self.version, d, p, to_s, clip, scale, &st) {
                 emit_geometry(d, to_s, scale, Some(clip), fg, paper, &mut |sh, _, _| {
                     p.add(sh);
@@ -1878,6 +1885,7 @@ fn canon_layers(u: &mut Underlay) {
     u.texts.iter_mut().for_each(|x| fix(&mut x.layer));
     u.closed.iter_mut().for_each(|x| fix(&mut x.layer));
     u.fills.iter_mut().for_each(|x| fix(&mut x.layer));
+    u.images.iter_mut().for_each(|x| fix(&mut x.layer));
     u.inserts.iter_mut().for_each(|x| fix(&mut x.layer));
     u.block_hints.iter_mut().for_each(|x| fix(&mut x.layer));
 }

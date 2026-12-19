@@ -20,6 +20,13 @@ pub const TAG_GLASS: u32 = 8;
 pub const TAG_MULLION: u32 = 9;
 pub const TAG_PANEL: u32 = 10;
 pub const TAG_SLAB: u32 = 11;
+/// Building axes and reference planes: drawing aids, left out of the realistic style.
+pub const TAG_AXIS_LINE: u32 = 26;
+pub const TAG_REF_PLANE: u32 = 27;
+
+pub fn is_datum(tag: u32) -> bool {
+    matches!(crate::style::base_tag(tag), TAG_AXIS_LINE | TAG_REF_PLANE)
+}
 /// A plain face tag with this bit is shaded with its interpolated corner normals (round bodies).
 pub const TAG_SMOOTH: u32 = 0x8000;
 
@@ -347,6 +354,19 @@ impl Scene {
         out
     }
 
+    /// Height of the open ground around the model: the project's zero for a building that stands
+    /// on it (footings and cellars lie below), the lowest point of one with its own terrain, off
+    /// the zero or mostly below it.
+    pub fn grade(&self) -> f32 {
+        let Some(b) = self.bounds else { return 0.0 };
+        let terrain = self.meshes.iter().any(|m| (20..=25).contains(&crate::style::base_tag(m.tag)));
+        if !terrain && b.min.z < 0.0 && b.max.z > -b.min.z {
+            0.0
+        } else {
+            b.min.z
+        }
+    }
+
     /// Ground grid under the model: 1 m step, every fifth line heavier in colour, X/Y axes.
     pub fn grid_vertices(&self) -> Vec<Vertex> {
         let (min, max) = match self.bounds {
@@ -399,6 +419,22 @@ impl Scene {
 #[cfg(test)]
 mod edge_tests {
     use super::*;
+
+    #[test]
+    fn open_ground_is_the_projects_zero_unless_the_model_says_otherwise() {
+        let body = |tag, z0: f32, z1: f32| SceneMesh {
+            element: 1,
+            tag,
+            positions: vec![[0., 0., z0], [4., 0., z0], [4., 4., z1]],
+            triangles: vec![[0, 1, 2]],
+        };
+        let at = |m: Vec<SceneMesh>| Scene::new(m).grade();
+        assert_eq!(at(vec![body(0, -0.8, 6.0)]), 0.0, "footings lie in the ground");
+        assert_eq!(at(vec![body(0, 300.0, 306.0)]), 300.0, "a site far above zero");
+        assert_eq!(at(vec![body(0, -9.0, -2.0)]), -9.0, "all below zero");
+        assert_eq!(at(vec![body(0, 0.0, 6.0), body(20, -2.0, 1.0)]), -2.0, "its own terrain");
+        assert_eq!(Scene::default().grade(), 0.0);
+    }
 
     #[test]
     fn box_edges_skip_face_diagonals() {

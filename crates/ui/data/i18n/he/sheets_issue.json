@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "שורות שלא מוצגות: {n}",
  "sheets.paper.warn_hidden": "“{title}”: שורות שלא מוצגות: {n}",
  "sheets.paper.warn_clipped": "“{title}”: טקסט נחתך בשורות: {n}",
+ "sheets.paper.warn_heavy": "“{title}”: המודל גדול מדי לתצוגה אחת; עצמים שהושמטו או שאינם מסתירים את מה שמאחוריהם: {n}",
  "sheets.paper.warn_revisions": "גרסאות ישנות שלא מוצגות: {n}",
  "sheets.print.hint": "שדות: {number}, {name}",
  "sheets.print.progress": "{n} מתוך {of}: {sheet}",

@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "{n} insertions de blocs cycliques ignorées",
  "job.dxf.renamed": "{n} blocs renommés (même nom, contenu différent)",
  "job.dxf.reused": "{n} blocs réutilisés",
+ "job.dxf.paper": "{n} objets des présentations papier non importés",
+ "job.dxf.array_limit": "{n} copies de réseaux de blocs non importées : trop nombreuses dans un dessin",
  "job.dxf.dropped": "non importé : {list}",
  "job.dxf.kind.spline": "splines",
  "job.dxf.kind.ellipse": "ellipses",

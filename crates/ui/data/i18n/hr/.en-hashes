@@ -155,6 +155,7 @@
 "cmd_buttons.level.below_none": "ed2b640e",
 "cmd_buttons.plan.already": "3a84e23d",
 "cmd_buttons.select_all.none": "241ee4b3",
+"cmd_noeffect.hidden": "40992de2",
 "cmd_noeffect.level": "02987258",
 "cmd_noeffect.none": "7ccf5251",
 "cmd_noeffect.select": "3487cb86",

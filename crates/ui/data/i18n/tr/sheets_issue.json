@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Gösterilmeyen satırlar: {n}",
  "sheets.paper.warn_hidden": "“{title}”: gösterilmeyen satırlar: {n}",
  "sheets.paper.warn_clipped": "“{title}”: satırlarda kesilen metin: {n}",
+ "sheets.paper.warn_heavy": "“{title}”: model tek görünüm için çok büyük; çizilmeyen veya arkasındakini gizlemeyen nesneler: {n}",
  "sheets.paper.warn_revisions": "Gösterilmeyen eski revizyonlar: {n}",
  "sheets.print.hint": "Alanlar: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",

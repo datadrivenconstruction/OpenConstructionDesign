@@ -60,6 +60,7 @@
  "geom.words": "magasság,szélesség,hossz,mélység,vastagság,eltolás,szintmagasság,sugár,átmérő,kerület,terület,térfogat,lejtés,szög,könyöklő,túlnyúlás",
  "geom.stair_shape": "Alak",
  "geom.stair_turn": "Fordulás",
+ "geom.spiral_post": "Középső oszlop",
  "geom.shape.straight": "Egyenes",
  "geom.shape.l": "L-alakú",
  "geom.shape.u": "U-alakú",

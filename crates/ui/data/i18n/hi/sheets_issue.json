@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "पंक्तियाँ नहीं दिखाई गईं: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": पंक्तियाँ नहीं दिखाई गईं: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": पंक्तियों में पाठ कटा: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": मॉडल एक दृश्य के लिए बहुत बड़ा है; वस्तुएँ जो छोड़ी गईं या अपने पीछे का भाग नहीं छिपातीं: {n}",
  "sheets.paper.warn_revisions": "पुराने संशोधन नहीं दिखाए गए: {n}",
  "sheets.print.hint": "फ़ील्ड: {number}, {name}",
  "sheets.print.progress": "{n} में से {of}: {sheet}",

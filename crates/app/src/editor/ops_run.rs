@@ -84,6 +84,7 @@ impl Editor {
     pub fn run_ops(&mut self, env: Envelope) -> Result<OpsReceipt, ddc_model::Error> {
         let env = Arc::new(self.frozen(env)?);
         let dups = crate::room_watch::snapshot(&self.model);
+        ddc_model::take_loose_railings();
         let (receipt, n) = self.exec_ops(&env)?;
         if n == 0 {
             // nothing written: an undo step here would undo an earlier edit
@@ -95,6 +96,7 @@ impl Editor {
         self.push(Cmd::Ops(env, n));
         self.reload()?;
         crate::room_watch::note(&mut self.status, &self.model, &dups);
+        self.loose_rails = crate::status::Kept::new(ddc_model::take_loose_railings().len());
         self.settle_status();
         Ok(receipt)
     }

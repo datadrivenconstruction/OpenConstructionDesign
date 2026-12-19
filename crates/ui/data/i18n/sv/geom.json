@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang,höjd,bredd,längd,djup,tjocklek,förskjutning,nivå,radie,diameter,omkrets,area,volym,lutning,vinkel,fönsterbänk,överhäng",
  "geom.stair_shape": "Form",
  "geom.stair_turn": "Vändning",
+ "geom.spiral_post": "Mittstolpe",
  "geom.shape.straight": "Rak",
  "geom.shape.l": "L-formad",
  "geom.shape.u": "U-formad",

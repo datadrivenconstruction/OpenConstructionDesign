@@ -60,6 +60,7 @@
  "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang",
  "geom.stair_shape": "Shape",
  "geom.stair_turn": "Turn",
+ "geom.spiral_post": "Centre post",
  "geom.shape.straight": "Straight",
  "geom.shape.l": "L-shaped",
  "geom.shape.u": "U-shaped",

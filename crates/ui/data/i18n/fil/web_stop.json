@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Huminto ang editor",
+ "web_stop.kept": "Pinahinto ng panloob na error ang editor. I-reload ang page para magpatuloy; kung hindi pa na-save ang mga pagbabago, iaalok pagkatapos ang huling kopya ng mga ito.",
+ "web_stop.lost": "Pinahinto ng panloob na error ang editor. I-reload ang page para simulan itong muli. Nawala ang mga pagbabago mula noong huling export.",
+ "web_stop.reload": "I-reload"
+}

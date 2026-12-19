@@ -88,6 +88,7 @@ mod ddcf_library_tests;
 mod ddcf_library2_tests;
 mod annot_text;
 mod boundary_link;
+pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
 mod changes;
@@ -199,6 +200,7 @@ pub mod room_program;
 pub mod room_loads;
 mod saved_filters;
 mod schedule_defs;
+mod doc_texts;
 mod schema;
 mod sections;
 mod shafts;
@@ -235,6 +237,7 @@ mod type_catalog;
 pub mod type_pick;
 mod family_swap;
 pub mod family_compose;
+mod family_tables;
 pub mod family_parts;
 mod nest_swap;
 pub use nest_swap::NestPart;
@@ -405,6 +408,7 @@ pub use boundary_link::{
     LinkedEdge,
 };
 pub use annot_text::AnnoBatchItem;
+pub use edge_host::{host_kind as railing_host_kind, take_loose_railings, Anchor as EdgeAnchor, EdgeHost};
 pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
@@ -578,6 +582,7 @@ pub use project_logo::{png_size, MAX_LOGO_BYTES};
 pub use purge::{PurgeItem, PURGE_TABLES};
 pub use saved_filters::{LEGACY_FILTER_MARK, SAVED_FILTERS_KEY};
 pub use schedule_defs::SCHEDULE_DEFS_KEY;
+pub use doc_texts::{DocTexts, Stated, DOC_TEXTS_KEY};
 pub use ramps::{put_ramp, RampSpec};
 pub use rebar::{
     default_covers as rebar_default_covers, layout_fits as rebar_layout_fits,
@@ -594,7 +599,7 @@ pub use field_err::FieldErr;
 pub use stage_err::StageErr;
 pub use sheets::{
     increment_number, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
-    DSET_FIELD, DSET_LEVELS, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
+    DSET_CONTENT, DSET_FIELD, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
     SheetDef, SheetErr,
     SheetKind,
     ViewPlacement, ViewRef,
@@ -870,6 +875,15 @@ impl Model {
         // serialize needs a &mut connection; take it from an online in-memory copy
         let mut db = self.worker_copy()?.0;
         Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
+    }
+
+    /// `f` over the bytes `to_bytes` gives, without the two copies in between (autosave of the page).
+    /// Refused inside an open transaction: those bytes would be half an edit.
+    pub fn with_file_bytes<R>(&mut self, f: impl FnOnce(&[u8]) -> R) -> Result<R, Error> {
+        if !self.db.is_autocommit() {
+            return Err(Error::Invalid("a write is open".into()));
+        }
+        Ok(f(&self.db.serialize(rusqlite::MAIN_DB)?))
     }
 
     /// View-only (browser on a tablet or phone): SQLite itself refuses every write

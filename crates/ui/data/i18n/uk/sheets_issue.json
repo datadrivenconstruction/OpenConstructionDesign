@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Рядків не показано: {n}",
  "sheets.paper.warn_hidden": "«{title}»: рядків не показано: {n}",
  "sheets.paper.warn_clipped": "«{title}»: текст обрізано в рядках: {n}",
+ "sheets.paper.warn_heavy": "«{title}»: модель завелика для одного вигляду; об’єкти не показано або вони не закривають те, що за ними: {n}",
  "sheets.paper.warn_revisions": "Старіші ревізії не показано: {n}",
  "sheets.print.hint": "Поля: {number}, {name}",
  "sheets.print.progress": "{n} з {of}: {sheet}",

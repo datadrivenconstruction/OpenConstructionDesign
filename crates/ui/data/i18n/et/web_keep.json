@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Teie töö on alles",
+ "web_keep.body": "See brauser hoidis alles teie salvestamata töö kellast {time}. See jäi sellesse arvutisse ja seda ei saadetud kuhugi.",
+ "web_keep.open": "Ava",
+ "web_keep.discard": "Loobu",
+ "web_keep.full": "Brauseris pole teie töö koopia jaoks ruumi. Salvestage fail.",
+ "web_keep.refused": "See brauser ei hoia teie töö koopiat (privaataken või blokeeritud salvestusruum). Salvestage fail.",
+ "web_keep.damaged": "Alles hoitud koopiat ei saanud avada."
+}

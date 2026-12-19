@@ -234,6 +234,8 @@ pub enum Entry {
         opts: Box<crate::ai::sched_tool::ExportOpts>,
         saved: bool,
     },
+    /// Text documents offered as one PDF; the card saves as `data.export_documents` does.
+    DocsExport(crate::doc_export::Card),
     /// Sheets offered for one DWG file; the card runs `data.export_dwg`.
     DwgExport {
         numbers: Vec<String>,
@@ -388,6 +390,8 @@ pub enum Action {
     Export(usize),
     /// The card of a DWG offer: run `data.export_dwg` for its sheets.
     ExportDwg(usize),
+    /// The card of the text documents: save them and say how it ended.
+    ExportDocs(usize),
     OpenSchedule(usize),
     ExportSchedule(usize),
     SaveRule(usize),
@@ -1154,6 +1158,7 @@ impl PanelUi {
                 UiEvent::DwgOffer { numbers, n, path } => {
                     self.log.push(Entry::DwgExport { numbers, n, path, saved: false })
                 }
+                UiEvent::DocsOffer { keys } => self.log.push(Entry::DocsExport(crate::doc_export::Card::new(keys))),
                 UiEvent::View(cmd) => self.view_q.push(cmd),
                 UiEvent::FamilyDraft {
                     name,
@@ -2205,6 +2210,11 @@ impl PanelUi {
                         Ok(()) => *saved = true,
                         Err(e) => self.error = Some(AiError::Internal(e)),
                     }
+                }
+            }
+            Action::ExportDocs(i) => {
+                if let Some(Entry::DocsExport(card)) = self.log.get_mut(i) {
+                    card.press(app, None);
                 }
             }
             Action::OpenSchedule(i) => {

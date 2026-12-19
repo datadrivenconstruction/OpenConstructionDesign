@@ -269,7 +269,7 @@ thread_local! {
 }
 
 #[cfg(test)]
-fn hold(c: &Progress, go: Option<Arc<std::sync::atomic::AtomicBool>>) {
+pub(crate) fn hold(c: &Progress, go: Option<Arc<std::sync::atomic::AtomicBool>>) {
     while let Some(g) = &go {
         if g.load(std::sync::atomic::Ordering::Relaxed) || c.is_cancelled() {
             break;

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Import/export. Closed formats go through an external process via `bridge`.
 
+mod acis;
 pub mod attach;
 pub mod bcf;
 pub mod bridge;

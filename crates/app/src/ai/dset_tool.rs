@@ -8,13 +8,13 @@ use super::plan::PlanOp;
 use super::session::{Core, Done};
 use super::tools_write::why_of;
 use ddc_ai::CallCx;
-use ddc_io::sheets::DsetOptions;
+use ddc_io::sheets::{self as sheets_io, DsetOptions, Stage};
 use serde_json::{json, Value as J};
 
 /// Sheets listed in a reply; the count says how many there are in all.
 const LISTED: usize = 40;
 /// What the agent does before it says the set is done; short, as every answer string is clipped.
-pub const NEXT: &str = "Before finishing: render_sheet each sheet; place_viewport moves or rescales views, dimension_view dims sections";
+pub const NEXT: &str = "Before finishing: fix what check_drawings finds; render_sheet each sheet; place_viewport and dimension_view adjust views";
 
 /// The options and the language of the sheet words: `language`, else the interface language `ui`.
 fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
@@ -59,6 +59,14 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
         Some(p) => p.trim().to_string(),
         None => pen_set.as_ref().map(|p| p.name.trim().to_string()).unwrap_or_default(),
     };
+    let stage = match a["stage"].as_str() {
+        None => Stage::Basic,
+        Some(s) => Stage::parse(s).ok_or("stage must be basic, permit or construction")?,
+    };
+    let issue = a["issue"].as_object().map(|o| {
+        let f = |k: &str| o.get(k).and_then(J::as_str).unwrap_or_default().trim().to_string();
+        ddc_model::Revision { mark: f("mark"), date: f("date"), description: f("description"), author: f("author") }
+    });
     Ok((
         DsetOptions {
             plans: on("plans"),
@@ -72,6 +80,10 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
             pens,
             pen_set,
             empty_levels: a["empty_levels"].as_bool().unwrap_or(false),
+            stage,
+            disciplines: a["disciplines"].as_array().into_iter().flatten().filter_map(J::as_str).map(String::from).collect(),
+            issue,
+            axes: on("axes"),
         },
         lang,
     ))
@@ -109,7 +121,18 @@ fn check_pen_set(m: &ddc_model::Model, p: &ddc_io::sheets::PenSet) -> Result<(),
 pub fn options_for(m: &ddc_model::Model, a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
     let doc = crate::doc_lang::doc_lang_in(m, ddc_ui::Lang::from_code(ui));
     let block = crate::sheet_view::project_standard(m).map_err(|e| e.to_string())?;
-    let (o, lang) = options_of(a, doc.code(), &block)?;
+    let (mut o, lang) = options_of(a, doc.code(), &block)?;
+    if a["stage"].is_null() {
+        // not asked: the set the project has, else a permit set
+        let (stage, of) = crate::sheet_view::default_scope(m)?;
+        o.stage = stage;
+        if o.disciplines.is_empty() {
+            o.disciplines = of;
+        }
+    }
+    if let Some(r) = o.issue.as_mut().filter(|r| r.date.is_empty()) {
+        r.date = crate::sheet_view::today();
+    }
     if let Some(p) = &o.pen_set {
         check_pen_set(m, p)?;
     }
@@ -122,6 +145,7 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     let title = fmt::text(a["title"].as_str().unwrap_or_default());
     // doors and windows the set marks by type, counted before its item changes the model
     let marks = crate::sheet_view::marks_to_assign(&c.ed)?;
+    let rooms = crate::sheet_view::rooms_to_number(&c.ed)?;
     let standard = opt.standard.clone();
     let pens = opt.pens.clone();
     // levels the set gives no plan, named so the person knows why a level has no sheet
@@ -136,10 +160,14 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     let unchanged = c.take_back_unchanged(added.0)?;
     let m = &c.ed.model;
     let mut sheets = vec![];
+    let mut ids = vec![];
     for (id, _) in m.drawing_set_sheets().map_err(|e| e.to_string())? {
         let s = m.sheet(id).map_err(|e| e.to_string())?;
+        ids.push((s.number.clone(), id));
         sheets.push((s.number, s.name, s.paper));
     }
+    ids.sort_by(|a, b| natural(&a.0).cmp(&natural(&b.0)));
+    let show = ids.first().map(|s| s.1).filter(|_| !unchanged);
     sheets.sort_by(|a, b| natural(&a.0).cmp(&natural(&b.0)));
     let stamp = stamp_report(m, &standard);
     let mut o = Out::new(c.max_chars);
@@ -157,8 +185,32 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     o.put("stamp", &stamp.0);
     o.put("stamp_empty", &stamp.1);
     o.put("marks_assigned", &json!(marks));
+    // what the set changed in the model itself, for the person to hear of
     if axes_added > 0 && !unchanged {
         o.put("axes_added", &json!(axes_added));
+    }
+    if rooms > 0 && !unchanged {
+        o.put("rooms_numbered", &json!(rooms));
+    }
+    let left: Vec<String> = sheets_io::left_out(m)
+        .map_err(|e| e.0)?
+        .into_iter()
+        .map(|k| crate::sheet_view::words_in(ddc_ui::Lang::En, &format!("dset.skip.{k}")))
+        .collect();
+    if !left.is_empty() {
+        o.put("not_made", &json!(left));
+    }
+    if let Some((drawn, rest)) = rooms_past_limit(m)? {
+        o.put("enlarged_rooms", &json!({"drawn": drawn, "left_out": rest, "why": "limit of one set, one room per kind and size"}));
+    }
+    let drawn: Vec<i64> = ids.iter().map(|s| s.1).collect();
+    let wrong: Vec<String> = crate::sheet_view::audit_tables(&c.ed, &drawn)?
+        .iter()
+        .take(LISTED)
+        .map(|f| fmt::text(&crate::sheet_view::finding_words(f, ddc_ui::Lang::En)))
+        .collect();
+    if !wrong.is_empty() {
+        o.put("to_fix", &json!(wrong));
     }
     if !dropped.is_empty() {
         let names: Vec<String> = dropped.iter().take(LISTED).map(|n| fmt::text(n)).collect();
@@ -181,6 +233,62 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         .collect();
     // before the list: a long list is cut, the reminder is not
     o.put("next", &json!(NEXT));
+    o.put("list", &J::Array(list));
+    let done = o.finish().into();
+    c.show_sheet = show;
+    Ok(done)
+}
+
+/// Wet rooms a construction set draws enlarged and those past its limit; None: nothing left out.
+fn rooms_past_limit(m: &ddc_model::Model) -> Result<Option<(usize, usize)>, String> {
+    match sheets_io::scope_of(m).map_err(|e| e.0)? {
+        Some((Stage::Construction, of)) if of.iter().any(|d| d == sheets_io::DISCIPLINES[0]) => {}
+        _ => return Ok(None),
+    }
+    let n = sheets_io::not_enlarged(m, &|k: &str| crate::sheet_view::words_in(ddc_ui::Lang::En, k)).map_err(|e| e.0)?;
+    Ok((n.1 > 0).then_some(n))
+}
+
+/// Findings listed in a reply of `check_drawings`.
+const FOUND: usize = 30;
+
+/// `check_drawings`: the documentation checked against the model; every finding with the tool
+/// that fixes it.
+pub fn check_drawings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let all: Vec<(i64, String, String)> =
+        c.ed.model.sheets().map_err(|e| e.to_string())?.into_iter().map(|(id, d)| (id, d.number, d.name)).collect();
+    let ids = match a["sheet"].is_null() {
+        true => vec![],
+        false => vec![super::render_req::parse_sheet(&json!({"sheet": a["sheet"]}), &all)?.sheet],
+    };
+    let ctl = super::tool_progress::begin(&c.tools_now, "check_drawings");
+    // Stop sets the turn's flag, Cancel on the card both: the sheets and the kernel watch it
+    let tok = ddc_geom::cancel::Token::from_flag(cx.cancel.flag());
+    let mut step = |done: usize, total: usize| {
+        ctl.set_total(total as u64);
+        ctl.set(done as u64);
+        !ctl.is_cancelled() && !cx.cancel.is_cancelled()
+    };
+    let r = ddc_geom::cancel::scope(&tok, || crate::sheet_view::audit_drawings(&c.ed, &ids, ddc_ui::Lang::En, &mut step));
+    super::tool_progress::end(&c.tools_now);
+    let r = r?;
+    let mut o = Out::new(c.max_chars);
+    o.put("sheets", &json!(r.sheets));
+    o.put("rooms_checked", &json!(r.rooms));
+    o.put("openings_checked", &json!(r.openings));
+    o.put("findings", &json!(r.findings.len()));
+    if r.findings.is_empty() {
+        o.put("ok", &json!(true));
+    }
+    let list: Vec<J> = r
+        .findings
+        .iter()
+        .take(FOUND)
+        .map(|f| {
+            let what = crate::sheet_view::finding_words(f, ddc_ui::Lang::En);
+            json!({"code": f.code, "what": fmt::text(&what), "fix": f.fix()})
+        })
+        .collect();
     o.put("list", &J::Array(list));
     Ok(o.finish().into())
 }
@@ -297,5 +405,22 @@ mod tests {
         ed.model.set_document_lang(Some("de")).unwrap();
         assert!(lang(&ed, json!({})) == Lang::from_code("de"), "the stamp words of the project");
         assert!(lang(&ed, json!({"language": "ru"})) == Lang::Ru, "an asked language still wins");
+    }
+
+    /// Stop in the chat ends the check between two sheets; nothing is left running on the card.
+    #[test]
+    fn the_check_of_the_drawings_stops_with_the_turn() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        for n in ["A-1", "A-2"] {
+            ed.model.add_sheet(&ddc_model::SheetDef::new(n, "Plan")).unwrap();
+        }
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "check_stop");
+        let cancel = ddc_ai::convo::CancelToken::new();
+        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
+        assert!(check_drawings(run.core_mut(), &json!({}), &cx).is_ok(), "runs to its end when nobody stops it");
+        cancel.cancel();
+        let err = check_drawings(run.core_mut(), &json!({}), &cx).err().expect("stopped");
+        assert_eq!(err, crate::sheet_view::words_in(Lang::En, "dset.audit.stopped"));
+        assert!(run.core_mut().tools_now.lock().unwrap().is_none(), "the card shows no step");
     }
 }

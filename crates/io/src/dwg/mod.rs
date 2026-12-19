@@ -5,6 +5,7 @@
 //! [`write_bytes`] writes a [`DxfDocument`] as AC1015 (R2000).
 //! Unknown objects are skipped and counted; never panics.
 
+mod acds;
 mod annot;
 mod bits;
 mod build;
@@ -188,6 +189,14 @@ impl DwgReport {
             self.warnings.push(w.into());
         }
     }
+    /// Skipped kinds and undecodable records, for [`DxfDocument::unread`].
+    fn unread(&self) -> BTreeMap<String, usize> {
+        let mut m = self.skipped.clone();
+        if self.failed > 0 {
+            m.insert("UNREADABLE RECORD".into(), self.failed);
+        }
+        m
+    }
     pub(crate) fn skip(&mut self, kind: &str) {
         *self.skipped.entry(kind.to_string()).or_default() += 1;
     }
@@ -229,7 +238,8 @@ pub fn read_bytes_with(
         ..Default::default()
     };
     let secs = container::read(bytes, ver, lim, &mut rep)?;
-    let doc = build::document(&secs, ver, &mut rep)?;
+    let mut doc = build::document(&secs, ver, &mut rep)?;
+    doc.unread = rep.unread();
     Ok((doc, rep))
 }
 
@@ -249,7 +259,9 @@ pub fn read_bytes_stop(bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<DxfDocum
     if stop() {
         return Err(gone());
     }
-    Ok(build::document(&secs, ver, &mut rep)?)
+    let mut doc = build::document(&secs, ver, &mut rep)?;
+    doc.unread = rep.unread();
+    Ok(doc)
 }
 
 pub fn read_file(path: &Path) -> Result<DxfDocument, DwgError> {

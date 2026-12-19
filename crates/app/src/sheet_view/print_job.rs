@@ -1047,6 +1047,7 @@ mod tests {
             "rows_hidden",
             "warn_hidden",
             "warn_clipped",
+            "warn_heavy",
             "warn_revisions",
             "sheet_list",
             "col_sheet",

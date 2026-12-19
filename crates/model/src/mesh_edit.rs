@@ -31,7 +31,7 @@ const EDGE_COS: f64 = 0.94;
 /// Projection edges are computed only for meshes no larger than this.
 const EDGE_TRIS: usize = 20_000;
 /// Triangle budget per view (plan/section).
-const VIEW_TRIS: usize = 3_000_000;
+pub(crate) const VIEW_TRIS: usize = 3_000_000;
 /// Material of layers and sections created from meshes.
 const MATERIAL: &str = "Imported";
 
@@ -1382,6 +1382,23 @@ pub(crate) fn stored_meshes(db: &Connection) -> Result<Vec<(i64, Mesh)>, Error> 
         out.push((id, m));
     }
     Ok(out)
+}
+
+/// Triangles [`stored_meshes`] takes into a view, and how many meshes it leaves out.
+pub(crate) fn stored_load(db: &Connection) -> Result<(usize, usize), Error> {
+    if !has_table(db, "mesh")? {
+        return Ok((0, 0));
+    }
+    let mut st = db.prepare("SELECT length(indices) / 12 FROM mesh ORDER BY id")?;
+    let (mut used, mut out) = (0usize, 0usize);
+    for r in st.query_map([], |r| r.get::<_, i64>(0))? {
+        let t = r?.max(0) as usize;
+        match t > VIEW_TRIS - used {
+            true => out += 1,
+            false => used += t,
+        }
+    }
+    Ok((used, out))
 }
 
 /// Meshes in a section/elevation along a→u: the section by plane d = 0 (fill) and edges in the band

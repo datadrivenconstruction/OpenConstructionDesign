@@ -213,11 +213,24 @@ pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
     Cow::Owned(shaped.split('\n').map(|l| reorder_line(l, base_rtl)).collect::<Vec<_>>().join("\n"))
 }
 
-/// The paragraph direction of `s`: right to left when its first letter is Hebrew or Arabic script.
+const RLM: char = '\u{200F}';
+
+/// The paragraph direction of `s`: right to left when its first letter is Hebrew or Arabic script
+/// or a right-to-left mark stands before it.
 pub fn first_strong_is_rtl(s: &str) -> bool {
     s.chars()
-        .find(|c| c.is_alphabetic())
-        .is_some_and(|c| matches!(c as u32, 0x590..=0x8FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
+        .find(|c| c.is_alphabetic() || *c == RLM)
+        .is_some_and(|c| matches!(c as u32, 0x200F | 0x590..=0x8FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
+}
+
+/// `s` as a line of a right-to-left document: one that mixes scripts and begins with a Latin word
+/// gets a mark, so that it is ordered from the right too.
+pub fn in_rtl(s: &str) -> Cow<'_, str> {
+    if has_rtl(s) && !first_strong_is_rtl(s) {
+        Cow::Owned(format!("{RLM}{s}"))
+    } else {
+        Cow::Borrowed(s)
+    }
 }
 
 /// What a PDF draws for `s`: the text itself without right-to-left letters, else shaped and in visual order.
@@ -319,6 +332,17 @@ mod tests {
     fn plain_text_stays_and_arabic_is_shaped_and_reversed() {
         assert!(matches!(visual("Plan A-101"), Cow::Borrowed(_)));
         assert_eq!(visual("\u{633}\u{644}\u{627}\u{645} 42"), format!("42 {}", s(&[0xFEE1, 0xFEFC, 0xFEB3])));
+    }
+
+    #[test]
+    fn a_mixed_line_of_a_right_to_left_document_is_ordered_from_the_right() {
+        let line = "Brick 120 \u{645}";
+        assert!(visual(line).starts_with("Brick"), "by itself it reads from the left");
+        let marked = in_rtl(line);
+        assert!(first_strong_is_rtl(&marked));
+        assert_eq!(visual(&marked), format!("{} Brick 120", s(&[0xFEE1])));
+        assert!(matches!(in_rtl("Brick 120"), Cow::Borrowed(_)));
+        assert!(matches!(in_rtl("\u{645} Brick"), Cow::Borrowed(_)));
     }
 
     #[test]

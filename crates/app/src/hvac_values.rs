@@ -16,12 +16,15 @@ use ddc_ui::Theme;
 use crate::editor::OpFn;
 use crate::hvac_units::{self, HvacUnit};
 use crate::shell::EditorApp;
+use crate::ui_kit::KitScroll;
 use crate::units::Units;
 
 /// Widths in rows: the field's name, the value field, a dropdown.
 const NAME_W: f32 = 7.0;
 const VALUE_W: f32 = 7.5;
 const PICK_W: f32 = 9.0;
+/// Least height of the fields list, so a short screen still scrolls a usable strip.
+const LEAST_LIST_H: f32 = 120.0;
 
 #[derive(Default)]
 pub struct HvacValues {
@@ -164,7 +167,10 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
     cx.text(ui, &cx.cat.t("hvac_values.intro"), s.text_secondary);
     ui.separator();
     let revision = w.cache.as_ref().map_or(0, |c| c.0);
-    egui::ScrollArea::vertical().id_salt("hvac_values").auto_shrink([false, false]).show(ui, |ui| {
+    // capped to the room the window has left: an unbounded area inside the dialog's own scroll
+    // never scrolls itself, and the room-loads button below the fields stays out of reach
+    let room = crate::ui_kit::room_left(ui).max(LEAST_LIST_H);
+    egui::ScrollArea::vertical().id_salt("hvac_values").max_height(room).auto_shrink([false, false]).kit_show(ui, |ui| {
         for (k, f) in data.fields.iter().enumerate() {
             if let Some(text) = w.texts.get_mut(k) {
                 row(ui, cx, f, text, &mut w.msg, acts);

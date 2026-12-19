@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Il suo lavoro è ancora qui",
+ "web_keep.body": "Questo browser ha conservato il lavoro non salvato delle {time}. È rimasto su questo computer e non è stato inviato da nessuna parte.",
+ "web_keep.open": "Apri",
+ "web_keep.discard": "Scarta",
+ "web_keep.full": "Nel browser non c'è spazio per una copia del lavoro. Salvi il file.",
+ "web_keep.refused": "Questo browser non conserva copie del lavoro (finestra privata o archiviazione bloccata). Salvi il file.",
+ "web_keep.damaged": "Impossibile aprire la copia conservata."
+}

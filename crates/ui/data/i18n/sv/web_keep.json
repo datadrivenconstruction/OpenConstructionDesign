@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Ditt arbete finns kvar",
+ "web_keep.body": "Webbläsaren har behållit ditt osparade arbete från {time}. Det stannade på den här datorn och skickades ingenstans.",
+ "web_keep.open": "Öppna",
+ "web_keep.discard": "Kasta",
+ "web_keep.full": "Det finns inte plats i webbläsaren för en kopia av ditt arbete. Spara filen.",
+ "web_keep.refused": "Webbläsaren behåller ingen kopia av ditt arbete (privat fönster eller blockerad lagring). Spara filen.",
+ "web_keep.damaged": "Den behållna kopian kunde inte öppnas."
+}

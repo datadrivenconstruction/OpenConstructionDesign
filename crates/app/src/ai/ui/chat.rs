@@ -1529,7 +1529,7 @@ fn log(
                 kit::caption(ui, th, &n.history(cat));
             }
             Entry::Stopped(why) => {
-                kit::warn_note(ui, th, &cat.tf("ai.status.stopped_error", &[("text", why.as_str())]));
+                kit::warn_say(ui, th, cat, "ai.status.stopped_error", why);
             }
             Entry::Export {
                 cat: what,
@@ -1587,6 +1587,22 @@ fn log(
                     let label = cat.t(if *saved { "ai.export.saved" } else { "ai.export_dwg.save" });
                     if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
                         acts.push(Action::ExportDwg(i));
+                    }
+                });
+            }
+            Entry::DocsExport(card) => {
+                kit::card(ui, th, |ui| {
+                    ui.label(
+                        RichText::new(cat.t("ai.export_docs.offer"))
+                            .font(th.font(Role::Label))
+                            .color(th.c("text.primary")),
+                    );
+                    if let Some(s) = card.status(cat) {
+                        kit::caption(ui, th, &s);
+                    }
+                    let label = cat.t(if card.saved() { "ai.export.saved" } else { "ai.export_docs.save" });
+                    if Button::secondary(&label).small().enabled(!card.saved()).show(ui, th).clicked() {
+                        acts.push(Action::ExportDocs(i));
                     }
                 });
             }

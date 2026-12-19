@@ -233,10 +233,21 @@ pub fn collect(db: &Connection, items: &[Item], level: i64) -> Deps {
             d.add("port", l.is_some_and(|l| l != level));
         }
     }
-    let stairs = ids(items, "stair");
-    if !stairs.is_empty() {
-        let railings = ids(items, "railing");
-        let sql = format!("SELECT id, level FROM railing WHERE stair IN ({})", csv(&stairs));
+    let railings = ids(items, "railing");
+    for kind in ["stair", "ramp", "slab"] {
+        let hosts = ids(items, kind);
+        if hosts.is_empty() {
+            continue;
+        }
+        let sql = if kind == "stair" {
+            format!("SELECT id, level FROM railing WHERE stair IN ({})", csv(&hosts))
+        } else {
+            format!(
+                "SELECT r.id, r.level FROM railing r JOIN railing_host h ON h.railing=r.id \
+                 WHERE h.host_kind='{kind}' AND h.host IN ({})",
+                csv(&hosts)
+            )
+        };
         let found = rows(db, &sql, |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)));
         for (id, l) in d.known(found) {
             if !railings.contains(&id) {

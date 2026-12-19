@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Mga row na hindi nakikita: {n}",
  "sheets.paper.warn_hidden": "“{title}”: mga row na hindi nakikita: {n}",
  "sheets.paper.warn_clipped": "“{title}”: putol na text sa mga row: {n}",
+ "sheets.paper.warn_heavy": "“{title}”: masyadong malaki ang modelo para sa isang view; mga bagay na hindi iginuhit o hindi nagtatago ng nasa likod: {n}",
  "sheets.paper.warn_revisions": "Mga mas lumang revision na hindi nakikita: {n}",
  "sheets.print.hint": "Mga field: {number}, {name}",
  "sheets.print.progress": "{n} ng {of}: {sheet}",

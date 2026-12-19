@@ -377,6 +377,7 @@ fn read_pairs_at(
         }
         i = end + 1;
     }
+    crate::acis::record::attach(&mut doc);
     at(pairs.len() as u64, pairs.len() as u64, "job.kind.entities");
     Ok(doc)
 }

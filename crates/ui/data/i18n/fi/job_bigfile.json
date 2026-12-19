@@ -34,6 +34,8 @@
  "job.dxf.cyclic": "{n} kehämäistä lohkolisäystä ohitettu",
  "job.dxf.renamed": "{n} lohkoa nimetty uudelleen (sama nimi, eri sisältö)",
  "job.dxf.reused": "{n} lohkoa käytetty uudelleen",
+ "job.dxf.paper": "{n} paperiasettelun kohdetta jätettiin tuomatta",
+ "job.dxf.array_limit": "{n} lohkotaulukoiden kopiota jätettiin tuomatta: liikaa yhdessä piirustuksessa",
  "job.dxf.dropped": "ei tuotu: {list}",
  "job.dxf.kind.spline": "splinet",
  "job.dxf.kind.ellipse": "ellipsit",

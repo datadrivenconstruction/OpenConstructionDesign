@@ -1,0 +1,11 @@
+size 1366x1000
+scale 1
+office-demo
+frames 4
+drawing-set
+wait 3
+frames 4
+doc-demo
+wait 2
+frames 6
+shot description.png

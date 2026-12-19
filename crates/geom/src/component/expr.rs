@@ -9,6 +9,8 @@
 
 use std::fmt;
 
+use super::table::{self, Mode};
+
 /// Dimension: powers of length, angle and mass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Dim {
@@ -151,6 +153,8 @@ pub enum Expr {
     Not(Box<Expr>),
     Bin(Op, Box<Expr>, Box<Expr>),
     Call(String, Vec<Expr>),
+    /// `lookup(...)` tied to its size table (see `table`).
+    Lookup(Box<table::Lookup>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -364,6 +368,17 @@ impl P<'_> {
         }
         None
     }
+
+    /// `"text"`, kept as a name with its quotes: no parameter is called so.
+    fn text(&mut self) -> Result<Expr, ExprError> {
+        let Some(n) = self.s[self.i + 1..].iter().position(|c| *c == '"') else {
+            return self.err(Code::Truncated, "unterminated string");
+        };
+        let t: String = self.s[self.i..self.i + n + 2].iter().collect();
+        self.i += n + 2;
+        Ok(Expr::Var(t))
+    }
+
     fn atom(&mut self) -> Result<Expr, ExprError> {
         let Some(c) = self.peek() else {
             return self.err(Code::Truncated, "unexpected end");
@@ -423,9 +438,11 @@ impl P<'_> {
                 self.i += 1;
                 let name = if self.sheet { name.to_lowercase() } else { name };
                 let mut args = vec![];
+                let keys = !self.sheet && Mode::of(&name).is_some();
                 if !self.eat(")") {
                     loop {
-                        args.push(self.or()?);
+                        // a key of a size table may be a text
+                        args.push(if keys && self.peek() == Some('"') { self.text()? } else { self.or()? });
                         if self.eat(")") {
                             break;
                         }
@@ -544,13 +561,30 @@ impl Expr {
     pub fn vars(&self, out: &mut Vec<String>) {
         match self {
             Expr::Num(_) => {}
-            Expr::Var(n) => out.push(n.clone()),
+            Expr::Var(n) => match n.strip_prefix('"') {
+                // a text key of a table: a parameter's name, or the text itself
+                Some(t) if t.ends_with('"') => {}
+                Some(t) => out.push(t.into()),
+                None => out.push(n.clone()),
+            },
             Expr::Neg(e) | Expr::Not(e) => e.vars(out),
             Expr::Bin(_, a, b) => {
                 a.vars(out);
                 b.vars(out);
             }
-            Expr::Call(_, a) => a.iter().for_each(|e| e.vars(out)),
+            // the table and the column of a lookup are no parameters
+            Expr::Call(f, a) => a.iter().skip(if Mode::of(f).is_some() { 2 } else { 0 }).for_each(|e| e.vars(out)),
+            Expr::Lookup(l) => l.args.iter().for_each(|e| e.vars(out)),
+        }
+    }
+
+    /// A `lookup` that no table is tied to: only parameters and fixed planes read tables.
+    pub(super) fn loose_lookup(&self) -> bool {
+        match self {
+            Expr::Num(_) | Expr::Var(_) | Expr::Lookup(_) => false,
+            Expr::Neg(x) | Expr::Not(x) => x.loose_lookup(),
+            Expr::Bin(_, a, b) => a.loose_lookup() || b.loose_lookup(),
+            Expr::Call(f, a) => Mode::of(f).is_some() || a.iter().any(Expr::loose_lookup),
         }
     }
 
@@ -637,6 +671,7 @@ fn ev(e: &Expr, cx: &Cx) -> Result<Q, Fail> {
             }
         }
         Expr::Call(f, args) => call(f, args, cx)?,
+        Expr::Lookup(l) => l.num(cx)?,
     };
     if !cx.dry && !r.v.is_finite() {
         return Err(Fail::new(Code::NotFinite, "result is not finite"));
@@ -774,12 +809,16 @@ fn call(f: &str, args: &[Expr], cx: &Cx) -> Result<Q, Fail> {
             }
             Ok(q(whole(f, v.v / s.v) * s.v, v.d))
         }
+        _ if Mode::of(f).is_some() => Err(Fail::new(Code::UnknownFunction(f.into()), LOOSE_LOOKUP)),
         _ => {
             let m = format!("unknown function {f}()");
             Err(Fail::new(Code::UnknownFunction(f.into()), m))
         }
     }
 }
+
+pub(super) const LOOSE_LOOKUP: &str =
+    "a table is read in the formula of a parameter: param D length type = lookup(Table, D, DN), then use D here";
 
 /// Quantity text that `parse` reads back to the same f64.
 pub fn literal(v: Q) -> String {

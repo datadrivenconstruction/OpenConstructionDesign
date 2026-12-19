@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "연결부의 간격, 가장자리, 간섭 검사 결과와 수정 힌트",
  "api.cmd.add_revision_cloud": "수정 구름",
  "api.cmd.place_viewport": "시트에서 뷰 이동, 축척 변경 또는 가운데 배치",
+ "api.cmd.check_drawings": "도면을 모델과 대조 확인",
  "api.cmd.dimension_view": "단면도나 입면도에 높이와 너비 치수"
 }

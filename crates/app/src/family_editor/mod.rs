@@ -14,6 +14,7 @@ pub(crate) mod load_set;
 mod overwrite;
 mod profile_sketch;
 mod tab_strip;
+pub(crate) mod size_tables;
 mod tabs;
 
 pub use overwrite::Resume;
@@ -47,6 +48,7 @@ pub enum Tab {
     #[default]
     Params,
     Types,
+    Tables,
     Constraints,
     Solids,
     Visibility,
@@ -56,9 +58,10 @@ pub enum Tab {
 }
 
 impl Tab {
-    pub const ALL: [Tab; 8] = [
+    pub const ALL: [Tab; 9] = [
         Tab::Params,
         Tab::Types,
+        Tab::Tables,
         Tab::Constraints,
         Tab::Solids,
         Tab::Visibility,
@@ -70,6 +73,7 @@ impl Tab {
         match self {
             Tab::Params => "fe.tab.params.short",
             Tab::Types => "fe.tab.types.short",
+            Tab::Tables => "fe.tab.tables.short",
             Tab::Constraints => "fe.tab.constraints.short",
             Tab::Solids => "fe.tab.solids.short",
             Tab::Visibility => "fe.tab.visibility.short",
@@ -82,6 +86,7 @@ impl Tab {
         match self {
             Tab::Params => "fe.tab.params",
             Tab::Types => "fe.tab.types",
+            Tab::Tables => "fe.tab.tables",
             Tab::Constraints => "fe.tab.constraints",
             Tab::Solids => "fe.tab.solids",
             Tab::Visibility => "fe.tab.visibility",
@@ -226,6 +231,8 @@ pub struct Forms {
     pub csv: String,
     /// Type catalog import waiting for Apply.
     pub csv_preview: Option<catalog_import::Preview>,
+    /// Tables tab.
+    pub tb: size_tables::Panel,
     pub raw: String,
     pub raw_for: String,
 }

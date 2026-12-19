@@ -4,7 +4,7 @@
 //! as group 2 of the realistic pipeline only. Other styles never touch it.
 
 use crate::anchor::{AnchorSet, ROW_TEXELS};
-use crate::texture::{mip_chain, mip_levels, TextureSet, LAYER_PX, MAX_LAYERS};
+use crate::texture::{mip_chain, mip_levels, TextureSet, LAYER_PX, MAX_LAYERS, TABLE_ROWS};
 
 pub(crate) struct TextureBank {
     pub bgl: wgpu::BindGroupLayout,
@@ -162,7 +162,7 @@ impl TextureBank {
         });
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ddc-tex-params"),
-            size: (MAX_LAYERS * 16) as u64,
+            size: (TABLE_ROWS * 16) as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -280,7 +280,7 @@ impl TextureBank {
             }
         }
         let mut table = set.params();
-        for row in table.iter_mut().skip(n) {
+        for row in table.iter_mut().take(MAX_LAYERS).skip(n) {
             *row = [0.0; 4];
         }
         queue.write_buffer(&bank.params, 0, bytemuck::cast_slice(&table));

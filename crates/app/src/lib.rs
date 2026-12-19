@@ -116,6 +116,7 @@ pub mod gfx_guard;
 pub mod gfx_ui;
 pub mod gltf_export;
 pub mod mesh_io;
+pub mod doc_export;
 pub mod dwg_export;
 pub mod grid_set;
 pub mod grid_set_ui;
@@ -170,6 +171,7 @@ pub mod web_files;
 pub mod web_io;
 #[cfg(target_arch = "wasm32")]
 pub mod web_worker;
+pub mod web_keep;
 pub mod os_assoc;
 pub mod overlay;
 pub mod params_multi;
@@ -222,6 +224,7 @@ pub mod steel_text;
 pub mod web;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 mod web_stop;
+pub mod web_stop_text;
 pub mod file_pick;
 pub mod os_clip;
 pub mod section_edit;

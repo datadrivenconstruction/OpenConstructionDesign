@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The text documents: figures follow the model, gaps stay marked, typed figures are refused,
+//! and the same content flows over sheets and A4 pages in both reading directions.
+
+use ddc_model::{DocTexts, Model, OpeningSpec, ProjectInfo, Stated};
+
+use super::dset_fixture::building;
+use super::report::*;
+use super::LengthUnits::Metric;
+use crate::pdf::Item;
+
+fn text(k: &str) -> String {
+    match k {
+        "doctext.gap" => "[not given: {what}]".into(),
+        "doctext.stated" => "{value} (as stated)".into(),
+        "doctext.open_see" => "nothing yet, see {chapter}".into(),
+        "mat.brick" => "Ziegel".into(),
+        "dset.area.decimal" => ".".into(),
+        _ => k.to_string(),
+    }
+}
+
+fn arabic(k: &str) -> String {
+    match k {
+        "doctext.gap" => "[غير محدد: {what}]".into(),
+        "doctext.stated" => "{value} (حسب الإفادة)".into(),
+        "dset.area.decimal" => ".".into(),
+        "unit_fmt.unit.m2" => "م²".into(),
+        _ => "وصف المشروع".into(),
+    }
+}
+
+fn value(d: &Document, id: &str) -> Fact {
+    let row = d.sections.iter().flat_map(|s| &s.rows).find(|r| r.id == id);
+    row.unwrap_or_else(|| panic!("no row {id}")).fact.clone()
+}
+
+fn known(d: &Document, id: &str) -> String {
+    match value(d, id) {
+        Fact::Known(v) => v,
+        f => panic!("{id}: {f:?}"),
+    }
+}
+
+fn texts(prose: &[(&str, &str)], stated: &[(&str, &str, &str)]) -> DocTexts {
+    let mut t = DocTexts::default();
+    for (k, v) in prose {
+        t.texts.insert(k.to_string(), v.to_string());
+    }
+    for (k, label, v) in stated {
+        t.stated.insert(k.to_string(), Stated { label: label.to_string(), value: v.to_string() });
+    }
+    t
+}
+
+fn description(m: &Model) -> Document {
+    document(m, DESCRIPTION, Metric, &text).unwrap()
+}
+
+#[test]
+fn the_figures_come_from_the_model_and_follow_a_change() {
+    let (mut m, made) = building(2).unwrap();
+    let prose = "The office has {building.storeys} storeys and {openings.windows} windows.";
+    m.set_doc_texts(&texts(&[("building", prose)], &[])).unwrap();
+    let d = description(&m);
+    assert_eq!(known(&d, "building.storeys"), "2");
+    assert_eq!(known(&d, "areas.rooms"), made.rooms.to_string());
+    assert!(known(&d, "openings.windows").starts_with(&format!("{}: 1500 × 1500", made.windows)));
+    let building = d.sections.iter().find(|s| s.id == "building").unwrap();
+    assert!(building.prose.starts_with("The office has 2 storeys and 20: 1500 × 1500"), "{}", building.prose);
+
+    let wall: i64 = m.sql().query_row("SELECT min(wall) FROM opening WHERE kind='window'", [], |r| r.get(0)).unwrap();
+    let w = OpeningSpec { along: 5.0, width: 0.6, sill: 0.9, height: 1.2, kind: "window".into() };
+    m.add_opening(wall, &w).unwrap();
+    let after = description(&m);
+    assert!(known(&after, "openings.windows").starts_with(&format!("{}:", made.windows + 1)));
+    let building = after.sections.iter().find(|s| s.id == "building").unwrap();
+    assert!(building.prose.contains("21: "), "prose names the field, so it follows: {}", building.prose);
+}
+
+#[test]
+fn an_unknown_fact_is_a_marked_gap_until_somebody_states_it() {
+    let (mut m, _) = building(1).unwrap();
+    let d = description(&m);
+    assert_eq!(value(&d, "site.ground"), Fact::Gap);
+    assert!(d.gaps().contains(&"structure.loads"));
+    m.set_doc_texts(&texts(&[], &[("site.ground", "", "dense sand"), ("site.access", "Access", "from the north")]))
+        .unwrap();
+    let d = description(&m);
+    assert_eq!(value(&d, "site.ground"), Fact::Stated("dense sand".into()));
+    assert_eq!(value(&d, "site.access"), Fact::Stated("from the north".into()), "a row of one's own");
+    assert!(!d.gaps().contains(&"site.ground"));
+}
+
+#[test]
+fn open_points_stand_in_one_list_at_the_end() {
+    let (m, _) = building(2).unwrap();
+    for key in DOCUMENTS {
+        let d = document(&m, key, Metric, &text).unwrap();
+        let missing: Vec<&str> =
+            d.sections.iter().flat_map(|s| &s.rows).filter(|r| r.fact == Fact::Gap).map(|r| r.label.as_str()).collect();
+        assert!(!missing.is_empty());
+        let t = super::report::table(&m, key, Metric, &text).unwrap().unwrap();
+        let head = format!("{}. doctext.open", d.sections.len() + 1);
+        let at = t.rows.iter().position(|r| r[0] == head).unwrap_or_else(|| panic!("no list in {key}"));
+        assert!(t.rows[..at].iter().all(|r| !r[1].contains("[not given")), "{key}: a gap inside the text");
+        assert!(t.rows[at + 1..].iter().all(|r| r[1].starts_with("[not given: ")), "{key}: {:?}", &t.rows[at..]);
+        let list: String = t.rows[at..].iter().map(|r| r[1].as_str()).collect();
+        assert!(missing.iter().all(|l| list.contains(l)), "{key}: {missing:?} in {list}");
+        let printed: Vec<String> = lines(&d).into_iter().flatten().map(|l| l.2).collect();
+        let at = printed.iter().position(|s| *s == head).expect("the list on the pages");
+        assert!(printed[..at].iter().all(|s| !s.contains("[not given")), "{key}: a gap inside the pages");
+        assert!(printed[at..].iter().any(|s| s.starts_with("[not given")));
+    }
+    let t = super::report::table(&m, DESCRIPTION, Metric, &text).unwrap().unwrap();
+    assert!(t.rows.iter().any(|r| r[1] == "nothing yet, see 10. doctext.open"), "a chapter of gaps points to the list");
+}
+
+#[test]
+fn what_the_model_has_none_of_is_not_called_not_given() {
+    let (mut m, _) = building(1).unwrap();
+    let roofs: i64 = m.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get(0)).unwrap();
+    assert_eq!(roofs, 0);
+    let d = description(&m);
+    for id in ["construction.roof", "services.heating", "services.power"] {
+        assert_eq!(value(&d, id), Fact::Absent, "{id}");
+        assert!(!d.gaps().contains(&id));
+    }
+    assert_eq!(value(&d, "site.ground"), Fact::Gap, "a fact nobody gave stays an open point");
+    let told = texts(&[], &[("services.heating", "", "district heating")]);
+    assert_eq!(check_texts(&m, &told, Metric, &text).unwrap(), Vec::<String>::new());
+    m.set_doc_texts(&told).unwrap();
+    assert_eq!(value(&description(&m), "services.heating"), Fact::Stated("district heating".into()));
+}
+
+#[test]
+fn volumes_heights_and_rules_are_called_what_they_are() {
+    let (m, _) = building(2).unwrap();
+    let d = description(&m);
+    let sum: f64 = m.sql().query_row("SELECT total(volume) FROM room_qty", [], |r| r.get(0)).unwrap();
+    assert!(known(&d, "areas.volume").starts_with(&format!("{sum:.2} ")), "the figure is the sum over the rooms");
+    let words = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/data/i18n/en/doc_text.json");
+    let words: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(words).unwrap()).unwrap();
+    assert_eq!(words["doctext.volume"], "Sum of room volumes");
+    assert_eq!(words["doctext.height"], "Wall height");
+    assert_eq!(known(&d, "assumptions.areas"), "Dset.area.std.net", "no name of a rule file beside the rule");
+}
+
+#[test]
+fn materials_are_named_in_the_language_of_the_document() {
+    let (m, made) = building(1).unwrap();
+    m.sql().execute("UPDATE wall_type_layer SET material='brick'", []).unwrap();
+    let wall = known(&description(&m), &format!("buildups.wall.{}", made.wall_type));
+    assert!(wall.contains("Ziegel ") && !wall.contains("brick"), "{wall}");
+    m.sql().execute("UPDATE wall_type_layer SET material='Own clay'", []).unwrap();
+    let wall = known(&description(&m), &format!("buildups.wall.{}", made.wall_type));
+    assert!(wall.contains("Own clay "), "a material of the project keeps its name: {wall}");
+}
+
+#[test]
+fn a_flight_of_stairs_is_described_once() {
+    let (m, _) = building(2).unwrap();
+    let d = description(&m);
+    let stairs: Vec<&str> = d.sections.iter().flat_map(|s| &s.rows).map(|r| r.id.as_str()).filter(|i| i.contains("stair")).collect();
+    assert_eq!(stairs, ["construction.stairs"]);
+    let s = document(&m, SPECIFICATION, Metric, &text).unwrap();
+    let flights = s.sections.iter().find(|s| s.id == "spec.stairs").unwrap();
+    let Fact::Known(flight) = &flights.rows[0].fact else { panic!("{:?}", flights.rows[0]) };
+    let told = known(&d, "construction.stairs");
+    assert!(flight.contains(" × ") && !told.contains(" × "), "{flight} / {told}");
+}
+
+#[test]
+fn an_empty_model_invents_nothing() {
+    let m = Model::open(":memory:").unwrap();
+    for key in DOCUMENTS {
+        let d = document(&m, key, Metric, &text).unwrap();
+        for r in d.sections.iter().flat_map(|s| &s.rows) {
+            let figure = matches!(&r.fact, Fact::Known(v) if v.chars().any(|c| c.is_ascii_digit() && c != '0'));
+            assert!(!figure, "{}: {:?}", r.id, r.fact);
+        }
+    }
+    let d = description(&m);
+    for id in ["building.storeys", "building.size", "areas.net", "construction.walls", "structure.system"] {
+        assert_eq!(value(&d, id), Fact::Gap, "{id}");
+    }
+}
+
+#[test]
+fn typed_figures_and_wrong_names_are_refused_with_the_way_out() {
+    let (m, _) = building(1).unwrap();
+    let problems = |t: &DocTexts| check_texts(&m, t, Metric, &text).unwrap();
+    let typed = problems(&texts(&[("building", "The house has 2 storeys.")], &[]));
+    assert!(typed.len() == 1 && typed[0].contains("'2'") && typed[0].contains("{field}"), "{typed:?}");
+    let arabic_digits = problems(&texts(&[("building", "عدد الطوابق ٢")], &[]));
+    assert_eq!(arabic_digits.len(), 1, "digits of any script count");
+    let field = problems(&texts(&[("building", "It has {building.floors}.")], &[]));
+    assert!(field[0].contains("building.storeys"), "the near fields are listed: {field:?}");
+    assert!(problems(&texts(&[("roofing", "x")], &[]))[0].contains("sections: site"));
+    let over = problems(&texts(&[], &[("building.storeys", "", "5")]));
+    assert!(over[0].contains("read from the model"), "{over:?}");
+    let fine = texts(
+        &[("structure", "Designed for {structure.loads}.")],
+        &[("structure.loads", "", "2.0 kN/m²"), ("structure.frost", "Frost depth", "0.8 m")],
+    );
+    assert_eq!(problems(&fine), Vec::<String>::new());
+}
+
+#[test]
+fn the_specification_lists_the_types_in_use_with_their_requirements() {
+    let (mut m, made) = building(2).unwrap();
+    let d = document(&m, SPECIFICATION, Metric, &text).unwrap();
+    let ids: Vec<&str> = d.sections.iter().map(|s| s.id).collect();
+    for id in ["spec.walls", "spec.floors", "spec.doors", "spec.windows", "spec.stairs"] {
+        assert!(ids.contains(&id), "{id} in {ids:?}");
+    }
+    assert!(!ids.contains(&"spec.curtain"), "a kind the model does not have gets no section");
+    let wall = known(&d, &format!("spec.walls.{}", made.wall_type));
+    assert!(wall.contains("unit.mm; ") && wall.contains("unit_fmt.unit.m2"), "build-up and area: {wall}");
+    assert_eq!(known(&d, "spec.doors.size.1"), format!("× {}", made.doors));
+    assert_eq!(value(&d, "spec.doors.fire"), Fact::Gap);
+    let door: i64 = m.sql().query_row("SELECT min(id) FROM opening WHERE kind='door'", [], |r| r.get(0)).unwrap();
+    m.sql()
+        .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES('opening',?1,'Fire rating','EI30','')", [door])
+        .unwrap();
+    let d = document(&m, SPECIFICATION, Metric, &text).unwrap();
+    assert_eq!(known(&d, "spec.doors.fire"), "EI30", "a property of the element answers the requirement");
+    assert_eq!(value(&d, "spec.windows.thermal"), Fact::Gap);
+    m.set_project_info(&ProjectInfo { name: "House".into(), ..m.project_info().unwrap() }).unwrap();
+}
+
+fn lines(d: &Document) -> Vec<Vec<(f64, f64, String)>> {
+    document_pages(d)
+        .iter()
+        .map(|p| {
+            let one = |i: &Item| match i {
+                Item::Text { pos, string, height_mm, .. } => {
+                    Some((pos[0], pos[0] + super::text_w(string, *height_mm), string.clone()))
+                }
+                _ => None,
+            };
+            p.items.iter().filter_map(one).collect()
+        })
+        .collect()
+}
+
+#[test]
+fn the_pages_stay_inside_the_paper_and_read_from_the_right_in_arabic() {
+    let (mut m, _) = building(3).unwrap();
+    let long = "Walls are {construction.walls}. ".repeat(60);
+    m.set_doc_texts(&texts(&[("construction", &long)], &[])).unwrap();
+    let pages = lines(&description(&m));
+    assert!(pages.len() > 1, "a long document takes several pages");
+    for (a, b, s) in pages.iter().flatten() {
+        assert!(*a >= 1.9 && *b <= 208.1, "{s}: {a}..{b}");
+    }
+    let ar = lines(&document(&m, DESCRIPTION, Metric, &arabic).unwrap());
+    let title = &ar[0][0];
+    assert!((title.1 - 190.0).abs() < 0.1, "the title ends at the right margin: {title:?}");
+    for (_, b, s) in ar.iter().flatten().filter(|l| l.2.contains('م')) {
+        assert!(crate::pdf::first_strong_is_rtl(s), "{s} reads from the left");
+        assert!([190.0, 132.0].iter().any(|e| (b - e).abs() < 0.1), "{s} ends at {b}, off its column");
+    }
+    for t in [&text as &dyn Fn(&str) -> String, &arabic] {
+        let pdf = documents_pdf(&m, &DOCUMENTS, Metric, t).unwrap();
+        assert!(pdf.starts_with(b"%PDF-") && pdf.len() > 2000);
+    }
+}
+
+#[test]
+fn a_document_is_a_table_of_a_sheet_and_flows_over_sheets() {
+    use super::{flow_tables, Region};
+    let (m, _) = building(2).unwrap();
+    let t = super::report::table(&m, DESCRIPTION, Metric, &text).unwrap().unwrap();
+    assert_eq!(t.header.len(), 2);
+    assert!(t.rows.iter().any(|r| r[1].starts_with("[not given: ")));
+    let ar = super::report::table(&m, DESCRIPTION, Metric, &arabic).unwrap().unwrap();
+    assert!(ar.rows[0][0].is_empty() && ar.rows[0][1].starts_with("1. "), "the columns change sides");
+    assert!(super::report::table(&m, "doors", Metric, &text).unwrap().is_none());
+    let reg = Region::of("iso", "A4").unwrap();
+    let parts = flow_tables(&[(DESCRIPTION.to_string(), t)], &reg, &text);
+    assert!(parts.len() > 1 && parts.iter().all(|p| p.key.starts_with(DESCRIPTION)), "{parts:?}");
+}

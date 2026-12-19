@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "未显示的行:{n}",
  "sheets.paper.warn_hidden": "“{title}”:未显示的行:{n}",
  "sheets.paper.warn_clipped": "“{title}”:文字在表格行中被截断:{n}",
+ "sheets.paper.warn_heavy": "“{title}”:模型对单个视图而言过大;未绘制或不遮挡其后内容的对象:{n}",
  "sheets.paper.warn_revisions": "未显示的较早修订:{n}",
  "sheets.print.hint": "字段:{number}、{name}",
  "sheets.print.progress": "{n} / {of}:{sheet}",

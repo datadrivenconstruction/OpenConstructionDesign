@@ -66,6 +66,29 @@ fn common(vals: &[(Row, Option<f64>)], key: &str) -> Option<f64> {
 }
 
 #[test]
+fn many_elements_recompute_the_derived_tables_once() {
+    let mut fx = fixture();
+    let ids = three_beams(&mut fx);
+    let r = row("beam", "geom.end_ext");
+    let v = (r.get)(&fx.ed.model, ids[0]).unwrap() + 0.125;
+    let qty = |ed: &Editor| -> Vec<(i64, String)> {
+        let mut st = ed.model.sql().prepare("SELECT ref, quote(length) || quote(volume) || quote(surface) FROM member_qty WHERE kind='beam' ORDER BY 1").unwrap();
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        rows.map(Result::unwrap).collect()
+    };
+    let (n, ph) = ddc_model::perf::scoped(|| commit_many(&mut fx.ed, &r, &ids, v));
+    assert_eq!(n, 3);
+    let runs: u64 = ph.iter().filter(|p| matches!(p.name, "regen.partial" | "regen.full")).map(|p| p.calls).sum();
+    assert_eq!(runs, 1, "{ph:?}");
+    let together = qty(&fx.ed);
+    fx.ed.undo();
+    for &id in &ids {
+        (r.set)(&mut fx.ed.model, id, v).unwrap();
+    }
+    assert_eq!(together, qty(&fx.ed), "the quantities are those of one edit at a time");
+}
+
+#[test]
 fn three_roofs_slope_set_one_undo() {
     let mut fx = fixture();
     let ids = three_roofs(&mut fx);
@@ -177,4 +200,37 @@ fn beams_type_change_all_selected() {
     for &id in &ids {
         assert_eq!(fx.ed.model.beam(id).unwrap().member_type, old, "one undo restores {id}");
     }
+}
+
+/// The post of spiral stairs: one check box for two that differ, one undo step; a stair that
+/// takes no post among them hides the row.
+#[test]
+fn the_post_of_several_spiral_stairs_is_one_switch() {
+    let mut fx = fixture();
+    let lv = fx.ed.level;
+    let top: i64 = fx.ed.model.sql().query_row("SELECT top_level FROM stair", [], |r| r.get(0)).unwrap();
+    let mut spiral = |x: f64, core: f64, post: bool| {
+        let mut s = ddc_model::StairSpec::straight(lv, top, (x, 40.0), 0.0);
+        s.shape = ddc_model::StairShape::Spiral { radius: 1.5 - core, core, turn: std::f64::consts::TAU };
+        s.post = post;
+        fx.ed.model.add_stair(&s).unwrap()
+    };
+    let ids = [spiral(0.0, 0.1, true), spiral(5.0, 0.1, false)];
+    let well = spiral(10.0, 0.5, false);
+    fx.ed.reload().unwrap();
+    let vals = multi_values(&fx.ed.model, "stair", &ids);
+    assert!(vals.iter().any(|(r, v)| r.key == "geom.spiral_post" && v.is_none()), "they differ");
+    let r = row("stair", "geom.spiral_post");
+    let ops = op_count(&fx.ed);
+    let posts = |ed: &Editor| ids.map(|id| ed.model.stair(id).unwrap().post);
+    assert_eq!(commit_many(&mut fx.ed, &r, &ids, 0.0), 1);
+    assert_eq!(posts(&fx.ed), [false, false]);
+    assert_eq!(commit_many(&mut fx.ed, &r, &ids, 1.0), 2);
+    assert_eq!(posts(&fx.ed), [true, true]);
+    assert_eq!(op_count(&fx.ed), ops + 2, "one journal record each");
+    assert_eq!(common(&multi_values(&fx.ed.model, "stair", &ids), "geom.spiral_post"), Some(1.0));
+    fx.ed.undo();
+    assert_eq!(posts(&fx.ed), [false, false]);
+    let with_well = multi_values(&fx.ed.model, "stair", &[ids[0], well]);
+    assert!(with_well.iter().all(|(r, _)| r.key != "geom.spiral_post"), "an open well has no post");
 }

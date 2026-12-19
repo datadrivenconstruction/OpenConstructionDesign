@@ -26,6 +26,7 @@ pub mod prelink;
 pub mod renderer;
 pub mod reveal;
 pub mod reveal_export;
+pub mod room;
 pub mod scene;
 pub mod selset;
 mod shade;

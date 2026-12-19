@@ -1535,6 +1535,11 @@ fn sz(p: V3, o: V2, u: V2) -> V2 {
 /// Projected edges in a section: characteristic edges in front of the viewer (depth >= 0, up to
 /// `far`), clipped by the view plane; hidden lines are not removed.
 pub fn section_lines(m: &Mesh, o: V2, u: V2, far: Option<f64>) -> Vec<(V2, V2)> {
+    section_lines_deep(m, o, u, far).into_iter().map(|(p, q, _, _)| (p, q)).collect()
+}
+
+/// [`section_lines`] with the depth of both ends behind the view plane.
+pub fn section_lines_deep(m: &Mesh, o: V2, u: V2, far: Option<f64>) -> Vec<(V2, V2, f64, f64)> {
     let n = v2(-u.y, u.x);
     let depth = |p: V3| (v2(p.x, p.y) - o).dot(n);
     let mut out = vec![];
@@ -1556,7 +1561,7 @@ pub fn section_lines(m: &Mesh, o: V2, u: V2, far: Option<f64>) -> Vec<(V2, V2)> 
         }
         let (p, q) = (sz(a, o, u), sz(b, o, u));
         if (q - p).len() > 1e-9 {
-            out.push((p, q));
+            out.push((p, q, depth(a), depth(b)));
         }
     }
     out

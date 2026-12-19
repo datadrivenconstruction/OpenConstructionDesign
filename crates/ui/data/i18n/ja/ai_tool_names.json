@@ -74,6 +74,7 @@
  "ai.tool.set_material": "材料の変更を準備中",
  "ai.tool.add_revision_cloud": "改訂雲マークを追加中",
  "ai.tool.place_viewport": "シートにビューを配置中",
+ "ai.tool.check_drawings": "図面を確認中",
  "ai.tool.dimension_view": "断面に寸法を記入中",
  "ai.tool.set_georef": "ジオリファレンスを設定中",
  "ai.tool.set_project_units": "プロジェクト単位を設定中",

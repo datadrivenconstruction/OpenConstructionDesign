@@ -78,6 +78,7 @@
  "sheets.paper.rows_hidden": "Meg nem jelenített sorok: {n}",
  "sheets.paper.warn_hidden": "„{title}”: meg nem jelenített sorok: {n}",
  "sheets.paper.warn_clipped": "„{title}”: szöveg levágva a sorokban: {n}",
+ "sheets.paper.warn_heavy": "„{title}”: a modell túl nagy egy nézethez; kihagyott vagy a mögöttük lévőt nem takaró objektumok: {n}",
  "sheets.paper.warn_revisions": "Nem látható régebbi módosítások: {n}",
  "sheets.print.hint": "Mezők: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",

@@ -728,7 +728,7 @@ impl EditorApp {
                 if widgets::icon_button(ui, &mut s.icons, th, "settings", false, &tip).clicked() {
                     *act = Some(Act::Run("mgr.settings"));
                 }
-                if ui.link(c.t("start.skip")).on_hover_text("Esc").clicked() {
+                if crate::ui_kit::link(ui, c.t("start.skip")).on_hover_text("Esc").clicked() {
                     *act = Some(Act::Skip);
                 }
             });
@@ -1126,10 +1126,10 @@ impl EditorApp {
         ui.horizontal(|ui| {
             shell_kit::section_title(ui, th, &format!("{} · {head}", c.t("start.news")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.link(c.t("start.news_all")).clicked() {
+                if crate::ui_kit::link(ui, c.t("start.news_all")).clicked() {
                     *act = Some(Act::Run("help.whats_new"));
                 }
-                if ui.link(c.t("start.news2")).on_hover_text(c.t("start.news2_tip")).clicked() {
+                if crate::ui_kit::link(ui, c.t("start.news2")).on_hover_text(c.t("start.news2_tip")).clicked() {
                     *act = Some(Act::News2);
                 }
             });

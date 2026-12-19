@@ -1089,6 +1089,7 @@ impl Partial {
 }
 
 /// [`Partial`] of column `j` over `rows`; `None` for a column that is not summed or has no blank.
+/// With no value at all it is `0 of m`: a bare 0 would read as a measured quantity.
 pub fn partial(tb: &Table, rows: &[u32], j: usize) -> Option<Partial> {
     let c = &tb.cols[j];
     if !c.kind.summed() || REFS.contains(&c.key.as_str()) {
@@ -1100,7 +1101,7 @@ pub fn partial(tb: &Table, rows: &[u32], j: usize) -> Option<Partial> {
         .filter(|r| matches!(&r.vals[j], Val::T(t) if !t.starts_with('#')))
         .map(|r| r.id)
         .collect();
-    (!ids.is_empty() && ids.len() < rows.len()).then(|| Partial { n: rows.len() - ids.len(), m: rows.len(), ids })
+    (!ids.is_empty()).then(|| Partial { n: rows.len() - ids.len(), m: rows.len(), ids })
 }
 
 /// Totals over visible rows: sums of additive columns; `None` if not summable.
@@ -1253,13 +1254,16 @@ fn export_book(
             group::Line::Head { depth, text, n } => L::Head {
                 text: format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize)),
             },
-            group::Line::Sub { depth, tot, n, common, .. } => L::Sub {
+            group::Line::Sub { depth, tot, n, common, part, .. } => L::Sub {
                 cells: cols
                     .iter()
                     .enumerate()
                     .map(|(p, &j)| match tot.get(j).copied().flatten() {
                         Some(x) if x.is_nan() => C::Text("#".into()),
-                        Some(x) => C::Subtotal(109, export_num(x, tb.cols[j].kind, u)),
+                        Some(x) => match part.get(j).and_then(Option::as_ref) {
+                            Some(pt) => C::Partial(export_num(x, tb.cols[j].kind, u), pt.tip()),
+                            None => C::Subtotal(109, export_num(x, tb.cols[j].kind, u)),
+                        },
                         None if p == 0 => {
                             let lab = crate::tr("sch.group_total", &[("n", &n.to_string())]);
                             C::Text(format!("{}{lab}", "  ".repeat(*depth as usize)))

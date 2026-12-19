@@ -6,17 +6,22 @@
 //! plan is drawn at its sheet scale without tags, and a tag on something moves to the
 //! nearest free place about its host, with a leader when its head leaves the host.
 
-use ddc_model::{PlanView, SectionSpec, TagCat, TagSpec, ViewPrim};
+use ddc_model::{PlanView, SectionSpec, TagCat, TagHost, TagSpec, ViewPrim, INNER_CHAIN};
 
+use std::collections::HashMap;
+
+use super::declutter::{cut_edges, tag_words, Seg};
 use super::dset::mark_box;
 use super::set::{area_unit, clip_seg, extent_with_pens, Ctx, PlanMarks};
-use super::{data, tag_half, tag_lines, text, pen_weights, Mark, SheetError, CUT, DIMS, GRID, TAGS};
+use super::{data, pen_weights, tag_half, text, Mark, SheetError, CUT, DIMS, GRID, OPEN, PROJ, TAGS};
 
 /// Gap a tag keeps from other texts and marks, mm.
 const CLEAR: f64 = 0.4;
 /// Rings of places tried about a host, and places on a ring.
 const RINGS: usize = 10;
 const PER_RING: usize = 24;
+/// How many times farther a tag looks that found no clear place within the rings.
+const FAR: usize = 3;
 /// A closed line this small (mm) is a bubble, a head or an arrow, not drawing geometry.
 const SMALL: f64 = 30.0;
 
@@ -42,6 +47,8 @@ struct Sheet {
     lines: Vec<([f64; 2], [f64; 2])>,
     /// Edges of cut walls only: a room tag never crosses into another room.
     walls: Vec<([f64; 2], [f64; 2])>,
+    /// Door swings, furniture and steps: a tag stands beside them where it can.
+    soft: Vec<([f64; 2], [f64; 2])>,
     /// The drawing's extent: a tag stays inside it, so the plan keeps its footprint.
     bound: Box4,
 }
@@ -71,17 +78,17 @@ struct Seek {
 }
 
 impl Seek {
-    /// The nearest place about the host that `ok` takes, on rings `fine` times closer; a room's
-    /// tag `inside` its room has no wall between the room point and its head.
+    /// The nearest place about the host that `ok` takes, on rings `fine` times closer and `reach`
+    /// times as far; a room's tag `inside` its room has no wall between the room point and its head.
     fn nearest(
         &self,
         sh: &Sheet,
-        fine: usize,
+        (fine, reach): (usize, usize),
         inside: bool,
         ok: impl Fn([f64; 2]) -> bool,
     ) -> Option<[f64; 2]> {
         let n = PER_RING * fine;
-        for r in 1..=RINGS * fine {
+        for r in 1..=RINGS * fine * reach {
             for j in 0..n {
                 let k = if self.from.is_some() {
                     ((j + 1) / 2) as f64 * if j % 2 == 1 { 1.0 } else { -1.0 }
@@ -111,23 +118,28 @@ impl Seek {
     ) -> Option<[f64; 2]> {
         let free = |c: [f64; 2]| sh.free(at_c(c), placed);
         let clear = |c: [f64; 2]| sh.clear(at_c(c), placed);
-        if let Some(c) = self.nearest(sh, 1, self.room, free) {
+        if let Some(c) = self.nearest(sh, (1, 1), self.room, free) {
             return Some(c);
         }
-        if clear(head) {
+        // a room's tag that stands outside its room looks for a place in the room first
+        let out = self.room && sh.walls.iter().any(|w| seg_cross(*w, (self.at, head)));
+        if clear(head) && !out {
             return None;
         }
-        self.nearest(sh, 3, self.room, clear)
+        self.nearest(sh, (3, 1), self.room, clear)
+            .or_else(|| clear(head).then_some(head))
             .or_else(|| {
                 self.room
-                    .then(|| self.nearest(sh, 1, false, free))
+                    .then(|| self.nearest(sh, (1, 1), false, free))
                     .flatten()
             })
             .or_else(|| {
                 self.room
-                    .then(|| self.nearest(sh, 3, false, clear))
+                    .then(|| self.nearest(sh, (3, 1), false, clear))
                     .flatten()
             })
+            // a crowded plan: a longer leader reads better than a text on a text
+            .or_else(|| self.nearest(sh, (2, FAR), false, clear))
     }
 }
 
@@ -136,6 +148,7 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
         boxes: vec![],
         lines: vec![],
         walls: vec![],
+        soft: vec![],
         bound: [
             f64::INFINITY,
             f64::INFINITY,
@@ -164,6 +177,9 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
                     sh.boxes.push(b);
                 }
                 let n = pts.len();
+                if (*layer == OPEN || *layer == PROJ) && n >= 2 {
+                    sh.soft.extend(pts.windows(2).map(|w| (w[0], w[1])));
+                }
                 if (*layer == DIMS || *layer == CUT) && n >= 2 {
                     let segs = if *closed && n >= 3 { n } else { n - 1 };
                     for i in 0..segs {
@@ -181,12 +197,97 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
     sh
 }
 
+/// The place of a room's tag within the room's `rings` (paper): clear of every text, off the walls,
+/// near the room point `at`, and beside doors and furniture rather than on them. `words` gives
+/// the lines the tag shows with its head at a place, and how much it gave up to fit there.
+/// None: the room is too small for its tag in any form.
+fn in_room(
+    sh: &Sheet,
+    placed: &[Box4],
+    rings: &[Vec<[f64; 2]>],
+    at: [f64; 2],
+    th: f64,
+    words: &dyn Fn([f64; 2], &[Seg]) -> (Vec<String>, usize),
+) -> Option<([f64; 2], Box4)> {
+    /// Places tried at most, and the price in mm of a form given up and of a line run over.
+    const PLACES: f64 = 2500.0;
+    const FORM: f64 = 12.0;
+    const LINE: f64 = 3.0;
+    const LINES_MOST: usize = 6;
+    let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    for p in rings.iter().flatten() {
+        bb = [bb[0].min(p[0]), bb[1].min(p[1]), bb[2].max(p[0]), bb[3].max(p[1])];
+    }
+    if !bb.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, grown(bb, 1.0))).copied().collect() };
+    let (walls, soft) = (near(&sh.walls), near(&sh.soft));
+    let edges: Vec<Seg> = rings.iter().flat_map(|r| (0..r.len()).map(move |k| (r[k], r[(k + 1) % r.len()]))).collect();
+    let inside = |p: [f64; 2]| {
+        edges
+            .iter()
+            .filter(|(a, b)| (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]))
+            .count()
+            % 2
+            == 1
+    };
+    let step = ((bb[2] - bb[0]) * (bb[3] - bb[1]) / PLACES).sqrt().max(1.0);
+    let span = |lo: f64, hi: f64, c: f64| ((lo - c) / step).ceil() as i64..=((hi - c) / step).floor() as i64;
+    let mut tries: Vec<(f64, [f64; 2])> = vec![];
+    for i in span(bb[0], bb[2], at[0]) {
+        for j in span(bb[1], bb[3], at[1]) {
+            let (dx, dy) = (i as f64 * step, j as f64 * step);
+            tries.push((dx.hypot(dy), [at[0] + dx, at[1] + dy]));
+        }
+    }
+    tries.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut best: Option<(f64, [f64; 2], Box4)> = None;
+    for (dist, c) in tries {
+        if best.is_some_and(|b| dist >= b.0) {
+            break;
+        }
+        if !inside(c) {
+            continue;
+        }
+        let (lines, given_up) = words(c, &walls);
+        let (hw, hh) = tag_half(TagCat::Room, &lines, th);
+        let b = [c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh];
+        if edges.iter().chain(&walls).any(|s| crosses(s, b)) || !sh.clear(b, placed) {
+            continue;
+        }
+        let over = soft.iter().filter(|s| crosses(s, b)).take(LINES_MOST).count();
+        let cost = dist + FORM * given_up as f64 + LINE * over as f64;
+        if best.is_none_or(|b| cost < b.0) {
+            best = Some((cost, c, b));
+        }
+    }
+    best.map(|(_, c, b)| (c, b))
+}
+
+/// A place for an opening's tag near its host, on the side `from` first, off every line.
+/// Looks `near` rings far: past them a longer leader is worse than a line under the tag.
+fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f64, usize), at_c: &dyn Fn([f64; 2]) -> Box4) -> Option<[f64; 2]> {
+    (2..=2 * near).find_map(|r| {
+        (0..PER_RING).find_map(|j| {
+            let k = ((j + 1) / 2) as f64 * if j % 2 == 1 { 1.0 } else { -1.0 };
+            let a = from + std::f64::consts::TAU * k / PER_RING as f64;
+            let d = r as f64 * step / 2.0;
+            let c = [at[0] + d * a.cos(), at[1] + d * a.sin()];
+            let b = at_c(c);
+            (sh.free(b, placed) && !sh.soft.iter().any(|s| crosses(s, b))).then_some(c)
+        })
+    })
+}
+
 /// Tags of plan `d` (as drawn at 1:`scale` beside `views`' marks, its title and `marks`) that
 /// sit on another text or mark, moved clear: their new head offsets and leaders, by host.
-/// A tag with no free place about its host stays where it is.
+/// A tag with no free place about its host stays where it is. `rooms` are the outlines of the
+/// rooms by id: a room's tag stays in its room, and the sizes inside the plan give way to it.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn settle_tags(
     d: &PlanView,
+    rooms: &HashMap<i64, Vec<Vec<(f64, f64)>>>,
     scale: f64,
     standard: &str,
     pens: Option<&super::PenSet>,
@@ -209,7 +310,12 @@ pub(super) fn settle_tags(
             _ => None,
         })
         .collect();
-    bare.prims.retain(|p| !matches!(p, ViewPrim::Tag { .. }));
+    // the sizes inside the plan find their places after the tags; services are only a background
+    bare.prims.retain(|p| match p {
+        ViewPrim::Tag { .. } | ViewPrim::Edge { table: "mep_run", .. } => false,
+        ViewPrim::Dim { chain, .. } => *chain < INNER_CHAIN,
+        _ => true,
+    });
     if tags.is_empty() {
         return Ok(vec![]);
     }
@@ -222,22 +328,46 @@ pub(super) fn settle_tags(
     let th = pen_weights(pens, standard, scale)?.tag;
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
+    let walls = cut_edges(&d.prims, &tf);
     let mut placed: Vec<Box4> = vec![];
     let mut out = vec![];
     for t in tags {
         let show = st["tag_finish_max_scale"]
             .as_f64()
             .is_some_and(|m| scale <= m);
-        let lines = tag_lines(t, &unit, &sep, show);
-        let (hw, hh) = tag_half(&lines, th);
+        let words = |c: [f64; 2], w: &[Seg]| tag_words(t, &unit, &sep, show, th, c, w);
+        let ring = match t.spec.host {
+            TagHost::Room(id) => rooms.get(&id),
+            _ => None,
+        };
+        if let Some(rs) = ring {
+            let rs: Vec<Vec<[f64; 2]>> = rs.iter().map(|r| r.iter().map(|&p| tf(p)).collect()).collect();
+            let at = tf(t.anchor);
+            if let Some((c, b)) = in_room(&sh, &placed, &rs, at, th, &words) {
+                placed.push(b);
+                let head = tf(t.head);
+                if (head[0] - c[0]).hypot(head[1] - c[1]) > 1e-6 || t.spec.leader {
+                    out.push(TagSpec { offset: ((c[0] - at[0]) * s, (c[1] - at[1]) * s), leader: false, ..t.spec });
+                }
+                continue;
+            }
+        }
+        let (lines, _) = words(tf(t.head), &walls);
+        let (hw, hh) = tag_half(t.cat, &lines, th);
         let wing = if t.cat == TagCat::Window {
             hh * 0.6
         } else {
             0.0
         };
-        let at_c = |c: [f64; 2]| [c[0] - hw - wing, c[1] - hh, c[0] + hw + wing, c[1] + hh];
+        let at_c = |c: [f64; 2]| {
+            // away from its room a tag has place for all its lines again
+            let (hw, hh) = if ring.is_some() { tag_half(t.cat, &words(c, &walls).0, th) } else { (hw, hh) };
+            [c[0] - hw - wing, c[1] - hh, c[0] + hw + wing, c[1] + hh]
+        };
         let (head, at) = (tf(t.head), tf(t.anchor));
-        if sh.free(at_c(head), &placed) {
+        let on_soft = |b: Box4| ring.is_none() && sh.soft.iter().any(|s| crosses(s, b));
+        // the tag of a room it does not fit stands outside every room's walls with a leader
+        if sh.free(at_c(head), &placed) && !on_soft(at_c(head)) && ring.is_none() {
             placed.push(at_c(head));
             continue;
         }
@@ -256,10 +386,14 @@ pub(super) fn settle_tags(
         let seek = Seek {
             at,
             from,
-            room: t.cat == TagCat::Room,
+            room: t.cat == TagCat::Room && ring.is_none(),
             step,
         };
-        let best = seek.place(&sh, &placed, head, at_c);
+        let near = if ring.is_some() { RINGS } else { 5 };
+        let best = from
+            .or(ring.map(|_| 0.0))
+            .and_then(|f| beside(&sh, &placed, at, f, (step, near), &at_c))
+            .or_else(|| seek.place(&sh, &placed, head, at_c));
         let Some(c) = best else {
             placed.push(at_c(head));
             continue;
@@ -307,8 +441,63 @@ mod tests {
             boxes: vec![[3.0, 3.0, 9.0, 5.0]],
             lines,
             walls,
+            soft: vec![],
             bound: [-50.0, -50.0, 50.0, 50.0],
         }
+    }
+
+    /// Four walls of `w` by `h` mm at the origin, as a sheet and as the ring of the room.
+    fn empty(w: f64, h: f64) -> (Sheet, Vec<Vec<[f64; 2]>>) {
+        let r = vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]];
+        let walls: Vec<Seg> = (0..4).map(|k| (r[k], r[(k + 1) % 4])).collect();
+        (Sheet { boxes: vec![], lines: walls.clone(), walls, soft: vec![], bound: [-50.0, -50.0, 50.0, 50.0] }, vec![r])
+    }
+
+    fn room_tag() -> ddc_model::Tag {
+        let spec = TagSpec { level: 1, host: TagHost::Room(1), offset: (0.0, 0.0), leader: false };
+        let text = ddc_model::TagText { mark: "102".into(), name: "Stair hall".into(), area: Some(9.33), finish: Some("Ceramic tile floor".into()) };
+        ddc_model::Tag { id: 1, spec, cat: TagCat::Room, anchor: (0.0, 0.0), head: (0.0, 0.0), text }
+    }
+
+    #[test]
+    fn a_room_tag_stays_in_its_room_and_gives_up_the_finish_first() {
+        let t = room_tag();
+        let words = |c: [f64; 2], w: &[Seg]| tag_words(&t, "m2", ".", true, 2.5, c, w);
+        // (width, lines): the whole tag, without its finish, the name under the number
+        for (w, want) in [(30.0, 3), (20.0, 2), (15.0, 3)] {
+            let (sh, ring) = empty(w, 20.0);
+            let (c, b) = in_room(&sh, &[], &ring, [w / 2.0, 10.0], 2.5, &words).expect("a place");
+            assert!(b[0] > 0.0 && b[2] < w && b[1] > 0.0 && b[3] < 20.0, "{w}: {b:?}");
+            let l = words(c, &sh.walls).0;
+            assert_eq!(l.len(), want, "{w}: {l:?}");
+            assert_eq!(l.contains(&"Ceramic tile floor".to_string()), w > 25.0, "{l:?}");
+            assert!(l.iter().any(|s| s.contains("Stair hall")) && l.iter().any(|s| s.contains("9.33")), "{l:?}");
+        }
+        let (sh, ring) = empty(5.0, 5.0);
+        assert!(in_room(&sh, &[], &ring, [2.5, 2.5], 2.5, &words).is_none());
+    }
+
+    #[test]
+    fn a_shallow_corridor_gets_its_tag_in_one_line() {
+        let t = room_tag();
+        let words = |c: [f64; 2], w: &[Seg]| tag_words(&t, "m2", ".", true, 2.5, c, w);
+        for (h, want) in [(9.0, 2), (5.0, 1)] {
+            let (sh, ring) = empty(49.0, h);
+            let (c, b) = in_room(&sh, &[], &ring, [24.5, h / 2.0], 2.5, &words).expect("a place");
+            assert!(b[1] > 0.0 && b[3] < h, "{h}: {b:?}");
+            assert_eq!(words(c, &sh.walls).0.len(), want, "{h}");
+        }
+    }
+
+    #[test]
+    fn a_room_tag_moves_off_the_furniture_but_not_out_of_the_room() {
+        let t = room_tag();
+        let words = |c: [f64; 2], w: &[Seg]| tag_words(&t, "m2", ".", true, 2.5, c, w);
+        let (mut sh, ring) = empty(60.0, 40.0);
+        sh.soft = (0..10).map(|k| ([20.0, 15.0 + f64::from(k)], [40.0, 15.0 + f64::from(k)])).collect();
+        let (_, b) = in_room(&sh, &[], &ring, [30.0, 20.0], 2.5, &words).expect("a place");
+        assert!(!sh.soft.iter().any(|s| crosses(s, b)), "{b:?}");
+        assert!(b[0] > 0.0 && b[1] > 0.0 && b[2] < 60.0 && b[3] < 40.0, "{b:?}");
     }
 
     #[test]

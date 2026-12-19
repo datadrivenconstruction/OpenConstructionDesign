@@ -530,9 +530,12 @@ impl View {
         let (sel_set, local) = (&self.sel_set, &self.local);
         let (ord, lines) = (&self.ord, &self.lines);
 
-        let mut hs = egui::ScrollArea::horizontal()
-            .id_salt("ddc.table.h")
-            .auto_shrink(false);
+        let n_lines = if lines.is_empty() { ord.len() } else { lines.len() };
+        // an empty table has no rows area: one area scrolls both ways, so its action stays
+        // reachable in a short pane. With rows only the rows scroll down, and stay virtual.
+        let empty = n_lines == 0;
+        let area = if empty { egui::ScrollArea::both() } else { egui::ScrollArea::horizontal() };
+        let mut hs = area.id_salt("ddc.table.h").auto_shrink(false);
         if let Some(x) = self.scroll_x.take() {
             hs = hs.horizontal_scroll_offset(x);
         }
@@ -639,22 +642,27 @@ impl View {
                 if let Some(off) = self.scroll_to.take() {
                     sa = sa.vertical_scroll_offset(off);
                 }
-                let n_lines = if lines.is_empty() {
-                    ord.len()
-                } else {
-                    lines.len()
-                };
-                if n_lines == 0 {
+                let mut totals = true;
+                if empty {
                     let shown_cols = (0..tb.cols.len())
                         .filter(|j| !self.tabs[ti].hidden.get(*j).copied().unwrap_or(false))
                         .count();
                     let (k, act) = empty_action(tb.rows.len(), shown_cols);
+                    let top = ui.cursor().top();
                     let clicked = match act {
                         EmptyAction::AddField => {
                             crate::ui_kit::empty_state_action(ui, k, "empty.schedule.action")
                         }
                         EmptyAction::ClearFilter => crate::ui_kit::empty_state(ui, k),
                     };
+                    // the totals stay at the foot of a tall pane; a short one has no room for a
+                    // zero count under the action
+                    totals = ui.available_height() >= foot;
+                    if totals {
+                        ui.add_space(ui.available_height() - foot);
+                    }
+                    let area = Rect::from_x_y_ranges(hr.x_range(), top..=ui.cursor().top());
+                    cursor::register(ui, area);
                     if clicked {
                         match act {
                             EmptyAction::AddField => self.fields_open = true,
@@ -687,156 +695,161 @@ impl View {
                         });
                     self.fields_open = open;
                 }
-                let grid = sa.show_rows(ui, rh, n_lines, |ui, range| {
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    vis = range.clone();
-                    for li in range {
-                        let pos = match lines.get(li) {
-                            None => li,
-                            Some(Line::Row(p)) => *p,
-                            Some(l) => {
-                                let (rr, _) =
-                                    ui.allocate_exact_size(Vec2::new(total_w, rh), Sense::hover());
-                                let colors = (pri, sec, stripe);
-                                group_line(ui, rr, l, tb, &cols, &xs, &body, colors, u);
-                                continue;
-                            }
-                        };
-                        let ri = ord[pos] as usize;
-                        let row = &tb.rows[ri];
-                        let (rr, resp) =
-                            ui.allocate_exact_size(Vec2::new(total_w, rh), Sense::click());
-                        let on = on_row(sel_set, local, row);
-                        let p = ui.painter();
-                        if on {
-                            p.rect_filled(rr, 0.0, sel_bg);
-                        } else if pos % 2 == 1 {
-                            p.rect_filled(rr, 0.0, stripe);
-                        }
-                        if resp.hovered() && !on {
-                            p.rect_stroke(rr, 0.0, (1.0, border), egui::StrokeKind::Inside);
-                        }
-                        let px = resp.interact_pointer_pos().map(|q| q.x - rr.left());
-                        let col_at = px.and_then(|x| (0..cols.len()).find(|&k| x < xs[k + 1]));
-                        if resp.clicked() || resp.double_clicked() {
-                            new_active = col_at.map(|k| (ri, cols[k]));
-                        }
-                        if resp.double_clicked() {
-                            match col_at {
-                                Some(k) if tb.cols[cols[k]].edit != Edit::No => {
-                                    start_edit = Some((ri, cols[k]));
-                                }
-                                _ => show_row = row.sel.map(|s| vec![s]),
-                            }
-                        } else if resp.clicked() {
-                            clicked = Some((pos, ui.input(|i| i.modifiers)));
-                        }
-                        let mut tip = None;
-                        let hover = ui.input(|i| i.pointer.hover_pos());
-                        for (k, &j) in cols.iter().enumerate() {
-                            let c = &tb.cols[j];
-                            let r = Rect::from_x_y_ranges(
-                                rr.left() + xs[k]..=rr.left() + xs[k + 1],
-                                rr.y_range(),
-                            );
-                            if let Some(Editing::Text(er, ec, _, _)) = &editing {
-                                if *er == ri && *ec == j {
+                if !empty {
+                    let grid = sa.show_rows(ui, rh, n_lines, |ui, range| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        vis = range.clone();
+                        for li in range {
+                            let pos = match lines.get(li) {
+                                None => li,
+                                Some(Line::Row(p)) => *p,
+                                Some(l) => {
+                                    let (rr, _) =
+                                        ui.allocate_exact_size(Vec2::new(total_w, rh), Sense::hover());
+                                    let colors = (pri, sec, stripe);
+                                    group_line(ui, rr, l, tb, &cols, &xs, &body, colors, u);
                                     continue;
                                 }
+                            };
+                            let ri = ord[pos] as usize;
+                            let row = &tb.rows[ri];
+                            let (rr, resp) =
+                                ui.allocate_exact_size(Vec2::new(total_w, rh), Sense::click());
+                            let on = on_row(sel_set, local, row);
+                            let p = ui.painter();
+                            if on {
+                                p.rect_filled(rr, 0.0, sel_bg);
+                            } else if pos % 2 == 1 {
+                                p.rect_filled(rr, 0.0, stripe);
                             }
-                            let s = fmt(&row.vals[j], c.kind, u);
-                            let cut = cols::paint_cell(
-                                ui,
-                                r,
-                                0.0,
-                                &s,
-                                body.clone(),
-                                pri,
-                                c.kind.numeric(),
-                            );
-                            if cut && hover.is_some_and(|q| r.contains(q)) {
-                                tip = Some(s);
+                            if resp.hovered() && !on {
+                                p.rect_stroke(rr, 0.0, (1.0, border), egui::StrokeKind::Inside);
                             }
-                        }
-                        if let (Some(s), true) = (tip, resp.hovered()) {
-                            resp.on_hover_text(s);
-                        }
-                        cursor::paint_active(ui, rr, &xs, &cols, active, ri, th);
-                        // cell editor over the row
-                        match &editing {
-                            Some(Editing::Text(er, ec, _, first)) if *er == ri => {
-                                let k = cols.iter().position(|j| j == ec);
-                                if let (Some(k), Some(Editing::Text(_, _, buf, _))) =
-                                    (k, self.editing.as_mut())
-                                {
-                                    let r = Rect::from_x_y_ranges(
-                                        rr.left() + xs[k] + 1.0..=rr.left() + xs[k + 1] - 1.0,
-                                        rr.top() + 1.0..=rr.bottom() - 1.0,
-                                    );
-                                    let out = ui.put(
-                                        r,
-                                        egui::TextEdit::singleline(buf).desired_width(r.width()),
-                                    );
-                                    if *first {
-                                        out.request_focus();
+                            let px = resp.interact_pointer_pos().map(|q| q.x - rr.left());
+                            let col_at = px.and_then(|x| (0..cols.len()).find(|&k| x < xs[k + 1]));
+                            if resp.clicked() || resp.double_clicked() {
+                                new_active = col_at.map(|k| (ri, cols[k]));
+                            }
+                            if resp.double_clicked() {
+                                match col_at {
+                                    Some(k) if tb.cols[cols[k]].edit != Edit::No => {
+                                        start_edit = Some((ri, cols[k]));
                                     }
-                                    let (enter, esc) = ui.input(|i| {
-                                        (
-                                            i.key_pressed(egui::Key::Enter),
-                                            i.key_pressed(egui::Key::Escape),
-                                        )
-                                    });
-                                    if esc {
-                                        cancel = true;
-                                    } else if out.lost_focus() || enter {
-                                        commit = Some((ri, *ec, buf.clone()));
+                                    _ => show_row = row.sel.map(|s| vec![s]),
+                                }
+                            } else if resp.clicked() {
+                                clicked = Some((pos, ui.input(|i| i.modifiers)));
+                            }
+                            let mut tip = None;
+                            let hover = ui.input(|i| i.pointer.hover_pos());
+                            for (k, &j) in cols.iter().enumerate() {
+                                let c = &tb.cols[j];
+                                let r = Rect::from_x_y_ranges(
+                                    rr.left() + xs[k]..=rr.left() + xs[k + 1],
+                                    rr.y_range(),
+                                );
+                                if let Some(Editing::Text(er, ec, _, _)) = &editing {
+                                    if *er == ri && *ec == j {
+                                        continue;
                                     }
                                 }
+                                let s = fmt(&row.vals[j], c.kind, u);
+                                let cut = cols::paint_cell(
+                                    ui,
+                                    r,
+                                    0.0,
+                                    &s,
+                                    body.clone(),
+                                    pri,
+                                    c.kind.numeric(),
+                                );
+                                if cut && hover.is_some_and(|q| r.contains(q)) {
+                                    tip = Some(s);
+                                }
                             }
-                            Some(Editing::Choice(er, ec)) if *er == ri => {
-                                if let Some(k) = cols.iter().position(|j| j == ec) {
-                                    let at = egui::pos2(rr.left() + xs[k], rr.bottom());
-                                    let a = egui::Area::new(ui.id().with("ddc.table.choice"))
-                                        .order(egui::Order::Foreground)
-                                        .fixed_pos(at)
-                                        .show(ui.ctx(), |ui| {
-                                            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                                                ui.set_min_width(xs[k + 1] - xs[k]);
-                                                let cur = fmt(&row.vals[*ec], Kind::Text, u);
-                                                for ch in &tb.cols[*ec].choices {
-                                                    if ui.selectable_label(*ch == cur, ch).clicked()
-                                                    {
-                                                        commit = Some((ri, *ec, ch.clone()));
-                                                    }
-                                                }
-                                            });
-                                        });
-                                    let outside = ui.input(|i| {
-                                        i.pointer.any_pressed()
-                                            && i.pointer
-                                                .interact_pos()
-                                                .is_some_and(|q| !a.response.rect.contains(q))
-                                    });
-                                    if ui.input(|i| i.key_pressed(egui::Key::Escape))
-                                        || (outside && commit.is_none())
+                            if let (Some(s), true) = (tip, resp.hovered()) {
+                                resp.on_hover_text(s);
+                            }
+                            cursor::paint_active(ui, rr, &xs, &cols, active, ri, th);
+                            // cell editor over the row
+                            match &editing {
+                                Some(Editing::Text(er, ec, _, first)) if *er == ri => {
+                                    let k = cols.iter().position(|j| j == ec);
+                                    if let (Some(k), Some(Editing::Text(_, _, buf, _))) =
+                                        (k, self.editing.as_mut())
                                     {
-                                        cancel = true;
+                                        let r = Rect::from_x_y_ranges(
+                                            rr.left() + xs[k] + 1.0..=rr.left() + xs[k + 1] - 1.0,
+                                            rr.top() + 1.0..=rr.bottom() - 1.0,
+                                        );
+                                        let out = ui.put(
+                                            r,
+                                            egui::TextEdit::singleline(buf).desired_width(r.width()),
+                                        );
+                                        if *first {
+                                            out.request_focus();
+                                        }
+                                        let (enter, esc) = ui.input(|i| {
+                                            (
+                                                i.key_pressed(egui::Key::Enter),
+                                                i.key_pressed(egui::Key::Escape),
+                                            )
+                                        });
+                                        if esc {
+                                            cancel = true;
+                                        } else if out.lost_focus() || enter {
+                                            commit = Some((ri, *ec, buf.clone()));
+                                        }
                                     }
                                 }
+                                Some(Editing::Choice(er, ec)) if *er == ri => {
+                                    if let Some(k) = cols.iter().position(|j| j == ec) {
+                                        let at = egui::pos2(rr.left() + xs[k], rr.bottom());
+                                        let a = egui::Area::new(ui.id().with("ddc.table.choice"))
+                                            .order(egui::Order::Foreground)
+                                            .fixed_pos(at)
+                                            .show(ui.ctx(), |ui| {
+                                                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                                                    ui.set_min_width(xs[k + 1] - xs[k]);
+                                                    let cur = fmt(&row.vals[*ec], Kind::Text, u);
+                                                    for ch in &tb.cols[*ec].choices {
+                                                        if ui.selectable_label(*ch == cur, ch).clicked()
+                                                        {
+                                                            commit = Some((ri, *ec, ch.clone()));
+                                                        }
+                                                    }
+                                                });
+                                            });
+                                        let outside = ui.input(|i| {
+                                            i.pointer.any_pressed()
+                                                && i.pointer
+                                                    .interact_pos()
+                                                    .is_some_and(|q| !a.response.rect.contains(q))
+                                        });
+                                        if ui.input(|i| i.key_pressed(egui::Key::Escape))
+                                            || (outside && commit.is_none())
+                                        {
+                                            cancel = true;
+                                        }
+                                    }
+                                }
+                                _ => {}
                             }
-                            _ => {}
                         }
-                    }
-                });
-                crate::ui_kit::mark_scroll(ui, &grid);
-                cursor::register(ui, grid.inner_rect);
+                    });
+                    crate::ui_kit::mark_scroll(ui, &grid);
+                    cursor::register(ui, grid.inner_rect);
+                }
+                if !totals {
+                    return;
+                }
                 // totals
                 let (fr, _) = ui.allocate_exact_size(Vec2::new(total_w, foot), Sense::hover());
                 let p = ui.painter();
                 p.line_segment([fr.left_top(), fr.right_top()], (1.0, border));
                 for (k, &j) in cols.iter().enumerate() {
                     let c = &tb.cols[j];
-                    let r = Rect::from_x_y_ranges(
+                    let mut r = Rect::from_x_y_ranges(
                         fr.left() + xs[k]..=fr.left() + xs[k + 1],
                         fr.y_range(),
                     );
@@ -845,7 +858,17 @@ impl View {
                     let s = match tj {
                         Some(x) if part.is_some() => part.map_or_else(String::new, |p| p.label(&fmt(&Val::N(x), c.kind, u))),
                         Some(x) => fmt(&Val::N(x), c.kind, u),
-                        None if k == 0 => crate::tr("sch.total", &[("n", &fmt_num(ord.len() as f64, 0))]),
+                        None if k == 0 => {
+                            // the count label runs on over the empty cells up to the next total
+                            let end = cols
+                                .iter()
+                                .enumerate()
+                                .skip(1)
+                                .find(|(_, &j2)| tot.get(j2).copied().flatten().is_some())
+                                .map_or(cols.len(), |(k2, _)| k2);
+                            r.max.x = fr.left() + xs[end.min(xs.len() - 1)];
+                            crate::tr("sch.total", &[("n", &fmt_num(ord.len() as f64, 0))])
+                        }
                         None => continue,
                     };
                     let f = egui::FontId::new(body.size, body.family.clone());
@@ -858,6 +881,9 @@ impl View {
             });
         self.hview = (hout.state.offset.x, hout.inner_rect.width());
         crate::ui_kit::mark_hscroll_viewport(ui.ctx(), hout.inner_rect);
+        if empty {
+            crate::ui_kit::mark_scroll(ui, &hout);
+        }
         self.visible = vis;
         if let Some(Editing::Text(_, _, _, first)) = self.editing.as_mut() {
             *first = false;
@@ -1038,13 +1064,17 @@ fn group_line(
                 pri,
             );
         }
-        Line::Sub { depth, tot, n, common, agg } => {
+        Line::Sub { depth, tot, n, common, agg, part } => {
             for (k, &j) in cols.iter().enumerate() {
                 let c = &tb.cols[j];
                 let r =
                     Rect::from_x_y_ranges(rr.left() + xs[k]..=rr.left() + xs[k + 1], rr.y_range());
+                let part = part.get(j).and_then(Option::as_ref);
                 let (s, right, indent) = match tot.get(j).copied().flatten() {
-                    Some(v) => (fmt(&Val::N(v), c.kind, u), true, 0.0),
+                    Some(v) => {
+                        let s = fmt(&Val::N(v), c.kind, u);
+                        (part.map_or(s.clone(), |p| p.label(&s)), true, 0.0)
+                    }
                     None if k == 0 => (
                         crate::tr("sch.group_total", &[("n", &fmt_num(*n as f64, 0))]),
                         false,
@@ -1056,6 +1086,10 @@ fn group_line(
                     continue;
                 }
                 cols::paint_cell(ui, r, indent, &s, body.clone(), sec, right);
+                if let Some(p) = part {
+                    ui.interact(r, ui.id().with(("sch.sub_partial", rr.min.y as i32, j)), Sense::hover()).on_hover_text(p.tip());
+                    continue;
+                }
                 if let Some(a) = agg.get(j).copied().flatten().filter(|a| a.count > 0) {
                     let at = |x: f64| fmt(&Val::N(x), c.kind, u);
                     let tip = crate::tr(
@@ -1292,6 +1326,25 @@ mod tests {
             t.elapsed().as_secs_f64() * 1e3
         );
         assert_eq!(v.ord.len(), 100_000);
+    }
+
+    /// A pane too short for header, filters and a row lays out no more rows than a tall one.
+    #[test]
+    fn a_short_pane_keeps_100k_rows_virtual() {
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let mut v = View::default();
+        v.set_table(synth(100_000), Units::Metric);
+        v.show_filters = true;
+        let ctx = ddc_ui::theme::headless_ctx();
+        for f in 0..20 {
+            v.scroll_to = Some(f as f32 * 5000.0);
+            let _ = ctx.run(input(f as f64 / 60.0), |ctx| {
+                egui::TopBottomPanel::bottom("t").exact_height(140.0).show(ctx, |ui| {
+                    v.show(ui, &th, &[], Units::Metric);
+                });
+            });
+            assert!(!v.visible.is_empty() && v.visible.len() < 12, "frame {f}: {:?}", v.visible);
+        }
     }
 
     #[test]
