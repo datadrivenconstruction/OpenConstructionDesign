@@ -1560,6 +1560,49 @@ mod tests {
         publish(TextureSet::default());
     }
 
+    /// Walls of two layers with a window each and wooden posts, all textured: what the finished
+    /// reveals and the grain cost. Returns the scene and the frames of the walls.
+    fn walled_street() -> (Scene, Vec<(u32, [f32; 3], f32)>) {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let (wood, inner) = ([0xB2, 0x7B, 0x45], [0xE6, 0xE0, 0xD5]);
+        let look = |k: &str, c| TexLayer::look(k, c, 0.8, 0.6, 0.0).unwrap();
+        publish(TextureSet {
+            layers: vec![look("brick", [0xC0, 0xB0, 0xA0]), look("concrete", inner), look("wood", wood)],
+            faces: vec![None, Some(inner), Some(wood)],
+        });
+        let (mut meshes, mut frames) = (vec![], vec![]);
+        for k in 0..240u32 {
+            let (x, y, e) = ((k % 12) as f32 * 7.0, (k / 12) as f32 * 5.0, crate::anchor::ELEM_BASE + k);
+            frames.push((e, [x, y, 0.0], 0.0));
+            for (tag, y0, y1) in [(with_layer(1, 1), y - 0.2, y), (crate::scene::tag_rgb(inner, false), y, y + 0.2)] {
+                let mut m = SceneMesh { element: e, tag, ..Default::default() };
+                let mut quad = |p: [[f32; 3]; 4]| {
+                    let k = m.positions.len() as u32;
+                    m.positions.extend(p);
+                    m.triangles.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+                };
+                for [a, b, c, d] in [[0.0, 2.0, 0.0, 3.0], [4.0, 6.0, 0.0, 3.0], [2.0, 4.0, 0.0, 0.9], [2.0, 4.0, 2.4, 3.0]] {
+                    let (a, b) = (x + a, x + b);
+                    quad([[a, y0, c], [b, y0, c], [b, y0, d], [a, y0, d]]);
+                    quad([[b, y1, c], [a, y1, c], [a, y1, d], [b, y1, d]]);
+                    quad([[a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d]]);
+                    quad([[b, y0, c], [b, y1, c], [b, y1, d], [b, y0, d]]);
+                    quad([[a, y1, c], [a, y0, c], [a, y0, d], [a, y1, d]]);
+                }
+                meshes.push(m);
+            }
+            let (a, b, c, d) = (x + 6.2, x + 6.6, y - 0.2, y + 0.2);
+            let p = [[a, c], [b, c], [b, d], [a, d]];
+            meshes.push(SceneMesh {
+                element: 0x5800_0000 + k,
+                tag: crate::scene::tag_rgb(wood, false),
+                positions: p.iter().flat_map(|q| [[q[0], q[1], 0.0], [q[0], q[1], 3.0]]).collect(),
+                triangles: (0..4u32).flat_map(|i| { let (i, j) = (i * 2, (i + 1) % 4 * 2); [[i, j, j + 1], [i, j + 1, i + 1]] }).collect(),
+            });
+        }
+        (Scene::new(meshes), frames)
+    }
+
     /// Milliseconds per frame at 1280 x 720, per level and setting, for before/after comparisons
     /// (perf.yml, `render_time`): the realistic style, and the shaded one with a big model.
     #[test]
@@ -1569,10 +1612,21 @@ mod tests {
         use crate::renderer::Looks;
         use crate::VisualStyle;
         let all = [Tier::Speed, Tier::Lite, Tier::Balanced];
-        for (style, elements, tiers) in [(VisualStyle::Realistic, 2_000, &all[..]), (VisualStyle::ShadedEdges, 30_000, &[Tier::Speed, Tier::Balanced][..])] {
-            let s = crate::synth::generate(&crate::synth::SynthSpec { elements, ..Default::default() });
+        for (style, elements, tiers) in [(VisualStyle::Realistic, 2_000, &all[..]), (VisualStyle::Realistic, 0, &all[..]), (VisualStyle::ShadedEdges, 30_000, &[Tier::Speed, Tier::Balanced][..])] {
             let mut cam = OrbitCamera::default();
-            cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+            let s = if elements > 0 {
+                let s = crate::synth::generate(&crate::synth::SynthSpec { elements, ..Default::default() });
+                cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+                s
+            } else {
+                crate::grain::mark([0xB2, 0x7B, 0x45]);
+                let (s, items) = walled_street();
+                let sides = [crate::texture::with_layer(1, 1), crate::scene::tag_rgb([0xE6, 0xE0, 0xD5], false)];
+                let finishes = items.iter().map(|i| (i.0, 0.0, sides)).collect();
+                crate::anchor::publish(crate::anchor::AnchorSet { items, finishes, ..Default::default() });
+                cam = OrbitCamera { target: Vec3::new(30.0, 20.0, 1.2), yaw: -1.1, pitch: 0.12, distance: 34.0, scene_radius: 60.0, ..Default::default() };
+                s
+            };
             for &tier in tiers {
                 // the extras of the higher levels one by one, then all the settings as they ship
                 let mut runs = vec![("fast, still", true, false, None), ("fast, moving", true, true, None), ("high, still", false, false, None)];
@@ -1605,7 +1659,8 @@ mod tests {
                     };
                     step(crate::perf::LADDER + 10);
                     let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
-                    eprintln!("RENDER-TIME {style:?} {elements} {tier:?} {name}: {best:.1} ms");
+                    let what = if elements == 0 { "walls".into() } else { elements.to_string() };
+                    eprintln!("RENDER-TIME {style:?} {what} {tier:?} {name}: {best:.1} ms");
                 }
             }
         }
