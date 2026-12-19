@@ -67,6 +67,60 @@ enum Src {
     Bytes(Vec<u8>),
 }
 
+/// A project file a worker may copy: kept on disk until it has.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) enum Kept {
+    Work(Arc<crate::project::WorkFile>),
+    /// A copy of a project in memory, removed after use.
+    Temp(PathBuf),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Kept {
+    pub(crate) fn in_memory(m: &ddc_model::Model) -> Result<Self, String> {
+        let t = temp_copy();
+        match snapshot_retry(m, &t) {
+            Ok(()) => Ok(Kept::Temp(t)),
+            Err(e) => {
+                ddc_model::remove_db_files(&t);
+                Err(e)
+            }
+        }
+    }
+}
+
+/// `f` on an editor of this thread's own copy of the project. For workers.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn on_copy<R>(
+    src: Kept,
+    units: crate::units::Units,
+    c: &Progress,
+    f: impl FnOnce(&Editor) -> R,
+) -> Result<R, String> {
+    struct Gone(PathBuf);
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            ddc_model::remove_db_files(&self.0);
+        }
+    }
+    let t = match src {
+        Kept::Temp(t) => Gone(t),
+        Kept::Work(w) => {
+            let t = Gone(temp_copy());
+            let m = ddc_model::Model::open_copy(&w.path().to_string_lossy()).map_err(|e| e.to_string())?;
+            snapshot_retry(&m, &t.0)?;
+            t
+        }
+    };
+    check(c)?;
+    let m = ddc_model::Model::open_copy(&t.0.to_string_lossy()).map_err(|e| e.to_string())?;
+    let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
+    ed.replace_model(m).map_err(|e| e.to_string())?;
+    ed.set_units(units);
+    check(c)?;
+    Ok(f(&ed))
+}
+
 fn check(c: &Progress) -> Result<(), String> {
     if c.is_cancelled() {
         Err(CANCELLED.to_string())
@@ -149,13 +203,14 @@ where
     // the browser has no files: the model goes over as bytes, read on the job's own frame
     #[cfg(target_arch = "wasm32")]
     let src = Src::Bytes(a.ed.model.to_bytes().map_err(|e| e.to_string())?);
-    let (units, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
+    let look = crate::units::Look::now();
     let units_ed = a.ed.tool.units;
+    let held = a.ed.project.work_hold();
     #[cfg(test)]
     let go = HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn(title, move |c: &Arc<Progress>| {
-        crate::units::set_active_units(units);
-        crate::units::set_ui_decimal_mark(mark);
+        let _held = held;
+        let _look = look.enter();
         c.phase(first, 0.0, 0.1);
         #[cfg(test)]
         hold(c, go);

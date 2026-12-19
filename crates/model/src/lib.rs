@@ -65,6 +65,58 @@ pub mod query_count {
     }
 }
 
+/// Work of the SQL of the models [`Model::count_sql`] was called on (feature `sql-count`), per
+/// thread: the same on a busy machine, unlike time.
+#[cfg(feature = "sql-count")]
+pub mod sql_count {
+    use rusqlite::trace::TraceEvent;
+    use rusqlite::StatementStatus::VmStep;
+    use std::cell::Cell;
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct Work {
+        pub statements: i64,
+        /// Steps of the SQLite machine: every row looked up, walked or written takes some.
+        pub steps: i64,
+        /// Journal entries read by `Model::changes_since`, of any model.
+        pub journal: i64,
+    }
+
+    thread_local! {
+        static WORK: Cell<Work> = const { Cell::new(Work { statements: 0, steps: 0, journal: 0 }) };
+    }
+
+    fn add(f: impl FnOnce(&mut Work)) {
+        WORK.with(|c| {
+            let mut w = c.get();
+            f(&mut w);
+            c.set(w);
+        });
+    }
+
+    /// The step counter of a cached statement runs on over its runs, so a run is its end less its
+    /// start. A trigger reports itself as a comment inside the run of its statement.
+    pub(crate) fn on_trace(e: TraceEvent<'_>) {
+        match e {
+            TraceEvent::Stmt(s, sql) if !sql.starts_with("--") => add(|w| {
+                w.statements += 1;
+                w.steps -= i64::from(s.get_status(VmStep));
+            }),
+            TraceEvent::Profile(s, _) => add(|w| w.steps += i64::from(s.get_status(VmStep))),
+            _ => {}
+        }
+    }
+
+    pub(crate) fn journal_entry() {
+        add(|w| w.journal += 1);
+    }
+
+    /// The work since the last call.
+    pub fn take() -> Work {
+        WORK.with(Cell::take)
+    }
+}
+
 mod ai_audit;
 mod gid_gen;
 mod ai_revert;
@@ -163,7 +215,7 @@ mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
-pub use opening_comp::OpeningTypeRow;
+pub use opening_comp::{counted_rows, OpeningTypeRow};
 mod ops_apply;
 mod opt_metrics;
 mod options;
@@ -866,6 +918,15 @@ impl Model {
         Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
     }
 
+    /// `f` over the bytes `to_bytes` gives, without the two copies in between (autosave of the page).
+    /// Refused inside an open transaction: those bytes would be half an edit.
+    pub fn with_file_bytes<R>(&mut self, f: impl FnOnce(&[u8]) -> R) -> Result<R, Error> {
+        if !self.db.is_autocommit() {
+            return Err(Error::Invalid("a write is open".into()));
+        }
+        Ok(f(&self.db.serialize(rusqlite::MAIN_DB)?))
+    }
+
     /// View-only (browser on a tablet or phone): SQLite itself refuses every write
     /// (`PRAGMA query_only`), so no tool, script or AI step can change the model.
     pub fn set_query_only(&self, on: bool) -> Result<(), Error> {
@@ -932,6 +993,14 @@ impl Model {
     /// File format version (`meta.schema_version`).
     pub fn schema_version(&self) -> Result<i64, Error> {
         schema::stored_version(&self.db)?.ok_or_else(|| Error::Invalid("no schema_version".into()))
+    }
+
+    /// Counts the SQL of this model from now on, see [`sql_count`].
+    #[cfg(feature = "sql-count")]
+    pub fn count_sql(&mut self) -> Result<(), Error> {
+        use rusqlite::trace::TraceEventCodes as T;
+        self.db.trace_v2(T::SQLITE_TRACE_STMT | T::SQLITE_TRACE_PROFILE, Some(sql_count::on_trace))?;
+        Ok(())
     }
 
     /// Connection for arbitrary SQL queries over the data (write through model methods, otherwise there is no undo).

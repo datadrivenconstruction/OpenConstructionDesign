@@ -5,7 +5,7 @@
 //! model, not from the viewport scene: that one identifies only the active level and carries
 //! section caps, linked models and clash colours.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_io::gltf::{json, Props, Scene as Gltf, Value};
 use ddc_model::{Lod, MepPart, Model};
@@ -462,6 +462,10 @@ impl Steps {
                 continue;
             }
             let sel = ed.sel_of_element(m.element);
+            // the pane that marks a filled opening in the view: its component is the door
+            if matches!(sel, Some(Sel::Opening(o)) if ed.opening_filled.contains(&o)) {
+                continue;
+            }
             // the window body is a thin pane in the wall's hole; curtain frames share its tag
             let tag = if matches!(sel, Some(Sel::Opening(_))) && base_tag(m.tag) == TAG_WINDOW {
                 TAG_GLASS
@@ -584,8 +588,10 @@ impl Steps {
         .into_iter()
         .map(|r| (r.id, r))
         .collect();
-    let cat = crate::selection::category(ed, Sel::Comp(0));
-    let mut by: Vec<Vec<([f32; 16], Value)>> = vec![vec![]; cs.meshes.len()];
+    let loose = crate::selection::category(ed, Sel::Comp(0));
+    let doors = door_components(m).map_err(err)?;
+    // one node set per shared mesh and category
+    let mut by: BTreeMap<(usize, &str), Vec<([f32; 16], Value)>> = BTreeMap::new();
     for i in &cs.instances {
         let r = i.matrix();
         let f = |k: usize| r[k] as f32;
@@ -607,24 +613,27 @@ impl Steps {
             f(11),
             1.0,
         ];
+        // the component of a door or window is that opening's body
+        let door = doors.get(&i.id);
+        let cat = door.map_or(loose, |d| if d.1 == "door" { "door" } else { "window" });
         let o = Owner {
             cat,
-            at: Some(("comp", i.id)),
+            at: Some(door.map_or(("comp", i.id), |d| ("opening", d.0))),
             level: comp_levels
                 .get(&i.id)
                 .copied()
                 .flatten()
                 .and_then(|l| names.get(&l).copied()),
         };
-        if let Some(v) = by.get_mut(i.mesh) {
+        if i.mesh < cs.meshes.len() {
             let mut x = o.extras(m);
             if let Some(r) = recs.get(&i.id) {
                 comp_extras(&mut x["ddc"], r);
             }
-            v.push((place, x));
+            by.entry((i.mesh, cat)).or_default().push((place, x));
         }
     }
-    for (k, places) in by.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
+    for (&(k, cat), places) in &by {
         let mat = material(&mut g, cat, 0);
         g.add_instances(
             &format!("{cat} x{}", places.len()),
@@ -639,6 +648,14 @@ impl Steps {
     issues.dedup();
     Ok(Export { gltf: g, issues })
 }
+}
+
+/// Component -> the opening it fills and the kind of that opening.
+fn door_components(m: &Model) -> Result<HashMap<i64, (i64, String)>, rusqlite::Error> {
+    let sql = "SELECT l.comp, o.id, o.kind FROM opening_comp l JOIN opening o ON o.id=l.opening";
+    let mut st = m.sql().prepare(sql)?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;
+    rows.collect()
 }
 
 /// Rows on each level over every table with a `level` column: the elements a level build counts.

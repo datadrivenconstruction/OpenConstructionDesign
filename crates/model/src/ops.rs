@@ -192,6 +192,12 @@ fn drop_if_empty(db: &Connection, args: &[Value]) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Undo statements moved from one list to another on this thread.
+    pub(crate) static MOVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[derive(Default)]
 pub(crate) struct Inv(Vec<(String, Vec<Value>)>);
 
@@ -202,6 +208,8 @@ impl Inv {
     }
 
     pub fn then(mut self, mut other: Inv) -> Self {
+        #[cfg(test)]
+        MOVED.with(|n| n.set(n.get() + other.0.len()));
         self.0.append(&mut other.0);
         self
     }
@@ -430,6 +438,9 @@ impl Model {
         let body = crate::perf::span("model.op.body");
         let (out, element, inv) = f(&tx)?;
         drop(body);
+        // the component of a door or window goes with its opening and stays linked to it
+        let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
+        let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;
         // roof layers, material conductivity and level elevation change the roof underside and the load-bearing layer;
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(

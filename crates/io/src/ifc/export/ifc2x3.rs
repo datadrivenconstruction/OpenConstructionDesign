@@ -9,7 +9,9 @@
 use std::collections::{HashMap, HashSet};
 
 use super::post::{add_pset, Emit, Put};
+use super::schema_guard;
 use crate::ifc::reader::{refs_of, StepFile, Value};
+use crate::ifc::schema_spec::IfcSchema;
 use crate::ifc::step::{is_global_id, real, text};
 
 const NONE: &str = "$";
@@ -796,6 +798,9 @@ fn convert(
     // owner history on rooted entities
     if a.len() >= 4 && matches!(a.first(), Some(Value::Str(g)) if is_global_id(g)) {
         a[1] = Value::Ref(oh);
+        if schema_guard::checked(name) {
+            name = schema_guard::fit(name, &mut a, IfcSchema::Ifc2x3).0;
+        }
     }
     line(id, name, &a)
 }

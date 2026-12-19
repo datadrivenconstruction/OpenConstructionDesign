@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Çalışmanız hâlâ burada",
+ "web_keep.body": "Bu tarayıcı, saat {time} tarihli kaydedilmemiş çalışmanızı sakladı. Bu bilgisayarda kaldı ve hiçbir yere gönderilmedi.",
+ "web_keep.open": "Aç",
+ "web_keep.discard": "Sil",
+ "web_keep.full": "Tarayıcıda çalışmanızın kopyası için yer yok. Dosyayı kaydedin.",
+ "web_keep.refused": "Bu tarayıcı çalışmanızın kopyasını saklamıyor (gizli pencere veya engellenmiş depolama). Dosyayı kaydedin.",
+ "web_keep.damaged": "Saklanan kopya açılamadı."
+}

@@ -298,7 +298,7 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
                 ui.push_id((&cf.table, cf.id), |ui| {
                     ui.horizontal(|ui| {
                         let name = format!("{} #{}", kind_label(a, &cf.table), cf.id);
-                        if ui.link(&name).on_hover_text(c.t("merge.show")).clicked() {
+                        if crate::ui_kit::link(ui, &name).on_hover_text(c.t("merge.show")).clicked() {
                             out.push(Row::Show(cf.table.clone(), cf.id));
                         }
                         ui.label(RichText::new(case_text(a, cf)).color(a.sh.theme.c("warning")));

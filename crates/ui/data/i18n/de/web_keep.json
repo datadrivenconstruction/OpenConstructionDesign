@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Ihre Arbeit ist noch da",
+ "web_keep.body": "Dieser Browser hat Ihre nicht gespeicherte Arbeit von {time} behalten. Sie blieb auf diesem Computer und wurde nirgendwohin gesendet.",
+ "web_keep.open": "Öffnen",
+ "web_keep.discard": "Verwerfen",
+ "web_keep.full": "Im Browser ist kein Platz für eine Kopie Ihrer Arbeit. Speichern Sie die Datei.",
+ "web_keep.refused": "Dieser Browser behält keine Kopie Ihrer Arbeit (privates Fenster oder gesperrter Speicher). Speichern Sie die Datei.",
+ "web_keep.damaged": "Die behaltene Kopie konnte nicht geöffnet werden."
+}

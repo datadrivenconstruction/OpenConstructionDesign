@@ -515,6 +515,40 @@ fn every_edit_command_applies_as_one_undo_step() {
     }
 }
 
+/// The assistant's family of one body holds nothing nested: the person can edit it in place and
+/// take it apart, one undo step each.
+#[test]
+fn a_family_made_by_the_assistant_is_edited_and_exploded() {
+    let (mut ed, mass) = fixture("make_family");
+    let tools = scenario("make_family", &ed, mass);
+    let (mut s, _provider) = run(&mut ed, tools);
+    if !plan_of(&s).unreviewed.is_empty() {
+        let rev = s.plan_rev();
+        s.review(Some(rev));
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    s.apply(&mut ed).unwrap();
+    let m = &mut ed.model;
+    let inst: i64 = m
+        .sql()
+        .query_row(
+            "SELECT c.id FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE f.name='Block'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let e = m.family_edit_begin(inst).unwrap();
+    assert!(!e.members.is_empty() && e.members.iter().all(|x| x.0 == "mesh"), "{:?}", e.members);
+    m.move_mesh(e.members[0].1, (1.0, 0.0, 0.0)).unwrap();
+    let top = m.op_top().unwrap();
+    m.family_edit_finish(&e, &[]).unwrap();
+    assert_eq!(m.op_top().unwrap(), top + 1);
+    let parts = m.family_explode(inst).unwrap();
+    assert_eq!((parts.len(), m.op_top().unwrap()), (e.members.len(), top + 2));
+    m.undo().unwrap();
+    assert!(m.component(inst).is_ok());
+}
+
 /// Idle right after an Apply means the worker took it: its copy already holds the Apply's
 /// value records, with no other work in between to hide a race.
 #[test]

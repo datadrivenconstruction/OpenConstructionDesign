@@ -745,7 +745,7 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, t, Some(level_color(&th, *l)));
     }
     if let Some((label, url)) = &a.erp.action {
-        ui.hyperlink_to(ddc_ui::rtl::display(label).into_owned(), url);
+        crate::ui_kit::hyperlink_to(ui, ddc_ui::rtl::display(label).into_owned(), url);
     }
     if k.relock && ours(a) {
         if let Some(s) = a.erp.session.as_mut() {
