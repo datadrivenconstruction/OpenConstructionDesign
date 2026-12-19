@@ -1,0 +1,18 @@
+# Throwaway: the packed copies of a finished bundle behind Apache.
+name: web-acceptance
+on:
+  push:
+    branches: ['pick/webcheck-keep-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download 50433826691 -R ${{ github.repository }} -n web-editor -D pkg
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: python3 -m pip install -q --break-system-packages brotli && python3 tools/test_bundle_manifest.py
+      - run: bash tools/web/site_check.sh "$(dirname "$(find pkg -name manifest.json | head -1)")"
