@@ -181,7 +181,7 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
 
     let sway = metric(&results[2].0, "sway_top_mm").unwrap_or_else(|| panic!("no sway_top_mm in {}", results[2].0));
     answer = reply(&said(&facts, sway));
-    // the whole text is read back only now, with the plan, the session and the facts gone
+    // the whole text is read back through a file, not held while it is written
     let path = e2e_common::temp_file("tower.ifc");
     let ifc = ddc_io::ifc::export_ifc_file(&ed.model, &path, "model.ifc", None).ok().and_then(|_| std::fs::read_to_string(&path).ok());
     let _ = std::fs::remove_file(&path);
@@ -200,6 +200,10 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     drop(cx);
     drop(facts);
     mem_note(file, "facts dropped");
+    ed.reload().unwrap();
+    mem_note(file, "live editor reloaded once more");
+    drop(ed);
+    mem_note(file, "live editor dropped");
     let failed: Vec<_> = all.iter().filter(|r| !r.pass).collect();
     assert!(!all.is_empty() && failed.is_empty(), "{failed:#?}");
 }
