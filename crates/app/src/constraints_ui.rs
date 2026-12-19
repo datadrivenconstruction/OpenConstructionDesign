@@ -251,7 +251,7 @@ pub(crate) fn kept_markers(ed: &Editor) -> std::sync::Arc<Vec<Marker>> {
     let key = (ed.cache_key(), crate::ui_is_ru(), crate::units::active_units());
     let mut kept = ed.markers_memo.lock().unwrap_or_else(|e| e.into_inner());
     match kept.as_ref() {
-        Some((k, v)) if *k == key => v.clone(),
+        Some((k, v)) if *k == key && false => v.clone(),
         _ => {
             let v = std::sync::Arc::new(markers_in(&ed.model, key.1, key.2));
             *kept = Some((key, v.clone()));

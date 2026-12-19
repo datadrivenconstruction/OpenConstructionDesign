@@ -111,7 +111,7 @@ pub fn load_norm_pack(json: &str) -> Result<Vec<NormRule>, Error> {
 
 /// The panel rows of the country-neutral pack; a damaged pack is an error to show, never an empty set.
 pub fn starter_pack() -> Result<Vec<NormRule>, Error> {
-    let pack = super::norm_pack::PackSet::shipped().resolve(STARTER_PACK_ID)?;
+    let pack = super::norm_pack::PackSet::embedded().resolve(STARTER_PACK_ID)?;
     Ok(pack_norm_rules(&pack))
 }
 

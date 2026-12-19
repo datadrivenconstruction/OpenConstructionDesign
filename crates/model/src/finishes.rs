@@ -102,7 +102,7 @@ impl Model {
     /// Floor finish of each room of a storey for its tag: by the project's pack, else generic.
     /// Empty when the rules cannot be read; a tag then carries no finish.
     pub(crate) fn plan_room_finishes(&self, level: i64) -> std::collections::BTreeMap<i64, String> {
-        let set = crate::checks::norm_pack::PackSet::shipped();
+        let set = crate::checks::norm_pack::PackSet::embedded();
         let stored = self.norm_locale().map(|l| l.pack).unwrap_or_default();
         let id = if set.has(&stored) { stored } else { "generic".to_string() };
         let Ok(pack) = set.resolve(&id) else { return Default::default() };
