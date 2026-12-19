@@ -565,9 +565,15 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     let mut changed = false;
     let stages: Vec<String> = Stage::ALL.iter().map(|s| msg(ru, &format!("dset.stage.{}", s.key()), &[])).collect();
     let mut at = d.stage;
-    let names: Vec<&str> = stages.iter().map(String::as_str).collect();
+    // the field holds the name, what the stage adds wraps below it: long languages are never cut
+    let parts: Vec<(&str, &str)> = stages.iter().map(|s| s.split_once([':', '\u{ff1a}']).unwrap_or((s.as_str(), ""))).collect();
+    let names: Vec<&str> = parts.iter().map(|p| p.0.trim()).collect();
     if pick_row(ui, &th, &msg(ru, "dset.dlg.stage", &[]), "dset.stage", &mut at, &names, "") {
         d.set_stage(Stage::ALL[at]);
+    }
+    let adds = parts.get(at).map_or("", |p| p.1.trim());
+    if !adds.is_empty() {
+        ui.add(egui::Label::new(th.rich(ddc_ui::theme::Role::Caption, adds).color(th.c("text.secondary"))).wrap());
     }
     for (on, key) in d.of.iter_mut().zip(DISCIPLINES) {
         changed |= widgets::checkbox(ui, &th, on, &msg(ru, &format!("dset.discipline.{key}"), &[])).changed();
