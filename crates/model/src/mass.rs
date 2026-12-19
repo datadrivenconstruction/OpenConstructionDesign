@@ -1453,6 +1453,17 @@ fn joins_of(db: &Connection, kind: &str, id: i64) -> Result<Vec<JoinRow>, Error>
     Ok(r.collect::<Result<_, _>>()?)
 }
 
+/// [`joins_of`] and the voids of placed components (`host_cut`): one element's rows of [`join_rows`].
+fn cuts_of(db: &Connection, kind: &str, id: i64) -> Result<Vec<JoinRow>, Error> {
+    let mut out = joins_of(db, kind, id)?;
+    let mut st = db.prepare_cached(
+        "SELECT comp,kind,ref FROM host_cut WHERE (kind=?1 AND ref=?2) OR ('comp'=?1 AND comp=?2) ORDER BY comp,kind,ref",
+    )?;
+    let r = st.query_map(params![kind, id], |r| Ok((("comp".to_string(), r.get(0)?), (r.get(1)?, r.get(2)?))))?;
+    out.extend(r.collect::<Result<Vec<_>, _>>()?);
+    Ok(out)
+}
+
 /// Who cuts the element: join winners and any voids joined to it.
 fn cutters(db: &Connection, kind: &str, id: i64) -> Result<Vec<(String, i64)>, Error> {
     cutters_in(db, kind, id, &mut Bulk::default())
@@ -1465,7 +1476,7 @@ fn cutters_in(
     bulk: &mut Bulk,
 ) -> Result<Vec<(String, i64)>, Error> {
     let mut out = vec![];
-    let rows = if bulk.many { bulk.joins(db)? } else { Rc::new(joins_of(db, kind, id)?) };
+    let rows = if bulk.many { bulk.joins(db)? } else { Rc::new(cuts_of(db, kind, id)?) };
     for (w, l) in rows.iter() {
         if l.0 == kind && l.1 == id && !is_void(db, kind, id)? {
             out.push(w.clone());

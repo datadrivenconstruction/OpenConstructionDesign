@@ -56,14 +56,23 @@ fn families(db: &Connection) -> Result<Vec<i64>, Error> {
 /// Roofs and floors of a level under the plan box of an instance without a host.
 fn under(db: &Connection, level: i64, b: [f64; 4]) -> Result<Vec<(&'static str, i64)>, Error> {
     let mut out = vec![];
-    for (kind, ring) in [("slab", " AND v.ring=0"), ("roof", "")] {
-        let sql = format!(
-            "SELECT t.id FROM {kind} t JOIN {kind}_vertex v ON v.{kind}=t.id{ring} WHERE t.level=?1 GROUP BY t.id \
-             HAVING MIN(v.x)<?4 AND MAX(v.x)>?2 AND MIN(v.y)<?5 AND MAX(v.y)>?3 ORDER BY t.id"
-        );
-        let mut st = db.prepare_cached(&sql)?;
-        for id in st.query_map(params![level, b[0], b[1], b[2], b[3]], |r| r.get(0))? {
-            out.push((kind, id?));
+    let mut st = db.prepare_cached(
+        "SELECT t.id FROM slab t JOIN slab_vertex v ON v.slab=t.id AND v.ring=0 WHERE t.level=?1 GROUP BY t.id \
+         HAVING MIN(v.x)<?4 AND MAX(v.x)>?2 AND MIN(v.y)<?5 AND MAX(v.y)>?3 ORDER BY t.id",
+    )?;
+    for id in st.query_map(params![level, b[0], b[1], b[2], b[3]], |r| r.get(0))? {
+        out.push(("slab", id?));
+    }
+    // the vertices of a roof are a profile or an arrow for some kinds: its body gives the plan box
+    let roofs: Vec<i64> =
+        db.prepare_cached("SELECT id FROM roof WHERE level=?1 ORDER BY id")?.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for id in roofs {
+        let Ok(m) = crate::roofs::mesh_db(db, id) else { continue };
+        let (lo, hi) = m.positions.iter().fold(([f64::MAX; 2], [f64::MIN; 2]), |(lo, hi), p| {
+            ([lo[0].min(p.x), lo[1].min(p.y)], [hi[0].max(p.x), hi[1].max(p.y)])
+        });
+        if lo[0] < b[2] && hi[0] > b[0] && lo[1] < b[3] && hi[1] > b[1] {
+            out.push(("roof", id));
         }
     }
     Ok(out)
