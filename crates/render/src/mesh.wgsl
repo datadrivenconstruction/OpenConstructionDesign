@@ -473,6 +473,7 @@ struct LineOut {
 // edge and its own faces differ by up to a pixel of slope: the pre-pass tells where the element
 // of the edge is seen, and there the edge comes before its faces. Where another element is seen,
 // the edge is hidden as soon as it lies behind it, whatever the slope and the distance.
+var<private> probe_code: vec3<f32>;
 fn line_depth(i: VOut) -> f32 {
     let z = i.clip.z;
     let ip = vec2<i32>(i.clip.xy);
@@ -495,17 +496,19 @@ fn line_depth(i: VOut) -> f32 {
     let d = textureLoad(depth_tex, at, 0).x;
     let id = textureLoad(id_tex, at, 0).x;
     if (hi > 0.0) {
-        if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
+        if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { probe_code = vec3<f32>(1.0, 0.0, 0.0); return min(max(z, hi) * 1.00001, 1.0); }
         // an edge on the far side of its own body: its faces hide it
-        if (id == i.elem) { return z; }
+        if (id == i.elem) { probe_code = vec3<f32>(0.0, 1.0, 0.0); return z; }
     }
     // an edge in the face of another element, to a few millimetres
     let far = eye_len(i.world);
     if (d > z && id != GROUND_ID && far - eye_len(world_at(vec2<f32>(ip) + vec2<f32>(0.5), d)) < 0.004 + 2e-5 * far) {
+        probe_code = vec3<f32>(0.0, 0.0, 1.0);
         return min(d * 1.00001, 1.0);
     }
     // the line is a pixel wide: one that ends under the outline of another element stays under it
     if (other > z && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
+    probe_code = vec3<f32>(1.0, 1.0, 0.0);
     return min(z * 1.00001, 1.0);
 }
 
@@ -514,6 +517,7 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     o.color = shade(i);
     o.depth = line_depth(i);
+    if (i.elem >= 10u) { o.color = vec4<f32>(probe_code, 1.0); }
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
     return o;

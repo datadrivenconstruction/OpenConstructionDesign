@@ -1898,8 +1898,8 @@ mod tests {
             for (v, fx) in [("high", base), ("samples1", crate::graphics::FrameFx { samples: 1, ..base }), ("nocontour", crate::graphics::FrameFx { contour: false, ..base }), ("nolooks", crate::graphics::FrameFx { looks: false, ..base }), ("noao", crate::graphics::FrameFx { ao: crate::graphics::AoMode::Off, shadows: false, ..base })] {
                 (a.fx, b.fx) = (Some(fx), Some(fx));
                 let (x, y) = (a.frame(std::slice::from_ref(&cam)).remove(0), b.frame(std::slice::from_ref(&cam)).remove(0));
-                let at: Vec<_> = x.chunks(4).zip(y.chunks(4)).enumerate().filter(|(_, (p, q))| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).map(|(i, (p, q))| (i % 192, i / 192, p[0], q[0])).collect();
-                out.push(format!("{name} {v}: {} {:?}", at.len(), &at[..at.len().min(6)]));
+                let at: Vec<_> = x.chunks(4).zip(y.chunks(4)).enumerate().filter(|(_, (p, q))| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).map(|(i, (p, q))| (i % 192, i / 192, [p[0], p[1], p[2]], q[0])).collect();
+                out.push(format!("{name} {v}: {} {:?}", at.len(), &at[..at.len().min(10)]));
             }
         }
         let info = Views::new(&Scene::new(vec![concrete()]), 1, (8, 8)).map(|v| format!("{:?}", v.class)).unwrap_or_default();
