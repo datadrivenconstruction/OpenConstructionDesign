@@ -39,6 +39,15 @@ fn a_body_behind_the_wall_or_over_the_ceiling_is_named_with_the_cause() {
 }
 
 #[test]
+fn a_window_drawn_from_its_sill_height_is_named() {
+    let window = |a: &str, b: &str| of(&format!("family Win\ncategory window\nhost wall\nparam Width length type 1m\nparam Height length type 1m\n\
+        param Sill length type 0.9m\nextrude Opening rect(-Width / 2, -0.3m, Width / 2, 0.3m) z({a}, {b}) void\n\
+        extrude Frame rect(-Width / 2, -40mm, Width / 2, 40mm) z({a}, {b})\n"));
+    assert!(says(&window("Sill", "Sill + Height"), "leave Sill out of every z"));
+    assert_eq!(window("0", "Height").check, Vec::<String>::new(), "Sill is read by the opening, it is not idle");
+}
+
+#[test]
 fn floating_hidden_and_buried_parts_are_found() {
     let f = of("family Box\ncategory equipment\nparam Lid bool type false\n\
         extrude Body rect(0, 0, 1m, 1m) z(0, 1m)\n\
