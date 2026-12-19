@@ -655,6 +655,24 @@ fn hollow_outlines_horizontal_turns_bends_and_named_symbols() {
 }
 
 #[test]
+fn coarse_rounds_stay_smooth_and_large_rounds_keep_a_small_chord() {
+    let err = |text: &str, lod: Lod, exact: f64| {
+        let f = Family::parse(text).unwrap();
+        let b = f.build(&f.resolve(&[], &[]).unwrap(), lod).unwrap();
+        near(b.volume, exact, exact * 1e-12);
+        (exact - b.mesh.volume()) / exact
+    };
+    // a 5 m tank: 32 facets lost 0.6 % of the volume (24 mm chord sag)
+    let tank = "family Tank\nrevolve T rect(0, 0, 5m, 1m)\n";
+    let e = err(tank, Lod::Medium, PI * 25.0);
+    assert!(e > 0.0 && e < 1e-3, "{e}");
+    // coarse: 12 facets (30 degrees) shaded faceted; now at most 15 degrees
+    let rod = "family Rod\nrevolve R rect(0, 0, 0.1m, 1m)\n";
+    let e = err(rod, Lod::Coarse, PI * 0.01);
+    assert!(e > 0.0 && e < 0.012, "{e}");
+}
+
+#[test]
 fn a_void_cuts_the_bodies_it_names() {
     let two = "extrude A rect(0, 0, 1m, 1m) z(0, 1m)\nextrude B rect(0, 0, 1m, 1m) z(1m, 2m)\n";
     let build = |host: &str, cut: &str, lod| {
