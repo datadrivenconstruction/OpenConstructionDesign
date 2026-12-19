@@ -3275,44 +3275,54 @@ mod tests {
 
     /// Meshes of the synthetic model (all chunks and prototype levels): bytes of flat vertices at 32
     /// (glass — with u32 indices) versus compressed with shared vertices.
-    fn synth_bytes(spec: &crate::synth::SynthSpec) -> ((u64, u64), (u64, u64), u64) {
+    /// Bytes of the synthetic scene, flat (0) and smooth shaded meshes (1) apart:
+    /// (flat stream bytes, packed bytes, triangles).
+    fn synth_bytes(spec: &crate::synth::SynthSpec) -> [((u64, u64), (u64, u64), u64); 2] {
         let scene = crate::synth::generate(spec);
-        let (mut flat, mut packed, mut tris) = ((0u64, 0u64), (0u64, 0u64), 0u64);
-        let mut add = |t: &[Vertex], l: &[Vertex], glass: bool, b: (&Stream, &Stream)| {
+        let mut out = [((0u64, 0u64), (0u64, 0u64), 0u64); 2];
+        let smooth = |m: &SceneMesh| crate::shade::corner_normals(m).is_some();
+        let mut add = |k: usize, t: &[Vertex], l: &[Vertex], glass: bool, b: (&Stream, &Stream)| {
+            let (flat, packed, tris) = &mut out[k];
             flat.0 += t.len() as u64 * 32 + if glass { t.len() as u64 * 4 } else { 0 };
             flat.1 += l.len() as u64 * 32;
             packed.0 += b.0.bytes();
             packed.1 += b.1.bytes();
-            tris += t.len() as u64 / 3;
+            *tris += t.len() as u64 / 3;
         };
         for p in plan(&scene) {
-            let list: Vec<MeshItem> = p
-                .meshes
-                .iter()
-                .map(|&i| (scene.meshes[i].clone(), 0u8, None))
-                .collect();
-            let b = build_meshes(&list, p.glass, usize::MAX, false);
-            let (mut t, mut l) = (vec![], vec![]);
-            for (m, _, _) in &list {
-                tri_vertices(m, &mut t);
-                crease_vertices(m, &mut l);
+            for k in 0..2 {
+                let list: Vec<MeshItem> = p
+                    .meshes
+                    .iter()
+                    .filter(|&&i| smooth(&scene.meshes[i]) == (k == 1))
+                    .map(|&i| (scene.meshes[i].clone(), 0u8, None))
+                    .collect();
+                if list.is_empty() {
+                    continue;
+                }
+                let b = build_meshes(&list, p.glass, usize::MAX, false);
+                let (mut t, mut l) = (vec![], vec![]);
+                for (m, _, _) in &list {
+                    tri_vertices(m, &mut t);
+                    crease_vertices(m, &mut l);
+                }
+                add(k, &t, &l, p.glass, (&b.tri, &b.lines));
             }
-            add(&t, &l, p.glass, (&b.tri, &b.lines));
         }
         for g in &scene.instanced {
             let p = Proto::new(g.key, g, 0);
-            for (k, m) in p.levels.iter().enumerate() {
-                let lines = k == 0;
+            for (lv, m) in p.levels.iter().enumerate() {
+                let lines = lv == 0;
                 let (v, l) = build_proto(m, 0, lines, p.deq, false);
                 let (mut t, mut e) = (vec![], vec![]);
                 tri_vertices(m, &mut t);
                 if lines {
                     crease_vertices(m, &mut e);
                 }
-                add(&t, &e, false, (&v, &l));
+                add(usize::from(smooth(m.as_ref())), &t, &e, false, (&v, &l));
             }
         }
-        (flat, packed, tris)
+        out
     }
 
     #[test]
@@ -3329,7 +3339,13 @@ mod tests {
                 ..Default::default()
             },
         ] {
-            let (flat, packed, tris) = synth_bytes(&spec);
+            let parts = synth_bytes(&spec);
+            // smoothed meshes (corner normals) share fewer vertices: their own budget below
+            let (_, sp, st) = parts[1];
+            if st > 0 {
+                assert!(sp.0 as f64 / st as f64 <= 30.0, "smooth {sp:?} / {st}");
+            }
+            let (flat, packed, tris) = parts[0];
             let (f, p) = (flat.0 + flat.1, packed.0 + packed.1);
             let ratio = f as f64 / p as f64;
             println!(

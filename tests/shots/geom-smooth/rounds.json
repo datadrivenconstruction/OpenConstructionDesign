@@ -1,0 +1,7 @@
+[
+  {"name": "create_type", "args": {"title": "Round column", "cat": "column", "name": "Round 500", "fields": {"shape": "circle 0.5", "material": "concrete"}}},
+  {"name": "create_elements", "args": {"title": "Column", "cat": "column", "items": [{"at": [0, 0], "type": "Round 500"}]}},
+  {"name": "create_elements", "args": {"title": "Curved wall", "cat": "wall", "items": [{"a": [-8, 0], "b": [-8, 8], "bulge": 0.5}]}},
+  {"name": "create_elements", "args": {"title": "Pipe", "cat": "mep", "items": [{"points": [[3, 0, 1], [6, 0, 1], [6, 3, 1]], "domain": "pipe", "diameter": 0.2}]}},
+  {"name": "load_family", "args": {"title": "Drum", "why": "round body", "def": "family Drum\ncategory furniture\nrevolve Body rect(0, 0, 0.4m, 0.9m)\nrevolve Rim rect(0.3m, 0.9m, 0.45m, 1m)\n", "place": {"at": [3, 5], "rotation": 0}}}
+]
