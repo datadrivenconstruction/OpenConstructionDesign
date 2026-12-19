@@ -44,6 +44,7 @@ fn edit(a: &mut EditorApp) {
     let list: Vec<i64> = crate::clip_tools::items(a)
         .into_iter()
         // a door or window stands for the family in it
+        .filter(|x| x.0 == "comp")
         .filter_map(|(k, id)| crate::editor::family_swap::comp_of(&a.ed.model, &k, id))
         .collect();
     let [inst] = list.as_slice() else {
