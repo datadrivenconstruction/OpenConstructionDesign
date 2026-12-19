@@ -379,6 +379,14 @@ pub(super) fn dress(
             _ => {}
         }
     }
+    let cut: Vec<(P, P)> = prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::SectionCut { rings, .. } => Some(rings),
+            _ => None,
+        })
+        .flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()])))
+        .collect();
     // the wall chain, its band kept clear
     let walls: Vec<[f64; 4]> = prims
         .iter()
@@ -465,8 +473,9 @@ pub(super) fn dress(
             continue;
         }
         let cbox = |q: P| [q.0 - r * 1.2, q.1 - r * 1.2, q.0 + r * 1.2, q.1 + r * 1.2];
+        // inside its own part: clear of the cut outlines (a seen line may pass under the number)
         let own = d >= 1.35 * r
-            && room.clear_of_lines(p, 1.3 * r)
+            && cut.iter().all(|s| seg_dist(p, s.0, s.1) >= 1.3 * r)
             && !room.boxes.iter().any(|o| hits(*o, cbox(p)));
         let spot = if own {
             Some((p, false))
@@ -485,7 +494,11 @@ pub(super) fn dress(
                     }
                 }
             }
-            found
+            // no free room around: the number stands in its part if it fits there at all
+            found.or_else(|| {
+                (d >= 1.1 * r && cut.iter().all(|s| seg_dist(p, s.0, s.1) >= 1.05 * r))
+                    .then_some((p, false))
+            })
         };
         let Some((q, leader)) = spot else { continue };
         room.boxes.push(cbox(q));
