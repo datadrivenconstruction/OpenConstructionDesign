@@ -246,7 +246,14 @@ fn a_lofted_solid_tower_has_its_height_and_taper() {
     ed.model.add_solid(&solid(false, 2.6, 45.0)).unwrap();
     ed.model.add_solid(&solid(true, 1.0, 60.0)).unwrap();
     let f = Facts::read(&ed.model).unwrap();
-    assert_eq!(f.masses.len(), 1, "the void is no mass");
+    assert_eq!(f.solid_ids.len(), 1, "the void is no mass");
+    // the points are built on demand and agree with the height range kept at the read
+    let groups: Vec<_> = f.solid_masses(&ed.model).collect();
+    assert_eq!(groups.len(), 1);
+    let (lo, hi) = f.solid_z.unwrap();
+    let zs = groups[0].iter().map(|p| p[2]);
+    assert_eq!((zs.clone().fold(f64::MAX, f64::min), zs.fold(f64::MIN, f64::max)), (lo, hi));
+    assert!(f.masses.is_empty(), "no point list is held for a solid");
     let z0 = f.z(lv, 0.0);
     let h = check_in(&ed, &f, "height", &format!("min = {}
 max = {}", z0 + 44.9, z0 + 45.1));

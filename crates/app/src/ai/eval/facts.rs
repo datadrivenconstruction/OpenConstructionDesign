@@ -193,6 +193,11 @@ pub struct Facts {
     /// Walls and solids, one group of points per element: a wall's ends at its foot and head,
     /// a solid's mesh vertices (a masonry or cast tower has no member ends to measure).
     pub masses: Vec<Vec<P3>>,
+    /// Solids that are no voids, and the height range of all their points: their meshes are
+    /// built again by [`Facts::solid_masses`] for the one oracle that needs them, never held here
+    /// (a tower of 650 000 parts took 0.7 GB as point lists).
+    pub solid_ids: Vec<i64>,
+    pub solid_z: Option<(f64, f64)>,
     /// Swept solids: how far the profile turns and scales along the path.
     pub sweeps: Vec<SweepFact>,
     /// World position of every family connector (a port sits on the nozzle face, not at the
@@ -240,6 +245,11 @@ impl Facts {
 
     pub fn z(&self, level: i64, off: f64) -> f64 {
         self.level_z.get(&level).copied().unwrap_or(0.0) + off
+    }
+
+    /// The point group of every solid, one at a time.
+    pub fn solid_masses<'a>(&'a self, m: &'a Model) -> impl Iterator<Item = Vec<P3>> + 'a {
+        self.solid_ids.iter().filter_map(|id| m.solid_mesh(*id).ok().map(|mesh| mesh_points(&mesh)))
     }
 
     pub fn read(m: &Model) -> Result<Facts, String> {
@@ -375,7 +385,11 @@ impl Facts {
             // a solid that fails to build has no shape to measure; its error is reported elsewhere
             for id in rows(db, "SELECT id FROM solid WHERE void = 0", |r| r.get::<_, i64>(0))? {
                 if let Ok(mesh) = m.solid_mesh(id) {
-                    f.masses.push(mesh_points(&mesh));
+                    f.solid_ids.push(id);
+                    for p in mesh_points(&mesh) {
+                        let (lo, hi) = f.solid_z.unwrap_or((p[2], p[2]));
+                        f.solid_z = Some((lo.min(p[2]), hi.max(p[2])));
+                    }
                 }
             }
         }

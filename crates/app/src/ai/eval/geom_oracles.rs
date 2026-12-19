@@ -103,11 +103,12 @@ impl Oracle for Geom {
 /// Height of everything built: member ends, shell nodes, walls and solids.
 pub fn height(f: &Facts) -> Option<f64> {
     let z = || f.points.iter().chain(f.masses.iter().flatten()).map(|p| p[2]);
-    if z().next().is_none() {
+    if z().next().is_none() && f.solid_z.is_none() {
         return None;
     }
-    let lo = z().fold(f64::MAX, f64::min);
-    let hi = z().fold(f64::MIN, f64::max);
+    let (slo, shi) = f.solid_z.unwrap_or((f64::MAX, f64::MIN));
+    let lo = z().fold(slo, f64::min);
+    let hi = z().fold(shi, f64::max);
     Some(if lo >= 0.0 { hi } else { hi - lo })
 }
 

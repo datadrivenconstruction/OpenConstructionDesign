@@ -292,6 +292,7 @@ impl Oracle for Form {
                 let boxed = |p: &P3| boxes.contains(&p.map(f64::to_bits));
                 elems.extend(f.points.iter().filter(|p| !ends.contains(*p) && !boxed(p)).map(|p| vec![*p]));
                 elems.extend(f.masses.iter().cloned());
+                elems.extend(f.solid_masses(&cx.ed.model));
                 let bands = num(p, "bands").unwrap_or(10.0) as usize;
                 // radii about the tower's own axis, not the centre of everything around it
                 let r = tower_points(&elems).map_or(vec![], |(pts, axis)| radii_about(&pts, bands, axis));
