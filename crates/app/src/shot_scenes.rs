@@ -720,6 +720,26 @@ pub fn area_floor(ed: &mut Editor) -> Result<Vec<i64>, String> {
     Ok(ids)
 }
 
+/// Curved walls bending both ways and a wide one, each with built-in and family openings.
+fn arc_openings(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::Swing;
+    let e = |e: ddc_model::Error| e.to_string();
+    let (level, wall_type) = (ed.level, ed.types[1].id);
+    let m = &mut ed.model;
+    for (a, b, bulge) in [((0.0, 0.0), (5.0, 0.0), 0.6), ((9.0, 0.0), (14.0, 0.0), -0.6), ((0.0, 14.0), (14.0, 14.0), 0.15)] {
+        let s = WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let w = m.add_arc_wall(&s, bulge).map_err(e)?;
+        let o = |along, width, kind: &str| {
+            let (sill, height) = if kind == "window" { (0.9, 1.4) } else { (0.0, 2.1) };
+            OpeningSpec { along, width, sill, height, kind: kind.into() }
+        };
+        m.add_opening_with(w, &o(0.5, 1.0, "door"), Swing::default()).map_err(e)?;
+        m.add_opening_with(w, &o(2.2, 1.5, "window"), Swing::default()).map_err(e)?;
+        m.add_opening_typed(w, &o(4.4, 1.0, "door"), Swing { side: true, hinge: true }, None).map_err(e)?;
+    }
+    ed.reload()
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -736,6 +756,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "welds" => welds(ed)?,
         "hosted_rails" => hosted_rails(ed, false)?,
         "hosted_rails_edited" => hosted_rails(ed, true)?,
+        "arc_openings" => arc_openings(ed)?,
         _ => return Ok(false),
     }
     Ok(true)
