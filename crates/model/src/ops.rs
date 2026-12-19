@@ -192,6 +192,12 @@ fn drop_if_empty(db: &Connection, args: &[Value]) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Undo statements moved from one list to another on this thread.
+    pub(crate) static MOVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[derive(Default)]
 pub(crate) struct Inv(Vec<(String, Vec<Value>)>);
 
@@ -202,6 +208,8 @@ impl Inv {
     }
 
     pub fn then(mut self, mut other: Inv) -> Self {
+        #[cfg(test)]
+        MOVED.with(|n| n.set(n.get() + other.0.len()));
         self.0.append(&mut other.0);
         self
     }
