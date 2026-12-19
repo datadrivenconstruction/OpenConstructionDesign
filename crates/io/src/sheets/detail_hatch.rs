@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Material symbols at detail scales (1:1 to 1:20, ISO 128-50, DIN 1356-1): soft insulation is a
 //! zig-zag across its layer, timber shows its grain along a board and a cross on a cut end, a
 //! layer thinner than a pen stroke (membrane, foil, sheet metal) is drawn solid and an air gap
