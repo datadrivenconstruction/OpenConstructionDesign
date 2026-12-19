@@ -317,6 +317,8 @@ pub enum FromWorker {
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
         keys: Vec<String>,
+        /// Their titles, for the card.
+        titles: String,
     },
     /// A checked family definition for the family editor; the project is not touched.
     FamilyDraft {
@@ -442,6 +444,8 @@ pub enum UiEvent {
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
         keys: Vec<String>,
+        /// Their titles, for the card.
+        titles: String,
     },
     ScheduleMade(Box<crate::ai::sched_tool::Made>),
     FamilyDraft {
@@ -3974,7 +3978,7 @@ impl UiSession {
             FromWorker::DwgOffer { numbers, n, path } => {
                 self.events.push_back(UiEvent::DwgOffer { numbers, n, path })
             }
-            FromWorker::DocsOffer { keys } => self.events.push_back(UiEvent::DocsOffer { keys }),
+            FromWorker::DocsOffer { keys, titles } => self.events.push_back(UiEvent::DocsOffer { keys, titles }),
             FromWorker::View(cmd) => self.events.push_back(UiEvent::View(cmd)),
             FromWorker::Found(f) => self.events.push_back(UiEvent::Found(f)),
             FromWorker::ScheduleMade(m) => self.events.push_back(UiEvent::ScheduleMade(m)),

@@ -94,7 +94,7 @@
      "tools": ["add_railing", "add_ramp", "add_room_separator", "place_foundation"]}
   ],
   "intents": [
-    {"tools": ["write_documents"], "labels": ["country.word.specification"]},
+    {"tools": ["write_documents"], "labels": ["country.word.specification", "doctext.rooms", "doctext.technical"]},
     {"groups": ["pointcloud"], "words": ["point cloud", "pointcloud", "laser scan", "e57", "punktwolke", "nube de puntos", "nuage de points", "nuvem de pontos", "nuvola di punti", "puntenwolk", "облак точек", "облако точек", "点群", "点云", "سحابة نقاط", "سحابة النقاط", "نقاط الليزر", "سحابة نقطية", "पॉइंट क्लाउड", "प्वाइंट क्लाउड", "पॉइंटक्लाउड", "लेज़र स्कैन", "레이저 스캔"]},
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",
       "метро", "подземн", "станци", "платформ", "вестибюл", "u-bahn", "estación de metro", "地铁", "地下车站", "地下鉄", "مترو",

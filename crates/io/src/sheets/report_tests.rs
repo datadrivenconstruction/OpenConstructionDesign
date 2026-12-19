@@ -3,7 +3,7 @@
 //! The text documents: figures follow the model, gaps stay marked, typed figures are refused,
 //! and the same content flows over sheets and A4 pages in both reading directions.
 
-use ddc_model::{DocTexts, Model, OpeningSpec, ProjectInfo, Stated};
+use ddc_model::{DocTexts, Model, OpeningSpec, OwnDoc, ProjectInfo, Stated};
 
 use super::dset_fixture::building;
 use super::report::*;
@@ -213,7 +213,7 @@ fn typed_figures_and_wrong_names_are_refused_with_the_way_out() {
 fn the_specification_lists_the_types_in_use_with_their_requirements() {
     let (mut m, made) = building(2).unwrap();
     let d = document(&m, SPECIFICATION, Metric, &text).unwrap();
-    let ids: Vec<&str> = d.sections.iter().map(|s| s.id).collect();
+    let ids: Vec<&str> = d.sections.iter().map(|s| s.id.as_str()).collect();
     for id in ["spec.walls", "spec.floors", "spec.doors", "spec.windows", "spec.stairs"] {
         assert!(ids.contains(&id), "{id} in {ids:?}");
     }
@@ -317,7 +317,8 @@ fn the_word_file_has_styles_numbering_contents_and_every_fact() {
         heads += d.sections.len() + 1;
         for r in d.sections.iter().flat_map(|s| &s.rows) {
             if let Fact::Known(v) = &r.fact {
-                assert!(words.contains(v.as_str()), "{}: {v}", r.id);
+                let shown = if r.cells.is_empty() { std::slice::from_ref(v) } else { &r.cells[..] };
+                assert!(shown.iter().all(|v| words.contains(v.as_str())), "{}: {shown:?}", r.id);
             }
         }
     }
@@ -364,7 +365,7 @@ fn the_summary_is_made_of_the_figures_of_the_model_in_every_language() {
         let w = words(l);
         let d = document(&m, DESCRIPTION, Metric, &w).unwrap();
         let s = &d.sections[0];
-        assert_eq!((s.id, s.own), ("summary", false), "{l}");
+        assert_eq!((s.id.as_str(), s.own), ("summary", false), "{l}");
         for id in ["building.size", "building.storeys", "areas.net", "areas.usable", "construction.walls"] {
             assert!(s.prose.contains(&known(&d, id)), "{l}: {id} in {}", s.prose);
         }
@@ -421,4 +422,103 @@ fn the_contents_name_the_page_every_chapter_is_on() {
         .map(|d| d.sections.len() + usize::from(!d.gaps().is_empty()))
         .sum();
     assert_eq!(pdf.matches("/Subtype /Link").count(), chapters, "every entry leads to its chapter");
+}
+
+fn strings(d: &Document) -> Vec<String> {
+    lines(d).into_iter().flatten().map(|l| l.2).collect()
+}
+
+#[test]
+fn the_room_book_has_every_room_with_its_area_and_where_its_finish_comes_from() {
+    let (m, made) = building(2).unwrap();
+    let short = |k: &str| match k {
+        "unit_fmt.unit.m2" => "m²".to_string(),
+        "doctext.gap" | "dset.area.decimal" => text(k),
+        _ => k.rsplit('.').next().unwrap_or(k).to_string(),
+    };
+    let d = document(&m, ROOM_BOOK, Metric, &short).unwrap();
+    let book = d.sections.iter().find(|s| s.id == "rooms").expect("a chapter of rooms");
+    let rooms: Vec<&Row> = book.rows.iter().filter(|r| !r.cells.is_empty()).collect();
+    assert_eq!(rooms.len().to_string(), made.rooms.to_string());
+    assert_eq!(book.rows.len() - rooms.len(), 2, "a row over the rooms of each storey");
+    let printed = strings(&d);
+    let heads = printed.iter().filter(|s| *s == "basis").count();
+    assert!(heads >= 2, "the header of the table stands over each storey");
+    for r in &rooms {
+        assert!(r.cells[2].ends_with("m²"), "{:?}", r.cells);
+        assert!(["param", "pack", "rule"].contains(&r.cells[6].as_str()), "a finish by rule says so: {:?}", r.cells);
+        assert!(printed.contains(&r.cells[0]), "room {} is on the pages", r.cells[0]);
+    }
+}
+
+#[test]
+fn every_kind_opens_and_takes_its_chapters_from_one_pool() {
+    let (m, _) = building(2).unwrap();
+    let all = all_sections(&m, Metric, &text).unwrap();
+    for (key, title, chapters) in KINDS {
+        let d = document(&m, key, Metric, &text).unwrap();
+        assert_eq!(d.title, title);
+        assert!(d.sections.len() > 1, "{key}");
+        for s in &d.sections {
+            assert!(chapters.contains(&s.id.as_str()));
+            let same = all.sections.iter().find(|x| x.id == s.id).unwrap();
+            assert_eq!(s.rows, same.rows, "{key} {}: one fact, one value in every document", s.id);
+        }
+        assert!(super::report::table(&m, key, Metric, &text).unwrap().is_some(), "{key} goes on a sheet");
+    }
+    assert!(document(&m, "doc:permit", Metric, &text).is_err());
+    assert!(super::report::table(&m, "doc:permit", Metric, &text).unwrap().is_none());
+}
+
+#[test]
+fn a_document_of_the_project_s_own_is_made_of_chapters_and_new_headings() {
+    let (mut m, _) = building(1).unwrap();
+    let mut t = texts(&[], &[("Fire safety.class", "Class", "3")]);
+    let chapters = ["building", "Fire safety", "Access"].map(String::from).to_vec();
+    t.documents.insert("doc:permit".into(), OwnDoc { title: "Permit report".into(), chapters: chapters.clone() });
+    assert_eq!(check_texts(&m, &t, Metric, &text).unwrap(), Vec::<String>::new());
+    m.set_doc_texts(&t).unwrap();
+    assert!(documents(&m).unwrap().contains(&"doc:permit".to_string()));
+    let d = document(&m, "doc:permit", Metric, &text).unwrap();
+    assert_eq!((d.title.as_str(), d.sections.len()), ("Permit report", 3));
+    assert_eq!(value(&d, "Fire safety.class"), Fact::Stated("3".into()));
+    assert!(d.gaps().contains(&"Access"), "a chapter nobody filled is an open point, not left out");
+    let own = OwnDoc { title: String::new(), chapters: vec!["site".into()] };
+    let mut t = DocTexts::default();
+    t.documents.insert(DESCRIPTION.into(), own.clone());
+    m.set_doc_texts(&t).unwrap();
+    assert_eq!(description(&m).sections.len(), 1, "the chapters of a built-in document may be chosen anew");
+    t.documents.insert("doc:nameless".into(), own);
+    let wrong = check_texts(&m, &t, Metric, &text).unwrap();
+    assert!(wrong.len() == 1 && wrong[0].contains("title"), "{wrong:?}");
+}
+
+#[test]
+fn types_stand_in_columns_and_figures_at_the_far_edge() {
+    let (m, _) = building(2).unwrap();
+    let d = document(&m, SPECIFICATION, Metric, &text).unwrap();
+    let windows = d.sections.iter().find(|s| s.id == "spec.windows").unwrap();
+    let row = windows.rows.iter().find(|r| !r.cells.is_empty()).unwrap();
+    let per_storey: u32 = row.cells[2].split("; ").map(|s| s.rsplit(' ').next().unwrap().parse::<u32>().unwrap()).sum();
+    assert_eq!(row.cells[1], per_storey.to_string(), "the storeys add up: {:?}", row.cells);
+    let head = ["a".to_string(), "b".into()];
+    let rows = [vec!["x".to_string(), "24.50 m²".into()], vec!["a long text ".repeat(20), "3.00 m²".into()]];
+    let w = super::report::col_widths(&head, &rows, 2.9, 170.0);
+    assert!((w.iter().sum::<f64>() - 170.0).abs() < 0.1, "{w:?}");
+    assert!(w[1] > super::text_w("24.50 m²", 2.9), "a figure is not broken for a long text: {w:?}");
+    assert!(super::report::figures(&rows, 1) && !super::report::figures(&rows, 0));
+}
+
+#[test]
+fn the_title_page_names_who_and_when_as_far_as_known() {
+    let (mut m, _) = building(1).unwrap();
+    assert!(description(&m).cover.is_empty(), "nothing given, nothing printed");
+    let info = ProjectInfo { author: "A. Planner".into(), issue_date: "2026-12-09".into(), ..Default::default() };
+    m.set_project_info(&info).unwrap();
+    let d = description(&m);
+    let labels: Vec<&str> = d.cover.iter().map(|c| c.0.as_str()).collect();
+    assert_eq!(labels, ["sheets.stamp_tpl.field.author", "sheets.stamp_tpl.field.issue_date"]);
+    assert!(strings(&d).contains(&"A. Planner".to_string()));
+    let pdf = documents_pdf(&m, &DOCUMENTS, Metric, &text).unwrap();
+    assert!(String::from_utf8_lossy(&pdf).contains("/CreationDate (D:20261209)"));
 }

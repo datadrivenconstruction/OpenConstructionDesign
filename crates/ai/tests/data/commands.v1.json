@@ -20183,7 +20183,7 @@
             "type": "string"
           },
           "views": {
-            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification",
+            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms",
             "items": {
               "maxLength": 120,
               "type": "string"
@@ -20309,8 +20309,41 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "documents": {
+            "description": "Documents meant, by key; title and chapters make a new one or change one, both empty remove it",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "chapters": {
+                  "description": "Section ids in order; other text is the heading, and the section id, of a chapter of its own",
+                  "items": {
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                "key": {
+                  "description": "Key from the list or a new one, such as doc:permit",
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Title in the document's language",
+                  "maxLength": 120,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
           "pdf": {
-            "description": "Also offer the PDF",
+            "description": "Also offer the documents as PDF or Word",
             "type": "boolean"
           },
           "stated": {
@@ -20480,10 +20513,10 @@
           }
         ]
       },
-      "summary": "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
+      "summary": "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
       "surface": "all",
       "text": "api.cmd.write_documents",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,

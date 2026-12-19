@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The design description and the outline specification as one PDF, in the project's document
-//! language, or as a Word file when the name ends in .docx. One command, `data.export_documents`, serves the palette and the assistant's card.
+//! The text documents of the project as one PDF, in its document language, or as a Word file when
+//! the name ends in .docx. The command `data.export_documents` asks which ones; the assistant's
+//! card has them chosen.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,7 @@ use ddc_model::{increment_number, SchedulePlace, SheetDef};
 use ddc_ui::notify::Level;
 
 use crate::shell::EditorApp;
+use crate::ui_kit as kit;
 
 pub const CMD: &str = "data.export_documents";
 
@@ -26,12 +28,14 @@ pub enum End {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Card {
     pub keys: Vec<String>,
+    /// Their titles in the project's document language.
+    pub titles: String,
     pub end: Option<End>,
 }
 
 impl Card {
-    pub fn new(keys: Vec<String>) -> Card {
-        Card { keys, end: None }
+    pub fn new(keys: Vec<String>, titles: String) -> Card {
+        Card { keys, titles, end: None }
     }
 
     /// Saves to `path`, or where the person picks.
@@ -56,6 +60,15 @@ fn told(end: &End, c: &ddc_ui::Catalog) -> String {
         End::Cancelled => c.t("doctext.pdf.cancelled").to_string(),
         End::Failed(e) => c.tf("doctext.pdf.failed", &[("error", e)]),
     }
+}
+
+fn title(ed: &crate::editor::Editor, key: &str) -> String {
+    crate::sheet_view::with_doc_ctx(ed, |x| io::document_title(&ed.model, key, x.text)).unwrap_or_else(|| key.to_string())
+}
+
+/// "Save (PDF, Word)" in the language of the interface.
+pub fn save_label(c: &ddc_ui::Catalog) -> String {
+    format!("{} (PDF, Word)", c.t("dlg.save"))
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -107,8 +120,47 @@ pub fn place_on_sheets(ed: &mut crate::editor::Editor) -> Result<Vec<i64>, Strin
     Ok(made)
 }
 
+/// The documents to save: key, title, chosen.
+pub struct Dlg {
+    pub list: Vec<(String, String, bool)>,
+}
+
 fn command(a: &mut EditorApp) {
-    save(a, &io::DOCUMENTS, None);
+    let keys = io::documents(&a.ed.model).unwrap_or_default();
+    let first = |k: &String| io::DOCUMENTS.contains(&k.as_str());
+    let list = keys.into_iter().map(|k| (k.clone(), title(&a.ed, &k), first(&k))).collect();
+    a.data.docs = Some(Dlg { list });
+}
+
+/// Which documents go into the file; a closed file dialog leaves the window up.
+pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
+    let Some(mut dlg) = a.data.docs.take() else { return };
+    let (mut open, mut go, mut cancel) = (true, false, false);
+    {
+        let (c, th) = (&a.sh.cat, &a.sh.theme);
+        kit::Dialog::new("docs", c.t("cmd.data.export_documents"), kit::DialogSize::Form)
+            .id(egui::Id::new("ddc.docs"))
+            .open(&mut open)
+            .show(ctx, |ui| {
+                for (_, title, on) in &mut dlg.list {
+                    ddc_ui::widgets::checkbox(ui, th, on, title);
+                }
+                let any = dlg.list.iter().any(|d| d.2);
+                kit::dialog_footer(ui, |ui| {
+                    ui.add_enabled_ui(any, |ui| go = kit::primary_click(ui, save_label(c), None));
+                    cancel = kit::secondary_button(ui, c.t("dlg.cancel")).clicked();
+                });
+            });
+    }
+    if go {
+        let keys: Vec<&str> = dlg.list.iter().filter(|d| d.2).map(|d| d.0.as_str()).collect();
+        if matches!(save(a, &keys, None), End::Saved(_)) {
+            return;
+        }
+    }
+    if open && !cancel {
+        a.data.docs = Some(dlg);
+    }
 }
 
 /// Writes the PDF of `keys` to `path`, or where the person picks, and tells the end in a toast.
@@ -157,7 +209,7 @@ mod tests {
     }
 
     fn card() -> Card {
-        Card::new(io::DOCUMENTS.iter().map(|k| k.to_string()).collect())
+        Card::new(io::DOCUMENTS.map(String::from).to_vec(), "Description".into())
     }
 
     #[test]
@@ -182,6 +234,20 @@ mod tests {
         assert!(c.saved(), "{:?}", c.end);
         assert!(std::fs::read(&file).unwrap().starts_with(b"PK"));
         let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn the_window_offers_every_document_with_the_usual_pair_chosen() {
+        let mut a = app();
+        assert!(a.run(CMD));
+        let list = &a.data.docs.as_ref().expect("the window is up").list;
+        assert_eq!(list.len(), io::KINDS.len());
+        let on: Vec<&str> = list.iter().filter(|d| d.2).map(|d| d.0.as_str()).collect();
+        assert_eq!(on, io::DOCUMENTS);
+        assert!(list.iter().all(|d| !d.1.is_empty() && !d.1.contains("doc")), "titles, not keys");
+        let ctx = egui::Context::default();
+        let _ = ctx.run(egui::RawInput::default(), |c| window(&mut a, c));
+        assert!(a.data.docs.is_some(), "it stays up until it is answered");
     }
 
     #[test]

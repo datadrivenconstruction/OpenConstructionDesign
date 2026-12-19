@@ -90,8 +90,8 @@ pub use stamp_tpl::{
 };
 pub use report_docx::documents_docx;
 pub use report::{
-    check_texts, document, document_pages, documents_pdf, fields as document_fields, Document, Fact, DESCRIPTION,
-    DOCUMENTS, SPECIFICATION,
+    all_sections, check_texts, document, document_pages, document_title, documents, documents_pdf, Document, Fact,
+    BRIEF, DESCRIPTION, DOCUMENTS, DOC_PREFIX, KINDS, ROOM_BOOK, SPECIFICATION, TECHNICAL,
 };
 pub use place::{viewport_reach, CentreRange, Reach, SheetArea};
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};
