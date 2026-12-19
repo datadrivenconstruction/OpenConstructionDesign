@@ -1165,3 +1165,65 @@ mod logo_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod sheet_setup_tests {
+    use super::*;
+    use std::io::Read;
+
+    fn part(p: &Path, name: &str) -> String {
+        let mut z = zip::ZipArchive::new(ddc_model::fs::File::open(p).unwrap()).unwrap();
+        let mut s = String::new();
+        z.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+        s
+    }
+
+    fn book(name: &str, sheet: &str, rows: &[Vec<TableCell>]) -> (String, String) {
+        let p = std::env::temp_dir().join(name);
+        let heads: Vec<String> = vec!["Name".into(), "Area, m\u{b2}".into()];
+        export_table(&p, sheet, &heads, &["", "0.00"], rows, None).unwrap();
+        let out = (part(&p, "xl/worksheets/sheet1.xml"), part(&p, "xl/workbook.xml"));
+        let _ = ddc_model::fs::remove_file(&p);
+        out
+    }
+
+    fn width(x: &str, col: usize) -> f64 {
+        let tag = format!("<col min=\"{col}\" max=\"{col}\" width=\"");
+        let i = x.find(&tag).unwrap_or_else(|| panic!("no width for column {col}: {x}")) + tag.len();
+        x[i..].split('"').next().unwrap().parse().unwrap()
+    }
+
+    #[test]
+    fn a_column_is_as_wide_as_its_text_and_a_long_one_wraps() {
+        let long = "x".repeat(120);
+        let rows = vec![
+            vec![TableCell::Text("Wall".into()), TableCell::Num(1.0)],
+            vec![TableCell::Text(long), TableCell::Num(123456.789)],
+        ];
+        let (x, _) = book("ddc_w1.xlsx", "S", &rows);
+        let (w1, w2) = (width(&x, 1), width(&x, 2));
+        assert!((47.0..=50.0).contains(&w1), "the cap holds: {w1}");
+        assert!(w2 > 10.0 && w2 < 20.0, "numbers fit their digits: {w2}");
+    }
+
+    #[test]
+    fn a_printed_table_is_landscape_one_page_wide_with_its_header_on_every_page() {
+        let rows = vec![vec![TableCell::Text("Wall".into()), TableCell::Num(1.0)]];
+        let (x, wb) = book("ddc_w2.xlsx", "S", &rows);
+        assert!(x.contains("orientation=\"landscape\""), "{x}");
+        assert!(x.contains("fitToHeight=\"0\""), "{x}");
+        assert!(x.contains("<oddFooter>"), "{x}");
+        assert!(wb.contains("_xlnm.Print_Titles"), "{wb}");
+    }
+
+    #[test]
+    fn a_sheet_name_a_spreadsheet_would_refuse_is_made_valid() {
+        let rows = vec![vec![TableCell::Text("Wall".into()), TableCell::Num(1.0)]];
+        let (_, wb) = book("ddc_w3.xlsx", "A/B [x]", &rows);
+        assert!(wb.contains("name=\"A-B -x-\""), "{wb}");
+        let (_, wb) = book("ddc_w4.xlsx", "'Quoted'", &rows);
+        assert!(wb.contains("name=\"Quoted\""), "{wb}");
+        let (_, wb) = book("ddc_w5.xlsx", &"a".repeat(40), &rows);
+        assert!(wb.contains(&format!("name=\"{}\"", "a".repeat(31))), "{wb}");
+    }
+}

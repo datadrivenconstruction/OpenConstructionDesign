@@ -186,3 +186,18 @@ fn table_headers_follow_the_interface_language() {
     assert_eq!(de, Cat::Walls.title_in(Lang::De));
     assert_ne!(de, Cat::Walls.title_in(Lang::En));
 }
+
+#[test]
+fn a_category_schedule_on_a_sheet_ends_with_its_total_and_sums_no_sizes() {
+    let e = room();
+    let t = sheet_view::schedule_table(&e, &sheet_view::schedule_key(Cat::Walls)).expect("walls are a sheet table");
+    assert_eq!(t.rows.len(), 5, "four walls and the total: {:?}", t.rows);
+    let tb = crate::schedule::build_building_in(&e, Cat::Walls, Lang::En);
+    let at = |k: &str| tb.cols.iter().position(|c| c.key == k).unwrap();
+    let last = t.rows.last().unwrap();
+    assert!(last[0].contains('4'), "the label counts the rows: {last:?}");
+    assert_eq!(last[at("len")].replace(|c: char| !c.is_ascii_digit(), ""), "20000", "{last:?}");
+    for k in ["h", "th"] {
+        assert_eq!(last[at(k)], "", "a sum of {k} says nothing: {last:?}");
+    }
+}
