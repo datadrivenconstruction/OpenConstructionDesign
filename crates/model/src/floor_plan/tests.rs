@@ -630,3 +630,12 @@ fn the_plan_does_not_depend_on_where_the_outline_stands() {
     bad.iter().for_each(|b| log(&format!("FRAME bad: {b}")));
     assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n"));
 }
+
+/// Every platform plans the same to the last bit: the system `exp` or `sin` of one would give another plan.
+#[test]
+fn the_plans_are_the_same_on_every_platform() {
+    let fnv = |s: &str| s.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    let got: Vec<String> = briefs().iter().map(|(n, v)| format!("{n} {:016x}", fnv(&format!("{:?}", plans(v))))).collect();
+    let pinned = ["clinic 0", "office 0", "school 0", "house 0", "hotel 0", "flats 0"];
+    assert_eq!(got, pinned);
+}
