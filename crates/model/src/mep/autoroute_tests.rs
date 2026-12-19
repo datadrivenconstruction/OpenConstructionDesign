@@ -1035,6 +1035,12 @@ fn a_sliver_between_an_opening_and_the_edge_goes_with_the_opening() {
     assert_eq!((a, b), (v2(4.94, 7.84), v2(5.06, 8.0)), "40 mm strip goes");
     let (a, b) = within(&ring, &[], v2(5.0, 7.87), v2(4.94, 7.81), v2(5.06, 7.93)).unwrap();
     assert_eq!((a, b), (v2(4.94, 7.81), v2(5.06, 7.93)), "70 mm strip stays");
+    // the inner edge of an L-shaped slab counts as its edge too
+    let l = [(0.0, 0.0), (10.0, 0.0), (10.0, 4.0), (4.0, 4.0), (4.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    let (a, b) = within(&l, &[], v2(3.97, 6.0), v2(3.91, 5.94), v2(4.03, 6.06)).unwrap();
+    assert!((b.x - 4.0).abs() < 1e-9 && a.x <= 3.91 + 1e-9, "{a:?} {b:?}");
+    let (a, b) = within(&l, &[], v2(3.9, 6.0), v2(3.84, 5.94), v2(3.96, 6.06)).unwrap();
+    assert!((b.x - 4.0).abs() < 1e-9 && a.x <= 3.84 + 1e-9, "{a:?} {b:?}");
 }
 
 /// Beams right across a hall close its bays to each other: heads hung under the beams are fed
