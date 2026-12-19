@@ -1836,6 +1836,9 @@ impl Core {
         self.step_link.turn_begin();
         self.partial_begin();
         let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose;
+        let drawing = self.attachments.iter().any(|a| a.shared && (a.kind.is_drawing() || a.kind == ddc_io::attach::Kind::Image));
+        let sel = super::tool_hints::selected(&self.view.selection);
+        conv.preload(super::tool_hints::tools_for(&asked, ddc_ui::i18n::current(), &sel, drawing));
         if plan_file.is_none() && self.exact_family(&asked, mode) {
             self.after_turn(Ok(TurnEnd::Answered), kept, None);
             return;
