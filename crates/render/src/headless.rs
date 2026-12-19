@@ -1874,6 +1874,38 @@ mod tests {
         assert!(bad.is_empty(), "bar pixels (x, y, with, without):\n{}", bad.join("\n"));
     }
 
+    #[test]
+    fn probe_covered_bar_variants() {
+        let (w, h, z1) = (0.4_f32, 0.5_f32, 0.0_f32);
+        let concrete = || block(1, [170, 170, 168], [0., 0., z1], [6., w, h]);
+        let slab = || block(2, [170, 170, 168], [0., w, h - 0.2], [6., 5., h]);
+        let mut with = vec![concrete(), slab()];
+        for (k, c) in [0.02_f32, 0.035, 0.05].into_iter().enumerate() {
+            let y = 0.08 * k as f32 + c;
+            with.push(block(10 + k as u32, [200, 30, 30], [c, y, h - c - 0.016], [6. - c, y + 0.016, h - c]));
+            with.push(block(20 + k as u32, [200, 30, 30], [c, c, 0.1 * k as f32 + c], [6. - c, c + 0.016, 0.1 * k as f32 + c + 0.016]));
+        }
+        for k in 0..24 {
+            let y = w + 0.1 + 0.18 * k as f32;
+            with.push(block(40 + k, [200, 30, 30], [0.03, y, h - 0.042], [5.97, y + 0.012, h - 0.03]));
+        }
+        let mut out = vec![];
+        for (name, bars) in [("all", with.clone()), ("side bars", with[..8].iter().filter(|m| m.element < 40).cloned().collect::<Vec<_>>()), ("net", with.iter().filter(|m| m.element < 3 || m.element >= 40).cloned().collect())] {
+            let (a, b) = (Scene::new(bars), Scene::new(vec![concrete(), slab()]));
+            let (Ok(mut a), Ok(mut b)) = (Views::new(&a, 1, (192, 128)), Views::new(&b, 1, (192, 128))) else { return };
+            let cam = eye_at(-1.2, 0.5, 400.0);
+            let base = crate::graphics::FrameFx::from_quality(Quality::High);
+            for (v, fx) in [("high", base), ("samples1", crate::graphics::FrameFx { samples: 1, ..base }), ("nocontour", crate::graphics::FrameFx { contour: false, ..base }), ("nolooks", crate::graphics::FrameFx { looks: false, ..base }), ("noao", crate::graphics::FrameFx { ao: crate::graphics::AoMode::Off, shadows: false, ..base })] {
+                (a.fx, b.fx) = (Some(fx), Some(fx));
+                let (x, y) = (a.frame(std::slice::from_ref(&cam)).remove(0), b.frame(std::slice::from_ref(&cam)).remove(0));
+                let at: Vec<_> = x.chunks(4).zip(y.chunks(4)).enumerate().filter(|(_, (p, q))| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).map(|(i, (p, q))| (i % 192, i / 192, p[0], q[0])).collect();
+                out.push(format!("{name} {v}: {} {:?}", at.len(), &at[..at.len().min(6)]));
+            }
+        }
+        let info = Views::new(&Scene::new(vec![concrete()]), 1, (8, 8)).map(|v| format!("{:?}", v.class)).unwrap_or_default();
+        panic!("PROBE {info}\n{}", out.join("\n"));
+    }
+
     /// X-ray keeps the edges of what lies inside.
     #[test]
     fn xray_shows_the_edges_inside_a_block() {
