@@ -746,7 +746,7 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         })
         .collect();
     let slots: [(&str, &[&str], &[&str]); 6] = [
-        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend"], &["angle"]),
+        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend"], &["angle", "twist"]),
         ("symbols", &["line", "circle", "rect", "poly", "loop"], &[]),
         ("refs", &["at", "free"], &[]),
         ("constraints", &["dim"], &["angle"]),
@@ -762,6 +762,13 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     // arc [cx, cy, r, a0, a1]: three lengths, two angles
                     for (j, y) in a.iter_mut().enumerate() {
                         walk(y, if j < 3 { unit } else { unit.map(|_| "deg") }, format!("/{list}/{i}/arc/{j}"), &mut out);
+                    }
+                    continue;
+                }
+                if let ("helix", J::Array(a)) = (k.as_str(), &mut *v) {
+                    // helix [r, pitch, turns, cx, cy, z0]: the turns are a plain number
+                    for (j, y) in a.iter_mut().enumerate().filter(|(j, _)| *j != 2) {
+                        walk(y, unit, format!("/{list}/{i}/helix/{j}"), &mut out);
                     }
                     continue;
                 }

@@ -430,6 +430,9 @@ fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
     out
 }
 
+#[path = "sweep.rs"]
+pub(super) mod sweep;
+
 /// Mesh accumulator for a single body.
 #[derive(Default)]
 struct Mb {
@@ -730,7 +733,9 @@ fn shape(
             }
             th * p.area * p.centroid.x
         }
-        Shape::Sweep { profile, path, bend } => {
+        Shape::Sweep { profile, path, bend, more } => match more {
+            Some(more) => sweep::build(&mut m, &mut plan, profile, path, bend.as_ref(), more, r, lod, name)?,
+            None => {
             let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
             let mut pts = vec![];
             for q in path {
@@ -805,7 +810,8 @@ fn shape(
             bbox_rect(&m, &mut plan);
             let ap = poly::area(&p.pts) - poly::area(&p.hole);
             m.volume() * p.area / ap
-        }
+            }
+        },
         Shape::Blend {
             bottom,
             top,
