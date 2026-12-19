@@ -1065,6 +1065,7 @@ mod tests {
         a.ed.new_project().unwrap();
         assert!(a.ed.model.sheets().unwrap().is_empty());
         let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
         let end = std::time::Instant::now() + std::time::Duration::from_secs(120);
         let mut keep = true;
         while p.job.is_some() {
