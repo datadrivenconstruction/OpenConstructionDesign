@@ -24,6 +24,7 @@ mod dset_check;
 mod dset_callout;
 mod dset_content;
 mod dset_country;
+mod dset_draft;
 #[cfg(test)]
 mod dset_country_tests;
 mod dset_rooms;
@@ -68,7 +69,7 @@ pub use arrange::{area_of, arrange, fits, free_spot, table_on, table_size, view_
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
     plan_drawing_set, section_through, tag_levels,
-    left_out, not_enlarged, scope_of, DsetOptions, Foot, Part, Planned, Region, Stage, DISCIPLINES, SCHEDULES,
+    left_out, not_enlarged, scope_of, set_levels, DsetOptions, Foot, Part, Planned, Region, Stage, DISCIPLINES, SCHEDULES,
 };
 pub use dset_audit::{audit_set, audit_tables, AuditReport, Finding, FINDINGS};
 pub use dset_callout::Callout;

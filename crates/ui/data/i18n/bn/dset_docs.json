@@ -102,5 +102,11 @@
  "dset.audit.overlap": "একটির উপর আরেকটি: {names}",
  "dset.audit.stamp_empty": "টাইটেল ব্লকে ফাঁকা: {names}",
  "dset.audit.build": "ড্রয়িং নোট: {names}",
- "dset.warn.rooms_max": "বর্ধিত প্ল্যানে {n} ভেজা ঘর দেখানো হয়েছে; অন্য মাপের আরও {rest} বাদ গেছে, এটি এক সেটের সীমা"
+ "dset.warn.rooms_max": "বর্ধিত প্ল্যানে {n} ভেজা ঘর দেখানো হয়েছে; অন্য মাপের আরও {rest} বাদ গেছে, এটি এক সেটের সীমা",
+ "dset.title.foundation": "{level} ফাউন্ডেশন প্ল্যান",
+ "dset.site.storeys": "তলা: {n}",
+ "dset.site.entrance": "প্রবেশপথ",
+ "dset.roof.ridge": "রিজ",
+ "dset.roof.eaves": "কার্নিশ",
+ "dset.stair.risers": "{n} রাইজার {rise}, ট্রেড {going}"
 }
