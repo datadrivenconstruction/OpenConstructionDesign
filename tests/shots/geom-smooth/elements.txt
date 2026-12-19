@@ -1,6 +1,6 @@
 size 1366x1000
 scale 1
-model rounds.json
+model ../tests/shots/geom-smooth/rounds.json
 run view.3d
 wait 2
 cam 6,-12,8 -1,3,1
