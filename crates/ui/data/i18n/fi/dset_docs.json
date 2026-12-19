@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Päällekkäin: {names}",
  "dset.audit.stamp_empty": "Tyhjä nimiölohkossa: {names}",
  "dset.audit.build": "Piirustushuomautukset: {names}",
- "dset.warn.rooms_max": "Suurennetuissa pohjissa on märkätiloja: {n}; muunkokoisia {rest} jää pois, yhden sarjan raja"
+ "dset.warn.rooms_max": "Suurennetuissa pohjissa on märkätiloja: {n}; muunkokoisia {rest} jää pois, yhden sarjan raja",
+ "dset.title.foundation": "{level} perustuspiirros",
+ "dset.site.storeys": "Kerrokset: {n}",
+ "dset.site.entrance": "Sisäänkäynti",
+ "dset.roof.ridge": "Harja",
+ "dset.roof.eaves": "Räystäs",
+ "dset.stair.risers": "{n} nousua {rise}, askelman syvyys {going}"
 }

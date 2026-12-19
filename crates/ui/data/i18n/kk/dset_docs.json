@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Бір-біріне түскен: {names}",
  "dset.audit.stamp_empty": "Атау блогында бос: {names}",
  "dset.audit.build": "Сызба ескертулері: {names}",
- "dset.warn.rooms_max": "Ірілендірілген жоспарларда {n} дымқыл бөлме көрсетілген; басқа өлшемдегі тағы {rest} қалып қойды, бұл бір жиынның шегі"
+ "dset.warn.rooms_max": "Ірілендірілген жоспарларда {n} дымқыл бөлме көрсетілген; басқа өлшемдегі тағы {rest} қалып қойды, бұл бір жиынның шегі",
+ "dset.title.foundation": "{level} іргетас жоспары",
+ "dset.site.storeys": "Қабаттар: {n}",
+ "dset.site.entrance": "Кіреберіс",
+ "dset.roof.ridge": "Шатыр жотасы",
+ "dset.roof.eaves": "Шатыр карнизі",
+ "dset.stair.risers": "{n} көтергіш {rise}, баспалдақ табаны {going}"
 }
