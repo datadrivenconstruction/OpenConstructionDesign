@@ -45,14 +45,17 @@ pub enum DimOut {
     Error(String),
 }
 
-/// The point of a wall's axis nearest to `p`, along the arc of an arc wall.
+/// The point of a wall's axis nearest to `p`; on an arc wall also its chord counts, so a pick
+/// from the arc or from the chord (its centre included) finds the wall.
 fn nearest_on_axis(w: &crate::editor::Wall, p: V2) -> V2 {
+    let chord = crate::snap::closest_on_segment(p, w.a, w.b).0;
     if w.bulge != 0.0 {
         if let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) {
-            return ax.point_at(ax.param_of(p).clamp(0.0, ax.length()));
+            let on_arc = ax.point_at(ax.param_of(p).clamp(0.0, ax.length()));
+            return if (on_arc - p).len() <= (chord - p).len() { on_arc } else { chord };
         }
     }
-    crate::snap::closest_on_segment(p, w.a, w.b).0
+    chord
 }
 
 /// Wall axis, its half-thickness and id under point `p` (pick radius `r`).
@@ -863,7 +866,10 @@ mod tests {
         let w = ed.walls.iter().find(|w| w.bulge != 0.0).unwrap();
         let ax = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()).unwrap();
         let top = ax.point_at(ax.length() / 2.0);
+        let mid = (w.a + w.b) * 0.5;
         assert!(matches!(t.click(&mut ed, top, 0.15), DimOut::Done(1)), "the arc is picked at its middle");
+        let mut t = DimTool::new(DimMode::Radial);
+        assert!(matches!(t.click(&mut ed, mid, 0.15), DimOut::Done(1)), "the chord centre picks the arc wall too");
     }
 
     #[test]
