@@ -292,9 +292,8 @@ impl Layout {
         }
         let numeric = (0..t.header.len().max(t.rows.iter().map(Vec::len).max().unwrap_or(0)))
             .map(|j| {
-                let mut filled = t.rows.iter().filter_map(|r| r.get(j)).filter(|c| !c.trim().is_empty());
-                let first = filled.next();
-                first.is_some() && std::iter::once(first.unwrap()).chain(filled).all(|c| is_number(c))
+                let filled: Vec<&String> = t.rows.iter().filter_map(|r| r.get(j)).filter(|c| !c.trim().is_empty()).collect();
+                !filled.is_empty() && filled.iter().all(|c| is_number(c))
             })
             .collect();
         Layout {

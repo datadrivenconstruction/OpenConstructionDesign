@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Fonts for the characters Noto Sans (Latin, Greek, Cyrillic) lacks: the script subsets the
-//! interface ships (`crates/ui/assets/fonts/i18n/`, Noto, SIL OFL 1.1, see THIRD_PARTY_LICENSES.txt).
+//! Fonts for the characters Noto Sans (Latin, Greek, Cyrillic) lacks: the script subsets with their layout
+//! tables, which rustybuzz needs (`assets/fonts/shaping/`, built by `tools/build_i18n_fonts.py shaping`;
+//! Noto, SIL OFL 1.1, see THIRD_PARTY_LICENSES.txt).
 //! A PDF embeds only the glyphs it uses, so a sheet in Arabic, Hebrew, Thai, Hindi, Bengali,
 //! Chinese, Japanese or Korean comes out in letters, never as "?" or a box. The browser build
 //! carries the small scripts only; its large CJK faces come from the folder of `cjk_fallback_fonts`.
 
 use std::borrow::Cow;
 
-const ARABIC: &[u8] = include_bytes!("../../../ui/assets/fonts/i18n/NotoSansArabic.ttf");
-const HEBREW: &[u8] = include_bytes!("../../../ui/assets/fonts/i18n/NotoSansHebrew.ttf");
-const THAI: &[u8] = include_bytes!("../../../ui/assets/fonts/i18n/NotoSansThai.ttf");
-const DEVANAGARI: &[u8] = include_bytes!("../../../ui/assets/fonts/i18n/NotoSansDevanagari.ttf");
-const BENGALI: &[u8] = include_bytes!("../../../ui/assets/fonts/i18n/NotoSansBengali.ttf");
+const ARABIC: &[u8] = include_bytes!("../../assets/fonts/shaping/NotoSansArabic.ttf");
+const HEBREW: &[u8] = include_bytes!("../../assets/fonts/shaping/NotoSansHebrew.ttf");
+const THAI: &[u8] = include_bytes!("../../assets/fonts/shaping/NotoSansThai.ttf");
+const DEVANAGARI: &[u8] = include_bytes!("../../assets/fonts/shaping/NotoSansDevanagari.ttf");
+const BENGALI: &[u8] = include_bytes!("../../assets/fonts/shaping/NotoSansBengali.ttf");
 #[cfg(not(target_arch = "wasm32"))]
 const SC: &[u8] = include_bytes!("../../../ui/assets/fonts/i18n/NotoSansSC.ttf");
 #[cfg(not(target_arch = "wasm32"))]

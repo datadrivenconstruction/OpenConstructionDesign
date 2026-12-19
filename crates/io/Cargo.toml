@@ -42,6 +42,8 @@ miniz_oxide = "0.9.1"
 png = "0.17"
 subsetter = "0.2.6"
 ttf-parser = "0.25.1"
+# complex-script shaping of PDF text (MIT, pure Rust)
+rustybuzz = { version = "0.20", default-features = false, features = ["std"] }
 # bidi order of right-to-left text in the PDF writer; already a ddc-ui dependency
 unicode-bidi = "0.3"
 calamine = "0.39.0"
