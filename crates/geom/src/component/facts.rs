@@ -547,6 +547,7 @@ pub fn facts(f: &Family) -> Facts {
     }
     step("parameters that change nothing or break it", &mut check, &mut skipped, |c| idle_params(f, &types[..types.len().min(4)], c));
     out.skipped = skipped;
+    check.clear();
     out.check_more = check.len().saturating_sub(LISTED);
     check.truncate(LISTED);
     out.check = check;
