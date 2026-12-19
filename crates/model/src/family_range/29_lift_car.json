@@ -25,7 +25,8 @@
   {"name": "ControlPanel", "extrude": {"rrect": [250, 850, 480, 1500, 8]}, "z": ["W/2-12mm", "W/2"], "dir": "x", "chamfer": "2mm", "mat": "Wall", "detail": ["medium", "fine"]},
   {"name": "CallButtons", "extrude": {"circle": [330, 950, 15]}, "z": ["W/2-18mm", "W/2-11mm"], "dir": "x", "pattern": "array(2, 0mm, 70mm, 0mm) array(5, 0mm, 0mm, 70mm)", "material": "White light", "detail": ["medium", "fine"]},
   {"name": "Display", "extrude": {"rrect": [300, 1350, 430, 1440, 5]}, "z": ["W/2-14mm", "W/2-11mm"], "dir": "x", "material": "Black glass", "detail": ["medium", "fine"]},
-  {"name": "Mirror", "extrude": {"rect": ["-W/2+100mm", "D-6mm", "W/2-100mm", "D"]}, "z": [1000, "H-100mm"], "material": "Mirror", "detail": ["medium", "fine"]}
+  {"name": "Mirror", "extrude": {"rect": ["-W/2+100mm", "D-6mm", "W/2-100mm", "D"]}, "z": [1000, "H-100mm"], "material": "Mirror", "detail": ["medium", "fine"]},
+  {"name": "ButtonNumbers", "extrude": {"letters": ["{i + 1}", 330, 950, 14]}, "z": ["W/2-18mm", "W/2-18.5mm"], "dir": "x", "pattern": "each(i, 10) move(0, mod(i, 2) * 70mm, floor(i / 2) * 70mm)", "material": "Black plastic", "detail": "fine"}
  ],
  "symbols": [
   {"rect": ["-W/2", 0, "W/2", "D"]},
