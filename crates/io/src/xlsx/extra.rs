@@ -7,7 +7,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use calamine::{open_workbook, Data, Range, Reader, Xlsx};
+use crate::fsutil::open_workbook;
+use calamine::{Data, Range, Reader, Xlsx};
 use ddc_model::{Edit, Model, PVal, ParamDef, ParamSpec, ParamType};
 use rust_xlsxwriter::{Format, Formula, Workbook, Worksheet, XlsxError};
 
@@ -516,7 +517,7 @@ pub fn dropped_sheets(path: &Path) -> Vec<String> {
     if !path.exists() {
         return Vec::new();
     }
-    let wb: Result<Xlsx<std::io::BufReader<std::fs::File>>, _> = open_workbook(path);
+    let wb: Result<Xlsx<std::io::BufReader<ddc_model::fs::File>>, _> = open_workbook(path);
     let Ok(wb) = wb else {
         return Vec::new();
     };
@@ -706,7 +707,7 @@ impl Kept {
         if !path.exists() {
             return Ok(k);
         }
-        let wb: Result<Xlsx<std::io::BufReader<std::fs::File>>, _> = open_workbook(path);
+        let wb: Result<Xlsx<std::io::BufReader<ddc_model::fs::File>>, _> = open_workbook(path);
         let mut wb = wb.map_err(|e| format!("{UNREADABLE}: {e}"))?;
         let names = wb.sheet_names();
         if !names.iter().any(|n| n == INFO) {
@@ -2368,13 +2369,13 @@ mod tests {
 
     fn tmp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join("ddc_xlsx_tests");
-        std::fs::create_dir_all(&d).unwrap();
+        ddc_model::fs::create_dir_all(&d).unwrap();
         d.join(format!("{}_xl13_{name}.xlsx", std::process::id()))
     }
 
     fn garbage(name: &str) -> PathBuf {
         let p = tmp(name);
-        std::fs::write(&p, b"not a zip, locked or damaged").unwrap();
+        ddc_model::fs::write(&p, b"not a zip, locked or damaged").unwrap();
         p
     }
 
@@ -2584,7 +2585,7 @@ mod tests {
         let p = garbage("unreadable");
         let e = Kept::read(&p, &[]).err().expect("must be refused");
         assert!(e.contains("close it in a spreadsheet app"), "{e}");
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -2596,22 +2597,22 @@ mod tests {
         let k = Kept::read(&p, &[]).expect("foreign book is not an error");
         assert!(k.sheets.is_empty() && k.others.is_empty());
         let missing = tmp("missing");
-        let _ = std::fs::remove_file(&missing);
+        let _ = ddc_model::fs::remove_file(&missing);
         let k = Kept::read(&missing, &[]).expect("missing book is not an error");
         assert!(k.sheets.is_empty() && k.others.is_empty());
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
     fn copy_from_unreadable_book_refused_not_stripped() {
         let from = garbage("copy_from");
         let to = tmp("copy_to");
-        let _ = std::fs::remove_file(&to);
+        let _ = ddc_model::fs::remove_file(&to);
         let m = ddc_model::Model::open(":memory:").unwrap();
         let r = super::super::export_xlsx_families_from(&m, &from, &to, super::super::Units::Metric, &[]);
         assert!(r.is_err());
         assert!(!to.exists(), "no stripped copy may be written");
-        let _ = std::fs::remove_file(&from);
+        let _ = ddc_model::fs::remove_file(&from);
     }
 
     #[test]

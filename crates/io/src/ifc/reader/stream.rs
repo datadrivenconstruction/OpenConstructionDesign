@@ -11,7 +11,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
-use std::fs::File;
+use ddc_model::fs::File;
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
@@ -240,10 +240,7 @@ fn read_at(f: &File, buf: &mut [u8], off: u64) -> std::io::Result<()> {
     }
     #[cfg(not(any(unix, windows)))]
     {
-        use std::io::{Seek, SeekFrom};
-        let mut r: &File = f;
-        r.seek(SeekFrom::Start(off))?;
-        r.read_exact(buf)
+        f.read_exact_at(buf, off)
     }
 }
 
@@ -1172,7 +1169,7 @@ mod tests {
 
     fn temp(name: &str, body: &str) -> std::path::PathBuf {
         let p = std::env::temp_dir().join(format!("ddc-g3-{}-{name}.ifc", std::process::id()));
-        std::fs::write(&p, body).unwrap();
+        ddc_model::fs::write(&p, body).unwrap();
         p
     }
 
@@ -1204,7 +1201,7 @@ mod tests {
         assert!(f.src.is_empty(), "no whole-file copy");
         assert_eq!(f.decode_failures(), 0);
         drop(f);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -1240,11 +1237,11 @@ mod tests {
         let s = points(10);
         let p = temp("changed", &s);
         let f = StepFile::open(&p, None).unwrap();
-        std::fs::write(&p, "ISO-10303-21;").unwrap();
+        ddc_model::fs::write(&p, "ISO-10303-21;").unwrap();
         assert!(f.get(1000).is_none());
         assert!(f.decode_failures() > 0);
         drop(f);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -1263,7 +1260,7 @@ mod tests {
         assert!(f.get(1).is_some(), "already decoded stays");
         assert_eq!(f.decode_failures(), 0, "cancel is not a failure");
         drop(f);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     /// 200 MB generated file streamed from disk: index time and resident index size.
@@ -1308,7 +1305,7 @@ mod tests {
             f.decoded_counts()
         );
         drop(f);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
         assert!(dt <= 6.0, "{dt} s");
     }
 }

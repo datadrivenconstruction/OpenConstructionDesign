@@ -29,7 +29,7 @@ fn io(e: std::io::Error) -> ImportError {
 fn is_zip_file(path: &Path) -> Result<bool, ImportError> {
     use std::io::Read;
     let mut head = [0u8; 4];
-    let mut f = std::fs::File::open(path).map_err(io)?;
+    let mut f = ddc_model::fs::File::open(path).map_err(io)?;
     let n = f.read(&mut head).map_err(io)?;
     Ok(super::zip::is_zip(&head[..n]))
 }
@@ -39,12 +39,12 @@ struct TempIfc(PathBuf);
 
 impl Drop for TempIfc {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        let _ = ddc_model::fs::remove_file(&self.0);
     }
 }
 
 fn unzip_to_temp(path: &Path) -> Result<TempIfc, ImportError> {
-    let bytes = std::fs::read(path).map_err(io)?;
+    let bytes = ddc_model::fs::read(path).map_err(io)?;
     let member = super::zip::ifc_member(&bytes).map_err(ImportError::Io)?;
     drop(bytes);
     let nanos = web_time::SystemTime::now()
@@ -53,7 +53,7 @@ fn unzip_to_temp(path: &Path) -> Result<TempIfc, ImportError> {
     let t = TempIfc(
         ddc_model::temp_dir().join(format!("ddc-ifczip-{}-{nanos}.ifc", ddc_model::process_id())),
     );
-    std::fs::write(&t.0, &member).map_err(io)?;
+    ddc_model::fs::write(&t.0, &member).map_err(io)?;
     Ok(t)
 }
 
@@ -202,7 +202,7 @@ mod tests {
     fn streamed_import_matches_in_memory_import() {
         let text = export_ifc(&source()).unwrap();
         let p = std::env::temp_dir().join(format!("ddc-g3-{}-big.ifc", std::process::id()));
-        std::fs::write(&p, &text).unwrap();
+        ddc_model::fs::write(&p, &text).unwrap();
         let mut a = Model::open(":memory:").unwrap();
         let ra = import_ifc(&mut a, text.as_bytes()).unwrap();
         let mut b = Model::open(":memory:").unwrap();
@@ -214,14 +214,14 @@ mod tests {
         assert!((ctl.fraction() - 1.0).abs() < 1e-6);
         b.undo().unwrap();
         assert_eq!(count(&b, "wall"), 0, "one undo step");
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
     fn every_ifc_stage_reports_real_counts_in_order() {
         let text = export_ifc(&source()).unwrap();
         let p = std::env::temp_dir().join(format!("ddc-imp1-{}-stages.ifc", std::process::id()));
-        std::fs::write(&p, &text).unwrap();
+        ddc_model::fs::write(&p, &text).unwrap();
         let ctl = Progress::new();
         let pl = plan_file(&p, &ctl).unwrap();
         assert_eq!(ctl.trail(), vec!["job.stage.read", "job.stage.plan"]);
@@ -241,14 +241,14 @@ mod tests {
             ctl.trail(),
             vec!["job.stage.read", "job.stage.plan", "job.stage.commit"]
         );
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
     fn a_cancel_during_the_commit_rolls_everything_back() {
         let text = export_ifc(&source()).unwrap();
         let p = std::env::temp_dir().join(format!("ddc-imp1-{}-cc.ifc", std::process::id()));
-        std::fs::write(&p, &text).unwrap();
+        ddc_model::fs::write(&p, &text).unwrap();
         let ctl = Progress::new();
         let pl = plan_file(&p, &ctl).unwrap();
         let mut m = Model::open(":memory:").unwrap();
@@ -259,14 +259,14 @@ mod tests {
         assert_eq!(count(&m, "wall"), 0);
         assert_eq!(count(&m, "level"), 0);
         assert_eq!(m.change_head(), head, "no change recorded");
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
     fn cancelled_import_leaves_the_model_untouched() {
         let text = export_ifc(&source()).unwrap();
         let p = std::env::temp_dir().join(format!("ddc-g3-{}-cancel.ifc", std::process::id()));
-        std::fs::write(&p, &text).unwrap();
+        ddc_model::fs::write(&p, &text).unwrap();
         let mut m = Model::open(":memory:").unwrap();
         let ctl = Progress::new();
         ctl.cancel();
@@ -274,14 +274,14 @@ mod tests {
         assert!(e.to_string().contains(CANCELLED), "{e}");
         assert_eq!(count(&m, "wall"), 0);
         assert_eq!(count(&m, "level"), 0);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
     fn reimport_on_the_big_path_is_one_undo_step() {
         let text = export_ifc(&source()).unwrap();
         let p = std::env::temp_dir().join(format!("ddc-g3-{}-re.ifc", std::process::id()));
-        std::fs::write(&p, &text).unwrap();
+        ddc_model::fs::write(&p, &text).unwrap();
         let mut a = Model::open(":memory:").unwrap();
         import_ifc(&mut a, text.as_bytes()).unwrap();
         let ra = import_ifc(&mut a, text.as_bytes()).unwrap();
@@ -298,7 +298,7 @@ mod tests {
         );
         b.undo().unwrap();
         assert_eq!(count(&b, "wall"), 0);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -312,14 +312,14 @@ mod tests {
             &text[cut..]
         );
         let p = std::env::temp_dir().join(format!("ddc-g3-{}-bad.ifc", std::process::id()));
-        std::fs::write(&p, &bad).unwrap();
+        ddc_model::fs::write(&p, &bad).unwrap();
         let mut a = Model::open(":memory:").unwrap();
         let ra = import_ifc(&mut a, bad.as_bytes()).unwrap();
         assert!(!ra.warnings.is_empty());
         let mut b = Model::open(":memory:").unwrap();
         let rb = import_ifc_path_ctl(&mut b, &p, &Progress::new()).unwrap();
         assert_eq!(ra, rb);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
@@ -333,13 +333,13 @@ mod tests {
         w.write_all(text.as_bytes()).unwrap();
         let z = w.finish().unwrap().into_inner();
         let p = std::env::temp_dir().join(format!("ddc-g3-{}-z.ifczip", std::process::id()));
-        std::fs::write(&p, &z).unwrap();
+        ddc_model::fs::write(&p, &z).unwrap();
         let mut a = Model::open(":memory:").unwrap();
         let ra = import_ifc(&mut a, &z).unwrap();
         let mut b = Model::open(":memory:").unwrap();
         let rb = import_ifc_path_ctl(&mut b, &p, &Progress::new()).unwrap();
         assert_eq!(ra, rb);
         assert_eq!(count(&b, "wall"), 8);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 }

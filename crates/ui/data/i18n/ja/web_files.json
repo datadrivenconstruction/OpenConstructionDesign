@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} はダウンロードフォルダーにあります。このファイルがプロジェクトです。保管してください。",
+ "web_files.opened": "開きました: {name}",
+ "web_files.read_failed": "{name} を読み込めませんでした: {why}",
+ "web_files.too_big": "{name} は {size} MB です。ブラウザーの上限は {max} MB です。デスクトップ版で開いてください。",
+ "web_files.worker_failed": "このファイルにはブラウザーのメモリが足りません。デスクトップ版で開いてください。",
+ "web_files.ai_off": "AI にはデスクトップ版または接続済みホストが必要です。そちらでプロジェクトを開いてください。",
+ "web_files.look": "マテリアルと光を準備しています"
+}

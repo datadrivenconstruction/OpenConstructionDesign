@@ -7,7 +7,7 @@
 //! real number in an entity this table does not know is left in metres and says which.
 
 use std::collections::BTreeSet;
-use std::fs::File;
+use ddc_model::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
@@ -466,7 +466,7 @@ pub(super) fn convert_file(
     stop: &dyn Fn(u64) -> bool,
 ) -> Result<Option<String>, String> {
     let k = unit.per_metre();
-    let len = std::fs::metadata(src).map_err(|e| e.to_string())?.len();
+    let len = ddc_model::fs::metadata(src).map_err(|e| e.to_string())?.len();
     let open = || -> Result<BufReader<File>, String> {
         Ok(BufReader::with_capacity(1 << 20, File::open(src).map_err(|e| e.to_string())?))
     };
@@ -577,10 +577,10 @@ ENDSEC;\nEND-ISO-10303-21;\n";
         // every entity class named anywhere in the exporter's source: a superset of any corpus
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/ifc");
         let mut files = vec![std::path::PathBuf::from(format!("{dir}/export.rs"))];
-        files.extend(std::fs::read_dir(format!("{dir}/export")).unwrap().map(|e| e.unwrap().path()));
+        files.extend(ddc_model::fs::read_dir(format!("{dir}/export")).unwrap().map(|e| e.unwrap().path()));
         let mut written = BTreeSet::new();
         for f in files.iter().filter(|f| f.extension().is_some_and(|e| e == "rs")) {
-            let src = std::fs::read_to_string(f).unwrap();
+            let src = ddc_model::fs::read_to_string(f).unwrap();
             for (i, _) in src.match_indices("\"IFC") {
                 let name: String = src[i + 1..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
                 if ents.contains_key(&name) {

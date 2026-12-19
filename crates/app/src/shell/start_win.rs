@@ -1303,7 +1303,7 @@ impl EditorApp {
     /// Files over the window: overlay while hovering, open on release. A dialog that blocks
     /// the window refuses the drop, with a message.
     pub(super) fn handle_drops(&mut self, ctx: &egui::Context) {
-        let (hover, dropped): (bool, Vec<PathBuf>) = ctx.input(|i| {
+        let (hover, mut dropped): (bool, Vec<PathBuf>) = ctx.input(|i| {
             (
                 !i.raw.hovered_files.is_empty(),
                 i.raw
@@ -1313,6 +1313,7 @@ impl EditorApp {
                     .collect(),
             )
         });
+        dropped.append(&mut crate::web_io::take_dropped());
         // the branding page of the open settings window takes a picture dropped on it
         let on_logo_page = self.settings_open
             && self.settings_page == super::settings_win::BRANDING_PAGE

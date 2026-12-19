@@ -74,7 +74,7 @@ fn load(st: &mut St, ed: &Editor, material: &str) {
     if let (Some(tex), Some(row)) = (&st.slot, row) {
         let layer = match &tex.source {
             TextureSource::Builtin(k) => TexLayer::builtin(k, Some(tex.scale_m as f32), 0.0),
-            TextureSource::File(p) => image_layer(&std::fs::read(p).unwrap_or_default()),
+            TextureSource::File(p) => image_layer(&ddc_model::fs::read(p).unwrap_or_default()),
             TextureSource::Embedded => image_layer(row.image.as_deref().unwrap_or_default()),
         };
         PREVIEW_LAYER.with(|p| *p.borrow_mut() = layer);
@@ -130,7 +130,7 @@ fn preview(ctx: &egui::Context, st: &mut St) -> Option<egui::TextureId> {
 
 /// Chosen image file as a slot: the path as it is, or the PNG bytes stored in the project.
 fn file_act(path: &str, embed: bool, scale: f64, rot: f64) -> Result<Act, String> {
-    let bytes = std::fs::read(path.trim()).map_err(|_| t("mat_texture.tex.bad_image"))?;
+    let bytes = ddc_model::fs::read(path.trim()).map_err(|_| t("mat_texture.tex.bad_image"))?;
     if crate::mat_tex::decode_image(&bytes).is_none() {
         return Err(t("mat_texture.tex.bad_image"));
     }
@@ -271,10 +271,10 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
         // Browse takes its own width at the right edge, the path field the rest
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let browse = t("mat_texture.tex.browse");
-            if Button::quiet(&browse).show(ui, &th).clicked() {
+            if Button::quiet(&browse).show(ui, &th).clicked() || crate::file_pick::ready("ui:texture") {
                 if let Some(p) = crate::file_pick::Dlg::new()
                     .add_filter("PNG, JPEG", &["png", "jpg", "jpeg"])
-                    .pick_file()
+                    .pick_file_for("ui:texture")
                 {
                     st.path = p.display().to_string();
                 }

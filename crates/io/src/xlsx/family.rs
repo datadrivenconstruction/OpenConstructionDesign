@@ -7,7 +7,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use calamine::{open_workbook, Data, Range, Reader, Xlsx};
+use crate::fsutil::open_workbook;
+use calamine::{Data, Range, Reader, Xlsx};
 use ddc_model::{Error, Model};
 use rust_xlsxwriter::{Color, Format, Workbook};
 
@@ -236,7 +237,7 @@ fn base_rows(model: &Model, table: &str) -> Result<Base, String> {
     Ok(Base { has, rows })
 }
 
-fn book_units(wb: &mut Xlsx<std::io::BufReader<std::fs::File>>) -> Units {
+fn book_units(wb: &mut Xlsx<std::io::BufReader<ddc_model::fs::File>>) -> Units {
     let t = wb
         .worksheet_range(INFO)
         .ok()
@@ -1299,5 +1300,5 @@ pub fn patch_cell(
     if !hit {
         return Err(format!("no row with id {id} in '{sheet}'"));
     }
-    crate::fsutil::replace_durably(dst, |p| out.save(p).map_err(err))
+    crate::fsutil::replace_durably(dst, |p| crate::fsutil::save_book(&mut out, p).map_err(err))
 }

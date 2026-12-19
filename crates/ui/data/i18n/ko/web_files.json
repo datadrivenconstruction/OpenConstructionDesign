@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} 파일이 다운로드 폴더에 있습니다. 이 파일이 프로젝트이므로 보관하세요.",
+ "web_files.opened": "열림: {name}",
+ "web_files.read_failed": "{name}을(를) 읽을 수 없습니다: {why}",
+ "web_files.too_big": "{name}의 크기는 {size} MB이며 브라우저는 최대 {max} MB까지 받습니다. 데스크톱 프로그램에서 여세요.",
+ "web_files.worker_failed": "이 파일을 열기에는 브라우저 메모리가 부족합니다. 데스크톱 프로그램에서 여세요.",
+ "web_files.ai_off": "AI에는 데스크톱 프로그램이나 연결된 호스트가 필요합니다. 그곳에서 프로젝트를 여세요.",
+ "web_files.look": "재질과 조명 준비 중"
+}

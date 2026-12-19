@@ -26,6 +26,7 @@ mod drafts_contract;
 mod drafts_overwrite_tests;
 mod damaged;
 mod save_fail;
+mod web_save;
 pub use save_fail::{cause_text, save_fail_view, FailView};
 use save_fail::{Again, SaveFail};
 
@@ -127,6 +128,8 @@ enum Notice {
 #[derive(Default)]
 pub struct State {
     job: Option<Running>,
+    /// Browser: the save dialog is up or the file is being written.
+    web_saving: bool,
     prompt: Option<Pending>,
     notice: Option<Notice>,
     after_save: Option<Pending>,
@@ -155,7 +158,7 @@ pub struct State {
 impl State {
     /// A project save is running (the status bar shows it).
     pub fn saving(&self) -> bool {
-        matches!(self.job, Some(Running::Save(_)))
+        self.web_saving || matches!(self.job, Some(Running::Save(_)))
     }
 
     /// A prompt or message is up: canvas shortcuts wait.
@@ -165,7 +168,7 @@ impl State {
 
     /// A save or an open is running: the model must not be replaced or fed from outside.
     pub fn busy(&self) -> bool {
-        self.job.is_some() || self.built.is_some()
+        self.job.is_some() || self.web_saving || self.built.is_some()
     }
 
     /// Whether a requested project replaces the open one is not settled yet.
@@ -203,6 +206,10 @@ fn h_open(a: &mut EditorApp) {
 }
 
 fn h_save(a: &mut EditorApp) {
+    if crate::web_files::in_browser() {
+        web_save::save(a, false);
+        return;
+    }
     // an untitled project that came from a file saves beside it, no dialog
     if let Some(t) = crate::open::first_save_target(a) {
         if start_save(a, Some(t.clone())) {
@@ -214,6 +221,10 @@ fn h_save(a: &mut EditorApp) {
 }
 
 fn h_save_as(a: &mut EditorApp) {
+    if crate::web_files::in_browser() {
+        web_save::save(a, true);
+        return;
+    }
     if let Some(p) = pick_save_path(a) {
         start_save(a, Some(p));
     }
@@ -477,7 +488,7 @@ fn guard(a: &mut EditorApp, p: Pending) -> bool {
         return false;
     }
     // a module import still running would land in the replaced model
-    if a.project_ui.job.is_some() || a.big.busy() || a.rvt_import_running() {
+    if a.project_ui.job.is_some() || a.project_ui.web_saving || a.big.busy() || a.rvt_import_running() {
         status(a, "job.busy");
         if holds {
             forget_pending(a);
@@ -612,6 +623,10 @@ pub(crate) fn show_whole_model(a: &mut EditorApp) {
 }
 
 fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
+    if crate::web_files::in_browser() {
+        web_save::open(a, path);
+        return;
+    }
     let (lock, read_only) = if read_only {
         (None, true)
     } else {
@@ -738,6 +753,9 @@ fn bound_target(a: &EditorApp) -> Option<PathBuf> {
 /// `true` when the save began or finished; `false` when there was nothing to do, the name dialog
 /// was cancelled or a message says why not.
 fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
+    if crate::web_files::in_browser() {
+        return web_save::save(a, target.is_some());
+    }
     // a finished import waits for its answer in the big slot; a save would write rows under it
     if a.project_ui.job.is_some() || a.big.busy() {
         status(a, "job.busy");
