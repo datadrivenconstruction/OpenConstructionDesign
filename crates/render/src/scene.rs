@@ -538,6 +538,18 @@ mod foliage_tests {
 
     /// The accumulation path's entry points are there, the realistic faces leave the tone curve
     /// to the frame output on it, and the noise of occlusion and soft shadows turns per sample.
+    /// A sample that is not a number (or infinite) never enters the running mean of a still
+    /// frame: it would stay there for good and the bloom would spread it into a black patch.
+    #[test]
+    fn a_sample_that_is_not_a_number_stays_out_of_the_mean() {
+        let post = include_str!("post.wgsl");
+        let r = &post[post.find("fn fs_resolve(").unwrap()..];
+        let r = &r[..r.find("\n}\n").unwrap()];
+        let (guard, blend) = (r.find("if (!finite4(c))").expect("the sample is checked"), r.find("mix(prev, c,").unwrap());
+        assert!(guard < blend && r.contains("if (!finite4(prev))"), "checked before it is blended");
+        assert!(post.contains("bitcast<vec4<u32>>(v) & vec4<u32>(0x7f800000u)"), "by the exponent bits, which no compiler folds away");
+    }
+
     #[test]
     fn accumulation_path_shaders_are_in_place() {
         let src = format!("{}\n{}", include_str!("common.wgsl"), include_str!("post.wgsl"));

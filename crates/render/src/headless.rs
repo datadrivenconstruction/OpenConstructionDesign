@@ -1556,11 +1556,14 @@ mod tests {
         let chroma = |p: &[u8]| p.chunks_exact(4).map(|q| f64::from(q[0].max(q[1]).max(q[2]) - q[0].min(q[1]).min(q[2]))).sum::<f64>();
         let with = |g: Grade| shot(Some(g)).unwrap();
         let d = Grade::default();
-        // a noon plate is near white already: a stop up is measured from a stop down
-        let (lo, lo2) = (luma(&with(Grade { ev: -1.0, ..d })), luma(&with(Grade { ev: -2.0, ..d })));
-        let (mid, hi) = (luma(&plain), luma(&with(Grade { ev: 1.0, ..d })));
-        assert!(mid > lo + 20.0 && hi > mid, "brighter by a stop: {lo2:.0} {lo:.0} {mid:.0} {hi:.0}");
-        assert!(lo2 < lo - 20.0, "darker by a stop: {lo2:.0} {lo:.0} {mid:.0} {hi:.0}");
+        // light of the frame in linear terms: below the curve's shoulder a stop is twice the light
+        let lin = |p: &[u8]| p.chunks_exact(4).map(|q| (0..3).map(|c| srgb_to_linear(q[c])).sum::<f64>()).sum::<f64>();
+        let ev = |e: f32| lin(&with(Grade { ev: e, ..d }));
+        let (m3, m2, m1, p1) = (ev(-3.0), ev(-2.0), ev(-1.0), ev(1.0));
+        let z = lin(&plain);
+        let says = format!("linear light at -3..+1 EV: {m3:.0} {m2:.0} {m1:.0} {z:.0} {p1:.0}");
+        assert!((1.7..2.3).contains(&(m2 / m3)) && (1.7..2.3).contains(&(m1 / m2)), "a stop doubles the light: {says}");
+        assert!(z > m1 * 1.3 && p1 > z * 1.1, "brighter up to the shoulder: {says}");
         let warm = with(Grade { white_k: 9000.0, ..d });
         assert!(mean(&warm, 0) - mean(&warm, 2) > mean(&plain, 0) - mean(&plain, 2) + 3.0, "balanced for cool light the frame warms");
         assert!(spread(&with(Grade { contrast: 1.5, ..d })) > spread(&plain) + 2.0, "more contrast");
