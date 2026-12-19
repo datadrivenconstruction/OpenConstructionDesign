@@ -449,21 +449,20 @@ fn edit_in_place_asks_all_or_only_this_one_as_a_new_type() {
 
 #[test]
 fn only_the_drawing_layer_stays_out_of_the_way_of_edit_in_place() {
-    let mut m = Model::open(":memory:").unwrap();
-    let level = m.add_level("L1", 3.0).unwrap();
-    let mut opens = |name: &str, param: &str| {
-        let text = format!(
-            "family {name}\ncategory generic\nhost none\n{param}\nextrude Body rect(0m, 0m, 1m, 1m) z(0m, 1m)\ntype \"{name}\"\n"
-        );
-        let fid = m.load_family(&text).unwrap();
-        let ct = m.comp_type_id(fid, name).unwrap().unwrap();
-        let inst = m.add_component(&CompSpec::at(level, ct, 0.0, 0.0)).unwrap();
+    let Fx { mut m, items, .. } = fx();
+    let (fam, inst) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let def: String = m.sql().query_row("SELECT def FROM comp_family WHERE id=?1", [fam], |r| r.get(0)).unwrap();
+    assert!(def.contains("host none\n"), "{def}");
+    let mut opens = |param: &str| {
+        let with = def.replacen("host none\n", &format!("host none\n{param}\n"), 1);
+        m.sql().execute("UPDATE comp_family SET def=?1 WHERE id=?2", rusqlite::params![with, fam]).unwrap();
         let ses = m.family_edit_begin(inst);
         if let Ok(s) = &ses {
             m.family_edit_cancel(s).unwrap();
         }
-        ses.is_ok()
+        ses.map_err(|e| e.to_string())
     };
-    assert!(opens("BoxA", "param Layer text type \"A-1\""));
-    assert!(!opens("BoxB", "param Layer length type 1m"), "a length of the user would be lost on finish");
+    assert_eq!(opens("param Layer text type \"A-1\"").err(), None);
+    let e = opens("param Layer length type 1m").unwrap_err();
+    assert!(e.contains("has parameters"), "a length of the user would be lost on finish: {e}");
 }
