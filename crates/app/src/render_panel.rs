@@ -25,6 +25,11 @@ fn num(ui: &mut egui::Ui, k: &str, v: &mut f64, lo: f64, hi: f64, decimals: usiz
 
 /// Rows of the settings; the changed settings when a row was committed.
 pub fn rows(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
+    // long labels (German, Russian) wrap instead of being cut
+    ui_kit::wrapping_keys(|| rows_in(ui, now))
+}
+
+fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
     let mut r = now.clone();
     let mut changed = false;
     let presets: Vec<String> = RenderPreset::ALL.iter().map(|p| tr(&format!("preset.{}", p.key()))).collect();
