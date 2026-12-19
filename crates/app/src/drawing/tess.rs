@@ -28,8 +28,10 @@ const GRID: usize = 8;
 const MAX_VERTS: usize = 6_000_000;
 /// Local coordinates stay well inside f32 precision.
 const MAX_EXTENT_PX: f64 = 4.0e6;
-/// Entries kept: the current and the last buckets of a few drawings.
+/// Entries kept: the current and the last buckets of a few drawings; on sheets also one per
+/// viewport scale.
 const CAP: usize = 8;
+const CAP_SHEETS: usize = 32;
 
 pub fn bucket(scale: f64) -> i32 {
     (scale.max(1e-9).log2() * PER_DOUBLING).round() as i32
@@ -107,8 +109,8 @@ struct Entry {
     used: u64,
 }
 
-#[derive(Default)]
 pub struct Cache {
+    cap: usize,
     entries: Vec<Entry>,
     tick: u64,
     /// Bounds per (drawing id, version): a frame does not walk the geometry for them.
@@ -117,7 +119,17 @@ pub struct Cache {
     pub builds: u64,
 }
 
+impl Default for Cache {
+    fn default() -> Self {
+        Cache { cap: CAP, entries: vec![], tick: 0, bounds: vec![], builds: 0 }
+    }
+}
+
 impl Cache {
+    pub fn for_sheets() -> Self {
+        Cache { cap: CAP_SHEETS, ..Cache::default() }
+    }
+
     pub fn contains(&self, key: &Key) -> bool {
         self.entries.iter().any(|e| e.key == *key)
     }
@@ -134,7 +146,7 @@ impl Cache {
         }
         self.entries
             .retain(|e| e.key.id != key.id || e.key.version == key.version);
-        if self.entries.len() >= CAP {
+        if self.entries.len() >= self.cap {
             if let Some(k) = (0..self.entries.len()).min_by_key(|&k| self.entries[k].used) {
                 self.entries.swap_remove(k);
             }

@@ -228,6 +228,14 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             three_d(app, *fit, *section_box);
             vec![]
         }
+        ViewCmd::Underlays { ids, on, grey } => {
+            let ds = &mut app.plan.drawings;
+            for d in ds.list.iter_mut().filter(|d| ids.contains(&d.id)) {
+                (d.on_sheets, d.print_grey) = (on.unwrap_or(d.on_sheets), grey.unwrap_or(d.print_grey));
+            }
+            ds.touch();
+            vec![]
+        }
         ViewCmd::OpenSample => {
             crate::help::open_sample(app);
             vec![]
@@ -411,6 +419,24 @@ mod tests {
         assert!(app.view.section_box.is_none());
         apply(&mut app, &ViewCmd::ThreeD { fit: false, section_box: None });
         assert!(app.view.section_box.is_none(), "None leaves it");
+    }
+
+    #[test]
+    fn underlays_are_switched_by_the_assistant() {
+        let (ed, _) = view_tools::tests::windows(2, &[]);
+        let mut app = app_of(ed);
+        for n in ["a", "b"] {
+            let u = ddc_io::drawing_model::Underlay::default();
+            app.plan.drawings.add_underlay(u, 1.0, n, None, 1, crate::drawing::Origin::AsIs, v2(0.0, 0.0));
+        }
+        let list = view_tools::underlays(&app);
+        assert!(list.len() == 2 && list.iter().all(|u| u.on && u.grey), "new ones: on, grey and thin: {list:?}");
+        let version = app.plan.drawings.version;
+        apply(&mut app, &ViewCmd::Underlays { ids: vec![list[1].id], on: None, grey: Some(false) });
+        apply(&mut app, &ViewCmd::Underlays { ids: vec![list[0].id], on: Some(false), grey: None });
+        let of = |u: &view_tools::UnderlayInfo| (u.on, u.grey);
+        assert_eq!(view_tools::underlays(&app).iter().map(of).collect::<Vec<_>>(), [(false, true), (true, false)]);
+        assert!(app.plan.drawings.version > version, "the sheets and the saved project follow");
     }
 
     #[test]
