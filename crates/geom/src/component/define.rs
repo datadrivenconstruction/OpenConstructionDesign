@@ -481,7 +481,7 @@ impl FamilyDef {
                 if f.void || !matches!(f.shape, FormShape::Extrude { .. } | FormShape::Loft { .. } | FormShape::Sweep { .. }) {
                     return Err(rej(path, "invalid", "edges round or cut the edges of a solid extrude, loft or sweep"));
                 }
-                if (!f.round.is_empty() && !matches!(f.shape, FormShape::Sweep { .. })) || f.chamfer.is_some() || f.shell.is_some() {
+                if (!f.round.is_empty() && !matches!(f.shape, FormShape::Sweep { .. })) || f.chamfer.is_some() || !f.shell.is_empty() {
                     return Err(rej(path, "invalid", "edges replaces round, chamfer and shell: give one of them"));
                 }
                 if let Some(bad) = f.edges.iter().find(|e| !line_safe(e) || !balanced_expr(e) || e.contains(',')) {
