@@ -35,6 +35,7 @@ mod output;
 mod pens;
 mod place;
 mod report;
+mod report_docx;
 mod report_facts;
 #[cfg(test)]
 mod report_tests;
@@ -87,6 +88,7 @@ pub use stamp_tpl::{
     StampChange, StampEdit, StampFail, StampIssue, StampTemplate, TplCell, MAX_CELLS, MAX_ROWS, MAX_SIDE,
     SHEET_FIELDS, STAMP_TEMPLATE_FIELD,
 };
+pub use report_docx::documents_docx;
 pub use report::{
     check_texts, document, document_pages, documents_pdf, fields as document_fields, Document, Fact, DESCRIPTION,
     DOCUMENTS, SPECIFICATION,

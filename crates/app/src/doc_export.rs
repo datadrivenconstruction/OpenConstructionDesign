@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The design description and the outline specification as one PDF, in the project's document
-//! language. One command, `data.export_documents`, serves the palette and the assistant's card.
+//! language, or as a Word file when the name ends in .docx. One command, `data.export_documents`, serves the palette and the assistant's card.
 
 use std::path::{Path, PathBuf};
 
@@ -67,6 +67,12 @@ pub fn pdf(ed: &crate::editor::Editor, keys: &[&str]) -> Result<Vec<u8>, String>
     crate::sheet_view::with_doc_ctx(ed, |x| io::documents_pdf(&ed.model, keys, x.units, x.text)).map_err(|e| e.0)
 }
 
+/// The documents `keys` as one Word file.
+pub fn docx(ed: &crate::editor::Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
+    let lang = crate::doc_lang::doc_lang(&ed.model).code();
+    crate::sheet_view::with_doc_ctx(ed, |x| io::documents_docx(&ed.model, keys, x.units, x.text, lang)).map_err(|e| e.0)
+}
+
 /// Both documents on sheets of their own at the end of the project, cut over as many as they
 /// need; paper and title block are those of the first sheet. The new sheets.
 pub fn place_on_sheets(ed: &mut crate::editor::Editor) -> Result<Vec<i64>, String> {
@@ -116,13 +122,16 @@ fn save(a: &mut EditorApp, keys: &[&str], path: Option<PathBuf>) -> End {
             let picked = crate::file_pick::Dlg::new()
                 .set_title(a.sh.cat.t("cmd.data.export_documents"))
                 .add_filter("PDF", &["pdf"])
+                .add_filter("Word", &["docx"])
                 .set_file_name(format!("{}.pdf", crate::data_ui::safe_stem(&name)))
                 .save_file();
             let Some(p) = picked else { return End::Cancelled };
             p
         }
     };
-    let end = match pdf(&a.ed, keys).and_then(|bytes| write(&path, &bytes, web)) {
+    let word = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("docx"));
+    let made = if word { docx(&a.ed, keys) } else { pdf(&a.ed, keys) };
+    let end = match made.and_then(|bytes| write(&path, &bytes, web)) {
         Ok(()) => End::Saved(path.to_string_lossy().into_owned()),
         Err(e) => End::Failed(e),
     };
@@ -161,6 +170,17 @@ mod tests {
         assert!(c.saved(), "{:?}", c.end);
         assert!(c.status(&a.sh.cat).unwrap().contains(&*file.to_string_lossy()));
         assert!(std::fs::read(&file).unwrap().starts_with(b"%PDF"));
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_name_ending_in_docx_gives_a_word_file() {
+        let mut a = app();
+        let file = std::env::temp_dir().join(format!("ddc-docs-{}.DOCX", std::process::id()));
+        let mut c = card();
+        c.press(&mut a, Some(file.clone()));
+        assert!(c.saved(), "{:?}", c.end);
+        assert!(std::fs::read(&file).unwrap().starts_with(b"PK"));
         let _ = std::fs::remove_file(&file);
     }
 
