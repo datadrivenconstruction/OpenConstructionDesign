@@ -631,6 +631,30 @@ fn build_ups_and_quantities_follow_the_model() {
     assert!(row.iter().any(|c| *c == format!("{walls:.2}")), "{walls:.2} in {row:?}");
 }
 
+/// A permit or construction set carries the legend of its wall hatches and line weights,
+/// drawn with their words on a sheet of the set; the basic set stays as it was.
+#[test]
+fn a_documentation_set_carries_the_legend_of_hatches_and_lines() {
+    let legends = [super::LEGEND_WALL_TYPES, super::LEGEND_LINES];
+    let placed = |m: &Model, ids: &[i64]| -> Vec<(i64, String)> {
+        ids.iter().flat_map(|&i| m.schedule_places(i).unwrap().into_iter().map(move |p| (i, p.1.schedule))).collect()
+    };
+    for s in Sample::ALL {
+        for stage in [Stage::Permit, Stage::Construction] {
+            let (m, _, ids) = sample(s, stage);
+            let places = placed(&m, &ids);
+            for k in legends {
+                let on: Vec<i64> = places.iter().filter(|p| super::dset::page_key(&p.1).0 == k).map(|p| p.0).collect();
+                assert!(!on.is_empty(), "{} {}: no {k} in {places:?}", s.key(), stage.key());
+                let title = with_ctx(&m, |ctx| table_on(&m, &m.sheet(on[0]).unwrap(), k, ctx)).unwrap().title;
+                assert!(all_texts(&m, on[0]).iter().any(|t| *t == title), "{} {}: {title} not drawn", s.key(), stage.key());
+            }
+        }
+    }
+    let (m, _, ids) = sample(Sample::House, Stage::Basic);
+    assert!(placed(&m, &ids).iter().all(|p| !p.1.starts_with("legend:")), "basic set unchanged");
+}
+
 #[test]
 fn the_cover_of_a_permit_set_holds_notes_building_data_and_totals() {
     let (m, _, ids) = sample(Sample::Block, Stage::Permit);
