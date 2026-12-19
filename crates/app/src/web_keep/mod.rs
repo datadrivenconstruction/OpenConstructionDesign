@@ -83,6 +83,7 @@ pub trait Store {
 /// The last-copy state of one page.
 pub struct Keep {
     store: Box<dyn Store>,
+    started: bool,
     /// Asked the storage for earlier work; no copy is written before the answer.
     ready: bool,
     offers: Vec<Head>,
@@ -107,6 +108,7 @@ impl Keep {
         store.find();
         Keep {
             store,
+            started: false,
             ready: false,
             offers: vec![],
             opening: false,
@@ -156,6 +158,11 @@ impl Keep {
 /// Every frame of a page that keeps its work itself.
 pub fn tick(a: &mut EditorApp, ctx: &egui::Context) {
     let Some(mut k) = a.web_keep.take() else { return };
+    if !std::mem::replace(&mut k.started, true) {
+        // the empty project or the example a page starts with is nobody's work yet
+        let m = a.ed.save_mark();
+        a.ed.draft_saved(m);
+    }
     answers(a, &mut k);
     offer(a, &mut k, ctx);
     let rev = a.ed.revision;

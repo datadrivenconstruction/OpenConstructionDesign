@@ -175,8 +175,21 @@ def back(p):
     if p.shots:
         p.g.screenshot(path=f"{p.shots}/stop_offer.png")
     p.g.keyboard.press("Enter")
-    p.g.wait_for_timeout(3000)
+    for _ in range(60):
+        if walls(p) != fresh:
+            break
+        p.g.wait_for_timeout(500)
     return fresh, walls(p)
+
+
+def an_untouched_page_keeps_nothing(p):
+    p.g.mouse.click(700, 860)
+    p.later(MINUTES)
+    p.g.wait_for_timeout(3000)
+    n = len(p.g.evaluate(KEPT))
+    p.g.reload()
+    p.started()
+    return n == 0 and not p.asked and p.alive(), [f"copies {n}", f"asked {p.asked}", *p.errs]
 
 
 def work_survives_a_reload(p):
@@ -215,9 +228,9 @@ def no_storage(p):
     cut(p, 1)
     p.later(MINUTES)
     p.g.wait_for_timeout(3000)
-    ok = p.alive()
     if p.shots:
-        p.g.screenshot(path=f"{p.shots}/stop_{p.name}.png")
+        p.g.screenshot(path=f"{p.shots}/stop_{p.name}_said.png")
+    ok = p.alive()
     p.asked.clear()
     p.g.reload()
     p.started()
@@ -240,7 +253,7 @@ a_closed_storage_asks_before_leaving.script = """Object.defineProperty(window, "
 
 CHECKS = (
     past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said,
-    work_survives_a_reload, work_survives_a_stop, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
+    an_untouched_page_keeps_nothing, work_survives_a_reload, work_survives_a_stop, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
 )
 
 

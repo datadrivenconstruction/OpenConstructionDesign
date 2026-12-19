@@ -114,20 +114,26 @@ fn day_and_clock(h: &Head) -> String {
     if day(h.at) == day(js_sys::Date::now()) {
         return h.when.clone();
     }
-    String::from(js_sys::Date::new(&h.at.into()).to_locale_string(&lang(), &JsValue::UNDEFINED))
-}
-
-fn lang() -> String {
-    web_sys::window().and_then(|w| w.navigator().language()).unwrap_or_else(|| "en".into())
+    local(h.at, "toLocaleString", &JsValue::UNDEFINED).unwrap_or_else(|| h.when.clone())
 }
 
 /// Local hour and minute as the person reads them.
 fn clock(at: f64) -> String {
-    let d = js_sys::Date::new(&at.into());
     let opt = js_sys::Object::new();
     let _ = Reflect::set(&opt, &"hour".into(), &"2-digit".into());
     let _ = Reflect::set(&opt, &"minute".into(), &"2-digit".into());
-    String::from(d.to_locale_time_string_with_options(&lang(), &opt))
+    local(at, "toLocaleTimeString", &opt).unwrap_or_else(|| {
+        let d = js_sys::Date::new(&at.into());
+        format!("{:02}:{:02}", d.get_hours(), d.get_minutes())
+    })
+}
+
+/// `method` of the date in the editor's language. The js-sys call has no error path: a language
+/// the browser does not know would stop the editor.
+fn local(at: f64, method: &str, opt: &JsValue) -> Option<String> {
+    let d = js_sys::Date::new(&at.into());
+    let f = Reflect::get(&d, &method.into()).ok()?.dyn_into::<Function>().ok()?;
+    f.call2(&d, &ddc_ui::i18n::current().code().into(), opt).ok()?.as_string()
 }
 
 /// `open` settles with the request's result, or with its error.
