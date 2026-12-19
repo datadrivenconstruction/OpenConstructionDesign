@@ -795,6 +795,26 @@ impl Bodies {
         out
     }
 
+    /// Bodies the scene shows as they were before the last change of the model (its new bodies
+    /// are still being built): neither picked nor snapped to.
+    pub fn out_of_date(&self, ed: &Editor, scene: &Scene) -> Vec<usize> {
+        use crate::editor::storeys_bg::Old;
+        match ed.scene_old() {
+            None => vec![],
+            Some(Old::All) => (0..self.list.len()).collect(),
+            Some(Old::Some { sels, others }) => {
+                let mut v: Vec<usize> = sels.iter().filter_map(|s| self.of(Target::from_sel(*s)?)).collect();
+                if *others {
+                    let el = crate::editor::levels::OTHER_LEVEL;
+                    v.extend(self.list.iter().enumerate().filter(|(_, b)| {
+                        matches!(&b.src, Src::Scene(ms) if ms.first().is_some_and(|&m| scene.meshes.get(m).is_some_and(|m| m.element == el)))
+                    }).map(|(i, _)| i));
+                }
+                v
+            }
+        }
+    }
+
     pub fn of(&self, t: Target) -> Option<usize> {
         self.by_target.get(&t).copied()
     }

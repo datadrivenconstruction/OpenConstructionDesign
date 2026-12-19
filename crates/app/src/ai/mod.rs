@@ -7,6 +7,8 @@ pub mod card;
 pub mod agent_view;
 pub mod achieved;
 mod achieved_fixed;
+#[cfg(test)]
+mod early_edit_tests;
 mod advice;
 pub mod apply_job;
 pub mod apply_verify;
