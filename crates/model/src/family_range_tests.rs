@@ -3,6 +3,7 @@
 use super::*;
 use crate::family_compose::prepare_text;
 use crate::Model;
+use ddc_geom::component::facts::facts;
 use ddc_geom::component::{Family, Lod};
 
 #[test]
@@ -30,6 +31,9 @@ fn every_product_of_the_range_defines_and_builds_every_type() {
             Err(e) => panic!("{key}: {e}"),
         };
         let f = Family::parse(&m.family_def(id).unwrap()).unwrap();
+        for c in facts(&f).check.iter().filter(|c| c.contains(" floats: ")) {
+            bad.push(format!("{key}: {c}"));
+        }
         if f.types.len() < 3 {
             bad.push(format!("{key}: only {} types", f.types.len()));
         }
