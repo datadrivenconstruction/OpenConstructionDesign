@@ -82,53 +82,6 @@ impl Drawing {
             + u.texts.iter().filter(|x| on(&x.layer)).count()
             + u.fills.iter().filter(|x| on(&x.layer)).map(|f| 1 + f.segs.len()).sum::<usize>()
     }
-
-    fn for_sheets(&self) -> Drawing {
-        fn keep<T: Clone>(v: &[T], on: impl Fn(&T) -> bool) -> Vec<T> {
-            v.iter().filter(|x| on(x)).cloned().collect()
-        }
-        let (d, grey) = (&self.u, self.print_grey);
-        let mut u = Underlay {
-            lines: keep(&d.lines, |x| self.shown(&x.layer)),
-            arcs: keep(&d.arcs, |x| self.shown(&x.layer)),
-            texts: keep(&d.texts, |x| self.shown(&x.layer)),
-            fills: keep(&d.fills, |x| self.shown(&x.layer)),
-            images: keep(&d.images, |x| self.shown(&x.layer)),
-            pens: d.pens.clone(),
-            ..Underlay::default()
-        };
-        let mut layers = self.layers.clone();
-        if grey {
-            for p in &mut u.pens {
-                (p.color, p.weight_mm) = (None, 0.0);
-            }
-            for l in &mut layers {
-                (l.color, l.file_color) = (None, None);
-            }
-        }
-        Drawing {
-            id: self.id,
-            name: self.name.clone(),
-            path: None,
-            level: self.level,
-            u,
-            unit: self.unit,
-            offset: self.offset,
-            rot: self.rot,
-            layers,
-            visible: true,
-            halftone: self.halftone || grey,
-            on_sheets: true,
-            print_grey: grey,
-            idx: self.idx.clone(),
-            cur_layer: String::new(),
-            dirty: false,
-            gen: self.gen,
-            saved_gen: self.gen,
-            next_gen: self.gen,
-            parked: Default::default(),
-        }
-    }
 }
 
 impl Drawings {
