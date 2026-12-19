@@ -173,6 +173,14 @@ fn side(f: &Family, r: &Resolved, bx: &Bx) -> (String, Option<String>) {
         Hosting::Wall => {
             let cuts = f.solids.iter().any(|s| s.void && !r.hidden.contains(&s.name));
             if cuts {
+                // the model sets a window on its sill
+                let sill = f.param("Sill").and(r.num("Sill")).filter(|s| matches!(f.category, Category::Door | Category::Window) && *s > TOUCH && z0 > s / 2.0);
+                if let Some(s) = sill {
+                    return (
+                        format!("in an opening of the wall: z = 0 is the lower edge of the opening, the body runs z {} to {} mm", mm(z0), mm(z1)),
+                        Some(format!("the body starts {} mm above its opening: the parameter Sill ({} mm) lifts the opening and the product together; draw from z = 0 to Height and leave Sill out of every z", mm(z0), mm(s))),
+                    );
+                }
                 return (format!("in an opening of the wall: the wall axis is y = 0, the body runs y {} to {} mm", mm(y0), mm(y1)), None);
             }
             let s = format!("on the wall: its face is y = 0, the room is y > 0, the body runs y {} to {} mm, z {} to {} mm from the foot of the wall", mm(y0), mm(y1), mm(z0), mm(z1));
@@ -419,7 +427,9 @@ fn idle_params(f: &Family, types: &[(String, Vec<(String, Value)>)], out: &mut V
                 }
             }
         }
-        if !acts && work > 0 {
+        // the opening in the wall reads these by name
+        let opens = matches!(f.category, Category::Door | Category::Window) && ["Width", "Height", "Sill"].contains(&p.name.as_str());
+        if !acts && work > 0 && !opens {
             (if p.kind == Kind::Text { &mut unread } else { &mut idle }).push(p.name.clone());
         }
     }
