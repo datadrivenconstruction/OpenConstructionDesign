@@ -4,7 +4,7 @@ use std::f64::consts::PI;
 
 use super::fixture::*;
 use super::token::Tok;
-use super::{read, record, volume, Body};
+use super::{read, record, volume, Body, MESHED};
 use crate::drawing_model::Underlay;
 use crate::dxf::{self, DxfDocument, Entity, HeaderVar, Insert, Pair, RawSection};
 
@@ -312,4 +312,25 @@ fn data_section_is_joined_by_handle() {
     let before = d.clone();
     record::attach(&mut d);
     assert_eq!(d, before, "joined once");
+}
+
+/// A drawing larger than the memory of read bodies: the job reads them all, the import after it
+/// builds none on its own thread.
+#[test]
+fn bodies_read_ahead_are_not_built_again() {
+    let d = doc((1..=6).map(|r| solid(&ball(r as f64, None))).collect(), vec![]);
+    let of = d.clone();
+    let c = crate::job::Progress::default();
+    let held = std::thread::scope(|s| s.spawn(|| dxf::read_solids(&of, &c).unwrap()).join().unwrap());
+    let before = MESHED.with(|n| n.get());
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    assert_eq!(dxf::import_into(&mut m, &d).unwrap().solids, 6);
+    assert!(Underlay::from_dxf(&d, 0.001).unknown.is_empty());
+    assert_eq!(MESHED.with(|n| n.get()), before, "a body was built by the import");
+    drop(held);
+
+    let c = crate::job::Progress::default();
+    c.cancel();
+    let e = dxf::read_solids(&doc(vec![solid(&ball(7.0, None))], vec![]), &c).unwrap_err();
+    assert!(e.to_string().contains(crate::job::CANCELLED), "{e}");
 }
