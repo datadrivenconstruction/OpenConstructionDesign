@@ -330,7 +330,7 @@ pub fn pick_type(ui: &mut egui::Ui, salt: &str, sel: &mut usize, items: &[String
     // the closed control also spends its padding and the arrow beside the text
     let w = (widgets::field::dropdown_want(ui, &th, &refs, control::DROPDOWN_W) + 2.0 * space::SM).min(260.0);
     fit(ui, w);
-    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, narrow.then_some(NARROW_W))
+    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, Some(w))
 }
 
 /// Dropdown whose choice is a small index (`u8` option fields).
