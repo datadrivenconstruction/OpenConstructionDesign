@@ -914,7 +914,7 @@ impl Part {
 
 /// The way from a port up or down to the height of the mains, as wide as the target alone needs:
 /// the wider run starts at its end, on the go along `dir`.
-struct Drop {
+struct Descent {
     points: Vec<V3>,
     dir: u8,
     lane: Lane,
@@ -1216,7 +1216,7 @@ impl Grow<'_> {
         ok
     }
 
-    fn drop_of(&mut self, ti: usize) -> Option<Drop> {
+    fn drop_of(&mut self, ti: usize) -> Option<Descent> {
         let (rules, t, lane) = (self.rules, self.targets[ti], self.single[ti]);
         let end = rules.ends.get(ti).copied().flatten();
         let (e, dir, _) = escape(&t, rules, end);
@@ -1244,11 +1244,11 @@ impl Grow<'_> {
         if !port && (at - e).len() < lane.min_leg - 1e-9 {
             return None;
         }
-        Some(Drop { points: vec![t.at, e, at], dir, lane })
+        Some(Descent { points: vec![t.at, e, at], dir, lane })
     }
 
     /// `exact`: the room of every branch is asked for this very target.
-    fn join(&mut self, ti: usize, lane: Lane, exact: bool, drop: Option<&Drop>) -> bool {
+    fn join(&mut self, ti: usize, lane: Lane, exact: bool, drop: Option<&Descent>) -> bool {
         let (rules, source, targets) = (self.rules, self.source, self.targets);
         let end = rules.ends.get(ti).copied().flatten().filter(|_| drop.is_none());
         self.s.take(lane);
