@@ -174,6 +174,11 @@ pub fn frame_from(o: V3, zdir: V3, xhint: V3) -> Frame {
 }
 
 /// Regular polygon, counter-clockwise, first corner at angle `phase`.
+/// Sides of a round bolt shaft, washer or hole of radius `r`: the `tess` rule, at least `floor`.
+pub fn round_sides(r: f64, floor: usize) -> usize {
+    crate::tess::turn_segments(r, crate::gsolid::VIEW_SAG, floor)
+}
+
 pub fn ngon(c: V2, r: f64, n: usize, phase: f64) -> Vec<V2> {
     (0..n)
         .map(|i| {
@@ -247,7 +252,7 @@ pub fn plate(
     let outline = ccw(outline);
     let rings: Vec<Vec<V2>> = holes
         .iter()
-        .map(|(c, d)| ngon(*c, d / 2.0, HOLE_SIDES, 0.0))
+        .map(|(c, d)| ngon(*c, d / 2.0, round_sides(d / 2.0, HOLE_SIDES), 0.0))
         .collect();
     let grade = &catalog().plate.grade;
     Part {
@@ -308,8 +313,8 @@ pub fn bolt_set(
     };
     let washer = |h0: f64| {
         let s = section(
-            ngon(v2(0.0, 0.0), size.w_od / 2.0, HOLE_SIDES, 0.0),
-            vec![ngon(v2(0.0, 0.0), size.w_id / 2.0, HOLE_SIDES, 0.0)],
+            ngon(v2(0.0, 0.0), size.w_od / 2.0, round_sides(size.w_od / 2.0, HOLE_SIDES), 0.0),
+            vec![ngon(v2(0.0, 0.0), size.w_id / 2.0, round_sides(size.w_od / 2.0, HOLE_SIDES), 0.0)],
         );
         prism(s, h0, h0 + size.w_t)
     };
@@ -335,7 +340,7 @@ pub fn bolt_set(
             role: Role::Bolt,
             frame: f,
             form: prism(
-                section(ngon(v2(0.0, 0.0), size.d / 2.0, SHANK_SIDES, 0.0), vec![]),
+                section(ngon(v2(0.0, 0.0), size.d / 2.0, round_sides(size.d / 2.0, SHANK_SIDES), 0.0), vec![]),
                 shank0,
                 shank0 + length,
             ),
@@ -392,7 +397,7 @@ pub fn anchor_set(
         let h = a / 2.0;
         vec![v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)]
     };
-    let hole_ring = ngon(v2(0.0, 0.0), size.d / 2.0, HOLE_SIDES, 0.0);
+    let hole_ring = ngon(v2(0.0, 0.0), size.d / 2.0, round_sides(size.d / 2.0, HOLE_SIDES), 0.0);
     let pw = prism(
         section(sq(size.plate_washer), vec![hole_ring.clone()]),
         0.0,
@@ -416,7 +421,7 @@ pub fn anchor_set(
             role: Role::Anchor,
             frame: f,
             form: prism(
-                section(ngon(v2(0.0, 0.0), size.d / 2.0, SHANK_SIDES, 0.0), vec![]),
+                section(ngon(v2(0.0, 0.0), size.d / 2.0, round_sides(size.d / 2.0, SHANK_SIDES), 0.0), vec![]),
                 z0,
                 above,
             ),
@@ -540,7 +545,7 @@ pub fn hex_prism(
     mark: String,
 ) -> Part {
     let holes = if hole > 0.0 {
-        vec![ngon(v2(0.0, 0.0), hole / 2.0, HOLE_SIDES, 0.0)]
+        vec![ngon(v2(0.0, 0.0), hole / 2.0, round_sides(hole / 2.0, HOLE_SIDES), 0.0)]
     } else {
         vec![]
     };
