@@ -3,5 +3,5 @@
  "ai.assumed.dead": "ytskikt {v} kN/m²",
  "ai.assumed.live": "nyttig last {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
- "ai.assumed.prelim": "Preliminärt, en ingenjör måste kontrollera det."
+ "ai.assumed.prelim": "Utan vind-, jordskalvs- och kranlast. Preliminärt, en ingenjör måste kontrollera det."
 }

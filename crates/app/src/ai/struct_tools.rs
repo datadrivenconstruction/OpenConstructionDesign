@@ -1032,9 +1032,9 @@ fn assumed_text(auto: &Auto) -> String {
         })
         .collect();
     if parts.is_empty() {
-        "Preliminary, an engineer has to check.".into()
+        "No wind, earthquake or crane loads. Preliminary, an engineer has to check.".into()
     } else {
-        format!("Assumed: {}. Preliminary, an engineer has to check.", parts.join(", "))
+        format!("Assumed: {}. No wind, earthquake or crane loads. Preliminary, an engineer has to check.", parts.join(", "))
     }
 }
 
@@ -1192,7 +1192,7 @@ mod tests {
         // a bracing request carries no loads, and is still preliminary
         let brace = Auto::Brace { pattern: "auto".into(), core: None };
         assert!(assumed_loads(&brace).is_empty());
-        assert_eq!(assumed_text(&brace), "Preliminary, an engineer has to check.");
+        assert_eq!(assumed_text(&brace), "No wind, earthquake or crane loads. Preliminary, an engineer has to check.");
     }
 
     #[test]

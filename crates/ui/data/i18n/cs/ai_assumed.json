@@ -3,5 +3,5 @@
  "ai.assumed.dead": "povrchy {v} kN/m²",
  "ai.assumed.live": "užitné zatížení {v} kN/m²",
  "ai.assumed.roof": "střecha {v} kN/m²",
- "ai.assumed.prelim": "Předběžně, inženýr to musí zkontrolovat."
+ "ai.assumed.prelim": "Bez zatížení větrem, zemětřesením a jeřábem. Předběžně, inženýr to musí zkontrolovat."
 }

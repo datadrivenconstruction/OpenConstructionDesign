@@ -3,5 +3,5 @@
  "ai.assumed.dead": "viimistlus {v} kN/m²",
  "ai.assumed.live": "kasuskoormus {v} kN/m²",
  "ai.assumed.roof": "katus {v} kN/m²",
- "ai.assumed.prelim": "Esialgne, insener peab kontrollima."
+ "ai.assumed.prelim": "Ilma tuule-, maavärina- ja kraanakoormuseta. Esialgne, insener peab kontrollima."
 }

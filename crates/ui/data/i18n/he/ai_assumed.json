@@ -3,5 +3,5 @@
  "ai.assumed.dead": "גימורים {v} kN/m²",
  "ai.assumed.live": "עומס שימושי {v} kN/m²",
  "ai.assumed.roof": "גג {v} kN/m²",
- "ai.assumed.prelim": "ראשוני, מהנדס צריך לבדוק."
+ "ai.assumed.prelim": "ללא עומסי רוח, רעידת אדמה או מנוף. ראשוני, מהנדס צריך לבדוק."
 }

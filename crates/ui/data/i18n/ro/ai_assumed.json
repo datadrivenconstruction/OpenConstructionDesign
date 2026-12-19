@@ -3,5 +3,5 @@
  "ai.assumed.dead": "finisaje {v} kN/m²",
  "ai.assumed.live": "sarcină utilă {v} kN/m²",
  "ai.assumed.roof": "acoperiș {v} kN/m²",
- "ai.assumed.prelim": "Preliminar, un inginer trebuie să verifice."
+ "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice."
 }

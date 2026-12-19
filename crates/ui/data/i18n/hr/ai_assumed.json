@@ -3,5 +3,5 @@
  "ai.assumed.dead": "završni slojevi {v} kN/m²",
  "ai.assumed.live": "korisno opterećenje {v} kN/m²",
  "ai.assumed.roof": "krov {v} kN/m²",
- "ai.assumed.prelim": "Okvirno, inženjer to mora provjeriti."
+ "ai.assumed.prelim": "Bez opterećenja vjetrom, potresom i dizalicom. Okvirno, inženjer to mora provjeriti."
 }

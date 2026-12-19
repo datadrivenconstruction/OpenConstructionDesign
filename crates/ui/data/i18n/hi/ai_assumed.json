@@ -3,5 +3,5 @@
  "ai.assumed.dead": "फिनिशिंग {v} kN/m²",
  "ai.assumed.live": "जीवित भार {v} kN/m²",
  "ai.assumed.roof": "छत {v} kN/m²",
- "ai.assumed.prelim": "प्रारंभिक, इंजीनियर को जाँचना होगा।"
+ "ai.assumed.prelim": "हवा, भूकंप और क्रेन के भार के बिना। प्रारंभिक, इंजीनियर को जाँचना होगा।"
 }

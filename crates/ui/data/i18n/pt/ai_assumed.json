@@ -3,5 +3,5 @@
  "ai.assumed.dead": "acabamentos {v} kN/m²",
  "ai.assumed.live": "sobrecarga {v} kN/m²",
  "ai.assumed.roof": "cobertura {v} kN/m²",
- "ai.assumed.prelim": "Preliminar, um engenheiro deve verificar."
+ "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar."
 }

@@ -3,5 +3,5 @@
  "ai.assumed.dead": "งานผิว {v} kN/m²",
  "ai.assumed.live": "น้ำหนักบรรทุกจร {v} kN/m²",
  "ai.assumed.roof": "หลังคา {v} kN/m²",
- "ai.assumed.prelim": "เบื้องต้น วิศวกรต้องตรวจสอบ"
+ "ai.assumed.prelim": "ไม่รวมแรงลม แผ่นดินไหว และน้ำหนักเครน เบื้องต้น วิศวกรต้องตรวจสอบ"
 }

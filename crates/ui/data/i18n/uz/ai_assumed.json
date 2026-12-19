@@ -3,5 +3,5 @@
  "ai.assumed.dead": "pardozlash {v} kN/m²",
  "ai.assumed.live": "foydali yuk {v} kN/m²",
  "ai.assumed.roof": "tom {v} kN/m²",
- "ai.assumed.prelim": "Dastlabki, muhandis tekshirishi kerak."
+ "ai.assumed.prelim": "Shamol, zilzila va kran yuklarisiz. Dastlabki, muhandis tekshirishi kerak."
 }

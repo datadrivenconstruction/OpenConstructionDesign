@@ -3,5 +3,5 @@
  "ai.assumed.dead": "overflader {v} kN/m²",
  "ai.assumed.live": "nyttelast {v} kN/m²",
  "ai.assumed.roof": "tag {v} kN/m²",
- "ai.assumed.prelim": "Foreløbigt, en ingeniør skal kontrollere det."
+ "ai.assumed.prelim": "Uden vind-, jordskælvs- og kranlast. Foreløbigt, en ingeniør skal kontrollere det."
 }

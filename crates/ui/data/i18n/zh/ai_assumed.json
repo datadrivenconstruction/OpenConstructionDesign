@@ -3,5 +3,5 @@
  "ai.assumed.dead": "饰面 {v} kN/m²",
  "ai.assumed.live": "活荷载 {v} kN/m²",
  "ai.assumed.roof": "屋面 {v} kN/m²",
- "ai.assumed.prelim": "初步结果，须由工程师复核。"
+ "ai.assumed.prelim": "不含风、地震和吊车荷载。 初步结果，须由工程师复核。"
 }
