@@ -104,17 +104,13 @@ pub enum FormShape {
 /// Sweep clauses beyond profile and path (formulas as text), see `component::SweepMore`.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SweepDef {
-    /// Outline at the end, blended from the first.
-    pub end: Option<ProfileDef>,
     /// `line`, `arc` (start, through, end ... points) or `spline`.
     pub curve: Option<String>,
     /// One bulge per path leg, tan(arc angle / 4).
     pub bulge: Vec<String>,
     /// radius, pitch, turns[, cx, cy, z0].
     pub helix: Vec<String>,
-    pub twist: Option<String>,
     pub up: Option<[String; 3]>,
-    pub scale: Option<String>,
     pub closed: bool,
 }
 
@@ -904,17 +900,16 @@ impl FormDef {
             FormShape::Sweep { profile, path, vary, more } => {
                 let list = |v: &[String]| v.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ");
                 let mut l = format!("sweep {} {}", self.name, profile.text());
-                vary.more.iter().chain(&more.end).for_each(|p| l.push_str(&format!(" {}", p.text())));
+                vary.more.iter().for_each(|p| l.push_str(&format!(" {}", p.text())));
                 if !path.is_empty() {
                     l.push_str(&format!(" path({})", flat(path)));
                 }
-                let scale: Vec<String> = if vary.scale.is_empty() { more.scale.iter().cloned().collect() } else { vary.scale.clone() };
-                for (w, v) in [("at", &vary.at), ("scale", &scale)] {
+                for (w, v) in [("at", &vary.at), ("scale", &vary.scale)] {
                     if !v.is_empty() {
                         l.push_str(&format!(" {w}({})", flat(v)));
                     }
                 }
-                if let Some(t) = vary.twist.as_ref().or(more.twist.as_ref()) {
+                if let Some(t) = &vary.twist {
                     l.push_str(&format!(" twist({})", t.trim()));
                 }
                 if vary.upright {
@@ -1037,8 +1032,7 @@ impl FormDef {
                 vary.more.iter().for_each(|p| v.extend(p.exprs()));
                 v.extend(vary.at.iter().chain(&vary.scale).chain(&vary.twist).map(|s| s.as_str()));
                 v.extend(path.iter().map(|s| s.as_str()));
-                v.extend(more.end.iter().flat_map(|p| p.exprs()));
-                v.extend(more.bulge.iter().chain(&more.helix).chain(&more.twist).chain(more.up.iter().flatten()).chain(&more.scale).map(|s| s.as_str()));
+                v.extend(more.bulge.iter().chain(&more.helix).chain(more.up.iter().flatten()).map(|s| s.as_str()));
                 v
             }
             FormShape::Blend { bottom, top, from, to, .. } => {

@@ -12,7 +12,7 @@ use super::plant;
 use super::edges::{self, Edges, Rule};
 use super::repeat::Chain;
 use super::smooth;
-use super::sweep::{self, Vary};
+use super::sweep;
 use super::{
     Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, SymShape, Vis, MAX_BUILT,
     MAX_PATTERN,
@@ -611,75 +611,9 @@ fn symbol_copies(s: &SymShape, chain: &Chain, r: &Resolved, lod: Lod) -> Result<
     Ok(out)
 }
 
-/// Path with every corner replaced by an arc of radius `rad` (centre line), tangent to both
-/// legs; a corner whose legs are too short gets the largest arc that fits half of each leg.
-fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
-    if rad <= 0.0 || pts.len() < 3 {
-        return pts.to_vec();
-    }
-    let mut out = vec![pts[0]];
-    for i in 1..pts.len() - 1 {
-        let (a, v, b) = (pts[i - 1], pts[i], pts[i + 1]);
-        let (la, lb) = ((v - a).len(), (b - v).len());
-        if la < 1e-9 || lb < 1e-9 {
-            out.push(v);
-            continue;
-        }
-        let (din, dout) = ((v - a) * (1.0 / la), (b - v) * (1.0 / lb));
-        let phi = din.dot(dout).clamp(-1.0, 1.0).acos();
-        if phi < 1e-6 || phi > std::f64::consts::PI - 1e-6 {
-            out.push(v);
-            continue;
-        }
-        let half = (phi / 2.0).tan();
-        let tl = (rad * half).min(la / 2.0).min(lb / 2.0);
-        let rr = tl / half;
-        let n = (dout - din * din.dot(dout)).normalized();
-        let start = v - din * tl;
-        let c = start + n * rr;
-        let k = ((segs as f64 * phi / TAU).ceil() as usize).max(2);
-        for j in 0..=k {
-            let t = phi * j as f64 / k as f64;
-            out.push(c - n * (rr * t.cos()) + din * (rr * t.sin()));
-        }
-    }
-    out.push(pts[pts.len() - 1]);
-    // legs used up by two arcs leave repeated points
-    out.dedup_by(|x, y| (*x - *y).len() < 1e-9);
-    out
-}
-
 #[path = "curved.rs"]
 pub(super) mod curved;
 
-/// Path points and clauses for the curved sweep: when `curve`, `bulge`, `helix`, `up` or `closed`
-/// is given, or a plain path changes by one twist, one scale or one end outline of a solid kind.
-fn curved_parts(
-    profile: &Profile,
-    path: &[outline::Item<3>],
-    vary: &Vary,
-    more: Option<&super::SweepMore>,
-    name: &str,
-) -> Result<Option<(Vec<[Expr; 3]>, super::SweepMore)>, FamilyError> {
-    let solid = |p: &Profile| !matches!(p, Profile::Ring(_) | Profile::Frame(_));
-    let simple = vary.at.is_empty()
-        && vary.scale.len() <= 1
-        && !vary.upright
-        && vary.more.len() <= 1
-        && vary.more.iter().all(|q| solid(profile) && solid(q));
-    let pts = outline::plain(path);
-    if more.is_none() && (vary.is_empty() || !simple || pts.is_none()) {
-        return Ok(None);
-    }
-    let Some(pts) = pts.filter(|_| simple) else {
-        return Err(gerr(name, "curve, bulge, helix, up and closed take path points (no arc or via), one or two solid outlines, one scale and no at() or upright"));
-    };
-    let mut m = more.cloned().unwrap_or_default();
-    m.twist = vary.twist.clone();
-    m.scale = vary.scale.first().cloned();
-    m.end = vary.more.first().cloned();
-    Ok(Some((pts, m)))
-}
 
 /// Mesh accumulator for a single body.
 #[derive(Default)]
@@ -1098,118 +1032,7 @@ fn shape(
             th * p.area * p.centroid.x
         }
         Shape::Sweep { profile, path, bend, vary, edges, more } => {
-            if let Some((pts, cm)) = curved_parts(profile, path, vary, more.as_deref(), name)? {
-                if edges.is_some() {
-                    return Err(gerr(name, "edges round a sweep of one outline along path points; leave out curve, bulge, helix, up, closed, twist, scale and a second outline"));
-                }
-                let v = curved::build(&mut m, &mut plan, profile, &pts, bend.as_ref(), &cm, r, lod, name)?;
-                return Ok((m, v, plan));
-            }
-            if !vary.is_empty() {
-                if edges.is_some() {
-                    return Err(gerr(name, "edges round a sweep of one outline; a changing sweep takes round or chamfer on its outlines"));
-                }
-                m = changing_sweep(profile, path, bend.as_ref(), vary, r, lod.segments(), name)?.0;
-                bbox_rect(&m, &mut plan);
-                // one fixed fine mesh, so the volume is the same at every level of detail
-                let (fine, exact) = changing_sweep(profile, path, bend.as_ref(), vary, r, 96, name)?;
-                return Ok((m, fine.volume() * exact, plan));
-            }
-            let mut p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
-            let mut pts = vec![];
-            match outline::plain(path) {
-                Some(p) => {
-                    for q in &p {
-                        pts.push(v3(l(&q[0])?, l(&q[1])?, l(&q[2])?));
-                    }
-                }
-                None => pts = outline::track(path, r, lod.segments(), false, name)?.pts,
-            }
-            if pts.len() < 2 {
-                return Err(gerr(name, "path needs 2 or more points"));
-            }
-            if let Some(e) = edges {
-                let ru = rule(e, r, name)?;
-                let len: f64 = pts.windows(2).map(|w| (w[1] - w[0]).len()).sum();
-                if cornered(profile) && ru.sides(None, len) {
-                    side_corners(&mut p, &ru, lod.segments(), name);
-                }
-            }
-            if let Some(b) = bend {
-                let rad = l(b)?;
-                if rad.is_nan() || rad < 0.0 {
-                    return Err(gerr(name, format!("bend radius must be 0 or more, got {rad}")));
-                }
-                pts = bent(&pts, rad, lod.segments());
-            }
-            if pts.len() * (p.pts.len() + p.hole.len()) > MAX_SWEPT {
-                return Err(gerr(name, format!(
-                    "the sweep has {} points along the path and {} in the outline, {MAX_SWEPT} together is the limit; use a simpler outline or fewer turns",
-                    pts.len(), p.pts.len() + p.hole.len()
-                )));
-            }
-            let mut dirs = vec![];
-            for w in pts.windows(2) {
-                let d = w[1] - w[0];
-                if d.len() < 1e-9 {
-                    return Err(gerr(name, "path has a zero-length segment"));
-                }
-                dirs.push(d.normalized());
-            }
-            let d0 = dirs[0];
-            let up = v3(0.0, 0.0, 1.0);
-            let mut s = up.cross(d0);
-            if s.len() < 1e-9 {
-                s = v3(0.0, -1.0, 0.0).cross(d0) * -1.0;
-            }
-            let mut s = s.normalized();
-            let mut w = d0.cross(s);
-            let mut rings: Vec<Vec<u32>> = vec![];
-            let mut holes: Vec<Vec<u32>> = vec![];
-            for (i, &v) in pts.iter().enumerate() {
-                let din = if i == 0 { dirs[0] } else { dirs[i - 1] };
-                let dout = dirs.get(i).copied().unwrap_or(din);
-                let t = din + dout;
-                if t.len() < 1e-9 {
-                    return Err(gerr(name, "path folds back on itself"));
-                }
-                let t = t.normalized();
-                let mut on_joint = |q: &V2| {
-                    let pp = v + s * q.x + w * q.y;
-                    // projection along the incoming direction onto the joint plane
-                    let k = (pp - v).dot(t) / din.dot(t);
-                    m.v(pp - din * k)
-                };
-                let ring: Vec<u32> = p.pts.iter().map(&mut on_joint).collect();
-                let hole: Vec<u32> = p.hole.iter().map(&mut on_joint).collect();
-                rings.push(ring);
-                holes.push(hole);
-                // ring i lies in the frame of incoming segment i−1: carry it over to segment i
-                if i >= 1 && i < dirs.len() {
-                    s = rotate_to(dirs[i - 1], dirs[i], s);
-                    w = rotate_to(dirs[i - 1], dirs[i], w);
-                }
-            }
-            let (first, last) = (rings[0].clone(), rings[rings.len() - 1].clone());
-            if p.hole.is_empty() {
-                m.cap(&p.pts, &first, true);
-                m.cap(&p.pts, &last, false);
-            } else {
-                let (h0, h1) = (holes[0].clone(), holes[holes.len() - 1].clone());
-                ring_cap(&mut m, &p.pts, &first, &p.hole, &h0, true);
-                ring_cap(&mut m, &p.pts, &last, &p.hole, &h1, false);
-            }
-            for k in 0..rings.len() - 1 {
-                let (a, b) = (rings[k].clone(), rings[k + 1].clone());
-                sides(&mut m, &a, &b);
-                if !p.hole.is_empty() {
-                    let (a, b) = (holes[k].clone(), holes[k + 1].clone());
-                    sides(&mut m, &b, &a);
-                }
-            }
-            bbox_rect(&m, &mut plan);
-            let ap = poly::area(&p.pts) - poly::area(&p.hole);
-            m.volume() * p.area / ap
+            curved::build(&mut m, &mut plan, profile, path, bend.as_ref(), vary, edges.as_ref(), more.as_deref(), r, lod, name)?
         }
         Shape::Blend {
             bottom,
@@ -1477,98 +1300,6 @@ fn shape(
         }
     };
     Ok((m, vol, plan))
-}
-
-/// Body of a component timeline: parameters named like family parameters take their resolved
-/// values. One shared node cache, so instances differing in one value rebuild only what
-/// depends on it.
-/// Mesh of a sweep whose outline changes on the way, and the exact area of its outlines over
-/// the area of their chords.
-fn changing_sweep(
-    profile: &Profile,
-    path: &[outline::Item<3>],
-    bend: Option<&Expr>,
-    vary: &Vary,
-    r: &Resolved,
-    segments: usize,
-    name: &str,
-) -> Result<(Mb, f64), FamilyError> {
-    let all: Vec<&Profile> = std::iter::once(profile).chain(&vary.more).collect();
-    let seg = seg_for(&all, r, segments, name)?;
-    let profs = all.iter().map(|p| prof(p, r, seg, name)).collect::<Result<Vec<Prof>, _>>()?;
-    let hollow = !profs[0].hole.is_empty();
-    if profs.iter().any(|p| p.hole.is_empty() == hollow) {
-        return Err(gerr(name, "a sweep joins solid outlines or hollow ones (ring, frame), not both"));
-    }
-    let mut lines: Vec<Vec<V2>> = profs.iter().flat_map(|p| [p.pts.clone(), p.hole.clone()]).filter(|p| !p.is_empty()).collect();
-    let alike = all.windows(2).all(|w| same_kind(w[0], w[1])) && lines.windows(2).all(|w| w[0].len() == w[1].len());
-    if !alike {
-        lines = sweep::matched(&lines);
-    }
-    let (outer, inner): (Vec<Vec<V2>>, Vec<Vec<V2>>) = match hollow {
-        true => lines.chunks(2).map(|c| (c[0].clone(), c[1].clone())).unzip(),
-        false => (lines, vec![]),
-    };
-    let mut pts = outline::track(path, r, segments, false, name)?.pts;
-    if let Some(b) = bend {
-        let rad = num(b, r, LENGTH, name)?;
-        if rad.is_nan() || rad < 0.0 {
-            return Err(gerr(name, format!("bend radius must be 0 or more, got {rad}")));
-        }
-        pts = bent(&pts, rad, segments);
-    }
-    if pts.len() < 2 {
-        return Err(gerr(name, "path needs 2 or more points"));
-    }
-    let n = |e: &Expr| num(e, r, NUMBER, name);
-    let at = match vary.at.is_empty() {
-        true => (0..outer.len()).map(|k| k as f64 / (outer.len() - 1).max(1) as f64).collect(),
-        false => vary.at.iter().map(n).collect::<Result<Vec<f64>, _>>()?,
-    };
-    if outer.len() > 1 && (at[0].abs() > 1e-9 || (at[at.len() - 1] - 1.0).abs() > 1e-9 || at.windows(2).any(|w| w[1] - w[0] < 1e-4)) {
-        return Err(gerr(name, "at() grows from 0 at the start of the path to 1 at its end, one number for each outline"));
-    }
-    let mut scale = vary.scale.iter().map(n).collect::<Result<Vec<f64>, _>>()?;
-    if scale.len() == 1 {
-        scale.insert(0, 1.0);
-    }
-    if scale.iter().any(|s| !(1e-3..=1e3).contains(s)) {
-        return Err(gerr(name, "scale() takes numbers from 0.001 to 1000: 1 keeps the size, 0.5 halves it"));
-    }
-    let twist = vary.twist.as_ref().map_or(Ok(0.0), |e| num(e, r, ANGLE, name))?;
-    if twist.abs() > 200.0 * TAU {
-        return Err(gerr(name, "twist is the turn over the whole path, at most 200 turns"));
-    }
-    let run = |sections: &[Vec<V2>]| {
-        let run = sweep::Run { path: &pts, sections, at: &at, scale: &scale, twist, upright: vary.upright, steps: segments };
-        run.rings().map_err(|e| gerr(name, e))
-    };
-    let rings = run(&outer)?;
-    let holes = if hollow { run(&inner)? } else { vec![] };
-    let size = (rings.len() + holes.len()) * outer[0].len();
-    if size > MAX_SWEPT {
-        return Err(gerr(name, format!("the sweep has {size} points, {MAX_SWEPT} is the limit; use a simpler outline or fewer turns")));
-    }
-    let mut m = Mb::default();
-    let mut put = |rings: &[(Vec<V2>, Vec<V3>)]| -> Vec<Vec<u32>> { rings.iter().map(|(_, r)| r.iter().map(|p| m.v(*p)).collect()).collect() };
-    let (ids, inside) = (put(&rings), put(&holes));
-    let last = ids.len() - 1;
-    if hollow {
-        annulus(&mut m, &ids[0], &inside[0], true);
-        annulus(&mut m, &ids[last], &inside[last], false);
-    } else {
-        for (k, flip) in [(0, true), (last, false)] {
-            if alike {
-                m.cap(&rings[k].0, &ids[k], flip);
-            } else if !m.cap_all(&rings[k].0, &ids[k], flip) {
-                return Err(gerr(name, "an end outline crosses itself"));
-            }
-        }
-    }
-    ids.windows(2).for_each(|w| warped(&mut m, &w[0], &w[1]));
-    inside.windows(2).for_each(|w| warped(&mut m, &w[1], &w[0]));
-    let exact: f64 = profs.iter().map(|p| p.area / (poly::area(&p.pts) - poly::area(&p.hole))).sum::<f64>() / profs.len() as f64;
-    Ok((m, exact))
 }
 
 /// Outlines whose points answer one another in order.

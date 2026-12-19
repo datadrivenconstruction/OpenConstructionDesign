@@ -391,16 +391,13 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             return Err(rej(&p("helix"), "helix is [radius, pitch, turns] or [radius, pitch, turns, cx, cy, z0]"));
         }
         let more = define::SweepDef {
-            end: None,
             curve: opt_text(o.get("curve"), &p("curve"))?,
             bulge: list("bulge")?,
             helix,
-            twist: None,
             up: match o.get("up") {
                 None | Some(J::Null) => None,
                 v => Some(exprs::<3>(v, &p("up"))?),
             },
-            scale: None,
             closed: o.get("closed").and_then(|v| v.as_bool()).unwrap_or(false),
         };
         let path = match o.get("path") {

@@ -495,8 +495,7 @@ pub enum PathCurve {
     Spline,
 }
 
-/// Sweep clauses beyond profile, path and bend: `curve`, `bulge`, `helix`, `twist`, `up`,
-/// `scale`, a second (end) outline and `closed`.
+/// Sweep clauses beyond outlines, path, bend and `Vary`: `curve`, `bulge`, `helix`, `up`, `closed`.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SweepMore {
     pub curve: PathCurve,
@@ -504,24 +503,15 @@ pub struct SweepMore {
     pub bulge: Vec<Expr>,
     /// `helix(r, pitch, turns[, cx, cy, z0])` instead of a path: about a vertical axis.
     pub helix: Vec<Expr>,
-    /// Turn of the section about the path from start to end.
-    pub twist: Option<Expr>,
     /// Direction the section's v axis starts from (default +z).
     pub up: Option<[Expr; 3]>,
-    /// Size of the section at the end over its size at the start, linear along the path.
-    pub scale: Option<Expr>,
-    /// Outline at the end, blended linearly from the first one.
-    pub end: Option<Profile>,
     /// The path is a loop: no caps, the last point joins the first.
     pub closed: bool,
 }
 
 impl SweepMore {
     fn exprs(&self) -> Vec<&Expr> {
-        let mut v: Vec<&Expr> = self.bulge.iter().chain(&self.helix).chain(&self.twist).chain(self.up.iter().flatten()).collect();
-        v.extend(self.scale.iter());
-        v.extend(self.end.iter().flat_map(|p| p.exprs()));
-        v
+        self.bulge.iter().chain(&self.helix).chain(self.up.iter().flatten()).collect()
     }
 }
 

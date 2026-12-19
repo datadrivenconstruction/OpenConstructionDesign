@@ -143,9 +143,32 @@ fn a_tapered_twisted_or_blended_section_has_its_exact_volume() {
     assert!(b.mesh.is_watertight());
     let (v, mesh) = vols(arm, Lod::Fine);
     rel(mesh, v, 3e-3);
-    // a round outline blended into a square one of the same point count
-    let e = err("sweep T circle(0, 0, 10mm) rect(-10mm, -10mm, 10mm, 10mm) path(0,0,0, 1m,0,0)");
-    assert!(e.contains("one kind"), "{e}");
+    // a round outline blended into a square one: matched point by point along their bearings
+    let blend = "sweep T circle(0, 0, 10mm) rect(-10mm, -10mm, 10mm, 10mm) path(0,0,0, 1m,0,0)";
+    for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+        assert!(built(blend, lod).unwrap().mesh.is_watertight(), "{lod:?}");
+    }
+    let (v, mesh) = vols(blend, Lod::Fine);
+    assert!(v > PI * 1e-4 && v < 4e-4, "{v} between the circle and the square prisms");
+    // exact: the radius at bearing t runs linearly from the circle's to the square's
+    let n = 36_000;
+    let area = |u: f64| {
+        (0..n)
+            .map(|k| {
+                let t = (k as f64 + 0.5) / n as f64 * 2.0 * PI;
+                let d = 0.01 / t.cos().abs().max(t.sin().abs());
+                let rho = (1.0 - u) * 0.01 + u * d;
+                0.5 * rho * rho * 2.0 * PI / n as f64
+            })
+            .sum::<f64>()
+    };
+    // A(u) is quadratic in u: Simpson is exact
+    let exact = (area(0.0) + 4.0 * area(0.5) + area(1.0)) / 6.0;
+    rel(v, exact, 5e-3);
+    rel(mesh, exact, 5e-3);
+    // a solid outline does not blend into a hollow one
+    let e = err("sweep T circle(0, 0, 10mm) ring(0, 0, 10mm, 5mm) path(0,0,0, 1m,0,0)");
+    assert!(e.contains("one kind") && e.contains("solid outlines or hollow ones"), "{e}");
 }
 
 #[test]
