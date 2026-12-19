@@ -12,6 +12,15 @@ shot office5_services.png
 cam 9,-9,16 15,10,9
 frames 30
 shot office5_close.png
+cam 15,-22,8 15,10,8
+frames 30
+shot office5_side.png
+cam 10,2,7.5 17,11,6
+frames 30
+shot office5_near.png
+cam 44,10,8 25,10,8
+frames 30
+shot office5_end.png
 level Level 2
 fit
 frames 10
