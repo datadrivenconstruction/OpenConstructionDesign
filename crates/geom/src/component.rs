@@ -2106,7 +2106,11 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let shape = match head {
         "loft" if skin => {
             let sections: Vec<Profile> = (0..need).map(|_| p()).collect();
-            let form = SkinForm::Loft { sections: sections.clone(), at: heights.clone(), guide: path.take(), smooth };
+            let guide = match path.take() {
+                Some(g) => Some(outline::plain(&g).ok_or_else(|| "a loft guide path() takes points only, no arcs or curves".to_string())?),
+                None => None,
+            };
+            let form = SkinForm::Loft { sections: sections.clone(), at: heights.clone(), guide, smooth };
             let skin = Some(Box::new(Skin { form, open, thick, side, cap }));
             Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin }
         }
