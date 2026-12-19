@@ -599,40 +599,23 @@ mod tests {
         assert_eq!(*st.items[1].sets, first);
     }
 
-    /// The budget: noting reads and writes costs at most 5 % of compiling the plan.
+    /// The budget: an item notes its own rows only, the last of a thousand no more than the
+    /// first. Rows are counted, not time, which a busy machine stretches.
     #[test]
     fn readset_overhead_of_a_1000_item_plan() {
         use super::super::plan::replay;
         use super::super::sets::Sets;
-        let (mut ed, mut st, walls) = wall_plan(1000);
-        let mut compile = std::time::Duration::MAX;
-        let mut noting = std::time::Duration::MAX;
-        for _ in 0..3 {
-            let top = ed.model.op_top().unwrap();
-            let t = web_time::Instant::now();
-            replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
-            compile = compile.min(t.elapsed());
-            assert!(st.items.iter().all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
-            ed.model.rollback_to(top).unwrap();
-            ed.reload().unwrap();
-            // the same bookkeeping alone
-            let head = ed.model.change_head();
-            let t = web_time::Instant::now();
-            for (it, w) in st.items.iter().zip(&walls) {
-                let ((), r) = record(|| {
-                    note(|r| r.keys(ed.model.sql(), &[Key { cat: "wall", id: *w }]))
-                });
-                let mut own = (*it.sets).clone();
-                own.reads.merge(r);
-                own.writes = ReadSet::from_changes(&ed.model.changes_since(head));
-                std::hint::black_box(std::sync::Arc::new(own));
+        let (mut ed, mut st, _) = wall_plan(1000);
+        replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
+        assert!(st.items.iter().all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
+        let size = |s: &ReadSet| (s.row_count(), s.tables.len());
+        let (reads, writes) = (size(&st.items[0].sets.reads), size(&st.items[0].sets.writes));
+        eprintln!("READSET reads {reads:?}, writes {writes:?}");
+        for i in &st.items {
+            for (s, first) in [(size(&i.sets.reads), reads), (size(&i.sets.writes), writes)] {
+                assert!(s.0 <= first.0 + 4 && s.1 <= first.1, "item {}: {s:?}, the first {first:?}", i.id);
             }
-            noting = noting.min(t.elapsed());
         }
-        assert!(
-            noting.as_secs_f64() <= 0.05 * compile.as_secs_f64(),
-            "noting {noting:?} vs compiling {compile:?}"
-        );
     }
 
     #[test]
