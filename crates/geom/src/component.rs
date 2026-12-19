@@ -20,6 +20,9 @@
 //! extrude Arm rect(0, -8mm, 120mm, 8mm) z(80mm, 86mm) turn(Angle, 0, 0)  # turned in plan by a parameter
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
+//! loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm) smooth(3)  # any outlines: smooth(1|2|3), path(x,y,z per outline)
+//! loft Shade circle(0,0,R) circle(0,0,r) z(0, H) thick(3mm) side(in) cap(first)  # sheet: side(out|in|both), open poly(...)
+//! revolve Canopy poly(2m,0, 2m,3m) open axis(0, 0) angle(90deg) thick(80mm)  # or axis(x,y,z, dx,dy,dz)
 //! symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
 //! connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
 //! mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
@@ -77,6 +80,8 @@ pub mod sweep;
 mod sweep_tests;
 #[cfg(test)]
 mod smooth_tests;
+#[cfg(test)]
+mod skin_tests;
 #[cfg(test)]
 mod pattern_tests;
 pub mod source;
@@ -373,6 +378,8 @@ pub enum Shape {
         axis: [Expr; 2],
         angle: Expr,
         dir: Axis,
+        /// About any axis or as a sheet: built on the surface kernel instead.
+        skin: Option<Box<Skin>>,
     },
     /// Profile (u, v) in the plane normal to the path; u is left, v is up; joints are mitred on the bisector.
     Sweep {
@@ -402,6 +409,8 @@ pub enum Shape {
         chamfer: bool,
         /// Wall, then the floor when it differs: 0 leaves both ends open. Empty: a full body.
         shell: Vec<Expr>,
+        /// Outlines of any kind, a guide, a degree or a sheet: built on the surface kernel instead.
+        skin: Option<Box<Skin>>,
     },
     /// Free-form mesh from the insertion point; `scale(sx, sy, sz)` (numbers, usually
     /// `Width / 900mm`) stretches it about the insertion point.
@@ -426,6 +435,57 @@ pub enum Shape {
         leaf: Expr,
         seed: Expr,
     },
+}
+
+/// A loft or revolve on the exact surface kernel, tessellated by chord tolerance: a loft
+/// through outlines of any kind (`smooth`, `path`), a revolve about any axis
+/// (`axis(x, y, z, dx, dy, dz)`). Closed body, or with `thick(t)` a sheet offset
+/// `side(out|in|both)`; out is away from the middle of the skin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Skin {
+    pub form: SkinForm,
+    pub open: bool,
+    pub thick: Option<Expr>,
+    pub side: Side,
+    /// `cap(first|last|both)`: a thick skin closed at that end outline.
+    pub cap: [bool; 2],
+}
+
+impl Skin {
+    fn exprs(&self) -> Vec<&Expr> {
+        let mut v: Vec<&Expr> = match &self.form {
+            SkinForm::Loft { sections, at, guide, smooth } => {
+                let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
+                v.extend(at.iter().chain(guide.iter().flatten().flatten()).chain(smooth));
+                v
+            }
+            SkinForm::Revolve { profile, axis, angle } => {
+                let mut v = profile.exprs();
+                v.extend(axis.iter().chain([angle]));
+                v
+            }
+        };
+        v.extend(&self.thick);
+        v
+    }
+}
+
+/// Surface of a [`Skin`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum SkinForm {
+    /// Outlines placed at heights `at` along `dir`, or with their origins on the `guide` points;
+    /// `smooth` is the degree across them (1 straight, 3 default).
+    Loft { sections: Vec<Profile>, at: Vec<Expr>, guide: Option<Vec<[Expr; 3]>>, smooth: Option<Expr> },
+    /// Profile (r, h) about `axis`: 2 values as in `Revolve`, or a point and a direction (6).
+    Revolve { profile: Profile, axis: Vec<Expr>, angle: Expr },
+}
+
+/// Which way `thick(t)` offsets a skin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Out,
+    In,
+    Both,
 }
 
 /// Visibility: detail-level bits (1 coarse, 2 medium, 4 fine) and view bits (8 plan, 16 3d, 32 elev).
@@ -945,7 +1005,7 @@ fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
         "poly" => {
             let items = outline::parse::<2>("poly", &split_top(a))?;
             match outline::plain(&items) {
-                Some(p) if p.len() < 3 => return Err("poly() needs at least 3 points".into()),
+                Some(p) if p.len() < 2 => return Err("poly() needs at least 2 points (3 for an outline)".into()),
                 Some(p) => Profile::Poly(p),
                 None => Profile::Line(items),
             }
@@ -1830,11 +1890,13 @@ impl Solid {
                 profile,
                 axis,
                 angle,
+                skin,
                 ..
             } => {
                 let mut v = profile.exprs();
                 v.extend(axis.iter());
                 v.push(angle);
+                v.extend(skin.iter().flat_map(|k| k.exprs()));
                 v
             }
             Shape::Sweep { profile, path, bend, vary } => {
@@ -1853,9 +1915,10 @@ impl Solid {
                 v.extend(range.iter());
                 v
             }
-            Shape::Loft { sections, at, round, shell, .. } => {
+            Shape::Loft { sections, at, round, shell, skin, .. } => {
                 let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
                 v.extend(at.iter().chain(round).chain(shell));
+                v.extend(skin.iter().flat_map(|k| k.exprs()));
                 v
             }
             Shape::Mesh { scale, .. } => scale.iter().flatten().collect(),
@@ -1905,6 +1968,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let (mut data, mut scale, mut tl) = (None, None, None);
     let (mut heights, mut round, mut shell) = (vec![], vec![], vec![]);
     let mut chamfer = false;
+    let (mut smooth, mut thick, mut side, mut cap, mut open, mut ax6) = (None, None, Side::Out, [false, false], false, None);
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut cuts: Option<Vec<String>> = None;
@@ -1917,6 +1981,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             ("upright", None) if head == "sweep" => vary.upright = true,
             ("void", None) => void = true,
             ("alt", None) => alt = true,
+            ("open", None) if matches!(head, "loft" | "revolve") => open = true,
             (w, Some(a)) => {
                 if let Some(p) = profile(w, a)? {
                     profs.push(p);
@@ -1945,6 +2010,25 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                             return Err("shell(wall) leaves a floor as thick as the wall, shell(wall, floor) another one; floor 0 opens both ends".into());
                         }
                     }
+                    "smooth" if head == "loft" => smooth = Some(ex(a)?),
+                    "thick" if matches!(head, "loft" | "revolve") => thick = Some(ex(a)?),
+                    "side" if matches!(head, "loft" | "revolve") => {
+                        side = match a.trim() {
+                            "out" => Side::Out,
+                            "in" => Side::In,
+                            "both" => Side::Both,
+                            o => return Err(format!("side({o}): use side(out), side(in) or side(both)")),
+                        }
+                    }
+                    "cap" if matches!(head, "loft" | "revolve") => {
+                        cap = match a.trim() {
+                            "first" => [true, false],
+                            "last" => [false, true],
+                            "both" => [true, true],
+                            o => return Err(format!("cap({o}): use cap(first), cap(last) or cap(both)")),
+                        }
+                    }
+                    "axis" if head == "revolve" && split_top(a).len() == 6 => ax6 = Some(exprs::<6>(w, a)?.to_vec()),
                     "z" | "range" => range = Some(exprs::<2>(w, a)?),
                     "dir" => dir = axis(a)?,
                     "axis" => ax = Some(exprs::<2>(w, a)?),
@@ -1993,10 +2077,10 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
                 }
             }
-            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright")),
+            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright, open (loft, revolve)")),
         }
     }
     let need = match head {
@@ -2015,18 +2099,38 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     }
     let mut pr = profs.into_iter();
     let mut p = || pr.next().expect("profile");
+    let skin = open || thick.is_some() || cap != [false, false] || smooth.is_some() || ax6.is_some() || (head == "loft" && path.is_some());
+    if skin && (!round.is_empty() || !shell.is_empty()) {
+        return Err(format!("{head}: round(), chamfer() and shell() are for a loft of one outline kind; thick(t) makes a sheet"));
+    }
     let shape = match head {
+        "loft" if skin => {
+            let sections: Vec<Profile> = (0..need).map(|_| p()).collect();
+            let form = SkinForm::Loft { sections: sections.clone(), at: heights.clone(), guide: path.take(), smooth };
+            let skin = Some(Box::new(Skin { form, open, thick, side, cap }));
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin }
+        }
+        "revolve" if skin => {
+            let zero = || Expr::Num(expr::q(0.0, LENGTH));
+            let two = ax.clone().unwrap_or_else(|| [zero(), zero()]);
+            let axis = ax6.unwrap_or_else(|| two.to_vec());
+            let angle = angle.take().unwrap_or(Expr::Num(expr::q(2.0 * std::f64::consts::PI, ANGLE)));
+            let profile = p();
+            let form = SkinForm::Revolve { profile: profile.clone(), axis, angle: angle.clone() };
+            let skin = Some(Box::new(Skin { form, open, thick, side, cap }));
+            Shape::Revolve { profile, axis: two, angle, dir, skin }
+        }
         "loft" => {
             let sections: Vec<Profile> = (0..need).map(|_| p()).collect();
             if heights.len() != need {
                 return Err(format!("loft needs one height per outline: z() has {}, outlines {need}", heights.len()));
             }
-            Shape::Loft { sections, at: heights, dir, round, chamfer, shell }
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin: None }
         }
         "extrude" if !round.is_empty() || !shell.is_empty() => {
             let s = p();
             let at = range.ok_or("extrude needs z(a, b)")?.to_vec();
-            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell }
+            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell, skin: None }
         }
         "extrude" => Shape::Extrude {
             profile: p(),
@@ -2043,6 +2147,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             }),
             angle: angle.unwrap_or(Expr::Num(expr::q(2.0 * std::f64::consts::PI, ANGLE))),
             dir,
+            skin: None,
         },
         "mesh" => Shape::Mesh {
             body: data.ok_or("mesh needs data(...)")?,

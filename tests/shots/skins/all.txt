@@ -1,0 +1,56 @@
+# freeform skins: loft, partial revolve, thick sheets, a big smooth ring
+size 1100x700
+look-demo Skin Vase medium
+run view.3d
+wait 2
+frames 20
+shot skin_vase_medium.png
+reset
+look-demo Skin Vase fine
+run view.3d
+wait 2
+frames 20
+shot skin_vase_fine.png
+reset
+look-demo Skin Basin medium
+run view.3d
+wait 2
+frames 20
+shot skin_basin_medium.png
+reset
+look-demo Skin Basin fine
+run view.3d
+wait 2
+frames 20
+shot skin_basin_fine.png
+reset
+look-demo Skin Baluster medium
+run view.3d
+wait 2
+frames 20
+shot skin_baluster_medium.png
+reset
+look-demo Skin Baluster fine
+run view.3d
+wait 2
+frames 20
+shot skin_baluster_fine.png
+reset
+look-demo Skin Canopy medium
+run view.3d
+wait 2
+frames 20
+shot skin_canopy_medium.png
+reset
+look-demo Skin Canopy fine
+run view.3d
+wait 2
+frames 20
+shot skin_canopy_fine.png
+reset
+look-demo Skin Ring fine
+run view.3d
+wait 2
+frames 20
+shot skin_ring_fine.png
+reset

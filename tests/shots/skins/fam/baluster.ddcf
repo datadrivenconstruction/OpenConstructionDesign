@@ -1,0 +1,6 @@
+family Skin Baluster
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+revolve Baluster poly(0,0, 60mm,0, 60mm,40mm, 35mm,80mm, 55mm,300mm, 30mm,600mm, 45mm,700mm, 0,700mm) axis(0, 0, 0, 0, 0, 1) angle(270deg) mat("Concrete")
