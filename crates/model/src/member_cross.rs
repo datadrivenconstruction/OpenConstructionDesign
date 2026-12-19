@@ -21,12 +21,12 @@ pub struct Crossing {
     pub at: [f64; 3],
 }
 
-struct Axis {
-    a: P,
-    b: P,
+pub(crate) struct Axis {
+    pub(crate) a: P,
+    pub(crate) b: P,
     /// How far from the axis the body reaches, m.
-    reach: f64,
-    brace: bool,
+    pub(crate) reach: f64,
+    pub(crate) brace: bool,
 }
 
 fn sub(a: P, b: P) -> P {
@@ -76,13 +76,24 @@ fn closest(p1: P, q1: P, p2: P, q2: P) -> (f64, f64, f64) {
     (dot(d, d).sqrt(), s, t)
 }
 
+/// Two members that meet (an end of one within reach of the other's axis) or the two bars of an
+/// X, which cross in the middle by design: their overlap is a joint, no crossing.
+pub(crate) fn joined(x: &Axis, y: &Axis) -> bool {
+    let near = |p: P, o: &Axis| closest(p, p, o.a, o.b).0 <= o.reach;
+    if near(x.a, y) || near(x.b, y) || near(y.a, x) || near(y.b, x) {
+        return true;
+    }
+    let (_, s, t) = closest(x.a, x.b, y.a, y.b);
+    x.brace && y.brace && (0.2..=0.8).contains(&s) && (0.2..=0.8).contains(&t)
+}
+
 fn body(m: &Mesh) -> Body {
     Body { pos: m.positions.iter().map(|p| [p.x, p.y, p.z]).collect(), tri: m.triangles.clone() }
 }
 
 impl Model {
     /// Axes of columns, beams and braces with the reach of their sections.
-    fn member_axes(&self) -> Result<HashMap<(&'static str, i64), Axis>, Error> {
+    pub(crate) fn member_axes(&self) -> Result<HashMap<(&'static str, i64), Axis>, Error> {
         let reach: HashMap<i64, f64> = self
             .member_types()?
             .into_iter()
@@ -143,12 +154,7 @@ impl Model {
         for h in hits.into_iter().filter(|h| h.host < h.link) {
             let (ka, kb) = (keys[h.host], keys[h.link]);
             let (Some(x), Some(y)) = (axes.get(&ka), axes.get(&kb)) else { continue };
-            let near = |p: P, o: &Axis| closest(p, p, o.a, o.b).0 <= o.reach;
-            if near(x.a, y) || near(x.b, y) || near(y.a, x) || near(y.b, x) {
-                continue;
-            }
-            let (_, s, t) = closest(x.a, x.b, y.a, y.b);
-            if x.brace && y.brace && (0.2..=0.8).contains(&s) && (0.2..=0.8).contains(&t) {
+            if joined(x, y) {
                 continue;
             }
             out.push(Crossing { a: ka, b: kb, at: [0, 1, 2].map(|i| (h.min[i] + h.max[i]) / 2.0) });

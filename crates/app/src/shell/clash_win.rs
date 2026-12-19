@@ -13,7 +13,7 @@ use std::sync::{mpsc, Arc};
 
 use ddc_geom::v2;
 use ddc_model::{
-    is_mep, BulkMode, BulkReport, ClashFix, ClashGroupKey, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, CLASH_CATS,
+    is_mep, BulkMode, BulkReport, ClashFix, ClashGroupKey, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, CLASH_CATS, CLASH_CORE, clash_cat_of,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, Scene, SceneMesh};
@@ -46,7 +46,7 @@ fn report_cmd(a: &mut EditorApp) {
 
 #[derive(Clone)]
 pub struct SideUi {
-    pub cats: [bool; 8],
+    pub cats: [bool; CLASH_CATS.len()],
     pub level: Option<i64>,
     pub selected: bool,
 }
@@ -54,14 +54,14 @@ pub struct SideUi {
 impl SideUi {
     fn new(mep: bool) -> Self {
         SideUi {
-            cats: std::array::from_fn(|i| is_mep(CLASH_CATS[i]) == mep),
+            cats: std::array::from_fn(|i| is_mep(CLASH_CATS[i]) == mep && (mep || i < CLASH_CORE)),
             level: None,
             selected: false,
         }
     }
     fn side(&self, sel: &[ElKey]) -> ClashSide {
         ClashSide {
-            cats: (0..8)
+            cats: (0..CLASH_CATS.len())
                 .filter(|&i| self.cats[i])
                 .map(|i| CLASH_CATS[i].to_string())
                 .collect(),
@@ -486,7 +486,7 @@ impl EditorApp {
             let hit = sel.iter().any(|k| {
                 CLASH_CATS
                     .iter()
-                    .position(|c| *c == k.0)
+                    .position(|c| *c == clash_cat_of(&k.0))
                     .is_some_and(|i| s.cats[i])
             });
             if s.selected && !hit {

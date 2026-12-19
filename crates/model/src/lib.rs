@@ -563,7 +563,7 @@ pub use mep::replace_mep_run;
 pub use mep::{
     insert_mep_run, is_mep, parse_points, points_text, ClashFix, ClashHit, ClashInput, ClashItem,
     ClashMerge, ClashParams, ClashSide, ClashStatus, ElKey, Fitting, MepClash, MepNetwork, MepNode,
-    MepPlanPrim, MepQty, MepSystem, RunSpec, SizeRow, WorldPort, CLASH_CATS,
+    MepPlanPrim, MepQty, MepSystem, RunSpec, SizeRow, WorldPort, CLASH_CATS, CLASH_CORE, clash_cat_of,
 };
 pub use mep::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGroupKey, GroupSide, GIVE_WAY, SLEEVE_STEP};
 pub use mep::{end_heading, with_end_heading, with_length as with_run_length};
