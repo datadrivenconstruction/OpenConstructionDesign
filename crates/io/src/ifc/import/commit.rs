@@ -865,6 +865,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         wl.push(id);
     }
     crate::ifc::laps::mark("c_walls");
+    let mut opening_ids: HashMap<usize, i64> = HashMap::new();
     for (i, o) in pl.openings.iter().enumerate() {
         if o.width <= 0.0 {
             continue;
@@ -891,6 +892,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
+        opening_ids.insert(i, id);
         lk.done("opening", i, id)?;
         lk.link_only("opening_fill", i, id)?;
         // the IfcDoorType / IfcWindowType of the fill names the opening's type
@@ -1117,6 +1119,12 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("comp", k, id)?;
         comp_ids.push(id);
+        if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
+            lk.snaps.watermark(db, "opening_comp")?;
+            lk.snaps.save(db, "opening_comp", "opening", *opening)?;
+            lk.snaps.save(db, "opening_comp", "comp", id)?;
+            exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
+        }
     }
     let mut systems: HashMap<&str, i64> = HashMap::new();
     for (k, m) in pl.meps.iter().enumerate() {

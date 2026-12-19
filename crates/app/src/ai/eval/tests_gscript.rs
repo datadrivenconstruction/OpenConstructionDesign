@@ -107,6 +107,14 @@ fn g_ids() -> Vec<String> {
     v
 }
 
+/// The scripted answers of the cases that have one.
+pub(super) fn scripted() -> impl Iterator<Item = (&'static str, Vec<Vec<Script>>)> {
+    BUILDS.iter().filter_map(|(id, b)| match b {
+        Steps(f) => Some((*id, f())),
+        _ => None,
+    })
+}
+
 /// A new G case must say how it is built; a stale row must go.
 #[test]
 fn every_g_case_says_how_it_is_built() {

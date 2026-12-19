@@ -46,6 +46,8 @@ pub struct ToolTime {
     pub longest: Duration,
     /// The start of the arguments of the longest call.
     pub args: String,
+    /// Time in all of the calls that did no work: a refusal, a Cancel or a stop by its time.
+    pub refused: Duration,
 }
 
 /// The start of a call's arguments, kept with its time.
@@ -160,6 +162,11 @@ pub const PLANT_HINT: &str = "For trees and plants use the bundled family \"Tree
 
 /// The call is over: nothing shows any more.
 pub fn end(slot: &Slot) {
+    end_as(slot, false);
+}
+
+/// [`end`]; `refused`: the call did no work.
+pub fn end_as(slot: &Slot, refused: bool) {
     if let Ok(mut g) = slot.lock() {
         *g = None;
     }
@@ -169,6 +176,9 @@ pub fn end(slot: &Slot) {
             let e = t.tools.entry(tool).or_default();
             e.calls += 1;
             e.total += took;
+            if refused {
+                e.refused += took;
+            }
             if took >= e.longest {
                 (e.longest, e.args) = (took, args);
             }
@@ -227,6 +237,12 @@ mod tests {
         assert!(current(&slot).is_some_and(|c| Arc::ptr_eq(&c, &p)));
         end(&slot);
         assert!(view_of(&slot).is_none() && current(&slot).is_none());
+        begin(&slot, "create_drawing_set");
+        std::thread::sleep(Duration::from_millis(2));
+        end_as(&slot, true);
+        let t = times(&slot)["create_drawing_set"].clone();
+        assert_eq!(t.calls, 2);
+        assert!(t.refused >= Duration::from_millis(2) && t.refused <= t.total, "{t:?}");
     }
 }
 

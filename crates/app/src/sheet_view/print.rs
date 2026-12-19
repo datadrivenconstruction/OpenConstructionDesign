@@ -212,6 +212,11 @@ impl PrintRun {
         self.job.step(ed, STEP_BUDGET)
     }
 
+    /// The sheet or step it is at.
+    pub fn at(&self) -> &str {
+        self.job.progress().2
+    }
+
     /// Sheets done of all.
     pub fn fraction(&self) -> f32 {
         let (done, total, _) = self.job.progress();
@@ -1040,6 +1045,37 @@ pub(super) fn print_window(
 mod tests {
     use super::*;
     use crate::jobs::Poll;
+
+    /// The window's job goes on with the sheets of its own project when another one opens.
+    #[test]
+    fn a_project_replaced_during_a_print_still_prints_its_sheets() {
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        a.ed = Editor::start_project().unwrap();
+        ddc_io::sheets::dset_fixture::build_into(&mut a.ed.model, 2).unwrap();
+        a.ed.reload().unwrap();
+        for n in ["S-1", "S-2"] {
+            a.ed.model.add_sheet(&SheetDef::new(n, "sheet")).unwrap();
+        }
+        let ids: Vec<i64> = a.ed.model.sheets().unwrap().iter().map(|s| s.0).collect();
+        let dir = std::env::temp_dir().join(format!("ddc_print_swap_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("set.pdf");
+        let mut p = Print::new(None);
+        p.start(plan_outputs(&a.ed, &p, &ids, &target));
+        a.ed.new_project().unwrap();
+        assert!(a.ed.model.sheets().unwrap().is_empty());
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        let mut keep = true;
+        while p.job.is_some() {
+            assert!(std::time::Instant::now() < end, "the print did not end");
+            let _ = ctx.run(Default::default(), |ctx| keep = print_window(ctx, &mut a, false, &mut p));
+        }
+        assert!(!keep && p.msg.is_empty(), "a clean print closes the window: {}", p.msg);
+        assert!(std::fs::read(&target).unwrap().starts_with(b"%PDF"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The preview shows a colour fill (an area plan's categories) in its colour, as the PDF does.
     #[test]

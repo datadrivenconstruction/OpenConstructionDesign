@@ -54,6 +54,25 @@ fn an_edit_through_the_tool_appears_in_the_exported_ifc() {
     assert!(line(&ifc(&ed.model), "IFCMAPCONVERSION").is_none());
 }
 
+/// Some systems write the zone number in front of the easting; a coordinate past any map is refused.
+#[test]
+fn an_easting_with_its_zone_in_front_is_stored_and_one_past_any_map_is_not() {
+    for (e, crs) in [(32_691_000.0, "EPSG:4647"), (38_500_000.0, "EPSG:4526")] {
+        let mut ed = walls();
+        let args = json!({"title": "Zone", "eastings": e, "northings": 5335000.0, "crs": crs});
+        let (mut s, provider) = run(&mut ed, vec![tool("set_georef", args)]);
+        let results = tool_results(&provider);
+        assert!(results.iter().all(|r| !r.1), "{results:?}");
+        apply_and_check(&mut s, &mut ed);
+        let g = ed.model.site().unwrap();
+        assert_eq!((g.base.0, g.crs_code.as_str()), (e, crs));
+    }
+    let mut ed = walls();
+    let (_, provider) = run(&mut ed, vec![tool("set_georef", json!({"title": "Slip", "eastings": 3.2691e10}))]);
+    assert!(tool_results(&provider).iter().all(|r| r.1));
+    assert_eq!(ed.model.site().unwrap().base.0, 0.0);
+}
+
 #[test]
 fn a_value_the_model_refuses_or_that_changes_nothing_is_an_error() {
     let mut ed = walls();

@@ -114,6 +114,8 @@ pub mod gfx;
 pub mod gfx_bench;
 pub mod gfx_guard;
 pub mod gfx_ui;
+#[cfg(test)]
+mod doors_once_tests;
 pub mod gltf_export;
 pub mod mesh_io;
 pub mod doc_export;
@@ -357,6 +359,9 @@ pub fn start_lang() -> ddc_ui::i18n::Lang {
 
 /// UI language on this thread (a test may pin it, see `with_test_lang`).
 pub fn ui_lang() -> ddc_ui::i18n::Lang {
+    if let Some(l) = units::look() {
+        return l.lang;
+    }
     if ui_lang_now() {
         ddc_ui::i18n::Lang::Ru
     } else {
@@ -394,6 +399,9 @@ fn catalog() -> &'static ddc_ui::i18n::Catalog {
 }
 
 pub(crate) fn ui_lang_now() -> bool {
+    if let Some(l) = units::look() {
+        return l.lang == ddc_ui::i18n::Lang::Ru;
+    }
     #[cfg(test)]
     if let Some(ru) = LANG_HERE.with(std::cell::Cell::get) {
         return ru;

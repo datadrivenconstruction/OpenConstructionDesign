@@ -52,6 +52,8 @@ mod tests_receipt;
 #[cfg(test)]
 mod tests_shape;
 #[cfg(test)]
+mod tests_once;
+#[cfg(test)]
 mod tests_gsuite;
 #[cfg(test)]
 mod tests_recorded;

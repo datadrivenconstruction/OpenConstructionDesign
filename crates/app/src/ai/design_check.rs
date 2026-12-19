@@ -66,7 +66,7 @@ pub fn notes(m: &Model, made: &HashSet<ElKey>) -> Vec<String> {
     .into_iter()
     .map(|l| (true, format!("design {}", l.trim_start_matches("- "))))
     .collect();
-    let set = PackSet::embedded();
+    let set = PackSet::shipped();
     if let Some((pack, ctx)) = m.effective_norm_pack(&set, "en", None).ok().and_then(|id| {
         let pack = set.resolve(&id).ok()?;
         let country = m.project_country().unwrap_or_default();
