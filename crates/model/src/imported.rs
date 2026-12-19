@@ -130,6 +130,14 @@ impl Model {
         Ok(r.collect::<Result<_, _>>()?)
     }
 
+    /// Colour (0xRRGGBB) of the material of a body that came from a solid of a drawing.
+    pub fn drawing_body_color(&self, id: i64) -> Result<Option<u32>, Error> {
+        let sql = "SELECT t.color FROM prop p JOIN mesh_material a ON a.scope='element' AND a.key=CAST(p.ref AS TEXT) \
+             JOIN material t ON t.name=a.material WHERE p.kind='mesh' AND p.ref=?1 AND p.key='SourceKey' \
+             AND p.value GLOB 'solid:[0-9]*' AND t.color IS NOT NULL";
+        Ok(self.sql().prepare_cached(sql)?.query_row([id], |r| r.get(0)).optional()?)
+    }
+
     /// External (source, guid) of a row, if it was imported.
     pub fn ext_guid(&self, kind: &str, id: i64) -> Result<Option<(String, String)>, Error> {
         Ok(self
@@ -224,6 +232,12 @@ impl Model {
         })
     }
 }
+
+/// SQL: ids of the meshes that are solids of a drawing. They have their layer's colour, so they
+/// are drawn one by one and not as placements of a shared shape.
+pub(crate) const DRAWING_BODIES: &str = "SELECT p.ref FROM mesh_material a CROSS JOIN prop p \
+     ON p.kind='mesh' AND p.ref=CAST(a.key AS INTEGER) AND p.key='SourceKey' \
+     WHERE a.scope='element' AND p.value GLOB 'solid:[0-9]*'";
 
 /// One property write of [`Model::set_props`]: `value` None removes it.
 #[derive(Clone, Debug)]

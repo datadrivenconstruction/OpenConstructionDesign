@@ -309,6 +309,9 @@ fn a_solid_becomes_a_family_with_its_name_layer_and_material() {
     dxf::import_into(&mut m, &d).unwrap();
     let id: i64 = m.sql().query_row("SELECT id FROM mesh", [], |r| r.get(0)).unwrap();
     let items = [("mesh", id)];
+    assert_eq!(m.drawing_body_color(id).unwrap(), Some(0xFF0000));
+    m.mesh_cache_build(&mut |_, _| true).unwrap();
+    assert!(m.instanced_mesh_ids().unwrap().is_empty(), "drawn in its own colour");
     assert_eq!(m.family_name_for(&items).unwrap().as_deref(), Some("Valve"));
     let layer = |m: &ddc_model::Model| {
         let p = m.props("mesh", id).unwrap().into_iter().find(|p| p.0 == ddc_model::LAYER_KEY);

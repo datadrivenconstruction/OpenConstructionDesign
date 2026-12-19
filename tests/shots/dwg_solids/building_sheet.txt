@@ -1,0 +1,12 @@
+size 1366x900
+import ../tests/shots/dwg_solids/building.dxf
+import ../tests/shots/dwg_solids/building.dxf underlay
+fit
+frames 4
+wait 200
+shot plan.png
+drawing-set
+open-sheet 2
+frames 8
+wait 200
+shot sheet.png
