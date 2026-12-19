@@ -392,6 +392,7 @@ pub(super) fn placements<'p>(pat: impl Iterator<Item = &'p Pattern>, r: &Resolve
                 let d = if sweep.abs() >= TAU - 1e-9 { sweep / n as f64 } else { sweep / (n.max(2) - 1) as f64 };
                 (0..n).map(|k| Tf::turned(*ax, d * k as f64, c)).collect()
             }
+            Pattern::Along(_, path) => spread(count(&a[0])?, &outline::track(path, r, 720, false, name)?.pts, name)?,
             Pattern::Turn(_, ax) => {
                 let (th, c) = (num(&a[0], r, ANGLE, name)?, centre(*ax, l(&a[1])?, l(&a[2])?));
                 vec![Tf::turned(*ax, th, c)]
@@ -408,6 +409,47 @@ pub(super) fn placements<'p>(pat: impl Iterator<Item = &'p Pattern>, r: &Resolve
         }
     }
     Ok(out)
+}
+
+/// `n` places evenly over the length of a line, ends included (a closed line has no end), each
+/// turned in plan so that its x looks along the line.
+fn spread(n: usize, pts: &[V3], name: &str) -> Result<Vec<Tf>, FamilyError> {
+    let mut run = vec![0.0];
+    pts.windows(2).for_each(|w| run.push(run[run.len() - 1] + (w[1] - w[0]).len()));
+    let total = run[run.len() - 1];
+    if pts.len() < 2 || total < 1e-9 {
+        return Err(gerr(name, "along: the path has no length"));
+    }
+    let closed = (pts[pts.len() - 1] - pts[0]).len() < 1e-9;
+    let step = total / if closed { n } else { (n - 1).max(1) } as f64;
+    let last = pts.len() - 2;
+    let dir = |k: usize| (pts[k + 1] - pts[k]).normalized();
+    let mut yaw = 0.0;
+    let mut k = 0;
+    Ok((0..n)
+        .map(|i| {
+            let at = (step * i as f64).min(total);
+            while k < last && run[k + 1] <= at - 1e-9 {
+                k += 1;
+            }
+            let t = ((at - run[k]) / (run[k + 1] - run[k]).max(1e-12)).clamp(0.0, 1.0);
+            let next = match k < last {
+                true => Some(k + 1),
+                false => closed.then_some(0),
+            };
+            let d = match next {
+                Some(j) if t > 1.0 - 1e-9 => dir(k) + dir(j),
+                _ if closed && at < 1e-9 => dir(last) + dir(0),
+                _ => dir(k),
+            };
+            // straight up the copy keeps the way it faced
+            if d.x.hypot(d.y) > 1e-6 {
+                yaw = d.y.atan2(d.x);
+            }
+            let p = pts[k] + (pts[k + 1] - pts[k]) * t;
+            Tf::stood([p.x, p.y, p.z], yaw)
+        })
+        .collect())
 }
 
 fn placed(m: &Mb, outline: &[(V2, V2)], tf: &Tf) -> (Mb, Vec<(V2, V2)>) {

@@ -208,3 +208,14 @@ fn a_cut_names_parts_forms_and_groups() {
     assert!((volume(json!(["Lid"])) / (2.0 * plate - hole) - 1.0).abs() < 2e-3);
     assert!((volume(json!("all")) / (2.0 * plate - 2.0 * hole) - 1.0).abs() < 2e-3);
 }
+
+#[test]
+fn bare_numbers_along_a_path_take_their_units() {
+    let p = prepare(&json!({
+        "name": "Rail", "category": "generic", "unit": "mm",
+        "forms": [{"name": "Post", "extrude": {"circle": [0, 0, 10]}, "z": [0, 900], "pattern": "along(5, 1000, 0, 0, arc(90, 0, 0, z, 500), 0, 3000, 500)"}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    let text = p.def["forms"][0]["pattern"].as_str().unwrap().replace(' ', "");
+    assert_eq!(text, "along(5,1000mm,0,0,arc(90deg,0,0,z,500mm),0,3000mm,500mm)");
+}

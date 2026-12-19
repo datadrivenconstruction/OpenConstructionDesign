@@ -855,6 +855,10 @@ fn clause_kinds(w: &str) -> Option<&'static str> {
         "array" => "nlll",
         "grid" => "nnll",
         "polar" => "nlla",
+        "along" => "nl",
+        // between the points of `along`
+        "via" | "smooth" | "corner" => "l",
+        "arc" => "all-l",
         "turn" => "all",
         "move" => "lll",
         "mirror" | "flip" => "-l",
@@ -888,7 +892,13 @@ fn clause_units(s: &mut String, unit: Option<&str>, path: &str, out: &mut Vec<(S
             .iter()
             .enumerate()
             .map(|(k, a)| {
-                let u = match kinds.and_then(|x| x.as_bytes().get(k)) {
+                let kind = kinds.and_then(|x| x.as_bytes().get(k).or(x.as_bytes().last()));
+                if word == "along" && a.contains('(') {
+                    let mut a = a.to_string();
+                    clause_units(&mut a, unit, path, out);
+                    return a;
+                }
+                let u = match kind {
                     Some(b'l') => unit,
                     Some(b'a') => unit.map(|_| "deg"),
                     _ => return a.to_string(),
@@ -928,7 +938,7 @@ fn copy_numbers(v: &J, out: &mut Vec<String>) {
 const WORDS: &[&str] = &[
     "if", "min", "max", "abs", "sqrt", "sin", "cos", "tan", "round", "floor", "ceil", "pi", "and", "or", "not", "true",
     "false", "grid", "array", "polar", "rect", "circle", "poly", "turn", "move", "mirror", "flip", "each", "when", "mod",
-    "choose",
+    "choose", "along", "arc", "via", "smooth", "corner",
 ];
 
 /// Rewrites names in an expression that match exactly one known name but for letter case.

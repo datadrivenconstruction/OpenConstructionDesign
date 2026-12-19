@@ -183,3 +183,34 @@ fn refusals_say_what_to_write() {
     is("group G parts(A) move(j * 1m, 0, 0)", "unknown name 'j'");
     is("group G parts(A) spin(90deg)", "unexpected 'spin'");
 }
+
+#[test]
+fn copies_spread_along_a_path() {
+    // a post 20 x 10 mm drawn at the origin, 1 m high
+    let post = "family P\nparam N number type 5\nextrude Post rect(-10mm, -5mm, 10mm, 5mm) z(0, 1m)";
+    let at = |b: &Built| boxes(b, "Post").iter().map(|x| [(x[0] + x[3]) / 2.0, (x[1] + x[4]) / 2.0, x[2]]).collect::<Vec<_>>();
+    // up a slope: evenly, both ends, upright
+    let b = built(&format!("{post} along(N, 0, 0, 0, 4m, 0, 2m)\n")).unwrap();
+    for (k, p) in at(&b).iter().enumerate() {
+        near(p[0], k as f64);
+        near(p[2], k as f64 / 2.0);
+    }
+    near(b.volume, 5.0 * 0.02 * 0.01);
+    near(signed(&b), b.volume);
+    // round a corner the post turns with the path
+    let b = built(&format!("{post} along(N, 0, 0, 0, 1m, 0, 0, 1m, 1m, 0)\n")).unwrap();
+    let wide = |x: &[f64; 6]| [x[3] - x[0], x[4] - x[1]];
+    let w: Vec<_> = boxes(&b, "Post").iter().map(wide).collect();
+    near(w[0][0], 0.02);
+    near(w[4][0], 0.01);
+    near(w[4][1], 0.02);
+    // a closed ring has no double copy
+    let b = built(&format!("{post} along(4, 1m, 0, 0, arc(360deg, 0, 0))\n")).unwrap();
+    let p = at(&b);
+    assert_eq!(p.len(), 4);
+    for (q, want) in p.iter().zip([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]]) {
+        assert!((q[0] - want[0]).abs() < 1e-4 && (q[1] - want[1]).abs() < 1e-4, "{q:?}");
+    }
+    assert!(refused(&format!("{post} along(N, 0, 0, 0)\n")).contains("n copies spread over the path"));
+    assert!(refused(&format!("{post} along(N, 0, 0, 0, 0, 0, 0)\n")).contains("length"));
+}

@@ -10,11 +10,12 @@
 //! ```
 
 use super::expr::{self, Expr, ANGLE, LENGTH, NUMBER};
+use super::outline;
 use super::{axis, axis_last, ex, exprs, split_top, Axis, Pattern, Resolved, MAX_PATTERN};
 use std::borrow::Cow;
 
 /// Words `Repeat::clause` reads.
-pub const WORDS: [&str; 9] = ["array", "grid", "polar", "turn", "move", "mirror", "flip", "each", "when"];
+pub const WORDS: [&str; 10] = ["array", "grid", "polar", "along", "turn", "move", "mirror", "flip", "each", "when"];
 
 /// Where a member stands: clauses in the order they act, its copy counters and its condition.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -76,6 +77,17 @@ impl Repeat {
                 let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep][, x|y])".to_string())?;
                 self.pattern.push(Pattern::Polar(e, ax));
             }
+            "along" => {
+                let usage = "along(n, x0, y0, z0, x1, y1, z1, ...): n copies spread over the path from end to end; draw the part at the origin, its x looks along the path";
+                let v = split_top(a);
+                let path = outline::parse::<3>(w, v.get(1..).unwrap_or_default())?;
+                let mut counts = vec![];
+                outline::counters(&path, &mut counts);
+                if path.len() < 2 || !counts.is_empty() {
+                    return Err(usage.into());
+                }
+                self.pattern.push(Pattern::Along([ex(&v[0])?, zero(LENGTH), zero(LENGTH), zero(LENGTH)], path));
+            }
             "turn" => {
                 let (v, ax) = axis_last(split_top(a), &[2, 4]);
                 let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
@@ -121,7 +133,14 @@ impl Repeat {
     }
 
     pub fn exprs(&self) -> impl Iterator<Item = &Expr> {
-        self.pattern.iter().flat_map(|p| p.exprs().iter()).chain(self.each.iter().map(|e| &e.1)).chain(&self.when)
+        let paths = self.pattern.iter().flat_map(|p| {
+            let mut v = vec![];
+            if let Pattern::Along(_, path) = p {
+                outline::exprs(path, &mut v);
+            }
+            v
+        });
+        self.pattern.iter().flat_map(|p| p.exprs().iter()).chain(paths).chain(self.each.iter().map(|e| &e.1)).chain(&self.when)
     }
 
     pub fn is_empty(&self) -> bool {

@@ -480,6 +480,9 @@ pub enum Pattern {
     Move([Expr; 4]),
     /// `mirror(x|y|z, at)`: the part and its image across the plane; `flip` (false): the image only.
     Mirror([Expr; 4], Axis, bool),
+    /// `along(n, x, y, z, ...)`: n copies of the part drawn at the origin, evenly spread over the
+    /// length of the path, its ends included; each stands upright with its x along the path.
+    Along([Expr; 4], Vec<outline::Item<3>>),
 }
 
 /// Most bodies a family may build once its patterns are expanded.
@@ -492,7 +495,7 @@ impl Pattern {
     pub fn exprs(&self) -> &[Expr; 4] {
         match self {
             Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a, _) | Pattern::Turn(a, _) => a,
-            Pattern::Move(a) | Pattern::Mirror(a, _, _) => a,
+            Pattern::Move(a) | Pattern::Mirror(a, _, _) | Pattern::Along(a, _) => a,
         }
     }
 }
