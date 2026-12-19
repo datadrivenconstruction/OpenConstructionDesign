@@ -57,6 +57,8 @@ struct Score {
     /// Kinds whose network starts at a plant.
     fed: BTreeSet<&'static str>,
     first: Vec<String>,
+    /// Every loose connector and crossing with its place.
+    places: Vec<String>,
     /// Every system with its connected parts no plant stands on: empty where it is fed.
     sources: BTreeMap<String, Vec<String>>,
 }
@@ -99,6 +101,7 @@ fn score(m: &Model, s: &mut Score) {
         if !joined.contains(&(p.comp, p.name.clone())) {
             s.loose += 1;
             s.loose_ports.insert((p.comp, p.name.clone()));
+            s.places.push(format!("loose {}/{} comp:{} {:.2?} {:.1?}", family[&p.comp], p.name, p.comp, p.at, p.dir));
             if s.first.len() < 8 {
                 s.first.push(format!("loose {} comp:{}/{} {:?}", family[&p.comp], p.comp, p.name, p.at));
             }
@@ -141,6 +144,7 @@ fn score(m: &Model, s: &mut Score) {
         let mut two = [name(&h.a), name(&h.b)];
         two.sort();
         *s.crossed.entry(two.join(" / ")).or_default() += 1;
+        s.places.push(format!("crossing {two:?} {:?} {:?} {:.2?} {:.2?}", h.a, h.b, h.lo, h.hi));
         if s.first.len() < 20 {
             s.first.push(format!("crossing {two:?} {:?} {:?} {:.5} m3 level {:?} {:.2?} {:.2?}", h.a, h.b, h.volume, h.level, h.lo, h.hi));
         }
@@ -352,6 +356,9 @@ fn after(name: &str) -> Score {
     score_cables(&ed.model, &mut s);
     let l = line(name, "after", &s);
     println!("{l}");
+    for p in &s.places {
+        println!("MEP-AT {name} {p}");
+    }
     for (sys, cut) in &s.sources {
         println!("MEP-FED {name} {sys}: {}", if cut.is_empty() { "yes".to_string() } else { format!("no, {}", cut.join("; ")) });
     }
