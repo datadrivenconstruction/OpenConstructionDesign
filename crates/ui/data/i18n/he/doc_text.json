@@ -10,6 +10,7 @@
  "doctext.open_see": "טרם נמסרו נתונים, ראו {chapter}",
  "doctext.figure": "איור {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "גיליון {sheet}",
+ "doctext.changed": "השתנה מאז כתיבת הטקסט: {what}",
  "doctext.stated": "{value} (לפי הצהרה)",
  "doctext.col.item": "סעיף",
  "doctext.col.text": "תיאור",

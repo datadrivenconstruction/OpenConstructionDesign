@@ -10,6 +10,7 @@
  "doctext.open_see": "Zatím bez údajů, viz {chapter}",
  "doctext.figure": "Obrázek {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "výkres {sheet}",
+ "doctext.changed": "Změněno od napsání textu: {what}",
  "doctext.stated": "{value} (dle sdělení)",
  "doctext.col.item": "Položka",
  "doctext.col.text": "Popis",

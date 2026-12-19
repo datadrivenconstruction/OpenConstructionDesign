@@ -10,6 +10,7 @@
  "doctext.open_see": "Nothing given yet, see {chapter}",
  "doctext.figure": "Figure {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "sheet {sheet}",
+ "doctext.changed": "Changed since the text was written: {what}",
  "doctext.stated": "{value} (as stated)",
  "doctext.col.item": "Item",
  "doctext.col.text": "Description",

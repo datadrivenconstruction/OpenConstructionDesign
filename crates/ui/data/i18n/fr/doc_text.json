@@ -10,6 +10,7 @@
  "doctext.open_see": "Rien d'indiqué pour l'instant, voir {chapter}",
  "doctext.figure": "Figure {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "feuille {sheet}",
+ "doctext.changed": "Modifié depuis la rédaction du texte : {what}",
  "doctext.stated": "{value} (selon indication)",
  "doctext.col.item": "Poste",
  "doctext.col.text": "Désignation",

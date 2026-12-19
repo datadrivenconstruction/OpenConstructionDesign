@@ -10,6 +10,7 @@
  "doctext.open_see": "Brak danych, zob. {chapter}",
  "doctext.figure": "Rysunek {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "arkusz {sheet}",
+ "doctext.changed": "Zmienione od napisania tekstu: {what}",
  "doctext.stated": "{value} (według podanych danych)",
  "doctext.col.item": "Pozycja",
  "doctext.col.text": "Opis",

@@ -10,6 +10,7 @@
  "doctext.open_see": "ابھی کوئی معلومات نہیں، دیکھیں {chapter}",
  "doctext.figure": "شکل {n}۔ {what}، 1:{scale}",
  "doctext.on_sheet": "شیٹ {sheet}",
+ "doctext.changed": "متن لکھے جانے کے بعد بدلا: {what}",
  "doctext.stated": "{value} (بیان کے مطابق)",
  "doctext.col.item": "مد",
  "doctext.col.text": "تفصیل",

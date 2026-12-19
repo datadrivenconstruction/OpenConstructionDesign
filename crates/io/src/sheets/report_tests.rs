@@ -557,3 +557,30 @@ fn plans_stand_in_the_room_book_with_scale_and_sheet() {
     let d = document(&empty, DESCRIPTION, Metric, &w).unwrap();
     assert!(pictures(&empty, &d, Metric, &w).unwrap().is_empty());
 }
+
+#[test]
+fn a_change_of_the_model_marks_the_texts_written_before_it() {
+    let (mut m, _) = building(2).unwrap();
+    let mut t = texts(&[("openings", "Large windows all round."), ("site", "On a slope, {building.storeys} storeys.")], &[]);
+    let both: Vec<String> = t.texts.keys().cloned().collect();
+    note_seen(&m, &mut t, &both.iter().collect::<Vec<_>>()).unwrap();
+    m.set_doc_texts(&t).unwrap();
+    assert!(description(&m).outdated().is_empty(), "as it was written");
+    let german = document(&m, DESCRIPTION, super::LengthUnits::Imperial, &words("de")).unwrap();
+    assert!(german.outdated().is_empty(), "another language or unit is no change");
+
+    let wall: i64 = m.sql().query_row("SELECT min(wall) FROM opening WHERE kind='window'", [], |r| r.get(0)).unwrap();
+    let w = OpeningSpec { along: 5.0, width: 0.6, sill: 0.9, height: 1.2, kind: "window".into() };
+    m.add_opening(wall, &w).unwrap();
+    let d = description(&m);
+    let old = d.outdated();
+    assert_eq!(old.len(), 1, "only the text about openings: {old:?}");
+    assert_eq!(old[0].1, ["flt.cat.window"]);
+    let kept = d.sections.iter().find(|s| s.id == "openings").unwrap();
+    assert_eq!(kept.prose, "Large windows all round.", "the words of a person stay");
+
+    let mut t = m.doc_texts().unwrap();
+    note_seen(&m, &mut t, &both.iter().collect::<Vec<_>>()).unwrap();
+    m.set_doc_texts(&t).unwrap();
+    assert!(description(&m).outdated().is_empty(), "read again and kept");
+}

@@ -10,6 +10,7 @@
  "doctext.open_see": "Még nincs adat, lásd: {chapter}",
  "doctext.figure": "{n}. ábra. {what}, 1:{scale}",
  "doctext.on_sheet": "{sheet} tervlap",
+ "doctext.changed": "A szöveg megírása óta változott: {what}",
  "doctext.stated": "{value} (közlés szerint)",
  "doctext.col.item": "Tétel",
  "doctext.col.text": "Leírás",
