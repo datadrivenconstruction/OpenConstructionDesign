@@ -1229,7 +1229,7 @@ impl Model {
             // a concave outline counts by its box: runs only cross slabs vertically anyway
             let (lo, hi) = (v3(l.x, l.y, top - t), v3(h.x, h.y, top));
             let mut o = Obstacle::aabb(lo, hi, Pass::Slab, id);
-            o.edges = rings.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+            o.edges = if !SLAB_BAND { vec![] } else { rings.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect() };
             obstacles.push(o);
             slabs.push(SlabInfo {
                 id,
@@ -1373,7 +1373,7 @@ impl Model {
         let mut keys: Vec<&(i64, String)> = site.ports.keys().filter(|k| !linked.contains(*k)).collect();
         keys.sort();
         let ways: Vec<_> = keys.into_iter().filter_map(|k| Some((k.clone(), corridor(&site.ports[k], &booked)?))).collect();
-        site.corridors = ways;
+        site.corridors = if CORRIDORS { ways } else { vec![] };
         for req in reqs {
             let RouteFrom::Riser { x, y } = &req.from else { continue };
             let Ok((_, loads)) = self.terminals(site, req) else { continue };
@@ -2921,6 +2921,10 @@ fn ring_dist(ring: &[V2], q: V2) -> f64 {
 
 /// A sliver narrower than this between a cut and an opening or the slab's edge goes with the cut.
 const STRIP: f64 = 0.05;
+
+/// Bisect switches.
+const SLAB_BAND: bool = true;
+const CORRIDORS: bool = false;
 
 /// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
 /// cuts what slab there is beside it, and one beside a hole stops at it. None where hardly anything is left.
