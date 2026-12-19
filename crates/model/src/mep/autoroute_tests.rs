@@ -1063,6 +1063,23 @@ fn a_cut_never_reshapes_an_opening_or_opens_it_to_the_edge() {
     assert_eq!((a, b), (v2(4.0, lo.y), hi), "the 40 mm sliver goes with the cut");
 }
 
+/// An opening drawn into the outline leaves a bend in it: a riser over that bend, a hair inside
+/// the slab, gets a notch there instead of no cut at all.
+#[test]
+fn a_cut_over_a_bend_of_the_outline_notches_it() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (6.0, 8.0), (6.0, 0.757), (3.0, 0.757), (3.0, 8.0), (0.0, 8.0)]
+        .map(|p| v2(p.0, p.1));
+    let (mid, r) = (v2(5.982, 0.75), 0.0625);
+    let (lo, hi) = (mid - v2(r, r), mid + v2(r, r));
+    let (a, b) = within(&ring, &[], mid, lo, hi).expect("a notch over the bend");
+    assert!(a.x <= lo.x && a.y <= lo.y && b.x >= hi.x && b.y >= hi.y, "{a:?} {b:?}");
+    // the same riser, where the cut would split the slab, gets none
+    let thin = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (6.0, 8.0), (6.0, 0.05), (3.0, 0.05), (3.0, 8.0), (0.0, 8.0)]
+        .map(|p| v2(p.0, p.1));
+    let m = v2(5.0, 0.03);
+    assert_eq!(within(&thin, &[], m, m - v2(r, r), m + v2(r, r)), None);
+}
+
 /// Beams right across a hall close its bays to each other: heads hung under the beams are fed
 /// from under them.
 #[test]
