@@ -301,15 +301,17 @@ fn place_of(m: &ddc_model::Model, key: &(String, i64)) -> J {
             .ok(),
         "opening" => db
             .query_row(
-                "SELECT o.kind, l.name, o.along + o.width / 2.0, w.ax, w.ay, w.bx, w.by FROM opening o \
+                "SELECT o.kind, l.name, o.along, w.ax, w.ay, w.bx, w.by, o.width, COALESCE(w.bulge, 0) FROM opening o \
                  JOIN wall w ON w.id=o.wall LEFT JOIN level l ON l.id=w.level WHERE o.id=?1",
                 [id],
                 |r| {
-                    let (s, ax, ay, bx, by): (f64, f64, f64, f64, f64) = (r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?);
-                    let len = ((bx - ax).powi(2) + (by - ay).powi(2)).sqrt().max(1e-9);
+                    let (along, width): (f64, f64) = (r.get(2)?, r.get(7)?);
+                    let (a, b) = (ddc_geom::v2(r.get(3)?, r.get(4)?), ddc_geom::v2(r.get(5)?, r.get(6)?));
+                    let (a, b) = ddc_geom::arc::opening_axis(a, b, r.get(8)?, along, width);
+                    let p = a + (b - a) * ((along + width / 2.0) / (b - a).len().max(1e-9));
                     let kind: Option<String> = r.get(0)?;
                     j["kind"] = json!(kind);
-                    Ok((None, r.get(1)?, ax + (bx - ax) * s / len, ay + (by - ay) * s / len))
+                    Ok((None, r.get(1)?, p.x, p.y))
                 },
             )
             .ok(),

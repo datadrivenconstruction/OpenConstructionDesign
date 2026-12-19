@@ -34,6 +34,8 @@ pub struct W {
     pub level: i64,
     pub a: P,
     pub b: P,
+    /// Curvature of the axis; 0 is straight.
+    pub bulge: f64,
 }
 
 /// A door, window or void cut in a wall; `along` and `width` in metres from the axis start.
@@ -101,7 +103,7 @@ pub fn rel_of(ed: &Editor) -> Result<Rel, String> {
     let db = m.sql();
     let mut r = Rel::default();
     let mut st = db
-        .prepare("SELECT id, level, ax, ay, bx, by FROM wall ORDER BY id")
+        .prepare("SELECT id, level, ax, ay, bx, by, COALESCE(bulge, 0) FROM wall ORDER BY id")
         .map_err(sql_err)?;
     let rows = st
         .query_map([], |x| {
@@ -110,6 +112,7 @@ pub fn rel_of(ed: &Editor) -> Result<Rel, String> {
                 level: x.get(1)?,
                 a: (x.get(2)?, x.get(3)?),
                 b: (x.get(4)?, x.get(5)?),
+                bulge: x.get(6)?,
             })
         })
         .map_err(sql_err)?;
@@ -323,16 +326,15 @@ impl Rel {
             "door" | "window" | "opening" => {
                 let o = self.op(cat, id)?;
                 let w = self.wall(o.wall)?;
-                let len = dist(w.a, w.b);
+                let p = |q: P| ddc_geom::v2(q.0, q.1);
+                let (a, b) = ddc_geom::arc::opening_axis(p(w.a), p(w.b), w.bulge, o.along, o.width);
+                let len = (b - a).len();
                 let t = if len < 1e-9 {
                     0.0
                 } else {
                     ((o.along + o.width / 2.0) / len).clamp(0.0, 1.0)
                 };
-                Some((
-                    w.level,
-                    (w.a.0 + t * (w.b.0 - w.a.0), w.a.1 + t * (w.b.1 - w.a.1)),
-                ))
+                Some((w.level, (a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))))
             }
             "comp" => self.comps.iter().find(|c| c.id == id).map(|c| (c.level, c.at)),
             _ => None,
@@ -679,7 +681,7 @@ mod tests {
     use super::*;
 
     fn wall(id: i64, a: P, b: P) -> W {
-        W { id, level: 1, a, b }
+        W { id, level: 1, a, b, bulge: 0.0 }
     }
 
     fn square(id: i64, x0: f64, x1: f64) -> Rm {

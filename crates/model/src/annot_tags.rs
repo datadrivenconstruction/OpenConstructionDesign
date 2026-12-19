@@ -160,9 +160,11 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
             let Some((wall, along, width, kind, level)) = row else {
                 return Ok(None);
             };
-            let Some((p, n, d)) = wall_frame(cx, wall, along + width / 2.0)? else {
+            let m = along + width / 2.0;
+            let Some((p, n, d)) = wall_frame(cx, wall, m)? else {
                 return Ok(None);
             };
+            let p = cx.wall(wall)?.and_then(|w| w.arc.as_ref()).map_or(p, |ax| ax.chord_point(m, width));
             Some(HostInfo {
                 cat: if kind == "door" {
                     TagCat::Door

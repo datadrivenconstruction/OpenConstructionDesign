@@ -204,6 +204,75 @@ impl ArcAxis {
         }
         bbox_of(&pts, pad)
     }
+
+    /// Straight axis the opening [along, along + width] stands on: the chord at its middle,
+    /// square to the radius there, with the same `along` and the arc length as its length.
+    /// Whatever is right for an opening in a straight wall is right for this one on it.
+    pub fn opening_axis(&self, along: f64, width: f64) -> (V2, V2) {
+        let m = along + width / 2.0;
+        let t = self.tangent_at(m);
+        let a = self.chord_point(m, width) - t * m;
+        (a, a + t * self.length())
+    }
+    /// The middle of the chord of length `width` about the axis point at `s`.
+    pub fn chord_point(&self, s: f64, width: f64) -> V2 {
+        self.center + dir_at(self.angle_at(s)) * (self.radius - sagitta(self.radius, width))
+    }
+    /// The hole of an opening in plan, from `a` to `b` along the axis: as wide as the opening,
+    /// parallel sides, through every point of the wall between radii `r_in` and `r_out`. It
+    /// ends at the centre, so the far side of a nearly closed circle stays whole.
+    pub fn opening_ring(&self, along: f64, width: f64, r_in: f64, r_out: f64) -> [V2; 4] {
+        let m = along + width / 2.0;
+        let (u, t) = (dir_at(self.angle_at(m)), self.tangent_at(m) * (width / 2.0));
+        let r_in = r_in.max(0.0);
+        let (p, q) = (self.center + u * (r_in - sagitta(r_in, width)), self.center + u * r_out);
+        [q - t, q + t, p + t, p - t]
+    }
+    /// How far the hole reaches across the wall, left of the opening's axis, to clear faces at
+    /// offsets `o0` and `o1`.
+    pub fn opening_depth(&self, width: f64, o0: f64, o1: f64) -> (f64, f64) {
+        let chord = self.radius - sagitta(self.radius, width);
+        let (r0, r1) = (self.radius_at(o0), self.radius_at(o1));
+        let r_in = r0.min(r1).max(0.0);
+        let (out, inner) = (chord - r0.max(r1), chord - r_in + sagitta(r_in, width));
+        if self.sigma() > 0.0 { (out, inner) } else { (-inner, -out) }
+    }
+    /// Axis position where the side of an opening (`end`: the one nearer `b`) crosses the face
+    /// at offset `o`: the sides are parallel, so toward the centre they lie further along.
+    pub fn opening_side(&self, along: f64, width: f64, end: bool, o: f64) -> f64 {
+        let half = (width / 2.0 / self.radius_at(o).max(1e-300)).clamp(-1.0, 1.0).asin() * self.radius;
+        along + width / 2.0 + if end { half } else { -half }
+    }
+    /// How much longer along the axis, on each side of the opening, the hole is at the inner
+    /// face of a wall with faces at offsets `o0` and `o1`. An opening wider than that face takes
+    /// the whole circle, so it fits no wall.
+    pub fn opening_margin(&self, width: f64, o0: f64, o1: f64) -> f64 {
+        let o = if self.radius_at(o0) < self.radius_at(o1) { o0 } else { o1 };
+        if width / 2.0 < self.radius_at(o) {
+            (self.opening_side(0.0, width, true, o) - width).max(0.0)
+        } else {
+            (PI * self.radius - width / 2.0).max(0.0)
+        }
+    }
+    /// The widest opening whose hole stays within such a wall.
+    pub fn widest_opening(&self, o0: f64, o1: f64) -> f64 {
+        let r = self.radius_at(o0).min(self.radius_at(o1)).max(0.0);
+        2.0 * r * (self.sweep.abs() / 2.0).min(PI / 2.0).sin()
+    }
+}
+
+/// Height of the arc of radius `r` over a chord of length `width` (the radius when there is none).
+pub fn sagitta(r: f64, width: f64) -> f64 {
+    r - (r * r - width * width / 4.0).max(0.0).sqrt()
+}
+
+/// Axis an opening stands on, with its `along` kept: the wall's own for a straight wall, else
+/// [`ArcAxis::opening_axis`].
+pub fn opening_axis(a: V2, b: V2, bulge: f64, along: f64, width: f64) -> (V2, V2) {
+    match ArcAxis::new(a, b, bulge, Tol::default()) {
+        Ok(ax) => ax.opening_axis(along, width),
+        Err(_) => (a, b),
+    }
 }
 
 /// Wall axis length: along the arc when |bulge| ≥ MIN_BULGE, otherwise along the chord.
@@ -928,7 +997,7 @@ pub fn wall_quantities(
 }
 
 /// Layer solids of an arc wall for display: the ring is split into convex quadrilaterals along chords,
-/// openings are cut out; the `volume` of each solid is its analytic share of the layer volume.
+/// openings are cut out as boxes ([`ArcAxis::opening_ring`]); the `volume` of each solid is its analytic share of the layer volume.
 pub fn arc_bodies(
     s: &Strip,
     bulge: f64,
@@ -944,24 +1013,11 @@ pub fn arc_bodies(
     let (r_in, r_out) = (r_a.min(r_b) - 1e-3, r_a.max(r_b) + 1e-3);
     let cutters: Vec<Cutter> = openings
         .iter()
-        .map(|o| {
-            let (t0, t1) = (ax.angle_at(o.along), ax.angle_at(o.along + o.width));
-            let k = ((t1 - t0).abs() / max_step(r_out, CHORD_SAG))
-                .ceil()
-                .max(1.0) as usize;
-            let mut ring = vec![];
-            for j in 0..=k {
-                ring.push(ax.center + dir_at(t0 + (t1 - t0) * j as f64 / k as f64) * r_out);
-            }
-            for j in (0..=k).rev() {
-                ring.push(ax.center + dir_at(t0 + (t1 - t0) * j as f64 / k as f64) * r_in.max(0.0));
-            }
-            Cutter {
-                ring,
-                holes: vec![],
-                z0: s.base + o.sill,
-                z1: s.base + o.sill + o.height,
-            }
+        .map(|o| Cutter {
+            ring: ax.opening_ring(o.along, o.width, r_in, r_out).to_vec(),
+            holes: vec![],
+            z0: s.base + o.sill,
+            z1: s.base + o.sill + o.height,
         })
         .collect();
     let refs: Vec<&Cutter> = cutters.iter().collect();
@@ -1189,6 +1245,99 @@ mod tests {
             area * 3.0 - 1.5 / 3.0 * 0.3 * 2.85 * 2.0,
             1e-12,
         );
+    }
+
+    /// Arc wall about the origin: from angle 0 through `sweep` (negative runs clockwise).
+    fn round(r: f64, sweep: f64, t: f64) -> (Strip, f64) {
+        (strip(v2(r, 0.0), v2(sweep.cos(), sweep.sin()) * r, t), (sweep / 4.0).tan())
+    }
+
+    /// (radius, sweep, along, width): tight and wide, both directions, near an end, nearly closed.
+    const HOLES: [(f64, f64, f64, f64); 6] = [
+        (1.2, 2.5, 0.9, 1.0),
+        (1.2, -2.5, 0.9, 1.0),
+        (30.0, 0.3, 4.0, 1.5),
+        (30.0, -0.3, 4.0, 1.5),
+        (5.0, 1.0, 0.05, 0.9),
+        (1.5, 6.0, 4.0, 1.1),
+    ];
+
+    #[test]
+    fn an_opening_stands_on_the_chord_at_its_middle() {
+        let (a, b) = (v2(0.1, 0.7), v2(3.3, 2.9));
+        assert_eq!(opening_axis(a, b, 0.0, 1.0, 0.9), (a, b), "a straight wall keeps its own axis");
+        for (r, sweep, along, width) in HOLES {
+            let (s, bulge) = round(r, sweep, 0.2);
+            let ax = ArcAxis::new(s.a, s.b, bulge, Tol::default()).unwrap();
+            let (p, q) = opening_axis(s.a, s.b, bulge, along, width);
+            near((q - p).len(), ax.length(), 1e-9);
+            let d = (q - p) * (1.0 / ax.length());
+            let (j0, j1) = (p + d * along, p + d * (along + width));
+            near(j0.len(), r, 1e-9);
+            near(j1.len(), r, 1e-9);
+            let mid = (j0 + j1) * 0.5;
+            near(mid.dot(d), 0.0, 1e-9);
+            near((mid - ax.chord_point(along + width / 2.0, width)).len(), 0.0, 1e-9);
+            near(ax.param_of(mid), along + width / 2.0, 1e-9);
+        }
+    }
+
+    /// Every point the wall still has under the head lies outside the box the filling stands in,
+    /// and the box is cut to its sides: no gap and no overlap.
+    #[test]
+    fn the_hole_of_an_arc_wall_is_the_box_of_its_filling() {
+        let tol = Tol::default();
+        for (r, sweep, along, width) in HOLES {
+            let t = 0.3;
+            let (s, bulge) = round(r, sweep, t);
+            let o = Opening { along, width, sill: 0.0, height: 2.1 };
+            let w = arc_walls(&[s.clone()], &[bulge], tol).unwrap();
+            let bodies = arc_bodies(&s, bulge, &w.rings[0], &[o], tol).unwrap();
+            let (p, q) = opening_axis(s.a, s.b, bulge, along, width);
+            let d = (q - p) * (1.0 / (q - p).len());
+            let c = p + d * (along + width / 2.0);
+            let out = c * (1.0 / c.len());
+            let (mut left, mut right) = (f64::NEG_INFINITY, f64::INFINITY);
+            for b in bodies.iter().flatten() {
+                let m = &b.as_ref().unwrap().mesh;
+                for t in &m.triangles {
+                    let v: Vec<_> = t.iter().map(|&i| m.positions[i as usize]).collect();
+                    let g = (v[0] + v[1] + v[2]) * (1.0 / 3.0);
+                    let u = (v2(g.x, g.y) - c).dot(d);
+                    assert!(
+                        g.z > 2.1 - 1e-9 || u.abs() > width / 2.0 - 1e-6 || v2(g.x, g.y).dot(out) < 0.0,
+                        "r {r}: a piece of wall stands in the hole at {g:?}"
+                    );
+                }
+                for v in m.positions.iter().filter(|v| v.z < 2.1 - 1e-6 && v2(v.x, v.y).dot(out) > 0.0) {
+                    let u = (v2(v.x, v.y) - c).dot(d);
+                    if u < 0.0 { left = left.max(u) } else { right = right.min(u) }
+                }
+            }
+            near(left, -width / 2.0, 1e-6);
+            near(right, width / 2.0, 1e-6);
+        }
+    }
+
+    #[test]
+    fn a_hole_needs_more_wall_on_a_tighter_arc() {
+        let (s, bulge) = round(1.2, 2.5, 0.2);
+        let ax = ArcAxis::new(s.a, s.b, bulge, Tol::default()).unwrap();
+        let m = ax.opening_margin(1.0, -0.1, 0.1);
+        near(m, 1.2 * (0.5f64 / 1.1).asin() - 0.5, 1e-12);
+        // the side meets the inner face where the box says
+        let x = ax.opening_side(1.0, 1.0, true, 0.1);
+        let p = v2(0.0, 0.0) + (ax.point_at(x) * (1.1 / 1.2));
+        near((p - ax.chord_point(1.5, 1.0)).dot(ax.tangent_at(1.5)), 0.5, 1e-9);
+        let wide = ax.widest_opening(-0.1, 0.1);
+        near(wide + 2.0 * ax.opening_margin(wide, -0.1, 0.1), ax.length(), 1e-9);
+        // wider than the inner face: no place on the wall
+        assert!(2.3 + 2.0 * ax.opening_margin(2.3, -0.1, 0.1) > ax.length());
+        // the box holds the wall over the hole's width and stays on its side of the centre
+        let (lo, hi) = ax.opening_depth(1.0, -0.1, 0.1);
+        let chord = 1.2 - sagitta(1.2, 1.0);
+        near(lo, chord - 1.3, 1e-12);
+        near(hi, chord - (1.1f64 * 1.1 - 0.25).sqrt(), 1e-12);
     }
 
     #[test]
