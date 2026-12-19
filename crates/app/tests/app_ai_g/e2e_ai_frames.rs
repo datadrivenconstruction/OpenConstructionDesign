@@ -89,7 +89,8 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     let m = &ed.model;
     assert_eq!((n(m, "col"), n(m, "iso_footing")), (14, 14), "a pad under every column");
     // an X in one bay of both long sides, and four roof panels beside it
-    assert_eq!(n(m, "brace"), 2 * 2 + 4 * 2);
+    // 4 wall braces, and 8 roof diagonals that each bend under the purlin they cross: 2 pieces
+    assert_eq!(n(m, "brace"), 2 * 2 + 4 * 2 * 2);
     // a rafter over 20 m is deeper than a purlin over 6 m
     let types = m.member_types().unwrap();
     let depth = |cond: &str| {

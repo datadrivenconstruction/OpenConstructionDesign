@@ -423,12 +423,13 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> R
             let bh = s.1.size().0.max(s.1.size().1);
             let name = s.0.clone();
             let t = out.type_at(s);
-            let (mut n, mut moved, mut cut) = (0, vec![], 0);
+            let (mut n, mut moved, mut cut, mut bent) = (0, vec![], 0, vec![]);
             for (a, b, level, _, _) in mine {
                 let e = lz(*level);
                 let c = clear(&td, *a, *b, bh, roof);
                 moved.extend(c.moved);
                 cut += c.split;
+                bent.extend(c.bent);
                 for (p, q) in c.pieces {
                     n += 1;
                     let mut sp = brace_spec(m, *level, (p.0, p.1, p.2 - e), (q.0, q.1, q.2 - e), BRACE_SNAP);
@@ -447,6 +448,10 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> R
             if !moved.is_empty() {
                 let by = moved.iter().fold(0.0f64, |a, d| a.max(d.abs())) * 1000.0;
                 rep.notes.push(format!("{} braces would pass through beams between their ends: they lie in a plane of their own up to {by:.0} mm {} the beams", moved.len(), if moved[0] < 0.0 { "below" } else { "above" }));
+            }
+            if !bent.is_empty() {
+                let by = bent.iter().fold(0.0f64, |a, d| a.max(d.abs())) * 1000.0;
+                rep.notes.push(format!("{} braces would pass through beams between their ends: they keep their ends and bend to a node up to {by:.0} mm {} the beams", bent.len(), if bent[0] < 0.0 { "below" } else { "above" }));
             }
             if cut > 0 {
                 rep.notes.push(format!("{cut} braces are split where they cross a beam that leaves no room to pass: the pieces end on its axis"));
