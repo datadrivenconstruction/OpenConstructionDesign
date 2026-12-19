@@ -105,6 +105,7 @@ impl Editor {
         self.revision = self.revision.max(self.rev_top) + 1;
         self.rev_top = self.revision;
         *self.levels_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
+        *self.markers_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// Puts back a revision saved before a walk over the levels; the walk's numbers stay used.

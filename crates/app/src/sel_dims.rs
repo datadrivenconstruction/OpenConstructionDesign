@@ -393,6 +393,22 @@ mod tests {
     }
 
     #[test]
+    fn badges_are_read_once_until_the_project_changes() {
+        use crate::constraints_ui::kept_markers;
+        let (mut ed, [w, _, down]) = ed3();
+        ed.selection = vec![Sel::Wall(w)];
+        let d = for_selection(&ed).into_iter().find(|d| d.other == down).unwrap();
+        let first = kept_markers(&ed);
+        for _ in 0..5 {
+            assert!(std::sync::Arc::ptr_eq(&first, &kept_markers(&ed)), "a frame reads nothing");
+        }
+        assert!(handle(&mut ed, &Event::Click(d.lock_pos())));
+        assert_eq!(kept_markers(&ed).len(), first.len() + 1);
+        ed.undo();
+        assert_eq!(kept_markers(&ed).len(), first.len());
+    }
+
+    #[test]
     fn lock_adds_one_constraint_and_undo_removes_it() {
         let (mut ed, [w, _, down]) = ed3();
         ed.selection = vec![Sel::Wall(w)];
