@@ -317,6 +317,12 @@ pub(crate) fn wall_spec(m: &Model, id: i64) -> Result<WallSpec, Error> {
     )?)
 }
 
+/// Ends of the straight axis opening `o` of wall `w` stands on.
+fn opening_ends(m: &Model, wall: i64, w: &WallSpec, o: &OpeningSpec) -> Result<(V2, V2), Error> {
+    let (a, b) = (v2(w.a.0, w.a.1), v2(w.b.0, w.b.1));
+    Ok(ddc_geom::arc::opening_axis(a, b, m.wall_bulge(wall)?, o.along, o.width))
+}
+
 pub(crate) fn opening_row(m: &Model, id: i64) -> Result<(i64, OpeningSpec), Error> {
     Ok(m.sql().query_row(
         "SELECT wall, along, width, sill, height, kind FROM opening WHERE id=?1",
@@ -650,8 +656,9 @@ impl Provider for Builtin {
                 let (wall, o) = opening_row(m, id)?;
                 let w = wall_spec(m, wall)?;
                 let zb = elev(m, w.level)? + w.base_offset - z0;
-                let a = p3(w.a.0, w.a.1, zb);
-                let d = (p3(w.b.0, w.b.1, zb) - a).normalize_or(Vec3::X);
+                let (a, b) = opening_ends(m, wall, &w, &o)?;
+                let a = p3(a.x, a.y, zb);
+                let d = (p3(b.x, b.y, zb) - a).normalize_or(Vec3::X);
                 let at = |s: f64, z: f64| a + d * s as f32 + Vec3::Z * z as f32;
                 let mid = o.along + o.width / 2.0;
                 let zc = o.sill + o.height / 2.0;
@@ -855,8 +862,9 @@ impl Provider for Builtin {
                 let c = clamp_opening(m, wall, &o, &g.role, g.value(to) as f64)?;
                 let w = wall_spec(m, wall)?;
                 let zb = (elev(m, w.level)? + w.base_offset - z0) as f32;
-                let a = p3(w.a.0, w.a.1, 0.0).with_z(zb);
-                let dir = (p3(w.b.0, w.b.1, 0.0).with_z(zb) - a).normalize_or(Vec3::X);
+                let (a, b) = opening_ends(m, wall, &w, &c)?;
+                let a = p3(a.x, a.y, 0.0).with_z(zb);
+                let dir = (p3(b.x, b.y, 0.0).with_z(zb) - a).normalize_or(Vec3::X);
                 let at = |s: f64, z: f64| a + dir * s as f32 + Vec3::Z * z as f32;
                 let (s0, s1, z0o, z1) = (c.along, c.along + c.width, c.sill, c.sill + c.height);
                 vec![vec![
@@ -941,7 +949,10 @@ pub fn clamp_opening(
     let top = wall_top(m, wall, w.height);
     let mut o = o.clone();
     match role {
-        Role3::Along => o.along = v.clamp(0.0, (len - o.width).max(0.0)),
+        Role3::Along => {
+            let e = m.opening_margin(wall, o.width)?;
+            o.along = v.clamp(e, (len - o.width - e).max(e));
+        }
         Role3::Width => o.width = v.min(len - o.along),
         Role3::Sill => {
             let head = o.sill + o.height;

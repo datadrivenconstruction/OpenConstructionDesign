@@ -996,23 +996,20 @@ fn plan_point(conn: &rusqlite::Connection, key: &Key) -> Option<(f64, f64, i64)>
             )
             .ok(),
         "door" | "window" | "opening" => {
-            let (ax, ay, bx, by, along, level): (f64, f64, f64, f64, f64, i64) = conn
+            let (a, b, along, level): (ddc_geom::V2, ddc_geom::V2, f64, i64) = conn
                 .query_row(
-                    "SELECT w.ax, w.ay, w.bx, w.by, o.along, w.level FROM opening o \
+                    "SELECT w.ax, w.ay, w.bx, w.by, o.along, w.level, o.width, COALESCE(w.bulge, 0) FROM opening o \
                      JOIN wall w ON w.id=o.wall WHERE o.id=?1",
                     rusqlite::params![key.id],
                     |r| {
-                        Ok((
-                            r.get(0)?,
-                            r.get(1)?,
-                            r.get(2)?,
-                            r.get(3)?,
-                            r.get(4)?,
-                            r.get(5)?,
-                        ))
+                        let (a, b) = (ddc_geom::v2(r.get(0)?, r.get(1)?), ddc_geom::v2(r.get(2)?, r.get(3)?));
+                        let along = r.get(4)?;
+                        let (a, b) = ddc_geom::arc::opening_axis(a, b, r.get(7)?, along, r.get(6)?);
+                        Ok((a, b, along, r.get(5)?))
                     },
                 )
                 .ok()?;
+            let (ax, ay, bx, by) = (a.x, a.y, b.x, b.y);
             let len = (bx - ax).hypot(by - ay);
             let t = if len > 0.0 {
                 along.clamp(0.0, len) / len

@@ -80,21 +80,23 @@ pub struct Void {
     pub z1: f64,
 }
 
-/// Void in an arc wall: a wedge from centre `c`, counter-clockwise from ray `r0` to ray `r1`
-/// (unit vectors, angle less than π), z ∈ [z0, z1], through the full thickness.
+/// Void in an arc wall about centre `c`: a strip `width` wide along the ray `dir` (the hole has
+/// parallel sides, square to the radius at its middle), z ∈ [z0, z1], through the full thickness.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArcVoid {
     pub c: V2,
-    pub r0: V2,
-    pub r1: V2,
+    pub dir: V2,
+    pub width: f64,
     pub z0: f64,
     pub z1: f64,
 }
 
-/// Void as the intersection of two vertical half-spaces (p − o)·m > 0, with m a unit vector.
+/// Void as the intersection of two vertical half-spaces (p − o)·m > 0, with m a unit vector,
+/// and of `near`, the side of the centre an arc wall's void is on.
 #[derive(Clone, Copy, Debug)]
 struct Cutout {
     pl: [(V2, V2); 2],
+    near: Option<(V2, V2)>,
     z0: f64,
     z1: f64,
 }
@@ -104,7 +106,7 @@ impl Cutout {
         (p - self.pl[k].0).dot(self.pl[k].1)
     }
     fn inside(&self, p: V2) -> bool {
-        self.g(0, p) > 0.0 && self.g(1, p) > 0.0
+        self.g(0, p) > 0.0 && self.g(1, p) > 0.0 && self.near.is_none_or(|(o, m)| (p - o).dot(m) > 0.0)
     }
 }
 
@@ -114,14 +116,17 @@ fn cutouts(pr: &Prism, arcs: &[ArcVoid]) -> Vec<Cutout> {
         let d = unit(v.dir);
         Cutout {
             pl: [(v.o + d * v.u0, d), (v.o + d * v.u1, -d)],
+            near: None,
             z0: v.z0,
             z1: v.z1,
         }
     });
     let arc = arcs.iter().map(|a| {
-        let (r0, r1) = (unit(a.r0), unit(a.r1));
+        let u = unit(a.dir);
+        let t = v2(-u.y, u.x);
         Cutout {
-            pl: [(a.c, v2(-r0.y, r0.x)), (a.c, v2(r1.y, -r1.x))],
+            pl: [(a.c - t * (a.width / 2.0), t), (a.c + t * (a.width / 2.0), -t)],
+            near: Some((a.c, u)),
             z0: a.z0,
             z1: a.z1,
         }
@@ -234,7 +239,7 @@ fn region(pr: &Prism, voids: &[Cutout], p0: V2, e: V2, t0: f64, t1: f64) -> Vec<
         }
     }
     for v in voids {
-        for (o, m) in v.pl {
+        for (o, m) in v.pl.into_iter().chain(v.near) {
             add_u(o, m, 0.0, &mut ts);
         }
     }
@@ -604,6 +609,10 @@ fn faces_of(pr: &Prism, voids: &[Cutout], item: usize, f: &Frame) -> Vec<Face> {
             for (mut w0, mut w1) in line_intervals(&pr.rings, b, w) {
                 let (g0, g1) = (other(w0), other(w1));
                 if g0 <= 0.0 && g1 <= 0.0 {
+                    continue;
+                }
+                // a face on the other side of the centre is not the void's
+                if v.near.is_some_and(|(o, m)| (b + w * ((w0 + w1) / 2.0) - o).dot(m) <= 0.0) {
                     continue;
                 }
                 if g0 < 0.0 {

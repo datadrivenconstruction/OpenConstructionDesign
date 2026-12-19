@@ -200,14 +200,14 @@ impl Model {
         const CORNER_GAP: f64 = 0.5;
         let mut out = vec![];
         let mut st = self.db.prepare(
-            "SELECT o.id, o.along, o.width, w.ax, w.ay, w.bx, w.by FROM opening o              JOIN wall w ON w.id=o.wall ORDER BY o.id",
+            "SELECT o.id, o.along, o.width, w.ax, w.ay, w.bx, w.by, COALESCE(w.bulge, 0) FROM opening o              JOIN wall w ON w.id=o.wall ORDER BY o.id",
         )?;
         let rows = st.query_map([], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, [r.get::<_, f64>(3)?, r.get(4)?, r.get(5)?, r.get(6)?]))
+            Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, [r.get::<_, f64>(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?]))
         })?;
         for r in rows {
             let (id, along, width, p) = r?;
-            let len = (p[2] - p[0]).hypot(p[3] - p[1]);
+            let len = ddc_geom::arc::axis_length(ddc_geom::v2(p[0], p[1]), ddc_geom::v2(p[2], p[3]), p[4]);
             if along < -1e-6 || along + width > len + 1e-6 {
                 out.push(Issue {
                     table: "opening".into(),

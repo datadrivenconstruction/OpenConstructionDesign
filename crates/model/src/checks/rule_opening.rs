@@ -67,7 +67,8 @@ fn outside_fix(m: &Model, r: &Row) -> Fix {
         return Fix::Delete(vec![key("opening", r.id)]);
     };
     let mut spec = r.spec.clone();
-    spec.along = spec.along.min(len - spec.width).max(0.0);
+    let margin = m.opening_margin(r.wall, spec.width).unwrap_or(0.0);
+    spec.along = spec.along.min(len - spec.width - margin).max(margin);
     spec.sill = spec.sill.max(0.0);
     if m.opening_fits(r.wall, &spec).is_ok() {
         Fix::Edits(vec![Edit::Opening {
@@ -88,7 +89,8 @@ fn overshoot(m: &Model, r: &Row) -> f64 {
         .query_row("SELECT height FROM wall WHERE id=?1", [r.wall], |x| x.get(0))
         .unwrap_or(f64::INFINITY);
     let s = &r.spec;
-    [-s.along, s.along + s.width - len, -s.sill, s.sill + s.height - top]
+    let e = m.opening_margin(r.wall, s.width).unwrap_or(0.0);
+    [e - s.along, s.along + s.width + e - len, -s.sill, s.sill + s.height - top]
         .into_iter()
         .fold(0.0, f64::max)
 }
