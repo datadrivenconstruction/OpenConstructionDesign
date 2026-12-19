@@ -26,9 +26,9 @@ fn key(p: Vec3) -> K {
 }
 
 /// Per corner normals when at least one corner differs from its face normal, else `None`.
-/// Plain and colour (service) face tags are smoothed, not foliage, line or section tags.
+/// Plain and opaque colour (service) face tags are smoothed, not glass, foliage, line or section tags.
 pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
-    if (m.tag & 0xF000_0000 != 0 && !is_rgb_face(m.tag)) || m.tag == crate::scene::TAG_GLASS || m.triangles.len() > MAX_TRIS || m.triangles.len() < 8 {
+    if (m.tag & 0xF000_0000 != 0 && !is_rgb_face(m.tag)) || crate::scene::is_translucent(m.tag) || m.tag == crate::scene::TAG_GLASS || m.triangles.len() > MAX_TRIS || m.triangles.len() < 8 {
         return None;
     }
     let tris: Vec<([Vec3; 3], Vec3)> = m
@@ -168,8 +168,9 @@ mod tests {
         let mut v = vec![];
         crate::chunks::tri_vertices(&b, &mut v);
         assert!(v.iter().all(|x| !crate::scene::is_smooth(x.tag)), "a rectangular duct keeps flat faces");
-        let t = crate::scene::tag_rgb([90, 90, 91], true);
-        assert!(crate::scene::is_smooth(smooth_tag(t)), "translucent shells too");
+        let mut t = tube(48);
+        t.tag = crate::scene::tag_rgb([90, 90, 91], true);
+        assert!(corner_normals(&t).is_none(), "translucent shells stay flat, as glass");
         assert!(!crate::scene::is_smooth(crate::scene::tag_foliage([60, 120, 51])));
     }
 }
