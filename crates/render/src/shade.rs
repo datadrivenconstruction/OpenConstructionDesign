@@ -107,6 +107,48 @@ mod tests {
         }
     }
 
+    /// 30 000 quads on a 20 m radius (facets 4 mm wide, well above the weld step).
+    fn big_tube() -> SceneMesh {
+        let mut m = tube(30_000);
+        for p in &mut m.positions {
+            p[0] *= 20.0;
+            p[1] *= 20.0;
+        }
+        m
+    }
+
+    #[test]
+    fn a_big_round_mesh_is_smooth_too() {
+        // 30 000 quads: well over the old flat-only limit of 40 000 triangles
+        let m = big_tube();
+        assert!(m.triangles.len() > 40_000);
+        let ns = corner_normals(&m).expect("a big round body is smoothed");
+        for (t, n) in m.triangles.iter().zip(&ns).step_by(997) {
+            for k in 0..3 {
+                let p = Vec3::from(m.positions[t[k] as usize]);
+                assert!(n[k].dot(Vec3::new(p.x, p.y, 0.0).normalize()) > 0.9999);
+            }
+        }
+    }
+
+    #[test]
+    fn a_crease_splits_the_normals_of_a_big_mesh() {
+        // a big tube with a box beside it: the box corners keep their face normals
+        let mut m = big_tube();
+        let b = tube(4);
+        let off = m.positions.len() as u32;
+        m.positions.extend(b.positions.iter().map(|p| [p[0] + 50.0, p[1], p[2]]));
+        m.triangles.extend(b.triangles.iter().map(|t| t.map(|i| i + off)));
+        let ns = corner_normals(&m).expect("smoothed");
+        for (t, n) in m.triangles.iter().zip(&ns).skip(60_000) {
+            let p = t.map(|i| Vec3::from(m.positions[i as usize]));
+            let f = (p[1] - p[0]).cross(p[2] - p[0]).normalize();
+            for c in n {
+                assert!(c.dot(f) > 0.99999, "a 90 degree edge stays hard");
+            }
+        }
+    }
+
     #[test]
     fn a_box_keeps_flat_faces() {
         let mut m = tube(4);
