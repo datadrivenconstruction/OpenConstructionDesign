@@ -9,7 +9,7 @@
 use ddc_geom::component::Family;
 
 use crate::components::CompSpec;
-use crate::family_capture::{fam_err, Frame};
+use crate::family_capture::{fam_err, layer_param, Frame};
 use crate::family_part::PartScope;
 use crate::{Error, Model};
 
@@ -158,8 +158,9 @@ impl Model {
         let frame = Frame { level: s.spec.level, at: s.spec.at, rotation: s.spec.rotation };
         let parts = self.family_edit_parts(s, extra)?;
         let items: Vec<(&str, i64)> = parts.iter().map(|x| (x.0.as_str(), x.1)).collect();
+        let layer = layer_param(&old);
         if let PartScope::ThisAsNewType(new) = scope {
-            let text = self.capture_text(new.trim(), old.category, None, &items, &frame)?;
+            let text = self.capture_text(new.trim(), old.category, None, layer.as_deref(), &items, &frame)?;
             return self.compound("family_edit_in_place_new_type", |m| {
                 m.part_to_new_family(s.inst, &text, new)?;
                 for (k, id) in &parts {
@@ -168,7 +169,8 @@ impl Model {
                 Ok(s.inst)
             });
         }
-        let text = self.capture_text(&name, old.category, old.meta.uid.as_deref(), &items, &frame)?;
+        let uid = old.meta.uid.as_deref();
+        let text = self.capture_text(&name, old.category, uid, layer.as_deref(), &items, &frame)?;
         self.compound("family_edit_in_place", |m| {
             m.reload_family(s.family, &text)?;
             for (k, id) in &parts {

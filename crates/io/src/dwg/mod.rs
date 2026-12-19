@@ -6,9 +6,9 @@
 //! Unknown objects are skipped and counted; never panics.
 
 mod acds;
-mod annot;
+pub(crate) mod annot;
 mod bits;
-mod build;
+pub(crate) mod build;
 mod codec;
 mod container;
 mod header;

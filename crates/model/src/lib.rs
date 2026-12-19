@@ -111,6 +111,7 @@ mod datum_xf;
 mod drawing;
 mod elements;
 mod family_capture;
+pub use family_capture::LAYER_KEY;
 mod family_inplace;
 mod family_part;
 mod family_define;
