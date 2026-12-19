@@ -2,11 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Family bodies with an exact form: IfcExtrudedAreaSolid and IfcRevolvedAreaSolid (outlines
 //! with holes as IfcArbitraryProfileDefWithVoids, circles as IfcCircleProfileDef),
-//! IfcSweptDiskSolid and IfcFixedReferenceSweptAreaSolid along smooth paths. A body without
-//! one is written as triangles by the caller.
+//! IfcSweptDiskSolid and IfcFixedReferenceSweptAreaSolid along smooth paths. Bodies without
+//! one join them as an IfcFacetedBrep: IFC4 allows mixed items only as "SolidModel", and a
+//! triangulated face set is no solid model.
 
 use ddc_geom::component::{Exact, Frame, Outline};
+use ddc_geom::mesh::Mesh;
 use ddc_geom::{V2, V3};
+use std::collections::HashMap;
 
 use super::{list, r, real, reals, s, solids, text, Ctx, Geo, NONE};
 
@@ -42,8 +45,37 @@ fn polyline3(c: &mut Ctx, pts: &[V3]) -> u32 {
     c.s.add("IFCPOLYLINE", &[list(&ids)])
 }
 
-/// Body representation of exact forms, or None when this export takes no exact geometry.
-pub(super) fn body(c: &mut Ctx, g: &Geo, ex: &[Exact]) -> Option<u32> {
+/// Closed faceted brep of the triangles of `mesh` that belong to the parts `rest`.
+fn brep(c: &mut Ctx, mesh: &Mesh, rest: &[u32]) -> Option<u32> {
+    let mut pts: HashMap<u32, u32> = HashMap::new();
+    let mut faces = vec![];
+    for (t, f) in mesh.triangles.iter().zip(&mesh.face_of) {
+        if !rest.contains(f) {
+            continue;
+        }
+        let ids: Vec<u32> = t
+            .iter()
+            .map(|&i| {
+                *pts.entry(i).or_insert_with(|| {
+                    let p = mesh.positions[i as usize];
+                    c.point3(p.x, p.y, p.z)
+                })
+            })
+            .collect();
+        let lp = c.s.add("IFCPOLYLOOP", &[list(&ids)]);
+        let b = c.s.add("IFCFACEOUTERBOUND", &[r(lp), s(".T.")]);
+        faces.push(c.s.add("IFCFACE", &[list(&[b])]));
+    }
+    if faces.is_empty() {
+        return None;
+    }
+    let sh = c.s.add("IFCCLOSEDSHELL", &[list(&faces)]);
+    Some(c.s.add("IFCFACETEDBREP", &[r(sh)]))
+}
+
+/// Body representation of exact forms, the parts `rest` from `mesh`, or None when this
+/// export takes no exact geometry.
+pub(super) fn body(c: &mut Ctx, g: &Geo, ex: &[Exact], mesh: &Mesh, rest: &[u32]) -> Option<u32> {
     // IFC2X3 and an export with exact geometry off take triangles
     if ex.is_empty() || solids::sweep::tess_only() {
         return None;
@@ -87,6 +119,16 @@ pub(super) fn body(c: &mut Ctx, g: &Geo, ex: &[Exact]) -> Option<u32> {
         };
         items.push(item);
     }
-    let kind = if advanced { "AdvancedSweptSolid" } else { "SweptSolid" };
+    // parts without triangles (a bare plant organ) leave nothing to add
+    let rest = if rest.is_empty() { None } else { brep(c, mesh, rest) };
+    let mixed = rest.is_some();
+    items.extend(rest);
+    let kind = if mixed {
+        "SolidModel"
+    } else if advanced {
+        "AdvancedSweptSolid"
+    } else {
+        "SweptSolid"
+    };
     Some(c.s.add("IFCSHAPEREPRESENTATION", &[r(g.body_ctx), text("Body"), text(kind), list(&items)]))
 }

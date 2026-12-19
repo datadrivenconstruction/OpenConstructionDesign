@@ -18,6 +18,7 @@ const BODIES: &[(&str, &str)] = &[
     ("Hose", "sweep H ring(0, 0, 30mm * S, 25mm * S) path(0, 0, 0, 1m, 0, 0, 1m, 1m, 0.5m) round(250mm)"),
     ("Rail", "sweep R rect(-25mm * S, 0, 25mm * S, 50mm) path(0, 0, 0, 1m, 0, 0, 1m, 1m, 0) round(300mm)"),
     ("Pad", "loft S rect(0, 0, 1m * S, 1m) rect(0, 0, 1m * S, 1m) z(0, 1m) round(9mm)"),
+    ("Lamp", "extrude P circle(0, 0, 20mm * S) z(0, 1m)\nloft H rect(-0.2m, -0.2m, 0.2m * S, 0.2m) rect(-0.2m, -0.2m, 0.2m * S, 0.2m) z(1m, 1.2m) round(10mm)"),
 ];
 
 fn family(name: &str, body: &str, k: f64) -> String {
@@ -97,8 +98,11 @@ fn family_bodies_leave_as_exact_solids_and_come_back_with_their_volume() {
     ] {
         assert!(count(&t, e) > 0, "no {e}");
     }
-    // only the rounded loft has no exact form
+    // the rounded loft alone has no exact form: triangles; beside an exact pole it joins
+    // the pole as a faceted brep in one solid model
     assert_eq!(count(&t, "IFCTRIANGULATEDFACESET"), 1);
+    assert_eq!(count(&t, "IFCFACETEDBREP"), 1);
+    assert!(t.contains("'Body','SolidModel'"), "mixed body is a solid model");
     let items = maps(&t);
     assert_eq!(items.len(), vols.len());
     for ((name, _), (it, v)) in BODIES.iter().zip(items.iter().zip(&vols)) {

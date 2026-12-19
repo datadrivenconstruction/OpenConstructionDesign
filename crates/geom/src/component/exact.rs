@@ -164,10 +164,13 @@ fn one(sh: &Shape, r: &Resolved, tf: &Tf, name: &str) -> Option<Exact> {
 }
 
 impl Family {
-    /// Exact forms of the bodies shown in 3D at `lod`, in component coordinates; None when any
-    /// of them has none (or a void cuts them), so the caller falls back to the mesh.
-    pub fn exact_bodies(&self, r: &Resolved, lod: Lod) -> Option<Vec<Exact>> {
-        let mut out = vec![];
+    /// Exact forms of the bodies shown in 3D at `lod`, in component coordinates, and the
+    /// indices in `Built::parts` of shown bodies without one (to be written from the mesh).
+    /// None when a void cuts the family or no body has an exact form.
+    pub fn exact_bodies(&self, r: &Resolved, lod: Lod) -> Option<(Vec<Exact>, Vec<u32>)> {
+        let (mut out, mut rest) = (vec![], vec![]);
+        // every copy of every solid not hidden is one part, in this order
+        let mut part = 0u32;
         for s in &self.solids {
             if r.hidden.contains(&s.name) {
                 continue;
@@ -175,18 +178,19 @@ impl Family {
             if s.void {
                 return None;
             }
-            if s.vis & MODEL == 0 || s.vis & lod.bit() == 0 {
-                continue;
-            }
+            let shown = s.vis & MODEL != 0 && s.vis & lod.bit() != 0;
             for c in self.copies_of(s, r, lod).ok()? {
                 for tf in &c.tfs {
-                    if tf.mirrored() {
-                        return None;
+                    if shown {
+                        match (!tf.mirrored()).then(|| one(&s.shape, &c.env, tf, &s.name)).flatten() {
+                            Some(e) => out.push(e),
+                            None => rest.push(part),
+                        }
                     }
-                    out.push(one(&s.shape, &c.env, tf, &s.name)?);
+                    part += 1;
                 }
             }
         }
-        (!out.is_empty()).then_some(out)
+        (!out.is_empty()).then_some((out, rest))
     }
 }

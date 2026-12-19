@@ -1536,7 +1536,7 @@ fn components(
             Some(&m) => m,
             None => {
                 let exact = if plant { None } else { fam.exact_bodies(&res, lod) };
-                if let Some(rep) = exact.and_then(|ex| family_exact::body(c, g, &ex)) {
+                if let Some(rep) = exact.and_then(|(ex, rest)| family_exact::body(c, g, &ex, &built.mesh, &rest)) {
                     let o = c.point3(0.0, 0.0, 0.0);
                     let ax = c.axis3(o, None);
                     let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
