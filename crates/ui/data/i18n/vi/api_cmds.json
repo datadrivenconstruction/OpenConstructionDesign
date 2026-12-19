@@ -96,6 +96,5 @@
  "api.cmd.open_sample": "Mở dự án mẫu",
  "api.cmd.list_versions": "Liệt kê các phiên bản đã lưu của dự án",
  "api.cmd.compare_versions": "So sánh hai phiên bản đã lưu",
- "api.cmd.restore_version": "Yêu cầu khôi phục một phiên bản đã lưu",
- "api.cmd.plan_rooms": "Mặt bằng từ danh sách phòng, kèm số liệu"
+ "api.cmd.restore_version": "Yêu cầu khôi phục một phiên bản đã lưu"
 }

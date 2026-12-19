@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "Procura apenas neste computador o Ollama (porta 11434) e o LM Studio (porta 1234). Nada é enviado para a Internet.",
  "ai.simple.detecting": "A procurar servidores locais…",
  "ai.simple.local_none": "Nenhum servidor encontrado nas portas 11434 ou 1234. Inicie o Ollama ou o LM Studio e procure novamente.",
- "ai.simple.local_no_models": "{server} está em execução, mas ainda não tem modelos. Transfira um em {server} e procure novamente.",
- "ai.tool.plan_rooms": "A compor as plantas"
+ "ai.simple.local_no_models": "{server} está em execução, mas ainda não tem modelos. Transfira um em {server} e procure novamente."
 }

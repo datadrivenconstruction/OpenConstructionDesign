@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "Etsii vain tältä tietokoneelta Ollaman (portti 11434) ja LM Studion (portti 1234). Mitään ei lähetetä internetiin.",
  "ai.simple.detecting": "Etsitään paikallisia palvelimia…",
  "ai.simple.local_none": "Palvelinta ei löytynyt porteista 11434 tai 1234. Käynnistä Ollama tai LM Studio ja hae uudelleen.",
- "ai.simple.local_no_models": "{server} on käynnissä, mutta siinä ei ole vielä malleja. Lataa malli kohteessa {server} ja hae uudelleen.",
- "ai.tool.plan_rooms": "Laaditaan pohjaratkaisuja"
+ "ai.simple.local_no_models": "{server} on käynnissä, mutta siinä ei ole vielä malleja. Lataa malli kohteessa {server} ja hae uudelleen."
 }

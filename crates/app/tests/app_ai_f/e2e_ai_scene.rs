@@ -237,7 +237,6 @@ fn the_final_check_names_every_difference() {
         replace: vec![],
         slot0: 1,
         items: vec![item(lv, (5.0, 0.0), 3.0), item(lv, (0.0, 5.0), 3.0), open(1)],
-        flips: vec![],
     };
     assert_eq!(differences(&ed.model, &s, &slots), vec![]);
     s.items = vec![

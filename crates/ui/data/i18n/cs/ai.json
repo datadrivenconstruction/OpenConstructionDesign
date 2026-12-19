@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "Hledá pouze na tomto počítači Ollamu (port 11434) a LM Studio (port 1234). Nic se neodesílá na internet.",
  "ai.simple.detecting": "Hledání místních serverů…",
  "ai.simple.local_none": "Na portech 11434 ani 1234 nebyl nalezen žádný server. Spusťte Ollamu nebo LM Studio a hledání opakujte.",
- "ai.simple.local_no_models": "{server} běží, ale zatím nemá žádné modely. Stáhněte si nějaký v aplikaci {server} a hledání opakujte.",
- "ai.tool.plan_rooms": "Navrhují se půdorysy"
+ "ai.simple.local_no_models": "{server} běží, ale zatím nemá žádné modely. Stáhněte si nějaký v aplikaci {server} a hledání opakujte."
 }

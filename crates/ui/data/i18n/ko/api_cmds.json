@@ -96,6 +96,5 @@
  "api.cmd.open_sample": "샘플 프로젝트 열기",
  "api.cmd.list_versions": "보관된 프로젝트 버전 목록",
  "api.cmd.compare_versions": "보관된 두 버전 비교",
- "api.cmd.restore_version": "보관된 버전 복원 요청",
- "api.cmd.plan_rooms": "방 목록으로 만든 평면도와 수치"
+ "api.cmd.restore_version": "보관된 버전 복원 요청"
 }

@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "이 컴퓨터에서만 Ollama(포트 11434)와 LM Studio(포트 1234)를 찾습니다. 인터넷으로 아무것도 전송되지 않습니다.",
  "ai.simple.detecting": "로컬 서버를 찾는 중…",
  "ai.simple.local_none": "포트 11434 또는 1234에서 서버를 찾지 못했습니다. Ollama 또는 LM Studio를 실행한 뒤 다시 검색하세요.",
- "ai.simple.local_no_models": "{server}은(는) 실행 중이지만 모델이 아직 없습니다. {server}에서 모델을 내려받은 뒤 다시 검색하세요.",
- "ai.tool.plan_rooms": "평면도 배치 중"
+ "ai.simple.local_no_models": "{server}은(는) 실행 중이지만 모델이 아직 없습니다. {server}에서 모델을 내려받은 뒤 다시 검색하세요."
 }

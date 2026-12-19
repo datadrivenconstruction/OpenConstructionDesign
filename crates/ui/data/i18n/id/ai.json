@@ -368,6 +368,5 @@
  "ai.simple.detect_tip": "Hanya mencari di komputer ini untuk Ollama (port 11434) dan LM Studio (port 1234). Tidak ada yang dikirim ke internet.",
  "ai.simple.detecting": "Mencari server lokal…",
  "ai.simple.local_none": "Tidak ada server di port 11434 atau 1234. Jalankan Ollama atau LM Studio, lalu cari lagi.",
- "ai.simple.local_no_models": "{server} sedang berjalan tetapi belum ada model. Unduh satu di {server}, lalu cari lagi.",
- "ai.tool.plan_rooms": "Menyusun denah lantai"
+ "ai.simple.local_no_models": "{server} sedang berjalan tetapi belum ada model. Unduh satu di {server}, lalu cari lagi."
 }

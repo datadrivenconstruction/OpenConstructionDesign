@@ -140,8 +140,6 @@ pub struct Scene {
     pub replace: Vec<i64>,
     pub slot0: u32,
     pub items: Vec<NewElem>,
-    /// Doors of `items` whose leaf and hinge turn over, so that it opens into its room.
-    pub flips: Vec<usize>,
 }
 
 /// The level id a placeholder stands for, once the new levels exist.
@@ -170,16 +168,8 @@ struct LevelInfo {
     elevation: f64,
     height: f64,
     replace: bool,
-    /// Stairs up to the next level.
-    stairs: Vec<Flight>,
-}
-
-struct Flight {
-    path: String,
-    foot: P2,
-    toward: P2,
-    /// Two flights with a landing: the second to the left, and the flight width; none: straight.
-    back: Option<(bool, f64)>,
+    /// A stair up to the next level: from the first point towards the second.
+    stair: Option<(P2, P2)>,
 }
 
 /// A door or a window on room edge `edge`.
@@ -191,8 +181,6 @@ struct Opening {
     width: f64,
     height: f64,
     sill: f64,
-    /// The leaf opens into the room, hinged at the start of its edge.
-    inward: bool,
 }
 
 struct Room {
@@ -285,14 +273,11 @@ fn signed_area(p: &[P2]) -> f64 {
     (0..n).map(|i| cross(p[i], p[(i + 1) % n])).sum::<f64>() / 2.0
 }
 
-/// Most points of an outline: a bent corridor has one at every facet and wall it meets.
-const MOST_POINTS: usize = 400;
-
-/// Why `p` is no closed simple outline, if it is not.
+/// Why `p` is no closed simple outline of 3..=64 points, if it is not.
 pub fn outline_problem(p: &[P2]) -> Option<String> {
     let n = p.len();
-    if !(3..=MOST_POINTS).contains(&n) {
-        return Some(format!("needs 3..={MOST_POINTS} [x, y] points in metres"));
+    if !(3..=64).contains(&n) {
+        return Some("needs 3..=64 [x, y] points in metres".into());
     }
     for i in 0..n {
         if dist(p[i], p[(i + 1) % n]) < 0.01 {
@@ -743,8 +728,7 @@ fn opening_list(o: &J, key: &str, kind: &'static str, path: &str, poly: Option<&
             p.add(format!("{path}.sill"), "needs 0 or more metres");
         }
         let offset = number(d, "offset", &path, p);
-        let inward = d["swing"] == "in";
-        out.push(Opening { path, kind, edge, offset, width, height, sill, inward });
+        out.push(Opening { path, kind, edge, offset, width, height, sill });
     }
     out
 }
@@ -813,16 +797,6 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 (Lv::New(new_levels.len() - 1), z)
             }
         };
-        let mut stairs: Vec<Flight> = vec![];
-        for (j, s) in l["stairs"].as_array().into_iter().flatten().enumerate() {
-            let path = format!("{path}.stairs[{j}]");
-            match (pair(&s["at"]), pair(&s["dir"]), finite(&s["width"])) {
-                (Some(foot), Some(d), Some(w)) if w > 0.0 && d != (0.0, 0.0) => {
-                    stairs.push(Flight { path, foot, toward: (foot.0 + d.0, foot.1 + d.1), back: Some((s["left"] == true, w)) });
-                }
-                _ => p.add(path, "needs at [x, y], dir [x, y] and width in metres"),
-            }
-        }
         let stair = match &l["stair"] {
             J::Null => None,
             v => match v.as_array().map(|a| a.iter().filter_map(finite).collect::<Vec<f64>>()).as_deref() {
@@ -833,8 +807,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 }
             },
         };
-        stairs.extend(stair.map(|(foot, toward)| Flight { path: format!("{path}.stair"), foot, toward, back: None }));
-        infos.push(LevelInfo { name: name.to_string(), lv, elevation, height: height.unwrap_or(0.0), replace, stairs });
+        infos.push(LevelInfo { name: name.to_string(), lv, elevation, height: height.unwrap_or(0.0), replace, stair });
     }
     // storey heights: given, else up to the next level above, else the default
     let zs: Vec<f64> = all.iter().map(|l| l.2).chain(infos.iter().map(|l| l.elevation)).collect();
@@ -1003,7 +976,6 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     // openings: each on the one wall piece that holds it whole, none overlapping
     let mut placed: Vec<(String, f64, f64, String)> = vec![];
     let mut doors: Vec<(Lv, P2, P2)> = vec![];
-    let mut flips: Vec<usize> = vec![];
     for r in &rooms {
         let n = r.polygon.len();
         for o in &r.openings {
@@ -1028,16 +1000,13 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             let d = ((e.0 - s.0) / len, (e.1 - s.1) / len);
             let q0 = (s.0 + d.0 * (centre - o.width / 2.0), s.1 + d.1 * (centre - o.width / 2.0));
             let q1 = (s.0 + d.0 * (centre + o.width / 2.0), s.1 + d.1 * (centre + o.width / 2.0));
-            let ends = |l: &Line| (dot(q0, l.u).min(dot(q1, l.u)), dot(q0, l.u).max(dot(q1, l.u)));
-            let near: Vec<&Line> = lines.iter().filter(|l| l.lv == r.lv && on_line(l.u, l.c, q0) && on_line(l.u, l.c, q1)).collect();
-            // two walls may run almost in line: the one that holds the opening is meant
-            let holds = |l: &&Line| l.pieces.iter().any(|pc| pc.0 <= ends(l).0 + EPS && ends(l).1 <= pc.1 + EPS);
-            let Some(line) = near.iter().copied().find(holds).or(near.first().copied()) else {
+            let line = lines.iter().find(|l| l.lv == r.lv && on_line(l.u, l.c, q0) && on_line(l.u, l.c, q1));
+            let Some(line) = line else {
                 let why = format!("no wall holds it: edge {} runs off the wall line it joins; align its ends", o.edge);
                 p.add(format!("{}.edge", o.path), why);
                 continue;
             };
-            let (t0, t1) = ends(line);
+            let (t0, t1) = (dot(q0, line.u).min(dot(q1, line.u)), dot(q0, line.u).max(dot(q1, line.u)));
             let Some(piece) = line.pieces.iter().find(|pc| pc.0 <= t0 + EPS && t1 <= pc.1 + EPS) else {
                 p.add(format!("{}.offset", o.path), "it spans the joint of two walls: move it along the edge");
                 continue;
@@ -1058,10 +1027,6 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             if o.kind == "door" {
                 doors.push((r.lv, q0, q1));
             }
-            // a leaf opens left of its wall and hangs at the lower end; an outline runs with its room on the left
-            if o.inward && matches!(piece.2, Piece::New(_)) && dot(d, line.u) < 0.0 {
-                flips.push(items.len());
-            }
             items.push(NewElem::Opening { wall, along, width: o.width, height: o.height, sill: o.sill, kind: o.kind.to_string() });
         }
     }
@@ -1079,8 +1044,9 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     }
     // stairs: each up to the next level above, the scene's or the model's
     let mut joined: Vec<(f64, f64)> = vec![];
-    for (l, f) in infos.iter().flat_map(|l| l.stairs.iter().map(move |f| (l, f))) {
-        let (foot, toward, path) = (f.foot, f.toward, f.path.clone());
+    for (i, l) in infos.iter().enumerate() {
+        let Some((foot, toward)) = l.stair else { continue };
+        let path = format!("levels[{i}].stair");
         let above = infos
             .iter()
             .map(|x| (x.lv, x.elevation))
@@ -1092,13 +1058,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             continue;
         };
         let angle = (toward.1 - foot.1).atan2(toward.0 - foot.0);
-        let mut spec = m.country_stair(l.lv.id(), top.id(), foot, angle);
-        if let Some((left, width)) = f.back {
-            spec.shape = ddc_geom::stair::Shape::U { left, first: None, gap: 0.1 };
-            spec.width = width;
-            spec.landing = width.max(1.0);
-            spec.max_riser = spec.max_riser.min(0.17);
-        }
+        let spec = m.country_stair(l.lv.id(), top.id(), foot, angle);
         let def = ddc_geom::stair::StairDef {
             origin: ddc_geom::math::v2(foot.0, foot.1),
             angle,
@@ -1129,14 +1089,6 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             max_riser: spec.max_riser,
             landing: spec.landing,
         });
-    }
-    for (i, s) in list(&a["shafts"], "shafts", &mut p).iter().enumerate() {
-        let path = format!("shafts[{i}]");
-        let (lv, top) = (level_of(s, "level", &path, &mut p), level_of(s, "top_level", &path, &mut p));
-        if let (Some((lv, _)), Some((top, _)), Some(ring)) = (lv, top, ring(s, "polygon", &path, &mut p)) {
-            // it starts above the lowest floor, which stays whole
-            items.push(NewElem::Shaft { level: lv.id(), top_level: top.id(), base_offset: 0.1, top_offset: 0.0, ring });
-        }
     }
     // rooms, numbered on from what each level holds
     let mut taken_numbers: Vec<(Lv, Vec<String>)> = vec![];
@@ -1340,7 +1292,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     notes.extend(lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced, &joined));
     let mut replace: Vec<i64> = replaced.into_iter().collect();
     replace.sort_unstable();
-    Ok((Scene { new_levels, replace, slot0, items, flips }, notes))
+    Ok((Scene { new_levels, replace, slot0, items }, notes))
 }
 
 /// Most notes one reply lists.
@@ -1492,7 +1444,6 @@ fn cat_table(e: &NewElem) -> &'static str {
         NewElem::Comp { .. } => "comp",
         NewElem::Grid { .. } => "grid",
         NewElem::GenStair { .. } => "stair",
-        NewElem::Shaft { .. } => "shaft",
         _ => "",
     }
 }
@@ -1634,7 +1585,6 @@ fn level_of_item(e: &NewElem) -> Option<i64> {
         | NewElem::Beam { level, .. }
         | NewElem::Roof { level, .. }
         | NewElem::Comp { level, .. }
-        | NewElem::Shaft { level, .. }
         | NewElem::GenStair { level, .. } => Some(*level),
         _ => None,
     }
@@ -1718,11 +1668,7 @@ fn with_house(a: &J, pg: &J, existing: &[(String, f64)]) -> Result<(J, Vec<Strin
 
 pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let existing: Vec<(String, f64)> = levels(&c.ed.model).map(|v| v.into_iter().map(|l| (l.1, l.2)).collect()).unwrap_or_default();
-    let program = match super::plan_rooms::with_layout(c, a, &existing) {
-        Some(r) => r.map(Some),
-        None => with_program(a, &existing),
-    };
-    let program = program.map_err(|p| refusal::wire(&refusal_of(&[p])))?;
+    let program = with_program(a, &existing).map_err(|p| refusal::wire(&refusal_of(&[p])))?;
     let (a, warnings, variants): (&J, &[String], &[String]) = match &program {
         Some((x, w, v)) => (x, w, v),
         None => (a, &[], &[]),
@@ -1823,7 +1769,7 @@ pub fn with_levels(items: &[NewElem], ids: &[i64]) -> Vec<NewElem> {
                     fix(t);
                 }
             }
-            NewElem::GenStair { level, top_level, .. } | NewElem::Shaft { level, top_level, .. } => {
+            NewElem::GenStair { level, top_level, .. } => {
                 fix(level);
                 fix(top_level);
             }

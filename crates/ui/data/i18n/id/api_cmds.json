@@ -96,6 +96,5 @@
  "api.cmd.open_sample": "Buka proyek contoh",
  "api.cmd.list_versions": "Daftar versi proyek yang disimpan",
  "api.cmd.compare_versions": "Bandingkan dua versi yang disimpan",
- "api.cmd.restore_version": "Minta pemulihan versi yang disimpan",
- "api.cmd.plan_rooms": "Denah lantai dari daftar ruang, beserta angkanya"
+ "api.cmd.restore_version": "Minta pemulihan versi yang disimpan"
 }
