@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Intensidad de oclusión",
  "render_pro.focal": "Distancia focal",
  "render_pro.vertical": "Las verticales siguen verticales",
+ "render_pro.reflections": "Reflejos en pantalla",
  "render_pro.dof": "Profundidad de campo",
  "render_pro.focus": "Distancia de enfoque",
  "render_pro.aperture": "Apertura",

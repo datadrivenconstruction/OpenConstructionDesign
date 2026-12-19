@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Jačina okluzije",
  "render_pro.focal": "Žarišna duljina",
  "render_pro.vertical": "Okomice ostaju okomite",
+ "render_pro.reflections": "Odrazi na zaslonu",
  "render_pro.dof": "Dubinska oštrina",
  "render_pro.focus": "Udaljenost fokusa",
  "render_pro.aperture": "Blenda",

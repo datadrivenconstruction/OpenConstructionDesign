@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Verdeckungsstärke",
  "render_pro.focal": "Brennweite",
  "render_pro.vertical": "Senkrechte bleiben senkrecht",
+ "render_pro.reflections": "Bildschirmspiegelungen",
  "render_pro.dof": "Tiefenschärfe",
  "render_pro.focus": "Fokusabstand",
  "render_pro.aperture": "Blende",

@@ -97,6 +97,7 @@ pub fn parse_words(now: &ViewRender, words: &str) -> Result<ViewRender, String> 
             "ao_strength" => r.ao_strength = n(v)?,
             "focal" => r.focal_mm = Some(n(v)?),
             "vertical" => r.vertical_correction = v == "on",
+            "ssr" => r.reflections = v == "on",
             "dof" => r.dof = Some(pair(v)?),
             "sun" => {
                 let (azimuth, altitude) = pair(v)?;
@@ -122,6 +123,7 @@ pub fn preset_fx(r: &ViewRender, mut fx: ddc_render::graphics::FrameFx) -> ddc_r
         RenderPreset::Presentation => {}
         RenderPreset::Final => fx.accum = (fx.accum * 2).min(512),
     }
+    fx.reflections &= r.reflections;
     if r.dof.is_some() && fx.accum > 1 {
         fx.accum = fx.accum.max(32);
     }
@@ -177,6 +179,9 @@ mod tests {
         assert_eq!(at(RenderPreset::Presentation), fx, "the default keeps the frame");
         assert!(at(RenderPreset::Draft).accum <= crate::viewport::FAST_SAMPLES && !at(RenderPreset::Draft).reflections);
         assert!(at(RenderPreset::Final).accum >= fx.accum);
+        assert!(fx.reflections);
+        let off = parse_words(&ViewRender::default(), "ssr=off").unwrap();
+        assert!(!preset_fx(&off, fx).reflections, "reflections switched off in the view");
     }
 
     #[test]

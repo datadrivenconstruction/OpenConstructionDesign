@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Okklusjonsstyrke",
  "render_pro.focal": "Brennvidde",
  "render_pro.vertical": "Loddrette linjer forblir loddrette",
+ "render_pro.reflections": "Skjermrefleksjoner",
  "render_pro.dof": "Dybdeskarphet",
  "render_pro.focus": "Fokusavstand",
  "render_pro.aperture": "Blenderåpning",

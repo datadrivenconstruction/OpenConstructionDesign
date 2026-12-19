@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "오클루전 세기",
  "render_pro.focal": "초점 거리",
  "render_pro.vertical": "수직선을 수직으로 유지",
+ "render_pro.reflections": "화면 반사",
  "render_pro.dof": "피사계 심도",
  "render_pro.focus": "포커스 거리",
  "render_pro.aperture": "조리개",

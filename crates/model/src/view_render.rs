@@ -83,6 +83,8 @@ pub struct ViewRender {
     pub dof: Option<(f64, f64)>,
     /// Two-point perspective: vertical lines stay vertical.
     pub vertical_correction: bool,
+    /// Glossy finishes and panes mirror the model on screen (where the quality offers it).
+    pub reflections: bool,
     pub preset: RenderPreset,
     /// Exported picture: pixels across and down, dots per inch written into it.
     pub export_px: (u32, u32),
@@ -110,6 +112,7 @@ impl Default for ViewRender {
             focal_mm: None,
             dof: None,
             vertical_correction: false,
+            reflections: true,
             preset: RenderPreset::Presentation,
             export_px: (1920, 1080),
             dpi: 150,
@@ -202,7 +205,7 @@ impl ViewRender {
             "sun_strength": self.sun_strength, "sky_strength": self.sky_strength, "turbidity": self.turbidity,
             "sun": sun, "shadow_softness": self.shadow_softness, "ao_radius": self.ao_radius, "ao_strength": self.ao_strength,
             "focal_mm": self.focal_mm, "dof": self.dof.map(|(f, n)| json!({"focus": f, "f_number": n})),
-            "vertical_correction": self.vertical_correction, "preset": self.preset.key(),
+            "vertical_correction": self.vertical_correction, "reflections": self.reflections, "preset": self.preset.key(),
             "export": {"w": self.export_px.0, "h": self.export_px.1, "dpi": self.dpi},
         })
     }
@@ -246,6 +249,7 @@ impl ViewRender {
                 .as_f64()
                 .zip(j["dof"]["f_number"].as_f64()),
             vertical_correction: j["vertical_correction"].as_bool().unwrap_or(false),
+            reflections: j["reflections"].as_bool().unwrap_or(d.reflections),
             preset: j["preset"]
                 .as_str()
                 .and_then(RenderPreset::parse)
@@ -284,6 +288,7 @@ mod tests {
             dof: Some((7.0, 2.8)),
             focal_mm: Some(24.0),
             vertical_correction: true,
+            reflections: false,
             preset: RenderPreset::Final,
             export_px: (3840, 2160),
             dpi: 300,

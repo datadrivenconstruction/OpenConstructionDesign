@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Okkluusion voimakkuus",
  "render_pro.focal": "Polttoväli",
  "render_pro.vertical": "Pystysuorat pysyvät pystysuorina",
+ "render_pro.reflections": "Näyttöheijastukset",
  "render_pro.dof": "Syväterävyys",
  "render_pro.focus": "Tarkennusetäisyys",
  "render_pro.aperture": "Aukko",

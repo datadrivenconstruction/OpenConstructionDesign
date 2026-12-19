@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Sterkte van occlusie",
  "render_pro.focal": "Brandpuntsafstand",
  "render_pro.vertical": "Verticale lijnen blijven verticaal",
+ "render_pro.reflections": "Schermreflecties",
  "render_pro.dof": "Scherptediepte",
  "render_pro.focus": "Scherpstelafstand",
  "render_pro.aperture": "Diafragma",

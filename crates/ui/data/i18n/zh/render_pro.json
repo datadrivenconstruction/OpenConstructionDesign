@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "遮蔽强度",
  "render_pro.focal": "焦距",
  "render_pro.vertical": "竖直线保持竖直",
+ "render_pro.reflections": "屏幕反射",
  "render_pro.dof": "景深",
  "render_pro.focus": "对焦距离",
  "render_pro.aperture": "光圈",

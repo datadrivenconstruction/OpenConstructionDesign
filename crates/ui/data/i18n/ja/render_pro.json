@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "オクルージョンの強さ",
  "render_pro.focal": "焦点距離",
  "render_pro.vertical": "垂直線を垂直に保つ",
+ "render_pro.reflections": "画面反射",
  "render_pro.dof": "被写界深度",
  "render_pro.focus": "ピント距離",
  "render_pro.aperture": "絞り",

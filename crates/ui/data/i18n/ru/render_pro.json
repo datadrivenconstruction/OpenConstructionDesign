@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Сила окклюзии",
  "render_pro.focal": "Фокусное расстояние",
  "render_pro.vertical": "Вертикали остаются вертикальными",
+ "render_pro.reflections": "Отражения на экране",
  "render_pro.dof": "Глубина резкости",
  "render_pro.focus": "Расстояние фокусировки",
  "render_pro.aperture": "Диафрагма",

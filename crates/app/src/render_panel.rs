@@ -119,6 +119,10 @@ pub fn rows(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
         r.vertical_correction = on;
         changed = true;
     }
+    if let Some(on) = ui_kit::kv_check(ui, &tr("reflections"), Some(r.reflections)) {
+        r.reflections = on;
+        changed = true;
+    }
     if let Some(on) = ui_kit::kv_check(ui, &tr("dof"), Some(r.dof.is_some())) {
         r.dof = on.then_some((10.0, 4.0));
         changed = true;

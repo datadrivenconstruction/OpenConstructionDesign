@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Сила оклюзії",
  "render_pro.focal": "Фокусна відстань",
  "render_pro.vertical": "Вертикалі лишаються вертикальними",
+ "render_pro.reflections": "Відображення на екрані",
  "render_pro.dof": "Глибина різкості",
  "render_pro.focus": "Відстань фокусування",
  "render_pro.aperture": "Діафрагма",

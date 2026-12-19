@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Окклюзия қарқыны",
  "render_pro.focal": "Фокус аралығы",
  "render_pro.vertical": "Тік сызықтар тік болып қалады",
+ "render_pro.reflections": "Экрандағы шағылысулар",
  "render_pro.dof": "Өріс тереңдігі",
  "render_pro.focus": "Фокус қашықтығы",
  "render_pro.aperture": "Диафрагма",

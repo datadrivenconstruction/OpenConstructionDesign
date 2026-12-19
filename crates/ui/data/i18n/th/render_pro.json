@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "ความแรงการบดบัง",
  "render_pro.focal": "ความยาวโฟกัส",
  "render_pro.vertical": "เส้นแนวตั้งยังคงตั้งตรง",
+ "render_pro.reflections": "การสะท้อนบนหน้าจอ",
  "render_pro.dof": "ระยะชัดลึก",
  "render_pro.focus": "ระยะโฟกัส",
  "render_pro.aperture": "รูรับแสง",

@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Oklusiooni tugevus",
  "render_pro.focal": "Fookuskaugus",
  "render_pro.vertical": "Vertikaalid jäävad vertikaalseks",
+ "render_pro.reflections": "Ekraanipeegeldused",
  "render_pro.dof": "Teravussügavus",
  "render_pro.focus": "Teravustamiskaugus",
  "render_pro.aperture": "Ava",

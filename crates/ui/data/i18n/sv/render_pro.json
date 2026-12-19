@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Ocklusionens styrka",
  "render_pro.focal": "Brännvidd",
  "render_pro.vertical": "Lodräta linjer förblir lodräta",
+ "render_pro.reflections": "Skärmreflektioner",
  "render_pro.dof": "Skärpedjup",
  "render_pro.focus": "Fokusavstånd",
  "render_pro.aperture": "Bländare",

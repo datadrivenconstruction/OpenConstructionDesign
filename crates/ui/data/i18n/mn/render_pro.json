@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Окклюзийн хүч",
  "render_pro.focal": "Фокусын зай (линз)",
  "render_pro.vertical": "Босоо шугамууд босоо хэвээр байна",
+ "render_pro.reflections": "Дэлгэцийн тусгал",
  "render_pro.dof": "Талбайн гүн",
  "render_pro.focus": "Фокусын зай",
  "render_pro.aperture": "Диафрагм",

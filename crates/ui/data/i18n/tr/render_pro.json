@@ -35,6 +35,7 @@
  "render_pro.ao_strength": "Oklüzyon gücü",
  "render_pro.focal": "Odak uzaklığı",
  "render_pro.vertical": "Dikey çizgiler dik kalır",
+ "render_pro.reflections": "Ekran yansımaları",
  "render_pro.dof": "Alan derinliği",
  "render_pro.focus": "Netleme mesafesi",
  "render_pro.aperture": "Diyafram",
