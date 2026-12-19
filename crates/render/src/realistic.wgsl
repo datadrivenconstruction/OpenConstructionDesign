@@ -62,9 +62,10 @@ fn finish_tag(b: vec4<f32>, left: bool, tag: u32) -> u32 {
     let f = select(b.z, b.w, left);
     let cat = tag & 0x0F000000u;
     // whole numbers up to 2^24: a half taken off would be rounded away
-    if (f < -0.5) { return 0x40000000u | cat | (u32(-f) - 1u); }
-    // the mark of a smoothly shaded curve stays
-    let curve = select(0u, tag & 0x8000u, (tag & 0xF0000000u) == 0u);
+    // the mark of a smoothly shaded curve stays, whichever kind of tag the finish gives
+    let smooth = smooth_face(tag);
+    if (f < -0.5) { return 0x40000000u | cat | ((u32(-f) - 1u) & 0xFFFFFBu) | select(0u, 4u, smooth); }
+    let curve = select(0u, 0x8000u, smooth);
     if (f > 0.5) { return cat | curve | (u32(f) - 1u); }
     return tag;
 }
@@ -148,9 +149,10 @@ fn luma(c: vec3<f32>) -> f32 {
 // layer of the material look with that colour. Rows 64.. of the table hold colour + 1 per layer.
 fn rgb_layer(tag: u32) -> u32 {
     if ((tag & 0xF0000000u) != 0x40000000u) { return 0u; }
-    // the two low bits may carry a grain direction (`grain_of`): an exact colour goes first
+    // the three low bits may carry a grain direction (`grain_of`) and the smooth mark
+    // (`smooth_face`): an exact colour goes first
     let want = f32((tag & 0xFFFFFFu) + 1u);
-    let base = f32((tag & 0xFFFFFCu) + 1u);
+    let base = f32((tag & 0xFFFFF8u) + 1u);
     var near = 0u;
     for (var k = 0u; k < 16u; k = k + 1u) {
         let r = tex_par[64u + k];
@@ -159,7 +161,7 @@ fn rgb_layer(tag: u32) -> u32 {
             let e = vec4<u32>(r == vec4<f32>(want));
             return k * 4u + 1u + select(select(select(3u, 2u, e.z == 1u), 1u, e.y == 1u), 0u, e.x == 1u);
         }
-        let m = vec4<u32>((d >= vec4<f32>(0.0)) & (d < vec4<f32>(4.0)));
+        let m = vec4<u32>((d >= vec4<f32>(0.0)) & (d < vec4<f32>(8.0)));
         if (near == 0u && any(m == vec4<u32>(1u))) {
             near = k * 4u + 1u + select(select(select(3u, 2u, m.z == 1u), 1u, m.y == 1u), 0u, m.x == 1u);
         }

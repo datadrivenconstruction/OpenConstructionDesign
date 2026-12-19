@@ -143,6 +143,9 @@ mod tests {
         assert!(src.contains("if (smooth_face(i.tag)) { n = normalize(i.snrm); }"));
         assert!(include_str!("mesh.wgsl").contains("smooth_face(i.tag)"));
         assert!(include_str!("common.wgsl").contains("fn smooth_face("));
+        // a finish or look colour keeps the smooth mark and finds its texture with it set
+        assert!(src.contains("let smooth = smooth_face(tag);"));
+        assert!(src.contains("(tag & 0xFFFFF8u) + 1u"));
     }
 
     #[test]
