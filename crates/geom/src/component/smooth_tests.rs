@@ -225,3 +225,44 @@ fn an_edge_may_be_rounded_as_much_as_the_corner_and_more() {
         assert!(m.contains("larger than the outline allows"), "{m}");
     }
 }
+
+#[test]
+fn letters_are_an_outline() {
+    let size = |b: &Built| [b.bbox[1].x - b.bbox[0].x, b.bbox[1].y - b.bbox[0].y, b.bbox[1].z - b.bbox[0].z];
+    // closed at every level with one volume; a capital is as high as it says, in the middle
+    volume("extrude A letters(\"EXIT 8\", 0, 0, 100mm) z(0, 5mm)");
+    let b = built("extrude A letters(\"H\", 1m, 2m, 100mm) z(0, 5mm)", Lod::Fine);
+    assert!((size(&b)[1] - 0.1).abs() < 1e-6 && (b.bbox[0].x + b.bbox[1].x - 2.0).abs() < 1e-6 && (b.bbox[0].y - 1.95).abs() < 1e-6);
+    // no wider than it may be
+    let long = built("extrude A letters(\"A long line of text\", 0, 0, 100mm, 400mm) z(0, 5mm)", Lod::Fine);
+    assert!((size(&long)[0] - 0.4).abs() < 1e-6);
+    // L has its foot on the right of the one who reads: from +y that is -x, from -y it is +x
+    let foot = |t: &str| {
+        let b = built(t, Lod::Fine);
+        let low = b.mesh.positions.iter().filter(|p| p.z < b.bbox[0].z + 0.001).map(|p| p.x).collect::<Vec<_>>();
+        let high = b.mesh.positions.iter().filter(|p| p.z > b.bbox[1].z - 0.001).map(|p| p.x).collect::<Vec<_>>();
+        let mid = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+        mid(&low) - mid(&high)
+    };
+    assert!(foot("extrude A letters(\"L\", 0, 0, 100mm) z(0, 5mm) dir(y)") < 0.0);
+    assert!(foot("extrude A letters(\"L\", 0, 0, 100mm) z(5mm, 0) dir(y)") > 0.0);
+    // engraved
+    let cut = volume("extrude A rect(-100mm, -100mm, 100mm, 100mm) z(0, 10mm)\nextrude B void letters(\"8\", 0, 0, 100mm) z(5mm, 10mm)");
+    assert!(cut < 0.0004 && cut > 0.00035, "{cut}");
+    assert!(refused("extrude A letters(\"\u{4e00}\", 0, 0, 100mm) z(0, 5mm)").contains("Latin, Greek and Cyrillic"));
+    assert!(refused("extrude A letters(\"A\", 0, 0) z(0, 5mm)").contains("letters("));
+    assert!(refused("extrude A letters(\"A\", 0, 0, 10mm) z(0, 5mm) round(1mm)").contains("extrude alone"));
+}
+
+#[test]
+fn letters_read_parameters_and_the_copy_number() {
+    let f = Family::parse("family X\nparam Label text type \"EXIT\"\nparam W length type 900mm\nextrude A letters(\"{Label} {W} {i + 1}\", 0, 0, 10mm) z(0, 1mm) each(i, 3) move(0, 0, i * 10mm)\n").unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    let Shape::Extrude { profile: Profile::Letters(t), .. } = &f.solids[0].shape else { panic!() };
+    let mut one = r.clone();
+    one.nums.insert("i".into(), super::expr::q(2.0, super::expr::NUMBER));
+    assert_eq!(t.text(&one).unwrap(), "EXIT 900 3");
+    let b = f.build(&r, Lod::Fine).unwrap();
+    let v: Vec<f64> = b.parts.iter().map(|p| p.volume).collect();
+    assert!(v.len() == 3 && v[0] != v[1] && v[1] != v[2], "{v:?}");
+}

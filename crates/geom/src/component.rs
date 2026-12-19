@@ -70,6 +70,7 @@ pub mod repair;
 #[cfg(test)]
 mod repair_tests;
 pub mod rig;
+pub mod letters;
 mod smooth;
 pub mod sweep;
 #[cfg(test)]
@@ -341,6 +342,8 @@ pub enum Profile {
     Ring([Expr; 4]),
     /// x0, y0, x1, y1, wall: a hollow rectangle (a duct, a casing, a frame).
     Frame([Expr; 5]),
+    /// A line of text, extrude only.
+    Letters(letters::Letters),
 }
 
 /// Solid statements; `Family::parse` routes exactly these to `solid`.
@@ -935,6 +938,7 @@ fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
         "circle" => Profile::Circle(exprs("circle", a)?),
         "ring" => Profile::Ring(exprs("ring", a)?),
         "frame" => Profile::Frame(exprs("frame", a)?),
+        "letters" => Profile::Letters(letters::parse(a)?),
         "poly" => {
             let items = outline::parse::<2>("poly", &split_top(a))?;
             match outline::plain(&items) {
@@ -1778,6 +1782,7 @@ impl Profile {
             Profile::Curve(_, v) => v.iter().collect(),
             Profile::Ring(a) => a.iter().collect(),
             Profile::Frame(a) => a.iter().collect(),
+            Profile::Letters(t) => t.exprs(),
         }
     }
 }
@@ -1983,7 +1988,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright")),

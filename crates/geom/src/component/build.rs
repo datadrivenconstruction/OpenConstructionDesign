@@ -5,6 +5,7 @@
 //! corrected by the exact profile area), bounding box, plan lines.
 
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
+use super::letters;
 use super::look;
 use super::outline;
 use super::plant;
@@ -247,6 +248,7 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
             let area = std::f64::consts::PI * (ro * ro - ri * ri);
             Ok(Prof { pts: at(ro), area, centroid: c, circle: None, hole: at(ri) })
         }
+        Profile::Letters(_) => Err(gerr(what, "letters stand on an extrude alone, without round, chamfer or shell")),
         Profile::Frame(a) => {
             let (x0, y0, x1, y1, t) = (l(&a[0])?, l(&a[1])?, l(&a[2])?, l(&a[3])?, l(&a[4])?);
             let (xa, xb, ya, yb) = (x0.min(x1), x0.max(x1), y0.min(y1), y0.max(y1));
@@ -720,6 +722,60 @@ fn shape(
     let mut m = Mb::default();
     let mut plan = vec![];
     let vol = match sh {
+        Shape::Extrude { profile: Profile::Letters(t), dir, range } => {
+            let say = t.text(r).map_err(|m| gerr(name, m))?;
+            let (c, h) = (v2(l(&t.at[0])?, l(&t.at[1])?), l(&t.height)?);
+            let w = t.width.as_ref().map(|e| l(e)).transpose()?;
+            let (a, b) = (l(&range[0])?, l(&range[1])?);
+            let depth = (b - a).abs();
+            if depth <= 1e-9 {
+                return Err(gerr(name, "extrusion has no depth"));
+            }
+            // seen from the side of `b`, up is the second axis and the first runs to the right
+            let back = (*dir == Axis::Y) != (b < a);
+            let (a, b) = (a.min(b), a.max(b));
+            let map = |q: V2, w: f64| match dir {
+                Axis::Z => v3(q.x, q.y, w),
+                Axis::X => v3(w, q.x, q.y),
+                Axis::Y => v3(q.x, w, q.y),
+            };
+            let at = |steps: usize| letters::regions(&say, h, w, steps).map_err(|m| gerr(name, m));
+            for (outer, holes) in at((lod.segments() / 12).clamp(1, 6))? {
+                let put = |l: Vec<V2>| -> Vec<V2> {
+                    let mut l: Vec<V2> = l.into_iter().map(|p| c + v2(if back { -p.x } else { p.x }, p.y)).collect();
+                    if back {
+                        l.reverse();
+                    }
+                    l
+                };
+                let (outer, holes) = (put(outer), holes.into_iter().map(put).collect::<Vec<_>>());
+                let tris = crate::mesh_ops::triangulate_region(&outer, &holes)
+                    .ok_or_else(|| gerr(name, format!("the letters of \"{say}\" do not close at this size")))?;
+                let (mut lo, mut hi) = (vec![], vec![]);
+                for ring in std::iter::once(&outer).chain(&holes) {
+                    let x: Vec<u32> = ring.iter().map(|q| m.v(map(*q, a))).collect();
+                    let y: Vec<u32> = ring.iter().map(|q| m.v(map(*q, b))).collect();
+                    sides(&mut m, &x, &y);
+                    if *dir == Axis::Z {
+                        ring_edges(ring, &mut plan);
+                    }
+                    lo.extend(x);
+                    hi.extend(y);
+                }
+                for [i, j, k] in tris {
+                    m.tris.push([lo[k], lo[j], lo[i]]);
+                    m.tris.push([hi[i], hi[j], hi[k]]);
+                }
+            }
+            if *dir == Axis::Y {
+                m.flip(); // (x, w, y) is a reflection
+            }
+            if *dir != Axis::Z {
+                bbox_rect(&m, &mut plan);
+            }
+            // the same at every level of detail
+            letters::area(&at(16)?) * depth
+        }
         Shape::Extrude {
             profile,
             dir,
@@ -1909,6 +1965,9 @@ impl Family {
         let chain = self.ext.chain(&s.name, &s.pattern);
         let mut read = vec![];
         s.shape_exprs().iter().for_each(|e| e.vars(&mut read));
+        if let Shape::Extrude { profile: Profile::Letters(t), .. } = &s.shape {
+            t.names(&mut read);
+        }
         let varies = chain.counters().any(|c| read.contains(&c.0));
         let mut out: Vec<Copies> = vec![];
         let mut n = 0;

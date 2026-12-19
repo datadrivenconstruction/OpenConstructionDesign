@@ -50,6 +50,7 @@ point round the centre (path: `arc(angle, c1, c2, z, rise)` is a helix), `via(mx
 `smooth(x, y, ...)` a curve, `corner(x, y, r)` one rounded corner, `each(i, N, x, y, ...)` repeated points;
 `ngon(cx, cy, across, n)` is a regular polygon by its flats: `extrude Flight poly(0, 0, each(i, N, i*T, (i+1)*R, (i+1)*T, (i+1)*R), N*T, 0) z(0, W) dir(y)`
 `along(n, x0, y0, z0, x1, y1, z1, ...)` spreads n copies of a body drawn at the origin over a path, ends included, upright, x along it.
+`extrude Title letters("Floor {i + 1}", cx, cy, height, width) z(0, 3mm) dir(y)` is raised text (a void engraves it); it reads from the second z value.
 A sweep may change on the way: `sweep Arm circle(0,0,40mm) circle(0,0,18mm) path(...)` tapers, outlines of different kinds join
 (`frame(...) ring(...)`: open square to round), `at(0, 0.3, 1)` their places, `scale(1, 0.6, 1)`, `twist(360deg)`, `upright` stays plumb.
 Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleValve Hinge FloorFoot WeldFillet
