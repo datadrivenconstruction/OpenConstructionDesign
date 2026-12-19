@@ -1045,19 +1045,6 @@ impl Run<'_, '_, '_> {
                     let run = (table == "mep_run").then(|| m.mep_run(*id).ok()).flatten();
                     eprintln!("MEP-CROSS {sa} / {sb} {:.2?} {table}:{id} {:?}", h.at(), run.map(|r| (r.section.shape, r.points)));
                 }
-                let net = m.mep_network(None)?;
-                let at = h.at();
-                for (kind, list) in [("piece", &net.pieces), ("fitting", &net.fitting_pieces)] {
-                    for (run, piece, s) in list.iter().filter(|(r, _, _)| [&a, &b].iter().any(|k| k.0 == "mep_run" && k.1 == *r)) {
-                        let pts: Vec<[f64; 3]> = piece.samples(4).into_iter().map(|(p, _)| [p.x, p.y, p.z]).collect();
-                        let near = pts.windows(2).any(|w| {
-                            (0..3).all(|k| at[k] > w[0][k].min(w[1][k]) - 0.3 && at[k] < w[0][k].max(w[1][k]) + 0.3)
-                        });
-                        if near {
-                            eprintln!("MEP-CROSS-BODY {kind} run {run} {:?} {:.3?}", s.shape, pts);
-                        }
-                    }
-                }
             }
             self.rep.crossings.push(Crossing { systems: format!("{sa} / {sb}"), level: h.level, a, b, at: h.at() });
         }
