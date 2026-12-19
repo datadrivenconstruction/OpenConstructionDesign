@@ -769,11 +769,18 @@ impl<'a> Search<'a> {
             match o.pass {
                 Pass::Block => return None,
                 Pass::Slab if d < 4 => return None,
+                // no hole can be cut where the run's body reaches over the slab's edge
+                Pass::Slab if Self::at_edge(&o.ring, self.lat.at(n), c) => return None,
                 Pass::Slab => info.slabs.push(o.tag),
                 Pass::Wall => info.walls.push(o.tag),
             }
         }
         Some(info)
+    }
+
+    fn at_edge(ring: &[V2], p: V3, c: f64) -> bool {
+        let q = v2(p.x, p.y);
+        (0..ring.len()).any(|i| seg_point(ring[i], ring[(i + 1) % ring.len()], q) < c - 1e-6)
     }
 
     #[inline]

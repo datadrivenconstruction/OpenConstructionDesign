@@ -474,6 +474,29 @@ fn branches_tee_square_into_a_main_across_lattice_lines_near_it() {
     }
 }
 
+/// A run crosses a slab only where a hole with room around it fits: never at the slab's edge.
+#[test]
+fn no_run_crosses_a_slab_at_its_edge() {
+    let slab = Obstacle::aabb(v3(-1.0, -1.0, 3.0), v3(6.0, 5.0, 3.2), Pass::Slab, 9);
+    let ix = Index::new(vec![slab]);
+    let rules = Rules::new(0.1, 0.3, vec![2.5, 3.6], (v2(0.0, 0.0), v2(5.0, 4.0)));
+    let extra = [v3(5.95, 1.0, 2.5), v3(5.95, 1.0, 3.6), v3(5.0, 1.0, 2.5), v3(5.0, 1.0, 3.6)];
+    let mut s = Search::new(&ix, &rules, &extra, RoutedIndex::default());
+    let up = |s: &mut Search<'_>, x: f64| {
+        let n = s.lat.node(v3(x, 1.0, 2.5)).unwrap();
+        let mut slabs = vec![];
+        let mut n = n;
+        while s.lat.at(n).z < 3.6 - 1e-9 {
+            slabs.push(s.edge(n, 4, 0.1).map(|e| e.slabs));
+            n = s.lat.step(n, 4).unwrap();
+        }
+        slabs
+    };
+    assert!(up(&mut s, 5.0).iter().all(|e| e.is_some()), "inside the slab a hole fits");
+    assert!(up(&mut s, 5.0).iter().any(|e| e.as_ref().is_some_and(|v| v == &vec![9])));
+    assert!(up(&mut s, 5.95).iter().any(|e| e.is_none()), "{:?}", up(&mut s, 5.95));
+}
+
 /// A line added to the lattice splits edges; what stays known of the others is what a search that
 /// never asked before finds.
 #[test]

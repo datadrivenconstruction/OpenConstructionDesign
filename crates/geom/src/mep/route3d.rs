@@ -1015,7 +1015,11 @@ impl Grow<'_> {
     fn add(&mut self, a: V3, b: V3, owner: Option<usize>) {
         let gap = self.gap_of(owner);
         let off = match self.rules.free_tees {
-            true => owner.map_or(self.rules.tangent, |b| self.held[b].lane.tangent),
+            // the fitting of a tee takes its leg of the straight too, or the elbow next to it loses its corner
+            true => owner.map_or(self.rules.tangent + self.sizing.map_or(0.0, |z| z.source), |b| {
+                let l = self.held[b].lane;
+                l.tangent + l.main.max(0.0)
+            }),
             false => gap,
         };
         let margin = |p: V3| {
