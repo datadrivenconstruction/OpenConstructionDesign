@@ -11,6 +11,7 @@
  "doctext.figure": "Kuva {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "piirustus {sheet}",
  "doctext.changed": "Muuttunut tekstin kirjoittamisen jälkeen: {what}",
+ "doctext.pdf.first": "Ota muutokset ensin käyttöön: tämä asiakirja ei ole vielä projektissa",
  "doctext.stated": "{value} (ilmoituksen mukaan)",
  "doctext.col.item": "Kohta",
  "doctext.col.text": "Kuvaus",

@@ -1592,12 +1592,13 @@ fn log(
                             .font(th.font(Role::Label))
                             .color(th.c("text.primary")),
                     );
-                    if let Some(s) = card.status(cat) {
+                    let first = (!card.in_project(&cx.ed.model)).then(|| cat.t("doctext.pdf.first"));
+                    if let Some(s) = first.clone().or_else(|| card.status(cat)) {
                         kit::caption(ui, th, &s);
                     }
                     let saved = cat.t("ai.export.saved");
                     let label = if card.saved() { saved } else { crate::doc_export::save_label(cat) };
-                    if Button::secondary(&label).small().enabled(!card.saved()).show(ui, th).clicked() {
+                    if Button::secondary(&label).small().enabled(first.is_none() && card.idle()).show(ui, th).clicked() {
                         acts.push(Action::ExportDocs(i));
                     }
                 });

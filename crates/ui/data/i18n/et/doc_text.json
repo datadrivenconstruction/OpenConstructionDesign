@@ -11,6 +11,7 @@
  "doctext.figure": "Joonis {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "leht {sheet}",
  "doctext.changed": "Muutunud pärast teksti kirjutamist: {what}",
+ "doctext.pdf.first": "Rakendage esmalt muudatused: seda dokumenti projektis veel ei ole",
  "doctext.stated": "{value} (esitatud andmetel)",
  "doctext.col.item": "Jaotis",
  "doctext.col.text": "Kirjeldus",

@@ -11,6 +11,7 @@
  "doctext.figure": "Figura {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "planșa {sheet}",
  "doctext.changed": "Modificat de când a fost scris textul: {what}",
+ "doctext.pdf.first": "Aplicați mai întâi modificările: acest document nu este încă în proiect",
  "doctext.stated": "{value} (conform declarației)",
  "doctext.col.item": "Articol",
  "doctext.col.text": "Descriere",

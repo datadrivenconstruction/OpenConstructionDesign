@@ -11,6 +11,7 @@
  "doctext.figure": "Σχήμα {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "φύλλο {sheet}",
  "doctext.changed": "Άλλαξε από τότε που γράφτηκε το κείμενο: {what}",
+ "doctext.pdf.first": "Εφαρμόστε πρώτα τις αλλαγές: αυτό το έγγραφο δεν είναι ακόμη στο έργο",
  "doctext.stated": "{value} (όπως δηλώθηκε)",
  "doctext.col.item": "Στοιχείο",
  "doctext.col.text": "Περιγραφή",

@@ -11,6 +11,7 @@
  "doctext.figure": "شکل {n}. {what}، 1:{scale}",
  "doctext.on_sheet": "برگه {sheet}",
  "doctext.changed": "تغییر یافته از زمان نوشتن متن: {what}",
+ "doctext.pdf.first": "ابتدا تغییرات را اعمال کنید: این سند هنوز در پروژه نیست",
  "doctext.stated": "{value} (طبق اظهار)",
  "doctext.col.item": "ردیف",
  "doctext.col.text": "شرح",

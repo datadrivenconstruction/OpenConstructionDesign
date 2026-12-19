@@ -11,6 +11,7 @@
  "doctext.figure": "Abbildung {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "Plan {sheet}",
  "doctext.changed": "Geändert, seit der Text geschrieben wurde: {what}",
+ "doctext.pdf.first": "Zuerst die Änderungen übernehmen: Dieses Dokument ist noch nicht im Projekt",
  "doctext.stated": "{value} (laut Angabe)",
  "doctext.col.item": "Position",
  "doctext.col.text": "Beschreibung",

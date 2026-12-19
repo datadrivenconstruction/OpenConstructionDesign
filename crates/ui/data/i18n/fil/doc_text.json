@@ -11,6 +11,7 @@
  "doctext.figure": "Larawan {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "sheet {sheet}",
  "doctext.changed": "Nagbago mula nang isulat ang teksto: {what}",
+ "doctext.pdf.first": "Ilapat muna ang mga pagbabago: wala pa sa proyekto ang dokumentong ito",
  "doctext.stated": "{value} (ayon sa sinabi)",
  "doctext.col.item": "Aytem",
  "doctext.col.text": "Paglalarawan",

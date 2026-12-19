@@ -11,6 +11,7 @@
  "doctext.figure": "그림 {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "도면 {sheet}",
  "doctext.changed": "글을 쓴 뒤 바뀐 항목: {what}",
+ "doctext.pdf.first": "먼저 변경 사항을 적용하세요. 이 문서는 아직 프로젝트에 없습니다",
  "doctext.stated": "{value} (제공 정보 기준)",
  "doctext.col.item": "항목",
  "doctext.col.text": "내용",

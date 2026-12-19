@@ -11,6 +11,7 @@
  "doctext.figure": "איור {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "גיליון {sheet}",
  "doctext.changed": "השתנה מאז כתיבת הטקסט: {what}",
+ "doctext.pdf.first": "יש להחיל קודם את השינויים: המסמך עדיין אינו בפרויקט",
  "doctext.stated": "{value} (לפי הצהרה)",
  "doctext.col.item": "סעיף",
  "doctext.col.text": "תיאור",

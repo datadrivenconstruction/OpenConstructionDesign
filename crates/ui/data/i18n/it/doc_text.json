@@ -11,6 +11,7 @@
  "doctext.figure": "Figura {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "tavola {sheet}",
  "doctext.changed": "Modificato da quando è stato scritto il testo: {what}",
+ "doctext.pdf.first": "Applicare prima le modifiche: questo documento non è ancora nel progetto",
  "doctext.stated": "{value} (come dichiarato)",
  "doctext.col.item": "Voce",
  "doctext.col.text": "Descrizione",

@@ -322,6 +322,12 @@ fn the_assistant_makes_a_document_of_a_kind_nobody_foresaw() {
     let mut ed = with_set();
     let e = refused(&mut ed, "write_documents", json!({"title": "Read", "documents": [{"key": "doc:permit"}]}));
     assert!(e["error"].as_str().unwrap().contains("doc:rooms"), "the list of what there is: {e}");
+    for key in ["", "  ", "doc:"] {
+        let nameless = json!({"title": "X", "documents": [{"key": key, "title": "Permit", "chapters": ["building"]}]});
+        let e = refused(&mut ed, "write_documents", nameless);
+        assert!(e["error"].as_str().unwrap().contains("needs a key"), "{key:?}: {e}");
+    }
+    assert!(ed.model.doc_texts().unwrap().documents.is_empty(), "no document without a name");
     let args = json!({
         "title": "Permit",
         "documents": [{"key": "permit", "title": "Permit report", "chapters": ["building", "Fire safety", "rooms"]}],

@@ -11,6 +11,7 @@
  "doctext.figure": "Зураг {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "{sheet} хуудас",
  "doctext.changed": "Текст бичсэнээс хойш өөрчлөгдсөн: {what}",
+ "doctext.pdf.first": "Эхлээд өөрчлөлтийг хэрэгжүүлнэ үү: энэ баримт төсөлд хараахан алга",
  "doctext.stated": "{value} (мэдүүлснээр)",
  "doctext.col.item": "Зүйл",
  "doctext.col.text": "Тайлбар",

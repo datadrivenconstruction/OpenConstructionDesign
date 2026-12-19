@@ -11,6 +11,7 @@
  "doctext.figure": "Фигура {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "лист {sheet}",
  "doctext.changed": "Променено след написването на текста: {what}",
+ "doctext.pdf.first": "Първо приложете промените: този документ още не е в проекта",
  "doctext.stated": "{value} (по заявени данни)",
  "doctext.col.item": "Позиция",
  "doctext.col.text": "Описание",

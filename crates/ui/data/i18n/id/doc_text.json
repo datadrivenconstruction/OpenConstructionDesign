@@ -11,6 +11,7 @@
  "doctext.figure": "Gambar {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "lembar {sheet}",
  "doctext.changed": "Berubah sejak teks ditulis: {what}",
+ "doctext.pdf.first": "Terapkan perubahan terlebih dahulu: dokumen ini belum ada di proyek",
  "doctext.stated": "{value} (sesuai keterangan)",
  "doctext.col.item": "Butir",
  "doctext.col.text": "Uraian",

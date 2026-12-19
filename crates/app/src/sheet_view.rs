@@ -40,6 +40,7 @@ mod doc_lang_tests;
 mod issue;
 mod print;
 mod print_job;
+pub(crate) use print_job::write_or_beside;
 mod print_view;
 mod props;
 pub mod rev_cloud;

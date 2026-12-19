@@ -4,16 +4,22 @@
 //! the name ends in .docx. The command `data.export_documents` asks which ones; the assistant's
 //! card has them chosen.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use ddc_io::sheets as io;
-use ddc_model::{increment_number, SchedulePlace, SheetDef};
+use ddc_model::{increment_number, Model, SchedulePlace, SheetDef};
 use ddc_ui::notify::Level;
 
+use crate::editor::Editor;
+use crate::jobs::Progress;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 
 pub const CMD: &str = "data.export_documents";
+
+/// Stages of a save in the task card; the second counts the pictures.
+pub const STAGES: &[&str] = &["save.stage.snapshot", "cmd.data.export_documents", "save.stage.write"];
 
 /// How a save ended.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,36 +27,100 @@ pub enum End {
     Saved(String),
     /// The person closed the file dialog.
     Cancelled,
+    /// The person stopped the work; the file at the target is as it was.
+    Stopped,
     Failed(String),
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+enum State {
+    #[default]
+    Idle,
+    Runs,
+    Ended(End),
+}
+
+/// Where a save under way leaves its end. One that goes without a word was stopped.
+struct Ending(Arc<Mutex<State>>);
+
+impl Ending {
+    fn set(&self, s: State) {
+        put(&self.0, s);
+    }
+}
+
+fn put(to: &Mutex<State>, s: State) {
+    *to.lock().unwrap_or_else(|e| e.into_inner()) = s;
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if *s == State::Runs {
+            *s = State::Ended(End::Stopped);
+        }
+    }
+}
+
 /// The assistant's offer of the documents `keys`, and how its last save ended.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Card {
     pub keys: Vec<String>,
     /// Their titles in the project's document language.
     pub titles: String,
-    pub end: Option<End>,
+    state: Arc<Mutex<State>>,
 }
 
 impl Card {
     pub fn new(keys: Vec<String>, titles: String) -> Card {
-        Card { keys, titles, end: None }
+        Card { keys, titles, state: Default::default() }
     }
 
     /// Saves to `path`, or where the person picks.
-    pub fn press(&mut self, a: &mut EditorApp, path: Option<PathBuf>) {
-        let keys: Vec<&str> = self.keys.iter().map(String::as_str).collect();
-        self.end = Some(save(a, &keys, path));
+    pub fn press(&self, a: &mut EditorApp, path: Option<PathBuf>) {
+        if self.state() == State::Runs {
+            return;
+        }
+        let ending = Ending(self.state.clone());
+        if !self.in_project(&a.ed.model) {
+            return ending.set(State::Ended(End::Failed(a.sh.cat.t("doctext.pdf.first"))));
+        }
+        save(a, self.keys.clone(), path, ending);
+    }
+
+    /// The documents are there to save: one the assistant proposes comes with its changes.
+    pub fn in_project(&self, m: &Model) -> bool {
+        let built_in = |k: &String| io::KINDS.iter().any(|b| b.0 == k);
+        self.keys.iter().all(built_in) || {
+            let have = io::documents(m).unwrap_or_default();
+            self.keys.iter().all(|k| have.contains(k))
+        }
+    }
+
+    fn state(&self) -> State {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// How the last save ended; `None` before the first press and while one runs.
+    pub fn end(&self) -> Option<End> {
+        match self.state() {
+            State::Ended(e) => Some(e),
+            State::Idle | State::Runs => None,
+        }
     }
 
     pub fn saved(&self) -> bool {
-        matches!(self.end, Some(End::Saved(_)))
+        matches!(self.end(), Some(End::Saved(_)))
+    }
+
+    /// The button works: nothing saved yet and no save under way.
+    pub fn idle(&self) -> bool {
+        !self.saved() && self.state() != State::Runs
     }
 
     /// What happened, in words; nothing before the first press.
     pub fn status(&self, c: &ddc_ui::Catalog) -> Option<String> {
-        self.end.as_ref().map(|e| told(e, c))
+        self.end().map(|e| told(&e, c))
     }
 }
 
@@ -58,6 +128,7 @@ fn told(end: &End, c: &ddc_ui::Catalog) -> String {
     match end {
         End::Saved(p) => c.tf("doctext.pdf.done", &[("path", p)]),
         End::Cancelled => c.t("doctext.pdf.cancelled").to_string(),
+        End::Stopped => c.t("job.cancelled").to_string(),
         End::Failed(e) => c.tf("doctext.pdf.failed", &[("error", e)]),
     }
 }
@@ -75,15 +146,23 @@ pub fn register(a: &mut EditorApp) {
     a.register_command(CMD, command);
 }
 
-/// The PDF of the documents `keys`.
-pub fn pdf(ed: &crate::editor::Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
-    crate::sheet_view::with_doc_ctx(ed, |x| io::documents_pdf(&ed.model, keys, x.units, x.text)).map_err(|e| e.0)
+/// The PDF of the documents `keys`. Draws their pictures: on a worker for the window.
+pub fn pdf(ed: &Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
+    made(ed, keys, false, None)
 }
 
-/// The documents `keys` as one Word file.
-pub fn docx(ed: &crate::editor::Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
+/// The documents `keys` as one Word file. Draws their pictures: on a worker for the window.
+pub fn docx(ed: &Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
+    made(ed, keys, true, None)
+}
+
+fn made(ed: &Editor, keys: &[&str], word: bool, ctl: Option<&Progress>) -> Result<Vec<u8>, String> {
     let lang = crate::doc_lang::doc_lang(&ed.model).code();
-    crate::sheet_view::with_doc_ctx(ed, |x| io::documents_docx(&ed.model, keys, x.units, x.text, lang)).map_err(|e| e.0)
+    crate::sheet_view::with_doc_ctx(ed, |x| match word {
+        true => io::documents_docx_ctl(&ed.model, keys, x.units, x.text, lang, ctl),
+        false => io::documents_pdf_ctl(&ed.model, keys, x.units, x.text, ctl),
+    })
+    .map_err(|e| e.0)
 }
 
 /// Both documents on sheets of their own at the end of the project, cut over as many as they
@@ -162,7 +241,7 @@ fn command(a: &mut EditorApp) {
     a.data.docs = Some(Dlg { list });
 }
 
-/// Which documents go into the file; a closed file dialog leaves the window up.
+/// Which documents go into the file; a save that does not start leaves the window up.
 pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
     let Some(mut dlg) = a.data.docs.take() else { return };
     let (mut open, mut go, mut cancel) = (true, false, false);
@@ -186,8 +265,8 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
             });
     }
     if go {
-        let keys: Vec<&str> = dlg.list.iter().filter(|d| d.on).map(|d| d.key.as_str()).collect();
-        if matches!(save(a, &keys, None), End::Saved(_)) {
+        let keys = dlg.list.iter().filter(|d| d.on).map(|d| d.key.clone()).collect();
+        if save(a, keys, None, Ending(Default::default())) {
             return;
         }
     }
@@ -196,8 +275,16 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
-/// Writes the PDF of `keys` to `path`, or where the person picks, and tells the end in a toast.
-fn save(a: &mut EditorApp, keys: &[&str], path: Option<PathBuf>) -> End {
+/// What the worker hands back: the file it wrote, or the bytes a browser has yet to download.
+enum Out {
+    File(PathBuf),
+    Bytes(Vec<u8>),
+}
+
+/// Saves the documents `keys` to `path`, or where the person picks: a worker reads a copy of the
+/// project, draws the pictures and puts the finished file in place. A toast and `ending` tell the
+/// end. False when it did not start.
+fn save(a: &mut EditorApp, keys: Vec<String>, path: Option<PathBuf>, ending: Ending) -> bool {
     let web = crate::web_files::in_browser();
     let path = match path {
         Some(p) => p,
@@ -210,27 +297,50 @@ fn save(a: &mut EditorApp, keys: &[&str], path: Option<PathBuf>) -> End {
                 .add_filter("Word", &["docx"])
                 .set_file_name(format!("{}.pdf", crate::data_ui::safe_stem(&name)))
                 .save_file();
-            let Some(p) = picked else { return End::Cancelled };
+            let Some(p) = picked else {
+                ending.set(State::Ended(End::Cancelled));
+                return false;
+            };
             p
         }
     };
     let word = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("docx"));
-    let made = if word { docx(&a.ed, keys) } else { pdf(&a.ed, keys) };
-    let end = match made.and_then(|bytes| write(&path, &bytes, web)) {
-        Ok(()) => End::Saved(path.to_string_lossy().into_owned()),
-        Err(e) => End::Failed(e),
+    let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    let state = ending.0.clone();
+    let to = path.clone();
+    let work = move |ed: &mut Editor, c: &Arc<Progress>| -> Result<Out, String> {
+        let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+        let bytes = made(ed, &keys, word, Some(c))?;
+        if c.is_cancelled() {
+            return Err(crate::jobs::CANCELLED.to_string());
+        }
+        c.phase("save.stage.write", 0.85, 1.0);
+        if web {
+            return Ok(Out::Bytes(bytes));
+        }
+        // a file open in a viewer is left alone: the new one goes next to it
+        let other = crate::sheet_view::write_or_beside(&to, &bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+        Ok(Out::File(other.unwrap_or(to)))
     };
-    let level = if matches!(end, End::Saved(_)) { Level::Success } else { Level::Error };
-    let text = told(&end, &a.sh.cat);
-    a.sh.toasts.push(level, text, None);
-    end
-}
-
-fn write(path: &Path, bytes: &[u8], web: bool) -> Result<(), String> {
-    match web {
-        true => crate::web_files::download(&path.to_string_lossy(), bytes),
-        false => std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display())),
-    }
+    let finish = move |a: &mut EditorApp, done: Result<Out, String>| {
+        let shown = path.to_string_lossy().into_owned();
+        let end = match done {
+            Ok(Out::File(p)) => End::Saved(p.to_string_lossy().into_owned()),
+            Ok(Out::Bytes(b)) => match crate::web_files::download(&shown, &b) {
+                Ok(()) => End::Saved(shown),
+                Err(e) => End::Failed(e),
+            },
+            Err(e) => End::Failed(e),
+        };
+        let level = if matches!(end, End::Saved(_)) { Level::Success } else { Level::Error };
+        let text = told(&end, &a.sh.cat);
+        a.sh.toasts.push(level, text, None);
+        ending.set(State::Ended(end));
+    };
+    let started = crate::export_job::start_copy(a, "job.title.export", STAGES, file, work, finish);
+    let busy = || State::Ended(End::Failed(a.ed.status.clone().unwrap_or_else(|| a.sh.cat.t("job.busy"))));
+    put(&state, if started { State::Runs } else { busy() });
+    started
 }
 
 #[cfg(test)]
@@ -241,6 +351,33 @@ mod tests {
         EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into())
     }
 
+    fn until_done(a: &mut EditorApp) {
+        let t = std::time::Instant::now();
+        while a.export_job.is_some() {
+            assert!(t.elapsed().as_secs() < 120, "the save never ended");
+            crate::export_job::pump(a);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+
+    /// The next job waits on its worker until the flag is set.
+    fn held() -> Arc<std::sync::atomic::AtomicBool> {
+        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        go
+    }
+
+    /// A new folder of this test, so that what a save leaves in it can be listed.
+    fn folder(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ddc-docs-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn names(d: &std::path::Path) -> Vec<String> {
+        std::fs::read_dir(d).unwrap().map(|f| f.unwrap().file_name().to_string_lossy().into_owned()).collect()
+    }
+
     fn card() -> Card {
         Card::new(io::DOCUMENTS.map(String::from).to_vec(), "Description".into())
     }
@@ -249,10 +386,11 @@ mod tests {
     fn a_saved_card_names_the_file_that_is_there() {
         let mut a = app();
         let file = std::env::temp_dir().join(format!("ddc-docs-{}.pdf", std::process::id()));
-        let mut c = card();
+        let c = card();
         assert_eq!((c.saved(), c.status(&a.sh.cat)), (false, None));
         c.press(&mut a, Some(file.clone()));
-        assert!(c.saved(), "{:?}", c.end);
+        until_done(&mut a);
+        assert!(c.saved(), "{:?}", c.end());
         assert!(c.status(&a.sh.cat).unwrap().contains(&*file.to_string_lossy()));
         assert!(std::fs::read(&file).unwrap().starts_with(b"%PDF"));
         let _ = std::fs::remove_file(&file);
@@ -262,9 +400,10 @@ mod tests {
     fn a_name_ending_in_docx_gives_a_word_file() {
         let mut a = app();
         let file = std::env::temp_dir().join(format!("ddc-docs-{}.DOCX", std::process::id()));
-        let mut c = card();
+        let c = card();
         c.press(&mut a, Some(file.clone()));
-        assert!(c.saved(), "{:?}", c.end);
+        until_done(&mut a);
+        assert!(c.saved(), "{:?}", c.end());
         assert!(std::fs::read(&file).unwrap().starts_with(b"PK"));
         let _ = std::fs::remove_file(&file);
     }
@@ -288,10 +427,10 @@ mod tests {
     fn a_closed_dialog_is_cancelled_not_saved() {
         let mut a = app();
         crate::file_pick::script_picks(vec![]);
-        let mut c = card();
+        let c = card();
         c.press(&mut a, None);
         crate::file_pick::clear_script();
-        assert_eq!(c.end, Some(End::Cancelled));
+        assert_eq!(c.end(), Some(End::Cancelled));
         assert!(!c.saved(), "the button stays on for another try");
         assert_eq!(c.status(&a.sh.cat), Some(a.sh.cat.t("doctext.pdf.cancelled").to_string()));
     }
@@ -300,11 +439,96 @@ mod tests {
     fn a_failed_write_gives_its_reason() {
         let mut a = app();
         let file = std::env::temp_dir().join(format!("ddc-no-such-dir-{}", std::process::id())).join("a.pdf");
-        let mut c = card();
+        let c = card();
         c.press(&mut a, Some(file.clone()));
-        let Some(End::Failed(why)) = c.end.clone() else { panic!("{:?}", c.end) };
+        until_done(&mut a);
+        let Some(End::Failed(why)) = c.end() else { panic!("{:?}", c.end()) };
         assert!(why.contains("a.pdf"), "{why}");
         assert!(!c.saved() && !file.exists());
         assert!(c.status(&a.sh.cat).unwrap().contains(&why));
+    }
+
+    #[test]
+    fn the_window_s_thread_starts_the_save_and_draws_nothing() {
+        use std::sync::atomic::Ordering;
+        let mut a = app();
+        crate::shot_scenes::doc_house(&mut a.ed, ddc_ui::Lang::En).unwrap();
+        let d = folder("thread");
+        let file = d.join("house.pdf");
+        let (go, c, before) = (held(), Card::new(vec![io::ROOM_BOOK.into()], "Rooms".into()), io::pictures_drawn_here());
+        c.press(&mut a, Some(file.clone()));
+        assert!(a.export_job.is_some() && !file.exists(), "the save runs on a worker");
+        assert!(!c.idle() && c.end().is_none(), "the card waits for it");
+        let v = crate::shell::tasks_ui::current(&a).expect("the status bar has the save");
+        assert!(v.cancellable && v.file.as_deref() == Some("house.pdf"));
+        c.press(&mut a, Some(d.join("second.pdf")));
+        assert!(c.end().is_none(), "a second press while it runs changes nothing");
+        go.store(true, Ordering::Relaxed);
+        until_done(&mut a);
+        assert!(c.saved(), "{:?}", c.end());
+        assert_eq!(io::pictures_drawn_here(), before, "the thread of the window drew a picture");
+        assert_eq!(names(&d), ["house.pdf"]);
+        // the room book has pictures to draw: here this thread does it
+        pdf(&a.ed, &[io::ROOM_BOOK]).unwrap();
+        assert!(io::pictures_drawn_here() > before);
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir(&d);
+    }
+
+    #[test]
+    fn a_stopped_save_leaves_the_file_that_was_there() {
+        let mut a = app();
+        let d = folder("stop");
+        let file = d.join("a.docx");
+        std::fs::write(&file, "the one before").unwrap();
+        let (go, c) = (held(), card());
+        c.press(&mut a, Some(file.clone()));
+        crate::shell::tasks_ui::cancel(&mut a);
+        go.store(true, std::sync::atomic::Ordering::Relaxed);
+        until_done(&mut a);
+        assert_eq!(c.end(), Some(End::Stopped));
+        assert!(c.idle(), "the button works again");
+        assert_eq!(c.status(&a.sh.cat), Some(a.sh.cat.t("job.cancelled")));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "the one before");
+        assert_eq!(names(&d), ["a.docx"], "no half-written file beside it");
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir(&d);
+    }
+
+    #[test]
+    fn a_save_under_way_finishes_with_its_own_project() {
+        let mut a = app();
+        a.ed = Editor::start_project().unwrap();
+        let info = ddc_model::ProjectInfo { issue_date: "2026-12-09".into(), ..Default::default() };
+        a.ed.model.set_project_info(&info).unwrap();
+        let d = folder("switch");
+        let file = d.join("first.pdf");
+        let (go, c) = (held(), card());
+        c.press(&mut a, Some(file.clone()));
+        a.ed.new_project().unwrap();
+        go.store(true, std::sync::atomic::Ordering::Relaxed);
+        until_done(&mut a);
+        assert!(c.saved(), "{:?}", c.end());
+        let made = std::fs::read(&file).unwrap();
+        assert!(String::from_utf8_lossy(&made).contains("/CreationDate (D:20261209)"), "the first project's date");
+        assert!(!String::from_utf8_lossy(&pdf(&a.ed, &io::DOCUMENTS).unwrap()).contains("D:20261209"));
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir(&d);
+    }
+
+    #[test]
+    fn a_proposed_document_waits_for_its_changes() {
+        let mut a = app();
+        let c = Card::new(vec!["doc:permit".into()], "Permit".into());
+        assert!(!c.in_project(&a.ed.model) && card().in_project(&a.ed.model));
+        c.press(&mut a, Some(std::env::temp_dir().join("ddc-docs-never.pdf")));
+        assert!(a.export_job.is_none());
+        let told = c.status(&a.sh.cat).unwrap();
+        assert!(told.contains(&a.sh.cat.t("doctext.pdf.first")) && !told.contains("doc:"), "{told}");
+        let mut t = ddc_model::DocTexts::default();
+        let own = ddc_model::OwnDoc { title: "Permit".into(), chapters: vec!["building".into()] };
+        t.documents.insert("doc:permit".into(), own);
+        a.ed.model.set_doc_texts(&t).unwrap();
+        assert!(c.in_project(&a.ed.model) && c.idle(), "applied: the button works");
     }
 }

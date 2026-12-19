@@ -11,6 +11,7 @@
  "doctext.figure": "{n}-rasm. {what}, 1:{scale}",
  "doctext.on_sheet": "{sheet}-varaq",
  "doctext.changed": "Matn yozilganidan keyin o‘zgargan: {what}",
+ "doctext.pdf.first": "Avval o‘zgarishlarni qo‘llang: bu hujjat loyihada hali yo‘q",
  "doctext.stated": "{value} (bildirilishicha)",
  "doctext.col.item": "Band",
  "doctext.col.text": "Tavsif",

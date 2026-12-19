@@ -11,6 +11,7 @@
  "doctext.figure": "Figur {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "tegning {sheet}",
  "doctext.changed": "Ændret siden teksten blev skrevet: {what}",
+ "doctext.pdf.first": "Anvend først ændringerne: dokumentet er endnu ikke i projektet",
  "doctext.stated": "{value} (som oplyst)",
  "doctext.col.item": "Post",
  "doctext.col.text": "Beskrivelse",

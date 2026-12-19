@@ -11,6 +11,7 @@
  "doctext.figure": "图 {n} {what}，1:{scale}",
  "doctext.on_sheet": "图纸 {sheet}",
  "doctext.changed": "文字写成后有变化：{what}",
+ "doctext.pdf.first": "请先应用更改：此文档尚未在项目中",
  "doctext.stated": "{value}（据告知）",
  "doctext.col.item": "项目",
  "doctext.col.text": "说明",

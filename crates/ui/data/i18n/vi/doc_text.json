@@ -11,6 +11,7 @@
  "doctext.figure": "Hình {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "bản vẽ {sheet}",
  "doctext.changed": "Đã thay đổi từ khi viết văn bản: {what}",
+ "doctext.pdf.first": "Hãy áp dụng các thay đổi trước: tài liệu này chưa có trong dự án",
  "doctext.stated": "{value} (theo khai báo)",
  "doctext.col.item": "Mục",
  "doctext.col.text": "Mô tả",

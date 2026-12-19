@@ -11,6 +11,7 @@
  "doctext.figure": "Rysunek {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "arkusz {sheet}",
  "doctext.changed": "Zmienione od napisania tekstu: {what}",
+ "doctext.pdf.first": "Najpierw zastosuj zmiany: tego dokumentu nie ma jeszcze w projekcie",
  "doctext.stated": "{value} (według podanych danych)",
  "doctext.col.item": "Pozycja",
  "doctext.col.text": "Opis",

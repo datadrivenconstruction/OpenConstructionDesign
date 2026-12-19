@@ -11,6 +11,7 @@
  "doctext.figure": "Figura {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "folha {sheet}",
  "doctext.changed": "Alterado desde que o texto foi escrito: {what}",
+ "doctext.pdf.first": "Aplique primeiro as alterações: este documento ainda não está no projeto",
  "doctext.stated": "{value} (conforme indicado)",
  "doctext.col.item": "Artigo",
  "doctext.col.text": "Descrição",

@@ -11,6 +11,7 @@
  "doctext.figure": "Şekil {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "pafta {sheet}",
  "doctext.changed": "Metin yazıldıktan sonra değişenler: {what}",
+ "doctext.pdf.first": "Önce değişiklikleri uygulayın: bu belge henüz projede yok",
  "doctext.stated": "{value} (beyana göre)",
  "doctext.col.item": "Kalem",
  "doctext.col.text": "Açıklama",

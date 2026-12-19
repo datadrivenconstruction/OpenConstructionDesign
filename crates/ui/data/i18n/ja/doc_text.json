@@ -11,6 +11,7 @@
  "doctext.figure": "図{n}　{what}、1:{scale}",
  "doctext.on_sheet": "図面 {sheet}",
  "doctext.changed": "文章の作成後に変わった項目: {what}",
+ "doctext.pdf.first": "先に変更を適用してください。この文書はまだプロジェクトにありません",
  "doctext.stated": "{value}（申告による）",
  "doctext.col.item": "項目",
  "doctext.col.text": "内容",

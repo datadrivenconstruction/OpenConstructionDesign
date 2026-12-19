@@ -65,6 +65,11 @@ fn key_of(v: &J) -> String {
 }
 
 pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let bare = |x: &J| key_of(&x["key"]) == io::DOC_PREFIX;
+    if a["documents"].as_array().into_iter().flatten().any(bare) {
+        let what = "documents: a document needs a key, such as doc:permit; call without arguments for the list";
+        return Err(coded(ErrorCode::InvalidArgs, what.to_string()));
+    }
     let add = texts_of(a);
     let named: Vec<String> = a["documents"].as_array().into_iter().flatten().map(|x| key_of(&x["key"])).collect();
     let pdf = flag(a, "pdf", false)?;

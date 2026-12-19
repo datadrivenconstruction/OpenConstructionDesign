@@ -12,9 +12,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use ddc_model::{DocTexts, Model, OwnDoc};
 
 use super::report_facts::{self as facts, me, Facts, Sections};
-use super::report_pics::{pictures, Picture};
+use super::report_pics::{count, pictures, Picture};
 use super::table::{wrap, Table};
 use super::{text_w, LengthUnits, SheetError};
+use crate::job::Progress;
 use crate::pdf::{self, Item, Place, SheetLayer};
 
 /// Schedule keys of the documents on a sheet.
@@ -857,7 +858,19 @@ fn lay_out(d: &Document, pics: &[Picture]) -> Laid {
 /// One PDF with the documents of `keys`, each from its own first page, with bookmarks and
 /// contents that lead to the chapters.
 pub fn documents_pdf(m: &Model, keys: &[&str], units: LengthUnits, text: Text) -> Result<Vec<u8>, SheetError> {
+    documents_pdf_ctl(m, keys, units, text, None)
+}
+
+/// [`documents_pdf`] that counts its pictures in `ctl` and stops when that is cancelled.
+pub fn documents_pdf_ctl(
+    m: &Model,
+    keys: &[&str],
+    units: LengthUnits,
+    text: Text,
+    ctl: Option<&Progress>,
+) -> Result<Vec<u8>, SheetError> {
     let docs = keys.iter().map(|k| document(m, k, units, text)).collect::<Result<Vec<_>, _>>()?;
+    count(m, &docs, ctl)?;
     let mut book = pdf::PdfBook::new(Vec::new()).map_err(me)?;
     let name = docs.iter().map(|d| d.title.as_str()).collect::<Vec<_>>().join(", ");
     book.set_info(&name, pdf::PRODUCER);
@@ -865,7 +878,7 @@ pub fn documents_pdf(m: &Model, keys: &[&str], units: LengthUnits, text: Text) -
     book.set_credit(&info.author, &info.issue_date);
     let mut places: Vec<Place> = vec![];
     for d in &docs {
-        let laid = lay_out(d, &pictures(m, d, units, text)?);
+        let laid = lay_out(d, &pictures(m, d, units, text, ctl)?);
         let (page, place) = (book.page_count(), places.len());
         for (i, rect) in laid.links.iter().enumerate() {
             book.link_on_next_page(*rect, place + 1 + i);

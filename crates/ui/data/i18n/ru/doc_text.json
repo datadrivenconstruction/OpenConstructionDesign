@@ -11,6 +11,7 @@
  "doctext.figure": "Рисунок {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "лист {sheet}",
  "doctext.changed": "Изменилось после написания текста: {what}",
+ "doctext.pdf.first": "Сначала примените изменения: этого документа в проекте ещё нет",
  "doctext.stated": "{value} (по сообщённым данным)",
  "doctext.col.item": "Позиция",
  "doctext.col.text": "Описание",

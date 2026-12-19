@@ -11,6 +11,7 @@
  "doctext.figure": "চিত্র {n}। {what}, 1:{scale}",
  "doctext.on_sheet": "শিট {sheet}",
  "doctext.changed": "লেখাটি লেখার পর বদলেছে: {what}",
+ "doctext.pdf.first": "আগে পরিবর্তনগুলি প্রয়োগ করুন: এই নথিটি এখনও প্রকল্পে নেই",
  "doctext.stated": "{value} (জানানো মতে)",
  "doctext.col.item": "দফা",
  "doctext.col.text": "বিবরণ",

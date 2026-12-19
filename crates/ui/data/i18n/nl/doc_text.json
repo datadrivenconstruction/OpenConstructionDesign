@@ -11,6 +11,7 @@
  "doctext.figure": "Figuur {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "blad {sheet}",
  "doctext.changed": "Gewijzigd sinds de tekst is geschreven: {what}",
+ "doctext.pdf.first": "Pas eerst de wijzigingen toe: dit document staat nog niet in het project",
  "doctext.stated": "{value} (volgens opgave)",
  "doctext.col.item": "Onderdeel",
  "doctext.col.text": "Omschrijving",

@@ -11,6 +11,7 @@
  "doctext.figure": "الشكل {n}. {what}، 1:{scale}",
  "doctext.on_sheet": "اللوحة {sheet}",
  "doctext.changed": "تغيّر منذ كتابة النص: {what}",
+ "doctext.pdf.first": "طبّق التغييرات أولاً: هذا المستند ليس في المشروع بعد",
  "doctext.stated": "{value} (حسب الإفادة)",
  "doctext.col.item": "البند",
  "doctext.col.text": "الوصف",

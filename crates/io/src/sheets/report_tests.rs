@@ -561,7 +561,7 @@ fn plans_stand_in_the_room_book_with_scale_and_sheet() {
     m.add_viewport(&on).unwrap();
     let w = words("en");
     let d = document(&m, ROOM_BOOK, Metric, &w).unwrap();
-    let pics = pictures(&m, &d, Metric, &w).unwrap();
+    let pics = pictures(&m, &d, Metric, &w, None).unwrap();
     assert_eq!(pics.len(), 2, "a plan for each storey");
     assert!(pics[0].caption.starts_with("Figure 1. ") && pics[0].caption.ends_with("(sheet A-101)"), "{}", pics[0].caption);
     assert!(!pics[1].caption.contains("sheet"), "no reference to a sheet that is not there: {}", pics[1].caption);
@@ -579,7 +579,7 @@ fn plans_stand_in_the_room_book_with_scale_and_sheet() {
     }
     let empty = Model::open(":memory:").unwrap();
     let d = document(&empty, DESCRIPTION, Metric, &w).unwrap();
-    assert!(pictures(&empty, &d, Metric, &w).unwrap().is_empty());
+    assert!(pictures(&empty, &d, Metric, &w, None).unwrap().is_empty());
 }
 
 #[test]
@@ -607,4 +607,46 @@ fn a_change_of_the_model_marks_the_texts_written_before_it() {
     note_seen(&m, &mut t, &both.iter().collect::<Vec<_>>()).unwrap();
     m.set_doc_texts(&t).unwrap();
     assert!(description(&m).outdated().is_empty(), "read again and kept");
+}
+
+#[test]
+fn the_pictures_are_counted_and_a_cancel_stops_before_the_next() {
+    use super::{documents_docx_ctl, documents_pdf_ctl, pictures_drawn_here};
+    use crate::job::{Progress, CANCELLED};
+    let (m, _) = building(2).unwrap();
+    let keys = [ROOM_BOOK, TECHNICAL];
+    let p = Progress::new();
+    let pdf = documents_pdf_ctl(&m, &keys, Metric, &text, Some(&p)).unwrap();
+    assert!(pdf.starts_with(b"%PDF"));
+    assert_eq!(p.counts(), (4, 4), "two storeys in each of two documents");
+    let p = Progress::new();
+    documents_docx_ctl(&m, &keys, Metric, &text, "en", Some(&p)).unwrap();
+    assert_eq!(p.counts(), (4, 4));
+
+    let (p, before) = (Progress::new(), pictures_drawn_here());
+    p.cancel();
+    assert_eq!(documents_pdf_ctl(&m, &keys, Metric, &text, Some(&p)).unwrap_err().0, CANCELLED);
+    assert_eq!(documents_docx_ctl(&m, &keys, Metric, &text, "en", Some(&p)).unwrap_err().0, CANCELLED);
+    assert_eq!(pictures_drawn_here(), before, "nothing is drawn after a cancel");
+}
+
+#[test]
+fn a_building_of_any_length_finds_a_scale() {
+    use super::report_pics::pictures;
+    let (mut m, made) = building(1).unwrap();
+    let far = ddc_model::WallSpec {
+        a: (18.0, 0.0),
+        b: (6000.0, 0.0),
+        level: made.levels[0],
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: made.wall_type,
+        offset0: None,
+    };
+    m.add_wall(&far).unwrap();
+    let w = words("en");
+    let d = document(&m, ROOM_BOOK, Metric, &w).unwrap();
+    let pics = pictures(&m, &d, Metric, &w, None).unwrap();
+    assert_eq!(pics.len(), 1, "six kilometres are drawn, not left out");
+    assert!(pics[0].sheet.width_mm <= 170.0 && pics[0].caption.contains("1:50000"), "{}", pics[0].caption);
 }

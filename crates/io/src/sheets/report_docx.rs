@@ -10,8 +10,9 @@ use ddc_model::Model;
 
 use super::report::{col_widths, document, figures, Block, Document};
 use super::report_facts::me;
-use super::report_pics::{pictures, Picture};
+use super::report_pics::{count, pictures, Picture};
 use super::{LengthUnits, SheetError};
+use crate::job::Progress;
 use crate::pdf;
 
 const NS: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" \
@@ -308,11 +309,24 @@ pub fn documents_docx(
     text: &dyn Fn(&str) -> String,
     lang: &str,
 ) -> Result<Vec<u8>, SheetError> {
+    documents_docx_ctl(m, keys, units, text, lang, None)
+}
+
+/// [`documents_docx`] that counts its pictures in `ctl` and stops when that is cancelled.
+pub fn documents_docx_ctl(
+    m: &Model,
+    keys: &[&str],
+    units: LengthUnits,
+    text: &dyn Fn(&str) -> String,
+    lang: &str,
+    ctl: Option<&Progress>,
+) -> Result<Vec<u8>, SheetError> {
     let docs = keys.iter().map(|k| document(m, k, units, text)).collect::<Result<Vec<_>, _>>()?;
+    count(m, &docs, ctl)?;
     let rtl = docs.first().is_some_and(|d| pdf::first_strong_is_rtl(&d.title));
     let mut w = Doc { rtl, marks: 0, body: String::new(), pics: vec![] };
     for (i, d) in docs.iter().enumerate() {
-        w.document(d, i + 1, &pictures(m, d, units, text)?)?;
+        w.document(d, i + 1, &pictures(m, d, units, text, ctl)?)?;
     }
     let project = docs.first().map_or("", |d| d.project.as_str());
     let name = docs.iter().map(|d| d.title.as_str()).collect::<Vec<_>>().join(", ");

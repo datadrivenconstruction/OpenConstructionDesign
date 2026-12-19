@@ -11,6 +11,7 @@
  "doctext.figure": "{n}-сурет. {what}, 1:{scale}",
  "doctext.on_sheet": "{sheet} парағы",
  "doctext.changed": "Мәтін жазылғаннан бері өзгерді: {what}",
+ "doctext.pdf.first": "Алдымен өзгерістерді қолданыңыз: бұл құжат жобада әлі жоқ",
  "doctext.stated": "{value} (хабарланған дерек бойынша)",
  "doctext.col.item": "Бап",
  "doctext.col.text": "Сипаттама",

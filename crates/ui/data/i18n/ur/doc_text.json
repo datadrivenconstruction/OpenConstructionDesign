@@ -11,6 +11,7 @@
  "doctext.figure": "شکل {n}۔ {what}، 1:{scale}",
  "doctext.on_sheet": "شیٹ {sheet}",
  "doctext.changed": "متن لکھے جانے کے بعد بدلا: {what}",
+ "doctext.pdf.first": "پہلے تبدیلیاں لاگو کریں: یہ دستاویز ابھی پروجیکٹ میں نہیں ہے",
  "doctext.stated": "{value} (بیان کے مطابق)",
  "doctext.col.item": "مد",
  "doctext.col.text": "تفصیل",

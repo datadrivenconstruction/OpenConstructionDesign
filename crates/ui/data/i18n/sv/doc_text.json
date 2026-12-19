@@ -11,6 +11,7 @@
  "doctext.figure": "Figur {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "ritning {sheet}",
  "doctext.changed": "Ändrat sedan texten skrevs: {what}",
+ "doctext.pdf.first": "Tillämpa ändringarna först: dokumentet finns inte i projektet än",
  "doctext.stated": "{value} (enligt uppgift)",
  "doctext.col.item": "Post",
  "doctext.col.text": "Beskrivning",

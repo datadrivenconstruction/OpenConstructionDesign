@@ -11,6 +11,7 @@
  "doctext.figure": "Slika {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "list {sheet}",
  "doctext.changed": "Promijenjeno otkad je tekst napisan: {what}",
+ "doctext.pdf.first": "Najprije primijenite promjene: ovaj dokument još nije u projektu",
  "doctext.stated": "{value} (prema navodu)",
  "doctext.col.item": "Stavka",
  "doctext.col.text": "Opis",
