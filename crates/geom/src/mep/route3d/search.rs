@@ -128,7 +128,7 @@ struct Buckets {
 }
 
 /// Slab crossings one crossing at a slab's edge costs.
-const EDGE_HOLE: usize = 8;
+const EDGE_HOLE: usize = 100;
 const WIDTH: f64 = 0.1;
 /// Dearer entries share the last bucket.
 const LAST: usize = 1 << 16;
