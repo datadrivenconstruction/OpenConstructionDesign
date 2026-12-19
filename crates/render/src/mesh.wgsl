@@ -99,11 +99,6 @@ fn xform(v: VIn) -> VOut {
     o.tag = v.tag;
     o.uv = vec2<f32>(-1.0);
     if (is_card(v.tag)) { o.uv = vec2<f32>(f32((v.tag >> 1u) & 1u), f32((v.tag >> 2u) & 1u)); }
-    // a coloured body hands on where its own x axis points (+2, so it is never the -1 of "none")
-    if ((v.tag & 0xF0000000u) == 0x40000000u) {
-        let ax = v.m0.xy / max(length(v.m0.xy), 1e-12);
-        o.uv = select(vec2<f32>(3.0, 2.0), ax + vec2<f32>(2.0), dot(ax, ax) > 0.5);
-    }
     let at = bitcast<vec3<u32>>(v.m3.xyz);
     o.seed = mix32(e * 0x9e3779b1u ^ mix32(at.x ^ mix32(at.y ^ mix32(at.z))));
     // hidden category: vertex outside the clip volume - the whole triangle is discarded
@@ -342,7 +337,7 @@ fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
         // the painted meadow itself, opaque: it hides what lies in the ground, loses the sun in
         // shadow and the sky where it is occluded
         if (u.eye.z < u.view.w) { discard; }
-        return vec4<f32>(ground_at(i.world.xy, eye_len(i.world), s, ao) * u.tone.x, fade);
+        return vec4<f32>(ground_at(i.world.xy, eye_len(i.world), s, ao, true) * u.tone.x, fade);
     }
     let k = clamp((1.0 - s) * mix(0.22, 0.38, u.params.x) + (1.0 - ao) * 0.45, 0.0, 0.6);
     // shadow over a light shading of the ground: "over" of two layers in one output

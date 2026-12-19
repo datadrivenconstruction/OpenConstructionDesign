@@ -44,22 +44,52 @@ fn to_frame(v: vec3<f32>, f: Frame) -> vec3<f32> {
     return vec3<f32>(f.c * v.x + f.s * v.y, -f.s * v.x + f.c * v.y, v.z);
 }
 
-// Face tag of a wall's cross face (a reveal, a free end, a top) as finished: the finish of the side
-// it lies on instead of the bare layer; other faces keep theirs.
-fn finished_tag(elem: u32, p: vec3<f32>, n: vec3<f32>, tag: u32) -> u32 {
-    if (elem < 0x48000000u || elem - 0x48000000u >= 65536u) { return tag; }
+// Per-pixel extras of the higher levels; the renderer writes `false` for the lower ones, so their
+// shaders do not contain them (`Looks` in renderer.rs).
+const LOOK_FINISH: bool = true;
+const LOOK_GRAIN: bool = true;
+const LOOK_GLOW: bool = true;
+const LOOK_BARS: bool = true;
+
+fn finish_texel(elem: u32, k: u32) -> vec4<f32> {
     let e = elem - 0x48000000u;
-    let x = i32((e % 1024u) * 2u);
-    let y = i32(e / 1024u);
-    let b = textureLoad(tex_anchor, vec2<i32>(x + 1, y), 0);
-    if (b.z == 0.0 && b.w == 0.0) { return tag; }
-    if (abs(-b.y * n.x + b.x * n.y) > 0.3) { return tag; }
-    let a = textureLoad(tex_anchor, vec2<i32>(x, y), 0);
-    let across = -b.y * (p.x - a.x) + b.x * (p.y - a.y);
-    let f = select(b.z, b.w, across > a.w - 100.0);
-    if (f < -0.5) { return 0x40000000u | u32(-f - 0.5); }
-    if (f > 0.5) { return u32(f - 0.5); }
+    return textureLoad(tex_anchor, vec2<i32>(i32((e % 1024u) * 2u + k), i32(e / 1024u)), 0);
+}
+
+// Tag of the finish on one side of a wall, with the category bits of the bare layer's tag.
+fn finish_tag(b: vec4<f32>, left: bool, tag: u32) -> u32 {
+    let f = select(b.z, b.w, left);
+    let cat = tag & 0x0F000000u;
+    if (f < -0.5) { return 0x40000000u | cat | u32(-f - 0.5); }
+    if (f > 0.5) { return cat | u32(f - 0.5); }
     return tag;
+}
+
+// Realistic faces. What is the same over a whole face is found here and not per pixel:
+// - the cross face of a wall (a reveal, a free end, a top) is drawn finished, with the finish of
+//   the side it lies on instead of the bare layer. `uv` hands on 100 + the distance from the line
+//   between the sides and the mark 50, or the vertex decides for its triangle;
+// - a coloured body hands on its material layer and where its own x axis points:
+//   uv = (8 * layer + 2 + x, 2 + y).
+@vertex
+fn vs_real(v: VIn) -> VOut {
+    var o = xform(v);
+    if (o.elem >= 0x48000000u && o.elem - 0x48000000u < 65536u) {
+        let b = finish_texel(o.elem, 1u);
+        if ((b.z != 0.0 || b.w != 0.0) && abs(-b.y * o.nrm.x + b.x * o.nrm.y) < 0.3) {
+            let a = finish_texel(o.elem, 0u);
+            let across = -b.y * (o.world.x - a.x) + b.x * (o.world.y - a.y) - (a.w - 100.0);
+            if (LOOK_FINISH) { o.uv = vec2<f32>(100.0 + across, 50.0); } else { o.tag = finish_tag(b, across > 0.0, o.tag); }
+        }
+    }
+    if ((o.tag & 0xF0000000u) == 0x40000000u && o.uv.y < 10.0) {
+        let ax = v.m0.xy / max(length(v.m0.xy), 1e-12);
+        let x = select(vec2<f32>(1.0, 0.0), ax, dot(ax, ax) > 0.5);
+        var layer = 0u;
+        if (u.fx.z > 0.5) { layer = rgb_layer(o.tag); }
+        o.uv = vec2<f32>(8.0 * f32(layer), 0.0) + vec2<f32>(2.0) + x;
+    }
+    return o;
 }
 
 // surface coordinates: the two world axes best facing the normal
@@ -97,16 +127,20 @@ fn luma(c: vec3<f32>) -> f32 {
 // layer of the material look with that colour. Rows 64.. of the table hold colour + 1 per layer.
 fn rgb_layer(tag: u32) -> u32 {
     if ((tag & 0xF0000000u) != 0x40000000u) { return 0u; }
-    let want = tag & 0xFFFFFFu;
+    // the two low bits may carry a grain direction (`grain_of`): an exact colour goes first
+    let want = f32((tag & 0xFFFFFFu) + 1u);
+    let base = f32((tag & 0xFFFFFCu) + 1u);
     var near = 0u;
     for (var k = 0u; k < 16u; k = k + 1u) {
         let r = tex_par[64u + k];
-        for (var j = 0u; j < 4u; j = j + 1u) {
-            if (r[j] < 0.5) { continue; }
-            let c = u32(r[j] - 0.5);
-            if (c == want) { return k * 4u + j + 1u; }
-            // the low bits flipped: the same look with a grain direction (`grain_of`)
-            if (near == 0u && (c | 3u) == (want | 3u)) { near = k * 4u + j + 1u; }
+        let d = r - vec4<f32>(base);
+        if (any(r == vec4<f32>(want))) {
+            let e = vec4<u32>(r == vec4<f32>(want));
+            return k * 4u + 1u + select(select(select(3u, 2u, e.z == 1u), 1u, e.y == 1u), 0u, e.x == 1u);
+        }
+        let m = vec4<u32>((d >= vec4<f32>(0.0)) & (d < vec4<f32>(4.0)));
+        if (near == 0u && any(m == vec4<u32>(1u))) {
+            near = k * 4u + 1u + select(select(select(3u, 2u, m.z == 1u), 1u, m.y == 1u), 0u, m.x == 1u);
         }
     }
     return near;
@@ -332,7 +366,9 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         let pc = vec3<f32>(f32((i.tag >> 16u) & 255u), f32((i.tag >> 8u) & 255u), f32(i.tag & 255u)) / 255.0;
         return vec4<f32>(mark(srgb_to_linear(pc), n, to_eye, selected, hovered, i.elem), 1.0);
     }
-    let face = finished_tag(i.elem, i.world, n, i.tag);
+    var face = i.tag;
+    let cross_face = LOOK_FINISH && i.uv.y > 10.0;
+    if (cross_face) { face = finish_tag(finish_texel(i.elem, 1u), i.uv.x > 100.0, i.tag); }
     let tag = base_tag(face);
     let v = normalize(to_eye);
     if (is_card(i.tag)) {
@@ -362,7 +398,11 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     // a component's parts are small and turned every way: their pattern stays a faint one
     let plain = base;
     let part = layer == 0u;
-    if (part && u.fx.z > 0.5) { layer = rgb_layer(face); }
+    if (part && cross_face && u.fx.z > 0.5) {
+        layer = rgb_layer(face);
+    } else if (part && (face & 0xF0000000u) == 0x40000000u) {
+        layer = u32(i.uv.x * 0.125);
+    }
     if (layer > 0u && u.fx.z * u.fx.w > 0.5) {
         let k = layer - 1u;
         let par = tex_par[k];
@@ -382,11 +422,11 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         var su = surface_uv(pw, nw);
         var sx = surface_uv(qx, nw);
         var sy = surface_uv(qy, nw);
-        if (part && i.uv.x > 0.5) {
+        if (LOOK_GRAIN && part && !cross_face) {
             let gr = grain_of(face, layer);
             if (gr > 0u) {
                 // along the member; its cut ends keep the plain projection
-                let ax = i.uv - vec2<f32>(2.0);
+                let ax = vec2<f32>(i.uv.x - 8.0 * f32(layer), i.uv.y) - vec2<f32>(2.0);
                 var dir = vec3<f32>(0.0, 0.0, 1.0);
                 if (gr == 1u) { dir = vec3<f32>(ax, 0.0); }
                 if (gr == 2u) { dir = vec3<f32>(-ax.y, ax.x, 0.0); }
@@ -466,9 +506,9 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     let f0 = mix(0.04, 0.6, metal);
     c = mix(c, refl * ao, (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6);
     // a facade's bars thinner than a pixel melt into the sky their glass mirrors, not into grey
-    if (tag == 9u) {
+    if (LOOK_BARS && tag == 9u) {
         let px = max(length(dp_x), length(dp_y));
-        c = mix(c, env_at(i.world, r) * 0.5, 0.65 * smoothstep(0.02, 0.08, px));
+        c = mix(c, env * 0.5, 0.65 * smoothstep(0.02, 0.08, px));
     }
     // filmic curve keeps highlights from clipping, then distance haze; on the accumulation path
     // the curve comes after the samples are averaged and the bloom is added
@@ -511,7 +551,7 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
         env = mix(env, hit.rgb, hit.w);
     }
     // a low sun sets a whole stretch of a facade aglow, not just its one mirror point
-    env = env + u.sun.xyz * 0.9 * low_sun() * pow(clamp(dot(r, l), 0.0, 1.0), 14.0) * smoothstep(0.0, 0.08, dot(n, l));
+    if (LOOK_GLOW) { env = env + u.sun.xyz * 0.9 * low_sun() * pow(clamp(dot(r, l), 0.0, 1.0), 14.0) * smoothstep(0.0, 0.08, dot(n, l)); }
     // the coating mirrors a little cooler; the body is a faint blue-green tint lit by the sky
     env = env * vec3<f32>(0.94, 0.99, 1.04);
     let absorb = 0.06;
