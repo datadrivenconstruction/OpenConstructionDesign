@@ -1484,6 +1484,60 @@ mod tests {
         }
     }
 
+    /// A round mesh of 480 000 triangles (over the old 40 000 flat-shading limit): build time
+    /// of the views (corner normals run there), resident memory growth and frame time, for a
+    /// before/after pair (perf.yml `render_time` on the branch and its control).
+    #[test]
+    #[ignore = "a measurement, run by perf.yml"]
+    fn frame_time_of_the_realistic_style_big_round_mesh() {
+        let rss = || {
+            std::fs::read_to_string("/proc/self/status")
+                .ok()
+                .and_then(|t| t.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()))
+                .unwrap_or(0.0)
+                / 1024.0
+        };
+        let (n, h) = (1_200usize, 200usize);
+        let mut positions = vec![];
+        for j in 0..=h {
+            for k in 0..n {
+                let a = std::f32::consts::TAU * k as f32 / n as f32;
+                let r = 20.0 + 6.0 * (j as f32 / h as f32 * 3.0).sin();
+                positions.push([r * a.cos(), r * a.sin(), j as f32 * 0.2]);
+            }
+        }
+        let mut triangles = vec![];
+        for j in 0..h as u32 {
+            for k in 0..n as u32 {
+                let (a, b) = (j * n as u32 + k, j * n as u32 + (k + 1) % n as u32);
+                triangles.push([a, b, a + n as u32]);
+                triangles.push([b, b + n as u32, a + n as u32]);
+            }
+        }
+        let mesh = SceneMesh { element: 1, tag: 3, positions, triangles };
+        let tris = mesh.triangles.len();
+        let s = Scene::new(vec![mesh]);
+        let mut cam = OrbitCamera::default();
+        cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+        let before = rss();
+        let t = Instant::now();
+        let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
+        let build = t.elapsed().as_secs_f64() * 1000.0;
+        let grown = rss() - before;
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let mut step = |k: u32| {
+            let t = Instant::now();
+            for _ in 0..k {
+                cam.orbit(3.0, 0.0);
+                v.frame(std::slice::from_ref(&cam));
+            }
+            t.elapsed().as_secs_f64() * 1000.0 / f64::from(k)
+        };
+        step(10);
+        let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
+        eprintln!("RENDER-TIME big round mesh {tris} triangles: build {build:.0} ms, memory +{grown:.0} MB, frame {best:.1} ms");
+    }
+
     /// A block on the painted ground darkens it on the side away from the sun.
     #[test]
     fn a_block_casts_its_shadow_on_the_painted_ground() {
