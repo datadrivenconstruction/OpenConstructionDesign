@@ -60,6 +60,7 @@
  "geom.words": "높이,폭,길이,깊이,두께,오프셋,표고,반지름,지름,둘레,면적,부피,경사,각도,창대,돌출",
  "geom.stair_shape": "형태",
  "geom.stair_turn": "회전 방향",
+ "geom.spiral_post": "중심 기둥",
  "geom.shape.straight": "직선형",
  "geom.shape.l": "L자형",
  "geom.shape.u": "U자형",

@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value as J};
+use web_time::{Duration, Instant};
 
 use crate::provider::{
     dump_request, image_base64, ChatRequest, FinishReason, Flow, ImageData, Message, Part, Provider,
@@ -215,9 +216,30 @@ struct Boxes {
     asked: BTreeMap<String, u64>,
     outbox: Vec<(u64, J)>,
     replies: BTreeMap<u64, J>,
+    /// Requests the host refused for now: how often, and when they may go again.
+    again: BTreeMap<u64, (u32, Instant)>,
+    /// Of those, the ones not sent again yet.
+    waiting: BTreeSet<u64>,
+}
+
+/// Before the next try after `n` refusals; `None`: this reply is final.
+fn retry_wait(reply: &J, n: u32) -> Option<Duration> {
+    if n >= crate::convo::MAX_RETRIES {
+        return None;
+    }
+    let usual = crate::convo::RETRY_BACKOFF * (n + 1);
+    match checked(reply) {
+        Err(ProviderError::RateLimited { retry_after_s }) => Some(retry_after_s.map_or(usual, |s| {
+            Duration::from_secs(u64::from(s).min(crate::convo::MAX_RETRY_WAIT_S))
+        })),
+        Err(ProviderError::Network(_)) => Some(usual),
+        _ => None,
+    }
 }
 
 /// Non-blocking [`HostCall`]: requests wait in an outbox for the page, replies in an inbox.
+/// A rate limit or a network fault is asked again after the usual wait, and only while the turn
+/// still asks for it: a cancelled turn sends nothing more.
 #[derive(Default)]
 pub struct Mailbox {
     b: Mutex<Boxes>,
@@ -237,6 +259,14 @@ impl Mailbox {
         }
     }
 
+    /// Time until a refused request may go again: the page must draw a frame then.
+    pub fn next_retry(&self) -> Option<Duration> {
+        let b = self.b.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        // one long past its time belongs to a turn that ended
+        b.waiting.iter().filter_map(|id| b.again.get(id)).filter(|a| now < a.1 + Duration::from_secs(1)).map(|a| a.1.saturating_duration_since(now)).min()
+    }
+
     /// Requests posted and not yet taken back with their reply.
     pub fn open(&self) -> usize {
         self.b.lock().unwrap_or_else(|e| e.into_inner()).asked.len()
@@ -248,12 +278,26 @@ impl HostCall for Mailbox {
         let key = request.to_string();
         let mut b = self.b.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(&id) = b.asked.get(&key) {
+            let tried = b.again.get(&id).copied();
             return match b.replies.remove(&id) {
-                Some(r) => {
-                    b.asked.remove(&key);
-                    Ok(r)
+                Some(r) => match retry_wait(&r, tried.map_or(0, |t| t.0)) {
+                    Some(wait) => {
+                        b.again.insert(id, (tried.map_or(0, |t| t.0) + 1, Instant::now() + wait));
+                        b.waiting.insert(id);
+                        Err(ProviderError::Network(PENDING.into()))
+                    }
+                    None => {
+                        b.asked.remove(&key);
+                        b.again.remove(&id);
+                        Ok(r)
+                    }
+                },
+                None => {
+                    if tried.is_some_and(|t| Instant::now() >= t.1) && b.waiting.remove(&id) {
+                        b.outbox.push((id, request));
+                    }
+                    Err(ProviderError::Network(PENDING.into()))
                 }
-                None => Err(ProviderError::Network(PENDING.into())),
             };
         }
         b.next += 1;
@@ -319,6 +363,39 @@ mod tests {
         for k in ["key", "api_key", "base_url", "profile", "token"] {
             assert!(!keys.iter().any(|x| x.as_str() == k), "{k} in the envelope");
         }
+    }
+
+    /// A refusal for now is asked again by itself, only while the turn still asks, and not for ever.
+    #[test]
+    fn a_rate_limit_is_asked_again_without_a_wait_in_the_frame() {
+        let m = Mailbox::default();
+        let req = || json!({"q": 1});
+        let limited = || json!({"bridge": BRIDGE, "error": {"kind": "rate_limited", "retry_after_s": 0}});
+        assert!(m.call(req()).is_err());
+        let mut sent = m.take_outbox();
+        for _ in 0..crate::convo::MAX_RETRIES {
+            let id = sent[0].0;
+            m.answer(id, limited());
+            assert!(is_pending(&m.call(req()).unwrap_err()), "the turn keeps waiting");
+            assert!(m.take_outbox().is_empty() && m.next_retry().is_some());
+            assert!(is_pending(&m.call(req()).unwrap_err()));
+            sent = m.take_outbox();
+            assert_eq!((sent.len(), sent[0].0), (1, id), "the same request goes again");
+        }
+        m.answer(sent[0].0, limited());
+        assert_eq!(m.call(req()).unwrap(), limited(), "then the person is told");
+        assert_eq!((m.open(), m.next_retry()), (0, None));
+        // a longer wait is kept, and a final error is not asked again
+        assert!(m.call(req()).is_err());
+        let id = m.take_outbox()[0].0;
+        m.answer(id, json!({"bridge": BRIDGE, "error": {"kind": "rate_limited", "retry_after_s": 7}}));
+        assert!(m.call(req()).is_err() && m.call(req()).is_err() && m.take_outbox().is_empty());
+        assert!(m.next_retry().is_some_and(|w| w > Duration::from_secs(5)));
+        let m = Mailbox::default();
+        assert!(m.call(req()).is_err());
+        let id = m.take_outbox()[0].0;
+        m.answer(id, json!({"bridge": BRIDGE, "error": {"kind": "auth"}}));
+        assert!(m.call(req()).is_ok());
     }
 
     #[test]

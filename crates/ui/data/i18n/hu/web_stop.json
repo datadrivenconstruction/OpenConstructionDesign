@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "A szerkesztő leállt",
+ "web_stop.kept": "Belső hiba állította le a szerkesztőt. A folytatáshoz töltse újra az oldalt; ha a módosítások még nem voltak mentve, utána felkínáljuk az utolsó másolatukat.",
+ "web_stop.lost": "Belső hiba állította le a szerkesztőt. Az újraindításhoz töltse újra az oldalt. Az utolsó exportálás óta végzett módosítások elvesztek.",
+ "web_stop.reload": "Újratöltés"
+}

@@ -218,6 +218,10 @@ fn render_sheet() -> Schema {
     ])
 }
 
+fn check_drawings() -> Schema {
+    obj(vec![("sheet", opt(desc("Sheet id, number or name; default the whole set", one_of(vec![int(), str_()]))))])
+}
+
 fn get_element() -> Schema {
     obj(vec![(
         "ref",
@@ -583,43 +587,67 @@ fn deliver_project() -> Schema {
 fn dset_fields() -> Vec<(&'static str, Schema)> {
     let on = |d: &'static str| opt(desc(d, bool_()));
     vec![
-        ("plans", on("A floor plan sheet per level with elements of its own; default true")),
-        ("empty_levels", on("Also plans of levels with only site or nothing of their own; default false")),
-        ("sections", on("Two sections, through the stair and across the main span; default true")),
-        ("elevations", on("Four elevations with level marks; default true")),
-        ("schedules", on("Room, door and window schedules; default true")),
+        (
+            "stage",
+            opt(desc(
+                "permit adds site, roof, notes, build-ups; construction also ceilings, enlarged rooms, details, opening types, quantities; default the project's, else permit",
+                enum_(&["basic", "permit", "construction"]),
+            )),
+        ),
+        (
+            "disciplines",
+            opt(desc("Default those of the stage", arr_max(enum_(&["architecture", "structure", "services"]), 3))),
+        ),
+        ("axes", on("Add axes to a model without any; default true")),
+        (
+            "issue",
+            opt(desc(
+                "Revision the sheets are issued with; date default today",
+                obj(vec![
+                    ("mark", str_max(20)),
+                    ("date", opt(str_max(120))),
+                    ("description", opt(str_max(120))),
+                    ("author", opt(str_max(120))),
+                ]),
+            )),
+        ),
+        ("plans", on("Floor plans; default true")),
+        ("empty_levels", on("Also plans of empty or site-only levels; default false")),
+        ("sections", on("Two sections; default true")),
+        ("elevations", on("Four elevations; default true")),
+        ("schedules", on("Schedules; default true")),
         (
             "scale",
             opt(desc(
-                "Scale denominator: 100 is 1:100; default the finest that fits",
+                "N of 1:N; default the finest that fits",
                 enum_(&["50", "100", "200", "250", "400", "500"]),
             )),
         ),
         (
             "paper",
             opt(desc(
-                "Sheet size, landscape; default the smallest that fits",
+                "Default the smallest that fits",
                 enum_(&["A3", "A2", "A1", "A0"]),
             )),
         ),
         (
             "standard",
             opt(desc(
-                "Title block: iso, or gost (GOST R 21.101 form 3); default the project's",
+                "Title block; default the project's",
                 enum_(&["gost", "iso"]),
             )),
         ),
         (
             "pens",
             opt(desc(
-                "Line weights: a pen set of the project or of pen_set, or iso, or gost; default pen_set's name, else the title block's own",
+                "Pen set name, iso or gost; default pen_set's, else the title block's",
                 str_max(64),
             )),
         ),
         (
             "pen_set",
             opt(desc(
-                "An own pen set (line-weight table), saved before drawing; replaces the set of its name",
+                "Own line weights, saved under its name",
                 pen_set_schema(),
             )),
         ),
@@ -630,7 +658,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "stamp",
             opt(desc(
-                "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
+                "Title block texts; those left out come from the project information",
                 obj(
                     ["name", "number", "address", "client", "organization", "author", "checker", "approver", "stage", "status", "issue_date"]
                         .map(|k| (k, opt(str_max(120))))
@@ -643,7 +671,6 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
 
 /// An own pen set: rows from fine to coarse scales, weights and text heights in paper mm.
 fn pen_set_schema() -> Schema {
-    let w = |d: &'static str| desc(d, num());
     let row = obj(vec![
         (
             "max",
@@ -653,19 +680,19 @@ fn pen_set_schema() -> Schema {
                 num(),
             )),
         ),
-        ("cut", w("Cut lines, paper mm 0.05..5")),
-        ("outline", w("Visible outlines, paper mm 0.05..5")),
-        ("thin", w("Thin lines, paper mm 0.05..5")),
-        ("hatch", w("Hatching, paper mm 0.05..5")),
-        ("dim", w("Dimension lines, paper mm 0.05..5")),
-        ("tag", w("Tag text height, paper mm 1..20")),
-        ("dim_text", w("Dimension text height, paper mm 1..20")),
-        ("grid_text", w("Grid bubble text height, paper mm 1..20")),
+        ("cut", num()),
+        ("outline", num()),
+        ("thin", num()),
+        ("hatch", num()),
+        ("dim", num()),
+        ("tag", num()),
+        ("dim_text", num()),
+        ("grid_text", num()),
     ]);
     obj(vec![
         ("name", desc("Name of the set, not iso or gost", str_max(64))),
         ("base", desc("Built-in profile the set starts from", enum_(&["gost", "iso"]))),
-        ("rows", desc("Scale rows from fine to coarse, max ascending", arr_max(row, 12))),
+        ("rows", desc("Scale rows from fine to coarse, max ascending; lines 0.05..5 and text heights 1..20 in paper mm", arr_max(row, 12))),
     ])
 }
 
@@ -1335,6 +1362,7 @@ fn annotate_plans() -> Schema {
         ("dimensions", opt(desc("Dimension chains of the outer walls with their openings, axes and overall sizes; default true", bool_()))),
         ("tags", opt(desc("Kinds to tag where untagged; default all three, [] for none", arr_max(enum_(&["room", "door", "window"]), 3)))),
         ("leader", opt(desc("A leader on every new tag; default only on tags moved away from their host", bool_()))),
+        ("number", opt(desc("First give rooms a number and doors and windows a mark where they have none; use it when numbers must show", bool_()))),
     ])
 }
 
@@ -1448,6 +1476,47 @@ fn dimension_view() -> Schema {
         ("why", why()),
         ("view", desc("A section or elevation: view:ID or its name", str_max(120))),
         ("axis", opt(desc("height: levels, top and bottom, overall; width: grids, overall; default both", enum_(&["height", "width", "both"])))),
+    ])
+}
+
+fn edit_sheets() -> Schema {
+    let names = |n: usize| arr_max(str_max(120), n);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification", names(60)))),
+        ("sheet", opt(desc("Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet", str_max(80)))),
+        ("name", opt(desc("Name of the sheet", str_max(120)))),
+        ("scale", opt(desc("Scale denominator of the views; the sheets are packed again", num()))),
+        ("section_through", opt(desc("Make a section through this element and place it: stair:ID along its flight, wall:ID across it, room:ID or any other along its longer side", str_max(60)))),
+        ("crop", opt(desc("Enlarged part of one plan around this element, such as room:ID; its level is taken when views is empty", str_max(60)))),
+        ("dimension", opt(desc("Dimension the views named and the new section", bool_()))),
+        ("remove", opt(desc("Take the views off the sheet, or off all sheets; with sheet alone: delete that sheet", bool_()))),
+        ("hide", opt(desc("Categories to hide in the views, such as furniture, mep, grid, dim", names(20)))),
+        ("show", opt(desc("Categories to show again", names(20)))),
+        ("arrange", opt(desc("Pack the sheets again; what does not fit goes on to new sheets", bool_()))),
+        ("paper", opt(desc("Paper such as A1, or fit: the smallest that holds the views. Like standard, fields and arrange: for sheet, else the views' sheets, else every sheet", str_max(12)))),
+        ("standard", opt(desc("Frame and title block", enum_(&["iso", "gost"])))),
+        ("fields", opt(desc("Title block texts; empty clears", arr_max(obj(vec![("name", str_max(40)), ("value", str_max(200))]), 30)))),
+        ("renumber_from", opt(desc("Number the sheets in order from this number, such as A-101; with sheet: from that sheet on", str_max(20)))),
+    ])
+}
+
+fn write_documents() -> Schema {
+    let text = || obj(vec![("section", desc("Section id from the list", str_max(60))), ("text", desc("Prose; a value is named as {field}, never typed; empty removes it", str_max(4000)))]);
+    let stated = || {
+        obj(vec![
+            ("field", desc("A gap's id, or section.word for a new row", str_max(80))),
+            ("label", opt(desc("Row label of a new row, in the document's language", str_max(80)))),
+            ("value", desc("What the person said; empty removes it", str_max(400))),
+        ])
+    };
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("texts", opt(desc("Prose by section; none given: the answer lists sections, fields and gaps", arr_max(text(), 30)))),
+        ("stated", opt(desc("Facts the person gave that the model does not hold", arr_max(stated(), 40)))),
+        ("pdf", opt(desc("Also offer the PDF", bool_()))),
     ])
 }
 
@@ -1951,7 +2020,7 @@ fn make_family() -> Schema {
     ])
 }
 
-const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, lookup:[{key, params, rows:{size: [values]}}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `lookup` makes the listed params follow a size key (the first row whose size is >= the key, above the table the last row): types set the key only, e.g. DN 50: [165, 125, 4]; `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.";
+const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.";
 
 const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|member_ends|plate, ...} or {op: pattern, ...}. Forms are extrude, revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt counts flat, cold- and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; {action: convert, target, to: beam|brace|column} types a straight extrusion solid (section matched or made, material kept); {action: member_ends, target, start, end} moves the ends of a solid, beam, brace or column onto work points (their `axis` in get_element); a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern}. A boolean works on masses (make operands with action mass) and keeps both (`keep_tool` true), adding a linked result mass. Later operations name the creating op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.";
 
@@ -3063,7 +3132,8 @@ static CATALOG: &[ToolSpec] = &[
     read(VIEW_SNAPSHOT, "Image of the screen as shown, or of a named pose (level plan, section, compass side, isometric, room interior, exploded levels) taken offscreen, with its world-to-pixel matrix, optional highlighted elements and labelled pixel places.", view_snapshot).at_version(2),
     read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan),
     read(RENDER_3D, "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.", render_3d),
-    read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints (not the screen): paper, title block, views and schedules. Look at every sheet of a drawing set with it and fix what is cut, overlapping, empty or unreadable.", render_sheet),
+    read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.", render_sheet),
+    read("check_drawings", "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.", check_drawings),
     read("get_element", "All fields and parameters of one element.", get_element),
     read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
@@ -3201,7 +3271,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(3),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
-    propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(2),
+    propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
     propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
@@ -3209,6 +3279,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites),
+    propose("write_documents", "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
@@ -3239,30 +3311,22 @@ static CATALOG: &[ToolSpec] = &[
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
         "create_drawing_set",
-        "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with \
-         axes, dimension chains and room, door and window tags (alike floors share one typical \
-         floor plan); two sections; four elevations; room, door and window schedules split \
-         over sheets; title blocks filled from the project information; the sheet list on the \
-         first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
+        "Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.",
         create_drawing_set,
     )
-    .at_version(5),
+    .at_version(6),
     propose(
         "stamp_template",
-        "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp. Refusals name the cell, what came and what is allowed.",
+        "Plan: an own title block (stamp template): save it with cells of fields, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set.",
         stamp_template,
     )
     .with_effect(Effect::Overwrites),
     propose(
         "deliver_project",
-        "Plan: a building from a brief through to files, in one call. Drafts the project as \
-         generate_project does and its drawing set as create_drawing_set does, as two items on \
-         one card; after the person's Apply the chosen outputs (PDF, IFC) are \
-         written in the background to the project's folder. Use it when the person wants \
-         drawings or files of a new building.",
+        "Plan: a building from a brief through to files in one call: the project as generate_project and its drawings as create_drawing_set, two items on one card; after the person's Apply the outputs (PDF, IFC) are written to the project's folder. For drawings or files of a new building.",
         deliver_project,
     )
-    .at_version(8),
+    .at_version(9),
     propose("place_fixtures", "Plan: place library families with their connectors: fixtures, devices, furniture (WC, Washbasin, Sink, Cooker, Refrigerator, Desk, Chair, Table, Bed, Sofa, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Sprinkler Head, Socket Outlet, Distribution Board; family_find has more). By points (items), as a grid in rooms (fill) or by room use (furnish). Replies with the new comp refs and what each room got.", place_fixtures).at_version(3),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),
@@ -3767,6 +3831,8 @@ mod tests {
             "set_material",
             "place_viewport",
             "dimension_view",
+            "edit_sheets",
+            "write_documents",
             "set_georef",
             "set_project_units",
             "set_view_visibility",
@@ -3866,6 +3932,7 @@ mod tests {
         "pointcloud_deviation",
         "elem_describe",
         "render_sheet",
+        "check_drawings",
         "mark_checkpoint",
         "suggest_connections",
         "check_connections",
@@ -4039,6 +4106,8 @@ mod tests {
         "add_revision_cloud",
         "place_viewport",
         "dimension_view",
+        "edit_sheets",
+        "write_documents",
         "set_view_crop",
         "set_view_visibility",
         "save_view3d",
@@ -4193,6 +4262,12 @@ mod tests {
         bad("place_viewport", json!({ "title": "Move", "sheet": 3, "view": "North", "scale": 0 }));
         ok("dimension_view", json!({ "title": "Heights", "view": "view:4", "axis": "height" }));
         bad("dimension_view", json!({ "title": "Heights", "view": "view:4", "axis": "depth" }));
+        ok("edit_sheets", json!({ "title": "Stair section", "section_through": "stair:1", "dimension": true, "sheet": "A-201" }));
+        ok("edit_sheets", json!({ "title": "Plans 1:50", "views": ["plans"], "scale": 50, "arrange": true }));
+        ok("edit_sheets", json!({ "title": "Client", "fields": [{ "name": "client", "value": "AB" }] }));
+        bad("edit_sheets", json!({ "title": "Plans", "views": "plans", "scale": "fine" }));
+        ok("write_documents", json!({ "title": "Description", "texts": [{ "section": "building", "text": "A house of {building.storeys} storeys." }] }));
+        bad("write_documents", json!({ "title": "Description", "texts": "A house" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));
@@ -4383,6 +4458,19 @@ mod tests {
                 "standard": "iso"
             }),
         );
+        ok(
+            "create_drawing_set",
+            json!({
+                "title": "t", "stage": "construction", "disciplines": ["architecture", "structure"], "axes": false,
+                "issue": { "mark": "B", "description": "For tender" }
+            }),
+        );
+        bad("create_drawing_set", json!({ "title": "t", "stage": "tender" }));
+        bad("create_drawing_set", json!({ "title": "t", "disciplines": ["landscape"] }));
+        bad("create_drawing_set", json!({ "title": "t", "issue": { "date": "2026-01-01" } }));
+        ok("check_drawings", json!({}));
+        ok("check_drawings", json!({ "sheet": "A-101" }));
+        bad("check_drawings", json!({ "sheets": ["A-101"] }));
         ok("list_options", json!({}));
         ok("list_options", json!({ "set": "generated" }));
         ok("elem_describe", json!({ "ref": "wall:12" }));

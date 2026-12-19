@@ -44,6 +44,10 @@ jobs:
           BUNDLE_JOBS: "4"
           PYTHON: python3
         run: bash tools/web/build_bundle.sh
+      - name: the editor keeps running past the autosave interval
+        run: |
+          pip install playwright
+          python3 tools/web/stop_test.py dist/web-editor --channel chrome
       - name: zip and feed
         run: python3 tools/web/bundle_manifest.py release dist/web-editor --tag "v$WEB_VERSION" --out dist/web-release
       - name: sign

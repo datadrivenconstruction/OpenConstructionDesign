@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Redigeraren har stannat",
+ "web_stop.kept": "Ett internt fel stoppade redigeraren. Läs in sidan igen för att fortsätta; om ändringar inte hade sparats erbjuds deras senaste kopia därefter.",
+ "web_stop.lost": "Ett internt fel stoppade redigeraren. Läs in sidan igen för att starta den. Ändringar sedan den senaste exporten är förlorade.",
+ "web_stop.reload": "Läs in igen"
+}

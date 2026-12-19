@@ -1181,15 +1181,26 @@ fn railing_path_get(m: &Model, id: i64) -> Result<String, Error> {
     match &m.railing(id)?.host {
         RailingHost::Path(p) => Ok(p.text()),
         RailingHost::Stair { .. } => none("path: the railing follows its stair"),
+        RailingHost::Edge(_) => none("path: the railing follows its host"),
     }
 }
 
-const RAILING_HOST: &str = "stair <id> left or right to follow that stair edge, or path to keep it where it stands as a sketch";
+const RAILING_HOST: &str = "stair <id> left or right, ramp <id> left or right, slab <id> edge or slab <id> hole <n> (0 the first) \
+    to follow that edge, or path to keep it where it stands as a sketch";
 
 fn railing_host_get(m: &Model, id: i64) -> Result<String, Error> {
     Ok(match m.railing(id)?.host {
         RailingHost::Stair { stair, side } => format!("stair {stair} {}", ["left", "right"][usize::from(side.min(1))]),
         RailingHost::Path(_) => "path".into(),
+        RailingHost::Edge(h) => {
+            let line = match h.line {
+                n if h.kind != "slab" => ["left", "right"][n.min(1)].to_string(),
+                0 => "edge".into(),
+                n => format!("hole {}", n - 1),
+            };
+            // a railing on a part of the edge says so; set to the edge it takes the whole of it
+            format!("{} {} {line}{}", h.kind, h.id, if h.span.is_some() { " part" } else { "" })
+        }
     })
 }
 
@@ -1202,17 +1213,19 @@ fn railing_host_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
         return m.set_railing_host(id, RailingHost::Path(vec![]));
     }
     let w: Vec<&str> = t.split(|c: char| c.is_whitespace() || c == ':').filter(|w| !w.is_empty()).collect();
-    let (["stair", n, side] | [n, side]) = w.as_slice() else {
-        return bad(RAILING_HOST);
-    };
-    let stair: i64 = n.parse().map_err(|_| Error::Invalid(RAILING_HOST.into()))?;
-    let side = match *side {
-        "left" => 0,
-        "right" => 1,
+    let num = |t: &str| t.parse::<i64>().map_err(|_| Error::Invalid(RAILING_HOST.into()));
+    let (kind, host, line) = match w.as_slice() {
+        ["slab" | "floor", n, "edge"] => ("slab", num(n)?, 0),
+        ["slab" | "floor", n, "hole", k] => {
+            let k = num(k)?;
+            ("slab", num(n)?, usize::try_from(k).map_err(|_| Error::Invalid(RAILING_HOST.into()))? + 1)
+        }
+        [kind @ ("stair" | "ramp"), n, side @ ("left" | "right")] => (*kind, num(n)?, usize::from(*side == "right")),
+        [n, side @ ("left" | "right")] => ("stair", num(n)?, usize::from(*side == "right")),
         _ => return bad(RAILING_HOST),
     };
-    m.stair(stair)?;
-    m.set_railing_host(id, RailingHost::Stair { stair, side })
+    let host = m.railing_edge(kind, host, line, None)?;
+    m.set_railing_host(id, host)
 }
 
 const ROOF_WALLS: &str = "wall <id>, wall <id> ... whose tops follow the roof underside, or none; walls left out detach";
@@ -2162,8 +2175,6 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("stair", "spiral_r", "only a spiral stair has it: set spiral"),
     ("stair", "spiral_core", "only a spiral stair has it: set spiral"),
     ("stair", "spiral_turn", "only a spiral stair has it: set spiral"),
-    ("stair", "spiral_post", "a new spiral stair with a core up to 0.2 m stands on a post"),
-    ("stair", "post", "a new spiral stair with a core up to 0.2 m stands on a post"),
     ("roof", "ax", "only an extruded or arrow roof has it"),
     ("roof", "ay", "only an extruded or arrow roof has it"),
     ("roof", "bx", "only an extruded or arrow roof has it"),

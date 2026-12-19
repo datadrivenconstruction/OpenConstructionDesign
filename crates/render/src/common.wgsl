@@ -159,12 +159,8 @@ fn sky_ambient(n: vec3<f32>) -> vec3<f32> {
 }
 
 // 1 under a clear sky with the sun near the horizon, 0 from mid-morning on, under cloud and in
-// the viewport's own light.
-fn low_sun() -> f32 {
-    if (!painted_sky() || u.tone.y > 0.5) { return 0.0; }
-    let h = normalize(-u.light_dir.xyz).z;
-    return (1.0 - smoothstep(0.12, 0.55, h)) * (1.0 - smoothstep(0.02, 0.08, u.post.w));
-}
+// the viewport's own light (`FrameUniforms::low_sun`).
+fn low_sun() -> f32 { return u.wind.w; }
 
 // Skylight while the sun is low: what the sun does not reach sees the blue of the open sky, so
 // shadows turn cool against the warm light.
@@ -255,26 +251,29 @@ fn painted_sky() -> bool {
 
 // The open ground seen from `o` along `d` (d.z < 0): a plane at the ground level lit like a
 // model face (sky from above, the sun), mottled meadow tones, fading into the horizon haze.
-fn ground_env(o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
+fn ground_env(o: vec3<f32>, d: vec3<f32>, detail: bool) -> vec3<f32> {
     let far = u.sky[1].xyz;
     let t = (u.view.w - o.z) / min(d.z, -1e-5);
     if (t <= 0.0) { return far; }
-    return ground_at((o + d * t).xy, t, 1.0, 1.0);
+    return ground_at((o + d * t).xy, t, 1.0, 1.0, detail);
 }
 
 // The ground at `p`, `t` from the eye: `s` the sunlight and `ao` the open sky that reach it.
-fn ground_at(p: vec2<f32>, t: f32, s: f32, ao: f32) -> vec3<f32> {
+// `detail` off: one even tone, for what only shows in a reflection.
+fn ground_at(p: vec2<f32>, t: f32, s: f32, ao: f32, detail: bool) -> vec3<f32> {
     let far = u.sky[1].xyz;
     // detail finer than a pixel at that distance would only shimmer: it fades out
     let fine = 1.0 - smoothstep(15.0, 60.0, t);
     let wide = 1.0 - smoothstep(250.0, 1200.0, t);
-    let tuft = 1.0 - smoothstep(4.0, 18.0, t);
     // patches over tens of metres, clumps over metres, tufts close by
-    let mid = 1.0 - smoothstep(60.0, 260.0, t);
-    let patchy = vnoise2(p * 0.045 + vec2<f32>(3.7, 8.1));
-    let mott = 1.0 + wide * 0.30 * (patchy - 0.5) + mid * 0.22 * (vnoise2(p * 0.21) - 0.5)
-        + fine * 0.20 * (vnoise2(p * 0.8) - 0.5) + tuft * 0.22 * (vnoise2(p * 5.3) - 0.5);
-    let tint = mix(vec3<f32>(0.17, 0.29, 0.12), vec3<f32>(0.25, 0.31, 0.16), smoothstep(0.2, 0.85, 0.6 * vnoise2(p * 0.021 + vec2<f32>(7.3, 1.9)) + 0.4 * patchy) * wide);
+    var patchy = 0.5;
+    var mott = 1.0;
+    if (detail) {
+        let mid = 1.0 - smoothstep(60.0, 260.0, t);
+        patchy = vnoise2(p * 0.035 + vec2<f32>(3.7, 8.1));
+        mott = 1.0 + wide * 0.30 * (patchy - 0.5) + mid * 0.24 * (vnoise2(p * 0.21) - 0.5) + fine * 0.26 * (vnoise2(p * 1.1) - 0.5);
+    }
+    let tint = mix(vec3<f32>(0.17, 0.29, 0.12), vec3<f32>(0.25, 0.31, 0.16), smoothstep(0.2, 0.85, patchy) * wide);
     let l = normalize(-u.light_dir.xyz);
     // blades stand up, so a low sun still lights a meadow
     let sun = u.sun.xyz * (1.0 + 0.45 * low_sun()) * max(l.z, 0.6) * (1.0 - step(0.5, u.tone.y));
@@ -296,7 +295,7 @@ fn ground_at(p: vec2<f32>, t: f32, s: f32, ao: f32) -> vec3<f32> {
 // The analytic sky from `o` along `d`: horizon band, zenith above, the ground plane below, the
 // air glowing around the sun and, with `disc`, the sun's disc (radiance, before exposure).
 fn sky_env(o: vec3<f32>, d: vec3<f32>, disc: bool) -> vec3<f32> {
-    if (d.z < 0.0) { return ground_env(o, d); }
+    if (d.z < 0.0) { return ground_env(o, d, disc); }
     var c = mix(u.sky[1].xyz, u.sky[0].xyz, pow(clamp(d.z, 0.0, 1.0), 0.42));
     if (u.post.w < 0.02 && u.tone.y < 0.5) {
         // deeper blue towards the zenith, so the gradient shows through the tone curve

@@ -11,6 +11,11 @@
  "stair.broken": "Tangga ini tidak sesuai dengan level-nya",
  "railing.host_stair": "Melekat pada tangga #{id}",
  "railing.host_path": "Railing sketsa",
+ "railing.host_ramp": "Melekat pada ramp #{id}",
+ "railing.host_floor": "Melekat pada lantai #{id}",
+ "railing.follows_host": "Mengikuti induknya: ubah induk untuk mengubah jalurnya",
+ "railing.select_host": "Pilih induk",
+ "railing.edge_gone": "Pagar yang dibiarkan di tempat karena tepinya sudah tidak ada: {n}",
  "railing.length": "Panjang",
  "stair.deleted_with": "dengan {n} railing yang melekat"
 }

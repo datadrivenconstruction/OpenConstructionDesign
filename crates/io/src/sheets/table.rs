@@ -355,7 +355,8 @@ impl Layout {
         for (j, cw) in self.w.iter().enumerate() {
             if let Some(lines) = cells.get(j) {
                 for (i, line) in lines.iter().enumerate() {
-                    let tx = if is_number(line) {
+                    // a right-to-left line starts at the right edge of its cell
+                    let tx = if is_number(line) || crate::pdf::first_strong_is_rtl(line) {
                         x + cw - pad - text_w(line, h)
                     } else {
                         x + pad

@@ -281,7 +281,7 @@ pub fn accept(ed: &mut Editor, d: &mut Draft, allow_unasked: bool) -> Result<(),
     }
     d.accepted = true;
     let e = AuditEntry {
-        session: format!("cli-{}", std::process::id()),
+        session: format!("cli-{}", ddc_model::process_id()),
         actor: "user".into(),
         event: "apply".into(),
         plan: Some(format!("family={}", d.name)),

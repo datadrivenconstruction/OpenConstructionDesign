@@ -63,9 +63,9 @@ impl XlsxLoad {
         let (db, own) = match model.db_path() {
             Some(db) => (db, false),
             None => {
-                let tmp = std::env::temp_dir().join(format!(
+                let tmp = ddc_model::temp_dir().join(format!(
                     "ddc_xl_load_{}_{}.ddc",
-                    std::process::id(),
+                    ddc_model::process_id(),
                     N.fetch_add(1, Ordering::Relaxed)
                 ));
                 model.backup_to(&tmp).map_err(|e| e.to_string())?;

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-"""The browser editor keeps running where a desktop call would stop it. One line per check, exit 1 when one fails.
+"""The browser editor keeps running where a desktop call would stop it, warns before unsaved work is
+left, and says so when it does stop. One line per check, exit 1 when one fails.
 
 usage: python tools/web/stop_test.py PKG [--shots DIR] [--channel chrome]   (PKG has ddc_web_editor.js)
 The page clock is pushed past the autosave interval, so nothing waits for minutes."""
@@ -22,6 +23,7 @@ import init, { WebEditor } from "/pkg/ddc_web_editor.js";
 await init(); const ed = new WebEditor(); await ed.start("ddc", true, false); ed.set_view_only(false); ed.set_locale("en");
 window.ED = ed;
 </script>"""
+NOTICE = "#ddc-editor-stopped"
 MINUTES = 60_000
 
 
@@ -80,7 +82,7 @@ class Page:
     def alive(self):
         """The editor still takes an edit and draws."""
         try:
-            return not self.errs and self.edit() == 1
+            return not self.errs and self.edit() == 1 and not self.g.locator(NOTICE).count()
         except Exception as e:  # "editor not started" after a stop
             self.errs.append(str(e)[:120])
             return False
@@ -112,19 +114,48 @@ def an_edit_under_an_open_sheet(p):
     return made and p.alive(), [f"sheets made {made}", *p.errs]
 
 
+def unsaved_work_asks_before_leaving(p):
+    p.g.mouse.click(700, 860)  # browsers ask only after the person has touched the page
+    p.edit()
+    p.g.reload()
+    p.started()
+    return p.asked == ["beforeunload"] and p.alive(), [f"asked {p.asked}", *p.errs]
+
+
+def a_stop_is_said(p):
+    # a broken font stops the text layout; the page's own loader checks each file before this call
+    p.edit()
+    p.g.evaluate("ED.add_asset('fonts/NotoSansSC.ttf', new Uint8Array(100).fill(7)); ED.set_locale('zh')")
+    p.g.wait_for_timeout(2500)
+    panic, box = list(p.errs), p.g.locator(NOTICE)
+    said = box.count() == 1 and box.get_attribute("lang") == "zh" and "编辑器已停止" in box.inner_text()
+    if said:
+        p.errs.clear()
+        box.locator("button").click()
+        p.g.wait_for_timeout(1500)
+        p.started()
+    return bool(panic) and said and p.alive(), [f"notice {said}", *(p.errs or panic[:1])]
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("pkg")
     a.add_argument("--shots")
     a.add_argument("--channel")
+    a.add_argument("--browser", default="chromium", choices=("chromium", "firefox", "webkit"))
     o = a.parse_args()
     h = functools.partial(Handler, directory=str(pathlib.Path(o.pkg).resolve()))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     bad = 0
     with sync_playwright() as pw:
-        b = pw.chromium.launch(channel=o.channel, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        for check in (past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet):
+        if o.browser == "chromium":
+            b = pw.chromium.launch(channel=o.channel, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        elif o.browser == "firefox":
+            b = pw.firefox.launch(headless=False, firefox_user_prefs={"webgl.force-enabled": True})
+        else:
+            b = pw.webkit.launch(headless=False)
+        for check in (past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said):
             p = Page(b, f"http://127.0.0.1:{srv.server_address[1]}/")
             try:
                 ok, say = check(p)

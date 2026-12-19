@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Resultados de espaçamento, extremidade e colisão das ligações, com sugestões de correção",
  "api.cmd.add_revision_cloud": "Nuvem de revisão",
  "api.cmd.place_viewport": "Mover, reescalar ou centrar uma vista numa folha",
+ "api.cmd.check_drawings": "Verificar os desenhos com o modelo",
  "api.cmd.dimension_view": "Cotas de altura e largura num corte ou alçado"
 }

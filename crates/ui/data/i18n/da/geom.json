@@ -60,6 +60,7 @@
  "geom.words": "højde,bredde,længde,dybde,tykkelse,forskydning,kote,radius,diameter,omkreds,areal,rumfang,hældning,vinkel,vindueskarm,udhæng",
  "geom.stair_shape": "Form",
  "geom.stair_turn": "Vending",
+ "geom.spiral_post": "Midterstolpe",
  "geom.shape.straight": "Lige",
  "geom.shape.l": "L-formet",
  "geom.shape.u": "U-formet",

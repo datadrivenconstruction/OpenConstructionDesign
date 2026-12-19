@@ -1452,6 +1452,7 @@ mod tests {
     #[ignore = "a measurement, run by perf.yml"]
     fn frame_time_of_the_realistic_style() {
         use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
+        use crate::renderer::Looks;
         use crate::VisualStyle;
         let all = [Tier::Speed, Tier::Lite, Tier::Balanced];
         for (style, elements, tiers) in [(VisualStyle::Realistic, 2_000, &all[..]), (VisualStyle::ShadedEdges, 30_000, &[Tier::Speed, Tier::Balanced][..])] {
@@ -1459,8 +1460,15 @@ mod tests {
             let mut cam = OrbitCamera::default();
             cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
             for &tier in tiers {
-                for (name, fast, moving) in [("fast, still", true, false), ("fast, moving", true, true), ("high, still", false, false)] {
+                // the extras of the higher levels one by one, then all the settings as they ship
+                let mut runs = vec![("fast, still", true, false, None), ("fast, moving", true, true, None), ("high, still", false, false, None)];
+                if style == VisualStyle::Realistic && tier == Tier::Balanced {
+                    let one = |k: usize| (Looks::NAMES[k], false, false, Some(Looks(1 << k)));
+                    runs.extend([("no extras", false, false, Some(Looks::NONE)), one(0), one(1), one(2), one(3), ("all extras", false, false, Some(Looks::ALL))]);
+                }
+                for (name, fast, moving, looks) in runs {
                     let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
+                    v.r.looks = looks;
                     let b = Budgets::of(tier, v.class);
                     let mut fx = frame_fx(style, &b, &ladder(&b)[0], &Limits::default(), moving);
                     fx.reflections = !fast;

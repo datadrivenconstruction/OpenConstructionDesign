@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "O editor parou",
+ "web_stop.kept": "Um erro interno parou o editor. Recarregue a página para continuar; se havia alterações não salvas, a última cópia será oferecida em seguida.",
+ "web_stop.lost": "Um erro interno parou o editor. Recarregue a página para iniciá-lo de novo. As alterações feitas desde a última exportação foram perdidas.",
+ "web_stop.reload": "Recarregar"
+}

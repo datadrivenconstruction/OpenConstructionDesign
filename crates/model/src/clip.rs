@@ -400,6 +400,13 @@ const SPECS: &[Spec] = &[
         owns: &[("solid", "solid")],
         ..B
     },
+    // a railing pasted without its host stays on its path
+    Spec {
+        t: "railing_host",
+        owns: &[("railing", "railing")],
+        poly: Some(("host_kind", "host")),
+        ..B
+    },
     Spec {
         t: "host_opening",
         id: ID,

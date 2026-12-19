@@ -1,0 +1,6 @@
+{
+ "web_stop.title": "Düzenleyici durdu",
+ "web_stop.kept": "Bir iç hata düzenleyiciyi durdurdu. Devam etmek için sayfayı yeniden yükleyin; değişiklikler henüz kaydedilmediyse ardından son kopyaları sunulur.",
+ "web_stop.lost": "Bir iç hata düzenleyiciyi durdurdu. Yeniden başlatmak için sayfayı yeniden yükleyin. Son dışa aktarmadan sonraki değişiklikler kayboldu.",
+ "web_stop.reload": "Yeniden yükle"
+}

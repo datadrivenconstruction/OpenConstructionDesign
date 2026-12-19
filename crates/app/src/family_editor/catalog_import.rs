@@ -45,7 +45,12 @@ pub fn plan_against(
     } else {
         detect_mark(sheet.number_cells(f))
     };
-    let num = move |s: &str| {
+    catalog::plan_import(f, current, &sheet, project_length, &reader(mark))
+}
+
+/// Number cells of a file whose decimal mark is `mark`.
+pub(super) fn reader(mark: Option<Mark>) -> impl Fn(&str) -> Result<f64, String> {
+    move |s: &str| {
         parse_num(s, mark).map(|n| n.value).map_err(|e| match e {
             NumErr::Ambiguous => format!(
                 "'{}' reads as a decimal or as thousands; the file gives no decimal mark",
@@ -53,8 +58,7 @@ pub fn plan_against(
             ),
             NumErr::Invalid => format!("'{}' is not a number", s.trim()),
         })
-    };
-    catalog::plan_import(f, current, &sheet, project_length, &num)
+    }
 }
 
 /// Project side: plan of `csv` against the family's types in the model, same number rule.

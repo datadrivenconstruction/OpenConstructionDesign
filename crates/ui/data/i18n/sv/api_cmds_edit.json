@@ -61,5 +61,6 @@
  "api.cmd.check_connections": "Avstånds-, kant- och krockfynd för förbindningar, med åtgärdstips",
  "api.cmd.add_revision_cloud": "Revisionsmoln",
  "api.cmd.place_viewport": "Flytta, skala om eller centrera en vy på ett ark",
+ "api.cmd.check_drawings": "Kontrollera ritningarna mot modellen",
  "api.cmd.dimension_view": "Höjd- och breddmått på en sektion eller fasad"
 }

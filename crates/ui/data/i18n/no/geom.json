@@ -60,6 +60,7 @@
  "geom.words": "høyde,bredde,lengde,dybde,tykkelse,forskyvning,kote,radius,diameter,omkrets,areal,volum,helning,vinkel,vindusbenk,overheng",
  "geom.stair_shape": "Form",
  "geom.stair_turn": "Sving",
+ "geom.spiral_post": "Midtstolpe",
  "geom.shape.straight": "Rett",
  "geom.shape.l": "L-formet",
  "geom.shape.u": "U-formet",

@@ -26,11 +26,14 @@ const SC_AT: usize = 5;
 #[cfg(not(target_arch = "wasm32"))]
 const JP_AT: usize = 6;
 
+/// The faces of the scripts with letters of unequal width, first in `candidates`.
+pub(crate) const SCRIPTS: [&[u8]; 5] = [ARABIC, HEBREW, THAI, DEVANAGARI, BENGALI];
+
 /// Fallback faces in a fixed order (the index is a font's identity in a streamed document), then any
 /// full faces a user placed for `cjk_fallback_fonts`.
 pub(super) fn candidates() -> Vec<Cow<'static, [u8]>> {
     #[allow(unused_mut)]
-    let mut v: Vec<Cow<'static, [u8]>> = [ARABIC, HEBREW, THAI, DEVANAGARI, BENGALI].map(Cow::Borrowed).to_vec();
+    let mut v: Vec<Cow<'static, [u8]>> = SCRIPTS.map(Cow::Borrowed).to_vec();
     #[cfg(not(target_arch = "wasm32"))]
     v.extend([SC, JP, KR].map(Cow::Borrowed));
     v.extend(super::writer::cjk_fallback_fonts().into_iter().map(Cow::Owned));

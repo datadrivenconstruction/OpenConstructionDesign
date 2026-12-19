@@ -87,7 +87,7 @@ pub fn handle(argv: &[String]) -> Option<i32> {
         .position(|s| s == "--accept-out")
         .and_then(|j| argv.get(j + 1))
         .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("ddc-accept"));
+        .unwrap_or_else(|| ddc_model::temp_dir().join("ddc-accept"));
     Some(run(&file, &out))
 }
 

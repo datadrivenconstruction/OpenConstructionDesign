@@ -79,6 +79,11 @@ pub fn checkbox_mixed(
     check(ui, th, value, mixed, false, label)
 }
 
+/// The box of [`checkbox_mixed`] alone; `name` is what a screen reader says.
+pub fn checkbox_bare(ui: &mut Ui, th: &Theme, value: &mut bool, mixed: bool, name: &str) -> Response {
+    check_named(ui, th, value, mixed, false, "", name)
+}
+
 fn check(
     ui: &mut Ui,
     th: &Theme,
@@ -87,13 +92,25 @@ fn check(
     err: bool,
     label: &str,
 ) -> Response {
+    check_named(ui, th, value, mixed, err, label, label)
+}
+
+fn check_named(
+    ui: &mut Ui,
+    th: &Theme,
+    value: &mut bool,
+    mixed: bool,
+    err: bool,
+    label: &str,
+    name: &str,
+) -> Response {
     let (rect, text, mut resp, enabled) = allocate(ui, th, control::CHECK, label);
     if resp.clicked() {
         *value = if mixed { true } else { !*value };
         resp.mark_changed();
     }
     let on = *value;
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, on, label));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, on, name));
     let s = th.sem();
     let b = Rect::from_center_size(
         egui::pos2(rect.left() + control::CHECK / 2.0, rect.center().y),

@@ -54,6 +54,7 @@ pub(crate) static CHILDREN: &[Child] = &[
     col("ceiling_vertex", "ceiling", "ceiling"),
     col("shaft_vertex", "shaft", "shaft"),
     col("railing_vertex", "railing", "railing"),
+    col("railing_host", "railing", "railing"),
     col("raft_vertex", "raft", "raft"),
     col("beam_system_vertex", "sys", "beam_system"),
     col("curtain_panel", "cw", "curtain_wall"),
@@ -105,6 +106,7 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
 const POLY_REFS: &[(&str, &str, &str)] = &[
     ("host_opening", "host_kind", "host"),
     ("solid_host", "kind", "ref"),
+    ("railing_host", "host_kind", "host"),
     ("datum_extent", "kind", "ref"),
     ("scope_on", "kind", "ref"),
     ("scope_fact", "kind", "ref"),

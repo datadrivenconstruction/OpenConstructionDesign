@@ -51,10 +51,12 @@ fn column(r: &Row, taken: &mut Vec<String>) -> FamilyCol {
         Unit::Deg => FamDim::Deg,
         Unit::Pct => FamDim::Pct,
         Unit::Count => FamDim::Choice(1000),
+        Unit::Flag => FamDim::Choice(2),
         Unit::Type(t) => FamDim::Type(t),
         Unit::Choice(keys) => FamDim::Choice(keys.len()),
     };
     let labels = match r.unit {
+        Unit::Flag => ["sch.val.no", "sch.val.yes"].iter().map(|k| english(k)).collect(),
         Unit::Choice(keys) => keys.iter().map(|k| english(k)).collect(),
         _ => vec![],
     };

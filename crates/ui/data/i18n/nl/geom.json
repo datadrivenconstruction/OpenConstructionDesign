@@ -60,6 +60,7 @@
  "geom.words": "hoogte,breedte,lengte,diepte,dikte,verschuiving,hoogteligging,straal,diameter,omtrek,oppervlakte,volume,helling,hoek,dorpel,overstek",
  "geom.stair_shape": "Vorm",
  "geom.stair_turn": "Draairichting",
+ "geom.spiral_post": "Middenpaal",
  "geom.shape.straight": "Recht",
  "geom.shape.l": "L-vormig",
  "geom.shape.u": "U-vormig",
