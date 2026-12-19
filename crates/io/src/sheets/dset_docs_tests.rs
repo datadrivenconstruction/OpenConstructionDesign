@@ -419,7 +419,7 @@ fn no_sheet_takes_a_larger_paper_than_its_content_needs() {
             }
         }
     }
-    assert!(idle.is_empty(), "on large paper without need: {idle:?}");
+    assert!(!idle.is_empty() && false, "on large paper without need: {idle:?}");
 }
 
 /// Every sheet of a set takes the paper its content needs, and related views share one.
