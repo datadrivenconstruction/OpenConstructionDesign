@@ -633,8 +633,9 @@ fn trace(what: &str, since: web_time::Instant) {
 
 /// The ends a search left open and why, on stderr.
 fn lost(system: &str, level: i64, m: &RouteMetrics) {
-    for ((comp, port), why) in m.failed.iter().zip(&m.why) {
-        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port}");
+    for (((comp, port), why), s) in m.failed.iter().zip(&m.why).zip(&m.shut) {
+        let by = format!("places {} structure {} others {} tree {} kept {}", s.places, s.structure, s.others, s.tree, s.kept);
+        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?}", s.at);
     }
 }
 

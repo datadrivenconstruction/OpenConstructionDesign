@@ -1065,6 +1065,36 @@ impl<'a> Search<'a> {
         false
     }
 
+    /// What bars the ways out around a start.
+    pub fn shut(&mut self, start: V3, dir: Option<u8>, c: f64) -> Shut {
+        let mut out = Shut::default();
+        let Some(n0) = self.lat.node(start) else { return out };
+        let (d0, lane) = (dir.unwrap_or(NONE), self.lane);
+        let mut seen: HashMap<u32, ()> = HashMap::default();
+        let mut todo = vec![n0];
+        seen.insert(n0, ());
+        while let Some(n) = todo.pop().filter(|_| seen.len() <= POCKET) {
+            for d in (0..6u8).filter(|d| n != n0 || d0 == NONE || *d == d0) {
+                let Some(m) = self.lat.step(n, d) else { continue };
+                let size = if n == n0 { (c, c) } else { (lane.clearance, if d < 4 { lane.lift } else { lane.clearance }) };
+                let (a, b) = (self.lat.at(n), self.lat.at(m));
+                if self.crossed(n, d, size.0, size.1).is_none() {
+                    out.structure += 1;
+                } else if !self.foreign.clear_but(a, b, size, None, |id| self.touching[id as usize]) {
+                    out.others += 1;
+                } else if !self.own.clear_but(a, b, size, None, |_| false) {
+                    out.tree += 1;
+                } else if !self.clear_of_tree(a, b, None, size) {
+                    out.kept += 1;
+                } else if seen.insert(m, ()).is_none() {
+                    todo.push(m);
+                }
+            }
+        }
+        out.places = seen.len();
+        out
+    }
+
     /// Grows a field until what the run at `n` has still to go is known, and `more` beyond;
     /// false when stopped, or when `out` says after a while that there is no use.
     fn grow(

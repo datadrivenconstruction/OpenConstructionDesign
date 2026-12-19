@@ -470,8 +470,23 @@ pub enum Why {
     Main,
 }
 
+/// What closes in a target no path reached: the places its own run gets to, then the ways out of
+/// them that are barred, by what bars them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shut {
+    pub at: V3,
+    pub places: usize,
+    pub structure: usize,
+    pub others: usize,
+    pub tree: usize,
+    /// Straights kept for ports of the system still to be joined.
+    pub kept: usize,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tree {
+    /// For each target in `failed`.
+    pub shut: Vec<Shut>,
     /// Places looked at and searches given up: what the tree cost.
     pub tried: (usize, usize),
     pub branches: Vec<Branch>,
@@ -882,6 +897,7 @@ pub fn route_tree_sized(
             g.drop_cut_off(&mut left);
         }
     }
+    g.tree.shut = (0..g.tree.failed.len()).map(|k| g.shut(g.tree.failed[k])).collect();
     let Grow { mut tree, s, why, .. } = g;
     tree.tried = s.tried;
     tree.why = tree.failed.iter().map(|i| why[*i]).collect();
@@ -1074,6 +1090,19 @@ impl Grow<'_> {
         let end = self.rules.ends.get(ti).copied().flatten();
         let (e, dir, _) = escape(&self.targets[ti], self.rules, end);
         self.s.cut_off(e, dir)
+    }
+
+    fn shut(&mut self, ti: usize) -> Shut {
+        let end = self.rules.ends.get(ti).copied().flatten();
+        let (t, lane) = (self.targets[ti], self.single[ti]);
+        let (e, dir, _) = escape(&t, self.rules, end);
+        self.s.take(lane);
+        self.s.begin();
+        let was = std::mem::replace(&mut self.s.routed[ti], true);
+        let c = end.map_or(lane.clearance, |x| x.clearance.min(lane.clearance));
+        let out = self.s.shut(e, dir, c);
+        self.s.routed[ti] = was;
+        Shut { at: t.at, ..out }
     }
 
     /// Takes the target nearest to the tree, or the farthest, out of `left`.
