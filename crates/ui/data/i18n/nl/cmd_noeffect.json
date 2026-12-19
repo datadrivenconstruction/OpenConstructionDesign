@@ -2,5 +2,6 @@
  "cmd_noeffect.level": "{name}: het project heeft nog geen verdieping. Voeg eerst een verdieping toe.",
  "cmd_noeffect.select": "{name}: er is niets geselecteerd. Selecteer elementen en voer de opdracht opnieuw uit.",
  "cmd_noeffect.type": "{name} werkt niet op de geselecteerde {what}. Selecteer geschikte elementen.",
+ "cmd_noeffect.hidden": "{name}: niets is tijdelijk verborgen of geïsoleerd.",
  "cmd_noeffect.none": "{name} heeft niets gewijzigd. Controleer de selectie en de actieve verdieping."
 }

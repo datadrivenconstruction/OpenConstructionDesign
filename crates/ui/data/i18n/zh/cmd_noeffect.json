@@ -2,5 +2,6 @@
  "cmd_noeffect.level": "{name}：项目中还没有楼层。请先添加楼层。",
  "cmd_noeffect.select": "{name}：未选择任何内容。请先选择构件，然后再次运行命令。",
  "cmd_noeffect.type": "{name}不适用于所选的{what}。请选择适用的构件。",
+ "cmd_noeffect.hidden": "{name}：没有任何临时隐藏或隔离的内容。",
  "cmd_noeffect.none": "{name}没有改变任何内容。请检查选择和当前楼层。"
 }

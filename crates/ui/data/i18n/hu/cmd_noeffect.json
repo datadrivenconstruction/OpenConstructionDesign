@@ -2,5 +2,6 @@
  "cmd_noeffect.level": "{name}: a projektben még nincs szint. Előbb adjon hozzá egy szintet.",
  "cmd_noeffect.select": "{name}: nincs kijelölve semmi. Jelöljön ki elemeket, majd futtassa újra a parancsot.",
  "cmd_noeffect.type": "A(z) {name} nem működik a kijelölt elemmel ({what}). Jelöljön ki megfelelő elemeket.",
+ "cmd_noeffect.hidden": "{name}: semmi sincs ideiglenesen elrejtve vagy elkülönítve.",
  "cmd_noeffect.none": "A(z) {name} nem változtatott semmit. Ellenőrizze a kijelölést és az aktív szintet."
 }

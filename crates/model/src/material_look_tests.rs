@@ -13,6 +13,17 @@ fn key(name: &str) -> Option<&'static str> {
     look_of(name).map(|l| l.key)
 }
 
+/// What stands before the first `;` is the material's name, the rest its parameters.
+#[test]
+fn a_name_with_parameters_is_read_by_its_name() {
+    assert_eq!(key("weld;leg=8"), Some("steel"));
+    assert_eq!(key("Welds"), Some("steel"));
+    assert_eq!(key("glass;tint=green;grass=no"), Some("glass"));
+    assert_eq!(key("concrete;note=steel"), Some("concrete"));
+    assert_eq!(key("zzz;steel"), Some("steel"), "the whole text is tried when the name finds none");
+    assert_eq!(key("zzz;leg=8"), None);
+}
+
 #[test]
 fn every_class_is_found_by_its_own_name_and_has_a_built_in_texture() {
     for l in LOOKS.iter() {
