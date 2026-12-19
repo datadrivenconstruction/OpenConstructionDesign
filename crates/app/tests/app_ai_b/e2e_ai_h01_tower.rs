@@ -5,7 +5,7 @@
 //! decks, stairs, lifts), then connect_members at every node; Apply once, then every oracle
 //! of the case on the applied model, with the reply built from the model: sway from the generator, counts from the facts.
 
-use crate::{app2_fx, e2e_ai_common};
+use crate::{app2_fx, e2e_ai_common, e2e_common};
 
 use app2_fx::fx;
 
@@ -88,42 +88,6 @@ fn h11_russian_tower_through_the_tools_meets_every_oracle() {
 /// A tower model has about 186 000 solids and the Apply holds several copies of it: two at once
 /// (the default test threads) used to take the memory of a 16 GB runner.
 static ONE_TOWER: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// A `Write` that keeps `#id=CLASS(` of the lines whose class is wanted, and nothing else.
-struct EntityHeads {
-    want: Vec<String>,
-    line: Vec<u8>,
-    out: std::sync::Arc<std::sync::Mutex<String>>,
-}
-
-impl EntityHeads {
-    fn end_line(&mut self) {
-        let text = String::from_utf8_lossy(&self.line);
-        if let (Some(eq), Some(open)) = (text.find('='), text.find('(')) {
-            let class = &text[eq + 1..open];
-            if eq < open && self.want.iter().any(|w| w == class) {
-                self.out.lock().unwrap().push_str(&format!("{}\n", &text[..=open]));
-            }
-        }
-        self.line.clear();
-    }
-}
-
-impl std::io::Write for EntityHeads {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        for &b in buf {
-            if b == b'\n' {
-                self.end_line();
-            } else if self.line.len() < 256 {
-                self.line.push(b);
-            }
-        }
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
 
 fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     // a failed oracle of the other tower poisons the lock; the lock is still ours
@@ -217,17 +181,10 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
 
     let sway = metric(&results[2].0, "sway_top_mm").unwrap_or_else(|| panic!("no sway_top_mm in {}", results[2].0));
     answer = reply(&said(&facts, sway));
-    // the oracles count entities of a few classes: the export streams past and keeps those lines
-    let wanted: Vec<String> = case
-        .oracle
-        .ifc
-        .iter()
-        .flat_map(|i| i.classes_min.keys())
-        .flat_map(|k| k.split('|').map(|c| c.trim().to_uppercase()).collect::<Vec<_>>())
-        .collect();
-    let kept = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
-    let sink = EntityHeads { want: wanted, line: vec![], out: kept.clone() };
-    let ifc = ddc_io::ifc::export_ifc_to(&ed.model, Box::new(sink), "model.ifc", None).ok().map(|_| kept.lock().unwrap().clone());
+    // the whole text is read back only now, with the plan, the session and the facts gone
+    let path = e2e_common::temp_file("tower.ifc");
+    let ifc = ddc_io::ifc::export_ifc_file(&ed.model, &path, "model.ifc", None).ok().and_then(|_| std::fs::read_to_string(&path).ok());
+    let _ = std::fs::remove_file(&path);
     mem_note(file, &format!("ifc exported, text {} MB", ifc.as_ref().map_or(0, |t| t.len() >> 20)));
     let cx = EvalCx {
         ed: &ed,
