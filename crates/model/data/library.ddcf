@@ -6335,3 +6335,35 @@ extrude Meter circle(Centre, Wall + Depth / 2 + 10mm, Depth / 2 - 10mm) z(Height
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 symbol circle(Centre, Wall + Depth / 2, Depth / 3) show(medium, fine)
 connector Outlet pipe cold_water outlet at(Centre, Wall + Depth / 2 + 10mm, Height) dir(0, 0, 1) size(PortD)
+---
+ddcf 3
+family Fire Water Entry
+version 1.0.0
+uid d0ef43d334d35935881461c054224320
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
+category plumbing
+host wall
+ifc IfcValve ISOLATING
+param Width length type 500mm
+param Height length type 300mm
+param Depth length type 150mm
+param PortD length type 100mm
+param Source number type 1
+param Body material type "Steel Grey"
+param Description text type "Fire Water Entry, generic"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_65"
+type "DN100" Width=500mm, PortD=100mm
+type "DN80" Width=400mm, PortD=80mm
+type "4in" Width=20in, Height=12in, Depth=6in, PortD=4in
+ref Wall y = 0
+ref Centre x = 0
+extrude Board rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + 20mm) z(0mm, Height) mat(Body) show(3d, elev)
+extrude Meter circle(Centre, Wall + Depth / 2 + 10mm, Depth / 2 - 10mm) z(Height / 2 - 60mm, Height) mat(Body) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
+symbol circle(Centre, Wall + Depth / 2, Depth / 3) show(medium, fine)
+connector Outlet pipe sprinkler outlet at(Centre, Wall + Depth / 2 + 10mm, Height) dir(0, 0, 1) size(PortD)

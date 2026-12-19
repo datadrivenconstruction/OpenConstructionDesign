@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Дахин байрлуулах",
  "ai.items.layout_cut": "Эх үүсвэргүй хэсэгт холбогдсон төгсгөл: {ends}",
  "ai.items.layout_left": "Үлдсэн огтлолцол: {crossings}, холбогдоогүй төгсгөл: {ends}",
+ "ai.items.layout_site": "Гадна сүлжээний холболт: {n}",
  "ai.items.apply": {
   "one": "# зүйлийг хэрэгжүүлэх",
   "other": "# зүйлийг хэрэгжүүлэх"

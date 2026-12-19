@@ -14,6 +14,7 @@
  "ai.items.layout_again": "Rasporedi ponovno",
  "ai.items.layout_cut": "Krajevi spojeni na dio bez izvora: {ends}",
  "ai.items.layout_left": "Preostala križanja: {crossings}, nespojeni krajevi: {ends}",
+ "ai.items.layout_site": "Priključci na vanjske mreže: {n}",
  "ai.items.apply": {
   "one": "Primijeni # stavku",
   "few": "Primijeni # stavke",

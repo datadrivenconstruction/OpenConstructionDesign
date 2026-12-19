@@ -15,6 +15,7 @@
  "ai.items.layout_again": "Розкласти заново",
  "ai.items.layout_cut": "Кінців, підключених до частини без джерела: {ends}",
  "ai.items.layout_left": "Залишилося перетинів: {crossings}, не підключено кінців: {ends}",
+ "ai.items.layout_site": "Підключення до зовнішніх мереж: {n}",
  "ai.items.apply": {
   "one": "Застосувати # пункт",
   "other": "Застосувати # пунктів",

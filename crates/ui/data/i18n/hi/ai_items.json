@@ -13,6 +13,7 @@
  "ai.items.layout_again": "फिर से विन्यास करें",
  "ai.items.layout_cut": "बिना स्रोत वाले भाग से जुड़े सिरे: {ends}",
  "ai.items.layout_left": "शेष टकराव: {crossings}, न जुड़े सिरे: {ends}",
+ "ai.items.layout_site": "साइट नेटवर्क से कनेक्शन: {n}",
  "ai.items.apply": {
   "one": "# आइटम लागू करें",
   "other": "# आइटम लागू करें"

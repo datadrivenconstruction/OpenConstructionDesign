@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Rozmieść ponownie",
  "ai.items.layout_cut": "Końce podłączone do części bez źródła zasilania: {ends}",
  "ai.items.layout_left": "Pozostałe kolizje: {crossings}, niepodłączone końce: {ends}",
+ "ai.items.layout_site": "Przyłącza do sieci zewnętrznych: {n}",
  "ai.items.apply": {
   "one": "Zastosuj # pozycję",
   "other": "Zastosuj # pozycji"

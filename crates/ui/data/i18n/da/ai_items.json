@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Placer igen",
  "ai.items.layout_cut": "Ender forbundet til en del uden forsyning: {ends}",
  "ai.items.layout_left": "Resterende krydsninger: {crossings}, ender uden tilslutning: {ends}",
+ "ai.items.layout_site": "Tilslutninger til forsyningsnettet: {n}",
  "ai.items.apply": {
   "one": "Anvend # punkt",
   "other": "Anvend # punkter"

@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Qayta joylashtirish",
  "ai.items.layout_cut": "Manbasi yo‘q qismga ulangan uchlar: {ends}",
  "ai.items.layout_left": "Qolgan kesishuvlar: {crossings}, ulanmagan uchlar: {ends}",
+ "ai.items.layout_site": "Tashqi tarmoqlarga ulanishlar: {n}",
  "ai.items.apply": {
   "one": "# ta bandni qo'llash",
   "other": "# ta bandni qo'llash"

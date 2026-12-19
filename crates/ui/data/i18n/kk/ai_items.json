@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Қайта орналастыру",
  "ai.items.layout_cut": "Көзі жоқ бөлікке жалғанған ұштар: {ends}",
  "ai.items.layout_left": "Қалған қиылысулар: {crossings}, жалғанбаған ұштар: {ends}",
+ "ai.items.layout_site": "Сыртқы желілерге қосылу: {n}",
  "ai.items.apply": {
   "one": "# элементті қолдану",
   "other": "# элементті қолдану"

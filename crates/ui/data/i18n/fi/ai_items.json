@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Sijoittele uudelleen",
  "ai.items.layout_cut": "Syöttämättömään osaan liitetyt päät: {ends}",
  "ai.items.layout_left": "Jäljellä olevat törmäykset: {crossings}, liittämättömät päät: {ends}",
+ "ai.items.layout_site": "Liitokset ulkoisiin verkkoihin: {n}",
  "ai.items.apply": {
   "one": "Käytä # kohta",
   "other": "Käytä # kohtaa"

@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Disponi di nuovo",
  "ai.items.layout_cut": "Estremità collegate a una parte senza alimentazione: {ends}",
  "ai.items.layout_left": "Interferenze rimaste: {crossings}, estremità non collegate: {ends}",
+ "ai.items.layout_site": "Allacciamenti alle reti esterne: {n}",
  "ai.items.apply": {
   "one": "Applica # voce",
   "other": "Applica # voci"

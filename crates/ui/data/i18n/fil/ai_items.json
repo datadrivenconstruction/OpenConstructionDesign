@@ -13,6 +13,7 @@
  "ai.items.layout_again": "Ilatag muli",
  "ai.items.layout_cut": "Mga dulong nakakabit sa bahaging walang pinagmumulan: {ends}",
  "ai.items.layout_left": "Natitirang salubungan: {crossings}, mga dulong hindi nakakabit: {ends}",
+ "ai.items.layout_site": "Mga koneksyon sa network ng site: {n}",
  "ai.items.apply": {
   "one": "I-apply ang # item",
   "other": "I-apply ang # item"

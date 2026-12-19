@@ -1264,24 +1264,22 @@ impl Model {
         Ok(out)
     }
 
-    /// Axes, as narrow plan boxes, of the beams under a level's floor: no drain goes down through
-    /// them. A beam under a wall does not keep fixtures off that wall.
+    /// Plan boxes of the beams that carry a level's floor, and of those over it: no drain goes
+    /// down through the first, nothing under the second is reached from straight above.
     #[allow(clippy::type_complexity)]
-    pub fn mep_beams_below(&self, level: i64) -> Result<Vec<((f64, f64), (f64, f64))>, Error> {
-        let (z, _) = self.storey_band(level)?;
-        let mut out = vec![];
+    pub fn mep_beams_at(&self, level: i64) -> Result<[Vec<((f64, f64), (f64, f64))>; 2], Error> {
+        let (z, up) = self.storey_band(level)?;
+        let mut out = [vec![], vec![]];
         for (kind, _, _, m) in self.member_meshes()? {
             let b = clash::Aabb::of(m.positions.iter().copied());
-            if kind == "beam" && b.max.z > z - 0.8 && b.max.z < z + 0.1 {
-                let mid = |lo: f64, hi: f64| ((lo + hi) / 2.0 - 0.01, (lo + hi) / 2.0 + 0.01);
-                let (w, d) = (b.max.x - b.min.x, b.max.y - b.min.y);
-                // the box of a beam at an angle says nothing of where it lies
-                if w.min(d) > 1.0 {
-                    continue;
+            // the box of a beam at an angle says nothing of where it lies
+            if kind != "beam" || (b.max.x - b.min.x).min(b.max.y - b.min.y) > 1.0 {
+                continue;
+            }
+            for (list, z) in out.iter_mut().zip([z, up]) {
+                if b.max.z > z - 0.8 && b.max.z < z + 0.1 {
+                    list.push(((b.min.x, b.min.y), (b.max.x, b.max.y)));
                 }
-                let x = if w <= d { mid(b.min.x, b.max.x) } else { (b.min.x, b.max.x) };
-                let y = if w <= d { (b.min.y, b.max.y) } else { mid(b.min.y, b.max.y) };
-                out.push(((x.0, y.0), (x.1, y.1)));
             }
         }
         Ok(out)
@@ -1661,6 +1659,20 @@ impl Model {
                     b: v3(at.x, at.y, ceiling + 0.5),
                     clearance: *r,
                     lift: *r,
+                });
+            }
+        }
+        // the riser of the next storey stands on this one: no branch of its own system crosses
+        // the axis over the main
+        if let (Some(_), RouteFrom::Riser { x, y }) = (part.filter(|_| !gravity), &req.from) {
+            let r = half(&rise.0);
+            let from = top + clearance + r + 0.01;
+            if from < ceiling {
+                base_others.push(Routed {
+                    a: v3(*x, *y, from),
+                    b: v3(*x, *y, ceiling + 0.5),
+                    clearance: r,
+                    lift: r,
                 });
             }
         }

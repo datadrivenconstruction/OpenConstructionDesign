@@ -168,5 +168,6 @@
  "fam.type.span": "span",
  "fam.name.heat_generator": "Heat Generator",
  "fam.name.cooling_cassette": "Cooling Cassette",
+ "fam.name.fire_water_entry": "Fire Water Entry",
  "fam.name.water_entry": "Water Entry"
 }
