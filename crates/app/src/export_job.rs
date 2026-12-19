@@ -151,9 +151,11 @@ where
     let src = Src::Bytes(a.ed.model.to_bytes().map_err(|e| e.to_string())?);
     let (units, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
     let units_ed = a.ed.tool.units;
+    let held = a.ed.project.work_hold();
     #[cfg(test)]
     let go = HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn(title, move |c: &Arc<Progress>| {
+        let _held = held;
         crate::units::set_active_units(units);
         crate::units::set_ui_decimal_mark(mark);
         c.phase(first, 0.0, 0.1);

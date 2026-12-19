@@ -16,6 +16,7 @@ use serde_json::Value as J;
 
 use crate::editor::Editor;
 use crate::jobs::{Job, Poll, Progress};
+use crate::project::{Origin, WorkFile};
 use crate::save::job::{Failure, Outcome as IfcDone, RewriteAs, SaveRequest};
 use crate::sheet_view::{Print, PrintRun};
 
@@ -24,6 +25,8 @@ use crate::sheet_view::{Print, PrintRun};
 pub struct Snapshot {
     path: PathBuf,
     temp: bool,
+    /// Keeps the work file while a worker reads it, also when the project is replaced.
+    _work: Option<Arc<WorkFile>>,
 }
 
 impl Drop for Snapshot {
@@ -45,11 +48,12 @@ pub fn snapshot_of(ed: &Editor) -> Result<Arc<Snapshot>, String> {
         return Ok(Arc::new(Snapshot {
             path: w.to_path_buf(),
             temp: false,
+            _work: ed.project.work_hold(),
         }));
     }
     // in memory: no second connection can reach it, so a copy is taken on this thread
     let path = crate::save::temp_copy();
-    let snapshot = Arc::new(Snapshot { path, temp: true });
+    let snapshot = Arc::new(Snapshot { path, temp: true, _work: None });
     ed.model
         .save_project_to(&snapshot.path, &mut |_, _| Ok(()))
         .map_err(|e| e.to_string())?;
@@ -242,6 +246,9 @@ pub struct Run {
     sheets: Vec<i64>,
     snapshot: Option<Arc<Snapshot>>,
     active: Option<Active>,
+    /// The project the files are made of, from the first step to the last.
+    origin: Option<Origin>,
+    model: Option<u64>,
     began: web_time::Instant,
     /// Cancel was pressed and the running output has not ended yet.
     stopping: bool,
@@ -269,6 +276,8 @@ impl Run {
             sheets,
             snapshot: None,
             active: None,
+            origin: None,
+            model: None,
             began: web_time::Instant::now(),
             stopping: false,
             ru,
@@ -363,6 +372,29 @@ impl Run {
 
     /// One frame of work; true once every output has ended.
     pub fn step(&mut self, ed: &Editor) -> bool {
+        self.model.get_or_insert(ed.project.model_no());
+        let mut origin = self.origin.take().unwrap_or_else(|| Origin::of(ed));
+        let over = match origin.editor(ed) {
+            Some(ed) => self.advance(ed),
+            None => {
+                // the project is gone and cannot be read again: never files of another one
+                if !matches!(self.active, Some(Active::Ifc(..))) {
+                    self.cancel();
+                }
+                self.advance(ed)
+            }
+        };
+        // a window left open must not keep the file of a closed project
+        self.origin = (!over).then_some(origin);
+        over
+    }
+
+    /// Whether the failed outputs can run again: only on the project they belong to.
+    pub fn can_retry(&self, ed: &Editor) -> bool {
+        self.model.is_none_or(|m| m == ed.project.model_no()) && self.retry().is_some()
+    }
+
+    fn advance(&mut self, ed: &Editor) -> bool {
         if self.active.is_none() {
             self.begin_next(ed);
         }
@@ -433,9 +465,13 @@ impl Run {
             last_journal: None,
             replace_wait: ddc_model::RENAME_WAIT,
         };
+        #[cfg(test)]
+        let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
         let job = Job::spawn("deliver.job.ifc", move |c: &Arc<Progress>| {
             // the snapshot lives until the file is written
             let _hold = &snap;
+            #[cfg(test)]
+            crate::export_job::hold(c, go);
             Ok(crate::save::job::run(&req, c, &mut |_| Ok(())))
         });
         self.active = Some(Active::Ifc(job, target));

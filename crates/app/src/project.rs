@@ -11,8 +11,8 @@
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use web_time::{SystemTime, UNIX_EPOCH};
 
 use ddc_model::{
@@ -149,6 +149,8 @@ pub fn read_note(work: &Path) -> Option<PathBuf> {
 pub struct WorkFile {
     path: PathBuf,
     _lock: Option<ProjectLock>,
+    /// Its window crashed: the file stays, whoever lets go of it last.
+    crashed: AtomicBool,
 }
 
 impl WorkFile {
@@ -172,6 +174,7 @@ impl WorkFile {
         Ok(Self {
             path,
             _lock: Some(lock),
+            crashed: AtomicBool::new(false),
         })
     }
 
@@ -183,10 +186,81 @@ impl WorkFile {
 impl Drop for WorkFile {
     fn drop(&mut self) {
         // a panic: this file is the newest copy of the edits and the next start picks it up
-        if std::thread::panicking() {
+        if std::thread::panicking() || self.crashed.load(Ordering::Relaxed) {
             return;
         }
         retire(&self.path, &remove_db_files, &|m: &Path| std::fs::write(m, b""));
+    }
+}
+
+/// Working files of this process: a job that knows only the database path finds its file here.
+static LIVE: Mutex<Vec<Weak<WorkFile>>> = Mutex::new(Vec::new());
+
+/// [`ProjectState::work_hold`] by the database path; None for a file that is no working file.
+pub(crate) fn hold_db(db: &str) -> Option<Arc<WorkFile>> {
+    // the name is unique in the process; the folder may be spelled another way by the database
+    let name = Path::new(db).file_name()?;
+    let live = LIVE.lock().unwrap_or_else(PoisonError::into_inner);
+    live.iter().filter_map(Weak::upgrade).find(|w| w.path.file_name() == Some(name))
+}
+
+/// The open project's claim on its working file. Jobs that still read it keep it on disk; once
+/// the project is gone it holds nothing to save, also when the program ends before they do.
+#[derive(Debug)]
+struct Owner(Arc<WorkFile>);
+
+impl Owner {
+    fn new(w: WorkFile) -> Self {
+        let w = Arc::new(w);
+        let mut live = LIVE.lock().unwrap_or_else(PoisonError::into_inner);
+        live.retain(|l| l.strong_count() > 0);
+        live.push(Arc::downgrade(&w));
+        Self(w)
+    }
+}
+
+impl Drop for Owner {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.0.crashed.store(true, Ordering::Relaxed);
+        } else if Arc::strong_count(&self.0) > 1 {
+            set_nothing_to_save(self.0.path(), true);
+        }
+    }
+}
+
+/// The project a run on the UI thread belongs to: when another one opens before it ends, the
+/// run goes on with the kept working file of its own project.
+pub(crate) struct Origin {
+    copy: Option<Box<Editor>>,
+    model: u64,
+    work: Option<Arc<WorkFile>>,
+}
+
+impl Origin {
+    pub(crate) fn of(ed: &Editor) -> Self {
+        Self {
+            copy: None,
+            model: ed.project.model,
+            work: ed.project.work_hold(),
+        }
+    }
+
+    /// `ed` while its project is open, then an editor on that project's file. None when the
+    /// project was only in memory or cannot be read again.
+    pub(crate) fn editor<'a>(&'a mut self, ed: &'a Editor) -> Option<&'a Editor> {
+        if ed.project.model == self.model {
+            return Some(ed);
+        }
+        if self.copy.is_none() {
+            let work = self.work.as_ref()?;
+            let m = Model::open_copy(&work.path().to_string_lossy()).ok()?;
+            let mut own = Editor::new_in_memory().ok()?;
+            own.replace_model(m).ok()?;
+            own.set_units(ed.tool.units);
+            self.copy = Some(Box::new(own));
+        }
+        self.copy.as_deref()
     }
 }
 
@@ -207,6 +281,8 @@ fn retire(path: &Path, remove: &dyn Fn(&Path), mark: &dyn Fn(&Path) -> std::io::
                 }
             }
         }
+    } else {
+        let _ = std::fs::remove_file(discard_mark(path));
     }
     let _ = std::fs::remove_file(beside(path, ".note"));
 }
@@ -505,7 +581,7 @@ pub struct ProjectState {
     host_name: Option<String>,
     read_only: bool,
     lock: Option<ProjectLock>,
-    work: Option<Arc<WorkFile>>,
+    work: Option<Owner>,
     saved_head: u64,
     /// Model state the file holds: undo back to it is not a change.
     saved_state: Option<ddc_model::EditState>,
@@ -545,12 +621,12 @@ impl ProjectState {
     }
 
     pub fn work_path(&self) -> Option<&Path> {
-        self.work.as_deref().map(WorkFile::path)
+        self.work.as_ref().map(|w| w.0.path())
     }
 
     /// Keeps the working file on disk for a job that reads it, also when the project is replaced.
     pub(crate) fn work_hold(&self) -> Option<Arc<WorkFile>> {
-        self.work.clone()
+        self.work.as_ref().map(|w| w.0.clone())
     }
 
     /// Device-loss handoff: the new process takes the file over, this one writes no more.
@@ -760,7 +836,7 @@ impl Editor {
         };
         let mut e = Self::seeded(m)?;
         crate::logo_ui::apply_default(&mut e.model, app_dir().as_deref());
-        e.project.work = Some(Arc::new(work));
+        e.project.work = Some(Owner::new(work));
         e.project.mark_clean(&e.model);
         Ok(e)
     }
@@ -776,7 +852,7 @@ impl Editor {
         self.set_mode(Mode::Select);
         self.swap_model(fresh.model, Some(fresh.level))?;
         self.current_type = fresh.current_type;
-        self.project.work = work.map(Arc::new);
+        self.project.work = work.map(Owner::new);
         self.project.mark_clean(&self.model);
         Ok(())
     }
@@ -837,7 +913,7 @@ impl Editor {
         }
         self.current_type = self.current_type.min(self.types.len().saturating_sub(1));
         let p = &mut self.project;
-        p.work = Some(Arc::new(o.work));
+        p.work = Some(Owner::new(o.work));
         // a kept copy of a damaged file binds nothing: Save never reaches it or the damaged file
         let unbound = o.recovered_from.is_some();
         p.path = (!unbound).then_some(o.path);
@@ -858,7 +934,7 @@ impl Editor {
     ) -> Result<(), Error> {
         self.set_mode(Mode::Select);
         self.swap_model(m, level)?;
-        self.project.work = Some(Arc::new(work));
+        self.project.work = Some(Owner::new(work));
         self.project.mark_clean(&self.model);
         Ok(())
     }
@@ -874,7 +950,7 @@ impl Editor {
         match on_disk {
             Some((d, w)) => {
                 self.swap_model(d, level)?;
-                self.project.work = Some(Arc::new(w));
+                self.project.work = Some(Owner::new(w));
             }
             None => self.swap_model(m, level)?,
         }
@@ -886,7 +962,7 @@ impl Editor {
     /// state but not what the file holds, so it counts as modified.
     pub(crate) fn project_recovered(&mut self, work: WorkFile, project: Option<&Path>) {
         let p = &mut self.project;
-        p.work = Some(Arc::new(work));
+        p.work = Some(Owner::new(work));
         p.forced_dirty = true;
         if let Some(path) = project {
             p.path = Some(path.to_path_buf());
@@ -901,7 +977,7 @@ impl Editor {
     /// file, so Save asks for a new name and autosave writes only snapshots.
     pub(crate) fn project_recovered_unbound(&mut self, work: WorkFile, damaged: &Path) {
         let p = &mut self.project;
-        p.work = Some(Arc::new(work));
+        p.work = Some(Owner::new(work));
         p.forced_dirty = true;
         p.path = None;
         p.lock = None;
@@ -1323,6 +1399,25 @@ mod tests {
             .collect()
     }
 
+    /// The window crashes while a job still reads the working file: the job ends last, and the
+    /// newest copy of the edits stays for the next start.
+    #[test]
+    fn a_crash_keeps_the_working_file_a_job_still_holds() {
+        let w = WorkFile::create().unwrap();
+        let path = w.path().to_path_buf();
+        std::fs::write(&path, b"x").unwrap();
+        let owner = Owner::new(w);
+        let held = hold_db(&path.to_string_lossy()).expect("found by its path");
+        let crash = std::thread::spawn(move || {
+            let _owner = owner;
+            panic!("the window crashes (wanted by this test)");
+        });
+        assert!(crash.join().is_err());
+        drop(held);
+        assert!(path.exists() && !discard_mark(&path).exists(), "offered at the next start");
+        remove_db_files(&path);
+    }
+
     /// A finished working file still held open, whose discard mark cannot be written: it is
     /// moved aside, and the next start does not offer it as lost work.
     #[test]
@@ -1463,6 +1558,7 @@ mod tests {
             WorkFile {
                 path: p.to_path_buf(),
                 _lock: Some(ProjectLock::acquire(p).unwrap()),
+                crashed: AtomicBool::new(false),
             }
         };
         let p = d.join("1-0-3.ddc");

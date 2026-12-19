@@ -118,3 +118,27 @@ fn an_export_counts_levels_and_its_share_only_rises() {
     assert!(std::fs::metadata(&p).is_ok());
     let _ = std::fs::remove_file(&p);
 }
+
+/// Another project opens before the worker copied the file: the export is of the first one.
+#[test]
+fn a_project_replaced_before_the_worker_starts_is_still_exported() {
+    let mut a = app();
+    a.ed = Editor::start_project().unwrap();
+    a.ed.model.add_level("of the first project", 9.0).unwrap();
+    let work = a.ed.project.work_path().unwrap().to_path_buf();
+    let go = held();
+    let got: Arc<std::sync::Mutex<Option<Result<Vec<String>, String>>>> = Default::default();
+    let put = got.clone();
+    let names = |ed: &mut Editor, _: &Arc<Progress>| -> Result<Vec<String>, String> {
+        Ok(ed.model.level_list().map_err(|e| e.to_string())?.into_iter().map(|l| l.1).collect())
+    };
+    assert!(start(&mut a, None, names, move |_a, r| *put.lock().unwrap() = Some(r)));
+    a.ed.new_project().unwrap();
+    assert!(work.exists(), "the export still needs it");
+    assert!(work.with_extension("ddc.discard").exists(), "holds nothing to save");
+    go.store(true, Ordering::Relaxed);
+    until_done(&mut a);
+    let names = got.lock().unwrap().take().unwrap().unwrap();
+    assert!(names.iter().any(|n| n == "of the first project"), "{names:?}");
+    assert!(!work.exists() && !work.with_extension("ddc.discard").exists(), "goes with the export");
+}
