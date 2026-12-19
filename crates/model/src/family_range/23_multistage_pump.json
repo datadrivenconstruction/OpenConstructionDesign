@@ -19,7 +19,7 @@
  ],
  "forms": [
   {"name": "Coarse", "extrude": {"circle": [0, 0, "Dm/2"]}, "z": [0, "Z2+Hm"], "mat": "Steel", "detail": "coarse"},
-  {"name": "BasePlate", "extrude": {"rrect": ["-Base/2", "-Base/2", "Base/2", "Base/2", 20]}, "z": [0, 18], "round": [3], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "FootPlate", "extrude": {"rrect": ["-Base/2", "-Base/2", "Base/2", "Base/2", 20]}, "z": [0, 18], "round": [3], "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "BaseHousing", "extrude": {"circle": [0, 0, "Ds/2+10mm"]}, "z": [18, 150], "round": [8], "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "Ports", "extrude": {"circle": [0, "Port", "DN/2+6mm"]}, "z": ["-Base/2", "Base/2"], "dir": "x", "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "PortFlanges", "extrude": {"ring": [0, "Port", "DN/2+50mm", "DN/2"]}, "z": ["-Base/2-18mm", "-Base/2"], "dir": "x", "pattern": "array(2, Base + 18mm, 0mm, 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
