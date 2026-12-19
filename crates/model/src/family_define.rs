@@ -28,7 +28,9 @@
 //! makes D and K formulas of DN: the row of the first size >= DN, the last row above the table.
 //! `"tables": [{"name": "Sizes", "key": ["DN"], "csv": "DN (mm),D (mm)\n50,165"}]` keeps a catalogue of
 //! any length as data, read by `"formula": "lookup(Sizes, D, DN)"` (see `family_tables`).
-//! More shapes: `{"loft": [profile, ...], "z": [h, ...]}`; profiles `ring` [cx, cy, r_out,
+//! More shapes: `{"loft": [profile, ...], "z": [h, ...]}` (exact surface with `"smooth": 1..3`,
+//! `"path": [[x, y, z] per outline]` instead of z, `"follow": true` turns them square to it; a revolve `"axis": [x, y, z, dx, dy, dz]`;
+//! both `"thick": t, "side": "out|in|both", "cap": "first|last|both", "open": true` sheets); profiles `ring` [cx, cy, r_out,
 //! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"bend": r` rounds the
 //! corners of a sweep path; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
 //! about a pipe axis. `"symbols": [{"name": "Swing", "arc": [cx, cy, r, a0, a1],
@@ -354,6 +356,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             profile: profile(pr, &p("revolve"))?,
             axis: match o.get("axis") {
                 None => [String::from("0"), String::from("0")],
+                Some(J::Array(a)) if a.len() == 6 => [String::from("0"), String::from("0")],
                 a => exprs::<2>(a, &p("axis"))?,
             },
             angle: match o.get("angle") {
@@ -441,6 +444,10 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         (None, Some(v)) => vec![expr(Some(v), &p("bend"))?],
         (None, None) => vec![],
     };
+    let shape_kind = match shape {
+        FormShape::Loft { .. } => "loft",
+        _ => "",
+    };
     Ok(FormDef {
         name: text(o.get("name"), &p("name"))?,
         shape,
@@ -483,6 +490,37 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             }
             v => vec![expr(v, &p("shell"))?],
         },
+        skin: skin(o, &p, matches!(shape_kind, "loft"))?,
+    })
+}
+
+/// Exact-surface clauses of a loft or revolve: `smooth`, `path` (loft guide, one point per
+/// outline), `axis` of 6, `thick`, `side`, `cap`, `open`.
+fn skin(o: &Map<String, J>, p: &dyn Fn(&str) -> String, loft: bool) -> Result<define::SkinDef, Rejection> {
+    let one = |k: &str| -> Result<Option<String>, Rejection> {
+        match o.get(k) {
+            None | Some(J::Null) => Ok(None),
+            v => Ok(Some(expr(v, &p(k))?)),
+        }
+    };
+    let word = |k: &str| -> Result<Option<String>, Rejection> {
+        match o.get(k) {
+            None | Some(J::Null) => Ok(None),
+            v => opt_text(v, &p(k)),
+        }
+    };
+    Ok(define::SkinDef {
+        smooth: one("smooth")?,
+        guide: if loft && o.get("path").is_some() { points::<3>(o.get("path"), &p("path"))? } else { vec![] },
+        axis: match o.get("axis") {
+            Some(J::Array(a)) if a.len() == 6 => exprs::<6>(o.get("axis"), &p("axis"))?.to_vec(),
+            _ => vec![],
+        },
+        thick: one("thick")?,
+        side: word("side")?,
+        cap: word("cap")?,
+        open: o.get("open").and_then(|v| v.as_bool()).unwrap_or(false),
+        follow: o.get("follow").and_then(|v| v.as_bool()).unwrap_or(false),
     })
 }
 

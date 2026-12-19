@@ -523,7 +523,7 @@ impl Model {
                 .query_row("SELECT def FROM comp_family WHERE id=?1", [fid], |r| r.get(0))?;
         let f = Family::parse(&def).map_err(fam_err)?;
         if let Some(s) = f.solids.iter().find(|s| {
-            !matches!(&s.shape, Shape::Mesh { scale: None, .. }) || s.void || s.alt
+            !matches!(&s.shape, Shape::Mesh { scale: None, thick: None, .. }) || s.void || s.alt
         }) {
             return invalid(format!(
                 "family: {} has the body {} that is not a plain mesh; open it in the Advanced editor",
