@@ -555,7 +555,7 @@ impl Editor {
             ids("SELECT id FROM roof WHERE level=?1 ORDER BY id")
         };
         for id in roofs {
-            match self.model.roof_mesh(id) {
+            match self.model.roof_mesh_open(id) {
                 Ok(m) => {
                     let all: Vec<usize> = (0..m.triangles.len()).collect();
                     let rm = to_scene(OTHER_LEVEL, TAG_SLAB, &m, &all, dz);

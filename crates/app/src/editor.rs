@@ -395,6 +395,8 @@ pub struct Editor {
     /// 3D of the active level only: other levels' parts carry no element number, so a
     /// snapshot that reads elements per level does not build them.
     pub scene_one_level: bool,
+    /// Doors and windows cut by the shape of their family, not by the rectangle.
+    pub shaped: HashSet<i64>,
     /// Cut wall bodies by their geometric input, shared by the storeys of a typical floor.
     pub wall_cuts: crate::wall_cuts::WallCuts,
     /// Underlay: wall outlines of the level below (faded); a toggle.
@@ -606,6 +608,7 @@ impl Editor {
             body_cache: Default::default(),
             scene_providers: false,
             scene_one_level: false,
+            shaped: Default::default(),
             wall_cuts: Default::default(),
             underlay: vec![],
             underlay_on: true,
@@ -869,6 +872,7 @@ impl Editor {
         self.selection
             .retain(|s| !matches!(s, Sel::Mass(id) if !ms.contains(id)));
         self.views = self.model.view_defs()?;
+        self.shaped = self.model.shaped_openings()?;
         self.rooms = levels::load_rooms(&self.model, self.level);
         self.area_plan = area_plan::load(&self.model, self.level);
         self.tags = self.model.tags(self.level).unwrap_or_default();
@@ -2522,7 +2526,7 @@ impl Editor {
             .map(|w| {
                 self.openings
                     .iter()
-                    .filter(|o| o.wall == w.id)
+                    .filter(|o| o.wall == w.id && !self.shaped.contains(&o.id))
                     .map(|o| ddc_geom::layered::Opening {
                         along: o.along,
                         width: o.width,
@@ -2700,8 +2704,9 @@ impl Editor {
             }
             for (l, bodies) in layers.iter().enumerate() {
                 // an arc layer is a row of prisms: one mesh, so their joints draw no edge lines
-                if arc_cut.is_some() && cutters.is_empty() && bodies.iter().all(Result::is_ok) {
-                    let parts: Vec<ddc_geom::mesh::Mesh> = bodies.iter().flatten().map(|b| shaped(&b.mesh, l)).collect();
+                if arc_cut.is_some() && bodies.iter().all(Result::is_ok) {
+                    let parts: Vec<ddc_geom::mesh::Mesh> =
+                        bodies.iter().flatten().map(|b| carve(shaped(&b.mesh, l), &mut issues)).collect();
                     let one = ddc_geom::mesh_ops::merge(&parts.iter().collect::<Vec<_>>());
                     meshes.push(mesh(i as u32, wtag(l), &one));
                     continue;

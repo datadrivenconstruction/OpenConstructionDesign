@@ -706,7 +706,7 @@ fn roofs(ed: &Editor, lv: i64) -> Vec<Part> {
     let mut out: Vec<Part> = ids(m, "SELECT id FROM roof WHERE level=?1", lv)
         .into_iter()
         .filter_map(|id| {
-            m.roof_mesh(id)
+            m.roof_mesh_open(id)
                 .ok()
                 .map(|ms| one(Cat::Roof, roof_tag(m, id), id, &[ms], ed.elevation))
         })

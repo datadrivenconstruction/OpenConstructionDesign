@@ -706,6 +706,7 @@ pub(crate) fn host_voids(db: &Connection, id: i64) -> Result<crate::host_voids::
     let (Some(p), Some(res)) = (placement(&r), cache.resolve(db, r.ctype, &r.vals)?) else { return Ok(none()) };
     let (f, _) = cache.ctype(db, r.ctype)?;
     let mut ms = f.host_voids(&res, Lod::Medium).map_err(fam_err)?;
+    ms.retain(|m| !m.triangles.is_empty());
     let opening: bool = db
         .prepare_cached("SELECT EXISTS(SELECT 1 FROM opening_comp WHERE comp=?1)")?
         .query_row([id], |x| x.get(0))?;

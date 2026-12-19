@@ -1620,13 +1620,14 @@ fn build_walls(
         }
         let shaped = shaped_in(db, walls[i].0)?;
         // a shaped one is taken out by `mass`, with the body its family draws
-        let os: Vec<_> = wall_openings(db, walls[i].0)?.into_iter().filter(|o| !shaped.contains(&o.0)).collect();
-        let ops: Vec<Opening> = os.iter().map(|o| o.1).collect();
+        let mut os = wall_openings(db, walls[i].0)?;
         holes_all.push(
-            ops.iter()
-                .map(|o| (o.along, o.along + o.width, o.sill, o.sill + o.height))
+            os.iter()
+                .map(|(_, o)| (o.along, o.along + o.width, o.sill, o.sill + o.height))
                 .collect(),
         );
+        os.retain(|o| !shaped.contains(&o.0));
+        let ops: Vec<Opening> = os.iter().map(|o| o.1).collect();
         let top = walls[i]
             .5
             .as_deref()
