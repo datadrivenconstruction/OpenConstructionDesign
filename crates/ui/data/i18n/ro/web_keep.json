@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Lucrarea dvs. este încă aici",
+ "web_keep.body": "Acest browser a păstrat lucrarea nesalvată de la {time}. A rămas pe acest computer și nu a fost trimisă nicăieri.",
+ "web_keep.open": "Deschide",
+ "web_keep.discard": "Renunță",
+ "web_keep.full": "Nu este loc în browser pentru o copie a lucrării. Salvați fișierul.",
+ "web_keep.refused": "Acest browser nu păstrează nicio copie a lucrării (fereastră privată sau stocare blocată). Salvați fișierul.",
+ "web_keep.damaged": "Copia păstrată nu a putut fi deschisă."
+}

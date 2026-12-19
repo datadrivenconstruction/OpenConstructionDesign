@@ -358,6 +358,14 @@ limits! {
         tools: [], doc: "", src: ["ai/src/sse.rs::MAX_EVENT_BYTES"];
     SCHEMA_STR = "schema_str", 256 * 1024, Chars, G, "one argument string is checked in memory",
         tools: [], doc: "", src: ["ai/src/schema.rs::MAX_STR_CHARS"];
+    SCHEMA_NUM = "schema_num", 10_000_000, Count, G, "a number without its own range; map coordinates fit, a slip of units does not",
+        tools: [], doc: "", src: ["ai/src/schema.rs::MAX_NUM"];
+    SCHEMA_COUNT = "schema_count", 10_000, Count, G, "a count in free-form content cannot flood the model",
+        tools: [], doc: "", src: ["ai/src/schema.rs::MAX_COUNT"];
+    TOOL_TIME = "tool_time", 120, Seconds, G, "one tool call ends well before the turn does",
+        tools: [], doc: "", src: ["app/src/ai/tool_progress.rs::CALL_MAX"];
+    TOOL_TIME_BIG = "tool_time_big", 600, Seconds, G, "a whole building, a project or a script may take its time",
+        tools: [], doc: "", src: ["app/src/ai/tool_progress.rs::CALL_MAX_BIG"];
     SCHEMA_ITEMS = "schema_items", 10_000, Count, G, "one argument list is checked in memory",
         tools: [], doc: "", src: ["ai/src/schema.rs::MAX_ITEMS"];
     SCHEMA_KEYS = "schema_keys", 1000, Count, G, "one argument map is checked in memory",

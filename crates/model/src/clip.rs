@@ -11,7 +11,7 @@ use rusqlite::{params_from_iter, types::Value, Connection, OptionalExtension};
 use serde_json::{json, Value as J};
 
 use crate::annot::{parse_ref, refs_text, DimRef};
-use crate::mass::Form;
+use crate::mass::{Form, JoinRow};
 use crate::ops::{from_json, to_json, Inv, Snapshots};
 use crate::{Error, Model};
 
@@ -27,6 +27,8 @@ const HEAD: &str = "DDC elements: ";
 /// Element refs listed in a description before it ends in "...".
 const REFS_MAX: usize = 24;
 const GHOST_MAX: usize = 20_000;
+/// Pairs one join operation writes: each pair costs a boolean of two solids.
+pub const JOIN_PAIRS_MAX: usize = 10_000;
 /// OS clipboard text longer than this is not parsed: parsing runs on the UI thread.
 pub const CLIP_TEXT_MAX: usize = 64 * 1024 * 1024;
 /// From this many parents on, one pass over the table is cheaper than a query per parent.
@@ -3583,103 +3585,110 @@ impl Model {
 
     /// Joins geometry of all intersecting pairs in the selection; cut priority is by category.
     pub fn join_selected(&mut self, items: &[(&str, i64)]) -> Result<usize, Error> {
-        let pairs = self.overlapping_pairs(items)?;
-        let done = self.joined_pairs()?;
-        let todo: Vec<_> = pairs
-            .into_iter()
-            .filter(|(a, b)| !pair_in(&done, a, b))
-            .collect();
-        if todo.is_empty() {
+        let pairs = self.pairs_to_join(items)?;
+        if pairs.is_empty() {
             return invalid("join: no intersecting elements left to join");
         }
-        let n = todo.len();
-        self.compound("mass_join", |m| {
-            for (a, b) in &todo {
-                m.join_geometry((a.0.as_str(), a.1), (b.0.as_str(), b.1))?;
-            }
-            Ok(n)
-        })
+        let mut add = Vec::with_capacity(pairs.len());
+        for (a, b) in pairs {
+            let voids = (crate::mass::is_void(&self.db, &a.0, a.1)?, crate::mass::is_void(&self.db, &b.0, b.1)?);
+            let first = match voids {
+                (true, false) => true,
+                (false, true) => false,
+                _ => crate::mass::join_priority(&b.0) <= crate::mass::join_priority(&a.0),
+            };
+            add.push(if first { (a, b) } else { (b, a) });
+        }
+        self.write_joins("mass_join", &[], &add)?;
+        Ok(add.len())
     }
 
     /// Removes joins between the selected elements.
     pub fn unjoin_selected(&mut self, items: &[(&str, i64)]) -> Result<usize, Error> {
-        let done = self.joined_pairs()?;
-        let inside = |p: &(String, i64)| items.iter().any(|(k, i)| *k == p.0 && *i == p.1);
-        let todo: Vec<_> = done
-            .into_iter()
-            .filter(|(a, b)| inside(a) && inside(b))
-            .collect();
-        if todo.is_empty() {
+        let gone = self.joins_within(items)?;
+        if gone.is_empty() {
             return invalid("unjoin: selected elements are not joined");
         }
-        let n = todo.len();
-        self.compound("mass_unjoin", |m| {
-            for (a, b) in &todo {
-                m.unjoin_geometry((a.0.as_str(), a.1), (b.0.as_str(), b.1))?;
-            }
-            Ok(n)
-        })
+        self.write_joins("mass_unjoin", &gone, &[])?;
+        Ok(gone.len())
     }
 
     /// Changes the cut order in joined pairs of the selection.
     pub fn switch_joins(&mut self, items: &[(&str, i64)]) -> Result<usize, Error> {
-        let done = self.joined_pairs()?;
-        let inside = |p: &(String, i64)| items.iter().any(|(k, i)| *k == p.0 && *i == p.1);
-        let todo: Vec<_> = done
-            .into_iter()
-            .filter(|(a, b)| inside(a) && inside(b))
-            .collect();
-        if todo.is_empty() {
+        let pairs = self.joins_within(items)?;
+        if pairs.is_empty() {
             return invalid("switch join: selected elements are not joined");
         }
-        let n = todo.len();
-        self.compound("mass_join", |m| {
-            for (a, b) in &todo {
-                m.switch_join((a.0.as_str(), a.1), (b.0.as_str(), b.1))?;
+        let mut turned = Vec::with_capacity(pairs.len());
+        for (w, l) in pairs {
+            if crate::mass::is_void(&self.db, &w.0, w.1)? || crate::mass::is_void(&self.db, &l.0, l.1)? {
+                return invalid("switch join: a void always cuts");
             }
-            Ok(n)
-        })
+            turned.push((l, w));
+        }
+        self.write_joins("mass_join", &[], &turned)?;
+        Ok(turned.len())
     }
 
-    fn joined_pairs(&self) -> Result<Vec<((String, i64), (String, i64))>, Error> {
-        self.joins()
+    /// Joins with both elements in the selection.
+    fn joins_within(&self, items: &[(&str, i64)]) -> Result<Vec<JoinRow>, Error> {
+        let set: HashSet<(&str, i64)> = items.iter().copied().collect();
+        let inside = |p: &(String, i64)| set.contains(&(p.0.as_str(), p.1));
+        Ok(self.joins()?.into_iter().filter(|(a, b)| inside(a) && inside(b)).collect())
     }
 
-    fn overlapping_pairs(
-        &self,
-        items: &[(&str, i64)],
-    ) -> Result<Vec<((String, i64), (String, i64))>, Error> {
-        let mut boxes = vec![];
-        for (k, id) in items.iter().filter(|(k, _)| JOIN_KINDS.contains(k)) {
-            let body = self.joined_body(k, *id)?;
-            let mut lo = [f64::MAX; 3];
-            let mut hi = [f64::MIN; 3];
-            for p in body.polys.iter().flat_map(|p| p.pts.iter()) {
-                for (i, v) in [p.x, p.y, p.z].into_iter().enumerate() {
-                    lo[i] = lo[i].min(v);
-                    hi[i] = hi[i].max(v);
-                }
-            }
-            if lo[0] <= hi[0] {
-                boxes.push((((*k).to_string(), *id), lo, hi));
+    /// Pairs of the selection whose solids after cuts meet by their boxes and are not joined yet,
+    /// in selection order. Each solid is built once and the boxes are swept along x.
+    fn pairs_to_join(&self, items: &[(&str, i64)]) -> Result<Vec<JoinRow>, Error> {
+        let mut seen = HashSet::new();
+        let keys: Vec<(&str, i64)> = items
+            .iter()
+            .copied()
+            .filter(|k| JOIN_KINDS.contains(&k.0) && seen.insert(*k))
+            .collect();
+        let at: HashMap<(&str, i64), usize> = keys.iter().enumerate().map(|(i, k)| (*k, i)).collect();
+        let mut done: HashSet<(usize, usize)> = HashSet::new();
+        for (w, l) in self.joins()? {
+            if let (Some(&i), Some(&j)) = (at.get(&(w.0.as_str(), w.1)), at.get(&(l.0.as_str(), l.1))) {
+                done.insert((i.min(j), i.max(j)));
             }
         }
-        let mut out = vec![];
-        for i in 0..boxes.len() {
-            for j in i + 1..boxes.len() {
-                let (a, b) = (&boxes[i], &boxes[j]);
-                if (0..3).all(|k| a.1[k] <= b.2[k] + 1e-3 && b.1[k] <= a.2[k] + 1e-3) {
-                    out.push((a.0.clone(), b.0.clone()));
-                }
+        let cut: HashSet<(String, i64)> = self.cut_elements()?.into_iter().collect();
+        let mut bulk = crate::mass::Bulk::many();
+        let mut boxes = Vec::with_capacity(keys.len());
+        for (i, (k, id)) in keys.iter().enumerate() {
+            let is_cut = !cut.is_empty() && cut.contains(&(k.to_string(), *id));
+            if let Some([lo, hi]) = crate::mass::join_box(&self.db, k, *id, is_cut, &mut bulk)? {
+                boxes.push((i, [lo.x, lo.y, lo.z], [hi.x, hi.y, hi.z]));
             }
         }
-        Ok(out)
+        boxes.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+        let mut pairs: Vec<(usize, usize)> = vec![];
+        for (n, b) in boxes.iter().enumerate() {
+            if ddc_geom::cancel::requested() {
+                return Err(Error::Cancelled);
+            }
+            for c in &boxes[n + 1..] {
+                if c.1[0] > b.2[0] + 1e-3 {
+                    break;
+                }
+                let pair = (b.0.min(c.0), b.0.max(c.0));
+                if (1..3).all(|k| b.1[k] <= c.2[k] + 1e-3 && c.1[k] <= b.2[k] + 1e-3) && !done.contains(&pair) {
+                    pairs.push(pair);
+                }
+            }
+            if pairs.len() > JOIN_PAIRS_MAX {
+                return Err(Error::Invalid(format!(
+                    "join: more than {JOIN_PAIRS_MAX} pairs of these {} elements meet; one call joins 1 to \
+                     {JOIN_PAIRS_MAX} pairs: give fewer elements, for example one level or two categories",
+                    keys.len()
+                )));
+            }
+        }
+        pairs.sort_unstable();
+        let own = |i: usize| (keys[i].0.to_string(), keys[i].1);
+        Ok(pairs.into_iter().map(|(i, j)| (own(i), own(j))).collect())
     }
-}
-
-fn pair_in(done: &[((String, i64), (String, i64))], a: &(String, i64), b: &(String, i64)) -> bool {
-    done.iter()
-        .any(|(x, y)| (x == a && y == b) || (x == b && y == a))
 }
 
 /// Category "type and parameters" columns: geometry and placement are not carried over.

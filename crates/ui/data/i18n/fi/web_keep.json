@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Työsi on yhä täällä",
+ "web_keep.body": "Tämä selain säilytti tallentamattoman työsi kello {time}. Se pysyi tällä tietokoneella eikä sitä lähetetty minnekään.",
+ "web_keep.open": "Avaa",
+ "web_keep.discard": "Hylkää",
+ "web_keep.full": "Selaimessa ei ole tilaa työsi kopiolle. Tallenna tiedosto.",
+ "web_keep.refused": "Tämä selain ei säilytä kopiota työstäsi (yksityinen ikkuna tai estetty tallennustila). Tallenna tiedosto.",
+ "web_keep.damaged": "Säilytettyä kopiota ei voitu avata."
+}

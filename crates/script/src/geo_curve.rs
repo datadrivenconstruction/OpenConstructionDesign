@@ -295,6 +295,9 @@ fn helix(lua: &Lua, t: Option<Table>) -> LResult<PathV> {
         _ => return err(format!("{f}: give two of pitch, turns, height, e.g. {ex}")),
     };
     let n = ((turns * per as f64).ceil() as usize).max(2);
+    if n > 100_000 {
+        return err(format!("{f}: 2 to 100000 points, these turns give {n}; use fewer turns, a larger pitch or fewer segments"));
+    }
     let dir = if cw { -1.0 } else { 1.0 };
     let pts = (0..=n)
         .map(|i| {
