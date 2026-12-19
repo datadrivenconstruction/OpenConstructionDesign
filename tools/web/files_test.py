@@ -185,6 +185,8 @@ def a_model_file_comes_in(p):
     ifc = TMP / "house.ifc"
     d.value.save_as(ifc)
     p.open("?new")
+    p.g.mouse.click(894, 487)  # Discard: the drawn walls were kept, the next page offers them
+    p.g.wait_for_timeout(1500)
     with p.g.expect_file_chooser(timeout=20_000) as c:
         p.key("Control+o")
     c.value.set_files(ifc)
