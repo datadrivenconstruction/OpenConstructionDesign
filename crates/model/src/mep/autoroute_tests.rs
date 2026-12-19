@@ -800,6 +800,40 @@ fn risers_of_three_storeys_without_slabs_are_one_network_in_any_order() {
     }
 }
 
+/// The riser of the lowest storey of a layout ends under its ceiling and crosses no level; the
+/// storeys above stand on it all the same, planned together or one after the other.
+#[test]
+fn the_storeys_of_a_layout_hang_on_one_riser() {
+    for together in [true, false] {
+        let (mut m, storeys) = bare_storeys();
+        let mut reqs = vec![];
+        for (i, (l, fx)) in storeys.iter().enumerate() {
+            let z = 3.0 * i as f64;
+            let mut r = NetReq::new("Cold water", SystemKind::ColdWater, *l, RouteFrom::Riser { x: 1.0, y: 1.0 });
+            r.to = ports_of(&m, fx, SystemKind::ColdWater);
+            r.part = Some(LayoutPart {
+                layer: z + 2.3,
+                ceiling: z + 2.8,
+                soffit: z + 2.8,
+                riser: (0.42, 0.07, 6),
+                lowest: i == 0,
+                ..LayoutPart::default()
+            });
+            reqs.push(r);
+        }
+        let groups: Vec<&[NetReq]> = if together { vec![&reqs[..]] } else { reqs.chunks(1).collect() };
+        for g in groups {
+            let (build, parts) = m.mep_plan_layout(g, &[]).unwrap();
+            for p in parts {
+                assert_eq!(p.unwrap().failed, vec![]);
+            }
+            m.mep_build(&build).unwrap();
+        }
+        let s = m.mep_systems().unwrap()[0].id;
+        assert_eq!(m.mep_network(Some(s)).unwrap().parts(), 1, "together {together}");
+    }
+}
+
 fn house(m: &mut Model, l: i64, walls: &[((f64, f64), (f64, f64))]) {
     let wall_type = m.add_wall_type("W200", &layer(0.2)).unwrap();
     for &(a, b) in walls {

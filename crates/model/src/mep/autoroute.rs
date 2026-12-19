@@ -22,7 +22,7 @@ use super::build::{MepBuild, SysRef};
 use super::duct_sizing;
 use super::circuit::{CircuitDevice, CircuitKind, CircuitSpec};
 use super::std_rules::{StdRule, DRAIN_SLOPE, DRAIN_TURN};
-use super::riser_join::{join_riser, reach_span, stack_of, Join, Stack};
+use super::riser_join::{foot_of, join_riser, reach_span, stack_of, with_foot, Join, Stack};
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
@@ -309,6 +309,8 @@ struct Site {
     ceilings: Vec<(i64, Vec<V2>, f64)>,
     /// Risers by system name: in the model and planned so far.
     stacks: Vec<Stack>,
+    /// Vertical pieces that cross no level: the foot of a layout's riser is one of them.
+    feet: Vec<Stack>,
     /// Riser points the requests of this plan ask for (system name, level, plan point, half
     /// size): other systems route clear of them before those risers are laid.
     reserved: Vec<(String, i64, V2, f64)>,
@@ -1047,7 +1049,7 @@ impl Model {
         let zs: Vec<f64> = levels.iter().map(|l| l.1).collect();
         let names: HashMap<i64, String> =
             self.mep_systems()?.into_iter().map(|s| (s.id, s.name)).collect();
-        let (mut others, mut stacks) = (vec![], vec![]);
+        let (mut others, mut stacks, mut feet) = (vec![], vec![], vec![]);
         for id in self.mep_runs(None)? {
             let s = read_run(&self.db, id)?;
             let r = half(&s.section);
@@ -1056,6 +1058,7 @@ impl Model {
                 if let Some(st) = names.get(&s.system).and_then(|n| stack_of(n, w[0], w[1], &zs)) {
                     stacks.push(st);
                 }
+                feet.extend(names.get(&s.system).and_then(|n| foot_of(n, w[0], w[1], &zs)));
             }
         }
         let mut ports = HashMap::new();
@@ -1097,6 +1100,7 @@ impl Model {
             others,
             ceilings,
             stacks,
+            feet,
             reserved: vec![],
             levels,
             ports,
@@ -1699,11 +1703,17 @@ impl Model {
                     } else {
                         (li.checked_sub(1).map(|i| site.levels[i].1), zn)
                     };
-                    let span = |p: V2| reach_span(&site.stacks, &req.name, p, near, (z0, z1), storey);
+                    let known = match part {
+                        Some(p) if !p.lowest && !gravity => {
+                            with_foot(&site.stacks, &site.feet, &req.name, v2(*x, *y), near, layer)
+                        }
+                        _ => site.stacks.clone(),
+                    };
+                    let span = |p: V2| reach_span(&known, &req.name, p, near, (z0, z1), storey);
                     let (at, moved) = free_riser_spot(
                         v2(*x, *y),
                         &|p| {
-                            let j = join_riser(&site.stacks, &req.name, p, near, span(p), layer);
+                            let j = join_riser(&known, &req.name, p, near, span(p), layer);
                             let Join::New { a, b, below, above } = j else { return true };
                             let free = match (below, above) {
                                 (Some(j0), Some(j1)) => {
@@ -1722,7 +1732,7 @@ impl Model {
                         },
                     );
                     shifted = moved;
-                    match join_riser(&site.stacks, &req.name, at, near, span(at), layer) {
+                    match join_riser(&known, &req.name, at, near, span(at), layer) {
                         Join::Through(a, b) => (Source::Lines(vec![(a, b)]), None, (None, None)),
                         Join::New { a, b, below, above } => {
                             (Source::Lines(vec![(a, b)]), Some((a, b)), (below, above))
@@ -1987,6 +1997,7 @@ impl Model {
             extra_runs.push(r);
             let zs: Vec<f64> = site.levels.iter().map(|l| l.1).collect();
             site.stacks.extend(stack_of(&req.name, a, b, &zs));
+            site.feet.extend(foot_of(&req.name, a, b, &zs));
         }
         runs.extend(extra_runs);
         if req.flat {

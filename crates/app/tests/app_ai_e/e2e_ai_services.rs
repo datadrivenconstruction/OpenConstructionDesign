@@ -166,11 +166,16 @@ fn sources(m: &Model, net: &ddc_model::MepNetwork, family: &BTreeMap<i64, String
     for sys in m.mep_systems().unwrap().into_iter().filter(|s| s.kind != SystemKind::Sanitary) {
         // part: its ends at terminals, whether a plant is on it, a point of it
         let mut parts: BTreeMap<usize, (usize, bool, (f64, f64, f64))> = BTreeMap::new();
+        // the boards of the storeys share one feeder
+        let mut feeders: BTreeSet<usize> = BTreeSet::new();
         for (_, a, b) in net.edges.iter().filter(|e| system[&e.0] == sys.id) {
             for n in [*a, *b] {
                 let r = root(&mut part, n);
                 let p = parts.entry(r).or_insert((0, false, net.nodes[n].at));
-                if let Some((comp, _)) = &net.nodes[n].port {
+                if let Some((comp, port)) = &net.nodes[n].port {
+                    if port == "Main" {
+                        feeders.insert(r);
+                    }
                     let plant = PLANT.contains(&family[comp].as_str());
                     p.0 += usize::from(!plant);
                     p.1 |= plant;
@@ -179,7 +184,8 @@ fn sources(m: &Model, net: &ddc_model::MepNetwork, family: &BTreeMap<i64, String
         }
         let none = parts.is_empty().then(|| "nothing of it is laid".to_string());
         let cut = parts.values().filter(|p| !p.1).map(|p| format!("{} ends at {:.1?} without a plant", p.0, p.2));
-        out.insert(sys.name, none.into_iter().chain(cut).collect());
+        let split = (feeders.len() > 1).then(|| format!("boards on {} separate feeders", feeders.len()));
+        out.insert(sys.name, none.into_iter().chain(cut).chain(split).collect());
     }
     out
 }
