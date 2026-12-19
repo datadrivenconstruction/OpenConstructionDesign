@@ -502,16 +502,24 @@ pub const CELL: [f64; 2] = [64.0, 84.0];
 const DRAW: [f64; 2] = [44.0, 50.0];
 const SCALES: [f64; 6] = [20.0, 25.0, 50.0, 100.0, 200.0, 500.0];
 
-/// Top-left corners of the cells of a sheet, row by row; none on the title block.
-pub(super) fn cells(left: f64, top: f64, right: f64, bottom: f64, stamp: [f64; 2]) -> Vec<[f64; 2]> {
+/// Top-left corners of the cells for `n` types on a sheet, row by row, in one block clear of the
+/// title block: above it on the full width, or beside it on the full height.
+pub(super) fn cells(left: f64, top: f64, right: f64, bottom: f64, stamp: [f64; 2], n: usize) -> Vec<[f64; 2]> {
+    let above = grid(left, top, right, bottom.max(stamp[1]));
+    let beside = grid(left, top, right.min(stamp[0]), bottom);
+    match above.len() >= n.min(beside.len()) {
+        true => above,
+        false => beside,
+    }
+}
+
+fn grid(left: f64, top: f64, right: f64, bottom: f64) -> Vec<[f64; 2]> {
     let mut out = vec![];
     let mut y = top;
     while y - CELL[1] >= bottom - 1e-6 {
         let mut x = left;
         while x + CELL[0] <= right + 1e-6 {
-            if x + CELL[0] <= stamp[0] + 1e-6 || y - CELL[1] >= stamp[1] - 1e-6 {
-                out.push([x, y]);
-            }
+            out.push([x, y]);
             x += CELL[0];
         }
         y -= CELL[1];
@@ -535,7 +543,7 @@ pub(super) fn draw_opening_types(
         let need = (o.width * 1000.0 / DRAW[0]).max(o.height * 1000.0 / DRAW[1]);
         s.max(SCALES.iter().copied().find(|s| *s >= need).unwrap_or(SCALES[SCALES.len() - 1]))
     });
-    let spots = cells(at[0], at[1], room.right, room.bottom, room.stamp);
+    let spots = cells(at[0], at[1], room.right, room.bottom, room.stamp, on.len());
     let mut bb = [at[0], at[1], at[0], at[1]];
     for (o, c) in on.iter().zip(&spots) {
         draw_type(pen, *c, o, fit, ctx);

@@ -986,7 +986,7 @@ fn area_schedule_equals_the_model_areas_by_each_method() {
             .unwrap();
         let t = super::dset_area::areas(&m, &text).unwrap();
         let last = t.rows.last().unwrap();
-        let got = number(&last[4]);
+        let got = number(last.last().unwrap());
         assert!((got - want).abs() < 0.006 * floors as f64, "{pack}: table {got} vs model {want}");
         // every storey has its rows and a storey total
         for lv in 1..=floors {

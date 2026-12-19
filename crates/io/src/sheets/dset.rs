@@ -48,6 +48,8 @@ const ROWS_TRIED: usize = 1500;
 const SHEET_COST: f64 = 0.06;
 /// Scales tried when none is given, finest first.
 const SCALES: [f64; 4] = [100.0, 200.0, 400.0, 500.0];
+/// The row a view goes up when it fits no paper at its own scale.
+const STEPS: [f64; 8] = [10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 400.0, 500.0];
 /// Space kept inside the frame, between views, and between schedule parts, mm.
 const MARGIN: f64 = 5.0;
 const GAP: f64 = 12.0;
@@ -517,8 +519,8 @@ pub(super) struct PaperRoom {
     pub cost: f64,
 }
 
-/// The papers of a set whose largest is `paper`: that one, or with `each` every smaller one too,
-/// smallest first, so a sheet takes the paper its content needs.
+/// The papers of a set whose largest is `paper`: that one, and with `each` the size below it for
+/// the sheets with less on them. Two sizes at most: a set is folded and bound as one.
 fn paper_rooms(standard: &str, paper: &str, rev_h: f64, each: bool) -> Result<Vec<PaperRoom>, SheetError> {
     let room = |p: &str| -> Result<PaperRoom, SheetError> {
         let (w, h) = paper_size(p, true)?;
@@ -530,7 +532,7 @@ fn paper_rooms(standard: &str, paper: &str, rev_h: f64, each: bool) -> Result<Ve
         for p in std::iter::once("A4").chain(PAPERS) {
             let r = room(p)?;
             if r.cost < last.cost - 1e-9 {
-                out.push(r);
+                out = vec![r];
             }
         }
     }
@@ -1013,6 +1015,8 @@ struct Item {
     shows: Vec<SectionSpec>,
     /// Floor levels a plan marks (one, or every level of a typical floor) and its note.
     marks: PlanMarks,
+    /// How to draw it at another scale; None: the drawing is the same at every scale.
+    again: Option<stage::Again>,
 }
 
 fn foot(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Foot, SheetError> {
@@ -1167,6 +1171,8 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         reg: &reg,
         papers: &papers,
         fine: papers.len() > 1 && opt.scale.is_none(),
+        free: opt.scale.is_none(),
+        m,
         std: &opt.standard,
         pens: pens.as_ref(),
         ctx,
@@ -1422,6 +1428,7 @@ fn plan_items(
                 note,
                 north: north.clone(),
             },
+            again: None,
         };
         out.push((item, group.iter().map(|&k| plans[k].0).collect()));
     }
@@ -1453,6 +1460,7 @@ fn view_items(
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
+            again: None,
         };
         if section {
             secs.push(item);
@@ -1642,26 +1650,42 @@ fn viewport(
     })
 }
 
-/// `items` on sheets, each on its own with `apart`, and the scales they are drawn at: all at
-/// 1:50 instead of 1:100 where the paper they take anyway has the room.
+/// `items` on sheets, each on its own with `apart`, and the scales they are drawn at. Every view
+/// is measured as it is printed, with its dimensions, marks and title; one that fits no paper of
+/// the set takes the next coarser scale, and all take 1:50 instead of 1:100 where the paper they
+/// need anyway has the room.
 fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Result<(Vec<Page>, Vec<f64>), SheetError> {
-    let at = |scales: &[f64]| -> Result<Vec<Page>, SheetError> {
-        let f: Vec<Foot> =
-            items.iter().zip(scales).map(|(i, &s)| foot(i, s, lay.std, lay.pens, lay.ctx)).collect::<Result<_, _>>()?;
+    let sizes = |scales: &[f64]| -> Result<Vec<Foot>, SheetError> {
+        items.iter().zip(scales).map(|(i, &s)| lay.foot(i, s)).collect()
+    };
+    let at = |f: &[Foot]| -> Vec<Page> {
         if !apart {
-            return Ok(pages(&f, lay.papers));
+            return pages(f, lay.papers);
         }
         let mut out = vec![];
         for (k, f) in f.iter().enumerate() {
             let one = pages(std::slice::from_ref(f), lay.papers);
             out.extend(one.into_iter().map(|p| Page { views: p.views.into_iter().map(|v| (k, v.1)).collect(), ..p }));
         }
-        Ok(out)
+        out
     };
     let cost = |p: &[Page]| p.iter().map(|p| lay.papers[p.paper].cost).sum::<f64>();
-    let base = at(scales)?;
+    let fits = |f: &Foot| lay.papers.iter().any(|p| p.reg.fits(f));
+    let (mut scales, mut feet) = (scales.to_vec(), sizes(scales)?);
+    for k in 0..items.len() {
+        for s in STEPS.into_iter().filter(|s| lay.free && *s > scales[k] + 1e-9) {
+            if fits(&feet[k]) {
+                break;
+            }
+            let f = lay.foot(items[k], s)?;
+            if fits(&f) || s == STEPS[STEPS.len() - 1] {
+                (scales[k], feet[k]) = (s, f);
+            }
+        }
+    }
+    let base = at(&feet);
     if !lay.fine || items.is_empty() || scales.iter().any(|s| (s - SCALES[0]).abs() > 1e-9) {
-        return Ok((base, scales.to_vec()));
+        return Ok((base, scales));
     }
     // a drawing larger than the sheet without any of its marks is not composed to find that out
     let big = base.iter().flat_map(|p| p.views.iter().map(|v| (v.0, &lay.papers[p.paper].reg))).any(|(i, r)| {
@@ -1670,19 +1694,24 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
         (b[2] - b[0]) * k > r.right() - r.left() || (b[3] - b[1]) * k > r.top() - r.bottom()
     });
     if big {
-        return Ok((base, scales.to_vec()));
+        return Ok((base, scales));
     }
     let fine = vec![FINE; items.len()];
-    let got = at(&fine)?;
+    let feet = sizes(&fine)?;
+    // a view larger than every paper is placed all the same, so its size decides first
+    if !feet.iter().all(fits) {
+        return Ok((base, scales));
+    }
+    let got = at(&feet);
     Ok(match got.len() <= base.len() && cost(&got) <= cost(&base) + 1e-9 {
         true => (got, fine),
-        false => (base, scales.to_vec()),
+        false => (base, scales),
     })
 }
 
 /// The viewports of a page of `items`.
 fn on_page(p: &Page, items: &[&Item], scales: &[f64], lay: &stage::Lay) -> Result<Vec<DsetViewport>, SheetError> {
-    p.views.iter().map(|&(i, c)| viewport(items[i], c, scales[i], lay.std, lay.pens, lay.ctx)).collect()
+    p.views.iter().map(|&(i, c)| lay.viewport(items[i], c, scales[i])).collect()
 }
 
 /// One sheet per plan item, keyed by its first level; a typical floor lists its levels. Also the

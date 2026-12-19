@@ -345,11 +345,21 @@ fn an_enlarged_stair_has_its_risers_and_the_section_line() {
 fn sheets_take_the_paper_their_content_needs() {
     let papers = |m: &Model, ids: &[i64]| -> BTreeSet<String> { ids.iter().map(|&i| m.sheet(i).unwrap().paper).collect() };
     let (m, p, ids) = sample(Sample::House, Stage::Construction);
-    assert!(papers(&m, &ids).iter().all(|p| p == "A4" || p == "A3"), "{:?}", papers(&m, &ids));
+    let mut small = 0;
+    for &id in &ids {
+        let s = m.sheet(id).unwrap();
+        assert!(s.paper != "A1" && s.paper != "A0", "{}: {}", s.number, s.paper);
+        small += (s.paper != "A2") as usize;
+        // the large paper is there for a plan at 1:50, not for an empty sheet
+        if s.paper == "A2" && s.fields[DSET_FIELD].starts_with("plan:") {
+            assert!(m.viewports(id).unwrap().iter().all(|v| v.1.scale == 50.0), "{}", s.number);
+        }
+    }
+    assert!(2 * small > ids.len(), "{small} of {} on small paper", ids.len());
     assert_eq!(p.paper.split(", ").map(String::from).collect::<BTreeSet<_>>(), papers(&m, &ids));
     assert_eq!(m.viewports(sheet_of(&m, "details")).unwrap().len(), 3, "the junctions stand together");
     let (m, _, ids) = sample(Sample::Office, Stage::Construction);
-    assert!(papers(&m, &ids).len() > 1, "{:?}", papers(&m, &ids));
+    assert_eq!(papers(&m, &ids).len(), 2, "{:?}", papers(&m, &ids));
     let ceilings: Vec<i64> = ids.iter().copied().filter(|&i| m.sheet(i).unwrap().fields[DSET_FIELD].starts_with("ceiling")).collect();
     assert!(ceilings.len() < 3, "three storeys on {} sheets", ceilings.len());
     // the basic set and a given paper stay on one
@@ -359,6 +369,19 @@ fn sheets_take_the_paper_their_content_needs() {
     sample_into(&mut m, Sample::House).unwrap();
     let (_, ids) = make(&mut m, &DsetOptions { paper: Some("A2".into()), ..opt(Stage::Permit) });
     assert_eq!(papers(&m, &ids), BTreeSet::from(["A2".to_string()]));
+}
+
+/// On a paper too small for the usual scales a view gets a coarser one: none leaves the frame.
+#[test]
+fn a_small_paper_takes_coarser_scales_and_never_the_edge() {
+    for s in [Sample::House, Sample::Block, Sample::Office, Sample::Hall] {
+        let mut m = Model::open(":memory:").unwrap();
+        sample_into(&mut m, s).unwrap();
+        let (_, ids) = make(&mut m, &DsetOptions { paper: Some("A3".into()), ..opt(Stage::Construction) });
+        let r = with_ctx(&m, |ctx| check_set(&m, &ids, ctx)).unwrap();
+        let out: Vec<&String> = r.outside.iter().filter(|o| o.contains("view")).collect();
+        assert!(out.is_empty(), "{}: {out:?}", s.key());
+    }
 }
 
 /// The site, the roof and the plans of the other disciplines have the north arrow of the floors.

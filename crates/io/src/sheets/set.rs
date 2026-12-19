@@ -135,6 +135,12 @@ pub(super) fn of_building(s: &SheetDef) -> bool {
     ["plan:", "sections", "elevations"].iter().any(|k| key.starts_with(k))
 }
 
+/// The plans of sheet `s` have the north arrow of the set: every plan of a set but an enlarged
+/// part, which is read beside the plan it comes from.
+pub(super) fn north_of_set(s: &SheetDef) -> bool {
+    of_building(s) || Content::of(s).is_some_and(|c| c != Content::Enlarged)
+}
+
 /// Extents of view primitives (excluding captions), m; an empty view — a 10 m square at the origin.
 pub fn extent(d: &PlanView) -> [f64; 4] {
     let mut bb = [
@@ -984,10 +990,8 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &own
         }
     };
-    // every plan of a set but an enlarged part, which is read beside the plan it comes from
-    let of_set = of_building || content.as_ref().is_some_and(|c| *c != Content::Enlarged);
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
-        true => super::North::of(m, &s.standard, ctx, of_set)?,
+        true => super::North::of(m, &s.standard, ctx, north_of_set(&s))?,
         false => None,
     };
     let details = m.viewport_details(id).map_err(me)?;

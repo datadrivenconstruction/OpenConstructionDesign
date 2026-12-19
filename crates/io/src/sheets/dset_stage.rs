@@ -7,7 +7,9 @@
 //! structural and building service plans. A sheet the model has nothing for is left out and
 //! named, never drawn empty.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use super::*;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
@@ -100,6 +102,9 @@ pub(super) struct Lay<'a> {
     pub papers: &'a [PaperRoom],
     /// 1:50 is taken where the paper has the room.
     pub fine: bool,
+    /// No scale was asked for: a view that does not fit may take a coarser one.
+    pub free: bool,
+    pub m: &'a Model,
     pub std: &'a str,
     pub pens: Option<&'a crate::sheets::PenSet>,
     pub ctx: &'a Ctx<'a>,
@@ -115,12 +120,39 @@ impl Lay<'_> {
     fn scale_of(&self, i: &Item, scales: &[f64]) -> Result<f64, SheetError> {
         let mut at = scales.last().copied().unwrap_or(100.0);
         for &s in scales {
-            if self.reg.fits(&foot(i, s, self.std, self.pens, self.ctx)?) {
+            if self.reg.fits(&self.foot(i, s)?) {
                 at = s;
                 break;
             }
         }
         Ok(at)
+    }
+
+    /// Item `i` as it is drawn at 1:`scale`; None: as it is.
+    fn at(&self, i: &Item, scale: f64) -> Result<Option<Rc<Item>>, SheetError> {
+        let Some(a) = i.again.as_ref().filter(|a| (a.scale - scale).abs() > 1e-9) else {
+            return Ok(None);
+        };
+        if let Some(x) = a.seen.borrow().iter().find(|x| x.0 == scale) {
+            return Ok(Some(x.1.clone()));
+        }
+        let mut n = drawn(self.m, self, a.level, &i.marks.levels, &a.content, scale, &a.raw, i.title.clone())?;
+        (n.shows, n.marks) = (i.shows.clone(), i.marks.clone());
+        if let Some(Crop::Own(c)) = i.crop {
+            (n.draw.bbox, n.crop) = (c, Some(Crop::Own(c)));
+        }
+        let n = Rc::new(n);
+        a.seen.borrow_mut().push((scale, n.clone()));
+        Ok(Some(n))
+    }
+
+    /// Paper extent of item `i` as printed at 1:`scale`.
+    pub fn foot(&self, i: &Item, scale: f64) -> Result<Foot, SheetError> {
+        foot(self.at(i, scale)?.as_deref().unwrap_or(i), scale, self.std, self.pens, self.ctx)
+    }
+
+    pub fn viewport(&self, i: &Item, center: (f64, f64), scale: f64) -> Result<DsetViewport, SheetError> {
+        viewport(self.at(i, scale)?.as_deref().unwrap_or(i), center, scale, self.std, self.pens, self.ctx)
     }
 
     /// One view alone on a sheet of its own.
@@ -169,6 +201,15 @@ impl Lay<'_> {
         }
         Ok(out)
     }
+}
+
+/// The plan an item was drawn from, for another scale: its notes keep their size on paper.
+pub(super) struct Again {
+    level: i64,
+    content: Content,
+    raw: PlanView,
+    scale: f64,
+    seen: RefCell<Vec<(f64, Rc<Item>)>>,
 }
 
 /// A plan of one content and the levels it stands for.
@@ -415,7 +456,15 @@ pub(in crate::sheets) fn raw_plan(m: &Model, level: i64) -> Result<PlanView, She
 
 /// The plan item of `level` showing `c` of drawing `d` at about 1:`scale`, the site left out but on a site plan.
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d: &PlanView, title: String) -> Result<Item, SheetError> {
+    let mut i = drawn(m, lay, level, z, c, scale, d, title)?;
+    i.again = Some(Again { level, content: c.clone(), raw: d.clone(), scale, seen: Default::default() });
+    Ok(i)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d: &PlanView, title: String) -> Result<Item, SheetError> {
     let mut d = d.clone();
     show(m, c, &plan_ref(level), None, scale, &mut d, lay.ctx.text)?;
     d.bbox = extent(&d);
@@ -439,6 +488,7 @@ fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale:
                 _ => crate::sheets::North::of(m, lay.std, lay.ctx, true)?,
             },
         },
+        again: None,
     })
 }
 
@@ -452,10 +502,8 @@ fn site_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Option<ViewSh
     let Some((lv, _, z, d)) = on else {
         return Ok(None);
     };
-    let item = |s: f64| content_item(m, lay, *lv, &[*z], &Content::Site, s, d, lay.text("dset.title.site"));
-    // the notes on the plan keep their size on paper: laid out again at the scale it got
-    let at = lay.scale_of(&item(SITE_SCALES[1])?, &SITE_SCALES)?;
-    Ok(Some(lay.single(&item(at)?, &[at], "site".into(), Content::Site)?))
+    let i = content_item(m, lay, *lv, &[*z], &Content::Site, SITE_SCALES[1], d, lay.text("dset.title.site"))?;
+    Ok(Some(lay.single(&i, &SITE_SCALES, "site".into(), Content::Site)?))
 }
 
 fn roof_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan], ends: &[SectionSpec]) -> Result<Option<ViewSheet>, SheetError> {
@@ -708,6 +756,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
+            again: None,
         });
         scales.push(DETAIL_SCALE);
     }
@@ -716,7 +765,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
 
 fn opening_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {
     let n = opening_types(m)?.len();
-    let on = |r: &Region| cells(r.left(), r.top(), r.right(), r.bottom(), r.stamp).len();
+    let on = |r: &Region| cells(r.left(), r.top(), r.right(), r.bottom(), r.stamp, n).len();
     let cost = |p: &PaperRoom| n.div_ceil(on(&p.reg).max(1)) as f64 * p.cost;
     let Some(p) = lay.papers.iter().filter(|p| on(&p.reg) > 0).min_by(|a, b| cost(a).total_cmp(&cost(b))) else {
         return Ok(vec![]);
