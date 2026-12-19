@@ -99,8 +99,8 @@ impl Model {
         if self.project_country().unwrap_or_default().is_empty() {
             return out;
         }
-        let set = PackSet::embedded();
-        let pack = self.effective_norm_pack(&set, "en", None).ok().and_then(|id| set.resolve(&id).ok());
+        let set = PackSet::shipped();
+        let pack = self.effective_norm_pack(set, "en", None).ok().and_then(|id| set.resolve(&id).ok());
         // the project's own, else the unconditional, else the dwelling one (a new project's
         // default); a gap takes the smallest of all, every country names the same 10 cm
         let own = |key: &str| -> Option<Sourced> {

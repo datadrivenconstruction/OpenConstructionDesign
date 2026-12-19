@@ -743,8 +743,16 @@ pub fn valid_pack_id(id: &str) -> bool {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How often this thread parsed all shipped packs.
+    pub(crate) static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl PackSet {
     pub fn embedded() -> PackSet {
+        #[cfg(test)]
+        PARSED.with(|n| n.set(n.get() + 1));
         let files: Vec<(String, String)> = EMBEDDED
             .iter()
             .map(|(p, t)| (p.to_string(), t.to_string()))
