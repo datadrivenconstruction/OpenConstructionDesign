@@ -224,7 +224,8 @@ impl<T: Send + 'static> Job<T> {
         Self::spawn_sized(title, None, work)
     }
 
-    /// [`Self::spawn`] with an explicit stack size, for deep recursion.
+    /// [`Self::spawn`] for a large build: an explicit stack size for deep recursion, and its
+    /// working memory goes back to the system at the end.
     pub fn spawn_sized<F>(title: &'static str, stack: Option<usize>, work: F) -> Self
     where
         F: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
@@ -259,6 +260,9 @@ impl<T: Send + 'static> Job<T> {
                 // kernel loops see the job's cancel flag
                 let tok = c.token();
                 let _ = tx.send(ddc_geom::cancel::scope(&tok, || work(&c)));
+                if stack.is_some() {
+                    give_back();
+                }
             },
             move |msg| {
                 let _ = tx_panic.send(Err(msg));
@@ -279,6 +283,20 @@ impl<T: Send + 'static> Job<T> {
             #[cfg(target_arch = "wasm32")]
             deferred: None,
         }
+    }
+}
+
+/// The C library of Linux keeps what a thread freed for that thread's own later use, and these
+/// threads end: without this each large build would add its working memory to the process.
+#[cfg(not(target_arch = "wasm32"))]
+fn give_back() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn malloc_trim(pad: usize) -> i32;
+        }
+        // SAFETY: takes no pointer and may be called from any thread.
+        unsafe { malloc_trim(0) };
     }
 }
 

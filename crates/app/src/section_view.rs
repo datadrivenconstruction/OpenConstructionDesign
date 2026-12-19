@@ -192,7 +192,7 @@ fn spawn_regen(ed: &Editor, pl: Option<i64>, id: i64) -> Option<crate::jobs::Job
         Some(level) => Ok((level, level_grids(ed, level))),
         None => Err((ed.view_spec(id)?.clone(), ed.grid_axes())),
     };
-    Some(crate::jobs::Job::spawn("job.title.view", move |c| {
+    Some(crate::jobs::Job::spawn_sized("job.title.view", Some(64 << 20), move |c| {
         c.phase("job.stage.kernel", 0.0, 1.0);
         let m = copy.open().map_err(crate::heavy::err_text)?;
         let d = match input {

@@ -11,12 +11,17 @@ use ddc_model::RegenIndex;
 
 const STAGES: &[&str] = &["job.stage.prepare"];
 
+/// The first picture of the model comes first: both at once would slow it.
+const SETTLED: u8 = 3;
+
 /// The worker's index and the model change it was begun at.
 type Build = (Job<Option<RegenIndex>>, u64);
 
 #[derive(Default)]
 pub(crate) struct IndexJob {
     build: Option<Build>,
+    /// Frames since the model was opened, up to `SETTLED`.
+    frames: u8,
     tried: bool,
 }
 
@@ -29,6 +34,11 @@ impl Drop for IndexJob {
 }
 
 impl IndexJob {
+    /// The next frames are wanted: the build waits for them or runs.
+    pub(crate) fn pending(&self) -> bool {
+        self.build.is_some() || self.frames < SETTLED
+    }
+
     pub(crate) fn view(&self) -> Option<JobView> {
         self.build.as_ref().map(|b| b.0.view(STAGES, None))
     }
@@ -59,6 +69,10 @@ impl Editor {
         }
         if self.model.index_warming() {
             return self.index_land(None);
+        }
+        if self.index_job.frames < SETTLED {
+            self.index_job.frames += 1;
+            return;
         }
         if std::mem::replace(&mut self.index_job.tried, true) || !self.bg || !self.model.index_missing() || !self.large_model() {
             return;
@@ -122,8 +136,10 @@ mod tests {
         let (mut a, b) = (open(), open());
         a.bg = true;
         a.set_large(0);
-        a.index_step();
-        assert!(a.model.index_warming(), "begun at the first frame");
+        for _ in 0..=SETTLED {
+            a.index_step();
+        }
+        assert!(a.model.index_warming(), "begun once the first frames are out");
         (a, b, walls)
     }
 
