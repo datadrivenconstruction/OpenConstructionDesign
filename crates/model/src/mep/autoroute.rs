@@ -7,7 +7,7 @@
 //! gravity drains their fall and yields a `MepBuild` with metrics. Nothing is written: the
 //! caller applies the build (one undo step) or shows the variants.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use ddc_geom::math::{v2, v3, V2, V3};
 use ddc_geom::mep::clash;
@@ -380,7 +380,7 @@ struct Site {
     /// Riser points the requests of this plan ask for (system name, level, plan point, half
     /// size): other systems route clear of them before those risers are laid.
     reserved: Vec<(String, i64, V2, f64)>,
-    /// The straight way out of every free port in the model: other systems keep clear of it,
+    /// The straight way out of every terminal this plan routes: other systems keep clear of it,
     /// the system that serves the port may use it.
     corridors: Vec<((i64, String), Obstacle)>,
     levels: Vec<(i64, f64)>,
@@ -422,7 +422,7 @@ struct Known {
     run: Option<RunSpec>,
 }
 
-/// The straight out of a free port: its size and clearance across, an elbow and a fitting long
+/// The straight out of a terminal's port: its size and clearance across, an elbow and a fitting long
 /// (about two and a half sizes) along its direction, and short of every booked layer ahead of it
 /// (a level `booked` z that services run at). None where hardly any way is left.
 pub(super) fn corridor(p: &WorldPort, booked: &[f64]) -> Option<Obstacle> {
@@ -1228,9 +1228,7 @@ impl Model {
                 .collect();
             // a concave outline counts by its box: runs only cross slabs vertically anyway
             let (lo, hi) = (v3(l.x, l.y, top - t), v3(h.x, h.y, top));
-            let mut o = Obstacle::aabb(lo, hi, Pass::Slab, id);
-            o.edges = rings.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
-            obstacles.push(o);
+            obstacles.push(Obstacle::aabb(lo, hi, Pass::Slab, id));
             slabs.push(SlabInfo {
                 id,
                 level,
@@ -1356,24 +1354,14 @@ impl Model {
     /// Every riser asked for is known before any system routes: an earlier system's branches must
     /// not take the point a later one rises at.
     fn reserve_risers(&self, site: &mut Site, reqs: &[NetReq]) {
-        // every system routes in a call of its own: the ports of the others come from the model
-        let linked: HashSet<(i64, String)> = self
-            .mep_port_links(None)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|l| l.system.is_some())
-            .map(|l| (l.comp, l.connector))
-            .collect();
         let booked: Vec<f64> = reqs
             .iter()
             .filter_map(|r| r.part.as_ref())
             .flat_map(|p| std::iter::once(p.layer).chain(p.hops.iter().copied()))
-            .chain(site.others.iter().filter(|r| (r.a.z - r.b.z).abs() < 1e-6).map(|r| r.a.z))
             .collect();
-        let mut keys: Vec<&(i64, String)> = site.ports.keys().filter(|k| !linked.contains(*k)).collect();
-        keys.sort();
-        let ways: Vec<_> = keys.into_iter().filter_map(|k| Some((k.clone(), corridor(&site.ports[k], &booked)?))).collect();
-        site.corridors = ways;
+        // only the terminals this call routes: ways out of every free port of the model cost ends
+        let ways = reqs.iter().flat_map(|r| r.to.iter()).filter_map(|k| Some((k.clone(), corridor(site.ports.get(k)?, &booked)?)));
+        site.corridors = ways.collect();
         for req in reqs {
             let RouteFrom::Riser { x, y } = &req.from else { continue };
             let Ok((_, loads)) = self.terminals(site, req) else { continue };
@@ -1626,8 +1614,6 @@ impl Model {
             };
             bodies.iter().filter(|o| z.1 > o.z0 && z.0 < o.z1).all(|o| {
                 gap(o).is_none_or(|g| route3d::seg_ring_dist(&o.ring, p, p) >= g && !inside(&o.ring, p))
-                    // a riser keeps off a slab's edges and openings, or its cut would not lie inside it
-                    && (o.pass != Pass::Slab || o.vertical(p, r + GAP).is_some())
             }) && avoid.iter().all(|(lo, hi)| {
                 p.x + r < lo.0 || p.x - r > hi.0 || p.y + r < lo.1 || p.y - r > hi.1
             }) && storeys.iter().all(|s| s.iter().any(|ring| inside(ring, p)))
