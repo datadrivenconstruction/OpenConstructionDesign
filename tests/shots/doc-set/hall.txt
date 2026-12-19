@@ -1,0 +1,16 @@
+size 1366x1000
+scale 1
+sample-demo hall
+frames 4
+drawing-set construction
+wait 3
+set-pdf hall.pdf
+frames 4
+open-sheet 1
+wait 2
+frames 6
+shot hall_cover.png
+open-sheet 4
+wait 2
+frames 6
+shot hall_4.png

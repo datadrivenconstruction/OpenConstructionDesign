@@ -218,6 +218,10 @@ fn render_sheet() -> Schema {
     ])
 }
 
+fn check_drawings() -> Schema {
+    obj(vec![("sheet", opt(desc("Sheet id, number or name; default the whole set", one_of(vec![int(), str_()]))))])
+}
+
 fn get_element() -> Schema {
     obj(vec![(
         "ref",
@@ -583,43 +587,67 @@ fn deliver_project() -> Schema {
 fn dset_fields() -> Vec<(&'static str, Schema)> {
     let on = |d: &'static str| opt(desc(d, bool_()));
     vec![
-        ("plans", on("A floor plan sheet per level with elements of its own; default true")),
-        ("empty_levels", on("Also plans of levels with only site or nothing of their own; default false")),
-        ("sections", on("Two sections, through the stair and across the main span; default true")),
-        ("elevations", on("Four elevations with level marks; default true")),
-        ("schedules", on("Room, door and window schedules; default true")),
+        (
+            "stage",
+            opt(desc(
+                "permit adds site, roof, notes, build-ups; construction also ceilings, enlarged rooms, details, opening types, quantities; default the project's, else permit",
+                enum_(&["basic", "permit", "construction"]),
+            )),
+        ),
+        (
+            "disciplines",
+            opt(desc("Default those of the stage", arr_max(enum_(&["architecture", "structure", "services"]), 3))),
+        ),
+        ("axes", on("Add axes to a model without any; default true")),
+        (
+            "issue",
+            opt(desc(
+                "Revision the sheets are issued with; date default today",
+                obj(vec![
+                    ("mark", str_max(20)),
+                    ("date", opt(str_max(120))),
+                    ("description", opt(str_max(120))),
+                    ("author", opt(str_max(120))),
+                ]),
+            )),
+        ),
+        ("plans", on("Floor plans; default true")),
+        ("empty_levels", on("Also plans of empty or site-only levels; default false")),
+        ("sections", on("Two sections; default true")),
+        ("elevations", on("Four elevations; default true")),
+        ("schedules", on("Schedules; default true")),
         (
             "scale",
             opt(desc(
-                "Scale denominator: 100 is 1:100; default the finest that fits",
+                "N of 1:N; default the finest that fits",
                 enum_(&["50", "100", "200", "250", "400", "500"]),
             )),
         ),
         (
             "paper",
             opt(desc(
-                "Sheet size, landscape; default the smallest that fits",
+                "Default the smallest that fits",
                 enum_(&["A3", "A2", "A1", "A0"]),
             )),
         ),
         (
             "standard",
             opt(desc(
-                "Title block: iso, or gost (GOST R 21.101 form 3); default the project's",
+                "Title block; default the project's",
                 enum_(&["gost", "iso"]),
             )),
         ),
         (
             "pens",
             opt(desc(
-                "Line weights: a pen set of the project or of pen_set, or iso, or gost; default pen_set's name, else the title block's own",
+                "Pen set name, iso or gost; default pen_set's, else the title block's",
                 str_max(64),
             )),
         ),
         (
             "pen_set",
             opt(desc(
-                "An own pen set (line-weight table), saved before drawing; replaces the set of its name",
+                "Own line weights, saved under its name",
                 pen_set_schema(),
             )),
         ),
@@ -630,7 +658,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "stamp",
             opt(desc(
-                "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
+                "Title block texts; those left out come from the project information",
                 obj(
                     ["name", "number", "address", "client", "organization", "author", "checker", "approver", "stage", "status", "issue_date"]
                         .map(|k| (k, opt(str_max(120))))
@@ -643,7 +671,6 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
 
 /// An own pen set: rows from fine to coarse scales, weights and text heights in paper mm.
 fn pen_set_schema() -> Schema {
-    let w = |d: &'static str| desc(d, num());
     let row = obj(vec![
         (
             "max",
@@ -653,19 +680,19 @@ fn pen_set_schema() -> Schema {
                 num(),
             )),
         ),
-        ("cut", w("Cut lines, paper mm 0.05..5")),
-        ("outline", w("Visible outlines, paper mm 0.05..5")),
-        ("thin", w("Thin lines, paper mm 0.05..5")),
-        ("hatch", w("Hatching, paper mm 0.05..5")),
-        ("dim", w("Dimension lines, paper mm 0.05..5")),
-        ("tag", w("Tag text height, paper mm 1..20")),
-        ("dim_text", w("Dimension text height, paper mm 1..20")),
-        ("grid_text", w("Grid bubble text height, paper mm 1..20")),
+        ("cut", num()),
+        ("outline", num()),
+        ("thin", num()),
+        ("hatch", num()),
+        ("dim", num()),
+        ("tag", num()),
+        ("dim_text", num()),
+        ("grid_text", num()),
     ]);
     obj(vec![
         ("name", desc("Name of the set, not iso or gost", str_max(64))),
         ("base", desc("Built-in profile the set starts from", enum_(&["gost", "iso"]))),
-        ("rows", desc("Scale rows from fine to coarse, max ascending", arr_max(row, 12))),
+        ("rows", desc("Scale rows from fine to coarse, max ascending; lines 0.05..5 and text heights 1..20 in paper mm", arr_max(row, 12))),
     ])
 }
 
@@ -3105,7 +3132,8 @@ static CATALOG: &[ToolSpec] = &[
     read(VIEW_SNAPSHOT, "Image of the screen as shown, or of a named pose (level plan, section, compass side, isometric, room interior, exploded levels) taken offscreen, with its world-to-pixel matrix, optional highlighted elements and labelled pixel places.", view_snapshot).at_version(2),
     read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan),
     read(RENDER_3D, "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.", render_3d),
-    read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints (not the screen): paper, title block, views and schedules. Look at every sheet of a drawing set with it and fix what is cut, overlapping, empty or unreadable.", render_sheet),
+    read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.", render_sheet),
+    read("check_drawings", "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.", check_drawings),
     read("get_element", "All fields and parameters of one element.", get_element),
     read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
@@ -3283,30 +3311,22 @@ static CATALOG: &[ToolSpec] = &[
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
         "create_drawing_set",
-        "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with \
-         axes, dimension chains and room, door and window tags (alike floors share one typical \
-         floor plan); two sections; four elevations; room, door and window schedules split \
-         over sheets; title blocks filled from the project information; the sheet list on the \
-         first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
+        "Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.",
         create_drawing_set,
     )
-    .at_version(5),
+    .at_version(6),
     propose(
         "stamp_template",
-        "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp. Refusals name the cell, what came and what is allowed.",
+        "Plan: an own title block (stamp template): save it with cells of fields, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set.",
         stamp_template,
     )
     .with_effect(Effect::Overwrites),
     propose(
         "deliver_project",
-        "Plan: a building from a brief through to files, in one call. Drafts the project as \
-         generate_project does and its drawing set as create_drawing_set does, as two items on \
-         one card; after the person's Apply the chosen outputs (PDF, IFC) are \
-         written in the background to the project's folder. Use it when the person wants \
-         drawings or files of a new building.",
+        "Plan: a building from a brief through to files in one call: the project as generate_project and its drawings as create_drawing_set, two items on one card; after the person's Apply the outputs (PDF, IFC) are written to the project's folder. For drawings or files of a new building.",
         deliver_project,
     )
-    .at_version(8),
+    .at_version(9),
     propose("place_fixtures", "Plan: place library families with their connectors: fixtures, devices, furniture (WC, Washbasin, Sink, Cooker, Refrigerator, Desk, Chair, Table, Bed, Sofa, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Sprinkler Head, Socket Outlet, Distribution Board; family_find has more). By points (items), as a grid in rooms (fill) or by room use (furnish). Replies with the new comp refs and what each room got.", place_fixtures).at_version(3),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),
@@ -3912,6 +3932,7 @@ mod tests {
         "pointcloud_deviation",
         "elem_describe",
         "render_sheet",
+        "check_drawings",
         "mark_checkpoint",
         "suggest_connections",
         "check_connections",
@@ -4437,6 +4458,19 @@ mod tests {
                 "standard": "iso"
             }),
         );
+        ok(
+            "create_drawing_set",
+            json!({
+                "title": "t", "stage": "construction", "disciplines": ["architecture", "structure"], "axes": false,
+                "issue": { "mark": "B", "description": "For tender" }
+            }),
+        );
+        bad("create_drawing_set", json!({ "title": "t", "stage": "tender" }));
+        bad("create_drawing_set", json!({ "title": "t", "disciplines": ["landscape"] }));
+        bad("create_drawing_set", json!({ "title": "t", "issue": { "date": "2026-01-01" } }));
+        ok("check_drawings", json!({}));
+        ok("check_drawings", json!({ "sheet": "A-101" }));
+        bad("check_drawings", json!({ "sheets": ["A-101"] }));
         ok("list_options", json!({}));
         ok("list_options", json!({ "set": "generated" }));
         ok("elem_describe", json!({ "ref": "wall:12" }));
