@@ -12,6 +12,15 @@ shot school_services.png
 cam 10,-8,12 21,9,4
 frames 30
 shot school_close.png
+cam 21,-24,3.8 21,9,3.4
+frames 30
+shot school_side.png
+cam 30,3,6 40,10,2.5
+frames 30
+shot school_near.png
+cam 12,3,6.2 20,9.5,3
+frames 30
+shot school_corridor.png
 level Ground floor
 fit
 frames 10

@@ -12,6 +12,12 @@ shot warehouse_services.png
 cam -6,-10,18 25,18,5
 frames 30
 shot warehouse_close.png
+cam 30,-32,5 30,20,4
+frames 30
+shot warehouse_side.png
+cam 46,28,9 58,39,2
+frames 30
+shot warehouse_near.png
 level Ground
 fit
 frames 10

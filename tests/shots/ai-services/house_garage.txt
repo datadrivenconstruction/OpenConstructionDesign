@@ -12,6 +12,12 @@ shot house_garage_services.png
 cam -3,-5,9 6,4,3
 frames 30
 shot house_garage_close.png
+cam 8,-13,2.6 8,4,2.2
+frames 30
+shot house_garage_side.png
+cam 4,-1,4.5 9,4,2.2
+frames 30
+shot house_garage_near.png
 level Ground floor
 fit
 frames 10
