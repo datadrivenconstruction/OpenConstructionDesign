@@ -63,7 +63,7 @@ fn a_helix_spring_is_smooth_closed_and_measured() {
     assert!(b.mesh.is_watertight());
     let len = 5.0 * ((2.0 * PI * 0.04f64).powi(2) + 0.02f64.powi(2)).sqrt();
     rel(b.volume, PI * 0.005f64.powi(2) * len, 1e-6);
-    let (lo, hi) = b.bbox;
+    let [lo, hi] = b.bbox;
     rel(hi.z - lo.z, 0.1 + 0.01, 0.01);
     rel(hi.x - lo.x, 0.09, 0.01);
     // left hand and a moved axis
