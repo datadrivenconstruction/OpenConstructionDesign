@@ -111,7 +111,9 @@ pub fn on_view(
     let size = last.unwrap_or_default();
     let want = pivot.anchor_size(pos, size).min;
     let at = want.min(bounds.max - size).max(bounds.min);
-    let mut b = UiBuilder::new().layer_id(LayerId::background()).max_rect(Rect::from_min_max(at, bounds.max));
+    // a point to spare: text measured to the exact width could wrap, and change size every frame
+    let room = Rect::from_min_max(if last.is_some() { at } else { bounds.min }, bounds.max + egui::Vec2::splat(1.0));
+    let mut b = UiBuilder::new().layer_id(LayerId::background()).max_rect(room);
     if last.is_none() {
         // the size is not known yet: measure, and show it in the next pass
         b = b.sizing_pass().invisible();
@@ -121,7 +123,9 @@ pub fn on_view(
     ui.style_mut().interaction.selectable_labels = false;
     add(&mut ui);
     let r = ui.min_rect();
-    ctx.data_mut(|d| d.insert_temp(on_view_id(id), (ctx.cumulative_pass_nr(), r)));
+    // read before the write lock below: asking `ctx` inside it would lock it twice and hang
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(on_view_id(id), (pass, r)));
     if last.is_some_and(|l| (l - r.size()).abs().max_elem() > 0.5) {
         ctx.request_repaint();
     }
@@ -251,7 +255,7 @@ mod tests {
     #[test]
     fn a_note_on_a_view_takes_no_pointer_input() {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let ctx = Context::default();
+        let ctx = crate::theme::headless_ctx();
         let mut note = Rect::NOTHING;
         let mut got = (0, 0.0f32);
         let mut run = |events: Vec<egui::Event>| {
@@ -286,6 +290,38 @@ mod tests {
         run(vec![egui::Event::PointerMoved(at + egui::vec2(30.0, 0.0))]);
         let (_, got) = run(vec![b(at + egui::vec2(30.0, 0.0), false)]);
         assert!(got.1 > 20.0, "the drag reaches the view, {got:?}");
+    }
+
+    /// A frame with many notes ends: one extra pass measures the new ones together, then a frame
+    /// is one pass again and asks for no other.
+    #[test]
+    fn many_notes_take_one_extra_pass_once() {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let ctx = crate::theme::headless_ctx();
+        let mut frame = |notes: usize| {
+            let (mut passes, mut inside) = (0, false);
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let out = ctx.run(input, |ctx| {
+                (passes, inside) = (passes + 1, true);
+                for i in 0..notes {
+                    let at = egui::pos2(7.0 * i as f32, 3.5 * i as f32);
+                    let r = on_view(ctx, Id::new(("t.many", i)), Align2::CENTER_TOP, at, screen, |ui| {
+                        ui.label(format!("note {i}"));
+                    });
+                    inside &= screen.expand(1.0).contains_rect(r);
+                }
+            });
+            assert!(inside, "the last pass shows every note on the screen");
+            let again = out.viewport_output.values().any(|v| v.repaint_delay.is_zero());
+            (passes, again)
+        };
+        for _ in 0..3 {
+            frame(0);
+        }
+        assert_eq!(frame(200).0, 2, "measured together in one extra pass");
+        frame(200);
+        assert_eq!(frame(200), (1, false), "nothing is left to measure");
+        assert_eq!(frame(201).0, 2, "one more note is measured once");
     }
 
     #[test]
