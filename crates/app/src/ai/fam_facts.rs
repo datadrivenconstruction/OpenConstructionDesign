@@ -185,9 +185,10 @@ mod tests {
         let j: J = serde_json::from_str(&o.text).unwrap();
         let check = j["facts"]["check"].to_string();
         assert!(check.contains("behind the wall") && check.contains("y must be >= 0"), "{}", o.text);
-        assert_eq!(j["facts"]["types"][1]["size"], json!([1200, 300, 30]), "{}", o.text);
-        assert_eq!(j["facts"]["parts"]["rows"][0], json!(["Board", 1, 0, 600, -300, 0, 1000, 1030, 5.4]), "{}", o.text);
-        assert_eq!(j["facts"]["parts_changed"]["Large"]["Board"], json!([1200, 300, 30]));
+        // types come in the order of their names
+        assert_eq!(j["facts"]["types"][1]["size"], json!([600, 300, 30]), "{}", o.text);
+        assert_eq!(j["facts"]["parts"]["rows"][0], json!(["Board", 1, 0, 1200, -300, 0, 1000, 1030, 10.8]), "{}", o.text);
+        assert_eq!(j["facts"]["parts_changed"]["Small"]["Board"], json!([600, 300, 30]));
         let o = run.call("define_family", &def("0mm", "300mm"));
         let j: J = serde_json::from_str(&o.text).unwrap();
         assert_eq!(j["facts"]["check"], json!([]), "{}", o.text);
