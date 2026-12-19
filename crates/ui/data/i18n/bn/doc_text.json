@@ -8,6 +8,8 @@
  "doctext.none": "মডেলে নেই",
  "doctext.open": "অমীমাংসিত বিষয়",
  "doctext.open_see": "এখনও কোনো তথ্য নেই, দেখুন {chapter}",
+ "doctext.figure": "চিত্র {n}। {what}, 1:{scale}",
+ "doctext.on_sheet": "শিট {sheet}",
  "doctext.stated": "{value} (জানানো মতে)",
  "doctext.col.item": "দফা",
  "doctext.col.text": "বিবরণ",

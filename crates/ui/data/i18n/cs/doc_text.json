@@ -8,6 +8,8 @@
  "doctext.none": "v modelu není",
  "doctext.open": "Otevřené body",
  "doctext.open_see": "Zatím bez údajů, viz {chapter}",
+ "doctext.figure": "Obrázek {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "výkres {sheet}",
  "doctext.stated": "{value} (dle sdělení)",
  "doctext.col.item": "Položka",
  "doctext.col.text": "Popis",

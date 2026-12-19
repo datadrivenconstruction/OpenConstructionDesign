@@ -8,6 +8,8 @@
  "doctext.none": "у моделі немає",
  "doctext.open": "Відкриті питання",
  "doctext.open_see": "Даних поки немає, див. {chapter}",
+ "doctext.figure": "Рисунок {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "аркуш {sheet}",
  "doctext.stated": "{value} (за наданими даними)",
  "doctext.col.item": "Позиція",
  "doctext.col.text": "Опис",

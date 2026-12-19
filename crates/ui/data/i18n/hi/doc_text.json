@@ -8,6 +8,8 @@
  "doctext.none": "मॉडल में नहीं है",
  "doctext.open": "खुले बिंदु",
  "doctext.open_see": "अभी कोई जानकारी नहीं, देखें {chapter}",
+ "doctext.figure": "चित्र {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "शीट {sheet}",
  "doctext.stated": "{value} (बताए अनुसार)",
  "doctext.col.item": "मद",
  "doctext.col.text": "विवरण",

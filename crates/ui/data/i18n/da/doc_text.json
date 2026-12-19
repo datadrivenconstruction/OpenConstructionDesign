@@ -8,6 +8,8 @@
  "doctext.none": "findes ikke i modellen",
  "doctext.open": "Åbne punkter",
  "doctext.open_see": "Endnu intet oplyst, se {chapter}",
+ "doctext.figure": "Figur {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "tegning {sheet}",
  "doctext.stated": "{value} (som oplyst)",
  "doctext.col.item": "Post",
  "doctext.col.text": "Beskrivelse",
