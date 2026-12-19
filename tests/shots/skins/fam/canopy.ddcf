@@ -1,0 +1,6 @@
+family Skin Canopy
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+revolve Canopy poly(3m,0, 3m,4m) open axis(0, 0, 0, 0, 1, 0) angle(100deg) thick(80mm) mat("Steel")

@@ -118,3 +118,24 @@ fn skins_refuse_with_the_form_to_use() {
         assert!(e.contains(says), "{body}: {e}");
     }
 }
+
+#[test]
+fn the_skin_picture_families_build_closed_at_every_level() {
+    for text in [
+        include_str!("../../../../tests/shots/skins/fam/vase.ddcf"),
+        include_str!("../../../../tests/shots/skins/fam/basin.ddcf"),
+        include_str!("../../../../tests/shots/skins/fam/baluster.ddcf"),
+        include_str!("../../../../tests/shots/skins/fam/canopy.ddcf"),
+        include_str!("../../../../tests/shots/skins/fam/ring.ddcf"),
+    ] {
+        let f = Family::parse(text).unwrap();
+        let r = f.resolve(&[], &[]).unwrap();
+        for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+            let b = f.build(&r, lod).unwrap_or_else(|e| panic!("{text}: {e}"));
+            assert!(b.mesh.is_watertight() && b.mesh.volume() > 0.0 && b.volume > 0.0, "{text} at {lod:?}");
+        }
+    }
+    let f = Family::parse(include_str!("../../../../tests/shots/skins/fam/ring.ddcf")).unwrap();
+    let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap();
+    assert!(b.mesh.triangles.len() > 40_000, "the big ring is a big mesh: {}", b.mesh.triangles.len());
+}
