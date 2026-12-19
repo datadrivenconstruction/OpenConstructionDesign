@@ -179,7 +179,8 @@ impl Editor {
             |r| r.get::<_, bool>(0),
         );
         let joined = db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM geom_join WHERE winner_kind='slab' OR loser_kind='slab')",
+            "SELECT EXISTS(SELECT 1 FROM geom_join WHERE winner_kind='slab' OR loser_kind='slab') \
+             OR EXISTS(SELECT 1 FROM host_cut WHERE kind='slab')",
             [],
             |r| r.get::<_, bool>(0),
         );

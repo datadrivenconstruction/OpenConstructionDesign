@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::component::{ddcf, repair, Built, Category, Family, FamilyError, Hosting, Kind, Lod, Resolved, Value};
 use ddc_geom::mesh::Mesh;
-use ddc_geom::{v2, Tol};
+use ddc_geom::{v2, v3, Tol};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
@@ -700,6 +700,53 @@ fn placement(r: &Row) -> Option<Placement> {
         .iter()
         .all(|v| v.is_finite())
         .then_some(p)
+}
+
+/// What instance `id` takes out of its host (`host_voids`). A door or window in a leaning wall
+/// has none: its rectangle leans with the wall, a drawn shape does not.
+pub(crate) fn host_voids(db: &Connection, id: i64) -> Result<crate::host_voids::Voids, Error> {
+    let none = crate::host_voids::Voids::default;
+    let Some(r) = rows(db, "WHERE c.id=?1", Some(id))?.pop() else { return Ok(none()) };
+    let mut cache = Cache::default();
+    let (Some(p), Some(res)) = (placement(&r), cache.resolve(db, r.ctype, &r.vals)?) else { return Ok(none()) };
+    let (f, _) = cache.ctype(db, r.ctype)?;
+    let mut ms = f.host_voids(&res, Lod::Medium).map_err(fam_err)?;
+    ms.retain(|m| !m.triangles.is_empty());
+    let opening: bool = db
+        .prepare_cached("SELECT EXISTS(SELECT 1 FROM opening_comp WHERE comp=?1)")?
+        .query_row([id], |x| x.get(0))?;
+    let mut area = None;
+    if let (CompHost::Wall(w), Some((a, b, bulge, _)), true, false) = (r.host, r.wall, opening, ms.is_empty()) {
+        let (off, t, lean, scale): (Option<f64>, f64, f64, f64) = db.query_row(
+            "SELECT offset0, (SELECT COALESCE(SUM(thickness), 0) FROM wall_type_layer WHERE wtype=wall.wtype), \
+             COALESCE(lean, 0), COALESCE(top_scale, 1) FROM wall WHERE id=?1",
+            [w],
+            |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)),
+        )?;
+        if !ddc_geom::wall_lean::Lean::new(lean, scale).is_plain() {
+            return Ok(none());
+        }
+        // the faces of the wall seen from the instance, with the sagitta of a curved one
+        let half = ms.iter().flat_map(|m| &m.positions).map(|q| q.x.abs()).fold(0.0, f64::max);
+        let sag = match ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()) {
+            Ok(ax) if bulge != 0.0 => ax.radius - (ax.radius * ax.radius - half * half).max(0.0).sqrt(),
+            _ => 0.0,
+        };
+        let off = off.unwrap_or(-t / 2.0) - r.y;
+        let (lo, hi) = if r.rot.cos() < 0.0 { (-off - t, -off) } else { (off, off + t) };
+        ms.iter_mut().for_each(|m| crate::host_voids::through(m, lo - sag - 0.01, hi + sag + 0.01));
+        area = Some(crate::host_voids::area_at(&ms, (lo + hi) / 2.0 + 1e-6)).filter(|x| *x > 1e-9);
+    }
+    for m in &mut ms {
+        for q in &mut m.positions {
+            let w = p.apply((q.x, q.y, q.z));
+            *q = v3(w.0, w.1, w.2);
+        }
+        if p.mirror {
+            m.triangles.iter_mut().for_each(|t| t.swap(1, 2));
+        }
+    }
+    Ok(crate::host_voids::Voids { meshes: ms, area })
 }
 
 fn world_bbox(p: &Placement, b: &Built) -> [(f64, f64, f64); 2] {

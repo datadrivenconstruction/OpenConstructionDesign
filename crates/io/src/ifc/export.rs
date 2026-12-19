@@ -1092,7 +1092,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 rows.collect::<Result<_, _>>().or_else(db)?
             };
             let mut fills = vec![];
-            let open_area: f64 = ops.iter().map(|o| o.2 * o.4).sum();
+            let shaped = shaped_holes(model, w.id)?;
+            let open_area: f64 = ops.iter().map(|o| shaped.get(&o.0).map_or(o.2 * o.4, |h| h.1)).sum();
             for (oid, along, width, sill, oh, kind, side, hinge) in ops {
                 // on an arc wall the opening frame sits at the arc point, x along the tangent;
                 // `nl`: the wall's left normal there in the wall frame
@@ -1111,7 +1112,16 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     }
                     None => ((along + width / 2.0, off0 + total / 2.0), None, (0.0, 1.0)),
                 };
-                let (opl, sol, okind) = if leaning {
+                let (opl, sol, okind) = if let Some((m, _)) = shaped.get(&oid) {
+                    let fs = face_set(&mut c, m, |q| {
+                        let (x, y) = loc(v2(q.x, q.y));
+                        (x, y, q.z - st.base)
+                    });
+                    let o3 = c.point3(0.0, 0.0, 0.0);
+                    let wpl = wpl_of(&mut c);
+                    let ax = c.axis3(o3, None);
+                    (c.placement(Some(wpl), ax), fs, "Tessellation")
+                } else if leaning {
                     // the model's cutter: a box normal to the leaning surface
                     let o = ddc_geom::layered::Opening {
                         along,
@@ -1377,6 +1387,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &mut solid_asm,
             &mut elems,
         )?;
+        solids::component_voids(&mut c, model, *lid, *elev, &g, &mut solid_voids)?;
         freeform::freeforms(&mut c, model, *lid, &g, &mut elems)?;
         adv::masses(&mut c, model, *lid, *elev, &g, &mut elems)?;
         panel_system::panel_systems(&mut c, model, *lid, *elev, &g, &mut elems)?;
@@ -1993,6 +2004,27 @@ struct Geo {
     dir_down: u32,
     /// Length, area, volume units.
     units: [u32; 3],
+}
+
+/// Holes of a wall drawn by the family of their door or window: opening -> (body, area).
+fn shaped_holes(model: &Model, wall: i64) -> Result<BTreeMap<i64, (ddc_geom::mesh::Mesh, f64)>, String> {
+    let rows: Vec<(i64, i64, f64)> = {
+        let mut st = model
+            .sql()
+            .prepare_cached(
+                "SELECT s.opening, c.comp, s.area FROM opening_shape s JOIN opening_comp c ON c.opening=s.opening \
+                 JOIN opening o ON o.id=s.opening WHERE o.wall=?1",
+            )
+            .map_err(|e| e.to_string())?;
+        let it = st.query_map([wall], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?))).map_err(|e| e.to_string())?;
+        it.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    let mut out = BTreeMap::new();
+    for (o, comp, area) in rows {
+        let ms = model.host_void_meshes(comp).map_err(|e| e.to_string())?;
+        out.insert(o, (ddc_geom::mesh_ops::merge(&ms.iter().collect::<Vec<_>>()), area));
+    }
+    Ok(out)
 }
 
 /// Quantity: (name, unit 0=length 1=area 2=volume, value).
