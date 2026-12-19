@@ -386,12 +386,17 @@ fn read_pairs_at(
 /// `job.stage.parse` (code pairs by section, 50–100 %); `c` also carries the cancel.
 /// A .dwg parses in one step: its stage shows without a count.
 pub fn read_file_ctl(path: &Path, c: &crate::job::Progress) -> Result<DxfDocument, DxfError> {
+    read_file_part(path, c, 1.0)
+}
+
+/// [`read_file_ctl`] as the first `share` of a longer job.
+pub fn read_file_part(path: &Path, c: &crate::job::Progress, share: f32) -> Result<DxfDocument, DxfError> {
     use std::io::Read;
     let io = |e: std::io::Error| DxfError(e.to_string());
     let stop = || c.is_cancelled();
-    c.phase("job.stage.read", 0.0, 0.5);
+    c.phase("job.stage.read", 0.0, 0.5 * share);
     c.set_bytes(true);
-    let mut f = std::fs::File::open(path).map_err(io)?;
+    let mut f = ddc_model::fs::File::open(path).map_err(io)?;
     let len = f.metadata().map_or(0, |m| m.len());
     c.set_total(len);
     let mut bytes = Vec::with_capacity(len as usize);
@@ -407,7 +412,7 @@ pub fn read_file_ctl(path: &Path, c: &crate::job::Progress) -> Result<DxfDocumen
         bytes.extend_from_slice(&buf[..n]);
         c.add(n as u64);
     }
-    c.phase("job.stage.parse", 0.5, 1.0);
+    c.phase("job.stage.parse", 0.5 * share, share);
     if crate::dwg::is_dwg(&bytes) {
         return crate::dwg::read_bytes_stop(&bytes, &stop).map_err(|e| DxfError(e.to_string()));
     }
@@ -470,7 +475,7 @@ pub fn read_file(path: &Path) -> Result<DxfDocument, DxfError> {
 pub fn read_file_with(path: &Path, stop: &dyn Fn() -> bool) -> Result<DxfDocument, DxfError> {
     use std::io::Read;
     let io = |e: std::io::Error| DxfError(e.to_string());
-    let mut f = std::fs::File::open(path).map_err(io)?;
+    let mut f = ddc_model::fs::File::open(path).map_err(io)?;
     let mut bytes = Vec::with_capacity(f.metadata().map_or(0, |m| m.len() as usize));
     let mut buf = vec![0u8; 4 << 20];
     loop {

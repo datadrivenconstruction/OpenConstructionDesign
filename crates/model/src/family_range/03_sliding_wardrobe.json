@@ -1,0 +1,36 @@
+{
+ "name": "Wardrobe with sliding doors",
+ "category": "casework",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 2000},
+  {"name": "D", "type": "length", "default": 650},
+  {"name": "H", "type": "length", "default": 2300},
+  {"name": "Doors", "type": "int", "default": 2, "min": 2, "max": 4},
+  {"name": "Shelves", "type": "int", "default": 4, "min": 1, "max": 8},
+  {"name": "T", "type": "length", "default": 19},
+  {"name": "Body", "type": "material", "default": "White melamine"},
+  {"name": "Front", "type": "material", "default": "Oak veneer"},
+  {"name": "Open", "type": "length", "default": 0, "scope": "instance"},
+  {"name": "DW", "type": "length", "formula": "(W - 2 * T) / Doors + 20mm"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": [0, "H"], "mat": "Body", "detail": "coarse"},
+  {"name": "Carcass", "extrude": {"frame": ["-W/2", 80, "W/2", "H", "T"]}, "z": [100, "D"], "dir": "y", "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "BackPanel", "extrude": {"rect": ["-W/2", 80, "W/2", "H"]}, "z": ["D-8mm", "D"], "dir": "y", "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Plinth", "extrude": {"rect": ["-W/2", 110, "W/2", 128]}, "z": [0, 80], "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Divider", "extrude": {"rect": ["-T/2", 110, "T/2", "D-8mm"]}, "z": ["80mm+T", "H-T"], "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "ShelfBoards", "extrude": {"rect": ["T/2", 110, "W/2-T", "D-8mm"]}, "z": ["T+380mm", "2*T+380mm"], "pattern": "array(Shelves, 0mm, 0mm, (H - 500mm) / Shelves)", "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Rail", "extrude": {"circle": ["D/2+50mm", "H-T-90mm", 12]}, "z": ["-W/2+T", "-T/2"], "dir": "x", "material": "Chrome", "detail": ["medium", "fine"]},
+  {"name": "TrackTop", "extrude": {"rect": ["-W/2", 0, "W/2", 100]}, "z": ["H-60mm", "H"], "material": "Anodised aluminium", "detail": ["medium", "fine"]},
+  {"name": "TrackBottom", "extrude": {"rect": ["-W/2", 0, "W/2", 100]}, "z": [80, 92], "material": "Anodised aluminium", "detail": ["medium", "fine"]},
+  {"name": "DoorFront", "extrude": {"rect": ["-W/2+T+Open", 8, "-W/2+T+Open+DW", 30]}, "z": [92, "H-60mm"], "mat": "Front", "detail": ["medium", "fine"]},
+  {"name": "DoorsBack", "extrude": {"rect": ["W/2-T-DW", 40, "W/2-T", 62]}, "z": [92, "H-60mm"], "pattern": "array(Doors - 1, -DW + 20mm, 0mm, 0mm)", "mat": "Front", "detail": ["medium", "fine"]},
+  {"name": "Grips", "extrude": {"rect": ["-W/2+T+Open", 0, "-W/2+T+Open+30mm", 8]}, "z": [92, "H-60mm"], "material": "Anodised aluminium", "detail": "fine"}
+ ],
+ "symbols": [
+  {"line": ["-W/2", 30, "W/2", 30]}
+ ],
+ "sizes": {"params": ["W", "H", "Doors", "Shelves"], "rows": {"1600x2300": [1600, 2300, 2, 4], "2000x2300": [2000, 2300, 2, 5], "3000x2600": [3000, 2600, 3, 6]}}
+}

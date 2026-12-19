@@ -102,5 +102,11 @@
  "dset.audit.overlap": "ซ้อนทับกัน: {names}",
  "dset.audit.stamp_empty": "ว่างในกรอบชื่อเรื่อง: {names}",
  "dset.audit.build": "หมายเหตุของแบบ: {names}",
- "dset.warn.rooms_max": "แปลนขยายแสดงห้องน้ำ {n} ห้อง อีก {rest} ห้องที่มีขนาดอื่นถูกละไว้ ตามขีดจำกัดของหนึ่งชุด"
+ "dset.warn.rooms_max": "แปลนขยายแสดงห้องน้ำ {n} ห้อง อีก {rest} ห้องที่มีขนาดอื่นถูกละไว้ ตามขีดจำกัดของหนึ่งชุด",
+ "dset.title.foundation": "แปลนฐานราก {level}",
+ "dset.site.storeys": "จำนวนชั้น: {n}",
+ "dset.site.entrance": "ทางเข้า",
+ "dset.roof.ridge": "สันหลังคา",
+ "dset.roof.eaves": "ชายคา",
+ "dset.stair.risers": "ลูกตั้ง {n} ขั้น {rise} ลูกนอน {going}"
 }

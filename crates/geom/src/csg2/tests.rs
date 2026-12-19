@@ -488,3 +488,50 @@ fn a_cap_is_flipped_into_its_neighbour() {
     flip_caps(&mut m, 1e-9);
     assert!(m.triangles.is_empty() && m.face_of.is_empty());
 }
+
+fn merged(ms: &[Mesh]) -> Mesh {
+    let mut out = Mesh::default();
+    for m in ms {
+        let base = out.positions.len() as u32;
+        out.positions.extend_from_slice(&m.positions);
+        out.triangles.extend(m.triangles.iter().map(|t| t.map(|i| i + base)));
+        out.face_of.extend_from_slice(&m.face_of);
+    }
+    out
+}
+
+/// Bodies with many holes, built with and without the in-circle flips of the splitter.
+fn perforated() -> Vec<(&'static str, Mesh, Mesh)> {
+    let plate = boxm(v3(0., 0., 0.), v3(2., 1., 0.005));
+    let holes: Vec<Mesh> = (0..20)
+        .flat_map(|i| (0..10).map(move |j| cyl(0.05 + 0.09 * i as f64, 0.05 + 0.09 * j as f64, 0.01, -0.01, 0.015, 24)))
+        .collect();
+    let wall = boxm(v3(0., 0., 0.), v3(1., 0.2, 1.));
+    let through: Vec<Mesh> = (0..8)
+        .flat_map(|i| (0..8).map(move |j| rotated(&cyl(0., 0., 0.03, -0.1, 0.3, 16), PI / 2.0, 0.0, v3(0.1 + 0.11 * i as f64, 0.25, 0.1 + 0.11 * j as f64))))
+        .collect();
+    let pocket = boxm(v3(0.3, 0.05, 0.3), v3(0.7, 0.3, 0.7));
+    vec![
+        ("plate", plate, merged(&holes)),
+        ("wall", wall.clone(), merged(&through)),
+        ("pocket", run(&wall, &merged(&through), BoolOp::Subtract), pocket),
+    ]
+}
+
+#[test]
+fn many_holes_cut_alike_with_and_without_the_splitter_flips() {
+    let faces = |m: &Mesh| m.face_of.iter().collect::<HashSet<_>>().len();
+    let mut seen = 0;
+    for (name, a, b) in perforated() {
+        let new = run(&a, &b, BoolOp::Subtract);
+        tri2::LEGALIZE.with(|l| l.set(false));
+        let old = run(&a, &b, BoolOp::Subtract);
+        tri2::LEGALIZE.with(|l| l.set(true));
+        assert!((new.volume() - old.volume()).abs() < 1e-12, "{name}: {} vs {}", new.volume(), old.volume());
+        assert_eq!(faces(&new), faces(&old), "{name}: face count");
+        assert_eq!(new.positions.len(), old.positions.len(), "{name}: vertices");
+        assert!(new.volume() < a.volume() - 1e-6, "{name}: nothing cut");
+        seen += 1;
+    }
+    assert_eq!(seen, 3);
+}

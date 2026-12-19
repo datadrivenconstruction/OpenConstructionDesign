@@ -674,13 +674,13 @@ fn by_position(keys: &[String], cols: &[Col], c0: usize, head: &[String]) -> Hea
 
 /// Names of all sheets of a book, hidden ones included.
 pub fn sheet_names(path: &std::path::Path) -> Result<Vec<String>, String> {
-    let wb: Xlsx<_> = calamine::open_workbook(path).map_err(err)?;
+    let wb: Xlsx<_> = crate::fsutil::open_workbook(path).map_err(err)?;
     Ok(wb.sheet_names())
 }
 
 /// Header row (first row) of one sheet as text.
 pub fn sheet_headers(path: &std::path::Path, sheet: &str) -> Result<Vec<String>, String> {
-    let mut wb: Xlsx<_> = calamine::open_workbook(path).map_err(err)?;
+    let mut wb: Xlsx<_> = crate::fsutil::open_workbook(path).map_err(err)?;
     let range = wb.worksheet_range(sheet).map_err(err)?;
     Ok(range
         .rows()

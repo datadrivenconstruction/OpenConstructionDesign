@@ -1,0 +1,29 @@
+{
+ "name": "Park bench with cast iron sides",
+ "category": "furniture",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "L", "type": "length", "default": 1800},
+  {"name": "SeatH", "type": "length", "default": 440},
+  {"name": "BackH", "type": "length", "default": 820},
+  {"name": "Slats", "type": "int", "default": 5, "min": 3, "max": 8},
+  {"name": "BackSlats", "type": "int", "default": 3, "min": 2, "max": 6},
+  {"name": "Wood", "type": "material", "default": "Oak oiled"},
+  {"name": "Iron", "type": "material", "default": "Black cast iron"},
+  {"name": "Sides", "type": "int", "default": 2, "min": 2, "max": 4}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-L/2", 0, "L/2", 600]}, "z": [0, "SeatH"], "mat": "Wood", "detail": "coarse"},
+  {"name": "SeatSlats", "extrude": {"rrect": ["-L/2", 40, "L/2", 110, 6]}, "z": ["SeatH-35mm", "SeatH"], "round": [6], "pattern": "array(Slats, 0mm, 400mm / Slats + 8mm, 0mm)", "mat": "Wood", "detail": ["medium", "fine"]},
+  {"name": "BackSlats_", "extrude": {"rrect": ["-L/2", 480, "L/2", 515, 6]}, "z": ["SeatH+90mm", "SeatH+165mm"], "round": [6], "turn": ["-12deg", 470, "SeatH", "x"], "pattern": "array(BackSlats, 0mm, 24mm, 100mm)", "mat": "Wood", "detail": ["medium", "fine"]},
+  {"name": "SideFrames", "sweep": {"rect": [-25, -9, 25, 9]}, "path": [["-L/2+120mm", 30, 0], ["-L/2+120mm", 60, "SeatH-45mm"], ["-L/2+120mm", 470, "SeatH-45mm"], ["-L/2+120mm", 590, "BackH"]], "bend": 50, "pattern": "array(Sides, (L - 240mm) / (Sides - 1), 0mm, 0mm)", "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "RearLegs", "sweep": {"rect": [-25, -9, 25, 9]}, "path": [["-L/2+120mm", 440, "SeatH-45mm"], ["-L/2+120mm", 570, 0]], "pattern": "array(Sides, (L - 240mm) / (Sides - 1), 0mm, 0mm)", "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "ArmRests", "sweep": {"rect": [-22, -8, 22, 8]}, "path": [["-L/2+120mm", 40, "SeatH-60mm"], ["-L/2+120mm", 30, "SeatH+210mm"], ["-L/2+120mm", 540, "SeatH+220mm"]], "bend": 60, "pattern": "array(2, L - 240mm, 0mm, 0mm)", "mat": "Iron", "detail": ["medium", "fine"]},
+  {"name": "Bolts", "extrude": {"circle": ["-L/2+120mm", 75, 6]}, "z": ["SeatH-2mm", "SeatH+3mm"], "pattern": "array(Slats, 0mm, 400mm / Slats + 8mm, 0mm) array(Sides, (L - 240mm) / (Sides - 1), 0mm, 0mm)", "material": "Galvanised steel", "detail": "fine"}
+ ],
+ "symbols": [
+  {"rect": ["-L/2", 0, "L/2", 600]}
+ ],
+ "sizes": {"params": ["L", "Sides", "Slats"], "rows": {"1500": [1500, 2, 5], "1800": [1800, 2, 5], "2400": [2400, 3, 6]}}
+}

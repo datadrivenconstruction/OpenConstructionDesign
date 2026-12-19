@@ -165,10 +165,10 @@ pub fn read_path(path: &Path, prog: &mut dyn Progress) -> Result<Cloud, String> 
     let fmt = Format::from_path(path)
         .ok_or_else(|| format!("unsupported point cloud file: {}", path.display()))?;
     if fmt == Format::E57 {
-        let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        let f = ddc_model::fs::File::open(path).map_err(|e| e.to_string())?;
         return read_e57(std::io::BufReader::with_capacity(256 * 1024, f), prog);
     }
-    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    let data = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
     read_bytes(fmt, &data, prog)
 }
 

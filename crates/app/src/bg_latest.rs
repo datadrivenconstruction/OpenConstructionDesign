@@ -38,6 +38,7 @@ pub struct Shown<'a, K, T> {
 pub struct Latest<K, T> {
     done: Option<(K, Arc<T>)>,
     flight: Option<Flight<K, T>>,
+    since: Option<web_time::Instant>,
     /// Last build error of the wanted key (the previous result stays on screen).
     pub error: Option<String>,
     wanted: Option<K>,
@@ -48,7 +49,7 @@ pub struct Latest<K, T> {
 
 impl<K, T> Default for Latest<K, T> {
     fn default() -> Self {
-        Self { done: None, flight: None, error: None, wanted: None, started: 0, cancelled: 0 }
+        Self { done: None, flight: None, since: None, error: None, wanted: None, started: 0, cancelled: 0 }
     }
 }
 
@@ -69,6 +70,7 @@ impl<K: Clone + PartialEq + Send + 'static, T: Send + Sync + 'static> Latest<K, 
         }
         self.cancel_flight();
         self.error = None;
+        self.since = Some(web_time::Instant::now());
         let (tx, rx) = channel();
         let stop = Stop::default();
         let s2 = stop.clone();
@@ -199,6 +201,20 @@ impl<K: Clone + PartialEq + Send + 'static, T: Send + Sync + 'static> Latest<K, 
 
     pub fn busy(&self) -> bool {
         self.flight.is_some()
+    }
+
+    /// Seconds the running build has taken so far.
+    pub fn running(&self) -> Option<f64> {
+        self.flight.as_ref().and(self.since).map(|t| t.elapsed().as_secs_f64())
+    }
+
+    /// The user stops the running build; `why` stands for its result until another key is
+    /// asked for. The last finished result stays.
+    pub fn stop(&mut self, why: String) {
+        if self.flight.is_some() {
+            self.cancel_flight();
+            self.error = Some(why);
+        }
     }
 }
 

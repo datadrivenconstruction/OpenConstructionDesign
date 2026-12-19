@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} este în dosarul de descărcări. Păstrați-l: acest fișier este proiectul dvs.",
+ "web_files.opened": "Deschis: {name}",
+ "web_files.read_failed": "{name} nu a putut fi citit: {why}",
+ "web_files.too_big": "{name} are {size} MB, browserul acceptă cel mult {max} MB. Deschideți-l în programul desktop.",
+ "web_files.worker_failed": "Browserul nu are destulă memorie pentru acest fișier. Deschideți-l în programul desktop.",
+ "web_files.ai_off": "IA are nevoie de programul desktop sau de o gazdă conectată. Deschideți acolo proiectul.",
+ "web_files.look": "Se pregătesc materialele și lumina"
+}

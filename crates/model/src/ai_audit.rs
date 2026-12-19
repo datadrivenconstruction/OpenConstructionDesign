@@ -76,7 +76,9 @@ pub(crate) fn strip_for_copy(path: &Path, keep_journal: bool) -> Result<(), Erro
     }
     db.execute_batch("VACUUM;")?;
     db.close().map_err(|(_, e)| Error::Db(e))?;
-    std::fs::OpenOptions::new().write(true).open(path)?.sync_all()?;
+    if !cfg!(target_arch = "wasm32") {
+        std::fs::OpenOptions::new().write(true).open(path)?.sync_all()?;
+    }
     Ok(())
 }
 

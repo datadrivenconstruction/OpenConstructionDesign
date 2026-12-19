@@ -84,6 +84,7 @@
  "api.cmd.merge_copy": "Unisci la copia di un collega",
  "api.cmd.source_reimport": "Reimportare un'origine IFC dal suo file",
  "api.cmd.set_3d_view": "Adatta lo zoom della vista 3D o attiva o disattiva il suo box di sezione",
+ "api.cmd.underlay_on_sheets": "Elencare i disegni di sfondo e mostrarli o meno su tavole e in stampa",
  "api.cmd.list_groups": "Elenca i gruppi di elementi con istanze e membri",
  "api.cmd.list_boundary_links": "Elenca i bordi del contorno e i muri che seguono",
  "api.cmd.render_sheet": "Immagine fuori schermo di una tavola di disegno",

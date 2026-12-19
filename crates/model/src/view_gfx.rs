@@ -875,7 +875,7 @@ pub fn prim_ref(p: &ViewPrim) -> Option<(&str, i64)> {
         | ViewPrim::WindowLine { opening, .. } => ("opening", *opening),
         ViewPrim::CurtainLine { curtain, .. } => ("curtain_wall", *curtain),
         ViewPrim::RoomTag { room, .. } => ("room", *room),
-        ViewPrim::SectionCut { table, element, .. } | ViewPrim::Edge { table, element, .. } => {
+        ViewPrim::SectionCut { table, element, .. } | ViewPrim::Edge { table, element, .. } | ViewPrim::Pane { table, element, .. } => {
             (*table, *element)
         }
         _ => return None,

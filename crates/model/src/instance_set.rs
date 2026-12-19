@@ -7,6 +7,7 @@
 use ddc_geom::instance::Place;
 use rusqlite::{Connection, Row};
 
+use crate::imported::DRAWING_BODIES;
 use crate::meshcache::{f32_of, idx_of};
 use crate::{Error, Model};
 
@@ -76,11 +77,11 @@ fn levels_of(r: &Row) -> rusqlite::Result<Vec<InstLevel>> {
 /// Prototypes go from small to large: over `max_bytes` a prototype keeps only its coarsest level,
 /// so the limit hits the few heavy shapes first and every placement still has geometry.
 fn read(db: &Connection, max_bytes: u64) -> Result<InstanceSet, Error> {
-    let mut st = db.prepare(
+    let mut st = db.prepare(&format!(
         "SELECT g.mesh, g.proto, m.level, g.c, g.s, g.tx, g.ty, g.tz \
          FROM mesh_geo g JOIN mesh m ON m.id=g.mesh \
-         WHERE g.proto IS NOT NULL ORDER BY g.proto, g.mesh",
-    )?;
+         WHERE g.proto IS NOT NULL AND g.mesh NOT IN ({DRAWING_BODIES}) ORDER BY g.proto, g.mesh"
+    ))?;
     let rows = st
         .query_map([], |r| {
             Ok(InstRow {
@@ -171,7 +172,9 @@ impl Model {
     pub fn instanced_mesh_ids(&self) -> Result<Vec<i64>, Error> {
         let mut st = self
             .db
-            .prepare("SELECT mesh FROM mesh_geo WHERE proto IS NOT NULL ORDER BY mesh")?;
+            .prepare(&format!(
+                "SELECT mesh FROM mesh_geo WHERE proto IS NOT NULL AND mesh NOT IN ({DRAWING_BODIES}) ORDER BY mesh"
+            ))?;
         let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
         Ok(v)
     }

@@ -155,10 +155,10 @@ mod tests {
     #[test]
     fn service_colour_meshes_get_smooth_normals_and_their_boxes_stay_flat() {
         let mut m = tube(48);
-        m.tag = crate::scene::tag_rgb([200, 10, 11], false);
+        m.tag = crate::scene::tag_rgb([200, 10, 13], false);
         assert!(corner_normals(&m).is_some(), "pipes and ducts shade round");
         assert!(crate::scene::is_smooth(smooth_tag(m.tag)));
-        assert!(!crate::scene::is_smooth(crate::scene::flat_tag(m.tag)), "an odd blue is not smooth");
+        assert!(!crate::scene::is_smooth(crate::scene::flat_tag(m.tag)), "a blue with the smooth bit set is not smooth when flat");
         let mut v = vec![];
         crate::chunks::tri_vertices(&m, &mut v);
         assert!(v.iter().all(|x| crate::scene::is_smooth(x.tag)));

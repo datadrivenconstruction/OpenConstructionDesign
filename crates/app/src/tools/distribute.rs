@@ -49,13 +49,14 @@ pub fn opening_at(ed: &Editor, p: V2, r: f64) -> Option<i64> {
         .iter()
         .filter_map(|o| {
             let w = ed.walls.iter().find(|w| w.id == o.wall)?;
-            let d = w.b - w.a;
+            let (a, b) = ddc_geom::arc::opening_axis(w.a, w.b, w.bulge, o.along, o.width);
+            let d = b - a;
             let l = d.len();
             if l < 1e-9 {
                 return None;
             }
             let u = d * (1.0 / l);
-            let q = w.a + u * (o.along + o.width / 2.0);
+            let q = a + u * (o.along + o.width / 2.0);
             let along = (p - q).dot(u).abs();
             let across = (p - q).dot(v2(-u.y, u.x)).abs();
             let half_t = ed

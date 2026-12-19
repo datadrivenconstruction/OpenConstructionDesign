@@ -193,7 +193,7 @@ struct Export {
 
 impl Export {
     fn read(path: &Path, rows: HashMap<(String, i64), String>) -> Result<Self, PatchError> {
-        let bytes = std::fs::read(path).map_err(failed)?;
+        let bytes = ddc_model::fs::read(path).map_err(failed)?;
         let mut at = HashMap::new();
         let mut rooted = HashMap::new();
         let mut dup = HashSet::new();
@@ -454,7 +454,7 @@ struct TempFile(PathBuf);
 
 impl Drop for TempFile {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        let _ = ddc_model::fs::remove_file(&self.0);
     }
 }
 
@@ -1624,9 +1624,9 @@ DATA;
 END-ISO-10303-21;
 ";
         let p = std::env::temp_dir().join(format!("ddc-frame-{tag}-{}.ifc", std::process::id()));
-        std::fs::write(&p, d).unwrap();
+        ddc_model::fs::write(&p, d).unwrap();
         let ex = Export::read(&p, HashMap::new());
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
         ex.unwrap_or_else(|e| panic!("{e:?}"))
     }
 
@@ -1666,9 +1666,9 @@ DATA;
 END-ISO-10303-21;
 ";
         let p = std::env::temp_dir().join(format!("ddc-frame-dollar-{}.ifc", std::process::id()));
-        std::fs::write(&p, d).unwrap();
+        ddc_model::fs::write(&p, d).unwrap();
         let ex2 = Export::read(&p, HashMap::new());
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
         let ex2 = ex2.unwrap_or_else(|e| panic!("{e:?}"));
         assert_eq!(
             ex2.frame(10, "IfcWall g").unwrap_err(),
@@ -1703,11 +1703,11 @@ END-ISO-10303-21;
             G[0], G[1], G[2]
         );
         let p = std::env::temp_dir().join(format!("ddc-frame-file-{tag}-{}.ifc", std::process::id()));
-        std::fs::write(&p, d).unwrap();
+        ddc_model::fs::write(&p, d).unwrap();
         let ix = Index::scan(&p, None).unwrap();
         let o = Out::new(&ix);
         let r = frame_lines(&ix, &p, &[10], &o, None);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
         r
     }
 

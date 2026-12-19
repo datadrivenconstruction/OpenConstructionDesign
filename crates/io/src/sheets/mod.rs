@@ -24,6 +24,7 @@ mod dset_check;
 mod dset_callout;
 mod dset_content;
 mod dset_country;
+mod dset_draft;
 #[cfg(test)]
 mod dset_country_tests;
 mod dset_rooms;
@@ -40,6 +41,7 @@ mod dset_permit_tests;
 #[cfg(test)]
 mod dset_tests;
 mod output;
+pub mod pictures;
 mod pens;
 mod place;
 mod report;
@@ -67,7 +69,7 @@ pub use arrange::{area_of, arrange, fits, free_spot, table_on, table_size, view_
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
     plan_drawing_set, section_through, tag_levels,
-    left_out, not_enlarged, scope_of, DsetOptions, Foot, Part, Planned, Region, Stage, DISCIPLINES, SCHEDULES,
+    left_out, not_enlarged, scope_of, set_levels, DsetOptions, Foot, Part, Planned, Region, Stage, DISCIPLINES, SCHEDULES,
 };
 pub use dset_audit::{audit_set, audit_tables, AuditReport, Finding, FINDINGS};
 pub use dset_callout::Callout;
@@ -75,7 +77,7 @@ pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_
 pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
-pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
+pub use dwg_model::{drawings_left_out, model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,
@@ -652,6 +654,10 @@ fn hatch_rings(rings: &[Vec<[f64; 2]>], deg: f64, step: f64) -> Vec<[[f64; 2]; 2
             (a.0.min(p.1), a.1.max(p.1))
         });
     let mut out = vec![];
+    let rows = (vmax - vmin) / step;
+    if !rows.is_finite() || rows > MOST_STROKES / 25.0 {
+        return out;
+    }
     let mut k = (vmin / step).floor() as i64 + 1;
     while (k as f64) * step < vmax {
         let v = k as f64 * step;
@@ -675,10 +681,17 @@ fn hatch_rings(rings: &[Vec<[f64; 2]>], deg: f64, step: f64) -> Vec<[[f64; 2]; 2
     out
 }
 
+/// Dashes of one line: some ten metres of paper, longer than any sheet. A longer line (a model
+/// with parts kilometres apart) is drawn solid.
+const MOST_DASHES: f64 = 4000.0;
+/// Strokes and dots of one hatched region; a region that needs more covers no sheet.
+const MOST_STROKES: f64 = 1e6;
+
 /// Dashed line by pattern `dash` (dash, gap, …), sheet mm.
 fn dashed(a: [f64; 2], b: [f64; 2], dash: &[f64]) -> Vec<[[f64; 2]; 2]> {
     let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
-    if dash.is_empty() || len <= 0.0 || dash.iter().sum::<f64>() <= 0.0 {
+    let turn = dash.iter().sum::<f64>();
+    if dash.is_empty() || len <= 0.0 || turn <= 0.0 || !len.is_finite() || len / turn * dash.len() as f64 > 2.0 * MOST_DASHES {
         return vec![[a, b]];
     }
     let at = |t: f64| {
@@ -712,17 +725,38 @@ fn arc_pts(c: [f64; 2], r: f64, a0: f64, a1: f64) -> Vec<[f64; 2]> {
         .collect()
 }
 
+/// Parts of the building whose cut is hatched even when nobody knows their material.
+const BUILT: [&str; 11] = ["wall", "slab", "roof", "col", "beam", "stair", "mesh", "solid", "iso_footing", "strip_footing", "raft"];
+/// Tone of a window pane in an elevation.
+const GLASS_GRAY: u8 = 226;
+/// The ground line of an elevation against the outline of a cut.
+const GROUND_WEIGHT: f64 = 1.6;
+/// Smallest scale (denominator) an elevation writes its ridge and eaves heights at.
+const HEIGHTS_TO: f64 = 200.0;
+
+/// A height as level marks write it: +3.000, ±0.000, -0.300.
+fn height_text(z: f64, sep: &str) -> String {
+    if z.abs() < 5e-4 {
+        format!("±{}", fmt_num(0.0, 3, sep))
+    } else if z > 0.0 {
+        format!("+{}", fmt_num(z, 3, sep))
+    } else {
+        format!("-{}", fmt_num(-z, 3, sep))
+    }
+}
+
 /// Section hatching: the material pattern from the view graphics, without it — the data file rules.
 fn hatch_section(
     pen: &mut Pen<'_>,
     rs: &[Vec<[f64; 2]>],
     material: &str,
+    built: bool,
     rules: &[Value],
     style: Option<&ViewStyle>,
     weight: f64,
 ) {
     if let Some(s) = style {
-        s.hatch(pen, rs, material, weight);
+        s.hatch(pen, rs, material, built, weight);
         return;
     }
     let m = material.to_lowercase();
@@ -889,6 +923,15 @@ pub fn compose_stamped(
                     let rs: Vec<Vec<[f64; 2]>> = rings.iter().map(|r| r.iter().map(|&q| tf(q)).collect()).collect();
                     pen.fill_rgb(rs, *rgb, DETAIL);
                 }
+                ViewPrim::Pane { ring, .. } => {
+                    let r: Vec<[f64; 2]> = ring.iter().map(|&q| tf(q)).collect();
+                    let lo = r.iter().fold([f64::INFINITY; 2], |l, p| [l[0].min(p[0]), l[1].min(p[1])]);
+                    let hi = r.iter().fold([f64::NEG_INFINITY; 2], |h, p| [h[0].max(p[0]), h[1].max(p[1])]);
+                    pen.fill(vec![r], GLASS_GRAY, PROJ);
+                    for (a, b) in declutter::glints([lo[0], lo[1], hi[0], hi[1]]) {
+                        pen.line(vec![a, b], false, wt.thin, PROJ);
+                    }
+                }
                 ViewPrim::Cut { material, ring, .. } => {
                     let r: Vec<[f64; 2]> = ring.iter().map(|&q| tf(q)).collect();
                     if vp.scale >= POCHE_FROM {
@@ -899,7 +942,7 @@ pub fn compose_stamped(
                             pen.fill(vec![r.clone()], 255, CUT);
                         }
                         let rs = std::slice::from_ref(&r);
-                        hatch_section(&mut pen, rs, material, &hatch_rules, style, wt.hatch);
+                        hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch);
                     }
                     pen.line(r, true, wt.cut, CUT);
                 }
@@ -937,27 +980,36 @@ pub fn compose_stamped(
                     if let (true, Some(f)) = (show, finish.as_deref().filter(|f| !f.is_empty())) {
                         lines.push(f);
                     }
-                    let mut tag = annot::room_tag(
-                        tf(*pos),
-                        &lines,
-                        wt.tag,
-                        TAGS,
-                    );
-                    // a section names a room only where its tag fits the room's cut on paper
-                    let r = tag.rect();
-                    let fits = cut.is_none_or(|(w, h)| {
-                        r[2] - r[0] <= paper_mm(w, vp.scale) && r[3] - r[1] <= paper_mm(h, vp.scale)
-                    });
-                    if fits {
-                        if let Some((w, h)) = *cut {
-                            let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
+                    if let Some((w, h)) = *cut {
+                        // a section names a room where its tag fits the room's cut on paper, clear of
+                        // the stairs and slabs in it: in full, else shorter
+                        let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
+                        let one = format!("{number} {name}");
+                        let short: [&[&str]; 4] = [&lines, &[one.trim(), area.as_str()], &[one.trim()], &[number.as_str()]];
+                        let mut best: Option<annot::Pending> = None;
+                        for words in short {
+                            let mut tag = annot::room_tag(tf(*pos), words, wt.tag, TAGS);
+                            let r = tag.rect();
+                            if r[2] - r[0] > room[0] || r[3] - r[1] > room[1] {
+                                continue;
+                            }
                             let d = declutter::shift_in(r, tf(*pos), room, &soft, &walls);
                             for (q, _) in &mut tag.lines {
                                 *q = [q[0] + d[0], q[1] + d[1]];
                             }
+                            let r = tag.rect();
+                            let clear = !walls.iter().any(|s| declutter::crosses(s, r));
+                            if clear || best.is_none() {
+                                best = Some(tag);
+                            }
+                            if clear {
+                                break;
+                            }
                         }
-                        pending.push(tag);
+                        pending.extend(best);
+                        continue;
                     }
+                    pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));
                 }
                 ViewPrim::Annot { tier, geom, .. } => {
                     pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
@@ -1064,6 +1116,7 @@ pub fn compose_stamped(
                     }
                 }
                 ViewPrim::SectionCut {
+                    table,
                     material,
                     rings,
                     holes,
@@ -1071,13 +1124,14 @@ pub fn compose_stamped(
                 } => {
                     let mut rs: Vec<Vec<[f64; 2]>> = vec![rings.iter().map(|&q| tf(q)).collect()];
                     rs.extend(holes.iter().map(|h| h.iter().map(|&q| tf(q)).collect()));
-                    if vp.scale >= POCHE_FROM {
+                    // a tree or a duct the plane cuts is an outline, not a piece of the building
+                    if vp.scale >= POCHE_FROM && !quiet(p) {
                         pen.fill(rs.clone(), set::POCHE_GRAY, CUT);
-                    } else {
+                    } else if vp.scale < POCHE_FROM {
                         if under {
                             pen.fill(rs.clone(), 255, CUT);
                         }
-                        hatch_section(&mut pen, &rs, material, &hatch_rules, style, wt.hatch);
+                        hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch);
                     }
                     for r in rs {
                         pen.line(r, true, wt.cut, CUT);
@@ -1118,13 +1172,7 @@ pub fn compose_stamped(
                         wt.thin,
                         LEVELS,
                     );
-                    let e = if elevation.abs() < 5e-4 {
-                        format!("±{}", fmt_num(0.0, 3, &sep))
-                    } else if *elevation > 0.0 {
-                        format!("+{}", fmt_num(*elevation, 3, &sep))
-                    } else {
-                        format!("-{}", fmt_num(-elevation, 3, &sep))
-                    };
+                    let e = height_text(*elevation, &sep);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
                     pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
                 }
@@ -1231,12 +1279,30 @@ pub fn compose_stamped(
                 }
             }
         }
-        for ring in declutter::contours(&declutter::facade_edges(&vp.view.prims, &quiet, &tf)) {
+        let facade = declutter::facade_edges(&vp.view.prims, &quiet, &tf);
+        for ring in declutter::contours(&facade) {
             pen.line(ring, true, (wt.cut + wt.outline) / 2.0, PROJ);
+        }
+        if !facade.is_empty() {
+            let f = declutter::facade(&vp.view.prims, &quiet);
+            if let Some([a, b]) = f.ground {
+                pen.line(vec![tf(a), tf(b)], false, wt.cut * GROUND_WEIGHT, CUT);
+            }
+            // a mark stands on the ridge and hangs under the eaves line, clear of its end
+            let th = wt.tag;
+            let k = th * 0.8;
+            let eaves = f.eaves.map(|h| (h, k + 2.0, -1.0));
+            for (h, off, up) in f.top.map(|h| (h, 0.0, 1.0)).into_iter().chain(eaves).filter(|_| vp.scale <= HEIGHTS_TO) {
+                let p = tf((h.x, h.z));
+                let p = [p[0] + off, p[1]];
+                pen.line(vec![p, [p[0] - k, p[1] + k * up], [p[0] + k, p[1] + k * up]], true, wt.thin, LEVELS);
+                let y = if up > 0.0 { p[1] + k * 0.5 } else { p[1] - k * 0.5 - th };
+                pen.text([p[0] + k + 1.0, y], th, 0.0, &height_text(h.z, &sep), LEVELS);
+            }
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
-        actx.flush_inner(&mut pen, inner, &walls, &blocks);
+        actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);

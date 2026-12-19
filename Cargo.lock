@@ -1203,6 +1203,7 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "proptest",
  "serde_json",
+ "ttf-parser",
  "web-time",
 ]
 
@@ -1293,6 +1294,7 @@ dependencies = [
  "glam",
  "naga",
  "pollster",
+ "wasm-bindgen",
  "web-time",
  "wgpu",
 ]
@@ -3722,6 +3724,8 @@ version = "0.102.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ca3d0e879a578c1313c2800ab0c6c029d38eed18098675e50341a30d32372ed"
 dependencies = [
+ "js-sys",
+ "wasm-bindgen",
  "zip",
 ]
 

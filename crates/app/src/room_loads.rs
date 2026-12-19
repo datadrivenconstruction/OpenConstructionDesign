@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Room heating and cooling loads of the user's own model. The command `mep.room_loads`, the
-//! button in the Design values window and the assistant's `room_loads` tool all run [`write`]:
-//! one model operation, one undo step, results as room parameters that schedules list.
+//! Room heating and cooling loads of the user's own model. The button in the Design values
+//! window and the assistant's `room_loads` tool run [`write`]: one model operation, one undo
+//! step, results as room parameters that schedules list. The command `mep.room_loads` only opens
+//! the window at that button.
 
 use std::sync::{Arc, Mutex};
 
@@ -16,6 +17,8 @@ use crate::units::{fmt_area_in_lang, fmt_num_lang};
 
 /// Most rooms the window lists; the schedule has them all.
 const LISTED: usize = 200;
+/// Frames the opened window may take to bring the button into view.
+const SEEK_FRAMES: u8 = 8;
 
 /// Parameter names in the interface language at the first run; later runs find them by guid.
 pub fn names() -> LoadParamNames {
@@ -68,13 +71,8 @@ pub fn run(ed: &mut Editor, only: Option<Vec<i64>>) -> Result<Arc<LoadsWritten>,
 
 pub fn register(a: &mut EditorApp) {
     a.register_command("mep.room_loads", |a| {
-        let r = run(&mut a.ed, None);
-        a.ed.status = Some(match &r {
-            Ok(w) => summary(w, a.sh.cat.lang),
-            Err(e) => e.clone(),
-        });
-        a.hvac_values.loads = Some((a.ed.revision, r));
         a.hvac_values.open = true;
+        a.hvac_values.seek_loads = SEEK_FRAMES;
     });
 }
 
@@ -104,16 +102,23 @@ pub(crate) fn section(
     last: &Option<(u64, Result<Arc<LoadsWritten>, String>)>,
     revision: u64,
     run_it: &mut bool,
+    seek: &mut u8,
 ) {
     let (cat, th) = (cx.cat, cx.th);
     let s = th.sem();
-    ui.horizontal_wrapped(|ui| {
+    let button = ui.horizontal_wrapped(|ui| {
         let (label, tip) = (cat.t("room_loads.run"), cat.t("room_loads.run_tip"));
         let b = ddc_ui::widgets::Button::primary(&label).tooltip(&tip, "");
         if b.show(ui, th).clicked() {
             *run_it = true;
         }
     });
+    if *seek > 0 {
+        *seek -= 1;
+        let now = egui::style::ScrollAnimation::none();
+        ui.scroll_to_rect_animation(button.response.rect, Some(egui::Align::TOP), now);
+        ui.ctx().request_repaint();
+    }
     let Some((at, r)) = last else {
         cx.text(ui, &cat.t("room_loads.intro"), s.text_secondary);
         return;

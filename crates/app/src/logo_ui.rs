@@ -28,16 +28,16 @@ pub fn decode(bytes: &[u8]) -> Result<Logo, LogoError> {
 
 /// Reads and decodes a picture file; a file over the size limit is refused before it is read.
 pub fn read_file(path: &Path) -> Result<Logo, LogoError> {
-    let len = std::fs::metadata(path).map_err(|_| LogoError::Corrupt)?.len();
+    let len = ddc_model::fs::metadata(path).map_err(|_| LogoError::Corrupt)?.len();
     if len > MAX_SOURCE_BYTES as u64 {
         return Err(LogoError::TooLarge);
     }
-    decode(&std::fs::read(path).map_err(|_| LogoError::Corrupt)?)
+    decode(&ddc_model::fs::read(path).map_err(|_| LogoError::Corrupt)?)
 }
 
 /// The default logo of new projects, as PNG bytes.
 pub fn load_default(dir: &Path) -> Option<Vec<u8>> {
-    let bytes = std::fs::read(dir.join(DEFAULT_FILE)).ok()?;
+    let bytes = ddc_model::fs::read(dir.join(DEFAULT_FILE)).ok()?;
     ddc_model::png_size(&bytes).map(|_| bytes)
 }
 
@@ -46,14 +46,14 @@ pub fn default_exists(dir: &Path) -> bool {
 }
 
 pub fn save_default(dir: &Path, png: &[u8]) -> std::io::Result<()> {
-    std::fs::create_dir_all(dir)?;
+    ddc_model::fs::create_dir_all(dir)?;
     let tmp: PathBuf = dir.join(format!("{DEFAULT_FILE}.tmp"));
-    std::fs::write(&tmp, png)?;
-    std::fs::rename(&tmp, dir.join(DEFAULT_FILE))
+    ddc_model::fs::write(&tmp, png)?;
+    ddc_model::fs::rename(&tmp, dir.join(DEFAULT_FILE))
 }
 
 pub fn clear_default(dir: &Path) {
-    let _ = std::fs::remove_file(dir.join(DEFAULT_FILE));
+    let _ = ddc_model::fs::remove_file(dir.join(DEFAULT_FILE));
 }
 
 /// A new project starts with the default logo when there is one. Not an undo step of its own

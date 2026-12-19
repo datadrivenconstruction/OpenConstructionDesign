@@ -2755,8 +2755,9 @@ fn draw_dist(
         if let Some(id) = distribute::opening_at(ed, d.cursor, 0.15) {
             if let Some(o) = ed.openings.iter().find(|o| o.id == id) {
                 if let Some(w) = ed.walls.iter().find(|w| w.id == o.wall) {
-                    let u = (w.b - w.a) * (1.0 / (w.b - w.a).len().max(1e-9));
-                    let c = w.a + u * (o.along + o.width / 2.0);
+                    let (a, b) = ddc_geom::arc::opening_axis(w.a, w.b, w.bulge, o.along, o.width);
+                    let u = (b - a) * (1.0 / (b - a).len().max(1e-9));
+                    let c = a + u * (o.along + o.width / 2.0);
                     p.circle_stroke(to_s(c), 8.0, Stroke::new(1.5, col));
                 }
             }
@@ -2769,9 +2770,6 @@ fn draw_dist(
     let Some(w) = ed.walls.iter().find(|w| w.id == wall) else {
         return;
     };
-    let l = (w.b - w.a).len().max(1e-9);
-    let u = (w.b - w.a) * (1.0 / l);
-    let n = v2(-u.y, u.x);
     let ht = ed
         .types
         .iter()
@@ -2781,7 +2779,10 @@ fn draw_dist(
     let red = t.ov().error;
     let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
     for (i, s) in slots.iter().enumerate() {
-        let a = w.a + u * s.along;
+        let (a, b) = ddc_geom::arc::opening_axis(w.a, w.b, w.bulge, s.along, width);
+        let u = (b - a) * (1.0 / (b - a).len().max(1e-9));
+        let n = v2(-u.y, u.x);
+        let a = a + u * s.along;
         let b = a + u * width;
         let c = if s.conflict.is_some() { red } else { col };
         let quad = vec![

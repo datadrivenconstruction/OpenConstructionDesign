@@ -16,6 +16,9 @@ use crate::step::surf::Surf;
 /// Faces and edges one file may hold.
 const MAX_FACES: usize = 100_000;
 const MAX_EDGES: usize = 1_000_000;
+/// Places tried for the axis or direction of a swept surface, and the largest net built for one.
+const MAX_GUESS: usize = 16;
+const MAX_NET: usize = 1_000_000;
 /// How far points may lie off their curves and surfaces, as a share of the size of the body.
 const FIT: f64 = 5e-4;
 
@@ -140,6 +143,7 @@ fn subtypes(recs: &[Rec]) -> Vec<&[Tok]> {
 }
 
 /// Knots of one spline direction as stored: distinct values with multiplicities.
+#[derive(Clone, PartialEq)]
 struct Knots {
     deg: usize,
     knots: Vec<f64>,
@@ -194,6 +198,130 @@ fn net(c: &mut Cur, n: usize, rational: bool) -> Res<Net> {
         }
     }
     Ok((p, rational.then_some(w)))
+}
+
+/// A curve that sweeps out a surface.
+#[derive(Clone)]
+struct Profile {
+    k: Knots,
+    p: Vec<V>,
+    w: Option<Vec<f64>>,
+}
+
+impl Profile {
+    /// The spline whose numbers start at `at` of the subtype `t`.
+    fn spline(t: &[Tok], (at, rational): (usize, bool)) -> Res<Profile> {
+        let mut c = Cur { t, i: at };
+        let deg = c.int()?;
+        c.small()?;
+        let n = c.int()?;
+        let k = Knots::read(&mut c, deg, n)?;
+        let (p, w) = net(&mut c, k.points(), rational)?;
+        Ok(Profile { k, p, w })
+    }
+
+    /// Whole ellipse around `o` from `x` over `y`.
+    fn ellipse(o: V, y: V, x: V) -> Profile {
+        let at = |(a, b): (f64, f64)| add(o, add(mul(x, a), mul(y, b)));
+        Profile { k: ring_knots(), p: RING.map(at).to_vec(), w: Some(ring_weights()) }
+    }
+
+    fn weight(&self, i: usize) -> f64 {
+        self.w.as_ref().map_or(1.0, |w| w[i])
+    }
+
+    /// Turned once around the axis through `o` along `d`.
+    fn turned(&self, o: V, d: V) -> Option<(Knots, Knots, Net)> {
+        let w = ring_weights();
+        let (mut p, mut ws) = (vec![], vec![]);
+        for (k, (a, b)) in RING.into_iter().enumerate() {
+            for (i, q) in self.p.iter().enumerate() {
+                let c = add(o, mul(d, dot(sub(*q, o), d)));
+                let r = sub(*q, c);
+                p.push(add(c, add(mul(r, a), mul(cross(d, r), b))));
+                ws.push(w[k] * self.weight(i));
+            }
+        }
+        Some((ring_knots(), self.k.clone(), (p, Some(ws))))
+    }
+
+    /// Moved along `d` as far as `pts` need.
+    fn moved(&self, d: V, pts: &[V]) -> Option<(Knots, Knots, Net)> {
+        let d = unit(d)?;
+        let span = |v: &[V]| v.iter().map(|p| dot(*p, d)).fold((f64::MAX, f64::MIN), |r, x| (r.0.min(x), r.1.max(x)));
+        let (own, all) = (span(&self.p), span(pts));
+        let (lo, hi) = (all.0 - own.1, all.1 - own.0);
+        let line = Profile {
+            k: Knots { deg: 1, knots: vec![0.0, 1.0], mults: vec![2.0, 2.0] },
+            p: vec![mul(d, lo), mul(d, hi)],
+            w: None,
+        };
+        (hi > lo).then(|| self.summed(&line, [0.0; 3]))?
+    }
+
+    /// Every point of one curve carried along the other: a(u) + b(v) - o.
+    fn summed(&self, b: &Profile, o: V) -> Option<(Knots, Knots, Net)> {
+        (self.p.len().checked_mul(b.p.len())? <= MAX_NET).then_some(())?;
+        let (mut p, mut w) = (vec![], vec![]);
+        for (i, x) in self.p.iter().enumerate() {
+            for (j, y) in b.p.iter().enumerate() {
+                p.push(sub(add(*x, *y), o));
+                w.push(self.weight(i) * b.weight(j));
+            }
+        }
+        let w = (self.w.is_some() || b.w.is_some()).then_some(w);
+        Some((self.k.clone(), b.k.clone(), (p, w)))
+    }
+
+    /// Straight lines between two curves of one parametrization.
+    fn ruled(&self, b: &Profile) -> Option<(Knots, Knots, Net)> {
+        if self.k != b.k || self.p.len() != b.p.len() {
+            return None;
+        }
+        let k = Knots { deg: 1, knots: vec![0.0, 1.0], mults: vec![2.0, 2.0] };
+        let p = self.p.iter().zip(&b.p).flat_map(|(a, b)| [*a, *b]).collect();
+        let ws = || (0..self.p.len()).flat_map(|i| [self.weight(i), b.weight(i)]).collect();
+        Some((self.k.clone(), k, (p, (self.w.is_some() || b.w.is_some()).then(ws))))
+    }
+}
+
+/// Control points of a whole circle as four quarters, on its axes.
+const RING: [(f64, f64); 9] = [
+    (1.0, 0.0),
+    (1.0, 1.0),
+    (0.0, 1.0),
+    (-1.0, 1.0),
+    (-1.0, 0.0),
+    (-1.0, -1.0),
+    (0.0, -1.0),
+    (1.0, -1.0),
+    (1.0, 0.0),
+];
+
+fn ring_knots() -> Knots {
+    Knots { deg: 2, knots: vec![0.0, 1.0, 2.0, 3.0, 4.0], mults: vec![3.0, 2.0, 2.0, 2.0, 3.0] }
+}
+
+fn ring_weights() -> Vec<f64> {
+    (0..9).map(|k| if k % 2 == 0 { 1.0 } else { FRAC_1_SQRT_2 }).collect()
+}
+
+/// Position of the bracket that closes the first one opened in `t`.
+fn closing(t: &[Tok]) -> Option<usize> {
+    let mut depth = 0;
+    for (i, x) in t.iter().enumerate() {
+        match x {
+            Tok::Open => depth += 1,
+            Tok::Close => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Positions right after a spline keyword that belongs to the subtype itself, not to a nested
@@ -507,13 +635,8 @@ impl<'a> Conv<'a> {
                 let back = first_flag(c.t)?;
                 let t = self.subtype(c.t)?;
                 let found = splines(t).first().copied();
-                let (at, rational) = found.ok_or_else(|| format!("curve {}", subtype_name(t)))?;
-                let mut c = Cur { t, i: at };
-                let deg = c.int()?;
-                c.small()?;
-                let n = c.int()?;
-                let k = Knots::read(&mut c, deg, n)?;
-                let (p, w) = net(&mut c, k.points(), rational)?;
+                let found = found.ok_or_else(|| format!("curve {}", subtype_name(t)))?;
+                let Profile { k, p, w } = Profile::spline(t, found)?;
                 let ids = p.into_iter().map(|p| P::Ref(self.point(p))).collect();
                 let mut parts = vec![
                     ("B_SPLINE_CURVE", vec![P::Real(k.deg as f64), P::List(ids)]),
@@ -687,6 +810,12 @@ impl<'a> Conv<'a> {
                         }
                     }
                 }
+                for (ku, kv, (p, w)) in self.swept(t, pts) {
+                    let id = self.grid(&ku, &kv, p, w, false);
+                    if Surf::read(&self.st, id, 1.0, self.tol).is_ok_and(|s| fits(&s, pts, self.tol)) {
+                        return Ok((id, back));
+                    }
+                }
                 Err(format!("surface spline {}", subtype_name(t)))
             }
             n => Err(format!("surface {}", n.trim_end_matches("-surface"))),
@@ -705,6 +834,86 @@ impl<'a> Conv<'a> {
         let kv = Knots::read(&mut c, dv, nv)?;
         let (nu, nv) = (ku.points(), kv.points());
         let (p, w) = net(&mut c, nu.checked_mul(nv).ok_or("spline too large")?, rational)?;
+        Ok(self.grid(&ku, &kv, p, w, by_v))
+    }
+
+    /// Candidates for a surface stored as curves and a motion: a curve turned about an axis or
+    /// moved along a line or a second curve, or lines between two curves. The order of the
+    /// fields differs between versions, so each is only taken when the edges of the face lie on it.
+    fn swept(&self, t: &'a [Tok], pts: &[V]) -> Vec<(Knots, Knots, Net)> {
+        let Some((curves, nums)) = self.parts(t) else { return vec![] };
+        let name = subtype_name(t);
+        let at = |i: usize| [nums[i], nums[i + 1], nums[i + 2]];
+        let full = |v: V| v.iter().any(|x| *x != 0.0) && v.iter().all(|x| x.is_finite());
+        let mut out = vec![];
+        match (name.as_str(), curves.as_slice()) {
+            ("rotsur" | "rot_spl_sur", [c]) => {
+                for i in 0..(nums.len() + 1).saturating_sub(6).min(MAX_GUESS) {
+                    if (len(at(i + 3)) - 1.0).abs() < 1e-6 {
+                        out.extend(c.turned(at(i), at(i + 3)));
+                    }
+                }
+            }
+            ("cylsur" | "cyl_spl_sur" | "extsur" | "ext_spl_sur", [c]) => {
+                for i in 0..(nums.len() + 1).saturating_sub(3).min(MAX_GUESS) {
+                    if full(at(i)) {
+                        out.extend(c.moved(at(i), pts));
+                    }
+                }
+            }
+            ("sumsur" | "sum_spl_sur", [a, b]) => {
+                for i in 0..(nums.len() + 1).saturating_sub(3).min(MAX_GUESS) {
+                    out.extend(a.summed(b, at(i)));
+                }
+            }
+            ("ruledsur" | "rule_sur", [a, b]) => out.extend(a.ruled(b)),
+            _ => {}
+        }
+        out
+    }
+
+    /// The curves stored directly inside a surface, and the other numbers beside them.
+    fn parts(&self, t: &'a [Tok]) -> Option<(Vec<Profile>, Vec<f64>)> {
+        let (mut curves, mut nums) = (vec![], vec![]);
+        let mut i = 1;
+        while i < t.len() {
+            match &t[i] {
+                Tok::Word(w) if w == "intcurve" => {
+                    let rest = &t[i..];
+                    let s = self.subtype(rest).ok()?;
+                    curves.push(Profile::spline(s, *splines(s).first()?).ok()?);
+                    i += closing(rest)?;
+                }
+                Tok::Word(w) if w == "ellipse" => {
+                    let mut c = Cur { t, i: i + 1 };
+                    let (o, n, x, k) = (c.v3().ok()?, c.v3().ok()?, c.v3().ok()?, c.num().ok()?);
+                    curves.push(Profile::ellipse(o, mul(cross(unit(n)?, x), k), x));
+                    i = c.i - 1;
+                }
+                // a straight line is only wanted as the second curve of a sum
+                Tok::Word(w) if w == "straight" => {
+                    let mut c = Cur { t, i: i + 1 };
+                    let (o, d) = (c.v3().ok()?, unit(c.v3().ok()?)?);
+                    let far = mul(d, 4.0 * self.size);
+                    let k = Knots { deg: 1, knots: vec![-1.0, 1.0], mults: vec![2.0, 2.0] };
+                    curves.push(Profile { k, p: vec![sub(o, far), add(o, far)], w: None });
+                    i = c.i - 1;
+                }
+                // the ends of a range belong to the curve before them
+                Tok::Flag(true) if matches!(t.get(i + 1), Some(Tok::Num(_) | Tok::Int(_))) => i += 1,
+                Tok::Open => i += closing(&t[i..])?,
+                Tok::Num(v) => nums.push(*v),
+                Tok::Int(v) => nums.push(*v as f64),
+                _ => {}
+            }
+            i += 1;
+        }
+        Some((curves, nums))
+    }
+
+    /// Surface over a net of points; `by_v`: they run along u, one row per v.
+    fn grid(&mut self, ku: &Knots, kv: &Knots, p: Vec<V>, w: Option<Vec<f64>>, by_v: bool) -> u64 {
+        let (nu, nv) = (ku.points(), kv.points());
         let at = |u: usize, v: usize| if by_v { v * nu + u } else { u * nv + v };
         let ids: Vec<u64> = p.into_iter().map(|p| self.point(p)).collect();
         let grid = |f: &dyn Fn(usize) -> P| {
@@ -712,7 +921,7 @@ impl<'a> Conv<'a> {
         };
         let rows = grid(&|k| P::Ref(ids[k]));
         let w = w.map(|w| grid(&|k| P::Real(w[k])));
-        Ok(self.patch(&ku, &kv, rows, w))
+        self.patch(ku, kv, rows, w)
     }
 
     fn patch(&mut self, ku: &Knots, kv: &Knots, rows: P, w: Option<P>) -> u64 {
@@ -748,17 +957,6 @@ impl<'a> Conv<'a> {
         if hi <= lo {
             return Err("surface elliptic cone without height".into());
         }
-        const RING: [(f64, f64); 9] = [
-            (1.0, 0.0),
-            (1.0, 1.0),
-            (0.0, 1.0),
-            (-1.0, 1.0),
-            (-1.0, 0.0),
-            (-1.0, -1.0),
-            (0.0, -1.0),
-            (1.0, -1.0),
-            (1.0, 0.0),
-        ];
         let (mut rows, mut ws) = (vec![], vec![]);
         for (k, (cx, cy)) in RING.into_iter().enumerate() {
             let mut row = vec![];
@@ -770,11 +968,7 @@ impl<'a> Conv<'a> {
             let w = if k % 2 == 0 { 1.0 } else { FRAC_1_SQRT_2 };
             ws.push(nums(&[w, w]));
         }
-        let ku = Knots {
-            deg: 2,
-            knots: vec![0.0, 1.0, 2.0, 3.0, 4.0],
-            mults: vec![3.0, 2.0, 2.0, 2.0, 3.0],
-        };
+        let ku = ring_knots();
         let kv = Knots { deg: 1, knots: vec![lo, hi], mults: vec![2.0, 2.0] };
         Ok(self.patch(&ku, &kv, P::List(rows), Some(P::List(ws))))
     }

@@ -205,6 +205,7 @@ impl Model {
     /// an empty one so the steps above and below keep their order; undoing the revert restores
     /// it. Fails without any change unless [`Model::revert_check`] says `Ready`.
     pub fn revert_op(&mut self, seq: i64) -> Result<(), Error> {
+        self.cold_index()?;
         let (check, inv, mine) = self.revert_plan(seq)?;
         if check != RevertCheck::Ready {
             return Err(Error::Invalid(format!("revert refused: {check:?}")));
@@ -269,6 +270,7 @@ impl Model {
             new: None,
         };
         log(&tx, "revert", 0, meta, &back)?;
+        crate::regen::seal(&tx, &self.regen, true)?;
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();

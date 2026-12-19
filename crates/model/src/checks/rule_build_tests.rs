@@ -95,6 +95,22 @@ fn a_room_without_a_door_is_named_and_a_door_clears_it() {
 }
 
 #[test]
+fn the_shipped_packs_are_not_parsed_again_for_a_check_a_default_or_a_tag() {
+    use crate::checks::norm_pack::{PackSet, PARSED};
+    let mut b = base();
+    b.closed();
+    b.room((5.0, 4.0));
+    b.m.set_project_country("de").unwrap();
+    PackSet::shipped();
+    let before = PARSED.with(|n| n.get());
+    assert_eq!(b.rule("room_no_door", &CheckScope::All).len(), 1);
+    assert!(!crate::checks::norms::starter_pack().unwrap().is_empty());
+    let level = b.m.level_list().unwrap()[0].0;
+    let _ = (b.m.design_defaults(), b.m.plan_room_finishes(level));
+    assert_eq!(PARSED.with(|n| n.get()), before);
+}
+
+#[test]
 fn rooms_out_of_scope_and_models_without_rooms_say_nothing() {
     let mut b = base();
     b.closed();

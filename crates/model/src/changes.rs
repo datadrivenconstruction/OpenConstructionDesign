@@ -46,6 +46,35 @@ pub(crate) struct Tracker {
     written: HashMap<Arc<str>, u64>,
     /// First number this tracker gave out: no other connection of the process shares it.
     origin: u64,
+    /// The state plans are drawn from, the one sections are: see [`crate::Model::drawn_rev`].
+    drawn: [u64; 2],
+    /// `drawn` before the first row of the open transaction.
+    drawn_before: Option<[u64; 2]>,
+    /// Last number given to a state: none is used twice.
+    last_drawn: u64,
+    /// Rows the update hook reported.
+    noted: u64,
+}
+
+/// What a drawing is made of, for [`crate::Model::drawn_rev`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Drawn {
+    /// Plans: with the tags, dimensions and notes placed on them.
+    Plan,
+    /// Sections, elevations and the bodies they show.
+    Bodies,
+}
+
+/// Tables no plan, section or elevation is drawn from: the undo log, the assistant's records, the
+/// lists of sheets and the saved view lines (a section is drawn from the line it is given).
+fn sheet_only(t: &str) -> bool {
+    matches!(t, "op" | "ai_chat" | "ai_audit" | "sheet_rev" | "sheet_schedule" | "sheet_set" | "sheet_set_item" | "view_def")
+}
+
+/// Tables only plans are drawn from: tags and dimensions, and the sheets, for the scale and the
+/// standard of the notes on a view.
+fn plan_only(t: &str) -> bool {
+    matches!(t, "dim" | "sheet" | "viewport")
 }
 
 /// Placed drawings, written by the app outside the undo journal: their own change kind.
@@ -130,9 +159,18 @@ impl Tracker {
             self.tx_deleted.insert(t.clone());
         }
         self.pending.push((t, rowid));
+        if !sheet_only(table) {
+            self.drawn_before.get_or_insert(self.drawn);
+            self.last_drawn += 1;
+            self.drawn[0] = self.last_drawn;
+            if !plan_only(table) {
+                self.drawn[1] = self.last_drawn;
+            }
+        }
     }
     fn commit(&mut self) {
         self.txn += 1;
+        self.drawn_before = None;
         let mut pending = std::mem::take(&mut self.pending);
         // the assistant chat and audit log are kept beside the model, not in it: writing them
         // (a turn, a key scrub of old rows) must not move the head
@@ -174,6 +212,9 @@ impl Tracker {
     }
     fn rollback(&mut self) {
         self.txn += 1;
+        if let Some(d) = self.drawn_before.take() {
+            self.drawn = d;
+        }
         self.pending.clear();
         self.tx_tables.clear();
         self.tx_deleted.clear();
@@ -327,6 +368,9 @@ pub(crate) fn install(db: &mut rusqlite::Connection) -> rusqlite::Result<Arc<Mut
     }))?;
     let h = t.clone();
     db.update_hook(Some(move |a: Action, db: &str, table: &str, rowid: i64| {
+        if let Ok(mut g) = h.lock() {
+            g.noted += 1;
+        }
         if db != "main" || table.starts_with("sqlite_") {
             return;
         }
@@ -473,6 +517,14 @@ impl crate::Model {
     /// the session that wrote it.
     pub(crate) fn change_session(&self) -> i64 {
         self.tracker.lock().map_or(0, |t| t.id)
+    }
+
+    /// Names the model state a drawing is made from: equal numbers, equal drawings. Writing the
+    /// saved view lines does not move it, sheets move only the plans, and a rollback brings the old one back. The second number
+    /// counts the writes the update hook does not see (tables without row numbers).
+    pub(crate) fn drawn_rev(&self, of: Drawn) -> Option<(u64, i64)> {
+        let t = self.tracker.lock().ok()?;
+        Some((t.drawn[of as usize], self.db.total_changes() as i64 - t.noted as i64))
     }
 
     /// Number of the last change-journal entry.

@@ -19,7 +19,7 @@ pub(crate) mod stairs;
 pub mod fitting;
 
 #[cfg(test)]
-mod big_model;
+pub(crate) mod big_model;
 #[cfg(test)]
 mod budget;
 #[cfg(test)]

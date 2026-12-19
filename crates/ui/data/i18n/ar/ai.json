@@ -369,5 +369,6 @@
  "ai.simple.detect_tip": "يبحث على هذا الحاسوب فقط عن Ollama (المنفذ 11434) وLM Studio (المنفذ 1234). لا يُرسل شيء إلى الإنترنت.",
  "ai.simple.detecting": "جارٍ البحث عن خوادم محلية…",
  "ai.simple.local_none": "لم يُعثر على خادم في المنفذين 11434 أو 1234. شغّل Ollama أو LM Studio ثم ابحث مجددًا.",
- "ai.simple.local_no_models": "{server} يعمل لكن لا نماذج فيه بعد. نزّل نموذجًا في {server} ثم ابحث مجددًا."
+ "ai.simple.local_no_models": "{server} يعمل لكن لا نماذج فيه بعد. نزّل نموذجًا في {server} ثم ابحث مجددًا.",
+ "ai.tool.underlay_on_sheets": "الخلفيات على اللوحات"
 }

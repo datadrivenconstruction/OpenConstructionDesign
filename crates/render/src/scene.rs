@@ -30,9 +30,10 @@ pub fn is_datum(tag: u32) -> bool {
 /// A plain face tag with this bit is shaded with its interpolated corner normals (round bodies).
 pub const TAG_SMOOTH: u32 = 0x8000;
 
-/// A colour face tag (`TAG_RGB`, not foliage) with this bit, the lowest blue one, is shaded with
-/// its corner normals; flat colour faces have it cleared (`flat_tag`).
-pub const TAG_RGB_SMOOTH: u32 = 1;
+/// A colour face tag (`TAG_RGB`, not foliage) with this bit, the third blue one (the two below
+/// carry the wood grain, `grain`), is shaded with its corner normals; flat colour faces have it
+/// cleared (`flat_tag`).
+pub const TAG_RGB_SMOOTH: u32 = 4;
 
 /// A colour face (`TAG_RGB`, maybe translucent), not foliage or a flag tag.
 pub fn is_rgb_face(tag: u32) -> bool {
@@ -610,6 +611,16 @@ mod foliage_tests {
                     .unwrap_or_else(|e| panic!("{name} {}: {e}", ep.name));
             }
         }
+    }
+
+    /// Vertices are shared between faces: what `vs_real` says of a whole face goes out flat, a
+    /// blended value would draw bands along the edges of the triangles.
+    #[test]
+    fn realistic_face_data_is_flat() {
+        assert!(include_str!("mesh.wgsl").contains("@location(7) @interpolate(flat) face: vec3<f32>"));
+        let real = include_str!("realistic.wgsl");
+        let vs = &real[real.find("fn vs_real").unwrap()..real.find("fn surface_uv").unwrap()];
+        assert!(vs.contains("o.face") && !vs.contains("o.uv"));
     }
 
     /// Lit shaded faces are tone mapped with the neutral curve and lit by the sky uniform, not

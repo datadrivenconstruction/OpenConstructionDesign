@@ -505,6 +505,30 @@ fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
     )? > 0)
 }
 
+/// Parsed family definitions by their text. The text alone decides the result, so an entry never
+/// goes stale; the store is emptied when it holds too much text.
+fn parsed(def: String) -> Result<Arc<Family>, Error> {
+    const MOST: usize = 16 << 20;
+    static FAMS: Mutex<Option<(HashMap<String, Arc<Family>>, usize)>> = Mutex::new(None);
+    if let Some((all, _)) = &*FAMS.lock().unwrap_or_else(|e| e.into_inner()) {
+        if let Some(f) = all.get(&def) {
+            return Ok(f.clone());
+        }
+    }
+    // a text the parser refuses still shows what is sound in it
+    let f = Family::parse(&def).or_else(|e| repair::sound(&def).map(|s| s.0).ok_or(e));
+    let f = Arc::new(f.map_err(fam_err)?);
+    let mut g = FAMS.lock().unwrap_or_else(|e| e.into_inner());
+    let (all, held) = g.get_or_insert_with(Default::default);
+    if *held + def.len() > MOST {
+        all.clear();
+        *held = 0;
+    }
+    *held += def.len();
+    all.insert(def, f.clone());
+    Ok(f)
+}
+
 /// Parsed families and types for the duration of one pass.
 #[derive(Default)]
 struct Cache {
@@ -519,14 +543,11 @@ impl Cache {
             return Ok(f.clone());
         }
         let def: String = db
-            .query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| {
-                r.get(0)
-            })
+            .prepare_cached("SELECT def FROM comp_family WHERE id=?1")?
+            .query_row([id], |r| r.get(0))
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no component family {id}")))?;
-        // a text the parser refuses still shows what is sound in it
-        let f = Family::parse(&def).or_else(|e| repair::sound(&def).map(|s| s.0).ok_or(e));
-        let f = Arc::new(f.map_err(fam_err)?);
+        let f = parsed(def)?;
         self.fams.insert(id, f.clone());
         Ok(f)
     }
@@ -540,11 +561,8 @@ impl Cache {
             return Ok((self.family(db, fid)?, v));
         }
         let (fid, vals): (i64, String) = db
-            .query_row(
-                "SELECT family, vals FROM comp_type WHERE id=?1",
-                [id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
+            .prepare_cached("SELECT family, vals FROM comp_type WHERE id=?1")?
+            .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no component type {id}")))?;
         let f = self.family(db, fid)?;
@@ -594,13 +612,16 @@ struct Row {
     /// z of the slab top or ceiling bottom.
     face_z: Option<f64>,
     tilt: Option<[f64; 4]>,
+    /// Width of the opening it fills; None for any other component.
+    fills: Option<f64>,
 }
 
 const ROW_SQL: &str =
     "SELECT c.id, c.level, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), c.x, c.y, c.z, c.rotation, c.mirror, \
      c.host_wall, c.host_slab, c.host_ceiling, l.elevation, \
      w.ax, w.ay, w.bx, w.by, w.bulge, wl.elevation + w.base_offset, \
-     sl.elevation + s.offset, cl.elevation + ce.height, c.tilt \
+     sl.elevation + s.offset, cl.elevation + ce.height, c.tilt, \
+     (SELECT o.width FROM opening_comp f JOIN opening o ON o.id=f.opening WHERE f.comp=c.id) \
      FROM comp c JOIN level l ON l.id=c.level \
      LEFT JOIN wall w ON w.id=c.host_wall LEFT JOIN level wl ON wl.id=w.level \
      LEFT JOIN slab s ON s.id=c.host_slab LEFT JOIN level sl ON sl.id=s.level \
@@ -656,6 +677,7 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
             wall,
             face_z,
             tilt: tilt_parse(r.get(21)?),
+            fills: r.get(22)?,
         }))
     };
     let it = match arg {
@@ -678,7 +700,9 @@ fn placement(r: &Row) -> Option<Placement> {
                 ((a.0 + t.0 * r.x, a.1 + t.1 * r.x), t)
             } else {
                 let ax = ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()).ok()?;
-                let (p, t) = (ax.point_at(r.x), ax.tangent_at(r.x));
+                // a door or window stands in its hole, on the chord; the rest follows the arc
+                let p = r.fills.map_or_else(|| ax.point_at(r.x), |w| ax.chord_point(r.x, w));
+                let t = ax.tangent_at(r.x);
                 ((p.x, p.y), (t.x, t.y))
             };
             let n = (-t.1, t.0);

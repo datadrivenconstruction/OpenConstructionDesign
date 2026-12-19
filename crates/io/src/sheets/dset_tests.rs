@@ -23,6 +23,8 @@ pub(super) fn catalog(lang: &str) -> BTreeMap<String, String> {
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/type_dialog.json")),
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/data_export.json")),
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/sheets_issue.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/sched_columns.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/doc_text.json")),
             ]
         };
     }
@@ -70,6 +72,22 @@ fn tables(made: &Made) -> impl Fn(&str) -> Option<Table> {
         "doors" => Some(schedule(k, d)),
         "windows" => Some(schedule(k, w)),
         _ => None,
+    }
+}
+
+/// A table is never split so that one row stands alone, before or after the cut.
+#[test]
+fn a_split_table_keeps_two_rows_on_each_part() {
+    let reg = Region::of("iso", "A3").unwrap();
+    let text = |k: &str| k.to_string();
+    let t = |n: usize| Table { title: "T".into(), header: vec!["A".into()], rows: (0..n).map(|i| vec![i.to_string()]).collect(), swatches: vec![] };
+    for n in 2..140 {
+        let flow = vec![("big".to_string(), t(90)), ("t".to_string(), t(n))];
+        for p in flow_tables(&flow, &reg, &text) {
+            if let (_, Some(r)) = page_key(&p.key) {
+                assert!(r.len() >= 2, "{n}: {}", p.key);
+            }
+        }
     }
 }
 
@@ -1008,7 +1026,7 @@ fn area_schedule_equals_the_model_areas_by_each_method() {
             .unwrap();
         let t = super::dset_area::areas(&m, &text).unwrap();
         let last = t.rows.last().unwrap();
-        let got = number(&last[4]);
+        let got = number(last.last().unwrap());
         assert!((got - want).abs() < 0.006 * floors as f64, "{pack}: table {got} vs model {want}");
         // every storey has its rows and a storey total
         for lv in 1..=floors {
@@ -1054,6 +1072,34 @@ fn drawing_set_has_every_storey_section_elevation_and_the_new_schedules() {
     }
     assert_eq!(rows.get("areas"), Some(&areas.rows.len()), "{rows:?}");
     assert_eq!(rows.get("finishes"), Some(&fin.rows.len()), "{rows:?}");
+}
+
+/// A draft gone wrong: a small house, a hall a hundred kilometres wide beside it, axes as long and
+/// a dozen storeys. The set is planned and drawn with as many marks as sheets hold, not as many as
+/// the extent asks for.
+#[test]
+fn a_model_kilometres_wide_is_drawn_with_few_marks() {
+    let (mut m, made) = building(1).unwrap();
+    let (lv, wt) = (made.levels[0], made.wall_type);
+    let pts = [(1e3, 0.0), (1e5, 0.0), (1e5, 1e5), (1e3, 1e5)];
+    let walls: Vec<WallSpec> = (0..4)
+        .map(|k| WallSpec { a: pts[k], b: pts[(k + 1) % 4], level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .collect();
+    m.add_walls(&walls).unwrap();
+    m.add_room(&ddc_model::RoomSpec { level: lv, name: "Hall".into(), number: "1".into(), point: (2e3, 2e3), height: 2.5 }).unwrap();
+    m.add_grid(&GridSpec::line("Z", (500.0, -1e5), (500.0, 1e5))).unwrap();
+    for k in 0..12 {
+        m.add_level(&format!("Upper {k}"), 10.0 + 3.0 * f64::from(k)).unwrap();
+    }
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let ctx = ctx_for(&text, &sched);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    for id in m.apply_drawing_set(&p.plan).unwrap().sheets {
+        let n = compose_sheet(&m, id, &ctx).unwrap().drawing.marks.len();
+        assert!(n < 60_000, "{}: {n} marks", m.sheet(id).unwrap().name);
+    }
 }
 
 fn form(m: &mut Model, lv: i64, r: [f64; 4], z: (f64, f64)) {

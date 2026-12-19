@@ -1,0 +1,33 @@
+{
+ "name": "Kitchen base unit with drawers and worktop",
+ "category": "casework",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 900},
+  {"name": "D", "type": "length", "default": 600},
+  {"name": "H", "type": "length", "default": 870},
+  {"name": "Drawers", "type": "int", "default": 3, "min": 1, "max": 5},
+  {"name": "T", "type": "length", "default": 18},
+  {"name": "Top", "type": "length", "default": 38},
+  {"name": "Pull", "type": "length", "default": 0, "scope": "instance", "min": 0, "max": 450},
+  {"name": "Front", "type": "material", "default": "White lacquer"},
+  {"name": "Body", "type": "material", "default": "White melamine"},
+  {"name": "Plinth", "type": "length", "default": 120},
+  {"name": "FH", "type": "length", "formula": "(H - Plinth) / Drawers"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", 0, "W/2", "D"]}, "z": [0, "H+Top"], "mat": "Body", "detail": "coarse"},
+  {"name": "Sides", "extrude": {"rect": ["-W/2", 22, "-W/2+T", "D"]}, "z": ["Plinth", "H"], "pattern": "array(2, W - T, 0mm, 0mm)", "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Bottom", "extrude": {"rect": ["-W/2+T", 22, "W/2-T", "D"]}, "z": ["Plinth", "Plinth+T"], "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Back", "extrude": {"rect": ["-W/2+T", "D-8mm", "W/2-T", "D"]}, "z": ["Plinth", "H"], "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Worktop", "extrude": {"rrect": ["-W/2", -20, "W/2", "D", 3]}, "z": ["H", "H+Top"], "round": [3], "material": "Oak block", "detail": ["medium", "fine"]},
+  {"name": "PlinthBoard", "extrude": {"rect": ["-W/2", 60, "W/2", 75]}, "z": [0, "Plinth"], "mat": "Front", "detail": ["medium", "fine"]},
+  {"name": "Fronts", "extrude": {"rect": ["-W/2+2mm", "-Pull", "W/2-2mm", "20mm-Pull"]}, "z": ["Plinth+2mm", "Plinth+FH-2mm"], "chamfer": "1mm", "pattern": "array(Drawers, 0mm, 0mm, FH)", "mat": "Front", "detail": ["medium", "fine"]},
+  {"name": "DrawerBoxes", "extrude": {"frame": ["-W/2+T+13mm", "22mm-Pull", "W/2-T-13mm", "D-60mm-Pull", 13]}, "z": ["Plinth+30mm", "Plinth+FH-60mm"], "pattern": "array(Drawers, 0mm, 0mm, FH)", "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "DrawerBottoms", "extrude": {"rect": ["-W/2+T+14mm", "23mm-Pull", "W/2-T-14mm", "D-61mm-Pull"]}, "z": ["Plinth+30mm", "Plinth+38mm"], "pattern": "array(Drawers, 0mm, 0mm, FH)", "mat": "Body", "detail": ["medium", "fine"]},
+  {"name": "Handles", "sweep": {"circle": [0, 0, 5]}, "path": [["-W/4", "-Pull", "Plinth+FH-50mm"], ["-W/4", "-32mm-Pull", "Plinth+FH-50mm"], ["W/4", "-32mm-Pull", "Plinth+FH-50mm"], ["W/4", "-Pull", "Plinth+FH-50mm"]], "bend": 8, "pattern": "array(Drawers, 0mm, 0mm, FH)", "material": "Brushed steel", "detail": ["medium", "fine"]},
+  {"name": "Feet", "extrude": {"circle": ["-W/2+60mm", 100, 16]}, "z": [0, "Plinth"], "pattern": "grid(2, 2, W - 120mm, D - 160mm)", "material": "Black plastic", "detail": "fine"}
+ ],
+ "sizes": {"params": ["W", "Drawers"], "rows": {"W450 4 drawers": [450, 4], "W600 3 drawers": [600, 3], "W900 2 drawers": [900, 2], "W1200 3 drawers": [1200, 3]}}
+}

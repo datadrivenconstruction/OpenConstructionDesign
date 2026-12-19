@@ -1149,7 +1149,7 @@ fn pick(
         })
     } else {
         d.set_title(l(lang, "xlw.import_from_a_workbook"))
-            .pick_file()
+            .pick_file_for("data.import_xlsx")
     }
 }
 
@@ -1536,6 +1536,12 @@ impl EditorApp {
             return;
         }
         match o {
+            // a download is out of reach: no link to it and nothing to open
+            Outcome::Done if crate::web_files::in_browser() => {
+                let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                self.ed.status = Some(self.sh.cat.tf("data_export.web.saved", &[("file", &file)]));
+                crate::help::tutorial::note_xlsx_exported();
+            }
             Outcome::Done => {
                 let t = l(lang, if again { "xlw.workbook_updated" } else { "xlw.saved" });
                 self.ed.status = Some(format!("{t}: {}", path.display()));
@@ -3653,6 +3659,40 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
         panic!("worker did not finish");
+    }
+
+    /// In the page the book is a download, and the same book reads back through the file dialog.
+    #[test]
+    fn the_page_downloads_the_book_and_reads_it_back() {
+        crate::web_files::play(true);
+        crate::web_files::downloaded();
+        let mut app = EditorApp::new(editor_with_walls(), None, "test".into());
+        assert!(app.run("data.export_xlsx") && app.xlsx_card.is_some(), "the scope card asks first");
+        let mut card = app.xlsx_card.take().unwrap();
+        assert!(app.xlsx_export_scoped(&mut card));
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut frames = |app: &mut EditorApp| {
+            for _ in 0..6 {
+                crate::jobs::run_later();
+                let _ = ctx.run(egui::RawInput::default(), |c| app.xlsx_job_ui(c));
+                crate::file_pick::frame(app, &ctx);
+            }
+        };
+        frames(&mut app);
+        let got = crate::web_files::downloaded();
+        assert_eq!(got.len(), 1, "{:?}", app.ed.status);
+        assert!(got[0].0.ends_with(".xlsx") && got[0].1.starts_with(b"PK"), "{}", got[0].0);
+        assert!(app.xlsx.is_none(), "no link to a file out of reach");
+        let dir = std::env::temp_dir().join(format!("ddc_web_xlsx_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let book = dir.join("book.xlsx");
+        std::fs::write(&book, &got[0].1).unwrap();
+        crate::file_pick::answer(&mut app, "data.import_xlsx", vec![book.clone()]);
+        assert!(app.xlsx_load.is_some(), "the chosen book is read");
+        crate::web_files::play(false);
+        let _ = std::fs::remove_file(&book);
+        let _ = std::fs::remove_dir(&dir);
     }
 
     #[test]

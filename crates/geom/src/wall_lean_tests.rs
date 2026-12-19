@@ -267,12 +267,35 @@ fn door_in_leaning_arc_wall_matches_the_cut() {
     let cut = ring_meshes(&st, QUARTER, &l, &base, None, &[door], tol)[0].1.volume();
     let removed = openings_volume(&l, h, -t / 2.0, t / 2.0, &[door], arc_of(&st, QUARTER));
     assert!(close(whole - cut, removed, 2e-3), "{} vs {removed}", whole - cut);
-    // the opening's section is turned about the centre: more removed outside than inside
+    // between the circles of the faces the hole is deeper than through a straight wall
     let flat = openings_volume(&l, h, -t / 2.0, t / 2.0, &[door], None);
     assert!(removed > 0.0 && (removed - flat).abs() > 1e-6);
     // a fill point turns within its radial plane
     let q = tilt(&st, QUARTER, &l, v3(3.0, 4.0, 1.5), 0.0);
     assert!(v2(q.x, q.y).cross(v2(3.0, 4.0)).abs() < 1e-12);
+}
+
+#[test]
+fn a_hole_in_a_leaning_arc_wall_takes_its_quantity_from_every_layer() {
+    let (h, tol) = (3.0, Tol::default());
+    for (r, sweep, width, lean) in [(1.8, 2.0f64, 1.0, 6f64), (1.8, -2.0, 1.0, 6.0), (6.0, 1.0, 1.4, -8.0)] {
+        let mut st = strip(v2(r, 0.0), v2(sweep.cos(), sweep.sin()) * r, 0.3, h);
+        st.layers = vec![Layer::new(0.1), Layer::new(0.2)];
+        let bulge = (sweep / 4.0).tan();
+        let l = Lean::new(lean.to_radians(), 1.0);
+        let o = Opening { along: r * sweep.abs() / 2.0 - width / 2.0, width, sill: 0.9, height: 1.2 };
+        let joined = crate::arc::arc_walls(&[st.clone()], &[bulge], tol).unwrap();
+        let rings = &joined.rings[0];
+        let b = st.bounds();
+        for k in 0..2 {
+            let solid = |ops: &[Opening]| -> f64 {
+                ring_meshes(&st, bulge, &l, &rings[k..=k], None, ops, tol).iter().map(|m| m.1.volume()).sum()
+            };
+            let lost = solid(&[]) - solid(&[o]);
+            let want = openings_volume(&l, h, b[k], b[k + 1], &[o], arc_of(&st, bulge));
+            assert!((lost - want).abs() < CHORD_SAG * width * 1.2, "r {r} {sweep} layer {k}: {lost} vs {want}");
+        }
+    }
 }
 
 #[test]

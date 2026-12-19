@@ -1,0 +1,27 @@
+{
+ "name": "Pendant lamp with spun shade",
+ "category": "lighting",
+ "host": "ceiling",
+ "unit": "mm",
+ "params": [
+  {"name": "D", "type": "length", "default": 450},
+  {"name": "H", "type": "length", "default": 280},
+  {"name": "Drop", "type": "length", "default": 1200, "scope": "instance"},
+  {"name": "Shade", "type": "material", "default": "Matt black"},
+  {"name": "Metal", "type": "material", "default": "Brushed brass"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": [0, 0, "D/2"]}, "z": ["-Drop-H", "-Drop"], "mat": "Shade", "detail": "coarse"},
+  {"name": "ShadeShell", "revolve": {"poly": [[30, "-Drop"], ["D*0.18", "-Drop-10mm"], ["D*0.36", "-Drop-H*0.35"], ["D/2", "-Drop-H"], ["D/2-3mm", "-Drop-H"], ["D*0.36-3mm", "-Drop-H*0.35-2mm"], ["D*0.18-3mm", "-Drop-13mm"], [30, "-Drop-3mm"]]}, "mat": "Shade", "detail": ["medium", "fine"]},
+  {"name": "Canopy", "extrude": {"circle": [0, 0, 60]}, "z": [-28, 0], "round": [5], "mat": "Metal", "detail": ["medium", "fine"]},
+  {"name": "Cord", "extrude": {"circle": [0, 0, 5]}, "z": ["-Drop+40mm", -28], "material": "Black rubber", "detail": ["medium", "fine"]},
+  {"name": "Socket", "extrude": {"circle": [0, 0, 31]}, "z": ["-Drop-70mm", "-Drop+40mm"], "round": [4], "mat": "Metal", "detail": ["medium", "fine"]},
+  {"name": "Bulb", "revolve": {"poly": [[0, "-Drop-70mm"], [14, "-Drop-72mm"], [30, "-Drop-110mm"], [26, "-Drop-135mm"], [0, "-Drop-145mm"]]}, "material": "Opal glass", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"circle": [0, 0, "D/2"]},
+  {"line": ["-D/2", 0, "D/2", 0]},
+  {"line": [0, "-D/2", 0, "D/2"]}
+ ],
+ "sizes": {"params": ["D", "H"], "rows": {"D300": [300, 200], "D450": [450, 280], "D700": [700, 400]}}
+}

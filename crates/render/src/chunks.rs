@@ -520,21 +520,23 @@ pub fn tri_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
         }
         return;
     }
+    let grain = crate::grain::axes(m);
+    let axis = |i: usize| grain.as_ref().map_or(0, |g| g[i]);
     if let Some(ns) = crate::shade::corner_normals(m) {
         let tag = crate::shade::smooth_tag(m.tag);
-        for (t, n) in m.triangles.iter().zip(&ns) {
+        for (i, (t, n)) in m.triangles.iter().zip(&ns).enumerate() {
             for k in 0..3 {
                 out.push(Vertex {
                     pos: m.positions[t[k] as usize],
                     normal: n[k].into(),
                     element: m.element,
-                    tag,
+                    tag: tag ^ axis(i),
                 });
             }
         }
         return;
     }
-    for t in &m.triangles {
+    for (i, t) in m.triangles.iter().enumerate() {
         let p = t.map(|i| Vec3::from(m.positions[i as usize]));
         let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
         for q in p {
@@ -542,7 +544,7 @@ pub fn tri_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
                 pos: q.into(),
                 normal: n.into(),
                 element: m.element,
-                tag: crate::scene::flat_tag(m.tag),
+                tag: crate::scene::flat_tag(m.tag) ^ axis(i),
             });
         }
     }

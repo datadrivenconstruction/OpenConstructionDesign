@@ -12,6 +12,8 @@ pub enum Curve {
     Superellipse,
     Egg,
     Rrect,
+    /// Regular polygon.
+    Ngon,
 }
 
 impl Curve {
@@ -21,6 +23,7 @@ impl Curve {
             "superellipse" => Curve::Superellipse,
             "egg" => Curve::Egg,
             "rrect" => Curve::Rrect,
+            "ngon" => Curve::Ngon,
             _ => return None,
         })
     }
@@ -31,19 +34,20 @@ impl Curve {
             Curve::Superellipse => "superellipse(cx, cy, rx, ry, n), n from 1.2 to 20, 2 is an ellipse",
             Curve::Egg => "egg(cx, cy, width, length, k), k from -0.4 to 0.4, above 0 narrows towards +y",
             Curve::Rrect => "rrect(x0, y0, x1, y1, r)",
+            Curve::Ngon => "ngon(cx, cy, across, n): n sides, `across` from flat to flat, a flat at the bottom",
         }
     }
 
     pub fn arity(self) -> usize {
         match self {
-            Curve::Ellipse => 4,
+            Curve::Ellipse | Curve::Ngon => 4,
             _ => 5,
         }
     }
 
     /// The last value of these is a plain number, not a length.
     pub fn last_is_number(self) -> bool {
-        matches!(self, Curve::Superellipse | Curve::Egg)
+        matches!(self, Curve::Superellipse | Curve::Egg | Curve::Ngon)
     }
 
     /// Counter-clockwise outline; `n` is the number of segments per turn.
@@ -77,6 +81,19 @@ impl Curve {
         }
         if v[2] <= 1e-9 || v[3] <= 1e-9 {
             return Err(bad());
+        }
+        if self == Curve::Ngon {
+            if !(3.0..=200.0).contains(&v[3]) || (v[3] - v[3].round()).abs() > 1e-6 {
+                return Err(format!("a regular polygon has 3 to 200 sides, a whole number: {}", self.usage()));
+            }
+            let half = std::f64::consts::PI / v[3].round();
+            let r = v[2] / 2.0 / half.cos();
+            return Ok((0..v[3].round() as usize)
+                .map(|k| {
+                    let t = half * (2 * k + 1) as f64 - FRAC_PI_2;
+                    v2(v[0] + r * t.cos(), v[1] + r * t.sin())
+                })
+                .collect());
         }
         match self {
             Curve::Superellipse => {
@@ -116,7 +133,8 @@ impl Curve {
     }
 }
 
-/// Outline moved inwards by `d`, same vertex count; `None` when an edge would vanish or turn over.
+/// Outline moved inwards by `d`, same vertex count. Edges that vanish on the way (the arc of a
+/// corner no larger than `d`) close to one point; `None` when nothing is left.
 pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
     if d <= 0.0 {
         return Some(p.to_vec());
@@ -136,7 +154,40 @@ pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
         let j = (k + 1) % n;
         (out[j] - out[k]).dot(p[j] - p[k]) > 0.0
     });
-    (kept && poly::area(&out) > 1e-12).then_some(out)
+    if kept {
+        return (poly::area(&out) > 1e-12).then_some(out);
+    }
+    let mut live: Vec<usize> = (0..n).filter(|&k| (p[(k + 1) % n] - p[k]).len() > 1e-12).collect();
+    loop {
+        let m = live.len();
+        if m < 3 {
+            return None;
+        }
+        // where the moved lines of two neighbouring edges meet
+        let meet = |a: usize, b: usize| -> Option<V2> {
+            let (u, v) = (p[(a + 1) % n] - p[a], p[(b + 1) % n] - p[b]);
+            let (s, t) = (p[a] + normal(a) * d, p[b] + normal(b) * d);
+            let x = u.cross(v);
+            if x.abs() < 1e-9 * u.len() * v.len() {
+                return (u.dot(v) > 0.0 && (t - s).cross(u).abs() < 1e-9 * u.len()).then_some(t);
+            }
+            Some(s + u * ((t - s).cross(v) / x))
+        };
+        let at = (0..m).map(|i| meet(live[(i + m - 1) % m], live[i])).collect::<Option<Vec<V2>>>()?;
+        // the edge that turned over most goes first
+        let left = |i: usize| {
+            let e = p[(live[i] + 1) % n] - p[live[i]];
+            (at[(i + 1) % m] - at[i]).dot(e) / e.dot(e)
+        };
+        let worst = (0..m).min_by(|a, b| left(*a).total_cmp(&left(*b)))?;
+        if left(worst) < 1e-9 {
+            live.remove(worst);
+            continue;
+        }
+        // vertex k lies between the last live edge before it and the next one from it
+        let out: Vec<V2> = (0..n).map(|k| at[live.iter().position(|&e| e >= k).unwrap_or(0)]).collect();
+        return (poly::area(&at) > 1e-12).then_some(out);
+    }
 }
 
 /// A loft with evaluated sizes; sections have equal vertex counts, `z` grows.
@@ -149,34 +200,38 @@ pub struct Loft {
     pub chamfer: bool,
     /// Wall and floor thickness, open at the last section.
     pub shell: Option<f64>,
+    /// Floor of the shell; 0 for a tube open at both ends.
+    pub floor: f64,
+}
+
+/// Monotone cubic through the values `y` at the places `z`: no overshoot, a straight line between
+/// two of them.
+pub(super) fn through(z: &[f64], y: impl Fn(usize) -> f64, at: f64) -> f64 {
+    let last = z.len() - 2;
+    let k = (0..=last).find(|&k| at <= z[k + 1]).unwrap_or(last);
+    let h = z[k + 1] - z[k];
+    let t = ((at - z[k]) / h).clamp(0.0, 1.0);
+    let sec = |j: usize| (y(j + 1) - y(j)) / (z[j + 1] - z[j]);
+    let slope = |j: usize| {
+        if j == 0 {
+            return sec(0);
+        }
+        if j > last {
+            return sec(last);
+        }
+        let (a, b) = (sec(j - 1), sec(j));
+        if a * b <= 0.0 { 0.0 } else { 2.0 * a * b / (a + b) }
+    };
+    let (t2, t3) = (t * t, t * t * t);
+    (2.0 * t3 - 3.0 * t2 + 1.0) * y(k)
+        + (t3 - 2.0 * t2 + t) * h * slope(k)
+        + (3.0 * t2 - 2.0 * t3) * y(k + 1)
+        + (t3 - t2) * h * slope(k + 1)
 }
 
 impl Loft {
-    /// Monotone cubic through the sections: no overshoot, a straight line between two sections.
     fn section(&self, z: f64) -> Vec<V2> {
-        let last = self.z.len() - 2;
-        let k = (0..=last).find(|&k| z <= self.z[k + 1]).unwrap_or(last);
-        let h = self.z[k + 1] - self.z[k];
-        let t = ((z - self.z[k]) / h).clamp(0.0, 1.0);
-        let axis = |i: usize, f: fn(&V2) -> f64| {
-            let y = |j: usize| f(&self.sections[j][i]);
-            let sec = |j: usize| (y(j + 1) - y(j)) / (self.z[j + 1] - self.z[j]);
-            let slope = |j: usize| {
-                if j == 0 {
-                    return sec(0);
-                }
-                if j > last {
-                    return sec(last);
-                }
-                let (a, b) = (sec(j - 1), sec(j));
-                if a * b <= 0.0 { 0.0 } else { 2.0 * a * b / (a + b) }
-            };
-            let (t2, t3) = (t * t, t * t * t);
-            (2.0 * t3 - 3.0 * t2 + 1.0) * y(k)
-                + (t3 - 2.0 * t2 + t) * h * slope(k)
-                + (3.0 * t2 - 2.0 * t3) * y(k + 1)
-                + (t3 - t2) * h * slope(k + 1)
-        };
+        let axis = |i: usize, f: fn(&V2) -> f64| through(&self.z, |j| f(&self.sections[j][i]), z);
         (0..self.sections[0].len()).map(|i| v2(axis(i, |p| p.x), axis(i, |p| p.y))).collect()
     }
 
@@ -201,8 +256,11 @@ impl Loft {
             return Err("round radii must be 0 or more and fit the height".into());
         }
         if let Some(t) = self.shell {
-            if t <= 1e-9 || t >= hi - lo {
+            if t <= 1e-9 || (self.floor == t && t >= hi - lo) {
                 return Err("shell thickness must be above 0 and below the height".into());
+            }
+            if self.floor < 0.0 || self.floor >= hi - lo {
+                return Err("the floor of a shell is 0 (open at both ends) or more and below the height".into());
             }
             if r1 > 0.0 {
                 return Err("a shell is open at the top: use round(bottom, 0)".into());
@@ -225,7 +283,7 @@ impl Loft {
         zs.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
         let mut out = zs.iter().map(|&z| Ok((z, self.at(z, 0.0)?))).collect::<Result<Vec<_>, String>>()?;
         if let Some(t) = self.shell {
-            let floor = lo + t;
+            let floor = lo + self.floor;
             let mut inner: Vec<f64> = zs.into_iter().filter(|z| *z > floor + 1e-7).collect();
             inner.insert(0, floor);
             for z in inner.into_iter().rev() {

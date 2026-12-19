@@ -288,9 +288,9 @@ mod tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/specs/ifc4x3_import_routes.md");
         let want = product_route_report();
         if std::env::var_os("DDC_BLESS").is_some() {
-            std::fs::write(path, &want).unwrap();
+            ddc_model::fs::write(path, &want).unwrap();
         }
-        let have = std::fs::read_to_string(path).unwrap_or_default().replace("\r\n", "\n");
+        let have = ddc_model::fs::read_to_string(path).unwrap_or_default().replace("\r\n", "\n");
         assert!(have == want, "docs/specs/ifc4x3_import_routes.md is stale: run with DDC_BLESS=1");
     }
 }

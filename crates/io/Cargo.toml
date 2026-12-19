@@ -59,6 +59,8 @@ parquet = { version = "60.1.0", default-features = false, features = ["zstd"], o
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 parquet = { version = "60.1.0", default-features = false, features = ["snap", "zstd"], optional = true }
+# the clock of a workbook comes from the page
+rust_xlsxwriter = { version = "0.102", features = ["wasm"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Threading"] }

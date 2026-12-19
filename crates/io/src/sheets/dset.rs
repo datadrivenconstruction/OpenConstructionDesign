@@ -9,7 +9,7 @@
 #[path = "dset_stage.rs"]
 mod stage;
 pub(super) use stage::raw_plan;
-pub use stage::{left_out, not_enlarged, scope_of, Stage, DISCIPLINES};
+pub use stage::{left_out, not_enlarged, scope_of, set_levels, Stage, DISCIPLINES};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -40,12 +40,24 @@ use super::{
 pub const SCHEDULES: [&str; 6] = ["rooms", "doors", "windows", "curtains", "areas", "finishes"];
 /// Paper sizes tried when none is given, smallest first (all landscape).
 const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
+/// The scale a sheet's views take instead of 1:100 when its paper has the room.
+const FINE: f64 = 50.0;
+/// Rows of all schedules together up to which every paper is tried for them.
+const ROWS_TRIED: usize = 1500;
+/// What one more sheet weighs against its paper, m².
+const SHEET_COST: f64 = 0.06;
 /// Scales tried when none is given, finest first.
 const SCALES: [f64; 4] = [100.0, 200.0, 400.0, 500.0];
+/// The row a view goes up when it fits no paper at its own scale.
+const STEPS: [f64; 8] = [10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 400.0, 500.0];
 /// Space kept inside the frame, between views, and between schedule parts, mm.
 const MARGIN: f64 = 5.0;
 const GAP: f64 = 12.0;
+/// Least clear room to the title block, as to the frame; a view is centred with `GAP` where it can.
+const CLEAR: f64 = MARGIN;
 const TABLE_GAP: f64 = 8.0;
+/// Fewest rows of a part of a split table.
+const KEEP: usize = 2;
 /// Schedule text height on a sheet, mm (as the sheet draws it).
 const TEXT_H: f64 = 2.5;
 /// Section lines run this far past the building, m.
@@ -64,7 +76,8 @@ pub struct DsetOptions {
     /// Scale denominator of the plans, and the finest for sections and elevations; None:
     /// 1:100, coarser only when a view fits no paper.
     pub scale: Option<f64>,
-    /// Paper name; None: the smallest of A3..A0 every view fits.
+    /// Paper name; None: the smallest of A3..A0 every view fits, and in a permit or construction
+    /// set for each sheet the one its content needs up to that.
     pub paper: Option<String>,
     /// Title block profile: `gost` (GOST R 21.101 form 3) or `iso`.
     pub standard: String,
@@ -119,6 +132,7 @@ pub struct Planned {
     /// Scale denominator of sections and elevations: the plans' or coarser, so a tall
     /// building does not push its plans to a coarse scale; the coarsest of them, as above.
     pub view_scale: f64,
+    /// Papers of the sheets, smallest first: `A3, A2`.
     pub paper: String,
     pub warnings: Vec<String>,
     /// Sheets of the stage the model has nothing for, in words.
@@ -199,8 +213,8 @@ impl Region {
     /// A single view of this size can stand on the sheet somewhere.
     fn fits(&self, f: &Foot) -> bool {
         let (w, h) = (self.right() - self.left(), self.top() - self.bottom());
-        let beside = self.stamp[0] - GAP - self.left();
-        let above = self.top() - self.stamp[1] - GAP;
+        let beside = self.stamp[0] - CLEAR - self.left();
+        let above = self.top() - self.stamp[1] - CLEAR;
         f.w() <= w && f.h() <= h && (f.w() <= beside || f.h() <= above)
     }
 }
@@ -392,13 +406,19 @@ pub fn footprint(
 /// does not fit beside, a new sheet when no row fits; a view never reaches the title block.
 /// Each sheet's group is then centred where it can be. Returns per sheet (item, centre).
 pub fn pack_views(feet: &[Foot], reg: &Region) -> Vec<Vec<(usize, (f64, f64))>> {
+    pack_by(feet, reg, &centre)
+}
+
+type Boxes = [(usize, [f64; 4])];
+
+fn pack_by(feet: &[Foot], reg: &Region, centre: &dyn Fn(&Boxes, &Region) -> (f64, f64)) -> Vec<Vec<(usize, (f64, f64))>> {
     let mut pages: Vec<Vec<(usize, [f64; 4])>> = vec![];
     let mut cur: Vec<(usize, [f64; 4])> = vec![];
     let (mut x, mut row_top, mut row_h) = (reg.left(), reg.top(), 0.0f64);
     for (i, f) in feet.iter().enumerate() {
         loop {
             let b = [x, row_top - f.h(), x + f.w(), row_top];
-            if reg.holds(b, GAP) {
+            if reg.holds(b, CLEAR) {
                 cur.push((i, b));
                 x += f.w() + GAP;
                 row_h = row_h.max(f.h());
@@ -443,17 +463,8 @@ pub fn pack_views(feet: &[Foot], reg: &Region) -> Vec<Vec<(usize, (f64, f64))>> 
 
 /// Shift that centres a sheet's group: in the free room beside the title block (full height),
 /// above it, or on the whole sheet, whichever first keeps every box clear; none if none does.
-fn centre(p: &[(usize, [f64; 4])], reg: &Region) -> (f64, f64) {
-    let mut bb = [
-        f64::INFINITY,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        f64::NEG_INFINITY,
-    ];
-    for (_, b) in p {
-        grow(&mut bb, [b[0], b[1]]);
-        grow(&mut bb, [b[2], b[3]]);
-    }
+fn centre(p: &Boxes, reg: &Region) -> (f64, f64) {
+    let bb = around(p);
     let mid = |lo: f64, hi: f64, a: f64, b: f64| (lo + hi) / 2.0 - (a + b) / 2.0;
     let full_x = mid(reg.left(), reg.right(), bb[0], bb[2]);
     let full_y = mid(reg.bottom(), reg.top(), bb[1], bb[3]);
@@ -461,7 +472,7 @@ fn centre(p: &[(usize, [f64; 4])], reg: &Region) -> (f64, f64) {
     let beside_x = mid(reg.left(), reg.stamp[0] - GAP, bb[0], bb[2]);
     let ok = |dx: f64, dy: f64| {
         p.iter()
-            .all(|(_, b)| reg.holds([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], GAP))
+            .all(|(_, b)| reg.holds([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], CLEAR))
     };
     let tries = [
         (beside_x, full_y),
@@ -475,6 +486,110 @@ fn centre(p: &[(usize, [f64; 4])], reg: &Region) -> (f64, f64) {
         .into_iter()
         .find(|&(dx, dy)| ok(dx, dy))
         .unwrap_or((0.0, 0.0))
+}
+
+/// Shift to the place nearest to the middle of the sheet that keeps every box clear.
+fn centre_near(p: &Boxes, reg: &Region) -> (f64, f64) {
+    let bb = around(p);
+    let full = (
+        (reg.left() + reg.right() - bb[0] - bb[2]) / 2.0,
+        (reg.bottom() + reg.top() - bb[1] - bb[3]) / 2.0,
+    );
+    let ok = |d: &(f64, f64)| p.iter().all(|(_, b)| reg.holds([b[0] + d.0, b[1] + d.1, b[2] + d.0, b[3] + d.1], CLEAR));
+    let mut tries = vec![full];
+    for (_, b) in p {
+        // just above the title block, or just beside it
+        for gap in [GAP, CLEAR] {
+            tries.push((full.0, full.1.max(reg.stamp[1] + gap - b[1])));
+            tries.push((full.0.min(reg.stamp[0] - gap - b[2]), full.1));
+        }
+    }
+    let far = |d: &(f64, f64)| (d.0 - full.0).hypot(d.1 - full.1);
+    tries.into_iter().filter(ok).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or_else(|| centre(p, reg))
+}
+
+fn around(p: &Boxes) -> [f64; 4] {
+    let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    for (_, b) in p {
+        grow(&mut bb, [b[0], b[1]]);
+        grow(&mut bb, [b[2], b[3]]);
+    }
+    bb
+}
+
+/// A paper a sheet may take: its name, drawing room and cost.
+#[derive(Clone, Debug)]
+pub(super) struct PaperRoom {
+    pub name: String,
+    pub reg: Region,
+    pub cost: f64,
+}
+
+/// The papers of a set whose largest is `paper`: that one, and with `each` the size below it for
+/// the sheets with less on them. Two sizes at most: a set is folded and bound as one.
+fn paper_rooms(standard: &str, paper: &str, rev_h: f64, each: bool) -> Result<Vec<PaperRoom>, SheetError> {
+    let room = |p: &str| -> Result<PaperRoom, SheetError> {
+        let (w, h) = paper_size(p, true)?;
+        Ok(PaperRoom { name: p.into(), reg: Region::of(standard, p)?.under(rev_h), cost: w * h / 1e6 + SHEET_COST })
+    };
+    let last = room(paper)?;
+    let mut out = vec![];
+    if each {
+        for p in std::iter::once("A4").chain(PAPERS) {
+            let r = room(p)?;
+            if r.cost < last.cost - 1e-9 {
+                out = vec![r];
+            }
+        }
+    }
+    out.push(last);
+    Ok(out)
+}
+
+/// Views on one sheet: index into the papers, and each view with its centre.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Page {
+    pub paper: usize,
+    pub views: Vec<(usize, (f64, f64))>,
+}
+
+/// The views on the sheets that cost least: few large ones or more small ones, each cut down to
+/// the smallest paper that still holds it. With one paper the views are packed on it.
+pub(super) fn pages(feet: &[Foot], papers: &[PaperRoom]) -> Vec<Page> {
+    let last = papers.len().saturating_sub(1);
+    if last == 0 {
+        let pack = papers.first().map(|p| pack_views(feet, &p.reg)).unwrap_or_default();
+        return pack.into_iter().map(|views| Page { paper: 0, views }).collect();
+    }
+    let mut best: Option<(f64, Vec<Page>)> = None;
+    for (n, p) in papers.iter().enumerate() {
+        if n < last && !feet.iter().all(|f| p.reg.fits(f)) {
+            continue;
+        }
+        let set: Vec<Page> = pack_by(feet, &p.reg, &centre_near)
+            .into_iter()
+            .map(|views| {
+                let own: Vec<Foot> = views.iter().map(|v| feet[v.0]).collect();
+                papers[..n]
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, q)| own.iter().all(|f| q.reg.fits(f)))
+                    .find_map(|(k, q)| {
+                        let mut on = pack_by(&own, &q.reg, &centre_near);
+                        (on.len() == 1).then(|| Page {
+                            paper: k,
+                            views: on.remove(0).into_iter().map(|(i, c)| (views[i].0, c)).collect(),
+                        })
+                    })
+                    .unwrap_or(Page { paper: n, views: views.clone() })
+            })
+            .collect();
+        let cost: f64 = set.iter().map(|s| papers[s.paper].cost).sum();
+        if best.as_ref().is_none_or(|b| cost < b.0 - 1e-9) {
+            best = Some((cost, set));
+        }
+    }
+    best.map(|b| b.1).unwrap_or_default()
 }
 
 /// One schedule part on a sheet: sheet index in the flow, key, top left, height.
@@ -535,7 +650,13 @@ pub fn flow_tables(
                 end -= 1;
                 fit = part_h(t, start..end, max_w, text);
             }
-            let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0);
+            // no part of a split table holds a single row: one row is left at the foot or moved over
+            if end < n && n - end < KEEP && end - start > KEEP {
+                end = n - KEEP;
+                fit = part_h(t, start..end, max_w, text);
+            }
+            let alone = end < n && n - start > 1 && (end - start < KEEP || n - end < KEEP);
+            let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0) && !alone;
             if !fits && guard < 4 * (n + 4) {
                 if !fresh_col {
                     x += col_w + TABLE_GAP;
@@ -906,6 +1027,8 @@ struct Item {
     shows: Vec<SectionSpec>,
     /// Floor levels a plan marks (one, or every level of a typical floor) and its note.
     marks: PlanMarks,
+    /// How to draw it at another scale; None: the drawing is the same at every scale.
+    again: Option<stage::Again>,
 }
 
 /// A long set ends at the next view once a stop is asked for; a loop below that met one may have
@@ -915,6 +1038,17 @@ fn go_on() -> Result<(), SheetError> {
         true => Err(SheetError(ddc_geom::cancel::Cancelled.to_string())),
         false => Ok(()),
     }
+}
+
+/// The drawing of item `i` alone, without its marks, has room on the sheet at 1:`scale`: it
+/// bounds the footprint from below, so a scale it does not fit at is not composed.
+fn may_fit(i: &Item, scale: f64, reg: &Region) -> bool {
+    let b = match i.crop {
+        Some(Crop::View(c) | Crop::Own(c)) => c,
+        _ => extent(&i.draw),
+    };
+    let k = 1000.0 / scale;
+    (b[2] - b[0]) * k <= reg.right() - reg.left() && (b[3] - b[1]) * k <= reg.top() - reg.bottom()
 }
 
 fn foot(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Foot, SheetError> {
@@ -990,6 +1124,7 @@ struct ViewSheet {
     typical: Option<String>,
     content: Option<Content>,
     blocks: Vec<DsetSchedule>,
+    paper: String,
     /// Catalog key of the number prefix; empty: the set's own.
     prefix: &'static str,
 }
@@ -1063,43 +1198,45 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let plan_scales = own(&plan_refs[..], fit.plan_scale)?;
     let sec_scales = own(&sec_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
     let elev_scales = own(&elev_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
-    let mut view_sheets = plan_sheets(&plan_items, &plan_scales, &reg, opt, pens.as_ref(), ctx)?;
-    let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
-    let std = &opt.standard;
-    view_sheets.extend(packed_sheets(
-        &sec_items, "sections", &names, &sec_scales, &reg, std, pens.as_ref(), ctx,
-    )?);
-    view_sheets.extend(packed_sheets(
-        &elev_items,
-        "elevations",
-        &[],
-        &elev_scales,
-        &reg,
-        std,
-        pens.as_ref(),
+    // a basic set keeps one paper; the sheets of a fuller one take the paper they need
+    let papers = paper_rooms(&opt.standard, &fit.paper, rev_h, scope.fits_each_sheet() && opt.paper.is_none())?;
+    let lay = stage::Lay {
+        reg: &reg,
+        papers: &papers,
+        fine: papers.len() > 1 && opt.scale.is_none(),
+        free: opt.scale.is_none(),
+        m,
+        std: &opt.standard,
+        pens: pens.as_ref(),
         ctx,
-    )?);
-    let lay = stage::Lay { reg: &reg, std, pens: pens.as_ref(), ctx, site: &site };
+        site: &site,
+    };
+    let (mut view_sheets, plan_scales) = plan_sheets(&plan_items, &plan_scales, &lay)?;
+    let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
+    view_sheets.extend(packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay)?);
+    view_sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay)?);
     let skipped = scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets)?;
     if scope.enlarges() {
-        let (drawn, rest) = not_enlarged(m, text)?;
+        let levels: Vec<i64> = plans.iter().map(|p| p.0).collect();
+        let (drawn, rest) = not_enlarged(m, &levels, text)?;
         if rest > 0 {
             warnings.push(text("dset.warn.rooms_max").replace("{n}", &drawn.to_string()).replace("{rest}", &rest.to_string()));
         }
     }
     let mut project = m.project_fields().map_err(me)?;
+    project.retain(|k, v| super::dset_blocks::given(k, v, text));
     project.extend(opt.stamp.iter().filter(|(_, v)| !v.trim().is_empty()).map(|(k, v)| (k.clone(), v.trim().to_string())));
     let fields = with_pens(stamp_from_project(&opt.standard, &project), &opt.pens);
-    let def = |number: String, name: String| SheetDef {
+    let def = |number: String, name: String, paper: &str| SheetDef {
         number,
         name,
-        paper: fit.paper.clone(),
+        paper: if paper.is_empty() { fit.paper.clone() } else { paper.to_string() },
         landscape: true,
         standard: opt.standard.clone(),
         fields: fields.clone(),
     };
     let tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
-    let mut sheets = number_sheets(view_sheets, &tables, &reg, revisions.last(), text, &def);
+    let mut sheets = number_sheets(view_sheets, &tables, &papers, revisions.last(), text, &def);
     if let (Some(s), Some(c)) = (scope.stored(), sheets.first_mut()) {
         c.def.fields.insert(DSET_SCOPE.into(), s);
     }
@@ -1109,6 +1246,13 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         let rooms = room_rings(m, &i.draw)?;
         tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
     }
+    let coarsest = |of: &[&str], set: f64| {
+        let on = sheets.iter().filter(|s| lay.fine && of.iter().any(|k| s.key.starts_with(k)));
+        on.flat_map(|s| s.viewports.iter().map(|v| v.scale)).reduce(f64::max).unwrap_or(set)
+    };
+    let (plan_scale, view_scale) = (coarsest(&["plan:"], fit.plan_scale), coarsest(&["sections", "elevations"], fit.view_scale));
+    let used: Vec<&str> = papers.iter().map(|p| p.name.as_str()).filter(|p| sheets.iter().any(|s| s.def.paper == *p)).collect();
+    let paper = used.join(", ");
     go_on()?;
     Ok(Planned {
         plan: DsetPlan {
@@ -1118,9 +1262,9 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
             tags,
             issue: opt.issue.clone(),
         },
-        plan_scale: fit.plan_scale,
-        view_scale: fit.view_scale,
-        paper: fit.paper,
+        plan_scale,
+        view_scale,
+        paper,
         warnings,
         skipped,
     })
@@ -1319,6 +1463,7 @@ fn plan_items(
                 note,
                 north: north.clone(),
             },
+            again: None,
         };
         out.push((item, group.iter().map(|&k| plans[k].0).collect()));
     }
@@ -1351,6 +1496,7 @@ fn view_items(
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
+            again: None,
         };
         if section {
             secs.push(item);
@@ -1494,19 +1640,8 @@ fn own_scales(
     let mut out = vec![];
     for i in items {
         let mut got = cap;
-        // the drawing alone, without its marks, bounds the footprint from below: a scale it
-        // does not fit at is not composed
-        let b = match i.crop {
-            Some(Crop::View(c) | Crop::Own(c)) => c,
-            _ => extent(&i.draw),
-        };
-        let room = (reg.right() - reg.left(), reg.top() - reg.bottom());
         for s in SCALES.iter().copied().filter(|&s| s >= finest - 1e-9 && s < cap - 1e-9) {
-            let k = 1000.0 / s;
-            if (b[2] - b[0]) * k > room.0 || (b[3] - b[1]) * k > room.1 {
-                continue;
-            }
-            if reg.fits(&foot(i, s, std, pens, ctx)?) {
+            if may_fit(i, s, reg) && reg.fits(&foot(i, s, std, pens, ctx)?) {
                 got = s;
                 break;
             }
@@ -1540,64 +1675,113 @@ fn viewport(
     })
 }
 
-/// One sheet per plan item, keyed by its first level; a typical floor lists its levels.
-fn plan_sheets(
-    items: &[(Item, Vec<i64>)],
-    scales: &[f64],
-    reg: &Region,
-    opt: &DsetOptions,
-    pens: Option<&super::PenSet>,
-    ctx: &Ctx,
-) -> Result<Vec<ViewSheet>, SheetError> {
+/// `items` on sheets, each on its own with `apart`, and the scales they are drawn at. Every view
+/// is measured as it is printed, with its dimensions, marks and title; one that fits no paper of
+/// the set takes the next coarser scale, and all take 1:50 instead of 1:100 where the paper they
+/// need anyway has the room.
+fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Result<(Vec<Page>, Vec<f64>), SheetError> {
+    let sizes = |scales: &[f64]| -> Result<Vec<Foot>, SheetError> {
+        items.iter().zip(scales).map(|(i, &s)| lay.foot(i, s)).collect()
+    };
+    let at = |f: &[Foot]| -> Vec<Page> {
+        if !apart {
+            return pages(f, lay.papers);
+        }
+        let mut out = vec![];
+        for (k, f) in f.iter().enumerate() {
+            let one = pages(std::slice::from_ref(f), lay.papers);
+            out.extend(one.into_iter().map(|p| Page { views: p.views.into_iter().map(|v| (k, v.1)).collect(), ..p }));
+        }
+        out
+    };
+    let cost = |p: &[Page]| p.iter().map(|p| lay.papers[p.paper].cost).sum::<f64>();
+    let fits = |f: &Foot| lay.papers.iter().any(|p| p.reg.fits(f));
+    let (mut scales, mut feet) = (scales.to_vec(), sizes(scales)?);
+    for (k, item) in items.iter().enumerate() {
+        let own = scales[k];
+        for s in STEPS.into_iter().filter(|s| lay.free && *s > own + 1e-9) {
+            if fits(&feet[k]) {
+                break;
+            }
+            let last = s == STEPS[STEPS.len() - 1];
+            if !last && !lay.papers.iter().any(|p| may_fit(item, s, &p.reg)) {
+                continue;
+            }
+            let f = lay.foot(item, s)?;
+            if fits(&f) || last {
+                (scales[k], feet[k]) = (s, f);
+            }
+        }
+    }
+    let base = at(&feet);
+    if !lay.fine || items.is_empty() || scales.iter().any(|s| (s - SCALES[0]).abs() > 1e-9) {
+        return Ok((base, scales));
+    }
+    // a drawing larger than the sheet without any of its marks is not composed to find that out
+    let big = base.iter().flat_map(|p| p.views.iter().map(|v| (v.0, &lay.papers[p.paper].reg))).any(|(i, r)| !may_fit(items[i], FINE, r));
+    if big {
+        return Ok((base, scales));
+    }
+    let fine = vec![FINE; items.len()];
+    let feet = sizes(&fine)?;
+    // a view larger than every paper is placed all the same, so its size decides first
+    if !feet.iter().all(fits) {
+        return Ok((base, scales));
+    }
+    let got = at(&feet);
+    Ok(match got.len() <= base.len() && cost(&got) <= cost(&base) + 1e-9 {
+        true => (got, fine),
+        false => (base, scales),
+    })
+}
+
+/// The viewports of a page of `items`.
+fn on_page(p: &Page, items: &[&Item], scales: &[f64], lay: &stage::Lay) -> Result<Vec<DsetViewport>, SheetError> {
+    p.views.iter().map(|&(i, c)| lay.viewport(items[i], c, scales[i])).collect()
+}
+
+/// One sheet per plan item, keyed by its first level; a typical floor lists its levels. Also the
+/// scales of the plans.
+fn plan_sheets(items: &[(Item, Vec<i64>)], scales: &[f64], lay: &stage::Lay) -> Result<(Vec<ViewSheet>, Vec<f64>), SheetError> {
+    let refs: Vec<&Item> = items.iter().map(|i| &i.0).collect();
+    let (pages, scales) = arrange(&refs, scales, true, lay)?;
     let mut out = vec![];
-    for ((i, lvs), &scale) in items.iter().zip(scales) {
-        let f = feet(&[i], scale, &opt.standard, pens, ctx)?;
-        let c = pack_views(&f, reg)[0][0].1;
+    for ((i, lvs), p) in items.iter().zip(&pages) {
         let typical = (lvs.len() > 1).then(|| {
             let ids: Vec<String> = lvs.iter().map(|l| l.to_string()).collect();
             ids.join(",")
         });
-        let key = format!("plan:{}", lvs[0]);
         out.push(ViewSheet {
-            key,
+            key: format!("plan:{}", lvs[0]),
             name: i.title.clone(),
-            viewports: vec![viewport(i, c, scale, &opt.standard, pens, ctx)?],
+            viewports: on_page(p, &refs, &scales, lay)?,
             typical,
+            paper: lay.papers[p.paper].name.clone(),
             ..Default::default()
         });
     }
-    Ok(out)
+    Ok((out, scales))
 }
 
 /// Views packed onto as few sheets as they fit, each at its own scale (`scales`, by item
 /// index), keyed `<key>:<page>`; section sheets name the sections they hold (`names`, likewise).
-fn packed_sheets(
-    items: &[Item],
-    key: &str,
-    names: &[&str],
-    scales: &[f64],
-    reg: &Region,
-    standard: &str,
-    pens: Option<&super::PenSet>,
-    ctx: &Ctx,
-) -> Result<Vec<ViewSheet>, SheetError> {
-    let f: Vec<Foot> = items
-        .iter()
-        .zip(scales)
-        .map(|(i, &s)| foot(i, s, standard, pens, ctx))
-        .collect::<Result<_, _>>()?;
+fn packed_sheets(items: &[Item], key: &str, names: &[&str], scales: &[f64], lay: &stage::Lay) -> Result<Vec<ViewSheet>, SheetError> {
+    let refs: Vec<&Item> = items.iter().collect();
+    let (pages, scales) = arrange(&refs, scales, false, lay)?;
     let mut out = vec![];
-    for (k, page) in pack_views(&f, reg).into_iter().enumerate() {
-        let vps: Vec<DsetViewport> = page
-            .iter()
-            .map(|&(i, c)| viewport(&items[i], c, scales[i], standard, pens, ctx))
-            .collect::<Result<_, _>>()?;
-        let mut nm = (ctx.text)(&format!("dset.sheet.{key}"));
+    for (k, page) in pages.iter().enumerate() {
+        let mut nm = (lay.ctx.text)(&format!("dset.sheet.{key}"));
         if !names.is_empty() {
-            let on: Vec<&str> = page.iter().map(|&(i, _)| names[i]).collect();
+            let on: Vec<&str> = page.views.iter().map(|&(i, _)| names[i]).collect();
             nm = format!("{nm} {}", on.join(", "));
         }
-        out.push(ViewSheet { key: format!("{key}:{}", k + 1), name: nm, viewports: vps, ..Default::default() });
+        out.push(ViewSheet {
+            key: format!("{key}:{}", k + 1),
+            name: nm,
+            viewports: on_page(page, &refs, &scales, lay)?,
+            paper: lay.papers[page.paper].name.clone(),
+            ..Default::default()
+        });
     }
     Ok(out)
 }
@@ -1631,11 +1815,32 @@ fn schedule_tables(
 fn number_sheets(
     view_sheets: Vec<ViewSheet>,
     tables: &[(String, Table)],
-    reg: &Region,
+    papers: &[PaperRoom],
     issued: Option<&Revision>,
     text: &dyn Fn(&str) -> String,
-    def: &dyn Fn(String, String) -> SheetDef,
+    def: &dyn Fn(String, String, &str) -> SheetDef,
 ) -> Vec<DsetSheet> {
+    // very long schedules are laid out on the set's paper at once
+    let many = tables.iter().map(|t| t.1.rows.len()).sum::<usize>() > ROWS_TRIED;
+    let papers = if many { &papers[papers.len().saturating_sub(1)..] } else { papers };
+    let flow_on = |flow: &[(String, Table)]| -> (Vec<Part>, String) {
+        let mut best: Option<(f64, Vec<Part>, String)> = None;
+        for p in papers {
+            let w = p.reg.right() - p.reg.left();
+            let wide = |t: &Table| Layout::new(t, &t.title, TEXT_H, 1e6, 1e6).width() > w;
+            // a table is never squeezed to save paper
+            if papers.len() > 1 && p.name != papers[papers.len() - 1].name && flow.iter().any(|t| wide(&t.1)) {
+                continue;
+            }
+            let parts = flow_tables(flow, &p.reg, text);
+            let n = parts.iter().map(|x| x.page + 1).max().unwrap_or(1);
+            let cost = n as f64 * p.cost;
+            if best.as_ref().is_none_or(|b| cost < b.0 - 1e-9) {
+                best = Some((cost, parts, p.name.clone()));
+            }
+        }
+        best.map(|b| (b.1, b.2)).unwrap_or_default()
+    };
     let prefix = text("dset.prefix");
     let number = |i: usize| format!("{prefix}{}", i + 1);
     let cover = text("dset.sheet.cover");
@@ -1653,7 +1858,7 @@ fn number_sheets(
         .collect();
     // the sheet list grows with the sheet count it lists: settle in a few rounds
     let mut pages = 1;
-    let mut parts = vec![];
+    let (mut parts, mut paper) = (vec![], String::new());
     for _ in 0..4 {
         let mut rows = vec![(number(0), cover.clone())];
         for (k, v) in view_sheets.iter().enumerate() {
@@ -1665,7 +1870,7 @@ fn number_sheets(
         rows.extend(others.iter().map(|(n, v)| (n.clone(), v.name.clone())));
         let mut flow = vec![(format!("sheet_list:{DSET_SET}"), sheet_list(&rows, issued, text))];
         flow.extend(tables.iter().cloned());
-        parts = flow_tables(&flow, reg, text);
+        (parts, paper) = flow_on(&flow);
         let need = parts.iter().map(|p| p.page + 1).max().unwrap_or(1);
         if need == pages {
             break;
@@ -1685,12 +1890,12 @@ fn number_sheets(
     };
     let mut sheets = vec![DsetSheet {
         key: "cover".into(),
-        def: def(number(0), cover.clone()),
+        def: def(number(0), cover.clone(), &paper),
         viewports: vec![],
         schedules: sched_of(0),
     }];
     let sheet = |number: String, v: ViewSheet| {
-        let mut d = def(number, v.name);
+        let mut d = def(number, v.name, &v.paper);
         if let Some(t) = v.typical {
             d.fields.insert(DSET_LEVELS.into(), t);
         }
@@ -1704,7 +1909,7 @@ fn number_sheets(
     for p in 1..pages {
         sheets.push(DsetSheet {
             key: format!("schedules:{p}"),
-            def: def(number(first_sched + p - 1), sched.clone()),
+            def: def(number(first_sched + p - 1), sched.clone(), &paper),
             viewports: vec![],
             schedules: sched_of(p),
         });
