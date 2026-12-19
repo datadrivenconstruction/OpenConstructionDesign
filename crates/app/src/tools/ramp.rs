@@ -21,7 +21,7 @@ pub fn country_defaults(m: &Model, o: &mut Opts) {
     if m.project_country().unwrap_or_default().is_empty() {
         return;
     }
-    let set = PackSet::embedded();
+    let set = PackSet::shipped();
     let Some(pack) = m.effective_norm_pack(&set, "en", None).ok().and_then(|id| set.resolve(&id).ok()) else {
         return;
     };
