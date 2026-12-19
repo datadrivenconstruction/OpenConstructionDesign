@@ -69,6 +69,11 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("match_properties", "e2e_ai_draft"),
     ("paste_elements", "e2e_ai_draft"),
     ("place_foundation", "e2e_ai_build"),
+    ("size_members", "e2e_ai_frames"),
+    ("brace_frame", "e2e_ai_frames"),
+    ("size_foundations", "e2e_ai_frames"),
+    ("connect_frame", "e2e_ai_frames"),
+    ("reinforce_members", "e2e_ai_frames"),
 ];
 
 struct Case {

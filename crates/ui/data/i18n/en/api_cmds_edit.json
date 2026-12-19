@@ -74,5 +74,10 @@
  "api.cmd.add_annotation": "Add a text note, leader, region or spot mark to a plan",
  "api.cmd.match_properties": "Copy the type and parameters of a sample onto other elements",
  "api.cmd.paste_elements": "Copy elements and paste them in place, offset or onto other levels",
- "api.cmd.place_foundation": "Strip footings under walls or a foundation slab over an outline"
+ "api.cmd.place_foundation": "Strip footings under walls or a foundation slab over an outline",
+ "api.cmd.size_members": "Sections for columns and beams from span and load",
+ "api.cmd.brace_frame": "Bracing, shear walls or a core for a frame",
+ "api.cmd.size_foundations": "Foundations under columns and walls from load and soil",
+ "api.cmd.connect_frame": "Connections at every member end of a frame",
+ "api.cmd.reinforce_members": "Reinforcement of all concrete members"
 }

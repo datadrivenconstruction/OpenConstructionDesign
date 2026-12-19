@@ -471,7 +471,7 @@ pub use file::{
 };
 pub use footings::{FootingSpec, RaftSpec, StripAxis, StripFootingSpec};
 pub use framing::{
-    Anchor, BeamLayout, BeamSystemSpec, BraceSpec, MemberHost, TrussChord, TrussSpec, TrussWeb,
+    put_brace, Anchor, BeamLayout, BeamSystemSpec, BraceSpec, MemberHost, TrussChord, TrussSpec, TrussWeb,
 };
 pub use geo_req::{
     GeoBuilt, GeoMeta, GeoPlan, GeoReq, LoftReq, LoftSection, PathReq, ProfileReq, SweepReq,
@@ -612,7 +612,7 @@ pub use stats::{
 };
 pub use struct_ext::{density, quantity_kind, StructBody, StructQty, TakeoffRow, STRUCT_KINDS};
 pub use struct_views::{StructClass, StructPrim};
-pub use conn_suggest::{ConnSuggestion, SUGGEST_MAX};
+pub use conn_suggest::{ConnSuggestion, FrameJoints, SUGGEST_MAX};
 pub use steel_conn::{steel_conn_rebuilds, ConnSkip, SteelConnReport, SteelConnSpec, STEEL_MEMBER_KINDS};
 pub use steel_frame::SteelFrameIds;
 pub use gridshell::{

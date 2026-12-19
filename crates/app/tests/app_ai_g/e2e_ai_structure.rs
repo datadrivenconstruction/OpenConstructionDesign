@@ -225,12 +225,12 @@ fn build(ed: &mut Editor, calls: Vec<ddc_ai::fake::Script>, may_fail: &[usize]) 
     r
 }
 
-fn sound(ed: &Editor) {
+pub fn sound(ed: &Editor) {
     let f = faults(&ed.model);
     assert!(f.is_empty(), "{} structural faults:\n{}", f.len(), f.join("\n"));
 }
 
-fn n(m: &Model, table: &str) -> i64 {
+pub fn n(m: &Model, table: &str) -> i64 {
     m.sql().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap()
 }
 
