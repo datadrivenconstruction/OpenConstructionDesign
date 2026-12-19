@@ -1,17 +1,27 @@
-# Building services laid out by one AI call: whole building, closer, and one storey in plan.
+# Building services laid out by one AI call, walls see-through: whole building, from the side,
+# close to the plant, and one storey in plan.
 size 1600x1000
 ai-demo scene:house_garage+services
 ai-wait 300 10
 ai-apply
+quiet
+run ui.panel.fold.ai_chat
 run view.3d
 wait 2
 run view.style_xray
+hide-cats window door other
 cam -10,-14,13 7,4,3
 frames 30
 shot house_garage_services.png
-cam -3,-5,9 6,4,3
+cam 8,-16,2.8 8,4,2.6
+frames 30
+shot house_garage_side.png
+hide-cats window door
+cam 4,-3,5.5 11,4,2.2
 frames 30
 shot house_garage_close.png
+hide-cats
+run view.plan
 level Ground floor
 fit
 frames 10

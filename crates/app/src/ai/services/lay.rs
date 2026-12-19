@@ -1031,6 +1031,7 @@ impl Run<'_, '_, '_> {
         let side = |k: &(String, i64)| -> Result<(String, (String, i64)), PlanError> {
             Ok(match k.0.as_str() {
                 "beam" => ("beam".into(), k.clone()),
+                "wall" | "slab" => (k.0.clone(), k.clone()),
                 "column" => ("column".into(), ("col".into(), k.1)),
                 _ => (names.get(&m.mep_run(k.1)?.system).cloned().unwrap_or_default(), ("mep_run".into(), k.1)),
             })
@@ -1045,7 +1046,7 @@ impl Run<'_, '_, '_> {
                     eprintln!("MEP-CROSS {sa} / {sb} {:.2?} {table}:{id} {:?}", h.at(), run.map(|r| (r.section.shape, r.points)));
                 }
             }
-            self.rep.crossings.push(Crossing { systems: format!("{sa} / {sb}"), level: h.level, a, b });
+            self.rep.crossings.push(Crossing { systems: format!("{sa} / {sb}"), level: h.level, a, b, at: h.at() });
         }
         trace("crossings", t0);
         Ok(())
@@ -1265,7 +1266,10 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
                 .iter()
                 .filter(|c| c.systems == s)
                 .take(CROSSINGS_NAMED)
-                .map(|c| format!("{}:{} x {}:{}", c.a.0, c.a.1, c.b.0, c.b.1))
+                .map(|c| {
+                    let [x, y, z] = c.at.map(|v| (v * 100.0).round() / 100.0);
+                    format!("{}:{} x {}:{} at {x}, {y}, {z}", c.a.0, c.a.1, c.b.0, c.b.1)
+                })
                 .collect();
             json!({"systems": s, "count": n, "at": at})
         })

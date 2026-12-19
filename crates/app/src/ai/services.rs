@@ -110,6 +110,8 @@ pub struct Crossing {
     pub level: Option<i64>,
     pub a: (String, i64),
     pub b: (String, i64),
+    /// The middle of where they meet, m.
+    pub at: [f64; 3],
 }
 
 impl Report {
