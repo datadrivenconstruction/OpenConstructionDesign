@@ -39,16 +39,25 @@ pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
             (p, (p[1] - p[0]).cross(p[2] - p[0]))
         })
         .collect();
-    let mut at: HashMap<K, Vec<Vec3>> = HashMap::new();
+    // faces at a corner form smooth groups (seed normal, area-weighted sum): a face joins the
+    // first group whose seed is within the crease, so a corner has one normal per group and
+    // packed vertices stay shared
+    let smooth_cos = crease_cos();
+    let group = |gs: &[(Vec3, Vec3)], f: Vec3| gs.iter().position(|g| g.0.dot(f) >= smooth_cos);
+    let mut at: HashMap<K, Vec<(Vec3, Vec3)>> = HashMap::new();
     for (p, c) in &tris {
-        if c.length_squared() == 0.0 {
+        let f = c.normalize_or_zero();
+        if f == Vec3::ZERO {
             continue;
         }
         for q in p {
-            at.entry(key(*q)).or_default().push(*c);
+            let gs = at.entry(key(*q)).or_default();
+            match group(gs, f) {
+                Some(i) => gs[i].1 += *c,
+                None => gs.push((f, *c)),
+            }
         }
     }
-    let smooth_cos = crease_cos();
     let mut changed = false;
     let out = tris
         .iter()
@@ -58,13 +67,8 @@ pub fn corner_normals(m: &SceneMesh) -> Option<Vec<[Vec3; 3]>> {
                 if f == Vec3::ZERO {
                     return f;
                 }
-                let mut s = Vec3::ZERO;
-                for o in &at[&key(q)] {
-                    if o.normalize_or_zero().dot(f) >= smooth_cos {
-                        s += *o;
-                    }
-                }
-                let n = s.normalize_or(f);
+                let gs = &at[&key(q)];
+                let n = group(gs, f).map_or(f, |i| gs[i].1.normalize_or(f));
                 if n.dot(f) < 0.99999 {
                     changed = true;
                 }

@@ -53,8 +53,12 @@ impl Lod {
         if !(r.is_finite() && r > 0.0) {
             return base;
         }
-        let cap = if self == Lod::Coarse { crate::tess::SMALL_STEP } else { crate::tess::max_step(r) };
-        crate::tess::turn_segments_capped(r, self.sag(), base, cap)
+        if self == Lod::Coarse {
+            let n = crate::tess::turn_segments_capped(r, self.sag(), base, crate::tess::SMALL_STEP);
+            let k = COARSE_SCALE.with(|c| c.get());
+            return if k < 1.0 { ((n as f64 * k / 4.0).floor() as usize * 4).max(8).min(n) } else { n };
+        }
+        crate::tess::turn_segments_capped(r, self.sag(), base, crate::tess::max_step(r))
     }
 }
 
@@ -253,6 +257,18 @@ fn seg_for(ps: &[&Profile], r: &Resolved, base: usize, what: &str) -> Result<usi
         rad = Some(rad.map_or(far, |o| o.max(far)));
     }
     Ok(rad.map_or(base, |x| lod_of(base).map_or_else(|| look::scale_segments(base, x), |l| l.turn_segments(x))))
+}
+
+thread_local! {
+    /// Share of the coarse facet count kept while a heavy body is rebuilt within its budget.
+    static COARSE_SCALE: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
+}
+
+fn with_coarse_scale<T>(k: f64, f: impl FnOnce() -> T) -> T {
+    let old = COARSE_SCALE.with(|c| c.replace(k));
+    let out = f();
+    COARSE_SCALE.with(|c| c.set(old));
+    out
 }
 
 fn lod_of(base: usize) -> Option<Lod> {
@@ -1280,7 +1296,36 @@ impl Family {
 
     /// `faults`: bad members are reported there and left out, not refused. `cut`: what is
     /// worked out about the voids.
+    /// `build_in_full`; at the coarse level a body over the medium triangle cap (many round
+    /// copies) is rebuilt with rounds of fewer facets, the count derived from that budget.
     pub(super) fn build_in(
+        &self,
+        r: &Resolved,
+        lod: Lod,
+        faults: Option<&mut Vec<Fault>>,
+        cut: Cut,
+    ) -> Result<Built, FamilyError> {
+        let watch = lod == Lod::Coarse && faults.is_none();
+        let mut b = self.build_in_full(r, lod, faults, cut)?;
+        let cap = look::tri_cap(Lod::Medium);
+        let mut scale = 1.0;
+        for _ in 0..3 {
+            let t = b.mesh.triangles.len();
+            if !watch || t <= cap {
+                break;
+            }
+            scale *= cap as f64 / t as f64 * 0.95;
+            let before = t;
+            let c = with_coarse_scale(scale, || self.build_in_full(r, lod, None, cut))?;
+            if c.mesh.triangles.len() >= before {
+                break;
+            }
+            b = c;
+        }
+        Ok(b)
+    }
+
+    fn build_in_full(
         &self,
         r: &Resolved,
         lod: Lod,
