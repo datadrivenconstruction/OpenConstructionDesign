@@ -189,7 +189,17 @@ fn a_fan_shaped_frame_on_soft_soil_stands_on_piles() {
     plates_on_concrete(m);
     assert!(n(m, "brace") >= 12, "{}", reply(&r, "brace_frame"));
     let bars = num(m, "SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='footing'") as i64;
-    assert_eq!(bars, caps, "caps are reinforced, piles are not");
+    assert_eq!(bars, caps, "every cap is reinforced");
+    // every pile has its cage: bars along it and ties, in a host of its own
+    let cages = |kind: &str| num(m, &format!("SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='{kind}'")) as i64;
+    assert_eq!(cages("pile"), piles, "{}", reply(&r, "reinforce_members"));
+    let ties = num(m, "SELECT count(*) FROM rebar_set WHERE host_kind='pile' AND layout='stirrup'") as i64;
+    assert_eq!(ties, piles);
+    // the cap of piles takes its bars from the strut and tie of the piles
+    assert!(said(&r, "reinforce_members").contains("cap ") && said(&r, "reinforce_members").contains("piles: bottom mesh"), "{}", said(&r, "reinforce_members"));
+    let built = m.rebar_built().unwrap();
+    assert!(built.issues.is_empty(), "{:?}", built.issues);
+    assert!(built.bars.len() > 1000, "{} bars", built.bars.len());
     sound(&ed);
     let ifc = through_ifc(&ed);
     assert_eq!(ifc.matches("=IFCPILE(").count() as i64, piles);
@@ -213,6 +223,11 @@ fn a_sloped_site_gets_pads_that_follow_the_ground() {
     // the ground falls 10 % towards y = 0
     assert!((deep(0.0) - deep(12.0) - 1.2).abs() < 0.1, "{under:?}");
     assert!(n(m, "wall") > 0, "{}", reply(&r, "brace_frame"));
+    // the strips under the shear walls carry a bottom mesh with its main bars across
+    let strips = num(m, "SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='strip_footing'") as i64;
+    assert_eq!(strips, n(m, "strip_footing"), "{}", said(&r, "reinforce_members"));
+    let built = m.rebar_built().unwrap();
+    assert!(built.issues.is_empty(), "{:?}", built.issues);
     through_ifc(&ed);
 }
 

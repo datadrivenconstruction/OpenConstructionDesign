@@ -100,13 +100,17 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
+/// Hosts the structure tools of the assistant reinforce besides those above: a strip footing, and
+/// a pile (a round pad footing seen as a long member). They are not offered for picking yet.
+pub const EXTRA_HOSTS: [(&str, &str); 2] = [("strip_footing", "strip_footing"), ("pile", "iso_footing")];
+
 fn host_table(kind: &str) -> Option<(&'static str, &'static str)> {
-    REBAR_HOSTS.into_iter().find(|h| h.0 == kind)
+    REBAR_HOSTS.into_iter().chain(EXTRA_HOSTS).find(|h| h.0 == kind)
 }
 
 /// Linear host (bars along an axis: column, beam); the other known kinds are plates.
 pub fn linear_host(kind: &str) -> bool {
-    matches!(kind, "column" | "beam")
+    matches!(kind, "column" | "beam" | "pile")
 }
 
 /// Whether a set of `layout` is accepted in a host of `kind` (the rule `add_rebar_sets` checks).
@@ -177,7 +181,8 @@ pub fn default_covers(kind: &str) -> &'static [(&'static str, f64)] {
         ],
         "wall" => &[("face", 0.025), ("edge", 0.03)],
         "slab" => &[("top", 0.02), ("bottom", 0.025), ("edge", 0.025)],
-        "footing" | "raft" => &[("top", 0.05), ("bottom", 0.05), ("edge", 0.05)],
+        "footing" | "raft" | "strip_footing" => &[("top", 0.05), ("bottom", 0.05), ("edge", 0.05)],
+        "pile" => &[("side", 0.075), ("bottom", 0.075), ("top", 0.075)],
         _ => &[],
     }
 }
@@ -1048,6 +1053,77 @@ fn raft_host(db: &Connection, id: i64) -> Result<Result<(i64, Frame, Geo), &'sta
     Ok(Ok((level, f, Geo::Plate { rings: vec![ring], t })))
 }
 
+/// A strip footing as a plate: its first outline in axes along its longest edge, from the lowest
+/// corner, as the joined body of the footing is built.
+fn strip_host(db: &Connection, id: i64) -> Result<Result<(i64, Frame, Geo), &'static str>, Error> {
+    let parts = crate::struct_ext::build_with(db, &[])?;
+    let Some(p) = parts.iter().find(|p| p.kind == "strip_footing" && p.id == id) else {
+        return Ok(Err("host_missing"));
+    };
+    let Some(ring) = p.plan.first().filter(|r| r.len() >= 3) else {
+        return Ok(Err("host_shape"));
+    };
+    let z = p.meshes.iter().flat_map(|m| m.positions.iter().map(|q| q.z));
+    let (z0, z1) = z.fold((f64::INFINITY, f64::NEG_INFINITY), |a, z| (a.0.min(z), a.1.max(z)));
+    if !(z1 - z0 > 1e-6) {
+        return Ok(Err("host_shape"));
+    }
+    let n = ring.len();
+    let long = (0..n).max_by(|&i, &j| {
+        let l = |k: usize| (ring[(k + 1) % n] - ring[k]).len();
+        l(i).total_cmp(&l(j))
+    });
+    let Some(k) = long else { return Ok(Err("host_shape")) };
+    let e = ring[(k + 1) % n] - ring[k];
+    if e.len() < 1e-6 {
+        return Ok(Err("host_shape"));
+    }
+    let (ux, uy) = (e.x / e.len(), e.y / e.len());
+    let along = |q: &V2| q.x * ux + q.y * uy;
+    let across = |q: &V2| -q.x * uy + q.y * ux;
+    let (a0, c0) = (ring.iter().map(along).fold(f64::INFINITY, f64::min), ring.iter().map(across).fold(f64::INFINITY, f64::min));
+    let o = v3(a0 * ux - c0 * uy, a0 * uy + c0 * ux, z0);
+    let local: Vec<V2> = ring.iter().map(|q| v2(along(q) - a0, across(q) - c0)).collect();
+    let f = Frame { o, ex: v3(ux, uy, 0.0), ey: v3(-uy, ux, 0.0), ez: Z };
+    Ok(Ok((p.level, f, Geo::Plate { rings: vec![local], t: z1 - z0 })))
+}
+
+/// A bored pile (a round pad footing with no column) as a column that stands on its foot.
+fn pile_host(db: &Connection, id: i64) -> Result<Result<(i64, Frame, Geo), &'static str>, Error> {
+    let row = db
+        .query_row(
+            "SELECT f.level, f.x, f.y, CASE WHEN f.col IS NULL THEN f.top_offset ELSE f.ftop END, \
+             f.round, f.steps, l.elevation FROM iso_footing f JOIN level l ON l.id = f.level \
+             WHERE f.id = ?1",
+            [id],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, f64>(1)?,
+                    r.get::<_, f64>(2)?,
+                    r.get::<_, f64>(3)?,
+                    r.get::<_, bool>(4)?,
+                    r.get::<_, String>(5)?,
+                    r.get::<_, f64>(6)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((level, x, y, top, round, steps, elev)) = row else {
+        return Ok(Err("host_missing"));
+    };
+    let Some(steps) = crate::footings::parse_steps(&steps).filter(|s| !s.is_empty()) else {
+        return Ok(Err("host_shape"));
+    };
+    let len: f64 = steps.iter().map(|s| s.h).sum();
+    if !round || len < rb::MIN_BAR {
+        return Ok(Err("host_shape"));
+    }
+    let f = Frame { o: v3(x, y, elev + top - len), ex: Z, ey: v3(1.0, 0.0, 0.0), ez: v3(0.0, 1.0, 0.0) };
+    let sect = Sect::Circle { cy: 0.0, cz: 0.0, r: steps[0].w / 2.0 };
+    Ok(Ok((level, f, Geo::Linear { len, sect, column: true })))
+}
+
 fn footing_host(
     db: &Connection,
     id: i64,
@@ -1611,6 +1687,8 @@ pub(crate) fn build(db: &Connection) -> Result<RebarBuilt, Error> {
             "wall" => wall_host(db, &mut shapes, s.host)?,
             "slab" => slab_host(db, s.host)?,
             "raft" => raft_host(db, s.host)?,
+            "strip_footing" => strip_host(db, s.host)?,
+            "pile" => pile_host(db, s.host)?,
             _ => footing_host(db, s.host)?,
         };
         let h = match g {
@@ -1794,6 +1872,7 @@ pub(crate) fn hosts_changed(t: &crate::changes::Touch) -> bool {
     t.touched(&["rebar_set", "rebar_cover", "analytical_adj"])
         || REBAR_HOSTS
             .iter()
+            .chain(EXTRA_HOSTS.iter())
             .map(|h| h.1)
             .chain(crate::analytical::ADJ_KINDS.iter().map(|h| h.1))
             .any(|tb| t.deleted(&[tb]))
@@ -1820,7 +1899,7 @@ pub(crate) fn prune_hosts(db: &Connection) -> Result<Inv, Error> {
             }
             Ok(())
         };
-    for (kind, table) in REBAR_HOSTS {
+    for (kind, table) in REBAR_HOSTS.into_iter().chain(EXTRA_HOSTS) {
         if has_table(db, table)? {
             gone("rebar_set", "host_kind", "host", kind, table)?;
             gone("rebar_cover", "host_kind", "host", kind, table)?;

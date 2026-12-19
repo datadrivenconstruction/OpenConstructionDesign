@@ -303,6 +303,27 @@ pub(super) fn column_bars(b: f64, h: f64, n: f64) -> (usize, i64) {
     (8, 32)
 }
 
+/// Steel per metre of width, m2/m, in each direction of a pile cap on piles `s` apart under a
+/// column `c` wide that carries `n` kN: the tie of the strut and tie model, N (2 s - c) / (8 z)
+/// over a lever arm z of 0.9 of the effective depth `d`, spread over the cap `width`.
+pub(super) fn cap_steel(n: f64, s: f64, c: f64, d: f64, width: f64) -> f64 {
+    let z = 0.9 * d.max(0.1);
+    n * (2.0 * s - c).max(0.0) / (8.0 * z * FYD) / width.max(0.3)
+}
+
+/// Bars of a bored pile of diameter `d`: number and diameter (mm) for 0.6 % of the section, at
+/// least six.
+pub(super) fn pile_bars(d: f64) -> (usize, i64) {
+    let need = 0.006 * std::f64::consts::PI * d * d / 4.0;
+    for mm in [16, 20, 25] {
+        let k = (need / bar_area(mm)).ceil() as usize;
+        if k <= 24 {
+            return (k.max(6), mm);
+        }
+    }
+    ((need / bar_area(32)).ceil() as usize, 32)
+}
+
 /// Diameter (mm) and spacing (m) of a mesh giving `area` m2 of steel per metre.
 pub(super) fn mesh(area: f64) -> (i64, f64) {
     for mm in [8, 10, 12, 14, 16, 20, 25] {
