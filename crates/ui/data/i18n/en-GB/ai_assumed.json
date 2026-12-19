@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Assumed: {values}.",
+ "ai.assumed.dead": "finishes {v} kN/m²",
+ "ai.assumed.live": "live load {v} kN/m²",
+ "ai.assumed.roof": "roof {v} kN/m²",
+ "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check."
+}

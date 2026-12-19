@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "فرض کیا گیا: {values}۔",
+ "ai.assumed.dead": "فنشنگ {v} kN/m²",
+ "ai.assumed.live": "زندہ بوجھ {v} kN/m²",
+ "ai.assumed.roof": "چھت {v} kN/m²",
+ "ai.assumed.prelim": "ہوا، زلزلے اور کرین کے بوجھ کے بغیر۔ ابتدائی، انجینئر کو جانچنا ہوگا۔"
+}

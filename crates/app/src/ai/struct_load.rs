@@ -27,11 +27,13 @@ pub struct Loads {
     /// light roofing with snow or maintenance load, on roof beams that carry no slab
     pub roof: f64,
     pub factor: f64,
+    /// Which of dead (1), live (2), roof (4) the request gave; the others are assumed.
+    pub given: u8,
 }
 
 impl Default for Loads {
     fn default() -> Self {
-        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4 }
+        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4, given: 0 }
     }
 }
 

@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Diasumsikan: {values}.",
+ "ai.assumed.dead": "finishing {v} kN/m²",
+ "ai.assumed.live": "beban hidup {v} kN/m²",
+ "ai.assumed.roof": "atap {v} kN/m²",
+ "ai.assumed.prelim": "Tanpa beban angin, gempa, atau derek. Awal, insinyur harus memeriksanya."
+}

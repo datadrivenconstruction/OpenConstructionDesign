@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Varsayılan: {values}.",
+ "ai.assumed.dead": "kaplamalar {v} kN/m²",
+ "ai.assumed.live": "hareketli yük {v} kN/m²",
+ "ai.assumed.roof": "çatı {v} kN/m²",
+ "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir."
+}
