@@ -1014,7 +1014,10 @@ pub fn arc_bodies(
     let cutters: Vec<Cutter> = openings
         .iter()
         .map(|o| Cutter {
-            ring: ax.opening_ring(o.along, o.width, r_in, r_out).to_vec(),
+            ring: [(0.0, r_out), (0.5, r_out), (1.0, r_out), (1.0, r_in.max(0.0)), (0.5, r_in.max(0.0)), (0.0, r_in.max(0.0))]
+                .iter()
+                .map(|(k, r)| ax.center + dir_at(ax.angle_at(o.along + o.width * k)) * *r)
+                .collect(),
             holes: vec![],
             z0: s.base + o.sill,
             z1: s.base + o.sill + o.height,

@@ -124,8 +124,8 @@ impl HostWall {
     pub fn flat(&self, along: f64, width: f64) -> HostWall {
         match self.arc() {
             Some(ax) => {
-                let (a, b) = ax.opening_axis(along, width);
-                HostWall { a, b, bulge: 0.0, ..*self }
+                let _ = (ax, along, width);
+                HostWall { bulge: 0.0, ..*self }
             }
             None => *self,
         }

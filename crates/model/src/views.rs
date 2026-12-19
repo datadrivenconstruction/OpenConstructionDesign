@@ -236,28 +236,6 @@ struct OpRow {
     hinge: bool,
 }
 
-/// The part of `r` (along an arc axis, offset) on the wall side of one side of opening `o`.
-/// An edge along a face keeps its offset, so the crossing is exact.
-fn clip_side(ax: &ArcAxis, r: &[P], o: &OpRow, end: bool) -> Vec<P> {
-    let g = |p: P| {
-        let d = p.0 - ax.opening_side(o.along, o.width, end, p.1);
-        if end { d } else { -d }
-    };
-    let mut out = vec![];
-    for i in 0..r.len() {
-        let (p, q) = (r[i], r[(i + 1) % r.len()]);
-        let (gp, gq) = (g(p), g(q));
-        if gp >= 0.0 {
-            out.push(p);
-        }
-        if (gp >= 0.0) != (gq >= 0.0) {
-            let k = gp / (gp - gq);
-            out.push((p.0 + (q.0 - p.0) * k, p.1 + (q.1 - p.1) * k));
-        }
-    }
-    out
-}
-
 /// Axis spans (u0, u1) where the top profile (u, h) is above `rel`.
 fn high_spans(top: &[(f64, f64)], rel: f64) -> Vec<(f64, f64)> {
     let mut us: Vec<f64> = top.iter().map(|p| p.0).collect();
@@ -565,20 +543,13 @@ impl Model {
                             }
                         }
                     }
-                    // Clipping in wall coordinates (along the axis, offset).
+                    // Clipping in wall coordinates (along the axis, offset): for an arc the opening bounds are
+                    // radial lines, for a straight wall they are normals to the axis.
                     let multi = cuts.len() > 1 || !lows.is_empty();
                     let loc: Vec<P> = if multi {
                         ring.iter().map(|&p| w.local(p)).collect()
                     } else {
                         vec![]
-                    };
-                    // the sides of a hole in an arc wall are parallel, not radial
-                    let side = |r: &[P], u: f64, end: bool| {
-                        let at = |o: &&OpRow| u == if end { o.along + o.width } else { o.along };
-                        match w.arc.as_ref().zip(cut.iter().find(at)) {
-                            Some((ax, o)) => clip_side(ax, r, o, end),
-                            None => clip(r, (u, 0.0), if end { (1.0, 0.0) } else { (-1.0, 0.0) }),
-                        }
                     };
                     for &(s, e) in &lows {
                         let mut r = loc.clone();
@@ -608,10 +579,10 @@ impl Model {
                         let r = if multi {
                             let mut r = loc.clone();
                             if let Some(s) = s {
-                                r = side(&r, s, true);
+                                r = clip(&r, (s, 0.0), (1.0, 0.0));
                             }
                             if let Some(e) = e {
-                                r = side(&r, e, false);
+                                r = clip(&r, (e, 0.0), (-1.0, 0.0));
                             }
                             r.into_iter().map(|q| w.at(q.0, q.1)).collect()
                         } else {
@@ -628,17 +599,9 @@ impl Model {
                     }
                 }
             }
+            let off = |t: f64, o: f64| w.at(t, o);
             let (right, left) = (w.offset0, w.offset0 + w.total);
             for o in &cut {
-                // on an arc the leaf and the glass stand on the opening's own straight axis
-                let flat = w.arc.as_ref().map(|ax| {
-                    let (a, _) = ax.opening_axis(o.along, o.width);
-                    (a, ax.tangent_at(o.along + o.width / 2.0))
-                });
-                let off = |t: f64, f: f64| match flat {
-                    Some((a, d)) => (a.x + d.x * t - d.y * f, a.y + d.y * t + d.x * f),
-                    None => w.at(t, f),
-                };
                 match o.kind.as_str() {
                     "door" => {
                         let (th, tf) = if o.hinge {
@@ -647,7 +610,7 @@ impl Model {
                             (o.along, o.along + o.width)
                         };
                         let face = if o.side { right } else { left };
-                        let n = flat.map_or_else(|| w.normal(th), |(_, d)| (-d.y, d.x));
+                        let n = w.normal(th);
                         let m = if o.side { (-n.0, -n.1) } else { n };
                         let hp = off(th, face);
                         let closed = off(tf, face);
