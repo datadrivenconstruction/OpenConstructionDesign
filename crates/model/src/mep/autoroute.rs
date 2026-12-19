@@ -314,8 +314,8 @@ fn way_out(p: &WorldPort) -> Option<Routed> {
 }
 
 /// The ways out of connectors no run has reached yet, those of `req` aside: a run laid across one
-/// would leave its device without a connection. One too close to a connector of `req` is left
-/// out, the two devices stand where no distance can be kept.
+/// would leave its device without a connection. Beside a connector of `req` it is as wide as that
+/// one's own run leaves it.
 fn kept_ways(site: &Site, req: &NetReq) -> Vec<Routed> {
     let cell = |p: V3| ((p.x * 100.0).round() as i64, (p.y * 100.0).round() as i64, (p.z * 100.0).round() as i64);
     let met: std::collections::HashSet<(i64, i64, i64)> =
@@ -337,15 +337,18 @@ fn kept_ways(site: &Site, req: &NetReq) -> Vec<Routed> {
             out.push(w);
         }
     }
-    let far = |a: &Routed, b: &Routed| {
-        let c = a.clearance + b.clearance + GAP;
+    let near = |a: &Routed, b: &Routed| {
+        let c = a.clearance + b.clearance + GAP + 0.01;
         let apart = |a0: f64, a1: f64, b0: f64, b1: f64| a0.min(a1) > b0.max(b1) + c || b0.min(b1) > a0.max(a1) + c;
-        apart(a.a.x, a.b.x, b.a.x, b.b.x)
-            || apart(a.a.y, a.b.y, b.a.y, b.b.y)
-            || apart(a.a.z, a.b.z, b.a.z, b.b.z)
-            || route3d::seg_seg_dist(a.a, a.b, b.a, b.b) > c
+        let far = apart(a.a.x, a.b.x, b.a.x, b.b.x) || apart(a.a.y, a.b.y, b.a.y, b.b.y) || apart(a.a.z, a.b.z, b.a.z, b.b.z);
+        let d = if far { c } else { route3d::seg_seg_dist(a.a, a.b, b.a, b.b) };
+        (d < c).then(|| d - b.clearance - GAP - 0.01)
     };
-    out.retain(|w| own.iter().all(|o| far(w, o)));
+    out.retain_mut(|w| {
+        let c = own.iter().filter_map(|o| near(w, o)).fold(w.clearance, f64::min);
+        (w.clearance, w.lift) = (c, c);
+        c > 0.0
+    });
     // the order of a map must not reach the plan
     out.sort_by(|a, b| {
         a.a.x.total_cmp(&b.a.x).then(a.a.y.total_cmp(&b.a.y)).then(a.a.z.total_cmp(&b.a.z)).then(a.clearance.total_cmp(&b.clearance))
@@ -1207,18 +1210,7 @@ impl Model {
         let mut out = Planned::default();
         self.check_one_side(reqs)?;
         let reqs = &self.by_country(&site, reqs)?;
-        // every riser asked for is known before any system routes: an earlier system's branches
-        // must not take the point a later one rises at
-        for req in reqs {
-            if let RouteFrom::Riser { x, y } = &req.from {
-                if let Ok((_, loads)) = self.terminals(&site, req) {
-                    let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
-                    if let Ok(trunk) = size_for(req, total).and_then(|t| riser_size(req, t)) {
-                        site.reserved.push((req.name.clone(), req.level, v2(*x, *y), half(&trunk.0)));
-                    }
-                }
-            }
-        }
+        self.reserve_risers(&mut site, reqs);
         for req in reqs {
             let (b, m) = self.plan_one(&mut site, req)?;
             out.build.append(b);
@@ -1227,6 +1219,19 @@ impl Model {
         }
         finish(&site, &mut out);
         Ok(out)
+    }
+
+    /// Every riser asked for is known before any system routes: an earlier system's branches must
+    /// not take the point a later one rises at.
+    fn reserve_risers(&self, site: &mut Site, reqs: &[NetReq]) {
+        for req in reqs {
+            let RouteFrom::Riser { x, y } = &req.from else { continue };
+            let Ok((_, loads)) = self.terminals(site, req) else { continue };
+            let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
+            if let Ok(trunk) = size_for(req, total).and_then(|t| riser_size(req, t)) {
+                site.reserved.push((req.name.clone(), req.level, v2(*x, *y), half(&trunk.0)));
+            }
+        }
     }
 
     /// Networks of a building-wide layout, in order: each keeps clear of the ones before it, and
@@ -1241,6 +1246,7 @@ impl Model {
         let mut site = self.read_site()?;
         let reqs = self.by_country(&site, reqs)?;
         site.reserved.extend(keep.iter().map(|k| (k.0.clone(), k.1, v2(k.2 .0, k.2 .1), k.3)));
+        self.reserve_risers(&mut site, &reqs);
         let mut out = Planned::default();
         let mut notes = vec![];
         for req in &reqs {

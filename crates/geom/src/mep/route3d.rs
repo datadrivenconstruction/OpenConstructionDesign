@@ -1354,6 +1354,8 @@ impl Grow<'_> {
             .collect();
         let from = self.sizing.map_or(lane.tee_leg, |z| lane.tee_leg.max(z.source + lane.tangent));
         let leg_of = |owner: Option<usize>| owner.map_or(Some(from), |b| legs[b]);
+        // at a free end of a source line the run turns into it: no tee, two elbows on one straight
+        let turns = 2.0 * lane.tangent + 0.01;
         // a straight long enough for a tee whose middle holds no lattice line gets one, at the
         // point of the middle nearest the target: the regular lines fall where the bounds put
         // them. Only where no straight with room for a tee is as near: every line more makes every
@@ -1392,11 +1394,11 @@ impl Grow<'_> {
                 Some((n, sdir.map(|d| d ^ 1)))
             }
             None => {
-                self.offer(&leg_of);
+                self.offer(&leg_of, turns);
                 if self.s.offered() == 0 && !far.is_empty() {
                     self.add_lines(&lines(&far));
                     far.clear();
-                    self.offer(&leg_of);
+                    self.offer(&leg_of, turns);
                 }
                 if self.s.offered() == 0 {
                     let room = self.segs.iter().any(|p| leg_of(p.owner).is_some());
@@ -1412,7 +1414,7 @@ impl Grow<'_> {
             far.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)));
             far.truncate(4 * NEW_LINES);
             self.add_lines(&lines(&far));
-            self.offer(&leg_of);
+            self.offer(&leg_of, turns);
             way = self.s.path(e, edir, eacc, goal, end);
         }
         let Some(mut pts) = way else { return false };
@@ -1494,7 +1496,7 @@ impl Grow<'_> {
     }
 
     /// Offers the path every place on the tree it may join at.
-    fn offer(&mut self, leg_of: &dyn Fn(Option<usize>) -> Option<f64>) {
+    fn offer(&mut self, leg_of: &dyn Fn(Option<usize>) -> Option<f64>, turns: f64) {
         self.s.begin();
         let ends = self.free_ends();
         for i in 0..self.segs.len() {
@@ -1504,8 +1506,11 @@ impl Grow<'_> {
             let nodes = self.nodes(p);
             let mine = |(t, _): &(V3, u32)| p.owner.is_none() && p.ends_at(*t) && self.untaken(*t, p.gap);
             let tips: Vec<u32> = ends.iter().filter(|e| mine(e)).map(|e| e.1).collect();
-            for n in tips.into_iter().chain(nodes) {
+            for n in nodes {
                 self.s.offer(n, axis as u8, leg, i);
+            }
+            for n in tips {
+                self.s.offer(n, axis as u8, leg.max(turns), i);
             }
         }
     }
