@@ -136,6 +136,8 @@ pub const LAYERS: [&str; 15] = [
 const FRAME: usize = 0;
 const STAMP: usize = 1;
 const CUT: usize = 2;
+/// CAD colour index of hatching: grey, as [`draw_std::HATCH_GREY`] prints.
+const HATCH_ACI: i32 = 8;
 /// Layer index of section hatching.
 pub const HATCH: usize = 3;
 const OPEN: usize = 4;
@@ -1463,7 +1465,9 @@ impl SheetDrawing {
                 } => {
                     let mut common = dxf::Common::on_layer(LAYERS[*layer]);
                     common.lineweight = Some(lw(*weight));
-                    common.true_color = rgb.or((*layer == HATCH).then_some(draw_std::HATCH_GREY)).map(true_color);
+                    common.true_color = rgb.map(true_color);
+                    // grey hatch as a colour index: the DWG version keeps indices, not true colours
+                    common.color = (*layer == HATCH && rgb.is_none()).then_some(HATCH_ACI);
                     if pts.len() == 2 && !closed {
                         let (a, b) = (f(pts[0]), f(pts[1]));
                         dxf::Entity::Line(dxf::Line {
@@ -1518,7 +1522,8 @@ impl SheetDrawing {
             };
             let mut common = dxf::Common::on_layer(LAYERS[*layer]);
             common.lineweight = Some(lw(*weight));
-            common.true_color = rgb.or((*layer == HATCH).then_some(draw_std::HATCH_GREY)).map(true_color);
+            common.true_color = rgb.map(true_color);
+            common.color = (*layer == HATCH && rgb.is_none()).then_some(HATCH_ACI);
             common.linetype = Some(r.name());
             if (k - 1.0).abs() > 1e-12 {
                 common.extra.push(dxf::Pair::new(48, format!("{}", r6(k))));
