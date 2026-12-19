@@ -256,12 +256,9 @@ fn polar(c: V2, r: f64, a: f64) -> V2 {
     c + v2(a.cos(), a.sin()) * r
 }
 
-/// Angle step of the facets of an arc of radius `r` at chord sag `sag` (at most pi/8).
+/// Angle step of the facets of an arc of radius `r` at chord sag `sag` (`tess::arc_step`).
 pub fn step_for(r: f64, sag: f64) -> f64 {
-    if r <= sag {
-        return PI / 8.0;
-    }
-    (2.0 * (1.0 - sag / r).acos()).clamp(1e-4, PI / 8.0)
+    crate::tess::arc_step(r, sag).max(1e-4)
 }
 
 /// Interior points of arc p→q (endpoints excluded).
