@@ -195,6 +195,7 @@ mod roof_edge;
 mod roof_xf;
 mod roofs;
 mod rooms;
+pub mod floor_plan;
 pub mod house_program;
 pub mod room_program;
 pub mod room_loads;

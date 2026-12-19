@@ -369,5 +369,6 @@
  "ai.simple.detect_tip": "Looks only on this computer for Ollama (port 11434) and LM Studio (port 1234). Nothing is sent to the internet.",
  "ai.simple.detecting": "Looking for local servers…",
  "ai.simple.local_none": "No server found on ports 11434 or 1234. Start Ollama or LM Studio, then search again.",
- "ai.simple.local_no_models": "{server} is running but has no models yet. Download one in {server}, then search again."
+ "ai.simple.local_no_models": "{server} is running but has no models yet. Download one in {server}, then search again.",
+ "ai.tool.plan_rooms": "Laying out floor plans"
 }

@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Åpne eksempelprosjektet",
  "api.cmd.list_versions": "List lagrede versjoner av prosjektet",
  "api.cmd.compare_versions": "Sammenlign to lagrede versjoner",
- "api.cmd.restore_version": "Be om å gjenopprette en lagret versjon"
+ "api.cmd.restore_version": "Be om å gjenopprette en lagret versjon",
+ "api.cmd.plan_rooms": "Planløsninger fra en romliste, med nøkkeltall"
 }

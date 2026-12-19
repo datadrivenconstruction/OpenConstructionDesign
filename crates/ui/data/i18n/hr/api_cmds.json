@@ -95,5 +95,6 @@
  "api.cmd.open_sample": "Otvori primjer projekta",
  "api.cmd.list_versions": "Popis sačuvanih verzija projekta",
  "api.cmd.compare_versions": "Usporedi dvije sačuvane verzije",
- "api.cmd.restore_version": "Zatraži vraćanje sačuvane verzije"
+ "api.cmd.restore_version": "Zatraži vraćanje sačuvane verzije",
+ "api.cmd.plan_rooms": "Tlocrti iz popisa prostorija, s pokazateljima"
 }
