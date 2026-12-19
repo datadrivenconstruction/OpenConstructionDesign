@@ -1539,7 +1539,7 @@ fn edit_sheets() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification", names(60)))),
+        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms", names(60)))),
         ("sheet", opt(desc("Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet", str_max(80)))),
         ("name", opt(desc("Name of the sheet", str_max(120)))),
         ("scale", opt(desc("Scale denominator of the views; the sheets are packed again", num()))),
@@ -1559,6 +1559,13 @@ fn edit_sheets() -> Schema {
 
 fn write_documents() -> Schema {
     let text = || obj(vec![("section", desc("Section id from the list", str_max(60))), ("text", desc("Prose; a value is named as {field}, never typed; empty removes it", str_max(4000)))]);
+    let document = || {
+        obj(vec![
+            ("key", desc("Key from the list or a new one, such as doc:permit", str_max(40))),
+            ("title", opt(desc("Title in the document's language", str_max(120)))),
+            ("chapters", opt(desc("Section ids in order; other text is the heading, and the section id, of a chapter of its own", arr_max(str_max(60), 30)))),
+        ])
+    };
     let stated = || {
         obj(vec![
             ("field", desc("A gap's id, or section.word for a new row", str_max(80))),
@@ -1571,7 +1578,8 @@ fn write_documents() -> Schema {
         ("why", why()),
         ("texts", opt(desc("Prose by section; none given: the answer lists sections, fields and gaps", arr_max(text(), 30)))),
         ("stated", opt(desc("Facts the person gave that the model does not hold", arr_max(stated(), 40)))),
-        ("pdf", opt(desc("Also offer the PDF", bool_()))),
+        ("documents", opt(desc("Documents meant, by key; title and chapters make a new one or change one, both empty remove it", arr_max(document(), 10)))),
+        ("pdf", opt(desc("Also offer the documents as PDF or Word", bool_()))),
     ])
 }
 
@@ -3340,7 +3348,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
     propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites),
-    propose("write_documents", "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites),
+    propose("write_documents", "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
@@ -4334,7 +4342,9 @@ mod tests {
         ok("edit_sheets", json!({ "title": "Client", "fields": [{ "name": "client", "value": "AB" }] }));
         bad("edit_sheets", json!({ "title": "Plans", "views": "plans", "scale": "fine" }));
         ok("write_documents", json!({ "title": "Description", "texts": [{ "section": "building", "text": "A house of {building.storeys} storeys." }] }));
+        ok("write_documents", json!({ "title": "Permit", "documents": [{ "key": "doc:permit", "title": "Permit report", "chapters": ["building", "Fire safety"] }], "pdf": true }));
         bad("write_documents", json!({ "title": "Description", "texts": "A house" }));
+        bad("write_documents", json!({ "title": "Permit", "documents": [{ "title": "Permit report" }] }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         for (e, crs) in [(32_691_000.0, "EPSG:4647"), (38_500_000.0, "EPSG:4526")] {
             ok("set_georef", json!({ "title": "Zone", "eastings": e, "northings": 5335000.0, "crs": crs }));

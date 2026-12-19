@@ -27,6 +27,17 @@ pub struct Stated {
     pub value: String,
 }
 
+/// A document of the project's own, or a built-in one with its chapters chosen anew.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OwnDoc {
+    /// Empty: the title of the built-in document stays.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    /// Section ids in order; any other text is the heading of a chapter of its own.
+    #[serde(default)]
+    pub chapters: Vec<String>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DocTexts {
     /// Prose by section id (`construction`, `spec.walls`), with `{field}` places.
@@ -35,6 +46,9 @@ pub struct DocTexts {
     /// Stated facts by field id (`site.ground`).
     #[serde(default)]
     pub stated: BTreeMap<String, Stated>,
+    /// Documents by key (`doc:rooms`, `doc:permit`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub documents: BTreeMap<String, OwnDoc>,
 }
 
 impl DocTexts {
@@ -44,6 +58,12 @@ impl DocTexts {
             match v.trim() {
                 "" => drop(self.texts.remove(k)),
                 t => drop(self.texts.insert(k.clone(), t.to_string())),
+            }
+        }
+        for (k, v) in &more.documents {
+            match v.title.is_empty() && v.chapters.is_empty() {
+                true => drop(self.documents.remove(k)),
+                false => drop(self.documents.insert(k.clone(), v.clone())),
             }
         }
         for (k, v) in &more.stated {
