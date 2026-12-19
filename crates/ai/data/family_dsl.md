@@ -51,6 +51,7 @@ Smooth: outlines ellipse superellipse egg rrect; round(r) fillet, chamfer(c) bev
 Between coordinates of `poly` and `path`: `arc(angle, c1, c2)` (path: `arc(angle, c1, c2, z, rise)`), `via(mx, my, x, y)`,
 `smooth(x, y, ...)`, `corner(x, y, r)`, `each(i, N, x, y, ...)`. Also `ngon(cx, cy, across, n)`, `letters("No {i + 1}", cx, cy, height)`.
 A sweep takes several outlines, `at(0, 0.3, 1)`, `scale(1, 0.6)`, `twist(360deg)`, `upright`.
+Edges by rule, too big is cut to fit: `edges(round, 8mm)`, `edges(chamfer, 5mm, 3mm, top, convex)`; rules all top bottom side convex along(x) longer(L)
 Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleValve Hinge FloorFoot WeldFillet
 (`family_read` shows sizes).
 Repeat a body, never list copies (counts and steps are formulas, clauses multiply):
