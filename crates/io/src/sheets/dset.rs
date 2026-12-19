@@ -1240,7 +1240,12 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         standard: opt.standard.clone(),
         fields: fields.clone(),
     };
-    let tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
+    let mut tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
+    if opt.stage != Stage::Basic && opt.schedules {
+        let at = tables.iter().take_while(|t| [super::dset_blocks::NOTES, super::dset_blocks::BUILDING].contains(&t.0.as_str())).count();
+        let legends = legend_tables(m, &def(String::new(), String::new(), ""), ctx)?;
+        tables.splice(at..at, legends);
+    }
     let mut sheets = number_sheets(view_sheets, &tables, &papers, revisions.last(), text, &def);
     if let (Some(s), Some(c)) = (scope.stored(), sheets.first_mut()) {
         c.def.fields.insert(DSET_SCOPE.into(), s);
@@ -1788,6 +1793,18 @@ fn packed_sheets(items: &[Item], key: &str, names: &[&str], scales: &[f64], lay:
             paper: lay.papers[page.paper].name.clone(),
             ..Default::default()
         });
+    }
+    Ok(out)
+}
+
+/// The legends of a permit or construction set, those with rows: wall types with their
+/// hatches and the line weights, as a sheet with the set's title block draws them.
+fn legend_tables(m: &Model, def: &SheetDef, ctx: &Ctx) -> Result<Vec<(String, Table)>, SheetError> {
+    let mut out = vec![];
+    for k in [super::LEGEND_WALL_TYPES, super::LEGEND_LINES] {
+        if let Some(t) = super::output::builtin_table(m, k, def, &[], ctx)?.filter(|t| !t.rows.is_empty()) {
+            out.push((k.to_string(), t));
+        }
     }
     Ok(out)
 }
