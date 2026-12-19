@@ -2428,7 +2428,7 @@ impl Editor {
     /// one on this level, the selection itself otherwise.
     pub fn whole(&self, s: Sel) -> Sel {
         match s {
-            Sel::Comp(c) => self.fills.get(&c).filter(|o| self.opening(**o).is_some()).map_or(s, |o| Sel::Opening(*o)),
+            Sel::Comp(c) => self.fills.get(&c).filter(|o| **o < 0 && self.opening(**o).is_some()).map_or(s, |o| Sel::Opening(*o)),
             _ => s,
         }
     }
@@ -2837,7 +2837,7 @@ impl Editor {
                 }
             };
             let filled = self.opening_filled.contains_key(&o.id);
-            if filled && !panes {
+            if filled && !panes && o.height < 0.0 {
                 continue;
             }
             if !filled && h.half > 0.01 {

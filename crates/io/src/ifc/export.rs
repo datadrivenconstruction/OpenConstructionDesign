@@ -1224,7 +1224,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     let fpl = c.placement(Some(wpl), ax);
                     // the family in the opening is written with its own body
                     let family = model.opening_component(oid).map_err(|e| e.to_string())?.is_some();
-                    let fds = (!family).then(|| {
+                    let fds = (!family || oid > 0).then(|| {
                         let items = fill_body(&mut c, door, width, oh, total);
                         let rep = c.s.add(
                             "IFCSHAPEREPRESENTATION",
