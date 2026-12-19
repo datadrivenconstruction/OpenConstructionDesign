@@ -8,6 +8,8 @@
  "doctext.none": "در مدل وجود ندارد",
  "doctext.open": "موارد باز",
  "doctext.open_see": "هنوز اطلاعاتی داده نشده است، نگاه کنید به {chapter}",
+ "doctext.figure": "شکل {n}. {what}، 1:{scale}",
+ "doctext.on_sheet": "برگه {sheet}",
  "doctext.stated": "{value} (طبق اظهار)",
  "doctext.col.item": "ردیف",
  "doctext.col.text": "شرح",

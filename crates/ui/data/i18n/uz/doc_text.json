@@ -8,6 +8,8 @@
  "doctext.none": "modelda yo'q",
  "doctext.open": "Ochiq masalalar",
  "doctext.open_see": "Hozircha ma'lumot yo'q, qarang: {chapter}",
+ "doctext.figure": "{n}-rasm. {what}, 1:{scale}",
+ "doctext.on_sheet": "{sheet}-varaq",
  "doctext.stated": "{value} (bildirilishicha)",
  "doctext.col.item": "Band",
  "doctext.col.text": "Tavsif",

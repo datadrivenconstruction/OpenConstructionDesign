@@ -8,6 +8,8 @@
  "doctext.none": "mudelis puudub",
  "doctext.open": "Lahtised küsimused",
  "doctext.open_see": "Andmed veel puuduvad, vt {chapter}",
+ "doctext.figure": "Joonis {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "leht {sheet}",
  "doctext.stated": "{value} (esitatud andmetel)",
  "doctext.col.item": "Jaotis",
  "doctext.col.text": "Kirjeldus",

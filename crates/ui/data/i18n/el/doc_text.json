@@ -8,6 +8,8 @@
  "doctext.none": "δεν υπάρχει στο μοντέλο",
  "doctext.open": "Ανοιχτά θέματα",
  "doctext.open_see": "Δεν έχουν δοθεί ακόμη στοιχεία, βλ. {chapter}",
+ "doctext.figure": "Σχήμα {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "φύλλο {sheet}",
  "doctext.stated": "{value} (όπως δηλώθηκε)",
  "doctext.col.item": "Στοιχείο",
  "doctext.col.text": "Περιγραφή",

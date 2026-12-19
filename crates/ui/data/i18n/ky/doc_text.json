@@ -8,6 +8,8 @@
  "doctext.none": "моделде жок",
  "doctext.open": "Ачык маселелер",
  "doctext.open_see": "Азырынча маалымат жок, {chapter} караңыз",
+ "doctext.figure": "{n}-сүрөт. {what}, 1:{scale}",
+ "doctext.on_sheet": "{sheet} барагы",
  "doctext.stated": "{value} (билдирилген маалымат боюнча)",
  "doctext.col.item": "Берене",
  "doctext.col.text": "Сүрөттөмө",

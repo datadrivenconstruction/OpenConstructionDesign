@@ -3,6 +3,7 @@
 //! Vector export of sheets to PDF: line weights in mm, RGB, layers (OCG), searchable text.
 //! Our own PDF writer; font — ttf-parser/subsetter, compression — miniz_oxide.
 
+mod bitmap;
 mod book;
 mod embedded;
 mod font;
@@ -11,6 +12,7 @@ mod rtl;
 mod rtl_table;
 mod writer;
 
+pub(crate) use bitmap::picture;
 pub use book::{PdfBook, Place, PRODUCER};
 pub(crate) use embedded::SCRIPTS;
 pub(crate) use rtl::{first_strong_is_rtl, in_rtl, visual};

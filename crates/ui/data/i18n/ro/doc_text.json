@@ -8,6 +8,8 @@
  "doctext.none": "nu există în model",
  "doctext.open": "Puncte deschise",
  "doctext.open_see": "Încă fără date, vezi {chapter}",
+ "doctext.figure": "Figura {n}. {what}, 1:{scale}",
+ "doctext.on_sheet": "planșa {sheet}",
  "doctext.stated": "{value} (conform declarației)",
  "doctext.col.item": "Articol",
  "doctext.col.text": "Descriere",

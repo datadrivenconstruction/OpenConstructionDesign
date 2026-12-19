@@ -10,6 +10,7 @@ use ddc_model::Model;
 
 use super::report::{col_widths, document, figures, Block, Document};
 use super::report_facts::me;
+use super::report_pics::{pictures, Picture};
 use super::{LengthUnits, SheetError};
 use crate::pdf;
 
@@ -19,6 +20,9 @@ const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PKG: &str = "http://schemas.openxmlformats.org/package/2006";
 const CT: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+const DRAW: &str = "http://schemas.openxmlformats.org/drawingml/2006";
+/// About 200 dots an inch: sharp in print, small in the file.
+const PX_PER_MM: f64 = 8.0;
 /// Text width of A4 with the margins below and the label column, in twentieths of a point.
 const TEXT_W: u32 = 9638;
 const LABEL_W: u32 = 3288;
@@ -44,6 +48,8 @@ struct Doc {
     rtl: bool,
     marks: usize,
     body: String,
+    /// PNG files of the pictures, in order.
+    pics: Vec<Vec<u8>>,
 }
 
 impl Doc {
@@ -163,7 +169,28 @@ impl Doc {
         self.put_table(&t);
     }
 
-    fn document(&mut self, d: &Document, num: usize) {
+    /// A picture in the line with its caption; the caption stays on the page of the picture.
+    fn picture(&mut self, p: &Picture) -> Result<(), SheetError> {
+        self.pics.push(crate::svg::png(&pdf::picture(&p.sheet, PX_PER_MM)).map_err(SheetError)?);
+        let n = self.pics.len();
+        let emu = |mm: f64| (mm * 36_000.0).round() as i64;
+        let (w, h) = (emu(p.sheet.width_mm), emu(p.sheet.height_mm));
+        let alt = esc(&p.caption);
+        let inner = format!(
+            "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{w}\" cy=\"{h}\"/>\
+             <wp:docPr id=\"{n}\" name=\"Picture {n}\" descr=\"{alt}\"/><a:graphic><a:graphicData uri=\"{DRAW}/picture\">\
+             <pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"image{n}.png\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>\
+             <a:blip r:embed=\"rIdP{n}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm>\
+             <a:off x=\"0\" y=\"0\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>\
+             </pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+        );
+        let picture = self.para("Picture", "", &inner);
+        self.body.push_str(&picture);
+        self.text("Caption", &p.caption);
+        Ok(())
+    }
+
+    fn document(&mut self, d: &Document, num: usize, pics: &[Picture]) -> Result<(), SheetError> {
         self.text("Title", &d.title);
         if !d.project.is_empty() {
             self.text("Subtitle", &d.project);
@@ -186,11 +213,12 @@ impl Doc {
             if !s.prose.is_empty() {
                 self.text("BodyText", &s.prose);
             }
-            for b in d.blocks(s) {
+            for b in d.blocks(s, pics) {
                 match b {
                     Block::Note(v) => self.text("Note", &v),
                     Block::Facts(rows) => self.table(&rows, ""),
                     Block::Grid { head, rows } => self.grid(&head, &rows),
+                    Block::Picture(k) => self.picture(&pics[k])?,
                 }
             }
         }
@@ -199,6 +227,7 @@ impl Doc {
             self.table(&open, "OpenPoint");
         }
         self.body.push_str(&format!("<w:bookmarkEnd w:id=\"{own}\"/>"));
+        Ok(())
     }
 }
 
@@ -235,6 +264,8 @@ fn styles(rtl: bool, lang: &str) -> String {
     s.push_str(&para("BodyText", "Body Text", "<w:spacing w:after=\"140\"/>", ""));
     s.push_str(&para("Note", "Note", "", "<w:color w:val=\"5A5A5A\"/>"));
     s.push_str(&para("Cell", "Table Cell", "<w:spacing w:before=\"30\" w:after=\"30\"/>", &size(20)));
+    s.push_str(&para("Picture", "Picture", "<w:keepNext/><w:spacing w:before=\"120\" w:after=\"60\"/><w:jc w:val=\"center\"/>", ""));
+    s.push_str(&para("Caption", "caption", "<w:spacing w:after=\"200\"/><w:jc w:val=\"center\"/>", &soft(18)));
     s.push_str(&para("TOC1", "toc 1", "<w:spacing w:after=\"40\"/>", ""));
     s.push_str(&para("Header", "header", "<w:spacing w:after=\"0\"/>", &soft(17)));
     s.push_str(&para("Footer", "footer", "<w:spacing w:after=\"0\"/><w:jc w:val=\"center\"/>", &soft(17)));
@@ -279,14 +310,15 @@ pub fn documents_docx(
 ) -> Result<Vec<u8>, SheetError> {
     let docs = keys.iter().map(|k| document(m, k, units, text)).collect::<Result<Vec<_>, _>>()?;
     let rtl = docs.first().is_some_and(|d| pdf::first_strong_is_rtl(&d.title));
-    let mut w = Doc { rtl, marks: 0, body: String::new() };
+    let mut w = Doc { rtl, marks: 0, body: String::new(), pics: vec![] };
     for (i, d) in docs.iter().enumerate() {
-        w.document(d, i + 1);
+        w.document(d, i + 1, &pictures(m, d, units, text)?)?;
     }
     let project = docs.first().map_or("", |d| d.project.as_str());
     let name = docs.iter().map(|d| d.title.as_str()).collect::<Vec<_>>().join(", ");
     let body = format!(
-        "{HEAD}<w:document {NS}><w:body>{}<w:p/><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId3\"/>\
+        "{HEAD}<w:document {NS} xmlns:wp=\"{DRAW}/wordprocessingDrawing\" xmlns:a=\"{DRAW}/main\" \
+         xmlns:pic=\"{DRAW}/picture\"><w:body>{}<w:p/><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId3\"/>\
          <w:footerReference w:type=\"default\" r:id=\"rId4\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/>\
          <w:pgMar w:top=\"1304\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"624\" w:footer=\"567\" w:gutter=\"0\"/>\
          {}</w:sectPr></w:body></w:document>",
@@ -299,7 +331,7 @@ pub fn documents_docx(
     let part = |n: &str, t: &str| format!("<Override PartName=\"/{n}\" ContentType=\"{t}+xml\"/>");
     let types = format!(
         "{HEAD}<Types xmlns=\"{PKG}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
-         <Default Extension=\"xml\" ContentType=\"application/xml\"/>{}{}{}{}{}{}</Types>",
+         <Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/>{}{}{}{}{}{}</Types>",
         part("word/document.xml", &format!("{CT}.document.main")),
         part("word/styles.xml", &format!("{CT}.styles")),
         part("word/numbering.xml", &format!("{CT}.numbering")),
@@ -318,6 +350,15 @@ pub fn documents_docx(
         esc(project),
         esc(lang)
     );
+    let names: Vec<(String, String)> =
+        (1..=w.pics.len()).map(|n| (format!("rIdP{n}"), format!("media/image{n}.png"))).collect();
+    let mut parts = vec![
+        ("rId1", format!("{REL}/styles"), "styles.xml"),
+        ("rId2", format!("{REL}/numbering"), "numbering.xml"),
+        ("rId3", format!("{REL}/header"), "header1.xml"),
+        ("rId4", format!("{REL}/footer"), "footer1.xml"),
+    ];
+    parts.extend(names.iter().map(|(id, file)| (id.as_str(), format!("{REL}/image"), file.as_str())));
     let files = [
         ("[Content_Types].xml", types),
         (
@@ -329,12 +370,7 @@ pub fn documents_docx(
         ),
         (
             "word/_rels/document.xml.rels",
-            rels(&[
-                ("rId1", format!("{REL}/styles"), "styles.xml"),
-                ("rId2", format!("{REL}/numbering"), "numbering.xml"),
-                ("rId3", format!("{REL}/header"), "header1.xml"),
-                ("rId4", format!("{REL}/footer"), "footer1.xml"),
-            ]),
+            rels(&parts),
         ),
         ("docProps/core.xml", core),
         ("word/document.xml", body),
@@ -348,6 +384,10 @@ pub fn documents_docx(
     for (n, data) in &files {
         z.start_file(*n, opt).map_err(me)?;
         z.write_all(data.as_bytes()).map_err(me)?;
+    }
+    for ((_, name), png) in names.iter().zip(&w.pics) {
+        z.start_file(format!("word/{name}"), opt).map_err(me)?;
+        z.write_all(png).map_err(me)?;
     }
     Ok(z.finish().map_err(me)?.into_inner())
 }

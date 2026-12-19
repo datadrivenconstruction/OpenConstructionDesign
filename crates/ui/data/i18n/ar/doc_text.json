@@ -8,6 +8,8 @@
  "doctext.none": "لا يوجد في النموذج",
  "doctext.open": "نقاط مفتوحة",
  "doctext.open_see": "لا توجد بيانات بعد، انظر {chapter}",
+ "doctext.figure": "الشكل {n}. {what}، 1:{scale}",
+ "doctext.on_sheet": "اللوحة {sheet}",
  "doctext.stated": "{value} (حسب الإفادة)",
  "doctext.col.item": "البند",
  "doctext.col.text": "الوصف",
