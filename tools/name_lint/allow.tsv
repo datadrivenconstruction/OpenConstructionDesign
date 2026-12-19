@@ -28,3 +28,7 @@ crates/app/src/ai/ui/simple.rs	c14044aac3dab91fd1d4b258036f0ad92ece1082e44b5f670
 crates/app/src/ai/ui/simple.rs	c70eca6b0f88f44d81a41311647e50fda1ac454ec04ffd442b0eb4743a993131	Provider preset of the simple AI settings: the real name, address, model or key page, so a user only pastes a key
 crates/app/src/ai/ui/simple.rs	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d	Provider preset of the simple AI settings: the real name, address, model or key page, so a user only pastes a key
 crates/app/src/ai/ui/simple.rs	c8c175e4fd9aacec1feb6971258fe0435cbaac3faa03eae782c1005bec89d007	Provider preset of the simple AI settings: the real name, address, model or key page, so a user only pastes a key
+.github/workflows/ai-bench-live.yml	c70eca6b0f88f44d81a41311647e50fda1ac454ec04ffd442b0eb4743a993131	Provider addresses, model id and secret names of the manual live bench: the real values are what the run sends
+.github/workflows/ai-bench-live.yml	7f871cbf905f6e0cd598b11609f33f609e60a61892ac6b37e80cf1de282ee367	Provider addresses, model id and secret names of the manual live bench: the real values are what the run sends
+.github/workflows/ai-bench-live.yml	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d	Provider addresses, model id and secret names of the manual live bench: the real values are what the run sends
+.github/workflows/ai-bench-live.yml	b371c38ad4c09dc9d9937ee28999c54d1c0f2839d961a958bbfd0976c24aec8f	Provider addresses, model id and secret names of the manual live bench: the real values are what the run sends
