@@ -33,7 +33,8 @@ plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1
                               # weeping palm vase spreading
 ```
 
-`void` on a body subtracts its volume.
+`void` on a body subtracts its volume. `void cuts(Door, Handles)` cuts only the bodies or groups it names; in a
+family on a wall a void is the opening of the wall unless it names bodies: `cuts(all)`, `cuts(wall, Frame)`.
 
 A catalogue is one `table`, never nested if(): rows end with `;`, an empty cell is blank, a text is quoted, a length
 column names its unit. Several `key` columns: `lookup(T, Col, key1, key2)`. `lookup` wants the exact key, `lookup_lower` and

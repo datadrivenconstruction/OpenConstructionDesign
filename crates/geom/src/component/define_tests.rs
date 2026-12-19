@@ -93,6 +93,7 @@ fn table() -> FamilyDef {
                 to: s("Height"),
             },
             void: false,
+            cuts: vec![],
             material: Some(s("Finish")),
             pattern: None,
             detail: vec![],

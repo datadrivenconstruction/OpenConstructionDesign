@@ -1495,6 +1495,26 @@ impl Family {
         Ok(faults)
     }
 
+    /// Whether the void `s` cuts the body `name` of this family.
+    pub(super) fn cut_by(&self, s: &super::Solid, name: &str) -> bool {
+        match &s.cuts {
+            None => self.hosting != Hosting::Wall,
+            Some(l) => l.iter().any(|t| {
+                t == "all" || t == name || super::repeat::around(&self.ext.groups, name).iter().any(|g| &g.name == t)
+            }),
+        }
+    }
+
+    /// Whether the void `s` opens the wall that hosts the family.
+    pub fn opens_wall(&self, s: &super::Solid) -> bool {
+        s.void && self.hosting == Hosting::Wall && s.cuts.as_ref().is_none_or(|l| l.iter().any(|t| t == "wall"))
+    }
+
+    /// Whether the void `s` cuts anything of the family itself.
+    fn cuts_bodies(&self, s: &super::Solid) -> bool {
+        s.cuts.as_ref().map_or(self.hosting != Hosting::Wall, |l| l.iter().any(|t| t != "wall"))
+    }
+
     /// `faults`: bad members are reported there and left out, not refused. `cut`: what is
     /// worked out about the voids.
     pub(super) fn build_in(
@@ -1510,7 +1530,7 @@ impl Family {
         let mut voids = vec![];
         // what a void takes from the counted bodies is measured on coarse meshes (cheap, the same
         // at every level); the display is cut at its own level
-        let cutting = self.hosting != Hosting::Wall && self.solids.iter().any(|s| s.void && !r.hidden.contains(&s.name));
+        let cutting = self.solids.iter().any(|s| s.void && self.cuts_bodies(s) && !r.hidden.contains(&s.name));
         let coarse = |s: &super::Solid, env: &Resolved, tf: &Tf| -> Option<Mb> {
             match lod {
                 Lod::Coarse => None,
@@ -1521,6 +1541,8 @@ impl Family {
         let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool)> = vec![];
         // voids: (mesh, coarse mesh, box, exact volume)
         let mut cuts: Vec<(Mb, Option<Mb>, [V3; 2], f64)> = vec![];
+        // the solid each of `cuts` is a copy of, and its index in `voids`
+        let mut cutters: Vec<(&super::Solid, usize)> = vec![];
         let (mut parts, mut plan) = (vec![], vec![]);
         // open mesh pieces: (index in `parts`, positions, triangles)
         let mut open: Vec<(usize, Vec<V3>, Vec<[u32; 3]>)> = vec![];
@@ -1583,12 +1605,16 @@ impl Family {
             let visible = !s.void && s.vis & MODEL != 0 && s.vis & lod.bit() != 0;
             let b = bounds(&m);
             if s.void {
-                // a void of a wall-hosted family cuts the wall, not the family itself
-                if self.hosting != Hosting::Wall {
+                // a void of a wall-hosted family cuts the wall unless it names bodies; one that
+                // names only stand-ins of other bodies takes no volume
+                let bodies = self.cuts_bodies(s);
+                let weighs = bodies && (s.cuts.is_none() || self.solids.iter().any(|o| !o.void && !o.alt && self.cut_by(s, &o.name)));
+                if weighs {
                     volume -= v;
                 }
-                voids.push((s.name.clone(), b, v, parts.len()));
-                if cutting {
+                voids.push((s.name.clone(), b, if weighs { v } else { 0.0 }, parts.len()));
+                if bodies {
+                    cutters.push((s, voids.len() - 1));
                     cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, coarse(s, r, &tf), b, v));
                 }
             } else {
@@ -1624,12 +1650,35 @@ impl Family {
             }
             }
         }
+        // a void that names its bodies: copies that meet none of them take nothing, and one
+        // of them has to meet one
+        let mut lost: Vec<(&super::Solid, bool, bool)> = vec![];
+        for (c, &(s, at)) in cuts.iter().zip(&cutters).filter(|(_, (s, _))| s.cuts.is_some()) {
+            let mut named = pieces.iter().filter(|p| self.cut_by(s, &parts[p.0 as usize].name)).peekable();
+            let there = named.peek().is_some();
+            let meets = named.any(|p| !apart(&c.2, &p.3));
+            if !meets {
+                volume += std::mem::take(&mut voids[at].2);
+            }
+            match lost.iter_mut().find(|l| std::ptr::eq(l.0, s)) {
+                Some(l) => l.2 |= meets,
+                None => lost.push((s, there, meets)),
+            }
+        }
+        for (s, ..) in lost.into_iter().filter(|l| l.1 && !l.2) {
+            let names = s.cuts.iter().flatten().filter(|n| *n != "wall").cloned().collect::<Vec<_>>().join(", ");
+            let e = gerr(&s.name, format!("the void meets none of the bodies it cuts ({names}); check its place, z range and dir"));
+            match faults.as_mut() {
+                Some(f) => f.push(Fault { bbox, miss: true, ..Fault::of(&s.name, e) }),
+                None => return Err(e),
+            }
+        }
         let mut work = 0usize;
         // volume: what the voids take from the counted bodies, against what they hold
         let (mut taken, mut whole, mut held, mut sound) = (0.0, 0.0, 0.0, true);
         let mut met = vec![false; cuts.len()];
         if cutting && (cut != Cut::Check || volume <= 0.0) {
-            for (_, m, mc, b, _, counted) in &pieces {
+            for (fi, m, mc, b, _, counted) in &pieces {
                 if !*counted {
                     continue;
                 }
@@ -1637,7 +1686,7 @@ impl Family {
                 let hits: Vec<(usize, &Mb)> = cuts
                     .iter()
                     .enumerate()
-                    .filter(|(_, c)| !apart(&c.2, b))
+                    .filter(|(i, c)| !apart(&c.2, b) && self.cut_by(cutters[*i].0, &parts[*fi as usize].name))
                     .map(|(i, c)| (i, c.1.as_ref().unwrap_or(&c.0)))
                     .collect();
                 hits.iter().for_each(|(i, _)| met[*i] = true);
@@ -1663,8 +1712,12 @@ impl Family {
                 continue;
             }
             let holed = if shown_cuts {
-                let hits: Vec<(usize, &Mb)> =
-                    cuts.iter().enumerate().filter(|(_, c)| !apart(&c.2, &b)).map(|(i, c)| (i, &c.0)).collect();
+                let hits: Vec<(usize, &Mb)> = cuts
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, c)| !apart(&c.2, &b) && self.cut_by(cutters[*i].0, &parts[fi as usize].name))
+                    .map(|(i, c)| (i, &c.0))
+                    .collect();
                 subtract(&m, &hits, &cuts, &mut work).map(|x| x.0)
             } else {
                 None
@@ -1706,10 +1759,15 @@ impl Family {
             }
         }
         let bbox = bbox.unwrap_or([v3(0.0, 0.0, 0.0); 2]);
-        voids.retain(|_| self.hosting != Hosting::Wall);
+        let named: Vec<usize> = cutters.iter().filter(|c| c.0.cuts.is_some()).map(|c| c.1).collect();
         let mut kept = vec![];
-        for (name, b, v, k) in voids {
-            if inside(&b, &bbox) {
+        for (i, (name, b, v, k)) in voids.into_iter().enumerate() {
+            // one that names its bodies may reach past them
+            let named = named.contains(&i);
+            if self.hosting == Hosting::Wall && !named {
+                continue;
+            }
+            if named || inside(&b, &bbox) {
                 kept.push((name, v, k));
                 continue;
             }
@@ -1772,10 +1830,11 @@ impl Family {
     }
 
     /// Void bodies (cuts) in component coordinates: what a wall-hosted family removes from its
-    /// host. Hidden voids are left out.
+    /// host. Hidden voids are left out, and on a wall those that cut only the family.
     pub fn void_meshes(&self, r: &Resolved, lod: Lod) -> Result<Vec<Mesh>, FamilyError> {
         let mut out = vec![];
-        for s in self.solids.iter().filter(|s| s.void && !r.hidden.contains(&s.name)) {
+        let opens = |s: &super::Solid| self.hosting != Hosting::Wall || self.opens_wall(s);
+        for s in self.solids.iter().filter(|s| s.void && opens(s) && !r.hidden.contains(&s.name)) {
             for c in self.copies_of(s, r, lod)? {
                 for tf in &c.tfs {
                     let (m, _) = placed(&c.body.0, &[], tf);

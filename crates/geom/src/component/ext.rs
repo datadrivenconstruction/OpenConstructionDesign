@@ -32,7 +32,7 @@ use super::expr::{self, Expr, ANGLE, LENGTH};
 use super::repeat::{self, Chain, Repeat};
 use super::rig;
 use super::table::{self, Mode};
-use super::{Axis, Built, Family, FamilyError, Kind, Lod, Resolved, Value};
+use super::{Axis, Built, Family, FamilyError, Hosting, Kind, Lod, Resolved, Value};
 use crate::math::{v2, v3, V3};
 
 /// Instance value key of a nested part swapped on that instance only: `nest:<nest>="Family:Type"`.
@@ -599,6 +599,23 @@ impl Ext {
                 || f.symbols.iter().any(|s| s.name.as_deref() == Some(n))
         };
         repeat::check(&self.groups, &member, &|n| member(n) || known_geo(n)).map_err(|(n, m)| err(&n, m))?;
+        for s in f.solids.iter().filter(|s| s.void) {
+            for n in s.cuts.iter().flatten() {
+                let bodies = || f.solids.iter().filter(|s| !s.void).map(|s| s.name.as_str()).take(12).collect::<Vec<_>>().join(", ");
+                let wrong = match n.as_str() {
+                    "all" => continue,
+                    "wall" if f.hosting == Hosting::Wall => continue,
+                    "wall" => "cuts: wall is for a family hosted by a wall; name the bodies instead".to_string(),
+                    _ if f.solids.iter().any(|s| !s.void && &s.name == n) || self.groups.iter().any(|g| &g.name == n) => continue,
+                    _ if f.solids.iter().any(|s| &s.name == n) => format!("cuts: {n} is a void itself; name the bodies it cuts: {}", bodies()),
+                    _ if self.nests.iter().any(|x| &x.name == n) => {
+                        format!("cuts: {n} is a nested family, a void reaches only bodies of its own family; put the void into {n}")
+                    }
+                    _ => format!("cuts: no body or group {n}; the bodies are {}", bodies()),
+                };
+                return Err(err(&s.name, wrong));
+            }
+        }
         for n in &self.nests {
             if self.nests.iter().filter(|x| x.name == n.name).count() > 1
                 || f.solids.iter().any(|s| s.name == n.name)

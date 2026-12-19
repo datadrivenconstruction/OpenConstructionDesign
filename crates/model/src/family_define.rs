@@ -432,6 +432,13 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         name: text(o.get("name"), &p("name"))?,
         shape,
         void: o.get("void").and_then(|v| v.as_bool()).unwrap_or(false),
+        cuts: match o.get("cuts") {
+            None | Some(J::Null) => vec![],
+            Some(J::Array(a)) => {
+                a.iter().enumerate().map(|(k, x)| text(Some(x), &format!("{}/{k}", p("cuts")))).collect::<Result<_, _>>()?
+            }
+            v => vec![text(v, &p("cuts"))?],
+        },
         material: opt_text(o.get("mat"), &p("mat"))?,
         pattern: pattern(o, path)?,
         detail: detail(o.get("detail"), &p("detail"))?,

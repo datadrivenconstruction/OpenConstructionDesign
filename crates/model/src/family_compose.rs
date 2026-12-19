@@ -590,8 +590,10 @@ fn expand_parts(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) ->
             }
         }
     }
-    for g in list_mut(o, "groups").into_iter().flatten() {
-        let Some(a) = g.get_mut("parts").and_then(|p| p.as_array_mut()) else { continue };
+    let in_groups = o.get_mut("groups").and_then(|g| g.as_array_mut()).into_iter().flatten().filter_map(|g| g.get_mut("parts"));
+    let in_cuts = forms.iter_mut().filter_map(|f| f.get_mut("cuts"));
+    for l in in_groups.chain(in_cuts) {
+        let Some(a) = l.as_array_mut() else { continue };
         *a = std::mem::take(a)
             .into_iter()
             .flat_map(|p| match made.iter().find(|m| p.as_str() == Some(&m.0)) {
@@ -998,7 +1000,7 @@ fn fix_case(o: &mut Map<String, J>, p: &mut Prepared) {
             _ => {}
         }
     }
-    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family", "parts"];
+    let skip: &[&str] = &["name", "material", "detail", "views", "dir", "void", "type", "scope", "unit", "default", "kind", "system", "side", "family", "parts", "cuts"];
     for list in ["params", "refs", "constraints", "forms", "connectors", "symbols", "nests", "groups"] {
         let Some(items) = list_mut(o, list) else { continue };
         for it in items.iter_mut() {
@@ -1083,6 +1085,14 @@ fn fix_for(r: &Rejection, known: &[String]) -> Option<String> {
 fn remove(scratch: &mut J, idx: &mut HashMap<&'static str, Vec<usize>>, k: &str, i: usize) -> bool {
     // a part set aside leaves its group, so the group is not a problem of its own
     if let Some(n) = scratch[k][i]["name"].as_str().filter(|_| k != "types").map(str::to_string) {
+        for f in scratch["forms"].as_array_mut().into_iter().flatten() {
+            if let Some(a) = f.get_mut("cuts").and_then(|c| c.as_array_mut()) {
+                a.retain(|p| p.as_str() != Some(&n));
+                if a.is_empty() {
+                    a.push("all".into());
+                }
+            }
+        }
         let mut empty = vec![];
         for (j, g) in scratch["groups"].as_array_mut().into_iter().flatten().enumerate() {
             let Some(a) = g.get_mut("parts").and_then(|p| p.as_array_mut()) else { continue };
