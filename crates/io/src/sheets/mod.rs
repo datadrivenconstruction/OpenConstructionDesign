@@ -45,7 +45,9 @@ pub mod pictures;
 mod pens;
 mod place;
 mod report;
+mod report_docx;
 mod report_facts;
+mod report_pics;
 #[cfg(test)]
 mod report_tests;
 #[cfg(test)]
@@ -101,9 +103,11 @@ pub use stamp_tpl::{
     StampChange, StampEdit, StampFail, StampIssue, StampTemplate, TplCell, MAX_CELLS, MAX_ROWS, MAX_SIDE,
     SHEET_FIELDS, STAMP_TEMPLATE_FIELD,
 };
+pub use report_docx::{documents_docx, documents_docx_ctl};
+pub use report_pics::pictures_drawn_here;
 pub use report::{
-    check_texts, document, document_pages, documents_pdf, fields as document_fields, Document, Fact, DESCRIPTION,
-    DOCUMENTS, SPECIFICATION,
+    all_sections, check_texts, document, document_pages, document_plan, document_title, documents, documents_pdf, documents_pdf_ctl,
+    note_seen, Document, Fact, BRIEF, DESCRIPTION, DOCUMENTS, DOC_PREFIX, KINDS, ROOM_BOOK, SPECIFICATION, TECHNICAL,
 };
 pub use place::{viewport_reach, CentreRange, Reach, SheetArea};
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};

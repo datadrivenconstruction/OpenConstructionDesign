@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use ddc_model::{DocTexts, Model};
+use ddc_model::{DocTexts, FinishSource, Model};
 use rusqlite::types::Value as Sql;
 
 use super::report::{Fact, Row};
@@ -89,15 +89,23 @@ impl<'a> Facts<'a> {
         format!("{}{unit}", s.join(" × "))
     }
 
-    /// The layers of a type in stored order: `brick 240 + plaster 15 = 255 mm`.
-    fn layers(&self, table: &str, key: &str, id: i64) -> Result<String, SheetError> {
+    /// The layers of a type in stored order: whole (`brick 240 + plaster 15 = 255 mm`), without
+    /// the sum, the sum alone.
+    fn layers(&self, table: &str, key: &str, id: i64) -> Result<[String; 3], SheetError> {
         let rows = self.rows(&format!("SELECT material, thickness FROM {table} WHERE {key}={id} ORDER BY pos"))?;
         let total: f64 = rows.iter().map(|r| real(r, 1)).sum();
         let one = |r: &Vec<Sql>| format!("{} {}", self.material(&txt(r, 0)), format_length(real(r, 1), self.units)).trim().to_string();
-        Ok(match rows.len() {
-            0 => String::new(),
-            1 => format!("{} {}", self.material(&txt(&rows[0], 0)), self.size(&[total])).trim().to_string(),
-            _ => format!("{} = {}", rows.iter().map(one).collect::<Vec<_>>().join(" + "), self.size(&[total])),
+        let sum = self.size(&[total]);
+        Ok(match rows.as_slice() {
+            [] => Default::default(),
+            [r] => {
+                let material = self.material(&txt(r, 0));
+                [format!("{material} {sum}").trim().to_string(), material, sum]
+            }
+            _ => {
+                let list = rows.iter().map(one).collect::<Vec<_>>().join(" + ");
+                [format!("{list} = {sum}"), list, sum]
+            }
         })
     }
 
@@ -105,7 +113,7 @@ impl<'a> Facts<'a> {
         let id = id.into();
         match value.trim().is_empty() {
             true => self.asked(id, label),
-            false => Row { id, label, fact: Fact::Known(value) },
+            false => Row { id, label, fact: Fact::Known(value), cells: vec![] },
         }
     }
 
@@ -113,7 +121,7 @@ impl<'a> Facts<'a> {
     fn asked(&self, id: impl Into<String>, label: String) -> Row {
         let id = id.into();
         let fact = self.given.stated.get(&id).map_or(Fact::Gap, |s| Fact::Stated(s.value.clone()));
-        Row { id, label, fact }
+        Row { id, label, fact, cells: vec![] }
     }
 
     /// The building is modelled at all: only then does a missing kind of element say something.
@@ -222,12 +230,16 @@ fn opening_text(f: &Facts, list: &[(i64, f64, f64)]) -> String {
 fn type_rows(f: &Facts, prefix: &str, sql: &str, layers: [&str; 2], area: bool) -> Result<Vec<Row>, SheetError> {
     let mut out = vec![];
     for r in f.rows(sql)? {
-        let mut v = f.layers(layers[0], layers[1], int(&r, 0))?;
-        if area && real(&r, 3) > 0.0 {
-            let a = f.area(real(&r, 3));
-            v = if v.is_empty() { a } else { format!("{v}; {a}") };
+        let [mut v, list, sum] = f.layers(layers[0], layers[1], int(&r, 0))?;
+        let mut cells = vec![txt(&r, 1), list, sum];
+        if area {
+            let a = if real(&r, 3) > 0.0 { f.area(real(&r, 3)) } else { String::new() };
+            if !a.is_empty() {
+                v = if v.is_empty() { a.clone() } else { format!("{v}; {a}") };
+            }
+            cells.push(a);
         }
-        out.push(f.known(format!("{prefix}.{}", int(&r, 0)), txt(&r, 1), v));
+        out.push(Row { cells, ..f.known(format!("{prefix}.{}", int(&r, 0)), txt(&r, 1), v) });
     }
     Ok(out)
 }
@@ -413,6 +425,43 @@ fn construction(f: &Facts) -> Result<Vec<Row>, SheetError> {
     Ok(out)
 }
 
+/// The room book: the rooms by storey with their net areas and finishes, each storey under a row
+/// with its sum. Empty with no rooms.
+pub(super) fn rooms(f: &Facts) -> Result<Sections, SheetError> {
+    let pack = super::dset_area::project_pack(f.m, f.text)?;
+    let list = f.m.room_finishes(&pack).map_err(me)?;
+    let mut out: Vec<Row> = vec![];
+    let mut level = None;
+    for r in &list {
+        if level != Some(r.level) {
+            level = Some(r.level);
+            let here = list.iter().filter(|x| x.level == r.level);
+            let (n, area) = here.fold((0, 0.0), |(n, a), x| (n + 1, a + x.floor_area));
+            let v = format!("{}: {n}; {}", f.t("dset.area.col.rooms"), f.area(area));
+            out.push(f.known(format!("rooms.level.{}", r.level), r.level_name.clone(), v));
+        }
+        let finish = |s: &str| super::dset_area::finish_name(s, f.text);
+        let area = f.area(r.floor_area);
+        let [floor, walls, ceiling] = [finish(&r.floor), finish(&r.walls), finish(&r.ceiling)];
+        // a finish by rule is a proposal of the editor: the book says where each came from
+        let basis = f.t(match r.source {
+            FinishSource::Param => "dset.finish.basis.param",
+            FinishSource::Pack => "dset.finish.basis.pack",
+            FinishSource::Rule => "dset.finish.basis.rule",
+        });
+        let v = format!(
+            "{area}; {}: {floor}; {}: {walls}; {}: {ceiling} ({basis})",
+            f.t("dset.finish.col.floor"),
+            f.t("dset.finish.col.walls"),
+            f.t("dset.finish.col.ceiling")
+        );
+        let label = format!("{} {}", r.number, r.name).trim().to_string();
+        let cells = vec![r.number.clone(), r.name.clone(), area, floor, walls, ceiling, basis];
+        out.push(Row { cells, ..f.known(format!("rooms.{}", r.room), label, v) });
+    }
+    Ok(if out.is_empty() { vec![] } else { vec![("rooms", out)] })
+}
+
 pub(super) fn description(f: &Facts) -> Result<Sections, SheetError> {
     let (areas, rule) = areas(f)?;
     let mut buildups = type_rows(f, "buildups.wall", WALL_TYPES, WALL_LAYERS, false)?;
@@ -478,7 +527,16 @@ fn opening_spec(f: &Facts, kind: &str, id: &str, asks: &[(&str, &str, &str)]) ->
     let name = f.t(if kind == "door" { "flt.cat.door" } else { "flt.cat.window" });
     let mut rows: Vec<Row> = vec![];
     for (i, (n, w, h)) in openings(f, kind)?.into_iter().enumerate() {
-        rows.push(f.known(format!("{id}.size.{}", i + 1), format!("{name} {}", f.size(&[w, h])), format!("× {n}")));
+        let on = f.rows(&format!(
+            "SELECT l.name, count(*) FROM opening o JOIN wall x ON x.id=o.wall JOIN level l ON l.id=x.level \
+             WHERE o.kind='{kind}' AND ROUND(o.width,3)={w} AND ROUND(o.height,3)={h} \
+             GROUP BY l.id ORDER BY l.elevation, l.id"
+        ))?;
+        let on: Vec<String> = on.iter().map(|r| format!("{}: {}", txt(r, 0), int(r, 1))).collect();
+        let size = f.size(&[w, h]);
+        let cells = vec![size.clone(), n.to_string(), on.join("; ")];
+        let row = f.known(format!("{id}.size.{}", i + 1), format!("{name} {size}"), format!("× {n}"));
+        rows.push(Row { cells, ..row });
     }
     if rows.is_empty() {
         return Ok(rows);

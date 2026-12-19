@@ -234,7 +234,7 @@ pub enum Entry {
         opts: Box<crate::ai::sched_tool::ExportOpts>,
         saved: bool,
     },
-    /// Text documents offered as one PDF; the card saves as `data.export_documents` does.
+    /// Text documents offered as one file; the card saves as `data.export_documents` does.
     DocsExport(crate::doc_export::Card),
     /// Sheets offered for one DWG file; the card runs `data.export_dwg`.
     DwgExport {
@@ -1170,7 +1170,9 @@ impl PanelUi {
                 UiEvent::DwgOffer { numbers, n, path } => {
                     self.log.push(Entry::DwgExport { numbers, n, path, saved: false })
                 }
-                UiEvent::DocsOffer { keys } => self.log.push(Entry::DocsExport(crate::doc_export::Card::new(keys))),
+                UiEvent::DocsOffer { keys, titles } => {
+                    self.log.push(Entry::DocsExport(crate::doc_export::Card::new(keys, titles)))
+                }
                 UiEvent::View(cmd) => self.view_q.push(cmd),
                 UiEvent::FamilyDraft {
                     name,
