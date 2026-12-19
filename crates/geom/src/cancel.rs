@@ -10,9 +10,18 @@ use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use web_time::Instant;
+
 /// Shared stop flag; clones see the same flag.
 #[derive(Clone, Debug, Default)]
-pub struct Token(Arc<AtomicBool>);
+pub struct Token {
+    flag: Arc<AtomicBool>,
+    /// Another owner's stop this token follows (a turn around one of its calls).
+    also: Option<Arc<AtomicBool>>,
+    end: Option<Instant>,
+    /// Some work under the token was told to stop, so its result may be partial.
+    heard: Arc<AtomicBool>,
+}
 
 impl Token {
     pub fn new() -> Self {
@@ -21,15 +30,39 @@ impl Token {
 
     /// A token over an existing flag (job progress, bridge options).
     pub fn from_flag(f: Arc<AtomicBool>) -> Self {
-        Self(f)
+        Self { flag: f, ..Self::default() }
+    }
+
+    /// This token with an end: the first look after `at` cancels it for every clone. It needs no
+    /// second thread, so the browser build keeps the same time limits.
+    pub fn until(&self, at: Instant) -> Self {
+        Self { end: Some(at), ..self.clone() }
+    }
+
+    /// This token, cancelled with `flag` too; cancelling the token leaves `flag` alone.
+    pub fn following(&self, flag: Arc<AtomicBool>) -> Self {
+        Self { also: Some(flag), ..self.clone() }
+    }
+
+    /// Whether any work under the token met the stop. Work that ended without meeting it is whole.
+    pub fn heard(&self) -> bool {
+        self.heard.load(Ordering::Relaxed)
     }
 
     pub fn cancel(&self) {
-        self.0.store(true, Ordering::Relaxed);
+        self.flag.store(true, Ordering::Relaxed);
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
+        if self.flag.load(Ordering::Relaxed) {
+            return true;
+        }
+        let over = self.also.as_ref().is_some_and(|f| f.load(Ordering::Relaxed))
+            || self.end.is_some_and(|at| Instant::now() >= at);
+        if over {
+            self.cancel();
+        }
+        over
     }
 }
 
@@ -43,6 +76,10 @@ thread_local! {
 
 /// Runs `f` with `t` as this thread's token; the previous token comes back afterwards.
 pub fn scope<R>(t: &Token, f: impl FnOnce() -> R) -> R {
+    under(Some(t.clone()), f)
+}
+
+fn under<R>(t: Option<Token>, f: impl FnOnce() -> R) -> R {
     struct Restore(Option<Token>);
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -50,9 +87,14 @@ pub fn scope<R>(t: &Token, f: impl FnOnce() -> R) -> R {
             CURRENT.with(|c| *c.borrow_mut() = prev);
         }
     }
-    let prev = CURRENT.with(|c| c.borrow_mut().replace(t.clone()));
+    let prev = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), t));
     let _restore = Restore(prev);
     f()
+}
+
+/// Runs `f` out of reach of any stop: taking a stopped change back must run to its end.
+pub fn shielded<R>(f: impl FnOnce() -> R) -> R {
+    under(None, f)
 }
 
 /// This thread's token, for kernel helpers that fan work out to their own threads.
@@ -78,11 +120,21 @@ pub fn requested() -> bool {
     CURRENT.with(|c| {
         let c = c.borrow();
         let Some(t) = c.as_ref() else { return false };
-        if TRIP_AT.with(|a| a.get()) == Some(n) {
+        if TRIP_AT.with(|a| a.get()).is_some_and(|at| n >= at) {
+            TRIP_AT.with(|a| a.set(None));
             t.cancel();
         }
-        t.is_cancelled()
+        let stop = t.is_cancelled();
+        if stop {
+            t.heard.store(true, Ordering::Relaxed);
+        }
+        stop
     })
+}
+
+/// Whether work under this thread's token already met a stop ([`Token::heard`]).
+pub fn met() -> bool {
+    CURRENT.with(|c| c.borrow().as_ref().is_some_and(Token::heard))
 }
 
 /// `Err(Cancelled)` once a stop is requested.
@@ -110,8 +162,8 @@ pub fn checks() -> u64 {
     CHECKS.with(|c| c.get())
 }
 
-/// Test hook: the token of the scope on this thread trips at check number `n` (counted by
-/// [`checks`]), so a test can stop the work at any point without sleeps. `None` clears it.
+/// Test hook: the token of the scope on this thread trips once, at the first check under a scope
+/// from number `n` on (counted by [`checks`]), so a test can stop the work at any point without sleeps. `None` clears it.
 pub fn trip_at(n: Option<u64>) {
     TRIP_AT.with(|a| a.set(n));
 }
@@ -136,6 +188,34 @@ mod tests {
             assert!(!other, "another thread has no scope");
         });
         assert!(!requested());
+    }
+
+    #[test]
+    fn cancel_token_with_an_end_stops_its_work_but_not_shielded_work() {
+        let t = Token::new();
+        let far = Instant::now() + std::time::Duration::from_secs(3600);
+        scope(&t.until(far), || assert!(!requested()));
+        scope(&t.until(Instant::now()), || {
+            assert!(requested());
+            shielded(|| assert!(!requested(), "the way back runs to its end"));
+            let worker = current();
+            assert!(std::thread::spawn(move || adopt(worker.as_ref(), requested)).join().unwrap());
+        });
+        assert!(t.is_cancelled(), "every clone sees it");
+    }
+
+    #[test]
+    fn cancel_token_follows_its_turn_and_knows_whether_work_met_the_stop() {
+        let turn = Arc::new(AtomicBool::new(false));
+        let t = Token::new().following(turn.clone());
+        scope(&t, || assert!(!requested()));
+        turn.store(true, Ordering::Relaxed);
+        assert!(t.is_cancelled() && !t.heard(), "no work met it: the result is whole");
+        scope(&t, || assert!(requested()));
+        assert!(t.heard());
+        let call = Token::new().following(Arc::new(AtomicBool::new(false)));
+        call.cancel();
+        assert!(!call.also.as_ref().unwrap().load(Ordering::Relaxed), "the turn goes on");
     }
 
     #[test]

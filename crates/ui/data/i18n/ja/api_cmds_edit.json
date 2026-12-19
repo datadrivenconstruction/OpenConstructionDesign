@@ -75,5 +75,10 @@
  "api.cmd.add_annotation": "平面図にテキストノート、引出線、領域、スポット表示を追加する",
  "api.cmd.match_properties": "見本のタイプとパラメータを他の要素にコピーする",
  "api.cmd.paste_elements": "要素をコピーして同じ位置、オフセット、または他の階に貼り付ける",
- "api.cmd.place_foundation": "壁の下の布基礎、または輪郭上のべた基礎"
+ "api.cmd.place_foundation": "壁の下の布基礎、または輪郭上のべた基礎",
+ "api.cmd.size_members": "スパンと荷重から柱と梁の断面を仮定",
+ "api.cmd.brace_frame": "架構のブレース、耐力壁またはコア",
+ "api.cmd.size_foundations": "荷重と地盤から柱と壁の下の基礎を仮定",
+ "api.cmd.connect_frame": "架構の全部材端の接合部",
+ "api.cmd.reinforce_members": "全コンクリート部材の配筋"
 }

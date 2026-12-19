@@ -316,6 +316,20 @@ fn a_stored_auto_apply_does_not_open_the_main_model_to_hostile_arguments() {
     eprintln!("ai fuzz (mcp, auto): {} tools, {total} calls", all_tools().len());
 }
 
+/// The slowest tools first: calls, whole time, the longest call and what it was given. Straight
+/// to the stream, so the log of a green run has the table too.
+fn print_times(mode: Mode, s: &UiSession) {
+    use std::io::Write;
+    let mut rows: Vec<_> = s.tool_times().into_iter().collect();
+    rows.sort_by_key(|(_, t)| std::cmp::Reverse(t.longest));
+    let mut out = format!("tool times ({mode:?})\n");
+    for (name, t) in rows {
+        let args: String = t.args.chars().take(120).collect();
+        out += &format!("time {name}: {} calls, {:.2?} in all, longest {:.2?} {args}\n", t.calls, t.total, t.longest);
+    }
+    let _ = std::io::stderr().write_all(out.as_bytes());
+}
+
 fn fuzz_in_chat(mode: Mode) {
     let mut ed = model_with_a_wall();
     let tools: Vec<(&'static str, Schema)> = catalog::catalog()
@@ -346,6 +360,7 @@ fn fuzz_in_chat(mode: Mode) {
         );
         assert_eq!(count(&ed.model, "op"), ops0, "{name}: a journal row");
     }
+    print_times(mode, &s);
     assert!(!ed.can_undo());
     let results = tool_results(&provider);
     assert!(!results.is_empty(), "the model heard no tool result");
