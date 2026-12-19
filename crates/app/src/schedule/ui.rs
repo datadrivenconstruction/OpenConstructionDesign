@@ -1145,7 +1145,8 @@ pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
     let cur = std::path::Path::new(current);
     let mut d = crate::file_pick::Dlg::new()
         .set_title(crate::tr("sch.ui.save_title", &[]))
-        .add_filter("XLSX", &["xlsx"]);
+        .add_filter("XLSX", &["xlsx"])
+        .add_filter("CSV", &["csv"]);
     if let Some(dir) = cur.parent().filter(|d| d.is_dir()) {
         d = d.set_directory(dir);
     }
@@ -1154,7 +1155,7 @@ pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
     }
     d.save_file().map(|p| {
         if p.extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
+            .is_some_and(|e| e.eq_ignore_ascii_case("xlsx") || e.eq_ignore_ascii_case("csv"))
         {
             p
         } else {

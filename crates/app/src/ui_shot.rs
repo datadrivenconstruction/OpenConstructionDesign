@@ -36,7 +36,7 @@
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
 //!   set-pdf FILE      every sheet of the project in one PDF
-//!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx and .tsv
+//!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx, .csv and .tsv
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
@@ -837,6 +837,7 @@ pub fn run(
                     let cols: Vec<usize> = (0..tb.cols.len()).collect();
                     let stem = format!("{}_{}", s.arg, c.title_in(ddc_ui::Lang::En).to_lowercase().replace(' ', "_"));
                     crate::schedule::export_xlsx(&tb, &ord, &cols, u, &path(&format!("{stem}.xlsx"))).map_err(|e| err(&e))?;
+                    crate::schedule::export_file(None, &tb, &ord, &cols, u, &path(&format!("{stem}.csv")), &[]).map_err(|e| err(&e))?;
                     std::fs::write(path(&format!("{stem}.tsv")), crate::schedule::tsv(&tb, &ord, &cols, u)).map_err(|e| err(&e.to_string()))?;
                 }
             }
