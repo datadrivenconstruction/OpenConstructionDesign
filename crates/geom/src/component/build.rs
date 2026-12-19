@@ -1690,6 +1690,8 @@ impl Family {
         let (mut volume, mut surface) = (0.0, 0.0);
         let mut bbox: Option<[V3; 2]> = None;
         let mut voids = vec![];
+        // voids for the host end at its faces, not at the family's
+        let mut for_host = vec![];
         // what a void takes from the counted bodies is measured on coarse meshes (cheap, the same
         // at every level); the display is cut at its own level
         let cutting = self.solids.iter().any(|s| s.void && self.cuts_bodies(s) && !r.hidden.contains(&s.name));
@@ -1775,6 +1777,9 @@ impl Family {
                     volume -= v;
                 }
                 voids.push((s.name.clone(), b, if weighs { v } else { 0.0 }, parts.len()));
+                if self.cuts_host(s) && self.hosting != Hosting::Wall {
+                    for_host.push(voids.len() - 1);
+                }
                 if bodies {
                     cutters.push((s, voids.len() - 1));
                     cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, coarse(s, r, &tf), b, v));
@@ -1925,7 +1930,7 @@ impl Family {
         let mut kept = vec![];
         for (i, (name, b, v, k)) in voids.into_iter().enumerate() {
             // one that names its bodies may reach past them
-            let named = named.contains(&i);
+            let named = named.contains(&i) || for_host.contains(&i);
             if self.hosting == Hosting::Wall && !named {
                 continue;
             }

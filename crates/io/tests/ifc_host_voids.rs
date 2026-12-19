@@ -18,7 +18,9 @@ fn a_shaped_window_and_a_niche_are_one_opening_each() {
         .add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
         .unwrap();
     let family = |m: &mut Model, json: &str| {
-        let p = ddc_model::family_compose::prepare_text(json);
+        let mut v: serde_json::Value = serde_json::from_str(json).unwrap();
+        v.as_object_mut().unwrap().entry("types").or_insert(serde_json::json!([{"name": "Std", "values": {}}]));
+        let p = ddc_model::family_compose::prepare_text(&v.to_string());
         assert!(p.ok(), "{}", p.problems_text());
         let f = m.define_family_json(&p.def.to_string()).unwrap().unwrap().0;
         m.comp_types(f).unwrap()[0].0

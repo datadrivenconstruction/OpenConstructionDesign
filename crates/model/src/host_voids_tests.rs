@@ -28,7 +28,9 @@ fn model(bulge: f64) -> (Model, i64, i64) {
 }
 
 fn family(m: &mut Model, json: &str) -> i64 {
-    let p = crate::family_compose::prepare_text(json);
+    let mut v: serde_json::Value = serde_json::from_str(json).unwrap();
+    v.as_object_mut().unwrap().entry("types").or_insert(serde_json::json!([{"name": "Std", "values": {}}]));
+    let p = crate::family_compose::prepare_text(&v.to_string());
     assert!(p.ok(), "{}", p.problems_text());
     let f = m.define_family_json(&p.def.to_string()).unwrap().unwrap().0;
     m.comp_types(f).unwrap()[0].0
