@@ -219,6 +219,42 @@ pub(crate) fn quarter_spline(r: f64, h: f64) -> Shape {
     s
 }
 
+/// The quarter cylinder of [`quarter_spline`] with its round face stored as a curve and its
+/// motion, in the form `kind`.
+pub(crate) fn quarter_swept(kind: &str, r: f64, h: f64) -> Shape {
+    let mut s = quarter_spline(r, h);
+    let word = |s: &str| Word(s.into());
+    let arc = |k: usize| {
+        let (_, f) = s.edges[k].2.clone().unwrap();
+        [vec![word("intcurve")], f].concat()
+    };
+    let n = s.edges.len();
+    let (low, high) = (arc(n - 2), arc(n - 1));
+    let rest = match kind {
+        "cylsur" => [low, v3([0.0, 0.0, h]).to_vec()].concat(),
+        "sumsur" => {
+            let up = [vec![word("straight")], v3([5.0, 0.0, 0.0]).to_vec(), v3([0.0, 0.0, 1.0]).to_vec()].concat();
+            [low, up, vec![Flag(true), Num(0.0), Flag(true), Num(h)], v3([5.0, 0.0, 0.0]).to_vec()].concat()
+        }
+        _ => [low, high].concat(),
+    };
+    let last = s.faces.len() - 1;
+    s.faces[last].0 .1 = [vec![Flag(false), Open, word(kind)], rest, vec![Close]].concat();
+    s
+}
+
+/// Barrel: a parabola from (2, 0) over (3, h/2) to (2, h) turned about the z axis.
+pub(crate) fn barrel(h: f64) -> Shape {
+    let word = |s: &str| Word(s.into());
+    let mut s = cylinder(2.0, 1.0, h, 0.0);
+    let head = vec![Flag(false), Open, word("rotsur"), word("intcurve"), Flag(false), Open, word("exactcur")];
+    let knots = vec![word("nubs"), Int(2), Int(0), Int(2), Num(0.0), Int(2), Num(1.5), Int(2)];
+    let net = [[2.0, 0.0, 0.0], [3.0, 0.0, h / 2.0], [2.0, 0.0, h]].map(v3).concat();
+    let axis = [v3([0.0; 3]), v3([0.0, 0.0, 1.0])].concat();
+    s.faces[0].0 = ("spline-surface", [head, knots, net, vec![Num(0.0), Close], axis, vec![Close]].concat());
+    s
+}
+
 /// Flat two-sided face with a square hole.
 pub(crate) fn region() -> Shape {
     let sq = |a: f64, b: f64| [[a, a, 0.0], [b, a, 0.0], [b, b, 0.0], [a, b, 0.0]];

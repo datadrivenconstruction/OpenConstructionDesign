@@ -92,6 +92,11 @@ impl Progress {
         self.phase.lock().map_or((0.0, 1.0), |p| (p.lo, p.hi))
     }
 
+    /// Own counters, the same cancel: for a step inside a counted one.
+    pub fn child(&self) -> Self {
+        Self { cancel: self.cancel.clone(), ..Self::default() }
+    }
+
     pub fn cancel(&self) {
         self.cancel.store(true, Ordering::Relaxed);
     }

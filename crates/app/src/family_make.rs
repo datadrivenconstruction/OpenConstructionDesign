@@ -40,6 +40,11 @@ pub(crate) fn category_of(m: &Model, items: &[(&str, i64)]) -> Category {
     }
 }
 
+/// Default name of a family of `items`: that of the imported body, else "Family N".
+pub(crate) fn name_for(m: &Model, items: &[(&str, i64)]) -> String {
+    m.family_name_for(items).ok().flatten().unwrap_or_else(|| free_name(m))
+}
+
 /// Default name "Family N" (localized), free in the model.
 pub(crate) fn free_name(m: &Model) -> String {
     let have = m.families().unwrap_or_default();
@@ -56,7 +61,7 @@ fn make(a: &mut EditorApp) {
         a.ed.status = Some(t("fam_make.nothing_selected"));
         return;
     }
-    let name = free_name(&a.ed.model);
+    let name = name_for(&a.ed.model, &refs(&list));
     let cat = category_of(&a.ed.model, &refs(&list));
     let out = Arc::new(Mutex::new(None));
     let o = out.clone();

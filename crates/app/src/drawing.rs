@@ -716,16 +716,16 @@ pub fn read_underlay(
     pdf_ratio: f64,
     page: usize,
 ) -> Result<(Underlay, f64), String> {
-    read_underlay_with(path, unit, pdf_ratio, page, &|| false)
+    read_underlay_with(path, unit, pdf_ratio, page, &Default::default())
 }
 
-/// [`read_underlay`] with a stop check (DXF and DWG poll it while reading).
+/// [`read_underlay`] in a job: `c` carries the cancel and counts the solids of the drawing.
 pub fn read_underlay_with(
     path: &Path,
     unit: Option<f64>,
     pdf_ratio: f64,
     page: usize,
-    stop: &dyn Fn() -> bool,
+    c: &ddc_io::job::Progress,
 ) -> Result<(Underlay, f64), String> {
     if ext_of(path) == "pdf" {
         use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
@@ -741,7 +741,8 @@ pub fn read_underlay_with(
         let u = Underlay::from_pdf(&pg, &opt).map_err(|e| e.to_string())?;
         return Ok((u, 0.001 * pdf_ratio));
     }
-    let doc = read_drawing_with(path, stop)?;
+    let doc = read_drawing_with(path, &|| c.is_cancelled())?;
+    let _solids = ddc_io::dxf::read_solids(&doc, c).map_err(|e| e.to_string())?;
     let unit = unit.unwrap_or_else(|| dm::guess_unit(&doc));
     let mut u = Underlay::from_dxf(&doc, unit);
     u.load_images(path.parent(), &|b| crate::mat_tex::decode_image(b).is_some());
@@ -1703,7 +1704,7 @@ impl Drawings {
             opts: p.ctx().tessellation_options(|o| *o),
         };
         let mut cache = self.tess.borrow_mut();
-        self.pics.borrow_mut().keep(&self.list);
+        self.pics.borrow_mut().keep(&self.list, p.ctx());
         for (_, d) in self.on_level(level) {
             self.pics.borrow_mut().paint(d, p, to_s, clip);
             if !tess::paint_cached(&mut cache, self.version, d, p, to_s, clip, scale, &st) {
