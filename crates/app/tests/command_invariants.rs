@@ -8,7 +8,8 @@
 //! - a model change is exactly one undo step, and undo restores the content byte for byte
 //!   (`content_hash`: every content row with its rowid); a project swap (new, open, sample) is
 //!   not an edit and is checked for integrity only;
-//! - a command that opens a window or modal changes nothing.
+//! - a command that opens a window or modal changes nothing: content, revision, undo and redo
+//!   stay as they were while it is open and after Esc.
 //! A disabled ribbon command explains why in en and ru (catalog keys of both languages).
 //! Commands that cannot run headless are in `EXEMPT` with a reason; the list only shrinks.
 //! The process gets its own user-data folder, no update check and no native dialogs.
@@ -308,6 +309,15 @@ fn new_ctx() -> egui::Context {
 
 /// One window frame; returns the titles of the windows it drew (`<modal>` for a modal).
 fn frame(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64) -> BTreeSet<String> {
+    frame_with(a, ctx, t, vec![])
+}
+
+fn frame_with(
+    a: &mut EditorApp,
+    ctx: &egui::Context,
+    t: &mut f64,
+    events: Vec<egui::Event>,
+) -> BTreeSet<String> {
     *t += 0.05;
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(
@@ -315,6 +325,7 @@ fn frame(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64) -> BTreeSet<String
             egui::vec2(SCREEN.0, SCREEN.1),
         )),
         time: Some(*t),
+        events,
         ..Default::default()
     };
     let out = ctx.run(input, |c| a.ui(c, None));
@@ -352,6 +363,28 @@ fn integrity(m: &Model, base: &[ddc_model::Issue], tag: &str, bad: &mut Vec<Stri
     }
 }
 
+/// What opening a window must leave alone.
+fn untouched(a: &EditorApp) -> (String, u64, usize, usize) {
+    let hash = format!("{:?}", a.ed.model.content_hash().unwrap());
+    (hash, a.ed.revision, a.ed.undo_len(), a.ed.redo_len())
+}
+
+/// The window `id` opened stays open for some frames and is cancelled with Esc.
+fn wait_and_cancel(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64) {
+    for _ in 0..3 {
+        frame(a, ctx, t);
+    }
+    let esc = |pressed| egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame_with(a, ctx, t, vec![esc(true)]);
+    frame_with(a, ctx, t, vec![esc(false)]);
+}
+
 /// Runs `id` once in scenario `sc` on a fresh app; returns the broken invariants.
 fn exercise(id: &str, sc: Scenario) -> Vec<String> {
     let tag = format!("{}[{id}]", sc.name());
@@ -366,6 +399,7 @@ fn exercise(id: &str, sc: Scenario) -> Vec<String> {
     let h0 = a.ed.model.content_hash().unwrap();
     let dump0 = ec::dump_data(&a.ed.model);
     let steps0 = a.ed.undo_len();
+    let state0 = untouched(&a);
     let said0 = (a.sh.toasts.history.len(), a.ed.status.clone());
     // a command that acts may clear the selection (Hide does): the refusal is about the one before
     let none_selected = a.ed.selection.is_empty();
@@ -388,6 +422,17 @@ fn exercise(id: &str, sc: Scenario) -> Vec<String> {
         }
     }
     if !changed {
+        if !swapped && !opened.is_empty() {
+            let open = untouched(&a);
+            if open != state0 {
+                bad.push(format!("{tag}: opened {opened:?}: {state0:?} became {open:?}"));
+            }
+            wait_and_cancel(&mut a, &ctx, &mut t);
+            let after = untouched(&a);
+            if after != open {
+                bad.push(format!("{tag}: {opened:?} open, then Esc: {open:?} became {after:?}"));
+            }
+        }
         return bad;
     }
     if !opened.is_empty() {
