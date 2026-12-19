@@ -1446,40 +1446,45 @@ mod tests {
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
-    /// Milliseconds per frame of the realistic style at 1280 x 720, per level and setting, for
-    /// before/after comparisons (perf.yml, `render_time`).
+    /// Milliseconds per frame at 1280 x 720, per level and setting, for before/after comparisons
+    /// (perf.yml, `render_time`): the realistic style, and the shaded one with a big model.
     #[test]
     #[ignore = "a measurement, run by perf.yml"]
     fn frame_time_of_the_realistic_style() {
         use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
-        let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 2_000, ..Default::default() });
-        let mut cam = OrbitCamera::default();
-        cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
-        for tier in [Tier::Speed, Tier::Lite, Tier::Balanced] {
-            for (name, fast, moving) in [("fast, still", true, false), ("fast, moving", true, true), ("high, still", false, false)] {
-                let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
-                let b = Budgets::of(tier, v.class);
-                let mut fx = frame_fx(crate::VisualStyle::Realistic, &b, &ladder(&b)[0], &Limits::default(), moving);
-                fx.reflections = !fast;
-                if !fast {
-                    fx = fx.with_full_still(moving);
-                }
-                v.fx = Some(fx);
-                v.sky = Some(crate::style::SkyPreset::Noon);
-                v.r.accum_cap = None;
-                let mut step = |n: u32| {
-                    let t = Instant::now();
-                    for _ in 0..n {
-                        if moving {
-                            cam.orbit(3.0, 0.0);
-                        }
-                        v.frame(std::slice::from_ref(&cam));
+        use crate::VisualStyle;
+        let all = [Tier::Speed, Tier::Lite, Tier::Balanced];
+        for (style, elements, tiers) in [(VisualStyle::Realistic, 2_000, &all[..]), (VisualStyle::ShadedEdges, 30_000, &[Tier::Speed, Tier::Balanced][..])] {
+            let s = crate::synth::generate(&crate::synth::SynthSpec { elements, ..Default::default() });
+            let mut cam = OrbitCamera::default();
+            cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+            for &tier in tiers {
+                for (name, fast, moving) in [("fast, still", true, false), ("fast, moving", true, true), ("high, still", false, false)] {
+                    let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
+                    let b = Budgets::of(tier, v.class);
+                    let mut fx = frame_fx(style, &b, &ladder(&b)[0], &Limits::default(), moving);
+                    fx.reflections = !fast;
+                    if !fast && style == VisualStyle::Realistic {
+                        fx = fx.with_full_still(moving);
                     }
-                    t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
-                };
-                step(crate::perf::LADDER + 10);
-                let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
-                eprintln!("RENDER-TIME {tier:?} {name}: {best:.1} ms");
+                    v.fx = Some(fx);
+                    v.sky = (style == VisualStyle::Realistic).then_some(crate::style::SkyPreset::Noon);
+                    v.r.accum_cap = None;
+                    let mut step = |n: u32| {
+                        let t = Instant::now();
+                        for _ in 0..n {
+                            // a still shaded frame rests: its price shows with a turning camera
+                            if moving || style != VisualStyle::Realistic {
+                                cam.orbit(3.0, 0.0);
+                            }
+                            v.frame(std::slice::from_ref(&cam));
+                        }
+                        t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+                    };
+                    step(crate::perf::LADDER + 10);
+                    let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
+                    eprintln!("RENDER-TIME {style:?} {elements} {tier:?} {name}: {best:.1} ms");
+                }
             }
         }
     }
