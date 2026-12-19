@@ -4,7 +4,7 @@
 //! the quick panel, Apply and Undo from each tab, and the layout of every tab and state.
 
 use super::modes::{self, AiMode};
-use super::{with, Action, PANEL};
+use super::{put_panel, take_panel, with, Action};
 use crate::ai::{with_session, SessionCfg, UiSession, ViewCtx};
 use crate::layout_contract::{app_in, font_ctx, pass_on, violations, Probe};
 use crate::shell::EditorApp;
@@ -103,6 +103,25 @@ impl Drop for Shell {
     }
 }
 
+/// The conversation is built with the project and then kept: a frame that puts a fresh panel in
+/// its place resolves the norm packs again each time.
+#[test]
+fn the_panel_is_built_once_and_not_in_every_frame() {
+    let built = || super::norms::BUILT.with(|b| b.get());
+    let mut s = Shell::new(Lang::En, SIZES[1]);
+    // the first frame builds the panel and opens the project in it, which starts its checks anew
+    drop(take_panel());
+    s.pass(vec![]);
+    let loaded = built();
+    for open in [false, true] {
+        s.app.prefs.ai_panel_open = open;
+        s.settle();
+        s.settle();
+        assert_eq!(with(|st| st.open), open);
+        assert_eq!(built() - loaded, 0, "panel open: {open}");
+    }
+}
+
 fn end_session() {
     let ended = with_session(|x| x.take());
     drop(ended);
@@ -171,9 +190,9 @@ pub(crate) fn draft(app: &mut EditorApp) {
 
 /// Runs `a` on the one conversation, as its own frame would.
 fn act(app: &mut EditorApp, a: Action) {
-    let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    let mut st = take_panel();
     st.run(app, a);
-    PANEL.with(|p| *p.borrow_mut() = st);
+    put_panel(st);
 }
 
 fn walls(app: &EditorApp) -> i64 {

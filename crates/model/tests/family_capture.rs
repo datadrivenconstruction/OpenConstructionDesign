@@ -361,6 +361,46 @@ fn edit_in_place_updates_all_instances_one_undo() {
     same(inst(&m, a), wa0);
 }
 
+/// Nothing nested in the family: editing in place and explode give back the bodies alone.
+#[test]
+fn a_family_of_bodies_only_is_edited_and_exploded() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 3.0).unwrap();
+    let items = [
+        ("mesh", add_tetra(&mut m, level, (6.0, 0.0, 3.0), "Steel")),
+        ("mesh", add_tetra(&mut m, level, (9.0, 2.0, 3.5), "Glass")),
+    ];
+    let before = union(&m, &items);
+    let (fam, a) = m.family_capture("Lamps", Category::Furniture, &items).unwrap();
+    let wa0 = inst(&m, a);
+    same(wa0, before);
+
+    let ses = m.family_edit_begin(a).unwrap();
+    assert_eq!(ses.members.iter().map(|x| x.0).collect::<Vec<_>>(), ["mesh", "mesh"]);
+    same(union(&m, &ses.members), before);
+    m.move_mesh(ses.members[1].1, (1.5, 0.0, 0.0)).unwrap();
+    let top = m.op_top().unwrap();
+    assert_eq!(m.family_edit_finish(&ses, &[]).unwrap(), a);
+    assert_eq!(m.op_top().unwrap(), top + 1, "finishing is one undo step");
+    assert_eq!(count(&m, "mesh"), 0);
+    let wa1 = inst(&m, a);
+    assert!((wa1.1[0] - wa0.1[0] - 1.5).abs() < 1e-9, "{wa0:?} {wa1:?}");
+    m.undo().unwrap();
+    same(inst(&m, a), wa0);
+    m.family_edit_cancel(&ses).unwrap();
+
+    let top = m.op_top().unwrap();
+    let parts = m.family_explode(a).unwrap();
+    assert_eq!(m.op_top().unwrap(), top + 1, "explode is one undo step");
+    assert_eq!(parts.iter().map(|x| x.0).collect::<Vec<_>>(), ["mesh", "mesh"]);
+    assert!(m.component(a).is_err());
+    same(union(&m, &parts), before);
+    m.undo().unwrap();
+    assert_eq!((count(&m, "mesh"), m.components(None).unwrap()), (0, vec![a]));
+    let mats = body_materials(&m, fam).join(" ");
+    assert!(mats.contains("Steel") && mats.contains("Glass"), "{mats}");
+}
+
 #[test]
 fn edit_in_place_cancel_restores_the_model() {
     let Fx { mut m, items, .. } = fx();

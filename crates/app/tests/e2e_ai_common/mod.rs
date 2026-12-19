@@ -3,7 +3,7 @@
 //! The assistant end to end: a real worker thread, a scripted model, no network.
 #![allow(dead_code)]
 
-use crate::e2e_common::{assert_same, count, dump_except, hash_of, temp_file};
+use crate::e2e_common::{assert_same, count, digest_except, dump_except, temp_file};
 use ddc_ai::fake::{self, Script, ScriptedProvider};
 use ddc_ai::{Limits, Mode, Part};
 use ddc_app::ai::plan::{fingerprint, group_diff, PlanView};
@@ -74,7 +74,9 @@ pub fn cfg(provider: Arc<ScriptedProvider>) -> SessionCfg {
 }
 
 pub fn live_hash(m: &Model) -> u64 {
-    hash_of(&dump_except(m, NOT_MODEL))
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&digest_except(m, NOT_MODEL, false), &mut h);
+    std::hash::Hasher::finish(&h)
 }
 
 pub fn start(ed: &mut Editor, c: SessionCfg) -> UiSession {
@@ -173,15 +175,20 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     let plan = plan_of(s);
     assert!(s.can_apply(), "cannot apply: {:?}", plan.issues);
     let before = live_hash(&ed.model);
-    let before_rows = dump_except(&ed.model, NOT_MODEL);
+    // the rows are kept as digests: the whole model as text is gigabytes at 186 000 solids;
+    // the snapshot below gives the rows again when a table differs
+    let before_rows = digest_except(&ed.model, NOT_MODEL, true);
     let head = ed.model.change_head();
     let ops = count(&ed.model, "op");
     let snap = temp_file("ai_before.db");
+    mem_note("apply", &format!("digest before; {}", model_sizes(s, ed)));
     ed.model.snapshot_to(&snap).unwrap();
+    mem_note("apply", "snapshot written");
 
     let t = Instant::now();
     let seq = s.apply(ed).unwrap();
     let write_ms = t.elapsed().as_millis();
+    mem_note("apply", "s.apply returned");
     assert_eq!(seq, ed.model.op_top().unwrap());
     assert_eq!(
         count(&ed.model, "op"),
@@ -190,7 +197,9 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     );
 
     let touched = ed.model.changes_since(head);
+    mem_note("apply", "changes_since");
     let applied_diff = ed.model.diff_from(&snap, &touched, 200_000).unwrap();
+    mem_note("apply", "diff_from");
     assert_eq!(
         fingerprint(&plan.diff),
         fingerprint(&group_diff(&applied_diff)),
@@ -200,6 +209,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     // the worker promotes its copy after Apply; reading the file earlier would race it
     let t = Instant::now();
     let took = s.wait_idle(ed, WAIT);
+    mem_note("apply", &format!("worker took it; {}", model_sizes(s, ed)));
     let take_ms = t.elapsed().as_millis();
     if take_ms + write_ms > 1000 {
         let line = format!("apply timing: write {write_ms} ms, the worker took it in {take_ms} ms\n");
@@ -210,14 +220,21 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     assert_copy_is_live(s, ed);
 
     let applied = live_hash(&ed.model);
+    mem_note("apply", "live_hash applied");
     assert_ne!(applied, before, "Apply changed nothing");
     ed.undo();
-    assert_same(
-        &dump_except(&ed.model, NOT_MODEL),
-        &before_rows,
-        "one undo must restore the exact state",
-    );
+    mem_note("apply", "undone");
+    if digest_except(&ed.model, NOT_MODEL, true) != before_rows {
+        let was = Model::open_copy(&snap.to_string_lossy()).unwrap();
+        assert_same(
+            &dump_except(&ed.model, NOT_MODEL),
+            &dump_except(&was, NOT_MODEL),
+            "one undo must restore the exact state",
+        );
+        panic!("one undo must restore the exact state: the tables differ, the rows read alike");
+    }
     ed.redo();
+    mem_note("apply", "redone");
     assert_eq!(
         live_hash(&ed.model),
         applied,
@@ -282,6 +299,58 @@ pub fn phases() -> String {
         .collect();
     out.sort();
     out.join(", ")
+}
+
+/// Resident and peak memory of this process in MB (Linux: /proc; elsewhere `None`), and the
+/// cgroup's own peak when the runner has one.
+pub fn memory_mb() -> Option<(u64, u64, Option<u64>)> {
+    let s = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kb = |key: &str| -> Option<u64> {
+        s.lines().find(|l| l.starts_with(key))?.split_whitespace().nth(1)?.parse().ok()
+    };
+    let cg = std::fs::read_to_string("/sys/fs/cgroup/memory.peak")
+        .ok()
+        .and_then(|t| t.trim().parse::<u64>().ok())
+        .map(|b| b >> 20);
+    Some((kb("VmRSS:")? >> 10, kb("VmHWM:")? >> 10, cg))
+}
+
+fn say(line: &str) {
+    // past the test's output capture, like the Apply times
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());
+}
+
+/// One memory line for a phase of a test (the process is shared by the tests that run beside it).
+pub fn mem_note(test: &str, phase: &str) {
+    if let Some((rss, hwm, cg)) = memory_mb() {
+        say(&format!("mem {test} {phase}: rss {rss} MB, peak {hwm} MB, cgroup peak {cg:?} MB"));
+    }
+}
+
+/// The size of the live model's database and of the session's work copy, in MB.
+pub fn model_sizes(s: &UiSession, ed: &Editor) -> String {
+    let db = ed.model.sql();
+    let pragma = |p: &str| db.query_row(&format!("PRAGMA {p}"), [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+    let live = pragma("page_count") * pragma("page_size") >> 20;
+    let work = s.work_path().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len() >> 20);
+    format!("live model {live} MB, work copy {work:?} MB")
+}
+
+/// A sampler thread: a memory line every 15 s, and an abort with a clear line when the process
+/// passes `limit_mb`, so a runaway test ends the job with its log instead of losing the machine.
+pub fn watch_memory(limit_mb: u64) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(15));
+            let Some((rss, hwm, cg)) = memory_mb() else { return };
+            say(&format!("mem sample: rss {rss} MB, peak {hwm} MB, cgroup peak {cg:?} MB"));
+            if rss > limit_mb {
+                say(&format!("mem LIMIT: rss {rss} MB is over {limit_mb} MB, aborting the test binary"));
+                std::process::abort();
+            }
+        });
+    });
 }
 
 pub fn assert_copy_is_live(s: &UiSession, ed: &Editor) {

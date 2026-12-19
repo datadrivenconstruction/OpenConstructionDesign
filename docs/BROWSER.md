@@ -32,10 +32,17 @@ The ERP taking the draft removes the copy. At the next open the editor asks "Res
 work?" (English, German, Spanish, Arabic, Japanese and more) and changes nothing before the answer.
 Where IndexedDB is blocked, nothing is kept locally.
 
-A page without a host (the demo) keeps no copy: the browser asks before such a page is closed or
-reloaded with unsaved edits. If the editor stops on an internal error, the page says so over the
-picture and offers a reload. `tools/web/stop_test.py PKG` checks both, and that edits past the
-autosave interval do not stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
+A page without a host (the demo) keeps the copy itself, also in IndexedDB (`crates/app/src/web_keep`):
+about 20 seconds after the last copy, in a quiet moment, and at once when the page is hidden. Two
+copies stay, in parts of 1 MiB whose head is written last, so a copy cut short does not count. The
+next page offers the newest ("Open" / "Discard") unless the page that wrote it is still open; saving
+the file drops them, and so do 30 days. Over plain http a page cannot ask which tabs are open: there
+each page stamps the time in local storage, and work of a tab that fell silent without being closed
+is offered after 3 minutes, but not deleted for a day. Nothing is sent anywhere. The browser asks before such a page
+is closed with edits no copy holds yet, and the editor says when the storage is full or refused.
+If the editor stops on an internal error, the page says so over the picture and offers a reload.
+`tools/web/stop_test.py PKG` checks all of this, and that edits past the autosave interval do not
+stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
 
 The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
 holds the page for its length. What can leave that thread does: the check of a draft package
@@ -79,11 +86,10 @@ Build the bundle (bash; on Windows use Git Bash):
 
 ```bash
 bash tools/web/build_bundle.sh
-# smaller wasm, slower build:
-BUNDLE_PROFILE=web bash tools/web/build_bundle.sh
 ```
 
-The bundle lands in `dist/web-editor/`: the wasm, its JavaScript glue, the entry module
+The build uses the size-optimised cargo profile `web`; `BUNDLE_PROFILE=release` gives the desktop
+profile, whose wasm is much bigger. The bundle lands in `dist/web-editor/`: the wasm, its JavaScript glue, the entry module
 `ddc-editor.js`, `manifest.json` with the size and SHA-256 of every file, and the locale catalogs
 and fonts that are loaded on demand. The previous bundle is kept as `dist/web-editor.prev/`.
 
@@ -97,6 +103,17 @@ python3 -m http.server 8080 -d tools/web
 Then open `http://localhost:8080/`. Options in the address: `?empty` starts without the sample
 house, `?webgpu` uses WebGPU, `?view` and `?edit` force view only or editing. The test page loads
 a limited set of languages; the others need the full entry module, as the ERP uses it.
+
+A web server that packs files on the fly sends about a third more than it has to. The release zip
+holds every file packed in advance; this adds those copies, and the `.htaccess` that serves them
+(Apache, LiteSpeed), to a site folder with the bundle in `editor/` and models in `samples/`:
+
+```bash
+python3 tools/web/bundle_manifest.py site OpenConstructionDesign-v<version>-web.zip <folder>
+```
+
+Run it again after every change of a file there: it removes the old copies first, and `site-check
+<folder>` fails when a packed copy does not unpack to its file.
 
 To check that the code still compiles for the browser without building a bundle:
 

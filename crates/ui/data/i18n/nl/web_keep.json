@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "Uw werk is er nog",
+ "web_keep.body": "Deze browser heeft uw niet-opgeslagen werk van {time} bewaard. Het bleef op deze computer en is nergens naartoe gestuurd.",
+ "web_keep.open": "Openen",
+ "web_keep.discard": "Verwijderen",
+ "web_keep.full": "Geen ruimte in de browser voor een kopie van uw werk. Sla het bestand op.",
+ "web_keep.refused": "Deze browser bewaart geen kopie van uw werk (privévenster of geblokkeerde opslag). Sla het bestand op.",
+ "web_keep.damaged": "De bewaarde kopie kon niet worden geopend."
+}

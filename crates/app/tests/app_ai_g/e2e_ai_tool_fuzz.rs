@@ -14,6 +14,7 @@ use ddc_ai::mcp::{McpCall, McpPolicy};
 use ddc_ai::schema::Schema;
 use ddc_ai::{Mode, ToolOutcome};
 use ddc_app::ai::mcp_bridge::set_policy;
+use ddc_app::ai::tool_progress::time_of;
 use ddc_app::ai::UiSession;
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
@@ -103,7 +104,7 @@ fn sample(s: &Schema, full: bool) -> J {
     match s {
         Schema::Any => json!(1),
         Schema::Str | Schema::StrMax(_) => json!("a"),
-        Schema::Num => json!(1.5),
+        Schema::Num | Schema::Geo => json!(1.5),
         Schema::Int { min, max } => {
             json!(1i64
                 .max(min.unwrap_or(i64::MIN))
@@ -316,6 +317,53 @@ fn a_stored_auto_apply_does_not_open_the_main_model_to_hostile_arguments() {
     eprintln!("ai fuzz (mcp, auto): {} tools, {total} calls", all_tools().len());
 }
 
+/// The slowest tools first: calls, whole time, the longest call and what it was given. Straight
+/// to the stream, so the log of a green run has the table too.
+fn print_times(mode: Mode, s: &UiSession) {
+    use std::io::Write;
+    let mut rows: Vec<_> = s.tool_times().into_iter().collect();
+    rows.sort_by_key(|(_, t)| std::cmp::Reverse(t.longest));
+    let slowest: Vec<String> = rows
+        .iter()
+        .take(5)
+        .map(|(name, t)| format!("{name} {:.1} / {}", t.longest.as_secs_f64(), time_of(name).as_secs()))
+        .collect();
+    let mut out = format!("tool times ({mode:?})\n");
+    for (name, t) in rows {
+        let args: String = t.args.chars().take(120).collect();
+        out += &format!("time {name}: {} calls, {:.2?} in all, longest {:.2?} {args}\n", t.calls, t.total, t.longest);
+    }
+    out += &format!("slowest tools ({mode:?}), seconds of the longest call / allowed: {}\n", slowest.join(", "));
+    let _ = std::io::stderr().write_all(out.as_bytes());
+}
+
+/// One turn with the calls of `tool`. The program gives a big tool minutes for honest work on a
+/// full draft, so its turn may take that long. Every other turn ends within [`WAIT`], and so does
+/// all of a turn that is no such work: its refusals together and what goes on outside the tools.
+fn turn_of(s: &mut UiSession, ed: &mut Editor, tool: &str, mode: Mode) {
+    let worked = |s: &UiSession| s.tool_times().values().map(|t| t.total - t.refused).sum::<Duration>();
+    let before = worked(s);
+    let view = view_of(ed);
+    s.send_turn(ed, "go".to_string(), view, mode).unwrap();
+    let t = Instant::now();
+    let idle = s.wait_idle(ed, time_of(tool).max(WAIT));
+    let took = t.elapsed();
+    assert!(idle, "{tool}: the turn did not finish after {took:?}: {}", s.idle_report());
+    let rest = took.saturating_sub(worked(s) - before);
+    assert!(rest <= WAIT, "{tool}: {rest:?} of the turn went into refusals and outside the tools");
+}
+
+/// No call took longer than the program allows its tool.
+fn check_times(s: &UiSession) {
+    let late: Vec<String> = s
+        .tool_times()
+        .into_iter()
+        .filter(|(name, t)| t.longest > time_of(name))
+        .map(|(name, t)| format!("{name}: {:.1?} of {:?}", t.longest, time_of(&name)))
+        .collect();
+    assert!(late.is_empty(), "{}", late.join("\n"));
+}
+
 fn fuzz_in_chat(mode: Mode) {
     let mut ed = model_with_a_wall();
     let tools: Vec<(&'static str, Schema)> = catalog::catalog()
@@ -338,7 +386,7 @@ fn fuzz_in_chat(mode: Mode) {
     let hash0 = live_hash(&ed.model);
     let ops0 = count(&ed.model, "op");
     for (name, _) in &tools {
-        turn(&mut s, &mut ed, "go", mode);
+        turn_of(&mut s, &mut ed, name, mode);
         assert_eq!(
             live_hash(&ed.model),
             hash0,
@@ -346,6 +394,8 @@ fn fuzz_in_chat(mode: Mode) {
         );
         assert_eq!(count(&ed.model, "op"), ops0, "{name}: a journal row");
     }
+    print_times(mode, &s);
+    check_times(&s);
     assert!(!ed.can_undo());
     let results = tool_results(&provider);
     assert!(!results.is_empty(), "the model heard no tool result");
