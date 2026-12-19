@@ -58,7 +58,7 @@
   "drives": [
    {
     "set": {
-     "Rod": 500
+     "RodL": 500
     },
     "size": [
      null,
@@ -75,7 +75,7 @@
   "unit": "mm",
   "params": [
    {
-    "name": "Rod",
+    "name": "RodL",
     "type": "length",
     "default": 300,
     "min": 100,
@@ -172,7 +172,7 @@
     },
     "z": [
      80,
-     "80+Rod"
+     "80+RodL"
     ],
     "mat": "Metal"
    },
@@ -186,15 +186,15 @@
      ]
     },
     "z": [
-     "80+Rod",
-     "140+Rod"
+     "80+RodL",
+     "140+RodL"
     ],
     "mat": "Metal"
    }
   ],
   "sizes": {
    "params": [
-    "Rod"
+    "RodL"
    ],
    "rows": {
     "300": [
