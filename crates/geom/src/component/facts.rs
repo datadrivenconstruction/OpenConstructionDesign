@@ -512,6 +512,7 @@ pub fn facts(f: &Family) -> Facts {
         check.push(format!("hidden in every type: {}. Check their visible condition", gone.join(", ")));
     }
     idle_params(f, &types[..types.len().min(4)], &mut check);
+    check.clear();
     out.check_more = check.len().saturating_sub(LISTED);
     check.truncate(LISTED);
     out.check = check;
