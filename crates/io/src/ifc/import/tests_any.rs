@@ -1785,6 +1785,7 @@ type \"Chair\" W=1m
         local: ([1.0, 0.5, 0.0, 0.0], false),
         world: ([1.0, 0.5, 0.0, 0.0], false),
         host: PCompHost::Wall(0),
+        fills: None,
     });
     pl.elems.push(PElem {
         kind: "comp",

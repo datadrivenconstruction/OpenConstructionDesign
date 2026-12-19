@@ -374,11 +374,21 @@ fn type_name(model: &Model, table: &str, v: &J) -> Result<Option<String>, PatchE
         .map_err(failed)
 }
 
+/// The component is the door or window of an opening.
+fn fills_opening(model: &Model, comp: i64) -> Result<bool, PatchError> {
+    model
+        .sql()
+        .query_row("SELECT EXISTS(SELECT 1 FROM opening_comp WHERE comp=?1)", [comp], |r| r.get(0))
+        .map_err(failed)
+}
+
 fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
     let mut w = Work::default();
     for c in model.local_changes(source, true).map_err(failed)? {
         let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
         match c.change {
+            // the door or window of its opening, which is listed by itself
+            ChangeKind::AddedLocally if c.kind == "comp" && fills_opening(model, c.id)? => {}
             ChangeKind::AddedLocally => w.added.push((c.kind, c.id)),
             ChangeKind::DeletedLocally => w.deleted.push(guid),
             ChangeKind::Edited => {

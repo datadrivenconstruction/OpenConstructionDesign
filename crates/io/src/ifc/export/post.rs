@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::BufRead;
 use web_time::{SystemTime, UNIX_EPOCH};
 
-use super::ifc2x3;
+use super::{ifc2x3, schema_guard};
 use crate::ifc::reader::{refs_of, Args, StepFile, Value};
 use crate::ifc::schema_graph;
 use crate::ifc::step::{compress_guid, hash128, header, header_by, list, r, real, text, TRAILER};
@@ -974,52 +974,68 @@ impl Put for String {
     }
 }
 
-/// The builders write the IFC4X3 shape. The entities of the classes that IFC4X3 gave one more
-/// last attribute (`schema_graph::added_last_attr`) are written again without it. IFC4 has no
-/// VEGETATION geographic element, so a plant is USERDEFINED and names itself `Vegetation`.
-struct Ifc4Fix {
+/// The builders write the IFC4X3 shape. For IFC4 the entities of the classes that IFC4X3 gave one
+/// more last attribute (`schema_graph::added_last_attr`) are written again without it, and a
+/// plant is USERDEFINED and names itself `Vegetation`: IFC4 has no VEGETATION geographic element.
+/// In both schemas an element or type the schema does not allow is fitted to it.
+struct SchemaFix {
+    schema: IfcSchema,
     cut: HashSet<u32>,
     named: HashMap<u32, usize>,
+    unfit: HashSet<u32>,
 }
 
-impl Ifc4Fix {
-    fn new(f: &StepFile) -> Self {
-        let shorter: HashSet<&str> = schema_graph::added_last_attr().iter().copied().collect();
-        let (mut cut, mut named) = (HashSet::new(), HashMap::new());
+impl SchemaFix {
+    fn new(f: &StepFile, schema: IfcSchema) -> Self {
+        let mut x = Self { schema, cut: HashSet::new(), named: HashMap::new(), unfit: HashSet::new() };
+        let older = schema == IfcSchema::Ifc4;
+        let shorter: HashSet<&str> =
+            schema_graph::added_last_attr().iter().copied().filter(|_| older).collect();
+        let mut checked: HashMap<&str, bool> = HashMap::new();
         for (id, class) in f.iter() {
             if shorter.contains(class) {
-                cut.insert(id);
-            } else if let Some(&(c, a)) = IFC4X3_ENUM.iter().find(|x| x.0 == class) {
+                x.cut.insert(id);
+            } else if let Some(&(c, a)) = IFC4X3_ENUM.iter().find(|x| older && x.0 == class) {
                 let veg = matches!(row(f, id).last(), Some(Value::Enum(e)) if e == "VEGETATION");
                 if let Some(k) = schema_graph::attr_index(c, a).filter(|_| veg) {
-                    named.insert(id, k);
+                    x.named.insert(id, k);
                 }
             }
+            let look = *checked.entry(class).or_insert_with(|| schema_guard::checked(class));
+            if look && schema_guard::fit(class, &mut x.shaped(f, id), schema).1 {
+                x.unfit.insert(id);
+            }
         }
-        Self { cut, named }
+        x
+    }
+
+    /// Attributes of `id` with the known differences of the schema applied.
+    fn shaped(&self, f: &StepFile, id: u32) -> Vec<Value> {
+        let mut a = row(f, id).to_vec();
+        if let Some(&k) = self.named.get(&id) {
+            if let Some(x) = a.get_mut(k) {
+                *x = Value::Str("Vegetation".into());
+            }
+            if let Some(x) = a.last_mut() {
+                *x = Value::Enum("USERDEFINED".into());
+            }
+        } else if self.cut.contains(&id) {
+            a.pop();
+        }
+        a
     }
 
     fn line(&self, f: &StepFile, l: &str, out: &mut dyn Put) {
-        let id = line_id(l).filter(|id| self.cut.contains(id) || self.named.contains_key(id));
-        let Some(id) = id else {
+        let mine = |id: &u32| self.cut.contains(id) || self.named.contains_key(id) || self.unfit.contains(id);
+        let Some(id) = line_id(l).filter(mine) else {
             out.put(l);
             return;
         };
-        let mut a = row(f, id).to_vec();
-        match self.named.get(&id) {
-            Some(&k) => {
-                if let Some(x) = a.get_mut(k) {
-                    *x = Value::Str("Vegetation".into());
-                }
-                if let Some(x) = a.last_mut() {
-                    *x = Value::Enum("USERDEFINED".into());
-                }
-            }
-            None => {
-                a.pop();
-            }
+        let mut a = self.shaped(f, id);
+        let mut class = f.type_of(id).unwrap_or_default();
+        if self.unfit.contains(&id) {
+            class = schema_guard::fit(class, &mut a, self.schema).0;
         }
-        let class = f.type_of(id).unwrap_or_default();
         out.put(&ifc2x3::line(id, class, &a));
         out.put("\n");
     }
@@ -1095,13 +1111,10 @@ pub(super) fn write_into(
     match owner {
         Some(oh) => ifc2x3::downgrade(f, &mut e, oh, out, &mut notes, file_qto),
         None => {
-            let fix = (opts.schema == IfcSchema::Ifc4).then(|| Ifc4Fix::new(f));
+            let fix = SchemaFix::new(f, opts.schema);
             data_lines(src, &mut |l| {
                 if let Some(l) = e.patch_line(l) {
-                    match &fix {
-                        Some(x) => x.line(f, &l, &mut *out),
-                        None => out.put(&l),
-                    }
+                    fix.line(f, &l, &mut *out);
                 }
                 !out.stopped()
             })?;
