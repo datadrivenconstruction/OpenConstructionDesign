@@ -1,0 +1,26 @@
+{
+ "name": "Glass balustrade with posts and handrail",
+ "category": "generic",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "L", "type": "length", "default": 3000, "scope": "instance", "min": 600, "max": 12000},
+  {"name": "H", "type": "length", "default": 1100},
+  {"name": "Spacing", "type": "length", "default": 1200},
+  {"name": "Dp", "type": "length", "default": 48},
+  {"name": "Glass", "type": "length", "default": 12},
+  {"name": "Post", "type": "material", "default": "Brushed stainless steel"},
+  {"name": "Bays", "type": "int", "formula": "ceil(L / Spacing)"},
+  {"name": "S", "type": "length", "formula": "L/Bays"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": [0, -10, "L", 10]}, "z": [0, "H"], "material": "Clear glass", "detail": "coarse"},
+  {"name": "Posts", "extrude": {"circle": [0, 0, "Dp/2"]}, "z": [0, "H-60mm"], "pattern": "array(Bays + 1, S, 0mm, 0mm)", "mat": "Post", "detail": ["medium", "fine"]},
+  {"name": "CoverRings", "extrude": {"circle": [0, 0, 50]}, "z": [0, 10], "pattern": "array(Bays + 1, S, 0mm, 0mm)", "round": [2], "mat": "Post", "detail": ["medium", "fine"]},
+  {"name": "Panes", "extrude": {"rect": ["Dp/2+18mm", "-Glass/2", "S-Dp/2-18mm", "Glass/2"]}, "z": [90, "H-110mm"], "pattern": "array(Bays, S, 0mm, 0mm)", "material": "Clear glass", "detail": ["medium", "fine"]},
+  {"name": "Clamps", "extrude": {"rrect": ["Dp/2-4mm", -16, "Dp/2+40mm", 16, 8]}, "z": [220, 265], "pattern": "array(2, 0mm, 0mm, H - 560mm) array(2, S - Dp - 36mm, 0mm, 0mm) array(Bays, S, 0mm, 0mm)", "mat": "Post", "detail": ["medium", "fine"]},
+  {"name": "SaddlePins", "extrude": {"circle": [0, 0, 7]}, "z": ["H-60mm", "H-40mm"], "pattern": "array(Bays + 1, S, 0mm, 0mm)", "mat": "Post", "detail": ["medium", "fine"]},
+  {"name": "Handrail", "extrude": {"ring": [0, "H-21mm", 21.2, 19.2]}, "z": [-100, "L+100mm"], "dir": "x", "mat": "Post", "detail": ["medium", "fine"]}
+ ],
+ "sizes": {"params": ["H", "Spacing", "Glass"], "rows": {"1000 indoor": [1000, 1200, 10], "1100 outdoor": [1100, 1100, 12], "1200 public": [1200, 1000, 16]}}
+}

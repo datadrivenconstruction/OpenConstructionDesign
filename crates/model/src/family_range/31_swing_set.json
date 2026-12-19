@@ -1,0 +1,30 @@
+{
+ "name": "Swing set with two seats",
+ "category": "generic",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 3600},
+  {"name": "H", "type": "length", "default": 2300},
+  {"name": "Spread", "type": "length", "default": 1700},
+  {"name": "Seats", "type": "int", "default": 2, "min": 1, "max": 3},
+  {"name": "Frame", "type": "material", "default": "Galvanised steel"},
+  {"name": "Sway", "type": "angle", "default": 0, "scope": "instance", "min": -30, "max": 30},
+  {"name": "Bay", "type": "length", "formula": "W/Seats"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", "-Spread/2", "W/2", "Spread/2"]}, "z": [0, "H"], "mat": "Frame", "detail": "coarse"},
+  {"name": "TopBeam", "extrude": {"circle": [0, "H", 45]}, "z": ["-W/2-100mm", "W/2+100mm"], "dir": "x", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "LegsFront", "sweep": {"circle": [0, 0, 38]}, "path": [["-W/2", "-Spread/2", 0], ["-W/2", 0, "H"]], "pattern": "array(2, W, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "LegsBack", "sweep": {"circle": [0, 0, 38]}, "path": [["-W/2", "Spread/2", 0], ["-W/2", 0, "H"]], "pattern": "array(2, W, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "Ties", "extrude": {"circle": ["-W/2", "H*0.45", 20]}, "z": ["-Spread*0.275", "Spread*0.275"], "dir": "y", "pattern": "array(2, W, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "Chains", "extrude": {"circle": ["-W/2+Bay/2-230mm", 0, 5]}, "z": [450, "H-45mm"], "turn": ["Sway", 0, "H", "x"], "pattern": "array(2, 460mm, 0mm, 0mm) array(Seats, Bay, 0mm, 0mm)", "material": "Chrome", "detail": ["medium", "fine"]},
+  {"name": "SeatBoards", "extrude": {"rrect": ["-W/2+Bay/2-260mm", -100, "-W/2+Bay/2+260mm", 100, 40]}, "z": [420, 450], "round": [10], "turn": ["Sway", 0, "H", "x"], "pattern": "array(Seats, Bay, 0mm, 0mm)", "material": "Black rubber", "detail": ["medium", "fine"]},
+  {"name": "Pivots", "extrude": {"ring": [0, "H-60mm", 22, 12]}, "z": ["-W/2+Bay/2-236mm", "-W/2+Bay/2-224mm"], "dir": "x", "pattern": "array(2, 460mm, 0mm, 0mm) array(Seats, Bay, 0mm, 0mm)", "mat": "Frame", "detail": "fine"},
+  {"name": "Footings", "extrude": {"circle": ["-W/2", "-Spread/2", 150]}, "z": [-500, -50], "pattern": "grid(2, 2, W, Spread)", "material": "Concrete", "detail": "fine"}
+ ],
+ "symbols": [
+  {"rect": ["-W/2", "-Spread/2-1500mm", "W/2", "Spread/2+1500mm"]}
+ ],
+ "sizes": {"params": ["W", "H", "Seats"], "rows": {"One seat": [2000, 2100, 1], "Two seats": [3600, 2300, 2], "Three seats": [5200, 2400, 3]}}
+}

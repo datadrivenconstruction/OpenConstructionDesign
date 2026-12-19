@@ -1,0 +1,31 @@
+{
+ "name": "Planter with tree and bench rim",
+ "category": "planting",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "S", "type": "length", "default": 1500},
+  {"name": "H", "type": "length", "default": 550},
+  {"name": "Wall", "type": "length", "default": 60},
+  {"name": "TreeH", "type": "length", "default": 4500},
+  {"name": "Crown", "type": "length", "default": 2600},
+  {"name": "Box", "type": "material", "default": "Corten steel"},
+  {"name": "Leaves", "type": "material", "default": "Green leaves"},
+  {"name": "Slats", "type": "int", "default": 8, "min": 4, "max": 14}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-S/2", "-S/2", "S/2", "S/2"]}, "z": [0, "H"], "mat": "Box", "detail": "coarse"},
+  {"name": "Box_", "extrude": {"frame": ["-S/2", "-S/2", "S/2", "S/2", "Wall"]}, "z": [40, "H"], "mat": "Box", "detail": ["medium", "fine"]},
+  {"name": "Soil", "extrude": {"rect": ["-S/2+Wall", "-S/2+Wall", "S/2-Wall", "S/2-Wall"]}, "z": [40, "H-60mm"], "material": "Soil", "detail": ["medium", "fine"]},
+  {"name": "Feet", "extrude": {"rect": ["-S/2+80mm", "-S/2+80mm", "-S/2+180mm", "-S/2+180mm"]}, "z": [0, 40], "pattern": "grid(2, 2, S - 260mm, S - 260mm)", "material": "Black steel", "detail": ["medium", "fine"]},
+  {"name": "SeatSlats", "extrude": {"rect": ["-S/2", "-S/2-380mm+20mm", "S/2", "-S/2-380mm+50mm"]}, "z": ["H-100mm", "H-60mm"], "pattern": "array(Slats, 0mm, 340mm / Slats, 0mm)", "material": "Larch wood", "detail": ["medium", "fine"]},
+  {"name": "SeatBrackets", "extrude": {"rect": ["-S/2+100mm", "-S/2-340mm", "-S/2+108mm", "-S/2"]}, "z": ["H-160mm", "H-100mm"], "pattern": "array(2, S - 208mm, 0mm, 0mm)", "material": "Black steel", "detail": ["medium", "fine"]},
+  {"name": "Trunk", "blend": [{"circle": [0, 0, 70]}, {"circle": [0, 0, 40]}], "z": ["H-60mm", "H+TreeH*0.45"], "material": "Bark", "detail": ["medium", "fine"]},
+  {"name": "CrownBody", "loft": [{"ellipse": [0, 0, "Crown*0.15", "Crown*0.15"]}, {"ellipse": [0, 0, "Crown*0.42", "Crown*0.42"]}, {"ellipse": [0, 0, "Crown*0.5", "Crown*0.5"]}, {"ellipse": [0, 0, "Crown*0.36", "Crown*0.36"]}, {"ellipse": [0, 0, "Crown*0.1", "Crown*0.1"]}], "z": ["H+TreeH*0.35", "H+TreeH*0.45", "H+TreeH*0.65", "H+TreeH*0.88", "H+TreeH"], "material": "Leaves", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"rect": ["-S/2", "-S/2", "S/2", "S/2"]},
+  {"circle": [0, 0, "Crown/2"]}
+ ],
+ "sizes": {"params": ["S", "H", "TreeH", "Crown"], "rows": {"Small": [1000, 500, 3000, 1600], "Medium": [1500, 550, 4500, 2600], "Large": [2000, 600, 6000, 3500]}}
+}
