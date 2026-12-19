@@ -675,7 +675,7 @@ impl Bodies {
                 Some(Some(t)) => Some(t),
                 // a provider part with no target map: its body comes from the provider below
                 Some(None) => continue,
-                None => ed.sel_of_element(el).and_then(Target::from_sel),
+                None => ed.sel_of_element(el).map(|s| ed.whole(s)).and_then(Target::from_sel),
             };
             let same = old_by_ptr
                 .get(&(Arc::as_ptr(&scene.meshes[ms[0]]) as usize))
@@ -746,7 +746,7 @@ impl Bodies {
                 // cache meshes use part slots; components use their own range
                 let target = match scene3d::target_of(i.element, ext) {
                     Some(t) => t,
-                    None => ed.sel_of_element(i.element).and_then(Target::from_sel),
+                    None => ed.sel_of_element(i.element).map(|s| ed.whole(s)).and_then(Target::from_sel),
                 };
                 out.push(Body {
                     target,
@@ -755,6 +755,16 @@ impl Bodies {
                     rank: 0,
                     feat,
                 });
+            }
+        }
+        // an opening whose family is shown is also met between the parts of the family
+        for o in ed.openings.iter().filter(|o| ed.opening_filled.contains_key(&o.id)) {
+            let t = Target::new(Cat::Opening, o.id);
+            let shown = out.by_target.contains_key(&t);
+            if let Some(m) = shown.then(|| ed.pick_pane(o)).flatten() {
+                let (mut pos, mut tris) = (vec![], vec![]);
+                push_mesh(&mut pos, &mut tris, &m, 0.0);
+                out.push(Body::own(t, pos, tris, 0));
             }
         }
         let mut extra: Vec<Body> = scene3d::parts(ed, ed.level, ext.is_empty(), true)
@@ -1138,7 +1148,7 @@ pub(crate) fn elev(m: &ddc_model::Model, level: i64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use egui::pos2;
 
@@ -1421,6 +1431,57 @@ mod tests {
             hits.first().map(|h| h.target),
             Some(Target::new(Cat::Column, 5))
         );
+    }
+
+    /// A wall with a window drawn by a family; the opening and its component.
+    pub(crate) fn family_window(def: &str) -> (Editor, i64, i64) {
+        use ddc_model::{LayerSpec, Swing, WallSpec};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let wall_type = ed.model.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.3 }]).unwrap();
+        let level = ed.level;
+        let w = ed
+            .model
+            .add_wall(&WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+        let f = ed.model.load_family(def).unwrap();
+        let t = ed.model.comp_types(f).unwrap()[0].0;
+        let (o, c) = ed.model.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+        ed.reload().unwrap();
+        (ed, o, c)
+    }
+
+    #[test]
+    fn a_family_in_an_opening_is_drawn_alone_and_picked_as_the_opening() {
+        use crate::editor::Sel;
+        use ddc_geom::component::gen::{window, WindowKind};
+        // the second family is a frame around nothing
+        let bare = "family Bare\ncategory window\nhost wall\nparam Width length type 1m\nparam Height length type 1m\n\
+            param Sill length type 0.9m\nextrude Frame frame(-Width / 2, 0, Width / 2, Height, 60mm) z(-40mm, 40mm) dir(y)\n";
+        for def in [window(WindowKind::Fixed), bare.to_string()] {
+            let (mut ed, o, c) = family_window(&def);
+            let pane = |ed: &Editor, sc: &Scene| sc.meshes.iter().filter(|m| ed.sel_of_element(m.element) == Some(Sel::Opening(o))).count();
+            let plain = ed.scene();
+            assert_eq!(pane(&ed, &plain), 0, "the opening draws nothing of its own");
+            let with = ed.scene_panes();
+            assert_eq!(pane(&ed, &with), 1, "a pane where no component is drawn");
+            let sc = crate::mep3d::scene(&mut ed);
+            assert_eq!(pane(&ed, &sc), 0);
+            let own = ed.element_range(Sel::Comp(c)).unwrap();
+            assert!(sc.instanced.iter().flat_map(|g| g.inst.iter()).any(|i| i.element == own.0), "the family is drawn");
+            assert_eq!(ed.element_range(Sel::Opening(o)), Some(own), "the highlight of the opening is its family");
+            let b = Bodies::build(&ed, &sc);
+            let (w, h): (f64, f64) =
+                ed.model.sql().query_row("SELECT width, height FROM opening WHERE id=?1", [o], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+            for (x, z) in [(0.0, h / 2.0), (w / 2.0 - 0.02, h / 2.0), (0.0, 0.02)] {
+                let r = Ray { origin: Vec3::new(3.0 + x as f32, -5.0, (0.9 + z) as f32), dir: Vec3::Y };
+                assert_eq!(b.hits(&sc, &r).first().map(|h| h.target), Some(Target::new(Cat::Opening, o)), "at {x} {z}");
+            }
+            assert!(b.of(Target::new(Cat::Comp, c)).is_none(), "one element, not two");
+            // hidden with its opening
+            let mut vis = crate::isolate::Vis::default();
+            vis.hidden.insert(Sel::Opening(o));
+            assert!(!vis.visible(&ed, Sel::Comp(c)));
+        }
     }
 
     #[test]

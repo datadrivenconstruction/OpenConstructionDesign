@@ -43,8 +43,8 @@ fn edit(a: &mut EditorApp) {
     }
     let list: Vec<i64> = crate::clip_tools::items(a)
         .into_iter()
-        .filter(|x| x.0 == "comp")
-        .map(|x| x.1)
+        // a door or window stands for the family in it
+        .filter_map(|(k, id)| crate::editor::family_swap::comp_of(&a.ed.model, &k, id))
         .collect();
     let [inst] = list.as_slice() else {
         a.ed.status = Some(t("fam_inplace.one_instance"));
@@ -119,7 +119,7 @@ fn finish_as(a: &mut EditorApp, scope: PartScope) {
         }
         Ok(()) => {
             if let Some(e) = end(a) {
-                a.ed.selection = vec![Sel::Comp(e.ses.inst)];
+                a.ed.selection = vec![a.ed.whole(Sel::Comp(e.ses.inst))];
             }
             a.ed.status = Some(t("fam_inplace.updated"));
         }
@@ -246,5 +246,28 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         });
     if let Some(f) = act {
         f(a);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddc_geom::component::gen::{window, WindowKind};
+
+    /// In 3D a click on a window gives its opening: from there one sees the family's values and
+    /// opens the family.
+    #[test]
+    fn a_window_leads_to_the_family_in_it() {
+        let (ed, opening, comp) = crate::edit3d::pick::tests::family_window(&window(WindowKind::Fixed));
+        let vals = crate::fam_swap_ui::params_of(&ed, comp).unwrap();
+        let width: f64 = ed.model.sql().query_row("SELECT width FROM opening WHERE id=?1", [opening], |r| r.get(0)).unwrap();
+        let shown = &vals.iter().find(|v| v.0 == "Width").expect("the width is listed").1;
+        assert!(shown.starts_with(&format!("{:.0}", width * 1000.0)), "{shown}");
+        let mut a = EditorApp::new(ed, None, "test".into());
+        a.ed.selection = vec![Sel::Opening(opening)];
+        a.ed.status = None;
+        edit(&mut a);
+        let open = STATE.with(|s| s.borrow().as_ref().map(|e| e.ses.inst)).or_else(crate::family_part_ask::shown);
+        assert_eq!(open, Some(comp), "{:?}", a.ed.status);
     }
 }
