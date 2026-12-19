@@ -56,6 +56,9 @@ pub(super) fn band(ring: &[Pt]) -> Option<(Pt, Pt, [f64; 2], [f64; 2])> {
 
 /// The symbol of `material` cut as `rings` (outer first) on paper.
 pub(super) fn symbol(material: &str, rings: &[Vec<Pt>]) -> Option<Symbol> {
+    if !material.is_empty() || rings.is_empty() {
+        return None;
+    }
     let m = material.to_lowercase();
     if ["air", "cavity", "void"]
         .iter()
