@@ -1284,6 +1284,48 @@ mod tests {
         (Scene::new(m), cam)
     }
 
+    /// A wall folded by 24 degrees is shaded smooth across the fold. Seen at a grazing angle from
+    /// its lit side, the smooth normal near the fold leans past the eye; the face still shows its
+    /// lit side (the side is the triangle's, not the bent normal's), not a dark patch.
+    #[test]
+    fn a_grazing_smooth_face_keeps_its_lit_side() {
+        let (c, s) = (24f32.to_radians().cos(), 24f32.to_radians().sin());
+        let col = |x0: f32, y0: f32, x1: f32, y1: f32| -> Vec<[f32; 3]> { vec![[x0, y0, 0.], [x1, y1, 0.], [x1, y1, 3.], [x0, y0, 3.]] };
+        let mut positions = vec![];
+        let mut triangles = vec![];
+        for q in [col(0., 0., 2., 0.), col(2., 0., 4., 0.), col(4., 0., 4. + 2. * c, 2. * s), col(4. + 2. * c, 2. * s, 4. + 4. * c, 4. * s)] {
+            let b = positions.len() as u32;
+            positions.extend(q);
+            triangles.extend([[b, b + 1, b + 2], [b, b + 2, b + 3]]);
+        }
+        let wall = SceneMesh { element: 1, tag: 0, positions, triangles };
+        assert!(crate::shade::corner_normals(&wall).is_some(), "the fold is shaded smooth");
+        let floor = SceneMesh { element: 2, tag: crate::scene::TAG_SLAB, positions: vec![[-9., -9., -0.01], [12., -9., -0.01], [12., 9., -0.01], [-9., 9., -0.01]], triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let scene = Scene::new(vec![wall, floor]);
+        let target = Vec3::new(3.0, 0.0, 1.5);
+        let off = Vec3::new(-4.0, -0.6, 1.5) - target;
+        let cam = OrbitCamera { target, yaw: off.y.atan2(off.x), pitch: 0.0, distance: off.length(), scene_radius: 12.0, ..Default::default() };
+        let (w, h) = (400u32, 300u32);
+        let Ok(img) = render_rgba(&scene, &cam, (w, h), &Look::default()) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        // mean light of the 3 x 3 pixels where a point of the front face lands
+        let at = |x: f32| {
+            let p = cam.project(Vec3::new(x, -0.001, 1.5), w as f32 / h as f32);
+            let (px, py) = (((p.x * 0.5 + 0.5) * w as f32) as i64, ((0.5 - p.y * 0.5) * h as f32) as i64);
+            let mut sum = 0.0;
+            for dy in -1..=1 {
+                for dx in -1..=1 {
+                    let i = (((py + dy).clamp(0, h as i64 - 1) * w as i64 + (px + dx).clamp(0, w as i64 - 1)) * 4) as usize;
+                    sum += (0..3).map(|k| f64::from(img.rgba[i + k])).sum::<f64>();
+                }
+            }
+            sum / 9.0
+        };
+        let (open, fold) = (at(1.0), at(3.8));
+        assert!(fold > open * 0.88, "near the fold {fold:.0}, open face {open:.0}");
+    }
+
     /// Realistic budgets without the procedural surface detail: what a sample changes is then
     /// edges, the shadow's penumbra and the occlusion noise.
     fn realistic_fx(accum: u32, bloom: bool) -> crate::graphics::FrameFx {
