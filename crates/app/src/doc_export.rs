@@ -135,6 +135,9 @@ pub struct Dlg {
 
 /// What changed in a document after its texts were written, in the language of the interface.
 fn notes(a: &EditorApp, key: &str) -> Vec<String> {
+    if !a.ed.model.doc_texts().is_ok_and(|t| !t.seen.is_empty()) {
+        return vec![];
+    }
     let d = crate::sheet_view::with_doc_ctx(&a.ed, |x| io::document(&a.ed.model, key, x.units, x.text));
     let Ok(d) = d else { return vec![] };
     let line = |(chapter, what): (&str, &[String])| {
