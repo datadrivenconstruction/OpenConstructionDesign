@@ -30,8 +30,27 @@ pub fn is_datum(tag: u32) -> bool {
 /// A plain face tag with this bit is shaded with its interpolated corner normals (round bodies).
 pub const TAG_SMOOTH: u32 = 0x8000;
 
+/// A colour face tag (`TAG_RGB`, not foliage) with this bit, the third blue one (the two below
+/// carry the wood grain, `grain`), is shaded with its corner normals; flat colour faces have it
+/// cleared (`flat_tag`).
+pub const TAG_RGB_SMOOTH: u32 = 4;
+
+/// A colour face (`TAG_RGB`, maybe translucent), not foliage or a flag tag.
+pub fn is_rgb_face(tag: u32) -> bool {
+    tag & 0xD000_0000 == TAG_RGB
+}
+
 pub fn is_smooth(tag: u32) -> bool {
-    tag & 0xF000_0000 == 0 && tag & TAG_SMOOTH != 0
+    (tag & 0xF000_0000 == 0 && tag & TAG_SMOOTH != 0) || (is_rgb_face(tag) && tag & TAG_RGB_SMOOTH != 0)
+}
+
+/// The tag of a flat shaded face: a colour face loses the smooth bit (`TAG_RGB_SMOOTH`).
+pub fn flat_tag(tag: u32) -> u32 {
+    if is_rgb_face(tag) {
+        tag & !TAG_RGB_SMOOTH
+    } else {
+        tag
+    }
 }
 /// Face colour directly in the tag: `TAG_RGB | 0xRRGGBB` (network systems); with `TAG_TRANSLUCENT` —
 /// a semi-transparent shell (insulation, cladding), drawn in the glass pass.

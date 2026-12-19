@@ -1,0 +1,27 @@
+size 1366x1000
+scale 1
+model ../tests/shots/geom-smooth/tank.json
+run view.3d
+wait 2
+cam 0,4,9 0,16,1.5
+wait 2
+shot tank_medium.png
+cam 5,3,1.8 3,5,0.5
+wait 2
+shot drum_medium.png
+run view.style_realistic
+wait 3
+shot drum_realistic.png
+cam 7.5,-3.5,2.6 5.5,-0.5,1
+wait 2
+shot elbow_realistic.png
+run view.style_shaded
+run view.detail_level
+run view.detail_level
+wait 3
+cam 5,3,1.8 3,5,0.5
+wait 2
+shot drum_coarse.png
+cam 0,4,9 0,16,1.5
+wait 2
+shot tank_coarse.png

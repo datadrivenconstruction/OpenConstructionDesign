@@ -496,7 +496,7 @@ fn shade(i: VOut) -> vec4<f32> {
         tone = card_tone(i.tag, tx.y);
     }
     var n = normalize(i.nrm);
-    if (is_card(i.tag) || ((i.tag & 0xF0008000u) == 0x8000u)) { n = normalize(i.snrm); }
+    if (is_card(i.tag) || smooth_face(i.tag)) { n = normalize(i.snrm); }
     let to_eye = u.eye.xyz - i.world;
     if (dot(n, to_eye) < 0.0 && !is_card(i.tag)) { n = -n; }
     let l = normalize(-u.light_dir.xyz);

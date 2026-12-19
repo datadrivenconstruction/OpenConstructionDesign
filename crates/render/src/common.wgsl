@@ -323,3 +323,9 @@ fn env_at(o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     if (painted_sky()) { return sky_env(o, d, false); }
     return sky_dir(d);
 }
+
+// a face shaded with its corner normals: plain tag with bit 15, or colour face (not foliage) with
+// the third blue bit (scene.rs is_smooth)
+fn smooth_face(t: u32) -> bool {
+    return ((t & 0xF0008000u) == 0x8000u) || ((t & 0xD0000004u) == 0x40000004u);
+}

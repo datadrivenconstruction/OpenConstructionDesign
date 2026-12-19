@@ -319,12 +319,9 @@ pub fn edge_mid(p: V2, q: V2, b: f64) -> V2 {
     c + dir_at(a0 + th / 2.0) * r
 }
 
-/// Angle step at which the chord sagitta is at most `sag` (and at most π/8).
+/// Angle step at which the chord sagitta is at most `sag` (`tess::arc_step`).
 fn max_step(r: f64, sag: f64) -> f64 {
-    if r <= sag {
-        return PI / 8.0;
-    }
-    (2.0 * (1.0 - sag / r).acos()).min(PI / 8.0)
+    crate::tess::arc_step(r, sag)
 }
 
 fn edge_ok(p: V2, q: V2, b: f64) -> bool {
