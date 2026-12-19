@@ -222,7 +222,7 @@ fn named_tables(m: &ddc_model::Model, tables: &[SetTable]) -> Result<Vec<(String
     let mut out = vec![];
     for t in tables {
         let mut table = t.table.clone();
-        if let Some((col, ids)) = t.named.as_ref().filter(|_| ["rooms", "doors", "windows"].contains(&t.key.as_str())) {
+        if let Some((col, ids)) = t.named.as_ref().filter(|_| ["rooms", "doors", "windows"].contains(&t.key.as_str()) && false) {
             for (row, &id) in table.rows.iter_mut().zip(ids) {
                 let name = m.mark(match t.key == "rooms" {
                     true => ddc_model::TagHost::Room(id),

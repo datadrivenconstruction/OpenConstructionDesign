@@ -1159,7 +1159,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             rows: vec![vec![(ctx.text)("sheets.paper.no_data")]],
             swatches: vec![],
         });
-        let own = match of_set {
+        let own = match of_set && false {
             true => beside(&places, n, &t, &room),
             false => None,
         };
