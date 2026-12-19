@@ -1037,6 +1037,10 @@ impl EditorApp {
     pub fn autosave_label(&self) -> (String, bool) {
         let c = &self.sh.cat;
         let a = &self.autosave;
+        if let Some(k) = &self.web_keep {
+            let (key, time, bad) = k.label();
+            return (time.map_or_else(|| c.t(key), |t| c.tf(key, &[("time", t)])), bad);
+        }
         if !self.autosave_on() {
             return (c.t("autosave.off"), false);
         }

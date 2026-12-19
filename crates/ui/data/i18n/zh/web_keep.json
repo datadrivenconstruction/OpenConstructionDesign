@@ -1,0 +1,9 @@
+{
+ "web_keep.title": "您的工作还在这里",
+ "web_keep.body": "此浏览器保留了您 {time} 未保存的工作。它一直留在这台计算机上，没有发送到任何地方。",
+ "web_keep.open": "打开",
+ "web_keep.discard": "放弃",
+ "web_keep.full": "浏览器中没有空间存放您工作的副本。请保存文件。",
+ "web_keep.refused": "此浏览器不保留您工作的副本（隐私窗口或存储被阻止）。请保存文件。",
+ "web_keep.damaged": "无法打开保留的副本。"
+}

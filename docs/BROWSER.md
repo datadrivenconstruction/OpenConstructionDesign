@@ -32,10 +32,17 @@ The ERP taking the draft removes the copy. At the next open the editor asks "Res
 work?" (English, German, Spanish, Arabic, Japanese and more) and changes nothing before the answer.
 Where IndexedDB is blocked, nothing is kept locally.
 
-A page without a host (the demo) keeps no copy: the browser asks before such a page is closed or
-reloaded with unsaved edits. If the editor stops on an internal error, the page says so over the
-picture and offers a reload. `tools/web/stop_test.py PKG` checks both, and that edits past the
-autosave interval do not stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
+A page without a host (the demo) keeps the copy itself, also in IndexedDB (`crates/app/src/web_keep`):
+about 20 seconds after the last copy, in a quiet moment, and at once when the page is hidden. Two
+copies stay, in parts of 1 MiB whose head is written last, so a copy cut short does not count. The
+next page offers the newest ("Open" / "Discard") unless the page that wrote it is still open; saving
+the file drops them, and so do 30 days. Over plain http a page cannot ask which tabs are open: there
+each page stamps the time in local storage, and work of a tab that fell silent without being closed
+is offered after 3 minutes, but not deleted for a day. Nothing is sent anywhere. The browser asks before such a page
+is closed with edits no copy holds yet, and the editor says when the storage is full or refused.
+If the editor stops on an internal error, the page says so over the picture and offers a reload.
+`tools/web/stop_test.py PKG` checks all of this, and that edits past the autosave interval do not
+stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
 
 The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
 holds the page for its length. What can leave that thread does: the check of a draft package
