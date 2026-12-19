@@ -426,7 +426,8 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> R
             let (mut n, mut moved, mut cut) = (0, vec![], 0);
             for (a, b, level, _, _) in mine {
                 let e = lz(*level);
-                let c = clear(&td, *a, *b, bh, roof);
+                let _ = clear(&td, *a, *b, bh, roof);
+                let c = super::struct_cross::Cleared { pieces: vec![(*a, *b)], moved: None, split: 0 };
                 moved.extend(c.moved);
                 cut += c.split;
                 for (p, q) in c.pieces {
