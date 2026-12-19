@@ -68,11 +68,13 @@ jobs:
           export CARGO_TARGET_DIR="$PWD/target"
           build() { (cd "$1" && cargo test --release -p ddc-render --lib --no-run --message-format=json | python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])'); }
           time_of() { (cd "$2" && "$3" frame_time_of_the_realistic_style --ignored --nocapture 2>&1 | grep -E "RENDER-TIME|test result|panicked|error" | sed "s/^/$1: /"; test ${PIPESTATUS[0]} -eq 0); }
-          after=$(build .)
+          # both commits build to the same file name: each binary is copied aside
+          cp "$(build .)" "$RUNNER_TEMP/after"; after="$RUNNER_TEMP/after"
           if [ -n "$BEFORE" ]; then
             git fetch -q --depth 1 origin "$BEFORE"
             git worktree add -q --detach ../before "$BEFORE"
-            before=$(build ../before)
+            cp "$(build ../before)" "$RUNNER_TEMP/before"; before="$RUNNER_TEMP/before"
+            if cmp -s "$before" "$after"; then echo "error: one binary for both commits"; exit 1; fi
             for k in 1 2; do time_of "before $k" ../before/crates/render "$before"; time_of "after $k" crates/render "$after"; done
           else
             time_of after crates/render "$after"
