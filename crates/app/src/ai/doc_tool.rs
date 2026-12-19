@@ -104,6 +104,10 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         let mut done: Done = super::fmt::Out::new(c.max_chars).finish().into();
         with_json(&mut done, "documents", &J::Array(docs));
         with_json(&mut done, "sections", &J::Array(sections));
+        if all.sections.iter().any(|s| !s.changed.is_empty()) {
+            let what = "changed_since_text: the text may no longer fit; write it anew, or send it again when it still holds";
+            with_json(&mut done, "outdated", &json!(what));
+        }
         if !all.unsourced.is_empty() {
             with_json(&mut done, "numbers_not_in_the_model", &json!(all.unsourced));
         }
@@ -142,7 +146,10 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         c.send(FromWorker::DocsOffer { keys: keys.clone(), titles });
         with_json(&mut done, "pdf", &json!("offered on a card: the person saves it as PDF or Word, with the changes applied by then"));
     }
-    let next = format!("gaps print as open points at the end: ask the person, never guess; a text with changed_since_text may no longer fit: write it anew, or the same again when it does; on sheets: edit_sheets with views {}", json!(keys));
+    let next = format!(
+        "on sheets: edit_sheets with views {}; gaps print as open points at the end: ask the person, never guess",
+        json!(keys)
+    );
     with_json(&mut done, "next", &json!(next));
     Ok(done)
 }

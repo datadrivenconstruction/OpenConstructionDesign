@@ -169,7 +169,6 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
     {
         let (c, th) = (&a.sh.cat, &a.sh.theme);
         kit::Dialog::new("docs", c.t("cmd.data.export_documents"), kit::DialogSize::Form)
-            .id(egui::Id::new("ddc.docs"))
             .open(&mut open)
             .show(ctx, |ui| {
                 for d in &mut dlg.list {
@@ -280,7 +279,7 @@ mod tests {
         assert_eq!(on, io::DOCUMENTS);
         assert!(list.iter().all(|d| !d.title.is_empty() && !d.title.contains("doc")), "titles, not keys");
         assert!(list.iter().all(|d| d.notes.is_empty()), "nothing written, nothing out of date");
-        let ctx = egui::Context::default();
+        let (ctx, _) = crate::layout_contract::driven_ctx();
         let _ = ctx.run(egui::RawInput::default(), |c| window(&mut a, c));
         assert!(a.data.docs.is_some(), "it stays up until it is answered");
     }
