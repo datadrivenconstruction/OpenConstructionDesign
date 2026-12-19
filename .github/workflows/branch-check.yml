@@ -39,7 +39,7 @@ jobs:
       - name: build
         run: |
           mkdir -p out
-          cargo test --release --locked -p ddc-app --test app_ai_d --no-run --message-format=json 2>/dev/null > build.json || true
+          cargo test --release --locked -p ddc-app --test app_ai_d --test app_ai_g --no-run --message-format=json 2>/dev/null > build.json || true
           python3 -c "
           import json
           for l in open('build.json'):
@@ -52,14 +52,19 @@ jobs:
           for l in open('build.json'):
               try: j=json.loads(l)
               except ValueError: continue
-              if j.get('executable') and j['target']['name']=='app_ai_d': print(j['executable'])" > exe.txt
+              if j.get('executable') and j['target']['name'].startswith('app_ai'): print(j['executable'])" > exe.txt
           cat exe.txt; test -s exe.txt
       - name: profile
-        timeout-minutes: 5
+        timeout-minutes: 9
         env:
           DDC_SHEETS_OUT: ${{ github.workspace }}/out
         run: |
-          EXE=$(tail -1 exe.txt); cd crates/app
+          EXE=$(grep app_ai_d exe.txt | tail -1); FUZZ=$(grep app_ai_g exe.txt | tail -1); cd crates/app
+          t=hostile_arguments_never_reach_the_main_model_in_a_proposing_chat
+          timeout 100 perf record -F 99 --call-graph fp -o /tmp/fuzz.data $FUZZ $t --test-threads=1 --nocapture > ../../out/fuzz.log 2>&1 || true
+          timeout 60 perf report -i /tmp/fuzz.data --no-inline --children --percent-limit 0.5 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/fuzz.children.txt || true
+          timeout 60 perf report -i /tmp/fuzz.data --no-inline --no-children --percent-limit 0.5 -g none --stdio 2>/dev/null | cut -c1-230 > ../../out/fuzz.self.txt || true
+          grep -E "^time |test result" ../../out/fuzz.log | head -12 || true
           for t in ${{ inputs.only || 'dset_real_office_tower dset_real_imported_ifc dset_real_house dset_real_residential_section' }}; do
             timeout 60 $EXE $t --test-threads=1 --nocapture 2>&1 | tee ../../out/$t.log | grep -E "DSET_REAL [a-z]|panicked|test result" | cut -c1-160 || true
           done
