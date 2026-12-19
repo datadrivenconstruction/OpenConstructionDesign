@@ -68,8 +68,10 @@ impl Model {
         }
         let c0 = ddc_geom::cancel::checks();
         let v = draw()?;
+        let stop = ddc_geom::cancel::requested();
+        // the check just made counts too: a later hit makes as many as this drawing did
         let checks = ddc_geom::cancel::checks() - c0;
-        if ddc_geom::cancel::requested() || v.prims.len() > MOST {
+        if stop || v.prims.len() > MOST {
             return Ok(v);
         }
         let mut g = self.kept();
@@ -103,7 +105,8 @@ impl Model {
         }
         let c0 = ddc_geom::cancel::checks();
         let s = Arc::new(make()?);
-        if let (Some(rev), false) = (rev, ddc_geom::cancel::requested()) {
+        let stop = ddc_geom::cancel::requested();
+        if let (Some(rev), false) = (rev, stop) {
             let checks = ddc_geom::cancel::checks() - c0;
             self.kept().stock = Some((rev, s.clone(), checks));
         }

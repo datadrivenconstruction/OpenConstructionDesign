@@ -390,13 +390,13 @@ fn faces_across_the_whole_view_fill_no_cells() {
         faces.extend(tri_face(&[p[0], p[2], p[3]], &f));
     }
     let big = [v3(-1e5, 50.0, -1e5), v3(1e5, 50.0, -1e5), v3(1e5, 50.0, 1e5), v3(-1e5, 50.0, 1e5)];
-    for _ in 0..50 {
-        faces.extend(tri_face(&[big[0], big[1], big[2]], &f));
-        faces.extend(tri_face(&[big[0], big[2], big[3]], &f));
+    // one winding faces the view, the other is dropped
+    for t in [[big[0], big[1], big[2]], [big[0], big[2], big[3]], [big[0], big[2], big[1]], [big[0], big[3], big[2]]] {
+        faces.extend(tri_face(&t, &f));
     }
     let grid = Grid::new(&faces);
     let held: usize = grid.cells.iter().map(Vec::len).sum();
-    assert!(grid.wide.len() == 100 && held < 50 * faces.len(), "{held} entries, {} wide", grid.wide.len());
+    assert!(grid.wide.len() == 2 && held < 50 * faces.len(), "{held} entries, {} wide", grid.wide.len());
     let all = Grid { x0: grid.x0, y0: grid.y0, cw: grid.cw * grid.nx as f64, ch: grid.ch * grid.ny as f64, nx: 1, ny: 1, cells: vec![(0..faces.len() as u32).collect()], wide: vec![] };
     let (by_grid, by_all) = (Occluders { faces: faces.clone(), grid: Some(grid) }, Occluders { faces, grid: Some(all) });
     for (a, b) in [(v2(-1e4, 1.0), v2(1e4, 1.0)), (v2(10.0, -5.0), v2(10.0, 5.0)), (v2(0.1, 1.0), v2(90.0, 2.0))] {
