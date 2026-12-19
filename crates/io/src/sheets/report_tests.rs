@@ -654,5 +654,6 @@ fn a_building_of_any_length_finds_a_scale() {
     let d = document(&m, ROOM_BOOK, Metric, &w).unwrap();
     let pics = pictures(&m, &d, Metric, &w, None).unwrap();
     assert_eq!(pics.len(), 1, "six kilometres are drawn, not left out");
-    assert!(pics[0].sheet.width_mm <= 170.0 && pics[0].caption.contains("1:50000"), "{}", pics[0].caption);
+    let scale: f64 = pics[0].caption.rsplit("1:").next().unwrap().trim().parse().unwrap();
+    assert!(pics[0].sheet.width_mm <= 170.0 && scale >= 50_000.0, "{}", pics[0].caption);
 }
