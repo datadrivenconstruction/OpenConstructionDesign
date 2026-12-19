@@ -67,6 +67,8 @@ mod smooth;
 #[cfg(test)]
 mod smooth_tests;
 #[cfg(test)]
+mod edges_tests;
+#[cfg(test)]
 mod pattern_tests;
 pub mod source;
 pub mod table;

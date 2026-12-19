@@ -1,0 +1,9 @@
+family Edge Column
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude SharpShaft rect(-550mm, -150mm, -250mm, 150mm) z(0, 2400mm) mat("Concrete")
+extrude SharpBase rect(-650mm, -250mm, -150mm, 250mm) z(0, 200mm) mat("Concrete")
+extrude CutShaft rect(250mm, -150mm, 550mm, 150mm) z(0, 2400mm) edges(chamfer, 25mm, side) mat("Concrete")
+extrude CutBase rect(150mm, -250mm, 650mm, 250mm) z(0, 200mm) edges(chamfer, 40mm, 20mm, top) mat("Concrete")

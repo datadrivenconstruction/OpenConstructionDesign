@@ -1,0 +1,7 @@
+family Edge Handle
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+sweep SharpGrip rect(-12mm, -8mm, 12mm, 8mm) path((-200mm, 0, 0), (-200mm, 0, 80mm), (-60mm, 0, 80mm), (-60mm, 0, 0)) round(20mm) mat("Steel")
+sweep RoundGrip rect(-12mm, -8mm, 12mm, 8mm) path((60mm, 0, 0), (60mm, 0, 80mm), (200mm, 0, 80mm), (200mm, 0, 0)) round(20mm) edges(round, 6mm) mat("Steel")
