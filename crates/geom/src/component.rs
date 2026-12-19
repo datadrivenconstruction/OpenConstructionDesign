@@ -68,6 +68,8 @@ mod smooth;
 mod smooth_tests;
 #[cfg(test)]
 mod pattern_tests;
+#[cfg(test)]
+mod sweep_tests;
 pub mod source;
 pub mod table;
 #[cfg(test)]
