@@ -272,7 +272,7 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
             "use iso or compass for the whole model",
         ));
     }
-    let scene = r.ed.scene();
+    let scene = r.ed.scene_panes();
     let cam = camera_of(p);
     let hl: Vec<(u32, u32)> = r.select.iter().filter_map(|s| r.ed.scene_range(*s)).collect();
     let look = Look {

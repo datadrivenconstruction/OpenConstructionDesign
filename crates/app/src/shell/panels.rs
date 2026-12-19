@@ -1643,7 +1643,7 @@ impl EditorApp {
             .map(crate::reveal::unpack)
             .and_then(|e| {
                 crate::mass_tools::hover_range(e)
-                    .or_else(|| ed.sel_of_element(e).and_then(|s| ed.element_range(s)))
+                    .or_else(|| ed.sel_of_element(e).and_then(|s| ed.element_range(ed.whole(s))))
             })
             .and_then(|r| pack.map_or(Some(r), |m| crate::reveal::packed_range(m, r)));
         view.accent = [t.accent.r(), t.accent.g(), t.accent.b()];
