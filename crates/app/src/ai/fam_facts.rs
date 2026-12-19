@@ -227,7 +227,7 @@ mod tests {
         let def = json!({"title": "Sieve", "family": {"name": "FactSieve", "category": "equipment", "unit": "mm",
             "params": [{"name": "W", "type": "length", "default": 1000}],
             "forms": [{"name": "Plate", "extrude": {"rect": [0, 0, "W", 500]}, "z": [0, 5]},
-                {"name": "Holes", "extrude": {"circle": [50, 50, 10]}, "z": [-5, 10], "void": true, "pattern": "grid(10, 4, 90mm, 90mm)"}]}});
+                {"name": "Holes", "extrude": {"circle": [50, 50, 10]}, "z": [0, 5], "void": true, "pattern": "grid(10, 4, 90mm, 90mm)"}]}});
         let mut first = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_stop_a");
         let n = checks();
         let whole = first.call("define_family", &def);

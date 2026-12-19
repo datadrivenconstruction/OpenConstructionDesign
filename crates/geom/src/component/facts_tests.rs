@@ -30,7 +30,7 @@ fn a_stop_keeps_what_was_measured_and_names_the_rest() {
     use crate::cancel::{checks, scope, trip_at, Token};
     let f = Family::parse(
         "family Sieve\nparam W length type 1m\nparam Idle length type 1m\ntype \"A\" W=1m\ntype \"B\" W=1.2m\ntype \"C\" W=1.4m\n\
-        extrude Plate rect(0, 0, W, 0.5m) z(0, 5mm)\nextrude Holes void circle(50mm, 50mm, 10mm) z(-5mm, 10mm) grid(10, 4, 90mm, 90mm)\n",
+        extrude Plate rect(0, 0, W, 0.5m) z(0, 5mm)\nextrude Holes void circle(50mm, 50mm, 10mm) z(0, 5mm) grid(10, 4, 90mm, 90mm)\n",
     )
     .unwrap();
     let n = checks();
