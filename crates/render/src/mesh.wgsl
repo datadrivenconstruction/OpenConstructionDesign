@@ -496,19 +496,21 @@ fn line_depth(i: VOut) -> f32 {
     let d = textureLoad(depth_tex, at, 0).x;
     let id = textureLoad(id_tex, at, 0).x;
     if (hi > 0.0) {
-        if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { probe_code = vec3<f32>(1.0, 0.0, 0.0); return min(max(z, hi) * 1.00001, 1.0); }
+        if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
         // an edge on the far side of its own body: its faces hide it
-        if (id == i.elem) { probe_code = vec3<f32>(0.0, 1.0, 0.0); return z; }
+        if (id == i.elem) { return z; }
     }
-    // an edge in the face of another element, to a few millimetres
-    let far = eye_len(i.world);
-    if (d > z && id != GROUND_ID && far - eye_len(world_at(vec2<f32>(ip) + vec2<f32>(0.5), d)) < 0.004 + 2e-5 * far) {
-        probe_code = vec3<f32>(0.0, 0.0, 1.0);
+    // an edge in the face of another element, to a few millimetres: the face is no nearer than the
+    // edge moved that far toward the eye (a world point rebuilt from depth is centimetres off on some GPUs)
+    let tol = 0.004 + 2e-5 * eye_len(i.world);
+    let toward = u.view_proj * vec4<f32>(i.world - normalize(i.world - u.eye.xyz) * tol, 1.0);
+    let pw = u.view_proj * vec4<f32>(i.world, 1.0);
+    probe_code = clamp(vec3<f32>((d - z) / d, (d - pw.z / pw.w) / d, (toward.z / toward.w - z) / d) * 2000.0 + vec3<f32>(0.5), vec3<f32>(0.0), vec3<f32>(1.0));
+    if (d > z && id != GROUND_ID && d < toward.z / toward.w) {
         return min(d * 1.00001, 1.0);
     }
     // the line is a pixel wide: one that ends under the outline of another element stays under it
     if (other > z && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
-    probe_code = vec3<f32>(1.0, 1.0, 0.0);
     return min(z * 1.00001, 1.0);
 }
 
@@ -517,7 +519,7 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     o.color = shade(i);
     o.depth = line_depth(i);
-    if (i.elem >= 10u) { o.color = vec4<f32>(probe_code, 1.0); }
+    if (i.elem >= 10u) { o.color = vec4<f32>(probe_code, 1.0); o.depth = 1.0; }
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
     return o;
