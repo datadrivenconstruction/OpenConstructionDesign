@@ -73,6 +73,30 @@ fn tables(made: &Made) -> impl Fn(&str) -> Option<Table> {
     }
 }
 
+/// A stop at any check ends the planning with no plan; without one the plan is the same as ever.
+#[test]
+fn a_stop_ends_the_planning_of_a_set_at_the_next_view() {
+    use ddc_geom::cancel;
+    let m = building(2).unwrap().0;
+    let none = |_: &str| -> Option<Table> { None };
+    let text = |k: &str| k.to_string();
+    let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
+    let plan = |at: Option<u64>| {
+        let c0 = cancel::checks();
+        cancel::trip_at(at.map(|n| c0 + n));
+        let r = cancel::scope(&cancel::Token::new(), || plan_drawing_set(&m, &DsetOptions::default(), &ctx));
+        cancel::trip_at(None);
+        (r.map(|p| p.plan.sheets.len()).map_err(|e| e.0), cancel::checks() - c0)
+    };
+    let (whole, all) = plan(None);
+    assert!(whole.unwrap() > 3 && all > 10, "{all} checks");
+    for at in [1, all / 4, all / 2, all - 1, all] {
+        let (r, seen) = plan(Some(at));
+        assert_eq!(r.unwrap_err(), "cancelled", "stopped at check {at} of {all}");
+        assert!(seen <= all);
+    }
+}
+
 struct Run {
     m: Model,
     made: Made,
