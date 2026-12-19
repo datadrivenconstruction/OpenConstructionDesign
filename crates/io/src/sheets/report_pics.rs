@@ -100,8 +100,10 @@ fn at_scale(
     })?;
     // the frame and the title block of the paper belong to no view
     drawn.marks.retain(|(of, _)| of.is_some());
-    if v.crop.is_some() {
-        drawn.clip(0, rect);
+    match v.crop {
+        Some(_) => drawn.clip(0, rect),
+        // labels next to the building stay; a chain or axis that runs far out does not shrink it
+        None => drawn.clip(0, [-REACH, -REACH, size[0] + 2.0 * REACH, size[1] + 2.0 * REACH]),
     }
     let mut sheet = drawn.to_pdf_sheet();
     let b = match v.crop {
@@ -113,6 +115,8 @@ fn at_scale(
     Ok(sheet)
 }
 
+/// How far past the extent of a view its grid heads and dimensions may stand, mm.
+const REACH: f64 = 12.0;
 /// White around a picture, mm.
 const PAD: f64 = 1.0;
 

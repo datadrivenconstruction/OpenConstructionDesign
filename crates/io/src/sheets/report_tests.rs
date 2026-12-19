@@ -573,6 +573,7 @@ fn plans_stand_in_the_room_book_with_scale_and_sheet() {
         let b = super::report_pics::bounds(&p.sheet).unwrap();
         let inside = b[0] >= -1e-6 && b[1] >= -1e-6 && b[2] <= p.sheet.width_mm + 1e-6 && b[3] <= p.sheet.height_mm + 1e-6;
         assert!(inside, "grid heads and dimensions stay in the picture: {b:?} in {} x {}", p.sheet.width_mm, p.sheet.height_mm);
+        assert!(p.caption.contains("1:200") || p.caption.contains("1:100"), "a plan stays readable: {}", p.caption);
         let ink = crate::pdf::picture(&p.sheet, 4.0).rgba.chunks_exact(4).filter(|c| c[0] < 128).count();
         assert!(ink > 500, "walls are drawn: {ink}");
     }
