@@ -1446,15 +1446,67 @@ mod tests {
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
+    /// Walls of two layers with a window each and wooden posts, all textured: what the finished
+    /// reveals and the grain cost. Returns the scene and the frames of the walls.
+    fn walled_street() -> (Scene, Vec<(u32, [f32; 3], f32)>) {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let (wood, inner) = ([0xB2, 0x7B, 0x45], [0xE6, 0xE0, 0xD5]);
+        let look = |k: &str, c| TexLayer::look(k, c, 0.8, 0.6, 0.0).unwrap();
+        publish(TextureSet {
+            layers: vec![look("brick", [0xC0, 0xB0, 0xA0]), look("concrete", inner), look("wood", wood)],
+            faces: vec![None, Some(inner), Some(wood)],
+        });
+        let (mut meshes, mut frames) = (vec![], vec![]);
+        for k in 0..240u32 {
+            let (x, y, e) = ((k % 12) as f32 * 7.0, (k / 12) as f32 * 5.0, crate::anchor::ELEM_BASE + k);
+            frames.push((e, [x, y, 0.0], 0.0));
+            for (tag, y0, y1) in [(with_layer(1, 1), y - 0.2, y), (crate::scene::tag_rgb(inner, false), y, y + 0.2)] {
+                let mut m = SceneMesh { element: e, tag, ..Default::default() };
+                let mut quad = |p: [[f32; 3]; 4]| {
+                    let k = m.positions.len() as u32;
+                    m.positions.extend(p);
+                    m.triangles.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+                };
+                for [a, b, c, d] in [[0.0, 2.0, 0.0, 3.0], [4.0, 6.0, 0.0, 3.0], [2.0, 4.0, 0.0, 0.9], [2.0, 4.0, 2.4, 3.0]] {
+                    let (a, b) = (x + a, x + b);
+                    quad([[a, y0, c], [b, y0, c], [b, y0, d], [a, y0, d]]);
+                    quad([[b, y1, c], [a, y1, c], [a, y1, d], [b, y1, d]]);
+                    quad([[a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d]]);
+                    quad([[b, y0, c], [b, y1, c], [b, y1, d], [b, y0, d]]);
+                    quad([[a, y1, c], [a, y0, c], [a, y0, d], [a, y1, d]]);
+                }
+                meshes.push(m);
+            }
+            let (a, b, c, d) = (x + 6.2, x + 6.6, y - 0.2, y + 0.2);
+            let p = [[a, c], [b, c], [b, d], [a, d]];
+            meshes.push(SceneMesh {
+                element: 0x5800_0000 + k,
+                tag: crate::scene::tag_rgb(wood, false),
+                positions: p.iter().flat_map(|q| [[q[0], q[1], 0.0], [q[0], q[1], 3.0]]).collect(),
+                triangles: (0..4u32).flat_map(|i| { let (i, j) = (i * 2, (i + 1) % 4 * 2); [[i, j, j + 1], [i, j + 1, i + 1]] }).collect(),
+            });
+        }
+        (Scene::new(meshes), frames)
+    }
+
     /// Milliseconds per frame of the realistic style at 1280 x 720, per level and setting, for
     /// before/after comparisons (perf.yml, `render_time`).
     #[test]
     #[ignore = "a measurement, run by perf.yml"]
     fn frame_time_of_the_realistic_style() {
         use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
-        let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 2_000, ..Default::default() });
+        for what in ["2000", "walls"] {
         let mut cam = OrbitCamera::default();
-        cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+        let s = if what == "2000" {
+            let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 2_000, ..Default::default() });
+            cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+            s
+        } else {
+            let (s, items) = walled_street();
+            crate::anchor::publish(crate::anchor::AnchorSet { items });
+            cam = OrbitCamera { target: Vec3::new(30.0, 20.0, 1.2), yaw: -1.1, pitch: 0.12, distance: 34.0, scene_radius: 60.0, ..Default::default() };
+            s
+        };
         for tier in [Tier::Speed, Tier::Lite, Tier::Balanced] {
             for (name, fast, moving) in [("fast, still", true, false), ("fast, moving", true, true), ("high, still", false, false)] {
                 let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
@@ -1479,8 +1531,9 @@ mod tests {
                 };
                 step(crate::perf::LADDER + 10);
                 let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
-                eprintln!("RENDER-TIME {tier:?} {name}: {best:.1} ms");
+                eprintln!("RENDER-TIME Realistic {what} {tier:?} {name}: {best:.1} ms");
             }
+        }
         }
     }
 
