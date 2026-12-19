@@ -18,7 +18,7 @@
   {"name": "WaterChannels", "extrude": {"poly": [{"each": ["i", "Waves", ["-L/2+30mm+i*Wave", "Dp"], ["-L/2+30mm+i*Wave+6mm", "Dp+4mm"], ["-L/2+30mm+i*Wave+Wave*0.5", "Dp+4mm"], ["-L/2+30mm+i*Wave+Wave*0.5+6mm", "Dp"]]}, ["L/2-30mm", "Dp"], ["L/2-30mm", "Dp-2mm"], ["-L/2+30mm", "Dp-2mm"]]}, "z": [130, "70mm+H"], "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "Fins", "extrude": {"rect": ["-L/2+30mm", "Dp*0.25", "-L/2+31mm", "Dp-12mm"]}, "z": [140, "60mm+H"], "pattern": "array(Waves, Wave, 0mm, 0mm)", "mat": "Steel", "detail": "fine"},
   {"name": "TopGrille", "extrude": {"rect": ["-L/2", "12mm", "L/2", "Dp+5mm"]}, "z": ["H+98mm", "H+102mm"], "mat": "Steel", "detail": ["medium", "fine"]},
-  {"name": "GrilleSlots", "extrude": {"rect": ["-L/2+25mm", "25mm", "-L/2+35mm", "Dp-12mm"]}, "z": ["H+90mm", "H+110mm"], "void": true, "pattern": "array(Waves, Wave, 0mm, 0mm)", "detail": "fine"},
+  {"name": "GrilleSlots", "extrude": {"rect": ["-L/2+25mm", "25mm", "-L/2+35mm", "Dp-12mm"]}, "z": ["H+90mm", "H+110mm"], "void": true, "pattern": "array(Waves, Wave, 0mm, 0mm)", "detail": "fine", "cuts": ["TopGrille"]},
   {"name": "SidePanels", "extrude": {"rect": ["-L/2", "12mm", "-L/2+3mm", "Dp+5mm"]}, "z": [100, "H+100mm"], "pattern": "array(2, L - 3mm, 0mm, 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "ValveBody", "extrude": {"circle": ["Dp/2", "H+50mm", 13]}, "z": ["L/2", "L/2+45mm"], "dir": "x", "material": "Chrome", "detail": ["medium", "fine"]},
   {"name": "ThermoHead", "extrude": {"circle": ["Dp/2", "H+50mm", 24]}, "z": ["L/2+45mm", "L/2+125mm"], "dir": "x", "round": [6], "material": "White plastic", "detail": ["medium", "fine"]},
