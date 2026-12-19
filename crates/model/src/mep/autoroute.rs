@@ -2054,6 +2054,13 @@ impl Model {
                 rules.head = zl + HEAD + up;
                 let own = site.ceilings.iter().filter(|c| c.0 == req.level);
                 rules.heads = own.map(|c| (c.1.clone(), c.2 + up)).collect();
+                // terminals that all face up are fed from above: no level run below the lowest
+                if targets.iter().all(|t| t.dir.is_some_and(|d| d.z > 0.5)) {
+                    if let Some(low) = targets.iter().map(|t| t.at.z).reduce(f64::min) {
+                        rules.head = rules.head.max(low);
+                        rules.heads.iter_mut().for_each(|h| h.1 = h.1.max(low));
+                    }
+                }
             }
             let mut others = base_others.clone();
             if let Some((a, b)) = ris {

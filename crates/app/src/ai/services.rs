@@ -55,6 +55,9 @@ mod assume {
     /// Clear height kept under ceiling terminals, and the least void over them, m.
     pub const CLEAR: f64 = 2.1;
     pub const VOID: f64 = 0.15;
+    /// Ceiling terminals of a tall room hang this far under its beams: half the widest main
+    /// (0.63 m) and its gap above them, then the elbow and the straight of their own duct (0.4 m).
+    pub const HANG: f64 = 0.63 / 2.0 + 0.05 + 1.5 * 0.4 * (1.0 + 1.05);
     /// Fall of drains, percent.
     pub const FALL: f64 = 2.0;
     /// Drains farther apart than this in plan get a stack of their own, m.
@@ -331,7 +334,7 @@ fn drop_of(clear: f64) -> Option<f64> {
     if clear < assume::CLEAR + assume::VOID {
         return None;
     }
-    Some(if clear > assume::TALL { clear - 0.8 } else { (clear - 0.75).max(2.25).min(clear - 0.3).max(assume::CLEAR) })
+    Some(if clear > assume::TALL { clear - assume::HANG } else { (clear - 0.75).max(2.25).min(clear - 0.3).max(assume::CLEAR) })
 }
 
 /// What the mains of a storey at `z` run under, from its rooms (area, free height): the lowest
@@ -1029,6 +1032,8 @@ mod tests {
         assert!(beamed >= assume::CLEAR && beamed < 2.7, "{beamed}");
         assert!((drop_of(2.4).unwrap() - 2.1).abs() < 1e-9, "never under the clear height");
         assert_eq!(drop_of(2.2), None);
+        // under the beams of a hall a main finds room above its grilles
+        assert!(drop_of(7.75).unwrap() <= 7.75 - 1.5, "{:?}", drop_of(7.75));
         let rooms = [(40.0, 3.4), (40.0, 3.4), (15.0, 2.6)];
         assert_eq!(main_soffit(&rooms, 0.0), 3.4);
         // beams over most of the storey: the mains go under them
