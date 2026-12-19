@@ -1105,13 +1105,22 @@ pub const LOOK_SET: [(&str, &str); 12] = [
     ("Edge Frame", include_str!("../../../tests/shots/edges/fam/frame_ring.ddcf")),
 ];
 
-/// A family of `LOOK_SET` or of the library alone on the floor, its first type, with the 3D
+/// Curved sweeps of `tests/shots/sweep-look`: a spline handle, a bent pipe, a helix spring and a
+/// tapered arm.
+pub const SWEEP_SET: [(&str, &str); 4] = [
+    ("Curved Handle", include_str!("../../../tests/shots/sweep-look/fam/curved_handle.ddcf")),
+    ("Bent Pipe", include_str!("../../../tests/shots/sweep-look/fam/bent_pipe.ddcf")),
+    ("Helix Spring", include_str!("../../../tests/shots/sweep-look/fam/helix_spring.ddcf")),
+    ("Tapered Arm", include_str!("../../../tests/shots/sweep-look/fam/tapered_arm.ddcf")),
+];
+
+/// A family of `LOOK_SET`, `SKIN_SET`, `SWEEP_SET` or of the library alone on the floor, its first type, with the 3D
 /// view at detail `lod` (`coarse`, `medium` or `fine`).
 pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String> {
     use ddc_model::{CompSpec, DetailLevel, ViewKey};
     let e = |x: ddc_model::Error| x.to_string();
     let level = DetailLevel::from_key(lod).ok_or(format!("detail coarse|medium|fine, not {lod}"))?;
-    let fid = match LOOK_SET.iter().chain(&SKIN_SET).find(|(n, _)| *n == name) {
+    let fid = match LOOK_SET.iter().chain(&SKIN_SET).chain(&SWEEP_SET).find(|(n, _)| *n == name) {
         Some((_, text)) => ed.model.load_family(text).map_err(e)?,
         None => ed.model.load_library_family(name).map_err(e)?,
     };

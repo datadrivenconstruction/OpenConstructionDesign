@@ -947,6 +947,13 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     }
                     continue;
                 }
+                if let ("helix", J::Array(a)) = (k.as_str(), &mut *v) {
+                    // helix [r, pitch, turns, cx, cy, z0]: the turns are a plain number
+                    for (j, y) in a.iter_mut().enumerate().filter(|(j, _)| *j != 2) {
+                        walk(y, unit, format!("/{list}/{i}/helix/{j}"), &mut out);
+                    }
+                    continue;
+                }
                 let u = if lens.contains(&k.as_str()) {
                     unit
                 } else if angles.contains(&k.as_str()) {

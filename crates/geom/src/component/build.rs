@@ -649,6 +649,38 @@ fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
     out
 }
 
+#[path = "curved.rs"]
+pub(super) mod curved;
+
+/// Path points and clauses for the curved sweep: when `curve`, `bulge`, `helix`, `up` or `closed`
+/// is given, or a plain path changes by one twist, one scale or one end outline of a solid kind.
+fn curved_parts(
+    profile: &Profile,
+    path: &[outline::Item<3>],
+    vary: &Vary,
+    more: Option<&super::SweepMore>,
+    name: &str,
+) -> Result<Option<(Vec<[Expr; 3]>, super::SweepMore)>, FamilyError> {
+    let solid = |p: &Profile| !matches!(p, Profile::Ring(_) | Profile::Frame(_));
+    let simple = vary.at.is_empty()
+        && vary.scale.len() <= 1
+        && !vary.upright
+        && vary.more.len() <= 1
+        && vary.more.iter().all(|q| solid(profile) && solid(q));
+    let pts = outline::plain(path);
+    if more.is_none() && (vary.is_empty() || !simple || pts.is_none()) {
+        return Ok(None);
+    }
+    let Some(pts) = pts.filter(|_| simple) else {
+        return Err(gerr(name, "curve, bulge, helix, up and closed take path points (no arc or via), one or two solid outlines, one scale and no at() or upright"));
+    };
+    let mut m = more.cloned().unwrap_or_default();
+    m.twist = vary.twist.clone();
+    m.scale = vary.scale.first().cloned();
+    m.end = vary.more.first().cloned();
+    Ok(Some((pts, m)))
+}
+
 /// Mesh accumulator for a single body.
 #[derive(Default)]
 struct Mb {
@@ -1065,7 +1097,14 @@ fn shape(
             }
             th * p.area * p.centroid.x
         }
-        Shape::Sweep { profile, path, bend, vary, edges } => {
+        Shape::Sweep { profile, path, bend, vary, edges, more } => {
+            if let Some((pts, cm)) = curved_parts(profile, path, vary, more.as_deref(), name)? {
+                if edges.is_some() {
+                    return Err(gerr(name, "edges round a sweep of one outline along path points; leave out curve, bulge, helix, up, closed, twist, scale and a second outline"));
+                }
+                let v = curved::build(&mut m, &mut plan, profile, &pts, bend.as_ref(), &cm, r, lod, name)?;
+                return Ok((m, v, plan));
+            }
             if !vary.is_empty() {
                 if edges.is_some() {
                     return Err(gerr(name, "edges round a sweep of one outline; a changing sweep takes round or chamfer on its outlines"));

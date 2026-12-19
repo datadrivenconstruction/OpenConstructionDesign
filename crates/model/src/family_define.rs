@@ -30,7 +30,8 @@
 //! any length as data, read by `"formula": "lookup(Sizes, D, DN)"` (see `family_tables`).
 //! More shapes: `{"loft": [profile, ...], "z": [h, ...]}`; profiles `ring` [cx, cy, r_out,
 //! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"edges"` {round|chamfer, on: [rules]}; `"bend": r` rounds the
-//! corners of a sweep path; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
+//! corners of a sweep path; a sweep also takes `"curve": "arc"|"spline"`, `"bulge"`, `"helix"`,
+//! `"twist"`, `"up"`, `"scale"`, `"closed"` and a list of outlines; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
 //! about a pipe axis. `"symbols": [{"name": "Swing", "arc": [cx, cy, r, a0, a1],
 //! "visible": "Leaves == 2"}]` draws plan lines.
 //! Nesting: `"families": [<family JSON>]` are nested definitions (same grammar, recursive);
@@ -379,6 +380,33 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
                 v => Ok(vec![expr(v, &p(k))?]),
             }
         };
+        let list = |k: &str| -> Result<Vec<String>, Rejection> {
+            match o.get(k) {
+                None | Some(J::Null) => Ok(vec![]),
+                v => arr(v, &p(k))?.iter().enumerate().map(|(j, x)| expr(Some(x), &format!("{}/{j}", p(k)))).collect(),
+            }
+        };
+        let helix = list("helix")?;
+        if !matches!(helix.len(), 0 | 3 | 6) {
+            return Err(rej(&p("helix"), "helix is [radius, pitch, turns] or [radius, pitch, turns, cx, cy, z0]"));
+        }
+        let more = define::SweepDef {
+            end: None,
+            curve: opt_text(o.get("curve"), &p("curve"))?,
+            bulge: list("bulge")?,
+            helix,
+            twist: None,
+            up: match o.get("up") {
+                None | Some(J::Null) => None,
+                v => Some(exprs::<3>(v, &p("up"))?),
+            },
+            scale: None,
+            closed: o.get("closed").and_then(|v| v.as_bool()).unwrap_or(false),
+        };
+        let path = match o.get("path") {
+            None | Some(J::Null) if !more.helix.is_empty() => vec![],
+            v => line::<3>(v, &p("path"))?,
+        };
         FormShape::Sweep {
             profile: all.remove(0),
             vary: define::VaryDef {
@@ -391,7 +419,8 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
                 },
                 upright: o.get("upright").and_then(|v| v.as_bool()).unwrap_or(false),
             },
-            path: line::<3>(o.get("path"), &p("path"))?,
+            path,
+            more,
         }
     } else if let Some(pr) = o.get("blend") {
         let a = arr(Some(pr), &p("blend"))?;
