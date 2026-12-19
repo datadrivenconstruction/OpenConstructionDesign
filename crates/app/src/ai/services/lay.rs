@@ -800,11 +800,11 @@ impl Run<'_, '_, '_> {
                 .filter_map(|o| o.riser.map(|p| (o, p)))
                 .flat_map(|(o, p)| levels.iter().map(move |l| (o.name.to_string(), *l, p, o.half)))
                 .collect();
-            // the connectors of plant still to be joined keep the way up free
+            // the connectors of plant still to be joined keep the way up or down free
             let mut keep = keep;
             for (o, (comp, port)) in nets[k + 1..].iter().filter_map(|o| o.source.as_ref().map(|s| (o, s))) {
                 let p = self.cx.ed.model.component_ports(Some(*comp))?;
-                if let Some(p) = p.iter().find(|p| p.name == *port && p.dir.2 > 0.5) {
+                if let Some(p) = p.iter().find(|p| p.name == *port && p.dir.2.abs() > 0.5) {
                     keep.push((o.name.to_string(), self.level_of(*comp), (p.at.0, p.at.1), p.size / 2.0 + 0.05));
                 }
             }
