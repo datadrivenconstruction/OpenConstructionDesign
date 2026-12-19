@@ -123,7 +123,7 @@ fn mend(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
     }
     if what == "required" {
         let kind = match spec {
-            Some(Schema::Num) => " (number)",
+            Some(Schema::Num | Schema::Geo) => " (number)",
             Some(Schema::Int { .. }) => " (integer)",
             Some(Schema::Arr { .. }) => " (list)",
             Some(Schema::Obj(_) | Schema::Map) => " (object)",
@@ -152,6 +152,11 @@ fn mend(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
         let best = n.max(min.unwrap_or(i64::MIN)).min(max.unwrap_or(i64::MAX));
         let side = |v: &Option<i64>| v.map_or_else(|| "any".to_string(), |x| x.to_string());
         return advice(format!("{field}: {}..{}", side(min), side(max)), set(J::from(best)));
+    }
+    if let (Some(most), true) = (spec.and_then(Schema::most), what.ends_with("out of range")) {
+        // the third value of a map point is a height
+        let most = if ptr.ends_with("/2") { crate::schema::MAX_NUM } else { most };
+        return advice(format!("{field}: -{most}..{most}"), None);
     }
     if let Some(want) = what.strip_prefix("expected ") {
         let v = given.and_then(|g| coerce(g, want));
@@ -185,6 +190,18 @@ pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_past_the_common_range_is_answered_with_the_range() {
+        let s = crate::schema::obj(vec![("x", crate::schema::num())]);
+        let bad = serde_json::json!({ "x": 1e12 });
+        let hint = repair(&s, &bad, &s.validate(&bad).unwrap_err()).unwrap().hint;
+        assert_eq!(hint, "x: -10000000..10000000");
+        let s = crate::schema::obj(vec![("e", crate::schema::geo())]);
+        let bad = serde_json::json!({ "e": 1e12 });
+        let hint = repair(&s, &bad, &s.validate(&bad).unwrap_err()).unwrap().hint;
+        assert_eq!(hint, "e: -100000000..100000000");
+    }
     use crate::schema::{arr, bool_, enum_, int_range, num, obj, opt, str_};
     use serde_json::json;
 

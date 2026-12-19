@@ -357,7 +357,11 @@ impl Model {
                 continue;
             }
             let n: i64 = db
-                .query_row(&format!("SELECT count(*) FROM \"{table}\" WHERE level=?1"), [level], |r| r.get(0))
+                .query_row(
+                    &format!("SELECT count(*) FROM \"{table}\" WHERE level=?1 AND {}", crate::counted_rows(table)),
+                    [level],
+                    |r| r.get(0),
+                )
                 .unwrap_or(0);
             if n == 0 {
                 continue;
@@ -445,7 +449,11 @@ pub fn category_counts(m: &Model) -> Vec<(&'static str, i64)> {
         .map(|(k, t)| {
             let n = m
                 .sql()
-                .query_row(&format!("SELECT count(*) FROM \"{t}\""), [], |r| r.get(0))
+                .query_row(
+                    &format!("SELECT count(*) FROM \"{t}\" WHERE {}", crate::counted_rows(t)),
+                    [],
+                    |r| r.get(0),
+                )
                 .unwrap_or(0);
             (*k, n)
         })

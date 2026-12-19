@@ -18,7 +18,7 @@ use egui::{
 
 use super::kit::{space, Button};
 use super::steps::{self, State};
-use super::{chat, logic, Action, Cx, Entry, Facts, PanelUi, PANEL};
+use super::{chat, logic, Action, Cx, Entry, Facts, PanelUi};
 use crate::shell::EditorApp;
 use crate::ui_kit::KitScroll;
 
@@ -1604,7 +1604,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
         let from = GOTO_IN.with(Cell::take);
         bring_into_free(app, from.map_or(area, |f| f.pane), from.map_or(app.view3d, |f| f.in_3d), p);
     }
-    let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    let mut st = super::take_panel();
     set_cover(None);
     set_pill(None);
     let line = LINE.with(RefCell::take);
@@ -1618,7 +1618,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
     if st.floating() && !app.chrome_clean() && area.width() > 1.0 {
         offline = draw(&mut st, app, ctx, area);
     }
-    PANEL.with(|p| *p.borrow_mut() = st);
+    super::put_panel(st);
     for id in offline {
         app.run(id);
     }

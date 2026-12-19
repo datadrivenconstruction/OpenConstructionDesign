@@ -465,6 +465,9 @@ impl RunDef {
         if risers < 2 {
             return Err(Input("the stair needs two risers or more"));
         }
+        if risers > super::MAX_RISERS {
+            return Err(Input(super::TOO_MANY_RISERS));
+        }
         let riser = self.height / risers as f64;
         let m = risers - 1;
         let lw = wc.len();

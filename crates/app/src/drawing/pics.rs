@@ -72,7 +72,7 @@ impl Cache {
             let uv = [(lo.0, hi.1), (hi.0, hi.1), (hi.0, lo.1), (lo.0, lo.1)];
             let mut m = egui::Mesh::with_texture(t.id());
             for (pos, uv) in at.into_iter().zip(uv) {
-                m.vertices.push(egui::epaint::Vertex { pos, uv: uv.into(), color: Color32::WHITE });
+                m.vertices.push(egui::epaint::Vertex { pos, uv: uv.into(), color: Color32::WHITE }); // design-lint: data
             }
             m.add_triangle(0, 1, 2);
             m.add_triangle(0, 2, 3);

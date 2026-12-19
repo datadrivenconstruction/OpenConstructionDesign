@@ -1859,7 +1859,7 @@ impl Painter<'_> {
         up_menu(resp, |ui| {
             if let Some((text, tip, a)) = &v.note {
                 note(ui, th, text);
-                if ui.link(display(&c.t("sb.perf.fix")).into_owned()).on_hover_text(tip).clicked() {
+                if crate::ui_kit::link(ui, display(&c.t("sb.perf.fix")).into_owned()).on_hover_text(tip).clicked() {
                     act = Some(*a);
                 }
                 ui.separator();

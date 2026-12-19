@@ -1,0 +1,14 @@
+# The fan frame of the structure tools, applied: the whole model, then details.
+size 1600x1000
+ai-demo scene:fan
+ai-apply
+quiet
+run ai.panel
+run view.3d
+wait 2
+cam -12,-26,18 9,10,2
+frames 30
+shot fan.png
+cam -12,-26,-12 9,10,2
+frames 30
+shot fan_below.png

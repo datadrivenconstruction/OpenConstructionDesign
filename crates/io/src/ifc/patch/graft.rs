@@ -1224,6 +1224,10 @@ pub(super) fn run(
     }
     for e in &edits {
         let Some(&file_id) = ix.rooted.get(&e.guid) else {
+            // a moved door: its opening is edited too and brings the door along
+            if e.place_only && e.kind == "comp" && super::fills_opening(model, e.id)? {
+                continue;
+            }
             return Err(doubt(
                 DOUBT_EDIT,
                 format!("{} is linked but not in the file", e.guid),

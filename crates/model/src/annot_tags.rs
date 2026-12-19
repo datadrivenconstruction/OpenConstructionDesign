@@ -578,7 +578,8 @@ fn hosts(db: &Connection, level: i64, cats: &[TagCat]) -> Result<Vec<TagHost>, E
                     .map(TagHost::Wall),
             ),
             TagCat::Comp => out.extend(
-                ids("SELECT id FROM comp WHERE level=?1 ORDER BY id")?
+                // a door or window is tagged by its opening
+                ids("SELECT id FROM comp WHERE level=?1 AND id NOT IN (SELECT comp FROM opening_comp) ORDER BY id")?
                     .into_iter()
                     .map(TagHost::Comp),
             ),

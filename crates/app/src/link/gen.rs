@@ -359,7 +359,7 @@ fn country_norms(cx: &mut Cx, spec: &mut Map<String, Value>) {
         (None, Some(c)) => ("/country", c.to_lowercase()),
         (None, None) => return,
     };
-    let set = PackSet::embedded();
+    let set = PackSet::shipped();
     let id = nearest_pack(&set, &wanted);
     if id != wanted {
         cx.derive(ptr, format!("no norm pack '{wanted}': the nearest, '{id}', is used"));

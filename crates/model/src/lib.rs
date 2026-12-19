@@ -65,6 +65,58 @@ pub mod query_count {
     }
 }
 
+/// Work of the SQL of the models [`Model::count_sql`] was called on (feature `sql-count`), per
+/// thread: the same on a busy machine, unlike time.
+#[cfg(feature = "sql-count")]
+pub mod sql_count {
+    use rusqlite::trace::TraceEvent;
+    use rusqlite::StatementStatus::VmStep;
+    use std::cell::Cell;
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct Work {
+        pub statements: i64,
+        /// Steps of the SQLite machine: every row looked up, walked or written takes some.
+        pub steps: i64,
+        /// Journal entries read by `Model::changes_since`, of any model.
+        pub journal: i64,
+    }
+
+    thread_local! {
+        static WORK: Cell<Work> = const { Cell::new(Work { statements: 0, steps: 0, journal: 0 }) };
+    }
+
+    fn add(f: impl FnOnce(&mut Work)) {
+        WORK.with(|c| {
+            let mut w = c.get();
+            f(&mut w);
+            c.set(w);
+        });
+    }
+
+    /// The step counter of a cached statement runs on over its runs, so a run is its end less its
+    /// start. A trigger reports itself as a comment inside the run of its statement.
+    pub(crate) fn on_trace(e: TraceEvent<'_>) {
+        match e {
+            TraceEvent::Stmt(s, sql) if !sql.starts_with("--") => add(|w| {
+                w.statements += 1;
+                w.steps -= i64::from(s.get_status(VmStep));
+            }),
+            TraceEvent::Profile(s, _) => add(|w| w.steps += i64::from(s.get_status(VmStep))),
+            _ => {}
+        }
+    }
+
+    pub(crate) fn journal_entry() {
+        add(|w| w.journal += 1);
+    }
+
+    /// The work since the last call.
+    pub fn take() -> Work {
+        WORK.with(Cell::take)
+    }
+}
+
 mod ai_audit;
 mod gid_gen;
 mod ai_revert;
@@ -163,7 +215,7 @@ mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
-pub use opening_comp::OpeningTypeRow;
+pub use opening_comp::{counted_rows, OpeningTypeRow};
 mod ops_apply;
 mod opt_metrics;
 mod options;
@@ -416,7 +468,7 @@ pub use find_text::{
 pub use changes::{with_row_progress, Changes, ContentMark, EditState};
 pub use clip::{
     clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel,
-    CLIP_TEXT_MAX, NOTHING_PLACED, SAME_LEVEL, SKIP_HEIGHT, SKIP_NO_LEVEL, SKIP_ROOMS,
+    CLIP_TEXT_MAX, JOIN_PAIRS_MAX, NOTHING_PLACED, SAME_LEVEL, SKIP_HEIGHT, SKIP_NO_LEVEL, SKIP_ROOMS,
 };
 pub use reveal_order::{
     build_order as reveal_build_order, shift_of, stage_of as reveal_stage_of, Change as RevealChange,
@@ -481,7 +533,7 @@ pub use file::{
 };
 pub use footings::{FootingSpec, RaftSpec, StripAxis, StripFootingSpec};
 pub use framing::{
-    Anchor, BeamLayout, BeamSystemSpec, BraceSpec, MemberHost, TrussChord, TrussSpec, TrussWeb,
+    put_brace, Anchor, BeamLayout, BeamSystemSpec, BraceSpec, MemberHost, TrussChord, TrussSpec, TrussWeb,
 };
 pub use geo_req::{
     GeoBuilt, GeoMeta, GeoPlan, GeoReq, LoftReq, LoftSection, PathReq, ProfileReq, SweepReq,
@@ -623,7 +675,7 @@ pub use stats::{
 };
 pub use struct_ext::{density, quantity_kind, StructBody, StructQty, TakeoffRow, STRUCT_KINDS};
 pub use struct_views::{StructClass, StructPrim};
-pub use conn_suggest::{ConnSuggestion, SUGGEST_MAX};
+pub use conn_suggest::{ConnSuggestion, FrameJoints, SUGGEST_MAX};
 pub use steel_conn::{steel_conn_rebuilds, ConnSkip, SteelConnReport, SteelConnSpec, STEEL_MEMBER_KINDS};
 pub use steel_frame::SteelFrameIds;
 pub use gridshell::{
@@ -952,6 +1004,14 @@ impl Model {
     /// File format version (`meta.schema_version`).
     pub fn schema_version(&self) -> Result<i64, Error> {
         schema::stored_version(&self.db)?.ok_or_else(|| Error::Invalid("no schema_version".into()))
+    }
+
+    /// Counts the SQL of this model from now on, see [`sql_count`].
+    #[cfg(feature = "sql-count")]
+    pub fn count_sql(&mut self) -> Result<(), Error> {
+        use rusqlite::trace::TraceEventCodes as T;
+        self.db.trace_v2(T::SQLITE_TRACE_STMT | T::SQLITE_TRACE_PROFILE, Some(sql_count::on_trace))?;
+        Ok(())
     }
 
     /// Connection for arbitrary SQL queries over the data (write through model methods, otherwise there is no undo).
