@@ -9,7 +9,7 @@
 use ddc_geom::component::Family;
 
 use crate::components::CompSpec;
-use crate::family_capture::{fam_err, layer_param, Frame, LAYER_KEY};
+use crate::family_capture::{fam_err, layer_param, Frame};
 use crate::family_part::PartScope;
 use crate::{Error, Model};
 
@@ -51,7 +51,7 @@ impl Model {
                 })?;
         let f = self.family(fid)?;
         // the drawing layer is kept on finish: not a parameter that shapes the parts
-        if f.params.iter().any(|p| p.name != LAYER_KEY)
+        if f.params.len() > usize::from(layer_param(&f).is_some())
             || !f.refs.is_empty()
             || f.ext.origin.is_some()
             || !f.ext.visible.is_empty()
