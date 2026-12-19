@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Lie on each other: {names}",
  "dset.audit.stamp_empty": "Empty in the title block: {names}",
  "dset.audit.build": "Drawing notes: {names}",
- "dset.warn.rooms_max": "Enlarged plans show {n} wet rooms; {rest} more of other sizes are left out, the limit of one set"
+ "dset.warn.rooms_max": "Enlarged plans show {n} wet rooms; {rest} more of other sizes are left out, the limit of one set",
+ "dset.title.foundation": "{level} foundation plan",
+ "dset.site.storeys": "Stories: {n}",
+ "dset.site.entrance": "Entrance",
+ "dset.roof.ridge": "Ridge",
+ "dset.roof.eaves": "Eaves",
+ "dset.stair.risers": "{n} risers {rise}, going {going}"
 }

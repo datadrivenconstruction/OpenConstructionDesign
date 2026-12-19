@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Ligger över varandra: {names}",
  "dset.audit.stamp_empty": "Tomt i namnrutan: {names}",
  "dset.audit.build": "Ritningsanmärkningar: {names}",
- "dset.warn.rooms_max": "Förstorade planer visar {n} våtrum; {rest} till av andra storlekar utelämnas, gränsen för en serie"
+ "dset.warn.rooms_max": "Förstorade planer visar {n} våtrum; {rest} till av andra storlekar utelämnas, gränsen för en serie",
+ "dset.title.foundation": "Grundplan {level}",
+ "dset.site.storeys": "Våningar: {n}",
+ "dset.site.entrance": "Entré",
+ "dset.roof.ridge": "Nock",
+ "dset.roof.eaves": "Takfot",
+ "dset.stair.risers": "{n} sättsteg {rise}, ansats {going}"
 }

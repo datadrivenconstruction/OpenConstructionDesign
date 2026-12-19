@@ -102,5 +102,11 @@
  "dset.audit.overlap": "एक-दूसरे पर रखे हैं: {names}",
  "dset.audit.stamp_empty": "टाइटल ब्लॉक में खाली: {names}",
  "dset.audit.build": "ड्रॉइंग टिप्पणियाँ: {names}",
- "dset.warn.rooms_max": "विस्तारित प्लान में गीले कमरे: {n}; अन्य आकार के {rest} और छोड़े गए, एक सेट की सीमा"
+ "dset.warn.rooms_max": "विस्तारित प्लान में गीले कमरे: {n}; अन्य आकार के {rest} और छोड़े गए, एक सेट की सीमा",
+ "dset.title.foundation": "{level} फ़ाउंडेशन प्लान",
+ "dset.site.storeys": "मंज़िलें: {n}",
+ "dset.site.entrance": "प्रवेश",
+ "dset.roof.ridge": "रिज",
+ "dset.roof.eaves": "ईव्स",
+ "dset.stair.risers": "{n} राइज़र {rise}, ट्रेड {going}"
 }

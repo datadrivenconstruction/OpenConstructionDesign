@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Давхцсан: {names}",
  "dset.audit.stamp_empty": "Гарчгийн хүрээнд хоосон: {names}",
  "dset.audit.build": "Зургийн тайлбар: {names}",
- "dset.warn.rooms_max": "Томруулсан планд {n} нойтон өрөө харагдана; өөр хэмжээтэй дахин {rest} орхигдсон, нэг багцын хязгаар"
+ "dset.warn.rooms_max": "Томруулсан планд {n} нойтон өрөө харагдана; өөр хэмжээтэй дахин {rest} орхигдсон, нэг багцын хязгаар",
+ "dset.title.foundation": "{level} суурийн план",
+ "dset.site.storeys": "Давхар: {n}",
+ "dset.site.entrance": "Орц",
+ "dset.roof.ridge": "Дээврийн орой",
+ "dset.roof.eaves": "Дээврийн хөвөө",
+ "dset.stair.risers": "{n} шатны өндөр {rise}, гишгүүрийн өргөн {going}"
 }

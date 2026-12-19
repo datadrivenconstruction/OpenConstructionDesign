@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Накладываются: {names}",
  "dset.audit.stamp_empty": "Не заполнено в штампе: {names}",
  "dset.audit.build": "Замечания при построении: {names}",
- "dset.warn.rooms_max": "На увеличенных планах показано мокрых помещений: {n}; других размеров не показано: {rest}, это предел одного комплекта"
+ "dset.warn.rooms_max": "На увеличенных планах показано мокрых помещений: {n}; других размеров не показано: {rest}, это предел одного комплекта",
+ "dset.title.foundation": "{level}: план фундаментов",
+ "dset.site.storeys": "Этажей: {n}",
+ "dset.site.entrance": "Вход",
+ "dset.roof.ridge": "Конёк",
+ "dset.roof.eaves": "Карниз",
+ "dset.stair.risers": "Подступенков: {n} x {rise}, проступь {going}"
 }

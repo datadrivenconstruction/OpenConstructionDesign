@@ -7,6 +7,8 @@
 use ddc_model::{Model, PlanView, SectionSpec, SheetDef, ViewRef, ViewportDef};
 
 use super::dset::{flow_tables, footprint, pack_views, page_key, page_table, Foot, Region};
+use super::dset_blocks::TOTAL;
+use super::dset_content::Content;
 use super::place::{Reach, SheetArea};
 use super::set::{view_drawing, Ctx, PlanMarks};
 use super::table::{Layout, Table};
@@ -40,7 +42,11 @@ pub fn view_foot(
     let d = match draw {
         Some(d) => d,
         None => {
-            own = view_drawing(m, v)?;
+            let mut d = view_drawing(m, v)?;
+            if let Some(c) = Content::of(s) {
+                super::dset_content::show(m, &c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
+            }
+            own = d;
             &own
         }
     };
@@ -49,8 +55,12 @@ pub fn view_foot(
     let (shows, marks): (Vec<SectionSpec>, PlanMarks) = match v.view {
         ViewRef::Plan { level, .. } => {
             let z = m.level_list().map_err(me)?.into_iter().find(|l| l.0 == level).map(|l| l.2);
-            let defs = m.view_defs().map_err(me)?.into_iter().map(|d| d.1).collect();
-            (defs, PlanMarks { levels: z.into_iter().collect(), note: None, north: super::North::of(m, &s.standard, ctx, super::set::of_building(s))? })
+            // only floor and roof plans of a set carry the section and elevation marks
+            let defs = match Content::of(s).is_none_or(|c| c.marks_views()) {
+                true => m.view_defs().map_err(me)?.into_iter().map(|d| d.1).collect(),
+                false => vec![],
+            };
+            (defs, PlanMarks { levels: z.into_iter().collect(), note: None, north: super::North::of(m, &s.standard, ctx, super::set::north_of_set(s))? })
         }
         ViewRef::View(_) => (vec![], PlanMarks::default()),
     };
@@ -93,9 +103,14 @@ pub fn table_size(t: &Table, a: &SheetArea) -> (f64, f64) {
 /// The table sheet `s` draws for a schedule key, a part of a split one included; `None`: no such.
 pub fn table_on(m: &Model, s: &SheetDef, key: &str, ctx: &Ctx) -> Option<Table> {
     let (key, rows) = page_key(key);
-    let t = match super::output::builtin_table(m, key, s, &[], ctx).ok()? {
+    let base = key.strip_suffix(TOTAL);
+    let t = match super::output::builtin_table(m, base.unwrap_or(key), s, &[], ctx).ok()? {
         Some(t) => t,
-        None => (ctx.schedules)(key)?,
+        None => (ctx.schedules)(base.unwrap_or(key))?,
+    };
+    let t = match base {
+        Some(k) => super::dset_blocks::with_total(m, k, t, ctx).ok()?,
+        None => t,
     };
     Some(page_table(t, rows, ctx.text))
 }

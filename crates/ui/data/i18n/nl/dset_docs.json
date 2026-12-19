@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Liggen op elkaar: {names}",
  "dset.audit.stamp_empty": "Leeg in het titelblok: {names}",
  "dset.audit.build": "Tekeningopmerkingen: {names}",
- "dset.warn.rooms_max": "Uitvergrote plattegronden tonen {n} natte ruimten; nog {rest} van andere afmetingen zijn weggelaten, de limiet van één set"
+ "dset.warn.rooms_max": "Uitvergrote plattegronden tonen {n} natte ruimten; nog {rest} van andere afmetingen zijn weggelaten, de limiet van één set",
+ "dset.title.foundation": "Funderingsplattegrond {level}",
+ "dset.site.storeys": "Bouwlagen: {n}",
+ "dset.site.entrance": "Toegang",
+ "dset.roof.ridge": "Nok",
+ "dset.roof.eaves": "Dakrand",
+ "dset.stair.risers": "{n} stootborden {rise}, aantrede {going}"
 }
