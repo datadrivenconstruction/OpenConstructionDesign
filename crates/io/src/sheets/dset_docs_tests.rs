@@ -884,8 +884,8 @@ fn level_and_height_labels_stand_clear_of_texts_and_lines() {
                     }
                     match other {
                         Mark::Text { pos, h, rot, s: o, .. } => {
-                            // texts also keep a quarter of a letter apart: none crowds a mark
-                            let (q, g) = (rect(*pos, *h, *rot, o), h * 0.25);
+                            // texts also keep almost half a letter apart: none crowds a mark
+                            let (q, g) = (rect(*pos, *h, *rot, o), h * 0.45);
                             let q = [q[0] - g, q[1] - g, q[2] + g, q[3] + g];
                             if q[0] < r[2] && r[0] < q[2] && q[1] < r[3] && r[1] < q[3] {
                                 bad.push(format!("{} sheet {id}: '{t}' on text '{o}'", s.key()));
