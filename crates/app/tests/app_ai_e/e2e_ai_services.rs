@@ -195,6 +195,24 @@ fn sources(m: &Model, net: &ddc_model::MepNetwork, family: &BTreeMap<i64, String
     out
 }
 
+/// Prints where the ducts run, what they serve and the beams over them.
+fn ducts(m: &Model, name: &str) {
+    for s in m.mep_systems().unwrap() {
+        for id in m.mep_runs(Some(s.id)).unwrap() {
+            let r = m.mep_run(id).unwrap();
+            if r.section.domain == ddc_geom::mep::Domain::Duct {
+                println!("MEP-DUCT {name} {} run {id} {:?} {:.2?}", s.name, r.section.shape, r.points);
+            }
+        }
+    }
+    for p in m.component_ports(None).unwrap().into_iter().filter(|p| p.domain == ddc_geom::mep::Domain::Duct) {
+        println!("MEP-GRILLE {name} comp:{}/{} {:.2?} {:.1?} {:.2} {:?}", p.comp, p.name, p.at, p.dir, p.size, p.height);
+    }
+    for (level, _, z) in m.level_list().unwrap() {
+        println!("MEP-BEAMS {name} level {level} z {z:.2} under {:.2?} {:.2?}", m.mep_underside(level), m.mep_beams_at(level).unwrap()[1]);
+    }
+}
+
 /// Drains that lie level: each piece of 0.5 m and more must fall.
 fn level_drains(m: &Model) -> Vec<String> {
     let systems = m.mep_systems().unwrap();
@@ -362,6 +380,7 @@ fn after(name: &str) -> Score {
     for (sys, cut) in &s.sources {
         println!("MEP-FED {name} {sys}: {}", if cut.is_empty() { "yes".to_string() } else { format!("no, {}", cut.join("; ")) });
     }
+    ducts(&ed.model, name);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for id in ed.model.mep_runs(None).unwrap() {
         std::hash::Hash::hash(&format!("{id} {:?}", ed.model.mep_run(id).unwrap()), &mut h);
