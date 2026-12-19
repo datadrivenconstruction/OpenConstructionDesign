@@ -70,6 +70,8 @@ pub enum ProfileDef {
     Curve(String, Vec<String>),
     /// `poly` with arcs and curves: its arguments as in the text (`outline`).
     Line(Vec<String>),
+    /// A line of text and cx, cy, height[, width] (`letters`).
+    Letters(String, Vec<String>),
 }
 
 /// Named outlines a definition may use, with their value counts.
@@ -814,6 +816,7 @@ impl ProfileDef {
             ProfileDef::Poly(p) => format!("poly({})", join(p)),
             ProfileDef::Curve(n, a) => format!("{n}({})", flat(a)),
             ProfileDef::Line(a) => format!("poly({})", flat(a)),
+            ProfileDef::Letters(t, a) => format!("letters(\"{}\", {})", t.replace(['"', '\n', '\r'], " "), flat(a)),
         }
     }
     fn exprs(&self) -> Vec<&str> {
@@ -821,7 +824,7 @@ impl ProfileDef {
             ProfileDef::Rect(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Circle(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Poly(p) => p.iter().flatten().map(|s| s.as_str()).collect(),
-            ProfileDef::Curve(_, a) | ProfileDef::Line(a) => a.iter().map(|s| s.as_str()).collect(),
+            ProfileDef::Curve(_, a) | ProfileDef::Line(a) | ProfileDef::Letters(_, a) => a.iter().map(|s| s.as_str()).collect(),
         }
     }
 }
