@@ -752,7 +752,7 @@ impl PrintJob {
             let look = job.origin.look;
             let r = crate::export_job::on_copy(src, look.units, c, |ed| {
                 let _look = look.enter();
-                while !job.advance(ed, Duration::ZERO) {
+                while !job.turn(ed) {
                     if let Ok(mut s) = shown.lock() {
                         *s = (job.done, job.current.clone());
                     }
@@ -774,6 +774,16 @@ impl PrintJob {
             Ok(job)
         });
         self.away = Some(Away { job: run, seen });
+    }
+
+    /// One sheet on the worker. A cancel there reaches only the shared flag: closing the queue
+    /// wakes the file writer, which else waits for the next sheet for good.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn turn(&mut self, ed: &Editor) -> bool {
+        if self.is_cancelling() {
+            self.cancel();
+        }
+        self.advance(ed, Duration::ZERO)
     }
 
     fn advance(&mut self, ed: &Editor, budget: Duration) -> bool {
@@ -1075,6 +1085,32 @@ mod tests {
         std::fs::create_dir_all(&busy).unwrap();
         assert!(write_or_beside(&busy, b"x").is_err());
         only_temp_free(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The window cancels a print on the worker between two sheets, while the file writer has
+    /// nothing to write: the print still ends and leaves no file.
+    #[test]
+    fn a_cancel_between_sheets_ends_a_print_on_the_worker() {
+        let (ed, a, b) = two_sheets();
+        let dir = temp("cancel_away");
+        let plan = plan_outputs(&ed, &Print::new(None), &[a, b], &dir.join("set.pdf"));
+        let mut job = PrintJob::start(plan, None, true);
+        let end = Instant::now() + Duration::from_secs(60);
+        assert!(!job.turn(&ed));
+        while job.done == 0 {
+            assert!(Instant::now() < end, "the first sheet was not written");
+            job.drain();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // all the window's side can do once the job has moved
+        job.cancel.store(true, Ordering::Relaxed);
+        while !job.turn(&ed) {
+            assert!(Instant::now() < end, "the cancelled print did not end");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(job.into_outcome().cancelled);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
