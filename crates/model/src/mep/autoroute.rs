@@ -1225,6 +1225,29 @@ impl Model {
         Ok(low)
     }
 
+    /// Axes, as narrow plan boxes, of the beams under a level's floor: no drain goes down through
+    /// them. A beam under a wall does not keep fixtures off that wall.
+    #[allow(clippy::type_complexity)]
+    pub fn mep_beams_below(&self, level: i64) -> Result<Vec<((f64, f64), (f64, f64))>, Error> {
+        let (z, _) = self.storey_band(level)?;
+        let mut out = vec![];
+        for (kind, _, _, m) in self.member_meshes()? {
+            let b = clash::Aabb::of(m.positions.iter().copied());
+            if kind == "beam" && b.max.z > z - 0.8 && b.max.z < z + 0.1 {
+                let mid = |lo: f64, hi: f64| ((lo + hi) / 2.0 - 0.01, (lo + hi) / 2.0 + 0.01);
+                let (w, d) = (b.max.x - b.min.x, b.max.y - b.min.y);
+                // the box of a beam at an angle says nothing of where it lies
+                if w.min(d) > 1.0 {
+                    continue;
+                }
+                let x = if w <= d { mid(b.min.x, b.max.x) } else { (b.min.x, b.max.x) };
+                let y = if w <= d { (b.min.y, b.max.y) } else { mid(b.min.y, b.max.y) };
+                out.push(((x.0, y.0), (x.1, y.1)));
+            }
+        }
+        Ok(out)
+    }
+
     /// Absolute z of the underside of the structure above a level: the lowest slab of the storey
     /// above, else just under the tops of the level's walls.
     pub fn mep_underside(&self, level: i64) -> Result<f64, Error> {
@@ -1416,7 +1439,14 @@ impl Model {
         };
         let part = req.part.as_ref();
         // targets and what each carries
-        let (targets, loads) = self.terminals(site, req)?;
+        let (targets, mut loads) = self.terminals(site, req)?;
+        let ports: Vec<f64> = loads.iter().map(|l| l.port).collect();
+        if let Some(p) = part.filter(|p| p.riser.2 > 1 && req.kind != SystemKind::Sanitary && req.kind != SystemKind::Power) {
+            // the wide connector of a plant gets a reducer; it does not widen the main of its storey
+            for l in loads.iter_mut().filter(|l| l.flow >= 0.5 * p.riser.0) {
+                l.port = 0.0;
+            }
+        }
         let ceiling = match site.levels.get(li + 1) {
             _ if part.is_some_and(|p| p.ceiling > zl) => part.map_or(zl, |p| p.ceiling),
             Some(n) => below(n.0, n.1 - 0.25),
@@ -1527,7 +1557,8 @@ impl Model {
             }
             hi.min(ceiling) - v
         } else if let Some(p) = part {
-            p.layer.min(p.soffit - duct_half(&trunk.0) - 0.02)
+            // the router keeps its gap to the slab over the main as well
+            p.layer.min(p.soffit.min(ceiling) - duct_half(&trunk.0) - GAP - 0.005)
         } else if req.flat {
             ceiling - clearance.max(duct_half(&trunk.0) + GAP)
         } else {
@@ -1914,8 +1945,8 @@ impl Model {
                 // cables of a tray or a wide conduit do not fit a narrower piece at the connector
                 let narrow = req.cabling.is_some()
                     && (runs[first].section.domain == Domain::CableTray
-                        || loads[b.target].port < runs[first].section.shape.wh().0 - 5e-4);
-                let at_size = if narrow { None } else { port_section(req, loads[b.target].port, &runs[first])? };
+                        || ports[b.target] < runs[first].section.shape.wh().0 - 5e-4);
+                let at_size = if narrow { None } else { port_section(req, ports[b.target], &runs[first])? };
                 if let Some(s) = at_size {
                     let split = port_piece(&runs[first], s);
                     runs.splice(first..=first, split);

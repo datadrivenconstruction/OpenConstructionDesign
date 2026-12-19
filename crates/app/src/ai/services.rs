@@ -191,6 +191,13 @@ struct Put {
     role: &'static str,
 }
 
+impl Put {
+    /// Fed by a circuit of the board of its storey.
+    fn powered(&self) -> bool {
+        matches!(self.role, "light" | "socket" | "heater")
+    }
+}
+
 fn add(a: P, u: P, k: f64) -> P {
     (a.0 + u.0 * k, a.1 + u.1 * k)
 }
@@ -500,7 +507,9 @@ impl Building {
 /// One system to route: what it serves on every level, its source, its riser.
 struct Net {
     group: &'static str,
-    name: &'static str,
+    name: String,
+    /// The rooms it serves; None: all.
+    rooms: Option<HashSet<usize>>,
     kind: SystemKind,
     source: Option<(i64, String)>,
     riser: Option<P>,
@@ -512,8 +521,8 @@ struct Net {
 }
 
 impl Net {
-    fn new(group: &'static str, name: &'static str, kind: SystemKind, half: f64, depth: f64) -> Self {
-        Net { group, name, kind, source: None, riser: None, half, depth, to: vec![], heads: None }
+    fn new(group: &'static str, name: &str, kind: SystemKind, half: f64, depth: f64) -> Self {
+        Net { group, name: name.to_string(), rooms: None, kind, source: None, riser: None, half, depth, to: vec![], heads: None }
     }
 }
 
@@ -703,7 +712,7 @@ impl Run<'_, '_, '_> {
                 (_, Some((x, y)), _) => RouteFrom::Riser { x, y },
                 _ => continue,
             };
-            let mut r = NetReq::new(n.name, n.kind, l.id, from);
+            let mut r = NetReq::new(&n.name, n.kind, l.id, from);
             r.to = if single { n.to.iter().filter(mine).cloned().collect() } else { all.iter().filter(mine).cloned().collect() };
             if r.to.is_empty() {
                 continue;
@@ -871,6 +880,7 @@ impl Run<'_, '_, '_> {
     }
 }
 
+mod air;
 mod kept;
 mod lay;
 pub use kept::{compile, is_out_of_date, layout_of, without_layouts, Layout, OUT_OF_DATE};
