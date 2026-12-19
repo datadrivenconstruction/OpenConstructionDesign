@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! From an outline to wings with one corridor network and rows of rooms beside it.
 
+use super::fm;
 use super::geo::*;
 
 /// An inner corner of at least this turn, degrees, splits the outline; flatter ones are facets.
@@ -81,7 +82,7 @@ impl Frame {
         match self {
             Frame::Line { o, u } => Frame::Line { o: at.put(o), u: at.dir(u) },
             // a ring sector is never mirrored, see `framed`
-            Frame::Arc { c, r, a0 } => Frame::Arc { c: at.put(c), r, a0: a0 + at.u.1.atan2(at.u.0) },
+            Frame::Arc { c, r, a0 } => Frame::Arc { c: at.put(c), r, a0: a0 + fm::atan2(at.u.1, at.u.0) },
         }
     }
 }
@@ -215,21 +216,21 @@ fn traced(pts: &[[f64; 3]], name: &[usize]) -> Outline {
         let sg = h.signum();
         let cen = add(mid(a, b), (u.1, -u.0), sg * (h.abs() - r));
         arcs.push((cen, r, sg, a, b, i));
-        let a0 = (a.1 - cen.1).atan2(a.0 - cen.0);
-        let a1 = (b.1 - cen.1).atan2(b.0 - cen.0);
+        let a0 = fm::atan2(a.1 - cen.1, a.0 - cen.0);
+        let a1 = fm::atan2(b.1 - cen.1, b.0 - cen.0);
         let da = if sg > 0.0 { (a1 - a0).rem_euclid(std::f64::consts::TAU) } else { -(a0 - a1).rem_euclid(std::f64::consts::TAU) };
         let k = ((da.abs() * r / 1.8).ceil() as usize).clamp(2, 60);
         for j in 1..k {
             let x = a0 + da * j as f64 / k as f64;
-            ring.push((cen.0 + r * x.cos(), cen.1 + r * x.sin()));
+            ring.push((cen.0 + r * fm::cos(x), cen.1 + r * fm::sin(x)));
             edge.push(name[i]);
         }
     }
     let mut arc = None;
     if n == 4 && arcs.len() == 2 && arcs[0].2 * arcs[1].2 < 0.0 && dist(arcs[0].0, arcs[1].0) < 0.05 * arcs[0].1.max(arcs[1].1) {
         let (o, i) = if arcs[0].2 > 0.0 { (arcs[0], arcs[1]) } else { (arcs[1], arcs[0]) };
-        let a0 = (o.3 .1 - o.0 .1).atan2(o.3 .0 - o.0 .0);
-        let a1 = (o.4 .1 - o.0 .1).atan2(o.4 .0 - o.0 .0);
+        let a0 = fm::atan2(o.3 .1 - o.0 .1, o.3 .0 - o.0 .0);
+        let a1 = fm::atan2(o.4 .1 - o.0 .1, o.4 .0 - o.0 .0);
         let (r, depth) = ((o.1 + i.1) / 2.0, o.1 - i.1);
         if depth > 0.0 {
             arc = Some(ArcBar {
@@ -312,7 +313,7 @@ fn inner_corners(p: &[P]) -> Vec<(usize, f64)> {
     let mut out = vec![];
     for i in 0..n {
         let (a, b) = (sub(p[i], p[(i + n - 1) % n]), sub(p[(i + 1) % n], p[i]));
-        let turn = cross(a, b).atan2(dot(a, b));
+        let turn = fm::atan2(cross(a, b), dot(a, b));
         if turn < -CORNER.to_radians() {
             out.push((i, -turn));
         }

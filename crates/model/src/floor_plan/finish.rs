@@ -339,9 +339,9 @@ pub fn hits(a: &Door, b: &Door) -> bool {
         (1..7).any(|i| {
             (0..7).any(|j| {
                 let (r, t) = (a.w * f64::from(i) / 6.5, f64::from(j) * std::f64::consts::PI / 12.0);
-                let q = sub(add(add(h, u, r * t.cos()), n, r * t.sin()), g);
+                let q = sub(add(add(h, u, r * super::fm::cos(t)), n, r * super::fm::sin(t)), g);
                 let (x, y) = (dot(q, v), dot(q, m));
-                x > 0.03 && y > 0.03 && x.hypot(y) < b.w - 0.03
+                x > 0.03 && y > 0.03 && super::fm::hypot(x, y) < b.w - 0.03
             })
         })
     };

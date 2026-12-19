@@ -19,7 +19,7 @@ pub fn cross(a: P, b: P) -> f64 {
     a.0 * b.1 - a.1 * b.0
 }
 pub fn norm(a: P) -> f64 {
-    a.0.hypot(a.1)
+    super::fm::hypot(a.0, a.1)
 }
 pub fn dist(a: P, b: P) -> f64 {
     norm(sub(a, b))
@@ -365,7 +365,7 @@ impl Frame {
             Frame::Line { o, u } => (o.0 + u.0 * q.0 - u.1 * q.1, o.1 + u.1 * q.0 + u.0 * q.1),
             Frame::Arc { c, r, a0 } => {
                 let a = a0 + q.0 / r;
-                (c.0 + (r - q.1) * a.cos(), c.1 + (r - q.1) * a.sin())
+                (c.0 + (r - q.1) * super::fm::cos(a), c.1 + (r - q.1) * super::fm::sin(a))
             }
         }
     }
@@ -378,7 +378,7 @@ impl Frame {
             }
             Frame::Arc { c, r, a0 } => {
                 let d = sub(p, c);
-                let a = (d.1.atan2(d.0) - a0 + std::f64::consts::FRAC_PI_2).rem_euclid(std::f64::consts::TAU);
+                let a = (super::fm::atan2(d.1, d.0) - a0 + std::f64::consts::FRAC_PI_2).rem_euclid(std::f64::consts::TAU);
                 ((a - std::f64::consts::FRAC_PI_2) * r, r - norm(d))
             }
         }

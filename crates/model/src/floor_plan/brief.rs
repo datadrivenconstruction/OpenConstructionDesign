@@ -317,7 +317,7 @@ impl Brief {
         }
         for i in 0..m {
             let (p, q) = (&self.outline[i], &self.outline[(i + 1) % m]);
-            if p.get(2).is_some_and(|h| h.abs() > 0.5 * (p[0] - q[0]).hypot(p[1] - q[1])) {
+            if p.get(2).is_some_and(|h| h.abs() > 0.5 * super::fm::hypot(p[0] - q[0], p[1] - q[1])) {
                 bad.push(format!("outline[{i}]: the bend is more than half a circle"));
             }
         }

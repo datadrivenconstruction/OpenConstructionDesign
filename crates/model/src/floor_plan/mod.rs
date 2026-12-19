@@ -9,6 +9,7 @@
 mod arrange;
 mod brief;
 mod finish;
+mod fm;
 mod geo;
 mod shape;
 #[cfg(test)]

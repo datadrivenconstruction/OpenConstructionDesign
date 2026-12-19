@@ -514,7 +514,7 @@ fn arrange(cfg: &Cfg, k: usize, rooms: &[Req], below: Option<&Wet>, rng: &mut Rn
         }
     };
     for n in 0..iters {
-        let t = hot * (0.05f64 / hot).powf(n as f64 / iters as f64);
+        let t = hot * super::fm::powf(0.05 / hot, n as f64 / iters as f64);
         let mut new = items.clone();
         let j = some_row(&new, rng);
         let a = rng.below(new[j].len());
@@ -564,7 +564,7 @@ fn arrange(cfg: &Cfg, k: usize, rooms: &[Req], below: Option<&Wet>, rng: &mut Rn
             r2[q] = places(&segs[q], &new[q], rooms, cfg.tol, lines(q));
         }
         let v = net.cost(&new, &r2);
-        if v < cur || rng.unit() < ((cur - v) / t).exp() {
+        if v < cur || rng.unit() < super::fm::exp((cur - v) / t) {
             (items, res, cur) = (new, r2, v);
             if cur < best.0 - 1e-9 {
                 best = (cur, items.clone(), res.clone());
