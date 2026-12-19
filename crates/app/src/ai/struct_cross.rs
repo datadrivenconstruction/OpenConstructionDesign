@@ -19,9 +19,6 @@ pub(super) struct Cleared {
     pub moved: Option<f64>,
     /// Pieces it was cut into at beams.
     pub split: usize,
-    /// Bent below or above a beam by this much at most (m, up positive): the ends stay where
-    /// they were, the pieces meet in a node clear of the beam.
-    pub bent: Option<f64>,
 }
 
 struct Hit {
@@ -85,7 +82,7 @@ fn held(td: &TakeDown, p: P, bh: f64) -> f64 {
 pub(super) fn clear(td: &TakeDown, a: P, b: P, bh: f64, plane: bool) -> Cleared {
     let found = hits(td, a, b, bh);
     if found.is_empty() {
-        return Cleared { pieces: vec![(a, b)], moved: None, split: 0, bent: None };
+        return Cleared { pieces: vec![(a, b)], moved: None, split: 0 };
     }
     if plane {
         // a whole move keeps the ends inside their gussets only for a few millimetres
@@ -101,24 +98,7 @@ pub(super) fn clear(td: &TakeDown, a: P, b: P, bh: f64, plane: bool) -> Cleared 
             }
             let (a2, b2) = ((a.0, a.1, a.2 + dz), (b.0, b.1, b.2 + dz));
             if hits(td, a2, b2, bh).is_empty() {
-                return Cleared { pieces: vec![(a2, b2)], moved: Some(dz), split: 0, bent: None };
-            }
-        }
-    }
-    if plane {
-        // the ends stay on their members; the brace bends under (or over) each beam it passes
-        let lower = found.iter().map(|h| h.down).fold(f64::INFINITY, f64::min);
-        let upper = found.iter().map(|h| h.up).fold(f64::NEG_INFINITY, f64::max);
-        for dz in if lower.abs() <= upper.abs() { [lower, upper] } else { [upper, lower] } {
-            let dz = (dz.abs() * 1000.0).ceil().copysign(dz) / 1000.0;
-            let mut pts = vec![a];
-            pts.extend(found.iter().map(|h| (h.on.0, h.on.1, h.on.2 + dz)));
-            pts.push(b);
-            let pieces: Vec<(P, P)> = pts.windows(2).map(|w| (w[0], w[1])).collect();
-            let ok = pieces.iter().all(|(p, q)| hits(td, *p, *q, bh).is_empty());
-            let long = pieces.iter().all(|(p, q)| (q.0 - p.0).hypot(q.1 - p.1).hypot(q.2 - p.2) > 0.25);
-            if ok && long {
-                return Cleared { pieces, moved: None, split: 0, bent: Some(dz) };
+                return Cleared { pieces: vec![(a2, b2)], moved: Some(dz), split: 0 };
             }
         }
     }
@@ -134,5 +114,5 @@ pub(super) fn clear(td: &TakeDown, a: P, b: P, bh: f64, plane: bool) -> Cleared 
     pts.push(b);
     let pieces: Vec<(P, P)> = pts.windows(2).map(|w| (w[0], w[1])).collect();
     let split = pieces.len() - 1;
-    Cleared { pieces, moved: None, split, bent: None }
+    Cleared { pieces, moved: None, split }
 }
