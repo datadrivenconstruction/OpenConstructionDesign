@@ -199,6 +199,25 @@ pub(super) fn brace_section(stuff: Stuff, l: f64) -> Section {
     all[k].clone()
 }
 
+/// A brace of `l` metres for the design axial force `n` kN: the section of the slenderness rule
+/// or, if that does not carry it, the next ones up until the axial rule passes; the largest when
+/// none does.
+pub(super) fn brace_loaded(stuff: Stuff, l: f64, n: f64) -> Section {
+    let base = brace_section(stuff, l);
+    let d = Demand { column: true, l, n, ..Default::default() };
+    let passes = |s: &MemberShape| use_of(stuff, s, &d).0 <= 1.0;
+    if stuff == Stuff::Timber {
+        let from = base.1.size().0;
+        let side = (0..60).map(|k| from + 0.02 * k as f64).find(|s| passes(&MemberShape::Rect { b: *s, h: *s })).unwrap_or(from + 1.18);
+        let side = (side * 1e4).round() / 1e4;
+        let mm = (side * 1000.0).round() as i64;
+        return (format!("Glulam {mm}x{mm}"), MemberShape::Rect { b: side, h: side }, "Timber".to_string());
+    }
+    let all = pipes();
+    let from = all.iter().position(|s| s.0 == base.0).unwrap_or(0);
+    all[from..].iter().find(|s| passes(&s.1)).unwrap_or(&all[all.len() - 1]).clone()
+}
+
 /// Rounded up to a step, the step's own error aside.
 fn to(v: f64, step: f64) -> f64 {
     (up(v, step) * 1e6).round() / 1e6

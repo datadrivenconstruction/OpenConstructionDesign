@@ -1067,10 +1067,16 @@ fn load_args(mut v: Vec<(&'static str, Schema)>) -> Schema {
     obj(v)
 }
 
+/// The wind of the structure tools: one pressure for the whole building, with a default.
+fn wind_arg() -> (&'static str, Schema) {
+    ("wind", opt(desc("Wind pressure in kN/m2, or a speed in m/s above 5; default 0.6 kN/m2 (31 m/s), not a code value; say that it is assumed", num())))
+}
+
 fn size_members() -> Schema {
     load_args(vec![
         ("title", title()),
         ("why", why()),
+        wind_arg(),
         ("level", opt(desc("Only the columns and beams of this level (level:3 or its name); default the whole frame", str_max(80)))),
     ])
 }
@@ -1079,6 +1085,7 @@ fn brace_frame() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
+        wind_arg(),
         ("kind", opt(desc("auto (default): braces in steel and timber frames, shear walls in concrete ones; x, single, chevron, v: that brace pattern; core: four concrete walls with a door per storey through all floors", enum_(&["auto", "x", "single", "chevron", "v", "core"])))),
         ("rect", opt(desc("core only: [x0, y0, x1, y1] in metres; default near the middle of the floors, clear of columns", arr_max(num(), 4)))),
     ])
@@ -1088,6 +1095,7 @@ fn size_foundations() -> Schema {
     load_args(vec![
         ("title", title()),
         ("why", why()),
+        wind_arg(),
         ("kind", opt(desc("auto (default): pads under columns and strips under walls, a raft when they would cover half of the plan, piles on soil under 75 kPa; pad, raft, pile_cap: that kind", enum_(&["auto", "pad", "raft", "pile_cap"])))),
         ("soil", opt(desc("Pressure the soil bears in kPa, default 150; say that it is assumed when the brief gives none", num()))),
         ("cover", opt(desc("Least depth of the underside below the ground in metres (frost), default 0.8; with a terrain every pad follows it", num()))),
