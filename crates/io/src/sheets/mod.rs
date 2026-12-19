@@ -76,7 +76,10 @@ pub use dset_callout::Callout;
 pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
 pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;
-pub use draw_std::{profile_of_country, profiles as graphic_standards, screen_width, DrawStd, STD_PREFIX};
+pub use draw_std::{
+    dash_for, dash_runs, profile_of_country, profiles as graphic_standards, screen_width, title_standard, DashRun, DrawStd, HATCH_GREY,
+    STD_PREFIX,
+};
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
 pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
@@ -133,7 +136,8 @@ pub const LAYERS: [&str; 15] = [
 const FRAME: usize = 0;
 const STAMP: usize = 1;
 const CUT: usize = 2;
-const HATCH: usize = 3;
+/// Layer index of section hatching.
+pub const HATCH: usize = 3;
 const OPEN: usize = 4;
 const TAGS: usize = 5;
 const DIMS: usize = 6;
@@ -749,6 +753,7 @@ fn height_text(z: f64, sep: &str) -> String {
 }
 
 /// Section hatching: the material pattern from the view graphics, without it — the data file rules.
+#[allow(clippy::too_many_arguments)]
 fn hatch_section(
     pen: &mut Pen<'_>,
     rs: &[Vec<[f64; 2]>],
@@ -757,9 +762,10 @@ fn hatch_section(
     rules: &[Value],
     style: Option<&ViewStyle>,
     weight: f64,
+    k: f64,
 ) {
     if let Some(s) = style {
-        s.hatch(pen, rs, material, built, weight);
+        s.hatch(pen, rs, material, built, weight, k);
         return;
     }
     let m = material.to_lowercase();
@@ -768,7 +774,7 @@ fn hatch_section(
         ms.is_empty() || ms.iter().any(|x| x.as_str().is_some_and(|x| m.contains(x)))
     });
     if let Some(rule) = rule {
-        let step = num(rule, "spacing");
+        let step = num(rule, "spacing") * k;
         for a in rule["angles"].as_array().into_iter().flatten() {
             for s in hatch_rings(rs, a.as_f64().unwrap_or(45.0), step) {
                 pen.line(s.to_vec(), false, weight, HATCH);
@@ -879,6 +885,9 @@ pub fn compose_stamped(
             return err("scale must be positive");
         }
         let wt = pen_weights(spec.pens, &spec.standard, vp.scale)?;
+        // hatch spacing follows the model (true scale) within readable limits, times the standard's own
+        let hatch_k = gstd.as_ref().map_or(1.0, |g| g.hatch_k) * (100.0 / vp.scale).clamp(0.6, 1.6);
+        let (grid_dash, hidden_dash) = (draw_std::dash_for(&dash, wt.thin), draw_std::dash_for(&hidden, wt.thin));
         let rect = vp.rect.unwrap_or([ix, iy + sh, iw, ih - sh]);
         let bb = vp.view.bbox;
         let model_c = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
@@ -950,7 +959,7 @@ pub fn compose_stamped(
                             pen.fill(vec![r.clone()], 255, CUT);
                         }
                         let rs = std::slice::from_ref(&r);
-                        hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch);
+                        hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch, hatch_k);
                     }
                     pen.line(r, true, wt.cut, CUT);
                 }
@@ -1094,7 +1103,7 @@ pub fn compose_stamped(
                     if bubbles.1 {
                         pb = past_chains(pb, pa, &chains, past);
                     }
-                    for s in dashed(pa, pb, &dash) {
+                    for s in dashed(pa, pb, &grid_dash) {
                         pen.line(s.to_vec(), false, wt.thin, GRID);
                     }
                     let len = ((pb[0] - pa[0]).powi(2) + (pb[1] - pa[1]).powi(2))
@@ -1139,7 +1148,7 @@ pub fn compose_stamped(
                         if under {
                             pen.fill(rs.clone(), 255, CUT);
                         }
-                        hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch);
+                        hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch, hatch_k);
                     }
                     for r in rs {
                         pen.line(r, true, wt.cut, CUT);
@@ -1160,7 +1169,7 @@ pub fn compose_stamped(
                     if qa != qb && seen_edges.insert((qa.min(qb), qa.max(qb), l)) {
                         // what lies above the cut plane is hidden: a dashed line
                         if matches!(class, LineClass::Overhead) {
-                            for s in dashed(pa, pb, &hidden) {
+                            for s in dashed(pa, pb, &hidden_dash) {
                                 pen.line(s.to_vec(), false, w, l);
                             }
                         } else {
@@ -1175,7 +1184,7 @@ pub fn compose_stamped(
                     b,
                 } => {
                     let (pa, pb) = (tf(*a), tf(*b));
-                    for s in dashed(pa, pb, &dash) {
+                    for s in dashed(pa, pb, &grid_dash) {
                         pen.line(s.to_vec(), false, wt.thin, LEVELS);
                     }
                     // Level mark: a triangle tick above the line end, labels — name and ±0.000.
@@ -1358,7 +1367,7 @@ impl SheetDrawing {
                     pts: pts.clone(),
                     closed: *closed,
                     weight_mm: *weight,
-                    rgb: rgb.unwrap_or([0, 0, 0]),
+                    rgb: rgb.unwrap_or(if *layer == HATCH { draw_std::HATCH_GREY } else { [0, 0, 0] }),
                     layer: *layer,
                 },
                 Mark::Text {
@@ -1454,7 +1463,7 @@ impl SheetDrawing {
                 } => {
                     let mut common = dxf::Common::on_layer(LAYERS[*layer]);
                     common.lineweight = Some(lw(*weight));
-                    common.true_color = rgb.map(true_color);
+                    common.true_color = rgb.or((*layer == HATCH).then_some(draw_std::HATCH_GREY)).map(true_color);
                     if pts.len() == 2 && !closed {
                         let (a, b) = (f(pts[0]), f(pts[1]));
                         dxf::Entity::Line(dxf::Line {
@@ -1500,20 +1509,72 @@ impl SheetDrawing {
                 Mark::Fill { .. } => unreachable!("handled above"),
             }]
         };
-        let id = |p: [f64; 2]| p;
+        // a dashed line is one entity with its linetype, as CAD draws and edits it
+        let runs = draw_std::dash_runs(&self.marks);
+        let run_at: std::collections::HashMap<usize, &draw_std::DashRun> = runs.iter().map(|r| (r.start, r)).collect();
+        let joined = |r: &draw_std::DashRun, f: &dyn Fn([f64; 2]) -> [f64; 2], k: f64| -> Vec<dxf::Entity> {
+            let (Mark::Line { pts: p0, weight, rgb, layer, .. }, Mark::Line { pts: p1, .. }) = (&self.marks[r.start].1, &self.marks[r.end - 1].1) else {
+                return vec![];
+            };
+            let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+            common.lineweight = Some(lw(*weight));
+            common.true_color = rgb.or((*layer == HATCH).then_some(draw_std::HATCH_GREY)).map(true_color);
+            common.linetype = Some(r.name());
+            if (k - 1.0).abs() > 1e-12 {
+                common.extra.push(dxf::Pair::new(48, format!("{}", r6(k))));
+            }
+            let (a, b) = (f(p0[0]), f(p1[1]));
+            vec![dxf::Entity::Line(dxf::Line { common, start: [r6(a[0]), r6(a[1]), 0.0], end: [r6(b[0]), r6(b[1]), 0.0] })]
+        };
+        let walk = |of_view: bool| -> Vec<dxf::Entity> {
+            let mut out = vec![];
+            let mut i = 0;
+            while i < self.marks.len() {
+                let (vp, m) = &self.marks[i];
+                type Tf = Box<dyn Fn([f64; 2]) -> [f64; 2]>;
+                let tf: Option<(Tf, f64)> = match (of_view, vp) {
+                    (false, _) => {
+                        let f: Tf = Box::new(|p: [f64; 2]| p);
+                        Some((f, 1.0))
+                    }
+                    (true, Some(k)) => {
+                        let (sc, mc, s) = self.transforms[*k];
+                        let f: Tf = Box::new(move |p: [f64; 2]| [mc[0] + (p[0] - sc[0]) * s, mc[1] + (p[1] - sc[1]) * s]);
+                        Some((f, s))
+                    }
+                    (true, None) => None,
+                };
+                if let Some((f, k)) = tf {
+                    if let Some(r) = run_at.get(&i) {
+                        out.extend(joined(r, &*f, k));
+                        i = r.end;
+                        continue;
+                    }
+                    out.extend(ent(m, &*f, k));
+                }
+                i += 1;
+            }
+            out
+        };
         let mut paper = dxf::Block::new("*Paper_Space");
-        paper.entities = self
-            .marks
-            .iter()
-            .flat_map(|(_, m)| ent(m, &id, 1.0))
-            .collect();
-        let mut model = vec![];
-        for (vp, m) in &self.marks {
-            let Some(k) = vp else { continue };
-            let (sc, mc, s) = self.transforms[*k];
-            let back = move |p: [f64; 2]| [mc[0] + (p[0] - sc[0]) * s, mc[1] + (p[1] - sc[1]) * s];
-            model.extend(ent(m, &back, s));
-        }
+        paper.entities = walk(false);
+        let model = walk(true);
+        let ltypes: Vec<dxf::LineType> = {
+            let mut seen = std::collections::BTreeMap::new();
+            for r in &runs {
+                seen.entry(r.name()).or_insert_with(|| r.pattern.clone());
+            }
+            seen.into_iter()
+                .map(|(name, pattern)| dxf::LineType {
+                    description: name.replace("OCD_", "").replace('_', " "),
+                    name,
+                    flags: 0,
+                    pattern_length: pattern.iter().map(|v| v.abs()).sum(),
+                    pattern,
+                    extra: vec![],
+                })
+                .collect()
+        };
         dxf::DxfDocument {
             unread: Default::default(),
             header: vec![
@@ -1527,7 +1588,7 @@ impl SheetDrawing {
                     values: vec![dxf::Pair::new(290, "1")],
                 },
             ],
-            ltypes: vec![],
+            ltypes,
             layers: LAYERS
                 .iter()
                 .map(|n| dxf::Layer {

@@ -101,6 +101,7 @@ const ACTIONS: &[&str] = &[
     "eye",
     "target",
     "open-sheet",
+    "country",
     "drawing-set",
     "set-pdf",
     "sample-demo",
@@ -781,6 +782,10 @@ pub fn run(
                 ddc_io::sheets::dset_samples::sample_into(&mut app.ed.model, kind).map_err(|e| err(&e.to_string()))?;
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
+            }
+            // the project's country, as the project settings choose it: norms and drawing standard
+            "country" => {
+                app.ed.model.set_project_country(s.arg.trim()).map_err(|e| err(&e.to_string()))?;
             }
             "drawing-set" => {
                 crate::sheet_view::drawing_set_at(&mut app.ed, &s.arg, app.sh.cat.lang).map_err(|e| err(&e))?;

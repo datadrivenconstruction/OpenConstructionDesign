@@ -96,3 +96,53 @@ fn the_country_picks_its_drafting_tradition() {
     let n35 = |v: &[i64]| v.iter().filter(|w| **w == 35).count();
     assert!(n35(&din) > n35(&iso), "DIN {} lines of 0.35 mm, ISO {}", n35(&din), n35(&iso));
 }
+
+fn ctx_parts() -> (impl Fn(&str) -> String, impl Fn(&str) -> Option<ddc_io::sheets::Table>) {
+    (|k: &str| k.to_string(), |_: &str| -> Option<ddc_io::sheets::Table> { None })
+}
+
+#[test]
+fn a_new_set_takes_the_title_block_of_the_country_and_iso_without_one() {
+    let (text, none) = ctx_parts();
+    let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
+    for (country, want) in [("", "iso"), ("de", "iso"), ("kz", "gost")] {
+        let (mut m, _) = typical_building(1).unwrap();
+        if !country.is_empty() {
+            m.set_project_country(country).unwrap();
+        }
+        let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+        let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+        assert!(ids.iter().all(|id| m.sheet(*id).unwrap().standard == want), "{country}: not {want}");
+    }
+}
+
+#[test]
+fn hatching_is_grey_and_dashed_lines_reach_cad_as_linetypes() {
+    let (text, none) = ctx_parts();
+    let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
+    let (mut m, _) = typical_building(2).unwrap();
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+    let (mut grey, mut typed, mut defined) = (0, 0, 0);
+    for id in ids {
+        let c = print_composed(&m, id, &ctx).unwrap();
+        for it in c.drawing.to_pdf_sheet().items {
+            if let ddc_io::pdf::Item::Polyline { rgb, layer, .. } = it {
+                if layer == ddc_io::sheets::HATCH {
+                    assert_eq!(rgb, ddc_io::sheets::HATCH_GREY, "hatch ink");
+                    grey += 1;
+                }
+            }
+        }
+        let doc = c.drawing.to_dxf();
+        defined += doc.ltypes.iter().filter(|t| t.name.starts_with("OCD_") && t.pattern.len() >= 2).count();
+        typed += doc
+            .blocks
+            .iter()
+            .flat_map(|b| b.entities.iter())
+            .filter(|e| matches!(e, Entity::Line(l) if l.common.linetype.as_deref().is_some_and(|n| doc.ltypes.iter().any(|t| t.name == n))))
+            .count();
+    }
+    assert!(grey > 0, "no hatching on the set");
+    assert!(defined > 0 && typed > 0, "dashed lines left as segments: {defined} linetypes, {typed} lines");
+}

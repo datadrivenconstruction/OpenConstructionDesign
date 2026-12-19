@@ -1,0 +1,33 @@
+size 1600x1100
+scale 1
+office-demo
+frames 4
+drawing-set construction
+wait 3
+open-sheet 2
+wait 2
+frames 6
+shot iso_sheet2.png
+scroll 800,560 0,600
+frames 4
+scroll 800,560 0,600
+frames 6
+shot iso_sheet2_zoom.png
+open-sheet 4
+wait 2
+frames 6
+shot iso_sheet4.png
+scroll 800,560 0,600
+frames 4
+scroll 800,560 0,600
+frames 6
+shot iso_sheet4_zoom.png
+open-sheet 5
+wait 2
+frames 6
+shot iso_sheet5.png
+scroll 800,560 0,600
+frames 4
+scroll 800,560 0,600
+frames 6
+shot iso_sheet5_zoom.png

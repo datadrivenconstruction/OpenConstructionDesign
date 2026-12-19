@@ -155,6 +155,7 @@ impl ViewStyle {
         material: &str,
         built: bool,
         weight: f64,
+        k: f64,
     ) {
         if self.paint.detail == DetailLevel::Coarse {
             return;
@@ -170,7 +171,7 @@ impl ViewStyle {
             k => k,
         };
         if built && key == "none" && !ddc_model::material_hatch::names_a_class(material) {
-            for s in hatch_rings(rs, 45.0, NEUTRAL_STEP) {
+            for s in hatch_rings(rs, 45.0, NEUTRAL_STEP * k) {
                 pen.line(s.to_vec(), false, weight, HATCH);
             }
             return;
@@ -195,11 +196,11 @@ impl ViewStyle {
             _ => return,
         };
         for (deg, step) in lines {
-            for s in hatch_rings(rs, *deg, *step) {
+            for s in hatch_rings(rs, *deg, *step * k) {
                 pen.line(s.to_vec(), false, weight, HATCH);
             }
         }
-        if let Some(step) = dots.filter(|s| dots_fit(rs, *s)) {
+        if let Some(step) = dots.map(|s| s * k).filter(|s| dots_fit(rs, *s)) {
             let dash = [DOTS_DASH[0], step - DOTS_DASH[0]];
             for s in hatch_rings(rs, 0.0, step) {
                 for d in dashed(s[0], s[1], &dash) {

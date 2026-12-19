@@ -238,7 +238,8 @@
      "dim_text": 2.5,
      "grid_text": 3.5
     }
-   ]
+   ],
+   "hatch_k": 1.2
   },
   "gost": {
    "norm": "GOST 2.303, GOST 21.101",
@@ -298,7 +299,8 @@
      "dim_text": 2.5,
      "grid_text": 3.5
     }
-   ]
+   ],
+   "hatch_k": 1.4
   },
   "iso": {
    "norm": "ISO 128-2, ISO 128-3, ISO 129-1, ISO 7518",
@@ -478,7 +480,8 @@
      "dim_text": 2.4,
      "grid_text": 3.2
     }
-   ]
+   ],
+   "hatch_k": 1.2
   },
   "nf": {
    "norm": "NF EN ISO 128, NF P 02-005",

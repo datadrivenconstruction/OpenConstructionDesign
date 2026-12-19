@@ -79,7 +79,8 @@ pub struct DsetOptions {
     /// Paper name; None: the smallest of A3..A0 every view fits, and in a permit or construction
     /// set for each sheet the one its content needs up to that.
     pub paper: Option<String>,
-    /// Title block profile: `gost` (GOST R 21.101 form 3) or `iso`.
+    /// Title block profile: `gost` (GOST R 21.101 form 3) or `iso`; empty: the one of the
+    /// project's country, ISO without a country.
     pub standard: String,
     /// Project fields (`name`, `number`, `author`, ...) the sheets' title blocks take instead of
     /// the project information, for the keys given; the others stay as the project has them.
@@ -110,7 +111,7 @@ impl Default for DsetOptions {
             schedules: true,
             scale: None,
             paper: None,
-            standard: "gost".into(),
+            standard: String::new(),
             stamp: BTreeMap::new(),
             pens: String::new(),
             pen_set: None,
@@ -1139,6 +1140,10 @@ struct Fit {
 /// The drawing set plan for the model; see the module note. `ctx.schedules` gives the model
 /// schedules by key, `ctx.text` every word on the sheets.
 pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Planned, SheetError> {
+    if opt.standard.trim().is_empty() {
+        let o = DsetOptions { standard: super::draw_std::title_standard(m)?, ..opt.clone() };
+        return plan_drawing_set(m, &o, ctx);
+    }
     let text = ctx.text;
     let mut warnings = vec![];
     super::check_pens_name(m, &opt.pens, opt.pen_set.as_ref())?;

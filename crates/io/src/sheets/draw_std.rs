@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use ddc_model::Model;
 use serde_json::Value;
 
-use super::{num, PenRow, PenSet, SheetError, Weights};
+use super::{num, Mark, PenRow, PenSet, SheetError, Weights};
 
 const DATA: &str = include_str!("../../data/graphic_standards.json");
 
@@ -38,8 +38,30 @@ pub struct DrawStd {
     pub hidden: Vec<f64>,
     /// Dash pattern of axes and centre lines, paper mm.
     pub chain: Vec<f64>,
+    /// Hatch spacing of this tradition against the shared library's, at 1:100.
+    pub hatch_k: f64,
     /// Weights by scale, as a pen set named `std:<id>`.
     pub pens: PenSet,
+}
+
+/// Ink of hatching on paper: a light grey hairline under the black cut outline.
+pub const HATCH_GREY: [u8; 3] = [140, 140, 140];
+
+/// A dash pattern drawn with a line `weight` mm wide: ISO 128-2 sizes dashes by the line width,
+/// so the given pattern (made for 0.25 mm) grows and shrinks with it, within readable limits.
+pub fn dash_for(pattern: &[f64], weight: f64) -> Vec<f64> {
+    let k = if weight.is_finite() && weight > 0.0 { (weight / 0.25).clamp(0.6, 2.0) } else { 1.0 };
+    pattern.iter().map(|v| v * k).collect()
+}
+
+/// Title block standard of a new drawing set for the project's country: GOST where its tradition
+/// is GOST, ISO everywhere else and without a country.
+pub fn title_standard(m: &Model) -> Result<String, SheetError> {
+    let country = m.project_country().map_err(|e| SheetError(e.to_string()))?;
+    Ok(match !country.is_empty() && profile_of_country(&country) == "gost" {
+        true => "gost".into(),
+        false => "iso".into(),
+    })
 }
 
 /// Ids of every profile, sorted.
@@ -90,6 +112,7 @@ impl DrawStd {
             terminator: p["terminator"].as_str().unwrap_or("arrow").to_string(),
             hidden: pattern(&p["hidden"], &HIDDEN),
             chain: pattern(&p["chain"], &CHAIN),
+            hatch_k: p["hatch_k"].as_f64().filter(|k| k.is_finite() && *k > 0.0).unwrap_or(1.0),
             pens: PenSet {
                 name: format!("{STD_PREFIX}{id}"),
                 base: id.to_string(),
@@ -123,6 +146,74 @@ impl DrawStd {
         let id = p?.name.strip_prefix(STD_PREFIX)?;
         DrawStd::get(id).ok()
     }
+}
+
+/// A dashed line as the sheet holds it: the marks `start..end` are its dashes, `pattern` (dash,
+/// -gap, ...) repeats along it, paper mm. CAD files get one line with this linetype instead.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DashRun {
+    pub start: usize,
+    pub end: usize,
+    pub pattern: Vec<f64>,
+}
+
+impl DashRun {
+    /// Linetype name of the pattern, the same for the same pattern in every file.
+    pub fn name(&self) -> String {
+        let parts: Vec<String> = self.pattern.iter().map(|v| format!("{:.2}", v.abs()).replace('.', "p")).collect();
+        format!("OCD_{}", parts.join("_"))
+    }
+}
+
+/// Runs of dashes a dashed line was cut into: at least three consecutive two-point lines of one
+/// view, layer, weight and colour on one straight line, each starting a short gap after the last.
+pub fn dash_runs(marks: &[(Option<usize>, Mark)]) -> Vec<DashRun> {
+    type Seg = (Option<usize>, [f64; 2], [f64; 2], f64, Option<[u8; 3]>, usize);
+    let seg = |i: usize| -> Option<Seg> {
+        match &marks[i] {
+            (v, Mark::Line { pts, closed: false, weight, rgb, layer }) if pts.len() == 2 => Some((*v, pts[0], pts[1], *weight, *rgb, *layer)),
+            _ => None,
+        }
+    };
+    let sub = |a: [f64; 2], b: [f64; 2]| [a[0] - b[0], a[1] - b[1]];
+    let dot = |a: [f64; 2], b: [f64; 2]| a[0] * b[0] + a[1] * b[1];
+    let cross = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
+    let len = |s: &Seg| dot(sub(s.2, s.1), sub(s.2, s.1)).sqrt();
+    let (mut out, mut i) = (vec![], 0);
+    while i < marks.len() {
+        let Some(a) = seg(i).filter(|a| len(a) > 1e-6) else {
+            i += 1;
+            continue;
+        };
+        let d = sub(a.2, a.1);
+        let dir = [d[0] / len(&a), d[1] / len(&a)];
+        let (mut lens, mut gaps, mut last, mut j) = (vec![len(&a)], vec![], a, i + 1);
+        while j < marks.len() {
+            let Some(b) = seg(j) else { break };
+            let same = b.0 == a.0 && b.3 == a.3 && b.4 == a.4 && b.5 == a.5;
+            let g = dot(sub(b.1, last.2), dir);
+            let on = cross(sub(b.1, a.1), dir).abs() < 1e-3 && cross(sub(b.2, b.1), dir).abs() < 1e-3;
+            if !(same && on && g > 0.05 && g < 8.0 && dot(sub(b.2, b.1), dir) > 0.0) {
+                break;
+            }
+            lens.push(len(&b));
+            gaps.push(g);
+            last = b;
+            j += 1;
+        }
+        if j - i >= 3 {
+            let pattern = if (lens[0] - lens[1]).abs() < 0.01 || gaps.len() < 2 {
+                vec![lens[0], -gaps[0]]
+            } else {
+                vec![lens[0], -gaps[0], lens[1], -gaps[1]]
+            };
+            out.push(DashRun { start: i, end: j, pattern });
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
 }
 
 /// Screen width in px of a paper weight at `px_per_mm`: true to scale when zoomed in; when the
@@ -174,6 +265,34 @@ mod tests {
         let own = PenSet { name: "din".into(), ..s.pens.clone() };
         assert!(DrawStd::of_pens(Some(&own)).is_none());
         assert!(DrawStd::of_pens(None).is_none());
+    }
+
+    #[test]
+    fn dashes_become_one_run_and_lone_lines_stay() {
+        let l = |a: [f64; 2], b: [f64; 2]| (Some(0), Mark::Line { pts: vec![a, b], closed: false, weight: 0.13, rgb: None, layer: 2 });
+        let mut marks = vec![l([0.0, 5.0], [9.0, 5.0])];
+        // a chain line: 12 on, 3 off, 1 on, 3 off ...
+        let mut x = 0.0;
+        for k in 0..6 {
+            let on = if k % 2 == 0 { 12.0 } else { 1.0 };
+            marks.push(l([x, 0.0], [x + on, 0.0]));
+            x += on + 3.0;
+        }
+        marks.push(l([0.0, 10.0], [0.0, 20.0]));
+        let r = dash_runs(&marks);
+        assert_eq!(r.len(), 1, "{r:?}");
+        assert_eq!((r[0].start, r[0].end), (1, 7));
+        assert_eq!(r[0].pattern.len(), 4);
+        assert!((r[0].pattern[0] - 12.0).abs() < 1e-9 && (r[0].pattern[3] + 3.0).abs() < 1e-9);
+        assert_eq!(r[0].name(), "OCD_12p00_3p00_1p00_3p00");
+    }
+
+    #[test]
+    fn dashes_grow_with_the_line_width() {
+        assert_eq!(dash_for(&[3.0, 1.5], 0.25), vec![3.0, 1.5]);
+        assert_eq!(dash_for(&[3.0, 1.5], 0.5), vec![6.0, 3.0]);
+        assert_eq!(dash_for(&[3.0, 1.5], 0.01), vec![3.0 * 0.6, 1.5 * 0.6]);
+        assert_eq!(dash_for(&[3.0, 1.5], f64::NAN), vec![3.0, 1.5]);
     }
 
     #[test]
