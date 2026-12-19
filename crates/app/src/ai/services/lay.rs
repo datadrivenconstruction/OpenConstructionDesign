@@ -1067,6 +1067,8 @@ impl Run<'_, '_, '_> {
             *load.entry(p.spec.place.level).or_default() += self.cx.ed.model.mep_port_flow(*id, "Power")?;
         }
         let peak = load.values().copied().fold(0.0, f64::max);
+        let feeder = n.riser.filter(|_| boards.len() > 1);
+        let mut storeys = vec![];
         for (i, (level, board)) in boards.iter().enumerate() {
             let devices: Vec<(i64, String)> = puts
                 .iter()
@@ -1085,8 +1087,14 @@ impl Run<'_, '_, '_> {
                 lowest: i == 0,
                 ..LayoutPart::default()
             };
-            let feeder = n.riser.filter(|_| boards.len() > 1);
-            let mut left = vec![devices];
+            storeys.push((*board, devices, *level, part));
+        }
+        let served = match feeder {
+            Some(p) if storeys.len() > 1 => self.power_together(n, p, &storeys, sum)?,
+            _ => HashSet::new(),
+        };
+        for (board, devices, level, part) in storeys.iter().filter(|s| !served.contains(&s.2)) {
+            let mut left = vec![devices.clone()];
             let mut built = false;
             while let Some(d) = left.pop() {
                 stopped()?;
@@ -1133,6 +1141,37 @@ impl Run<'_, '_, '_> {
             }
         }
         Ok(all)
+    }
+
+    /// The boards of all storeys in one step; the levels that were built. The others, or all when
+    /// the model refuses the step, are tried one by one afterwards.
+    fn power_together(
+        &mut self,
+        n: &Net,
+        riser: P,
+        storeys: &[(i64, Vec<(i64, String)>, i64, LayoutPart)],
+        sum: &mut RouteMetrics,
+    ) -> Result<HashSet<i64>, PlanError> {
+        let planned = self.cx.ed.model.mep_plan_power_storeys(storeys, (n.name.as_str(), riser));
+        stopped()?;
+        // the storey that cannot be planned names its reason when it is tried alone
+        let Ok((b, notes)) = planned else { return Ok(HashSet::new()) };
+        if b.runs.is_empty() || push(self.cx, self.out, step(b)).is_err() {
+            stopped()?;
+            return Ok(HashSet::new());
+        }
+        self.declare();
+        let mut served = HashSet::new();
+        for ((_, d, level, _), m) in storeys.iter().zip(notes) {
+            let Ok(m) = m else { continue };
+            if tracing() {
+                lost("Power", *level, &m);
+                eprintln!("  Power level {level} try 0 of {} ends: runs, missed {:?}, places and searches given up {:?}", d.len(), (m.runs, m.failed.len()), m.tried);
+            }
+            metrics(sum, &m);
+            served.insert(*level);
+        }
+        Ok(served)
     }
 
     pub(super) fn assumptions(&mut self) {

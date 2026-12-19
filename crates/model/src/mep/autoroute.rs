@@ -512,6 +512,17 @@ fn drain_capacity(d: f64, pct: f64) -> f64 {
     a * (d / 4.0).powf(2.0 / 3.0) * (pct / 100.0).sqrt() / MANNING_N * 1000.0
 }
 
+/// The circuits of a planned power network, without the devices no route reached.
+fn hang_circuits(build: &mut MepBuild, specs: Vec<CircuitSpec>, failed: &[(i64, String)]) {
+    let sys = build.runs.first().map(|r| r.0);
+    for mut spec in specs {
+        spec.devices.retain(|d| !failed.iter().any(|f| f.0 == d.comp && f.1 == d.connector));
+        if !spec.devices.is_empty() {
+            build.circuits.push((sys, spec));
+        }
+    }
+}
+
 /// `f` of every index below `n`, in order, on as many threads as the kernel uses. Workers see the
 /// caller's stop, and it hears their ticks.
 fn each_of<R: Send>(n: usize, f: &(dyn Fn(usize) -> R + Sync)) -> Vec<R> {
@@ -2390,6 +2401,48 @@ impl Model {
         part: Option<LayoutPart>,
         feeder: Option<(&str, (f64, f64), bool)>,
     ) -> Result<Planned, Error> {
+        let (req, specs) = self.power_request(panel, devices, level, variant, part, feeder)?;
+        let mut out = self.mep_plan_net(&req)?;
+        hang_circuits(&mut out.build, specs, &out.metrics.failed);
+        Ok(out)
+    }
+
+    /// The boards of several storeys with their devices (board, devices, level, part), all on the
+    /// riser `feeder`, planned together as the storeys of a layout are. What each storey got comes
+    /// back in order; one that cannot be planned is left out with its reason.
+    #[allow(clippy::type_complexity)]
+    pub fn mep_plan_power_storeys(
+        &self,
+        storeys: &[(i64, Vec<(i64, String)>, i64, LayoutPart)],
+        feeder: (&str, (f64, f64)),
+    ) -> Result<(MepBuild, Vec<Result<RouteMetrics, Error>>), Error> {
+        let (mut reqs, mut circuits) = (vec![], vec![]);
+        for (panel, devices, level, part) in storeys {
+            let hung = Some((feeder.0, feeder.1, true));
+            let (req, specs) = self.power_request(*panel, devices, *level, 0, Some(part.clone()), hung)?;
+            reqs.push(req);
+            circuits.push(specs);
+        }
+        let (mut build, notes) = self.mep_plan_layout(&reqs, &[])?;
+        for (specs, m) in circuits.into_iter().zip(&notes) {
+            if let Ok(m) = m {
+                hang_circuits(&mut build, specs, &m.failed);
+            }
+        }
+        Ok((build, notes))
+    }
+
+    /// The request of a board for its devices, and their circuits.
+    #[allow(clippy::too_many_arguments)]
+    fn power_request(
+        &self,
+        panel: i64,
+        devices: &[(i64, String)],
+        level: i64,
+        variant: usize,
+        part: Option<LayoutPart>,
+        feeder: Option<(&str, (f64, f64), bool)>,
+    ) -> Result<(NetReq, Vec<CircuitSpec>), Error> {
         let ports = self.component_ports(Some(panel))?;
         let main = ports
             .iter()
@@ -2512,15 +2565,7 @@ impl Model {
             cabling.feeder = if p.lowest { others * one } else { one };
         }
         req.cabling = Some(cabling);
-        let mut out = self.mep_plan_net(&req)?;
-        let sys = out.build.runs.first().map(|r| r.0);
-        for mut spec in specs {
-            spec.devices.retain(|d| !out.metrics.failed.iter().any(|f| f.0 == d.comp && f.1 == d.connector));
-            if !spec.devices.is_empty() {
-                out.build.circuits.push((sys, spec));
-            }
-        }
-        Ok(out)
+        Ok((req, specs))
     }
 
     /// Connectors on a level a network of `kind` can serve, sources (panels, units) left out;
