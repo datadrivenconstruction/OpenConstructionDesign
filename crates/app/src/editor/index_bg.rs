@@ -192,14 +192,14 @@ mod tests {
     fn edits_before_the_index_show_at_once_and_end_as_without_it() {
         let (mut a, mut b, w) = opened();
         for e in [&mut a, &mut b] {
-            heights(e, &w[5..6], 2.4);
+            heights(e, &w[5..6], 2.9);
             heights(e, &w[8..12], 2.6);
             e.undo();
-            heights(e, &w[1..2], 2.2);
+            heights(e, &w[1..2], 2.7);
         }
         assert!(a.model.derived_owed(), "the recompute waits");
         let h = |e: &Editor, id: i64| e.walls.iter().find(|x| x.id == id).map(|x| x.height);
-        assert_eq!((h(&a, w[5]), h(&a, w[1])), (Some(2.4), Some(2.2)), "the edit itself is there");
+        assert_eq!((h(&a, w[5]), h(&a, w[1])), (Some(2.9), Some(2.7)), "the edit itself is there");
         land(&mut a);
         assert!(!a.model.derived_owed());
         same(&a, &b, "the index arrived");
@@ -217,7 +217,7 @@ mod tests {
     fn a_command_that_reads_the_quantities_does_not_see_old_ones() {
         let (mut a, mut b, w) = opened();
         for e in [&mut a, &mut b] {
-            heights(e, &w[5..6], 2.4);
+            heights(e, &w[5..6], 2.9);
         }
         // a worker's copy is right too
         let m = a.model.worker_copy().unwrap().open().unwrap();
