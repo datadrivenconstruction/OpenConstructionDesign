@@ -35,7 +35,8 @@
   {"name": "MotorBody", "extrude": {"circle": [0, 0, "Dm/2-14mm"]}, "z": ["Z2+16mm", "Z2+Hm-50mm"], "mat": "Motor", "detail": ["medium", "fine"]},
   {"name": "MotorFins", "extrude": {"rect": ["Dm/2-16mm", -1.5, "Dm/2", 1.5]}, "z": ["Z2+30mm", "Z2+Hm-60mm"], "pattern": "polar(32, 0, 0)", "mat": "Motor", "detail": "fine"},
   {"name": "FanCover", "extrude": {"circle": [0, 0, "Dm/2"]}, "z": ["Z2+Hm-50mm", "Z2+Hm"], "round": [14], "mat": "Motor", "detail": ["medium", "fine"]},
-  {"name": "TerminalBox", "extrude": {"rrect": [-50, "-Dm/2-50mm", 50, "-Dm/2+20mm", 8]}, "z": ["Z2+60mm", "Z2+170mm"], "round": [5], "mat": "Motor", "detail": ["medium", "fine"]}
+  {"name": "TerminalBox", "extrude": {"rrect": [-50, "-Dm/2-50mm", 50, "-Dm/2+20mm", 8]}, "z": ["Z2+60mm", "Z2+170mm"], "round": [5], "mat": "Motor", "detail": ["medium", "fine"]},
+  {"name": "NamePlate", "extrude": {"letters": ["{Stages} stages  DN {DN}", 0, "Z2+Hm*0.75", 14, "Dm*0.8"]}, "z": ["Dm/2-2mm", "Dm/2+2mm"], "dir": "y", "material": "White plastic", "detail": "fine"}
  ],
  "connectors": [
   {"name": "Suction", "kind": "pipe", "at": ["-Base/2-18mm", 0, "Port"], "dir": [-1, 0, 0], "size": "DN", "system": "cold_water", "side": "inlet"},

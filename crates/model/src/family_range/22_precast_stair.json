@@ -17,14 +17,12 @@
  ],
  "forms": [
   {"name": "Coarse", "extrude": {"poly": [[0, "-Vd"], ["Run", "Rise-Vd"], ["Run", "Rise"], [0, 0]]}, "z": [0, "W"], "dir": "x", "mat": "Concrete", "detail": "coarse"},
-  {"name": "WaistSlab", "extrude": {"poly": [[0, "-Vd"], ["Run", "Rise-Vd"], ["Run", "Rise"], [0, 0]]}, "z": [0, "W"], "dir": "x", "mat": "Concrete", "detail": ["medium", "fine"]},
-  {"name": "Steps", "extrude": {"poly": [[0, 0], ["Going", "Riser"], [0, "Riser"]]}, "z": [0, "W"], "dir": "x", "pattern": "array(N, 0mm, Going, Riser)", "mat": "Concrete", "detail": ["medium", "fine"]},
-  {"name": "LandingLow", "extrude": {"rect": ["-Landing", "-Vd", 0, 0]}, "z": [0, "W"], "dir": "x", "mat": "Concrete", "detail": ["medium", "fine"]},
-  {"name": "LandingHigh", "extrude": {"rect": ["Run", "Rise-Vd", "Run+Landing", "Rise"]}, "z": [0, "W"], "dir": "x", "mat": "Concrete", "detail": ["medium", "fine"]},
+  {"name": "Flight", "extrude": {"poly": [["-Landing", "-Vd"], [0, "-Vd"], ["Run", "Rise-Vd"], ["Run+Landing", "Rise-Vd"], ["Run+Landing", "Rise"], {"each": ["i", "N", ["Run-(i+1)*Going", "Rise-i*Riser"], ["Run-(i+1)*Going", "Rise-(i+1)*Riser"]]}, ["-Landing", 0]]}, "z": [0, "W"], "dir": "x", "mat": "Concrete", "detail": ["medium", "fine"]},
   {"name": "Nosings", "extrude": {"rect": [40, "Riser", 65, "Riser+2mm"]}, "z": [0, "W"], "dir": "x", "pattern": "array(N, 0mm, Going, Riser)", "material": "Black rubber", "detail": "fine"}
  ],
  "symbols": [
-  {"line": ["W/2", 0, "W/2", "Run"]}
+  {"line": ["W/2", 0, "W/2", "Run"]},
+  {"line": [0, 0, "W", 0], "pattern": "array(N + 1, 0, Going, 0)"}
  ],
  "sizes": {"params": ["W", "N", "Riser", "Going"], "rows": {"9 x 175/280": [1200, 9, 175, 280], "12 x 170/290": [1300, 12, 170, 290], "15 x 180/270": [1000, 15, 180, 270]}}
 }
