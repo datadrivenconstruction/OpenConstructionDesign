@@ -149,6 +149,32 @@ fn tri_tri(a: &[P3; 3], b: &[P3; 3]) -> bool {
         || (0..3).any(|k| seg_tri(b[k], b[(k + 1) % 3], a))
 }
 
+/// Signed distance of p to the plane of t (0 for a degenerate triangle).
+fn plane_dist(p: P3, t: &[P3; 3]) -> f64 {
+    let n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+    let l = len(n);
+    if l == 0.0 {
+        0.0
+    } else {
+        dot(sub(p, t[0]), n) / l
+    }
+}
+
+/// An edge of one triangle goes through the other with its ends more than `tol` off its plane
+/// on both sides: real penetration, not touching or a shared face.
+fn tri_tri_deep(a: &[P3; 3], b: &[P3; 3], tol: f64) -> bool {
+    let pierce = |p: &[P3; 3], t: &[P3; 3]| {
+        (0..3).any(|k| {
+            let (u, v) = (p[k], p[(k + 1) % 3]);
+            plane_dist(u, t) * plane_dist(v, t) < 0.0
+                && plane_dist(u, t).abs() > tol
+                && plane_dist(v, t).abs() > tol
+                && seg_tri(u, v, t)
+        })
+    };
+    pierce(a, b) || pierce(b, a)
+}
+
 /// Number of intersections of a ray from `p` (skewed direction, to avoid hitting edges) with the mesh.
 fn inside(p: P3, body: &Body) -> bool {
     let dir = [0.546_3, 0.617_2, 0.565_8];
@@ -173,7 +199,7 @@ fn center(body: &Body) -> Option<P3> {
     Some(c.map(|v| v / n as f64))
 }
 
-fn bodies_clash(a: &Body, b: &Body, o: &Box3, tol: f64) -> bool {
+fn bodies_clash(a: &Body, b: &Body, o: &Box3, tol: f64, deep: bool) -> bool {
     let near = |body: &Body| -> Vec<([P3; 3], Box3)> {
         body.tris()
             .map(|t| (t, tri_box(&t)))
@@ -183,7 +209,7 @@ fn bodies_clash(a: &Body, b: &Body, o: &Box3, tol: f64) -> bool {
     let (ta, tb) = (near(a), near(b));
     for (x, bx) in &ta {
         for (y, by) in &tb {
-            if boxes_meet(bx, by, 0.0) && tri_tri(x, y) {
+            if boxes_meet(bx, by, 0.0) && if deep { tri_tri_deep(x, y, tol) } else { tri_tri(x, y) } {
                 return true;
             }
         }
@@ -200,6 +226,16 @@ fn bodies_clash(a: &Body, b: &Body, o: &Box3, tol: f64) -> bool {
 /// Pairs (host solid, link solid) that intersect; at most `limit`. `tol` is the contact
 /// tolerance, m (e.g. 0.001).
 pub fn clash(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash> {
+    clash_by(host, link, tol, limit, false)
+}
+
+/// Like [`clash`], but surfaces that only touch (or lie within `tol` of each other) are not a
+/// clash: a surface edge has to pass through the other solid's surface by more than `tol` on both sides.
+pub fn clash_deep(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash> {
+    clash_by(host, link, tol, limit, true)
+}
+
+fn clash_by(host: &[Body], link: &[Body], tol: f64, limit: usize, deep: bool) -> Vec<Clash> {
     let hb: Vec<Option<Box3>> = host.iter().map(Body::aabb).collect();
     let lb: Vec<Option<Box3>> = link.iter().map(Body::aabb).collect();
     let boxes = [&hb, &lb];
@@ -236,7 +272,7 @@ pub fn clash(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash>
     pairs.sort_by_key(|p| (p.0, p.1));
     let mut out = vec![];
     for (i, j, o) in pairs {
-        if bodies_clash(&host[i], &link[j], &o, tol) {
+        if bodies_clash(&host[i], &link[j], &o, tol, deep) {
             out.push(Clash {
                 host: i,
                 link: j,

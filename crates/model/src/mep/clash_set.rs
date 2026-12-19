@@ -335,7 +335,7 @@ impl ClashInput {
             None => std::borrow::Cow::Owned(convex_tris(b)),
         };
         let (ta, tb) = (tris(ka, ba), tris(kb, bb));
-        match links::clash(std::slice::from_ref(&*ta), std::slice::from_ref(&*tb), self.contact, 1).first() {
+        match links::clash_deep(std::slice::from_ref(&*ta), std::slice::from_ref(&*tb), self.contact, 1).first() {
             Some(h) => {
                 let (lo, hi) = (v3(h.min[0], h.min[1], h.min[2]), v3(h.max[0], h.max[1], h.max[2]));
                 let v = ((hi.x - lo.x) * (hi.y - lo.y) * (hi.z - lo.z)).max(1e-12);
@@ -370,7 +370,7 @@ impl ClashInput {
                 let meshed = self.meshes.contains_key(x) || self.meshes.contains_key(y);
                 if meshed {
                     if let (Some(p), Some(q)) = (self.axes.get(x), self.axes.get(y)) {
-                        if (x.0 == "brace" || y.0 == "brace") && joined(p, q) {
+                        if joined(p, q) {
                             continue;
                         }
                     }
@@ -779,6 +779,8 @@ impl Model {
             let rows = st.query_map([], |r| r.get::<_, i64>(0))?;
             Ok(rows.collect::<Result<_, _>>()?)
         };
+        // a family body is its real mesh at the placement (not its box: an L or a rotated body differs)
+        let scene = if wants("comp") { self.component_scene(ddc_geom::component::Lod::Coarse, None).ok() } else { None };
         for kind in ["stair", "railing", "roof", "ceiling", "comp"] {
             if !wants(kind) {
                 continue;
@@ -789,7 +791,17 @@ impl Model {
                     "railing" => self.railing_meshes(id).unwrap_or_default(),
                     "roof" => self.roof_mesh(id).into_iter().collect(),
                     "ceiling" => self.ceiling_mesh(id).into_iter().collect(),
-                    _ => self.body_box("comp", id)?.map(|b| box_mesh(&b)).into_iter().collect(),
+                    _ => match scene.as_ref().and_then(|cs| cs.instances.iter().find(|i| i.id == id).map(|i| (cs, i))) {
+                        Some((cs, i)) => {
+                            let m = &cs.meshes[i.mesh];
+                            let positions = m.positions.iter().map(|p| {
+                                let q = i.apply((p.x, p.y, p.z));
+                                v3(q.0, q.1, q.2)
+                            }).collect();
+                            vec![ddc_geom::mesh::Mesh { positions, triangles: m.triangles.clone(), face_of: m.face_of.clone() }]
+                        }
+                        None => self.body_box("comp", id)?.map(|b| box_mesh(&b)).into_iter().collect(),
+                    },
                 };
                 // one body per element: its pieces in one mesh
                 let (mut pos, mut tri) = (vec![], vec![]);
