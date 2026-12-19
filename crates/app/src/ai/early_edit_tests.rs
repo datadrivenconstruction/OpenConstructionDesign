@@ -49,7 +49,7 @@ fn session(ed: &mut Editor, p: Arc<ScriptedProvider>) -> UiSession {
         extra_rules: vec![],
         keep_text: false,
         confirm_ttl: CONFIRM_TTL,
-        target: crate::ai::catalog::Target::Main,
+        target: ddc_ai::catalog::Target::Main,
         auto_replan: false,
     };
     let view = crate::ai::headless::plain_view(ed);
