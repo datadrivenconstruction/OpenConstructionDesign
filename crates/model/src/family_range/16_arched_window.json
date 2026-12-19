@@ -18,18 +18,16 @@
   {"name": "Rh", "type": "length", "formula": "(Height-Width/2-Fr)/Rows"}
  ],
  "forms": [
-  {"name": "Opening", "extrude": {"rect": ["-Width/2", -500, "Width/2", 500]}, "z": [0, "Zs"], "void": true},
-  {"name": "OpeningArch", "extrude": {"circle": [0, "Zs", "Width/2"]}, "z": [-500, 500], "void": true, "dir": "y"},
+  {"name": "Opening", "extrude": {"poly": [["-Width/2", 0], ["Width/2", 0], ["Width/2", "Zs"], {"arc": [180, 0, "Zs"]}]}, "z": [-500, 500], "void": true, "dir": "y"},
   {"name": "Coarse", "extrude": {"rect": ["-Width/2", -30, "Width/2", 30]}, "z": [0, "Height"], "mat": "Frame", "detail": "coarse"},
-  {"name": "FrameLower", "extrude": {"poly": [["-Width/2", 0], ["Width/2", 0], ["Width/2", "Zs"], ["Width/2-Fr", "Zs"], ["Width/2-Fr", "Fr"], ["-Width/2+Fr", "Fr"], ["-Width/2+Fr", "Zs"], ["-Width/2", "Zs"]]}, "z": ["-FrD/2", "FrD/2"], "dir": "y", "mat": "Frame", "detail": ["medium", "fine"]},
-  {"name": "FrameArch", "revolve": {"rect": ["Width/2-Fr", "-FrD/2", "Width/2", "FrD/2"]}, "axis": [0, "Zs"], "dir": "y", "angle": "180deg", "mat": "Frame", "detail": ["medium", "fine"]},
-  {"name": "GlassLower", "extrude": {"rect": ["-Width/2+Fr-5mm", "Fr-5mm", "Width/2-Fr+5mm", "Zs"]}, "z": [-12, 12], "dir": "y", "material": "Clear glass", "detail": ["medium", "fine"]},
-  {"name": "GlassArch", "revolve": {"rect": [0, -12, "Width/2-Fr+5mm", 12]}, "axis": [0, "Zs"], "dir": "y", "angle": "180deg", "material": "Clear glass", "detail": ["medium", "fine"]},
+  {"name": "FrameBody", "extrude": {"poly": [["-Width/2", 0], ["Width/2", 0], ["Width/2", "Zs"], {"arc": [180, 0, "Zs"]}]}, "z": ["-FrD/2", "FrD/2"], "dir": "y", "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "Glass", "extrude": {"poly": [["-Width/2+Fr-5mm", "Fr-5mm"], ["Width/2-(Fr-5mm)", "Fr-5mm"], ["Width/2-(Fr-5mm)", "Zs"], {"arc": [180, 0, "Zs"]}]}, "z": [-12, 12], "dir": "y", "material": "Clear glass", "detail": ["medium", "fine"]},
   {"name": "BarsV", "extrude": {"rect": ["-Width/2+Fr+Cw-Bar/2", -16, "-Width/2+Fr+Cw+Bar/2", 16]}, "z": ["Fr", "Zs"], "visible": "Cols > 1", "pattern": "array(max(Cols - 1, 1), Cw, 0mm, 0mm)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "BarsH", "extrude": {"rect": ["-Width/2+Fr", -16, "Width/2-Fr", 16]}, "z": ["Fr+Rh-Bar/2", "Fr+Rh+Bar/2"], "pattern": "array(Rows, 0mm, 0mm, Rh)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "BarsFan", "extrude": {"rect": [0, "Zs-Bar/2", "Width/2-Fr", "Zs+Bar/2"]}, "z": [-16, 16], "dir": "y", "pattern": "polar(5, 0mm, Zs, 180deg, y)", "mat": "Frame", "detail": ["medium", "fine"]},
   {"name": "FanRing", "revolve": {"rect": ["Width/4-Bar/2", -16, "Width/4+Bar/2", 16]}, "axis": [0, "Zs"], "dir": "y", "angle": "180deg", "mat": "Frame", "detail": "fine"},
-  {"name": "SillBoard", "extrude": {"rect": ["-Width/2-50mm", "-FrD/2-60mm", "Width/2+50mm", "-FrD/2+10mm"]}, "z": [-30, 0], "round": [6], "mat": "Frame", "detail": ["medium", "fine"]}
+  {"name": "SillBoard", "extrude": {"rect": ["-Width/2-50mm", "-FrD/2-60mm", "Width/2+50mm", "-FrD/2+10mm"]}, "z": [-30, 0], "round": [6], "mat": "Frame", "detail": ["medium", "fine"]},
+  {"name": "Daylight", "extrude": {"poly": [["-Width/2+Fr", "Fr"], ["Width/2-(Fr)", "Fr"], ["Width/2-(Fr)", "Zs"], {"arc": [180, 0, "Zs"]}]}, "z": ["-FrD/2", "FrD/2"], "void": true, "dir": "y", "cuts": ["FrameBody"], "detail": ["medium", "fine"]}
  ],
  "sizes": {"params": ["Width", "Height", "Cols", "Rows"], "rows": {"900x1500": [900, 1500, 2, 3], "1200x1800": [1200, 1800, 3, 4], "1800x2400": [1800, 2400, 4, 5]}}
 }

@@ -24,13 +24,17 @@
  "forms": [
   {"name": "Coarse", "extrude": {"rect": ["-Bc/2", "-Hc/2", "Bc/2", "Hc/2"]}, "z": ["-Lc/2", "Lc/2"], "mat": "Steel", "detail": "coarse"},
   {"name": "CoarseBeam", "extrude": {"rect": ["-b/2", "Hc/2", "b/2", "Hc/2+L"]}, "z": ["-h/2", "h/2"], "mat": "Steel", "detail": "coarse"},
-  {"name": "Column", "extrude": {"poly": [["-Bc/2", "-Hc/2"], ["Bc/2", "-Hc/2"], ["Bc/2", "-Hc/2+Tfc"], ["Twc/2", "-Hc/2+Tfc"], ["Twc/2", "Hc/2-Tfc"], ["Bc/2", "Hc/2-Tfc"], ["Bc/2", "Hc/2"], ["-Bc/2", "Hc/2"], ["-Bc/2", "Hc/2-Tfc"], ["-Twc/2", "Hc/2-Tfc"], ["-Twc/2", "-Hc/2+Tfc"], ["-Bc/2", "-Hc/2+Tfc"]]}, "z": ["-Lc/2", "Lc/2"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Column", "extrude": {"poly": [["-Bc/2", "-Hc/2"], ["Bc/2", "-Hc/2"], ["Bc/2", "-Hc/2+Tfc"], {"corner": ["Twc/2", "-Hc/2+Tfc", "Tfc"]}, {"corner": ["Twc/2", "Hc/2-Tfc", "Tfc"]}, ["Bc/2", "Hc/2-Tfc"], ["Bc/2", "Hc/2"], ["-Bc/2", "Hc/2"], ["-Bc/2", "Hc/2-Tfc"], {"corner": ["-Twc/2", "Hc/2-Tfc", "Tfc"]}, {"corner": ["-Twc/2", "-Hc/2+Tfc", "Tfc"]}, ["-Bc/2", "-Hc/2+Tfc"]]}, "z": ["-Lc/2", "Lc/2"], "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "EndPlate", "extrude": {"rect": ["-b/2-10mm", "Hc/2", "b/2+10mm", "Y0"]}, "z": ["-h/2-70mm", "h/2+70mm"], "mat": "Steel", "detail": ["medium", "fine"]},
-  {"name": "Beam", "extrude": {"poly": [["-b/2", "-h/2"], ["b/2", "-h/2"], ["b/2", "-h/2+tf"], ["tw/2", "-h/2+tf"], ["tw/2", "h/2-tf"], ["b/2", "h/2-tf"], ["b/2", "h/2"], ["-b/2", "h/2"], ["-b/2", "h/2-tf"], ["-tw/2", "h/2-tf"], ["-tw/2", "-h/2+tf"], ["-b/2", "-h/2+tf"]]}, "z": ["Y0", "Hc/2+L"], "dir": "y", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Beam", "extrude": {"poly": [["-b/2", "-h/2"], ["b/2", "-h/2"], ["b/2", "-h/2+tf"], {"corner": ["tw/2", "-h/2+tf", "tf"]}, {"corner": ["tw/2", "h/2-tf", "tf"]}, ["b/2", "h/2-tf"], ["b/2", "h/2"], ["-b/2", "h/2"], ["-b/2", "h/2-tf"], {"corner": ["-tw/2", "h/2-tf", "tf"]}, {"corner": ["-tw/2", "-h/2+tf", "tf"]}, ["-b/2", "-h/2+tf"]]}, "z": ["Y0", "Hc/2+L"], "dir": "y", "mat": "Steel", "detail": ["medium", "fine"]},
   {"name": "Stiffeners", "extrude": {"rect": ["Twc/2", "-Hc/2+Tfc", "Bc/2-5mm", "Hc/2-Tfc"]}, "z": ["h/2-tf", "h/2"], "pattern": "array(2, 0mm, 0mm, tf - h) polar(2, 0, 0)", "mat": "Steel", "detail": ["medium", "fine"]},
-  {"name": "Bolts", "extrude": {"circle": ["-Bx", "-h/2-35mm", "Db/2"]}, "z": ["Hc/2-Tfc-Db*1.1", "Y0+Db*0.3"], "dir": "y", "pattern": "array(2, 2 * Bx, 0mm, 0mm) array(Nb, 0mm, 0mm, (h + 70mm) / (Nb - 1))", "material": "Galvanised steel", "detail": ["medium", "fine"]},
-  {"name": "Heads", "extrude": {"circle": ["-Bx", "-h/2-35mm", "Db*0.85"]}, "z": ["Y0", "Y0+Db*0.65"], "dir": "y", "pattern": "array(2, 2 * Bx, 0mm, 0mm) array(Nb, 0mm, 0mm, (h + 70mm) / (Nb - 1))", "material": "Galvanised steel", "detail": ["medium", "fine"]},
-  {"name": "Nuts", "extrude": {"circle": ["-Bx", "-h/2-35mm", "Db*0.85"]}, "z": ["Hc/2-Tfc-Db*0.8", "Hc/2-Tfc"], "dir": "y", "pattern": "array(2, 2 * Bx, 0mm, 0mm) array(Nb, 0mm, 0mm, (h + 70mm) / (Nb - 1))", "material": "Galvanised steel", "detail": ["medium", "fine"]}
+  {"name": "Bolts", "extrude": {"circle": ["-Bx", "-h/2-35mm", "Db/2"]}, "z": ["Hc/2-Tfc-Db*1.1", "Y0+Db*0.3"], "dir": "y", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Heads", "extrude": {"ngon": ["-Bx", "-h/2-35mm", "Db*1.65", 6]}, "z": ["Y0", "Y0+Db*0.65"], "dir": "y", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Nuts", "extrude": {"ngon": ["-Bx", "-h/2-35mm", "Db*1.65", 6]}, "z": ["Hc/2-Tfc-Db*0.8", "Hc/2-Tfc"], "dir": "y", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "Holes", "extrude": {"circle": ["-Bx", "-h/2-35mm", "Db/2+1mm"]}, "z": ["Hc/2-Tfc-5mm", "Y0+5mm"], "void": true, "cuts": ["EndPlate", "Column"], "dir": "y", "detail": ["medium", "fine"]}
  ],
- "sizes": {"params": ["h", "b", "tw", "tf", "Hc", "Bc", "Twc", "Tfc"], "rows": {"IPE 300 to HE 200 B": [300, 150, 7.1, 10.7, 200, 200, 9, 15], "IPE 400 to HE 300 B": [400, 180, 8.6, 13.5, 300, 300, 11, 19], "IPE 500 to HE 400 B": [500, 200, 10.2, 16, 400, 300, 13.5, 24]}}
+ "sizes": {"params": ["h", "b", "tw", "tf", "Hc", "Bc", "Twc", "Tfc"], "rows": {"IPE 300 to HE 200 B": [300, 150, 7.1, 10.7, 200, 200, 9, 15], "IPE 400 to HE 300 B": [400, 180, 8.6, 13.5, 300, 300, 11, 19], "IPE 500 to HE 400 B": [500, 200, 10.2, 16, 400, 300, 13.5, 24]}},
+ "groups": [
+  {"name": "BoltSet", "parts": ["Bolts", "Heads", "Nuts", "Holes"], "pattern": "array(2, 2 * Bx, 0mm, 0mm) array(Nb, 0mm, 0mm, (h + 70mm) / (Nb - 1))"}
+ ]
 }

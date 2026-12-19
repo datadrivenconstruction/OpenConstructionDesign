@@ -27,10 +27,12 @@
 
 use std::sync::Arc;
 
+use super::build::{placements, Tf};
 use super::expr::{self, Expr, ANGLE, LENGTH};
+use super::repeat::{self, Chain, Repeat};
 use super::rig;
 use super::table::{self, Mode};
-use super::{Axis, Built, Family, FamilyError, Kind, Lod, Resolved, Value};
+use super::{Axis, Built, Family, FamilyError, Hosting, Kind, Lod, Resolved, Value};
 use crate::math::{v2, v3, V3};
 
 /// Instance value key of a nested part swapped on that instance only: `nest:<nest>="Family:Type"`.
@@ -254,6 +256,8 @@ pub struct Nest {
     pub rot: Option<Expr>,
     /// Bindings: nested parameter ← parent expression.
     pub set: Vec<(String, NestVal)>,
+    /// Turns and repeats after `at` and `rot`.
+    pub pattern: Repeat,
 }
 
 /// A nest evaluated for one set of parent values (`Ext::nest_places`).
@@ -278,13 +282,14 @@ pub struct Ext {
     pub visible: Vec<(String, Expr)>,
     pub origin: Option<[Expr; 3]>,
     pub nests: Vec<Nest>,
+    pub groups: Vec<repeat::Group>,
     /// Nested definitions (`begin … end`).
     pub children: Vec<Arc<Family>>,
 }
 
 /// Operators parsed by this module.
-pub const STMTS: [&str; 8] = [
-    "refline", "dim", "eq", "align", "angle", "visible", "origin", "nest",
+pub const STMTS: [&str; 9] = [
+    "refline", "dim", "eq", "align", "angle", "visible", "origin", "nest", "group",
 ];
 
 fn words(rest: &str) -> Vec<String> {
@@ -434,6 +439,7 @@ impl Ext {
                 self.origin = Some([e(0)?, e(1)?, e(2)?]);
             }
             "nest" => self.nests.push(nest(rest)?),
+            "group" => self.groups.push(repeat::group(rest)?),
             o => return Err(format!("unknown statement '{o}'")),
         }
         Ok(())
@@ -570,8 +576,9 @@ impl Ext {
         let known_geo = |s: &str| fixed(s) || self.defines(s);
         for (n, e) in &self.visible {
             let symbol = f.symbols.iter().any(|s| s.name.as_ref() == Some(n));
-            if !f.solids.iter().any(|s| &s.name == n) && !self.nests.iter().any(|x| &x.name == n) && !symbol {
-                return Err(err(n, "visible: no such solid, nest or symbol".into()));
+            let group = self.groups.iter().any(|g| &g.name == n);
+            if !f.solids.iter().any(|s| &s.name == n) && !self.nests.iter().any(|x| &x.name == n) && !symbol && !group {
+                return Err(err(n, "visible: no such solid, nest, symbol or group".into()));
             }
             v.clear();
             e.vars(&mut v);
@@ -584,6 +591,30 @@ impl Ext {
             o.iter().for_each(|e| e.vars(&mut v));
             if let Some(s) = v.iter().find(|s| !known_geo(s.as_str())) {
                 return Err(err("origin", format!("unknown name '{s}'")));
+            }
+        }
+        let member = |n: &str| {
+            f.solids.iter().any(|s| s.name == n)
+                || self.nests.iter().any(|s| s.name == n)
+                || f.symbols.iter().any(|s| s.name.as_deref() == Some(n))
+                || f.connectors.iter().any(|c| c.name == n)
+        };
+        repeat::check(&self.groups, &member, &|n| member(n) || known_geo(n)).map_err(|(n, m)| err(&n, m))?;
+        for s in f.solids.iter().filter(|s| s.void) {
+            for n in s.cuts.iter().flatten() {
+                let bodies = || f.solids.iter().filter(|s| !s.void).map(|s| s.name.as_str()).take(12).collect::<Vec<_>>().join(", ");
+                let wrong = match n.as_str() {
+                    "all" => continue,
+                    "host" if f.hosting != Hosting::None => continue,
+                    "host" => "cuts: host is for a family hosted by a wall, floor, ceiling or face; name the bodies instead".to_string(),
+                    _ if f.solids.iter().any(|s| !s.void && &s.name == n) || self.groups.iter().any(|g| &g.name == n) => continue,
+                    _ if f.solids.iter().any(|s| &s.name == n) => format!("cuts: {n} is a void itself; name the bodies it cuts: {}", bodies()),
+                    _ if self.nests.iter().any(|x| &x.name == n) => {
+                        format!("cuts: {n} is a nested family, a void reaches only bodies of its own family; put the void into {n}")
+                    }
+                    _ => format!("cuts: no body or group {n}; the bodies are {}{}", bodies(), if f.hosting == Hosting::None { "" } else { ", the wall, floor or ceiling under the product is host" }),
+                };
+                return Err(err(&s.name, wrong));
             }
         }
         for n in &self.nests {
@@ -634,7 +665,9 @@ impl Ext {
                     }
                 }
             }
-            if let Some(s) = v.iter().find(|s| !known_geo(s.as_str())) {
+            n.pattern.exprs().for_each(|e| e.vars(&mut v));
+            let chain = self.chain(&n.name, &n.pattern);
+            if let Some(s) = v.iter().find(|s| !known_geo(s.as_str()) && !chain.counters().any(|c| c.0 == **s)) {
                 return Err(err(&n.name, format!("unknown name '{s}'")));
             }
         }
@@ -675,7 +708,25 @@ impl Ext {
                 r.hidden.push(n.clone());
             }
         }
+        // a hidden group hides its members
+        let solids = f.solids.iter().map(|s| &s.name);
+        let members = solids.chain(self.nests.iter().map(|n| &n.name)).chain(f.symbols.iter().filter_map(|s| s.name.as_ref()));
+        for m in members.filter(|_| !self.groups.is_empty()) {
+            if !r.hidden.contains(m) && repeat::around(&self.groups, m).iter().any(|g| r.hidden.contains(&g.name)) {
+                r.hidden.push(m.clone());
+            }
+        }
         Ok(())
+    }
+
+    /// The clauses that place the member `name`: its own, then those of its groups.
+    pub(super) fn chain<'a>(&'a self, name: &str, own: &'a Repeat) -> Chain<'a> {
+        Chain(std::iter::once(own).chain(repeat::around(&self.groups, name).into_iter().map(|g| &g.at)).collect())
+    }
+
+    /// The member stands once, where its own coordinates put it.
+    pub fn stands_alone(&self, name: &str, own: &Repeat) -> bool {
+        self.chain(name, own).is_empty()
     }
 
     /// Insertion point in definition coordinates.
@@ -717,13 +768,33 @@ impl Ext {
         Ok((c, ty))
     }
 
-    /// Visible nests evaluated for the computed values: target, values, position, rotation.
+    /// Visible nests evaluated for the computed values, one entry per copy: target, values,
+    /// position, rotation. A mirrored or tilted copy has no such place and is refused.
     pub fn nest_places(&self, r: &Resolved) -> Result<Vec<NestPlace>, FamilyError> {
-        self.nests
-            .iter()
-            .filter(|n| !r.hidden.contains(&n.name))
-            .map(|n| self.nest_place(n, r))
-            .collect()
+        let mut out = vec![];
+        for n in self.nests.iter().filter(|n| !r.hidden.contains(&n.name)) {
+            for (p, tfs) in self.nest_copies(n, r)? {
+                for tf in tfs {
+                    if tf.is_id() {
+                        out.push(p.clone());
+                        continue;
+                    }
+                    let (at, rot) = tf.after(&Tf::stood(p.at, p.rot)).in_plan().ok_or_else(|| FamilyError::Geometry {
+                        solid: n.name.clone(),
+                        msg: "stands mirrored or tilted; a single element can only be moved and turned in plan".into(),
+                    })?;
+                    out.push(NestPlace { at, rot, ..p.clone() });
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The nest for each copy number, with the placements of that copy.
+    fn nest_copies(&self, n: &Nest, r: &Resolved) -> Result<Vec<(NestPlace, Vec<Tf>)>, FamilyError> {
+        let chain = self.chain(&n.name, &n.pattern);
+        let envs = chain.copies(r).map_err(|msg| FamilyError::Geometry { solid: n.name.clone(), msg })?;
+        envs.iter().map(|e| Ok((self.nest_place(n, e)?, placements(chain.patterns(), e, &n.name)?))).collect()
     }
 
     fn nest_place(&self, n: &Nest, r: &Resolved) -> Result<NestPlace, FamilyError> {
@@ -800,19 +871,38 @@ impl Ext {
         let had_solids = b.parts.iter().any(|p| !p.void);
         let mut first = !had_solids;
         for n in self.nests.iter().filter(|n| !r.hidden.contains(&n.name)) {
-            let place = self.nest_place(n, r);
             let gerr = |msg: String| FamilyError::Geometry {
                 solid: n.name.clone(),
                 msg,
             };
             let mut inner = faults.is_some().then(Vec::new);
-            let built = place.and_then(|p| {
-                let e = |e: FamilyError| gerr(format!("{}: {e}", p.family.name));
-                let cr = p.family.resolve(&p.values, &[]).map_err(e)?;
-                let cb = p.family.build_in(&cr, lod, inner.as_mut(), cut).map_err(e)?;
-                Ok((p, cb))
+            let built = self.nest_copies(n, r).and_then(|copies| {
+                // copies with the same values share one build
+                let mut out: Vec<(NestPlace, Vec<Tf>, Arc<Built>)> = vec![];
+                for (p, tfs) in copies {
+                    if tfs.is_empty() {
+                        continue;
+                    }
+                    let alike = |l: &&(NestPlace, Vec<Tf>, Arc<Built>)| {
+                        l.0.values == p.values && l.0.ty == p.ty && l.0.family.name == p.family.name
+                    };
+                    let cb = match out.last().filter(alike).map(|l| l.2.clone()) {
+                        Some(b) => b,
+                        None => {
+                            let e = |e: FamilyError| gerr(format!("{}: {e}", p.family.name));
+                            let cr = p.family.resolve(&p.values, &[]).map_err(e)?;
+                            Arc::new(p.family.build_in(&cr, lod, inner.as_mut(), cut).map_err(e)?)
+                        }
+                    };
+                    out.push((p, tfs, cb));
+                }
+                let bodies = b.parts.len() + out.iter().map(|x| x.1.len() * x.2.parts.len()).sum::<usize>();
+                if out.iter().map(|x| x.1.len()).sum::<usize>() > 1 && bodies > super::MAX_BUILT {
+                    return Err(gerr(format!("the copies make {bodies} bodies, limit {}", super::MAX_BUILT)));
+                }
+                Ok(out)
             });
-            let (p, cb) = match (built, faults.as_mut()) {
+            let copies = match (built, faults.as_mut()) {
                 (Ok(x), _) => x,
                 (Err(e), Some(f)) => {
                     f.push(super::Fault::of(&n.name, e));
@@ -820,13 +910,17 @@ impl Ext {
                 }
                 (Err(e), None) => return Err(e),
             };
-            if let Some(f) = faults.as_mut() {
+            if let (Some(f), Some((p, ..))) = (faults.as_mut(), copies.first()) {
                 f.extend(inner.into_iter().flatten().map(|mut x| {
                     x.family.insert(0, p.family.name.clone());
                     x
                 }));
             }
-            append(b, &cb, &n.name, p.at, p.rot, &mut first);
+            for (p, tfs, cb) in &copies {
+                for tf in tfs {
+                    append(b, cb, &n.name, &tf.after(&Tf::stood(p.at, p.rot)), &mut first);
+                }
+            }
         }
         let o = self.origin_at(r)?;
         if o.x != 0.0 || o.y != 0.0 || o.z != 0.0 {
@@ -875,16 +969,10 @@ fn len(e: &Expr, r: &Resolved, what: &str) -> Result<f64, FamilyError> {
     Ok(q.v)
 }
 
-/// Adds a built nest: rotation about z, then translation.
-fn append(b: &mut Built, c: &Built, name: &str, at: [f64; 3], rot: f64, first: &mut bool) {
-    let (s, co) = rot.sin_cos();
-    let tr = |p: V3| {
-        v3(
-            p.x * co - p.y * s + at[0],
-            p.x * s + p.y * co + at[1],
-            p.z + at[2],
-        )
-    };
+/// Adds a built nest where `tf` puts it.
+fn append(b: &mut Built, c: &Built, name: &str, tf: &Tf, first: &mut bool) {
+    let tr = |p: V3| tf.p3(p);
+    let image = tf.mirrored();
     let base = b.mesh.positions.len() as u32;
     let fi = b.parts.len() as u32;
     b.mesh
@@ -892,7 +980,10 @@ fn append(b: &mut Built, c: &Built, name: &str, at: [f64; 3], rot: f64, first: &
         .extend(c.mesh.positions.iter().map(|p| tr(*p)));
     b.mesh
         .triangles
-        .extend(c.mesh.triangles.iter().map(|t| t.map(|i| i + base)));
+        .extend(c.mesh.triangles.iter().map(|t| {
+            let t = if image { [t[0], t[2], t[1]] } else { *t };
+            t.map(|i| i + base)
+        }));
     b.mesh.face_of.extend(c.mesh.face_of.iter().map(|f| f + fi));
     for p in &c.parts {
         let mut p = p.clone();
@@ -931,8 +1022,8 @@ fn append(b: &mut Built, c: &Built, name: &str, at: [f64; 3], rot: f64, first: &
 }
 
 fn nest(rest: &str) -> Result<Nest, String> {
-    let usage =
-        "nest <name> <Family> [type(T)] | of(Param), at(x, y, z) [rot(a)] [set(K = expr, ...)]";
+    let usage = "nest <name> <Family> [type(T)] | of(Param), at(x, y, z) [rot(a)] [set(K = expr, ...)] \
+                 [turn, move, mirror, flip, array, grid, polar, each, when]";
     let it = super::items(rest)?;
     let Some((name, None)) = it.first().cloned() else {
         return Err(usage.into());
@@ -942,6 +1033,7 @@ fn nest(rest: &str) -> Result<Nest, String> {
     }
     let (mut family, mut ty, mut param, mut at, mut rot, mut set) =
         (None, None, None, None, None, vec![]);
+    let mut pattern = Repeat::default();
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
             (w, None) => {
@@ -974,6 +1066,7 @@ fn nest(rest: &str) -> Result<Nest, String> {
                     set.push((k.trim().to_string(), val));
                 }
             }
+            (w, Some(a)) if pattern.clause(w, a)? => {}
             (o, Some(_)) => return Err(format!("unknown clause {o}() ({usage})")),
         }
     }
@@ -988,6 +1081,7 @@ fn nest(rest: &str) -> Result<Nest, String> {
         at: at.ok_or(usage)?,
         rot,
         set,
+        pattern,
     })
 }
 

@@ -17,8 +17,7 @@
   {"name": "Panel", "extrude": {"rect": ["-W/2", -5, "W/2", 5]}, "z": ["-H-45mm", -45], "material": "Green acrylic", "detail": ["medium", "fine"]},
   {"name": "ArrowShaft", "extrude": {"rect": ["W/2-130mm", "-H/2-52mm", "W/2-70mm", "-H/2-38mm"]}, "z": [-7, -5], "dir": "y", "material": "White light", "detail": ["medium", "fine"]},
   {"name": "ArrowHead", "extrude": {"poly": [["W/2-70mm", "-H/2-75mm"], ["W/2-35mm", "-H/2-45mm"], ["W/2-70mm", "-H/2-15mm"]]}, "z": [-7, -5], "dir": "y", "material": "White light", "detail": ["medium", "fine"]},
-  {"name": "LetterE1", "extrude": {"rect": ["-W/2+25mm", "-H+10mm", "-W/2+37mm", "-95mm"]}, "z": [-7, -5], "dir": "y", "material": "White light", "detail": ["medium", "fine"]},
-  {"name": "LetterE2", "extrude": {"rect": ["-W/2+37mm", "-H+10mm", "-W/2+65mm", "-H+22mm"]}, "z": [-7, -5], "dir": "y", "pattern": "array(3, 0mm, 0mm, (H - 117mm) / 2)", "material": "White light", "detail": ["medium", "fine"]}
+  {"name": "Lettering", "extrude": {"letters": ["{Label}", "-W*0.17", "-H/2-45mm", "H*0.42", "W*0.56"]}, "z": [-5, -7], "dir": "y", "material": "White light", "detail": ["medium", "fine"]}
  ],
  "connectors": [
   {"name": "Feed", "kind": "conduit", "at": [0, 0, 0], "dir": [0, 0, 1], "size": 20, "system": "power"}
