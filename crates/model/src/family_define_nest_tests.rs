@@ -120,7 +120,7 @@ fn groups_and_copy_numbers_come_through_the_definition() {
         "params": [{"name": "Open", "type": "angle", "unit": "deg", "default": 30}, {"name": "N", "type": "number", "default": 3}],
         "parts": [{"use": "box", "name": "Post", "at": [0, 0, 0], "w": 50, "d": 50, "h": 900}],
         "forms": [{"name": "Panel", "extrude": {"rect": [0, 0, 800, 40]}, "z": [0, 2000]},
-                  {"name": "Bar", "extrude": {"rect": [0, -20, 800, 0]}, "z": [0, 20], "pattern": "each(n, N) move(0, 0, 100 + n * 300mm)"}],
+                  {"name": "Bar", "extrude": {"rect": [0, -20, 800, 0]}, "z": [0, 20], "pattern": "each(n, N) move(0, 0, 100mm + n * 300mm)"}],
         "symbols": [{"name": "Sweep", "arc": [0, 0, 800, 0, 90]}],
         "groups": [{"name": "Leaf", "parts": ["Panel", "Bar", "Sweep", "Post"], "pattern": ["turn(open, 0, 0)", "mirror(x, -900)"]}]
     }));
@@ -146,7 +146,7 @@ fn a_part_set_aside_does_not_blame_its_group() {
     let paths: Vec<&str> = p.problems.iter().map(|x| x.path.as_str()).collect();
     assert_eq!(paths.len(), 2, "{}", p.problems_text());
     assert!(paths[0].starts_with("/forms/0") || paths[1].starts_with("/forms/0"), "{paths:?}");
-    assert!(p.problems_text().contains("no body, nested part, symbol or group Gone"), "{}", p.problems_text());
+    assert!(p.problems_text().contains("no body, nested part, connector, symbol or group Gone"), "{}", p.problems_text());
 }
 
 #[test]

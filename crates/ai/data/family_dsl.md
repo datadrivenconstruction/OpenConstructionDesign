@@ -33,8 +33,8 @@ plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1
                               # weeping palm vase spreading
 ```
 
-`void` on a body subtracts its volume. `void cuts(Door, Handles)` cuts only the bodies or groups it names; in a
-family on a wall a void is the opening of the wall unless it names bodies: `cuts(all)`, `cuts(wall, Frame)`.
+`void` on a body subtracts its volume, `void cuts(Door, Handles)` only from what it names; on a wall a void is the
+opening and spares the product unless it names bodies: `cuts(host, Frame)`.
 
 A catalogue is one `table`, never nested if(): rows end with `;`, an empty cell is blank, a text is quoted, a length
 column names its unit. Several `key` columns: `lookup(T, Col, key1, key2)`. `lookup` wants the exact key, `lookup_lower` and
@@ -43,16 +43,11 @@ column names its unit. Several `key` columns: `lookup(T, Col, key1, key2)`. `loo
 Systems: supply_air return_air exhaust_air cold_water hot_water sanitary heating chilled_water sprinkler power
 medical_gas; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool type true`. `blend` outlines need
 equal point counts; a cut ends with the word `void`.
-Smooth: outlines ellipse superellipse egg rrect; round(r) fillet, chamfer(c) bevel, shell(t) or shell(t, floor; 0 opens both ends) on extrude, loft (errors show the form):
+Smooth: outlines ellipse superellipse egg rrect; round(r) fillet, chamfer(c) bevel, shell(t) (shell(t, 0): open ends) on extrude, loft (errors show the form):
 `loft Bowl egg(0,0,200mm,300mm,0.2) egg(0,0,360mm,480mm,0.2) z(0,H) round(9mm) shell(9mm)`
-Outlines and paths: `poly`, `path`, symbol `poly` and `loop` take between their coordinates `arc(angle, c1, c2)` from the last
-point round the centre (path: `arc(angle, c1, c2, z, rise)` is a helix), `via(mx, my, x, y)` an arc through a point,
-`smooth(x, y, ...)` a curve, `corner(x, y, r)` one rounded corner, `each(i, N, x, y, ...)` repeated points;
-`ngon(cx, cy, across, n)` is a regular polygon by its flats: `extrude Flight poly(0, 0, each(i, N, i*T, (i+1)*R, (i+1)*T, (i+1)*R), N*T, 0) z(0, W) dir(y)`
-`along(n, x0, y0, z0, x1, y1, z1, ...)` spreads n copies of a body drawn at the origin over a path, ends included, upright, x along it.
-`extrude Title letters("Floor {i + 1}", cx, cy, height, width) z(0, 3mm) dir(y)` is raised text (a void engraves it); it reads from the second z value.
-A sweep may change on the way: `sweep Arm circle(0,0,40mm) circle(0,0,18mm) path(...)` tapers, outlines of different kinds join
-(`frame(...) ring(...)`: open square to round), `at(0, 0.3, 1)` their places, `scale(1, 0.6, 1)`, `twist(360deg)`, `upright` stays plumb.
+Between coordinates of `poly` and `path`: `arc(angle, c1, c2)` (path: `arc(angle, c1, c2, z, rise)`), `via(mx, my, x, y)`,
+`smooth(x, y, ...)`, `corner(x, y, r)`, `each(i, N, x, y, ...)`. Also `ngon(cx, cy, across, n)`, `letters("No {i + 1}", cx, cy, height)`.
+A sweep takes several outlines, `at(0, 0.3, 1)`, `scale(1, 0.6)`, `twist(360deg)`, `upright`.
 Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleValve Hinge FloorFoot WeldFillet
 (`family_read` shows sizes).
 Repeat a body, never list copies (counts and steps are formulas, clauses multiply):
@@ -61,9 +56,9 @@ Repeat a body, never list copies (counts and steps are formulas, clauses multipl
 extrude Bolt circle(0, 0, 9mm) z(0, 60mm) grid(2, Rows, 120mm, Pitch)   # nx, ny, dx, dy
 extrude Rivet circle(0, 0, 8mm) z(0, 9mm) array(N, L / N, 0, 0)         # n, dx, dy, dz
 extrude Stud circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0)                # n, cx, cy[, sweep]
-extrude Tread rect(R0, -W/2, R, W/2) z(-40mm, 0) each(i, N) turn(i * Step, 0, 0) move(0, 0, (i + 1) * Rise)  # copy number i = 0 .. N - 1 in any formula
-extrude Fin rect(0, 0, 2mm, D) z(0, choose(i, 60mm, 80mm, 90mm)) each(i, 3) move(i * P, 0, 0) when(i != 1)     # choose: value i of a list; when: skip copies
-group Leaf parts(Panel, Grip, Swing) turn(Open, Hinge, 0) mirror(x, 0)  # bodies, nests, named symbols, groups as one; mirror(axis, at) adds the image, flip leaves only the image, move(dx, dy, dz)
+extrude Tread rect(R0, -W/2, R, W/2) z(-40mm, 0) each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise) when(i != 2)  # i = 0 .. N - 1
+extrude Post circle(0, 0, 9mm) z(0, 1m) along(N, 0, 0, 0, L, 0, 0)      # along a path
+group Leaf parts(Panel, Grip) turn(Open, Hinge, 0) mirror(x, 0)         # bodies as one; flip: the image only
 ```
 
 ## Reference planes, constraints, nesting

@@ -23,7 +23,7 @@
   {"name": "Coarse", "extrude": {"rect": ["-Width/2", -25, "Width/2", 25]}, "z": [0, "Height"], "mat": "Leaf", "detail": "coarse"},
   {"name": "Frame", "extrude": {"poly": [["-Width/2", 0], ["-Width/2+FrameW", 0], ["-Width/2+FrameW", "Height-FrameW"], ["Width/2-FrameW", "Height-FrameW"], ["Width/2-FrameW", 0], ["Width/2", 0], ["Width/2", "Height"], ["-Width/2", "Height"]]}, "z": ["-FrameD/2", "FrameD/2"], "dir": "y", "mat": "Leaf", "detail": ["medium", "fine"]},
   {"name": "Panel", "extrude": {"frame": ["Xa", 8, "Xa+LW", "Height-FrameW-3mm", "Stile"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "mat": "Leaf", "detail": ["medium", "fine"]},
-  {"name": "Kick", "extrude": {"rect": ["Xa+Stile", 8, "Xa+LW-Stile", "Kick"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "mat": "Leaf", "detail": ["medium", "fine"]},
+  {"name": "KickPlate", "extrude": {"rect": ["Xa+Stile", 8, "Xa+LW-Stile", "Kick"]}, "z": ["-LeafT/2", "LeafT/2"], "dir": "y", "mat": "Leaf", "detail": ["medium", "fine"]},
   {"name": "Glass", "extrude": {"rect": ["Xa+Stile-10mm", "Kick-10mm", "Xa+LW-Stile+10mm", "Height-FrameW-Stile+7mm"]}, "z": [-12, 12], "dir": "y", "material": "Clear glass", "detail": ["medium", "fine"]},
   {"name": "Rose", "extrude": {"circle": ["Xa+LW-60mm", 1050, 26]}, "z": ["LeafT/2", "LeafT/2+9mm"], "dir": "y", "mat": "Hardware", "detail": ["medium", "fine"]},
   {"name": "Lever", "sweep": {"circle": [0, 0, 9]}, "path": [["Xa+LW-60mm", "LeafT/2", 1050], ["Xa+LW-60mm", "LeafT/2+55mm", 1050], ["Xa+LW-190mm", "LeafT/2+55mm", 1050]], "bend": 20, "mat": "Hardware", "detail": ["medium", "fine"]},
@@ -38,6 +38,6 @@
  ],
  "sizes": {"params": ["Width", "Height", "Stile"], "rows": {"1400x2100": [1400, 2100, 110], "1800x2200": [1800, 2200, 130], "2200x2600": [2200, 2600, 150]}},
  "groups": [
-  {"name": "Leaves", "parts": ["Panel", "Kick", "Glass", "Rose", "Lever", "LeverIn"], "pattern": "turn(OpenAngle, Xa, 0) mirror(x, 0)"}
+  {"name": "Leaves", "parts": ["Panel", "KickPlate", "Glass", "Rose", "Lever", "LeverIn"], "pattern": "turn(OpenAngle, Xa, 0) mirror(x, 0)"}
  ]
 }
