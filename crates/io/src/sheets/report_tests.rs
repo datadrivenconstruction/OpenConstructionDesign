@@ -109,7 +109,9 @@ fn open_points_stand_in_one_list_at_the_end() {
         let list: String = t.rows[at..].iter().map(|r| r[1].as_str()).collect();
         assert!(missing.iter().all(|l| list.contains(l)), "{key}: {missing:?} in {list}");
         let printed: Vec<String> = lines(&d).into_iter().flatten().map(|l| l.2).collect();
-        let at = printed.iter().position(|s| *s == head).expect("the list on the pages");
+        let at = printed.iter().rposition(|s| *s == head);
+        // the contents name the chapter first
+        let at = at.filter(|_| printed.iter().filter(|s| **s == head).count() == 2).expect("the list on the pages");
         assert!(printed[..at].iter().all(|s| !s.contains("[not given")), "{key}: a gap inside the pages");
         assert!(printed[at..].iter().any(|s| s.starts_with("[not given")));
     }
@@ -385,4 +387,38 @@ fn a_number_the_model_does_not_have_is_found_in_the_text() {
     let empty = Model::open(":memory:").unwrap();
     let d = document(&empty, DESCRIPTION, Metric, &words("en")).unwrap();
     assert!(d.sections.iter().all(|s| s.id != "summary"), "nothing known, nothing said");
+}
+
+#[test]
+fn the_contents_name_the_page_every_chapter_is_on() {
+    let (mut m, _) = building(2).unwrap();
+    let long = "Walls are {construction.walls}. ".repeat(60);
+    m.set_doc_texts(&texts(&[("construction", &long)], &[])).unwrap();
+    let d = description(&m);
+    let pages = document_pages(&d);
+    let drawn = |k: usize| -> Vec<(String, [f64; 2], f64)> {
+        let one = |i: &Item| match i {
+            Item::Text { string, pos, height_mm, .. } => Some((string.clone(), *pos, *height_mm)),
+            _ => None,
+        };
+        pages[k].items.iter().filter_map(one).collect()
+    };
+    let first = drawn(0);
+    for (i, s) in d.sections.iter().enumerate() {
+        let title = format!("{}. {}", i + 1, s.title);
+        // a heading is taller than the entry of the contents
+        let on = (0..pages.len()).find(|k| drawn(*k).iter().any(|t| t.0 == title && t.2 > 4.0)).unwrap();
+        let entry = first.iter().find(|t| t.0 == title && t.2 < 4.0).unwrap_or_else(|| panic!("{title} not in the contents"));
+        let number = first.iter().find(|t| t.1[1] == entry.1[1] && t.0 != title).unwrap();
+        assert_eq!(number.0, (on + 1).to_string(), "{title}");
+    }
+    assert!(pages.len() > 1 && drawn(1).iter().any(|t| t.0 == d.title), "a running header after the first page");
+    let pdf = documents_pdf(&m, &DOCUMENTS, Metric, &text).unwrap();
+    let pdf = String::from_utf8_lossy(&pdf);
+    let chapters: usize = DOCUMENTS
+        .iter()
+        .map(|k| document(&m, k, Metric, &text).unwrap())
+        .map(|d| d.sections.len() + usize::from(!d.gaps().is_empty()))
+        .sum();
+    assert_eq!(pdf.matches("/Subtype /Link").count(), chapters, "every entry leads to its chapter");
 }
