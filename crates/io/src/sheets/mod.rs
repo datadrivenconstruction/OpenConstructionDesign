@@ -1020,7 +1020,18 @@ pub fn compose_stamped(
                     pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));
                 }
                 ViewPrim::Annot { tier, geom, .. } => {
-                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
+                    let spot = matches!(geom, ddc_model::DimGeom::Spot { .. });
+                    for mut t in actx.draw(&mut pen, &tf, *tier, geom) {
+                        if !spot {
+                            pending.push(t);
+                            continue;
+                        }
+                        // a height mark keeps clear of the level marks: over its leader, else left of its tick
+                        let (r, h) = (t.rect(), t.h);
+                        let left = -(r[2] - r[0]) - 1.6 * h;
+                        t.moves = vec![[0.0, 0.0], [0.0, h], [0.0, 1.6 * h], [left, 0.0], [left, h]];
+                        heights.push(t);
+                    }
                 }
                 ViewPrim::Measure { a, b, value, unit, reason, .. } => {
                     let (pa, pb) = (tf(*a), tf(*b));
