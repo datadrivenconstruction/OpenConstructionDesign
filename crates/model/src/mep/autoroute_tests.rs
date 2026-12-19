@@ -3,7 +3,7 @@
 use std::f64::consts::PI;
 use std::time::Instant;
 
-use super::autoroute::{one_cut, within};
+use super::autoroute::within;
 use super::*;
 use crate::{CompSpec, LayerSpec, OpeningSpec, SlabSpec, WallSpec};
 
@@ -1078,18 +1078,6 @@ fn a_cut_over_a_bend_of_the_outline_notches_it() {
         .map(|p| v2(p.0, p.1));
     let m = v2(5.0, 0.03);
     assert_eq!(within(&thin, &[], m, m - v2(r, r), m + v2(r, r)), None);
-}
-
-/// Two cuts at the ends of a strip between the outline and an opening drawn into it are each
-/// fine; their box would cut the strip through and is no cut.
-#[test]
-fn the_box_of_two_cuts_is_one_cut_only_where_the_slab_takes_it() {
-    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (6.0, 8.0), (6.0, 0.757), (3.0, 0.757), (3.0, 8.0), (0.0, 8.0)]
-        .map(|p| v2(p.0, p.1));
-    let (a, b) = ([2.94, 3.06, 0.3, 0.42], [5.94, 6.06, 0.3, 0.42]);
-    assert!(one_cut(&ring, &[], a) && one_cut(&ring, &[], b));
-    assert!(!one_cut(&ring, &[], [a[0], b[1], 0.0, 1.0]), "the box splits the slab");
-    assert!(one_cut(&ring, &[], [a[0], a[1], 0.3, 0.5]));
 }
 
 /// Beams right across a hall close its bays to each other: heads hung under the beams are fed

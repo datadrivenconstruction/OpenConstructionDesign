@@ -2747,15 +2747,14 @@ fn finish(site: &Site, out: &mut Planned) {
         }
     }
     // union of overlapping rectangles, per host
-    let merge_if = |v: &mut Vec<(i64, [f64; 4])>, may: &dyn Fn(i64, [f64; 4]) -> bool| loop {
+    let merge4 = |v: &mut Vec<(i64, [f64; 4])>| loop {
         let mut done = true;
         'o: for i in 0..v.len() {
             for j in i + 1..v.len() {
                 let (a, b) = (v[i].1, v[j].1);
                 let meet = a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3];
-                let u = [a[0].min(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].max(b[3])];
-                if v[i].0 == v[j].0 && meet && may(v[i].0, u) {
-                    v[i].1 = u;
+                if v[i].0 == v[j].0 && meet {
+                    v[i].1 = [a[0].min(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].max(b[3])];
                     v.remove(j);
                     done = false;
                     break 'o;
@@ -2766,14 +2765,12 @@ fn finish(site: &Site, out: &mut Planned) {
             break;
         }
     };
-    merge_if(&mut sleeves, &|_, _| true);
+    merge4(&mut sleeves);
     let mut hv: Vec<(i64, [f64; 4])> = holes
         .into_iter()
         .map(|(id, lo, hi)| (id, [lo.x, hi.x, lo.y, hi.y]))
         .collect();
-    // two cuts are one only where their box is itself a cut the slab takes: boxes of cuts along
-    // an outline's bends would otherwise grow over the whole slab
-    merge_if(&mut hv, &|id, u| site.slabs.iter().find(|s| s.id == id).is_some_and(|s| one_cut(&s.ring, &s.holes, u)));
+    merge4(&mut hv);
     for (wall, [u0, u1, z0, z1]) in sleeves {
         let w = site.walls.iter().find(|w| w.id == wall);
         let base = w.map_or(0.0, |w| w.z0);
@@ -2795,12 +2792,6 @@ fn finish(site: &Site, out: &mut Planned) {
     }
     out.metrics.sleeves = out.build.sleeves.len();
     out.metrics.holes = out.build.holes.len();
-}
-
-/// The box `u` (x0, x1, y0, y1) is a cut the slab takes as it is.
-pub(super) fn one_cut(ring: &[V2], holes: &[(V2, V2)], u: [f64; 4]) -> bool {
-    let (lo, hi) = (v2(u[0], u[2]), v2(u[1], u[3]));
-    within(ring, holes, v2((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0), lo, hi) == Some((lo, hi))
 }
 
 /// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
