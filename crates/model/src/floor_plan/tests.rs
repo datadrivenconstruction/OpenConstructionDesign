@@ -211,7 +211,7 @@ fn what_does_not_fit_is_refused_with_its_size() {
     assert!(e.contains("storey 0 asks") && e.contains("m2 too much"), "{e}");
     let e = propose(&brief(&json!({ "outline": [[0, 0], [30, 0], [30, 3], [0, 3]], "rooms": [{ "name": "Office", "use": "office", "area": 20 }] })), 1, &|| false)
         .expect_err("a strip 3 m deep");
-    assert!(e.contains("no 1.8 m corridor"), "{e}");
+    assert!(e.contains("no 1.8 m corridor") && e.contains("outline of 90 m2"), "{e}");
 }
 
 #[test]
@@ -341,11 +341,33 @@ fn flaws_of(s: &Storey, gross: Option<f64>) -> Vec<String> {
     bad
 }
 
-/// Outlines of every kind with their name: bends from -60 to 60 degrees with wings of different
-/// length and depth, steps, ring sectors, bars with one bulging side.
+/// Outlines of every kind with their name: rectangles, L, T and U, also turned and with a small step,
+/// bends from -60 to 60 degrees with wings of different length and depth, steps, bays, notches,
+/// ring sectors, bars with one bulging side.
 fn outlines() -> Vec<(String, Vec<Vec<f64>>)> {
     let mut out = vec![];
     let r2 = |v: f64| (v * 100.0).round() / 100.0;
+    let plain: [(&str, &[(f64, f64)]); 12] = [
+        ("rectangle 18 x 12", &[(0.0, 0.0), (18.0, 0.0), (18.0, 12.0), (0.0, 12.0)]),
+        ("rectangle 30 x 9.5", &[(0.0, 0.0), (30.0, 0.0), (30.0, 9.5), (0.0, 9.5)]),
+        ("rectangle 52 x 14", &[(0.0, 0.0), (52.0, 0.0), (52.0, 14.0), (0.0, 14.0)]),
+        ("rectangle 26 x 24", &[(0.0, 0.0), (26.0, 0.0), (26.0, 24.0), (0.0, 24.0)]),
+        ("L 30 x 28", &[(0.0, 0.0), (30.0, 0.0), (30.0, 12.5), (13.0, 12.5), (13.0, 28.0), (0.0, 28.0)]),
+        ("L 22 x 40", &[(0.0, 0.0), (22.0, 0.0), (22.0, 14.0), (12.0, 14.0), (12.0, 40.0), (0.0, 40.0)]),
+        ("T", &[(0.0, 0.0), (44.0, 0.0), (44.0, 13.0), (28.5, 13.0), (28.5, 29.0), (15.5, 29.0), (15.5, 13.0), (0.0, 13.0)]),
+        ("T to one side", &[(0.0, 0.0), (38.0, 0.0), (38.0, 12.0), (33.0, 12.0), (33.0, 24.0), (19.0, 24.0), (19.0, 12.0), (0.0, 12.0)]),
+        ("U", &[(0.0, 0.0), (44.0, 0.0), (44.0, 28.0), (31.5, 28.0), (31.5, 13.0), (12.5, 13.0), (12.5, 28.0), (0.0, 28.0)]),
+        ("U with unequal arms", &[(0.0, 0.0), (48.0, 0.0), (48.0, 22.0), (34.0, 22.0), (34.0, 12.0), (12.0, 12.0), (12.0, 32.0), (0.0, 32.0)]),
+        ("L with a step", &[(0.0, 0.0), (20.0, 0.0), (20.0, 0.2), (34.0, 0.2), (34.0, 12.7), (13.0, 12.7), (13.0, 28.0), (0.0, 28.0)]),
+        ("T with a notch", &[(0.0, 0.0), (8.0, 0.0), (8.0, 1.0), (13.0, 1.0), (13.0, 0.0), (44.0, 0.0), (44.0, 13.0), (28.5, 13.0), (28.5, 27.0), (15.5, 27.0), (15.5, 13.0), (0.0, 13.0)]),
+    ];
+    for (name, ring) in plain {
+        for deg in [0.0f64, 17.0, 45.0] {
+            let (s, c) = deg.to_radians().sin_cos();
+            let ring = ring.iter().map(|p| vec![r2(p.0 * c - p.1 * s), r2(p.0 * s + p.1 * c)]).collect();
+            out.push((format!("{name} turned by {deg}"), ring));
+        }
+    }
     for deg in [-60.0f64, -52.0, -45.0, -37.0, -30.0, -24.0, -20.0, -15.0, -11.0, -7.0, -4.0, 3.0, 5.0, 9.0, 13.0, 18.0, 22.0, 27.0, 33.0, 41.0, 48.0, 60.0] {
         for (d1, d2) in [(13.0, 13.0), (12.6, 14.1), (14.3, 12.0)] {
             for (l, m) in [(24.3, 21.7), (17.2, 33.0)] {
@@ -405,8 +427,8 @@ fn walls_and_openings_are_clean_on_every_outline() {
         }
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
-    // (job, problems; none: no plan)
-    let done: std::sync::Mutex<Vec<(usize, Option<Vec<String>>)>> = std::sync::Mutex::new(vec![]);
+    // (job, its problems, or why there is no plan)
+    let done: std::sync::Mutex<Vec<(usize, Result<Vec<String>, String>)>> = std::sync::Mutex::new(vec![]);
     std::thread::scope(|s| {
         for _ in 0..4 {
             s.spawn(|| loop {
@@ -414,22 +436,24 @@ fn walls_and_openings_are_clean_on_every_outline() {
                 let Some((_, v)) = jobs.get(i) else { break };
                 let r = std::panic::catch_unwind(|| {
                     let b = brief(v);
-                    let p = quick(&b)?;
+                    let Some(p) = quick(&b) else {
+                        return Err(propose(&b, 1, &|| false).err().unwrap_or_default());
+                    };
                     let straight = p.brief.outline.iter().all(|q| q.len() < 3);
-                    Some(flaws_of(&p.drawn.storeys[0], straight.then(|| gross_of(&p.brief))))
+                    Ok(flaws_of(&p.drawn.storeys[0], straight.then(|| gross_of(&p.brief))))
                 });
-                let r = r.unwrap_or_else(|_| Some(vec!["the planner panicked".into()]));
+                let r = r.unwrap_or_else(|_| Ok(vec!["the planner panicked".into()]));
                 done.lock().expect("results").push((i, r));
             });
         }
     });
     let mut done = done.into_inner().expect("results");
     done.sort_by_key(|d| d.0);
-    let none: Vec<&str> = done.iter().filter(|d| d.1.is_none()).map(|d| jobs[d.0].0.as_str()).collect();
-    let bad: Vec<String> = done.iter().filter_map(|d| d.1.as_ref().filter(|b| !b.is_empty()).map(|b| format!("{}: {}", jobs[d.0].0, b.join("; ")))).collect();
+    let none: Vec<String> = done.iter().filter_map(|d| d.1.as_ref().err().map(|e| format!("{}: {e}", jobs[d.0].0))).collect();
+    let bad: Vec<String> = done.iter().filter_map(|d| d.1.as_ref().ok().filter(|b| !b.is_empty()).map(|b| format!("{}: {}", jobs[d.0].0, b.join("; ")))).collect();
     log(&format!("SHAPES {} outlines, {} without a plan, {} with flaws", jobs.len(), none.len(), bad.len()));
     none.iter().for_each(|n| log(&format!("SHAPES no plan: {n}")));
     bad.iter().for_each(|b| log(&format!("SHAPES bad: {b}")));
     assert!(bad.is_empty(), "{} of {} outlines:\n{}", bad.len(), jobs.len(), bad.join("\n"));
-    assert!(none.len() * 5 <= jobs.len(), "{} of {} without a plan:\n{}", none.len(), jobs.len(), none.join("\n"));
+    assert!(none.is_empty(), "{} of {} without a plan:\n{}", none.len(), jobs.len(), none.join("\n"));
 }
