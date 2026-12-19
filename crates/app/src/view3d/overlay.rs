@@ -123,6 +123,7 @@ pub fn show(
                             &tip,
                         );
                         if b.clicked() {
+                            super::focus::leave(v);
                             v.nav.style = s;
                         }
                     }
@@ -233,12 +234,13 @@ pub fn show(
         esc,
         crate::ui_kit::canvas_owns_keys(&ctx),
     ) {
-        v.nav.temp = None;
+        super::focus::clear_temp(v);
     }
-    if let Some(t) = v.nav.temp.clone() {
+    rects.extend(super::focus::show(v, &ctx, id.with("v3d_focus"), rect, scene));
+    if let Some(t) = v.nav.temp.clone().filter(|t| !matches!(t, TempCats::Focus(_))) {
         let (key, set) = match &t {
             TempCats::Hide(s) => ("v3d.temp.hide", s),
-            TempCats::Isolate(s) => ("v3d.temp.isolate", s),
+            TempCats::Isolate(s) | TempCats::Focus(s) => ("v3d.temp.isolate", s),
         };
         let names: Vec<String> = set
             .iter()
@@ -607,6 +609,7 @@ pub(crate) enum PanelKind {
     Box,
     Views,
     Graphics,
+    Focus,
 }
 
 /// One panel of the 3D view drawn headless in light or dark; `views` are the saved views.
@@ -657,12 +660,23 @@ pub(crate) fn panel_probe(
                         egui::Frame::menu(ui.style()).show(ui, |ui| views_body(&mut v, ui, &t));
                     }
                     PanelKind::Graphics => {}
+                    PanelKind::Focus => {
+                        v.nav.focus_info.legend = vec![
+                            ([0, 112, 192], cat.t("mep.kind.supply_air")),
+                            ([192, 0, 0], cat.t("mep.kind.heating")),
+                        ];
+                        v.nav.focus_info.storeys = super::focus::storeys(
+                            views.iter().enumerate().map(|(i, n)| (i as i64, n.to_string(), i as f64 * 3.0)).collect(),
+                        );
+                        let dark = v.dark;
+                        frame(dark).show(ui, |ui| super::focus::body(&mut v, ui, &scene));
+                    }
                 }
             });
         });
     }
     // the box is a bare area on a plate, not a window: its room is the plate less its margin
-    if kind == PanelKind::Box {
+    if matches!(kind, PanelKind::Box | PanelKind::Focus) {
         last.inner = egui::AreaState::load(&ctx, id).map(|a| a.rect().shrink(space::XS));
     }
     // the views list is a menu: its room is the menu frame less the menu margin
@@ -764,7 +778,7 @@ mod tests {
         let views = [long, ru, "N", "Plan"];
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
-            for kind in [PanelKind::Box, PanelKind::Views, PanelKind::Graphics] {
+            for kind in [PanelKind::Box, PanelKind::Views, PanelKind::Graphics, PanelKind::Focus] {
                 for light in [false, true] {
                     let p = panel_probe(&cat, kind, light, &views);
                     let tag = format!("{kind:?} {lang:?} light={light}");

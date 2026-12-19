@@ -100,6 +100,26 @@ pub fn cat_index(cat: &str) -> u8 {
         .map_or(0, |i| i as u8 + 1)
 }
 
+/// Name of the category number `i` in the view's rules; None outside them.
+pub fn cat_name(i: u8) -> Option<&'static str> {
+    match i {
+        super::focus::CAT_EQUIPMENT | super::focus::CAT_SMALL => Some("other"),
+        _ => CATS.get(usize::from(i).checked_sub(1)?).copied(),
+    }
+}
+
+/// Category number of a scene body: the one its maker put into the tag, else by element and tag.
+/// On another level a colour alone does not make a service: painted walls and door hardware have
+/// one too, and the runs carry their number.
+fn cat_no(ed: &Editor, element: u32, tag: u32) -> u8 {
+    let own = (tag & ddc_render::renderer::CAT_MASK) >> 24;
+    if own != 0 && tag & 0x8000_0000 == 0 {
+        return own as u8;
+    }
+    let lost = element == crate::editor::levels::OTHER_LEVEL && tag & 0xC000_0000 == 0x4000_0000;
+    cat_index(if lost { "other" } else { element_category(ed, element, tag) })
+}
+
 /// Mesh category: from the pick element, otherwise from the tag (other levels, networks).
 pub fn mesh_category(ed: &Editor, m: &SceneMesh) -> &'static str {
     element_category(ed, m.element, m.tag)
@@ -136,10 +156,10 @@ pub fn tag_category(tag: u32) -> &'static str {
 
 /// Scene category indices: meshes, then instance groups (by first placement).
 pub fn categories(ed: &Editor, s: &Scene) -> Vec<u8> {
-    let meshes = s.meshes.iter().map(|m| cat_index(mesh_category(ed, m)));
+    let meshes = s.meshes.iter().map(|m| cat_no(ed, m.element, m.tag));
     let groups = s.instanced.iter().map(|g| {
         let e = g.inst.first().map_or(u32::MAX, |i| i.element);
-        cat_index(element_category(ed, e, g.proto.tag))
+        cat_no(ed, e, g.proto.tag)
     });
     meshes.chain(groups).collect()
 }

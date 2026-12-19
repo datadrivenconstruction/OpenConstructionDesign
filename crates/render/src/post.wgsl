@@ -135,11 +135,27 @@ fn fs_resolve(i: FOut) -> @location(0) vec4<f32> {
     return mix(prev, c, 1.0 / (u.post.z + 1.0));
 }
 
+// Outline of the whole building between its ghosts and the empty background: the pixel just
+// outside, inked by how much its neighbours cover.
+fn ghost_outline(c: vec4<f32>, ip: vec2<i32>) -> vec4<f32> {
+    let w = max(i32(round(u.look.x)), 1);
+    let hi = vec2<i32>(textureDimensions(frame_tex)) - vec2<i32>(1);
+    let z = vec2<i32>(0);
+    let a = max(max(textureLoad(frame_tex, clamp(ip + vec2<i32>(w, 0), z, hi), 0).a,
+                    textureLoad(frame_tex, clamp(ip - vec2<i32>(w, 0), z, hi), 0).a),
+                max(textureLoad(frame_tex, clamp(ip + vec2<i32>(0, w), z, hi), 0).a,
+                    textureLoad(frame_tex, clamp(ip - vec2<i32>(0, w), z, hi), 0).a));
+    let k = smoothstep(0.02, 0.05, a) * 0.6;
+    let ink = mix(vec3<f32>(0.30, 0.33, 0.38), vec3<f32>(0.50, 0.55, 0.62), u.params.x);
+    return vec4<f32>(c.rgb + ink * k, c.a + k);
+}
+
 fn composite(i: FOut) -> vec4<f32> {
     let c0 = textureSampleLevel(frame_tex, frame_smp, i.uv, 0.0);
     let ip = vec2<i32>(i.uv * u.view.xy);
     var c = c0;
     if (u.look.w > 0.5) { c = smooth_edges(c0, ip); }
+    if (u.fx.y > 0.5 && c0.a < 0.02 && ghosts_on()) { return ghost_outline(c, ip); }
     let d = depth_px(ip);
     if (c0.a < 0.99 || d <= 0.0 || u.fx.y < 0.5) { return c; }
     let w = max(i32(round(u.look.x)), 1);

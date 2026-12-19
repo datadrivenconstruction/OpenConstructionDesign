@@ -40,3 +40,7 @@ strip = "debuginfo"
 inherits = "release"
 overflow-checks = true
 debug-assertions = true
+
+[profile.dev]
+opt-level = 2
+debug = false

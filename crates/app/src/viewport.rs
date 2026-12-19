@@ -370,7 +370,7 @@ impl Viewport {
             )
             .with_quality(self.nav.quality(Quality::High))
             .with_clip(self.section_box)
-            .with_style(self.nav.style)
+            .with_style(self.nav.drawn_style())
             .with_categories(&cov)
             .with_caps_hidden(self.nav.deco.caps_stale);
         let u = match self.sun {
@@ -378,7 +378,7 @@ impl Viewport {
             None => u,
         };
         // the realistic style takes its light from the sky of the sun's height
-        let u = match (self.nav.style == ddc_render::VisualStyle::Realistic, self.sky, self.sun) {
+        let u = match (self.nav.drawn_style() == ddc_render::VisualStyle::Realistic, self.sky, self.sun) {
             (false, ..) => u,
             (true, Some(p), Some(_)) => u.with_atmosphere(p.atmosphere()).with_painted_sky(true),
             (true, Some(p), None) => u.with_sky_preset(p).with_painted_sky(true),
@@ -392,7 +392,7 @@ impl Viewport {
         }
         let fx = self
             .gfx
-            .frame(dt_ms, jumped || resp.dragged(), self.nav.style)
+            .frame(dt_ms, jumped || resp.dragged(), self.nav.drawn_style())
             .map(|f| self.render.apply(f));
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());

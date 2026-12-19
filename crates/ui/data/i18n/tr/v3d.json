@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Parlak noktalarda ışıma",
  "v3d.render.quality": "Kalite",
  "v3d.render.fast": "Hızlı",
- "v3d.render.high": "Yüksek"
+ "v3d.render.high": "Yüksek",
+ "cmd.view.services_3d": "3B'de bina tesisatı",
+ "v3d.focus.imported": "İçe aktarılan tesisat"
 }

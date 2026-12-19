@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glød om højlys",
  "v3d.render.quality": "Kvalitet",
  "v3d.render.fast": "Hurtig",
- "v3d.render.high": "Høj"
+ "v3d.render.high": "Høj",
+ "cmd.view.services_3d": "Installationer i 3D",
+ "v3d.focus.imported": "Importerede installationer"
 }

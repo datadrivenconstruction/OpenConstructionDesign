@@ -62,6 +62,7 @@ enum Act {
     ShowComp(i64),
     OpenCircuits,
     OpenHvac,
+    Show3d,
 }
 
 fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
@@ -173,6 +174,9 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
             }
             Act::OpenCircuits => app.circuit_edit.open = true,
             Act::OpenHvac => app.hvac_values.open = true,
+            Act::Show3d => {
+                app.run("view.services_3d");
+            }
             Act::ShowRun(run) => {
                 if let Ok(s) = app.ed.model.mep_run(run) {
                     app.ed.set_level(s.level);
@@ -323,6 +327,10 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
         let tip = cat.t("hvac_values.open_tip");
         if Button::secondary(&cat.t("hvac_values.open")).tooltip(&tip, "").show(ui, th).clicked() {
             acts.push(Act::OpenHvac);
+        }
+        let tip = cat.t("cmd.view.services_3d.desc");
+        if Button::secondary(&cat.t("cmd.view.services_3d")).tooltip(&tip, "").show(ui, th).clicked() {
+            acts.push(Act::Show3d);
         }
     });
     if let Some(m) = &w.msg {

@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Hanya menampilkan sementara kategori elemen yang dipilih di 3D.",
  "cmd.view.reveal_3d.desc": "Memulihkan setiap kategori yang disembunyikan sementara di 3D.",
  "cmd.view.orbit_center.desc": "Seret orbit berputar mengelilingi pusat model, bukan titik di bawah kursor, sehingga model tetap terlihat.",
- "cmd.view.orbit_auto.desc": "Kamera mengelilingi model sendiri, untuk presentasi. Jalankan lagi untuk berhenti."
+ "cmd.view.orbit_auto.desc": "Kamera mengelilingi model sendiri, untuk presentasi. Jalankan lagi untuk berhenti.",
+ "cmd.view.services_3d.desc": "Menampilkan instalasi bangunan dalam warna sistemnya dan bangunan di sekitarnya sebagai bayangan pucat; perabot disembunyikan. Jalankan lagi untuk kembali."
 }

@@ -581,6 +581,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.section_box_fit` | view |  | fit section box |
 | `view.section_caps` | view |  | toggle section caps |
 | `view.section_here` | nav |  | section view at the cursor |
+| `view.services_3d` | view |  | services solid in system colours, the rest a ghost, toggle |
 | `view.section_plane` | view |  | toggle temporary 3D section plane |
 | `view.sheet` | dialog |  | opens new sheet dialog |
 | `view.sheet_duplicate` | api | `create_views:duplicate_sheet` | duplicate active sheet with views |

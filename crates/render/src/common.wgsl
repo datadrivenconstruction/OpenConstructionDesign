@@ -14,7 +14,7 @@ struct U {
     clip_max: vec4<f32>,
     view: vec4<f32>,        // xy: frame size in pixels, z: shading-frame divisor, w: ground level
     style: vec4<f32>,       // x: style 0 shaded/1 colours/2 hidden lines/3 wireframe/4 x-ray, y: x-ray coverage, z: no fills, w: ortho eye offset
-    cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27)
+    cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27); below 0: a ghost of that opacity
     sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
     post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky; y: bloom share, z: accumulation sample, w: sun radius
     fx: vec4<f32>,          // x: edges of unselected chunks, y: silhouette, w: surface detail
@@ -104,7 +104,13 @@ fn cat_cov(tag: u32) -> f32 {
     return u.cats[k >> 2u][k & 3u];
 }
 
-// vertex is not drawn: category hidden or section fill disabled
+// some category is drawn as a ghost (`TempCats::Focus`)
+fn ghosts_on() -> bool {
+    let z = vec4<f32>(0.0);
+    return any(u.cats[0] < z) || any(u.cats[1] < z) || any(u.cats[2] < z) || any(u.cats[3] < z);
+}
+
+// vertex is not drawn: category hidden (a ghost has its own pass) or section fill disabled
 fn vertex_hidden(tag: u32) -> bool {
     return cat_cov(tag) <= 0.0 || (u.style.z > 0.5 && (tag & 0xF0000000u) == 0x10000000u);
 }

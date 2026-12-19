@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "3D'de yalnızca seçili öğenin kategorisini geçici olarak gösterir.",
  "cmd.view.reveal_3d.desc": "3D'de geçici olarak gizlenmiş tüm kategorileri geri getirir.",
  "cmd.view.orbit_center.desc": "Yörünge sürüklemesi imlecin altındaki nokta yerine modelin merkezi etrafında döner, böylece model görünümde kalır.",
- "cmd.view.orbit_auto.desc": "Kamera sunumlar için modelin etrafında kendiliğinden döner. Durdurmak için tekrar çalıştırın."
+ "cmd.view.orbit_auto.desc": "Kamera sunumlar için modelin etrafında kendiliğinden döner. Durdurmak için tekrar çalıştırın.",
+ "cmd.view.services_3d.desc": "Bina tesisatını sistem renkleriyle, çevresindeki binayı soluk bir gölge olarak gösterir; mobilyalar gizlenir. Geri dönmek için yeniden çalıştırın."
 }

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "উজ্জ্বল অংশের চারপাশে আভা",
  "v3d.render.quality": "মান",
  "v3d.render.fast": "দ্রুত",
- "v3d.render.high": "উচ্চ"
+ "v3d.render.high": "উচ্চ",
+ "cmd.view.services_3d": "3D-তে ভবনের পরিষেবা",
+ "v3d.focus.imported": "আমদানি করা পরিষেবা"
 }

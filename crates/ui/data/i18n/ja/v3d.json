@@ -79,5 +79,7 @@
  "v3d.render.bloom": "ハイライトのグロー",
  "v3d.render.quality": "品質",
  "v3d.render.fast": "高速",
- "v3d.render.high": "高品質"
+ "v3d.render.high": "高品質",
+ "cmd.view.services_3d": "3D で設備を表示",
+ "v3d.focus.imported": "読み込んだ設備"
 }

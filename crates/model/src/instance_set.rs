@@ -7,6 +7,7 @@
 use ddc_geom::instance::Place;
 use rusqlite::{Connection, Row};
 
+use crate::discipline::Role;
 use crate::meshcache::{f32_of, idx_of};
 use crate::{Error, Model};
 
@@ -15,6 +16,8 @@ pub struct InstRow {
     pub mesh: i64,
     pub proto: i64,
     pub level: Option<i64>,
+    /// Service, building or small part, by the category the body came with.
+    pub role: Role,
     pub place: Place,
 }
 
@@ -77,13 +80,20 @@ fn levels_of(r: &Row) -> rusqlite::Result<Vec<InstLevel>> {
 /// so the limit hits the few heavy shapes first and every placement still has geometry.
 fn read(db: &Connection, max_bytes: u64) -> Result<InstanceSet, Error> {
     let mut st = db.prepare(
-        "SELECT g.mesh, g.proto, m.level, g.c, g.s, g.tx, g.ty, g.tz \
+        "SELECT g.mesh, g.proto, m.level, g.c, g.s, g.tx, g.ty, g.tz, m.category \
          FROM mesh_geo g JOIN mesh m ON m.id=g.mesh \
          WHERE g.proto IS NOT NULL ORDER BY g.proto, g.mesh",
     )?;
+    let mut roles: std::collections::HashMap<String, Role> = Default::default();
     let rows = st
         .query_map([], |r| {
+            let class = r.get_ref(8)?.as_str().unwrap_or_default();
+            let role = match roles.get(class) {
+                Some(k) => *k,
+                None => *roles.entry(class.to_string()).or_insert(Role::of_class(class)),
+            };
             Ok(InstRow {
+                role,
                 mesh: r.get(0)?,
                 proto: r.get(1)?,
                 level: r.get(2)?,

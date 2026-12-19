@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Liwanag sa paligid ng kinang",
  "v3d.render.quality": "Kalidad",
  "v3d.render.fast": "Mabilis",
- "v3d.render.high": "Mataas"
+ "v3d.render.high": "Mataas",
+ "cmd.view.services_3d": "Mga serbisyo ng gusali sa 3D",
+ "v3d.focus.imported": "Mga in-import na serbisyo"
 }

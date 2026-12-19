@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Свечение вокруг бликов",
  "v3d.render.quality": "Качество",
  "v3d.render.fast": "Быстро",
- "v3d.render.high": "Высокое"
+ "v3d.render.high": "Высокое",
+ "cmd.view.services_3d": "Инженерные сети в 3D",
+ "v3d.focus.imported": "Импортированные сети"
 }

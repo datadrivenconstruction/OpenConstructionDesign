@@ -1,0 +1,17 @@
+size 1600x1000
+ai-demo scene:warehouse+services
+ai-wait 300 10
+ai-apply
+quiet
+run ui.panel.fold.ai_chat
+run view.3d
+wait 2
+run view.style_shaded
+run view.services_3d
+frames 6
+cam -35,-45,45 30,20,3
+frames 30
+shot warehouse_all.png
+cam 30,-32,9 30,20,4
+frames 30
+shot warehouse_side.png

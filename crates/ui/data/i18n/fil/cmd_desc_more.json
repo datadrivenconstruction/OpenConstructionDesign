@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Pansamantalang ipinapakita lang ang kategorya ng napiling elemento sa 3D.",
  "cmd.view.reveal_3d.desc": "Ibinabalik ang lahat ng kategoryang pansamantalang itinago sa 3D.",
  "cmd.view.orbit_center.desc": "Iikot ang orbit drag sa sentro ng modelo sa halip na sa punto sa ilalim ng cursor, kaya nananatili ang modelo sa view.",
- "cmd.view.orbit_auto.desc": "Kusang umiikot ang camera sa modelo, para sa mga presentasyon. Patakbuhin muli para huminto."
+ "cmd.view.orbit_auto.desc": "Kusang umiikot ang camera sa modelo, para sa mga presentasyon. Patakbuhin muli para huminto.",
+ "cmd.view.services_3d.desc": "Ipinapakita ang mga serbisyo ng gusali sa kulay ng kanilang mga sistema at ang gusali sa paligid bilang maputlang anino; nakatago ang muwebles. Patakbuhin muli upang bumalik."
 }
