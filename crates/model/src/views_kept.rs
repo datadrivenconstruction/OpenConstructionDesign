@@ -24,18 +24,19 @@ pub(crate) struct Kept(Mutex<Inner>);
 struct Inner {
     /// Oldest first.
     states: Vec<State>,
-    stock: Option<(Rev, Arc<Stock>)>,
+    stock: Option<(Rev, Arc<Stock>, u64)>,
 }
 
 struct State {
     of: Drawn,
     rev: Rev,
-    views: HashMap<String, Arc<PlanView>>,
+    /// Each view with the stop checks drawing it made.
+    views: HashMap<String, (Arc<PlanView>, u64)>,
 }
 
 impl Inner {
     fn held(&self) -> usize {
-        self.states.iter().flat_map(|s| s.views.values()).map(|v| v.prims.len()).sum()
+        self.states.iter().flat_map(|s| s.views.values()).map(|v| v.0.prims.len()).sum()
     }
 }
 
@@ -58,10 +59,16 @@ impl Model {
             let g = self.kept();
             g.states.iter().find(|s| s.of == of && s.rev == rev).and_then(|s| s.views.get(&key).cloned())
         };
-        if let Some(v) = have {
+        // a kept view hears a stop where drawing it would have
+        if let Some((v, checks)) = have {
+            if ddc_geom::cancel::passed(checks) {
+                return Err(Error::Cancelled);
+            }
             return Ok((*v).clone());
         }
+        let c0 = ddc_geom::cancel::checks();
         let v = draw()?;
+        let checks = ddc_geom::cancel::checks() - c0;
         if ddc_geom::cancel::requested() || v.prims.len() > MOST {
             return Ok(v);
         }
@@ -80,19 +87,25 @@ impl Model {
                 g.states.len() - 1
             }
         };
-        g.states[at].views.insert(key, Arc::new(v.clone()));
+        g.states[at].views.insert(key, (Arc::new(v.clone()), checks));
         Ok(v)
     }
 
     /// What sections look at, gathered by `make` once per model state.
     pub(crate) fn kept_stock(&self, make: impl FnOnce() -> Result<Stock, Error>) -> Result<Arc<Stock>, Error> {
         let rev = self.drawn_rev(Drawn::Bodies);
-        if let Some((_, s)) = self.kept().stock.as_ref().filter(|s| Some(s.0) == rev) {
-            return Ok(s.clone());
+        let have = self.kept().stock.as_ref().filter(|s| Some(s.0) == rev).map(|s| (s.1.clone(), s.2));
+        if let Some((s, checks)) = have {
+            if ddc_geom::cancel::passed(checks) {
+                return Err(Error::Cancelled);
+            }
+            return Ok(s);
         }
+        let c0 = ddc_geom::cancel::checks();
         let s = Arc::new(make()?);
         if let (Some(rev), false) = (rev, ddc_geom::cancel::requested()) {
-            self.kept().stock = Some((rev, s.clone()));
+            let checks = ddc_geom::cancel::checks() - c0;
+            self.kept().stock = Some((rev, s.clone(), checks));
         }
         Ok(s)
     }
