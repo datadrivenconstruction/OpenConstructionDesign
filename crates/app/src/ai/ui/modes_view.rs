@@ -323,46 +323,26 @@ fn chip(ui: &mut Ui, th: &ddc_ui::Theme, b: Button<'_>) -> bool {
 /// No connection and nothing to decide: what the assistant does and the two ways in.
 fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
-    let key = "ai_modes.setup";
     ui.add_space(space::LG);
     centered(ui, |ui| {
         kit::card(ui, th, |ui| {
             ui.set_width(ui.available_width());
+            // keys never go into a page: there is nothing to set up in a browser
+            let page = crate::web_files::in_browser();
             ui.add(
                 egui::Label::new(
-                    RichText::new(cat.t("ai_modes.setup.title"))
+                    RichText::new(cat.t(if page { "ai.state.no_profile" } else { "ai_modes.setup.title" }))
                         .font(th.font(Role::Title))
                         .color(th.c("text.primary")),
                 )
                 .wrap(),
             );
             ui.add_space(space::XS);
-            body_text(ui, th, &cat.t(&format!("{key}.lead")));
-            ui.add_space(space::SM);
-            for i in 1..=3 {
-                ui.horizontal_top(|ui| {
-                    let dot = RichText::new("\u{2022}").color(th.c("accent"));
-                    ui.label(dot.font(th.font(Role::Body)));
-                    body_text(ui, th, &cat.t(&format!("{key}.{i}")));
-                });
+            if page {
+                body_text(ui, th, &cat.t("web_files.ai_off"));
+            } else {
+                setup_ways(ui, cx, acts);
             }
-            ui.add_space(space::MD);
-            ui.horizontal_wrapped(|ui| {
-                if Button::primary(&cat.t("ai_modes.setup.connect")).show(ui, th).clicked() {
-                    acts.push(Action::OpenSettings);
-                }
-                let mcp_label = cat.t("ai_modes.setup.mcp");
-                let mcp = Button::secondary(&mcp_label);
-                // a new line rather than a cut label beside a long connect button
-                if ui.available_size_before_wrap().x < mcp.width(ui, th) {
-                    ui.end_row();
-                }
-                if mcp.show(ui, th).clicked() {
-                    acts.push(Action::McpServer);
-                }
-            });
-            ui.add_space(space::SM);
-            kit::caption(ui, th, &cat.t("ai_modes.setup.privacy"));
             ui.add_space(space::MD);
             kit::caption(ui, th, &cat.t("ai_modes.setup.by_hand"));
             ui.add_space(space::XS);
@@ -372,6 +352,38 @@ fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             }
         });
     });
+}
+
+/// What the assistant does and the two ways to connect it.
+fn setup_ways(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let key = "ai_modes.setup";
+    body_text(ui, th, &cat.t(&format!("{key}.lead")));
+    ui.add_space(space::SM);
+    for i in 1..=3 {
+        ui.horizontal_top(|ui| {
+            let dot = RichText::new("\u{2022}").color(th.c("accent"));
+            ui.label(dot.font(th.font(Role::Body)));
+            body_text(ui, th, &cat.t(&format!("{key}.{i}")));
+        });
+    }
+    ui.add_space(space::MD);
+    ui.horizontal_wrapped(|ui| {
+        if Button::primary(&cat.t("ai_modes.setup.connect")).show(ui, th).clicked() {
+            acts.push(Action::OpenSettings);
+        }
+        let mcp_label = cat.t("ai_modes.setup.mcp");
+        let mcp = Button::secondary(&mcp_label);
+        // a new line rather than a cut label beside a long connect button
+        if ui.available_size_before_wrap().x < mcp.width(ui, th) {
+            ui.end_row();
+        }
+        if mcp.show(ui, th).clicked() {
+            acts.push(Action::McpServer);
+        }
+    });
+    ui.add_space(space::SM);
+    kit::caption(ui, th, &cat.t("ai_modes.setup.privacy"));
 }
 
 fn body_text(ui: &mut Ui, th: &ddc_ui::Theme, text: &str) {

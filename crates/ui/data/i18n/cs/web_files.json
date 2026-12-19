@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} je ve složce stažených souborů. Uschovejte ho: tento soubor je váš projekt.",
+ "web_files.opened": "Otevřeno: {name}",
+ "web_files.read_failed": "{name} nelze přečíst: {why}",
+ "web_files.too_big": "{name} má {size} MB, prohlížeč přijme nejvýše {max} MB. Otevřete ho v programu pro počítač.",
+ "web_files.worker_failed": "Prohlížeč nemá pro tento soubor dost paměti. Otevřete ho v programu pro počítač.",
+ "web_files.ai_off": "AI vyžaduje program pro počítač nebo připojeného hostitele. Otevřete projekt tam.",
+ "web_files.look": "Příprava materiálů a světla"
+}

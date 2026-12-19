@@ -32,37 +32,27 @@ pub use expand::{
 pub(crate) use expand::{extra_f, unflip};
 pub use lower::{Fill, LowerReport, PatLine};
 pub use reader::{
-    read_bytes, read_bytes_with, read_file, read_file_ctl, read_file_with, read_str,
+    read_bytes, read_bytes_with, read_file, read_file_ctl, read_file_part, read_file_with, read_str,
     read_str_with,
 };
 pub use text::{decode_unicode, mtext_lines, mtext_plain, text_plain};
 #[cfg(any(test, feature = "dxf-write"))]
 pub use writer::{check_text_round_trip, write_file, write_string};
 
-/// Reads the solids of the document ahead, on the thread of a job: an import then finds them
-/// ready. `c` counts them and carries the cancel.
-pub fn read_solids(doc: &DxfDocument, c: &crate::job::Progress) -> Result<(), DxfError> {
+pub use crate::acis::Solids;
+
+/// Reads the solids of the document ahead, on the thread of a job: an import finds them ready
+/// as long as the result lives. `c` counts them and carries the cancel.
+pub fn read_solids(doc: &DxfDocument, c: &crate::job::Progress) -> Result<Solids, DxfError> {
+    let lists = || doc.blocks.iter().map(|b| &b.entities).chain(std::iter::once(&doc.entities));
     let all = || {
-        let lists = doc.blocks.iter().map(|b| &b.entities).chain(std::iter::once(&doc.entities));
-        lists.flatten().filter_map(|e| match e {
-            Entity::Unknown(r) if crate::acis::record::is_solid(r) => Some(r),
+        lists().flatten().filter_map(|e| match e {
+            Entity::Unknown(r) if crate::acis::record::is_solid(r) => crate::acis::record::data(r)?.ok(),
             _ => None,
         })
     };
-    let n = all().count() as u64;
-    if n == 0 {
-        return Ok(());
-    }
-    c.set_total(n);
-    for (k, r) in all().enumerate() {
-        if c.is_cancelled() {
-            return Err(DxfError(crate::job::CANCELLED.into()));
-        }
-        c.set(k as u64);
-        crate::acis::record::body(r);
-    }
-    c.set(n);
-    Ok(())
+    let n = lists().flatten().filter(|e| matches!(e, Entity::Unknown(r) if crate::acis::record::is_solid(r))).count();
+    Solids::read(all(), n, c).map_err(DxfError)
 }
 
 /// True when this build includes the native .dwg reader (`src/dwg`, detected by build.rs).

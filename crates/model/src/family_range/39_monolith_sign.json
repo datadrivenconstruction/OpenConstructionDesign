@@ -1,0 +1,25 @@
+{
+ "name": "Free-standing direction sign",
+ "category": "generic",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 700},
+  {"name": "H", "type": "length", "default": 2200},
+  {"name": "T", "type": "length", "default": 120},
+  {"name": "Rows", "type": "int", "default": 5, "min": 1, "max": 10},
+  {"name": "Sign", "type": "material", "default": "Anthracite painted steel"},
+  {"name": "Title", "type": "text", "default": "Building A"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-W/2", "-T/2", "W/2", "T/2"]}, "z": [0, "H"], "mat": "Sign", "detail": "coarse"},
+  {"name": "Body", "extrude": {"rrect": ["-W/2", "-T/2", "W/2", "T/2", 15]}, "z": [60, "H"], "mat": "Sign", "detail": ["medium", "fine"]},
+  {"name": "Shadow", "extrude": {"rect": ["-W/2+30mm", "-T/2+20mm", "W/2-30mm", "T/2-20mm"]}, "z": [0, 60], "material": "Black steel", "detail": ["medium", "fine"]},
+  {"name": "HeaderPanel", "extrude": {"rect": ["-W/2+30mm", "H-380mm", "W/2-30mm", "H-60mm"]}, "z": ["-T/2-3mm", "-T/2+2mm"], "dir": "y", "material": "White plastic", "detail": ["medium", "fine"]},
+  {"name": "RowPanels", "extrude": {"rect": ["-W/2+30mm", "H-400mm-200mm", "W/2-30mm", "H-400mm-20mm"]}, "z": ["-T/2-3mm", "-T/2+2mm"], "dir": "y", "pattern": "array(Rows, 0mm, 0mm, -200mm)", "material": "Light grey plastic", "detail": ["medium", "fine"]},
+  {"name": "Arrows", "extrude": {"poly": [["-W/2+60mm", "H-545mm"], ["-W/2+60mm", "H-475mm"], ["-W/2+115mm", "H-510mm"]]}, "z": ["-T/2-5mm", "-T/2-3mm"], "dir": "y", "pattern": "array(Rows, 0mm, 0mm, -200mm)", "material": "Black plastic", "detail": ["medium", "fine"]},
+  {"name": "Heading", "extrude": {"letters": ["{Title}", 0, "H-220mm", 110, "W-120mm"]}, "z": ["-T/2-3mm", "-T/2-5mm"], "dir": "y", "material": "Black plastic", "detail": ["medium", "fine"]},
+  {"name": "RowTexts", "extrude": {"letters": ["Level {i + 1}", 40, "H-510mm", 60, "W-260mm"]}, "z": ["-T/2-3mm", "-T/2-5mm"], "dir": "y", "pattern": "each(i, Rows) move(0, 0, -i * 200mm)", "material": "Black plastic", "detail": ["medium", "fine"]}
+ ],
+ "sizes": {"params": ["W", "H", "Rows"], "rows": {"H1600": [600, 1600, 4], "H2200": [700, 2200, 6], "H3000": [900, 3000, 10]}}
+}

@@ -178,6 +178,12 @@ pub fn open(a: &mut EditorApp, inst: i64) {
     }
 }
 
+/// The component whose part sizes are shown.
+#[cfg(test)]
+pub(crate) fn shown() -> Option<i64> {
+    WIN.with(|w| w.borrow().as_ref().map(|w| w.inst))
+}
+
 /// Follows undo, other edits and new units; a size being typed keeps its text while its units
 /// stay. The window closes when its element is gone.
 fn follow(a: &EditorApp) {

@@ -11,7 +11,8 @@ use ddc_ui::widgets::{self, Button};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, Vec2};
 
-/// Work that shows its progress in its own window, listed only while that window is closed.
+/// Work that shows its progress in its own window, listed only while that window is closed, and
+/// 3D bodies and sheets built while their view stays usable.
 /// Esc never cancels it: the person cannot see what the key would stop.
 pub struct Quiet {
     pub source: Source,
@@ -33,6 +34,27 @@ pub const QUIET: &[Quiet] = &[
             cancel: |_| crate::deliver::ui::stop(),
         },
         open: |_| crate::deliver::ui::show_again(),
+    },
+    Quiet {
+        source: Source {
+            view: |a| a.ed.big.storeys.view(),
+            cancel: |a| a.ed.big.storeys.cancel(),
+        },
+        open: |a| a.view3d = true,
+    },
+    Quiet {
+        source: Source {
+            view: |a| a.ed.index_job.view(),
+            cancel: |a| a.ed.index_job.cancel(),
+        },
+        open: |_| {},
+    },
+    Quiet {
+        source: Source {
+            view: |_| crate::sheet_view::canvas_job(),
+            cancel: |_| crate::sheet_view::canvas_stop(),
+        },
+        open: |_| {},
     },
 ];
 

@@ -243,6 +243,23 @@ pub fn value_text(k: ConstraintKind, v: Option<f64>, ru: bool, u: Units) -> Opti
     }
 }
 
+/// The badges of the last drawn plan with what they were read for ([`Editor::cache_key`], language, units).
+pub type Kept = std::sync::Mutex<Option<(((u64, u64), bool, Units), std::sync::Arc<Vec<Marker>>)>>;
+
+/// [`markers`], read from the project again only after it, the language or the units changed.
+pub(crate) fn kept_markers(ed: &Editor) -> std::sync::Arc<Vec<Marker>> {
+    let key = (ed.cache_key(), crate::ui_is_ru(), crate::units::active_units());
+    let mut kept = ed.markers_memo.lock().unwrap_or_else(|e| e.into_inner());
+    match kept.as_ref() {
+        Some((k, v)) if *k == key => v.clone(),
+        _ => {
+            let v = std::sync::Arc::new(markers_in(&ed.model, key.1, key.2));
+            *kept = Some((key, v.clone()));
+            v
+        }
+    }
+}
+
 /// Constraint badges in project units and the UI language.
 pub fn markers(m: &Model) -> Vec<Marker> {
     markers_in(m, crate::ui_is_ru(), crate::units::active_units())
@@ -297,9 +314,10 @@ pub fn paint(
     use egui::{pos2, vec2, Color32, FontId, Rect, Stroke, StrokeKind};
     let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-    for mk in markers(&ed.model) {
+    for mk in kept_markers(ed).iter() {
         let gal = mk
             .value
+            .clone()
             .map(|v| painter.layout_no_wrap(v, font.clone(), t.accent));
         let text_w = gal.as_ref().map_or(0.0, |g| g.size().x);
         let line_h = gal.as_ref().map_or(0.0, |g| g.size().y);

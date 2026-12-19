@@ -190,6 +190,14 @@ impl Vis {
                     && !self.range_hides(s)
             }
             Sel::Panel(id, _) => self.base(Sel::Curtain(id)),
+            // the family in a door or window shows with its opening
+            Sel::Comp(id) if ed.fills.contains_key(&id) => {
+                let with = self.visible(ed, Sel::Opening(ed.fills[&id]));
+                match &self.temp {
+                    Temp::Isolate(k) => k.contains(&s) || with,
+                    _ => with && self.base(s),
+                }
+            }
             _ => self.base(s),
         }
     }

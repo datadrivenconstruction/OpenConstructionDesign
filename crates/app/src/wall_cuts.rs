@@ -53,11 +53,13 @@ impl WallCuts {
         }
         let (slabs, bad) = reaching(strips, slabs, height, tol);
         let key = format!("{strips:?}|{prefs:?}|{ops:?}|{slabs:?}|{bad:?}|{height:?}");
-        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(c) = map.get(&key) {
+        let store = || self.map.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(c) = store().get(&key) {
             return c.clone();
         }
+        // unlocked: a worker building storeys shares the store with the window
         let c = Arc::new(compute(strips, prefs, ops, &slabs, bad, height, tol));
+        let mut map = store();
         if map.len() >= KEEP {
             map.clear();
         }

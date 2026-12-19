@@ -79,13 +79,13 @@ impl XlsxLoad {
         let (take_w, dec_w) = (take.clone(), decisions.clone());
         let tx_panic = tx.clone();
         // the worker reads into a copy of the model; the result is applied on the main thread
-        let spawned = crate::jobs::spawn_guarded("xl-load", move || {
+        let spawned = crate::jobs::spawn_or_later("xl-load", move || {
             struct Cleanup(Option<String>);
             impl Drop for Cleanup {
                 fn drop(&mut self) {
                     if let Some(db) = self.0.take() {
                         for suffix in ["", "-wal", "-shm", "-journal"] {
-                            let _ = std::fs::remove_file(format!("{db}{suffix}"));
+                            let _ = ddc_model::fs::remove_file(format!("{db}{suffix}"));
                         }
                     }
                 }

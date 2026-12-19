@@ -24,6 +24,9 @@ on:
         description: only the frame time of the realistic 3D style (software Vulkan)
         type: boolean
         default: false
+      render_before:
+        description: full commit to measure in turn with this one on the same machine (with render_time)
+        default: ""
       big:
         description: only the actions of a 100k-element model through the window frame
         type: boolean
@@ -109,10 +112,25 @@ jobs:
           perf report -i /tmp/p.data --stdio --no-children --percent-limit 1 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-200 | sed 's/^/PROF /'
       - name: frame time of the realistic style (release)
         if: ${{ inputs.render_time }}
-        timeout-minutes: 60
+        timeout-minutes: 90
+        env:
+          BEFORE: ${{ inputs.render_before }}
         run: |
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
-          cargo test -q --release -p ddc-render --lib frame_time_of_the_realistic_style -- --ignored --nocapture 2>&1 | grep -E "RENDER-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+          export CARGO_TARGET_DIR="$PWD/target"
+          build() { (cd "$1" && cargo test --release -p ddc-render --lib --no-run --message-format=json | python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])'); }
+          time_of() { (cd "$2" && "$3" frame_time_of_the_realistic_style --ignored --nocapture 2>&1 | grep -E "RENDER-TIME|test result|panicked|error" | sed "s/^/$1: /"; test ${PIPESTATUS[0]} -eq 0); }
+          # both commits build to the same file name: each binary is copied aside
+          cp "$(build .)" "$RUNNER_TEMP/after"; after="$RUNNER_TEMP/after"
+          if [ -n "$BEFORE" ]; then
+            git fetch -q --depth 1 origin "$BEFORE"
+            git worktree add -q --detach ../before "$BEFORE"
+            cp "$(build ../before)" "$RUNNER_TEMP/before"; before="$RUNNER_TEMP/before"
+            if cmp -s "$before" "$after"; then echo "error: one binary for both commits"; exit 1; fi
+            for k in 1 2; do time_of "before $k" ../before/crates/render "$before"; time_of "after $k" crates/render "$after"; done
+          else
+            time_of after crates/render "$after"
+          fi
       - name: big model actions (release)
         if: ${{ inputs.big }}
         timeout-minutes: 110

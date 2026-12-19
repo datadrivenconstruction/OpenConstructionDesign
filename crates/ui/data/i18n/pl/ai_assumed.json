@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Założono: {values}.",
+ "ai.assumed.dead": "wykończenie {v} kN/m²",
+ "ai.assumed.live": "obciążenie użytkowe {v} kN/m²",
+ "ai.assumed.roof": "dach {v} kN/m²",
+ "ai.assumed.prelim": "Bez obciążeń wiatrem, trzęsieniem ziemi i suwnicą. Wstępnie, inżynier musi to sprawdzić."
+}

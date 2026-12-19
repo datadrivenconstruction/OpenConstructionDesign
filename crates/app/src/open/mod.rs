@@ -84,7 +84,7 @@ fn is_empty(app: &EditorApp) -> bool {
 /// What runs now, for the one busy gate.
 pub fn jobs(app: &EditorApp) -> gate::Jobs {
     gate::Jobs {
-        big: app.big.busy(),
+        big: app.big.busy() || crate::web_io::reading(app).is_some(),
         // a running save counts: replacing the model under it would lose the write
         project: app.project_ui.busy() || crate::save::busy(app),
         import: app.rvt_import_running(),
@@ -302,6 +302,14 @@ fn exec(app: &mut EditorApp, step: Step) -> bool {
             crate::project_ui::request_open(app, path);
         }
         Act::OpenNew => return open_new(app, path),
+        // a model file chosen in the page is read only now, with its own card
+        Act::Add if crate::web_io::unread(&path) => {
+            crate::web_io::read_then(app, vec![path.clone()], move |app, ok| {
+                if ok {
+                    crate::bigfile::start(app, path);
+                }
+            });
+        }
         Act::Add => crate::bigfile::start(app, path),
         Act::Underlay => {
             let mut files = vec![path];

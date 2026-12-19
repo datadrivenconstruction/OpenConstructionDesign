@@ -21,6 +21,8 @@ pub enum Cls {
     Beam,
     Roof,
     Stair,
+    /// Steps above the cut plane (dashed).
+    StairHigh,
     Mep([u8; 3]),
     /// Network axis (dashed).
     MepAxis([u8; 3]),
@@ -60,6 +62,9 @@ pub struct Layer {
     /// Plan labels: ramp slope, zone name.
     pub labels: Vec<(V2, String)>,
 }
+
+/// How far before the first riser the "up" word of a stair stands, m.
+const UP_OFF: f64 = 0.25;
 
 fn p(t: (f64, f64)) -> V2 {
     v2(t.0, t.1)
@@ -170,11 +175,21 @@ impl Layer {
             for o in sp.outline {
                 l.polys.push((Cls::Stair, o, true, sh));
             }
-            for (a, b) in sp.below.into_iter().chain(sp.above) {
+            for (a, b) in sp.below {
                 l.polys.push((Cls::Stair, vec![a, b], false, sh));
             }
-            if sp.arrow.len() > 1 {
-                l.polys.push((Cls::Stair, sp.arrow, false, sh));
+            for (a, b) in sp.above {
+                l.polys.push((Cls::StairHigh, vec![a, b], false, sh));
+            }
+            // a stair cut by the plan goes up from this level; one that arrives is seen whole
+            if let (Some(_), [a, b, ..]) = (sp.cut, &sp.arrow[..]) {
+                let d = *b - *a;
+                l.labels.push((*a - d * (UP_OFF / d.len().max(1e-9)), crate::tr("stair.plan_up", &[])));
+            }
+            for line in [sp.cut.map(Vec::from), sp.head.map(Vec::from), Some(sp.arrow)].into_iter().flatten() {
+                if line.len() > 1 {
+                    l.polys.push((Cls::Stair, line, false, sh));
+                }
             }
         }
         for r in m.mep_plan(level, MepDetail::Double).unwrap_or_default() {

@@ -77,7 +77,8 @@ pub struct FrameUniforms {
     /// Whole selection (`selset`): x ranges in the selection texture (0: `sel.xy` alone
     /// decides), y texels per row, z set generation, w reserved. Set by `Renderer::prepare`.
     pub sel_n: [u32; 4],
-    /// x: sway of foliage, m at 10 m (0 keeps it still), y: time, s. Set by `Renderer::prepare`.
+    /// x: sway of foliage, m at 10 m (0 keeps it still), y: time, s, w: how low a clear sun stands
+    /// (`low_sun`). Set by `Renderer::prepare`.
     pub wind: [f32; 4],
     /// Linear colours of the sky: zenith, horizon (w: haze density, 0 — none), ground. Ambient
     /// light, reflections and haze use them; `with_sky` sets them from the painted background.
@@ -319,6 +320,20 @@ impl FrameUniforms {
         let f = self.post[0] as u32 & !POST_SKY;
         self.post[0] = (f | if on { POST_SKY } else { 0 }) as f32;
         self
+    }
+    /// 1 under a clear painted sky with the sun near the horizon, 0 from mid-morning on and under
+    /// cloud: how far light and shadow part into warm and cool.
+    fn low_sun(&self) -> f32 {
+        if self.post[0] as u32 & POST_SKY == 0 || self.tone[1] > 0.5 {
+            return 0.0;
+        }
+        let ramp = |a: f32, b: f32, x: f32| {
+            let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let [x, y, z, _] = self.light_dir;
+        let up = -z / (x * x + y * y + z * z).sqrt().max(1e-6);
+        (1.0 - ramp(0.12, 0.55, up)) * (1.0 - ramp(0.02, 0.08, self.post[3]))
     }
     /// Visual style of faces (shaded, colours, hidden lines, wireframe, x-ray).
     pub fn with_style(mut self, s: crate::style::VisualStyle) -> Self {
@@ -577,8 +592,35 @@ struct MainSet {
     /// x-ray faces: blended at the style's coverage, no depth write, so what is behind shows evenly
     xray: wgpu::RenderPipeline,
     real: Option<wgpu::RenderPipeline>,
+    /// Extras compiled into `real` and `real_glass`.
+    looks: Looks,
     /// Realistic glass with its glint in linear light; HDR sets only.
     real_glass: Option<wgpu::RenderPipeline>,
+}
+
+#[cfg(feature = "gpu")]
+/// Per-pixel extras of the realistic style as bits, compiled into its shader or left out of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Looks(pub u8);
+
+#[cfg(feature = "gpu")]
+impl Looks {
+    pub(crate) const NONE: Self = Self(0);
+    pub(crate) const ALL: Self = Self(15);
+    /// The switches in realistic.wgsl, bit by bit.
+    pub(crate) const NAMES: [&'static str; 4] = ["LOOK_FINISH", "LOOK_GRAIN", "LOOK_GLOW", "LOOK_BARS"];
+
+    fn of(fx: &FrameFx) -> Self {
+        if fx.looks { Self::ALL } else { Self::NONE }
+    }
+
+    fn apply(self, src: &str) -> String {
+        let mut out = src.to_owned();
+        for (_, name) in Self::NAMES.iter().enumerate().filter(|(k, _)| self.0 >> k & 1 == 0) {
+            out = out.replace(&format!("const {name}: bool = true;"), &format!("const {name}: bool = false;"));
+        }
+        out
+    }
 }
 
 #[cfg(feature = "gpu")]
@@ -796,6 +838,7 @@ impl MainSet {
             ground,
             xray,
             real: None,
+            looks: Looks::NONE,
             real_glass: None,
         }
     }
@@ -860,6 +903,8 @@ impl MainSet {
 pub struct Renderer {
     sets: Vec<MainSet>,
     failed_samples: Vec<(u32, wgpu::TextureFormat)>,
+    /// The last `ensure_set` found its programs still being linked (browser only).
+    linking: bool,
     shader: wgpu::ShaderModule,
     main_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
@@ -871,7 +916,9 @@ pub struct Renderer {
     points_next: Option<crate::points::PointFrame>,
     points: crate::points::PointPass,
     points_drawn: u64,
-    real_module: Option<wgpu::ShaderModule>,
+    real_module: Option<(Looks, wgpu::ShaderModule)>,
+    /// Extras to compile in whatever the level, for measurements.
+    pub(crate) looks: Option<Looks>,
     limits: Limits,
     /// Software rasteriser: no extra per-pixel passes.
     cpu: bool,
@@ -1220,6 +1267,7 @@ impl Renderer {
                     ground: next(),
                     xray: next(),
                     real: None,
+                    looks: Looks::NONE,
                     real_glass: None,
                 });
             }
@@ -1258,6 +1306,7 @@ impl Renderer {
         Self {
             sets: warm_sets,
             failed_samples: vec![],
+            linking: false,
             shader,
             main_layout,
             real_layout,
@@ -1268,6 +1317,7 @@ impl Renderer {
             points: crate::points::PointPass::new(),
             points_drawn: 0,
             real_module: None,
+            looks: None,
             limits,
             cpu: false,
             health,
@@ -1621,9 +1671,15 @@ impl Renderer {
         if self.failed_samples.contains(&(samples, format)) {
             return None;
         }
-        let (set, ok) = scoped(device, wgpu::ErrorFilter::Validation, || {
-            MainSet::build(device, &self.main_layout, &self.shader, samples, format)
+        let built = crate::prelink::staged(&format!("set {samples} {format:?}"), || {
+            scoped(device, wgpu::ErrorFilter::Validation, || {
+                MainSet::build(device, &self.main_layout, &self.shader, samples, format)
+            })
         });
+        let Some((set, ok)) = built else {
+            self.linking = true;
+            return None;
+        };
         if !ok {
             self.failed_samples.push((samples, format));
             return None;
@@ -1633,20 +1689,21 @@ impl Renderer {
     }
 
     /// The realistic pipeline of a set; on failure the style falls back to shaded for good.
-    fn ensure_real(&mut self, device: &wgpu::Device, set: usize) -> bool {
-        if self.sets[set].real.is_some() {
+    fn ensure_real(&mut self, device: &wgpu::Device, set: usize, looks: Looks) -> bool {
+        let looks = self.looks.unwrap_or(looks);
+        if self.sets[set].real.is_some() && self.sets[set].looks == looks {
             return true;
         }
         if !self.limits.realistic {
             return false;
         }
-        if self.real_module.is_none() {
-            let src = format!(
+        if self.real_module.as_ref().is_none_or(|m| m.0 != looks) {
+            let src = looks.apply(&format!(
                 "{}\n{}\n{}",
                 include_str!("common.wgsl"),
                 include_str!("mesh.wgsl"),
                 include_str!("realistic.wgsl")
-            );
+            ));
             let (m, ok) = scoped(device, wgpu::ErrorFilter::Validation, || {
                 device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("ddc-realistic"),
@@ -1658,15 +1715,18 @@ impl Renderer {
                 self.health.realistic_failed = true;
                 return false;
             }
-            self.real_module = Some(m);
+            self.real_module = Some((looks, m));
         }
         let (samples, format) = (self.sets[set].samples, self.sets[set].format);
-        let ((p, glass), ok) = match &self.real_module {
-            Some(module) => scoped(device, wgpu::ErrorFilter::Validation, || {
+        let Some((_, module)) = &self.real_module else {
+            return false;
+        };
+        let built = crate::prelink::staged(&format!("real {samples} {format:?}"), || {
+            scoped(device, wgpu::ErrorFilter::Validation, || {
                 let faces = P {
                     layout: &self.real_layout,
                     module,
-                    entry: ("vs", Some("fs_real")),
+                    entry: ("vs_real", Some("fs_real")),
                     mesh: true,
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     color: Some((format, None)),
@@ -1683,8 +1743,12 @@ impl Renderer {
                     ..faces
                 });
                 (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
-            }),
-            None => return false,
+            })
+        });
+        // shaded until the programs are linked
+        let Some(((p, glass), ok)) = built else {
+            self.unrest();
+            return false;
         };
         if !ok {
             self.limits.realistic = false;
@@ -1692,6 +1756,7 @@ impl Renderer {
             return false;
         }
         self.sets[set].real = Some(p);
+        self.sets[set].looks = looks;
         self.sets[set].real_glass = glass;
         true
     }
@@ -1864,7 +1929,12 @@ impl Renderer {
         let mut tries = 0;
         let key = loop {
             fx = self.limits.apply(asked);
+            self.linking = false;
             if self.ensure_set(device, fx.samples, fmt).is_none() {
+                if self.linking {
+                    self.unrest();
+                    return;
+                }
                 if hdr {
                     // HDR main pipelines refused: from the next frame on the plain path
                     self.hdr_pipes = None;
@@ -1874,6 +1944,10 @@ impl Renderer {
                 self.limits.max_samples = 1;
                 fx.samples = 1;
                 if self.ensure_set(device, 1, fmt).is_none() {
+                    if self.linking {
+                        self.unrest();
+                        return;
+                    }
                     self.health.usable = false;
                     return;
                 }
@@ -1906,7 +1980,7 @@ impl Renderer {
         let Some(set) = self.sets.iter().position(|s| s.samples == key.samples && s.format == key.format()) else {
             return;
         };
-        let real = fx.realistic && self.ensure_real(device, set);
+        let real = fx.realistic && self.ensure_real(device, set, Looks::of(&fx));
         // textures are uploaded only once the realistic style is on screen
         let tex_on = real && fx.textures;
         if tex_on {
@@ -1929,7 +2003,7 @@ impl Renderer {
         if key.samples > 1 && !self.chunks.moving() {
             if let Some(low) = self.ensure_set(device, 1, key.format()) {
                 if real {
-                    self.ensure_real(device, low);
+                    self.ensure_real(device, low, Looks::of(&fx));
                 }
             }
         }
@@ -1982,6 +2056,7 @@ impl Renderer {
         u.tone[2] = 1.0 / levels as f32;
         u.wind = if fx.wind > 0.0 { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
         u.wind[2] = f32::from(u8::from(!fx.relief));
+        u.wind[3] = u.low_sun();
         u.fx = [
             f32::from(u8::from(fx.edges)),
             f32::from(u8::from(fx.contour)),

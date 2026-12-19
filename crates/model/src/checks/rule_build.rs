@@ -160,7 +160,7 @@ impl CheckRule for RoomNoDoor {
         }
         let mut s = Sink::new(out, self.id());
         // the pack only names room kinds; which rooms a door joins is geometry
-        let pack = PackSet::embedded().resolve("generic")?;
+        let pack = PackSet::shipped().resolve("generic")?;
         let f = PlanFacts::from_model(m, &pack)?;
         for (i, r) in f.rooms.iter().enumerate() {
             if r.area < ROOM_MIN_AREA || !w.has("room", r.key.1) || w.level.is_some_and(|l| l != r.level) {

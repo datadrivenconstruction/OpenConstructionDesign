@@ -413,7 +413,7 @@ pub fn save_table<C: ToCell>(
     let ws = wb.add_worksheet();
     ws.set_name(name).map_err(err)?;
     write_table(ws, headers, rows)?;
-    wb.save(path).map_err(err)
+    crate::fsutil::save_book(&mut wb, path).map_err(err)
 }
 
 /// [`save_table`] with a second sheet `info_name` of (field, value) lines about the book; the
@@ -436,7 +436,7 @@ pub fn save_table_with_info<C: ToCell>(
         wi.write_string(r as u32, 0, k).map_err(err)?;
         wi.write_string(r as u32, 1, v).map_err(err)?;
     }
-    wb.save(path).map_err(err)
+    crate::fsutil::save_book(&mut wb, path).map_err(err)
 }
 
 /// A drop-down that offers words without refusing others; skipped when the list is too long.
@@ -492,7 +492,7 @@ pub fn write_template(path: &Path, t: &TemplateText) -> Result<(), String> {
             }
         }
     }
-    crate::fsutil::replace_durably(path, |p| wb.save(p).map_err(err))
+    crate::fsutil::replace_durably(path, |p| crate::fsutil::save_book(&mut wb, p).map_err(err))
 }
 
 /// A report cell.
@@ -580,7 +580,7 @@ pub fn write_report(path: &Path, sheets: &[ReportSheet]) -> Result<(), String> {
         }
         ws.set_freeze_panes(top + 1, 0).map_err(err)?;
     }
-    crate::fsutil::replace_durably(path, |p| wb.save(p).map_err(err))
+    crate::fsutil::replace_durably(path, |p| crate::fsutil::save_book(&mut wb, p).map_err(err))
 }
 
 #[cfg(test)]

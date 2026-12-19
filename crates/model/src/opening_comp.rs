@@ -40,7 +40,8 @@ fn fits(db: &Connection, wall: i64, o: &OpeningSpec) -> Result<i64, Error> {
         .optional()?
         .ok_or_else(|| Error::Invalid(format!("no wall {wall}")))?;
     let len = ddc_geom::arc::axis_length(v2(a.0, a.1), v2(b.0, b.1), bulge);
-    if o.along < -1e-9 || o.along + o.width > len + 1e-9 {
+    let m = crate::walls::arc_and_faces(db, wall)?.map_or(0.0, |(ax, o0, o1)| ax.opening_margin(o.width, o0, o1));
+    if o.along < m - 1e-9 || o.along + o.width > len - m + 1e-9 {
         return invalid(format!("{} {:.3} m wide does not fit wall {wall} (length {len:.3} m)", o.kind, o.width));
     }
     if o.sill + o.height > h + 1e-9 {

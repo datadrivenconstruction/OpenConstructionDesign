@@ -35,7 +35,9 @@ pub mod delete_deps;
 pub mod hist;
 pub mod opening_fill;
 pub mod levels;
+pub(crate) mod index_bg;
 pub(crate) mod level_scenes;
+pub(crate) mod storeys_bg;
 pub mod ops_run;
 pub mod family_swap;
 pub mod wall_mass;
@@ -51,6 +53,8 @@ pub(crate) mod scoped;
 #[cfg(test)]
 mod wall_off_tests;
 mod scoped_more;
+#[cfg(test)]
+mod arc_opening_tests;
 #[cfg(test)]
 mod import_steps;
 pub use cw::{CurtainDefaults, CurtainItem, SlabItem};
@@ -326,8 +330,11 @@ pub struct Editor {
     pub selection: Vec<Sel>,
     /// Openings of the current floor (side/hinges are read from the model).
     pub openings: Vec<Placed>,
-    /// Openings whose fill is a linked component: the plan draws the component, not the symbol.
-    pub opening_filled: std::collections::HashSet<i64>,
+    /// Openings whose fill is a linked component (opening to component): plan and 3D draw the
+    /// component alone.
+    pub opening_filled: HashMap<i64, i64>,
+    /// The same the other way: component to the opening it fills.
+    pub fills: HashMap<i64, i64>,
     /// Detail rules of the model's project: door and window types, railings, roof edges.
     pub detail: ddc_geom::detail::rules::DetailRules,
     /// The "Door/Window" tool is active (otherwise the "Wall" tool in its own mode).
@@ -355,10 +362,14 @@ pub struct Editor {
     pub(crate) loose_rails: crate::status::Kept,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
+    /// The reference drawings that go on sheets and in print.
+    pub(crate) underlays: crate::drawing::sheets::OnSheets,
     /// Grows on every model change (for rebuilding 3D).
     pub revision: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
+    /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
+    pub(crate) markers_memo: crate::constraints_ui::Kept,
     /// Highest revision handed out, also when a level walk put an older one back.
     pub(crate) rev_top: u64,
     /// Curtain walls and floor slabs of the current level, glazing lines in plan.
@@ -402,7 +413,7 @@ pub struct Editor {
     /// snapshot that reads elements per level does not build them.
     pub scene_one_level: bool,
     /// Cut wall bodies by their geometric input, shared by the storeys of a typical floor.
-    pub wall_cuts: crate::wall_cuts::WallCuts,
+    pub wall_cuts: std::sync::Arc<crate::wall_cuts::WallCuts>,
     /// Underlay: wall outlines of the level below (faded); a toggle.
     pub underlay: Vec<Vec<Vec<V2>>>,
     pub underlay_on: bool,
@@ -419,6 +430,8 @@ pub struct Editor {
     pub hosted: crate::rebar_scene::Shown,
     /// The running heavy edit: computed on a worker, applied here as one undo step.
     pub heavy: Option<crate::heavy::Heavy>,
+    /// The recompute index of a large model just opened (`index_bg`).
+    pub(crate) index_job: index_bg::IndexJob,
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
@@ -576,6 +589,7 @@ impl Editor {
             selection: vec![],
             openings: vec![],
             opening_filled: Default::default(),
+            fills: Default::default(),
             detail: Default::default(),
             opening_mode: false,
             otool: OpeningTool::new(),
@@ -589,8 +603,10 @@ impl Editor {
             room_watch: Default::default(),
             loose_rails: Default::default(),
             undo_kept: vec![],
+            underlays: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
+            markers_memo: Default::default(),
             rev_top: 0,
             curtains: vec![],
             slabs: vec![],
@@ -623,6 +639,7 @@ impl Editor {
             struct_fp: Default::default(),
             hosted: Default::default(),
             heavy: None,
+            index_job: Default::default(),
             bg: false,
             undo: vec![],
             redo: vec![],
@@ -678,8 +695,13 @@ impl Editor {
         }
         crate::shell::xlsx_applied::on_model_replaced(&old, &self.model);
         drop(old);
+        // only what opening could not finish: nothing otherwise
+        if let Err(e) = self.model.settle_derived() {
+            self.status = Some(e.to_string());
+        }
         // whatever this is, it is not the open file: Save must not write it there
         self.project.detach(&self.model);
+        self.index_job = Default::default();
         crate::ai::mcp_bridge::on_model_replaced();
         crate::roof_edge_tools::reset();
         self.undo.clear();
@@ -785,11 +807,12 @@ impl Editor {
         let rows = st.query_map([self.level], opening_row)?;
         let openings = rows.collect::<Result<Vec<_>, _>>()?;
         drop(st);
-        let mut st = db.prepare("SELECT opening FROM opening_comp")?;
+        let mut st = db.prepare("SELECT opening, comp FROM opening_comp")?;
         let filled = st
-            .query_map([], |r| r.get::<_, i64>(0))?
-            .collect::<Result<std::collections::HashSet<_>, _>>()?;
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<HashMap<i64, i64>, _>>()?;
         drop(st);
+        self.fills = filled.iter().map(|(o, c)| (*c, *o)).collect();
         self.opening_filled = filled;
         self.detail = opening_fill::rules(&self.model);
         // the drawing type is an index: keep it on the same type if the list shifted
@@ -901,6 +924,7 @@ impl Editor {
                 .type_by_id(w.wall_type)
                 .map_or(0.05, |t| t.thickness() / 2.0),
             run: ddc_geom::arc::axis_length(w.a, w.b, w.bulge),
+            bulge: w.bulge,
         }
     }
 
@@ -916,7 +940,7 @@ impl Editor {
     pub fn opening_symbols(&self) -> Vec<(i64, Symbol)> {
         self.openings
             .iter()
-            .filter(|o| !self.opening_filled.contains(&o.id))
+            .filter(|o| !self.opening_filled.contains_key(&o.id))
             .filter_map(|o| {
                 let h = self.host_of(o.wall)?;
                 let along = match &self.drag {
@@ -1049,6 +1073,7 @@ impl Editor {
     pub fn opening_at(&self, p: V2) -> Option<i64> {
         self.openings.iter().find_map(|o| {
             let h = self.host_of(o.wall)?;
+            let h = h.flat(o.along, o.width);
             let s = h.along_of(p);
             let n = dot(p - h.a, h.normal()).abs();
             let r = self.tool.radius;
@@ -1143,12 +1168,13 @@ impl Editor {
     pub fn opening_fit_along(&self, id: i64, width: f64, height: f64, sill: f64) -> Option<f64> {
         let o = self.opening(id)?;
         let h = self.host_of(o.wall)?;
-        let room = h.len() - width;
-        if !(room >= 0.0) {
+        let m = h.margin(width);
+        let room = h.len() - width - m;
+        if !(room >= m) {
             return None;
         }
         let ty = OpeningType { kind: o.kind, width, height, sill, like: None };
-        let along = o.along.clamp(0.0, room);
+        let along = o.along.clamp(m, room);
         let moved = (along - o.along).abs() > 1e-9;
         (moved && validate(&h, &self.openings, Some(id), along, &ty).is_ok()).then_some(along)
     }
@@ -1352,6 +1378,20 @@ impl Editor {
     fn strip_of(&self, wtype: i64, a: V2, b: V2, base: f64, height: f64, off0: Option<f64>) -> Strip {
         let flags = self.model.wall_layer_flags(wtype).unwrap_or_default();
         self.strip_flags(&flags, wtype, a, b, base, height, off0)
+    }
+
+    /// Shaded colours of the finish layers of a wall type.
+    fn wall_finishes(&self, wt: i64) -> Vec<Option<[u8; 3]>> {
+        let ms = self.model.wall_type_materials(wt).unwrap_or_default();
+        ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
+    }
+
+    /// Face tags of the first (right) and the last (left) layer of a wall type; `None` for a
+    /// single layer, whose cross faces already look like its sides.
+    pub(crate) fn wall_side_tags(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Option<[u32; 2]> {
+        let n = self.type_by_id(wt)?.layers.len();
+        let f = (n > 1).then(|| self.wall_finishes(wt))?;
+        Some([0, n - 1].map(|l| wall_layer_tag(texl, wt, l, &f)))
     }
 
     /// Strips of `ws`: the layer flags are read once per wall type, not once per wall.
@@ -2413,7 +2453,27 @@ impl Editor {
         if let Sel::Mass(id) = s {
             return crate::mass_tools::mass_range(&self.model, id);
         }
+        if let Some(r) = self.fill_of(s).and_then(|c| self.big.range(c)) {
+            return Some(r);
+        }
         self.big.range(s).or_else(|| self.scene_range(s))
+    }
+
+    /// A door or window and the family in it are one thing: the opening of a component that fills
+    /// one on this level, the selection itself otherwise.
+    pub fn whole(&self, s: Sel) -> Sel {
+        match s {
+            Sel::Comp(c) => self.fills.get(&c).filter(|o| self.opening(**o).is_some()).map_or(s, |o| Sel::Opening(*o)),
+            _ => s,
+        }
+    }
+
+    /// The component that draws an opening.
+    fn fill_of(&self, s: Sel) -> Option<Sel> {
+        match s {
+            Sel::Opening(o) => self.opening_filled.get(&o).map(|c| Sel::Comp(*c)),
+            _ => None,
+        }
     }
 
     /// The numbers `scene` itself gives: places in the editor's lists. `element_range` gives the
@@ -2456,7 +2516,7 @@ impl Editor {
         if crate::solid_tools::select_scene(self, e) {
             return;
         }
-        self.selection = e.and_then(|e| self.sel_of_element(e)).into_iter().collect();
+        self.selection = e.and_then(|e| self.sel_of_element(e)).map(|s| self.whole(s)).into_iter().collect();
     }
 
     /// Scene element for highlighting in 3D.
@@ -2477,7 +2537,16 @@ impl Editor {
 
     /// The model's 3D scene: layer bodies; an element is a wall index in `walls`, then openings.
     pub fn scene(&self) -> Scene {
-        let (scene, issues) = self.scene_report();
+        self.scene_said(true)
+    }
+
+    /// `scene` for the 3D view, which draws the family in a door or window itself: no pane there.
+    pub(crate) fn scene_drawn(&self) -> Scene {
+        self.scene_said(false)
+    }
+
+    fn scene_said(&self, panes: bool) -> Scene {
+        let (scene, issues) = self.scene_in(panes);
         for m in issues {
             eprintln!("3D: {m}");
         }
@@ -2516,6 +2585,26 @@ impl Editor {
 
     /// The scene and a problem list: a piece that could not be cut is shown without cuts.
     pub fn scene_report(&self) -> (Scene, Vec<String>) {
+        self.scene_in(true)
+    }
+
+    /// Plan outline of the pane of an opening.
+    fn pane(h: &HostWall, o: &Placed) -> Vec<V2> {
+        let t = h.half.min(0.02);
+        let (s0, s1) = (o.along, o.along + o.width);
+        vec![h.at(s0, -t), h.at(s1, -t), h.at(s1, t), h.at(s0, t)]
+    }
+
+    /// The pane in an opening a family fills: never drawn, a click through the family meets it.
+    pub fn pick_pane(&self, o: &Placed) -> Option<ddc_geom::mesh::Mesh> {
+        let h = self.host_of(o.wall).filter(|_| o.kind != Kind::Void)?;
+        let tol = Tol::default();
+        let p = ddc_geom::Profile::new(Self::pane(&h, o), vec![], tol).ok()?;
+        ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill).triangulate().ok()
+    }
+
+    /// `panes`: a pane also in an opening filled by a family, for scenes that draw no components.
+    fn scene_in(&self, panes: bool) -> (Scene, Vec<String>) {
         let tol = Tol::default();
         let strips: Vec<Strip> = self.walls.iter().map(|w| self.strip(w)).collect();
         let prefs = self.join_prefs();
@@ -2623,18 +2712,8 @@ impl Editor {
             let layers = arc_cut.as_ref().unwrap_or(&cut.walls[i]);
             let wt = self.walls[i].wall_type;
             let mut wtag = |l: usize| {
-                let t = texl.wall(wt, l);
-                if t != l as u32 {
-                    return t;
-                }
-                let f = finishes.entry(wt).or_insert_with(|| {
-                    let ms = self.model.wall_type_materials(wt).unwrap_or_default();
-                    ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
-                });
-                match f.get(l).copied().flatten() {
-                    Some(c) => ddc_render::tag_rgb(c, false),
-                    None => texl.wall_look(wt, l),
-                }
+                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(wt));
+                wall_layer_tag(&texl, wt, l, f)
             };
             // sloped/stepped top: the body's upper vertices sit on the polyline
             let top = self.walls[i].top.as_ref();
@@ -2765,6 +2844,8 @@ impl Editor {
             let Some(h) = self.host_of(o.wall) else {
                 continue;
             };
+            // everything below stands on the opening's own straight axis
+            let h = h.flat(o.along, o.width);
             let el = (self.walls.len() + k) as u32;
             let start = meshes.len();
             // in a leaning wall the fill turns about its sill line with the normal cut
@@ -2772,11 +2853,12 @@ impl Editor {
                 .filter(|&wi| !leans[wi].is_plain());
             let tilt_from = |meshes: &mut Vec<SceneMesh>| {
                 let Some(wi) = tilt else { return };
+                let flat = ddc_geom::wall_lean::flat_strip(&strips[wi], bulges[wi], o.along, o.width);
                 for m in &mut meshes[start..] {
                     for p in &mut m.positions {
                         let q = ddc_geom::wall_lean::tilt(
-                            &strips[wi],
-                            bulges[wi],
+                            &flat,
+                            0.0,
                             &leans[wi],
                             ddc_geom::v3(p[0] as f64, p[1] as f64, p[2] as f64),
                             o.sill,
@@ -2785,15 +2867,16 @@ impl Editor {
                     }
                 }
             };
-            if !self.opening_filled.contains(&o.id) && h.half > 0.01 {
+            let filled = self.opening_filled.contains_key(&o.id);
+            if filled && !panes {
+                continue;
+            }
+            if !filled && h.half > 0.01 {
                 meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail));
                 tilt_from(&mut meshes);
                 continue;
             }
-            let t = h.half.min(0.02);
-            let (s0, s1) = (o.along, o.along + o.width);
-            let poly = vec![h.at(s0, -t), h.at(s1, -t), h.at(s1, t), h.at(s0, t)];
-            let Ok(p) = ddc_geom::Profile::new(poly, vec![], tol) else {
+            let Ok(p) = ddc_geom::Profile::new(Self::pane(&h, o), vec![], tol) else {
                 continue;
             };
             let solid = ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill);
@@ -2820,6 +2903,18 @@ impl Editor {
             crate::solid_tools::scene_meshes(self, &mut meshes, &mut issues);
         }
         (Scene::new(meshes), issues)
+    }
+}
+
+/// Face tag of layer `l` of a wall type: its texture, its finish colour or its library look.
+fn wall_layer_tag(texl: &crate::mat_tex::Layers, wt: i64, l: usize, finishes: &[Option<[u8; 3]>]) -> u32 {
+    let t = texl.wall(wt, l);
+    if t != l as u32 {
+        return t;
+    }
+    match finishes.get(l).copied().flatten() {
+        Some(c) => ddc_render::tag_rgb(c, false),
+        None => texl.wall_look(wt, l),
     }
 }
 

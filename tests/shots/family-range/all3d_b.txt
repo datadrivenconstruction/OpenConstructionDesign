@@ -1,0 +1,57 @@
+# each product of the family range set alone in 3D at medium detail, fitted to the object
+size 1100x1100
+range-demo 9
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_09_pendant_lamp.png
+reset
+range-demo 10
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_10_street_light.png
+reset
+range-demo 11
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_11_kitchen_base.png
+reset
+range-demo 12
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_12_range_cooker.png
+reset
+range-demo 13
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_13_extractor_hood.png
+reset
+range-demo 14
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_14_glazed_door.png
+reset
+range-demo 15
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_15_sectional_door.png
+reset
+range-demo 16
+run view.3d
+wait 2
+frame-comps
+frames 20
+shot rng_16_arched_window.png

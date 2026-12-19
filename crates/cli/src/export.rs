@@ -570,7 +570,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
             .unwrap_or(k)
             .to_string()
     };
-    let mut warns = vec![];
+    let mut warns: Vec<String> = ddc_io::sheets::drawings_left_out(m).into_iter().collect();
     let mut out = vec![];
     for (i, (id, def)) in sheets.iter().enumerate() {
         let ctx = Ctx {

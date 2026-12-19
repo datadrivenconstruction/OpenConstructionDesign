@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} yuklamalar jildida. Uni saqlab qo'ying: bu fayl sizning loyihangiz.",
+ "web_files.opened": "Ochildi: {name}",
+ "web_files.read_failed": "{name} o'qilmadi: {why}",
+ "web_files.too_big": "{name} hajmi {size} MB, brauzer ko'pi bilan {max} MB qabul qiladi. Uni ish stoli dasturida oching.",
+ "web_files.worker_failed": "Bu fayl uchun brauzer xotirasi yetarli emas. Uni ish stoli dasturida oching.",
+ "web_files.ai_off": "AI uchun ish stoli dasturi yoki ulangan xost kerak. Loyihangizni o'sha yerda oching.",
+ "web_files.look": "Materiallar va yorug'lik tayyorlanmoqda"
+}

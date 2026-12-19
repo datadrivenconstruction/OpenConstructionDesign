@@ -1,0 +1,37 @@
+{
+ "name": "Bolted beam splice",
+ "category": "structural",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "h", "type": "length", "default": 400},
+  {"name": "b", "type": "length", "default": 180},
+  {"name": "tw", "type": "length", "default": 8.6},
+  {"name": "tf", "type": "length", "default": 13.5},
+  {"name": "L", "type": "length", "default": 700},
+  {"name": "Db", "type": "length", "default": 20},
+  {"name": "Nf", "type": "int", "default": 3, "min": 2, "max": 6},
+  {"name": "Nw", "type": "int", "default": 4, "min": 2, "max": 8},
+  {"name": "Pitch", "type": "length", "default": 70},
+  {"name": "Gap", "type": "length", "default": 10},
+  {"name": "Steel", "type": "material", "default": "Grey primed steel"},
+  {"name": "Lp", "type": "length", "formula": "2*Nf*Pitch+80mm"},
+  {"name": "Zw", "type": "length", "formula": "-(Nw-1)*Pitch/2"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": ["-L", "-b/2", "L", "b/2"]}, "z": ["-h/2", "h/2"], "mat": "Steel", "detail": "coarse"},
+  {"name": "Beams", "extrude": {"poly": [["-b/2", "-h/2"], ["b/2", "-h/2"], ["b/2", "-h/2+tf"], ["tw/2", "-h/2+tf"], ["tw/2", "h/2-tf"], ["b/2", "h/2-tf"], ["b/2", "h/2"], ["-b/2", "h/2"], ["-b/2", "h/2-tf"], ["-tw/2", "h/2-tf"], ["-tw/2", "-h/2+tf"], ["-b/2", "-h/2+tf"]]}, "z": ["-L", "-Gap/2"], "dir": "x", "pattern": "polar(2, 0, 0)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "FlangePlates", "extrude": {"rect": ["-Lp/2", "-b/2", "Lp/2", "b/2"]}, "z": ["h/2", "h/2+15mm"], "pattern": "array(2, 0mm, 0mm, -h - 15mm)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "WebPlates", "extrude": {"rect": ["-Pitch*1.5", "-tw/2-10mm", "Pitch*1.5", "-tw/2"]}, "z": ["Zw-40mm", "-Zw+40mm"], "pattern": "array(2, 0mm, tw + 10mm, 0mm)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "FlangeBolts", "extrude": {"circle": ["Pitch/2+20mm", "-b/4-8mm", "Db/2"]}, "z": ["h/2-tf-25mm", "h/2+30mm"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "FlangeHeads", "extrude": {"ngon": ["Pitch/2+20mm", "-b/4-8mm", "Db*1.5", 6]}, "z": ["h/2+15mm", "h/2+15mm+Db*0.65"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "FlangeNuts", "extrude": {"ngon": ["Pitch/2+20mm", "-b/4-8mm", "Db*1.5", 6]}, "z": ["h/2-tf-Db*0.8", "h/2-tf"], "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "WebBolts", "extrude": {"circle": ["-Pitch*0.75", "Zw", "Db/2"]}, "z": ["-tw/2-30mm", "tw/2+32mm"], "dir": "y", "material": "Galvanised steel", "detail": ["medium", "fine"]},
+  {"name": "WebHeads", "extrude": {"ngon": ["-Pitch*0.75", "Zw", "Db*1.5", 6]}, "z": ["-tw/2-10mm-Db*0.65", "-tw/2-10mm"], "dir": "y", "material": "Galvanised steel", "detail": ["medium", "fine"]}
+ ],
+ "sizes": {"params": ["h", "b", "tw", "tf", "Nf", "Nw"], "rows": {"IPE 300": [300, 150, 7.1, 10.7, 2, 3], "IPE 400": [400, 180, 8.6, 13.5, 3, 4], "IPE 500": [500, 200, 10.2, 16, 4, 5]}},
+ "groups": [
+  {"name": "FlangeSet", "parts": ["FlangeBolts", "FlangeHeads", "FlangeNuts"], "pattern": "grid(Nf, 2, Pitch, b / 2 + 16mm) polar(2, 0, 0) polar(2, 0, 0, 360deg, x)"},
+  {"name": "WebSet", "parts": ["WebBolts", "WebHeads"], "pattern": "array(2, Pitch * 1.5, 0mm, 0mm) array(Nw, 0mm, 0mm, Pitch)"}
+ ]
+}

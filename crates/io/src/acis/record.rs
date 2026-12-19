@@ -51,12 +51,17 @@ pub(crate) fn hex_pairs(data: &[u8]) -> Vec<Pair> {
 
 /// The body of a REGION / 3DSOLID / BODY record; `None` when the record holds no data.
 pub(crate) fn body(rec: &[Pair]) -> Option<Result<Arc<Body>, String>> {
+    Some(data(rec)?.and_then(|d| read_once(&d)))
+}
+
+/// The modeler data of a record; `None` when it holds none.
+pub(crate) fn data(rec: &[Pair]) -> Option<Result<Vec<u8>, String>> {
     if let Some(b) = binary(rec) {
-        return Some(read_once(&b));
+        return Some(Ok(b));
     }
     match sat_text(rec, MAX_DATA) {
         Some(t) if t.trim().is_empty() => None,
-        Some(t) => Some(read_once(t.as_bytes())),
+        Some(t) => Some(Ok(t.into_bytes())),
         None => Some(Err("modeler data too large".into())),
     }
 }

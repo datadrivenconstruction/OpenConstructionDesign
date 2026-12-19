@@ -219,6 +219,7 @@ impl CatBatch {
                 h.b = ddc_geom::v2(w.b.0, w.b.1);
                 h.height = w.height;
                 h.run = ddc_geom::arc::axis_length(h.a, h.b, bulge);
+                h.bulge = bulge;
             }
             let t = OpeningType { kind: p.kind, width: p.width, height: p.height, sill: p.sill, like: None };
             validate(&h, &placed, Some(p.id), p.along, &t)

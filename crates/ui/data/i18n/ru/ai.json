@@ -369,5 +369,6 @@
  "ai.simple.detect_tip": "Ищет только на этом компьютере Ollama (порт 11434) и LM Studio (порт 1234). В интернет ничего не отправляется.",
  "ai.simple.detecting": "Поиск локальных серверов…",
  "ai.simple.local_none": "На портах 11434 и 1234 сервер не найден. Запустите Ollama или LM Studio и повторите поиск.",
- "ai.simple.local_no_models": "{server} запущен, но моделей в нём пока нет. Скачайте модель в {server} и повторите поиск."
+ "ai.simple.local_no_models": "{server} запущен, но моделей в нём пока нет. Скачайте модель в {server} и повторите поиск.",
+ "ai.tool.underlay_on_sheets": "Подложки на листах"
 }

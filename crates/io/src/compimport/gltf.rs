@@ -158,7 +158,7 @@ fn load_uri(uri: &str, dir: Option<&Path>) -> Result<Vec<u8>, String> {
     }
     let dir = dir.ok_or("external buffer without a folder")?;
     let p = dir.join(uri.replace("%20", " "));
-    std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))
+    ddc_model::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))
 }
 
 pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {

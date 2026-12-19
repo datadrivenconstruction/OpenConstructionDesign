@@ -1,0 +1,28 @@
+{
+ "name": "Spiral stair with centre post",
+ "category": "stairs",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "D", "type": "length", "default": 1600},
+  {"name": "Hs", "type": "length", "default": 2800},
+  {"name": "N", "type": "int", "default": 13, "min": 3, "max": 40},
+  {"name": "Post", "type": "length", "default": 140},
+  {"name": "Steel", "type": "material", "default": "Anthracite painted steel"},
+  {"name": "Riser", "type": "length", "formula": "Hs/N"},
+  {"name": "Step", "type": "angle", "formula": "360deg/13"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"circle": [0, 0, "D/2"]}, "z": [0, "Hs"], "mat": "Steel", "detail": "coarse"},
+  {"name": "PostTube", "extrude": {"circle": [0, 0, "Post/2"]}, "z": [0, "Hs+1000mm"], "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Treads", "extrude": {"poly": [[0, -60], ["D/2", -190], ["D/2", 190], [0, 60]]}, "z": [-40, 0], "pattern": "each(i, N) turn((i + 1) * Step, 0, 0) move(0, 0, (i + 1) * Riser)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Balusters", "extrude": {"circle": ["D/2-30mm", 0, 9]}, "z": [0, 900], "pattern": "each(i, N) turn((i + 1) * Step, 0, 0) move(0, 0, (i + 1) * Riser)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "Handrail", "sweep": {"circle": [0, 0, 20]}, "path": [["D/2-30mm", 0, "Riser+900mm"], {"arc": ["(N - 1) * Step", 0, 0, "z", "(N - 1) * Riser"]}], "turn": ["Step", 0, 0], "mat": "Steel", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"circle": [0, 0, "D/2"]},
+  {"circle": [0, 0, "Post/2"]},
+  {"line": [0, 0, "D/2", 0], "pattern": "each(i, N) turn((i + 1) * Step, 0, 0)"}
+ ],
+ "sizes": {"params": ["D", "Hs", "N"], "rows": {"D1400": [1400, 2600, 12], "D1600": [1600, 2800, 13], "D2000": [2000, 3100, 15]}}
+}

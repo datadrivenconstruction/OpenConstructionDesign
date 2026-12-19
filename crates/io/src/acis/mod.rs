@@ -14,10 +14,12 @@ mod tests;
 mod token;
 
 use std::collections::hash_map::DefaultHasher;
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, Weak};
 
+use crate::job::{Progress, CANCELLED};
 use crate::step::math::{cross, dist, dot, sub, unit, V};
 use crate::step::p21::P;
 use crate::step::topo;
@@ -43,6 +45,12 @@ pub(crate) struct Body {
 
 /// Reads the bodies of one object. The error names what could not be read.
 pub(crate) fn read(data: &[u8]) -> Result<Body, String> {
+    read_ctl(data, None)
+}
+
+fn read_ctl(data: &[u8], stop: Option<&Progress>) -> Result<Body, String> {
+    #[cfg(test)]
+    MESHED.with(|n| n.set(n.get() + 1));
     if data.len() > MAX_DATA {
         return Err("modeler data too large".into());
     }
@@ -53,13 +61,16 @@ pub(crate) fn read(data: &[u8]) -> Result<Body, String> {
     };
     let mut conv = brep::Conv::new(&recs)?;
     let solids = conv.bodies()?;
-    let mut tess = topo::Tess::new(&conv.st, None);
+    let mut tess = topo::Tess::new(&conv.st, stop);
     tess.set_units(conv.size * CHORD, 1.0);
     tess.strict = true;
     let mut out = Body { closed: true, ..Body::default() };
     let eps = conv.tol * 1e-4;
     for s in solids {
         let mesh = tess.solid(s.id);
+        if tess.cancelled {
+            return Err(CANCELLED.into());
+        }
         if let Some(why) = tess.skipped.keys().next() {
             return Err(format!("{}{why}", failed_surface(&conv.st, s.id, &mesh)));
         }
@@ -281,24 +292,76 @@ fn chains(pts: &[[f64; 2]], seg: &[(usize, usize)]) -> Vec<Chain> {
 }
 
 type Read = Result<Arc<Body>, String>;
+type Key = (u64, usize);
 
 /// Triangles the memory of read bodies may hold; it starts anew beyond.
-const KEEP: usize = 1_000_000;
+const KEEP: usize = if cfg!(test) { 5_000 } else { 1_000_000 };
+/// Triangles the different bodies of one drawing may hold together.
+const MAX_DRAWING: usize = 8_000_000;
 
+#[derive(Default)]
 struct Memory {
     tri: usize,
-    by: HashMap<(u64, usize), Read>,
+    by: HashMap<Key, Read>,
+    /// Bodies a running import holds, see [`Solids`].
+    held: Vec<Weak<HashMap<Key, Read>>>,
 }
 
-static MEMORY: LazyLock<Mutex<Memory>> = LazyLock::new(|| Mutex::new(Memory { tri: 0, by: HashMap::new() }));
+static MEMORY: LazyLock<Mutex<Memory>> = LazyLock::new(Mutex::default);
+
+/// All bodies of one drawing, read ahead by a job. While this lives every look at one of them
+/// finds it ready, however large the drawing is.
+#[derive(Clone, Debug, Default)]
+pub struct Solids(#[allow(dead_code)] Arc<HashMap<Key, Read>>);
+
+impl Solids {
+    /// Reads the data of `n` records; `c` counts them and carries the cancel.
+    pub(crate) fn read(data: impl Iterator<Item = Vec<u8>>, n: usize, c: &Progress) -> Result<Solids, String> {
+        c.set_total(n as u64);
+        let stop = c.child();
+        let (mut by, mut tri): (HashMap<Key, Read>, usize) = (HashMap::new(), 0);
+        for (k, d) in data.enumerate() {
+            c.set(k as u64);
+            if let Entry::Vacant(e) = by.entry(key(&d)) {
+                let r = if tri < MAX_DRAWING {
+                    known(e.key()).unwrap_or_else(|| read_ctl(&d, Some(&stop)).map(Arc::new))
+                } else {
+                    Err("too many triangles in one drawing".into())
+                };
+                tri += r.as_ref().map_or(0, |b| b.tri.len());
+                e.insert(r);
+            }
+            if c.is_cancelled() {
+                return Err(CANCELLED.into());
+            }
+        }
+        c.set(n as u64);
+        let all = Arc::new(by);
+        if let Ok(mut m) = MEMORY.lock() {
+            m.held.retain(|w| w.strong_count() > 0);
+            m.held.push(Arc::downgrade(&all));
+        }
+        Ok(Solids(all))
+    }
+}
+
+fn key(data: &[u8]) -> Key {
+    let mut h = DefaultHasher::new();
+    data.hash(&mut h);
+    (h.finish(), data.len())
+}
+
+fn known(k: &Key) -> Option<Read> {
+    let m = MEMORY.lock().ok()?;
+    let held = || m.held.iter().filter_map(Weak::upgrade).find_map(|h| h.get(k).cloned());
+    m.by.get(k).cloned().or_else(held)
+}
 
 /// Like [`read`], remembering the result: one import asks for the same body several times
 /// (report, plan, 3D, every insert of a block).
 pub(crate) fn read_once(data: &[u8]) -> Read {
-    let mut h = DefaultHasher::new();
-    data.hash(&mut h);
-    let key = (h.finish(), data.len());
-    if let Some(r) = MEMORY.lock().ok().and_then(|m| m.by.get(&key).cloned()) {
+    let key = key(data);
+    if let Some(r) = known(&key) {
         return r;
     }
     let r = read(data).map(Arc::new);
@@ -312,4 +375,10 @@ pub(crate) fn read_once(data: &[u8]) -> Read {
         m.by.insert(key, r.clone());
     }
     r
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Bodies meshed on this thread.
+    pub(crate) static MESHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

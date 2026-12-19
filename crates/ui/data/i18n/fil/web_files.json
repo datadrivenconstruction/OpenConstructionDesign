@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "Nasa download folder mo ang {name}. Itago ito: ang file na ito ang iyong proyekto.",
+ "web_files.opened": "Nabuksan: {name}",
+ "web_files.read_failed": "Hindi mabasa ang {name}: {why}",
+ "web_files.too_big": "{size} MB ang {name}, hanggang {max} MB lang ang kaya ng browser. Buksan ito sa desktop program.",
+ "web_files.worker_failed": "Kulang ang memorya ng browser para sa file na ito. Buksan ito sa desktop program.",
+ "web_files.ai_off": "Kailangan ng AI ang desktop program o nakakonektang host. Doon buksan ang iyong proyekto.",
+ "web_files.look": "Inihahanda ang mga materyales at ilaw"
+}

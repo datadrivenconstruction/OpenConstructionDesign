@@ -6,7 +6,7 @@
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::File;
+use ddc_model::fs::File;
 use std::path::Path;
 use std::sync::Arc;
 

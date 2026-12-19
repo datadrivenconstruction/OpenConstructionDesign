@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} está en su carpeta de descargas. Guárdelo: este archivo es su proyecto.",
+ "web_files.opened": "Abierto: {name}",
+ "web_files.read_failed": "No se pudo leer {name}: {why}",
+ "web_files.too_big": "{name} ocupa {size} MB y el navegador admite {max} MB como máximo. Ábralo en el programa de escritorio.",
+ "web_files.worker_failed": "El navegador no tiene memoria suficiente para este archivo. Ábralo en el programa de escritorio.",
+ "web_files.ai_off": "La IA necesita el programa de escritorio o un servidor conectado. Abra allí su proyecto para usarla.",
+ "web_files.look": "Preparando materiales y luz"
+}

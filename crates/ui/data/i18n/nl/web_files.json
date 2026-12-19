@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} staat in uw downloadmap. Bewaar het: dit bestand is uw project.",
+ "web_files.opened": "Geopend: {name}",
+ "web_files.read_failed": "{name} kon niet worden gelezen: {why}",
+ "web_files.too_big": "{name} is {size} MB, de browser neemt hoogstens {max} MB aan. Open het in het desktopprogramma.",
+ "web_files.worker_failed": "De browser heeft te weinig geheugen voor dit bestand. Open het in het desktopprogramma.",
+ "web_files.ai_off": "AI heeft het desktopprogramma of een verbonden host nodig. Open uw project daar.",
+ "web_files.look": "Materialen en licht voorbereiden"
+}

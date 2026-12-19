@@ -492,7 +492,8 @@ pub fn arity(f: &str) -> Option<(usize, usize)> {
         "if" => (3, 3),
         "min" | "max" => (1, usize::MAX),
         "abs" | "sqrt" | "sin" | "cos" | "tan" => (1, 1),
-        "atan2" => (2, 2),
+        "atan2" | "mod" => (2, 2),
+        "choose" => (2, usize::MAX),
         "round" | "floor" | "ceil" => (1, 2),
         _ => return None,
     })
@@ -775,6 +776,30 @@ fn call(f: &str, args: &[Expr], cx: &Cx) -> Result<Q, Fail> {
             let (y, x) = (ev(0)?, ev(1)?);
             same(y, x, "atan2 arguments", lenient)?;
             Ok(q(y.v.atan2(x.v), ANGLE))
+        }
+        // remainder with the sign of the divisor: mod(i, 2) tells odd from even copies
+        "mod" => {
+            n(2)?;
+            let (a, b) = (ev(0)?, ev(1)?);
+            same(a, b, "mod arguments", lenient)?;
+            if b.v == 0.0 && !cx.dry {
+                return Err(Fail::new(Code::ArgCount(f.into()), "mod(a, 0) has no value"));
+            }
+            let d = pick(a, b, lenient);
+            Ok(q(if b.v == 0.0 { 0.0 } else { a.v - b.v * (a.v / b.v + 1e-9).floor() }, d))
+        }
+        // the value number i (from 0) of a list: uneven steps, a size for each copy
+        "choose" => {
+            if args.len() < 2 {
+                return Err(Fail::new(Code::ArgCount(f.into()), "choose(i, value 0, value 1, ...) needs values"));
+            }
+            let i = ev(0)?;
+            let last = args.len() - 2;
+            if i.d != NUMBER || (!cx.dry && ((i.v - i.v.round()).abs() > 1e-6 || i.v < -1e-6 || i.v.round() > last as f64)) {
+                let m = format!("choose(i, ...): i is {}, the list has values 0 to {last}", literal(i));
+                return Err(Fail::new(Code::ArgCount(f.into()), m));
+            }
+            ev(1 + (i.v.round().max(0.0) as usize).min(last))
         }
         "round" | "floor" | "ceil" => {
             if !(1..=2).contains(&args.len()) {

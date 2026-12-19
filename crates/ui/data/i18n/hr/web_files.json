@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} je u mapi preuzimanja. Sačuvajte je: ta datoteka je vaš projekt.",
+ "web_files.opened": "Otvoreno: {name}",
+ "web_files.read_failed": "{name} nije moguće pročitati: {why}",
+ "web_files.too_big": "{name} ima {size} MB, preglednik prima najviše {max} MB. Otvorite je u programu za računalo.",
+ "web_files.worker_failed": "Preglednik nema dovoljno memorije za ovu datoteku. Otvorite je u programu za računalo.",
+ "web_files.ai_off": "UI treba program za računalo ili povezani poslužitelj. Ondje otvorite svoj projekt.",
+ "web_files.look": "Priprema materijala i svjetla"
+}
