@@ -17,5 +17,6 @@
  "railing.select_host": "اختيار المضيف",
  "railing.edge_gone": "درابزينات بقيت في مكانها لأن حافتها لم تعد موجودة: {n}",
  "railing.length": "الطول",
+ "stair.plan_up": "صعود",
  "stair.deleted_with": "مع {n} درابزينات مستضافة"
 }

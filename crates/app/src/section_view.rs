@@ -190,7 +190,7 @@ fn spawn_regen(ed: &Editor, pl: Option<i64>, id: i64) -> Option<crate::jobs::Job
     let copy = ed.model.worker_copy().ok()?;
     let input = match pl {
         Some(level) => Ok((level, level_grids(ed, level))),
-        None => Err((ed.view_spec(id)?.clone(), ed.grid_axes())),
+        None => Err(ed.view_spec(id)?.clone()),
     };
     Some(crate::jobs::Job::spawn_sized("job.title.view", Some(64 << 20), move |c| {
         c.phase("job.stage.kernel", 0.0, 1.0);
@@ -199,7 +199,7 @@ fn spawn_regen(ed: &Editor, pl: Option<i64>, id: i64) -> Option<crate::jobs::Job
             Ok((level, grids)) => m
                 .plan_view_ranged(level, grids)
                 .map(crate::view_panes::plan_as_drawing),
-            Err((spec, grids)) => m.section_view(&spec, &grids),
+            Err(spec) => m.section_view(&spec, &[]),
         };
         d.map(screen_drawing).map_err(crate::heavy::err_text)
     }))

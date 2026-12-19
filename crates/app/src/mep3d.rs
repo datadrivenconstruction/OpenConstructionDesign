@@ -153,6 +153,8 @@ pub struct Big {
     bodies: HashMap<i64, Arc<Vec<ddc_model::MepBody>>>,
     bodies_head: Option<u64>,
     axes: HashMap<i64, Axis>,
+    /// Model change `axes` holds every run of.
+    axes_head: Option<u64>,
     comps: Vec<Instanced>,
     comp_at: HashMap<i64, V2>,
     /// Circuit cables (`elec_cable`), drawn unless the 3D view hides their category.
@@ -218,6 +220,10 @@ impl Big {
         self.bodies.clone_from(&other.bodies);
         self.bodies_head = other.bodies_head;
         self.comp_src.clone_from(&other.comp_src);
+        if self.axes_head != other.axes_head {
+            self.axes.clone_from(&other.axes);
+            self.axes_head = other.axes_head;
+        }
     }
 
     /// The next scene builds the architecture anew, not only places it.
@@ -311,12 +317,15 @@ impl Big {
             return;
         }
         self.plan_head = Some((head, level));
-        self.axes.clear();
-        for id in m.mep_run_info().unwrap_or_default().into_keys() {
-            if let Ok(s) = m.mep_run(id) {
-                let half = run_half(&s);
-                self.axes.insert(id, Axis { level: s.level, points: s.points, half });
+        if self.axes_head != Some(head) {
+            self.axes.clear();
+            for id in m.mep_run_info().unwrap_or_default().into_keys() {
+                if let Ok(s) = m.mep_run(id) {
+                    let half = run_half(&s);
+                    self.axes.insert(id, Axis { level: s.level, points: s.points, half });
+                }
             }
+            self.axes_head = Some(head);
         }
         self.comp_at = m
             .sql()
@@ -606,7 +615,11 @@ pub fn scene(ed: &mut Editor) -> Scene {
                 .map(|r| r.system)
                 .collect()
         };
-        let runs: Vec<i64> = if mep_all {
+        let head = ed.model.change_head();
+        // another level of the same model has the same runs
+        let runs: Vec<i64> = if big.axes_head == Some(head) {
+            vec![]
+        } else if mep_all {
             big.axes.clear();
             info.keys().copied().collect()
         } else {
@@ -630,8 +643,8 @@ pub fn scene(ed: &mut Editor) -> Scene {
                 }
             }
         }
+        big.axes_head = Some(head);
         let (level, dz) = (ed.level, ed.elevation);
-        let head = ed.model.change_head();
         if big.bodies_head != Some(head) {
             big.bodies.clear();
             big.bodies_head = Some(head);

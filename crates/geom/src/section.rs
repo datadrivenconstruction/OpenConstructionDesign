@@ -748,7 +748,13 @@ struct Grid {
     nx: usize,
     ny: usize,
     cells: Vec<Vec<u32>>,
+    /// Faces over more than `WIDE_CELLS` cells: every query reads them, none fills the cells.
+    wide: Vec<u32>,
 }
+
+/// Cells a face may fill; a face as large as the view (a slab seen edge-on across a model
+/// kilometres wide) would fill all of them for every query to read again.
+const WIDE_CELLS: usize = 4096;
 
 impl Grid {
     fn new(faces: &[Face]) -> Grid {
@@ -777,11 +783,16 @@ impl Grid {
             nx,
             ny,
             cells: vec![vec![]; nx * ny],
+            wide: vec![],
         };
         // a face takes only the cells between its edges in each row: the box of a slanting
         // brace covers many cells, the brace itself few
         for (i, f) in faces.iter().enumerate() {
-            let (_, b, _, d) = g.span(f.bb);
+            let (a, b, c, d) = g.span(f.bb);
+            if (c - a + 1) * (d - b + 1) > WIDE_CELLS {
+                g.wide.push(i as u32);
+                continue;
+            }
             let mut rows = vec![(usize::MAX, 0usize); d - b + 1];
             for r in &f.rings {
                 for k in 0..r.len() {
@@ -868,22 +879,29 @@ impl Occluders {
             true
         };
         let mut cand: Vec<u32> = vec![];
-        for y in y0..=y1 {
-            // a slanting edge visits only the cells it crosses in each row
-            let (x0, x1) = grid.row(a, b, y);
-            for x in x0..=x1 {
-                for &k in &grid.cells[y * grid.nx + x] {
-                    let fc = &faces[k as usize];
-                    if Some(k as usize) != own
-                        && fc.dmin < dmax - DEPTH_EPS
-                        && fc.bb[0] <= bb[2]
-                        && fc.bb[2] >= bb[0]
-                        && fc.bb[1] <= bb[3]
-                        && fc.bb[3] >= bb[1]
-                        && !aside(fc)
-                    {
-                        cand.push(k);
-                    }
+        let mut take = |k: u32| {
+            let fc = &faces[k as usize];
+            if Some(k as usize) != own
+                && fc.dmin < dmax - DEPTH_EPS
+                && fc.bb[0] <= bb[2]
+                && fc.bb[2] >= bb[0]
+                && fc.bb[1] <= bb[3]
+                && fc.bb[3] >= bb[1]
+                && !aside(fc)
+            {
+                cand.push(k);
+            }
+        };
+        grid.wide.iter().for_each(|&k| take(k));
+        // a slanting edge visits only the cells it crosses in each row; one crossing more cells
+        // than there are faces reads the faces once instead
+        let rows: Vec<(usize, usize)> = (y0..=y1).map(|y| grid.row(a, b, y)).collect();
+        if rows.iter().map(|r| r.1 - r.0 + 1).sum::<usize>() > faces.len() {
+            (0..faces.len() as u32).filter(|k| grid.wide.binary_search(k).is_err()).for_each(&mut take);
+        } else {
+            for (y, (x0, x1)) in (y0..=y1).zip(rows) {
+                for x in x0..=x1 {
+                    grid.cells[y * grid.nx + x].iter().for_each(|&k| take(k));
                 }
             }
         }
