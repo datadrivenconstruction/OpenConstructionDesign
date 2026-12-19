@@ -572,6 +572,9 @@ fn empty_cuts(f: &Family, r: &Resolved, bs: &[Body], out: &mut Vec<String>) {
     }
 }
 
+#[path = "expect.rs"]
+pub mod expect;
+
 #[cfg(test)]
 #[path = "facts_tests.rs"]
 mod tests;

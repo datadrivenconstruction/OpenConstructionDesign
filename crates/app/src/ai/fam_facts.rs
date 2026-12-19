@@ -156,17 +156,38 @@ fn apart<R>(time: Duration, run: impl FnOnce() -> R) -> (R, bool) {
 }
 
 /// Adds the facts of the family just drafted, and its picture, to the reply.
-pub(super) fn add(c: &Core, name: &str, done: &mut Done) {
-    add_in(c, name, done, MEASURE, PICTURE);
+/// `expect`: what the request measures (`facts::expect`); each miss is told so the model mends it.
+pub(super) fn add(c: &Core, name: &str, done: &mut Done, expect: Option<&J>) {
+    add_in(c, name, done, MEASURE, PICTURE, expect);
 }
 
-fn add_in(c: &Core, name: &str, done: &mut Done, measure: Duration, picture: Duration) {
+/// Most misses of `expect` told at once.
+const MISSES_TOLD: usize = 12;
+
+fn expect_json(f: &Family, spec: &J, measure: Duration) -> J {
+    match apart(measure, || ddc_geom::component::facts::expect::check(f, spec)) {
+        (s, true) => {
+            let told: Vec<String> = s.misses.iter().take(MISSES_TOLD).map(|m| m.chars().take(160).collect()).collect();
+            let mut j = json!({"met": s.met, "of": s.total, "misses": told});
+            if s.misses.len() > MISSES_TOLD {
+                j["more"] = json!(s.misses.len() - MISSES_TOLD);
+            }
+            j
+        }
+        (_, false) => json!("not checked: no time left; send the family again to check it"),
+    }
+}
+
+fn add_in(c: &Core, name: &str, done: &mut Done, measure: Duration, picture: Duration, expect: Option<&J>) {
     let m = &c.ed.model;
     let Some(f) = m.family_id(name).ok().flatten().and_then(|id| m.family(id).ok()) else { return };
     let fx = apart(measure, || facts(&f)).0;
     let room = c.max_chars.saturating_sub(done.reply.text.chars().count() + SPARE);
     let Some(facts) = (0..=2u8).rev().map(|k| to_json(&fx, k)).find(|j| j.to_string().chars().count() <= room) else { return };
     let mut tail = format!("\"facts\":{facts}");
+    if let Some(e) = expect {
+        tail += &format!(",\"expect\":{}", expect_json(&f, e, measure));
+    }
     if c.images {
         match apart(picture, || four_sides(&f)) {
             (_, false) => tail += ",\"picture\":\"none: no time left to draw it\"",
@@ -218,6 +239,26 @@ mod tests {
         assert_eq!(j["facts"]["check"], json!([]), "{}", o.text);
         let seen = !o.images.is_empty();
         assert_eq!(seen, j["picture"].is_string(), "a picture is always named");
+    }
+
+    #[test]
+    fn what_the_request_measures_is_checked_and_each_miss_told() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_facts");
+        let def = json!({"title": "Bench", "family": {"name": "FactBench", "category": "furniture", "unit": "mm",
+            "params": [{"name": "W", "type": "length", "default": 1200}],
+            "forms": [{"name": "Seat", "extrude": {"rect": [0, 0, "W", 400]}, "z": [430, 450], "material": "Oak"},
+                {"name": "Legs", "extrude": {"rect": [0, 0, 40, 40]}, "z": [0, 430], "material": "Oak", "pattern": "array(3, 580mm, 0, 0)"}],
+            "expect": {"size": [1200, 400, 450], "parts": {"leg": {"count": 4}}, "touch": [["leg", "seat"]],
+                "drives": [{"set": {"W": 1500}, "size": [1500, 400, 450]}]}}});
+        let o = run.call("define_family", &def);
+        assert!(!o.is_error, "{}", o.text);
+        let j: J = serde_json::from_str(&o.text).unwrap();
+        let e = &j["expect"];
+        assert_eq!(e["misses"], json!(["3 leg copies, the request says 4"]), "{}", o.text);
+        assert_eq!((e["met"].as_u64(), e["of"].as_u64()), (Some(10), Some(11)), "{}", o.text);
+        // the spec is no part of the family
+        assert!(!fx.ed.model.family_def(fx.ed.model.family_id("FactBench").unwrap().unwrap()).unwrap().contains("expect"));
     }
 
     #[test]
