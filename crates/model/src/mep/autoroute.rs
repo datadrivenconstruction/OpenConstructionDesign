@@ -1025,8 +1025,9 @@ impl Model {
                 && (lo.y..=hi.y).contains(&p.y)
                 && (o.z0..=o.z1).contains(&p.z)
         };
+        // the other ports of a component the request serves are its own business too
         let mine = |k: &(i64, String)| {
-            req.to.contains(k) || matches!(&req.from, RouteFrom::Port { comp, connector } if *comp == k.0 && *connector == k.1)
+            own.contains(&k.0) || matches!(&req.from, RouteFrom::Port { comp, connector } if *comp == k.0 && *connector == k.1)
         };
         site.bodies
             .iter()
