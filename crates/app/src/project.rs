@@ -11,7 +11,7 @@
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use web_time::{SystemTime, UNIX_EPOCH};
 
@@ -149,8 +149,12 @@ pub fn read_note(work: &Path) -> Option<PathBuf> {
 pub struct WorkFile {
     path: PathBuf,
     _lock: Option<ProjectLock>,
-    /// Its window crashed: the file stays, whoever lets go of it last.
+    /// Its window crashed or its last save failed: the file stays, whoever lets go of it last.
     crashed: AtomicBool,
+    /// A project has it open.
+    owned: AtomicBool,
+    /// Saves of its edits under way.
+    saving: AtomicUsize,
 }
 
 impl WorkFile {
@@ -175,6 +179,8 @@ impl WorkFile {
             path,
             _lock: Some(lock),
             crashed: AtomicBool::new(false),
+            owned: AtomicBool::new(true),
+            saving: AtomicUsize::new(0),
         })
     }
 
@@ -186,7 +192,7 @@ impl WorkFile {
 impl Drop for WorkFile {
     fn drop(&mut self) {
         // a panic: this file is the newest copy of the edits and the next start picks it up
-        if std::thread::panicking() || self.crashed.load(Ordering::Relaxed) {
+        if std::thread::panicking() || self.crashed.load(Ordering::SeqCst) {
             return;
         }
         retire(&self.path, &remove_db_files, &|m: &Path| std::fs::write(m, b""));
@@ -221,46 +227,70 @@ impl Owner {
 
 impl Drop for Owner {
     fn drop(&mut self) {
+        self.0.owned.store(false, Ordering::SeqCst);
         if std::thread::panicking() {
-            self.0.crashed.store(true, Ordering::Relaxed);
-        } else if Arc::strong_count(&self.0) > 1 {
+            self.0.crashed.store(true, Ordering::SeqCst);
+        } else if Arc::strong_count(&self.0) > 1 && self.0.saving.load(Ordering::SeqCst) == 0 {
             set_nothing_to_save(self.0.path(), true);
         }
     }
 }
 
-/// The project a run on the UI thread belongs to: when another one opens before it ends, the
-/// run goes on with the kept working file of its own project.
+/// A save of the project's own edits: until it ends well they are still unsaved, so a crash
+/// meanwhile offers them at the next start, also when another project is open by then.
+pub(crate) struct SaveHold {
+    work: Arc<WorkFile>,
+    settled: bool,
+}
+
+impl SaveHold {
+    fn of(work: Arc<WorkFile>) -> Self {
+        work.saving.fetch_add(1, Ordering::SeqCst);
+        Self { work, settled: false }
+    }
+
+    /// `settled`: written, or the person stopped it.
+    pub(crate) fn end(mut self, settled: bool) {
+        self.settled = settled;
+    }
+}
+
+impl Drop for SaveHold {
+    fn drop(&mut self) {
+        let others = self.work.saving.fetch_sub(1, Ordering::SeqCst) > 1;
+        if self.work.owned.load(Ordering::SeqCst) {
+            return;
+        }
+        if !self.settled {
+            self.work.crashed.store(true, Ordering::SeqCst);
+        } else if !others && Arc::strong_count(&self.work) > 1 && !self.work.crashed.load(Ordering::SeqCst) {
+            set_nothing_to_save(self.work.path(), true);
+        }
+    }
+}
+
+/// The project and the settings a job on the UI thread began with.
 pub(crate) struct Origin {
-    copy: Option<Box<Editor>>,
-    model: u64,
-    work: Option<Arc<WorkFile>>,
+    pub(crate) model: u64,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub(crate) work: Option<Arc<WorkFile>>,
+    pub(crate) look: crate::units::Look,
 }
 
 impl Origin {
     pub(crate) fn of(ed: &Editor) -> Self {
         Self {
-            copy: None,
             model: ed.project.model,
             work: ed.project.work_hold(),
+            look: crate::units::Look {
+                units: ed.tool.units,
+                ..crate::units::Look::now()
+            },
         }
     }
 
-    /// `ed` while its project is open, then an editor on that project's file. None when the
-    /// project was only in memory or cannot be read again.
-    pub(crate) fn editor<'a>(&'a mut self, ed: &'a Editor) -> Option<&'a Editor> {
-        if ed.project.model == self.model {
-            return Some(ed);
-        }
-        if self.copy.is_none() {
-            let work = self.work.as_ref()?;
-            let m = Model::open_copy(&work.path().to_string_lossy()).ok()?;
-            let mut own = Editor::new_in_memory().ok()?;
-            own.replace_model(m).ok()?;
-            own.set_units(ed.tool.units);
-            self.copy = Some(Box::new(own));
-        }
-        self.copy.as_deref()
+    pub(crate) fn open_in(&self, ed: &Editor) -> bool {
+        ed.project.model == self.model
     }
 }
 
@@ -622,6 +652,11 @@ impl ProjectState {
 
     pub fn work_path(&self) -> Option<&Path> {
         self.work.as_ref().map(|w| w.0.path())
+    }
+
+    /// [`ProjectState::work_hold`] for a save of the project's edits.
+    pub(crate) fn save_hold(&self) -> Option<SaveHold> {
+        self.work_hold().map(SaveHold::of)
     }
 
     /// Keeps the working file on disk for a job that reads it, also when the project is replaced.
@@ -1399,6 +1434,25 @@ mod tests {
             .collect()
     }
 
+    /// Another project opens while the old one is being saved: until the save ends well its
+    /// edits are unsaved, and a crash or a failed save leaves them to the next start.
+    #[test]
+    fn edits_under_save_are_offered_until_the_save_ends() {
+        for ok in [true, false] {
+            let w = WorkFile::create().unwrap();
+            let path = w.path().to_path_buf();
+            std::fs::write(&path, b"x").unwrap();
+            let owner = Owner::new(w);
+            let save = SaveHold::of(owner.0.clone());
+            drop(owner);
+            assert!(path.exists() && !discard_mark(&path).exists(), "a crash now offers them");
+            save.end(ok);
+            assert_eq!(path.exists(), !ok, "saved edits go, unsaved ones stay");
+            assert!(!discard_mark(&path).exists());
+            remove_db_files(&path);
+        }
+    }
+
     /// The window crashes while a job still reads the working file: the job ends last, and the
     /// newest copy of the edits stays for the next start.
     #[test]
@@ -1559,6 +1613,8 @@ mod tests {
                 path: p.to_path_buf(),
                 _lock: Some(ProjectLock::acquire(p).unwrap()),
                 crashed: AtomicBool::new(false),
+                owned: AtomicBool::new(true),
+                saving: AtomicUsize::new(0),
             }
         };
         let p = d.join("1-0-3.ddc");

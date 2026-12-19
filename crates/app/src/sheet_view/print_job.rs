@@ -8,6 +8,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::sync::mpsc::{
     channel, sync_channel, Receiver, Sender, SyncSender, TryRecvError, TrySendError,
 };
@@ -16,6 +17,8 @@ use web_time::{Duration, Instant};
 use ddc_io::pdf::PdfBook;
 
 use super::*;
+use crate::jobs::{Job, Poll};
+use crate::project::Origin;
 
 /// Sheets queued for the worker thread.
 const QUEUE: usize = 2;
@@ -41,6 +44,7 @@ pub(super) struct OutPlan {
     failures: Vec<String>,
     /// Author and issue date of the project, for the PDF information.
     credit: (String, String),
+    origin: Origin,
 }
 
 pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -> OutPlan {
@@ -81,6 +85,7 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
         total: ids.len(),
         failures,
         credit: ed.model.project_info().map(|i| (i.author, i.issue_date)).unwrap_or_default(),
+        origin: Origin::of(ed),
     }
 }
 
@@ -478,6 +483,18 @@ pub(super) struct PrintJob {
     done: usize,
     current: String,
     out: Outcome,
+    /// Sheets of the whole issue, also while a worker holds `items`.
+    count: usize,
+    origin: Origin,
+    /// Another project is open: the rest of the job runs on a worker, on a copy of its own one.
+    away: Option<Away>,
+}
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+struct Away {
+    job: Job<PrintJob>,
+    /// Sheets processed and the line to show.
+    seen: Arc<Mutex<(usize, String)>>,
 }
 
 impl PrintJob {
@@ -490,6 +507,7 @@ impl PrintJob {
             total,
             failures,
             credit,
+            origin,
         } = plan;
         let (tx, work) = sync_channel(QUEUE);
         let (ev, rx) = channel();
@@ -523,6 +541,9 @@ impl PrintJob {
             }
         };
         PrintJob {
+            count: items.len(),
+            origin,
+            away: None,
             items,
             next: 0,
             total,
@@ -543,7 +564,7 @@ impl PrintJob {
 
     /// (processed, total, sheet in progress).
     pub(super) fn progress(&self) -> (usize, usize, &str) {
-        (self.done, self.items.len(), &self.current)
+        (self.done, self.count, &self.current)
     }
 
     pub(super) fn is_cancelling(&self) -> bool {
@@ -555,6 +576,9 @@ impl PrintJob {
         self.cancel.store(true, Ordering::Relaxed);
         self.pending = None;
         self.tx = None;
+        if let Some(a) = &self.away {
+            a.job.cancel();
+        }
     }
 
     pub(super) fn into_outcome(self) -> Outcome {
@@ -643,6 +667,116 @@ impl PrintJob {
     /// One step per frame: at least one sheet if the queue is free, then more until `budget` runs out.
     /// Returns true when the issue is finished.
     pub(super) fn step(&mut self, ed: &Editor, budget: Duration) -> bool {
+        if let Some(a) = &mut self.away {
+            let end = a.job.poll_finished();
+            if let Ok(s) = a.seen.lock() {
+                self.done = s.0;
+                self.current.clone_from(&s.1);
+            }
+            match end {
+                Poll::Running => return false,
+                Poll::Done(job) => *self = job,
+                Poll::Cancelled => self.out.cancelled = true,
+                Poll::Failed(e) => self.out.failures.push(Failure::Text(e)),
+            }
+            self.away = None;
+            self.finished = true;
+            return true;
+        }
+        let composing = !self.finished && !self.is_cancelling() && self.next < self.items.len();
+        let open = self.origin.open_in(ed);
+        if composing && !(open && ed.tool.units == self.origin.look.units) {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                use crate::export_job::Kept;
+                let src = match self.origin.work.take() {
+                    Some(w) => Some(Kept::Work(w)),
+                    None if open => Kept::in_memory(&ed.model).ok(),
+                    None => None,
+                };
+                if let Some(src) = src {
+                    self.go_away(src);
+                    return false;
+                }
+            }
+            if !open {
+                // a project in memory is gone for good: never sheets of another one
+                self.cancel();
+            }
+        }
+        let _look = self.origin.look.enter();
+        self.advance(ed, budget)
+    }
+
+    /// Loading a project can take long, so the rest of the job leaves the window's thread.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn go_away(&mut self, src: crate::export_job::Kept) {
+        let label = msg(crate::ui_is_ru(), "job.stage.open", &[]);
+        let seen = Arc::new(Mutex::new((self.done, label.clone())));
+        let stub = PrintJob {
+            items: vec![],
+            next: 0,
+            total: self.total,
+            paper: None,
+            landscape: self.landscape,
+            pending: None,
+            tx: None,
+            rx: channel().1,
+            cancel: self.cancel.clone(),
+            refs: None,
+            finish_sent: true,
+            finished: false,
+            done: self.done,
+            current: label,
+            out: Outcome {
+                files: 0,
+                cancelled: false,
+                sheets: 0,
+                replaced: self.out.replaced,
+                failures: vec![],
+                warnings: vec![],
+                saved_as: vec![],
+                dir: self.out.dir.clone(),
+            },
+            count: self.count,
+            origin: Origin {
+                work: None,
+                ..self.origin
+            },
+            away: None,
+        };
+        let mut job = std::mem::replace(self, stub);
+        job.refs = None;
+        let shown = seen.clone();
+        let run = Job::spawn("shv.print_sheets", move |c| {
+            let look = job.origin.look;
+            let r = crate::export_job::on_copy(src, look.units, c, |ed| {
+                let _look = look.enter();
+                while !job.advance(ed, Duration::ZERO) {
+                    if let Ok(mut s) = shown.lock() {
+                        *s = (job.done, job.current.clone());
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            });
+            if let Err(e) = r {
+                let stopped = job.is_cancelling();
+                job.cancel();
+                while !job.finished {
+                    job.drain();
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                if !stopped {
+                    job.out.cancelled = false;
+                    job.out.failures.push(Failure::Text(e));
+                }
+            }
+            Ok(job)
+        });
+        self.away = Some(Away { job: run, seen });
+    }
+
+    fn advance(&mut self, ed: &Editor, budget: Duration) -> bool {
         self.drain();
         if self.finished || self.is_cancelling() {
             return self.finished;

@@ -241,11 +241,14 @@ impl XlsxJob {
         let locale = locale.to_string();
         let tx_panic = tx.clone();
         let held = crate::project::hold_db(&db);
+        let look = crate::units::Look::now();
         #[cfg(test)]
         let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
         // the worker reads a copy of the model and writes only the book: the model is untouched
         let spawned = crate::jobs::spawn_guarded("xl-export", move || {
             let _held = held;
+            // the book's own unit system comes in `u`
+            let _look = crate::units::Look { units: crate::units::active_units(), ..look }.enter();
             #[cfg(test)]
             crate::export_job::hold(&crate::jobs::Progress::new(), go);
             // removes the temp copy of a file-less model also when the export panics

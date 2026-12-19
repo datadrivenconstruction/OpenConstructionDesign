@@ -814,23 +814,27 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         };
     };
     let to = target.clone();
-    let held = a.ed.project.work_hold();
+    let held = a.ed.project.save_hold();
     #[cfg(test)]
     let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn("project.job.save", move |c: &Arc<Progress>| {
-        let _held = held;
         #[cfg(test)]
         crate::export_job::hold(c, go);
         c.phase("project.stage.save", 0.0, 1.0);
         let mut step = |done: u64, total: u64| progress(c, done, total);
-        save_project_file(&work, &to, &mut step).map_err(|e| {
-            if c.is_cancelled() {
-                CANCELLED.to_string()
-            } else {
-                e.to_string()
-            }
-        })?;
-        crate::drawing::store::check_file(&to, want, &missing)?;
+        let r = save_project_file(&work, &to, &mut step)
+            .map_err(|e| {
+                if c.is_cancelled() {
+                    CANCELLED.to_string()
+                } else {
+                    e.to_string()
+                }
+            })
+            .and_then(|_| crate::drawing::store::check_file(&to, want, &missing));
+        if let Some(h) = held {
+            h.end(r.as_ref().map_or_else(|e| e == CANCELLED, |_| true));
+        }
+        r?;
         save_thumb(&to, &lines, logo.as_ref());
         crate::collab::versions_win::after_save(&to);
         Ok(())
