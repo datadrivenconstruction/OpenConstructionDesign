@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Egymásra fekszenek: {names}",
  "dset.audit.stamp_empty": "Üres a címtáblában: {names}",
  "dset.audit.build": "Rajzi megjegyzések: {names}",
- "dset.warn.rooms_max": "A nagyított alaprajzok {n} vizesblokkot mutatnak; további {rest} más méretű kimaradt, ez egy készlet határa"
+ "dset.warn.rooms_max": "A nagyított alaprajzok {n} vizesblokkot mutatnak; további {rest} más méretű kimaradt, ez egy készlet határa",
+ "dset.title.foundation": "{level} alapozási alaprajz",
+ "dset.site.storeys": "Szintek: {n}",
+ "dset.site.entrance": "Bejárat",
+ "dset.roof.ridge": "Gerinc",
+ "dset.roof.eaves": "Eresz",
+ "dset.stair.risers": "{n} lépcsőmagasság {rise}, lépcsőfok mélysége {going}"
 }

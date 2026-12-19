@@ -102,5 +102,11 @@
  "dset.audit.overlap": "相互重叠：{names}",
  "dset.audit.stamp_empty": "图签中为空：{names}",
  "dset.audit.build": "图纸说明：{names}",
- "dset.warn.rooms_max": "放大平面显示 {n} 个卫生间等湿区房间；另有 {rest} 个其他尺寸的被省略，已达单套上限"
+ "dset.warn.rooms_max": "放大平面显示 {n} 个卫生间等湿区房间；另有 {rest} 个其他尺寸的被省略，已达单套上限",
+ "dset.title.foundation": "{level} 基础平面",
+ "dset.site.storeys": "层数：{n}",
+ "dset.site.entrance": "入口",
+ "dset.roof.ridge": "屋脊",
+ "dset.roof.eaves": "檐口",
+ "dset.stair.risers": "{n} 级踏步，步高 {rise}，步宽 {going}"
 }

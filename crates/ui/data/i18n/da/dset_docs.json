@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Ligger oven på hinanden: {names}",
  "dset.audit.stamp_empty": "Tomt i titelblokken: {names}",
  "dset.audit.build": "Tegningsnoter: {names}",
- "dset.warn.rooms_max": "Detailplanerne viser {n} vådrum; {rest} flere af andre størrelser er udeladt, grænsen for ét sæt"
+ "dset.warn.rooms_max": "Detailplanerne viser {n} vådrum; {rest} flere af andre størrelser er udeladt, grænsen for ét sæt",
+ "dset.title.foundation": "Fundamentsplan {level}",
+ "dset.site.storeys": "Etager: {n}",
+ "dset.site.entrance": "Indgang",
+ "dset.roof.ridge": "Kip",
+ "dset.roof.eaves": "Tagfod",
+ "dset.stair.risers": "{n} stigninger {rise}, indtrin {going}"
 }

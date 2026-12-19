@@ -102,5 +102,11 @@
  "dset.audit.overlap": "Бири-биринин үстүндө жатат: {names}",
  "dset.audit.stamp_empty": "Штампта бош: {names}",
  "dset.audit.build": "Чийме эскертүүлөрү: {names}",
- "dset.warn.rooms_max": "Чоңойтулган пландарда {n} нымдуу бөлмө көрсөтүлдү; башка өлчөмдөгү дагы {rest} калтырылды, бир топтомдун чеги"
+ "dset.warn.rooms_max": "Чоңойтулган пландарда {n} нымдуу бөлмө көрсөтүлдү; башка өлчөмдөгү дагы {rest} калтырылды, бир топтомдун чеги",
+ "dset.title.foundation": "{level} пайдубал планы",
+ "dset.site.storeys": "Кабаттар: {n}",
+ "dset.site.entrance": "Кире бериш",
+ "dset.roof.ridge": "Чатыр кыры",
+ "dset.roof.eaves": "Чатыр тумшугу",
+ "dset.stair.risers": "{n} тепкич бийиктиги {rise}, туурасы {going}"
 }

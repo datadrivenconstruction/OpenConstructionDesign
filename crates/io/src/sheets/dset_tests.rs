@@ -23,6 +23,8 @@ pub(super) fn catalog(lang: &str) -> BTreeMap<String, String> {
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/type_dialog.json")),
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/data_export.json")),
                 include_str!(concat!("../../../ui/data/i18n/", $l, "/sheets_issue.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/sched_columns.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/doc_text.json")),
             ]
         };
     }
@@ -70,6 +72,22 @@ fn tables(made: &Made) -> impl Fn(&str) -> Option<Table> {
         "doors" => Some(schedule(k, d)),
         "windows" => Some(schedule(k, w)),
         _ => None,
+    }
+}
+
+/// A table is never split so that one row stands alone, before or after the cut.
+#[test]
+fn a_split_table_keeps_two_rows_on_each_part() {
+    let reg = Region::of("iso", "A3").unwrap();
+    let text = |k: &str| k.to_string();
+    let t = |n: usize| Table { title: "T".into(), header: vec!["A".into()], rows: (0..n).map(|i| vec![i.to_string()]).collect(), swatches: vec![] };
+    for n in 2..140 {
+        let flow = vec![("big".to_string(), t(90)), ("t".to_string(), t(n))];
+        for p in flow_tables(&flow, &reg, &text) {
+            if let (_, Some(r)) = page_key(&p.key) {
+                assert!(r.len() >= 2, "{n}: {}", p.key);
+            }
+        }
     }
 }
 
@@ -1008,7 +1026,7 @@ fn area_schedule_equals_the_model_areas_by_each_method() {
             .unwrap();
         let t = super::dset_area::areas(&m, &text).unwrap();
         let last = t.rows.last().unwrap();
-        let got = number(&last[4]);
+        let got = number(last.last().unwrap());
         assert!((got - want).abs() < 0.006 * floors as f64, "{pack}: table {got} vs model {want}");
         // every storey has its rows and a storey total
         for lv in 1..=floors {

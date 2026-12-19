@@ -115,7 +115,12 @@ fn storey(m: &mut Model, t: &Types, p: &Plan, lv: i64, top: Option<i64>, h: f64,
         m.add_room(&RoomSpec { level: lv, name: name.into(), number: String::new(), point, height: h - 0.3 })?;
     }
     if let (Some(at), Some(top)) = (p.stair, top) {
-        m.add_stair(&StairSpec::straight(lv, top, at, std::f64::consts::FRAC_PI_2))?;
+        let mut s = StairSpec::straight(lv, top, at, std::f64::consts::FRAC_PI_2);
+        // a high storey needs the steeper flight to stay in its room
+        if h > 3.1 {
+            (s.max_riser, s.tread) = (0.19, Some(0.26));
+        }
+        m.add_stair(&s)?;
     }
     Ok(ids[..4].to_vec())
 }
@@ -402,9 +407,9 @@ pub fn sample_into(m: &mut Model, s: Sample) -> Result<Vec<i64>, Error> {
         name: name.into(),
         number: format!("2026-{}", s.key().to_uppercase()),
         address: "1 Sample Street".into(),
-        client: "Client".into(),
-        author: "Author".into(),
-        checker: "Checker".into(),
+        client: "Riverside Estates".into(),
+        author: "A. Miller".into(),
+        checker: "J. Stone".into(),
         ..Default::default()
     })?;
     Ok(levels)
