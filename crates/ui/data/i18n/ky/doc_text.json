@@ -10,6 +10,7 @@
  "doctext.open_see": "Азырынча маалымат жок, {chapter} караңыз",
  "doctext.figure": "{n}-сүрөт. {what}, 1:{scale}",
  "doctext.on_sheet": "{sheet} барагы",
+ "doctext.changed": "Текст жазылгандан бери өзгөрдү: {what}",
  "doctext.stated": "{value} (билдирилген маалымат боюнча)",
  "doctext.col.item": "Берене",
  "doctext.col.text": "Сүрөттөмө",

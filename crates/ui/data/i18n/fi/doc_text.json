@@ -10,6 +10,7 @@
  "doctext.open_see": "Ei vielä tietoja, katso {chapter}",
  "doctext.figure": "Kuva {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "piirustus {sheet}",
+ "doctext.changed": "Muuttunut tekstin kirjoittamisen jälkeen: {what}",
  "doctext.stated": "{value} (ilmoituksen mukaan)",
  "doctext.col.item": "Kohta",
  "doctext.col.text": "Kuvaus",

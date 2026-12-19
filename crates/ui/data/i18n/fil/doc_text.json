@@ -10,6 +10,7 @@
  "doctext.open_see": "Wala pang ibinigay, tingnan ang {chapter}",
  "doctext.figure": "Larawan {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "sheet {sheet}",
+ "doctext.changed": "Nagbago mula nang isulat ang teksto: {what}",
  "doctext.stated": "{value} (ayon sa sinabi)",
  "doctext.col.item": "Aytem",
  "doctext.col.text": "Paglalarawan",

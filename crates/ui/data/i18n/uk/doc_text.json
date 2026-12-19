@@ -10,6 +10,7 @@
  "doctext.open_see": "Даних поки немає, див. {chapter}",
  "doctext.figure": "Рисунок {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "аркуш {sheet}",
+ "doctext.changed": "Змінилося після написання тексту: {what}",
  "doctext.stated": "{value} (за наданими даними)",
  "doctext.col.item": "Позиція",
  "doctext.col.text": "Опис",

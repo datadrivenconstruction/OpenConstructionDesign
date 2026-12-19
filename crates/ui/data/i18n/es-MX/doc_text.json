@@ -10,6 +10,7 @@
  "doctext.open_see": "Aún sin datos, véase {chapter}",
  "doctext.figure": "Figura {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "plano {sheet}",
+ "doctext.changed": "Cambiado desde que se escribió el texto: {what}",
  "doctext.stated": "{value} (según lo indicado)",
  "doctext.col.item": "Concepto",
  "doctext.col.text": "Descripción",

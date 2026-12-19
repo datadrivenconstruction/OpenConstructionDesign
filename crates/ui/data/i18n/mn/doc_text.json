@@ -10,6 +10,7 @@
  "doctext.open_see": "Одоогоор мэдээлэл алга, {chapter} үзнэ үү",
  "doctext.figure": "Зураг {n}. {what}, 1:{scale}",
  "doctext.on_sheet": "{sheet} хуудас",
+ "doctext.changed": "Текст бичсэнээс хойш өөрчлөгдсөн: {what}",
  "doctext.stated": "{value} (мэдүүлснээр)",
  "doctext.col.item": "Зүйл",
  "doctext.col.text": "Тайлбар",
