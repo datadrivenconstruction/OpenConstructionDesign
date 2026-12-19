@@ -403,3 +403,28 @@ fn faces_across_the_whole_view_fill_no_cells() {
         assert_eq!(by_grid.visible(a, b, 60.0, 60.0), by_all.visible(a, b, 60.0, 60.0), "{a:?} {b:?}");
     }
 }
+
+#[test]
+fn every_seen_line_knows_how_far_back_it_stands() {
+    let ps = [
+        boxp(0.0, 0.0, 2.0, 1.0, 0.0, 3.0),
+        boxp(1.0, 2.0, 3.0, 3.0, 0.5, 2.5),
+    ];
+    // the view plane is y = -5 looking north: A's face is 5 m away, B's 7 m
+    let e = section(&ps, &frame((-1.0, -5.0), (1.0, 0.0), false));
+    for l in &e.lines {
+        let want = if l.item == 0 { 5.0 } else { 7.0 };
+        assert!((l.depth - want).abs() < 1e-9, "{l:?}");
+    }
+    // a slanted edge reports its nearest end
+    let tilt = [Prism {
+        rings: vec![vec![v2(0.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)]],
+        bottom: Zfn::flat(0.0),
+        top: Zfn::flat(1.0),
+        voids: vec![],
+    }];
+    let t = section(&tilt, &frame((-1.0, -5.0), (1.0, 0.0), false));
+    assert!(!t.lines.is_empty());
+    assert!(t.lines.iter().all(|l| l.depth >= 5.0 - 1e-9 && l.depth <= 6.0 + 1e-9), "{:?}", t.lines);
+    assert!(t.lines.iter().any(|l| (l.depth - 5.0).abs() < 1e-9));
+}

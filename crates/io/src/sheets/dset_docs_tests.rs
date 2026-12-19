@@ -156,6 +156,11 @@ fn a_fresh_set_passes_its_own_check() {
     let mut bad = vec![];
     for s in Sample::ALL {
         let (m, _, ids) = sample(s, Stage::Construction);
+        if let Ok(dir) = std::env::var("DDC_DSET_OUT") {
+            let pdf = with_ctx(&m, |ctx| super::set::export_sheets_pdf(&m, &ids, ctx)).unwrap();
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(format!("{dir}/sample_{}.pdf", s.key()), pdf).unwrap();
+        }
         let r = audit(&m);
         assert_eq!(r.sheets, ids.len());
         assert!(r.rooms > 0 && r.openings > 0, "{}: {r:?}", s.key());

@@ -579,6 +579,11 @@ impl Model {
         if annos.iter().any(own) {
             v.prims.retain(|p| !matches!(p, ViewPrim::Dim { side: Side::West, .. }));
         }
+        // and a width chain drawn on it the axes' chains under the building
+        let wide = |p: &ViewPrim| matches!(p, ViewPrim::Anno { item } if item.shape.dims_vertical() == Some(false));
+        if annos.iter().any(wide) {
+            v.prims.retain(|p| !matches!(p, ViewPrim::Dim { side: Side::South, .. }));
+        }
         v.prims.extend(annos);
         self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
         Ok(v)
@@ -731,14 +736,17 @@ impl Model {
                 }
             }
         }
+        let near = (!is_cut).then(|| near_band(&out.lines).unwrap_or(f64::INFINITY));
         for l in &out.lines {
             let (el, tb) = (sc.meta[l.item].0, sc.meta[l.item].2);
             grow(l.a);
             grow(l.b);
-            let class = if !is_cut || cut_el.binary_search(&(tb, el)).is_ok() {
-                LineClass::Projection
-            } else {
-                LineClass::Beyond
+            let class = match near {
+                // an elevation draws the front of the building with the seen pen, what stands back thin
+                Some(n) if l.depth > n => LineClass::Beyond,
+                Some(_) => LineClass::Projection,
+                None if cut_el.binary_search(&(tb, el)).is_ok() => LineClass::Projection,
+                None => LineClass::Beyond,
             };
             prims.push(ViewPrim::Edge {
                 table: tb,
@@ -846,6 +854,7 @@ impl Model {
             bb[1].min(zs.first().copied().unwrap_or(bb[1])),
             bb[3].max(zs.last().copied().unwrap_or(bb[3])),
         );
+        let mut axes_at: Vec<f64> = vec![];
         for g in grids {
             let (ga, gb) = (v2(g.a.0, g.a.1), v2(g.b.0, g.b.1));
             let gd = gb - ga;
@@ -860,6 +869,7 @@ impl Model {
             }
             // a + u·s = ga + gd·t  ⇒  s = (ga − a)×gd / (u×gd)
             let s = (ga - a).cross(gd) / u.cross(gd);
+            axes_at.push(s);
             prims.push(ViewPrim::Grid {
                 label: g.label.clone(),
                 a: (s, z0 - ext),
@@ -867,11 +877,36 @@ impl Model {
                 bubbles: (false, true),
             });
         }
+        prims.extend(width_chains(&mut axes_at, bb));
         if ddc_geom::cancel::requested() {
             return Err(Error::Cancelled);
         }
         Ok(PlanView { prims, bbox: bb })
     }
+}
+
+/// The chains under a section or an elevation: between neighbouring axes (chain 0, from two
+/// axes on) and the building's overall width (chain 1), both on its lowest line.
+fn width_chains(axes: &mut Vec<f64>, bb: [f64; 4]) -> Vec<ViewPrim> {
+    const SAME: f64 = 1e-6;
+    axes.sort_by(f64::total_cmp);
+    axes.dedup_by(|p, q| (*p - *q).abs() < SAME);
+    let dim = |chain: u8, s0: f64, s1: f64| ViewPrim::Dim { side: Side::South, chain, a: (s0, bb[1]), b: (s1, bb[1]), value: s1 - s0 };
+    let mut out: Vec<ViewPrim> = axes.windows(2).map(|w| dim(0, w[0], w[1])).collect();
+    if bb[2] - bb[0] > SAME {
+        out.push(dim(1, bb[0], bb[2]));
+    }
+    out
+}
+
+/// The depth up to which an elevation's edges belong to its front: the nearest third of the
+/// depth the seen lines span, never less than a reveal, a sill or a balcony stands out. None
+/// for a view with no lines.
+fn near_band(lines: &[ddc_geom::section::Line2]) -> Option<f64> {
+    /// Reliefs of the facade itself (reveals, sills, cornices, balconies) stay in front, m.
+    const RELIEF: f64 = 1.5;
+    let (lo, hi) = lines.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), x| (l.min(x.depth), h.max(x.depth)));
+    lo.is_finite().then(|| lo + ((hi - lo) / 3.0).max(RELIEF))
 }
 
 /// The upright panes of glass an elevation sees in full, as rectangles in the view.

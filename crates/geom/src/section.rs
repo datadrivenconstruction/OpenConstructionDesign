@@ -175,6 +175,9 @@ pub struct Line2 {
     pub item: usize,
     pub a: V2,
     pub b: V2,
+    /// Distance of the segment's nearest point from the view plane, m: an elevation draws
+    /// what stands further back with a thinner pen.
+    pub depth: f64,
 }
 
 #[derive(Default)]
@@ -1087,6 +1090,7 @@ pub fn section_occ(
                 item: e.item,
                 a: e.a + d * x,
                 b: e.a + d * y,
+                depth: (e.da + (e.db - e.da) * x).min(e.da + (e.db - e.da) * y),
             })
             .collect()
     });
@@ -1180,7 +1184,7 @@ fn drop_seams(edges: &mut Vec<Edge>, faces: &[Face]) {
 /// Merges overlapping collinear segments of the same `item` (face seams, duplicate edges).
 fn collinear_merge(lines: Vec<Line2>) -> Vec<Line2> {
     type Key = (usize, i64, i64, i64);
-    type Group = (Key, V2, V2, Vec<(f64, f64)>);
+    type Group = (Key, V2, V2, Vec<(f64, f64, f64)>);
     let mut groups: Vec<Group> = vec![];
     let mut index: HashMap<Key, usize> = HashMap::new();
     for l in lines {
@@ -1199,24 +1203,28 @@ fn collinear_merge(lines: Vec<Line2>) -> Vec<Line2> {
         });
         let (_, d, _, iv) = &mut groups[g];
         let (ta, tb) = (l.a.dot(*d), l.b.dot(*d));
-        iv.push((ta.min(tb), ta.max(tb)));
+        iv.push((ta.min(tb), ta.max(tb), l.depth));
     }
     let mut out = vec![];
     for (k, d, base, iv) in groups {
         let mut iv = iv;
         iv.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut m: Vec<(f64, f64)> = vec![];
-        for (a, b) in iv {
+        let mut m: Vec<(f64, f64, f64)> = vec![];
+        for (a, b, z) in iv {
             match m.last_mut() {
-                Some(l) if a <= l.1 + 1e-9 => l.1 = l.1.max(b),
-                _ => m.push((a, b)),
+                Some(l) if a <= l.1 + 1e-9 => {
+                    l.1 = l.1.max(b);
+                    l.2 = l.2.min(z);
+                }
+                _ => m.push((a, b, z)),
             }
         }
-        for (a, b) in m {
+        for (a, b, z) in m {
             out.push(Line2 {
                 item: k.0,
                 a: base + d * a,
                 b: base + d * b,
+                depth: z,
             });
         }
     }
