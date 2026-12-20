@@ -1,0 +1,182 @@
+{
+ "request": "Tapered oak table leg: 50 x 50 mm at the top tapering to 30 x 30 mm at the foot, from z = 10 to 700, centred at the origin. A 28 mm nylon glide 10 mm high under it (z 0 to 10) and an 80 x 80 x 6 mm steel mounting plate on top (z 700 to 706) with four 5 mm screw holes on a 60 mm square. Leg top height is the parameter; 800 mm as a second type.",
+ "expect": {
+  "size": [
+   80,
+   80,
+   706
+  ],
+  "parts": {
+   "leg": {
+    "count": 1,
+    "each": [
+     50,
+     50,
+     690
+    ],
+    "material": "oak"
+   },
+   "plate": {
+    "count": 1,
+    "each": [
+     80,
+     80,
+     6
+    ],
+    "material": "steel"
+   },
+   "glide": {
+    "count": 1,
+    "each": [
+     28,
+     28,
+     10
+    ],
+    "material": "nylon"
+   }
+  },
+  "touch": [
+   [
+    "glide",
+    "leg"
+   ],
+   [
+    "plate",
+    "leg"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 800
+    },
+    "size": [
+     80,
+     80,
+     806
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Tapered table leg",
+  "category": "furniture",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 700,
+    "min": 300,
+    "max": 1100
+   },
+   {
+    "name": "Oak",
+    "type": "material",
+    "default": "Oak"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   },
+   {
+    "name": "Nylon",
+    "type": "material",
+    "default": "Nylon"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Glide",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      14
+     ]
+    },
+    "z": [
+     0,
+     10
+    ],
+    "mat": "Nylon"
+   },
+   {
+    "name": "Leg",
+    "blend": [
+     {
+      "rect": [
+       -15,
+       -15,
+       15,
+       15
+      ]
+     },
+     {
+      "rect": [
+       -25,
+       -25,
+       25,
+       25
+      ]
+     }
+    ],
+    "z": [
+     10,
+     "Height"
+    ],
+    "mat": "Oak"
+   },
+   {
+    "name": "Plate",
+    "extrude": {
+     "rect": [
+      -40,
+      -40,
+      40,
+      40
+     ]
+    },
+    "z": [
+     "Height",
+     "Height+6"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "ScrewHole",
+    "extrude": {
+     "circle": [
+      -30,
+      -30,
+      2.5
+     ]
+    },
+    "z": [
+     "Height-1",
+     "Height+7"
+    ],
+    "void": true,
+    "cuts": [
+     "Plate"
+    ],
+    "pattern": "grid(2, 2, 60mm, 60mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "700": [
+     700
+    ],
+    "800": [
+     800
+    ]
+   }
+  }
+ }
+}

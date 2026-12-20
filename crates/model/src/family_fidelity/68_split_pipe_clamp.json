@@ -1,0 +1,253 @@
+{
+ "request": "Two-part steel pipe clamp round a 72 mm PVC pipe running along y (200 mm long, centred, axis at x = z = 0). Each half strap is a 4 mm thick half ring (inner radius 36) 30 mm wide (y -15 to 15), the upper over the top and the lower under the bottom, meeting at z = 0. Each half carries two flat ears 20 mm long and 4 mm thick beyond the ring (x 40 to 60 and -60 to -40), the upper ears on z 0 to 4 and the lower on z -4 to 0. One 8 mm bolt through each ear pair at x = +50 and -50, from z = -12 to 16.",
+ "expect": {
+  "size": [
+   120,
+   200,
+   80
+  ],
+  "parts": {
+   "strap": {
+    "count": 2,
+    "each": [
+     80,
+     30,
+     40
+    ],
+    "material": "steel"
+   },
+   "ear": {
+    "count": 4,
+    "each": [
+     20,
+     30,
+     4
+    ]
+   },
+   "bolt": {
+    "count": 2,
+    "each": [
+     8,
+     8,
+     28
+    ]
+   },
+   "pipe": {
+    "count": 1,
+    "each": [
+     72,
+     200,
+     72
+    ],
+    "material": "pvc"
+   }
+  },
+  "touch": [
+   [
+    "strap",
+    "pipe"
+   ],
+   [
+    "ear",
+    "strap"
+   ],
+   [
+    "bolt",
+    "ear"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Split pipe clamp",
+  "category": "plumbing",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   },
+   {
+    "name": "Pvc",
+    "type": "material",
+    "default": "PVC"
+   }
+  ],
+  "forms": [
+   {
+    "name": "StrapTop",
+    "extrude": {
+     "poly": [
+      [
+       36,
+       0
+      ],
+      [
+       40,
+       0
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        0
+       ]
+      },
+      [
+       -36,
+       0
+      ],
+      {
+       "arc": [
+        "-180deg",
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "z": [
+     -15,
+     15
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "StrapBottom",
+    "extrude": {
+     "poly": [
+      [
+       -36,
+       0
+      ],
+      [
+       -40,
+       0
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        0
+       ]
+      },
+      [
+       36,
+       0
+      ],
+      {
+       "arc": [
+        "-180deg",
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "z": [
+     -15,
+     15
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "EarTop",
+    "extrude": {
+     "rect": [
+      40,
+      0,
+      60,
+      4
+     ]
+    },
+    "z": [
+     -15,
+     15
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "EarBottom",
+    "extrude": {
+     "rect": [
+      40,
+      -4,
+      60,
+      0
+     ]
+    },
+    "z": [
+     -15,
+     15
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "EarHole",
+    "extrude": {
+     "circle": [
+      50,
+      0,
+      4.5
+     ]
+    },
+    "z": [
+     -5,
+     5
+    ],
+    "void": true,
+    "cuts": [
+     "EarTop",
+     "EarBottom"
+    ],
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Bolt",
+    "extrude": {
+     "circle": [
+      50,
+      0,
+      4
+     ]
+    },
+    "z": [
+     -12,
+     16
+    ],
+    "mat": "Steel",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Pipe",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      36
+     ]
+    },
+    "z": [
+     -100,
+     100
+    ],
+    "mat": "Pvc",
+    "dir": "y"
+   }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
+  ]
+ }
+}
