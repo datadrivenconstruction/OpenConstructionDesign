@@ -50,6 +50,7 @@ mod tests {
     use super::*;
     use crate::editor::Editor;
     use ddc_io::pdf::{export_pdf, Item, Sheet, SheetLayer};
+    use std::sync::Arc;
 
     fn app() -> EditorApp {
         EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into())
@@ -115,6 +116,78 @@ mod tests {
         assert!((w - 10.0).abs() < 0.01, "100 mm at 1:100 is 10 m, got {w}");
         // an underlay is view data, not a model edit: the model journal stays untouched
         assert_eq!(a.ed.model.op_top().unwrap(), ops);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn png_file(dir: &std::path::Path, w: u32, h: u32, dpi: Option<u32>) -> PathBuf {
+        let mut out = vec![];
+        let mut e = png::Encoder::new(&mut out, w, h);
+        e.set_color(png::ColorType::Rgba);
+        e.set_depth(png::BitDepth::Eight);
+        if let Some(d) = dpi {
+            let ppm = (f64::from(d) / 0.0254).round() as u32;
+            e.set_pixel_dims(Some(png::PixelDimensions { xppu: ppm, yppu: ppm, unit: png::Unit::Meter }));
+        }
+        let mut to = e.write_header().unwrap();
+        to.write_image_data(&vec![120; (w * h * 4) as usize]).unwrap();
+        to.finish().unwrap();
+        let p = dir.join(format!("scan_{w}_{}.png", dpi.unwrap_or(0)));
+        std::fs::write(&p, out).unwrap();
+        p
+    }
+
+    #[test]
+    fn a_png_is_a_sheet_at_its_dpi_and_the_scale_and_is_stored_with_its_pixels() {
+        let dir = std::env::temp_dir().join(format!("ddc_pngu_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // 600 x 300 px at 300 dpi: 50.8 x 25.4 mm on the sheet, 5.08 m wide at 1:100
+        let p = png_file(&dir, 600, 300, Some(300));
+        let mut a = app();
+        assert!(open_files(&mut a, vec![p.clone()]), "a picture goes to the import form");
+        let read = crate::drawing::read_underlay_with(&p, None, 100.0, 0, &Default::default());
+        let (u, unit) = read.clone().expect("the picture reads");
+        assert_eq!(u.images.len(), 1);
+        assert!((unit - 0.1).abs() < 1e-12);
+        let files = std::mem::take(&mut a.drawing_form.files);
+        a.place_read(files.into_iter().map(|(f, l)| (f, l, read.clone())).collect());
+        let d = &a.plan.drawings.list[0];
+        let (lo, hi) = d.bbox().expect("picture bounds");
+        assert!(((hi.x - lo.x) - 5.08).abs() < 0.01, "{}", hi.x - lo.x);
+        assert!(((hi.y - lo.y) - 2.54).abs() < 0.01);
+        let want = d.u.images[0].data.clone();
+        // stored with the project and read back with the same pixels
+        a.plan.drawings.persist(&mut a.ed.model).unwrap();
+        let (back, _) = crate::drawing::Drawings::for_model(&a.ed.model, 1, Default::default());
+        assert_eq!(back.list[0].u.images[0].data, want);
+        // no stated dpi: 96
+        let q = png_file(&dir, 960, 480, None);
+        let (u, _) = crate::drawing::read_underlay_with(&q, None, 100.0, 0, &Default::default()).unwrap();
+        let c = u.images[0].corners;
+        assert!((c[1].0 - 254.0).abs() < 1e-6, "{c:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_scanned_pdf_page_is_a_picture_under_the_plan() {
+        use ddc_io::pdf::PdfImage;
+        let dir = std::env::temp_dir().join(format!("ddc_scanu_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = Arc::new(PdfImage { width: 4, height: 3, rgba: vec![90; 4 * 3 * 4] });
+        let sheet = Sheet {
+            width_mm: 420.0,
+            height_mm: 297.0,
+            layers: vec![SheetLayer { name: "0".into(), visible: true }],
+            items: vec![Item::Image { rect: [0.0, 0.0, 420.0, 297.0], image, layer: 0 }],
+        };
+        let p = dir.join("Level 1 scan.pdf");
+        std::fs::write(&p, export_pdf(&[sheet]).unwrap()).unwrap();
+        let (u, unit) = crate::drawing::read_underlay_with(&p, None, 100.0, 0, &Default::default()).expect("the scan reads");
+        assert_eq!(u.images.len(), 1, "the scan of the page is its picture");
+        assert!(u.lines.is_empty());
+        let c = u.images[0].corners;
+        let (w, h) = (c[1].0 - c[0].0, c[3].1 - c[0].1);
+        assert!((w / h - 420.0 / 297.0).abs() < 0.01, "{w} x {h}");
+        assert!((unit - 0.1).abs() < 1e-12);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
