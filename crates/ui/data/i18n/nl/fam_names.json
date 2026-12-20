@@ -156,6 +156,7 @@
  "fam.type.bed": "Bed",
  "fam.type.pendent": "Hangend",
  "fam.type.booster": "Boosterpomp",
+ "fam.type.unit": "Toestel",
  "fam.type.stair_fan": "Waaierventilator",
  "fam.type.slow": "langzaam",
  "fam.type.medium": "gemiddeld",
