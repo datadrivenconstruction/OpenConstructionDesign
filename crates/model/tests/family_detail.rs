@@ -95,9 +95,9 @@ fn the_levels_survive_a_save() {
 
 #[test]
 fn plan_cuts_every_part_with_its_material() {
-    let fam = "family Post\ncategory generic\nhost none\n\
-extrude Shaft circle(0, 0, 50mm) z(0, 2m) mat(Steel)\n\
-extrude Plate rect(-200mm, -200mm, 200mm, 200mm) z(0, 20mm) mat(Concrete)\n\
+    let fam = "family Post\ncategory generic\nhost none\nparam Core material type \"Steel\"\nparam Base material type \"Concrete\"\n\
+extrude Shaft circle(0, 0, 50mm) z(0, 2m) mat(Core)\n\
+extrude Plate rect(-200mm, -200mm, 200mm, 200mm) z(0, 20mm) mat(Base)\n\
 type \"A\"\n";
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L1", 3.0).unwrap();
