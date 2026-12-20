@@ -372,6 +372,7 @@ fn project_path_warehouse() {
 
 #[test]
 fn project_path_hall() {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     whole("project_hall");
 }
 
@@ -382,6 +383,7 @@ fn project_path_mixed() {
 
 #[test]
 fn project_path_clinic() {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let d = whole("project_clinic");
     // one storey: its heating main starts at the plant's own connection
     for (_, on, all) in d.joined.iter().filter(|j| j.0 == "heating") {
