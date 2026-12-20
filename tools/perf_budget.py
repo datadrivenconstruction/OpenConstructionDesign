@@ -19,6 +19,7 @@ import argparse
 import html
 import json
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -99,8 +100,10 @@ def read_ledger(path):
         return [json.loads(x) for x in f if x.strip()]
 
 
-def baseline_of(ledger, size):
-    got = [r for r in ledger if r.get("target") == size and r.get("baseline")]
+def baseline_of(ledger, size, os_name=None):
+    """Newest baseline record of this size (and, when given, of this operating system)."""
+    got = [r for r in ledger if r.get("target") == size and r.get("baseline")
+           and (os_name is None or r.get("os", os_name) == os_name)]
     return got[-1] if got else None
 
 
@@ -129,7 +132,7 @@ def dashboard(ledger, verdicts):
            ".worse{color:#b00020;font-weight:600}.ok{color:#1b6e2d}.none{color:#777}</style><h1>Scale budget</h1>"]
     for s in sizes:
         runs = [r for r in ledger if r.get("target") == s]
-        last, base = runs[-1], baseline_of(ledger, s)
+        last, base = runs[-1], baseline_of(ledger, s, runs[-1].get("os"))
         rows = verdicts.get(s) or judge(base, last)
         out.append(f"<h2>{s:,} elements</h2><table><tr><th>metric<th>baseline<th>latest<th>change<th>history<th>verdict")
         for name, b, c, ch, st in rows:
@@ -181,7 +184,7 @@ def run_check(lines, ledger_path, set_baseline, dash):
     new = []
     for line in lines:
         size = line["target"]
-        rows = judge(baseline_of(ledger, size), line)
+        rows = judge(baseline_of(ledger, size, line.get("os")), line)
         verdicts[size] = rows
         text.append(table(size, rows))
         bad += [f"{size}: {r[0]} {r[3] * 100:+.0f}% (baseline {r[1]:.1f}, now {r[2]:.1f}, limit +{LIMIT * 100:.0f}%)"
@@ -222,6 +225,7 @@ def main(argv=None):
         for size in (int(x) for x in a.sizes.split(",")):
             line = cargo_line(size, a.reps)
             line["target"] = size
+            line["os"] = platform.system()
             if a.render:
                 line.update({k: v for k, v in (render_line(size) or {}).items() if v is not None})
             lines.append(line)

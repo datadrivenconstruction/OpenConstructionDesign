@@ -71,6 +71,12 @@ class Ledger(unittest.TestCase):
             self.assertEqual([r["baseline"] for r in recs], [True, True, False, False, False, False])
             self.assertEqual(b.baseline_of(recs, 100000)["open_ms"], 1000.0)
 
+    def test_baselines_are_per_operating_system(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.run_check(d, [line(os="Linux")], base=True), 0)
+            self.assertEqual(self.run_check(d, [line(os="Windows", open_ms=5000.0)]), 0)
+            self.assertEqual(self.run_check(d, [line(os="Linux", open_ms=5000.0)]), 1)
+
     def test_dashboard_names_metrics_sizes_and_verdict(self):
         with tempfile.TemporaryDirectory() as d:
             self.run_check(d, [line()], base=True)
