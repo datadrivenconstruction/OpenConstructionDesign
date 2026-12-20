@@ -92,9 +92,53 @@ fn replay_reports_a_refused_entry_and_writes_nothing_of_it() {
 #[test]
 fn journal_entry_records_when() {
     let mut m = Model::open(":memory:").unwrap();
+    m.set_clock(crate::Clock::System).unwrap();
     let t0 = crate::journal::now_ms();
     m.apply_envelope(&level_env(ai(), "L1", 0.0)).unwrap();
     let t1 = crate::journal::now_ms();
     let ts = m.journal(1).unwrap()[0].ts.expect("ts stamped");
     assert!(t0 <= ts && ts <= t1, "{t0} {ts} {t1}");
+}
+
+fn ts_rows(m: &Model) -> Vec<(i64, Option<i64>)> {
+    let mut st = m.sql().prepare("SELECT seq, ts FROM op ORDER BY seq").unwrap();
+    let v: Vec<(i64, Option<i64>)> =
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+    v
+}
+
+fn edits(m: &mut Model) {
+    m.add_level("U1", 0.0).unwrap();
+    m.apply_envelope(&level_env(ai(), "U2", 3.0)).unwrap();
+    m.add_level("U3", 6.0).unwrap();
+}
+
+#[test]
+fn fixed_clock_gives_every_edit_the_same_time_in_two_builds() {
+    let (mut a, mut b) = (Model::open(":memory:").unwrap(), Model::open(":memory:").unwrap());
+    edits(&mut a);
+    edits(&mut b);
+    let ra = ts_rows(&a);
+    assert!(ra.len() >= 3);
+    assert_eq!(ra, ts_rows(&b));
+    for (seq, ts) in &ra {
+        assert_eq!(*ts, Some(crate::FIXED_EPOCH_MS + seq * 1000), "{ra:?}");
+    }
+    // undo then the same edit again: the row comes back with the same time
+    let before = ts_rows(&a);
+    a.undo().unwrap();
+    a.add_level("U3", 6.0).unwrap();
+    assert_eq!(ts_rows(&a), before);
+}
+
+#[test]
+fn system_clock_stamps_plain_ui_edits_now() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.set_clock(crate::Clock::System).unwrap();
+    let t0 = crate::journal::now_ms();
+    m.add_level("U1", 0.0).unwrap();
+    let t1 = crate::journal::now_ms();
+    let e = &m.journal(1).unwrap()[0];
+    assert!(!e.has_src);
+    assert!(e.ts.is_some_and(|t| t0 <= t && t <= t1), "{e:?}");
 }
