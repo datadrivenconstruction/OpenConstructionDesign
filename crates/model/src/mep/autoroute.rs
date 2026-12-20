@@ -2820,7 +2820,7 @@ fn slab_cut(s: &SlabInfo, a: V3, b: V3, rad: f64, lv: f64) -> Result<Option<(V2,
     if open {
         return Ok(None);
     }
-    let cut = if inside(&s.ring, mid) { within(&s.ring, &s.holes, mid, lo, hi) } else { None };
+    let cut = within(&s.ring, &s.holes, mid, lo, hi);
     let Some((cl, ch)) = cut else {
         if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
             eprintln!("MEP-NOHOLE slab {} rect {lo:.3?} {hi:.3?} holes {:.3?} outline {:.3?}", s.id, s.holes, s.ring);
@@ -2861,10 +2861,8 @@ const STRIP: f64 = 0.05;
 
 /// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
 /// cuts what slab there is beside it, and one beside a hole stops at it. None where hardly anything is left.
-pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
-    if !inside(ring, mid) {
-        return None;
-    }
+/// A bend of the outline is an opening like any other: a run in it cuts only the slab it meets.
+pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], _mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
     // inside an opening already: nothing to cut
     if holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y) {
         return None;
@@ -2911,7 +2909,30 @@ pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -
         && lo.y < hi.y
         && [lo, v2(hi.x, lo.y), hi, v2(lo.x, hi.y)].iter().all(|p| on(*p))
         && !ring.iter().any(|p| p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y);
-    ok.then_some((lo, hi))
+    if ok {
+        return Some((lo, hi));
+    }
+    if !(lo.x < hi.x && lo.y < hi.y) {
+        return None;
+    }
+    // an outline that bends round the run (an opening merged into it, a notch, an inner corner):
+    // the cut is the slab inside the run's box, provided it leaves the slab one piece
+    let rect = vec![lo, v2(hi.x, lo.y), hi, v2(lo.x, hi.y)];
+    let part = ddc_geom::poly::clip_convex(ring, &rect);
+    let open: f64 = holes
+        .iter()
+        .map(|h| (hi.x.min(h.1.x) - lo.x.max(h.0.x)).max(0.0) * (hi.y.min(h.1.y) - lo.y.max(h.0.y)).max(0.0))
+        .sum();
+    if ddc_geom::poly::area(&part).abs() - open <= 1e-6 {
+        return None;
+    }
+    let (cl, ch) = part.iter().fold((hi, lo), |(a, b), p| (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y))));
+    if !(cl.x < ch.x && cl.y < ch.y) {
+        return None;
+    }
+    let cut = vec![cl, v2(ch.x, cl.y), ch, v2(cl.x, ch.y)];
+    let one = matches!(ddc_geom::poly::subtract(&[ring.to_vec()], &[cut]).as_deref(), Some([_]));
+    one.then_some((cl, ch))
 }
 
 /// Strictly inside the ring.
@@ -3004,6 +3025,50 @@ mod sleeve_tests {
         // level just under it, or beside it: no cut and no error
         assert_eq!(slab_cut(&s, v3(1.0, 1.0, 2.9), v3(9.0, 1.0, 2.9), rad, 0.1), Ok(None));
         assert_eq!(slab_cut(&s, v3(-1.0, 1.0, 3.1), v3(-1.0, 7.0, 3.1), rad, 0.1), Ok(None));
+    }
+
+    /// An opening merged into the outline (a void reached by an earlier cut at the edge) is a
+    /// bend of the outer ring: a riser on its corners and sides cuts the slab it meets, never more.
+    #[test]
+    fn a_riser_on_a_bend_of_the_outline_cuts_the_slab_it_meets() {
+        // void 4..6 x 4..7 joined to the edge at y = 8 by a 0.3 m channel
+        let ring: Vec<V2> = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (5.15, 8.0), (5.15, 7.0), (6.0, 7.0), (6.0, 4.0), (4.0, 4.0), (4.0, 7.0), (4.85, 7.0), (4.85, 8.0), (0.0, 8.0)]
+            .map(|p| v2(p.0, p.1))
+            .to_vec();
+        let s = SlabInfo { id: 2, level: 1, ring: ring.clone(), holes: vec![], z0: 3.0, z1: 3.2 };
+        let rad = 0.1;
+        for (x, y) in [(6.0, 4.0), (4.0, 4.0), (6.0, 7.0), (5.95, 5.5), (5.0, 3.95), (4.85, 7.5)] {
+            let (lo, hi) = (v2(x - rad, y - rad), v2(x + rad, y + rad));
+            let cut = slab_cut(&s, v3(x, y, 2.0), v3(x, y, 4.0), rad, rad);
+            let Ok(Some((a, b))) = cut else { panic!("no cut at {x}, {y}: {cut:?}") };
+            assert!(a.x >= lo.x - 1e-9 && a.y >= lo.y - 1e-9 && b.x <= hi.x + 1e-9 && b.y <= hi.y + 1e-9, "{a:?} {b:?} at {x}, {y}");
+            let rect = vec![a, v2(b.x, a.y), b, v2(a.x, b.y)];
+            assert!(ddc_geom::poly::area(&ddc_geom::poly::clip_convex(&ring, &rect)).abs() > 1e-4, "{x}, {y}");
+        }
+        // inside the void: nothing to cut
+        assert_eq!(slab_cut(&s, v3(5.0, 5.5, 2.0), v3(5.0, 5.5, 4.0), rad, rad), Ok(None));
+    }
+
+    /// Built end to end: the riser on the bend leaves no crossing with the slab.
+    #[test]
+    fn a_riser_on_a_bend_of_the_outline_crosses_no_slab() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let l2 = m.add_level("L2", 3.2).unwrap();
+        let st = m.add_slab_type("S200", &crate::mep::autoroute_tests::layer(0.2)).unwrap();
+        let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (6.0, 8.0), (6.0, 4.0), (4.0, 4.0), (4.0, 8.0), (0.0, 8.0)];
+        m.add_slab(&crate::SlabSpec { level: l2, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let sec = Section::new(Domain::Pipe, Shape::Round { d: 0.1 });
+        let run = spec_of(l, (sec, None, None), &[v3(6.0, 4.0, 1.0), v3(6.0, 4.0, 5.0)]);
+        let mut out = Planned::default();
+        out.build.systems.push(("Cold water".into(), SystemKind::ColdWater));
+        out.build.runs.push((SysRef::New(0), run));
+        finish(&m.read_site().unwrap(), &mut out);
+        assert!(out.metrics.bad_cuts.is_empty(), "{:?}", out.metrics.bad_cuts);
+        assert_eq!(out.build.holes.len(), 1, "{:?}", out.build.holes);
+        m.mep_build(&out.build).unwrap();
+        let met = m.mep_crossings().unwrap();
+        assert!(met.is_empty(), "{:?}", met.iter().map(|h| (h.a.clone(), h.b.clone(), h.lo, h.hi)).collect::<Vec<_>>());
     }
 }
 
