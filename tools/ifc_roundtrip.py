@@ -93,6 +93,9 @@ def facts(path, geom=False):
 
     f = ifcopenshell.open(path)
     schema = f.schema.upper()
+    import ifcopenshell.util.unit as uu
+
+    s = uu.calculate_unit_scale(f)
     prods = {p.GlobalId: p for p in f.by_type("IfcProduct")}
     roots = {r.GlobalId: r.is_a() for r in f.by_type("IfcObjectDefinition")}
     rels = {r.GlobalId: r.is_a() for r in f.by_type("IfcRelationship")}
@@ -109,10 +112,17 @@ def facts(path, geom=False):
             for k, v in ps.items():
                 if k != "id":
                     props[(g, pn, k)] = _val(v)
-        for pn, ps in ue.get_psets(p, qtos_only=True).items():
-            for k, v in ps.items():
-                if k != "id":
-                    qtos[(g, pn, k)] = _val(v)
+        for r in getattr(p, "IsDefinedBy", None) or ():
+            q = getattr(r, "RelatingPropertyDefinition", None)
+            if q is None or not q.is_a("IfcElementQuantity"):
+                continue
+            for x in q.Quantities or ():
+                if not x.is_a("IfcPhysicalSimpleQuantity"):
+                    continue
+                # in SI, so that a file in millimetres compares with one in metres
+                k = {"IfcQuantityLength": s, "IfcQuantityArea": s * s,
+                     "IfcQuantityVolume": s ** 3}.get(x.is_a(), 1.0)
+                qtos[(g, q.Name, x.Name)] = float(x[3]) * k
         c = ue.get_container(p)
         if c is not None:
             cont[g] = c.GlobalId

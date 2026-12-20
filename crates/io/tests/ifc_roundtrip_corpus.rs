@@ -101,3 +101,62 @@ fn body_element_keeps_its_own_material() {
         assert_eq!(materials_of(&t, l), ["wood-generic"], "{schema:?}");
     }
 }
+
+const ROAD: &str = "3kR0aD0000000000000001";
+const PART: &str = "3kR0aDPart000000000001";
+
+/// [`source`] with a road on the site, a road part in it, and the track element in the part.
+fn road_source() -> String {
+    source()
+        .replace(
+            "#68=IFCRELCONTAINEDINSPATIALSTRUCTURE('1Yj9Qm3Fr4gO7t2Lw8hP0c',$,$,$,(#60),#22);",
+            &format!(
+                "#70=IFCROAD('{ROAD}',$,'Road',$,$,#30,$,$,.ELEMENT.,.NOTDEFINED.);\n\
+                 #71=IFCROADPART('{PART}',$,'Carriageway',$,$,#30,$,$,.ELEMENT.,.LONGITUDINAL.,.CARRIAGEWAY.);\n\
+                 #72=IFCRELAGGREGATES('2kR0aDAgg0000000000001',$,$,$,#20,(#70));\n\
+                 #73=IFCRELAGGREGATES('2kR0aDAgg0000000000002',$,$,$,#70,(#71));\n\
+                 #68=IFCRELCONTAINEDINSPATIALSTRUCTURE('1Yj9Qm3Fr4gO7t2Lw8hP0c',$,$,$,(#60),#71);"
+            ),
+        )
+}
+
+fn export_of(src: &str, schema: IfcSchema) -> String {
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, src.as_bytes()).unwrap();
+    let o = IfcOptions { schema, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
+    export_ifc_with(&m, &o).unwrap().0
+}
+
+/// Id (`#n`) of the entity with GlobalId `g`.
+fn id_of(t: &str, g: &str) -> String {
+    line_of(t, g).split('=').next().unwrap().trim().to_string()
+}
+
+#[test]
+fn road_and_road_part_keep_their_aggregation_and_contents_in_ifc4x3() {
+    let t = export_of(&road_source(), IfcSchema::Ifc4x3);
+    assert!(line_of(&t, ROAD).contains("=IFCROAD("));
+    assert!(line_of(&t, PART).contains("=IFCROADPART("));
+    let (road, part, track) = (id_of(&t, ROAD), id_of(&t, PART), id_of(&t, TRACK));
+    let has = |rel: &str, from: &str, to: &str| {
+        t.lines().any(|l| {
+            l.contains(&format!("={rel}("))
+                && l.contains(&format!(",{from},"))
+                && l.split(['(', ',', ')']).any(|x| x.trim() == to)
+        })
+    };
+    assert!(has("IFCRELAGGREGATES", &road, &part), "road part not in the road");
+    assert!(
+        t.lines().any(|l| l.contains("=IFCRELCONTAINEDINSPATIALSTRUCTURE(")
+            && l.trim_end_matches(");").ends_with(&format!(",{part}"))
+            && l.split(['(', ',', ')']).any(|x| x.trim() == track)),
+        "track element not contained in the road part"
+    );
+}
+
+#[test]
+fn road_is_left_out_of_ifc4() {
+    let t = export_of(&road_source(), IfcSchema::Ifc4);
+    assert!(!t.contains("IFCROAD"), "IFC4 has no road");
+    assert!(t.contains(&format!("('{TRACK}'")), "the element stays");
+}
