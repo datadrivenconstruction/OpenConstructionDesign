@@ -17837,9 +17837,17 @@
               "duplicate_sheet",
               "level_sheets",
               "drafting",
-              "sheet_list"
+              "sheet_list",
+              "assembly"
             ],
             "type": "string"
+          },
+          "elements": {
+            "description": "assembly only: wall:3, comp:5 or family:Name (every placed instance)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "name": {
             "description": "drafting only: the view's name, numbered on when taken; default the drafting command's name",
@@ -17977,7 +17985,7 @@
       "summary": "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.",
       "surface": "all",
       "text": "api.cmd.create_views",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
