@@ -86,7 +86,9 @@ pub fn axon_lines(bodies: &[Body], v: &ViewDir) -> Vec<Line2> {
             if (b2 - a2).len() <= 1e-9 {
                 continue;
             }
-            out.extend(occ.visible(a2, b2, a.y, b.y).into_iter().map(|(a, b)| Line2 { item: k, a, b }));
+            // pieces under a micrometre are rounding at vertices where hidden edges meet visible ones
+            let seen = occ.visible(a2, b2, a.y, b.y).into_iter().filter(|(a, b)| (*b - *a).len() > 1e-6);
+            out.extend(seen.map(|(a, b)| Line2 { item: k, a, b }));
         }
         out
     });
@@ -193,6 +195,12 @@ pub fn prism_body(pr: &Prism, arcs: &[ArcVoid]) -> Option<Body> {
     let mut lines = vec![];
     kinks(&pr.top, &mut lines);
     kinks(&pr.bottom, &mut lines);
+    // a line along the outline or beside it splits nothing (and would only add slivers)
+    lines.retain(|(n, c)| {
+        let eps = 1e-9 * n.len();
+        let side = |s: f64| pr.rings.iter().flatten().any(|p| s * (n.dot(*p) - c) > eps);
+        side(1.0) && side(-1.0)
+    });
     let mut cells = vec![big.clone()];
     for (n, c) in &lines {
         cells = cells
@@ -214,6 +222,10 @@ pub fn prism_body(pr: &Prism, arcs: &[ArcVoid]) -> Option<Body> {
     let mut tag = 0u32;
     for host in &hosts {
         for cell in &cells {
+            // a cell beside this loop holds none of it
+            if cells.len() > 1 && poly::area(&poly::clip_convex(&host[0], cell)).abs() <= 1e-12 {
+                continue;
+            }
             let pieces = if cells.len() == 1 {
                 vec![(host[0].clone(), host[1..].to_vec())]
             } else {
