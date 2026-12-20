@@ -7,6 +7,6 @@ param Pitch length type 40mm
 param Nx number type = floor((W - Pitch) / Pitch)
 param Nz number type = floor((H - Pitch) / Pitch)
 type "600x400" W=600mm, H=400mm
-extrude Sheet rect(-W / 2, 0, W / 2, H) y(0, 3mm) mat("Aluminium")
-extrude Hole circle(-W / 2 + Pitch, Pitch, 12mm) y(-1mm, 4mm) array(Nx, Pitch, 0, 0) array(Nz, 0, 0, Pitch)
+extrude Sheet rect(-W / 2, 0, W / 2, H) z(0, 3mm) dir(y) mat("Aluminium")
+extrude Hole circle(-W / 2 + Pitch, Pitch, 12mm) z(-1mm, 4mm) dir(y) array(Nx, Pitch, 0, 0) array(Nz, 0, 0, Pitch)
 group Panel parts(Sheet, Hole) subtract
