@@ -368,5 +368,6 @@
  "ai.simple.detect_tip": "Sa computer na ito lang naghahanap ng Ollama (port 11434) at LM Studio (port 1234). Walang ipinapadalang impormasyon sa internet.",
  "ai.simple.detecting": "Naghahanap ng lokal na server…",
  "ai.simple.local_none": "Walang server na nakita sa port 11434 o 1234. Simulan ang Ollama o LM Studio, saka maghanap ulit.",
- "ai.simple.local_no_models": "Tumatakbo ang {server} pero wala pa itong model. Mag-download ng isa sa {server}, saka maghanap ulit."
+ "ai.simple.local_no_models": "Tumatakbo ang {server} pero wala pa itong model. Mag-download ng isa sa {server}, saka maghanap ulit.",
+ "ai.tool.plan_rooms": "Inaayos ang mga plano ng palapag"
 }

@@ -368,5 +368,6 @@
  "ai.simple.detect_tip": "Yalnızca bu bilgisayarda Ollama (port 11434) ve LM Studio (port 1234) aranır. Hiçbir şey internete gönderilmez.",
  "ai.simple.detecting": "Yerel sunucular aranıyor…",
  "ai.simple.local_none": "11434 ya da 1234 portunda sunucu bulunamadı. Ollama veya LM Studio'yu başlatın, sonra yeniden arayın.",
- "ai.simple.local_no_models": "{server} çalışıyor ama henüz modeli yok. {server} içinden bir model indirin, sonra yeniden arayın."
+ "ai.simple.local_no_models": "{server} çalışıyor ama henüz modeli yok. {server} içinden bir model indirin, sonra yeniden arayın.",
+ "ai.tool.plan_rooms": "Kat planları düzenleniyor"
 }
