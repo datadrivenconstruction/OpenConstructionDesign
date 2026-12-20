@@ -152,9 +152,9 @@ def dashboard(ledger, verdicts):
     return "\n".join(out)
 
 
-def cargo_line(size, reps, cwd=ROOT):
+def cargo_line(size, reps, cwd=ROOT, target="target"):
     env = {**os.environ, "DDC_SCALE_N": str(size), "DDC_SCALE_REPS": str(reps),
-           "CARGO_TARGET_DIR": os.path.join(ROOT, "target")}
+           "CARGO_TARGET_DIR": os.path.join(ROOT, target)}
     # stream the output: a slow phase must show in the job log, not only at the end
     p = subprocess.Popen(["cargo", "test", "--release", "--locked", "-p", "ddc-app", "--lib", "--", "--ignored",
                           "--nocapture", "--exact", TEST], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -250,7 +250,8 @@ def run_ab(size, reps, ref_dir, rounds):
     cur, ref = [], []
     for _ in range(rounds):
         cur.append(cargo_line(size, reps))
-        ref.append(cargo_line(size, reps, ref_dir))
+        # own target dir: cargo takes both trees for one package and would reuse the other one's binary
+        ref.append(cargo_line(size, reps, ref_dir, "target_ref"))
     for x in cur + ref:
         x["target"] = size
         x["os"] = platform.system()

@@ -122,7 +122,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    timeout-minutes: 220
     defaults:
       run:
         shell: bash
@@ -149,7 +149,7 @@ jobs:
         timeout-minutes: 60
         run: cargo build -q --release --locked -p ddc-app
       - name: scale budget
-        timeout-minutes: 80
+        timeout-minutes: 160
         run: |
           export PYTHONIOENCODING=utf-8
           flags=--render
