@@ -13,7 +13,7 @@ static PROJECT: Mutex<Option<PathBuf>> = Mutex::new(None);
 /// Entries of one `journal_read` answer when the agent names no limit.
 const JOURNAL_PAGE: usize = 50;
 /// Envelope JSON longer than this is flagged instead of sent, to keep one answer small.
-const JOURNAL_ENVELOPE_MAX: usize = 64 * 1024;
+const JOURNAL_ENVELOPE_MAX: usize = ddc_ai::limits::JOURNAL_ENVELOPE_BYTES.us();
 
 /// The saved project file the live editor works on (None: not saved yet). Called every frame,
 /// so it writes only when the path moved (Save As, New, Open).
