@@ -33,7 +33,7 @@ const STATUS_RGB: [(WorkStatus, u32); 4] = [
 const DAY_RGB: [(BuildState, u32); 3] = [
     (BuildState::Built, 0x2e9e5b),             // design-lint: data
     (BuildState::UnderConstruction, 0xe0a21f), // design-lint: data
-    (BuildState::Future, 0xd9dee6),            // design-lint: data
+    (BuildState::Future, 0x9db7d5),            // design-lint: data
 ];
 
 /// Cost scale, low to high (sequential, one hue).
