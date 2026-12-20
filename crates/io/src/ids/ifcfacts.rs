@@ -279,10 +279,14 @@ impl<'a> Rd<'a> {
         let name = self.text_arg(id, "Name")?;
         let mut vals = vec![];
         let mut dtype = String::new();
+        let table = self.ty(id) == "IFCPROPERTYTABLEVALUE";
         let mut add = |v: Option<&Value>, me: &Self| {
             if let Some((f, t)) = v.and_then(|v| me.typed(v)) {
+                // a table holds values of several types; the data type may name any of them
                 if dtype.is_empty() {
                     dtype = t;
+                } else if table && !dtype.split('|').any(|d| d == t) {
+                    dtype = format!("{dtype}|{t}");
                 }
                 vals.push(f);
             }

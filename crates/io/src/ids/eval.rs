@@ -147,7 +147,10 @@ fn restr_holds(r: &Restr, v: &Fv, ci: bool, loose: bool) -> bool {
         return false;
     }
     let probe = if ci { v.text.to_ascii_uppercase() } else { v.text.clone() };
-    if !r.patterns.iter().all(|(_, re)| re.is_match(&v.text) || re.is_match(&probe)) {
+    // several patterns of one restriction are alternatives; they only apply to text
+    if !r.patterns.is_empty()
+        && ((!loose && v.kind != Kind::Text) || !r.patterns.iter().any(|(_, re)| re.is_match(&v.text) || re.is_match(&probe)))
+    {
         return false;
     }
     let bounds = [r.min_inc, r.max_inc, r.min_exc, r.max_exc];
@@ -301,7 +304,7 @@ impl Facet {
                     .filter(|p| set.holds_word(&p.set) && name.holds_word(&p.name) && p.vals.iter().any(Fv::is_set))
                     .collect();
                 let type_ok = |p: &facts::Prop| {
-                    data_type.as_ref().is_none_or(|t| p.dtype.is_empty() || p.dtype.eq_ignore_ascii_case(t))
+                    data_type.as_ref().is_none_or(|t| p.dtype.is_empty() || p.dtype.split('|').any(|d| d.eq_ignore_ascii_case(t)))
                 };
                 // every set the name matches must hold such a property
                 let sets: Vec<&str> = e.sets.iter().map(String::as_str).chain(e.props.iter().map(|p| p.set.as_str())).collect();
@@ -340,6 +343,18 @@ impl Facet {
     }
 }
 
+/// An optional requirement is not met by something that is there but empty: an attribute set to
+/// an empty string, or a classification without a system name.
+fn empty_given(f: &Facet, e: &Elem) -> bool {
+    match f {
+        Facet::Attribute { name, value } => {
+            value.is_some() && e.attrs.iter().any(|a| name.holds_word(&a.name) && a.val.kind == Kind::Text && a.val.text.is_empty())
+        }
+        Facet::Classification { system, .. } => system.is_some() && !e.loose && e.classes.iter().any(|(s, _)| s.is_empty()),
+        _ => false,
+    }
+}
+
 fn reason(f: &Facet, card: Card, e: &Elem) -> Option<Reason> {
     let (present, holds, mut found) = f.probe(e);
     found.truncate(FOUND_MAX);
@@ -347,6 +362,7 @@ fn reason(f: &Facet, card: Card, e: &Elem) -> Option<Reason> {
         Card::Required if !present => "missing",
         Card::Required if !holds => "wrong",
         Card::Optional if present && !holds => "wrong",
+        Card::Optional if !present && empty_given(f, e) => "wrong",
         Card::Prohibited if holds => "prohibited",
         _ => return None,
     };

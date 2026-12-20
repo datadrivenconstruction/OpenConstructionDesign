@@ -145,3 +145,28 @@ fn in_ifc2x3_an_occurrence_takes_the_class_of_its_type() {
     let x = ids("", &entity("IFCAIRTERMINAL"), "<entity><name><simpleValue>IFCAIRTERMINAL</simpleValue></name><predefinedType><simpleValue>DIFFUSER</simpleValue></predefinedType></entity>");
     assert!(passes(&x, &f));
 }
+
+#[test]
+fn patterns_of_one_restriction_are_alternatives_and_only_read_text() {
+    let attr = |pats: &str| {
+        format!(
+            r#"<attribute><name>{}</name><value><xs:restriction base="xs:string">{pats}</xs:restriction></value></attribute>"#,
+            sv("Name")
+        )
+    };
+    let two = attr(r#"<xs:pattern value="[A-Z]{2}[0-9]{2}"/><xs:pattern value="[a-z]{2}[0-9]{2}"/>"#);
+    let wall = "#10=IFCWALL('1hqIFTRjfV6AWq_bMtnZwI',$,'xy99',$,$,$,$,$,$);";
+    assert!(passes(&ids("", &entity("IFCWALL"), &two), &ifc("IFC4", wall)));
+    let num = attr(r#"<xs:pattern value=".*"/>"#).replace("Name", "RefractionIndex");
+    let refr = "#1=IFCSURFACESTYLEREFRACTION(42.,$);";
+    assert!(!passes(&ids("", &entity("IFCSURFACESTYLEREFRACTION"), &num), &ifc("IFC4", refr)));
+}
+
+#[test]
+fn an_optional_attribute_that_is_empty_does_not_match() {
+    let want = format!("<attribute cardinality=\"optional\"><name>{}</name><value>{}</value></attribute>", sv("Name"), sv("Foobar"));
+    let wall = "#1=IFCWALL('1hqIFTRjfV6AWq_bMtnZwI',$,'',$,$,$,$,$,$);";
+    assert!(!passes(&ids("", &entity("IFCWALL"), &want), &ifc("IFC4", wall)));
+    let none = "#1=IFCWALL('1hqIFTRjfV6AWq_bMtnZwI',$,$,$,$,$,$,$,$);";
+    assert!(passes(&ids("", &entity("IFCWALL"), &want), &ifc("IFC4", none)));
+}
