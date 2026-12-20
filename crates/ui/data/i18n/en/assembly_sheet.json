@@ -1,0 +1,6 @@
+{
+  "asm.sheet": "Assembly: {what}",
+  "asm.parts": "Parts list",
+  "asm.col.part": "Part",
+  "asm.mixed": "{n} elements"
+}

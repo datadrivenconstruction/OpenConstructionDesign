@@ -400,7 +400,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
             (types.len(), (ctx.text)("dset.sheet.openings"))
         } else if BLOCKS.contains(&base) {
             super::dset_blocks::block(m, base, ctx)?.map_or((0, String::new()), |t| (t.rows.len(), t.title))
-        } else if base.starts_with("legend:") || base == super::SHEET_LIST {
+        } else if base.starts_with("legend:") || base.starts_with(super::assembly::PARTS) || base == super::SHEET_LIST {
             continue;
         } else {
             let t = match base {
