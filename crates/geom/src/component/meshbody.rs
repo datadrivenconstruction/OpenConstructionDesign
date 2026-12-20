@@ -186,6 +186,48 @@ impl MeshBody {
         MeshBody::new(pos, tris)
     }
 
+    /// Merges vertices that lie within `tol` of each other, nothing else: shapes, sharp edges and
+    /// per-face vertices of a crease stay as they are. Triangles that collapse are dropped.
+    pub fn welded_within(&self, tol: f64) -> MeshBody {
+        let tol = tol.max(f64::MIN_POSITIVE);
+        let cell = |p: V3| [p.x, p.y, p.z].map(|c| (c / tol).floor() as i64);
+        let mut grid: std::collections::HashMap<[i64; 3], Vec<u32>> = std::collections::HashMap::new();
+        let mut pos: Vec<V3> = vec![];
+        let map: Vec<u32> = self
+            .pos
+            .iter()
+            .map(|p| {
+                let c = cell(*p);
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        for dz in -1..=1 {
+                            let Some(v) = grid.get(&[c[0] + dx, c[1] + dy, c[2] + dz]) else { continue };
+                            if let Some(&i) = v.iter().find(|&&i| (pos[i as usize] - *p).len() <= tol) {
+                                return i;
+                            }
+                        }
+                    }
+                }
+                pos.push(*p);
+                grid.entry(c).or_default().push(pos.len() as u32 - 1);
+                pos.len() as u32 - 1
+            })
+            .collect();
+        let tris = self
+            .tris
+            .iter()
+            .map(|t| t.map(|i| map[i as usize]))
+            .filter(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2])
+            .collect();
+        MeshBody { pos, tris }
+    }
+
+    /// Weld tolerance for a body of this size: 1e-6 of its diagonal, at least one storage quantum.
+    pub fn weld_tolerance(&self) -> f64 {
+        let [lo, hi] = self.bbox();
+        ((hi - lo).len() * 1e-6).max(QUANTUM)
+    }
+
     /// Merges vertices that coincide within `WELD` (split normals/UV seams).
     pub fn welded(&self) -> MeshBody {
         let mut ix: std::collections::HashMap<[i64; 3], u32> = std::collections::HashMap::new();
@@ -271,6 +313,40 @@ mod tests {
         assert!((new.pos[6] - m.pos[6]).len() <= QUANTUM);
         // written again, the read-back mesh is unchanged
         assert_eq!(MeshBody::decode(&new.encode()).unwrap(), new);
+    }
+
+    /// A cube with every triangle's corners stored apart (what a reader emits).
+    fn soup(side: f64) -> MeshBody {
+        let c = cube();
+        let (mut pos, mut tris) = (vec![], vec![]);
+        for t in &c.tris {
+            let base = pos.len() as u32;
+            pos.extend(t.map(|i| c.pos[i as usize] * side));
+            tris.push([base, base + 1, base + 2]);
+        }
+        MeshBody::new(pos, tris).unwrap()
+    }
+
+    fn volume(m: &MeshBody) -> f64 {
+        m.tris.iter().map(|t| { let [a, b, c] = t.map(|i| m.pos[i as usize]); a.dot(b.cross(c)) / 6.0 }).sum()
+    }
+
+    #[test]
+    fn welding_by_size_keeps_volume_closes_the_mesh_and_does_not_collapse_small_parts() {
+        for side in [1.0, 0.001] {
+            let m = soup(side);
+            assert!(!m.closed());
+            let w = m.welded_within(m.weld_tolerance());
+            assert_eq!((w.pos.len(), w.tris.len()), (8, 12), "side {side}");
+            assert!(w.closed(), "side {side}");
+            assert!((volume(&w) - volume(&m)).abs() <= 1e-12 * side.powi(3), "side {side}");
+            assert!((volume(&w) - side.powi(3)).abs() <= 1e-12 * side.powi(3));
+            assert!(w.encode().len() < m.encode().len());
+        }
+        // a vertex 1 nm off its twin is the same vertex
+        let mut m = soup(1.0);
+        m.pos[0] = m.pos[0] + v3(1e-9, 0.0, 0.0);
+        assert_eq!(m.welded_within(m.weld_tolerance()).pos.len(), 8);
     }
 
     #[test]
