@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Layout variants on the sample briefs: plans that really differ, every one gated, metrics
+//! that agree with a recount done another way, deterministic, and a storey mix that holds.
+
+use ddc_gen::project::layout_variants::{compare, layout_variants, metrics, mix, plan_iou, Metrics};
+use ddc_gen::project::{build_project, check_project, parse_spec, GProject, RoomKind};
+use serde_json::Value as J;
+
+const SAMPLES: [&str; 4] = ["office", "hotel", "school", "apartment_block"];
+
+/// A sample brief, held to three storeys so each strategy builds in seconds.
+fn sample(name: &str) -> J {
+    let path = format!("{}/tests/data/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    let mut v: J = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let floors = v["floors"].as_u64().unwrap_or(3).min(3);
+    v["floors"] = floors.into();
+    v
+}
+
+fn inside(p: (f64, f64), poly: &[(f64, f64)]) -> bool {
+    let mut c = false;
+    let n = poly.len();
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[(i + n - 1) % n]);
+        if (a.1 > p.1) != (b.1 > p.1) && p.0 < (b.0 - a.0) * (p.1 - a.1) / (b.1 - a.1) + a.0 {
+            c = !c;
+        }
+    }
+    c
+}
+
+/// Area by counting 0.1 m cells: (slab minus holes, circulation rooms, all rooms).
+fn raster(p: &GProject) -> (f64, f64, f64) {
+    let h = 0.1;
+    let (mut slab, mut circ, mut all) = (0usize, 0usize, 0usize);
+    for st in &p.storeys {
+        let s = &st.layout.slab;
+        let (x0, x1) = s.iter().fold((f64::MAX, f64::MIN), |m, q| (m.0.min(q.0), m.1.max(q.0)));
+        let (y0, y1) = s.iter().fold((f64::MAX, f64::MIN), |m, q| (m.0.min(q.1), m.1.max(q.1)));
+        let mut y = y0 + h / 2.0;
+        while y < y1 {
+            let mut x = x0 + h / 2.0;
+            while x < x1 {
+                let q = (x, y);
+                if inside(q, s) && !st.layout.slab_holes.iter().any(|o| inside(q, o)) {
+                    slab += 1;
+                }
+                if let Some(r) = st.layout.rooms.iter().zip(&st.rooms).find(|(g, _)| inside(q, &g.polygon)).map(|x| x.1) {
+                    all += 1;
+                    if r.kind.circulation() || r.kind == RoomKind::Stair || r.kind == RoomKind::Lift {
+                        circ += 1;
+                    }
+                }
+                x += h;
+            }
+            y += h;
+        }
+    }
+    let c = h * h;
+    (slab as f64 * c, circ as f64 * c, all as f64 * c)
+}
+
+#[test]
+fn every_sample_gives_three_gated_plans_that_really_differ() {
+    for name in SAMPLES {
+        let v = layout_variants(&sample(name), 3, 0.8, &[]).unwrap();
+        assert_eq!(v.chosen.len(), 3, "{name}: refused {:?}", v.refused);
+        for (i, a) in v.chosen.iter().enumerate() {
+            let gates = check_project(&a.spec, &a.project);
+            assert!(gates.passed(), "{name} {}: {:?}", a.strategy.id, gates.failures);
+            // applying the variant's brief rebuilds the very same plan
+            let again = build_project(&parse_spec(&a.brief).unwrap()).unwrap();
+            assert_eq!(plan_iou(&again, &a.project), 1.0, "{name} {}", a.strategy.id);
+            for b in &v.chosen[i + 1..] {
+                let iou = plan_iou(&a.project, &b.project);
+                assert!(iou < 0.8, "{name}: {} vs {} overlap {iou}", a.strategy.id, b.strategy.id);
+            }
+        }
+        assert!(v.chosen[0].strategy.rules.is_empty(), "{name}: the brief as given comes first");
+    }
+}
+
+#[test]
+fn the_same_brief_gives_the_same_variants() {
+    let b = sample("office");
+    let ids = |v: &ddc_gen::project::layout_variants::LayoutVariants| -> Vec<(String, String)> {
+        v.chosen.iter().map(|x| (x.strategy.id.clone(), format!("{:?}", x.metrics))).collect()
+    };
+    assert_eq!(ids(&layout_variants(&b, 3, 0.8, &[]).unwrap()), ids(&layout_variants(&b, 3, 0.8, &[]).unwrap()));
+}
+
+#[test]
+fn metrics_agree_with_a_cell_count() {
+    for name in SAMPLES {
+        let s = parse_spec(&sample(name)).unwrap();
+        let p = build_project(&s).unwrap();
+        let m = metrics(&s, &p);
+        let (gfa, circ, all) = raster(&p);
+        assert!((m.gfa - gfa).abs() / gfa < 0.02, "{name}: gfa {} vs cells {gfa}", m.gfa);
+        assert!((m.circulation - circ / all).abs() < 0.02, "{name}: circulation {} vs cells {}", m.circulation, circ / all);
+        assert!(m.net_gross > 0.3 && m.net_gross < 1.0, "{name}: {}", m.net_gross);
+        assert!(m.facade > 0.0 && m.daylight_mean > 0.0 && m.mep_route > 0.0, "{name}: {m:?}");
+        assert!((0.0..=1.0).contains(&m.grid_regularity), "{name}: {m:?}");
+        // the facade axis runs inside the slab edge, never past it
+        let edge: f64 = p
+            .storeys
+            .iter()
+            .map(|st| {
+                let ring = |r: &[(f64, f64)]| (0..r.len()).map(|i| {
+                    let (a, b) = (r[i], r[(i + 1) % r.len()]);
+                    (b.0 - a.0).hypot(b.1 - a.1)
+                }).sum::<f64>();
+                ring(st.layout.slab.as_slice()) + st.layout.slab_holes.iter().map(|h| ring(h.as_slice())).sum::<f64>()
+            })
+            .sum();
+        assert!(m.facade <= edge + 1e-6 && m.facade > 0.5 * edge, "{name}: facade {} slab edge {edge}", m.facade);
+    }
+}
+
+#[test]
+fn units_count_every_apartment_once() {
+    let s = parse_spec(&sample("apartment_block")).unwrap();
+    let p = build_project(&s).unwrap();
+    let m = metrics(&s, &p);
+    let n: u32 = m.units.values().sum();
+    assert!(n > 0, "{m:?}");
+    assert_eq!(n, p.apartments, "{:?}", m.units);
+}
+
+#[test]
+fn mixing_a_storey_keeps_the_rest_and_passes_the_gates() {
+    let mut done = false;
+    for name in SAMPLES {
+        let v = layout_variants(&sample(name), 3, 0.8, &[]).unwrap();
+        for a in &v.chosen {
+            for b in &v.chosen {
+                if a.strategy == b.strategy {
+                    continue;
+                }
+                let Ok(x) = mix(a, b, 1) else { continue };
+                assert_eq!(x.project.storeys[1], b.project.storeys[1]);
+                assert_eq!(x.project.storeys[0], a.project.storeys[0]);
+                assert!(check_project(&a.spec, &x.project).passed());
+                done = true;
+            }
+        }
+        // a storey of another slab is refused with the reason
+        let other = layout_variants(&sample("school"), 1, 0.8, &[]).unwrap();
+        if name != "school" {
+            let e = mix(&v.chosen[0], &other.chosen[0], 0).unwrap_err();
+            assert!(e.contains("slab") || e.contains("core"), "{e}");
+        }
+    }
+    assert!(done, "no sample has two variants that share a slab and core on storey 1");
+}
+
+#[test]
+fn the_table_marks_the_best_of_each_metric() {
+    let v = layout_variants(&sample("hotel"), 3, 0.8, &[]).unwrap();
+    let j = compare(&v);
+    let rows = j["variants"].as_array().unwrap();
+    assert_eq!(rows.len(), v.chosen.len());
+    for (key, best) in j["best"].as_object().unwrap() {
+        let Some(k) = best.as_u64() else { continue };
+        let up = Metrics::higher_is_better(key).unwrap();
+        let x = rows[k as usize - 1]["metrics"][key].as_f64().unwrap();
+        for r in rows {
+            let y = r["metrics"][key].as_f64().unwrap();
+            assert!(if up { x >= y } else { x <= y }, "{key}: {x} vs {y}");
+        }
+    }
+    assert_eq!(j["plan_iou"].as_array().unwrap().len(), rows.len() * (rows.len() - 1) / 2);
+}
