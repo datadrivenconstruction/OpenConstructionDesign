@@ -812,6 +812,10 @@
           "scale": {
             "description": "Pixels per metre, 0.5 to 2000; default 50; lowered under the pixel cap (the reply states it)",
             "type": "number"
+          },
+          "underlay": {
+            "description": "Draw the pictures placed on this level by place_underlay under the plan; default false",
+            "type": "boolean"
           }
         },
         "required": [],
@@ -876,7 +880,7 @@
       "summary": "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.",
       "surface": "all",
       "text": "api.cmd.render_plan",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

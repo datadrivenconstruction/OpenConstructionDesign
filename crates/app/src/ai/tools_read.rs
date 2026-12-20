@@ -719,7 +719,8 @@ fn render_plan(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     use super::{render_off, render_req as rq, verify_view as vv};
     let acc = vv::access(c)?;
     let req = rq::parse_plan(a, &c.ed.levels())?;
-    let r = render_off::plan(&c.ed, c.view.units, &req)?;
+    let placed = if a["underlay"].as_bool().unwrap_or(false) { c.placed.clone() } else { vec![] };
+    let r = render_off::plan_with(&c.ed, c.view.units, &req, &placed)?;
     let (images, facts) = vv::deliver(acc, r.out.image.clone())?;
     audit_render(c, "render_plan", images.first().unwrap_or(&r.out.image), images.is_empty());
     let mut o = out(c);

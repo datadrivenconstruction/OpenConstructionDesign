@@ -192,6 +192,7 @@ fn render_plan() -> Schema {
         ("level", opt(desc("Level id or full level name; default the first level", one_of(vec![int(), str_()])))),
         ("region", opt(desc("[x0, y0, x1, y1] in metres; default the whole level", arr_max(num(), 4)))),
         ("scale", opt(desc("Pixels per metre, 0.5 to 2000; default 50; lowered under the pixel cap (the reply states it)", num()))),
+        ("underlay", opt(desc("Draw the pictures placed on this level by place_underlay under the plan; default false", bool_()))),
     ])
 }
 
@@ -3217,7 +3218,7 @@ static CATALOG: &[ToolSpec] = &[
     read("query_elements", "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.", query_elements).at_version(2),
     read("page", "Next page of a frozen set.", page),
     read(VIEW_SNAPSHOT, "Image of the screen as shown, or of a named pose (level plan, section, compass side, isometric, room interior, exploded levels) taken offscreen, with its world-to-pixel matrix, optional highlighted elements and labelled pixel places.", view_snapshot).at_version(2),
-    read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan),
+    read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan).at_version(2),
     read(RENDER_3D, "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.", render_3d),
     read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.", render_sheet),
     read("check_drawings", "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.", check_drawings),
@@ -4818,6 +4819,7 @@ mod tests {
         ok("place_underlay", json!({ "id": 1, "page": 4, "level": "Level 1", "calibrate": [10, 20, 610, 20], "length_m": 5.87, "anchor": { "px": [0, 0], "at": [0, 12] }, "rotation": 1.5 }));
         bad("place_underlay", json!({ "width_m": 5 }));
         bad("place_underlay", json!({ "id": 1, "anchor": { "px": [0, 0] } }));
+        ok("render_plan", json!({ "level": 1, "underlay": true }));
         ok("underlay_on_sheets", json!({ "name": "plan", "on": true, "look": "grey" }));
         bad("underlay_on_sheets", json!({ "look": "thin" }));
         bad("open_sample", json!({ "path": "x.ddc" }));
