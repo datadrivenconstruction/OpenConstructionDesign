@@ -23,4 +23,5 @@ El programa `ddc` trabaja con archivos de modelo sin ventana, y el servidor MCP 
 - «Token nuevo» desconecta de inmediato a los agentes conectados; [[cmd:ai.mcp_revoke]] retira el acceso.
 - Con [[cmd:ai.mcp_confirm]] los planes de los agentes de IA esperan su confirmación en el panel. «Aplicar en borradores sin preguntar» deja pasar un cambio erróneo antes de que lo vea y termina con la sesión.
 - `ddc ai "<petición>" --profile <nombre>` ejecuta el asistente sin ventana. La clave se lee de `DDC_AI_KEY` o del almacén de claves del sistema.
+- Una lista corta de herramientas le cuesta al agente menos tokens: la dirección `/mcp?tools=core` (o `ddc-mcp-stdio --core`) muestra diez herramientas; `find_tools` y `use_tool` llegan a todas las demás y `docs_lookup` busca en las guías de modelado.
 - El editor del navegador no tiene servidor MCP ni línea de comandos ([[topic:web_editor]]).
