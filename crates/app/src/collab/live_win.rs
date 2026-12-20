@@ -305,7 +305,8 @@ fn person_row(ui: &mut egui::Ui, p: &Person) {
 /// name at their cursor.
 fn badges(a: &EditorApp, ctx: &egui::Context, people: &[Person], outlines: &BTreeMap<String, Vec<Vec<[f64; 2]>>>) {
     let Some(clip) = a.plan.drawn_rect() else { return };
-    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("ddc_live_badges")));
+    // the plan's own layer: over the drawing, under every window
+    let painter = ctx.layer_painter(egui::LayerId::background());
     let painter = painter.with_clip_rect(clip);
     let font = egui::TextStyle::Small.resolve(&ctx.style());
     let th = ddc_ui::theme::of(ctx);
