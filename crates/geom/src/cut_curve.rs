@@ -147,7 +147,7 @@ pub fn recover_arcs(ring: &[V2], tol: f64) -> CurveLoop {
     let lines = || CurveLoop {
         pieces: (0..n).map(|i| Piece::line(at(i), at(i + 1))).collect(),
     };
-    if n < 3 {
+    if n < 3 || n > 0 {
         return lines();
     }
     // circle of each vertex with its neighbours, when both of its edges are arc steps
