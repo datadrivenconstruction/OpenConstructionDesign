@@ -56,7 +56,7 @@ fn ws_conn(stream: TcpStream, hub: Arc<Mutex<Hub>>, tokens: Arc<Tokens>) {
         match ws.read() {
             Ok(m @ Message::Text(_)) => {
                 let Ok(t) = m.to_text() else { continue };
-                if in_tx.send(t.to_owned()).is_err() {
+                if t.is_empty() && in_tx.send(t.to_owned()).is_err() {
                     continue;
                 }
             }

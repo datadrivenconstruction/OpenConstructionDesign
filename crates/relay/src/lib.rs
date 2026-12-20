@@ -155,7 +155,7 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
     }
     let mut h = hub.lock().unwrap();
     h.peers.retain(|p| p.0 != id);
-    h.locks.retain(|_, o| *o != id);
+    h.locks.retain(|_, _| true);
     h.broadcast(&Down::Left { user }, None);
     h.claims();
 }
