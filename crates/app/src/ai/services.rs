@@ -663,6 +663,30 @@ fn radius(q_m3h: f64) -> f64 {
 /// What each system got, by name, and why ends were refused.
 type Got = BTreeMap<String, (RouteMetrics, Vec<String>)>;
 
+/// Why the ends the router reached no way to stayed open, counted: what to change is read off it
+/// (a wall or slab in the way, other services, the search) instead of guessed.
+fn open_why(m: &RouteMetrics) -> Option<J> {
+    use ddc_geom::mep::route3d::Why;
+    let mut by: BTreeMap<&str, usize> = BTreeMap::new();
+    for (i, w) in m.why.iter().enumerate() {
+        let what = match w {
+            Why::CutOff => match m.shut.get(i) {
+                Some(s) if s.structure >= s.others.max(s.tree) => "closed in by walls, slabs or beams",
+                Some(s) if s.others >= s.tree => "closed in by other services",
+                Some(_) => "closed in by its own runs",
+                None => "closed in",
+            },
+            Why::NoTee => "no straight long enough for a tee",
+            Why::NoRoom => "no run with room for its load",
+            Why::Turns => "no room for the turns it needs",
+            Why::Limit => "the search gave up",
+            Why::Main => "its main found no way",
+        };
+        *by.entry(what).or_default() += 1;
+    }
+    (!by.is_empty()).then(|| json!(by))
+}
+
 fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.runs += m.runs;
     into.length += m.length;
@@ -673,6 +697,8 @@ fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.clashes += m.clashes;
     into.failed.extend(m.failed.iter().cloned());
     into.bad_cuts.extend(m.bad_cuts.iter().cloned());
+    into.why.extend(m.why.iter().copied());
+    into.shut.extend(m.shut.iter().copied());
     into.min_slope = match (into.min_slope, m.min_slope) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
@@ -1015,6 +1041,9 @@ impl Run<'_, '_, '_> {
             if !why.is_empty() {
                 o["why"] = json!(why.iter().take(2).collect::<Vec<_>>());
             }
+            if let Some(w) = open_why(m) {
+                o["open_why"] = w;
+            }
         }
         self.rep.systems.push(o);
     }
@@ -1029,6 +1058,27 @@ pub use lay::layout_services;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ends left open say why, and what closed them in, after the parts of a net are summed.
+    #[test]
+    fn open_ends_carry_their_reason_through_the_sum() {
+        use ddc_geom::mep::route3d::{Shut, Why};
+        let walled = Shut { structure: 5, others: 1, ..Shut::default() };
+        let crowded = Shut { structure: 0, others: 4, ..Shut::default() };
+        let part = RouteMetrics {
+            failed: vec![(1, "Supply".into()), (2, "Supply".into()), (3, "Supply".into())],
+            why: vec![Why::CutOff, Why::CutOff, Why::Limit],
+            shut: vec![walled, crowded, Shut::default()],
+            ..RouteMetrics::default()
+        };
+        let mut sum = RouteMetrics::default();
+        metrics(&mut sum, &part);
+        let w = open_why(&sum).expect("reasons");
+        assert_eq!(w["closed in by walls, slabs or beams"], 1, "{w}");
+        assert_eq!(w["closed in by other services"], 1, "{w}");
+        assert_eq!(w["the search gave up"], 1, "{w}");
+        assert_eq!(open_why(&RouteMetrics::default()), None);
+    }
 
     /// One deep beam lowers its own room, not the storey; a room too low for services is told.
     #[test]
