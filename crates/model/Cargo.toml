@@ -17,6 +17,7 @@ ddc-geom = { path = "../geom" }
 ddc-solver = { path = "../solver" }
 # forward envelopes in the journal (op.src); deflate above 4 kB
 ddc-ops = { path = "../ops" }
+ddc-relay = { path = "../relay", default-features = false }
 miniz_oxide = "0.9.1"
 # value patterns of information requirements; linear time, so a pattern from a workbook is safe
 regex = "1"

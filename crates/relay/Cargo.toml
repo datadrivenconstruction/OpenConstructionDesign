@@ -1,0 +1,23 @@
+[package]
+name = "ddc-relay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Self-hostable relay for live co-editing: one global order for journal envelopes"
+
+# The library (TCP lines) is std + serde only; WebSocket lives behind `ws`, used by the binary.
+[features]
+default = ["ws"]
+ws = ["dep:tungstenite"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tungstenite = { version = "0.24", optional = true }
+
+[[bin]]
+name = "ddc-relay"
+required-features = ["ws"]

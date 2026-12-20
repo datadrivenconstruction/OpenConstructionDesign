@@ -21,156 +21,33 @@
 //! - Permissions: the token decides the role; viewers receive everything and submit nothing.
 //! - Security: per-project tokens (later signed, expiring); TLS mandatory beyond localhost.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpStream};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
 use ddc_ops::Envelope;
-use serde::{Deserialize, Serialize};
+pub use ddc_relay::{Role, Tokens};
 
 use crate::Model;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    Viewer,
-    Editor,
-}
+pub type Up = ddc_relay::Up<Envelope>;
+pub type Down = ddc_relay::Down<Envelope>;
 
-/// Peer → relay.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(tag = "t", rename_all = "snake_case")]
-pub enum Up {
-    /// First frame. `since`: the last global seq this peer already applied (reconnect).
-    Hello { token: String, user: String, since: u64 },
-    /// `claims`: element keys this edit needs exclusively; kept until `Release`.
-    Submit { local: u64, claims: Vec<String>, env: Envelope },
-    Release { claims: Vec<String> },
-    /// Cursor / selection; relayed to the others, never sequenced.
-    Presence { cursor: [f64; 3], selection: Vec<String> },
-}
-
-/// Relay → peer.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "t", rename_all = "snake_case")]
-pub enum Down {
-    Welcome { role: Role, top: u64 },
-    Seq { seq: u64, user: String, local: u64, env: Envelope },
-    Refused { local: u64, reason: String },
-    Presence { user: String, cursor: [f64; 3], selection: Vec<String> },
-    Denied { reason: String },
-}
-
-#[derive(Default)]
-struct Hub {
-    log: Vec<(String, u64, Envelope)>,
-    peers: Vec<(usize, TcpStream)>,
-    locks: HashMap<String, usize>,
-    next_id: usize,
-}
-
-fn send(s: &mut TcpStream, d: &Down) -> bool {
-    let mut line = serde_json::to_string(d).unwrap_or_default();
-    line.push('\n');
-    s.write_all(line.as_bytes()).is_ok()
-}
-
-impl Hub {
-    fn broadcast(&mut self, d: &Down, except: Option<usize>) {
-        self.peers
-            .retain_mut(|(id, s)| Some(*id) == except || send(s, d));
-    }
-}
-
-/// A self-hostable relay: tokens map to roles; nothing else is stored but the sequenced log.
+/// An in-process relay on TCP (LAN host, tests); `ddc-relay` serves the same hub on WebSocket.
 pub struct Relay {
     pub addr: SocketAddr,
 }
 
 impl Relay {
-    pub fn start(bind: &str, tokens: BTreeMap<String, Role>) -> std::io::Result<Relay> {
-        let listener = TcpListener::bind(bind)?;
-        let addr = listener.local_addr()?;
-        let hub = Arc::new(Mutex::new(Hub::default()));
-        let tokens = Arc::new(tokens);
-        thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                let (hub, tokens) = (hub.clone(), tokens.clone());
-                thread::spawn(move || serve(stream, &hub, &tokens));
-            }
-        });
+    pub fn start(bind: &str, tokens: Tokens) -> std::io::Result<Relay> {
+        let hub = Arc::new(Mutex::new(ddc_relay::Hub::default()));
+        let addr = ddc_relay::serve_tcp(bind, hub, Arc::new(tokens))?;
         Ok(Relay { addr })
     }
-}
-
-fn serve(stream: TcpStream, hub: &Mutex<Hub>, tokens: &BTreeMap<String, Role>) {
-    let Ok(mut out) = stream.try_clone() else { return };
-    let mut lines = BufReader::new(stream).lines();
-    let Some(Ok(first)) = lines.next() else { return };
-    let Ok(Up::Hello { token, user, since }) = serde_json::from_str(&first) else {
-        send(&mut out, &Down::Denied { reason: "hello expected".into() });
-        return;
-    };
-    let Some(&role) = tokens.get(&token) else {
-        send(&mut out, &Down::Denied { reason: "bad token".into() });
-        return;
-    };
-    let id = {
-        let mut h = hub.lock().unwrap();
-        let id = h.next_id;
-        h.next_id += 1;
-        let top = h.log.len() as u64;
-        send(&mut out, &Down::Welcome { role, top });
-        // catch-up and joining the broadcast list happen under one lock: no seq is lost
-        for (i, (u, local, env)) in h.log.iter().enumerate().skip(since as usize) {
-            let d = Down::Seq { seq: i as u64 + 1, user: u.clone(), local: *local, env: env.clone() };
-            send(&mut out, &d);
-        }
-        let Ok(s) = out.try_clone() else { return };
-        h.peers.push((id, s));
-        id
-    };
-    for line in lines {
-        let Ok(line) = line else { break };
-        let Ok(up) = serde_json::from_str::<Up>(&line) else { continue };
-        let mut h = hub.lock().unwrap();
-        match up {
-            Up::Hello { .. } => {}
-            Up::Submit { local, .. } if role != Role::Editor => {
-                send(&mut out, &Down::Refused { local, reason: "viewer".into() });
-            }
-            Up::Submit { local, claims, env } => {
-                if let Some(c) = claims.iter().find(|c| h.locks.get(c.as_str()).is_some_and(|o| *o != id)) {
-                    send(&mut out, &Down::Refused { local, reason: format!("locked: {c}") });
-                    continue;
-                }
-                for c in claims {
-                    h.locks.insert(c, id);
-                }
-                h.log.push((user.clone(), local, env.clone()));
-                let seq = h.log.len() as u64;
-                h.broadcast(&Down::Seq { seq, user: user.clone(), local, env }, None);
-            }
-            Up::Release { claims } => {
-                for c in claims {
-                    if h.locks.get(&c) == Some(&id) {
-                        h.locks.remove(&c);
-                    }
-                }
-            }
-            Up::Presence { cursor, selection } => {
-                let d = Down::Presence { user: user.clone(), cursor, selection };
-                h.broadcast(&d, Some(id));
-            }
-        }
-    }
-    let mut h = hub.lock().unwrap();
-    h.peers.retain(|(p, _)| *p != id);
-    h.locks.retain(|_, o| *o != id);
 }
 
 /// One editing session's connection. Applies sequenced envelopes to the caller's model.
@@ -183,6 +60,8 @@ pub struct Peer {
     next_local: u64,
     pub refused: Vec<(u64, String)>,
     pub presence: BTreeMap<String, ([f64; 3], Vec<String>)>,
+    /// Element key → user holding it.
+    pub claims: BTreeMap<String, String>,
 }
 
 impl Peer {
@@ -210,6 +89,7 @@ impl Peer {
                 next_local: 0,
                 refused: Vec::new(),
                 presence: BTreeMap::new(),
+                claims: BTreeMap::new(),
             }),
             Ok(Down::Denied { reason }) => Err(reason),
             other => Err(format!("no welcome: {other:?}")),
@@ -263,6 +143,10 @@ impl Peer {
                 Down::Refused { local, reason } => self.refused.push((local, reason)),
                 Down::Presence { user, cursor, selection } => {
                     self.presence.insert(user, (cursor, selection));
+                }
+                Down::Claims { held } => self.claims = held,
+                Down::Left { user } => {
+                    self.presence.remove(&user);
                 }
                 Down::Welcome { .. } | Down::Denied { .. } => {}
             }
