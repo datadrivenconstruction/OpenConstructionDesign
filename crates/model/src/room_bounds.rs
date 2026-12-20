@@ -219,6 +219,29 @@ impl Model {
         Ok(self.boundary_index(level)?.of(&q.rings))
     }
 
+    /// [`Model::room_boundaries`] of the given rooms, one index per level they lie on. A room that
+    /// is not enclosed, or does not exist, is absent.
+    pub fn room_boundaries_of(&self, ids: &[i64]) -> Result<BTreeMap<i64, Vec<Boundary>>, Error> {
+        let mut out = BTreeMap::new();
+        let mut index: BTreeMap<i64, BoundaryIndex> = BTreeMap::new();
+        for &id in ids {
+            let Some(q) = self.room_quantities(id)? else {
+                continue;
+            };
+            let Ok(level) = self
+                .db
+                .query_row("SELECT level FROM room WHERE id=?1", [id], |r| r.get::<_, i64>(0))
+            else {
+                continue;
+            };
+            if !index.contains_key(&level) {
+                index.insert(level, self.boundary_index(level)?);
+            }
+            out.insert(id, index[&level].of(&q.rings));
+        }
+        Ok(out)
+    }
+
     /// [`Model::room_boundaries`] of every enclosed room of a level, from one index. Rooms that are
     /// not enclosed are absent.
     pub fn room_boundaries_on_level(&self, level: i64) -> Result<BTreeMap<i64, Vec<Boundary>>, Error> {
@@ -329,5 +352,38 @@ mod tests {
         };
         let (small, big) = (secs(16), secs(32));
         assert!(big <= small * 9.0 + 0.05, "16x16 rooms {small:.3} s, 32x32 rooms {big:.3} s");
+    }
+
+    /// The index gives what every edge against every wall gives: grid rooms, a room cut by a
+    /// separator, a diagonal room, collinear walls that merge into one outline edge.
+    #[test]
+    fn the_index_agrees_with_every_edge_against_every_wall() {
+        let (mut m, lv, mut ids) = grid(6, 5);
+        let wt = m.add_wall_type("D", &[LayerSpec { material: "c".into(), thickness: 0.3 }]).unwrap();
+        let wall = |a, b| WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        // a diagonal room, its long side made of two collinear walls
+        m.add_walls(&[
+            wall((60.0, 0.0), (65.0, 5.0)),
+            wall((65.0, 5.0), (70.0, 10.0)),
+            wall((70.0, 10.0), (60.0, 10.0)),
+            wall((60.0, 10.0), (60.0, 0.0)),
+        ])
+        .unwrap();
+        ids.extend(
+            m.add_rooms(&[RoomSpec { level: lv, name: "D".into(), number: "D".into(), point: (62.0, 7.0), height: 3.0 }])
+                .unwrap(),
+        );
+        m.add_room_sep(&SepSpec { level: lv, a: (3.0, 0.1), b: (3.0, 4.9) }).unwrap();
+        m.add_room_sep(&SepSpec { level: lv, a: (6.0, 5.0), b: (12.0, 5.0) }).unwrap();
+        let ix = m.boundary_index(lv).unwrap();
+        let all: Vec<u32> = (0..(ix.walls.len() + ix.seps.len()) as u32).collect();
+        let brute = BoundaryIndex { always: all, grid: HashMap::new(), ..m.boundary_index(lv).unwrap() };
+        let fast = m.room_boundaries_on_level(lv).unwrap();
+        assert!(!fast.is_empty());
+        for id in ids {
+            let Some(q) = m.room_quantities(id).unwrap() else { continue };
+            let want = brute.of(&q.rings);
+            assert_eq!(fast[&id], want, "room {id}");
+        }
     }
 }

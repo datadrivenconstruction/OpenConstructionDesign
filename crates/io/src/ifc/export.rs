@@ -423,6 +423,9 @@ impl Lap {
     }
 }
 
+/// An opening of a wall: id, along, width, sill, height, kind, swing side and hinge.
+type Op = (i64, f64, f64, f64, f64, String, bool, bool);
+
 fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut lap = Lap(None);
     lap.to("ifc.checks");
@@ -822,6 +825,45 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             }
         }
         lap.to("ifc.w.loop");
+        // quantities, openings and shaped openings of the level's walls: one query each, not one per wall
+        let wall_qty: BTreeMap<i64, (f64, f64)> = {
+            let mut st = sql
+                .prepare(
+                    "SELECT q.wall, COALESCE(SUM(q.volume),0), COALESCE(SUM(q.plan_area),0) \
+                     FROM wall_qty q JOIN wall w ON w.id=q.wall WHERE w.level=?1 GROUP BY q.wall",
+                )
+                .or_else(db)?;
+            let rows = st.query_map([lid], |x| Ok((x.get(0)?, (x.get(1)?, x.get(2)?)))).or_else(db)?;
+            rows.collect::<Result<_, _>>().or_else(db)?
+        };
+        let mut ops_of: BTreeMap<i64, Vec<Op>> = BTreeMap::new();
+        {
+            let mut st = sql
+                .prepare(
+                    "SELECT o.wall,o.id,o.along,o.width,o.sill,o.height,o.kind,o.swing_side,o.swing_hinge FROM opening o \
+                     JOIN wall w ON w.id=o.wall WHERE w.level=?1 ORDER BY o.id",
+                )
+                .or_else(db)?;
+            let rows = st
+                .query_map([lid], |x| {
+                    Ok((x.get::<_, i64>(0)?, (x.get(1)?, x.get(2)?, x.get(3)?, x.get(4)?, x.get(5)?, x.get(6)?, x.get(7)?, x.get(8)?)))
+                })
+                .or_else(db)?;
+            for r in rows {
+                let (wall, op) = r.or_else(db)?;
+                ops_of.entry(wall).or_default().push(op);
+            }
+        }
+        let shaped_walls: std::collections::BTreeSet<i64> = {
+            let mut st = sql
+                .prepare(
+                    "SELECT DISTINCT o.wall FROM opening_shape s JOIN opening o ON o.id=s.opening \
+                     JOIN wall w ON w.id=o.wall WHERE w.level=?1",
+                )
+                .or_else(db)?;
+            let rows = st.query_map([lid], |x| x.get(0)).or_else(db)?;
+            rows.collect::<Result<_, _>>().or_else(db)?
+        };
         let mut spline_ent: BTreeMap<i64, u32> = BTreeMap::new();
         let mut elems = vec![];
         for (i, w) in walls.iter().enumerate() {
@@ -1098,32 +1140,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
 
             lap.to("ifc.w.open");
             // openings
-            type Op = (i64, f64, f64, f64, f64, String, bool, bool);
-            let ops: Vec<Op> = {
-                let mut q = sql
-                    .prepare_cached(
-                        "SELECT id,along,width,sill,height,kind,swing_side,swing_hinge FROM opening \
-                         WHERE wall=?1 ORDER BY id",
-                    )
-                    .or_else(db)?;
-                let rows = q
-                    .query_map([w.id], |x| {
-                        Ok((
-                            x.get(0)?,
-                            x.get(1)?,
-                            x.get(2)?,
-                            x.get(3)?,
-                            x.get(4)?,
-                            x.get(5)?,
-                            x.get(6)?,
-                            x.get(7)?,
-                        ))
-                    })
-                    .or_else(db)?;
-                rows.collect::<Result<_, _>>().or_else(db)?
-            };
+            let ops: Vec<Op> = ops_of.remove(&w.id).unwrap_or_default();
             let mut fills = vec![];
-            let shaped = shaped_holes(model, w.id)?;
+            let shaped = if shaped_walls.contains(&w.id) { shaped_holes(model, w.id)? } else { BTreeMap::new() };
             let open_area: f64 = ops.iter().map(|o| shaped.get(&o.0).map_or(o.2 * o.4, |h| h.1)).sum();
             for (oid, along, width, sill, oh, kind, side, hinge) in ops {
                 // on an arc wall the opening frame sits at the arc point, x along the tangent;
@@ -1301,14 +1320,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             }
             lap.to("ifc.w.qty");
             // quantities (equal to the model's wall_qty)
-            let (net, area): (f64, f64) = sql
-                .query_row(
-                    "SELECT COALESCE(SUM(volume),0), COALESCE(SUM(plan_area),0) \
-                     FROM wall_qty WHERE wall=?1",
-                    [w.id],
-                    |x| Ok((x.get(0)?, x.get(1)?)),
-                )
-                .or_else(db)?;
+            let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
             let gross = area * w.height;
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
