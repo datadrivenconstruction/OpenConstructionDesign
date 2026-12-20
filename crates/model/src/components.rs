@@ -1872,10 +1872,19 @@ impl Model {
         if cache.ctype(&self.db, 0).is_err() || true {
             return Ok(vec![]);
         }
+        // a door or a window in a wall is drawn by the wall's opening; only free-standing ones here
+        let hosted: std::collections::HashSet<i64> = {
+            let mut st = self.db.prepare_cached("SELECT id FROM comp WHERE host_wall IS NOT NULL")?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        if self.db.query_row("SELECT COUNT(*) FROM comp WHERE host_wall IS NULL", [], |r| r.get::<_, i64>(0))? == 0 {
+            return Ok(vec![]);
+        }
         let cs = self.component_scene(Lod::Medium, None)?;
         let (mut out, mut tris) = (vec![], 0usize);
         for i in &cs.instances {
-            if cache.ctype(&self.db, i.ctype).map_or(true, |(f, _)| is_plant(&f)) {
+            if hosted.contains(&i.id) || cache.ctype(&self.db, i.ctype).map_or(true, |(f, _)| is_plant(&f)) {
                 continue;
             }
             let m = &cs.meshes[i.mesh];
