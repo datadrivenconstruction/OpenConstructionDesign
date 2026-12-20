@@ -486,9 +486,11 @@ pub(crate) struct Asm {
     pub eq: Vec<usize>,
     pub sky: Skyline,
     pub kdiag: Vec<f64>,
+    /// Unfactored stiffness (kept only for the modal Sturm check).
+    pub kraw: Skyline,
 }
 
-pub(crate) fn assemble(fr: &Frame, opt: &Options) -> Result<Asm, FemError> {
+pub(crate) fn assemble(fr: &Frame, opt: &Options, keep: bool) -> Result<Asm, FemError> {
     validate(fr, opt)?;
     let nn = fr.nodes.len();
     let restr = restraints(fr);
@@ -547,16 +549,17 @@ pub(crate) fn assemble(fr: &Frame, opt: &Options) -> Result<Asm, FemError> {
         }
     }
     let kdiag: Vec<f64> = (0..neq).map(|q| sky.get(q, q)).collect();
+    let kraw = if keep { sky.clone() } else { Skyline::new(Vec::new()) };
     sky.factor(opt.pivot_tol).map_err(|q| {
         let (node, dof) = owner[q];
         FemError::Mechanism { node, dof }
     })?;
-    Ok(Asm { restr, els, eq, sky, kdiag })
+    Ok(Asm { restr, els, eq, sky, kdiag, kraw })
 }
 
 /// Solves every load case with one factorization, then combinations and envelopes.
 pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
-    let Asm { restr, els, eq, sky, kdiag, .. } = assemble(fr, opt)?;
+    let Asm { restr, els, eq, sky, kdiag, .. } = assemble(fr, opt, false)?;
     let nn = fr.nodes.len();
     let neq = kdiag.len();
 

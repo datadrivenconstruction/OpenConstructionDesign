@@ -33,7 +33,7 @@ mod tests;
 
 pub use modal::{
     cqc_rho, modal, response_spectrum, Combination, MassModel, ModalOptions, ModalResult, Mode,
-    RsOptions, RsResult, SoilClass, Spectrum, Storey, CHECK_NOTE,
+    RsOptions, RsResult, SoilClass, Spectrum, Storey, Sturm, CHECK_NOTE,
 };
 pub use solve::{solve, CaseResult, Diagram, EnvelopeResult, Equilibrium, Solution, Summary};
 

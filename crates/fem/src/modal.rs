@@ -80,7 +80,50 @@ pub struct ModalResult {
     pub cum_ratio: [f64; 3],
     pub iterations: usize,
     pub converged: bool,
+    /// Sturm sequence check that no mode below the last returned one was missed.
+    pub sturm: Sturm,
     pub check: &'static str,
+}
+
+/// Count of eigenvalues below `shift` (negative pivots of K - shift M) against the modes found.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sturm {
+    pub shift: f64,
+    pub below: usize,
+    pub found: usize,
+    pub ok: bool,
+}
+
+fn sturm_check(asm: &crate::solve::Asm, mass: &Mass, lam: &[f64], p: usize) -> Result<Sturm, FemError> {
+    let want = p.min(lam.len());
+    if want == 0 {
+        return Ok(Sturm::default());
+    }
+    let mut shift = lam[want - 1] * (1.0 + 1e-6) + 1e-12;
+    for _ in 0..4 {
+        let mut k = asm.kraw.clone();
+        for (i, d) in mass.diag.iter().enumerate() {
+            if *d != 0.0 {
+                k.add(i, i, -shift * d);
+            }
+        }
+        for (q, m) in &mass.blocks {
+            for a in 0..12 {
+                for b in 0..12 {
+                    if q[a] != NONE && q[b] != NONE && q[b] <= q[a] && m[a][b] != 0.0 {
+                        k.add(q[a], q[b], -shift * m[a][b]);
+                    }
+                }
+            }
+        }
+        if let Some(below) = k.negative_pivots() {
+            // Ritz values at or below the shift: equal (multiple) roots past mode p count too.
+            let found = lam.iter().filter(|&&l| l <= shift).count();
+            return Ok(Sturm { shift, below, found, ok: below <= found });
+        }
+        shift *= 1.0 + 1e-4;
+    }
+    Err(FemError::Input("Sturm check: K - shift M stays singular".into()))
 }
 
 /// Global mass on the free equations: a diagonal plus element blocks.
@@ -325,7 +368,7 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
     if mo.modes == 0 {
         return Err(bad("ask for at least one mode"));
     }
-    let asm = assemble(fr, opt)?;
+    let asm = assemble(fr, opt, true)?;
     let neq = asm.kdiag.len();
     let mass = build_mass(fr, mo, &asm.els, &asm.eq)?;
     let md = mass.diagonal();
@@ -334,7 +377,7 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
         return Err(bad("the model has no mass on free DOFs: give a density, node masses or mass cases"));
     }
     let p = mo.modes.min(massive.len());
-    let q = (2 * p).max(p + 8).min(massive.len());
+    let mut q = (2 * p).max(p + 8).min(massive.len());
 
     // Starting vectors: the mass diagonal, then seeded pseudo-random vectors on the massive
     // DOFs (unit vectors at nearby DOFs become nearly parallel after one solve).
@@ -354,81 +397,92 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
             })
             .collect()
     };
-    let mut x: Vec<Vec<f64>> = vec![md.clone()];
-    while x.len() < q {
-        x.push(random());
-    }
-
-    let mut lam_old: Vec<f64> = Vec::new();
     let mut lam: Vec<f64> = Vec::new();
+    let mut x: Vec<Vec<f64>> = Vec::new();
     let mut converged = false;
     let mut iterations = 0;
-    while iterations < mo.max_iter {
-        iterations += 1;
-        let y: Vec<Vec<f64>> = x.iter().map(|v| mass.mul(v)).collect();
-        let xb: Vec<Vec<f64>> = y
-            .iter()
-            .map(|v| {
-                let mut s = v.clone();
-                asm.sky.solve(&mut s);
-                s
-            })
-            .collect();
-        let mut xb = xb;
-        let mut y = y;
-        let mut mxb: Vec<Vec<f64>> = xb.iter().map(|v| mass.mul(v)).collect();
-        // Unit M-norm columns: otherwise their scales spread over many decades and the
-        // reduced problem drops real directions as numerically null.
-        for k in 0..xb.len() {
-            let s = dot(&xb[k], &mxb[k]).sqrt();
-            if s > 0.0 && s.is_finite() {
-                for v in [&mut xb[k], &mut y[k], &mut mxb[k]] {
-                    v.iter_mut().for_each(|a| *a /= s);
-                }
-            }
-        }
-        let n = xb.len();
-        let mut kr = vec![vec![0.0; n]; n];
-        let mut mr = vec![vec![0.0; n]; n];
-        for i in 0..n {
-            for j in 0..=i {
-                let k = 0.5 * (dot(&xb[i], &y[j]) + dot(&xb[j], &y[i]));
-                let m = dot(&xb[i], &mxb[j]);
-                kr[i][j] = k;
-                kr[j][i] = k;
-                mr[i][j] = m;
-                mr[j][i] = m;
-            }
-        }
-        let (l, qm) = reduced(&kr, &mr);
-        if l.is_empty() {
-            return Err(bad("modal analysis found no mode with mass"));
-        }
-        x = qm
-            .iter()
-            .map(|c| {
-                let mut v = vec![0.0; neq];
-                for (k, ck) in c.iter().enumerate() {
-                    for (vi, xi) in v.iter_mut().zip(&xb[k]) {
-                        *vi += ck * xi;
-                    }
-                }
-                v
-            })
-            .collect();
-        // Refill directions dropped as dependent so the subspace keeps its size.
+    let mut sturm = Sturm::default();
+    // A Sturm count above the modes found means the subspace missed one: retry larger.
+    for _attempt in 0..3 {
+        x = vec![md.clone()];
         while x.len() < q {
             x.push(random());
         }
-        lam = l;
-        let want = p.min(lam.len());
-        if lam_old.len() >= want
-            && (0..want).all(|i| (lam[i] - lam_old[i]).abs() <= mo.tol * lam[i].abs())
-        {
-            converged = true;
+
+        let mut lam_old: Vec<f64> = Vec::new();
+        converged = false;
+        while iterations < mo.max_iter {
+            iterations += 1;
+            let y: Vec<Vec<f64>> = x.iter().map(|v| mass.mul(v)).collect();
+            let xb: Vec<Vec<f64>> = y
+                .iter()
+                .map(|v| {
+                    let mut s = v.clone();
+                    asm.sky.solve(&mut s);
+                    s
+                })
+                .collect();
+            let mut xb = xb;
+            let mut y = y;
+            let mut mxb: Vec<Vec<f64>> = xb.iter().map(|v| mass.mul(v)).collect();
+            // Unit M-norm columns: otherwise their scales spread over many decades and the
+            // reduced problem drops real directions as numerically null.
+            for k in 0..xb.len() {
+                let s = dot(&xb[k], &mxb[k]).sqrt();
+                if s > 0.0 && s.is_finite() {
+                    for v in [&mut xb[k], &mut y[k], &mut mxb[k]] {
+                        v.iter_mut().for_each(|a| *a /= s);
+                    }
+                }
+            }
+            let n = xb.len();
+            let mut kr = vec![vec![0.0; n]; n];
+            let mut mr = vec![vec![0.0; n]; n];
+            for i in 0..n {
+                for j in 0..=i {
+                    let k = 0.5 * (dot(&xb[i], &y[j]) + dot(&xb[j], &y[i]));
+                    let m = dot(&xb[i], &mxb[j]);
+                    kr[i][j] = k;
+                    kr[j][i] = k;
+                    mr[i][j] = m;
+                    mr[j][i] = m;
+                }
+            }
+            let (l, qm) = reduced(&kr, &mr);
+            if l.is_empty() {
+                return Err(bad("modal analysis found no mode with mass"));
+            }
+            x = qm
+                .iter()
+                .map(|c| {
+                    let mut v = vec![0.0; neq];
+                    for (k, ck) in c.iter().enumerate() {
+                        for (vi, xi) in v.iter_mut().zip(&xb[k]) {
+                            *vi += ck * xi;
+                        }
+                    }
+                    v
+                })
+                .collect();
+            // Refill directions dropped as dependent so the subspace keeps its size.
+            while x.len() < q {
+                x.push(random());
+            }
+            lam = l;
+            let want = p.min(lam.len());
+            if lam_old.len() >= want
+                && (0..want).all(|i| (lam[i] - lam_old[i]).abs() <= mo.tol * lam[i].abs())
+            {
+                converged = true;
+                break;
+            }
+            lam_old = lam.clone();
+        }
+        sturm = sturm_check(&asm, &mass, &lam, p)?;
+        if sturm.ok || q >= massive.len() {
             break;
         }
-        lam_old = lam.clone();
+        q = (2 * q).min(massive.len());
     }
 
     let nn = fr.nodes.len();
@@ -489,6 +543,7 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
         cum_ratio: cum,
         iterations,
         converged,
+        sturm,
         check: CHECK_NOTE,
     })
 }
@@ -505,9 +560,10 @@ pub enum SoilClass {
 /// Acceleration spectra; results in the units of `ag` (EN 1998-1) or of `g` (ASCE 7).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Spectrum {
-    /// EN 1998-1 3.2.2: `kind` 1 or 2, design spectrum with behaviour factor `q`
-    /// (`q` <= 1 gives the elastic spectrum with damping ratio `damping`), floor `beta`.
-    Ec8 { kind: u8, soil: SoilClass, ag: f64, q: f64, damping: f64, beta: f64 },
+    /// EN 1998-1 3.2.2 shape with soil factor `s` and corner periods; design spectrum with
+    /// behaviour factor `q` (`q` <= 1 gives the elastic one with damping ratio `damping`),
+    /// lower bound `beta` * ag. National annexes may change s, tb, tc, td: pass theirs.
+    Ec8 { s: f64, tb: f64, tc: f64, td: f64, ag: f64, q: f64, damping: f64, beta: f64 },
     /// ASCE 7 11.4.6: SDS, SD1 in g, long period TL, divided by R / Ie.
     Asce7 { sds: f64, sd1: f64, tl: f64, r: f64, ie: f64, g: f64 },
     /// (period, acceleration) points, linear between them, constant outside.
@@ -532,12 +588,18 @@ impl Spectrum {
         }
     }
 
+    /// EN 1998-1 shape with the recommended values of Table 3.2 (type 1) or 3.3 (type 2).
+    pub fn ec8(kind: u8, soil: SoilClass, ag: f64, q: f64, damping: f64) -> Spectrum {
+        let [s, tb, tc, td] = Spectrum::ec8_params(kind, soil);
+        Spectrum::Ec8 { s, tb, tc, td, ag, q, damping, beta: 0.2 }
+    }
+
     /// Spectral acceleration at period `t`.
     pub fn sa(&self, t: f64) -> f64 {
         let t = t.max(0.0);
         match self {
-            Spectrum::Ec8 { kind, soil, ag, q, damping, beta } => {
-                let [s, tb, tc, td] = Spectrum::ec8_params(*kind, *soil);
+            Spectrum::Ec8 { s, tb, tc, td, ag, q, damping, beta } => {
+                let (s, tb, tc, td) = (*s, *tb, *tc, *td);
                 if *q <= 1.0 {
                     let eta = (10.0 / (5.0 + 100.0 * damping)).sqrt().max(0.55);
                     let top = ag * s * eta * 2.5;

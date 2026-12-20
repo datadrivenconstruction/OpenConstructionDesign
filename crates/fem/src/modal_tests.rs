@@ -11,7 +11,12 @@ const RHO: f64 = 7850.0;
 
 #[track_caller]
 fn close(got: f64, want: f64, tol: f64) {
+    use std::io::Write;
     let err = (got - want).abs();
+    // Straight to stderr (not eprintln!), so the deviations stay in the CI log on success.
+    let at = std::panic::Location::caller();
+    let rel = err / want.abs();
+    let _ = writeln!(std::io::stderr(), "BENCH {}:{} got {got:.9e} want {want:.9e} rel {rel:.3e}", at.file(), at.line());
     assert!(err <= tol * want.abs(), "got {got}, want {want}, rel {}", err / want.abs());
 }
 
@@ -41,6 +46,7 @@ fn modal_cantilever_matches_euler_bernoulli() {
     let r = modal(&fr, &Options::default(), &opt).unwrap();
     assert!(r.converged);
     assert_eq!(r.check, CHECK_NOTE);
+    assert!(r.sturm.ok && r.sturm.below == 4, "{:?}", r.sturm);
     let f: Vec<f64> = r.modes.iter().map(|m| m.freq).collect();
     close(f[0], bend(b1, 2e-5, l), 1e-3);
     close(f[1], bend(b1, 8e-5, l), 1e-3);
@@ -124,6 +130,7 @@ fn modal_shear_building_matches_closed_form() {
     let k = 24.0 * E * ic / h.powi(3);
     let r = modal(&fr, &Options::default(), &opt).unwrap();
     assert_eq!(r.modes.len(), n);
+    assert!(r.sturm.ok && r.sturm.below == n, "{:?}", r.sturm);
     for (j, md) in r.modes.iter().enumerate() {
         let s = ((2 * j + 1) as f64 * PI / (2.0 * (2 * n + 1) as f64)).sin();
         close(md.omega, 2.0 * (k / m).sqrt() * s, 1e-3);
@@ -134,15 +141,15 @@ fn modal_shear_building_matches_closed_form() {
 
 #[test]
 fn spectra_follow_the_code_formulas() {
-    let el = Spectrum::Ec8 { kind: 1, soil: SoilClass::B, ag: 2.0, q: 1.0, damping: 0.05, beta: 0.2 };
+    let el = Spectrum::ec8(1, SoilClass::B, 2.0, 1.0, 0.05);
     close(el.sa(0.0), 2.4, 1e-12);
     close(el.sa(0.3), 6.0, 1e-12);
     close(el.sa(1.0), 3.0, 1e-12);
     close(el.sa(4.0), 0.375, 1e-12);
-    let de = Spectrum::Ec8 { kind: 1, soil: SoilClass::B, ag: 2.0, q: 4.0, damping: 0.05, beta: 0.2 };
+    let de = Spectrum::ec8(1, SoilClass::B, 2.0, 4.0, 0.05);
     close(de.sa(0.3), 1.5, 1e-12);
     close(de.sa(4.0), 0.4, 1e-12);
-    let t2 = Spectrum::Ec8 { kind: 2, soil: SoilClass::D, ag: 1.0, q: 1.0, damping: 0.05, beta: 0.2 };
+    let t2 = Spectrum::ec8(2, SoilClass::D, 1.0, 1.0, 0.05);
     close(t2.sa(0.2), 1.8 * 2.5, 1e-12);
     let us = Spectrum::Asce7 { sds: 1.0, sd1: 0.6, tl: 8.0, r: 1.0, ie: 1.0, g: 9.81 };
     close(us.sa(0.0), 0.4 * 9.81, 1e-12);
@@ -162,7 +169,7 @@ fn response_spectrum_portal_and_shear_building() {
     let (fr, mut opt) = building(1, h, 6.0, ic, 1e4, m);
     opt.modes = 1;
     let r = modal(&fr, &Options::default(), &opt).unwrap();
-    let sp = Spectrum::Ec8 { kind: 1, soil: SoilClass::C, ag: 2.5, q: 1.0, damping: 0.05, beta: 0.2 };
+    let sp = Spectrum::ec8(1, SoilClass::C, 2.5, 1.0, 0.05);
     let ro = RsOptions { spectrum: sp.clone(), dir: 0, combination: Combination::Srss, damping: 0.05, scale: 1.0 };
     let rs = response_spectrum(&fr, &r, &ro).unwrap();
     let md = &r.modes[0];
