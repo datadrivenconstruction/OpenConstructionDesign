@@ -188,16 +188,13 @@ fn table_headers_follow_the_interface_language() {
 }
 
 #[test]
-fn a_category_schedule_on_a_sheet_ends_with_its_total_and_sums_no_sizes() {
+fn a_category_schedule_on_a_sheet_has_one_row_per_element() {
     let e = room();
     let t = sheet_view::schedule_table(&e, &sheet_view::schedule_key(Cat::Walls)).expect("walls are a sheet table");
-    assert_eq!(t.rows.len(), 5, "four walls and the total: {:?}", t.rows);
+    // the sheet adds its own total line where it prints one; the table itself is the elements
+    assert_eq!(t.rows.len(), 4, "four walls: {:?}", t.rows);
     let tb = crate::schedule::build_building_in(&e, Cat::Walls, Lang::En);
-    let at = |k: &str| tb.cols.iter().position(|c| c.key == k).unwrap();
-    let last = t.rows.last().unwrap();
-    assert!(last[0].contains('4'), "the label counts the rows: {last:?}");
-    assert_eq!(last[at("len")].replace(|c: char| !c.is_ascii_digit(), ""), "20000", "{last:?}");
-    for k in ["h", "th"] {
-        assert_eq!(last[at(k)], "", "a sum of {k} says nothing: {last:?}");
-    }
+    let len = tb.cols.iter().position(|c| c.key == "len").unwrap();
+    let mm: u64 = t.rows.iter().map(|r| r[len].replace(|c: char| !c.is_ascii_digit(), "").parse::<u64>().unwrap()).sum();
+    assert_eq!(mm, 20000, "{:?}", t.rows);
 }
