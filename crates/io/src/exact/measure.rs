@@ -71,27 +71,7 @@ fn edge_moment(b: &Body, e: usize) -> Option<V3> {
             let m = curve_moment(c);
             Some(if ed.sense { m } else { -m })
         }
-        Curve::Ellipse { ax, a, b: bb } => {
-            // in the parametric angle t: p x dp = o x dp + a b z dt
-            let ang = |p: V3| {
-                let d = p - ax.o;
-                (d.dot(ax.y()) / bb).atan2(d.dot(ax.x) / a)
-            };
-            let tau = std::f64::consts::TAU;
-            let ccw = (ang(p1) - ang(p0)).rem_euclid(tau);
-            let sweep = if ed.v[0] == ed.v[1] {
-                if ed.sense {
-                    tau
-                } else {
-                    -tau
-                }
-            } else if ed.sense {
-                ccw
-            } else {
-                ccw - tau
-            };
-            Some(ax.o.cross(p1 - p0) + ax.z * (a * bb * sweep))
-        }
+        Curve::Ellipse { .. } => None,
     }
 }
 
