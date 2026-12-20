@@ -18,6 +18,7 @@ pub struct GridSpec {
     pub attribution: &'static str,
 }
 
+#[derive(Debug)]
 struct Sub {
     s_lat: f64,
     n_lat: f64,
@@ -32,6 +33,7 @@ struct Sub {
     nodes: Vec<[f32; 2]>,
 }
 
+#[derive(Debug)]
 pub struct Ntv2 {
     subs: Vec<Sub>,
 }

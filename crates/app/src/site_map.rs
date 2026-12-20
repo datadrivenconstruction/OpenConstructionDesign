@@ -79,11 +79,13 @@ impl State {
 
 /// "lat, lon" typed as numbers, or None when it is an address.
 pub fn parse_coordinates(q: &str) -> Option<(f64, f64)> {
-    let t = q.trim().replace(';', ",");
-    let (a, b) = match t.split_once(',') {
-        Some(p) => p,
-        None => t.split_once(char::is_whitespace)?,
-    };
+    let t = q.trim();
+    // `;` or `, ` separate the two numbers (a comma may be a decimal mark); a lone comma or a blank do too
+    let (a, b) = t
+        .split_once(';')
+        .or_else(|| t.split_once(", "))
+        .or_else(|| if t.matches(',').count() == 1 { t.split_once(',') } else { None })
+        .or_else(|| t.split_once(char::is_whitespace))?;
     let num = |s: &str| s.trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite());
     let (lat, lon) = (num(a)?, num(b)?);
     ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
@@ -196,13 +198,23 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
     let (tx, rx) = channel();
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
-    std::thread::spawn(move || {
-        let r = work(&q, typed, project, radius, offline, &cache, &flag, &tx);
-        let _ = tx.send(match r {
-            Ok(l) => Msg::Done(Box::new(l)),
-            Err(e) => Msg::Failed(e),
-        });
-    });
+    let tx2 = tx.clone();
+    let spawned = crate::jobs::spawn_guarded(
+        "site-map",
+        move || {
+            let r = work(&q, typed, project, radius, offline, &cache, &flag, &tx);
+            let _ = tx.send(match r {
+                Ok(l) => Msg::Done(Box::new(l)),
+                Err(e) => Msg::Failed(e),
+            });
+        },
+        move |m| {
+            let _ = tx2.send(Msg::Failed(m));
+        },
+    );
+    if let Err(e) = spawned {
+        return Err(e.to_string());
+    }
     ed.map.message.clear();
     ed.map.job = Some(Job { rx, cancel, done: 0, total: 1, what: String::new() });
     Ok(())
