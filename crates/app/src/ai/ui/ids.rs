@@ -32,6 +32,12 @@ pub enum Do {
     SaveBcf,
     /// Failing elements red and passing ones green in the views.
     Colour,
+    /// The editor of specifications: a new working copy, the project's IDS, the form, keep, save.
+    EditNew,
+    EditLoad,
+    EditAdd,
+    EditApply,
+    EditSave,
 }
 
 /// Which specifications the list shows.
@@ -67,6 +73,7 @@ pub struct IdsState {
     search: String,
     /// Issues of the last "Issues from failures", for the BCF file.
     issues: Vec<i64>,
+    pub edit: super::ids_edit::EditState,
 }
 
 impl IdsState {
@@ -203,6 +210,7 @@ fn view(
         }
     });
     tools(ui, st, (th, cat), acts);
+    super::ids_edit::section(ui, &mut st.edit, source, (th, cat), acts);
     if let Some(e) = &st.refused {
         kit::error_note(ui, th, &cat.tf("ids.refused", &[("why", e)]));
     }
@@ -369,6 +377,50 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
             load(s, &mut app.ed.model, &path);
         }
         Do::Check => s.check(&mut app.ed.model),
+        Do::EditNew => {
+            s.edit.ids = Some(ids::Ids::default());
+            s.edit.failed = None;
+        }
+        Do::EditLoad => {
+            s.edit.ids = ids::stored(&app.ed.model).ok().flatten().and_then(|(_, xml)| ids::parse(&xml).ok());
+            s.edit.failed = None;
+        }
+        Do::EditAdd => s.edit.add(),
+        Do::EditApply => {
+            let Some(d) = s.edit.ids.clone() else { return };
+            let name = s.source(&app.ed.model).unwrap_or_else(|| "specifications.ids".to_string());
+            match ids::store(&app.ed.model, &name, &ids::to_xml(&d)) {
+                Ok(_) => {
+                    s.edit.failed = None;
+                    s.refused = None;
+                    s.source = None;
+                    s.check(&mut app.ed.model);
+                }
+                Err(e) => s.edit.failed = Some(e),
+            }
+        }
+        Do::EditSave => {
+            let Some(d) = s.edit.ids.clone() else { return };
+            let name = s.source(&app.ed.model).unwrap_or_else(|| "specifications.ids".to_string());
+            let Some(path) = crate::file_pick::Dlg::new()
+                .add_filter("IDS", &["ids"])
+                .set_file_name(format!("{}.ids", stem(&name)))
+                .save_file()
+            else {
+                return;
+            };
+            match ddc_io::fsutil::replace_durably_bytes(&path, ids::to_xml(&d).as_bytes()) {
+                Ok(()) => {
+                    let file = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                    let text = app.sh.cat.tf("ids.exported", &[("name", &file)]);
+                    toast(app, Level::Success, text);
+                }
+                Err(e) => {
+                    let text = app.sh.cat.tf("ids.export_failed", &[("why", &e)]);
+                    toast(app, Level::Warning, text);
+                }
+            }
+        }
         Do::Export(_) | Do::Issues | Do::SaveBcf | Do::Colour => {
             let Some(Ok(rep)) = s.report.clone() else { return };
             let source = s.source(&app.ed.model).unwrap_or_default();
