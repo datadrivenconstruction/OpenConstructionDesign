@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Non è una lunghezza: {text}",
  "edit_status.seed.level": "Livello 1",
  "edit_status.seed.wt_masonry": "Muratura 200",
- "edit_status.ed.opening_placed": "Apertura #{id} posizionata",
+ "edit_status.ed.opening_placed": "{what} #{id}: posa eseguita",
  "edit_status.ed.opening_not_placed": "Apertura non posizionata: {e}",
  "edit_status.ed.no_opening": "Apertura inesistente",
  "edit_status.ed.no_host": "L'apertura non ha un muro",

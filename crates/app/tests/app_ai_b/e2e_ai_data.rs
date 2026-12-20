@@ -465,3 +465,46 @@ fn a_classification_the_category_lacks_is_refused_with_the_ones_present() {
     v.sync(&ed);
     assert!(v.group_by_classification("Uniclass", ed.tool.units).is_err());
 }
+
+/// A dome turned by a script and a thickened freeform shell are measured by their material, and
+/// `freeform` is a query category.
+#[test]
+fn solids_and_freeform_shells_count_by_material() {
+    use ddc_geom::nurbs::{ruled, Curve, Trim};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let script = "part('dome', revolve_axis({{0, 0}, {3, 0}, {0, 3}}, vec3(0, 0, 0), vec3(0, 0, 1)), 'Marble')";
+    let (mut s, provider) = run(&mut ed, vec![tool("run_script", json!({"title": "Dome", "script": script, "params": {}}))]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    let line = |m: &serde_json::Value, k: &str| {
+        m["groups"].as_array().unwrap().iter().find(|x| x["key"] == json!(k)).map(|x| x["volume"].as_f64().unwrap())
+    };
+    let m = one_call(&mut ed, "quantities", json!({"group_by": "material"}));
+    // cone r 3, h 3: 9π, the facets a little less
+    let dome = line(&m, "Marble").unwrap_or_else(|| panic!("no Marble line: {m}"));
+    assert!(dome > 0.97 * 9.0 * std::f64::consts::PI && dome <= 9.0 * std::f64::consts::PI + 1e-6, "{m}");
+
+    let p = |x: f64, y: f64, z: f64| ddc_geom::v3(x, y, z);
+    let a = Curve::polyline(&[p(0.0, 0.0, 3.0), p(10.0, 0.0, 3.0)]).unwrap();
+    let b = Curve::polyline(&[p(0.0, 4.0, 3.0), p(10.0, 4.0, 3.0)]).unwrap();
+    let level = ed.level;
+    ed.model
+        .add_freeform(&ddc_model::FreeformSpec {
+            level,
+            name: "Canopy".into(),
+            material: "Limestone".into(),
+            surface: ruled(&a, &b).unwrap(),
+            thickness: 0.2,
+            side: ddc_model::ShellSide::Normal,
+            trim: Trim::default(),
+            origin: "ruled".into(),
+        })
+        .unwrap();
+    ed.reload().unwrap();
+    let m = one_call(&mut ed, "quantities", json!({"group_by": "material"}));
+    let shell = line(&m, "Limestone").unwrap_or_else(|| panic!("no Limestone line: {m}"));
+    assert!((shell - 10.0 * 4.0 * 0.2).abs() < 1e-3, "{m}");
+    let q = one_call(&mut ed, "query_elements", json!({"filter": "freeform"}));
+    assert_eq!(q["total"], json!(1), "{q}");
+}

@@ -22,6 +22,8 @@ pub struct JournalEntry {
     pub why: Option<String>,
     /// The forward envelope is stored (`Model::journal_src`).
     pub has_src: bool,
+    /// Unix milliseconds from the model clock; `None` for entries written before the column existed.
+    pub ts: Option<i64>,
     /// Newest live `ai_audit` row for this entry: an undone entry whose number was reused
     /// by a later edit links none.
     pub audit: Option<i64>,
@@ -30,10 +32,21 @@ pub struct JournalEntry {
 impl Model {
     /// The latest `limit` entries, newest first.
     pub fn journal(&self, limit: usize) -> Result<Vec<JournalEntry>, Error> {
-        let mut st = self.db.prepare(
-            "SELECT seq, kind, element, name, actor, title, why, src IS NOT NULL,              (SELECT max(a.seq) FROM ai_audit a WHERE a.op_seq=op.seq AND a.op_undone=0)              FROM op ORDER BY seq DESC LIMIT ?1",
-        )?;
-        let rows = st.query_map([limit as i64], |r| {
+        self.journal_rows("1=1 ORDER BY seq DESC LIMIT ?2", 0, limit)
+    }
+
+    /// Up to `limit` entries after seq `after`, oldest first: the intent log a reader pages through.
+    pub fn journal_page(&self, after: i64, limit: usize) -> Result<Vec<JournalEntry>, Error> {
+        self.journal_rows("seq>?1 ORDER BY seq LIMIT ?2", after, limit)
+    }
+
+    fn journal_rows(&self, tail: &str, after: i64, limit: usize) -> Result<Vec<JournalEntry>, Error> {
+        let mut st = self.db.prepare(&format!(
+            "SELECT seq, kind, element, name, actor, title, why, src IS NOT NULL, ts, \
+             (SELECT max(a.seq) FROM ai_audit a WHERE a.op_seq=op.seq AND a.op_undone=0) \
+             FROM op WHERE ?1=?1 AND {tail}"
+        ))?;
+        let rows = st.query_map(rusqlite::params![after, limit.min(i64::MAX as usize) as i64], |r| {
             Ok(JournalEntry {
                 seq: r.get(0)?,
                 kind: r.get(1)?,
@@ -43,7 +56,8 @@ impl Model {
                 title: r.get(5)?,
                 why: r.get(6)?,
                 has_src: r.get(7)?,
-                audit: r.get(8)?,
+                ts: r.get(8)?,
+                audit: r.get(9)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

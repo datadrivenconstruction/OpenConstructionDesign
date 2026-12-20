@@ -190,8 +190,11 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::script_rec::register,
 ];
 
-/// Status-bar hint key `hint.<tool>.<step>`.
+/// Status-bar hint key `hint.<tool>.<step>`; annotations keep theirs with their own texts.
 pub fn hint_key(tool: &str, step: &str) -> String {
+    if tool == "annot_text" {
+        return format!("annot_text.hint.{step}");
+    }
     format!("hint.{tool}.{step}")
 }
 
@@ -432,12 +435,13 @@ pub struct EditorApp {
 /// Install the 3D renderer into the egui-wgpu callback resources.
 #[cfg(feature = "gui")]
 pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
+    let samples = rs_samples(rs);
     let mut r = Renderer::new(
         &rs.device,
         Targets {
             color: rs.target_format,
             depth: Some(wgpu::TextureFormat::Depth32Float),
-            samples: crate::gfx::window_samples(),
+            samples,
         },
         scene,
     );
@@ -460,6 +464,17 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
     );
     r.set_adapter(&rs.adapter.get_info());
     rs.renderer.write().callback_resources.insert(r);
+}
+
+/// Sample count of the pass `rs` paints into: offscreen states always multisample, the window
+/// may have dropped to one (recovery, web) and the 3D pipelines must match the pass.
+#[cfg(feature = "gui")]
+pub fn rs_samples(rs: &RenderState) -> u32 {
+    if rs.renderer.read().callback_resources.get::<crate::shot::Offscreen>().is_some() {
+        crate::shot::SAMPLES
+    } else {
+        crate::gfx::window_samples()
+    }
 }
 
 #[cfg(not(feature = "gui"))]
@@ -678,6 +693,13 @@ impl EditorApp {
         }
         if let Some(t) = ed.model_tool() {
             return Some((t.kind.key(), t.step()));
+        }
+        if let Some(s) = crate::annot_text::armed_step() {
+            return Some(("annot_text", s));
+        }
+        // tools that say their step elsewhere: the wall mode under them is not what a click does
+        if crate::roof_edge_tools::armed_command(ed).is_some() || crate::solid_tools::armed_command(ed).is_some() {
+            return None;
         }
         let started = !ed.wall_draft().points.is_empty();
         match ed.wall_mode() {
@@ -1060,6 +1082,8 @@ impl EditorApp {
         }
         crate::family_editor::grab_keys(ctx);
         let typing = ctx.wants_keyboard_input();
+        // a window the person works in keeps the keys that would act on the model behind it
+        let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
         let now = ctx.input(|i| i.time);
         if self.seq.tick(now).is_some() {
             self.sh.echo.clear();
@@ -1088,6 +1112,7 @@ impl EditorApp {
                 // opening; otherwise Shift only types the code in capitals, as menus print it
                 let shift_chord = modifiers.shift
                     && !typing
+                    && !windowed
                     && self.seq.pending().is_none()
                     && self.ed.selection.iter().any(|s| matches!(s, crate::editor::Sel::Opening(_)))
                     && crate::quick::chord(self, key, modifiers).is_some();
@@ -1095,7 +1120,7 @@ impl EditorApp {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
                     }
-                } else if !typing && self.seq_ready() && !held {
+                } else if !typing && !windowed && self.seq_ready() && !held {
                     self.seq_key(physical_key.unwrap_or(key), now);
                 }
                 continue;
@@ -1114,6 +1139,10 @@ impl EditorApp {
                 continue;
             }
             if let Some(id) = crate::quick::chord(self, key, modifiers) {
+                let undo = matches!(id.as_str(), "edit.undo" | "edit.redo");
+                if windowed && !undo && (id.starts_with("edit.") || id.starts_with("mod.")) {
+                    continue;
+                }
                 self.run(&id);
             }
         }
@@ -1948,6 +1977,12 @@ pub(crate) fn has_content(ed: &crate::editor::Editor) -> bool {
         || !ed.bodies.is_empty()
         || !ed.rooms.is_empty()
         || ed.model.has_solids().unwrap_or(false)
+        || model_has_elements(ed)
+}
+
+/// Some level holds an element; the editor's lists above hold only the active one.
+pub(crate) fn model_has_elements(ed: &crate::editor::Editor) -> bool {
+    crate::bigfile::first_level(&ed.model).is_some()
 }
 
 fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
@@ -2045,6 +2080,18 @@ mod tests {
         assert!(has_content(&a.ed));
         // the plan counts the cut leg as drawn, so no start hint covers it either
         assert_eq!(crate::plan_empty::drawn(&a.ed), 1);
+    }
+
+    /// A new empty level in a project that has walls on another one: no start card over it, and
+    /// the plan says the level is empty instead of asking for a first wall.
+    #[test]
+    fn an_empty_level_of_a_model_with_content_is_not_a_start() {
+        let mut a = app();
+        assert!(!has_content(&a.ed));
+        crate::layout_contract::select_room_walls(&mut a);
+        a.ed.add_level("Upper", 3.0).unwrap();
+        assert!(a.ed.walls.is_empty(), "the new level is the active one and has nothing");
+        assert!(has_content(&a.ed));
     }
 
     /// Every command the editor wires is in the registry and has a rasterizable icon.

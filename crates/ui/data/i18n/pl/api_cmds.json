@@ -96,5 +96,6 @@
  "api.cmd.open_sample": "Otwórz projekt przykładowy",
  "api.cmd.list_versions": "Wyświetl zachowane wersje projektu",
  "api.cmd.compare_versions": "Porównaj dwie zachowane wersje",
- "api.cmd.restore_version": "Poproś o przywrócenie zachowanej wersji"
+ "api.cmd.restore_version": "Poproś o przywrócenie zachowanej wersji",
+ "api.cmd.plan_rooms": "Rzuty kondygnacji z listy pomieszczeń, ze wskaźnikami"
 }

@@ -13,6 +13,7 @@ pub const CHANGESET_BEGIN: &str = "changeset_begin";
 pub const CHANGESET_COMMIT: &str = "changeset_commit";
 pub const CHANGESET_ABORT: &str = "changeset_abort";
 pub const PLAN_STATUS: &str = "plan_status";
+pub const JOURNAL_READ: &str = "journal_read";
 pub const OPS_DRY_RUN: &str = "ops_dry_run";
 pub const OPS_PROPOSE: &str = "ops_propose";
 pub const PROJECT_INFO: &str = "project_info";
@@ -65,6 +66,13 @@ fn status() -> Schema {
     obj(vec![])
 }
 
+fn journal_args() -> Schema {
+    obj(vec![
+        ("after", opt(desc("Journal seq to read after; 0 or left out reads from the first entry", int_range(0, 1_000_000_000)))),
+        ("limit", opt(desc("Most entries to answer, 1 to 200 (default 50)", int_range(1, 200)))),
+    ])
+}
+
 /// The envelope itself is checked strictly by the worker, so its rejection can name a path.
 fn envelope() -> Schema {
     obj(vec![(
@@ -98,7 +106,7 @@ fn export_args() -> Schema {
     )])
 }
 
-static ONLY_HERE: [ToolSpec; 12] = [
+static ONLY_HERE: [ToolSpec; 13] = [
     session(CHANGESET_BEGIN, "Start a group of writes in your draft. Pass the returned handle to each following call. A failed write answers op_failed with its own error and leaves nothing; earlier writes stay. Pass atomic: true to take the whole group out on any failure.", begin).at_version(2),
     // a commit may carry a deletion
     session(CHANGESET_COMMIT, "Close the group: its writes stay queued in your draft until the person presses Apply. Answers queued with the draft number and pending_user.", commit).with_effect(Effect::Overwrites),
@@ -112,6 +120,7 @@ static ONLY_HERE: [ToolSpec; 12] = [
     read(PROJECT_INFO, "Project file name, units, levels with element counts, and model totals.", status),
     propose(EXPORT_IFC, "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.", export_args).as_kind(Kind::Export),
     propose(EXPORT_ENERGY, "Write the analytical energy model of the project into the project's exports folder: gbXML 7.03 (.gbxml, .xml) or an EnergyPlus 24.2 input file (.idf). Spaces come from the rooms, surfaces from walls, slabs and roofs with their neighbours, windows and doors, constructions with layers and U-values from the types. Answers the counts and what had to be assumed. Only a plain file name is accepted; the model does not change.", export_energy_args).as_kind(Kind::Export),
+    read(JOURNAL_READ, "The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.", journal_args),
 ];
 
 pub fn only_here() -> &'static [ToolSpec] {

@@ -315,8 +315,9 @@ fn build(
 }
 
 /// The keys minted into a copy are journal entries stamped at random. Stamps from the revision id
-/// and the entry, and a rebuilt file without the stale bytes of the random ones, make the copy of
-/// an unchanged input with a fixed identity the same bytes on every run.
+/// and the entry, times from the fixed model clock, and a rebuilt file without the stale bytes of
+/// the random ones make the copy of an unchanged input with a fixed identity the same bytes on
+/// every run.
 fn fix_key_stamps(copy: &Path, top: i64, revision_id: &str) -> Result<(), ddc_model::Error> {
     let m = ddc_model::Model::open(&copy.to_string_lossy())?;
     let sealed = m.derived_sealed()?;
@@ -324,7 +325,9 @@ fn fix_key_stamps(copy: &Path, top: i64, revision_id: &str) -> Result<(), ddc_mo
     for seq in seqs {
         // FNV-1a: the same in every build, unlike the std hasher
         let h = format!("{revision_id}|{seq}").bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
-        m.sql().execute("UPDATE op SET stamp = ?1 WHERE seq = ?2", [(h >> 1) as i64 | 1, seq])?;
+        // journal time from the fixed clock: equal runs write equal rows
+        let ts = ddc_model::Clock::Fixed.at(seq);
+        m.sql().execute("UPDATE op SET stamp = ?1, ts = ?2 WHERE seq = ?3", [(h >> 1) as i64 | 1, ts, seq])?;
     }
     m.journal_restamped(sealed)?;
     m.sql().execute_batch("VACUUM")?;

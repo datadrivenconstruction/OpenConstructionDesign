@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "장치 또는 배관 끝을 네트워크에서 분리합니다. 커넥터 또는 배관 끝을 선택하세요.",
  "cmd.mep.browser": "시스템 브라우저",
  "cmd.mep.browser.desc": "시스템, 배관별 흐름과 치수, 장치, 기본 점검 결과를 보여줍니다.",
- "fe.cat.air_terminal": "공조 터미널",
- "fe.cat.electrical": "전기 장치",
  "tool.conduit": "전선관",
  "tool.terminal": "공조 터미널",
  "tool.fixture": "위생기구",

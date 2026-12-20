@@ -1,0 +1,112 @@
+{
+ "request": "Beech armrest frame of one 30 x 30 mm square section bent into a U standing on the floor in the plane x = 0: up from (y 0, z 0) to 620 mm, across to y = 400, down to the floor, bends on an 80 mm radius. A leather pad 60 x 320 x 20 mm with 8 mm rounded edges lies on the top run (y 40 to 360, z 635 to 655).",
+ "expect": {
+  "size": [
+   60,
+   430,
+   655
+  ],
+  "parts": {
+   "frame": {
+    "count": 1,
+    "material": "beech"
+   },
+   "pad": {
+    "count": 1,
+    "each": [
+     60,
+     320,
+     20
+    ],
+    "material": "leather"
+   }
+  },
+  "touch": [
+   [
+    "pad",
+    "frame"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Bent armrest",
+  "category": "furniture",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Beech",
+    "type": "material",
+    "default": "Beech"
+   },
+   {
+    "name": "Leather",
+    "type": "material",
+    "default": "Brown leather"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Frame",
+    "sweep": {
+     "rect": [
+      -15,
+      -15,
+      15,
+      15
+     ]
+    },
+    "path": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      620
+     ],
+     [
+      0,
+      400,
+      620
+     ],
+     [
+      0,
+      400,
+      0
+     ]
+    ],
+    "mat": "Beech",
+    "bend": 80
+   },
+   {
+    "name": "Pad",
+    "extrude": {
+     "rect": [
+      -30,
+      40,
+      30,
+      360
+     ]
+    },
+    "z": [
+     635,
+     655
+    ],
+    "mat": "Leather",
+    "round": [
+     8
+    ]
+   }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
+  ]
+ }
+}

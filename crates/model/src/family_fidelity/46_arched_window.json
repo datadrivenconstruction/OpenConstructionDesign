@@ -1,0 +1,237 @@
+{
+ "request": "Round-arched timber window for a wall: frame outline 900 mm wide with straight sides up to 1500 mm and a semicircular head above (top at 1950), 70 mm deep (y 0 to 70), frame profile 60 mm wide all round, the inner opening following the same arch. A 24 mm insulated glass unit fills the opening at mid depth. Below the frame a stone sill 960 wide (30 mm past each side), 40 mm high and 120 mm deep, projecting 50 mm outwards (y -50 to 70). Width is the parameter, the arch radius always half of it; offer 1200 wide.",
+ "expect": {
+  "size": [
+   960,
+   120,
+   1990
+  ],
+  "parts": {
+   "frame": {
+    "count": 1,
+    "each": [
+     900,
+     70,
+     1950
+    ],
+    "material": "timber"
+   },
+   "glass": {
+    "count": 1,
+    "each": [
+     24,
+     780,
+     1830
+    ],
+    "material": "glass"
+   },
+   "sill": {
+    "count": 1,
+    "each": [
+     960,
+     120,
+     40
+    ],
+    "material": "stone"
+   }
+  },
+  "touch": [
+   [
+    "glass",
+    "frame"
+   ],
+   [
+    "sill",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 1200
+    },
+    "size": [
+     1260,
+     120,
+     2140
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Arched window",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 900,
+    "min": 600,
+    "max": 1800
+   },
+   {
+    "name": "Spring",
+    "type": "length",
+    "default": 1500
+   },
+   {
+    "name": "FW",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 70
+   },
+   {
+    "name": "Wood",
+    "type": "material",
+    "default": "Painted timber"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Insulated glass"
+   },
+   {
+    "name": "Stone",
+    "type": "material",
+    "default": "Limestone stone"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Frame",
+    "extrude": {
+     "poly": [
+      [
+       "-Width/2",
+       0
+      ],
+      [
+       "Width/2",
+       0
+      ],
+      [
+       "Width/2",
+       "Spring"
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        "Spring"
+       ]
+      }
+     ]
+    },
+    "z": [
+     0,
+     "Depth"
+    ],
+    "mat": "Wood",
+    "dir": "y"
+   },
+   {
+    "name": "Opening",
+    "extrude": {
+     "poly": [
+      [
+       "-Width/2+FW",
+       "FW"
+      ],
+      [
+       "Width/2-FW",
+       "FW"
+      ],
+      [
+       "Width/2-FW",
+       "Spring"
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        "Spring"
+       ]
+      }
+     ]
+    },
+    "z": [
+     -1,
+     "Depth+1"
+    ],
+    "void": true,
+    "cuts": [
+     "Frame"
+    ],
+    "dir": "y"
+   },
+   {
+    "name": "Glass",
+    "extrude": {
+     "poly": [
+      [
+       "-Width/2+FW",
+       "FW"
+      ],
+      [
+       "Width/2-FW",
+       "FW"
+      ],
+      [
+       "Width/2-FW",
+       "Spring"
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        "Spring"
+       ]
+      }
+     ]
+    },
+    "z": [
+     "Depth/2-12",
+     "Depth/2+12"
+    ],
+    "mat": "Glass",
+    "dir": "y"
+   },
+   {
+    "name": "Sill",
+    "extrude": {
+     "rect": [
+      "-Width/2-30",
+      -40,
+      "Width/2+30",
+      0
+     ]
+    },
+    "z": [
+     -50,
+     "Depth"
+    ],
+    "mat": "Stone",
+    "dir": "y"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "900": [
+     900
+    ],
+    "1200": [
+     1200
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,12 @@
+family Ops Radial Fan
+category generic
+host floor
+param N number type 7
+param R length type 220mm
+param Pitch angle type 25deg
+type "7 blades" N=7, R=220mm, Pitch=25deg
+extrude Hub circle(0, 0, 45mm) z(0, 50mm) mat("Steel")
+extrude Blade rrect(30mm, -32mm, R, 32mm, 16mm) z(23mm, 27mm) mat("Aluminium") turn(Pitch, 0, 25mm, x) polar(N, 0, 0)
+group Rotor parts(Hub, Blade) union
+extrude Guard ring(0, 0, R + 20mm, R + 12mm) z(0, 50mm) mat("Steel")
+extrude Spoke rect(40mm, -4mm, R + 15mm, 4mm) z(0, 6mm) mat("Steel") polar(3, 0, 0)

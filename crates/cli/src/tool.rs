@@ -416,7 +416,7 @@ fn help(args: &Value, json_out: bool) -> (String, i32) {
 
 /// Before any project is opened: the tool must exist and the arguments must fit its schema.
 /// The error names the valid tools, or the valid fields.
-fn check(name: &str, args: &Value) -> Result<(), String> {
+pub(crate) fn check(name: &str, args: &Value) -> Result<(), String> {
     let Some(s) = tools().into_iter().find(|s| s.name == name) else {
         return Err(unknown_tool(name));
     };

@@ -11,6 +11,8 @@ use std::collections::HashMap;
 use crate::layered::par_map;
 use crate::math::{v2, V2, V3};
 
+pub mod axon;
+
 /// Depth tolerance: an edge is hidden only if it lies farther than the face by more than this, in metres.
 const DEPTH_EPS: f64 = 1e-6;
 /// A face counts as front-facing when |cos| exceeds this (otherwise it is seen edge-on): at a smaller

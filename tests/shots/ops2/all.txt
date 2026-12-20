@@ -1,0 +1,61 @@
+# family operations: boolean groups, arrays, mirror, lettering, a helix thread
+size 1100x700
+look-demo Ops Bolt medium
+run view.3d
+wait 2
+frames 20
+shot ops_bolt_medium.png
+reset
+look-demo Ops Bolt fine
+run view.3d
+wait 2
+frames 20
+shot ops_bolt_fine.png
+reset
+look-demo Ops Perforated Panel medium
+run view.3d
+wait 2
+frames 20
+shot ops_panel_medium.png
+reset
+look-demo Ops Perforated Panel fine
+run view.3d
+wait 2
+frames 20
+shot ops_panel_fine.png
+reset
+look-demo Ops Mirrored Bracket medium
+run view.3d
+wait 2
+frames 20
+shot ops_bracket_medium.png
+reset
+look-demo Ops Mirrored Bracket fine
+run view.3d
+wait 2
+frames 20
+shot ops_bracket_fine.png
+reset
+look-demo Ops Engraved Plate medium
+run view.3d
+wait 2
+frames 20
+shot ops_plate_medium.png
+reset
+look-demo Ops Engraved Plate fine
+run view.3d
+wait 2
+frames 20
+shot ops_plate_fine.png
+reset
+look-demo Ops Radial Fan medium
+run view.3d
+wait 2
+frames 20
+shot ops_fan_medium.png
+reset
+look-demo Ops Radial Fan fine
+run view.3d
+wait 2
+frames 20
+shot ops_fan_fine.png

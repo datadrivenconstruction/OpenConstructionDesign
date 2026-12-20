@@ -1,0 +1,177 @@
+{
+ "request": "Park bench 1800 mm long (x, centred): two cast iron side legs 60 mm thick, set 100 mm in from each end, each a 450 deep (y 0 to 450) by 450 high slab with a semicircular arch of 125 mm radius cut from its bottom edge, centred at y = 225. Six hardwood (iroko) seat slats 65 x 35 mm with edges rounded 3 mm run the full length on top of the legs, 10 mm gaps between them, the first from y = 0. Length is the parameter; 2400 mm as a second type.",
+ "expect": {
+  "size": [
+   1800,
+   450,
+   485
+  ],
+  "parts": {
+   "leg": {
+    "count": 2,
+    "each": [
+     60,
+     450,
+     450
+    ],
+    "material": "iron"
+   },
+   "slat": {
+    "count": 6,
+    "each": [
+     1800,
+     65,
+     35
+    ],
+    "material": "hardwood"
+   }
+  },
+  "touch": [
+   [
+    "slat",
+    "leg"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 2400
+    },
+    "size": [
+     2400,
+     450,
+     485
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Park bench",
+  "category": "furniture",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 1800,
+    "min": 1000,
+    "max": 3000
+   },
+   {
+    "name": "SeatH",
+    "type": "length",
+    "default": 450
+   },
+   {
+    "name": "SlatW",
+    "type": "length",
+    "default": 65
+   },
+   {
+    "name": "SlatT",
+    "type": "length",
+    "default": 35
+   },
+   {
+    "name": "Gap",
+    "type": "length",
+    "default": 10
+   },
+   {
+    "name": "N",
+    "type": "int",
+    "default": 6,
+    "min": 3,
+    "max": 8
+   },
+   {
+    "name": "Iron",
+    "type": "material",
+    "default": "Black cast iron"
+   },
+   {
+    "name": "Wood",
+    "type": "material",
+    "default": "Iroko hardwood"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Leg",
+    "extrude": {
+     "poly": [
+      [
+       0,
+       0
+      ],
+      [
+       100,
+       0
+      ],
+      {
+       "arc": [
+        "-180deg",
+        225,
+        0
+       ]
+      },
+      [
+       450,
+       0
+      ],
+      [
+       450,
+       "SeatH"
+      ],
+      [
+       0,
+       "SeatH"
+      ]
+     ]
+    },
+    "z": [
+     "-Length/2+100",
+     "-Length/2+160"
+    ],
+    "mat": "Iron",
+    "dir": "x",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Slat",
+    "extrude": {
+     "rect": [
+      0,
+      "SeatH",
+      "SlatW",
+      "SeatH+SlatT"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "Length/2"
+    ],
+    "mat": "Wood",
+    "dir": "x",
+    "round": [
+     3
+    ],
+    "pattern": "array(N, 0mm, SlatW + Gap, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "1800": [
+     1800
+    ],
+    "2400": [
+     2400
+    ]
+   }
+  }
+ }
+}

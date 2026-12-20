@@ -1,0 +1,11 @@
+{
+ "combo.state.uls": "Estado límite último",
+ "combo.state.sls_char": "Servicio, característica",
+ "combo.state.sls_freq": "Servicio, frecuente",
+ "combo.state.sls_qp": "Servicio, casi permanente",
+ "combo.state.accidental": "Accidental",
+ "combo.state.seismic": "Sísmica",
+ "combo.report.check": "debe revisarla un ingeniero cualificado",
+ "combo.report.rule": "regla {rule}",
+ "combo.report.label": "Combinación de cargas"
+}

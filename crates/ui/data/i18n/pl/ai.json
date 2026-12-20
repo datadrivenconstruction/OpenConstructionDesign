@@ -368,5 +368,6 @@
  "ai.simple.detect_tip": "Szuka tylko na tym komputerze Ollamy (port 11434) i LM Studio (port 1234). Nic nie jest wysyłane do internetu.",
  "ai.simple.detecting": "Szukanie lokalnych serwerów…",
  "ai.simple.local_none": "Nie znaleziono serwera na portach 11434 ani 1234. Uruchom Ollama lub LM Studio, a następnie wyszukaj ponownie.",
- "ai.simple.local_no_models": "{server} działa, ale nie ma jeszcze modeli. Pobierz model w {server}, a następnie wyszukaj ponownie."
+ "ai.simple.local_no_models": "{server} działa, ale nie ma jeszcze modeli. Pobierz model w {server}, a następnie wyszukaj ponownie.",
+ "ai.tool.plan_rooms": "Układanie rzutów"
 }

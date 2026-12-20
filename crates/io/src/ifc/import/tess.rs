@@ -2276,6 +2276,21 @@ impl Rd<'_> {
                         );
                     }
                 }
+                // faces sweep outward when the profile normal (+z, rings counter-clockwise)
+                // follows the motion of the profile: angle * (axis x side of the profile)
+                let side = area.first().and_then(|p| p.first()).map_or([1.0, 0.0, 0.0], |r| {
+                    let c = r.iter().fold([0.0; 3], |c, q| add(c, mul(*q, 1.0 / r.len() as f64)));
+                    sub(c, o)
+                });
+                if cross(k, side)[2] * ang < 0.0 {
+                    for t in &mut out.t {
+                        t.swap(1, 2);
+                    }
+                }
+                debug_assert!(
+                    out.t.iter().map(|t| { let [p, q, r] = t.map(|i| out.p[i as usize]); dot(p, cross(q, r)) }).sum::<f64>() >= -1e-12,
+                    "revolved solid faces inwards"
+                );
                 out.transform(&pos);
             }
             "IFCSWEPTDISKSOLID" | "IFCSWEPTDISKSOLIDPOLYGONAL" => {
@@ -2289,7 +2304,8 @@ impl Rd<'_> {
                     return Err("bad swept disk");
                 }
                 let c = |r: f64, rev: bool| -> Vec<V3> {
-                    let n = 16;
+                    // 16 sides kept only 97.4 % of the volume, 64 keep 99.8 %
+                    let n = 64;
                     let mut v: Vec<V3> = (0..n)
                         .map(|i| {
                             let a = TAU * i as f64 / n as f64;
@@ -2990,6 +3006,40 @@ mod tests {
         let mut approx = vec![];
         let m = rd.item_mesh(id, 0, &mut approx).unwrap();
         (m, approx)
+    }
+
+    /// Quarter turn about +y of the unit square at x in [x0, x0 + 1], h in [0, 1].
+    fn quarter(x0: f64, angle: f64) -> f64 {
+        let (a, b) = (x0, x0 + 1.0);
+        let data = format!(
+            "#1=IFCCARTESIANPOINT(({a:?},0.));#2=IFCCARTESIANPOINT(({b:?},0.));#3=IFCCARTESIANPOINT(({b:?},1.));\n\
+             #4=IFCCARTESIANPOINT(({a:?},1.));#5=IFCPOLYLINE((#1,#2,#3,#4,#1));\n\
+             #6=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#5);#7=IFCCARTESIANPOINT((0.,0.,0.));\n\
+             #8=IFCAXIS2PLACEMENT3D(#7,$,$);#9=IFCDIRECTION((0.,1.,0.));#10=IFCAXIS1PLACEMENT(#7,#9);\n\
+             #11=IFCREVOLVEDAREASOLID(#6,#8,#10,{angle:?});"
+        );
+        volume(&mesh_of(&data, 11).0)
+    }
+
+    fn outward(x0: f64, angle: f64) {
+        let exact = angle.abs() * (x0 + 0.5).abs(); // Pappus: unit area at its centroid radius
+        let v = quarter(x0, angle);
+        assert!(v > 0.0 && (v - exact).abs() <= 0.005 * exact, "x0 {x0}, angle {angle}: {v}, exact {exact}");
+    }
+
+    #[test]
+    fn a_revolve_faces_outward_on_plus_x_turning_plus() {
+        outward(1.0, PI / 2.0);
+    }
+
+    #[test]
+    fn a_revolve_faces_outward_on_minus_x_turning_plus() {
+        outward(-2.0, PI / 2.0);
+    }
+
+    #[test]
+    fn a_revolve_faces_outward_on_plus_x_turning_minus() {
+        outward(1.0, -PI / 2.0);
     }
 
     fn volume(m: &Tri) -> f64 {
@@ -3908,3 +3958,7 @@ mod tests {
         assert!((ring_perimeter(i) / (TAU * 0.9) - 1.0).abs() < 1e-2);
     }
 }
+
+#[cfg(test)]
+#[path = "tess_family_tests.rs"]
+mod family_tests;

@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "将设备或管段端从网络中断开。请选择连接件或管段端。",
  "cmd.mep.browser": "系统浏览器",
  "cmd.mep.browser.desc": "显示各管段的系统、流量与尺寸、设备及基本检查结果。",
- "fe.cat.air_terminal": "风口",
- "fe.cat.electrical": "电气设备",
  "tool.conduit": "线管",
  "tool.terminal": "风口",
  "tool.fixture": "卫生洁具",

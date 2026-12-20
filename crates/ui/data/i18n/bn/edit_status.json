@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "দৈর্ঘ্য নয়: {text}",
  "edit_status.seed.level": "লেভেল ১",
  "edit_status.seed.wt_masonry": "ইটের গাঁথনি 200",
- "edit_status.ed.opening_placed": "ফাঁকা অংশ #{id} বসানো হয়েছে",
+ "edit_status.ed.opening_placed": "{what} #{id}: বসানো হয়েছে",
  "edit_status.ed.opening_not_placed": "ফাঁকা অংশ বসানো হয়নি: {e}",
  "edit_status.ed.no_opening": "এমন ফাঁকা অংশ নেই",
  "edit_status.ed.no_host": "ফাঁকা অংশের কোনো দেয়াল নেই",

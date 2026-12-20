@@ -691,6 +691,11 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         },
     };
     if app.view.nav.north_rev != app.ed.revision {
+        let settings = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
+        if settings.focal_mm != app.view.settings.focal_mm {
+            crate::render_look::set_lens(&mut app.view.camera, &settings);
+        }
+        app.view.settings = settings;
         app.view.nav.north_deg = app.ed.model.site().map_or(0.0, |s| s.north_deg);
         app.view.nav.north_rev = app.ed.revision;
     }

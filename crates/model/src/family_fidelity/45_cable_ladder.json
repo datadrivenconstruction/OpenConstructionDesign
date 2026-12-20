@@ -1,0 +1,162 @@
+{
+ "request": "Cable ladder 3000 mm long (x, centred), 300 mm wide (y, centred), 100 mm high from z = 0, hot-dip galvanised steel. Two side rails are C channels 100 high with 25 mm flanges and 2 mm walls, flanges pointing inwards. Rungs of 30 x 15 mm (30 along x, 15 high) lie on the bottom flanges between the rail webs every 300 mm, the first 150 mm from the left end: one rung per 300 mm of length. Length is the parameter; 6000 mm as a second type.",
+ "expect": {
+  "size": [
+   3000,
+   300,
+   100
+  ],
+  "parts": {
+   "rail": {
+    "count": 2,
+    "each": [
+     3000,
+     25,
+     100
+    ],
+    "material": "galvanised"
+   },
+   "rung": {
+    "count": 10,
+    "each": [
+     30,
+     296,
+     15
+    ],
+    "material": "galvanised"
+   }
+  },
+  "touch": [
+   [
+    "rung",
+    "rail"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 6000
+    },
+    "size": [
+     6000,
+     300,
+     100
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Cable ladder",
+  "category": "electrical",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 3000,
+    "min": 600,
+    "max": 6000
+   },
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "Step",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "Rungs",
+    "type": "int",
+    "formula": "round(Length / Step)"
+   },
+   {
+    "name": "Galv",
+    "type": "material",
+    "default": "Hot-dip galvanised steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Rail",
+    "extrude": {
+     "poly": [
+      [
+       "-Width/2",
+       0
+      ],
+      [
+       "-Width/2+25",
+       0
+      ],
+      [
+       "-Width/2+25",
+       2
+      ],
+      [
+       "-Width/2+2",
+       2
+      ],
+      [
+       "-Width/2+2",
+       98
+      ],
+      [
+       "-Width/2+25",
+       98
+      ],
+      [
+       "-Width/2+25",
+       100
+      ],
+      [
+       "-Width/2",
+       100
+      ]
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "Length/2"
+    ],
+    "mat": "Galv",
+    "dir": "x",
+    "pattern": "mirror(y, 0)"
+   },
+   {
+    "name": "Rung",
+    "extrude": {
+     "rect": [
+      "-Length/2+Step/2-15",
+      2,
+      "-Length/2+Step/2+15",
+      17
+     ]
+    },
+    "z": [
+     "-Width/2+2",
+     "Width/2-2"
+    ],
+    "mat": "Galv",
+    "dir": "y",
+    "pattern": "array(Rungs, Step, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "3000": [
+     3000
+    ],
+    "6000": [
+     6000
+    ]
+   }
+  }
+ }
+}

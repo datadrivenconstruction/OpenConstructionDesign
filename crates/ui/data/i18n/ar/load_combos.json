@@ -1,0 +1,11 @@
+{
+ "combo.state.uls": "حالة الحد الأقصى",
+ "combo.state.sls_char": "حالة الخدمة، مميزة",
+ "combo.state.sls_freq": "حالة الخدمة، متكررة",
+ "combo.state.sls_qp": "حالة الخدمة، شبه دائمة",
+ "combo.state.accidental": "عرضية",
+ "combo.state.seismic": "زلزالية",
+ "combo.report.check": "يراجعها مهندس مؤهل",
+ "combo.report.rule": "القاعدة {rule}",
+ "combo.report.label": "تركيب الأحمال"
+}

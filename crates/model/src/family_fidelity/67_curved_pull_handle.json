@@ -1,0 +1,105 @@
+{
+ "request": "Curved stainless door pull on a door face y = 0, axis level z = 0: two round roses 50 mm diameter and 6 mm thick at x = -150 and +150; a 25 mm round bar leaves each rose square to the door for 44 mm and the two legs are joined by a circular arc of 250 mm radius bulging away from the door, its highest point 100 mm from the door face (bar axis).",
+ "expect": {
+  "size": [
+   350,
+   112.5,
+   50
+  ],
+  "parts": {
+   "rose": {
+    "count": 2,
+    "each": [
+     50,
+     6,
+     50
+    ],
+    "material": "steel"
+   },
+   "grip": {
+    "count": 1,
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "grip",
+    "rose"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Curved pull handle",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Rose",
+    "extrude": {
+     "circle": [
+      -150,
+      0,
+      25
+     ]
+    },
+    "z": [
+     0,
+     6
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Grip",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      12.5
+     ]
+    },
+    "path": [
+     [
+      -150,
+      6,
+      0
+     ],
+     [
+      -150,
+      50,
+      0
+     ],
+     {
+      "arc": [
+       "-73.7397953deg",
+       0,
+       -150
+      ]
+     },
+     [
+      150,
+      6,
+      0
+     ]
+    ],
+    "mat": "Steel"
+   }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
+  ]
+ }
+}

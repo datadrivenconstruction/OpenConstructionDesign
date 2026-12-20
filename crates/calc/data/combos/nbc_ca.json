@@ -1,0 +1,278 @@
+{
+ "id": "nbc-ca",
+ "title": "Canada NBC Part 4, Table 4.1.3.2.-A (as adopted in the Ontario Building Code)",
+ "engine": "formula",
+ "countries": [
+  "ca"
+ ],
+ "status": "sourced from the Ontario Building Code text; the NBC 2020 text itself not yet read",
+ "sources": {
+  "OBC": {
+   "title": "Ontario Building Code, Division B, 4.1.3.2, Table 4.1.3.2.-A",
+   "url": "https://www.buildingcode.online/663.html"
+  }
+ },
+ "symbols": {
+  "permanent": "D",
+  "imposed_residential": "L",
+  "imposed_office": "L",
+  "imposed_assembly": "L",
+  "imposed_shopping": "L",
+  "imposed_storage": "L",
+  "imposed_traffic": "L",
+  "imposed_roof": "L",
+  "snow": "S",
+  "wind": "W",
+  "seismic": "E"
+ },
+ "note": "the companion L factor +0.5 for storage areas and H, P, T actions are not applied",
+ "rules": [
+  {
+   "id": "1",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "1.4"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 1"
+  },
+  {
+   "id": "2-1.25-S",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "1.25"
+    },
+    {
+     "sym": "L",
+     "f": "1.5",
+     "req": true
+    },
+    {
+     "sym": "S",
+     "f": "0.5"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 2, 1.25D, 0.5S"
+  },
+  {
+   "id": "2-1.25-W",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "1.25"
+    },
+    {
+     "sym": "L",
+     "f": "1.5",
+     "req": true
+    },
+    {
+     "sym": "W",
+     "f": "0.4"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 2, 1.25D, 0.4W"
+  },
+  {
+   "id": "3-1.25-L",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "1.25"
+    },
+    {
+     "sym": "S",
+     "f": "1.5",
+     "req": true
+    },
+    {
+     "sym": "L",
+     "f": "0.5"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 3, 1.25D, 0.5L"
+  },
+  {
+   "id": "3-1.25-W",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "1.25"
+    },
+    {
+     "sym": "S",
+     "f": "1.5",
+     "req": true
+    },
+    {
+     "sym": "W",
+     "f": "0.4"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 3, 1.25D, 0.4W"
+  },
+  {
+   "id": "2-0.9-S",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "0.9"
+    },
+    {
+     "sym": "L",
+     "f": "1.5",
+     "req": true
+    },
+    {
+     "sym": "S",
+     "f": "0.5"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 2, 0.9D, 0.5S"
+  },
+  {
+   "id": "2-0.9-W",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "0.9"
+    },
+    {
+     "sym": "L",
+     "f": "1.5",
+     "req": true
+    },
+    {
+     "sym": "W",
+     "f": "0.4"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 2, 0.9D, 0.4W"
+  },
+  {
+   "id": "3-0.9-L",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "0.9"
+    },
+    {
+     "sym": "S",
+     "f": "1.5",
+     "req": true
+    },
+    {
+     "sym": "L",
+     "f": "0.5"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 3, 0.9D, 0.5L"
+  },
+  {
+   "id": "3-0.9-W",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "0.9"
+    },
+    {
+     "sym": "S",
+     "f": "1.5",
+     "req": true
+    },
+    {
+     "sym": "W",
+     "f": "0.4"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 3, 0.9D, 0.4W"
+  },
+  {
+   "id": "4",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "1.25"
+    },
+    {
+     "sym": "W",
+     "f": "1.4",
+     "req": true
+    },
+    {
+     "sym": "L|S",
+     "f": "0.5"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 4, 1.25D"
+  },
+  {
+   "id": "4-0.9",
+   "state": "uls",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "0.9"
+    },
+    {
+     "sym": "W",
+     "f": "1.4",
+     "req": true
+    },
+    {
+     "sym": "L|S",
+     "f": "0.5"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 4, 0.9D"
+  },
+  {
+   "id": "5",
+   "state": "seismic",
+   "terms": [
+    {
+     "sym": "D",
+     "f": "1.0"
+    },
+    {
+     "sym": "E",
+     "f": "1.0",
+     "req": true
+    },
+    {
+     "sym": "L",
+     "f": "0.5"
+    },
+    {
+     "sym": "S",
+     "f": "0.25"
+    }
+   ],
+   "source": "OBC",
+   "clause": "Table 4.1.3.2.-A case 5"
+  }
+ ]
+}
