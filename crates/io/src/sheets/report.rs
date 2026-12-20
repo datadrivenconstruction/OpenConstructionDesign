@@ -588,6 +588,11 @@ pub(super) fn moved(item: &Item, by: [f64; 2]) -> Item {
             (rect[0], rect[1]) = (rect[0] + by[0], rect[1] + by[1]);
             *layer = 0;
         }
+        Item::Picture { m, clip, layer, .. } => {
+            (m[4], m[5]) = (m[4] + by[0], m[5] + by[1]);
+            (clip[0], clip[1]) = (clip[0] + by[0], clip[1] + by[1]);
+            *layer = 0;
+        }
     }
     out
 }

@@ -143,6 +143,10 @@ pub(super) fn bounds(s: &pdf::Sheet) -> Option<[f64; 4]> {
                 put([rect[0], rect[1]]);
                 put([rect[0] + rect[2], rect[1] + rect[3]]);
             }
+            Item::Picture { clip, .. } => {
+                put([clip[0], clip[1]]);
+                put([clip[0] + clip[2], clip[1] + clip[3]]);
+            }
         }
     }
     (b[0] <= b[2] && b[1] <= b[3]).then_some(b)

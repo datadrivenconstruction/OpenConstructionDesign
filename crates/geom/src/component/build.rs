@@ -1216,7 +1216,10 @@ fn shape(
                     sides(&mut m, &ids[last], &ids[0]);
                 } else {
                     for (k, flip) in [(0, true), (last, false)] {
-                        if !joined || !m.cap_all(&rings[k].1, &ids[k], flip) {
+                        if ru.is_some() {
+                            // rounded ends keep their repeated points: the sides use every one
+                            m.cap(&rings[k].1, &ids[k], flip);
+                        } else if !joined || !m.cap_all(&rings[k].1, &ids[k], flip) {
                             m.cap_distinct(&rings[k].1, &ids[k], flip);
                         }
                     }
