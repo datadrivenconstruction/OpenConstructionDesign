@@ -11,8 +11,8 @@ use ddc_model::{CompSpec, Model};
 /// (name, body line); each becomes a family of its own.
 const BODIES: &[(&str, &str)] = &[
     ("Tube", "extrude T ring(0, 0, 50mm * S, 40mm * S) z(0, 1m)"),
-    ("Box", "extrude B frame(-0.2m * S, -0.1m, 0.2m * S, 0.1m, 10mm) x(0, 1m)"),
-    ("Rod", "extrude C circle(0, 0, 0.1m * S) y(0, 0.5m)"),
+    ("Box", "extrude B frame(-0.2m * S, -0.1m, 0.2m * S, 0.1m, 10mm) z(0, 1m) dir(x)"),
+    ("Rod", "extrude C circle(0, 0, 0.1m * S) z(0, 0.5m) dir(y)"),
     ("Bowl", "revolve W poly(0,0, 150mm * S,0, 150mm * S,20mm, 0,20mm) axis(0, 0)"),
     ("Pipe", "sweep P circle(0, 0, 20mm * S) path(0, 0, 0, 1m, 0, 0, 1m, 1m, 0) round(200mm)"),
     ("Hose", "sweep H ring(0, 0, 30mm * S, 25mm * S) path(0, 0, 0, 1m, 0, 0, 1m, 1m, 0.5m) round(250mm)"),
