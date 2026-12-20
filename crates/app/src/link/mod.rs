@@ -13,6 +13,8 @@ pub(crate) mod ask_tests;
 pub mod diff;
 #[cfg(feature = "link")]
 pub mod erp;
+#[cfg(feature = "link")]
+pub mod erp_status;
 pub mod foundation;
 pub mod gen;
 #[cfg(feature = "link")]
