@@ -372,7 +372,9 @@ fn project_path_mixed() {
 
 #[test]
 fn project_path_clinic() {
-    whole("project_clinic");
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
+    let d = whole("project_clinic");
+    panic!("probe: dump the trace {:?}", d.joined);
 }
 
 /// A single storey heated from a plant in one of its rooms: the main starts at the plant's own
