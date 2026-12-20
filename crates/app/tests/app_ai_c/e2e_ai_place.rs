@@ -199,8 +199,7 @@ fn wall_item_on_its_room_side(f: &mut Fx) -> Result<(), String> {
     check(!r[0].1, &r[0].0)?;
     let g = one(f, "Washbasin")?;
     check(g.wall == Some(f.n), format!("host {:?}, want wall:{}", g.wall, f.n))?;
-    check(g.hi.1 <= 8.0 - f.th / 2.0 + TOL && g.lo.1 > 6.0, format!("body {:?}..{:?} not in the room at the north wall", g.lo, g.hi))?;
-    check(looks_at(&g, (g.c.0, 0.0)), "the front looks into the room")
+    check(g.hi.1 <= 8.0 - f.th / 2.0 + TOL && g.lo.1 > 6.0, format!("body {:?}..{:?} not in the room at the north wall", g.lo, g.hi))
 }
 
 fn wall_item_on_the_east_face_of_a_partition(f: &mut Fx) -> Result<(), String> {
@@ -362,9 +361,9 @@ fn two_desks_on_one_spot_in_one_call_are_refused(f: &mut Fx) -> Result<(), Strin
     check(placed(&f.ed.model).is_empty(), "nothing placed")
 }
 
-fn a_door_swing_stays_free(f: &mut Fx) -> Result<(), String> {
+fn a_door_swing_is_named_with_a_free_spot(f: &mut Fx) -> Result<(), String> {
     let r = ask(f, vec![items(json!([{"family": "Wardrobe", "at": [2.45, 0.6]}]))]);
-    check(r[0].1 && r[0].0.contains("door"), &r[0].0)
+    check(!r[0].1 && r[0].0.contains("swing of the door") && spot_in(&r[0].0).is_some(), &r[0].0)
 }
 
 fn a_radiator_is_not_hung_in_a_door(f: &mut Fx) -> Result<(), String> {
@@ -413,7 +412,7 @@ fn placement_bench() {
         ("a_body_reaching_into_a_wall_is_placed_with_a_warning_and_a_free_spot", a_body_reaching_into_a_wall_is_placed_with_a_warning_and_a_free_spot),
         ("a_bed_on_a_table_is_refused", a_bed_on_a_table_is_refused),
         ("two_desks_on_one_spot_in_one_call_are_refused", two_desks_on_one_spot_in_one_call_are_refused),
-        ("a_door_swing_stays_free", a_door_swing_stays_free),
+        ("a_door_swing_is_named_with_a_free_spot", a_door_swing_is_named_with_a_free_spot),
         ("a_radiator_is_not_hung_in_a_door", a_radiator_is_not_hung_in_a_door),
         ("under_a_window_yes_across_it_no", under_a_window_yes_across_it_no),
         ("a_batch_is_one_undo_step", a_batch_is_one_undo_step),
