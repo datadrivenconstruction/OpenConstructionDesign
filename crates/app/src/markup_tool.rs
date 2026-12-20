@@ -16,7 +16,7 @@ use crate::status::Severity;
 
 /// A markup being drawn outside the sheets.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Draft {
+pub struct Sketch {
     pub kind: MarkupKind,
     /// Fixed by the first click.
     pub space: Option<MarkupSpace>,
@@ -26,7 +26,7 @@ pub struct Draft {
 }
 
 thread_local! {
-    static ARM: RefCell<Option<Draft>> = const { RefCell::new(None) };
+    static ARM: RefCell<Option<Sketch>> = const { RefCell::new(None) };
 }
 
 fn t(key: &str) -> String {
@@ -35,7 +35,7 @@ fn t(key: &str) -> String {
 
 /// Arms `kind`; the next clicks in a plan, a section, a drafting view or the 3D view place it.
 pub fn arm(ed: &mut Editor, kind: MarkupKind, text: &str, issue: Option<i64>) {
-    ARM.with(|a| *a.borrow_mut() = Some(Draft { kind, space: None, pts: vec![], text: text.trim().to_string(), issue }));
+    ARM.with(|a| *a.borrow_mut() = Some(Sketch { kind, space: None, pts: vec![], text: text.trim().to_string(), issue }));
     ed.status = Some(t("markup.view.hint"));
 }
 
@@ -74,8 +74,8 @@ pub(crate) fn stated(text: &str) -> Option<f64> {
     ddc_ui::numparse::parse(s.trim_matches(|c| c == '.' || c == ','), mark).ok()
 }
 
-/// The checked shape of a draft; the reason in words when it cannot be one.
-pub(crate) fn shape(d: &Draft, space: MarkupSpace, author: &str) -> Result<Markup, String> {
+/// The checked shape of a sketch; the reason in words when it cannot be one.
+pub(crate) fn shape(d: &Sketch, space: MarkupSpace, author: &str) -> Result<Markup, String> {
     let mut m = Markup::new(d.kind, space, d.pts.clone());
     m.text = d.text.clone();
     m.author = author.to_string();
@@ -218,7 +218,7 @@ pub fn frame3d(
     true
 }
 
-/// The draft as it would be with `at` as its next point, when it is drawn in `space`.
+/// The sketch as it would be with `at` as its next point, when it is drawn in `space`.
 fn preview(space: MarkupSpace, at: Option<[f64; 3]>) -> Option<Markup> {
     let mut d = ARM.with(|a| a.borrow().clone())?;
     if d.space.is_some_and(|s| s != space) {
@@ -293,7 +293,7 @@ mod tests {
         step(&mut ed, MarkupSpace::Model, None, true);
         let t = ed.model.topic_get(id).unwrap();
         assert_eq!(t.markups.len(), 2);
-        assert_eq!(t.markups[1].lines3d().len(), 3, "a closed ring in the model");
+        assert!(t.markups[1].lines3d().len() > 3, "a level ring in the model gets its arcs");
         ed.undo();
         assert_eq!(ed.model.topic_get(id).unwrap().markups.len(), 1, "one undo step");
     }

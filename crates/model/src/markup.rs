@@ -282,8 +282,17 @@ impl Markup {
         if self.space != MarkupSpace::Model || self.pts.len() < 2 {
             return vec![];
         }
-        let mut v: Vec<_> = self.pts.windows(2).map(|w| (w[0], w[1])).collect();
-        if self.kind == MarkupKind::Cloud && self.pts.len() > 2 {
+        let z = self.pts[0][2];
+        let level = self.pts.iter().all(|p| (p[2] - z).abs() <= 1e-9);
+        let mut v: Vec<_> = if self.kind == MarkupKind::Cloud && self.pts.len() > 2 && level {
+            // a level ring gets its arcs, as on a sheet
+            let ring: Vec<[f64; 2]> = self.pts.iter().map(|p| [p[0], p[1]]).collect();
+            let c: Vec<[f64; 3]> = cloud(&ring, self.size).into_iter().map(|p| [p[0], p[1], z]).collect();
+            (0..c.len()).map(|i| (c[i], c[(i + 1) % c.len()])).collect()
+        } else {
+            self.pts.windows(2).map(|w| (w[0], w[1])).collect()
+        };
+        if self.kind == MarkupKind::Cloud && self.pts.len() > 2 && !level {
             v.push((self.pts[self.pts.len() - 1], self.pts[0]));
         }
         v.retain(|(a, b)| dist(*a, *b) > 0.0);

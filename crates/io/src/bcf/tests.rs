@@ -922,20 +922,22 @@ fn model_markups_are_viewpoint_lines_another_tool_can_read() {
         let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Model, vec![[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [4.0, 3.0, 1.0]]);
         let stroke = Markup::new(MarkupKind::Freehand, MarkupSpace::Model, vec![[1.0, 1.0, 0.0], [2.0, 2.0, 2.5]]);
         let sheet = Markup::new(MarkupKind::Arrow, MarkupSpace::Sheet(1), vec![[0.0, 0.0, 0.0], [9.0, 0.0, 0.0]]);
+        let segs = cloud.lines3d().len() + stroke.lines3d().len();
+        assert!(cloud.lines3d().len() > 3, "a level cloud has its arcs");
         let id = a.markup_add("3D", "Ann", &[cloud, stroke, sheet], &[]).unwrap();
         let bytes = export_bytes(&a, Some(&[id]), v).unwrap();
         // another tool keeps the viewpoint and drops our document
         let (foreign, lines) = strip_markup_doc(&bytes, None);
-        assert_eq!(lines, 4, "{v:?}: three cloud edges and one stroke; the sheet arrow is not 3D");
+        assert_eq!(lines, segs, "{v:?}: the cloud arcs and one stroke; the sheet arrow is not 3D");
         let (b, _) = model(1);
         import_bytes(&b, &foreign).unwrap();
         let got = b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().markups;
-        assert_eq!(got.len(), 4, "{v:?}");
+        assert_eq!(got.len(), segs, "{v:?}");
         assert!(got.iter().all(|k| k.kind == MarkupKind::Freehand && k.space == MarkupSpace::Model));
         assert!(got.iter().any(|k| k.pts == vec![[1.0, 1.0, 0.0], [2.0, 2.0, 2.5]]));
         // the same file again: the same markups, not twice
         import_bytes(&b, &foreign).unwrap();
-        assert_eq!(b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().markups.len(), 4);
+        assert_eq!(b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().markups.len(), segs);
     }
 }
 
@@ -977,13 +979,14 @@ fn our_own_lines_read_back_do_not_double_the_shapes() {
         let (a, _) = model(1);
         let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Model, vec![[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [4.0, 3.0, 1.0]]);
         let stroke = Markup::new(MarkupKind::Arrow, MarkupSpace::Model, vec![[1.0, 1.0, 0.0], [2.0, 2.0, 2.5]]);
+        let segs = cloud.lines3d().len() + stroke.lines3d().len();
         let id = a.markup_add("3D", "Ann", &[cloud, stroke], &[]).unwrap();
         let want = a.topic_get(id).unwrap().markups;
         let bytes = export_bytes(&a, Some(&[id]), v).unwrap();
         // known by our viewpoint guid, then by geometry alone under a viewpoint guid of another tool
         for vp in [None, Some("6f1c2a3b-0000-4000-8000-123456789abc")] {
             let (foreign, n) = strip_markup_doc(&bytes, vp);
-            assert_eq!(n, 4, "{v:?}");
+            assert_eq!(n, segs, "{v:?}");
             import_bytes(&a, &foreign).unwrap();
             assert_eq!(a.topic_get(id).unwrap().markups, want, "{v:?} {vp:?}: no shape is doubled");
         }

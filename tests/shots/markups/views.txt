@@ -1,5 +1,7 @@
 size 1366x900
 scale 1
+sample-demo office
+frames 4
 sheet-demo markups_views
 wait 2
 fit
