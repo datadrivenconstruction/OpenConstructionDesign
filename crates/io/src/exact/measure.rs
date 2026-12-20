@@ -327,7 +327,7 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
         };
         let mut has_seam = false;
         // the boundary passes a pole: the step across it runs along the pole line, which a
-        // counter-clockwise loop takes toward smaller u at the top and larger u at the bottom
+        // counter-clockwise loop takes toward larger u at the top and smaller u at the bottom
         let (mut at_pole, mut first_pole) = (0, 0);
         for &(e, fwd) in l {
             if b.edges[e as usize].degenerate() {
@@ -371,10 +371,10 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
                         }
                         Some(q) => {
                             let mut step = wrap(u - q);
-                            if at_pole > 0 && step > 0.0 {
-                                step -= tau;
-                            } else if at_pole < 0 && step < 0.0 {
+                            if at_pole > 0 && step < 0.0 {
                                 step += tau;
+                            } else if at_pole < 0 && step > 0.0 {
+                                step -= tau;
                             }
                             at_pole = 0;
                             turn += step;
@@ -394,10 +394,10 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
         if let (Some((u0, v0)), Some(q)) = (start, prev) {
             // the step from the last sample back to the first closes the loop
             let mut close = wrap(u0 - q);
-            if first_pole > 0 && close > 0.0 {
-                close -= tau;
-            } else if first_pole < 0 && close < 0.0 {
+            if first_pole > 0 && close < 0.0 {
                 close += tau;
+            } else if first_pole < 0 && close > 0.0 {
+                close -= tau;
             }
             let w = ((turn + close) / tau).round() as i64;
             starts.push((w, v0));
