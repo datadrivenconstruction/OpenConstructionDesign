@@ -20,6 +20,7 @@ fn step_parts_become_families_that_keep_volume_and_size() {
         let src = read_path(&p, Axes { unit: 1.0, y_up: false }).unwrap();
         assert!(src.warnings.is_empty(), "{file}: {:?}", src.warnings);
         closed_two_faces_per_edge(&src, file);
+        no_close_vertex_pairs(&src, file);
         let mut spec = ImportSpec::new("Part", Category::Generic);
         spec.props.push(("Licence".into(), "AGPL-3.0-only (project test sample)".into()));
         let text = family_text(&src.parts, &spec).unwrap();
@@ -81,4 +82,47 @@ fn closed_two_faces_per_edge(src: &ddc_io::compimport::Source, file: &str) {
     }
     let bad = e.values().filter(|c| **c != (1, 1)).count();
     assert!(bad == 0 && w.closed(), "{file}: {bad} of {} edges are not shared by two opposite faces", e.len());
+}
+
+/// After the weld no two vertices of a part are within the weld tolerance of its size.
+fn no_close_vertex_pairs(src: &ddc_io::compimport::Source, file: &str) {
+    for q in &src.parts {
+        let tol = q.body.weld_tolerance();
+        for (i, a) in q.body.pos.iter().enumerate() {
+            for b in &q.body.pos[i + 1..] {
+                assert!((*a - *b).len() > tol, "{file}: two vertices {} m apart, tolerance {tol}", (*a - *b).len());
+            }
+        }
+    }
+}
+
+/// Sphere, cone frustum and torus (own samples, mm): closed mesh, volume within the chord tolerance
+/// of the formula. The reader keeps triangles under 15 degrees of arc in each parameter, so a mesh
+/// vertex set on the surface loses at most 1 - sin(x)/x with x = 15 degrees per direction.
+#[test]
+fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
+    use std::f64::consts::PI;
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/step");
+    let x = PI / 12.0;
+    let per_direction = 1.0 - x.sin() / x;
+    let mm3 = 1e-9;
+    let cases = [
+        ("sphere_mm.stp", 4.0 / 3.0 * PI * 1000.0 * mm3),
+        ("cone_mm.stp", PI * 20.0 / 3.0 * (100.0 + 50.0 + 25.0) * mm3),
+        ("torus_mm.stp", 2.0 * PI * PI * 15.0 * 25.0 * mm3),
+        ("cylinder_mm.stp", PI * 100.0 * 20.0 * mm3),
+    ];
+    for (file, want) in cases {
+        let src = read_path(&dir.join(file), Axes { unit: 1.0, y_up: false }).unwrap();
+        assert!(src.warnings.is_empty(), "{file}: {:?}", src.warnings);
+        closed_two_faces_per_edge(&src, file);
+        no_close_vertex_pairs(&src, file);
+        let v: f64 = src
+            .parts
+            .iter()
+            .flat_map(|q| q.body.tris.iter().map(move |t| t.map(|i| q.body.pos[i as usize])))
+            .map(|[a, b, c]| a.dot(b.cross(c)) / 6.0)
+            .sum();
+        assert!((v - want).abs() <= 2.0 * per_direction * want, "{file}: {v} vs {want}");
+    }
 }

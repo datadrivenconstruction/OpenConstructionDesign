@@ -2699,7 +2699,7 @@ impl Rd<'_> {
                 let sense = Self::at(&fe, 2).as_enum() != Some("F");
                 match self
                     .surface(surf.unwrap_or(0))
-                    .and_then(|s| super::surf::surface_face(&s, &rs, sense))
+                    .and_then(|s| super::surf::surface_face(&s.fit(&rs), &rs, sense))
                 {
                     Ok(m) => out.append(&m),
                     Err(why) => {

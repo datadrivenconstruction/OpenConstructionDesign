@@ -50,6 +50,9 @@ pub(super) struct Spline {
 pub(super) enum Surf {
     Sphere { fr: Frame, r: f64 },
     Torus { fr: Frame, big: f64, r: f64 },
+    /// Cone with radius `r0` at the placement and `tan` radius growth per unit of axis height;
+    /// `size` is the largest radius of the face (set by `fit`).
+    Cone { fr: Frame, r0: f64, tan: f64, size: f64 },
     Spline(Box<Spline>),
     Sweep(Box<Sweep>),
 }
@@ -395,14 +398,36 @@ impl Surf {
                 let k = big + r * v.cos();
                 fr.apply([k * u.cos(), k * u.sin(), r * v.sin()])
             }
+            Surf::Cone { fr, r0, tan, .. } => {
+                let k = r0 + v * tan;
+                fr.apply([k * u.cos(), k * u.sin(), v])
+            }
             Surf::Spline(s) => s.eval(u, v),
             Surf::Sweep(s) => s.eval(u, v),
+        }
+    }
+    /// The surface sized to the face on it (a cone has no size of its own).
+    pub(super) fn fit(self, rings: &[Vec<V3>]) -> Surf {
+        match self {
+            Surf::Cone { fr, r0, tan, .. } => {
+                let size = rings
+                    .iter()
+                    .flatten()
+                    .map(|p| {
+                        let q = local(&fr, *p);
+                        q[0].hypot(q[1])
+                    })
+                    .fold(r0.abs(), f64::max);
+                Surf::Cone { fr, r0, tan, size }
+            }
+            s => s,
         }
     }
     /// Characteristic size (chord tolerance base).
     fn size(&self) -> f64 {
         match self {
             Surf::Sphere { r, .. } | Surf::Torus { r, .. } => *r,
+            Surf::Cone { size, .. } => *size,
             Surf::Spline(s) => s.size,
             Surf::Sweep(s) => s.size,
         }
@@ -413,6 +438,9 @@ impl Surf {
         match self {
             Surf::Sphere { fr, r } => Ok((sphere_rings(fr, *r, rings, sense)?, *r, *r)),
             Surf::Torus { fr, big, r } => Ok((torus_rings(fr, *big, *r, rings)?, *big, *r)),
+            Surf::Cone { fr, r0, tan, size } => {
+                Ok((cone_rings(fr, *r0, *tan, rings)?, *size, tan.hypot(1.0)))
+            }
             Surf::Spline(s) => spline_rings(s, rings),
             Surf::Sweep(s) => Ok((s.rings(rings)?, s.su, 1.0)),
         }
@@ -490,6 +518,41 @@ fn sphere_rings(fr: &Frame, r: f64, rings: &[Vec<V3>], sense: bool) -> Result<Ve
             uv.push([close, lat0], Some(ring[start]), false);
             uv.push([close, pole], None, false);
             uv.push([first, pole], None, false);
+        }
+        out.push(uv);
+    }
+    Ok(out)
+}
+
+/// Cone rings in (angle round the axis, height along it); the angle must not wind past a half
+/// turn net. A vertex on the apex has no angle: such a face is left to the caller to flatten.
+fn cone_rings(fr: &Frame, r0: f64, tan: f64, rings: &[Vec<V3>]) -> Result<Vec<UvRing>, Why> {
+    let mut out = vec![];
+    for ring in rings {
+        let mut uv = UvRing::default();
+        let mut prev: Option<(f64, f64)> = None;
+        for p in ring {
+            let q = local(fr, *p);
+            let h = q[0].hypot(q[1]);
+            let size = r0.abs().max(h).max(1e-9);
+            if !finite(q) || h < 1e-7 * size {
+                return Err("cone apex");
+            }
+            if (h - (r0 + q[2] * tan)).abs() > 0.02 * size + 1e-9 {
+                return Err(OFF);
+            }
+            let a = q[1].atan2(q[0]);
+            let u = match prev {
+                Some((pu, pa)) => pu + wrap(a - pa),
+                None => a,
+            };
+            prev = Some((u, a));
+            uv.push([u, q[2]], Some(*p), true);
+        }
+        if let (Some((u, a)), Some(f)) = (prev, uv.pts.first()) {
+            if (u + wrap(f[0] - a) - f[0]).abs() > PI {
+                return Err("face winds round its surface");
+            }
         }
         out.push(uv);
     }
@@ -743,6 +806,19 @@ impl Rd<'_> {
                     fr: self.axis_placement(Self::arg(e, 0))?,
                     big,
                     r,
+                })
+            }
+            "IFCCONICALSURFACE" => {
+                let semi = Self::arg(e, 2).as_f64().ok_or(BAD)?;
+                let r0 = Self::arg(e, 1).as_f64().ok_or(BAD)? * self.scale;
+                if !(r0 >= 0.0 && r0.is_finite() && semi.abs() < FRAC_PI_2) {
+                    return Err(BAD);
+                }
+                Ok(Surf::Cone {
+                    fr: self.axis_placement(Self::arg(e, 0))?,
+                    r0,
+                    tan: semi.tan(),
+                    size: r0,
                 })
             }
             "IFCBSPLINESURFACEWITHKNOTS" => Ok(Surf::Spline(Box::new(self.spline(e, false)?))),
