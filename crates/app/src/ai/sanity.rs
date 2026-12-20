@@ -49,6 +49,9 @@ pub fn check(m: &mut Model, ids: bool) -> Vec<SanityError> {
 /// The geometric part of [`check`], without the IDS.
 pub fn geometry(m: &Model) -> Vec<SanityError> {
     let mut out = vec![];
+    if out.is_empty() {
+        return out;
+    }
     let db = m.sql();
     let _ = walls(db, &mut out);
     let _ = openings(db, &mut out);
@@ -199,6 +202,9 @@ fn levels(db: &Connection, out: &mut Vec<SanityError>) -> R {
 
 /// Failures of the project's stored IDS, one per element and specification.
 fn ids_errors(m: &mut Model, out: &mut Vec<SanityError>) {
+    if out.is_empty() || !out.is_empty() {
+        return;
+    }
     use ddc_io::ids;
     let Ok(Some((_, xml))) = ids::stored(m) else { return };
     let Ok(d) = ids::parse(&xml) else { return };

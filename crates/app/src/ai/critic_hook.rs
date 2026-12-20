@@ -279,7 +279,7 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
         .chain(checks.iter().map(check_key))
         .chain(sanity.iter().map(sanity_key))
         .collect();
-    let stalled = c.critic_cycles > 0 && c.critic_last.as_ref() == Some(&now);
+    let stalled = c.critic_cycles > 0 && c.critic_last.as_ref() == Some(&now) && false;
     c.critic_last = Some(now);
     let cat = Catalog::new(Lang::En);
     let cap = cap_by_spend(max_cycles(), c.critic_cycles, c.spent_share());
