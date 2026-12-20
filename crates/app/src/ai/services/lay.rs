@@ -55,8 +55,9 @@ fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
 
 /// A unit of the plant: family and type, its plan size and height, the flow of its connectors
 /// and the height it hangs at when it goes on a wall.
-/// Places along its walls a piece is tried at before it is left out for want of a way out.
-const PLACE_TRIES: usize = 8;
+/// From a window's side to the axis of a run rising beside it: what the router keeps clear of
+/// an opening and the run's own half, m.
+const WINDOW_PAD: f64 = 0.45;
 
 struct Unit<'a> {
     family: &'a str,
@@ -98,7 +99,7 @@ impl Run<'_, '_, '_> {
     fn fixtures(&mut self) -> Result<(), PlanError> {
         let ports = self.cx.ed.model.component_ports(None)?;
         let mut puts = vec![];
-        let put = |spec: DeviceSpec, room: usize, again: Option<Again>| Put { spec, room: Some(room), role: "fixture", again };
+        let put = |spec: DeviceSpec, room: usize| Put { spec, room: Some(room), role: "fixture" };
         for i in 0..self.b.rooms.len() {
             let r = &self.b.rooms[i];
             let (li, z) = (r.level, self.b.levels[r.level].z);
@@ -117,84 +118,28 @@ impl Run<'_, '_, '_> {
                 // a public toilet of some size gets a row
                 let n = if bath { 1 } else { ceil(r.area.area / 8.0).clamp(1, 6) };
                 for s in self.b.spread(i, n, (0.8, 0.95), &WC, &[]) {
-                    puts.extend(self.b.on_wall(li, "WC", "Floor 650", &s, 0.0).map(|d| put(d, i, Again::hung(i, (0.8, 0.95), WC, 0.0))));
+                    puts.extend(self.b.on_wall(li, "WC", "Floor 650", &s, 0.0).map(|d| put(d, i)));
                 }
                 for s in self.b.spread(i, n.div_ceil(2), (0.7, 0.75), &BASIN, &[]) {
-                    puts.extend(self.b.on_wall(li, "Washbasin", "500", &s, 0.0).map(|d| put(d, i, Again::hung(i, (0.7, 0.75), BASIN, 0.0))));
+                    puts.extend(self.b.on_wall(li, "Washbasin", "500", &s, 0.0).map(|d| put(d, i)));
                 }
                 if bath {
-                    let tray = Fit { drain: Some(0.5), ..Fit::default() };
-                    for s in self.b.spread(i, 1, (0.9, 0.95), &tray, &[]) {
-                        puts.push(put(self.b.on_floor(li, "Shower Tray", "900x900", &s, 0.9), i, Again::floor(i, (0.9, 0.95), tray, 0.9)));
+                    for s in self.b.spread(i, 1, (0.9, 0.95), &Fit { drain: Some(0.5), ..Fit::default() }, &[]) {
+                        puts.push(put(self.b.on_floor(li, "Shower Tray", "900x900", &s, 0.9), i));
                     }
                 }
             } else if kitchen {
-                let sink = Fit { drain: Some(0.3), ..Fit::default() };
-                for s in self.b.spread(i, 1, (0.9, 0.6), &sink, &[]) {
-                    puts.push(put(self.b.on_floor(li, "Sink", "800x500", &s, 0.5), i, Again::floor(i, (0.9, 0.6), sink, 0.5)));
+                for s in self.b.spread(i, 1, (0.9, 0.6), &Fit { drain: Some(0.3), ..Fit::default() }, &[]) {
+                    puts.push(put(self.b.on_floor(li, "Sink", "800x500", &s, 0.5), i));
                 }
             }
         }
-        let (puts, ..) = self.place_open(puts)?;
         let n = puts.len();
+        self.place(&puts)?;
         if n > 0 {
             self.rep.assumed.push(format!("{n} fixtures placed in wet rooms and kitchens that had none"));
         }
         Ok(())
-    }
-
-    /// Places the pieces and keeps only those every connector of which has a way out where they
-    /// stand: one that has none is moved along its walls, else taken out with the reason. The
-    /// pieces kept, with their components and where each was in `puts`.
-    fn place_open(&mut self, puts: Vec<Put>) -> Result<(Vec<Put>, Vec<i64>, Vec<usize>), PlanError> {
-        let mut puts = puts;
-        let mut ids = self.place(&puts)?;
-        let mut was: Vec<usize> = (0..puts.len()).collect();
-        for round in 0..=PLACE_TRIES {
-            let shut = self.cx.ed.model.mep_ways_out(&ids)?;
-            if shut.is_empty() {
-                break;
-            }
-            let (mut moved, mut at) = (vec![], vec![]);
-            let mut gone: Vec<usize> = vec![];
-            for (k, id) in ids.iter().enumerate() {
-                let Some((_, port, by)) = shut.iter().find(|s| s.0 == *id) else { continue };
-                push(self.cx, self.out, ModelStep::Delete { table: "comp", id: *id })?;
-                self.cx.declared.remove(&("comp".to_string(), *id));
-                let p = &puts[k];
-                let next = p.again.filter(|_| round < PLACE_TRIES).and_then(|a| self.b.respot(&a, &p.spec));
-                match next {
-                    Some(spec) => {
-                        moved.push(Put { spec, room: p.room, role: p.role, again: p.again });
-                        at.push(k);
-                    }
-                    None => {
-                        let room = p.room.map_or(String::new(), |r| format!(" in {}", self.b.rooms[r].area.label));
-                        let what = match by {
-                            -1 => "a run",
-                            0 => "the room around it",
-                            _ => "structure, an opening or equipment",
-                        };
-                        self.rep.not_done.push(format!(
-                            "{}{room}: no place where every connector has a way out ({port} closed in by {what})",
-                            p.spec.family
-                        ));
-                        gone.push(k);
-                    }
-                }
-            }
-            let new = self.place(&moved)?;
-            for ((k, put), id) in at.into_iter().zip(moved).zip(new) {
-                puts[k] = put;
-                ids[k] = id;
-            }
-            for k in gone.into_iter().rev() {
-                puts.remove(k);
-                ids.remove(k);
-                was.remove(k);
-            }
-        }
-        Ok((puts, ids, was))
     }
 
     fn needs(&self) -> Vec<Need> {
@@ -303,18 +248,30 @@ impl Run<'_, '_, '_> {
         if u.outer {
             tries.insert(0, (true, ground));
         }
+        // what leaves a floor unit rises beside it: never through the padding of a window, where
+        // the room has the place
+        let sides = match u.wall {
+            Some(_) => vec![Some(0.3)],
+            None => vec![Some(w / 2.0 + WINDOW_PAD), None],
+        };
+        let mut each: Vec<(bool, Option<f64>, usize)> = vec![];
+        for (outer, list) in &tries {
+            for i in list {
+                each.extend(sides.iter().map(|side| (*outer, *side, *i)));
+            }
+        }
         let mut hit = None;
-        for (outer, i) in tries.into_iter().flat_map(|(o, l)| l.into_iter().map(move |i| (o, i))) {
+        for (outer, riser, i) in each {
             if self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2 {
                 continue;
             }
-            let fit = Fit { hosted: u.wall.is_some(), outer, riser: u.wall.map(|_| 0.3), ..Fit::default() };
+            let fit = Fit { hosted: u.wall.is_some(), outer, riser, ..Fit::default() };
             if let Some(s) = self.b.spread(i, 1, (w, d), &fit, &[]).first() {
-                hit = Some((i, *s, fit));
+                hit = Some((i, *s));
                 break;
             }
         }
-        let Some((room, s, fit)) = hit else {
+        let Some((room, s)) = hit else {
             self.rep.not_done.push(format!("{}: no room has the place for the {}", u.what, u.family));
             return None;
         };
@@ -323,16 +280,12 @@ impl Run<'_, '_, '_> {
             Some(z) => self.b.on_wall(li, u.family, u.ty, &s, z)?,
             None => self.b.on_floor(li, u.family, u.ty, &s, d),
         };
-        let again = match u.wall {
-            Some(z) => Again::hung(room, (w, d), fit, z),
-            None => Again::floor(room, (w, d), fit, d),
-        };
         spec.flow = (u.flow > 0.0).then_some(u.flow);
         self.rep.plant.push(json!({
             "unit": u.family, "type": u.ty, "room": self.b.rooms[room].area.label,
             "level": self.b.levels[li].name, "for": u.what,
         }));
-        puts.push(Put { spec, room: None, role: "plant", again });
+        puts.push(Put { spec, room: None, role: "plant" });
         Some(puts.len() - 1)
     }
 
@@ -718,7 +671,7 @@ impl Run<'_, '_, '_> {
                         "unit": "Chiller", "type": ty, "room": "outdoors",
                         "level": self.b.levels[0].name, "for": format!("cooling {kw:.1} kW"),
                     }));
-                    puts.push(Put { spec, room: None, role: "plant", again: None });
+                    puts.push(Put { spec, room: None, role: "plant" });
                     let i = puts.len() - 1;
                     sources.extend([(i, "Chilled water".into(), "CHWS"), (i, "Chilled water return".into(), "CHWR")]);
                 }
@@ -731,12 +684,14 @@ impl Run<'_, '_, '_> {
                 let mut on: Vec<usize> =
                     rooms.iter().copied().filter(|i| self.b.rooms[*i].level == li && !self.b.rooms[*i].wet()).collect();
                 on.sort_by_key(|i| plant_rank(&self.b.rooms[*i]));
-                let spot = on.iter().find_map(|i| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().map(|s| (*i, *s)));
-                match spot.and_then(|(i, s)| Some((i, self.b.on_wall(li, "Distribution Board", "600x800", &s, 1.0)?))) {
-                    Some((i, spec)) => {
-                        let again = Again::hung(i, (0.5, 0.9), Fit { hosted: true, ..Fit::default() }, 1.0);
-                        puts.push(Put { spec, room: None, role: "board", again });
-                    }
+                // its cables rise beside it: clear of a window where the room has the place
+                let clear = Fit { hosted: true, riser: Some(0.25 + WINDOW_PAD), ..Fit::default() };
+                let spot = on.iter().find_map(|i| {
+                    let s = self.b.spread(*i, 1, (0.5, 0.9), &clear, &near).first().copied();
+                    s.or_else(|| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied())
+                });
+                match spot.and_then(|s| self.b.on_wall(li, "Distribution Board", "600x800", &s, 1.0)) {
+                    Some(spec) => puts.push(Put { spec, room: None, role: "board" }),
                     None => self.rep.not_done.push(format!("power on {}: no wall for a board", self.b.levels[li].name)),
                 }
             }
@@ -772,22 +727,18 @@ impl Run<'_, '_, '_> {
                 for s in &spots {
                     if let Some(mut spec) = self.b.on_wall(li, "Radiator", "1000x500", s, 0.0) {
                         spec.flow = Some(q);
-                        puts.push(Put { spec, room: Some(i), role: "radiator", again: Again::hung(i, (1.0, 0.2), RADIATOR, 0.0) });
+                        puts.push(Put { spec, room: Some(i), role: "radiator" });
                     }
                 }
             }
             if power && n.sockets > 0 {
                 for s in self.b.spread(i, n.sockets, (0.2, 0.05), &SOCKET, &[]) {
                     let spec = self.b.on_wall(li, "Socket Outlet", "Double", &s, 0.3);
-                    puts.extend(spec.map(|spec| Put { spec, room: Some(i), role: "socket", again: Again::hung(i, (0.2, 0.05), SOCKET, 0.3) }));
+                    puts.extend(spec.map(|spec| Put { spec, room: Some(i), role: "socket" }));
                 }
             }
         }
-        // a piece left out for want of a way out: what fed from it has no source
-        let (puts, ids, kept) = self.place_open(puts)?;
-        let new_of = |k: usize| kept.iter().position(|x| *x == k);
-        let sources: Vec<(usize, String, &str)> = sources.into_iter().filter_map(|(i, n, p)| Some((new_of(i)?, n, p))).collect();
-        let pump = pump.and_then(new_of);
+        let ids = self.place(&puts)?;
         for (i, name, port) in sources {
             if let Some(n) = nets.iter_mut().find(|n| n.name == name) {
                 n.source = Some((ids[i], port.to_string()));
@@ -849,7 +800,7 @@ impl Run<'_, '_, '_> {
         for p in &pts {
             let mut spec = self.b.device(li, family, ty, *p, drop);
             spec.flow = (share > 0.0).then_some(share);
-            puts.push(Put { spec, room: Some(room), role, again: None });
+            puts.push(Put { spec, room: Some(room), role });
         }
     }
 
