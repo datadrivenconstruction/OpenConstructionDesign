@@ -24,6 +24,7 @@ fn names() -> crate::room_loads::LoadParamNames {
         cooling: "Cooling load".into(),
         heating_per_area: "Heating load per area".into(),
         outdoor_air: "Outdoor air".into(),
+        review: "Engineer check".into(),
         group: "HVAC".into(),
     }
 }
@@ -132,6 +133,29 @@ fn heating_loads_start_unchecked_and_a_new_result_voids_the_mark() {
     let st = m.review_items().unwrap()[0].state.clone();
     assert_eq!(st.code(), "changed_since_check");
     assert_eq!(st.by_date(), Some(("A", "2026-12-20")));
+}
+
+#[test]
+fn the_status_travels_as_a_room_parameter_into_schedules_and_exports() {
+    let mut m = house();
+    m.write_room_loads(&names(), None).unwrap();
+    let p = m.param_by_name("Engineer check").unwrap().expect("review parameter");
+    let room: i64 = m.sql().query_row("SELECT id FROM room", [], |r| r.get(0)).unwrap();
+    let get = |m: &Model| match m.param_value(p.id, "room", room).unwrap() {
+        Some(crate::PVal::Text(t)) => t,
+        v => panic!("{v:?}"),
+    };
+    assert_eq!(get(&m), "unchecked");
+    let h = m.heating_result_hash().unwrap().unwrap();
+    m.review_mark(SCOPE_HEATING, "A", "2026-12-20", &h).unwrap();
+    m.sync_heating_review().unwrap();
+    assert_eq!(get(&m), "checked: A, 2026-12-20");
+    m.set_hvac_value("outdoor.heating_temp", Some(-20.0)).unwrap();
+    m.write_room_loads(&names(), None).unwrap();
+    assert_eq!(get(&m), "changed_since_check: A, 2026-12-20");
+    m.review_clear(SCOPE_HEATING, "B", "2026-12-21", "redo").unwrap();
+    m.sync_heating_review().unwrap();
+    assert_eq!(get(&m), "unchecked");
 }
 
 #[test]

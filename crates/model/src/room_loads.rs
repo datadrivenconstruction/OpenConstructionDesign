@@ -116,6 +116,8 @@ pub struct LoadParamNames {
     pub cooling: String,
     pub heating_per_area: String,
     pub outdoor_air: String,
+    /// The engineer's check of the results, a text parameter of the room.
+    pub review: String,
     pub group: String,
 }
 
@@ -129,6 +131,8 @@ pub struct LoadsWritten {
 
 const GUIDS: [&str; 4] =
     ["ddc.room_load.heating", "ddc.room_load.cooling", "ddc.room_load.heating_per_area", "ddc.room_load.outdoor_air"];
+/// Guid of the room parameter that carries the engineer's check status into schedules and exports.
+const GUID_REVIEW: &str = "ddc.room_load.review";
 const UNITS: [&str; 4] = ["W", "W", "W/m2", "m3/h"];
 
 /// Room kinds no one keeps at the room temperature.
@@ -383,6 +387,7 @@ impl Model {
         }
         let wanted = [&names.heating, &names.cooling, &names.heating_per_area, &names.outdoor_air];
         let rooms2 = rooms.clone();
+        let (review_name, group) = (names.review.clone(), names.group.clone());
         let locked = self.op("room_loads", move |db| {
             let mut inv = Inv::default();
             let mut ids = [0i64; 4];
@@ -428,6 +433,9 @@ impl Model {
                     inv = write_value(db, &defs, &s, Inv::default())?.then(inv);
                 }
             }
+            let (rid, i) = review_def(db, &review_name, &group, Inv::default())?;
+            inv = i.then(inv);
+            inv = write_review(db, ids[0], rid, inv)?;
             Ok((locked, rooms2[0].room, inv))
         })?;
         Ok(LoadsWritten { basis, rooms, locked })
@@ -440,16 +448,23 @@ impl Model {
         let Some(d) = load_defs(&self.db)?.into_iter().find(|d| d.spec.guid.as_deref() == Some(guid.as_str())) else {
             return Ok(None);
         };
-        let mut rows: Vec<String> = self
-            .param_values(d.id)?
-            .into_iter()
-            .map(|((k, id), v)| format!("{k}:{id}={}", v.as_f64().map_or(String::new(), |x| format!("{x:.1}"))))
-            .collect();
-        if rows.is_empty() {
-            return Ok(None);
-        }
-        rows.sort();
-        Ok(Some(crate::review::result_hash(&rows)))
+        heating_hash(&self.db, d.id)
+    }
+
+    /// Rewrites the review parameter of every room that has a heating load from the current
+    /// mark, so schedules and exports carry the status after a mark or its removal.
+    pub fn sync_heating_review(&mut self) -> Result<(), Error> {
+        let guid = new_guid(GUIDS[0]);
+        let rg = new_guid(GUID_REVIEW);
+        let defs = load_defs(&self.db)?;
+        let find = |g: &str| defs.iter().find(|d| d.spec.guid.as_deref() == Some(g)).map(|d| d.id);
+        let (Some(hid), Some(rid)) = (find(&guid), find(&rg)) else {
+            return Ok(());
+        };
+        self.op("room_loads", move |db| {
+            let inv = write_review(db, hid, rid, Inv::default())?;
+            Ok(((), 0, inv))
+        })
     }
 
     fn load_rooms(&self) -> Result<Vec<Room>, Error> {
@@ -650,3 +665,74 @@ fn free_name(db: &Connection, name: &str) -> Result<String, Error> {
 #[cfg(test)]
 #[path = "room_loads_tests.rs"]
 mod tests;
+
+/// Hash of the stored heating values (the same text for a run and for a later read).
+fn heating_hash(db: &Connection, param: i64) -> Result<Option<String>, Error> {
+    let mut st = db.prepare("SELECT kind, ref, value FROM pparam_val WHERE param=?1")?;
+    let mut rows: Vec<String> = st
+        .query_map([param], |r| {
+            let v: rusqlite::types::Value = r.get(2)?;
+            let x = match v {
+                rusqlite::types::Value::Real(x) => Some(x),
+                rusqlite::types::Value::Integer(i) => Some(i as f64),
+                _ => None,
+            };
+            Ok(format!("{}:{}={}", r.get::<_, String>(0)?, r.get::<_, i64>(1)?, x.map_or(String::new(), |x| format!("{x:.1}"))))
+        })?
+        .collect::<Result<_, _>>()?;
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    rows.sort();
+    Ok(Some(crate::review::result_hash(&rows)))
+}
+
+/// The review parameter, made on first use.
+fn review_def(db: &Connection, name: &str, group: &str, inv: Inv) -> Result<(i64, Inv), Error> {
+    let guid = new_guid(GUID_REVIEW);
+    if let Some(d) = load_defs(db)?.into_iter().find(|d| d.spec.guid.as_deref() == Some(guid.as_str())) {
+        return Ok((d.id, inv));
+    }
+    let spec = ParamSpec {
+        name: free_name(db, name.trim())?,
+        ptype: ParamType::Text,
+        per_type: false,
+        unit: String::new(),
+        group: group.into(),
+        guid: Some(guid),
+        categories: vec!["room".into()],
+    };
+    let (id, i) = insert_def(db, &spec, Inv::default())?;
+    Ok((id, i.then(inv)))
+}
+
+/// Writes the status text of the stored heating results to every room that has a heating value:
+/// `unchecked`, `checked: <name>, <date>` or `changed_since_check: <name>, <date>`.
+fn write_review(db: &Connection, heat: i64, review: i64, mut inv: Inv) -> Result<Inv, Error> {
+    let text = match heating_hash(db, heat)? {
+        None => return Ok(inv),
+        Some(h) => {
+            let mark: Option<String> =
+                db.query_row("SELECT value FROM calc_settings WHERE key='review.heating'", [], |r| r.get(0)).optional()?;
+            match mark.and_then(|m| serde_json::from_str::<serde_json::Value>(&m).ok()) {
+                None => "unchecked".to_string(),
+                Some(v) => {
+                    let g = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string();
+                    let state = if v.get("hash").and_then(|x| x.as_str()) == Some(h.as_str()) { "checked" } else { "changed_since_check" };
+                    format!("{state}: {}, {}", g("by"), g("date"))
+                }
+            }
+        }
+    };
+    let rooms: Vec<i64> = {
+        let mut st = db.prepare("SELECT ref FROM pparam_val WHERE param=?1 AND kind='room' ORDER BY ref")?;
+        let v: Vec<i64> = st.query_map([heat], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        v
+    };
+    let defs = load_defs(db)?;
+    for id in rooms {
+        let s = ParamSet { param: review, kind: "room".into(), id, value: Some(PVal::Text(text.clone())) };
+        inv = write_value(db, &defs, &s, Inv::default())?.then(inv);
+    }
+    Ok(inv)
+}

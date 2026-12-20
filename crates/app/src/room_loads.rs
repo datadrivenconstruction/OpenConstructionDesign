@@ -28,6 +28,7 @@ pub fn names() -> LoadParamNames {
         cooling: t("room_loads.param.cooling"),
         heating_per_area: t("room_loads.param.heating_per_area"),
         outdoor_air: t("room_loads.param.outdoor_air"),
+        review: t("calc.review.label"),
         group: t("room_loads.param.group"),
     }
 }
@@ -121,8 +122,13 @@ pub(crate) fn section(
         ui.scroll_to_rect_animation(button.response.rect, Some(egui::Align::TOP), now);
         ui.ctx().request_repaint();
     }
-    if let Some(state) = &rv.state {
-        review_block(ui, cx, state, rv, acts);
+    if let Some(state) = rv.state.clone() {
+        cx.text(ui, &cat.t("calc.review.kind.heating"), s.text_primary);
+        review_block(ui, cx, &state, rv, acts, ddc_model::SCOPE_HEATING, None);
+    }
+    if let Some((scope, state, hash)) = rv.structural.clone() {
+        cx.text(ui, &cat.t("calc.review.kind.structural"), s.text_primary);
+        review_block(ui, cx, &state, rv, acts, &scope, Some(hash));
     }
     let Some((at, r)) = last else {
         cx.text(ui, &cat.t("room_loads.intro"), s.text_secondary);
@@ -150,6 +156,8 @@ pub(crate) struct ReviewUi {
     pub(crate) state: Option<ddc_model::ReviewState>,
     pub(crate) by: String,
     pub(crate) reason: String,
+    /// The newest structural run: its scope, status and result hash.
+    pub(crate) structural: Option<(String, ddc_model::ReviewState, String)>,
 }
 
 /// Today as `YYYY-MM-DD` (UTC).
@@ -179,6 +187,8 @@ fn review_block(
     state: &ddc_model::ReviewState,
     rv: &mut ReviewUi,
     acts: &mut Vec<crate::hvac_values::Act>,
+    scope: &str,
+    hash: Option<String>,
 ) {
     let (cat, th) = (cx.cat, cx.th);
     let sem = th.sem();
@@ -192,10 +202,17 @@ fn review_block(
         let label = cat.t("calc.review.mark");
         let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::primary(&label).tooltip(&tip, "").show(ui, th));
         if hit.inner.clicked() {
-            let (by, date) = (rv.by.trim().to_string(), today());
+            let (by, date, scope, hash) = (rv.by.trim().to_string(), today(), scope.to_string(), hash.clone());
             acts.push(crate::hvac_values::op(move |m| {
-                let h = m.heating_result_hash()?.unwrap_or_default();
-                m.review_mark(ddc_model::SCOPE_HEATING, &by, &date, &h)
+                let h = match &hash {
+                    Some(h) => h.clone(),
+                    None => m.heating_result_hash()?.unwrap_or_default(),
+                };
+                m.review_mark(&scope, &by, &date, &h)?;
+                match scope == ddc_model::SCOPE_HEATING {
+                    true => m.sync_heating_review(),
+                    false => Ok(()),
+                }
             }));
         }
     });
@@ -208,9 +225,15 @@ fn review_block(
             let label = cat.t("calc.review.clear");
             let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, th));
             if hit.inner.clicked() {
-                let (by, why, date) = (rv.by.trim().to_string(), rv.reason.trim().to_string(), today());
+                let (by, why, date, scope) = (rv.by.trim().to_string(), rv.reason.trim().to_string(), today(), scope.to_string());
                 rv.reason.clear();
-                acts.push(crate::hvac_values::op(move |m| m.review_clear(ddc_model::SCOPE_HEATING, &by, &date, &why)));
+                acts.push(crate::hvac_values::op(move |m| {
+                    m.review_clear(&scope, &by, &date, &why)?;
+                    match scope == ddc_model::SCOPE_HEATING {
+                        true => m.sync_heating_review(),
+                        false => Ok(()),
+                    }
+                }));
             }
         });
     }

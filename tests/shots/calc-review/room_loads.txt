@@ -1,0 +1,24 @@
+size 1366x1000
+scale 1
+mode wall
+at 0,0
+at 8,0
+at 8,5
+at 0,5
+at 0,0
+key Escape
+key Escape
+mode select
+fit
+frames 4
+run arch.room
+at 4,2.5
+frames 2
+key Escape
+key Escape
+room-loads run
+frames 6
+shot unchecked.png
+room-loads checked
+frames 6
+shot checked.png
