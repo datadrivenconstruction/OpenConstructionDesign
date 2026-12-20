@@ -703,6 +703,26 @@ fn an_ncs_project_numbers_its_sheets_by_series() {
     assert!(e.0.contains("roman") && e.0.contains(NCS), "{}", e.0);
 }
 
+/// A few door and window types stand in the middle of the room above the title block, with
+/// even margins, not in its top left corner over an empty band.
+#[test]
+fn opening_types_stand_in_the_middle_of_their_room() {
+    use super::dset_blocks::CELL;
+    let (l, t, r, b, st) = (25.0, 287.0, 410.0, 10.0, [230.0, 65.0]);
+    for n in [1, 3, 5, 7] {
+        let c = cells(l, t, r, b, st, n);
+        let used = &c[..n];
+        let x0 = used.iter().map(|p| p[0]).fold(f64::MAX, f64::min);
+        let x1 = used.iter().map(|p| p[0]).fold(f64::MIN, f64::max) + CELL[0];
+        let y1 = used.iter().map(|p| p[1]).fold(f64::MIN, f64::max);
+        let y0 = used.iter().map(|p| p[1]).fold(f64::MAX, f64::min) - CELL[1];
+        assert!(x0 >= l - 1e-9 && x1 <= r + 1e-9 && y1 <= t + 1e-9 && y0 >= st[1] - 1e-9, "{n}: {used:?}");
+        assert!(((x0 - l) - (r - x1)).abs() < 1e-6, "{n}: left {} right {}", x0 - l, r - x1);
+        assert!(((t - y1) - (y0 - st[1])).abs() < 1e-6, "{n}: top {} bottom {}", t - y1, y0 - st[1]);
+    }
+    assert_eq!(cells(l, t, r, b, st, usize::MAX).len(), cells(l, t, r, b, st, 1).len(), "room unchanged");
+}
+
 #[test]
 fn the_cover_of_a_permit_set_holds_notes_building_data_and_totals() {
     let (m, _, ids) = sample(Sample::Block, Stage::Permit);
