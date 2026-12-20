@@ -170,11 +170,7 @@ impl Run<'_, '_, '_> {
                     }
                     None => {
                         let room = p.room.map_or(String::new(), |r| format!(" in {}", self.b.rooms[r].area.label));
-                        let what = match by {
-                            -1 => "a run",
-                            0 => "the room around it",
-                            _ => "structure, an opening or equipment",
-                        };
+                        let what = if *by == 0 { "the room around it" } else { "structure, an opening or equipment" };
                         self.rep.not_done.push(format!(
                             "{}{room}: no place where every connector has a way out ({port} closed in by {what})",
                             p.spec.family

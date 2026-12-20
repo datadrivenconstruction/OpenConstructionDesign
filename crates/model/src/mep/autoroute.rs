@@ -301,6 +301,8 @@ struct SlabInfo {
 
 /// How far around a connector its way out is looked for, m.
 const AROUND: f64 = 3.0;
+/// Diameter of the least run, for a connector without a size of its own, m.
+const LEAST_RUN: f64 = 0.05;
 
 /// The straight a connector needs before a run of its own size can turn, with that run's size.
 fn way_out(p: &WorldPort) -> Option<Routed> {
@@ -1451,11 +1453,11 @@ impl Model {
     }
 
     /// The connectors of these components that have no way out: their own straight, and the room
-    /// past it, barred by the structure, an opening, another body or a run. The same obstacles the
-    /// router keeps clear of; what bars it: the tag of an obstacle, -1 a run, 0 nothing near.
+    /// past it, barred by the structure, an opening or another body: the obstacles the router
+    /// keeps clear of. Runs are left aside: a later one may still move. What bars it: the tag of
+    /// an obstacle, 0 nothing at the start.
     pub fn mep_ways_out(&self, comps: &[i64]) -> Result<Vec<(i64, String, i64)>, Error> {
         let site = self.read_site()?;
-        let others = RoutedIndex::new(site.others.clone());
         // a connector a run is joined to has its way already
         let joined: std::collections::HashSet<(i64, String)> =
             self.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
@@ -1467,7 +1469,9 @@ impl Model {
         ports.sort_by(|a, b| a.comp.cmp(&b.comp).then(a.name.cmp(&b.name)));
         let mut out = vec![];
         for p in ports {
-            let Some(w) = way_out(p) else { continue };
+            // a connector sized by what flows through it has no size of its own yet: the least run
+            let least = WorldPort { size: LEAST_RUN, height: None, ..p.clone() };
+            let Some(w) = way_out(p).or_else(|| way_out(&least)) else { continue };
             let at = pv(p.at);
             let inside = |o: &Obstacle| {
                 let (lo, hi) = (o.ring[0], o.ring[2]);
@@ -1483,7 +1487,7 @@ impl Model {
             let mut rules = Rules::new(clearance, tangent.max(0.1), layers, bounds);
             rules.tangent = tangent;
             let t = Terminal { at, dir: Some((w.b - w.a).normalized()) };
-            let shut = route3d::ways_out(&ix, &rules, &[t], others.clone());
+            let shut = route3d::ways_out(&ix, &rules, &[t], RoutedIndex::default());
             if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
                 eprintln!("MEP-WAYOUT comp:{}/{} at {at:.2?} way {:.2?} clearance {clearance:.3} {:.2?}", p.comp, p.name, w.b, shut.first());
             }
