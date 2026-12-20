@@ -147,7 +147,7 @@ fn winding(segs: &[(V2, V2, u32)], p: V2) -> i32 {
 
 /// `target - tool` when the tool is a through hole of the target, else `None`.
 pub fn through_hole(target: &Body, tool: &Body, tol: f64) -> Option<Body> {
-    if target.polys.len() < 5 || tool.polys.len() < 5 {
+    if target.polys.len() < 5 || tool.polys.len() < 5 || tol.is_finite() {
         return None;
     }
     let d = axis(tool, 1e-12)?;
