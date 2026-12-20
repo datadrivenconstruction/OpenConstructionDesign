@@ -1414,7 +1414,25 @@ pub(crate) fn section_prims(
     grow: &mut dyn FnMut(V2),
     occ: &Occluders,
 ) {
+    section_prims_cued(meshes, a, u, far, is_cut, prims, grow, occ, f64::INFINITY);
+}
+
+/// [`section_prims`] for an elevation whose front ends at depth `near`: edges further back are
+/// drawn as lying beyond.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn section_prims_cued(
+    meshes: &[(i64, Mesh)],
+    a: V2,
+    u: V2,
+    far: Option<f64>,
+    is_cut: bool,
+    prims: &mut Vec<ViewPrim>,
+    grow: &mut dyn FnMut(V2),
+    occ: &Occluders,
+    near: f64,
+) {
     if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ) {
+        c.near = near;
         for (id, m) in meshes {
             c.add("mesh", *id, "", m, prims, grow);
         }
@@ -1422,6 +1440,7 @@ pub(crate) fn section_prims(
 }
 
 /// Other bodies (stairs) cut and seen the same way as stored meshes: (table, id, material, mesh).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn section_bodies<'a>(
     bodies: impl IntoIterator<Item = &'a (&'static str, i64, String, Mesh)>,
     a: V2,
@@ -1431,8 +1450,10 @@ pub(crate) fn section_bodies<'a>(
     prims: &mut Vec<ViewPrim>,
     grow: &mut dyn FnMut(V2),
     occ: &Occluders,
+    near: f64,
 ) {
     if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ) {
+        c.near = near;
         for (t, id, mat, m) in bodies {
             c.add(t, *id, mat, m, prims, grow);
         }
@@ -1450,6 +1471,8 @@ struct Cutter<'a> {
     occ: Vec<Occluder>,
     /// Faces of every body of the view: depth-aware hidden lines.
     all: &'a Occluders,
+    /// An elevation draws edges deeper than this as lying beyond (depth cueing).
+    near: f64,
 }
 
 impl<'a> Cutter<'a> {
@@ -1471,6 +1494,7 @@ impl<'a> Cutter<'a> {
             // cut fills (of every element) hide the edges behind the plane
             occ: prims.iter().filter_map(Occluder::of).collect(),
             all,
+            near: f64::INFINITY,
         })
     }
 
@@ -1484,7 +1508,7 @@ impl<'a> Cutter<'a> {
         prims: &mut Vec<ViewPrim>,
         grow: &mut dyn FnMut(V2),
     ) -> bool {
-        let (a, u, n, far, is_cut) = (self.a, self.u, self.n, self.far, self.is_cut);
+        let (a, u, n, far, is_cut, near) = (self.a, self.u, self.n, self.far, self.is_cut, self.near);
         let pl = &self.pl;
         let occ = &mut self.occ;
         let all = self.all;
@@ -1574,6 +1598,7 @@ impl<'a> Cutter<'a> {
                 for (p2, q2) in all.visible(p1, q1, dep(p1), dep(q1)) {
                     grow(p2);
                     grow(q2);
+                    let class = if !is_cut && dep(p2).min(dep(q2)) > near { LineClass::Beyond } else { class };
                     prims.push(ViewPrim::Edge {
                         table,
                         element: id,
