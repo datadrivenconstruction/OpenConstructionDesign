@@ -1,0 +1,158 @@
+{
+ "request": "Precast concrete stair flight 1200 mm wide (x, centred), five steps of 175 mm rise and 280 mm going rising towards +y from y = 0, z = 0, solid below the steps down to z = 0. Each step carries an aluminium anti-slip nosing strip 50 mm deep and 5 mm thick on its tread at the front edge, stopping 50 mm short of each side. The number of steps is the parameter; 7 steps as a second type.",
+ "expect": {
+  "size": [
+   1200,
+   1400,
+   880
+  ],
+  "parts": {
+   "flight": {
+    "count": 1,
+    "each": [
+     1200,
+     1400,
+     875
+    ],
+    "material": "concrete"
+   },
+   "nosing": {
+    "count": 5,
+    "each": [
+     1100,
+     50,
+     5
+    ],
+    "material": "aluminium"
+   }
+  },
+  "touch": [
+   [
+    "nosing",
+    "flight"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "N": 7
+    },
+    "size": [
+     1200,
+     1960,
+     1230
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Precast stair flight",
+  "category": "structural",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 1200,
+    "min": 800,
+    "max": 2000
+   },
+   {
+    "name": "N",
+    "type": "int",
+    "default": 5,
+    "min": 2,
+    "max": 16
+   },
+   {
+    "name": "Rise",
+    "type": "length",
+    "default": 175
+   },
+   {
+    "name": "Going",
+    "type": "length",
+    "default": 280
+   },
+   {
+    "name": "Conc",
+    "type": "material",
+    "default": "Concrete C40/50"
+   },
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Aluminium"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Flight",
+    "extrude": {
+     "poly": [
+      [
+       0,
+       0
+      ],
+      {
+       "each": [
+        "i",
+        "N",
+        [
+         "i*Going",
+         "(i+1)*Rise"
+        ],
+        [
+         "(i+1)*Going",
+         "(i+1)*Rise"
+        ]
+       ]
+      },
+      [
+       "N*Going",
+       0
+      ]
+     ]
+    },
+    "z": [
+     "-Width/2",
+     "Width/2"
+    ],
+    "mat": "Conc",
+    "dir": "x"
+   },
+   {
+    "name": "Nosing",
+    "extrude": {
+     "rect": [
+      0,
+      "Rise",
+      50,
+      "Rise+5"
+     ]
+    },
+    "z": [
+     "-Width/2+50",
+     "Width/2-50"
+    ],
+    "mat": "Alu",
+    "dir": "x",
+    "pattern": "array(N, 0mm, Going, Rise)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "N"
+   ],
+   "rows": {
+    "5 steps": [
+     5
+    ],
+    "7 steps": [
+     7
+    ]
+   }
+  }
+ }
+}

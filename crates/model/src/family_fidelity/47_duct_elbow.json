@@ -1,0 +1,161 @@
+{
+ "request": "Rectangular sheet-metal duct elbow, 400 wide by 300 high, 1 mm galvanised steel, its axis 150 mm above z = 0. A straight 200 mm leg along +y from y = -200 to 0 at x = 0, a 90 degree bend of 400 mm centre-line radius turning to +x, and a straight 200 mm leg to x = 600 at y = 400. A flat flange frame 30 mm wide and 5 mm thick closes each end inside the duct length (outer size 460 x 360). The bend radius is the parameter; 600 mm as a second type.",
+ "expect": {
+  "size": [
+   830,
+   830,
+   360
+  ],
+  "parts": {
+   "flange": {
+    "count": 2,
+    "each": [
+     5,
+     460,
+     360
+    ],
+    "material": "galvanised"
+   },
+   "duct": {
+    "count": 1,
+    "material": "galvanised"
+   }
+  },
+  "touch": [
+   [
+    "flange",
+    "duct"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Radius": 600
+    },
+    "size": [
+     1030,
+     1030,
+     360
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Duct elbow",
+  "category": "air_terminal",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Radius",
+    "type": "length",
+    "default": 400,
+    "min": 200,
+    "max": 1200
+   },
+   {
+    "name": "W",
+    "type": "length",
+    "default": 400
+   },
+   {
+    "name": "H",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "Galv",
+    "type": "material",
+    "default": "Galvanised steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Duct",
+    "sweep": {
+     "frame": [
+      "-W/2",
+      "-H/2",
+      "W/2",
+      "H/2",
+      1
+     ]
+    },
+    "path": [
+     [
+      0,
+      -200,
+      "H/2"
+     ],
+     [
+      0,
+      0,
+      "H/2"
+     ],
+     {
+      "arc": [
+       "-90deg",
+       "Radius",
+       0
+      ]
+     },
+     [
+      "Radius+200",
+      "Radius",
+      "H/2"
+     ]
+    ],
+    "mat": "Galv"
+   },
+   {
+    "name": "FlangeIn",
+    "extrude": {
+     "frame": [
+      "-W/2-30",
+      -30,
+      "W/2+30",
+      "H+30",
+      30
+     ]
+    },
+    "z": [
+     -200,
+     -195
+    ],
+    "mat": "Galv",
+    "dir": "y"
+   },
+   {
+    "name": "FlangeOut",
+    "extrude": {
+     "frame": [
+      "Radius-W/2-30",
+      -30,
+      "Radius+W/2+30",
+      "H+30",
+      30
+     ]
+    },
+    "z": [
+     "Radius+195",
+     "Radius+200"
+    ],
+    "mat": "Galv",
+    "dir": "x"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Radius"
+   ],
+   "rows": {
+    "R400": [
+     400
+    ],
+    "R600": [
+     600
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,157 @@
+{
+ "request": "Aluminium V-belt pulley, axis along z at the origin: 100 mm outside diameter, 20 mm wide (z 0 to 20), a 20 mm bore, one V groove 12 mm wide at the rim and 10 mm deep centred at z = 10. Four 12 mm lightening holes on a 56 mm circle. A hub 40 mm outside, 15 mm long on the top face (z 20 to 35) with the same bore. Outside diameter is the parameter; 140 mm as a second type.",
+ "expect": {
+  "size": [
+   100,
+   100,
+   35
+  ],
+  "parts": {
+   "pulley": {
+    "count": 1,
+    "each": [
+     100,
+     100,
+     20
+    ],
+    "material": "aluminium"
+   },
+   "hub": {
+    "count": 1,
+    "each": [
+     40,
+     40,
+     15
+    ]
+   }
+  },
+  "touch": [
+   [
+    "hub",
+    "pulley"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "OD": 140
+    },
+    "size": [
+     140,
+     140,
+     35
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "V-belt pulley",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "OD",
+    "type": "length",
+    "default": 100,
+    "min": 60,
+    "max": 300
+   },
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Aluminium"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Pulley",
+    "revolve": {
+     "poly": [
+      [
+       10,
+       0
+      ],
+      [
+       "OD/2",
+       0
+      ],
+      [
+       "OD/2",
+       4
+      ],
+      [
+       "OD/2-10",
+       10
+      ],
+      [
+       "OD/2",
+       16
+      ],
+      [
+       "OD/2",
+       20
+      ],
+      [
+       10,
+       20
+      ]
+     ]
+    },
+    "mat": "Alu",
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "Lightening",
+    "extrude": {
+     "circle": [
+      28,
+      0,
+      6
+     ]
+    },
+    "z": [
+     -1,
+     21
+    ],
+    "void": true,
+    "cuts": [
+     "Pulley"
+    ],
+    "pattern": "polar(4, 0mm, 0mm)"
+   },
+   {
+    "name": "Hub",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      20,
+      10
+     ]
+    },
+    "z": [
+     20,
+     35
+    ],
+    "mat": "Alu"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "OD"
+   ],
+   "rows": {
+    "100": [
+     100
+    ],
+    "140": [
+     140
+    ]
+   }
+  }
+ }
+}
