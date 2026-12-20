@@ -590,9 +590,6 @@ struct Layouts {
 struct MainSet {
     samples: u32,
     format: wgpu::TextureFormat,
-    /// Edges tested against the depth and the element of each pixel (Balanced and High); without,
-    /// faces sit back a little so the edges on them show.
-    exact: bool,
     mesh: wgpu::RenderPipeline,
     glass: wgpu::RenderPipeline,
     lines: wgpu::RenderPipeline,
@@ -818,19 +815,6 @@ fn hdr_pipelines(device: &wgpu::Device, post: &wgpu::ShaderModule, l: HdrLayouts
 const WARM_SAMPLES: [u32; 2] = [1, 4];
 
 #[cfg(feature = "gpu")]
-/// Every level tests edges against the pre-pass (`line_depth`): a slope bias on faces lets what
-/// lies centimetres inside them show from afar, Speed and Lite included.
-const EXACT_EDGES: bool = true;
-
-#[cfg(feature = "gpu")]
-// faces sit slightly back so edges on them do not flicker (main sets built without exact edges)
-const FACE_BIAS: wgpu::DepthBiasState = wgpu::DepthBiasState {
-    constant: -2,
-    slope_scale: -1.5,
-    clamp: 0.0,
-};
-
-#[cfg(feature = "gpu")]
 impl MainSet {
     fn build(
         device: &wgpu::Device,
@@ -838,9 +822,8 @@ impl MainSet {
         module: &wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
-        exact: bool,
     ) -> Self {
-        let ps = Self::descs(layout, module, samples, format, exact);
+        let ps = Self::descs(layout, module, samples, format);
         let built = build_parallel(device, &ps)
             .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [mesh, glass, lines, ground, xray, xray_lines]: [wgpu::RenderPipeline; 6] =
@@ -848,7 +831,6 @@ impl MainSet {
         Self {
             samples,
             format,
-            exact,
             mesh,
             glass,
             lines,
@@ -867,7 +849,6 @@ impl MainSet {
         module: &'a wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
-        exact: bool,
     ) -> [P<'a>; 6] {
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // reversed depth: nearer is greater
@@ -875,7 +856,6 @@ impl MainSet {
         let less_eq = wgpu::CompareFunction::GreaterEqual;
         let blend = Some(wgpu::BlendState::ALPHA_BLENDING);
         let none = wgpu::DepthBiasState::default();
-        let face = if exact { none } else { FACE_BIAS };
         let mp = |entry, mesh, topology, color, depth: (bool, wgpu::CompareFunction), bias| P {
             layout,
             module,
@@ -890,7 +870,7 @@ impl MainSet {
         [
             // faces keep their true depth: pushed back by their slope they would give way to what lies
             // centimetres inside them. `fs_line` brings the edges forward instead
-            mp(("vs", Some("fs")), true, tri, None, (true, less), face),
+            mp(("vs", Some("fs")), true, tri, None, (true, less), none),
             mp(
                 ("vs", Some("fs_glass")),
                 true,
@@ -900,11 +880,13 @@ impl MainSet {
                 none,
             ),
             mp(
-                ("vs", Some(if exact { "fs_line" } else { "fs" })),
+                ("vs", Some("fs_line")),
                 true,
                 wgpu::PrimitiveTopology::LineList,
                 blend,
-                (true, less_eq),
+                // no depth write: edges drawn after all faces, so whether one shows never depends on
+                // which other edge was drawn first
+                (false, less_eq),
                 none,
             ),
             mp(
@@ -913,8 +895,8 @@ impl MainSet {
                 tri,
                 blend,
                 (false, less_eq),
-                // as far back as the faces: the opaque meadow stays under a slab that lies on it
-                face,
+                // at the true depth of the faces: the opaque meadow stays under a slab that lies on it
+                none,
             ),
             mp(("vs", Some("fs_xray")), true, tri, blend, (false, less_eq), none),
             mp(
@@ -960,8 +942,6 @@ pub struct Renderer {
     shadow_pipeline: wgpu::RenderPipeline,
     prepass_pipeline: wgpu::RenderPipeline,
     prepass_ground: wgpu::RenderPipeline,
-    /// The pre-pass of the levels without exact edges: depth alone.
-    prepass_plain: [wgpu::RenderPipeline; 2],
     ssao_pipeline: wgpu::RenderPipeline,
     composite_pipeline: wgpu::RenderPipeline,
     /// The accumulation path; `None` where `HDR` targets are refused (then frames go out as before).
@@ -1277,7 +1257,7 @@ impl Renderer {
         // compiled here with the rest, side by side, instead of one by one on that frame
         let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
         for s in WARM_SAMPLES {
-            batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME, true));
+            batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME));
         }
         let mut warm_sets = vec![];
         let (shadow_pipeline, prepass_pipeline, prepass_ground, ssao_pipeline, composite_pipeline);
@@ -1291,7 +1271,6 @@ impl Renderer {
                 warm_sets.push(MainSet {
                     samples,
                     format: FRAME,
-                    exact: true,
                     mesh: next(),
                     glass: next(),
                     lines: next(),
@@ -1314,8 +1293,6 @@ impl Renderer {
             prepass_ground = build_pipeline(device, ground_p);
             composite_pipeline = build_pipeline(device, comp_p);
         }
-        let plain_p = P { entry: ("vs", Some("fs_clip")), color: None, ..prepass_p };
-        let prepass_plain = [build_pipeline(device, plain_p), build_pipeline(device, P { entry: ("vs_ground", None), mesh: false, ..plain_p })];
         let base_ok = pollster::block_on(device.pop_error_scope()).is_none();
         let hdr_pipes = if base_ok {
             let l = HdrLayouts { resolve: &resolve_layout, bloom0: &bloom0_layout, bloom: &bloom_layout, present: &present_layout };
@@ -1360,7 +1337,6 @@ impl Renderer {
             shadow_pipeline,
             prepass_pipeline,
             prepass_ground,
-            prepass_plain,
             ssao_pipeline,
             composite_pipeline,
             hdr_pipes,
@@ -1699,16 +1675,16 @@ impl Renderer {
 
     /// The pipelines for a sample count and frame format, built once; `None` if the device
     /// rejected them.
-    fn ensure_set(&mut self, device: &wgpu::Device, samples: u32, format: wgpu::TextureFormat, exact: bool) -> Option<usize> {
-        if let Some(i) = self.sets.iter().position(|s| s.samples == samples && s.format == format && s.exact == exact) {
+    fn ensure_set(&mut self, device: &wgpu::Device, samples: u32, format: wgpu::TextureFormat) -> Option<usize> {
+        if let Some(i) = self.sets.iter().position(|s| s.samples == samples && s.format == format) {
             return Some(i);
         }
         if self.failed_samples.contains(&(samples, format)) {
             return None;
         }
-        let built = crate::prelink::staged(&format!("set {samples} {format:?} {exact}"), || {
+        let built = crate::prelink::staged(&format!("set {samples} {format:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader, samples, format, exact)
+                MainSet::build(device, &self.main_layout, &self.shader, samples, format)
             })
         });
         let Some((set, ok)) = built else {
@@ -1752,11 +1728,11 @@ impl Renderer {
             }
             self.real_module = Some((looks, m));
         }
-        let (samples, format, exact) = (self.sets[set].samples, self.sets[set].format, self.sets[set].exact);
+        let (samples, format) = (self.sets[set].samples, self.sets[set].format);
         let Some((_, module)) = &self.real_module else {
             return false;
         };
-        let built = crate::prelink::staged(&format!("real {samples} {format:?} {exact}"), || {
+        let built = crate::prelink::staged(&format!("real {samples} {format:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
                 let faces = P {
                     layout: &self.real_layout,
@@ -1766,7 +1742,7 @@ impl Renderer {
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     color: Some((format, None)),
                     depth: Some((DEPTH, true, wgpu::CompareFunction::Greater)),
-                    bias: if exact { Default::default() } else { FACE_BIAS },
+                    bias: Default::default(),
                     samples,
                 };
                 // the HDR frame's glass: blended, no depth write, as the shared glass pipeline
@@ -1968,7 +1944,7 @@ impl Renderer {
         let key = loop {
             fx = self.limits.apply(asked);
             self.linking = false;
-            if self.ensure_set(device, fx.samples, fmt, EXACT_EDGES).is_none() {
+            if self.ensure_set(device, fx.samples, fmt).is_none() {
                 if self.linking {
                     self.unrest();
                     return;
@@ -1981,7 +1957,7 @@ impl Renderer {
                 }
                 self.limits.max_samples = 1;
                 fx.samples = 1;
-                if self.ensure_set(device, 1, fmt, EXACT_EDGES).is_none() {
+                if self.ensure_set(device, 1, fmt).is_none() {
                     if self.linking {
                         self.unrest();
                         return;
@@ -2015,7 +1991,7 @@ impl Renderer {
             init_resolve_target(enc, &f.color);
         }
         let size = key.size;
-        let Some(set) = self.sets.iter().position(|s| s.samples == key.samples && s.format == key.format() && s.exact == EXACT_EDGES) else {
+        let Some(set) = self.sets.iter().position(|s| s.samples == key.samples && s.format == key.format()) else {
             return;
         };
         let real = fx.realistic && self.ensure_real(device, set, Looks::of(&fx));
@@ -2039,7 +2015,7 @@ impl Renderer {
         let tex_on = tex_on && self.tex.layers > 0;
         // ready before motion needs it: compiling during a drag would hitch
         if key.samples > 1 && !self.chunks.moving() {
-            if let Some(low) = self.ensure_set(device, 1, key.format(), EXACT_EDGES) {
+            if let Some(low) = self.ensure_set(device, 1, key.format()) {
                 if real {
                     self.ensure_real(device, low, Looks::of(&fx));
                 }
@@ -2225,13 +2201,12 @@ impl Renderer {
             self.chunks.draw_opaque(&mut pass, true);
         }
         {
-            let exact = pipes.exact;
-            let mut pass = depth_pass(enc, &f.depth1, exact.then_some(&f.seen));
-            pass.set_pipeline(if exact { &self.prepass_pipeline } else { &self.prepass_plain[0] });
+            let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
+            pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
             self.chunks.draw_prepass(&mut pass);
             // ground in depth: occlusion at wall bases and a silhouette outline on it
-            pass.set_pipeline(if exact { &self.prepass_ground } else { &self.prepass_plain[1] });
+            pass.set_pipeline(&self.prepass_ground);
             pass.draw(0..6, 0..1);
         }
         if ssao {
@@ -2289,14 +2264,15 @@ impl Renderer {
         }
         self.chunks.draw_opaque(&mut pass, false);
         self.chunks.draw_impostors(&mut pass);
-        pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
-        // the drawing aids stay out of a picture
-        self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic);
-        self.points.draw(&mut pass, key.samples, key.format());
+        // the ground before the edges: they write no depth, so nothing drawn later could tell them apart
         if q != Quality::Off {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);
         }
+        pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
+        // the drawing aids stay out of a picture
+        self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic);
+        self.points.draw(&mut pass, key.samples, key.format());
         if self.chunks.has_glass() {
             // the realistic HDR glass keeps its sun glint above white (group 2 is bound with `real`)
             let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
