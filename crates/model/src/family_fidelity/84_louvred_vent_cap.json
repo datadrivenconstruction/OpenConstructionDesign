@@ -1,0 +1,152 @@
+{
+ "request": "Aluminium vent cap on a 100 mm round pipe (2 mm wall, z 0 to 100), axis at the origin: three flat louvre rings 140 mm outside and 80 mm inside, 3 mm thick, at z 100, 113 and 126; four 4 mm spacer rods on a 110 mm circle from z 100 to 140 hold them; a solid 140 mm half-sphere cap on the rods (z 140 to 210).",
+ "expect": {
+  "size": [
+   140,
+   140,
+   210
+  ],
+  "parts": {
+   "pipe": {
+    "count": 1,
+    "each": [
+     100,
+     100,
+     100
+    ]
+   },
+   "louvre": {
+    "count": 3,
+    "each": [
+     140,
+     140,
+     3
+    ],
+    "material": "aluminium"
+   },
+   "spacer": {
+    "count": 4
+   },
+   "cap": {
+    "count": 1,
+    "each": [
+     140,
+     140,
+     70
+    ]
+   }
+  },
+  "touch": [
+   [
+    "louvre",
+    "spacer"
+   ],
+   [
+    "cap",
+    "spacer"
+   ],
+   [
+    "louvre",
+    "pipe"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Louvred vent cap",
+  "category": "air_terminal",
+  "host": "floor",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Aluminium"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Pipe",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      50,
+      48
+     ]
+    },
+    "z": [
+     0,
+     100
+    ],
+    "mat": "Alu"
+   },
+   {
+    "name": "Louvre",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      70,
+      40
+     ]
+    },
+    "z": [
+     100,
+     103
+    ],
+    "mat": "Alu",
+    "pattern": "array(3, 0mm, 0mm, 13mm)"
+   },
+   {
+    "name": "Spacer",
+    "extrude": {
+     "circle": [
+      55,
+      0,
+      2
+     ]
+    },
+    "z": [
+     100,
+     140
+    ],
+    "mat": "Alu",
+    "pattern": "polar(4, 0mm, 0mm)"
+   },
+   {
+    "name": "Cap",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       140
+      ],
+      [
+       70,
+       140
+      ],
+      {
+       "arc": [
+        "90deg",
+        0,
+        140
+       ]
+      }
+     ]
+    },
+    "mat": "Alu",
+    "axis": [
+     0,
+     0
+    ]
+   }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
+  ]
+ }
+}

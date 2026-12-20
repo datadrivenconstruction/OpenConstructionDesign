@@ -402,25 +402,51 @@ fn a_tree_exports_as_vegetation_with_its_botanical_name_and_a_light_body() {
     assert_eq!(x2.matches(".VEGETATION.").count() + x2.matches("=IFCGEOGRAPHICELEMENT").count(), 0);
 }
 
-/// Pattern copies reach the IFC body: a component is one mapped tessellation, not one entity per copy.
-#[test]
-fn pattern_copies_are_in_the_ifc_body() {
-    let faces = |pattern: &str| {
-        let mut m = ddc_model::Model::open(":memory:").unwrap();
-        let l = m.add_level("L1", 0.0).unwrap();
-        let fam = m
-            .load_family(&format!(
-                "family Bolts
+fn bolts(pattern: &str, opts: &ddc_io::ifc::IfcOptions) -> String {
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let fam = m
+        .load_family(&format!(
+            "family Bolts
 category generic
 host none
 type \"A\"
 extrude Bolt rect(0, 0, 10mm, 10mm) z(0, 50mm) {pattern}
 "
-            ))
-            .unwrap();
-        let ct = m.comp_types(fam).unwrap()[0].0;
-        m.add_component(&ddc_model::CompSpec::at(l, ct, 0.5, 0.5)).unwrap();
-        let t = ddc_io::ifc::export_ifc(&m).unwrap();
+        ))
+        .unwrap();
+    let ct = m.comp_types(fam).unwrap()[0].0;
+    m.add_component(&ddc_model::CompSpec::at(l, ct, 0.5, 0.5)).unwrap();
+    ddc_io::ifc::export_ifc_with(&m, opts).unwrap().0
+}
+
+/// Pattern copies reach the IFC body: exact, one extrusion per copy at its place in the
+/// one mapped body; with exact geometry off, one tessellation holding every copy.
+#[test]
+fn pattern_copies_are_in_the_ifc_body() {
+    let num = |v: &str| v.trim().replace(".E", "E").parse::<f64>().unwrap();
+    let line = |t: &str, id: &str| t.lines().find(|l| l.starts_with(&format!("{id}="))).unwrap().to_string();
+    let t = bolts("grid(2, 4, 100mm, 80mm)", &Default::default());
+    let mut at: Vec<(i64, i64)> = t
+        .lines()
+        .filter(|l| l.contains("=IFCEXTRUDEDAREASOLID("))
+        .map(|l| {
+            let pos = l.split(',').nth(1).unwrap().trim().to_string();
+            let pt = line(&t, &pos).split_once('(').unwrap().1.trim_start_matches('#').split(',').next().unwrap().to_string();
+            let p = line(&t, &format!("#{pt}"));
+            let xyz = p.split("((").nth(1).unwrap().split(')').next().unwrap().to_string();
+            let v: Vec<f64> = xyz.split(',').map(num).collect();
+            ((v[0] * 1000.0).round() as i64, (v[1] * 1000.0).round() as i64)
+        })
+        .collect();
+    at.sort();
+    let want: Vec<(i64, i64)> = (0..2).flat_map(|i| (0..4).map(move |j| (100 * i, 80 * j))).collect();
+    assert_eq!(at, want, "one extrusion per copy at its place");
+    assert_eq!(bolts("", &Default::default()).matches("=IFCEXTRUDEDAREASOLID(").count(), 1);
+
+    let tess = ddc_io::ifc::IfcOptions { tessellate: true, ..Default::default() };
+    let faces = |pattern: &str| {
+        let t = bolts(pattern, &tess);
         let row = t.lines().find(|r| r.contains("IFCTRIANGULATEDFACESET")).unwrap().to_string();
         row.split(".T.").nth(1).unwrap().matches("),(").count() + 1
     };

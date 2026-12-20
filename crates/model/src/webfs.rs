@@ -180,8 +180,7 @@ pub fn files_in(dir: &Path) -> Vec<PathBuf> {
     store().keys().filter(|f| f.parent() == Some(k.as_path())).cloned().collect()
 }
 
-/// Open file. A writer's bytes are in the store after each `write`, so nothing is lost when a
-/// caller drops it without `flush`.
+/// Open file. A writer's bytes reach the store on `flush` or when it is dropped.
 #[derive(Debug)]
 pub struct File {
     path: PathBuf,

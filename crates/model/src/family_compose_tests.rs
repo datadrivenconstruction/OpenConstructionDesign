@@ -337,3 +337,43 @@ fn the_type_of_the_size_asked_is_placed_first() {
     assert_eq!(m.comp_types(id).unwrap()[0].1, "1000 wide");
     assert_eq!(m.asked_type(id).unwrap().map(|t| t.1).as_deref(), Some("900 wide"));
 }
+
+#[test]
+fn a_bare_chamfer_takes_the_family_unit() {
+    let d = json!({"name": "Block", "category": "generic", "unit": "mm",
+        "forms": [{"name": "Block", "extrude": {"rect": [0, 0, 100, 100]}, "z": [0, 60], "chamfer": 5}]});
+    let p = prepare(&d);
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["chamfer"], json!("5mm"));
+}
+
+#[test]
+fn a_rounded_ring_becomes_a_rounded_disc_with_a_void_and_builds() {
+    let d = json!({"name": "Flange", "category": "plumbing", "unit": "mm",
+        "params": [{"name": "D", "type": "length", "default": 220}],
+        "forms": [{"name": "Flange", "extrude": {"ring": [0, 0, "D/2", 57]}, "z": [0, 20], "round": [3], "material": "Steel", "dir": "x"},
+                  {"name": "Bezel", "extrude": {"frame": [-100, -100, 100, 100, 20]}, "z": [0, 10], "chamfer": 2}]});
+    let p = prepare(&d);
+    assert!(p.ok(), "{}", p.problems_text());
+    let f = &p.def["forms"];
+    assert_eq!(f[0]["extrude"], json!({"circle": [0, 0, "D/2"]}));
+    assert_eq!((&f[2]["name"], &f[2]["void"], &f[2]["cuts"], &f[2]["dir"]), (&json!("FlangeHole"), &json!(true), &json!(["Flange"]), &json!("x")));
+    assert_eq!(f[2]["extrude"], json!({"circle": [0, 0, "57mm"]}));
+    assert_eq!(f[3]["extrude"]["rect"][0], json!("(-100mm) + (20mm)"));
+    assert!(p.repairs.iter().any(|r| r.contains("FlangeHole")), "{:?}", p.repairs);
+    let mut m = crate::Model::open(":memory:").unwrap();
+    m.define_family_json(&p.def.to_string()).unwrap().unwrap();
+}
+
+#[test]
+fn a_round_or_chamfer_without_a_size_is_in_proportion_to_the_body() {
+    let d = json!({"name": "Block", "category": "generic", "unit": "mm",
+        "forms": [{"name": "Block", "extrude": {"rect": [0, 0, 100, 100]}, "z": [0, 60], "chamfer": true},
+                  {"name": "Cap", "extrude": {"rect": [0, 0, 100, 100]}, "z": [60, 100], "round": true}]});
+    let p = prepare(&d);
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["chamfer"], json!("((60mm) - (0)) / 20"));
+    assert_eq!(p.def["forms"][1]["round"], json!(["((100mm) - (60mm)) / 20"]));
+    let mut m = Model::open(":memory:").unwrap();
+    m.define_family_json(&p.def.to_string()).unwrap().unwrap();
+}

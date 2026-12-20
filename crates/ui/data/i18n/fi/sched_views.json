@@ -1,7 +1,7 @@
 {
  "schv.browser": "Luettelot",
  "schv.new": "+ Uusi luettelo",
- "schv.new_tip": "Tallenna avoin taulukkovälilehti projektin luetteloksi",
+ "schv.new_tip": "Valitse luokka: sen luettelo avautuu taulukkoon ja säilyy projektissa",
  "schv.row_tip": "Avaa napsauttamalla · sijoita vetämällä piirustusarkille",
  "schv.default": "Luettelo",
  "schv.gone": "Luetteloa ei enää ole projektissa",

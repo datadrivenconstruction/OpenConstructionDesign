@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Uzunluk değil: {text}",
  "edit_status.seed.level": "Kat 1",
  "edit_status.seed.wt_masonry": "Örgü 200",
- "edit_status.ed.opening_placed": "Açıklık #{id} yerleştirildi",
+ "edit_status.ed.opening_placed": "{what} #{id}: yerleştirildi",
  "edit_status.ed.opening_not_placed": "Açıklık yerleştirilmedi: {e}",
  "edit_status.ed.no_opening": "Böyle bir açıklık yok",
  "edit_status.ed.no_host": "Açıklığın duvarı yok",

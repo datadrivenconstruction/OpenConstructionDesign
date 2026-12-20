@@ -223,9 +223,11 @@ fn door_schedule_with_sizes_and_fire_rating_from_properties() {
     };
     assert_eq!((rows_of("EI30"), rows_of("EI60")), (Some(2), Some(1)), "{v}");
     assert_eq!(heads.len(), 3, "the door without a rating is a group of its own: {v}");
-    // widths 900 + 1000 + 1200 + 800 mm; heights 4 x 2100; areas 1.89 + 2.1 + 2.52 + 1.68
-    near(&total(&v, "w")["total"], 3900.0, "width total");
-    near(&total(&v, "h")["total"], 8400.0, "height total");
+    // a schedule totals counts, areas and volumes, never door widths or heights
+    for col in ["w", "h"] {
+        assert!(total(&v, col).get("total").is_none(), "no total of {col}: {v}");
+    }
+    // areas 1.89 + 2.1 + 2.52 + 1.68
     near(&total(&v, "area")["total"], 8.19, "area total");
 }
 

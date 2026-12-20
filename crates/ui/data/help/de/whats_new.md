@@ -1,5 +1,15 @@
 # Neuigkeiten
 
+## 2.0.8
+- Gebogene Wände: Türen und Fenster in gebogenen Wänden sitzen in ihren Öffnungen, und das Öffnungsvolumen ist genau die ausgeschnittene Öffnung. Öffnungsvolumina gebogener Wände in gespeicherten Projekten können um bis zu etwa 5 % abweichen.
+- Familien: Was gebaut wurde, wird gemessen und gemeldet; Übergänge zwischen verschiedenen Konturen und verbundene Konturen schließen sich; Teile können Beschriftungen tragen. Eine Familie in einer Tür oder einem Fenster wird in 3D allein gezeichnet, und Familien nur aus Körpern lassen sich an Ort und Stelle bearbeiten und auflösen.
+- Große Modelle: Die erste Änderung nach dem Öffnen einer großen Datei ist sofort vollständig, Hintergrundberechnungen brauchen weniger Speicher, und der erste Grundriss erscheint, bevor der Index aufgebaut ist.
+- Realistische Ansicht: Fertige Laibungen an gebogenen Wänden und Holzmaserung in der richtigen Richtung.
+- Zeichnungsimport: Behält mehr Volumenkörper mit ihren Namen, Layern und Farben sowie die Bilder. Referenzzeichnungen lassen sich auf Blättern und im Druck zeigen, mit einem Schalter je Zeichnung.
+- Plansätze: Was eine Ansicht zeichnet, wird durch ihr Blatt begrenzt, sodass ein kilometerbreites Modell einen Plansatz nicht mehr bremst. Blätter nehmen das Papier, das ihr Inhalt braucht. Aktualisierte Plansätze bestehender Projekte können sich ändern.
+- Aussteifungen im Tragwerk: Streben, die an einem Träger vorbeilaufen, werden dort geteilt, jedes Stück mit eigenem Knotenblech.
+- Browser-Editor: Ungesicherte Arbeit bleibt im Browser und wird nach dem Neuladen angeboten; gewählte Dateien werden nach der Nutzung freigegeben.
+
 ## 2.0.7
 - Zeichnungen: Was hinter einer Wand steht, ist verdeckt; Grundrisse zeigen Stützen und Dächer; in Plansätzen hat jeder Grundriss einen Nordpfeil, und Beschriftungen und Maße halten Abstand voneinander. Plansätze bestehender Projekte ändern sich beim Aktualisieren: Vergleichen Sie sie mit den ausgegebenen.
 - Plansätze: Genehmigungs- und Ausführungspläne nach Fachbereich, mit Details, Aufbauten, Listen und einer Prüfung der Blätter gegen das Modell.

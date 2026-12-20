@@ -375,7 +375,7 @@ limits! {
     SCHEMA_FIELD_SHOWN = "schema_field_shown", 64, Chars, G, "a field name quoted in an error is cut",
         tools: [], doc: "", src: ["ai/src/schema.rs::MAX_FIELD_NAME_SHOWN"];
     FIXTURES = "fixtures", 200, Count, G, "one plan item stays reviewable",
-        tools: ["place_fixtures"], doc: "at most {n} fixtures per call", src: ["app/src/ai/mep_tools.rs::MAX_FIXTURES"];
+        tools: ["place_fixtures"], doc: "at most {n} fixtures per call", src: ["app/src/ai/mep_tools.rs::MAX_FIXTURES", "app/src/ai/place_fit.rs::ROW_MAX"];
     DIFF_CHARS = "diff_chars", 200_000, Chars, G, "one page of a plan diff is held in memory; a larger plan is read page by page",
         tools: [], doc: "", src: ["app/src/ai/options_gen.rs::DIFF_LIMIT", "app/src/ai/session.rs::DIFF_LIMIT"];
     HINT_SELECTION = "hint_selection", 200, Count, G, "more selected elements say nothing more about a request",
