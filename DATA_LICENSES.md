@@ -237,6 +237,11 @@ written for this repository from invented coordinates and are released under CC0
 map data is copied. The tests of the site context import (GeoJSON, CityJSON, coordinate systems,
 shadows) read only these two files and grids built inside the tests.
 
+`crates/io/src/site/samples/terrarium_15_17609_10741.png` is one elevation tile (zoom 15, Berlin)
+recorded from the public Terrain Tiles dataset (Terrarium encoding). Its elevation comes from open
+datasets (Copernicus and national data); attribution: https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
+It is a single 40 kB test fixture.
+
 ## Not included
 
 Real project models and drawings used for testing are not part of this repository. Tests that need

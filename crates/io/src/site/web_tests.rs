@@ -180,3 +180,27 @@ fn features_load_through_the_cache_and_into_the_project_frame() {
     assert!(overpass_query(11.576, 48.137, 400.0).contains("around:400,48.137000,11.576000"));
     assert!(load_features(Net { fetch: &f, cache: None, offline: false }, Place { radius_m: 9_000.0, ..at }, &run).is_err());
 }
+
+/// A real tile (zoom 15, x 17609, y 10741: Berlin, about 13.458 E 52.556 N) recorded from the
+/// public Terrain Tiles dataset; licence in DATA_LICENSES.md.
+#[test]
+fn a_recorded_real_elevation_tile_decodes_to_the_ground_of_berlin() {
+    let bytes = include_bytes!("samples/terrarium_15_17609_10741.png");
+    let h = decode_terrarium(bytes).unwrap();
+    let (lo, hi) = h.iter().fold((f32::MAX, f32::MIN), |a, v| (a.0.min(*v), a.1.max(*v)));
+    let mean = h.iter().map(|v| f64::from(*v)).sum::<f64>() / h.len() as f64;
+    // the Berlin plain: 44 to 60 m above the sea, mean about 50.7 m
+    assert!((44.0..44.5).contains(&lo) && (59.5..60.5).contains(&hi), "{lo} {hi}");
+    assert!((mean - 50.714).abs() < 0.01, "{mean}");
+    // the tile position of its own centre
+    let (lon, lat) = tile_lonlat(17609.5, 10741.5, 15);
+    let (x, y) = tile_pos(lon, lat, 15);
+    assert!((x - 17609.5).abs() < 1e-9 && (y - 10741.5).abs() < 1e-9);
+    assert!((lon - 13.4588).abs() < 0.001 && (lat - 52.5557).abs() < 0.001);
+    // served from a fake network through the same path as a live load
+    let f = Fake { tile: bytes.to_vec(), answer: vec![], calls: AtomicUsize::new(0) };
+    let (cancel, progress) = run_ok();
+    let at = Place { lon, lat, radius_m: 200.0 };
+    let s = load_terrain(Net { fetch: &f, cache: None, offline: false }, at, 3_000, &Run { cancel: &cancel, progress: &progress }).unwrap();
+    assert!(s.points.iter().all(|p| (43.0..61.0).contains(&p.2)));
+}
