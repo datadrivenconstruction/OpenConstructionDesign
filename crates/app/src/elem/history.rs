@@ -297,7 +297,7 @@ fn status_mark(s: Option<&Status>) -> (&'static str, String) {
 
 const KNOWN_ARGS: &[&str] = &[
     "offset", "cx", "cy", "w", "h", "r", "dist", "start", "angle", "dx", "dy", "dz", "turn", "d",
-    "t", "seg", "through", "round",
+    "t", "seg", "through", "round", "n",
 ];
 
 fn arg_label(key: &str) -> String {

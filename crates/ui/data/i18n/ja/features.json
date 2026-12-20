@@ -44,6 +44,7 @@
  "features.arg.cy": "中心 Y",
  "features.arg.w": "幅",
  "features.arg.h": "高さ",
+ "features.arg.n": "エッジ番号 (0 = 最長)",
  "features.arg.r": "半径",
  "features.arg.dist": "距離",
  "features.arg.start": "開始",

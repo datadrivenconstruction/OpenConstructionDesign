@@ -98,6 +98,15 @@ pub fn standard() -> &'static Registry {
     R.get_or_init(|| standard_ops().into_iter().fold(Registry::empty(), Registry::with))
 }
 
+/// Edge index argument (`t1|t2[n]`): a whole number from 0.
+fn nth(x: f64) -> Result<usize, String> {
+    if x.is_finite() && x >= 0.0 && x.fract() == 0.0 && x < 1e6 {
+        Ok(x as usize)
+    } else {
+        Err("edge number must be a whole number from 0".into())
+    }
+}
+
 fn err(e: gm::MassError) -> String {
     e.to_string()
 }
@@ -108,17 +117,24 @@ impl FeatureOp for Chamfer {
         "chamfer"
     }
     fn args(&self) -> &'static [ArgSpec] {
-        &[ArgSpec {
-            name: "d",
-            dim: LENGTH,
-            default: "10mm",
-        }]
+        &[
+            ArgSpec {
+                name: "d",
+                dim: LENGTH,
+                default: "10mm",
+            },
+            ArgSpec {
+                name: "n",
+                dim: NUMBER,
+                default: "0",
+            },
+        ]
     }
     fn faces(&self) -> (usize, usize) {
         (2, 2)
     }
     fn build(&self, b: &Body, f: &[u32], a: &[f64], op: u32) -> Result<Body, String> {
-        let e = gm::edge_between(b, f[0], f[1], 1e-7).map_err(err)?;
+        let e = gm::edge_nth(b, f[0], f[1], nth(a[1])?, 1e-7).map_err(err)?;
         gm::chamfer(b, &e, a[0], op, TOL).map_err(err)
     }
 }
@@ -140,6 +156,11 @@ impl FeatureOp for Fillet {
                 dim: NUMBER,
                 default: "8",
             },
+            ArgSpec {
+                name: "n",
+                dim: NUMBER,
+                default: "0",
+            },
         ]
     }
     fn faces(&self) -> (usize, usize) {
@@ -149,7 +170,7 @@ impl FeatureOp for Fillet {
         if !(a[1].is_finite() && a[1] >= 2.0 && a[1] <= gm::MAX_SEG as f64) {
             return Err(format!("fillet segments must be 2..{}", gm::MAX_SEG));
         }
-        let e = gm::edge_between(b, f[0], f[1], 1e-7).map_err(err)?;
+        let e = gm::edge_nth(b, f[0], f[1], nth(a[2])?, 1e-7).map_err(err)?;
         gm::fillet(b, &e, a[0], a[1].round() as usize, op, TOL).map_err(err)
     }
 }
