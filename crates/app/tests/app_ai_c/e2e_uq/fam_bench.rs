@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The family fidelity bench with a real model: each of the 30 requests of
+//! The family fidelity bench with a real model: each request of
 //! `ddc_model::family_fidelity::SET` goes to the model as one chat turn (one attempt; the
 //! repair loop of the tools may correct a refused draft inside it), the plan is applied, and the
 //! newest family is measured with `facts::expect`. Needs `UQ_URL`, `UQ_MODEL`, `UQ_KEY` (see
@@ -14,7 +14,7 @@ use ddc_geom::component::Family;
 use ddc_model::family_fidelity::SET;
 
 /// Never more requests than this, whatever the set grows to.
-const MAX_REQUESTS: usize = 30;
+const MAX_REQUESTS: usize = 90;
 
 fn built(ed: &Editor, before: &[i64]) -> Result<Family, String> {
     let all = ed.model.families().map_err(|e| e.to_string())?;
@@ -73,6 +73,11 @@ fn family_bench_live() {
             break;
         }
         let spec: J = serde_json::from_str(src).expect("the bench request parses");
+        // a request whose operation is still being built waits for it
+        if spec.get("pending").is_some() {
+            println!("FAMBENCH {key} pending");
+            continue;
+        }
         let (sc, tk, ms, why) = one(key, &spec, &live);
         let cost = live.cost(tk.input, tk.cache_read, tk.cache_write, tk.output);
         let share = sc.share();

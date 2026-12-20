@@ -1,0 +1,52 @@
+# The family bench with a real model, on push of a fix/ai-family-detail-*-live* branch only.
+# The key comes from the secret UQ_OPENROUTER_KEY and is never printed; UQ_CAP stops the spend.
+name: fam-live
+on:
+  push:
+    branches: ['fix/ai-family-detail-*-live*']
+permissions:
+  contents: read
+concurrency:
+  group: fam-live
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: never
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - name: bench
+        shell: bash
+        env:
+          UQ_KEY: ${{ secrets.UQ_OPENROUTER_KEY }}
+        run: |
+          [ -n "$UQ_KEY" ] || { echo "::error::secret UQ_OPENROUTER_KEY is not set"; exit 1; }
+          grep -v "^#" bench/fam_live.env | base64 -d > "$RUNNER_TEMP/fl.env"; set -a; . "$RUNNER_TEMP/fl.env"; set +a
+          mkdir -p out
+          export UQ_LEDGER="$PWD/out/uq.jsonl" FAMBENCH_OUT="$PWD/out/fambench.jsonl" FAMBENCH_SUMMARY="$PWD/out/summary.md"
+          set +e
+          cargo test -p ddc-app --test app_ai_c --locked family_bench_live -- --nocapture --exact e2e_uq::fam_bench::family_bench_live 2>&1 | grep -E "^FAMBENCH |test result|error(\[|:)|panicked" | tee out/log.txt
+          code=${PIPESTATUS[0]}
+          [ -f out/summary.md ] && cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fam-live
+          path: out/
+          retention-days: 7
