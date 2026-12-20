@@ -468,6 +468,9 @@ pub struct FrameFx {
     pub reflections: bool,
 }
 
+/// Shadow map of a still shaded frame on a level that has no shadow budget.
+pub const STILL_SUN_PX: u32 = 1024;
+
 impl FrameFx {
     /// The look of the older `Quality` setting, for callers without a level (headless reports).
     pub fn from_quality(q: crate::renderer::Quality) -> Self {
@@ -504,6 +507,17 @@ impl FrameFx {
             bloom: false,
             reflections: true,
         }
+    }
+
+    /// A shaded view at rest stands on the ground: the still frame of a level without a shadow
+    /// budget takes one small sun shadow map, so the model never floats; motion stays as light.
+    pub fn with_still_sun(mut self, moving: bool, effects: bool) -> Self {
+        if !effects || self.realistic || self.shadow_px > 0 || true {
+            return self;
+        }
+        self.shadow_px = STILL_SUN_PX;
+        (self.shadows, self.shadows_live) = (!moving, !moving);
+        self
     }
 
     /// A realistic picture is worth its light whatever the level: the still frame always takes the
@@ -720,6 +734,26 @@ mod tests {
         assert!(moving.ao_alloc == still.ao_alloc);
         let plain = FrameFx { realistic: false, ..bare }.with_full_still(false);
         assert!(!plain.shadows && plain.shadow_px == 0 && !plain.textures, "other styles are untouched");
+    }
+
+    #[test]
+    fn a_still_shaded_frame_on_a_weak_level_casts_the_sun_shadow() {
+        let bare = FrameFx {
+            realistic: false,
+            shadow_px: 0,
+            shadows: false,
+            shadows_live: false,
+            ..FrameFx::from_quality(Quality::High)
+        };
+        let still = bare.with_still_sun(false, true);
+        assert!(still.shadows && still.shadow_px == STILL_SUN_PX, "the model stands on its shadow");
+        let moving = bare.with_still_sun(true, true);
+        assert!(!moving.shadows && !moving.shadows_live, "motion stays as light as before");
+        assert_eq!(moving.shadow_px, still.shadow_px, "stopping does not reallocate the map");
+        let lines = bare.with_still_sun(false, false);
+        assert!(!lines.shadows && lines.shadow_px == 0, "hidden lines and wireframe stay flat");
+        let rich = FrameFx { shadow_px: 2048, ..bare }.with_still_sun(false, true);
+        assert_eq!(rich.shadow_px, 2048, "a level with a budget keeps its own map");
     }
 
     #[test]

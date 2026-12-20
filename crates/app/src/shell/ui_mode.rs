@@ -625,6 +625,7 @@ impl EditorApp {
                 ui.set_opacity(t);
                 capsule(&th).show(ui, |ui| {
                     ui.set_min_height(k::CTXBAR_H - 2.0 * k::INSET);
+                    ui.set_max_width((bounds.width() - 2.0 * k::INSET).max(k::BUTTON));
                     self.click_bar_body(ui, &cat_key, &mut out);
                 });
             });

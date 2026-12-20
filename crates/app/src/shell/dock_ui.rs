@@ -211,6 +211,7 @@ impl EditorApp {
             self.chrome.dock.shown_props = true;
             let w = ui_kit::side_panel(ctx, t, self.prefs.props_width, |ui| {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Props);
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.properties");
                 ui_kit::with_hint_strip(ui, |ui| {
                     let full = ui.available_width();
                     let scrolled = ui_kit::props_scrolled(ui);

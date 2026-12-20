@@ -37,7 +37,7 @@ impl RibbonLook {
 }
 
 /// Density keys of the settings: «compact», «normal», «comfortable».
-pub const DENSITIES: [&str; 3] = ["compact", "normal", "comfortable"];
+pub const DENSITIES: [&str; 4] = ["compact", "normal", "comfortable", "touch"];
 
 /// Theme density of a settings key; None for «auto» (the layout decides).
 pub fn density_of(key: &str) -> Option<Density> {
@@ -45,6 +45,7 @@ pub fn density_of(key: &str) -> Option<Density> {
         "compact" => Some(Density::Dense),
         "normal" => Some(Density::Compact),
         "comfortable" => Some(Density::Comfortable),
+        "touch" => Some(Density::Touch),
         _ => None,
     }
 }
@@ -409,13 +410,14 @@ mod tests {
     }
 
     #[test]
-    fn density_keys_map_to_three_densities() {
+    fn density_keys_map_to_four_densities() {
         let d: Vec<_> = DENSITIES.iter().map(|k| density_of(k).unwrap()).collect();
-        assert_eq!(d, [Density::Dense, Density::Compact, Density::Comfortable]);
+        assert_eq!(d, [Density::Dense, Density::Compact, Density::Comfortable, Density::Touch]);
         assert_eq!(density_of("auto"), None);
         let t = Tokens::embedded().unwrap();
         assert!(t.density.dense.row < t.density.compact.row);
         assert!(t.density.compact.row < t.density.comfortable.row);
+        assert!(t.density.comfortable.row < t.density.touch.row);
     }
 
     #[test]

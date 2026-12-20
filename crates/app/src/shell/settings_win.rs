@@ -529,7 +529,7 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
         }
     });
     row_k(ui, th, c, f, DENSITY, |ui| {
-        let keys = ["auto", "compact", "normal", "comfortable"];
+        let keys = ["auto", "compact", "normal", "comfortable", "touch"];
         let names: Vec<String> = keys
             .iter()
             .map(|k| c.t(&format!("settings.density.{k}")))
