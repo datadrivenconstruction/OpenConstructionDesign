@@ -33,6 +33,7 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
+//!   sleep MS          real time for background jobs, then two passes (at most a minute)
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
@@ -117,6 +118,7 @@ const ACTIONS: &[&str] = &[
     "sheet-demo",
     "issues-demo",
     "versions-demo",
+    "sleep",
     "update-demo",
     "library-demo",
     "sched-demo",
@@ -995,6 +997,12 @@ pub fn run(
             "frames" => r.frames = s.arg.parse().map_err(|_| err("frames N"))?,
             "wait" => {
                 r.pass(&mut app, vec![], s.arg.parse().map_err(|_| err("wait N"))?);
+            }
+            // background jobs (comparisons, ghosts) run in real time, not in passes
+            "sleep" => {
+                let ms: u64 = s.arg.parse().map_err(|_| err("sleep MS"))?;
+                std::thread::sleep(std::time::Duration::from_millis(ms.min(60_000)));
+                r.pass(&mut app, vec![], 2);
             }
             _ => {
                 let px = r.pass(&mut app, vec![], r.frames);
