@@ -124,7 +124,8 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
                 frame: Frame { origin: p3(*a), x: dir(*x), z: dir(x.cross(y)) },
                 axis_a: p3(*a),
                 axis_b: p3(*b),
-                angle: ddc_ops::Angle::rad(r12(*angle)),
+                // degrees keep a full turn at exactly 360 (radians rounded to 12 places exceed 2π)
+                angle: ddc_ops::Angle::deg(r12(angle.to_degrees())),
             }
         }
     }
