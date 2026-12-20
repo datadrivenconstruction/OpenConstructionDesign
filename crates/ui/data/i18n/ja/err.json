@@ -62,6 +62,7 @@
  "opt.mullion_d": "マリオンの奥行き",
  "browser.plan": "平面図",
  "browser.open": "開く",
+ "browser.open_tip": "ダブルクリックで開く",
  "browser.flip": "表示方向を反転",
  "browser.delete": "削除",
  "empty.families.title": "使用中のファミリはまだありません",

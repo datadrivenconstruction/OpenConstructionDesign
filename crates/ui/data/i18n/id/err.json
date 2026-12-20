@@ -62,6 +62,7 @@
  "opt.mullion_d": "Kedalaman mullion",
  "browser.plan": "Denah",
  "browser.open": "Buka",
+ "browser.open_tip": "Klik dua kali untuk membuka",
  "browser.flip": "Balik arah pandang",
  "browser.delete": "Hapus",
  "empty.families.title": "Belum ada famili yang digunakan",
