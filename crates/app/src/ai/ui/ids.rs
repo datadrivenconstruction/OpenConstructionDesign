@@ -501,6 +501,8 @@ pub fn demo(app: &mut EditorApp, which: &str) -> Result<(), String> {
             st.modes.leave();
         }
         st.set_open(app, true);
+        // the report needs the room of the side panel, not the small floating card
+        st.card.prefs.mode = super::card::Mode::Pinned;
         st.tab = 1;
         st.checks_alone = true;
         st.checks.run_on(&app.ed);
