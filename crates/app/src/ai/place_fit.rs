@@ -26,7 +26,7 @@ const FREE_REACH: f64 = 3.0;
 /// Touching is not overlapping, m.
 const TOUCH: f64 = 0.005;
 /// Items one `around` or `along` lays out at most.
-const ROW_MAX: usize = 100;
+const ROW_MAX: usize = ddc_ai::limits::FIXTURES.us();
 
 pub const SNAPS: [&str; 3] = ["grid", "wall", "room_center"];
 
@@ -138,6 +138,37 @@ fn fam_size(known: &[Known], family: &str, ty: Option<&str>) -> Size {
     })
 }
 
+/// A family type's plan box in its own axes: front is local -y, back +y; not always centred on
+/// the insertion point.
+#[derive(Clone, Copy, Debug)]
+pub struct Foot {
+    pub lo: P,
+    pub hi: P,
+}
+
+impl Foot {
+    pub fn w(&self) -> f64 {
+        self.hi.0 - self.lo.0
+    }
+}
+
+/// The plan box of a family type from its built bodies; a box of its plan size round the
+/// insertion point when it cannot be built.
+pub fn foot_of(known: &[Known], family: &str, ty: &str, size: Option<&Size>) -> Foot {
+    let built = known.iter().find(|k| k.fam.name == family).and_then(|k| {
+        let vals = k.fam.type_values(ty).unwrap_or(&[]);
+        let r = k.fam.resolve(vals, &[]).ok()?;
+        let b = k.fam.build(&r, ddc_geom::component::Lod::Coarse).ok()?;
+        let [lo, hi] = b.bbox;
+        let ok = [lo.x, lo.y, hi.x, hi.y].iter().all(|v| v.is_finite()) && hi.x - lo.x > 1e-6 && hi.y - lo.y > 1e-6;
+        ok.then_some(Foot { lo: (lo.x, lo.y), hi: (hi.x, hi.y) })
+    });
+    built.unwrap_or_else(|| {
+        let (w, d) = size.map_or((0.3, 0.3), |s| (s.w, s.d));
+        Foot { lo: (-w / 2.0, -d / 2.0), hi: (w / 2.0, d / 2.0) }
+    })
+}
+
 // ---------- snapping ----------
 
 /// Crossings of the straight grid lines.
@@ -191,7 +222,7 @@ fn room_center(m: &Model, level: i64, at: P) -> Result<P, String> {
 }
 
 /// `snap` of an item: the point it moves to, and the turn a wall snap gives it (back to the wall).
-pub fn snap(m: &Model, level: i64, how: &str, at: P, size: &Size) -> Result<(P, Option<f64>), String> {
+pub fn snap(m: &Model, level: i64, how: &str, at: P, size: &Size, ft: &Foot) -> Result<(P, Option<f64>), String> {
     match how {
         "grid" => {
             let best = grid_crossings(m).into_iter().min_by(|p, q| (p.0 - at.0).hypot(p.1 - at.1).total_cmp(&(q.0 - at.0).hypot(q.1 - at.1)));
@@ -215,10 +246,11 @@ pub fn snap(m: &Model, level: i64, how: &str, at: P, size: &Size) -> Result<(P, 
             }
             let side = if left < 0.0 { -1.0 } else { 1.0 };
             let n = { let l = w.left(); (l.0 * side, l.1 * side) };
-            let half = size.w / 2.0;
-            let t = if w.len() > size.w { t.clamp(half, w.len() - half) } else { w.len() / 2.0 };
+            let half = ft.w() / 2.0;
+            let t = if w.len() > ft.w() { t.clamp(half, w.len() - half) } else { w.len() / 2.0 };
             let f = w.at(t);
-            let off = w.thick / 2.0 + size.d / 2.0;
+            // the back (local +y) on the wall face
+            let off = w.thick / 2.0 + ft.hi.1;
             Ok(((f.0 + n.0 * off, f.1 + n.1 * off), Some(facing(n))))
         }
         other => Err(format!("snap {other}: one of {}", SNAPS.join(", "))),
@@ -310,11 +342,14 @@ fn item_like(o: &J, family: &str, ty: &str, at: P, rot: f64) -> J {
 fn around(m: &Model, known: &[Known], o: &J, id: i64) -> Result<Vec<J>, String> {
     let family = o["family"].as_str().ok_or("family must be text")?;
     let s = fam_size(known, family, o["type"].as_str());
+    let ft = foot_of(known, &s.family, &s.ty, Some(&s));
     let n = count_of(o)?.ok_or("around needs count: how many to lay round it")?;
     let (lo, hi) = comp_box(m, id)?;
     let (lx, ly) = (hi.0 - lo.0, hi.1 - lo.1);
-    let cap = |l: f64| ((l + 1e-9) / (s.w + 0.1)).floor().max(if l >= s.w * 0.8 { 1.0 } else { 0.0 }) as usize;
-    let off = SEAT_GAP + s.d / 2.0;
+    let sw = ft.w();
+    let cap = |l: f64| ((l + 1e-9) / (sw + 0.1)).floor().max(if l >= sw * 0.8 { 1.0 } else { 0.0 }) as usize;
+    // the front (local -y, at lo.1) keeps the gap to the table's edge
+    let off = SEAT_GAP - ft.lo.1;
     // side: start, direction along it, outward normal, length
     let mut sides: Vec<(P, P, P, f64, usize)> = vec![
         ((lo.0, lo.1 - off), (1.0, 0.0), (0.0, -1.0), lx, cap(lx)),
@@ -327,7 +362,7 @@ fn around(m: &Model, known: &[Known], o: &J, id: i64) -> Result<Vec<J>, String> 
     if n > total {
         return Err(format!(
             "around comp:{id} ({} x {} m) fit at most {total} {} of {} m width; give a smaller count or a larger table",
-            r3(lx), r3(ly), s.family, r3(s.w)
+            r3(lx), r3(ly), s.family, r3(sw)
         ));
     }
     let mut on = [0usize; 4];
@@ -361,6 +396,7 @@ fn door_spans(m: &Model, wall: i64) -> Vec<(f64, f64)> {
 fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String> {
     let family = o["family"].as_str().ok_or("family must be text")?;
     let s = fam_size(known, family, o["type"].as_str());
+    let ft = foot_of(known, &s.family, &s.ty, Some(&s));
     let w = wall_rows(m, "w.id=?1", wall).into_iter().next().ok_or_else(|| format!("no straight wall:{wall}"))?;
     let l = w.len();
     let n = match (count_of(o)?, o["spacing_m"].as_f64()) {
@@ -379,7 +415,7 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
         }
     };
     let n_out = (nl.0 * side, nl.1 * side);
-    let pad = s.w / 2.0 + 0.05;
+    let pad = ft.w() / 2.0 + 0.05;
     let blocked = door_spans(m, wall);
     let free = |t: f64| t >= pad.min(l / 2.0) - 1e-9 && t <= (l - pad).max(l / 2.0) + 1e-9 && blocked.iter().all(|(a, b)| t + pad <= *a || t - pad >= *b);
     let mut ts: Vec<f64> = vec![];
@@ -389,7 +425,7 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
         let mut d = 0.0;
         while d <= l {
             for t in [t0 + d, t0 - d] {
-                if best.is_none() && free(t) && ts.iter().all(|x| (x - t).abs() >= s.w - 1e-9) {
+                if best.is_none() && free(t) && ts.iter().all(|x| (x - t).abs() >= ft.w() - 1e-9) {
                     best = Some(t);
                 }
             }
@@ -412,12 +448,14 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
     }
     ts.sort_by(f64::total_cmp);
     let hosted = matches!(s.hosting, Hosting::Wall | Hosting::Face);
-    let off = if hosted { w.thick / 2.0 + 0.05 } else { w.thick / 2.0 + s.d / 2.0 };
+    let off = if hosted { w.thick / 2.0 + 0.05 } else { w.thick / 2.0 + ft.hi.1 };
     Ok(ts
         .into_iter()
         .map(|t| {
             let f = w.at(t);
             let mut v = item_like(o, &s.family, &s.ty, (f.0 + n_out.0 * off, f.1 + n_out.1 * off), facing(n_out));
+            // the row stands on the wall's level, whatever the call's level is
+            v["level"] = json!(w.level);
             if hosted {
                 v["host"] = json!(format!("wall:{wall}"));
                 if let Some(m) = v.as_object_mut() {
@@ -449,11 +487,11 @@ pub fn expand(m: &Model, known: &[Known], items: &[J]) -> Result<Vec<J>, String>
 
 // ---------- clearance ----------
 
-/// The plan rectangle of an item: width along its front, depth front to back.
-pub fn rect(at: P, w: f64, d: f64, rot: f64) -> [P; 4] {
+/// The plan rectangle of an item at `at` turned by `rot`.
+pub fn rect(at: P, ft: &Foot, rot: f64) -> [P; 4] {
     let (c, s) = (rot.cos(), rot.sin());
-    let (hw, hd) = (w / 2.0, d / 2.0);
-    [(-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd)].map(|(x, y)| (at.0 + x * c - y * s, at.1 + x * s + y * c))
+    let (lo, hi) = (ft.lo, ft.hi);
+    [(lo.0, lo.1), (hi.0, lo.1), (hi.0, hi.1), (lo.0, hi.1)].map(|(x, y)| (at.0 + x * c - y * s, at.1 + x * s + y * c))
 }
 
 fn proj(r: &[P; 4], ax: P) -> (f64, f64) {
@@ -499,9 +537,16 @@ fn near_point(r: &[P; 4], p: P, rad: f64) -> bool {
     inside(r, p) || (0..4).any(|i| seg_dist(p, r[i], r[(i + 1) % 4]) < rad - TOUCH)
 }
 
+/// What an item runs into; `wall_only` when that is only the body of a wall.
+pub struct Hit {
+    pub what: String,
+    pub wall_only: bool,
+}
+
 /// What a new item must keep clear of on its level: walls, door swings and the elements on the
 /// floor (or at the ceiling), and the items placed before it in the same call.
 pub struct Clear {
+    walls: Vec<(String, [P; 4])>,
     boxes: Vec<(String, [P; 4])>,
     doors: Vec<P>,
     rooms: Vec<super::furnish_tool::Area>,
@@ -510,7 +555,8 @@ pub struct Clear {
 impl Clear {
     pub fn of(m: &Model, level: i64, ceiling: bool) -> Clear {
         let elev = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == level).map(|x| x.2)).unwrap_or(0.0);
-        let mut boxes: Vec<(String, [P; 4])> = walls(m, level).iter().map(|w| (format!("wall:{}", w.id), w.rect())).collect();
+        let wall_boxes: Vec<(String, [P; 4])> = walls(m, level).iter().map(|w| (format!("wall:{}", w.id), w.rect())).collect();
+        let mut boxes: Vec<(String, [P; 4])> = vec![];
         let q = "SELECT c.id, q.x0, q.y0, q.x1, q.y1, q.z0, q.z1 FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1";
         if let Ok(mut st) = m.sql().prepare(q) {
             let rows = st.query_map([level], |r| {
@@ -526,20 +572,28 @@ impl Clear {
             }
         }
         let doors = if ceiling { vec![] } else { doors(m, level) };
-        Clear { boxes, doors, rooms: areas(m, level, &[]).unwrap_or_default() }
+        Clear { walls: wall_boxes, boxes, doors, rooms: areas(m, level, &[]).unwrap_or_default() }
     }
 
     /// What `r` overlaps first, if anything.
-    pub fn hit(&self, r: &[P; 4]) -> Option<String> {
-        if let Some(b) = self.boxes.iter().find(|b| overlap(&b.1, r)) {
-            return Some(b.0.clone());
+    pub fn hit(&self, r: &[P; 4]) -> Option<Hit> {
+        if let Some(d) = self.doors.iter().find(|d| near_point(r, **d, DOOR_FREE)) {
+            return Some(Hit { what: format!("the swing of the door at [{}, {}]", r3(d.0), r3(d.1)), wall_only: false });
         }
-        self.doors.iter().find(|d| near_point(r, **d, DOOR_FREE)).map(|d| format!("the swing of the door at [{}, {}]", r3(d.0), r3(d.1)))
+        if let Some(b) = self.boxes.iter().find(|b| overlap(&b.1, r)) {
+            return Some(Hit { what: b.0.clone(), wall_only: false });
+        }
+        self.walls.iter().find(|b| overlap(&b.1, r)).map(|b| Hit { what: b.0.clone(), wall_only: true })
+    }
+
+    /// The wall whose body holds the point.
+    pub fn in_wall(&self, p: P) -> Option<String> {
+        self.walls.iter().find(|b| inside(&b.1, p)).map(|b| b.0.clone())
     }
 
     /// The nearest point within reach where an item of this size and turn is clear, in the same
     /// room as `at` when it is in one.
-    pub fn free_spot(&self, at: P, w: f64, d: f64, rot: f64) -> Option<P> {
+    pub fn free_spot(&self, at: P, ft: &Foot, rot: f64) -> Option<P> {
         let room = self.rooms.iter().find(|a| a.contains(at));
         let mut rad = 0.1;
         while rad <= FREE_REACH + 1e-9 {
@@ -547,7 +601,7 @@ impl Clear {
             for i in 0..k {
                 let a = i as f64 * 2.0 * std::f64::consts::PI / k as f64;
                 let p = (at.0 + rad * a.cos(), at.1 + rad * a.sin());
-                let r = rect(p, w, d, rot);
+                let r = rect(p, ft, rot);
                 if room.is_none_or(|ar| r.iter().all(|c| ar.contains(*c))) && self.hit(&r).is_none() {
                     return Some((r3(p.0), r3(p.1)));
                 }

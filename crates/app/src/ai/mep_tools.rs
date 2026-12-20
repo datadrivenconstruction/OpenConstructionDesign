@@ -332,11 +332,12 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             return Err(format!("no level {level}"));
         }
         let size = super::furnish_tool::size_of(&known, &family, Some(ty.as_str())).ok();
+        let ft = super::place_fit::foot_of(&known, &family, &ty, size.as_ref());
         let fam_hosting = known.iter().find(|k| k.fam.name == family).map(|k| k.fam.hosting);
         let tag = |e: String| format!("item {i} ({family}): {e}");
         let mut turn = None;
         if let (Some(how), Some(s)) = (o["snap"].as_str(), &size) {
-            let (p, r) = super::place_fit::snap(&c.ed.model, level, how, (x, y), s).map_err(tag)?;
+            let (p, r) = super::place_fit::snap(&c.ed.model, level, how, (x, y), s, &ft).map_err(tag)?;
             (x, y, turn) = (p.0, p.1, r);
         }
         if !o["face"].is_null() {
@@ -403,23 +404,29 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         }
         // a listed item keeps clear of walls, door swings, what stands there and the items before it
         if generated.is_none() && o["overlap"] != true {
-            let (w, d) = size.as_ref().map_or((0.3, 0.3), |s| (s.w, s.d));
             if let ddc_model::CompHost::Wall(wid) = place.host {
-                if let Some(what) = super::place_fit::opening_hit(&c.ed.model, wid, place.at.0, w, place.at.2) {
+                if let Some(what) = super::place_fit::opening_hit(&c.ed.model, wid, place.at.0, ft.w(), place.at.2) {
                     return Err(CmdError::wire(ErrorCode::InvalidArgs, tag(format!("it would hang in {what}; move at along the wall, or set overlap true to keep it"))));
                 }
             } else {
                 let cl = clear.entry((level, ceiling_free)).or_insert_with(|| super::place_fit::Clear::of(&c.ed.model, level, ceiling_free));
-                let r = super::place_fit::rect((x, y), w, d, place.rotation);
-                if let Some(what) = cl.hit(&r) {
-                    let spot = match cl.free_spot((x, y), w, d, place.rotation) {
+                let r = super::place_fit::rect((x, y), &ft, place.rotation);
+                if let Some(h) = cl.hit(&r) {
+                    let spot = match cl.free_spot((x, y), &ft, place.rotation) {
                         Some(p) => format!("the nearest free spot is at [{}, {}]: place it there", p.0, p.1),
                         None => "no free spot within 3 m: clear the room or pick another one".to_string(),
                     };
-                    return Err(CmdError::wire(
-                        ErrorCode::InvalidArgs,
-                        tag(format!("at [{x:.3}, {y:.3}] it overlaps {what}; {spot}, or set overlap true to keep it")),
-                    ));
+                    let what = &h.what;
+                    // a body reaching into a wall is placed and named, as the hand tool places it; a point in a wall or a clash with anything else is refused
+                    if h.wall_only && cl.in_wall((x, y)).is_none() {
+                        unhosted.push(tag(format!("at [{x:.3}, {y:.3}] its body reaches into {what}; {spot}")));
+                    } else {
+                        let what = cl.in_wall((x, y)).filter(|_| h.wall_only).unwrap_or_else(|| what.clone());
+                        return Err(CmdError::wire(
+                            ErrorCode::InvalidArgs,
+                            tag(format!("at [{x:.3}, {y:.3}] it overlaps {what}; {spot}, or set overlap true to keep it")),
+                        ));
+                    }
                 }
                 cl.add(format!("item {i}"), r);
             }
