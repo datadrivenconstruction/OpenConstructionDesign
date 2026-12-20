@@ -210,6 +210,12 @@ pub(super) fn part_text(material: &str, ring: &[P]) -> String {
 
 /// The point of `ring` farthest from its outline, and that distance.
 fn pole(ring: &[P]) -> Option<(P, f64)> {
+    pole_among(ring, &[])
+}
+
+/// The point of `ring` outside every ring of `others` that lies farthest from the outlines of
+/// all of them, and that distance: a number on overlapping parts marks only its own.
+fn pole_among(ring: &[P], others: &[&[P]]) -> Option<(P, f64)> {
     let (x0, x1) = ring
         .iter()
         .fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| {
@@ -228,11 +234,12 @@ fn pole(ring: &[P]) -> Option<(P, f64)> {
                 x0 + (x1 - x0) * i as f64 / N as f64,
                 y0 + (y1 - y0) * j as f64 / N as f64,
             );
-            if !inside(p, ring) {
+            if !inside(p, ring) || others.iter().any(|o| inside(p, o)) {
                 continue;
             }
-            let d = (0..ring.len())
-                .map(|e| seg_dist(p, ring[e], ring[(e + 1) % ring.len()]))
+            let d = std::iter::once(ring)
+                .chain(others.iter().copied())
+                .flat_map(|r| (0..r.len()).map(move |e| seg_dist(p, r[e], r[(e + 1) % r.len()])))
                 .fold(f64::INFINITY, f64::min);
             if best.is_none_or(|b| d > b.1) {
                 best = Some((p, d));
@@ -499,7 +506,15 @@ pub(super) fn dress(
     for (i, _) in order {
         let (text, ring) = &sized[i];
         let n = number(text);
-        let Some((p, d)) = pole(ring) else { continue };
+        let others: Vec<&[P]> = sized
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != i)
+            .map(|(_, o)| o.1.as_slice())
+            .collect();
+        let Some((p, d)) = pole_among(ring, &others).or_else(|| pole(ring)) else {
+            continue;
+        };
         if tagged
             .iter()
             .any(|(m, q)| *m == n && (q.0 - p.0).hypot(q.1 - p.1) < 40.0 * k)

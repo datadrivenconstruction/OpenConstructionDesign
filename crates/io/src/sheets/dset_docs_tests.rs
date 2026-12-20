@@ -656,8 +656,8 @@ fn sheets_take_the_paper_their_content_needs() {
     assert!(papers(&m, &ids).iter().all(|p| p != "A1" && p != "A0"), "{:?}", papers(&m, &ids));
     assert_eq!(p.paper.split(", ").map(String::from).collect::<BTreeSet<_>>(), papers(&m, &ids));
     // 208f adds sill, head and jamb to base, floor and top: six junctions, however they pack
-    let junctions: usize = m.drawing_set_sheets().unwrap().iter().filter(|s| s.1.starts_with("details")).map(|s| m.viewports(s.0).unwrap().len()).sum();
-    assert_eq!(junctions, 6, "the junctions of the house");
+    let per_sheet: Vec<usize> = m.drawing_set_sheets().unwrap().iter().filter(|s| s.1.starts_with("details")).map(|s| m.viewports(s.0).unwrap().len()).collect();
+    assert_eq!(per_sheet.iter().sum::<usize>(), 6, "the junctions of the house, per details sheet: {per_sheet:?}");
     let (m, _, ids) = sample(Sample::Office, Stage::Construction);
     assert_eq!(papers(&m, &ids).len(), 2, "{:?}", papers(&m, &ids));
     let ceilings: Vec<i64> = ids.iter().copied().filter(|&i| m.sheet(i).unwrap().fields[DSET_FIELD].starts_with("ceiling")).collect();
