@@ -280,3 +280,27 @@ fn a_branch_starts_a_new_project_from_a_version() {
     assert!(e.contains("exists already"), "never overwritten: {e}");
     assert!(branch(&p, &p, &d.0.join("x.ddc")).is_err(), "only kept versions branch");
 }
+
+#[test]
+fn quantities_and_cost_change_between_two_versions() {
+    let d = Dir::new();
+    let (mut m, p, level, t) = project(&d);
+    let empty = record(&p, NOW, &Keep::default()).unwrap().added.unwrap();
+    m.set_material_rate("brick", Some(&crate::MaterialRate { value: 100.0, unit: "m3".into() }))
+        .unwrap();
+    wall(&mut m, 0.0, level, t);
+    save(&m, &p);
+    let one = record(&p, NOW + 1000, &Keep::default()).unwrap().added.unwrap();
+    let q = qty::compare_quantities(&empty.path, &one.path, &d.0.join("q")).unwrap();
+    let b = q.iter().find(|x| x.material == "brick").unwrap_or_else(|| panic!("{q:?}"));
+    // 6 m x 3 m x 0.2 m of brick, priced at 100 a cubic metre
+    assert!((b.volume[1] - 3.6).abs() < 0.05, "{b:?}");
+    assert_eq!(b.volume[0], 0.0);
+    let c = b.cost_change().expect("both sides priced: the older one has no brick");
+    assert!((c - b.volume[1] * 100.0).abs() < 1e-6, "{b:?}");
+    // the same version against itself changes nothing
+    assert!(qty::compare_quantities(&one.path, &one.path, &d.0.join("q2")).unwrap().is_empty());
+    // the other way round the brick goes
+    let back = qty::compare_quantities(&one.path, &empty.path, &d.0.join("q3")).unwrap();
+    assert!(back.iter().any(|x| x.material == "brick" && x.volume_change() < -3.0), "{back:?}");
+}
