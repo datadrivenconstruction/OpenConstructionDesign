@@ -64,6 +64,7 @@
  "api.cmd.draft_status": "حالة مسودة الوكيل",
  "api.cmd.discard_draft": "إسقاط مسودة الوكيل",
  "api.cmd.plan_status": "حالة الدفعات بانتظار التطبيق",
+ "api.cmd.journal_read": "سجل التعديلات: من ومتى وماذا",
  "api.cmd.plan_station": "تخطيط محطة مترو وفق قواعدها",
  "api.cmd.ops_dry_run": "تشغيل تجريبي لمغلف عمليات",
  "api.cmd.ops_propose": "اقتراح مغلف عمليات للتطبيق",

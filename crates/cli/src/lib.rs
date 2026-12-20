@@ -16,6 +16,7 @@ pub mod export;
 #[cfg(feature = "link")]
 pub mod gen;
 pub mod ifc_diff;
+pub mod replay;
 pub mod info;
 pub mod load;
 pub mod new;
@@ -97,6 +98,10 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       Compare two IFC files by GlobalId: classes, attributes, property and quantity sets,
       classification references, relations and placements. Exit 0 equal, 1 differences,
       2 a file could not be read.
+  ddc replay <from.ddc> <into.ddc> [--after SEQ] [--json]
+      Apply the journal entries of from.ddc after SEQ (default 0), oldest first, onto into.ddc,
+      each as one undo step with its original actor. Exit 0 all replayed, 1 stopped at an entry
+      without forward ops or one into.ddc refuses (nothing of it written), 2 a file failed.
   ddc batch <jobs.json>
       Run a list of independent jobs; a failed job does not stop the others.
       jobs.json: {\"jobs\": [{\"id\": \"a\", \"file\": \"in.ifc\", \"info\": true,
