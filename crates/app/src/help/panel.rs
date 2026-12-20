@@ -248,6 +248,16 @@ pub fn show(
                         acts.push(Act::Run(id.into()));
                     }
                 }
+                let tour = ChipParts {
+                    icon: "help".into(),
+                    label: cat.t("ui_tour.chip"),
+                    keys: String::new(),
+                    enabled: true,
+                    reason: String::new(),
+                };
+                if chip(ui, &th, &tour) {
+                    super::ui_tour::start();
+                }
                 for (key, url) in LINKS {
                     let parts = ChipParts {
                         icon: "help".into(),

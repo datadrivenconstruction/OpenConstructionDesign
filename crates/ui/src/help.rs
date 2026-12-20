@@ -619,6 +619,21 @@ mod tests {
         );
     }
 
+    /// The keys that panels tag (`help_ctx`) and the `?` buttons ask for open a topic in every language.
+    #[test]
+    fn every_tagged_panel_has_a_topic_in_every_language() {
+        let mut missing = vec![];
+        for l in Lang::ALL {
+            let lib = Library::builtin(*l);
+            for k in ["panel.browser", "panel.properties", "ai.panel", "app.help"] {
+                if lib.for_context(k).is_none() {
+                    missing.push(format!("{l:?} {k}"));
+                }
+            }
+        }
+        assert!(missing.is_empty(), "{missing:?}");
+    }
+
     #[test]
     fn context_and_search() {
         let lib = Library::builtin(Lang::Ru);

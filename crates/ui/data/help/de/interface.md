@@ -27,3 +27,4 @@ Ansichten öffnen sich in Registerkarten über der Zeichenfläche. [[cmd:view.go
 ## tips
 - Befehl nicht mehr auffindbar? `Ctrl+K` drücken und ein beliebiges Wort seines Namens eintippen.
 - Einstellungen für Sprache, Design und Dichte stehen in [[cmd:mgr.settings]] (`Ctrl+,`).
+- Auf ein Werkzeug, Fenster oder Feld zeigen oder es fokussieren und `F1` drücken öffnet die zugehörige Hilfe; die Schaltfläche `?` in der Kopfzeile eines Fensters tut dasselbe. Die Dichte der Oberfläche (kompakt, normal, komfortabel, Touch) wählen Sie in den Einstellungen, den Rundgang starten Sie im Hilfefenster.

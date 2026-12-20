@@ -39,9 +39,37 @@ fn ready(mode: Mode, density: Density) -> (egui::Context, Theme) {
 }
 
 #[test]
+fn control_height_is_set_by_density_in_points_at_any_os_scale() {
+    let mut heights = vec![];
+    for density in [Density::Dense, Density::Compact, Density::Comfortable, Density::Touch] {
+        let mut per_scale = vec![];
+        for ppp in [1.0f32, 1.5, 2.0] {
+            let (ctx, th) = ready(Mode::Light, density);
+            ctx.set_pixels_per_point(ppp);
+            let mut h = 0.0;
+            for _ in 0..2 {
+                let _ = ctx.run(Default::default(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        h = Button::primary("OK").show(ui, &th).rect.height();
+                    });
+                });
+            }
+            per_scale.push(h);
+        }
+        assert!(
+            per_scale.windows(2).all(|w| (w[0] - w[1]).abs() < 0.6),
+            "{density:?}: height changes with the system scale {per_scale:?}"
+        );
+        heights.push(per_scale[0]);
+    }
+    assert!(heights.windows(2).all(|w| w[0] < w[1]), "denser must be lower: {heights:?}");
+    assert!(heights[3] >= 40.0, "touch target {heights:?}");
+}
+
+#[test]
 fn all_widgets_draw_in_every_theme_and_density() {
     for mode in [Mode::Light, Mode::Dark] {
-        for density in [Density::Compact, Density::Comfortable] {
+        for density in [Density::Compact, Density::Comfortable, Density::Touch] {
             let (ctx, th) = ready(mode, density);
             let mut buf = String::from(fx("kt_text"));
             let mut num = 1234.5;
