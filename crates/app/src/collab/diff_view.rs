@@ -215,6 +215,12 @@ struct Shown {
     only: bool,
     /// The tint or the isolation is on the views (Reset view takes it off).
     applied: bool,
+    /// Ghosts of the comparison in 3D and plan (a kept version against the open model only).
+    ghost: bool,
+    ghosts: Option<Arc<crate::ai::preview::PreviewSet>>,
+    ghost_job: Option<Job<Result<crate::ai::preview::PreviewSet, String>>>,
+    /// The report being written: its file and the job that counts and writes it.
+    report_job: Option<(PathBuf, Job<Result<(), String>>)>,
 }
 
 #[derive(Default)]
@@ -225,6 +231,8 @@ pub struct DiffWin {
     pending_pair: Option<(PathBuf, PathBuf)>,
     /// The older version of the pair being compared.
     pair: Option<PathBuf>,
+    /// Picture scripts: switch the ghosts on once the comparison is shown.
+    pub(super) ghost_on_open: bool,
 }
 
 pub(super) fn probe(w: &DiffWin) -> super::WinProbe {
@@ -259,6 +267,8 @@ pub(super) fn ask_version(w: &mut DiffWin, newer: PathBuf, older: Option<PathBuf
 }
 
 fn begin_pair(w: &mut DiffWin, newer: PathBuf, older: PathBuf) {
+    // a new comparison: the ghosts of the last one go
+    crate::ai::preview::publish_compare(None, false);
     let work = work_dir("cmp");
     let dir = work.clone();
     let (n, o) = (newer.clone(), older.clone());
@@ -274,6 +284,8 @@ fn begin_pair(w: &mut DiffWin, newer: PathBuf, older: PathBuf) {
 }
 
 fn begin(w: &mut DiffWin, a: &EditorApp, path: PathBuf) {
+    // a new comparison: the ghosts of the last one go
+    crate::ai::preview::publish_compare(None, false);
     w.pair = None;
     let model = a.ed.model.db_path();
     let source = path.clone();
@@ -371,6 +383,10 @@ fn shown(
         tint: false,
         only: false,
         applied: false,
+        ghost: false,
+        ghosts: None,
+        ghost_job: None,
+        report_job: None,
     }))
 }
 
@@ -521,6 +537,12 @@ struct Acts {
     retint: bool,
     /// Play the differences as a build-up in the 3D view.
     reveal: bool,
+    /// Save the comparison as a workbook or a PDF.
+    report: bool,
+    /// Ghosts switched on or off.
+    reghost: bool,
+    /// Stop the report being written.
+    stop_report: bool,
 }
 
 /// A field as the change table shows it: a property by its name, a part group by its table.
@@ -666,6 +688,14 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
     ui.horizontal_wrapped(|ui| {
         ui.label(c.tf("diff.total", &[("n", &s.diff.total.to_string())]));
         acts.remark |= ui.checkbox(&mut s.all, c.t("diff.highlight_all")).changed();
+        let th = &a.sh.theme;
+        if s.report_job.is_none() {
+            acts.report |= ddc_ui::widgets::Button::quiet(&c.t("diff.report"))
+                .small()
+                .show(ui, th)
+                .on_hover_text(c.t("diff.hint.report"))
+                .clicked();
+        }
         // two saved versions: the open model holds neither, so nothing is tinted in it
         if s.pair.is_some() {
             return;
@@ -675,10 +705,23 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
         let o = ddc_ui::widgets::checkbox(ui, th, &mut s.only, &c.t("collab_diff.diff.only")).changed();
         acts.retint |= t || o;
         acts.remark |= t || o;
+        let can = a.ed.model.db_path().is_some() && !revision::is_revision(&s.source);
+        if can {
+            let g = ddc_ui::widgets::checkbox(ui, th, &mut s.ghost, &c.t("diff.ghosts"))
+                .on_hover_text(c.t("diff.hint.ghosts"));
+            acts.reghost |= g.changed();
+        }
         if ddc_ui::widgets::Button::quiet(&c.t("collab_diff.reveal.start")).small().show(ui, th).clicked() {
             acts.reveal = true;
         }
     });
+    if let Some((path, job)) = &s.report_job {
+        let text = c.tf("diff.report_working", &[("file", &file_label(path))]);
+        acts.stop_report = working_body(ui, c, &text, job.elapsed());
+    }
+    if s.ghost && s.ghost_job.is_some() {
+        ui.colored_label(a.sh.theme.c("text.secondary"), c.t("diff.ghosts_working"));
+    }
     if s.diff.total > s.diff.elements.len() {
         ui.colored_label(
             a.sh.theme.c("text.secondary"),
@@ -688,6 +731,7 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
     if filter_bar(ui, a, s) {
         acts.remark = true;
         acts.retint |= s.tint || s.only;
+        acts.reghost |= s.ghost;
     }
     if s.visible.len() < s.diff.elements.len() {
         let n = [("n", s.visible.len().to_string()), ("total", s.diff.elements.len().to_string())];
@@ -739,6 +783,116 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
     acts
 }
 
+/// Asks for a file and starts writing the comparison report in the background: quantities are
+/// counted from copies, the open model's file included. `false` when the person cancelled.
+fn start_report(a: &EditorApp, s: &mut Shown) -> bool {
+    let c = &a.sh.cat;
+    let Some(path) = crate::file_pick::Dlg::new()
+        .add_filter("XLSX", &["xlsx"])
+        .add_filter("PDF", &["pdf"])
+        .set_file_name(format!("{}.xlsx", c.t("diff.report_file")))
+        .save_file()
+    else {
+        return false;
+    };
+    let side = |p: &Path| ddc_model::versions::kept_at(p).map_or_else(|| file_label(p), super::versions_win::time_text);
+    let (from, to) = match &s.pair {
+        Some(older) => (side(older), side(&s.source)),
+        None => (side(&s.source), c.t("diff.report_model")),
+    };
+    // (older, newer) files; a revision package or an in-memory model has no file to count
+    let files = match &s.pair {
+        Some(older) => Some((older.clone(), s.source.clone())),
+        None if revision::is_revision(&s.source) => None,
+        None => a.ed.model.db_path().map(|m| (s.source.clone(), PathBuf::from(m))),
+    };
+    let diff = s.diff.clone();
+    let out = path.clone();
+    let work = work_dir("report");
+    let dir = work.clone();
+    let job = Job::spawn(work, move |cancel| {
+        let q = match &files {
+            Some((o, n)) => ddc_model::versions::qty::compare_quantities(o, n, &dir).unwrap_or_default(),
+            None => vec![],
+        };
+        if cancel.is_set() {
+            return None;
+        }
+        Some(super::diff_report::write_file(&out, &from, &to, &diff, &q))
+    });
+    s.report_job = Some((path, job));
+    true
+}
+
+fn poll_report(a: &mut EditorApp, s: &mut Shown, ctx: &egui::Context) {
+    let Some((path, job)) = &mut s.report_job else { return };
+    ctx.request_repaint_after(Duration::from_millis(100));
+    let got = match job.poll() {
+        Polled::Done(v) => v,
+        Polled::Pending => return,
+        Polled::Lost => Err(crate::jobs::internal_error()),
+    };
+    let file = file_label(path);
+    s.report_job = None;
+    match got {
+        Ok(()) => {
+            let msg = a.sh.cat.tf("diff.report_saved", &[("file", &file)]);
+            a.sh.toasts.push(Level::Success, msg, None);
+        }
+        Err(e) => {
+            let msg = a.sh.cat.tf("diff.report_failed", &[("e", &e)]);
+            a.sh.toasts.push(Level::Warning, msg, None);
+        }
+    }
+}
+
+/// Starts building the ghosts once, shows or hides them as the switch and the kinds say.
+fn reghost(a: &EditorApp, s: &mut Shown, dark: bool) {
+    if !s.ghost {
+        crate::ai::preview::publish_compare(None, dark);
+        return;
+    }
+    if let Some(set) = &s.ghosts {
+        super::diff_ghost::show(Some(set), s.filter.kinds, dark);
+        return;
+    }
+    if s.ghost_job.is_some() {
+        return;
+    }
+    let Some(model) = a.ed.model.db_path() else { return };
+    let (older, diff) = (s.source.clone(), s.diff.clone());
+    let work = work_dir("ghost");
+    let dir = work.clone();
+    s.ghost_job = Some(Job::spawn(work, move |c| {
+        if c.is_set() {
+            return None;
+        }
+        Some(super::diff_ghost::build(Path::new(&model), &older, &diff, &dir))
+    }));
+}
+
+fn poll_ghost(a: &mut EditorApp, s: &mut Shown, ctx: &egui::Context) {
+    let Some(job) = &mut s.ghost_job else { return };
+    ctx.request_repaint_after(Duration::from_millis(100));
+    let got = match job.poll() {
+        Polled::Done(v) => v,
+        Polled::Pending => return,
+        Polled::Lost => Err(crate::jobs::internal_error()),
+    };
+    s.ghost_job = None;
+    match got {
+        Ok(set) => {
+            s.ghosts = Some(Arc::new(set));
+            reghost(a, s, ctx.style().visuals.dark_mode);
+        }
+        Err(e) => {
+            s.ghost = false;
+            let msg = a.sh.cat.tf("diff.ghosts_failed", &[("e", &e)]);
+            a.sh.toasts.push(Level::Warning, msg, None);
+        }
+    }
+}
+
 pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
     if let Some(p) = w.pending.take() {
         begin(w, a, p);
@@ -786,9 +940,27 @@ pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
     }
     if let Stage::Ready(s) = &mut w.stage {
         let mut remark = act.remark;
+        if std::mem::take(&mut w.ghost_on_open) && s.pair.is_none() {
+            s.ghost = true;
+            act.reghost = true;
+        }
         if act.retint {
             retint(a, s);
         }
+        if act.report {
+            start_report(a, s);
+        }
+        if act.stop_report {
+            if let Some((_, mut job)) = s.report_job.take() {
+                job.cancel();
+                a.sh.toasts.push(Level::Info, a.sh.cat.t("collab.cancelled"), None);
+            }
+        }
+        if act.reghost {
+            reghost(a, s, ctx.style().visuals.dark_mode);
+        }
+        poll_report(a, s, ctx);
+        poll_ghost(a, s, ctx);
         if act.reveal && !crate::reveal::start_version(a, &s.diff) {
             a.sh.toasts.push(Level::Info, a.sh.cat.t("collab_diff.reveal.nothing"), None);
         }
@@ -816,6 +988,12 @@ pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
         if let Stage::Ready(s) = &mut w.stage {
             clear_marks(a);
             untint(a, s);
+            if let Some(mut j) = s.ghost_job.take() {
+                j.cancel();
+            }
+            if s.ghost || s.ghosts.is_some() {
+                crate::ai::preview::publish_compare(None, ctx.style().visuals.dark_mode);
+            }
         }
         w.stage = Stage::Closed;
     }

@@ -34,6 +34,8 @@
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
+//!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
+//!   sleep MS          real time for background jobs, then two passes (at most a minute)
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
@@ -120,6 +122,8 @@ const ACTIONS: &[&str] = &[
     "ui-tour",
     "sheet-demo",
     "issues-demo",
+    "versions-demo",
+    "sleep",
     "update-demo",
     "library-demo",
     "sched-demo",
@@ -788,6 +792,7 @@ pub fn run(
             }
             "sheet-demo" => crate::sheet_view::demo(&mut app, &s.arg)?,
             "issues-demo" => crate::issues_ui::demo(&mut app, &s.arg)?,
+            "versions-demo" => crate::collab::versions_win::demo(&mut app, &s.arg)?,
             "open-sheet" => {
                 let n: usize = s.arg.parse().map_err(|_| err("open-sheet N"))?;
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;
@@ -1013,6 +1018,12 @@ pub fn run(
             "frames" => r.frames = s.arg.parse().map_err(|_| err("frames N"))?,
             "wait" => {
                 r.pass(&mut app, vec![], s.arg.parse().map_err(|_| err("wait N"))?);
+            }
+            // background jobs (comparisons, ghosts) run in real time, not in passes
+            "sleep" => {
+                let ms: u64 = s.arg.parse().map_err(|_| err("sleep MS"))?;
+                std::thread::sleep(std::time::Duration::from_millis(ms.min(60_000)));
+                r.pass(&mut app, vec![], 2);
             }
             _ => {
                 let px = r.pass(&mut app, vec![], r.frames);

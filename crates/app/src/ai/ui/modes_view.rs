@@ -903,7 +903,7 @@ fn preview_bar(
             .max_rect(inner)
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
-    let draft = preview::rev() != 0 && f.plan.is_some();
+    let draft = preview::rev() != 0 && !preview::compare_shown() && f.plan.is_some();
     let title = if draft { "ai_modes.preview.draft" } else { "ai_modes.preview.model" };
     kit::caption(&mut ui, th, &cat.t(title));
     ui.add_space(space::SM);

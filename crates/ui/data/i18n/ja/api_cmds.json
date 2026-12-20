@@ -75,6 +75,7 @@
  "api.cmd.list_versions": "保存されたプロジェクトのバージョンを一覧表示",
  "api.cmd.compare_versions": "保存された 2 つのバージョンを比較",
  "api.cmd.restore_version": "保存されたバージョンの復元を依頼",
+ "api.cmd.save_version": "名前付きバージョンを保存",
  "api.cmd.get_reference": "画面上で人が指定した参照",
  "api.cmd.define_family": "構造化データから定義されるファミリを計画",
  "api.cmd.create_geometry": "ジオメトリ操作からソリッドとマスを計画",
