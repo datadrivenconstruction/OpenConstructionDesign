@@ -29,8 +29,9 @@
 //! `"tables": [{"name": "Sizes", "key": ["DN"], "csv": "DN (mm),D (mm)\n50,165"}]` keeps a catalogue of
 //! any length as data, read by `"formula": "lookup(Sizes, D, DN)"` (see `family_tables`).
 //! More shapes: `{"loft": [profile, ...], "z": [h, ...]}`; profiles `ring` [cx, cy, r_out,
-//! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"bend": r` rounds the
-//! corners of a sweep path; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
+//! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"edges"` {round|chamfer, on: [rules]}; `"bend": r` rounds the
+//! corners of a sweep path; a sweep also takes `"curve": "arc"|"spline"`, `"bulge"`, `"helix"`,
+//! `"twist"`, `"up"`, `"scale"`, `"closed"` and a list of outlines; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
 //! about a pipe axis. `"symbols": [{"name": "Swing", "arc": [cx, cy, r, a0, a1],
 //! "visible": "Leaves == 2"}]` draws plan lines.
 //! Nesting: `"families": [<family JSON>]` are nested definitions (same grammar, recursive);
@@ -431,6 +432,30 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
                 v => Ok(vec![expr(v, &p(k))?]),
             }
         };
+        let list = |k: &str| -> Result<Vec<String>, Rejection> {
+            match o.get(k) {
+                None | Some(J::Null) => Ok(vec![]),
+                v => arr(v, &p(k))?.iter().enumerate().map(|(j, x)| expr(Some(x), &format!("{}/{j}", p(k)))).collect(),
+            }
+        };
+        let helix = list("helix")?;
+        if !matches!(helix.len(), 0 | 3 | 6) {
+            return Err(rej(&p("helix"), "helix is [radius, pitch, turns] or [radius, pitch, turns, cx, cy, z0]"));
+        }
+        let more = define::SweepDef {
+            curve: opt_text(o.get("curve"), &p("curve"))?,
+            bulge: list("bulge")?,
+            helix,
+            up: match o.get("up") {
+                None | Some(J::Null) => None,
+                v => Some(exprs::<3>(v, &p("up"))?),
+            },
+            closed: o.get("closed").and_then(|v| v.as_bool()).unwrap_or(false),
+        };
+        let path = match o.get("path") {
+            None | Some(J::Null) if !more.helix.is_empty() => vec![],
+            v => line::<3>(v, &p("path"))?,
+        };
         FormShape::Sweep {
             profile: all.remove(0),
             vary: define::VaryDef {
@@ -443,7 +468,8 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
                 },
                 upright: o.get("upright").and_then(|v| v.as_bool()).unwrap_or(false),
             },
-            path: line::<3>(o.get("path"), &p("path"))?,
+            path,
+            more,
         }
     } else if let Some(pr) = o.get("blend") {
         let a = arr(Some(pr), &p("blend"))?;
@@ -536,7 +562,42 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             }
             v => vec![expr(v, &p("shell"))?],
         },
+        edges: edges(o.get("edges"), &p("edges"))?,
     })
+}
+
+/// `{"round": r}` or `{"chamfer": d | [d1, d2]}`, `"on"`: edge rules (all, top, bottom, side,
+/// convex, along(x), longer(L)); the parts of the `edges(..)` clause.
+fn edges(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
+    let o = match v {
+        None | Some(J::Null) => return Ok(vec![]),
+        Some(v) => obj(v, path)?,
+    };
+    let p = |k: &str| format!("{path}/{k}");
+    let (kind, size) = match (o.get("round"), o.get("chamfer")) {
+        (Some(s), None) => ("round", s),
+        (None, Some(s)) => ("chamfer", s),
+        _ => return Err(rej(path, "edges takes round (a radius) or chamfer (a size or [across, down]), one of them")),
+    };
+    let mut out = vec![kind.to_string()];
+    match size {
+        J::Array(a) => {
+            for (k, x) in a.iter().enumerate() {
+                out.push(expr(Some(x), &format!("{}/{k}", p(kind)))?);
+            }
+        }
+        s => out.push(expr(Some(s), &p(kind))?),
+    }
+    match o.get("on") {
+        None | Some(J::Null) => {}
+        Some(J::Array(a)) => {
+            for (k, x) in a.iter().enumerate() {
+                out.push(text(Some(x), &format!("{}/{k}", p("on")))?);
+            }
+        }
+        v => out.push(text(v, &p("on"))?),
+    }
+    Ok(out)
 }
 
 /// Plan symbol: `{"arc": [cx, cy, r, a0, a1]}`, `line`, `circle`, `rect`, or `poly` / `loop`
@@ -1079,6 +1140,40 @@ mod tests {
         let bad = TABLE.replace(r#""z": ["Height - 40mm", "Height"]}],"#, r#""z": ["Height - 40mm", "Height"], "detail": ["rough"]}],"#);
         let r = m.define_family_json(&bad).unwrap().unwrap_err();
         assert_eq!(r.path, "/forms/0/detail");
+    }
+
+    #[test]
+    fn json_form_takes_edges_by_rule_and_refuses_with_the_path() {
+        use ddc_geom::component::{Family, Lod};
+        let src = |edges: &str| {
+            format!(
+                r#"{{"name": "Top{n}", "category": "furniture",
+              "forms": [{{"name": "Top", "extrude": {{"rect": ["0mm", "0mm", "1200mm", "600mm"]}}, "z": ["700mm", "740mm"]{edges}}}]}}"#,
+                n = edges.len()
+            )
+        };
+        let build = |j: &str| {
+            let d = family_def_from_json(j).unwrap();
+            let f = Family::parse(&d.to_text().unwrap()).unwrap();
+            f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap()
+        };
+        let plain = build(&src("")).volume;
+        let round = build(&src(r#", "edges": {"round": "10mm", "on": ["top", "side"]}"#));
+        assert!(round.volume < plain && round.mesh.is_watertight() && round.notes.is_empty());
+        let big = build(&src(r#", "edges": {"chamfer": ["60mm", "50mm"], "on": "top"}"#));
+        assert!(big.volume < plain && big.notes.iter().any(|n| n.1.contains("cut to")), "{:?}", big.notes);
+        let mut m = Model::open(":memory:").unwrap();
+        m.define_family_json(&src(r#", "edges": {"round": "10mm", "on": ["convex", "longer(1m)"]}"#)).unwrap().unwrap();
+        for (bad, says) in [
+            (r#", "edges": {"round": "5mm", "chamfer": "2mm"}"#, "one of them"),
+            (r#", "edges": {"round": "5mm", "on": ["wobble"]}"#, "unknown edge rule 'wobble'"),
+            (r#", "edges": {"round": "5mm"}, "chamfer": "2mm""#, "replaces round"),
+            (r#", "edges": {"round": ["5mm", "3mm"]}"#, "one radius"),
+        ] {
+            let r = m.define_family_json(&src(bad)).unwrap().unwrap_err();
+            assert_eq!(r.path, "/forms/0/edges", "{bad}: {r:?}");
+            assert!(r.msg.contains(says), "{bad}: {}", r.msg);
+        }
     }
 
     #[test]
