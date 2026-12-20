@@ -220,21 +220,10 @@ pub fn act(ed: &mut Editor, a: &Act) {
 
 /// Source attribution of what the project shows from open map data; empty when none.
 pub fn attribution(ed: &Editor) -> String {
-    use ddc_io::site::web;
-    let mut used: Vec<&web::Source> = vec![];
-    if ed.model.site_layers().is_ok_and(|l| l.iter().any(|x| x.visible && x.source.starts_with(MAP_SOURCE))) {
-        used.push(&web::OSM_TILES);
-    }
-    if ed.model.toposolids().is_ok_and(|l| l.iter().any(|t| t.1.starts_with(MAP_TERRAIN))) {
-        used.push(&web::TERRARIUM);
-    }
-    web::attribution(&used)
+    ddc_io::site::web::project_attribution(&ed.model)
 }
 
-/// File name given to map downloads: layers with it carry the OpenStreetMap attribution.
-pub const MAP_SOURCE: &str = "openstreetmap-overpass";
-/// Name prefix of terrain made from map elevation tiles.
-pub const MAP_TERRAIN: &str = "Map terrain";
+pub use ddc_io::site::web::{MAP_SOURCE, MAP_TERRAIN};
 
 /// The attribution in the corner of a view.
 pub fn paint_attribution(p: &egui::Painter, rect: Rect, ed: &Editor, t: &Tokens) {

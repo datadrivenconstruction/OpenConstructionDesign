@@ -56,6 +56,24 @@ pub fn attribution(used: &[&Source]) -> String {
     parts.join(" | ")
 }
 
+/// File name given to map downloads: layers with it carry the OpenStreetMap attribution.
+pub const MAP_SOURCE: &str = "openstreetmap-overpass";
+/// Name prefix of terrain made from map elevation tiles.
+pub const MAP_TERRAIN: &str = "Map terrain";
+
+/// What a project shows from open map data must say so: the attribution of every source in it,
+/// empty when it has none. Views and sheets print it.
+pub fn project_attribution(m: &ddc_model::Model) -> String {
+    let mut used: Vec<&Source> = vec![];
+    if m.site_layers().is_ok_and(|l| l.iter().any(|x| x.visible && x.source.starts_with(MAP_SOURCE))) {
+        used.push(&OSM_TILES);
+    }
+    if m.toposolids().is_ok_and(|l| l.iter().any(|t| t.1.starts_with(MAP_TERRAIN))) {
+        used.push(&TERRARIUM);
+    }
+    attribution(&used)
+}
+
 /// Client name for the services: no person, no machine.
 pub const USER_AGENT: &str = "OpenConstructionDesign-site-context";
 

@@ -899,3 +899,24 @@ fn wet_rooms_past_the_limit_are_named() {
     let (m, _, _) = sample(Sample::Block, Stage::Construction);
     assert_eq!(super::set_levels(&m).unwrap(), super::dset::tag_levels(&m).unwrap());
 }
+
+/// Data from open maps is printed with its source on every sheet; a project without it prints nothing extra.
+#[test]
+fn a_sheet_names_the_open_map_sources_of_its_project() {
+    let (mut m, _, _) = sample(Sample::House, Stage::Permit);
+    let sheet = sheet_of(&m, "roof");
+    let credit = "\u{a9} OpenStreetMap contributors";
+    assert!(!all_texts(&m, sheet).iter().any(|t| t.contains("OpenStreetMap")));
+    let layer = ddc_model::SiteLayerNew {
+        name: "map".into(),
+        source: format!("{}.geojson", crate::site::web::MAP_SOURCE),
+        src_crs: "EPSG:4326".into(),
+        n_items: 0,
+        data: r#"{"items":[]}"#.into(),
+    };
+    m.add_site_layer(&layer).unwrap();
+    let texts = all_texts(&m, sheet);
+    assert_eq!(texts.iter().filter(|t| t.as_str() == credit).count(), 1, "{texts:?}");
+    m.set_site_layer_visible(m.site_layers().unwrap()[0].id, false).unwrap();
+    assert!(!all_texts(&m, sheet).iter().any(|t| t.contains("OpenStreetMap")));
+}

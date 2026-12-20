@@ -1069,6 +1069,12 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         None => (num(&st["stamp"], "w"), num(&st["stamp"], "h")),
     };
     let stamp_top = frame_bottom + sh;
+    // data from open maps is printed with its source
+    let credit = crate::site::web::project_attribution(m);
+    if !credit.is_empty() {
+        let mut pen = Pen { out: &mut dr.marks, vp: None };
+        pen.text([frame_left + 2.0, frame_bottom + 1.5], 2.0, 0.0, &credit, TITLES);
+    }
     let mut room_top = stamp_top;
     let mut stamp_left = right - sw;
     // a template with revision rows shows them itself
