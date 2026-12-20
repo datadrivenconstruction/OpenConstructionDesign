@@ -6571,7 +6571,7 @@
           }
         ]
       },
-      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
@@ -11156,6 +11156,94 @@
       "summary": "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.",
       "surface": "all",
       "text": "api.cmd.set_3d_view",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "underlay_on_sheets",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "look": {
+            "description": "grey: grey and thin, under the own drawing; drawn: its own colours and weights",
+            "enum": [
+              "grey",
+              "drawn"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Underlay by name; left out: every one",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "on": {
+            "description": "Show it on sheets and in print",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "view",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.",
+      "surface": "all",
+      "text": "api.cmd.underlay_on_sheets",
       "version": 1
     },
     {
@@ -21000,7 +21088,7 @@
             "type": "string"
           },
           "views": {
-            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, doc:description, doc:specification",
+            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms",
             "items": {
               "maxLength": 120,
               "type": "string"
@@ -21126,8 +21214,41 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "documents": {
+            "description": "Documents meant, by key; title and chapters make a new one or change one, both empty remove it",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "chapters": {
+                  "description": "Section ids in order; other text is the heading, and the section id, of a chapter of its own",
+                  "items": {
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                "key": {
+                  "description": "Key from the list or a new one, such as doc:permit",
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Title in the document's language",
+                  "maxLength": 120,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
           "pdf": {
-            "description": "Also offer the PDF",
+            "description": "Also offer the documents as PDF or Word",
             "type": "boolean"
           },
           "stated": {
@@ -21297,10 +21418,10 @@
           }
         ]
       },
-      "summary": "Plan: the design description and outline specification written from the model. Without texts it lists sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
+      "summary": "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
       "surface": "all",
       "text": "api.cmd.write_documents",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,

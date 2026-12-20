@@ -31,6 +31,8 @@ pub struct State {
     pub mesh: Option<crate::mesh_io::Dlg>,
     /// The running DWG export of the sheets, while its window is up.
     pub dwg: Option<crate::dwg_export::Run>,
+    /// Which text documents to save, while the question is up.
+    pub docs: Option<crate::doc_export::Dlg>,
 }
 
 /// The purge plan size for one model state and one set of ticks.
@@ -418,6 +420,9 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     }
     if a.data.dwg.is_some() {
         crate::dwg_export::window(a, ctx);
+    }
+    if a.data.docs.is_some() {
+        crate::doc_export::window(a, ctx);
     }
 }
 

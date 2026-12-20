@@ -1098,13 +1098,14 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 rows.collect::<Result<_, _>>().or_else(db)?
             };
             let mut fills = vec![];
-            let open_area: f64 = ops.iter().map(|o| o.2 * o.4).sum();
+            let shaped = shaped_holes(model, w.id)?;
+            let open_area: f64 = ops.iter().map(|o| shaped.get(&o.0).map_or(o.2 * o.4, |h| h.1)).sum();
             for (oid, along, width, sill, oh, kind, side, hinge) in ops {
                 // on an arc wall the opening frame sits at the arc point, x along the tangent;
                 // `nl`: the wall's left normal there in the wall frame
                 let (oc, ox, nl) = match arc {
                     Some(ax) => {
-                        let m = ax.point_at(along + width / 2.0);
+                        let m = ax.chord_point(along + width / 2.0, width);
                         let t = ax.tangent_at(along + width / 2.0);
                         let nn = v2(-t.y, t.x);
                         let (mx, my) = loc(m + nn * (off0 + total / 2.0));
@@ -1117,7 +1118,21 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     }
                     None => ((along + width / 2.0, off0 + total / 2.0), None, (0.0, 1.0)),
                 };
-                let (opl, sol, okind) = if leaning {
+                // across the wall: the box holds the arc over its width, but ends at the centre
+                let (od, oy) = arc.map_or((total + 2.0 * OVERCUT, 0.0), |ax| {
+                    let (lo, hi) = ax.opening_depth(width, off0 - OVERCUT, off0 + total + OVERCUT);
+                    (hi - lo, (hi + lo) / 2.0 - (off0 + total / 2.0))
+                });
+                let (opl, sol, okind) = if let Some((m, _)) = shaped.get(&oid) {
+                    let fs = face_set(&mut c, m, |q| {
+                        let (x, y) = loc(v2(q.x, q.y));
+                        (x, y, q.z - st.base)
+                    });
+                    let o3 = c.point3(0.0, 0.0, 0.0);
+                    let wpl = wpl_of(&mut c);
+                    let ax = c.axis3(o3, None);
+                    (c.placement(Some(wpl), ax), fs, "Tessellation")
+                } else if leaning {
                     // the model's cutter: a box normal to the leaning surface
                     let o = ddc_geom::layered::Opening {
                         along,
@@ -1139,7 +1154,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     let wpl = wpl_of(&mut c);
                     let ax = c.axis3(p, ox);
                     let opl = c.placement(Some(wpl), ax);
-                    let p2 = c.point2(0.0, 0.0);
+                    let p2 = c.point2(0.0, oy);
                     let pos2 = c.s.add("IFCAXIS2PLACEMENT2D", &[r(p2), s(NONE)]);
                     let rect = c.s.add(
                         "IFCRECTANGLEPROFILEDEF",
@@ -1148,7 +1163,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                             s(NONE),
                             r(pos2),
                             real(width),
-                            real(total + 2.0 * OVERCUT),
+                            real(od),
                         ],
                     );
                     let o3 = c.point3(0.0, 0.0, 0.0);
@@ -1348,6 +1363,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &mut solid_asm,
             &mut elems,
         )?;
+        solids::component_voids(&mut c, model, *lid, *elev, &g, &mut solid_voids)?;
         freeform::freeforms(&mut c, model, *lid, &g, &mut elems)?;
         adv::masses(&mut c, model, *lid, *elev, &g, &mut elems)?;
         panel_system::panel_systems(&mut c, model, *lid, *elev, &g, &mut elems)?;
@@ -1979,6 +1995,27 @@ struct Geo {
     dir_down: u32,
     /// Length, area, volume units.
     units: [u32; 3],
+}
+
+/// Holes of a wall drawn by the family of their door or window: opening -> (body, area).
+fn shaped_holes(model: &Model, wall: i64) -> Result<BTreeMap<i64, (ddc_geom::mesh::Mesh, f64)>, String> {
+    let rows: Vec<(i64, i64, f64)> = {
+        let mut st = model
+            .sql()
+            .prepare_cached(
+                "SELECT s.opening, c.comp, s.area FROM opening_shape s JOIN opening_comp c ON c.opening=s.opening \
+                 JOIN opening o ON o.id=s.opening WHERE o.wall=?1",
+            )
+            .map_err(|e| e.to_string())?;
+        let it = st.query_map([wall], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?))).map_err(|e| e.to_string())?;
+        it.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    let mut out = BTreeMap::new();
+    for (o, comp, area) in rows {
+        let ms = model.host_void_meshes(comp).map_err(|e| e.to_string())?;
+        out.insert(o, (ddc_geom::mesh_ops::merge(&ms.iter().collect::<Vec<_>>()), area));
+    }
+    Ok(out)
 }
 
 /// Quantity: (name, unit 0=length 1=area 2=volume, value).
@@ -2783,7 +2820,7 @@ fn separators(
 }
 
 pub fn write_ifc_file(model: &Model, path: &Path) -> Result<(), String> {
-    std::fs::write(path, export_ifc(model)?).map_err(|e| e.to_string())
+    ddc_model::fs::write(path, export_ifc(model)?).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -3236,7 +3273,7 @@ mod tests {
             return;
         }
         let dir = std::env::temp_dir().join("ddc_ifc_val");
-        std::fs::create_dir_all(&dir).unwrap();
+        ddc_model::fs::create_dir_all(&dir).unwrap();
         for (name, m) in [
             ("walls.ifc", model()),
             ("doors.ifc", door_window_model()),
@@ -3295,7 +3332,7 @@ mod tests {
             let err = export_ifc(&m).unwrap_err();
             assert!(err.contains("non-finite") || err.contains("zero"), "{err}");
             let f = std::env::temp_dir().join("ddc_nan_wall.ifc");
-            let _ = std::fs::remove_file(&f);
+            let _ = ddc_model::fs::remove_file(&f);
             assert!(write_ifc_file(&m, &f).is_err());
             assert!(!f.exists());
         }

@@ -5,7 +5,7 @@
 //! touched again, a new copy or a published card makes the next snapshot a full one. Snapshots
 //! are bounded in rate and in shaped elements; the card the turn ends with replaces them.
 
-use super::{Core, FromWorker, DIFF_LIMIT};
+use super::{AiError, Core, FromWorker, DIFF_LIMIT};
 use crate::ai::{plan, preview, rows};
 use ddc_model::ElKey;
 use std::collections::{HashMap, HashSet};
@@ -101,6 +101,15 @@ pub(crate) struct Partial {
     last: Option<Instant>,
 }
 
+type ShapedAt = (u64, u64, i64, usize);
+
+/// The shapes built last with the draft, level, cap and elements they were built for.
+#[derive(Default)]
+pub(crate) struct Shapes {
+    last: Option<(ShapedAt, Vec<(ElKey, ddc_model::RowKind)>, preview::PreviewSet)>,
+    pub(crate) built: usize,
+}
+
 impl Partial {
     /// A card on show starts the turn with a full snapshot: its elements may change.
     pub(crate) fn begin(&mut self, head: u64, copy_head: u64, card: bool) {
@@ -174,7 +183,9 @@ impl Core {
             return;
         };
         let cap = preview::max_elements().saturating_sub(self.partial.shaped);
-        let set = self.partial_set(&diff, cap);
+        let Ok(set) = self.shapes_of(&diff, cap) else {
+            return;
+        };
         let p = &mut self.partial;
         p.head = head;
         p.copy_head = self.copy_head;
@@ -211,16 +222,28 @@ impl Core {
         ))
     }
 
-    /// The shapes of `diff`, at most `cap` of them; built here, never on the UI thread.
-    fn partial_set(&mut self, diff: &[plan::ElemDiff], cap: usize) -> preview::PreviewSet {
-        let old = diff.iter().any(|e| {
-            e.kind != ddc_model::RowKind::Created
-                && rows::ELEMENT_TABLES.contains(&e.key.0.as_str())
-        });
+    /// The shapes of `diff`, at most `cap` of them; built here, never on the UI thread, and once
+    /// for the same elements of the same draft.
+    pub(super) fn shapes_of(&mut self, diff: &[plan::ElemDiff], cap: usize) -> Result<preview::PreviewSet, AiError> {
+        let mut elems: Vec<_> = diff.iter().filter(|e| is_element(e)).map(|e| (e.key.clone(), e.kind)).collect();
+        if cap >= elems.len() {
+            elems.sort_by(|a, b| a.0.cmp(&b.0));
+        }
+        let at = (self.ed.model.change_head(), self.copy_head, self.ed.level, cap.min(elems.len()));
+        if let Some(s) = self.shapes.last.as_ref().filter(|s| s.0 == at && s.1 == elems) {
+            return Ok(s.2.again());
+        }
+        // the base is read only for what the plan changes or deletes: a plan that only creates
+        // does not open it
+        let old = elems.iter().any(|e| e.1 != ddc_model::RowKind::Created);
         if old && self.before.is_none() {
-            self.before = super::open_editor(self.copies.base(), self.view.units).ok();
+            let _b = ddc_model::perf::span("draft.view.before");
+            self.before = Some(super::open_editor(self.copies.base(), self.view.units)?);
         }
         let before = if old { self.before.as_mut() } else { None };
-        preview::build_capped(&mut self.ed, before, diff, cap)
+        let set = preview::build_capped(&mut self.ed, before, diff, cap);
+        self.shapes.built += 1;
+        self.shapes.last = Some((at, elems, set.clone()));
+        Ok(set)
     }
 }

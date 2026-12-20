@@ -272,8 +272,8 @@ fn arc_wall_opening_is_cut_in_section() {
     let w = arc_wall(5.0, 5.2, 0.0, 90.0, 1.0);
     let door = vec![vec![ArcVoid {
         c: v2(0.0, 0.0),
-        r0: ray(30.0),
-        r1: ray(40.0),
+        dir: ray(35.0),
+        width: 2.0 * 5.1 * 5f64.to_radians().sin(),
         z0: 0.0,
         z1: 2.1,
     }]];
@@ -364,7 +364,7 @@ fn the_grid_hides_what_a_search_through_all_faces_hides() {
     let boxes: usize = faces.iter().map(|f| { let (a, b, c, d) = grid.span(f.bb); (c - a + 1) * (d - b + 1) }).sum();
     assert!(held * 3 < boxes * 2, "{held} cell entries of {boxes} by the boxes");
     let bb = [grid.x0, grid.y0, grid.x0 + grid.cw * grid.nx as f64, grid.y0 + grid.ch * grid.ny as f64];
-    let one = Grid { x0: bb[0], y0: bb[1], cw: bb[2] - bb[0], ch: bb[3] - bb[1], nx: 1, ny: 1, cells: vec![(0..faces.len() as u32).collect()] };
+    let one = Grid { x0: bb[0], y0: bb[1], cw: bb[2] - bb[0], ch: bb[3] - bb[1], nx: 1, ny: 1, cells: vec![(0..faces.len() as u32).collect()], wide: vec![] };
     let by_grid = Occluders { faces: faces.clone(), grid: Some(grid) };
     let by_all = Occluders { faces, grid: Some(one) };
     let mut hidden = 0;
@@ -375,4 +375,31 @@ fn the_grid_hides_what_a_search_through_all_faces_hides() {
         hidden += usize::from(seen < (b - a).len() - 1e-6);
     }
     assert!(hidden > 50, "{hidden} edges partly hidden");
+}
+
+/// Faces as large as a view kilometres wide fill no cells: the grid holds a few entries per face,
+/// and what each edge sees is the same as through a search of every face.
+#[test]
+fn faces_across_the_whole_view_fill_no_cells() {
+    let f = Frame { o: v2(0.0, 0.0), u: v2(1.0, 0.0), far: None, cut: false };
+    let mut faces = vec![];
+    for k in 0..200 {
+        let (x, d) = (k as f64 * 0.5, 1.0 + k as f64 * 0.01);
+        let p = [v3(x, d, 0.0), v3(x + 0.3, d, 0.0), v3(x + 0.3, d, 3.0), v3(x, d, 3.0)];
+        faces.extend(tri_face(&[p[0], p[1], p[2]], &f));
+        faces.extend(tri_face(&[p[0], p[2], p[3]], &f));
+    }
+    let big = [v3(-1e5, 50.0, -1e5), v3(1e5, 50.0, -1e5), v3(1e5, 50.0, 1e5), v3(-1e5, 50.0, 1e5)];
+    // one winding faces the view, the other is dropped
+    for t in [[big[0], big[1], big[2]], [big[0], big[2], big[3]], [big[0], big[2], big[1]], [big[0], big[3], big[2]]] {
+        faces.extend(tri_face(&t, &f));
+    }
+    let grid = Grid::new(&faces);
+    let held: usize = grid.cells.iter().map(Vec::len).sum();
+    assert!(grid.wide.len() == 2 && held < 50 * faces.len(), "{held} entries, {} wide", grid.wide.len());
+    let all = Grid { x0: grid.x0, y0: grid.y0, cw: grid.cw * grid.nx as f64, ch: grid.ch * grid.ny as f64, nx: 1, ny: 1, cells: vec![(0..faces.len() as u32).collect()], wide: vec![] };
+    let (by_grid, by_all) = (Occluders { faces: faces.clone(), grid: Some(grid) }, Occluders { faces, grid: Some(all) });
+    for (a, b) in [(v2(-1e4, 1.0), v2(1e4, 1.0)), (v2(10.0, -5.0), v2(10.0, 5.0)), (v2(0.1, 1.0), v2(90.0, 2.0))] {
+        assert_eq!(by_grid.visible(a, b, 60.0, 60.0), by_all.visible(a, b, 60.0, 60.0), "{a:?} {b:?}");
+    }
 }

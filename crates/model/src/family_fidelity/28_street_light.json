@@ -1,0 +1,178 @@
+{
+ "request": "Street light standing on the ground (z = 0): round galvanised steel pole of 100 mm diameter and 5000 mm height at the origin, one horizontal arm of 60 mm diameter and 1200 mm length along +x from the pole axis, its axis 50 mm below the pole top (z = 4950). At the arm end a die-cast aluminium luminaire head of 600 long (x), 250 wide (y) and 120 high, centred on the arm end (x = 1200), hanging directly under the arm (head top touching the arm underside). Pole height is the parameter, 6000 mm as a second type.",
+ "expect": {
+  "size": [
+   1550,
+   250,
+   5000
+  ],
+  "parts": {
+   "pole": {
+    "count": 1,
+    "each": [
+     100,
+     100,
+     5000
+    ],
+    "material": "steel"
+   },
+   "arm": {
+    "count": 1,
+    "each": [
+     60,
+     60,
+     1200
+    ]
+   },
+   "head": {
+    "count": 1,
+    "each": [
+     120,
+     250,
+     600
+    ],
+    "material": "alumin",
+    "side": "+x"
+   }
+  },
+  "touch": [
+   [
+    "arm",
+    "pole"
+   ],
+   [
+    "head",
+    "arm"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "PoleH": 6000
+    },
+    "size": [
+     1550,
+     250,
+     6000
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Street light",
+  "category": "lighting",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "PoleH",
+    "type": "length",
+    "default": 5000,
+    "min": 3000,
+    "max": 12000
+   },
+   {
+    "name": "PoleD",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "ArmL",
+    "type": "length",
+    "default": 1200
+   },
+   {
+    "name": "ArmD",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "HeadL",
+    "type": "length",
+    "default": 600
+   },
+   {
+    "name": "HeadW",
+    "type": "length",
+    "default": 250
+   },
+   {
+    "name": "HeadH",
+    "type": "length",
+    "default": 120
+   },
+   {
+    "name": "Pole",
+    "type": "material",
+    "default": "Galvanised steel"
+   },
+   {
+    "name": "Head",
+    "type": "material",
+    "default": "Die-cast aluminium"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Pole",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "PoleD/2"
+     ]
+    },
+    "z": [
+     0,
+     "PoleH"
+    ],
+    "mat": "Pole"
+   },
+   {
+    "name": "Arm",
+    "extrude": {
+     "circle": [
+      0,
+      "PoleH-50mm",
+      "ArmD/2"
+     ]
+    },
+    "z": [
+     0,
+     "ArmL"
+    ],
+    "mat": "Pole",
+    "dir": "x"
+   },
+   {
+    "name": "Head",
+    "extrude": {
+     "rect": [
+      "ArmL-HeadL/2",
+      "-HeadW/2",
+      "ArmL+HeadL/2",
+      "HeadW/2"
+     ]
+    },
+    "z": [
+     "PoleH-50mm-ArmD/2-HeadH",
+     "PoleH-50mm-ArmD/2"
+    ],
+    "mat": "Head"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "PoleH"
+   ],
+   "rows": {
+    "5000": [
+     5000
+    ],
+    "6000": [
+     6000
+    ]
+   }
+  }
+ }
+}

@@ -245,7 +245,7 @@ impl XlsxJob {
         #[cfg(test)]
         let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
         // the worker reads a copy of the model and writes only the book: the model is untouched
-        let spawned = crate::jobs::spawn_guarded("xl-export", move || {
+        let spawned = crate::jobs::spawn_or_later("xl-export", move || {
             let _held = held;
             // the book's own unit system comes in `u`
             let _look = crate::units::Look { units: crate::units::active_units(), ..look }.enter();
@@ -257,7 +257,7 @@ impl XlsxJob {
                 fn drop(&mut self) {
                     if let Some(db) = self.0.take() {
                         for suffix in ["", "-wal", "-shm", "-journal"] {
-                            let _ = std::fs::remove_file(format!("{db}{suffix}"));
+                            let _ = ddc_model::fs::remove_file(format!("{db}{suffix}"));
                         }
                     }
                 }
@@ -399,7 +399,7 @@ impl BookId {
 fn content_hash(path: &Path) -> Option<u64> {
     use std::hash::Hasher;
     use std::io::Read;
-    let mut f = std::fs::File::open(path).ok()?;
+    let mut f = ddc_model::fs::File::open(path).ok()?;
     let mut h = std::collections::hash_map::DefaultHasher::new();
     let mut buf = vec![0u8; 1 << 16];
     loop {
@@ -526,7 +526,7 @@ fn place(
 ) -> Outcome {
     // replacing the book itself: an unreadable book would lose the user's own columns and sheets
     if from == dest {
-        if let Err(e) = std::fs::File::open(dest) {
+        if let Err(e) = ddc_model::fs::File::open(dest) {
             return Outcome::Failed(e.to_string());
         }
     }
@@ -547,7 +547,7 @@ fn place(
     impl Drop for PartGuard<'_> {
         fn drop(&mut self) {
             if !self.1.get() {
-                let _ = std::fs::remove_file(self.0);
+                let _ = ddc_model::fs::remove_file(self.0);
             }
         }
     }
@@ -561,7 +561,7 @@ fn place(
         }
         Ok(f) if !had_part => {
             drop(f);
-            let _ = std::fs::remove_file(&part);
+            let _ = ddc_model::fs::remove_file(&part);
         }
         _ => {}
     }
@@ -572,13 +572,13 @@ fn place(
     // read on this worker thread right after the export, whatever its result
     let lost = xlsx::take_lost_cells().cells;
     if let Err(e) = wrote {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
         return if e == xlsx::CANCELLED { Outcome::Cancelled } else { Outcome::Failed(e) };
     }
     // the write ended at 1.0; the check goes on from there and reports 1 + its fraction
     stage.store(2, Ordering::Relaxed);
     if cancel.load(Ordering::Relaxed) {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
         return Outcome::Cancelled;
     }
     mid_write();
@@ -586,7 +586,7 @@ fn place(
     // loss check reads it and again right before it is replaced
     let changed = || BookId::of(dest) != seen;
     if changed() {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
         return Outcome::Failed(BOOK_CHANGED.into());
     }
     // one policy for every loss: dropped sheets, user cells of removed rows (reported, never
@@ -615,7 +615,7 @@ fn place(
             Err(e) => Some(e.clone()),
         };
         if let Some(e) = refused {
-            let _ = std::fs::remove_file(&part);
+            let _ = ddc_model::fs::remove_file(&part);
             return Outcome::Failed(e);
         }
         // confirmed: the old book is kept whole beside the new one
@@ -626,7 +626,7 @@ fn place(
     let hook = super::xlsx_export_verify::gate(cancel, progress);
     let verdict = super::xlsx_export_verify::check_hooked(model, &part, dest, &opts.kept, &notes, Some(hook));
     if let Err(f) = verdict {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
         return match f {
             super::xlsx_export_verify::Fault::Cancelled => Outcome::Cancelled,
             f => Outcome::Failed(f.text()),
@@ -634,12 +634,12 @@ fn place(
     }
     progress.fetch_max(2.0f32.to_bits(), Ordering::Relaxed);
     if cancel.load(Ordering::Relaxed) {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
         return Outcome::Cancelled;
     }
     stage.store(3, Ordering::Relaxed);
     if changed() {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
         return Outcome::Failed(BOOK_CHANGED.into());
     }
     if !aside {
@@ -647,7 +647,7 @@ fn place(
             Ok(()) => Outcome::Done,
             Err(e) => {
                 // the book was opened elsewhere meanwhile: the part goes, the old book stays
-                let _ = std::fs::remove_file(&part);
+                let _ = ddc_model::fs::remove_file(&part);
                 Outcome::Failed(super::xlsx_owner::failed_at(dest, &e))
             }
         };
@@ -655,14 +655,14 @@ fn place(
     // the old book is moved aside, never overwritten; a book written beside it leaves it as is
     // the part is on the disk before the old book moves
     if let Err(e) = ddc_io::fsutil::sync_file(&part) {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
         return Outcome::Failed(e.to_string());
     }
     let replacing = from == dest;
     let old = if replacing { backup_of(dest) } else { from.to_path_buf() };
     if replacing {
-        if let Err(e) = std::fs::rename(dest, &old) {
-            let _ = std::fs::remove_file(&part);
+        if let Err(e) = ddc_model::fs::rename(dest, &old) {
+            let _ = ddc_model::fs::remove_file(&part);
             return Outcome::Failed(super::xlsx_owner::failed_at(dest, &e));
         }
     }
@@ -670,11 +670,11 @@ fn place(
         Ok(()) => Outcome::Dropped { names: dropped, lost, old },
         Err(e) => {
             // a failed move back keeps both files; the next Sync offers them (xlsx_recover)
-            if replacing && (dest.exists() || std::fs::rename(&old, dest).is_err()) {
+            if replacing && (dest.exists() || ddc_model::fs::rename(&old, dest).is_err()) {
                 part_guard.1.set(true);
                 return Outcome::Failed(super::xlsx_recover::not_restored(&old));
             }
-            let _ = std::fs::remove_file(&part);
+            let _ = ddc_model::fs::remove_file(&part);
             Outcome::Failed(super::xlsx_owner::failed_at(dest, &e))
         }
     }

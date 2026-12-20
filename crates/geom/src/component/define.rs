@@ -68,20 +68,35 @@ pub enum ProfileDef {
     /// `superellipse(cx, cy, rx, ry, n)`, `egg(cx, cy, width, length, k)`, and the hollow
     /// `ring(cx, cy, r_out, r_in)` and `frame(x0, y0, x1, y1, wall)`.
     Curve(String, Vec<String>),
+    /// `poly` with arcs and curves: its arguments as in the text (`outline`).
+    Line(Vec<String>),
+    /// A line of text and cx, cy, height[, width] (`letters`).
+    Letters(String, Vec<String>),
 }
 
 /// Named outlines a definition may use, with their value counts.
-pub const CURVES: [(&str, usize); 6] =
-    [("ellipse", 4), ("rrect", 5), ("superellipse", 5), ("egg", 5), ("ring", 4), ("frame", 5)];
+pub const CURVES: [(&str, usize); 7] =
+    [("ngon", 4), ("ellipse", 4), ("rrect", 5), ("superellipse", 5), ("egg", 5), ("ring", 4), ("frame", 5)];
+
+/// How the outline of a sweep changes on the way (`sweep::Vary`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct VaryDef {
+    pub more: Vec<ProfileDef>,
+    pub at: Vec<String>,
+    pub scale: Vec<String>,
+    pub twist: Option<String>,
+    pub upright: bool,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormShape {
     Extrude { profile: ProfileDef, dir: Axis, from: String, to: String },
     /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
     Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
-    Sweep { profile: ProfileDef, path: Vec<[String; 3]> },
+    /// `path`: coordinates, three for a point, and the items of `outline`.
+    Sweep { profile: ProfileDef, path: Vec<String>, vary: VaryDef },
     Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String, dir: Axis },
-    /// Outlines at heights along `dir` (same vertex count), joined in order.
+    /// Outlines at heights along `dir`, joined in order.
     Loft { sections: Vec<ProfileDef>, at: Vec<String>, dir: Axis },
 }
 
@@ -90,9 +105,13 @@ pub struct FormDef {
     pub name: String,
     pub shape: FormShape,
     pub void: bool,
+    /// What a void cuts (`Solid::cuts`); empty: the rule of the host.
+    pub cuts: Vec<String>,
+    /// The body this one lies in on purpose (`Solid::inside`).
+    pub inside: Option<String>,
     /// Material parameter name.
     pub material: Option<String>,
-    /// Repeat clauses as in the text: `grid(2, 4, 100mm, 80mm)`, `array(..)`, `polar(..)`.
+    /// Placement clauses as in the text (`repeat::WORDS`): `grid(2, 4, 100mm, 80mm)`, `mirror(x, 0)`.
     pub pattern: Option<String>,
     /// Levels of detail the part shows at (`coarse`, `medium`, `fine`); empty: all of them. A
     /// form shown only when coarse stands in for finer parts and is not counted in volume.
@@ -111,7 +130,8 @@ pub struct FormDef {
     /// of every path corner.
     pub round: Vec<String>,
     /// Extrude and loft: hollow with this wall, open at the top (a basin, a bowl, a tray).
-    pub shell: Option<String>,
+    /// `[wall]` or `[wall, floor]`, floor 0 for a tube.
+    pub shell: Vec<String>,
     /// Extrude: edges of both ends cut straight by this much (a formula), a bevel.
     pub chamfer: Option<String>,
 }
@@ -123,14 +143,41 @@ pub struct SymDef {
     /// `line(x0, y0, x1, y1)`, `arc(cx, cy, r, a0, a1)`, `circle(cx, cy, r)`, `rect(x0, y0, x1, y1)`.
     pub shape: String,
     pub args: Vec<String>,
-    /// Polyline points for `poly` (open) and `loop` (closed).
-    pub points: Vec<[String; 2]>,
+    /// Polyline points for `poly` (open) and `loop` (closed): two values each, or items of `outline`.
+    pub points: Vec<String>,
     pub detail: Vec<String>,
+    pub visible: Option<String>,
+    /// Placement clauses as of a form.
+    pub pattern: Option<String>,
+}
+
+/// Parts that turn, mirror and repeat together (`group` lines).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroupDef {
+    pub name: String,
+    /// Forms, nests, named symbols and other groups.
+    pub parts: Vec<String>,
+    /// Placement clauses: `turn(Open, Hinge, 0) mirror(x, 0)`.
+    pub pattern: String,
     pub visible: Option<String>,
 }
 
 /// Symbol shapes with their value counts (0: a point list).
-pub const SYMBOLS: [(&str, usize); 6] = [("line", 4), ("arc", 5), ("circle", 3), ("rect", 4), ("poly", 0), ("loop", 0)];
+pub const SYMBOLS: [(&str, usize); 13] = [
+    ("line", 4),
+    ("arc", 5),
+    ("circle", 3),
+    ("rect", 4),
+    ("poly", 0),
+    ("loop", 0),
+    ("ellipse", 4),
+    ("rrect", 5),
+    ("superellipse", 5),
+    ("egg", 5),
+    ("ngon", 4),
+    ("ring", 4),
+    ("frame", 5),
+];
 
 /// Network connection: kind pipe, duct, cable_tray or conduit; system and side optional.
 #[derive(Clone, Debug, PartialEq)]
@@ -176,6 +223,7 @@ pub struct FamilyDef {
     pub families: Vec<FamilyDef>,
     /// Placed nested families (`nest` lines).
     pub nests: Vec<NestDef>,
+    pub groups: Vec<GroupDef>,
 }
 
 /// What a nest places: a nested family (and optional type), or the type a familytype
@@ -195,6 +243,8 @@ pub struct NestDef {
     pub rot: Option<String>,
     /// Nested parameter and its expression over the parent's names; a text literal is quoted.
     pub set: Vec<(String, String)>,
+    /// Placement clauses as of a form, after `at` and `rot`.
+    pub pattern: Option<String>,
 }
 
 /// Refusal a program can act on: JSON-pointer-like path into the definition, stable code,
@@ -318,7 +368,8 @@ impl FamilyDef {
             .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())))
             .chain(self.connectors.iter().enumerate().map(|(i, c)| (format!("/connectors/{i}"), c.name.as_str())))
             .chain(self.symbols.iter().enumerate().filter_map(|(i, s)| Some((format!("/symbols/{i}"), s.name.as_deref()?))))
-            .chain(self.nests.iter().enumerate().map(|(i, x)| (format!("/nests/{i}"), x.name.as_str())));
+            .chain(self.nests.iter().enumerate().map(|(i, x)| (format!("/nests/{i}"), x.name.as_str())))
+            .chain(self.groups.iter().enumerate().map(|(i, x)| (format!("/groups/{i}"), x.name.as_str())));
         for (path, n) in names {
             if !ident(n) {
                 return Err(rej(path, "invalid", format!("name '{n}' is not an identifier")));
@@ -372,7 +423,7 @@ impl FamilyDef {
                 (format!("/connectors/{i}"), v)
             }))
             .chain(self.symbols.iter().enumerate().map(|(i, s)| {
-                let v: Vec<&str> = s.args.iter().chain(s.points.iter().flatten()).map(|s| s.as_str()).collect();
+                let v: Vec<&str> = s.args.iter().chain(&s.points).map(|s| s.as_str()).collect();
                 (format!("/symbols/{i}"), v)
             }))
             .chain(self.nests.iter().enumerate().flat_map(|(i, n)| {
@@ -427,10 +478,16 @@ impl FamilyDef {
                 let m = "round is [r] or [first, last] on extrude and loft; bend is one radius on a sweep";
                 return Err(rej(format!("/forms/{i}/round"), "invalid", m));
             }
-            if f.shell.is_some() && !rounds {
+            if f.shell.len() > 2 {
+                return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell is a wall or [wall, floor]; floor 0 opens both ends"));
+            }
+            if !f.shell.is_empty() && !rounds {
                 return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell hollows an extrude or a loft only"));
             }
-            if f.void && (f.shell.is_some() || (!f.round.is_empty() && rounds)) {
+            if !f.cuts.is_empty() && !f.void {
+                return Err(rej(format!("/forms/{i}/cuts"), "invalid", "cuts names what a void cuts: add \"void\": true"));
+            }
+            if f.void && (!f.shell.is_empty() || (!f.round.is_empty() && rounds)) {
                 return Err(rej(format!("/forms/{i}/void"), "invalid", "a void is a plain body: no round or shell"));
             }
             if let FormShape::Loft { sections, at, .. } = &f.shape {
@@ -446,9 +503,9 @@ impl FamilyDef {
         for (i, s) in self.symbols.iter().enumerate() {
             let path = format!("/symbols/{i}");
             let Some((_, n)) = SYMBOLS.iter().find(|(k, _)| *k == s.shape) else {
-                return Err(rej(path, "invalid", "a symbol is line, arc, circle, rect, poly or loop"));
+                return Err(rej(path, "invalid", "a symbol is line, arc, circle, rect, poly, loop, ellipse, rrect, superellipse, egg, ngon, ring or frame"));
             };
-            if *n != s.args.len() || (*n == 0) != (s.points.len() >= 2) {
+            if *n != s.args.len() || (*n == 0) != (s.points.len() >= 4 || s.points.iter().any(|p| p.contains('('))) {
                 let m = match n {
                     0 => format!("{} needs 2 or more points", s.shape),
                     n => format!("{} needs {n} values", s.shape),
@@ -489,6 +546,24 @@ impl FamilyDef {
             }
             if let Some((k, _)) = n.set.iter().find(|(k, _)| !ident(k)) {
                 return Err(rej(format!("{path}/set/{k}"), "invalid", format!("'{k}' is not a parameter name")));
+            }
+        }
+        let of = |k: &str, i: usize, c: &str| (format!("/{k}/{i}/pattern"), c.to_string());
+        let forms = self.forms.iter().enumerate().filter_map(|(i, x)| Some(of("forms", i, x.pattern.as_ref()?)));
+        let symbols = self.symbols.iter().enumerate().filter_map(|(i, x)| Some(of("symbols", i, x.pattern.as_ref()?)));
+        let nests = self.nests.iter().enumerate().filter_map(|(i, x)| Some(of("nests", i, x.pattern.as_ref()?)));
+        let groups = self.groups.iter().enumerate().map(|(i, x)| of("groups", i, &x.pattern));
+        for (path, c) in forms.chain(symbols).chain(nests).chain(groups) {
+            if !line_safe(&c) {
+                return Err(rej(path, "invalid", "pattern is one line of clauses"));
+            }
+        }
+        for (i, g) in self.groups.iter().enumerate() {
+            if g.parts.is_empty() || !g.parts.iter().all(|p| ident(p)) {
+                return Err(rej(format!("/groups/{i}/parts"), "invalid", "parts is a list of the names that move together"));
+            }
+            if g.visible.as_ref().is_some_and(|v| !line_safe(v) || !balanced_expr(v)) {
+                return Err(rej(format!("/groups/{i}/visible"), "invalid", "visible must be one balanced line"));
             }
         }
         let mut kids: Vec<&str> = vec![];
@@ -594,9 +669,12 @@ impl FamilyDef {
             }
             let body = match s.points.is_empty() {
                 true => s.args.iter().map(|a| a.trim()).collect::<Vec<_>>().join(", "),
-                false => join(&s.points),
+                false => flat(&s.points),
             };
             l.push_str(&format!(" {}({body})", s.shape));
+            if let Some(p) = &s.pattern {
+                l.push_str(&format!(" {}", p.trim()));
+            }
             if !s.detail.is_empty() {
                 l.push_str(&format!(" show({})", s.detail.join(", ")));
             }
@@ -648,7 +726,16 @@ impl FamilyDef {
                 let s: Vec<String> = n.set.iter().map(|(k, v)| format!("{k} = {}", v.trim())).collect();
                 l.push_str(&format!(" set({})", s.join(", ")));
             }
+            if let Some(p) = &n.pattern {
+                l.push_str(&format!(" {}", p.trim()));
+            }
             out.push((l, format!("/nests/{i}")));
+        }
+        for (i, g) in self.groups.iter().enumerate() {
+            out.push((format!("group {} parts({}) {}", g.name, g.parts.join(", "), g.pattern.trim()), format!("/groups/{i}")));
+            if let Some(v) = &g.visible {
+                out.push((format!("visible {} {}", g.name, v.trim()), format!("/groups/{i}/visible")));
+            }
         }
         for (i, c) in self.families.iter().enumerate() {
             let path = format!("/families/{i}");
@@ -712,6 +799,10 @@ fn dir_clause(d: Axis) -> &'static str {
     }
 }
 
+fn flat(v: &[String]) -> String {
+    v.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", ")
+}
+
 fn join<const N: usize>(v: &[[String; N]]) -> String {
     v.iter()
         .map(|p| p.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", "))
@@ -725,7 +816,9 @@ impl ProfileDef {
             ProfileDef::Rect(a) => format!("rect({})", join(std::slice::from_ref(a))),
             ProfileDef::Circle(a) => format!("circle({})", join(std::slice::from_ref(a))),
             ProfileDef::Poly(p) => format!("poly({})", join(p)),
-            ProfileDef::Curve(n, a) => format!("{n}({})", a.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", ")),
+            ProfileDef::Curve(n, a) => format!("{n}({})", flat(a)),
+            ProfileDef::Line(a) => format!("poly({})", flat(a)),
+            ProfileDef::Letters(t, a) => format!("letters(\"{}\", {})", t.replace(['"', '\n', '\r'], " "), flat(a)),
         }
     }
     fn exprs(&self) -> Vec<&str> {
@@ -733,7 +826,7 @@ impl ProfileDef {
             ProfileDef::Rect(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Circle(a) => a.iter().map(|s| s.as_str()).collect(),
             ProfileDef::Poly(p) => p.iter().flatten().map(|s| s.as_str()).collect(),
-            ProfileDef::Curve(_, a) => a.iter().map(|s| s.as_str()).collect(),
+            ProfileDef::Curve(_, a) | ProfileDef::Line(a) | ProfileDef::Letters(_, a) => a.iter().map(|s| s.as_str()).collect(),
         }
     }
 }
@@ -761,8 +854,22 @@ impl FormDef {
                     Axis::Z => "",
                 }
             ),
-            FormShape::Sweep { profile, path } => {
-                format!("sweep {} {} path({})", self.name, profile.text(), join(path))
+            FormShape::Sweep { profile, path, vary } => {
+                let mut l = format!("sweep {} {}", self.name, profile.text());
+                vary.more.iter().for_each(|p| l.push_str(&format!(" {}", p.text())));
+                l.push_str(&format!(" path({})", flat(path)));
+                for (w, v) in [("at", &vary.at), ("scale", &vary.scale)] {
+                    if !v.is_empty() {
+                        l.push_str(&format!(" {w}({})", flat(v)));
+                    }
+                }
+                if let Some(t) = &vary.twist {
+                    l.push_str(&format!(" twist({})", t.trim()));
+                }
+                if vary.upright {
+                    l.push_str(" upright");
+                }
+                l
             }
             FormShape::Blend { bottom, top, from, to, dir } => format!(
                 "blend {} {} {} z({}, {}){}",
@@ -784,11 +891,17 @@ impl FormDef {
         if !self.round.is_empty() {
             s.push_str(&format!(" round({})", self.round.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
         }
-        if let Some(t) = &self.shell {
-            s.push_str(&format!(" shell({})", t.trim()));
+        if !self.shell.is_empty() {
+            s.push_str(&format!(" shell({})", self.shell.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
+        }
+        if let Some(n) = &self.inside {
+            s.push_str(&format!(" inside({n})"));
         }
         if self.void {
             s.push_str(" void");
+            if !self.cuts.is_empty() {
+                s.push_str(&format!(" cuts({})", self.cuts.join(", ")));
+            }
         } else if self.detail == ["coarse"] {
             // a coarse-only form stands in for the finer parts: drawn, not counted twice
             s.push_str(" alt");
@@ -841,9 +954,11 @@ impl FormDef {
                 v.push(angle.as_str());
                 v
             }
-            FormShape::Sweep { profile, path } => {
+            FormShape::Sweep { profile, path, vary } => {
                 let mut v = profile.exprs();
-                v.extend(path.iter().flatten().map(|s| s.as_str()));
+                vary.more.iter().for_each(|p| v.extend(p.exprs()));
+                v.extend(vary.at.iter().chain(&vary.scale).chain(&vary.twist).map(|s| s.as_str()));
+                v.extend(path.iter().map(|s| s.as_str()));
                 v
             }
             FormShape::Blend { bottom, top, from, to, .. } => {
@@ -883,6 +998,7 @@ fn reject(d: &FamilyDef, paths: &[String], e: &FamilyError) -> Rejection {
             .or_else(|| d.forms.iter().position(|x| x.name == n).map(|i| format!("/forms/{i}")))
             .or_else(|| d.connectors.iter().position(|x| x.name == n).map(|i| format!("/connectors/{i}")))
             .or_else(|| d.nests.iter().position(|x| x.name == n).map(|i| format!("/nests/{i}")))
+            .or_else(|| d.groups.iter().position(|x| x.name == n).map(|i| format!("/groups/{i}")))
     };
     match e {
         FamilyError::Parse { line, msg } => rej(
@@ -992,7 +1108,10 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
             }
         }
     }
-    for (i, p) in ports.iter().enumerate() {
+    for p in &ports {
+        // a copy in a group answers for the connector it is a copy of
+        let of = |c: &str| p.name.strip_prefix(c).is_some_and(|t| t.is_empty() || t.strip_prefix('_').is_some_and(|n| n.parse::<usize>().is_ok()));
+        let i = f.connectors.iter().position(|c| c.name == p.name).or_else(|| f.connectors.iter().position(|c| of(&c.name))).unwrap_or(0);
         let path = format!("/connectors/{i}");
         let bad = |m: String| Err(rej(&path, "connector", format!("{what}: connector {}: {m}", p.name)));
         if !(p.size.is_finite() && p.size > 0.0) {

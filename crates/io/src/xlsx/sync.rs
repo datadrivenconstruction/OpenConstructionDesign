@@ -20,7 +20,7 @@ pub struct Stamp {
 
 impl Stamp {
     pub fn of(path: &Path) -> Option<Stamp> {
-        let m = std::fs::metadata(path).ok()?;
+        let m = ddc_model::fs::metadata(path).ok()?;
         Some(Stamp {
             mtime: ddc_model::wtime::modified(&m).ok(),
             len: m.len(),

@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "مفترض: {values}.",
+ "ai.assumed.dead": "التشطيبات {v} kN/m²",
+ "ai.assumed.live": "الحمل الحي {v} kN/m²",
+ "ai.assumed.roof": "السقف {v} kN/m²",
+ "ai.assumed.prelim": "بدون أحمال الرياح أو الزلازل أو الرافعات. أولي، يجب أن يراجعه مهندس."
+}

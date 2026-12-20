@@ -57,7 +57,9 @@ fn xf_geom(f: &Family) -> Geom {
 }
 
 /// Derived caches and bookkeeping that undo does not own.
-const SKIP_TABLES: [&str; 10] = [
+const SKIP_TABLES: [&str; 12] = [
+    "host_cut",
+    "opening_shape",
     "mesh_proto",
     "mesh_geo",
     "mesh_epoch",

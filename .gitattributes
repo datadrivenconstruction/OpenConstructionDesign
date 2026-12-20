@@ -6,3 +6,5 @@
 *.fam text eol=lf
 
 crates/model/data/gltf/** -text
+# the family language reference is embedded in prompts: its token count must not depend on the platform
+crates/ai/data/family_dsl.md text eol=lf

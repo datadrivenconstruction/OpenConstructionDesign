@@ -1,0 +1,222 @@
+{
+ "request": "Pendant lamp for a ceiling (soffit at z = 0, everything hangs below): a round canopy of 100 mm diameter and 20 mm thickness at the soffit, a textile cable of 6 mm diameter hanging 1000 mm below the canopy underside, and at the cable end a spun brass shade modelled as a solid cone frustum, 400 mm bottom diameter, 80 mm top diameter, 250 mm high, its top at the cable end. Inside the shade bottom an opal glass bulb of 60 mm diameter and 80 mm height, starting 20 mm above the shade lower edge. The drop is the parameter; 1500 as a second type.",
+ "expect": {
+  "size": [
+   400,
+   400,
+   1270
+  ],
+  "parts": {
+   "canopy": {
+    "count": 1,
+    "each": [
+     20,
+     100,
+     100
+    ]
+   },
+   "cable": {
+    "count": 1,
+    "each": [
+     6,
+     6,
+     1000
+    ]
+   },
+   "shade": {
+    "count": 1,
+    "each": [
+     250,
+     400,
+     400
+    ],
+    "material": "brass"
+   },
+   "bulb": {
+    "count": 1,
+    "each": [
+     60,
+     60,
+     80
+    ],
+    "material": "glass"
+   }
+  },
+  "touch": [
+   [
+    "canopy",
+    "cable"
+   ],
+   [
+    "cable",
+    "shade"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Drop": 1500
+    },
+    "size": [
+     400,
+     400,
+     1770
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Pendant lamp",
+  "category": "lighting",
+  "host": "ceiling",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Drop",
+    "type": "length",
+    "default": 1000,
+    "min": 300,
+    "max": 3000
+   },
+   {
+    "name": "ShadeD",
+    "type": "length",
+    "default": 400
+   },
+   {
+    "name": "ShadeH",
+    "type": "length",
+    "default": 250
+   },
+   {
+    "name": "CanopyD",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "CanopyT",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "CableD",
+    "type": "length",
+    "default": 6
+   },
+   {
+    "name": "BulbD",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "BulbL",
+    "type": "length",
+    "default": 80
+   },
+   {
+    "name": "Shade",
+    "type": "material",
+    "default": "Spun brass"
+   },
+   {
+    "name": "Cable",
+    "type": "material",
+    "default": "Black textile"
+   },
+   {
+    "name": "Bulb",
+    "type": "material",
+    "default": "Opal glass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Canopy",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "CanopyD/2"
+     ]
+    },
+    "z": [
+     "-CanopyT",
+     0
+    ],
+    "mat": "Shade"
+   },
+   {
+    "name": "Cable",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "CableD/2"
+     ]
+    },
+    "z": [
+     "-CanopyT-Drop",
+     "-CanopyT"
+    ],
+    "mat": "Cable"
+   },
+   {
+    "name": "Shade",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       "-CanopyT-Drop-ShadeH"
+      ],
+      [
+       "ShadeD/2",
+       "-CanopyT-Drop-ShadeH"
+      ],
+      [
+       40,
+       "-CanopyT-Drop"
+      ],
+      [
+       0,
+       "-CanopyT-Drop"
+      ]
+     ]
+    },
+    "axis": [
+     0,
+     0
+    ],
+    "angle": "360deg",
+    "mat": "Shade"
+   },
+   {
+    "name": "Bulb",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "BulbD/2"
+     ]
+    },
+    "z": [
+     "-CanopyT-Drop-ShadeH+20",
+     "-CanopyT-Drop-ShadeH+20+BulbL"
+    ],
+    "mat": "Bulb"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Drop"
+   ],
+   "rows": {
+    "1000": [
+     1000
+    ],
+    "1500": [
+     1500
+    ]
+   }
+  }
+ }
+}

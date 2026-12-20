@@ -147,7 +147,7 @@ fn card(ui: &mut egui::Ui, th: &Theme, c: &Catalog, st: &LogoState, out: &mut Ve
             swatch(ui, th, right, pic, NIGHT, ON_NIGHT, &c.t("branding.on_dark"));
         }
     }
-    if resp.clicked() {
+    if resp.clicked() || crate::file_pick::ready("ui:logo") {
         out.push(Out::LogoPick);
     }
     ui.add_space(space::SM);
@@ -224,7 +224,7 @@ pub(super) fn pick(app: &mut EditorApp) {
     let dlg = crate::file_pick::Dlg::new()
         .set_title(c.t("branding.pick_title"))
         .add_filter(c.t("branding.filter"), &["png", "jpg", "jpeg"]);
-    if let Some(path) = dlg.pick_file() {
+    if let Some(path) = dlg.pick_file_for("ui:logo") {
         use_file(app, &path);
     }
 }

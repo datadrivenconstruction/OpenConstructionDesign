@@ -1,0 +1,234 @@
+{
+ "request": "Railing with square posts, stainless steel posts and black steel balusters, oak top rail. Three bays of 1000 mm post spacing: four posts of 50 x 50 x 950 mm (centred on y = 0, from the floor), total length 3050 over post outer edges (x centred). An oak top rail of 50 x 50 mm over the whole length sits on the posts (z 950 to 1000). In every bay a toe plate of 6 mm thickness and 100 mm height between two posts' inner faces, and nine round balusters of 10 mm diameter evenly spaced between the posts' inner faces (86 mm clear gaps, also at both ends), reaching from the top of the toe plate to the underside of the rail. The number of bays is the parameter; also a 2-bay type.",
+ "expect": {
+  "size": [
+   3050,
+   50,
+   1000
+  ],
+  "parts": {
+   "post": {
+    "count": 4,
+    "each": [
+     50,
+     50,
+     950
+    ],
+    "material": "stainless"
+   },
+   "rail": {
+    "count": 1,
+    "each": [
+     50,
+     50,
+     3050
+    ],
+    "material": "oak"
+   },
+   "toe": {
+    "count": 3,
+    "each": [
+     6,
+     100,
+     950
+    ]
+   },
+   "baluster": {
+    "count": 27,
+    "each": [
+     10,
+     10,
+     850
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "baluster",
+    "toe"
+   ],
+   [
+    "baluster",
+    "rail"
+   ],
+   [
+    "post",
+    "rail"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Bays": 2
+    },
+    "size": [
+     2050,
+     50,
+     1000
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Post and baluster railing",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Bays",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 10
+   },
+   {
+    "name": "Pitch",
+    "type": "length",
+    "default": 1000
+   },
+   {
+    "name": "PostS",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "PostH",
+    "type": "length",
+    "default": 950
+   },
+   {
+    "name": "RailH",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "ToeH",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "ToeT",
+    "type": "length",
+    "default": 6
+   },
+   {
+    "name": "BalD",
+    "type": "length",
+    "default": 10
+   },
+   {
+    "name": "BalN",
+    "type": "int",
+    "default": 9
+   },
+   {
+    "name": "Len",
+    "type": "length",
+    "formula": "Bays * Pitch + PostS"
+   },
+   {
+    "name": "Gap",
+    "type": "length",
+    "formula": "(Pitch - PostS - BalN * BalD) / (BalN + 1)"
+   },
+   {
+    "name": "PostMat",
+    "type": "material",
+    "default": "Stainless steel"
+   },
+   {
+    "name": "RailMat",
+    "type": "material",
+    "default": "Oak"
+   },
+   {
+    "name": "BalMat",
+    "type": "material",
+    "default": "Black steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Posts",
+    "extrude": {
+     "rect": [
+      "-Len/2",
+      "-PostS/2",
+      "-Len/2+PostS",
+      "PostS/2"
+     ]
+    },
+    "z": [
+     0,
+     "PostH"
+    ],
+    "mat": "PostMat",
+    "pattern": "array(Bays + 1, Pitch, 0mm, 0mm)"
+   },
+   {
+    "name": "TopRail",
+    "extrude": {
+     "rect": [
+      "-Len/2",
+      "-PostS/2",
+      "Len/2",
+      "PostS/2"
+     ]
+    },
+    "z": [
+     "PostH",
+     "PostH+RailH"
+    ],
+    "mat": "RailMat"
+   },
+   {
+    "name": "Toe",
+    "extrude": {
+     "rect": [
+      "-Len/2+PostS",
+      "-ToeT/2",
+      "-Len/2+Pitch",
+      "ToeT/2"
+     ]
+    },
+    "z": [
+     0,
+     "ToeH"
+    ],
+    "mat": "PostMat",
+    "pattern": "array(Bays, Pitch, 0mm, 0mm)"
+   },
+   {
+    "name": "Balusters",
+    "extrude": {
+     "circle": [
+      "-Len/2+PostS+Gap+BalD/2",
+      0,
+      "BalD/2"
+     ]
+    },
+    "z": [
+     "ToeH",
+     "PostH"
+    ],
+    "mat": "BalMat",
+    "pattern": "array(BalN, Gap + BalD, 0mm, 0mm) array(Bays, Pitch, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Bays"
+   ],
+   "rows": {
+    "3 bays": [
+     3
+    ],
+    "2 bays": [
+     2
+    ]
+   }
+  }
+ }
+}

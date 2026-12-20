@@ -117,6 +117,8 @@ const DERIVED: &[&str] = &[
     "comp_qty",
     "solid_qty",
     "solid_cut",
+    "host_cut",
+    "opening_shape",
     "solid_base",
     "mass_qty",
     "mass_cache",
@@ -298,6 +300,14 @@ pub(crate) struct Index {
     pub(crate) held: bool,
     /// An operation skipped its recompute while held: the next recompute covers its rows.
     pub(crate) owed: bool,
+    /// The change number the model was opened at: its derived tables are as its file has them.
+    opened: Option<u64>,
+    /// The derived tables are what this version computes ([`sealed`], or a full recompute).
+    trusted: bool,
+    /// `trusted` is being checked on a copy; till then the tables count as right.
+    checking: bool,
+    /// The last recompute was a full one: trusted once committed.
+    whole: bool,
     /// The open transaction's rows the last recompute took in (`changes::tx_mark`).
     mark: Option<(u64, usize)>,
     wall_level: HashMap<i64, i64>,
@@ -325,6 +335,7 @@ impl Index {
     pub(crate) fn promote(&mut self, head: u64) {
         if std::mem::take(&mut self.fresh) {
             self.head = Some(head);
+            self.trusted |= std::mem::take(&mut self.whole);
         }
     }
 
@@ -426,7 +437,7 @@ pub(crate) fn logged(
     tracker: &Mutex<Tracker>,
     idx: &mut Index,
 ) -> Result<Inv, Error> {
-    idx.fresh = false;
+    (idx.fresh, idx.whole) = (false, false);
     // the rows since `head` include those of operations that held their recompute back
     idx.owed = false;
     let covered = idx.mark.take();
@@ -435,6 +446,7 @@ pub(crate) fn logged(
         None => {
             tally(false);
             let _s = crate::perf::span("regen.full");
+            idx.whole = true;
             full_in(db, Some(&mut *idx), true)?
         }
         Some(since) => {
@@ -449,6 +461,7 @@ pub(crate) fn logged(
                 None => {
                     tally(false);
                     let _s = crate::perf::span("regen.full");
+                    idx.whole = true;
                     full_in(db, Some(&mut *idx), false)?
                 }
                 Some(p) => {
@@ -479,6 +492,8 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     if sync {
         crate::cuts::sync_walls(db)?;
     }
+    // openings cut by a shape are known before the walls are measured
+    let cutting = crate::host_voids::sync(db)?;
     let st = crate::perf::span("regen.full.walls");
     let levels = crate::walls::regenerate(db, None)?;
     drop(st);
@@ -508,6 +523,9 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     crate::shafts::regenerate(db)?;
     crate::stairs::regenerate(db)?;
     crate::components::regenerate(db)?;
+    if cutting {
+        crate::host_voids::sync(db)?;
+    }
     drop(st);
     let st = crate::perf::span("regen.full.solids");
     crate::solids::regenerate(db)?;
@@ -569,7 +587,8 @@ impl Plan {
     ) -> Result<Option<Plan>, Error> {
         // connection rows rebuild one by one whatever their number
         let n: usize = rows.iter().filter(|(t, _)| t.as_str() != "steel_conn").map(|(_, v)| v.len()).sum();
-        if n > MAX_ROWS || exists(db, "geom_join")? {
+        // a component that cuts its host couples them as a join does
+        if crate::host_voids::sync(db)? || n > MAX_ROWS || exists(db, "geom_join")? {
             return Ok(None);
         }
         let mut p = Plan::default();
@@ -932,6 +951,9 @@ fn rewrite_walls(db: &Connection, p: &Plan, idx: &mut Index) -> Result<Vec<Vec<W
     }
     let done: HashSet<i64> = out.iter().flatten().map(|l| l.0).collect();
     let mut hit = BTreeSet::new();
+    if !p.col_hits.is_empty() {
+        load_levels(db, idx, &p.col_hits)?;
+    }
     for (bb, zr) in &p.col_hits {
         for c in idx.levels.values() {
             let Some((eb, z0, z1)) = c.env else { continue };
@@ -966,24 +988,36 @@ fn rewrite_walls(db: &Connection, p: &Plan, idx: &mut Index) -> Result<Vec<Vec<W
     Ok(out)
 }
 
+/// Wall contributions of the levels a column in `hits` can reach that the index does not hold
+/// yet (a model opened without a full recompute).
+fn load_levels(db: &Connection, idx: &mut Index, hits: &[([f64; 4], (f64, f64))]) -> Result<(), Error> {
+    for (l, e) in crate::walls::levels(db)? {
+        if idx.levels.contains_key(&l) {
+            continue;
+        }
+        let (lo, hi): (Option<f64>, Option<f64>) = db
+            .prepare_cached("SELECT min(base_offset), max(base_offset+height) FROM wall WHERE level=?1")?
+            .query_row([l], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        // a sloped or stepped bottom or top may pass the row's own: a storey of slack
+        let (Some(lo), Some(hi)) = (lo.map(|z| e + z - 3.0), hi.map(|z| e + z + 3.0)) else { continue };
+        if hits.iter().any(|(_, z)| z.0 <= hi && lo <= z.1) {
+            let w = crate::walls::level_walls(db, l, e)?;
+            idx.levels.insert(
+                l,
+                LevelCache { env: envelope(&w.pieces), overlaps: !w.overlaps.is_empty(), pieces: w.pieces },
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Rows of derived tables: ordered, numbers are compared with a tolerance.
 type Snapshot = Vec<(&'static str, Vec<Vec<Value>>)>;
 
 fn snapshot(db: &Connection) -> Result<Snapshot, Error> {
     let mut out = vec![];
     for &t in DERIVED {
-        let Ok(mut st) = db.prepare(&format!("SELECT * FROM {t}")) else {
-            continue;
-        };
-        let n = st.column_count();
-        let mut rows: Vec<Vec<Value>> = st
-            .query_map([], |r| {
-                (0..n)
-                    .map(|i| r.get::<_, Value>(i))
-                    .collect::<rusqlite::Result<Vec<Value>>>()
-            })?
-            .collect::<Result<_, _>>()?;
-        rows.sort_by_cached_key(|r| r.iter().map(sort_key).collect::<Vec<String>>());
+        let Some(rows) = rows_of(db, t)? else { continue };
         out.push((t, rows));
     }
     Ok(out)
@@ -1028,6 +1062,215 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Option<String> {
         }
     }
     None
+}
+
+/// `PRAGMA user_version` of a file whose derived tables this version computed for its last
+/// journal row. A version that does not know the mark adds or takes back journal rows with every
+/// edit (each has a random `stamp`), so the mark no longer fits and the tables count as unknown.
+/// 0: never marked.
+fn sealed(db: &Connection) -> Result<i64, Error> {
+    let top = db
+        .prepare_cached("SELECT seq||' '||coalesce(stamp,0)||' '||length(inv) FROM op ORDER BY seq DESC LIMIT 1")?
+        .query_row([], |r| r.get::<_, String>(0))
+        .optional()?
+        .unwrap_or_default();
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for b in env!("CARGO_PKG_VERSION").bytes().chain([b' ']).chain(top.bytes()) {
+        h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+    }
+    Ok(((h ^ (h >> 32)) & 0x7fff_ffff).max(1) as i64)
+}
+
+/// `user_version` while rows wait for a recompute ([`crate::Model::hold_derived`]): whoever
+/// opens the file or a copy of it recomputes first ([`crate::Model::adopt_derived`]).
+const OWED: i64 = -1;
+
+fn stamp(db: &Connection) -> Result<i64, Error> {
+    Ok(db.prepare_cached("PRAGMA user_version")?.query_row([], |r| r.get(0))?)
+}
+
+fn set_stamp(db: &Connection, v: i64) -> Result<(), Error> {
+    if stamp(db)? != v {
+        db.execute_batch(&format!("PRAGMA user_version={v}"))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn is_sealed(db: &Connection) -> Result<bool, Error> {
+    Ok(stamp(db)? == sealed(db)?)
+}
+
+/// For a writer of the journal that leaves the rows of the model as they are.
+pub(crate) fn reseal(db: &Connection) -> Result<(), Error> {
+    set_stamp(db, sealed(db)?)
+}
+
+/// At the end of every operation and undo, after its journal row. `ran`: this transaction
+/// recomputed the derived tables.
+pub(crate) fn seal(db: &Connection, idx: &Index, ran: bool) -> Result<(), Error> {
+    if !ran && stamp(db)? == OWED {
+        return Ok(());
+    }
+    if idx.trusted || ran && idx.whole {
+        reseal(db)
+    } else if ran && stamp(db)? == OWED {
+        set_stamp(db, 0)
+    } else {
+        Ok(())
+    }
+}
+
+/// In the transaction of an operation that leaves its recompute for later.
+pub(crate) fn mark_owed(db: &Connection) -> Result<(), Error> {
+    set_stamp(db, OWED)
+}
+
+impl Index {
+    /// The index of a model as opened, without a recompute: owners of rows, slab extents and
+    /// bars. Wall contributions come level by level when an edit reaches them.
+    fn cold(db: &Connection, opened: u64) -> Result<Index, Error> {
+        let members = crate::structure::build_all(db)?.iter().map(|b| MemberRec::new(b, b.cut)).collect();
+        let mut idx = Index { head: Some(opened), ..Index::default() };
+        idx.rebuild(db, vec![], members, None)?;
+        load_slabs(&mut idx.slabs, db)?;
+        Ok(idx)
+    }
+}
+
+impl crate::Model {
+    /// Of a connection just opened: a recompute that an interrupted session owes is done now,
+    /// before anything reads the derived tables. Nothing owed: nothing is written.
+    pub(crate) fn adopt_derived(&mut self) -> Result<(), Error> {
+        if stamp(&self.db)? == OWED {
+            // a file that cannot be written still opens; the mark stays and the editor says it
+            if self.settle_in(true).is_err() {
+                self.regen.owed = true;
+            }
+            return Ok(());
+        }
+        self.regen.opened = Some(self.change_head());
+        self.regen.trusted = is_sealed(&self.db)?;
+        Ok(())
+    }
+
+    /// Before the first operation after opening: the index from the rows as they are, so the
+    /// operation recomputes its own neighbourhood and not the whole model. A model with other
+    /// changes or with tables of unknown origin is left to a full recompute.
+    pub(crate) fn cold_index(&mut self) -> Result<(), Error> {
+        if self.regen.head.is_some() || !(self.regen.trusted || self.regen.checking) {
+            return Ok(());
+        }
+        let Some(opened) = self.regen.opened else { return Ok(()) };
+        let clean = crate::changes::dirty(&self.tracker, opened).is_some_and(|r| r.keys().all(|t| unread(t)));
+        if !clean {
+            return Ok(());
+        }
+        let _s = crate::perf::span("regen.cold");
+        // rows no element can be built from: the full recompute reports them
+        if let Ok(cold) = Index::cold(&self.db, opened) {
+            let was = std::mem::take(&mut self.regen);
+            self.regen = Index {
+                held: was.held,
+                owed: was.owed,
+                opened: was.opened,
+                trusted: was.trusted,
+                checking: was.checking,
+                ..cold
+            };
+        }
+        Ok(())
+    }
+
+    /// The derived tables come from another version of the program: the next operation
+    /// recomputes the whole model unless [`Self::derived_checking`] says otherwise.
+    pub fn derived_unknown(&self) -> bool {
+        !self.regen.trusted && self.regen.opened.is_some() && self.regen.head.is_none()
+    }
+
+    /// A worker compares the tables with a full recompute ([`crate::WorkerCopy::derived_current`]);
+    /// till then they count as right.
+    pub fn derived_checking(&mut self) {
+        self.regen.checking = true;
+    }
+
+    /// For a writer that changes the stamps of journal rows and nothing else: the mark of
+    /// computed tables follows them, or (`false`) is cleared, so equal input gives equal bytes.
+    pub fn journal_restamped(&self, sealed: bool) -> Result<(), Error> {
+        if sealed { reseal(&self.db) } else { set_stamp(&self.db, 0) }
+    }
+
+    pub fn derived_sealed(&self) -> Result<bool, Error> {
+        is_sealed(&self.db)
+    }
+
+    /// [`Self::derived_checking`] was said and the answer is not there.
+    pub fn derived_awaits(&self) -> bool {
+        self.regen.checking && !self.regen.trusted
+    }
+
+    /// The answer of that check; `false`: the next operation recomputes the whole model.
+    pub fn derived_checked(&mut self, current: bool) {
+        if std::mem::take(&mut self.regen.checking) && !self.regen.trusted {
+            self.regen.trusted = current;
+            if !current {
+                (self.regen.opened, self.regen.head) = (None, None);
+            }
+        }
+    }
+}
+
+impl crate::WorkerCopy {
+    /// Whether a full recompute leaves this copy as it is. `go` is asked between the stages;
+    /// after its `false` the answer is `false`.
+    pub fn derived_current(self, go: &mut dyn FnMut() -> bool) -> Result<bool, Error> {
+        let m = self.open()?;
+        for t in DERIVED {
+            if m.db.prepare(&format!("SELECT * FROM {t}")).is_ok() {
+                m.db.execute_batch(&format!("CREATE TEMP TABLE keep_{t} AS SELECT * FROM main.{t}"))?;
+            }
+        }
+        if !go() {
+            return Ok(false);
+        }
+        let since = m.change_head();
+        let tx = m.db.unchecked_transaction()?;
+        let inv = full_in(&tx, None, true)?;
+        tx.commit()?;
+        let ch = m.changes_since(since);
+        if !inv.is_empty() || ch.all || ch.rows.keys().any(|t| !DERIVED.contains(&t.as_str())) || !go() {
+            return Ok(false);
+        }
+        for t in DERIVED {
+            let Ok(n) = m.db.query_row(
+                &format!("SELECT (SELECT COUNT(*) FROM temp.keep_{t}) - (SELECT COUNT(*) FROM main.{t})"),
+                [],
+                |r| r.get::<_, i64>(0),
+            ) else {
+                continue;
+            };
+            // only rows that are not equal to the bit are read
+            let only = |a: &str, b: &str| rows_of(&m.db, &format!("(SELECT * FROM {a} EXCEPT SELECT * FROM {b})"));
+            let (keep, main) = (format!("temp.keep_{t}"), format!("main.{t}"));
+            let (a, b) = (only(&keep, &main)?.unwrap_or_default(), only(&main, &keep)?.unwrap_or_default());
+            if n != 0 || diff(&vec![(*t, a)], &vec![(*t, b)]).is_some() {
+                return Ok(false);
+            }
+        }
+        Ok(go())
+    }
+}
+
+/// Rows of `name`, ordered as [`snapshot`] orders them; None: no such table.
+fn rows_of(db: &Connection, name: &str) -> Result<Option<Vec<Vec<Value>>>, Error> {
+    let Ok(mut st) = db.prepare(&format!("SELECT * FROM {name}")) else {
+        return Ok(None);
+    };
+    let n = st.column_count();
+    let mut rows: Vec<Vec<Value>> = st
+        .query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<rusqlite::Result<Vec<Value>>>())?
+        .collect::<Result<_, _>>()?;
+    rows.sort_by_cached_key(|r| r.iter().map(sort_key).collect::<Vec<String>>());
+    Ok(Some(rows))
 }
 
 /// Compares a partial regeneration with a full one: the full result stays in the database.

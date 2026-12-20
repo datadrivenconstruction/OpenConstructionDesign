@@ -314,7 +314,7 @@ fn endless_lines_end_at_the_drawing() {
 }
 
 /// A picture lies beside the drawing: it is placed, stored with the project and turned with the
-/// sheet. Without the file its frame and name stay and the report names it.
+/// sheet. Without the file its frame and name stay, also in the project, and the report names it.
 #[test]
 fn pictures_are_found_beside_the_drawing() {
     let img = raw(
@@ -349,12 +349,26 @@ fn pictures_are_found_beside_the_drawing() {
     assert_eq!((&back.images[0].data, back.images[0].corners), (&u.images[0].data, u.images[0].corners));
     assert_eq!(back.images[0].path, "site.png", "no folder of another computer in the project");
 
+    // the editable import keeps it a picture: part, place and file go back into a drawing
+    let (m, rep) = import(&d);
+    assert_eq!((rep.polylines, rep.texts, rep.skipped_unknown), (1, 0, 0), "{rep:?}");
+    let out = crate::dxf::export_from(&m).unwrap();
+    let out = read_str(&crate::dxf::write_string(&out)).unwrap();
+    let again = Underlay::from_dxf(&out, 1.0);
+    assert_eq!((again.images[0].uv, again.images[0].path.as_str()), (start.images[0].uv, "site.png"));
+    for (a, b) in again.images[0].corners.iter().zip(start.images[0].corners) {
+        assert!((a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9, "{a:?} {b:?}");
+    }
+
     for (at, usable) in [(None, true), (Some(dir.join("none")), true), (Some(dir.clone()), false)] {
         let mut u = start.clone();
         u.load_images(at.as_deref(), &|_| usable);
         assert_eq!(u.unknown.get("IMAGE (site.png)"), Some(&1), "{:?}", u.unknown);
-        assert_eq!((u.texts.len(), u.texts[0].text.as_str()), (1, "site.png"));
-        assert!(crate::drawing_model::blob::decode(&crate::drawing_model::blob::encode(&u)).unwrap().images.is_empty());
+        let back = crate::drawing_model::blob::decode(&crate::drawing_model::blob::encode(&u)).unwrap();
+        for u in [&u, &back] {
+            assert!(u.texts.is_empty() && u.images[0].data.is_empty(), "the name is drawn at a fixed size");
+            assert_eq!(u.images[0].name(), "site.png");
+        }
     }
     let _ = std::fs::remove_file(dir.join("site.png"));
     let _ = std::fs::remove_dir(&dir);

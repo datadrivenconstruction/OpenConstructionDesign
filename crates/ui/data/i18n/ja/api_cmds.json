@@ -91,6 +91,7 @@
  "api.cmd.merge_copy": "同僚のコピーを統合",
  "api.cmd.source_reimport": "ソースをそのファイルから再インポート",
  "api.cmd.set_3d_view": "3Dビューをフィットさせる、または断面ボックスをオン/オフ",
+ "api.cmd.underlay_on_sheets": "配置した下図の一覧を表示し、シートと印刷での表示を切り替える",
  "api.cmd.open_sample": "サンプル プロジェクトを開く",
  "api.cmd.list_groups": "要素グループをインスタンスとメンバー付きで一覧表示",
  "api.cmd.list_boundary_links": "輪郭エッジと追従する壁を一覧表示",

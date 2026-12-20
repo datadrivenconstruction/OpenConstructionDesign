@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} ligger i nedlastingsmappen. Ta vare på den: filen er prosjektet ditt.",
+ "web_files.opened": "Åpnet: {name}",
+ "web_files.read_failed": "Kunne ikke lese {name}: {why}",
+ "web_files.too_big": "{name} er {size} MB, nettleseren tar høyst {max} MB. Åpne den i skrivebordsprogrammet.",
+ "web_files.worker_failed": "Nettleseren har for lite minne til denne filen. Åpne den i skrivebordsprogrammet.",
+ "web_files.ai_off": "KI krever skrivebordsprogrammet eller en tilkoblet vert. Åpne prosjektet ditt der.",
+ "web_files.look": "Forbereder materialer og lys"
+}

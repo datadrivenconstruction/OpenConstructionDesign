@@ -510,6 +510,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::depth::migrate(&tx)?;
     crate::underlay_store::ensure(&tx)?;
     crate::opening_comp::migrate(&tx)?;
+    crate::host_voids::migrate(&tx)?;
     crate::joints::migrate(&tx)?;
     crate::elem_types::migrate(&tx)?;
     crate::opening_etype::migrate(&tx)?;
@@ -580,6 +581,8 @@ fn add_style_columns(db: &Connection) -> Result<(), Error> {
     want.extend([
         ("d_polyline", "hatch", "TEXT"),
         ("d_polyline", "hatch_id", "INTEGER"),
+        // Frame of a placed picture: its size in pixels, the shown part and the file name.
+        ("d_polyline", "image", "TEXT"),
         ("d_layer", "true_color", "INTEGER"),
         // Owner block of an insert nested in a block definition; NULL = model space.
         ("d_insert", "block", "INTEGER"),

@@ -84,6 +84,7 @@
  "api.cmd.merge_copy": "Yhdistä kollegan kopio",
  "api.cmd.source_reimport": "Tuo IFC-lähde uudelleen sen tiedostosta",
  "api.cmd.set_3d_view": "Zoomaa 3D-näkymä sopivaksi tai kytke sen leikkauslaatikko päälle tai pois",
+ "api.cmd.underlay_on_sheets": "Luettele sijoitetut pohjapiirustukset ja kytke ne arkeille ja tulosteisiin",
  "api.cmd.list_groups": "Luettele elementtiryhmät esiintymineen ja jäsenineen",
  "api.cmd.list_boundary_links": "Luettele reunaviivat ja seinät, joita ne seuraavat",
  "api.cmd.render_sheet": "Ruudun ulkopuolinen kuva piirustusarkista",

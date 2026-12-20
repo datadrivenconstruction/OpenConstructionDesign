@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} está na sua pasta de downloads. Guarde-o: este arquivo é o seu projeto.",
+ "web_files.opened": "Aberto: {name}",
+ "web_files.read_failed": "Não foi possível ler {name}: {why}",
+ "web_files.too_big": "{name} tem {size} MB, o navegador aceita no máximo {max} MB. Abra-o no programa para computador.",
+ "web_files.worker_failed": "O navegador não tem memória suficiente para este arquivo. Abra-o no programa para computador.",
+ "web_files.ai_off": "A IA precisa do programa para computador ou de um servidor conectado. Abra seu projeto lá.",
+ "web_files.look": "Preparando materiais e luz"
+}

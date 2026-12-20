@@ -938,7 +938,7 @@ fn h_import(app: &mut EditorApp) {
     let Some(path) = crate::file_pick::Dlg::new()
         .set_title(title)
         .add_filter(filter, &ddc_io::topo::EXTENSIONS)
-        .pick_file()
+        .pick_file_for("site.toposolid_import")
     else {
         return;
     };

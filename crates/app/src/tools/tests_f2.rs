@@ -346,6 +346,28 @@ fn ramp_to_level_above_needs_one() {
     assert!(e.status.is_some());
 }
 
+/// A stair cut by the plan: steps above the plane apart, a break line, an arrowhead and the word.
+#[test]
+fn a_stair_in_the_plan_has_a_break_line_an_arrow_and_dashed_upper_steps() {
+    let mut e = ed();
+    let top = e.model.add_level("Top", 3.0).unwrap();
+    let id = e.model.add_stair(&ddc_model::StairSpec::straight(e.level, top, (2.0, 1.5), 0.0)).unwrap();
+    let plan = e.model.stair_plan(id, e.level, 1.2).unwrap();
+    let mut l = Layer::default();
+    l.sync(&e.model, e.level, 1, e.hosted);
+    let high = l.polys.iter().filter(|p| p.0 == Cls::StairHigh).count();
+    assert!(high > 0 && high == plan.above.len(), "{high} of {}", plan.above.len());
+    let has = |q: &[ddc_geom::V2]| l.polys.iter().any(|p| p.0 == Cls::Stair && p.1 == q);
+    assert!(has(&plan.cut.unwrap()), "no break line");
+    assert!(has(&plan.head.unwrap()), "no arrowhead");
+    assert_eq!(l.labels.len(), 1);
+    assert!(l.labels[0].0.x < 2.0, "the word stands before the first riser");
+    // on the level it reaches it is seen whole: nothing above the plane, no break
+    l.sync(&e.model, top, 2, e.hosted);
+    assert!(l.polys.iter().any(|p| p.0 == Cls::Stair));
+    assert!(!l.polys.iter().any(|p| p.0 == Cls::StairHigh) && l.labels.is_empty());
+}
+
 #[test]
 fn ramp_shows_in_layer_selection_and_props() {
     let mut e = ed();

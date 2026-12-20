@@ -278,3 +278,62 @@ fn lookup_problems_come_back_with_lookup_paths() {
     let p = prepare(&d);
     assert!(p.problems.iter().any(|x| x.path == "/types/0/values/D"), "{}", p.problems_text());
 }
+
+#[test]
+fn a_bare_number_added_to_a_length_is_a_length() {
+    let p = prepare(&json!({
+        "name": "Frame", "category": "generic", "unit": "mm",
+        "params": [{"name": "W", "type": "length", "default": 900}, {"name": "N", "type": "integer", "default": 3}],
+        "forms": [{"name": "Rail", "extrude": {"rect": ["-W/2+45", 0, "W/2-45", "(N - 1) * 20mm"]}, "z": [0, "60+W/10"]}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["extrude"]["rect"], json!(["-W/2+45mm", 0, "W/2-45mm", "(N - 1) * 20mm"]));
+    assert_eq!(p.def["forms"][0]["z"], json!([0, "60mm+W/10"]));
+    let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+    let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+    assert!(f.build(&f.resolve(&[], &[]).unwrap(), ddc_geom::component::Lod::Medium).is_ok());
+}
+
+#[test]
+fn a_material_or_a_connector_named_like_a_part_takes_a_name_of_its_own() {
+    let p = prepare(&json!({
+        "name": "Door", "category": "generic", "unit": "mm",
+        "params": [{"name": "Frame", "type": "material", "default": "Oak"}],
+        "forms": [{"name": "Frame", "extrude": {"rect": [0, 0, 100, 100]}, "z": [0, 10], "mat": "Frame"}],
+        "connectors": [{"name": "Frame", "kind": "duct", "at": [50, 50, 10], "dir": [0, 0, 1], "size": 50}],
+        "types": [{"name": "A", "values": {"Frame": "Pine"}}]
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["params"][0]["name"], "FrameMaterial");
+    assert_eq!(p.def["forms"][0]["mat"], "FrameMaterial");
+    assert_eq!(p.def["types"][0]["values"]["FrameMaterial"], "Pine");
+    assert_eq!(p.def["connectors"][0]["name"], "FramePort");
+    assert!(p.repairs.iter().any(|r| r.contains("parameter Frame -> FrameMaterial")), "{:?}", p.repairs);
+    // a count named like the part it repeats is renamed in its formulas too
+    let p = prepare(&json!({
+        "name": "Grid", "category": "generic", "unit": "mm",
+        "params": [{"name": "Fins", "type": "int", "default": 5}, {"name": "Pitch", "type": "length", "formula": "100mm * Fins"}],
+        "forms": [{"name": "Fins", "extrude": {"rect": [0, 0, 2, 50]}, "z": [0, 300], "pattern": "array(Fins, 20mm, 0, 0)"}],
+        "sizes": {"params": ["Fins"], "rows": {"Few": [3], "Many": [9]}}
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!((p.def["params"][0]["name"].as_str(), p.def["forms"][0]["name"].as_str()), (Some("FinsCount"), Some("Fins")));
+    assert_eq!(p.def["forms"][0]["pattern"], "array(FinsCount, 20mm, 0, 0)");
+    assert!(p.def.to_string().contains("100mm * FinsCount"), "{}", p.def);
+}
+
+#[test]
+fn the_type_of_the_size_asked_is_placed_first() {
+    let p = prepare(&json!({
+        "name": "Panel", "category": "generic", "unit": "mm",
+        "params": [{"name": "Width", "type": "length", "default": 900}],
+        "forms": [{"name": "Board", "extrude": {"rect": [0, 0, "Width", 40]}, "z": [0, 2000]}],
+        "sizes": {"params": ["Width"], "rows": {"900 wide": [900], "1000 wide": [1000], "1200 wide": [1200]}}
+    }));
+    assert!(p.ok(), "{}", p.problems_text());
+    let mut m = Model::open(":memory:").unwrap();
+    let (id, _) = m.define_family_json(&p.def.to_string()).unwrap().unwrap();
+    // types keep their order; placing without a type takes the one of the size asked
+    assert_eq!(m.comp_types(id).unwrap()[0].1, "1000 wide");
+    assert_eq!(m.asked_type(id).unwrap().map(|t| t.1).as_deref(), Some("900 wide"));
+}

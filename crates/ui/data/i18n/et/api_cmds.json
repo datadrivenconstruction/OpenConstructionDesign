@@ -84,6 +84,7 @@
  "api.cmd.merge_copy": "Ühenda kolleegi koopia",
  "api.cmd.source_reimport": "Impordi IFC-allikas uuesti selle failist",
  "api.cmd.set_3d_view": "Sobita 3D-vaade suumiga või lülita selle lõikekast sisse või välja",
+ "api.cmd.underlay_on_sheets": "Loetle paigutatud alusjoonised ning lülita neid lehtedel ja trükis",
  "api.cmd.list_groups": "Elemendirühmade loend koos eksemplaride ja liikmetega",
  "api.cmd.list_boundary_links": "Kontuuri servade ja nende järgitavate seinte loend",
  "api.cmd.render_sheet": "Joonislehe pilt ekraanivälises puhvris",

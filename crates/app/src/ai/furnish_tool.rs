@@ -603,18 +603,19 @@ pub fn areas(m: &Model, level: i64, want: &[String]) -> Result<Vec<Area>, String
 
 /// Door middles of a level, where furniture keeps the swing free.
 pub fn doors(m: &Model, level: i64) -> Vec<P> {
-    let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width FROM opening o JOIN wall w ON w.id=o.wall \
+    let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width, COALESCE(w.bulge, 0) FROM opening o JOIN wall w ON w.id=o.wall \
              WHERE o.kind='door' AND w.level=?1";
     let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
-    let rows = st.query_map([level], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?)));
+    let rows = st.query_map([level], |r| {
+        let (a, b) = (ddc_geom::v2(r.get(0)?, r.get(1)?), ddc_geom::v2(r.get(2)?, r.get(3)?));
+        let (along, width): (f64, f64) = (r.get(4)?, r.get(5)?);
+        Ok((ddc_geom::arc::opening_axis(a, b, r.get(6)?, along, width), along + width / 2.0))
+    });
     let Ok(rows) = rows else { return vec![] };
     rows.filter_map(Result::ok)
-        .filter_map(|(ax, ay, bx, by, along, width)| {
-            let l = (bx - ax).hypot(by - ay);
-            (l > 1e-9).then(|| {
-                let s = along + width / 2.0;
-                (ax + (bx - ax) * s / l, ay + (by - ay) * s / l)
-            })
+        .filter_map(|((a, b), s)| {
+            let l = (b - a).len();
+            (l > 1e-9).then(|| (a.x + (b.x - a.x) * s / l, a.y + (b.y - a.y) * s / l))
         })
         .collect()
 }

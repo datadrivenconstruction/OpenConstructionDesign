@@ -653,3 +653,52 @@ fn hollow_outlines_horizontal_turns_bends_and_named_symbols() {
     let x = Family::parse("family X\nextrude R ring(0, 0, 1m, 2m) z(0, 1m)\n").unwrap();
     assert!(x.build(&x.resolve(&[], &[]).unwrap(), Lod::Medium).is_err());
 }
+
+#[test]
+fn a_void_cuts_the_bodies_it_names() {
+    let two = "extrude A rect(0, 0, 1m, 1m) z(0, 1m)\nextrude B rect(0, 0, 1m, 1m) z(1m, 2m)\n";
+    let build = |host: &str, cut: &str, lod| {
+        let f = Family::parse(&format!("family V\n{host}{two}{cut}\n"))?;
+        f.build_shown(&f.resolve(&[], &[])?, lod)
+    };
+    // volume of the shown mesh below and above z = 1 m
+    let shown = |b: &Built| {
+        let p = |i: u32| b.mesh.positions[i as usize];
+        let mut v = [0.0; 2];
+        for (t, f) in b.mesh.triangles.iter().zip(&b.mesh.face_of) {
+            v[usize::from(b.parts[*f as usize].name == "B")] += p(t[0]).dot(p(t[1]).cross(p(t[2]))) / 6.0;
+        }
+        v
+    };
+    let hole = "extrude H void rect(0.25m, 0.25m, 0.75m, 0.75m)";
+    // through both, above and below; only B is cut
+    let check = |host: &str, cuts: &str, a: f64, b: f64| {
+        for lod in [Lod::Medium, Lod::Fine] {
+            let x = build(host, &format!("{hole} z(-1m, 3m) {cuts}"), lod).unwrap();
+            let s = shown(&x);
+            assert!((s[0] - a).abs() < 1e-9 && (s[1] - b).abs() < 1e-9, "{cuts}: {s:?}");
+            assert!((x.volume - a - b).abs() < 1e-9, "{cuts}: {}", x.volume);
+        }
+        assert!((build(host, &format!("{hole} z(-1m, 3m) {cuts}"), Lod::Coarse).unwrap().volume - a - b).abs() < 1e-9);
+    };
+    check("", "cuts(B)", 1.0, 0.75);
+    check("", "cuts(A, B)", 0.75, 0.75);
+    check("", "cuts(all)", 0.75, 0.75);
+    check("", "cuts(Lid)\ngroup Lid parts(B) move(0m, 0m, 0m)", 1.0, 0.75);
+    // on a wall: the wall alone, the product too, the product alone
+    let wall = "host wall\n";
+    check(wall, "", 1.0, 1.0);
+    check(wall, "cuts(host, B)", 1.0, 0.75);
+    let openings = |cut: &str| {
+        let f = Family::parse(&format!("family V\n{wall}{two}{hole} z(-1m, 3m) {cut}\n")).unwrap();
+        f.void_meshes(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().len()
+    };
+    assert_eq!((openings(""), openings("cuts(host, B)"), openings("cuts(B)")), (1, 1, 0));
+    // what cannot be meant is refused with the way out
+    let refused = |host: &str, cut: &str| build(host, cut, Lod::Fine).map(|b| b.volume).unwrap_err().to_string();
+    assert!(refused("", &format!("{hole} z(0, 1m) cuts(C)")).contains("no body or group C; the bodies are A, B"));
+    assert!(refused("", &format!("{hole} z(0, 1m) cuts(host)")).contains("hosted by a wall"));
+    assert!(refused("host ceiling\n", &format!("{hole} z(0, 1m) cuts(host)")).contains("a ceiling cannot be cut"));
+    assert!(refused("", &format!("{hole} z(0, 0.5m) cuts(B)")).contains("meets none of the bodies it cuts (B)"));
+    assert!(refused("", "extrude H rect(0, 0, 1m, 1m) z(0, 1m) cuts(B)").contains("add the word void"));
+}

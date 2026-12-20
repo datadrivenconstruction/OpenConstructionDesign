@@ -660,10 +660,10 @@ impl PlanFacts {
                     && !rings[i].iter().skip(1).any(|h| inside(p, h))
             })
         };
-        let ops: Vec<(i64, String, f64, f64, f64, i64, [f64; 4], f64)> = {
+        let ops: Vec<(i64, String, f64, f64, f64, i64, [f64; 5], f64)> = {
             let mut st = db.prepare(
                 "SELECT o.id, o.kind, o.along, o.width, o.height, w.level, w.ax, w.ay, w.bx, w.by, \
-                 COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0.2) \
+                 COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0.2), COALESCE(w.bulge, 0) \
                  FROM opening o JOIN wall w ON w.id=o.wall ORDER BY o.id",
             )?;
             let v = st
@@ -675,7 +675,7 @@ impl PlanFacts {
                         r.get(3)?,
                         r.get(4)?,
                         r.get(5)?,
-                        [r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?],
+                        [r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(11)?],
                         r.get(10)?,
                     ))
                 })?
@@ -685,14 +685,15 @@ impl PlanFacts {
         let mut windows: Vec<(usize, f64)> = vec![];
         let mut doors = vec![];
         for (id, kind, along, width, height, level, w, t) in ops {
-            let (dx, dy) = (w[2] - w[0], w[3] - w[1]);
+            let (a, b) = ddc_geom::arc::opening_axis(ddc_geom::v2(w[0], w[1]), ddc_geom::v2(w[2], w[3]), w[4], along, width);
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
             let len = (dx * dx + dy * dy).sqrt();
             if len < 1e-9 {
                 continue;
             }
             let (ux, uy) = (dx / len, dy / len);
             let s = along + width / 2.0;
-            let c = (w[0] + ux * s, w[1] + uy * s);
+            let c = (a.x + ux * s, a.y + uy * s);
             let off = t / 2.0 + 0.05;
             let sides = [(c.0 - uy * off, c.1 + ux * off), (c.0 + uy * off, c.1 - ux * off)];
             let mut rooms: Vec<usize> = sides.iter().filter_map(|p| room_at(level, *p)).collect();

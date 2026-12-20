@@ -124,6 +124,76 @@ fn tower(ed: &mut Editor) -> Result<(), String> {
     Ok(())
 }
 
+/// Layered walls with windows and doors: a long one made of three pieces, one across, an arc.
+fn wall_finish(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::OpeningSpec;
+    let e = |e: ddc_model::Error| e.to_string();
+    let lv = ed.level;
+    let m = &mut ed.model;
+    let ls = [("facade render", 0.02), ("mineral wool", 0.16), ("brick", 0.24), ("plaster", 0.015)]
+        .map(|(n, thickness)| LayerSpec { material: n.into(), thickness });
+    let wt = m.add_wall_type("Finish wall", &ls).map_err(e)?;
+    let spec = |a, b| WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
+    let mut ids = vec![];
+    for (a, b) in [((0.0, 0.0), (7.0, 0.0)), ((7.0, 0.0), (13.0, 0.0)), ((13.0, 0.0), (20.0, 0.0)), ((0.0, 8.0), (0.0, 0.0))] {
+        ids.push(m.add_wall(&spec(a, b)).map_err(e)?);
+    }
+    ids.push(m.add_arc_wall(&spec((20.0, 0.0), (27.0, 7.0)), 0.41).map_err(e)?);
+    for id in ids {
+        for (along, width, sill, height, kind) in [(1.0, 1.2, 0.9, 1.4, "window"), (2.9, 1.0, 0.0, 2.2, "door"), (4.5, 1.2, 0.9, 1.4, "window")] {
+            m.add_opening(id, &OpeningSpec { along, width, sill, height, kind: kind.into() }).map_err(e)?;
+        }
+    }
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
+}
+
+/// A long street front: layered walls, three rows of windows and a door in every third bay.
+fn street(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::{OpeningSpec, SlabSpec};
+    let e = |e: ddc_model::Error| e.to_string();
+    let lv = ed.level;
+    let (w, d, storey, bays) = (48.0, 11.0, 3.2, 16);
+    let m = &mut ed.model;
+    let ls = [("facade render", 0.02), ("mineral wool", 0.16), ("brick", 0.24), ("plaster", 0.015)]
+        .map(|(n, thickness)| LayerSpec { material: n.into(), thickness });
+    let wt = m.add_wall_type("Street front", &ls).map_err(e)?;
+    let st = m.add_slab_type("Floor", &[LayerSpec { material: "concrete".into(), thickness: 0.25 }]).map_err(e)?;
+    for k in 0..=3 {
+        let outer = rect(0.0, 0.0, w, d);
+        m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: f64::from(k) * storey, outer, holes: vec![] })
+            .map_err(e)?;
+    }
+    let c = [(0.0, 0.0), (w, 0.0), (w, d), (0.0, d)];
+    let mut front = None;
+    for k in 0..4 {
+        let (a, b) = (c[k], c[(k + 1) % 4]);
+        let height = 3.0 * storey + 0.6;
+        let id = m
+            .add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height, wall_type: wt, offset0: None })
+            .map_err(e)?;
+        front.get_or_insert(id);
+    }
+    let bay = w / f64::from(bays);
+    for k in 0..bays * 3 {
+        let (row, col) = (k / bays, k % bays);
+        let door = row == 0 && col % 3 == 1;
+        let width = if door { 1.1 } else { 1.4 };
+        let o = OpeningSpec {
+            along: (f64::from(col) + 0.5) * bay - width * 0.5,
+            width,
+            sill: f64::from(row) * storey + if door { 0.0 } else { 0.9 },
+            height: if door { 2.3 } else { 1.6 },
+            kind: if door { "door" } else { "window" }.into(),
+        };
+        m.add_opening(front.unwrap_or_default(), &o).map_err(e)?;
+    }
+    ed.reload().map_err(e)?;
+    ed.selection.clear();
+    Ok(())
+}
+
 /// A 3 x 3 m steel frame with a connection at every node: plates, bolts and welds in 3D.
 fn welds(ed: &mut Editor) -> Result<(), String> {
     let e = |e: ddc_model::Error| e.to_string();
@@ -720,6 +790,91 @@ pub fn area_floor(ed: &mut Editor) -> Result<Vec<i64>, String> {
     Ok(ids)
 }
 
+/// Curved walls bending both ways and a wide one, each with built-in and family openings.
+fn arc_openings(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::{OpeningSpec, Swing};
+    let e = |e: ddc_model::Error| e.to_string();
+    let (level, wall_type) = (ed.level, ed.types[1].id);
+    let m = &mut ed.model;
+    for (a, b, bulge) in [((0.0, 0.0), (5.0, 0.0), 0.6), ((9.0, 0.0), (14.0, 0.0), -0.6), ((0.0, 14.0), (14.0, 14.0), 0.15)] {
+        let s = WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let w = m.add_arc_wall(&s, bulge).map_err(e)?;
+        let o = |along, width, kind: &str| {
+            let (sill, height) = if kind == "window" { (0.9, 1.4) } else { (0.0, 2.1) };
+            OpeningSpec { along, width, sill, height, kind: kind.into() }
+        };
+        m.add_opening_with(w, &o(0.5, 1.0, "door"), Swing::default()).map_err(e)?;
+        m.add_opening_with(w, &o(2.2, 1.5, "window"), Swing::default()).map_err(e)?;
+        m.add_opening_typed(w, &o(4.4, 1.0, "door"), Swing { side: true, hinge: true }, None).map_err(e)?;
+    }
+    ed.reload().map_err(e)
+}
+
+/// The sample house with what a set of text documents speaks of: project data, strip footings,
+/// water, drainage and heating, properties of walls and doors, and facts a person gave.
+pub fn doc_house(ed: &mut Editor, lang: ddc_ui::i18n::Lang) -> Result<(), String> {
+    use ddc_model::{
+        DocTexts, MepDomain, MepSection, MepShape, OwnDoc, ProjectInfo, RunSpec, Stated, StripFootingSpec, SystemKind,
+    };
+    let e = |e: ddc_model::Error| e.to_string();
+    let mut m = crate::help::sample::build_in(lang).map_err(e)?;
+    let levels: Vec<i64> = m.level_list().map_err(e)?.into_iter().map(|l| l.0).collect();
+    let l1 = *levels.first().ok_or("no level")?;
+    m.set_project_info(&ProjectInfo {
+        name: "House 12 × 9".into(),
+        number: "2026-014".into(),
+        address: "14 Mill Lane".into(),
+        client: "J. Miller".into(),
+        organization: "Studio North".into(),
+        author: "A. Planner".into(),
+        issue_date: "2026-12-09".into(),
+        ..Default::default()
+    })
+    .map_err(e)?;
+    let (w, d) = crate::help::sample::SIZE;
+    let ring = rect(0.0, 0.0, w, d);
+    let strips: Vec<StripFootingSpec> = (0..4)
+        .map(|k| StripFootingSpec {
+            level: l1,
+            wall: None,
+            a: ring[k],
+            b: ring[(k + 1) % 4],
+            bulge: 0.0,
+            width: 0.6,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: -0.4,
+            material: "concrete".into(),
+        })
+        .collect();
+    m.add_strip_footings(&strips).map_err(e)?;
+    let runs: [(SystemKind, f64, &[(f64, f64, f64)]); 3] = [
+        (SystemKind::ColdWater, 0.025, &[(6.5, 8.6, 0.3), (11.5, 8.6, 0.3), (11.5, 5.5, 0.3)]),
+        (SystemKind::Sanitary, 0.11, &[(6.5, 8.3, 0.2), (11.2, 8.3, 0.1)]),
+        (SystemKind::Heating, 0.02, &[(0.5, 0.5, 0.1), (11.5, 0.5, 0.1), (11.5, 4.5, 0.1)]),
+    ];
+    for (kind, dia, path) in runs {
+        let name = crate::tr_in(lang, &format!("mep.kind.{}", kind.name()), &[]);
+        let sys = m.add_mep_system(&name, kind).map_err(e)?;
+        let section = MepSection::new(MepDomain::Pipe, MepShape::Round { d: dia });
+        m.add_mep_run(&RunSpec::new(sys, l1, section, path.to_vec())).map_err(e)?;
+    }
+    let mut texts = DocTexts::default();
+    for (id, value) in [("site.plot", "214/7"), ("structure.strength", "C25/30"), ("structure.loads", "2.0 kN/m²")] {
+        texts.stated.insert(id.into(), Stated { label: String::new(), value: value.into() });
+    }
+    if lang == ddc_ui::i18n::Lang::En {
+        // a document nobody foresaw, as the assistant makes it
+        let chapters = ["building", "Fire safety", "Access", "openings"].map(String::from).to_vec();
+        texts.documents.insert("doc:permit".into(), OwnDoc { title: "Permit report".into(), chapters });
+        let prose = "The house has {building.storeys} storeys and a net area of {areas.net}. The stair is the only \
+                     way out of the upper storey.";
+        texts.texts.insert("Fire safety".into(), prose.into());
+    }
+    m.set_doc_texts(&texts).map_err(e)?;
+    ed.adopt_untitled(m, Some(l1)).map_err(e)
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -733,9 +888,12 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "elems" => elems(ed)?,
         "elems_floor" => elems_floor(ed)?,
         "tower" => tower(ed)?,
+        "street" => street(ed)?,
+        "wall_finish" => wall_finish(ed)?,
         "welds" => welds(ed)?,
         "hosted_rails" => hosted_rails(ed, false)?,
         "hosted_rails_edited" => hosted_rails(ed, true)?,
+        "arc_openings" => arc_openings(ed)?,
         _ => return Ok(false),
     }
     Ok(true)
@@ -744,6 +902,26 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_document_house_has_services_structure_and_a_roof() {
+        use ddc_io::sheets as io;
+        let mut ed = Editor::new_in_memory().unwrap();
+        doc_house(&mut ed, ddc_ui::i18n::Lang::En).unwrap();
+        let text = |k: &str| crate::tr_in(ddc_ui::i18n::Lang::En, k, &[]);
+        let d = io::document(&ed.model, io::DESCRIPTION, io::LengthUnits::Metric, &text).unwrap();
+        for id in ["construction.roof", "structure.columns", "structure.beams", "structure.strips", "site.plot"] {
+            let row = d.sections.iter().flat_map(|s| &s.rows).find(|r| r.id == id);
+            assert!(matches!(row.map(|r| &r.fact), Some(io::Fact::Known(_) | io::Fact::Stated(_))), "{id}: {row:?}");
+        }
+        let services = d.sections.iter().find(|s| s.id == "services").unwrap();
+        assert!(services.rows.iter().filter(|r| r.id.starts_with("services.system.")).count() >= 4);
+        assert!(d.unsourced.is_empty(), "{:?}", d.unsourced);
+        for k in io::documents(&ed.model).unwrap() {
+            assert!(crate::doc_export::pdf(&ed, &[k.as_str()]).unwrap().starts_with(b"%PDF"), "{k}");
+            assert!(crate::doc_export::docx(&ed, &[k.as_str()]).unwrap().starts_with(b"PK"), "{k}");
+        }
+    }
 
     fn cyr(s: &str) -> bool {
         s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c))
@@ -835,10 +1013,38 @@ mod tests {
 /// Object `k` (1-based) of the family coverage set alone, in its second type (its only one
 /// otherwise): wall-hosted ones in a wall cut to their size, ceiling-hosted ones at 2.7 m.
 pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
-    use ddc_geom::component::{Family, Hosting, Lod};
-    use ddc_model::{family_coverage::SET, CompHost, CompSpec, Swing};
-    let e = |x: ddc_model::Error| x.to_string();
+    use ddc_model::family_coverage::SET;
     let (_, json) = SET.get(k.wrapping_sub(1)).ok_or(format!("coverage-demo 1..{}", SET.len()))?;
+    one_family(ed, json)
+}
+
+/// Product `k` (1-based) of the family range set alone, placed the same way.
+pub fn range_family(ed: &mut Editor, k: usize) -> Result<(), String> {
+    use ddc_model::family_range::SET;
+    let (_, json) = SET.get(k.wrapping_sub(1)).ok_or(format!("range-demo 1..{}", SET.len()))?;
+    let p = ddc_model::family_compose::prepare_text(json);
+    if !p.ok() {
+        return Err(p.problems_text());
+    }
+    one_family(ed, &p.def.to_string())
+}
+
+/// Request `k` (1-based) of the fidelity bench: its family alone, placed the same way.
+pub fn fidelity_family(ed: &mut Editor, k: usize) -> Result<(), String> {
+    use ddc_model::family_fidelity::SET;
+    let (_, src) = SET.get(k.wrapping_sub(1)).ok_or(format!("fidelity-demo 1..{}", SET.len()))?;
+    let v: serde_json::Value = serde_json::from_str(src).map_err(|e| e.to_string())?;
+    let p = ddc_model::family_compose::prepare(&v["family"]);
+    if !p.ok() {
+        return Err(p.problems_text());
+    }
+    one_family(ed, &p.def.to_string())
+}
+
+fn one_family(ed: &mut Editor, json: &str) -> Result<(), String> {
+    use ddc_geom::component::{Family, Hosting, Lod};
+    use ddc_model::{CompHost, CompSpec, Swing};
+    let e = |x: ddc_model::Error| x.to_string();
     let (fid, _) = ed.model.define_family_json(json).map_err(e)?.map_err(|r| r.to_string())?;
     let types = ed.model.comp_types(fid).map_err(e)?;
     let (ctype, ty) = types.get(1).or(types.first()).cloned().ok_or("no type")?;
@@ -853,11 +1059,14 @@ pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
             let len = (bb[1].x - bb[0].x) + 0.8;
             let wall_type = ed.types[0].id;
             let half = ed.types[0].layers.iter().sum::<f64>() / 2.0;
+            let door = f.param("Width").is_some() && f.param("Height").is_some();
+            // the room side of the wall (left of its axis) faces the camera
+            let x = if door { -len / 2.0 } else { len / 2.0 };
             let w = ed
                 .model
                 .add_wall(&WallSpec {
-                    a: (-len / 2.0, 0.0),
-                    b: (len / 2.0, 0.0),
+                    a: (x, 0.0),
+                    b: (-x, 0.0),
                     level,
                     base_offset: 0.0,
                     height: sill + bb[1].z + 0.3,
@@ -865,7 +1074,7 @@ pub fn coverage_family(ed: &mut Editor, k: usize) -> Result<(), String> {
                     offset0: None,
                 })
                 .map_err(e)?;
-            if f.param("Width").is_some() && f.param("Height").is_some() {
+            if door {
                 ed.model.add_opening_component(w, ctype, len / 2.0, Swing::default()).map_err(e)?;
                 return ed.reload().map_err(e);
             }
@@ -898,7 +1107,7 @@ pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String>
     use ddc_model::{CompSpec, DetailLevel, ViewKey};
     let e = |x: ddc_model::Error| x.to_string();
     let level = DetailLevel::from_key(lod).ok_or(format!("detail coarse|medium|fine, not {lod}"))?;
-    let fid = match LOOK_SET.iter().find(|(n, _)| *n == name) {
+    let fid = match LOOK_SET.iter().chain(&SKIN_SET).find(|(n, _)| *n == name) {
         Some((_, text)) => ed.model.load_family(text).map_err(e)?,
         None => ed.model.load_library_family(name).map_err(e)?,
     };
@@ -907,3 +1116,12 @@ pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String>
     ed.model.edit_view_gfx(ViewKey::ThreeD, |g| g.detail = level).map_err(e)?;
     ed.reload().map_err(e)
 }
+
+/// The families of `tests/shots/skins`: lofts, revolves and thick sheets on the surface kernel.
+pub const SKIN_SET: [(&str, &str); 5] = [
+    ("Skin Vase", include_str!("../../../tests/shots/skins/fam/vase.ddcf")),
+    ("Skin Basin", include_str!("../../../tests/shots/skins/fam/basin.ddcf")),
+    ("Skin Baluster", include_str!("../../../tests/shots/skins/fam/baluster.ddcf")),
+    ("Skin Canopy", include_str!("../../../tests/shots/skins/fam/canopy.ddcf")),
+    ("Skin Ring", include_str!("../../../tests/shots/skins/fam/ring.ddcf")),
+];

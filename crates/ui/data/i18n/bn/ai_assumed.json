@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "ধরা হয়েছে: {values}।",
+ "ai.assumed.dead": "ফিনিশিং {v} kN/m²",
+ "ai.assumed.live": "জীবন্ত লোড {v} kN/m²",
+ "ai.assumed.roof": "ছাদ {v} kN/m²",
+ "ai.assumed.prelim": "বাতাস, ভূমিকম্প বা ক্রেনের লোড ছাড়া। প্রাথমিক, একজন প্রকৌশলীকে যাচাই করতে হবে।"
+}

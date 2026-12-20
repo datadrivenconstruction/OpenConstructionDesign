@@ -1,0 +1,172 @@
+{
+ "request": "Steel I beam 3000 mm long overall along x (centred), section 200 high and 100 wide: flanges 10 mm thick, web 6 mm thick, the section standing on z = 0 and centred on y = 0. The two end plates of 10 mm thickness and the full 100 x 200 section are included in the 3000 length, so the flanges and web run 2980 mm between them. Steel S355. Length is the parameter, 4000 mm as a second type.",
+ "expect": {
+  "size": [
+   3000,
+   100,
+   200
+  ],
+  "parts": {
+   "flange": {
+    "count": 2,
+    "each": [
+     10,
+     100,
+     2980
+    ],
+    "material": "steel"
+   },
+   "web": {
+    "count": 1,
+    "each": [
+     6,
+     180,
+     2980
+    ]
+   },
+   "plate": {
+    "count": 2,
+    "each": [
+     10,
+     100,
+     200
+    ]
+   }
+  },
+  "touch": [
+   [
+    "flange",
+    "web"
+   ],
+   [
+    "plate",
+    "flange"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 4000
+    },
+    "size": [
+     4000,
+     100,
+     200
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Steel I beam",
+  "category": "structural",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 3000,
+    "min": 1000,
+    "max": 12000
+   },
+   {
+    "name": "H",
+    "type": "length",
+    "default": 200
+   },
+   {
+    "name": "B",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "Tf",
+    "type": "length",
+    "default": 10
+   },
+   {
+    "name": "Tw",
+    "type": "length",
+    "default": 6
+   },
+   {
+    "name": "PlateT",
+    "type": "length",
+    "default": 10
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel S355"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Flange",
+    "extrude": {
+     "rect": [
+      "-B/2",
+      0,
+      "B/2",
+      "Tf"
+     ]
+    },
+    "z": [
+     "-Length/2+PlateT",
+     "Length/2-PlateT"
+    ],
+    "mat": "Steel",
+    "dir": "x",
+    "pattern": "array(2, 0mm, 0mm, H - Tf)"
+   },
+   {
+    "name": "Web",
+    "extrude": {
+     "rect": [
+      "-Tw/2",
+      "Tf",
+      "Tw/2",
+      "H-Tf"
+     ]
+    },
+    "z": [
+     "-Length/2+PlateT",
+     "Length/2-PlateT"
+    ],
+    "mat": "Steel",
+    "dir": "x"
+   },
+   {
+    "name": "EndPlate",
+    "extrude": {
+     "rect": [
+      "-B/2",
+      0,
+      "B/2",
+      "H"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "-Length/2+PlateT"
+    ],
+    "mat": "Steel",
+    "dir": "x",
+    "pattern": "array(2, Length - PlateT, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "3000": [
+     3000
+    ],
+    "4000": [
+     4000
+    ]
+   }
+  }
+ }
+}

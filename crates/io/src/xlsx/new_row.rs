@@ -4,7 +4,8 @@
 
 use std::path::Path;
 
-use calamine::{open_workbook, Data, Reader, Xlsx};
+use crate::fsutil::open_workbook;
+use calamine::{Data, Reader, Xlsx};
 use rust_xlsxwriter::Workbook;
 
 use super::units;
@@ -87,5 +88,5 @@ pub fn clone_row_as_new(
     if !hit {
         return Err(format!("no sheet '{sheet}'"));
     }
-    crate::fsutil::replace_durably(dst, |p| out.save(p).map_err(err))
+    crate::fsutil::replace_durably(dst, |p| crate::fsutil::save_book(&mut out, p).map_err(err))
 }

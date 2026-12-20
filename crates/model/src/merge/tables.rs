@@ -133,6 +133,8 @@ pub(crate) fn skipped(n: &str) -> bool {
                 | "mesh_proto"
                 | "mesh_geo"
                 | "solid_cut"
+                | "host_cut"
+                | "opening_shape"
                 | "solid_base"
                 | "shaft_cut"
                 | "underlay"

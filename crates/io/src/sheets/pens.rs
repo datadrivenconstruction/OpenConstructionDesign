@@ -541,17 +541,18 @@ pub fn select_pen_set(m: &mut Model, sheets: &[i64], name: &str) -> Result<(), S
     Ok(())
 }
 
-/// The pen set sheet `s` draws with: None for its title block's own weights; with the name it
-/// asks for when that set is no longer in the project (the sheet then draws with its own).
+/// The pen set sheet `s` draws with: its own, else the graphic standard of the project's country
+/// (`std:<id>`); with the name it asks for when that set is no longer in the project (the sheet
+/// then draws with the standard's).
 pub fn sheet_pens(m: &Model, s: &SheetDef) -> Result<(Option<PenSet>, Option<String>), SheetError> {
     let Some(name) = s.fields.get(PENS_FIELD).map(|n| n.trim()).filter(|n| !n.is_empty()) else {
-        return Ok((None, None));
+        return Ok((Some(super::DrawStd::of_model(m, &s.standard)?.pens), None));
     };
     if standards().iter().any(|b| b == name) {
         return Ok((Some(PenSet::from_profile(name, name)?), None));
     }
     Ok(match pen_set(m, name)? {
         Some(p) => (Some(p), None),
-        None => (None, Some(name.to_string())),
+        None => (Some(super::DrawStd::of_model(m, &s.standard)?.pens), Some(name.to_string())),
     })
 }

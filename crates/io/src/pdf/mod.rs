@@ -3,6 +3,7 @@
 //! Vector export of sheets to PDF: line weights in mm, RGB, layers (OCG), searchable text.
 //! Our own PDF writer; font — ttf-parser/subsetter, compression — miniz_oxide.
 
+mod bitmap;
 mod book;
 mod embedded;
 mod font;
@@ -11,7 +12,8 @@ mod rtl;
 mod rtl_table;
 mod writer;
 
-pub use book::{PdfBook, PRODUCER};
+pub(crate) use bitmap::picture;
+pub use book::{PdfBook, Place, PRODUCER};
 pub(crate) use embedded::SCRIPTS;
 pub(crate) use rtl::{first_strong_is_rtl, in_rtl, visual};
 pub(crate) use font::glyph_or_alike;
@@ -66,6 +68,14 @@ pub enum Item {
     /// A raster image (logo) in rectangle [x, y, w, h], mm; transparency is preserved.
     Image {
         rect: [f64; 4],
+        image: std::sync::Arc<PdfImage>,
+        layer: usize,
+    },
+    /// A raster image placed by the matrix `m` (unit square to mm, the image upright in it),
+    /// seen only within the rectangle `clip`.
+    Picture {
+        m: [f64; 6],
+        clip: [f64; 4],
         image: std::sync::Arc<PdfImage>,
         layer: usize,
     },

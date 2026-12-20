@@ -4,7 +4,7 @@
 //! and the cut: which statements go or change when elements are deleted.
 
 use std::collections::{HashMap, HashSet};
-use std::fs::File;
+use ddc_model::fs::File;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -373,7 +373,7 @@ mod tests {
         let s = format!(
             "ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n{stmts}ENDSEC;\nEND-ISO-10303-21;\n"
         );
-        std::fs::write(&p, s).unwrap();
+        ddc_model::fs::write(&p, s).unwrap();
         let ix = Index::scan(&p, None).unwrap();
         (p, ix)
     }
@@ -408,7 +408,7 @@ mod tests {
         assert_eq!(ix.rels.len(), 3);
         assert_eq!(ix.dangling, 0);
         assert!(ix.ended);
-        let _ = std::fs::remove_file(p);
+        let _ = ddc_model::fs::remove_file(p);
     }
 
     #[test]
@@ -421,7 +421,7 @@ mod tests {
         assert!(!c.removed.contains(&7));
         let list = String::from_utf8_lossy(c.rewrites.get(&7).unwrap()).to_string();
         assert!(list.contains("(#2)"), "{list}");
-        let _ = std::fs::remove_file(p);
+        let _ = ddc_model::fs::remove_file(p);
     }
 
     #[test]
@@ -429,7 +429,7 @@ mod tests {
         let (p, ix) = index(&fixture());
         let e = cut(&ix, &[1], &mut |d| Ok(d == 3)).unwrap_err();
         assert!(matches!(e, PatchError::Doubt { .. }));
-        let _ = std::fs::remove_file(p);
+        let _ = ddc_model::fs::remove_file(p);
     }
 
     #[test]
@@ -441,6 +441,6 @@ mod tests {
         let c = cut(&ix, &[1], &mut |_| Ok(false)).unwrap();
         assert!(c.removed.contains(&2));
         assert!(!c.removed.contains(&3));
-        let _ = std::fs::remove_file(p);
+        let _ = ddc_model::fs::remove_file(p);
     }
 }

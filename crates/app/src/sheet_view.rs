@@ -40,6 +40,7 @@ mod doc_lang_tests;
 mod issue;
 mod print;
 mod print_job;
+pub(crate) use print_job::write_or_beside;
 mod print_view;
 mod props;
 pub mod rev_cloud;
@@ -267,6 +268,11 @@ pub fn active() -> Option<i64> {
     with(|s| s.active)
 }
 
+/// The print window is open.
+pub(crate) fn printing() -> bool {
+    with(|s| s.print.is_some())
+}
+
 /// Switching to plan/3D/section closes the sheet canvas.
 pub fn deactivate() {
     with(|s| {
@@ -423,10 +429,8 @@ pub(crate) fn with_doc_ctx<R>(ed: &Editor, f: impl FnOnce(&Ctx) -> R) -> R {
 /// Every table a sheet can carry: its key and its name in the document language.
 pub(crate) fn table_items(ed: &Editor) -> Vec<(String, String)> {
     let named = |k: String| {
-        let t = match io::DOCUMENTS.contains(&k.as_str()) {
-            true => with_doc_ctx(ed, |c| document_title(&k, c.text)),
-            false => item_title(ed, &k, false),
-        };
+        let own = with_doc_ctx(ed, |c| io::document_title(&ed.model, &k, c.text));
+        let t = own.unwrap_or_else(|| item_title(ed, &k, false));
         (k, t)
     };
     place_items(ed, false)
@@ -436,10 +440,6 @@ pub(crate) fn table_items(ed: &Editor) -> Vec<(String, String)> {
             Payload::View(..) => None,
         })
         .collect()
-}
-
-fn document_title(key: &str, text: &dyn Fn(&str) -> String) -> String {
-    text(if key == io::SPECIFICATION { "doctext.specification" } else { "doctext.description" })
 }
 
 /// Sheet `id` composed as the canvas draws it, in the project's document language.
@@ -474,22 +474,41 @@ fn composed(st: &mut Sheets, ed: &Editor, id: i64) -> Result<Rc<Composed>, Strin
     Ok(c)
 }
 
-/// The canvas picture: a new sheet is composed in place, a new revision of the shown sheet on a
-/// worker over a copy of the model while the last finished picture stays on screen.
+/// The running build of the canvas picture for the status bar.
+pub(crate) fn canvas_job() -> Option<crate::jobs::JobView> {
+    let elapsed = with(|st| st.bg.running())?;
+    Some(crate::jobs::JobView {
+        title: "job.title.view",
+        stage: "job.stage.kernel",
+        stages: &["job.stage.kernel"],
+        indeterminate: true,
+        elapsed,
+        cancellable: true,
+        ..Default::default()
+    })
+}
+
+pub(crate) fn canvas_stop() {
+    with(|st| st.bg.stop(crate::tr("job.cancelled", &[])));
+}
+
+/// The canvas picture: a new sheet is composed in place, a new revision of the shown sheet and
+/// any sheet of a large model on a worker over a copy of the model while the last finished
+/// picture stays on screen. None: the first picture is still being made.
 fn composed_live(
     st: &mut Sheets,
     ed: &Editor,
     id: i64,
     repaint: &egui::Context,
-) -> Result<Arc<Composed>, String> {
+) -> Result<Option<Arc<Composed>>, String> {
     let lang = doc_lang(&ed.model);
     let key = (id, ed.cache_key(), ed.tool.units, lang);
     st.bg.poll();
     let same_sheet = st.bg.shown().is_some_and(|s| s.key.0 == id && s.key.2 == key.2 && s.key.3 == lang);
-    if !same_sheet {
+    if !same_sheet && !(ed.bg && ed.large_model()) {
         let c = with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
             .map_err(|e| e.0)?;
-        return Ok(st.bg.put(key, c));
+        return Ok(Some(st.bg.put(key, c)));
     }
     if st.bg.wanted() != Some(&key) {
         let copy = ed.model.worker_copy().map_err(|e| e.to_string())?;
@@ -524,7 +543,12 @@ fn composed_live(
         let budget = if cfg!(test) { None } else { Some(std::time::Duration::from_millis(8)) };
         st.bg.wait_for(budget);
     }
-    Ok(st.bg.shown().expect("shown").value.clone())
+    let shown = st.bg.shown().filter(|s| s.key.0 == id && s.key.2 == ed.tool.units && s.key.3 == lang);
+    match (shown, &st.bg.error) {
+        (Some(s), _) => Ok(Some(s.value.clone())),
+        (None, Some(e)) => Err(e.clone()),
+        (None, None) => Ok(None),
+    }
 }
 
 fn op(
@@ -731,7 +755,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         .chain(std::iter::once(io::AREA_PLAN.to_string()))
         .chain(io::SET_BLOCKS.iter().map(|k| k.to_string()))
         .chain(std::iter::once(io::OPENING_TYPES.to_string()))
-        .chain(io::DOCUMENTS.iter().map(|k| k.to_string()));
+        .chain(io::documents(&ed.model).unwrap_or_default());
     for key in keys {
         let label = item_title(ed, &key, ru);
         out.push((Payload::Schedule(key), label, String::new()));
@@ -772,9 +796,7 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
         io::AREA_PLAN => msg(ru, "area_plan.title", &[]),
         io::OPENING_TYPES => msg(ru, "dset.sheet.openings", &[]),
         k if io::SET_BLOCKS.contains(&k) => msg(ru, &format!("dset.{k}.title"), &[]),
-        io::DESCRIPTION => msg(ru, "doctext.description", &[]),
-        io::SPECIFICATION => msg(ru, "doctext.specification", &[]),
-        _ => key.to_string(),
+        _ => io::document_title(&ed.model, key, &|k| msg(ru, k, &[])).unwrap_or_else(|| key.to_string()),
     }
 }
 
@@ -794,7 +816,9 @@ pub fn xref_label(ed: &Editor, view: i64) -> Option<String> {
 
 fn layer_color(t: &Tokens, layer: usize) -> Color32 {
     match io::LAYERS.get(layer).copied().unwrap_or("") {
-        "Hatch" | "Grid" | "Levels" | "Dims" => t.text_dim,
+        // hatching is a light hairline under the cut outline, as on paper
+        "Hatch" => t.text_dim.gamma_multiply(0.5),
+        "Grid" | "Levels" | "Dims" => t.text_dim,
         "Projection" => t.projected,
         "Beyond" => t.beyond,
         _ => t.cut,
@@ -816,7 +840,14 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         return;
     };
     let c = match composed_live(st, ed, id, ui.ctx()) {
-        Ok(c) => c,
+        Ok(Some(c)) => c,
+        Ok(None) => {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                let th = ddc_ui::theme::of(ui.ctx());
+                ddc_ui::widgets::loading_state(ui, &th, &crate::tr("job.title.view", &[]));
+            });
+            return;
+        }
         Err(e) => {
             painter.text(
                 rect.center(),
@@ -910,6 +941,16 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         .collect();
     let act_k = st.active_vp.and_then(vp_index);
 
+    // the reference drawings lie under everything else
+    for d in crate::drawing::sheets::of_sheet(&ed.model, id, &c, &ed.underlays) {
+        let off = if moving_k.contains(&d.vp()) { delta } else { [0.0, 0.0] };
+        let mut p = painter.clone();
+        if act_k.is_some_and(|k| k != d.vp()) {
+            p.multiply_opacity(0.3);
+        }
+        d.paint(&p, &|q| to_s([q[0] + off[0], q[1] + off[1]]), (t.cut, t.paper));
+    }
+
     // sheet drawing
     for (vp, m) in &d.marks {
         let off = if vp.is_some_and(|k| moving_k.contains(&k)) {
@@ -928,7 +969,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 rgb,
                 layer,
             } => {
-                let w = (*weight as f32 * k).clamp(0.5, 8.0);
+                let w = ddc_io::sheets::screen_width(*weight, f64::from(k));
                 let pts: Vec<Pos2> = pts.iter().map(sp).collect();
                 let bb = Rect::from_points(&pts);
                 if !bb.expand(w).intersects(rect) {
@@ -3479,6 +3520,28 @@ mod tests {
         let ru = op_in(&mut ed, true, move |m| m.update_viewport(id, &v2)).unwrap_err();
         assert!(ru.contains("1:-5") && !ru.contains("bad scale"), "{ru}");
         assert_ne!(en, ru);
+    }
+
+    #[test]
+    fn the_first_sheet_of_a_large_model_comes_from_a_worker() {
+        let (mut ed, id) = loaded();
+        let ctx = egui::Context::default();
+        let here = composed_live(&mut Sheets::default(), &ed, id, &ctx).unwrap().unwrap();
+        ed.bg = true;
+        ed.set_large(0);
+        let mut st = Sheets::default();
+        let bg = composed_live(&mut st, &ed, id, &ctx).unwrap().unwrap();
+        assert_eq!(st.bg.started, 1, "composed on a worker");
+        assert!(bg.drawing == here.drawing && bg.placed == here.placed && bg.warnings == here.warnings);
+        // stopped before it is there: the canvas says so instead of showing an empty sheet
+        let mut st = Sheets::default();
+        let key = (id, ed.cache_key(), ed.tool.units, doc_lang(&ed.model));
+        st.bg.request(key, |_| {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            Err("late".into())
+        });
+        st.bg.stop("stopped".into());
+        assert_eq!(composed_live(&mut st, &ed, id, &ctx).err().as_deref(), Some("stopped"));
     }
 
     /// A sheet with two views and one placed schedule.

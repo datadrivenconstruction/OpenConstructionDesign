@@ -52,9 +52,49 @@ impl Default for Progress {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+type Watcher = Box<dyn Fn(&Progress)>;
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static WATCHER: std::cell::RefCell<Option<Watcher>> = const { std::cell::RefCell::new(None) };
+    static TOLD: std::cell::Cell<Option<web_time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+/// Browser worker: `f` sees every stage and, ten times a second, the counts; nobody can poll the
+/// reporter of a worker that is busy.
+#[cfg(target_arch = "wasm32")]
+pub fn watch(f: impl Fn(&Progress) + 'static) {
+    WATCHER.with(|w| *w.borrow_mut() = Some(Box::new(f)));
+}
+
 impl Progress {
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn tell(&self, now: bool) {
+        WATCHER.with(|w| {
+            let w = w.borrow();
+            let Some(f) = w.as_ref() else { return };
+            if now || TOLD.get().is_none_or(|t| t.elapsed().as_millis() >= 100) {
+                f(self);
+                TOLD.set(Some(web_time::Instant::now()));
+            }
+        });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn tell(&self, _now: bool) {}
+
+    /// The share of the whole job the current stage covers.
+    pub fn span(&self) -> (f32, f32) {
+        self.phase.lock().map_or((0.0, 1.0), |p| (p.lo, p.hi))
+    }
+
+    /// Own counters, the same cancel: for a step inside a counted one.
+    pub fn child(&self) -> Self {
+        Self { cancel: self.cancel.clone(), ..Self::default() }
     }
 
     pub fn cancel(&self) {
@@ -96,6 +136,7 @@ impl Progress {
                 t.push(key);
             }
         }
+        self.tell(true);
     }
 
     /// The counters of the current stage are bytes (shown as MB read of the total).
@@ -142,10 +183,12 @@ impl Progress {
 
     pub fn set(&self, d: u64) {
         self.done.store(d, Ordering::Relaxed);
+        self.tell(false);
     }
 
     pub fn add(&self, n: u64) {
         self.done.fetch_add(n, Ordering::Relaxed);
+        self.tell(false);
     }
 
     /// (done, total) of the current stage.

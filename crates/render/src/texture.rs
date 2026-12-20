@@ -912,6 +912,7 @@ mod tests {
 
     #[test]
     fn publish_is_seen_once_per_revision() {
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
         publish(TextureSet::default());
         let (rev, set) = current(0).expect("published");
         assert!(set.layers.is_empty());

@@ -89,7 +89,8 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     let m = &ed.model;
     assert_eq!((n(m, "col"), n(m, "iso_footing")), (14, 14), "a pad under every column");
     // an X in one bay of both long sides, and four roof panels beside it
-    assert_eq!(n(m, "brace"), 2 * 2 + 4 * 2);
+    // 4 wall braces, and 8 roof diagonals that each end on the purlin they cross: 2 straight pieces
+    assert_eq!(n(m, "brace"), 2 * 2 + 4 * 2 * 2);
     // a rafter over 20 m is deeper than a purlin over 6 m
     let types = m.member_types().unwrap();
     let depth = |cond: &str| {
@@ -105,8 +106,9 @@ fn a_steel_hall_is_sized_braced_founded_and_joined() {
     assert_eq!(of("foot_plate"), 14);
     // both ends of 36 purlins, 12 eaves beams and 6 ridge beams
     assert!(of("pinned") >= 2 * 54, "{}", reply(&r, "connect_frame"));
-    // 8 wall ends, 16 roof ends of which 8 share a plate in pairs; none where a brace passes a purlin
-    assert_eq!((of("bracing_gusset"), of("sphere_node")), (20, 0), "one gusset for a brace end: {}", reply(&r, "connect_frame"));
+    // 8 wall ends, 12 roof ends of the panels, and a gusset on the purlin for each of the two
+    // pieces of the 8 roof diagonals that cross a purlin: 20 + 16
+    assert_eq!((of("bracing_gusset"), of("sphere_node")), (36, 0), "one gusset for a brace end: {}", reply(&r, "connect_frame"));
     assert_eq!(of("beam_splice") + of("rigid_end_plate"), 14 + 7, "a stiff knee on every column, a joint on every ridge: {}", reply(&r, "connect_frame"));
     assert!(n(m, "steel_conn") > 80, "{}", reply(&r, "connect_frame"));
     sound(&ed);
@@ -226,4 +228,47 @@ fn the_structure_tools_do_not_repeat_themselves() {
         let want = ["no_effect", "no_effect", "no_effect", "no_effect", "soil", "live", "rect"][i];
         assert!(text.contains(want), "call {i}: {text}");
     }
+}
+
+/// Members that pass through one another besides their joints, one line each.
+fn crossings(m: &Model) -> Vec<String> {
+    // the axis of a brace or a beam, level-relative, so a failure shows where the pieces lie
+    let at = |k: (&str, i64)| {
+        let row = |t: &str| {
+            m.sql()
+                .query_row(&format!("SELECT ax,ay,az,bx,by,bz FROM {t} WHERE id=?1"), [k.1], |r| Ok([0, 1, 2, 3, 4, 5].map(|i| r.get::<_, f64>(i).unwrap_or(0.0))))
+                .ok()
+        };
+        match (k.0, row(k.0)) {
+            ("beam" | "brace", Some(v)) => format!("{}:{} ({:.2},{:.2},{:.2})-({:.2},{:.2},{:.2})", k.0, k.1, v[0], v[1], v[2], v[3], v[4], v[5]),
+            _ => format!("{}:{}", k.0, k.1),
+        }
+    };
+    let all = m.member_crossings(60).unwrap();
+    all.iter().map(|c| format!("{} through {} at [{:.2}, {:.2}, {:.2}]", at(c.a), at(c.b), c.at[0], c.at[1], c.at[2])).collect()
+}
+
+/// Every frame above: no brace runs through a purlin or a beam, no beam through a column. All
+/// offenders are listed at once.
+#[test]
+fn no_member_of_any_frame_passes_through_another() {
+    let mut all = vec![];
+    for name in ["hall", "concrete", "timber", "fan", "slope", "hallflush"] {
+        let (ed, _) = build(name);
+        all.extend(crossings(&ed.model).into_iter().map(|l| format!("{name}: {l}")));
+    }
+    assert!(all.is_empty(), "{} crossings:\n{}", all.len(), all.join("\n"));
+}
+
+/// Purlins framed in between the rafters lie in the plane of the roof diagonals: the diagonals
+/// are moved below or above them or split at them, and say so.
+#[test]
+fn roof_bracing_clears_purlins_that_lie_in_its_plane() {
+    let (ed, r) = build("hallflush");
+    honest(&r);
+    let notes: Vec<String> = reply(&r, "brace_frame")["notes"].as_array().map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    assert!(notes.iter().any(|x| x.contains("pass through beams") || x.contains("split where they cross")), "{notes:?}");
+    assert!(n(&ed.model, "brace") >= 12, "{}", reply(&r, "brace_frame"));
+    assert_eq!(crossings(&ed.model), Vec::<String>::new());
+    sound(&ed);
 }

@@ -136,7 +136,7 @@ pub fn export(app: &mut EditorApp, set: &PenSet, ru: bool) {
         .save_file_then(app, move |app, path| {
             let Some(p) = path else { return };
             let shown = p.display().to_string();
-            match std::fs::write(&p, text) {
+            match ddc_model::fs::write(&p, text) {
                 Ok(()) => app.sh.toasts.push(Level::Info, msg(ru, "pens.exported", &[("path", &shown)]), None),
                 Err(e) => {
                     let e = e.to_string();
@@ -151,13 +151,13 @@ pub fn import(app: &mut EditorApp, ru: bool) {
     crate::file_pick::Dlg::new().add_filter("JSON", &["json"]).pick_file_then(app, move |app, path| {
         let Some(p) = path else { return };
         let shown = p.display().to_string();
-        let read = match std::fs::metadata(&p) {
+        let read = match ddc_model::fs::metadata(&p) {
             Ok(md) if md.len() > io::PEN_TEMPLATE_MAX_BYTES as u64 => Err(msg(
                 ru,
                 "pens.too_big",
                 &[("path", &shown), ("max", &io::PEN_TEMPLATE_MAX_BYTES.to_string())],
             )),
-            _ => std::fs::read_to_string(&p).map_err(|e| e.to_string()),
+            _ => ddc_model::fs::read_to_string(&p).map_err(|e| e.to_string()),
         };
         match read.and_then(|t| import_text(&mut app.ed, &t, ru)) {
             Ok(name) => app.sh.toasts.push(Level::Info, msg(ru, "pens.imported", &[("name", &name)]), None),

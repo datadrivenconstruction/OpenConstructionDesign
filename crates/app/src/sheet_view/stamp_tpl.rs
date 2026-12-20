@@ -479,7 +479,7 @@ fn export(d: &mut TplEditor, ru: bool) {
     else {
         return;
     };
-    d.note = Some(match std::fs::write(&path, d.tpl.to_file()) {
+    d.note = Some(match ddc_model::fs::write(&path, d.tpl.to_file()) {
         Ok(()) => (
             false,
             msg(
@@ -496,12 +496,12 @@ fn export(d: &mut TplEditor, ru: bool) {
 fn import(d: &mut TplEditor, ru: bool) {
     let Some(path) = crate::file_pick::Dlg::new()
         .add_filter(tw(ru, "file_kind"), &["json"])
-        .pick_file()
+        .pick_file_for("ui:stamp")
     else {
         return;
     };
     let words = |k: &str| msg(ru, k, &[]);
-    let read = std::fs::read_to_string(&path).map_err(|e| e.to_string());
+    let read = ddc_model::fs::read_to_string(&path).map_err(|e| e.to_string());
     d.note = Some(
         match read.and_then(|s| {
             StampTemplate::from_file(&s).map_err(|v| io::issues_text(&v, Some(&words)))
@@ -784,7 +784,7 @@ pub(super) fn stamp_tpl_window(
     if do_export {
         export(d, ru);
     }
-    if do_import {
+    if do_import || crate::file_pick::ready("ui:stamp") {
         import(d, ru);
     }
     keep && open

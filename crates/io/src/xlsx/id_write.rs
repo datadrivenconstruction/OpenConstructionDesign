@@ -5,11 +5,12 @@
 //! element); every other part of the file is copied byte for byte. Used when a full re-export
 //! cannot keep the user's layout (a main sheet read under the name the user gave it).
 use std::collections::{BTreeMap, HashMap};
-use std::fs::File;
+use ddc_model::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 
-use calamine::{open_workbook, Data, Range, Reader, Xlsx};
+use crate::fsutil::open_workbook;
+use calamine::{Data, Range, Reader, Xlsx};
 
 use super::*;
 
@@ -565,7 +566,7 @@ pub fn write_ids(src: &Path, dst: &Path, alias: &HashMap<String, String>, cells:
         .and_then(|_| verify(src, dst, &plan, &base_cells))
         .and_then(|_| base_reads_back(dst, &adds));
     if let Err(e) = r {
-        let _ = std::fs::remove_file(dst);
+        let _ = ddc_model::fs::remove_file(dst);
         return Err(e);
     }
     Ok(plan.values().map(BTreeMap::len).sum())
@@ -583,7 +584,7 @@ mod tests {
 
     fn tmp(name: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join("ddc_xlsx_tests");
-        std::fs::create_dir_all(&d).unwrap();
+        ddc_model::fs::create_dir_all(&d).unwrap();
         d.join(format!("{}_idw_{name}.xlsx", std::process::id()))
     }
 
@@ -799,7 +800,7 @@ mod tests {
     fn id_cell_with_a_value_is_refused_and_nothing_is_written() {
         let p = book("full");
         let q = tmp("full_out");
-        let _ = std::fs::remove_file(&q);
+        let _ = ddc_model::fs::remove_file(&q);
         let e = write_ids(&p, &q, &alias(), &[cell(2, 77)]).unwrap_err();
         assert!(e.contains("already has an id"), "{e}");
         assert!(!q.exists());

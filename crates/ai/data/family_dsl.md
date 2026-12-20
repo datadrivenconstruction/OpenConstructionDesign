@@ -24,6 +24,7 @@ extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(me
 revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
 sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
+loft Shade circle(0,0,R) rect(-R,-R,R,R) z(0,H) smooth(3) thick(3mm)  # skin: open side cap
 symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
 connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
 mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
@@ -33,7 +34,8 @@ plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1
                               # weeping palm vase spreading
 ```
 
-`void` on a body subtracts its volume.
+`void` on a body subtracts its volume, `void cuts(Door, Handles)` only from what it names; on a wall a void is the
+opening and spares the product unless it names bodies: `cuts(host, Frame)`.
 
 A catalogue is one `table`, never nested if(): rows end with `;`, an empty cell is blank, a text is quoted, a length
 column names its unit. Several `key` columns: `lookup(T, Col, key1, key2)`. `lookup` wants the exact key, `lookup_lower` and
@@ -42,8 +44,11 @@ column names its unit. Several `key` columns: `lookup(T, Col, key1, key2)`. `loo
 Systems: supply_air return_air exhaust_air cold_water hot_water sanitary heating chilled_water sprinkler power
 medical_gas; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool type true`. `blend` outlines need
 equal point counts; a cut ends with the word `void`.
-Smooth: outlines ellipse superellipse egg rrect; round(r) fillet, chamfer(c) bevel, shell(t) on extrude, loft (errors show the form):
+Smooth: outlines ellipse superellipse egg rrect; round(r) fillet, chamfer(c) bevel, shell(t) (shell(t, 0): open ends) on extrude, loft (errors show the form):
 `loft Bowl egg(0,0,200mm,300mm,0.2) egg(0,0,360mm,480mm,0.2) z(0,H) round(9mm) shell(9mm)`
+Between coordinates of `poly` and `path`: `arc(angle, c1, c2)` (path: `arc(angle, c1, c2, z, rise)`), `via(mx, my, x, y)`,
+`smooth(x, y, ...)`, `corner(x, y, r)`, `each(i, N, x, y, ...)`. Also `ngon(cx, cy, across, n)`, `letters("No {i + 1}", cx, cy, height)`.
+A sweep takes several outlines, `at(0, 0.3, 1)`, `scale(1, 0.6)`, `twist(360deg)`, `upright`.
 Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleValve Hinge FloorFoot WeldFillet
 (`family_read` shows sizes).
 Repeat a body, never list copies (counts and steps are formulas, clauses multiply):
@@ -52,6 +57,9 @@ Repeat a body, never list copies (counts and steps are formulas, clauses multipl
 extrude Bolt circle(0, 0, 9mm) z(0, 60mm) grid(2, Rows, 120mm, Pitch)   # nx, ny, dx, dy
 extrude Rivet circle(0, 0, 8mm) z(0, 9mm) array(N, L / N, 0, 0)         # n, dx, dy, dz
 extrude Stud circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0)                # n, cx, cy[, sweep]
+extrude Tread rect(R0, -W/2, R, W/2) z(-40mm, 0) each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise) when(i != 2)  # i = 0 .. N - 1
+extrude Post circle(0, 0, 9mm) z(0, 1m) along(N, 0, 0, 0, L, 0, 0)      # along a path
+group Leaf parts(Panel, Grip) turn(Open, Hinge, 0) mirror(x, 0)         # bodies as one; flip: the image only
 ```
 
 ## Reference planes, constraints, nesting

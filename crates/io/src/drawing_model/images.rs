@@ -47,8 +47,8 @@ fn read(p: &Path, left: u64) -> Option<Vec<u8>> {
 
 impl Underlay {
     /// Reads the picture files beside the drawing in folder `dir`; `usable` tells whether a file
-    /// can be shown. A picture found replaces its file name on the sheet; the others stay a frame
-    /// with the name and are named in `unknown`.
+    /// can be shown. The others stay a frame without `data`, which whoever draws it labels with
+    /// [`super::UImage::name`], and are named in `unknown`.
     pub fn load_images(&mut self, dir: Option<&Path>, usable: &dyn Fn(&[u8]) -> bool) {
         let n = self.images.len();
         if n == 0 {
@@ -67,11 +67,11 @@ impl Underlay {
                 Some(Arc::new(v))
             });
             let name = file_name(&i.path);
+            let (at, layer) = (i.corners[0], &i.layer);
+            let near = |p: (f64, f64)| (p.0 - at.0).abs() < 1e-9 && (p.1 - at.1).abs() < 1e-9;
+            self.texts.retain(|t| !(t.text == name && t.layer == *layer && near(t.pos)));
             if let Some(f) = found {
                 i.data = f.clone();
-                let (at, layer) = (i.corners[0], &i.layer);
-                let near = |p: (f64, f64)| (p.0 - at.0).abs() < 1e-9 && (p.1 - at.1).abs() < 1e-9;
-                self.texts.retain(|t| !(t.text == name && t.layer == *layer && near(t.pos)));
             } else {
                 let key = if name.is_empty() { "IMAGE".into() } else { format!("IMAGE ({name})") };
                 *self.unknown.entry(key).or_default() += 1;

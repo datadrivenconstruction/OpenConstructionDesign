@@ -451,7 +451,7 @@ pub fn export_turns(app: &crate::shell::EditorApp) -> Result<bool, String> {
     };
     let json = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
     let text = if json { rows_json(&rows) } else { rows_csv(&rows) };
-    std::fs::write(path, text).map_err(|e| e.to_string())?;
+    ddc_model::fs::write(path, text).map_err(|e| e.to_string())?;
     Ok(true)
 }
 

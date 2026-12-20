@@ -200,15 +200,14 @@ pub(super) fn point_of(m: &Model, table: &str, id: i64) -> Option<[f64; 3]> {
             let (a, along, width, z): ([f64; 4], f64, f64, f64) = m
                 .db
                 .query_row(
-                    "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width,                      l.elevation+w.base_offset+o.sill+o.height/2                      FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level WHERE o.id=?1",
+                    "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width, \
+                     l.elevation+w.base_offset+o.sill+o.height/2, COALESCE(w.bulge, 0) FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level WHERE o.id=?1",
                     [id],
                     |r| {
-                        Ok((
-                            [r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?],
-                            r.get(4)?,
-                            r.get(5)?,
-                            r.get(6)?,
-                        ))
+                        let (a, b) = (ddc_geom::v2(r.get(0)?, r.get(1)?), ddc_geom::v2(r.get(2)?, r.get(3)?));
+                        let (along, width) = (r.get(4)?, r.get(5)?);
+                        let (a, b) = ddc_geom::arc::opening_axis(a, b, r.get(7)?, along, width);
+                        Ok(([a.x, a.y, b.x, b.y], along, width, r.get(6)?))
                     },
                 )
                 .ok()?;

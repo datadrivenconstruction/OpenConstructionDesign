@@ -1,0 +1,586 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! What a built family is, in numbers its author can judge: the size of each part in each type,
+//! the side of the host it stands on, parts that float, cross or never show, cuts that cut
+//! nothing, parameters that change nothing and types that break. Each finding names the likely
+//! cause. Pure and bounded by counts, not by a clock; under a token (`crate::cancel`) that stops
+//! it, what was measured by then stays and the rest is named. The cheap and telling comes first.
+
+use super::{Category, Family, Hosting, Kind, Lod, Resolved, Value};
+use super::build::Built;
+use crate::cancel;
+use crate::math::V3;
+use crate::mesh::Mesh;
+use std::collections::BTreeMap;
+use std::hash::{Hash, Hasher};
+
+/// Parts nearer than this touch, m: doors and drawers stand in their frames with such a play.
+pub const TOUCH: f64 = 0.003 + 1e-6;
+/// Types measured; further ones are counted.
+pub const TYPES_READ: usize = 6;
+/// Findings listed.
+pub const LISTED: usize = 12;
+/// Bodies past which contact is not checked.
+const BODIES_MAX: usize = 600;
+/// Triangle pairs all contact tests of one family may take.
+const CONTACT_WORK: u64 = 30_000_000;
+/// Triangle pairs all overlap volumes of one family may take.
+const OVERLAP_WORK: u64 = 1_500_000;
+/// Triangles all parameter trials of one family may build.
+const TRIAL_WORK: usize = 6_000_000;
+
+type Bx = [[f64; 3]; 2];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartFact {
+    pub name: String,
+    pub copies: usize,
+    /// Box of all its copies, m.
+    pub bx: Bx,
+    pub volume: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct TypeFact {
+    pub name: String,
+    pub bx: Bx,
+    pub volume: f64,
+    pub parts: Vec<PartFact>,
+    /// Why it does not build.
+    pub broken: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Facts {
+    pub types: Vec<TypeFact>,
+    pub types_more: usize,
+    /// Where it stands on its host.
+    pub side: String,
+    /// Findings with the likely cause, the worst first.
+    pub check: Vec<String>,
+    pub check_more: usize,
+    /// What a stop left unmeasured.
+    pub skipped: Vec<String>,
+}
+
+/// One step of the checks: all of it, or nothing and a word that it is missing.
+fn step(what: &str, check: &mut Vec<String>, skipped: &mut Vec<String>, run: impl FnOnce(&mut Vec<String>)) {
+    let mut found = vec![];
+    if !cancel::requested() {
+        run(&mut found);
+    }
+    if cancel::requested() {
+        skipped.push(what.into());
+    } else {
+        check.extend(found);
+    }
+}
+
+fn join(a: &Bx, b: &Bx) -> Bx {
+    let mut o = *a;
+    for k in 0..3 {
+        o[0][k] = o[0][k].min(b[0][k]);
+        o[1][k] = o[1][k].max(b[1][k]);
+    }
+    o
+}
+
+/// Largest gap between two boxes along an axis; below 0 they overlap.
+fn gap(a: &Bx, b: &Bx) -> f64 {
+    (0..3).map(|k| (a[0][k] - b[1][k]).max(b[0][k] - a[1][k])).fold(f64::MIN, f64::max)
+}
+
+fn within(a: &Bx, b: &Bx) -> bool {
+    (0..3).all(|k| a[0][k] >= b[0][k] - 1e-6 && a[1][k] <= b[1][k] + 1e-6)
+}
+
+fn mm(v: f64) -> String {
+    let v = v * 1000.0;
+    if (v - v.round()).abs() < 0.05 { format!("{}", v.round() + 0.0) } else { format!("{v:.1}") }
+}
+
+/// One drawn body: its part and its own mesh.
+struct Body {
+    part: usize,
+    mesh: Mesh,
+    bx: Bx,
+}
+
+fn bodies(b: &Built) -> Vec<Body> {
+    let mut by: BTreeMap<u32, (Mesh, BTreeMap<u32, u32>)> = BTreeMap::new();
+    for (t, f) in b.mesh.triangles.iter().zip(&b.mesh.face_of) {
+        let (m, ids) = by.entry(*f).or_default();
+        let t2 = t.map(|i| {
+            *ids.entry(i).or_insert_with(|| {
+                m.positions.push(b.mesh.positions[i as usize]);
+                m.positions.len() as u32 - 1
+            })
+        });
+        m.triangles.push(t2);
+        m.face_of.push(0);
+    }
+    by.into_iter()
+        .map(|(part, (mesh, _))| {
+            let bx = box_of(&mesh.positions);
+            Body { part: part as usize, mesh, bx }
+        })
+        .collect()
+}
+
+fn box_of(p: &[V3]) -> Bx {
+    let mut b = [[f64::MAX; 3], [f64::MIN; 3]];
+    for v in p {
+        for (k, x) in [v.x, v.y, v.z].into_iter().enumerate() {
+            b[0][k] = b[0][k].min(x);
+            b[1][k] = b[1][k].max(x);
+        }
+    }
+    b
+}
+
+/// The triangles of `m` that reach into `bx` grown by `by`.
+fn near(m: &Mesh, bx: &Bx, by: f64) -> Mesh {
+    let triangles: Vec<[u32; 3]> = m
+        .triangles
+        .iter()
+        .filter(|t| {
+            let p = t.map(|i| m.positions[i as usize]);
+            let c = box_of(&p);
+            (0..3).all(|k| c[0][k] <= bx[1][k] + by && c[1][k] >= bx[0][k] - by)
+        })
+        .copied()
+        .collect();
+    Mesh { positions: m.positions.clone(), face_of: vec![0; triangles.len()], triangles }
+}
+
+/// The two bodies meet or one lies in the other; `None` when the work is spent.
+fn meet(a: &Body, b: &Body, work: &mut u64) -> Option<bool> {
+    if gap(&a.bx, &b.bx) > TOUCH {
+        return Some(false);
+    }
+    let (na, nb) = (near(&a.mesh, &b.bx, TOUCH), near(&b.mesh, &a.bx, TOUCH));
+    let pairs = na.triangles.len() as u64 * nb.triangles.len() as u64;
+    if *work < pairs {
+        return None;
+    }
+    *work -= pairs;
+    if crate::mesh_dist::mesh_distance(&na, &nb).is_some_and(|c| c.dist <= TOUCH) {
+        return Some(true);
+    }
+    let (small, big) = if within(&a.bx, &b.bx) { (a, b) } else { (b, a) };
+    Some(within(&small.bx, &big.bx) && in_solid(small.mesh.positions[0], &big.mesh))
+}
+
+/// A point inside a closed mesh, by the solid angle.
+fn in_solid(p: V3, m: &Mesh) -> bool {
+    let mut w = 0.0;
+    for t in &m.triangles {
+        let [a, b, c] = t.map(|i| m.positions[i as usize] - p);
+        let (la, lb, lc) = (a.len(), b.len(), c.len());
+        let d = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
+        w += 2.0 * a.dot(b.cross(c)).atan2(d);
+    }
+    (w / (4.0 * std::f64::consts::PI)).abs() > 0.5
+}
+
+/// Where the body stands against its host, and what is wrong with that.
+fn side(f: &Family, r: &Resolved, bx: &Bx) -> (String, Option<String>) {
+    let (y0, y1, z0, z1) = (bx[0][1], bx[1][1], bx[0][2], bx[1][2]);
+    match f.hosting {
+        Hosting::Wall => {
+            let door = matches!(f.category, Category::Door | Category::Window);
+            if door && f.solids.iter().any(|s| f.opens_wall(s) && !r.hidden.contains(&s.name)) {
+                // the model sets a window on its sill
+                let sill = f.param("Sill").and(r.num("Sill")).filter(|s| *s > TOUCH && z0 > s / 2.0);
+                if let Some(s) = sill {
+                    return (
+                        format!("in an opening of the wall: z = 0 is the lower edge of the opening, the body runs z {} to {} mm", mm(z0), mm(z1)),
+                        Some(format!("the body starts {} mm above its opening: the parameter Sill ({} mm) lifts the opening and the product together; draw from z = 0 to Height and leave Sill out of every z", mm(z0), mm(s))),
+                    );
+                }
+                return (format!("in an opening of the wall: the wall axis is y = 0, the body runs y {} to {} mm", mm(y0), mm(y1)), None);
+            }
+            let s = format!("on the wall: its face is y = 0, the room is y > 0, the body runs y {} to {} mm, z {} to {} mm from the foot of the wall", mm(y0), mm(y1), mm(z0), mm(z1));
+            let bad = if y1 <= TOUCH {
+                Some(format!("the body lies behind the wall: y runs {} to {} mm, but y must be >= 0 (wall face y = 0, room y > 0); mirror the y values", mm(y0), mm(y1)))
+            } else if -y0 > y1 && !f.solids.iter().any(|s| f.cuts_host(s)) {
+                Some(format!("most of the body is inside the wall (y {} to {} mm): the wall face is y = 0 and the body belongs at y >= 0", mm(y0), mm(y1)))
+            } else if y0 > TOUCH {
+                Some(format!("the body hangs {} mm off the wall: nothing reaches the wall face y = 0", mm(y0)))
+            } else {
+                None
+            };
+            (s, bad)
+        }
+        Hosting::Ceiling => {
+            let s = format!("under the ceiling: its soffit is z = 0, the room is z < 0, the body runs z {} to {} mm", mm(z0), mm(z1));
+            let bad = if z0 >= -TOUCH {
+                Some(format!("the body lies above the ceiling: z runs {} to {} mm, but z must be <= 0 (soffit z = 0, the body hangs down)", mm(z0), mm(z1)))
+            } else if z1 < -TOUCH {
+                Some(format!("the body hangs {} mm under the ceiling: nothing reaches the soffit z = 0", mm(-z1)))
+            } else {
+                None
+            };
+            (s, bad)
+        }
+        h => {
+            let s = format!("stands free or on a {}: the floor is z = 0, the body runs z {} to {} mm", if h == Hosting::Face { "face" } else { "floor" }, mm(z0), mm(z1));
+            let stands = h == Hosting::Floor
+                || matches!(f.category, Category::Furniture | Category::Casework | Category::Planting | Category::Entourage | Category::Vehicle);
+            let bad = if !stands {
+                None
+            } else if z1 <= TOUCH {
+                Some(format!("the body lies under the floor: z runs {} to {} mm, but z must be >= 0 (floor z = 0)", mm(z0), mm(z1)))
+            } else if z0 > 0.005 {
+                Some(format!("the body hangs {} mm above the floor: nothing reaches z = 0; move it down or use host wall or ceiling", mm(z0)))
+            } else {
+                None
+            };
+            (s, bad)
+        }
+    }
+}
+
+/// The body rests on its host by itself.
+fn rests(f: &Family, bx: &Bx) -> bool {
+    match f.hosting {
+        Hosting::Wall => bx[0][1] <= TOUCH && bx[1][1] >= -TOUCH,
+        Hosting::Ceiling => bx[1][2] >= -TOUCH,
+        _ => bx[0][2] <= TOUCH,
+    }
+}
+
+fn floating(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
+    if bs.len() > BODIES_MAX {
+        out.push(format!("{} bodies: contact between them was not checked (limit {BODIES_MAX})", bs.len()));
+        return;
+    }
+    let mut group: Vec<usize> = (0..bs.len()).collect();
+    fn root(g: &mut [usize], mut i: usize) -> usize {
+        while g[i] != i {
+            g[i] = g[g[i]];
+            i = g[i];
+        }
+        i
+    }
+    let mut order: Vec<(f64, usize, usize)> = vec![];
+    for i in 0..bs.len() {
+        for j in i + 1..bs.len() {
+            let g = gap(&bs[i].bx, &bs[j].bx);
+            if g <= TOUCH {
+                order.push((g, i, j));
+            }
+        }
+    }
+    order.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut work = CONTACT_WORK;
+    for (_, i, j) in order {
+        let (a, b) = (root(&mut group, i), root(&mut group, j));
+        if a == b {
+            continue;
+        }
+        match meet(&bs[i], &bs[j], &mut work) {
+            // past the budget touching boxes count as touching
+            Some(true) | None => group[a] = b,
+            Some(false) => {}
+        }
+    }
+    let mut sets: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for i in 0..bs.len() {
+        sets.entry(root(&mut group, i)).or_default().push(i);
+    }
+    let vol = |v: &Vec<usize>| v.iter().map(|i| b.parts[bs[*i].part].volume).sum::<f64>();
+    let Some(main) = sets.iter().max_by(|a, b| vol(a.1).total_cmp(&vol(b.1))).map(|s| *s.0) else { return };
+    // one line per part, with how many of its copies float and the nearest body
+    let mut lost: BTreeMap<&str, (usize, f64, String)> = BTreeMap::new();
+    for (k, v) in &sets {
+        if *k == main || v.iter().any(|i| rests(f, &bs[*i].bx)) {
+            continue;
+        }
+        let near = bs
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !v.contains(i))
+            .map(|(i, o)| (v.iter().map(|j| gap(&bs[*j].bx, &o.bx)).fold(f64::MAX, f64::min), i))
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((g, n)) = near else { continue };
+        for i in v {
+            let e = lost.entry(&b.parts[bs[*i].part].name).or_insert((0, g, b.parts[bs[n].part].name.clone()));
+            e.0 += 1;
+        }
+    }
+    for (name, (n, g, by)) in lost {
+        let all = bs.iter().filter(|x| b.parts[x.part].name == name).count();
+        let of = if all > 1 { format!(" ({n} of {all} copies)") } else { String::new() };
+        let how = if g > 0.0 { format!("the nearest part {by} is {} mm away", mm(g)) } else { format!("it only comes near {by}") };
+        out.push(format!("part {name}{of} floats: it touches no other part; {how}. Check its at/z/dir, or extend it until it meets the part that carries it"));
+    }
+}
+
+fn crossing(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
+    let size = |i: usize| b.parts[bs[i].part].volume;
+    let mut work = OVERLAP_WORK;
+    let mut seen: Vec<(&str, &str)> = vec![];
+    let mut found: Vec<(f64, String)> = vec![];
+    for i in 0..bs.len().min(BODIES_MAX) {
+        for j in i + 1..bs.len().min(BODIES_MAX) {
+            let (na, nb) = (b.parts[bs[i].part].name.as_str(), b.parts[bs[j].part].name.as_str());
+            if seen.contains(&(na, nb)) {
+                continue;
+            }
+            let common: f64 = (0..3)
+                .map(|k| (bs[i].bx[1][k].min(bs[j].bx[1][k]) - bs[i].bx[0][k].max(bs[j].bx[0][k])).max(0.0))
+                .product();
+            let (s, l) = if size(i) <= size(j) { (i, j) } else { (j, i) };
+            if common < 0.5 * size(s) || size(s) <= 0.0 {
+                continue;
+            }
+            let pairs = bs[i].mesh.triangles.len() as u64 * bs[j].mesh.triangles.len() as u64;
+            if pairs > work {
+                continue;
+            }
+            work -= pairs;
+            seen.push((na, nb));
+            let share = crate::gsolid_vol::intersect_volume(&bs[l].mesh, &bs[s].mesh).abs() / size(s);
+            let (sn, ln) = (&b.parts[bs[s].part].name, &b.parts[bs[l].part].name);
+            let meant = f.solids.iter().any(|x| &x.name == sn && x.inside.as_deref() == Some(ln.as_str()));
+            if meant {
+                continue;
+            }
+            if share > 0.99 {
+                found.push((share, format!("part {sn} lies wholly inside {ln}: it cannot be seen unless {ln} is glass; hollow {ln} out, move {sn} to its surface, or say inside: {ln} when it belongs there")));
+            } else if share > 0.5 {
+                found.push((share, format!("part {sn} crosses {ln}: {:.0} % of it is inside", share * 100.0)));
+            }
+        }
+    }
+    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    out.extend(found.into_iter().map(|x| x.1));
+}
+
+/// What a build shows: equal prints mean that nothing anyone can see or count has changed.
+fn print(f: &Family, r: &Resolved, lod: Lod) -> Result<(u64, usize), String> {
+    let b = f.build_check(r, lod).map_err(|e| e.to_string())?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let n = |x: f64, h: &mut std::collections::hash_map::DefaultHasher| ((x * 1e7).round() as i64).hash(h);
+    let pts = |m: &Mesh, h: &mut std::collections::hash_map::DefaultHasher| {
+        m.positions.iter().for_each(|p| [p.x, p.y, p.z].into_iter().for_each(|x| n(x, h)));
+    };
+    pts(&b.mesh, &mut h);
+    for p in &b.parts {
+        (&p.name, &p.material, p.visible, p.void).hash(&mut h);
+        n(p.volume * 1e3, &mut h);
+    }
+    for (p, q) in &b.plan {
+        [p.x, p.y, q.x, q.y].into_iter().for_each(|x| n(x, &mut h));
+    }
+    for m in f.void_meshes(r, lod).map_err(|e| e.to_string())? {
+        pts(&m, &mut h);
+    }
+    for p in f.ports(r).map_err(|e| e.to_string())? {
+        [p.at.x, p.at.y, p.at.z, p.dir.x, p.dir.y, p.dir.z, p.size, p.height.unwrap_or(0.0)].into_iter().for_each(|x| n(x, &mut h));
+    }
+    Ok((h.finish(), b.mesh.triangles.len()))
+}
+
+/// Another value of the parameter inside its limits, near the present one.
+fn other(f: &Family, name: &str, kind: Kind, v: &Value) -> Option<Value> {
+    let Value::Num(v) = v else { return Some(Value::Text("other".into())) };
+    let v = *v;
+    if kind == Kind::Bool {
+        return Some(Value::Num(if v > 0.5 { 0.0 } else { 1.0 }));
+    }
+    let step = match kind {
+        Kind::Int => 1.0,
+        Kind::Angle => 0.12,
+        _ if v.abs() < 1e-9 => 0.05,
+        _ => v.abs() * 0.07,
+    };
+    [v + step, v - step].into_iter().find(|x| f.check_limit(name, *x).is_ok() && (v <= 0.0 || *x > 0.0)).map(Value::Num)
+}
+
+fn idle_params(f: &Family, types: &[(String, Vec<(String, Value)>)], out: &mut Vec<String>) {
+    let mut work = TRIAL_WORK;
+    let (mut idle, mut unread, mut breaks) = (vec![], vec![], vec![]);
+    let mut bases: BTreeMap<(usize, usize), Option<(u64, usize)>> = BTreeMap::new();
+    for p in f.params.iter().filter(|p| p.formula.is_none()) {
+        let mut acts = p.kind == Kind::FamilyType || p.name == super::HOST_THICKNESS;
+        for (ti, (tn, vals)) in types.iter().enumerate() {
+            if acts {
+                break;
+            }
+            let now = vals.iter().find(|v| v.0 == p.name).map_or(&p.default, |v| &v.1);
+            let Some(new) = other(f, &p.name, p.kind, now) else { continue };
+            let split = |with: Option<&Value>| {
+                let mut v = vals.clone();
+                let mut iv = vec![];
+                if let Some(x) = with {
+                    v.retain(|e| e.0 != p.name);
+                    (if p.instance { &mut iv } else { &mut v }).push((p.name.clone(), x.clone()));
+                }
+                f.resolve(&v, &iv).map_err(|e| e.to_string())
+            };
+            let Ok(base) = split(None) else { continue };
+            for (li, lod) in [Lod::Medium, Lod::Fine, Lod::Coarse].into_iter().enumerate() {
+                if work == 0 || cancel::requested() {
+                    break;
+                }
+                let Some((a, n)) = *bases.entry((ti, li)).or_insert_with(|| print(f, &base, lod).ok()) else { break };
+                work = work.saturating_sub(n);
+                match split(Some(&new)).and_then(|r| print(f, &r, lod)) {
+                    Ok((b, _)) if a == b => {}
+                    Ok(_) => acts = true,
+                    Err(e) => {
+                        acts = true;
+                        let x = match &new {
+                            Value::Num(x) => match p.kind {
+                                Kind::Length => format!("{} mm", mm(*x)),
+                                Kind::Angle => format!("{:.1} deg", x.to_degrees()),
+                                _ => format!("{x}"),
+                            },
+                            Value::Text(t) => t.clone(),
+                        };
+                        breaks.push(format!("parameter {} breaks the family near its value: {x} in type {tn}: {e}. Give it min and max, or make the parts follow it", p.name));
+                    }
+                }
+                if acts {
+                    break;
+                }
+            }
+        }
+        // the opening in the wall reads these by name
+        let opens = matches!(f.category, Category::Door | Category::Window) && ["Width", "Height", "Sill"].contains(&p.name.as_str());
+        if !acts && work > 0 && !opens {
+            (if p.kind == Kind::Text { &mut unread } else { &mut idle }).push(p.name.clone());
+        }
+    }
+    out.extend(breaks);
+    if !idle.is_empty() {
+        out.push(format!("these parameters change nothing in any type: {}. Use each in a part or formula, or leave it out", idle.join(", ")));
+    }
+    if !unread.is_empty() {
+        out.push(format!("these texts are stored as data only, nothing draws them: {}", unread.join(", ")));
+    }
+}
+
+/// The facts of `f`: every type measured at fine detail, the first one checked part by part.
+pub fn facts(f: &Family) -> Facts {
+    let mut out = Facts::default();
+    let mut types: Vec<(String, Vec<(String, Value)>)> = f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect();
+    if types.is_empty() {
+        types.push(("default values".into(), vec![]));
+    }
+    let mut check: Vec<String> = vec![];
+    let mut never: Vec<String> = f.solids.iter().map(|s| s.name.clone()).collect();
+    let mut first: Option<(Resolved, Built)> = None;
+    let mut placed: Option<String> = None;
+    let mut read = 0;
+    for (name, vals) in &types {
+        if cancel::requested() {
+            break;
+        }
+        let built = f.resolve(vals, &[]).and_then(|r| Ok((f.build_shown(&r, Lod::Fine)?, r)));
+        // a body cut under a stop comes back uncut
+        if cancel::requested() {
+            break;
+        }
+        read += 1;
+        let (b, r) = match built {
+            Ok(x) => x,
+            Err(e) => {
+                check.push(format!("type {name} breaks: {e}"));
+                if out.types.len() < TYPES_READ {
+                    out.types.push(TypeFact { name: name.clone(), bx: [[0.0; 3]; 2], volume: 0.0, parts: vec![], broken: Some(e.to_string()) });
+                }
+                continue;
+            }
+        };
+        never.retain(|n| r.hidden.contains(n));
+        let mut parts: Vec<PartFact> = vec![];
+        for x in bodies(&b) {
+            let p = &b.parts[x.part];
+            match parts.iter_mut().find(|q| q.name == p.name) {
+                Some(q) => {
+                    q.copies += 1;
+                    q.bx = join(&q.bx, &x.bx);
+                    q.volume += p.volume;
+                }
+                None => parts.push(PartFact { name: p.name.clone(), copies: 1, bx: x.bx, volume: p.volume }),
+            }
+        }
+        let bx = parts.iter().map(|p| p.bx).reduce(|a, b| join(&a, &b)).unwrap_or([[0.0; 3]; 2]);
+        let (s, bad) = side(f, &r, &bx);
+        if out.side.is_empty() {
+            out.side = s;
+        }
+        if placed.is_none() {
+            placed = bad.map(|m| if types.len() > 1 { format!("type {name}: {m}") } else { m });
+        }
+        if out.types.len() < TYPES_READ {
+            out.types.push(TypeFact { name: name.clone(), bx, volume: b.volume, parts, broken: None });
+        }
+        first.get_or_insert((r, b));
+    }
+    out.types_more = read - out.types.len();
+    let mut skipped = vec![];
+    if read < types.len() {
+        let names: Vec<&str> = types[read..].iter().take(LISTED).map(|t| t.0.as_str()).collect();
+        let more = types.len() - read - names.len();
+        let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+        skipped.push(format!("types {}{more}", names.join(", ")));
+        never.clear();
+    }
+    check.extend(placed);
+    if let Some((r, b)) = &first {
+        let bs = bodies(b);
+        step("parts that float", &mut check, &mut skipped, |c| floating(f, b, &bs, c));
+        step("cuts that cut nothing", &mut check, &mut skipped, |c| empty_cuts(f, r, &bs, c));
+        step("parts that cross", &mut check, &mut skipped, |c| crossing(f, b, &bs, c));
+    }
+    let gone: Vec<String> = never
+        .into_iter()
+        .filter(|n| {
+            // an instance switch that is off by default hides on purpose
+            let mut v = vec![];
+            f.ext.visible.iter().filter(|x| x.0 == *n).for_each(|x| x.1.vars(&mut v));
+            !v.iter().any(|x| f.param(x).is_some_and(|p| p.instance))
+        })
+        .collect();
+    if !gone.is_empty() {
+        check.push(format!("hidden in every type: {}. Check their visible condition", gone.join(", ")));
+    }
+    step("parameters that change nothing or break it", &mut check, &mut skipped, |c| idle_params(f, &types[..types.len().min(4)], c));
+    out.skipped = skipped;
+    out.check_more = check.len().saturating_sub(LISTED);
+    check.truncate(LISTED);
+    out.check = check;
+    out
+}
+
+/// Cuts that take nothing from the product.
+fn empty_cuts(f: &Family, r: &Resolved, bs: &[Body], out: &mut Vec<String>) {
+    // one that names its bodies is checked by the build
+    for s in f.solids.iter().filter(|s| s.void && s.cuts.is_none() && !r.hidden.contains(&s.name)) {
+        let one = Family { solids: vec![s.clone()], ..f.clone() };
+        let Ok(ms) = one.void_meshes(r, Lod::Coarse) else { continue };
+        let cuts: Vec<Bx> = ms.iter().map(|m| box_of(&m.positions)).collect();
+        let hit: Vec<&Body> = bs.iter().filter(|b| cuts.iter().any(|c| gap(c, &b.bx) < -1e-6)).collect();
+        if f.hosting == Hosting::Wall {
+            // an opening passes the wall axis; a cut on one side of it was meant for the product
+            let aside = cuts.iter().all(|c| c[0][1] > 1e-6 || c[1][1] < -1e-6);
+            let door = matches!(f.category, Category::Door | Category::Window);
+            if !door || aside && !hit.is_empty() {
+                out.push(format!("cut {} takes nothing from the product: in a family hosted by a wall a void stands for the opening; say what it cuts: cuts [\"Part\"], or [\"host\"] for a hole or a niche in the wall", s.name));
+            }
+        } else if hit.is_empty() {
+            out.push(format!("cut {} takes nothing: it meets no part; check its z range and dir", s.name));
+        }
+    }
+}
+
+#[path = "expect.rs"]
+pub mod expect;
+
+#[cfg(test)]
+#[path = "facts_tests.rs"]
+mod tests;

@@ -1,0 +1,229 @@
+{
+ "request": "Window with Georgian bars for a wall, pine: outer size 1000 wide by 1300 high, frame profile 60 mm wide and 90 mm deep centred on the wall axis. Two vertical and two horizontal glazing bars of 20 mm width and 30 mm depth divide the opening into nine equal panes of 4 mm clear glass, each 280 x 380 mm. The vertical bars run the full clear height between the frame members, the horizontal ones the full clear width. Sill 900 mm as an instance parameter. A 1300 wide type is wanted too.",
+ "expect": {
+  "size": [
+   1000,
+   90,
+   1300
+  ],
+  "parts": {
+   "frame": {
+    "material": "pine"
+   },
+   "bar": {
+    "count": 4,
+    "material": "pine"
+   },
+   "pane": {
+    "count": 9,
+    "each": [
+     4,
+     280,
+     380
+    ],
+    "material": "glass"
+   }
+  },
+  "touch": [
+   [
+    "pane",
+    "bar"
+   ],
+   [
+    "bar",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 1300
+    },
+    "size": [
+     1300,
+     90,
+     1300
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Georgian bar window",
+  "category": "window",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 1000,
+    "min": 700,
+    "max": 1600
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 1300,
+    "min": 700,
+    "max": 1900
+   },
+   {
+    "name": "Sill",
+    "type": "length",
+    "default": 900,
+    "scope": "instance"
+   },
+   {
+    "name": "FrameW",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "FrameD",
+    "type": "length",
+    "default": 90
+   },
+   {
+    "name": "BarW",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "BarD",
+    "type": "length",
+    "default": 30
+   },
+   {
+    "name": "GlassT",
+    "type": "length",
+    "default": 4
+   },
+   {
+    "name": "PW",
+    "type": "length",
+    "formula": "(Width - 2 * FrameW - 2 * BarW) / 3"
+   },
+   {
+    "name": "PH",
+    "type": "length",
+    "formula": "(Height - 2 * FrameW - 2 * BarW) / 3"
+   },
+   {
+    "name": "Frame",
+    "type": "material",
+    "default": "Pine"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Clear glass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Opening",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      -500,
+      "Width/2",
+      500
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "void": true
+   },
+   {
+    "name": "Frame",
+    "extrude": {
+     "frame": [
+      "-Width/2",
+      0,
+      "Width/2",
+      "Height",
+      "FrameW"
+     ]
+    },
+    "z": [
+     "-FrameD/2",
+     "FrameD/2"
+    ],
+    "mat": "Frame",
+    "dir": "y"
+   },
+   {
+    "name": "BarsV",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW+PW",
+      "FrameW",
+      "-Width/2+FrameW+PW+BarW",
+      "Height-FrameW"
+     ]
+    },
+    "z": [
+     "-BarD/2",
+     "BarD/2"
+    ],
+    "mat": "Frame",
+    "dir": "y",
+    "pattern": "array(2, PW + BarW, 0mm, 0mm)"
+   },
+   {
+    "name": "BarsH",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW",
+      "FrameW+PH",
+      "Width/2-FrameW",
+      "FrameW+PH+BarW"
+     ]
+    },
+    "z": [
+     "-BarD/2",
+     "BarD/2"
+    ],
+    "mat": "Frame",
+    "dir": "y",
+    "pattern": "array(2, 0mm, 0mm, PH + BarW)"
+   },
+   {
+    "name": "Pane",
+    "extrude": {
+     "rect": [
+      "-Width/2+FrameW",
+      "FrameW",
+      "-Width/2+FrameW+PW",
+      "FrameW+PH"
+     ]
+    },
+    "z": [
+     "-GlassT/2",
+     "GlassT/2"
+    ],
+    "mat": "Glass",
+    "dir": "y",
+    "pattern": "array(3, PW + BarW, 0mm, 0mm) array(3, 0mm, 0mm, PH + BarW)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width",
+    "Height"
+   ],
+   "rows": {
+    "1000x1300": [
+     1000,
+     1300
+    ],
+    "1300x1300": [
+     1300,
+     1300
+    ]
+   }
+  }
+ }
+}

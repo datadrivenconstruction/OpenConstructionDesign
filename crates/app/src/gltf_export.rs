@@ -463,7 +463,7 @@ impl Steps {
             }
             let sel = ed.sel_of_element(m.element);
             // the pane that marks a filled opening in the view: its component is the door
-            if matches!(sel, Some(Sel::Opening(o)) if ed.opening_filled.contains(&o)) {
+            if matches!(sel, Some(Sel::Opening(o)) if ed.opening_filled.contains_key(&o)) {
                 continue;
             }
             // the window body is a thin pane in the wall's hole; curtain frames share its tag

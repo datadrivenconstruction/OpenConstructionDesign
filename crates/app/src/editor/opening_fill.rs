@@ -84,6 +84,7 @@ pub fn meshes(h: &HostWall, o: &Placed, element: u32, lod: Lod, r: &DetailRules)
         return vec![];
     };
     let d = cache::opening(&t, &p, lod, r);
+    let h = h.flat(o.along, o.width);
     let mut out: Vec<SceneMesh> = vec![];
     for (mat, m) in &d.parts {
         let tag = tag(o.kind, *mat);
@@ -113,7 +114,7 @@ mod tests {
     use ddc_geom::v2;
 
     fn wall() -> HostWall {
-        HostWall { id: 1, a: v2(0.0, 0.0), b: v2(6.0, 0.0), height: 3.0, half: 0.15, run: 6.0 }
+        HostWall { id: 1, a: v2(0.0, 0.0), b: v2(6.0, 0.0), height: 3.0, half: 0.15, run: 6.0, bulge: 0.0 }
     }
 
     fn placed(kind: Kind, width: f64, sill: f64, height: f64) -> Placed {

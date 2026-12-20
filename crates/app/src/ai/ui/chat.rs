@@ -1024,6 +1024,11 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
         ui.vertical_centered(|ui| {
             widgets::text::state_label(ui, &cat.t("ai.state.no_profile"), th.font(Role::BodyStrong), th.c("text.primary"));
             ui.add_space(space::XS);
+            if crate::web_files::in_browser() {
+                // keys never go into a page: there is nothing to set up here
+                widgets::text::state_label(ui, &cat.t("web_files.ai_off"), th.font(Role::Body), th.c("text.secondary"));
+                return;
+            }
             widgets::text::state_label(ui, &cat.t("ai.state.no_profile.hint"), th.font(Role::Body), th.c("text.secondary"));
             ui.add_space(space::MD);
             let label = cat.t("ai.state.no_profile.action");
@@ -1588,15 +1593,17 @@ fn log(
             Entry::DocsExport(card) => {
                 kit::card(ui, th, |ui| {
                     ui.label(
-                        RichText::new(cat.t("ai.export_docs.offer"))
+                        RichText::new(ddc_ui::rtl::display(&card.titles).into_owned())
                             .font(th.font(Role::Label))
                             .color(th.c("text.primary")),
                     );
-                    if let Some(s) = card.status(cat) {
+                    let first = (!card.in_project(&cx.ed.model)).then(|| cat.t("doctext.pdf.first"));
+                    if let Some(s) = first.clone().or_else(|| card.status(cat)) {
                         kit::caption(ui, th, &s);
                     }
-                    let label = cat.t(if card.saved() { "ai.export.saved" } else { "ai.export_docs.save" });
-                    if Button::secondary(&label).small().enabled(!card.saved()).show(ui, th).clicked() {
+                    let saved = cat.t("ai.export.saved");
+                    let label = if card.saved() { saved } else { crate::doc_export::save_label(cat) };
+                    if Button::secondary(&label).small().enabled(first.is_none() && card.idle()).show(ui, th).clicked() {
                         acts.push(Action::ExportDocs(i));
                     }
                 });
@@ -1921,10 +1928,14 @@ fn composer(
     // the toolbar inside the surface: attach and reference on the left, Send (or Stop) on the right
     kit::row(ui, |ui| {
         if !f.busy && !st.starting {
-            if widgets::icon_button(ui, icons, th, super::glyph::ATTACH, false, &cat.t("ai.att.attach_tip")).clicked() {
+            if widgets::icon_button(ui, icons, th, super::glyph::ATTACH, false, &cat.t("ai.att.attach_tip")).clicked()
+                || crate::file_pick::ready("ui:ai-files")
+            {
                 acts.push(Action::AttachFiles);
             }
-            if widgets::icon_button(ui, icons, th, super::glyph::REFERENCE, false, &cat.t("ai.ref.attach_tip")).clicked() {
+            if widgets::icon_button(ui, icons, th, super::glyph::REFERENCE, false, &cat.t("ai.ref.attach_tip")).clicked()
+                || crate::file_pick::ready("ui:ai-reference")
+            {
                 acts.push(Action::AttachReference);
             }
             if st.card.in_card && st.tab == 0 {

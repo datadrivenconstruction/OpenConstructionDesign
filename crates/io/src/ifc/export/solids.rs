@@ -149,6 +149,8 @@ fn body(
 
 /// A void awaiting relations to hosts: (id, IfcOpeningElement, hosts (kind, id)).
 pub(super) struct PendingVoid {
+    /// What the relation's GlobalId is made from.
+    of: &'static str,
     id: i64,
     ent: u32,
     hosts: Vec<(String, i64)>,
@@ -171,13 +173,57 @@ pub(super) fn relate_voids(c: &mut Ctx, voids: &[PendingVoid]) {
             };
             c.rel(
                 "IFCRELVOIDSELEMENT",
-                "solid-void",
+                v.of,
                 v.id * 1024 + k,
                 &[r(h), r(v.ent)],
             );
             k += 1;
         }
     }
+}
+
+/// Holes and niches that placed components cut in their hosts; the hole of a door or window is
+/// written with its wall.
+pub(super) fn component_voids(
+    c: &mut Ctx,
+    model: &Model,
+    level: i64,
+    elev: f64,
+    g: &Geo,
+    voids: &mut Vec<PendingVoid>,
+) -> Result<(), String> {
+    let rows: Vec<(i64, String, i64)> = {
+        let mut st = model
+            .sql()
+            .prepare_cached(
+                "SELECT h.comp, h.kind, h.ref FROM host_cut h JOIN comp c ON c.id=h.comp WHERE c.level=?1 \
+                 AND h.comp NOT IN (SELECT o.comp FROM opening_comp o JOIN opening_shape s ON s.opening=o.opening) \
+                 ORDER BY h.comp, h.kind, h.ref",
+            )
+            .map_err(|e| e.to_string())?;
+        let it = st.query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?))).map_err(|e| e.to_string())?;
+        it.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    let mut by: BTreeMap<i64, Vec<(String, i64)>> = BTreeMap::new();
+    for (comp, kind, id) in rows {
+        by.entry(comp).or_default().push((kind, id));
+    }
+    for (comp, hosts) in by {
+        let ms = model.host_void_meshes(comp).map_err(|e| e.to_string())?;
+        if ms.is_empty() {
+            continue;
+        }
+        let items: Vec<u32> = ms.iter().map(|m| super::adv::face_set(c, &m.positions, &m.triangles, elev)).collect();
+        let rep = c.s.add("IFCSHAPEREPRESENTATION", &[r(g.body_ctx), text("Body"), text("Tessellation"), list(&items)]);
+        let pds = c.s.add("IFCPRODUCTDEFINITIONSHAPE", &[s(NONE), s(NONE), list(&[rep])]);
+        let o = c.point3(0.0, 0.0, 0.0);
+        let ax = c.axis3(o, None);
+        let pl = c.placement(Some(g.storey_pl), ax);
+        let name = format!("Opening of component {comp}");
+        let ent = c.rooted("IFCOPENINGELEMENT", "comp-void", comp, &name, &[s(NONE), r(pl), r(pds), s(NONE), s(".OPENING.")]);
+        voids.push(PendingVoid { of: "comp-void-rel", id: comp, ent, hosts });
+    }
+    Ok(())
 }
 
 /// Recipe parts waiting for their IfcElementAssembly: (recipe, group path) -> (level, parts).
@@ -401,7 +447,7 @@ pub(super) fn solids(
                 &label,
                 &[s(NONE), r(pl), r(pds), s(NONE), s(".OPENING.")],
             );
-            voids.push(PendingVoid { id, ent: e, hosts });
+            voids.push(PendingVoid { of: "solid-void", id, ent: e, hosts });
             e
         } else {
             let e = match &sp.ifc {
@@ -844,7 +890,7 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         let p = std::env::temp_dir().join(format!("ddc-w1-cls-{}.ifc", std::process::id()));
         let st = super::super::sink::export_ifc_file(&m, &p, "model.ifc", None).unwrap();
         assert_eq!(st.proxies, 1);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
 
         let mut back = Model::open(":memory:").unwrap();
         let r = import_ifc(&mut back, t.as_bytes()).unwrap();
@@ -1074,7 +1120,7 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         // voids find their hosts the same way when the lines are not kept
         let p = std::env::temp_dir().join(format!("ddc-o5-void-{}.ifc", std::process::id()));
         super::super::sink::export_ifc_file(&m, &p, "model.ifc", None).unwrap();
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), t);
+        assert_eq!(ddc_model::fs::read_to_string(&p).unwrap(), t);
     }
 
     use ddc_geom::frame3::{FrameMode, Law, Role, Seg, Smooth};

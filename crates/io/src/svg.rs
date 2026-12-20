@@ -61,7 +61,7 @@ fn rgb(c: [u8; 3]) -> String {
     format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
 }
 
-fn png(img: &PdfImage) -> Result<Vec<u8>, String> {
+pub(crate) fn png(img: &PdfImage) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     {
         let mut enc = png::Encoder::new(&mut out, img.width, img.height);
@@ -145,6 +145,25 @@ impl Out<'_> {
                     esc(string)
                 );
             }
+            Item::Picture { m, clip, image, .. } => {
+                if image.rgba.len() != image.width as usize * image.height as usize * 4 || image.rgba.is_empty() {
+                    return Err(format!("image {}x{} with {} bytes", image.width, image.height, image.rgba.len()));
+                }
+                let b64 = base64::engine::general_purpose::STANDARD.encode(png(image)?);
+                let id = format!("clip{}", self.s.len());
+                let t = [m[0], -m[1], -m[2], m[3], m[4] + m[2], self.h - m[5] - m[3]].map(|v| self.n(v).to_string());
+                let _ = writeln!(
+                    self.s,
+                    "<clipPath id=\"{id}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath>\n\
+                     <g clip-path=\"url(#{id})\"><image width=\"1\" height=\"1\" preserveAspectRatio=\"none\" \
+                     transform=\"matrix({})\" href=\"data:image/png;base64,{b64}\"/></g>",
+                    self.n(clip[0]),
+                    self.n(self.h - clip[1] - clip[3]),
+                    self.n(clip[2]),
+                    self.n(clip[3]),
+                    t.join(" ")
+                );
+            }
             Item::Image { rect, image, .. } => {
                 if image.width == 0 || image.height == 0 || image.rgba.len() != (image.width * image.height * 4) as usize {
                     return Err(format!("image {}x{} with {} bytes", image.width, image.height, image.rgba.len()));
@@ -166,7 +185,7 @@ impl Out<'_> {
 
 fn layer_of(it: &Item) -> usize {
     match it {
-        Item::Polyline { layer, .. } | Item::Text { layer, .. } | Item::Fill { layer, .. } | Item::Image { layer, .. } => *layer,
+        Item::Polyline { layer, .. } | Item::Text { layer, .. } | Item::Fill { layer, .. } | Item::Image { layer, .. } | Item::Picture { layer, .. } => *layer,
     }
 }
 

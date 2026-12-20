@@ -93,6 +93,8 @@ fn table() -> FamilyDef {
                 to: s("Height"),
             },
             void: false,
+            cuts: vec![],
+            inside: None,
             material: Some(s("Finish")),
             pattern: None,
             detail: vec![],
@@ -102,7 +104,7 @@ fn table() -> FamilyDef {
             look: None,
             turn_axis: Axis::Z,
             round: vec![],
-            shell: None,
+            shell: vec![],
             chamfer: None,
         }],
         types: vec![TypeDef {
@@ -118,6 +120,7 @@ fn table() -> FamilyDef {
         symbols: vec![],
         families: vec![],
         nests: vec![],
+        groups: vec![],
     }
 }
 

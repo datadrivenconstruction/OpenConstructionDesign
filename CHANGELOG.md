@@ -3,6 +3,108 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.0.8 (Unreleased)
+
+### Models and quantities
+- Doors and windows in curved walls stand in their holes, and the opening volume of a curved wall is now exactly the hole that is cut. **Saved projects with curved walls may show opening volumes up to about 5 % different.**
+- Cuts with many holes in a family stay fast (a test builds a family with 200 voids within a time budget).
+- A family in a door or window is drawn alone in the 3D view, and the opening is picked through it.
+- Families made only of bodies can be edited in place and exploded.
+- Opening a command window no longer writes to the project; only its button does.
+- Norm packs are parsed once, and plan badges are read once per change.
+- A family cuts its host wall, floor or roof with a void that names the host: round and arched door and window holes are cut as drawn, also in IFC export.
+
+### Large models
+- The first edit after opening a large file is complete at once, background builds need less memory, and the first plan shows before the index is built.
+
+### 3D view
+- Realistic view: finished reveals on curved walls, wood grain the right way round.
+
+### Drawings and documents
+- Drawing import keeps more solids with their names, layers and colours, and its pictures. Reference drawings can be shown on sheets and in print, with one switch per drawing.
+- What a view draws is bounded by its sheet, not by the model's extent: a model kilometres wide no longer slows a drawing set.
+- Sheets of a set take the paper their content needs and use it up to 5 mm from the title block; a split table keeps at least two rows on each part. **Refreshed drawing sets of existing projects can change.**
+- Construction details are drafted like detail sheets: hatch symbols per material class, level marks outside the wall, break lines on the real outlines.
+- Drawings follow the graphic standard of the project's country: line weights, line types and dimension terminators. **Refreshed drawing sets of existing projects can change.**
+- Text documents are saved in the background with progress and a stop button; their pictures keep plans at a readable scale, and right-to-left Word files keep dates and page numbers in order.
+
+### AI generation
+- Frame braces that pass a beam are split on it, each piece with its own gusset.
+- Families: what was built is measured and reported; lofts of different outlines and joined outlines close; parts can carry lettering. Checked on a set of 43 everyday products.
+- Families: the AI states what the request measures and the build checks it; every miss is named for repair. On the family bench, fidelity rose from 46.9 % to 96.7 %.
+- Families can loft between outlines of any kind, revolve about any axis, and form thin sheets (thick, side, cap, open outlines); large round meshes shade smoothly.
+- A manual workflow runs the family bench against a real model (needs a key; not run in this release).
+
+### Browser
+- Unsaved work is kept in the browser and offered after a reload; chosen files are released after use.
+
+## 2.0.7 (2026-12-19)
+
+### Drawings
+- Plans, sections and elevations of real buildings: what stands behind a wall is hidden, including ducts and pipes; plans print columns, roofs and slab edges; elevations have a heavy outer contour; services and the site are thin and grey under the building.
+- In drawing sets, room tags and sizes are placed in one pass: a tag stays in its room clear of walls, and of furniture where it can; a room too small for its tag gets it outside with a leader. Sizes step aside, and lines stop at the text standing on them. Axis bubbles stand outside the dimension chains, levels at one height share one mark, and every plan of a set has a north arrow.
+- Sections of a drawing set step up to 1.5 m off a wall running along them, and a stair also shows on the level it arrives at, on the sheet and in the plan view.
+- **Drawing sets of existing projects change in these places when they are refreshed.** Compare a refreshed set with the issued one before you send it out.
+- Paving, gravel, asphalt, lawns, cars and people around a building no longer shrink its views.
+- Large sheets compose faster, on all processor cores. Solids beyond 3 million triangles are drawn but hide nothing, and the sheet says how many. An element far away from the model does not hang a sheet.
+
+### Drawing sets and documents
+- A drawing set is made by stage and discipline. A permit set adds site and roof plans, notes, building data, wall and floor build-ups and schedule totals. A construction set adds ceiling plans, enlarged wet rooms and stairs, details with the material and thickness of every layer, door and window types, quantities, structure and services.
+- Frames on plans and sections name the sheet that draws the part larger. The sheets can be checked against the model, from the dialog and from the chat; each finding names its fix, and the check can be stopped.
+- Schedules of a drawing set keep clear of each other, also when a table grows wider later. Schedule sums are marked when some rows have no value.
+- A design description and an outline specification written from the model stand on sheets as tables and save as one PDF in the project's document language. Their figures follow the model. What is unknown is marked and listed at the end by chapter; "the model has none" is told apart from "nobody said".
+- Sheets can be edited from the chat in one request: views, sections through an element, enlarged rooms, schedules, scales, paper, title block and numbers. The answer shows a picture.
+- Right-to-left documents end at the margin and read in the right order.
+
+### AI generation
+- The assistant works on a whole frame, one call for each step: it sizes beams and columns, braces the frame, places foundations for the soil, joins the members and adds reinforcement. Loads you do not give are assumed; the app shows them under the step and marks the result as preliminary. Wind, earthquake and crane loads are not considered, and the joints are detailed, not calculated. An engineer has to check the result.
+- Known limit: in a roof with purlins at the level of the bracing, the braces of a frame made by the assistant can touch or pass through the purlins. Sizes are not affected. The clash check does not cover braces yet, so look at these places in the 3D view.
+- It creates railings on ramps, stairs and floor edges, and defines a family with a whole size table and all its types in one call.
+- Wrong or endless input is refused at once, with the allowed range. In the desktop program a step may take 2 minutes, 10 for listed large tools such as generating a project, a drawing set or a clash check, and Stop in the chat reaches the running step. In the browser editor there is no time limit and Stop acts after the running step. A stopped step takes back all it did.
+- Stop also works while a drawing set is being planned; a stopped set leaves no plan.
+- Checking very large models before Apply needs less memory.
+- Rare tools load only when they are needed. Command names in the request, the selection and attached drawings bring their tools at once, so a request sends fewer tokens.
+
+### Families and railings
+- Size tables: a formula reads a row of catalogue data by one or more keys, with the exact, nearest lower, nearest higher or interpolated value. The Tables tab of the family editor takes CSV and pasted spreadsheet cells and makes parameters from columns and types from rows; types made again keep values set by hand. At most 5,000 types.
+- A column with an unknown unit is read as plain numbers with a warning. A fraction in a column of whole numbers is refused with its row.
+- Railings follow the ramp, stair or floor edge they stand on. One undo takes the host and its railings back. Deleting the host removes its railings; when only the edge is gone, the railing stays, is set free and the program says so.
+- A railing on a spiral stair runs on the outer side. The centre post of spiral stairs is a check box, also for several stairs at once.
+
+### Import
+- DXF and DWG: solids, regions and bodies are read into checked meshes; a body that cannot be read is named with its surface type. The editable import places closed solids as 3D meshes and draws their edges in plan.
+- A family made only of such solids can be edited in place and taken apart, each with one undo step.
+- DXF and DWG: old polylines, dimensions, multilines, faces, meshes, dynamic blocks, block arrays and mirrored objects come in as editable lines. Endless lines end at the extent of the drawing. PNG and JPEG pictures beside an attached drawing are shown under it with size, rotation and a rectangular clip; without the file, and in the editable import, the frame and the name stay.
+- The report names each skipped object type, unread records, external references and objects on paper layouts. One import makes at most 200,000 copies from block arrays and says when it stops there.
+- PDF: colours, line weights, dashes, fills with holes and hidden layers are kept, and content is cut at viewports. Pictures, shadings, pattern fills, annotations and unreadable text are counted in the report.
+- IFC: `ddc info` and the open report list the elements that became meshes or were skipped, with the reason. Braces and strip footings at corners come back as what they were.
+
+### Doors and windows
+- **Door and window counts change in some projects.** A door or window placed as a component was counted twice, once as the opening and once as the component. IFC, glTF and mesh exports, schedules, statistics, tags and the import summary now take it once, so counts and quantities fall to the correct values. Check lists and prices made from the old counts.
+- IFC writes it as the element that fills the opening, with the family's body, type and properties. The import reads the component back from it, and files with doubled doors read as one.
+
+### Speed of large models
+- In 3D an edit of walls, doors or windows rebuilds only the storeys it changed; edits of slabs, columns, levels or types still rebuild all. An edit of many elements recomputes the project once. On a test model of 92,672 elements the first 3D picture after one wall edit takes 0.6 s instead of 5.0 s, and the calculation after editing 100 columns 0.5 s instead of 6.9 s; its 3D picture still takes about 4.6 s.
+
+### Realistic 3D view
+- Rooms take daylight from their own windows, open ground lies at the site level, contact shadows are darker and evening shadows stay readable on the meadow. Axes and the grid stay out of the picture.
+- Welds look like steel.
+
+### Interface
+- Short windows and narrow panels: design values and the empty schedule scroll or wrap, so every button is reachable.
+- Reveal hidden no longer asks for a selection and says when nothing is hidden. A waiting paste or match stops when another project opens.
+- Every web link in the program is a link for screen readers.
+
+### Reliability
+- Known limit: the command Room loads calculates and stores the heating and cooling loads of the rooms at once, before its window Design values asks for anything. One undo takes it back.
+- An IFC save goes on to the end when a new project is opened meanwhile; before, the save could fail and leave no file.
+- The same holds for exports, spreadsheets, prints, deliveries and the save of the project itself: each finishes with the project it was started for. Before, a print or delivery under way could go on with the sheets of the new project.
+- Browser editor: the page says when the editor has stopped, in the chosen language, asks before unsaved work is left and reminds you to save. An AI request that failed or hit a rate limit is asked again after its wait.
+- Browser editor: a copy of unsaved work is kept in the browser, at least once a minute while you edit, and offered after a reload or a stop, to open or discard. The last edits before a crash can be missing. If the browser keeps no copy, the editor says so. Nothing leaves the computer.
+- Browser editor: the program file is about 16 MB smaller and opens about as fast as before.
+- Browser editor: the assistant panel is built once and not in every frame. In a measurement on one machine a frame took 13.3 ms instead of 43.4 ms.
+- Browser editor: autosave, an open sheet and the end of an AI session no longer stop the page (already in 2.0.6-web.2).
+
 ## 2.0.6 (2026-12-18)
 
 ### AI generation

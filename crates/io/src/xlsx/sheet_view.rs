@@ -11,7 +11,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use calamine::{open_workbook, Data, Range, Reader, Xlsx};
+use crate::fsutil::open_workbook;
+use calamine::{Data, Range, Reader, Xlsx};
 use rust_xlsxwriter::Worksheet;
 
 use super::export::{Rows, V};
@@ -72,7 +73,7 @@ type Stamp = (u64, Option<web_time::SystemTime>);
 
 /// [`read_book`] once per book state: a changed or rewritten file (size or mtime) is read again.
 pub(crate) fn cached(path: &Path) -> Rc<HashMap<String, View>> {
-    let Some(stamp) = std::fs::metadata(path).ok().map(|m| (m.len(), ddc_model::wtime::modified(&m).ok())) else {
+    let Some(stamp) = ddc_model::fs::metadata(path).ok().map(|m| (m.len(), ddc_model::wtime::modified(&m).ok())) else {
         return Rc::new(HashMap::new());
     };
     if let Some(v) = CACHE.with(|c| {
@@ -118,7 +119,7 @@ pub(crate) fn read_book(path: &Path) -> HashMap<String, View> {
     if !path.exists() {
         return out;
     }
-    let wb: Result<Xlsx<std::io::BufReader<std::fs::File>>, _> = open_workbook(path);
+    let wb: Result<Xlsx<std::io::BufReader<ddc_model::fs::File>>, _> = open_workbook(path);
     let Ok(mut wb) = wb else {
         return out;
     };
@@ -632,13 +633,13 @@ mod cache_tests {
     #[test]
     fn a_book_is_parsed_once_per_state_and_garbage_gives_no_view() {
         let p = std::env::temp_dir().join(format!("ddc_sv_cache_{}.xlsx", std::process::id()));
-        std::fs::write(&p, b"not a zip").unwrap();
+        ddc_model::fs::write(&p, b"not a zip").unwrap();
         let a = cached(&p);
         assert!(a.is_empty(), "a malformed old book never blocks: model order");
         assert!(Rc::ptr_eq(&a, &cached(&p)), "the loss check reuses the export's parse");
-        std::fs::write(&p, b"still not a zip, longer").unwrap();
+        ddc_model::fs::write(&p, b"still not a zip, longer").unwrap();
         assert!(!Rc::ptr_eq(&a, &cached(&p)), "a rewritten book is read again");
         assert!(cached(&p.with_extension("missing")).is_empty());
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
     }
 }

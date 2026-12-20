@@ -14,6 +14,7 @@ use super::plan::PlanOp;
 use super::rows::sql_rows;
 use super::session::{Core, Done};
 use super::struct_brace::{core, stiffen, Found};
+use super::struct_cross::clear;
 use super::struct_load::{hull, inside, layers_of, ring_area, take_down, Kind, Loads, TakeDown, Unit};
 use super::struct_size as size;
 use crate::tools::structx::{brace_spec, BRACE_SNAP, CONCRETE};
@@ -419,11 +420,36 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> R
             let mine: Vec<_> = braces.iter().filter(|b| b.4 == roof && (b.3 == st)).collect();
             let Some(l) = mine.iter().map(|b| long(b)).reduce(f64::max) else { continue };
             let s = size::brace_section(st, l);
-            rep.lines.push(format!("{} {} braces {} up to {l:.1} m", mine.len(), if roof { "roof plane" } else { "wall" }, s.0));
+            let bh = s.1.size().0.max(s.1.size().1);
+            let name = s.0.clone();
             let t = out.type_at(s);
+            let (mut n, mut moved, mut cut) = (0, vec![], 0);
             for (a, b, level, _, _) in mine {
                 let e = lz(*level);
-                out.braces.push((brace_spec(m, *level, (a.0, a.1, a.2 - e), (b.0, b.1, b.2 - e), BRACE_SNAP), t));
+                let c = clear(&td, *a, *b, bh, roof);
+                moved.extend(c.moved);
+                cut += c.split;
+                for (p, q) in c.pieces {
+                    n += 1;
+                    let mut sp = brace_spec(m, *level, (p.0, p.1, p.2 - e), (q.0, q.1, q.2 - e), BRACE_SNAP);
+                    // an end that was lifted off its member's axis must not snap back onto it
+                    let off = |x: P, y: P| (x.0 - y.0).hypot(x.1 - y.1) < 1e-6 && (x.2 - y.2).abs() > 1e-6;
+                    if off(p, *a) || off(p, *b) {
+                        sp.start = None;
+                    }
+                    if off(q, *a) || off(q, *b) {
+                        sp.end = None;
+                    }
+                    out.braces.push((sp, t));
+                }
+            }
+            rep.lines.push(format!("{n} {} braces {name} up to {l:.1} m", if roof { "roof plane" } else { "wall" }));
+            if !moved.is_empty() {
+                let by = moved.iter().fold(0.0f64, |a, d| a.max(d.abs())) * 1000.0;
+                rep.notes.push(format!("{} braces would pass through beams between their ends: they lie in a plane of their own up to {by:.0} mm {} the beams", moved.len(), if moved[0] < 0.0 { "below" } else { "above" }));
+            }
+            if cut > 0 {
+                rep.notes.push(format!("{cut} braces are split where they cross a beam: each piece is straight and ends on the beam's axis with its own connection"));
             }
         }
     }
@@ -1007,12 +1033,47 @@ fn cut(mut v: Vec<String>, n: usize) -> Vec<String> {
     v
 }
 
+/// The loads a request left to the defaults: (key, value, unit kind), in the order they are said.
+pub(super) fn assumed_loads(auto: &Auto) -> Vec<(&'static str, f64)> {
+    let l = match auto {
+        Auto::Size { loads, .. } | Auto::Found { loads, .. } | Auto::Rebar { loads, .. } => loads,
+        _ => return vec![],
+    };
+    let v: Vec<(&'static str, f64)> = [("dead", l.dead, 1u8), ("live", l.live, 2), ("roof", l.roof, 4)]
+        .into_iter()
+        .filter(|x| l.given & x.2 == 0)
+        .map(|x| (x.0, x.1))
+        .collect();
+    v
+}
+
+/// English text of the note for the journal: assumed loads, then that it is preliminary.
+fn assumed_text(auto: &Auto) -> String {
+    let parts: Vec<String> = assumed_loads(auto)
+        .iter()
+        .map(|(k, v)| match *k {
+            "dead" => format!("finishes {v} kN/m2"),
+            "live" => format!("live {v} kN/m2"),
+            _ => format!("roof {v} kN/m2"),
+        })
+        .collect();
+    if parts.is_empty() {
+        "No wind, earthquake or crane loads. Preliminary, an engineer has to check.".into()
+    } else {
+        format!("Assumed: {}. No wind, earthquake or crane loads. Preliminary, an engineer has to check.", parts.join(", "))
+    }
+}
+
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
     let none = |why: String| CmdError::wire(ErrorCode::NoEffect, why);
     let (_, rep) = auto.work(&c.ed.model).map_err(none)?;
     let sized = !matches!(auto, Auto::Join { .. });
     let before: HashSet<i64> = sql_rows(&c.ed.model, "SELECT id FROM rebar_set", |r| r.get(0)).into_iter().collect();
-    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Build(BuildStep::Auto(auto))))?;
+    // what the request assumed stays with the plan item and its journal entry
+    let mut a = a.clone();
+    let why = format!("{} {}", a["why"].as_str().unwrap_or_default().trim(), assumed_text(&auto)).trim().to_string();
+    a["why"] = json!(why);
+    let mut done = add_op(c, &a, cx, PlanOp::Tool(ToolAct::Build(BuildStep::Auto(auto))))?;
     done.reply.text = short_ids(&done.reply.text);
     let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
     put("result", json!(cut(rep.lines, 16)));
@@ -1052,11 +1113,13 @@ fn at_least_zero(a: &J, k: &str, default: f64) -> Result<f64, String> {
 
 fn loads(a: &J) -> Result<Loads, String> {
     let d = Loads::default();
+    let given = ["dead", "live", "roof"].iter().enumerate().map(|(i, k)| if a[*k].is_null() { 0 } else { 1u8 << i }).sum();
     Ok(Loads {
         dead: at_least_zero(a, "dead", d.dead)?,
         live: at_least_zero(a, "live", d.live)?,
         roof: at_least_zero(a, "roof", d.roof)?,
         factor: d.factor,
+        given,
     })
 }
 
@@ -1141,6 +1204,22 @@ pub fn reinforce_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_names_the_loads_it_assumed() {
+        let auto = |a: J| Auto::Size { level: None, loads: loads(&a).unwrap() };
+        let none = assumed_loads(&auto(json!({})));
+        assert_eq!(none.iter().map(|x| x.0).collect::<Vec<_>>(), ["dead", "live", "roof"]);
+        assert!(assumed_text(&auto(json!({}))).starts_with("Assumed: finishes 1.5 kN/m2, live 3 kN/m2, roof 1.5 kN/m2."));
+        // a value given equal to the default is still given
+        let all = auto(json!({"dead": 1.5, "live": 3.0, "roof": 1.5}));
+        assert!(assumed_loads(&all).is_empty());
+        assert!(!assumed_text(&auto(json!({"dead": 2, "live": 4, "roof": 1}))).contains("live 4"));
+        // a bracing request carries no loads, and is still preliminary
+        let brace = Auto::Brace { pattern: "auto".into(), core: None };
+        assert!(assumed_loads(&brace).is_empty());
+        assert_eq!(assumed_text(&brace), "No wind, earthquake or crane loads. Preliminary, an engineer has to check.");
+    }
 
     #[test]
     fn an_outline_grows_by_its_margin() {

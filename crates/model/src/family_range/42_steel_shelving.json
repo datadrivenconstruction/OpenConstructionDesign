@@ -1,0 +1,29 @@
+{
+ "name": "Boltless shelving with side mesh",
+ "category": "furniture",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "W", "type": "length", "default": 1000},
+  {"name": "D", "type": "length", "default": 400},
+  {"name": "H", "type": "length", "default": 2000},
+  {"name": "Levels", "type": "int", "default": 5, "min": 2, "max": 10},
+  {"name": "Units", "type": "int", "default": 2, "min": 1, "max": 8},
+  {"name": "Mesh", "type": "bool", "default": true},
+  {"name": "Steel", "type": "material", "default": "Galvanised steel"},
+  {"name": "Pz", "type": "length", "formula": "(H-160mm)/(Levels-1)"}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"rect": [0, 0, "Units*W", "D"]}, "z": [0, "H"], "mat": "Steel", "detail": "coarse"},
+  {"name": "Posts", "extrude": {"poly": [[0, 0], [35, 0], [35, 2], [2, 2], [2, 35], [0, 35]]}, "z": [0, "H"], "pattern": "mirror(y, D / 2) array(Units + 1, W, 0, 0)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "ShelfTrays", "extrude": {"rect": [2, 2, "W-2mm", "D-2mm"]}, "z": [100, 130], "pattern": "array(Levels, 0mm, 0mm, Pz) array(Units, W, 0mm, 0mm)", "chamfer": "1mm", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "MeshH", "extrude": {"circle": [0, 120, 2]}, "z": [0, "D"], "dir": "y", "visible": "Mesh", "pattern": "array(floor((H - 240mm) / 100mm), 0mm, 0mm, 100mm) array(2, Units * W, 0mm, 0mm)", "mat": "Steel", "detail": "fine"},
+  {"name": "MeshV", "extrude": {"circle": [0, 50, 2]}, "z": [100, "H-100mm"], "visible": "Mesh", "pattern": "array(floor((D - 60mm) / 50mm), 0mm, 50mm, 0mm) array(2, Units * W, 0mm, 0mm)", "mat": "Steel", "detail": "fine"},
+  {"name": "CrossBraces", "sweep": {"rect": [-12, -1, 12, 1]}, "path": [[20, "D-1mm", 200], ["W-20mm", "D-1mm", "H-200mm"]], "pattern": "mirror(x, W / 2) array(Units, W, 0, 0)", "mat": "Steel", "detail": ["medium", "fine"]},
+  {"name": "FootCaps", "extrude": {"rect": [-5, -5, 40, 40]}, "z": [0, 5], "pattern": "array(Units + 1, W, 0mm, 0mm)", "material": "Black plastic", "detail": ["medium", "fine"]}
+ ],
+ "symbols": [
+  {"rect": [0, 0, "Units*W", "D"]}
+ ],
+ "sizes": {"params": ["W", "D", "H", "Levels"], "rows": {"1000x400x2000": [1000, 400, 2000, 5], "1200x600x2000": [1200, 600, 2000, 5], "1000x500x2500": [1000, 500, 2500, 7]}}
+}

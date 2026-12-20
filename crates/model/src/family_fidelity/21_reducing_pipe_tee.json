@@ -1,0 +1,258 @@
+{
+ "request": "Reducing pipe tee in PVC for drainage: main run of 110 mm outside diameter and 300 mm length along x, centred on the origin (axis at z = 0). At both main ends a socket collar of 130 mm outside diameter and 20 mm length. A branch of 63 mm outside diameter stands vertically from the main axis up to 150 mm above it, with a branch end ring of 83 mm outside diameter and 20 mm length at its top. Pipe connectors at the three ends. Length is a parameter, 400 mm as a second type.",
+ "expect": {
+  "size": [
+   300,
+   130,
+   215
+  ],
+  "parts": {
+   "main": {
+    "count": 1,
+    "each": [
+     110,
+     110,
+     300
+    ],
+    "material": "pvc"
+   },
+   "socket": {
+    "count": 2,
+    "each": [
+     20,
+     130,
+     130
+    ]
+   },
+   "branch": {
+    "count": 1,
+    "each": [
+     63,
+     63,
+     150
+    ]
+   },
+   "ring": {
+    "count": 1,
+    "each": [
+     20,
+     83,
+     83
+    ],
+    "side": "+z"
+   }
+  },
+  "touch": [
+   [
+    "socket",
+    "main"
+   ],
+   [
+    "branch",
+    "main"
+   ],
+   [
+    "ring",
+    "branch"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 400
+    },
+    "size": [
+     400,
+     130,
+     215
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Reducing pipe tee",
+  "category": "plumbing",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 300,
+    "min": 250,
+    "max": 600
+   },
+   {
+    "name": "MainOD",
+    "type": "length",
+    "default": 110
+   },
+   {
+    "name": "BranchOD",
+    "type": "length",
+    "default": 63
+   },
+   {
+    "name": "BranchH",
+    "type": "length",
+    "default": 150
+   },
+   {
+    "name": "SocketOD",
+    "type": "length",
+    "default": 130
+   },
+   {
+    "name": "SocketL",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "RingOD",
+    "type": "length",
+    "default": 83
+   },
+   {
+    "name": "RingL",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Pipe",
+    "type": "material",
+    "default": "PVC-U grey"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Main",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "MainOD/2"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "Length/2"
+    ],
+    "mat": "Pipe",
+    "dir": "x"
+   },
+   {
+    "name": "Socket",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "SocketOD/2"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "-Length/2+SocketL"
+    ],
+    "mat": "Pipe",
+    "dir": "x",
+    "pattern": "array(2, Length - SocketL, 0mm, 0mm)"
+   },
+   {
+    "name": "Branch",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "BranchOD/2"
+     ]
+    },
+    "z": [
+     0,
+     "BranchH"
+    ],
+    "mat": "Pipe"
+   },
+   {
+    "name": "EndRing",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "RingOD/2"
+     ]
+    },
+    "z": [
+     "BranchH-RingL",
+     "BranchH"
+    ],
+    "mat": "Pipe"
+   }
+  ],
+  "connectors": [
+   {
+    "name": "RunA",
+    "kind": "pipe",
+    "at": [
+     "-Length/2",
+     0,
+     0
+    ],
+    "dir": [
+     -1,
+     0,
+     0
+    ],
+    "size": "MainOD",
+    "system": "sanitary",
+    "side": "inlet"
+   },
+   {
+    "name": "RunB",
+    "kind": "pipe",
+    "at": [
+     "Length/2",
+     0,
+     0
+    ],
+    "dir": [
+     1,
+     0,
+     0
+    ],
+    "size": "MainOD",
+    "system": "sanitary",
+    "side": "outlet"
+   },
+   {
+    "name": "Branch",
+    "kind": "pipe",
+    "at": [
+     0,
+     0,
+     "BranchH"
+    ],
+    "dir": [
+     0,
+     0,
+     1
+    ],
+    "size": "BranchOD",
+    "system": "sanitary",
+    "side": "inlet"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "300": [
+     300
+    ],
+    "400": [
+     400
+    ]
+   }
+  }
+ }
+}

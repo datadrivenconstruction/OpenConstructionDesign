@@ -1,0 +1,220 @@
+{
+ "request": "Dining chair 450 wide, 450 deep and 900 high. Fabric seat board 450 x 450 mm and 20 mm thick with its top at 450 mm. Four beech legs of 40 x 40 mm at the corners from the floor to the seat underside; two beech back posts of 30 x 30 mm at the rear corners rising from the seat top to 900 mm; between them a beech backrest panel 18 mm thick and 300 mm high spanning the clear width between the posts (390 mm), its top at 900 mm and centred on the posts in depth. Seat height is the parameter, the back stays 450 above the seat; 500 type too.",
+ "expect": {
+  "size": [
+   450,
+   450,
+   900
+  ],
+  "parts": {
+   "seat": {
+    "count": 1,
+    "each": [
+     20,
+     450,
+     450
+    ],
+    "material": "fabric"
+   },
+   "leg": {
+    "count": 4,
+    "each": [
+     40,
+     40,
+     430
+    ],
+    "material": "beech"
+   },
+   "post": {
+    "count": 2,
+    "each": [
+     30,
+     30,
+     450
+    ],
+    "material": "beech"
+   },
+   "backrest": {
+    "count": 1,
+    "each": [
+     18,
+     300,
+     390
+    ],
+    "material": "beech"
+   }
+  },
+  "touch": [
+   [
+    "leg",
+    "seat"
+   ],
+   [
+    "post",
+    "seat"
+   ],
+   [
+    "backrest",
+    "post"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "SeatH": 500
+    },
+    "size": [
+     450,
+     450,
+     950
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Dining chair",
+  "category": "furniture",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 450
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 450
+   },
+   {
+    "name": "SeatH",
+    "type": "length",
+    "default": 450,
+    "min": 400,
+    "max": 550
+   },
+   {
+    "name": "BackH",
+    "type": "length",
+    "default": 450
+   },
+   {
+    "name": "SeatT",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Leg",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "Post",
+    "type": "length",
+    "default": 30
+   },
+   {
+    "name": "PanelH",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "PanelT",
+    "type": "length",
+    "default": 18
+   },
+   {
+    "name": "SeatMat",
+    "type": "material",
+    "default": "Grey fabric"
+   },
+   {
+    "name": "Wood",
+    "type": "material",
+    "default": "Beech"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Seat",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      0,
+      "Width/2",
+      "Depth"
+     ]
+    },
+    "z": [
+     "SeatH-SeatT",
+     "SeatH"
+    ],
+    "mat": "SeatMat"
+   },
+   {
+    "name": "Legs",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      0,
+      "-Width/2+Leg",
+      "Leg"
+     ]
+    },
+    "z": [
+     0,
+     "SeatH-SeatT"
+    ],
+    "mat": "Wood",
+    "pattern": "array(2, Width - Leg, 0mm, 0mm) array(2, 0mm, Depth - Leg, 0mm)"
+   },
+   {
+    "name": "Posts",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      "Depth-Post",
+      "-Width/2+Post",
+      "Depth"
+     ]
+    },
+    "z": [
+     "SeatH",
+     "SeatH+BackH"
+    ],
+    "mat": "Wood",
+    "pattern": "array(2, Width - Post, 0mm, 0mm)"
+   },
+   {
+    "name": "Backrest",
+    "extrude": {
+     "rect": [
+      "-Width/2+Post",
+      "Depth-Post/2-PanelT/2",
+      "Width/2-Post",
+      "Depth-Post/2+PanelT/2"
+     ]
+    },
+    "z": [
+     "SeatH+BackH-PanelH",
+     "SeatH+BackH"
+    ],
+    "mat": "Wood"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "SeatH"
+   ],
+   "rows": {
+    "450": [
+     450
+    ],
+    "500": [
+     500
+    ]
+   }
+  }
+ }
+}

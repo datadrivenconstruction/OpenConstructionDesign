@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::component::{ddcf, repair, Built, Category, Family, FamilyError, Hosting, Kind, Lod, Resolved, Value};
 use ddc_geom::mesh::Mesh;
-use ddc_geom::{v2, Tol};
+use ddc_geom::{v2, v3, Tol};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
@@ -514,6 +514,30 @@ thread_local! {
     static COARSE: std::cell::RefCell<CoarseBuilds> = std::cell::RefCell::new(HashMap::new());
 }
 
+/// Parsed family definitions by their text. The text alone decides the result, so an entry never
+/// goes stale; the store is emptied when it holds too much text.
+fn parsed(def: String) -> Result<Arc<Family>, Error> {
+    const MOST: usize = 16 << 20;
+    static FAMS: Mutex<Option<(HashMap<String, Arc<Family>>, usize)>> = Mutex::new(None);
+    if let Some((all, _)) = &*FAMS.lock().unwrap_or_else(|e| e.into_inner()) {
+        if let Some(f) = all.get(&def) {
+            return Ok(f.clone());
+        }
+    }
+    // a text the parser refuses still shows what is sound in it
+    let f = Family::parse(&def).or_else(|e| repair::sound(&def).map(|s| s.0).ok_or(e));
+    let f = Arc::new(f.map_err(fam_err)?);
+    let mut g = FAMS.lock().unwrap_or_else(|e| e.into_inner());
+    let (all, held) = g.get_or_insert_with(Default::default);
+    if *held + def.len() > MOST {
+        all.clear();
+        *held = 0;
+    }
+    *held += def.len();
+    all.insert(def, f.clone());
+    Ok(f)
+}
+
 /// Parsed families and types for the duration of one pass.
 #[derive(Default)]
 struct Cache {
@@ -528,14 +552,11 @@ impl Cache {
             return Ok(f.clone());
         }
         let def: String = db
-            .query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| {
-                r.get(0)
-            })
+            .prepare_cached("SELECT def FROM comp_family WHERE id=?1")?
+            .query_row([id], |r| r.get(0))
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no component family {id}")))?;
-        // a text the parser refuses still shows what is sound in it
-        let f = Family::parse(&def).or_else(|e| repair::sound(&def).map(|s| s.0).ok_or(e));
-        let f = Arc::new(f.map_err(fam_err)?);
+        let f = parsed(def)?;
         self.fams.insert(id, f.clone());
         Ok(f)
     }
@@ -549,11 +570,8 @@ impl Cache {
             return Ok((self.family(db, fid)?, v));
         }
         let (fid, vals): (i64, String) = db
-            .query_row(
-                "SELECT family, vals FROM comp_type WHERE id=?1",
-                [id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
+            .prepare_cached("SELECT family, vals FROM comp_type WHERE id=?1")?
+            .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no component type {id}")))?;
         let f = self.family(db, fid)?;
@@ -603,13 +621,16 @@ struct Row {
     /// z of the slab top or ceiling bottom.
     face_z: Option<f64>,
     tilt: Option<[f64; 4]>,
+    /// Width of the opening it fills; None for any other component.
+    fills: Option<f64>,
 }
 
 const ROW_SQL: &str =
     "SELECT c.id, c.level, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), c.x, c.y, c.z, c.rotation, c.mirror, \
      c.host_wall, c.host_slab, c.host_ceiling, l.elevation, \
      w.ax, w.ay, w.bx, w.by, w.bulge, wl.elevation + w.base_offset, \
-     sl.elevation + s.offset, cl.elevation + ce.height, c.tilt \
+     sl.elevation + s.offset, cl.elevation + ce.height, c.tilt, \
+     (SELECT o.width FROM opening_comp f JOIN opening o ON o.id=f.opening WHERE f.comp=c.id) \
      FROM comp c JOIN level l ON l.id=c.level \
      LEFT JOIN wall w ON w.id=c.host_wall LEFT JOIN level wl ON wl.id=w.level \
      LEFT JOIN slab s ON s.id=c.host_slab LEFT JOIN level sl ON sl.id=s.level \
@@ -665,6 +686,7 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
             wall,
             face_z,
             tilt: tilt_parse(r.get(21)?),
+            fills: r.get(22)?,
         }))
     };
     let it = match arg {
@@ -687,7 +709,9 @@ fn placement(r: &Row) -> Option<Placement> {
                 ((a.0 + t.0 * r.x, a.1 + t.1 * r.x), t)
             } else {
                 let ax = ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()).ok()?;
-                let (p, t) = (ax.point_at(r.x), ax.tangent_at(r.x));
+                // a door or window stands in its hole, on the chord; the rest follows the arc
+                let p = r.fills.map_or_else(|| ax.point_at(r.x), |w| ax.chord_point(r.x, w));
+                let t = ax.tangent_at(r.x);
                 ((p.x, p.y), (t.x, t.y))
             };
             let n = (-t.1, t.0);
@@ -709,6 +733,53 @@ fn placement(r: &Row) -> Option<Placement> {
         .iter()
         .all(|v| v.is_finite())
         .then_some(p)
+}
+
+/// What instance `id` takes out of its host (`host_voids`). A door or window in a leaning wall
+/// has none: its rectangle leans with the wall, a drawn shape does not.
+pub(crate) fn host_voids(db: &Connection, id: i64) -> Result<crate::host_voids::Voids, Error> {
+    let none = crate::host_voids::Voids::default;
+    let Some(r) = rows(db, "WHERE c.id=?1", Some(id))?.pop() else { return Ok(none()) };
+    let mut cache = Cache::default();
+    let (Some(p), Some(res)) = (placement(&r), cache.resolve(db, r.ctype, &r.vals)?) else { return Ok(none()) };
+    let (f, _) = cache.ctype(db, r.ctype)?;
+    let mut ms = f.host_voids(&res, Lod::Medium).map_err(fam_err)?;
+    ms.retain(|m| !m.triangles.is_empty());
+    let opening: bool = db
+        .prepare_cached("SELECT EXISTS(SELECT 1 FROM opening_comp WHERE comp=?1)")?
+        .query_row([id], |x| x.get(0))?;
+    let mut area = None;
+    if let (CompHost::Wall(w), Some((a, b, bulge, _)), true, false) = (r.host, r.wall, opening, ms.is_empty()) {
+        let (off, t, lean, scale): (Option<f64>, f64, f64, f64) = db.query_row(
+            "SELECT offset0, (SELECT COALESCE(SUM(thickness), 0) FROM wall_type_layer WHERE wtype=wall.wtype), \
+             COALESCE(lean, 0), COALESCE(top_scale, 1) FROM wall WHERE id=?1",
+            [w],
+            |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)),
+        )?;
+        if !ddc_geom::wall_lean::Lean::new(lean, scale).is_plain() {
+            return Ok(none());
+        }
+        // the faces of the wall seen from the instance, with the sagitta of a curved one
+        let half = ms.iter().flat_map(|m| &m.positions).map(|q| q.x.abs()).fold(0.0, f64::max);
+        let sag = match ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()) {
+            Ok(ax) if bulge != 0.0 => ax.radius - (ax.radius * ax.radius - half * half).max(0.0).sqrt(),
+            _ => 0.0,
+        };
+        let off = off.unwrap_or(-t / 2.0) - r.y;
+        let (lo, hi) = if r.rot.cos() < 0.0 { (-off - t, -off) } else { (off, off + t) };
+        ms.iter_mut().for_each(|m| crate::host_voids::through(m, lo - sag - 0.01, hi + sag + 0.01));
+        area = Some(crate::host_voids::area_at(&ms, (lo + hi) / 2.0 + 1e-6)).filter(|x| *x > 1e-9);
+    }
+    for m in &mut ms {
+        for q in &mut m.positions {
+            let w = p.apply((q.x, q.y, q.z));
+            *q = v3(w.0, w.1, w.2);
+        }
+        if p.mirror {
+            m.triangles.iter_mut().for_each(|t| t.swap(1, 2));
+        }
+    }
+    Ok(crate::host_voids::Voids { meshes: ms, area })
 }
 
 fn world_bbox(p: &Placement, b: &Built) -> [(f64, f64, f64); 2] {

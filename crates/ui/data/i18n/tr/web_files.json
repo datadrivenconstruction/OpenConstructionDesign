@@ -1,0 +1,9 @@
+{
+ "web_files.saved": "{name} indirme klasörünüzde. Saklayın: bu dosya projenizdir.",
+ "web_files.opened": "Açıldı: {name}",
+ "web_files.read_failed": "{name} okunamadı: {why}",
+ "web_files.too_big": "{name} {size} MB, tarayıcı en fazla {max} MB alır. Masaüstü programında açın.",
+ "web_files.worker_failed": "Tarayıcının belleği bu dosya için yetersiz. Masaüstü programında açın.",
+ "web_files.ai_off": "Yapay zeka için masaüstü programı veya bağlı bir sunucu gerekir. Projenizi orada açın.",
+ "web_files.look": "Malzemeler ve ışık hazırlanıyor"
+}

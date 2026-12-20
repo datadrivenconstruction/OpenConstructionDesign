@@ -38,9 +38,12 @@
 //! "set": {"H": "Height - Top"}}]` places one, or `"of": "LegKind"` takes the type a parameter
 //! `{"name": "LegKind", "type": "familytype", "default": "Leg:Round"}` holds; a text set value
 //! is quoted inside the string (`"\"Oak\""`).
+//! `"pattern": "each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise)"` places and repeats a form, symbol
+//! or nest (`ddc_geom::component::repeat`); `"groups": [{"name": "Leaf", "parts": ["Panel", "Handle"],
+//! "pattern": "turn(Open, Hinge, 0) mirror(x, 0)"}]` does it to several at once.
 
 use ddc_geom::component::define::{
-    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, Lit, NestDef, NestOf, ParamDef,
+    self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, GroupDef, Lit, NestDef, NestOf, ParamDef,
     ProfileDef, RefAt, RefDef, Rejection, SweepRow, SymDef, TypeDef,
 };
 use ddc_geom::component::{Axis, Category, Family, Hosting, Kind};
@@ -114,6 +117,45 @@ fn points<const N: usize>(v: Option<&J>, path: &str) -> Result<Vec<[String; N]>,
         .collect()
 }
 
+/// Points with arcs and curves between them, as the text of `outline`: `[x, y]`,
+/// `{"arc": [angle, cx, cy]}`, `{"via": [mx, my, x, y]}`, `{"smooth": [[x, y], ...]}`,
+/// `{"corner": [x, y, r]}`, `{"each": ["i", "N", [x, y], ...]}`; three values a point in a path.
+fn line<const N: usize>(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
+    let mut out = vec![];
+    for (k, q) in arr(v, path)?.iter().enumerate() {
+        let path = format!("{path}/{k}");
+        let Some(o) = q.as_object() else {
+            out.extend(exprs::<N>(Some(q), &path)?);
+            continue;
+        };
+        let Some((w, a)) = o.iter().next().filter(|(w, _)| o.len() == 1 && matches!(w.as_str(), "arc" | "via" | "smooth" | "corner" | "each")) else {
+            return Err(rej(&path, "between points stand {\"arc\": [angle, c1, c2]}, {\"via\": [mx, my, x, y]}, {\"smooth\": [[x, y], ...]}, {\"corner\": [x, y, r]} or {\"each\": [\"i\", \"N\", [x, y], ...]}"));
+        };
+        let path = format!("{path}/{w}");
+        let a = arr(Some(a), &path)?;
+        let args = match w.as_str() {
+            "each" if a.len() >= 3 => {
+                let mut v = vec![text(a.first(), &format!("{path}/0"))?, expr(a.get(1), &format!("{path}/1"))?];
+                v.extend(line::<N>(Some(&J::Array(a[2..].to_vec())), &path)?);
+                v
+            }
+            "each" => return Err(rej(&path, "each is [\"i\", \"N\", [x, y], ...]: the points repeated for i = 0 to N - 1")),
+            // a flat list or a list of points
+            _ => a
+                .iter()
+                .enumerate()
+                .map(|(i, x)| match x {
+                    J::Array(_) => exprs::<N>(Some(x), &format!("{path}/{i}")).map(|p| p.to_vec()),
+                    x => Ok(vec![expr(Some(x), &format!("{path}/{i}"))?]),
+                })
+                .collect::<Result<Vec<_>, Rejection>>()?
+                .concat(),
+        };
+        out.push(format!("{w}({})", args.iter().map(|s| s.trim()).collect::<Vec<_>>().join(", ")));
+    }
+    Ok(out)
+}
+
 fn opt_num(v: Option<&J>, path: &str) -> Result<Option<f64>, Rejection> {
     match v {
         None | Some(J::Null) => Ok(None),
@@ -161,7 +203,25 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
         return Ok(ProfileDef::Circle(exprs::<3>(Some(c), &format!("{path}/circle"))?));
     }
     if let Some(p) = o.get("poly") {
-        return Ok(ProfileDef::Poly(points::<2>(Some(p), &format!("{path}/poly"))?));
+        let path = format!("{path}/poly");
+        let plain = arr(Some(p), &path)?.iter().all(|q| q.is_array());
+        return Ok(match plain {
+            true => ProfileDef::Poly(points::<2>(Some(p), &path)?),
+            false => ProfileDef::Line(line::<2>(Some(p), &path)?),
+        });
+    }
+    if let Some(t) = o.get("letters") {
+        let p = format!("{path}/letters");
+        let a = arr(Some(t), &p)?;
+        if !matches!(a.len(), 4 | 5) {
+            return Err(rej(&p, "letters is [\"text {Param}\", cx, cy, height] or with the most width it may take as the 5th value"));
+        }
+        let say = match &a[0] {
+            J::Number(n) => n.to_string(),
+            x => text(Some(x), &format!("{p}/0"))?,
+        };
+        let v = a.iter().enumerate().skip(1).map(|(k, x)| expr(Some(x), &format!("{p}/{k}"))).collect::<Result<_, _>>()?;
+        return Ok(ProfileDef::Letters(say, v));
     }
     for (name, n) in define::CURVES {
         if let Some(c) = o.get(name) {
@@ -174,7 +234,7 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
             return Ok(ProfileDef::Curve(name.to_string(), v));
         }
     }
-    Err(rej(path, "profile must be rect, circle, poly, ring, frame, rrect, ellipse, superellipse or egg"))
+    Err(rej(path, "profile must be rect, circle, poly, ngon, ring, frame, rrect, ellipse, superellipse, egg or letters"))
 }
 
 fn param(v: &J, path: &str) -> Result<ParamDef, Rejection> {
@@ -303,9 +363,35 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             dir: axis(o.get("dir"), &p("dir"), Some(Axis::Z))?,
         }
     } else if let Some(pr) = o.get("sweep") {
+        // one outline, or a list of them along the path
+        let mut all = match pr {
+            J::Array(a) if !a.is_empty() => a
+                .iter()
+                .enumerate()
+                .map(|(k, x)| profile(x, &format!("{}/{k}", p("sweep"))))
+                .collect::<Result<Vec<_>, _>>()?,
+            pr => vec![profile(pr, &p("sweep"))?],
+        };
+        let numbers = |k: &str| -> Result<Vec<String>, Rejection> {
+            match o.get(k) {
+                None | Some(J::Null) => Ok(vec![]),
+                Some(J::Array(a)) => a.iter().enumerate().map(|(i, x)| expr(Some(x), &format!("{}/{i}", p(k)))).collect(),
+                v => Ok(vec![expr(v, &p(k))?]),
+            }
+        };
         FormShape::Sweep {
-            profile: profile(pr, &p("sweep"))?,
-            path: points::<3>(o.get("path"), &p("path"))?,
+            profile: all.remove(0),
+            vary: define::VaryDef {
+                more: all,
+                at: numbers("at")?,
+                scale: numbers("scale")?,
+                twist: match o.get("twist") {
+                    None | Some(J::Null) => None,
+                    v => Some(expr(v, &p("twist"))?),
+                },
+                upright: o.get("upright").and_then(|v| v.as_bool()).unwrap_or(false),
+            },
+            path: line::<3>(o.get("path"), &p("path"))?,
         }
     } else if let Some(pr) = o.get("blend") {
         let a = arr(Some(pr), &p("blend"))?;
@@ -359,13 +445,16 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         name: text(o.get("name"), &p("name"))?,
         shape,
         void: o.get("void").and_then(|v| v.as_bool()).unwrap_or(false),
-        material: opt_text(o.get("mat"), &p("mat"))?,
-        pattern: match opt_text(o.get("pattern"), &p("pattern"))? {
-            Some(t) if t.contains(['\n', '\r', '#']) || !["array(", "grid(", "polar("].iter().any(|k| t.trim_start().starts_with(k)) => {
-                return Err(rej(&p("pattern"), "pattern is array(n, dx, dy, dz), grid(nx, ny, dx, dy) or polar(n, cx, cy, sweep) clauses on one line"));
+        cuts: match o.get("cuts") {
+            None | Some(J::Null) => vec![],
+            Some(J::Array(a)) => {
+                a.iter().enumerate().map(|(k, x)| text(Some(x), &format!("{}/{k}", p("cuts")))).collect::<Result<_, _>>()?
             }
-            t => t,
+            v => vec![text(v, &p("cuts"))?],
         },
+        inside: opt_text(o.get("inside"), &p("inside"))?,
+        material: opt_text(o.get("mat"), &p("mat"))?,
+        pattern: pattern(o, path)?,
         detail: detail(o.get("detail"), &p("detail"))?,
         views: words(o.get("views"), &p("views"))?,
         visible: match o.get("visible") {
@@ -389,8 +478,11 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             v => Some(expr(v, &p("chamfer"))?),
         },
         shell: match o.get("shell") {
-            None | Some(J::Null) => None,
-            v => Some(expr(v, &p("shell"))?),
+            None | Some(J::Null) => vec![],
+            Some(J::Array(a)) => {
+                a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p("shell")))).collect::<Result<_, _>>()?
+            }
+            v => vec![expr(v, &p("shell"))?],
         },
     })
 }
@@ -401,10 +493,10 @@ fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
     let o = obj(v, path)?;
     let p = |k: &str| format!("{path}/{k}");
     let Some(&(shape, n)) = define::SYMBOLS.iter().find(|s| o.contains_key(s.0)) else {
-        return Err(rej(path, "symbol must be line, arc, circle, rect, poly or loop"));
+        return Err(rej(path, "symbol must be line, arc, circle, rect, poly, loop, ellipse, rrect, superellipse, egg, ngon, ring or frame"));
     };
     let (args, points) = match n {
-        0 => (vec![], points::<2>(o.get(shape), &p(shape))?),
+        0 => (vec![], line::<2>(o.get(shape), &p(shape))?),
         n => {
             let a = arr(o.get(shape), &p(shape))?;
             if a.len() != n {
@@ -431,6 +523,41 @@ fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
         points,
         detail: detail(o.get("detail"), &p("detail"))?,
         visible,
+        pattern: pattern(o, path)?,
+    })
+}
+
+/// Placement clauses of a part, checked here so that a refusal names the clause:
+/// `"turn(Open, 0, 0) mirror(x, 0)"` or a list of such texts, in the order they act.
+fn pattern(o: &Map<String, J>, path: &str) -> Result<Option<String>, Rejection> {
+    let path = format!("{path}/pattern");
+    let t = match o.get("pattern") {
+        Some(J::Array(a)) => a.iter().map(|c| text(Some(c), &path)).collect::<Result<Vec<_>, _>>()?.join(" "),
+        v => match opt_text(v, &path)? {
+            Some(t) if !t.trim().is_empty() => t,
+            _ => return Ok(None),
+        },
+    };
+    if t.contains(['\n', '\r', '#']) {
+        return Err(rej(&path, "pattern is one line of clauses: turn(..) move(..) mirror(..) array(..) grid(..) polar(..) each(..) when(..)"));
+    }
+    ddc_geom::component::repeat::clauses(&t).map_err(|m| rej(&path, format!("pattern: {m}")))?;
+    Ok(Some(t))
+}
+
+/// `{"name", "parts": [names], "pattern": clauses, "visible"?}`: parts placed together.
+fn group(v: &J, path: &str) -> Result<GroupDef, Rejection> {
+    let o = obj(v, path)?;
+    let p = |k: &str| format!("{path}/{k}");
+    let parts = arr(o.get("parts"), &p("parts"))?;
+    Ok(GroupDef {
+        name: text(o.get("name"), &p("name"))?,
+        parts: parts.iter().enumerate().map(|(i, x)| text(Some(x), &format!("{}/{i}", p("parts")))).collect::<Result<_, _>>()?,
+        pattern: pattern(o, path)?.ok_or_else(|| rej(&p("pattern"), "a group needs its pattern: turn(angle, cx, cy), move, mirror, array, grid, polar, each"))?,
+        visible: match o.get("visible") {
+            None | Some(J::Null) => None,
+            v => Some(expr(v, &p("visible"))?),
+        },
     })
 }
 
@@ -509,6 +636,7 @@ fn nest(v: &J, path: &str) -> Result<NestDef, Rejection> {
             r => Some(expr(r, &p("rot"))?),
         },
         set,
+        pattern: pattern(o, path)?,
     })
 }
 
@@ -704,6 +832,13 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         .map(|(i, t)| Ok(std::sync::Arc::new(crate::family_tables::read(t, &format!("/tables/{i}"), "", &kind)?.0)))
         .collect::<Result<Vec<_>, Rejection>>()?;
     apply_lookup(arr(o.get("lookup"), "/lookup")?, &mut params, &types, &tests)?;
+    let mut forms: Vec<FormDef> = list(o, "forms", form)?;
+    if hosting == Hosting::Wall && matches!(category, Category::Door | Category::Window) {
+        // the void of a door or window is its hole in the wall
+        for f in forms.iter_mut().filter(|f| f.void && f.cuts.is_empty()) {
+            f.cuts.push(ddc_geom::component::HOST.into());
+        }
+    }
     Ok(FamilyDef {
         name: text(o.get("name"), "/name")?,
         category,
@@ -712,7 +847,7 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         params,
         refs: list(o, "refs", reference)?,
         constraints: list(o, "constraints", constraint)?,
-        forms: list(o, "forms", form)?,
+        forms,
         types,
         tests,
         connectors: list(o, "connectors", connector)?,
@@ -720,6 +855,7 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         symbols: list(o, "symbols", symbol)?,
         families: list(o, "families", nested_family)?,
         nests: list(o, "nests", nest)?,
+        groups: list(o, "groups", group)?,
     })
 }
 
@@ -751,6 +887,22 @@ impl Model {
             Ok(d) => self.define_family(&d),
             Err(r) => Ok(Err(r)),
         }
+    }
+
+    /// The type to place when none is named: the one whose values are the family's defaults (the
+    /// size asked), else the first. Types of a JSON size map come in name order.
+    pub fn asked_type(&self, family: i64) -> Result<Option<(i64, String)>, Error> {
+        let types = self.comp_types(family)?;
+        let f = self.family(family)?;
+        let same = |a: &ddc_geom::component::Value, b: &ddc_geom::component::Value| match (a, b) {
+            (ddc_geom::component::Value::Num(x), ddc_geom::component::Value::Num(y)) => (x - y).abs() <= 1e-9 * x.abs().max(1.0),
+            _ => a == b,
+        };
+        let asked = f.types.iter().find(|t| {
+            !t.values.is_empty() && t.values.iter().all(|(k, v)| f.param(k).is_some_and(|p| p.formula.is_none() && same(&p.default, v)))
+        });
+        let pick = asked.and_then(|t| types.iter().find(|x| x.1 == t.name)).or(types.first());
+        Ok(pick.cloned())
     }
 
     pub fn family_is_draft(&self, id: i64) -> Result<bool, Error> {

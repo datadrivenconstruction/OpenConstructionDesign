@@ -299,6 +299,11 @@ pub fn render_rgba(
     size: (u32, u32),
     look: &Look<'_>,
 ) -> Result<Image, String> {
+    on_own_device(|device, queue, info| render_rgba_on(device, queue, info, scene, cam, size, look))
+}
+
+/// Runs `draw` on a device opened for it alone.
+fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::AdapterInfo) -> Result<T, String>) -> Result<T, String> {
     pollster::block_on(async {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
@@ -317,7 +322,7 @@ pub fn render_rgba(
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
             .map_err(|e| format!("no device: {e}"))?;
-        render_rgba_on(&device, &queue, &adapter.get_info(), scene, cam, size, look)
+        draw(&device, &queue, &adapter.get_info())
     })
 }
 
@@ -333,10 +338,26 @@ pub fn render_rgba_on(
     (w, h): (u32, u32),
     look: &Look<'_>,
 ) -> Result<Image, String> {
+    let rgba = render_bytes_on(device, queue, info, scene, cam, (w, h), look, wgpu::TextureFormat::Rgba8UnormSrgb)?;
+    Ok(Image { w, h, rgba })
+}
+
+/// The pixels of `render_rgba_on` as a target of `color_format` holds them, rows without padding.
+#[allow(clippy::too_many_arguments)]
+fn render_bytes_on(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    info: &wgpu::AdapterInfo,
+    scene: &Scene,
+    cam: &OrbitCamera,
+    (w, h): (u32, u32),
+    look: &Look<'_>,
+    color_format: wgpu::TextureFormat,
+) -> Result<Vec<u8>, String> {
     if w == 0 || h == 0 {
         return Err("empty frame".into());
     }
-    let color_format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let texel = color_format.block_copy_size(None).ok_or("no pixel size")?;
     let depth_format = wgpu::TextureFormat::Depth32Float;
     let tex = |format, usage| {
         device.create_texture(&wgpu::TextureDescriptor {
@@ -388,7 +409,7 @@ pub fn render_rgba_on(
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
-    let row = (w * 4).div_ceil(256) * 256;
+    let row = (w * texel).div_ceil(256) * 256;
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: row as u64 * h as u64,
@@ -493,15 +514,15 @@ pub fn render_rgba_on(
         .map_err(|e| format!("poll: {e}"))?;
     let rgba = {
         let d = slice.get_mapped_range();
-        let mut out = Vec::with_capacity((w * h * 4) as usize);
+        let mut out = Vec::with_capacity((w * h * texel) as usize);
         for y in 0..h as usize {
             let at = y * row as usize;
-            out.extend_from_slice(&d[at..at + (w * 4) as usize]);
+            out.extend_from_slice(&d[at..at + (w * texel) as usize]);
         }
         out
     };
     readback.unmap();
-    Ok(Image { w, h, rgba })
+    Ok(rgba)
 }
 
 fn srgb_to_linear(c: u8) -> f64 {
@@ -1374,38 +1395,60 @@ mod tests {
             scene_radius: 3.0,
             ..Default::default()
         };
-        // two samples: both frames on the accumulation path, only the bloom differs
+        // two samples: both frames on the accumulation path, only the bloom differs. The light of the
+        // frame before it is rounded to 8 bit: the glow is half a step of a channel there
         let shot = |bloom| {
-            render_rgba(&s, &cam, (96, 96), &Look { realistic: true, bloom, frames: 2, sky: Some(SkyPreset::Noon), ..Look::default() })
+            let look = Look { realistic: true, bloom, frames: 2, sky: Some(SkyPreset::Noon), ..Look::default() };
+            on_own_device(|d, q, i| render_bytes_on(d, q, i, &s, &cam, (96, 96), &look, wgpu::TextureFormat::Rgba16Float))
         };
         let (Ok(on), Ok(off)) = (shot(true), shot(false)) else {
             return eprintln!("offscreen skipped: no adapter");
         };
-        let sum = |i: &Image, x: usize, y: usize| px(i, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
-        assert!(sum(&off, 48, 48) > 600, "the sun's glint at the centre: {:?}", px(&off, 48, 48));
+        // normal halves only: a smaller light counts as none
+        let half = |b: &[u8]| {
+            let v = u16::from_le_bytes([b[0], b[1]]);
+            let (e, m) = (i32::from(v >> 10 & 31), f32::from(v & 1023));
+            if e == 0 { 0.0 } else { (1.0 + m / 1024.0) * 2f32.powi(e - 15) * if v >> 15 == 1 { -1.0 } else { 1.0 } }
+        };
+        let light = |i: &[u8], x: usize, y: usize| -> [f32; 3] { std::array::from_fn(|c| half(&i[(y * 96 + x) * 8 + c * 2..])) };
+        // what the screen shows, in steps of 8 bit but not rounded
+        let steps = |i: &[u8], x: usize, y: usize| {
+            light(i, x, y).map(|l| {
+                let l = l.clamp(0.0, 1.0);
+                255.0 * if l <= 0.003_130_8 { l * 12.92 } else { 1.055 * l.powf(1.0 / 2.4) - 0.055 }
+            })
+        };
+        let sum = |v: [f32; 3]| v.iter().sum::<f32>();
+        assert!(sum(steps(&off, 48, 48)) > 600.0, "the sun's glint at the centre: {:?}", steps(&off, 48, 48));
         // mean brightening (sum of channels) in rings around the glint
-        let ring = |r0: f32, r1: f32| {
-            let (mut g, mut n) = (0, 0);
+        let ring = |r0: f32, r1: f32, of: &dyn Fn(&[u8], usize, usize) -> [f32; 3]| {
+            let (mut g, mut n) = (0.0, 0);
             for y in 20..76_usize {
                 for x in 20..76_usize {
                     let d = ((x as f32 - 48.0).powi(2) + (y as f32 - 48.0).powi(2)).sqrt();
                     if (r0..r1).contains(&d) {
-                        g += sum(&on, x, y) - sum(&off, x, y);
+                        g += sum(of(&on, x, y)) - sum(of(&off, x, y));
                         n += 1;
                     }
                 }
             }
-            g as f32 / n as f32
+            g / n as f32
         };
-        let rings = [ring(2.0, 4.0), ring(4.0, 8.0), ring(8.0, 12.0), ring(12.0, 20.0)];
-        let seen = format!("rings {rings:?}, centre {:?} / {:?}, aside {:?} / {:?}", px(&on, 48, 48), px(&off, 48, 48), px(&on, 48, 20), px(&off, 48, 20));
+        let rings = |of: &dyn Fn(&[u8], usize, usize) -> [f32; 3]| [ring(2.0, 4.0, of), ring(4.0, 8.0, of), ring(8.0, 12.0, of), ring(12.0, 20.0, of)];
+        let (lit, shown) = (rings(&light), rings(&steps));
+        let seen = format!(
+            "light {lit:?}, steps {shown:?}, centre {:?} / {:?}, aside {:?} / {:?}",
+            steps(&on, 48, 48), steps(&off, 48, 48), steps(&on, 48, 20), steps(&off, 48, 20)
+        );
+        eprintln!("bloom rings: {seen}");
         // the glint saturates a core of some 8 pixels, where the bloom only spreads light out;
         // just outside it the frame brightens, less further out (subtle: 4% of the light)
-        assert!(sum(&off, 48, 48) > sum(&off, 48, 20) + 150, "a glint at the centre: {seen}");
-        assert!(rings[2] > 0.1, "glow around the glint: {seen}");
-        assert!(rings[2] > rings[3], "the glow fades outwards: {seen}");
+        assert!(sum(steps(&off, 48, 48)) > sum(steps(&off, 48, 20)) + 150.0, "a glint at the centre: {seen}");
+        assert!(shown[2] > 0.1, "glow around the glint: {seen}");
+        assert!(lit[2] > lit[3], "the glow fades outwards: {seen}");
         for (x, y) in [(1, 1), (94, 1), (1, 94), (94, 94)] {
-            assert!(diff(&px(&on, x, y), &px(&off, x, y)) <= 6, "far corner ({x},{y}) keeps its pixel");
+            let (a, b) = (steps(&on, x, y), steps(&off, x, y));
+            assert!((0..3).all(|c| (a[c] - b[c]).abs() <= 6.0), "far corner ({x},{y}) keeps its pixel");
         }
     }
 
@@ -1446,42 +1489,287 @@ mod tests {
         assert!(lean(b) > lean(a) + 8, "the water at ({x},{y}) mirrors the red block: without {a:?}, with {b:?}; column x 48, y 40..90 without {:?} with {:?}", col(&plain), col(&still));
     }
 
-    /// Milliseconds per frame of the realistic style at 1280 x 720, per level and setting, for
-    /// before/after comparisons (perf.yml, `render_time`).
+    /// A flat wall with openings, cut into many triangles, is one even surface: its face looks like
+    /// that of a wall painted all over, along every edge and diagonal of its triangles.
+    #[test]
+    fn a_wall_face_cut_into_triangles_stays_even() {
+        use crate::anchor::{publish, AnchorSet, ELEM_BASE, TURN};
+        use crate::scene::tag_rgb;
+        const E: u32 = ELEM_BASE + 700;
+        let holes = [[1.0_f32, 2.0, 1.0, 2.0], [3.0, 4.0, 0.0, 2.1], [4.6, 5.4, 1.0, 2.0]];
+        let (xs, zs) = ([0.0_f32, 1.0, 2.0, 3.0, 4.0, 4.6, 5.4, 6.0], [0.0_f32, 1.0, 2.0, 2.1, 3.0]);
+        let mut m = SceneMesh { element: E, tag: tag_rgb([200, 198, 190], false), ..Default::default() };
+        let mut quad = |p: [[f32; 3]; 4]| {
+            let k = m.positions.len() as u32;
+            m.positions.extend(p);
+            m.triangles.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+        };
+        for i in 0..xs.len() - 1 {
+            for j in 0..zs.len() - 1 {
+                let (a, b, c, d) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
+                if !holes.iter().any(|h| a >= h[0] && b <= h[1] && c >= h[2] && d <= h[3]) {
+                    quad([[a, 0., c], [b, 0., c], [b, 0., d], [a, 0., d]]);
+                    quad([[b, 0.3, c], [a, 0.3, c], [a, 0.3, d], [b, 0.3, d]]);
+                }
+            }
+        }
+        for [a, b, c, d] in holes {
+            quad([[a, 0., c], [a, 0., d], [a, 0.3, d], [a, 0.3, c]]);
+            quad([[b, 0., d], [b, 0., c], [b, 0.3, c], [b, 0.3, d]]);
+            quad([[a, 0., d], [b, 0., d], [b, 0.3, d], [a, 0.3, d]]);
+            quad([[b, 0., c], [a, 0., c], [a, 0.3, c], [b, 0.3, c]]);
+        }
+        // the same wall painted all over in the finish of the side that is looked at
+        let plain = Scene::new(vec![SceneMesh { tag: tag_rgb([200, 30, 30], false), ..m.clone() }]);
+        let s = Scene::new(vec![m]);
+        let cam = OrbitCamera { target: Vec3::new(3., 0., 1.5), yaw: -0.9, pitch: 0.2, distance: 7.5, scene_radius: 4.0, ..Default::default() };
+        let size = (512_u32, 320_u32);
+        let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let items = vec![(E, [0.0_f32; 3], 0.0_f32)];
+        for looks in [true, false] {
+            let shot = |s: &Scene, finishes| {
+                publish(AnchorSet { items: items.clone(), finishes, ..Default::default() });
+                let mut v = Views::new(s, 1, size)?;
+                v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks, ..realistic_fx(1, false) });
+                Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
+            };
+            let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
+            let (done, bare, raw) = match (shot(&s, vec![(E, 0.15, tags)]), shot(&plain, vec![]), shot(&s, vec![])) {
+                (Ok(a), Ok(b), Ok(c)) => (a, b, c),
+                (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return eprintln!("offscreen skipped: {e}"),
+            };
+            let at = |x: f32, y: f32, z: f32| {
+                let c = vp * Vec3::new(x, y, z).extend(1.0);
+                let (px, py) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                let seen = px >= 0.0 && py >= 0.0 && px < size.0 as f32 && py < size.1 as f32;
+                seen.then(|| (py as usize * size.0 as usize + px as usize) * 4)
+            };
+            let off = |a: &[u8], b: &[u8], k: usize| (0..3).map(|c| a[k + c].abs_diff(b[k + c])).max().unwrap();
+            let (mut bad, mut seen) = (vec![], 0);
+            for i in 2..118 {
+                for j in 2..58 {
+                    let (x, z) = (i as f32 * 0.05, j as f32 * 0.05);
+                    if holes.iter().any(|h| x > h[0] - 0.09 && x < h[1] + 0.09 && z > h[2] - 0.09 && z < h[3] + 0.09) {
+                        continue;
+                    }
+                    let Some(k) = at(x, 0.0, z) else { continue };
+                    seen += 1;
+                    let d = off(&done, &bare, k);
+                    if d > 2 {
+                        bad.push((x, z, d));
+                    }
+                }
+            }
+            assert!(seen > 2000, "the face fills the picture: {seen}");
+            assert!(bad.is_empty(), "looks {looks}: {} of {seen} points of the face changed, first {:?}", bad.len(), &bad[..bad.len().min(8)]);
+            // the jamb of every opening that faces the eye: nowhere the bare layer
+            for h in holes {
+                let pts: Vec<[f32; 2]> = (2..9).flat_map(|i| (2..9).map(move |j| [i as f32 * 0.03, h[2] + (h[3] - h[2]) * j as f32 * 0.1])).collect();
+                let left: Vec<_> = pts.iter().filter(|p| at(h[0], p[0], p[1]).is_none_or(|k| off(&done, &raw, k) <= 25)).collect();
+                assert!(left.is_empty(), "looks {looks}: opening {h:?}: {} of {} points of its jamb are not finished: {left:?}", left.len(), pts.len());
+                // per pixel the far half takes the finish of the far side
+                let near = pts.iter().filter(|p| p[0] > 0.17 && at(h[0], p[0], p[1]).is_none_or(|k| off(&done, &bare, k) <= 25)).count();
+                assert!(!looks || near == 0, "opening {h:?}: {near} points of the far half wear the near finish");
+            }
+        }
+        publish(AnchorSet::default());
+    }
+
+    /// The grain of a wooden post runs up the post, whether the number of its colour is odd or even.
+    #[test]
+    fn wood_grain_runs_along_a_post() {
+        use crate::texture::{publish, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        for rgb in [[0xB2, 0x7B, 0x45], [0xB2, 0x7B, 0x40]] {
+            crate::grain::mark(rgb);
+            publish(TextureSet { layers: vec![TexLayer::look("wood", rgb, 0.8, 0.6, 0.0).unwrap()], faces: vec![Some(rgb)] });
+            let m = SceneMesh {
+                element: 5,
+                tag: crate::scene::tag_rgb(rgb, false),
+                positions: vec![[0., 0., 0.], [0.6, 0., 0.], [0.6, 0., 3.], [0., 0., 3.]],
+                triangles: vec![[0, 1, 2], [0, 2, 3]],
+            };
+            let s = Scene::new(vec![m]);
+            let cam = OrbitCamera { target: Vec3::new(0.3, 0., 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 1.0, scene_radius: 2.0, ..Default::default() };
+            let mut v = match Views::new(&s, 1, (256, 256)) {
+                Ok(v) => v,
+                Err(e) => return eprintln!("offscreen skipped: {e}"),
+            };
+            v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+            let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+            let at = |x: usize, y: usize| (0..3).map(|c| i32::from(px[(y * 256 + x) * 4 + c])).sum::<i32>();
+            let (mut across, mut along) = (0, 0);
+            for y in 80..176 {
+                for x in 96..160 {
+                    across += (at(x + 4, y) - at(x, y)).abs();
+                    along += (at(x, y + 4) - at(x, y)).abs();
+                }
+            }
+            assert!(across > 6144, "{rgb:?}: the grain shows: {across}");
+            assert!(across > 2 * along, "{rgb:?}: {across} across the post, {along} along it");
+        }
+        publish(TextureSet::default());
+    }
+
+    /// Walls of two layers with a window each and wooden posts, all textured: what the finished
+    /// reveals and the grain cost. Returns the scene and the frames of the walls.
+    fn walled_street() -> (Scene, Vec<(u32, [f32; 3], f32)>) {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let (wood, inner) = ([0xB2, 0x7B, 0x45], [0xE6, 0xE0, 0xD5]);
+        let look = |k: &str, c| TexLayer::look(k, c, 0.8, 0.6, 0.0).unwrap();
+        publish(TextureSet {
+            layers: vec![look("brick", [0xC0, 0xB0, 0xA0]), look("concrete", inner), look("wood", wood)],
+            faces: vec![None, Some(inner), Some(wood)],
+        });
+        let (mut meshes, mut frames) = (vec![], vec![]);
+        for k in 0..240u32 {
+            let (x, y, e) = ((k % 12) as f32 * 7.0, (k / 12) as f32 * 5.0, crate::anchor::ELEM_BASE + k);
+            frames.push((e, [x, y, 0.0], 0.0));
+            for (tag, y0, y1) in [(with_layer(1, 1), y - 0.2, y), (crate::scene::tag_rgb(inner, false), y, y + 0.2)] {
+                let mut m = SceneMesh { element: e, tag, ..Default::default() };
+                let mut quad = |p: [[f32; 3]; 4]| {
+                    let k = m.positions.len() as u32;
+                    m.positions.extend(p);
+                    m.triangles.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+                };
+                for [a, b, c, d] in [[0.0, 2.0, 0.0, 3.0], [4.0, 6.0, 0.0, 3.0], [2.0, 4.0, 0.0, 0.9], [2.0, 4.0, 2.4, 3.0]] {
+                    let (a, b) = (x + a, x + b);
+                    quad([[a, y0, c], [b, y0, c], [b, y0, d], [a, y0, d]]);
+                    quad([[b, y1, c], [a, y1, c], [a, y1, d], [b, y1, d]]);
+                    quad([[a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d]]);
+                    quad([[b, y0, c], [b, y1, c], [b, y1, d], [b, y0, d]]);
+                    quad([[a, y1, c], [a, y0, c], [a, y0, d], [a, y1, d]]);
+                }
+                meshes.push(m);
+            }
+            let (a, b, c, d) = (x + 6.2, x + 6.6, y - 0.2, y + 0.2);
+            let p = [[a, c], [b, c], [b, d], [a, d]];
+            meshes.push(SceneMesh {
+                element: 0x5800_0000 + k,
+                tag: crate::scene::tag_rgb(wood, false),
+                positions: p.iter().flat_map(|q| [[q[0], q[1], 0.0], [q[0], q[1], 3.0]]).collect(),
+                triangles: (0..4u32).flat_map(|i| { let (i, j) = (i * 2, (i + 1) % 4 * 2); [[i, j, j + 1], [i, j + 1, i + 1]] }).collect(),
+            });
+        }
+        (Scene::new(meshes), frames)
+    }
+
+    /// Milliseconds per frame at 1280 x 720, per level and setting, for before/after comparisons
+    /// (perf.yml, `render_time`): the realistic style, and the shaded one with a big model.
     #[test]
     #[ignore = "a measurement, run by perf.yml"]
     fn frame_time_of_the_realistic_style() {
         use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
-        let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 2_000, ..Default::default() });
-        let mut cam = OrbitCamera::default();
-        cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
-        for tier in [Tier::Speed, Tier::Lite, Tier::Balanced] {
-            for (name, fast, moving) in [("fast, still", true, false), ("fast, moving", true, true), ("high, still", false, false)] {
-                let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
-                let b = Budgets::of(tier, v.class);
-                let mut fx = frame_fx(crate::VisualStyle::Realistic, &b, &ladder(&b)[0], &Limits::default(), moving);
-                fx.reflections = !fast;
-                if !fast {
-                    fx = fx.with_full_still(moving);
+        use crate::renderer::Looks;
+        use crate::VisualStyle;
+        let all = [Tier::Speed, Tier::Lite, Tier::Balanced];
+        for (style, elements, tiers) in [(VisualStyle::Realistic, 2_000, &all[..]), (VisualStyle::Realistic, 0, &all[..]), (VisualStyle::ShadedEdges, 30_000, &[Tier::Speed, Tier::Balanced][..])] {
+            let mut cam = OrbitCamera::default();
+            let s = if elements > 0 {
+                let s = crate::synth::generate(&crate::synth::SynthSpec { elements, ..Default::default() });
+                cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+                s
+            } else {
+                crate::grain::mark([0xB2, 0x7B, 0x45]);
+                let (s, items) = walled_street();
+                let sides = [crate::texture::with_layer(1, 1), crate::scene::tag_rgb([0xE6, 0xE0, 0xD5], false)];
+                let finishes = items.iter().map(|i| (i.0, 0.0, sides)).collect();
+                crate::anchor::publish(crate::anchor::AnchorSet { items, finishes, ..Default::default() });
+                cam = OrbitCamera { target: Vec3::new(30.0, 20.0, 1.2), yaw: -1.1, pitch: 0.12, distance: 34.0, scene_radius: 60.0, ..Default::default() };
+                s
+            };
+            for &tier in tiers {
+                // the extras of the higher levels one by one, then all the settings as they ship
+                let mut runs = vec![("fast, still", true, false, None), ("fast, moving", true, true, None), ("high, still", false, false, None)];
+                if style == VisualStyle::Realistic && tier == Tier::Balanced {
+                    let one = |k: usize| (Looks::NAMES[k], false, false, Some(Looks(1 << k)));
+                    runs.extend([("no extras", false, false, Some(Looks::NONE)), one(0), one(1), one(2), one(3), ("all extras", false, false, Some(Looks::ALL))]);
                 }
-                v.fx = Some(fx);
-                v.sky = Some(crate::style::SkyPreset::Noon);
-                v.r.accum_cap = None;
-                let mut step = |n: u32| {
-                    let t = Instant::now();
-                    for _ in 0..n {
-                        if moving {
-                            cam.orbit(3.0, 0.0);
-                        }
-                        v.frame(std::slice::from_ref(&cam));
+                for (name, fast, moving, looks) in runs {
+                    let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
+                    v.r.looks = looks;
+                    let b = Budgets::of(tier, v.class);
+                    let mut fx = frame_fx(style, &b, &ladder(&b)[0], &Limits::default(), moving);
+                    fx.reflections = !fast;
+                    if !fast && style == VisualStyle::Realistic {
+                        fx = fx.with_full_still(moving);
                     }
-                    t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
-                };
-                step(crate::perf::LADDER + 10);
-                let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
-                eprintln!("RENDER-TIME {tier:?} {name}: {best:.1} ms");
+                    v.fx = Some(fx);
+                    v.sky = (style == VisualStyle::Realistic).then_some(crate::style::SkyPreset::Noon);
+                    v.r.accum_cap = None;
+                    let mut step = |n: u32| {
+                        let t = Instant::now();
+                        for _ in 0..n {
+                            // a still shaded frame rests: its price shows with a turning camera
+                            if moving || style != VisualStyle::Realistic {
+                                cam.orbit(3.0, 0.0);
+                            }
+                            v.frame(std::slice::from_ref(&cam));
+                        }
+                        t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+                    };
+                    step(crate::perf::LADDER + 10);
+                    let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
+                    let what = if elements == 0 { "walls".into() } else { elements.to_string() };
+                    eprintln!("RENDER-TIME {style:?} {what} {tier:?} {name}: {best:.1} ms");
+                }
             }
         }
+    }
+
+    /// A round mesh of 480 000 triangles (over the old 40 000 flat-shading limit): build time
+    /// of the views (corner normals run there), resident memory growth and frame time, for a
+    /// before/after pair (perf.yml `render_time` on the branch and its control).
+    #[test]
+    #[ignore = "a measurement, run by perf.yml"]
+    fn frame_time_of_the_realistic_style_big_round_mesh() {
+        let rss = || {
+            std::fs::read_to_string("/proc/self/status")
+                .ok()
+                .and_then(|t| t.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()))
+                .unwrap_or(0.0)
+                / 1024.0
+        };
+        let (n, h) = (1_200usize, 200usize);
+        let mut positions = vec![];
+        for j in 0..=h {
+            for k in 0..n {
+                let a = std::f32::consts::TAU * k as f32 / n as f32;
+                let r = 20.0 + 6.0 * (j as f32 / h as f32 * 3.0).sin();
+                positions.push([r * a.cos(), r * a.sin(), j as f32 * 0.2]);
+            }
+        }
+        let mut triangles = vec![];
+        for j in 0..h as u32 {
+            for k in 0..n as u32 {
+                let (a, b) = (j * n as u32 + k, j * n as u32 + (k + 1) % n as u32);
+                triangles.push([a, b, a + n as u32]);
+                triangles.push([b, b + n as u32, a + n as u32]);
+            }
+        }
+        let mesh = SceneMesh { element: 1, tag: 3, positions, triangles };
+        let tris = mesh.triangles.len();
+        let s = Scene::new(vec![mesh]);
+        let mut cam = OrbitCamera::default();
+        cam.fit(&s.bounds.unwrap(), 1280.0 / 720.0);
+        let before = rss();
+        let t = Instant::now();
+        let mut v = Views::new(&s, 1, (1280, 720)).expect("graphics adapter");
+        let build = t.elapsed().as_secs_f64() * 1000.0;
+        let grown = rss() - before;
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let mut step = |k: u32| {
+            let t = Instant::now();
+            for _ in 0..k {
+                cam.orbit(3.0, 0.0);
+                v.frame(std::slice::from_ref(&cam));
+            }
+            t.elapsed().as_secs_f64() * 1000.0 / f64::from(k)
+        };
+        step(10);
+        let best = (0..4).map(|_| step(8)).fold(f64::MAX, f64::min);
+        eprintln!("RENDER-TIME big round mesh {tris} triangles: build {build:.0} ms, memory +{grown:.0} MB, frame {best:.1} ms");
     }
 
     /// A block on the painted ground darkens it on the side away from the sun.

@@ -382,7 +382,7 @@ pub fn write_cobie_xlsx(m: &Model, path: &Path) -> Result<Cobie, String> {
         }
         ws.set_freeze_panes(1, 0).map_err(err)?;
     }
-    wb.save(path).map_err(err)?;
+    crate::fsutil::save_book(&mut wb, path).map_err(err)?;
     Ok(c)
 }
 
@@ -504,7 +504,7 @@ mod tests {
         assert_eq!(count(&mut wb, "Type"), 4);
         // 8 walls, 2 slabs, 2 openings
         assert_eq!(count(&mut wb, "Component"), 12);
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
         assert_eq!(c.facility[1][0], "House");
         assert_eq!(c.facility[1][1], "a@b.org");
     }
@@ -532,7 +532,7 @@ mod tests {
         let p = std::env::temp_dir().join(format!("ddc_cobie_contact_{}.xlsx", std::process::id()));
         let c = write_cobie_xlsx(&m, &p).unwrap();
         let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
-        let _ = std::fs::remove_file(&p);
+        let _ = ddc_model::fs::remove_file(&p);
         assert!(wb.sheet_names().contains(&"Contact".to_string()), "{:?}", wb.sheet_names());
         let rows: Vec<Vec<String>> = wb
             .worksheet_range("Contact")

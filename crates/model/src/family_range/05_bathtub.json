@@ -1,0 +1,28 @@
+{
+ "name": "Freestanding oval bathtub",
+ "category": "plumbing",
+ "host": "none",
+ "unit": "mm",
+ "params": [
+  {"name": "L", "type": "length", "default": 1700},
+  {"name": "W", "type": "length", "default": 780},
+  {"name": "H", "type": "length", "default": 580},
+  {"name": "Wall", "type": "length", "default": 28},
+  {"name": "Enamel", "type": "material", "default": "White acrylic"},
+  {"name": "DN", "type": "length", "default": 50}
+ ],
+ "forms": [
+  {"name": "Coarse", "extrude": {"ellipse": [0, 0, "L/2", "W/2"]}, "z": [0, "H"], "mat": "Enamel", "detail": "coarse"},
+  {"name": "Shell", "loft": [{"ellipse": [0, 0, "L/2-190mm", "W/2-130mm"]}, {"ellipse": [0, 0, "L/2-110mm", "W/2-70mm"]}, {"ellipse": [0, 0, "L/2-40mm", "W/2-22mm"]}, {"ellipse": [0, 0, "L/2", "W/2"]}], "z": [20, 140, "H-160mm", "H"], "shell": "Wall", "round": [20], "mat": "Enamel", "detail": ["medium", "fine"]},
+  {"name": "Foot", "extrude": {"ellipse": [0, 0, "L/2-230mm", "W/2-170mm"]}, "z": [0, 20], "mat": "Enamel", "detail": ["medium", "fine"]},
+  {"name": "Waste", "extrude": {"ring": [0, 0, 35, 20]}, "z": [48, 54], "material": "Chrome", "detail": ["medium", "fine"]},
+  {"name": "Overflow", "extrude": {"circle": [0, "H-110mm", 30]}, "z": ["W/2-55mm", "W/2-35mm"], "dir": "y", "material": "Chrome", "detail": "fine"}
+ ],
+ "connectors": [
+  {"name": "Waste_out", "kind": "pipe", "at": [0, 0, 0], "dir": [0, 0, -1], "size": "DN", "system": "sanitary", "side": "outlet"}
+ ],
+ "symbols": [
+  {"circle": [0, 0, 25]}
+ ],
+ "sizes": {"params": ["L", "W", "H"], "rows": {"1500x700": [1500, 700, 570], "1700x780": [1700, 780, 580], "1800x850": [1800, 850, 600]}}
+}

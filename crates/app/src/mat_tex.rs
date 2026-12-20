@@ -21,7 +21,7 @@ use crate::editor::Editor;
 const MAX_SIDE: u32 = 8192;
 
 /// Texture layer per element and per wall layer.
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub struct Layers {
     elem: HashMap<(&'static str, i64), u8>,
     /// Typed parts (solids) whose material is a finish: the look colour in every style.
@@ -192,6 +192,7 @@ enum Src {
 }
 
 thread_local! {
+    static FIXED: RefCell<Option<Rc<Layers>>> = const { RefCell::new(None) };
     static CACHE: RefCell<Option<Cached>> = const { RefCell::new(None) };
     /// Looks of component parts drawn so far, by key: their faces carry the look's colour.
     static PARTS: RefCell<std::collections::BTreeMap<String, LookTex>> = const { RefCell::new(std::collections::BTreeMap::new()) };
@@ -205,6 +206,9 @@ pub fn note_part(r: &ddc_model::material_look::Resolved) {
         return;
     }
     let t = LookTex::of(r);
+    if t.texture == "wood" {
+        ddc_render::grain::mark(t.rgb);
+    }
     PARTS.with(|p| {
         p.borrow_mut().entry(t.key()).or_insert(t);
     });
@@ -472,7 +476,16 @@ pub fn body_rgb(ed: &Editor, material: &str) -> Option<([u8; 3], bool)> {
     Some(([(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8], clear))
 }
 
+/// This thread (a worker over a copy of the model) uses the window's layers as they are and
+/// publishes nothing to the renderer.
+pub(crate) fn fix_layers(l: Layers) {
+    FIXED.with(|f| *f.borrow_mut() = Some(Rc::new(l)));
+}
+
 pub fn layers(ed: &Editor) -> Rc<Layers> {
+    if let Some(l) = FIXED.with(|f| f.borrow().clone()) {
+        return l;
+    }
     // no blobs here: this runs several times per scene build
     let slots: Vec<_> = ed
         .model

@@ -445,7 +445,7 @@ fn types(
             cat.t("fe.csv.save_file"),
             cat.t("fe.csv.open_file"),
         ];
-        match menu_rows(&menu_btn, th, &rows) {
+        match menu_rows(&menu_btn, th, &rows).or_else(|| crate::file_pick::ready("ui:family-csv").then_some(3)) {
             Some(0) => s.f.csv = catalog::export_csv(f, &f.types),
             Some(1) => ui.ctx().copy_text(catalog::export_csv(f, &f.types)),
             Some(2) => {
@@ -464,9 +464,9 @@ fn types(
             Some(3) => {
                 if let Some(p) = crate::file_pick::Dlg::new()
                     .add_filter("CSV", &["csv", "txt"])
-                    .pick_file()
+                    .pick_file_for("ui:family-csv")
                 {
-                    match std::fs::read_to_string(&p) {
+                    match ddc_model::fs::read_to_string(&p) {
                         Ok(t) => s.f.csv = catalog::strip_bom(&t).to_string(),
                         Err(e) => s.msg = Some((true, e.to_string())),
                     }

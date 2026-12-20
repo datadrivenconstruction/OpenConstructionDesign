@@ -164,10 +164,13 @@ mod datum_xf;
 mod drawing;
 mod elements;
 mod family_capture;
+pub use family_capture::LAYER_KEY;
 mod family_inplace;
 mod family_part;
 mod family_define;
 pub mod family_coverage;
+pub mod family_range;
+pub mod family_fidelity;
 mod family_params;
 mod family_edit;
 mod fastload;
@@ -183,6 +186,7 @@ mod history;
 mod journal;
 mod imported;
 mod keys;
+mod host_voids;
 mod instance_set;
 mod integrity;
 pub mod country_design;
@@ -277,6 +281,7 @@ mod stair_well_tests;
 mod stats;
 mod steel_conn;
 mod conn_suggest;
+mod member_cross;
 mod steel_frame;
 mod gridshell;
 mod struct_ext;
@@ -303,6 +308,7 @@ mod view_gfx;
 mod views;
 mod views_axes;
 mod views_inner;
+mod views_kept;
 mod area_std;
 pub mod din277;
 mod finishes;
@@ -318,6 +324,13 @@ pub use depth::{DepthSettings, Discipline, ElemDepth};
 pub mod recipe;
 pub use recipe::{Recipe, RecipeHeld, RecipePart};
 
+pub mod webfs;
+/// Files by path: `std::fs`, in the browser the page's own store with the same calls.
+#[cfg(not(target_arch = "wasm32"))]
+pub use std::fs;
+#[cfg(target_arch = "wasm32")]
+pub use webfs as fs;
+
 /// Process id for unique names and ids; 0 in the browser, where `std::process::id` panics
 /// (the clock and counters keep names apart there).
 pub fn process_id() -> u32 {
@@ -328,11 +341,10 @@ pub fn process_id() -> u32 {
     }
 }
 
-/// Temp folder; empty in the browser, where `std::env::temp_dir` panics (a file op there then
-/// fails with an error instead of stopping the editor).
+/// Temp folder; a folder of `webfs` in the browser, where `std::env::temp_dir` panics.
 pub fn temp_dir() -> std::path::PathBuf {
     if cfg!(target_arch = "wasm32") {
-        std::path::PathBuf::new()
+        std::path::PathBuf::from("/tmp")
     } else {
         std::env::temp_dir()
     }
@@ -628,7 +640,7 @@ pub use project_logo::{png_size, MAX_LOGO_BYTES};
 pub use purge::{PurgeItem, PURGE_TABLES};
 pub use saved_filters::{LEGACY_FILTER_MARK, SAVED_FILTERS_KEY};
 pub use schedule_defs::SCHEDULE_DEFS_KEY;
-pub use doc_texts::{DocTexts, Stated, DOC_TEXTS_KEY};
+pub use doc_texts::{DocTexts, OwnDoc, Stated, DOC_TEXTS_KEY};
 pub use ramps::{put_ramp, RampSpec};
 pub use rebar::{
     default_covers as rebar_default_covers, layout_fits as rebar_layout_fits,
@@ -676,6 +688,7 @@ pub use gridshell::{
     FormFind, FormFindReport, GridForm, GridKind, GridPattern, GridShellNode, GridShellReport,
     GridShellSpec, GridSupports, NODE_GAP,
 };
+pub use member_cross::{segment_nearest, Crossing};
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
@@ -845,6 +858,10 @@ pub struct Model {
     pub(crate) regen: regen::Index,
     /// Rebar bars until the next file change.
     pub(crate) rebar_cache: rebar::Cache,
+    /// Service connections and the whole network until the next file change.
+    pub(crate) net_cache: mep::NetCache,
+    /// Drawn plans, sections and elevations of the last model states.
+    pub(crate) view_cache: views_kept::Kept,
     /// View graphics driven by the change journal: editing one element does not recompute all of them.
     pub(crate) paint_cache: view_gfx::PaintCache,
     /// Crowd level of plants last used (`components::plant_level`), the memory of its hysteresis.
@@ -867,6 +884,11 @@ impl Model {
     }
 
     fn open_with(path: &str, check: bool) -> Result<Self, Error> {
+        // SQLite has no files in the page: a file of the page's store opens in memory
+        #[cfg(target_arch = "wasm32")]
+        if let Ok(b) = fs::read(path) {
+            return Self::from_bytes(&b);
+        }
         let db = Connection::open(path)?;
         // a worker connection (mesh cache) may hold the write lock for a batch: wait, not fail
         db.busy_timeout(std::time::Duration::from_secs(5))?;
@@ -965,18 +987,22 @@ impl Model {
         groups::pin_triggers(&db)?;
         mep::clash_track(&db)?;
         let tracker = changes::install(&mut db)?;
-        Ok(Self {
+        let mut m = Self {
             db,
             tracker,
             struct_cache: Default::default(),
             memo: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
+            net_cache: Default::default(),
+            view_cache: Default::default(),
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
             serial: trial::next_serial(),
-        })
+        };
+        m.adopt_derived()?;
+        Ok(m)
     }
 
     /// Lets the owner of this model end its long loops early (a session that was closed or a turn

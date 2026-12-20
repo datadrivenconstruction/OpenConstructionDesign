@@ -1,0 +1,7 @@
+{
+ "ai.assumed.list": "Giả định: {values}.",
+ "ai.assumed.dead": "hoàn thiện {v} kN/m²",
+ "ai.assumed.live": "hoạt tải {v} kN/m²",
+ "ai.assumed.roof": "mái {v} kN/m²",
+ "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra."
+}

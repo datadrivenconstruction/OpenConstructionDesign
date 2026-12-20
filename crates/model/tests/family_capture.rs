@@ -446,3 +446,23 @@ fn edit_in_place_asks_all_or_only_this_one_as_a_new_type() {
     assert_eq!(m.component(a).unwrap().ctype, ct);
     assert!(m.sql().query_row("SELECT count(*) FROM mesh WHERE id=?1", [added], |r| r.get::<_, i64>(0)).unwrap() == 1);
 }
+
+#[test]
+fn only_the_drawing_layer_stays_out_of_the_way_of_edit_in_place() {
+    let Fx { mut m, items, .. } = fx();
+    let (fam, inst) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let def: String = m.sql().query_row("SELECT def FROM comp_family WHERE id=?1", [fam], |r| r.get(0)).unwrap();
+    assert!(def.contains("host none\n"), "{def}");
+    let mut opens = |param: &str| {
+        let with = def.replacen("host none\n", &format!("host none\n{param}\n"), 1);
+        m.sql().execute("UPDATE comp_family SET def=?1 WHERE id=?2", rusqlite::params![with, fam]).unwrap();
+        let ses = m.family_edit_begin(inst);
+        if let Ok(s) = &ses {
+            m.family_edit_cancel(s).unwrap();
+        }
+        ses.map_err(|e| e.to_string())
+    };
+    assert_eq!(opens("param Layer text type \"A-1\"").err(), None);
+    let e = opens("param Layer length type 1m").unwrap_err();
+    assert!(e.contains("has parameters"), "a length of the user would be lost on finish: {e}");
+}

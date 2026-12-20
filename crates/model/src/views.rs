@@ -44,6 +44,8 @@ pub enum ViewPrim {
     Anno { item: crate::Anno },
     /// A room of an area plan filled with the colour of its DIN 277 category: [outer, holes...].
     AreaFill { room: i64, rgb: [u8; 3], rings: Vec<Vec<P>> },
+    /// A pane of glass an elevation looks at, seen in full: it is toned as glass under the lines.
+    Pane { table: &'static str, element: i64, ring: Vec<P> },
     /// A wall layer section (fill/hatch by material, outline is the cut line).
     Cut {
         wall: i64,
@@ -234,6 +236,28 @@ struct OpRow {
     kind: String,
     side: bool,
     hinge: bool,
+}
+
+/// The part of `r` (along an arc axis, offset) on the wall side of one side of opening `o`.
+/// An edge along a face keeps its offset, so the crossing is exact.
+fn clip_side(ax: &ArcAxis, r: &[P], o: &OpRow, end: bool) -> Vec<P> {
+    let g = |p: P| {
+        let d = p.0 - ax.opening_side(o.along, o.width, end, p.1);
+        if end { d } else { -d }
+    };
+    let mut out = vec![];
+    for i in 0..r.len() {
+        let (p, q) = (r[i], r[(i + 1) % r.len()]);
+        let (gp, gq) = (g(p), g(q));
+        if gp >= 0.0 {
+            out.push(p);
+        }
+        if (gp >= 0.0) != (gq >= 0.0) {
+            let k = gp / (gp - gq);
+            out.push((p.0 + (q.0 - p.0) * k, p.1 + (q.1 - p.1) * k));
+        }
+    }
+    out
 }
 
 /// Axis spans (u0, u1) where the top profile (u, h) is above `rel`.
@@ -427,6 +451,10 @@ impl Model {
     /// A level plan: sections of walls cut by the section plane, with gaps at openings,
     /// door/window symbols, room tags, axes, dimension chains along the outer walls.
     pub fn plan_view(&self, spec: &PlanViewSpec) -> Result<PlanView, Error> {
+        self.kept_view(crate::changes::Drawn::Plan, || format!("{spec:?}"), || self.draw_plan(spec))
+    }
+
+    fn draw_plan(&self, spec: &PlanViewSpec) -> Result<PlanView, Error> {
         let tol = Tol::default();
         let db = &self.db;
         let elev: f64 = db
@@ -453,6 +481,8 @@ impl Model {
         let mut op_st = db.prepare(
             "SELECT id,along,width,sill,height,kind,swing_side,swing_hinge FROM opening WHERE wall=?1 ORDER BY along, id",
         )?;
+        let hosts: std::collections::HashSet<i64> =
+            self.host_cuts()?.into_iter().filter(|h| h.1 == "wall").map(|h| h.2).collect();
         for (i, w) in walls.iter().enumerate() {
             let rel = spec.cut_height - w.base_offset;
             // under a roof the top follows the profile: cut where the wall is above the plane, "behind" it below
@@ -495,7 +525,22 @@ impl Model {
                 .into_iter()
                 .filter(|o| rel >= o.sill && rel < o.sill + o.height)
                 .collect();
-            for (l, profs) in joined.rings[i].iter().enumerate() {
+            // cut by a placed component: the section of the cut body, not the rectangles
+            let holed = match hosts.contains(&w.id) {
+                true => self.cut_section_layers("wall", w.id, elev + spec.cut_height)?,
+                false => None,
+            };
+            for (l, rings) in holed.iter().flatten() {
+                for r in rings.iter().filter(|r| ddc_geom::poly::area(r) > 1e-9) {
+                    prims.push(ViewPrim::Cut {
+                        wall: w.id,
+                        layer: *l as usize,
+                        material: w.mats.get(*l as usize).cloned().unwrap_or_default(),
+                        ring: r.iter().map(|p| (p.x, p.y)).collect(),
+                    });
+                }
+            }
+            for (l, profs) in joined.rings[i].iter().enumerate().filter(|_| holed.is_none()) {
                 for pr in profs {
                     let ring: Vec<P> = pr
                         .tessellate(CHORD_SAG)
@@ -543,13 +588,20 @@ impl Model {
                             }
                         }
                     }
-                    // Clipping in wall coordinates (along the axis, offset): for an arc the opening bounds are
-                    // radial lines, for a straight wall they are normals to the axis.
+                    // Clipping in wall coordinates (along the axis, offset).
                     let multi = cuts.len() > 1 || !lows.is_empty();
                     let loc: Vec<P> = if multi {
                         ring.iter().map(|&p| w.local(p)).collect()
                     } else {
                         vec![]
+                    };
+                    // the sides of a hole in an arc wall are parallel, not radial
+                    let side = |r: &[P], u: f64, end: bool| {
+                        let at = |o: &&OpRow| u == if end { o.along + o.width } else { o.along };
+                        match w.arc.as_ref().zip(cut.iter().find(at)) {
+                            Some((ax, o)) => clip_side(ax, r, o, end),
+                            None => clip(r, (u, 0.0), if end { (1.0, 0.0) } else { (-1.0, 0.0) }),
+                        }
                     };
                     for &(s, e) in &lows {
                         let mut r = loc.clone();
@@ -579,10 +631,10 @@ impl Model {
                         let r = if multi {
                             let mut r = loc.clone();
                             if let Some(s) = s {
-                                r = clip(&r, (s, 0.0), (1.0, 0.0));
+                                r = side(&r, s, true);
                             }
                             if let Some(e) = e {
-                                r = clip(&r, (e, 0.0), (-1.0, 0.0));
+                                r = side(&r, e, false);
                             }
                             r.into_iter().map(|q| w.at(q.0, q.1)).collect()
                         } else {
@@ -599,9 +651,17 @@ impl Model {
                     }
                 }
             }
-            let off = |t: f64, o: f64| w.at(t, o);
             let (right, left) = (w.offset0, w.offset0 + w.total);
             for o in &cut {
+                // on an arc the leaf and the glass stand on the opening's own straight axis
+                let flat = w.arc.as_ref().map(|ax| {
+                    let (a, _) = ax.opening_axis(o.along, o.width);
+                    (a, ax.tangent_at(o.along + o.width / 2.0))
+                });
+                let off = |t: f64, f: f64| match flat {
+                    Some((a, d)) => (a.x + d.x * t - d.y * f, a.y + d.y * t + d.x * f),
+                    None => w.at(t, f),
+                };
                 match o.kind.as_str() {
                     "door" => {
                         let (th, tf) = if o.hinge {
@@ -610,7 +670,7 @@ impl Model {
                             (o.along, o.along + o.width)
                         };
                         let face = if o.side { right } else { left };
-                        let n = w.normal(th);
+                        let n = flat.map_or_else(|| w.normal(th), |(_, d)| (-d.y, d.x));
                         let m = if o.side { (-n.0, -n.1) } else { n };
                         let hp = off(th, face);
                         let closed = off(tf, face);
@@ -1254,28 +1314,30 @@ pub(crate) mod tests {
         assert!((v.bbox[3] - 5.0).abs() < 2e-3, "{:?}", v.bbox);
         let area: f64 = rings.iter().map(|r| area(r).abs()).sum();
         let full = std::f64::consts::PI / 2.0 * (25.0 - 4.8 * 4.8);
-        let gap = 0.9 / 5.0 * (25.0 - 4.8 * 4.8) / 2.0;
+        // The gap has parallel sides 0.9 apart: between circles of 5 and 4.8 m it is the difference
+        // of two half bands, half * sqrt(r^2 - half^2) + r^2 asin(half / r).
+        let band = |r: f64| 0.45 * (r * r - 0.45 * 0.45).sqrt() + r * r * (0.45 / r).asin();
+        let gap = band(5.0) - band(4.8);
         assert!(
             (area - (full - gap)).abs() < 2e-3,
             "{area} vs {}",
             full - gap
         );
-        // The door hinge is on the arc at s=12.
+        // The door hinge is on a face of the opening's straight axis: the chord of the gap,
+        // square to the radius at s = 12.45.
         let leaf = v.prims.iter().find_map(|p| match p {
             ViewPrim::DoorLeaf { a, .. } => Some(*a),
             _ => None,
         });
         let h = leaf.unwrap();
-        let rad = (h.0 * h.0 + h.1 * h.1).sqrt();
+        let (sn, cs) = (12.45f64 / 5.0).sin_cos();
+        let (out, along) = (h.0 * cs + h.1 * sn, h.1 * cs - h.0 * sn);
+        let chord = (25.0f64 - 0.45 * 0.45).sqrt();
         assert!(
-            (rad - 4.8).abs() < 1e-9 || (rad - 5.0).abs() < 1e-9,
-            "{rad}"
+            (out - chord).abs() < 1e-9 || (out - (chord - 0.2)).abs() < 1e-9,
+            "{out}"
         );
-        let ang = h.1.atan2(h.0);
-        assert!(
-            (ang - 12.0 / 5.0).abs() < 1e-9 || (ang - 12.9 / 5.0).abs() < 1e-9,
-            "{ang}"
-        );
+        assert!((along.abs() - 0.45).abs() < 1e-9, "{along}");
         // No dimensions are built along arc walls; the overall extent exists.
         assert_eq!(v.count(|p| matches!(p, ViewPrim::Dim { chain: 0, .. })), 0);
     }

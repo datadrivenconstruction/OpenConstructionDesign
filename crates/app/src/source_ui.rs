@@ -387,17 +387,17 @@ fn write_delta(
 ) -> Result<usize, String> {
     let part = path.with_extension("part.xlsx");
     let n = ddc_io::xlsx::export_delta(model, source, true, &part).inspect_err(|_| {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
     })?;
     c.phase("save.stage.write", 0.85, 1.0);
     c.set_total(n as u64);
     c.set(n as u64);
     if c.is_cancelled() {
-        let _ = std::fs::remove_file(&part);
+        let _ = ddc_model::fs::remove_file(&part);
         return Err(crate::jobs::CANCELLED.to_string());
     }
-    std::fs::rename(&part, path).map_err(|e| {
-        let _ = std::fs::remove_file(&part);
+    ddc_model::fs::rename(&part, path).map_err(|e| {
+        let _ = ddc_model::fs::remove_file(&part);
         e.to_string()
     })?;
     Ok(n)

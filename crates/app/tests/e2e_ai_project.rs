@@ -162,7 +162,7 @@ fn assert_wall_cuts_keep_the_scene(ed: &mut Editor) {
     let keep = ed.level;
     let levels: Vec<i64> = ed.levels().into_iter().map(|l| l.0).collect();
     let scenes = |ed: &mut Editor, on: bool| -> Vec<(Vec<Mesh>, Vec<String>)> {
-        ed.wall_cuts.on = on;
+        std::sync::Arc::get_mut(&mut ed.wall_cuts).unwrap().on = on;
         let mut out = vec![];
         for lv in &levels {
             ed.set_level(*lv);
@@ -176,7 +176,7 @@ fn assert_wall_cuts_keep_the_scene(ed: &mut Editor) {
     };
     let cached = scenes(ed, true);
     let full = scenes(ed, false);
-    ed.wall_cuts.on = true;
+    std::sync::Arc::get_mut(&mut ed.wall_cuts).unwrap().on = true;
     ed.set_level(keep);
     assert_eq!(cached.len(), levels.len());
     for (k, (a, b)) in cached.iter().zip(&full).enumerate() {

@@ -292,6 +292,8 @@ pub struct ImageRef {
     pub corners: [(f64, f64); 4],
     /// The visible part within the picture, 0..1 from its upper left corner: least, greatest.
     pub uv: [(f64, f64); 2],
+    /// The whole picture in pixels.
+    pub size: (f64, f64),
     z: f64,
 }
 
@@ -347,6 +349,7 @@ pub(crate) fn image_ref(pairs: &[Pair], paths: &HashMap<String, String>) -> Opti
         path: def.and_then(|h| paths.get(&h)).cloned().unwrap_or_default(),
         corners: [at(lo.0, hi.1), at(hi.0, hi.1), at(hi.0, lo.1), at(lo.0, lo.1)],
         uv: [lo, hi],
+        size: (sx, sy),
         z: o[2],
     })
 }

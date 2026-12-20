@@ -199,7 +199,7 @@ static BUILTIN: [Builtin; 14] = [
     b("beam", beams, &["beam", "member_type", "col"]),
     b("stair", stairs, &["stair"]),
     b("railing", railings, &["railing", "railing_vertex", "stair"]),
-    b("mesh", imported, &["mesh"]),
+    b("mesh", imported, &["mesh", "mesh_material", "material"]),
     b(
         "shaft",
         super::zone_shaft3d::shafts,
@@ -706,7 +706,7 @@ fn roofs(ed: &Editor, lv: i64) -> Vec<Part> {
     let mut out: Vec<Part> = ids(m, "SELECT id FROM roof WHERE level=?1", lv)
         .into_iter()
         .filter_map(|id| {
-            m.roof_mesh(id)
+            m.roof_mesh_open(id)
                 .ok()
                 .map(|ms| one(Cat::Roof, roof_tag(m, id), id, &[ms], ed.elevation))
         })
@@ -911,9 +911,10 @@ fn imported(ed: &Editor, lv: i64) -> Vec<Part> {
     }
     ms.into_iter()
         .map(|x| {
+            let rgb = m.drawing_body_color(x.id).ok().flatten();
             one(
                 Cat::Mesh,
-                TAG_MESH,
+                rgb.map_or(TAG_MESH, |c| ddc_render::tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], false)),
                 x.id,
                 std::slice::from_ref(&x.mesh),
                 ed.elevation,

@@ -25,7 +25,9 @@ use crate::prefs::Prefs;
 use crate::wall_tool::Mode;
 
 /// Tables holding only what can be rebuilt: writing them does not make the project modified.
-const DERIVED: [&str; 21] = [
+const DERIVED: [&str; 23] = [
+    "host_cut",
+    "opening_shape",
     "mesh_proto",
     "mesh_geo",
     "comp_thumb",
@@ -964,12 +966,12 @@ impl Editor {
     pub(crate) fn adopt_built(
         &mut self,
         m: Model,
-        work: WorkFile,
+        work: Option<WorkFile>,
         level: Option<i64>,
     ) -> Result<(), Error> {
         self.set_mode(Mode::Select);
         self.swap_model(m, level)?;
-        self.project.work = Some(Owner::new(work));
+        self.project.work = work.map(Owner::new);
         self.project.mark_clean(&self.model);
         Ok(())
     }

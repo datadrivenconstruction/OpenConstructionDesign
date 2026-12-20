@@ -20,6 +20,9 @@
 //! extrude Arm rect(0, -8mm, 120mm, 8mm) z(80mm, 86mm) turn(Angle, 0, 0)  # turned in plan by a parameter
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
+//! loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm) smooth(3)  # any outlines: smooth(1|2|3), path(x,y,z per outline)
+//! loft Shade circle(0,0,R) circle(0,0,r) z(0, H) thick(3mm) side(in) cap(first)  # sheet: side(out|in|both), open poly(...)
+//! revolve Canopy poly(2m,0, 2m,3m) open axis(0, 0) angle(90deg) thick(80mm)  # or axis(x,y,z, dx,dy,dz)
 //! symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
 //! connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
 //! mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
@@ -32,6 +35,9 @@
 //! `void` on a body subtracts its volume.
 
 mod build;
+pub mod outline;
+#[cfg(test)]
+mod outline_tests;
 pub mod catalog;
 pub mod classify;
 pub mod ddcf;
@@ -45,6 +51,7 @@ pub mod expr;
 pub mod ext;
 #[cfg(test)]
 mod ext_tests;
+pub mod facts;
 pub mod flex;
 pub mod from_feature;
 pub mod from_mesh;
@@ -57,15 +64,24 @@ pub mod meshbody;
 pub mod plant;
 pub mod parts;
 pub mod recipe;
+pub mod repeat;
+#[cfg(test)]
+mod repeat_tests;
 #[cfg(test)]
 mod recipe_tests;
 pub mod repair;
 #[cfg(test)]
 mod repair_tests;
 pub mod rig;
+pub mod letters;
 mod smooth;
+pub mod sweep;
+#[cfg(test)]
+mod sweep_tests;
 #[cfg(test)]
 mod smooth_tests;
+#[cfg(test)]
+mod skin_tests;
 #[cfg(test)]
 mod pattern_tests;
 pub mod source;
@@ -84,7 +100,8 @@ mod validate_tests;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
-pub use build::{plant_of, plant_part, Built, Fault, Lod, Part};
+pub use build::{plant_of, plant_part, Built, Fault, Lod, Part, HOST};
+use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -322,12 +339,16 @@ pub enum Profile {
     /// cx, cy, r.
     Circle([Expr; 3]),
     Poly(Vec<[Expr; 2]>),
+    /// An outline with arcs, curves, rounded corners or repeated points.
+    Line(Vec<outline::Item<2>>),
     /// Formula outline and its values, see `smooth::Curve`.
     Curve(smooth::Curve, Vec<Expr>),
     /// cx, cy, outer r, inner r: an annulus (a pipe wall, a flange, a hollow torus).
     Ring([Expr; 4]),
     /// x0, y0, x1, y1, wall: a hollow rectangle (a duct, a casing, a frame).
     Frame([Expr; 5]),
+    /// A line of text, extrude only.
+    Letters(letters::Letters),
 }
 
 /// Solid statements; `Family::parse` routes exactly these to `solid`.
@@ -357,11 +378,15 @@ pub enum Shape {
         axis: [Expr; 2],
         angle: Expr,
         dir: Axis,
+        /// About any axis or as a sheet: built on the surface kernel instead.
+        skin: Option<Box<Skin>>,
     },
     /// Profile (u, v) in the plane normal to the path; u is left, v is up; joints are mitred on the bisector.
     Sweep {
         profile: Profile,
-        path: Vec<[Expr; 3]>,
+        path: Vec<outline::Item<3>>,
+        /// How the outline changes on the way.
+        vary: sweep::Vary,
         /// `round(r)`: every corner of the path bent on an arc of this centre-line radius.
         bend: Option<Expr>,
     },
@@ -382,7 +407,10 @@ pub enum Shape {
         round: Vec<Expr>,
         /// The cap edges are cut straight (a bevel of the `round` size) instead of rounded.
         chamfer: bool,
-        shell: Option<Expr>,
+        /// Wall, then the floor when it differs: 0 leaves both ends open. Empty: a full body.
+        shell: Vec<Expr>,
+        /// Outlines of any kind, a guide, a degree or a sheet: built on the surface kernel instead.
+        skin: Option<Box<Skin>>,
     },
     /// Free-form mesh from the insertion point; `scale(sx, sy, sz)` (numbers, usually
     /// `Width / 900mm`) stretches it about the insertion point.
@@ -407,6 +435,57 @@ pub enum Shape {
         leaf: Expr,
         seed: Expr,
     },
+}
+
+/// A loft or revolve on the exact surface kernel, tessellated by chord tolerance: a loft
+/// through outlines of any kind (`smooth`, `path`), a revolve about any axis
+/// (`axis(x, y, z, dx, dy, dz)`). Closed body, or with `thick(t)` a sheet offset
+/// `side(out|in|both)`; out is away from the middle of the skin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Skin {
+    pub form: SkinForm,
+    pub open: bool,
+    pub thick: Option<Expr>,
+    pub side: Side,
+    /// `cap(first|last|both)`: a thick skin closed at that end outline.
+    pub cap: [bool; 2],
+}
+
+impl Skin {
+    fn exprs(&self) -> Vec<&Expr> {
+        let mut v: Vec<&Expr> = match &self.form {
+            SkinForm::Loft { sections, at, guide, smooth } => {
+                let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
+                v.extend(at.iter().chain(guide.iter().flatten().flatten()).chain(smooth));
+                v
+            }
+            SkinForm::Revolve { profile, axis, angle } => {
+                let mut v = profile.exprs();
+                v.extend(axis.iter().chain([angle]));
+                v
+            }
+        };
+        v.extend(&self.thick);
+        v
+    }
+}
+
+/// Surface of a [`Skin`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum SkinForm {
+    /// Outlines placed at heights `at` along `dir`, or with their origins on the `guide` points;
+    /// `smooth` is the degree across them (1 straight, 3 default).
+    Loft { sections: Vec<Profile>, at: Vec<Expr>, guide: Option<Vec<[Expr; 3]>>, smooth: Option<Expr> },
+    /// Profile (r, h) about `axis`: 2 values as in `Revolve`, or a point and a direction (6).
+    Revolve { profile: Profile, axis: Vec<Expr>, angle: Expr },
+}
+
+/// Which way `thick(t)` offsets a skin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Out,
+    In,
+    Both,
 }
 
 /// Visibility: detail-level bits (1 coarse, 2 medium, 4 fine) and view bits (8 plan, 16 3d, 32 elev).
@@ -435,12 +514,18 @@ pub struct Solid {
     pub name: String,
     pub shape: Shape,
     pub void: bool,
+    /// Bodies or groups a void cuts, `all`, and `wall` for the host wall. None: every body, or in
+    /// a family on a wall the wall alone.
+    pub cuts: Option<Vec<String>>,
+    /// The body this one lies in on purpose (a bar in concrete, a bolt through a member): it may
+    /// be hidden there; it is drawn and counted all the same.
+    pub inside: Option<String>,
     /// `alt`: another level-of-detail picture of other solids; drawn, not counted in volume.
     pub alt: bool,
     pub material: Option<MatRef>,
     pub vis: Vis,
-    /// Repeats of the body; several clauses multiply (an array of arrays).
-    pub pattern: Vec<Pattern>,
+    /// Turns and repeats of the body; several clauses multiply (an array of arrays).
+    pub pattern: Repeat,
 }
 
 /// Repeat clause of a solid; counts and steps are formulas.
@@ -458,6 +543,13 @@ pub enum Pattern {
     /// `turn(angle, cx, cy[, x|y])`: the one body turned counter-clockwise about the axis through
     /// (cx, cy), vertical unless named, so a parameter can swing a handle, a door leaf or a flap.
     Turn([Expr; 4], Axis),
+    /// `move(dx, dy, dz)`.
+    Move([Expr; 4]),
+    /// `mirror(x|y|z, at)`: the part and its image across the plane; `flip` (false): the image only.
+    Mirror([Expr; 4], Axis, bool),
+    /// `along(n, x, y, z, ...)`: n copies of the part drawn at the origin, evenly spread over the
+    /// length of the path, its ends included; each stands upright with its x along the path.
+    Along([Expr; 4], Vec<outline::Item<3>>),
 }
 
 /// Most bodies a family may build once its patterns are expanded.
@@ -470,6 +562,7 @@ impl Pattern {
     pub fn exprs(&self) -> &[Expr; 4] {
         match self {
             Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a, _) | Pattern::Turn(a, _) => a,
+            Pattern::Move(a) | Pattern::Mirror(a, _, _) | Pattern::Along(a, _) => a,
         }
     }
 }
@@ -483,6 +576,10 @@ pub enum SymShape {
     Rect([Expr; 4]),
     /// Polyline; `true` means closed.
     Poly(Vec<[Expr; 2]>, bool),
+    /// The same with arcs and curves between its points.
+    Drawn(Vec<outline::Item<2>>, bool),
+    /// Outline of a body drawn as a symbol: ellipse, rrect, ngon, ring, ...
+    Outline(Profile),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -491,6 +588,7 @@ pub struct Symbol {
     pub vis: Vis,
     /// Name a `visible` condition can hide it by (`symbol SwingB arc(...)`).
     pub name: Option<String>,
+    pub pattern: Repeat,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -725,8 +823,38 @@ impl Family {
         p[0].1 != p[1].1 || p[1].1 != p[2].1
     }
 
-    /// Connections for the evaluated values.
+    /// Connections for the evaluated values. One in a group stands and turns with it; copies
+    /// after the first are named `Name_2`, `Name_3`.
     pub fn ports(&self, r: &Resolved) -> Result<Vec<Port>, FamilyError> {
+        let (own, mut out) = (Repeat::default(), vec![]);
+        for (c, p) in self.connectors.iter().zip(self.ports_drawn(r)?) {
+            let chain = self.ext.chain(&c.name, &own);
+            if chain.is_empty() {
+                out.push(p);
+                continue;
+            }
+            if repeat::around(&self.ext.groups, &c.name).iter().any(|g| r.hidden.contains(&g.name)) {
+                continue;
+            }
+            let o = self.ext.origin_at(r)?;
+            let first = out.len();
+            for env in chain.copies(r).map_err(|msg| FamilyError::Param { name: c.name.clone(), msg })? {
+                for tf in build::placements(chain.patterns(), &env, &c.name)? {
+                    let n = out.len() - first + 1;
+                    out.push(Port {
+                        name: if n == 1 { c.name.clone() } else { format!("{}_{n}", c.name) },
+                        at: tf.p3(p.at + o) - o,
+                        dir: tf.p3(p.dir) - tf.p3(crate::math::v3(0.0, 0.0, 0.0)),
+                        ..p.clone()
+                    });
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The connectors where their own coordinates put them.
+    fn ports_drawn(&self, r: &Resolved) -> Result<Vec<Port>, FamilyError> {
         let env = |s: &str| r.nums.get(s).copied();
         self.connectors
             .iter()
@@ -867,29 +995,20 @@ fn exprs<const N: usize>(what: &str, a: &str) -> Result<[Expr; N], String> {
     v.try_into().map_err(|_| "arity".to_string())
 }
 
-fn tuples<const N: usize>(what: &str, a: &str) -> Result<Vec<[Expr; N]>, String> {
-    let v = split_top(a);
-    if v.is_empty() || v.len() % N != 0 {
-        return Err(format!("{what}() needs groups of {N} values"));
-    }
-    let e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
-    Ok(e.chunks(N)
-        .map(|c| c.to_vec().try_into().expect("chunk"))
-        .collect())
-}
-
 fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
     Ok(Some(match w {
         "rect" => Profile::Rect(exprs("rect", a)?),
         "circle" => Profile::Circle(exprs("circle", a)?),
         "ring" => Profile::Ring(exprs("ring", a)?),
         "frame" => Profile::Frame(exprs("frame", a)?),
+        "letters" => Profile::Letters(letters::parse(a)?),
         "poly" => {
-            let p = tuples::<2>("poly", a)?;
-            if p.len() < 3 {
-                return Err("poly() needs at least 3 points".into());
+            let items = outline::parse::<2>("poly", &split_top(a))?;
+            match outline::plain(&items) {
+                Some(p) if p.len() < 2 => return Err("poly() needs at least 2 points (3 for an outline)".into()),
+                Some(p) => Profile::Poly(p),
+                None => Profile::Line(items),
             }
-            Profile::Poly(p)
         }
         w => {
             let Some(c) = smooth::Curve::parse(w) else { return Ok(None) };
@@ -1537,13 +1656,26 @@ impl Family {
         let known = |s: &str| {
             self.param(s).is_some() || self.refs.iter().any(|r| r.name == s) || self.ext.defines(s)
         };
-        let probe = |owner: &str, es: Vec<&Expr>| -> Result<(), FamilyError> {
+        // a copy number is known to its part and to what stands in its group
+        let counted = |owner: &str, c: &repeat::Chain, own: Vec<String>| -> Result<Vec<String>, FamilyError> {
+            let names: Vec<String> = c.counters().map(|x| x.0.clone()).chain(own).collect();
+            for (k, n) in names.iter().enumerate() {
+                if known(n) || names[..k].contains(n) {
+                    return Err(FamilyError::Param {
+                        name: owner.into(),
+                        msg: format!("each({n}, ..): the name {n} is taken; give the copy number another name"),
+                    });
+                }
+            }
+            Ok(names)
+        };
+        let probe_in = |owner: &str, es: Vec<&Expr>, more: &[String]| -> Result<(), FamilyError> {
             let mut v = vec![];
             es.iter().for_each(|e| e.vars(&mut v));
             if es.iter().any(|e| e.loose_lookup()) {
                 return Err(FamilyError::Param { name: owner.into(), msg: expr::LOOSE_LOOKUP.into() });
             }
-            if let Some(bad) = v.iter().find(|s| !known(s)) {
+            if let Some(bad) = v.iter().find(|s| !known(s) && !more.contains(s)) {
                 return Err(FamilyError::Param {
                     name: owner.into(),
                     msg: format!("unknown name '{bad}'; known: {}", self.known_names()),
@@ -1551,13 +1683,14 @@ impl Family {
             }
             Ok(())
         };
+        let probe = |owner: &str, es: Vec<&Expr>| probe_in(owner, es, &[]);
         for k in 0..self.params.len() + self.refs.len() {
             if let Some(e) = self.node_expr(k) {
                 probe(self.node_name(k), vec![e])?;
             }
         }
         for s in &self.solids {
-            probe(&s.name, s.exprs())?;
+            probe_in(&s.name, s.exprs(), &counted(&s.name, &self.ext.chain(&s.name, &s.pattern), s.point_numbers())?)?;
             if let Some(MatRef::Param(m)) = &s.material {
                 if !self.param(m).is_some_and(|p| p.kind.is_text()) {
                     return Err(FamilyError::Param {
@@ -1568,7 +1701,14 @@ impl Family {
             }
         }
         for s in &self.symbols {
-            probe("symbol", s.exprs())?;
+            let chain = self.ext.chain(s.name.as_deref().unwrap_or(""), &s.pattern);
+            probe_in("symbol", s.exprs(), &counted("symbol", &chain, s.point_numbers())?)?;
+        }
+        for g in &self.ext.groups {
+            probe_in(&g.name, g.at.exprs().collect(), &counted(&g.name, &self.ext.chain(&g.name, &g.at), vec![])?)?;
+        }
+        for n in &self.ext.nests {
+            counted(&n.name, &self.ext.chain(&n.name, &n.pattern), vec![])?;
         }
         for c in &self.connectors {
             probe(
@@ -1697,16 +1837,50 @@ impl Profile {
             Profile::Rect(a) => a.iter().collect(),
             Profile::Circle(a) => a.iter().collect(),
             Profile::Poly(p) => p.iter().flatten().collect(),
+            Profile::Line(i) => {
+                let mut v = vec![];
+                outline::exprs(i, &mut v);
+                v
+            }
             Profile::Curve(_, v) => v.iter().collect(),
             Profile::Ring(a) => a.iter().collect(),
             Profile::Frame(a) => a.iter().collect(),
+            Profile::Letters(t) => t.exprs(),
         }
     }
 }
 
 impl Solid {
     fn exprs(&self) -> Vec<&Expr> {
-        let v: Vec<&Expr> = match &self.shape {
+        self.shape_exprs().into_iter().chain(self.pattern.exprs()).collect()
+    }
+
+    /// Copy numbers that only the points of an outline or path know.
+    fn point_numbers(&self) -> Vec<String> {
+        let mut out = vec![];
+        let profiles: Vec<&Profile> = match &self.shape {
+            Shape::Extrude { profile, .. } | Shape::Revolve { profile, .. } => vec![profile],
+            Shape::Sweep { profile, path, vary, .. } => {
+                outline::counters(path, &mut out);
+                std::iter::once(profile).chain(&vary.more).collect()
+            }
+            Shape::Blend { bottom, top, .. } => vec![bottom, top],
+            Shape::Loft { sections, .. } => sections.iter().collect(),
+            _ => vec![],
+        };
+        for p in profiles {
+            if let Profile::Line(i) = p {
+                outline::counters(i, &mut out);
+            }
+        }
+        // sections may count with the same letter
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    fn shape_exprs(&self) -> Vec<&Expr> {
+        match &self.shape {
             Shape::Extrude { profile, range, .. } => {
                 let mut v = profile.exprs();
                 v.extend(range.iter());
@@ -1716,16 +1890,21 @@ impl Solid {
                 profile,
                 axis,
                 angle,
+                skin,
                 ..
             } => {
                 let mut v = profile.exprs();
                 v.extend(axis.iter());
                 v.push(angle);
+                v.extend(skin.iter().flat_map(|k| k.exprs()));
                 v
             }
-            Shape::Sweep { profile, path, bend } => {
+            Shape::Sweep { profile, path, bend, vary } => {
                 let mut v = profile.exprs();
-                v.extend(path.iter().flatten().chain(bend));
+                vary.more.iter().for_each(|p| v.extend(p.exprs()));
+                v.extend(vary.exprs());
+                outline::exprs(path, &mut v);
+                v.extend(bend);
                 v
             }
             Shape::Blend {
@@ -1736,9 +1915,10 @@ impl Solid {
                 v.extend(range.iter());
                 v
             }
-            Shape::Loft { sections, at, round, shell, .. } => {
+            Shape::Loft { sections, at, round, shell, skin, .. } => {
                 let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
                 v.extend(at.iter().chain(round).chain(shell));
+                v.extend(skin.iter().flat_map(|k| k.exprs()));
                 v
             }
             Shape::Mesh { scale, .. } => scale.iter().flatten().collect(),
@@ -1748,21 +1928,33 @@ impl Solid {
                 v.extend([form, leaf, seed]);
                 v
             }
-        };
-        v.into_iter()
-        .chain(self.pattern.iter().flat_map(|p| p.exprs().iter()))
-        .collect()
+        }
     }
 }
 
 impl Symbol {
+    fn point_numbers(&self) -> Vec<String> {
+        let mut out = vec![];
+        if let SymShape::Drawn(i, _) = &self.shape {
+            outline::counters(i, &mut out);
+        }
+        out
+    }
+
     fn exprs(&self) -> Vec<&Expr> {
-        match &self.shape {
+        let v: Vec<&Expr> = match &self.shape {
             SymShape::Line(a) | SymShape::Rect(a) => a.iter().collect(),
             SymShape::Arc(a) => a.iter().collect(),
             SymShape::Circle(a) => a.iter().collect(),
             SymShape::Poly(p, _) => p.iter().flatten().collect(),
-        }
+            SymShape::Outline(p) => p.exprs(),
+            SymShape::Drawn(i, _) => {
+                let mut v = vec![];
+                outline::exprs(i, &mut v);
+                v
+            }
+        };
+        v.into_iter().chain(self.pattern.exprs()).collect()
     }
 }
 
@@ -1774,16 +1966,22 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let (mut profs, mut range, mut dir, mut ax, mut angle, mut path) =
         (vec![], None, Axis::Z, None, None, None);
     let (mut data, mut scale, mut tl) = (None, None, None);
-    let (mut heights, mut round, mut shell) = (vec![], vec![], None);
+    let (mut heights, mut round, mut shell) = (vec![], vec![], vec![]);
     let mut chamfer = false;
+    let (mut smooth, mut thick, mut side, mut cap, mut open, mut ax6) = (None, None, Side::Out, [false, false], false, None);
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
+    let mut cuts: Option<Vec<String>> = None;
+    let mut inside: Option<String> = None;
     let mut alt = false;
-    let mut pattern = vec![];
+    let mut pattern = Repeat::default();
+    let mut vary = sweep::Vary::default();
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
+            ("upright", None) if head == "sweep" => vary.upright = true,
             ("void", None) => void = true,
             ("alt", None) => alt = true,
+            ("open", None) if matches!(head, "loft" | "revolve") => open = true,
             (w, Some(a)) => {
                 if let Some(p) = profile(w, a)? {
                     profs.push(p);
@@ -1806,14 +2004,38 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                             return Err(format!("use {w}(r) or {w}(first, last)"));
                         }
                     }
-                    "shell" if matches!(head, "extrude" | "loft") => shell = Some(ex(a)?),
+                    "shell" if matches!(head, "extrude" | "loft") => {
+                        shell = split_top(a).iter().map(|s| ex(s)).collect::<Result<Vec<_>, _>>()?;
+                        if shell.is_empty() || shell.len() > 2 {
+                            return Err("shell(wall) leaves a floor as thick as the wall, shell(wall, floor) another one; floor 0 opens both ends".into());
+                        }
+                    }
+                    "smooth" if head == "loft" => smooth = Some(ex(a)?),
+                    "thick" if matches!(head, "loft" | "revolve") => thick = Some(ex(a)?),
+                    "side" if matches!(head, "loft" | "revolve") => {
+                        side = match a.trim() {
+                            "out" => Side::Out,
+                            "in" => Side::In,
+                            "both" => Side::Both,
+                            o => return Err(format!("side({o}): use side(out), side(in) or side(both)")),
+                        }
+                    }
+                    "cap" if matches!(head, "loft" | "revolve") => {
+                        cap = match a.trim() {
+                            "first" => [true, false],
+                            "last" => [false, true],
+                            "both" => [true, true],
+                            o => return Err(format!("cap({o}): use cap(first), cap(last) or cap(both)")),
+                        }
+                    }
+                    "axis" if head == "revolve" && split_top(a).len() == 6 => ax6 = Some(exprs::<6>(w, a)?.to_vec()),
                     "z" | "range" => range = Some(exprs::<2>(w, a)?),
                     "dir" => dir = axis(a)?,
                     "axis" => ax = Some(exprs::<2>(w, a)?),
                     "angle" => angle = Some(ex(a)?),
                     "path" => {
-                        let p = tuples::<3>("path", a)?;
-                        if p.len() < 2 {
+                        let p = outline::parse::<3>("path", &split_top(a))?;
+                        if outline::plain(&p).is_some_and(|p| p.len() < 2) {
                             return Err("path() needs at least 2 points".into());
                         }
                         path = Some(p);
@@ -1825,43 +2047,40 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         })
                     }
                     "show" => v = vis(a)?,
-                    "array" => pattern.push(Pattern::Array(exprs::<4>(w, a)?)),
-                    "grid" => pattern.push(Pattern::Grid(exprs::<4>(w, a)?)),
-                    "polar" => {
-                        let (v, ax) = axis_last(split_top(a), &[4, 5]);
-                        let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
-                        if e.len() == 3 {
-                            e.push(Expr::Num(expr::q(std::f64::consts::TAU, ANGLE)));
+                    "cuts" => {
+                        let names: Vec<String> = split_top(a).iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                        if names.is_empty() {
+                            return Err("cuts() names the bodies this void cuts: cuts(Body, Lid), cuts(all), cuts(wall)".into());
                         }
-                        let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep][, x|y])".to_string())?;
-                        pattern.push(Pattern::Polar(e, ax));
+                        cuts = Some(names);
                     }
-                    "turn" => {
-                        let (v, ax) = axis_last(split_top(a), &[2, 4]);
-                        let mut e: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
-                        if e.len() == 1 {
-                            e.extend([Expr::Num(expr::q(0.0, LENGTH)), Expr::Num(expr::q(0.0, LENGTH))]);
-                        }
-                        e.push(Expr::Num(expr::q(0.0, NUMBER)));
-                        let e: [Expr; 4] = e.try_into().map_err(|_| "turn(angle[, cx, cy][, x|y])".to_string())?;
-                        pattern.push(Pattern::Turn(e, ax));
-                    }
+                    "inside" if !a.trim().is_empty() => inside = Some(a.trim().to_string()),
+                    w if pattern.clause(w, a)? => {}
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
                     }
                     "data" if head == "feature" => {
                         tl = Some(std::sync::Arc::new(crate::feature::json::from_data(a)?))
                     }
+                    "at" | "scale" if head == "sweep" => {
+                        let v: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if w == "at" {
+                            vary.at = v;
+                        } else {
+                            vary.scale = v;
+                        }
+                    }
+                    "twist" if head == "sweep" => vary.twist = Some(ex(a)?),
                     "scale" if head == "mesh" => scale = Some(exprs::<3>(w, a)?),
                     "part" | "form" | "height" | "crown" | "trunk" | "clear" | "leaf" | "seed"
                         if head == "plant" =>
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, z, round, chamfer and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar, turn")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
                 }
             }
-            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
+            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright, open (loft, revolve)")),
         }
     }
     let need = match head {
@@ -1869,6 +2088,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         "loft" => profs.len(),
         "blend" => 2,
         "mesh" | "feature" | "plant" => 0,
+        "sweep" => profs.len().max(1),
         _ => 1,
     };
     if profs.len() != need {
@@ -1879,18 +2099,42 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     }
     let mut pr = profs.into_iter();
     let mut p = || pr.next().expect("profile");
+    let skin = open || thick.is_some() || cap != [false, false] || smooth.is_some() || ax6.is_some() || (head == "loft" && path.is_some());
+    if skin && (!round.is_empty() || !shell.is_empty()) {
+        return Err(format!("{head}: round(), chamfer() and shell() are for a loft of one outline kind; thick(t) makes a sheet"));
+    }
     let shape = match head {
+        "loft" if skin => {
+            let sections: Vec<Profile> = (0..need).map(|_| p()).collect();
+            let guide = match path.take() {
+                Some(g) => Some(outline::plain(&g).ok_or_else(|| "a loft guide path() takes points only, no arcs or curves".to_string())?),
+                None => None,
+            };
+            let form = SkinForm::Loft { sections: sections.clone(), at: heights.clone(), guide, smooth };
+            let skin = Some(Box::new(Skin { form, open, thick, side, cap }));
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin }
+        }
+        "revolve" if skin => {
+            let zero = || Expr::Num(expr::q(0.0, LENGTH));
+            let two = ax.clone().unwrap_or_else(|| [zero(), zero()]);
+            let axis = ax6.unwrap_or_else(|| two.to_vec());
+            let angle = angle.take().unwrap_or(Expr::Num(expr::q(2.0 * std::f64::consts::PI, ANGLE)));
+            let profile = p();
+            let form = SkinForm::Revolve { profile: profile.clone(), axis, angle: angle.clone() };
+            let skin = Some(Box::new(Skin { form, open, thick, side, cap }));
+            Shape::Revolve { profile, axis: two, angle, dir, skin }
+        }
         "loft" => {
             let sections: Vec<Profile> = (0..need).map(|_| p()).collect();
             if heights.len() != need {
                 return Err(format!("loft needs one height per outline: z() has {}, outlines {need}", heights.len()));
             }
-            Shape::Loft { sections, at: heights, dir, round, chamfer, shell }
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin: None }
         }
-        "extrude" if !round.is_empty() || shell.is_some() => {
+        "extrude" if !round.is_empty() || !shell.is_empty() => {
             let s = p();
             let at = range.ok_or("extrude needs z(a, b)")?.to_vec();
-            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell }
+            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell, skin: None }
         }
         "extrude" => Shape::Extrude {
             profile: p(),
@@ -1907,6 +2151,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             }),
             angle: angle.unwrap_or(Expr::Num(expr::q(2.0 * std::f64::consts::PI, ANGLE))),
             dir,
+            skin: None,
         },
         "mesh" => Shape::Mesh {
             body: data.ok_or("mesh needs data(...)")?,
@@ -1918,6 +2163,13 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         "plant" => pl.finish()?,
         "sweep" => Shape::Sweep {
             profile: p(),
+            vary: {
+                vary.more = (1..need).map(|_| p()).collect();
+                if !vary.at.is_empty() && vary.at.len() != need {
+                    return Err(format!("at() gives one place from 0 to 1 for each outline: {need} outlines, {} places", vary.at.len()));
+                }
+                vary
+            },
             path: path.ok_or("sweep needs path(...)")?,
             bend: match round.as_slice() {
                 [] => None,
@@ -1932,6 +2184,9 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             dir,
         },
     };
+    if cuts.is_some() && !void {
+        return Err("cuts() belongs to a void body: add the word void".into());
+    }
     if alt && void {
         return Err("a solid is either void or alt".into());
     }
@@ -1939,6 +2194,8 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         name,
         shape,
         void,
+        cuts,
+        inside,
         alt,
         material,
         vis: v,
@@ -1998,6 +2255,7 @@ impl PlantClauses {
 fn symbol(rest: &str) -> Result<Symbol, String> {
     let it = items(rest)?;
     let (mut shape, mut v, mut name) = (None, ALL_LOD | PLAN, None);
+    let mut pattern = Repeat::default();
     for (k, (w, a)) in it.into_iter().enumerate() {
         let Some(a) = a else {
             if k == 0 && w.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') {
@@ -2011,12 +2269,23 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
             "arc" => SymShape::Arc(exprs("arc", &a)?),
             "circle" => SymShape::Circle(exprs("circle", &a)?),
             "rect" => SymShape::Rect(exprs("rect", &a)?),
-            "poly" | "loop" => SymShape::Poly(tuples::<2>(&w, &a)?, w == "loop"),
+            "poly" | "loop" => {
+                let items = outline::parse::<2>(&w, &split_top(&a))?;
+                match outline::plain(&items) {
+                    Some(p) if p.is_empty() => return Err(format!("{w}() needs groups of 2 values")),
+                    Some(p) => SymShape::Poly(p, w == "loop"),
+                    None => SymShape::Drawn(items, w == "loop"),
+                }
+            }
             "show" => {
                 v = vis(&a)?;
                 continue;
             }
-            o => return Err(format!("unknown symbol {o}()")),
+            w if pattern.clause(w, &a)? => continue,
+            w => match profile(w, &a)? {
+                Some(p) => SymShape::Outline(p),
+                None => return Err(format!("unknown symbol {w}(); one of line, arc, circle, rect, poly, loop, ellipse, rrect, superellipse, egg, ngon, ring, frame, show, {}", repeat::WORDS.join(", "))),
+            },
         };
         shape = Some(s);
     }
@@ -2024,6 +2293,7 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
         shape: shape.ok_or("symbol needs line/arc/circle/rect/poly/loop")?,
         vis: v,
         name,
+        pattern,
     })
 }
 
@@ -2040,4 +2310,41 @@ pub fn cache_key(r: &Resolved) -> String {
         .map(|(k, v)| format!("{k}={v}"))
         .collect::<Vec<_>>()
         .join(";")
+}
+
+#[cfg(test)]
+mod hole_speed {
+    use super::*;
+
+    /// Timing tier (tests/heavy.txt): families with 200 voids build within budget and well
+    /// faster than with the plain splitter, into the same body.
+    #[test]
+    fn families_with_two_hundred_voids_build_within_budget() {
+        let budget = if cfg!(debug_assertions) { 60.0 } else { 5.0 };
+        let (mut report, mut fast, mut plain) = (vec![], 0.0, 0.0);
+        // the ring's wall triangles take hundreds of points each, the plate's few
+        for (n, def) in [
+            ("ring", "family Ring\nextrude Body ring(0, 0, 210mm, 208mm) z(60mm, 840mm)\nextrude Lid circle(0, 0, 218mm) z(840mm, 850mm)\nextrude Holes void circle(0, 160mm, 9mm) z(200mm, 215mm) dir(x) polar(20, 0, 0) array(10, 0, 0, 63mm)\n"),
+            ("plate", "family Plate\nextrude Body rect(0, 0, 2m, 1m) z(0, 5mm)\nextrude Holes void circle(50mm, 50mm, 10mm) z(0, 5mm) grid(20, 10, 90mm, 80mm)\n"),
+        ] {
+            let f = Family::parse(def).unwrap_or_else(|e| panic!("{n}: {e}"));
+            let r = f.resolve(&[], &[]).unwrap();
+            let mut timed = |flips: bool| {
+                crate::csg2::LEGALIZE.with(|l| l.set(flips));
+                let t = web_time::Instant::now();
+                let b = f.build_shown(&r, Lod::Medium).unwrap_or_else(|e| panic!("{n}: {e}"));
+                (t.elapsed().as_secs_f64(), b.mesh)
+            };
+            let (old_s, old) = timed(false);
+            let (s, new) = timed(true);
+            if n == "ring" {
+                (fast, plain) = (s, old_s);
+            }
+            report.push(format!("{n}: {s:.2} s, plain {old_s:.2} s, {} triangles", new.triangles.len()));
+            assert!(new.triangles.len() > 200 * 8, "{n}: voids not cut");
+            assert!((new.volume() - old.volume()).abs() < 1e-12, "{n}: volume {} vs {}", new.volume(), old.volume());
+            assert!(s < budget, "{report:?}");
+        }
+        assert!(1.4 * fast < plain, "{report:?}");
+    }
 }

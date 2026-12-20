@@ -1,0 +1,169 @@
+{
+ "request": "Straight grab bar for a wall, stainless steel: tube of 32 mm diameter and 600 mm long along x, centred on x = 0, whose axis is 50 mm from the wall face (y = 50) and 16 mm above z = 0. Two round wall flanges of 70 mm diameter and 10 mm thickness lie on the wall (y 0 to 10) at 250 mm each side of the middle, centred at z = 16. From each flange a round post of 25 mm diameter runs out to the tube axis (to y = 50). Length is the parameter, flanges stay 50 mm in from the tube ends; 800 mm as a second type.",
+ "expect": {
+  "size": [
+   600,
+   66,
+   70
+  ],
+  "parts": {
+   "bar": {
+    "count": 1,
+    "each": [
+     32,
+     32,
+     600
+    ],
+    "material": "steel"
+   },
+   "flange": {
+    "count": 2,
+    "each": [
+     10,
+     70,
+     70
+    ]
+   },
+   "post": {
+    "count": 2,
+    "each": [
+     25,
+     25,
+     40
+    ]
+   }
+  },
+  "touch": [
+   [
+    "flange",
+    "post"
+   ],
+   [
+    "post",
+    "bar"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 800
+    },
+    "size": [
+     800,
+     66,
+     70
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Grab bar",
+  "category": "generic",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 600,
+    "min": 300,
+    "max": 1200
+   },
+   {
+    "name": "Tube",
+    "type": "length",
+    "default": 32
+   },
+   {
+    "name": "Clear",
+    "type": "length",
+    "default": 34
+   },
+   {
+    "name": "FlangeD",
+    "type": "length",
+    "default": 70
+   },
+   {
+    "name": "FlangeT",
+    "type": "length",
+    "default": 10
+   },
+   {
+    "name": "PostD",
+    "type": "length",
+    "default": 25
+   },
+   {
+    "name": "Metal",
+    "type": "material",
+    "default": "Stainless steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Bar",
+    "extrude": {
+     "circle": [
+      "Clear+Tube/2",
+      "Tube/2",
+      "Tube/2"
+     ]
+    },
+    "z": [
+     "-Length/2",
+     "Length/2"
+    ],
+    "mat": "Metal",
+    "dir": "x"
+   },
+   {
+    "name": "Flange",
+    "extrude": {
+     "circle": [
+      "-Length/2+50mm",
+      "Tube/2",
+      "FlangeD/2"
+     ]
+    },
+    "z": [
+     0,
+     "FlangeT"
+    ],
+    "mat": "Metal",
+    "dir": "y",
+    "pattern": "array(2, Length - 100mm, 0mm, 0mm)"
+   },
+   {
+    "name": "Post",
+    "extrude": {
+     "circle": [
+      "-Length/2+50mm",
+      "Tube/2",
+      "PostD/2"
+     ]
+    },
+    "z": [
+     "FlangeT",
+     "Clear+Tube/2"
+    ],
+    "mat": "Metal",
+    "dir": "y",
+    "pattern": "array(2, Length - 100mm, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "600": [
+     600
+    ],
+    "800": [
+     800
+    ]
+   }
+  }
+ }
+}

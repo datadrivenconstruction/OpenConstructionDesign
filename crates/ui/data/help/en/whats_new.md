@@ -1,5 +1,19 @@
 # What's new
 
+## 2.0.7
+- Drawings: What stands behind a wall is hidden, plans show columns and roofs; in drawing sets every plan has a north arrow and tags and sizes keep clear of each other. Drawing sets of existing projects change when they are refreshed: compare them with the issued ones.
+- Drawing sets: Permit and construction sets by discipline, with details, build-ups, schedules and a check of the sheets against the model.
+- Project documents: A design description and an outline specification come from the model and save as PDF; what is unknown prints as a marked gap.
+- AI for whole frames: One request per step sizes beams and columns for the given or default loads and adds bracing, foundations, joints and reinforcement. Wind, earthquake and crane loads are not considered and joints are not calculated: an engineer has to check the result. Loads you do not give are assumed.
+- Size tables: Families read catalogue data from tables by key; CSV or pasted cells become parameters and types.
+- Railings: They follow the ramp, stair or floor edge they stand on, and the chat creates them too.
+- Import: DWG and DXF solids, pictures, dimensions and dynamic blocks; PDF colours, dashes and fills. The report names what was skipped.
+- Large models: After an edit of walls or openings the 3D view rebuilds only the storeys that changed.
+- Door and window counts: A door placed as a component was counted twice. Exports, schedules and statistics now count it once, so the numbers fall to the correct values.
+- Unsaved work in the browser: It is copied into your browser every 20 to 60 seconds while you work and offered after a reload. Nothing leaves your computer.
+- Stopping the AI: In the desktop program Stop also works in the middle of a long step. A stopped step leaves no trace in the model.
+- Reliability: Saving IFC goes on when you open another project; the browser editor says when it has stopped and reminds you of unsaved work.
+
 ## 2.0.6
 - Realistic 3D view: still pictures average many samples for clean light, with a daylight sky and clouds, glass that reflects the sky and the model, and open ground with the sun's shadow.
 - AI families: describe a part and get it in one call, with size tables, nested families, hollow profiles, bends, plan symbols and voids; large families are simplified in the 3D view only, the export stays exact.

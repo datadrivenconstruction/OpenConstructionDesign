@@ -32,7 +32,21 @@ struct Fallback {
     type0: usize,
 }
 
+/// A place in the document a bookmark and links lead to.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub title: String,
+    /// Index of the page, from 0, and the height on it, mm from the bottom.
+    pub page: usize,
+    pub y: f64,
+    /// A chapter under the last place that is none.
+    pub chapter: bool,
+}
+
 pub struct PdfBook<W: Write> {
+    places: Vec<Place>,
+    /// Links of the next page: rectangle [x, y, w, h], mm, and the index of the place.
+    links: Vec<([f64; 4], usize)>,
     w: W,
     pos: usize,
     /// Object offset by number − 1; 0 — the number is reserved, the object will be written later.
@@ -91,12 +105,24 @@ impl<W: Write> PdfBook<W> {
             broken: false,
             info: None,
             credit: None,
+            places: vec![],
+            links: vec![],
         })
     }
 
     /// The document information a PDF viewer shows: its title and the program that made it.
     pub fn set_info(&mut self, title: &str, producer: &str) {
         self.info = Some((title.to_string(), producer.to_string()));
+    }
+
+    /// Bookmarks of the document, in reading order; links name a place by its index here.
+    pub fn set_places(&mut self, places: Vec<Place>) {
+        self.places = places;
+    }
+
+    /// The page added next leads from the rectangle [x, y, w, h], mm, to a place.
+    pub fn link_on_next_page(&mut self, rect: [f64; 4], place: usize) {
+        self.links.push((rect, place));
     }
 
     /// Author and issue date from the project information; an empty author and an issue date
@@ -242,7 +268,20 @@ impl<W: Write> PdfBook<W> {
         }
         let page_id = self.offs.len() + 1;
         begin(&mut buf, &mut self.offs);
-        buf.extend_from_slice(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ");
+        buf.extend_from_slice(b"<< /Type /Page /Parent 2 0 R ");
+        let links = std::mem::take(&mut self.links);
+        if !links.is_empty() {
+            buf.extend_from_slice(b"/Annots [");
+            for ([x, y, w, h], to) in links {
+                buf.extend_from_slice(b"<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [");
+                for v in [x, y, x + w, y + h] {
+                    num(&mut buf, v * PT_PER_MM);
+                }
+                buf.extend_from_slice(format!("] /Dest /p{to} >> ").as_bytes());
+            }
+            buf.extend_from_slice(b"] ");
+        }
+        buf.extend_from_slice(b"/MediaBox [0 0 ");
         num(&mut buf, sh.width_mm * PT_PER_MM);
         num(&mut buf, sh.height_mm * PT_PER_MM);
         let mut f2 = String::new();
@@ -298,8 +337,9 @@ impl<W: Write> PdfBook<W> {
             .filter(|o| !o.1)
             .map(|o| format!("{} 0 R ", o.2))
             .collect();
+        let marks = self.write_places()?;
         let cat = format!(
-            "<< /Type /Catalog /Pages {PAGES} 0 R /OCProperties << /OCGs [{refs}] \
+            "<< /Type /Catalog /Pages {PAGES} 0 R {marks}/OCProperties << /OCGs [{refs}] \
              /D << /Order [{refs}] /OFF [{off}] >> >> >>"
         );
         self.object(CATALOG, cat.as_bytes())?;
@@ -336,6 +376,50 @@ impl<W: Write> PdfBook<W> {
         );
         self.write(tail.as_bytes())?;
         Ok(self.w)
+    }
+
+    /// The bookmark tree; returns what the catalog says about it and the places by name.
+    fn write_places(&mut self) -> Result<String, PdfError> {
+        let pages = self.pages.len();
+        let list: Vec<Place> = self.places.iter().filter(|p| p.page < pages).cloned().collect();
+        if list.is_empty() {
+            return Ok(String::new());
+        }
+        let root = self.offs.len() + 1;
+        self.offs.extend(std::iter::repeat_n(0, list.len() + 1));
+        let id = |k: usize| root + 1 + k;
+        // a chapter before any document stands on the upper level
+        let parent: Vec<Option<usize>> =
+            (0..list.len()).map(|k| if list[k].chapter { (0..k).rev().find(|j| !list[*j].chapter) } else { None }).collect();
+        let under = |of: Option<usize>| -> Vec<usize> { (0..list.len()).filter(|k| parent[*k] == of).collect() };
+        let ends = |kids: &[usize], shown: usize| match (kids.first(), kids.last()) {
+            (Some(a), Some(b)) => format!("/First {} 0 R /Last {} 0 R /Count {shown} ", id(*a), id(*b)),
+            _ => String::new(),
+        };
+        let mut objects = vec![(root, format!("<< /Type /Outlines {}>>", ends(&under(None), list.len())).into_bytes())];
+        let mut dests = String::new();
+        for (k, p) in list.iter().enumerate() {
+            let beside = under(parent[k]);
+            let at = beside.iter().position(|x| *x == k).unwrap_or(0);
+            let mut b = b"<< /Title ".to_vec();
+            write_utf16_hex(&mut b, &p.title);
+            let kids = under(Some(k));
+            let mut rest = format!(" /Parent {} 0 R /Dest /p{k} {}", parent[k].map_or(root, id), ends(&kids, kids.len()));
+            if at > 0 {
+                rest += &format!("/Prev {} 0 R ", id(beside[at - 1]));
+            }
+            if let Some(n) = beside.get(at + 1) {
+                rest += &format!("/Next {} 0 R ", id(*n));
+            }
+            b.extend_from_slice(rest.as_bytes());
+            b.extend_from_slice(b">>");
+            objects.push((id(k), b));
+            dests += &format!("/p{k} [{} 0 R /XYZ null {:.2} null] ", self.pages[p.page], p.y * PT_PER_MM);
+        }
+        for (id, b) in objects {
+            self.object(id, &b)?;
+        }
+        Ok(format!("/Outlines {root} 0 R /PageMode /UseOutlines /Dests << {dests}>> "))
     }
 
     fn write_fonts(&mut self) -> Result<(), PdfError> {
@@ -410,6 +494,26 @@ mod tests {
                 },
             ],
         }
+    }
+
+    #[test]
+    fn bookmarks_and_links_lead_to_pages_that_are_there() {
+        let mut b = PdfBook::new(Vec::new()).unwrap();
+        let place = |title: &str, page, chapter| Place { title: title.into(), page, y: 200.0, chapter };
+        b.link_on_next_page([20.0, 100.0, 50.0, 5.0], 1);
+        b.add_page(&page("one", "A")).unwrap();
+        b.add_page(&page("two", "A")).unwrap();
+        b.set_places(vec![place("Book", 0, false), place("First", 0, true), place("Second", 1, true), place("Gone", 9, true)]);
+        let bytes = b.finish().unwrap();
+        assert_eq!(PdfFile::parse(&bytes).unwrap().page_count(), 2);
+        let t = String::from_utf8_lossy(&bytes).into_owned();
+        assert_eq!(t.matches("/Subtype /Link").count(), 1, "the link is on the first page alone");
+        assert!(t.contains("/Outlines ") && t.contains("/Dest /p1 ") && t.contains("/p2 ["));
+        assert_eq!(t.matches(" /Parent ").count() - 2, 3, "a place on a page that is not there is left out");
+        let kids = t.split("/Type /Outlines").nth(1).unwrap().split(">>").next().unwrap();
+        assert!(kids.contains("/Count 3 "), "every place is open: {kids}");
+        let ends: Vec<&str> = kids.split_whitespace().collect();
+        assert_eq!(ends[1], ends[5], "one document on the upper level: {kids}");
     }
 
     #[test]
