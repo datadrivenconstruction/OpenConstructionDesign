@@ -374,3 +374,31 @@ fn schema_11_file_gains_dim_tables() {
         let _ = std::fs::remove_file(format!("{p}{s}"));
     }
 }
+
+/// A frame-only level (grid, no walls) still gets its axis chains: bay to bay and first to last.
+#[test]
+fn frame_only_level_gets_grid_axis_chains() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let bay = 5.8674;
+    for i in 0..7 {
+        let x = bay * i as f64;
+        m.add_grid(&crate::GridSpec::line(&format!("{}", i + 1), (x, -2.0), (x, 20.0))).unwrap();
+    }
+    for (k, y) in [("A", 0.0), ("B", 9.0), ("C", 18.0)] {
+        m.add_grid(&crate::GridSpec::line(k, (-2.0, y), (bay * 6.0 + 2.0, y))).unwrap();
+    }
+    let v = m.plan_view(&PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+    let south: Vec<f64> = v
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Dim { side: crate::views::Side::South, chain: 1, value, .. } => Some(*value),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(south.len(), 6, "{south:?}");
+    assert!(south.iter().all(|d| (d - bay).abs() < 1e-9), "{south:?}");
+    let west = v.count(|p| matches!(p, ViewPrim::Dim { side: crate::views::Side::West, chain: 1, .. }));
+    assert_eq!(west, 2);
+}

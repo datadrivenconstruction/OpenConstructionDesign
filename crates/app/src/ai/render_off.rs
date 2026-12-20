@@ -447,9 +447,17 @@ fn plan_on(
     let region = match region {
         Some(r) => r,
         None => {
-            let pts: Vec<_> = ed.walls.iter().flat_map(|w| [w.a, w.b]).collect();
+            let mut pts: Vec<_> = ed.walls.iter().flat_map(|w| [w.a, w.b]).collect();
             if pts.is_empty() {
-                return Err("nothing to draw on this level: no walls; pass an explicit region".into());
+                // no walls (a frame, a site): the plan bounds of every element body on the level
+                let sp = super::qspatial::space_of(ed)?;
+                for e in sp.els.iter().filter(|e| e.level == level) {
+                    pts.push(ddc_geom::v2(e.lo[0], e.lo[1]));
+                    pts.push(ddc_geom::v2(e.hi[0], e.hi[1]));
+                }
+            }
+            if pts.is_empty() {
+                return Err("nothing to draw on this level: no element has a body; pass an explicit region".into());
             }
             let f = |g: fn(f64, f64) -> f64, k: fn(&ddc_geom::V2) -> f64, init| {
                 pts.iter().map(k).fold(init, |a, b| g(a, b))
