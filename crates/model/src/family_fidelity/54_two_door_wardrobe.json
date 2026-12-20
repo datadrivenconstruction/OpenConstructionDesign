@@ -1,0 +1,274 @@
+{
+ "request": "Two-door wardrobe 1000 wide (x, centred), 600 deep (carcass y 0 to 600), 2100 high, 18 mm oak veneered board: two sides, top and bottom decks between them, a shelf 18 mm thick at 1700 mm (top face 1718) 20 mm short of the back, and a 25 mm chrome hanging rail under it at 1650 mm, at mid depth, between the sides. Two oak veneer doors (y -18 to 0) with a 4 mm gap at the middle, edges rounded 2 mm, each with a vertical bar handle of 12 mm brushed steel, legs 300 mm apart from 900 to 1200 mm height, projecting 35 mm, 42 mm from the meeting edge, bends on 10 mm; the right door and handle mirror the left one. Width is the parameter; 1200 mm as a second type.",
+ "expect": {
+  "size": [
+   1000,
+   659,
+   2100
+  ],
+  "parts": {
+   "side": {
+    "count": 2,
+    "each": [
+     18,
+     600,
+     2100
+    ]
+   },
+   "door": {
+    "count": 2,
+    "each": [
+     18,
+     498,
+     2100
+    ],
+    "material": "oak"
+   },
+   "handle": {
+    "count": 2,
+    "each": [
+     12,
+     41,
+     312
+    ],
+    "material": "steel"
+   },
+   "shelf": {
+    "count": 1,
+    "each": [
+     964,
+     580,
+     18
+    ]
+   },
+   "rail": {
+    "count": 1,
+    "each": [
+     964,
+     25,
+     25
+    ],
+    "material": "chrome"
+   }
+  },
+  "touch": [
+   [
+    "handle",
+    "door"
+   ],
+   [
+    "door",
+    "side"
+   ],
+   [
+    "rail",
+    "side"
+   ],
+   [
+    "shelf",
+    "side"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 1200
+    },
+    "size": [
+     1200,
+     659,
+     2100
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Two-door wardrobe",
+  "category": "casework",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 1000,
+    "min": 600,
+    "max": 1600
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 600
+   },
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 2100
+   },
+   {
+    "name": "T",
+    "type": "length",
+    "default": 18
+   },
+   {
+    "name": "Board",
+    "type": "material",
+    "default": "Oak veneer"
+   },
+   {
+    "name": "Chrome",
+    "type": "material",
+    "default": "Chrome steel"
+   },
+   {
+    "name": "Metal",
+    "type": "material",
+    "default": "Brushed steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Side",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      0,
+      "-Width/2+T",
+      "Depth"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Board",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Deck",
+    "extrude": {
+     "rect": [
+      "-Width/2+T",
+      0,
+      "Width/2-T",
+      "Depth"
+     ]
+    },
+    "z": [
+     0,
+     "T"
+    ],
+    "mat": "Board",
+    "pattern": "array(2, 0mm, 0mm, Height - T)"
+   },
+   {
+    "name": "Shelf",
+    "extrude": {
+     "rect": [
+      "-Width/2+T",
+      0,
+      "Width/2-T",
+      "Depth-20"
+     ]
+    },
+    "z": [
+     1700,
+     1718
+    ],
+    "mat": "Board"
+   },
+   {
+    "name": "Rail",
+    "extrude": {
+     "circle": [
+      "Depth/2",
+      1650,
+      12.5
+     ]
+    },
+    "z": [
+     "-Width/2+T",
+     "Width/2-T"
+    ],
+    "mat": "Chrome",
+    "dir": "x"
+   },
+   {
+    "name": "Door",
+    "extrude": {
+     "rect": [
+      "-Width/2",
+      "-T",
+      -2,
+      0
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Board",
+    "round": [
+     2
+    ]
+   },
+   {
+    "name": "Handle",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      6
+     ]
+    },
+    "path": [
+     [
+      -44,
+      "-T",
+      900
+     ],
+     [
+      -44,
+      "-T-35",
+      900
+     ],
+     [
+      -44,
+      "-T-35",
+      1200
+     ],
+     [
+      -44,
+      "-T",
+      1200
+     ]
+    ],
+    "mat": "Metal",
+    "bend": 10
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "1000": [
+     1000
+    ],
+    "1200": [
+     1200
+    ]
+   }
+  },
+  "groups": [
+   {
+    "name": "RightLeaf",
+    "parts": [
+     "Door",
+     "Handle"
+    ],
+    "pattern": "mirror(x, 0)"
+   }
+  ]
+ }
+}
