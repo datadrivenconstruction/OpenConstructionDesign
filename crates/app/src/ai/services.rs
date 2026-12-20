@@ -679,8 +679,6 @@ fn open_why(m: &RouteMetrics) -> Option<J> {
             Why::NoRoom => "no run with room for its load",
             Why::Turns => "no room for the turns it needs",
             Why::Limit => "the search gave up",
-            // nothing of the net was built: the way out of its plant connection is closed
-            Why::Main if m.runs == 0 => "its plant connection is closed in",
             Why::Main => "its main found no way",
         };
         *by.entry(what).or_default() += 1;
@@ -697,8 +695,6 @@ fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.holes += m.holes;
     into.clashes += m.clashes;
     into.failed.extend(m.failed.iter().cloned());
-    into.why.extend(m.why.iter().copied());
-    into.shut.extend(m.shut.iter().copied());
     into.min_slope = match (into.min_slope, m.min_slope) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),

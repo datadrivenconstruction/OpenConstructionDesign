@@ -70,9 +70,7 @@
  ],
  "staff": [
   "staff",
-  "break room",
-  "changing",
-  "locker room"
+  "break room"
  ],
  "lobby": [
   "lobby",
@@ -112,10 +110,6 @@
  ],
  "gym": [
   "gym",
-  "fitness",
-  "gymnasium",
-  "sports",
-  "sport hall",
-  "sports hall"
+  "fitness"
  ]
 }
