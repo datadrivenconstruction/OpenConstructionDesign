@@ -148,6 +148,14 @@ struct Outcome {
     tokens: u64,
     ms: u128,
     why: String,
+    /// Validator errors of the first and of the last attempt the loop saw.
+    errs_first: usize,
+    errs_last: usize,
+}
+
+fn errors(text: &str) -> usize {
+    use ddc_geom::component::validate::{validate, Limits, Severity};
+    validate(text, &Limits::default()).findings.iter().filter(|f| f.severity == Severity::Error).count()
 }
 
 fn run(t: &Task) -> Outcome {
@@ -156,7 +164,10 @@ fn run(t: &Task) -> Outcome {
     let (mut accepted, mut first, mut why) = (None, false, String::from("never accepted"));
     // an accepted draft resets the loop state, so the rounds are read after each refusal
     let (mut rounds, mut tokens) = (0, 0);
+    let errs_first = t.attempts.first().map_or(0, |a| errors(a));
+    let mut errs_last = errs_first;
     for (i, a) in t.attempts.iter().enumerate() {
+        errs_last = errors(a);
         match st.draft(&json!({ "text": a }), &|_| None) {
             Ok(d) => {
                 first = i == 0;
@@ -182,7 +193,7 @@ fn run(t: &Task) -> Outcome {
             }
         }
     }
-    Outcome { id: t.id.clone(), accepted: was_accepted, ok, first: ok && first, rounds, tokens, ms, why }
+    Outcome { id: t.id.clone(), accepted: was_accepted, ok, first: ok && first, rounds, tokens, ms, why, errs_first, errs_last }
 }
 
 #[test]
@@ -256,6 +267,10 @@ fn recorded_run_meets_the_bar() {
         println!("{:<28} {:>3} {:>5} {:>6} {:>7} {:>6} {}", o.id, o.ok, o.first, o.rounds, o.tokens, o.ms, o.why);
     }
     println!("ok {ok:.0}%  first-time {first:.0}%  steps {steps:.2}  tokens {tokens:.0}  validate {ms} ms");
+    let e0 = out.iter().map(|o| o.errs_first).sum::<usize>() as f64 / n;
+    let e1 = out.iter().map(|o| o.errs_last).sum::<usize>() as f64 / n;
+    let max_rounds = out.iter().map(|o| o.rounds).max().unwrap_or(0);
+    println!("SANITY family: {} outputs, errors per output first {e0:.2} -> final {e1:.2}, rounds avg {steps:.2} max {max_rounds}", out.len());
     // a recording kept refused counts against the ok share, must really be refused, and is not
     // listed as a regression
     for (t, o) in tasks.iter().zip(&out).filter(|(t, _)| t.refused) {
