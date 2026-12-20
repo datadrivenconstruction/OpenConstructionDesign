@@ -1,0 +1,12 @@
+[
+ {
+  "id": "view.assembly_sheet",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "view",
+  "surfaces": [],
+  "stage": "M5",
+  "group": "sheets"
+ }
+]
