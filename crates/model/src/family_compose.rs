@@ -1442,9 +1442,31 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
     fill_defaults(o, p);
     part_names(o, p);
     bare_numbers(o, unit, p);
+    smooth_defaults(o, p);
     hollow_rounds(o, p);
     fix_case(o, p);
     org
+}
+
+/// `"round": true` or `"chamfer": true` without a size: a twentieth of the body's extent along
+/// its axis, so the edge stays in proportion to the part however large it is.
+fn smooth_defaults(o: &mut Map<String, J>, p: &mut Prepared) {
+    let t = |v: &J| match v {
+        J::String(s) => format!("({s})"),
+        v => format!("({v})"),
+    };
+    for f in list_mut(o, "forms").into_iter().flatten() {
+        let Some(m) = f.as_object_mut() else { continue };
+        let Some([a, b]) = m.get("z").and_then(J::as_array).filter(|z| z.len() == 2).map(|z| [t(&z[0]), t(&z[1])]) else { continue };
+        let name = m.get("name").and_then(J::as_str).unwrap_or("?").to_string();
+        for k in ["round", "chamfer"] {
+            if m.get(k).and_then(J::as_bool) == Some(true) {
+                let size = format!("({b} - {a}) / 20");
+                m.insert(k.into(), if k == "round" { json!([size]) } else { json!(size) });
+                p.repairs.push(format!("{name}: {k} without a size is a twentieth of the body's extent, {b} - {a}"));
+            }
+        }
+    }
 }
 
 /// A rounded or chamfered `ring` or `frame` extrude (a flange, a bezel) cannot be smoothed as a

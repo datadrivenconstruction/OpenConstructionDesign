@@ -102,7 +102,7 @@
     "extrude": {
      "rect": [
       "-Width/2",
-      8,
+      0,
       "Width/2",
       80
      ]

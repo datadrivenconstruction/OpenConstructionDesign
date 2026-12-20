@@ -364,3 +364,16 @@ fn a_rounded_ring_becomes_a_rounded_disc_with_a_void_and_builds() {
     let mut m = crate::Model::open(":memory:").unwrap();
     m.define_family_json(&p.def.to_string()).unwrap().unwrap();
 }
+
+#[test]
+fn a_round_or_chamfer_without_a_size_is_in_proportion_to_the_body() {
+    let d = json!({"name": "Block", "category": "generic", "unit": "mm",
+        "forms": [{"name": "Block", "extrude": {"rect": [0, 0, 100, 100]}, "z": [0, 60], "chamfer": true},
+                  {"name": "Cap", "extrude": {"rect": [0, 0, 100, 100]}, "z": [60, 100], "round": true}]});
+    let p = prepare(&d);
+    assert!(p.ok(), "{}", p.problems_text());
+    assert_eq!(p.def["forms"][0]["chamfer"], json!("((60mm) - (0)) / 20"));
+    assert_eq!(p.def["forms"][1]["round"], json!(["((100mm) - (60mm)) / 20"]));
+    let mut m = Model::open(":memory:").unwrap();
+    m.define_family_json(&p.def.to_string()).unwrap().unwrap();
+}
