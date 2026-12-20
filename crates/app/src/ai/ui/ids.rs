@@ -97,6 +97,13 @@ impl IdsState {
     }
 }
 
+impl IdsState {
+    /// A result is on show: the tab gives the sections its whole height.
+    pub(super) fn has_report(&self) -> bool {
+        self.report.is_some()
+    }
+}
+
 /// A reason in the person's words; the facet stays in IFC words.
 pub fn reason_line(cat: &Catalog, r: &Reason) -> String {
     let key = match r.code {
