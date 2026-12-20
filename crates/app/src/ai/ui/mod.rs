@@ -2807,7 +2807,8 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
         crate::ai::applied_glow::paint_3d(app, ctx);
     }
     found::view_panel(ctx, &app.sh.theme, &app.sh.cat, area);
-    if preview::rev() == 0 {
+    // the comparison's ghosts carry the comparison window's legend, not the draft's
+    if preview::rev() == 0 || preview::compare_shown() {
         return;
     }
     let facts = Facts::read();

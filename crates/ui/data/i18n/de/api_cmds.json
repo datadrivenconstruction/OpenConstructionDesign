@@ -76,6 +76,7 @@
  "api.cmd.list_versions": "Gespeicherte Projektversionen auflisten",
  "api.cmd.compare_versions": "Zwei gespeicherte Versionen vergleichen",
  "api.cmd.restore_version": "Wiederherstellen einer Version anfragen",
+ "api.cmd.save_version": "Benannte Version speichern",
  "api.cmd.get_reference": "Die Bezugsgröße, die die Person am Bildschirm gewählt hat",
  "api.cmd.define_family": "Eine aus strukturierten Daten definierte Familie planen",
  "api.cmd.create_geometry": "Volumenkörper und Massen aus Geometrieoperationen planen",

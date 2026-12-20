@@ -103,7 +103,7 @@ pub fn run_picked(app: &mut EditorApp) {
 
 /// A draft on the canvas is not a step: Undo rejects it and the last real step stays.
 pub fn undo_rejects() -> bool {
-    crate::ai::preview::is_shown() && Facts::read().plan.is_some_and(|p| !p.items.is_empty())
+    crate::ai::preview::is_shown() && !crate::ai::preview::compare_shown() && Facts::read().plan.is_some_and(|p| !p.items.is_empty())
 }
 
 #[cfg(test)]

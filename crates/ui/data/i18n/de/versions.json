@@ -29,5 +29,13 @@
  "versions.why.read_only": "Der Ordner {folder} ist schreibgeschützt: dort können keine Versionen abgelegt werden. Das Projekt in einem beschreibbaren Ordner speichern",
  "versions.why.full": "Der Datenträger von {folder} ist voll: keine Version kann gespeichert werden",
  "versions.why.io": "In {folder} können keine Versionen abgelegt werden: {e}",
- "versions.why.mark_two": "Zwei Versionen markieren, um sie zu vergleichen"
+ "versions.why.mark_two": "Zwei Versionen markieren, um sie zu vergleichen",
+ "versions.name_hint": "Versionsname",
+ "versions.message_hint": "Was sich geändert hat (optional)",
+ "versions.keep_named": "Benannte Version speichern",
+ "versions.hint.keep_named": "Das gespeicherte Projekt als benannte Version behalten; das Ausdünnen entfernt sie nie",
+ "versions.why.no_name": "Zuerst einen Namen eingeben",
+ "versions.hint.named": "{name} von {author}: {message}. Zum Vergleichen ankreuzen",
+ "versions.named": "Version „{name}“ gespeichert",
+ "versions.name_failed": "Die benannte Version wurde nicht gespeichert: {e}"
 }
