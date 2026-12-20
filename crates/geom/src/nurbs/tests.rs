@@ -475,13 +475,14 @@ fn stack_derivatives_are_the_general_ones_to_the_bit() {
 
 #[test]
 fn coarse_grid_reports_the_dense_deviation() {
-    // a fixed coarse grid on a doubly curved half tube: the report must cover the facet interior
-    let half = |r: f64, z: f64| Curve::arc(v3(0., 0., z), X, Y, r, 0.0, PI).unwrap();
-    let s = loft(&[half(1.0, 0.0), half(1.5, 1.0), half(0.8, 2.0)], 2).unwrap().surface;
+    // S-shaped ruled strip on one cell: zero deviation at every edge midpoint, but not between
+    let ctrl = vec![v3(0., 0., 0.), v3(1. / 3., 0., 1.), v3(2. / 3., 0., -1.), v3(1., 0., 0.)];
+    let c = Curve::bspline(3, vec![0., 0., 0., 0., 1., 1., 1., 1.], ctrl).unwrap();
+    let s = loft(&[c.clone(), c.translated(Y)], 1).unwrap().surface;
     let (u0, u1) = s.domain_u();
     let (v0, v1) = s.domain_v();
     let tol = TessTol::default();
-    let sm = tessellate_on_grid(&s, &[u0, 0.5 * (u0 + u1), u1], &[v0, v1], &tol);
+    let sm = tessellate_on_grid(&s, &[u0, u1], &[v0, v1], &tol);
     let mut dense = 0.0f64;
     for t in &sm.mesh.triangles {
         let [a, b, c] = t.map(|i| i as usize);
@@ -496,6 +497,7 @@ fn coarse_grid_reports_the_dense_deviation() {
         }
     }
     assert!(!sm.converged);
+    assert!(dense > 0.25, "{dense}");
     assert!(sm.max_dev >= dense - 1e-12, "reported {} measured {dense}", sm.max_dev);
 }
 
