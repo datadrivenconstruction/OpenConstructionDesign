@@ -1107,7 +1107,7 @@ pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String>
     use ddc_model::{CompSpec, DetailLevel, ViewKey};
     let e = |x: ddc_model::Error| x.to_string();
     let level = DetailLevel::from_key(lod).ok_or(format!("detail coarse|medium|fine, not {lod}"))?;
-    let fid = match LOOK_SET.iter().chain(&SKIN_SET).find(|(n, _)| *n == name) {
+    let fid = match LOOK_SET.iter().chain(&SKIN_SET).chain(&OPS_SET).find(|(n, _)| *n == name) {
         Some((_, text)) => ed.model.load_family(text).map_err(e)?,
         None => ed.model.load_library_family(name).map_err(e)?,
     };
@@ -1124,4 +1124,13 @@ pub const SKIN_SET: [(&str, &str); 5] = [
     ("Skin Baluster", include_str!("../../../tests/shots/skins/fam/baluster.ddcf")),
     ("Skin Canopy", include_str!("../../../tests/shots/skins/fam/canopy.ddcf")),
     ("Skin Ring", include_str!("../../../tests/shots/skins/fam/ring.ddcf")),
+];
+
+/// The families of `tests/shots/ops2`: boolean groups, arrays, mirror, lettering, a helix thread.
+pub const OPS_SET: [(&str, &str); 5] = [
+    ("Ops Bolt", include_str!("../../../tests/shots/ops2/fam/bolt.ddcf")),
+    ("Ops Perforated Panel", include_str!("../../../tests/shots/ops2/fam/panel.ddcf")),
+    ("Ops Mirrored Bracket", include_str!("../../../tests/shots/ops2/fam/bracket.ddcf")),
+    ("Ops Engraved Plate", include_str!("../../../tests/shots/ops2/fam/plate.ddcf")),
+    ("Ops Radial Fan", include_str!("../../../tests/shots/ops2/fam/fan.ddcf")),
 ];

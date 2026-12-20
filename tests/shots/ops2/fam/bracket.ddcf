@@ -1,0 +1,13 @@
+family Ops Mirrored Bracket
+category generic
+host floor
+param T length type 8mm
+param Span length type 300mm
+param Rise length type 120mm
+type "300" T=8mm, Span=300mm, Rise=120mm
+extrude Base rect(-Span / 2, -40mm, Span / 2, 40mm) z(0, T) mat("Steel")
+extrude Wing rect(Span / 2 - T, -40mm, Span / 2, 40mm) z(0, Rise) mat("Steel") mirror(x, 0)
+extrude Rib poly(Span / 2 - 70mm, T - 2mm, Span / 2 - T + 1mm, T - 2mm, Span / 2 - T + 1mm, Rise - 30mm) z(-T / 2, T / 2) dir(y) mat("Steel") mirror(x, 0)
+group Body parts(Base, Wing, Rib) union
+extrude Bore circle(0, 0, 9mm) z(-1mm, T + 1mm) void cuts(Body)
+extrude Slot circle(0, Rise - 25mm, 7mm) z(Span / 2 - T - 1mm, Span / 2 + 1mm) dir(x) void cuts(Body) mirror(x, 0)
