@@ -96,6 +96,7 @@ pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, Sh
     let key = match v.view {
         ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
         ViewRef::View(id) => ddc_model::ViewKey::Section(id),
+        ViewRef::View3d(_) => ddc_model::ViewKey::ThreeD,
     };
     let view = m.view_crop(key).map_err(me)?;
     Ok(match (v.crop, view) {
@@ -126,6 +127,7 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
         ViewRef::View(id) => m
             .draw_view_def(id, &m.grid_axes(None).map_err(me)?)
             .map_err(me),
+        ViewRef::View3d(id) => m.draw_view3d(id).map_err(me),
     }
 }
 
@@ -898,10 +900,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     }
     let content = Content::of(&s);
     // the model is the same for every view of the sheet: counted once
-    let cuts = vps.iter().any(|(_, v)| matches!(v.view, ViewRef::View(_)));
+    let cuts = vps.iter().any(|(_, v)| matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)));
     let heavy = if cuts { m.view_overload().map_err(me)? } else { 0 };
     for (_, v) in &vps {
-        if heavy > 0 && matches!(v.view, ViewRef::View(_)) {
+        if heavy > 0 && matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)) {
             warnings.push(fill(ctx, "warn_heavy", &v.title, heavy));
         }
         let mut d = view_drawing(m, v)?;
@@ -909,7 +911,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         let rooms = content.as_ref().is_none_or(Content::shows_rooms);
         let typical = match v.view {
             ViewRef::Plan { level, .. } => typical_of(&s, level),
-            ViewRef::View(_) => None,
+            ViewRef::View(_) | ViewRef::View3d(_) => None,
         };
         let note = match typical.filter(|_| rooms) {
             Some(t) => match typical_room_numbers(m, v, &t, &levels, &mut d, ctx)? {
@@ -1019,7 +1021,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         if content.as_ref().is_none_or(|c| *c == Content::Floor) {
             let on = match v.view {
                 ViewRef::Plan { level, .. } => typical_of(&s, level).unwrap_or_else(|| vec![level]),
-                ViewRef::View(_) => vec![],
+                ViewRef::View(_) | ViewRef::View3d(_) => vec![],
             };
             super::dset_callout::draw(&mut dr, k, id, v, &on, &refs.callouts, rects[k]);
         }
@@ -1349,10 +1351,125 @@ pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, S
             refs: Some(&refs),
             ..*ctx
         };
-        let page = print_sheet(m, *id, &c)?.to_pdf_sheet();
+        let page = print_page(m, *id, &c)?;
         book.add_page(&page).map_err(bad)?;
     }
     book.finish().map_err(bad)
+}
+
+/// Name of the PDF layer of open markups.
+pub const MARKUP_LAYER: &str = "Markups";
+
+/// Sheet `id` as a PDF page, fitted to the paper of `ctx`, with its open markups on their own
+/// layer (resolved and closed ones are left out).
+pub fn print_page(m: &Model, id: i64, ctx: &Ctx) -> Result<pdf::Sheet, SheetError> {
+    let mut d = compose_sheet(m, id, ctx)?.drawing;
+    let (w0, h0) = (d.width, d.height);
+    if let Some((p, landscape)) = ctx.paper {
+        let (w, h) = super::paper_size(p, landscape)?;
+        d.fit_to(w, h);
+    }
+    let mut page = d.to_pdf_sheet();
+    markup_overlay(m, id, (w0, h0), (page.width_mm, page.height_mm))?.add_to(&mut page);
+    Ok(page)
+}
+
+/// Open markups of a sheet, ready for a page: drawn by a worker that has no model.
+#[derive(Clone, Debug, Default)]
+pub struct MarkupOverlay(Vec<pdf::Item>);
+
+impl MarkupOverlay {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Puts the markups on their own layer of `page`.
+    pub fn add_to(&self, page: &mut pdf::Sheet) {
+        if self.0.is_empty() {
+            return;
+        }
+        let li = page.layers.len();
+        page.layers.push(pdf::SheetLayer { name: MARKUP_LAYER.into(), visible: true });
+        for it in &self.0 {
+            let mut it = it.clone();
+            match &mut it {
+                pdf::Item::Polyline { layer, .. }
+                | pdf::Item::Text { layer, .. }
+                | pdf::Item::Fill { layer, .. }
+                | pdf::Item::Image { layer, .. }
+                | pdf::Item::Picture { layer, .. } => *layer = li,
+            }
+            page.items.push(it);
+        }
+    }
+}
+
+/// Size of sheet `id` before any fitting, mm.
+pub fn sheet_size(m: &Model, id: i64) -> Result<(f64, f64), SheetError> {
+    let s = m.sheet(id).map_err(me)?;
+    super::paper_size(&s.paper, s.landscape)
+}
+
+/// Open markups of sheet `id` for a page of `page` mm; `sheet` is the sheet before fitting,
+/// so the shapes move and scale with the drawing.
+pub fn markup_overlay(m: &Model, id: i64, sheet: (f64, f64), page: (f64, f64)) -> Result<MarkupOverlay, SheetError> {
+    let (w0, h0) = sheet;
+    let q = ddc_model::MarkupQuery { space: Some(ddc_model::MarkupSpace::Sheet(id)), ..Default::default() };
+    let rows: Vec<_> = m
+        .markup_find(&q)
+        .map_err(me)?
+        .into_iter()
+        .filter(|r| !matches!(r.status.as_str(), "resolved" | "closed"))
+        .collect();
+    let mut items = vec![];
+    if rows.is_empty() || w0 <= 0.0 || h0 <= 0.0 {
+        return Ok(MarkupOverlay(items));
+    }
+    let f = (page.0 / w0).min(page.1 / h0);
+    let (dx, dy) = ((page.0 - w0 * f) / 2.0, (page.1 - h0 * f) / 2.0);
+    let tf = |p: [f64; 2]| [p[0] * f + dx, p[1] * f + dy];
+    let layer = 0;
+    for r in &rows {
+        let mk = &r.markup;
+        for s in mk.strokes() {
+            items.push(pdf::Item::Polyline {
+                pts: s.pts.iter().map(|p| tf(*p)).collect(),
+                closed: s.closed,
+                weight_mm: 0.35,
+                rgb: mk.rgb,
+                layer,
+            });
+        }
+        // a sheet measures paper millimetres
+        let label = mk.label(|v| format!("{v:.1}"));
+        if label.is_empty() {
+            continue;
+        }
+        let p = |i: usize| [mk.pts[i][0], mk.pts[i][1]];
+        let (pos, h) = match mk.kind {
+            ddc_model::MarkupKind::Text => (p(0), mk.size),
+            ddc_model::MarkupKind::Stamp => {
+                let (w, _) = ddc_model::markup::stamp_box(&label, mk.size);
+                ([p(0)[0] - w / 2.0 + mk.size / 2.0, p(0)[1] - mk.size * 0.35], mk.size)
+            }
+            ddc_model::MarkupKind::DimCheck => {
+                let (a, b) = (p(0), p(1));
+                ([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 + mk.size * 0.3], mk.size * 0.5)
+            }
+            // beside the tail of an arrow, the first point of a cloud, the end of a stroke
+            ddc_model::MarkupKind::Arrow | ddc_model::MarkupKind::Cloud => (p(0), mk.size * 0.5),
+            ddc_model::MarkupKind::Freehand => (p(mk.pts.len() - 1), mk.size * 0.5),
+        };
+        items.push(pdf::Item::Text {
+            pos: tf(pos),
+            height_mm: h * f,
+            rotation: 0.0,
+            string: label,
+            rgb: mk.rgb,
+            layer,
+        });
+    }
+    Ok(MarkupOverlay(items))
 }
 
 /// Pages → PDF bytes.
@@ -1656,6 +1773,55 @@ mod tests {
             assert!(inside(*p, [20.0, 20.0, 60.0, 60.0]), "{p:?}");
         }
         assert!(matches!(&d.marks[2], (None, Mark::Text { s, .. }) if s == "frame"));
+    }
+
+    #[test]
+    fn open_markups_print_on_their_own_layer_and_resolved_ones_do_not() {
+        use ddc_model::{Markup, MarkupKind, MarkupSpace, TopicEdit};
+        let (mut m, _lv, _sec) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let f = doors;
+        let hex: String = MARKUP_LAYER.encode_utf16().map(|u| format!("{u:04X}")).collect();
+        let layer = |m: &Model| {
+            let bytes = export_sheets_pdf(m, &[a], &ctx(&f)).unwrap();
+            String::from_utf8_lossy(&bytes).contains(&format!("<FEFF{hex}>"))
+        };
+        assert!(!layer(&m), "no markup, no layer");
+        let sp = MarkupSpace::Sheet(a);
+        let cloud = Markup::new(MarkupKind::Cloud, sp, vec![[20.0, 20.0, 0.0], [80.0, 60.0, 0.0]]);
+        let mut stamp = Markup::new(MarkupKind::Stamp, sp, vec![[100.0, 100.0, 0.0]]);
+        stamp.text = "revise".into();
+        let id = m.markup_add("Check", "Ann", &[cloud.clone(), stamp], &[]).unwrap();
+        assert!(layer(&m), "an open markup prints on the markup layer");
+
+        let page = print_page(&m, a, &ctx(&f)).unwrap();
+        let li = page.layers.iter().position(|l| l.name == MARKUP_LAYER).unwrap();
+        let red: Vec<_> = page
+            .items
+            .iter()
+            .filter(|i| matches!(i, pdf::Item::Polyline { layer, rgb, .. } if *layer == li && *rgb == cloud.rgb))
+            .collect();
+        assert_eq!(red.len(), 2, "cloud and stamp frame");
+        assert!(page
+            .items
+            .iter()
+            .any(|i| matches!(i, pdf::Item::Text { layer, string, .. } if *layer == li && string == "revise")));
+
+        // fitted to another paper, the cloud keeps its place on the drawing
+        let a4 = Ctx { paper: Some(("A4", true)), ..ctx(&f) };
+        let small = print_page(&m, a, &a4).unwrap();
+        let full = print_sheet(&m, a, &ctx(&f)).unwrap();
+        let k = (small.width_mm / full.width).min(small.height_mm / full.height);
+        let first = |p: &pdf::Sheet| match p.items.iter().find(|i| matches!(i, pdf::Item::Polyline { layer, .. } if *layer == p.layers.len() - 1)) {
+            Some(pdf::Item::Polyline { pts, .. }) => pts[0],
+            _ => panic!("no markup stroke"),
+        };
+        let (p0, p1) = (first(&page), first(&small));
+        let dx = (small.width_mm - full.width * k) / 2.0;
+        assert!((p1[0] - (p0[0] * k + dx)).abs() < 1e-9, "{p0:?} -> {p1:?}");
+
+        m.topic_edit(id, &TopicEdit { status: Some("resolved".into()), ..TopicEdit::default() }).unwrap();
+        assert!(!layer(&m), "a resolved markup is not printed");
     }
 
     #[test]

@@ -501,3 +501,40 @@ fn view_tools_refuse_what_the_panel_refuses_and_leave_the_model() {
     let (_s, provider) = run(&mut fx.ed, vec![tool("create_section", zero)]);
     assert!(tool_results(&provider).iter().any(|r| r.1), "a line with no length is refused");
 }
+
+/// A frame-only level (grid and columns, no walls): annotate_plans takes it, and the plan area
+/// without an explicit region spans the columns.
+#[test]
+fn a_frame_only_level_is_annotated_and_framed() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let ct = ed.model.add_catalog_member_type("R 400x400").unwrap();
+    for i in 0..4 {
+        let x = 6.0 * f64::from(i);
+        ed.model.add_grid(&ddc_model::GridSpec::line(&format!("{}", i + 1), (x, -2.0), (x, 8.0))).unwrap();
+        for y in [0.0, 6.0] {
+            ed.model
+                .add_column(&ColumnSpec {
+                    level,
+                    top_level: None,
+                    member_type: ct,
+                    structural: true,
+                    at: (x, y),
+                    base_offset: 0.0,
+                    top_offset: 3.5,
+                    rotation: 0.0,
+                    top_at: None,
+                })
+                .unwrap();
+        }
+    }
+    ed.reload().unwrap();
+    let (mut s, provider) = run(&mut ed, vec![tool("annotate_plans", json!({"title": "Dims"}))]);
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{}", r[0].0);
+    apply_and_check(&mut s, &mut ed);
+    ed.set_level(level);
+    let reg = ddc_app::ai::render_off::plan_region(&ed, level).unwrap();
+    assert!(reg[0] < -0.2 && reg[1] < -0.2 && reg[2] > 18.2 && reg[3] > 6.2, "{reg:?}");
+    assert!(reg[2] - reg[0] < 21.0 && reg[3] - reg[1] < 9.0, "{reg:?}");
+}

@@ -1,0 +1,226 @@
+{
+ "request": "Pendant lamp hanging from a ceiling 1000 mm above its lowest point (z = 0 is the shade rim). Opal glass shade, a thin shell of 1.5 mm, open at both ends: 300 mm diameter at the rim, narrowing to 120 mm at 240 mm height and to 40 mm at its top 300 mm. A 40 mm black socket from 260 to 340 mm holds a 100 mm round glass bulb below it (centre at 210 mm). A 4 mm cable runs from the socket to a 120 mm white steel ceiling canopy 30 mm high. The drop (ceiling height above the rim) is the parameter; 1500 mm as a second type.",
+ "expect": {
+  "size": [
+   300,
+   300,
+   1000
+  ],
+  "parts": {
+   "shade": {
+    "count": 1,
+    "material": "glass"
+   },
+   "bulb": {
+    "count": 1,
+    "each": [
+     100,
+     100,
+     100
+    ],
+    "material": "glass"
+   },
+   "canopy": {
+    "count": 1,
+    "each": [
+     120,
+     120,
+     30
+    ],
+    "material": "steel"
+   },
+   "cable": {
+    "count": 1
+   }
+  },
+  "touch": [
+   [
+    "cable",
+    "canopy"
+   ],
+   [
+    "bulb",
+    "socket"
+   ],
+   [
+    "socket",
+    "shade"
+   ],
+   [
+    "cable",
+    "socket"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Drop": 1500
+    },
+    "size": [
+     300,
+     300,
+     1500
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Pendant shade lamp",
+  "category": "lighting",
+  "host": "ceiling",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Drop",
+    "type": "length",
+    "default": 1000,
+    "min": 500,
+    "max": 3000
+   },
+   {
+    "name": "ShadeD",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "Opal",
+    "type": "material",
+    "default": "Opal glass"
+   },
+   {
+    "name": "Clear",
+    "type": "material",
+    "default": "Clear glass"
+   },
+   {
+    "name": "Black",
+    "type": "material",
+    "default": "Black plastic"
+   },
+   {
+    "name": "White",
+    "type": "material",
+    "default": "White steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Shade",
+    "loft": [
+     {
+      "circle": [
+       0,
+       0,
+       "ShadeD/2"
+      ]
+     },
+     {
+      "circle": [
+       0,
+       0,
+       60
+      ]
+     },
+     {
+      "circle": [
+       0,
+       0,
+       20
+      ]
+     }
+    ],
+    "z": [
+     0,
+     240,
+     300
+    ],
+    "shell": [
+     1.5,
+     0
+    ],
+    "mat": "Opal"
+   },
+   {
+    "name": "Socket",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      20
+     ]
+    },
+    "z": [
+     260,
+     340
+    ],
+    "mat": "Black"
+   },
+   {
+    "name": "Bulb",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       160
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        210
+       ]
+      }
+     ]
+    },
+    "mat": "Clear",
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "Cable",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      2
+     ]
+    },
+    "z": [
+     340,
+     "Drop-30"
+    ],
+    "mat": "Black"
+   },
+   {
+    "name": "Canopy",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      60
+     ]
+    },
+    "z": [
+     "Drop-30",
+     "Drop"
+    ],
+    "mat": "White"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Drop"
+   ],
+   "rows": {
+    "1000": [
+     1000
+    ],
+    "1500": [
+     1500
+    ]
+   }
+  }
+ }
+}

@@ -16,6 +16,10 @@ pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 pub const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const SAMPLES: u32 = 4;
 
+/// Marks a render state made here: its pass has `SAMPLES`, whatever the window's count is.
+#[cfg(feature = "gui")]
+pub struct Offscreen;
+
 /// Headless build: no window or GPU, so no render state exists to paint with.
 #[cfg(not(feature = "gui"))]
 #[allow(clippy::too_many_arguments)]
@@ -41,7 +45,8 @@ pub fn render_state(pick: Pick) -> Result<RenderState, String> {
 /// As `render_state`, on an instance with `flags` (tests: the API validation layer).
 pub fn render_state_with(pick: Pick, flags: wgpu::InstanceFlags) -> Result<RenderState, String> {
     let (adapter, device, queue) = gfx::open_with(pick, flags)?;
-    let renderer = egui_wgpu::Renderer::new(&device, FORMAT, Some(DEPTH), SAMPLES, false);
+    let mut renderer = egui_wgpu::Renderer::new(&device, FORMAT, Some(DEPTH), SAMPLES, false);
+    renderer.callback_resources.insert(Offscreen);
     Ok(RenderState {
         adapter,
         #[cfg(not(target_arch = "wasm32"))]

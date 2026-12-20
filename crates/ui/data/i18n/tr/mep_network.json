@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Bir cihazın ya da hat ucunun ağ bağlantısını keser. Bağlantı noktasını ya da hat ucunu seçin.",
  "cmd.mep.browser": "Sistem tarayıcısı",
  "cmd.mep.browser.desc": "Hat başına sistemleri, akışı ve boyutları, cihazları ve basit kontrol bulgularını gösterir.",
- "fe.cat.air_terminal": "Hava terminalleri",
- "fe.cat.electrical": "Elektrik cihazları",
  "tool.conduit": "Boru kanalı",
  "tool.terminal": "Hava terminali",
  "tool.fixture": "Tesisat armatürü",

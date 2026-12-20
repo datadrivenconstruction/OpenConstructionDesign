@@ -64,6 +64,7 @@
  "api.cmd.draft_status": "エージェントのドラフトの状態",
  "api.cmd.discard_draft": "エージェントのドラフトを破棄",
  "api.cmd.plan_status": "適用を待つバッチの状態",
+ "api.cmd.journal_read": "編集履歴：誰が、いつ、何を",
  "api.cmd.plan_station": "ルールに基づいて地下鉄駅を計画",
  "api.cmd.ops_dry_run": "操作エンベロープをドライラン",
  "api.cmd.ops_propose": "適用のための操作エンベロープを提案",
@@ -96,5 +97,6 @@
  "api.cmd.list_groups": "要素グループをインスタンスとメンバー付きで一覧表示",
  "api.cmd.list_boundary_links": "輪郭エッジと追従する壁を一覧表示",
  "api.cmd.render_sheet": "図面シートのオフスクリーン画像",
- "api.cmd.check_layout": "ドアの有効スペース、到達性、部屋の幅"
+ "api.cmd.check_layout": "ドアの有効スペース、到達性、部屋の幅",
+ "api.cmd.plan_rooms": "部屋リストから平面図を作成し、数値も表示"
 }

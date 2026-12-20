@@ -463,6 +463,19 @@ fn check_layout() -> Schema {
     ])
 }
 
+const PLAN_ROOMS_HELP: &str = "Floor plans from a list of rooms on any outline, each measured: areas, corridor share, daylight, wet stacks, doors. Replies 1 to 3 plans with ids, or what does not fit in m2. Writes nothing: author_scene program {layout: id} builds one. base + changed rooms corrects a plan, the rest stays.";
+
+fn plan_rooms() -> Schema {
+    obj(vec![
+        ("rooms", opt(desc("{name, use, area m2, count, storey: 0 | [1,2] | each, near:[names], link:[names] (a door), in: name (entered from it), daylight, wet, min_side, rooms:[..] of a flat}. No corridors, stairs or lifts. With base: only new or changed ones", arr_max(map(), 100)))),
+        ("base", opt(desc("Plan id to correct", str_max(20)))),
+        ("remove", opt(desc("With base: rooms to drop", arr_max(str_max(60), 100)))),
+        ("outline", opt(desc("Corners [x, y] or [x, y, bend] (how far the edge to the next bulges). None: a bar", arr_max(arr_max(num(), 3), 64)))),
+        ("storeys", opt(desc("Rooms without a storey are spread", int_range(1, 12)))),
+        ("options", opt(desc("{storey_height 3, corridor m, tolerance 0.1, grid m, columns, stairs 0..2, lift, front: entrance edge, blind: [{edge, storeys}] no windows, roof: flat|gable|hip, variants 3}", map()))),
+    ])
+}
+
 fn query_topology() -> Schema {
     obj(vec![("level", desc("Level id", int())), ("limit", opt(desc("Most rows per list; default 50", int())))])
 }
@@ -1327,7 +1340,7 @@ fn author_scene() -> Schema {
             )),
         ),
         ("grids", opt(arr_max(obj(vec![("name", str_max(8)), ("a", at()), ("b", at())]), 64))),
-        ("program", opt(desc("Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those+use],roof,variant(s)}", map()))),
+        ("program", opt(desc("{layout}|{level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[..+use],roof,variant(s)}", map()))),
         (
             "rooms",
             opt(arr_max(
@@ -1481,6 +1494,10 @@ fn set_material() -> Schema {
         ("metallic", opt(desc("0 dielectric to 1 bare metal; default: the class value", num()))),
         ("opacity", opt(desc("1 opaque to 0 clear; default: opaque unless the class is glass", num()))),
         ("ior", opt(desc("Refraction index 1 to 3, glass 1.5, water 1.33", num()))),
+        ("rate", opt(desc("Price of one rate_unit for the cost estimate (quantities group_by cost); needs rate_unit", num()))),
+        ("rate_unit", opt(desc("m2, m3, m, pcs or kg", enum_(&ddc_model::RATE_UNITS)))),
+        ("unit_size", opt(desc("One piece (brick, block) [length, width, height] in metres: pcs = volume / piece with joint", arr_max(num(), 3)))),
+        ("joint", opt(desc("Joint added to each side of unit_size, metres; default 0", num()))),
     ])
 }
 
@@ -1547,7 +1564,7 @@ fn edit_sheets() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms", names(60)))),
+        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, view3d:ID, a view's name (saved 3D views too); or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms", names(60)))),
         ("sheet", opt(desc("Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet", str_max(80)))),
         ("name", opt(desc("Name of the sheet", str_max(120)))),
         ("scale", opt(desc("Scale denominator of the views; the sheets are packed again", num()))),
@@ -2098,7 +2115,7 @@ const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry ope
 /// Longest script text a call takes.
 pub const MAX_SCRIPT_CHARS: usize = crate::limits::SCRIPT_CHARS.us();
 
-const RUN_SCRIPT_HELP: &str = "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" or \"gondola\" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.";
+const RUN_SCRIPT_HELP: &str = "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b (a dome, vase, bulb), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" or \"gondola\" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.";
 
 const RERUN_RECIPE_HELP: &str = "Plan: run a stored geometry recipe again with new params (only the ones that change). Parts with the same key stay; changed extrusions are reshaped in place, other changed parts replaced, vanished parts deleted. Nothing outside the recipe is touched. Parts the person edited or deleted stay as they are (`held` in the diff). The reply is the diff. Draft only: nothing reaches the model before Apply.";
 
@@ -2987,7 +3004,7 @@ fn place_fixtures() -> Schema {
         (
             "items",
             opt(desc(
-                "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
+                "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow. Host and side are picked (host wall|wall:ID|floor|ceiling forces a face family). snap grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID + count seats it; along wall:ID + count or spacing_m. An element in the way or a point in a wall is refused, a door swing or wall reached into is warned, each with a free spot; overlap true skips it",
                 arr_max(map(), 200),
             )),
         ),
@@ -3220,7 +3237,7 @@ static CATALOG: &[ToolSpec] = &[
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
     propose("design_plant", "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.", design_plant).at_version(2),
-    read("query_spatial", "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest.", query_spatial).at_version(2),
+    read("query_spatial", "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest; `set` holds every hit as a target {\"set\": id}.", query_spatial).at_version(2),
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
     read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
@@ -3234,6 +3251,7 @@ static CATALOG: &[ToolSpec] = &[
     read("query_relations", "Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.", query_relations).at_version(2),
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),
     read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.", check_layout).at_version(2),
+    read("plan_rooms", PLAN_ROOMS_HELP, plan_rooms),
     read("get_plan", "The current plan: items, exact differences, issues.", no_args).as_kind(Kind::Session),
     read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
     read("describe_generator", "Parameters of one generator.", describe_generator),
@@ -3352,7 +3370,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("size_foundations", "Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.", size_foundations).plan_item(),
     propose("connect_frame", "Plan: a connection at every member end of the frame in one call: foot plates, beam to column, beam to beam, splices, brace gussets, purlin cleats, timber brackets and seats, by the materials that meet. Ends that have one are skipped, ends left without one are counted with the reason. One chosen joint: connect_members.", connect_frame).plan_item(),
     propose("reinforce_members", "Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.", reinforce_members).plan_item(),
-    propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
@@ -4060,6 +4078,7 @@ mod tests {
         "query_relations",
         "query_topology",
         "check_layout",
+        "plan_rooms",
         "get_plan",
         "list_generators",
         "describe_generator",

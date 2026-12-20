@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Idinidiskonekta ang device o dulo ng run mula sa network. Pumili ng connector o dulo ng run.",
  "cmd.mep.browser": "Browser ng sistema",
  "cmd.mep.browser.desc": "Ipinapakita ang mga sistema, daloy at laki bawat run, mga device, at simpleng resulta ng pagsusuri.",
- "fe.cat.air_terminal": "Air terminal",
- "fe.cat.electrical": "Electrical device",
  "tool.conduit": "Tubo ng kable",
  "tool.terminal": "Terminal ng hangin",
  "tool.fixture": "Kabit ng tubero",

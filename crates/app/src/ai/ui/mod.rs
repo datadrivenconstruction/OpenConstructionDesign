@@ -2820,12 +2820,10 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
     let area = card::free_part(card::under_tabs(area));
     // above the row of scale chips
     let chips = crate::plan_hud::HUD_MARGIN + crate::plan_hud::CHIP_H + card::hud_lift(area);
-    egui::Area::new(egui::Id::new("ddc.ai.legend"))
-        .order(egui::Order::Middle)
-        .pivot(egui::Align2::LEFT_BOTTOM)
-        .fixed_pos(area.left_bottom() + egui::vec2(pad, -pad - chips))
-        .interactable(false)
-        .show(ctx, |ui| plan_card::legend(ui, &sh.theme, &sh.cat, &plan));
+    let corner = area.left_bottom() + egui::vec2(pad, -pad - chips);
+    ddc_ui::z::on_view(ctx, egui::Id::new("ddc.ai.legend"), egui::Align2::LEFT_BOTTOM, corner, area, |ui| {
+        plan_card::legend(ui, &sh.theme, &sh.cat, &plan);
+    });
     let before = preview::before_mode();
     let apply_off = draft_badge::apply_off(&app.ed, &facts, &plan);
     egui::Area::new(egui::Id::new("ddc.ai.ghostchip"))

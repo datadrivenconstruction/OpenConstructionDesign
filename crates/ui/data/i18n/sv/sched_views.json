@@ -1,7 +1,7 @@
 {
  "schv.browser": "Förteckningar",
  "schv.new": "+ Ny förteckning",
- "schv.new_tip": "Spara den öppna tabellfliken som förteckning i projektet",
+ "schv.new_tip": "Välj en kategori: dess förteckning öppnas i tabellen och blir kvar i projektet",
  "schv.row_tip": "Klicka för att öppna · dra till ett ritningsblad för att placera",
  "schv.default": "Förteckning",
  "schv.gone": "Förteckningen finns inte längre i projektet",

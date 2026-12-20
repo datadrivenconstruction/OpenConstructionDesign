@@ -6,7 +6,7 @@
 use super::sets::{Key, Marks};
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
-use crate::scene_ids::EXT_SOLID;
+use crate::scene_ids::{EXT_FREEFORM, EXT_SOLID};
 use crate::query::{self, Row};
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol};
@@ -182,6 +182,7 @@ pub fn sel_of(k: Key) -> Option<Sel> {
         "stair" => Sel::Ext(EXT_STAIR, k.id),
         "railing" => Sel::Ext(EXT_RAILING, k.id),
         "solid" => Sel::Ext(EXT_SOLID, k.id),
+        "freeform" => Sel::Ext(EXT_FREEFORM, k.id),
         "mass" => Sel::Mass(k.id),
         other => return crate::elem::by_table(other).and_then(|f| f.sel(k.id)),
     })
@@ -206,6 +207,7 @@ pub fn key_of_sel(s: Sel, door: impl Fn(i64) -> &'static str) -> Option<Key> {
         },
         Sel::Mass(id) => Key { cat: "mass", id },
         Sel::Ext(EXT_SOLID, id) => Key { cat: "solid", id },
+        Sel::Ext(EXT_FREEFORM, id) => Key { cat: "freeform", id },
         Sel::Ext(..) | Sel::Anno(_) => return None,
     })
 }
@@ -251,30 +253,49 @@ fn nums(pairs: [(&'static str, Option<f64>); 2]) -> Vec<(&'static str, f64)> {
         .collect()
 }
 
+/// Mass in kg of a member (volume times the density of its material); none without a density.
+fn weight(kg: Option<f64>) -> Option<(&'static str, f64)> {
+    kg.filter(|k| k.is_finite() && *k > 0.0).map(|k| ("weight", k))
+}
+
 fn extend(m: &Model, out: &mut Vec<Row>) {
-    let member = |table: &str, kind: &str| {
-        format!(
-            "SELECT e.id, e.level, t.name, q.volume, q.surface FROM {table} e
-             JOIN member_type t ON t.id=e.mtype
-             LEFT JOIN member_qty q ON q.kind='{kind}' AND q.ref=e.id ORDER BY e.id"
-        )
-    };
-    out.extend(sql_rows(m, &member("col", "column"), |r| {
-        let n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
-        Ok(row(
-            Sel::Body(BodyKind::Column, r.get(0)?),
-            "column",
-            r.get(1)?,
-            r.get(2)?,
-            String::new(),
-            n,
-        ))
-    }));
+    // the column's axis runs from its base on its level to its top on the top level (or its
+    // level), over to the top point when it leans: its length is that segment
+    out.extend(sql_rows(
+        m,
+        "SELECT e.id, e.level, t.name, q.volume, q.surface, q.volume*mt.density,
+            e.x, e.y, l.elevation + e.base_offset,
+            COALESCE(e.tx, e.x), COALESCE(e.ty, e.y), COALESCE(tl.elevation, l.elevation) + e.top_offset
+         FROM col e JOIN member_type t ON t.id=e.mtype
+         JOIN level l ON l.id=e.level
+         LEFT JOIN level tl ON tl.id=e.top_level
+         LEFT JOIN material mt ON mt.name=t.material
+         LEFT JOIN member_qty q ON q.kind='column' AND q.ref=e.id ORDER BY e.id",
+        |r| {
+            let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
+            let g = |i| r.get::<_, f64>(i);
+            let len = (g(9)? - g(6)?).hypot(g(10)? - g(7)?).hypot(g(11)? - g(8)?);
+            if len.is_finite() {
+                n.push(("length", len));
+            }
+            n.extend(weight(r.get(5)?));
+            Ok(row(
+                Sel::Body(BodyKind::Column, r.get(0)?),
+                "column",
+                r.get(1)?,
+                r.get(2)?,
+                String::new(),
+                n,
+            ))
+        },
+    ));
     out.extend(sql_rows(
         m,
         "SELECT e.id, e.level, t.name, q.volume, q.surface,
-            e.ax, e.ay, e.az, e.bx, e.by, e.bz, e.bulge, e.start_ext, e.end_ext
+            e.ax, e.ay, e.az, e.bx, e.by, e.bz, e.bulge, e.start_ext, e.end_ext,
+            q.volume*mt.density
          FROM beam e JOIN member_type t ON t.id=e.mtype
+         LEFT JOIN material mt ON mt.name=t.material
          LEFT JOIN member_qty q ON q.kind='beam' AND q.ref=e.id ORDER BY e.id",
         |r| {
             let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
@@ -286,6 +307,7 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
                 query::axis_len(a, b, 0.0) + g(12)? + g(13)?
             };
             n.push(("length", plan.hypot(g(10)? - g(7)?)));
+            n.extend(weight(r.get(14)?));
             Ok(row(
                 Sel::Body(BodyKind::Beam, r.get(0)?),
                 "beam",
@@ -406,6 +428,11 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
         "SELECT id, level, name FROM mass WHERE void=0 ORDER BY id",
         |r| Ok(row(Sel::Mass(r.get(0)?), "mass", r.get(1)?, String::new(), r.get(2)?, vec![])),
     ));
+    for (id, s) in m.freeforms(None).unwrap_or_default() {
+        let q = m.freeform_quantities(id).ok();
+        let n = nums([("volume", q.as_ref().map(|q| q.volume)), ("area", q.as_ref().map(|q| q.area))]);
+        out.push(row(Sel::Ext(EXT_FREEFORM, id), "freeform", s.level, s.material, s.name, n));
+    }
     out.extend(sql_rows(
         m,
         "SELECT id, coalesce(level, 0), category, name FROM mesh ORDER BY id",
@@ -778,6 +805,26 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
                 area: r.get::<_, Option<f64>>(3)?.unwrap_or(0.0),
             })
         }));
+    }
+    // solids and freeform shells carry their own material and measured body
+    out.extend(sql_rows(
+        m,
+        "SELECT e.id, e.material, q.volume, q.area FROM solid e JOIN solid_qty q ON q.solid=e.id
+         WHERE e.void=0 AND e.material<>''",
+        |r| {
+            Ok(ElemMaterial {
+                table: "solid",
+                id: r.get(0)?,
+                material: r.get(1)?,
+                volume: r.get::<_, Option<f64>>(2)?.unwrap_or(0.0),
+                area: r.get::<_, Option<f64>>(3)?.unwrap_or(0.0),
+            })
+        },
+    ));
+    for (id, s) in m.freeforms(None).unwrap_or_default() {
+        if let (false, Ok(q)) = (s.material.is_empty(), m.freeform_quantities(id)) {
+            out.push(ElemMaterial { table: "freeform", id, material: s.material, volume: q.volume, area: q.area });
+        }
     }
     // a wall's area is its face (length times height, openings out), as in the summary and the
     // elements table; the layer footprint stays in `wall_qty`

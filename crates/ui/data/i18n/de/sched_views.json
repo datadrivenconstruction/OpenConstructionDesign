@@ -1,7 +1,7 @@
 {
  "schv.browser": "Bauteillisten",
  "schv.new": "+ Neue Bauteilliste",
- "schv.new_tip": "Den offenen Tabellenreiter als Bauteilliste des Projekts speichern",
+ "schv.new_tip": "Kategorie wählen: Ihre Liste öffnet sich in der Tabelle und bleibt im Projekt",
  "schv.row_tip": "Klicken zum Öffnen · auf einen Plan ziehen zum Platzieren",
  "schv.default": "Bauteilliste",
  "schv.gone": "Diese Bauteilliste ist nicht mehr im Projekt",
