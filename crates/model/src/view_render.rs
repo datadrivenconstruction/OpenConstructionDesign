@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Camera and render settings of a view (realistic style): saved with the view's graphics,
+//! changed in one undoable step. The default writes nothing to the file.
+
+use serde_json::{json, Value as J};
+
+/// Where the sun stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SunSetting {
+    /// The sky chosen in the view bar (morning, noon, evening, overcast).
+    Sky,
+    /// A place and a moment: latitude and longitude in degrees, local date and hour.
+    Place {
+        lat: f64,
+        lon: f64,
+        date: String,
+        hour: f64,
+    },
+    /// Compass direction (0 north, clockwise) and height above the horizon, degrees.
+    Angle { azimuth: f64, altitude: f64 },
+}
+
+/// Quality of a still picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RenderPreset {
+    /// Fast: one sample, no extras.
+    Draft,
+    /// The view as it is set.
+    Presentation,
+    /// Every sample and extra, for export.
+    Final,
+}
+
+impl RenderPreset {
+    pub const ALL: [RenderPreset; 3] = [
+        RenderPreset::Draft,
+        RenderPreset::Presentation,
+        RenderPreset::Final,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            RenderPreset::Draft => "draft",
+            RenderPreset::Presentation => "presentation",
+            RenderPreset::Final => "final",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.key() == s)
+    }
+}
+
+/// Settings of a view; ranges in [`ViewRender::clamped`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct ViewRender {
+    /// Exposure compensation, stops.
+    pub ev: f64,
+    pub auto_exposure: bool,
+    /// White balance, kelvin.
+    pub white_k: f64,
+    /// Tone curve: "neutral", "filmic" or "aces".
+    pub curve: String,
+    pub contrast: f64,
+    pub saturation: f64,
+    pub vignette: f64,
+    /// Glow around bright light, 0 none, 1 as set by the quality.
+    pub bloom: f64,
+    pub sun_strength: f64,
+    pub sky_strength: f64,
+    /// Haze of the air: 2 very clear .. 10 hazy; `None` from the sky.
+    pub turbidity: Option<f64>,
+    pub sun: SunSetting,
+    /// Shadow softness: 1 the sun's own disc, larger softer.
+    pub shadow_softness: f64,
+    /// Occlusion in corners: reach and strength, 1 as set by the quality.
+    pub ao_radius: f64,
+    pub ao_strength: f64,
+    /// Lens focal length in mm on a full frame; `None` keeps the view's field of view.
+    pub focal_mm: Option<f64>,
+    /// Depth of field: focus distance in metres and f-number; `None` sharp everywhere.
+    pub dof: Option<(f64, f64)>,
+    /// Two-point perspective: vertical lines stay vertical.
+    pub vertical_correction: bool,
+    /// Glossy finishes and panes mirror the model on screen (where the quality offers it).
+    pub reflections: bool,
+    pub preset: RenderPreset,
+    /// Exported picture: pixels across and down, dots per inch written into it.
+    pub export_px: (u32, u32),
+    pub dpi: u32,
+}
+
+impl Default for ViewRender {
+    fn default() -> Self {
+        ViewRender {
+            ev: 0.0,
+            auto_exposure: true,
+            white_k: 6500.0,
+            curve: "neutral".into(),
+            contrast: 1.0,
+            saturation: 1.0,
+            vignette: 0.0,
+            bloom: 1.0,
+            sun_strength: 1.0,
+            sky_strength: 1.0,
+            turbidity: None,
+            sun: SunSetting::Sky,
+            shadow_softness: 1.0,
+            ao_radius: 1.0,
+            ao_strength: 1.0,
+            focal_mm: None,
+            dof: None,
+            vertical_correction: false,
+            reflections: true,
+            preset: RenderPreset::Presentation,
+            export_px: (1920, 1080),
+            dpi: 150,
+        }
+    }
+}
+
+const CURVES: [&str; 3] = ["neutral", "filmic", "aces"];
+
+fn fit(v: f64, lo: f64, hi: f64, def: f64) -> f64 {
+    if v.is_finite() {
+        v.clamp(lo, hi)
+    } else {
+        def
+    }
+}
+
+impl ViewRender {
+    /// Every value in its range, unknown words back to the default.
+    pub fn clamped(mut self) -> Self {
+        let d = ViewRender::default();
+        self.ev = fit(self.ev, -5.0, 5.0, d.ev);
+        self.white_k = fit(self.white_k, 2000.0, 12000.0, d.white_k);
+        if !CURVES.contains(&self.curve.as_str()) {
+            self.curve = d.curve;
+        }
+        self.contrast = fit(self.contrast, 0.5, 2.0, d.contrast);
+        self.saturation = fit(self.saturation, 0.0, 2.0, d.saturation);
+        self.vignette = fit(self.vignette, 0.0, 1.0, d.vignette);
+        self.bloom = fit(self.bloom, 0.0, 3.0, d.bloom);
+        self.sun_strength = fit(self.sun_strength, 0.0, 4.0, d.sun_strength);
+        self.sky_strength = fit(self.sky_strength, 0.0, 4.0, d.sky_strength);
+        self.turbidity = self
+            .turbidity
+            .filter(|t| t.is_finite())
+            .map(|t| t.clamp(1.7, 10.0));
+        self.sun = match self.sun {
+            SunSetting::Place {
+                lat,
+                lon,
+                date,
+                hour,
+            } => SunSetting::Place {
+                lat: fit(lat, -90.0, 90.0, 0.0),
+                lon: fit(lon, -180.0, 180.0, 0.0),
+                date,
+                hour: fit(hour, 0.0, 24.0, 12.0),
+            },
+            SunSetting::Angle { azimuth, altitude } => SunSetting::Angle {
+                azimuth: fit(azimuth, 0.0, 360.0, 180.0),
+                altitude: fit(altitude, -10.0, 90.0, 45.0),
+            },
+            s => s,
+        };
+        self.shadow_softness = fit(self.shadow_softness, 0.0, 8.0, d.shadow_softness);
+        self.ao_radius = fit(self.ao_radius, 0.25, 4.0, d.ao_radius);
+        self.ao_strength = fit(self.ao_strength, 0.0, 2.0, d.ao_strength);
+        self.focal_mm = self
+            .focal_mm
+            .filter(|f| f.is_finite())
+            .map(|f| f.clamp(12.0, 300.0));
+        self.dof = self
+            .dof
+            .filter(|(a, b)| a.is_finite() && b.is_finite())
+            .map(|(a, b)| (a.clamp(0.1, 1000.0), b.clamp(1.0, 32.0)));
+        self.export_px = (
+            self.export_px.0.clamp(64, 16384),
+            self.export_px.1.clamp(64, 16384),
+        );
+        self.dpi = self.dpi.clamp(36, 1200);
+        self
+    }
+
+    pub fn to_json(&self) -> J {
+        let sun = match &self.sun {
+            SunSetting::Sky => json!({"from": "sky"}),
+            SunSetting::Place {
+                lat,
+                lon,
+                date,
+                hour,
+            } => json!({"from": "place", "lat": lat, "lon": lon, "date": date, "hour": hour}),
+            SunSetting::Angle { azimuth, altitude } => {
+                json!({"from": "angle", "azimuth": azimuth, "altitude": altitude})
+            }
+        };
+        json!({
+            "ev": self.ev, "auto_exposure": self.auto_exposure, "white_k": self.white_k, "curve": self.curve,
+            "contrast": self.contrast, "saturation": self.saturation, "vignette": self.vignette, "bloom": self.bloom,
+            "sun_strength": self.sun_strength, "sky_strength": self.sky_strength, "turbidity": self.turbidity,
+            "sun": sun, "shadow_softness": self.shadow_softness, "ao_radius": self.ao_radius, "ao_strength": self.ao_strength,
+            "focal_mm": self.focal_mm, "dof": self.dof.map(|(f, n)| json!({"focus": f, "f_number": n})),
+            "vertical_correction": self.vertical_correction, "reflections": self.reflections, "preset": self.preset.key(),
+            "export": {"w": self.export_px.0, "h": self.export_px.1, "dpi": self.dpi},
+        })
+    }
+
+    /// Missing or broken values take their default.
+    pub fn from_json(j: &J) -> Self {
+        let d = ViewRender::default();
+        let f = |k: &str, def: f64| j[k].as_f64().unwrap_or(def);
+        let sun = &j["sun"];
+        let s = |k: &str, def: f64| sun[k].as_f64().unwrap_or(def);
+        ViewRender {
+            ev: f("ev", d.ev),
+            auto_exposure: j["auto_exposure"].as_bool().unwrap_or(d.auto_exposure),
+            white_k: f("white_k", d.white_k),
+            curve: j["curve"].as_str().unwrap_or(&d.curve).to_string(),
+            contrast: f("contrast", d.contrast),
+            saturation: f("saturation", d.saturation),
+            vignette: f("vignette", d.vignette),
+            bloom: f("bloom", d.bloom),
+            sun_strength: f("sun_strength", d.sun_strength),
+            sky_strength: f("sky_strength", d.sky_strength),
+            turbidity: j["turbidity"].as_f64(),
+            sun: match sun["from"].as_str() {
+                Some("place") => SunSetting::Place {
+                    lat: s("lat", 0.0),
+                    lon: s("lon", 0.0),
+                    date: sun["date"].as_str().unwrap_or("").to_string(),
+                    hour: s("hour", 12.0),
+                },
+                Some("angle") => SunSetting::Angle {
+                    azimuth: s("azimuth", 180.0),
+                    altitude: s("altitude", 45.0),
+                },
+                _ => SunSetting::Sky,
+            },
+            shadow_softness: f("shadow_softness", d.shadow_softness),
+            ao_radius: f("ao_radius", d.ao_radius),
+            ao_strength: f("ao_strength", d.ao_strength),
+            focal_mm: j["focal_mm"].as_f64(),
+            dof: j["dof"]["focus"]
+                .as_f64()
+                .zip(j["dof"]["f_number"].as_f64()),
+            vertical_correction: j["vertical_correction"].as_bool().unwrap_or(false),
+            reflections: j["reflections"].as_bool().unwrap_or(d.reflections),
+            preset: j["preset"]
+                .as_str()
+                .and_then(RenderPreset::parse)
+                .unwrap_or(d.preset),
+            export_px: (
+                j["export"]["w"]
+                    .as_u64()
+                    .map_or(d.export_px.0, |v| v.min(u64::from(u32::MAX)) as u32),
+                j["export"]["h"]
+                    .as_u64()
+                    .map_or(d.export_px.1, |v| v.min(u64::from(u32::MAX)) as u32),
+            ),
+            dpi: j["export"]["dpi"]
+                .as_u64()
+                .map_or(d.dpi, |v| v.min(u64::from(u32::MAX)) as u32),
+        }
+        .clamped()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_survive_the_file_and_stay_in_range() {
+        let r = ViewRender {
+            ev: 1.5,
+            curve: "aces".into(),
+            sun: SunSetting::Place {
+                lat: 52.5,
+                lon: 13.4,
+                date: "2026-06-21".into(),
+                hour: 18.5,
+            },
+            dof: Some((7.0, 2.8)),
+            focal_mm: Some(24.0),
+            vertical_correction: true,
+            reflections: false,
+            preset: RenderPreset::Final,
+            export_px: (3840, 2160),
+            dpi: 300,
+            ..ViewRender::default()
+        };
+        assert_eq!(ViewRender::from_json(&r.to_json()), r);
+        let wild = ViewRender::from_json(
+            &json!({"ev": 99, "curve": "x", "export": {"dpi": 1}, "sun": {"from": "angle", "altitude": 400}}),
+        );
+        assert_eq!(
+            (wild.ev, wild.curve.as_str(), wild.dpi),
+            (5.0, "neutral", 36)
+        );
+        assert_eq!(
+            wild.sun,
+            SunSetting::Angle {
+                azimuth: 180.0,
+                altitude: 90.0
+            }
+        );
+        assert_eq!(ViewRender::from_json(&J::Null), ViewRender::default());
+    }
+}

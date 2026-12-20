@@ -538,6 +538,18 @@ mod foliage_tests {
 
     /// The accumulation path's entry points are there, the realistic faces leave the tone curve
     /// to the frame output on it, and the noise of occlusion and soft shadows turns per sample.
+    /// A sample that is not a number (or infinite) never enters the running mean of a still
+    /// frame: it would stay there for good and the bloom would spread it into a black patch.
+    #[test]
+    fn a_sample_that_is_not_a_number_stays_out_of_the_mean() {
+        let post = include_str!("post.wgsl");
+        let r = &post[post.find("fn fs_resolve(").unwrap()..];
+        let r = &r[..r.find("fn finite4(").unwrap()];
+        let (guard, blend) = (r.find("if (!finite4(c))").expect("the sample is checked"), r.find("mix(prev, c,").unwrap());
+        assert!(guard < blend && r.contains("if (!finite4(prev))"), "checked before it is blended");
+        assert!(post.contains("bitcast<vec4<u32>>(v) & vec4<u32>(0x7f800000u)"), "by the exponent bits, which no compiler folds away");
+    }
+
     #[test]
     fn accumulation_path_shaders_are_in_place() {
         let src = format!("{}\n{}", include_str!("common.wgsl"), include_str!("post.wgsl"));
@@ -614,8 +626,10 @@ mod foliage_tests {
         assert!(!fs.contains("vec3<f32>(0.93, 0.96, 1.0)"), "no private sky colour");
         let real = include_str!("realistic.wgsl");
         let fr = &real[real.find("fn fs_real").unwrap()..];
-        assert!(fr.contains("tone_neutral(c * u.tone.x)") && fr.contains("sky_dir(r)") && fr.contains("sky_ambient(n)"));
+        assert!(fr.contains("tone_out(c * u.tone.x") && fr.contains("sky_dir(r)") && fr.contains("sky_ambient(n)"));
         let common = include_str!("common.wgsl");
+        // without picture settings of the view the realistic style takes the neutral curve alone
+        assert!(common.contains("if (u.grade[1].w < 0.5) { return tone_neutral(c0); }"));
         for f in ["fn tone_neutral(", "fn tone_filmic(", "fn sky_ambient(", "fn sky_dir(", "fn haze("] {
             assert!(common.contains(f), "{f}");
         }

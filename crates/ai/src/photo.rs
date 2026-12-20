@@ -76,6 +76,9 @@ category) and the edge image are binding. Do not add, remove or move walls, door
 floors. You may invent surface materials, light, sky, planting and people, but not structure.",
         order.join(", ")
     );
+    if req.inputs.iter().any(|x| x.role == "beauty") {
+        p.push_str(" Keep the overall brightness and exposure of the beauty image.");
+    }
     let style = req.style.trim();
     if !style.is_empty() {
         p.push_str(" Style wishes: ");
@@ -197,6 +200,10 @@ mod tests {
         let at: Vec<usize> = ROLES.iter().map(|r| p.find(&format!("is the {r}")).unwrap()).collect();
         assert!(at.windows(2).all(|w| w[0] < w[1]));
         assert!(p.contains("Do not add, remove or move"));
+        assert!(p.contains("exposure of the beauty image"));
+        let mut r = req();
+        r.inputs.retain(|x| x.role != "beauty");
+        assert!(!prompt(&r).contains("beauty"), "no word of an image that is not sent");
     }
 
     #[test]

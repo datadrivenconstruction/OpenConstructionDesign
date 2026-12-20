@@ -223,6 +223,8 @@ fn rebase_gfx(base: &ViewGfx, draft: &ViewGfx, stored: &ViewGfx, typed: bool) ->
         categories,
         filters,
         range,
+        // not edited here: the model's
+        render: stored.render.clone(),
     };
     (g, c1 || c2 || c3 || c4 || c5)
 }
