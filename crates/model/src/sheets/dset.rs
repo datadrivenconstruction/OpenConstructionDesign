@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use rusqlite::types::Value;
 
 use super::*;
-use crate::{AnnoShape, AnnoView, GridSpec, SectionSpec, TagCat, TagSpec};
+use crate::{AnnoShape, AnnoView, GridSpec, SectionSpec, TagCat, TagSpec, View3dSpec};
 
 /// Sheet field holding the stable key of a generated sheet.
 pub const DSET_FIELD: &str = "dset";
@@ -559,9 +559,10 @@ fn axis_lines(lines: &[(f64, f64)]) -> Vec<f64> {
 }
 
 /// Viewports of an earlier run are updated in order (their ids stay); extras go, new ones add.
-fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64]) -> Result<(), Error> {
+fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64], extra: Option<ViewportDef>) -> Result<(), Error> {
     let old = m.viewports(id)?;
-    for (k, v) in sh.viewports.iter().enumerate() {
+    let mut defs: Vec<ViewportDef> = vec![];
+    for v in &sh.viewports {
         let view = match v.view {
             DsetRef::Plan { level, cut } => ViewRef::Plan { level, cut },
             DsetRef::Def(i) => ViewRef::View(
@@ -570,23 +571,26 @@ fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64]) -> Result<
                     .ok_or_else(|| Error::Invalid(format!("drawing set: no view {i}")))?,
             ),
         };
-        let def = ViewportDef {
+        defs.push(ViewportDef {
             sheet: id,
             view,
             scale: v.scale,
             center: v.center,
             crop: v.crop,
             title: v.title.clone(),
-        };
+        });
+    }
+    defs.extend(extra.map(|e| ViewportDef { sheet: id, ..e }));
+    for (k, def) in defs.iter().enumerate() {
         match old.get(k) {
-            Some((_, d)) if *d == def => {}
-            Some((vid, _)) => m.update_viewport(*vid, &def)?,
+            Some((_, d)) if d == def => {}
+            Some((vid, _)) => m.update_viewport(*vid, def)?,
             None => {
-                m.add_viewport(&def)?;
+                m.add_viewport(def)?;
             }
         }
     }
-    for (vid, _) in old.iter().skip(sh.viewports.len()) {
+    for (vid, _) in old.iter().skip(defs.len()) {
         m.delete_viewport(*vid)?;
     }
     Ok(())
@@ -608,11 +612,12 @@ impl Model {
         views: &[SectionSpec],
         dims: &[(usize, AnnoShape)],
         sh: &DsetSheet,
+        iso: Option<(&View3dSpec, (f64, f64), &str)>,
     ) -> Result<i64, Error> {
         if key.trim().is_empty() {
             return Err(Error::Invalid("assembly sheet: no elements".into()));
         }
-        self.step(|m| apply_assembly(m, key, scale, views, dims, sh)).map(|(v, _)| v)
+        self.step(|m| apply_assembly(m, key, scale, views, dims, sh, iso)).map(|(v, _)| v)
     }
 }
 
@@ -623,6 +628,7 @@ fn apply_assembly(
     views: &[SectionSpec],
     dims: &[(usize, AnnoShape)],
     sh: &DsetSheet,
+    iso: Option<(&View3dSpec, (f64, f64), &str)>,
 ) -> Result<i64, Error> {
     let have = m.view_defs()?;
     let mut ids = vec![];
@@ -675,7 +681,23 @@ fn apply_assembly(
             m.add_sheet(&def)?
         }
     };
-    place_views(m, id, sh, &ids)?;
+    let extra = match iso {
+        Some((spec, center, title)) => {
+            let at = m.view3ds()?.into_iter().find(|(_, s)| s.name == spec.name);
+            let v3 = match at {
+                Some((v3, s)) => {
+                    if s != *spec {
+                        m.update_view3d(v3, spec)?;
+                    }
+                    v3
+                }
+                None => m.add_view3d(spec)?,
+            };
+            Some(ViewportDef { sheet: id, view: ViewRef::View3d(v3), scale, center, crop: None, title: title.to_string() })
+        }
+        None => None,
+    };
+    place_views(m, id, sh, &ids, extra)?;
     for (sid, _) in m.schedule_places(id)? {
         m.delete_schedule_place(sid)?;
     }

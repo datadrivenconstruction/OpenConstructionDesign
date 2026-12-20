@@ -82,7 +82,7 @@ pub use dset_audit::{audit_set, audit_tables, AuditReport, Finding, FINDINGS};
 pub use dset_callout::Callout;
 pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
 pub use assembly::{
-    assembly_key, family_keys, make_assembly_sheet, parse_assembly_key, plan_assembly, AssemblyOptions, AssemblyPlan, PARTS as ASSEMBLY_PARTS,
+    assembly_key, family_keys, make_assembly_sheet, parse_assembly_key, plan_assembly, AssemblyIso, AssemblyOptions, AssemblyPlan, PARTS as ASSEMBLY_PARTS,
 };
 pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;

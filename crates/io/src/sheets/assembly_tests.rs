@@ -54,7 +54,7 @@ fn a_wall_gets_four_views_dimensions_a_parts_list_and_fits_its_paper() {
     assert_eq!(m.sheet(id).unwrap().paper, p.paper);
     assert_eq!(m.sheet(id).unwrap().fields.get(ddc_model::ASSEMBLY_FIELD), Some(&p.key));
     assert!(!m.sheet(id).unwrap().fields.contains_key(ddc_model::DSET_FIELD), "a drawing set run must not take it");
-    assert_eq!(m.viewports(id).unwrap().len(), 4);
+    assert_eq!(m.viewports(id).unwrap().len(), 5, "plan, two elevations, section and the 3D view");
     let kinds: Vec<ViewKind> = m.view_defs().unwrap().into_iter().map(|v| v.1.kind).collect();
     assert_eq!(kinds.iter().filter(|k| **k == ViewKind::Elevation).count(), 2);
     assert_eq!(kinds.iter().filter(|k| **k == ViewKind::Section).count(), 1);
@@ -109,6 +109,7 @@ fn made_again_it_is_updated_in_place_and_one_undo_takes_it_away() {
     for (vid, _) in m.view_defs().unwrap().into_iter().rev().take(3) {
         assert_eq!(m.annos(ddc_model::AnnoView::Section(vid)).unwrap().len(), 2, "no dimension twice");
     }
+    assert_eq!(m.view3ds().unwrap().len(), 1, "the 3D view is the same one");
     m.undo().unwrap();
     assert_eq!(m.sheets().unwrap().len(), sheets, "the second run was one step");
     m.undo().unwrap();
@@ -154,4 +155,70 @@ fn any_kind_of_element_the_model_can_measure_gets_a_sheet() {
         let r = make_assembly_sheet(&mut m, &[k], &AssemblyOptions::default(), &ctx);
         assert!(r.is_ok(), "{table}: {:?}", r.err());
     }
+}
+
+/// The element a drawing primitive belongs to, where it belongs to a wall or a body.
+fn owner(p: &ddc_model::ViewPrim) -> Option<(String, i64)> {
+    use ddc_model::ViewPrim::{Cut, Edge, SectionCut};
+    match p {
+        Cut { wall, .. } => Some(("wall".into(), *wall)),
+        Edge { table, element, .. } | SectionCut { table, element, .. } => Some((table.to_string(), *element)),
+        _ => None,
+    }
+}
+
+#[test]
+fn every_view_shows_only_the_chosen_elements_and_the_plan_is_dimensioned() {
+    let (mut m, _) = building(1).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let wall = ids(&m, "wall")[0].clone();
+    let (id, _) = make_assembly_sheet(&mut m, &[wall.clone()], &AssemblyOptions::default(), &ctx).unwrap();
+    let plain = m.add_sheet(&ddc_model::SheetDef::new("Z-1", "Plain")).unwrap();
+    let vps = m.viewports(id).unwrap();
+    assert!(matches!(vps[4].1.view, ddc_model::ViewRef::View3d(_)), "the 3D view is the last");
+    for (_, v) in &vps {
+        let d = super::set::view_drawing(&m, v).unwrap();
+        assert!(!d.prims.is_empty(), "{:?} draws nothing", v.view);
+        for p in &d.prims {
+            if let Some(o) = owner(p) {
+                assert_eq!(o, wall, "{:?} shows {o:?}", v.view);
+            }
+        }
+        // the same view on a sheet that is not an assembly shows the building
+        if matches!(v.view, ddc_model::ViewRef::Plan { .. }) {
+            let whole = super::set::view_drawing(&m, &ddc_model::ViewportDef { sheet: plain, ..v.clone() }).unwrap();
+            let who: std::collections::BTreeSet<_> = whole.prims.iter().filter_map(owner).collect();
+            assert!(who.len() > 1, "{who:?}");
+            let dims: Vec<f64> = d
+                .prims
+                .iter()
+                .filter_map(|p| match p {
+                    ddc_model::ViewPrim::Dim { chain: 1, value, .. } => Some(*value),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(dims.len(), 2, "width and depth of the element: {dims:?}");
+            assert!(dims.iter().all(|v| *v > 0.0));
+        }
+    }
+}
+
+#[test]
+fn the_3d_view_is_drawn_of_the_elements_alone_and_fitted_on_the_paper() {
+    let (mut m, _) = building(1).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let wall = ids(&m, "wall")[0].clone();
+    let p = plan_assembly(&m, &[wall.clone()], &AssemblyOptions::default(), &ctx).unwrap();
+    let iso = p.iso.as_ref().expect("a wall draws in 3D");
+    let all: std::collections::BTreeSet<ElKey> = ids(&m, "wall").into_iter().collect();
+    let one = m.draw_view3d_spec(&iso.spec, Some(&[wall.clone()].into_iter().collect())).unwrap();
+    let every = m.draw_view3d_spec(&iso.spec, Some(&all)).unwrap();
+    assert!(every.prims.len() > one.prims.len() && !one.prims.is_empty());
+    let (id, _) = make_assembly_sheet(&mut m, &[wall], &AssemblyOptions::default(), &ctx).unwrap();
+    let c = compose_sheet(&m, id, &ctx).unwrap();
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    let views = c.placed.iter().filter(|p| matches!(p.kind, super::set::PlacedKind::Viewport(_))).count();
+    assert_eq!(views, 5, "plan, two elevations, section and the 3D view");
 }

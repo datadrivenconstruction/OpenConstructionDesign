@@ -9,7 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ddc_model::{
-    AnnoShape, DsetRef, DsetSchedule, DsetSheet, DsetViewport, ElKey, Model, SectionSpec, SheetDef, ViewKind, SCALES,
+    AnnoShape, DsetRef, DsetSchedule, DsetSheet, DsetViewport, ElKey, Model, SectionSpec, SheetDef, Side, ViewKind, ViewPrim,
+    View3dCamera, View3dSpec, SCALES,
 };
 
 use super::dset::Foot;
@@ -36,6 +37,9 @@ const TITLE_MM: f64 = 9.0;
 /// face is in view.
 const EDGE: f64 = 0.01;
 const LB: f64 = 2.204_622_621_8;
+/// The eye of the isometric view: from the south-west, down at the angle of the true isometric.
+const ISO_YAW: f64 = -3.0 * std::f64::consts::FRAC_PI_4;
+const ISO_PITCH: f64 = 0.615_479_708_670_387_4;
 
 fn me(e: ddc_model::Error) -> SheetError {
     SheetError(e.to_string())
@@ -75,7 +79,19 @@ pub struct AssemblyPlan {
     pub sheet: DsetSheet,
     /// Rows of the parts list.
     pub parts: usize,
+    /// The 3D view of the elements, where the sheet's centre and its title are: the isometric
+    /// drawing beside the others, `None` where the elements draw no lines in 3D.
+    pub iso: Option<AssemblyIso>,
     pub warnings: Vec<String>,
+}
+
+/// The isometric view of an assembly sheet.
+#[derive(Clone, Debug)]
+pub struct AssemblyIso {
+    pub spec: View3dSpec,
+    /// Centre of the drawing on the sheet, mm.
+    pub center: (f64, f64),
+    pub title: String,
 }
 
 /// `wall.12,comp.3`: the elements sorted and without repeats.
@@ -101,6 +117,26 @@ pub fn parse_assembly_key(s: &str) -> Result<Vec<ElKey>, SheetError> {
     }
     let set: BTreeSet<ElKey> = out.into_iter().collect();
     Ok(set.into_iter().collect())
+}
+
+/// The elements an assembly sheet was made for; `None` for any other sheet.
+pub(super) fn sheet_elements(m: &Model, sheet: i64) -> Result<Option<BTreeSet<ElKey>>, SheetError> {
+    // a sheet that is not in the model yet (a plan being fitted) has no such field
+    let Ok(def) = m.sheet(sheet) else { return Ok(None) };
+    let Some(key) = def.fields.get(ddc_model::ASSEMBLY_FIELD) else { return Ok(None) };
+    Ok(parse_assembly_key(key).ok().map(|k| k.into_iter().collect()))
+}
+
+/// The overall dimensions of a plan drawn within `bb`: its width below and its depth beside.
+pub(super) fn overall_dims(bb: [f64; 4]) -> Vec<ViewPrim> {
+    let [x0, y0, x1, y1] = bb;
+    if !(x1 > x0 && y1 > y0) {
+        return vec![];
+    }
+    vec![
+        ViewPrim::Dim { side: Side::South, chain: 1, a: (x0, y0), b: (x1, y0), value: x1 - x0 },
+        ViewPrim::Dim { side: Side::West, chain: 1, a: (x0, y0), b: (x0, y1), value: y1 - y0 },
+    ]
 }
 
 /// Instances of the component family `name`; an error where there are none.
@@ -243,14 +279,42 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
     let pkey = format!("{PARTS}{key}");
     let table = parts_table(m, &key, ctx)?;
     let parts = table.rows.len();
-    // plan, south elevation, east elevation, section: width and height of what each shows, m
-    let shown = [(w, d), (w, h), (d, h), (w, h)];
+    let tag = match keys.len() {
+        1 => format!("{}.{}", keys[0].0, keys[0].1),
+        n => format!("{}.{}+{}", keys[0].0, keys[0].1, n - 1),
+    };
+    // the isometric view, drawn of the elements alone: its size on the paper is known before it is saved
+    let only: BTreeSet<ElKey> = keys.iter().cloned().collect();
+    let iso_spec = View3dSpec {
+        name: format!("{tag} 3D"),
+        camera: View3dCamera {
+            target: [(x0 + x1) / 2.0, (y0 + y1) / 2.0, mid],
+            yaw: ISO_YAW,
+            pitch: ISO_PITCH,
+            distance: 4.0 * biggest,
+            ortho: true,
+            ..View3dCamera::default()
+        },
+        style: "hidden_line".into(),
+        ..View3dSpec::default()
+    };
+    let iso_box = m
+        .draw_view3d_spec(&iso_spec, Some(&only))
+        .ok()
+        .map(|d| d.bbox)
+        .filter(|b| b.iter().all(|v| v.is_finite()) && b[2] > b[0] && b[3] > b[1]);
+    // plan, south elevation, east elevation, section, isometric: width and height of what each
+    // shows, m, and the room kept around it where it is not the dimension room
+    let mut shown: Vec<(f64, f64, Option<f64>)> = vec![(w, d, None), (w, h, None), (d, h, None), (w, h, None)];
+    if let Some(b) = iso_box {
+        shown.push((b[2] - b[0], b[3] - b[1], Some(0.05 * biggest)));
+    }
     let pad_at = |s: f64| (0.1 * biggest).max(DIM_MM * s / 1000.0);
     let feet_at = |s: f64| -> Vec<Foot> {
-        let pad = pad_at(s);
         shown
             .iter()
-            .map(|(a, b)| {
+            .map(|(a, b, own)| {
+                let pad = own.unwrap_or_else(|| pad_at(s));
                 let (pw, ph) = ((a + 2.0 * pad) * 1000.0 / s, (b + 2.0 * pad) * 1000.0 / s);
                 Foot { l: pw / 2.0 + SIDE_MM, r: pw / 2.0 + SIDE_MM, b: ph / 2.0 + TITLE_MM, t: ph / 2.0 + SIDE_MM }
             })
@@ -290,10 +354,6 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
     };
 
     let pad = pad_at(scale);
-    let tag = match keys.len() {
-        1 => format!("{}.{}", keys[0].0, keys[0].1),
-        n => format!("{}.{}+{}", keys[0].0, keys[0].1, n - 1),
-    };
     let section = |name: &str, a: (f64, f64), b: (f64, f64), depth: f64, kind: ViewKind| SectionSpec {
         kind,
         name: format!("{tag} {name}"),
@@ -336,7 +396,11 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
         viewports,
         schedules: vec![DsetSchedule { key: pkey, pos, max_h: 0.0 }],
     };
-    Ok(AssemblyPlan { key, views, dims, scale, paper, sheet, parts, warnings: vec![] })
+    let iso = iso_box.and_then(|_| {
+        let center = page.views.iter().find(|v| v.0 == 4)?.1;
+        Some(AssemblyIso { spec: iso_spec, center, title: text("asm.iso") })
+    });
+    Ok(AssemblyPlan { key, views, dims, scale, paper, sheet, parts, iso, warnings: vec![] })
 }
 
 /// Makes the sheet in the model as one undo step (made again for the same elements, it is
@@ -348,6 +412,6 @@ pub fn make_assembly_sheet(
     ctx: &Ctx,
 ) -> Result<(i64, AssemblyPlan), SheetError> {
     let p = plan_assembly(m, keys, opt, ctx)?;
-    let id = m.apply_assembly_sheet(&p.key, p.scale, &p.views, &p.dims, &p.sheet).map_err(me)?;
+    let id = m.apply_assembly_sheet(&p.key, p.scale, &p.views, &p.dims, &p.sheet, p.iso.as_ref().map(|i| (&i.spec, i.center, i.title.as_str()))).map_err(me)?;
     Ok((id, p))
 }

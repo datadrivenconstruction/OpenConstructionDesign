@@ -1,0 +1,12 @@
+size 1600x1000
+scale 1
+click-demo wall
+frames 6
+shot selected.png
+run view.assembly_sheet
+frames 6
+wait 3
+open-sheet 1
+wait 3
+frames 8
+shot sheet.png
