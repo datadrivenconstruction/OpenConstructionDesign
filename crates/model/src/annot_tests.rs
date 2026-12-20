@@ -402,3 +402,20 @@ fn frame_only_level_gets_grid_axis_chains() {
     let west = v.count(|p| matches!(p, ViewPrim::Dim { side: crate::views::Side::West, chain: 1, .. }));
     assert_eq!(west, 2);
 }
+
+/// Auto dimensions of a frame-only level are the grid chains: bays, then first to last.
+#[test]
+fn auto_dimension_of_a_frame_only_level_chains_the_grid() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    for i in 0..4 {
+        let x = 6.0 * i as f64;
+        m.add_grid(&crate::GridSpec::line(&format!("{}", i + 1), (x, -2.0), (x, 8.0))).unwrap();
+    }
+    for (k, y) in [("A", 0.0), ("B", 6.0)] {
+        m.add_grid(&crate::GridSpec::line(k, (-2.0, y), (20.0, y))).unwrap();
+    }
+    let ids = m.auto_dimension(lv).unwrap();
+    assert_eq!(ids.len(), 3 + 1 + 1, "three bays, the span, one bay across");
+    assert_eq!(values(&m, lv), vec![(1, 6.0), (1, 6.0), (1, 6.0), (1, 6.0), (2, 18.0)]);
+}

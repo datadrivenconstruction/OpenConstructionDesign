@@ -6,7 +6,7 @@
 use super::sets::{Key, Marks};
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
-use crate::scene_ids::EXT_SOLID;
+use crate::scene_ids::{EXT_FREEFORM, EXT_SOLID};
 use crate::query::{self, Row};
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol};
@@ -182,6 +182,7 @@ pub fn sel_of(k: Key) -> Option<Sel> {
         "stair" => Sel::Ext(EXT_STAIR, k.id),
         "railing" => Sel::Ext(EXT_RAILING, k.id),
         "solid" => Sel::Ext(EXT_SOLID, k.id),
+        "freeform" => Sel::Ext(EXT_FREEFORM, k.id),
         "mass" => Sel::Mass(k.id),
         other => return crate::elem::by_table(other).and_then(|f| f.sel(k.id)),
     })
@@ -206,6 +207,7 @@ pub fn key_of_sel(s: Sel, door: impl Fn(i64) -> &'static str) -> Option<Key> {
         },
         Sel::Mass(id) => Key { cat: "mass", id },
         Sel::Ext(EXT_SOLID, id) => Key { cat: "solid", id },
+        Sel::Ext(EXT_FREEFORM, id) => Key { cat: "freeform", id },
         Sel::Ext(..) | Sel::Anno(_) => return None,
     })
 }
@@ -406,6 +408,11 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
         "SELECT id, level, name FROM mass WHERE void=0 ORDER BY id",
         |r| Ok(row(Sel::Mass(r.get(0)?), "mass", r.get(1)?, String::new(), r.get(2)?, vec![])),
     ));
+    for (id, s) in m.freeforms(None).unwrap_or_default() {
+        let q = m.freeform_quantities(id).ok();
+        let n = nums([("volume", q.as_ref().map(|q| q.volume)), ("area", q.as_ref().map(|q| q.area))]);
+        out.push(row(Sel::Ext(EXT_FREEFORM, id), "freeform", s.level, s.material, s.name, n));
+    }
     out.extend(sql_rows(
         m,
         "SELECT id, coalesce(level, 0), category, name FROM mesh ORDER BY id",
@@ -772,6 +779,26 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
                 area: r.get::<_, Option<f64>>(3)?.unwrap_or(0.0),
             })
         }));
+    }
+    // solids and freeform shells carry their own material and measured body
+    out.extend(sql_rows(
+        m,
+        "SELECT e.id, e.material, q.volume, q.area FROM solid e JOIN solid_qty q ON q.solid=e.id
+         WHERE e.void=0 AND e.material<>''",
+        |r| {
+            Ok(ElemMaterial {
+                table: "solid",
+                id: r.get(0)?,
+                material: r.get(1)?,
+                volume: r.get::<_, Option<f64>>(2)?.unwrap_or(0.0),
+                area: r.get::<_, Option<f64>>(3)?.unwrap_or(0.0),
+            })
+        },
+    ));
+    for (id, s) in m.freeforms(None).unwrap_or_default() {
+        if let (false, Ok(q)) = (s.material.is_empty(), m.freeform_quantities(id)) {
+            out.push(ElemMaterial { table: "freeform", id, material: s.material, volume: q.volume, area: q.area });
+        }
     }
     // a wall's area is its face (length times height, openings out), as in the summary and the
     // elements table; the layer footprint stays in `wall_qty`

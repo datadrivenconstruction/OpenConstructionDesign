@@ -694,8 +694,13 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
                 made.push(m.add_level(&name.replace("{n}", &n), z + step * k as f64)?);
             }
             let clip = m.clip_copy_at(rows, base)?;
-            m.clip_paste_levels(&clip, &made)?;
-            vec![]
+            let rep = m.clip_paste_levels(&clip, &made)?;
+            // the new levels and every pasted copy are what this step created
+            let copies = rep.created.iter().filter_map(|(t, id)| {
+                let t = super::sets::norm_cat(cat_of_table(t)).map(super::sets::table_of)?;
+                (!t.is_empty()).then_some((t, *id))
+            });
+            return Ok(made.iter().map(|l| ("level", *l)).chain(copies).collect());
         }
         ModifyAct::Group { name } => {
             let items = m.group_expand(rows)?;
