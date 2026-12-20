@@ -308,4 +308,6 @@ pub fn stored(m: &ddc_model::Model) -> Result<Option<(String, String)>, String> 
 #[cfg(test)]
 mod conformance;
 #[cfg(test)]
+mod ifc_tests;
+#[cfg(test)]
 mod tests;

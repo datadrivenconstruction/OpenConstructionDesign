@@ -9,7 +9,7 @@ use super::schema_table::CLASSES;
 /// Attribute names of the whole supertype chain, ancestors first (IFC4X3 spelling and order,
 /// which IFC4 and IFC2X3 files follow for the classes they share).
 pub fn schema_attr_names(class: &str) -> Vec<&'static str> {
-    entity(class).map(|e| e.attrs.split(';').collect()).unwrap_or_default()
+    entity(class).map(|e| e.attrs.split(';').filter(|a| !a.is_empty()).collect()).unwrap_or_default()
 }
 
 /// Whether `class` is `ancestor` or a subtype of it (upper case names).

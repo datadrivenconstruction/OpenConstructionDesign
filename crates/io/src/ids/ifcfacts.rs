@@ -579,7 +579,7 @@ impl<'a> Rd<'a> {
         }
         e.label = match self.text_arg(id, "Name") {
             Some(n) => n,
-            None => format!("{} #{id}", entity),
+            None => format!("{entity} #{id}"),
         };
         if let Some(t) = self.type_of.get(&id) {
             self.type_psets(*t, &mut e.props);

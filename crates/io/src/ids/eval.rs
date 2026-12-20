@@ -94,8 +94,10 @@ fn bool_of(s: &str) -> Option<bool> {
     }
 }
 
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= TOL * a.abs().max(b.abs()).max(1.0)
+/// IDS 1.0 equality of reals: within `TOL` of the wanted value, relative plus absolute.
+fn close(want: f64, got: f64) -> bool {
+    let tol = TOL * want.abs() + TOL;
+    (want - got).abs() <= tol * (1.0 + 1e-9)
 }
 
 /// An IDS integer: digits with an optional sign, no point or exponent.
@@ -154,9 +156,9 @@ fn restr_holds(r: &Restr, v: &Fv, ci: bool, loose: bool) -> bool {
             return false;
         }
         let Some(x) = num(&v.text) else { return false };
-        let eps = TOL * x.abs().max(1.0);
-        if r.min_inc.is_some_and(|b| x < b - eps)
-            || r.max_inc.is_some_and(|b| x > b + eps)
+        // bounds are exact: only equality has a tolerance
+        if r.min_inc.is_some_and(|b| x < b)
+            || r.max_inc.is_some_and(|b| x > b)
             || r.min_exc.is_some_and(|b| x <= b)
             || r.max_exc.is_some_and(|b| x >= b)
         {
