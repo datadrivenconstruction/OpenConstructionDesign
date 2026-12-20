@@ -1,0 +1,35 @@
+size 1366x900
+run help.sample
+quiet
+frames 8
+run view.3d
+frames 8
+tap 323,790
+frames 2
+run view.style_realistic
+run view.gfx_balanced
+sky evening
+cam 21.7,11.0,1.2 6,4.5,4
+frames 30
+shot low-022.png
+cam 12.5,20.2,1.2 6,4.5,4
+frames 30
+shot low-067.png
+cam -0.5,20.2,1.2 6,4.5,4
+frames 30
+shot low-112.png
+cam -9.7,11.0,1.2 6,4.5,4
+frames 30
+shot low-157.png
+cam -9.7,-2.0,1.2 6,4.5,4
+frames 30
+shot low-202.png
+cam -0.5,-11.2,1.2 6,4.5,4
+frames 30
+shot low-247.png
+cam 12.5,-11.2,1.2 6,4.5,4
+frames 30
+shot low-292.png
+cam 21.7,-2.0,1.2 6,4.5,4
+frames 30
+shot low-337.png

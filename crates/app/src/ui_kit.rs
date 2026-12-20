@@ -293,6 +293,16 @@ fn cell<R>(
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
     let h = row_h(ui);
+    cell_h(ui, w, h, layout, add)
+}
+
+fn cell_h<R>(
+    ui: &mut egui::Ui,
+    w: f32,
+    h: f32,
+    layout: egui::Layout,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
     ui.allocate_ui_with_layout(egui::vec2(w, h), layout, |ui| {
         ui.set_min_width(w);
         ui.set_max_width(w);
@@ -340,6 +350,19 @@ pub(crate) fn key_log_id() -> egui::Id {
     egui::Id::new("ddc.kv.keys")
 }
 
+thread_local! {
+    static WRAP_KEYS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Rows drawn in `add` wrap a label too long for the key column onto more lines (the row grows)
+/// instead of cutting it.
+pub fn wrapping_keys<R>(add: impl FnOnce() -> R) -> R {
+    let was = WRAP_KEYS.with(|w| w.replace(true));
+    let out = add();
+    WRAP_KEYS.with(|w| w.set(was));
+    out
+}
+
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
 fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
     key_spill(ui, k, 0.0)
@@ -350,12 +373,21 @@ fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
 fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
-    cell(
+    let mut g = key_galley(ui, k, w + spill.max(0.0), c);
+    if g.elided && WRAP_KEYS.with(|x| x.get()) {
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let shown = ddc_ui::rtl::display(k).into_owned();
+        let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, c));
+        job.wrap = egui::text::TextWrapping::wrap_at_width(w);
+        g = ui.fonts(|f| f.layout_job(job));
+    }
+    let h = row_h(ui).max(g.size().y);
+    cell_h(
         ui,
         w,
+        h,
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            let g = key_galley(ui, k, w + spill.max(0.0), c);
             let elided = g.elided;
             #[cfg(test)]
             let rows = g.rows.len();
@@ -1527,6 +1559,38 @@ mod tests {
                 assert!(g.size().x <= w + 0.5, "{k}");
             }
         });
+    }
+
+    /// The camera and render labels are never cut, in any language, at the narrowest key column:
+    /// a long one wraps onto more lines inside the column.
+    #[test]
+    fn render_settings_labels_wrap_whole_in_every_language() {
+        let en: serde_json::Value = serde_json::from_str(include_str!("../../ui/data/i18n/en/render_pro.json")).unwrap();
+        let keys: Vec<String> = en
+            .as_object()
+            .unwrap()
+            .keys()
+            .filter(|k| k.matches('.').count() == 1 && !k.ends_with("_tip"))
+            .cloned()
+            .collect();
+        assert!(keys.iter().any(|k| k == "render_pro.vertical"));
+        for lang in ddc_ui::i18n::Lang::ALL {
+            with_ui(|ui| {
+                let w = key_col_w(0.0);
+                ui.data_mut(|d| d.insert_temp(egui::Id::new("ddc.props.key_w"), w));
+                ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
+                wrapping_keys(|| {
+                    for k in &keys {
+                        key(ui, &crate::tr_locale(lang.code(), k, &[]));
+                    }
+                });
+                let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
+                assert_eq!(log.len(), keys.len());
+                for (t, r, _, elided) in log {
+                    assert!(!elided && r.width() <= w + 0.5, "{}: {t} cut at {w}", lang.code());
+                }
+            });
+        }
     }
 
     /// A label wider than the column is elided on one line; `key` then offers the full text.

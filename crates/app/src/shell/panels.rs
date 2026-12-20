@@ -832,7 +832,10 @@ impl EditorApp {
         if ed.selection.is_empty() {
             match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
                 Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
-                None => view_act = crate::view_props::panel(ui, ed, view_key, &shown),
+                None => {
+                    view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+                    crate::render_panel::panel(ui, ed, view_key);
+                }
             }
         }
         // typed without Enter: gone with the selection, or it would look saved on return
