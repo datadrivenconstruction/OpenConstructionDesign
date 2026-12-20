@@ -175,4 +175,67 @@ mod tests {
         let (lo, hi) = u.bbox().expect("the picture has bounds");
         assert_eq!((lo, hi), ((0.0, 0.0), (10.0, 10.0)));
     }
+
+    fn png(w: u32, h: u32) -> Vec<u8> {
+        let mut out = vec![];
+        let mut e = png::Encoder::new(&mut out, w, h);
+        e.set_color(png::ColorType::Rgba);
+        e.set_depth(png::BitDepth::Eight);
+        let mut to = e.write_header().unwrap();
+        to.write_image_data(&vec![90; (w * h * 4) as usize]).unwrap();
+        to.finish().unwrap();
+        out
+    }
+
+    fn run_with_scan() -> super::super::session::pure_exec::PureRun {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = super::super::session::pure_exec::PureRun::of_editor(&ed, "place_underlay");
+        let d = super::super::attach::from_bytes("scan.png", png(200, 100), 1).unwrap();
+        run.core_mut().attachments = vec![Arc::new(d)];
+        run
+    }
+
+    #[test]
+    fn the_tool_places_an_attached_png_at_the_given_width_and_tells_the_view() {
+        let mut run = run_with_scan();
+        let o = run.call("place_underlay", &json!({"id": 1, "width_m": 20.0}));
+        assert!(!o.is_error, "{}", o.text);
+        let placed = run.core_mut().placed.clone();
+        assert_eq!(placed.len(), 1);
+        assert_eq!(placed[0].name, "scan.png");
+        assert_eq!(placed[0].underlay.bbox(), Some(((0.0, 0.0), (20.0, 10.0))));
+        let sent = run.sent();
+        assert!(sent.iter().any(|m| matches!(m, super::super::session::FromWorker::View(ViewCmd::PlaceUnderlay(_)))));
+        // the same picture on the same level replaces the older placing
+        let o = run.call("place_underlay", &json!({"id": 1, "width_m": 40.0}));
+        assert!(!o.is_error, "{}", o.text);
+        let placed = run.core_mut().placed.clone();
+        assert_eq!(placed.len(), 1);
+        assert_eq!(placed[0].underlay.bbox(), Some(((0.0, 0.0), (40.0, 20.0))));
+    }
+
+    #[test]
+    fn the_tool_refuses_without_a_scale_or_a_shared_attachment() {
+        let mut run = run_with_scan();
+        let o = run.call("place_underlay", &json!({"id": 1}));
+        assert!(o.is_error && o.text.contains("scale"), "{}", o.text);
+        let o = run.call("place_underlay", &json!({"id": 9, "width_m": 5.0}));
+        assert!(o.is_error && o.text.contains("attachments_list"), "{}", o.text);
+        assert!(run.core_mut().placed.is_empty());
+    }
+
+    #[test]
+    fn the_view_shows_the_picture_on_its_level_once() {
+        let mut app = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let level = app.ed.level;
+        let u = raster_underlay("scan.png", Arc::new(png(20, 10)), corners((20, 10), 1.0, 0.0, (0.0, 10.0), (5.0, 5.0)));
+        let cmd = ViewCmd::PlaceUnderlay(Arc::new(Placed { name: "scan.png".into(), level, underlay: u }));
+        assert!(super::super::view_state::apply(&mut app, &cmd).is_empty());
+        assert!(super::super::view_state::apply(&mut app, &cmd).is_empty());
+        let list = &app.plan.drawings.list;
+        assert_eq!(list.len(), 1, "a second placing replaces the first");
+        assert_eq!((list[0].level, list[0].name.as_str()), (level, "scan.png"));
+        let (lo, hi) = list[0].bbox().expect("the picture has bounds");
+        assert_eq!(((lo.x, lo.y), (hi.x, hi.y)), ((5.0, 5.0), (25.0, 15.0)));
+    }
 }
