@@ -210,6 +210,18 @@ fn plane_normal(o: vec2<f32>) -> vec3<f32> {
     return normalize(vec3<f32>(o, max(1.0 - abs(o.x) - abs(o.y), 0.0)));
 }
 
+// `p` lies beyond the plane of the face seen at a pre-pass pixel, as seen from the eye. Planes, not
+// depths: the depth seen at a neighbouring pixel of a slanted face can be farther than a point just
+// under that face.
+fn behind_plane(seen: vec4<u32>, p: vec3<f32>, tol: f32) -> bool {
+    let o = bitcast<vec2<f32>>(seen.yz);
+    if (!(abs(o.x) <= 1.0)) { return false; }
+    let n = plane_normal(o);
+    let w = bitcast<f32>(seen.w);
+    let sp = dot(n, p) - w;
+    return abs(sp) > tol && sp * (dot(n, u.eye.xyz) - w) < 0.0;
+}
+
 const GROUND_ID: u32 = 0xFFFFFFFEu;
 
 @fragment
@@ -494,16 +506,18 @@ fn line_depth(i: VOut) -> f32 {
     let last = vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1);
     var lo = 2.0;
     var hi = 0.0;
-    var other = 0.0;
+    var under = false;
+    let tol = 1e-4 + 1e-6 * max(max(abs(i.world.x), abs(i.world.y)), abs(i.world.z));
     for (var k = 0; k < 9; k = k + 1) {
         let q = clamp(ip + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), last);
-        let e = textureLoad(id_tex, q, 0).x;
+        let sq = textureLoad(id_tex, q, 0);
+        let e = sq.x;
         let dq = textureLoad(depth_tex, q, 0).x;
         if (e == i.elem) {
             lo = min(lo, dq);
             hi = max(hi, dq);
         } else if (e != GROUND_ID) {
-            other = max(other, dq);
+            under = under || behind_plane(sq, i.world, tol);
         }
     }
     let at = clamp(ip, vec2<i32>(0), last);
@@ -520,13 +534,12 @@ fn line_depth(i: VOut) -> f32 {
     // format. Anything under a face (a covered bar) is off its plane by its full cover.
     let seen = textureLoad(id_tex, at, 0);
     let o = bitcast<vec2<f32>>(seen.yz);
-    let m = max(max(abs(i.world.x), abs(i.world.y)), abs(i.world.z));
     let off = dot(plane_normal(o), i.world) - bitcast<f32>(seen.w);
-    if (d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(off) <= 1e-4 + 1e-6 * m) {
+    if (d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(off) <= tol) {
         return min(d * 1.00001, 1.0);
     }
     // the line is a pixel wide: one that ends under the outline of another element stays under it
-    if (other > z && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
+    if (under && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
     return min(z * 1.00001, 1.0);
 }
 
