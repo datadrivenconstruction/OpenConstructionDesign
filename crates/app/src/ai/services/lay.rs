@@ -855,7 +855,9 @@ impl Run<'_, '_, '_> {
                 for n in wave.iter().map(|k| &nets[*k]) {
                     let reqs = self.requests(n)?;
                     if reqs.is_empty() {
-                        got.entry(n.name.clone()).or_default().0.failed.extend(n.to.iter().cloned());
+                        let (sum, why) = got.entry(n.name.clone()).or_default();
+                        sum.failed.extend(n.to.iter().cloned());
+                        why.push("no start: its plant is not on the storey of its ends and it has no riser".into());
                     }
                     all.extend(reqs);
                 }

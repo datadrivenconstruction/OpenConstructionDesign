@@ -87,6 +87,12 @@ fn build(name: &str) -> Run {
     if left > 0 {
         say(format!("PROJECT {name} STOPPED with {left} answers left"));
     }
+    if s.plan().is_none() {
+        for (i, (text, err)) in tool_results(&provider).iter().enumerate() {
+            say(format!("PROJECT {name} reply {i}{}: {}", if *err { " REFUSED" } else { "" }, text.chars().take(1500).collect::<String>()));
+        }
+        panic!("{name}: no plan");
+    }
     let t = Instant::now();
     apply_and_check(&mut s, &mut ed);
     let apply_ms = t.elapsed().as_millis();
@@ -286,6 +292,12 @@ fn report(name: &str) -> (Run, Done, usize, String) {
     ));
     say(format!("PROJECT {name} bare: {}", d.bare.join(", ")));
     say(format!("PROJECT {name} clash kinds: {:?}", d.clash_kinds));
+    if let Some(i) = r.names.iter().position(|n| n == "layout_services") {
+        let v: J = serde_json::from_str(&r.replies[i].0).unwrap_or_default();
+        for sys in v["systems"].as_array().into_iter().flatten().filter(|s| s.get("why").is_some() || s.get("open_why").is_some()) {
+            say(format!("PROJECT {name} open {} {}: why {} | {}", sys["system"], sys["connected"], sys["why"], sys["open_why"]));
+        }
+    }
     say(format!("PROJECT {name} missed: {}", d.missed.join("; ")));
     say(format!("PROJECT {name} audit:\n{}", f.text()));
     for (i, (text, err)) in r.replies.iter().enumerate() {
@@ -304,7 +316,6 @@ fn report(name: &str) -> (Run, Done, usize, String) {
 /// The project came out whole: nothing refused or cut short, every used room fitted out and lit,
 /// every room, door and window in the schedules.
 fn whole(name: &str) -> Done {
-    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let (r, d, refused, _) = report(name);
     assert_eq!(r.replies.len(), r.names.len(), "{name}: calls left without a reply");
     assert_eq!(refused, 0, "{name}: refused calls");
