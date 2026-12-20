@@ -92,7 +92,13 @@ mod tests {
         assert!(facts(&mut ed, &json!({"point": [1.0]})).is_err());
         assert!(facts(&mut ed, &json!({"month": 6})).is_err());
         assert!(facts(&mut ed, &json!({"month": 2, "day": 30})).is_err());
-        // no latitude yet: the sun needs the place
-        assert!(facts(&mut ed, &json!({"month": 6, "day": 21})).unwrap_err().contains("latitude"));
+        // the import placed the project on the map: the sun of a day is counted and never exceeds the daylight
+        let (_, sun, _) = facts(&mut ed, &json!({"point": [0.0, 0.0, 0.0], "month": 6, "day": 21})).unwrap();
+        let sun = &sun.iter().find(|(k, _)| *k == "sun").unwrap().1;
+        let (lit, free) = (sun["sunlit_hours"].as_f64().unwrap(), sun["daylight_hours"].as_f64().unwrap());
+        assert!(free > 8.0 && lit <= free, "{sun}");
+        // a project with no place cannot say how the sun goes
+        let mut bare = crate::editor::Editor::new_in_memory().unwrap();
+        assert!(facts(&mut bare, &json!({"month": 6, "day": 21})).unwrap_err().contains("latitude"));
     }
 }
