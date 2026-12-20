@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Узундук эмес: {text}",
  "edit_status.seed.level": "1-кабат",
  "edit_status.seed.wt_masonry": "Тош дубал 200",
- "edit_status.ed.opening_placed": "Ачылыш №{id} коюлду",
+ "edit_status.ed.opening_placed": "{what} #{id}: коюлду",
  "edit_status.ed.opening_not_placed": "Ачылыш коюлган жок: {e}",
  "edit_status.ed.no_opening": "Мындай ачылыш жок",
  "edit_status.ed.no_host": "Ачылыштын дубалы жок",

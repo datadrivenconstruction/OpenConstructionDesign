@@ -1,7 +1,7 @@
 {
  "schv.browser": "Jadwal",
  "schv.new": "+ Jadwal baru",
- "schv.new_tip": "Simpan tab tabel yang terbuka sebagai jadwal proyek",
+ "schv.new_tip": "Pilih kategori: daftarnya terbuka di tabel dan tetap ada di proyek",
  "schv.row_tip": "Klik untuk membuka · seret ke lembar untuk menempatkan",
  "schv.default": "Jadwal",
  "schv.gone": "Jadwal ini tidak ada lagi di proyek",

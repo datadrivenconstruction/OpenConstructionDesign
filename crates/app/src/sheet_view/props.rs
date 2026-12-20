@@ -32,6 +32,20 @@ impl Props {
     }
 }
 
+/// The open sheet in the Properties panel, where a plan or a section shows its view settings.
+pub(crate) fn panel(ui: &mut egui::Ui, def: &SheetDef, ru: bool) {
+    let name = format!("{} {}", def.number, def.name);
+    if !kit::heading(ui, &crate::tr_lang(ru, "view_props.title", &[("name", name.trim())])) {
+        return;
+    }
+    let turn = tr(ru, if def.landscape { "shv.landscape_2" } else { "shv.portrait_2" });
+    kit::props(ui, "sheet_props", |ui| {
+        kit::kv(ui, tr(ru, "shv.number"), def.number.clone());
+        kit::kv(ui, tr(ru, "shv.name_2"), def.name.clone());
+        kit::kv(ui, tr(ru, "shv.paper"), format!("{} {turn}", def.paper));
+    });
+}
+
 /// Fields that sheet assembly fills in itself when the user leaves them empty.
 const AUTO: [&str; 8] = [
     "title",
