@@ -43,3 +43,7 @@ required-features = ["mock-erp"]
 [[test]]
 name = "erp_status"
 required-features = ["mock-erp"]
+
+[[test]]
+name = "erp_live"
+required-features = ["mock-erp"]
