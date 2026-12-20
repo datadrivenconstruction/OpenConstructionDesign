@@ -476,7 +476,7 @@ fn face_volume_of_a_ball_and_a_cone_with_apex() {
 #[test]
 fn face_volume_with_ellipse_edges() {
     // round bar of radius R cut by the plane z = h + m x: ellipse edges on the cap and the side
-    let (r, h, m) = (0.7, 2.0, 0.6);
+    let (r, h, m): (f64, f64, f64) = (0.7, 2.0, 0.6);
     let n = (1.0 + m * m).sqrt();
     let top = Ax3 {
         o: v3(0.0, 0.0, h),
