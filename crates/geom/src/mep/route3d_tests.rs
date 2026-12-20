@@ -1099,20 +1099,3 @@ fn a_way_that_comes_back_into_itself_is_seen() {
     assert!(!met.is_empty() && met.iter().all(|(_, d)| *d >= 4), "{met:?}");
     assert!(s.in_itself(&nodes(&corners[..4])).is_empty());
 }
-
-/// A vertical run keeps its clearance plus SLAB_KEEP from a slab's outline and openings.
-#[test]
-fn a_vertical_run_keeps_off_slab_edges_and_openings() {
-    let mut slab = Obstacle::aabb(v3(0.0, 0.0, 3.0), v3(10.0, 8.0, 3.2), Pass::Slab, 4);
-    let sq = |a: f64, b: f64, c: f64, d: f64| vec![v2(a, b), v2(c, b), v2(c, d), v2(a, d)];
-    slab.edges = vec![sq(0.0, 0.0, 10.0, 8.0), sq(6.0, 2.0, 8.0, 4.0)];
-    let c = 0.1;
-    assert_eq!(slab.vertical(v2(5.0, 5.0), c), Some(true));
-    assert_eq!(slab.vertical(v2(7.0, 3.0), c), Some(false), "inside the opening");
-    assert_eq!(slab.vertical(v2(-1.0, 3.0), c), Some(false), "outside the slab");
-    let band = c + SLAB_KEEP;
-    for q in [v2(band - 0.01, 4.0), v2(6.0 - band + 0.01, 3.0), v2(6.5, 2.0 + band - 0.01), v2(-0.05, 4.0)] {
-        assert_eq!(slab.vertical(q, c), None, "{q:?} is in the band");
-    }
-    assert_eq!(slab.vertical(v2(band + 0.01, 4.0), c), Some(true));
-}

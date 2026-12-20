@@ -52,13 +52,7 @@ pub struct Obstacle {
     pub pass: Pass,
     /// The caller's tag (wall or slab id), reported with crossings.
     pub tag: i64,
-    /// A slab's own outline, then its openings; empty: the footprint is all of it.
-    pub edges: Vec<Vec<V2>>,
 }
-
-/// What a vertical run keeps from a slab's outline and openings beyond its radius and sleeve
-/// clearance, so that its cut lies whole inside the slab.
-pub const SLAB_KEEP: f64 = 0.05;
 
 impl Obstacle {
     pub fn aabb(lo: V3, hi: V3, pass: Pass, tag: i64) -> Self {
@@ -68,22 +62,7 @@ impl Obstacle {
             z1: hi.z,
             pass,
             tag,
-            edges: vec![],
         }
-    }
-    /// A vertical run at `q` with radius and clearance `c`: None where it comes nearer than
-    /// `c + SLAB_KEEP` to the outline or an opening, else whether it passes through slab.
-    pub fn vertical(&self, q: V2, c: f64) -> Option<bool> {
-        let Some(outer) = self.edges.first() else { return Some(true) };
-        let near = self
-            .edges
-            .iter()
-            .any(|r| (0..r.len()).any(|i| seg_point(r[i], r[(i + 1) % r.len()], q) < c + SLAB_KEEP - 1e-6));
-        if near {
-            return None;
-        }
-        let pir = crate::predicates::point_in_ring;
-        Some(pir(q, outer) > 0 && self.edges[1..].iter().all(|h| pir(q, h) < 0))
     }
     /// A segment of radius `rad` enters the prism.
     pub fn hit(&self, a: V3, b: V3, rad: f64) -> bool {

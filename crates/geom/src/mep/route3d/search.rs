@@ -769,11 +769,7 @@ impl<'a> Search<'a> {
             match o.pass {
                 Pass::Block => return None,
                 Pass::Slab if d < 4 => return None,
-                Pass::Slab => match o.vertical(v2(self.lat.at(n).x, self.lat.at(n).y), c) {
-                    None => return None,
-                    Some(true) => info.slabs.push(o.tag),
-                    Some(false) => {}
-                },
+                Pass::Slab => info.slabs.push(o.tag),
                 Pass::Wall => info.walls.push(o.tag),
             }
         }
@@ -1097,7 +1093,7 @@ impl<'a> Search<'a> {
                     let hit = self.hits(a, b, size.0, size.1);
                     let solid = |i: &&u32| match self.ix.obstacles[**i as usize].pass {
                         Pass::Block => true,
-                        Pass::Slab => d < 4 || self.ix.obstacles[**i as usize].vertical(v2(a.x, a.y), size.0).is_none(),
+                        Pass::Slab => d < 4,
                         Pass::Wall => false,
                     };
                     bars(hit.iter().find(solid).map_or(0, |i| self.ix.obstacles[*i as usize].tag));

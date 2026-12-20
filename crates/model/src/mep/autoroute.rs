@@ -380,9 +380,6 @@ struct Site {
     /// Riser points the requests of this plan ask for (system name, level, plan point, half
     /// size): other systems route clear of them before those risers are laid.
     reserved: Vec<(String, i64, V2, f64)>,
-    /// The straight way out of every terminal this plan routes: other systems keep clear of it,
-    /// the system that serves the port may use it.
-    corridors: Vec<((i64, String), Obstacle)>,
     levels: Vec<(i64, f64)>,
     ports: HashMap<(i64, String), WorldPort>,
     axes: (Vec<f64>, Vec<f64>),
@@ -420,36 +417,6 @@ struct Known {
     systems: Vec<super::MepSystem>,
     /// The run the route starts from.
     run: Option<RunSpec>,
-}
-
-/// The straight out of a terminal's port: its size and clearance across, an elbow and a fitting long
-/// (about two and a half sizes) along its direction, and short of every booked layer ahead of it
-/// (a level `booked` z that services run at). None where hardly any way is left.
-pub(super) fn corridor(p: &WorldPort, booked: &[f64]) -> Option<Obstacle> {
-    const CLEAR: f64 = 0.05;
-    let d = pv(p.dir);
-    if d.len() < 1e-9 || !(p.size > 0.0) {
-        return None;
-    }
-    let d = d.normalized();
-    let w = p.size.max(p.height.unwrap_or(0.0)) / 2.0 + CLEAR;
-    let a = pv(p.at);
-    let mut len = (2.5 * p.size).max(0.1);
-    if d.z.abs() > 1e-6 {
-        for &z in booked {
-            let ahead = (z - a.z) * d.z.signum();
-            if ahead > 0.0 {
-                len = len.min((ahead - w - GAP) / d.z.abs());
-            }
-        }
-    }
-    if len < 0.1 {
-        return None;
-    }
-    let b = a + d * len;
-    let lo = v3(a.x.min(b.x) - w, a.y.min(b.y) - w, a.z.min(b.z) - w);
-    let hi = v3(a.x.max(b.x) + w, a.y.max(b.y) + w, a.z.max(b.z) + w);
-    Some(Obstacle::aabb(lo, hi, Pass::Block, -5))
 }
 
 fn pv(p: (f64, f64, f64)) -> V3 {
@@ -1025,17 +992,12 @@ impl Model {
                 && (lo.y..=hi.y).contains(&p.y)
                 && (o.z0..=o.z1).contains(&p.z)
         };
-        // the other ports of a component the request serves are its own business too
-        let mine = |k: &(i64, String)| {
-            own.contains(&k.0) || matches!(&req.from, RouteFrom::Port { comp, connector } if *comp == k.0 && *connector == k.1)
-        };
         site.bodies
             .iter()
             .filter(|(c, o)| {
                 c.is_none_or(|c| !own.contains(&c)) && !ends.iter().any(|p| holds(o, p))
             })
             .map(|(_, o)| o.clone())
-            .chain(site.corridors.iter().filter(|(k, o)| !mine(k) && !ends.iter().any(|p| holds(o, p))).map(|(_, o)| o.clone()))
             .collect()
     }
 
@@ -1161,7 +1123,6 @@ impl Model {
                     z1: z0 + h,
                     pass: Pass::Wall,
                     tag: id,
-                    edges: vec![],
                 });
                 // doors and windows are never crossed
                 for ([along, width, sill, oh], kind) in opens.get(&id).into_iter().flatten() {
@@ -1178,7 +1139,6 @@ impl Model {
                             z1: z0 + sill + oh,
                             pass: Pass::Block,
                             tag: id,
-                            edges: vec![],
                         });
                     }
                 }
@@ -1305,7 +1265,6 @@ impl Model {
             stacks,
             feet,
             reserved: vec![],
-            corridors: vec![],
             levels,
             ports,
             axes,
@@ -1354,14 +1313,6 @@ impl Model {
     /// Every riser asked for is known before any system routes: an earlier system's branches must
     /// not take the point a later one rises at.
     fn reserve_risers(&self, site: &mut Site, reqs: &[NetReq]) {
-        let booked: Vec<f64> = reqs
-            .iter()
-            .filter_map(|r| r.part.as_ref())
-            .flat_map(|p| std::iter::once(p.layer).chain(p.hops.iter().copied()))
-            .collect();
-        // only the terminals this call routes: ways out of every free port of the model cost ends
-        let ways = reqs.iter().flat_map(|r| r.to.iter()).filter_map(|k| Some((k.clone(), corridor(site.ports.get(k)?, &booked)?)));
-        site.corridors = ways.collect();
         for req in reqs {
             let RouteFrom::Riser { x, y } = &req.from else { continue };
             let Ok((_, loads)) = self.terminals(site, req) else { continue };
@@ -2824,7 +2775,7 @@ fn finish(site: &Site, out: &mut Planned) {
 }
 
 /// The cut a piece a..b of a run needs in slab `s`; `rad` is its half across plus clearance,
-/// `lv` its half height plus clearance where the piece is level. A cut never reaches more than
+/// `lv` its half height where the piece is level. A cut never reaches more than
 /// STRIP past the piece's own box: where it would, or where the piece lies along the slab
 /// instead of through it, the piece is an error and the slab stays whole.
 fn slab_cut(s: &SlabInfo, a: V3, b: V3, rad: f64, lv: f64) -> Result<Option<(V2, V2)>, String> {
