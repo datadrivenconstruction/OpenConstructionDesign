@@ -55,10 +55,6 @@ fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
 
 /// A unit of the plant: family and type, its plan size and height, the flow of its connectors
 /// and the height it hangs at when it goes on a wall.
-/// From a window's side to the axis of a run rising beside it: what the router keeps clear of
-/// an opening and the run's own half, m.
-const WINDOW_PAD: f64 = 0.45;
-
 struct Unit<'a> {
     family: &'a str,
     ty: &'a str,
@@ -248,24 +244,12 @@ impl Run<'_, '_, '_> {
         if u.outer {
             tries.insert(0, (true, ground));
         }
-        // what leaves a floor unit rises beside it: never through the padding of a window, where
-        // the room has the place
-        let sides = match u.wall {
-            Some(_) => vec![Some(0.3)],
-            None => vec![Some(w / 2.0 + WINDOW_PAD), None],
-        };
-        let mut each: Vec<(bool, Option<f64>, usize)> = vec![];
-        for (outer, list) in &tries {
-            for i in list {
-                each.extend(sides.iter().map(|side| (*outer, *side, *i)));
-            }
-        }
         let mut hit = None;
-        for (outer, riser, i) in each {
+        for (outer, i) in tries.into_iter().flat_map(|(o, l)| l.into_iter().map(move |i| (o, i))) {
             if self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2 {
                 continue;
             }
-            let fit = Fit { hosted: u.wall.is_some(), outer, riser, ..Fit::default() };
+            let fit = Fit { hosted: u.wall.is_some(), outer, riser: u.wall.map(|_| 0.3), ..Fit::default() };
             if let Some(s) = self.b.spread(i, 1, (w, d), &fit, &[]).first() {
                 hit = Some((i, *s));
                 break;
@@ -684,12 +668,7 @@ impl Run<'_, '_, '_> {
                 let mut on: Vec<usize> =
                     rooms.iter().copied().filter(|i| self.b.rooms[*i].level == li && !self.b.rooms[*i].wet()).collect();
                 on.sort_by_key(|i| plant_rank(&self.b.rooms[*i]));
-                // its cables rise beside it: clear of a window where the room has the place
-                let clear = Fit { hosted: true, riser: Some(0.25 + WINDOW_PAD), ..Fit::default() };
-                let spot = on.iter().find_map(|i| {
-                    let s = self.b.spread(*i, 1, (0.5, 0.9), &clear, &near).first().copied();
-                    s.or_else(|| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied())
-                });
+                let spot = on.iter().find_map(|i| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied());
                 match spot.and_then(|s| self.b.on_wall(li, "Distribution Board", "600x800", &s, 1.0)) {
                     Some(spec) => puts.push(Put { spec, room: None, role: "board" }),
                     None => self.rep.not_done.push(format!("power on {}: no wall for a board", self.b.levels[li].name)),
