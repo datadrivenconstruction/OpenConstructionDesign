@@ -850,7 +850,9 @@ pub fn push_pull_keyed(
 }
 
 fn nonempty(b: Body) -> R<Body> {
-    if b.is_empty() || b.volume().abs() < 1e-15 {
+    // empty relative to the body's own extent, so micrometre parts are not taken for nothing
+    let d = b.bbox().map_or(0.0, |(lo, hi)| (hi - lo).len());
+    if b.is_empty() || b.volume().abs() < (1e-12 * d * d * d).min(1e-15) {
         Err(MassError::Empty)
     } else {
         Ok(b)
