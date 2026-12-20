@@ -1350,10 +1350,24 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         c.def.fields.insert(DSET_SCOPE.into(), s);
     }
     let mut tags = vec![];
+    // the frames of the parts drawn larger elsewhere: a callout's dashed frame is a line too
+    let enlarged: Vec<(i64, [f64; 4])> = sheets
+        .iter()
+        .filter(|s| s.key.starts_with("enlarged:") || s.key.starts_with("details:"))
+        .flat_map(|s| s.viewports.iter())
+        .filter_map(|v| match (&v.view, v.crop) {
+            (DsetRef::Plan { level, .. }, Some(c)) => Some((*level, c)),
+            _ => None,
+        })
+        .collect();
     for ((i, _), &sc) in plan_items.iter().zip(&plan_scales) {
         let std = &opt.standard;
         let rooms = room_rings(m, &i.draw)?;
-        tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
+        let frames: Vec<[f64; 4]> = match &i.view {
+            DsetRef::Plan { level, .. } => enlarged.iter().filter(|e| e.0 == *level).map(|e| e.1).collect(),
+            DsetRef::Def(_) => vec![],
+        };
+        tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks, &frames)?);
     }
     let coarsest = |of: &[&str], set: f64| {
         let on = sheets.iter().filter(|s| lay.fine && of.iter().any(|k| s.key.starts_with(k)));
