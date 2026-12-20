@@ -921,6 +921,9 @@ pub fn compose_stamped(
             sep: &sep,
         };
         let mut pending = vec![];
+        // labels of level and height marks: laid out last, clear of every text and line
+        let mut marks: Vec<annot::Pending> = vec![];
+        let mut heights: Vec<annot::Pending> = vec![];
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
@@ -936,6 +939,11 @@ pub fn compose_stamped(
         let mut blocks: Vec<[f64; 4]> = vec![];
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
         let soft = declutter::seen_edges(&vp.view.prims, &quiet, &tf);
+        // an elevation's level lines run from its sides to their marks, never across the facade
+        let front = declutter::facade_edges(&vp.view.prims, &quiet, &tf)
+            .iter()
+            .flat_map(|s| [s.0[0], s.1[0]])
+            .fold(None, |r: Option<[f64; 2]>, x| Some(r.map_or([x, x], |r| [r[0].min(x), r[1].max(x)])));
         // the background of a building drawing goes first, so the building covers it
         let back = vp.view.prims.iter().filter(|p| quiet(p));
         for p in back.chain(vp.view.prims.iter().filter(|p| !quiet(p))) {
@@ -1038,7 +1046,18 @@ pub fn compose_stamped(
                     pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));
                 }
                 ViewPrim::Annot { tier, geom, .. } => {
-                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
+                    let spot = matches!(geom, ddc_model::DimGeom::Spot { .. });
+                    for mut t in actx.draw(&mut pen, &tf, *tier, geom) {
+                        if !spot {
+                            pending.push(t);
+                            continue;
+                        }
+                        // a height mark keeps clear of the level marks: over its leader, else left of its tick
+                        let (r, h) = (t.rect(), t.h);
+                        let left = -(r[2] - r[0]) - 1.6 * h;
+                        t.moves = vec![[0.0, 0.0], [0.0, h], [0.0, 1.6 * h], [left, 0.0], [left, h]];
+                        heights.push(t);
+                    }
                 }
                 ViewPrim::Measure { a, b, value, unit, reason, .. } => {
                     let (pa, pb) = (tf(*a), tf(*b));
@@ -1195,8 +1214,14 @@ pub fn compose_stamped(
                     b,
                 } => {
                     let (pa, pb) = (tf(*a), tf(*b));
-                    for s in dashed(pa, pb, &grid_dash) {
-                        pen.line(s.to_vec(), false, wt.thin, LEVELS);
+                    let runs = match front {
+                        Some([x0, x1]) if pa[0] < x0 && x1 < pb[0] => vec![(pa, [x0, pa[1]]), ([x1, pb[1]], pb)],
+                        _ => vec![(pa, pb)],
+                    };
+                    for (pa, pb) in runs {
+                        for s in dashed(pa, pb, &grid_dash) {
+                            pen.line(s.to_vec(), false, wt.thin, LEVELS);
+                        }
                     }
                     // Level mark: a triangle tick above the line end, labels — name and ±0.000.
                     let th = wt.tag;
@@ -1208,8 +1233,19 @@ pub fn compose_stamped(
                         LEVELS,
                     );
                     let e = height_text(*elevation, &sep);
-                    pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
-                    pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
+                    let (x, up, down) = (pb[0] + k + 1.0, pb[1] + k + 0.5, pb[1] - th - 0.5);
+                    // the value stands on the mark, the name under the line; either steps aside
+                    // from a line or a text in its way, the name also over the value
+                    let right = |n: f64| [n * 2.0 * k, 0.0];
+                    marks.push(annot::Pending { lines: vec![([x, up], e)], h: th, rot: 0.0, layer: LEVELS, moves: vec![[0.0, 0.0], [0.0, th * 0.6], right(1.0), right(2.0)] });
+                    let over = up + 1.6 * th - down;
+                    marks.push(annot::Pending {
+                        lines: vec![([x, down], name.clone())],
+                        h: th,
+                        rot: 0.0,
+                        layer: LEVELS,
+                        moves: vec![[0.0, 0.0], [0.0, -th * 0.6], [0.0, over], right(1.0), [right(1.0)[0], over], right(2.0)],
+                    });
                 }
                 ViewPrim::Dim {
                     side,
@@ -1334,12 +1370,18 @@ pub fn compose_stamped(
                 let p = [p[0] + off, p[1]];
                 pen.line(vec![p, [p[0] - k, p[1] + k * up], [p[0] + k, p[1] + k * up]], true, wt.thin, LEVELS);
                 let y = if up > 0.0 { p[1] + k * 0.5 } else { p[1] - k * 0.5 - th };
-                pen.text([p[0] + k + 1.0, y], th, 0.0, &height_text(h.z, &sep), LEVELS);
+                let t = height_text(h.z, &sep);
+                // beside its tick on the right, else on the left, else a little higher
+                let left = -(2.0 * k + 2.0 + text_w(&t, th));
+                heights.push(annot::Pending { lines: vec![([p[0] + k + 1.0, y], t)], h: th, rot: 0.0, layer: LEVELS, moves: vec![[0.0, 0.0], [left, 0.0], [0.0, th * up], [left, th * up]] });
             }
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
+        annot::flush_clear(&mut pen, std::mem::take(&mut marks), annot::CLEAR);
+        // heights of the building go after the level marks, so they keep clear of them
+        annot::flush_clear(&mut pen, heights, annot::CLEAR_HEIGHT);
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);
