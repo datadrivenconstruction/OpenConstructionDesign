@@ -562,7 +562,7 @@ pub enum SoilClass {
 pub enum Spectrum {
     /// EN 1998-1 3.2.2 shape with soil factor `s` and corner periods; design spectrum with
     /// behaviour factor `q` (`q` <= 1 gives the elastic one with damping ratio `damping`),
-    /// lower bound `beta` * ag. National annexes may change s, tb, tc, td: pass theirs.
+    /// lower bound `beta` * ag. All values come from the applicable national annex.
     Ec8 { s: f64, tb: f64, tc: f64, td: f64, ag: f64, q: f64, damping: f64, beta: f64 },
     /// ASCE 7 11.4.6: SDS, SD1 in g, long period TL, divided by R / Ie.
     Asce7 { sds: f64, sd1: f64, tl: f64, r: f64, ie: f64, g: f64 },
@@ -571,29 +571,6 @@ pub enum Spectrum {
 }
 
 impl Spectrum {
-    /// EN 1998-1 Table 3.2 / 3.3: S, TB, TC, TD.
-    pub fn ec8_params(kind: u8, soil: SoilClass) -> [f64; 4] {
-        use SoilClass::*;
-        match (kind, soil) {
-            (2, A) => [1.0, 0.05, 0.25, 1.2],
-            (2, B) => [1.35, 0.05, 0.25, 1.2],
-            (2, C) => [1.5, 0.10, 0.25, 1.2],
-            (2, D) => [1.8, 0.10, 0.30, 1.2],
-            (2, E) => [1.6, 0.05, 0.25, 1.2],
-            (_, A) => [1.0, 0.15, 0.4, 2.0],
-            (_, B) => [1.2, 0.15, 0.5, 2.0],
-            (_, C) => [1.15, 0.20, 0.6, 2.0],
-            (_, D) => [1.35, 0.20, 0.8, 2.0],
-            (_, E) => [1.4, 0.15, 0.5, 2.0],
-        }
-    }
-
-    /// EN 1998-1 shape with the recommended values of Table 3.2 (type 1) or 3.3 (type 2).
-    pub fn ec8(kind: u8, soil: SoilClass, ag: f64, q: f64, damping: f64) -> Spectrum {
-        let [s, tb, tc, td] = Spectrum::ec8_params(kind, soil);
-        Spectrum::Ec8 { s, tb, tc, td, ag, q, damping, beta: 0.2 }
-    }
-
     /// Spectral acceleration at period `t`.
     pub fn sa(&self, t: f64) -> f64 {
         let t = t.max(0.0);

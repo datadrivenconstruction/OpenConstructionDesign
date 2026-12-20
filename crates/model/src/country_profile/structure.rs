@@ -26,6 +26,7 @@ pub const FIELDS: &[Field] = &[
     num("seismic.tb", "s", 0.0, 2.0),
     num("seismic.tc", "s", 0.0, 4.0),
     num("seismic.td", "s", 0.0, 10.0),
+    num("seismic.beta", "ratio", 0.0, 1.0),
     num("seismic.sds", "g", 0.0, 5.0),
     num("seismic.sd1", "g", 0.0, 5.0),
     num("seismic.tl", "s", 0.0, 20.0),

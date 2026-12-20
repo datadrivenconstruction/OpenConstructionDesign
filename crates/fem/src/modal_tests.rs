@@ -141,24 +141,31 @@ fn modal_shear_building_matches_closed_form() {
 
 #[test]
 fn spectra_follow_the_code_formulas() {
-    let el = Spectrum::ec8(1, SoilClass::B, 2.0, 1.0, 0.05);
-    close(el.sa(0.0), 2.4, 1e-12);
-    close(el.sa(0.3), 6.0, 1e-12);
-    close(el.sa(1.0), 3.0, 1e-12);
-    close(el.sa(4.0), 0.375, 1e-12);
-    let de = Spectrum::ec8(1, SoilClass::B, 2.0, 4.0, 0.05);
-    close(de.sa(0.3), 1.5, 1e-12);
-    close(de.sa(4.0), 0.4, 1e-12);
-    let t2 = Spectrum::ec8(2, SoilClass::D, 1.0, 1.0, 0.05);
-    close(t2.sa(0.2), 1.8 * 2.5, 1e-12);
-    let us = Spectrum::Asce7 { sds: 1.0, sd1: 0.6, tl: 8.0, r: 1.0, ie: 1.0, g: 9.81 };
-    close(us.sa(0.0), 0.4 * 9.81, 1e-12);
-    close(us.sa(0.3), 9.81, 1e-12);
-    close(us.sa(1.2), 0.5 * 9.81, 1e-12);
-    close(us.sa(10.0), 0.048 * 9.81, 1e-12);
-    let tb = Spectrum::Table(vec![(0.0, 1.0), (1.0, 3.0)]);
-    close(tb.sa(0.5), 2.0, 1e-12);
-    close(tb.sa(5.0), 3.0, 1e-12);
+    // Arbitrary test values, not from any code; expectations from the shape formulas.
+    let (s0, tb, tc, td, ag, beta) = (1.37, 0.11, 0.53, 1.9, 2.0, 0.17);
+    let ec = |q: f64| Spectrum::Ec8 { s: s0, tb, tc, td, ag, q, damping: 0.05, beta };
+    let el = ec(1.0);
+    let top = 2.5 * ag * s0;
+    close(el.sa(0.0), ag * s0, 1e-12);
+    close(el.sa(0.3), top, 1e-12);
+    close(el.sa(1.0), top * tc / 1.0, 1e-12);
+    close(el.sa(4.0), top * tc * td / 16.0, 1e-12);
+    let de = ec(4.0);
+    close(de.sa(0.3), top / 4.0, 1e-12);
+    close(de.sa(1.0), top / 4.0 * tc, 1e-12);
+    close(de.sa(4.0), beta * ag, 1e-12);
+    close(de.sa(0.0), ag * s0 * 2.0 / 3.0, 1e-12);
+    let us = Spectrum::Asce7 { sds: 0.87, sd1: 0.41, tl: 7.3, r: 1.0, ie: 1.0, g: 9.81 };
+    let (sds, sd1, tl) = (0.87, 0.41, 7.3);
+    let t0 = 0.2 * sd1 / sds;
+    close(us.sa(0.0), 0.4 * sds * 9.81, 1e-12);
+    close(us.sa(0.5 * t0), sds * (0.4 + 0.3) * 9.81, 1e-12);
+    close(us.sa(0.3), sds * 9.81, 1e-12);
+    close(us.sa(1.2), sd1 / 1.2 * 9.81, 1e-12);
+    close(us.sa(10.0), sd1 * tl / 100.0 * 9.81, 1e-12);
+    let tab = Spectrum::Table(vec![(0.0, 1.0), (1.0, 3.0)]);
+    close(tab.sa(0.5), 2.0, 1e-12);
+    close(tab.sa(5.0), 3.0, 1e-12);
     close(cqc_rho(10.0, 10.0, 0.05), 1.0, 1e-12);
     assert!(cqc_rho(10.0, 30.0, 0.05) < 0.01);
 }
@@ -169,7 +176,8 @@ fn response_spectrum_portal_and_shear_building() {
     let (fr, mut opt) = building(1, h, 6.0, ic, 1e4, m);
     opt.modes = 1;
     let r = modal(&fr, &Options::default(), &opt).unwrap();
-    let sp = Spectrum::ec8(1, SoilClass::C, 2.5, 1.0, 0.05);
+    // Arbitrary test values, not from any code.
+    let sp = Spectrum::Ec8 { s: 1.21, tb: 0.13, tc: 0.47, td: 2.3, ag: 2.5, q: 1.0, damping: 0.05, beta: 0.17 };
     let ro = RsOptions { spectrum: sp.clone(), dir: 0, combination: Combination::Srss, damping: 0.05, scale: 1.0 };
     let rs = response_spectrum(&fr, &r, &ro).unwrap();
     let md = &r.modes[0];

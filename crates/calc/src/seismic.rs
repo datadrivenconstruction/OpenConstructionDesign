@@ -97,7 +97,8 @@ pub fn spectrum_from_profile(m: &Model, q: f64, damping: f64) -> Result<Spectrum
             // No fallback to the recommended values: a wrong factor is worse than an empty
             // field, so the project states the national annex values.
             let (s, tb, tc, td) = (need("seismic.s")?, need("seismic.tb")?, need("seismic.tc")?, need("seismic.td")?);
-            Ok(Spectrum::Ec8 { s, tb, tc, td, ag, q, damping, beta: 0.2 })
+            let beta = need("seismic.beta")?;
+            Ok(Spectrum::Ec8 { s, tb, tc, td, ag, q, damping, beta })
         }
         "asce7" => Ok(Spectrum::Asce7 {
             sds: need("seismic.sds")?,
