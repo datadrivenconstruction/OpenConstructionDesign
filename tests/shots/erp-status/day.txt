@@ -1,0 +1,6 @@
+# ERP feedback in 3D, mode day, with the card of the selected element (mock ERP values, pictures only)
+size 1600x1000
+sample-demo house
+erp-status-demo day
+frames 6
+shot day.png

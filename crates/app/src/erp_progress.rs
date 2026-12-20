@@ -379,6 +379,69 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     a.erp_progress = s;
 }
 
+/// Pictures only (`ui-shot` step `erp-status-demo status|cost|day`): ERP values made up from the
+/// open model as a mock ERP would answer, the ERP page open and one element selected.
+pub fn demo(a: &mut EditorApp, mode: &str) -> Result<(), String> {
+    let mode = match mode {
+        "status" => Mode::Status,
+        "cost" => Mode::Cost,
+        "day" => Mode::Day,
+        _ => return Err("erp-status-demo status|cost|day".into()),
+    };
+    let stored = a.ed.model.element_keys().map_err(|e| e.to_string())?;
+    let ids = |table: &str| -> Vec<i64> {
+        let Ok(mut st) = a.ed.model.sql().prepare(&format!("SELECT id FROM \"{table}\" ORDER BY id")) else { return vec![] };
+        st.query_map([], |r| r.get::<_, i64>(0)).map(|rows| rows.filter_map(Result::ok).collect()).unwrap_or_default()
+    };
+    let mut keys: Vec<(String, Key)> = es::keys_by_element(&stored, &ids, &|c, _| c).into_iter().collect();
+    keys.sort_by_key(|(_, k)| (k.cat, k.id));
+    let start = day_of("2027-03-01").unwrap_or(0);
+    let n = keys.len().max(1) as i64;
+    let mut by_key = HashMap::new();
+    for (i, (key, _)) in keys.iter().enumerate() {
+        let i = i as i64;
+        let (ps, pf) = (start + i * 60 / n, start + i * 60 / n + 10);
+        let status = match i % 7 {
+            0..=2 => ddc_link::WorkStatus::Done,
+            3 | 4 => ddc_link::WorkStatus::InProgress,
+            5 => ddc_link::WorkStatus::NotStarted,
+            _ => ddc_link::WorkStatus::OnHold,
+        };
+        let e = ddc_link::ElementStatus {
+            key: key.clone(),
+            status,
+            progress: Some(["100", "100", "100", "60", "35", "0", "20"][(i % 7) as usize].into()),
+            planned_start: Some(date_of(ps)),
+            planned_finish: Some(date_of(pf)),
+            actual_start: None,
+            actual_finish: None,
+            cost: Some(format!("{}.00", 400 + (i * 7919) % 9000)),
+            activities: vec![ddc_link::Activity { id: "a1".into(), name: "Structure".into() }],
+            url: Some(format!("/bim/demo?element={}", i + 1)),
+        };
+        by_key.insert(key.clone(), e);
+    }
+    let book = StatusBook { as_of: "2027-04-15T09:00:00Z".into(), currency: "EUR".into(), schedule_start: Some("2027-03-01".into()), by_key };
+    a.prefs.erp_link = true;
+    let mut s = State {
+        model: a.ed.project_id(),
+        path: a.ed.project.path().map(Path::to_path_buf),
+        base: Some("https://erp.example".into()),
+        project: Some("00000000-0000-4000-8000-000000000001".into()),
+        mode,
+        day: start + 30,
+        book: Some(Arc::new(book)),
+        ..State::default()
+    };
+    if let Some((k, _)) = keys.get(keys.len() / 2) {
+        crate::link::pick::select_keys(&mut a.ed, std::slice::from_ref(k))?;
+    }
+    retint(a, &mut s);
+    a.erp_progress = s;
+    crate::erp_panel::show(a);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
