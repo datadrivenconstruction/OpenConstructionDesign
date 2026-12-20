@@ -28,7 +28,7 @@ jobs:
       - name: sets
         run: |
           mkdir -p out
-          DDC_DSET_OUT=$PWD/out cargo test -q -p ddc-io --lib -- every_sample_prints_its_construction_set every_plan_of_every_sample_keeps_its_texts_apart room_tags_of_every_sample_stand_off_the_axes > out/test.log 2>&1 || true
+          DDC_DSET_OUT=$PWD/out cargo test -q -p ddc-io --lib -- every_sample_prints_its_construction_set every_plan_of_every_sample_keeps_its_texts_apart room_tags_of_every_sample_stand_off_the_axes_and_section_lines > out/test.log 2>&1 || true
           for f in out/sample_*.pdf; do pdftoppm -r 110 -png "$f" "${f%.pdf}"; done
       - uses: actions/upload-artifact@v4
         if: always()
