@@ -105,6 +105,45 @@ impl Pending {
     }
 }
 
+/// Clearance of a level mark's label from other texts, in letter heights.
+pub(super) const CLEAR: f64 = 0.5;
+/// A height on the building stands a full letter off a level mark: two values side by side read as one.
+pub(super) const CLEAR_HEIGHT: f64 = 1.0;
+
+/// Lays out labels of marks (levels, heights) clear of every text and line the view has drawn
+/// so far (`clear` letter heights off the texts), and emits them; labels of one call keep off each other but need no clearance.
+pub(super) fn flush_clear(pen: &mut Pen, items: Vec<Pending>, clear: f64) {
+    let mut texts: Vec<Rect> = vec![];
+    let mut lines: Vec<[[f64; 2]; 2]> = vec![];
+    for (v, m) in pen.out.iter() {
+        if *v != pen.vp {
+            continue;
+        }
+        match m {
+            // a mark's label keeps `clear` letters clear of the texts about it, not merely off them
+            super::Mark::Text { pos, h, rot, s, .. } => {
+                let (r, g) = (text_rect(*pos, *h, *rot, s), h * clear);
+                texts.push([r[0] - g, r[1] - g, r[2] + g, r[3] + g]);
+            }
+            super::Mark::Line { pts, closed, .. } => {
+                lines.extend(pts.windows(2).map(|w| [w[0], w[1]]));
+                if *closed && pts.len() > 2 {
+                    lines.push([pts[pts.len() - 1], pts[0]]);
+                }
+            }
+            _ => {}
+        }
+    }
+    let labels: Vec<Label> = items.iter().map(|p| Label { rect: p.rect(), moves: p.moves.clone() }).collect();
+    let pick = label::place_clear(&texts, &lines, &labels);
+    for (p, k) in items.iter().zip(pick) {
+        let m = p.moves.get(k).copied().unwrap_or([0.0, 0.0]);
+        for (q, t) in &p.lines {
+            pen.text([q[0] + m[0], q[1] + m[1]], p.h, p.rot, t, p.layer);
+        }
+    }
+}
+
 /// Lays out the view's labels and emits them; obstacles are the texts of this view already emitted.
 /// `keep`: paper boxes besides the texts that no label may cover (axis bubbles).
 pub(super) fn flush(pen: &mut Pen, items: Vec<Pending>, keep: &[Rect]) {

@@ -26,15 +26,45 @@ pub fn shifted(r: &Rect, m: [f64; 2]) -> Rect {
     [r[0] + m[0], r[1] + m[1], r[2] + m[0], r[3] + m[1]]
 }
 
+/// Length of segment `a`-`b` inside rectangle `r` (Liang-Barsky clipping); 0 when it only touches.
+pub fn inside_len(a: [f64; 2], b: [f64; 2], r: &Rect) -> f64 {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for (p, q) in [(-d[0], a[0] - r[0]), (d[0], r[2] - a[0]), (-d[1], a[1] - r[1]), (d[1], r[3] - a[1])] {
+        if p.abs() < 1e-12 {
+            if q <= 1e-9 {
+                return 0.0;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                t0 = t0.max(t);
+            } else {
+                t1 = t1.min(t);
+            }
+        }
+    }
+    if t1 - t0 <= 1e-12 {
+        return 0.0;
+    }
+    (t1 - t0) * d[0].hypot(d[1])
+}
+
 /// Index of the chosen offset for each label (a label without candidates gets `usize::MAX` and is not placed).
 pub fn place(obstacles: &[Rect], labels: &[Label]) -> Vec<usize> {
+    place_clear(obstacles, &[], labels)
+}
+
+/// [`place`] that also keeps the labels off the line segments `lines`: a millimetre of line under
+/// a label weighs as much as a square millimetre of another label.
+pub fn place_clear(obstacles: &[Rect], lines: &[[[f64; 2]; 2]], labels: &[Label]) -> Vec<usize> {
     let mut placed: Vec<Rect> = obstacles.to_vec();
     let mut out = Vec::with_capacity(labels.len());
     for l in labels {
         let mut best: Option<(f64, usize)> = None;
         for (k, m) in l.moves.iter().enumerate() {
             let r = shifted(&l.rect, *m);
-            let s: f64 = placed.iter().map(|p| overlap(&r, p)).sum();
+            let s: f64 = placed.iter().map(|p| overlap(&r, p)).sum::<f64>() + lines.iter().map(|g| inside_len(g[0], g[1], &r)).sum::<f64>();
             if best.is_none_or(|b| s < b.0) {
                 best = Some((s, k));
             }
@@ -102,5 +132,20 @@ mod tests {
             total_overlap(&[[0.0, 0.0, 2.0, 1.0], [1.5, 0.0, 3.0, 1.0]]),
             0.5
         );
+    }
+
+    #[test]
+    fn a_label_steps_off_a_line_and_a_touching_line_is_clear() {
+        // a slanted segment crossing the unit square corner to corner lies sqrt(2) inside it
+        assert!((inside_len([-1.0, -1.0], [2.0, 2.0], &[0.0, 0.0, 1.0, 1.0]) - 2f64.sqrt()).abs() < 1e-12);
+        assert_eq!(inside_len([0.0, 1.0], [5.0, 1.0], &[0.0, 0.0, 1.0, 1.0]), 0.0);
+        assert_eq!(inside_len([2.0, 0.0], [3.0, 1.0], &[0.0, 0.0, 1.0, 1.0]), 0.0);
+        // a ground line through the default place sends the label to the next candidate
+        let l = Label { rect: [0.0, -0.5, 4.0, 1.5], moves: vec![[0.0, 0.0], [0.0, 2.0], [0.0, -3.0]] };
+        let ground = [[[-10.0, 0.0], [10.0, 0.0]]];
+        assert_eq!(place_clear(&[], &ground, &[l]), vec![1]);
+        // without lines the first place stays
+        let l = Label { rect: [0.0, -0.5, 4.0, 1.5], moves: vec![[0.0, 0.0], [0.0, 2.0]] };
+        assert_eq!(place(&[], &[l]), vec![0]);
     }
 }

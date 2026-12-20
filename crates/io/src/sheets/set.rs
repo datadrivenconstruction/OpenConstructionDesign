@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use ddc_model::{
-    AnnoView, Model, PlanView, PlanViewSpec, SectionSpec, SheetDef, ViewPlacement, ViewPrim,
+    AnnoView, Model, PlanView, PlanViewSpec, SectionSpec, SheetDef, Side, ViewPlacement, ViewPrim,
     ViewRef, ViewportDef,
 };
 
@@ -224,6 +224,22 @@ pub(super) fn extent_with_pens(d: &PlanView, scale: f64, standard: &str, pens: O
                 .fold(0.0, f64::max);
             let reach_mm = th * 0.8 + 1.0 + widest;
             bb[2] = bb[2].max(b.0 + reach_mm * scale / 1000.0);
+        }
+    }
+    // an outer dimension chain stands off its side on paper: the view reaches past its figures
+    let dim = &data()["standards"][standard]["dim"];
+    let mm = scale / 1000.0;
+    for p in &d.prims {
+        let ViewPrim::Dim { side, chain, a, .. } = p else { continue };
+        if *chain >= ddc_model::INNER_CHAIN {
+            continue;
+        }
+        let o = (num(dim, "first") + *chain as f64 * num(dim, "step") + num(dim, "text_gap") + wt.dim_text) * mm;
+        match side {
+            Side::South => bb[1] = bb[1].min(a.1 - o),
+            Side::North => bb[3] = bb[3].max(a.1 + o),
+            Side::West => bb[0] = bb[0].min(a.0 - o),
+            Side::East => bb[2] = bb[2].max(a.0 + o),
         }
     }
     bb

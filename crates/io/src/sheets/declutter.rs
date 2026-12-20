@@ -430,7 +430,8 @@ pub(super) fn facade(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool) -> F
             .iter()
             .filter(|p| !quiet(p))
             .filter_map(|p| match p {
-                ViewPrim::Edge { table, class: LineClass::Projection, a, b, .. } if tables.contains(table) => Some([*a, *b]),
+                // a roof further back is drawn thin and still tops the building
+                ViewPrim::Edge { table, class: LineClass::Projection | LineClass::Beyond, a, b, .. } if tables.contains(table) => Some([*a, *b]),
                 _ => None,
             })
             .collect()
