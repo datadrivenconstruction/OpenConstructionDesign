@@ -5,5 +5,5 @@ param No number type 12
 param Depth length type 3mm
 type "Std" No=12, Depth=3mm
 extrude Base rect(-200mm, -60mm, 200mm, 60mm) z(0, 12mm) mat("Brass")
-extrude Raised letters("SERIES {No}", 0, 6mm, 7mm, 300mm) z(-59mm, -62mm) dir(y) mat("Brass")
-extrude Title letters("OPEN DESIGN", 0, 0, 50mm, 360mm) z(12mm - Depth, 13mm) void cuts(Base)
+extrude Title letters("PLATE {No}", 0, 0, 50mm, 360mm) z(12mm - Depth, 13mm)
+group Plate parts(Base, Title) subtract
