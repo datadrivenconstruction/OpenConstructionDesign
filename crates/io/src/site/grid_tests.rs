@@ -92,7 +92,7 @@ fn shifts_are_bilinear_in_either_byte_order_and_outside_is_none() {
 #[test]
 fn the_inverse_returns_to_the_source_position() {
     let g = parse(&gsb(true)).unwrap();
-    for (lon, lat) in [(7.2, 50.3), (7.77, 50.91), (7.0, 50.0)] {
+    for (lon, lat) in [(7.2, 50.3), (7.77, 50.91), (7.5, 50.5)] {
         let (x, y) = g.forward(lon, lat).unwrap();
         let (bx, by) = g.inverse(x, y).unwrap();
         assert!((bx - lon).abs() < 1e-10 && (by - lat).abs() < 1e-10);
