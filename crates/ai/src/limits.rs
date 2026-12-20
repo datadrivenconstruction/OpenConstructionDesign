@@ -225,7 +225,7 @@ limits! {
     SELF_CHECK_MODEL = "self_check_model", 16, MiB, G, "a bigger model is not copied and rendered for the self-check: it would hold up the answer",
         tools: [], doc: "", src: ["app/src/ai/self_check.rs::MODEL_MAX_MIB"];
     FURNISH_FILL = "furnish_fill", 5000, Count, G, "items one fill call lays out; a finer grid in a large hall would hold up Apply for minutes",
-        tools: [], doc: "", src: ["app/src/ai/furnish_tool.rs::FILL_MAX"];
+        tools: [], doc: "", src: ["app/src/ai/furnish_tool.rs::FILL_MAX", "app/src/ai/mep_tools.rs::MAX_LAID_OUT"];
     QUERY_PAGE = "query_page", 100, Count, G, "one reply stays small enough to read",
         tools: ["query_relations", "query_spatial"], doc: "returns at most {n} rows per call (limit); page on with offset", src: [];
     QUERY_DEFAULT = "query_default", 20, Count, G, "rows a query returns when no limit is given",
