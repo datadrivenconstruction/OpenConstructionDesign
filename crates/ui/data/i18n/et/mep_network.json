@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Katkestab seadme või trassi otsa ühenduse võrguga. Vali ühendus või trassi ots.",
  "cmd.mep.browser": "Süsteemide sirvija",
  "cmd.mep.browser.desc": "Näitab süsteeme, voolu ja mõõtmeid trasside kaupa, seadmeid ning lihtsaid kontrollitulemusi.",
- "fe.cat.air_terminal": "Õhuterminalid",
- "fe.cat.electrical": "Elektriseadmed",
  "tool.conduit": "Kaitsetoru",
  "tool.terminal": "Õhuterminal",
  "tool.fixture": "Santehnikaseade",

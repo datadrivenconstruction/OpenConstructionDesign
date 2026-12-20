@@ -1,7 +1,7 @@
 {
  "schv.browser": "Schedules",
  "schv.new": "+ New schedule",
- "schv.new_tip": "Store the open table tab as a schedule of the project",
+ "schv.new_tip": "Pick a category: its schedule opens in the table and stays in the project",
  "schv.row_tip": "Click to open · drag onto a sheet to place",
  "schv.default": "Schedule",
  "schv.gone": "This schedule is no longer in the project",

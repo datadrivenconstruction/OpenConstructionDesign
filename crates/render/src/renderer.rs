@@ -89,6 +89,8 @@ pub struct FrameUniforms {
     /// x: exposure before the tone curve of the realistic style, y > 0.5: the sun is below the
     /// horizon (`with_sun`), z: 1 / bloom levels, w: realistic style (set by `Renderer::prepare`).
     pub tone: [f32; 4],
+    /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
+    pub grade: [[f32; 4]; 5],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -219,6 +221,7 @@ impl FrameUniforms {
             sky: SKY_DEFAULT,
             look: [1.0, 1.0, 0.0, 0.0],
             tone: [1.0, 0.0, 0.0, 0.0],
+            grade: [[0.0; 4]; 5],
         }
     }
     /// Shifts the projection by a sub-pixel amount (pixels, y up) for frame accumulation.
@@ -1921,7 +1924,10 @@ impl Renderer {
         let asked = self.fx.unwrap_or_else(|| FrameFx::from_quality(q));
         // the accumulation path: realistic frames that gather samples or glow, where the device
         // renders to HDR targets; all other frames go out as before
-        let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom) && self.hdr_pipes.is_some();
+        // an exposure or picture settings of the view's own take the sky along: only the
+        // accumulation path paints it
+        let own_exposure = u.grade[2][3] > 0.5 && ((u.grade_exposure() - 1.0).abs() > 1e-4 || u.grade[1][3] > 0.5);
+        let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom || own_exposure) && self.hdr_pipes.is_some();
         let fmt = if hdr { HDR } else { FRAME };
         let mut fx;
         // each failed allocation narrows the limits, so this ends; after a failure with an older
@@ -2039,7 +2045,7 @@ impl Renderer {
         u.look[2] = f32::from(u8::from(fx.shadow_px >= 2048));
         // without multisampling the composite smooths the stair steps (a scaled frame is filtered already)
         u.look[3] = f32::from(u8::from(key.samples == 1 && !self.cpu));
-        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) * u.room_gain() } else { 1.0 };
+        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) * u.room_gain() * u.grade_exposure() } else { 1.0 };
         u.tone[3] = f32::from(u8::from(fx.realistic));
         // the accumulation path: linear HDR from the realistic faces, bloom, a painted sky
         let levels = self.frame.as_ref().and_then(|f| f.hdr.as_ref()).map_or(1, |h| h.bloom.len());
@@ -2051,7 +2057,7 @@ impl Renderer {
             }
         }
         u.post[0] = flags as f32;
-        u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH } else { 0.0 };
+        u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH * u.grade_bloom() } else { 0.0 };
         u.post[2] = 0.0;
         u.tone[2] = 1.0 / levels as f32;
         u.wind = if fx.wind > 0.0 { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
@@ -2157,7 +2163,7 @@ impl Renderer {
         };
         if sample > 0 {
             let (jx, jy) = crate::accum::pixel_jitter(sample);
-            u = u.with_jitter(jx, jy, size);
+            u = u.with_jitter(jx, jy, size).lens_sample(sample);
             u.post[2] = sample as f32;
             // the sun moves within its disc for the shading only: the map of the plain sun serves
             // every sample, its penumbra comes from the turned taps (`sun_soft`)

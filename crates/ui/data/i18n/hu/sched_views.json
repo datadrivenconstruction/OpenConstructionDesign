@@ -1,7 +1,7 @@
 {
  "schv.browser": "Kimutatások",
  "schv.new": "+ Új kimutatás",
- "schv.new_tip": "A nyitott táblázatfül mentése a projekt kimutatásaként",
+ "schv.new_tip": "Válasszon kategóriát: a kimutatása megnyílik a táblázatban, és a projektben marad",
  "schv.row_tip": "Kattintás: megnyitás · húzás egy lapra: elhelyezés",
  "schv.default": "Kimutatás",
  "schv.gone": "Ez a kimutatás már nincs a projektben",

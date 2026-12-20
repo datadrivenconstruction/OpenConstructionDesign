@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Desconecta un equipo o el extremo de un tramo de la red. Elija el conector o el extremo del tramo.",
  "cmd.mep.browser": "Explorador de sistemas",
  "cmd.mep.browser.desc": "Muestra sistemas, caudal y diámetros por tramo, equipos y avisos de comprobación.",
- "fe.cat.air_terminal": "Terminales de aire",
- "fe.cat.electrical": "Equipos eléctricos",
  "tool.conduit": "Canalización",
  "tool.terminal": "Terminal de aire",
  "tool.fixture": "Aparato sanitario",

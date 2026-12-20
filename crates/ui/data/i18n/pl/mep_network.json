@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Rozłącza urządzenie albo koniec trasy od sieci. Wskaż przyłącze lub koniec trasy.",
  "cmd.mep.browser": "Przeglądarka systemów",
  "cmd.mep.browser.desc": "Pokazuje systemy, przepływ i rozmiary tras, urządzenia oraz proste uwagi kontrolne.",
- "fe.cat.air_terminal": "Nawiewniki i wywiewniki",
- "fe.cat.electrical": "Urządzenia elektryczne",
  "tool.conduit": "Rura",
  "tool.terminal": "Nawiewnik/wywiewnik",
  "tool.fixture": "Armatura sanitarna",

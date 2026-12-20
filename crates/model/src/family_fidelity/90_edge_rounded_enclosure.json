@@ -1,0 +1,29 @@
+{
+ "request": "Instrument enclosure 200 x 120 x 80 mm, aluminium: its four vertical edges rounded 8 mm, the top edges 2 mm, the bottom edges left sharp; 2 mm walls, open at the bottom.",
+ "expect": {
+  "size": [
+   200,
+   120,
+   80
+  ],
+  "parts": {
+   "enclosure": {
+    "count": 1,
+    "each": [
+     200,
+     120,
+     80
+    ],
+    "material": "aluminium"
+   }
+  }
+ },
+ "pending": "fix/geom-fillet-sweep-208d: edges(..) picks rounds per edge set",
+ "family": {
+  "name": "edge_rounded_enclosure",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "forms": []
+ }
+}

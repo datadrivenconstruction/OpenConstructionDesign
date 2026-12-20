@@ -368,5 +368,6 @@
  "ai.simple.detect_tip": "Faqat shu kompyuterda Ollama (11434-port) va LM Studio (1234-port) qidiriladi. Internetga hech narsa yuborilmaydi.",
  "ai.simple.detecting": "Mahalliy serverlar qidirilmoqda…",
  "ai.simple.local_none": "11434 yoki 1234-portda server topilmadi. Ollama yoki LM Studio'ni ishga tushiring, so'ng qayta qidiring.",
- "ai.simple.local_no_models": "{server} ishlamoqda, lekin hali modellari yo'q. {server} ichida bittasini yuklab oling, so'ng qayta qidiring."
+ "ai.simple.local_no_models": "{server} ishlamoqda, lekin hali modellari yo'q. {server} ichida bittasini yuklab oling, so'ng qayta qidiring.",
+ "ai.tool.plan_rooms": "Qavat rejalari tuzilmoqda"
 }

@@ -1,0 +1,177 @@
+{
+ "request": "Steel shelf bracket 40 mm wide (x, centred): a wall plate 5 mm thick (y 0 to 5) and 200 mm high from z = 0, a top arm 5 mm thick reaching 200 mm from the wall (y 0 to 200, z 195 to 200), and two triangular ribs 3 mm thick at x 15 to 18 and -18 to -15, each 185 mm along the arm and 185 mm down the plate. Two 5 mm screw holes in the plate at z 40 and 160. Arm depth is the parameter; 250 mm as a second type.",
+ "expect": {
+  "size": [
+   40,
+   200,
+   200
+  ],
+  "parts": {
+   "plate": {
+    "count": 1,
+    "each": [
+     40,
+     5,
+     200
+    ],
+    "material": "steel"
+   },
+   "arm": {
+    "count": 1,
+    "each": [
+     40,
+     195,
+     5
+    ]
+   },
+   "rib": {
+    "count": 2,
+    "each": [
+     3,
+     185,
+     185
+    ]
+   }
+  },
+  "touch": [
+   [
+    "rib",
+    "plate"
+   ],
+   [
+    "rib",
+    "arm"
+   ],
+   [
+    "arm",
+    "plate"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Depth": 250
+    },
+    "size": [
+     40,
+     250,
+     200
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Ribbed shelf bracket",
+  "category": "generic",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 200,
+    "min": 100,
+    "max": 400
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Plate",
+    "extrude": {
+     "rect": [
+      -20,
+      0,
+      20,
+      200
+     ]
+    },
+    "z": [
+     0,
+     5
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "Arm",
+    "extrude": {
+     "rect": [
+      -20,
+      5,
+      20,
+      "Depth"
+     ]
+    },
+    "z": [
+     195,
+     200
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Rib",
+    "extrude": {
+     "poly": [
+      [
+       5,
+       10
+      ],
+      [
+       5,
+       195
+      ],
+      [
+       "Depth-10",
+       195
+      ]
+     ]
+    },
+    "z": [
+     15,
+     18
+    ],
+    "mat": "Steel",
+    "dir": "x",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "ScrewHole",
+    "extrude": {
+     "circle": [
+      0,
+      40,
+      2.5
+     ]
+    },
+    "z": [
+     -1,
+     6
+    ],
+    "void": true,
+    "cuts": [
+     "Plate"
+    ],
+    "dir": "y",
+    "pattern": "array(2, 0mm, 0mm, 120mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Depth"
+   ],
+   "rows": {
+    "200": [
+     200
+    ],
+    "250": [
+     250
+    ]
+   }
+  }
+ }
+}

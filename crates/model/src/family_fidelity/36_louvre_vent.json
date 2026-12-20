@@ -1,0 +1,142 @@
+{
+ "request": "Square aluminium wall louvre 400 x 400 mm (x by z, bottom at z = 0), 50 mm deep (y 0 to 50). The frame profile is 25 mm wide all round. Nine flat blades 50 mm wide and 2 mm thick span between the frame sides, each turned 45 degrees about its own long axis, their axes evenly spaced: blade pitch = (height - 50) / 9, the first axis half a pitch above the inner frame bottom, at mid depth. Size is the parameter (square), 600 as a second type.",
+ "expect": {
+  "size": [
+   400,
+   50,
+   400
+  ],
+  "parts": {
+   "frame": {
+    "count": 1,
+    "each": [
+     400,
+     50,
+     400
+    ],
+    "material": "aluminium"
+   },
+   "blade": {
+    "count": 9,
+    "material": "aluminium"
+   }
+  },
+  "touch": [
+   [
+    "blade",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Size": 600
+    },
+    "size": [
+     600,
+     50,
+     600
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Wall louvre",
+  "category": "air_terminal",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Size",
+    "type": "length",
+    "default": 400,
+    "min": 200,
+    "max": 1200
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "FW",
+    "type": "length",
+    "default": 25
+   },
+   {
+    "name": "N",
+    "type": "int",
+    "default": 9,
+    "min": 3,
+    "max": 30
+   },
+   {
+    "name": "Pitch",
+    "type": "length",
+    "formula": "(Size - 2 * FW) / N"
+   },
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Anodised aluminium"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Frame",
+    "extrude": {
+     "frame": [
+      "-Size/2",
+      0,
+      "Size/2",
+      "Size",
+      "FW"
+     ]
+    },
+    "z": [
+     0,
+     "Depth"
+    ],
+    "mat": "Alu",
+    "dir": "y"
+   },
+   {
+    "name": "Blade",
+    "extrude": {
+     "rect": [
+      "Depth/2-25",
+      "FW+Pitch/2-1",
+      "Depth/2+25",
+      "FW+Pitch/2+1"
+     ]
+    },
+    "z": [
+     "-Size/2+FW",
+     "Size/2-FW"
+    ],
+    "mat": "Alu",
+    "dir": "x",
+    "turn": [
+     "45deg",
+     "Depth/2",
+     "FW+Pitch/2",
+     "x"
+    ],
+    "pattern": "array(N, 0mm, 0mm, Pitch)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Size"
+   ],
+   "rows": {
+    "400": [
+     400
+    ],
+    "600": [
+     600
+    ]
+   }
+  }
+ }
+}

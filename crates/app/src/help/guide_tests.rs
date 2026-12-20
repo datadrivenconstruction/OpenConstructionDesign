@@ -103,21 +103,20 @@ fn the_house_guide_starts_again_in_an_empty_project() {
 }
 
 #[test]
-fn the_browser_passes_over_the_pdf_and_save_steps() {
-    let mut t = Tour::default();
-    t.web = true;
-    t.go(HOUSE + 1, 2);
-    t.tick(&Snap::default());
-    assert_eq!(t.step, 3, "the browser cannot write a PDF");
-    t.back();
-    assert_eq!(t.step, 1, "back goes past it as well");
-    t.go(HOUSE + 1, 4);
-    t.tick(&Snap::default());
-    assert!(t.finished(), "the page saves the project, nothing is left to do");
-    let mut t = Tour::default();
-    t.go(HOUSE + 1, 2);
-    t.tick(&Snap::default());
-    assert_eq!(t.step, 2, "the desktop asks for it");
+fn the_browser_asks_for_the_pdf_and_save_steps() {
+    // the page downloads the PDF and the project, so the frames leave both steps as on the desktop
+    crate::web_files::play(true);
+    let mut sh = tab_in(Lang::En, AiMode::Build, State::Setup);
+    for step in [2, 4] {
+        super::with(|s| {
+            s.tour.open = true;
+            s.tour.go(HOUSE + 1, step);
+        });
+        sh.settle();
+        let (_, lesson, now, finished) = tour_state();
+        assert_eq!((lesson, now, finished), (HOUSE + 1, step, false), "step {step} waits in the page");
+    }
+    crate::web_files::play(false);
 }
 
 /// Whoever draws in feet is not told metres.
