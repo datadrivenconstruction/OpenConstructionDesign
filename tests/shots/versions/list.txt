@@ -1,0 +1,5 @@
+# Version history: a named version with its note and an automatic one after it.
+size 1600x1000
+versions-demo list
+frames 40
+shot versions_list.png
