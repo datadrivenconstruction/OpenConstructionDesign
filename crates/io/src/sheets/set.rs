@@ -1883,6 +1883,7 @@ mod tests {
             .iter()
             .filter(|(_, mk)| match mk {
                 Mark::Line { layer: l, .. }
+                | Mark::Arc { layer: l, .. }
                 | Mark::Text { layer: l, .. }
                 | Mark::Fill { layer: l, .. } => *l == layer,
             })
