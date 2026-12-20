@@ -1,5 +1,15 @@
 # Novedades
 
+## 2.0.8
+- Muros curvos: Las puertas y ventanas de los muros curvos quedan en sus huecos, y el volumen del hueco es exactamente el que se corta. Los volúmenes de huecos de muros curvos en proyectos guardados pueden diferir hasta un 5 % aproximadamente.
+- Familias: Lo construido se mide y se informa; las transiciones entre contornos distintos y los contornos unidos se cierran; las piezas pueden llevar rotulación. Una familia dentro de una puerta o ventana se dibuja sola en 3D, y las familias hechas solo de cuerpos se pueden editar en su sitio y descomponer.
+- Modelos grandes: La primera edición tras abrir un archivo grande es completa de inmediato, las construcciones en segundo plano necesitan menos memoria y la primera planta aparece antes de construir el índice.
+- Vista realista: Jambas acabadas en muros curvos y veta de la madera en el sentido correcto.
+- Importación de planos: Conserva más sólidos con sus nombres, capas y colores, y sus imágenes. Los planos de referencia pueden mostrarse en hojas y en la impresión, con un interruptor por plano.
+- Juegos de planos: Lo que dibuja una vista queda limitado por su hoja, así que un modelo de kilómetros de ancho ya no ralentiza un juego. Las hojas toman el papel que necesita su contenido. Los juegos de planos actualizados de proyectos existentes pueden cambiar.
+- Arriostramientos de estructura: Los arriostramientos que pasan junto a una viga se dividen en ella, cada tramo con su cartela.
+- Editor del navegador: El trabajo sin guardar se conserva en el navegador y se ofrece tras recargar; los archivos elegidos se liberan después de usarlos.
+
 ## 2.0.7
 - Planos: Lo que está detrás de un muro queda oculto; las plantas muestran pilares y cubiertas; en los juegos de planos cada planta lleva flecha de norte y las etiquetas y las cotas no se pisan. Los juegos de planos de proyectos existentes cambian al actualizarlos: compárelos con los emitidos.
 - Juegos de planos: Juegos de licencia y de ejecución por disciplina, con detalles, composiciones, listados y una revisión de las hojas frente al modelo.

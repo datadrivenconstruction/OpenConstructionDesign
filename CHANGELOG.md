@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.0.8 (Unreleased)
+## 2.0.8 (2026-12-20)
 
 ### Models and quantities
 - Doors and windows in curved walls stand in their holes, and the opening volume of a curved wall is now exactly the hole that is cut. **Saved projects with curved walls may show opening volumes up to about 5 % different.**
