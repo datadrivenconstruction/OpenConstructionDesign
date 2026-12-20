@@ -3391,7 +3391,7 @@ mod tests {
     #[test]
     fn the_print_window_prints_open_markups_on_their_layer() {
         use ddc_model::{Markup, MarkupKind, MarkupSpace, TopicEdit};
-        let ed = Editor::new_in_memory().unwrap();
+        let mut ed = Editor::new_in_memory().unwrap();
         let a = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
         let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Sheet(a), vec![[20.0, 20.0, 0.0], [90.0, 60.0, 0.0]]);
         let id = ed.model.markup_add("Check", "Ann", &[cloud], &[]).unwrap();
