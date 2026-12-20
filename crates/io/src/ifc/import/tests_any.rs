@@ -1523,10 +1523,14 @@ fn export_writes_members_roofs_ceilings_and_meshes_and_reimports_them_exactly() 
     ] {
         assert!(text.contains(class), "{class}");
     }
-    assert_eq!(text.matches("IFCBUILDINGELEMENTPROXY(").count(), 8);
+    // the pipe segment keeps its class; the other bodies have none of their own
+    assert_eq!(text.matches("IFCBUILDINGELEMENTPROXY(").count(), 7);
+    assert_eq!(text.matches("=IFCPIPESEGMENT(").count(), 1);
 
     let mut back = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut back, text.as_bytes()).unwrap();
+    let again = crate::ifc::export_ifc(&back).unwrap();
+    assert_eq!(again.matches("=IFCPIPESEGMENT(").count(), 1, "pipe segment after re-import");
     assert!(
         rep.warnings.iter().all(|w| !w.contains("DDC_")),
         "{:?}",
