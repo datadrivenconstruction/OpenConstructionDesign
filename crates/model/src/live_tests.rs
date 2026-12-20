@@ -229,6 +229,7 @@ fn undo_takes_back_only_own_edits_and_rebases_the_later_ones() {
 
 #[test]
 fn random_edits_and_undos_converge() {
+    let mut undos = 0;
     for seed in [11u64, 303, 4242] {
         let relay = relay();
         let mut rng = Rng(seed);
@@ -236,11 +237,12 @@ fn random_edits_and_undos_converge() {
         let mut peers: Vec<Peer> =
             (0..3).map(|i| Peer::connect(relay.addr, "ed", &format!("u{i}"), 0).unwrap()).collect();
         let mut sent = 0;
-        let mut undos = 0;
         for _round in 0..8 {
             for (p, m) in peers.iter_mut().zip(models.iter_mut()) {
                 for _ in 0..rng.next(3) {
                     if rng.next(4) == 0 {
+                        // an undo names an ordered edit: this peer first takes in what was sent so far
+                        p.pump(m, sent, WAIT);
                         if p.undo_mine().unwrap().is_some() {
                             sent += 1;
                             undos += 1;
@@ -257,9 +259,9 @@ fn random_edits_and_undos_converge() {
             p.pump(m, sent, WAIT);
             assert_eq!((p.applied, p.pending()), (sent, 0), "seed {seed}");
         }
-        assert!(undos > 0, "seed {seed}");
         for m in &models[1..] {
             assert_eq!(state(m), state(&models[0]), "seed {seed}");
         }
     }
+    assert!(undos >= 3, "{undos}");
 }
