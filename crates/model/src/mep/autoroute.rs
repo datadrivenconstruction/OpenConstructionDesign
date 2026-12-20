@@ -528,8 +528,15 @@ fn hang_circuits(build: &mut MepBuild, specs: Vec<CircuitSpec>, failed: &[(i64, 
 
 /// `f` of every index below `n`, in order, on as many threads as the kernel uses. Workers see the
 /// caller's stop, and it hears their ticks.
+/// The browser has no threads to spawn: it goes through the indices in order.
+#[cfg(target_arch = "wasm32")]
 fn each_of<R: Send>(n: usize, f: &(dyn Fn(usize) -> R + Sync)) -> Vec<R> {
-    let threads = if cfg!(target_arch = "wasm32") { 1 } else { ddc_geom::layered::threads().min(n) };
+    (0..n).map(f).collect()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn each_of<R: Send>(n: usize, f: &(dyn Fn(usize) -> R + Sync)) -> Vec<R> {
+    let threads = ddc_geom::layered::threads().min(n);
     if threads <= 1 {
         return (0..n).map(f).collect();
     }

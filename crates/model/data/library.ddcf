@@ -6339,7 +6339,7 @@ connector Outlet pipe cold_water outlet at(Centre, Wall + Depth / 2 + 10mm, Heig
 ddcf 3
 family Fire Water Entry
 version 1.0.0
-uid d0ef43d334d35935881461c054224320
+uid 04f9132d96de3827423ae94dde5a1b9e
 kind generic
 license AGPL-3.0-only
 provenance "OCD project, original generic geometry"
