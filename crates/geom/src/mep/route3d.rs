@@ -915,6 +915,35 @@ pub fn route_tree_sized(
     tree
 }
 
+/// What bars the way out of each port: its own straight (`rules.tangent`) and the places a run
+/// gets to past it, as for a target no path reached. A port with more than a pocket of places
+/// around its straight has a way on to wherever a network is.
+pub fn ways_out(ix: &Index, rules: &Rules, ports: &[Terminal], others: RoutedIndex) -> Vec<Shut> {
+    let mut extra: Vec<V3> = vec![];
+    for t in ports {
+        extra.push(t.at);
+        extra.push(escape(t, rules, None).0);
+    }
+    let mut s = Search::new(ix, rules, &extra, others);
+    s.routed = vec![false; ports.len()];
+    let lane = rules.lane();
+    s.smallest(lane.clearance, lane.lift);
+    ports
+        .iter()
+        .map(|t| {
+            let (e, dir, _) = escape(t, rules, None);
+            s.take(lane);
+            s.begin();
+            Shut { at: t.at, ..s.shut(e, dir, lane.clearance) }
+        })
+        .collect()
+}
+
+/// Whether a run gets out of the pocket around a start `ways_out` looked at.
+pub fn gets_out(s: &Shut) -> bool {
+    s.places > search::POCKET
+}
+
 /// Tells the listener of this thread that a target is done with.
 pub fn tick() {
     TICK.with(|c| c.borrow().iter().for_each(|f| f()));

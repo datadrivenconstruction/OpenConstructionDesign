@@ -302,7 +302,7 @@ const LOST: usize = 1500;
 /// Steps of a field, or of a path, after which the start is checked for a way out at all, and the
 /// places that check looks at.
 const LONG: usize = 1000;
-const POCKET: usize = 400;
+pub(super) const POCKET: usize = 400;
 
 /// Edges barred for one path before it is given up.
 const BARRED: usize = 64;

@@ -170,7 +170,7 @@ struct Level {
 }
 
 /// What a piece along a wall asks of its place.
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct Fit {
     hosted: bool,
     /// On a wall with the outdoors behind it.
@@ -245,6 +245,29 @@ struct Put {
     spec: DeviceSpec,
     room: Option<usize>,
     role: &'static str,
+    /// How to find it another place along the walls of a room, where one of its connectors has no
+    /// way out where it stands.
+    again: Option<Again>,
+}
+
+/// The place a piece along a wall was found by: room, width and depth, what it asks of the place,
+/// and how it stands there: hung at a height, or on the floor this deep.
+#[derive(Clone, Copy)]
+struct Again {
+    room: usize,
+    size: (f64, f64),
+    fit: Fit,
+    hung: Option<f64>,
+    depth: f64,
+}
+
+impl Again {
+    fn hung(room: usize, size: (f64, f64), fit: Fit, z: f64) -> Option<Self> {
+        Some(Again { room, size, fit, hung: Some(z), depth: 0.0 })
+    }
+    fn floor(room: usize, size: (f64, f64), fit: Fit, depth: f64) -> Option<Self> {
+        Some(Again { room, size, fit, hung: None, depth })
+    }
 }
 
 impl Put {
@@ -621,6 +644,20 @@ impl Building {
         let mut d = self.device(level, family, ty, (along, side), z);
         d.place.host = CompHost::Wall(id);
         d.place.rotation = turn;
+        Some(d)
+    }
+
+    /// The next place along the walls of its room for a piece whose place left a connector
+    /// without a way out: that place stays taken.
+    fn respot(&mut self, a: &Again, old: &DeviceSpec) -> Option<DeviceSpec> {
+        let li = self.rooms[a.room].level;
+        let s = *self.spread(a.room, 1, a.size, &a.fit, &[]).first()?;
+        let mut d = match a.hung {
+            Some(z) => self.on_wall(li, &old.family, &old.ty, &s, z)?,
+            None => self.on_floor(li, &old.family, &old.ty, &s, a.depth),
+        };
+        d.flow = old.flow;
+        d.system = old.system;
         Some(d)
     }
 

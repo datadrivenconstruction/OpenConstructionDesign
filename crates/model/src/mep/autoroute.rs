@@ -299,6 +299,9 @@ struct SlabInfo {
     z1: f64,
 }
 
+/// How far around a connector its way out is looked for, m.
+const AROUND: f64 = 3.0;
+
 /// The straight a connector needs before a run of its own size can turn, with that run's size.
 fn way_out(p: &WorldPort) -> Option<Routed> {
     let d = pv(p.dir);
@@ -1445,6 +1448,39 @@ impl Model {
         }
         finish(&site, &mut out);
         Ok((out.build, notes))
+    }
+
+    /// The connectors of these components that have no way out: their own straight, and the room
+    /// past it, barred by the structure, an opening, another body or a run. The same obstacles the
+    /// router keeps clear of; what bars it: the tag of an obstacle, -1 a run, 0 nothing near.
+    pub fn mep_ways_out(&self, comps: &[i64]) -> Result<Vec<(i64, String, i64)>, Error> {
+        let site = self.read_site()?;
+        let others = RoutedIndex::new(site.others.clone());
+        let mut ports: Vec<&WorldPort> = site.ports.values().filter(|p| comps.contains(&p.comp)).collect();
+        ports.sort_by(|a, b| a.comp.cmp(&b.comp).then(a.name.cmp(&b.name)));
+        let mut out = vec![];
+        for p in ports {
+            let Some(w) = way_out(p) else { continue };
+            let at = pv(p.at);
+            let inside = |o: &Obstacle| {
+                let (lo, hi) = (o.ring[0], o.ring[2]);
+                (lo.x..=hi.x).contains(&at.x) && (lo.y..=hi.y).contains(&at.y) && (o.z0..=o.z1).contains(&at.z)
+            };
+            let bodies = site.bodies.iter().filter(|(c, o)| *c != Some(p.comp) && !inside(o)).map(|b| &b.1);
+            let ix = Index::new(site.obstacles.iter().chain(bodies).cloned().collect());
+            let tangent = (w.b - w.a).len() / 1.05;
+            let layers: Vec<f64> = (-6..=8).map(|k| at.z + 0.4 * k as f64).collect();
+            let bounds = (v2(at.x - AROUND, at.y - AROUND), v2(at.x + AROUND, at.y + AROUND));
+            let mut rules = Rules::new(w.clearance, tangent.max(0.1), layers, bounds);
+            rules.tangent = tangent;
+            let t = Terminal { at, dir: Some((w.b - w.a).normalized()) };
+            let shut = route3d::ways_out(&ix, &rules, &[t], others.clone());
+            if let Some(s) = shut.first().filter(|s| !route3d::gets_out(s)) {
+                let by = s.by.iter().copied().find(|b| *b != 0).unwrap_or(0);
+                out.push((p.comp, p.name.clone(), by));
+            }
+        }
+        Ok(out)
     }
 
     /// Absolute z under which each of these rooms (plan outlines) is free: the lowest beam over

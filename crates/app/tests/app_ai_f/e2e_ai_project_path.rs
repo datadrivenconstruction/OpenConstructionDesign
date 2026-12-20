@@ -459,3 +459,67 @@ fn one_storey(systems: Option<&[&str]>) {
     let (_, on, all) = *d.joined.iter().find(|j| j.0 == "heating").expect("radiators placed");
     assert!(all > 0 && on * 10 >= all * 9, "heating reaches {on} of {all} radiators: {:?}", d.missed);
 }
+
+/// Scenes made from a fixed seed: one storey of rooms in two rows along a corridor, windows and
+/// doors at random places, the services laid out. Every connector of what was placed has a way
+/// out where it stands, by the same obstacles the router keeps clear of.
+#[test]
+fn every_placed_connector_has_a_way_out_in_random_rooms() {
+    let mut seed: u64 = 0x5eed_2091;
+    let mut next = move |lo: f64, hi: f64| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        lo + (hi - lo) * ((seed >> 11) as f64 / (1u64 << 53) as f64)
+    };
+    const USES: [&str; 6] = ["office", "lab", "staff", "wc", "kitchen", "meeting"];
+    for scene_no in 0..4 {
+        let mut rooms = vec![];
+        for row in 0..2 {
+            let (y0, y1) = if row == 0 { (0.0, 6.0) } else { (9.0, 15.0) };
+            let mut x = 0.0;
+            for k in 0..4 {
+                let w = (next(3.5, 6.5) * 2.0).round() / 2.0;
+                let outer = if row == 0 { 0 } else { 2 };
+                let inner = if row == 0 { 2 } else { 0 };
+                let use_ = if row == 1 && k == 3 { "storage" } else { USES[(next(0.0, 5.99)) as usize] };
+                let win = next(0.9, 1.8);
+                rooms.push(serde_json::json!({
+                    "level": "Ground floor", "name": format!("Room {row}{k}"), "use": use_,
+                    "polygon": [[x, y0], [x + w, y0], [x + w, y1], [x, y1]],
+                    "doors": [{"edge": inner, "offset": next(0.8, w - 0.8)}],
+                    "windows": [{"edge": outer, "offset": next(win / 2.0 + 0.2, w - win / 2.0 - 0.2), "width": win}]
+                }));
+                x += w;
+            }
+            if row == 0 {
+                rooms.push(serde_json::json!({
+                    "level": "Ground floor", "name": "Corridor", "use": "corridor",
+                    "polygon": [[0, 6], [x, 6], [x, 9], [0, 9]], "doors": [{"edge": 1, "offset": 1.5, "width": 1.2}]
+                }));
+            }
+        }
+        let hi = rooms.iter().flat_map(|r| r["polygon"].as_array().unwrap().iter().map(|p| p[0].as_f64().unwrap())).fold(0.0f64, f64::max);
+        let outline = serde_json::json!([[0, 0], [hi, 0], [hi, 15], [0, 15]]);
+        let scene = serde_json::json!({
+            "title": format!("Random {scene_no}"), "levels": [{"name": "Ground floor", "elevation": 0, "height": 3.5}],
+            "rooms": rooms,
+            "slabs": [{"level": "Ground floor", "polygon": outline}],
+            "roofs": [{"level": "Ground floor", "kind": "flat", "polygon": outline}]
+        });
+        let p = serde_json::json!({
+            "prompt": "A one-storey building with services",
+            "steps": [[["load_tools", {"groups": ["scene", "mep"]}], ["author_scene", scene]], [["layout_services", {"title": "Building services"}]]]
+        });
+        let name = format!("random_{scene_no}");
+        let r = build_of(&name, &p);
+        let m = &r.ed.model;
+        let comps: Vec<i64> = {
+            let mut st = m.sql().prepare("SELECT id FROM comp ORDER BY id").unwrap();
+            let rows = st.query_map([], |r| r.get(0)).unwrap();
+            rows.map(Result::unwrap).collect()
+        };
+        let shut = m.mep_ways_out(&comps).unwrap();
+        let d = done(&r.ed);
+        say(format!("PROJECT {name} comps {} joined {:?} plant {:?} shut {shut:?}", comps.len(), d.joined, plant_at(m)));
+        assert!(shut.is_empty(), "{name}: connectors without a way out (comp, connector, barred by): {shut:?}");
+    }
+}
