@@ -13,6 +13,7 @@ pub mod ai_profile;
 pub mod args;
 pub mod cmd;
 pub mod export;
+pub mod family_export;
 #[cfg(feature = "link")]
 pub mod gen;
 pub mod ifc_diff;
@@ -102,6 +103,9 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       (a bare array of jobs works too)
       Relative \"file\" and \"out\" paths are taken from the folder of jobs.json, not from the
       current folder, so a jobs file works the same from anywhere. UTF-8 BOM and UTF-16 are read.
+  ddc family-export <family.ddcf> <out.glb|.step|.stp> [--name <type>] [--force]
+      Write the 3D body of a family (its first type, or --name) as glTF binary (PBR materials,
+      parameters in extras) or STEP AP242.
   ddc new <out.ddc|.ifc> [--levels N] [--force]
       Write an empty project: N levels (default 1) 3 m apart and the standard wall types.
       An existing file is kept unless --force. Exit 0 written, 2 nothing written.

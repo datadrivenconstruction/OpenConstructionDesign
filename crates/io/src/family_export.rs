@@ -6,10 +6,10 @@
 
 use ddc_geom::component::{Family, Lod};
 use ddc_geom::mesh::Mesh;
-use ddc_io::exact::{build, Ax3, Doc, Node, Part};
-use ddc_io::gltf::Scene;
-use ddc_io::meshx::Units;
-use ddc_io::step::write::{Schema, WriteOptions};
+use crate::exact::{build, Ax3, Doc, Node, Part};
+use crate::gltf::Scene;
+use crate::meshx::Units;
+use crate::step::write::{Schema, WriteOptions};
 use serde_json::{json, Value};
 
 /// A body of the family: name, material text and its own mesh.
@@ -116,7 +116,7 @@ pub fn glb(f: &Family, ty: Option<&str>) -> Result<Vec<u8>, String> {
         }});
         g.add_part(&b.name, mat, &pos, &b.mesh.triangles, extras);
     }
-    ddc_io::gltf::write_glb(&g)
+    crate::gltf::write_glb(&g)
 }
 
 /// STEP text of the type `ty`: one part per body, faceted B-rep, in `units`.
@@ -136,7 +136,18 @@ pub fn step(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Resul
     if !tname.is_empty() {
         doc.name = format!("{} : {tname}", f.name);
     }
-    ddc_io::step::write::write(&doc, &WriteOptions { schema, units, stamp: String::new() })
+    crate::step::write::write(&doc, &WriteOptions { schema, units, stamp: String::new() })
+}
+
+/// Bytes of the file for a definition text and an extension (`glb`, `step`, `stp`): the first
+/// type of the family, STEP AP242 in millimetres.
+pub fn file_bytes(def: &str, ext: &str) -> Result<Vec<u8>, String> {
+    let f = Family::parse(def).map_err(|e| e.to_string())?;
+    match ext {
+        "glb" => glb(&f, None),
+        "step" | "stp" => step(&f, None, Schema::Ap242, Units::Millimetre).map(String::into_bytes),
+        e => Err(format!("not a 3D file: .{e}")),
+    }
 }
 
 #[cfg(test)]
@@ -147,7 +158,7 @@ mod tests {
         type \"Big\" W=2000mm\n\
         extrude Box rect(0, 0, W, D) z(0, 300mm)\n";
 
-    fn signed_volume(m: &ddc_io::meshx::Part) -> f64 {
+    fn signed_volume(m: &crate::meshx::Part) -> f64 {
         m.triangles
             .iter()
             .map(|t| {
@@ -168,7 +179,7 @@ mod tests {
             std::fs::write(std::path::Path::new(&dir).join("family.glb"), &bytes).unwrap();
             std::fs::write(std::path::Path::new(&dir).join("family_big.glb"), glb(&f, Some("Big")).unwrap()).unwrap();
         }
-        let (set, warns) = ddc_io::gltf::read_bytes(&bytes, "crate.glb", None, None).unwrap();
+        let (set, warns) = crate::gltf::read_bytes(&bytes, "crate.glb", None, None).unwrap();
         assert!(warns.is_empty(), "{warns:?}");
         assert_eq!(set.parts.len(), 1);
         let p = &set.parts[0];
@@ -186,7 +197,7 @@ mod tests {
         assert!(j["materials"][0]["pbrMetallicRoughness"].is_object());
         // another type changes the geometry
         let big = glb(&f, Some("Big")).unwrap();
-        let (s2, _) = ddc_io::gltf::read_bytes(&big, "big.glb", None, None).unwrap();
+        let (s2, _) = crate::gltf::read_bytes(&big, "big.glb", None, None).unwrap();
         assert!((signed_volume(&s2.parts[0]).abs() - 0.30).abs() < 1e-5);
         assert!(glb(&f, Some("Nope")).is_err());
     }
@@ -196,12 +207,12 @@ mod tests {
         let f = Family::parse(FAM).unwrap();
         for schema in [Schema::Ap214, Schema::Ap242] {
             let text = step(&f, None, schema, Units::Millimetre).unwrap();
-            let (doc, warns) = ddc_io::step::read_exact(text.as_bytes()).unwrap();
+            let (doc, warns) = crate::step::read_exact(text.as_bytes()).unwrap();
             assert!(warns.is_empty(), "{warns:?}");
             assert_eq!(doc.parts.len(), 1);
-            let v = ddc_io::exact::volume(&doc.parts[0].body).unwrap();
+            let v = crate::exact::volume(&doc.parts[0].body).unwrap();
             assert!((v - 0.15).abs() < 1e-6, "{v}");
-            let src = ddc_io::compimport::step::read(text.as_bytes()).unwrap();
+            let src = crate::compimport::step::read(text.as_bytes()).unwrap();
             let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
             for p in &src.parts {
                 for q in &p.body.pos {
