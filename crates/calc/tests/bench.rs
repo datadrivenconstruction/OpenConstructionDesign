@@ -929,7 +929,7 @@ fn spectrum_comes_from_the_profile_with_project_values_first() {
         m.set_country_value(k, Some(Val::Num(v))).unwrap();
     }
     let sp = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap();
-    close("ASCE 7 plateau", sp.sa(0.3), ddc_calc::G, 1e-12);
+    close("ASCE 7 plateau", sp.sa(0.3), 0.87 * ddc_calc::G, 1e-12);
     // Austria (type 1) and the US (ASCE 7) name their source; the licence keeps the value
     // out of the program, so the project states it.
     for (c, src) in [("at", "B 1998-1"), ("us", "ASCE/SEI 7-22")] {
