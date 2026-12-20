@@ -9,13 +9,16 @@ mod embedded;
 mod font;
 pub mod import;
 mod rtl;
-mod rtl_table;
+mod shape;
 mod writer;
 
 pub(crate) use bitmap::picture;
 pub use book::{PdfBook, Place, PRODUCER};
 pub(crate) use embedded::SCRIPTS;
-pub(crate) use rtl::{first_strong_is_rtl, in_rtl, visual};
+pub(crate) use rtl::{first_strong_is_rtl, in_rtl};
+#[cfg(test)]
+pub(crate) use shape::shaped_em;
+pub(crate) use shape::{measured_em, needs_shaping};
 pub(crate) use font::glyph_or_alike;
 pub use writer::{
     cjk_fallback_fonts, export_pdf, export_pdf_with_font, export_pdf_with_fonts, EMBEDDED_FONT,
