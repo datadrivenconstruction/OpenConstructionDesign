@@ -12,6 +12,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Families made only of bodies can be edited in place and exploded.
 - Opening a command window no longer writes to the project; only its button does.
 - Norm packs are parsed once, and plan badges are read once per change.
+- A family cuts its host wall, floor or roof with a void that names the host: round and arched door and window holes are cut as drawn, also in IFC export.
 
 ### Large models
 - The first edit after opening a large file is complete at once, background builds need less memory, and the first plan shows before the index is built.
@@ -23,10 +24,16 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Drawing import keeps more solids with their names, layers and colours, and its pictures. Reference drawings can be shown on sheets and in print, with one switch per drawing.
 - What a view draws is bounded by its sheet, not by the model's extent: a model kilometres wide no longer slows a drawing set.
 - Sheets of a set take the paper their content needs and use it up to 5 mm from the title block; a split table keeps at least two rows on each part. **Refreshed drawing sets of existing projects can change.**
+- Construction details are drafted like detail sheets: hatch symbols per material class, level marks outside the wall, break lines on the real outlines.
+- Drawings follow the graphic standard of the project's country: line weights, line types and dimension terminators. **Refreshed drawing sets of existing projects can change.**
+- Text documents are saved in the background with progress and a stop button; their pictures keep plans at a readable scale, and right-to-left Word files keep dates and page numbers in order.
 
 ### AI generation
 - Frame braces that pass a beam are split on it, each piece with its own gusset.
 - Families: what was built is measured and reported; lofts of different outlines and joined outlines close; parts can carry lettering. Checked on a set of 43 everyday products.
+- Families: the AI states what the request measures and the build checks it; every miss is named for repair. On the family bench, fidelity rose from 46.9 % to 96.7 %.
+- Families can loft between outlines of any kind, revolve about any axis, and form thin sheets (thick, side, cap, open outlines); large round meshes shade smoothly.
+- A manual workflow runs the family bench against a real model (needs a key; not run in this release).
 
 ### Browser
 - Unsaved work is kept in the browser and offered after a reload; chosen files are released after use.
