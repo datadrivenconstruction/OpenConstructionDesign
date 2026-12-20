@@ -75,6 +75,7 @@
  "api.cmd.list_versions": "سرد إصدارات المشروع المحفوظة",
  "api.cmd.compare_versions": "مقارنة إصدارين محفوظين",
  "api.cmd.restore_version": "طلب استعادة إصدار محفوظ",
+ "api.cmd.save_version": "حفظ نسخة مسماة",
  "api.cmd.get_reference": "المرجع الذي حدده الشخص على الشاشة",
  "api.cmd.define_family": "تخطيط عائلة معرَّفة ببيانات منظَّمة",
  "api.cmd.create_geometry": "تخطيط المجسمات والكتل بعمليات الهندسة",

@@ -153,6 +153,27 @@ pub struct VersionsWin {
     ask: Option<PathBuf>,
     /// Why the folder takes no versions, looked at most once a second (the look writes a file).
     folder: Option<String>,
+    /// Name and message of the next named version.
+    name: String,
+    message: String,
+}
+
+/// Who keeps a named version: the account name of this computer, empty when unknown.
+pub fn author() -> String {
+    std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default()
+}
+
+/// Keeps the saved project as a named version. The one path for the window and its tests.
+pub(crate) fn keep_named(a: &EditorApp, name: &str, message: &str) -> Result<Version, String> {
+    if let Some(why) = state_blocked(a) {
+        return Err(why);
+    }
+    let Some(project) = a.ed.project.path() else {
+        return Err(a.sh.cat.t("versions.why.no_file"));
+    };
+    let note = versions::Note { name: name.into(), author: author(), message: message.into() };
+    versions::snapshot(project, now_ms(), &note, &Keep::default())
+        .map_err(|e| a.sh.cat.tf("versions.name_failed", &[("e", &e.to_string())]))
 }
 
 pub fn start(a: &mut EditorApp) {
@@ -240,6 +261,7 @@ struct Acts {
     with_model: Option<PathBuf>,
     pair: Option<(PathBuf, PathBuf)>,
     restore: Option<Version>,
+    named: bool,
     close: bool,
 }
 
@@ -265,6 +287,28 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
     }
     let restore_why = state_blocked(a).or_else(|| w.folder.clone());
     let weak = a.sh.theme.c("text.secondary");
+    ui.horizontal(|ui| {
+        let field = (ui.available_width() * 0.3).max(120.0);
+        ui.add(
+            egui::TextEdit::singleline(&mut w.name)
+                .hint_text(c.t("versions.name_hint"))
+                .char_limit(versions::NAME_MAX)
+                .desired_width(field),
+        );
+        ui.add(
+            egui::TextEdit::singleline(&mut w.message)
+                .hint_text(c.t("versions.message_hint"))
+                .char_limit(versions::MESSAGE_MAX)
+                .desired_width(field * 1.5),
+        );
+        let why = restore_why
+            .clone()
+            .or_else(|| w.name.trim().is_empty().then(|| c.t("versions.why.no_name")));
+        let tip = c.t("versions.hint.keep_named");
+        if kit::primary_click_tip(ui, c.t("versions.keep_named"), why.as_deref(), &tip) {
+            acts.named = true;
+        }
+    });
     egui::ScrollArea::vertical()
         .id_salt("ddc.versions.rows")
         .max_height(360.0)
@@ -276,6 +320,10 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
                     let mut on = w.marked.contains(&id);
                     let when = time_text(id);
                     let when = if i == 0 { c.tf("versions.newest", &[("time", &when)]) } else { when };
+                    let when = match &r.version.note {
+                        Some(n) => format!("{} \u{2014} {when}", n.name),
+                        None => when,
+                    };
                     // the whole time: a grid cell is as wide as last frame's, which would cut it
                     let th = &a.sh.theme;
                     let cw = ddc_ui::widgets::checkbox_width(ui, th, &when);
@@ -284,7 +332,13 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
                     let mark = ui
                         .allocate_ui_with_layout(size, lay, |ui| ddc_ui::widgets::checkbox(ui, th, &mut on, &when))
                         .inner
-                        .on_hover_text(c.t("versions.hint.mark"));
+                        .on_hover_text(match &r.version.note {
+                            Some(n) => c.tf(
+                                "versions.hint.named",
+                                &[("name", &n.name), ("author", &n.author), ("message", &n.message)],
+                            ),
+                            None => c.t("versions.hint.mark"),
+                        });
                     if mark.changed() {
                         w.marked.retain(|m| *m != id);
                         if on {
@@ -419,6 +473,18 @@ pub(super) fn frame(w: &mut VersionsWin, diff: &mut diff_view::DiffWin, a: &mut 
                 }
                 Err(e) => a.sh.toasts.push(Level::Warning, e, None),
             }
+        }
+    }
+    if acts.named {
+        match keep_named(a, &w.name, &w.message) {
+            Ok(v) => {
+                let n = v.note.map(|n| n.name).unwrap_or_default();
+                a.sh.toasts.push(Level::Success, a.sh.cat.tf("versions.named", &[("name", &n)]), None);
+                w.name.clear();
+                w.message.clear();
+                w.of = None;
+            }
+            Err(e) => a.sh.toasts.push(Level::Warning, e, None),
         }
     }
     if let Some(p) = acts.with_model {

@@ -8,6 +8,7 @@
  "ai.tool.list_versions": "バージョンを確認中",
  "ai.tool.compare_versions": "バージョンを比較中",
  "ai.tool.restore_version": "バージョン復元を準備中",
+ "ai.tool.save_version": "名前付きバージョンを保存中",
  "ai.tool.query_relations": "関係を確認中",
  "ai.tool.query_topology": "トポロジーを確認中",
  "ai.tool.script_recipes": "スクリプトレシピを確認中",

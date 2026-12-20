@@ -1956,6 +1956,7 @@ fn measure_eval() -> Schema {
 const LIST_VERSIONS_HELP: &str = "Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.";
 const COMPARE_VERSIONS_HELP: &str = "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table and the changed elements with their changed fields. Reading only.";
 const RESTORE_VERSION_HELP: &str = "Ask the person to restore a kept version: the Version history window opens with the question. Nothing changes until they confirm; the current file is then kept as a version first, so restoring that one undoes it.";
+const SAVE_VERSION_HELP: &str = "Keep the saved project file as a named version (name, author, message) that thinning never drops; with `id`, rename that version instead; with `id` and `branch_to`, start a new project file from it (a relative .ddc name in the project folder, never overwritten). Unsaved edits are not in it: save first.";
 /// Version ids are the times they were kept, in ms since 1970.
 const VERSION_ID_MAX: i64 = 9_999_999_999_999;
 
@@ -1971,6 +1972,16 @@ fn compare_versions() -> Schema {
 
 fn restore_version() -> Schema {
     obj(vec![("id", desc("Id of the version to restore, from list_versions", int_range(0, VERSION_ID_MAX)))])
+}
+
+fn save_version() -> Schema {
+    obj(vec![
+        ("name", desc("Name of the version, e.g. Issued for tender", str_max(120))),
+        ("author", opt(desc("Who made it", str_max(120)))),
+        ("message", opt(desc("What changed and why", str_max(4000)))),
+        ("id", opt(desc("Id of a kept version to rename or branch, from list_versions", int_range(0, VERSION_ID_MAX)))),
+        ("branch_to", opt(desc("New project file, a relative .ddc name in the project folder", str_max(200)))),
+    ])
 }
 
 fn measure() -> Schema {
@@ -3227,6 +3238,7 @@ static CATALOG: &[ToolSpec] = &[
     read("list_versions", LIST_VERSIONS_HELP, no_args),
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
     read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
+    read("save_version", SAVE_VERSION_HELP, save_version).as_kind(Kind::Export),
     read(SCOPE_GET, SCOPE_GET_HELP, scope_get),
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
@@ -4053,6 +4065,7 @@ mod tests {
         "list_versions",
         "compare_versions",
         "restore_version",
+        "save_version",
         "scope_get",
         "get_reference",
         "attachments_list",
@@ -4402,6 +4415,10 @@ mod tests {
         ok("page", json!({ "set": "s3", "cursor": "s3@50" }));
         ok("view_snapshot", json!({ "max_px": 1280 }));
         ok("export_dwg", json!({}));
+        ok("save_version", json!({ "name": "Issued", "author": "A", "message": "m" }));
+        ok("save_version", json!({ "name": "B", "id": 1_800_000_000_000_i64, "branch_to": "b.ddc" }));
+        bad("save_version", json!({ "author": "A" }));
+        bad("save_version", json!({ "name": "x".repeat(121) }));
         ok("export_dwg", json!({ "sheets": ["A-101", "A-102"], "path": "out/plans.dwg" }));
         bad("export_dwg", json!({ "sheets": "A-101" }));
         bad("export_dwg", json!({ "path": 5 }));

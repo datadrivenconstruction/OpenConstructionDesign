@@ -3537,6 +3537,105 @@
     },
     {
       "destructive": false,
+      "id": "save_version",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "description": "Who made it",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "branch_to": {
+            "description": "New project file, a relative .ddc name in the project folder",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "id": {
+            "description": "Id of a kept version to rename or branch, from list_versions",
+            "maximum": 9999999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "message": {
+            "description": "What changed and why",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the version, e.g. Issued for tender",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Keep the saved project file as a named version (name, author, message) that thinning never drops; with `id`, rename that version instead; with `id` and `branch_to`, start a new project file from it (a relative .ddc name in the project folder, never overwritten). Unsaved edits are not in it: save first.",
+      "surface": "all",
+      "text": "api.cmd.save_version",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "scope_get",
       "input": {
         "additionalProperties": false,

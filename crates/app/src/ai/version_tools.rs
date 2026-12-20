@@ -14,12 +14,13 @@ use serde_json::{json, Value as J};
 use super::fmt::Out;
 use super::session::{Core, Done, FromWorker, Handler};
 use super::view_tools::ViewCmd;
-use crate::collab::versions_win::{listing, time_text, Listed};
+use crate::collab::versions_win::{listing, now_ms, time_text, Listed};
 
 pub const HANDLERS: &[(&str, Handler)] = &[
     ("list_versions", list_versions),
     ("compare_versions", compare_versions),
     ("restore_version", restore_version),
+    ("save_version", save_version),
 ];
 
 /// Longest list of changed elements in one answer.
@@ -161,6 +162,58 @@ fn restore_version(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String
     Ok(o.finish().into())
 }
 
+fn text_arg(a: &J, field: &str) -> String {
+    a.get(field).and_then(J::as_str).unwrap_or_default().to_string()
+}
+
+/// `branch_to` as a new `.ddc` file directly in the project folder.
+fn branch_target(project: &Path, name: &str) -> Result<PathBuf, String> {
+    let rel = Path::new(name.trim());
+    let plain = rel.components().count() == 1
+        && matches!(rel.components().next(), Some(std::path::Component::Normal(_)));
+    let ddc = rel.extension().is_some_and(|e| e.eq_ignore_ascii_case("ddc"));
+    if !plain || !ddc {
+        return Err(format!("branch_to: got {name:?}, expected a file name like option-b.ddc"));
+    }
+    Ok(project.parent().unwrap_or(Path::new(".")).join(rel))
+}
+
+fn save_version(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let p = project(c)?;
+    let note = versions::Note {
+        name: text_arg(a, "name"),
+        author: text_arg(a, "author"),
+        message: text_arg(a, "message"),
+    };
+    let all = versions::list(&p).map_err(|e| e.to_string())?;
+    let picked = version_arg(&all, a, "id")?;
+    let branch = a.get("branch_to").and_then(J::as_str);
+    let mut o = Out::new(c.max_chars);
+    match (picked, branch) {
+        (None, Some(_)) => return Err("branch_to needs id, the version to start from".into()),
+        (Some(v), Some(b)) => {
+            let target = branch_target(&p, b)?;
+            versions::branch(&p, &v.path, &target).map_err(|e| e.to_string())?;
+            o.put("branched", &json!(target.display().to_string()));
+            o.put("from", &json!(v.at_ms));
+        }
+        (Some(v), None) => {
+            let r = versions::set_note(&p, &v.path, &note).map_err(|e| e.to_string())?;
+            o.put("renamed", &json!(r.at_ms));
+        }
+        (None, None) => {
+            if let Some(why) = versions::blocked(&p) {
+                return Err(why);
+            }
+            let v = versions::snapshot(&p, now_ms(), &note, &versions::Keep::default())
+                .map_err(|e| e.to_string())?;
+            o.put("id", &json!(v.at_ms));
+            o.put("time", &json!(time_text(v.at_ms)));
+        }
+    }
+    Ok(o.finish().into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,5 +275,15 @@ mod tests {
         let (t, _) = diff_json(&d);
         assert_eq!(t[0]["added"], json!(2));
         assert_eq!(t[0]["removed"], json!(1));
+    }
+
+    #[test]
+    fn a_branch_goes_to_a_plain_ddc_name_beside_the_project() {
+        let p = Path::new("/w/house.ddc");
+        assert_eq!(branch_target(p, " option-b.ddc ").unwrap(), Path::new("/w/option-b.ddc"));
+        for bad in ["../x.ddc", "sub/x.ddc", "/abs.ddc", "x.txt", "", "."] {
+            let e = branch_target(p, bad).unwrap_err();
+            assert!(e.starts_with("branch_to: got"), "{bad}: {e}");
+        }
     }
 }
