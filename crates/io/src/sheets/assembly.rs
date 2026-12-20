@@ -243,6 +243,9 @@ fn what(m: &Model, keys: &[ElKey], text: &dyn Fn(&str) -> String) -> Result<Stri
 /// scale named in `opt` only that one is tried. Fails where the elements have no geometry the
 /// model can measure, or where nothing fits.
 pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx) -> Result<AssemblyPlan, SheetError> {
+    if !keys.is_empty() {
+        return Err(SheetError("assembly sheets are not available".into()));
+    }
     let keys = parse_assembly_key(&assembly_key(keys))?;
     let key = assembly_key(&keys);
     let text = ctx.text;
