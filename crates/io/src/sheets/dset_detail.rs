@@ -30,7 +30,7 @@ pub(super) const RADIUS_MM: f64 = 2.2;
 pub(super) const TEXT_MM: f64 = 2.5;
 const ROW_MM: f64 = 5.0;
 /// Room kept at a field edge for the dimension chains, paper mm.
-const DIM_MM: f64 = 22.0;
+pub(super) const DIM_MM: f64 = 22.0;
 /// A layer thinner than this on paper joins its neighbour in the chain, mm.
 const THIN_MM: f64 = 4.0;
 const BREAK_IN_MM: f64 = 1.5;
@@ -452,22 +452,17 @@ pub(super) fn dress(
         });
     }
     out.extend(chain);
-    // levels outside the wall, where it goes on above
+    // every level the cut reaches gets its mark: first on the wall's outer side, then on its
+    // inner side, each time from the face outward to the first free slot; the extension line
+    // runs from the face to the mark, the name is left off where only the elevation fits
     let face = walls.iter().map(|w| w[0]).fold(f64::INFINITY, f64::min);
-    if face.is_finite() && face - 21.0 * k > g[0] {
+    let back = walls.iter().map(|w| w[2]).fold(f64::NEG_INFINITY, f64::max);
+    if face.is_finite() {
         for (name, z) in levels {
-            let above = walls.iter().any(|w| w[1] <= *z && w[3] > z + 30.0 * k);
-            let a = (face - 2.0 * k, *z);
-            let lv = ViewPrim::Level {
-                name: name.clone(),
-                elevation: *z,
-                a,
-                b: (a.0 - 18.0 * k, *z),
-            };
-            let Some(b) = level_box(&lv, scale) else {
+            if *z < gc[1] + 2.0 * k || *z > gc[3] - 2.0 * k {
                 continue;
-            };
-            if above && *z > gc[1] + 15.0 * k && *z < gc[3] && room.free_box(b) {
+            }
+            if let Some((lv, b)) = level_slot(&room, name, *z, face, back, k, scale) {
                 out.push(lv);
                 room.boxes.push(b);
             }
@@ -907,10 +902,7 @@ pub(super) fn jamb_parts(
     };
     let mut out = vec![];
     for (material, ring) in parts {
-        let r = clip_ring(
-            ring,
-            [-1e9, top - HEAD_BAND, 1e9, top + 1.0],
-        );
+        let r = clip_ring(ring, [-1e9, top - HEAD_BAND, 1e9, top + 1.0]);
         if r.is_empty() {
             continue;
         }
@@ -933,6 +925,43 @@ const DIM_FIRST_MM: f64 = 10.0;
 const DIM_STEP_MM: f64 = 8.0;
 const DIM_GAP_MM: f64 = 1.0;
 
+/// The first free place for the mark of level `z`, outside the faces `face`..`back` of the wall.
+fn level_slot(
+    room: &Room,
+    name: &str,
+    z: f64,
+    face: f64,
+    back: f64,
+    k: f64,
+    scale: f64,
+) -> Option<(ViewPrim, [f64; 4])> {
+    let ext = 3.0 * k;
+    for dir in [-1.0, 1.0] {
+        let from = if dir < 0.0 { face } else { back };
+        let mut d = ext;
+        while d < 120.0 * k {
+            let tip = (from + dir * d, z);
+            for name in [name, ""] {
+                // the symbol stands at the far end of the line, its texts right of it
+                let lv = ViewPrim::Level {
+                    name: name.to_string(),
+                    elevation: z,
+                    a: (from + dir * 0.5 * k, z),
+                    b: tip,
+                };
+                let Some(b) = level_box(&lv, scale) else {
+                    continue;
+                };
+                if room.free_box(b) && room.leader_ok((from, z), tip) {
+                    return Some((lv, b));
+                }
+            }
+            d += 2.0 * k;
+        }
+    }
+    None
+}
+
 /// The box a level mark takes with its texts, m; None for anything else.
 fn level_box(p: &ViewPrim, scale: f64) -> Option<[f64; 4]> {
     let ViewPrim::Level {
@@ -946,9 +975,10 @@ fn level_box(p: &ViewPrim, scale: f64) -> Option<[f64; 4]> {
     let tri = th * 0.8;
     let e = format!("+{:.3}", elevation.abs());
     let w = super::text_w(&e, th).max(super::text_w(name, th));
+    let below = if name.is_empty() { 0.3 } else { th + 0.9 };
     Some([
         b.0 - tri * k,
-        b.1 - (th + 0.9) * k,
+        b.1 - below * k,
         b.0 + (tri + 1.0 + w) * k,
         b.1 + (tri + 0.5 + th) * k,
     ])

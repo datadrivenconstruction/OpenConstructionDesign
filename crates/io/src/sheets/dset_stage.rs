@@ -849,21 +849,39 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item], plans: &[LevelPlan]) -
     top_sheets(lay, &items, &scales, "details", &Content::Detail)
 }
 
-/// Views packed like any part sheet, then moved up as one block to the top of the frame: a row
-/// of details starts under the frame, the room left stays at the foot beside the title block.
+/// Views packed like any part sheet, then each sheet's views set out again on an even grid:
+/// as many columns as fill the room best in both directions, equal gaps between the cells and
+/// at the edges, the cells kept above the title block.
 fn top_sheets(lay: &Lay, items: &[Item], scales: &[f64], key: &str, c: &Content) -> Result<Vec<ViewSheet>, SheetError> {
     let lay = Lay { fine: false, ..*lay };
     let refs: Vec<&Item> = items.iter().collect();
     let (mut pages, scales) = arrange(&refs, scales, false, &lay)?;
     let mut out = vec![];
     for (n, p) in pages.iter_mut().enumerate() {
-        let mut top = f64::NEG_INFINITY;
-        for &(i, at) in &p.views {
-            top = top.max(at.1 + lay.foot(refs[i], scales[i])?.t);
-        }
-        let up = lay.papers[p.paper].reg.top() - top;
-        if up > 1.0 {
-            p.views.iter_mut().for_each(|v| v.1 .1 += up);
+        let reg = &lay.papers[p.paper].reg;
+        let room = [reg.frame[0] + MARGIN, reg.stamp[1] + MARGIN, reg.frame[2] - MARGIN, reg.top()];
+        let feet: Vec<Foot> = p.views.iter().map(|&(i, _)| lay.foot(refs[i], scales[i])).collect::<Result<_, _>>()?;
+        let cw = feet.iter().map(|f| f.l + f.r).fold(0.0, f64::max);
+        let ch = feet.iter().map(|f| f.b + f.t).fold(0.0, f64::max);
+        let (w, h) = (room[2] - room[0], room[3] - room[1]);
+        let k = feet.len();
+        let best = (1..=k)
+            .map(|cols| (cols, k.div_ceil(cols)))
+            .filter(|&(cols, rows)| cols as f64 * cw <= w && rows as f64 * ch <= h)
+            .max_by(|x, y| {
+                let fill = |(c, r): (usize, usize)| (c as f64 * cw / w).min(r as f64 * ch / h);
+                fill(*x).total_cmp(&fill(*y))
+            });
+        if let Some((cols, rows)) = best {
+            let gx = (w - cols as f64 * cw) / (cols + 1) as f64;
+            let gy = (h - rows as f64 * ch) / (rows + 1) as f64;
+            for (j, (v, f)) in p.views.iter_mut().zip(&feet).enumerate() {
+                let (col, row) = ((j % cols) as f64, (j / cols) as f64);
+                // the cell's top left, the view's foot set in it from there
+                let x0 = room[0] + gx + col * (cw + gx);
+                let y1 = room[3] - gy - row * (ch + gy);
+                v.1 = (x0 + f.l, y1 - f.t);
+            }
         }
         out.push(ViewSheet {
             key: format!("{key}:{}", n + 1),
