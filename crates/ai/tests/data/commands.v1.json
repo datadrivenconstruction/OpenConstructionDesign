@@ -20463,6 +20463,10 @@
             "description": "Refraction index 1 to 3, glass 1.5, water 1.33",
             "type": "number"
           },
+          "joint": {
+            "description": "Joint added to each side of unit_size, metres; default 0",
+            "type": "number"
+          },
           "look": {
             "description": "Library class from list_materials.library, e.g. steel, concrete, timber, glass, brick, render, grass",
             "maxLength": 40,
@@ -20480,6 +20484,21 @@
           "opacity": {
             "description": "1 opaque to 0 clear; default: opaque unless the class is glass",
             "type": "number"
+          },
+          "rate": {
+            "description": "Price of one rate_unit for the cost estimate (quantities group_by cost); needs rate_unit",
+            "type": "number"
+          },
+          "rate_unit": {
+            "description": "m2, m3, m, pcs or kg",
+            "enum": [
+              "m2",
+              "m3",
+              "m",
+              "pcs",
+              "kg"
+            ],
+            "type": "string"
           },
           "roughness": {
             "description": "Surface roughness 0 (mirror) to 1 (matt); default: the class value",
@@ -20516,6 +20535,14 @@
             "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
+          },
+          "unit_size": {
+            "description": "One piece (brick, block) [length, width, height] in metres: pcs = volume / piece with joint",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
           },
           "why": {
             "description": "One-sentence reason, for the history",
@@ -20628,7 +20655,7 @@
       "summary": "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.",
       "surface": "all",
       "text": "api.cmd.set_material",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
