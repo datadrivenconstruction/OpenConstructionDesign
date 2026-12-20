@@ -1064,21 +1064,35 @@ impl Run<'_, '_, '_> {
         let mut all = vec![];
         let boards: Vec<(i64, i64)> =
             puts.iter().zip(ids).filter(|(p, _)| p.role == "board").map(|(p, id)| (p.spec.place.level, *id)).collect();
+        // every load of the storey: what this layout put, and what stood there before (appliances,
+        // fittings) with a power connector no circuit holds yet
+        let model = &self.cx.ed.model;
+        let linked: HashSet<(i64, String)> =
+            model.mep_port_links(None)?.into_iter().filter(|l| l.system.is_some()).map(|l| (l.comp, l.connector)).collect();
+        let mut on: HashMap<i64, Vec<(i64, String)>> = HashMap::new();
+        for (p, id) in puts.iter().zip(ids).filter(|(p, _)| p.powered()) {
+            on.entry(p.spec.place.level).or_default().push((*id, "Power".to_string()));
+        }
+        for (level, _) in &boards {
+            let have = on.entry(*level).or_default();
+            for t in model.mep_targets(*level, SystemKind::Power, None)? {
+                if !linked.contains(&t) && !have.contains(&t) {
+                    have.push(t);
+                }
+            }
+        }
         // the board with the greatest load sizes the feeders
         let mut load: HashMap<i64, f64> = HashMap::new();
-        for (p, id) in puts.iter().zip(ids).filter(|(p, _)| p.powered()) {
-            *load.entry(p.spec.place.level).or_default() += self.cx.ed.model.mep_port_flow(*id, "Power")?;
+        for (level, d) in &on {
+            for (id, port) in d {
+                *load.entry(*level).or_default() += model.mep_port_flow(*id, port)?;
+            }
         }
         let peak = load.values().copied().fold(0.0, f64::max);
         let feeder = n.riser.filter(|_| boards.len() > 1);
         let mut storeys = vec![];
         for (i, (level, board)) in boards.iter().enumerate() {
-            let devices: Vec<(i64, String)> = puts
-                .iter()
-                .zip(ids)
-                .filter(|(p, _)| p.spec.place.level == *level && p.powered())
-                .map(|(_, id)| (*id, "Power".to_string()))
-                .collect();
+            let devices: Vec<(i64, String)> = on.get(level).cloned().unwrap_or_default();
             all.extend(devices.iter().cloned());
             let Some(l) = self.b.levels.iter().find(|l| l.id == *level).filter(|_| !devices.is_empty()) else { continue };
             let part = LayoutPart {
