@@ -27,6 +27,11 @@ pub enum Cmd {
         a: PathBuf,
         b: PathBuf,
     },
+    Replay {
+        from: PathBuf,
+        into: PathBuf,
+        after: i64,
+    },
     Batch {
         jobs: PathBuf,
         force: bool,
@@ -115,6 +120,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut params = vec![];
     let (mut levels, mut fresh) = (None, false);
     let mut fail_on = crate::check::FailOn::Error;
+    let mut after = 0i64;
     let mut it = argv.iter();
     while let Some(a) = it.next() {
         match a.to_str().unwrap_or_default() {
@@ -144,6 +150,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--level" => level = Some(it.next().ok_or("--level needs a name")?.to_string_lossy().into_owned()),
             "--fail-on" => fail_on = crate::check::FailOn::parse(&it.next().ok_or("--fail-on needs error, warning or never")?.to_string_lossy())?,
             "--allow-many" => allow_many = true,
+            "--after" => {
+                let v = it.next().ok_or("--after needs a journal seq")?.to_string_lossy().into_owned();
+                after = v.parse::<i64>().ok().filter(|n| *n >= 0).ok_or(format!("--after {v}: expected a journal seq (0 or more)"))?;
+            }
             "--verify" => verify = true,
             "--new" => fresh = true,
             "--levels" => {
@@ -227,6 +237,13 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             match &pos[1..] {
                 [a, b] => Cmd::IfcDiff { a: PathBuf::from(a), b: PathBuf::from(b) },
                 _ => return Err("ifc-diff: expected <a.ifc> <b.ifc>".into()),
+            }
+        }
+        "replay" => {
+            no_export()?;
+            match &pos[1..] {
+                [a, b] => Cmd::Replay { from: PathBuf::from(a), into: PathBuf::from(b), after },
+                _ => return Err("replay: expected <from.ddc> <into.ddc>".into()),
             }
         }
         "batch" => {
