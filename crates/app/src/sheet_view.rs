@@ -363,7 +363,8 @@ pub(crate) fn finish_of(tb: &schedule::Table, u: Units, lang: Lang) -> Finish {
         kinds: tb.cols.iter().map(|c| c.kind).collect(),
         sort: tb.cols.iter().position(|c| c.key == "number").or_else(|| tb.cols.iter().position(|c| c.key == "mark")),
         units: u,
-        label: schedule::tl(lang, "sch.total"),
+        // the word the drawing set's own total line uses: it then keeps this one, not a second
+        label: format!("{}: {{n}}", msg_in(lang, "dset.total", &[])),
     }
 }
 
