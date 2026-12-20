@@ -541,6 +541,15 @@ pub(crate) enum Shape {
     Loft {
         secs: Vec<(Profile, V3)>,
     },
+    /// Profile points (r, z): r from the axis along `x`, z along the axis from `a` to `b`;
+    /// turned `angle` about the axis.
+    Revolve {
+        prof: Profile,
+        a: V3,
+        b: V3,
+        x: V3,
+        angle: f64,
+    },
 }
 
 /// A form not placed in the model yet.
@@ -564,6 +573,7 @@ impl FormV {
             Shape::Extrude { prof, .. } => profile_points(prof),
             Shape::Sweep { prof, path, .. } => profile_points(prof) + path.pts.len(),
             Shape::Loft { secs } => secs.iter().map(|(p, _)| 1 + profile_points(p)).sum(),
+            Shape::Revolve { prof, .. } => profile_points(prof),
         }
     }
 
@@ -608,6 +618,13 @@ impl FormV {
                         .collect(),
                 }
             }
+            Shape::Revolve { prof, a, b, x, angle } => Shape::Revolve {
+                prof: prof.clone(),
+                a: m.point(*a),
+                b: m.point(*b),
+                x: m.dir(*x),
+                angle: *angle,
+            },
         }))
     }
 
@@ -624,6 +641,7 @@ impl FormV {
                 (path.pts[0], last)
             }
             Shape::Loft { secs } => (secs[0].1, secs[secs.len() - 1].1),
+            Shape::Revolve { a, b, .. } => (*a, *b),
         }
     }
 
@@ -631,7 +649,7 @@ impl FormV {
         match &self.0 {
             Shape::Extrude { len, .. } => *len,
             Shape::Sweep { path, .. } => path.length(),
-            Shape::Loft { .. } => {
+            Shape::Loft { .. } | Shape::Revolve { .. } => {
                 let (a, b) = self.ends();
                 a.sub(b).len()
             }
@@ -643,6 +661,7 @@ impl FormV {
             Shape::Extrude { .. } => "extrude",
             Shape::Sweep { .. } => "sweep",
             Shape::Loft { .. } => "loft",
+            Shape::Revolve { .. } => "revolve",
         }
     }
 }

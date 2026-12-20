@@ -116,6 +116,17 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
                 .collect(),
             path: None,
         },
+        // profile frame: x radial, y along the axis
+        Shape::Revolve { prof, a, b, x, angle } => {
+            let y = b.sub(*a).unit().unwrap_or(V3::new(0.0, 0.0, 1.0));
+            Form::Revolve {
+                profile: prof.clone(),
+                frame: Frame { origin: p3(*a), x: dir(*x), z: dir(x.cross(y)) },
+                axis_a: p3(*a),
+                axis_b: p3(*b),
+                angle: ddc_ops::Angle::rad(r12(*angle)),
+            }
+        }
     }
 }
 
