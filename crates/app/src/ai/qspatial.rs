@@ -217,6 +217,15 @@ impl Space {
 
 /// Runs the one query in `a`. `a.limit` (default 20, at most 100) cuts the hits; `total` counts all.
 pub fn run(sp: &Space, a: &J) -> Result<Found, String> {
+    let (mode, hits) = all_hits(sp, a)?;
+    let (limit, offset, note) = ddc_ai::limits::page_args(a, DEFAULT_LIMIT, &ddc_ai::limits::QUERY_PAGE);
+    let total = hits.len();
+    let hits = hits.into_iter().skip(offset).take(limit).collect();
+    Ok(Found { mode, total, offset, note, hits })
+}
+
+/// Every hit of the one query in `a`, in reply order (no paging).
+pub fn all_hits(sp: &Space, a: &J) -> Result<(&'static str, Vec<Hit>), String> {
     let given: Vec<&'static str> = MODES.iter().copied().filter(|m| !a[*m].is_null()).collect();
     let [mode] = given[..] else {
         return Err(format!("give exactly one of {}", MODES.join(", ")));
@@ -311,14 +320,12 @@ pub fn run(sp: &Space, a: &J) -> Result<Found, String> {
             .then(x.id.cmp(&y.id))
             .then(x.cat.cmp(y.cat))
     });
-    let (limit, offset, note) = ddc_ai::limits::page_args(a, DEFAULT_LIMIT, &ddc_ai::limits::QUERY_PAGE);
-    let total = hits.len();
-    let hits = hits.into_iter().skip(offset).take(limit).collect();
-    Ok(Found { mode, total, offset, note, hits })
+    Ok((mode, hits))
 }
 
 /// The reply a model reads: units first, then counts, then the rows.
-pub fn answer(sp: &Space, a: &J, max_chars: usize) -> Result<Reply, String> {
+/// `set`: id of the frozen set that holds every hit, all pages (a target `{"set": id}`).
+pub fn answer(sp: &Space, a: &J, max_chars: usize, set: Option<u32>) -> Result<Reply, String> {
     let f = run(sp, a)?;
     let with_d = matches!(f.mode, "near" | "ray");
     let rows: Vec<J> = f
@@ -338,6 +345,9 @@ pub fn answer(sp: &Space, a: &J, max_chars: usize) -> Result<Reply, String> {
     o.put("total", &json!(f.total));
     o.put("returned", &json!(rows.len()));
     o.put("more", &json!(f.total - f.offset.min(f.total) - rows.len()));
+    if let Some(s) = set.filter(|_| f.total > 0) {
+        o.put("set", &json!(format!("s{s}")));
+    }
     if f.offset > 0 || f.offset + rows.len() < f.total {
         o.put_own("truncated", &ddc_ai::limits::truncated(f.offset, rows.len(), f.total));
     }
@@ -450,7 +460,7 @@ mod tests {
         let q = json!({"near": {"point": [0.0, 0.0, 0.0], "radius": 1000.0}, "limit": 5});
         let f = run(&sp, &q).unwrap();
         assert_eq!((f.total, f.hits.len()), (30, 5));
-        let r = answer(&sp, &q, 4000).unwrap();
+        let r = answer(&sp, &q, 4000, None).unwrap();
         let v: J = serde_json::from_str(&r.text).unwrap();
         assert_eq!(v["returned"], 5);
         assert_eq!(v["more"], 25);
@@ -468,16 +478,16 @@ mod tests {
             rooms: vec![],
         };
         let q = json!({"near": {"point": [0.0, 0.0, 0.0], "radius": 1000.0}, "limit": 10});
-        let v: J = serde_json::from_str(&answer(&sp, &q, 4000).unwrap().text).unwrap();
+        let v: J = serde_json::from_str(&answer(&sp, &q, 4000, None).unwrap().text).unwrap();
         assert_eq!(v["truncated"]["note"], "truncated: shown 10 of 30; next: offset=10");
         let next = v["truncated"]["next"]["offset"].as_u64().unwrap();
         let q = json!({"near": {"point": [0.0, 0.0, 0.0], "radius": 1000.0}, "limit": 10, "offset": next});
-        let v: J = serde_json::from_str(&answer(&sp, &q, 4000).unwrap().text).unwrap();
+        let v: J = serde_json::from_str(&answer(&sp, &q, 4000, None).unwrap().text).unwrap();
         assert_eq!(v["hits"][0]["ref"], "wall:11");
         assert_eq!(v["more"], 10);
         // an asked limit over the cap is lowered and said so
         let q = json!({"near": {"point": [0.0, 0.0, 0.0], "radius": 1000.0}, "limit": 500});
-        let v: J = serde_json::from_str(&answer(&sp, &q, 8000).unwrap().text).unwrap();
+        let v: J = serde_json::from_str(&answer(&sp, &q, 8000, None).unwrap().text).unwrap();
         assert!(v["limit_note"].as_str().unwrap().contains("query_page"), "{v}");
     }
 
@@ -485,7 +495,7 @@ mod tests {
     fn empty_model() {
         let ed = Editor::new_in_memory().unwrap();
         let sp = space_of(&ed).unwrap();
-        let r = answer(&sp, &json!({"near": {"point": [0, 0, 0], "radius": 5}}), 2000).unwrap();
+        let r = answer(&sp, &json!({"near": {"point": [0, 0, 0], "radius": 5}}), 2000, None).unwrap();
         let v: J = serde_json::from_str(&r.text).unwrap();
         assert_eq!((v["total"].as_u64(), v["more"].as_u64()), (Some(0), Some(0)));
         assert!(v["hits"].as_array().unwrap().is_empty());

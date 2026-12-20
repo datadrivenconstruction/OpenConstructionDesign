@@ -544,7 +544,9 @@ pub fn annotate_plans(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
                     .query_row("SELECT count(*) FROM wall WHERE level=?1", [lv], |r| r.get::<_, i64>(0))
                     .unwrap_or(0)
             };
-            all.into_iter().map(|l| l.0).filter(|lv| walls(*lv) > 0).collect()
+            // a frame-only level has grid axes to dimension
+            let axes = |lv: i64| c.ed.model.plan_grid_axes(lv).is_ok_and(|g| !g.is_empty());
+            all.into_iter().map(|l| l.0).filter(|lv| walls(*lv) > 0 || axes(*lv)).collect()
         }
         J::Array(v) => {
             let mut out = vec![];
@@ -559,7 +561,7 @@ pub fn annotate_plans(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         _ => return Err(bad("levels", "needs a list of level:ID or names")),
     };
     if levels.is_empty() {
-        return Err(bad("levels", "no level has walls to dimension or tag"));
+        return Err(bad("levels", "no level has walls or grid axes to dimension or tag"));
     }
     let flag = |k: &str, default: bool| match &a[k] {
         J::Null => Ok(default),
