@@ -1922,6 +1922,8 @@ mod tests {
                         .collect();
                     if let Some(first) = at.first() {
                         let mid = at[at.len() / 2];
+                        let top = at.iter().fold([0u8; 3], |m, a| [m[0].max(a.2[0]), m[1].max(a.2[1]), m[2].max(a.2[2])]);
+                        eprintln!("PROBE {tier:?} {distance} {yaw} {pitch} {wide} max {top:?} at {:?}", at.iter().map(|a| (a.0, a.1, a.2)).collect::<Vec<_>>());
                         let left = ["edges", "shadows", "occlusion", "scale", "detail", "far"].map(|off| {
                             let (x, y) = pair(off);
                             let n = x.chunks(4).zip(y.chunks(4)).filter(|(p, q)| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).count();
