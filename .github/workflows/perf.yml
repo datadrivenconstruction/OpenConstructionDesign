@@ -12,6 +12,9 @@ on:
         description: only the scale budget (100k and 250k elements, tools/perf_budget.py)
         type: boolean
         default: false
+      sizes:
+        description: scale budget sizes, comma separated
+        default: '100000,250000'
       set_baseline:
         description: scale budget run is recorded as the new baseline (main only)
         type: boolean
@@ -148,7 +151,7 @@ jobs:
           export PYTHONIOENCODING=utf-8
           flags=--render
           if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
-          python tools/perf_budget.py $flags --dashboard perf_dashboard.html
+          python tools/perf_budget.py $flags --sizes "${{ inputs.sizes || '100000,250000' }}" --dashboard perf_dashboard.html
       - name: ledger and dashboard
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

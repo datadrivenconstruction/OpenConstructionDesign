@@ -147,12 +147,20 @@ def dashboard(ledger, verdicts):
 
 def cargo_line(size, reps):
     env = {**os.environ, "DDC_SCALE_N": str(size), "DDC_SCALE_REPS": str(reps)}
-    p = subprocess.run(["cargo", "test", "--release", "--locked", "-p", "ddc-app", "--lib", "--", "--ignored",
-                        "--nocapture", "--exact", TEST], cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", env=env, timeout=5400)
-    m = LINE.findall(p.stdout)
+    # stream the output: a slow phase must show in the job log, not only at the end
+    p = subprocess.Popen(["cargo", "test", "--release", "--locked", "-p", "ddc-app", "--lib", "--", "--ignored",
+                          "--nocapture", "--exact", TEST], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, encoding="utf-8", errors="replace", env=env)
+    out = []
+    t0 = time.time()
+    for row in p.stdout:
+        out.append(row)
+        if row.startswith("SCALE-") or "panicked" in row or row.startswith("error"):
+            print(f"[{time.time() - t0:6.0f}s] {row.rstrip()[:300]}", flush=True)
+    p.wait()
+    m = LINE.findall("".join(out))
     if p.returncode or not m:
-        print((p.stdout + p.stderr)[-3000:])
+        print("".join(out)[-3000:])
         raise SystemExit(f"scale test for {size} failed (exit {p.returncode})")
     return json.loads(m[-1])
 

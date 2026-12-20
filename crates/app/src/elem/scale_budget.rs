@@ -23,6 +23,11 @@ fn median(mut v: Vec<f64>) -> f64 {
     v[v.len() / 2]
 }
 
+/// Progress line on stderr: a slow phase shows where the run is.
+fn phase(name: &str, t0: Instant) {
+    eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());
+}
+
 fn r2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
@@ -48,6 +53,7 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     let dir = std::env::temp_dir().join(format!("ddc_scale_budget_{}_{target}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let t = Instant::now();
+    let t0 = t;
     let mut m = Model::open(":memory:").unwrap();
     let ty = types(&mut m);
     let mut levels = vec![];
@@ -58,11 +64,13 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     }
     let elements = count(&m);
     let build_ms = ms(t);
+    phase("build", t0);
 
     let file = dir.join("scale.ddc");
     let t = Instant::now();
     m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
     let save_ms = ms(t);
+    phase("save", t0);
     let file_mb = std::fs::metadata(&file).unwrap().len() as f64 / 1e6;
     drop(m);
 
@@ -76,6 +84,7 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
         })
         .collect();
     let m = opened.unwrap();
+    phase("open", t0);
     assert_eq!(count(&m), elements, "reopened model differs");
 
     let mut host = if ui {
@@ -97,6 +106,7 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     let t = Instant::now();
     host.ed().replace_model(m).unwrap();
     let open_plan_ms = ms(t);
+    phase("plan open", t0);
     let first_frame_ms = match &mut host {
         Host::App(b) => Some(b.frame().0),
         Host::Plain(_) => None,
@@ -113,6 +123,7 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
             ms(t)
         })
         .collect();
+    phase("regen", t0);
     // selection latency: a click on a wall, and a crossing box over a quarter of the storey
     let step = (ed.walls.len() / 20).max(1);
     let points: Vec<_> = ed
@@ -144,11 +155,13 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
         })
         .collect();
 
+    phase("select", t0);
     // IFC export of the whole model, streamed to a file
     let ifc = dir.join("scale.ifc");
     let t = Instant::now();
     ddc_io::ifc::export_ifc_file(&ed.model, &ifc, "scale.ifc", None).unwrap();
     let ifc_export_ms = ms(t);
+    phase("ifc", t0);
     let ifc_mb = std::fs::metadata(&ifc).unwrap().len() as f64 / 1e6;
     assert!(ifc_mb > 0.0, "empty IFC");
 
