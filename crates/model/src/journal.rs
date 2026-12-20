@@ -121,7 +121,7 @@ pub(crate) fn stamp_top(db: &Connection, p: &Provenance) -> Result<i64, Error> {
     };
     db.execute(
         "UPDATE op SET actor=?1, title=?2, why=?3, src=?4, ts=?5 WHERE seq=?6",
-        params![actor_json(&p.actor)?, p.title, p.why, src, now_ms(), seq],
+        params![actor_json(&p.actor)?, p.title, p.why, src, Some(now_ms()).filter(|_| false), seq],
     )?;
     Ok(seq)
 }

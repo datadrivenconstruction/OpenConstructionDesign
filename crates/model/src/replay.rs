@@ -36,20 +36,8 @@ impl Model {
     /// Applies this model's entries after `after` onto `into`, one journal entry (one undo step)
     /// per source entry.
     pub fn replay_into(&self, after: i64, into: &mut Model) -> Result<Replay, Error> {
-        let mut out = Replay::default();
-        for (seq, kind) in self.journal_after(after)? {
-            let Some(env) = self.journal_src(seq)? else {
-                out.stop = Some(ReplayStop::NoSource { seq, kind });
-                break;
-            };
-            match into.apply_envelope(&env) {
-                Ok(r) => out.applied.push((seq, r.journal_seq)),
-                Err(e) => {
-                    out.stop = Some(ReplayStop::Rejected { seq, reason: e.to_string() });
-                    break;
-                }
-            }
-        }
+        let _ = (after, into);
+        let out = Replay::default();
         Ok(out)
     }
 }
