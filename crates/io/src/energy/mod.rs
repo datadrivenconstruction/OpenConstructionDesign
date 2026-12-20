@@ -4,8 +4,8 @@
 //! (a room without one is a zone of its own), surfaces from the room outlines with the wall,
 //! slab or roof that makes each of them, the other space or the outside or the ground behind
 //! them, windows and doors in the walls, and constructions whose layers and U-values come
-//! from the project's wall, slab and roof types and their materials (ISO 6946 surface
-//! resistances). [`gbxml`] and [`idf`] write the same [`EnergyModel`].
+//! from the project's wall, slab and roof types and their materials (the layers alone, no
+//! surface films). [`gbxml`] and [`idf`] write the same [`EnergyModel`].
 //!
 //! Geometry: a room's outline is its ring from `room_qty`, walls are found along each ring
 //! edge the way the load calculation finds them, the space behind a wall is the room that
@@ -115,11 +115,10 @@ pub struct Zone {
 pub struct Material {
     pub name: String,
     pub thickness: f64,
-    pub conductivity: f64,
-    pub density: f64,
-    pub specific_heat: f64,
-    /// The project gave no conductivity: [`ASSUMED_CONDUCTIVITY`] stands in.
-    pub assumed: bool,
+    /// What the project's material says; `None` when it says nothing (nothing is made up).
+    pub conductivity: Option<f64>,
+    pub density: Option<f64>,
+    pub specific_heat: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,12 +136,13 @@ pub struct Construction {
     pub name: String,
     pub kind: ConKind,
     pub layers: Vec<usize>,
-    /// W/(m2 K) including the surface films; `None` when a layer has no known conductivity.
+    /// W/(m2 K) of the layers alone, without surface films; `None` when a layer has no known
+    /// conductivity or a layerless construction has no value given.
     pub u: Option<f64>,
-    /// No project type stands behind it: the project's design value or a fixed default.
+    /// No project type stands behind it: a value of the project properties or the country, or none.
     pub default: bool,
-    /// Solar heat gain coefficient of a window.
-    pub shgc: f64,
+    /// Solar heat gain coefficient of a window; `None` when none is given.
+    pub shgc: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,22 +214,13 @@ pub struct Summary {
     pub window_area: f64,
 }
 
-/// Conductivity of a material that has none, W/(m K).
-pub const ASSUMED_CONDUCTIVITY: f64 = 1.0;
-/// Densities and specific heat a material without them gets (EnergyPlus needs both).
-pub const ASSUMED_DENSITY: f64 = 1000.0;
-pub const ASSUMED_SPECIFIC_HEAT: f64 = 1000.0;
-/// Fallback U-values when neither the project's types nor its design values name one.
-const U_WALL: f64 = 0.35;
-const U_ROOF: f64 = 0.25;
-const U_FLOOR: f64 = 0.35;
-const U_WINDOW: f64 = 1.4;
-const U_DOOR: f64 = 1.8;
-const SHGC: f64 = 0.6;
-/// Surface film resistances inside and outside, m2K/W (ISO 6946): wall, roof (heat flows up), floor.
-const FILM_WALL: (f64, f64) = (0.13, 0.04);
-const FILM_UP: (f64, f64) = (0.10, 0.04);
-const FILM_DOWN: (f64, f64) = (0.17, 0.04);
+/// Project properties (kind `project`, row 0) that give the numbers the types cannot.
+pub const KEY_U_WALL: &str = "Energy.U.Wall";
+pub const KEY_U_ROOF: &str = "Energy.U.Roof";
+pub const KEY_U_FLOOR: &str = "Energy.U.Floor";
+pub const KEY_U_WINDOW: &str = "Energy.U.Window";
+pub const KEY_U_DOOR: &str = "Energy.U.Door";
+pub const KEY_SHGC: &str = "Energy.SHGC";
 /// Distance behind a wall face where the neighbouring room is looked for, metres.
 /// A gap this short between wall ends is a corner, not an opening of the room.
 const SHORT_GAP: f64 = 0.5;
@@ -818,19 +809,22 @@ enum Def {
     Air,
 }
 
-/// U of the project's own values: `envelope.*` design values when the country names them.
-struct Defaults {
-    wall: f64,
-    roof: f64,
-    floor: f64,
-    window: f64,
-    shgc: f64,
+/// The numbers for constructions that no type describes: the project's properties, else the
+/// country's design values, else none.
+#[derive(Default)]
+struct Given {
+    wall: Option<f64>,
+    roof: Option<f64>,
+    floor: Option<f64>,
+    window: Option<f64>,
+    door: Option<f64>,
+    shgc: Option<f64>,
 }
 
 struct Book<'a> {
     types: &'a TypeBook,
     mats: &'a HashMap<String, MatRow>,
-    defaults: Defaults,
+    given: Given,
     out_mats: Vec<Material>,
     mat_ix: HashMap<(String, i64), usize>,
     cons: Vec<Construction>,
@@ -838,8 +832,6 @@ struct Book<'a> {
     def_ix: HashMap<Def, usize>,
     names: HashSet<String>,
     mat_names: HashSet<String>,
-    warnings: Vec<String>,
-    warned: HashSet<String>,
 }
 
 impl<'a> Book<'a> {
@@ -849,20 +841,13 @@ impl<'a> Book<'a> {
             return i;
         }
         let row = self.mats.get(name);
-        let conductivity = row.and_then(|r| r.conductivity).filter(|k| *k > 0.0);
-        if conductivity.is_none() && self.warned.insert(format!("k:{name}")) {
-            self.warnings.push(format!(
-                "material '{name}' has no conductivity: {ASSUMED_CONDUCTIVITY} W/(m K) is assumed and the U-values of constructions with it are left out"
-            ));
-        }
         let label = format!("{} {} mm", safe_name(name, 60), (thickness * 1000.0 * 10.0).round() / 10.0);
         let mat = Material {
             name: unique(&mut self.mat_names, &label),
             thickness,
-            conductivity: conductivity.unwrap_or(ASSUMED_CONDUCTIVITY),
-            density: row.and_then(|r| r.density).filter(|d| *d > 0.0).unwrap_or(ASSUMED_DENSITY),
-            specific_heat: row.and_then(|r| r.specific_heat).filter(|c| *c >= 100.0).unwrap_or(ASSUMED_SPECIFIC_HEAT),
-            assumed: conductivity.is_none(),
+            conductivity: row.and_then(|r| r.conductivity).filter(|k| *k > 0.0),
+            density: row.and_then(|r| r.density).filter(|d| *d > 0.0),
+            specific_heat: row.and_then(|r| r.specific_heat).filter(|c| *c > 0.0),
         };
         self.out_mats.push(mat);
         self.mat_ix.insert(key, self.out_mats.len() - 1);
@@ -886,19 +871,14 @@ impl<'a> Book<'a> {
             order.reverse();
         }
         let ixs: Vec<usize> = order.iter().map(|(n, t)| self.material(n, *t)).collect();
-        let films = match (src, reverse) {
-            (Src::Wall, _) => FILM_WALL,
-            (Src::Slab, false) => FILM_UP,
-            (Src::Slab, true) => FILM_DOWN,
-        };
-        let mut r = films.0 + films.1;
+        let mut r = 0.0;
         let mut known = true;
         for &i in &ixs {
             let m = &self.out_mats[i];
-            if m.assumed {
-                known = false;
+            match m.conductivity {
+                Some(k) => r += m.thickness / k,
+                None => known = false,
             }
-            r += m.thickness / m.conductivity;
         }
         let base = self.types.name.get(&(src, id)).cloned().unwrap_or_else(|| format!("{src:?} type {id}"));
         let label = safe_name(&base, 80) + if reverse { " (reversed)" } else { "" };
@@ -908,7 +888,7 @@ impl<'a> Book<'a> {
             layers: ixs,
             u: (known && r > 0.0).then(|| 1.0 / r),
             default: false,
-            shgc: 0.0,
+            shgc: None,
         };
         self.cons.push(c);
         let i = self.cons.len() - 1;
@@ -920,21 +900,22 @@ impl<'a> Book<'a> {
         if let Some(&i) = self.def_ix.get(&def) {
             return i;
         }
+        let g = &self.given;
         let (label, kind, u) = match def {
-            Def::Wall => ("Default wall", ConKind::Opaque, self.defaults.wall),
-            Def::Roof => ("Default roof", ConKind::Opaque, self.defaults.roof),
-            Def::Floor => ("Default floor", ConKind::Opaque, self.defaults.floor),
-            Def::Window => ("Default window", ConKind::Window, self.defaults.window),
-            Def::Door => ("Default door", ConKind::Door, U_DOOR),
-            Def::Air => ("Air boundary", ConKind::Air, 0.0),
+            Def::Wall => ("Wall without type", ConKind::Opaque, g.wall),
+            Def::Roof => ("Roof without type", ConKind::Opaque, g.roof),
+            Def::Floor => ("Floor without type", ConKind::Opaque, g.floor),
+            Def::Window => ("Window", ConKind::Window, g.window),
+            Def::Door => ("Door", ConKind::Door, g.door),
+            Def::Air => ("Air boundary", ConKind::Air, None),
         };
         let c = Construction {
             name: unique(&mut self.names, label),
             kind,
             layers: vec![],
-            u: (def != Def::Air).then_some(u),
+            u,
             default: true,
-            shgc: if def == Def::Window { self.defaults.shgc } else { 0.0 },
+            shgc: if def == Def::Window { g.shgc } else { None },
         };
         self.cons.push(c);
         let i = self.cons.len() - 1;
@@ -991,28 +972,30 @@ fn poly_area(poly: &[P3]) -> f64 {
     (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt() / 2.0
 }
 
-/// The project's design values for an unknown U, when the country names them.
-fn defaults_of(m: &Model) -> Defaults {
-    let mut d = Defaults { wall: U_WALL, roof: U_ROOF, floor: U_FLOOR, window: U_WINDOW, shgc: SHGC };
-    if let Ok(b) = m.load_basis() {
-        let ok = |x: f64| x.is_finite() && x > 0.0;
-        if ok(b.u_wall.value) {
-            d.wall = b.u_wall.value;
-        }
-        if ok(b.u_roof.value) {
-            d.roof = b.u_roof.value;
-        }
-        if ok(b.u_ground.value) {
-            d.floor = b.u_ground.value;
-        }
-        if ok(b.u_window.value) {
-            d.window = b.u_window.value;
-        }
-        if b.g_window.is_finite() && b.g_window > 0.0 && b.g_window <= 1.0 {
-            d.shgc = b.g_window;
-        }
+/// A number of the project's properties, else of the country's pack.
+fn given_of(m: &Model) -> Given {
+    let prop = |key: &str| -> Option<f64> {
+        let v: Option<rusqlite::types::Value> = m
+            .sql()
+            .query_row("SELECT value FROM prop WHERE kind='project' AND ref=0 AND key=?1", [key], |r| r.get(0))
+            .ok();
+        let x = match v? {
+            rusqlite::types::Value::Integer(i) => i as f64,
+            rusqlite::types::Value::Real(x) => x,
+            rusqlite::types::Value::Text(t) => t.trim().parse().ok()?,
+            _ => return None,
+        };
+        (x.is_finite() && x > 0.0).then_some(x)
+    };
+    let of = |key: &str, pack: &[&str]| prop(key).or_else(|| m.country_number(pack));
+    Given {
+        wall: of(KEY_U_WALL, &["envelope.u_wall", "assembly.exterior_wall.u_value"]),
+        roof: of(KEY_U_ROOF, &["envelope.u_roof", "assembly.roof.u_value"]),
+        floor: of(KEY_U_FLOOR, &["envelope.u_ground", "assembly.ground_floor.u_value"]),
+        window: of(KEY_U_WINDOW, &["envelope.u_window", "assembly.window.u_value"]),
+        door: of(KEY_U_DOOR, &["envelope.u_door", "assembly.door.u_value"]),
+        shgc: of(KEY_SHGC, &["assembly.window.g_value"]).filter(|g| *g <= 1.0),
     }
-    d
 }
 
 /// The analytical model of `m`; an error when the project has no room to make a space of.
@@ -1096,7 +1079,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     let mut book = Book {
         types: &types,
         mats: &mats,
-        defaults: defaults_of(m),
+        given: given_of(m),
         out_mats: vec![],
         mat_ix: HashMap::new(),
         cons: vec![],
@@ -1104,8 +1087,6 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
         def_ix: HashMap::new(),
         names: HashSet::new(),
         mat_names: HashSet::new(),
-        warnings: vec![],
-        warned: HashSet::new(),
     };
     let slabs = read_plates(m, false)?;
     let roofs = read_plates(m, true)?;
@@ -1464,17 +1445,9 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     if other_openings > 0 {
         warnings.push(format!("{other_openings} openings that are neither windows nor doors are not written"));
     }
-    let defaulted: Vec<&str> = book.cons.iter().filter(|c| c.default && c.kind != ConKind::Air).map(|c| c.name.as_str()).collect();
-    if !defaulted.is_empty() {
-        warnings.push(format!(
-            "no project type or material data stands behind: {}; the project's design U-values or fixed defaults are used",
-            defaulted.join(", ")
-        ));
-    }
-    warnings.extend(std::mem::take(&mut book.warnings));
     let info = m.project_info().map_err(err)?;
-    let north_deg = m.load_basis().map(|b| b.north_deg).unwrap_or(0.0);
-    Ok(EnergyModel {
+    let north_deg = m.site().map(|x| x.north_deg).unwrap_or(0.0);
+    let mut e = EnergyModel {
         name: info.name,
         north_deg: if north_deg.is_finite() { north_deg } else { 0.0 },
         spaces,
@@ -1483,7 +1456,64 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
         constructions: book.cons,
         materials: book.out_mats,
         warnings,
-    })
+    };
+    for g in gaps(&e).into_iter().filter(|g| !g.idf_only) {
+        e.warnings.push(format!("no {} for {}: {}", g.what, g.names.len(), g.how));
+    }
+    Ok(e)
+}
+
+/// Elements that lack a number the project, its types and the country do not give.
+pub struct Gap {
+    pub what: &'static str,
+    pub names: Vec<String>,
+    /// Where the number is entered.
+    pub how: String,
+    /// Only the EnergyPlus file needs it; gbXML leaves the element out.
+    pub idf_only: bool,
+}
+
+fn listed(names: &[String]) -> String {
+    let head: Vec<&str> = names.iter().take(8).map(String::as_str).collect();
+    if names.len() > head.len() {
+        format!("{} and {} more", head.join(", "), names.len() - head.len())
+    } else {
+        head.join(", ")
+    }
+}
+
+/// What is missing for the file, element by element. Nothing is filled in with a made-up number.
+pub fn gaps(e: &EnergyModel) -> Vec<Gap> {
+    let names = |f: &dyn Fn(&Material) -> bool| -> Vec<String> {
+        e.materials.iter().filter(|m| f(m)).map(|m| m.name.clone()).collect()
+    };
+    let mut out = vec![];
+    let mut add = |what: &'static str, names: Vec<String>, how: String, idf_only: bool| {
+        if !names.is_empty() {
+            out.push(Gap { what, how: format!("{} ({how})", listed(&names)), names, idf_only });
+        }
+    };
+    add("conductivity", names(&|m| m.conductivity.is_none()), "enter the conductivity of the material".into(), false);
+    let cons = |f: &dyn Fn(&Construction) -> bool| -> Vec<String> {
+        e.constructions.iter().filter(|c| c.kind != ConKind::Air && f(c)).map(|c| c.name.clone()).collect()
+    };
+    add(
+        "U-value",
+        cons(&|c| c.u.is_none()),
+        format!(
+            "give the layers of the type their conductivities, or set the project properties {KEY_U_WALL}, {KEY_U_ROOF}, {KEY_U_FLOOR}, {KEY_U_WINDOW}, {KEY_U_DOOR}, or the country's design values"
+        ),
+        false,
+    );
+    add(
+        "solar heat gain coefficient",
+        cons(&|c| c.kind == ConKind::Window && c.shgc.is_none()),
+        format!("set the project property {KEY_SHGC} or the country's design values"),
+        false,
+    );
+    add("density", names(&|m| m.density.is_none()), "enter the density of the material".into(), true);
+    add("specific heat", names(&|m| m.specific_heat.is_none()), "enter the specific heat of the material".into(), true);
+    out
 }
 
 fn horizontal(source: String, kind: SurfKind, space: usize, boundary: Boundary, construction: usize, poly: Vec<P3>, tilt: f64) -> Surface {
@@ -1514,6 +1544,12 @@ pub fn export_gbxml(m: &Model) -> Result<(String, EnergyModel), String> {
 /// The project as an EnergyPlus 24.2 input file (IDF), with what was left out or assumed.
 pub fn export_idf(m: &Model) -> Result<(String, EnergyModel), String> {
     let e = build(m)?;
+    // EnergyPlus reads no object with a missing number: say what to enter instead of guessing
+    let g = gaps(&e);
+    if !g.is_empty() {
+        let list: Vec<String> = g.iter().map(|g| format!("{}: {}", g.what, g.how)).collect();
+        return Err(format!("EnergyPlus needs numbers the project does not have. Missing {}", list.join("; ")));
+    }
     Ok((idf::write(&e), e))
 }
 

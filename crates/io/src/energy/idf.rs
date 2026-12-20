@@ -20,8 +20,6 @@ pub const VERSION: &str = "24.2";
 
 /// A layer thinner than this is a no-mass resistance: EnergyPlus warns about thin massive layers.
 const THIN: f64 = 0.003;
-/// Films the default constructions subtract from their U-value, m2K/W.
-const FILMS: f64 = 0.17;
 
 fn obj(o: &mut String, class: &str, fields: &[(&str, String)]) {
     let _ = writeln!(o, "{class},");
@@ -114,6 +112,8 @@ pub fn write(e: &EnergyModel) -> String {
     let mut mat_name: Vec<String> = Vec::with_capacity(e.materials.len());
     for m in &e.materials {
         mat_name.push(m.name.clone());
+        // export_idf refuses a model with a missing number; a direct caller gets a zero it can see
+        let (k, rho, cp) = (m.conductivity.unwrap_or(0.0), m.density.unwrap_or(0.0), m.specific_heat.unwrap_or(0.0));
         if m.thickness < THIN {
             obj(
                 &mut o,
@@ -121,10 +121,7 @@ pub fn write(e: &EnergyModel) -> String {
                 &[
                     ("Name", m.name.clone()),
                     ("Roughness", "MediumRough".into()),
-                    ("Thermal Resistance", num((m.thickness / m.conductivity).max(0.001))),
-                    ("Thermal Absorptance", "0.9".into()),
-                    ("Solar Absorptance", "0.7".into()),
-                    ("Visible Absorptance", "0.7".into()),
+                    ("Thermal Resistance", num(if k > 0.0 { m.thickness / k } else { 0.0 })),
                 ],
             );
         } else {
@@ -135,12 +132,9 @@ pub fn write(e: &EnergyModel) -> String {
                     ("Name", m.name.clone()),
                     ("Roughness", "MediumRough".into()),
                     ("Thickness", num(m.thickness)),
-                    ("Conductivity", num(m.conductivity)),
-                    ("Density", num(m.density)),
-                    ("Specific Heat", num(m.specific_heat.max(100.0))),
-                    ("Thermal Absorptance", "0.9".into()),
-                    ("Solar Absorptance", "0.7".into()),
-                    ("Visible Absorptance", "0.7".into()),
+                    ("Conductivity", num(k)),
+                    ("Density", num(rho)),
+                    ("Specific Heat", num(cp)),
                 ],
             );
         }
@@ -163,25 +157,22 @@ pub fn write(e: &EnergyModel) -> String {
                     "WindowMaterial:SimpleGlazingSystem",
                     &[
                         ("Name", n.clone()),
-                        ("U-Factor", num(c.u.unwrap_or(1.4).clamp(0.1, 7.0))),
-                        ("Solar Heat Gain Coefficient", num(if c.shgc > 0.0 && c.shgc < 1.0 { c.shgc } else { 0.6 })),
+                        ("U-Factor", num(c.u.unwrap_or(0.0))),
+                        ("Solar Heat Gain Coefficient", num(c.shgc.unwrap_or(0.0))),
                     ],
                 );
                 single.insert(i, n);
             }
             _ => {
                 let n = format!("{} resistance", c.name);
-                let u = c.u.filter(|u| *u > 0.0).unwrap_or(0.5);
+                let u = c.u.unwrap_or(0.0);
                 obj(
                     &mut o,
                     "Material:NoMass",
                     &[
                         ("Name", n.clone()),
                         ("Roughness", "MediumRough".into()),
-                        ("Thermal Resistance", num((1.0 / u - FILMS).max(0.001))),
-                        ("Thermal Absorptance", "0.9".into()),
-                        ("Solar Absorptance", "0.7".into()),
-                        ("Visible Absorptance", "0.7".into()),
+                        ("Thermal Resistance", num(if u > 0.0 { 1.0 / u } else { 0.0 })),
                     ],
                 );
                 single.insert(i, n);

@@ -238,6 +238,17 @@ struct Envelope {
 }
 
 impl Model {
+    /// The first positive number of the country's pack under one of `keys`; `None` when the
+    /// pack has none or the project names no country.
+    pub fn country_number(&self, keys: &[&str]) -> Option<f64> {
+        let country = self.hvac_country().ok()?;
+        let pack = crate::hvac_profile::packs().resolve(&country).ok()?;
+        keys.iter().find_map(|k| {
+            let (v, _) = pack.dim_cite(k)?;
+            v.as_f64().filter(|x| x.is_finite() && *x > 0.0)
+        })
+    }
+
     /// The numbers a load calculation uses now, and where each one comes from.
     pub fn load_basis(&self) -> Result<LoadBasis, Error> {
         let need = |key: &str| -> Result<f64, Error> {

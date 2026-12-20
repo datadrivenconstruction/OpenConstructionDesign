@@ -169,7 +169,7 @@ pub fn write(e: &EnergyModel) -> String {
         }
         let note = match (c.kind, c.default) {
             (ConKind::Air, _) => "Open boundary between two spaces",
-            (_, true) => "No project type behind it: design value or default",
+            (_, true) => "No project type behind it: a value of the project or the country, or none",
             _ => "",
         };
         if !note.is_empty() {
@@ -189,9 +189,15 @@ pub fn write(e: &EnergyModel) -> String {
         let _ = writeln!(o, "  <Material id=\"mt{}\">", i + 1);
         let _ = writeln!(o, "    <Name>{}</Name>", esc(&m.name));
         let _ = writeln!(o, "    <Thickness unit=\"Meters\">{}</Thickness>", num(m.thickness));
-        let _ = writeln!(o, "    <Conductivity unit=\"WPerMeterK\">{}</Conductivity>", num(m.conductivity));
-        let _ = writeln!(o, "    <Density unit=\"KgPerCubicM\">{}</Density>", num(m.density));
-        let _ = writeln!(o, "    <SpecificHeat unit=\"JPerKgK\">{}</SpecificHeat>", num(m.specific_heat));
+        if let Some(k) = m.conductivity {
+            let _ = writeln!(o, "    <Conductivity unit=\"WPerMeterK\">{}</Conductivity>", num(k));
+        }
+        if let Some(d) = m.density {
+            let _ = writeln!(o, "    <Density unit=\"KgPerCubicM\">{}</Density>", num(d));
+        }
+        if let Some(c) = m.specific_heat {
+            let _ = writeln!(o, "    <SpecificHeat unit=\"JPerKgK\">{}</SpecificHeat>", num(c));
+        }
         let _ = writeln!(o, "  </Material>");
     }
     for (i, z) in e.zones.iter().enumerate() {

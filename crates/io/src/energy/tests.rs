@@ -8,6 +8,7 @@ fn mat(m: &mut Model, name: &str, k: f64) {
         name: name.into(),
         color: None,
         hatch: "none".into(),
+        // test numbers
         density: Some(1000.0),
         conductivity: Some(k),
         specific_heat: Some(1000.0),
@@ -28,7 +29,29 @@ fn opening(m: &mut Model, w: i64, along: f64, width: f64, sill: f64, height: f64
     m.add_opening(w, &OpeningSpec { along, width, sill, height, kind: kind.into() }).unwrap();
 }
 
+/// TEST NUMBERS: the values of a project that names its own design numbers. They stand for
+/// nothing; no export may use them unless the test gave them.
+fn test_numbers(m: &mut Model) {
+    for (key, v) in [
+        (KEY_U_WALL, 0.4),
+        (KEY_U_ROOF, 0.3),
+        (KEY_U_FLOOR, 0.5),
+        (KEY_U_WINDOW, 1.5),
+        (KEY_U_DOOR, 2.0),
+        (KEY_SHGC, 0.5),
+    ] {
+        m.set_prop("project", 0, key, Some((rusqlite::types::Value::Real(v), "test"))).unwrap();
+    }
+}
+
 fn base(name: &str) -> Model {
+    let mut m = base_bare(name);
+    test_numbers(&mut m);
+    m
+}
+
+/// A project with materials but no design numbers of its own.
+fn base_bare(name: &str) -> Model {
     let mut m = Model::open(":memory:").unwrap();
     m.set_project_info(&ProjectInfo { name: name.into(), ..Default::default() }).unwrap();
     mat(&mut m, "Wool", 0.04);
@@ -179,26 +202,30 @@ fn the_openings_sit_in_the_walls_they_belong_to() {
 #[test]
 fn constructions_carry_the_layers_and_u_values_of_the_types() {
     let e = build(&house()).unwrap();
-    // 0.13 + 0.04 + 0.1 / 0.04 + 0.2 / 0.8
+    // 0.1 / 0.04 + 0.2 / 0.8: the layers alone, no surface films
     for s in e.surfaces.iter().filter(|s| s.kind == SurfKind::ExteriorWall) {
         let c = &e.constructions[s.construction];
         assert_eq!(c.layers.len(), 2, "{}", c.name);
-        assert!((c.u.unwrap() - 1.0 / 2.92).abs() < 1e-9);
+        assert!((c.u.unwrap() - 1.0 / 2.75).abs() < 1e-9);
         let (outer, inner) = (&e.materials[c.layers[0]], &e.materials[c.layers[1]]);
-        let mut ks = [outer.conductivity, inner.conductivity];
+        let mut ks = [outer.conductivity.unwrap(), inner.conductivity.unwrap()];
         ks.sort_by(f64::total_cmp);
         assert_eq!(ks, [0.04, 0.8]);
     }
     let part = e.surfaces.iter().find(|s| s.kind == SurfKind::InteriorWall).unwrap();
-    assert!((e.constructions[part.construction].u.unwrap() - 1.0 / (0.13 + 0.04 + 0.1 / 0.25)).abs() < 1e-9);
-    // floors heat down (0.17 + 0.04), the roof up (0.10 + 0.04); the roof is the slab of the third level
+    assert!((e.constructions[part.construction].u.unwrap() - 1.0 / (0.1 / 0.25)).abs() < 1e-9);
+    // the floor is the slab of its level, the roof the slab of the third level
     let floor = e.surfaces.iter().find(|s| s.kind == SurfKind::SlabOnGrade).unwrap();
-    assert!((e.constructions[floor.construction].u.unwrap() - 1.0 / (0.21 + 0.1)).abs() < 1e-9);
+    assert!((e.constructions[floor.construction].u.unwrap() - 1.0 / (0.2 / 2.0)).abs() < 1e-9);
     let roof = e.surfaces.iter().find(|s| s.kind == SurfKind::Roof).unwrap();
     assert_eq!(roof.source.split(':').next(), Some("slab"));
-    assert!((e.constructions[roof.construction].u.unwrap() - 1.0 / (0.14 + 0.1)).abs() < 1e-9);
-    // the window and the door fall back on a design value and say so
-    assert!(e.warnings.iter().any(|w| w.contains("Default window")), "{:?}", e.warnings);
+    assert!((e.constructions[roof.construction].u.unwrap() - 1.0 / (0.2 / 2.0)).abs() < 1e-9);
+    // the window and the door carry the numbers the test gave the project
+    let win = e.constructions.iter().find(|c| c.kind == ConKind::Window).unwrap();
+    assert_eq!((win.u, win.shgc), (Some(1.5), Some(0.5)));
+    let door = e.constructions.iter().find(|c| c.kind == ConKind::Door).unwrap();
+    assert_eq!(door.u, Some(2.0));
+    assert!(e.warnings.iter().all(|w| !w.starts_with("no ")), "{:?}", e.warnings);
 }
 
 #[test]
@@ -214,7 +241,7 @@ fn the_office_row_is_a_slab_roof_and_partitions() {
     assert!((e.area_of(SurfKind::SlabOnGrade) - room_area(&m)).abs() < 1e-9);
     assert!((e.area_of(SurfKind::Roof) - room_area(&m)).abs() < 1e-9);
     assert_eq!(e.summary().openings, 3);
-    // a roof with no slab behind it is the default roof
+    // a roof with no slab behind it has no type: it carries the project's number
     let roof = e.surfaces.iter().find(|s| s.kind == SurfKind::Roof).unwrap();
     assert!(e.constructions[roof.construction].default);
 }
@@ -315,8 +342,8 @@ fn the_layers_run_outside_first_whichever_way_the_wall_is_drawn() {
         let w = e.surfaces.iter().find(|s| s.kind == SurfKind::ExteriorWall).unwrap();
         let c = &e.constructions[w.construction];
         assert_eq!(c.layers.len(), 2);
-        assert!((c.u.unwrap() - 1.0 / 2.92).abs() < 1e-9, "the U-value does not depend on the side");
-        e.materials[c.layers[0]].conductivity
+        assert!((c.u.unwrap() - 1.0 / 2.75).abs() < 1e-9, "the U-value does not depend on the side");
+        e.materials[c.layers[0]].conductivity.unwrap()
     };
     // the first layer is on the right of the drawing direction: the outside of a counter-clockwise
     // room, the inside of a clockwise one
@@ -429,4 +456,73 @@ fn a_room_under_a_sloped_roof_gets_a_sloped_roof_surface() {
     assert!((plan - e.spaces[0].area).abs() < 1e-3 * e.spaces[0].area, "{plan} of {}", e.spaces[0].area);
     assert!(e.warnings.iter().any(|w| w.contains("sloped roof")), "{:?}", e.warnings);
     both_formats_pass(&e);
+}
+
+/// Nothing is made up: without numbers the file says what is missing, element by element.
+#[test]
+fn a_project_without_numbers_says_what_is_missing_and_invents_none() {
+    let mut m = base_bare("Bare");
+    let ext = m.add_wall_type("ext", &[layer("Brick", 0.3)]).unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let ws: Vec<i64> = m
+        .add_walls(&[
+            wall(lv, ext, (0.0, 0.0), (6.0, 0.0)),
+            wall(lv, ext, (6.0, 0.0), (6.0, 4.0)),
+            wall(lv, ext, (6.0, 4.0), (0.0, 4.0)),
+            wall(lv, ext, (0.0, 4.0), (0.0, 0.0)),
+        ])
+        .unwrap();
+    opening(&mut m, ws[0], 2.0, 1.2, 0.9, 1.2, "window");
+    opening(&mut m, ws[1], 1.0, 0.9, 0.0, 2.1, "door");
+    room_at(&mut m, lv, (3.0, 2.0));
+    let (text, e) = export_gbxml(&m).unwrap();
+    gbxml::check(&text).unwrap();
+    for c in e.constructions.iter().filter(|c| c.default) {
+        assert_eq!((c.u, c.shgc), (None, None), "{} has a made-up number", c.name);
+    }
+    let said = |what: &str, who: &str| e.warnings.iter().any(|w| w.starts_with(&format!("no {what}")) && w.contains(who));
+    assert!(said("U-value", "Window") && said("U-value", "Door") && said("U-value", "Floor without type"), "{:?}", e.warnings);
+    assert!(said("solar heat gain coefficient", "Window"), "{:?}", e.warnings);
+    assert!(!text.contains("<U-value") || e.constructions.iter().any(|c| c.u.is_some()));
+    // EnergyPlus cannot read a file with holes in it: the error names what to enter
+    let err = export_idf(&m).err().expect("refused");
+    for word in [KEY_U_WINDOW, KEY_U_DOOR, KEY_SHGC, "Window", "Door"] {
+        assert!(err.contains(word), "{word}: {err}");
+    }
+    // the person enters the numbers (test numbers) and both files come
+    test_numbers(&mut m);
+    let (idf_text, e) = export_idf(&m).unwrap();
+    idf::check(&idf_text).unwrap();
+    assert!(e.warnings.iter().all(|w| !w.starts_with("no ")), "{:?}", e.warnings);
+}
+
+/// A material without conductivity leaves the U-value out and says which material.
+#[test]
+fn a_material_without_conductivity_is_named_and_its_u_value_left_out() {
+    let mut m = base("Gap");
+    m.add_material(&MaterialSpec {
+        name: "Mystery".into(),
+        color: None,
+        hatch: "none".into(),
+        density: None,
+        conductivity: None,
+        specific_heat: None,
+        note: String::new(),
+    })
+    .unwrap();
+    let ext = m.add_wall_type("ext", &[layer("Mystery", 0.3)]).unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let ws: Vec<WallSpec> = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)]
+        .iter()
+        .enumerate()
+        .map(|(i, &a)| wall(lv, ext, a, [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)][(i + 1) % 4]))
+        .collect();
+    m.add_walls(&ws).unwrap();
+    room_at(&mut m, lv, (3.0, 2.0));
+    let e = build(&m).unwrap();
+    let w = e.surfaces.iter().find(|s| s.kind == SurfKind::ExteriorWall).unwrap();
+    assert_eq!(e.constructions[w.construction].u, None);
+    assert!(e.warnings.iter().any(|w| w.starts_with("no conductivity") && w.contains("Mystery")), "{:?}", e.warnings);
+    let err = export_idf(&m).err().expect("refused");
+    assert!(err.contains("Mystery") && err.contains("density"), "{err}");
 }
