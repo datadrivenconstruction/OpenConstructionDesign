@@ -12,5 +12,17 @@
  "site_map.what_elevation": "標高タイル",
  "site_map.what_features": "建物と道路",
  "site_map.need_place": "住所または座標を入力するか、先にプロジェクトの緯度と経度を設定してください。",
- "site_map.wait": "住所検索は1秒に1回までです。少し待ってからもう一度押してください。"
+ "site_map.wait": "住所検索は1秒に1回までです。少し待ってからもう一度押してください。",
+ "site_probe.title": "計測と日照",
+ "site_probe.x": "東",
+ "site_probe.y": "北",
+ "site_probe.z": "高さ",
+ "site_probe.month": "月",
+ "site_probe.day": "日",
+ "site_probe.run": "計測して日照を数える",
+ "site_probe.nearest": "最も近い:",
+ "site_probe.no_neighbour": "計測対象が読み込まれていません",
+ "site_probe.sun": "日照 直射 / 昼間 建物:",
+ "site_probe.need_latlon": "日照にはプロジェクトの緯度と経度を設定してください",
+ "site_probe.bad_day": "その月にその日はありません"
 }

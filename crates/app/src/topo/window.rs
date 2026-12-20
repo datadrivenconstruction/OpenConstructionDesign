@@ -382,7 +382,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     let mut del_pad: Option<i64> = None;
     let mut del_topo = false;
     let mut ctx_act: Option<crate::site_ctx::Act> = None;
-    let (mut map_start, mut map_stop) = (false, false);
+    let (mut map_start, mut map_stop, mut probe_run) = (false, false, false);
     let ctx_layers = ed.model.site_layers().unwrap_or_default();
     kit::Dialog::new("topo_site", cat.t("topo.win.site"), kit::DialogSize::Tool)
         .size([360.0, 560.0])
@@ -469,6 +469,33 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 });
                 let src = if l.src_crs.is_empty() { "-" } else { l.src_crs.as_str() };
                 kit::hint(ui, format!("{} · {} · {}", l.source, l.n_items, src));
+            }
+            if !ctx_layers.is_empty() {
+                ui.separator();
+                kit::section_title(ui, cat.t("site_probe.title"));
+                let m = cat.t("topo.unit.m");
+                let pr = &mut ed.map.probe;
+                if pr.month < 1.0 {
+                    (pr.month, pr.day) = (6.0, 21.0);
+                }
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.x", 2, 1.0, m.clone()), &mut pr.at[0]);
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.y", 2, 1.0, m.clone()), &mut pr.at[1]);
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.z", 2, 0.5, m), &mut pr.height);
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.month", 0, 1.0, String::new()).range(1.0, 12.0), &mut pr.month);
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.day", 0, 1.0, String::new()).range(1.0, 31.0), &mut pr.day);
+                probe_run = Button::secondary(&cat.t("site_probe.run")).show(ui, &th).clicked();
+                if let Some(a) = &pr.answer {
+                    match &a.nearest {
+                        Some((n, d)) => kit::hint(ui, format!("{} {n} · {d:.2} {}", cat.t("site_probe.nearest"), cat.t("topo.unit.m"))),
+                        None => kit::hint(ui, cat.t("site_probe.no_neighbour")),
+                    }
+                    if let Some((lit, free, n)) = a.sun {
+                        kit::hint(ui, format!("{} {lit:.1} / {free:.1} h · {n}", cat.t("site_probe.sun")));
+                    }
+                    if let Some(k) = a.problem {
+                        kit::hint(ui, cat.t(k));
+                    }
+                }
             }
             ui.separator();
             kit::section_title(ui, cat.t("topo.sec.topo"));
@@ -573,6 +600,9 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     }
     if map_stop {
         ed.map.stop();
+    }
+    if probe_run {
+        crate::site_map::probe(ed);
     }
     if map_start {
         if let Err(e) = crate::site_map::start(ed) {

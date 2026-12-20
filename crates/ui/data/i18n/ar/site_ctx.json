@@ -12,5 +12,17 @@
  "site_map.what_elevation": "بلاطات الارتفاع",
  "site_map.what_features": "المباني والطرق",
  "site_map.need_place": "اكتب عنوانا أو إحداثيات، أو حدد خط العرض وخط الطول للمشروع أولا.",
- "site_map.wait": "يسمح بحث العناوين بطلب واحد في الثانية. اضغط مرة أخرى بعد قليل."
+ "site_map.wait": "يسمح بحث العناوين بطلب واحد في الثانية. اضغط مرة أخرى بعد قليل.",
+ "site_probe.title": "القياس والشمس",
+ "site_probe.x": "شرق",
+ "site_probe.y": "شمال",
+ "site_probe.z": "الارتفاع",
+ "site_probe.month": "الشهر",
+ "site_probe.day": "اليوم",
+ "site_probe.run": "قس واحسب الشمس",
+ "site_probe.nearest": "الأقرب:",
+ "site_probe.no_neighbour": "لا شيء مستورد للقياس",
+ "site_probe.sun": "الشمس، مباشرة / ضوء النهار، مبانٍ:",
+ "site_probe.need_latlon": "حدد خط عرض وطول المشروع لحساب الشمس",
+ "site_probe.bad_day": "لا يوجد هذا اليوم في ذلك الشهر"
 }

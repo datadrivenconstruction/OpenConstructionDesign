@@ -12,5 +12,17 @@
  "site_map.what_elevation": "Elevation tiles",
  "site_map.what_features": "Buildings and roads",
  "site_map.need_place": "Type an address or coordinates, or set the project latitude and longitude first.",
- "site_map.wait": "The address search allows one request a second. Press again in a moment."
+ "site_map.wait": "The address search allows one request a second. Press again in a moment.",
+ "site_probe.title": "Measure and sun",
+ "site_probe.x": "East",
+ "site_probe.y": "North",
+ "site_probe.z": "Height",
+ "site_probe.month": "Month",
+ "site_probe.day": "Day",
+ "site_probe.run": "Measure and count the sun",
+ "site_probe.nearest": "Nearest:",
+ "site_probe.no_neighbour": "Nothing imported to measure to",
+ "site_probe.sun": "Sun, lit / daylight, buildings:",
+ "site_probe.need_latlon": "Set the project latitude and longitude for the sun",
+ "site_probe.bad_day": "No such day in that month"
 }

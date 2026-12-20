@@ -12,5 +12,17 @@
  "site_map.what_elevation": "Teselas de elevación",
  "site_map.what_features": "Edificios y calles",
  "site_map.need_place": "Escriba una dirección o coordenadas, o fije antes la latitud y longitud del proyecto.",
- "site_map.wait": "La búsqueda de direcciones admite una consulta por segundo. Pulse de nuevo en un momento."
+ "site_map.wait": "La búsqueda de direcciones admite una consulta por segundo. Pulse de nuevo en un momento.",
+ "site_probe.title": "Medir y sol",
+ "site_probe.x": "Este",
+ "site_probe.y": "Norte",
+ "site_probe.z": "Altura",
+ "site_probe.month": "Mes",
+ "site_probe.day": "Día",
+ "site_probe.run": "Medir y contar el sol",
+ "site_probe.nearest": "Más cercano:",
+ "site_probe.no_neighbour": "Nada importado que medir",
+ "site_probe.sun": "Sol, directo / luz del día, edificios:",
+ "site_probe.need_latlon": "Fije la latitud y longitud del proyecto para el sol",
+ "site_probe.bad_day": "Ese día no existe en ese mes"
 }

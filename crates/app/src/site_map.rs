@@ -19,6 +19,44 @@ use std::sync::Arc;
 const MAX_BODY: u64 = 64 * 1024 * 1024;
 pub const DEFAULT_RADIUS: f64 = 300.0;
 
+/// A point of the site, a day, and what the neighbours make of them.
+#[derive(Default)]
+pub struct Probe {
+    pub at: [f64; 2],
+    pub height: f64,
+    pub month: f64,
+    pub day: f64,
+    pub answer: Option<Answer>,
+}
+
+/// Nearest neighbour, and the sun of the day when the project has a place.
+pub struct Answer {
+    pub nearest: Option<(String, f64)>,
+    /// (hours of direct sun, hours of daylight, buildings that could shade).
+    pub sun: Option<(f64, f64, usize)>,
+    /// A missing input for the sun: message key.
+    pub problem: Option<&'static str>,
+}
+
+/// Measures from the point to the closest neighbour and counts the sun of the day there.
+pub fn probe(ed: &mut Editor) {
+    let p = &ed.map.probe;
+    let (x, y, z, m, d) = (p.at[0], p.at[1], p.height, p.month.round().max(1.0) as u32, p.day.round().max(1.0) as u32);
+    let nearest = crate::site_ctx::nearest(ed, x, y).map(|(n, _, dist, _)| (n, dist));
+    let s = ed.model.site().ok();
+    let (sun, problem) = match (s, ddc_io::site::sun::day_of_year(2026, m, d)) {
+        (Some(s), Some(doy)) if s.latitude != 0.0 || s.longitude != 0.0 => {
+            let occ = crate::site_ctx::occluders(ed);
+            let free = ddc_io::site::sun::Occluders::default().sunlit_hours([x, y, z], s.latitude, doy, s.north_deg, 5.0);
+            let lit = occ.sunlit_hours([x, y, z], s.latitude, doy, s.north_deg, 5.0);
+            (Some((lit, free, occ.len())), None)
+        }
+        (_, None) => (None, Some("site_probe.bad_day")),
+        _ => (None, Some("site_probe.need_latlon")),
+    };
+    ed.map.probe.answer = Some(Answer { nearest, sun, problem });
+}
+
 /// The fields of the window and the running download.
 #[derive(Default)]
 pub struct State {
@@ -26,6 +64,8 @@ pub struct State {
     pub radius: f64,
     pub offline: bool,
     pub message: String,
+    /// The measure and sun inputs of the window and their answer.
+    pub probe: Probe,
     job: Option<Job>,
     last_search: Option<web_time::Instant>,
 }

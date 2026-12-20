@@ -12,5 +12,17 @@
  "site_map.what_elevation": "Höhenkacheln",
  "site_map.what_features": "Gebäude und Straßen",
  "site_map.need_place": "Adresse oder Koordinaten eingeben oder zuerst Breite und Länge des Projekts setzen.",
- "site_map.wait": "Die Adresssuche erlaubt eine Anfrage pro Sekunde. Gleich noch einmal drücken."
+ "site_map.wait": "Die Adresssuche erlaubt eine Anfrage pro Sekunde. Gleich noch einmal drücken.",
+ "site_probe.title": "Messen und Sonne",
+ "site_probe.x": "Ost",
+ "site_probe.y": "Nord",
+ "site_probe.z": "Höhe",
+ "site_probe.month": "Monat",
+ "site_probe.day": "Tag",
+ "site_probe.run": "Messen und Sonne zählen",
+ "site_probe.nearest": "Nächstes:",
+ "site_probe.no_neighbour": "Nichts zum Messen importiert",
+ "site_probe.sun": "Sonne, direkt / Tageslicht, Gebäude:",
+ "site_probe.need_latlon": "Breite und Länge des Projekts für die Sonne setzen",
+ "site_probe.bad_day": "Diesen Tag gibt es in dem Monat nicht"
 }
