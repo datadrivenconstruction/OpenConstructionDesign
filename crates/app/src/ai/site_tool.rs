@@ -20,7 +20,7 @@ fn point(a: &J) -> Result<Option<[f64; 3]>, String> {
 }
 
 pub fn site_context(c: &mut Core, a: &J, _cx: &ddc_ai::CallCx<'_>) -> Result<Done, String> {
-    let (rows, extra, credit) = facts(&mut ed, a)?;
+    let (rows, extra, credit) = facts(&mut c.ed, a)?;
     let mut o = Out::new(c.max_chars);
     o.put("total", &json!(rows.len()));
     o.list("layers", &rows);
