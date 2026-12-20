@@ -8,6 +8,7 @@
 
 pub mod adapter;
 mod blob;
+pub mod combos;
 pub mod loads;
 pub mod run;
 pub mod tributary;
@@ -116,3 +117,5 @@ pub(crate) fn push_resultant(acc: &mut [f64; 6], p: P3, f: P3, m: P3) {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod combos_tests;

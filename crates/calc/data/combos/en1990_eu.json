@@ -1,0 +1,40 @@
+{
+ "id": "en1990-eu",
+ "title": "EN 1990 recommended values (no national annex)",
+ "engine": "en1990",
+ "countries": ["eu"],
+ "status": "sourced",
+ "sources": {
+  "EN1990": {"title": "EN 1990:2002+A1:2005 Eurocode - Basis of structural design", "url": "https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-0-basis-structural-design"},
+  "EN1991-1-1": {"title": "EN 1991-1-1:2002 Densities, self-weight, imposed loads for buildings", "url": "https://eurocodes.jrc.ec.europa.eu/EN-Eurocodes/eurocode-1-actions-structures"}
+ },
+ "groups": {"imposed_residential": "imposed", "imposed_office": "imposed", "imposed_assembly": "imposed", "imposed_shopping": "imposed", "imposed_storage": "imposed", "imposed_traffic": "imposed", "imposed_roof": "roof", "snow": "snow", "wind": "wind", "temperature": "temperature"},
+ "groups_note": "Imposed loads of categories A-F in one building are one variable action: EN 1990 A1.2.2(1) note 1",
+ "psi": {
+  "imposed_residential": {"v": [0.7, 0.5, 0.3], "source": "EN1990", "clause": "Table A1.1, category A"},
+  "imposed_office": {"v": [0.7, 0.5, 0.3], "source": "EN1990", "clause": "Table A1.1, category B"},
+  "imposed_assembly": {"v": [0.7, 0.7, 0.6], "source": "EN1990", "clause": "Table A1.1, category C"},
+  "imposed_shopping": {"v": [0.7, 0.7, 0.6], "source": "EN1990", "clause": "Table A1.1, category D"},
+  "imposed_storage": {"v": [1.0, 0.9, 0.8], "source": "EN1990", "clause": "Table A1.1, category E"},
+  "imposed_traffic": {"v": [0.7, 0.7, 0.6], "source": "EN1990", "clause": "Table A1.1, category F"},
+  "imposed_roof": {"v": [0.0, 0.0, 0.0], "source": "EN1990", "clause": "Table A1.1, category H"},
+  "snow": {"v": [0.5, 0.2, 0.0], "source": "EN1990", "clause": "Table A1.1, snow, sites at altitude H <= 1000 m"},
+  "wind": {"v": [0.6, 0.2, 0.0], "source": "EN1990", "clause": "Table A1.1, wind"},
+  "temperature": {"v": [0.6, 0.5, 0.0], "source": "EN1990", "clause": "Table A1.1, temperature (non-fire)"}
+ },
+ "exclusive": [
+  {"a": "imposed_roof", "b": "snow", "source": "EN1991-1-1", "clause": "3.3.2(1)"},
+  {"a": "imposed_roof", "b": "wind", "source": "EN1991-1-1", "clause": "3.3.2(1)"}
+ ],
+ "rules": [
+  {"id": "6.10", "state": "uls", "set": "STR/GEO set B", "g": ["1.35", "1.0"], "lead": {"f": "1.5"}, "acc": {"f": "1.5", "psi": 0}, "source": "EN1990", "clause": "6.4.3.2 eq. 6.10, Table A1.2(B)"},
+  {"id": "6.10a", "state": "uls", "set": "STR/GEO set B", "g": ["1.35", "1.0"], "acc": {"f": "1.5", "psi": 0}, "source": "EN1990", "clause": "eq. 6.10a, Table A1.2(B)"},
+  {"id": "6.10b", "state": "uls", "set": "STR/GEO set B", "g": ["1.15", "1.0"], "lead": {"f": "1.5"}, "acc": {"f": "1.5", "psi": 0}, "source": "EN1990", "clause": "eq. 6.10b, Table A1.2(B) note 2: xi = 0.85, 0.85 x 1.35 = 1.15"},
+  {"id": "GEO-C", "state": "uls", "set": "GEO set C", "g": ["1.0", "1.0"], "lead": {"f": "1.3"}, "acc": {"f": "1.3", "psi": 0}, "source": "EN1990", "clause": "eq. 6.10, Table A1.2(C)"},
+  {"id": "6.11b", "state": "accidental", "special": "accidental", "g": ["1.0", "1.0"], "lead": {"f": "1.0", "psi": 1}, "acc": {"f": "1.0", "psi": 2}, "source": "EN1990", "clause": "6.4.3.3 eq. 6.11b, Table A1.3 (psi1,1 chosen)"},
+  {"id": "6.12b", "state": "seismic", "special": "seismic", "g": ["1.0", "1.0"], "acc": {"f": "1.0", "psi": 2}, "source": "EN1990", "clause": "6.4.3.4 eq. 6.12b, Table A1.3"},
+  {"id": "6.14b", "state": "sls_char", "g": ["1.0", "1.0"], "lead": {"f": "1.0"}, "acc": {"f": "1.0", "psi": 0}, "source": "EN1990", "clause": "6.5.3 eq. 6.14b, Table A1.4"},
+  {"id": "6.15b", "state": "sls_freq", "g": ["1.0", "1.0"], "lead": {"f": "1.0", "psi": 1}, "acc": {"f": "1.0", "psi": 2}, "source": "EN1990", "clause": "6.5.3 eq. 6.15b, Table A1.4"},
+  {"id": "6.16b", "state": "sls_qp", "g": ["1.0", "1.0"], "acc": {"f": "1.0", "psi": 2}, "source": "EN1990", "clause": "6.5.3 eq. 6.16b, Table A1.4"}
+ ]
+}

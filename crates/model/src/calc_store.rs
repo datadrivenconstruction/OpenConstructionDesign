@@ -74,7 +74,7 @@ pub(crate) const REFS: [(&str, &str, &str); 4] = [
 /// Unpinned runs kept in the file; older ones move to the archive.
 pub const CALC_KEEP_UNPINNED: usize = 5;
 
-pub const LOAD_CATEGORIES: [&str; 10] = [
+pub const LOAD_CATEGORIES: [&str; 13] = [
     "permanent",
     "imposed_residential",
     "imposed_office",
@@ -85,10 +85,14 @@ pub const LOAD_CATEGORIES: [&str; 10] = [
     "wind",
     "temperature",
     "accidental",
+    "imposed_shopping",
+    "imposed_traffic",
+    "seismic",
 ];
 pub const LOAD_KINDS: [&str; 4] = ["point", "line", "area", "temp"];
 pub const LOAD_FRAMES: [&str; 3] = ["global", "local", "projected"];
-pub const COMBO_STATES: [&str; 5] = ["uls", "sls_char", "sls_freq", "sls_qp", "accidental"];
+pub const COMBO_STATES: [&str; 6] =
+    ["uls", "sls_char", "sls_freq", "sls_qp", "accidental", "seismic"];
 pub const RUN_STATUSES: [&str; 4] = ["ok", "suspect", "failed", "stale"];
 
 /// Tables written outside the undo journal.
