@@ -146,7 +146,8 @@ pub(crate) fn section(
         cx.text(ui, &cat.t("room_loads.stale"), s.text_secondary);
     }
     basis_lines(ui, cx, w);
-    table(ui, cx, w);
+    // a grid inside a right-aligned layout has no finite width: it reads from the left
+    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| table(ui, cx, w));
 }
 
 /// What the Design values window keeps for the engineer's check of the heating loads.
