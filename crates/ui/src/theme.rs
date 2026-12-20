@@ -32,6 +32,8 @@ pub struct Tokens {
 #[derive(Debug, Deserialize, Clone, Copy)]
 pub struct Breakpoints {
     pub compact_below: f32,
+    /// Below this width the project browser folds to its rail (a laptop's 1366 keeps it whole).
+    pub browser_rail_below: f32,
     /// Below this width the ribbon shows icons only; above it labels stay (progressive).
     pub icons_below: f32,
     pub full_from: f32,
