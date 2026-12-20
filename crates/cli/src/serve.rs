@@ -25,8 +25,8 @@ between calls. Prints one JSON line {\"ready\": true, \"port\": N} when it liste
 when its standard input closes.
 
   --project     the project to open (a copy); none: an empty project
-  --out         every write is applied as one undo step and saved here; without it writes stay
-                queued in the session and later reads see them
+  --out         when the server stops, every queued write is applied as one undo step and
+                saved here; without it nothing is written. Reads always see the queued writes
   --port        loopback port, default 0: any free port
   --token-file  write a new access token to this file; or set DDC_MCP_TOKEN
 ";
@@ -101,7 +101,7 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         Ok(t) => t,
         Err(e) => return fail(e),
     };
-    let mut live = match LiveProject::open(a.project.as_deref(), a.out.as_deref()) {
+    let mut live = match LiveProject::open(a.project.as_deref()) {
         Ok(l) => l,
         Err(e) => return fail(e),
     };
@@ -132,10 +132,19 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         calls += 1;
         let _ = call.reply.send(o);
     }
-    let queued = live.queued();
     handle.stop();
-    let done = json!({"ready": false, "calls": calls, "queued": queued});
-    (done.to_string(), EXIT_OK)
+    let queued = live.queued();
+    let (saved, error) = match &a.out {
+        Some(o) => match live.finish(o) {
+            Ok(s) => (s, None),
+            Err(e) => (false, Some(e)),
+        },
+        None => (false, None),
+    };
+    let code = if error.is_some() { EXIT_FAILED } else { EXIT_OK };
+    let out = a.out.as_ref().filter(|_| saved).map(|o| o.to_string_lossy().into_owned());
+    let done = json!({"ready": false, "calls": calls, "queued": queued, "saved": saved, "out": out, "error": error});
+    (done.to_string(), code)
 }
 
 #[cfg(test)]

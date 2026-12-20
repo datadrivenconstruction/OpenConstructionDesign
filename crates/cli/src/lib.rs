@@ -146,7 +146,8 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       (build with --features ai) The description and the argument schema of one tool.
   ddc tool serve [--project <in.ddc>] [--out <out.ddc>] [--port N] [--token-file <file>]
       (build with --features ai) The same catalog over MCP on 127.0.0.1, no window: one project
-      stays open between calls (the Python package ocd connects here). Stops when stdin closes.
+      stays open between calls (the Python package ocd connects here). Stops when stdin closes;
+      with --out the queued writes are then applied as one undo step and saved there.
 
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
          [--budget-usd N] [--max-tokens N] [--max-time-s N] [--auto-continue N] [--ai-unlimited]

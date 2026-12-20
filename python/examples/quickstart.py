@@ -16,7 +16,7 @@ base, out = work / "base.ddc", work / "plan.ddc"
 subprocess.run([ocd.find_ddc(), "new", str(base), "--quiet"], check=True)
 
 with ocd.Client.serve(base, out=out) as c:
-    # a 6 x 4 m outline as one write: each write against --out is one undo step, saved at once
+    # a 6 x 4 m outline; reads see it at once, the file gets it when the block ends
     corners = [(0, 0), (6, 0), (6, 4), (0, 4)]
     items = [{"a": list(corners[i]), "b": list(corners[(i + 1) % 4])} for i in range(4)]
     c.create_elements(title="Outline", cat="wall", items=items)

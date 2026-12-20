@@ -48,7 +48,7 @@ class Client(Tools):
     """Blocking client. Every registry command is a typed method: `c.query_elements(filter="wall")`.
 
     Writes from an external client land in a draft the person applies in the editor;
-    against `ddc tool serve --out f.ddc` each write is applied and saved at once.
+    against `ddc tool serve --out f.ddc` they are applied and saved when the client closes.
     """
 
     def __init__(self, port: int | None = None, token: str | None = None, *, host: str = "127.0.0.1",
@@ -72,8 +72,10 @@ class Client(Tools):
 
     def close(self) -> None:
         if self._server is not None:
-            self._server.stop()
-            self._server = None
+            srv, self._server = self._server, None
+            done = srv.stop()
+            if done.get("error"):
+                raise OcdError(f"ddc tool serve did not save: {done['error']}")
 
     def __enter__(self) -> "Client":
         return self
@@ -93,7 +95,8 @@ class Client(Tools):
     @classmethod
     def serve(cls, project: str | os.PathLike[str] | None = None, *, out: str | os.PathLike[str] | None = None,
               ddc: str | None = None, timeout: float = 180.0) -> "Client":
-        """Starts `ddc tool serve` (no window) on `project` and connects; `close()` stops it."""
+        """Starts `ddc tool serve` (no window) on `project` and connects. `close()` stops it and,
+        with `out`, saves every queued write there as one undo step (OcdError if that fails)."""
         srv = Server(project, out=out, ddc=ddc)
         try:
             c = cls(srv.port, srv.token, timeout=timeout)
@@ -176,18 +179,27 @@ class Server:
             raise OcdError(f"ddc tool serve did not start: {(line or err).strip()[:400]}")
         self.port = int(ready["port"])
 
-    def stop(self) -> None:
+    def stop(self, timeout: float = 600.0) -> dict:
+        """Closes the server's stdin and waits while it saves; its last line as a dict."""
         p = self.proc
         if p.poll() is None:
             try:
                 if p.stdin:
                     p.stdin.close()
-                p.wait(timeout=20)
+                p.wait(timeout=timeout)
             except (OSError, subprocess.TimeoutExpired):
                 p.kill()
                 p.wait()
-        if p.stdout:
+        tail = ""
+        if p.stdout and not p.stdout.closed:
+            tail = p.stdout.read()
             p.stdout.close()
+        try:
+            done = json.loads(tail.strip().splitlines()[-1]) if tail.strip() else {}
+        except ValueError:
+            done = {}
+        self.done = done
+        return done
 
 
 def _wire_token() -> str:

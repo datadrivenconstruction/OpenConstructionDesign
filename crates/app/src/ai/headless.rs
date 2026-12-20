@@ -607,19 +607,18 @@ fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun,
 }
 
 /// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
-/// Writes queue in one session, so later reads see them. With `out`, after every write the
-/// whole queue is applied to a fresh copy of the project as one undo step and saved there.
+/// Writes queue in one session, so later reads see them; `finish` applies the whole queue as
+/// one undo step and saves it, the same path as `run_calls`.
 pub struct LiveProject {
+    ed: Editor,
     run: Option<crate::ai::session::pure_exec::PureRun>,
     base: std::path::PathBuf,
-    project: Option<std::path::PathBuf>,
-    out: Option<std::path::PathBuf>,
 }
 
 impl LiveProject {
-    pub fn open(project: Option<&Path>, out: Option<&Path>) -> Result<LiveProject, String> {
-        let (_, run, base) = tool_run(project)?;
-        Ok(LiveProject { run: Some(run), base, project: project.map(Path::to_path_buf), out: out.map(Path::to_path_buf) })
+    pub fn open(project: Option<&Path>) -> Result<LiveProject, String> {
+        let (ed, run, base) = tool_run(project)?;
+        Ok(LiveProject { ed, run: Some(run), base })
     }
 
     /// Items queued so far.
@@ -631,20 +630,20 @@ impl LiveProject {
         let Some(run) = self.run.as_mut() else {
             return ddc_ai::ToolOutcome::error("the project session is closed");
         };
-        let before = run.items();
         let o = run.call(name, args);
         if run.take_history_ask().is_some() && !o.is_error {
             return ddc_ai::ToolOutcome::error("history tools take a step back on a file: run them with ddc tool, not in ddc tool serve");
         }
-        let Some(out) = self.out.as_deref() else { return o };
-        if o.is_error || run.items() == before {
-            return o;
+        o
+    }
+
+    /// Applies the queue to the project and saves it to `out`. False: nothing was queued.
+    pub fn finish(mut self, out: &Path) -> Result<bool, String> {
+        let Some(run) = self.run.as_ref() else { return Ok(false) };
+        if run.items() == 0 {
+            return Ok(false);
         }
-        let saved = open(self.project.as_deref()).and_then(|mut ed| apply_and_save(&mut ed, run, out));
-        match saved {
-            Ok(()) => o,
-            Err(e) => ddc_ai::ToolOutcome::error(format!("queued, but not saved to {}: {e}", out.display())),
-        }
+        apply_and_save(&mut self.ed, run, out).map(|_| true)
     }
 }
 
