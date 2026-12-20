@@ -352,12 +352,13 @@ fn shut(b: &Built) -> bool {
 #[test]
 fn lettering_is_engraved_and_raised_by_boolean_groups() {
     let base = 0.4 * 0.12 * 0.012;
-    // the letters alone, 3 mm and 2 mm deep: exact outline area times depth
-    let deep = built("family L\nextrude T letters(\"No 8 ABQ\", 0, 0, 50mm, 360mm) z(9mm, 12mm)").unwrap().volume;
-    let high = built("family L\nextrude T letters(\"No 8 ABQ\", 0, 0, 50mm, 360mm) z(12mm, 14mm)").unwrap().volume;
+    // the letters alone, 3 mm and 2 mm deep: outline area times depth (letters of one contour
+    // each; where a font's contours overlap, the boolean takes their true union)
+    let deep = built("family L\nextrude T letters(\"HILT 1\", 0, 0, 50mm, 360mm) z(9mm, 12mm)").unwrap().volume;
+    let high = built("family L\nextrude T letters(\"HILT 1\", 0, 0, 50mm, 360mm) z(12mm, 14mm)").unwrap().volume;
     let plate = "family P
 extrude Base rect(-200mm, -60mm, 200mm, 60mm) z(0, 12mm)
-extrude T letters(\"No 8 ABQ\", 0, 0, 50mm, 360mm) z(9mm, 13mm)
+extrude T letters(\"HILT 1\", 0, 0, 50mm, 360mm) z(9mm, 13mm)
 group Plate parts(Base, T) subtract
 ";
     let e = built(plate).unwrap();
