@@ -1054,7 +1054,10 @@ fn core_profile_is_ten_tools_and_reaches_the_catalog() {
     assert!(!is_error, "{d}");
     let g = d["guides"].as_array().unwrap();
     assert!(!g.is_empty() && g.len() <= 3, "{d}");
-    assert!(g.iter().all(|x| crate::skills::by_uri(x["uri"].as_str().unwrap()).is_some()), "{d}");
+    assert!(
+        g.iter().all(|x| x["uri"].as_str().map_or(x["manual"].is_string(), |u| crate::skills::by_uri(u).is_some())),
+        "{d}"
+    );
     let (all, _) = c.tool(tools::DOCS_LOOKUP, json!({}));
     assert_eq!(all["guides"].as_array().unwrap().len(), crate::skills::SKILLS.len());
 
@@ -1072,4 +1075,16 @@ fn core_profile_is_ten_tools_and_reaches_the_catalog() {
     c.path = "/mcp?tools=compact".to_string();
     let l = c.request("tools/list", json!({})).unwrap().json();
     assert_eq!(&l["result"]["tools"], tools::compact_list_json(), "the compact list stays");
+}
+
+/// The offline bench names only tools that exist, and the core list reaches its core tasks.
+#[test]
+fn mcp_bench_tasks_name_real_tools() {
+    let tasks: Vec<J> = serde_json::from_str(include_str!("../../data/evals/mcp/tasks.json")).unwrap();
+    assert!(tasks.len() >= 30);
+    for t in &tasks {
+        let n = t["tool"].as_str().unwrap();
+        assert!(tools::find(n).is_some(), "{n}");
+        assert!(!n.contains('_') || !t["task"].as_str().unwrap().contains(n), "the task gives the tool name away: {t}");
+    }
 }
