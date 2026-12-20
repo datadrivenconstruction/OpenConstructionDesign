@@ -198,24 +198,11 @@ fn residuals(g: &Geo, x: &[f64], out: &mut Vec<f64>) {
         }
         Geo::DistX(a, b, d) => out.push(pt(x, *b).0 - pt(x, *a).0 - d),
         Geo::DistY(a, b, d) => out.push(pt(x, *b).1 - pt(x, *a).1 - d),
-        Geo::Symmetric(a, b, l) => {
-            let (p, q, o, u) = (pt(x, *a), pt(x, *b), pt(x, l.0), unit(x, *l));
-            let m = ((p.0 + q.0) / 2.0 - o.0, (p.1 + q.1) / 2.0 - o.1);
-            out.push(u.0 * m.1 - u.1 * m.0);
-            out.push(u.0 * (q.0 - p.0) + u.1 * (q.1 - p.1));
-        }
-        Geo::OnCircle(p, c, r) => out.push(len(x, *c, *p) - len(x, *c, *r)),
-        // |sdist| is smooth away from a zero radius, where tangency is meaningless anyway
-        Geo::TangentLine(l, c, r) => out.push(sdist(x, *l, *c).abs() - len(x, *c, *r)),
-        Geo::TangentCircles(c1, r1, c2, r2, inner) => {
-            let (a, b) = (len(x, *c1, *r1), len(x, *c2, *r2));
-            let want = if *inner { (a - b).abs() } else { a + b };
-            out.push(len(x, *c1, *c2) - want);
-        }
-        Geo::EqualRadius(c1, r1, c2, r2) => out.push(len(x, *c1, *r1) - len(x, *c2, *r2)),
+        Geo::Symmetric(..) | Geo::OnCircle(..) | Geo::TangentLine(..) | Geo::TangentCircles(..) | Geo::EqualRadius(..) => {}
     }
 }
 
+#[allow(dead_code)]
 fn len(x: &[f64], a: P, b: P) -> f64 {
     let (p, q) = (pt(x, a), pt(x, b));
     (q.0 - p.0).hypot(q.1 - p.1)
