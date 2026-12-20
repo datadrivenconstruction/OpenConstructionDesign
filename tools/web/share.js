@@ -174,6 +174,7 @@ export async function ifcToDdc(file, { signal, onPhase = () => {}, worker = "./i
 }
 
 const CSS = `
+.ddcs-drop[hidden],.ddcs-err[hidden],.ddcs-box button[hidden]{display:none}
 .ddcs-bar{position:fixed;inset-block-start:8px;inset-inline-end:8px;display:flex;gap:6px;z-index:20;font:13px system-ui,sans-serif}
 .ddcs-bar button,.ddcs-box button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #8884;background:#fff;color:#222;cursor:pointer}
 .ddcs-bar button:hover,.ddcs-box button:hover{background:#eef3ff}.ddcs-bar button:disabled{opacity:.5;cursor:not-allowed}

@@ -116,13 +116,14 @@ class T:
 
     def ifc_opens_with_phases(self):
         g = self.page()
+        before = counts(g)
         g.evaluate("""() => { window.SEEN = new Set(); new MutationObserver(() => {
             const li = document.querySelector('#ddcs-progress li.now'); if (li) window.SEEN.add(li.textContent) })
             .observe(document.body, {subtree: true, childList: true, attributes: true}) }""")
         g.locator("input[type=file]").set_input_files(str(self.ifc))
         g.wait_for_selector("#ddcs-progress", state="detached", timeout=180_000)
         c = counts(g)
-        assert c.get("walls", 0) > 0, c
+        assert c != before and c.get("level", 0) > 0 and c.get("slab", 0) > 0, c
         seen = g.evaluate("[...window.SEEN]")
         assert "Reading IFC entities" in seen, seen
         assert "elements" in g.locator(".ddcs-toast").inner_text()
