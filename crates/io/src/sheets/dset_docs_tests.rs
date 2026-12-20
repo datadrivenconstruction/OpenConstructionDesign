@@ -69,6 +69,66 @@ fn sample(s: Sample, stage: Stage) -> (Model, Planned, Vec<i64>) {
 }
 
 /// Sheet keys without their numbers: `plan`, `structure`, `service:duct`...
+/// Plans of every sample: no tag, dimension figure, room word or axis label on another text of
+/// its view, and no text in an axis bubble.
+#[test]
+fn every_plan_of_every_sample_keeps_its_texts_apart() {
+    let mut bad = vec![];
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let plans: Vec<i64> = m.drawing_set_sheets().unwrap().into_iter().filter(|(_, k)| k.starts_with("plan")).map(|(i, _)| i).collect();
+        assert!(!plans.is_empty(), "{}", s.key());
+        let rep = with_ctx(&m, |ctx| check_set(&m, &plans, ctx)).unwrap();
+        for (what, n, v) in [("tags", rep.tag_overlaps, &rep.tag_pairs), ("texts", rep.text_overlaps, &rep.text_pairs), ("bubbles", rep.bubble_hits, &rep.bubble_pairs)] {
+            if n > 0 {
+                bad.push(format!("{} {what} {n}: {v:?}", s.key()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Plans of every sample: a room's tag stands between the axes, no dash-dot line runs through
+/// its words where the room has a place off the axes.
+#[test]
+fn room_tags_of_every_sample_stand_off_the_axes() {
+    use super::dset::text_corners;
+    use super::GRID;
+    let mut bad = vec![];
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        for (id, k) in m.drawing_set_sheets().unwrap() {
+            if !k.starts_with("plan") {
+                continue;
+            }
+            let c = with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap();
+            let axes: Vec<([f64; 2], [f64; 2])> = c
+                .drawing
+                .marks
+                .iter()
+                .filter_map(|(_, x)| match x {
+                    Mark::Line { pts, closed: false, layer, .. } if *layer == GRID => Some(pts.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()),
+                    _ => None,
+                })
+                .flatten()
+                .collect();
+            for (_, x) in &c.drawing.marks {
+                let Mark::Text { pos, h, rot, s: t, layer } = x else { continue };
+                // room tags: words with an area, the door and window marks are short
+                if *layer != TAGS || !t.chars().any(char::is_whitespace) {
+                    continue;
+                }
+                let q = text_corners(*pos, *h, *rot, t);
+                let b = q.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]);
+                if axes.iter().any(|(a, e)| super::set::clip_seg(*a, *e, [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some()) {
+                    bad.push(format!("{} {k}: {t}", s.key()));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 fn kinds(m: &Model) -> BTreeSet<String> {
     m.drawing_set_sheets()
         .unwrap()
