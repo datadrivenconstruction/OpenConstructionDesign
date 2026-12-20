@@ -145,4 +145,32 @@ mod tests {
         assert!(std::fs::metadata(&p).unwrap().len() > 1000, "a workbook was written");
         let _ = std::fs::remove_file(&p);
     }
+
+    #[test]
+    fn the_pdf_report_pages_a_long_table_and_cuts_long_cells() {
+        let rows: Vec<Vec<RCell>> = (0..120).map(|i| vec![t(format!("wall {i}")), t("x".repeat(500))]).collect();
+        let s = ReportSheet { name: "Elements".into(), note: None, headers: vec!["table".into(), "new".into()], rows };
+        let pages = pdf_pages(&[s]);
+        assert!(pages.len() >= 3, "120 rows do not fit one page: {}", pages.len());
+        let texts: Vec<String> = pages
+            .iter()
+            .flat_map(|p| &p.items)
+            .filter_map(|i| match i {
+                ddc_io::pdf::Item::Text { string, pos, .. } => {
+                    assert!(pos[0] >= MARGIN - 1e-9 && pos[1] >= MARGIN - 1e-9, "inside the margins");
+                    Some(string.clone())
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(texts.iter().any(|x| x == "wall 119"), "every row is printed");
+        assert!(texts.iter().all(|x| x.chars().count() <= 200), "long cells are cut");
+        assert!(texts.iter().filter(|x| x.as_str() == "table").count() == pages.len(), "headings on every page");
+        assert_eq!(fit("abcdef", 4), "abc\u{2026}");
+        let p = std::env::temp_dir().join(format!("ddc-diff-report-{}.pdf", std::process::id()));
+        let d = VersionDiff::default();
+        write_file(&p, "a", "b", &d, &[]).unwrap();
+        assert!(std::fs::read(&p).unwrap().starts_with(b"%PDF"));
+        let _ = std::fs::remove_file(&p);
+    }
 }
