@@ -615,3 +615,7 @@ mod lang_guard_tests {
         assert!(bad.is_empty(), "no language set means English:\n{}", bad.join("\n"));
     }
 }
+
+#[cfg(test)]
+#[path = "mode_shapes_tests.rs"]
+mod mode_shapes_tests;

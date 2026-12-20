@@ -789,3 +789,150 @@ fn offsets_that_eat_a_piece_leave_no_zero_length_member() {
     assert!(inp.segs.iter().all(|g| g.flex > 1e-6), "{:?}", inp.segs);
     assert!(!inp.segs.is_empty(), "the other beam {b} stays");
 }
+
+/// Portal of B10 with the mass of a gravity case at the column tops.
+fn modal_portal() -> (B, i64, i64) {
+    let (l, hc) = (6.0, 3.0);
+    let mut t = bench();
+    let l1 = t.m.add_level("L1", hc).unwrap();
+    let ct = t.mtype("C", rect(0.3, 0.3));
+    let col = |x: f64| ColumnSpec {
+        level: t.l0,
+        top_level: Some(l1),
+        member_type: ct,
+        structural: true,
+        at: (x, 0.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let (s0, s1) = (col(0.0), col(l));
+    let c0 = t.m.add_column(&s0).unwrap();
+    let c1 = t.m.add_column(&s1).unwrap();
+    for c in [c0, c1] {
+        footing(&mut t.m, t.l0, c);
+    }
+    let bm = t.beam(ct, (0.0, 0.0, hc), (l, 0.0, hc));
+    let sec = |i: f64| json!({"A": 1e3, "Iy": i, "Iz": i, "J": 1e-2});
+    t.ov(&format!("m:column:{c0}"), "section", sec(2e-4));
+    t.ov(&format!("m:column:{c1}"), "section", sec(2e-4));
+    t.ov(&format!("m:beam:{bm}"), "section", sec(4e-4));
+    let d = t.case("D", false);
+    for c in [c0, c1] {
+        t.load(d, "point", &format!("n:m:column:{c}:end"), "-z", json!({"f": 5e4 * ddc_calc::G}));
+    }
+    (t, c0, c1)
+}
+
+fn modal_spec(sa: f64) -> ddc_calc::ModalSpec {
+    ddc_calc::ModalSpec {
+        modes: 3,
+        mass_cases: vec![("D".into(), 1.0)],
+        seismic: Some(ddc_calc::SeismicSpec {
+            spectrum: ddc_fem::Spectrum::Table(vec![(0.0, sa)]),
+            combination: ddc_fem::Combination::Cqc,
+            damping: 0.05,
+            dirs: vec![0, 1],
+        }),
+        ..ddc_calc::ModalSpec::default()
+    }
+}
+
+#[test]
+fn modal_run_is_stored_marked_and_hashed() {
+    let (mut t, c0, _) = modal_portal();
+    let plain = run(&t.m, &RunOptions { store: false, ..RunOptions::default() }).unwrap();
+    let o = run(&t.m, &RunOptions { modal: Some(modal_spec(2.0)), ..RunOptions::default() }).unwrap();
+    assert_ne!(plain.input_hash, o.input_hash, "modal settings are part of the input hash");
+    let mo = o.modal.as_ref().expect("modal outcome");
+    let r = &mo.modal;
+    assert!(r.converged && r.sturm.ok, "{:?}", r.sturm);
+    // Same frame straight through the solver: the run adds nothing to the numbers.
+    let fr_opts =
+        ddc_fem::ModalOptions { modes: 3, mass_cases: vec![(0, 1.0)], g: ddc_calc::G, ..Default::default() };
+    let direct = ddc_fem::modal(&o.input.frame, &RunOptions::default().fem, &fr_opts).unwrap();
+    close("modal run T1", r.modes[0].period, direct.modes[0].period, 1e-12);
+    // The 1e5 kg of case D reach the mass (members may add their own density).
+    assert!(r.total_mass[0] >= 1e5 * (1.0 - 1e-9), "{:?}", r.total_mass);
+    let ro = ddc_fem::RsOptions {
+        spectrum: ddc_fem::Spectrum::Table(vec![(0.0, 2.0)]),
+        dir: 0,
+        combination: ddc_fem::Combination::Cqc,
+        damping: 0.05,
+        scale: 1.0,
+    };
+    let rs = ddc_fem::response_spectrum(&o.input.frame, &direct, &ro).unwrap();
+    close("modal run base shear X", mo.rs[0].base_shear, rs.base_shear, 1e-12);
+    assert!(mo.rs[0].base_shear > 0.0 && !mo.rs[0].storeys.is_empty());
+    // Stats and blob carry the engineer's check note; the shapes are stored per node.
+    let id = o.run_id.unwrap();
+    let run_row = t.m.calc_runs().unwrap().into_iter().find(|x| x.id == id).unwrap();
+    assert_eq!(run_row.stats["modal"]["check"], json!(ddc_fem::CHECK_NOTE));
+    let blob = t.m.calc_blob(id, "modes").unwrap().expect("modes blob");
+    let b = ddc_calc::read_blob(&blob).unwrap();
+    assert_eq!(b.header["sets"].as_array().unwrap().len(), r.modes.len());
+    let top = o.input.node_of(&format!("n:m:column:{c0}:end")).unwrap();
+    let rows = o.input.node_keys.len();
+    assert_eq!(b.data.len(), r.modes.len() * rows * 6);
+    close("modes blob", b.data[top * 6], r.modes[0].shape[top][0], 1e-15);
+
+    // The review of the run: a mark holds for this result, a new spectrum makes a new one.
+    let scope = ddc_model::scope_run(id);
+    t.m.review_mark(&scope, "Engineer", "2026-12-20", &o.input_hash).unwrap();
+    let items = t.m.review_items().unwrap();
+    assert!(items.iter().any(|i| i.kind == "structural" && i.state.is_checked()));
+    let o2 = run(&t.m, &RunOptions { modal: Some(modal_spec(3.0)), ..RunOptions::default() }).unwrap();
+    assert_ne!(o.input_hash, o2.input_hash);
+    let items = t.m.review_items().unwrap();
+    let st = items.iter().find(|i| i.kind == "structural").unwrap();
+    assert!(!st.state.is_checked(), "a changed spectrum needs a new check: {:?}", st.state);
+}
+
+#[test]
+fn modal_failure_is_a_warning_not_a_lost_static_run() {
+    let (t, _, _) = modal_portal();
+    let mut spec = modal_spec(1.0);
+    spec.mass_cases = vec![("missing".into(), 1.0)];
+    let o = run(&t.m, &RunOptions { store: false, modal: Some(spec), ..RunOptions::default() }).unwrap();
+    assert!(o.modal.is_none());
+    assert!(o.issues.iter().any(|i| i.code == "modal_failed" && !i.blocking));
+    assert!(!o.solution.cases.is_empty());
+}
+
+#[test]
+fn spectrum_comes_from_the_profile_with_project_values_first() {
+    use ddc_model::country_profile::Val;
+    let mut m = Model::open(":memory:").unwrap();
+    let err = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap_err();
+    assert!(err.contains("seismic.spectrum"), "{err}");
+    m.set_country_value("seismic.spectrum", Some(Val::Word("ec8_type1".into()))).unwrap();
+    m.set_country_value("seismic.soil", Some(Val::Word("ground_b".into()))).unwrap();
+    m.set_country_value("seismic.pga", Some(Val::Num(0.2))).unwrap();
+    // No recommended values behind the project's back: S, TB, TC, TD must be stated.
+    let err = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap_err();
+    assert!(err.contains("seismic.s "), "{err}");
+    for (k, v) in [("seismic.s", 1.2), ("seismic.tb", 0.15), ("seismic.tc", 0.6), ("seismic.td", 2.0)] {
+        m.set_country_value(k, Some(Val::Num(v))).unwrap();
+    }
+    let sp = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap();
+    close("EC8 plateau", sp.sa(0.3), 2.5 * 1.2 * 0.2 * ddc_calc::G, 1e-12);
+    close("EC8 national TC", sp.sa(1.2), 2.5 * 1.2 * 0.2 * ddc_calc::G * 0.6 / 1.2, 1e-12);
+    m.set_country_value("seismic.spectrum", Some(Val::Word("asce7".into()))).unwrap();
+    let err = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap_err();
+    assert!(err.contains("seismic.sds"), "{err}");
+    for (k, v) in [("seismic.sds", 1.0), ("seismic.sd1", 0.6), ("seismic.tl", 8.0)] {
+        m.set_country_value(k, Some(Val::Num(v))).unwrap();
+    }
+    let sp = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap();
+    close("ASCE 7 plateau", sp.sa(0.3), ddc_calc::G, 1e-12);
+    // Austria (type 1) and the US (ASCE 7) name their source; the licence keeps the value
+    // out of the program, so the project states it.
+    for (c, src) in [("at", "B 1998-1"), ("us", "ASCE/SEI 7-22")] {
+        let mut m = Model::open(":memory:").unwrap();
+        m.set_project_country(c).unwrap();
+        let f = m.country_field("seismic.spectrum").unwrap();
+        assert!(f.plain().is_none() && f.rule_not_shipped, "{c}");
+        assert!(f.links.iter().any(|l| l.title.contains(src)), "{c}");
+    }
+}
