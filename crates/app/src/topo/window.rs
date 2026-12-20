@@ -381,6 +381,8 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     let mut choose: Option<i64> = None;
     let mut del_pad: Option<i64> = None;
     let mut del_topo = false;
+    let mut ctx_act: Option<crate::site_ctx::Act> = None;
+    let ctx_layers = ed.model.site_layers().unwrap_or_default();
     kit::Dialog::new("topo_site", cat.t("topo.win.site"), kit::DialogSize::Tool)
         .size([360.0, 560.0])
         .min_size([320.0, 240.0])
@@ -421,6 +423,26 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 }
             }
             site_apply = apply_row(ui, &th, &cat.t("topo.btn.apply"));
+            ui.separator();
+            kit::section_title(ui, cat.t("site_ctx.title"));
+            if ctx_layers.is_empty() {
+                kit::hint(ui, cat.t("site_ctx.empty"));
+            }
+            for l in &ctx_layers {
+                ui.horizontal(|ui| {
+                    let mut on = l.visible;
+                    if widgets::checkbox(ui, &th, &mut on, &l.name).changed() {
+                        ctx_act = Some(crate::site_ctx::Act::Show(l.id, on));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if kit::danger_button(ui, cat.t("topo.btn.delete"), true).clicked() {
+                            ctx_act = Some(crate::site_ctx::Act::Remove(l.id));
+                        }
+                    });
+                });
+                let src = if l.src_crs.is_empty() { "-" } else { l.src_crs.as_str() };
+                kit::hint(ui, format!("{} · {} · {}", l.source, l.n_items, src));
+            }
             ui.separator();
             kit::section_title(ui, cat.t("topo.sec.topo"));
             let item = ed
@@ -521,6 +543,9 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
         });
     if !open {
         ed.topo.window_open = false;
+    }
+    if let Some(a) = &ctx_act {
+        crate::site_ctx::act(ed, a);
     }
     if let Some(id) = choose {
         ed.topo.active = Some(id);

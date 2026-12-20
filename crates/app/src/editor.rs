@@ -426,6 +426,8 @@ pub struct Editor {
     pub big: crate::mep3d::Big,
     /// Terrain: tools, plan cache, windows (`crate::topo`).
     pub topo: crate::topo::State,
+    /// Imported site context (GeoJSON / CityJSON layers), drawn grey.
+    pub site: crate::site_ctx::State,
     /// Structural outlines of the level (schema 26) for picking in plan.
     pub struct_fp: structx::StructFp,
     /// Rebar and analytical layers shown in this editor's views.
@@ -639,6 +641,7 @@ impl Editor {
             shape: None,
             big: Default::default(),
             topo: Default::default(),
+            site: Default::default(),
             struct_fp: Default::default(),
             hosted: Default::default(),
             heavy: None,

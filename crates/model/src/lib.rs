@@ -289,6 +289,7 @@ mod struct_xf;
 mod struct_views;
 mod structure;
 mod topo;
+mod site_ctx;
 pub mod true_north;
 mod type_catalog;
 pub mod type_pick;
@@ -690,6 +691,7 @@ pub use gridshell::{
 };
 pub use member_cross::{segment_nearest, Crossing};
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
+pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec,

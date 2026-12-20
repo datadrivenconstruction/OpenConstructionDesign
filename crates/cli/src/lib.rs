@@ -23,6 +23,7 @@ pub mod check;
 #[cfg(feature = "link")]
 pub mod publish;
 pub mod run;
+pub mod site;
 #[cfg(feature = "ai")]
 pub mod tool;
 
@@ -152,6 +153,13 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       it), then the plan; with --apply the plan is applied as one undo step and saved to --out
       (never the input). Key: DDC_AI_KEY, else the system key store. --budget-usd stops the run
       at that cost. Exit 0 done, 1 plan not applied or budget reached, 2 failed.
+
+  ddc site <file.geojson|file.city.json> --out <out.ddc> [--project <in.ddc>] [--crs <EPSG:n|project>]
+         [--kind building|parcel|road|water|green|other] [--lod N] [--name <text>] [--height M] [--force]
+      Site context from GeoJSON (parcels, roads, footprints) or CityJSON 1.1/2.0 (LOD1/LOD2
+      buildings), converted to the project's coordinate system, drawn grey in plan and 3D. A project
+      without a base point gets the UTM zone and base point of the data. Terrain from a GeoTIFF
+      grid or XYZ points is a terrain import in the editor. Exit 0 saved, 2 nothing saved.
 
   ddc ai-profile list | add --name <name> [--preset gateway|local] [--url <address>] [--model <id>]
          [--protocol chat|blocks] [--auth bearer|none|header:<name>|query:<name>]

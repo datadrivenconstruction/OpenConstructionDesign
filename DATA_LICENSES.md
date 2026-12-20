@@ -230,6 +230,13 @@ FILE_NAME, IfcApplication, IfcOrganization and IfcPostalAddress replaced with ne
 model data is unchanged. `style_a_ifc4.ifc` and `style_b_ifc2x3.ifc` in the same folder are
 written by the project (AGPL-3.0).
 
+## Site context samples
+
+`crates/io/src/site/samples/blocks.geojson` and `crates/io/src/site/samples/lod2.city.json` are
+written for this repository from invented coordinates and are released under CC0 1.0. No third-party
+map data is copied. The tests of the site context import (GeoJSON, CityJSON, coordinate systems,
+shadows) read only these two files and grids built inside the tests.
+
 ## Not included
 
 Real project models and drawings used for testing are not part of this repository. Tests that need

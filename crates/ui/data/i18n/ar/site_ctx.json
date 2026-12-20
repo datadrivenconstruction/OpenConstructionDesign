@@ -1,0 +1,6 @@
+{
+ "site_ctx.title": "سياق الموقع",
+ "site_ctx.empty": "لا يوجد سياق. استورد ملف GeoJSON أو CityJSON من استيراد التضاريس.",
+ "site_ctx.done": "سياق {name}: {n} عنصر، {crs}",
+ "site_ctx.err": "فشل استيراد السياق"
+}

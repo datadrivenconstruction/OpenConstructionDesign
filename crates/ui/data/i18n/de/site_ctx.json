@@ -1,0 +1,6 @@
+{
+ "site_ctx.title": "Umgebungskontext",
+ "site_ctx.empty": "Kein Umgebungskontext. GeoJSON- oder CityJSON-Datei über den Geländeimport laden.",
+ "site_ctx.done": "Umgebung {name}: {n} Objekte, {crs}",
+ "site_ctx.err": "Import des Umgebungskontexts fehlgeschlagen"
+}

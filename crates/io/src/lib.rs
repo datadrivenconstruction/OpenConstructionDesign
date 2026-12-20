@@ -36,6 +36,7 @@ pub mod requirements;
 pub mod ru_fixtures;
 pub mod revision;
 pub mod sheets;
+pub mod site;
 pub mod step;
 pub mod stl;
 pub mod svg;

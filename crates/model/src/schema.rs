@@ -106,6 +106,7 @@ use crate::Error;
 /// 60 - types of ramps and isolated footings `ramp.etype`, `iso_footing.etype` (additive, nullable, `elem_types::migrate`).
 /// 61 - door and window types on the opening row `opening.etype`, type material and mark prefix
 /// `elem_type.material`/`elem_type.mark` (additive, nullable, `opening_etype::migrate`).
+/// 62 - site context layers `site_ctx` (neighbouring buildings, parcels, roads; additive, `site_ctx::migrate`).
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -120,7 +121,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -476,6 +477,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     migrate_54_freeform(&tx)?;
     crate::meshcache::ensure(&tx)?;
     crate::topo::migrate(&tx)?;
+    crate::site_ctx::migrate(&tx)?;
     crate::struct_ext::migrate(&tx)?;
     crate::roof_edge::ensure(&tx)?;
     crate::family_edit::migrate(&tx)?;

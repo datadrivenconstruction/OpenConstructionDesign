@@ -1,0 +1,6 @@
+{
+ "site_ctx.title": "Site context",
+ "site_ctx.empty": "No site context. Import a GeoJSON or CityJSON file with Toposolid from survey file.",
+ "site_ctx.done": "Site context {name}: {n} items, {crs}",
+ "site_ctx.err": "Site context import failed"
+}

@@ -1,0 +1,6 @@
+{
+ "site_ctx.title": "Contexto del solar",
+ "site_ctx.empty": "Sin contexto. Importe un archivo GeoJSON o CityJSON con la importación de terreno.",
+ "site_ctx.done": "Contexto {name}: {n} elementos, {crs}",
+ "site_ctx.err": "Error al importar el contexto"
+}

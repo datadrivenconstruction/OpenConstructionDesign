@@ -1,0 +1,6 @@
+{
+ "site_ctx.title": "敷地コンテキスト",
+ "site_ctx.empty": "コンテキストがありません。地形インポートからGeoJSONまたはCityJSONを読み込みます。",
+ "site_ctx.done": "コンテキスト {name}: {n} 件, {crs}",
+ "site_ctx.err": "コンテキストの読み込みに失敗しました"
+}
