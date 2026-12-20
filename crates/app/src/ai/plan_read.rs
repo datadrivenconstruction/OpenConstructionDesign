@@ -116,12 +116,24 @@ fn scan_gray(m: &ddc_io::pdf::import::PageImage) -> Result<Gray, String> {
 /// The scanned picture of the first page of a PDF, as PNG or JPEG bytes for a model that sees;
 /// `None` for a vector sheet.
 pub fn scan_picture(bytes: &[u8]) -> Option<Vec<u8>> {
+    scan_picture_page(bytes, 0)
+}
+
+/// The scanned picture of page `page` (from 0), as `scan_picture`.
+pub fn scan_picture_page(bytes: &[u8], page: usize) -> Option<Vec<u8>> {
+    scan_picture_rect(bytes, page).map(|s| s.0)
+}
+
+/// The scan of page `page` (from 0) as PNG or JPEG bytes, and where it sits on the sheet
+/// `[x0, y0, x1, y1]` in millimetres.
+pub fn scan_picture_rect(bytes: &[u8], page: usize) -> Option<(Vec<u8>, [f64; 4])> {
     let doc = ddc_io::pdf::import::PdfFile::parse(bytes).ok()?;
-    let m = scan_of(&doc, 0).ok()??;
-    match &m.pixels {
-        ddc_io::pdf::import::ImagePixels::Jpeg(b) => Some(b.clone()),
-        ddc_io::pdf::import::ImagePixels::Gray(_) => scan_gray(&m).ok()?.to_png().ok(),
-    }
+    let m = scan_of(&doc, page).ok()??;
+    let pic = match &m.pixels {
+        ddc_io::pdf::import::ImagePixels::Jpeg(b) => b.clone(),
+        ddc_io::pdf::import::ImagePixels::Gray(_) => scan_gray(&m).ok()?.to_png().ok()?,
+    };
+    Some((pic, m.rect_mm))
 }
 
 fn fixed_keys_json(k: &[(&'static str, Vec<(&'static str, String)>)]) -> J {

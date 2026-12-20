@@ -144,7 +144,16 @@ impl Cache {
         });
         drop(busy);
         let Some((file, pale, mut job)) = self.job.take() else { return };
-        let done = match job.poll() {
+        // a picture taken for a file or for the assistant waits for its pixels
+        let wait = crate::shot_press::native_blocked() || crate::ai::render_off::capturing();
+        let t0 = web_time::Instant::now();
+        let polled = loop {
+            match job.poll() {
+                Poll::Running if wait && t0.elapsed().as_secs() < 60 => std::thread::sleep(std::time::Duration::from_millis(2)),
+                other => break other,
+            }
+        };
+        let done = match polled {
             Poll::Running => {
                 self.job = Some((file, pale, job));
                 return;

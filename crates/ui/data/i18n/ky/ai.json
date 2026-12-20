@@ -369,5 +369,6 @@
  "ai.simple.detecting": "Жергиликтүү серверлер изделүүдө…",
  "ai.simple.local_none": "11434 же 1234 порттордо сервер табылган жок. Ollama же LM Studioну иштетип, кайра издеңиз.",
  "ai.simple.local_no_models": "{server} иштеп жатат, бирок анда модель жок. {server} ичинен бирин жүктөп алып, кайра издеңиз.",
- "ai.tool.plan_rooms": "Кабат пландары түзүлүүдө"
+ "ai.tool.plan_rooms": "Кабат пландары түзүлүүдө",
+ "ai.tool.place_underlay": "План астындагы скан"
 }

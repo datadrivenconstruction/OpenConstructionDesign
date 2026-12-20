@@ -97,5 +97,6 @@
  "api.cmd.list_versions": "Saklanan proje sürümlerini listele",
  "api.cmd.compare_versions": "Saklanan iki sürümü karşılaştır",
  "api.cmd.restore_version": "Saklanan bir sürümü geri yükleme isteği",
- "api.cmd.plan_rooms": "Oda listesinden kat planları, sayılarıyla"
+ "api.cmd.plan_rooms": "Oda listesinden kat planları, sayılarıyla",
+ "api.cmd.place_underlay": "Ekli bir resmi veya taranmış PDF sayfasını bilinen bir ölçekte planın altına yerleştir"
 }

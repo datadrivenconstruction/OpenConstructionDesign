@@ -97,5 +97,6 @@
  "api.cmd.list_versions": "보관된 프로젝트 버전 목록",
  "api.cmd.compare_versions": "보관된 두 버전 비교",
  "api.cmd.restore_version": "보관된 버전 복원 요청",
- "api.cmd.plan_rooms": "방 목록으로 만든 평면도와 수치"
+ "api.cmd.plan_rooms": "방 목록으로 만든 평면도와 수치",
+ "api.cmd.place_underlay": "첨부한 그림이나 스캔한 PDF 페이지를 알려진 축척으로 평면도 아래에 배치"
 }

@@ -97,5 +97,6 @@
  "api.cmd.list_versions": "Popis sačuvanih verzija projekta",
  "api.cmd.compare_versions": "Usporedi dvije sačuvane verzije",
  "api.cmd.restore_version": "Zatraži vraćanje sačuvane verzije",
- "api.cmd.plan_rooms": "Tlocrti iz popisa prostorija, s pokazateljima"
+ "api.cmd.plan_rooms": "Tlocrti iz popisa prostorija, s pokazateljima",
+ "api.cmd.place_underlay": "Postavi priloženu sliku ili skeniranu PDF stranicu ispod tlocrta u poznatom mjerilu"
 }

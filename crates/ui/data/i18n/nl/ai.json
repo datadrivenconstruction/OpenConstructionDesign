@@ -369,5 +369,6 @@
  "ai.simple.detecting": "Lokale servers zoeken…",
  "ai.simple.local_none": "Geen server gevonden op poort 11434 of 1234. Start Ollama of LM Studio en zoek opnieuw.",
  "ai.simple.local_no_models": "{server} draait, maar heeft nog geen modellen. Download er een in {server} en zoek opnieuw.",
- "ai.tool.plan_rooms": "Plattegronden worden ingedeeld"
+ "ai.tool.plan_rooms": "Plattegronden worden ingedeeld",
+ "ai.tool.place_underlay": "Scan onder de plattegrond"
 }

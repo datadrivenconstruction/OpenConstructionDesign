@@ -369,5 +369,6 @@
  "ai.simple.detecting": "Søger efter lokale servere…",
  "ai.simple.local_none": "Ingen server fundet på port 11434 eller 1234. Start Ollama eller LM Studio, og søg igen.",
  "ai.simple.local_no_models": "{server} kører, men har endnu ingen modeller. Hent en i {server}, og søg igen.",
- "ai.tool.plan_rooms": "Udarbejder plantegninger"
+ "ai.tool.plan_rooms": "Udarbejder plantegninger",
+ "ai.tool.place_underlay": "Scanning under planen"
 }

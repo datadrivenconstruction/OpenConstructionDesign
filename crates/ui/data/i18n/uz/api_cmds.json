@@ -97,5 +97,6 @@
  "api.cmd.list_versions": "Loyihaning saqlangan versiyalari ro'yxati",
  "api.cmd.compare_versions": "Saqlangan ikki versiyani solishtirish",
  "api.cmd.restore_version": "Saqlangan versiyani tiklashni so'rash",
- "api.cmd.plan_rooms": "Xonalar roʻyxatidan qavat rejalari, koʻrsatkichlari bilan"
+ "api.cmd.plan_rooms": "Xonalar roʻyxatidan qavat rejalari, koʻrsatkichlari bilan",
+ "api.cmd.place_underlay": "Biriktirilgan rasm yoki skanerlangan PDF sahifani maʼlum masshtabda reja ostiga joylash"
 }

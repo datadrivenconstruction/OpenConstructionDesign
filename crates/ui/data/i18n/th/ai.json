@@ -369,5 +369,6 @@
  "ai.simple.detecting": "กำลังค้นหาเซิร์ฟเวอร์ในเครื่อง…",
  "ai.simple.local_none": "ไม่พบเซิร์ฟเวอร์บนพอร์ต 11434 หรือ 1234 เริ่ม Ollama หรือ LM Studio แล้วค้นหาอีกครั้ง",
  "ai.simple.local_no_models": "{server} กำลังทำงานแต่ยังไม่มีโมเดล ดาวน์โหลดโมเดลใน {server} แล้วค้นหาอีกครั้ง",
- "ai.tool.plan_rooms": "กำลังจัดผังพื้น"
+ "ai.tool.plan_rooms": "กำลังจัดผังพื้น",
+ "ai.tool.place_underlay": "ภาพสแกนใต้แปลน"
 }
