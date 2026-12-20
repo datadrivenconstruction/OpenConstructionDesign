@@ -98,6 +98,13 @@ impl PureRun {
     }
 }
 
+impl PureRun {
+    /// The files the calls see, as the chat's attachments.
+    pub fn set_attachments(&mut self, files: Vec<Arc<crate::ai::attach::AttachData>>) {
+        self.core.attachments = files;
+    }
+}
+
 #[cfg(test)]
 impl PureRun {
     /// The issue drafts the calls so far sent to the window.

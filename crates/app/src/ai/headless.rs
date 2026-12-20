@@ -495,8 +495,13 @@ pub struct ToolReport {
 /// One catalog tool, no model and no window: a read answers, a write queues plan items. With
 /// `out` the items are applied to a copy of `project` as one undo step and saved there.
 pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &serde_json::Value) -> ToolReport {
+    tool_attached(project, out, &[], name, args)
+}
+
+/// A tool call with files attached as the chat would: ids 1..n in order, all shared.
+pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::path::PathBuf], name: &str, args: &serde_json::Value) -> ToolReport {
     let fail = |e: String| ToolReport { text: e, is_error: true, ..ToolReport::default() };
-    let (mut ed, mut run, base) = match tool_run(project) {
+    let (mut ed, mut run, base) = match tool_run(project, attach) {
         Ok(t) => t,
         Err(e) => return fail(e),
     };
@@ -559,9 +564,14 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
 }
 
 /// The project copy and the session a tool call runs in; the file `base` is the session's copy.
-fn tool_run(project: Option<&Path>) -> Result<(Editor, crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
+fn tool_run(project: Option<&Path>, attach: &[std::path::PathBuf]) -> Result<(Editor, crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
     use crate::ai::session::pure_exec::PureRun;
     let ed = open(project)?;
+    let mut files = vec![];
+    for (i, p) in attach.iter().enumerate() {
+        let d = crate::ai::attach::load(p, i as u32 + 1).map_err(|e| format!("{}: {e}", p.display()))?;
+        files.push(Arc::new(d));
+    }
     let base = ddc_model::temp_dir().join(format!("ddc_tool_{}.ddc", ddc_model::process_id()));
     let _ = std::fs::remove_file(&base);
     ed.model.snapshot_to(&base).map_err(|e| format!("snapshot: {e}"))?;
@@ -580,7 +590,10 @@ fn tool_run(project: Option<&Path>) -> Result<(Editor, crate::ai::session::pure_
     };
     let view = plain_view(&ed);
     match PureRun::open(cfg, &base, ed.model.change_head(), view) {
-        Ok(run) => Ok((ed, run, base)),
+        Ok(mut run) => {
+            run.set_attachments(files);
+            Ok((ed, run, base))
+        }
         Err(e) => {
             let _ = std::fs::remove_file(&base);
             Err(format!("session: {e}"))
@@ -642,8 +655,13 @@ pub struct BatchReport {
 /// one queued. With `out` and no failed call the queue is applied as one undo step and saved
 /// there; a failed call leaves the project untouched.
 pub fn run_calls(project: Option<&Path>, out: Option<&Path>, calls: &[(String, serde_json::Value)]) -> BatchReport {
+    calls_attached(project, out, &[], calls)
+}
+
+/// A batch of calls with files attached as `tool_attached` does.
+pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::path::PathBuf], calls: &[(String, serde_json::Value)]) -> BatchReport {
     let mut rep = BatchReport::default();
-    let (mut ed, mut run, base) = match tool_run(project) {
+    let (mut ed, mut run, base) = match tool_run(project, attach) {
         Ok(t) => t,
         Err(e) => {
             rep.error = Some(e);
