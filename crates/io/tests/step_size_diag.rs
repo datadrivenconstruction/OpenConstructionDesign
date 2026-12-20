@@ -7,7 +7,7 @@ use ddc_io::compimport::{read_path, Axes};
 fn sizes() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/step");
     let mut out = String::new();
-    for f in ["box_mm.stp", "cylinder_mm.stp", "sphere_mm.stp", "assembly_mm.stp"] {
+    for f in ["box_mm.stp", "cylinder_mm.stp", "cylinder_band_mm.stp", "assembly_mm.stp"] {
         let s = read_path(&dir.join(f), Axes { unit: 1.0, y_up: false }).unwrap();
         for q in &s.parts {
             out += &format!("{f}: {} verts {} tris, v2 {} bytes, v1 {} bytes\n", q.body.pos.len(), q.body.tris.len(), q.body.encode().len(), q.body.encode_v1().len());
