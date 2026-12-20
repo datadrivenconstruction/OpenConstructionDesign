@@ -49,8 +49,6 @@ struct Sheet {
     walls: Vec<([f64; 2], [f64; 2])>,
     /// Door swings, furniture and steps: a tag stands beside them where it can.
     soft: Vec<([f64; 2], [f64; 2])>,
-    /// Axis lines: a tag stands between them where it can, a dash-dot line through words is hard to read.
-    axes: Vec<([f64; 2], [f64; 2])>,
     /// The drawing's extent: a tag stays inside it, so the plan keeps its footprint.
     bound: Box4,
 }
@@ -151,7 +149,6 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
         lines: vec![],
         walls: vec![],
         soft: vec![],
-        axes: vec![],
         bound: [
             f64::INFINITY,
             f64::INFINITY,
@@ -180,9 +177,6 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
                     sh.boxes.push(b);
                 }
                 let n = pts.len();
-                if *layer == GRID && !*closed && n >= 2 {
-                    sh.axes.extend(pts.windows(2).map(|w| (w[0], w[1])));
-                }
                 if (*layer == OPEN || *layer == PROJ) && n >= 2 {
                     sh.soft.extend(pts.windows(2).map(|w| (w[0], w[1])));
                 }
@@ -220,8 +214,6 @@ fn in_room(
     const FORM: f64 = 12.0;
     const LINE: f64 = 3.0;
     const LINES_MOST: usize = 6;
-    /// An axis through the words costs more than a door swing under them.
-    const AXIS: f64 = 10.0;
     let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
     for p in rings.iter().flatten() {
         bb = [bb[0].min(p[0]), bb[1].min(p[1]), bb[2].max(p[0]), bb[3].max(p[1])];
@@ -230,7 +222,7 @@ fn in_room(
         return None;
     }
     let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, grown(bb, 1.0))).copied().collect() };
-    let (walls, soft, axes) = (near(&sh.walls), near(&sh.soft), near(&sh.axes));
+    let (walls, soft) = (near(&sh.walls), near(&sh.soft));
     let edges: Vec<Seg> = rings.iter().flat_map(|r| (0..r.len()).map(move |k| (r[k], r[(k + 1) % r.len()]))).collect();
     let inside = |p: [f64; 2]| {
         edges
@@ -265,8 +257,7 @@ fn in_room(
             continue;
         }
         let over = soft.iter().filter(|s| crosses(s, b)).take(LINES_MOST).count();
-        let on_axis = axes.iter().filter(|s| crosses(s, b)).count();
-        let cost = dist + FORM * given_up as f64 + LINE * over as f64 + AXIS * on_axis as f64;
+        let cost = dist + FORM * given_up as f64 + LINE * over as f64;
         if best.is_none_or(|b| cost < b.0) {
             best = Some((cost, c, b));
         }
@@ -284,7 +275,7 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
             let d = r as f64 * step / 2.0;
             let c = [at[0] + d * a.cos(), at[1] + d * a.sin()];
             let b = at_c(c);
-            (sh.free(b, placed) && !sh.soft.iter().chain(&sh.axes).any(|s| crosses(s, b))).then_some(c)
+            (sh.free(b, placed) && !sh.soft.iter().any(|s| crosses(s, b))).then_some(c)
         })
     })
 }
@@ -459,7 +450,7 @@ mod tests {
     fn empty(w: f64, h: f64) -> (Sheet, Vec<Vec<[f64; 2]>>) {
         let r = vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]];
         let walls: Vec<Seg> = (0..4).map(|k| (r[k], r[(k + 1) % 4])).collect();
-        (Sheet { boxes: vec![], lines: walls.clone(), walls, soft: vec![], axes: vec![], bound: [-50.0, -50.0, 50.0, 50.0] }, vec![r])
+        (Sheet { boxes: vec![], lines: walls.clone(), walls, soft: vec![], bound: [-50.0, -50.0, 50.0, 50.0] }, vec![r])
     }
 
     fn room_tag() -> ddc_model::Tag {
