@@ -205,7 +205,7 @@ pub const CORE_APPLY: &str = OPS_PROPOSE;
 /// The core profile: query, read, script, apply, export, look, list views, docs, then
 /// find_tools and use_tool reach the full catalog.
 pub const CORE: [&str; 7] = ["query_elements", "get_element", "run_script", CORE_APPLY, EXPORT_IFC, catalog::VIEW_SNAPSHOT, "build_state"];
-const DOCS_MAX: usize = 3;
+const DOCS_MAX: usize = crate::limits::MCP_DOCS.us();
 
 pub fn is_meta(name: &str) -> bool {
     [FIND_TOOLS, DESCRIBE_TOOL, USE_TOOL, DOCS_LOOKUP].contains(&name)
