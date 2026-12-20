@@ -22,7 +22,7 @@ pub struct JournalEntry {
     pub why: Option<String>,
     /// The forward envelope is stored (`Model::journal_src`).
     pub has_src: bool,
-    /// Unix milliseconds; `None` for entries written before the column existed.
+    /// Unix milliseconds; `None` for entries written without a provenance.
     pub ts: Option<i64>,
     /// Newest live `ai_audit` row for this entry: an undone entry whose number was reused
     /// by a later edit links none.

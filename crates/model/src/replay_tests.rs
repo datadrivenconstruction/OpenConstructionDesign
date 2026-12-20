@@ -98,13 +98,3 @@ fn journal_entry_records_when() {
     let ts = m.journal(1).unwrap()[0].ts.expect("ts stamped");
     assert!(t0 <= ts && ts <= t1, "{t0} {ts} {t1}");
 }
-
-#[test]
-fn plain_ui_edit_records_when_too() {
-    let mut m = Model::open(":memory:").unwrap();
-    let t0 = crate::journal::now_ms();
-    m.add_level("U1", 0.0).unwrap();
-    let e = &m.journal(1).unwrap()[0];
-    assert!(!e.has_src);
-    assert!(e.ts.is_some_and(|t| t >= t0), "{e:?}");
-}

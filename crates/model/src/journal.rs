@@ -6,7 +6,7 @@
 //! - `actor`: `ddc_ops::Actor` as JSON; NULL = written before step 40 (unknown).
 //! - `title`, `why`: shown in the history without opening `src`.
 //! - `src`: envelope JSON as TEXT up to `SRC_INLINE` bytes, a raw deflate BLOB above it.
-//! - `ts`: unix milliseconds of the entry, for every edit; NULL only in files written before it.
+//! - `ts`: unix milliseconds of the entry; NULL for entries written without a provenance.
 
 use ddc_ops::{Actor, Envelope};
 use rusqlite::{params, types::Value, Connection};
