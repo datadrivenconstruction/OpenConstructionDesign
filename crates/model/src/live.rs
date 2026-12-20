@@ -176,14 +176,12 @@ impl Peer {
             match d {
                 Down::Seq { seq, user, local, env } if seq == self.applied + 1 => {
                     // the ordered edit goes under the own pending ones, which then rebase on it
-                    self.rewind(model);
-                    if model.apply_envelope(&env).is_err() {
+                    if user != self.user && model.apply_envelope(&env).is_err() {
                         rejected.push(seq);
                     }
                     if user == self.user && self.pending.first().is_some_and(|p| p.0 == local) {
                         self.pending.remove(0);
                     }
-                    self.reapply(model);
                     self.applied = seq;
                 }
                 Down::Seq { .. } => {}
