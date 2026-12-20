@@ -1,6 +1,6 @@
 # الجداول وجداول الكميات
 @tags جدول, جدول كميات, كميات, حصر, schedule, table, takeoff
-@context view.schedule data.table panel.table
+@context view.schedule data.table
 @commands view.schedule data.table data.export_xlsx data.query
 @see xlsx_sync query_bulk sheets
 

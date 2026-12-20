@@ -1,6 +1,6 @@
 # Таблицы и спецификации
 @tags таблица, спецификация, ведомость, количества, schedule, table, quantities
-@context view.schedule data.table panel.table
+@context view.schedule data.table
 @commands view.schedule data.table data.export_xlsx data.query
 @see xlsx_sync query_bulk sheets
 
