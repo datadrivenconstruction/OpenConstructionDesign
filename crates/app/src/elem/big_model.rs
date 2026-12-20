@@ -15,8 +15,8 @@ use std::time::Duration;
 use web_time::Instant;
 
 /// Room cells of a storey along x and y, and the cell size, m.
-const NX: usize = 50;
-const NY: usize = 45;
+pub(crate) const NX: usize = 50;
+pub(crate) const NY: usize = 45;
 const CX: f64 = 6.0;
 const CY: f64 = 5.0;
 const STOREY: f64 = 3.5;
@@ -94,21 +94,21 @@ pub(crate) fn types(m: &mut Model) -> (i64, i64, i64) {
     )
 }
 
-fn count(m: &Model) -> i64 {
+pub(crate) fn count(m: &Model) -> i64 {
     ["wall", "opening", "col", "slab", "room"]
         .iter()
         .filter_map(|t| m.sql().query_row(&format!("SELECT COUNT(*) FROM \"{t}\""), [], |r| r.get::<_, i64>(0)).ok())
         .sum()
 }
 
-fn ms(t: Instant) -> f64 {
+pub(crate) fn ms(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1e3
 }
 
-struct Bench {
-    a: EditorApp,
-    ctx: egui::Context,
-    t: f64,
+pub(crate) struct Bench {
+    pub(crate) a: EditorApp,
+    pub(crate) ctx: egui::Context,
+    pub(crate) t: f64,
 }
 
 /// Memory the process holds now, MB.
@@ -130,7 +130,7 @@ impl Bench {
     }
 
     /// One window frame: its time and whether the window asked for another one soon.
-    fn frame(&mut self) -> (f64, bool) {
+    pub(crate) fn frame(&mut self) -> (f64, bool) {
         self.t += 0.016;
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
