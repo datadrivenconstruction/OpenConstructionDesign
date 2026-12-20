@@ -261,7 +261,11 @@ fn services_left(r: &Run) -> (usize, usize, usize) {
 }
 
 /// Builds the project, prints its row and gives what a test asserts on.
+/// One project at a time: the times measure the layout, not the other projects on the cores.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn report(name: &str) -> (Run, Done, usize, String) {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let r = build(name);
     let refused = r.replies.iter().filter(|x| x.1).count();
     let f = audit(&r.ed, &r.replies);
