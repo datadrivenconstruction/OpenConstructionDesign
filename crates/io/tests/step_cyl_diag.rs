@@ -18,7 +18,7 @@ fn cylinder_open_edges() {
         let tau = std::f64::consts::TAU;
         let prism = |n: f64| std::f64::consts::PI * 1e-4 * 0.02 * (n / tau) * (tau / n).sin();
         let rt = ddc_geom::component::meshbody::MeshBody::decode(&q.body.encode()).unwrap();
-        out += &format!("vol raw {:e} welded {:e} roundtrip {:e}; prism48 {:e} prism49 {:e} true {:e}\n", vol(&q.body), vol(&w), vol(&rt), prism(48.0), prism(49.0), std::f64::consts::PI * 1e-4 * 0.02);
+        out += &format!("vol raw {:e} welded {:e} roundtrip {:e}; sizes v1 {} v2 {} bytes; prism48 {:e} prism49 {:e} true {:e}\n", vol(&q.body), vol(&w), vol(&rt), q.body.encode_v1().len(), q.body.encode().len(), prism(48.0), prism(49.0), std::f64::consts::PI * 1e-4 * 0.02);
         let mut e: HashMap<(u32, u32), (i32, i32)> = HashMap::new();
         for t in &w.tris {
             for k in 0..3 {

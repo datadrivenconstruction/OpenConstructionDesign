@@ -3,15 +3,19 @@
 //! Free-form mesh body of a family (`mesh <name> data(...)`): imported or converted geometry.
 //!
 //! Stored inline in the family text so a family stays one self-contained record. Encoding:
-//! positions quantised to 0.1 mm and delta-coded, indices delta-coded, both as zigzag varints,
+//! positions quantised to 1 µm (version 1 files: 0.1 mm, still read) and delta-coded, indices delta-coded, both as zigzag varints,
 //! then zlib and URL-safe base64 without padding. A 2 000-triangle chair is ~12 kB of text.
 
 use crate::math::{v3, V3};
 use base64::Engine;
 
-/// Quantum of stored coordinates, m.
-pub const QUANTUM: f64 = 1e-4;
-const VERSION: u8 = 1;
+/// Quantum of stored coordinates, m (format version 2).
+pub const QUANTUM: f64 = 1e-6;
+/// Quantum of version 1 files.
+const QUANTUM_V1: f64 = 1e-4;
+const VERSION: u8 = 2;
+/// Distance under which `welded` and the closed-mesh checks treat vertices as one, m.
+pub const WELD: f64 = 1e-4;
 /// Upper bound on decoded size: refuses corrupt or hostile data before allocating.
 const MAX_VERTS: usize = 4_000_000;
 
@@ -102,12 +106,22 @@ impl MeshBody {
     }
 
     pub fn encode(&self) -> String {
-        let mut raw = vec![VERSION];
+        self.write(VERSION, QUANTUM)
+    }
+
+    /// The version 1 text (0.1 mm): for files that older builds must read, and for size checks.
+    #[doc(hidden)]
+    pub fn encode_v1(&self) -> String {
+        self.write(1, QUANTUM_V1)
+    }
+
+    fn write(&self, version: u8, quantum: f64) -> String {
+        let mut raw = vec![version];
         put(&mut raw, self.pos.len() as u64);
         put(&mut raw, self.tris.len() as u64);
         let mut prev = [0i64; 3];
         for p in &self.pos {
-            let q = [p.x, p.y, p.z].map(|c| (c / QUANTUM).round() as i64);
+            let q = [p.x, p.y, p.z].map(|c| (c / quantum).round() as i64);
             for k in 0..3 {
                 put(&mut raw, zig(q[k] - prev[k]));
             }
@@ -130,9 +144,11 @@ impl MeshBody {
             .map_err(|e| format!("mesh data: {e}"))?;
         let raw = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&z, 64 << 20)
             .map_err(|e| format!("mesh data: inflate {:?}", e.status))?;
-        if raw.first() != Some(&VERSION) {
-            return Err("mesh data: unknown version".into());
-        }
+        let quantum = match raw.first() {
+            Some(&VERSION) => QUANTUM,
+            Some(&1) => QUANTUM_V1,
+            _ => return Err("mesh data: unknown version".into()),
+        };
         let mut r = Rd { b: &raw, at: 1 };
         let (nv, nt) = (r.get()? as usize, r.get()? as usize);
         // each vertex takes at least 3 bytes and each triangle 3: bounds before allocating
@@ -146,9 +162,9 @@ impl MeshBody {
                 *c += unzig(r.get()?);
             }
             pos.push(v3(
-                prev[0] as f64 * QUANTUM,
-                prev[1] as f64 * QUANTUM,
-                prev[2] as f64 * QUANTUM,
+                prev[0] as f64 * quantum,
+                prev[1] as f64 * quantum,
+                prev[2] as f64 * quantum,
             ));
         }
         let mut tris = Vec::with_capacity(nt);
@@ -170,7 +186,7 @@ impl MeshBody {
         MeshBody::new(pos, tris)
     }
 
-    /// Merges vertices that coincide at the storage quantum (split normals/UV seams).
+    /// Merges vertices that coincide within `WELD` (split normals/UV seams).
     pub fn welded(&self) -> MeshBody {
         let mut ix: std::collections::HashMap<[i64; 3], u32> = std::collections::HashMap::new();
         let mut pos = vec![];
@@ -178,7 +194,7 @@ impl MeshBody {
             .pos
             .iter()
             .map(|p| {
-                let k = [p.x, p.y, p.z].map(|c| (c / QUANTUM).round() as i64);
+                let k = [p.x, p.y, p.z].map(|c| (c / WELD).round() as i64);
                 *ix.entry(k).or_insert_with(|| {
                     pos.push(*p);
                     pos.len() as u32 - 1
@@ -243,6 +259,18 @@ mod tests {
         let mut open = cube();
         open.tris.pop();
         assert!(!open.closed());
+    }
+
+    #[test]
+    fn version_1_files_are_still_read_and_new_ones_are_finer() {
+        let mut m = cube();
+        m.pos[6] = v3(1.234_56, -0.5, 2.000_1);
+        let old = MeshBody::decode(&m.write(1, QUANTUM_V1)).unwrap();
+        assert!((old.pos[6] - v3(1.2346, -0.5, 2.0001)).len() < 1e-9);
+        let new = MeshBody::decode(&m.encode()).unwrap();
+        assert!((new.pos[6] - m.pos[6]).len() <= QUANTUM);
+        // written again, the read-back mesh is unchanged
+        assert_eq!(MeshBody::decode(&new.encode()).unwrap(), new);
     }
 
     #[test]
