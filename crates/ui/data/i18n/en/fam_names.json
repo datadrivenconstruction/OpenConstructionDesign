@@ -157,6 +157,7 @@
  "fam.type.pendent": "Pendent",
  "fam.type.booster": "Booster",
  "fam.type.unit": "Unit",
+ "fam.type.metered": "Metered",
  "fam.type.stair_fan": "Stair fan",
  "fam.type.slow": "slow",
  "fam.type.medium": "medium",

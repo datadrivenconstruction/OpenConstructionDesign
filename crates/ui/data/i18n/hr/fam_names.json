@@ -157,6 +157,7 @@
  "fam.type.pendent": "Viseći",
  "fam.type.booster": "Potisna",
  "fam.type.unit": "Jedinica",
+ "fam.type.metered": "S brojilom",
  "fam.type.stair_fan": "Ventilator stubišta",
  "fam.type.slow": "sporo",
  "fam.type.medium": "srednje",

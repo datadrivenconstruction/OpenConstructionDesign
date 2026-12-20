@@ -157,6 +157,7 @@
  "fam.type.pendent": "Riippuva",
  "fam.type.booster": "Paineenkorotin",
  "fam.type.unit": "Yksikkö",
+ "fam.type.metered": "Mittarilla",
  "fam.type.stair_fan": "Porrashuoneen puhallin",
  "fam.type.slow": "hidas",
  "fam.type.medium": "keskikokoinen",

@@ -157,6 +157,7 @@
  "fam.type.pendent": "Allasuunatud",
  "fam.type.booster": "Survetõstja",
  "fam.type.unit": "Seade",
+ "fam.type.metered": "Arvestiga",
  "fam.type.stair_fan": "Trepikoja ventilaator",
  "fam.type.slow": "aeglane",
  "fam.type.medium": "keskmine",

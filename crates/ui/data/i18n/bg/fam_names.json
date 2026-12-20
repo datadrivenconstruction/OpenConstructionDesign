@@ -157,6 +157,7 @@
  "fam.type.pendent": "Висящ",
  "fam.type.booster": "Повишаваща",
  "fam.type.unit": "Агрегат",
+ "fam.type.metered": "С водомер",
  "fam.type.stair_fan": "Вентилатор за стълбище",
  "fam.type.slow": "бавен",
  "fam.type.medium": "среден",

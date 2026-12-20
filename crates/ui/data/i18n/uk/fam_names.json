@@ -157,6 +157,7 @@
  "fam.type.pendent": "Розеткою вниз",
  "fam.type.booster": "Підвищувальний",
  "fam.type.unit": "Агрегат",
+ "fam.type.metered": "З лічильником",
  "fam.type.stair_fan": "Вентилятор сходів",
  "fam.type.slow": "повільний",
  "fam.type.medium": "середній",

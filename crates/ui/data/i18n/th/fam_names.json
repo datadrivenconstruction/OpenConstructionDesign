@@ -157,6 +157,7 @@
  "fam.type.pendent": "แบบห้อยลง",
  "fam.type.booster": "เพิ่มแรงดัน",
  "fam.type.unit": "เครื่อง",
+ "fam.type.metered": "มีมาตร",
  "fam.type.stair_fan": "พัดลมบันได",
  "fam.type.slow": "ช้า",
  "fam.type.medium": "กลาง",

@@ -79,5 +79,6 @@
  "fam.type.clipped": "Podado",
  "fam.type.booster": "Presurizadora",
  "fam.type.unit": "Unidad",
+ "fam.type.metered": "Con contador",
  "fam.type.span": "luz"
 }

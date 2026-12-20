@@ -157,6 +157,7 @@
  "fam.type.pendent": "하향형",
  "fam.type.booster": "부스터",
  "fam.type.unit": "유닛",
+ "fam.type.metered": "계량기 포함",
  "fam.type.stair_fan": "계단 팬",
  "fam.type.slow": "느림",
  "fam.type.medium": "중간",

@@ -157,6 +157,7 @@
  "fam.type.pendent": "Függő",
  "fam.type.booster": "Nyomásfokozó",
  "fam.type.unit": "Egység",
+ "fam.type.metered": "Mérős",
  "fam.type.stair_fan": "Lépcsőházi ventilátor",
  "fam.type.slow": "lassú",
  "fam.type.medium": "közepes",

@@ -157,6 +157,7 @@
  "fam.type.pendent": "Hängend",
  "fam.type.booster": "Druckerhöhung",
  "fam.type.unit": "Gerät",
+ "fam.type.metered": "Mit Zähler",
  "fam.type.stair_fan": "Treppenhausventilator",
  "fam.type.slow": "langsam",
  "fam.type.medium": "mittel",
