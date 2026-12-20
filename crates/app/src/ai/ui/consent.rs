@@ -411,6 +411,7 @@ fn destination(app: &EditorApp, rel: Option<&str>, title: &str) -> Result<Option
     Ok(crate::file_pick::Dlg::new()
         .add_filter("XLSX", &["xlsx"])
         .add_filter("CSV", &["csv"])
+        .add_filter("PDF", &["pdf"])
         .set_file_name(format!("{title}.xlsx"))
         .save_file())
 }

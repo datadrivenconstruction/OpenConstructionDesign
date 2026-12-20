@@ -5,6 +5,7 @@
 //! A quantity is summed; a size, a reference number or a rate is never summed.
 
 use super::{Col, Kind};
+use crate::units::Units;
 
 /// Integer reference columns (number, wall, curtain wall): not quantities.
 pub const REFS: [&str; 3] = ["id", "wall", "cw"];
@@ -59,6 +60,23 @@ pub fn field_sums(name: &str) -> bool {
         || matches!(n.as_str(), "mark" | "number" | "ref" | "level" | "lvl"))
 }
 
+/// Number format of an exported column: whole mm, counts, area and volume at the project's
+/// decimals (0.01 m2 and 0.001 m3 by default), feet to 0.001, percent to 0.1. Values are written
+/// exactly and only shown rounded, so a total is the sum of the exact values.
+pub fn number_format(kind: Kind, u: Units) -> String {
+    let (ad, vd) = crate::units::precision();
+    let zeros = |d: usize| format!("0.{}", "0".repeat(d));
+    match kind {
+        Kind::Int => "0".into(),
+        Kind::Len if u == Units::Metric => "0".into(),
+        Kind::Len => "0.000".into(),
+        Kind::Area if ad > 0 => zeros(ad),
+        Kind::Vol if vd > 0 => zeros(vd),
+        Kind::Pct => "0.0".into(),
+        _ => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,5 +108,16 @@ mod tests {
         for f in ["id", "w", "width", "Height", "wall_thickness", "mark", "level", "sill"] {
             assert!(!field_sums(f), "{f}");
         }
+    }
+
+    #[test]
+    fn export_formats_follow_the_unit_and_the_project_decimals() {
+        let (ad, vd) = crate::units::precision();
+        assert_eq!(number_format(Kind::Len, Units::Metric), "0");
+        assert_eq!(number_format(Kind::Len, Units::Imperial), "0.000");
+        assert_eq!(number_format(Kind::Int, Units::Metric), "0");
+        assert_eq!(number_format(Kind::Text, Units::Metric), "");
+        assert_eq!(number_format(Kind::Area, Units::Metric).matches('0').count(), if ad > 0 { 1 + ad } else { 0 });
+        assert_eq!(number_format(Kind::Vol, Units::Metric).matches('0').count(), if vd > 0 { 1 + vd } else { 0 });
     }
 }

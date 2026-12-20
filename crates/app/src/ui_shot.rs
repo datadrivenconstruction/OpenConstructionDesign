@@ -33,10 +33,10 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
-//!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
+//!   sample-demo house|block|office|hall|school  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
 //!   set-pdf FILE      every sheet of the project in one PDF
-//!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx, .csv and .tsv
+//!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx, .csv, .pdf and .tsv
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
@@ -787,7 +787,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "sample-demo" => {
-                let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall"))?;
+                let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall|school"))?;
                 ddc_io::sheets::dset_samples::sample_into(&mut app.ed.model, kind).map_err(|e| err(&e.to_string()))?;
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
@@ -838,6 +838,7 @@ pub fn run(
                     let stem = format!("{}_{}", s.arg, c.title_in(ddc_ui::Lang::En).to_lowercase().replace(' ', "_"));
                     crate::schedule::export_xlsx(&tb, &ord, &cols, u, &path(&format!("{stem}.xlsx"))).map_err(|e| err(&e))?;
                     crate::schedule::export_file(None, &tb, &ord, &cols, u, &path(&format!("{stem}.csv")), &[]).map_err(|e| err(&e))?;
+                    crate::schedule::export_file(None, &tb, &ord, &cols, u, &path(&format!("{stem}.pdf")), &[]).map_err(|e| err(&e))?;
                     std::fs::write(path(&format!("{stem}.tsv")), crate::schedule::tsv(&tb, &ord, &cols, u)).map_err(|e| err(&e.to_string()))?;
                 }
             }

@@ -1216,7 +1216,67 @@ pub fn csv_text(tb: &Table, rows: &[u32], cols: &[usize], u: Units, lines: &[gro
     ddc_geom::csv::file(out, st)
 }
 
-/// Writes the table where `path` says: a `.csv` extension makes a CSV file, anything else the
+/// The table as a PDF of its own: header row on every page, group heads and subtotals as the
+/// window shows them, the total line last; numbers as displayed (rounded for reading, the sums
+/// are of the exact values). Returns the file's bytes and its page count.
+pub fn pdf_bytes(
+    tb: &Table,
+    rows: &[u32],
+    cols: &[usize],
+    u: Units,
+    lines: &[group::Line],
+    title: &str,
+    lang: Lang,
+) -> Result<(Vec<u8>, usize), String> {
+    use ddc_io::sheets::table_pdf::{schedule_pdf, LineKind, PdfLine};
+    let header: Vec<String> = cols.iter().map(|&j| header_in(&tb.cols[j], u, lang)).collect();
+    let numeric: Vec<bool> = cols.iter().map(|&j| tb.cols[j].kind.numeric()).collect();
+    let shown = |v: &Val, j: usize| fmt(v, tb.cols[j].kind, u);
+    let data = |i: u32| PdfLine {
+        cells: cols.iter().map(|&j| shown(&tb.rows[i as usize].vals[j], j)).collect(),
+        kind: LineKind::Body,
+    };
+    let sums = |tot: &[Option<f64>], common: &[group::Common], label: String| PdfLine {
+        cells: cols
+            .iter()
+            .enumerate()
+            .map(|(p, &j)| match tot.get(j).copied().flatten() {
+                Some(x) => shown(&Val::N(x), j),
+                None if p == 0 => label.clone(),
+                None => common_text(common.get(j)),
+            })
+            .collect(),
+        kind: LineKind::Sum,
+    };
+    let mut out: Vec<PdfLine> = vec![];
+    if lines.is_empty() {
+        out.extend(rows.iter().map(|&i| data(i)));
+    }
+    for l in lines {
+        match l {
+            group::Line::Row(pos) => {
+                if let Some(&i) = rows.get(*pos) {
+                    out.push(data(i));
+                }
+            }
+            group::Line::Head { depth, text, n } => out.push(PdfLine {
+                cells: vec![format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize))],
+                kind: LineKind::Head,
+            }),
+            group::Line::Sub { depth, tot, n, common, .. } => {
+                let lab = tl(lang, "sch.group_total").replace("{n}", &n.to_string());
+                out.push(sums(tot, common, format!("{}{lab}", "  ".repeat(*depth as usize))));
+            }
+        }
+    }
+    if !rows.is_empty() {
+        let lab = tl(lang, "sch.total").replace("{n}", &rows.len().to_string());
+        out.push(sums(&totals(tb, rows), &[], lab));
+    }
+    schedule_pdf(title, &header, &numeric, &out)
+}
+
+/// Writes the table where `path` says: `.csv` makes a CSV file, `.pdf` a PDF, anything else the
 /// .xlsx (with the element Id column and key sheet when the `model` is given).
 pub fn export_file(
     model: Option<&ddc_model::Model>,
@@ -1230,6 +1290,10 @@ pub fn export_file(
     if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) {
         let text = csv_text(tb, rows, cols, u, lines, crate::units::decimal_comma(crate::ui_lang()));
         return ddc_io::fsutil::replace_durably_bytes(path, text.as_bytes());
+    }
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+        let (bytes, _) = pdf_bytes(tb, rows, cols, u, lines, &tb.cat.title(), crate::ui_lang())?;
+        return ddc_io::fsutil::replace_durably_bytes(path, &bytes);
     }
     match model {
         Some(m) => export_xlsx_keyed(m, tb, rows, cols, u, path, lines),
@@ -1286,21 +1350,8 @@ fn export_book(
 ) -> Result<(), String> {
     use ddc_io::xlsx::{TableCell as C, TableLine as L};
     let headers: Vec<String> = cols.iter().map(|&j| header(&tb.cols[j], u)).collect();
-    let (ad, vd) = precision();
-    let area = format!("0.{}", "0".repeat(ad));
-    let vol = format!("0.{}", "0".repeat(vd));
-    let formats: Vec<&str> = cols
-        .iter()
-        .map(|&j| match tb.cols[j].kind {
-            Kind::Int => "0",
-            Kind::Len if u == Units::Metric => "0",
-            Kind::Len => "0.000",
-            Kind::Area if ad > 0 => area.as_str(),
-            Kind::Vol if vd > 0 => vol.as_str(),
-            Kind::Pct => "0.0",
-            _ => "",
-        })
-        .collect();
+    let formats: Vec<String> = cols.iter().map(|&j| rules::number_format(tb.cols[j].kind, u)).collect();
+    let formats: Vec<&str> = formats.iter().map(String::as_str).collect();
     let cell = |v: &Val, k: Kind| match v {
         Val::N(x) => C::Num(export_num(*x, k, u)),
         Val::T(s) => C::Text(s.clone()),
@@ -2149,5 +2200,22 @@ mod tests {
         let _ = std::fs::remove_file(&p);
         assert!(text.starts_with('\u{FEFF}'), "{text:?}");
         assert!(!text.contains("<?xml"), "a csv is text, not a book");
+    }
+
+    #[test]
+    fn a_schedule_pdf_is_made_by_the_extension_with_the_group_lines_and_a_total() {
+        let mut e = Editor::new_in_memory().unwrap();
+        test_room(&mut e);
+        let tb = build_in(&e, Cat::Walls, Lang::En);
+        let ord = order(&tb, &[], None, Units::Metric);
+        let cols: Vec<usize> = ["type", "len", "h"].iter().map(|k| tb.cols.iter().position(|c| c.key == *k).unwrap()).collect();
+        let by_type = group::lines(&tb, &ord, &[cols[0]], true, Units::Metric);
+        let (bytes, pages) = pdf_bytes(&tb, &ord, &cols, Units::Metric, &by_type, "Walls", Lang::En).unwrap();
+        assert!(bytes.starts_with(b"%PDF") && pages == 1, "{pages}");
+        let p = std::env::temp_dir().join(format!("ddc_sched_{}.pdf", std::process::id()));
+        export_file(None, &tb, &ord, &cols, Units::Metric, &p, &by_type).unwrap();
+        let on_disk = std::fs::read(&p).unwrap();
+        let _ = std::fs::remove_file(&p);
+        assert!(on_disk.starts_with(b"%PDF"), "a pdf, not a book");
     }
 }
