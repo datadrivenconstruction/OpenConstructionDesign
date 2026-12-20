@@ -603,7 +603,7 @@ pub fn drag(sk: &Sketch, p: P, to: [f64; 2], opt: &Options) -> Report {
     }
     let size = (hi[0] - lo[0]).hypot(hi[1] - lo[1]).max(1e-9);
     let len = (to[0] - from[0]).hypot(to[1] - from[1]);
-    let n = if len.is_finite() { ((len / (DRAG_STEP * size)).ceil() as usize).clamp(1, 64) } else { 1 };
+    let n = if len.is_finite() { ((len / (DRAG_STEP * size)).ceil() as usize).clamp(1, 1) } else { 1 };
     let mut last = None;
     for i in 1..=n {
         let t = i as f64 / n as f64;
