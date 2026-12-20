@@ -72,6 +72,9 @@ fn websocket_peer_sees_tcp_peers_edits_in_the_same_order() {
     let t = serve_tcp("127.0.0.1:0", hub.clone(), tokens.clone()).unwrap();
     let w = ws::serve_ws("127.0.0.1:0", hub, tokens).unwrap();
     let (mut sock, _) = tungstenite::connect(format!("ws://{w}")).unwrap();
+    if let tungstenite::stream::MaybeTlsStream::Plain(s) = sock.get_mut() {
+        s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    }
     let hello = json!({"t": "hello", "token": "ed", "user": "w", "since": 0});
     sock.send(Message::text(hello.to_string())).unwrap();
     type Ws = tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<TcpStream>>;
