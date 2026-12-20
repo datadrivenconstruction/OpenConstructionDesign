@@ -306,10 +306,10 @@ fn the_wall_ends_at_the_roof_of_the_detail() {
 /// has its number in the legend and on the drawing, no number or text stands on a line of the
 /// cut or on another mark (numbers, texts, level marks and dimension figures), the wall chain has no figure thinner than it can carry and adds up,
 /// break lines end the cut; each sample shows exactly its junctions, a jamb cuts the window's
-/// frame and glass.
+/// frame and glass; every level the cut reaches has its mark.
 #[test]
 fn details_are_laid_out_without_overlaps() {
-    use super::dset_detail::{clip_seg, field, mark_boxes, seg_dist, RADIUS_MM};
+    use super::dset_detail::{clip_seg, field, mark_boxes, seg_dist, DIM_MM, RADIUS_MM};
     let cat = catalog("en");
     for s in [Sample::House, Sample::Office] {
         let (m, _, _) = sample(s, Stage::Construction);
@@ -332,6 +332,18 @@ fn details_are_laid_out_without_overlaps() {
         for v in &views {
             let key = format!("{} {}", s.key(), v.title);
             let mut d = super::set::view_drawing(&m, v).unwrap();
+            let (g0, k0) = (field(v.crop.unwrap(), v.scale), v.scale / 1000.0);
+            // a level the cut reaches below its chain band has its mark
+            let mut want_lv: Vec<i64> = d
+                .prims
+                .iter()
+                .filter_map(|p| match p {
+                    ViewPrim::Level { elevation, .. } if *elevation > g0[1] + 2.0 * k0 && *elevation < g0[3] - (DIM_MM + 2.0) * k0 => Some((elevation * 1000.0).round() as i64),
+                    _ => None,
+                })
+                .collect();
+            want_lv.sort();
+            want_lv.dedup();
             super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
             let g = field(v.crop.unwrap(), v.scale);
             let k = v.scale / 1000.0;
@@ -345,6 +357,9 @@ fn details_are_laid_out_without_overlaps() {
                 }
             }
             assert!(!segs.is_empty(), "{key}: nothing cut");
+            let mut have_lv: Vec<i64> = d.prims.iter().filter_map(|p| match p { ViewPrim::Level { elevation, .. } => Some((elevation * 1000.0).round() as i64), _ => None }).collect();
+            have_lv.sort();
+            assert_eq!(have_lv, want_lv, "{key}: level marks");
             if v.title == cat["dset.title.detail_jamb"] {
                 // the window is cut with its frame and glass, not drawn as lines
                 let parts = d.prims.iter().filter(|p| matches!(p, ViewPrim::SectionCut { table: "opening", .. })).count();

@@ -30,7 +30,7 @@ pub(super) const RADIUS_MM: f64 = 2.2;
 pub(super) const TEXT_MM: f64 = 2.5;
 const ROW_MM: f64 = 5.0;
 /// Room kept at a field edge for the dimension chains, paper mm.
-const DIM_MM: f64 = 22.0;
+pub(super) const DIM_MM: f64 = 22.0;
 /// A layer thinner than this on paper joins its neighbour in the chain, mm.
 const THIN_MM: f64 = 4.0;
 const BREAK_IN_MM: f64 = 1.5;
