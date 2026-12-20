@@ -276,8 +276,20 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
     for l in &f.loops {
         let (mut sum, mut prev, mut start, mut turn) = (0.0, None::<f64>, None::<(f64, f64)>, 0.0);
         let wrap = |x: f64| (x + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI;
+        // a seam used both ways bounds the domain at u = 0 and u = 2 pi: its pair adds the full
+        // turn over its latitude range (upward on the right side for a counter-clockwise loop)
+        let seam = |e: u32| l.contains(&(e, true)) && l.contains(&(e, false));
         for &(e, fwd) in l {
             if b.edges[e as usize].degenerate() {
+                continue;
+            }
+            if seam(e) {
+                if fwd {
+                    let (p, d) = edge_at(b, e as usize, true, 0.0)?;
+                    let (q, dq) = edge_at(b, e as usize, true, 1.0)?;
+                    let (v0, v1) = (a.uv(p, d).1, a.uv(q, dq).1);
+                    total += sign as f64 * a.full_between(v0.min(v1), v0.max(v1));
+                }
                 continue;
             }
             for k in 0..PIECES {
