@@ -2,5 +2,9 @@
   "asm.sheet": "組立図: {what}",
   "asm.parts": "部品表",
   "asm.col.part": "部品",
-  "asm.mixed": "{n} 個の要素"
+  "asm.mixed": "{n} 個の要素",
+  "cmd.view.assembly_sheet": "選択の組立図",
+  "cmd.view.assembly_sheet.desc": "選択した要素の平面・立面・断面・全体寸法・部品表・表題欄を、収まる最も細かい縮尺で1枚にまとめます。",
+  "asm.none": "先に要素を選択してください。",
+  "asm.done": "組立図 {number} を作成しました。"
 }

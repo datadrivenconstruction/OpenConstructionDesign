@@ -29,6 +29,7 @@ use crate::status::Severity;
 use crate::ui_kit::Tokens;
 use crate::units::Units;
 
+mod assembly;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
@@ -55,6 +56,7 @@ pub use dset::{
     preview_view as dset_preview_view, project_standard, DsetDialog,
 };
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
+pub use assembly::{make as assembly_make, make_in as assembly_in, plan as assembly_plan, words_of as assembly_words};
 use print::print_window;
 pub use print::{print_to, Print, PrintDone, PrintRun};
 pub(crate) use props::panel;
@@ -2939,6 +2941,7 @@ fn cmd_plan_sheets(app: &mut EditorApp) {
 }
 
 pub fn register(app: &mut EditorApp) {
+    assembly::register(app);
     app.register_command("view.sheet", cmd_new);
     app.register_command("view.place", cmd_place);
     app.register_command("view.sheet_set", cmd_sets);
