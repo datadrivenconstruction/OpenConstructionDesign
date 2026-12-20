@@ -6,7 +6,7 @@
 //! - `actor`: `ddc_ops::Actor` as JSON; NULL = written before step 40 (unknown).
 //! - `title`, `why`: shown in the history without opening `src`.
 //! - `src`: envelope JSON as TEXT up to `SRC_INLINE` bytes, a raw deflate BLOB above it.
-//! - `ts`: unix milliseconds of the entry; NULL for entries written without a provenance.
+//! - `ts`: unix milliseconds of the entry from the model clock (`clock.rs`); NULL in older files.
 
 use ddc_ops::{Actor, Envelope};
 use rusqlite::{params, types::Value, Connection};
@@ -120,8 +120,8 @@ pub(crate) fn stamp_top(db: &Connection, p: &Provenance) -> Result<i64, Error> {
         None => Value::Null,
     };
     db.execute(
-        "UPDATE op SET actor=?1, title=?2, why=?3, src=?4, ts=?5 WHERE seq=?6",
-        params![actor_json(&p.actor)?, p.title, p.why, src, Some(now_ms()).filter(|_| false), seq],
+        "UPDATE op SET actor=?1, title=?2, why=?3, src=?4, ts=ddc_now(?5) WHERE seq=?5",
+        params![actor_json(&p.actor)?, p.title, p.why, src, seq],
     )?;
     Ok(seq)
 }

@@ -184,6 +184,7 @@ mod geo_convert;
 mod groups;
 mod history;
 mod journal;
+mod clock;
 mod replay;
 mod imported;
 mod keys;
@@ -551,6 +552,7 @@ pub use solid_member::{extrusion_axis, MemberAxis, MemberKind, SolidMember};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
 pub use journal::Provenance;
+pub use clock::{Clock, FIXED_EPOCH_MS};
 pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
@@ -976,6 +978,7 @@ impl Model {
                 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
         )?;
+        clock::install(&db, clock::Clock::default_for(path))?;
         #[cfg(feature = "test-hooks")]
         db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, Some(query_count::on_trace))?;
         materials::COPY_OPEN.with(|c| c.set(!check));
