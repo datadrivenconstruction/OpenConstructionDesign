@@ -31410,6 +31410,89 @@
       "surface": "agent",
       "text": "api.cmd.export_ifc",
       "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "journal_read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "Journal seq to read after; 0 or left out reads from the first entry",
+            "maximum": 1000000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "description": "Most entries to answer, 1 to 200 (default 50)",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.",
+      "surface": "agent",
+      "text": "api.cmd.journal_read",
+      "version": 1
     }
   ],
   "error": {
