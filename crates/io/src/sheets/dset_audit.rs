@@ -311,7 +311,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
                         plans.entry(l).or_insert_with(|| s.number.clone());
                     }
                 }
-                ViewRef::Plan { .. } => {}
+                ViewRef::Plan { .. } | ViewRef::View3d(_) => {}
             }
         }
         book.put("empty_view", &s.number, "", empty);

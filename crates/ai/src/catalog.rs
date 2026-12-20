@@ -1561,7 +1561,7 @@ fn edit_sheets() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms", names(60)))),
+        ("views", opt(desc("What it is about: plans, sections, elevations, all; or level:ID, view:ID, view3d:ID, a view's name (saved 3D views too); or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms", names(60)))),
         ("sheet", opt(desc("Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet", str_max(80)))),
         ("name", opt(desc("Name of the sheet", str_max(120)))),
         ("scale", opt(desc("Scale denominator of the views; the sheets are packed again", num()))),

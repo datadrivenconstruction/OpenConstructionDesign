@@ -134,11 +134,13 @@ pub struct Revision {
     pub author: String,
 }
 
-/// What a viewport shows: a level plan at a cut height or a section/elevation.
+/// What a viewport shows: a level plan at a cut height, a section/elevation, or a saved 3D view
+/// drawn as its parallel projection with hidden lines removed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ViewRef {
     Plan { level: i64, cut: f64 },
     View(i64),
+    View3d(i64),
 }
 
 /// A viewport: `center` is the centre on the sheet, mm from the lower-left corner; `crop` is the
@@ -355,6 +357,11 @@ fn check_viewport(db: &Connection, v: &ViewportDef) -> Result<(), Error> {
                 return no_such("view", id);
             }
         }
+        ViewRef::View3d(id) => {
+            if crate::views3d::read_spec(db, id)?.is_none() {
+                return no_such("3D view", id);
+            }
+        }
     }
     if !(v.scale.is_finite() && v.scale > 0.0 && v.scale <= 1e5) {
         return Err(SheetErr::BadScale(v.scale).into());
@@ -414,10 +421,11 @@ fn read_viewport(db: &Connection, id: i64) -> Result<Option<ViewportDef>, Error>
         (f64, f64),
         [Option<f64>; 4],
         String,
+        Option<i64>,
     );
     let r: Option<Row> = db
         .query_row(
-            "SELECT sheet,level,view_def,cut,scale,x,y,cx0,cy0,cx1,cy1,title FROM viewport WHERE id=?1",
+            "SELECT sheet,level,view_def,cut,scale,x,y,cx0,cy0,cx1,cy1,title,view3d FROM viewport WHERE id=?1",
             [id],
             |r| {
                 Ok((
@@ -429,19 +437,21 @@ fn read_viewport(db: &Connection, id: i64) -> Result<Option<ViewportDef>, Error>
                     (r.get(5)?, r.get(6)?),
                     [r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?],
                     r.get(11)?,
+                    r.get(12)?,
                 ))
             },
         )
         .optional()?;
-    let Some((sheet, level, view_def, cut, scale, center, c, title)) = r else {
+    let Some((sheet, level, view_def, cut, scale, center, c, title, view3d)) = r else {
         return Ok(None);
     };
-    let view = match (level, view_def) {
-        (Some(level), None) => ViewRef::Plan {
+    let view = match (level, view_def, view3d) {
+        (Some(level), None, None) => ViewRef::Plan {
             level,
             cut: cut.unwrap_or(DEFAULT_CUT),
         },
-        (None, Some(v)) => ViewRef::View(v),
+        (None, Some(v), None) => ViewRef::View(v),
+        (None, None, Some(v)) => ViewRef::View3d(v),
         _ => return Err(SheetErr::NoSingleView.into()),
     };
     let crop = match c {
@@ -459,22 +469,23 @@ fn read_viewport(db: &Connection, id: i64) -> Result<Option<ViewportDef>, Error>
 }
 
 fn write_viewport(db: &Connection, id: Option<i64>, v: &ViewportDef) -> Result<i64, Error> {
-    let (level, view_def, cut) = match v.view {
-        ViewRef::Plan { level, cut } => (Some(level), None, Some(cut)),
-        ViewRef::View(id) => (None, Some(id), None),
+    let (level, view_def, cut, view3d) = match v.view {
+        ViewRef::Plan { level, cut } => (Some(level), None, Some(cut), None),
+        ViewRef::View(id) => (None, Some(id), None, None),
+        ViewRef::View3d(id) => (None, None, None, Some(id)),
     };
     let c = v.crop.map_or([None; 4], |c| c.map(Some));
     db.execute(
         // upsert, not REPLACE: columns outside the definition (the view number) survive a viewport edit
-        "INSERT INTO viewport(id,sheet,level,view_def,cut,scale,x,y,cx0,cy0,cx1,cy1,title)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
+        "INSERT INTO viewport(id,sheet,level,view_def,cut,scale,x,y,cx0,cy0,cx1,cy1,title,view3d)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
          ON CONFLICT(id) DO UPDATE SET sheet=excluded.sheet, level=excluded.level,
             view_def=excluded.view_def, cut=excluded.cut, scale=excluded.scale, x=excluded.x,
             y=excluded.y, cx0=excluded.cx0, cy0=excluded.cy0, cx1=excluded.cx1, cy1=excluded.cy1,
-            title=excluded.title",
+            title=excluded.title, view3d=excluded.view3d",
         params![
             id, v.sheet, level, view_def, cut, v.scale, v.center.0, v.center.1, c[0], c[1], c[2],
-            c[3], v.title
+            c[3], v.title, view3d
         ],
     )?;
     let id = id.unwrap_or_else(|| db.last_insert_rowid());
@@ -580,7 +591,7 @@ pub(crate) fn drop_viewports(db: &Connection, col: &str, id: i64) -> Result<Inv,
 pub(crate) fn issues(db: &Connection) -> Result<Vec<Issue>, Error> {
     let mut out = vec![];
     let mut st = db.prepare(
-        "SELECT id FROM viewport WHERE (level IS NULL) = (view_def IS NULL) ORDER BY id",
+        "SELECT id FROM viewport WHERE (level IS NOT NULL) + (view_def IS NOT NULL) + (view3d IS NOT NULL) <> 1 ORDER BY id",
     )?;
     for id in st.query_map([], |r| r.get::<_, i64>(0))? {
         out.push(Issue {
@@ -949,6 +960,10 @@ impl Model {
             ),
             ViewRef::View(v) => (
                 "SELECT id, sheet FROM viewport WHERE view_def=?1 ORDER BY id",
+                v,
+            ),
+            ViewRef::View3d(v) => (
+                "SELECT id, sheet FROM viewport WHERE view3d=?1 ORDER BY id",
                 v,
             ),
         };
