@@ -1471,6 +1471,7 @@ mod tests {
     fn a_raft_schedule_has_a_weight_column_from_its_parts() {
         let mut e = Editor::new_in_memory().unwrap();
         let l = e.model.add_level("L0", 0.0).unwrap();
+        e.level = l;
         let raft = e
             .model
             .add_raft(&ddc_model::RaftSpec {
