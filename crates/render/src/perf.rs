@@ -788,6 +788,35 @@ impl FrameStats {
 }
 
 static PUBLISHED: Mutex<Option<FrameStats>> = Mutex::new(None);
+
+/// What the sun shadow did in the last frame: read by a host page or a support report when a
+/// picture has no shadow (which switch turned it off).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ShadowProbe {
+    pub effects: bool,
+    pub fx_px: u32,
+    pub fx_shadows: bool,
+    pub max_px: u32,
+    pub map_px: u32,
+    pub on: bool,
+    pub tris: u64,
+    pub drawn: u64,
+    pub light: [f32; 3],
+    pub ground: f32,
+}
+
+static SHADOW: Mutex<Option<ShadowProbe>> = Mutex::new(None);
+
+pub fn publish_shadow(p: ShadowProbe) {
+    if let Ok(mut s) = SHADOW.lock() {
+        *s = Some(p);
+    }
+}
+
+/// The last frame's shadow facts, `Debug` text; empty before the first 3D frame.
+pub fn shadow_probe() -> String {
+    SHADOW.lock().ok().and_then(|s| *s).map(|p| format!("{p:?}")).unwrap_or_default()
+}
 /// Keys of groups that need the exact mesh in this frame: renderer frame → read from the model.
 static COARSE_WANTED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 

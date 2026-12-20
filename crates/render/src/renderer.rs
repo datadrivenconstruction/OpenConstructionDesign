@@ -2176,6 +2176,18 @@ impl Renderer {
         self.last_cam = Some((Mat4::from_cols_array_2d(&u.view_proj), eye));
         self.redraws += 1;
         self.shadow_draws += u64::from(shadow_due && self.shadow_map.is_some());
+        crate::perf::publish_shadow(crate::perf::ShadowProbe {
+            effects: u.params[1] > 0.5,
+            fx_px: fx.shadow_px,
+            fx_shadows: fx.shadows,
+            max_px: self.limits.max_shadow,
+            map_px: self.shadow_map.as_ref().map_or(0, |m| m.0),
+            on: self.shadow,
+            tris: self.chunks.total_triangles(),
+            drawn: self.shadow_draws,
+            light: [u.light_dir[0], u.light_dir[1], u.light_dir[2]],
+            ground: u.view[3],
+        });
         let Some(f) = self.frame.as_ref() else {
             return;
         };
