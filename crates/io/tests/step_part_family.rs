@@ -13,11 +13,6 @@ fn step_parts_become_families_that_keep_volume_and_size() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/step");
     for file in ["box_mm.stp", "cylinder_mm.stp"] {
         let p = dir.join(file);
-        // analytic volume, m3: box from the file's corners, cylinder pi r^2 h (r 10 mm, h 20 mm)
-        // the STEP reader splits a full circle into 48 chords (ifc/import/tess.rs arc_steps: pi/24 each),
-        // so the inscribed prism holds n/(2 pi) sin(2 pi/n) of the true cylinder
-        let n = 48.0_f64;
-        let want = std::f64::consts::PI * 0.01_f64.powi(2) * 0.02 * (n / std::f64::consts::TAU) * (std::f64::consts::TAU / n).sin();
         let exact = {
             let (doc, _) = ddc_io::step::read_exact(&std::fs::read(&p).unwrap()).unwrap();
             doc.parts.iter().map(|q| ddc_io::exact::volume(&q.body)).sum::<Option<f64>>()
@@ -32,8 +27,29 @@ fn step_parts_become_families_that_keep_volume_and_size() {
         let r = f.resolve(&f.types[0].values, &[]).unwrap();
         let built = f.build(&r, Lod::Fine).unwrap();
         // tessellated curved faces lose a little volume; planar parts keep it exactly
-        let want = if file.starts_with("cyl") { want } else { exact.expect("a planar part has an exact volume") };
-        assert!((built.volume - want).abs() <= 1e-6 * want, "{file}: {} vs {want}", built.volume);
+        if file.starts_with("cyl") {
+            // r 10 mm, h 20 mm. Every mesh vertex lies on the cylinder and no triangle spans more
+            // than 15 degrees (tess.rs cylinder_face), so the mesh holds between the 24-chord prism
+            // and the true cylinder (the exact volume is still None for curved faces)
+            let tau = std::f64::consts::TAU;
+            let (true_v, n) = (std::f64::consts::PI * 1e-4 * 0.02, 24.0_f64);
+            let low = true_v * (n / tau) * (tau / n).sin();
+            let (mut mesh, mut area) = (0.0, 0.0);
+            for q in &src.parts {
+                for t in &q.body.tris {
+                    let [a, b, c] = t.map(|i| q.body.pos[i as usize]);
+                    mesh += a.dot(b.cross(c)) / 6.0;
+                    area += (b - a).cross(c - a).len() / 2.0;
+                }
+            }
+            assert!(mesh >= low && mesh <= true_v, "{file}: mesh {mesh} outside {low}..{true_v}");
+            // stored at ddc_geom::component::meshbody::QUANTUM, moved to the insertion point
+            let tol = 2.0 * area * ddc_geom::component::meshbody::QUANTUM;
+            assert!((built.volume - mesh).abs() <= tol, "{file}: family {} vs mesh {mesh}, tol {tol}", built.volume);
+        } else {
+            let want = exact.expect("a planar part has an exact volume");
+            assert!((built.volume - want).abs() <= 1e-6 * want, "{file}: {} vs {want}", built.volume);
+        }
         let glb = ddc_io::family_export::glb(&f, None).unwrap();
         assert_eq!(&glb[..4], b"glTF");
         let step = ddc_io::family_export::step(&f, None, ddc_io::step::write::Schema::Ap214, ddc_io::meshx::Units::Millimetre).unwrap();
