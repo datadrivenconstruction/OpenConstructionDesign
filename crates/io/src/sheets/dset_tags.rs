@@ -295,6 +295,7 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
 /// sit on another text or mark, moved clear: their new head offsets and leaders, by host.
 /// A tag with no free place about its host stays where it is. `rooms` are the outlines of the
 /// rooms by id: a room's tag stays in its room, and the sizes inside the plan give way to it.
+/// `frames` are the model boxes other sheets draw larger: their callout frames are drawn later.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn settle_tags(
     d: &PlanView,
@@ -306,6 +307,7 @@ pub(super) fn settle_tags(
     title: &str,
     views: &[SectionSpec],
     marks: &PlanMarks,
+    frames: &[[f64; 4]],
 ) -> Result<Vec<TagSpec>, SheetError> {
     // sized with the finish words the sheet prints
     let mut shown = d.clone();
@@ -333,9 +335,13 @@ pub(super) fn settle_tags(
     // rooms first: their tags hold the middle of the room, doors and windows fit about them
     tags.sort_by_key(|t| (t.cat != TagCat::Room, t.id));
     let (dr, _) = super::dset::lone_view(&bare, scale, standard, pens, ctx, title, views, marks, false, true)?;
-    let sh = sheet_of(&dr.marks);
+    let mut sh = sheet_of(&dr.marks);
     let (sc, mc, s) = dr.transforms[0];
     let tf = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / s, sc[1] + (p.1 - mc[1]) / s];
+    for f in frames {
+        let q = [tf((f[0], f[1])), tf((f[2], f[1])), tf((f[2], f[3])), tf((f[0], f[3]))];
+        sh.axes.extend((0..4).map(|k| (q[k], q[(k + 1) % 4])));
+    }
     let th = pen_weights(pens, standard, scale)?.tag;
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
