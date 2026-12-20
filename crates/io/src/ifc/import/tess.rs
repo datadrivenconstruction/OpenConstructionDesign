@@ -2276,6 +2276,21 @@ impl Rd<'_> {
                         );
                     }
                 }
+                // a profile on the +x side turned right-handed about +y faces inwards: turn
+                // the faces over so the solid is outward whichever way it turns
+                let v: f64 = out
+                    .t
+                    .iter()
+                    .map(|t| {
+                        let [p, q, r] = t.map(|i| out.p[i as usize]);
+                        dot(p, cross(q, r))
+                    })
+                    .sum();
+                if v < 0.0 {
+                    for t in &mut out.t {
+                        t.swap(1, 2);
+                    }
+                }
                 out.transform(&pos);
             }
             "IFCSWEPTDISKSOLID" | "IFCSWEPTDISKSOLIDPOLYGONAL" => {
