@@ -212,6 +212,13 @@ fn keys_out(keys: &[String]) -> J {
     J::Array(v)
 }
 
+/// What the draft would do to the model, in one shape an agent can check: nothing is applied
+/// before the person's Apply.
+fn script_diff(names: &[String], changes: &J) -> J {
+    json!({"add": keys_out(names), "change": changes["changed"], "remove": changes["deleted"],
+        "counts": changes, "applied": false})
+}
+
 fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, item: ScriptItem) -> Result<(u32, J), String> {
     let id = c.next_item_id();
     let slot0 = c.plan.reserve_slots(item.slots.max(1), id);
@@ -326,6 +333,7 @@ pub fn run_script(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let mut o = Out::new(c.max_chars);
     o.put("item", &json!(n));
     o.put("changes", &changes);
+    o.put("diff", &script_diff(&names, &changes));
     o.put("parts", &keys_out(&names));
     o.put("params", &params_out(&r));
     o.put("measures", &measures_out(&r));
