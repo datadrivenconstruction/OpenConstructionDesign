@@ -1,0 +1,11 @@
+{
+ "combo.state.uls": "終局限界状態",
+ "combo.state.sls_char": "使用限界状態（特性）",
+ "combo.state.sls_freq": "使用限界状態（頻度）",
+ "combo.state.sls_qp": "使用限界状態（準永続）",
+ "combo.state.accidental": "偶発",
+ "combo.state.seismic": "地震",
+ "combo.report.check": "有資格の技術者による確認が必要",
+ "combo.report.rule": "規則 {rule}",
+ "combo.report.label": "荷重組合せ"
+}

@@ -1,0 +1,21 @@
+{
+ "id": "bsl-jp",
+ "title": "Japan Building Standard Law Enforcement Order, Art. 82 (allowable stress combinations)",
+ "engine": "formula",
+ "countries": ["jp"],
+ "status": "sourced from the official text",
+ "sources": {
+  "BSLEO": {"title": "建築基準法施行令 (Building Standard Law Enforcement Order), e-Gov", "url": "https://laws.e-gov.go.jp/law/325CO0000000338"}
+ },
+ "symbols": {"permanent": "G", "imposed_residential": "P", "imposed_office": "P", "imposed_assembly": "P", "imposed_shopping": "P", "imposed_storage": "P", "imposed_traffic": "P", "imposed_roof": "P", "snow": "S", "wind": "W", "seismic": "K"},
+ "params": {"HS": {"default": 0.0, "note": "1 in a heavy snow region (多雪区域), else 0", "source": "BSLEO", "clause": "Art. 82 item 2"}},
+ "note": "allowable stress combinations: long-term ones as state uls with rule 82-long; overturning with reduced P is not generated",
+ "rules": [
+  {"id": "82-long", "state": "uls", "terms": [{"sym": "G", "f": "1.0"}, {"sym": "P", "f": "1.0"}], "source": "BSLEO", "clause": "Art. 82 item 2 table, long-term, ordinary"},
+  {"id": "82-long-snow", "state": "uls", "terms": [{"sym": "G", "f": "1.0"}, {"sym": "P", "f": "1.0"}, {"sym": "S", "f": "0.7*HS", "req": true}], "source": "BSLEO", "clause": "Art. 82 item 2 table, long-term, heavy snow region"},
+  {"id": "82-snow", "state": "uls", "terms": [{"sym": "G", "f": "1.0"}, {"sym": "P", "f": "1.0"}, {"sym": "S", "f": "1.0", "req": true}], "source": "BSLEO", "clause": "Art. 82 item 2 table, short-term, snow"},
+  {"id": "82-wind", "state": "uls", "terms": [{"sym": "G", "f": "1.0"}, {"sym": "P", "f": "1.0"}, {"sym": "W", "f": "1.0", "req": true}], "source": "BSLEO", "clause": "Art. 82 item 2 table, short-term, wind"},
+  {"id": "82-wind-snow", "state": "uls", "terms": [{"sym": "G", "f": "1.0"}, {"sym": "P", "f": "1.0"}, {"sym": "S", "f": "0.35*HS"}, {"sym": "W", "f": "1.0", "req": true}], "source": "BSLEO", "clause": "Art. 82 item 2 table, short-term, wind, heavy snow region"},
+  {"id": "82-quake", "state": "seismic", "terms": [{"sym": "G", "f": "1.0"}, {"sym": "P", "f": "1.0"}, {"sym": "S", "f": "0.35*HS"}, {"sym": "K", "f": "1.0", "req": true}], "source": "BSLEO", "clause": "Art. 82 item 2 table, short-term, earthquake"}
+ ]
+}

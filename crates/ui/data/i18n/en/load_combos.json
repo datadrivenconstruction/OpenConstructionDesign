@@ -1,0 +1,11 @@
+{
+ "combo.state.uls": "Ultimate limit state",
+ "combo.state.sls_char": "Serviceability, characteristic",
+ "combo.state.sls_freq": "Serviceability, frequent",
+ "combo.state.sls_qp": "Serviceability, quasi-permanent",
+ "combo.state.accidental": "Accidental",
+ "combo.state.seismic": "Seismic",
+ "combo.report.check": "check by a qualified engineer",
+ "combo.report.rule": "rule {rule}",
+ "combo.report.label": "Load combination"
+}
