@@ -2,5 +2,9 @@
   "asm.sheet": "Assembly: {what}",
   "asm.parts": "Parts list",
   "asm.col.part": "Part",
-  "asm.mixed": "{n} elements"
+  "asm.mixed": "{n} elements",
+  "cmd.view.assembly_sheet": "Assembly sheet of the selection",
+  "cmd.view.assembly_sheet.desc": "Makes one sheet for the selected elements: plan, elevations, section, overall dimensions, parts list and title block, at the finest scale that fits.",
+  "asm.none": "Select the elements first.",
+  "asm.done": "Assembly sheet {number} made."
 }

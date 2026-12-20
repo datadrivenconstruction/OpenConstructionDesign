@@ -594,3 +594,4 @@ ai.limits.unlimited	session	-	AI turn limits of the project: none
 ai.limits.large	session	-	AI turn limits of the project: large
 ai.limits.normal	session	-	AI turn limits of the project: stock
 ai.consent.grant	session	-	lets the project send to the active AI connection
+view.assembly_sheet	api	create_views	assembly sheet of the selection; action assembly
