@@ -139,6 +139,8 @@ pub fn solve_modal(inp: &CalcInput, opt: &Options, spec: &ModalSpec) -> Result<M
     Ok(ModalOutcome { modal: r, rs })
 }
 
+const AXIS: [&str; 3] = ["X", "Y", "Z"];
+
 /// Run stats: periods, participation, Sturm check, base shears, storeys; marked for review.
 pub fn modal_stats(o: &ModalOutcome) -> J {
     let r = &o.modal;
@@ -153,7 +155,7 @@ pub fn modal_stats(o: &ModalOutcome) -> J {
             "period": m.period, "freq": m.freq, "ratio": m.ratio, "eff_mass": m.eff_mass,
         })).collect::<Vec<_>>(),
         "seismic": o.rs.iter().map(|s| json!({
-            "dir": ["X", "Y", "Z"][s.dir],
+            "dir": AXIS[s.dir.min(2)],
             "base_shear": s.base_shear,
             "modal_sa": s.modal_sa,
             "storeys": s.storeys.iter().map(|t| json!({

@@ -22,7 +22,7 @@
    "may_ship": "lawyer_check"
   },
   "ONB1998": {
-   "title": "ÖNORM B 1998-1, national annex to EN 1998-1",
+   "title": "ÖNORM B 1998-1, national annex to EN 1998-1: spectrum type 1 only (note to 3.2.2.2(2)P); checked against a TU Graz thesis",
    "edition": "2017",
    "url": "https://meinnormenradar.austrian-standards.at/Preview.action?preview=&dokkey=97215&selectedLocale=de",
    "licence": "Not cleared: needs the lawyer",
@@ -40,18 +40,14 @@
    "source": "KBTV",
    "clause": "§ 1 no. 1",
    "zone": "Kärnten"
-  },
-  {
-   "key": "seismic.spectrum",
-   "applies": "",
-   "word": "ec8_type1",
-   "unit": "",
-   "source": "ONB1998",
-   "clause": "note to 3.2.2.2(2)P",
-   "note": "Only type 1 applies in Austria; S, TB, TC, TD as recommended in EN 1998-1 Table 3.2. Second source: TU Graz thesis, diglib.tugraz.at/download.php?id=577c9ed83eab5"
   }
  ],
- "ask": [],
+ "ask": [
+  {
+   "key": "seismic.spectrum",
+   "source": "ONB1998"
+  }
+ ],
  "links": [
   "OIB1"
  ]

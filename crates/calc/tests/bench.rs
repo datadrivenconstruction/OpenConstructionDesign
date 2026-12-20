@@ -923,13 +923,13 @@ fn spectrum_comes_from_the_profile_with_project_values_first() {
     }
     let sp = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap();
     close("ASCE 7 plateau", sp.sa(0.3), ddc_calc::G, 1e-12);
-    // Shipped: Austria type 1, the US ASCE 7.
-    for (c, w) in [("at", "ec8_type1"), ("us", "asce7")] {
+    // Austria (type 1) and the US (ASCE 7) name their source; the licence keeps the value
+    // out of the program, so the project states it.
+    for (c, src) in [("at", "B 1998-1"), ("us", "ASCE/SEI 7-22")] {
         let mut m = Model::open(":memory:").unwrap();
         m.set_project_country(c).unwrap();
         let f = m.country_field("seismic.spectrum").unwrap();
-        let v = f.plain().expect("shipped value");
-        assert_eq!(v.value.as_word(), Some(w), "{c}");
-        assert!(!v.clause.is_empty() && v.source.is_some(), "{c}");
+        assert!(f.plain().is_none() && f.rule_not_shipped, "{c}");
+        assert!(f.links.iter().any(|l| l.title.contains(src)), "{c}");
     }
 }
