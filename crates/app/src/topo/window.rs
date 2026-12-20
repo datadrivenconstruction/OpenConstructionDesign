@@ -382,6 +382,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     let mut del_pad: Option<i64> = None;
     let mut del_topo = false;
     let mut ctx_act: Option<crate::site_ctx::Act> = None;
+    let (mut map_start, mut map_stop) = (false, false);
     let ctx_layers = ed.model.site_layers().unwrap_or_default();
     kit::Dialog::new("topo_site", cat.t("topo.win.site"), kit::DialogSize::Tool)
         .size([360.0, 560.0])
@@ -423,6 +424,32 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 }
             }
             site_apply = apply_row(ui, &th, &cat.t("topo.btn.apply"));
+            ui.separator();
+            kit::section_title(ui, cat.t("site_map.title"));
+            text_row(ui, &th, cat, "site_map.query", &mut ed.map.query);
+            if ed.map.radius < 1.0 {
+                ed.map.radius = crate::site_map::DEFAULT_RADIUS;
+            }
+            let s = NumSpec::plain("site_map.radius", 0, 10.0, cat.t("topo.unit.m")).range(10.0, 5000.0);
+            num_row(ui, &th, cat, &s, &mut ed.map.radius);
+            widgets::checkbox(ui, &th, &mut ed.map.offline, &cat.t("site_map.offline"));
+            let pr = ed.map.progress().map(|(d, t, w)| (d, t, w.to_string()));
+            match pr {
+                Some((d, t, w)) => {
+                    let what = cat.t(if w == "elevation" { "site_map.what_elevation" } else { "site_map.what_features" });
+                    kit::hint(ui, format!("{what} {d}/{t}"));
+                    map_stop = Button::secondary(&cat.t("site_map.cancel")).show(ui, &th).clicked();
+                }
+                None => map_start = Button::primary(&cat.t("site_map.load")).show(ui, &th).clicked(),
+            }
+            if !ed.map.message.is_empty() {
+                let m = match ed.map.message.as_str() {
+                    "need_place" => cat.t("site_map.need_place"),
+                    "unavailable" => cat.t("site_map.unavailable"),
+                    m => m.to_string(),
+                };
+                kit::hint(ui, m);
+            }
             ui.separator();
             kit::section_title(ui, cat.t("site_ctx.title"));
             if ctx_layers.is_empty() {
@@ -543,6 +570,17 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
         });
     if !open {
         ed.topo.window_open = false;
+    }
+    if map_stop {
+        ed.map.stop();
+    }
+    if map_start {
+        if let Err(e) = crate::site_map::start(ed) {
+            ed.map.message = e;
+        }
+    }
+    if crate::site_map::poll(ed) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(200));
     }
     if let Some(a) = &ctx_act {
         crate::site_ctx::act(ed, a);

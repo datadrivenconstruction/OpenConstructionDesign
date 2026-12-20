@@ -349,6 +349,11 @@ pub fn overpass_to_geojson(answer: &[u8]) -> Result<String, String> {
 
 /// Buildings, roads, water and green around a place, in longitude and latitude.
 pub fn load_features(net: Net, at: Place, run: &Run) -> Result<Parsed, String> {
+    parse_geojson(features_geojson(net, at, run)?.as_bytes(), None, 3.0)
+}
+
+/// The same as GeoJSON text, for the import into a project.
+pub fn features_geojson(net: Net, at: Place, run: &Run) -> Result<String, String> {
     let Place { lon, lat, radius_m } = at;
     if !(radius_m > 0.0 && radius_m <= 5_000.0) {
         return Err("the radius needs 1 m to 5 km".into());
@@ -360,5 +365,5 @@ pub fn load_features(net: Net, at: Place, run: &Run) -> Result<Parsed, String> {
     cancelled(run)?;
     let gj = overpass_to_geojson(&bytes)?;
     (run.progress)(1, 1, "map features");
-    parse_geojson(gj.as_bytes(), None, 3.0)
+    Ok(gj)
 }

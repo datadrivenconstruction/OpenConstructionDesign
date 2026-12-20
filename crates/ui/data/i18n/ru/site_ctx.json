@@ -2,5 +2,15 @@
  "site_ctx.title": "Контекст участка",
  "site_ctx.empty": "Контекста нет. Импортируйте файл GeoJSON или CityJSON через «Топоповерхность из файла съёмки».",
  "site_ctx.done": "Контекст {name}: объектов {n}, {crs}",
- "site_ctx.err": "Не удалось импортировать контекст"
+ "site_ctx.err": "Не удалось импортировать контекст",
+ "site_map.title": "Показать на карте",
+ "site_map.query": "Адрес или широта, долгота",
+ "site_map.radius": "Радиус",
+ "site_map.offline": "Только сохранённые данные",
+ "site_map.load": "Загрузить окружение",
+ "site_map.cancel": "Остановить",
+ "site_map.what_elevation": "Тайлы рельефа",
+ "site_map.what_features": "Здания и дороги",
+ "site_map.need_place": "Введите адрес или координаты либо задайте широту и долготу проекта.",
+ "site_map.unavailable": "В браузере загрузка с карты недоступна."
 }

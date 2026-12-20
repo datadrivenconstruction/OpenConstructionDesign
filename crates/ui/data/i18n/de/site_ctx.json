@@ -2,5 +2,15 @@
  "site_ctx.title": "Umgebungskontext",
  "site_ctx.empty": "Kein Umgebungskontext. GeoJSON- oder CityJSON-Datei über den Geländeimport laden.",
  "site_ctx.done": "Umgebung {name}: {n} Objekte, {crs}",
- "site_ctx.err": "Import des Umgebungskontexts fehlgeschlagen"
+ "site_ctx.err": "Import des Umgebungskontexts fehlgeschlagen",
+ "site_map.title": "Auf der Karte zeigen",
+ "site_map.query": "Adresse oder Breite, Länge",
+ "site_map.radius": "Radius",
+ "site_map.offline": "Nur gespeicherte Daten",
+ "site_map.load": "Umgebung laden",
+ "site_map.cancel": "Stopp",
+ "site_map.what_elevation": "Höhenkacheln",
+ "site_map.what_features": "Gebäude und Straßen",
+ "site_map.need_place": "Adresse oder Koordinaten eingeben oder zuerst Breite und Länge des Projekts setzen.",
+ "site_map.unavailable": "Das Laden von der Karte ist im Browser nicht verfügbar."
 }

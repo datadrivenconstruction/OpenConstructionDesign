@@ -115,6 +115,7 @@ pub fn append_scene(ed: &mut Editor, out: &mut Vec<Arc<SceneMesh>>) {
 /// Grey context under the plan: footprints, parcels, roads, points.
 pub fn paint(p: &egui::Painter, rect: Rect, ed: &mut Editor, t: &Tokens, to_s: &dyn Fn(V2) -> Pos2) {
     refresh(ed);
+    paint_attribution(p, rect, ed, t);
     let fill = t.beyond.gamma_multiply(0.35);
     let edge = Stroke::new(1.0, t.text_dim);
     let road = Stroke::new(2.0, t.projected);
@@ -186,7 +187,12 @@ pub fn occluders(ed: &mut Editor) -> Occluders {
 pub fn import_file(ed: &mut Editor, path: &std::path::Path, o: &Options) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let file = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let prepared = Arc::new(site::import::prepare(&bytes, &file, o, &ed.model)?);
+    import_bytes(ed, &bytes, &file, o)
+}
+
+/// As [`import_file`] for text already in memory (a map download).
+pub fn import_bytes(ed: &mut Editor, bytes: &[u8], file: &str, o: &Options) -> Result<String, String> {
+    let prepared = Arc::new(site::import::prepare(bytes, file, o, &ed.model)?);
     let p = prepared.clone();
     ed.run_op(crate::topo::op(move |m| p.apply(m).map(|_| ()))).map_err(|e| e.to_string())?;
     ed.site = State::default();
@@ -210,4 +216,32 @@ pub fn act(ed: &mut Editor, a: &Act) {
         ed.status = Some(e.to_string());
     }
     ed.site = State::default();
+}
+
+/// Source attribution of what the project shows from open map data; empty when none.
+pub fn attribution(ed: &Editor) -> String {
+    use ddc_io::site::web;
+    let mut used: Vec<&web::Source> = vec![];
+    if ed.model.site_layers().is_ok_and(|l| l.iter().any(|x| x.visible && x.source.starts_with(MAP_SOURCE))) {
+        used.push(&web::OSM_TILES);
+    }
+    if ed.model.toposolids().is_ok_and(|l| l.iter().any(|t| t.1.starts_with(MAP_TERRAIN))) {
+        used.push(&web::TERRARIUM);
+    }
+    web::attribution(&used)
+}
+
+/// File name given to map downloads: layers with it carry the OpenStreetMap attribution.
+pub const MAP_SOURCE: &str = "openstreetmap-overpass";
+/// Name prefix of terrain made from map elevation tiles.
+pub const MAP_TERRAIN: &str = "Map terrain";
+
+/// The attribution in the corner of a view.
+pub fn paint_attribution(p: &egui::Painter, rect: Rect, ed: &Editor, t: &Tokens) {
+    let text = attribution(ed);
+    if text.is_empty() {
+        return;
+    }
+    let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
+    p.text(rect.right_bottom() - egui::vec2(6.0, 4.0), egui::Align2::RIGHT_BOTTOM, text, font, t.text_dim);
 }

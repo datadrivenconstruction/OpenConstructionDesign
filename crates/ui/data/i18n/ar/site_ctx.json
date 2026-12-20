@@ -2,5 +2,15 @@
  "site_ctx.title": "سياق الموقع",
  "site_ctx.empty": "لا يوجد سياق. استورد ملف GeoJSON أو CityJSON من استيراد التضاريس.",
  "site_ctx.done": "سياق {name}: {n} عنصر، {crs}",
- "site_ctx.err": "فشل استيراد السياق"
+ "site_ctx.err": "فشل استيراد السياق",
+ "site_map.title": "عرض على الخريطة",
+ "site_map.query": "العنوان أو خط العرض، خط الطول",
+ "site_map.radius": "نصف القطر",
+ "site_map.offline": "البيانات المحفوظة فقط",
+ "site_map.load": "تحميل المحيط",
+ "site_map.cancel": "إيقاف",
+ "site_map.what_elevation": "بلاطات الارتفاع",
+ "site_map.what_features": "المباني والطرق",
+ "site_map.need_place": "اكتب عنوانا أو إحداثيات، أو حدد خط العرض وخط الطول للمشروع أولا.",
+ "site_map.unavailable": "التحميل من الخريطة غير متاح في المتصفح."
 }

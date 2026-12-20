@@ -274,6 +274,7 @@ pub mod temp_dims;
 #[path = "tools/mod_arch.rs"]
 pub mod tools;
 pub mod site_ctx;
+pub mod site_map;
 pub mod topo;
 pub mod trial;
 pub mod wall_cuts;

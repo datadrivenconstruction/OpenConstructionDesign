@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! "Show on map": by address or coordinates, the ground, buildings, roads, water and green
+//! around the project from open map data. The download runs in a thread with progress and a
+//! stop button, answers are kept on disk and a repeat works offline. Only started by the person,
+//! never on its own.
+
+#![cfg_attr(target_arch = "wasm32", allow(unused, dead_code))]
+
+use crate::editor::Editor;
+use ddc_io::site::web::{self, Cache, Fetch, Net, Place, Run};
+use ddc_io::topo::TopoSource;
+use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::Arc;
+
+/// Largest answer taken from a server, bytes.
+const MAX_BODY: u64 = 64 * 1024 * 1024;
+pub const DEFAULT_RADIUS: f64 = 300.0;
+
+/// The fields of the window and the running download.
+#[derive(Default)]
+pub struct State {
+    pub query: String,
+    pub radius: f64,
+    pub offline: bool,
+    pub message: String,
+    job: Option<Job>,
+}
+
+struct Job {
+    rx: Receiver<Msg>,
+    cancel: Arc<AtomicBool>,
+    done: usize,
+    total: usize,
+    what: String,
+}
+
+enum Msg {
+    Progress(usize, usize, String),
+    Done(Box<Loaded>),
+    Failed(String),
+}
+
+struct Loaded {
+    label: String,
+    terrain: Option<TopoSource>,
+    geojson: Option<String>,
+}
+
+impl State {
+    pub fn running(&self) -> bool {
+        self.job.is_some()
+    }
+
+    /// (done, total, what) of the running download.
+    pub fn progress(&self) -> Option<(usize, usize, &str)> {
+        self.job.as_ref().map(|j| (j.done, j.total, j.what.as_str()))
+    }
+
+    pub fn stop(&mut self) {
+        if let Some(j) = &self.job {
+            j.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+/// "lat, lon" typed as numbers, or None when it is an address.
+pub fn parse_coordinates(q: &str) -> Option<(f64, f64)> {
+    let t = q.trim().replace(';', ",");
+    let (a, b) = match t.split_once(',') {
+        Some(p) => p,
+        None => t.split_once(char::is_whitespace)?,
+    };
+    let num = |s: &str| s.trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite());
+    let (lat, lon) = (num(a)?, num(b)?);
+    ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
+}
+
+/// Coordinates of the project's base point on the globe, when it has them.
+fn project_place(ed: &Editor) -> Option<(f64, f64)> {
+    let s = ed.model.site().ok()?;
+    (s.latitude != 0.0 || s.longitude != 0.0).then_some((s.latitude, s.longitude))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+mod net {
+    use super::*;
+
+    pub struct Http {
+        agent: ureq::Agent,
+    }
+
+    impl Http {
+        pub fn new() -> Result<Http, String> {
+            let tls = native_tls::TlsConnector::new().map_err(|e| format!("tls: {e}"))?;
+            let agent = ureq::AgentBuilder::new()
+                .tls_connector(Arc::new(tls))
+                .timeout(std::time::Duration::from_secs(60))
+                .timeout_connect(std::time::Duration::from_secs(15))
+                .https_only(true)
+                .user_agent(web::USER_AGENT)
+                .build();
+            Ok(Http { agent })
+        }
+
+        fn read(r: ureq::Response) -> Result<Vec<u8>, String> {
+            let mut v = vec![];
+            r.into_reader().take(MAX_BODY + 1).read_to_end(&mut v).map_err(|e| e.to_string())?;
+            if v.len() as u64 > MAX_BODY {
+                return Err("answer too large".into());
+            }
+            Ok(v)
+        }
+
+        pub fn search(&self, q: &str) -> Result<Vec<u8>, String> {
+            let r = self
+                .agent
+                .get("https://nominatim.openstreetmap.org/search")
+                .query("format", "jsonv2")
+                .query("limit", "1")
+                .query("q", q)
+                .call()
+                .map_err(|e| e.to_string())?;
+            Self::read(r)
+        }
+    }
+
+    impl Fetch for Http {
+        fn get(&self, url: &str) -> Result<Vec<u8>, String> {
+            Self::read(self.agent.get(url).call().map_err(|e| e.to_string())?)
+        }
+        fn post(&self, url: &str, body: &str) -> Result<Vec<u8>, String> {
+            Self::read(self.agent.post(url).send_form(&[("data", body)]).map_err(|e| e.to_string())?)
+        }
+    }
+}
+
+/// Position of an address: the first hit of the search service, kept in the cache.
+fn geocode(h: &dyn Fn(&str) -> Result<Vec<u8>, String>, cache: &Cache, q: &str, offline: bool) -> Result<(f64, f64, String), String> {
+    let key = format!("nominatim:{}", q.trim().to_lowercase());
+    let bytes = match cache.read(&key) {
+        Some(b) => b,
+        None if offline => return Err("the address is not in the cache and the network is off".into()),
+        None => {
+            let b = h(q)?;
+            cache.write(&key, &b)?;
+            b
+        }
+    };
+    let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| format!("address search: {e}"))?;
+    let hit = v.get(0).ok_or("no place found for this address")?;
+    let num = |k: &str| hit[k].as_str().and_then(|s| s.parse::<f64>().ok()).ok_or("address search: no position");
+    Ok((num("lat")?, num("lon")?, hit["display_name"].as_str().unwrap_or(q).to_string()))
+}
+
+fn cache_dir() -> Option<std::path::PathBuf> {
+    crate::gfx::data_dir().map(|d| d.join("map_cache"))
+}
+
+/// Starts the download for the typed address or coordinates (else the project's position).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn start(ed: &mut Editor) -> Result<(), String> {
+    if ed.map.job.is_some() {
+        return Ok(());
+    }
+    let q = ed.map.query.trim().to_string();
+    let typed = parse_coordinates(&q);
+    if q.is_empty() && project_place(ed).is_none() {
+        return Err("need_place".into());
+    }
+    let project = project_place(ed);
+    let radius = if ed.map.radius >= 1.0 { ed.map.radius.min(5_000.0) } else { DEFAULT_RADIUS };
+    let offline = ed.map.offline;
+    let cache = Cache { dir: cache_dir().ok_or("no folder for the cache")? };
+    let (tx, rx) = channel();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let flag = cancel.clone();
+    std::thread::spawn(move || {
+        let r = work(&q, typed, project, radius, offline, &cache, &flag, &tx);
+        let _ = tx.send(match r {
+            Ok(l) => Msg::Done(Box::new(l)),
+            Err(e) => Msg::Failed(e),
+        });
+    });
+    ed.map.message.clear();
+    ed.map.job = Some(Job { rx, cancel, done: 0, total: 1, what: String::new() });
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn start(_ed: &mut Editor) -> Result<(), String> {
+    Err("unavailable".into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(clippy::too_many_arguments)]
+fn work(
+    q: &str,
+    typed: Option<(f64, f64)>,
+    project: Option<(f64, f64)>,
+    radius: f64,
+    offline: bool,
+    cache: &Cache,
+    cancel: &AtomicBool,
+    tx: &std::sync::mpsc::Sender<Msg>,
+) -> Result<Loaded, String> {
+    let http = net::Http::new()?;
+    let (lat, lon, label) = match (typed, q.is_empty()) {
+        (Some((a, o)), _) => (a, o, format!("{a:.5}, {o:.5}")),
+        (None, false) => geocode(&|s| http.search(s), cache, q, offline)?,
+        (None, true) => {
+            let (a, o) = project.ok_or("need_place")?;
+            (a, o, format!("{a:.5}, {o:.5}"))
+        }
+    };
+    let progress = |d: usize, t: usize, w: &str| {
+        let _ = tx.send(Msg::Progress(d, t, w.to_string()));
+    };
+    let run = Run { cancel, progress: &progress };
+    let net = Net { fetch: &http, cache: Some(cache), offline };
+    let at = Place { lon, lat, radius_m: radius };
+    let terrain = web::load_terrain(net, at, 40_000, &run)?;
+    let geojson = web::features_geojson(net, Place { radius_m: radius.min(5_000.0), ..at }, &run)?;
+    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson) })
+}
+
+/// Takes what the download reports; when it is done, writes terrain and features into the
+/// project. Returns true while a download runs (the window keeps repainting).
+pub fn poll(ed: &mut Editor) -> bool {
+    let mut finished = None;
+    if let Some(j) = &mut ed.map.job {
+        while let Ok(m) = j.rx.try_recv() {
+            match m {
+                Msg::Progress(d, t, w) => (j.done, j.total, j.what) = (d, t, w),
+                m @ (Msg::Done(_) | Msg::Failed(_)) => finished = Some(m),
+            }
+        }
+    }
+    let Some(m) = finished else { return ed.map.job.is_some() };
+    ed.map.job = None;
+    ed.map.message = match m {
+        Msg::Failed(e) => e,
+        Msg::Done(l) => apply(ed, *l),
+        Msg::Progress(..) => String::new(),
+    };
+    false
+}
+
+fn apply(ed: &mut Editor, l: Loaded) -> String {
+    if let Some(src) = l.terrain {
+        crate::topo::import_source(ed, &format!("{} {}", crate::site_ctx::MAP_TERRAIN, l.label), src);
+    }
+    if let Some(gj) = l.geojson {
+        let o = ddc_io::site::import::Options { default_height: Some(6.0), name: Some(l.label.clone()), ..Default::default() };
+        let file = format!("{}.geojson", crate::site_ctx::MAP_SOURCE);
+        return match crate::site_ctx::import_bytes(ed, gj.as_bytes(), &file, &o) {
+            Ok(m) => m,
+            Err(e) => e,
+        };
+    }
+    String::new()
+}

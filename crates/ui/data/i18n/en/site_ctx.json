@@ -2,5 +2,15 @@
  "site_ctx.title": "Site context",
  "site_ctx.empty": "No site context. Import a GeoJSON or CityJSON file with Toposolid from survey file.",
  "site_ctx.done": "Site context {name}: {n} items, {crs}",
- "site_ctx.err": "Site context import failed"
+ "site_ctx.err": "Site context import failed",
+ "site_map.title": "Show on map",
+ "site_map.query": "Address or lat, lon",
+ "site_map.radius": "Radius",
+ "site_map.offline": "Use saved data only",
+ "site_map.load": "Load surroundings",
+ "site_map.cancel": "Stop",
+ "site_map.what_elevation": "Elevation tiles",
+ "site_map.what_features": "Buildings and roads",
+ "site_map.need_place": "Type an address or coordinates, or set the project latitude and longitude first.",
+ "site_map.unavailable": "Loading from the map is not available in the browser."
 }

@@ -2,5 +2,15 @@
  "site_ctx.title": "敷地コンテキスト",
  "site_ctx.empty": "コンテキストがありません。地形インポートからGeoJSONまたはCityJSONを読み込みます。",
  "site_ctx.done": "コンテキスト {name}: {n} 件, {crs}",
- "site_ctx.err": "コンテキストの読み込みに失敗しました"
+ "site_ctx.err": "コンテキストの読み込みに失敗しました",
+ "site_map.title": "地図で表示",
+ "site_map.query": "住所または緯度, 経度",
+ "site_map.radius": "半径",
+ "site_map.offline": "保存済みデータのみ",
+ "site_map.load": "周辺を読み込む",
+ "site_map.cancel": "停止",
+ "site_map.what_elevation": "標高タイル",
+ "site_map.what_features": "建物と道路",
+ "site_map.need_place": "住所または座標を入力するか、先にプロジェクトの緯度と経度を設定してください。",
+ "site_map.unavailable": "ブラウザでは地図からの読み込みはできません。"
 }

@@ -2,5 +2,15 @@
  "site_ctx.title": "Contexto del solar",
  "site_ctx.empty": "Sin contexto. Importe un archivo GeoJSON o CityJSON con la importación de terreno.",
  "site_ctx.done": "Contexto {name}: {n} elementos, {crs}",
- "site_ctx.err": "Error al importar el contexto"
+ "site_ctx.err": "Error al importar el contexto",
+ "site_map.title": "Mostrar en el mapa",
+ "site_map.query": "Dirección o latitud, longitud",
+ "site_map.radius": "Radio",
+ "site_map.offline": "Solo datos guardados",
+ "site_map.load": "Cargar el entorno",
+ "site_map.cancel": "Detener",
+ "site_map.what_elevation": "Teselas de elevación",
+ "site_map.what_features": "Edificios y calles",
+ "site_map.need_place": "Escriba una dirección o coordenadas, o fije antes la latitud y longitud del proyecto.",
+ "site_map.unavailable": "La carga desde el mapa no está disponible en el navegador."
 }
