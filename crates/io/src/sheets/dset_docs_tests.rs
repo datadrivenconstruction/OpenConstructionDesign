@@ -88,12 +88,14 @@ fn every_plan_of_every_sample_keeps_its_texts_apart() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// Plans of every sample: a room's tag stands between the axes, no dash-dot line runs through
-/// its words where the room has a place off the axes.
+/// Plans of every sample: no axis or section line runs through a room's words where the room
+/// has a place off them. A line broken for the words still runs through: its pieces end on
+/// both sides of them, on one line.
 #[test]
-fn room_tags_of_every_sample_stand_off_the_axes() {
+fn room_tags_of_every_sample_stand_off_the_axes_and_section_lines() {
     use super::dset::text_corners;
     use super::GRID;
+    type S = ([f64; 2], [f64; 2]);
     let mut bad = vec![];
     for s in Sample::ALL {
         let (m, _, _) = sample(s, Stage::Construction);
@@ -102,25 +104,45 @@ fn room_tags_of_every_sample_stand_off_the_axes() {
                 continue;
             }
             let c = with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap();
-            let axes: Vec<([f64; 2], [f64; 2])> = c
+            let segs: Vec<S> = c
                 .drawing
                 .marks
                 .iter()
                 .filter_map(|(_, x)| match x {
-                    Mark::Line { pts, closed: false, layer, .. } if *layer == GRID => Some(pts.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()),
+                    Mark::Line { pts, closed: false, layer, .. } if *layer == GRID || *layer == TAGS => Some(pts.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()),
                     _ => None,
                 })
                 .flatten()
+                .filter(|(a, b)| (b[0] - a[0]).hypot(b[1] - a[1]) > 1e-6)
                 .collect();
             for (_, x) in &c.drawing.marks {
                 let Mark::Text { pos, h, rot, s: t, layer } = x else { continue };
-                // room tags: words with an area, the door and window marks are short
+                // room tags: their lines have words and areas, door and window marks are one word
                 if *layer != TAGS || !t.chars().any(char::is_whitespace) {
                     continue;
                 }
                 let q = text_corners(*pos, *h, *rot, t);
-                let b = q.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]);
-                if axes.iter().any(|(a, e)| super::set::clip_seg(*a, *e, [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some()) {
+                let b = q.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| [b[0].min(p[0]) - 1.0, b[1].min(p[1]) - 1.0, b[2].max(p[0]) + 1.0, b[3].max(p[1]) + 1.0]);
+                let ctr = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+                let near: Vec<&S> = segs.iter().filter(|(a, e)| super::set::clip_seg(*a, *e, [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some()).collect();
+                // the side of the centre a piece lies on, along its own line, and its offset across
+                let along = |(a, e): &S| {
+                    let l = (e[0] - a[0]).hypot(e[1] - a[1]);
+                    let d = [(e[0] - a[0]) / l, (e[1] - a[1]) / l];
+                    let off = (ctr[0] - a[0]) * -d[1] + (ctr[1] - a[1]) * d[0];
+                    let mid = ((a[0] + e[0]) / 2.0 - ctr[0]) * d[0] + ((a[1] + e[1]) / 2.0 - ctr[1]) * d[1];
+                    (d, off, mid)
+                };
+                let through = near.iter().any(|x| {
+                    let (d, off, mid) = along(x);
+                    // one piece across the whole box, or two pieces of one line on both sides
+                    super::set::clip_seg(x.0, x.1, [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some_and(|(t0, t1)| t0 > 0.0 && t1 < 1.0)
+                        || near.iter().any(|y| {
+                            let (e, o2, m2) = along(y);
+                            (d[0] * e[1] - d[1] * e[0]).abs() < 1e-3 && ((off - o2 * (d[0] * e[0] + d[1] * e[1])).abs() < 0.1) && mid * m2 * (d[0] * e[0] + d[1] * e[1]) < 0.0
+                        })
+                });
+                if through {
                     bad.push(format!("{} {k}: {t}", s.key()));
                 }
             }
