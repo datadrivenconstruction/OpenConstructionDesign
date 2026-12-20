@@ -898,6 +898,7 @@ pub fn edges_between(b: &Body, t1: u32, t2: u32, tol: f64) -> R<Vec<Edge>> {
         let long = if (kx.0 - ky.0).abs() <= tol { std::cmp::Ordering::Equal } else { ky.0.total_cmp(&kx.0) };
         long.then(kx.1.total_cmp(&ky.1)).then(kx.2.total_cmp(&ky.2)).then(kx.3.total_cmp(&ky.3))
     });
+    out.truncate(1);
     if out.is_empty() {
         return Err(MassError::NoEdge(t1, t2));
     }
