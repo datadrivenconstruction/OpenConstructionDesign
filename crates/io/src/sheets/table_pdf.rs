@@ -45,7 +45,8 @@ fn text(x: f64, y: f64, h: f64, s: &str, rgb: [u8; 3]) -> Item {
 
 /// `s` cut with an ellipsis to fit `w` mm.
 fn fit(s: &str, h: f64, w: f64) -> String {
-    if text_width(s, h) <= w {
+    // the width was built from this very measure: rounding must not cut the widest text
+    if text_width(s, h) <= w + 1e-6 {
         return s.to_string();
     }
     let mut out: String = s.to_string();
@@ -217,5 +218,7 @@ mod tests {
         let s = fit("a very long text that cannot fit", 3.0, 20.0);
         assert!(s.ends_with('\u{2026}') && text_width(&s, 3.0) <= 20.0 + 1e-6, "{s}");
         assert_eq!(fit("ok", 3.0, 20.0), "ok");
+        let exact = text_width("Length, mm", 3.0);
+        assert_eq!(fit("Length, mm", 3.0, exact + 2.4 - 2.4), "Length, mm", "the column made for a text holds it");
     }
 }
