@@ -1,6 +1,6 @@
 # واجهة المحرر
 @tags واجهة, شريط, متصفح المشروع, خصائص, تبويبات, لوحات, تخطيط, interface, ribbon
-@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings
+@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings ui.ribbon.toggle ui.bar.status
 @commands app.help panel.browser panel.properties panel.issues view.goto view.next view.close view.tabs view.tile view.sync_sel view.section_here mgr.settings
 @see getting_started workspaces shortcuts command_palette
 
@@ -27,3 +27,4 @@
 ## tips
 - لا تتذكر أين يوجد أمر؟ اضغط `Ctrl+K` واكتب أي كلمة من اسمه.
 - إعدادات اللغة والسمة والكثافة في [[cmd:mgr.settings]] (`Ctrl+,`).
+- مرّر المؤشر فوق أداة أو لوحة أو حقل أو ضع التركيز عليه ثم اضغط `F1` لفتح مساعدته؛ ويفعل زر `?` في رأس اللوحة الشيء نفسه. تُختار كثافة الواجهة (مضغوطة، عادية، مريحة، للمس) من الإعدادات، وتبدأ جولة الواجهة من نافذة المساعدة.

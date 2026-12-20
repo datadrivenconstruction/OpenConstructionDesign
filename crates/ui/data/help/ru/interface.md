@@ -1,6 +1,6 @@
 # Интерфейс редактора
 @tags интерфейс, лента, браузер проекта, свойства, вкладки, панели, interface, ribbon
-@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings
+@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings ui.ribbon.toggle ui.bar.status
 @commands app.help panel.browser panel.properties panel.issues view.goto view.next view.close view.tabs view.tile view.sync_sel view.section_here mgr.settings
 @see getting_started workspaces shortcuts command_palette
 
@@ -27,3 +27,4 @@
 ## tips
 - Не помните, где команда? Нажмите `Ctrl+K` и введите любое слово её названия.
 - Язык, тема и плотность настраиваются в [[cmd:mgr.settings]] (`Ctrl+,`).
+- Наведите курсор или поставьте фокус на инструмент, панель или поле и нажмите `F1`, чтобы открыть справку; кнопка `?` в заголовке панели делает то же. Плотность интерфейса (компактная, обычная, удобная, сенсорная) выбирается в настройках, а обзор интерфейса запускается из окна справки.

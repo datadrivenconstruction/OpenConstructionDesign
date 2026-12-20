@@ -39,9 +39,37 @@ fn ready(mode: Mode, density: Density) -> (egui::Context, Theme) {
 }
 
 #[test]
+fn control_height_is_set_by_density_in_points_at_any_os_scale() {
+    let mut heights = vec![];
+    for density in [Density::Dense, Density::Compact, Density::Comfortable, Density::Touch] {
+        let mut per_scale = vec![];
+        for ppp in [1.0f32, 1.5, 2.0] {
+            let (ctx, th) = ready(Mode::Light, density);
+            ctx.set_pixels_per_point(ppp);
+            let mut h = 0.0;
+            for _ in 0..2 {
+                let _ = ctx.run(Default::default(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        h = Button::primary("OK").show(ui, &th).rect.height();
+                    });
+                });
+            }
+            per_scale.push(h);
+        }
+        assert!(
+            per_scale.windows(2).all(|w| (w[0] - w[1]).abs() < 0.6),
+            "{density:?}: height changes with the system scale {per_scale:?}"
+        );
+        heights.push(per_scale[0]);
+    }
+    assert!(heights.windows(2).all(|w| w[0] < w[1]), "denser must be lower: {heights:?}");
+    assert!(heights[3] >= 40.0, "touch target {heights:?}");
+}
+
+#[test]
 fn all_widgets_draw_in_every_theme_and_density() {
     for mode in [Mode::Light, Mode::Dark] {
-        for density in [Density::Compact, Density::Comfortable] {
+        for density in [Density::Compact, Density::Comfortable, Density::Touch] {
             let (ctx, th) = ready(mode, density);
             let mut buf = String::from(fx("kt_text"));
             let mut num = 1234.5;
@@ -1279,4 +1307,23 @@ fn icon_buttons_are_named_buttons() {
         assert_eq!(n.role(), egui::accesskit::Role::Button, "{name}");
         assert_eq!(n.is_disabled(), name == "Split", "{name}");
     }
+}
+
+#[test]
+fn the_ribbon_band_grows_from_the_touch_density_only() {
+    use crate::theme::ribbon as k;
+    for density in [Density::Dense, Density::Compact, Density::Comfortable] {
+        let th = Theme::new(Mode::Light, density);
+        assert_eq!(ribbon::band_extra(&th), 0.0, "{density:?}");
+        assert_eq!(ribbon_layout::Metrics::for_theme(&th), ribbon_layout::Metrics::default());
+    }
+    let th = Theme::new(Mode::Light, Density::Touch);
+    let m = ribbon_layout::Metrics::for_theme(&th);
+    assert_eq!(m.row_h, th.d().control_sm, "rows are the small control height of the density");
+    assert_eq!(m.band_h, m.row_h * k::ROWS as f32);
+    assert_eq!(ribbon::band_extra(&th), m.band_h - k::BAND_H);
+    let mut r = ribbon::Ribbon::default();
+    let flat = r.body_height(crate::theme::Width::Full);
+    r.band_extra = ribbon::band_extra(&th);
+    assert_eq!(r.body_height(crate::theme::Width::Full), flat + m.band_h - k::BAND_H);
 }
