@@ -135,6 +135,7 @@ fn units_count_every_apartment_once() {
 #[test]
 fn mixing_a_storey_keeps_the_rest_and_passes_the_gates() {
     let mut done = vec![];
+    let mut why = vec![];
     for name in SAMPLES {
         let v = sample(name);
         let s = parse_spec(&v).unwrap();
@@ -145,7 +146,13 @@ fn mixing_a_storey_keeps_the_rest_and_passes_the_gates() {
                 if a.strategy == b.strategy || a.project.storeys.get(1) == b.project.storeys.get(1) {
                     continue;
                 }
-                let Ok(x) = mix(a, b, 1) else { continue };
+                let x = match mix(a, b, 1) {
+                    Ok(x) => x,
+                    Err(e) => {
+                        why.push(format!("{name} {}+{}: {e}", a.strategy.id, b.strategy.id));
+                        continue;
+                    }
+                };
                 assert_eq!(x.project.storeys[1], b.project.storeys[1]);
                 assert_eq!(x.project.storeys[0], a.project.storeys[0]);
                 assert!(check_project(&a.spec, &x.project).passed());
@@ -160,7 +167,7 @@ fn mixing_a_storey_keeps_the_rest_and_passes_the_gates() {
         let e = mix(&built[0], &o, 0).unwrap_err();
         assert!(e.contains("slab") || e.contains("core"), "{e}");
     }
-    assert!(!done.is_empty(), "no sample has two strategies that share a slab and core on storey 1");
+    assert!(!done.is_empty(), "no sample has two strategies that share a slab and core on storey 1: {why:#?}");
     println!("mixed: {done:?}");
 }
 
