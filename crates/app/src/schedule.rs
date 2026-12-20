@@ -431,6 +431,38 @@ pub fn build_building_in(ed: &Editor, cat: Cat, lang: Lang) -> Table {
     build_scoped(ed, cat, lang, true)
 }
 
+/// One table of every level, lowest first: a file lists the whole building, not the level the
+/// editor happens to stand on. The editor is back on its own level afterwards.
+pub fn build_all_levels(ed: &mut Editor, cat: Cat, lang: Lang) -> Table {
+    let home = ed.level;
+    let ids: Vec<i64> = ed.levels().iter().map(|l| l.0).collect();
+    let mut all: Option<Table> = None;
+    let mut seen = std::collections::HashSet::new();
+    for id in ids {
+        ed.set_level(id);
+        let t = build_scoped(ed, cat, lang, false);
+        match all.as_mut() {
+            None => {
+                seen.extend(t.rows.iter().map(|r| (r.id, r.sub)));
+                all = Some(t);
+            }
+            Some(a) => {
+                // an element without a level (terrain) shows on every level: listed once
+                for (i, r) in t.rows.into_iter().enumerate() {
+                    if seen.insert((r.id, r.sub)) {
+                        if let Some(p) = t.row_phase.get(i) {
+                            a.row_phase.push(p.clone());
+                        }
+                        a.rows.push(r);
+                    }
+                }
+            }
+        }
+    }
+    ed.set_level(home);
+    all.unwrap_or_else(|| build_scoped(ed, cat, lang, false))
+}
+
 fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
     use Edit as E;
     use Kind as K;

@@ -62,6 +62,7 @@ pub const HANDLERS: [(&str, Handler); 106] = [
     ("set_value_source", super::modify_cmds::set_value_source),
     ("set_georef", super::modify_cmds::set_georef),
     ("set_project_units", super::modify_cmds::set_project_units),
+    ("set_display_units", super::modify_cmds::set_display_units),
     ("insert_mep_fitting", super::modify_cmds::insert_mep_fitting),
     ("edit_circuit", super::modify_cmds::edit_circuit),
     ("set_view_visibility", super::view_cmds::set_view_visibility),

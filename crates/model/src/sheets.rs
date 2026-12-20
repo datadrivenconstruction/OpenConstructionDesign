@@ -88,11 +88,12 @@ pub(crate) const OWNED: [&str; 5] = [
 ];
 
 /// Paper formats (sizes are in the ddc-io sheet data).
-pub const PAPERS: [&str; 10] = [
-    "A0", "A1", "A2", "A3", "A4", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E",
+pub const PAPERS: [&str; 15] = [
+    "A0", "A1", "A2", "A3", "A4", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C",
+    "ARCH D", "ARCH E",
 ];
 /// Title-block profiles.
-pub const STANDARDS: [&str; 2] = ["iso", "gost"];
+pub const STANDARDS: [&str; 3] = ["iso", "gost", "us"];
 /// Selectable scales (denominators of 1:N).
 pub const SCALES: [f64; 14] = [
     1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0, 250.0, 500.0, 1000.0,
