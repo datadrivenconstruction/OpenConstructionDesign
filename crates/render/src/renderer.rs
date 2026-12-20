@@ -884,9 +884,7 @@ impl MainSet {
                 true,
                 wgpu::PrimitiveTopology::LineList,
                 blend,
-                // no depth write: edges drawn after all faces, so whether one shows never depends on
-                // which other edge was drawn first
-                (false, less_eq),
+                (true, less_eq),
                 none,
             ),
             mp(
@@ -2264,15 +2262,14 @@ impl Renderer {
         }
         self.chunks.draw_opaque(&mut pass, false);
         self.chunks.draw_impostors(&mut pass);
-        // the ground before the edges: they write no depth, so nothing drawn later could tell them apart
-        if q != Quality::Off {
-            pass.set_pipeline(&pipes.ground);
-            pass.draw(0..6, 0..1);
-        }
         pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
         // the drawing aids stay out of a picture
         self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic);
         self.points.draw(&mut pass, key.samples, key.format());
+        if q != Quality::Off {
+            pass.set_pipeline(&pipes.ground);
+            pass.draw(0..6, 0..1);
+        }
         if self.chunks.has_glass() {
             // the realistic HDR glass keeps its sun glint above white (group 2 is bound with `real`)
             let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
