@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Gå med i livesession…",
  "live.title": "Livesession",
  "live.viewer": "Endast visning: dina ändringar delas inte.",
  "live.pending": "Ännu inte bekräftat av servern: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Ångra min senaste ändring",
  "live.selected": "Markerat: {items}",
  "live.holds": "Redigerar: {items}",
- "live.held_by": "{user} redigerar {items}"
+ "live.held_by": "{user} redigerar {items}",
+ "live.join.title": "Gå med i livesession",
+ "live.join.address": "Server",
+ "live.join.address_hint": "värd:port",
+ "live.join.token": "Åtkomsttoken",
+ "live.join.name": "Ditt namn",
+ "live.join.color": "Din färg",
+ "live.join.go": "Gå med",
+ "live.join.failed": "Kunde inte gå med: {why}",
+ "live.join.no_address": "Serveradressen hittades inte",
+ "live.join.no_name": "Ange ditt namn"
 }

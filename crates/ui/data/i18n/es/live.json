@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Unirse a sesión en vivo…",
  "live.title": "Sesión en vivo",
  "live.viewer": "Solo lectura: sus cambios no se comparten.",
  "live.pending": "Aún sin confirmar por el servidor: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Deshacer mi último cambio",
  "live.selected": "Seleccionado: {items}",
  "live.holds": "Editando: {items}",
- "live.held_by": "{user} está editando {items}"
+ "live.held_by": "{user} está editando {items}",
+ "live.join.title": "Unirse a sesión en vivo",
+ "live.join.address": "Servidor",
+ "live.join.address_hint": "host:puerto",
+ "live.join.token": "Token de acceso",
+ "live.join.name": "Su nombre",
+ "live.join.color": "Su color",
+ "live.join.go": "Unirse",
+ "live.join.failed": "No se pudo unir: {why}",
+ "live.join.no_address": "No se encontró la dirección del servidor",
+ "live.join.no_name": "Escriba su nombre"
 }

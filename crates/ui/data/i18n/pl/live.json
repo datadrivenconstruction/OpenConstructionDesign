@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Dołącz do sesji na żywo…",
  "live.title": "Sesja na żywo",
  "live.viewer": "Tylko podgląd: Twoje zmiany nie są udostępniane.",
  "live.pending": "Jeszcze niepotwierdzone przez serwer: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Cofnij moją ostatnią zmianę",
  "live.selected": "Zaznaczono: {items}",
  "live.holds": "Edytuje: {items}",
- "live.held_by": "{user} edytuje {items}"
+ "live.held_by": "{user} edytuje {items}",
+ "live.join.title": "Dołącz do sesji na żywo",
+ "live.join.address": "Serwer",
+ "live.join.address_hint": "host:port",
+ "live.join.token": "Token dostępu",
+ "live.join.name": "Twoje imię",
+ "live.join.color": "Twój kolor",
+ "live.join.go": "Dołącz",
+ "live.join.failed": "Nie udało się dołączyć: {why}",
+ "live.join.no_address": "Nie znaleziono adresu serwera",
+ "live.join.no_name": "Wpisz imię"
 }

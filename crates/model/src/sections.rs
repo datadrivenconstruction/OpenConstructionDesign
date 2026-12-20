@@ -367,6 +367,24 @@ impl Model {
         self.plan_bbox_but(&std::collections::HashSet::new())
     }
 
+    /// Plan outlines (x, y rings) of the scene solids of each `(table, id)` asked for, in the
+    /// order asked; an element without a solid in the scene (a level, a note) gets none.
+    pub fn plan_outlines(&self, keys: &[(&str, i64)]) -> Result<Vec<Vec<Vec<[f64; 2]>>>, Error> {
+        let mut out = vec![Vec::new(); keys.len()];
+        if keys.is_empty() {
+            return Ok(out);
+        }
+        let sc = self.scene()?;
+        for (p, (el, _, t)) in sc.prisms.iter().zip(&sc.meta) {
+            for (i, (kt, kid)) in keys.iter().enumerate() {
+                if kt == t && kid == el {
+                    out[i].extend(p.rings.iter().map(|r| r.iter().map(|q| [q.x, q.y]).collect::<Vec<_>>()));
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// [`Model::plan_bbox`] of the building: without its site elements ([`Model::site_elements`]).
     pub fn building_bbox(&self) -> Result<Option<[f64; 4]>, Error> {
         self.plan_bbox_but(&self.site_elements()?)

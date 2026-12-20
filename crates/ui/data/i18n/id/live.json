@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Gabung sesi langsung…",
  "live.title": "Sesi langsung",
  "live.viewer": "Hanya lihat: suntingan Anda tidak dibagikan.",
  "live.pending": "Belum dikonfirmasi server: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Urungkan suntingan terakhir saya",
  "live.selected": "Dipilih: {items}",
  "live.holds": "Menyunting: {items}",
- "live.held_by": "{user} sedang menyunting {items}"
+ "live.held_by": "{user} sedang menyunting {items}",
+ "live.join.title": "Gabung sesi langsung",
+ "live.join.address": "Server",
+ "live.join.address_hint": "host:port",
+ "live.join.token": "Token akses",
+ "live.join.name": "Nama Anda",
+ "live.join.color": "Warna Anda",
+ "live.join.go": "Gabung",
+ "live.join.failed": "Tidak dapat bergabung: {why}",
+ "live.join.no_address": "Alamat server tidak ditemukan",
+ "live.join.no_name": "Masukkan nama Anda"
 }

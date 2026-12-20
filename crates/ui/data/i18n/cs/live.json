@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Připojit se k živé relaci…",
  "live.title": "Živá relace",
  "live.viewer": "Jen prohlížení: vaše úpravy se nesdílejí.",
  "live.pending": "Server zatím nepotvrdil: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Vrátit mou poslední úpravu",
  "live.selected": "Vybráno: {items}",
  "live.holds": "Upravuje: {items}",
- "live.held_by": "{user} upravuje {items}"
+ "live.held_by": "{user} upravuje {items}",
+ "live.join.title": "Připojit se k živé relaci",
+ "live.join.address": "Server",
+ "live.join.address_hint": "hostitel:port",
+ "live.join.token": "Přístupový token",
+ "live.join.name": "Vaše jméno",
+ "live.join.color": "Vaše barva",
+ "live.join.go": "Připojit",
+ "live.join.failed": "Připojení se nezdařilo: {why}",
+ "live.join.no_address": "Adresa serveru nebyla nalezena",
+ "live.join.no_name": "Zadejte jméno"
 }

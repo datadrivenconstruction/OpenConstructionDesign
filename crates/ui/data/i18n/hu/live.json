@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Csatlakozás élő munkamenethez…",
  "live.title": "Élő munkamenet",
  "live.viewer": "Csak megtekintés: a módosításai nincsenek megosztva.",
  "live.pending": "A szerver még nem erősítette meg: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Utolsó módosításom visszavonása",
  "live.selected": "Kijelölve: {items}",
  "live.holds": "Szerkeszti: {items}",
- "live.held_by": "{user} szerkeszti: {items}"
+ "live.held_by": "{user} szerkeszti: {items}",
+ "live.join.title": "Csatlakozás élő munkamenethez",
+ "live.join.address": "Szerver",
+ "live.join.address_hint": "gazdagép:port",
+ "live.join.token": "Hozzáférési token",
+ "live.join.name": "Az Ön neve",
+ "live.join.color": "Az Ön színe",
+ "live.join.go": "Csatlakozás",
+ "live.join.failed": "Nem sikerült csatlakozni: {why}",
+ "live.join.no_address": "A szerver címe nem található",
+ "live.join.no_name": "Adja meg a nevét"
 }

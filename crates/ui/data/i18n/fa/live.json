@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "پیوستن به جلسه زنده…",
  "live.title": "جلسه زنده",
  "live.viewer": "فقط مشاهده: ویرایش‌های شما به اشتراک گذاشته نمی‌شود.",
  "live.pending": "هنوز توسط سرور تأیید نشده: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "واگرد آخرین ویرایش من",
  "live.selected": "انتخاب‌شده: {items}",
  "live.holds": "در حال ویرایش: {items}",
- "live.held_by": "{user} در حال ویرایش {items}"
+ "live.held_by": "{user} در حال ویرایش {items}",
+ "live.join.title": "پیوستن به جلسه زنده",
+ "live.join.address": "سرور",
+ "live.join.address_hint": "میزبان:درگاه",
+ "live.join.token": "توکن دسترسی",
+ "live.join.name": "نام شما",
+ "live.join.color": "رنگ شما",
+ "live.join.go": "پیوستن",
+ "live.join.failed": "پیوستن ممکن نشد: {why}",
+ "live.join.no_address": "نشانی سرور پیدا نشد",
+ "live.join.no_name": "نام خود را وارد کنید"
 }

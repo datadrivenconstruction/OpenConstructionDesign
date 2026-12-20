@@ -39,7 +39,13 @@ pub enum Up<E> {
     Submit { local: u64, claims: Vec<String>, env: E },
     Release { claims: Vec<String> },
     /// Cursor and selection; relayed to the others, never sequenced.
-    Presence { cursor: [f64; 3], selection: Vec<String> },
+    Presence {
+        cursor: [f64; 3],
+        selection: Vec<String>,
+        /// Colour slot the person chose; none: derived from the name.
+        #[serde(default)]
+        color: Option<u32>,
+    },
 }
 
 /// Relay → peer.
@@ -49,7 +55,13 @@ pub enum Down<E> {
     Welcome { role: Role, top: u64 },
     Seq { seq: u64, user: String, local: u64, env: E },
     Refused { local: u64, reason: String },
-    Presence { user: String, cursor: [f64; 3], selection: Vec<String> },
+    Presence {
+        user: String,
+        cursor: [f64; 3],
+        selection: Vec<String>,
+        #[serde(default)]
+        color: Option<u32>,
+    },
     /// Claims changed: element key → user, all current claims.
     Claims { held: BTreeMap<String, String> },
     Left { user: String },
@@ -147,8 +159,8 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
                     h.claims();
                 }
             }
-            Up::Presence { cursor, selection } => {
-                let d = Down::Presence { user: user.clone(), cursor, selection };
+            Up::Presence { cursor, selection, color } => {
+                let d = Down::Presence { user: user.clone(), cursor, selection, color };
                 h.broadcast(&d, Some(id));
             }
         }

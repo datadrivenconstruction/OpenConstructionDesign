@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Alătură-te sesiunii live…",
  "live.title": "Sesiune live",
  "live.viewer": "Doar vizualizare: modificările dvs. nu sunt partajate.",
  "live.pending": "Încă neconfirmat de server: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Anulează ultima mea modificare",
  "live.selected": "Selectat: {items}",
  "live.holds": "Editează: {items}",
- "live.held_by": "{user} editează {items}"
+ "live.held_by": "{user} editează {items}",
+ "live.join.title": "Alătură-te sesiunii live",
+ "live.join.address": "Server",
+ "live.join.address_hint": "gazdă:port",
+ "live.join.token": "Token de acces",
+ "live.join.name": "Numele dvs.",
+ "live.join.color": "Culoarea dvs.",
+ "live.join.go": "Alătură-te",
+ "live.join.failed": "Nu s-a putut alătura: {why}",
+ "live.join.no_address": "Adresa serverului nu a fost găsită",
+ "live.join.no_name": "Introduceți numele"
 }

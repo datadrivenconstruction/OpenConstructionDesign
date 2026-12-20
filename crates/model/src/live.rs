@@ -83,6 +83,10 @@ pub struct Peer {
     pub presence: BTreeMap<String, ([f64; 3], Vec<String>)>,
     /// Element key → user holding it.
     pub claims: BTreeMap<String, String>,
+    /// Colour slots people chose (sent with their presence).
+    pub colors: BTreeMap<String, u32>,
+    /// Own chosen colour slot, sent with every presence frame.
+    pub color: Option<u32>,
     /// Ordered entries after `base` (the `since` this peer joined with).
     log: Vec<Entry>,
     base: u64,
@@ -118,6 +122,8 @@ impl Peer {
                 refused: Vec::new(),
                 presence: BTreeMap::new(),
                 claims: BTreeMap::new(),
+                colors: BTreeMap::new(),
+                color: None,
                 log: Vec::new(),
                 base: since,
                 undo_sent: Vec::new(),
@@ -230,7 +236,7 @@ impl Peer {
     }
 
     pub fn presence(&mut self, cursor: [f64; 3], selection: Vec<String>) -> Result<(), String> {
-        write_up(&mut self.out, &Up::Presence { cursor, selection })
+        write_up(&mut self.out, &Up::Presence { cursor, selection, color: self.color })
     }
 
     /// Applies everything received, waiting up to `wait` until seq `until` has been applied.
@@ -274,7 +280,11 @@ impl Peer {
                     }
                     self.refused.push((local, reason));
                 }
-                Down::Presence { user, cursor, selection } => {
+                Down::Presence { user, cursor, selection, color } => {
+                    match color {
+                        Some(c) => self.colors.insert(user.clone(), c),
+                        None => self.colors.remove(&user),
+                    };
                     self.presence.insert(user, (cursor, selection));
                 }
                 Down::Claims { held } => self.claims = held,

@@ -38,6 +38,22 @@ fn wall(level: i64, a: (f64, f64), b: (f64, f64)) -> Envelope {
     e
 }
 
+fn wall_y(app: &EditorApp, id: i64) -> Option<f64> {
+    app.ed.model.sql().query_row("SELECT ay FROM wall WHERE id=?1 AND ay=\"by\"", [id], |r| r.get(0)).ok()
+}
+
+fn level_env(name: &str, z: f64) -> Envelope {
+    let mut e = Envelope::new(Actor::User, "level");
+    e.groups.push(Group {
+        id: 1,
+        title: "Levels".into(),
+        ops: vec![Op::Level(ddc_ops::LevelOp::Create { slot: 1, name: name.into(), elevation: Len::m(z) })],
+        depends_on: vec![],
+        why: String::new(),
+    });
+    e
+}
+
 fn render(rs: &crate::RenderState, app: &mut EditorApp, size: (u32, u32)) -> Vec<u8> {
     let ctx = egui::Context::default();
     crate::shot::frame(rs, &ctx, size, 1.0, 8, None, |c, _| app.ui(c, Some(rs)))
@@ -70,28 +86,52 @@ fn live_shots() {
         vec![((8.0, 6.0), (0.0, 6.0)), ((0.0, 6.0), (0.0, 0.0))],
     ];
     let mut sent = 0;
-    let holds = ["wall:south", "wall:north"];
-    for ((app, walls), hold) in apps.iter_mut().zip(plan.iter()).zip(holds) {
-        for (i, (a, b)) in walls.iter().enumerate() {
+    for (app, walls) in apps.iter_mut().zip(plan.iter()) {
+        for (a, b) in walls {
             let live = app.collab.live.live.as_mut().unwrap();
-            let claims: &[&str] = if i == 0 { &[hold] } else { &[] };
-            live.edit(&mut app.ed, &wall(level, *a, *b), claims).unwrap();
+            live.edit(&mut app.ed, &wall(level, *a, *b), &[]).unwrap();
             sent += 1;
         }
     }
-    let cursors = [([7.0, 1.0, 0.0], "wall:south"), ([1.0, 5.0, 0.0], "wall:north")];
-    for (app, (c, sel)) in apps.iter_mut().zip(cursors) {
-        crate::collab::live_win::session(app).unwrap().show(c, vec![sel.into()]).unwrap();
+    for app in apps.iter_mut() {
+        let live = app.collab.live.live.as_mut().unwrap();
+        live.tick(&mut app.ed, sent, Duration::from_secs(20)).unwrap();
     }
+    // each holds one wall (south for Ana, north for Ben) with an edit that names it
+    let ids: Vec<i64> = {
+        let db = apps[0].ed.model.sql();
+        let mut st = db.prepare("SELECT id FROM wall ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(ids.len(), 4);
+    let south = ids.iter().copied().find(|id| wall_y(&apps[0], *id) == Some(0.0)).unwrap();
+    let north = ids.iter().copied().find(|id| wall_y(&apps[0], *id) == Some(6.0)).unwrap();
+    for ((app, held), (z, name)) in apps.iter_mut().zip([south, north]).zip([(3.0, "Upper"), (6.0, "Roof")]) {
+        let key = format!("wall:{held}");
+        let live = app.collab.live.live.as_mut().unwrap();
+        live.edit(&mut app.ed, &level_env(name, z), &[key.as_str()]).unwrap();
+        sent += 1;
+        app.ed.selection = vec![crate::editor::Sel::Wall(held)];
+    }
+    let cursors = [(7.0, 1.0), (1.0, 5.0)];
     for app in apps.iter_mut() {
         let live = app.collab.live.live.as_mut().unwrap();
         live.tick(&mut app.ed, sent, Duration::from_secs(20)).unwrap();
         assert_eq!((live.applied(), live.pending()), (sent, 0));
     }
-    std::thread::sleep(Duration::from_millis(300));
+    // frames send each own cursor and selection; a few rounds let both sides hear the other
     let size = (1440u32, 900u32);
+    for _ in 0..4 {
+        for (app, c) in apps.iter_mut().zip(cursors) {
+            app.plan.fit(&app.ed);
+            render(&rs, app, size);
+            app.plan.cursor = Some(ddc_geom::v2(c.0, c.1));
+            render(&rs, app, size);
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    std::thread::sleep(Duration::from_millis(300));
     for (app, name) in apps.iter_mut().zip(["ana", "ben"]) {
-        app.plan.fit(&app.ed);
         render(&rs, app, size);
         let px = render(&rs, app, size);
         crate::shot::save_png(&dir.join(format!("live-{name}.png")), size, &px).unwrap();
@@ -99,4 +139,6 @@ fn live_shots() {
     let walls = |app: &EditorApp| app.ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get::<_, i64>(0)).unwrap();
     assert_eq!(walls(&apps[0]), 4);
     assert_eq!(walls(&apps[1]), 4);
+    assert!(!crate::collab::live_win::held_outline(&apps[0], &format!("wall:{north}")).is_empty());
+    assert!(!crate::collab::live_win::held_outline(&apps[1], &format!("wall:{south}")).is_empty());
 }

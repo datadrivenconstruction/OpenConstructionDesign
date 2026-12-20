@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Deelnemen aan livesessie…",
  "live.title": "Livesessie",
  "live.viewer": "Alleen bekijken: je wijzigingen worden niet gedeeld.",
  "live.pending": "Nog niet bevestigd door de server: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Mijn laatste wijziging ongedaan maken",
  "live.selected": "Geselecteerd: {items}",
  "live.holds": "Bewerkt: {items}",
- "live.held_by": "{user} bewerkt {items}"
+ "live.held_by": "{user} bewerkt {items}",
+ "live.join.title": "Deelnemen aan livesessie",
+ "live.join.address": "Server",
+ "live.join.address_hint": "host:poort",
+ "live.join.token": "Toegangstoken",
+ "live.join.name": "Je naam",
+ "live.join.color": "Je kleur",
+ "live.join.go": "Deelnemen",
+ "live.join.failed": "Deelnemen mislukt: {why}",
+ "live.join.no_address": "Serveradres niet gevonden",
+ "live.join.no_name": "Voer je naam in"
 }

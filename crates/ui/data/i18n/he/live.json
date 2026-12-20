@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "הצטרפות לסשן חי…",
  "live.title": "סשן חי",
  "live.viewer": "צפייה בלבד: העריכות שלך לא משותפות.",
  "live.pending": "טרם אושר על ידי השרת: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "בטל את העריכה האחרונה שלי",
  "live.selected": "נבחר: {items}",
  "live.holds": "עורך: {items}",
- "live.held_by": "{user} עורך את {items}"
+ "live.held_by": "{user} עורך את {items}",
+ "live.join.title": "הצטרפות לסשן חי",
+ "live.join.address": "שרת",
+ "live.join.address_hint": "מארח:פורט",
+ "live.join.token": "אסימון גישה",
+ "live.join.name": "השם שלך",
+ "live.join.color": "הצבע שלך",
+ "live.join.go": "הצטרפות",
+ "live.join.failed": "לא ניתן להצטרף: {why}",
+ "live.join.no_address": "כתובת השרת לא נמצאה",
+ "live.join.no_name": "הזן את שמך"
 }

@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Jonli seansga qo‘shilish…",
  "live.title": "Jonli seans",
  "live.viewer": "Faqat ko‘rish: tahrirlaringiz ulashilmaydi.",
  "live.pending": "Server hali tasdiqlamadi: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Oxirgi tahririmni bekor qilish",
  "live.selected": "Tanlangan: {items}",
  "live.holds": "Tahrirlamoqda: {items}",
- "live.held_by": "{user} tahrirlamoqda: {items}"
+ "live.held_by": "{user} tahrirlamoqda: {items}",
+ "live.join.title": "Jonli seansga qo‘shilish",
+ "live.join.address": "Server",
+ "live.join.address_hint": "xost:port",
+ "live.join.token": "Kirish tokeni",
+ "live.join.name": "Ismingiz",
+ "live.join.color": "Rangingiz",
+ "live.join.go": "Qo‘shilish",
+ "live.join.failed": "Qo‘shilib bo‘lmadi: {why}",
+ "live.join.no_address": "Server manzili topilmadi",
+ "live.join.no_name": "Ismingizni kiriting"
 }

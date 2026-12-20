@@ -78,6 +78,15 @@ impl Live {
         Ok(self.peer.undo_mine()?.is_some())
     }
 
+    /// Colour slot shown to the others (sent with the next presence); none: from the name.
+    pub fn set_color(&mut self, slot: Option<u32>) {
+        self.peer.color = slot;
+    }
+
+    pub fn user(&self) -> &str {
+        &self.user
+    }
+
     pub fn show(&mut self, cursor: [f64; 3], selection: Vec<String>) -> Result<(), String> {
         self.peer.presence(cursor, selection)
     }
@@ -108,7 +117,7 @@ impl Live {
                 let (cursor, selection) = self.peer.presence.get(n).cloned().unwrap_or_default();
                 Person {
                     user: n.into(),
-                    slot: color_slot(n, slots),
+                    slot: self.peer.colors.get(n).map_or_else(|| color_slot(n, slots), |c| *c as usize % slots.max(1)),
                     cursor,
                     selection,
                     claims: held.get(n).cloned().unwrap_or_default(),

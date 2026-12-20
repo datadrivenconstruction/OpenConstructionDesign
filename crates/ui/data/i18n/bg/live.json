@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Присъединяване към сесия на живо…",
  "live.title": "Сесия на живо",
  "live.viewer": "Само преглед: промените ви не се споделят.",
  "live.pending": "Още непотвърдено от сървъра: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Отмени последната ми промяна",
  "live.selected": "Избрано: {items}",
  "live.holds": "Редактира: {items}",
- "live.held_by": "{user} редактира {items}"
+ "live.held_by": "{user} редактира {items}",
+ "live.join.title": "Присъединяване към сесия на живо",
+ "live.join.address": "Сървър",
+ "live.join.address_hint": "хост:порт",
+ "live.join.token": "Токен за достъп",
+ "live.join.name": "Вашето име",
+ "live.join.color": "Вашият цвят",
+ "live.join.go": "Присъединяване",
+ "live.join.failed": "Неуспешно присъединяване: {why}",
+ "live.join.no_address": "Адресът на сървъра не е намерен",
+ "live.join.no_name": "Въведете име"
 }

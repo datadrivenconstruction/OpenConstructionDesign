@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "ライブセッションに参加…",
  "live.title": "ライブセッション",
  "live.viewer": "閲覧のみ：編集は共有されません。",
  "live.pending": "サーバー未確認：{n}",
@@ -7,5 +8,15 @@
  "live.undo": "自分の最後の編集を元に戻す",
  "live.selected": "選択中：{items}",
  "live.holds": "編集中：{items}",
- "live.held_by": "{user} が {items} を編集中"
+ "live.held_by": "{user} が {items} を編集中",
+ "live.join.title": "ライブセッションに参加",
+ "live.join.address": "サーバー",
+ "live.join.address_hint": "ホスト:ポート",
+ "live.join.token": "アクセストークン",
+ "live.join.name": "名前",
+ "live.join.color": "色",
+ "live.join.go": "参加",
+ "live.join.failed": "参加できませんでした：{why}",
+ "live.join.no_address": "サーバーのアドレスが見つかりません",
+ "live.join.no_name": "名前を入力してください"
 }

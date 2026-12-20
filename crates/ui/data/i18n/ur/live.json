@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "لائیو سیشن میں شامل ہوں…",
  "live.title": "لائیو سیشن",
  "live.viewer": "صرف دیکھنا: آپ کی ترامیم شیئر نہیں ہوتیں۔",
  "live.pending": "سرور نے ابھی تصدیق نہیں کی: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "میری آخری ترمیم واپس لیں",
  "live.selected": "منتخب: {items}",
  "live.holds": "ترمیم کر رہا ہے: {items}",
- "live.held_by": "{user} {items} میں ترمیم کر رہا ہے"
+ "live.held_by": "{user} {items} میں ترمیم کر رہا ہے",
+ "live.join.title": "لائیو سیشن میں شامل ہوں",
+ "live.join.address": "سرور",
+ "live.join.address_hint": "ہوسٹ:پورٹ",
+ "live.join.token": "رسائی ٹوکن",
+ "live.join.name": "آپ کا نام",
+ "live.join.color": "آپ کا رنگ",
+ "live.join.go": "شامل ہوں",
+ "live.join.failed": "شامل نہیں ہو سکے: {why}",
+ "live.join.no_address": "سرور کا پتہ نہیں ملا",
+ "live.join.no_name": "اپنا نام درج کریں"
 }

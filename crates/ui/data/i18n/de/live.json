@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Live-Sitzung beitreten…",
  "live.title": "Live-Sitzung",
  "live.viewer": "Nur Ansicht: Ihre Änderungen werden nicht geteilt.",
  "live.pending": "Vom Server noch nicht bestätigt: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Meine letzte Änderung rückgängig",
  "live.selected": "Ausgewählt: {items}",
  "live.holds": "Bearbeitet: {items}",
- "live.held_by": "{user} bearbeitet {items}"
+ "live.held_by": "{user} bearbeitet {items}",
+ "live.join.title": "Live-Sitzung beitreten",
+ "live.join.address": "Server",
+ "live.join.address_hint": "Host:Port",
+ "live.join.token": "Zugriffstoken",
+ "live.join.name": "Ihr Name",
+ "live.join.color": "Ihre Farbe",
+ "live.join.go": "Beitreten",
+ "live.join.failed": "Beitritt fehlgeschlagen: {why}",
+ "live.join.no_address": "Serveradresse nicht gefunden",
+ "live.join.no_name": "Namen eingeben"
 }

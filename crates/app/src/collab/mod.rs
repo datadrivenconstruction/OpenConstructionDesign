@@ -41,6 +41,7 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("data.compare_version", diff_view::start);
     a.register_command("mgr.design_options", options_win::open);
     a.register_command("file.versions", versions_win::start);
+    a.register_command("data.live_join", live_win::open_join);
 }
 
 /// What a collab window shows right now (read-only view for e2e runs).

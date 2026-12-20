@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Бірлескен сессияға қосылу…",
  "live.title": "Бірлескен сессия",
  "live.viewer": "Тек қарау: өзгерістеріңіз бөлісілмейді.",
  "live.pending": "Сервер әлі растамады: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Соңғы өзгерісімді болдырмау",
  "live.selected": "Таңдалған: {items}",
  "live.holds": "Өңдеп жатыр: {items}",
- "live.held_by": "{user} өңдеп жатыр: {items}"
+ "live.held_by": "{user} өңдеп жатыр: {items}",
+ "live.join.title": "Бірлескен сессияға қосылу",
+ "live.join.address": "Сервер",
+ "live.join.address_hint": "хост:порт",
+ "live.join.token": "Қол жеткізу токені",
+ "live.join.name": "Атыңыз",
+ "live.join.color": "Түсіңіз",
+ "live.join.go": "Қосылу",
+ "live.join.failed": "Қосылу мүмкін болмады: {why}",
+ "live.join.no_address": "Сервер мекенжайы табылмады",
+ "live.join.no_name": "Атыңызды енгізіңіз"
 }

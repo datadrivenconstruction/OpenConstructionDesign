@@ -1,4 +1,5 @@
 {
+ "cmd.data.live_join": "Liitu otseseansiga…",
  "live.title": "Otseseanss",
  "live.viewer": "Ainult vaatamine: sinu muudatusi ei jagata.",
  "live.pending": "Server pole veel kinnitanud: {n}",
@@ -7,5 +8,15 @@
  "live.undo": "Võta minu viimane muudatus tagasi",
  "live.selected": "Valitud: {items}",
  "live.holds": "Muudab: {items}",
- "live.held_by": "{user} muudab: {items}"
+ "live.held_by": "{user} muudab: {items}",
+ "live.join.title": "Liitu otseseansiga",
+ "live.join.address": "Server",
+ "live.join.address_hint": "host:port",
+ "live.join.token": "Juurdepääsuluba",
+ "live.join.name": "Sinu nimi",
+ "live.join.color": "Sinu värv",
+ "live.join.go": "Liitu",
+ "live.join.failed": "Liitumine ebaõnnestus: {why}",
+ "live.join.no_address": "Serveri aadressi ei leitud",
+ "live.join.no_name": "Sisesta oma nimi"
 }
