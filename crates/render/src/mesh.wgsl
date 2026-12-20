@@ -10,6 +10,8 @@
 @group(1) @binding(3) var shadow_tex: texture_depth_2d;
 @group(1) @binding(4) var shadow_smp: sampler_comparison;
 @group(1) @binding(5) var shadow_raw: texture_2d<f32>;
+// seen at every pixel of the pre-pass: x the element, yzw the plane of its face (`fs_seen`)
+@group(1) @binding(7) var id_tex: texture_2d<u32>;
 // leaf card pictures (`leaves.rs`): x coverage, y tone; broad-leaf layers 0..2, needles 3
 @group(0) @binding(3) var leaf_tex: texture_2d_array<f32>;
 @group(0) @binding(4) var leaf_smp: sampler;
@@ -174,15 +176,45 @@ fn card_tone(tag: u32, tone: f32) -> f32 {
     return (0.35 + 0.75 * tone) * (0.6 + 0.4 * depth) * (0.9 + 0.2 * jit);
 }
 
-@fragment
-fn fs_clip(i: VOut) {
-    let px = length(dpdx(i.world)) + length(dpdy(i.world));
-    let gx = dpdx(i.uv);
-    let gy = dpdy(i.uv);
+fn cut_away(i: VOut, px: f32, gx: vec2<f32>, gy: vec2<f32>) {
     if (clipped(i.world) || face_dropped(i.tag, i.clip.xy, i.elem)) { discard; }
     if (is_card(i.tag)) {
         if (card_texel(i.uv, gx, gy, i.tag).x < 0.5) { discard; }
     } else if (is_leaf(i.tag) && leaf_cut(i.world, i.snrm, px)) { discard; }
+}
+
+@fragment
+fn fs_clip(i: VOut) {
+    cut_away(i, length(dpdx(i.world)) + length(dpdy(i.world)), dpdx(i.uv), dpdy(i.uv));
+}
+
+// The pre-pass: depth, the element seen and the plane of its face. The derivatives of the world
+// point are two vectors in the triangle's plane, so their cross product is its normal whatever the
+// shading normals. The plane is unsigned: n.z >= 0, stored as octahedral x, y (full floats) and
+// the offset n.p; x = 4 marks a pixel without a plane.
+@fragment
+fn fs_seen(i: VOut) -> @location(0) vec4<u32> {
+    let gx = dpdx(i.world);
+    let gy = dpdy(i.world);
+    cut_away(i, length(gx) + length(gy), dpdx(i.uv), dpdy(i.uv));
+    var n = cross(gx, gy);
+    n = select(n, -n, n.z < 0.0);
+    let l1 = abs(n.x) + abs(n.y) + abs(n.z);
+    if (!(l1 > 1e-30)) { return vec4<u32>(i.elem, bitcast<u32>(4.0), 0u, 0u); }
+    let o = n.xy / l1;
+    let m = plane_normal(o);
+    return vec4<u32>(i.elem, bitcast<u32>(o.x), bitcast<u32>(o.y), bitcast<u32>(dot(m, i.world)));
+}
+
+fn plane_normal(o: vec2<f32>) -> vec3<f32> {
+    return normalize(vec3<f32>(o, max(1.0 - abs(o.x) - abs(o.y), 0.0)));
+}
+
+const GROUND_ID: u32 = 0xFFFFFFFEu;
+
+@fragment
+fn fs_seen_ground() -> @location(0) vec4<u32> {
+    return vec4<u32>(GROUND_ID, bitcast<u32>(4.0), 0u, 0u);
 }
 
 // Ground: a large quad that receives sun shadow; colour is a darkening over the background.
@@ -196,7 +228,7 @@ fn vs_ground(@builtin(vertex_index) k: u32) -> VOut {
     o.clip = u.view_proj * vec4<f32>(w, 1.0);
     o.world = w;
     o.nrm = vec3<f32>(0.0, 0.0, 1.0);
-    o.elem = 0xFFFFFFFEu;
+    o.elem = GROUND_ID;
     o.tag = 0u;
     o.seed = 0u;
     o.snrm = o.nrm;
@@ -208,7 +240,7 @@ fn vs_ground(@builtin(vertex_index) k: u32) -> VOut {
 // Soft shadow edge for the high levels: 8 bilinear comparison taps on a rotated disc. With the
 // penumbra switch (`look.z`) the disc radius grows with the distance to the nearest blockers
 // found by 4 depth reads (contact-hardening look); otherwise it is a fixed 1.5 texels.
-fn sun_soft(uv: vec2<f32>, z: f32, tm: f32, zscale: f32) -> f32 {
+fn sun_soft(uv: vec2<f32>, z: f32, g: vec2<f32>, tm: f32, zscale: f32) -> f32 {
     let dims = vec2<f32>(textureDimensions(shadow_tex));
     let texel = 1.0 / dims;
     let ang = 6.2831853 * sample_turn(fract(52.9829189 * fract(dot(vec2<f32>(uv * dims), vec2<f32>(0.06711056, 0.00583715)))));
@@ -223,8 +255,9 @@ fn sun_soft(uv: vec2<f32>, z: f32, tm: f32, zscale: f32) -> f32 {
             let q = vec2<f32>(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
             let px = vec2<i32>(clamp(uv * dims + q, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
             let bz = textureLoad(shadow_raw, px, 0).x;
-            if (bz > z) {
-                gap = gap + (bz - z);
+            let zq = z + dot(vec2<f32>(px) + vec2<f32>(0.5) - uv * dims, g);
+            if (bz > zq) {
+                gap = gap + (bz - zq);
                 cnt = cnt + 1.0;
             }
         }
@@ -239,7 +272,7 @@ fn sun_soft(uv: vec2<f32>, z: f32, tm: f32, zscale: f32) -> f32 {
         let a = f32(j) * 2.3999632;
         let d = vec2<f32>(cos(a), sin(a)) * r;
         let q = vec2<f32>(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
-        s = s + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + q * texel, z);
+        s = s + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + q * texel, z + dot(q, g));
     }
     return s * 0.125;
 }
@@ -250,34 +283,59 @@ fn shadow_texel_m() -> f32 {
     return 2.0 / (max(length(row0), 1e-6) * f32(textureDimensions(shadow_tex).x));
 }
 
+// Plane of the face being lit, set by the entry points (derivatives need uniform control flow).
+var<private> facet: vec3<f32>;
+
+fn set_facet(i: VOut, gx: vec3<f32>, gy: vec3<f32>) {
+    // the normal of a smooth body is not that of its facet
+    let smooth_body = is_leaf(i.tag) || (i.tag & 0xF0008000u) == 0x8000u;
+    facet = select(i.nrm, cross(gx, gy), smooth_body);
+}
+
 fn sun_light(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    return sun_light_at(p, n, 1.0);
+}
+
+// `own`: 1 for a surface that is in the shadow map itself, 0 for the ground.
+fn sun_light_at(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
     // the sun is below the horizon (`with_sun`): sky light only
     if (u.tone.y > 0.5) { return 0.0; }
     if (u.params.w < 0.5) { return 1.0; }
-    // bias in texels of the fitted map: a normal offset and a depth bias that grows with the slope
     let tm = shadow_texel_m();
-    let ndl = clamp(dot(n, normalize(-u.light_dir.xyz)), 0.05, 1.0);
-    let slope = clamp(sqrt(1.0 - ndl * ndl) / ndl, 0.0, 3.0);
     let c = u.light_vp * vec4<f32>(p + n * (tm * 0.7), 1.0);
     let uv = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
     // reverse depth: beyond the far plane z < 0, towards the light - larger
     if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || c.z < 0.0) { return 1.0; }
     let texel = 1.0 / vec2<f32>(textureDimensions(shadow_tex));
     let row2 = vec3<f32>(u.light_vp[0].z, u.light_vp[1].z, u.light_vp[2].z);
-    let z = c.z + (0.5 + slope) * tm * length(row2);
-    if (u.params.z > 1.5) { return sun_soft(uv, z, tm, length(row2)); }
+    // The map holds true depths: whatever lies inside a solid lies behind its surface there, so a
+    // covered bar cannot shade the face above it. Every tap compares with the receiver's own plane
+    // at the tap; the bias covers the one texel a tap reads around itself.
+    let row0 = vec3<f32>(u.light_vp[0].x, u.light_vp[1].x, u.light_vp[2].x);
+    let row1 = vec3<f32>(u.light_vp[0].y, u.light_vp[1].y, u.light_vp[2].y);
+    let f = facet / max(length(facet), 1e-20);
+    let fl = dot(f, normalize(-u.light_dir.xyz));
+    let nl = select(min(fl, -0.08), max(fl, 0.08), fl >= 0.0);
+    let zs = length(row2);
+    let g = vec2<f32>(-dot(f, row0) / dot(row0, row0), dot(f, row1) / dot(row1, row1)) * texel * (2.0 * zs / nl);
+    let z = c.z + 0.5 * tm * zs + own * (abs(g.x) + abs(g.y));
+    if (u.params.z > 1.5) { return sun_soft(uv, z, g, tm, zs); }
     // comparison taps with bilinear filtering: 4 at a 0.9 texel step; accumulated samples shift
     // them within a disc (golden angle), so the mean has a soft edge from one map
     let o = texel * 0.9;
     var uj = uv;
+    var zj = z;
     if (u.post.z > 0.5) {
         let ang = u.post.z * 2.3999632;
-        uj = uv + vec2<f32>(cos(ang), sin(ang)) * texel * 1.5 * sqrt(fract(u.post.z * 0.618034));
+        let q = vec2<f32>(cos(ang), sin(ang)) * 1.5 * sqrt(fract(u.post.z * 0.618034));
+        uj = uv + q * texel;
+        zj = z + dot(q, g);
     }
-    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, -o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, -o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, o.y), z)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, o.y), z);
+    let e = g * 0.9;
+    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, -o.y), zj - e.x - e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, -o.y), zj + e.x - e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, o.y), zj - e.x + e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, o.y), zj + e.x + e.y);
     return s * 0.25;
 }
 
@@ -335,7 +393,8 @@ fn ao_bounce(ao: f32, albedo: vec3<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
-    let s = sun_light(i.world, vec3<f32>(0.0, 0.0, 1.0));
+    facet = vec3<f32>(0.0, 0.0, 1.0);
+    let s = sun_light_at(i.world, facet, 0.0);
     let ao = ambient_occ_at(i.clip.xy, i.world);
     let fade = 1.0 - smoothstep(u.eye.w * 1.2, u.eye.w * 3.0, distance(i.world.xy, orbit_eye().xy));
     if (painted_sky()) {
@@ -416,12 +475,75 @@ fn mark(c0: vec3<f32>, n: vec3<f32>, to_eye: vec3<f32>, selected: bool, hovered:
 
 @fragment
 fn fs(i: VOut) -> @location(0) vec4<f32> {
+    set_facet(i, dpdx(i.world), dpdy(i.world));
     return shade(i);
+}
+
+struct LineOut {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+// Depth of an edge fragment, 0 (the far end) for a hidden one. Faces keep their true depth, so an
+// edge and its own faces differ by up to a pixel of slope: the pre-pass tells where the element
+// of the edge is seen, and there the edge comes before its faces. Where another element is seen,
+// the edge is hidden as soon as it lies behind it, whatever the slope and the distance.
+fn line_depth(i: VOut) -> f32 {
+    let z = i.clip.z;
+    let ip = vec2<i32>(i.clip.xy);
+    let last = vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1);
+    var lo = 2.0;
+    var hi = 0.0;
+    var other = 0.0;
+    for (var k = 0; k < 9; k = k + 1) {
+        let q = clamp(ip + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), last);
+        let e = textureLoad(id_tex, q, 0).x;
+        let dq = textureLoad(depth_tex, q, 0).x;
+        if (e == i.elem) {
+            lo = min(lo, dq);
+            hi = max(hi, dq);
+        } else if (e != GROUND_ID) {
+            other = max(other, dq);
+        }
+    }
+    let at = clamp(ip, vec2<i32>(0), last);
+    let d = textureLoad(depth_tex, at, 0).x;
+    let id = textureLoad(id_tex, at, 0).x;
+    if (hi > 0.0) {
+        if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
+        // an edge on the far side of its own body: its faces hide it
+        if (id == i.elem) { return z; }
+    }
+    // An edge in the plane of the face seen here lies on that face: it shows. The test is in world
+    // space, not depth: both sides are f32 world points and a plane from the same pixel, so the
+    // error is a few ulp of the coordinates (1 mm at 1 km), whatever the distance, slope or depth
+    // format. Anything under a face (a covered bar) is off its plane by its full cover.
+    let seen = textureLoad(id_tex, at, 0);
+    let o = bitcast<vec2<f32>>(seen.yz);
+    let m = max(max(abs(i.world.x), abs(i.world.y)), abs(i.world.z));
+    let off = dot(plane_normal(o), i.world) - bitcast<f32>(seen.w);
+    if (d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(off) <= 1e-4 + 1e-6 * m) {
+        return min(d * 1.00001, 1.0);
+    }
+    // the line is a pixel wide: one that ends under the outline of another element stays under it
+    if (other > z && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
+    return min(z * 1.00001, 1.0);
+}
+
+@fragment
+fn fs_line(i: VOut) -> LineOut {
+    var o: LineOut;
+    o.color = shade(i);
+    o.depth = line_depth(i);
+    // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
+    if (o.depth <= 0.0) { discard; }
+    return o;
 }
 
 // X-ray: every face at the style's coverage, blended (no depth write), so the frame stays even.
 @fragment
 fn fs_xray(i: VOut) -> @location(0) vec4<f32> {
+    set_facet(i, dpdx(i.world), dpdy(i.world));
     let c = shade(i);
     return vec4<f32>(c.rgb, c.a * u.style.y);
 }
@@ -536,6 +658,7 @@ fn shade(i: VOut) -> vec4<f32> {
 // Glass: tinted, Fresnel sky reflection and sun glint; order - far to near.
 @fragment
 fn fs_glass(i: VOut) -> @location(0) vec4<f32> {
+    set_facet(i, dpdx(i.world), dpdy(i.world));
     return glass_pane(i, false);
 }
 
