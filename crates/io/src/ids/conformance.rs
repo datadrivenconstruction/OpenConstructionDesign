@@ -146,7 +146,12 @@ fn buildingsmart_test_cases() {
     }
     let rate = good as f64 / total as f64;
     let _ = writeln!(report, "IDSCASES total {good}/{total} rate {rate:.4}");
-    eprintln!("{report}");
+    // written to the stderr handle itself, which cargo's capture of passing tests leaves alone: the
+    // exact score stays in the log of a green run
+    {
+        use std::io::Write as _;
+        let _ = std::io::stderr().write_all(format!("{report}\n").as_bytes());
+    }
     if let Ok(path) = std::env::var("IDS_LEDGER") {
         let mut lines = String::new();
         for c in &cases {
