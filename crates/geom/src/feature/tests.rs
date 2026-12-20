@@ -109,6 +109,27 @@ fn only_the_changed_node_and_its_dependents_rebuild() {
 }
 
 #[test]
+fn equivalent_edit_rebuilds_only_the_edited_node() {
+    let (mut t, sk, e, c) = block();
+    let mut cache = Cache::default();
+    let before = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    // same width written differently: the sketch rebuilds, its output and dependents do not change
+    let i = t.nodes.iter().position(|n| n.id == sk).unwrap();
+    t.nodes[i].kind = rect("Depth*2", "Depth");
+    let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    assert_eq!(r.status(sk), Some(&Status::Built));
+    assert_eq!((r.status(e), r.status(c)), (Some(&Status::Reused), Some(&Status::Reused)));
+    assert_eq!((r.built, r.reused), (1, 2));
+    assert_eq!(r.body, before.body);
+    near(vol(&r), 2.0 * 1.0 * 3.0 - 0.1 * 0.1 / 2.0 * 2.0);
+    // a real change still reaches the end of the chain
+    t.nodes[i].kind = rect("Depth*3", "Depth");
+    let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    assert_eq!((r.built, r.reused), (3, 0));
+    near(vol(&r), 3.0 * 1.0 * 3.0 - 0.1 * 0.1 / 2.0 * 3.0);
+}
+
+#[test]
 fn expression_cycles_are_rejected_and_change_nothing() {
     let (mut t, ..) = block();
     let before = t.clone();
@@ -376,6 +397,12 @@ fn rule_codec_round_trips() {
         Geo::Midpoint(6, (0, 1)),
         Geo::DistX(0, 1, 1.5),
         Geo::DistY(0, 1, -1.5),
+        Geo::Symmetric(0, 1, (2, 3)),
+        Geo::OnCircle(4, 0, 1),
+        Geo::TangentLine((2, 3), 0, 1),
+        Geo::TangentCircles(0, 1, 2, 3, true),
+        Geo::TangentCircles(0, 1, 2, 3, false),
+        Geo::EqualRadius(0, 1, 2, 3),
     ];
     for g in all {
         let (k, v) = codec::encode(&g);
