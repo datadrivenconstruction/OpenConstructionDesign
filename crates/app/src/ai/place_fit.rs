@@ -7,7 +7,9 @@
 
 use super::fam_find::Known;
 use super::furnish_tool::{areas, doors, size_of, Size};
+use ddc_geom::arc::ArcAxis;
 use ddc_geom::component::Hosting;
+use ddc_geom::{v2, Tol};
 use ddc_model::Model;
 use serde_json::{json, Value as J};
 
@@ -30,64 +32,111 @@ const ROW_MAX: usize = ddc_ai::limits::FIXTURES.us();
 
 pub const SNAPS: [&str; 3] = ["grid", "wall", "room_center"];
 
-/// A straight wall of a level: id, axis ends, thickness.
+/// A wall of a level: id, axis ends, bulge (0 straight, else tan of a quarter of the arc's
+/// angle), thickness.
 #[derive(Clone, Debug)]
 pub struct Wall {
     pub id: i64,
     pub level: i64,
     pub a: P,
     pub b: P,
+    pub bulge: f64,
     pub thick: f64,
+    arc: Option<ArcAxis>,
 }
 
 impl Wall {
-    fn len(&self) -> f64 {
-        (self.b.0 - self.a.0).hypot(self.b.1 - self.a.1)
+    fn new(id: i64, level: i64, a: P, b: P, bulge: f64, thick: f64) -> Wall {
+        let arc = (bulge.abs() > 1e-9).then(|| ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()).ok()).flatten();
+        Wall { id, level, a, b, bulge, thick, arc }
     }
-    fn dir(&self) -> P {
-        let l = self.len().max(1e-9);
-        ((self.b.0 - self.a.0) / l, (self.b.1 - self.a.1) / l)
+    /// Axis length: the arc's along a curved wall.
+    pub fn len(&self) -> f64 {
+        match &self.arc {
+            Some(ax) => ax.length(),
+            None => (self.b.0 - self.a.0).hypot(self.b.1 - self.a.1),
+        }
     }
-    /// Unit normal to the left of the axis.
-    fn left(&self) -> P {
-        let u = self.dir();
+    fn tangent(&self, t: f64) -> P {
+        match &self.arc {
+            Some(ax) => {
+                let u = ax.tangent_at(t);
+                (u.x, u.y)
+            }
+            None => {
+                let l = self.len().max(1e-9);
+                ((self.b.0 - self.a.0) / l, (self.b.1 - self.a.1) / l)
+            }
+        }
+    }
+    /// Unit normal to the left of the axis at `t` along it.
+    pub fn normal(&self, t: f64) -> P {
+        let u = self.tangent(t);
         (-u.1, u.0)
     }
-    fn at(&self, t: f64) -> P {
-        let u = self.dir();
-        (self.a.0 + u.0 * t, self.a.1 + u.1 * t)
+    /// The axis point at `t` along it.
+    pub fn at(&self, t: f64) -> P {
+        match &self.arc {
+            Some(ax) => {
+                let p = ax.point_at(t);
+                (p.x, p.y)
+            }
+            None => {
+                let u = self.tangent(0.0);
+                (self.a.0 + u.0 * t, self.a.1 + u.1 * t)
+            }
+        }
     }
-    /// Along the axis, signed offset to the left, distance to the axis segment.
-    fn foot(&self, p: P) -> (f64, f64, f64) {
-        super::advice::on_wall(p, self.a, self.b)
+    /// Along the axis, signed offset to the left, distance to the axis.
+    pub fn foot(&self, p: P) -> (f64, f64, f64) {
+        let Some(ax) = &self.arc else { return super::advice::on_wall(p, self.a, self.b) };
+        let t = ax.param_of(v2(p.0, p.1)).clamp(0.0, ax.length());
+        let (q, n) = (self.at(t), self.normal(t));
+        let d = (p.0 - q.0, p.1 - q.1);
+        (t, d.0 * n.0 + d.1 * n.1, d.0.hypot(d.1))
     }
-    fn rect(&self) -> [P; 4] {
-        let (n, h) = (self.left(), self.thick.max(0.05) / 2.0);
-        [
-            (self.a.0 + n.0 * h, self.a.1 + n.1 * h),
-            (self.b.0 + n.0 * h, self.b.1 + n.1 * h),
-            (self.b.0 - n.0 * h, self.b.1 - n.1 * h),
-            (self.a.0 - n.0 * h, self.a.1 - n.1 * h),
-        ]
+    /// The wall's plan body: one box, or one per short chord of an arc.
+    fn rects(&self) -> Vec<[P; 4]> {
+        let h = self.thick.max(0.05) / 2.0;
+        let l = self.len();
+        let k = if self.arc.is_some() { ((l / 0.25).ceil() as usize).clamp(2, 400) } else { 1 };
+        (0..k)
+            .map(|i| {
+                let (t0, t1) = (l * i as f64 / k as f64, l * (i + 1) as f64 / k as f64);
+                let (p, q) = (self.at(t0), self.at(t1));
+                let (n0, n1) = (self.normal(t0), self.normal(t1));
+                [
+                    (p.0 + n0.0 * h, p.1 + n0.1 * h),
+                    (q.0 + n1.0 * h, q.1 + n1.1 * h),
+                    (q.0 - n1.0 * h, q.1 - n1.1 * h),
+                    (p.0 - n0.0 * h, p.1 - n0.1 * h),
+                ]
+            })
+            .collect()
     }
 }
 
 fn wall_rows(m: &Model, filter: &str, arg: i64) -> Vec<Wall> {
     let q = format!(
-        "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0) \
-         FROM wall w WHERE {filter} AND COALESCE(w.bulge, 0)=0 ORDER BY w.id"
+        "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, COALESCE(w.bulge, 0), COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0) \
+         FROM wall w WHERE {filter} ORDER BY w.id"
     );
     let Ok(mut st) = m.sql().prepare(&q) else { return vec![] };
     let rows = st.query_map([arg], |r| {
-        Ok(Wall { id: r.get(0)?, level: r.get(1)?, a: (r.get(2)?, r.get(3)?), b: (r.get(4)?, r.get(5)?), thick: r.get(6)? })
+        Ok(Wall::new(r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?))
     });
     let Ok(rows) = rows else { return vec![] };
     rows.filter_map(Result::ok).collect()
 }
 
-/// The straight walls of a level.
+/// The walls of a level, straight and curved.
 pub fn walls(m: &Model, level: i64) -> Vec<Wall> {
     wall_rows(m, "w.level=?1", level)
+}
+
+/// One wall by id.
+pub fn wall_by_id(m: &Model, id: i64) -> Option<Wall> {
+    wall_rows(m, "w.id=?1", id).into_iter().next()
 }
 
 fn nearest(ws: &[Wall], p: P) -> Option<(&Wall, f64, f64, f64)> {
@@ -144,6 +193,8 @@ fn fam_size(known: &[Known], family: &str, ty: Option<&str>) -> Size {
 pub struct Foot {
     pub lo: P,
     pub hi: P,
+    /// Height of the bodies above the insertion point.
+    pub z: (f64, f64),
 }
 
 impl Foot {
@@ -160,12 +211,12 @@ pub fn foot_of(known: &[Known], family: &str, ty: &str, size: Option<&Size>) -> 
         let r = k.fam.resolve(vals, &[]).ok()?;
         let b = k.fam.build(&r, ddc_geom::component::Lod::Coarse).ok()?;
         let [lo, hi] = b.bbox;
-        let ok = [lo.x, lo.y, hi.x, hi.y].iter().all(|v| v.is_finite()) && hi.x - lo.x > 1e-6 && hi.y - lo.y > 1e-6;
-        ok.then_some(Foot { lo: (lo.x, lo.y), hi: (hi.x, hi.y) })
+        let ok = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z].iter().all(|v| v.is_finite()) && hi.x - lo.x > 1e-6 && hi.y - lo.y > 1e-6;
+        ok.then_some(Foot { lo: (lo.x, lo.y), hi: (hi.x, hi.y), z: (lo.z, hi.z) })
     });
     built.unwrap_or_else(|| {
         let (w, d) = size.map_or((0.3, 0.3), |s| (s.w, s.d));
-        Foot { lo: (-w / 2.0, -d / 2.0), hi: (w / 2.0, d / 2.0) }
+        Foot { lo: (-w / 2.0, -d / 2.0), hi: (w / 2.0, d / 2.0), z: (0.0, w.max(d)) }
     })
 }
 
@@ -239,15 +290,15 @@ pub fn snap(m: &Model, level: i64, how: &str, at: P, size: &Size, ft: &Foot) -> 
             }
             let ws = walls(m, level);
             let Some((w, t, left, d)) = nearest(&ws, at) else {
-                return Err(format!("snap wall: level {level} has no straight wall"));
+                return Err(format!("snap wall: level {level} has no wall"));
             };
             if d > SNAP_REACH {
-                return Err(format!("snap wall: no straight wall within {SNAP_REACH} m of [{}, {}]", r3(at.0), r3(at.1)));
+                return Err(format!("snap wall: no wall within {SNAP_REACH} m of [{}, {}]", r3(at.0), r3(at.1)));
             }
             let side = if left < 0.0 { -1.0 } else { 1.0 };
-            let n = { let l = w.left(); (l.0 * side, l.1 * side) };
             let half = ft.w() / 2.0;
             let t = if w.len() > ft.w() { t.clamp(half, w.len() - half) } else { w.len() / 2.0 };
+            let n = { let l = w.normal(t); (l.0 * side, l.1 * side) };
             let f = w.at(t);
             // the back (local +y) on the wall face
             let off = w.thick / 2.0 + ft.hi.1;
@@ -281,8 +332,8 @@ pub fn face(m: &Model, level: i64, v: &J, at: P) -> Result<f64, String> {
         J::String(s) => match s.trim() {
             "wall" => {
                 let ws = walls(m, level);
-                let (w, _, left, _) = nearest(&ws, at).ok_or_else(|| format!("face wall: level {level} has no straight wall"))?;
-                let n = w.left();
+                let (w, t, left, _) = nearest(&ws, at).ok_or_else(|| format!("face wall: level {level} has no wall"))?;
+                let n = w.normal(t);
                 let side = if left < 0.0 { 1.0 } else { -1.0 };
                 return Ok(facing((n.0 * side, n.1 * side)));
             }
@@ -397,7 +448,7 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
     let family = o["family"].as_str().ok_or("family must be text")?;
     let s = fam_size(known, family, o["type"].as_str());
     let ft = foot_of(known, &s.family, &s.ty, Some(&s));
-    let w = wall_rows(m, "w.id=?1", wall).into_iter().next().ok_or_else(|| format!("no straight wall:{wall}"))?;
+    let w = wall_by_id(m, wall).ok_or_else(|| format!("no wall:{wall}"))?;
     let l = w.len();
     let n = match (count_of(o)?, o["spacing_m"].as_f64()) {
         (Some(n), _) => n,
@@ -405,7 +456,7 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
         _ => return Err("along needs count or spacing_m (at least 0.1 m)".into()),
     };
     let mid = w.at(l / 2.0);
-    let nl = w.left();
+    let nl = w.normal(l / 2.0);
     let side = match o["at"].as_array().and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))) {
         Some(p) => if w.foot(p).1 < 0.0 { -1.0 } else { 1.0 },
         None => {
@@ -414,7 +465,6 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
             if rooms.iter().any(|a| a.contains(probe(1.0))) { 1.0 } else if rooms.iter().any(|a| a.contains(probe(-1.0))) { -1.0 } else { 1.0 }
         }
     };
-    let n_out = (nl.0 * side, nl.1 * side);
     let pad = ft.w() / 2.0 + 0.05;
     let blocked = door_spans(m, wall);
     let free = |t: f64| t >= pad.min(l / 2.0) - 1e-9 && t <= (l - pad).max(l / 2.0) + 1e-9 && blocked.iter().all(|(a, b)| t + pad <= *a || t - pad >= *b);
@@ -452,7 +502,8 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
     Ok(ts
         .into_iter()
         .map(|t| {
-            let f = w.at(t);
+            let (f, nt) = (w.at(t), w.normal(t));
+            let n_out = (nt.0 * side, nt.1 * side);
             let mut v = item_like(o, &s.family, &s.ty, (f.0 + n_out.0 * off, f.1 + n_out.1 * off), facing(n_out));
             // the row stands on the wall's level, whatever the call's level is
             v["level"] = json!(w.level);
@@ -556,7 +607,8 @@ pub struct Clear {
 impl Clear {
     pub fn of(m: &Model, level: i64, ceiling: bool) -> Clear {
         let elev = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == level).map(|x| x.2)).unwrap_or(0.0);
-        let wall_boxes: Vec<(String, [P; 4])> = walls(m, level).iter().map(|w| (format!("wall:{}", w.id), w.rect())).collect();
+        let wall_boxes: Vec<(String, [P; 4])> =
+            walls(m, level).iter().flat_map(|w| w.rects().into_iter().map(move |r| (format!("wall:{}", w.id), r))).collect();
         let mut boxes: Vec<(String, [P; 4])> = vec![];
         let q = "SELECT c.id, q.x0, q.y0, q.x1, q.y1, q.z0, q.z1 FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1";
         if let Ok(mut st) = m.sql().prepare(q) {
@@ -628,4 +680,72 @@ pub fn opening_hit(m: &Model, wall: i64, along: f64, w: f64, z: f64) -> Option<S
         spans && (kind == "door" || z >= sill - 0.05)
     });
     hit.map(|(id, _, _, _, kind)| format!("the {kind} opening:{id} of wall:{wall}"))
+}
+
+/// What hangs on one wall already, and the items of the call put on it: plan box and world
+/// heights, so two wall items clash only where they share both.
+pub struct WallSlot {
+    pub wall: Wall,
+    bottom: f64,
+    items: Vec<(String, [P; 4], f64, f64)>,
+}
+
+impl WallSlot {
+    pub fn of(m: &Model, wall: i64) -> Option<WallSlot> {
+        let w = wall_by_id(m, wall)?;
+        let elev = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == w.level).map(|x| x.2)).unwrap_or(0.0);
+        let base: f64 = m.sql().query_row("SELECT base_offset FROM wall WHERE id=?1", [wall], |r| r.get(0)).unwrap_or(0.0);
+        let q = "SELECT c.id, q.x0, q.y0, q.x1, q.y1, q.z0, q.z1 FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.host_wall=?1";
+        let mut items = vec![];
+        if let Ok(mut st) = m.sql().prepare(q) {
+            let rows = st.query_map([wall], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?, r.get::<_, f64>(6)?))
+            });
+            if let Ok(rows) = rows {
+                for (id, x0, y0, x1, y1, z0, z1) in rows.filter_map(Result::ok) {
+                    items.push((format!("comp:{id}"), [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1));
+                }
+            }
+        }
+        Some(WallSlot { wall: w, bottom: elev + base, items })
+    }
+
+    /// Plan box and world heights of an item at `along`, `off` left of the axis, turned `rot` from it.
+    pub fn body(&self, along: f64, off: f64, rot: f64, z: f64, ft: &Foot) -> ([P; 4], f64, f64) {
+        let (p, n, u) = (self.wall.at(along), self.wall.normal(along), self.wall.tangent(along));
+        let at = (p.0 + n.0 * off, p.1 + n.1 * off);
+        let z0 = self.bottom + z;
+        (rect(at, ft, u.1.atan2(u.0) + rot), z0 + ft.z.0, z0 + ft.z.1)
+    }
+
+    pub fn hit(&self, r: &[P; 4], z0: f64, z1: f64) -> Option<String> {
+        self.items.iter().find(|o| z0 < o.3 - TOUCH && o.2 < z1 - TOUCH && overlap(&o.1, r)).map(|o| o.0.clone())
+    }
+
+    /// The nearest point along the wall, on the same face, where the item is clear of the wall's
+    /// items and openings, as a plan point to give as `at`.
+    pub fn free_at(&self, m: &Model, along: f64, off: f64, rot: f64, z: f64, ft: &Foot) -> Option<P> {
+        let l = self.wall.len();
+        let half = ft.w() / 2.0;
+        let mut d = 0.05;
+        while d <= FREE_REACH + 1e-9 {
+            for t in [along + d, along - d] {
+                if t < half || t > l - half {
+                    continue;
+                }
+                let (r, z0, z1) = self.body(t, off, rot, z, ft);
+                if self.hit(&r, z0, z1).is_none() && opening_hit(m, self.wall.id, t, ft.w(), z).is_none() {
+                    let (p, n) = (self.wall.at(t), self.wall.normal(t));
+                    let o = off + off.signum() * 0.05;
+                    return Some((r3(p.0 + n.0 * o), r3(p.1 + n.1 * o)));
+                }
+            }
+            d += 0.05;
+        }
+        None
+    }
+
+    pub fn add(&mut self, label: String, r: [P; 4], z0: f64, z1: f64) {
+        self.items.push((label, r, z0, z1));
+    }
 }

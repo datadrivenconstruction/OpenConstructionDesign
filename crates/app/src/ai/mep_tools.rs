@@ -314,6 +314,15 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         &laid
     };
     let mut clear: std::collections::HashMap<(i64, bool), super::place_fit::Clear> = Default::default();
+    let mut on_walls: std::collections::HashMap<i64, Option<super::place_fit::WallSlot>> = Default::default();
+    type Fit = (Option<super::furnish_tool::Size>, super::place_fit::Foot);
+    let mut fits: std::collections::HashMap<(String, String), Fit> = Default::default();
+    let levels = c.ed.model.level_list().map_err(|e| e.to_string())?;
+    // a large call counts its items on the task card and stops at Cancel
+    let prog = super::tool_progress::current(&c.tools_now);
+    if let Some(p) = &prog {
+        p.set_total(items.len() as u64);
+    }
     if items.is_empty() || items.len() > MAX_FIXTURES {
         let more = if generated.is_some() { "; name fewer rooms per call" } else { "" };
         return Err(format!("items: 1 to {MAX_FIXTURES}, here {}{more}", items.len()));
@@ -322,17 +331,29 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let mut unhosted: Vec<String> = vec![];
     for (i, o) in items.iter().enumerate() {
         use ddc_geom::component::Hosting;
+        if let Some(p) = &prog {
+            if p.is_cancelled() {
+                return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("stopped at item {i} of {}: nothing was placed", items.len())));
+            }
+            p.set(i as u64);
+        }
         let (family, ty) = fixture_type(&known, o)?;
         let at = o["at"].as_array().ok_or("at must be [x, y] or [x, y, z]")?;
         let n = |i: usize| at.get(i).and_then(J::as_f64).filter(|v| v.is_finite());
         let (mut x, mut y) = (n(0).ok_or("at: x")?, n(1).ok_or("at: y")?);
         let level = o["level"].as_i64().unwrap_or(dl);
-        let levels = c.ed.model.level_list().map_err(|e| e.to_string())?;
         if !levels.iter().any(|l| l.0 == level) {
             return Err(format!("no level {level}"));
         }
-        let size = super::furnish_tool::size_of(&known, &family, Some(ty.as_str())).ok();
-        let ft = super::place_fit::foot_of(&known, &family, &ty, size.as_ref());
+        // the size and plan box of a type are worked out once per call
+        let (size, ft) = fits
+            .entry((family.clone(), ty.clone()))
+            .or_insert_with(|| {
+                let s = super::furnish_tool::size_of(&known, &family, Some(ty.as_str())).ok();
+                let f = super::place_fit::foot_of(&known, &family, &ty, s.as_ref());
+                (s, f)
+            })
+            .clone();
         let fam_hosting = known.iter().find(|k| k.fam.name == family).map(|k| k.fam.hosting);
         let tag = |e: String| format!("item {i} ({family}): {e}");
         let mut turn = None;
@@ -376,6 +397,11 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
                 place.rotation = 0.0;
             }
             on_nearest_wall(&c.ed.model, &family, &mut place, host_wall)?;
+            // a face family is drawn round its insertion point: its back goes on the wall face, not into the wall
+            if matches!(fam_hosting, Some(Hosting::Face)) && ft.lo.1 < 0.0 {
+                let side = if place.at.1 < 0.0 { -1.0 } else { 1.0 };
+                place.at.1 += side * -ft.lo.1;
+            }
         }
         // a floor or ceiling family sits on the slab or ceiling under its point, as the tool places it
         match hosting {
@@ -407,6 +433,18 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             if let ddc_model::CompHost::Wall(wid) = place.host {
                 if let Some(what) = super::place_fit::opening_hit(&c.ed.model, wid, place.at.0, ft.w(), place.at.2) {
                     return Err(CmdError::wire(ErrorCode::InvalidArgs, tag(format!("it would hang in {what}; move at along the wall, or set overlap true to keep it"))));
+                }
+                // two wall items clash where they share the face and the height
+                if let Some(slot) = on_walls.entry(wid).or_insert_with(|| super::place_fit::WallSlot::of(&c.ed.model, wid)) {
+                    let (r, z0, z1) = slot.body(place.at.0, place.at.1, place.rotation, place.at.2, &ft);
+                    if let Some(what) = slot.hit(&r, z0, z1) {
+                        let spot = match slot.free_at(&c.ed.model, place.at.0, place.at.1, place.rotation, place.at.2, &ft) {
+                            Some(p) => format!("the nearest free spot is at [{}, {}]: place it there", p.0, p.1),
+                            None => "no free spot on this wall within 3 m".to_string(),
+                        };
+                        return Err(CmdError::wire(ErrorCode::InvalidArgs, tag(format!("on wall:{wid} it overlaps {what}; {spot}, or set overlap true to keep it"))));
+                    }
+                    slot.add(format!("item {i}"), r, z0, z1);
                 }
             } else {
                 let cl = clear.entry((level, ceiling_free)).or_insert_with(|| super::place_fit::Clear::of(&c.ed.model, level, ceiling_free));
@@ -504,35 +542,24 @@ const NEAR_SHOWN: usize = 8;
 /// How far from a wall's axis a wall-hung fixture's point may be and still find its wall, m.
 const WALL_REACH: f64 = 1.5;
 
-/// A wall-hung fixture given by a plan point: hosted on the nearest straight wall of its level,
-/// against the face on the point's side and facing into that side.
+/// A wall-hung fixture given by a plan point: hosted on the nearest wall of its level, straight
+/// or curved, against the face on the point's side and facing into that side.
 fn on_nearest_wall(m: &Model, family: &str, place: &mut CompSpec, only: Option<i64>) -> Result<(), String> {
     let (x, y) = (place.at.0, place.at.1);
-    let q = "SELECT w.id, w.ax, w.ay, w.bx, w.by,              COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0)              FROM wall w WHERE w.level=?1 AND COALESCE(w.bulge, 0)=0 ORDER BY w.id";
-    let walls: Vec<(i64, (f64, f64), (f64, f64), f64)> = {
-        let mut st = m.sql().prepare(q).map_err(|e| e.to_string())?;
-        let rows = st
-            .query_map([place.level], |r| {
-                Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?), r.get(5)?))
-            })
-            .map_err(|e| e.to_string())?;
-        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
-    };
+    let walls = super::place_fit::walls(m, place.level);
     let near = walls
         .iter()
-        .filter(|w| only.is_none_or(|id| w.0 == id))
-        .map(|w| (w, super::advice::on_wall((x, y), w.1, w.2)))
+        .filter(|w| only.is_none_or(|id| w.id == id))
+        .map(|w| (w, w.foot((x, y))))
         .min_by(|p, q| p.1 .2.total_cmp(&q.1 .2))
         .filter(|w| w.1 .2 <= WALL_REACH);
-    let Some(((id, _, _, thick), (along, left, _))) = near else {
+    let Some((w, (along, left, _))) = near else {
         return Err(CmdError::wire(
             ErrorCode::InvalidArgs,
-            format!(
-                "{} hangs on a wall and no straight wall of its level is within {WALL_REACH} m of [{x}, {y}]:                  give at next to a wall",
-                fmt::text(family)
-            ),
+            format!("{} hangs on a wall and no wall of its level is within {WALL_REACH} m of [{x}, {y}]: give at next to a wall", fmt::text(family)),
         ));
     };
+    let (id, thick) = (&w.id, w.thick);
     let side = if left < 0.0 { -1.0 } else { 1.0 };
     place.host = ddc_model::CompHost::Wall(*id);
     place.at = (along, side * thick / 2.0, place.at.2);

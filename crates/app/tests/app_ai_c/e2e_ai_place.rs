@@ -378,6 +378,31 @@ fn under_a_window_yes_across_it_no(f: &mut Fx) -> Result<(), String> {
     check(r[0].1 && r[0].0.contains("window"), &r[0].0)
 }
 
+fn a_socket_on_a_curved_wall_sits_on_its_face(f: &mut Fx) -> Result<(), String> {
+    f.ed.model.set_wall_bulge(f.w, 0.2).unwrap();
+    f.ed.reload().unwrap();
+    let ax = ddc_geom::arc::ArcAxis::new(ddc_geom::v2(0.0, 8.0), ddc_geom::v2(0.0, 0.0), 0.2, ddc_geom::Tol::default()).unwrap();
+    let mid = ax.point_at(ax.length() / 2.0);
+    // the room side of the bow: towards the partition at x = 6
+    let n = ax.tangent_at(ax.length() / 2.0);
+    let inward = if -n.y > 0.0 { (-n.y, n.x) } else { (n.y, -n.x) };
+    let at = (mid.x + inward.0 * 0.3, mid.y + inward.1 * 0.3);
+    let r = ask(f, vec![items(json!([{"family": "Socket Outlet", "at": [at.0, at.1, 0.3]}]))]);
+    check(!r[0].1, &r[0].0)?;
+    let g = one(f, "Socket Outlet")?;
+    check(g.wall == Some(f.w), format!("host {:?}, want the curved wall:{}", g.wall, f.w))?;
+    let d = (g.c.0 - ax.center.x).hypot(g.c.1 - ax.center.y);
+    check((d - ax.radius).abs() - f.th / 2.0 < TOL && (d - ax.radius).abs() > f.th / 2.0 - TOL, format!("{} m from the axis, the face is at {}", (d - ax.radius).abs(), f.th / 2.0))
+}
+
+fn two_sockets_in_one_place_are_refused_with_a_spot_on_the_wall(f: &mut Fx) -> Result<(), String> {
+    let r = ask(f, vec![items(json!([{"family": "Socket Outlet", "at": [3.0, 7.7, 0.3]}, {"family": "Socket Outlet", "at": [3.02, 7.7, 0.3]}]))]);
+    check(r[0].1 && r[0].0.contains("item 0") && r[0].0.contains(&format!("wall:{}", f.n)) && spot_in(&r[0].0).is_some(), &r[0].0)?;
+    check(placed(&f.ed.model).is_empty(), "nothing placed")?;
+    let r = ask(f, vec![items(json!([{"family": "Socket Outlet", "at": [3.0, 7.7, 0.3]}, {"family": "Socket Outlet", "at": [3.02, 7.7, 1.2]}]))]);
+    check(!r[0].1, format!("one above the other is fine: {}", r[0].0))
+}
+
 fn a_batch_is_one_undo_step(f: &mut Fx) -> Result<(), String> {
     let v: Vec<J> = (0..10).map(|i| json!({"family": "Chair", "at": [1.0 + 0.9 * (i % 5) as f64, 3.0 + 1.2 * (i / 5) as f64]})).collect();
     let r = ask(f, vec![items(J::Array(v))]);
@@ -415,6 +440,8 @@ fn placement_bench() {
         ("a_door_swing_is_named_with_a_free_spot", a_door_swing_is_named_with_a_free_spot),
         ("a_radiator_is_not_hung_in_a_door", a_radiator_is_not_hung_in_a_door),
         ("under_a_window_yes_across_it_no", under_a_window_yes_across_it_no),
+        ("a_socket_on_a_curved_wall_sits_on_its_face", a_socket_on_a_curved_wall_sits_on_its_face),
+        ("two_sockets_in_one_place_are_refused_with_a_spot_on_the_wall", two_sockets_in_one_place_are_refused_with_a_spot_on_the_wall),
         ("a_batch_is_one_undo_step", a_batch_is_one_undo_step),
     ];
     let mut failed = vec![];
