@@ -825,6 +825,19 @@ impl Run<'_, '_, '_> {
         }
         let mut done = 0;
         let mut laid: HashSet<usize> = HashSet::new();
+        // loads that stood before the layout and are fed from above (a light hung low) keep the
+        // way up free of the services laid before the cables
+        let mut fed_up: Vec<(i64, P, f64)> = vec![];
+        if nets.iter().any(|n| n.kind == SystemKind::Power) {
+            let m = &self.cx.ed.model;
+            let mut want: HashSet<(i64, String)> = HashSet::new();
+            for l in &levels {
+                want.extend(m.mep_targets(*l, SystemKind::Power, None)?);
+            }
+            for p in m.component_ports(None)?.iter().filter(|p| p.dir.2 > 0.5 && !ids.contains(&p.comp) && want.contains(&(p.comp, p.name.clone()))) {
+                fed_up.push((self.level_of(p.comp), (p.at.0, p.at.1), p.size / 2.0 + 0.05));
+            }
+        }
         for wave in self.waves(&nets)? {
             stopped()?;
             let first = &nets[wave[0]];
@@ -842,6 +855,9 @@ impl Run<'_, '_, '_> {
                 if let Some(p) = p.iter().find(|p| p.name == *port && p.dir.2.abs() > 0.5) {
                     keep.push((o.name.to_string(), self.level_of(*comp), (p.at.0, p.at.1), p.size / 2.0 + 0.05));
                 }
+            }
+            if ahead.iter().any(|o| o.kind == SystemKind::Power) {
+                keep.extend(fed_up.iter().map(|(l, p, r)| ("Power".to_string(), *l, *p, *r)));
             }
             let t0 = web_time::Instant::now();
             let mut got = Got::new();
