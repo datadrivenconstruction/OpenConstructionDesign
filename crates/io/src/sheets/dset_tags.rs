@@ -49,7 +49,8 @@ struct Sheet {
     walls: Vec<([f64; 2], [f64; 2])>,
     /// Door swings, furniture and steps: a tag stands beside them where it can.
     soft: Vec<([f64; 2], [f64; 2])>,
-    /// Axis lines: a tag stands between them where it can, a dash-dot line through words is hard to read.
+    /// Axis and section lines: a tag stands between them where it can, a dash-dot line through
+    /// words is hard to read.
     axes: Vec<([f64; 2], [f64; 2])>,
     /// The drawing's extent: a tag stays inside it, so the plan keeps its footprint.
     bound: Box4,
@@ -180,7 +181,8 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
                     sh.boxes.push(b);
                 }
                 let n = pts.len();
-                if *layer == GRID && !*closed && n >= 2 {
+                // axes and the dash-dot section lines: the plan is drawn here without its tags
+                if (*layer == GRID || *layer == TAGS) && !*closed && n >= 2 {
                     sh.axes.extend(pts.windows(2).map(|w| (w[0], w[1])));
                 }
                 if (*layer == OPEN || *layer == PROJ) && n >= 2 {
