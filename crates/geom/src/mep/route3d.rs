@@ -877,6 +877,12 @@ pub fn route_tree_sized(
                 let n = g.s.lat.node(e);
                 let open = n.map(|n| g.s.lat.open(n));
                 eprintln!("MEP-SOURCE port {:.2?} dir {:.2?} escape {e:.2?} node {n:?} open {open:?} layers {:.2?}", st.at, st.dir, rules.layers);
+                if let Some(&lane) = g.single.first() {
+                    g.s.take(lane);
+                    g.s.begin();
+                    let sh = g.s.shut(e, dir, lane.clearance);
+                    eprintln!("MEP-SOURCE-SHUT clearance {:.3} {sh:.2?}", lane.clearance);
+                }
             }
             if let Some(n) = g.s.lat.node(e) {
                 g.s.seed_port(n, dir.map(|d| d ^ 1));
