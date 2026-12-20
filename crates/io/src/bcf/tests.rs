@@ -913,3 +913,46 @@ fn a_file_without_our_markups_keeps_and_merges_the_stored_ones() {
     assert_eq!(got[0].text, "moved");
     assert_eq!(got[1].kind, MarkupKind::Arrow);
 }
+
+#[test]
+fn model_markups_are_viewpoint_lines_another_tool_can_read() {
+    use ddc_model::{Markup, MarkupKind, MarkupSpace};
+    for v in [BcfVersion::V21, BcfVersion::V30] {
+        let (a, _) = model(1);
+        let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Model, vec![[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [4.0, 3.0, 1.0]]);
+        let stroke = Markup::new(MarkupKind::Freehand, MarkupSpace::Model, vec![[1.0, 1.0, 0.0], [2.0, 2.0, 2.5]]);
+        let sheet = Markup::new(MarkupKind::Arrow, MarkupSpace::Sheet(1), vec![[0.0, 0.0, 0.0], [9.0, 0.0, 0.0]]);
+        let id = a.markup_add("3D", "Ann", &[cloud, stroke, sheet], &[]).unwrap();
+        let bytes = export_bytes(&a, Some(&[id]), v).unwrap();
+        // another tool keeps the viewpoint and drops our document
+        let mut z = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let mut lines = 0;
+        for i in 0..z.len() {
+            let mut f = z.by_index(i).unwrap();
+            let name = f.name().to_string();
+            let mut data = vec![];
+            std::io::Read::read_to_end(&mut f, &mut data).unwrap();
+            // our markup document, wherever the version files it
+            if data.starts_with(b"[{\"guid\"") {
+                continue;
+            }
+            if name.ends_with(".bcfv") {
+                lines += String::from_utf8_lossy(&data).matches("<Line>").count();
+            }
+            w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(&data).unwrap();
+        }
+        assert_eq!(lines, 4, "{v:?}: three cloud edges and one stroke; the sheet arrow is not 3D");
+        let foreign = w.finish().unwrap().into_inner();
+        let (b, _) = model(1);
+        import_bytes(&b, &foreign).unwrap();
+        let got = b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().markups;
+        assert_eq!(got.len(), 4, "{v:?}");
+        assert!(got.iter().all(|k| k.kind == MarkupKind::Freehand && k.space == MarkupSpace::Model));
+        assert!(got.iter().any(|k| k.pts == vec![[1.0, 1.0, 0.0], [2.0, 2.0, 2.5]]));
+        // the same file again: the same markups, not twice
+        import_bytes(&b, &foreign).unwrap();
+        assert_eq!(b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().markups.len(), 4);
+    }
+}

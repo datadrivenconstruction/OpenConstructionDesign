@@ -233,6 +233,28 @@ impl Markup {
         }
     }
 
+    /// Straight 3D segments of a markup in the model, as BCF viewpoint lines carry them: the
+    /// point chain (closed for a cloud of three or more points). Empty in a sheet or a view.
+    pub fn lines3d(&self) -> Vec<([f64; 3], [f64; 3])> {
+        if self.space != MarkupSpace::Model || self.pts.len() < 2 {
+            return vec![];
+        }
+        let mut v: Vec<_> = self.pts.windows(2).map(|w| (w[0], w[1])).collect();
+        if self.kind == MarkupKind::Cloud && self.pts.len() > 2 {
+            v.push((self.pts[self.pts.len() - 1], self.pts[0]));
+        }
+        v.retain(|(a, b)| dist(*a, *b) > 0.0);
+        v
+    }
+
+    /// A markup from one viewpoint line of another tool; the guid follows the line, so the
+    /// same file read twice gives the same markup.
+    pub fn from_line(topic: &str, a: [f64; 3], b: [f64; 3]) -> Markup {
+        let mut m = Markup::new(MarkupKind::Freehand, MarkupSpace::Model, vec![a, b]);
+        m.guid = crate::new_guid(&format!("markup-line|{topic}|{a:?}|{b:?}"));
+        m
+    }
+
     /// The words drawn with the shape: the text, and for a dimension check the measured value
     /// against the stated one (`formatted` writes a length in the user's units).
     pub fn label(&self, formatted: impl Fn(f64) -> String) -> String {

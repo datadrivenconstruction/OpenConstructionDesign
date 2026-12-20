@@ -180,6 +180,19 @@ fn viewpoint_xml(
     s += "<Visibility DefaultVisibility=\"true\"/>\n</Components>\n";
     if let Some(v) = cam {
         s += &camera_xml(v, ver);
+    }
+    let segs: Vec<_> = t.markups.iter().flat_map(|k| k.lines3d()).collect();
+    if !segs.is_empty() {
+        s += "<Lines>\n";
+        for (a, b) in segs {
+            s += "<Line>";
+            s += &vec3("StartPoint", a);
+            s += &vec3("EndPoint", b);
+            s += "</Line>\n";
+        }
+        s += "</Lines>\n";
+    }
+    if let Some(v) = cam {
         if !v.clip.is_empty() {
             s += "<ClippingPlanes>\n";
             for p in &v.clip {
@@ -474,7 +487,8 @@ pub fn export_bytes(m: &Model, ids: Option<&[i64]>, v: BcfVersion) -> Result<Vec
         while !used.insert(dir.clone()) {
             dir.push('x');
         }
-        let has_view = t.viewpoint.is_some() || !t.elements.is_empty();
+        let lines = t.markups.iter().any(|k| !k.lines3d().is_empty());
+        let has_view = t.viewpoint.is_some() || !t.elements.is_empty() || lines;
         let cam = match (&t.viewpoint, v) {
             (Some(c), _) => Some(c.clone()),
             (None, BcfVersion::V30) if has_view => Some(stand_in_camera(m, t)?),

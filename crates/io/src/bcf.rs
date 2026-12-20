@@ -682,6 +682,7 @@ fn parse_topic(
     }
     let dir = folder_of(markup_path);
     let mut seen = 0;
+    let mut lines: Vec<ddc_model::Markup> = vec![];
     for n in all.iter().filter(|n| matches!(n.name.as_str(), "Viewpoints" | "ViewPoint")) {
         let vfile = n.kid_text("Viewpoint").filter(|s| !s.is_empty());
         let sfile = n.kid_text("Snapshot").filter(|s| !s.is_empty());
@@ -696,6 +697,15 @@ fn parse_topic(
                 Some(info) => {
                     if t.viewpoint.is_none() {
                         t.viewpoint = camera_of(&info);
+                    }
+                    if let Some(ls) = info.kid("Lines") {
+                        for l in ls.kids_named("Line") {
+                            if let (Some(a), Some(b)) = (point(l, "StartPoint"), point(l, "EndPoint")) {
+                                if a != b && lines.len() < ddc_model::markup::MARKUP_MAX {
+                                    lines.push(ddc_model::Markup::from_line(&t.guid, a, b));
+                                }
+                            }
+                        }
                     }
                     let (found, dropped) = components_of(&info, project);
                     for e in found {
@@ -729,6 +739,10 @@ fn parse_topic(
         warn.push(format!("{}: only the first camera is kept", t.title));
     }
     t.take_markup_doc();
+    // the lines of another tool, when our own document did not carry the shapes
+    if t.markups.is_empty() {
+        t.markups = lines;
+    }
     Ok(Some(t))
 }
 
