@@ -512,11 +512,16 @@ impl Model {
     /// The open markups (status neither resolved nor closed) as requests for a change set.
     pub fn markup_requests(&self) -> Result<Vec<MarkupRequest>, Error> {
         let mut out = vec![];
+        let mut last: Option<Topic> = None;
         for r in self.markup_find(&MarkupQuery::default())? {
             if matches!(r.status.as_str(), "resolved" | "closed") {
                 continue;
             }
-            let t = self.topic_get(r.issue)?;
+            // rows of one issue come together: read it once
+            if last.as_ref().is_none_or(|t: &Topic| t.id != r.issue) {
+                last = Some(self.topic_get(r.issue)?);
+            }
+            let t = last.clone().unwrap_or_default();
             let mk = r.markup;
             out.push(MarkupRequest {
                 issue: r.issue,
