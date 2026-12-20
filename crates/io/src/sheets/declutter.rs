@@ -550,9 +550,7 @@ mod tests {
     fn a_line_keeps_the_drawn_width_of_a_right_to_left_text_clear() {
         // an Arabic and a Hebrew room name: the gap is as wide as the glyphs the PDF draws
         for (k, name) in [(0, "\u{645}\u{643}\u{62A}\u{628}"), (1, "\u{5E9}\u{5DC}\u{5D5}\u{5DD}")] {
-            let face = ttf_parser::Face::parse(crate::pdf::SCRIPTS[k], 0).unwrap();
-            let one = |c: char| face.glyph_hor_advance(face.glyph_index(c).unwrap()).unwrap_or(0) as f64;
-            let drawn = crate::pdf::visual(name).chars().map(one).sum::<f64>() / face.units_per_em() as f64 * 2.5;
+            let drawn = crate::pdf::shaped_em(crate::pdf::SCRIPTS[k], name) * 2.5;
             let mut m = vec![line([0.0, 1.0], [40.0, 1.0], PROJ), text(10.0, 0.0, 0.0, name, TAGS)];
             break_lines(&mut m, 0, 0);
             let got = lines(&m, PROJ);
