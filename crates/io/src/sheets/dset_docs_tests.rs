@@ -302,11 +302,35 @@ fn the_wall_ends_at_the_roof_of_the_detail() {
     }
 }
 
-/// A detail reads as a drafted detail: the wall and floor names stand in one left-aligned column
-/// whose leaders never cross, a dimension chain gives every wall layer and the whole wall, break
-/// lines end the cut where it leaves the crop, and the floor junction marks its level.
+/// A detail reads as a drafted detail: a dimension chain gives the wall layers and the whole wall,
+/// break lines end the cut where it leaves the crop, the floor junction marks its level, every
+/// kind of cut part has its own number in a circle on the drawing and exactly one legend row with
+/// that number, the legend stands in aligned, evenly spaced rows, and no number or text overlaps
+/// another.
 #[test]
-fn details_have_chains_breaks_levels_and_a_clean_column() {
+fn details_have_chains_breaks_and_levels() {
+    // main has no detail sheet module: its constants and helpers as 208f defines them
+    const NUM: i64 = -2081;
+    const NOTE: i64 = -2082;
+    const RADIUS_MM: f64 = 2.2;
+    const TEXT_MM: f64 = 2.5;
+    let field = |c: [f64; 4], scale: f64| [c[0], c[1] + 45.0 * scale / 1000.0, c[2], c[3]];
+    let seg_dist = |p: (f64, f64), a: (f64, f64), b: (f64, f64)| {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l = dx * dx + dy * dy;
+        let t = if l > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l).clamp(0.0, 1.0) } else { 0.0 };
+        (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
+    };
+    let inside = |p: (f64, f64), r: &[(f64, f64)]| {
+        let mut c = false;
+        for i in 0..r.len() {
+            let (a, b) = (r[i], r[(i + 1) % r.len()]);
+            if (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) * (b.0 - a.0) / (b.1 - a.1) {
+                c = !c;
+            }
+        }
+        c
+    };
     let (m, _, _) = sample(Sample::House, Stage::Construction);
     let cat = catalog("en");
     let views: Vec<ddc_model::ViewportDef> = m
@@ -317,53 +341,116 @@ fn details_have_chains_breaks_levels_and_a_clean_column() {
         .flat_map(|s| m.viewports(s.0).unwrap())
         .map(|v| v.1)
         .collect();
-    for key in ["base", "floor"] {
-        let title = cat[&format!("dset.title.detail_{key}")].clone();
-        let v = views.iter().find(|v| v.title == title).expect("the junction");
+    let host = |p: &ViewPrim, h: i64| matches!(p, ViewPrim::Tag { tag } if tag.spec.host == ddc_model::TagHost::Comp(h));
+    for v in &views {
+        let key = v.title.clone();
         let mut d = super::set::view_drawing(&m, v).unwrap();
         super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
-        let breaks = d.count(|p| matches!(p, ViewPrim::Edge { table: "break", .. }));
-        assert!(breaks >= 5, "{key}: {breaks} break strokes");
-        let layers: Vec<f64> = d
+        let (g, k) = (field(v.crop.unwrap(), v.scale), v.scale / 1000.0);
+        let r = RADIUS_MM * k;
+        let tags: Vec<(i64, &ddc_model::Tag)> = d
             .prims
             .iter()
             .filter_map(|p| match p {
-                ViewPrim::Dim { chain: 0, value, .. } => Some(*value),
+                ViewPrim::Tag { tag } if host(p, NUM) => Some((NUM, tag)),
+                ViewPrim::Tag { tag } if host(p, NOTE) => Some((NOTE, tag)),
                 _ => None,
             })
             .collect();
-        assert_eq!(layers.len(), 4, "{key}: {layers:?}");
-        let whole: Vec<f64> = d.prims.iter().filter_map(|p| match p { ViewPrim::Dim { chain: 1, value, .. } => Some(*value), _ => None }).collect();
-        assert_eq!(whole.len(), 1, "{key}");
-        assert!((whole[0] - layers.iter().sum::<f64>()).abs() < 1e-6, "{key}: {whole:?} {layers:?}");
-        if key == "floor" {
-            assert!(d.count(|p| matches!(p, ViewPrim::Level { .. })) >= 1, "the floor level is marked");
-        }
-        // (left edge, anchor, where the leader leaves the label)
-        let notes: Vec<(f64, (f64, f64), (f64, f64))> = d
-            .prims
+        // boxes as the sheet sets them: a number centred in its circle, a text left-aligned at its head
+        let boxes: Vec<(String, [f64; 4])> = tags
             .iter()
-            .filter_map(|p| match p {
-                ViewPrim::Tag { tag } if !tag.text.mark.contains(" x ") => {
-                    let half = (tag.text.mark.chars().count() as f64 + 1.0) * 2.5 * 0.01 / 2.0;
-                    Some((tag.head.0 - half, tag.anchor, (tag.head.0 - half, tag.head.1)))
-                }
-                _ => None,
+            .map(|(h, t)| {
+                let (x, y) = t.head;
+                let b = if *h == NUM {
+                    [x - r, y - r, x + r, y + r]
+                } else {
+                    let w = super::text_w(&t.text.mark, TEXT_MM) * k;
+                    [x, y - TEXT_MM * k / 2.0, x + w, y + TEXT_MM * k / 2.0]
+                };
+                (t.text.mark.clone(), b)
             })
             .collect();
-        assert!(notes.len() >= 7, "{key}: {}", notes.len());
-        for n in &notes {
-            assert!((n.0 - notes[0].0).abs() < 1e-6, "{key}: the column is ragged: {notes:?}");
-        }
-        let cross = |a: (f64, f64), b: (f64, f64), c: (f64, f64), e: (f64, f64)| {
-            let o = |p: (f64, f64), q: (f64, f64), r: (f64, f64)| (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0);
-            o(a, b, c) * o(a, b, e) < -1e-12 && o(c, e, a) * o(c, e, b) < -1e-12
-        };
-        for (i, p) in notes.iter().enumerate() {
-            for q in &notes[i + 1..] {
-                assert!(!cross(p.1, p.2, q.1, q.2), "{key}: leaders cross: {p:?} {q:?}");
+        for (i, a) in boxes.iter().enumerate() {
+            for b in &boxes[i + 1..] {
+                let hit = a.1[0] < b.1[2] - 1e-6 && b.1[0] < a.1[2] - 1e-6 && a.1[1] < b.1[3] - 1e-6 && b.1[1] < a.1[3] - 1e-6;
+                assert!(!hit, "{key}: labels overlap {a:?} {b:?}");
             }
         }
+        // numbers on the drawing stand in the field, the legend's under it
+        let num = |s: &str| s.parse::<usize>().unwrap_or_else(|_| panic!("{key}: number {s:?}"));
+        let on_parts: Vec<&ddc_model::Tag> = tags.iter().filter(|t| t.0 == NUM && t.1.head.1 > g[1]).map(|t| t.1).collect();
+        let legend_nums: Vec<&ddc_model::Tag> = tags.iter().filter(|t| t.0 == NUM && t.1.head.1 < g[1]).map(|t| t.1).collect();
+        let legend_texts: Vec<&ddc_model::Tag> = tags.iter().filter(|t| t.0 == NOTE && t.1.head.1 < g[1]).map(|t| t.1).collect();
+        assert!(!on_parts.is_empty(), "{key}: no numbers on the parts");
+        // a number marks the part its leader starts in, and one part carries one number
+        let rings: Vec<&Vec<(f64, f64)>> = d.prims.iter().filter_map(|p| match p { ViewPrim::SectionCut { rings, .. } => Some(rings), _ => None }).collect();
+        let mut part_num: BTreeMap<usize, usize> = BTreeMap::new();
+        for t in &on_parts {
+            let on = |q: &Vec<(f64, f64)>| inside(t.anchor, q.as_slice()) || (0..q.len()).any(|i| seg_dist(t.anchor, q[i], q[(i + 1) % q.len()]) < 1e-6);
+            let i = rings.iter().position(|q| on(*q)).unwrap_or_else(|| panic!("{key}: number {} marks no part", t.text.mark));
+            let n = *part_num.entry(i).or_insert(num(&t.text.mark));
+            assert_eq!(n, num(&t.text.mark), "{key}: one part with two numbers");
+        }
+        let drawn: BTreeSet<usize> = on_parts.iter().map(|t| num(&t.text.mark)).collect();
+        let listed: Vec<usize> = legend_nums.iter().map(|t| num(&t.text.mark)).collect();
+        let listed_set: BTreeSet<usize> = listed.iter().copied().collect();
+        assert_eq!(listed.len(), listed_set.len(), "{key}: a number twice in the legend {listed:?}");
+        assert_eq!(drawn, listed_set, "{key}: numbers on the parts and in the legend");
+        assert_eq!(listed_set, (1..=listed.len()).collect::<BTreeSet<_>>(), "{key}: legend numbers run 1..n");
+        // the legend: in each column one x for the circles, one left edge for the names, rows
+        // top down at one step; every number has its name on its row
+        let mut cols: BTreeMap<i64, Vec<&ddc_model::Tag>> = BTreeMap::new();
+        for t in &legend_nums {
+            cols.entry((t.head.0 / 1e-6).round() as i64).or_default().push(t);
+        }
+        let mut step: Option<f64> = None;
+        let mut last_n = 0;
+        for col in cols.values_mut() {
+            col.sort_by_key(|t| num(&t.text.mark));
+            let mut name_x: Option<f64> = None;
+            for (i, t) in col.iter().enumerate() {
+                assert_eq!(num(&t.text.mark), last_n + 1, "{key}: legend numbers out of order");
+                last_n = num(&t.text.mark);
+                let row: Vec<&&ddc_model::Tag> = legend_texts.iter().filter(|x| (x.head.1 - t.head.1).abs() < 1e-6 && x.head.0 > t.head.0).collect();
+                let name = row.iter().min_by(|a, b| a.head.0.total_cmp(&b.head.0)).unwrap_or_else(|| panic!("{key}: number {} has no name", t.text.mark));
+                assert!(!name.text.mark.trim().is_empty(), "{key}: empty legend name");
+                assert!(name.head.0 > t.head.0 + r, "{key}: the name runs into its circle");
+                let nx = *name_x.get_or_insert(name.head.0);
+                assert!((name.head.0 - nx).abs() < 1e-6, "{key}: ragged legend names");
+                if i > 0 {
+                    let dy = col[i - 1].head.1 - t.head.1;
+                    assert!(dy > 0.0, "{key}: legend rows not top down");
+                    let s = *step.get_or_insert(dy);
+                    assert!((dy - s).abs() < 1e-6, "{key}: uneven legend rows {dy} {s}");
+                }
+            }
+        }
+        if key == cat["dset.title.detail_base"] || key == cat["dset.title.detail_floor"] {
+            let breaks = d.count(|p| matches!(p, ViewPrim::Edge { table: "break", .. }));
+            assert!(breaks >= 5, "{key}: {breaks} break strokes");
+            let layers: Vec<f64> = d
+                .prims
+                .iter()
+                .filter_map(|p| match p {
+                    ViewPrim::Dim { chain: 0, value, .. } => Some(*value),
+                    _ => None,
+                })
+                .collect();
+            // outer wall 15 + 160 + 175 + 15 mm at 1:10 is 1.5 + 16 + 17.5 + 1.5 mm on paper; a
+            // layer under 4 mm joins its neighbour: (15+160) and (175+15), whichever side leads
+            assert_eq!(layers.len(), 2, "{key}: {layers:?}");
+            let whole: Vec<f64> = d.prims.iter().filter_map(|p| match p { ViewPrim::Dim { chain: 1, value, .. } => Some(*value), _ => None }).collect();
+            assert_eq!(whole.len(), 1, "{key}");
+            assert!((whole[0] - layers.iter().sum::<f64>()).abs() < 1e-6, "{key}: {whole:?} {layers:?}");
+            assert!((whole[0] - 0.365).abs() < 1e-6, "{key}: {whole:?}");
+            if key == cat["dset.title.detail_floor"] {
+                assert!(d.count(|p| matches!(p, ViewPrim::Level { .. })) >= 1, "the floor level is marked");
+            }
+        }
+    }
+    for k in ["base", "floor"] {
+        assert!(views.iter().any(|v| v.title == cat[&format!("dset.title.detail_{k}")]), "no {k} junction");
     }
 }
 
@@ -494,7 +581,9 @@ fn sheets_take_the_paper_their_content_needs() {
     let (m, p, ids) = sample(Sample::House, Stage::Construction);
     assert!(papers(&m, &ids).iter().all(|p| p != "A1" && p != "A0"), "{:?}", papers(&m, &ids));
     assert_eq!(p.paper.split(", ").map(String::from).collect::<BTreeSet<_>>(), papers(&m, &ids));
-    assert_eq!(m.viewports(sheet_of(&m, "details")).unwrap().len(), 3, "the junctions stand together");
+    // 208f adds sill, head and jamb to base, floor and top: six junctions, however they pack
+    let junctions: usize = m.drawing_set_sheets().unwrap().iter().filter(|s| s.1.starts_with("details")).map(|s| m.viewports(s.0).unwrap().len()).sum();
+    assert_eq!(junctions, 6, "the junctions of the house");
     let (m, _, ids) = sample(Sample::Office, Stage::Construction);
     assert_eq!(papers(&m, &ids).len(), 2, "{:?}", papers(&m, &ids));
     let ceilings: Vec<i64> = ids.iter().copied().filter(|&i| m.sheet(i).unwrap().fields[DSET_FIELD].starts_with("ceiling")).collect();
