@@ -7,6 +7,7 @@
 pub mod diff_view;
 mod job;
 mod merge_win;
+pub mod live;
 pub(crate) mod options_win;
 pub(crate) mod versions_win;
 mod workdir;
