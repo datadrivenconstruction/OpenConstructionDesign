@@ -1457,7 +1457,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
         materials: book.out_mats,
         warnings,
     };
-    for g in gaps(&e).into_iter().filter(|g| !g.idf_only) {
+    for g in missing_data(&e).into_iter().filter(|g| !g.idf_only) {
         e.warnings.push(format!("no {} for {}: {}", g.what, g.names.len(), g.how));
     }
     Ok(e)
@@ -1483,7 +1483,7 @@ fn listed(names: &[String]) -> String {
 }
 
 /// What is missing for the file, element by element. Nothing is filled in with a made-up number.
-pub fn gaps(e: &EnergyModel) -> Vec<Gap> {
+pub fn missing_data(e: &EnergyModel) -> Vec<Gap> {
     let names = |f: &dyn Fn(&Material) -> bool| -> Vec<String> {
         e.materials.iter().filter(|m| f(m)).map(|m| m.name.clone()).collect()
     };
@@ -1545,7 +1545,7 @@ pub fn export_gbxml(m: &Model) -> Result<(String, EnergyModel), String> {
 pub fn export_idf(m: &Model) -> Result<(String, EnergyModel), String> {
     let e = build(m)?;
     // EnergyPlus reads no object with a missing number: say what to enter instead of guessing
-    let g = gaps(&e);
+    let g = missing_data(&e);
     if !g.is_empty() {
         let list: Vec<String> = g.iter().map(|g| format!("{}: {}", g.what, g.how)).collect();
         return Err(format!("EnergyPlus needs numbers the project does not have. Missing {}", list.join("; ")));
