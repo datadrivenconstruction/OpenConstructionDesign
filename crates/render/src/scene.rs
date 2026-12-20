@@ -367,7 +367,7 @@ impl Scene {
             .reduce(f32::min);
         match terrain_low {
             // the site's own surface, not the footings and cellars under it
-            Some(z) => z,
+            Some(_) => b.min.z,
             None if b.min.z < 0.0 && b.max.z > -b.min.z => 0.0,
             None => b.min.z,
         }
