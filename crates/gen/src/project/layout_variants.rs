@@ -9,7 +9,7 @@ use super::gates::check_project;
 use super::rules;
 use super::score::{score, Score};
 use super::variants::{axes, build};
-use super::{parse_spec, GProject, PRole, PStorey, ProjectSpec, RoomKind};
+use super::{build_project, parse_spec, GProject, PRole, PStorey, ProjectSpec, RoomKind};
 use crate::WallRole;
 use serde_json::{json, Map, Value as J};
 use std::collections::BTreeMap;
@@ -303,8 +303,23 @@ fn st(id: &str, r: &[(&str, J)]) -> Strategy {
 
 /// The strategies a brief leaves open, the unchanged brief first. A strategy that would change
 /// a rule the brief decides or `fixed` names is left out.
-pub fn strategies(v: &J, s: &ProjectSpec, fixed: &[String]) -> Vec<Strategy> {
+/// `footprint` is the built width and depth of the unchanged brief: the proportion strategies
+/// stretch it at about the same plate area.
+pub fn strategies(v: &J, s: &ProjectSpec, fixed: &[String], footprint: Option<(f64, f64)>) -> Vec<Strategy> {
     let mut out = vec![st("as_briefed", &[])];
+    if let Some((w, d)) = footprint.filter(|f| f.0 > 0.0 && f.1 > 0.0) {
+        let fit = |id: &str, x: f64| rules::def(id).map_or(x, |r| if r.contains(x) { x } else { f64::NAN });
+        for (tag, k) in [("slender", PROPORTION), ("compact", 1.0 / PROPORTION)] {
+            let (nw, nd) = (fit("massing.width", (w * k * 10.0).round() / 10.0), fit("massing.depth", (d / k * 10.0).round() / 10.0));
+            if nw.is_finite() && nd.is_finite() {
+                out.push(st(tag, &[("massing.width", json!(nw)), ("massing.depth", json!(nd))]));
+            }
+        }
+    }
+    let wide = ((s.corridor + CORRIDOR_STEP) * 10.0).round() / 10.0;
+    if rules::def("corridor.width").is_some_and(|r| r.contains(wide)) {
+        out.push(st("wide_corridor", &[("corridor.width", json!(wide))]));
+    }
     out.push(st("band_corridor", &[("layout.strategy", json!("band"))]));
     out.push(st("free_plan", &[("layout.strategy", json!("free"))]));
     out.push(st("free_south", &[("layout.strategy", json!("free")), ("light.sun_side", json!("south"))]));
@@ -338,6 +353,18 @@ pub fn strategies(v: &J, s: &ProjectSpec, fixed: &[String]) -> Vec<Strategy> {
     out
 }
 
+/// Stretch of the footprint of the proportion strategies.
+const PROPORTION: f64 = 1.3;
+/// Extra width of the wide-corridor strategy, m.
+const CORRIDOR_STEP: f64 = 0.6;
+
+/// Builds and gates one strategy of a brief.
+pub fn build_strategy(v: &J, s: &Strategy) -> Result<LayoutVariant, String> {
+    let x = build(brief_with(v, s), s.rules.clone())?;
+    let metrics = metrics(&x.spec, &x.project);
+    Ok(LayoutVariant { strategy: s.clone(), brief: x.brief, spec: x.spec, project: x.project, score: x.score, metrics })
+}
+
 fn brief_with(v: &J, s: &Strategy) -> J {
     let mut b = v.clone();
     if !s.rules.is_empty() && !b["rules"].is_object() {
@@ -353,14 +380,12 @@ fn brief_with(v: &J, s: &Strategy) -> J {
 /// `max_iou`. The unchanged brief is always first when it builds.
 pub fn layout_variants(v: &J, n: usize, max_iou: f64, fixed: &[String]) -> Result<LayoutVariants, String> {
     let base = parse_spec(v).map_err(|e| e.to_string())?;
+    let fp = build_project(&base).ok().map(|p| p.footprint);
     let mut built: Vec<LayoutVariant> = vec![];
     let mut refused = vec![];
-    for s in strategies(v, &base, fixed) {
-        match build(brief_with(v, &s), s.rules.clone()) {
-            Ok(x) => {
-                let metrics = metrics(&x.spec, &x.project);
-                built.push(LayoutVariant { strategy: s, brief: x.brief, spec: x.spec, project: x.project, score: x.score, metrics });
-            }
+    for s in strategies(v, &base, fixed, fp) {
+        match build_strategy(v, &s) {
+            Ok(x) => built.push(x),
             Err(e) => refused.push((s.id, e)),
         }
     }
