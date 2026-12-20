@@ -346,6 +346,18 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
         v[i] = 1.0;
         x.push(v);
     }
+    // One pseudo-random vector (fixed seed) guards against starting vectors that miss a mode.
+    if q >= 3 {
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let v: Vec<f64> = md
+            .iter()
+            .map(|m| {
+                seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+                m * ((seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5)
+            })
+            .collect();
+        x[q - 1] = v;
+    }
 
     let mut lam_old: Vec<f64> = Vec::new();
     let mut lam: Vec<f64> = Vec::new();
@@ -362,7 +374,19 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
                 s
             })
             .collect();
-        let mxb: Vec<Vec<f64>> = xb.iter().map(|v| mass.mul(v)).collect();
+        let mut xb = xb;
+        let mut y = y;
+        let mut mxb: Vec<Vec<f64>> = xb.iter().map(|v| mass.mul(v)).collect();
+        // Unit M-norm columns: otherwise their scales spread over many decades and the
+        // reduced problem drops real directions as numerically null.
+        for k in 0..xb.len() {
+            let s = dot(&xb[k], &mxb[k]).sqrt();
+            if s > 0.0 && s.is_finite() {
+                for v in [&mut xb[k], &mut y[k], &mut mxb[k]] {
+                    v.iter_mut().for_each(|a| *a /= s);
+                }
+            }
+        }
         let n = xb.len();
         let mut kr = vec![vec![0.0; n]; n];
         let mut mr = vec![vec![0.0; n]; n];

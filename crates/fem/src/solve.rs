@@ -484,7 +484,6 @@ pub(crate) struct Asm {
     pub restr: Vec<[Restraint; 6]>,
     pub els: Vec<Elem>,
     pub eq: Vec<usize>,
-    pub owner: Vec<(usize, usize)>,
     pub sky: Skyline,
     pub kdiag: Vec<f64>,
 }
@@ -552,7 +551,7 @@ pub(crate) fn assemble(fr: &Frame, opt: &Options) -> Result<Asm, FemError> {
         let (node, dof) = owner[q];
         FemError::Mechanism { node, dof }
     })?;
-    Ok(Asm { restr, els, eq, owner, sky, kdiag })
+    Ok(Asm { restr, els, eq, sky, kdiag })
 }
 
 /// Solves every load case with one factorization, then combinations and envelopes.
