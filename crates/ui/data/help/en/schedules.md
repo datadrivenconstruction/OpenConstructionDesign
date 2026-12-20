@@ -1,6 +1,6 @@
 # Schedules and tables
 @tags schedule, table, quantities, takeoff, bill
-@context view.schedule data.table panel.table
+@context view.schedule data.table
 @commands view.schedule data.table data.export_xlsx data.query
 @see xlsx_sync query_bulk sheets
 

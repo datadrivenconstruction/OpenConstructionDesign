@@ -1,6 +1,6 @@
 # La interfaz del editor
 @tags interfaz, cinta, navegador de proyecto, propiedades, pestañas, paneles, disposición, interface, ribbon, project browser, properties, tabs, panels, layout
-@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings panel.ribbon panel.status field.property
+@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings ui.ribbon.toggle ui.bar.status
 @commands app.help panel.browser panel.properties panel.issues view.goto view.next view.close view.tabs view.tile view.sync_sel view.section_here mgr.settings
 @see getting_started workspaces shortcuts command_palette
 
