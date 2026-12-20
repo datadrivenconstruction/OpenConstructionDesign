@@ -92,6 +92,8 @@
  "ai.tool.create_terrain": "Bereite Gelände vor",
  "ai.tool.check_requirements": "Prüfe Anforderungen",
  "ai.tool.check_ids": "Prüfe IDS",
+ "ai.tool.export_ids_report": "Bereite den IDS-Bericht vor",
+ "ai.tool.ids_to_issues": "Entwerfe IDS-Probleme",
  "ai.tool.requirements_report": "Bereite einen Anforderungsbericht vor",
  "ai.tool.create_drawing_set": "Bereite einen Plansatz vor",
  "ai.tool.stamp_template": "Bereite einen Plankopf vor",

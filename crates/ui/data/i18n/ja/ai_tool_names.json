@@ -92,6 +92,8 @@
  "ai.tool.create_terrain": "地形を準備中",
  "ai.tool.check_requirements": "要件をチェック中",
  "ai.tool.check_ids": "IDSをチェック中",
+ "ai.tool.export_ids_report": "IDSレポートを準備中",
+ "ai.tool.ids_to_issues": "IDSの課題を作成中",
  "ai.tool.requirements_report": "要件レポートを準備中",
  "ai.tool.create_drawing_set": "図面セットを準備中",
  "ai.tool.stamp_template": "図面枠を準備中",

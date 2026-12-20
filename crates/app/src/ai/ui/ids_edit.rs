@@ -69,6 +69,8 @@ pub struct EditState {
     pub refused: Option<&'static str>,
     /// Why the last Apply was refused.
     pub failed: Option<String>,
+    /// Pictures only: the editor is held open.
+    pub shown: bool,
 }
 
 fn simple(s: &str) -> Val {
@@ -145,6 +147,19 @@ impl EditState {
             Err(k) => self.refused = Some(k),
         }
     }
+
+    /// Pictures only: the editor open, one specification added by the form, the next half typed.
+    pub fn demo(&mut self) {
+        self.shown = true;
+        self.name = "Doors state a fire rating".into();
+        self.entity = "IFCDOOR".into();
+        self.req = Req::Property;
+        (self.a, self.b, self.c) = ("Pset_DoorCommon".into(), "FireRating".into(), "EI30".into());
+        self.add();
+        self.name = "Slabs state a fire rating".into();
+        self.entity = "IFCSLAB".into();
+        (self.a, self.b, self.c) = ("Pset_SlabCommon".into(), "FireRating".into(), String::new());
+    }
 }
 
 fn field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) {
@@ -152,7 +167,9 @@ fn field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) {
 }
 
 pub fn section(ui: &mut Ui, st: &mut EditState, source: Option<&str>, (th, cat): (&Theme, &Catalog), acts: &mut Vec<Action>) {
-    egui::CollapsingHeader::new(cat.t("ids.edit.title")).id_salt("ids_edit").show(ui, |ui| {
+    let head = egui::CollapsingHeader::new(cat.t("ids.edit.title")).id_salt("ids_edit");
+    let head = if st.shown { head.open(Some(true)) } else { head };
+    head.show(ui, |ui| {
         ui.horizontal(|ui| {
             if Button::secondary(&cat.t("ids.edit.new")).small().tooltip(&cat.t("ids.edit.new_tip"), "").show(ui, th).clicked() {
                 acts.push(Action::Ids(Do::EditNew));

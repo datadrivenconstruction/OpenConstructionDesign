@@ -74,6 +74,8 @@ pub struct IdsState {
     /// Issues of the last "Issues from failures", for the BCF file.
     issues: Vec<i64>,
     pub edit: super::ids_edit::EditState,
+    /// Pictures only: scroll the section into view on the next frame.
+    reveal: bool,
 }
 
 impl IdsState {
@@ -192,6 +194,9 @@ fn view(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     kit::section_title(ui, th, &cat.t("ids.title"));
+    if std::mem::take(&mut st.reveal) {
+        ui.scroll_to_cursor(Some(egui::Align::TOP));
+    }
     ui.horizontal(|ui| {
         if Button::secondary(&cat.t("ids.load")).small().tooltip(&cat.t("ids.load_tip"), "").show(ui, th).clicked()
             || crate::file_pick::ready("ui:ids")
@@ -477,6 +482,56 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
             }
         }
     }
+}
+
+/// The hand-written IDS of the pictures: two specifications the sample house meets, one it fails.
+const DEMO_IDS: &str = include_str!("../../../../../tests/shots/ids-pro/house.ids");
+
+/// `ids-demo report|fails|colour|editor`: the Checks tab with the sample IDS kept and checked.
+/// `report`: every specification open; `fails`: only the failing ones; `colour`: the views coloured
+/// by result; `editor`: the specification editor open on a working copy.
+pub fn demo(app: &mut EditorApp, which: &str) -> Result<(), String> {
+    if !["report", "fails", "colour", "editor"].contains(&which) {
+        return Err("ids-demo report|fails|colour|editor".into());
+    }
+    super::with(|st| {
+        st.init(app);
+        st.watch_project(app);
+        if st.modes.cur.is_some() {
+            st.modes.leave();
+        }
+        st.set_open(app, true);
+        st.tab = 1;
+        st.checks_alone = true;
+        st.checks.run_on(&app.ed);
+        let s = &mut st.checks.ids;
+        s.source = None;
+        ids::store(&app.ed.model, "house.ids", DEMO_IDS)?;
+        s.check(&mut app.ed.model);
+        s.reveal = true;
+        let Some(Ok(rep)) = &s.report else { return Err("the sample IDS did not check".to_string()) };
+        let failing: Vec<usize> = rep.specs.iter().enumerate().filter(|(_, x)| !x.ok()).map(|(i, _)| i).collect();
+        match which {
+            "report" => s.open = (0..rep.specs.len()).collect(),
+            "fails" => {
+                s.open = failing;
+                s.filter = Filter::Failing;
+            }
+            "editor" => {
+                s.edit.ids = ids::stored(&app.ed.model).ok().flatten().and_then(|(_, xml)| ids::parse(&xml).ok());
+                s.edit.demo();
+            }
+            _ => {}
+        }
+        Ok(())
+    })?;
+    if which == "colour" {
+        let rep = super::with(|st| st.checks.ids.report.clone());
+        let Some(Ok(rep)) = rep else { return Err("no report".into()) };
+        let lg = ids_out::colour_legend(&rep, &ids_out::labels(&app.sh.cat)).ok_or("nothing to colour")?;
+        crate::ai::view_state::apply(app, &crate::ai::view_tools::ViewCmd::Color(std::sync::Arc::new(lg)));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

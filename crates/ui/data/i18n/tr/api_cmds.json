@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Geri alma günlüğünün en yeni adımını geri al",
  "api.cmd.redo_step": "Geri alınan adımı yeniden getir",
  "api.cmd.check_ids": "Modeli bir IDS'e karşı kontrol et",
+ "api.cmd.export_ids_report": "IDS kontrol raporunu kaydet",
+ "api.cmd.ids_to_issues": "IDS hatalarından sorunlar",
  "api.cmd.open_sample": "Örnek projeyi aç",
  "api.cmd.list_versions": "Saklanan proje sürümlerini listele",
  "api.cmd.compare_versions": "Saklanan iki sürümü karşılaştır",

@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Peru kumoamislokin uusin vaihe",
  "api.cmd.redo_step": "Palauta peruttu vaihe",
  "api.cmd.check_ids": "Tarkista malli IDS:ää vasten",
+ "api.cmd.export_ids_report": "Tallenna IDS-tarkastuksen raportti",
+ "api.cmd.ids_to_issues": "Ongelmat IDS-virheistä",
  "api.cmd.open_sample": "Avaa esimerkkiprojekti",
  "api.cmd.list_versions": "Luettele projektin säilytetyt versiot",
  "api.cmd.compare_versions": "Vertaa kahta säilytettyä versiota",

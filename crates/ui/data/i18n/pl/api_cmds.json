@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Cofnij najnowszy krok dziennika",
  "api.cmd.redo_step": "Przywróć krok, który został cofnięty",
  "api.cmd.check_ids": "Sprawdź model względem IDS",
+ "api.cmd.export_ids_report": "Zapisz raport kontroli IDS",
+ "api.cmd.ids_to_issues": "Zgłoszenia z błędów IDS",
  "api.cmd.open_sample": "Otwórz projekt przykładowy",
  "api.cmd.list_versions": "Wyświetl zachowane wersje projektu",
  "api.cmd.compare_versions": "Porównaj dwie zachowane wersje",

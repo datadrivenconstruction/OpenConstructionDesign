@@ -92,6 +92,8 @@
  "ai.tool.create_terrain": "Готовлю рельеф",
  "ai.tool.check_requirements": "Проверяю требования",
  "ai.tool.check_ids": "Проверяю IDS",
+ "ai.tool.export_ids_report": "Готовлю отчёт IDS",
+ "ai.tool.ids_to_issues": "Готовлю замечания IDS",
  "ai.tool.requirements_report": "Готовлю отчёт по требованиям",
  "ai.tool.create_drawing_set": "Готовлю комплект чертежей",
  "ai.tool.stamp_template": "Готовлю штамп",

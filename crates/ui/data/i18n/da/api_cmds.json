@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Tag det nyeste trin i fortrydelseslogget tilbage",
  "api.cmd.redo_step": "Gendan det trin, der blev taget tilbage",
  "api.cmd.check_ids": "Kontrollér modellen mod en IDS",
+ "api.cmd.export_ids_report": "Gem IDS-kontrolrapporten",
+ "api.cmd.ids_to_issues": "Sager fra IDS-fejl",
  "api.cmd.open_sample": "Åbn eksempelprojektet",
  "api.cmd.list_versions": "Vis gemte versioner af projektet",
  "api.cmd.compare_versions": "Sammenlign to gemte versioner",

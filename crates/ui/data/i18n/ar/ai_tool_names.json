@@ -92,6 +92,8 @@
  "ai.tool.create_terrain": "تحضير التضاريس",
  "ai.tool.check_requirements": "التحقق من المتطلبات",
  "ai.tool.check_ids": "التحقق من IDS",
+ "ai.tool.export_ids_report": "إعداد تقرير IDS",
+ "ai.tool.ids_to_issues": "صياغة مشكلات IDS",
  "ai.tool.requirements_report": "تحضير تقرير المتطلبات",
  "ai.tool.create_drawing_set": "تحضير مجموعة رسومات",
  "ai.tool.stamp_template": "تحضير إطار العنوان",

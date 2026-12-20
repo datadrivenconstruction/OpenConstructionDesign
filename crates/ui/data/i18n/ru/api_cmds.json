@@ -57,6 +57,8 @@
  "api.cmd.create_grids": "Создать набор осей",
  "api.cmd.check_requirements": "Проверить информационные требования",
  "api.cmd.check_ids": "Проверить модель по IDS",
+ "api.cmd.export_ids_report": "Сохранить отчёт проверки IDS",
+ "api.cmd.ids_to_issues": "Замечания по ошибкам IDS",
  "api.cmd.requirements_report": "Отчёт по информационным требованиям",
  "api.cmd.load_requirements": "Загрузить информационные требования",
  "api.cmd.changeset_begin": "Начать группу изменений",

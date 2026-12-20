@@ -2802,6 +2802,21 @@ fn check_ids() -> Schema {
     ])
 }
 
+fn export_ids_report() -> Schema {
+    obj(vec![
+        ("path", opt(desc("As check_ids", str_max(1000)))),
+        ("ifc", opt(desc("As check_ids", str_max(1000)))),
+        ("format", opt(desc("Default html", enum_(&["html", "xlsx", "pdf"])))),
+    ])
+}
+
+fn ids_to_issues() -> Schema {
+    obj(vec![
+        ("path", opt(desc("As check_ids", str_max(1000)))),
+        ("spec", opt(desc("One specification only, by its name", str_max(500)))),
+    ])
+}
+
 fn load_requirements() -> Schema {
     let row = obj(vec![
         ("category", str_max(80)),
@@ -3386,6 +3401,8 @@ static CATALOG: &[ToolSpec] = &[
     propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites).at_version(2),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
     read("check_ids", "Check the model, or an .ifc file, against a buildingSMART IDS 1.0 file: per specification how many elements pass, and per failing element which requirement is missing, wrong or prohibited.", check_ids),
+    read("export_ids_report", "Offer the check_ids report as a file the person saves.", export_ids_report),
+    propose("ids_to_issues", "Draft one issue per failing IDS specification; the person confirms each card.", ids_to_issues),
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
         "create_drawing_set",
@@ -4006,6 +4023,7 @@ mod tests {
         "set_3d_view",
         "underlay_on_sheets",
         "check_ids",
+        "export_ids_report",
         "open_sample",
         "pointcloud_list",
         "pointcloud_place",
@@ -4123,6 +4141,7 @@ mod tests {
         "apply_fix",
         "define_rule",
         "create_issue",
+        "ids_to_issues",
         "edit_wall_type",
         "copy_types_from",
         "drop_item",
@@ -4523,6 +4542,10 @@ mod tests {
         ok("requirements_report", json!({ "limit": 20, "export": true }));
         ok("check_ids", json!({ "path": "client.ids", "spec": "Walls", "limit": 10 }));
         bad("check_ids", json!({ "limit": 500 }));
+        ok("export_ids_report", json!({ "path": "client.ids", "format": "pdf" }));
+        bad("export_ids_report", json!({ "format": "docx" }));
+        ok("ids_to_issues", json!({ "spec": "Walls" }));
+        bad("ids_to_issues", json!({ "limit": 5 }));
         ok(
             "load_requirements",
             json!({ "text": "windows need a rating", "rows": [

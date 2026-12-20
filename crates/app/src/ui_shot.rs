@@ -24,6 +24,7 @@
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
+//!   ids-demo report|fails|colour|editor  the Checks tab with the sample IDS (tests/shots/ids-pro/house.ids) kept and checked; `colour`: the views coloured by result
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
 //!   frames N          passes before each shot     shot out.png    write the frame
@@ -140,6 +141,7 @@ const ACTIONS: &[&str] = &[
     "ai-state",
     "task-demo",
     "ai-ask",
+    "ids-demo",
     "select-room",
     "click-demo",
     "area-demo",
@@ -979,6 +981,7 @@ pub fn run(
             }
             "focus" => r.ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id(&s.arg))),
             "ai-ask" => crate::ai::ui::demo::ask(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "ids-demo" => crate::ai::ui::ids::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
             "select-room" => {
                 let id = app
                     .ed
@@ -1138,6 +1141,21 @@ shot a.png").is_ok());
             .unwrap_err()
             .contains("unknown step jump"));
         assert!(parse("size 800x500").is_err());
+    }
+
+    #[test]
+    fn the_ids_scripts_parse_and_the_demo_names_are_checked() {
+        for t in [
+            include_str!("../../../tests/shots/ids-pro/report.txt"),
+            include_str!("../../../tests/shots/ids-pro/fails.txt"),
+            include_str!("../../../tests/shots/ids-pro/editor.txt"),
+            include_str!("../../../tests/shots/ids-pro/colour.txt"),
+        ] {
+            let s = parse(t).unwrap();
+            assert!(s.iter().any(|x| x.verb == "ids-demo" && !x.arg.is_empty()));
+        }
+        let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        assert!(crate::ai::ui::ids::demo(&mut app, "nope").unwrap_err().contains("ids-demo"));
     }
 
     #[test]

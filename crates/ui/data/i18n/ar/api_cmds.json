@@ -55,6 +55,8 @@
  "api.cmd.create_grids": "إنشاء مجموعة خطوط شبكية",
  "api.cmd.check_requirements": "فحص متطلبات المعلومات",
  "api.cmd.check_ids": "فحص النموذج وفق IDS",
+ "api.cmd.export_ids_report": "حفظ تقرير فحص IDS",
+ "api.cmd.ids_to_issues": "مشكلات من إخفاقات IDS",
  "api.cmd.requirements_report": "تقرير عن متطلبات المعلومات",
  "api.cmd.load_requirements": "تحميل متطلبات المعلومات",
  "api.cmd.changeset_begin": "بدء مجموعة من عمليات الكتابة",

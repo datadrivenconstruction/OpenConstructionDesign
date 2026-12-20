@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Ångra det senaste steget i ångringsloggen",
  "api.cmd.redo_step": "Återställ steget som ångrades",
  "api.cmd.check_ids": "Kontrollera modellen mot en IDS",
+ "api.cmd.export_ids_report": "Spara IDS-kontrollrapporten",
+ "api.cmd.ids_to_issues": "Ärenden från IDS-fel",
  "api.cmd.open_sample": "Öppna exempelprojektet",
  "api.cmd.list_versions": "Lista sparade versioner av projektet",
  "api.cmd.compare_versions": "Jämför två sparade versioner",

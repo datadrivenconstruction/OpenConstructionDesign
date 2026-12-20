@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Скасувати останній крок журналу",
  "api.cmd.redo_step": "Повернути крок, який було скасовано",
  "api.cmd.check_ids": "Перевірити модель за IDS",
+ "api.cmd.export_ids_report": "Зберегти звіт перевірки IDS",
+ "api.cmd.ids_to_issues": "Зауваження з помилок IDS",
  "api.cmd.open_sample": "Відкрити приклад проєкту",
  "api.cmd.list_versions": "Список збережених версій проєкту",
  "api.cmd.compare_versions": "Порівняти дві збережені версії",

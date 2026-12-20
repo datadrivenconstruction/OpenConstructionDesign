@@ -12,7 +12,7 @@ use super::view_tools::{Bucket, Legend, LegendRow};
 use ddc_io::ids::issues;
 use ddc_io::ids::report::{self, Labels};
 use ddc_io::ids::Report;
-use ddc_model::{ElKey, Model, TopicElem};
+use ddc_model::{ElKey, Model, Topic, TopicElem};
 use ddc_ui::Catalog;
 
 /// Failing elements, red; applicable elements that pass, green.
@@ -110,6 +110,27 @@ pub struct Made {
     pub existing: usize,
 }
 
+/// The issues of a check not made yet, with a camera framing their elements, and the ids of
+/// those an earlier run made from the same specification.
+pub fn drafts(m: &Model, rep: &Report, source: &str, l: &Labels) -> Result<(Vec<Topic>, Vec<i64>), String> {
+    let view = |keys: &[ElKey]| {
+        let els: Vec<TopicElem> = keys.iter().map(|k| TopicElem::local(&k.0, k.1)).collect();
+        m.topic_frame_view(&els).ok().flatten()
+    };
+    let (mut fresh, mut old) = (vec![], vec![]);
+    for mut t in issues::topics_with(rep, source, l, &view) {
+        if let Some(id) = m.topic_by_source(&t.source, &t.source_key).map_err(|e| e.to_string())? {
+            old.push(id);
+            continue;
+        }
+        if t.viewpoint.as_ref().is_some_and(|v| !v.is_valid()) {
+            t.viewpoint = None;
+        }
+        fresh.push(t);
+    }
+    Ok((fresh, old))
+}
+
 /// One issue per failing specification, each with its elements and a camera framing them; every
 /// issue is one undo step. An issue made earlier from the same specification is kept as it is,
 /// not made twice.
@@ -120,24 +141,9 @@ pub fn make_issues(
     l: &Labels,
     author: &str,
 ) -> Result<Made, String> {
-    let drafts = {
-        let m = &ed.model;
-        let view = |keys: &[ElKey]| {
-            let els: Vec<TopicElem> = keys.iter().map(|k| TopicElem::local(&k.0, k.1)).collect();
-            m.topic_frame_view(&els).ok().flatten()
-        };
-        issues::topics_with(rep, source, l, &view)
-    };
-    let mut made = Made::default();
-    for mut t in drafts {
-        if let Some(id) = ed.model.topic_by_source(&t.source, &t.source_key).map_err(|e| e.to_string())? {
-            made.ids.push(id);
-            made.existing += 1;
-            continue;
-        }
-        if t.viewpoint.as_ref().is_some_and(|v| !v.is_valid()) {
-            t.viewpoint = None;
-        }
+    let (fresh, old) = drafts(&ed.model, rep, source, l)?;
+    let mut made = Made { existing: old.len(), ids: old, created: 0 };
+    for mut t in fresh {
         t.author = author.to_string();
         let id = crate::remarks::apply(ed, crate::remarks::Cmd::Add(Box::new(t)))?;
         made.ids.push(id);

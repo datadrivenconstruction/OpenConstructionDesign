@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Annuler la dernière étape du journal d'annulation",
  "api.cmd.redo_step": "Rétablir l'étape qui a été annulée",
  "api.cmd.check_ids": "Contrôler le modèle selon un IDS",
+ "api.cmd.export_ids_report": "Enregistrer le rapport du contrôle IDS",
+ "api.cmd.ids_to_issues": "Signalements à partir des échecs IDS",
  "api.cmd.open_sample": "Ouvrir le projet exemple",
  "api.cmd.list_versions": "Lister les versions conservées du projet",
  "api.cmd.compare_versions": "Comparer deux versions conservées",

@@ -80,6 +80,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("check_requirements", check_requirements),
     ("requirements_report", requirements_report),
     ("check_ids", super::ids_tool::check_ids),
+    ("export_ids_report", super::ids_tool::export_ids_report),
 ];
 
 /// "N of M lack X": the gaps as refs and a frozen set, which the fill targets as `{"set": id}`.

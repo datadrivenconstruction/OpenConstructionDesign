@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "A visszavonási napló legújabb lépésének visszavonása",
  "api.cmd.redo_step": "A visszavont lépés visszaállítása",
  "api.cmd.check_ids": "A modell ellenőrzése IDS ellen",
+ "api.cmd.export_ids_report": "IDS-ellenőrzési jelentés mentése",
+ "api.cmd.ids_to_issues": "Problémák az IDS-hibákból",
  "api.cmd.open_sample": "Mintaprojekt megnyitása",
  "api.cmd.list_versions": "A projekt megőrzött verzióinak listázása",
  "api.cmd.compare_versions": "Két megőrzött verzió összehasonlítása",
