@@ -1054,8 +1054,10 @@ fn scale_of_a_solid_is_refused_with_its_name() {
 #[test]
 fn a_select_click_on_another_levels_body_makes_that_level_active() {
     let mut t = base();
-    let upper = t.ed.add_level("Upper e3d", 3.0).unwrap();
     let first = t.ed.level;
+    let upper = t.ed.add_level("Upper e3d", 3.0).unwrap();
+    t.ed.set_level(first);
+    assert_eq!(t.ed.level, first);
     assert_ne!(first, upper);
     // a wall of the upper level as the 3D view holds it: it occludes but is not pickable here
     let mut body = super::pick::tests::cube(Target::new(Cat::Wall, 1), Vec3::new(0.0, 0.0, 3.0), 1.0);
