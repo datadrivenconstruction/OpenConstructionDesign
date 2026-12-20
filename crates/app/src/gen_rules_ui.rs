@@ -944,6 +944,15 @@ pub fn open_for_layout(brief: Option<J>, tab: usize) {
     });
 }
 
+/// Opens the Layouts tab on `brief` with its layouts already built (screenshot scripts).
+pub fn demo_layouts(brief: J) -> Result<(), String> {
+    let lays = layouts_of(&brief)?;
+    WIN.with(|w| {
+        *w.borrow_mut() = Win { open: true, tab: 4, fixed: Some(("P1".to_string(), brief)), lays: Some(Ok(lays)), ..Win::default() }
+    });
+    Ok(())
+}
+
 /// Called every frame.
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let mut w = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));

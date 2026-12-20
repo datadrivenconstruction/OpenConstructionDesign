@@ -1,0 +1,5 @@
+# layouts_office: the rules window comparing three layouts of an office brief.
+size 1600x1000
+gen-layouts {"typology": "office", "floors": 3}
+frames 8
+shot layouts_office.png

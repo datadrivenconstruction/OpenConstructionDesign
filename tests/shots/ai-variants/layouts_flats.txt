@@ -1,0 +1,5 @@
+# layouts_flats: three layouts of an apartment section on a fixed plate, units and swappable storeys.
+size 1600x1100
+gen-layouts {"typology": "apartment_section", "floors": 3, "footprint": {"width": 36.0, "depth": 13.0}}
+frames 8
+shot layouts_flats.png
