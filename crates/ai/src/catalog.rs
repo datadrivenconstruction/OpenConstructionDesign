@@ -1195,7 +1195,7 @@ fn set_view_props() -> Schema {
 
 pub const CREATE_VIEWS: &str = "create_views";
 
-const CREATE_VIEWS_HELP: &str = "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet; assembly makes one sheet for elements (a fabrication sheet): plan, two elevations and a section with overall dimensions, a parts list with materials and masses, the title block, at the finest scale that fits. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
+const CREATE_VIEWS_HELP: &str = "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet; assembly makes one sheet for elements (a fabrication sheet): plan, two elevations, a section and an isometric 3D view of only those elements, with overall dimensions, a parts list with materials and masses, the title block, at the finest scale that fits. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
 
 fn create_views() -> Schema {
     obj(vec![
