@@ -30,5 +30,7 @@
  "erp_status.on_hold": "معلّق",
  "erp_status.built": "مبني",
  "erp_status.under_construction": "قيد البناء",
- "erp_status.future": "لم يبدأ بعد"
+ "erp_status.future": "لم يبدأ بعد",
+ "erp.err.queued": "لا يوجد اتصال بـ ERP. حُفظت المراجعة وستُرسل أولًا عند الإرسال التالي.",
+ "erp.err.queue_conflict": "بُنيت مراجعة منتظرة على مراجعة أقدم في ERP ولم تُرسل. تبقى في مجلد queue؛ أرسل مجددًا من النموذج الحالي."
 }

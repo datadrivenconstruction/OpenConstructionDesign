@@ -30,5 +30,7 @@
  "erp_status.on_hold": "Angehalten",
  "erp_status.built": "Gebaut",
  "erp_status.under_construction": "Im Bau",
- "erp_status.future": "Noch nicht begonnen"
+ "erp_status.future": "Noch nicht begonnen",
+ "erp.err.queued": "Keine Verbindung zum ERP. Die Revision bleibt erhalten und geht beim nächsten Senden zuerst.",
+ "erp.err.queue_conflict": "Eine wartende Revision beruht auf einer älteren ERP-Revision und wurde nicht gesendet. Sie bleibt im Ordner queue; senden Sie erneut aus dem aktuellen Modell."
 }

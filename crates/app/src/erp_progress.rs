@@ -106,7 +106,11 @@ pub(crate) fn legend_for(a: &EditorApp, s: &State) -> Option<Legend> {
         let Ok(mut st) = a.ed.model.sql().prepare(&format!("SELECT id FROM \"{table}\"")) else { return vec![] };
         st.query_map([], |r| r.get::<_, i64>(0)).map(|rows| rows.filter_map(Result::ok).collect()).unwrap_or_default()
     };
-    let model: HashMap<String, Key> = es::keys_by_element(&stored, &ids);
+    let cat_of = |cat: &'static str, id: i64| match (cat, a.ed.model.opening_kind(id).as_deref()) {
+        ("door", Ok("window")) => "window",
+        _ => cat,
+    };
+    let model: HashMap<String, Key> = es::keys_by_element(&stored, &ids, &cat_of);
     let c = &a.sh.cat;
     Some(match s.mode {
         Mode::Off => return None,

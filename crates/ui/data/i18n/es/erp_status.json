@@ -30,5 +30,7 @@
  "erp_status.on_hold": "En pausa",
  "erp_status.built": "Construido",
  "erp_status.under_construction": "En construcción",
- "erp_status.future": "Aún no empezado"
+ "erp_status.future": "Aún no empezado",
+ "erp.err.queued": "Sin conexión con el ERP. La revisión se guarda y se envía primero en el próximo envío.",
+ "erp.err.queue_conflict": "Una revisión en espera se creó sobre una revisión anterior del ERP y no se envió. Queda en la carpeta queue; envíe de nuevo desde el modelo actual."
 }

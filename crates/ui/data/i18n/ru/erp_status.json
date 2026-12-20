@@ -30,5 +30,7 @@
  "erp_status.on_hold": "Приостановлено",
  "erp_status.built": "Построено",
  "erp_status.under_construction": "Строится",
- "erp_status.future": "Ещё не начато"
+ "erp_status.future": "Ещё не начато",
+ "erp.err.queued": "Нет связи с ERP. Ревизия сохранена и уйдёт первой при следующей отправке.",
+ "erp.err.queue_conflict": "Ожидающая ревизия собрана на более старой ревизии ERP и не отправлена. Она осталась в папке queue; отправьте заново из текущей модели."
 }

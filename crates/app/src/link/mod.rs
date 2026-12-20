@@ -29,6 +29,8 @@ pub mod package;
 pub mod panel;
 #[cfg(feature = "link")]
 pub mod publish;
+#[cfg(feature = "link")]
+pub mod queue;
 pub mod qa;
 #[cfg(all(test, feature = "link"))]
 mod qty_kinds_tests;

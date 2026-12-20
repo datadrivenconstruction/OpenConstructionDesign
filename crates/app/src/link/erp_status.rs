@@ -39,14 +39,15 @@ const DAY_RGB: [(BuildState, u32); 3] = [
 /// Cost scale, low to high (sequential, one hue).
 const COST_RGB: [u32; 5] = [0xdbe8f5, 0x9cc3e6, 0x5b9bd5, 0x2f6fb0, 0x1b4580]; // design-lint: data
 
-/// Model elements by element key: stored keys, else the key the next package mints.
-pub fn keys_by_element(stored: &HashMap<(String, i64), String>, ids_of: &dyn Fn(&str) -> Vec<i64>) -> HashMap<String, Key> {
+/// Model elements by element key: stored keys, else the key the next package mints. `cat_of`
+/// refines a category that shares its table (a window is an opening like a door).
+pub fn keys_by_element(stored: &HashMap<(String, i64), String>, ids_of: &dyn Fn(&str) -> Vec<i64>, cat_of: &dyn Fn(&'static str, i64) -> &'static str) -> HashMap<String, Key> {
     let mut out = HashMap::new();
     for cat in CATS {
         let table = table_of(cat);
         for id in ids_of(table) {
             let key = stored.get(&(table.to_string(), id)).cloned().unwrap_or_else(|| ddc_model::minted_key(table, id));
-            out.insert(key, Key { cat, id });
+            out.insert(key, Key { cat: cat_of(cat, id), id });
         }
     }
     out
@@ -271,10 +272,19 @@ mod tests {
     }
 
     #[test]
+    fn windows_keep_their_own_category() {
+        let ids = |t: &str| if t == table_of("door") { vec![1, 2] } else { vec![] };
+        let m = keys_by_element(&HashMap::new(), &ids, &|c, id| if c == "door" && id == 2 { "window" } else { c });
+        let mut cats: Vec<&str> = m.values().map(|k| k.cat).collect();
+        cats.sort();
+        assert_eq!(cats, ["door", "window"]);
+    }
+
+    #[test]
     fn minted_keys_find_elements_without_a_stored_key() {
         let stored: HashMap<(String, i64), String> = [((table_of("wall").to_string(), 1), "wall/a".to_string())].into();
         let ids = |t: &str| if t == table_of("wall") { vec![1, 2] } else { vec![] };
-        let m = keys_by_element(&stored, &ids);
+        let m = keys_by_element(&stored, &ids, &|c, _| c);
         assert_eq!(m.get("wall/a"), Some(&Key { cat: "wall", id: 1 }));
         assert_eq!(m.get(&ddc_model::minted_key(table_of("wall"), 2)), Some(&Key { cat: "wall", id: 2 }));
     }
