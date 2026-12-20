@@ -2012,7 +2012,13 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 
 fn query_spatial(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let space = super::qspatial::space_of(&c.ed)?;
-    Ok(super::qspatial::answer(&space, a, c.max_chars)?.into())
+    let (_, hits) = super::qspatial::all_hits(&space, a)?;
+    let keys: Vec<Key> = hits.iter().map(|h| Key { cat: h.cat, id: h.id }).collect();
+    let set = (!keys.is_empty()).then(|| {
+        let marks = c.marks_of(&keys);
+        c.sets.add_marked(keys, vec![], marks)
+    });
+    Ok(super::qspatial::answer(&space, a, c.max_chars, set)?.into())
 }
 
 fn query_relations(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
