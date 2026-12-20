@@ -16,6 +16,7 @@ pub mod fragments {
 pub mod frecency;
 pub mod fuzzy;
 pub mod help;
+pub mod help_ctx;
 pub mod hint_card;
 pub mod i18n;
 pub mod i18n_fonts;
