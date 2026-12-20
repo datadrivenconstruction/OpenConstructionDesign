@@ -682,6 +682,13 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         devices: mep::device_ports(model, &net)?,
         ..Default::default()
     };
+    // the wall regions of every level (exterior flags): the arrangements run side by side
+    lap.to("ifc.arrange");
+    let regions_of: BTreeMap<i64, Vec<_>> = {
+        let ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
+        let all = model.wall_regions_many(&ids).unwrap_or_default();
+        ids.into_iter().zip(all).collect()
+    };
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -747,14 +754,14 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         };
         lap.to("ifc.w.ext");
         {
-            let regions = model.wall_regions(*lid).unwrap_or_default();
+            let regions = regions_of.get(lid).map(Vec::as_slice).unwrap_or_default();
             let mut geoms = vec![];
             for w in &walls {
                 let (_, total) = layer_sets.get(&w.wtype).ok_or("wall type missing")?;
                 let o0 = w.offset0.unwrap_or(-total / 2.0);
                 geoms.push((w.id, w.a, w.b, w.bulge, o0, *total));
             }
-            wall_ext.extend(ext_walls::resolve(model, &regions, &geoms));
+            wall_ext.extend(ext_walls::resolve(model, regions, &geoms));
         }
         lap.to("ifc.w.strips");
         let mut strips = vec![];

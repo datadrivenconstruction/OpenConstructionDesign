@@ -119,4 +119,4 @@ jobs:
         timeout-minutes: 90
         env:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
-        run: cargo test -q --release --locked -p ddc-io --lib ifc_export_profile -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+        run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0

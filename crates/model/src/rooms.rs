@@ -781,6 +781,43 @@ impl Model {
         Ok(wall_arrangement(&self.db, level)?.rooms)
     }
 
+    /// [`Model::wall_regions`] of several levels. The walls are read in turn (one connection); the
+    /// arrangements, which are pure geometry, run on the kernel's threads. Same result, same order.
+    pub fn wall_regions_many(&self, levels: &[i64]) -> Result<Vec<Vec<Region>>, Error> {
+        let mut inputs = Vec::with_capacity(levels.len());
+        for &level in levels {
+            let elev: f64 = self
+                .db
+                .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
+                .map_err(|_| Error::Invalid(format!("no such level {level}")))?;
+            inputs.push((room_wall_polys(&self.db, level, elev)?, curtain_lines(&self.db, level)?));
+        }
+        let arrange = |(polys, lines): &(Vec<Vec<V2>>, Vec<(V2, V2)>)| {
+            arrange_with_lines(polys, lines, Tol::default()).rooms
+        };
+        let workers = ddc_geom::layered::threads().min(inputs.len());
+        if workers <= 1 {
+            return Ok(inputs.iter().map(arrange).collect());
+        }
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let done: std::sync::Mutex<Vec<(usize, Vec<Region>)>> = std::sync::Mutex::new(vec![]);
+        std::thread::scope(|sc| {
+            for _ in 0..workers {
+                sc.spawn(|| loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(input) = inputs.get(k) else { break };
+                    let rooms = arrange(input);
+                    if let Ok(mut d) = done.lock() {
+                        d.push((k, rooms));
+                    }
+                });
+            }
+        });
+        let mut done = done.into_inner().unwrap_or_default();
+        done.sort_by_key(|d| d.0);
+        Ok(done.into_iter().map(|d| d.1).collect())
+    }
+
     /// A slab for each enclosed room of a level (outline = inner wall faces).
     /// One operation; an error if there are no rooms.
     pub fn slabs_from_rooms(

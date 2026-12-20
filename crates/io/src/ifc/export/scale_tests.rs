@@ -149,3 +149,59 @@ fn the_space_boundaries_are_the_models_room_boundaries() {
     let text = crate::ifc::export_ifc(&m).unwrap();
     assert_eq!(text.matches("=IFCRELSPACEBOUNDARY(").count(), expected);
 }
+
+/// `'<22 GlobalId characters>'` becomes `'G'`: ids differ between two builds of the same model.
+fn normalise(line: &str) -> String {
+    let b = line.as_bytes();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < b.len() {
+        let is_id = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$';
+        if b[i] == b'\'' && i + 23 < b.len() && b[i + 1..i + 23].iter().all(|c| is_id(*c)) && b[i + 23] == b'\'' {
+            out.push_str("'G'");
+            i += 24;
+        } else {
+            let ch = line[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+#[test]
+fn global_ids_are_normalised_and_other_text_is_kept() {
+    let id = "0aB_$9zZ0aB_$9zZ0aB_$9";
+    assert_eq!(id.len(), 22);
+    let line = format!("#5=IFCWALL('{id}',#2,'Wall 22 chars xxxxxxxxxx',$);");
+    assert_eq!(normalise(&line), "#5=IFCWALL('G',#2,'Wall 22 chars xxxxxxxxxx',$);");
+    assert_eq!(normalise("#1=IFCLABEL('Grüße');"), "#1=IFCLABEL('Grüße');");
+}
+
+/// One line per size: the export's lines, bytes, a hash of the normalised lines in order and one
+/// that ignores the order. Run on two commits, equal lines mean the same file (`IFC-DIGEST`).
+#[test]
+#[ignore = "heavy, release: perf job"]
+fn ifc_export_digest() {
+    use sha2::{Digest, Sha256};
+    use std::io::BufRead;
+    let big: i64 = std::env::var("DDC_IFC_N").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
+    for (n, nx, ny) in [(1_500, 8, 6), (big, 50, 45)] {
+        let m = office(n, nx, ny);
+        let path = std::env::temp_dir().join(format!("ddc_ifc_digest_{}_{n}.ifc", std::process::id()));
+        crate::ifc::export_ifc_file(&m, &path, "digest.ifc", None).unwrap();
+        let (mut ordered, mut multiset, mut lines) = (Sha256::new(), 0u64, 0u64);
+        for l in std::io::BufReader::new(std::fs::File::open(&path).unwrap()).lines() {
+            let l = normalise(&l.unwrap());
+            ordered.update(l.as_bytes());
+            ordered.update(b"\n");
+            let h = Sha256::digest(l.as_bytes());
+            multiset = multiset.wrapping_add(u64::from_le_bytes(h[..8].try_into().unwrap()));
+            lines += 1;
+        }
+        let bytes = std::fs::metadata(&path).unwrap().len();
+        let _ = std::fs::remove_file(&path);
+        let ordered: String = ordered.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
+        eprintln!("IFC-DIGEST n={n} lines={lines} bytes={bytes} ordered={ordered} multiset={multiset:016x}");
+    }
+}
