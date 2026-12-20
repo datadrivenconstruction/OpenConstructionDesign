@@ -12,6 +12,7 @@
 mod cityjson;
 pub mod crs;
 mod geojson;
+pub mod grid;
 pub mod import;
 mod mesh;
 mod metrics;
@@ -21,6 +22,8 @@ pub mod web;
 mod tests;
 #[cfg(test)]
 mod web_tests;
+#[cfg(test)]
+mod grid_tests;
 
 pub use cityjson::parse_cityjson;
 pub use geojson::parse_geojson;
