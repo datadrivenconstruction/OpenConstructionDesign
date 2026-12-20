@@ -62,6 +62,7 @@
  "opt.mullion_d": "Profundidade do montante",
  "browser.plan": "Planta",
  "browser.open": "Abrir",
+ "browser.open_tip": "Clique duas vezes para abrir",
  "browser.flip": "Inverter sentido da vista",
  "browser.delete": "Excluir",
  "empty.families.title": "Ainda não há famílias em uso",
