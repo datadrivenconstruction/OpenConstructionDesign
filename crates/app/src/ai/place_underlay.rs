@@ -238,4 +238,30 @@ mod tests {
         let (lo, hi) = list[0].bbox().expect("the picture has bounds");
         assert_eq!(((lo.x, lo.y), (hi.x, hi.y)), ((5.0, 5.0), (25.0, 15.0)));
     }
+
+    #[test]
+    fn the_placed_picture_is_saved_in_the_project_and_follows_undo_and_redo() {
+        let mut app = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let level = app.ed.level;
+        let file = Arc::new(png(20, 10));
+        let u = raster_underlay("scan.png", file.clone(), corners((20, 10), 1.0, 0.0, (0.0, 10.0), (0.0, 0.0)));
+        let cmd = ViewCmd::PlaceUnderlay(Arc::new(Placed { name: "scan.png".into(), level, underlay: u }));
+        super::super::view_state::apply(&mut app, &cmd);
+        app.plan.drawings.sync_undo(&mut app.ed);
+        assert_eq!(app.plan.drawings.list.len(), 1);
+        // the next save writes it into the project, pixels included
+        app.plan.drawings.persist(&mut app.ed.model).unwrap();
+        let (back, notes) = crate::drawing::Drawings::for_model(&app.ed.model, 1, Default::default());
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(back.list.len(), 1);
+        assert_eq!(back.list[0].u.images[0].data, file);
+        assert_eq!(back.list[0].level, level);
+        // one undo step takes it away and redo brings it back
+        app.ed.undo();
+        app.plan.drawings.sync_undo(&mut app.ed);
+        assert!(app.plan.drawings.list.is_empty(), "undo removes the picture");
+        app.ed.redo();
+        app.plan.drawings.sync_undo(&mut app.ed);
+        assert_eq!(app.plan.drawings.list.len(), 1, "redo places it again");
+    }
 }

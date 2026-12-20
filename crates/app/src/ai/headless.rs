@@ -969,4 +969,31 @@ mod tests {
         let r = call_tool(None, None, "no_such_tool", &json!({}));
         assert!(r.is_error && r.text.contains("unknown tool"), "{}", r.text);
     }
+
+    #[test]
+    fn a_picture_placed_with_attach_is_stored_in_the_saved_project() {
+        let dir = std::env::temp_dir().join(format!("ddc-tool-pic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pic = dir.join("scan.png");
+        let mut file = vec![];
+        let mut e = png::Encoder::new(&mut file, 8, 4);
+        e.set_color(png::ColorType::Rgba);
+        e.set_depth(png::BitDepth::Eight);
+        let mut to = e.write_header().unwrap();
+        to.write_image_data(&[200; 8 * 4 * 4]).unwrap();
+        to.finish().unwrap();
+        std::fs::write(&pic, &file).unwrap();
+        let out = dir.join("out.ddc");
+        let r = tool_attached(None, Some(&out), &[pic.clone()], "place_underlay", &json!({"id": 1, "width_m": 16.0}));
+        assert!(!r.is_error && r.saved, "{}", r.text);
+        let ed = open(Some(&out)).unwrap();
+        let rows = ed.model.underlays().unwrap();
+        assert_eq!(rows.len(), 1, "the picture is a stored underlay");
+        assert_eq!(rows[0].name, "scan.png");
+        let (ds, notes) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+        assert!(notes.is_empty(), "{notes:?}");
+        let (lo, hi) = ds.list[0].bbox().unwrap();
+        assert_eq!(((hi.x - lo.x).round(), (hi.y - lo.y).round()), (16.0, 8.0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

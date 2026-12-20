@@ -852,10 +852,17 @@ mod tests {
         assert!(r.size.scale > 0.0);
     }
 
-    #[test]
-    fn a_placed_picture_is_drawn_under_the_plan_of_its_level_only() {
+    /// Share of strongly red pixels of a PNG.
+    fn red_share(png: &[u8]) -> f64 {
+        let (w, h, px) = crate::mat_tex::decode_image(png).expect("the plan is a picture");
+        let red = px.chunks_exact(4).filter(|p| p[0] > 200 && p[1] < 60 && p[2] < 60).count();
+        red as f64 / f64::from(w * h)
+    }
+
+    /// A red scan 400 m wide under the plan: its pixels are in the image of its level only.
+    fn scan_under_the_plan(rs_ok: bool) {
         use super::super::place_underlay::{corners, raster_underlay, Placed};
-        if !have_gpu() {
+        if !rs_ok {
             return;
         }
         let ed = scene();
@@ -866,15 +873,30 @@ mod tests {
         e.set_color(png::ColorType::Rgba);
         e.set_depth(png::BitDepth::Eight);
         let mut to = e.write_header().unwrap();
-        to.write_image_data(&[200; 8 * 8 * 4]).unwrap();
+        let red: Vec<u8> = (0..64).flat_map(|_| [255, 0, 0, 255]).collect();
+        to.write_image_data(&red).unwrap();
         to.finish().unwrap();
-        let u = raster_underlay("scan.png", Arc::new(file), corners((8, 8), 25.0, 0.0, (0.0, 8.0), (-50.0, -50.0)));
+        let u = raster_underlay("scan.png", Arc::new(file), corners((8, 8), 50.0, 0.0, (4.0, 4.0), (0.0, 0.0)));
         let on = |level| vec![Arc::new(Placed { name: "scan.png".into(), level, underlay: u.clone() })];
         let plain = plan(&ed, Units::default(), &req).unwrap().out.image.bytes;
         let over = plan_with(&ed, Units::default(), &req, &on(levels[0].0)).unwrap().out.image.bytes;
-        assert_ne!(plain, over, "the picture shows under the plan");
         let other = plan_with(&ed, Units::default(), &req, &on(levels[0].0 + 1000)).unwrap().out.image.bytes;
-        assert_eq!(plain, other, "a picture of another level is not drawn");
+        assert!(red_share(&plain) < 0.01, "no scan, no red: {}", red_share(&plain));
+        assert!(red_share(&over) > 0.5, "the scan fills the plan: {}", red_share(&over));
+        assert!(red_share(&other) < 0.01, "a scan of another level is not drawn: {}", red_share(&other));
+    }
+
+    #[test]
+    fn a_placed_scan_is_drawn_under_the_plan_of_its_level_only() {
+        scan_under_the_plan(have_gpu());
+    }
+
+    /// A Windows runner has a DirectX adapter (WARP at least): there the picture must be taken.
+    #[cfg(windows)]
+    #[test]
+    fn a_placed_scan_is_drawn_under_the_plan_on_a_real_adapter() {
+        gpu().expect("a Windows runner has an adapter");
+        scan_under_the_plan(true);
     }
 
     #[test]
