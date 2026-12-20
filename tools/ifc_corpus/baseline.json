@@ -395,7 +395,7 @@
   "rt1.cont": 0.931034,
   "rt1.counts": 0.5,
   "rt1.fills": 1.0,
-  "rt1.geom": 0.037037,
+  "rt1.geom": 1.0,
   "rt1.guids": 0.863636,
   "rt1.mats": 0.0,
   "rt1.props": 1.0,
@@ -444,7 +444,7 @@
  "bsi43-road": {
   "rt1.agg": 0.162162,
   "rt1.classes": 0.148515,
-  "rt1.cont": 0.028571,
+  "rt1.cont": 0.018182,
   "rt1.counts": 0.263158,
   "rt1.fills": 1.0,
   "rt1.geom": 0.815385,
