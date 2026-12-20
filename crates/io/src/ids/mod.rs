@@ -11,6 +11,8 @@ pub mod facts;
 pub mod ifcfacts;
 pub mod issues;
 pub mod report;
+mod write;
+pub use write::to_xml;
 
 use std::path::Path;
 

@@ -230,6 +230,15 @@ FILE_NAME, IfcApplication, IfcOrganization and IfcPostalAddress replaced with ne
 model data is unchanged. `style_a_ifc4.ifc` and `style_b_ifc2x3.ifc` in the same folder are
 written by the project (AGPL-3.0).
 
+## IDS test cases (CC BY-ND 4.0, fetched at test time, not included)
+
+The `ids_conformance` test (`crates/io/src/ids/conformance.rs`) checks the IDS reader against the
+official buildingSMART IDS test cases, (c) buildingSMART International Ltd, licensed CC BY-ND 4.0
+(https://creativecommons.org/licenses/by-nd/4.0/). On a CI runner the test clones them from
+https://github.com/buildingSMART/IDS (folder `Documentation/ImplementersDocumentation/TestCases`)
+and uses them unmodified; no file of them is stored in this repository or shipped. Only our own
+verdict per case (name, expected, got) is kept as the pass-rate ledger.
+
 ## Not included
 
 Real project models and drawings used for testing are not part of this repository. Tests that need
