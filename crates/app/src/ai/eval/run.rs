@@ -183,6 +183,11 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
     }
     let before = if has_base { Facts::read(&ed.model).ok() } else { None };
     let errors_before = if has_base { blocking_findings(&ed.model).unwrap_or(0) } else { 0 };
+    let sanity_before: Vec<_> = if has_base {
+        crate::ai::sanity::check(&mut ed.model, true).into_iter().map(|e| (e.code, e.el)).collect()
+    } else {
+        vec![]
+    };
     let ops0 = op_rows(&ed);
 
     let cfg = SessionCfg {
@@ -255,6 +260,8 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
         if let Err(e) = headless::drive_turn(&mut s, &mut ed, turn.say.clone(), view, o.turn_timeout, &mut on) {
             failed = Some(e.to_string());
         }
+        let rounds = s.plan().and_then(|p| p.self_check).map_or(0, |x| u32::from(x.rounds));
+        m.rounds = m.rounds.max(rounds);
         if failed.is_some() || over_budget {
             break;
         }
@@ -286,6 +293,8 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
     }
     drop(s);
     m.undo_steps = op_rows(&ed) - ops0;
+    let left = crate::ai::sanity::check(&mut ed.model, true);
+    m.sanity = left.iter().filter(|e| !sanity_before.iter().any(|b| b.0 == e.code && b.1 == e.el)).count() as u32;
 
     let drift = made.replay.as_ref().and_then(|r| r.drift());
     let facts = match Facts::read(&ed.model) {
