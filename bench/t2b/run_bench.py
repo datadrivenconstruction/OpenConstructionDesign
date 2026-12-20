@@ -121,20 +121,21 @@ def boxes_of(exe, proj, cat):
 
 def ifc_check(exe, proj, work, storeys_min):
     """(score 0..1, how). Exports IFC4, validates it, and counts storeys."""
-    f = Path(work) / "out.ifc"
+    f = Path(work) / "out.ifc4.ifc"  # the validator reads the schema from the name
     _, code, _, _ = ddc(exe, "open", proj, "--export", "ifc4", f)
     if code != 0 or not f.is_file():
-        return 0.0, "export failed"
+        return 0.0, "export failed", ""
     text = f.read_text(encoding="utf-8", errors="replace")
     ok = text.lstrip().startswith("ISO-10303-21;") and "END-ISO-10303-21;" in text and re.search(r"^#\d+=", text, re.M)
-    how = "structural"
+    how, detail = "structural", ""
     v = ROOT / "tools" / "validate_ifc.py"
     if ok and v.is_file() and not os.environ.get("T2B_NO_EXTERNAL_IFC") and importable("ifcopenshell"):
-        r = subprocess.run([sys.executable, str(v), "--require-external", str(f)], capture_output=True, text=True)
-        ok, how = r.returncode == 0, "ifcopenshell"
+        r = subprocess.run([sys.executable, str(v), "--require-external", str(f)], capture_output=True, text=True,
+                           env={**os.environ, "DDC_IFC_TOOLKIT": "ifcopenshell"})
+        ok, how, detail = r.returncode == 0, "ifcopenshell", (r.stdout + r.stderr)[-400:]
     if ok and storeys_min:
         ok = len(re.findall(r"IFCBUILDINGSTOREY\(", text, re.I)) >= storeys_min
-    return (1.0 if ok else 0.0), how
+    return (1.0 if ok else 0.0), how, detail
 
 
 def importable(mod):
@@ -323,7 +324,8 @@ def run_prompt(exe, p, resp, work, live=None):
             batch(exe, p["setup"], base_proj, work, "setup")
         base = measure(exe, base_proj, spec, work) if base_proj.is_file() else None
     m = measure(exe, out, spec, work)
-    ifc, ifc_how = ifc_check(exe, out, work, spec.get("ifc_storeys_min") or 0)
+    ifc, ifc_how, ifc_detail = ifc_check(exe, out, work, spec.get("ifc_storeys_min") or 0)
+    m["raw"]["ifc"] = ifc_detail
     ids, ids_raw = ids_check(exe, out, spec["ids"]) if spec.get("ids") else (None, None)
     if ids_raw is not None:
         m["raw"]["ids"] = ids_raw

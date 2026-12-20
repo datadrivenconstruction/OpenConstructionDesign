@@ -316,7 +316,7 @@ def edits():
                   [scene(title="Level 2", levels=[{"name": "Level 2", "elevation": 3.0, "height": 3.0}],
                          rooms=[room("Level 2", f"Room {i + 4}", "living", rect(i * 4, 0, 4, 4)) for i in range(3)],
                          slabs=[{"level": "Level 2", "polygon": rect(0, 0, 12, 4)}])],
-                  [eq("door", 6), eq("window", 6)], [cn("room", 6), at("room", rooms3 + rooms3)],
+                  [eq("door", 6), eq("window", 6)], [cn("room", 6), at("door", [[2, 0], [6, 0], [10, 0]] * 2)],
                   geometry={"top_z": {"min": 5.9, "max": 6.6}, "levels_min": 2}))
     o.append(edit("E05", pre + "shift every wall 0.5 m east. Nothing may be added or lost.",
                   [call("move_elements", title="Shift walls", target={"filter": "category=wall"}, by=[0.5, 0])],
