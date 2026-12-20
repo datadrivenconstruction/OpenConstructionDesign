@@ -339,7 +339,64 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
     if schedule::views::is_key(key) {
         return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
     }
-    schedule_rows(ed, key).map(|t| t.0)
+    schedule_rows(ed, key).map(|(t, tb)| finish_of(&tb, ed.tool.units, doc_lang(&ed.model)).apply(t))
+}
+
+/// What a printed category schedule gets beyond its cells: the order a reader looks things up in
+/// (by mark or number, unnumbered rows last) and a total line of the quantity columns, by the
+/// same rule as the window and the .xlsx.
+#[derive(Clone, Debug)]
+pub(crate) struct Finish {
+    /// Sum per column; `None`: the column is not added up.
+    sums: Vec<Option<f64>>,
+    kinds: Vec<schedule::Kind>,
+    sort: Option<usize>,
+    units: Units,
+    label: String,
+}
+
+pub(crate) fn finish_of(tb: &schedule::Table, u: Units, lang: Lang) -> Finish {
+    let all: Vec<u32> = (0..tb.rows.len() as u32).collect();
+    Finish {
+        sums: (0..tb.cols.len()).map(|j| schedule::sum_col(tb, &all, j)).collect(),
+        kinds: tb.cols.iter().map(|c| c.kind).collect(),
+        sort: tb.cols.iter().position(|c| c.key == "number").or_else(|| tb.cols.iter().position(|c| c.key == "mark")),
+        units: u,
+        // the word the drawing set's own total line uses: it then keeps this one, not a second
+        label: format!("{}: {{n}}", msg_in(lang, "dset.total", &[])),
+    }
+}
+
+impl Finish {
+    pub(crate) fn apply(&self, mut t: io::Table) -> io::Table {
+        if t.rows.is_empty() {
+            return t;
+        }
+        if let Some(c) = self.sort {
+            // empty marks after the numbered rows; equal marks keep the model order
+            t.rows.sort_by(|a, b| {
+                let (x, y) = (a.get(c).map_or("", |s| s.trim()), b.get(c).map_or("", |s| s.trim()));
+                x.is_empty().cmp(&y.is_empty()).then_with(|| {
+                    if x.is_empty() { std::cmp::Ordering::Equal } else { schedule::natural(x, y) }
+                })
+            });
+        }
+        if self.sums.iter().any(Option::is_some) {
+            let n = t.rows.len().to_string();
+            let mut line: Vec<String> = (0..t.header.len())
+                .map(|j| match self.sums.get(j).copied().flatten() {
+                    Some(x) if x.is_nan() => "#".to_string(),
+                    Some(x) => printed_cell(&schedule::Val::N(x), self.kinds.get(j).copied().unwrap_or(schedule::Kind::Text), self.units),
+                    None => String::new(),
+                })
+                .collect();
+            if let Some(first) = line.first_mut().filter(|f| f.is_empty()) {
+                *first = self.label.replace("{n}", &n);
+            }
+            t.rows.push(line);
+        }
+        t
+    }
 }
 
 /// A category schedule as printed, and the one it is printed from.
