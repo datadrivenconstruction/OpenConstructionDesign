@@ -238,6 +238,8 @@ pub struct PMesh {
     pub name: String,
     pub positions: Vec<[f64; 3]>,
     pub indices: Vec<u32>,
+    /// First material the file gives the element or its type.
+    pub material: Option<String>,
 }
 
 /// Column (vertical or slanted) or beam from a straight extrusion; `a`→`b` world, section
@@ -2451,6 +2453,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                     name,
                     positions: m.p,
                     indices: m.t.into_iter().flatten().collect(),
+                    material: ctx.material_name(id),
                 });
                 link(&mut pl, "mesh", n, id, guid_of(id));
             }

@@ -668,6 +668,48 @@ fn rings(
     Ok(())
 }
 
+/// Material of imported mesh `id` (scope 'element'), as `Model::set_mesh_material` stores it;
+/// a name that is no material row yet becomes one. Undo removes or restores both.
+fn mesh_material(db: &Connection, snaps: &mut Snapshots, id: i64, name: &str) -> Result<(), Error> {
+    if name.trim().is_empty() || name.trim() != name || name.chars().count() > 120 {
+        return Ok(());
+    }
+    let have: i64 = db.query_row("SELECT count(*) FROM material WHERE name=?1", [name], |r| r.get(0))?;
+    if have == 0 {
+        snaps.watermark(db, "material")?;
+        exec(
+            db,
+            "INSERT INTO material(name,color,hatch,density,conductivity,specific_heat,note) \
+             VALUES (?1,NULL,?2,NULL,NULL,NULL,'')",
+            params![name, ddc_model::material_default_hatch(name)],
+        )?;
+    }
+    let key = id.to_string();
+    let old: Option<(i64, String)> = db
+        .query_row(
+            "SELECT id, material FROM mesh_material WHERE scope='element' AND key=?1",
+            [&key],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    match old {
+        Some((_, m)) if m == name => {}
+        Some((row, _)) => {
+            snaps.save(db, "mesh_material", "id", row)?;
+            exec(db, "UPDATE mesh_material SET material=?2 WHERE id=?1", params![row, name])?;
+        }
+        None => {
+            snaps.watermark(db, "mesh_material")?;
+            exec(
+                db,
+                "INSERT INTO mesh_material(scope,key,material) VALUES ('element',?1,?2)",
+                params![key, name],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// New material rows from the file's colours and values; a name that already has a row is left
 /// untouched. Rows added here are removed by undo.
 fn add_materials(db: &Connection, snaps: &mut Snapshots, pl: &Plan) -> Result<(), Error> {
@@ -1450,6 +1492,9 @@ pub(in crate::ifc) fn commit_with_ctl(
             }
         };
         lk.done("mesh", k, id)?;
+        if let Some(mat) = m.material.as_deref() {
+            mesh_material(db, &mut *lk.snaps, id, mat)?;
+        }
     }
     crate::ifc::laps::mark("c_meshes");
     if !pl.project_props.is_empty() {

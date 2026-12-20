@@ -1,0 +1,37 @@
+{
+  "about": "Openly licensed IFC files for the round-trip check (tools/ifc_roundtrip.py). Downloaded in CI, cached, verified by git blob sha; never committed.",
+  "sources": {
+    "bsi-samples": {
+      "repo": "buildingSMART/Sample-Test-Files",
+      "commit": "5030f652e85d3e679b392fcb38bfa3328d6d9f79",
+      "license": "CC-BY-4.0",
+      "attribution": "(C) buildingSMART International Ltd., https://github.com/buildingSMART/Sample-Test-Files"
+    }
+  },
+  "files": [
+    {"id": "bsi4-tess-colors", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/tessellation-with-individual-colors.ifc", "blob": "cf5b3e7fde22", "size": 2593},
+    {"id": "bsi4-column-tess", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/column-straight-rectangle-tessellation.ifc", "blob": "749e17c510f9", "size": 4594},
+    {"id": "bsi4-tess-item", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/tessellated-item.ifc", "blob": "c4a6a764fa7b", "size": 5199},
+    {"id": "bsi4-basin", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/basin-tessellation.ifc", "blob": "6598b39f6828", "size": 12131},
+    {"id": "bsi4-wall-opening-window", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/wall-with-opening-and-window.ifc", "blob": "8820193e625f", "size": 12492},
+    {"id": "bsi2x3-hvac", "src": "bsi-samples", "path": "IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Building-Hvac.ifc", "blob": "4ff261b087e6", "size": 69893},
+    {"id": "bsi2x3-architecture", "src": "bsi-samples", "path": "IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Building-Architecture.ifc", "blob": "07f1b8014e74", "size": 92542},
+    {"id": "bsi2x3-structural", "src": "bsi-samples", "path": "IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Building-Structural.ifc", "blob": "fad27d365463", "size": 109012},
+    {"id": "bsi4-architecture", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Architecture.ifc", "blob": "ad4090b7fbdf", "size": 142325},
+    {"id": "bsi4-structural", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Structural.ifc", "blob": "0a0fc46360cd", "size": 185185},
+    {"id": "bsi4-hvac", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Hvac.ifc", "blob": "66b38c9e043c", "size": 111375},
+    {"id": "bsi43-hvac", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Hvac.ifc", "blob": "41a5c92a0e1c", "size": 111304},
+    {"id": "bsi43-electrical", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Electrical.ifc", "blob": "8b26961a66db", "size": 120043},
+    {"id": "bsi43-architecture", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Architecture.ifc", "blob": "5b3509f37ca9", "size": 141965},
+    {"id": "bsi43-rail", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Rail.ifc", "blob": "d946fa80f311", "size": 161670},
+    {"id": "bsi43-structural", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Structural.ifc", "blob": "362372ffaf13", "size": 185139},
+    {"id": "bsi43-road", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Road.ifc", "blob": "7625d7a0aa6e", "size": 263708},
+    {"id": "bsi43-plumbing", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Plumbing.ifc", "blob": "ec04d90dc9ab", "size": 350835},
+    {"id": "bsi43-landscaping", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Landscaping.ifc", "blob": "f7e0ad9b2781", "size": 1073991},
+    {"id": "bsi2x3-bridge", "src": "bsi-samples", "path": "IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Bridge.ifc", "blob": "feeb27a96a89", "size": 807671},
+    {"id": "bsi2x3-infra-landscaping", "src": "bsi-samples", "path": "IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Landscaping.ifc", "blob": "2044ff419816", "size": 1180719},
+    {"id": "bsi4-bridge", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Infra-Bridge.ifc", "blob": "a64269292450", "size": 1742591},
+    {"id": "bsi43-bridge", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Bridge.ifc", "blob": "6faf5659b753", "size": 1739554},
+    {"id": "bsi43-infra-landscaping", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Landscaping.ifc", "blob": "0b46a01d4fa6", "size": 2348837}
+  ]
+}
