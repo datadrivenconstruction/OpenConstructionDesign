@@ -1494,6 +1494,10 @@ fn set_material() -> Schema {
         ("metallic", opt(desc("0 dielectric to 1 bare metal; default: the class value", num()))),
         ("opacity", opt(desc("1 opaque to 0 clear; default: opaque unless the class is glass", num()))),
         ("ior", opt(desc("Refraction index 1 to 3, glass 1.5, water 1.33", num()))),
+        ("rate", opt(desc("Price of one rate_unit for the cost estimate (quantities group_by cost); needs rate_unit", num()))),
+        ("rate_unit", opt(desc("m2, m3, m, pcs or kg", enum_(&ddc_model::RATE_UNITS)))),
+        ("unit_size", opt(desc("One piece (brick, block) [length, width, height] in metres: pcs = volume / piece with joint", arr_max(num(), 3)))),
+        ("joint", opt(desc("Joint added to each side of unit_size, metres; default 0", num()))),
     ])
 }
 
@@ -3378,7 +3382,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("size_foundations", "Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.", size_foundations).plan_item(),
     propose("connect_frame", "Plan: a connection at every member end of the frame in one call: foot plates, beam to column, beam to beam, splices, brace gussets, purlin cleats, timber brackets and seats, by the materials that meet. Ends that have one are skipped, ends left without one are counted with the reason. One chosen joint: connect_members.", connect_frame).plan_item(),
     propose("reinforce_members", "Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.", reinforce_members).plan_item(),
-    propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),

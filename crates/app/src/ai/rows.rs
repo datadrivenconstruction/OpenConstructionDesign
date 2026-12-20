@@ -253,30 +253,49 @@ fn nums(pairs: [(&'static str, Option<f64>); 2]) -> Vec<(&'static str, f64)> {
         .collect()
 }
 
+/// Mass in kg of a member (volume times the density of its material); none without a density.
+fn weight(kg: Option<f64>) -> Option<(&'static str, f64)> {
+    kg.filter(|k| k.is_finite() && *k > 0.0).map(|k| ("weight", k))
+}
+
 fn extend(m: &Model, out: &mut Vec<Row>) {
-    let member = |table: &str, kind: &str| {
-        format!(
-            "SELECT e.id, e.level, t.name, q.volume, q.surface FROM {table} e
-             JOIN member_type t ON t.id=e.mtype
-             LEFT JOIN member_qty q ON q.kind='{kind}' AND q.ref=e.id ORDER BY e.id"
-        )
-    };
-    out.extend(sql_rows(m, &member("col", "column"), |r| {
-        let n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
-        Ok(row(
-            Sel::Body(BodyKind::Column, r.get(0)?),
-            "column",
-            r.get(1)?,
-            r.get(2)?,
-            String::new(),
-            n,
-        ))
-    }));
+    // the column's axis runs from its base on its level to its top on the top level (or its
+    // level), over to the top point when it leans: its length is that segment
+    out.extend(sql_rows(
+        m,
+        "SELECT e.id, e.level, t.name, q.volume, q.surface, q.volume*mt.density,
+            e.x, e.y, l.elevation + e.base_offset,
+            COALESCE(e.tx, e.x), COALESCE(e.ty, e.y), COALESCE(tl.elevation, l.elevation) + e.top_offset
+         FROM col e JOIN member_type t ON t.id=e.mtype
+         JOIN level l ON l.id=e.level
+         LEFT JOIN level tl ON tl.id=e.top_level
+         LEFT JOIN material mt ON mt.name=t.material
+         LEFT JOIN member_qty q ON q.kind='column' AND q.ref=e.id ORDER BY e.id",
+        |r| {
+            let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
+            let g = |i| r.get::<_, f64>(i);
+            let len = (g(9)? - g(6)?).hypot(g(10)? - g(7)?).hypot(g(11)? - g(8)?);
+            if len.is_finite() {
+                n.push(("length", len));
+            }
+            n.extend(weight(r.get(5)?));
+            Ok(row(
+                Sel::Body(BodyKind::Column, r.get(0)?),
+                "column",
+                r.get(1)?,
+                r.get(2)?,
+                String::new(),
+                n,
+            ))
+        },
+    ));
     out.extend(sql_rows(
         m,
         "SELECT e.id, e.level, t.name, q.volume, q.surface,
-            e.ax, e.ay, e.az, e.bx, e.by, e.bz, e.bulge, e.start_ext, e.end_ext
+            e.ax, e.ay, e.az, e.bx, e.by, e.bz, e.bulge, e.start_ext, e.end_ext,
+            q.volume*mt.density
          FROM beam e JOIN member_type t ON t.id=e.mtype
+         LEFT JOIN material mt ON mt.name=t.material
          LEFT JOIN member_qty q ON q.kind='beam' AND q.ref=e.id ORDER BY e.id",
         |r| {
             let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
@@ -288,6 +307,7 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
                 query::axis_len(a, b, 0.0) + g(12)? + g(13)?
             };
             n.push(("length", plan.hypot(g(10)? - g(7)?)));
+            n.extend(weight(r.get(14)?));
             Ok(row(
                 Sel::Body(BodyKind::Beam, r.get(0)?),
                 "beam",
