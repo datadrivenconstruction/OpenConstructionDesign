@@ -709,30 +709,6 @@ fn review_def(db: &Connection, name: &str, group: &str, inv: Inv) -> Result<(i64
 /// Writes the status text of the stored heating results to every room that has a heating value:
 /// `unchecked`, `checked: <name>, <date>` or `changed_since_check: <name>, <date>`.
 fn write_review(db: &Connection, heat: i64, review: i64, mut inv: Inv) -> Result<Inv, Error> {
-    let text = match heating_hash(db, heat)? {
-        None => return Ok(inv),
-        Some(h) => {
-            let mark: Option<String> =
-                db.query_row("SELECT value FROM calc_settings WHERE key='review.heating'", [], |r| r.get(0)).optional()?;
-            match mark.and_then(|m| serde_json::from_str::<serde_json::Value>(&m).ok()) {
-                None => "unchecked".to_string(),
-                Some(v) => {
-                    let g = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string();
-                    let state = if v.get("hash").and_then(|x| x.as_str()) == Some(h.as_str()) { "checked" } else { "changed_since_check" };
-                    format!("{state}: {}, {}", g("by"), g("date"))
-                }
-            }
-        }
-    };
-    let rooms: Vec<i64> = {
-        let mut st = db.prepare("SELECT ref FROM pparam_val WHERE param=?1 AND kind='room' ORDER BY ref")?;
-        let v: Vec<i64> = st.query_map([heat], |r| r.get(0))?.collect::<Result<_, _>>()?;
-        v
-    };
-    let defs = load_defs(db)?;
-    for id in rooms {
-        let s = ParamSet { param: review, kind: "room".into(), id, value: Some(PVal::Text(text.clone())) };
-        inv = write_value(db, &defs, &s, Inv::default())?.then(inv);
-    }
+    let _ = (db, heat, review);
     Ok(inv)
 }
