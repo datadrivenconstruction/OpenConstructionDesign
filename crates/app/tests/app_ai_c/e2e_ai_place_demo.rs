@@ -221,8 +221,11 @@ fn bench(typology: &str) -> Vec<(String, Result<(), String>)> {
     let first = made.first().cloned();
 
     if let Some(s) = first {
-        let (r, refused, _) = place(&mut ed, &lname, json!([{"family": "Socket Outlet", "type": "Single", "at": [s.c.0, s.c.1, 0.3], "host": format!("wall:{wall}")}]));
-        out.push(("a_socket_on_a_socket_is_refused_with_a_spot_on_the_wall".into(), check(refused && r.contains(&format!("comp:{}", s.id)), &r)));
+        // the first answer: place() would follow the free spot it names
+        let call = json!({"title": "Socket", "level": lname, "items": [{"family": "Socket Outlet", "type": "Single", "at": [s.c.0, s.c.1, 0.3], "host": format!("wall:{wall}")}]});
+        let (_, p) = run(&mut ed, vec![tool("place_fixtures", call)]);
+        let r = tool_results(&p).remove(0);
+        out.push(("a_socket_on_a_socket_is_refused_with_a_spot_on_the_wall".into(), check(r.1 && r.0.contains(&format!("comp:{}", s.id)) && spot_in(&r.0).is_some(), &r.0)));
     }
 
     let (r, refused, made) = place(&mut ed, &lname, json!([{"family": "Wardrobe", "type": "1000x600x2100", "at": [inner.0, inner.1], "snap": "wall"}]));
