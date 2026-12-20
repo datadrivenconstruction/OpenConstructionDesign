@@ -244,6 +244,8 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
                 ds.remove(k);
             }
             ds.add_underlay(u, 1.0, &p.name, None, level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+            // one undo step, as the import window's placing is
+            ds.record_import();
             vec![]
         }
         ViewCmd::OpenSample => {
