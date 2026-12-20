@@ -930,7 +930,7 @@ fn model_markups_are_viewpoint_lines_another_tool_can_read() {
         let mut lines = 0;
         for i in 0..z.len() {
             let mut f = z.by_index(i).unwrap();
-            let name = f.name().to_string();
+            let name = f.name().unwrap().to_string();
             let mut data = vec![];
             std::io::Read::read_to_end(&mut f, &mut data).unwrap();
             // our markup document, wherever the version files it
