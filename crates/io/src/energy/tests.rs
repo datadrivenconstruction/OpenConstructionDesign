@@ -388,14 +388,11 @@ fn a_room_with_a_hole_has_a_floor_and_a_ceiling_with_the_hole_taken_out() {
     let n = keys.len();
     keys.dedup();
     assert_eq!(keys.len(), n, "duplicate polygons: {list:?}");
-    // every stretch is explained: one surface for each of the 8 walls, and the two 0.15 m
-    // corner notches at each end of a shaft edge, where the butt-jointed walls leave the ring
-    // edge uncovered
-    let of_wall = walls.iter().filter(|s| s.source.starts_with("wall:")).count();
-    let notches: Vec<&&Surface> = walls.iter().filter(|s| s.source.starts_with("room:")).collect();
-    assert_eq!(of_wall, 8, "{list:?}");
-    assert_eq!(notches.len(), 8, "{list:?}");
-    assert!(notches.iter().all(|s| (s.width - 0.15).abs() < 1e-9), "{list:?}");
+    // the notches where the butt-jointed walls of the shaft meet are part of those walls: one
+    // surface for each of the 8 walls, with the wall's own construction
+    assert_eq!(walls.len(), 8, "{list:?}");
+    assert!(walls.iter().all(|s| s.source.starts_with("wall:") && !e.constructions[s.construction].default), "{list:?}");
+    assert!(e.warnings.iter().all(|w| !w.contains("no wall and no room")), "{:?}", e.warnings);
     both_formats_pass(&e);
 }
 

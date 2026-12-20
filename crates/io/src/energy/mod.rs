@@ -231,6 +231,8 @@ const FILM_WALL: (f64, f64) = (0.13, 0.04);
 const FILM_UP: (f64, f64) = (0.10, 0.04);
 const FILM_DOWN: (f64, f64) = (0.17, 0.04);
 /// Distance behind a wall face where the neighbouring room is looked for, metres.
+/// A gap this short between wall ends is a corner, not an opening of the room.
+const SHORT_GAP: f64 = 0.5;
 const PROBE: f64 = 0.02;
 /// Tolerance of "this edge lies on that wall face", metres.
 const FACE_TOL: f64 = 1e-4;
@@ -1223,6 +1225,25 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                 }
                 if ed.len > at + 1e-3 {
                     cuts.push((at, ed.len, None));
+                }
+                // a short gap beside a wall is the corner of that wall (walls joined end to end
+                // leave a notch of their thickness): the wall's surface runs on to the corner
+                let mut k = 0;
+                while k < cuts.len() {
+                    if cuts[k].2.is_none() && cuts[k].1 - cuts[k].0 <= SHORT_GAP {
+                        let (g0, g1) = (cuts[k].0, cuts[k].1);
+                        if k > 0 && cuts[k - 1].2.is_some() {
+                            cuts[k - 1].1 = g1;
+                            cuts.remove(k);
+                            continue;
+                        }
+                        if k + 1 < cuts.len() && cuts[k + 1].2.is_some() {
+                            cuts[k + 1].0 = g0;
+                            cuts.remove(k);
+                            continue;
+                        }
+                    }
+                    k += 1;
                 }
                 // a stretch of wall or gap is cut again wherever the room behind it changes, so
                 // that both sides of a shared wall have the same extent
