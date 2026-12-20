@@ -203,3 +203,20 @@ fn odt_sample_for_the_validator() {
         std::fs::write(std::path::Path::new(&dir).join(format!("sample_{name}.odt")), bytes).unwrap();
     }
 }
+
+#[test]
+fn the_contents_is_a_field_for_one_document_and_lines_for_several() {
+    let (m, _) = building(2).unwrap();
+    let one = parts(&documents_odt(&m, &[DESCRIPTION], Metric, &text, "en").unwrap());
+    let c = &one["content.xml"];
+    assert!(c.contains("<text:table-of-content ") && c.contains("<text:index-body>"));
+    let doc = roxmltree::Document::parse(c).unwrap();
+    let entries = doc.descendants().filter(|n| n.tag_name().name() == "p").filter(|n| n.attribute((
+        "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+        "style-name",
+    )) == Some("ContentsEntry")).count();
+    let heads = doc.descendants().filter(|n| n.tag_name().name() == "h").count();
+    assert_eq!(entries, heads, "an entry for every heading");
+    let two = parts(&documents_odt(&m, &DOCUMENTS, Metric, &text, "en").unwrap());
+    assert!(!two["content.xml"].contains("table-of-content") && two["content.xml"].contains("ContentsEntry"));
+}

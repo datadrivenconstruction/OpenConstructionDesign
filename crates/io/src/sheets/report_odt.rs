@@ -89,6 +89,8 @@ fn lang_attrs(lang: &str, complex: bool) -> String {
 
 struct Doc {
     rtl: bool,
+    /// The contents is a field: the file holds one document.
+    live: bool,
     tables: usize,
     body: String,
     /// Automatic styles of the content: widths of the columns of each table.
@@ -107,6 +109,32 @@ impl Doc {
             let p = self.para(style, &inline(l));
             self.body.push_str(&p);
         }
+    }
+
+    /// The contents. One document: a field of the file with its entries, which a program fills
+    /// with page numbers when it updates; several documents share the file, and a field would
+    /// list the headings of all, so each gets its entries as plain lines.
+    fn contents(&mut self, titles: &[String]) {
+        if !self.live {
+            for (i, t) in titles.iter().enumerate() {
+                self.text("ContentsEntry", &format!("{}. {t}", i + 1));
+            }
+            return;
+        }
+        let entries: String = titles
+            .iter()
+            .enumerate()
+            .map(|(i, t)| self.para("ContentsEntry", &inline(&format!("{}. {t}", i + 1))))
+            .collect();
+        self.body.push_str(&format!(
+            "<text:table-of-content text:name=\"Contents\" text:protected=\"false\"><text:table-of-content-source \
+             text:outline-level=\"1\"><text:table-of-content-entry-template text:outline-level=\"1\" \
+             text:style-name=\"ContentsEntry\"><text:index-entry-chapter text:display=\"number\"/>\
+             <text:index-entry-span>. </text:index-entry-span><text:index-entry-text/>\
+             <text:index-entry-tab-stop style:type=\"right\" style:leader-char=\".\"/><text:index-entry-page-number/>\
+             </text:table-of-content-entry-template></text:table-of-content-source><text:index-body>{entries}\
+             </text:index-body></text:table-of-content>"
+        ));
     }
 
     /// A numbered heading; the first of a document starts the numbering again.
@@ -217,9 +245,7 @@ impl Doc {
         if !open.is_empty() {
             titles.push(d.open_title().to_string());
         }
-        for (i, t) in titles.iter().enumerate() {
-            self.text("ContentsEntry", &format!("{}. {t}", i + 1));
-        }
+        self.contents(&titles);
         let mut first_heading = true;
         for s in &d.sections {
             self.heading(&s.title, std::mem::take(&mut first_heading));
@@ -350,7 +376,7 @@ pub fn documents_odt_ctl(
     let docs = keys.iter().map(|k| document(m, k, units, text)).collect::<Result<Vec<_>, _>>()?;
     count(m, &docs, ctl)?;
     let rtl = docs.first().is_some_and(|d| pdf::first_strong_is_rtl(&d.title));
-    let mut w = Doc { rtl, tables: 0, body: String::new(), autos: String::new(), pics: vec![] };
+    let mut w = Doc { rtl, live: docs.len() == 1, tables: 0, body: String::new(), autos: String::new(), pics: vec![] };
     for (i, d) in docs.iter().enumerate() {
         w.document(d, i == 0, &pictures(m, d, units, text, ctl)?)?;
     }
