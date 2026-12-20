@@ -477,6 +477,19 @@ fn discrete_gpu(_: Option<&RenderState>) -> bool {
     false
 }
 
+
+/// Letters typed right after a Ctrl/Alt combo belong to what that combo opened (or to a browser
+/// shortcut the page did not get), never to a two-letter command.
+const AFTER_COMBO_S: f64 = 0.3;
+
+fn combo_id() -> egui::Id {
+    egui::Id::new("shell.last_combo")
+}
+
+fn after_combo(ctx: &egui::Context, now: f64) -> bool {
+    ctx.data(|d| d.get_temp::<f64>(combo_id())).is_some_and(|t| now - t < AFTER_COMBO_S) && false
+}
+
 impl EditorApp {
     pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
@@ -1095,11 +1108,12 @@ impl EditorApp {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
                     }
-                } else if !typing && self.seq_ready() && !held {
+                } else if !typing && self.seq_ready() && !held && !after_combo(ctx, now) {
                     self.seq_key(physical_key.unwrap_or(key), now);
                 }
                 continue;
             }
+            ctx.data_mut(|d| d.insert_temp(combo_id(), now));
             // the schedule grid's focus is not a text field: Ctrl/Alt/F-key commands still run
             let text = typing && !crate::schedule::ui::grid_focused(ctx);
             // Ctrl+J folds the assistant from its own input; other text fields keep the key
@@ -2256,6 +2270,23 @@ mod tests {
             crate::project_ui::notify_kept(a, &[std::path::PathBuf::from("dir/a.ddc")]);
         });
         assert_eq!(before, after);
+    }
+
+    #[test]
+    fn letters_right_after_a_ctrl_combo_run_no_two_letter_command() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let key = |k, m| egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: m };
+        let plain = egui::Modifiers::NONE;
+        frame(&mut a, &ctx, 1.0, vec![]);
+        frame(&mut a, &ctx, 1.05, vec![key(egui::Key::C, egui::Modifiers::COMMAND)]);
+        frame(&mut a, &ctx, 1.1, vec![key(egui::Key::W, plain)]);
+        frame(&mut a, &ctx, 1.15, vec![key(egui::Key::A, plain)]);
+        assert_ne!(a.active_command(), Some("arch.wall"), "WA right after Ctrl+C ran the wall tool");
+        frame(&mut a, &ctx, 3.0, vec![key(egui::Key::W, plain)]);
+        frame(&mut a, &ctx, 3.1, vec![key(egui::Key::A, plain)]);
+        assert_eq!(a.active_command(), Some("arch.wall"), "WA later still runs the wall tool");
     }
 
     #[test]

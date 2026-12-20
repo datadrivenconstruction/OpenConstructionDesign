@@ -62,6 +62,7 @@
  "opt.mullion_d": "Глибина імпоста",
  "browser.plan": "План",
  "browser.open": "Відкрити",
+ "browser.open_tip": "Двічі клацніть, щоб відкрити",
  "browser.flip": "Змінити напрям погляду",
  "browser.delete": "Видалити",
  "empty.families.title": "Поки немає використовуваних родин",

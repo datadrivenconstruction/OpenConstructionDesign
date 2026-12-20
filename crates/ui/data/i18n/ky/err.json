@@ -62,6 +62,7 @@
  "opt.mullion_d": "Импосттун тереңдиги",
  "browser.plan": "План",
  "browser.open": "Ачуу",
+ "browser.open_tip": "Ачуу үчүн эки жолу басыңыз",
  "browser.flip": "Көрүү багытын айландыруу",
  "browser.delete": "Өчүрүү",
  "empty.families.title": "Колдонулуп жаткан үй-бүлөлөр азырынча жок",

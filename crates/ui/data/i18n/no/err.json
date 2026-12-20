@@ -62,6 +62,7 @@
  "opt.mullion_d": "Stolpedybde",
  "browser.plan": "Plan",
  "browser.open": "Åpne",
+ "browser.open_tip": "Dobbeltklikk for å åpne",
  "browser.flip": "Snu visningsretning",
  "browser.delete": "Slett",
  "empty.families.title": "Ingen familier i bruk ennå",

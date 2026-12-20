@@ -62,6 +62,7 @@
  "opt.mullion_d": "Sprossedybde",
  "browser.plan": "Plan",
  "browser.open": "Åbn",
+ "browser.open_tip": "Dobbeltklik for at åbne",
  "browser.flip": "Vend visningsretning",
  "browser.delete": "Slet",
  "empty.families.title": "Ingen familier i brug endnu",
