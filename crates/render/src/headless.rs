@@ -1907,6 +1907,9 @@ mod tests {
                             "edges" => fx.edges = false,
                             "shadows" => fx.shadows = false,
                             "occlusion" => fx.ao = crate::graphics::AoMode::Off,
+                            "scale" => fx.scale = 1.0,
+                            "detail" => fx.tol_px = 0.5,
+                            "far" => fx.draw_distance = 0.0,
                             _ => {}
                         }
                         (a.fx, b.fx) = (Some(fx), Some(fx));
@@ -1919,7 +1922,7 @@ mod tests {
                         .collect();
                     if let Some(first) = at.first() {
                         let mid = at[at.len() / 2];
-                        let left = ["edges", "shadows", "occlusion"].map(|off| {
+                        let left = ["edges", "shadows", "occlusion", "scale", "detail", "far"].map(|off| {
                             let (x, y) = pair(off);
                             let n = x.chunks(4).zip(y.chunks(4)).filter(|(p, q)| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).count();
                             format!("without {off} {n}")
