@@ -495,7 +495,7 @@ pub fn export_bytes(m: &Model, ids: Option<&[i64]>, v: BcfVersion) -> Result<Vec
             (None, _) => None,
         };
         let snap_ext = t.snapshot.as_deref().and_then(png_or_jpeg);
-        let vp_guid = ddc_model::new_guid(&format!("viewpoint|{}", t.guid));
+        let vp_guid = ddc_model::Markup::viewpoint_guid(&t.guid);
         let vp_file = "viewpoint.bcfv";
         let snap_name = snap_ext.map(|e| format!("snapshot.{e}"));
         let vp_ref = (has_view || snap_name.is_some()).then(|| {

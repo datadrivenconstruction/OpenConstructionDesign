@@ -698,11 +698,14 @@ fn parse_topic(
                     if t.viewpoint.is_none() {
                         t.viewpoint = camera_of(&info);
                     }
+                    let ours = info
+                        .attr("Guid")
+                        .is_some_and(|g| g.eq_ignore_ascii_case(&ddc_model::Markup::viewpoint_guid(&t.guid)));
                     if let Some(ls) = info.kid("Lines") {
                         for l in ls.kids_named("Line") {
                             if let (Some(a), Some(b)) = (point(l, "StartPoint"), point(l, "EndPoint")) {
                                 if a != b && lines.len() < ddc_model::markup::MARKUP_MAX {
-                                    lines.push(ddc_model::Markup::from_line(&t.guid, a, b));
+                                    lines.push(ddc_model::Markup::from_line(&t.guid, a, b, ours));
                                 }
                             }
                         }

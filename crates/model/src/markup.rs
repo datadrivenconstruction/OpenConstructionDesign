@@ -74,8 +74,13 @@ impl MarkupKind {
 #[serde(tag = "on", content = "id", rename_all = "snake_case")]
 pub enum MarkupSpace {
     Sheet(i64),
+    /// A section or elevation view, in its own plane.
     View(i64),
     Model,
+    /// The plan of a level, in model metres.
+    Plan(i64),
+    /// A drafting view.
+    Drafting(i64),
 }
 
 impl MarkupSpace {
@@ -84,6 +89,8 @@ impl MarkupSpace {
             MarkupSpace::Sheet(i) => format!("sheet:{i}"),
             MarkupSpace::View(i) => format!("view:{i}"),
             MarkupSpace::Model => "model".into(),
+            MarkupSpace::Plan(i) => format!("plan:{i}"),
+            MarkupSpace::Drafting(i) => format!("drafting:{i}"),
         }
     }
 
@@ -97,6 +104,8 @@ impl MarkupSpace {
         match k.trim() {
             "sheet" => Some(MarkupSpace::Sheet(id)),
             "view" => Some(MarkupSpace::View(id)),
+            "plan" => Some(MarkupSpace::Plan(id)),
+            "drafting" => Some(MarkupSpace::Drafting(id)),
             _ => None,
         }
     }
@@ -121,6 +130,40 @@ pub struct Markup {
     pub author: String,
     #[serde(default)]
     pub created: i64,
+}
+
+/// Guid prefix of a shape read from our own viewpoint lines.
+const LINE_OURS: &str = "vpline:";
+
+/// Shapes of an import merged into the stored ones by guid. A line read back from a viewpoint
+/// is dropped when it repeats a stored shape: by our viewpoint guid (when shapes are stored)
+/// or by geometry (the same segment either way, within `tol` m).
+pub fn merge(stored: Vec<Markup>, incoming: Vec<Markup>, tol: f64) -> Vec<Markup> {
+    let segs: Vec<([f64; 3], [f64; 3])> = stored.iter().flat_map(Markup::lines3d).collect();
+    let near = |p: [f64; 3], q: [f64; 3]| dist(p, q) <= tol;
+    let repeats = |m: &Markup| {
+        m.kind == MarkupKind::Freehand
+            && m.space == MarkupSpace::Model
+            && m.pts.len() == 2
+            && segs.iter().any(|(a, b)| {
+                (near(*a, m.pts[0]) && near(*b, m.pts[1])) || (near(*a, m.pts[1]) && near(*b, m.pts[0]))
+            })
+    };
+    let has_shapes = stored.iter().any(|m| !m.is_our_line());
+    let mut out = stored;
+    for mk in incoming {
+        if out.iter().any(|x| x.guid == mk.guid) {
+            for x in out.iter_mut().filter(|x| x.guid == mk.guid) {
+                *x = mk.clone();
+            }
+            continue;
+        }
+        if (mk.is_our_line() && has_shapes) || repeats(&mk) {
+            continue;
+        }
+        out.push(mk);
+    }
+    out
 }
 
 /// Redline red.
@@ -247,12 +290,24 @@ impl Markup {
         v
     }
 
-    /// A markup from one viewpoint line of another tool; the guid follows the line, so the
-    /// same file read twice gives the same markup.
-    pub fn from_line(topic: &str, a: [f64; 3], b: [f64; 3]) -> Markup {
+    /// A markup from one viewpoint line; the guid follows the line, so the same file read
+    /// twice gives the same markup. `ours`: the viewpoint is the one this program wrote for the
+    /// topic, so the line repeats a stored shape.
+    pub fn from_line(topic: &str, a: [f64; 3], b: [f64; 3], ours: bool) -> Markup {
         let mut m = Markup::new(MarkupKind::Freehand, MarkupSpace::Model, vec![a, b]);
-        m.guid = crate::new_guid(&format!("markup-line|{topic}|{a:?}|{b:?}"));
+        let g = crate::new_guid(&format!("markup-line|{topic}|{a:?}|{b:?}"));
+        m.guid = if ours { format!("{LINE_OURS}{g}") } else { g };
         m
+    }
+
+    /// A shape made from a viewpoint line of our own viewpoint.
+    pub fn is_our_line(&self) -> bool {
+        self.guid.starts_with(LINE_OURS)
+    }
+
+    /// The viewpoint guid this program writes for topic `guid`.
+    pub fn viewpoint_guid(guid: &str) -> String {
+        crate::new_guid(&format!("viewpoint|{guid}"))
     }
 
     /// The words drawn with the shape: the text, and for a dimension check the measured value

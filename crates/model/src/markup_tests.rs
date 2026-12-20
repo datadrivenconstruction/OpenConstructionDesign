@@ -172,7 +172,7 @@ fn the_exchange_document_carries_the_shapes_back() {
 
 #[test]
 fn space_and_kind_words_round_trip() {
-    for s in [MarkupSpace::Sheet(4), MarkupSpace::View(-2), MarkupSpace::Model] {
+    for s in [MarkupSpace::Sheet(4), MarkupSpace::View(-2), MarkupSpace::Model, MarkupSpace::Plan(3), MarkupSpace::Drafting(8)] {
         assert_eq!(MarkupSpace::parse(&s.word()), Some(s));
     }
     for k in MarkupKind::ALL {
