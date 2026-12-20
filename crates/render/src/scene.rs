@@ -544,7 +544,7 @@ mod foliage_tests {
     fn a_sample_that_is_not_a_number_stays_out_of_the_mean() {
         let post = include_str!("post.wgsl");
         let r = &post[post.find("fn fs_resolve(").unwrap()..];
-        let r = &r[..r.find("\n}\n").unwrap()];
+        let r = &r[..r.find("fn finite4(").unwrap()];
         let (guard, blend) = (r.find("if (!finite4(c))").expect("the sample is checked"), r.find("mix(prev, c,").unwrap());
         assert!(guard < blend && r.contains("if (!finite4(prev))"), "checked before it is blended");
         assert!(post.contains("bitcast<vec4<u32>>(v) & vec4<u32>(0x7f800000u)"), "by the exponent bits, which no compiler folds away");

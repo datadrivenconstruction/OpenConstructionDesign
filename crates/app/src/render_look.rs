@@ -75,7 +75,7 @@ pub fn parse_words(now: &ViewRender, words: &str) -> Result<ViewRender, String> 
             continue;
         }
         let (k, v) = w.split_once('=').ok_or_else(|| format!("{w}: key=value"))?;
-        let n = |v: &str| v.parse::<f64>().map_err(|_| format!("{k}: a number"));
+        let n = |v: &str| ddc_model::parse_stored(v).ok_or_else(|| format!("{k}: a number"));
         let pair = |v: &str| -> Result<(f64, f64), String> {
             let (a, b) = v.split_once('/').ok_or_else(|| format!("{k}: a/b"))?;
             Ok((n(a)?, n(b)?))
