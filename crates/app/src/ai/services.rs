@@ -679,6 +679,8 @@ fn open_why(m: &RouteMetrics) -> Option<J> {
             Why::NoRoom => "no run with room for its load",
             Why::Turns => "no room for the turns it needs",
             Why::Limit => "the search gave up",
+            // nothing of the net was built: the way out of its plant connection is closed
+            Why::Main if m.runs == 0 => "its plant connection is closed in",
             Why::Main => "its main found no way",
         };
         *by.entry(what).or_default() += 1;
@@ -1074,6 +1076,8 @@ mod tests {
         assert_eq!(w["closed in by other services"], 1, "{w}");
         assert_eq!(w["the search gave up"], 1, "{w}");
         assert_eq!(open_why(&RouteMetrics::default()), None);
+        let shut = RouteMetrics { why: vec![Why::Main; 2], ..RouteMetrics::default() };
+        assert_eq!(open_why(&shut).unwrap()["its plant connection is closed in"], 2);
     }
 
     /// One deep beam lowers its own room, not the storey; a room too low for services is told.
