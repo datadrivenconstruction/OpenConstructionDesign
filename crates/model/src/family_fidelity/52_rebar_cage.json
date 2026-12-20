@@ -1,0 +1,142 @@
+{
+ "request": "Reinforcement cage for a square column, 3000 mm high from z = 0, centred at the origin, B500 steel: four 16 mm vertical bars at the corners of a 240 mm square (bar centres), and square links of 8 mm bar whose inner faces touch the vertical bars (272 mm outside), every 200 mm from z = 100 up to 200 mm below the top: (height - 200) / 200 + 1 links. Height is the parameter; 3600 mm as a second type.",
+ "expect": {
+  "size": [
+   272,
+   272,
+   3000
+  ],
+  "parts": {
+   "bar": {
+    "count": 4,
+    "each": [
+     16,
+     16,
+     3000
+    ],
+    "material": "steel"
+   },
+   "link": {
+    "count": 15,
+    "each": [
+     272,
+     272,
+     8
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "link",
+    "bar"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 3600
+    },
+    "size": [
+     272,
+     272,
+     3600
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Column cage",
+  "category": "structural",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 3000,
+    "min": 1000,
+    "max": 6000
+   },
+   {
+    "name": "C",
+    "type": "length",
+    "default": 120
+   },
+   {
+    "name": "Bar",
+    "type": "length",
+    "default": 16
+   },
+   {
+    "name": "Link",
+    "type": "length",
+    "default": 8
+   },
+   {
+    "name": "Spacing",
+    "type": "length",
+    "default": 200
+   },
+   {
+    "name": "Links",
+    "type": "int",
+    "formula": "(Height - 200mm) / Spacing + 1"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "B500 steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Bar",
+    "extrude": {
+     "circle": [
+      "-C",
+      "-C",
+      "Bar/2"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Steel",
+    "pattern": "grid(2, 2, 2 * C, 2 * C)"
+   },
+   {
+    "name": "Link",
+    "extrude": {
+     "frame": [
+      "-C-Bar/2-Link",
+      "-C-Bar/2-Link",
+      "C+Bar/2+Link",
+      "C+Bar/2+Link",
+      "Link"
+     ]
+    },
+    "z": [
+     100,
+     "100+Link"
+    ],
+    "mat": "Steel",
+    "pattern": "array(Links, 0mm, 0mm, Spacing)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "3000": [
+     3000
+    ],
+    "3600": [
+     3600
+    ]
+   }
+  }
+ }
+}

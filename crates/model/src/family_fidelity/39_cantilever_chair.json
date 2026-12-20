@@ -1,0 +1,147 @@
+{
+ "request": "Cantilever chair with a frame of two identical 25 mm chrome steel tubes, one each side at x = -220 and x = +220 (tube axes). Each tube runs along the floor (axis 12.5 mm high) from y = 500 to the front y = 0, climbs to the seat level (axis 450 mm) at y = 50, runs back to y = 470 and rises to the back top at y = 500, z = 900; all bends on a 40 mm radius. A 12 mm birch plywood seat lies on the two tubes, 400 mm deep (y 60 to 460) and as wide as the frame outside (465), edges rounded 3 mm. The frame width (between tube axes) is the parameter; 500 mm as a second type.",
+ "expect": {
+  "size": [
+   465,
+   null,
+   null
+  ],
+  "parts": {
+   "frame": {
+    "count": 2,
+    "material": "steel"
+   },
+   "seat": {
+    "count": 1,
+    "each": [
+     12,
+     400,
+     465
+    ],
+    "material": "birch"
+   }
+  },
+  "touch": [
+   [
+    "seat",
+    "frame"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 500
+    },
+    "size": [
+     525,
+     null,
+     null
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Cantilever chair",
+  "category": "furniture",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 440,
+    "min": 380,
+    "max": 600
+   },
+   {
+    "name": "Tube",
+    "type": "length",
+    "default": 25
+   },
+   {
+    "name": "Chrome",
+    "type": "material",
+    "default": "Chrome steel"
+   },
+   {
+    "name": "Ply",
+    "type": "material",
+    "default": "Birch plywood"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Frame",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      "Tube/2"
+     ]
+    },
+    "path": [
+     [
+      "-Width/2",
+      500,
+      12.5
+     ],
+     [
+      "-Width/2",
+      0,
+      12.5
+     ],
+     [
+      "-Width/2",
+      50,
+      450
+     ],
+     [
+      "-Width/2",
+      470,
+      450
+     ],
+     [
+      "-Width/2",
+      500,
+      900
+     ]
+    ],
+    "mat": "Chrome",
+    "bend": 40,
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Seat",
+    "extrude": {
+     "rect": [
+      "-Width/2-Tube/2",
+      60,
+      "Width/2+Tube/2",
+      460
+     ]
+    },
+    "z": [
+     "450+Tube/2",
+     "450+Tube/2+12"
+    ],
+    "mat": "Ply",
+    "round": [
+     3
+    ]
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "440": [
+     440
+    ],
+    "500": [
+     500
+    ]
+   }
+  }
+ }
+}

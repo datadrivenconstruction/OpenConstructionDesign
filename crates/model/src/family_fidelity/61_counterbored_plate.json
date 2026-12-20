@@ -1,0 +1,181 @@
+{
+ "request": "Steel base plate 200 x 120 x 20 mm centred at the origin from z = 0, all edges chamfered 1 mm. Four counterbored holes on a 160 x 80 grid: 11 mm through, counterbore 18 mm diameter and 11 mm deep from the top. In each sits a socket head screw: head 16 mm diameter, 10 mm high, resting on the counterbore floor; shank 10 mm, reaching 20 mm below the plate. Plate length is the parameter, holes 20 mm in from the ends; 300 mm as a second type.",
+ "expect": {
+  "size": [
+   200,
+   120,
+   40
+  ],
+  "parts": {
+   "plate": {
+    "count": 1,
+    "each": [
+     200,
+     120,
+     20
+    ],
+    "material": "steel"
+   },
+   "head": {
+    "count": 4,
+    "each": [
+     16,
+     16,
+     10
+    ]
+   },
+   "shank": {
+    "count": 4,
+    "each": [
+     10,
+     10,
+     29
+    ]
+   }
+  },
+  "touch": [
+   [
+    "head",
+    "plate"
+   ],
+   [
+    "shank",
+    "plate"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 300
+    },
+    "size": [
+     300,
+     120,
+     40
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Counterbored plate",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 200,
+    "min": 100,
+    "max": 600
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Plate",
+    "extrude": {
+     "rect": [
+      "-Length/2",
+      -60,
+      "Length/2",
+      60
+     ]
+    },
+    "z": [
+     0,
+     20
+    ],
+    "mat": "Steel",
+    "chamfer": 1
+   },
+   {
+    "name": "Hole",
+    "extrude": {
+     "circle": [
+      "-Length/2+20",
+      -40,
+      5.5
+     ]
+    },
+    "z": [
+     -1,
+     21
+    ],
+    "void": true,
+    "cuts": [
+     "Plate"
+    ],
+    "pattern": "grid(2, 2, Length - 40mm, 80mm)"
+   },
+   {
+    "name": "Cbore",
+    "extrude": {
+     "circle": [
+      "-Length/2+20",
+      -40,
+      9
+     ]
+    },
+    "z": [
+     9,
+     21
+    ],
+    "void": true,
+    "cuts": [
+     "Plate"
+    ],
+    "pattern": "grid(2, 2, Length - 40mm, 80mm)"
+   },
+   {
+    "name": "Head",
+    "extrude": {
+     "circle": [
+      "-Length/2+20",
+      -40,
+      8
+     ]
+    },
+    "z": [
+     9,
+     19
+    ],
+    "mat": "Steel",
+    "pattern": "grid(2, 2, Length - 40mm, 80mm)"
+   },
+   {
+    "name": "Shank",
+    "extrude": {
+     "circle": [
+      "-Length/2+20",
+      -40,
+      5
+     ]
+    },
+    "z": [
+     -20,
+     9
+    ],
+    "mat": "Steel",
+    "pattern": "grid(2, 2, Length - 40mm, 80mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "200": [
+     200
+    ],
+    "300": [
+     300
+    ]
+   }
+  }
+ }
+}
