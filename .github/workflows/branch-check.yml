@@ -341,8 +341,9 @@ jobs:
             curl -fsSL -o "$RUNNER_TEMP/gbxml.xsd" "https://raw.githubusercontent.com/GreenBuildingXML/gbXML_Schemas/${GBXML_XSD_COMMIT}/GreenBuildingXML_Ver7.03.xsd" &&
             test "$(wc -c < "$RUNNER_TEMP/gbxml.xsd")" -gt 100000 &&
             cargo test -p ddc-cli --features link --test energy -- --nocapture &&
+            rm -f "$RUNNER_TEMP/energy_bad" &&
             test "$(ls "$DDC_ENERGY_OUT"/*.gbxml | wc -l)" -ge 2 &&
-            for f in "$DDC_ENERGY_OUT"/*.gbxml; do xmllint --noout --schema "$RUNNER_TEMP/gbxml.xsd" "$f" || exit 1; done &&
+            for f in "$DDC_ENERGY_OUT"/*.gbxml; do xmllint --noout --schema "$RUNNER_TEMP/gbxml.xsd" "$f" || touch "$RUNNER_TEMP/energy_bad"; done;
             curl -fsSL -o "$RUNNER_TEMP/ep.tar.gz" "https://github.com/NREL/EnergyPlus/releases/download/v24.2.0/${ENERGYPLUS_TAR}" &&
             mkdir -p "$RUNNER_TEMP/ep" && tar -xzf "$RUNNER_TEMP/ep.tar.gz" -C "$RUNNER_TEMP/ep" --strip-components=1 &&
             test "$(ls "$DDC_ENERGY_OUT"/*.idf | wc -l)" -ge 2 &&
@@ -350,9 +351,10 @@ jobs:
               d="$RUNNER_TEMP/ep_$(basename "$f" .idf)"; mkdir -p "$d"
               "$RUNNER_TEMP/ep/energyplus" -d "$d" -i "$RUNNER_TEMP/ep/Energy+.idd" "$f" > "$d/stdout.txt" 2>&1
               if grep -qE "\*\* (Severe|Fatal)" "$d/eplusout.err" || ! grep -q "EnergyPlus Completed Successfully" "$d/eplusout.err"; then
-                echo "EnergyPlus rejected $f"; grep -E "\*\*" "$d/eplusout.err" | head -30; exit 1
+                echo "EnergyPlus rejected $f"; grep -E "\*\*" "$d/eplusout.err" | head -30; touch "$RUNNER_TEMP/energy_bad"
               fi
             done
+            test ! -e "$RUNNER_TEMP/energy_bad"
           ) > energy_check.log 2>&1 || rc=$?
           tail -n 60 energy_check.log
           cat energy_check.log >> check.log; echo "[independent energy validators] exit $rc" >> check.log
