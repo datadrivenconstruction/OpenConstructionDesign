@@ -13,7 +13,8 @@ fn step_parts_become_families_that_keep_volume_and_size() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/step");
     for file in ["box_mm.stp", "cylinder_mm.stp"] {
         let p = dir.join(file);
-        // exact volume only for planar parts; a cylinder is checked against its tessellation
+        // analytic volume, m3: box from the file's corners, cylinder pi r^2 h (r 10 mm, h 20 mm)
+        let want = if file.starts_with("cyl") { std::f64::consts::PI * 0.01_f64.powi(2) * 0.02 } else { f64::NAN };
         let exact = {
             let (doc, _) = ddc_io::step::read_exact(&std::fs::read(&p).unwrap()).unwrap();
             doc.parts.iter().map(|q| ddc_io::exact::volume(&q.body)).sum::<Option<f64>>()
@@ -26,9 +27,12 @@ fn step_parts_become_families_that_keep_volume_and_size() {
         let r = f.resolve(&f.types[0].values, &[]).unwrap();
         let built = f.build(&r, Lod::Fine).unwrap();
         // tessellated curved faces lose a little volume; planar parts keep it exactly
-        match exact {
-            Some(want) => assert!((built.volume - want).abs() <= 1e-6 * want, "{file}: {} vs {want}", built.volume),
-            None => assert!(built.volume > 0.0, "{file}"),
+        if file.starts_with("cyl") {
+            // the mesh is inscribed: never above the true volume, within the chord loss below it
+            assert!(built.volume <= want * (1.0 + 1e-9) && built.volume >= want * 0.98, "{file}: {} vs {want}", built.volume);
+        } else {
+            let want = exact.expect("a planar part has an exact volume");
+            assert!((built.volume - want).abs() <= 1e-6 * want, "{file}: {} vs {want}", built.volume);
         }
         let glb = ddc_io::family_export::glb(&f, None).unwrap();
         assert_eq!(&glb[..4], b"glTF");
