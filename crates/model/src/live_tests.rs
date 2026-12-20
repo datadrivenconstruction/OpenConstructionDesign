@@ -155,3 +155,36 @@ fn viewers_claims_presence_and_tokens() {
     assert_eq!(names(&ma), names(&mv));
     assert_eq!(names(&mb), names(&mv));
 }
+
+#[test]
+fn optimistic_edits_show_at_once_and_rebase_to_the_same_state() {
+    for seed in [5u64, 41, 777] {
+        let relay = relay();
+        let mut rng = Rng(seed);
+        let mut models: Vec<Model> = (0..3).map(|_| Model::open(":memory:").unwrap()).collect();
+        let mut peers: Vec<Peer> =
+            (0..3).map(|i| Peer::connect(relay.addr, "ed", &format!("u{i}"), 0).unwrap()).collect();
+        let mut sent = 0;
+        for _round in 0..8 {
+            for (p, m) in peers.iter_mut().zip(models.iter_mut()) {
+                for _ in 0..rng.next(3) {
+                    let before = m.op_top().unwrap();
+                    if p.edit(m, &env(random_op(&mut rng)), &[]).is_ok() {
+                        sent += 1;
+                        assert!(m.op_top().unwrap() > before, "seed {seed}: own edit not shown at once");
+                    }
+                }
+            }
+            let k = rng.next(3) as usize;
+            peers[k].pump(&mut models[k], 0, WAIT);
+        }
+        for (p, m) in peers.iter_mut().zip(models.iter_mut()) {
+            p.pump(m, sent, WAIT);
+            assert_eq!((p.applied, p.pending()), (sent, 0), "seed {seed}");
+        }
+        assert!(sent > 8, "seed {seed}: {sent}");
+        for m in &models[1..] {
+            assert_eq!(state(m), state(&models[0]), "seed {seed}");
+        }
+    }
+}

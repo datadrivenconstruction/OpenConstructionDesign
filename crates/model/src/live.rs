@@ -58,6 +58,9 @@ pub struct Peer {
     /// Last global seq applied to the model (persist it to resume after a reconnect).
     pub applied: u64,
     next_local: u64,
+    user: String,
+    /// Own edits shown before the relay ordered them: (local id, envelope, applied now).
+    pending: Vec<(u64, Envelope, bool)>,
     pub refused: Vec<(u64, String)>,
     pub presence: BTreeMap<String, ([f64; 3], Vec<String>)>,
     /// Element key → user holding it.
@@ -87,6 +90,8 @@ impl Peer {
                 role,
                 applied: since,
                 next_local: 0,
+                user: user.into(),
+                pending: Vec::new(),
                 refused: Vec::new(),
                 presence: BTreeMap::new(),
                 claims: BTreeMap::new(),
@@ -103,6 +108,42 @@ impl Peer {
         let up = Up::Submit { local: self.next_local, claims, env: env.clone() };
         write_up(&mut self.out, &up)?;
         Ok(self.next_local)
+    }
+
+    /// Optimistic edit: applied to `model` at once, sent to the relay, and rebased as an intent
+    /// over every earlier edit the relay orders first. Not applied (and not sent) if refused now.
+    pub fn edit(&mut self, model: &mut Model, env: &Envelope, claims: &[&str]) -> Result<u64, String> {
+        model.apply_envelope(env).map_err(|e| e.to_string())?;
+        match self.submit(env, claims) {
+            Ok(local) => {
+                self.pending.push((local, env.clone(), true));
+                Ok(local)
+            }
+            Err(e) => {
+                let _ = model.undo();
+                Err(e)
+            }
+        }
+    }
+
+    /// Own edits not yet ordered by the relay.
+    pub fn pending(&self) -> usize {
+        self.pending.len()
+    }
+
+    fn rewind(&mut self, model: &mut Model) {
+        for (_, _, on) in self.pending.iter_mut().rev() {
+            if *on {
+                let _ = model.undo();
+                *on = false;
+            }
+        }
+    }
+
+    fn reapply(&mut self, model: &mut Model) {
+        for (_, env, on) in self.pending.iter_mut() {
+            *on = model.apply_envelope(env).is_ok();
+        }
     }
 
     pub fn release(&mut self, claims: &[&str]) -> Result<(), String> {
@@ -133,14 +174,27 @@ impl Peer {
                 }
             };
             match d {
-                Down::Seq { seq, env, .. } if seq == self.applied + 1 => {
+                Down::Seq { seq, user, local, env } if seq == self.applied + 1 => {
+                    // the ordered edit goes under the own pending ones, which then rebase on it
+                    self.rewind(model);
                     if model.apply_envelope(&env).is_err() {
                         rejected.push(seq);
                     }
+                    if user == self.user && self.pending.first().is_some_and(|p| p.0 == local) {
+                        self.pending.remove(0);
+                    }
+                    self.reapply(model);
                     self.applied = seq;
                 }
                 Down::Seq { .. } => {}
-                Down::Refused { local, reason } => self.refused.push((local, reason)),
+                Down::Refused { local, reason } => {
+                    if self.pending.iter().any(|p| p.0 == local) {
+                        self.rewind(model);
+                        self.pending.retain(|p| p.0 != local);
+                        self.reapply(model);
+                    }
+                    self.refused.push((local, reason));
+                }
                 Down::Presence { user, cursor, selection } => {
                     self.presence.insert(user, (cursor, selection));
                 }
