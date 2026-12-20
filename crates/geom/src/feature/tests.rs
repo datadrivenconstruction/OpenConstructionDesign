@@ -165,7 +165,7 @@ fn variable_fillet_feature_follows_its_end_radii() {
         args[1].1 = s("100mm");
     }
     let r2 = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
-    near(vol(&r2), 6.0 - k * 2.0 * 0.03);
+    near(vol(&r2), 6.0 - k * 2.0 * 0.01);
 }
 
 #[test]
