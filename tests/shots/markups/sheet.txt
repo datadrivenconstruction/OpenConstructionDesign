@@ -5,8 +5,13 @@ wait 2
 frames 8
 shot sheet.png
 reset
+sheet-demo markups_panel
+wait 2
+frames 8
+shot panel.png
+reset
 sheet-demo markups_draw
 wait 2
-point 900 420
+point 900,420
 frames 8
 shot draw.png
