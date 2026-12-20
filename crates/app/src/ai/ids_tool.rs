@@ -15,7 +15,7 @@ use serde_json::{json, Value as J};
 const LIMIT: usize = ddc_ai::limits::IDS_FAILS.us();
 
 /// An IFC file larger than this is refused.
-const IFC_MAX: u64 = 400 << 20;
+const IFC_MAX: u64 = ddc_ai::limits::IDS_IFC_BYTES.n();
 
 pub const BASIS: &str = "IDS checks only that the listed information is present and well-formed \
 on the elements as the IFC export names them. Passing is not proof of code compliance.";
