@@ -32,6 +32,7 @@
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
+//!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
@@ -115,6 +116,7 @@ const ACTIONS: &[&str] = &[
     "onboard",
     "sheet-demo",
     "issues-demo",
+    "versions-demo",
     "update-demo",
     "library-demo",
     "sched-demo",
@@ -767,6 +769,7 @@ pub fn run(
             }
             "sheet-demo" => crate::sheet_view::demo(&mut app, &s.arg)?,
             "issues-demo" => crate::issues_ui::demo(&mut app, &s.arg)?,
+            "versions-demo" => crate::collab::versions_win::demo(&mut app, &s.arg)?,
             "open-sheet" => {
                 let n: usize = s.arg.parse().map_err(|_| err("open-sheet N"))?;
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;

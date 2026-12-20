@@ -1,0 +1,5 @@
+# The named version against the open model: changed fields, kinds with their colours, report button.
+size 1600x1000
+versions-demo compare
+frames 60
+shot versions_compare.png

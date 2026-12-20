@@ -71,10 +71,15 @@
  "links.changed_toast": "Linked file \"{name}\" has changed. Reload it in Links when ready.",
  "links.later": "Later",
  "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
- "diff.report": "Report XLSX…",
- "diff.hint.report": "Save every changed field and the quantity and cost changes by material as a workbook",
+ "diff.report": "Report…",
+ "diff.hint.report": "Save every changed field and the quantity and cost changes by material as XLSX or PDF",
  "diff.report_file": "version comparison",
  "diff.report_model": "the open model",
  "diff.report_saved": "Comparison saved: {file}",
- "diff.report_failed": "The comparison was not saved: {e}"
+ "diff.report_failed": "The comparison was not saved: {e}",
+ "diff.ghosts": "Ghosts in 3D",
+ "diff.hint.ghosts": "Show added and changed elements as tinted shells and removed ones as dashed ghosts; the kinds above choose what is shown",
+ "diff.ghosts_working": "Building the ghosts…",
+ "diff.ghosts_failed": "The ghosts could not be built: {e}",
+ "diff.report_working": "Writing {file}…"
 }

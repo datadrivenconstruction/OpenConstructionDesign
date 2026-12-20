@@ -71,10 +71,15 @@
  "links.changed_toast": "リンクされたファイル「{name}」が変更されました。準備ができたらリンクから再読み込みしてください。",
  "links.later": "後で",
  "merge.by_key": "共通の履歴がありません: 要素は GlobalId で対応付けられ、削除は検出されません。",
- "diff.report": "レポート XLSX…",
- "diff.hint.report": "変更されたすべての項目と材料別の数量・コストの変化をブックとして保存",
+ "diff.report": "レポート…",
+ "diff.hint.report": "変更されたすべての項目と材料別の数量・コストの変化を XLSX または PDF で保存",
  "diff.report_file": "バージョン比較",
  "diff.report_model": "開いているモデル",
  "diff.report_saved": "比較を保存しました: {file}",
- "diff.report_failed": "比較を保存できませんでした: {e}"
+ "diff.report_failed": "比較を保存できませんでした: {e}",
+ "diff.ghosts": "3D ゴースト",
+ "diff.hint.ghosts": "追加・変更された要素を色付きシェル、削除された要素を破線のゴーストで表示します。上の種類で表示対象を選びます",
+ "diff.ghosts_working": "ゴーストを作成中…",
+ "diff.ghosts_failed": "ゴーストを作成できませんでした: {e}",
+ "diff.report_working": "{file} を書き込み中…"
 }

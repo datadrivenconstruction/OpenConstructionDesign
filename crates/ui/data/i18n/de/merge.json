@@ -71,10 +71,15 @@
  "links.changed_toast": "Verknüpfte Datei „{name}“ hat sich geändert. Bei Bedarf unter Verknüpfungen neu laden.",
  "links.later": "Später",
  "merge.by_key": "Keine gemeinsame Historie: Elemente werden über die GlobalId zugeordnet, Löschungen werden nicht erkannt.",
- "diff.report": "Bericht XLSX…",
- "diff.hint.report": "Jedes geänderte Feld sowie Mengen- und Kostenänderungen je Material als Arbeitsmappe speichern",
+ "diff.report": "Bericht…",
+ "diff.hint.report": "Jedes geänderte Feld sowie Mengen- und Kostenänderungen je Material als XLSX oder PDF speichern",
  "diff.report_file": "Versionsvergleich",
  "diff.report_model": "das geöffnete Modell",
  "diff.report_saved": "Vergleich gespeichert: {file}",
- "diff.report_failed": "Der Vergleich wurde nicht gespeichert: {e}"
+ "diff.report_failed": "Der Vergleich wurde nicht gespeichert: {e}",
+ "diff.ghosts": "Geister in 3D",
+ "diff.hint.ghosts": "Hinzugefügte und geänderte Elemente als getönte Hüllen, entfernte als gestrichelte Geister zeigen; die Arten oben wählen, was zu sehen ist",
+ "diff.ghosts_working": "Geister werden erstellt…",
+ "diff.ghosts_failed": "Die Geister konnten nicht erstellt werden: {e}",
+ "diff.report_working": "{file} wird geschrieben…"
 }

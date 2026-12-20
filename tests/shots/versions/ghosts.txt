@@ -1,0 +1,7 @@
+# Ghosts of the comparison in 3D: the added wall tinted, the removed one dashed, the curved one changed.
+size 1600x1000
+versions-demo ghosts
+run view.3d
+fit
+frames 90
+shot versions_ghosts.png

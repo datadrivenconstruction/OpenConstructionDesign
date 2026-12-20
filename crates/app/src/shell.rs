@@ -1082,7 +1082,10 @@ impl EditorApp {
             let fkey = key.name().starts_with('F') && key.name().len() > 1;
             if !(modifiers.command || modifiers.alt || fkey) {
                 // B with a draft shown is the Before hold; the plan card may hold A/R/J/K
-                let ghost_b = crate::ai::ghost::holds_key(key, crate::ai::preview::rev() != 0);
+                let ghost_b = crate::ai::ghost::holds_key(
+                    key,
+                    crate::ai::preview::rev() != 0 && !crate::ai::preview::compare_shown(),
+                );
                 let held = ghost_b || crate::ai::ui::review_keys_live();
                 // the Shift chords menus show (flip a door's facing or hand) act on a selected
                 // opening; otherwise Shift only types the code in capitals, as menus print it

@@ -4,6 +4,7 @@
 //! project options.
 //! The logic is in `ddc_model` (`merge`, `compare`, `options`); this module holds windows, background jobs and display.
 
+pub(crate) mod diff_ghost;
 pub(crate) mod diff_report;
 pub mod diff_view;
 mod job;

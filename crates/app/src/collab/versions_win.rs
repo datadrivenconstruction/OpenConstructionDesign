@@ -503,5 +503,54 @@ pub(super) fn frame(w: &mut VersionsWin, diff: &mut diff_view::DiffWin, a: &mut 
     }
 }
 
+/// Picture scripts (`versions-demo list|named|compare|ghosts`): a saved project with a removed,
+/// an added and a moved wall since its named version, opened in the editor.
+pub fn demo(a: &mut EditorApp, what: &str) -> Result<(), String> {
+    use ddc_model::{LayerSpec, Model, WallSpec};
+    if !matches!(what, "list" | "named" | "compare" | "ghosts") {
+        return Err("versions-demo list|named|compare|ghosts".into());
+    }
+    let e = |x: ddc_model::Error| x.to_string();
+    let dir = std::env::temp_dir().join(format!("ddc-shot-versions-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
+    let p = dir.join("house.ddc");
+    let mut m = Model::open(dir.join("work.ddc").to_str().unwrap_or_default()).map_err(e)?;
+    let level = m.add_level("L1", 0.0).map_err(e)?;
+    let t = m.add_wall_type("brick", &[LayerSpec { material: "brick".into(), thickness: 0.24 }]).map_err(e)?;
+    let wall = |m: &mut Model, a: (f64, f64), b: (f64, f64)| {
+        m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })
+    };
+    let ring = [(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)];
+    let mut ids = vec![];
+    for i in 0..4 {
+        ids.push(wall(&mut m, ring[i], ring[(i + 1) % 4]).map_err(e)?);
+    }
+    let inner = wall(&mut m, (6.0, 0.0), (6.0, 8.0)).map_err(e)?;
+    let save = |m: &Model| m.save_project_to(&p, &mut |_, _| Ok(())).map_err(e);
+    save(&m)?;
+    let t0 = now_ms() - 3 * 3_600_000;
+    let note = versions::Note { name: "Issued for tender".into(), author: "A. Author".into(), message: "Ground floor walls".into() };
+    let tender = versions::snapshot(&p, t0, &note, &Keep::default()).map_err(e)?;
+    m.delete_wall(inner).map_err(e)?;
+    wall(&mut m, (0.0, 4.0), (12.0, 4.0)).map_err(e)?;
+    m.set_wall_bulge(ids[0], 0.15).map_err(e)?;
+    save(&m)?;
+    versions::record(&p, t0 + 3_600_000, &Keep::default()).map_err(e)?;
+    drop(m);
+    a.ed.open_project(&p).map_err(|x| x.to_string())?;
+    start(a);
+    match what {
+        "named" => a.collab.versions.name = "Design freeze".into(),
+        "compare" | "ghosts" => {
+            a.collab.versions.open = false;
+            a.collab.diff.ghost_on_open = what == "ghosts";
+            diff_view::ask_version(&mut a.collab.diff, tender.path, None);
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests;
