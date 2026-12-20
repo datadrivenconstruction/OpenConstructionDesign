@@ -262,3 +262,38 @@ fn apply(ed: &mut Editor, l: Loaded) -> String {
     }
     String::new()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coordinates_are_told_from_addresses() {
+        assert_eq!(parse_coordinates("48.137, 11.576"), Some((48.137, 11.576)));
+        assert_eq!(parse_coordinates("48.137 11.576"), Some((48.137, 11.576)));
+        assert_eq!(parse_coordinates("-33,9; 151,2"), Some((-33.9, 151.2)));
+        assert_eq!(parse_coordinates("95, 10"), None);
+        assert_eq!(parse_coordinates("10, 200"), None);
+        assert_eq!(parse_coordinates("Marienplatz 1, Munich"), None);
+        assert_eq!(parse_coordinates(""), None);
+    }
+
+    #[test]
+    fn an_address_is_found_once_and_then_read_from_the_cache() {
+        let dir = std::env::temp_dir().join(format!("ddc-geocode-{}", std::process::id()));
+        let cache = Cache { dir };
+        let calls = std::cell::Cell::new(0);
+        let answer = br#"[{"lat":"48.1374","lon":"11.5755","display_name":"Marienplatz"}]"#.to_vec();
+        let fetch = |_: &str| {
+            calls.set(calls.get() + 1);
+            Ok(answer.clone())
+        };
+        let (lat, lon, name) = geocode(&fetch, &cache, "Marienplatz", false).unwrap();
+        assert_eq!((lat, lon, name.as_str()), (48.1374, 11.5755, "Marienplatz"));
+        geocode(&fetch, &cache, " marienplatz ", true).unwrap();
+        assert_eq!(calls.get(), 1);
+        assert!(geocode(&fetch, &cache, "elsewhere", true).unwrap_err().contains("network is off"));
+        let empty = |_: &str| Ok(b"[]".to_vec());
+        assert!(geocode(&empty, &cache, "nowhere", false).unwrap_err().contains("no place"));
+    }
+}
