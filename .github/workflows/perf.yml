@@ -8,6 +8,9 @@ on:
     - cron: '40 1 * * *'
   workflow_dispatch:
     inputs:
+      ifc_profile:
+        description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
+        default: ''
       open_time:
         description: only the big-file open and save time test of ddc-io, stage by stage
         type: boolean
@@ -36,6 +39,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
+    if: ${{ inputs.ifc_profile == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -94,3 +98,25 @@ jobs:
         env:
           PERF_DEADLINE_MIN: "100"
         run: python tools/perf_gate.py --runs 3
+
+  ifc-profile:
+    name: ifc export profile (release)
+    if: ${{ inputs.ifc_profile != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: perf-ifc-release
+          cache-workspace-crates: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: export profile
+        timeout-minutes: 90
+        env:
+          DDC_IFC_N: ${{ inputs.ifc_profile }}
+        run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0

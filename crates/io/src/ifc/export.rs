@@ -52,6 +52,8 @@ mod userprops;
 mod works;
 #[cfg(test)]
 mod works_tests;
+#[cfg(test)]
+mod scale_tests;
 
 const NONE: &str = "$";
 /// Opening body overshoots both wall faces so boolean cuts are not coplanar.
