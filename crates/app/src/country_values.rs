@@ -558,6 +558,11 @@ fn footer(ui: &mut egui::Ui, cx: &Cx, d: &Data) {
     ui.add_space(space::SM);
 }
 
+/// The window open on `topic`, for the screenshot script.
+pub(crate) fn open_on(app: &mut EditorApp, topic: usize) {
+    app.country_values = CountryValues { open: true, topic, ..Default::default() };
+}
+
 /// The window as the layout contract opens it.
 #[cfg(test)]
 pub(crate) fn open_for_layout(app: &mut EditorApp, id: &'static str, topic: usize) {

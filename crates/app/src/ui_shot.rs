@@ -818,7 +818,7 @@ pub fn run(
             }
             // the country values window on the structures topic (the seismic fields and their hints)
             "country-values" => {
-                crate::country_values::open_for_layout(&mut app, "", 0);
+                crate::country_values::open_on(&mut app, 0);
             }
             // room loads of the rooms drawn, the Design values window open on them; words: `checked`
             // marks them checked, `run` adds a structural run row, `modes` one with mode shapes
