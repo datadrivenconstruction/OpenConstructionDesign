@@ -180,6 +180,49 @@ fn chamfer_and_fillet_remove_exact_amounts() {
 }
 
 #[test]
+fn through_hole_takes_the_closed_form_path() {
+    use std::time::Instant;
+    // tilted block with a 256-gon bore along its height
+    let block = cuboid(v3(0., 0., 0.), v3(2., 1.5, 1.)).retagged(0);
+    let bore = cylinder(v2(1.0, 0.7), 0.4, -0.5, 2.0, 256).retagged(100);
+    let general = block.boolean_general(&bore, ddc_geom::csg::BoolOp::Subtract, T);
+    closed(&general);
+    let fast = block.subtract(&bore, T);
+    closed(&fast);
+    let want = 3.0 - ngon_area(0.4, 256);
+    assert!((fast.volume() - want).abs() < 1e-9, "{}", fast.volume());
+    assert!((general.volume() - want).abs() < 1e-9);
+    assert!((fast.area() - general.area()).abs() < 1e-9);
+    assert_eq!(fast.tags(), general.tags());
+    for t in fast.tags() {
+        assert!((fast.tag_area(t) - general.tag_area(t)).abs() < 1e-9, "tag {t}");
+    }
+    let time = |f: &dyn Fn() -> Body| {
+        let s = Instant::now();
+        for _ in 0..5 {
+            std::hint::black_box(f());
+        }
+        s.elapsed().as_secs_f64() / 5.0
+    };
+    let tg = time(&|| block.boolean_general(&bore, ddc_geom::csg::BoolOp::Subtract, T));
+    let tf = time(&|| block.subtract(&bore, T));
+    println!("through hole 256-gon: general {:.3} ms, closed form {:.3} ms", tg * 1e3, tf * 1e3);
+    assert!(tf * 2.0 < tg, "closed form {tf} s vs general {tg} s");
+}
+
+#[test]
+fn not_a_through_hole_takes_the_general_path() {
+    // blind hole and a hole touching a side face: the same result as the general path
+    let block = cuboid(v3(0., 0., 0.), v3(2., 1.5, 1.));
+    for tool in [cylinder(v2(1.0, 0.7), 0.4, 0.5, 2.0, 32), cylinder(v2(0.4, 0.7), 0.4, -0.5, 2.0, 32)] {
+        let a = block.subtract(&tool, T);
+        let b = block.boolean_general(&tool, ddc_geom::csg::BoolOp::Subtract, T);
+        assert_eq!(a, b);
+    }
+    assert!(ddc_geom::csg_fast::through_hole(&block, &cylinder(v2(1.0, 0.7), 0.4, 0.5, 2.0, 32), 1e-7).is_none());
+}
+
+#[test]
 fn shell_and_offset_of_convex_forms() {
     let b = cuboid(v3(0., 0., 0.), v3(2., 2., 2.));
     let s = shell(&b, 0.1, &[1], 9, T).unwrap();
