@@ -274,7 +274,9 @@ mod tests {
     fn an_opening_above_its_wall_and_a_level_twice_are_named() {
         let (mut m, lv, wt) = model();
         let w = wall(&mut m, lv, wt, (0.0, 0.0), (5.0, 0.0));
-        let o = m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 2.5, height: 1.2, kind: "window".into() }).unwrap();
+        let o = m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 1.5, height: 1.2, kind: "window".into() }).unwrap();
+        // the editor refuses such an opening; a wall lowered later leaves it above the top
+        m.sql().execute("UPDATE wall SET height=2.0 WHERE id=?1", [w]).unwrap();
         let dup = m.add_level("L1 copy", 0.0).unwrap();
         let got = codes(&mut m);
         assert!(got.contains(&("opening_host", o)), "{got:?}");
