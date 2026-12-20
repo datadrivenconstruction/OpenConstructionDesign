@@ -51,9 +51,11 @@ struct Metrics {
     applied: bool,
 }
 
-/// The realism critic plugs in here; until its module exists the metric is null.
-fn critic_findings(_ed: &Editor) -> Option<usize> {
-    None
+/// Sanity errors the repair loop sends back (`ai::sanity`), left in the applied model.
+fn critic_findings(ed: &Editor) -> Option<usize> {
+    let n = ddc_app::ai::sanity::geometry(&ed.model).len();
+    println!("SANITY {n}");
+    Some(n)
 }
 
 fn tokens(chars: usize) -> u64 {
