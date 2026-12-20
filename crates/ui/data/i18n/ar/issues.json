@@ -74,5 +74,18 @@
  "issues.sort.modified": "آخر تعديل",
  "issues.filter.overdue": "المتأخرة فقط",
  "issues.filter.anyone": "أي شخص",
- "tool.remark": "تعديل مسألة"
+ "tool.remark": "تعديل مسألة",
+ "issues.filter.markups": "العلامات",
+ "issues.mark.only": "مع علامات",
+ "issues.mark.kind.cloud": "سحابة",
+ "issues.mark.kind.arrow": "سهم",
+ "issues.mark.kind.text": "نص",
+ "issues.mark.kind.freehand": "رسم حر",
+ "issues.mark.kind.dim_check": "فحص البُعد",
+ "issues.mark.kind.stamp": "ختم",
+ "issues.mark.text": "نص العلامة",
+ "issues.mark.draw": "ارسم هذه العلامة على اللوحة المفتوحة؛ إذا اخترت ملاحظة تُضاف إليها",
+ "issues.mark.no_sheet": "افتح لوحة لترسم عليها علامة",
+ "issues.mark.need_text": "اكتب نص العلامة أولًا",
+ "issues.mark.count": "العلامات ({n})"
 }

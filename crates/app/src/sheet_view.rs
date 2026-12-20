@@ -43,6 +43,7 @@ mod print_job;
 pub(crate) use print_job::write_or_beside;
 mod print_view;
 mod props;
+pub mod redline;
 pub mod rev_cloud;
 mod stamp_tpl;
 #[cfg(test)]
@@ -135,6 +136,8 @@ pub struct Sheets {
     del_ask: Option<DelAsk>,
     /// A revision cloud being drawn: its points on the sheet, mm.
     cloud: Option<Vec<[f64; 2]>>,
+    /// A markup being drawn on the sheet.
+    redline: Option<redline::Draft>,
 }
 
 /// Confirmation card of a sheet delete: what goes away with the sheet.
@@ -1081,6 +1084,12 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         ]
     };
 
+    redline::draw_open(ed, id, &to_s, &painter);
+    // a markup being drawn owns the clicks and keys
+    if st.redline.is_some() {
+        redline::canvas(ui, ed, st, id, &resp, &to_m, &to_s, &painter, ru);
+        return;
+    }
     // a revision cloud being drawn owns the clicks and keys
     if st.cloud.is_some() {
         rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, t.accent, ru);

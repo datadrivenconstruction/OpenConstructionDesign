@@ -14,6 +14,7 @@ pub fn arm(ed: &mut Editor, ru: bool) -> bool {
             return false;
         }
         s.cloud = Some(vec![]);
+        s.redline = None;
         s.sel.clear();
         s.active_vp = None;
         true

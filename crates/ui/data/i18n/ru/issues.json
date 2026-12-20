@@ -74,5 +74,18 @@
  "issues.sort.modified": "Последнее изменение",
  "issues.filter.overdue": "Только просроченные",
  "issues.filter.anyone": "Любой",
- "tool.remark": "Изменение замечания"
+ "tool.remark": "Изменение замечания",
+ "issues.filter.markups": "Пометки",
+ "issues.mark.only": "С пометками",
+ "issues.mark.kind.cloud": "Облако",
+ "issues.mark.kind.arrow": "Стрелка",
+ "issues.mark.kind.text": "Текст",
+ "issues.mark.kind.freehand": "От руки",
+ "issues.mark.kind.dim_check": "Проверка размера",
+ "issues.mark.kind.stamp": "Штамп",
+ "issues.mark.text": "Текст пометки",
+ "issues.mark.draw": "Нарисовать пометку на открытом листе; если выбрано замечание, она добавится к нему",
+ "issues.mark.no_sheet": "Откройте лист, чтобы рисовать на нём пометки",
+ "issues.mark.need_text": "Сначала введите текст пометки",
+ "issues.mark.count": "Пометки ({n})"
 }

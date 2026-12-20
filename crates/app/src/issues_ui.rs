@@ -11,6 +11,7 @@ use crate::shell::EditorApp;
 use crate::ui_kit::{cancel_button, DialogSize};
 use ddc_geom::v2;
 use ddc_io::bcf::{self, BcfVersion};
+use ddc_model::MarkupKind;
 use ddc_model::{
     clip_box, topic_due_day, topic_today, ClipPlane, Orbit, Topic, TopicEdit, TopicElem, TopicQuery,
     TopicRow, TopicSort, Viewpoint, TOPIC_PRIORITIES, TOPIC_STATUSES,
@@ -144,6 +145,10 @@ struct State {
     tried: bool,
     shot: Option<Vec<u8>>,
     view: Option<Viewpoint>,
+    /// Markup filter: 0 every issue, 1 issues with markups, then one kind of `MarkupKind::ALL`.
+    mark: usize,
+    /// Words of the next text, stamp or dimension check markup.
+    mark_text: String,
 }
 
 thread_local! {
@@ -162,6 +167,7 @@ enum Act {
     Goto,
     SetView,
     Delete,
+    Draw(MarkupKind),
 }
 
 pub fn register(app: &mut EditorApp) {
@@ -178,7 +184,7 @@ pub fn register(app: &mut EditorApp) {
     });
 }
 
-fn mark_dirty() {
+pub(crate) fn mark_dirty() {
     ST.with(|s| s.borrow_mut().dirty = true);
 }
 
@@ -692,6 +698,12 @@ fn load(app: &EditorApp, st: &mut State) {
             st.assignee = 0;
         }
         st.rows = m.topic_find(&query_of(st, topic_today())).unwrap_or_default();
+        if st.mark > 0 {
+            let kind = st.mark.checked_sub(2).and_then(|i| MarkupKind::ALL.get(i).copied());
+            let q = ddc_model::MarkupQuery { kind, ..Default::default() };
+            let with: std::collections::HashSet<i64> = m.markup_find(&q).unwrap_or_default().iter().map(|r| r.issue).collect();
+            st.rows.retain(|r| with.contains(&r.id));
+        }
         st.dirty = false;
         if st.sel.is_some_and(|id| !m.topic_exists(id)) {
             st.sel = None;
@@ -800,7 +812,15 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         if kit::dropdown(ui, th, "ag4-f-sort", &mut st.sort, &refs, FILTER_W) {
             st.dirty = true;
         }
+        let mut marks = vec![c.t("issues.filter.all"), c.t("issues.mark.only")];
+        marks.extend(MarkupKind::ALL.iter().map(|k| c.t(&format!("issues.mark.kind.{}", k.word()))));
+        let refs: Vec<&str> = marks.iter().map(String::as_str).collect();
+        kit::caption(ui, th, &c.t("issues.filter.markups"));
+        if kit::dropdown(ui, th, "ag4-f-mark", &mut st.mark, &refs, FILTER_W) {
+            st.dirty = true;
+        }
     });
+    draw_row(ui, c, th, st, acts);
     kit::caption(
         ui,
         th,
@@ -820,6 +840,30 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         }
         list(&mut cols[0], c, th, st, acts);
         detail(&mut cols[1], c, th, st, acts);
+    });
+}
+
+/// Buttons that start a markup on the open sheet; on the picked issue when one is picked.
+fn draw_row(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut Vec<Act>) {
+    let sheet = crate::sheet_view::active().is_some();
+    ui.add_space(space::XS);
+    ui.horizontal_wrapped(|ui| {
+        let lw = c.t("issues.mark.text");
+        let lr = kit::caption(ui, th, &lw);
+        TextField::new(&mut st.mark_text)
+            .id_salt("ag4-mark-text")
+            .labelled_by(lr.id, &lw)
+            .width(FILTER_W)
+            .show(ui, th);
+        let why = if sheet { c.t("issues.mark.draw") } else { c.t("issues.mark.no_sheet") };
+        for k in MarkupKind::ALL {
+            let label = c.t(&format!("issues.mark.kind.{}", k.word()));
+            let needs = matches!(k, MarkupKind::Text | MarkupKind::Stamp) && st.mark_text.trim().is_empty();
+            let tip = if needs && sheet { c.t("issues.mark.need_text") } else { why.clone() };
+            if Button::secondary(&label).small().enabled(sheet && !needs).tooltip(&tip, "").show(ui, th).clicked() {
+                acts.push(Act::Draw(k));
+            }
+        }
     });
 }
 
@@ -904,6 +948,16 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
             .labelled_by(lr.id, &lt)
             .width(ui.available_width())
             .show(ui, th);
+        if !e.topic.markups.is_empty() {
+            ui.add_space(space::SM);
+            let n = e.topic.markups.len().to_string();
+            heading(ui, th, &c.tf("issues.mark.count", &[("n", &n)]));
+            for m in &e.topic.markups {
+                let kind = c.t(&format!("issues.mark.kind.{}", m.kind.word()));
+                let words = m.label(|v| format!("{v:.1}"));
+                kit::caption(ui, th, &if words.is_empty() { kind } else { format!("{kind}: {words}") });
+            }
+        }
         ui.add_space(space::SM);
         heading(ui, th, &c.t("issues.field.status"));
         let labels: Vec<String> = TOPIC_STATUSES
@@ -1122,6 +1176,12 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
             if !found && !t.elements.is_empty() {
                 let msg = app.sh.cat.t("issues.issue.elems_gone");
                 app.sh.toasts.push(Level::Info, msg, None);
+            }
+        }
+        Act::Draw(k) => {
+            let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
+            if crate::sheet_view::redline::arm(&mut app.ed, ru, k, &st.mark_text, id) {
+                st.open = true;
             }
         }
         Act::SetView => {

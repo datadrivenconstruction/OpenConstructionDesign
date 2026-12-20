@@ -74,5 +74,18 @@
  "issues.sort.modified": "Último cambio",
  "issues.filter.overdue": "Solo vencidas",
  "issues.filter.anyone": "Cualquiera",
- "tool.remark": "Cambio de incidencia"
+ "tool.remark": "Cambio de incidencia",
+ "issues.filter.markups": "Marcas",
+ "issues.mark.only": "Con marcas",
+ "issues.mark.kind.cloud": "Nube",
+ "issues.mark.kind.arrow": "Flecha",
+ "issues.mark.kind.text": "Texto",
+ "issues.mark.kind.freehand": "A mano alzada",
+ "issues.mark.kind.dim_check": "Comprobar cota",
+ "issues.mark.kind.stamp": "Sello",
+ "issues.mark.text": "Texto de la marca",
+ "issues.mark.draw": "Dibujar esta marca en la hoja abierta; con una incidencia elegida se añade a ella",
+ "issues.mark.no_sheet": "Abra una hoja para dibujar marcas en ella",
+ "issues.mark.need_text": "Escriba primero el texto de la marca",
+ "issues.mark.count": "Marcas ({n})"
 }

@@ -18,6 +18,8 @@ pub enum Cmd {
     Comment { id: i64, author: String, text: String },
     View { id: i64, view: Option<Viewpoint>, snapshot: Option<Vec<u8>> },
     Delete(i64),
+    /// Replaces the markup shapes of an issue.
+    Markups { id: i64, shapes: Vec<ddc_model::Markup> },
 }
 
 fn run(ed: &mut Editor, f: impl Fn(&mut Model) -> Result<(), Error> + 'static) -> Result<(), String> {
@@ -58,6 +60,10 @@ pub fn apply(ed: &mut Editor, c: Cmd) -> Result<i64, String> {
         Cmd::Delete(id) => {
             o.store(id, Ordering::Relaxed);
             run(ed, move |m| m.topic_delete(id))?;
+        }
+        Cmd::Markups { id, shapes } => {
+            o.store(id, Ordering::Relaxed);
+            run(ed, move |m| m.markup_set(id, &shapes))?;
         }
     }
     Ok(out.load(Ordering::Relaxed))
