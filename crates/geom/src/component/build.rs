@@ -26,6 +26,9 @@ use std::rc::Rc;
 
 #[path = "skin.rs"]
 mod skin;
+#[path = "exact.rs"]
+mod exact;
+pub use exact::{Exact, Frame, Outline};
 
 /// Level of detail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
