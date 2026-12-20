@@ -1241,6 +1241,7 @@ impl EditorApp {
             },
         };
         self.sh.theme.radius_scale = ws.tokens.radius_scale;
+        self.sh.ribbon.band_extra = ddc_ui::widgets::ribbon::band_extra(&self.sh.theme);
         self.apply_look();
         if !self.sh.theme.apply(ctx) {
             return;
@@ -1397,6 +1398,7 @@ impl EditorApp {
         }
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
         self.chrome.tasks.canvas = Some(area);
+        ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");
         crate::rebar_ui::note_view_area(ctx, area);
         self.chrome.fold.canvas = Some(area);
         crate::ai::ui::overlay(self, ctx, area);

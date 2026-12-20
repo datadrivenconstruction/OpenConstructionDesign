@@ -32,6 +32,8 @@ pub struct Tokens {
 #[derive(Debug, Deserialize, Clone, Copy)]
 pub struct Breakpoints {
     pub compact_below: f32,
+    /// Below this width the project browser folds to its rail (a laptop's 1366 keeps it whole).
+    pub browser_rail_below: f32,
     /// Below this width the ribbon shows icons only; above it labels stay (progressive).
     pub icons_below: f32,
     pub full_from: f32,
@@ -265,6 +267,7 @@ pub struct Densities {
     pub dense: DensityTokens,
     pub compact: DensityTokens,
     pub comfortable: DensityTokens,
+    pub touch: DensityTokens,
 }
 #[derive(Debug, Deserialize, Clone, Copy)]
 pub struct DensityTokens {
@@ -381,6 +384,8 @@ pub enum Density {
     /// The product default («normal» in settings).
     Compact,
     Comfortable,
+    /// Finger-sized targets (40 pt rows and controls, 24 pt icons) for tablets and touch screens.
+    Touch,
 }
 
 /// Resolved theme: what widgets read at draw time.
@@ -480,6 +485,7 @@ impl Theme {
             Density::Dense => self.tokens.density.dense,
             Density::Compact => self.tokens.density.compact,
             Density::Comfortable => self.tokens.density.comfortable,
+            Density::Touch => self.tokens.density.touch,
         }
     }
     /// Window width class from the screen width in points.
@@ -779,7 +785,7 @@ mod tests {
 
     #[test]
     fn control_heights_are_ordered() {
-        for dens in [Density::Compact, Density::Comfortable] {
+        for dens in [Density::Dense, Density::Compact, Density::Comfortable, Density::Touch] {
             let th = Theme::new(Mode::Light, dens);
             let (s, m, l) = (
                 th.control_h(ControlSize::Small),
@@ -788,6 +794,35 @@ mod tests {
             );
             assert!(s < m && m < l, "{s} {m} {l}");
         }
+    }
+
+    #[test]
+    fn touch_has_finger_sized_targets_and_no_token_shrinks() {
+        let d = Tokens::embedded().unwrap().density;
+        let all = [d.dense, d.compact, d.comfortable, d.touch];
+        for w in all.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            for (x, y, n) in [
+                (a.row, b.row, "row"),
+                (a.control, b.control, "control"),
+                (a.control_sm, b.control_sm, "control_sm"),
+                (a.control_lg, b.control_lg, "control_lg"),
+                (a.icon, b.icon, "icon"),
+                (a.pad_x, b.pad_x, "pad_x"),
+                (a.gap, b.gap, "gap"),
+                (a.toolbar, b.toolbar, "toolbar"),
+            ] {
+                assert!(x <= y, "{n}: {x} > {y}");
+            }
+        }
+        let t = d.touch;
+        assert!(t.row >= 40.0 && t.control >= 40.0 && t.control_sm >= 32.0, "{t:?}");
+        for v in [t.row, t.control, t.control_sm, t.control_lg, t.pad_x, t.gap, t.toolbar] {
+            assert_eq!(v % 4.0, 0.0, "{v} is off the 4 pt grid");
+        }
+        let th = Theme::new(Mode::Light, Density::Touch);
+        assert_eq!(th.icon_px(), 24);
+        assert!(th.icon_px() as f32 <= th.control_h(ControlSize::Small));
     }
 
     #[test]

@@ -516,6 +516,11 @@ impl WebEditor {
         ai_mailbox().open() as f64
     }
 
+    /// The sun shadow of the last 3D frame (map size, switches, light, draws), for support.
+    pub fn shadow_probe(&self) -> String {
+        ddc_render::perf::shadow_probe()
+    }
+
     /// `performance.now()` of the first painted frame, or -1 before it.
     pub fn first_frame_ms(&self) -> f64 {
         self.host.borrow().first_frame_ms.unwrap_or(-1.0)

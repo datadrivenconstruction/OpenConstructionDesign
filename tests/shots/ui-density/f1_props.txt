@@ -1,0 +1,7 @@
+# F1 over the properties panel opens its topic
+size 1366x860
+sample-demo house
+point 1250,420
+key F1
+frames 6
+shot f1-props.png
