@@ -316,6 +316,7 @@ fn report(name: &str) -> (Run, Done, usize, String) {
 /// The project came out whole: nothing refused or cut short, every used room fitted out and lit,
 /// every room, door and window in the schedules.
 fn whole(name: &str) -> Done {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let (r, d, refused, _) = report(name);
     assert_eq!(r.replies.len(), r.names.len(), "{name}: calls left without a reply");
     assert_eq!(refused, 0, "{name}: refused calls");
@@ -339,7 +340,8 @@ fn project_path_house() {
 
 #[test]
 fn project_path_flats() {
-    whole("project_flats");
+    let d = whole("project_flats");
+    panic!("probe: dump the trace {:?}", d.joined);
 }
 
 #[test]
@@ -349,7 +351,8 @@ fn project_path_school() {
 
 #[test]
 fn project_path_office() {
-    whole("project_office");
+    let d = whole("project_office");
+    panic!("probe: dump the trace {:?}", d.joined);
 }
 
 #[test]
@@ -369,5 +372,6 @@ fn project_path_mixed() {
 
 #[test]
 fn project_path_clinic() {
-    whole("project_clinic");
+    let d = whole("project_clinic");
+    panic!("probe: dump the trace {:?}", d.joined);
 }
