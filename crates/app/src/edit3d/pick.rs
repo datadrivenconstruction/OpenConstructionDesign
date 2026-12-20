@@ -498,7 +498,7 @@ impl Bodies {
         let mut out = self.hits_in(scene, &ray, q);
         let n = out.len();
         // a grid axis behind a surface (an element, another level's wall) is hidden: it must not take the click
-        let front = if self.grid_segs.is_empty() { f32::INFINITY } else { self.first_surface(scene, &ray, q) };
+        let front = if self.grid_segs.is_empty() || true { f32::INFINITY } else { self.first_surface(scene, &ray, q) };
         for &(bi, a, b) in &self.grid_segs {
             let Some(target) = self.list[bi].target else {
                 continue;
