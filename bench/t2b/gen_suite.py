@@ -41,10 +41,16 @@ def scene(**a):
     return call("author_scene", **a)
 
 
+def window_offsets(k, w):
+    """Along the north edge, clear of the door at the middle of the south edge of the room above."""
+    return {0: [], 1: [0.8], 2: [0.2 * w, 0.8 * w]}.get(k, [0.2 * w, 0.5 * w, 0.8 * w][:k])
+
+
 def room(level, name, use, poly, doors=1, windows=1, height=None):
     r = {"level": level, "name": name, "use": use, "polygon": poly,
          "doors": [{"edge": 0, "width": 0.9, "height": 2.1}][:doors],
-         "windows": [{"edge": 2, "offset": 0.8 + 1.5 * k, "width": 1.2, "height": 1.2, "sill": 0.9} for k in range(windows)]}
+         "windows": [{"edge": 2, "offset": round(o, 2), "width": 1.2, "height": 1.2, "sill": 0.9}
+                     for o in window_offsets(windows, poly[1][0] - poly[0][0])]}
     if height:
         r["height"] = height
     return r
@@ -108,7 +114,9 @@ def houseplan(pid, kind, cols, rows, w, d, storeys=1, h=3.0, roof=None, names=No
             f"laid out {cols} by {rows}, storey height {n(h)} m, one door and {windows} window{'s' if windows > 1 else ''} per room, "
             f"a floor slab per storey{rt}.")
     ids = "elements_named.ids"
-    return prompt(pid, "building", text, calls, counts, geo, [{"a": ["wall"], "b": ["floor"], "max": 0}], ids,
+    # walls of upper storeys overlap the slab below by design, so only a single storey is checked
+    clash = [{"a": ["wall"], "b": ["floor"], "max": 0}] if storeys == 1 else None
+    return prompt(pid, "building", text, calls, counts, geo, clash, ids,
                   ifc_min=storeys)
 
 

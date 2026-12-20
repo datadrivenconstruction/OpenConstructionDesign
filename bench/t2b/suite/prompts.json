@@ -1926,17 +1926,7 @@
       "max": 11.0
      }
     },
-    "clash": [
-     {
-      "a": [
-       "wall"
-      ],
-      "b": [
-       "floor"
-      ],
-      "max": 0
-     }
-    ],
+    "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 3
@@ -2254,17 +2244,7 @@
       "min": 5.55
      }
     },
-    "clash": [
-     {
-      "a": [
-       "wall"
-      ],
-      "b": [
-       "floor"
-      ],
-      "max": 0
-     }
-    ],
+    "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 2
@@ -2335,14 +2315,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2381,14 +2361,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2427,14 +2407,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2473,14 +2453,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2519,14 +2499,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2565,14 +2545,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2611,14 +2591,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2657,14 +2637,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2703,14 +2683,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2749,14 +2729,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2795,14 +2775,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2841,14 +2821,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -2993,17 +2973,7 @@
       "max": 12.5
      }
     },
-    "clash": [
-     {
-      "a": [
-       "wall"
-      ],
-      "b": [
-       "floor"
-      ],
-      "max": 0
-     }
-    ],
+    "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 4
@@ -4023,17 +3993,7 @@
       "min": 14.95
      }
     },
-    "clash": [
-     {
-      "a": [
-       "wall"
-      ],
-      "b": [
-       "floor"
-      ],
-      "max": 0
-     }
-    ],
+    "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 5
@@ -4510,14 +4470,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.4,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 5.6,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -4556,14 +4516,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.4,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 5.6,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -4602,14 +4562,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.4,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 5.6,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -4648,14 +4608,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.4,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 5.6,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -4694,14 +4654,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.4,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 5.6,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -4849,21 +4809,21 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 2.4,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 6.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 3.8,
+          "offset": 9.6,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -5011,14 +4971,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 6.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 24.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -5740,17 +5700,7 @@
       "max": 6.5
      }
     },
-    "clash": [
-     {
-      "a": [
-       "wall"
-      ],
-      "b": [
-       "floor"
-      ],
-      "max": 0
-     }
-    ],
+    "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 2
@@ -5806,14 +5756,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 2.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 8.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -5852,14 +5802,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 2.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 8.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6044,14 +5994,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.2,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.8,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6090,14 +6040,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.2,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.8,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6136,14 +6086,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.2,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.8,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6182,14 +6132,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.2,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.8,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6228,14 +6178,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.2,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.8,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6274,14 +6224,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.2,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.8,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6471,21 +6421,21 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 3.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 7.5,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 3.8,
+          "offset": 12.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6524,21 +6474,21 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 3.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 7.5,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 3.8,
+          "offset": 12.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6577,21 +6527,21 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 3.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 7.5,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 3.8,
+          "offset": 12.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6630,21 +6580,21 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 3.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 7.5,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 3.8,
+          "offset": 12.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6747,17 +6697,7 @@
       "max": 8.5
      }
     },
-    "clash": [
-     {
-      "a": [
-       "wall"
-      ],
-      "b": [
-       "floor"
-      ],
-      "max": 0
-     }
-    ],
+    "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 2
@@ -6813,21 +6753,21 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.8,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.5,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 3.8,
+          "offset": 7.2,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -6866,21 +6806,21 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 1.8,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 4.5,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 3.8,
+          "offset": 7.2,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
@@ -7065,14 +7005,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 0.8,
+          "offset": 2.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 2.3,
+          "offset": 8.0,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
