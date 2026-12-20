@@ -66,7 +66,8 @@ pub struct Package {
     pub status: String,
     pub engine: String,
     pub countries: Vec<String>,
-    j: Map<String, J>,
+    // Value, not Map: indexing a missing key gives Null instead of a panic.
+    j: J,
 }
 
 fn raw() -> Vec<Map<String, J>> {
@@ -126,8 +127,8 @@ pub fn packages() -> Vec<Package> {
     all.iter()
         .map(|m| {
             let mut chain = vec![m.clone()];
-            while let Some(b) = chain.last().and_then(|x| x.get("base")).and_then(|b| b.as_str()) {
-                chain.push(by_id(b).unwrap_or_else(|| panic!("missing base package {b}")));
+            while let Some(b) = chain.last().and_then(|x| x.get("base")).and_then(J::as_str).map(String::from) {
+                chain.push(by_id(&b).unwrap_or_else(|| panic!("missing base package {b}")));
             }
             let mut j = chain.pop().unwrap();
             while let Some(o) = chain.pop() {
@@ -142,7 +143,7 @@ pub fn packages() -> Vec<Package> {
                     .as_array()
                     .map(|a| a.iter().map(s).collect())
                     .unwrap_or_default(),
-                j,
+                j: J::Object(j),
             }
         })
         .collect()
@@ -281,9 +282,10 @@ impl Package {
                 act.keys().map(Some).collect()
             };
             let cite = self.cite(r);
+            let gfs = if gs == gi { vec![gs] } else { vec![gs, gi] };
             for sp in &specials {
                 for lead in &leads {
-                    for gf in if gs == gi { vec![gs] } else { vec![gs, gi] } {
+                    for &gf in &gfs {
                         let mut base: Vec<(i64, f64)> = perm.iter().map(|c| (*c, gf)).collect();
                         if let Some((c, _)) = sp {
                             base.push((*c, 1.0));
@@ -333,6 +335,15 @@ impl Package {
         let rules = self.j["rules"].as_array().cloned().unwrap_or_default();
         'rule: for r in &rules {
             let id = s(&r["id"]);
+            let terms = r["terms"].as_array().cloned().unwrap_or_default();
+            let acting = |t: &J| {
+                let syms: Vec<&str> = t["sym"].as_str().unwrap_or("").split('|').collect();
+                cases.iter().any(|c| sym[&c.category].as_str().is_some_and(|x| syms.contains(&x)))
+            };
+            // a rule whose required action has no case is not checked for parameters
+            if terms.iter().any(|t| t["req"].as_bool() == Some(true) && !acting(t)) {
+                continue;
+            }
             let mut base = vec![];
             let mut slots = vec![];
             for t in r["terms"].as_array().into_iter().flatten() {
