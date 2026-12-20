@@ -44,6 +44,7 @@ mod dset_permit_tests;
 mod dset_tests;
 mod output;
 pub mod pictures;
+pub mod table_pdf;
 mod pens;
 mod place;
 mod report;
