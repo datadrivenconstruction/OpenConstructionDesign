@@ -52,7 +52,10 @@ fn tokens(r: &RecordedRequest) -> u64 {
 
 fn build(name: &str) -> Run {
     let all: J = serde_json::from_str(PROJECTS).unwrap();
-    let p = &all[name];
+    build_of(name, &all[name])
+}
+
+fn build_of(name: &str, p: &J) -> Run {
     let steps = p["steps"].as_array().unwrap_or_else(|| panic!("no project {name}"));
     let calls = || steps.iter().flat_map(|s| s.as_array().unwrap());
     let names = calls().map(|c| c[0].as_str().unwrap().to_string()).collect();
@@ -370,4 +373,48 @@ fn project_path_mixed() {
 #[test]
 fn project_path_clinic() {
     whole("project_clinic");
+}
+
+/// A single storey heated from a plant in one of its rooms: the main starts at the plant's own
+/// connection, not at a riser, and still reaches the radiators on the outer walls.
+#[test]
+fn project_path_one_storey_heating_from_its_plant() {
+    one_storey(Some(&["heating"]));
+}
+
+/// The same with every system the building needs: the plant room is shared with air handling.
+#[test]
+fn project_path_one_storey_all_services() {
+    one_storey(None);
+}
+
+fn one_storey(systems: Option<&[&str]>) {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
+    let scene = serde_json::json!({
+        "title": "One storey", "levels": [{"name": "Ground floor", "elevation": 0, "height": 3.5}],
+        "rooms": [
+            {"level": "Ground floor", "name": "Office", "use": "office", "polygon": [[0, 0], [9, 0], [9, 7], [0, 7]],
+             "doors": [{"edge": 1, "offset": 3.5}], "windows": [{"edge": 0, "offset": 4.5, "width": 1.6}]},
+            {"level": "Ground floor", "name": "Store", "use": "storage", "polygon": [[9, 0], [14, 0], [14, 7], [9, 7]],
+             "windows": [{"edge": 0, "offset": 2.5, "width": 1.6}]}
+        ],
+        "slabs": [{"level": "Ground floor", "polygon": [[0, 0], [14, 0], [14, 7], [0, 7]]}],
+        "roofs": [{"level": "Ground floor", "kind": "flat", "polygon": [[0, 0], [14, 0], [14, 7], [0, 7]]}]
+    });
+    let mut lay = serde_json::json!({"title": "Building services"});
+    if let Some(s) = systems {
+        lay["systems"] = serde_json::json!(s);
+    }
+    let p = serde_json::json!({
+        "prompt": "A one-storey office with a store, heated",
+        "steps": [[["load_tools", {"groups": ["scene", "mep"]}], ["author_scene", scene]], [["layout_services", lay]]]
+    });
+    let r = build_of("one_storey", &p);
+    let d = done(&r.ed);
+    if let Some(i) = r.names.iter().position(|n| n == "layout_services") {
+        say(format!("PROJECT one_storey services: {}", r.replies[i].0.chars().take(3000).collect::<String>()));
+    }
+    say(format!("PROJECT one_storey joined {:?} missed {:?}", d.joined, d.missed));
+    let (_, on, all) = *d.joined.iter().find(|j| j.0 == "heating").expect("radiators placed");
+    assert!(all > 0 && on * 10 >= all * 9, "heating reaches {on} of {all} radiators: {:?}", d.missed);
 }
