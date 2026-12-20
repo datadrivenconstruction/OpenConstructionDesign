@@ -1,0 +1,11 @@
+{
+ "live.title": "Élő munkamenet",
+ "live.viewer": "Csak megtekintés: a módosításai nincsenek megosztva.",
+ "live.pending": "A szerver még nem erősítette meg: {n}",
+ "live.nobody": "Rajtad kívül nincs senki a munkamenetben",
+ "live.refused": "Módosítás elutasítva: {why}",
+ "live.undo": "Utolsó módosításom visszavonása",
+ "live.selected": "Kijelölve: {items}",
+ "live.holds": "Szerkeszti: {items}",
+ "live.held_by": "{user} szerkeszti: {items}"
+}

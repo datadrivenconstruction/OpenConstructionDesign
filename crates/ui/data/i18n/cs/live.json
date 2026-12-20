@@ -1,0 +1,11 @@
+{
+ "live.title": "Živá relace",
+ "live.viewer": "Jen prohlížení: vaše úpravy se nesdílejí.",
+ "live.pending": "Server zatím nepotvrdil: {n}",
+ "live.nobody": "V relaci nikdo další není",
+ "live.refused": "Úprava odmítnuta: {why}",
+ "live.undo": "Vrátit mou poslední úpravu",
+ "live.selected": "Vybráno: {items}",
+ "live.holds": "Upravuje: {items}",
+ "live.held_by": "{user} upravuje {items}"
+}

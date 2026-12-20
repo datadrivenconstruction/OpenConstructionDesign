@@ -1,0 +1,11 @@
+{
+ "live.title": "实时会话",
+ "live.viewer": "仅查看：您的编辑不会共享。",
+ "live.pending": "服务器尚未确认：{n}",
+ "live.nobody": "会话中没有其他人",
+ "live.refused": "编辑被拒绝：{why}",
+ "live.undo": "撤销我的上一次编辑",
+ "live.selected": "已选择：{items}",
+ "live.holds": "正在编辑：{items}",
+ "live.held_by": "{user} 正在编辑 {items}"
+}

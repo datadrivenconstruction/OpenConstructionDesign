@@ -1,0 +1,11 @@
+{
+ "live.title": "Live session",
+ "live.viewer": "View only: your edits are not shared.",
+ "live.pending": "Not yet confirmed by the server: {n}",
+ "live.nobody": "Nobody else is in the session",
+ "live.refused": "Edit refused: {why}",
+ "live.undo": "Undo my last edit",
+ "live.selected": "Selected: {items}",
+ "live.holds": "Editing: {items}",
+ "live.held_by": "{user} is editing {items}"
+}

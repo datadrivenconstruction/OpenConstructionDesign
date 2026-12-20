@@ -1,0 +1,11 @@
+{
+ "live.title": "Session en direct",
+ "live.viewer": "Lecture seule : vos modifications ne sont pas partagées.",
+ "live.pending": "Pas encore confirmé par le serveur : {n}",
+ "live.nobody": "Personne d'autre dans la session",
+ "live.refused": "Modification refusée : {why}",
+ "live.undo": "Annuler ma dernière modification",
+ "live.selected": "Sélection : {items}",
+ "live.holds": "Modifie : {items}",
+ "live.held_by": "{user} modifie {items}"
+}

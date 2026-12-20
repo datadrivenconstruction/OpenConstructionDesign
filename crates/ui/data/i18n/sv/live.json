@@ -1,0 +1,11 @@
+{
+ "live.title": "Livesession",
+ "live.viewer": "Endast visning: dina ändringar delas inte.",
+ "live.pending": "Ännu inte bekräftat av servern: {n}",
+ "live.nobody": "Ingen annan är i sessionen",
+ "live.refused": "Ändring nekad: {why}",
+ "live.undo": "Ångra min senaste ändring",
+ "live.selected": "Markerat: {items}",
+ "live.holds": "Redigerar: {items}",
+ "live.held_by": "{user} redigerar {items}"
+}

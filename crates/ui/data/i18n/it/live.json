@@ -1,0 +1,11 @@
+{
+ "live.title": "Sessione live",
+ "live.viewer": "Sola lettura: le tue modifiche non sono condivise.",
+ "live.pending": "Non ancora confermato dal server: {n}",
+ "live.nobody": "Nessun altro nella sessione",
+ "live.refused": "Modifica rifiutata: {why}",
+ "live.undo": "Annulla la mia ultima modifica",
+ "live.selected": "Selezionato: {items}",
+ "live.holds": "Sta modificando: {items}",
+ "live.held_by": "{user} sta modificando {items}"
+}

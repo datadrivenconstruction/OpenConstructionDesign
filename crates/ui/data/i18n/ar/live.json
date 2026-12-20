@@ -1,0 +1,11 @@
+{
+ "live.title": "جلسة مباشرة",
+ "live.viewer": "عرض فقط: لا تتم مشاركة تعديلاتك.",
+ "live.pending": "لم يؤكدها الخادم بعد: {n}",
+ "live.nobody": "لا يوجد أحد آخر في الجلسة",
+ "live.refused": "رُفض التعديل: {why}",
+ "live.undo": "تراجع عن آخر تعديل لي",
+ "live.selected": "المحدد: {items}",
+ "live.holds": "يحرر: {items}",
+ "live.held_by": "{user} يحرر {items}"
+}

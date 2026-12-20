@@ -1,0 +1,11 @@
+{
+ "live.title": "Sesiune live",
+ "live.viewer": "Doar vizualizare: modificările dvs. nu sunt partajate.",
+ "live.pending": "Încă neconfirmat de server: {n}",
+ "live.nobody": "Nu mai este nimeni în sesiune",
+ "live.refused": "Modificare refuzată: {why}",
+ "live.undo": "Anulează ultima mea modificare",
+ "live.selected": "Selectat: {items}",
+ "live.holds": "Editează: {items}",
+ "live.held_by": "{user} editează {items}"
+}

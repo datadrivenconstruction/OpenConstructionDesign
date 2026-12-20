@@ -1,0 +1,11 @@
+{
+ "live.title": "Live-istunto",
+ "live.viewer": "Vain katselu: muokkauksiasi ei jaeta.",
+ "live.pending": "Palvelin ei ole vielä vahvistanut: {n}",
+ "live.nobody": "Istunnossa ei ole muita",
+ "live.refused": "Muokkaus hylätty: {why}",
+ "live.undo": "Kumoa viimeisin muokkaukseni",
+ "live.selected": "Valittu: {items}",
+ "live.holds": "Muokkaa: {items}",
+ "live.held_by": "{user} muokkaa: {items}"
+}

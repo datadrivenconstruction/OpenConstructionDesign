@@ -1,0 +1,11 @@
+{
+ "live.title": "Live-Sitzung",
+ "live.viewer": "Nur Ansicht: Ihre Änderungen werden nicht geteilt.",
+ "live.pending": "Vom Server noch nicht bestätigt: {n}",
+ "live.nobody": "Niemand sonst ist in der Sitzung",
+ "live.refused": "Änderung abgelehnt: {why}",
+ "live.undo": "Meine letzte Änderung rückgängig",
+ "live.selected": "Ausgewählt: {items}",
+ "live.holds": "Bearbeitet: {items}",
+ "live.held_by": "{user} bearbeitet {items}"
+}

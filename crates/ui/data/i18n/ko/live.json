@@ -1,0 +1,11 @@
+{
+ "live.title": "실시간 세션",
+ "live.viewer": "보기 전용: 편집 내용이 공유되지 않습니다.",
+ "live.pending": "서버에서 아직 확인되지 않음: {n}",
+ "live.nobody": "세션에 다른 사람이 없습니다",
+ "live.refused": "편집이 거부됨: {why}",
+ "live.undo": "내 마지막 편집 실행 취소",
+ "live.selected": "선택됨: {items}",
+ "live.holds": "편집 중: {items}",
+ "live.held_by": "{user} 님이 {items} 편집 중"
+}

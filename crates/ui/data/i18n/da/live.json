@@ -1,0 +1,11 @@
+{
+ "live.title": "Live-session",
+ "live.viewer": "Kun visning: dine ændringer deles ikke.",
+ "live.pending": "Endnu ikke bekræftet af serveren: {n}",
+ "live.nobody": "Ingen andre er i sessionen",
+ "live.refused": "Ændring afvist: {why}",
+ "live.undo": "Fortryd min seneste ændring",
+ "live.selected": "Valgt: {items}",
+ "live.holds": "Redigerer: {items}",
+ "live.held_by": "{user} redigerer {items}"
+}

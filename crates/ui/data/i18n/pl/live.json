@@ -1,0 +1,11 @@
+{
+ "live.title": "Sesja na żywo",
+ "live.viewer": "Tylko podgląd: Twoje zmiany nie są udostępniane.",
+ "live.pending": "Jeszcze niepotwierdzone przez serwer: {n}",
+ "live.nobody": "Nikogo więcej nie ma w sesji",
+ "live.refused": "Zmiana odrzucona: {why}",
+ "live.undo": "Cofnij moją ostatnią zmianę",
+ "live.selected": "Zaznaczono: {items}",
+ "live.holds": "Edytuje: {items}",
+ "live.held_by": "{user} edytuje {items}"
+}

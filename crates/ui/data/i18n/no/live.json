@@ -1,0 +1,11 @@
+{
+ "live.title": "Live-økt",
+ "live.viewer": "Kun visning: endringene dine deles ikke.",
+ "live.pending": "Ikke bekreftet av serveren ennå: {n}",
+ "live.nobody": "Ingen andre er i økten",
+ "live.refused": "Endring avvist: {why}",
+ "live.undo": "Angre min siste endring",
+ "live.selected": "Valgt: {items}",
+ "live.holds": "Redigerer: {items}",
+ "live.held_by": "{user} redigerer {items}"
+}

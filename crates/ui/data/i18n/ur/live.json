@@ -1,0 +1,11 @@
+{
+ "live.title": "لائیو سیشن",
+ "live.viewer": "صرف دیکھنا: آپ کی ترامیم شیئر نہیں ہوتیں۔",
+ "live.pending": "سرور نے ابھی تصدیق نہیں کی: {n}",
+ "live.nobody": "سیشن میں کوئی اور نہیں",
+ "live.refused": "ترمیم مسترد: {why}",
+ "live.undo": "میری آخری ترمیم واپس لیں",
+ "live.selected": "منتخب: {items}",
+ "live.holds": "ترمیم کر رہا ہے: {items}",
+ "live.held_by": "{user} {items} میں ترمیم کر رہا ہے"
+}

@@ -1,0 +1,11 @@
+{
+ "live.title": "סשן חי",
+ "live.viewer": "צפייה בלבד: העריכות שלך לא משותפות.",
+ "live.pending": "טרם אושר על ידי השרת: {n}",
+ "live.nobody": "אין אף אחד נוסף בסשן",
+ "live.refused": "העריכה נדחתה: {why}",
+ "live.undo": "בטל את העריכה האחרונה שלי",
+ "live.selected": "נבחר: {items}",
+ "live.holds": "עורך: {items}",
+ "live.held_by": "{user} עורך את {items}"
+}

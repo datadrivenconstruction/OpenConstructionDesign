@@ -1,0 +1,11 @@
+{
+ "live.title": "Phiên trực tiếp",
+ "live.viewer": "Chỉ xem: chỉnh sửa của bạn không được chia sẻ.",
+ "live.pending": "Máy chủ chưa xác nhận: {n}",
+ "live.nobody": "Không có ai khác trong phiên",
+ "live.refused": "Chỉnh sửa bị từ chối: {why}",
+ "live.undo": "Hoàn tác chỉnh sửa cuối của tôi",
+ "live.selected": "Đã chọn: {items}",
+ "live.holds": "Đang sửa: {items}",
+ "live.held_by": "{user} đang sửa {items}"
+}

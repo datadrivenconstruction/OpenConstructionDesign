@@ -1,0 +1,11 @@
+{
+ "live.title": "Jonli seans",
+ "live.viewer": "Faqat ko‘rish: tahrirlaringiz ulashilmaydi.",
+ "live.pending": "Server hali tasdiqlamadi: {n}",
+ "live.nobody": "Seansda boshqa hech kim yo‘q",
+ "live.refused": "Tahrir rad etildi: {why}",
+ "live.undo": "Oxirgi tahririmni bekor qilish",
+ "live.selected": "Tanlangan: {items}",
+ "live.holds": "Tahrirlamoqda: {items}",
+ "live.held_by": "{user} tahrirlamoqda: {items}"
+}

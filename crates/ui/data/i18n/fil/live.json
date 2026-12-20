@@ -1,0 +1,11 @@
+{
+ "live.title": "Live na session",
+ "live.viewer": "Tingin lang: hindi ibinabahagi ang iyong mga edit.",
+ "live.pending": "Hindi pa kinukumpirma ng server: {n}",
+ "live.nobody": "Wala nang iba sa session",
+ "live.refused": "Tinanggihan ang edit: {why}",
+ "live.undo": "I-undo ang huli kong edit",
+ "live.selected": "Napili: {items}",
+ "live.holds": "Ine-edit: {items}",
+ "live.held_by": "Ine-edit ni {user} ang {items}"
+}

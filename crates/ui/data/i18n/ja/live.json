@@ -1,0 +1,11 @@
+{
+ "live.title": "ライブセッション",
+ "live.viewer": "閲覧のみ：編集は共有されません。",
+ "live.pending": "サーバー未確認：{n}",
+ "live.nobody": "セッションに他の参加者はいません",
+ "live.refused": "編集が拒否されました：{why}",
+ "live.undo": "自分の最後の編集を元に戻す",
+ "live.selected": "選択中：{items}",
+ "live.holds": "編集中：{items}",
+ "live.held_by": "{user} が {items} を編集中"
+}

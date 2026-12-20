@@ -8473,6 +8473,52 @@ fn versions_window(lang: Lang) {
 
 en_ru!(versions_window, versions_window_en, versions_window_ru);
 
+/// Live session panel with a long-named colleague who selects and holds elements.
+fn live_window(lang: Lang) {
+    use ddc_model::live::{Peer, Relay, Role};
+    let tokens = std::collections::BTreeMap::from([("t".to_string(), Role::Editor)]);
+    let relay = Relay::start("127.0.0.1:0", tokens).unwrap();
+    let mut app = app_in(lang);
+    crate::collab::live_win::join(&mut app, relay.addr, "t", "me", 0).unwrap();
+    let mut other = Peer::connect(relay.addr, "t", "Maximiliane Oberhausen-Waldkirchner", 0).unwrap();
+    let mut scratch = ddc_model::Model::open(":memory:").unwrap();
+    other.presence([1.0, 2.0, 0.0], vec!["wall:12".into(), "wall:14".into()]).unwrap();
+    let mut env = ddc_ops::Envelope::new(ddc_ops::Actor::User, "claim");
+    env.groups.push(ddc_ops::Group {
+        id: 1,
+        title: "Levels".into(),
+        ops: vec![ddc_ops::Op::Level(ddc_ops::op::LevelOp::Create {
+            slot: 1,
+            name: "Upper".into(),
+            elevation: ddc_ops::Len::m(3.0),
+        })],
+        depends_on: vec![],
+        why: String::new(),
+    });
+    other.submit(&env, &["wall:12"]).unwrap();
+    other.pump(&mut scratch, 1, std::time::Duration::from_secs(20));
+    let tag = "collab.live";
+    let mut list = None;
+    for _ in 0..200 {
+        let l = crate::with_test_locale(lang, || {
+            probe_id(egui::Id::new("ddc_live"), |ctx| crate::collab::frame(&mut app, ctx))
+        });
+        let seen = crate::collab::live_win::session(&mut app)
+            .is_some_and(|l| l.people(crate::collab::live_win::SLOTS).iter().any(|p| !p.claims.is_empty() && !p.selection.is_empty()));
+        list = Some(l);
+        if seen {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    let list = list.unwrap();
+    assert_contract(&format!("{tag} {lang:?}"), &list, false);
+    assert!(list.text.iter().any(|t| t.contains("Maximiliane")), "{tag}: {:?}", list.text);
+    assert!(list.text.iter().any(|t| t.contains("wall:12")), "{tag}: {:?}", list.text);
+}
+
+en_ru!(live_window, live_window_en, live_window_ru);
+
 #[test]
 fn versions_window_ar() {
     versions_window(Lang::Ar);

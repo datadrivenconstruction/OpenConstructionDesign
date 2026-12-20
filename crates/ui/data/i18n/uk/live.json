@@ -1,0 +1,11 @@
+{
+ "live.title": "Спільна сесія",
+ "live.viewer": "Лише перегляд: ваші зміни не передаються.",
+ "live.pending": "Ще не підтверджено сервером: {n}",
+ "live.nobody": "У сесії більше нікого немає",
+ "live.refused": "Зміну відхилено: {why}",
+ "live.undo": "Скасувати мою останню зміну",
+ "live.selected": "Виділено: {items}",
+ "live.holds": "Редагує: {items}",
+ "live.held_by": "{user} редагує {items}"
+}

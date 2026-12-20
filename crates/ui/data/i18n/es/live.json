@@ -1,0 +1,11 @@
+{
+ "live.title": "Sesión en vivo",
+ "live.viewer": "Solo lectura: sus cambios no se comparten.",
+ "live.pending": "Aún sin confirmar por el servidor: {n}",
+ "live.nobody": "No hay nadie más en la sesión",
+ "live.refused": "Cambio rechazado: {why}",
+ "live.undo": "Deshacer mi último cambio",
+ "live.selected": "Seleccionado: {items}",
+ "live.holds": "Editando: {items}",
+ "live.held_by": "{user} está editando {items}"
+}

@@ -1,0 +1,11 @@
+{
+ "live.title": "Otseseanss",
+ "live.viewer": "Ainult vaatamine: sinu muudatusi ei jagata.",
+ "live.pending": "Server pole veel kinnitanud: {n}",
+ "live.nobody": "Seansis pole kedagi teist",
+ "live.refused": "Muudatus tagasi lükatud: {why}",
+ "live.undo": "Võta minu viimane muudatus tagasi",
+ "live.selected": "Valitud: {items}",
+ "live.holds": "Muudab: {items}",
+ "live.held_by": "{user} muudab: {items}"
+}

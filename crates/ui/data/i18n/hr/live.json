@@ -1,0 +1,11 @@
+{
+ "live.title": "Sesija uživo",
+ "live.viewer": "Samo pregled: vaše izmjene se ne dijele.",
+ "live.pending": "Poslužitelj još nije potvrdio: {n}",
+ "live.nobody": "U sesiji nema nikoga drugog",
+ "live.refused": "Izmjena odbijena: {why}",
+ "live.undo": "Poništi moju zadnju izmjenu",
+ "live.selected": "Odabrano: {items}",
+ "live.holds": "Uređuje: {items}",
+ "live.held_by": "{user} uređuje {items}"
+}

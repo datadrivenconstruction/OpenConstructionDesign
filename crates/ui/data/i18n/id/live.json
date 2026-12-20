@@ -1,0 +1,11 @@
+{
+ "live.title": "Sesi langsung",
+ "live.viewer": "Hanya lihat: suntingan Anda tidak dibagikan.",
+ "live.pending": "Belum dikonfirmasi server: {n}",
+ "live.nobody": "Tidak ada orang lain di sesi",
+ "live.refused": "Suntingan ditolak: {why}",
+ "live.undo": "Urungkan suntingan terakhir saya",
+ "live.selected": "Dipilih: {items}",
+ "live.holds": "Menyunting: {items}",
+ "live.held_by": "{user} sedang menyunting {items}"
+}

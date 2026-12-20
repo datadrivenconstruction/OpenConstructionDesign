@@ -1,0 +1,11 @@
+{
+ "live.title": "Livesessie",
+ "live.viewer": "Alleen bekijken: je wijzigingen worden niet gedeeld.",
+ "live.pending": "Nog niet bevestigd door de server: {n}",
+ "live.nobody": "Niemand anders in de sessie",
+ "live.refused": "Wijziging geweigerd: {why}",
+ "live.undo": "Mijn laatste wijziging ongedaan maken",
+ "live.selected": "Geselecteerd: {items}",
+ "live.holds": "Bewerkt: {items}",
+ "live.held_by": "{user} bewerkt {items}"
+}
