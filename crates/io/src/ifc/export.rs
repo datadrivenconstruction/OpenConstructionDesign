@@ -682,7 +682,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         devices: mep::device_ports(model, &net)?,
         ..Default::default()
     };
-    // the wall regions of every level (exterior flags): the arrangements run side by side
+    // the wall regions of every level (exterior flags)
     lap.to("ifc.arrange");
     let regions_of: BTreeMap<i64, Vec<_>> = {
         let ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
