@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Frakobler en enhed eller en strækningsende fra netværket. Vælg tilslutningen eller strækningsenden.",
  "cmd.mep.browser": "Systembrowser",
  "cmd.mep.browser.desc": "Viser systemer, flow og størrelser pr. strækning, enheder og enkle kontrolfund.",
- "fe.cat.air_terminal": "Luftdyser",
- "fe.cat.electrical": "Elektriske enheder",
  "tool.conduit": "Kabelrør",
  "tool.terminal": "Luftdyse",
  "tool.fixture": "Sanitetsinstallation",

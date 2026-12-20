@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Déconnecte un appareil ou l'extrémité d'un tronçon du réseau. Choisissez le raccord ou l'extrémité.",
  "cmd.mep.browser": "Navigateur des réseaux",
  "cmd.mep.browser.desc": "Affiche les systèmes, le débit et les dimensions par tronçon, les appareils et les constats de vérification simples.",
- "fe.cat.air_terminal": "Bouches de ventilation",
- "fe.cat.electrical": "Appareils électriques",
  "tool.conduit": "Gaine",
  "tool.terminal": "Bouche de ventilation",
  "tool.fixture": "Appareil sanitaire",

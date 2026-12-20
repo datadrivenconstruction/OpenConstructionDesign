@@ -1,7 +1,7 @@
 {
  "schv.browser": "Skemaer",
  "schv.new": "+ Nyt skema",
- "schv.new_tip": "Gem den åbne tabelfane som skema i projektet",
+ "schv.new_tip": "Vælg en kategori: dens skema åbner i tabellen og bliver i projektet",
  "schv.row_tip": "Klik for at åbne · træk til et tegningsark for at placere",
  "schv.default": "Skema",
  "schv.gone": "Skemaet findes ikke længere i projektet",

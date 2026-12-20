@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Kopplar bort en enhet eller en ledningsände från nätet. Välj anslutningen eller ledningsänden.",
  "cmd.mep.browser": "Systemvisare",
  "cmd.mep.browser.desc": "Visar system, flöde och dimensioner per ledning, enheter och enkla kontrollresultat.",
- "fe.cat.air_terminal": "Luftdon",
- "fe.cat.electrical": "Elenheter",
  "tool.conduit": "Elrör",
  "tool.terminal": "Luftdon",
  "tool.fixture": "Sanitetsarmatur",

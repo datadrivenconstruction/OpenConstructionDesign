@@ -1,7 +1,7 @@
 {
  "schv.browser": "Tabelas",
  "schv.new": "+ Nova tabela",
- "schv.new_tip": "Salvar a aba aberta como tabela do projeto",
+ "schv.new_tip": "Escolha uma categoria: a tabela dela é aberta e fica no projeto",
  "schv.row_tip": "Clique para abrir · arraste para uma folha para posicionar",
  "schv.default": "Tabela",
  "schv.gone": "Esta tabela não está mais no projeto",
