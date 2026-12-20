@@ -62,6 +62,7 @@
  "opt.mullion_d": "عمق شاخک",
  "browser.plan": "پلان",
  "browser.open": "باز کردن",
+ "browser.open_tip": "برای باز کردن دوبار کلیک کنید",
  "browser.flip": "وارونه‌کردن جهت نما",
  "browser.delete": "حذف",
  "empty.families.title": "هنوز هیچ خانواده‌ای در حال استفاده نیست",

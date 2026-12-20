@@ -62,6 +62,7 @@
  "opt.mullion_d": "মিউলিয়নের গভীরতা",
  "browser.plan": "প্ল্যান",
  "browser.open": "খুলুন",
+ "browser.open_tip": "খুলতে ডাবল-ক্লিক করুন",
  "browser.flip": "দৃষ্টির দিক উল্টান",
  "browser.delete": "মুছুন",
  "empty.families.title": "এখনও কোনো ফ্যামিলি ব্যবহৃত হয়নি",
