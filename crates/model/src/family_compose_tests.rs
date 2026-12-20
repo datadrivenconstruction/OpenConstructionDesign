@@ -337,3 +337,31 @@ fn the_type_of_the_size_asked_is_placed_first() {
     assert_eq!(m.comp_types(id).unwrap()[0].1, "1000 wide");
     assert_eq!(m.asked_type(id).unwrap().map(|t| t.1).as_deref(), Some("900 wide"));
 }
+
+#[test]
+fn skins_take_units_and_build_from_json() {
+    let d = json!({"name": "Skin Parts", "category": "generic", "unit": "mm",
+        "params": [{"name": "R", "type": "length", "default": 120}],
+        "forms": [
+            {"name": "Basin", "loft": [{"rect": [-200, -200, 200, 200]}, {"circle": [0, 0, 220]}], "z": [0, 400], "smooth": 1},
+            {"name": "Horn", "loft": [{"circle": [0, 0, "R"]}, {"circle": [0, 0, 40]}], "path": [[0, 0, 0], [300, 0, 300]], "follow": true},
+            {"name": "Shade", "loft": [{"circle": [0, 0, 300]}, {"circle": [0, 0, 150]}], "z": [500, 800], "thick": 3, "side": "in", "cap": "first"},
+            {"name": "Canopy", "revolve": {"poly": [[2000, 0], [2000, 3000]]}, "axis": [100, 0, 0, 0, 1, 0], "angle": 90, "thick": 80, "open": true}]});
+    let p = prepare(&d);
+    assert!(p.ok(), "{}", p.problems_text());
+    let f = &p.def["forms"];
+    assert_eq!((&f[2]["thick"], &f[3]["axis"]), (&json!("3mm"), &json!(["100mm", 0, 0, 0, 1, 0])));
+    let def = crate::family_def_from_json(&p.def.to_string()).unwrap();
+    let text = define::define(&def).unwrap_or_else(|e| panic!("{e:?}")).text;
+    for k in ["smooth(1)", "300mm, 0, 300mm) follow", "thick(3mm) side(in) cap(first)", "axis(100mm, 0, 0, 0, 1, 0)", "thick(80mm) open"] {
+        assert!(text.contains(k), "{k} in {text}");
+    }
+    // sheet words without a thickness, a guide with heights, and a side it does not know
+    for (k, v, at) in [("side", json!("in"), 0), ("z", json!([0, 300]), 1), ("follow", json!(true), 0)] {
+        let mut bad = d.clone();
+        bad["forms"][at][k] = v;
+        let p = prepare(&bad);
+        let r = crate::family_def_from_json(&p.def.to_string()).and_then(|d| define::define(&d).map(|_| ()));
+        assert!(format!("{r:?}").contains(&format!("forms/{at}")), "{k}: {r:?}");
+    }
+}
