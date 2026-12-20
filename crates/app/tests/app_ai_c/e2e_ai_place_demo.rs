@@ -186,6 +186,7 @@ fn bench(typology: &str) -> Vec<(String, Result<(), String>)> {
     let (_, inner, wall) = long_side(&ed.model, level, &ring);
     let mut out: Vec<(String, Result<(), String>)> = vec![];
     let mut table: Option<Got> = None;
+    let first_new = comps(&ed.model).iter().map(|g| g.id).max().unwrap_or(0) + 1;
 
     let (r, refused, made) = place(&mut ed, &lname, json!([{"family": "Table", "type": "1600x800", "at": [c.0 + 0.3, c.1 + 0.2], "snap": "room_center"}]));
     out.push(("table_at_the_room_centre".into(), (|| {
@@ -220,7 +221,7 @@ fn bench(typology: &str) -> Vec<(String, Result<(), String>)> {
     let first = made.first().cloned();
 
     if let Some(s) = first {
-        let (r, refused, _) = place(&mut ed, &lname, json!([{"family": "Socket Outlet", "type": "Single", "at": [(s.lo.0 + s.hi.0) / 2.0, (s.lo.1 + s.hi.1) / 2.0, 0.3], "host": format!("wall:{wall}")}]));
+        let (r, refused, _) = place(&mut ed, &lname, json!([{"family": "Socket Outlet", "type": "Single", "at": [s.c.0, s.c.1, 0.3], "host": format!("wall:{wall}")}]));
         out.push(("a_socket_on_a_socket_is_refused_with_a_spot_on_the_wall".into(), check(refused && r.contains(&format!("comp:{}", s.id)), &r)));
     }
 
@@ -243,7 +244,15 @@ fn bench(typology: &str) -> Vec<(String, Result<(), String>)> {
     })()));
 
     for (k, v) in &out {
-        let boxes: Vec<J> = comps(&ed.model).iter().map(|g| json!([g.fam, g.lo.0, g.lo.1, g.hi.0, g.hi.1])).collect();
+        let on_level: Vec<i64> = {
+            let mut st = ed.model.sql().prepare("SELECT id FROM comp WHERE level=?1").unwrap();
+            st.query_map([level], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        let boxes: Vec<J> = comps(&ed.model)
+            .iter()
+            .filter(|g| on_level.contains(&g.id))
+            .map(|g| json!([g.fam, g.lo.0, g.lo.1, g.hi.0, g.hi.1, g.id >= first_new]))
+            .collect();
         println!("PLACE_DEMO {}", json!({"project": typology, "case": k, "ok": v.is_ok(), "why": v.as_ref().err(), "room": ring, "boxes": boxes}));
     }
     out
@@ -301,6 +310,12 @@ fn two_hundred_items_in_one_call_on_the_office() {
         }
     }
     assert_eq!(pts.len(), 200, "the office has room for 200 chairs");
+    // what any call costs (session, draft, preview), measured with one chair
+    let one = json!({"title": "Chair", "level": lname, "items": [pts[0].clone()]});
+    let t0 = Instant::now();
+    let (_, p1) = run(&mut ed, vec![tool("place_fixtures", one)]);
+    let base = t0.elapsed().as_secs_f64();
+    assert!(!tool_results(&p1)[0].1);
     let t0 = Instant::now();
     let (mut s, p) = run(&mut ed, vec![tool("place_fixtures", json!({"title": "Chairs", "level": lname, "items": pts}))]);
     let call = t0.elapsed().as_secs_f64();
@@ -309,6 +324,6 @@ fn two_hundred_items_in_one_call_on_the_office() {
     let t1 = Instant::now();
     apply_and_check(&mut s, &mut ed);
     let apply = t1.elapsed().as_secs_f64();
-    println!("PLACE_TIME {}", json!({"items": 200, "call_s": call, "apply_s": apply, "debug": cfg!(debug_assertions)}));
+    println!("PLACE_TIME {}", json!({"items": 200, "call_s": call, "one_item_call_s": base, "apply_s": apply, "debug": cfg!(debug_assertions)}));
     assert_eq!(comps(&ed.model).len(), busy.len() + 200);
 }
