@@ -166,12 +166,25 @@ pub fn recover_arcs(ring: &[V2], tol: f64) -> CurveLoop {
         }
         _ => false,
     };
-    // a start that does not continue a run from the vertex before it
-    // preferred: a corner, then a vertex that agrees with neither neighbour (the joint of two arcs)
-    let start = (0..n)
-        .find(|&i| circ[i].is_none())
-        .or_else(|| (0..n).find(|&i| !agree(i + n - 1, i) && !agree(i, i + 1)))
-        .or_else(|| (0..n).find(|&i| !agree(i + n - 1, i)));
+    // a start that does not continue a run from the vertex before it: a corner, else the break
+    // after the longest run. The two ends of a line between arcs share a circle of their own,
+    // so a short agreeing pair is no arc; starting inside a true arc would split it.
+    let start = (0..n).find(|&i| circ[i].is_none()).or_else(|| {
+        let b = (0..n).find(|&i| !agree(i + n - 1, i))?;
+        let (mut run, mut best) = (0usize, None::<(usize, usize)>);
+        for k in 1..=n {
+            let i = (b + k) % n;
+            if agree(i + n - 1, i) {
+                run += 1;
+            } else {
+                if best.is_none_or(|(r, _)| run > r) {
+                    best = Some((run, i));
+                }
+                run = 0;
+            }
+        }
+        best.map(|(_, i)| i)
+    });
     let Some(s) = start else {
         let c = circ[0].map(|c| c.0);
         let half = n / 2;
