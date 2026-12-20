@@ -677,6 +677,8 @@ pub struct PanelUi {
     pub canvas_tool: bool,
     /// View tool results waiting for the app: `drain` has none, `show` runs them.
     view_q: Vec<crate::ai::view_tools::ViewCmd>,
+    /// Change head of the model when the display units were last read, and what they were.
+    units_seen: (Option<u64>, Option<String>),
     /// Family drafts the assistant offered, (name, text, base family): the family editor opens
     /// them as documents; the project is changed only by its load button.
     pub family_drafts: Vec<(String, String, Option<String>, (u32, u64))>,
@@ -884,6 +886,30 @@ impl PanelUi {
     }
 
     /// Consents, the conversation and the plan all belong to the project.
+    /// The editor shows the units the project stores (`set_display_units`, or the file as it
+    /// was saved): it follows when the stored value changes, so the person's own switch holds
+    /// until then.
+    fn follow_display_units(&mut self, app: &mut EditorApp) {
+        let head = app.ed.model.change_head();
+        if self.units_seen.0 == Some(head) {
+            return;
+        }
+        let now = app.ed.model.display_units().ok().flatten();
+        self.units_seen.0 = Some(head);
+        if now == self.units_seen.1 {
+            return;
+        }
+        self.units_seen.1 = now.clone();
+        let want = match now.as_deref() {
+            Some("imperial") => crate::units::Units::Imperial,
+            Some("metric") => crate::units::Units::Metric,
+            _ => return,
+        };
+        if want != app.ed.tool.units {
+            app.ed.set_units(want);
+        }
+    }
+
     fn watch_project(&mut self, app: &EditorApp) {
         let now = connect::project_of(&app.ed.model);
         if now == self.project && self.chat_loaded {
@@ -892,6 +918,7 @@ impl PanelUi {
         self.project = now;
         self.end_session();
         self.view_q.clear();
+        self.units_seen = Default::default();
         crate::ai::view_state::forget();
         point_marks::with(|k| *k = Default::default());
         self.mark_open = None;
@@ -2645,6 +2672,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let side = st.side_docked();
     dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), side);
     st.watch_project(app);
+    st.follow_display_units(app);
     st.drain();
     result_tabs::sync(&mut st.result, &st.log, app, ctx);
     point_marks::with(|k| k.sync(&app.ed));

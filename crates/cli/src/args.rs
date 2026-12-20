@@ -182,6 +182,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
                 let l = crate::export::parse_view(&v)?;
                 *crate::export::VIEW_LEVEL.lock().map_err(|e| e.to_string())? = Some(l);
             }
+            "--units" => {
+                let v = it.next().ok_or("--units needs imperial or metric")?.to_string_lossy().into_owned();
+                *crate::export::UNITS_ARG.lock().map_err(|e| e.to_string())? = Some(crate::export::parse_units(&v)?);
+            }
             "--crs" => {
                 let v = it.next().ok_or("--crs needs AUTHORITY:CODE, for example EPSG:25832")?.to_string_lossy().into_owned();
                 if !ddc_model::crs_code_valid(&v) {

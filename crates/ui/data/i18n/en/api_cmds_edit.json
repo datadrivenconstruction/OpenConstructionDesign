@@ -20,6 +20,7 @@
  "api.cmd.distribute_openings": "Distribute doors or windows along their wall",
  "api.cmd.set_georef": "Set the georeference: base point, rotation, scale, coordinate system",
  "api.cmd.set_project_units": "Set the project length unit for IFC files",
+ "api.cmd.set_display_units": "Set the display units: metric or imperial (feet-inches)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Show or hide a category in a view",

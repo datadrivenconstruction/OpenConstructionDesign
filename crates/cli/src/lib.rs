@@ -82,7 +82,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       was not written or stored approximately.
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
       private copy first, so svg, pdf and dwg work on any project. --view plan:<level> writes only
-      one plan sheet of that level. glb holds the bodies the model itself builds (like stl).
+      one plan sheet of that level. --units imperial|metric sets the units of svg, pdf and dwg
+      captions and level marks (default: the project's display units, else metric). glb holds the bodies the model itself builds (like stl).
       journal and journal-csv write the operation journal, oldest first (seq, kind, element,
       name, actor, title, why). --crs EPSG:<code> sets the coordinate system of the private copy
       first, so ifc carries IfcProjectedCRS and IfcMapConversion.

@@ -78,6 +78,7 @@
  "ai.tool.dimension_view": "Проставляю размеры на разрезе",
  "ai.tool.set_georef": "Задаю геопривязку",
  "ai.tool.set_project_units": "Задаю единицы проекта",
+ "ai.tool.set_display_units": "Единицы отображения",
  "ai.tool.set_view_visibility": "Настраиваю видимость вида",
  "ai.tool.list_groups": "Смотрю группы",
  "ai.tool.list_boundary_links": "Смотрю связи границ",
