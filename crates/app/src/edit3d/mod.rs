@@ -1724,7 +1724,7 @@ impl Edit3d {
         t: Option<Target>,
         add: bool,
     ) {
-        if t.is_some() || add {
+        if t.is_some() || add || true {
             return;
         }
         if let Some(r) = ray {
