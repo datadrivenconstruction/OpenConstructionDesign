@@ -16,10 +16,11 @@ pub enum Sample {
     Block,
     Office,
     Hall,
+    School,
 }
 
 impl Sample {
-    pub const ALL: [Sample; 4] = [Sample::House, Sample::Block, Sample::Office, Sample::Hall];
+    pub const ALL: [Sample; 5] = [Sample::House, Sample::Block, Sample::Office, Sample::Hall, Sample::School];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -27,6 +28,7 @@ impl Sample {
             Sample::Block => "block",
             Sample::Office => "office",
             Sample::Hall => "hall",
+            Sample::School => "school",
         }
     }
 
@@ -356,6 +358,40 @@ fn hall() -> Plan {
     }
 }
 
+/// Classrooms either side of a corridor, the stair, toilets and a staff room on the north side.
+fn school() -> Plan {
+    let mut p = Plan {
+        size: (32.0, 16.0),
+        inner: vec![((0.0, 6.5), (32.0, 6.5)), ((0.0, 9.0), (32.0, 9.0))],
+        openings: vec![(3, "door", 7.6, 1.3, 2.1), (1, "door", 7.0, 1.2, 2.1)],
+        rooms: vec![("Corridor", (16.0, 7.75)), ("Stair", (2.0, 12.5)), ("WC", (23.0, 12.5)), ("Staff room", (29.0, 12.5))],
+        stair: Some((1.0, 9.4)),
+    };
+    for x in [8.0, 16.0, 24.0] {
+        p.inner.push(((x, 0.0), (x, 6.5)));
+    }
+    for x in [4.0, 12.0, 20.0, 26.0] {
+        p.inner.push(((x, 9.0), (x, 16.0)));
+    }
+    for x in [0.0, 8.0, 16.0, 24.0] {
+        p.openings.push((0, "window", x + 1.5, 2.0, 1.5));
+        p.openings.push((0, "window", x + 4.5, 2.0, 1.5));
+        p.openings.push((4, "door", x + 6.5, 1.0, 2.1));
+        p.rooms.push(("Classroom", (x + 4.0, 3.2)));
+    }
+    for x in [8.0, 16.0] {
+        p.rooms.push(("Classroom", (x, 12.5)));
+    }
+    for along in [1.5, 13.5, 16.5, 21.5, 24.5] {
+        p.openings.push((2, "window", along, 2.0, 1.5));
+    }
+    p.openings.extend([(2, "window", 8.0, 1.0, 1.5), (2, "window", 29.5, 1.2, 1.5)]);
+    for (along, width) in [(1.5, 1.0), (5.0, 1.0), (13.0, 1.0), (21.0, 0.9), (27.0, 0.9)] {
+        p.openings.push((5, "door", along, width, 2.1));
+    }
+    p
+}
+
 /// The sample building in `m`, beside what is there; its levels, the roof level last.
 pub fn sample_into(m: &mut Model, s: Sample) -> Result<Vec<i64>, Error> {
     let t = types(m)?;
@@ -364,6 +400,7 @@ pub fn sample_into(m: &mut Model, s: Sample) -> Result<Vec<i64>, Error> {
         Sample::Block => (block(), 4, 3.0, "Apartment block"),
         Sample::Office => (office(), 3, 3.3, "Office building"),
         Sample::Hall => (hall(), 1, 7.0, "Storage hall"),
+        Sample::School => (school(), 2, 3.3, "Primary school"),
     };
     let mut levels = vec![];
     for k in 0..=floors {
@@ -381,7 +418,7 @@ pub fn sample_into(m: &mut Model, s: Sample) -> Result<Vec<i64>, Error> {
     roof(m, &t, levels[floors], plan.size, (s == Sample::House).then_some(35.0))?;
     site(m, w, d)?;
     match s {
-        Sample::House => {}
+        Sample::House | Sample::School => {}
         Sample::Block => {
             for (k, &lv) in levels[..floors].iter().enumerate() {
                 let z = k as f64 * h + 0.2;

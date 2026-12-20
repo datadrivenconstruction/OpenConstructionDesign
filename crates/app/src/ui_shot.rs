@@ -33,7 +33,7 @@
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
-//!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
+//!   sample-demo house|block|office|hall|school  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
 //!   set-pdf FILE      every sheet of the project in one PDF
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
@@ -785,7 +785,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "sample-demo" => {
-                let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall"))?;
+                let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall|school"))?;
                 ddc_io::sheets::dset_samples::sample_into(&mut app.ed.model, kind).map_err(|e| err(&e.to_string()))?;
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
