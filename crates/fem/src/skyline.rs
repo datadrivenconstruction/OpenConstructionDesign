@@ -111,6 +111,15 @@ impl Skyline {
         self.a[k] += v;
     }
 
+    /// Entry (i, j) of the symmetric matrix; 0 outside the profile (before `factor`).
+    pub fn get(&self, i: usize, j: usize) -> f64 {
+        let (r, c) = if i >= j { (i, j) } else { (j, i) };
+        if c < self.first[r] {
+            return 0.0;
+        }
+        self.a[self.at(r, c)]
+    }
+
     /// In-place LDL^T; Err(i) when pivot i is not above `tol` * its original diagonal.
     pub fn factor(&mut self, tol: f64) -> Result<(), usize> {
         let n = self.n();
