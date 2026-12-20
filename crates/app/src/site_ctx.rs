@@ -190,14 +190,9 @@ pub fn import_file(ed: &mut Editor, path: &std::path::Path, o: &Options) -> Resu
     let p = prepared.clone();
     ed.run_op(crate::topo::op(move |m| p.apply(m).map(|_| ()))).map_err(|e| e.to_string())?;
     ed.site = State::default();
-    Ok(crate::tr(
-        "site_ctx.done",
-        &[
-            ("name", &prepared.name),
-            ("n", &prepared.counts.total().to_string()),
-            ("crs", if prepared.project_crs.is_empty() { "-" } else { &prepared.project_crs }),
-        ],
-    ))
+    let n = prepared.counts.total().to_string();
+    let crs = if prepared.project_crs.is_empty() { "-" } else { prepared.project_crs.as_str() };
+    Ok(crate::tr("site_ctx.done", &[("name", prepared.name.as_str()), ("n", n.as_str()), ("crs", crs)]))
 }
 
 /// Visibility toggle or removal of a layer from the site window.

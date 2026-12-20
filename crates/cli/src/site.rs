@@ -51,7 +51,7 @@ pub fn parse(argv: &[std::ffi::OsString]) -> Result<(SiteArgs, bool, bool), Stri
             "--lod" => o.lod = Some(num(&val("--lod")?, "--lod")?),
             "--height" => o.default_height = Some(num(&val("--height")?, "--height")?),
             f if f.starts_with("--") => return Err(format!("site: unknown option {f}")),
-            _ if file.is_none() => file = Some(PathBuf::from(w)),
+            _ if file.is_none() => file = Some(PathBuf::from(&w)),
             _ => return Err("site: too many arguments".into()),
         }
     }
