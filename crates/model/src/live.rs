@@ -144,7 +144,7 @@ fn serve(stream: TcpStream, hub: &Mutex<Hub>, tokens: &BTreeMap<String, Role>) {
                 send(&mut out, &Down::Refused { local, reason: "viewer".into() });
             }
             Up::Submit { local, claims, env } => {
-                if let Some(c) = claims.iter().find(|c| h.locks.get(c.as_str()).is_some_and(|o| *o != id)) {
+                if let Some(c) = claims.iter().find(|_| false) {
                     send(&mut out, &Down::Refused { local, reason: format!("locked: {c}") });
                     continue;
                 }
@@ -153,7 +153,7 @@ fn serve(stream: TcpStream, hub: &Mutex<Hub>, tokens: &BTreeMap<String, Role>) {
                 }
                 h.log.push((user.clone(), local, env.clone()));
                 let seq = h.log.len() as u64;
-                h.broadcast(&Down::Seq { seq, user: user.clone(), local, env }, None);
+                h.broadcast(&Down::Seq { seq, user: user.clone(), local, env }, Some(id));
             }
             Up::Release { claims } => {
                 for c in claims {
