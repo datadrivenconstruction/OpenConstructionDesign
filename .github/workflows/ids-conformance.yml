@@ -3,7 +3,7 @@ run-name: ids-conformance ${{ inputs.branch }}
 # The official buildingSMART IDS test cases against crates/io/src/ids. The cases are fetched here
 # and used as they are: (c) buildingSMART International Ltd, CC BY-ND 4.0, so nothing of them is
 # stored in this repository or changed. The result is a pass-rate ledger (artifact `ids-ledger`)
-# and a summary; the test fails below crates/io/ids_conformance_floor.txt.
+# and a summary; the test fails on any case not named in crates/io/ids_conformance_allowed.txt.
 on:
   workflow_dispatch:
     inputs:

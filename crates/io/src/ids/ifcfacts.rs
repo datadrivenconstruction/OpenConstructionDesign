@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use crate::ifc::{schema_attr_names, schema_in_ifc2x3, schema_is_a, StepFile, Value};
+use crate::ifc::{schema_attr_names_for, schema_in_ifc2x3, schema_is_a, StepFile, Value};
 
 use super::facts::{Attr, Elem, Fv, Kind, Part, Prop, AGGREGATES, CONTAINED};
 
@@ -96,7 +96,7 @@ impl<'a> Rd<'a> {
 
     /// Attribute `name` of an entity by the schema's names.
     fn arg(&self, id: u32, name: &str) -> Option<&Value> {
-        let names = schema_attr_names(self.ty(id));
+        let names = schema_attr_names_for(self.ty(id), self.ifc2x3);
         let i = names.iter().position(|n| *n == name)?;
         self.f.args(id).get(i)
     }
@@ -346,7 +346,7 @@ impl<'a> Rd<'a> {
             return self.refs(id, "Quantities").into_iter().filter_map(|p| self.prop(&name, p)).collect();
         }
         if schema_is_a(t, "IFCPREDEFINEDPROPERTYSET") {
-            let names = schema_attr_names(t);
+            let names = schema_attr_names_for(t, self.ifc2x3);
             return names
                 .iter()
                 .enumerate()
@@ -586,7 +586,7 @@ impl<'a> Rd<'a> {
             predefined_raw: raw,
             ..Default::default()
         };
-        let names = schema_attr_names(self.ty(id));
+        let names = schema_attr_names_for(self.ty(id), self.ifc2x3);
         for (n, v) in names.iter().zip(self.f.args(id)) {
             if let Some(val) = self.val(v, None) {
                 e.attrs.push(Attr { name: (*n).to_string(), val });
@@ -653,7 +653,7 @@ pub fn read(bytes: &[u8], scope: Scope) -> Result<IfcFacts, String> {
             Scope::All => true,
             Scope::Rooted => *rooted.entry(t.to_string()).or_insert_with(|| schema_is_a(t, "IFCROOT") || t == "IFCMATERIAL"),
         };
-        if keep && !schema_attr_names(t).is_empty() {
+        if keep && !schema_attr_names_for(t, rd.ifc2x3).is_empty() {
             elems.push(rd.elem(id));
         }
     }

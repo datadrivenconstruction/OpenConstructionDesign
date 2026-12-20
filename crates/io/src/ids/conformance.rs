@@ -5,8 +5,8 @@
 //! this repository, never modified) and found through `IDS_TESTCASES`. Every `.ids` has an
 //! `.ifc`; the prefix says the verdict: `pass-` all specifications pass, `fail-` one fails,
 //! `invalid-` the IDS is refused or fails whatever the IFC holds. One line per case goes to the
-//! file named by `IDS_LEDGER`, and the share of matching verdicts must not fall below the floor
-//! in `ids_conformance_floor.txt`.
+//! file named by `IDS_LEDGER`; every case that fails must be named with a reason in
+//! `ids_conformance_allowed.txt`, and a named case that passes is an error.
 
 use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -72,10 +72,19 @@ fn run_dir(dir: &Path) -> Vec<Case> {
     out
 }
 
-fn floor() -> f64 {
-    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/ids_conformance_floor.txt");
-    // num-lint: a dot-decimal ratio in a repository file
-    std::fs::read_to_string(p).ok().and_then(|t| t.trim().parse::<f64>().ok()).unwrap_or(0.0)
+/// Official cases this reader may fail, one `theme/case | reason` per line. Empty is the aim; a
+/// listed case that passes is an error too, so the list only ever shrinks.
+fn allowed() -> Vec<(String, String)> {
+    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/ids_conformance_allowed.txt");
+    std::fs::read_to_string(p)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let (n, why) = l.split_once('|').unwrap_or((l, ""));
+            (n.trim().to_string(), why.trim().to_string())
+        })
+        .collect()
 }
 
 const REPO: &str = "https://github.com/buildingSMART/IDS.git";
@@ -149,5 +158,20 @@ fn buildingsmart_test_cases() {
         }
         let _ = std::fs::write(path, lines);
     }
-    assert!(rate + 1e-9 >= floor(), "conformance {rate:.4} fell below the floor {:.4}\n{report}", floor());
+    let allowed = allowed();
+    let failing: Vec<String> = cases.iter().filter(|c| !c.ok).map(|c| format!("{}/{}", c.theme, c.name)).collect();
+    let unlisted: Vec<&String> = failing.iter().filter(|f| !allowed.iter().any(|a| &a.0 == *f)).collect();
+    let stale: Vec<&String> = allowed.iter().map(|a| &a.0).filter(|a| !failing.contains(a)).collect();
+    let no_reason: Vec<&String> = allowed.iter().filter(|a| a.1.is_empty()).map(|a| &a.0).collect();
+    assert!(
+        unlisted.is_empty() && stale.is_empty() && no_reason.is_empty(),
+        "conformance {good}/{total}: not allowed to fail {unlisted:?}; listed but passing {stale:?}; listed without a reason {no_reason:?}\n{report}"
+    );
+    // a pass prints nothing under cargo; the exact score goes to the job summary when CI offers one
+    if let Ok(path) = std::env::var("GITHUB_STEP_SUMMARY") {
+        let _ = std::fs::OpenOptions::new().append(true).open(path).and_then(|mut f| {
+            use std::io::Write as _;
+            writeln!(f, "IDS official cases: {good}/{total} (allowed to fail: {})", allowed.len())
+        });
+    }
 }
