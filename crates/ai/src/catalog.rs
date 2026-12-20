@@ -2622,6 +2622,29 @@ fn compare_variants() -> Schema {
     obj(vec![("n", opt(int_range(1, crate::limits::VARIANTS.hi() as i64))), ("seed", opt(int())), ("vary", opt(gen_vary())), gen_project()])
 }
 
+fn layout_n() -> (&'static str, Schema) {
+    ("n", opt(desc("Variants wanted, default 3", int_range(1, crate::limits::VARIANTS.hi() as i64))))
+}
+
+fn layout_overlap() -> (&'static str, Schema) {
+    ("max_overlap", opt(desc("Largest plan overlap of two variants in percent, default 80", int_range(50, 95))))
+}
+
+fn generate_variants() -> Schema {
+    obj(vec![layout_n(), layout_overlap(), gen_project()])
+}
+
+fn apply_variant() -> Schema {
+    obj(vec![
+        ("title", opt(title())),
+        ("why", why()),
+        ("variant", desc("From generate_variants, same n and max_overlap", int_range(1, crate::limits::VARIANTS.hi() as i64))),
+        layout_n(),
+        layout_overlap(),
+        gen_project(),
+    ])
+}
+
 fn regenerate() -> Schema {
     obj(vec![
         ("title", opt(title())),
@@ -3286,6 +3309,8 @@ static CATALOG: &[ToolSpec] = &[
     read("explain", "Why a part, rule, score or element came out so: rule, value, source layer, effect.", explain),
     read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
     read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
+    read("generate_variants", "Distinct gated building layouts by strategy with comparable metrics, the best per metric and swappable storeys. Changes nothing.", generate_variants),
+    propose("apply_variant", "Plan: rebuild the project as one generate_variants layout.", apply_variant).with_effect(Effect::Overwrites),
     propose("regenerate", "Plan: rebuild a project around its locks from a spec patch or a compare_variants variant; lists what a lock refused.", regenerate).with_effect(Effect::Overwrites).at_version(2),
     propose("generate_options", "Draft up to eight design options of one generator, varying parameters by grid, Latin hypercube or random sampling. Each option is stored as a draft recipe on its own copy; nothing reaches the model until the person applies one. Refused with the reason when free disk or memory is low.", generate_options),
     propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
@@ -3893,6 +3918,7 @@ mod tests {
             "lock",
             "unlock",
             "regenerate",
+            "apply_variant",
             "discard_option",
             "apply_fix",
             "define_rule",
@@ -4062,6 +4088,7 @@ mod tests {
         "explain",
         "conflicts",
         "compare_variants",
+        "generate_variants",
         "clash",
         "query_spatial",
         "measure",
@@ -4136,6 +4163,7 @@ mod tests {
         "lock",
         "unlock",
         "regenerate",
+        "apply_variant",
         "generate_options",
         "discard_option",
         "apply_fix",

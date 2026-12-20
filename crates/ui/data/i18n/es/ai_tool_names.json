@@ -149,5 +149,7 @@
  "ai.tool.add_railing": "Añadiendo una barandilla",
  "ai.tool.add_ramp": "Añadiendo una rampa",
  "ai.tool.edit_phases": "Editando fases",
- "ai.tool.self_check": "Revisando imágenes del resultado"
+ "ai.tool.self_check": "Revisando imágenes del resultado",
+ "ai.tool.generate_variants": "Creando variantes de distribución",
+ "ai.tool.apply_variant": "Preparando una variante de distribución"
 }

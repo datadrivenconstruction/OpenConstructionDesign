@@ -13,10 +13,10 @@ use super::project_tools;
 use super::qspatial::parse_ref;
 use super::session::{Core, Done, Handler};
 use ddc_ai::CallCx;
-use ddc_gen::project::{merge_patch, rules, variants};
+use ddc_gen::project::{layout_variants as lv, merge_patch, rules, variants};
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 10] = [
+pub const HANDLERS: [(&str, Handler); 12] = [
     ("list_rules", list_rules),
     ("get_rule", get_rule),
     ("set_rule", set_rule),
@@ -26,6 +26,8 @@ pub const HANDLERS: [(&str, Handler); 10] = [
     ("conflicts", conflicts),
     ("compare_variants", compare_variants),
     ("regenerate", regenerate),
+    ("generate_variants", generate_variants),
+    ("apply_variant", apply_variant),
     ("plan_semantics", super::gen_import::plan_semantics),
 ];
 
@@ -300,6 +302,65 @@ fn compare_variants(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String>
         o.put("seed", &json!(a["seed"].as_u64().unwrap_or(0)));
         o.put_own("compare", &cmp);
     })
+}
+
+/// Layout variants of the current project for `n` and `max_overlap` (percent) of the call.
+fn layouts(a: &J, cur: &Current) -> Result<lv::LayoutVariants, String> {
+    let n = (a["n"].as_u64().unwrap_or(3) as usize).clamp(1, gr::max_variants());
+    let overlap = a["max_overlap"].as_u64().unwrap_or(80).clamp(50, 95) as f64 / 100.0;
+    lv::layout_variants(&cur.read, n, overlap, &[])
+}
+
+/// Storeys of variant `j` that can move into variant `i`: core, shafts and slab stack.
+pub fn swappable(v: &lv::LayoutVariants) -> Vec<J> {
+    let mut out = vec![];
+    for (i, a) in v.chosen.iter().enumerate() {
+        for (j, b) in v.chosen.iter().enumerate() {
+            if i == j {
+                continue;
+            }
+            for k in 0..a.project.storeys.len().min(b.project.storeys.len()) {
+                if a.project.storeys[k] == b.project.storeys[k] {
+                    continue;
+                }
+                if let Ok(m) = lv::mix(a, b, k) {
+                    out.push(json!({"into": i + 1, "from": j + 1, "storey": k, "metrics": m.metrics.to_json()}));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn generate_variants(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String> {
+    let cur = of(c, a)?;
+    let v = layouts(a, &cur)?;
+    let mut cmp = lv::compare(&v);
+    cmp["swappable"] = J::Array(swappable(&v));
+    let why = "layouts by strategy, each passing the gates, no two plans overlapping past max_overlap; best \
+               names the variant with the best value per metric; nothing changed: apply_variant with the same \
+               n and max_overlap drafts one";
+    reply(c, why, |o| {
+        o.put("project", &json!(cur.pid));
+        o.put_own("compare", &cmp);
+    })
+}
+
+fn apply_variant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let cur = of(c, a)?;
+    let k = a["variant"].as_u64().ok_or("give variant (from generate_variants)")? as usize;
+    let v = layouts(a, &cur)?;
+    let x = v
+        .chosen
+        .get(k.saturating_sub(1))
+        .ok_or(format!("variant {k} of {}: call generate_variants with the same n and max_overlap", v.chosen.len()))?;
+    let mut next = x.brief.clone();
+    keep_model_terrain(&cur.input, &mut next);
+    let rules: serde_json::Map<String, J> = x.strategy.rules.iter().cloned().collect();
+    let asked = json!({"variant": k, "strategy": x.strategy.id, "rules": rules});
+    let why = "rebuilt as the chosen layout around the locks: changes a lock forbids are refused one by one and \
+               listed under locks.refused, the rest applied";
+    revise(c, a, cx, &cur, Change { next, asked, why, strict: false })
 }
 
 fn regenerate(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {

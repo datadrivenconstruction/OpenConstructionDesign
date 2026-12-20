@@ -41,7 +41,7 @@
     {"name": "station", "about": "an underground station with its vertical transport",
      "tools": ["plan_station"]},
     {"name": "gen", "about": "generation rules of a project, conflicts, variants",
-     "tools": ["list_rules", "get_rule", "set_rule", "lock", "unlock", "explain", "conflicts", "compare_variants", "regenerate"]},
+     "tools": ["list_rules", "get_rule", "set_rule", "lock", "unlock", "explain", "conflicts", "compare_variants", "regenerate", "generate_variants", "apply_variant"]},
     {"name": "plant", "about": "boiler house, pumping station, water treatment, tanks",
      "tools": ["design_plant"]},
     {"name": "trace", "on_demand": true, "about": "walls, doors and rooms read from an attached drawing or plan picture",

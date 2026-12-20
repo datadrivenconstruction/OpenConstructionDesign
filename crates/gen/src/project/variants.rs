@@ -335,7 +335,7 @@ pub fn compare(v: &Variants) -> J {
             let set: Map<String, J> = x.set.iter().cloned().collect();
             json!({"variant": i + 1, "rules": set, "changes_vs_best": differs,
                    "score": x.score.to_json()["tiers"], "penalty": x.score.to_json()["penalty"],
-                   "why_not_best": why_not})
+                   "why_not_best": why_not, "metrics": super::layout_variants::metrics(&x.spec, &x.project).to_json()})
         })
         .collect();
     json!({"variants": rows, "tried": v.tried, "refused": v.failed.len(),

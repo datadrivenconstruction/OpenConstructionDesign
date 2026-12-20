@@ -410,37 +410,80 @@ fn rescore(spec: &ProjectSpec, p: &GProject) -> (Score, Metrics) {
     (score(spec, p), metrics(spec, p))
 }
 
-/// Variant `a` with storey `level` taken from `b`. Both must share the storey's slab and its
-/// stair and shafts (the core stacks through every storey); the mix must pass the gates of `a`.
+/// Variant `a` with storey `level` taken from `b`, its storey-bound services with it. Both must
+/// share the storey's level, height, slab, stairs, lifts and shafts, so the core and every riser
+/// stack through the storeys; circuits fed from a board on that storey are not moved, so a
+/// storey with a board is refused. The mix must pass the gates of `a`.
 pub fn mix(a: &LayoutVariant, b: &LayoutVariant, level: usize) -> Result<LayoutVariant, String> {
     let (sa, sb) = match (a.project.storeys.get(level), b.project.storeys.get(level)) {
         (Some(x), Some(y)) => (x, y),
         _ => return Err(format!("storey {level} is missing in one of the variants")),
     };
-    let same = |x: &[P], y: &[P]| {
-        x.len() == y.len() && (area(x) - area(y)).abs() < 0.01 && x.iter().all(|p| dist_poly(*p, y) < 0.01)
-    };
-    if !same(sa.layout.slab.as_slice(), sb.layout.slab.as_slice()) {
+    if (sa.elevation - sb.elevation).abs() > 1e-6 || (sa.height - sb.height).abs() > 1e-6 {
+        return Err(format!("storey {level}: level or height differ"));
+    }
+    if !same_ring(&sa.layout.slab, &sb.layout.slab) {
         return Err(format!("storey {level}: the slabs differ, so the storeys cannot be swapped"));
     }
-    let core = |s: &PStorey| -> Vec<Vec<P>> {
-        let mut c: Vec<Vec<P>> = rooms(s).filter(|r| r.0 == RoomKind::Stair || r.0 == RoomKind::Lift).map(|r| r.2.to_vec()).collect();
-        c.sort_by(|x, y| centroid(x).0.total_cmp(&centroid(y).0).then(centroid(x).1.total_cmp(&centroid(y).1)));
-        c
-    };
-    let (ca, cb) = (core(sa), core(sb));
-    if ca.len() != cb.len() || ca.iter().zip(&cb).any(|(x, y)| !same(x.as_slice(), y.as_slice())) {
+    if !same_rings(&core(sa), &core(sb)) {
         return Err(format!("storey {level}: the stairs and lifts stand elsewhere, so the core would not stack"));
     }
-    let mut project = a.project.clone();
-    project.storeys[level] = sb.clone();
-    let gates = check_project(&a.spec, &project);
+    if !same_rings(&shafts(sa), &shafts(sb)) {
+        return Err(format!("storey {level}: the shafts stand elsewhere, so the risers would not stack"));
+    }
+    let boards = |p: &GProject| p.services.circuits.iter().any(|c| c.board.0 == level);
+    if boards(&a.project) || boards(&b.project) {
+        return Err(format!("storey {level}: a distribution board feeds circuits from it"));
+    }
+    let mut p = a.project.clone();
+    p.storeys[level] = sb.clone();
+    let q = &b.project;
+    macro_rules! swap {
+        ($($f:ident).+, $st:expr) => {{
+            p.$($f).+.retain(|x| $st(x) != level);
+            p.$($f).+.extend(q.$($f).+.iter().filter(|x| $st(*x) == level).cloned());
+        }};
+    }
+    swap!(services.elec, |x: &super::GRun| x.storey);
+    swap!(services.water, |x: &super::GRun| x.storey);
+    swap!(services.links, |x: &super::GSvcLink| x.storey);
+    swap!(services.wires, |x: &super::GWire| x.storey);
+    swap!(services.traces, |x: &super::GTrace| x.storey);
+    swap!(hvac.ducts, |x: &super::GDuct| x.storey);
+    swap!(hvac.links, |x: &super::GAirLink| x.storey);
+    swap!(fire.runs, |x: &super::GFireRun| x.run.storey);
+    swap!(fire.links, |x: &super::GFireLink| x.storey);
+    swap!(fire.gaps, |x: &super::GFireGap| x.storey);
+    let gates = check_project(&a.spec, &p);
     if !gates.passed() {
         return Err(format!("gates: {}", gates.failures.join("; ")));
     }
-    let (score, metrics) = rescore(&a.spec, &project);
+    let (score, metrics) = rescore(&a.spec, &p);
     let strategy = Strategy { id: format!("{}+{}@{level}", a.strategy.id, b.strategy.id), rules: a.strategy.rules.clone() };
-    Ok(LayoutVariant { strategy, brief: a.brief.clone(), spec: a.spec.clone(), project, score, metrics })
+    Ok(LayoutVariant { strategy, brief: a.brief.clone(), spec: a.spec.clone(), project: p, score, metrics })
+}
+
+fn same_ring(x: &[P], y: &[P]) -> bool {
+    x.len() == y.len() && (area(x) - area(y)).abs() < 0.01 && x.iter().all(|p| dist_poly(*p, y) < 0.01)
+}
+
+fn same_rings(x: &[Vec<P>], y: &[Vec<P>]) -> bool {
+    x.len() == y.len() && x.iter().zip(y).all(|(a, b)| same_ring(a, b))
+}
+
+fn sorted(mut c: Vec<Vec<P>>) -> Vec<Vec<P>> {
+    c.sort_by(|x, y| centroid(x).0.total_cmp(&centroid(y).0).then(centroid(x).1.total_cmp(&centroid(y).1)));
+    c
+}
+
+/// Stair and lift outlines of a storey, in plan order.
+pub fn core(s: &PStorey) -> Vec<Vec<P>> {
+    sorted(rooms(s).filter(|r| r.0 == RoomKind::Stair || r.0 == RoomKind::Lift).map(|r| r.2.to_vec()).collect())
+}
+
+/// Shaft outlines of a storey, in plan order.
+pub fn shafts(s: &PStorey) -> Vec<Vec<P>> {
+    sorted(s.layout.shafts.iter().map(|x| x.ring.clone()).collect())
 }
 
 /// Side-by-side table: per variant its strategy, rules and metrics; per metric the index of the

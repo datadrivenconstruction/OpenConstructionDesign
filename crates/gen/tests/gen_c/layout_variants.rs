@@ -3,9 +3,10 @@
 //! Layout variants on the sample briefs: plans that really differ, every one gated, metrics
 //! that agree with a recount done another way, deterministic, and a storey mix that holds.
 
-use ddc_gen::project::layout_variants::{build_strategy, compare, layout_variants, metrics, mix, plan_iou, strategies, Metrics};
+use ddc_gen::project::layout_variants::{build_strategy, compare, core, layout_variants, metrics, mix, plan_iou, shafts, strategies, Metrics, Strategy};
+use ddc_gen::project::typology_names;
 use ddc_gen::project::{build_project, check_project, parse_spec, GProject, RoomKind};
-use serde_json::Value as J;
+use serde_json::{json, Value as J};
 
 const SAMPLES: [&str; 4] = ["office", "hotel", "school", "apartment_block"];
 
@@ -189,4 +190,90 @@ fn the_table_marks_the_best_of_each_metric() {
         }
     }
     assert_eq!(j["plan_iou"].as_array().unwrap().len(), rows.len() * (rows.len() - 1) / 2);
+}
+
+/// Two unit mixes on one fixed plate: the typical storeys really differ, and storey 1 of one
+/// moves into the other with its services; the core and every shaft still stack.
+#[test]
+fn a_storey_of_another_unit_mix_moves_in_and_the_core_and_risers_stack() {
+    let v = json!({"typology": "apartment_section", "floors": 3, "footprint": {"width": 36.0, "depth": 13.0}});
+    let s = parse_spec(&v).unwrap();
+    let all = strategies(&v, &s, &[], None);
+    let pick = |id: &str| -> Strategy { all.iter().find(|x| x.id == id).cloned().unwrap_or_else(|| panic!("no {id}: {all:?}")) };
+    let a = build_strategy(&v, &pick("small_units")).unwrap();
+    let b = build_strategy(&v, &pick("family_units")).unwrap();
+    assert!(plan_iou(&a.project, &b.project) < 0.8, "the mixes give the same plan");
+    assert_ne!(a.metrics.units, b.metrics.units);
+    let x = mix(&a, &b, 1).unwrap();
+    assert_eq!(x.project.storeys[1], b.project.storeys[1]);
+    assert_eq!(x.project.storeys[0], a.project.storeys[0]);
+    assert_eq!(x.project.storeys[2], a.project.storeys[2]);
+    assert!(check_project(&a.spec, &x.project).passed());
+    // core and shafts are the same outlines on every storey
+    for st in &x.project.storeys[1..] {
+        assert_eq!(core(st).len(), core(&x.project.storeys[0]).len());
+        assert_eq!(format!("{:.2?}", shafts(st)), format!("{:.2?}", shafts(&x.project.storeys[0])));
+    }
+    // the moved storey's ducts are b's, the others a's
+    let on = |p: &GProject, k: usize| p.hvac.ducts.iter().filter(|d| d.storey == k).count();
+    assert_eq!(on(&x.project, 1), on(&b.project, 1));
+    assert_eq!(on(&x.project, 0), on(&a.project, 0));
+    assert_ne!(x.metrics.units, a.metrics.units);
+    assert_ne!(x.metrics.units, b.metrics.units);
+}
+
+fn rnd(st: &mut u64) -> u64 {
+    *st = st.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *st;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// A program drawn from a fixed seed: any typology, storeys, and for a typology without
+/// apartments a list of rooms of any asked kind.
+fn random_brief(st: &mut u64) -> J {
+    let names = typology_names();
+    let t = names[(rnd(st) % names.len() as u64) as usize].to_string();
+    let mut v = json!({"typology": t, "floors": 1 + rnd(st) % 3});
+    let kinds = ["office", "meeting", "storage", "classroom", "staff", "kitchen", "wc", "lab", "dining", "retail"];
+    if !matches!(t.as_str(), "apartment_section" | "house") && rnd(st) % 2 == 0 {
+        let n = 2 + rnd(st) % 4;
+        let rooms: Vec<J> = (0..n)
+            .map(|_| json!({"kind": kinds[(rnd(st) % kinds.len() as u64) as usize], "area": 10 + rnd(st) % 30, "count": 1 + rnd(st) % 3}))
+            .collect();
+        v["rooms"] = J::Array(rooms);
+    }
+    v
+}
+
+#[test]
+fn random_programs_give_distinct_gated_variants() {
+    let mut st = 20_261_220u64;
+    let (mut built, mut multi, mut skipped) = (0, 0, vec![]);
+    for _ in 0..12 {
+        let b = random_brief(&mut st);
+        let Ok(s) = parse_spec(&b) else { skipped.push(b); continue };
+        if build_project(&s).is_err() {
+            skipped.push(b);
+            continue;
+        }
+        built += 1;
+        let v = layout_variants(&b, 3, 0.8, &[]).unwrap();
+        assert!(!v.chosen.is_empty(), "{b}");
+        if v.chosen.len() >= 2 {
+            multi += 1;
+        }
+        for (i, a) in v.chosen.iter().enumerate() {
+            assert!(check_project(&a.spec, &a.project).passed(), "{b} {}", a.strategy.id);
+            let (gfa, circ, all) = raster(&a.project);
+            assert!((a.metrics.gfa - gfa).abs() / gfa < 0.02, "{b} {}: gfa {} vs {gfa}", a.strategy.id, a.metrics.gfa);
+            assert!((a.metrics.circulation - circ / all).abs() < 0.02, "{b} {}", a.strategy.id);
+            for c in &v.chosen[i + 1..] {
+                assert!(plan_iou(&a.project, &c.project) < 0.8, "{b}: {} vs {}", a.strategy.id, c.strategy.id);
+            }
+        }
+    }
+    assert!(built >= 8, "only {built} of 12 random programs build: {skipped:#?}");
+    assert!(multi * 4 >= built * 3, "{multi} of {built} programs gave more than one variant");
 }

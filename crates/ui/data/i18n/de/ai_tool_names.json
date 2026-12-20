@@ -149,5 +149,7 @@
  "ai.tool.add_railing": "Füge ein Geländer hinzu",
  "ai.tool.add_ramp": "Füge eine Rampe hinzu",
  "ai.tool.edit_phases": "Bearbeite Phasen",
- "ai.tool.self_check": "Prüfe Bilder des Ergebnisses"
+ "ai.tool.self_check": "Prüfe Bilder des Ergebnisses",
+ "ai.tool.generate_variants": "Erzeuge Grundrissvarianten",
+ "ai.tool.apply_variant": "Entwerfe eine Grundrissvariante"
 }
