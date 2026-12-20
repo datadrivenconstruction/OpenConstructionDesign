@@ -342,6 +342,9 @@ fn whole(name: &str) -> Done {
     for (_, on, all) in d.joined.iter().filter(|j| j.0 == "power") {
         assert!(on * 10 >= all * 9, "{name}: power reaches {on} of {all} loads: {:?}", d.missed);
     }
+    // a load fed from above keeps its way up: nothing the layout hangs closes it in
+    let above: Vec<&String> = d.missed.iter().filter(|m| m.starts_with("power") && m.ends_with("to (0.0, 0.0, 1.0)")).collect();
+    assert!(above.is_empty(), "{name}: loads fed from above left without a cable: {above:?}");
     d
 }
 

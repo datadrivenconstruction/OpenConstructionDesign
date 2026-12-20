@@ -854,7 +854,7 @@ pub(super) fn occupied(m: &Model, level: i64, ceiling: bool) -> Vec<(P, P)> {
 }
 
 /// An item of half-size `half` at `q` touches none of the boxes `busy`.
-fn is_free(busy: &[(P, P)], q: P, half: f64) -> bool {
+pub(super) fn is_free(busy: &[(P, P)], q: P, half: f64) -> bool {
     busy.iter().all(|(lo, hi)| q.0 + half + 0.05 <= lo.0 || q.0 - half - 0.05 >= hi.0 || q.1 + half + 0.05 <= lo.1 || q.1 - half - 0.05 >= hi.1)
 }
 
