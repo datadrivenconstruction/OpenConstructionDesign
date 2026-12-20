@@ -5,7 +5,7 @@
   "doc:description": { "title": "Пояснительная записка" },
   "doc:specification": { "title": "Спецификация материалов" },
   "doc:rooms": { "title": "Ведомость помещений" },
-  "doc:register": { "title": "Ведомость чертежей" }
+  "doc:register": { "title": "Ведомость чертежей", "chapters": ["register"] }
  },
  "texts": {
   "summary": "Записка описывает здание по адресу {site.address} для заказчика {site.client}. Этажей: {building.storeys}, размеры в плане: {building.size}. Площадь помещений по полу: {areas.net}, из неё полезная: {areas.usable}.",

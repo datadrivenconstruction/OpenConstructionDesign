@@ -24,6 +24,7 @@ pub const SPECIFICATION: &str = "doc:specification";
 pub const ROOM_BOOK: &str = "doc:rooms";
 pub const TECHNICAL: &str = "doc:technical";
 pub const BRIEF: &str = "doc:brief";
+/// Not built in: a pack or the assistant creates it with the chapter `register`.
 pub const REGISTER: &str = "doc:register";
 /// The pair every project starts with.
 pub const DOCUMENTS: [&str; 2] = [DESCRIPTION, SPECIFICATION];
@@ -31,7 +32,7 @@ pub const DOCUMENTS: [&str; 2] = [DESCRIPTION, SPECIFICATION];
 pub const DOC_PREFIX: &str = "doc:";
 
 /// The built-in documents: key, title, chapters.
-pub const KINDS: [(&str, &str, &[&str]); 6] = [
+pub const KINDS: [(&str, &str, &[&str]); 5] = [
     (
         DESCRIPTION,
         "doctext.description",
@@ -57,7 +58,6 @@ pub const KINDS: [(&str, &str, &[&str]); 6] = [
     (ROOM_BOOK, "doctext.rooms", &["areas", "rooms"]),
     (TECHNICAL, "doctext.technical", &["building", "structure", "buildups", "services", "assumptions"]),
     (BRIEF, "doctext.brief", &[SUMMARY, "site", "building", "areas"]),
-    (REGISTER, "doctext.register", &["register"]),
 ];
 
 type Text<'a> = &'a dyn Fn(&str) -> String;

@@ -5,7 +5,7 @@
   "doc:description": { "title": "Erläuterungsbericht" },
   "doc:specification": { "title": "Baubeschreibung" },
   "doc:rooms": { "title": "Raumbuch" },
-  "doc:register": { "title": "Planverzeichnis" }
+  "doc:register": { "title": "Planverzeichnis", "chapters": ["register"] }
  },
  "texts": {
   "summary": "Dieser Bericht beschreibt das Gebäude {site.address} für {site.client}. Es hat {building.storeys} Geschosse und misst im Grundriss {building.size}. Die Netto-Raumfläche beträgt {areas.net}, davon nutzbar: {areas.usable}.",

@@ -304,12 +304,11 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                 ui.separator();
                 ui.horizontal_wrapped(|ui| {
                     ui.label(c.t("doctext.pack"));
-                    let shown = packs.iter().find(|p| p.id == dlg.pack).map_or(c.t("doctext.pack.none").to_string(), |p| p.name.clone());
-                    egui::ComboBox::from_id_salt("doc_pack").selected_text(shown).show_ui(ui, |ui| {
-                        for p in &packs {
-                            ui.selectable_value(&mut dlg.pack, p.id.clone(), &p.name);
-                        }
-                    });
+                    let none = c.t("doctext.pack.none");
+                    let items: Vec<&str> = std::iter::once(none).chain(packs.iter().map(|p| p.name.as_str())).collect();
+                    let mut at = packs.iter().position(|p| p.id == dlg.pack).map_or(0, |i| i + 1);
+                    ddc_ui::widgets::dropdown(ui, th, "doc_pack", &mut at, &items, None);
+                    dlg.pack = at.checked_sub(1).and_then(|i| packs.get(i)).map_or_else(String::new, |p| p.id.clone());
                     ui.add_enabled_ui(!dlg.pack.is_empty(), |ui| {
                         let r = kit::secondary_button(ui, c.t("doctext.pack.apply"));
                         pack = r.clone().on_hover_text(c.t("doctext.pack.hint")).clicked();

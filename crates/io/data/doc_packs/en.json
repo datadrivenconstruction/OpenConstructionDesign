@@ -5,7 +5,7 @@
   "doc:description": { "title": "Explanatory note" },
   "doc:specification": { "title": "Outline specification" },
   "doc:rooms": { "title": "Room data book" },
-  "doc:register": { "title": "Drawing register" }
+  "doc:register": { "title": "Drawing register", "chapters": ["register"] }
  },
  "texts": {
   "summary": "This note describes the building at {site.address} for {site.client}. It has {building.storeys} storeys and measures {building.size} in plan. The net floor area is {areas.net}, of which usable: {areas.usable}.",

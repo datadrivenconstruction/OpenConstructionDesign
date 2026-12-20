@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::io::Read;
 
-use ddc_model::{Model, ProjectInfo, Revision, SheetDef};
+use ddc_model::{Model, OwnDoc, ProjectInfo, Revision, SheetDef};
 
 use super::dset_fixture::building;
 use super::report::*;
@@ -61,6 +61,9 @@ fn with_sheets() -> Model {
         author: "AB".into(),
     };
     m.set_revisions(a, &[rev("A", "2026-03-01"), rev("B", "2026-04-02")]).unwrap();
+    let mut t = m.doc_texts().unwrap();
+    t.documents.insert(REGISTER.into(), OwnDoc { title: "Drawing register".into(), chapters: vec!["register".into()] });
+    m.set_doc_texts(&t).unwrap();
     m
 }
 
@@ -76,7 +79,10 @@ fn the_package_starts_with_its_type_and_lists_every_part() {
     let all = parts(&bytes);
     assert_eq!(all["mimetype"], "application/vnd.oasis.opendocument.text");
     let manifest = roxmltree::Document::parse(&all["META-INF/manifest.xml"]).unwrap();
-    let listed: Vec<&str> = manifest.descendants().filter_map(|n| n.attribute("full-path")).collect();
+    let listed: Vec<&str> = manifest
+        .descendants()
+        .filter_map(|n| n.attributes().find(|a| a.name() == "full-path").map(|a| a.value()))
+        .collect();
     for name in all.keys().filter(|n| *n != "mimetype" && !n.starts_with("META-INF/")) {
         assert!(listed.contains(&name.as_str()), "{name} is not in the manifest: {listed:?}");
     }
@@ -135,7 +141,10 @@ fn the_drawing_register_lists_the_sheets_with_their_latest_revision() {
 
 #[test]
 fn a_project_without_sheets_has_an_empty_register_and_still_a_file() {
-    let (m, _) = building(1).unwrap();
+    let (mut m, _) = building(1).unwrap();
+    let mut t = m.doc_texts().unwrap();
+    t.documents.insert(REGISTER.into(), OwnDoc { title: "Drawing register".into(), chapters: vec!["register".into()] });
+    m.set_doc_texts(&t).unwrap();
     assert!(document(&m, REGISTER, Metric, &text).unwrap().sections.is_empty());
     let all = parts(&documents_odt(&m, &[REGISTER], Metric, &text, "en").unwrap());
     assert!(all["content.xml"].contains("<office:text>"));
@@ -186,7 +195,8 @@ fn pictures_go_into_the_package_with_their_frames() {
 fn odt_sample_for_the_validator() {
     let Ok(dir) = std::env::var("DDC_ODT_OUT") else { return };
     let m = with_sheets();
-    let keys: Vec<&str> = KINDS.iter().map(|k| k.0).collect();
+    let keys = documents(&m).unwrap();
+    let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
     std::fs::create_dir_all(&dir).unwrap();
     for (name, f) in [("en", &text as &dyn Fn(&str) -> String), ("ar", &arabic as &dyn Fn(&str) -> String)] {
         let bytes = documents_odt(&m, &keys, Metric, f, name).unwrap();
