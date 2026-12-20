@@ -981,6 +981,66 @@ pub fn fillet(b: &Body, e: &Edge, r: f64, seg: usize, op: u32, tol: Tol) -> R<Bo
     edge_apply(b, e, &tool, tol)
 }
 
+/// Variable-radius fillet along an edge: the radius changes linearly from `r0` at `e.a` to `r1`
+/// at `e.b`. Each section is the constant fillet's section scaled about the edge, so every
+/// strip is a planar trapezoid and the removed (or added) volume is exactly
+/// `k * len * (r0² + r0 r1 + r1²) / 3` with `k` the section area at unit radius.
+/// Tags as [`fillet`]; equal radii give the constant fillet.
+pub fn fillet_variable(b: &Body, e: &Edge, r0: f64, r1: f64, seg: usize, op: u32, tol: Tol) -> R<Body> {
+    let r0 = pos(r0, "fillet radius")?;
+    let r1 = pos(r1, "fillet radius")?;
+    if r0 == r1 {
+        return fillet(b, e, r0, seg, op, tol);
+    }
+    let seg = seg.clamp(1, MAX_SEG);
+    let (t, u1, u2) = e.frame();
+    let phi = u1.dot(u2).clamp(-1.0, 1.0).acos();
+    if !(phi > 1e-6 && phi < std::f64::consts::PI - 1e-6) {
+        return Err(MassError::Coplanar);
+    }
+    let len = (e.b - e.a).len();
+    let bis = (u1 + u2).normalized();
+    let tan1 = 1.0 / (phi / 2.0).tan();
+    // section at unit radius, relative to the edge point: [-bis, p1, arc.., p2]
+    let c = bis * (1.0 / (phi / 2.0).sin());
+    let (v1, v2) = (u1 * tan1 - c, u2 * tan1 - c);
+    let ax = v1.cross(v2).normalized();
+    let sweep = std::f64::consts::PI - phi;
+    let mut unit = vec![bis * -1.0, u1 * tan1];
+    for k in 1..seg {
+        let (sn, co) = (sweep * k as f64 / seg as f64).sin_cos();
+        unit.push(c + v1 * co + ax.cross(v1) * sn + ax * (ax.dot(v1) * (1.0 - co)));
+    }
+    unit.push(u2 * tan1);
+    // ends run past the faces by the larger radius where that stays clear of the body
+    let m = r0.max(r1);
+    let add = e.concave();
+    let probe = bis * (r0.min(r1) * tan1 * 0.25);
+    let ext = |at: V3, dir: V3| if b.contains(at + dir * (m * 0.5) + probe) == add { m } else { 0.0 };
+    let (s0, s1) = (-ext(e.a, t * -1.0), len + ext(e.b, t));
+    let rad = |s: f64| (r0 + (r1 - r0) * s / len).max(1e-3 * r0.min(r1));
+    let sec = |s: f64| -> Vec<V3> { unit.iter().map(|w| e.a + t * s + *w * rad(s)).collect() };
+    let (a, z) = (sec(s0), sec(s1));
+    let mut polys = vec![];
+    let back: Vec<V3> = a.iter().rev().copied().collect();
+    face(&back, t * -1.0, ftag(op, 0), &mut polys);
+    face(&z, t, ftag(op, 1), &mut polys);
+    let n = a.len();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let tag = match i {
+            0 => ftag(op, 3),
+            _ if i == n - 1 => ftag(op, 4),
+            _ => ftag(op, 2),
+        };
+        if let Some(p) = Poly::new(vec![a[i], a[j], z[j], z[i]], tag) {
+            polys.push(p);
+        }
+    }
+    let tool = orient_outward(Body { polys });
+    edge_apply(b, e, &tool, tol)
+}
+
 /// Face planes by tag (for a convex body, one per plane), in order of first
 /// appearance.
 fn planes(b: &Body) -> Vec<(Vec<u32>, V3, f64)> {

@@ -180,6 +180,43 @@ fn chamfer_and_fillet_remove_exact_amounts() {
 }
 
 #[test]
+fn variable_fillet_removes_the_prismatoid_amount() {
+    let b = unit();
+    let e = edge_between(&b, 1, 2, 1e-9).expect("top/front edge");
+    let len = (e.b - e.a).len();
+    let seg = 16;
+    // removed section area at unit radius (see the constant fillet above)
+    let k = 1.0 - seg as f64 * 0.5 * (PI / 2.0 / seg as f64).sin();
+    for (r0, r1) in [(0.1, 0.3), (0.3, 0.05), (0.2, 0.2)] {
+        let f = fillet_variable(&b, &e, r0, r1, seg, 9, T).unwrap();
+        closed(&f);
+        let want = 1.0 - k * len * (r0 * r0 + r0 * r1 + r1 * r1) / 3.0;
+        assert!((f.volume() - want).abs() < 1e-9, "{r0}->{r1}: {} vs {want}", f.volume());
+        assert!(f.polys.iter().any(|p| p.tag == ftag(9, 2)));
+    }
+    assert!(fillet_variable(&b, &e, 0.1, 0.0, seg, 9, T).is_err());
+}
+
+#[test]
+fn variable_fillet_fills_a_concave_edge() {
+    // L-shape: the inner edge is concave, the fillet adds material
+    let l = cuboid(v3(0., 0., 0.), v3(2., 1., 1.)).union(&cuboid(v3(0., 0., 1.), v3(1., 1., 2.)), T);
+    closed(&l);
+    let v0 = l.volume();
+    let seg = 16;
+    let k = 1.0 - seg as f64 * 0.5 * (PI / 2.0 / seg as f64).sin();
+    let e = (0..64u32)
+        .flat_map(|a| (0..64u32).map(move |b| (a, b)))
+        .find_map(|(a, b)| edge_between(&l, a, b, 1e-9).ok().filter(|e| e.concave()))
+        .expect("concave edge");
+    let len = (e.b - e.a).len();
+    let f = fillet_variable(&l, &e, 0.1, 0.25, seg, 9, T).unwrap();
+    closed(&f);
+    let want = v0 + k * len * (0.01 + 0.025 + 0.0625) / 3.0;
+    assert!((f.volume() - want).abs() < 1e-9, "{} vs {want}", f.volume());
+}
+
+#[test]
 fn shell_and_offset_of_convex_forms() {
     let b = cuboid(v3(0., 0., 0.), v3(2., 2., 2.));
     let s = shell(&b, 0.1, &[1], 9, T).unwrap();
