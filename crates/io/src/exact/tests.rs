@@ -472,3 +472,59 @@ fn face_volume_of_a_ball_and_a_cone_with_apex() {
         assert!(rel(v, want) < 1e-9, "{v} vs {want}");
     }
 }
+
+#[test]
+fn face_volume_with_ellipse_edges() {
+    // round bar of radius R cut by the plane z = h + m x: ellipse edges on the cap and the side
+    let (r, h, m) = (0.7, 2.0, 0.6);
+    let n = (1.0 + m * m).sqrt();
+    let top = Ax3 {
+        o: v3(0.0, 0.0, h),
+        z: v3(-m, 0.0, 1.0) * (1.0 / n),
+        x: v3(1.0, 0.0, m) * (1.0 / n),
+    };
+    let b = Body {
+        verts: vec![v3(r, 0.0, 0.0), v3(r, 0.0, h + m * r)],
+        edges: vec![
+            Edge { v: [0, 0], curve: Curve::Circle { ax: Ax3::WORLD, r }, sense: true },
+            Edge { v: [1, 1], curve: Curve::Ellipse { ax: top, a: r * n, b: r }, sense: true },
+            Edge { v: [0, 1], curve: Curve::Line, sense: true },
+        ],
+        faces: vec![
+            Face { surface: Surface::Plane(Ax3::WORLD), sense: false, loops: vec![vec![(0, false)]], rgb: None },
+            Face { surface: Surface::Plane(top), sense: true, loops: vec![vec![(1, true)]], rgb: None },
+            Face {
+                surface: Surface::Cylinder { ax: Ax3::WORLD, r },
+                sense: true,
+                loops: vec![vec![(0, true), (2, true), (1, false), (2, false)]],
+                rgb: None,
+            },
+        ],
+        shells: vec![vec![0, 1, 2]],
+        closed: true,
+    };
+    let want = std::f64::consts::PI * r * r * h;
+    let v = volume(&b).expect("ellipse edges have a volume");
+    assert!(rel(v, want) < 1e-9, "{v} vs {want}");
+}
+
+#[test]
+fn face_volume_of_a_sphere_sector_wider_than_half_a_turn() {
+    // half disc turned by 270 degrees: both poles lie on the sphere face's boundary
+    let pi = std::f64::consts::PI;
+    for turn in [1.5 * pi, 1.9 * pi] {
+        let f = Form::Revolve {
+            profile: Section {
+                outer: ring(&[(-1.5, 0.0, 1.0), (1.5, 0.0, 0.0)]),
+                holes: vec![],
+            },
+            axis_o: v2(0.0, 0.0),
+            axis_d: v2(1.0, 0.0),
+            start: 0.2,
+            end: 0.2 + turn,
+        };
+        let want = turn / (2.0 * pi) * 4.0 / 3.0 * pi * 1.5f64.powi(3);
+        let v = face_volume(&f, &tilted());
+        assert!(rel(v, want) < 1e-9, "turn {turn}: {v} vs {want}");
+    }
+}

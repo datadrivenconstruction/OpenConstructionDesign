@@ -71,7 +71,27 @@ fn edge_moment(b: &Body, e: usize) -> Option<V3> {
             let m = curve_moment(c);
             Some(if ed.sense { m } else { -m })
         }
-        Curve::Ellipse { .. } => None,
+        Curve::Ellipse { ax, a, b: bb } => {
+            // in the parametric angle t: p x dp = o x dp + a b z dt
+            let ang = |p: V3| {
+                let d = p - ax.o;
+                (d.dot(ax.y()) / bb).atan2(d.dot(ax.x) / a)
+            };
+            let tau = std::f64::consts::TAU;
+            let ccw = (ang(p1) - ang(p0)).rem_euclid(tau);
+            let sweep = if ed.v[0] == ed.v[1] {
+                if ed.sense {
+                    tau
+                } else {
+                    -tau
+                }
+            } else if ed.sense {
+                ccw
+            } else {
+                ccw - tau
+            };
+            Some(ax.o.cross(p1 - p0) + ax.z * (a * bb * sweep))
+        }
     }
 }
 
@@ -203,6 +223,23 @@ impl Analytic {
         }
     }
 
+    /// Pole on the face boundary at `p`: +1 at the top of the latitude range, -1 at the bottom.
+    fn pole_at(&self, p: V3) -> i32 {
+        let l = self.ax.local(p);
+        let h = l.x.hypot(l.y);
+        match self.kind {
+            Kind::Sphere(r) if h <= 1e-9 * r => {
+                if l.z > 0.0 {
+                    1
+                } else {
+                    -1
+                }
+            }
+            Kind::Cone(r, t) if t != 0.0 && (r + l.z * t).abs() <= 1e-9 * r.abs().max(1e-300) => -1,
+            _ => 0,
+        }
+    }
+
     /// Integral of `full` over [a, b].
     fn full_between(&self, a: f64, b: f64) -> f64 {
         let h = (b - a) / PIECES as f64;
@@ -289,9 +326,18 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
             }
         };
         let mut has_seam = false;
+        // the boundary passes a pole: the step across it runs along the pole line, which a
+        // counter-clockwise loop takes toward smaller u at the top and larger u at the bottom
+        let (mut at_pole, mut first_pole) = (0, 0);
         for &(e, fwd) in l {
             if b.edges[e as usize].degenerate() {
                 continue;
+            }
+            if let Some((p, _)) = edge_at(b, e as usize, fwd, 0.0) {
+                at_pole = a.pole_at(p) * sign;
+                if prev.is_none() {
+                    first_pole = at_pole;
+                }
             }
             if seam(e) {
                 has_seam = true;
@@ -324,7 +370,13 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
                             u
                         }
                         Some(q) => {
-                            let step = wrap(u - q);
+                            let mut step = wrap(u - q);
+                            if at_pole > 0 && step > 0.0 {
+                                step -= tau;
+                            } else if at_pole < 0 && step < 0.0 {
+                                step += tau;
+                            }
+                            at_pole = 0;
                             turn += step;
                             q + step
                         }
@@ -341,7 +393,13 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
         }
         if let (Some((u0, v0)), Some(q)) = (start, prev) {
             // the step from the last sample back to the first closes the loop
-            let w = ((turn + wrap(u0 - q)) / tau).round() as i64;
+            let mut close = wrap(u0 - q);
+            if first_pole > 0 && close > 0.0 {
+                close -= tau;
+            } else if first_pole < 0 && close < 0.0 {
+                close += tau;
+            }
+            let w = ((turn + close) / tau).round() as i64;
             starts.push((w, v0));
         }
     }
