@@ -336,27 +336,27 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
     let p = mo.modes.min(massive.len());
     let q = (2 * p).max(p + 8).min(massive.len());
 
-    // Starting vectors: the mass diagonal, then unit vectors at the largest m/k ratios.
-    let mut order = massive.clone();
-    let ratio = |i: usize| md[i] / asm.kdiag[i].abs().max(1e-300);
-    order.sort_by(|&a, &b| ratio(b).total_cmp(&ratio(a)));
-    let mut x: Vec<Vec<f64>> = vec![md.clone()];
-    for &i in order.iter().take(q - 1) {
-        let mut v = vec![0.0; neq];
-        v[i] = 1.0;
-        x.push(v);
-    }
-    // One pseudo-random vector (fixed seed) guards against starting vectors that miss a mode.
-    if q >= 3 {
-        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
-        let v: Vec<f64> = md
-            .iter()
-            .map(|m| {
-                seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
-                m * ((seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5)
+    // Starting vectors: the mass diagonal, then seeded pseudo-random vectors on the massive
+    // DOFs (unit vectors at nearby DOFs become nearly parallel after one solve).
+    let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut random = || -> Vec<f64> {
+        md.iter()
+            .map(|&m| {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                let r = (seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5;
+                if m > 0.0 {
+                    r
+                } else {
+                    0.0
+                }
             })
-            .collect();
-        x[q - 1] = v;
+            .collect()
+    };
+    let mut x: Vec<Vec<f64>> = vec![md.clone()];
+    while x.len() < q {
+        x.push(random());
     }
 
     let mut lam_old: Vec<f64> = Vec::new();
@@ -416,6 +416,10 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
                 v
             })
             .collect();
+        // Refill directions dropped as dependent so the subspace keeps its size.
+        while x.len() < q {
+            x.push(random());
+        }
         lam = l;
         let want = p.min(lam.len());
         if lam_old.len() >= want
