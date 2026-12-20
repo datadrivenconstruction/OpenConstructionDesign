@@ -62,7 +62,7 @@ def batch(exe, calls, out, work, name):
     f.write_text(json.dumps(calls), encoding="utf-8")
     j, code, secs, raw = ddc(exe, "tool", "--batch", f, "--out", out)
     ok = code == 0 and Path(out).is_file()
-    err = None if ok else ((j or {}).get("error") or raw[-300:] or f"exit {code}")
+    err = None if ok else ((j and json.dumps(j)[:400]) or raw[-300:] or f"exit {code}")
     return ok, (str(err) if err else None), secs
 
 
@@ -87,14 +87,12 @@ def measure(exe, proj, spec, work):
     c = (j or {}).get("counts")
     m["errors"] = c.get("error") if isinstance(c, dict) else None
     m["raw"]["check"] = json.dumps(j)[:300]
-    cl = spec.get("clash")
-    if cl:
-        a = {"cats": cl["a"]}
-        b = {"cats": cl["b"]}
-        j, _, _, _ = ddc(exe, "tool", "clash", json.dumps({"a": a, "b": b, "tolerance": 0}), "--project", proj)
+    m["clash"] = []
+    for cl in spec.get("clash") or []:
+        j, _, _, _ = ddc(exe, "tool", "clash", json.dumps({"a": {"cats": cl["a"]}, "b": {"cats": cl["b"]}, "tolerance": 0}), "--project", proj)
         t = result_of(j).get("total")
-        m["raw"]["clash"] = json.dumps(j)[:500]
-        m["clash"] = t if isinstance(t, int) else None
+        m["clash"].append(t if isinstance(t, int) else None)
+        m["raw"]["clash" + "+".join(cl["a"] + cl["b"])] = json.dumps(j)[:300]
     return m
 
 
@@ -184,9 +182,11 @@ def score_measures(spec, m, base=None, ifc=None, ids=None):
             gs.append(chk(ok, f"{r['cat']} area ratio {v / b if b else 0:.3f} vs {r['area_ratio']}"))
     comp["geometry"] = frac(gs)
     cl = spec.get("clash")
-    comp["clash"] = None if not cl else (0.0 if m["clash"] is None else chk(m["clash"] <= cl["max"], f"{m['clash']} clashes"))
-    if m["clash"] is None and cl:
-        fails.append("clash check gave no answer")
+    if not cl:
+        comp["clash"] = None
+    else:
+        got = m["clash"] or [None] * len(cl)
+        comp["clash"] = frac([chk(t is not None and t <= c["max"], f"clash {'+'.join(c['a'] + c['b'])}: {t}") for c, t in zip(cl, got)])
     comp["ifc"] = ifc
     if ifc is not None and ifc < 1:
         fails.append("IFC export invalid")

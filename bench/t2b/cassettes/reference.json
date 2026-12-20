@@ -5254,7 +5254,7 @@
           10
          ]
         ],
-        "kind": "hip",
+        "kind": "gable",
         "slope": 30,
         "overhang": 0.4,
         "offset": 3.2

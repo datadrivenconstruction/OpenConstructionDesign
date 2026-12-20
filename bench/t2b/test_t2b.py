@@ -67,8 +67,8 @@ class Suite(unittest.TestCase):
 class Scoring(unittest.TestCase):
     spec = {"counts": [{"cat": "room", "min": 3, "max": 3}, {"cat": "floor", "min": 1}], "rel": [],
             "geometry": {"area": [{"cat": "floor", "expect": 48.0, "lo": 0.97, "hi": 1.05}], "top_z": {"min": 2.95, "max": 3.5}, "levels_min": 1},
-            "clash": {"a": ["door"], "b": ["window"], "max": 0}, "ids": "x.ids"}
-    good = {"cats": {"room": 3, "slab": 1}, "area": {"slab": 48.0}, "levels": 1, "top_z": 3.0, "errors": 0, "clash": 0}
+            "clash": [{"a": ["wall"], "b": ["floor"], "max": 0}], "ids": "x.ids"}
+    good = {"cats": {"room": 3, "slab": 1}, "area": {"slab": 48.0}, "levels": 1, "top_z": 3.0, "errors": 0, "clash": [0]}
 
     def test_full_marks(self):
         c, f = rb.score_measures(self.spec, self.good, None, 1.0, 1.0)
@@ -76,13 +76,13 @@ class Scoring(unittest.TestCase):
         self.assertEqual(rb.total(c), 1.0)
 
     def test_each_failure_is_named_and_lowers_the_score(self):
-        bad = dict(self.good, cats={"room": 2, "slab": 1}, area={"slab": 30.0}, top_z=9.0, errors=2, clash=4)
+        bad = dict(self.good, cats={"room": 2, "slab": 1}, area={"slab": 30.0}, top_z=9.0, errors=2, clash=[4])
         c, f = rb.score_measures(self.spec, bad, None, 0.0, 0.5)
         self.assertEqual(len(f), 7, f)
         self.assertLess(rb.total(c), 0.3)
 
     def test_missing_answers_fail_not_skip(self):
-        none = dict(self.good, errors=None, clash=None, top_z=None)
+        none = dict(self.good, errors=None, clash=[None], top_z=None)
         c, f = rb.score_measures(self.spec, none, None, 1.0, None)
         self.assertEqual(c["valid"], 0.0)
         self.assertEqual(c["clash"], 0.0)
@@ -91,7 +91,7 @@ class Scoring(unittest.TestCase):
     def test_relative_checks(self):
         spec = {"counts": [], "geometry": {}, "rel": [{"cat": "wall", "mult": 2}, {"cat": "roof", "area_ratio": 0.9, "tol": 0.05}]}
         base = {"cats": {"wall": 4}, "area": {"roof": 100.0}}
-        ok = {"cats": {"wall": 8}, "area": {"roof": 90.0}, "errors": 0, "levels": 1, "top_z": 1, "clash": None}
+        ok = {"cats": {"wall": 8}, "area": {"roof": 90.0}, "errors": 0, "levels": 1, "top_z": 1, "clash": []}
         self.assertEqual(rb.score_measures(spec, ok, base, 1.0, None)[1], [])
         no = dict(ok, cats={"wall": 7}, area={"roof": 100.0})
         self.assertEqual(len(rb.score_measures(spec, no, base, 1.0, None)[1]), 2)

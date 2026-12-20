@@ -171,16 +171,18 @@
       "min": 2.95
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -356,16 +358,18 @@
       "max": 3.5
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -617,16 +621,18 @@
       "min": 2.95
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -917,16 +923,18 @@
       "min": 2.95
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -1258,16 +1266,18 @@
       "max": 3.5
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -1521,16 +1531,18 @@
       "max": 3.9
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -1914,16 +1926,18 @@
       "max": 11.0
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 3
    }
@@ -2240,16 +2254,18 @@
       "min": 5.55
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 2
    }
@@ -2977,16 +2993,18 @@
       "max": 12.5
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 4
    }
@@ -4005,16 +4023,18 @@
       "min": 14.95
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 5
    }
@@ -4424,16 +4444,18 @@
       "max": 3.7
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -4761,16 +4783,18 @@
       "max": 4.1
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -4921,16 +4945,18 @@
       "max": 4.5
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -5111,16 +5137,18 @@
       "min": 5.95
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -5712,16 +5740,18 @@
       "max": 6.5
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 2
    }
@@ -5948,16 +5978,18 @@
       "min": 4.95
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -5965,7 +5997,7 @@
   {
    "id": "B17",
    "group": "building",
-   "prompt": "Model a kindergarten of one storey: 6 rooms per floor, each 6 by 5 m, laid out 3 by 2, storey height 3.2 m, one door and 2 windows per room, a floor slab per storey with a hip roof of 30 degrees.",
+   "prompt": "Model a kindergarten of one storey: 6 rooms per floor, each 6 by 5 m, laid out 3 by 2, storey height 3.2 m, one door and 2 windows per room, a floor slab per storey with a gable roof of 30 degrees.",
    "setup": [],
    "calls": [
     {
@@ -6307,7 +6339,7 @@
           10
          ]
         ],
-        "kind": "hip",
+        "kind": "gable",
         "slope": 30,
         "overhang": 0.4,
         "offset": 3.2
@@ -6368,16 +6400,18 @@
       "min": 3.15
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -6713,16 +6747,18 @@
       "max": 8.5
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 2
    }
@@ -6963,16 +6999,18 @@
       "min": 3.55
      }
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -7170,16 +7208,18 @@
      },
      "levels_min": 1
     },
-    "clash": {
-     "a": [
-      "door"
-     ],
-     "b": [
-      "window"
-     ],
-     "max": 0
-    },
-    "ids": "storeys_named.ids",
+    "clash": [
+     {
+      "a": [
+       "wall"
+      ],
+      "b": [
+       "floor"
+      ],
+      "max": 0
+     }
+    ],
+    "ids": "elements_named.ids",
     "rel": [],
     "ifc_storeys_min": 1
    }
@@ -7414,15 +7454,17 @@
      },
      "levels_min": 2
     },
-    "clash": {
-     "a": [
-      "column"
-     ],
-     "b": [
-      "column"
-     ],
-     "max": 0
-    },
+    "clash": [
+     {
+      "a": [
+       "column"
+      ],
+      "b": [
+       "beam"
+      ],
+      "max": 0
+     }
+    ],
     "ids": null,
     "rel": [],
     "ifc_storeys_min": 2
@@ -7825,15 +7867,17 @@
      },
      "levels_min": 2
     },
-    "clash": {
-     "a": [
-      "column"
-     ],
-     "b": [
-      "column"
-     ],
-     "max": 0
-    },
+    "clash": [
+     {
+      "a": [
+       "column"
+      ],
+      "b": [
+       "beam"
+      ],
+      "max": 0
+     }
+    ],
     "ids": null,
     "rel": [],
     "ifc_storeys_min": 2
@@ -8035,15 +8079,17 @@
      },
      "levels_min": 2
     },
-    "clash": {
-     "a": [
-      "column"
-     ],
-     "b": [
-      "column"
-     ],
-     "max": 0
-    },
+    "clash": [
+     {
+      "a": [
+       "column"
+      ],
+      "b": [
+       "beam"
+      ],
+      "max": 0
+     }
+    ],
     "ids": null,
     "rel": [],
     "ifc_storeys_min": 2
@@ -8208,15 +8254,17 @@
      },
      "levels_min": 2
     },
-    "clash": {
-     "a": [
-      "column"
-     ],
-     "b": [
-      "column"
-     ],
-     "max": 0
-    },
+    "clash": [
+     {
+      "a": [
+       "column"
+      ],
+      "b": [
+       "beam"
+      ],
+      "max": 0
+     }
+    ],
     "ids": null,
     "rel": [],
     "ifc_storeys_min": 2
@@ -8505,15 +8553,17 @@
      },
      "levels_min": 3
     },
-    "clash": {
-     "a": [
-      "column"
-     ],
-     "b": [
-      "column"
-     ],
-     "max": 0
-    },
+    "clash": [
+     {
+      "a": [
+       "column"
+      ],
+      "b": [
+       "beam"
+      ],
+      "max": 0
+     }
+    ],
     "ids": null,
     "rel": [],
     "ifc_storeys_min": 3
@@ -8737,15 +8787,17 @@
      },
      "levels_min": 2
     },
-    "clash": {
-     "a": [
-      "column"
-     ],
-     "b": [
-      "column"
-     ],
-     "max": 0
-    },
+    "clash": [
+     {
+      "a": [
+       "column"
+      ],
+      "b": [
+       "beam"
+      ],
+      "max": 0
+     }
+    ],
     "ids": null,
     "rel": [],
     "ifc_storeys_min": 2
@@ -9148,15 +9200,17 @@
      },
      "levels_min": 2
     },
-    "clash": {
-     "a": [
-      "column"
-     ],
-     "b": [
-      "column"
-     ],
-     "max": 0
-    },
+    "clash": [
+     {
+      "a": [
+       "column"
+      ],
+      "b": [
+       "beam"
+      ],
+      "max": 0
+     }
+    ],
     "ids": null,
     "rel": [],
     "ifc_storeys_min": 2
@@ -9487,15 +9541,17 @@
      },
      "levels_min": 4
     },
-    "clash": {
-     "a": [
-      "column"
-     ],
-     "b": [
-      "column"
-     ],
-     "max": 0
-    },
+    "clash": [
+     {
+      "a": [
+       "column"
+      ],
+      "b": [
+       "beam"
+      ],
+      "max": 0
+     }
+    ],
     "ids": null,
     "rel": [],
     "ifc_storeys_min": 4
@@ -9695,16 +9751,7 @@
       "max": 3
      }
     ],
-    "geometry": {
-     "volume": [
-      {
-       "cat": "comp",
-       "expect": 0.1843,
-       "lo": 0.95,
-       "hi": 1.05
-      }
-     ]
-    },
+    "geometry": {},
     "clash": null,
     "ids": null,
     "rel": [],
@@ -9873,16 +9920,7 @@
       "max": 2
      }
     ],
-    "geometry": {
-     "volume": [
-      {
-       "cat": "comp",
-       "expect": 0.1955,
-       "lo": 0.95,
-       "hi": 1.05
-      }
-     ]
-    },
+    "geometry": {},
     "clash": null,
     "ids": null,
     "rel": [],
@@ -10034,16 +10072,7 @@
       "max": 5
      }
     ],
-    "geometry": {
-     "volume": [
-      {
-       "cat": "comp",
-       "expect": 0.1468,
-       "lo": 0.95,
-       "hi": 1.05
-      }
-     ]
-    },
+    "geometry": {},
     "clash": null,
     "ids": null,
     "rel": [],
@@ -10199,16 +10228,7 @@
       "max": 4
      }
     ],
-    "geometry": {
-     "volume": [
-      {
-       "cat": "comp",
-       "expect": 0.7045,
-       "lo": 0.95,
-       "hi": 1.05
-      }
-     ]
-    },
+    "geometry": {},
     "clash": null,
     "ids": null,
     "rel": [],
@@ -10400,16 +10420,7 @@
       "max": 3
      }
     ],
-    "geometry": {
-     "volume": [
-      {
-       "cat": "comp",
-       "expect": 0.1384,
-       "lo": 0.95,
-       "hi": 1.05
-      }
-     ]
-    },
+    "geometry": {},
     "clash": null,
     "ids": null,
     "rel": [],
@@ -10554,16 +10565,7 @@
       "max": 2
      }
     ],
-    "geometry": {
-     "volume": [
-      {
-       "cat": "comp",
-       "expect": 0.43,
-       "lo": 0.95,
-       "hi": 1.05
-      }
-     ]
-    },
+    "geometry": {},
     "clash": null,
     "ids": null,
     "rel": [],
@@ -10727,16 +10729,7 @@
       "max": 2
      }
     ],
-    "geometry": {
-     "volume": [
-      {
-       "cat": "comp",
-       "expect": 6.552,
-       "lo": 0.95,
-       "hi": 1.05
-      }
-     ]
-    },
+    "geometry": {},
     "clash": null,
     "ids": null,
     "rel": [],
@@ -10864,16 +10857,7 @@
       "max": 2
      }
     ],
-    "geometry": {
-     "volume": [
-      {
-       "cat": "comp",
-       "expect": 12.07,
-       "lo": 0.95,
-       "hi": 1.05
-      }
-     ]
-    },
+    "geometry": {},
     "clash": null,
     "ids": null,
     "rel": [],

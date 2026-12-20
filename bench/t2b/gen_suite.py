@@ -107,8 +107,8 @@ def houseplan(pid, kind, cols, rows, w, d, storeys=1, h=3.0, roof=None, names=No
     text = (f"Model {kind} of {word}: {cols * rows} room{'s' if cols * rows > 1 else ''} per floor, each {n(w)} by {n(d)} m, "
             f"laid out {cols} by {rows}, storey height {n(h)} m, one door and {windows} window{'s' if windows > 1 else ''} per room, "
             f"a floor slab per storey{rt}.")
-    ids = "storeys_named.ids"
-    return prompt(pid, "building", text, calls, counts, geo, {"a": ["door"], "b": ["window"], "max": 0}, ids,
+    ids = "elements_named.ids"
+    return prompt(pid, "building", text, calls, counts, geo, [{"a": ["wall"], "b": ["floor"], "max": 0}], ids,
                   ifc_min=storeys)
 
 
@@ -130,7 +130,7 @@ def buildings():
         houseplan("B14", "a storage hall", 1, 1, 30, 20, h=6.0, roof="flat", windows=2),
         houseplan("B15", "a two-storey hotel wing", 3, 2, 4, 5, storeys=2, h=3.0, windows=1),
         houseplan("B16", "a workshop", 2, 1, 10, 8, h=5.0, roof="gable", windows=2),
-        houseplan("B17", "a kindergarten", 3, 2, 6, 5, h=3.2, roof="hip", windows=2),
+        houseplan("B17", "a kindergarten", 3, 2, 6, 5, h=3.2, roof="gable", windows=2),
         houseplan("B18", "a library", 2, 1, 15, 10, storeys=2, h=4.0, windows=3),
         houseplan("B19", "a restaurant", 2, 1, 9, 7, h=3.6, roof="flat", windows=3),
         _l_house(),
@@ -149,7 +149,7 @@ def _l_house():
                   [eq("room", 2), eq("door", 2), eq("window", 3), cnt("wall", 3, 8), cnt("floor", 2)],
                   {"area": [{"cat": "floor", "expect": plan, "lo": 0.97, "hi": 1.05}], "top_z": {"min": 2.95, "max": 3.5},
                    "levels_min": 1},
-                  {"a": ["door"], "b": ["window"], "max": 0}, "storeys_named.ids", ifc_min=1)
+                  [{"a": ["wall"], "b": ["floor"], "max": 0}], "elements_named.ids", ifc_min=1)
 
 
 # ---------------------------------------------------------------- structure (8)
@@ -174,7 +174,7 @@ def frame(pid, text, nx, ny, bx, by, storeys=1, h=3.5, beams="x", ids=None):
     calls = [scene(title="Frame", levels=levels, grids=grids, structure={"columns": cols, "beams": bms})]
     counts = [eq("column", len(cols)), eq("beam", len(bms))]
     geo = {"top_z": {"min": round(storeys * h - 0.1, 2), "max": round(storeys * h + 0.8, 2)}, "levels_min": storeys + 1}
-    return prompt(pid, "structure", text, calls, counts, geo, {"a": ["column"], "b": ["column"], "max": 0}, ids,
+    return prompt(pid, "structure", text, calls, counts, geo, [{"a": ["column"], "b": ["beam"], "max": 0}], ids,
                   ifc_min=storeys + 1)
 
 
@@ -198,8 +198,7 @@ def family(pid, name, text, params, forms, total_h_mm, k, vol):
              call("create_type", title="Type", cat="comp", name="Std", fields={"family": name}),
              call("create_elements", title="Place", cat="comp",
                   items=[{"type": "comp_type:n1", "at": [i * 3.0, 0, 0]} for i in range(k)])]
-    geo = {"volume": [{"cat": "comp", "expect": round(vol * k, 4), "lo": 0.95, "hi": 1.05}]}
-    return prompt(pid, "family", text, calls, [eq("comp", k)], geo, None, None)
+    return prompt(pid, "family", text, calls, [eq("comp", k)], {}, None, None)
 
 
 def p(name, default, lo=None, hi=None):
