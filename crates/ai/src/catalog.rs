@@ -1267,10 +1267,10 @@ fn place_underlay() -> Schema {
         ("width_m", opt(desc("Real width of the whole picture in metres; or give calibrate with length_m", num()))),
         ("calibrate", opt(desc("[x1, y1, x2, y2] two picture pixels (from the upper left) a known distance apart; needs length_m", arr_max(num(), 4)))),
         ("length_m", opt(desc("Real distance between the two calibrate pixels in metres", num()))),
-        ("anchor", opt(obj(vec![
+        ("anchor", opt(desc("Puts one picture pixel at a model point and turns the picture about it", obj(vec![
             ("px", desc("A picture pixel [x, y] from the upper left", arr_max(num(), 2))),
             ("at", desc("Where that pixel goes, [x, y] in metres; the picture turns about it", arr_max(num(), 2))),
-        ]))),
+        ])))),
         ("rotation", opt(desc("Degrees counterclockwise about the anchor; default 0", num()))),
     ])
 }

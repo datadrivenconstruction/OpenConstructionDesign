@@ -11254,6 +11254,7 @@
         "properties": {
           "anchor": {
             "additionalProperties": false,
+            "description": "Puts one picture pixel at a model point and turns the picture about it",
             "properties": {
               "at": {
                 "description": "Where that pixel goes, [x, y] in metres; the picture turns about it",
