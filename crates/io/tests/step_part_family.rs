@@ -192,7 +192,24 @@ fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
             .map(|[a, b, c]| a.dot(b.cross(c)) / 6.0)
             .sum();
         let (du, dv) = max_steps(&src, kind);
-        let low = want * sinc(du) * sinc(dv);
+        let low = if matches!(kind, Kind::Sphere) {
+            // lat-lon polyhedron with the coarsest steps: frustum bands times the n-gon factor
+            let bands = (PI / dv).ceil() as usize;
+            let step = PI / bands as f64;
+            let rev: f64 = (0..bands)
+                .map(|k| {
+                    let p1 = -PI / 2.0 + k as f64 * step;
+                    let p2 = p1 + step;
+                    let (r1, r2) = (p1.cos(), p2.cos());
+                    PI * (p2.sin() - p1.sin()) * (r1 * r1 + r1 * r2 + r2 * r2) / 3.0
+                })
+                .sum();
+            let tau = std::f64::consts::TAU;
+            let n = (tau / du).ceil();
+            want * rev / (4.0 / 3.0 * PI) * (n / tau * (tau / n).sin())
+        } else {
+            want * sinc(du) * sinc(dv)
+        };
         let high = if matches!(kind, Kind::Torus) { want * (1.0 + (1.0 - sinc(du) * sinc(dv))) } else { want * (1.0 + 1e-9) };
         if !(v >= low * (1.0 - 1e-9) && v <= high) {
             misses.push(format!("{file}: volume {v} outside {low}..{high} (steps {du:.4} {dv:.4} rad, true {want})"));
