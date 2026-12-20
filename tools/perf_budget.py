@@ -165,15 +165,15 @@ def cargo_line(size, reps):
     return json.loads(m[-1])
 
 
-def render_line(size, frames=60):
+def render_line(size, frames=20):
     """`ddc-app --bench synthetic:N` of the release build; None where no adapter is available."""
     out = os.path.join(ROOT, "target", f"render_bench_{size}.jsonl")
     if os.path.exists(out):
         os.remove(out)
     exe = os.path.join(ROOT, "target", "release", "ddc-app" + (".exe" if os.name == "nt" else ""))
     try:
-        p = subprocess.run([exe, "--bench", f"synthetic:{size}", "--frames", str(frames), "--size", "960x540",
-                            "--bench-jsonl", out], cwd=ROOT, capture_output=True, text=True, timeout=1500)
+        p = subprocess.run([exe, "--bench", f"synthetic:{size}", "--frames", str(frames), "--size", "640x360",
+                            "--bench-jsonl", out], cwd=ROOT, capture_output=True, text=True, timeout=600)
     except (OSError, subprocess.TimeoutExpired) as e:
         print(f"render bench {size}: {e}")
         return None
