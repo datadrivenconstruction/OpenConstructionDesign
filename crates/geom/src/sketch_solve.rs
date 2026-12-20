@@ -923,7 +923,11 @@ mod tests {
         s.add(6, Geo::Dist(0, 1, 2.0));
         let r = drag(&s, 0, [5.0, 5.0], &Options::default());
         assert!(near(r.pts[0], [0.0, 0.0]), "Fix must win: {:?}", r.pts[0]);
-        let r0 = drag(&s, 2, s.pts[2], &Options::default());
-        assert!(r0.converged);
+        // a solved sketch dragged by zero stays where it is
+        let mut solved = s.clone();
+        solved.pts = solve(&s, &Options::default()).pts;
+        let r0 = drag(&solved, 2, solved.pts[2], &Options::default());
+        assert!(r0.converged, "{r0:?}");
+        assert!(near(r0.pts[2], solved.pts[2]));
     }
 }
