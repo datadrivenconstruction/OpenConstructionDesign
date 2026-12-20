@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Nu este o lungime: {text}",
  "edit_status.seed.level": "Nivelul 1",
  "edit_status.seed.wt_masonry": "Zidărie 200",
- "edit_status.ed.opening_placed": "Deschiderea #{id} plasată",
+ "edit_status.ed.opening_placed": "{what} #{id}: plasare efectuată",
  "edit_status.ed.opening_not_placed": "Deschidere neplasată: {e}",
  "edit_status.ed.no_opening": "Nu există o astfel de deschidere",
  "edit_status.ed.no_host": "Deschiderea nu are perete",

@@ -1,0 +1,69 @@
+{
+ "id": "en1990-fi",
+ "base": "en1990-eu",
+ "title": "EN 1990 with the Finnish National Annex",
+ "countries": [
+  "fi"
+ ],
+ "status": "sourced, checked against the Swedish translation of the national annex (2007); current decree text pending",
+ "sources": {
+  "NA-FI": {
+   "title": "Decree of the Ministry of the Environment on applying SFS-EN 1990 in Finland (national annex)",
+   "url": "https://ym.fi/en/eurocodes"
+  },
+  "NA-FI-SV": {
+   "title": "Eurokoder, nationella val (Finnish national annex, Swedish translation), Ålands landskapsregering 2007",
+   "url": "https://www.regeringen.ax/sites/default/files/attachments/page/eurokoder-nationella-val-15-10-2007.pdf"
+  }
+ },
+ "params": {
+  "KFI": {
+   "default": 1.0,
+   "note": "consequence class factor: CC3 1.1, CC2 1.0, CC1 0.9",
+   "source": "NA-FI-SV",
+   "clause": "Tab A1.2(A)(FI)"
+  }
+ },
+ "psi": {
+  "snow": {
+   "v": [
+    0.7,
+    0.4,
+    0.2
+   ],
+   "source": "NA-FI-SV",
+   "clause": "Tab A1.1(FI), Tab 4.1(FI), sk < 2.75 kN/m2"
+  }
+ },
+ "drop_rules": [
+  "6.10",
+  "GEO-C"
+ ],
+ "rules_patch": {
+  "6.10a": {
+   "g": [
+    "1.35*KFI",
+    "0.9"
+   ],
+   "acc": null,
+   "source": "NA-FI-SV",
+   "clause": "Tab A1.2(B)(FI) note 1, permanent actions only: 1.35 KFI Gk,sup + 0.9 Gk,inf"
+  },
+  "6.10b": {
+   "g": [
+    "1.15*KFI",
+    "0.9"
+   ],
+   "lead": {
+    "f": "1.5*KFI"
+   },
+   "acc": {
+    "f": "1.5*KFI",
+    "psi": 0
+   },
+   "source": "NA-FI-SV",
+   "clause": "Tab A1.2(B)(FI) note 1: 1.15 KFI Gk,sup + 0.9 Gk,inf + 1.5 KFI Qk,1 + 1.5 KFI psi0 Qk,i"
+  }
+ },
+ "note": "snow psi for sk >= 2.75 kN/m2 is 0.7/0.5/0.2 (Tab 4.1(FI)): use a separate case category note; the two expressions of Tab A1.2(B)(FI) note 1 are both generated"
+}

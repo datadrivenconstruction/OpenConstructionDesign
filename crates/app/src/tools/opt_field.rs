@@ -145,6 +145,26 @@ fn theme(ui: &egui::Ui) -> std::sync::Arc<Theme> {
     ddc_ui::theme::of(ui.ctx())
 }
 
+/// Room a caption and its field of `w` points take on one line.
+fn pair_w(ui: &egui::Ui, th: &Theme, label: &str, w: f32) -> f32 {
+    let col = th.sem().text_secondary;
+    let g = ui.painter().layout_no_wrap(label.to_owned(), th.font(Role::Label), col);
+    g.size().x + ui.spacing().item_spacing.x + w
+}
+
+/// Starts a new line of a wrapping row when `need` points do not fit the rest of this one: a
+/// caption is never torn from its field, nor a list cut at the edge.
+fn fit(ui: &mut egui::Ui, need: f32) {
+    // in a wrapping row `available_width` is the whole row, not what is left of it
+    let left = ui.available_size_before_wrap().x;
+    let wrap = ui.layout().main_wrap;
+    if left < need && (!wrap || left < ui.max_rect().width() - 1.0) {
+        ui.end_row();
+        // a new row is as high as its first item: a caption would sit above its field's line
+        ui.set_row_height(ui.spacing().interact_size.y);
+    }
+}
+
 /// The caption in its own font on the line of the field text beside it: egui centres boxes, and
 /// the box of the smaller caption font reads off the field's line.
 fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
@@ -154,8 +174,11 @@ fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
     let off = |g: &egui::Galley| crate::ui_kit::x_mid(g) - g.size().y / 2.0;
     let dy = off(&line) - off(&g);
     let cut = g.elided;
-    let (r, resp) = ui.allocate_exact_size(g.size(), egui::Sense::hover());
-    ui.painter().galley(r.min + egui::vec2(0.0, dy), g, col);
+    // as high as the field: a row of any height centres both boxes on the same line
+    let h = g.size().y.max(th.control_h(ddc_ui::theme::ControlSize::Medium));
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(g.size().x, h), egui::Sense::hover());
+    let top = r.center().y - g.size().y / 2.0 + dy;
+    ui.painter().galley(egui::pos2(r.left(), top), g, col);
     if cut {
         resp.on_hover_text(text)
     } else {
@@ -170,6 +193,9 @@ pub fn len(ui: &mut egui::Ui, label: &str, v: &mut f64, range: (f64, f64), u: Un
     let th = theme(ui);
     let th: &Theme = &th;
     let ru = crate::ui_is_ru();
+    let unit = unit_text(u, ru);
+    let need = pair_w(ui, th, label, len_w(&unit));
+    fit(ui, need);
     let lr = caption(ui, th, label);
     let buf_id = ui.id().with(("ux50b.len.buf", label));
     let stored = ui.data(|d| d.get_temp::<String>(buf_id));
@@ -180,7 +206,6 @@ pub fn len(ui: &mut egui::Ui, label: &str, v: &mut f64, range: (f64, f64), u: Un
         .as_deref()
         .and_then(|s| from_display(s, u, range).err());
     let reason = crate::tr_lang(ru, bad.unwrap_or(Reject::NotLength).key(), &[]);
-    let unit = unit_text(u, ru);
     let out = TextField::new(&mut text)
         .id_salt(("ux50b.len", label))
         .labelled_by(lr.id, label)
@@ -218,6 +243,8 @@ fn number(
 ) -> bool {
     let th = theme(ui);
     let th: &Theme = &th;
+    let need = pair_w(ui, th, label, field_w());
+    fit(ui, need);
     let lr = caption(ui, th, label);
     let before = *v;
     let mut f = widgets::NumberField::new(("ux50b.num", label), v, nf(crate::ui_is_ru()))
@@ -286,12 +313,13 @@ pub fn pick(
 ) -> egui::Response {
     let th = theme(ui);
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-    let w = if narrow { Some(NARROW_W) } else { None };
-    // a closed list keeps its width: in a wrapping row it starts a new line instead of running past the edge
-    if ui.available_width() < w.unwrap_or(control::DROPDOWN_W) {
-        ui.end_row();
-    }
-    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, w)
+    let asked = if narrow { NARROW_W } else { control::DROPDOWN_W };
+    // the width the closed list takes for its longest item (grown up to half again, as the kit
+    // does): in a wrapping row it starts a new line instead of running past the edge
+    let room = ui.available_width().max(asked);
+    let w = widgets::field::dropdown_want(ui, &th, &refs, asked).min((asked * 1.5).min(room));
+    fit(ui, w);
+    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, narrow.then_some(NARROW_W))
 }
 
 /// Dropdown of the tool's types: wide enough for its longest name whole (a steel truss reads
@@ -301,9 +329,7 @@ pub fn pick_type(ui: &mut egui::Ui, salt: &str, sel: &mut usize, items: &[String
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     // the closed control also spends its padding and the arrow beside the text
     let w = (widgets::field::dropdown_want(ui, &th, &refs, control::DROPDOWN_W) + 2.0 * space::SM).min(260.0);
-    if ui.available_width() < w {
-        ui.end_row();
-    }
+    fit(ui, w);
     widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, Some(w))
 }
 

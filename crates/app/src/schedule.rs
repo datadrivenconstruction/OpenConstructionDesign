@@ -105,6 +105,10 @@ impl Cat {
     pub fn basic(self) -> bool {
         self.index() < 7
     }
+    /// The table lists the elements of one level; terrain, grids and reference planes have none.
+    pub fn of_level(self) -> bool {
+        !matches!(self, Cat::Topography | Cat::Grids | Cat::RefPlanes)
+    }
     /// Model table of rows (phases, project parameters); panels have no row of their own.
     pub fn table(self) -> Option<&'static str> {
         Some(match self {
@@ -989,11 +993,18 @@ pub fn order(tb: &Table, filters: &[String], sort: Option<(usize, bool)>, u: Uni
 /// Integer reference columns (number, wall, curtain wall): not quantities, not summed.
 const REFS: [&str; 3] = ["id", "wall", "cw"];
 
+/// Sizes and offsets of one element: a sum of widths, heights or thicknesses says nothing, unlike
+/// a sum of lengths, perimeters, areas or volumes.
+const SIZES: [&str; 9] = ["h", "th", "w", "sill", "along", "top", "base", "riser", "tread"];
+
+fn additive(c: &Col) -> bool {
+    c.kind.summed() && !REFS.contains(&c.key.as_str()) && !(c.kind == Kind::Len && SIZES.contains(&c.key.as_str()))
+}
+
 /// Sum of column `j` over `rows`: `None` if the column is not additive; NaN if a value
 /// is a formula error ("#..."), so the total shows "#" rather than a sum that omits it.
 pub fn sum_col(tb: &Table, rows: &[u32], j: usize) -> Option<f64> {
-    let c = &tb.cols[j];
-    if !c.kind.summed() || REFS.contains(&c.key.as_str()) {
+    if !additive(&tb.cols[j]) {
         return None;
     }
     let mut s = 0.0;
@@ -1092,7 +1103,7 @@ impl Partial {
 /// With no value at all it is `0 of m`: a bare 0 would read as a measured quantity.
 pub fn partial(tb: &Table, rows: &[u32], j: usize) -> Option<Partial> {
     let c = &tb.cols[j];
-    if !c.kind.summed() || REFS.contains(&c.key.as_str()) {
+    if !additive(c) {
         return None;
     }
     let ids: Vec<i64> = rows
@@ -1468,6 +1479,43 @@ mod tests {
     }
 
     #[test]
+    fn a_raft_schedule_has_a_weight_column_from_its_parts() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let l = e.model.add_level("L0", 0.0).unwrap();
+        e.level = l;
+        let raft = e
+            .model
+            .add_raft(&ddc_model::RaftSpec {
+                level: l,
+                ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 5.0), (0.0, 5.0)],
+                thickness: 0.4,
+                edge_width: 0.0,
+                edge_depth: 0.0,
+                top_offset: 0.0,
+                material: "Concrete".into(),
+            })
+            .unwrap();
+        let mut s = e.model.material("Concrete").unwrap().spec;
+        s.density = Some(2400.0);
+        e.model.set_material("Concrete", &s).unwrap();
+        e.reload().unwrap();
+        let tb = build_in(&e, Cat::Rafts, Lang::En);
+        let kg = tb.cols.iter().position(|c| c.key == "kg").expect("weight column");
+        let vol = tb.cols.iter().position(|c| c.key == "vol").unwrap();
+        let r = tb.rows.iter().find(|r| r.id == raft).expect("the raft row");
+        let (Val::N(m), Val::N(v)) = (&r.vals[kg], &r.vals[vol]) else { panic!("{:?}", r.vals) };
+        assert!(*v > 11.0 && (m - v * 2400.0).abs() < 1e-6, "{m} kg for {v} m3");
+        // a material without a density leaves the cell blank, not zero
+        let mut s = e.model.material("Concrete").unwrap().spec;
+        s.density = None;
+        e.model.set_material("Concrete", &s).unwrap();
+        e.reload().unwrap();
+        let tb = build_in(&e, Cat::Rafts, Lang::En);
+        let r = tb.rows.iter().find(|r| r.id == raft).unwrap();
+        assert!(matches!(&r.vals[kg], Val::T(t) if t.is_empty()), "{:?}", r.vals);
+    }
+
+    #[test]
     fn walls_table_edit_sort_filter_totals_undo() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
@@ -1484,6 +1532,10 @@ mod tests {
         assert_eq!(order(&tb, &f, None, Units::Metric).len(), 2);
         let tot = totals(&tb, &order(&tb, &[], None, Units::Metric));
         assert!((tot[len].unwrap() - 20.0).abs() < 1e-9);
+        // heights and thicknesses are sizes of one wall: no sum of them
+        for k in ["h", "th"] {
+            assert_eq!(tot[tb.cols.iter().position(|c| c.key == k).unwrap()], None, "{k}");
+        }
         // length edit: a single operation, Ctrl+Z reverts it
         let r = ord[0] as usize;
         apply_edit(&mut e, &tb, r, len, "7 000");

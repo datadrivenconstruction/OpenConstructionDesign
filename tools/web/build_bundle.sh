@@ -61,6 +61,7 @@ else
 fi
 
 sed "s/__VERSION__/$version/" "$WEB/entry.js" > "$STAGE/ddc-editor.js"
+cp "$WEB/share.js" "$WEB/ifc_worker.js" "$STAGE/"  # share link + open own IFC (demo/viewer pages)
 "$PY" "$WEB/bundle_manifest.py" assets "$STAGE" --ui "$ROOT/crates/ui"
 "$PY" "$WEB/bundle_manifest.py" write "$STAGE" --version "$version" --entry ddc-editor.js
 

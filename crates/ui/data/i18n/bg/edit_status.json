@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Не е дължина: {text}",
  "edit_status.seed.level": "Ниво 1",
  "edit_status.seed.wt_masonry": "Зидария 200",
- "edit_status.ed.opening_placed": "Отвор #{id} е поставен",
+ "edit_status.ed.opening_placed": "{what} #{id}: поставено",
  "edit_status.ed.opening_not_placed": "Отворът не е поставен: {e}",
  "edit_status.ed.no_opening": "Няма такъв отвор",
  "edit_status.ed.no_host": "Отворът няма стена",

@@ -1,7 +1,7 @@
 {
  "schv.browser": "Nomenclatures",
  "schv.new": "+ Nouvelle nomenclature",
- "schv.new_tip": "Enregistrer l’onglet ouvert comme nomenclature du projet",
+ "schv.new_tip": "Choisissez une catégorie : sa nomenclature s'ouvre dans le tableau et reste dans le projet",
  "schv.row_tip": "Cliquer pour ouvrir · glisser sur une feuille pour placer",
  "schv.default": "Nomenclature",
  "schv.gone": "Cette nomenclature n’est plus dans le projet",

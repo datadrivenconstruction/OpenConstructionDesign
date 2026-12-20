@@ -1,7 +1,7 @@
 {
  "schv.browser": "Zestawienia",
  "schv.new": "+ Nowe zestawienie",
- "schv.new_tip": "Zapisz otwartą kartę tabeli jako zestawienie projektu",
+ "schv.new_tip": "Wybierz kategorię: jej zestawienie otworzy się w tabeli i zostanie w projekcie",
  "schv.row_tip": "Kliknij, aby otworzyć · przeciągnij na arkusz, aby umieścić",
  "schv.default": "Zestawienie",
  "schv.gone": "Tego zestawienia nie ma już w projekcie",

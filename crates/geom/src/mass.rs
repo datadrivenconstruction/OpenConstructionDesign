@@ -607,6 +607,20 @@ pub fn swept_blend_ids(p0: &[V2], p1: &[V2], ids: &[u32], path: &[V3]) -> R<Body
     ))
 }
 
+/// Side tags of `bands` × `n` loft facets in the free field `2..=MAX_LOCAL`: one per facet while
+/// they fit, else runs of neighbouring facets share a tag (one curved surface piece).
+fn compact_locals(bands: usize, n: usize) -> Vec<Vec<u32>> {
+    let room = (MAX_LOCAL - 1) as usize;
+    let total = (bands * n).max(1);
+    (0..bands)
+        .map(|s| {
+            (0..n)
+                .map(|j| 2 + ((s * n + j) * room.min(total) / total) as u32)
+                .collect()
+        })
+        .collect()
+}
+
 /// Loft between horizontal sections at elevations (outline, z), bottom to top. With differing vertex
 /// counts, shorter rings are padded by splitting edges (corners preserved), and start vertices
 /// are aligned for minimal twist.
@@ -656,7 +670,7 @@ pub fn blend_ids(sections: &[(Vec<V2>, f64)], ids: &[Vec<u32>]) -> R<Body> {
         rings[i].rotate_left(k);
         subs[i].rotate_left(k);
     }
-    let locals = subs
+    let stable = subs
         .iter()
         .zip(&all)
         .map(|(sb, ids)| {
@@ -664,7 +678,12 @@ pub fn blend_ids(sections: &[(Vec<V2>, f64)], ids: &[Vec<u32>]) -> R<Body> {
                 .map(|&(e, s)| sub_local(ids[e], s))
                 .collect::<R<Vec<u32>>>()
         })
-        .collect::<R<Vec<Vec<u32>>>>()?;
+        .collect::<R<Vec<Vec<u32>>>>();
+    // default ids of many dense sections overflow the tag field: number the side facets densely
+    let locals = match stable {
+        Err(_) if ids.is_empty() => compact_locals(sections.len() - 1, n),
+        r => r?,
+    };
     let r3: Vec<Vec<V3>> = rings
         .iter()
         .zip(sections)

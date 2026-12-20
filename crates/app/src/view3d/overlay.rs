@@ -196,22 +196,17 @@ pub fn show(
         let (num, unit_key) = walk_text(speed, v.nav.units, ru);
         let text = format!("{} · {}", v.nav.t(key), v.nav.t("v3d.walk.speed"));
         let unit = v.nav.t(unit_key).to_owned();
-        let r = egui::Area::new(id.with("v3d_walk"))
-            .order(ddc_ui::z::Z::Canvas.order())
-            .pivot(egui::Align2::CENTER_BOTTOM)
-            .fixed_pos(rect.center_bottom() + egui::vec2(0.0, -space::MD))
-            .interactable(false)
-            .show(&ctx, |ui| {
-                frame(v.dark).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = space::XS;
-                        ui.label(text);
-                        ui.strong(num);
-                        ui.weak(unit);
-                    })
+        let at = rect.center_bottom() + egui::vec2(0.0, -space::MD);
+        ddc_ui::z::on_view(&ctx, id.with("v3d_walk"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+            frame(v.dark).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = space::XS;
+                    ui.label(text);
+                    ui.strong(num);
+                    ui.weak(unit);
                 })
             });
-        rects.push(r.response.rect);
+        });
         // crosshair
         let c = rect.center();
         let col = crate::overlay::pal(v.dark).selection;
@@ -281,14 +276,12 @@ pub fn show(
             let text = v.nav.t("v3d.hint.nav").to_owned();
             let hint_id = id.with("v3d_hint");
             let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
-            let size = ctx.memory(|m| m.area_rect(hint_id)).map(|r| r.size());
-            let r = egui::Area::new(hint_id)
-                .order(ddc_ui::z::Z::Canvas.order())
-                .pivot(egui::Align2::CENTER_BOTTOM)
-                .fixed_pos(egui::pos2(rect.center().x, hint_clear(base, rect.center().x, size, box_rect)))
-                .interactable(false)
-                .show(&ctx, |ui| frame(v.dark).show(ui, |ui| ui.label(text)));
-            ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r.response.rect)));
+            let size = ddc_ui::z::on_view_rect(&ctx, hint_id).map(|r| r.size());
+            let at = egui::pos2(rect.center().x, hint_clear(base, rect.center().x, size, box_rect));
+            let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+                frame(v.dark).show(ui, |ui| ui.label(text));
+            });
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
         }
     }
 

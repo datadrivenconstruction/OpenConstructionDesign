@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Không phải chiều dài: {text}",
  "edit_status.seed.level": "Cao độ 1",
  "edit_status.seed.wt_masonry": "Xây gạch 200",
- "edit_status.ed.opening_placed": "Đã đặt lỗ mở #{id}",
+ "edit_status.ed.opening_placed": "{what} #{id}: đã đặt",
  "edit_status.ed.opening_not_placed": "Chưa đặt lỗ mở: {e}",
  "edit_status.ed.no_opening": "Không có lỗ mở như vậy",
  "edit_status.ed.no_host": "Lỗ mở không có tường",

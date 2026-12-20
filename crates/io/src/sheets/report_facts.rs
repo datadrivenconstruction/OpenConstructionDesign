@@ -350,6 +350,33 @@ fn structure(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
     Ok(out)
 }
 
+/// Stored load combinations, `1.35 G + 1.5 Q`, with their rule; never read as checked.
+fn combos(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
+    let terms = f.rows(
+        "SELECT t.combo, t.factor, l.name FROM load_combo_term t JOIN load_case l ON l.id=t.lcase \
+         ORDER BY t.combo, t.lcase",
+    )?;
+    let check = f.t("combo.report.check");
+    let mut out = vec![];
+    for r in f.rows("SELECT id, name, state, rule FROM load_combo ORDER BY id")? {
+        let id = int(&r, 0);
+        let sum: Vec<String> = terms
+            .iter()
+            .filter(|t| int(t, 0) == id)
+            .map(|t| format!("{} {}", real(t, 1), txt(t, 2)))
+            .collect();
+        let mut v = sum.join(" + ");
+        let rule = txt(&r, 3);
+        if !rule.is_empty() {
+            v.push_str(&format!("; {}", f.t("combo.report.rule").replace("{rule}", &rule)));
+        }
+        v.push_str(&format!("; {check}"));
+        let label = format!("{} {} ({})", f.t("combo.report.label"), txt(&r, 1), f.t(&format!("combo.state.{}", txt(&r, 2))));
+        out.push(Row { id: format!("{prefix}.combo.{id}"), label, fact: Fact::Known(v), cells: vec![] });
+    }
+    Ok(out)
+}
+
 fn services(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
     let mut out = vec![];
     for r in f.rows(SERVICES)? {
@@ -578,6 +605,7 @@ pub(super) fn description(f: &Facts) -> Result<Sections, SheetError> {
     if stru.is_empty() {
         stru.push(f.asked("structure.system", f.t("doctext.bearing")));
     }
+    stru.extend(combos(f, "structure")?);
     stru.push(f.prop("structure.strength", "doctext.strength", "'col','beam','member_type','wall_type'", STRENGTH)?);
     stru.push(f.asked("structure.loads", f.t("doctext.loads")));
     stru.extend(f.modal_rows("structure")?);

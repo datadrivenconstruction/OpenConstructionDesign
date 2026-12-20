@@ -452,3 +452,35 @@ fn a_level_renamed_to_a_case_variant_touches_the_item() {
     let c = plan_of(&s).items[0].conflict.clone().unwrap_or_default();
     assert!(c.contains("plan_conflict") && c.contains(&format!("level:{l1}")), "{c}");
 }
+
+/// A spatial query answers one frozen set of all its hits, past the 100-row page: one delete
+/// targets the whole box.
+#[test]
+fn a_spatial_query_set_holds_every_hit() {
+    let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
+    let l = ed.level;
+    for i in 0..195 {
+        add_wall(&mut ed, l, (0.0, i as f64), (4.0, i as f64));
+    }
+    for i in 0..30 {
+        add_wall(&mut ed, l, (50.0, i as f64), (54.0, i as f64));
+    }
+    let boxq = json!({"intersects": {"box": {"min": [-1, -1, -1], "max": [5, 200, 10]}}, "limit": 100});
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![
+            tool("query_spatial", boxq),
+            tool("delete_elements", json!({"title": "Clear the box", "target": {"set": "s1"}})),
+        ],
+    );
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    let q = parsed(&results[0].0);
+    assert_eq!(q["total"], json!(195), "{q}");
+    assert_eq!(q["set"], json!("s1"), "{q}");
+    s.allow_large(true);
+    assert!(s.wait_idle(&mut ed, WAIT));
+    apply_and_check(&mut s, &mut ed);
+    let left: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap();
+    assert_eq!(left, 30);
+}

@@ -189,7 +189,7 @@ fn mixed_scripts_survive_pdf_text_extraction() {
 fn compression_shrinks_10k_sheet_3x() {
     let sh = a1(10_000);
     let packed = export_pdf(&[sh.clone()]).unwrap().len();
-    let raw = writer::content(&sh, None).len();
+    let raw = writer::content(&sh, None, &[]).len();
     println!("content raw {raw}, pdf {packed}");
     assert!(raw >= 3 * packed, "raw {raw} packed {packed}");
 }
@@ -328,6 +328,8 @@ struct Extracted {
     texts: Vec<String>,
     by_glyph: Vec<String>,
     notdef: usize,
+    /// Glyphs drawn in all.
+    glyphs: usize,
 }
 
 fn extract(pdf: &[u8]) -> Extracted {
@@ -348,7 +350,7 @@ fn extract(pdf: &[u8]) -> Extracted {
             m
         })
         .collect();
-    let mut out = Extracted { texts: vec![], by_glyph: vec![], notdef: 0 };
+    let mut out = Extracted { texts: vec![], by_glyph: vec![], notdef: 0, glyphs: 0 };
     for content in st.iter().map(utf).filter(|s| s.contains(" Tj")) {
         let (mut font, mut actual_next) = (0usize, false);
         let (mut actual, mut cur): (Option<String>, String) = (None, String::new());
@@ -371,6 +373,7 @@ fn extract(pdf: &[u8]) -> Extracted {
                 } else {
                     for c in units {
                         out.notdef += (c == 0) as usize;
+                        out.glyphs += 1;
                         cur.push_str(maps[font].get(&c).map_or("\u{fffd}", |s| s.as_str()));
                     }
                 }
@@ -402,6 +405,42 @@ fn arabic_is_shaped_and_copies_as_its_logical_text() {
     let e = exported_text(AR_OFFICE);
     let drawn: Vec<char> = e.by_glyph[0].chars().collect();
     assert_eq!(drawn.first(), AR_OFFICE.chars().last().as_ref());
+}
+
+#[test]
+fn hindi_conjuncts_and_vowel_signs_are_shaped() {
+    // na + ka-virama-sha (a conjunct) + aa: three glyphs, not five letters side by side
+    let text = "\u{928}\u{915}\u{94D}\u{936}\u{93E}";
+    let e = exported_text(text);
+    assert_eq!(e.notdef, 0, "a letter without a glyph: {text}");
+    assert_eq!(e.texts, [text], "copied text");
+    assert!(e.glyphs < text.chars().count(), "joined: {} glyphs for {} letters", e.glyphs, text.chars().count());
+    let e = exported_text("\u{915}\u{93F}\u{924}\u{93E}\u{92C} 12");
+    assert_eq!((e.notdef, e.texts.len()), (0, 1));
+    // the sign of ki goes before ka: drawn first, the text of the pair stays in logical order
+    let e = exported_text("\u{915}\u{93F}");
+    assert_eq!(e.texts, ["\u{915}\u{93F}"]);
+}
+
+#[test]
+fn right_to_left_lines_copy_back_as_their_source() {
+    for text in [
+        "\u{5E9}\u{5DC}\u{5D5}\u{5DD} 123 abc",
+        "abc \u{5E9}\u{5DC}\u{5D5}\u{5DD} 12",
+        "(\u{5E9}\u{5DC}\u{5D5}\u{5DD}) \u{5D0} (\u{5D1})",
+        "\u{645}\u{646} 2020-01-10 \u{625}\u{644}\u{649} 2020-02-01",
+        "\u{644}\u{627} \u{627}\u{644}\u{644}\u{647} \u{628}\u{644}\u{627}",
+    ] {
+        let e = exported_text(text);
+        assert_eq!(e.notdef, 0, "{text}");
+        assert_eq!(e.texts, [text], "copied text of {text}");
+        // without ActualText the glyph texts still hold every letter of the line
+        let mut a: Vec<char> = e.by_glyph[0].chars().filter(|c| !c.is_whitespace()).collect();
+        let mut b: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+        a.sort_unstable();
+        b.sort_unstable();
+        assert_eq!(a, b, "glyph texts of {text}");
+    }
 }
 
 #[test]
@@ -445,6 +484,18 @@ fn every_script_in_one_sheet_stays_a_small_subset() {
     assert_eq!(e.texts, all);
     // glyphs of the used letters only: not the megabytes of the CJK faces
     assert!(pdf.len() < 400_000, "{}", pdf.len());
+}
+
+#[test]
+fn a_book_page_in_hindi_extracts_back() {
+    let hi = "\u{928}\u{915}\u{94D}\u{936}\u{93E} \u{915}\u{93F}\u{924}\u{93E}\u{92C}";
+    let mut book = PdfBook::new(Vec::new()).unwrap();
+    book.add_page(&text_sheet("Plan")).unwrap();
+    book.add_page(&text_sheet(hi)).unwrap();
+    book.add_page(&text_sheet(AR_FLOOR)).unwrap();
+    let e = extract(&book.finish().unwrap());
+    assert_eq!(e.notdef, 0);
+    assert_eq!(e.texts, ["Plan", hi, AR_FLOOR]);
 }
 
 #[test]

@@ -1,0 +1,189 @@
+{
+ "request": "Steel gusset plate 300 x 200 x 12 mm standing in the plane y 0 to 12 (x centred, z 0 to 200), its four corners cut off 20 x 20 mm. Six 22 mm holes in two rows of three, 100 mm apart, the first at x = -100, z = 50. In each an M20 bolt: a 30 mm hexagon head 13 mm thick on the -y face, a 20 mm shank to y = 37, and a 30 mm hexagon nut 16 mm thick on the +y face.",
+ "expect": {
+  "size": [
+   300,
+   50,
+   200
+  ],
+  "parts": {
+   "gusset": {
+    "count": 1,
+    "each": [
+     300,
+     12,
+     200
+    ],
+    "material": "steel"
+   },
+   "shank": {
+    "count": 6,
+    "each": [
+     20,
+     37,
+     20
+    ]
+   },
+   "head": {
+    "count": 6
+   },
+   "nut": {
+    "count": 6
+   }
+  },
+  "touch": [
+   [
+    "head",
+    "gusset"
+   ],
+   [
+    "nut",
+    "gusset"
+   ],
+   [
+    "shank",
+    "gusset"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Bolted gusset",
+  "category": "structural",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Gusset",
+    "extrude": {
+     "poly": [
+      [
+       -150,
+       20
+      ],
+      [
+       -130,
+       0
+      ],
+      [
+       130,
+       0
+      ],
+      [
+       150,
+       20
+      ],
+      [
+       150,
+       180
+      ],
+      [
+       130,
+       200
+      ],
+      [
+       -130,
+       200
+      ],
+      [
+       -150,
+       180
+      ]
+     ]
+    },
+    "z": [
+     0,
+     12
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "BoltHole",
+    "extrude": {
+     "circle": [
+      -100,
+      50,
+      11
+     ]
+    },
+    "z": [
+     -1,
+     13
+    ],
+    "void": true,
+    "cuts": [
+     "Gusset"
+    ],
+    "dir": "y",
+    "pattern": "array(3, 100mm, 0mm, 0mm) array(2, 0mm, 0mm, 100mm)"
+   },
+   {
+    "name": "Shank",
+    "extrude": {
+     "circle": [
+      -100,
+      50,
+      10
+     ]
+    },
+    "z": [
+     0,
+     37
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "array(3, 100mm, 0mm, 0mm) array(2, 0mm, 0mm, 100mm)"
+   },
+   {
+    "name": "Head",
+    "extrude": {
+     "ngon": [
+      -100,
+      50,
+      30,
+      6
+     ]
+    },
+    "z": [
+     -13,
+     0
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "array(3, 100mm, 0mm, 0mm) array(2, 0mm, 0mm, 100mm)"
+   },
+   {
+    "name": "Nut",
+    "extrude": {
+     "ngon": [
+      -100,
+      50,
+      30,
+      6
+     ]
+    },
+    "z": [
+     12,
+     28
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "array(3, 100mm, 0mm, 0mm) array(2, 0mm, 0mm, 100mm)"
+   }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
+  ]
+ }
+}

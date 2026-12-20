@@ -1,0 +1,294 @@
+{
+ "request": "Steel column base: an H column of 200 x 200 mm (flanges 15 mm thick facing +y and -y, web 9 mm) 1000 mm high stands on a 400 x 400 x 25 mm base plate centred at the origin on z = 0. Two triangular gussets 10 mm thick in the web plane (x = 0) stiffen the flanges on their outside: 90 mm out along y, 150 mm high. Four 24 mm anchor bolts on a 300 x 300 grid pass through 26 mm plate holes, 360 mm long from 300 mm below the plate to 60 mm above it; each has a hexagon nut 20 mm high on the plate. Column height is the parameter; 1200 mm as a second type.",
+ "expect": {
+  "size": [
+   400,
+   400,
+   1325
+  ],
+  "parts": {
+   "plate": {
+    "count": 1,
+    "each": [
+     25,
+     400,
+     400
+    ],
+    "material": "steel"
+   },
+   "flange": {
+    "count": 2,
+    "each": [
+     15,
+     200,
+     1000
+    ]
+   },
+   "web": {
+    "count": 1,
+    "each": [
+     9,
+     170,
+     1000
+    ]
+   },
+   "gusset": {
+    "count": 2,
+    "each": [
+     10,
+     90,
+     150
+    ]
+   },
+   "anchor": {
+    "count": 4,
+    "each": [
+     24,
+     24,
+     360
+    ],
+    "material": "galvanised"
+   },
+   "nut": {
+    "count": 4
+   }
+  },
+  "touch": [
+   [
+    "flange",
+    "plate"
+   ],
+   [
+    "web",
+    "flange"
+   ],
+   [
+    "gusset",
+    "flange"
+   ],
+   [
+    "nut",
+    "plate"
+   ],
+   [
+    "anchor",
+    "plate"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 1200
+    },
+    "size": [
+     400,
+     400,
+     1525
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Column base",
+  "category": "structural",
+  "host": "floor",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 1000,
+    "min": 500,
+    "max": 6000
+   },
+   {
+    "name": "B",
+    "type": "length",
+    "default": 200
+   },
+   {
+    "name": "Tf",
+    "type": "length",
+    "default": 15
+   },
+   {
+    "name": "Tw",
+    "type": "length",
+    "default": 9
+   },
+   {
+    "name": "Plate",
+    "type": "length",
+    "default": 400
+   },
+   {
+    "name": "PlateT",
+    "type": "length",
+    "default": 25
+   },
+   {
+    "name": "Pitch",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "BoltD",
+    "type": "length",
+    "default": 24
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "S355 steel"
+   },
+   {
+    "name": "Galv",
+    "type": "material",
+    "default": "Galvanised steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Plate",
+    "extrude": {
+     "rect": [
+      "-Plate/2",
+      "-Plate/2",
+      "Plate/2",
+      "Plate/2"
+     ]
+    },
+    "z": [
+     0,
+     "PlateT"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "PlateHoles",
+    "extrude": {
+     "circle": [
+      "-Pitch/2",
+      "-Pitch/2",
+      13
+     ]
+    },
+    "z": [
+     -1,
+     "PlateT+1"
+    ],
+    "void": true,
+    "cuts": [
+     "Plate"
+    ],
+    "pattern": "grid(2, 2, Pitch, Pitch)"
+   },
+   {
+    "name": "Flange",
+    "extrude": {
+     "rect": [
+      "-B/2",
+      "B/2-Tf",
+      "B/2",
+      "B/2"
+     ]
+    },
+    "z": [
+     "PlateT",
+     "PlateT+Height"
+    ],
+    "mat": "Steel",
+    "pattern": "mirror(y, 0)"
+   },
+   {
+    "name": "Web",
+    "extrude": {
+     "rect": [
+      "-Tw/2",
+      "-B/2+Tf",
+      "Tw/2",
+      "B/2-Tf"
+     ]
+    },
+    "z": [
+     "PlateT",
+     "PlateT+Height"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Gusset",
+    "extrude": {
+     "poly": [
+      [
+       "B/2",
+       "PlateT"
+      ],
+      [
+       "B/2+90",
+       "PlateT"
+      ],
+      [
+       "B/2",
+       "PlateT+150"
+      ]
+     ]
+    },
+    "z": [
+     -5,
+     5
+    ],
+    "mat": "Steel",
+    "dir": "x",
+    "pattern": "mirror(y, 0)"
+   },
+   {
+    "name": "Anchor",
+    "extrude": {
+     "circle": [
+      "-Pitch/2",
+      "-Pitch/2",
+      "BoltD/2"
+     ]
+    },
+    "z": [
+     -300,
+     "PlateT+35"
+    ],
+    "mat": "Galv",
+    "pattern": "grid(2, 2, Pitch, Pitch)"
+   },
+   {
+    "name": "Nut",
+    "extrude": {
+     "ngon": [
+      "-Pitch/2",
+      "-Pitch/2",
+      36,
+      6
+     ]
+    },
+    "z": [
+     "PlateT",
+     "PlateT+20"
+    ],
+    "mat": "Galv",
+    "chamfer": 2,
+    "pattern": "grid(2, 2, Pitch, Pitch)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "1000": [
+     1000
+    ],
+    "1200": [
+     1200
+    ]
+   }
+  }
+ }
+}

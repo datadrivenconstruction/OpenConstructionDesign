@@ -1,0 +1,11 @@
+{
+ "combo.state.uls": "Предельное состояние по несущей способности",
+ "combo.state.sls_char": "Эксплуатация, характеристическое",
+ "combo.state.sls_freq": "Эксплуатация, частое",
+ "combo.state.sls_qp": "Эксплуатация, квазипостоянное",
+ "combo.state.accidental": "Особое",
+ "combo.state.seismic": "Сейсмическое",
+ "combo.report.check": "проверить квалифицированным инженером",
+ "combo.report.rule": "правило {rule}",
+ "combo.report.label": "Сочетание нагрузок"
+}

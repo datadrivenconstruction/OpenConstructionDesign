@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Урт биш: {text}",
  "edit_status.seed.level": "Түвшин 1",
  "edit_status.seed.wt_masonry": "Өрлөг 200",
- "edit_status.ed.opening_placed": "Нүх #{id} байрлагдлаа",
+ "edit_status.ed.opening_placed": "{what} #{id}: байрлагдлаа",
  "edit_status.ed.opening_not_placed": "Нүх байрлаагүй: {e}",
  "edit_status.ed.no_opening": "Ийм нүх байхгүй",
  "edit_status.ed.no_host": "Нүхэнд хана байхгүй",

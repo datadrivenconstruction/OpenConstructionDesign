@@ -5,6 +5,9 @@
 //! has no rate, or whose rate unit asks for a quantity a layer does not have (length, pieces),
 //! is listed as unpriced with its quantity and counts for nothing, so the total never hides a gap:
 //! `Estimate::complete` is false and `Estimate::note` says how much of the volume is priced.
+//! Members (columns, beams) are priced like layers: one row each with its volume, surface,
+//! length, mass (volume times the density of its material) and one piece. A material with a
+//! piece volume (a brick with its joint) turns the volume of its layers into pieces.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -94,12 +97,64 @@ impl Estimate {
     }
 }
 
+/// One column or beam as a whole, from the member quantity tables.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MemberQty {
+    pub element_key: String,
+    /// `Column` or `Beam`.
+    pub element_type: String,
+    pub storey: Option<String>,
+    pub type_name: String,
+    pub material: String,
+    pub length_m: Option<f64>,
+    pub surface_m2: f64,
+    pub volume_m3: f64,
+}
+
 pub fn estimate(m: &Model, layers: &[LayerRow]) -> Result<Estimate, String> {
+    estimate_with(m, layers, &[])
+}
+
+/// The estimate of layers and members together; a member line carries a layer row with
+/// `layer_index` 0 and no thickness.
+pub fn estimate_with(m: &Model, layers: &[LayerRow], members: &[MemberQty]) -> Result<Estimate, String> {
     let mut rates = BTreeMap::new();
     let mut est = Estimate::default();
     let mut unpriced = BTreeSet::new();
     let mut gaps: BTreeMap<String, EstimateGap> = BTreeMap::new();
+    let mut piece: BTreeMap<String, Option<f64>> = BTreeMap::new();
+    let mut density: BTreeMap<String, Option<f64>> = BTreeMap::new();
+    let mut items: Vec<(LayerRow, Option<f64>, Option<f64>)> = Vec::with_capacity(layers.len() + members.len());
     for l in layers {
+        if !piece.contains_key(&l.material) {
+            piece.insert(l.material.clone(), m.material_piece(&l.material).map_err(|e| e.to_string())?);
+        }
+        let pcs = piece[&l.material].map(|p| l.volume_m3 / p);
+        items.push((l.clone(), None, pcs));
+    }
+    for q in members {
+        if !density.contains_key(&q.material) {
+            let d = m.material(&q.material).ok().and_then(|x| x.spec.density).filter(|d| d.is_finite() && *d > 0.0);
+            density.insert(q.material.clone(), d);
+        }
+        let row = LayerRow {
+            element_key: q.element_key.clone(),
+            element_type: q.element_type.clone(),
+            storey: q.storey.clone(),
+            type_name: q.type_name.clone(),
+            layer_index: 0,
+            material: q.material.clone(),
+            function: Some("structure".into()),
+            function_source: Some("stored".into()),
+            thickness_m: 0.0,
+            area_net_m2: q.surface_m2,
+            volume_m3: q.volume_m3,
+            mass_kg: density[&q.material].map(|d| q.volume_m3 * d),
+            cost: None,
+        };
+        items.push((row, q.length_m, Some(1.0)));
+    }
+    for (l, length, pcs) in &items {
         est.volume_m3 += l.volume_m3;
         if !rates.contains_key(&l.material) {
             rates.insert(l.material.clone(), m.material_rate(&l.material).map_err(|e| e.to_string())?);
@@ -109,7 +164,7 @@ pub fn estimate(m: &Model, layers: &[LayerRow]) -> Result<Estimate, String> {
             leave_out(&mut gaps, l, GapReason::NoRate);
             continue;
         };
-        match quantity_for_unit(&r.unit, Some(l.area_net_m2), Some(l.volume_m3), None, None, l.mass_kg) {
+        match quantity_for_unit(&r.unit, Some(l.area_net_m2), Some(l.volume_m3), *length, *pcs, l.mass_kg) {
             Some(qty) => {
                 let cost = qty * r.value;
                 est.total += cost;

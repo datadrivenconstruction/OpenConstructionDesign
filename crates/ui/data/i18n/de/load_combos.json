@@ -1,0 +1,11 @@
+{
+ "combo.state.uls": "Grenzzustand der Tragfähigkeit",
+ "combo.state.sls_char": "Gebrauchstauglichkeit, charakteristisch",
+ "combo.state.sls_freq": "Gebrauchstauglichkeit, häufig",
+ "combo.state.sls_qp": "Gebrauchstauglichkeit, quasi-ständig",
+ "combo.state.accidental": "Außergewöhnlich",
+ "combo.state.seismic": "Erdbeben",
+ "combo.report.check": "von einer fachkundigen Person zu prüfen",
+ "combo.report.rule": "Regel {rule}",
+ "combo.report.label": "Lastkombination"
+}
