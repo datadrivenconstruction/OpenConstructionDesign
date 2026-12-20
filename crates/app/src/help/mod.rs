@@ -174,7 +174,6 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             xlsx: tutorial::xlsx_counts(),
             files: tutorial::file_counts(),
         };
-        st.tour.web = crate::web_files::in_browser();
         st.tour.resume(&now);
         st.tour.tick(&now);
         if std::mem::take(&mut st.tour.entered) {
