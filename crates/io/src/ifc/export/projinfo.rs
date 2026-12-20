@@ -63,10 +63,12 @@ pub(super) fn address(c: &mut Ctx, info: &ProjectInfo) -> String {
 }
 
 /// The property set on the project; nothing when every field is empty.
-pub(super) fn pset(c: &mut Ctx, project: u32, info: &ProjectInfo) {
+/// `credit` (attribution of open map data in the model) is added as `MapDataAttribution`.
+pub(super) fn pset(c: &mut Ctx, project: u32, info: &ProjectInfo, credit: &str) {
     let props: Vec<u32> = info
         .fields()
         .into_iter()
+        .chain([("MapDataAttribution", credit)])
         .filter(|(_, v)| !v.is_empty())
         .map(|(k, v)| {
             c.s.add(
@@ -136,6 +138,28 @@ mod tests {
             client: "ACME".into(),
             ..ProjectInfo::default()
         }
+    }
+
+    #[test]
+    fn open_map_data_in_the_model_is_credited_in_the_ifc() {
+        let mut m = model_with(&sample());
+        let plain = export_ifc(&m).unwrap();
+        assert!(!plain.contains("OpenStreetMap") && !plain.contains("MapDataAttribution"));
+        m.add_site_layer(&ddc_model::SiteLayerNew {
+            name: "map".into(),
+            source: format!("{}.geojson", crate::site::web::MAP_SOURCE),
+            src_crs: "EPSG:4326".into(),
+            n_items: 0,
+            data: r#"{"items":[]}"#.into(),
+        })
+        .unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("'MapDataAttribution'"), "{t}");
+        assert!(t.contains("OpenStreetMap contributors, ODbL')"), "{}", t.lines().find(|l| l.contains("OpenStreetMap")).unwrap_or(""));
+        // without project fields the credit still makes the property set
+        let mut bare = model_with(&ProjectInfo::default());
+        bare.add_site_layer(&ddc_model::SiteLayerNew { name: "m".into(), source: crate::site::web::MAP_SOURCE.into(), src_crs: String::new(), n_items: 0, data: r#"{"items":[]}"#.into() }).unwrap();
+        assert!(export_ifc(&bare).unwrap().contains("'MapDataAttribution'"));
     }
 
     #[test]

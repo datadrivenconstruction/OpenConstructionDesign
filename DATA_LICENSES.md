@@ -237,10 +237,24 @@ written for this repository from invented coordinates and are released under CC0
 map data is copied. The tests of the site context import (GeoJSON, CityJSON, coordinate systems,
 shadows) read only these two files and grids built inside the tests.
 
-`crates/io/src/site/samples/terrarium_15_17609_10741.png` is one elevation tile (zoom 15, Berlin)
-recorded from the public Terrain Tiles dataset (Terrarium encoding). Its elevation comes from open
-datasets (Copernicus and national data); attribution: https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
-It is a single 40 kB test fixture.
+The tests of the map loader use an elevation tile and an Overpass answer that the tests build
+themselves; no third-party map data is stored in the repository.
+
+## Map services used at run time (on a press of "Show on map")
+
+Nothing is bundled: the data comes from the services below, only when the person presses the
+button, and the answers are cached on the person's machine. The client name sent is
+`OpenConstructionDesign/1.0 (+https://openconstructiondesign.com)`; no personal data goes into a
+request. At most one request a second goes to a host; `429` and `503` with `Retry-After` are
+waited out. Every project that holds this data prints the attribution below on its views, sheets
+and exports (IFC property `MapDataAttribution`, DXF layer `DDC-CREDIT`).
+
+| Service | Data licence | Policy kept | Attribution text |
+|---|---|---|---|
+| Map tiles, `tile.openstreetmap.org` | ODbL 1.0 | Tile Usage Policy (operations.osmfoundation.org/policies/tiles): identifying client name, tiles cached, a few tiles per view, no bulk download | `© OpenStreetMap contributors, ODbL` (openstreetmap.org/copyright) |
+| Overpass API, `overpass-api.de` | ODbL 1.0 | Overpass usage policy: one query per press, answer cached, 429 respected | `© OpenStreetMap contributors, ODbL` |
+| Address search, `nominatim.openstreetmap.org` | ODbL 1.0 | Nominatim Usage Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request a second, no search-as-you-type, results cached | `© OpenStreetMap contributors, ODbL` |
+| Elevation, Terrain Tiles on AWS Open Data (`elevation-tiles-prod`, Terrarium) | each source dataset's open licence | free public bucket, answers cached | `Elevation: Terrain Tiles, github.com/tilezen/joerd/blob/master/docs/attribution.md` (the list of datasets and their licences is there) |
 
 ## Not included
 

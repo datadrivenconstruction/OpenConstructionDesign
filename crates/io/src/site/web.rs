@@ -33,7 +33,7 @@ pub const OSM_TILES: Source = Source {
 pub const TERRARIUM: Source = Source {
     id: "terrarium",
     url: "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
-    attribution: "Elevation: Terrain Tiles (Copernicus, SRTM and national open data)",
+    attribution: "Elevation: Terrain Tiles, github.com/tilezen/joerd/blob/master/docs/attribution.md",
     license: "per dataset, open",
     max_zoom: 15,
 };
@@ -56,6 +56,19 @@ pub fn attribution(used: &[&Source]) -> String {
     parts.join(" | ")
 }
 
+/// Like [`attribution`], with the licence of a database licence named after the text, as
+/// exported files carry it.
+fn credit_of(used: &[&Source]) -> String {
+    let mut parts: Vec<String> = vec![];
+    for s in used {
+        let t = if s.license.starts_with("ODbL") { format!("{}, ODbL", s.attribution) } else { s.attribution.to_string() };
+        if !parts.contains(&t) {
+            parts.push(t);
+        }
+    }
+    parts.join(" | ")
+}
+
 /// File name given to map downloads: layers with it carry the OpenStreetMap attribution.
 pub const MAP_SOURCE: &str = "openstreetmap-overpass";
 /// Name prefix of terrain made from map elevation tiles.
@@ -64,18 +77,88 @@ pub const MAP_TERRAIN: &str = "Map terrain";
 /// What a project shows from open map data must say so: the attribution of every source in it,
 /// empty when it has none. Views and sheets print it.
 pub fn project_attribution(m: &ddc_model::Model) -> String {
-    let mut used: Vec<&Source> = vec![];
+    attribution(&sources_in(m))
+}
+
+/// The credit line that exported files (IFC, DXF) carry for the map data of the project:
+/// the attribution with the licence name, empty when there is no map data.
+pub fn export_credit(m: &ddc_model::Model) -> String {
+    credit_of(&sources_in(m))
+}
+
+fn sources_in(m: &ddc_model::Model) -> Vec<&'static Source> {
+    let mut used: Vec<&'static Source> = vec![];
     if m.site_layers().is_ok_and(|l| l.iter().any(|x| x.visible && x.source.starts_with(MAP_SOURCE))) {
         used.push(&OSM_TILES);
     }
     if m.toposolids().is_ok_and(|l| l.iter().any(|t| t.1.starts_with(MAP_TERRAIN))) {
         used.push(&TERRARIUM);
     }
-    attribution(&used)
+    used
 }
 
 /// Client name for the services: no person, no machine.
-pub const USER_AGENT: &str = "OpenConstructionDesign-site-context";
+pub const USER_AGENT: &str = "OpenConstructionDesign/1.0 (+https://openconstructiondesign.com)";
+
+/// Longest wait a service may ask for with `Retry-After` before the request is given up.
+pub const MAX_RETRY_WAIT_S: f64 = 30.0;
+/// Seconds between two requests to one host.
+pub const HOST_GAP_S: f64 = 1.0;
+
+/// Books the requests of each host at least [`HOST_GAP_S`] apart and holds a host back for as
+/// long as it asked (`Retry-After`, status 429 or 503). Time is passed in, so it is testable.
+#[derive(Default)]
+pub struct Pacer {
+    next: std::collections::HashMap<String, f64>,
+}
+
+impl Pacer {
+    /// Seconds to wait before a request to `host` at time `now`; the slot is booked.
+    pub fn reserve(&mut self, host: &str, now: f64) -> f64 {
+        let at = self.next.get(host).copied().unwrap_or(0.0).max(now);
+        self.next.insert(host.to_string(), at + HOST_GAP_S);
+        at - now
+    }
+
+    /// The host asked to be left alone for `secs` from `now`.
+    pub fn hold(&mut self, host: &str, now: f64, secs: f64) {
+        let until = now + secs.clamp(0.0, 3600.0);
+        let e = self.next.entry(host.to_string()).or_insert(0.0);
+        *e = e.max(until);
+    }
+}
+
+/// Host part of a URL.
+pub fn host_of(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |x| x.1);
+    rest.split(['/', '?', '#']).next().unwrap_or(rest).split('@').next_back().unwrap_or(rest)
+}
+
+/// Seconds of a `Retry-After` header: a number of seconds, or a date (then `fallback`).
+pub fn retry_after_secs(header: Option<&str>, fallback: f64) -> f64 {
+    header.and_then(|h| h.trim().parse::<f64>().ok()).filter(|s| s.is_finite() && *s >= 0.0).unwrap_or(fallback)
+}
+
+static PACER: std::sync::Mutex<Option<Pacer>> = std::sync::Mutex::new(None);
+
+fn clock_s() -> f64 {
+    static START: std::sync::OnceLock<web_time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(web_time::Instant::now).elapsed().as_secs_f64()
+}
+
+/// Seconds the caller must wait before it asks `url`'s host again (booked).
+pub fn pace(url: &str) -> f64 {
+    let mut g = PACER.lock().unwrap_or_else(|e| e.into_inner());
+    g.get_or_insert_with(Pacer::default).reserve(host_of(url), clock_s())
+}
+
+/// The host of `url` answered 429 or 503: keep off it for the time it named.
+pub fn held_back(url: &str, retry_after: Option<&str>) -> f64 {
+    let secs = retry_after_secs(retry_after, 5.0);
+    let mut g = PACER.lock().unwrap_or_else(|e| e.into_inner());
+    g.get_or_insert_with(Pacer::default).hold(host_of(url), clock_s(), secs);
+    secs
+}
 
 pub fn url_of(s: &Source, z: u32, x: u32, y: u32) -> String {
     s.url.replace("{z}", &z.to_string()).replace("{x}", &x.to_string()).replace("{y}", &y.to_string())

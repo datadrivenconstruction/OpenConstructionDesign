@@ -169,25 +169,40 @@ mod net {
             Ok(v)
         }
 
+        /// One request, at most once a second to its host; a 429 or 503 is waited out as the
+        /// service asks (`Retry-After`, up to `MAX_RETRY_WAIT_S`) and tried once more, then given up.
+        fn send(&self, url: &str, call: &dyn Fn() -> Result<ureq::Response, ureq::Error>) -> Result<Vec<u8>, String> {
+            for attempt in 0..2 {
+                let wait = web::pace(url);
+                if wait > 0.0 {
+                    std::thread::sleep(std::time::Duration::from_secs_f64(wait.min(web::MAX_RETRY_WAIT_S)));
+                }
+                match call() {
+                    Ok(r) => return Self::read(r),
+                    Err(ureq::Error::Status(code @ (429 | 503), r)) => {
+                        let secs = web::held_back(url, r.header("Retry-After"));
+                        if attempt == 1 || secs > web::MAX_RETRY_WAIT_S {
+                            return Err(format!("{}: busy (HTTP {code}), try again in {secs:.0} s", web::host_of(url)));
+                        }
+                    }
+                    Err(e) => return Err(e.to_string()),
+                }
+            }
+            Err("request failed".into())
+        }
+
         pub fn search(&self, q: &str) -> Result<Vec<u8>, String> {
-            let r = self
-                .agent
-                .get("https://nominatim.openstreetmap.org/search")
-                .query("format", "jsonv2")
-                .query("limit", "1")
-                .query("q", q)
-                .call()
-                .map_err(|e| e.to_string())?;
-            Self::read(r)
+            let url = "https://nominatim.openstreetmap.org/search";
+            self.send(url, &|| self.agent.get(url).query("format", "jsonv2").query("limit", "1").query("q", q).call())
         }
     }
 
     impl Fetch for Http {
         fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-            Self::read(self.agent.get(url).call().map_err(|e| e.to_string())?)
+            self.send(url, &|| self.agent.get(url).call())
         }
         fn post(&self, url: &str, body: &str) -> Result<Vec<u8>, String> {
-            Self::read(self.agent.post(url).send_form(&[("data", body)]).map_err(|e| e.to_string())?)
+            self.send(url, &|| self.agent.post(url).send_form(&[("data", body)]))
         }
     }
 }

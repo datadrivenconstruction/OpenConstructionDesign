@@ -204,28 +204,84 @@ fn features_load_through_the_cache_and_into_the_project_frame() {
     assert!(load_features(Net { fetch: &f, cache: None, offline: false }, Place { radius_m: 9_000.0, ..at }, &run).is_err());
 }
 
-/// A real tile (zoom 15, x 17609, y 10741: Berlin, about 13.458 E 52.556 N) recorded from the
-/// public Terrain Tiles dataset; licence in DATA_LICENSES.md.
+/// Ground of a made-up place: a plane rising 0.1 m a pixel eastward and 0.05 m a pixel
+/// southward from 100 m, and a hill of 30 m in the middle.
+fn ground_at(px: usize, py: usize) -> f64 {
+    let (dx, dy) = (px as f64 - 128.0, py as f64 - 128.0);
+    100.0 + 0.1 * px as f64 + 0.05 * py as f64 + 30.0 * (-(dx * dx + dy * dy) / (2.0 * 30.0 * 30.0)).exp()
+}
+
+/// A Terrarium tile of [`ground_at`], encoded by the format's formula: m = R * 256 + G + B / 256 - 32768.
+fn terrarium_tile() -> Vec<u8> {
+    let mut px = Vec::with_capacity(256 * 256 * 3);
+    for y in 0..256 {
+        for x in 0..256 {
+            let v = (ground_at(x, y) + 32768.0) * 256.0;
+            let v = v.floor() as u32;
+            px.extend([(v >> 16) as u8, (v >> 8) as u8, v as u8]);
+        }
+    }
+    let mut out = vec![];
+    let mut e = png::Encoder::new(&mut out, 256, 256);
+    e.set_color(png::ColorType::Rgb);
+    e.set_depth(png::BitDepth::Eight);
+    let mut w = e.write_header().unwrap();
+    w.write_image_data(&px).unwrap();
+    drop(w);
+    out
+}
+
 #[test]
-fn a_recorded_real_elevation_tile_decodes_to_the_ground_of_berlin() {
-    let bytes = include_bytes!("samples/terrarium_15_17609_10741.png");
-    let h = decode_terrarium(bytes).unwrap();
+fn an_elevation_tile_decodes_to_its_ground_and_loads_as_terrain() {
+    let bytes = terrarium_tile();
+    let h = decode_terrarium(&bytes).unwrap();
+    for (x, y) in [(0, 0), (255, 0), (0, 255), (255, 255), (128, 128), (40, 200)] {
+        let got = f64::from(h[y * 256 + x]);
+        assert!((got - ground_at(x, y)).abs() < 0.01, "{x},{y}: {got} vs {}", ground_at(x, y));
+    }
     let (lo, hi) = h.iter().fold((f32::MAX, f32::MIN), |a, v| (a.0.min(*v), a.1.max(*v)));
-    let mean = h.iter().map(|v| f64::from(*v)).sum::<f64>() / h.len() as f64;
-    // the Berlin plain: 44 to 60 m above the sea, mean about 50.7 m
-    assert!((44.0..44.5).contains(&lo) && (59.5..60.5).contains(&hi), "{lo} {hi}");
-    assert!((mean - 50.714).abs() < 0.01, "{mean}");
-    // the tile position of its own centre
+    assert!((99.99..100.01).contains(&lo), "{lo}");
+    assert!(f64::from(hi) > ground_at(255, 255) && f64::from(hi) < 100.0 + 0.1 * 255.0 + 0.05 * 255.0 + 30.0 + 0.01, "{hi}");
+    // the tile position of a tile's own centre
     let (lon, lat) = tile_lonlat(17609.5, 10741.5, 15);
     let (x, y) = tile_pos(lon, lat, 15);
     assert!((x - 17609.5).abs() < 1e-9 && (y - 10741.5).abs() < 1e-9);
-    assert!((lon - 13.46375).abs() < 0.0005 && (lat - 52.55298).abs() < 0.0005, "{lon} {lat}");
     // served from a fake network through the same path as a live load
-    let f = Fake { tile: bytes.to_vec(), answer: vec![], calls: AtomicUsize::new(0) };
+    let f = Fake { tile: bytes, answer: vec![], calls: AtomicUsize::new(0) };
     let (cancel, progress) = run_ok();
     let at = Place { lon, lat, radius_m: 200.0 };
     let s = load_terrain(Net { fetch: &f, cache: None, offline: false }, at, 3_000, &Run { cancel: &cancel, progress: &progress }).unwrap();
-    assert!(s.points.iter().all(|p| (43.0..61.0).contains(&p.2)));
+    assert!(!s.points.is_empty() && s.points.iter().all(|p| (99.99..231.0).contains(&p.2)));
+}
+
+#[test]
+fn a_host_is_asked_once_a_second_and_left_alone_when_it_says_so() {
+    let mut p = Pacer::default();
+    assert_eq!(p.reserve("a.example", 10.0), 0.0);
+    assert!((p.reserve("a.example", 10.2) - 0.8).abs() < 1e-9, "second request waits for its slot");
+    assert!((p.reserve("a.example", 10.2) - 1.8).abs() < 1e-9, "third queues behind it");
+    assert_eq!(p.reserve("b.example", 10.2), 0.0, "another host is independent");
+    assert_eq!(p.reserve("a.example", 20.0), 0.0, "slots pass with time");
+    p.hold("a.example", 30.0, 12.0);
+    assert!((p.reserve("a.example", 31.0) - 11.0).abs() < 1e-9, "Retry-After is kept");
+    p.hold("a.example", 31.0, 1.0);
+    assert!(p.reserve("a.example", 32.0) > 9.0, "a shorter ask never shortens a longer wait");
+}
+
+#[test]
+fn hosts_and_retry_headers_are_read() {
+    assert_eq!(host_of("https://tile.openstreetmap.org/15/1/2.png"), "tile.openstreetmap.org");
+    assert_eq!(host_of("https://overpass-api.de/api/interpreter?x=1"), "overpass-api.de");
+    assert_eq!(host_of("https://u:p@h.example:8443/a"), "h.example:8443");
+    assert_eq!(retry_after_secs(Some(" 7 "), 5.0), 7.0);
+    assert_eq!(retry_after_secs(Some("Wed, 21 Oct 2026 07:28:00 GMT"), 5.0), 5.0);
+    assert_eq!(retry_after_secs(Some("-3"), 5.0), 5.0);
+    assert_eq!(retry_after_secs(None, 5.0), 5.0);
+    assert!(USER_AGENT.contains("https://openconstructiondesign.com") && !USER_AGENT.contains('@'));
+    // the process-wide pacer gives a wait to the second request to one host
+    let _ = pace("https://pace-test.example/a");
+    assert!(pace("https://pace-test.example/b") > 0.5);
+    assert!(held_back("https://pace-test.example/c", Some("20")) == 20.0 && pace("https://pace-test.example/d") > 15.0);
 }
 
 #[test]

@@ -38,7 +38,38 @@ async fn write(key: &str, bytes: &[u8]) {
     }
 }
 
+async fn sleep_s(secs: f64) {
+    let p = js_sys::Promise::new(&mut |ok, _| {
+        if let Some(w) = web_sys::window() {
+            let _ = w.set_timeout_with_callback_and_timeout_and_arguments_0(&ok, (secs * 1000.0) as i32);
+        }
+    });
+    let _ = JsFuture::from(p).await;
+}
+
+/// One request at most once a second to its host; a 429 or 503 is waited out as the service asks
+/// (`Retry-After` when the browser lets the page read it) and tried once more.
 async fn network(url: &str, body: Option<&str>) -> Result<Vec<u8>, String> {
+    for attempt in 0..2 {
+        let wait = web::pace(url);
+        if wait > 0.0 {
+            sleep_s(wait.min(web::MAX_RETRY_WAIT_S)).await;
+        }
+        match once(url, body).await? {
+            Ok(b) => return Ok(b),
+            Err(retry) => {
+                let secs = web::held_back(url, retry.as_deref());
+                if attempt == 1 || secs > web::MAX_RETRY_WAIT_S {
+                    return Err(format!("{}: busy, try again in {secs:.0} s", web::host_of(url)));
+                }
+            }
+        }
+    }
+    Err("request failed".into())
+}
+
+/// `Ok(Ok(bytes))`, or `Ok(Err(retry_after))` when the host is busy (429, 503).
+async fn once(url: &str, body: Option<&str>) -> Result<Result<Vec<u8>, Option<String>>, String> {
     let init = RequestInit::new();
     init.set_mode(RequestMode::Cors);
     match body {
@@ -54,11 +85,14 @@ async fn network(url: &str, body: Option<&str>) -> Result<Vec<u8>, String> {
     let req = Request::new_with_str_and_init(url, &init).map_err(err)?;
     let win = web_sys::window().ok_or("no window")?;
     let resp: Response = JsFuture::from(win.fetch_with_request(&req)).await.map_err(err)?.dyn_into().map_err(|_| "bad response".to_string())?;
+    if matches!(resp.status(), 429 | 503) {
+        return Ok(Err(resp.headers().get("Retry-After").ok().flatten()));
+    }
     if !resp.ok() {
         return Err(format!("HTTP {}", resp.status()));
     }
     let buf = JsFuture::from(resp.array_buffer().map_err(err)?).await.map_err(err)?;
-    Ok(Uint8Array::new(&buf).to_vec())
+    Ok(Ok(Uint8Array::new(&buf).to_vec()))
 }
 
 /// Bytes of a request: the browser cache first, else the network (then kept).
