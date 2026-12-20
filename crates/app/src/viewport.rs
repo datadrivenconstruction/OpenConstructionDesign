@@ -429,7 +429,9 @@ impl Viewport {
             .frame(dt_ms, jumped || resp.dragged(), self.nav.style)
             .map(|f| {
                 let full = !self.render.fast && self.gfx.level != ddc_render::graphics::PerfLevel::Speed;
-                self.render.apply(if full { f.with_full_still(jumped || resp.dragged()) } else { f })
+                let moving = jumped || resp.dragged();
+                let f = f.with_still_sun(moving, self.nav.style.effects());
+                self.render.apply(if full { f.with_full_still(moving) } else { f })
             });
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
