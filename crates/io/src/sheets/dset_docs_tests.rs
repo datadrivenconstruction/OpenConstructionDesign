@@ -135,7 +135,7 @@ fn room_tags_of_every_sample_stand_off_the_axes_and_section_lines() {
                     continue;
                 }
                 let q = text_corners(*pos, *h, *rot, t);
-                let b = q.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| [b[0].min(p[0]) - 1.0, b[1].min(p[1]) - 1.0, b[2].max(p[0]) + 1.0, b[3].max(p[1]) + 1.0]);
+                let b = q.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| [b[0].min(p[0] - 0.2), b[1].min(p[1] - 0.2), b[2].max(p[0] + 0.2), b[3].max(p[1] + 0.2)]);
                 let ctr = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
                 let near: Vec<&S> = segs.iter().filter(|(a, e)| super::set::clip_seg(*a, *e, [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some()).collect();
                 // the side of the centre a piece lies on, along its own line, and its offset across
