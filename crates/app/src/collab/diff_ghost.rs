@@ -105,8 +105,9 @@ mod tests {
         let gone = wall(&mut m, 0.0, level, t);
         let old = d.join("old.ddc");
         m.save_project_to(&old, &mut |_, _| Ok(())).unwrap();
-        m.delete_wall(gone).unwrap();
+        // added first: a new row after the removal would take the removed wall's id
         let added = wall(&mut m, 5.0, level, t);
+        m.delete_wall(gone).unwrap();
         let copy = ddc_model::prepare_compare(&old, &d.join("cmp")).unwrap();
         let diff = m.compare_version(&copy).unwrap();
         let kinds: Vec<(i64, DiffKind)> = diff.elements.iter().filter(|e| e.table == "wall").map(|e| (e.id, e.kind)).collect();
