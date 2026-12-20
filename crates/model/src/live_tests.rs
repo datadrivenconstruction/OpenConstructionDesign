@@ -189,3 +189,77 @@ fn optimistic_edits_show_at_once_and_rebase_to_the_same_state() {
         }
     }
 }
+
+#[test]
+fn undo_takes_back_only_own_edits_and_rebases_the_later_ones() {
+    let relay = relay();
+    let (mut ma, mut mb) = (Model::open(":memory:").unwrap(), Model::open(":memory:").unwrap());
+    let mut a = Peer::connect(relay.addr, "ed", "a", 0).unwrap();
+    let mut b = Peer::connect(relay.addr, "ed", "b", 0).unwrap();
+    let mk = |n: &str, z: f64| env(Op::Level(LevelOp::Create { slot: 1, name: n.into(), elevation: Len::m(z) }));
+    a.edit(&mut ma, &mk("A", 0.0), &[]).unwrap();
+    a.pump(&mut ma, 1, WAIT);
+    b.pump(&mut mb, 1, WAIT);
+    b.edit(&mut mb, &mk("B", 3.0), &[]).unwrap();
+    let up = LevelOp::SetElevation { target: level("A"), elevation: Len::m(1.0) };
+    b.edit(&mut mb, &env(Op::Level(up)), &[]).unwrap();
+    for (p, m) in [(&mut a, &mut ma), (&mut b, &mut mb)] {
+        p.pump(m, 3, WAIT);
+    }
+    // a takes back its level A: b's later edit of A no longer applies, b's level B stays
+    assert_eq!(a.undo_mine().unwrap(), Some(1));
+    assert_eq!(a.undo_mine().unwrap(), None, "nothing else of a's to undo");
+    for (p, m) in [(&mut a, &mut ma), (&mut b, &mut mb)] {
+        p.pump(m, 4, WAIT);
+    }
+    assert_eq!(state(&ma), vec![("B".to_string(), 3000)]);
+    assert_eq!(state(&mb), state(&ma));
+    // b undoes its newest edit (the refused move of A) and then level B
+    assert_eq!(b.undo_mine().unwrap(), Some(3));
+    for (p, m) in [(&mut a, &mut ma), (&mut b, &mut mb)] {
+        p.pump(m, 5, WAIT);
+    }
+    assert_eq!(b.undo_mine().unwrap(), Some(2));
+    for (p, m) in [(&mut a, &mut ma), (&mut b, &mut mb)] {
+        p.pump(m, 6, WAIT);
+    }
+    assert!(state(&ma).is_empty(), "{:?}", state(&ma));
+    assert_eq!(state(&mb), state(&ma));
+}
+
+#[test]
+fn random_edits_and_undos_converge() {
+    for seed in [11u64, 303, 4242] {
+        let relay = relay();
+        let mut rng = Rng(seed);
+        let mut models: Vec<Model> = (0..3).map(|_| Model::open(":memory:").unwrap()).collect();
+        let mut peers: Vec<Peer> =
+            (0..3).map(|i| Peer::connect(relay.addr, "ed", &format!("u{i}"), 0).unwrap()).collect();
+        let mut sent = 0;
+        let mut undos = 0;
+        for _round in 0..8 {
+            for (p, m) in peers.iter_mut().zip(models.iter_mut()) {
+                for _ in 0..rng.next(3) {
+                    if rng.next(4) == 0 {
+                        if p.undo_mine().unwrap().is_some() {
+                            sent += 1;
+                            undos += 1;
+                        }
+                    } else if p.edit(m, &env(random_op(&mut rng)), &[]).is_ok() {
+                        sent += 1;
+                    }
+                }
+            }
+            let k = rng.next(3) as usize;
+            peers[k].pump(&mut models[k], 0, WAIT);
+        }
+        for (p, m) in peers.iter_mut().zip(models.iter_mut()) {
+            p.pump(m, sent, WAIT);
+            assert_eq!((p.applied, p.pending()), (sent, 0), "seed {seed}");
+        }
+        assert!(undos > 0, "seed {seed}");
+        for m in &models[1..] {
+            assert_eq!(state(m), state(&models[0]), "seed {seed}");
+        }
+    }
+}

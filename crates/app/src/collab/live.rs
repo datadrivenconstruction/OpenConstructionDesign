@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Live session of an editor: own edits show at once and rebase on the relay's order
 //! (`ddc_model::live::Peer`); the shell calls `tick` every frame. Live edits are not on the
-//! editor's undo stack: undo in a shared session is its own later step.
+//! editor's undo stack: in a shared session undo takes back own edits only (`Live::undo`).
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -70,6 +70,12 @@ impl Live {
             ed.reload().map_err(|e| e.to_string())?;
         }
         Ok(refused)
+    }
+
+    /// Takes back this person's newest edit in the session; it leaves the model when the relay
+    /// orders the undo (next `tick`), with everyone's later edits re-applied over it.
+    pub fn undo(&mut self) -> Result<bool, String> {
+        Ok(self.peer.undo_mine()?.is_some())
     }
 
     pub fn show(&mut self, cursor: [f64; 3], selection: Vec<String>) -> Result<(), String> {

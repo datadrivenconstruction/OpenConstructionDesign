@@ -34,8 +34,26 @@ pub use ddc_relay::{Role, Tokens};
 
 use crate::Model;
 
-pub type Up = ddc_relay::Up<Envelope>;
-pub type Down = ddc_relay::Down<Envelope>;
+/// What the relay orders: an edit, or taking back one of the sender's own earlier edits.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum LiveEdit {
+    /// Global seq of the edit to take back; peers ignore it unless the sender made that edit.
+    Undo { undo: u64 },
+    Env(Envelope),
+}
+
+pub type Up = ddc_relay::Up<LiveEdit>;
+pub type Down = ddc_relay::Down<LiveEdit>;
+
+/// One ordered entry as this peer applied it.
+struct Entry {
+    user: String,
+    edit: LiveEdit,
+    /// In the model now.
+    on: bool,
+    undone: bool,
+}
 
 /// An in-process relay on TCP (LAN host, tests); `ddc-relay` serves the same hub on WebSocket.
 pub struct Relay {
@@ -65,6 +83,11 @@ pub struct Peer {
     pub presence: BTreeMap<String, ([f64; 3], Vec<String>)>,
     /// Element key → user holding it.
     pub claims: BTreeMap<String, String>,
+    /// Ordered entries after `base` (the `since` this peer joined with).
+    log: Vec<Entry>,
+    base: u64,
+    /// Own entries an undo was already sent for.
+    undo_sent: Vec<u64>,
 }
 
 impl Peer {
@@ -95,6 +118,9 @@ impl Peer {
                 refused: Vec::new(),
                 presence: BTreeMap::new(),
                 claims: BTreeMap::new(),
+                log: Vec::new(),
+                base: since,
+                undo_sent: Vec::new(),
             }),
             Ok(Down::Denied { reason }) => Err(reason),
             other => Err(format!("no welcome: {other:?}")),
@@ -105,7 +131,7 @@ impl Peer {
     pub fn submit(&mut self, env: &Envelope, claims: &[&str]) -> Result<u64, String> {
         self.next_local += 1;
         let claims = claims.iter().map(|c| c.to_string()).collect();
-        let up = Up::Submit { local: self.next_local, claims, env: env.clone() };
+        let up = Up::Submit { local: self.next_local, claims, env: LiveEdit::Env(env.clone()) };
         write_up(&mut self.out, &up)?;
         Ok(self.next_local)
     }
@@ -124,6 +150,58 @@ impl Peer {
                 Err(e)
             }
         }
+    }
+
+    /// Takes back this peer's newest ordered edit not yet taken back: everyone undoes it in the
+    /// relay's order and re-applies the later edits of all users over it. `None`: nothing to undo.
+    pub fn undo_mine(&mut self) -> Result<Option<u64>, String> {
+        let me = self.user.clone();
+        let Some(i) = self.log.iter().rposition(|e| {
+            e.user == me && !e.undone && matches!(e.edit, LiveEdit::Env(_))
+        }).filter(|i| !self.undo_sent.contains(&(self.base + *i as u64 + 1))) else {
+            return Ok(None);
+        };
+        let target = self.base + i as u64 + 1;
+        self.next_local += 1;
+        let up = Up::Submit { local: self.next_local, claims: vec![], env: LiveEdit::Undo { undo: target } };
+        write_up(&mut self.out, &up)?;
+        self.undo_sent.push(target);
+        Ok(Some(target))
+    }
+
+    /// Applies one ordered entry under the (already rewound) pending edits; false: refused.
+    fn apply_ordered(&mut self, model: &mut Model, user: String, edit: LiveEdit) -> bool {
+        let ok = match &edit {
+            LiveEdit::Env(env) => model.apply_envelope(env).is_ok(),
+            LiveEdit::Undo { undo } => self.take_back(model, &user, *undo),
+        };
+        let on = ok && matches!(edit, LiveEdit::Env(_));
+        self.log.push(Entry { user, edit, on, undone: false });
+        ok
+    }
+
+    /// Undoes entry `seq` and everything after it, then re-applies the later ones as intents.
+    fn take_back(&mut self, model: &mut Model, user: &str, seq: u64) -> bool {
+        let Some(i) = seq.checked_sub(self.base + 1).map(|i| i as usize) else { return false };
+        let ok = self.log.get(i).is_some_and(|e| {
+            e.user == user && !e.undone && matches!(e.edit, LiveEdit::Env(_))
+        });
+        if !ok {
+            return false;
+        }
+        for e in self.log[i..].iter_mut().rev() {
+            if e.on {
+                let _ = model.undo();
+                e.on = false;
+            }
+        }
+        self.log[i].undone = true;
+        for e in self.log[i + 1..].iter_mut() {
+            if let (LiveEdit::Env(env), false) = (&e.edit, e.undone) {
+                e.on = model.apply_envelope(env).is_ok();
+            }
+        }
+        true
     }
 
     /// Own edits not yet ordered by the relay.
@@ -177,10 +255,11 @@ impl Peer {
                 Down::Seq { seq, user, local, env } if seq == self.applied + 1 => {
                     // the ordered edit goes under the own pending ones, which then rebase on it
                     self.rewind(model);
-                    if model.apply_envelope(&env).is_err() {
+                    let mine = user == self.user;
+                    if !self.apply_ordered(model, user, env) {
                         rejected.push(seq);
                     }
-                    if user == self.user && self.pending.first().is_some_and(|p| p.0 == local) {
+                    if mine && self.pending.first().is_some_and(|p| p.0 == local) {
                         self.pending.remove(0);
                     }
                     self.reapply(model);
