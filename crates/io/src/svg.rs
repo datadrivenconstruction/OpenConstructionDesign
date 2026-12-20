@@ -110,6 +110,18 @@ impl Out<'_> {
                     self.n(w)
                 );
             }
+            Item::Arc { c, r, a0, a1, weight_mm, rgb: col, .. } => {
+                // SVG arcs turn clockwise in Y-down; split at 180° so the large-arc flag stays 0
+                let at = |a: f64| [c[0] + r * a.to_radians().cos(), c[1] + r * a.to_radians().sin()];
+                let n = ((a1 - a0) / 180.0).ceil().max(1.0) as usize;
+                let mut d = format!("M{}", self.pt(at(*a0)));
+                for i in 1..=n {
+                    let a = a0 + (a1 - a0) * i as f64 / n as f64;
+                    let _ = write!(d, " A{} {} 0 0 0 {}", self.n(*r), self.n(*r), self.pt(at(a)));
+                }
+                let w = weight_mm.max(self.opt.min_weight_mm);
+                let _ = writeln!(self.s, "<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\"/>", rgb(*col), self.n(w));
+            }
             Item::Fill { rings, rgb: c, .. } => {
                 let mut d = String::new();
                 for r in rings.iter().filter(|r| r.len() >= 3) {
@@ -185,7 +197,7 @@ impl Out<'_> {
 
 fn layer_of(it: &Item) -> usize {
     match it {
-        Item::Polyline { layer, .. } | Item::Text { layer, .. } | Item::Fill { layer, .. } | Item::Image { layer, .. } | Item::Picture { layer, .. } => *layer,
+        Item::Polyline { layer, .. } | Item::Arc { layer, .. } | Item::Text { layer, .. } | Item::Fill { layer, .. } | Item::Image { layer, .. } | Item::Picture { layer, .. } => *layer,
     }
 }
 

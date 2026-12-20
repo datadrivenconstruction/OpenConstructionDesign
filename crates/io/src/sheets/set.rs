@@ -865,6 +865,7 @@ pub(super) fn move_viewport(dr: &mut SheetDrawing, k: usize, d: [f64; 2]) {
     for (_, m) in dr.marks.iter_mut().filter(|(v, _)| *v == Some(k)) {
         match m {
             Mark::Line { pts, .. } => pts.iter_mut().for_each(mv),
+            Mark::Arc { c, .. } => mv(c),
             Mark::Fill { rings, .. } => rings.iter_mut().flatten().for_each(mv),
             Mark::Text { pos, .. } => mv(pos),
         }
@@ -1292,6 +1293,11 @@ impl SheetDrawing {
                 Mark::Line { pts, weight, .. } => {
                     pts.iter_mut().for_each(tf);
                     // reduced print: a line thinner than MIN_PRINT_WEIGHT does not print
+                    *weight = (*weight * f).max(weight.min(MIN_PRINT_WEIGHT));
+                }
+                Mark::Arc { c, r, weight, .. } => {
+                    tf(c);
+                    *r *= f;
                     *weight = (*weight * f).max(weight.min(MIN_PRINT_WEIGHT));
                 }
                 Mark::Text { pos, h, .. } => {

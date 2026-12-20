@@ -65,6 +65,16 @@ pub enum Item {
         rgb: [u8; 3],
         layer: usize,
     },
+    /// A circular arc: centre, radius, counter-clockwise from `a0` to `a1` (degrees, `a1 > a0`).
+    Arc {
+        c: [f64; 2],
+        r: f64,
+        a0: f64,
+        a1: f64,
+        weight_mm: f64,
+        rgb: [u8; 3],
+        layer: usize,
+    },
     /// A raster image (logo) in rectangle [x, y, w, h], mm; transparency is preserved.
     Image {
         rect: [f64; 4],
@@ -79,6 +89,37 @@ pub enum Item {
         image: std::sync::Arc<PdfImage>,
         layer: usize,
     },
+}
+
+/// Points of a circular arc counter-clockwise from `a0` to `a1` degrees, no chord farther than
+/// `chord` from the arc; both ends included.
+pub fn arc_points(c: [f64; 2], r: f64, a0: f64, a1: f64, chord: f64) -> Vec<[f64; 2]> {
+    let t = (a1 - a0).to_radians();
+    let step = 2.0 * (1.0 - (chord / r.max(1e-12)).min(1.0)).acos();
+    let n = ((t.abs() / step.max(1e-9)).ceil() as usize).clamp(1, 4096);
+    (0..=n)
+        .map(|k| {
+            let a = a0.to_radians() + t * k as f64 / n as f64;
+            [c[0] + r * a.cos(), c[1] + r * a.sin()]
+        })
+        .collect()
+}
+
+impl Item {
+    /// The item with an arc replaced by its polyline (0.01 mm chord), for consumers that draw
+    /// straight strokes only.
+    pub fn flattened(&self) -> std::borrow::Cow<'_, Item> {
+        match self {
+            Item::Arc { c, r, a0, a1, weight_mm, rgb, layer } => std::borrow::Cow::Owned(Item::Polyline {
+                pts: arc_points(*c, *r, *a0, *a1, 0.01),
+                closed: false,
+                weight_mm: *weight_mm,
+                rgb: *rgb,
+                layer: *layer,
+            }),
+            _ => std::borrow::Cow::Borrowed(self),
+        }
+    }
 }
 
 /// An 8-bit RGBA image, rows top to bottom.

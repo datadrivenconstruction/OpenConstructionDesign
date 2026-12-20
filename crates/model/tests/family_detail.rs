@@ -126,3 +126,35 @@ type \"A\"\n";
     assert!((area - want).abs() / want < 0.005, "{area} vs {want}");
     assert!(ring.iter().all(|p| ((p.0 - 4.0).hypot(p.1 - 2.0) - 0.05).abs() < 1e-6), "centred on the placement");
 }
+
+#[test]
+fn sections_cut_components_part_by_part() {
+    let fam = "family Post\ncategory generic\nhost none\nparam Core material type \"Steel\"\nparam Base material type \"Concrete\"\n\
+extrude Shaft circle(0, 0, 50mm) z(0, 2m) mat(Core)\n\
+extrude Plate rect(-200mm, -200mm, 200mm, 200mm) z(0, 20mm) mat(Base)\n\
+type \"A\"\n";
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let f = m.load_family_def(fam, false).unwrap().family;
+    let t = m.comp_type_id(f, "A").unwrap().unwrap();
+    m.add_component(&CompSpec::at(level, t, 4.0, 2.0)).unwrap();
+    let spec = ddc_model::SectionSpec {
+        kind: ddc_model::ViewKind::Section,
+        name: "1-1".into(),
+        a: (4.0, -1.0),
+        b: (4.0, 5.0),
+        depth: 10.0,
+        far_clip: false,
+    };
+    let v = m.section_view(&spec, &[]).unwrap();
+    let mut mats: Vec<String> = v
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ddc_model::ViewPrim::SectionCut { table: "comp", material, .. } => Some(material.clone()),
+            _ => None,
+        })
+        .collect();
+    mats.sort();
+    assert_eq!(mats, ["Concrete", "Steel"]);
+}

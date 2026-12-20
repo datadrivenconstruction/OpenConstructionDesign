@@ -584,6 +584,10 @@ pub(super) fn moved(item: &Item, by: [f64; 2]) -> Item {
             *pos = at(pos);
             *layer = 0;
         }
+        Item::Arc { c, layer, .. } => {
+            *c = at(c);
+            *layer = 0;
+        }
         Item::Image { rect, layer, .. } => {
             (rect[0], rect[1]) = (rect[0] + by[0], rect[1] + by[1]);
             *layer = 0;

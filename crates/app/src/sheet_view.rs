@@ -961,6 +961,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         let faded = act_k.is_some() && *vp != act_k;
         let tone = |c: Color32| if faded { c.gamma_multiply(0.3) } else { c };
         let sp = |p: &[f64; 2]| to_s([p[0] + off[0], p[1] + off[1]]);
+        let m = &m.flat(0.05);
         match m {
             Mark::Line {
                 pts,
@@ -986,6 +987,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                     egui::Shape::line(pts, s)
                 });
             }
+            Mark::Arc { .. } => {}
             Mark::Fill { rings, rgb, .. } => {
                 let rs: Vec<Vec<Pos2>> = rings.iter().map(|r| r.iter().map(sp).collect()).collect();
                 let c = rgb.map_or(t.poche, |c| Color32::from_rgb(c[0], c[1], c[2]));

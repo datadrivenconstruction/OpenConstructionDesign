@@ -1865,6 +1865,45 @@ impl Model {
         Ok(out)
     }
 
+    /// Components other than plants as world-space bodies for sections and elevations, one
+    /// body per part with that part's material, so a cut is filled and hatched part by part.
+    pub fn component_bodies(&self) -> Result<Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>, Error> {
+        let mut cache = Cache::default();
+        let cs = self.component_scene(Lod::Medium, None)?;
+        let (mut out, mut tris) = (vec![], 0usize);
+        for i in &cs.instances {
+            if cache.ctype(&self.db, i.ctype).map_or(true, |(f, _)| is_plant(&f)) {
+                continue;
+            }
+            let m = &cs.meshes[i.mesh];
+            tris += m.triangles.len();
+            if tris > 3_000_000 {
+                break;
+            }
+            let mats = cs.materials.get(i.mesh);
+            // corners stay shared within a part, so its cut chains into closed rings
+            let mut parts: std::collections::BTreeMap<u32, (ddc_geom::mesh::Mesh, HashMap<u32, u32>)> = Default::default();
+            for (t, f) in m.triangles.iter().zip(&m.face_of) {
+                let (part, map) = parts.entry(*f).or_default();
+                let tri = t.map(|k| {
+                    *map.entry(k).or_insert_with(|| {
+                        let p = m.positions[k as usize];
+                        let q = i.apply((p.x, p.y, p.z));
+                        part.positions.push(ddc_geom::v3(q.0, q.1, q.2));
+                        (part.positions.len() - 1) as u32
+                    })
+                });
+                part.triangles.push(tri);
+                part.face_of.push(*f);
+            }
+            for (f, (part, _)) in parts {
+                let mat = mats.and_then(|v| v.get(f as usize)).cloned().unwrap_or_default();
+                out.push(("comp", i.id, mat, part));
+            }
+        }
+        Ok(out)
+    }
+
     /// Site elements, by the (table, id) the views name them: plants, toposolids, and solids
     /// classed as site or geographic element or made of grass, soil, paving, gravel or asphalt,
     /// that reach out of the building's plan box (by [`SITE_MARGIN`]). A drawing of the building
