@@ -783,13 +783,13 @@ fn shared_values(a: &[f64], b: &[f64], eps: f64) -> Option<Option<Vec<f64>>> {
     Some(Some(x.to_vec()))
 }
 
-/// A face whose parameter region is the whole rectangle of its two parameters (a full period
-/// of a periodic surface, or a seam-bounded strip) is meshed as a grid: the boundary samples
+/// A face whose boundary ring encloses the whole rectangle of its two parameters (any surface:
+/// a full period of a periodic one, a seam-bounded strip, a spline patch) is meshed as a grid: the boundary samples
 /// give the grid lines where they exist and chord tolerance gives the rest, so the mesh is
 /// conforming with its neighbours (boundary points are the edge samples) and closed by
 /// construction, with no ear clipping across collinear boundary points. None for other faces.
 fn rect_grid(s: &Surf, uv: &[UvRing]) -> Option<Result<Tri, Why>> {
-    if !matches!(s, Surf::Sphere { .. } | Surf::Torus { .. } | Surf::Cone { .. }) || uv.len() != 1 {
+    if uv.len() != 1 {
         return None;
     }
     let r = &uv[0];
@@ -805,6 +805,14 @@ fn rect_grid(s: &Surf, uv: &[UvRing]) -> Option<Result<Tri, Why>> {
     }
     let (du, dv) = (hi[0] - lo[0], hi[1] - lo[1]);
     if !(du > 1e-9 && dv > 1e-9) {
+        return None;
+    }
+    // the ring must enclose the whole parameter rectangle, not just touch its sides
+    let ring_area = r.pts.iter().enumerate().map(|(k, a)| {
+        let b = r.pts[(k + 1) % r.pts.len()];
+        a[0] * b[1] - b[0] * a[1]
+    }).sum::<f64>().abs() / 2.0;
+    if (ring_area - du * dv).abs() > 1e-6 * du * dv {
         return None;
     }
     let (eu, ev) = (du * 1e-7, dv * 1e-7);
