@@ -655,6 +655,54 @@ fn a_documentation_set_carries_the_legend_of_hatches_and_lines() {
     assert!(placed(&m, &ids).iter().all(|p| !p.1.starts_with("legend:")), "basic set unchanged");
 }
 
+/// A project numbered by the US National CAD Standard takes series numbers by sheet type in
+/// sheet order (A-001 cover, A-1xx plans, A-2xx elevations, A-3xx sections, A-6xx schedules);
+/// the options can set it back, and an unknown scheme is refused.
+#[test]
+fn an_ncs_project_numbers_its_sheets_by_series() {
+    use super::dset::{NCS, NUMBERING_FIELD};
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::Office).unwrap();
+    m.set_prop("project_info", 0, NUMBERING_FIELD, Some((rusqlite::types::Value::Text(NCS.into()), ""))).unwrap();
+    let (_, ids) = make(&mut m, &opt(Stage::Construction));
+    let sheets: Vec<(String, String)> = ids
+        .iter()
+        .map(|&i| (m.sheet(i).unwrap().number, m.sheet(i).unwrap().fields.get(DSET_FIELD).cloned().unwrap_or_default()))
+        .collect();
+    assert_eq!(sheets[0].0, "A-001", "{sheets:?}");
+    let series = |k: &str| match k.split(':').next().unwrap() {
+        "elevations" => '2',
+        "sections" => '3',
+        "enlarged" => '4',
+        "details" => '5',
+        "opening_types" | "schedules" => '6',
+        _ => '1',
+    };
+    let mut last = String::new();
+    for (n, k) in &sheets[1..] {
+        let (pre, rest) = n.split_at(n.find('-').unwrap() + 1);
+        assert!(rest.len() == 3 && rest.chars().all(|c| c.is_ascii_digit()), "{n} {k}");
+        assert_eq!(rest.chars().next(), Some(series(k)), "{n} {k}");
+        if pre == "A-" {
+            assert!(*n > last, "{n} after {last}: {sheets:?}");
+            last = n.clone();
+        }
+    }
+    for k in ["plan", "elevations", "sections"] {
+        assert!(sheets.iter().any(|s| s.1.starts_with(k)), "{k}: {sheets:?}");
+    }
+    let numbers: BTreeSet<&String> = sheets.iter().map(|s| &s.0).collect();
+    assert_eq!(numbers.len(), sheets.len());
+    let mut back = opt(Stage::Construction);
+    back.stamp.insert(NUMBERING_FIELD.into(), "sequential".into());
+    let p = with_ctx(&m, |ctx| plan_drawing_set(&m, &back, ctx)).unwrap();
+    assert_eq!(p.plan.sheets[0].def.number, "A-1");
+    assert_eq!(p.plan.sheets[1].def.number, "A-2");
+    back.stamp.insert(NUMBERING_FIELD.into(), "roman".into());
+    let e = with_ctx(&m, |ctx| plan_drawing_set(&m, &back, ctx)).err().expect("refused");
+    assert!(e.0.contains("roman") && e.0.contains(NCS), "{}", e.0);
+}
+
 #[test]
 fn the_cover_of_a_permit_set_holds_notes_building_data_and_totals() {
     let (m, _, ids) = sample(Sample::Block, Stage::Permit);
