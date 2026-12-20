@@ -1,0 +1,11 @@
+family Edge Table
+category furniture
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude SharpTop rect(-1300mm, 0, -100mm, 700mm) z(700mm, 740mm) mat("Timber")
+extrude SharpLeg rect(-1250mm, 50mm, -1200mm, 100mm) z(0, 700mm) array(2, 1050mm, 0, 0) mat("Steel")
+extrude SharpLegB rect(-1250mm, 600mm, -1200mm, 650mm) z(0, 700mm) array(2, 1050mm, 0, 0) mat("Steel")
+extrude RoundTop rect(100mm, 0, 1300mm, 700mm) z(700mm, 740mm) edges(round, 12mm) mat("Timber")
+extrude RoundLeg rect(150mm, 50mm, 200mm, 100mm) z(0, 700mm) edges(round, 6mm, side) array(2, 1050mm, 0, 0) mat("Steel")
+extrude RoundLegB rect(150mm, 600mm, 200mm, 650mm) z(0, 700mm) edges(round, 6mm, side) array(2, 1050mm, 0, 0) mat("Steel")

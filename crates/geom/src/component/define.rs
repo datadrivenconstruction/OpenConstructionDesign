@@ -93,11 +93,25 @@ pub enum FormShape {
     Extrude { profile: ProfileDef, dir: Axis, from: String, to: String },
     /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
     Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
-    /// `path`: coordinates, three for a point, and the items of `outline`.
-    Sweep { profile: ProfileDef, path: Vec<String>, vary: VaryDef },
+    /// `path`: coordinates, three for a point, and the items of `outline`; empty when
+    /// `more.helix` gives the path.
+    Sweep { profile: ProfileDef, path: Vec<String>, vary: VaryDef, more: SweepDef },
     Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String, dir: Axis },
     /// Outlines at heights along `dir`, joined in order.
     Loft { sections: Vec<ProfileDef>, at: Vec<String>, dir: Axis },
+}
+
+/// Sweep clauses beyond profile and path (formulas as text), see `component::SweepMore`.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct SweepDef {
+    /// `line`, `arc` (start, through, end ... points) or `spline`.
+    pub curve: Option<String>,
+    /// One bulge per path leg, tan(arc angle / 4).
+    pub bulge: Vec<String>,
+    /// radius, pitch, turns[, cx, cy, z0].
+    pub helix: Vec<String>,
+    pub up: Option<[String; 3]>,
+    pub closed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -134,6 +148,8 @@ pub struct FormDef {
     pub shell: Vec<String>,
     /// Extrude: edges of both ends cut straight by this much (a formula), a bevel.
     pub chamfer: Option<String>,
+    /// Extrude, loft, sweep: the parts of `edges(..)`: round|chamfer, sizes, edge rules.
+    pub edges: Vec<String>,
 }
 
 /// Plan symbol: 2D lines drawn in plan views; a name lets `visible` hide it.
@@ -297,6 +313,8 @@ pub struct Accepted {
     pub text: String,
     pub family: Family,
     pub sweeps: Vec<SweepRow>,
+    /// What the build changed to make the bodies fit (an edge size cut down), "body: message".
+    pub notes: Vec<String>,
 }
 
 /// Steps of the range sweep per limited parameter.
@@ -458,6 +476,22 @@ impl FamilyDef {
             if f.chamfer.is_some() && (f.void || !matches!(f.shape, FormShape::Extrude { .. })) {
                 return Err(rej(format!("/forms/{i}/chamfer"), "invalid", "chamfer is for a solid extrude; a cut, revolve, sweep or blend has none"));
             }
+            if !f.edges.is_empty() {
+                let path = format!("/forms/{i}/edges");
+                if f.void || !matches!(f.shape, FormShape::Extrude { .. } | FormShape::Loft { .. } | FormShape::Sweep { .. }) {
+                    return Err(rej(path, "invalid", "edges round or cut the edges of a solid extrude, loft or sweep"));
+                }
+                if (!f.round.is_empty() && !matches!(f.shape, FormShape::Sweep { .. })) || f.chamfer.is_some() || !f.shell.is_empty() {
+                    return Err(rej(path, "invalid", "edges replaces round, chamfer and shell: give one of them"));
+                }
+                if let Some(bad) = f.edges.iter().find(|e| !line_safe(e) || !balanced_expr(e) || e.contains(',')) {
+                    return Err(rej(path, "invalid", format!("'{bad}' must be one balanced value without commas")));
+                }
+                let args: Vec<String> = f.edges.iter().map(|e| e.trim().to_string()).collect();
+                if let Err(m) = super::edges::Edges::parse(&args, &|x| super::expr::parse(x).map_err(|e| format!("'{x}' {e}"))) {
+                    return Err(rej(path, "invalid", m));
+                }
+            }
             if let Some(l) = &f.look {
                 if !line_safe(l) || l.contains(['"', '(', ')']) {
                     return Err(rej(format!("/forms/{i}/material"), "invalid", "material name must be one line without quotes or brackets"));
@@ -480,6 +514,15 @@ impl FamilyDef {
             }
             if f.shell.len() > 2 {
                 return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell is a wall or [wall, floor]; floor 0 opens both ends"));
+            }
+            if let FormShape::Sweep { path, more, .. } = &f.shape {
+                if let Some(c) = more.curve.as_deref().filter(|c| !matches!(c.trim(), "line" | "arc" | "spline")) {
+                    return Err(rej(format!("/forms/{i}/curve"), "invalid", format!("curve '{c}': use line, arc or spline")));
+                }
+                if path.is_empty() == more.helix.is_empty() {
+                    let m = "a sweep follows path points or a helix [radius, pitch, turns], one of the two";
+                    return Err(rej(format!("/forms/{i}/path"), "invalid", m));
+                }
             }
             if !f.shell.is_empty() && !rounds {
                 return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell hollows an extrude or a loft only"));
@@ -854,10 +897,13 @@ impl FormDef {
                     Axis::Z => "",
                 }
             ),
-            FormShape::Sweep { profile, path, vary } => {
+            FormShape::Sweep { profile, path, vary, more } => {
+                let list = |v: &[String]| v.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ");
                 let mut l = format!("sweep {} {}", self.name, profile.text());
                 vary.more.iter().for_each(|p| l.push_str(&format!(" {}", p.text())));
-                l.push_str(&format!(" path({})", flat(path)));
+                if !path.is_empty() {
+                    l.push_str(&format!(" path({})", flat(path)));
+                }
                 for (w, v) in [("at", &vary.at), ("scale", &vary.scale)] {
                     if !v.is_empty() {
                         l.push_str(&format!(" {w}({})", flat(v)));
@@ -868,6 +914,21 @@ impl FormDef {
                 }
                 if vary.upright {
                     l.push_str(" upright");
+                }
+                if let Some(c) = &more.curve {
+                    l.push_str(&format!(" curve({})", c.trim()));
+                }
+                if !more.bulge.is_empty() {
+                    l.push_str(&format!(" bulge({})", list(&more.bulge)));
+                }
+                if !more.helix.is_empty() {
+                    l.push_str(&format!(" helix({})", list(&more.helix)));
+                }
+                if let Some(u) = &more.up {
+                    l.push_str(&format!(" up({})", join(std::slice::from_ref(u))));
+                }
+                if more.closed {
+                    l.push_str(" closed");
                 }
                 l
             }
@@ -924,6 +985,9 @@ impl FormDef {
         if let Some(c) = &self.chamfer {
             s.push_str(&format!(" chamfer({})", c.trim()));
         }
+        if !self.edges.is_empty() {
+            s.push_str(&format!(" edges({})", self.edges.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ")));
+        }
         if let Some(p) = &self.pattern {
             s.push(' ');
             s.push_str(p.trim());
@@ -939,6 +1003,15 @@ impl FormDef {
         v.extend(self.turn.iter().flatten().map(|s| s.as_str()));
         v.extend(self.round.iter().chain(&self.shell).map(|s| s.as_str()));
         v.extend(self.chamfer.iter().map(|s| s.as_str()));
+        // sizes and the length of longer(L): every edge part that is not a word of the rule
+        let words = ["round", "fillet", "chamfer", "bevel", "all", "top", "bottom", "side", "sides", "convex"];
+        for e in self.edges.iter().map(|e| e.trim()) {
+            if let Some(l) = e.strip_prefix("longer(").and_then(|r| r.strip_suffix(')')) {
+                v.push(l);
+            } else if !words.contains(&e) && !e.starts_with("along(") {
+                v.push(e);
+            }
+        }
         v
     }
     fn shape_exprs(&self) -> Vec<&str> {
@@ -954,11 +1027,12 @@ impl FormDef {
                 v.push(angle.as_str());
                 v
             }
-            FormShape::Sweep { profile, path, vary } => {
+            FormShape::Sweep { profile, path, vary, more } => {
                 let mut v = profile.exprs();
                 vary.more.iter().for_each(|p| v.extend(p.exprs()));
                 v.extend(vary.at.iter().chain(&vary.scale).chain(&vary.twist).map(|s| s.as_str()));
                 v.extend(path.iter().map(|s| s.as_str()));
+                v.extend(more.bulge.iter().chain(&more.helix).chain(more.up.iter().flatten()).map(|s| s.as_str()));
                 v
             }
             FormShape::Blend { bottom, top, from, to, .. } => {
@@ -1193,9 +1267,16 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
         }
     }
     let sweeps = sweep_limits(&f, &base);
+    let notes = f
+        .resolve(&base, &[])
+        .ok()
+        .and_then(|r| f.build(&r, super::Lod::Medium).ok())
+        .map(|b| b.notes.into_iter().map(|(s, m)| format!("{s}: {m}")).collect())
+        .unwrap_or_default();
     Ok(Accepted {
         text,
         family: f,
         sweeps,
+        notes,
     })
 }

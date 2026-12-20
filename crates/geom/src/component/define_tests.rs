@@ -106,6 +106,7 @@ fn table() -> FamilyDef {
             round: vec![],
             shell: vec![],
             chamfer: None,
+            edges: vec![],
         }],
         types: vec![TypeDef {
             name: "1600x800".into(),

@@ -23,6 +23,7 @@ type "1600x800" Width=1600mm, Depth=800mm
 extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(medium, fine, 3d)
 revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
 sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
+sweep Grip circle(0,0,9mm) path(0,0,0, 6cm,0,8cm, 0,0,16cm) curve(spline)  # curve(arc) bulge helix(r,pitch,turns) up(x,y,z) closed
 blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 loft Shade circle(0,0,R) rect(-R,-R,R,R) z(0,H) smooth(3) thick(3mm)  # skin: open side cap
 symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
@@ -30,16 +31,15 @@ connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
 mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
 feature Body data(eJx...)     # feature timeline
 plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1) seed(Seed) mat(Leaves)
-                              # tree: part(wood | foliage), form round oval conical columnar
-                              # weeping palm vase spreading
+                              # tree: part(wood | foliage), form round oval conical columnar weeping palm vase spreading
 ```
 
 `void` on a body subtracts its volume, `void cuts(Door, Handles)` only from what it names; on a wall a void is the
 opening and spares the product unless it names bodies: `cuts(host, Frame)`.
 
-A catalogue is one `table`, never nested if(): rows end with `;`, an empty cell is blank, a text is quoted, a length
-column names its unit. Several `key` columns: `lookup(T, Col, key1, key2)`. `lookup` wants the exact key, `lookup_lower` and
-`lookup_upper` take the nearest row, `lookup_linear` interpolates. Only `param` and `ref` formulas read tables.
+A catalogue is one `table`, never nested if(): rows end with `;`, an empty cell is blank, texts are quoted, a length
+column names its unit. Several keys: `lookup(T, Col, key1, key2)`. `lookup` wants the exact key, `_lower`/`_upper` the
+nearest row, `_linear` interpolates. Only `param` and `ref` formulas read tables.
 
 Systems: supply_air return_air exhaust_air cold_water hot_water sanitary heating chilled_water sprinkler power
 medical_gas; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool type true`. `blend` outlines need
@@ -49,6 +49,7 @@ Smooth: outlines ellipse superellipse egg rrect; round(r) fillet, chamfer(c) bev
 Between coordinates of `poly` and `path`: `arc(angle, c1, c2)` (path: `arc(angle, c1, c2, z, rise)`), `via(mx, my, x, y)`,
 `smooth(x, y, ...)`, `corner(x, y, r)`, `each(i, N, x, y, ...)`. Also `ngon(cx, cy, across, n)`, `letters("No {i + 1}", cx, cy, height)`.
 A sweep takes several outlines, `at(0, 0.3, 1)`, `scale(1, 0.6)`, `twist(360deg)`, `upright`.
+Edges (too big is cut to fit): `edges(round, 8mm)`, `edges(chamfer, 5mm, 3mm, top, convex)`; rules all top bottom side convex along(x) longer(L)
 Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleValve Hinge FloorFoot WeldFillet
 (`family_read` shows sizes).
 Repeat a body, never list copies (counts and steps are formulas, clauses multiply):
@@ -64,8 +65,6 @@ group Plate parts(Sheet, Hole) subtract # one body: Sheet less Hole; union, inte
 ```
 
 ## Reference planes, constraints, nesting
-
-Planes solved by a sketch, conditions and nesting:
 
 ```text
 ref Center x = 0                 # pinned plane
@@ -87,10 +86,10 @@ family Leg
 end
 ```
 
-Parameter formulas cannot reference free planes and lines (the sketch solves them
-after the parameters); solids, nests and the insertion point can.
+Parameter formulas cannot read free planes and lines (the sketch solves them later); solids, nests and the
+insertion point can.
 
-Levels of detail: `show(coarse, medium, fine)` on a body or symbol picks the levels it is drawn at (default: all three). In `define_family` JSON a form takes `"detail": ["medium", "fine"]` (or one level). `family_read` reports the parts of each level in `detail_levels`.
+Detail: `show(coarse, medium, fine)` picks the levels a body or symbol is drawn at (default all); `define_family` JSON: `"detail": ["medium", "fine"]`; `family_read` lists `detail_levels`.
 
 ## Recipes and rights (ddcf 3)
 
@@ -105,8 +104,8 @@ license CC-BY-4.0             # SPDX id: AGPL-3.0-only, CC-BY-4.0 or CC0-1.0
 author "Name"                 # optional
 provenance "own work"         # where the geometry and norms come from
 recipe "Variant" draft pcs 1  # variant, status draft|checked, unit, qty_base formula over the parameters
-work "Variant" source:W1 pcs 1                       # work id, unit, quantity per qty_base unit
-resource "Variant" source:R1 labour h 0.5            # resource id, kind labour|material|machine, unit, per unit of work
+work "Variant" source:W1 pcs 1 # work id, unit, quantity per qty_base unit
+resource "Variant" source:R1 labour h 0.5 # resource id, kind labour|material|machine, unit, per unit of work
 ```
 
 Units: pcs set m m2 m3 kg t l h kwh. `qty_base` is `1` for a count or a formula such as `Width * Height`. Write the
