@@ -37,8 +37,8 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
     };
     // without a named standard the block of the project, as the dialog does
     let standard = a["standard"].as_str().unwrap_or(block).to_string();
-    if !matches!(standard.as_str(), "gost" | "iso") {
-        return Err("standard must be gost or iso".into());
+    if !ddc_model::STANDARDS.contains(&standard.as_str()) {
+        return Err(format!("standard must be one of {}", ddc_model::STANDARDS.join(", ")));
     }
     let mut stamp = std::collections::BTreeMap::new();
     for (k, v) in a["stamp"].as_object().into_iter().flatten() {

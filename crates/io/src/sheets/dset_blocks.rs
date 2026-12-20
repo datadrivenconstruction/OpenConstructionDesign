@@ -503,14 +503,23 @@ const DRAW: [f64; 2] = [44.0, 50.0];
 const SCALES: [f64; 6] = [20.0, 25.0, 50.0, 100.0, 200.0, 500.0];
 
 /// Top-left corners of the cells for `n` types on a sheet, row by row, in one block clear of the
-/// title block: above it on the full width, or beside it on the full height.
+/// title block: above it on the full width, or beside it on the full height. The cells the
+/// types fill stand in the middle of that block, so no empty band is left below or beside.
 pub(super) fn cells(left: f64, top: f64, right: f64, bottom: f64, stamp: [f64; 2], n: usize) -> Vec<[f64; 2]> {
     let above = grid(left, top, right, bottom.max(stamp[1]));
     let beside = grid(left, top, right.min(stamp[0]), bottom);
-    match above.len() >= n.min(beside.len()) {
-        true => above,
-        false => beside,
+    let (g, r, b) = match above.len() >= n.min(beside.len()) {
+        true => (above, right, bottom.max(stamp[1])),
+        false => (beside, right.min(stamp[0]), bottom),
+    };
+    let used = &g[..n.min(g.len())];
+    if used.is_empty() {
+        return g;
     }
+    let x1 = used.iter().map(|c| c[0]).fold(f64::MIN, f64::max) + CELL[0];
+    let y0 = used.iter().map(|c| c[1]).fold(f64::MAX, f64::min) - CELL[1];
+    let (dx, dy) = ((r - x1) / 2.0, -(y0 - b) / 2.0);
+    g.into_iter().map(|c| [c[0] + dx, c[1] + dy]).collect()
 }
 
 fn grid(left: f64, top: f64, right: f64, bottom: f64) -> Vec<[f64; 2]> {
@@ -598,6 +607,6 @@ fn draw_type(pen: &mut Pen, c: [f64; 2], o: &OpeningType, scale: f64, ctx: &Ctx)
         false => String::new(),
     };
     pen.text([c[0] + 3.0, c[1] - CELL[1] + 3.0], 2.5, 0.0, &low, SCHED);
-    let sc = format!("1:{scale}");
+    let sc = super::scale_text(scale, ctx.units);
     pen.text([c[0] + CELL[0] - 3.0 - text_w(&sc, 2.5), c[1] - CELL[1] + 3.0], 2.5, 0.0, &sc, SCHED);
 }

@@ -124,6 +124,9 @@ impl Core {
                 mcp_tools::PROJECT_INFO => self.project_info(),
                 mcp_tools::JOURNAL_READ => self.journal_read(&args),
                 mcp_tools::EXPORT_IFC => self.export_ifc_tool(&args),
+                mcp_tools::EXPORT_PDF => self.export_pdf_tool(&args),
+                mcp_tools::EXPORT_XLSX => self.export_xlsx_tool(&args),
+                mcp_tools::SAVE_PROJECT => self.save_project_tool(),
                 mcp_tools::PLAN_STATUS => self.plan_status(actor),
                 other => CmdError::from_text(&format!("unknown tool: {other}")).outcome(),
             };

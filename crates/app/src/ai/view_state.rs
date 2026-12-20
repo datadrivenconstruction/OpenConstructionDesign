@@ -240,6 +240,12 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             crate::help::open_sample(app);
             vec![]
         }
+        ViewCmd::SaveProject => {
+            if app.ed.project.path().is_some() {
+                app.run("file.save");
+            }
+            vec![]
+        }
     }
 }
 

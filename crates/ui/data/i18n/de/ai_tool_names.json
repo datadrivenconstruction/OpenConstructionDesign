@@ -79,6 +79,7 @@
  "ai.tool.dimension_view": "Bemaße einen Schnitt",
  "ai.tool.set_georef": "Lege die Georeferenz fest",
  "ai.tool.set_project_units": "Lege Projekteinheiten fest",
+ "ai.tool.set_display_units": "Anzeigeeinheiten setzen",
  "ai.tool.set_view_visibility": "Lege die Sichtbarkeit fest",
  "ai.tool.list_groups": "Sehe die Gruppen an",
  "ai.tool.list_boundary_links": "Sehe Grenzverknüpfungen an",

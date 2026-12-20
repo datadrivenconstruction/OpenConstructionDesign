@@ -389,7 +389,7 @@ pub fn write_from(
                 if sheets.is_empty() {
                     return Err(NO_SHEET.into());
                 }
-                let f = ddc_io::sheets::model_to_dwg(m, sheets)?;
+                let f = ddc_io::sheets::model_to_dwg_in(m, sheets, sheet_units(m))?;
                 std::fs::write(&tmp, f.bytes).map_err(|e| e.to_string())?;
                 Ok(f.notes)
             }
@@ -426,6 +426,29 @@ pub fn write_from(
             Err(e)
         }
     }
+}
+
+/// `--units`: the length units of sheet captions and level marks; without it the project's
+/// `display_units` field, else metric.
+pub static UNITS_ARG: std::sync::Mutex<Option<ddc_io::sheets::LengthUnits>> = std::sync::Mutex::new(None);
+
+/// `imperial` or `metric` as `--units` and the project field spell it.
+pub fn parse_units(v: &str) -> Result<ddc_io::sheets::LengthUnits, String> {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "imperial" | "us" => Ok(ddc_io::sheets::LengthUnits::Imperial),
+        "metric" | "si" => Ok(ddc_io::sheets::LengthUnits::Metric),
+        _ => Err(format!("--units {v}: expected imperial or metric")),
+    }
+}
+
+fn sheet_units(m: &Model) -> ddc_io::sheets::LengthUnits {
+    if let Some(u) = UNITS_ARG.lock().ok().and_then(|g| *g) {
+        return u;
+    }
+    m.project_fields()
+        .ok()
+        .and_then(|f| f.get(ddc_io::sheets::DISPLAY_UNITS_FIELD).and_then(|v| parse_units(v).ok()))
+        .unwrap_or(ddc_io::sheets::LengthUnits::Metric)
 }
 
 /// `--auto-sheets`: svg and pdf of a model without sheets first get one plan sheet per level.
@@ -548,7 +571,7 @@ type Composed = (Vec<(ddc_model::SheetDef, ddc_io::sheets::SheetDrawing)>, Vec<S
 
 /// Every sheet composed to a print sheet, with the compose warnings.
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
-    use ddc_io::sheets::{Ctx, LengthUnits, SheetRefs};
+    use ddc_io::sheets::{Ctx, SheetRefs};
     let sheets = export_sheet_list(m)?;
     if sheets.is_empty() {
         return Err(NO_SHEET.into());
@@ -574,7 +597,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
     let mut out = vec![];
     for (i, (id, def)) in sheets.iter().enumerate() {
         let ctx = Ctx {
-            units: LengthUnits::Metric,
+            units: sheet_units(m),
             schedules: &none,
             index: Some((i + 1, sheets.len())),
             paper: None,

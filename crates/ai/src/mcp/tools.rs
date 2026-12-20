@@ -4,7 +4,7 @@
 //! second registry of model operations, and no tool for settings, tokens, files, the network or SQL.
 
 use crate::catalog::{self, propose, read, Effect, Kind, ToolSpec};
-use crate::schema::{bool_, desc, int_range, map, obj, opt, str_, str_max, Schema};
+use crate::schema::{arr_max, bool_, desc, int_range, map, obj, opt, str_, str_max, Schema};
 use crate::J;
 use serde_json::json;
 use std::sync::OnceLock;
@@ -18,6 +18,9 @@ pub const OPS_DRY_RUN: &str = "ops_dry_run";
 pub const OPS_PROPOSE: &str = "ops_propose";
 pub const PROJECT_INFO: &str = "project_info";
 pub const EXPORT_IFC: &str = "export_ifc";
+pub const EXPORT_PDF: &str = "export_pdf";
+pub const EXPORT_XLSX: &str = "export_xlsx";
+pub const SAVE_PROJECT: &str = "save_project";
 pub const DRAFT_STATUS: &str = "draft_status";
 pub const DISCARD_DRAFT: &str = "discard_draft";
 pub const REQUEST_APPLY: &str = "request_apply";
@@ -95,7 +98,45 @@ fn export_args() -> Schema {
     )])
 }
 
-static ONLY_HERE: [ToolSpec; 12] = [
+fn pdf_args() -> Schema {
+    obj(vec![
+        (
+            "file",
+            desc(
+                "Plain file name ending in .pdf, no folders. It is written into the project's exports folder",
+                str_max(120),
+            ),
+        ),
+        (
+            "sheets",
+            opt(desc(
+                "Sheet numbers to print, as the set lists them (default: every sheet). Lengths are printed in the project's display units",
+                arr_max(str_max(40), 200),
+            )),
+        ),
+    ])
+}
+
+fn xlsx_args() -> Schema {
+    obj(vec![
+        (
+            "file",
+            desc(
+                "Plain file name ending in .xlsx, no folders. It is written into the project's exports folder",
+                str_max(120),
+            ),
+        ),
+        (
+            "kind",
+            opt(desc(
+                "workbook (default: the whole model's tables), estimate (take-off by material and storey) or schedule:<cat> (one schedule over every level, e.g. schedule:column)",
+                str_max(60),
+            )),
+        ),
+    ])
+}
+
+static ONLY_HERE: [ToolSpec; 15] = [
     session(CHANGESET_BEGIN, "Start a group of writes in your draft. Pass the returned handle to each following call. A failed write answers op_failed with its own error and leaves nothing; earlier writes stay. Pass atomic: true to take the whole group out on any failure.", begin).at_version(2),
     // a commit may carry a deletion
     session(CHANGESET_COMMIT, "Close the group: its writes stay queued in your draft until the person presses Apply. Answers queued with the draft number and pending_user.", commit).with_effect(Effect::Overwrites),
@@ -109,6 +150,9 @@ static ONLY_HERE: [ToolSpec; 12] = [
     read(PROJECT_INFO, "Project file name, units, levels with element counts, and model totals.", status),
     propose(EXPORT_IFC, "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.", export_args).as_kind(Kind::Export),
     read(JOURNAL_READ, "The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.", journal_args),
+    propose(EXPORT_PDF, "Print the drawing sheets into one PDF in the project's exports folder (next to the saved project), lengths in the project's display units. Only a plain file name is accepted; the model does not change.", pdf_args).as_kind(Kind::Export),
+    propose(EXPORT_XLSX, "Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.", xlsx_args).as_kind(Kind::Export),
+    propose(SAVE_PROJECT, "Save the project file the person has open, so a command-line export of the saved file sees the applied work. The save runs in the editor and finishes after this call answers; unapplied drafts are not saved.", status).as_kind(Kind::Export),
 ];
 
 pub fn only_here() -> &'static [ToolSpec] {
