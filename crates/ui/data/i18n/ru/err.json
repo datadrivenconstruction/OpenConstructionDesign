@@ -62,6 +62,7 @@
  "opt.mullion_d": "Глубина импоста",
  "browser.plan": "План",
  "browser.open": "Открыть",
+ "browser.open_tip": "Двойной щелчок, чтобы открыть",
  "browser.flip": "Развернуть направление взгляда",
  "browser.delete": "Удалить",
  "empty.families.title": "Пока нет используемых семейств",
