@@ -619,7 +619,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "scale",
             opt(desc(
-                "N of 1:N, any denominator; default the finest that fits. In feet-inches projects 96 reads 1/8\" = 1'-0\", 48 reads 1/4\", 192 reads 1/16\", 240 reads 1\" = 20'",
+                "N of 1:N, any denominator; default the finest that fits. In feet-inches, 96 reads 1/8\" = 1'-0\"",
                 one_of(vec![int_range(1, 1000), str_max(8)]),
             )),
         ),

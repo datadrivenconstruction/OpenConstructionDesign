@@ -143,7 +143,7 @@ static ONLY_HERE: [ToolSpec; 14] = [
     propose(EXPORT_IFC, "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.", export_args).as_kind(Kind::Export),
     propose(EXPORT_PDF, "Print the drawing sheets into one PDF in the project's exports folder (next to the saved project), lengths in the project's display units. Only a plain file name is accepted; the model does not change.", pdf_args).as_kind(Kind::Export),
     propose(EXPORT_XLSX, "Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.", xlsx_args).as_kind(Kind::Export),
-    propose(SAVE_PROJECT, "Save the project file the person has open, so a command-line export of the saved file sees the applied work. The save runs in the editor and finishes after this call answers; unapplied drafts are not saved.", status).as_kind(Kind::Export).with_effect(Effect::Overwrites),
+    propose(SAVE_PROJECT, "Save the project file the person has open, so a command-line export of the saved file sees the applied work. The save runs in the editor and finishes after this call answers; unapplied drafts are not saved.", status).as_kind(Kind::Export),
 ];
 
 pub fn only_here() -> &'static [ToolSpec] {

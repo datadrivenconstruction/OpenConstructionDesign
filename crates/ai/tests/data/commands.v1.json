@@ -26049,7 +26049,7 @@
             "type": "boolean"
           },
           "scale": {
-            "description": "N of 1:N, any denominator; default the finest that fits. In feet-inches projects 96 reads 1/8\" = 1'-0\", 48 reads 1/4\", 192 reads 1/16\", 240 reads 1\" = 20'",
+            "description": "N of 1:N, any denominator; default the finest that fits. In feet-inches, 96 reads 1/8\" = 1'-0\"",
             "oneOf": [
               {
                 "maximum": 1000,
@@ -26628,7 +26628,7 @@
                     "type": "boolean"
                   },
                   "scale": {
-                    "description": "N of 1:N, any denominator; default the finest that fits. In feet-inches projects 96 reads 1/8\" = 1'-0\", 48 reads 1/4\", 192 reads 1/16\", 240 reads 1\" = 20'",
+                    "description": "N of 1:N, any denominator; default the finest that fits. In feet-inches, 96 reads 1/8\" = 1'-0\"",
                     "oneOf": [
                       {
                         "maximum": 1000,
@@ -31628,7 +31628,7 @@
       "version": 1
     },
     {
-      "destructive": true,
+      "destructive": false,
       "id": "save_project",
       "input": {
         "additionalProperties": false,
