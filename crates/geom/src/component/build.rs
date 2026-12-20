@@ -13,7 +13,7 @@ use super::repeat::Chain;
 use super::smooth;
 use super::sweep::{self, Vary};
 use super::{
-    Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, SymShape, Vis, MAX_BUILT,
+    Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, Side, SymShape, Vis, MAX_BUILT,
     MAX_PATTERN,
     COARSE, FINE, MEDIUM, MODEL, PLAN,
 };
@@ -1190,7 +1190,7 @@ fn shape(
             // one fixed fine mesh, so the volume is the same at every level of detail
             mesh_at(96)?.0.volume()
         }
-        Shape::Mesh { body, scale } => {
+        Shape::Mesh { body, scale, thick } => {
             let s = match scale {
                 None => v3(1.0, 1.0, 1.0),
                 Some(f) => {
@@ -1204,18 +1204,45 @@ fn shape(
                     v3(k[0], k[1], k[2])
                 }
             };
-            for p in &body.pos {
-                m.pos.push(v3(p.x * s.x, p.y * s.y, p.z * s.z));
-            }
-            for t in &body.tris {
-                m.t(t[0], t[1], t[2]);
+            let sheet = match thick {
+                None => None,
+                Some(k) => {
+                    let t = num(&k.0, r, LENGTH, name)?;
+                    if !(t.is_finite() && t > 1e-6) {
+                        return Err(gerr(name, "thick(t) must be a positive length"));
+                    }
+                    let (a, b) = match k.1 {
+                        Side::Out => (0.0, t),
+                        Side::In => (0.0, -t),
+                        Side::Both => (-t / 2.0, t / 2.0),
+                    };
+                    let w = body.welded();
+                    let w = super::meshbody::MeshBody { pos: w.pos.iter().map(|p| v3(p.x * s.x, p.y * s.y, p.z * s.z)).collect(), tris: w.tris };
+                    Some(w.thicken(a, b).map_err(|e| gerr(name, e))?)
+                }
+            };
+            match &sheet {
+                Some(w) => {
+                    m.pos.extend(w.pos.iter().copied());
+                    for t in &w.tris {
+                        m.t(t[0], t[1], t[2]);
+                    }
+                }
+                None => {
+                    for p in &body.pos {
+                        m.pos.push(v3(p.x * s.x, p.y * s.y, p.z * s.z));
+                    }
+                    for t in &body.tris {
+                        m.t(t[0], t[1], t[2]);
+                    }
+                }
             }
             let pts: Vec<V2> = m.pos.iter().map(|p| v2(p.x, p.y)).collect();
             let hull = hull(&pts);
             if hull.len() >= 3 {
                 ring_edges(&hull, &mut plan);
             }
-            if body.welded().closed() {
+            if sheet.is_some() || body.welded().closed() {
                 m.volume().abs()
             } else {
                 0.0

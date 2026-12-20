@@ -54,3 +54,27 @@ wait 2
 frames 20
 shot skin_ring_fine.png
 reset
+look-demo Skin Horn medium
+run view.3d
+wait 2
+frames 20
+shot skin_horn_medium.png
+reset
+look-demo Skin Horn fine
+run view.3d
+wait 2
+frames 20
+shot skin_horn_fine.png
+reset
+look-demo Skin Hood medium
+run view.3d
+wait 2
+frames 20
+shot skin_hood_medium.png
+reset
+look-demo Skin Hood fine
+run view.3d
+wait 2
+frames 20
+shot skin_hood_fine.png
+reset

@@ -24,7 +24,8 @@ extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(me
 revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
 sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
-loft Shade circle(0,0,R) rect(-R,-R,R,R) z(0,H) smooth(3) thick(3mm)  # skin: open side cap
+loft Horn egg(..) circle(0,0,r) path(0,0,0, 0,0,H) follow smooth(1|2|3)
+revolve Hood poly(2m,0, 2m,3m) open axis(x,y,z, dx,dy,dz) thick(t) side(out|in|both) cap(first|last|both)
 symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
 connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
 mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
@@ -60,7 +61,7 @@ extrude Stud circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0) # n, cx, cy[, sweep]
 extrude Tread rect(R0, -W/2, R, W/2) z(-40mm, 0) each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise) when(i != 2) # i = 0 .. N - 1
 extrude Post circle(0, 0, 9mm) z(0, 1m) along(N, 0, 0, 0, L, 0, 0) # along a path
 group Leaf parts(Panel, Grip) turn(Open, Hinge, 0) mirror(x, 0) # moves as one; flip: the image only
-group Plate parts(Sheet, Hole) subtract # one body: Sheet less Hole; union, intersect
+group Plate parts(Sheet, Hole) subtract # Sheet less Hole; or union, intersect
 ```
 
 ## Reference planes, constraints, nesting
@@ -90,7 +91,7 @@ end
 Parameter formulas cannot reference free planes and lines (the sketch solves them
 after the parameters); solids, nests and the insertion point can.
 
-Levels of detail: `show(coarse, medium, fine)` on a body or symbol picks the levels it is drawn at (default: all three). In `define_family` JSON a form takes `"detail": ["medium", "fine"]` (or one level). `family_read` reports the parts of each level in `detail_levels`.
+Levels of detail: `show(coarse, medium, fine)` picks a body's or symbol's levels (default all): a box coarse, frame and glass medium, profiles fine. JSON: `"detail": ["medium", "fine"]` or a level; `family_read` lists `detail_levels`.
 
 ## Recipes and rights (ddcf 3)
 
