@@ -116,8 +116,13 @@ fn scan_gray(m: &ddc_io::pdf::import::PageImage) -> Result<Gray, String> {
 /// The scanned picture of the first page of a PDF, as PNG or JPEG bytes for a model that sees;
 /// `None` for a vector sheet.
 pub fn scan_picture(bytes: &[u8]) -> Option<Vec<u8>> {
+    scan_picture_page(bytes, 0)
+}
+
+/// The scanned picture of page `page` (from 0), as `scan_picture`.
+pub fn scan_picture_page(bytes: &[u8], page: usize) -> Option<Vec<u8>> {
     let doc = ddc_io::pdf::import::PdfFile::parse(bytes).ok()?;
-    let m = scan_of(&doc, 0).ok()??;
+    let m = scan_of(&doc, page).ok()??;
     match &m.pixels {
         ddc_io::pdf::import::ImagePixels::Jpeg(b) => Some(b.clone()),
         ddc_io::pdf::import::ImagePixels::Gray(_) => scan_gray(&m).ok()?.to_png().ok(),

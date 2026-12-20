@@ -370,5 +370,6 @@
  "ai.simple.detecting": "ローカルサーバーを検索中…",
  "ai.simple.local_none": "ポート 11434 と 1234 にサーバーが見つかりません。Ollama か LM Studio を起動してから再検索してください。",
  "ai.simple.local_no_models": "{server} は動作していますがモデルがありません。{server} でモデルをダウンロードしてから再検索してください。",
- "ai.tool.underlay_on_sheets": "シート上の下図"
+ "ai.tool.underlay_on_sheets": "シート上の下図",
+ "ai.tool.place_underlay": "平面図の下のスキャン"
 }

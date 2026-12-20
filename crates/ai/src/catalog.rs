@@ -1259,6 +1259,22 @@ fn underlay_on_sheets() -> Schema {
     ])
 }
 
+fn place_underlay() -> Schema {
+    obj(vec![
+        ("id", desc("Attachment id of the picture: a png or jpg, or a PDF whose page is a scan", int())),
+        ("page", opt(desc("PDF page, from 1; default 1", int_range(1, 10000)))),
+        ("level", opt(desc("Level id or full level name; default the first level", one_of(vec![int(), str_()])))),
+        ("width_m", opt(desc("Real width of the whole picture in metres; or give calibrate with length_m", num()))),
+        ("calibrate", opt(desc("[x1, y1, x2, y2] two picture pixels (from the upper left) a known distance apart; needs length_m", arr_max(num(), 4)))),
+        ("length_m", opt(desc("Real distance between the two calibrate pixels in metres", num()))),
+        ("anchor", opt(obj(vec![
+            ("px", desc("A picture pixel [x, y] from the upper left", arr_max(num(), 2))),
+            ("at", desc("Where that pixel goes, [x, y] in metres; the picture turns about it", arr_max(num(), 2))),
+        ]))),
+        ("rotation", opt(desc("Degrees counterclockwise about the anchor; default 0", num()))),
+    ])
+}
+
 fn set_value_source() -> Schema {
     obj(vec![
         ("title", title()),
@@ -3289,6 +3305,7 @@ static CATALOG: &[ToolSpec] = &[
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
     read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
     read("underlay_on_sheets", "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.", underlay_on_sheets).as_kind(Kind::View),
+    read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.", place_underlay).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     // point clouds: references beside the model; the model is not changed
     read("pointcloud_list", "Point clouds (scans): index, file, points, visibility, placement with pivot, color; floor and ceiling heights found; plan slice state. RCP/RCS: export E57.", no_args).as_kind(Kind::View),
@@ -4004,6 +4021,7 @@ mod tests {
     const CONTRACT_READS: &[&str] = &[
         "set_3d_view",
         "underlay_on_sheets",
+        "place_underlay",
         "check_ids",
         "open_sample",
         "pointcloud_list",
@@ -4796,6 +4814,10 @@ mod tests {
         ok("reset_view", json!({}));
         ok("open_sample", json!({}));
         ok("underlay_on_sheets", json!({}));
+        ok("place_underlay", json!({ "id": 1, "width_m": 129.0 }));
+        ok("place_underlay", json!({ "id": 1, "page": 4, "level": "Level 1", "calibrate": [10, 20, 610, 20], "length_m": 5.87, "anchor": { "px": [0, 0], "at": [0, 12] }, "rotation": 1.5 }));
+        bad("place_underlay", json!({ "width_m": 5 }));
+        bad("place_underlay", json!({ "id": 1, "anchor": { "px": [0, 0] } }));
         ok("underlay_on_sheets", json!({ "name": "plan", "on": true, "look": "grey" }));
         bad("underlay_on_sheets", json!({ "look": "thin" }));
         bad("open_sample", json!({ "path": "x.ddc" }));

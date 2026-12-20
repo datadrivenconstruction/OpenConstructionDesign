@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! `place_underlay`: an attached picture (png, jpg, or the scan of a PDF page) placed under the
+//! plan of a level at a known scale, so the plan can be shown over it and compared. It is view
+//! data like every underlay: the model is not changed.
+
+use super::session::{Core, Done, FromWorker};
+use super::view_tools::ViewCmd;
+use ddc_ai::CallCx;
+use ddc_io::drawing_model::{UImage, Underlay};
+use ddc_io::attach::Kind;
+use serde_json::{json, Value as J};
+use std::sync::Arc;
+
+/// A picture placed on a level, in metres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Placed {
+    pub name: String,
+    pub level: i64,
+    pub underlay: Underlay,
+}
+
+/// The four corners (below left, below right, above right, above left) of a picture of `px`
+/// pixels at `m_per_px`, turned by `rot_deg` about its pixel `anchor` (from the upper left),
+/// with that pixel put at `at`.
+pub fn corners(px: (u32, u32), m_per_px: f64, rot_deg: f64, anchor: (f64, f64), at: (f64, f64)) -> [(f64, f64); 4] {
+    let (w, h) = (f64::from(px.0) * m_per_px, f64::from(px.1) * m_per_px);
+    let pin = (anchor.0 * m_per_px, h - anchor.1 * m_per_px);
+    let (s, c) = rot_deg.to_radians().sin_cos();
+    let at_ = |p: (f64, f64)| {
+        let (dx, dy) = (p.0 - pin.0, p.1 - pin.1);
+        (at.0 + dx * c - dy * s, at.1 + dx * s + dy * c)
+    };
+    [at_((0.0, 0.0)), at_((w, 0.0)), at_((w, h)), at_((0.0, h))]
+}
+
+/// The underlay of one picture; `name` is shown in the underlay list.
+pub fn raster_underlay(name: &str, bytes: Arc<Vec<u8>>, corners: [(f64, f64); 4]) -> Underlay {
+    Underlay {
+        images: vec![UImage { layer: "0".into(), corners, uv: [(0.0, 0.0), (1.0, 1.0)], path: name.to_string(), data: bytes }],
+        ..Underlay::default()
+    }
+}
+
+fn pair(a: &J, k: &str) -> Result<Option<(f64, f64)>, String> {
+    match &a[k] {
+        J::Null => Ok(None),
+        v => {
+            let r: Vec<f64> = v.as_array().map(|r| r.iter().filter_map(J::as_f64).collect()).unwrap_or_default();
+            if r.len() == 2 && r.iter().all(|x| x.is_finite()) {
+                Ok(Some((r[0], r[1])))
+            } else {
+                Err(format!("{k} must be [x, y]"))
+            }
+        }
+    }
+}
+
+/// Metres per pixel from `width_m`, or from `calibrate` ([x1, y1, x2, y2] pixels) with `length_m`.
+fn m_per_px(a: &J, px: (u32, u32)) -> Result<f64, String> {
+    let num = |k: &str| a[k].as_f64().filter(|x| x.is_finite() && *x > 0.0);
+    let m = match (num("width_m"), a["calibrate"].as_array(), num("length_m")) {
+        (Some(w), None, _) => w / f64::from(px.0),
+        (None, Some(c), Some(len)) => {
+            let c: Vec<f64> = c.iter().filter_map(J::as_f64).collect();
+            if c.len() != 4 {
+                return Err("calibrate must be [x1, y1, x2, y2] in picture pixels".into());
+            }
+            let d = ((c[2] - c[0]).powi(2) + (c[3] - c[1]).powi(2)).sqrt();
+            if d < 1.0 {
+                return Err("calibrate: the two points are the same pixel".into());
+            }
+            len / d
+        }
+        (None, Some(_), None) => return Err("calibrate needs length_m, the real distance between its two points".into()),
+        (Some(_), Some(_), _) => return Err("give width_m or calibrate with length_m, not both".into()),
+        (None, None, _) => return Err("the scale is unknown: pass width_m (picture width in metres) or calibrate [x1,y1,x2,y2] with length_m".into()),
+    };
+    if m.is_finite() && m > 0.0 {
+        Ok(m)
+    } else {
+        Err("the scale must be positive".into())
+    }
+}
+
+/// The picture's bytes: a png or jpg attachment as it is, a PDF page as its scan.
+fn picture(f: &super::attach::AttachData, page: usize) -> Result<Arc<Vec<u8>>, String> {
+    match f.kind {
+        Kind::Image => f.bytes.clone().ok_or_else(|| "the picture is not kept".to_string()),
+        Kind::Pdf => {
+            let bytes = f.bytes.clone().ok_or("the PDF is not kept")?;
+            super::plan_read::scan_picture_page(&bytes, page - 1)
+                .map(Arc::new)
+                .ok_or_else(|| format!("page {page} of {} has no scanned picture; a vector page is placed with the Import drawing form", f.name))
+        }
+        _ => Err("only a png, jpg or a scanned PDF page can be placed as a picture".into()),
+    }
+}
+
+pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let f = super::attach::shared(c, super::attach::id_of(a)?)?;
+    let page = a["page"].as_u64().unwrap_or(1).max(1) as usize;
+    let bytes = picture(&f, page)?;
+    let (w, h, _) = crate::mat_tex::decode_image(&bytes).ok_or("the picture does not decode (png or jpg)")?;
+    let m = m_per_px(a, (w, h))?;
+    let level = match &a["level"] {
+        J::Null => c.ed.levels().first().map(|l| l.0).ok_or("the project has no levels")?,
+        v => super::render_req::resolve_level(v, &c.ed.levels())?,
+    };
+    let rot = a["rotation"].as_f64().filter(|r| r.is_finite()).unwrap_or(0.0);
+    let (anchor_px, at) = match &a["anchor"] {
+        J::Null => ((0.0, f64::from(h)), (0.0, 0.0)),
+        v => (
+            pair(v, "px")?.ok_or("anchor needs px: [x, y] in picture pixels")?,
+            pair(v, "at")?.ok_or("anchor needs at: [x, y] in metres")?,
+        ),
+    };
+    let name = if f.kind == Kind::Pdf { format!("{} p{page}", f.name) } else { f.name.clone() };
+    let u = raster_underlay(&name, bytes, corners((w, h), m, rot, anchor_px, at));
+    let placed = Arc::new(Placed { name: name.clone(), level, underlay: u });
+    c.placed.retain(|p| p.name != name || p.level != level);
+    c.placed.push(placed.clone());
+    c.send(FromWorker::View(ViewCmd::PlaceUnderlay(placed)));
+    let mut o = super::fmt::Out::new(c.max_chars);
+    o.put("underlay", &json!(name));
+    o.put("level", &json!(level));
+    o.put("picture_px", &json!([w, h]));
+    o.put("size_m", &json!([(f64::from(w) * m * 1000.0).round() / 1000.0, (f64::from(h) * m * 1000.0).round() / 1000.0]));
+    o.put("note", &json!("render_plan with underlay true shows the plan over it"));
+    Ok(o.finish().into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(a: (f64, f64), b: (f64, f64)) {
+        assert!((a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9, "{a:?} vs {b:?}");
+    }
+
+    #[test]
+    fn a_picture_sits_with_its_lower_left_at_the_anchor_and_keeps_its_size() {
+        let c = corners((200, 100), 0.05, 0.0, (0.0, 100.0), (3.0, 4.0));
+        close(c[0], (3.0, 4.0));
+        close(c[1], (13.0, 4.0));
+        close(c[2], (13.0, 9.0));
+        close(c[3], (3.0, 9.0));
+    }
+
+    #[test]
+    fn a_pixel_anchor_lands_on_its_point_and_the_turn_is_about_it() {
+        // pixel (100, 50) is the middle of a 200 x 100 picture
+        let c = corners((200, 100), 0.1, 90.0, (100.0, 50.0), (0.0, 0.0));
+        let mid = ((c[0].0 + c[2].0) / 2.0, (c[0].1 + c[2].1) / 2.0);
+        close(mid, (0.0, 0.0));
+        // the bottom edge (20 m long) now runs upward
+        close((c[1].0 - c[0].0, c[1].1 - c[0].1), (0.0, 20.0));
+    }
+
+    #[test]
+    fn the_scale_comes_from_the_width_or_from_a_known_distance() {
+        assert!((m_per_px(&json!({"width_m": 129.0}), (1290, 800)).unwrap() - 0.1).abs() < 1e-12);
+        // 600 px along x are a 19.25 m bay
+        let m = m_per_px(&json!({"calibrate": [100, 50, 700, 50], "length_m": 19.25}), (1290, 800)).unwrap();
+        assert!((m - 19.25 / 600.0).abs() < 1e-12);
+        for bad in [json!({}), json!({"calibrate": [0, 0, 1, 1]}), json!({"calibrate": [5, 5, 5, 5], "length_m": 3}), json!({"width_m": -1}), json!({"width_m": 3, "calibrate": [0, 0, 9, 9], "length_m": 2})] {
+            assert!(m_per_px(&bad, (10, 10)).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_underlay_holds_one_picture_inside_its_bounds() {
+        let u = raster_underlay("scan.png", Arc::new(vec![1]), corners((10, 10), 1.0, 0.0, (0.0, 10.0), (0.0, 0.0)));
+        assert_eq!(u.images.len(), 1);
+        let (lo, hi) = u.bbox().expect("the picture has bounds");
+        assert_eq!((lo, hi), ((0.0, 0.0), (10.0, 10.0)));
+    }
+}

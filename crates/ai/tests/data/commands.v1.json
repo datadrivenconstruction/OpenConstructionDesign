@@ -11248,6 +11248,146 @@
     },
     {
       "destructive": false,
+      "id": "place_underlay",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "description": "Where that pixel goes, [x, y] in metres; the picture turns about it",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              "px": {
+                "description": "A picture pixel [x, y] from the upper left",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "px",
+              "at"
+            ],
+            "type": "object"
+          },
+          "calibrate": {
+            "description": "[x1, y1, x2, y2] two picture pixels (from the upper left) a known distance apart; needs length_m",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "id": {
+            "description": "Attachment id of the picture: a png or jpg, or a PDF whose page is a scan",
+            "type": "integer"
+          },
+          "length_m": {
+            "description": "Real distance between the two calibrate pixels in metres",
+            "type": "number"
+          },
+          "level": {
+            "description": "Level id or full level name; default the first level",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "page": {
+            "description": "PDF page, from 1; default 1",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "rotation": {
+            "description": "Degrees counterclockwise about the anchor; default 0",
+            "type": "number"
+          },
+          "width_m": {
+            "description": "Real width of the whole picture in metres; or give calibrate with length_m",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "view",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.",
+      "surface": "all",
+      "text": "api.cmd.place_underlay",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "open_sample",
       "input": {
         "additionalProperties": false,
