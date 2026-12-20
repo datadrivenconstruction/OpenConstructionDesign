@@ -2013,10 +2013,9 @@ impl Renderer {
                 }
             }
         }
-        // the painted open ground lies at the site level; a section box or an eye below it keeps
-        // the plane under the whole model
-        let painted = key.hdr && u.post[0] as u32 & POST_SKY != 0;
-        let site = painted && u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
+        // the open ground lies at the site level in every style, so a building stands on its shadow;
+        // a section box or an eye below it keeps the plane under the whole model
+        let site = u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
         let ground = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
