@@ -235,8 +235,12 @@ fn cases_loads_and_combos_round_trip_with_cascade_and_undo() {
     q.category = "imposed_office".into();
     let q = m.add_load_case(&q).unwrap();
     invalid(m.add_load_case(&case("G")), "name");
+    let mut e = case("E");
+    e.category = "seismic".into();
+    let e = m.add_load_case(&e).unwrap();
+    assert_eq!(m.load_cases().unwrap().iter().find(|c| c.id == e).unwrap().category, "seismic");
     let mut bad = case("X");
-    bad.category = "seismic".into();
+    bad.category = "earthquake".into();
     invalid(m.add_load_case(&bad), "category");
 
     let l1 = m.add_load(&point(g, -10e3)).unwrap();
