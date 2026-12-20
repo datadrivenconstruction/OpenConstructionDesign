@@ -191,7 +191,7 @@ mod tests {
         assert!((signed_volume(p).abs() - 0.15).abs() < 1e-5, "{}", signed_volume(p));
         let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
         let j: Value = serde_json::from_slice(&bytes[20..20 + json_len]).unwrap();
-        let ex = &j["nodes"][0]["extras"]["ddc"];
+        let ex = &j["nodes"].as_array().unwrap().iter().find(|n| n["extras"]["ddc"]["table"] == "family").expect("a family node")["extras"]["ddc"];
         assert_eq!(ex["family"], "Crate");
         assert_eq!(ex["params"]["W"]["value"], 1.0);
         assert!(j["materials"][0]["pbrMetallicRoughness"].is_object());
