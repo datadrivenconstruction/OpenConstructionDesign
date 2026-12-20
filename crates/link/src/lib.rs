@@ -16,6 +16,7 @@ mod linkfile;
 #[cfg(feature = "mock-erp")]
 pub mod mock;
 mod secret;
+mod status;
 mod token;
 
 pub use client::{Client, ClientInfo, Exchanged, RevisionView, API, LINK_VERSIONS};
@@ -25,6 +26,7 @@ pub use impact::{Impact, ImpactElements, ImpactRow, ImpactTotals};
 pub use keeper::{Keeper, LockState, HEARTBEAT};
 pub use linkfile::{Action, ErpUrl, LinkFile};
 pub use secret::Secret;
+pub use status::{Activity, BuildState, ElementStatus, StatusBook, StatusPage, WorkStatus, STATUS_SCHEMA};
 pub use token::{store_id, MemoryTokens, OsKeyring, TokenStore};
 
 use std::path::Path;
