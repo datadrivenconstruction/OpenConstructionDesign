@@ -3073,9 +3073,7 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     if matches!(what, "markups" | "markups_draw" | "markups_panel") {
         let ru = app.sh.cat.lang == Lang::Ru;
         let first = redline::demo(&mut app.ed, ru, a, what == "markups_draw")?;
-        if what == "markups_panel" {
-            crate::issues_ui::show_markups(first);
-        }
+        crate::issues_ui::show_markups(first, what == "markups_panel");
     }
     match what {
         "props" => {

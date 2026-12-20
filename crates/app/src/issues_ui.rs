@@ -1369,11 +1369,11 @@ fn export(app: &mut EditorApp, st: &mut State, v: BcfVersion) {
 
 /// `--ui-shot` step `issues-demo list|detail|form|bad`: a few issues with assignees and due dates,
 /// the window open on the list, on an overdue one, on the new-issue form, or on the form with a bad date.
-/// Opens the window on the issues with markups, `pick` picked.
-pub(crate) fn show_markups(pick: Option<i64>) {
+/// Filters the window to the issues with markups, `pick` picked; `open` shows or hides it.
+pub(crate) fn show_markups(pick: Option<i64>, open: bool) {
     ST.with(|s| {
         let mut s = s.borrow_mut();
-        s.open = true;
+        s.open = open;
         s.mark = 1;
         s.dirty = true;
         s.sel = pick;
