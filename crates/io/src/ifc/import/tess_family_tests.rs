@@ -116,7 +116,7 @@ fn exact_family_bodies_make_a_lighter_file() {
     let (m, vols) = model(50);
     let exact = export_ifc_with(&m, &IfcOptions::default()).unwrap().0;
     let tess = export_ifc_with(&m, &IfcOptions { tessellate: true, ..Default::default() }).unwrap().0;
-    eprintln!("50 families: {} bytes as triangles, {} bytes exact", tess.len(), exact.len());
+    panic!("50 families: {} bytes as triangles, {} bytes exact", tess.len(), exact.len());
     assert!(exact.len() * 5 < tess.len() * 4, "{} exact, {} triangles", exact.len(), tess.len());
     // exact geometry off: every family body is triangles, as IFC2X3 needs
     assert_eq!(count(&tess, "IFCSWEPTDISKSOLID") + count(&tess, "IFCREVOLVEDAREASOLID"), 0);
