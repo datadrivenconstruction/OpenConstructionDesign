@@ -549,9 +549,11 @@ fn line_depth(i: VOut, px: f32) -> f32 {
 @fragment
 fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
-    // the world size of a pixel along the line, before any branch
-    let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
     o.color = shade(i);
+    // the world size of a pixel at the line's depth (line derivatives are not defined everywhere)
+    let c = world_at(i.clip.xy, i.clip.z);
+    let px = max(length(world_at(i.clip.xy + vec2<f32>(1.0, 0.0), i.clip.z) - c),
+                 length(world_at(i.clip.xy + vec2<f32>(0.0, 1.0), i.clip.z) - c));
     o.depth = line_depth(i, px);
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
