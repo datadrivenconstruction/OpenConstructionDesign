@@ -1,6 +1,9 @@
 # ERP feedback in 3D, mode cost, with the card of the selected element (mock ERP values, pictures only)
 size 1600x1000
 sample-demo house
+run view.3d
 erp-status-demo cost
 frames 6
+scroll 1500,600 0,-1200
+frames 4
 shot cost.png

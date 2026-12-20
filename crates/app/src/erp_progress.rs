@@ -112,7 +112,7 @@ pub(crate) fn legend_for(a: &EditorApp, s: &State) -> Option<Legend> {
     };
     let model: HashMap<String, Key> = es::keys_by_element(&stored, &ids, &cat_of);
     let c = &a.sh.cat;
-    Some(match s.mode {
+    let mut lg = match s.mode {
         Mode::Off => return None,
         Mode::Status => es::status_legend(&model, book, &|w| c.t(es::status_key(w))),
         Mode::Day => es::day_legend(&model, book, &date_of(s.day), &|b| c.t(es::state_key(b))),
@@ -120,7 +120,12 @@ pub(crate) fn legend_for(a: &EditorApp, s: &State) -> Option<Legend> {
             let (cur, lang) = (book.currency.clone(), c.lang);
             es::cost_legend(&model, book, &|x| format!("{} {cur}", crate::units::fmt_num_lang(x, 2, lang)).trim().to_string())
         }
-    })
+    };
+    // the legend box names the colouring in the user's language
+    if let Some(m) = MODES.iter().find(|m| m.0 == s.mode) {
+        lg.by = c.t(m.1);
+    }
+    Some(lg)
 }
 
 fn its_own(a: &EditorApp, path: &Path) -> bool {
@@ -423,6 +428,7 @@ pub fn demo(a: &mut EditorApp, mode: &str) -> Result<(), String> {
     }
     let book = StatusBook { as_of: "2027-04-15T09:00:00Z".into(), currency: "EUR".into(), schedule_start: Some("2027-03-01".into()), by_key };
     a.prefs.erp_link = true;
+    a.prefs.erp_hello_closed = true;
     let mut s = State {
         model: a.ed.project_id(),
         path: a.ed.project.path().map(Path::to_path_buf),
