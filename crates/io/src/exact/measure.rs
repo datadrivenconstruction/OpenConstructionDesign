@@ -279,19 +279,38 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
     for l in &f.loops {
         let (mut sum, mut prev, mut start, mut turn) = (0.0, None::<f64>, None::<(f64, f64)>, 0.0);
         let wrap = |x: f64| (x + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI;
-        // a seam used both ways bounds the domain at u = 0 and u = 2 pi: its pair adds the full
-        // turn over its latitude range (upward on the right side for a counter-clockwise loop)
-        let seam = |e: u32| l.contains(&(e, true)) && l.contains(&(e, false));
+        // an edge of constant u used both ways is the seam u = 0 / 2 pi: the pair adds the full
+        // turn along it, taken upward (the u = 2 pi side of a counter-clockwise loop)
+        let seam = |e: u32| -> bool {
+            if !(l.contains(&(e, true)) && l.contains(&(e, false))) {
+                return false;
+            }
+            let u_at = |s: f64| edge_at(b, e as usize, true, s).map(|(p, d)| a.uv(p, d).0);
+            match (u_at(0.25), u_at(0.75)) {
+                (Some(x), Some(y)) => wrap(x - y).abs() < 1e-7,
+                _ => false,
+            }
+        };
+        let mut has_seam = false;
         for &(e, fwd) in l {
             if b.edges[e as usize].degenerate() {
                 continue;
             }
             if seam(e) {
+                has_seam = true;
                 if fwd {
-                    let (p, d) = edge_at(b, e as usize, true, 0.0)?;
-                    let (q, dq) = edge_at(b, e as usize, true, 1.0)?;
-                    let (v0, v1) = (a.uv(p, d).1, a.uv(q, dq).1);
-                    total += sign as f64 * a.full_between(v0.min(v1), v0.max(v1));
+                    let (mut along, mut rise) = (0.0, 0.0);
+                    for k in 0..PIECES {
+                        let hh = 0.5 / PIECES as f64;
+                        let s0 = k as f64 / PIECES as f64;
+                        for &(x, w) in &GL {
+                            let (p, d) = edge_at(b, e as usize, true, s0 + hh * (x + 1.0))?;
+                            let (_, v, dv) = a.uv(p, d);
+                            along += a.full(v) * dv * w * hh;
+                            rise += dv * w * hh;
+                        }
+                    }
+                    total += sign as f64 * rise.signum() * along;
                 }
                 continue;
             }
@@ -319,6 +338,10 @@ fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
             }
         }
         total += sum;
+        if has_seam {
+            // the seam pair already closes the cut: no winding correction
+            continue;
+        }
         if let (Some((u0, v0)), Some(q)) = (start, prev) {
             // the step from the last sample back to the first closes the loop
             let w = ((turn + wrap(u0 - q)) / tau).round() as i64;
