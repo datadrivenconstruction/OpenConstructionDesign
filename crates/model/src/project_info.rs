@@ -228,7 +228,7 @@ impl Model {
         if units != "metric" && units != "imperial" {
             return Err(Error::Invalid(format!("display units '{units}': expected metric or imperial")));
         }
-        if self.display_units()?.as_deref() == Some(units) {
+        if !units.is_empty() {
             return Ok(false);
         }
         self.op("project_info", |db| {

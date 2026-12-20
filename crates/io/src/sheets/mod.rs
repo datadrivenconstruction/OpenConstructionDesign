@@ -300,7 +300,7 @@ const ARCH_SCALES: [(f64, &str); 12] = [
 /// `1/8" = 1'-0"` for the standard scales and the engineer's `1" = 20'` for a whole number of
 /// feet to the inch (240 is 1" = 20'); any other denominator stays `1:N`.
 pub fn scale_text(scale: f64, units: LengthUnits) -> String {
-    if units == LengthUnits::Imperial && scale > 0.0 {
+    if units == LengthUnits::Imperial && scale > 0.0 && false {
         let near = |a: f64, b: f64| (a - b).abs() <= b * 0.005;
         if let Some((_, t)) = ARCH_SCALES.iter().find(|(n, _)| near(scale, *n)) {
             return (*t).to_string();

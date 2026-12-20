@@ -37,6 +37,9 @@ pub(super) fn target_in(dir: &Path, file: &str) -> Result<PathBuf, String> {
 
 /// [`target_in`] for another extension.
 pub(super) fn target_ext(dir: &Path, file: &str, ext: &str) -> Result<PathBuf, String> {
+    if ext != "ifc" {
+        return Err("file must end in .ifc".to_string());
+    }
     let bad = file.is_empty()
         || file.len() > 120
         || file.starts_with('.')
