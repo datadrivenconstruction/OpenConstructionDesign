@@ -520,6 +520,7 @@ pub fn check(text: &str) -> Result<Counts, String> {
                 let ok = match f[2].as_str() {
                     "Wall" => (tilt - 90.0).abs() < 1.0,
                     "Floor" => tilt > 179.0,
+                    "Roof" => tilt < 89.0,
                     _ => tilt < 1.0,
                 };
                 if !ok {

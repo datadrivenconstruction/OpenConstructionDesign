@@ -287,3 +287,122 @@ fn number_text_has_no_exponent_and_no_negative_zero() {
         assert_eq!(gbxml::num(x), want);
     }
 }
+
+fn room_at(m: &mut Model, lv: i64, p: (f64, f64)) {
+    m.add_room(&RoomSpec { level: lv, name: "R".into(), number: "1".into(), point: p, height: 2.7 }).unwrap();
+}
+
+fn both_formats_pass(e: &EnergyModel) {
+    gbxml::check(&gbxml::write(e)).unwrap();
+    idf::check(&idf::write(e)).unwrap();
+}
+
+/// The layers run outside first on whichever face of the wall the room is.
+#[test]
+fn the_layers_run_outside_first_whichever_way_the_wall_is_drawn() {
+    let first_conductivity = |counter_clockwise: bool| {
+        let mut m = base("Sides");
+        let ext = m.add_wall_type("ext", &[layer("Wool", 0.1), layer("Brick", 0.2)]).unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let mut pts = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        if !counter_clockwise {
+            pts.reverse();
+        }
+        let ws: Vec<WallSpec> = (0..4).map(|i| wall(lv, ext, pts[i], pts[(i + 1) % 4])).collect();
+        m.add_walls(&ws).unwrap();
+        room_at(&mut m, lv, (3.0, 2.0));
+        let e = build(&m).unwrap();
+        let w = e.surfaces.iter().find(|s| s.kind == SurfKind::ExteriorWall).unwrap();
+        let c = &e.constructions[w.construction];
+        assert_eq!(c.layers.len(), 2);
+        assert!((c.u.unwrap() - 1.0 / 2.92).abs() < 1e-9, "the U-value does not depend on the side");
+        e.materials[c.layers[0]].conductivity
+    };
+    // the first layer is on the right of the drawing direction: the outside of a counter-clockwise
+    // room, the inside of a clockwise one
+    assert_eq!(first_conductivity(true), 0.04);
+    assert_eq!(first_conductivity(false), 0.8);
+}
+
+#[test]
+fn a_curved_wall_is_written_in_segments_that_follow_the_arc() {
+    let mut m = base("Arc");
+    let ext = m.add_wall_type("ext", &[layer("Brick", 0.3)]).unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    m.add_walls(&[wall(lv, ext, (0.0, 0.0), (6.0, 0.0)), wall(lv, ext, (6.0, 0.0), (6.0, 4.0)), wall(lv, ext, (0.0, 4.0), (0.0, 0.0))])
+        .unwrap();
+    let arc = m.add_arc_wall(&wall(lv, ext, (6.0, 4.0), (0.0, 4.0)), 0.4).unwrap();
+    room_at(&mut m, lv, (3.0, 2.0));
+    let e = build(&m).unwrap();
+    let on_arc: Vec<&Surface> = e.surfaces.iter().filter(|s| s.source == format!("wall:{arc}")).collect();
+    assert!(on_arc.len() >= 3, "{} segments", on_arc.len());
+    assert!(on_arc.iter().all(|s| s.kind == SurfKind::ExteriorWall && !e.constructions[s.construction].default));
+    // the inner face: radius 3 / sin(2 atan 0.4) - 0.15 over 4 atan 0.4
+    let (theta, r) = (4.0 * 0.4f64.atan(), 3.0 / (2.0 * 0.4f64.atan()).sin() - 0.15);
+    let run: f64 = on_arc.iter().map(|s| s.width).sum();
+    assert!(run <= r * theta + 1e-6 && run > 0.97 * r * theta, "{run} of {}", r * theta);
+    assert!(!e.warnings.iter().any(|w| w.contains("no wall and no room")), "{:?}", e.warnings);
+    both_formats_pass(&e);
+}
+
+#[test]
+fn a_room_with_a_hole_has_a_floor_and_a_ceiling_with_the_hole_taken_out() {
+    let mut m = base("Hole");
+    let ext = m.add_wall_type("ext", &[layer("Brick", 0.3)]).unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let sq = |a: f64, b: f64| [(a, a), (b, a), (b, b), (a, b), (a, a)];
+    let mut ws = vec![];
+    for (a, b) in [(0.0, 8.0), (3.0, 5.0)] {
+        let p = sq(a, b);
+        ws.extend((0..4).map(|i| wall(lv, ext, p[i], p[i + 1])));
+    }
+    m.add_walls(&ws).unwrap();
+    room_at(&mut m, lv, (1.0, 1.0));
+    let e = build(&m).unwrap();
+    assert_eq!(e.spaces.len(), 1);
+    assert_eq!(e.spaces[0].holes.len(), 1);
+    let net = e.spaces[0].area;
+    for kind in [SurfKind::SlabOnGrade, SurfKind::Roof] {
+        let s = e.surfaces.iter().find(|s| s.kind == kind).unwrap();
+        assert!((s.area - net).abs() < 1e-6 * net, "{kind:?}: {} of {net}", s.area);
+        assert!(s.poly.len() > 8, "outline and hole in one polygon");
+    }
+    // the walls of the hole face the room: 4 around the outside, 4 around the shaft
+    assert_eq!(e.surfaces.iter().filter(|s| s.kind.is_wall()).count(), 8);
+    both_formats_pass(&e);
+}
+
+#[test]
+fn a_room_under_a_sloped_roof_gets_a_sloped_roof_surface() {
+    let mut m = base("Pitch");
+    let ext = m.add_wall_type("ext", &[layer("Brick", 0.3)]).unwrap();
+    let tile = m.add_slab_type("tiles", &[layer("Concrete", 0.2)]).unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let dach = m.add_level("Dach", 3.0).unwrap();
+    let ring = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let ws: Vec<WallSpec> = (0..4).map(|i| wall(lv, ext, ring[i], ring[(i + 1) % 4])).collect();
+    m.add_walls(&ws).unwrap();
+    room_at(&mut m, lv, (4.0, 3.0));
+    m.add_roof(&ddc_model::RoofSpec {
+        level: dach,
+        slab_type: tile,
+        offset: 0.0,
+        overhang: 0.0,
+        fascia: 0.0,
+        kind: ddc_model::RoofKind::Arrow { ring, tail: (0.0, 3.0), head: (8.0, 3.0), rise: 2.0 },
+    })
+    .unwrap();
+    let e = build(&m).unwrap();
+    let roofs: Vec<&Surface> = e.surfaces.iter().filter(|s| s.kind == SurfKind::Roof).collect();
+    assert!(!roofs.is_empty());
+    let want = (2.0f64 / 8.0).atan().to_degrees();
+    for r in &roofs {
+        assert!((r.tilt - want).abs() < 0.5, "tilt {} for {want}", r.tilt);
+        assert!((r.azimuth - 90.0).abs() < 1.0 || (r.azimuth - 270.0).abs() < 1.0, "falls east or west: {}", r.azimuth);
+    }
+    // seen from above the pieces cover the room once
+    let plan: f64 = roofs.iter().map(|r| r.area * r.tilt.to_radians().cos()).sum();
+    assert!((plan - e.spaces[0].area).abs() < 1e-3 * e.spaces[0].area, "{plan} of {}", e.spaces[0].area);
+    assert!(e.warnings.iter().any(|w| w.contains("sloped roof")), "{:?}", e.warnings);
+    both_formats_pass(&e);
+}

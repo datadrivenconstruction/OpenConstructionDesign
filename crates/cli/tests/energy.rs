@@ -82,27 +82,15 @@ fn check_project(name: &str, brief: &Value) {
     let own_tops = e.surfaces.iter().filter(|s| matches!(s.kind, SurfKind::Roof | SurfKind::Ceiling)).count();
     let shared = e.surfaces.iter().filter(|s| s.kind == SurfKind::InteriorFloor && matches!(s.boundary, energy::Boundary::Space(_))).count();
     assert_eq!(own_tops + shared, e.spaces.len(), "{name}: one top for each space, own or shared");
-    // floor area is the outline area of the spaces, hole or no hole
-    let outline: f64 = e
-        .spaces
-        .iter()
-        .map(|s| {
-            let r = &s.outline;
-            (0..r.len()).map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1).sum::<f64>().abs() / 2.0
-        })
-        .sum();
+    // floor area is the net outline area of the spaces: the outline less its holes
+    let shoelace = |r: &[(f64, f64)]| (0..r.len()).map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1).sum::<f64>().abs() / 2.0;
+    let outline: f64 = e.spaces.iter().map(|s| shoelace(&s.outline) - s.holes.iter().map(|h| shoelace(h)).sum::<f64>()).sum();
     let floor_area: f64 = e.surfaces.iter().filter(|s| s.kind.is_floor()).map(|s| s.area).sum();
     assert!((floor_area - outline).abs() < 1e-6 * outline.max(1.0), "{name}: {floor_area} vs {outline}");
     // walls: the length along the room outlines is written once for an outside wall and shared
     // between two rooms for an inside one
-    let perimeter: f64 = e
-        .spaces
-        .iter()
-        .map(|s| {
-            let r = &s.outline;
-            (0..r.len()).map(|i| (r[(i + 1) % r.len()].0 - r[i].0).hypot(r[(i + 1) % r.len()].1 - r[i].1)).sum::<f64>()
-        })
-        .sum();
+    let length = |r: &[(f64, f64)]| (0..r.len()).map(|i| (r[(i + 1) % r.len()].0 - r[i].0).hypot(r[(i + 1) % r.len()].1 - r[i].1)).sum::<f64>();
+    let perimeter: f64 = e.spaces.iter().map(|s| length(&s.outline) + s.holes.iter().map(|h| length(h)).sum::<f64>()).sum();
     let written: f64 = e
         .surfaces
         .iter()

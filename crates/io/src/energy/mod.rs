@@ -15,6 +15,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use ddc_geom::arc::ArcAxis;
+use ddc_geom::math::{v2, Tol};
 use ddc_model::Model;
 
 pub mod gbxml;
@@ -97,6 +99,8 @@ pub struct Space {
     pub zone: usize,
     /// Outer ring, counter-clockwise.
     pub outline: Vec<(f64, f64)>,
+    /// Holes of the outline, clockwise.
+    pub holes: Vec<Vec<(f64, f64)>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -320,6 +324,232 @@ fn interior_point(rings: &[Vec<V>]) -> V {
     c
 }
 
+/// The outline and its holes as one polygon: each hole is joined to the ring by a cut along the
+/// shortest link (outline counter-clockwise, holes clockwise).
+fn slit(rings: &[Vec<V>]) -> Vec<V> {
+    let mut out = rings[0].clone();
+    for h in &rings[1..] {
+        if h.len() < 3 {
+            continue;
+        }
+        let mut best = (f64::INFINITY, 0, 0);
+        for (j, o) in out.iter().enumerate() {
+            for (k, q) in h.iter().enumerate() {
+                let d = (o.0 - q.0).powi(2) + (o.1 - q.1).powi(2);
+                if d < best.0 {
+                    best = (d, j, k);
+                }
+            }
+        }
+        let (_, j, k) = best;
+        let mut next = out[..=j].to_vec();
+        for t in 0..=h.len() {
+            next.push(h[(k + t) % h.len()]);
+        }
+        next.push(out[j]);
+        next.extend_from_slice(&out[j + 1..]);
+        out = next;
+    }
+    out
+}
+
+/// Which face of a curved wall the ring edge lies on: `Some(true)` the low one (its first layer
+/// is then the inside), `Some(false)` the high one, `None` when the edge is not on the wall. The
+/// edge may be one chord of the flattened face, so its middle may sit a sagitta off the arc.
+fn arc_face(ax: &ArcAxis, w: &WallRow, ed: &Edge) -> Option<bool> {
+    let pt = |t: f64| v2(ed.p.0 + ed.ed.0 * t, ed.p.1 + ed.ed.1 * t);
+    let (p0, p1, pm) = (pt(0.0), pt(ed.len), pt(ed.len / 2.0));
+    let (len, reach) = (ax.length(), 3e-3);
+    for (lo_face, off) in [(true, w.lo), (false, w.hi)] {
+        let r = ax.radius_at(off);
+        if r <= 1e-6 {
+            continue;
+        }
+        let ends = [p0, p1].iter().all(|q| {
+            let s = ax.param_of(*q);
+            ((*q - ax.center).len() - r).abs() <= reach && s >= -reach && s <= len + reach
+        });
+        let sag = ed.len * ed.len / (8.0 * r);
+        if ends && ((pm - ax.center).len() - r).abs() <= sag + reach {
+            return Some(lo_face);
+        }
+    }
+    None
+}
+
+type Tri = [P3; 3];
+
+/// Upward-facing triangles of a roof solid: its top.
+fn roof_tris(m: &Model, id: i64) -> Vec<Tri> {
+    let Ok(mesh) = m.roof_mesh(id) else { return vec![] };
+    let at = |i: u32| mesh.positions.get(i as usize).map(|q| [q.x, q.y, q.z]);
+    let mut out = vec![];
+    for t in &mesh.triangles {
+        let (Some(a), Some(b), Some(c)) = (at(t[0]), at(t[1]), at(t[2])) else { continue };
+        let n = cross3(sub3(b, a), sub3(c, a));
+        let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        if l > 1e-12 && n[2] / l > 0.05 {
+            out.push([a, b, c]);
+        }
+    }
+    out
+}
+
+fn sub3(a: P3, b: P3) -> P3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross3(a: P3, b: P3) -> P3 {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+/// The height of the plane of `t` over `p`, when `p` is inside the triangle seen from above.
+fn tri_z(t: &Tri, p: V) -> Option<f64> {
+    let d = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1]);
+    if d.abs() < 1e-12 {
+        return None;
+    }
+    let u = ((p.0 - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (p.1 - t[0][1])) / d;
+    let v = ((t[1][0] - t[0][0]) * (p.1 - t[0][1]) - (p.0 - t[0][0]) * (t[1][1] - t[0][1])) / d;
+    let e = -1e-9;
+    if u < e || v < e || u + v > 1.0 - e {
+        return None;
+    }
+    Some(t[0][2] + u * (t[1][2] - t[0][2]) + v * (t[2][2] - t[0][2]))
+}
+
+/// The roof top over `p`: the highest of the triangles that cover it.
+fn z_on(tris: &[Tri], p: V) -> Option<f64> {
+    tris.iter().filter_map(|t| tri_z(t, p)).fold(None, |a: Option<f64>, z| Some(a.map_or(z, |a| a.max(z))))
+}
+
+/// `z = a x + b y + c` through the points of the ring at heights `zs`, when they are on one plane.
+fn fit_plane(ring: &[V], zs: &[f64]) -> Option<[f64; 3]> {
+    let n = ring.len();
+    let d2 = |i: usize, j: usize| (ring[i].0 - ring[j].0).powi(2) + (ring[i].1 - ring[j].1).powi(2);
+    let j = (1..n).max_by(|&a, &b| d2(0, a).total_cmp(&d2(0, b)))?;
+    let area = |k: usize| ((ring[j].0 - ring[0].0) * (ring[k].1 - ring[0].1) - (ring[k].0 - ring[0].0) * (ring[j].1 - ring[0].1)).abs();
+    let k = (1..n).filter(|&k| k != j).max_by(|&a, &b| area(a).total_cmp(&area(b)))?;
+    let dd = (ring[j].0 - ring[0].0) * (ring[k].1 - ring[0].1) - (ring[k].0 - ring[0].0) * (ring[j].1 - ring[0].1);
+    if dd.abs() < 1e-6 {
+        return None;
+    }
+    let (x1, y1, z1) = (ring[j].0 - ring[0].0, ring[j].1 - ring[0].1, zs[j] - zs[0]);
+    let (x2, y2, z2) = (ring[k].0 - ring[0].0, ring[k].1 - ring[0].1, zs[k] - zs[0]);
+    let a = (z1 * y2 - z2 * y1) / dd;
+    let b = (x1 * z2 - x2 * z1) / dd;
+    let c = zs[0] - a * ring[0].0 - b * ring[0].1;
+    ring.iter().zip(zs).all(|(q, z)| (a * q.0 + b * q.1 + c - z).abs() <= 0.03).then_some([a, b, c])
+}
+
+/// `poly` clipped to the triangle seen from above (Sutherland-Hodgman against a convex shape).
+fn clip_tri(poly: &[V], t: &Tri) -> Vec<V> {
+    let mut tv: Vec<V> = t.iter().map(|p| (p[0], p[1])).collect();
+    if signed_area(&tv) < 0.0 {
+        tv.reverse();
+    }
+    let mut out = poly.to_vec();
+    for i in 0..3 {
+        let (a, b) = (tv[i], tv[(i + 1) % 3]);
+        let side = |p: V| (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
+        let input = std::mem::take(&mut out);
+        for j in 0..input.len() {
+            let (p, q) = (input[j], input[(j + 1) % input.len()]);
+            let (sp, sq) = (side(p), side(q));
+            if sp >= 0.0 {
+                out.push(p);
+            }
+            if (sp >= 0.0) != (sq >= 0.0) {
+                let k = sp / (sp - sq);
+                out.push((p.0 + (q.0 - p.0) * k, p.1 + (q.1 - p.1) * k));
+            }
+        }
+        if out.is_empty() {
+            break;
+        }
+    }
+    out
+}
+
+/// The roof of a room under a sloped roof: the outline lifted onto the roof plane (less the
+/// roof's thickness), or one piece for each roof facet when the outline spans several. `None`
+/// when the roof does not cover the room or is level there.
+fn pitched(tris: &[Tri], ring: &[V], thick: f64) -> Option<Vec<Vec<P3>>> {
+    if tris.is_empty() || ring.len() < 3 {
+        return None;
+    }
+    let zs: Vec<f64> = ring.iter().filter_map(|&q| z_on(tris, q)).collect();
+    if zs.len() != ring.len() {
+        return None;
+    }
+    let (lo, hi) = zs.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, z| (a.0.min(*z), a.1.max(*z)));
+    if hi - lo <= 0.03 {
+        return None;
+    }
+    let lift = |q: V, a: f64, b: f64, c: f64| -> P3 { [q.0, q.1, a * q.0 + b * q.1 + c - thick * (1.0 + a * a + b * b).sqrt()] };
+    if let Some([a, b, c]) = fit_plane(ring, &zs) {
+        return (a.hypot(b) > 0.0175).then(|| vec![ring.iter().map(|&q| lift(q, a, b, c)).collect()]);
+    }
+    let mut out = vec![];
+    for t in tris {
+        let n = cross3(sub3(t[1], t[0]), sub3(t[2], t[0]));
+        if n[2].abs() < 1e-12 {
+            continue;
+        }
+        let (a, b) = (-n[0] / n[2], -n[1] / n[2]);
+        let c = t[0][2] - a * t[0][0] - b * t[0][1];
+        let mut piece = clip_tri(ring, t);
+        piece.dedup_by(|p, q| (p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6);
+        if piece.len() >= 3 && signed_area(&piece).abs() > 1e-3 {
+            out.push(piece.iter().map(|&q| lift(q, a, b, c)).collect::<Vec<_>>());
+        }
+        if out.len() > 64 {
+            return None;
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// A roof surface on a slope: tilt and azimuth of its normal, width across the slope and height
+/// along it.
+fn sloped(source: String, space: usize, construction: usize, poly: Vec<P3>) -> Surface {
+    let mut n = [0.0; 3];
+    for i in 0..poly.len() {
+        let c = cross3(poly[i], poly[(i + 1) % poly.len()]);
+        for (k, v) in c.iter().enumerate() {
+            n[k] += v;
+        }
+    }
+    let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
+    let tilt = (n[2] / l).clamp(-1.0, 1.0).acos().to_degrees();
+    let azimuth = n[0].atan2(n[1]).to_degrees().rem_euclid(360.0);
+    let h = n[0].hypot(n[1]);
+    let (dx, dy) = if h > 1e-9 { (n[0] / h, n[1] / h) } else { (0.0, 1.0) };
+    let ext = |f: &dyn Fn(&P3) -> f64| {
+        let v: Vec<f64> = poly.iter().map(f).collect();
+        v.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - v.iter().cloned().fold(f64::INFINITY, f64::min)
+    };
+    let run = ext(&|p| p[0] * dx + p[1] * dy);
+    let width = ext(&|p| p[0] * dy - p[1] * dx);
+    let height = run / tilt.to_radians().cos().abs().max(0.05);
+    let (origin, _, _) = bbox(&poly);
+    Surface {
+        source,
+        kind: SurfKind::Roof,
+        space,
+        boundary: Boundary::Outdoors,
+        construction,
+        area: poly_area(&poly),
+        poly,
+        tilt,
+        azimuth,
+        origin,
+        width,
+        height,
+        openings: vec![],
+    }
+}
+
 fn ccw(mut r: Vec<V>) -> Vec<V> {
     if signed_area(&r) < 0.0 {
         r.reverse();
@@ -384,6 +614,8 @@ struct WallRow {
     lo: f64,
     hi: f64,
     external: Option<bool>,
+    /// The axis of a curved wall; `a` and `b` are its ends.
+    arc: Option<ArcAxis>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -406,6 +638,7 @@ struct MatRow {
 
 /// A slab or roof outline with the type it is made of.
 struct Plate {
+    id: i64,
     level: i64,
     stype: i64,
     ring: Vec<V>,
@@ -454,8 +687,8 @@ fn read_walls(m: &Model, level: i64) -> Result<Vec<WallRow>, String> {
         .prepare(
             "SELECT w.id, w.wtype, w.ax, w.ay, w.bx, w.by, w.offset0, \
              (SELECT COALESCE(SUM(thickness),0) FROM wall_type_layer l WHERE l.wtype=w.wtype), \
-             (SELECT value FROM prop WHERE kind='wall' AND ref=w.id AND key=?2) \
-             FROM wall w WHERE w.level=?1 AND COALESCE(w.bulge,0)=0 ORDER BY w.id",
+             (SELECT value FROM prop WHERE kind='wall' AND ref=w.id AND key=?2), COALESCE(w.bulge,0) \
+             FROM wall w WHERE w.level=?1 ORDER BY w.id",
         )
         .map_err(err)?;
     let rows = st
@@ -472,20 +705,23 @@ fn read_walls(m: &Model, level: i64) -> Result<Vec<WallRow>, String> {
                 },
                 _ => None,
             };
-            Ok(WallRow {
-                id: r.get(0)?,
-                wtype: r.get(1)?,
-                a: (r.get(2)?, r.get(3)?),
-                b: (r.get(4)?, r.get(5)?),
-                lo,
-                hi: lo + total,
-                external,
-            })
+            let (a, b): (V, V) = ((r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?));
+            let bulge: f64 = r.get(9)?;
+            let arc = if bulge != 0.0 {
+                ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()).ok()
+            } else {
+                None
+            };
+            Ok((
+                WallRow { id: r.get(0)?, wtype: r.get(1)?, a, b, lo, hi: lo + total, external, arc },
+                bulge != 0.0,
+            ))
         })
         .map_err(err)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(err)?;
-    Ok(rows)
+    // a curved wall whose arc cannot be built is left out
+    Ok(rows.into_iter().filter(|(w, curved)| !*curved || w.arc.is_some()).map(|(w, _)| w).collect())
 }
 
 fn read_types(m: &Model) -> Result<TypeBook, String> {
@@ -545,7 +781,7 @@ fn read_plates(m: &Model, roofs: bool) -> Result<Vec<Plate>, String> {
     {
         let (id, level, stype) = r.map_err(err)?;
         at.insert(id, out.len());
-        out.push(Plate { level, stype, ring: vec![], holes: vec![] });
+        out.push(Plate { id, level, stype, ring: vec![], holes: vec![] });
     }
     let mut st = m.sql().prepare(vert).map_err(err)?;
     for r in st
@@ -783,6 +1019,8 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     let z_of: HashMap<i64, f64> = levels.iter().map(|l| (l.0, l.2)).collect();
     let level_name: HashMap<i64, String> = levels.iter().map(|l| (l.0, l.1.clone())).collect();
     let mut warnings = vec![];
+    let mut roof_cache: HashMap<i64, Vec<Tri>> = HashMap::new();
+    let mut sloped_rooms = 0;
 
     // spaces
     let mut rooms = vec![];
@@ -806,12 +1044,6 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     if rooms.is_empty() {
         return Err("nothing to export: the project has no room with an outline (make rooms first)".into());
     }
-    let holes = rings_of.iter().filter(|r| r.len() > 1).count();
-    if holes > 0 {
-        warnings.push(format!(
-            "{holes} rooms have holes: their floors and ceilings are written without the holes, the space area is the net area"
-        ));
-    }
 
     let mut taken = HashSet::new();
     let mut spaces = vec![];
@@ -829,6 +1061,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
             volume: r.volume,
             zone: 0,
             outline: rings[0].clone(),
+            holes: rings[1..].to_vec(),
         });
     }
     let index_of: HashMap<i64, usize> = rooms.iter().enumerate().map(|(i, r)| (r.id, i)).collect();
@@ -947,6 +1180,12 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                 // walls along this edge: (from, to along the edge, wall, reverse layers)
                 let mut parts: Vec<(f64, f64, usize, bool)> = vec![];
                 for (wi, w) in walls.iter().enumerate() {
+                    if let Some(ax) = &w.arc {
+                        if let Some(on_lo) = arc_face(ax, w, &ed) {
+                            parts.push((0.0, ed.len, wi, on_lo));
+                        }
+                        continue;
+                    }
                     let u = (w.b.0 - w.a.0, w.b.1 - w.a.1);
                     let wl = u.0.hypot(u.1);
                     if wl <= 1e-6 || (ed.ed.0 * u.1 - ed.ed.1 * u.0).abs() / wl > 1e-6 {
@@ -1047,7 +1286,13 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                                 }
                             };
                             let c = along + width / 2.0;
-                            let q = (w.a.0 + un.0 * c, w.a.1 + un.1 * c);
+                            let q = match &w.arc {
+                                Some(ax) => {
+                                    let p = ax.point_at(c.clamp(0.0, ax.length()));
+                                    (p.x, p.y)
+                                }
+                                None => (w.a.0 + un.0 * c, w.a.1 + un.1 * c),
+                            };
                             let sc = (q.0 - ed.p.0) * ed.ed.0 + (q.1 - ed.p.1) * ed.ed.1;
                             if sc < s0 - 1e-6 || sc > s1 + 1e-6 {
                                 continue;
@@ -1101,7 +1346,9 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
 
         // floor
         let outer = &rings_of[i][0];
-        let floor_poly: Vec<P3> = cw(outer.clone()).iter().map(|p| [p.0, p.1, z0]).collect();
+        // holes are joined to the outline by a cut, the one polygon both formats take
+        let slit_ring = slit(&rings_of[i]);
+        let floor_poly: Vec<P3> = cw(slit_ring.clone()).iter().map(|p| [p.0, p.1, z0]).collect();
         let slab_here = plate_at(&slabs, Some(r.level), probes[i]);
         let floor_con = |book: &mut Book| match slab_here {
             Some(t) => book.typed(Src::Slab, t, true, Def::Floor),
@@ -1120,11 +1367,12 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
 
         // ceiling or roof: only when no room above takes it as its floor
         if !has_upper[i] {
-            let top: Vec<P3> = outer.iter().map(|p| [p.0, p.1, z0 + h]).collect();
+            let top: Vec<P3> = slit_ring.iter().map(|p| [p.0, p.1, z0 + h]).collect();
             if above[i].is_some() {
                 let con = floor_con(&mut book);
                 surfaces.push(horizontal(format!("room:{}", r.id), SurfKind::Ceiling, i, Boundary::Adiabatic, con, top, 0.0));
             } else {
+                let roof_hit = roofs.iter().find(|s| inside(probes[i], &s.ring) && !s.holes.iter().any(|g| inside(probes[i], g)));
                 let (con, src) = match plate_at(&roofs, None, probes[i]) {
                     Some(t) => (book.typed(Src::Slab, t, false, Def::Roof), "roof"),
                     None => match slabs
@@ -1136,13 +1384,31 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                         None => (book.default(Def::Roof), "room"),
                     },
                 };
-                surfaces.push(horizontal(format!("{src}:{}", r.id), SurfKind::Roof, i, Boundary::Outdoors, con, top, 0.0));
+                let pitched_over = roof_hit.and_then(|pl| {
+                    let tris = roof_cache.entry(pl.id).or_insert_with(|| roof_tris(m, pl.id));
+                    let th: f64 = types.layers.get(&(Src::Slab, pl.stype)).map_or(0.0, |l| l.iter().map(|x| x.1).sum());
+                    pitched(tris, outer, th)
+                });
+                match pitched_over {
+                    Some(pieces) => {
+                        sloped_rooms += 1;
+                        for piece in pieces {
+                            surfaces.push(sloped(format!("{src}:{}", r.id), i, con, piece));
+                        }
+                    }
+                    None => surfaces.push(horizontal(format!("{src}:{}", r.id), SurfKind::Roof, i, Boundary::Outdoors, con, top, 0.0)),
+                }
             }
         }
     }
     if gaps > 0 {
         warnings.push(format!(
-            "{gaps} room outline edges have no straight wall and no room behind them (curved walls are not read): they are written as exterior walls of the default wall"
+            "{gaps} room outline edges have no wall and no room behind them: they are written as exterior walls of the default wall"
+        ));
+    }
+    if sloped_rooms > 0 {
+        warnings.push(format!(
+            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the walls stay at the room height"
         ));
     }
     if other_openings > 0 {

@@ -323,6 +323,39 @@ jobs:
           tail -n 60 dwg_check.log
           cat dwg_check.log >> check.log; echo "[independent dwg reader] exit $rc" >> check.log
           [ "$rc" = 0 ] || echo "independent DWG reader: exit $rc, see check.log" >> build_errors.txt
+      # the energy exports of the sample projects: gbXML against the GreenBuildingXML 7.03 schema
+      # (pinned commit) with xmllint, the IDF read by EnergyPlus 24.2 (release asset, test tool only)
+      - name: independent energy validators
+        if: matrix.side == 'with' && runner.os == 'Linux' && (contains(format(' {0} ', matrix.pkgs), ' ddc-io ') || contains(format(' {0} ', matrix.pkgs), ' ddc-cli '))
+        shell: bash
+        env:
+          GBXML_XSD_COMMIT: 4541f229c2278a83094cafec9c619fddb430a641
+          ENERGYPLUS_TAR: EnergyPlus-24.2.0-e7ecb2d53b-Linux-Ubuntu22.04-x86_64.tar.gz
+          DDC_ENERGY_OUT: ${{ runner.temp }}/energy_out
+        run: |
+          rc=0
+          {
+            echo "== independent energy validators"
+            sudo apt-get install -y -q libxml2-utils &&
+            curl -fsSL -o "$RUNNER_TEMP/gbxml.xsd" "https://raw.githubusercontent.com/GreenBuildingXML/gbXML_Schemas/${GBXML_XSD_COMMIT}/GreenBuildingXML_Ver7.03.xsd" &&
+            test "$(wc -c < "$RUNNER_TEMP/gbxml.xsd")" -gt 100000 &&
+            cargo test -p ddc-cli --features link --test energy -- --nocapture &&
+            test "$(ls "$DDC_ENERGY_OUT"/*.gbxml | wc -l)" -ge 2 &&
+            for f in "$DDC_ENERGY_OUT"/*.gbxml; do xmllint --noout --schema "$RUNNER_TEMP/gbxml.xsd" "$f" || exit 1; done &&
+            curl -fsSL -o "$RUNNER_TEMP/ep.tar.gz" "https://github.com/NREL/EnergyPlus/releases/download/v24.2.0/${ENERGYPLUS_TAR}" &&
+            mkdir -p "$RUNNER_TEMP/ep" && tar -xzf "$RUNNER_TEMP/ep.tar.gz" -C "$RUNNER_TEMP/ep" --strip-components=1 &&
+            test "$(ls "$DDC_ENERGY_OUT"/*.idf | wc -l)" -ge 2 &&
+            for f in "$DDC_ENERGY_OUT"/*.idf; do
+              d="$RUNNER_TEMP/ep_$(basename "$f" .idf)"; mkdir -p "$d"
+              "$RUNNER_TEMP/ep/energyplus" -d "$d" -i "$RUNNER_TEMP/ep/Energy+.idd" "$f" > "$d/stdout.txt" 2>&1
+              if grep -qE "\*\* (Severe|Fatal)" "$d/eplusout.err" || ! grep -q "EnergyPlus Completed Successfully" "$d/eplusout.err"; then
+                echo "EnergyPlus rejected $f"; grep -E "\*\*" "$d/eplusout.err" | head -30; exit 1
+              fi
+            done
+          } > energy_check.log 2>&1 || rc=$?
+          tail -n 60 energy_check.log
+          cat energy_check.log >> check.log; echo "[independent energy validators] exit $rc" >> check.log
+          [ "$rc" = 0 ] || echo "independent energy validators: exit $rc, see check.log" >> build_errors.txt
       - name: failures
         if: always()
         shell: bash
