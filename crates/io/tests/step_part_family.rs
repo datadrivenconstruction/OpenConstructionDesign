@@ -178,7 +178,6 @@ fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
         if !src.warnings.is_empty() {
             misses.push(format!("{file}: warnings {:?}", src.warnings));
         }
-        let before = misses.len();
         let r = std::panic::catch_unwind(|| {
             closed_two_faces_per_edge(&src, file);
             no_close_vertex_pairs(&src, file);
@@ -198,7 +197,6 @@ fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
         if !(v >= low * (1.0 - 1e-9) && v <= high) {
             misses.push(format!("{file}: volume {v} outside {low}..{high} (steps {du:.4} {dv:.4} rad, true {want})"));
         }
-        let _ = before;
     }
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
