@@ -2820,7 +2820,7 @@ fn slab_cut(s: &SlabInfo, a: V3, b: V3, rad: f64, lv: f64) -> Result<Option<(V2,
     if open {
         return Ok(None);
     }
-    let cut = within(&s.ring, &s.holes, mid, lo, hi);
+    let cut = if inside(&s.ring, mid) { within(&s.ring, &s.holes, mid, lo, hi) } else { None };
     let Some((cl, ch)) = cut else {
         if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
             eprintln!("MEP-NOHOLE slab {} rect {lo:.3?} {hi:.3?} holes {:.3?} outline {:.3?}", s.id, s.holes, s.ring);
@@ -2861,8 +2861,10 @@ const STRIP: f64 = 0.05;
 
 /// The hole round `mid` drawn in until it lies inside the slab's outline: a pipe at the edge
 /// cuts what slab there is beside it, and one beside a hole stops at it. None where hardly anything is left.
-/// A bend of the outline is an opening like any other: a run in it cuts only the slab it meets.
-pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], _mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
+pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], mid: V2, lo: V2, hi: V2) -> Option<(V2, V2)> {
+    if !inside(ring, mid) {
+        return None;
+    }
     // inside an opening already: nothing to cut
     if holes.iter().any(|h| lo.x >= h.0.x && hi.x <= h.1.x && lo.y >= h.0.y && hi.y <= h.1.y) {
         return None;
@@ -2909,30 +2911,7 @@ pub(super) fn within(ring: &[V2], holes: &[(V2, V2)], _mid: V2, lo: V2, hi: V2) 
         && lo.y < hi.y
         && [lo, v2(hi.x, lo.y), hi, v2(lo.x, hi.y)].iter().all(|p| on(*p))
         && !ring.iter().any(|p| p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y);
-    if ok {
-        return Some((lo, hi));
-    }
-    if !(lo.x < hi.x && lo.y < hi.y) {
-        return None;
-    }
-    // an outline that bends round the run (an opening merged into it, a notch, an inner corner):
-    // the cut is the slab inside the run's box, provided it leaves the slab one piece
-    let rect = vec![lo, v2(hi.x, lo.y), hi, v2(lo.x, hi.y)];
-    let part = ddc_geom::poly::clip_convex(ring, &rect);
-    let open: f64 = holes
-        .iter()
-        .map(|h| (hi.x.min(h.1.x) - lo.x.max(h.0.x)).max(0.0) * (hi.y.min(h.1.y) - lo.y.max(h.0.y)).max(0.0))
-        .sum();
-    if ddc_geom::poly::area(&part).abs() - open <= 1e-6 {
-        return None;
-    }
-    let (cl, ch) = part.iter().fold((hi, lo), |(a, b), p| (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y))));
-    if !(cl.x < ch.x && cl.y < ch.y) {
-        return None;
-    }
-    let cut = vec![cl, v2(ch.x, cl.y), ch, v2(cl.x, ch.y)];
-    let one = matches!(ddc_geom::poly::subtract(&[ring.to_vec()], &[cut]).as_deref(), Some([_]));
-    one.then_some((cl, ch))
+    ok.then_some((lo, hi))
 }
 
 /// Strictly inside the ring.
