@@ -2,7 +2,7 @@
  {
   "id": "data.export_gbxml",
   "dialog": true,
-  "icon": "xlsx-out",
+  "icon": "energy-out",
   "mnemonic": "XB",
   "shortcuts": [],
   "tab": "data",
@@ -14,7 +14,7 @@
  {
   "id": "data.export_idf",
   "dialog": true,
-  "icon": "xlsx-out",
+  "icon": "energy-out",
   "mnemonic": "XF",
   "shortcuts": [],
   "tab": "data",

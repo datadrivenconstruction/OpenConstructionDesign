@@ -169,9 +169,6 @@ const SAME_TOOL: &[(&str, &str)] = &[
     ("e3d.duct", "mep.duct"),
     ("e3d.pipe", "mep.pipe"),
     ("e3d.tray", "mep.tray"),
-    // the energy exports have no glyph of their own yet and draw the generic file-out one
-    ("data.export_gbxml", "data.export_xlsx"),
-    ("data.export_idf", "data.export_xlsx"),
     // the Data tab repeats the File menu entries
     ("data.export_ifc", "file.save_ifc"),
     ("file.save_ifc_as", "file.save_ifc"),

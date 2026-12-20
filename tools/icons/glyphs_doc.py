@@ -396,6 +396,18 @@ def dxf_out(g):
     return badged(cad_page, "out")(g)
 
 
+def energy_page(g):
+    """Page with a thermometer: the energy model."""
+    return doc(g) + [("D", g.rect(10.25, 6.75, 13.25, 14.25, 1.5)),
+                     ("D", g.circ(8.75, 13.25, 14.75, 19.25)),
+                     ("D", g.p(("M", 11.75, 9.25), ("V", 15.25)))]
+
+
+@icon("energy-out", "Energy out")
+def energy_out(g):
+    return badged(energy_page, "out")(g)
+
+
 @icon("import-cad", "Import cad")
 def import_cad(g):
     return badged(cad_page, "in")(g)

@@ -1517,8 +1517,8 @@ pub const EXPORT_ROWS: [(&str, &str, &str); 11] = [
     ("data.export_3mf", "fmenu.export.3mf", "3mf-out"),
     ("data.export_pdf", "fmenu.export.pdf", "pdf-out"),
     ("data.export_dwg", "fmenu.export.dwg", "dxf-out"),
-    ("data.export_gbxml", "fmenu.export.gbxml", "xlsx-out"),
-    ("data.export_idf", "fmenu.export.idf", "xlsx-out"),
+    ("data.export_gbxml", "fmenu.export.gbxml", "energy-out"),
+    ("data.export_idf", "fmenu.export.idf", "energy-out"),
 ];
 
 fn export_rows(c: &ddc_ui::Catalog) -> Vec<(&'static str, String, String)> {
