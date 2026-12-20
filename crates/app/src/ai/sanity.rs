@@ -13,7 +13,7 @@ const ZERO: f64 = 1e-3;
 /// Least common length of two collinear walls that counts as an overlap, m.
 const OVERLAP: f64 = 0.01;
 /// IDS failures taken into one list; the rest is counted by the IDS tool.
-const IDS_MAX: usize = 20;
+const IDS_MAX: usize = ddc_ai::limits::SANITY_IDS.us();
 
 pub type Key = (String, i64);
 
