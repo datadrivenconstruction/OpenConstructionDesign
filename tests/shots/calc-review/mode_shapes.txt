@@ -9,6 +9,9 @@ frames 12
 shot modes.png
 frames 30
 shot modes_moving.png
+drag 420,232 560,0 8
+frames 30
+shot modes_view.png
 country us
 country-values
 frames 8
