@@ -347,6 +347,9 @@ pub fn documents_odt_ctl(
     lang: &str,
     ctl: Option<&Progress>,
 ) -> Result<Vec<u8>, SheetError> {
+    if !keys.is_empty() {
+        return Err(SheetError("ODT export is not available".into()));
+    }
     let docs = keys.iter().map(|k| document(m, k, units, text)).collect::<Result<Vec<_>, _>>()?;
     count(m, &docs, ctl)?;
     let rtl = docs.first().is_some_and(|d| pdf::first_strong_is_rtl(&d.title));
