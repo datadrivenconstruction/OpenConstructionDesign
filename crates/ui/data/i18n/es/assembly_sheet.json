@@ -1,10 +1,11 @@
 {
-  "asm.sheet": "Montaje: {what}",
-  "asm.parts": "Lista de piezas",
-  "asm.col.part": "Pieza",
-  "asm.mixed": "{n} elementos",
-  "cmd.view.assembly_sheet": "Hoja de montaje de la selección",
-  "cmd.view.assembly_sheet.desc": "Crea una hoja para los elementos seleccionados: planta, alzados, sección, cotas generales, lista de piezas y cajetín, a la escala más fina que quepa.",
-  "asm.none": "Seleccione primero los elementos.",
-  "asm.done": "Hoja de montaje {number} creada."
+ "asm.sheet": "Montaje: {what}",
+ "asm.parts": "Lista de piezas",
+ "asm.col.part": "Pieza",
+ "asm.mixed": "{n} elementos",
+ "cmd.view.assembly_sheet": "Hoja de montaje de la selección",
+ "cmd.view.assembly_sheet.desc": "Crea una hoja para los elementos seleccionados: planta, alzados, sección, cotas generales, lista de piezas y cajetín, a la escala más fina que quepa.",
+ "asm.none": "Seleccione primero los elementos.",
+ "asm.done": "Hoja de montaje {number} creada.",
+ "asm.iso": "Vista 3D"
 }

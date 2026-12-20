@@ -1,10 +1,11 @@
 {
-  "asm.sheet": "Montage: {what}",
-  "asm.parts": "Stückliste",
-  "asm.col.part": "Teil",
-  "asm.mixed": "{n} Elemente",
-  "cmd.view.assembly_sheet": "Montageblatt der Auswahl",
-  "cmd.view.assembly_sheet.desc": "Erstellt ein Blatt für die gewählten Elemente: Grundriss, Ansichten, Schnitt, Gesamtmaße, Stückliste und Schriftfeld im feinsten passenden Maßstab.",
-  "asm.none": "Zuerst Elemente auswählen.",
-  "asm.done": "Montageblatt {number} erstellt."
+ "asm.sheet": "Montage: {what}",
+ "asm.parts": "Stückliste",
+ "asm.col.part": "Teil",
+ "asm.mixed": "{n} Elemente",
+ "cmd.view.assembly_sheet": "Montageblatt der Auswahl",
+ "cmd.view.assembly_sheet.desc": "Erstellt ein Blatt für die gewählten Elemente: Grundriss, Ansichten, Schnitt, Gesamtmaße, Stückliste und Schriftfeld im feinsten passenden Maßstab.",
+ "asm.none": "Zuerst Elemente auswählen.",
+ "asm.done": "Montageblatt {number} erstellt.",
+ "asm.iso": "3D-Ansicht"
 }

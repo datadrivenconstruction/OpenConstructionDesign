@@ -110,6 +110,28 @@ pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, Sh
 
 /// Drawing of a viewport's view in model coordinates.
 pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> {
+    // the views of an assembly sheet show the elements it was made for and nothing else
+    let only = super::assembly::sheet_elements(m, v.sheet)?;
+    if let (ViewRef::View3d(id), Some(only)) = (&v.view, &only) {
+        return m.draw_view3d_only(*id, Some(only)).map_err(me);
+    }
+    let mut d = plain_drawing(m, v)?;
+    if let Some(only) = &only {
+        ddc_model::Model::isolate_prims(&mut d.prims, only);
+        let plan = matches!(v.view, ViewRef::Plan { .. });
+        if plan {
+            d.prims.retain(|p| !matches!(p, ViewPrim::Anno { .. } | ViewPrim::Annot { .. } | ViewPrim::Measure { .. }));
+        }
+        d.bbox = extent(&d);
+        if plan {
+            let dims = super::assembly::overall_dims(d.bbox);
+            d.prims.extend(dims);
+        }
+    }
+    Ok(d)
+}
+
+fn plain_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> {
     match v.view {
         ViewRef::Plan { level, .. }
             if m.plan_range_saved(level).map_err(me)?.is_some() =>

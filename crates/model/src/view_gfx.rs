@@ -1249,6 +1249,16 @@ impl Model {
 
     // ---- result for drawing ----
 
+    /// Leaves in the drawing only what belongs to the elements `only` (and what belongs to no
+    /// element: annotations, levels), for a view that isolates them. Grid lines go, and so do
+    /// the implicit dimension chains of the whole building, which say nothing of the elements.
+    pub fn isolate_prims(prims: &mut Vec<ViewPrim>, only: &std::collections::BTreeSet<crate::ElKey>) {
+        prims.retain(|q| match hide_ref(q) {
+            Some((t, id)) => only.contains(&(t.to_string(), id)),
+            None => !matches!(q, ViewPrim::Grid { .. } | ViewPrim::Dim { .. }),
+        });
+    }
+
     /// Removes view-hidden elements from the drawing primitives (plan, section, sheet).
     pub fn hide_in_drawing(&self, v: ViewKey, prims: &mut Vec<ViewPrim>) -> Result<(), Error> {
         self.view_paint(v)?.retain_prims(prims);
