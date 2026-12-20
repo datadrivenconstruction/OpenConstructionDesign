@@ -607,73 +607,50 @@ fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun,
 }
 
 /// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
-/// Without `out` writes stay queued in the session (later reads see them); with `out` every
-/// write is applied as its own undo step, saved there, and the session restarts on the result.
+/// Writes queue in one session, so later reads see them. With `out`, after every write the
+/// whole queue is applied to a fresh copy of the project as one undo step and saved there.
 pub struct LiveProject {
-    ed: Editor,
     run: Option<crate::ai::session::pure_exec::PureRun>,
     base: std::path::PathBuf,
+    project: Option<std::path::PathBuf>,
     out: Option<std::path::PathBuf>,
 }
 
 impl LiveProject {
     pub fn open(project: Option<&Path>, out: Option<&Path>) -> Result<LiveProject, String> {
-        let (ed, run, base) = tool_run(project)?;
-        Ok(LiveProject { ed, run: Some(run), base, out: out.map(Path::to_path_buf) })
+        let (_, run, base) = tool_run(project)?;
+        Ok(LiveProject { run: Some(run), base, project: project.map(Path::to_path_buf), out: out.map(Path::to_path_buf) })
     }
 
-    /// Items queued and not yet applied.
+    /// Items queued so far.
     pub fn queued(&self) -> usize {
         self.run.as_ref().map_or(0, |r| r.items())
     }
 
     pub fn invoke(&mut self, name: &str, args: &serde_json::Value) -> ddc_ai::ToolOutcome {
         let Some(run) = self.run.as_mut() else {
-            return ddc_ai::ToolOutcome::error("the project session is closed: restart ddc tool serve");
+            return ddc_ai::ToolOutcome::error("the project session is closed");
         };
         let before = run.items();
-        let mut o = run.call(name, args);
-        if o.is_error {
+        let o = run.call(name, args);
+        if run.take_history_ask().is_some() && !o.is_error {
+            return ddc_ai::ToolOutcome::error("history tools take a step back on a file: run them with ddc tool, not in ddc tool serve");
+        }
+        let Some(out) = self.out.as_deref() else { return o };
+        if o.is_error || run.items() == before {
             return o;
         }
-        let ask = run.take_history_ask();
-        let Some(out) = self.out.clone() else {
-            if ask.is_some() {
-                o = ddc_ai::ToolOutcome::error("history tools need --out: the step is taken back on the saved file");
-            }
-            return o;
-        };
-        let done = if let Some(ask) = ask {
-            crate::ai::history::undo_on_model(&mut self.ed, &ask)
-                .and_then(|_| self.ed.save_project_as(&out).map_err(|e| format!("{}: {e:?}", out.display())))
-                .map(|_| true)
-        } else if run.items() > before {
-            apply_and_save(&mut self.ed, run, &out).map(|_| true)
-        } else {
-            Ok(false)
-        };
-        match done {
-            Ok(false) => o,
-            Ok(true) => match self.restart() {
-                Ok(()) => o,
-                Err(e) => ddc_ai::ToolOutcome::error(format!("saved {}, but the session did not restart: {e}", out.display())),
-            },
-            Err(e) => ddc_ai::ToolOutcome::error(e),
+        let saved = open(self.project.as_deref()).and_then(|mut ed| apply_and_save(&mut ed, run, out));
+        match saved {
+            Ok(()) => o,
+            Err(e) => ddc_ai::ToolOutcome::error(format!("queued, but not saved to {}: {e}", out.display())),
         }
-    }
-
-    fn restart(&mut self) -> Result<(), String> {
-        self.run = None;
-        let _ = std::fs::remove_file(&self.base);
-        let (run, base) = session_on(&self.ed)?;
-        self.run = Some(run);
-        self.base = base;
-        Ok(())
     }
 }
 
 impl Drop for LiveProject {
     fn drop(&mut self) {
+        // the session holds its copy open: close it before the file goes
         self.run = None;
         let _ = std::fs::remove_file(&self.base);
     }

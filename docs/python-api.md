@@ -9,7 +9,7 @@ same commands the assistant and MCP agents use, as typed methods, blocking or as
 |---|---|---|---|
 | How | pure-Python package speaks the editor's MCP endpoint (Streamable HTTP, loopback, token) | pyo3 links an interpreter into `ddc-app` | WebAssembly CPython in the page, calls the editor in-process |
 | Install | `pip install`, no native parts | ships with the app; user packages need a managed venv | ~10 MB download per page; only pure or Pyodide-built wheels |
-| Works with | any Python 3.9+, Jupyter, CI, servers, the user's own venv and pandas | only inside the app | only inside the browser |
+| Works with | any Python 3.10+, Jupyter, CI, servers, the user's own venv and pandas | only inside the app | only inside the browser |
 | Safety | the server's existing checks: token, loopback, schema validation, drafts the person applies | Python runs with the app's rights; a crash takes the editor down | browser sandbox |
 | Cost to us | one generated client, kept in step with `commands.v1.json` by a check | interpreter ABI per OS, signing, bigger installers, GIL vs. the UI thread | Pyodide bundle size and startup, a second binding layer |
 

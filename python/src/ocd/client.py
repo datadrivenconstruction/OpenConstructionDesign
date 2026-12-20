@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -159,7 +160,9 @@ class Server:
         if out is not None:
             cmd += ["--out", os.fspath(out)]
         env = {**os.environ, "DDC_MCP_TOKEN": self.token}
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        # stderr goes to a file: a pipe nobody reads would stall a chatty server
+        self._log = tempfile.TemporaryFile()
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._log,
                                      env=env, text=True, encoding="utf-8")
         line = _read_line(self.proc, start_timeout)
         try:
@@ -167,8 +170,9 @@ class Server:
         except ValueError:
             ready = {}
         if not ready.get("ready"):
-            err = self.proc.stderr.read() if self.proc.poll() is not None and self.proc.stderr else ""
             self.stop()
+            self._log.seek(0)
+            err = self._log.read().decode("utf-8", "replace")
             raise OcdError(f"ddc tool serve did not start: {(line or err).strip()[:400]}")
         self.port = int(ready["port"])
 
@@ -182,6 +186,8 @@ class Server:
             except (OSError, subprocess.TimeoutExpired):
                 p.kill()
                 p.wait()
+        if p.stdout:
+            p.stdout.close()
 
 
 def _wire_token() -> str:
