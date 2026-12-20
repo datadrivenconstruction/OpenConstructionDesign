@@ -1,31 +1,7 @@
 size 1366x1000
 scale 1
-mode wall
-at 0,0
-at 8,0
-at 8,5
-at 0,5
-at 0,0
-key Escape
-key Escape
-mode wall
-at 5,0
-at 5,3.5
-key Escape
-key Escape
-mode wall
-at 0,0
-at 8,0
-key Escape
-key Escape
-mode select
-fit
+doc-house
 frames 4
-run arch.room
-at 2.5,2.5
-frames 2
-key Escape
-key Escape
 room-loads run
 frames 12
 shot unchecked.png
