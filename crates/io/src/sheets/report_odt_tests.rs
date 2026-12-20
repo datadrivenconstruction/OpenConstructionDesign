@@ -92,6 +92,16 @@ fn the_package_starts_with_its_type_and_lists_every_part() {
 }
 
 #[test]
+fn the_first_entry_has_no_extra_field_and_the_name_is_where_odf_looks_for_it() {
+    let m = with_sheets();
+    let bytes = documents_odt(&m, &[DESCRIPTION], Metric, &text, "en").unwrap();
+    assert_eq!(&bytes[..4], b"PK\x03\x04");
+    assert_eq!(u16::from_le_bytes([bytes[28], bytes[29]]), 0, "no extra field on the mimetype entry");
+    assert_eq!(&bytes[30..38], b"mimetype");
+    assert_eq!(&bytes[38..38 + 39], b"application/vnd.oasis.opendocument.text", "unpacked, right behind its name");
+}
+
+#[test]
 fn headings_tables_and_the_project_are_in_the_file_and_escaped() {
     let (mut m, _) = building(2).unwrap();
     m.set_project_info(&ProjectInfo { name: "A & B <House>".into(), ..m.project_info().unwrap() }).unwrap();

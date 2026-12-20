@@ -5,13 +5,11 @@
 //! header with the project and page numbers in the footer. Right-to-left languages get
 //! right-to-left pages, paragraphs and tables.
 
-use std::io::{Cursor, Write};
 
 use ddc_model::Model;
 
 use super::report::{col_widths, document, figures, Block, Document};
 use super::report_docx::esc;
-use super::report_facts::me;
 use super::report_pics::{count, pictures, Picture};
 use super::{LengthUnits, SheetError};
 use crate::job::Progress;
@@ -418,19 +416,68 @@ pub fn documents_odt_ctl(
         ("styles.xml", styles(rtl, lang, project)),
         ("meta.xml", meta),
     ];
-    let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
     // the type goes first and unpacked, so that a program can tell the file without reading it
-    let plain = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-    z.start_file("mimetype", plain).map_err(me)?;
-    z.write_all(MIME.as_bytes()).map_err(me)?;
-    let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let mut entries: Vec<(String, &[u8], bool)> = vec![("mimetype".into(), MIME.as_bytes(), false)];
     for (n, data) in &files {
-        z.start_file(*n, opt).map_err(me)?;
-        z.write_all(data.as_bytes()).map_err(me)?;
+        entries.push((n.to_string(), data.as_bytes(), true));
     }
     for (k, png) in w.pics.iter().enumerate() {
-        z.start_file(format!("Pictures/image{}.png", k + 1), plain).map_err(me)?;
-        z.write_all(png).map_err(me)?;
+        entries.push((format!("Pictures/image{}.png", k + 1), png, false));
     }
-    Ok(z.finish().map_err(me)?.into_inner())
+    Ok(zip_package(&entries))
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut c = !0u32;
+    for b in data {
+        c ^= u32::from(*b);
+        for _ in 0..8 {
+            c = if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+        }
+    }
+    !c
+}
+
+/// A zip package of (name, bytes, deflated) entries in this order, written by hand: ODF wants no
+/// extra field on the first entry, `mimetype`, and none is written on any other.
+fn zip_package(entries: &[(String, &[u8], bool)]) -> Vec<u8> {
+    let mut out: Vec<u8> = vec![];
+    let mut central: Vec<u8> = vec![];
+    for (name, data, deflate) in entries {
+        let packed = if *deflate { miniz_oxide::deflate::compress_to_vec(data, 6) } else { data.to_vec() };
+        let method: u16 = if *deflate { 8 } else { 0 };
+        let (crc, at) = (crc32(data), out.len() as u32);
+        let common = |v: &mut Vec<u8>| {
+            v.extend(20u16.to_le_bytes());
+            v.extend(0u16.to_le_bytes());
+            v.extend(method.to_le_bytes());
+            v.extend(0u16.to_le_bytes());
+            v.extend(0x21u16.to_le_bytes());
+            v.extend(crc.to_le_bytes());
+            v.extend((packed.len() as u32).to_le_bytes());
+            v.extend((data.len() as u32).to_le_bytes());
+            v.extend((name.len() as u16).to_le_bytes());
+            v.extend(0u16.to_le_bytes());
+        };
+        out.extend(0x0403_4b50u32.to_le_bytes());
+        common(&mut out);
+        out.extend(name.as_bytes());
+        out.extend(&packed);
+        central.extend(0x0201_4b50u32.to_le_bytes());
+        central.extend(20u16.to_le_bytes());
+        common(&mut central);
+        central.extend([0u8; 10]);
+        central.extend(at.to_le_bytes());
+        central.extend(name.as_bytes());
+    }
+    let (start, n) = (out.len() as u32, entries.len() as u16);
+    out.extend(&central);
+    out.extend(0x0605_4b50u32.to_le_bytes());
+    out.extend([0u8; 4]);
+    out.extend(n.to_le_bytes());
+    out.extend(n.to_le_bytes());
+    out.extend((central.len() as u32).to_le_bytes());
+    out.extend(start.to_le_bytes());
+    out.extend(0u16.to_le_bytes());
+    out
 }
