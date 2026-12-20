@@ -247,10 +247,15 @@ fn words_of(query: &str) -> Vec<String> {
     query
         .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.len() > 1)
+        .filter(|w| w.len() > 1 && !STOP.contains(w))
         .map(str::to_string)
         .collect()
 }
+
+/// Words that say nothing about a tool or a guide.
+const STOP: [&str; 24] = [
+    "the", "and", "of", "to", "on", "in", "by", "at", "or", "an", "is", "it", "as", "for", "with", "from", "all", "every", "each", "this", "that", "my", "me", "be",
+];
 
 /// A guide (served as a resource) or a page of the user manual.
 struct Doc {
@@ -302,15 +307,15 @@ fn doc_index() -> &'static (Vec<DocPara>, f64) {
 
 /// Okapi BM25 of one paragraph for the query words; a word counts by its prefix, so plural
 /// and verb forms of one stem meet.
-fn bm25(p: &DocPara, words: &[String], df: &[usize], n: usize, avg: f64) -> f64 {
+fn bm25(terms: &[String], words: &[String], df: &[usize], n: usize, avg: f64) -> f64 {
     const K1: f64 = 1.2;
     const B: f64 = 0.75;
-    let len = p.terms.len() as f64;
+    let len = terms.len() as f64;
     words
         .iter()
         .zip(df)
         .map(|(w, &d)| {
-            let tf = p.terms.iter().filter(|t| stem_match(t, w)).count() as f64;
+            let tf = terms.iter().filter(|t| stem_match(t, w)).count() as f64;
             if tf == 0.0 {
                 return 0.0;
             }
@@ -343,7 +348,7 @@ pub fn docs_lookup(query: &str) -> J {
     let df: Vec<usize> = words.iter().map(|w| paras.iter().filter(|p| p.terms.iter().any(|t| stem_match(t, w))).count()).collect();
     let mut best: Vec<(f64, Vec<(f64, &str)>)> = vec![(0.0, vec![]); docs.len()];
     for p in paras {
-        let sc = bm25(p, &words, &df, paras.len(), *avg);
+        let sc = bm25(&p.terms, &words, &df, paras.len(), *avg);
         if sc <= 0.0 {
             continue;
         }
@@ -377,7 +382,28 @@ pub fn docs_lookup(query: &str) -> J {
     json!({"guides": guides, "matched": matched})
 }
 
-/// `find_tools`: tools whose name, summary or group match most words of the query.
+type ToolIndex = (Vec<(&'static J, Vec<String>)>, f64);
+
+fn tool_index() -> &'static ToolIndex {
+    static IDX: OnceLock<ToolIndex> = OnceLock::new();
+    IDX.get_or_init(|| {
+        let v: Vec<(&'static J, Vec<String>)> = list_json()
+            .as_array()
+            .expect("the list is an array")
+            .iter()
+            .map(|t| {
+                let name = t["name"].as_str().unwrap_or("").replace('_', " ");
+                let group = crate::toolset::group_of(t["name"].as_str().unwrap_or("")).unwrap_or("");
+                let text = format!("{name} {name} {name} {} {group}", t["description"].as_str().unwrap_or(""));
+                (t, words_of(&text))
+            })
+            .collect();
+        let avg = v.iter().map(|e| e.1.len()).sum::<usize>() as f64 / v.len().max(1) as f64;
+        (v, avg.max(1.0))
+    })
+}
+
+/// `find_tools`: tools ranked by BM25 over their name (counted thrice), description and group.
 pub fn find_tools(query: &str) -> J {
     if let Some(t) = describe_tool(query.trim()) {
         return json!({"tool": t});
@@ -390,19 +416,19 @@ pub fn find_tools(query: &str) -> J {
             .collect();
         return json!({"groups": groups});
     }
-    let mut hits: Vec<(usize, &str, J)> = vec![];
-    for t in list_json().as_array().expect("the list is an array") {
-        let name = t["name"].as_str().unwrap_or("");
-        let summary = t["description"].as_str().unwrap_or("");
-        let group = crate::toolset::group_of(name).unwrap_or("");
-        let hay = format!("{} {} {}", name.replace('_', " "), summary, group).to_lowercase();
-        let score = words.iter().filter(|w| hay.contains(w.as_str())).count();
-        if score > 0 {
+    let (index, avg) = tool_index();
+    let df: Vec<usize> = words.iter().map(|w| index.iter().filter(|e| e.1.iter().any(|t| stem_match(t, w))).count()).collect();
+    let mut hits: Vec<(f64, &str, J)> = vec![];
+    for (t, terms) in index {
+        let score = bm25(terms, &words, &df, index.len(), *avg);
+        if score > 0.0 {
+            let name = t["name"].as_str().unwrap_or("");
+            let summary = t["description"].as_str().unwrap_or("");
             let short: String = summary.split(". ").next().unwrap_or(summary).chars().take(160).collect();
-            hits.push((score, name, json!({"name": name, "group": group, "summary": short})));
+            hits.push((score, name, json!({"name": name, "group": crate::toolset::group_of(name).unwrap_or(""), "summary": short})));
         }
     }
-    hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+    hits.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
     let total = hits.len();
     let tools: Vec<J> = hits.into_iter().take(FIND_MAX).map(|h| h.2).collect();
     json!({"tools": tools, "matched": total})
