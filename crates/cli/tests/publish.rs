@@ -79,7 +79,7 @@ fn a_generated_model_publishes_a_package_that_follows_the_contract() {
     assert_eq!(manifest["locale"], "de");
     assert_eq!(manifest["created_at"], AT);
     let all = open(&out);
-    assert_eq!(all.keys().cloned().collect::<Vec<_>>(), ["brief.json", "elements.parquet", "geometry.glb", "manifest.json", "model.ddc"]);
+    assert_eq!(all.keys().cloned().collect::<Vec<_>>(), ["brief.json", "elements.parquet", "geometry.glb", "manifest.json", "model.ddc", "qto.json"]);
     assert!(!all.contains_key("diff.json"), "no parent, no diff");
 
     // every row validates as the ERP reads it, keys are unique and in the grammar
