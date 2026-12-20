@@ -186,6 +186,7 @@ mod history;
 mod journal;
 mod clock;
 mod replay;
+pub mod live;
 mod imported;
 mod keys;
 mod host_voids;
