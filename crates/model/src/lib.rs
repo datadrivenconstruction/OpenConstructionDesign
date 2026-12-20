@@ -551,7 +551,7 @@ pub use solid_member::{extrusion_axis, MemberAxis, MemberKind, SolidMember};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
 pub use journal::Provenance;
-pub use replay::{Replay, ReplayStop};
+pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
     mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,

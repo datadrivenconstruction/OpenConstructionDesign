@@ -17,7 +17,7 @@ pub enum ReplayStop {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Replay {
+pub struct JournalReplay {
     /// `(source seq, target seq)` per applied entry, oldest first.
     pub applied: Vec<(i64, i64)>,
     pub stop: Option<ReplayStop>,
@@ -35,9 +35,9 @@ impl Model {
 
     /// Applies this model's entries after `after` onto `into`, one journal entry (one undo step)
     /// per source entry.
-    pub fn replay_into(&self, after: i64, into: &mut Model) -> Result<Replay, Error> {
+    pub fn replay_into(&self, after: i64, into: &mut Model) -> Result<JournalReplay, Error> {
         let _ = (after, into);
-        let out = Replay::default();
+        let out = JournalReplay::default();
         Ok(out)
     }
 }

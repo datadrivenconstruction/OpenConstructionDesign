@@ -55,7 +55,7 @@ fn replay_rebuilds_the_same_state_and_keeps_actors() {
     assert_eq!(jb[0].title.as_deref(), Some("Add level L3"));
     // replaying again from the new top adds nothing
     let top = a.op_top().unwrap();
-    assert_eq!(a.replay_into(top, &mut b).unwrap(), Replay::default());
+    assert_eq!(a.replay_into(top, &mut b).unwrap(), JournalReplay::default());
 }
 
 #[test]
