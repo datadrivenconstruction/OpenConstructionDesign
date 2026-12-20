@@ -171,6 +171,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.import_xlsx` | api | `update_elements` | applies XLSX edits to model |
 | `data.issue_new` | api | `create_issue` | creates issue topic |
 | `data.issues` | dialog |  | opens issues list |
+| `data.live_join` | dialog |  | opens the join form of a live co-editing session |
 | `data.merge_file` | api | `merge_copy` | merges another project file |
 | `data.mesh_convert` | api | `convert_meshes` | meshes become native elements by the best fit that matches the category |
 | `data.mesh_edit` | dialog |  | opens mesh edit window |
