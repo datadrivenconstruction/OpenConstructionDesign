@@ -497,13 +497,15 @@ impl Bodies {
         let ray = cam.ray(pos);
         let mut out = self.hits_in(scene, &ray, q);
         let n = out.len();
+        // a grid axis behind a surface (an element, another level's wall) is hidden: it must not take the click
+        let front = if self.grid_segs.is_empty() || true { f32::INFINITY } else { self.first_surface(scene, &ray, q) };
         for &(bi, a, b) in &self.grid_segs {
             let Some(target) = self.list[bi].target else {
                 continue;
             };
             let p = ray_segment(&ray, a, b);
             let t = (p - ray.origin).dot(ray.dir);
-            if t <= 0.0 || cam.px_dist(p, pos) > tol || !q.keeps(p) {
+            if t <= 0.0 || t > front + 0.05 || cam.px_dist(p, pos) > tol || !q.keeps(p) {
                 continue;
             }
             // one hit per grid: the closest segment to the cursor
@@ -529,6 +531,25 @@ impl Bodies {
             });
         }
         out
+    }
+
+    /// Distance along `r` to the nearest triangle of any body except grids, pickable or not.
+    fn first_surface(&self, scene: &Scene, r: &Ray, q: &Query) -> f32 {
+        let mut best = f32::INFINITY;
+        for i in self.cands(scene, q, |ix| ix.along(r)) {
+            let b = &self.list[i];
+            if b.target.is_some_and(is_grid) || ray_aabb(r, &b.aabb).is_none_or(|t| t > best) {
+                continue;
+            }
+            b.for_tris(scene, |[a, bb, c]| {
+                if let Some(t) = ray_triangle(r, a, bb, c) {
+                    if t < best && q.keeps(r.at(t)) {
+                        best = t;
+                    }
+                }
+            });
+        }
+        best
     }
 
     pub fn from_list(list: Vec<Body>) -> Bodies {
@@ -1229,6 +1250,30 @@ pub(crate) mod tests {
         assert!(outside.is_empty(), "beyond the tolerance nothing is hit");
         assert!(is_grid(t));
         assert!(!is_grid(Target::new(Cat::Column, 4)));
+    }
+
+    #[test]
+    fn pick3d_grid_behind_a_wall_does_not_take_the_click() {
+        let line = [(0.0, 0.0), (10.0, 0.0)];
+        let (t, grid) = grid_body(4, &line);
+        let mut oc = ddc_render::OrbitCamera::default();
+        oc.target = Vec3::new(5.0, 0.0, 0.0);
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let on = cam.to_screen(Vec3::new(5.0, 0.0, 0.03)).unwrap();
+        // a wall of another level (occludes, not pickable) between the eye and the axis
+        let r = cam.ray(on);
+        let mut wall = cube(Target::new(Cat::Wall, 9), r.at(2.0) - Vec3::Z * 0.5, 1.0);
+        wall.target = None;
+        let b = |extra: Option<Body>| {
+            let mut b = Bodies::from_list([Some(grid.clone()), extra].into_iter().flatten().collect());
+            b.add_grid_lines(&[(4, line.to_vec())]);
+            b
+        };
+        let s = Scene::default();
+        let open = b(None).hits_px(&s, &cam, on, &ALL, GRID_PX);
+        assert_eq!(open.first().map(|h| h.target), Some(t), "a free axis is picked");
+        let hidden = b(Some(wall)).hits_px(&s, &cam, on, &ALL, GRID_PX);
+        assert!(hidden.is_empty(), "the axis behind the wall is not hit: {hidden:?}");
     }
 
     fn down(x: f32, y: f32) -> Ray {
