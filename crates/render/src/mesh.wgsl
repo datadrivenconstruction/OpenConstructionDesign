@@ -500,8 +500,9 @@ fn line_depth(i: VOut) -> f32 {
         if (id == i.elem) { return z; }
     }
     // an edge in the face of another element, to a few millimetres: the face is no nearer than the
-    // edge moved that far toward the eye (a world point rebuilt from depth is centimetres off on some GPUs)
-    let tol = 0.004 + 2e-5 * eye_len(i.world);
+    // edge moved that far toward the eye. A tolerance that grows faster than float depth error reaches
+    // bars under 20 mm of cover from a few hundred metres
+    let tol = 0.004 + 2e-6 * eye_len(i.world);
     let toward = u.view_proj * vec4<f32>(i.world - normalize(i.world - u.eye.xyz) * tol, 1.0);
     if (d > z && id != GROUND_ID && d < toward.z / toward.w) {
         return min(d * 1.00001, 1.0);
