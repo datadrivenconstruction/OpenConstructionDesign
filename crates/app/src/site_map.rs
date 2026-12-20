@@ -27,6 +27,7 @@ pub struct State {
     pub offline: bool,
     pub message: String,
     job: Option<Job>,
+    last_search: Option<web_time::Instant>,
 }
 
 struct Job {
@@ -57,6 +58,16 @@ impl State {
     /// (done, total, what) of the running download.
     pub fn progress(&self) -> Option<(usize, usize, &str)> {
         self.job.as_ref().map(|j| (j.done, j.total, j.what.as_str()))
+    }
+
+    /// The address service is asked at most once a second, and only on a press of the button.
+    pub fn search_allowed(&mut self) -> bool {
+        let now = web_time::Instant::now();
+        if self.last_search.is_some_and(|t| now.duration_since(t).as_secs_f64() < 1.1) {
+            return false;
+        }
+        self.last_search = Some(now);
+        true
     }
 
     pub fn stop(&mut self) {
@@ -149,7 +160,12 @@ fn geocode(h: &dyn Fn(&str) -> Result<Vec<u8>, String>, cache: &Cache, q: &str, 
             b
         }
     };
-    let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| format!("address search: {e}"))?;
+    parse_geocode(&bytes, q)
+}
+
+/// The first hit of an address search answer: latitude, longitude, name.
+fn parse_geocode(bytes: &[u8], q: &str) -> Result<(f64, f64, String), String> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| format!("address search: {e}"))?;
     let hit = v.get(0).ok_or("no place found for this address")?;
     let num = |k: &str| hit[k].as_str().and_then(|s| s.parse::<f64>().ok()).ok_or("address search: no position");
     Ok((num("lat")?, num("lon")?, hit["display_name"].as_str().unwrap_or(q).to_string()))
@@ -171,6 +187,9 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
         return Err("need_place".into());
     }
     let project = project_place(ed);
+    if typed.is_none() && !q.is_empty() && !ed.map.search_allowed() {
+        return Err("wait".into());
+    }
     let radius = if ed.map.radius >= 1.0 { ed.map.radius.min(5_000.0) } else { DEFAULT_RADIUS };
     let offline = ed.map.offline;
     let cache = Cache { dir: cache_dir().ok_or("no folder for the cache")? };
@@ -190,8 +209,78 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn start(_ed: &mut Editor) -> Result<(), String> {
-    Err("unavailable".into())
+pub fn start(ed: &mut Editor) -> Result<(), String> {
+    if ed.map.job.is_some() {
+        return Ok(());
+    }
+    let q = ed.map.query.trim().to_string();
+    let typed = parse_coordinates(&q);
+    let project = project_place(ed);
+    if q.is_empty() && project.is_none() {
+        return Err("need_place".into());
+    }
+    if typed.is_none() && !q.is_empty() && !ed.map.search_allowed() {
+        return Err("wait".into());
+    }
+    let radius = if ed.map.radius >= 1.0 { ed.map.radius.min(5_000.0) } else { DEFAULT_RADIUS };
+    let offline = ed.map.offline;
+    let (tx, rx) = channel();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let flag = cancel.clone();
+    wasm_bindgen_futures::spawn_local(async move {
+        let r = work_web(&q, typed, project, radius, offline, &flag, &tx).await;
+        let _ = tx.send(match r {
+            Ok(l) => Msg::Done(Box::new(l)),
+            Err(e) => Msg::Failed(e),
+        });
+    });
+    ed.map.message.clear();
+    ed.map.job = Some(Job { rx, cancel, done: 0, total: 1, what: String::new() });
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn work_web(
+    q: &str,
+    typed: Option<(f64, f64)>,
+    project: Option<(f64, f64)>,
+    radius: f64,
+    offline: bool,
+    cancel: &AtomicBool,
+    tx: &std::sync::mpsc::Sender<Msg>,
+) -> Result<Loaded, String> {
+    use crate::site_map_web::get;
+    let stop = || if cancel.load(Ordering::Relaxed) { Err("cancelled".to_string()) } else { Ok(()) };
+    let (lat, lon, label) = match (typed, q.is_empty()) {
+        (Some((a, o)), _) => (a, o, format!("{a:.5}, {o:.5}")),
+        (None, false) => {
+            let url = format!("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q={}", web::percent_encode(q));
+            parse_geocode(&get(&url, None, offline).await?, q)?
+        }
+        (None, true) => {
+            let (a, o) = project.ok_or("need_place")?;
+            (a, o, format!("{a:.5}, {o:.5}"))
+        }
+    };
+    let at = Place { lon, lat, radius_m: radius };
+    let plan = web::terrain_plan(at)?;
+    let mut tiles = vec![];
+    for i in 0..plan.tiles.len() {
+        stop()?;
+        let _ = tx.send(Msg::Progress(i, plan.tiles.len(), "elevation".into()));
+        tiles.push(get(&plan.url(i), None, offline).await?);
+    }
+    let progress = |d: usize, t: usize, w: &str| {
+        let _ = tx.send(Msg::Progress(d, t, w.to_string()));
+    };
+    let run = Run { cancel, progress: &progress };
+    let terrain = web::build_terrain(at, 40_000, &plan, &mut |i| Ok(tiles[i].clone()), &run)?;
+    stop()?;
+    let _ = tx.send(Msg::Progress(0, 1, "map features".into()));
+    let q = web::overpass_query(lon, lat, radius.min(5_000.0));
+    let answer = get(web::OVERPASS.url, Some(&q), offline).await?;
+    let geojson = web::overpass_to_geojson(&answer)?;
+    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson) })
 }
 
 #[cfg(not(target_arch = "wasm32"))]

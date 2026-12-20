@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The map loader in the browser: `fetch` with CORS and the browser's Cache API as the store, so
+//! a repeat works offline. The services answer cross-origin requests. The browser sets the
+//! client name itself.
+
+use ddc_io::site::web;
+use js_sys::Uint8Array;
+use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{Cache, Headers, Request, RequestInit, RequestMode, Response};
+
+fn err(e: JsValue) -> String {
+    e.as_string().or_else(|| js_sys::Reflect::get(&e, &"message".into()).ok().and_then(|m| m.as_string())).unwrap_or_else(|| "request failed".into())
+}
+
+async fn open() -> Option<Cache> {
+    let store = web_sys::window()?.caches().ok()?;
+    JsFuture::from(store.open("ddc-map")).await.ok()?.dyn_into().ok()
+}
+
+fn cache_url(key: &str) -> String {
+    format!("https://cache.invalid/{}", web::key_hash(key))
+}
+
+async fn read(key: &str) -> Option<Vec<u8>> {
+    let hit = JsFuture::from(open().await?.match_with_str(&cache_url(key))).await.ok()?;
+    let resp: Response = hit.dyn_into().ok()?;
+    let buf = JsFuture::from(resp.array_buffer().ok()?).await.ok()?;
+    Some(Uint8Array::new(&buf).to_vec()).filter(|b| !b.is_empty())
+}
+
+async fn write(key: &str, bytes: &[u8]) {
+    let Some(c) = open().await else { return };
+    let mut data = bytes.to_vec();
+    if let Ok(resp) = Response::new_with_opt_u8_array(Some(&mut data)) {
+        let _ = JsFuture::from(c.put_with_str(&cache_url(key), &resp)).await;
+    }
+}
+
+async fn network(url: &str, body: Option<&str>) -> Result<Vec<u8>, String> {
+    let init = RequestInit::new();
+    init.set_mode(RequestMode::Cors);
+    match body {
+        Some(b) => {
+            init.set_method("POST");
+            let h = Headers::new().map_err(err)?;
+            h.set("Content-Type", "application/x-www-form-urlencoded").map_err(err)?;
+            init.set_headers(h.as_ref());
+            init.set_body(&JsValue::from_str(&format!("data={}", web::percent_encode(b))));
+        }
+        None => init.set_method("GET"),
+    }
+    let req = Request::new_with_str_and_init(url, &init).map_err(err)?;
+    let win = web_sys::window().ok_or("no window")?;
+    let resp: Response = JsFuture::from(win.fetch_with_request(&req)).await.map_err(err)?.dyn_into().map_err(|_| "bad response".to_string())?;
+    if !resp.ok() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    let buf = JsFuture::from(resp.array_buffer().map_err(err)?).await.map_err(err)?;
+    Ok(Uint8Array::new(&buf).to_vec())
+}
+
+/// Bytes of a request: the browser cache first, else the network (then kept).
+pub async fn get(url: &str, body: Option<&str>, offline: bool) -> Result<Vec<u8>, String> {
+    let key = format!("{url}\n{}", body.unwrap_or(""));
+    if let Some(b) = read(&key).await {
+        return Ok(b);
+    }
+    if offline {
+        return Err(format!("{url}: not in the cache and the network is off"));
+    }
+    let b = network(url, body).await?;
+    write(&key, &b).await;
+    Ok(b)
+}

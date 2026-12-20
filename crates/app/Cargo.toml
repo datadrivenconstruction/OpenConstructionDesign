@@ -71,7 +71,7 @@ egui-wgpu = { version = "0.32", default-features = false, features = ["fragile-s
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
-web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlCanvasElement", "Performance", "console", "Blob", "Url", "HtmlElement", "HtmlAnchorElement", "Node", "Event", "EventTarget", "Location", "Navigator", "IdbDatabase", "IdbFactory", "IdbKeyRange", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "Storage", "HtmlInputElement", "FileList", "File", "DragEvent", "DataTransfer", "MouseEvent", "BlobPropertyBag", "Worker", "WorkerOptions", "WorkerType", "MessageEvent"] }
+web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlCanvasElement", "Performance", "console", "Blob", "Url", "HtmlElement", "HtmlAnchorElement", "Node", "Event", "EventTarget", "Location", "Navigator", "IdbDatabase", "IdbFactory", "IdbKeyRange", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "Storage", "HtmlInputElement", "FileList", "File", "DragEvent", "DataTransfer", "MouseEvent", "BlobPropertyBag", "Worker", "WorkerOptions", "WorkerType", "MessageEvent", "Request", "RequestInit", "RequestMode", "Response", "Headers", "CacheStorage", "Cache"] }
 
 [features]
 # tests of the offline generator: off by default, run with `--features generator`

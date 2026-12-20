@@ -12,5 +12,5 @@
  "site_map.what_elevation": "Höhenkacheln",
  "site_map.what_features": "Gebäude und Straßen",
  "site_map.need_place": "Adresse oder Koordinaten eingeben oder zuerst Breite und Länge des Projekts setzen.",
- "site_map.unavailable": "Das Laden von der Karte ist im Browser nicht verfügbar."
+ "site_map.wait": "Die Adresssuche erlaubt eine Anfrage pro Sekunde. Gleich noch einmal drücken."
 }

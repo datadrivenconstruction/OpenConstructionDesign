@@ -12,5 +12,5 @@
  "site_map.what_elevation": "Elevation tiles",
  "site_map.what_features": "Buildings and roads",
  "site_map.need_place": "Type an address or coordinates, or set the project latitude and longitude first.",
- "site_map.unavailable": "Loading from the map is not available in the browser."
+ "site_map.wait": "The address search allows one request a second. Press again in a moment."
 }

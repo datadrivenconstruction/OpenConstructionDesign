@@ -114,9 +114,7 @@ pub struct Cache {
 
 impl Cache {
     fn path(&self, key: &str) -> PathBuf {
-        let h = Sha256::digest(key.as_bytes());
-        let hex: String = h.iter().map(|b| format!("{b:02x}")).collect();
-        self.dir.join(format!("{hex}.bin"))
+        self.dir.join(format!("{}.bin", key_hash(key)))
     }
 
     pub fn read(&self, key: &str) -> Option<Vec<u8>> {
@@ -204,30 +202,58 @@ pub fn decode_terrarium(png: &[u8]) -> Result<Vec<f32>, String> {
     Ok(buf.chunks_exact(ch).map(|p| f32::from(p[0]) * 256.0 + f32::from(p[1]) + f32::from(p[2]) / 256.0 - 32768.0).collect())
 }
 
-/// Ground points within `radius_m` of a place, in the UTM zone of the place, from Terrarium
-/// tiles. At most about `max_points` points; the lowest zoom that gives the radius at least one
-/// pixel per `max_points` is used.
-pub fn load_terrain(net: Net, at: Place, max_points: usize, run: &Run) -> Result<TopoSource, String> {
+/// The tiles a terrain load needs: the caller fetches them (any way it can) and hands the bytes
+/// to [`build_terrain`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct TerrainPlan {
+    pub zoom: u32,
+    pub tiles: Vec<(u32, u32)>,
+}
+
+impl TerrainPlan {
+    pub fn url(&self, i: usize) -> String {
+        let (x, y) = self.tiles[i];
+        url_of(&TERRARIUM, self.zoom, x, y)
+    }
+}
+
+pub fn terrain_plan(at: Place) -> Result<TerrainPlan, String> {
     let Place { lon, lat, radius_m } = at;
     if !(radius_m > 0.0 && radius_m <= 20_000.0) {
         return Err("the radius needs 1 m to 20 km".into());
     }
+    let zoom = zoom_for(lon, lat, radius_m, TERRARIUM.max_zoom, 16);
+    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom) })
+}
+
+/// Hex SHA-256 of a request key: the file name of the disk cache, the key of a browser cache.
+pub fn key_hash(key: &str) -> String {
+    Sha256::digest(key.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Ground points within the radius of a place, in the UTM zone of the place, from the bytes of
+/// the planned tiles (`tile_bytes(i)` gives tile `i`). At most about `max_points` points.
+pub fn build_terrain(
+    at: Place,
+    max_points: usize,
+    plan: &TerrainPlan,
+    tile_bytes: &mut dyn FnMut(usize) -> Result<Vec<u8>, String>,
+    run: &Run,
+) -> Result<TopoSource, String> {
+    let Place { lon, lat, radius_m } = at;
     let (code, _) = ddc_model::suggest_utm(lat, lon).ok_or("no UTM zone for this place")?;
     let utm = super::crs::Crs::from_code(&code)?;
     let (cx, cy) = utm.from_lonlat(lon, lat)?;
-    let z = zoom_for(lon, lat, radius_m, TERRARIUM.max_zoom, 16);
-    let tiles = tiles_for(lon, lat, radius_m, z);
-    let total = tiles.len();
+    let (z, total) = (plan.zoom, plan.tiles.len());
     // pixel pitch at this zoom, m; thin so that the count stays within the limit
     let pitch = 40_075_016.7 * lat.to_radians().cos() / (256.0 * f64::from(1u32 << z));
     let wanted = (std::f64::consts::PI * radius_m * radius_m / (pitch * pitch)).max(1.0);
     let stride = (wanted / max_points.max(1) as f64).sqrt().ceil().max(1.0) as usize;
     let mut src = TopoSource::default();
-    for (i, (tx, ty)) in tiles.iter().enumerate() {
+    for (i, (tx, ty)) in plan.tiles.iter().enumerate() {
         cancelled(run)?;
         (run.progress)(i, total, "elevation");
-        let bytes = fetch_cached(net, &url_of(&TERRARIUM, z, *tx, *ty), None)?;
-        let h = decode_terrarium(&bytes)?;
+        let h = decode_terrarium(&tile_bytes(i)?)?;
         for py in (0..256).step_by(stride) {
             for px in (0..256).step_by(stride) {
                 let (plon, plat) = tile_lonlat(f64::from(*tx) + (px as f64 + 0.5) / 256.0, f64::from(*ty) + (py as f64 + 0.5) / 256.0, z);
@@ -245,6 +271,25 @@ pub fn load_terrain(net: Net, at: Place, max_points: usize, run: &Run) -> Result
         return Err("the radius holds fewer than 3 elevation points".into());
     }
     Ok(src)
+}
+
+/// [`terrain_plan`], the tiles through `net`, then [`build_terrain`].
+pub fn load_terrain(net: Net, at: Place, max_points: usize, run: &Run) -> Result<TopoSource, String> {
+    let plan = terrain_plan(at)?;
+    build_terrain(at, max_points, &plan, &mut |i| fetch_cached(net, &plan.url(i), None), run)
+}
+
+/// Text for a URL query or a form body: everything but letters, digits and `-_.~` as `%XX`.
+pub fn percent_encode(s: &str) -> String {
+    let mut o = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            o.push(char::from(b));
+        } else {
+            o.push_str(&format!("%{b:02X}"));
+        }
+    }
+    o
 }
 
 /// The Overpass question for buildings, roads, water and green around a place.

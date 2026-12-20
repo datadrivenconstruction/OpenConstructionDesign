@@ -12,5 +12,5 @@
  "site_map.what_elevation": "標高タイル",
  "site_map.what_features": "建物と道路",
  "site_map.need_place": "住所または座標を入力するか、先にプロジェクトの緯度と経度を設定してください。",
- "site_map.unavailable": "ブラウザでは地図からの読み込みはできません。"
+ "site_map.wait": "住所検索は1秒に1回までです。少し待ってからもう一度押してください。"
 }

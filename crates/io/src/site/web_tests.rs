@@ -64,6 +64,29 @@ fn tile_arithmetic_is_the_slippy_map_scheme() {
 }
 
 #[test]
+fn text_is_encoded_for_a_query() {
+    assert_eq!(percent_encode("Marienplatz 1, M\u{fc}nchen"), "Marienplatz%201%2C%20M%C3%BCnchen");
+    assert_eq!(percent_encode("a-b_c.d~e"), "a-b_c.d~e");
+    assert_eq!(percent_encode(""), "");
+}
+
+#[test]
+fn the_plan_names_the_tiles_and_a_build_uses_their_bytes() {
+    let at = Place { lon: 11.576, lat: 48.137, radius_m: 300.0 };
+    let plan = terrain_plan(at).unwrap();
+    assert_eq!(plan.tiles, tiles_for(11.576, 48.137, 300.0, plan.zoom));
+    assert!(plan.url(0).starts_with("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"));
+    assert!(terrain_plan(Place { radius_m: 0.0, ..at }).is_err());
+    let tile = png_rgb(128, 7, 0);
+    let (cancel, progress) = run_ok();
+    let s = build_terrain(at, 4_000, &plan, &mut |_| Ok(tile.clone()), &Run { cancel: &cancel, progress: &progress }).unwrap();
+    assert!(s.points.iter().all(|p| near(p.2, 7.0, 1e-4)));
+    let e = build_terrain(at, 4_000, &plan, &mut |_| Err("lost".into()), &Run { cancel: &cancel, progress: &progress });
+    assert_eq!(e.unwrap_err(), "lost");
+    assert_eq!(key_hash("a").len(), 64);
+}
+
+#[test]
 fn attribution_is_named_once() {
     assert_eq!(attribution(&[&OSM_TILES, &OVERPASS]), "\u{a9} OpenStreetMap contributors");
     assert!(attribution(&[&OSM_TILES, &TERRARIUM]).contains(" | "));

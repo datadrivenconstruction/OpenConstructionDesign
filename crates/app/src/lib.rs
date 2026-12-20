@@ -275,6 +275,8 @@ pub mod temp_dims;
 pub mod tools;
 pub mod site_ctx;
 pub mod site_map;
+#[cfg(target_arch = "wasm32")]
+mod site_map_web;
 pub mod topo;
 pub mod trial;
 pub mod wall_cuts;

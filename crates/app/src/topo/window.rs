@@ -445,7 +445,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
             if !ed.map.message.is_empty() {
                 let m = match ed.map.message.as_str() {
                     "need_place" => cat.t("site_map.need_place"),
-                    "unavailable" => cat.t("site_map.unavailable"),
+                    "wait" => cat.t("site_map.wait"),
                     m => m.to_string(),
                 };
                 kit::hint(ui, m);

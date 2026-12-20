@@ -12,5 +12,5 @@
  "site_map.what_elevation": "Teselas de elevación",
  "site_map.what_features": "Edificios y calles",
  "site_map.need_place": "Escriba una dirección o coordenadas, o fije antes la latitud y longitud del proyecto.",
- "site_map.unavailable": "La carga desde el mapa no está disponible en el navegador."
+ "site_map.wait": "La búsqueda de direcciones admite una consulta por segundo. Pulse de nuevo en un momento."
 }
