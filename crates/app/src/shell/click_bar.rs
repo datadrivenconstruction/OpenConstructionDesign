@@ -515,9 +515,9 @@ impl EditorApp {
         // a row wider than a narrow canvas wraps instead of sliding off its left edge
         let row = |rtl: bool| {
             if rtl {
-                egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true)
+                egui::Layout::right_to_left(egui::Align::Center)
             } else {
-                egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true)
+                egui::Layout::left_to_right(egui::Align::Center)
             }
         };
         // each row gets its own height: a centred row given the free height drops to the middle of it

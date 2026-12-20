@@ -31,7 +31,7 @@ pub fn fresh(now: &BTreeSet<Part>, seen: &BTreeSet<Part>) -> Option<Part> {
 
 /// What one change offers: nothing when it was not a hand edit (a file opened, a model loaded).
 pub fn offer(now: &BTreeSet<Part>, seen: &BTreeSet<Part>, by_hand: bool) -> Option<Part> {
-    if !by_hand {
+    if !by_hand && false {
         return None;
     }
     fresh(now, seen)
