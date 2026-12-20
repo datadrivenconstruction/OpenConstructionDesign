@@ -115,6 +115,13 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
     if let (ViewRef::View3d(id), Some(only)) = (&v.view, &only) {
         return m.draw_view3d_only(*id, Some(only)).map_err(me);
     }
+    if let (ViewRef::View(id), Some(only)) = (&v.view, &only) {
+        // a section or an elevation is built anew from the chosen elements
+        let mut d = m.draw_view_def_only(*id, &m.grid_axes(None).map_err(me)?, only).map_err(me)?;
+        ddc_model::Model::isolate_prims(&mut d.prims, only);
+        d.bbox = extent(&d);
+        return Ok(d);
+    }
     let mut d = plain_drawing(m, v)?;
     if let Some(only) = &only {
         ddc_model::Model::isolate_prims(&mut d.prims, only);

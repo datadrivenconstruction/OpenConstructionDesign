@@ -176,13 +176,14 @@ fn every_view_shows_only_the_chosen_elements_and_the_plan_is_dimensioned() {
     let (id, _) = make_assembly_sheet(&mut m, &[wall.clone()], &AssemblyOptions::default(), &ctx).unwrap();
     let plain = m.add_sheet(&ddc_model::SheetDef::new("Z-1", "Plain")).unwrap();
     let vps = m.viewports(id).unwrap();
+    let mine = m.with_dependents(&[wall.clone()].into_iter().collect()).unwrap();
     assert!(matches!(vps[4].1.view, ddc_model::ViewRef::View3d(_)), "the 3D view is the last");
     for (_, v) in &vps {
         let d = super::set::view_drawing(&m, v).unwrap();
         assert!(!d.prims.is_empty(), "{:?} draws nothing", v.view);
         for p in &d.prims {
             if let Some(o) = owner(p) {
-                assert_eq!(o, wall, "{:?} shows {o:?}", v.view);
+                assert!(mine.contains(&o), "{:?} shows {o:?}", v.view);
             }
         }
         // the same view on a sheet that is not an assembly shows the building
@@ -202,6 +203,27 @@ fn every_view_shows_only_the_chosen_elements_and_the_plan_is_dimensioned() {
             assert!(dims.iter().all(|v| *v > 0.0));
         }
     }
+}
+
+#[test]
+fn what_is_hosted_by_the_chosen_element_is_shown_with_it_by_the_reference_table() {
+    let (m, _) = building(1).unwrap();
+    for wall in ids(&m, "wall") {
+        let hosted = ids_where(&m, "opening", "wall", wall.1);
+        let mine = m.with_dependents(&[wall.clone()].into_iter().collect()).unwrap();
+        assert!(mine.contains(&wall));
+        assert!(hosted.iter().all(|o| mine.contains(o)), "{hosted:?} of {wall:?}: {mine:?}");
+        let other = ids(&m, "wall").into_iter().find(|w| *w != wall).unwrap();
+        assert!(!mine.contains(&other));
+    }
+    let n: usize = ids(&m, "wall").iter().map(|w| ids_where(&m, "opening", "wall", w.1).len()).sum();
+    assert!(n > 0, "the fixture has openings in its walls");
+}
+
+fn ids_where(m: &Model, table: &str, col: &str, v: i64) -> Vec<ElKey> {
+    let mut st = m.sql().prepare(&format!("SELECT id FROM {table} WHERE {col}=?1")).unwrap();
+    let v: Vec<i64> = st.query_map([v], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+    v.into_iter().map(|i| (table.to_string(), i)).collect()
 }
 
 #[test]

@@ -124,7 +124,9 @@ pub(super) fn sheet_elements(m: &Model, sheet: i64) -> Result<Option<BTreeSet<El
     // a sheet that is not in the model yet (a plan being fitted) has no such field
     let Ok(def) = m.sheet(sheet) else { return Ok(None) };
     let Some(key) = def.fields.get(ddc_model::ASSEMBLY_FIELD) else { return Ok(None) };
-    Ok(parse_assembly_key(key).ok().map(|k| k.into_iter().collect()))
+    let Ok(keys) = parse_assembly_key(key) else { return Ok(None) };
+    // what is hosted by the chosen elements belongs to them
+    Ok(Some(m.with_dependents(&keys.into_iter().collect()).map_err(me)?))
 }
 
 /// The overall dimensions of a plan drawn within `bb`: its width below and its depth beside.
@@ -284,7 +286,7 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
         n => format!("{}.{}+{}", keys[0].0, keys[0].1, n - 1),
     };
     // the isometric view, drawn of the elements alone: its size on the paper is known before it is saved
-    let only: BTreeSet<ElKey> = keys.iter().cloned().collect();
+    let only: BTreeSet<ElKey> = m.with_dependents(&keys.iter().cloned().collect()).map_err(me)?;
     let iso_spec = View3dSpec {
         name: format!("{tag} 3D"),
         camera: View3dCamera {
