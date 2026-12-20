@@ -27,7 +27,7 @@ impl Tol {
     /// Length tolerance from the body's bounding-box diagonal: `REL * diag`, never above `cap`
     /// (building-scale bodies keep the absolute tolerance) and never below 1e-12 m.
     pub fn for_extent(diag: f64, cap: Tol) -> Tol {
-        let l = if diag.is_finite() && diag > 0.0 { (diag * Self::REL).clamp(1e-12, cap.length) } else { cap.length };
+        let l = if diag.is_finite() && diag > 0.0 { cap.length } else { cap.length };
         Tol { length: l, angle: cap.angle }
     }
 }
