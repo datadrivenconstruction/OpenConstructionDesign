@@ -316,6 +316,18 @@ mod tests {
     }
 
     #[test]
+    fn read_only_model_measures_without_saving() {
+        let (mut ed, _, _) = room();
+        ed.model.set_query_only(true).unwrap();
+        let mut t = MeasureTool::new(Mode::Distance);
+        assert!(matches!(t.click(&mut ed, ddc_geom::v2(1.0, 1.0), 0.01), MeasureOut::Nothing));
+        assert!(matches!(t.click(&mut ed, ddc_geom::v2(4.0, 1.0), 0.01), MeasureOut::Done));
+        let said = ed.status.clone().unwrap_or_default();
+        assert!(said.contains('3'), "{said}");
+        assert!(ed.model.measures_in_view(ViewKey::Plan(ed.level)).unwrap().is_empty());
+    }
+
+    #[test]
     fn typed_number_drives_in_one_undo_step() {
         let (mut ed, _, w) = room();
         let id = clear(&mut ed, &w);
