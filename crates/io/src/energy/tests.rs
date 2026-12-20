@@ -367,9 +367,29 @@ fn a_room_with_a_hole_has_a_floor_and_a_ceiling_with_the_hole_taken_out() {
         assert!((s.area - net).abs() < 1e-6 * net, "{kind:?}: {} of {net}", s.area);
         assert!(s.poly.len() > 8, "outline and hole in one polygon");
     }
-    // the walls run round the outline and round the hole: 4 x 7.7 m and 4 x 2.3 m of wall faces
-    let run: f64 = e.surfaces.iter().filter(|s| s.kind.is_wall()).map(|s| s.width).sum();
-    assert!((run - (4.0 * 7.7 + 4.0 * 2.3)).abs() < 0.05, "{run}");
+    // the walls run round the outline and round the hole, each stretch once
+    let walls: Vec<&Surface> = e.surfaces.iter().filter(|s| s.kind.is_wall()).collect();
+    let len = |r: &[(f64, f64)]| (0..r.len()).map(|i| (r[(i + 1) % r.len()].0 - r[i].0).hypot(r[(i + 1) % r.len()].1 - r[i].1)).sum::<f64>();
+    let perimeter = len(&e.spaces[0].outline) + e.spaces[0].holes.iter().map(|h| len(h)).sum::<f64>();
+    let run: f64 = walls.iter().map(|s| s.width).sum();
+    let list: Vec<String> = walls.iter().map(|s| format!("{} {:.3} {:?}", s.source, s.width, s.poly[0])).collect();
+    assert!((run - perimeter).abs() < 1e-6, "{run} of {perimeter}: {list:?}");
+    // no two surfaces have the same polygon, and every wall is one stretch of one ring edge
+    let mut keys: Vec<Vec<i64>> = e
+        .surfaces
+        .iter()
+        .map(|s| {
+            let mut k: Vec<i64> = s.poly.iter().flat_map(|p| p.iter().map(|c| (c * 1e4).round() as i64)).collect();
+            k.sort();
+            k
+        })
+        .collect();
+    keys.sort();
+    let n = keys.len();
+    keys.dedup();
+    assert_eq!(keys.len(), n, "duplicate polygons: {list:?}");
+    let edges = e.spaces[0].outline.len() + e.spaces[0].holes.iter().map(|h| h.len()).sum::<usize>();
+    assert_eq!(walls.len(), edges, "one wall surface for each ring edge, no opening or neighbour cuts it: {list:?}");
     both_formats_pass(&e);
 }
 

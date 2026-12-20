@@ -79,9 +79,11 @@ fn check_project(name: &str, brief: &Value) {
     // every space has one floor, and one top of its own or the floor of the room above
     let floors = e.surfaces.iter().filter(|s| s.kind.is_floor()).count();
     assert_eq!(floors, e.spaces.len(), "{name}: one floor for each space");
-    let own_tops = e.surfaces.iter().filter(|s| matches!(s.kind, SurfKind::Roof | SurfKind::Ceiling)).count();
+    // a room under a sloped roof has one roof surface for each facet it spans
+    let roofed: std::collections::BTreeSet<usize> =
+        e.surfaces.iter().filter(|s| matches!(s.kind, SurfKind::Roof | SurfKind::Ceiling)).map(|s| s.space).collect();
     let shared = e.surfaces.iter().filter(|s| s.kind == SurfKind::InteriorFloor && matches!(s.boundary, energy::Boundary::Space(_))).count();
-    assert_eq!(own_tops + shared, e.spaces.len(), "{name}: one top for each space, own or shared");
+    assert_eq!(roofed.len() + shared, e.spaces.len(), "{name}: one top for each space, own or shared");
     // floor area is the net outline area of the spaces: the outline less its holes
     let shoelace = |r: &[(f64, f64)]| (0..r.len()).map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1).sum::<f64>().abs() / 2.0;
     let outline: f64 = e.spaces.iter().map(|s| shoelace(&s.outline) - s.holes.iter().map(|h| shoelace(h)).sum::<f64>()).sum();
