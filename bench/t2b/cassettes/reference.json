@@ -5774,14 +5774,14 @@
         "windows": [
          {
           "edge": 2,
-          "offset": 6.5,
+          "offset": 2.5,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9
          },
          {
           "edge": 2,
-          "offset": 8.5,
+          "offset": 4.5,
           "width": 1.2,
           "height": 1.2,
           "sill": 0.9

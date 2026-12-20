@@ -148,8 +148,8 @@ def buildings():
 def _l_house():
     legs = [rect(0, 0, 10, 4), rect(0, 4, 4, 6)]
     rooms = [room(G, "Hall", "living", legs[0], 1, 0), room(G, "Wing", "bedroom", legs[1], 1, 1)]
-    # the hall's windows sit east of the wing, whose door shares the hall's north wall
-    rooms[0]["windows"] = [{"edge": 2, "offset": o, "width": 1.2, "height": 1.2, "sill": 0.9} for o in (6.5, 8.5)]
+    # edge 2 runs east to west: these windows sit east of the wing, whose door shares the hall's north wall
+    rooms[0]["windows"] = [{"edge": 2, "offset": o, "width": 1.2, "height": 1.2, "sill": 0.9} for o in (2.5, 4.5)]
     calls = [scene(title="L house", levels=[{"name": G, "elevation": 0, "height": 3.0}], rooms=rooms,
                    slabs=[{"level": G, "polygon": p} for p in legs])]
     plan = sum(area(p) for p in legs)
