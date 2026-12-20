@@ -417,11 +417,13 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
                         None => "no free spot within 3 m: clear the room or pick another one".to_string(),
                     };
                     let what = &h.what;
-                    // a body reaching into a wall is placed and named, as the hand tool places it; a point in a wall or a clash with anything else is refused
-                    if h.wall_only && cl.in_wall((x, y)).is_none() {
+                    // a body reaching into a wall or a door swing is placed and named, as the hand tools place it;
+                    // a point in a wall, or two bodies in one place, is refused
+                    let in_wall = cl.in_wall((x, y));
+                    if h.soft && in_wall.is_none() {
                         unhosted.push(tag(format!("at [{x:.3}, {y:.3}] its body reaches into {what}; {spot}")));
                     } else {
-                        let what = cl.in_wall((x, y)).filter(|_| h.wall_only).unwrap_or_else(|| what.clone());
+                        let what = in_wall.filter(|_| h.soft).unwrap_or_else(|| what.clone());
                         return Err(CmdError::wire(
                             ErrorCode::InvalidArgs,
                             tag(format!("at [{x:.3}, {y:.3}] it overlaps {what}; {spot}, or set overlap true to keep it")),

@@ -537,10 +537,11 @@ fn near_point(r: &[P; 4], p: P, rad: f64) -> bool {
     inside(r, p) || (0..4).any(|i| seg_dist(p, r[i], r[(i + 1) % 4]) < rad - TOUCH)
 }
 
-/// What an item runs into; `wall_only` when that is only the body of a wall.
+/// What an item runs into; `soft` when that is only a door swing or the body of a wall, which
+/// the hand tools place over too.
 pub struct Hit {
     pub what: String,
-    pub wall_only: bool,
+    pub soft: bool,
 }
 
 /// What a new item must keep clear of on its level: walls, door swings and the elements on the
@@ -577,13 +578,13 @@ impl Clear {
 
     /// What `r` overlaps first, if anything.
     pub fn hit(&self, r: &[P; 4]) -> Option<Hit> {
-        if let Some(d) = self.doors.iter().find(|d| near_point(r, **d, DOOR_FREE)) {
-            return Some(Hit { what: format!("the swing of the door at [{}, {}]", r3(d.0), r3(d.1)), wall_only: false });
-        }
         if let Some(b) = self.boxes.iter().find(|b| overlap(&b.1, r)) {
-            return Some(Hit { what: b.0.clone(), wall_only: false });
+            return Some(Hit { what: b.0.clone(), soft: false });
         }
-        self.walls.iter().find(|b| overlap(&b.1, r)).map(|b| Hit { what: b.0.clone(), wall_only: true })
+        if let Some(d) = self.doors.iter().find(|d| near_point(r, **d, DOOR_FREE)) {
+            return Some(Hit { what: format!("the swing of the door at [{}, {}]", r3(d.0), r3(d.1)), soft: true });
+        }
+        self.walls.iter().find(|b| overlap(&b.1, r)).map(|b| Hit { what: b.0.clone(), soft: true })
     }
 
     /// The wall whose body holds the point.
