@@ -119,7 +119,6 @@ pub fn frame(st: &mut LiveState, a: &mut EditorApp, ctx: &egui::Context) {
     ctx.request_repaint_after(Duration::from_millis(100));
     let people = live.people(SLOTS);
     refresh_outlines(&mut st.outlines, a, &people);
-    badges(a, ctx, &people, &st.outlines.1);
     if !st.open {
         return;
     }
@@ -301,11 +300,18 @@ fn person_row(ui: &mut egui::Ui, p: &Person) {
     }
 }
 
+/// Plan marks, drawn by the shell right after the views so they sit over the plan and under
+/// every window.
+pub fn marks(a: &EditorApp, ctx: &egui::Context) {
+    let Some(live) = a.collab.live.live.as_ref() else { return };
+    badges(a, ctx, &live.people(SLOTS), &a.collab.live.outlines.1);
+}
+
 /// Held elements outlined in their holder's colour with the name; everyone else as a dot and
 /// name at their cursor.
 fn badges(a: &EditorApp, ctx: &egui::Context, people: &[Person], outlines: &BTreeMap<String, Vec<Vec<[f64; 2]>>>) {
     let Some(clip) = a.plan.drawn_rect() else { return };
-    // the plan's own layer: over the drawing, under every window
+    // the plan's layer, after the plan was painted: under every window
     let painter = ctx.layer_painter(egui::LayerId::background());
     let painter = painter.with_clip_rect(clip);
     let font = egui::TextStyle::Small.resolve(&ctx.style());
