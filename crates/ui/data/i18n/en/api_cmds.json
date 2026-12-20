@@ -65,6 +65,7 @@
  "api.cmd.draft_status": "State of the agent's draft",
  "api.cmd.discard_draft": "Drop the agent's draft",
  "api.cmd.plan_status": "State of batches waiting for Apply",
+ "api.cmd.journal_read": "Edit journal: who, when, what",
  "api.cmd.plan_station": "Plan a metro station from its rules",
  "api.cmd.ops_dry_run": "Dry-run an operations envelope",
  "api.cmd.ops_propose": "Propose an operations envelope for Apply",
