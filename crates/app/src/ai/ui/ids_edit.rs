@@ -171,14 +171,9 @@ pub fn section(ui: &mut Ui, st: &mut EditState, source: Option<&str>, (th, cat):
         for (i, s) in ids.specs.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 let mut k = CARDS.iter().position(|c| c.0 == s.card).unwrap_or(0);
-                egui::ComboBox::from_id_salt(("ids_edit_card", i))
-                    .selected_text(cat.t(CARDS[k].1))
-                    .width(110.0)
-                    .show_ui(ui, |ui| {
-                        for (j, (_, key)) in CARDS.iter().enumerate() {
-                            ui.selectable_value(&mut k, j, cat.t(key));
-                        }
-                    });
+                let names: Vec<String> = CARDS.iter().map(|c| cat.t(c.1)).collect();
+                let items: Vec<&str> = names.iter().map(String::as_str).collect();
+                kit::dropdown(ui, th, &format!("ids_edit_card.{i}"), &mut k, &items, 110.0);
                 s.card = CARDS[k].0;
                 if Button::quiet(&cat.t("ids.edit.remove")).small().tooltip(&cat.t("ids.edit.remove_tip"), "").show(ui, th).clicked() {
                     remove = Some(i);
@@ -195,11 +190,11 @@ pub fn section(ui: &mut Ui, st: &mut EditState, source: Option<&str>, (th, cat):
         ui.horizontal_wrapped(|ui| {
             field(ui, &mut st.name, &cat.t("ids.edit.spec_name"), 150.0);
             field(ui, &mut st.entity, &cat.t("ids.edit.entity"), 130.0);
-            egui::ComboBox::from_id_salt("ids_edit_req").selected_text(cat.t(st.req.key())).width(120.0).show_ui(ui, |ui| {
-                for r in Req::ALL {
-                    ui.selectable_value(&mut st.req, r, cat.t(r.key()));
-                }
-            });
+            let mut r = Req::ALL.iter().position(|x| *x == st.req).unwrap_or(0);
+            let names: Vec<String> = Req::ALL.iter().map(|x| cat.t(x.key())).collect();
+            let items: Vec<&str> = names.iter().map(String::as_str).collect();
+            kit::dropdown(ui, th, "ids_edit_req", &mut r, &items, 150.0);
+            st.req = Req::ALL[r];
         });
         ui.horizontal_wrapped(|ui| {
             let labels = st.req.fields();

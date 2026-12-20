@@ -39,7 +39,7 @@
  "ids.edit.none": "Начните новый IDS или правьте загруженный.",
  "ids.edit.remove": "Убрать",
  "ids.edit.remove_tip": "Убрать эту спецификацию",
- "ids.edit.req_attribute": "требует атрибут",
+ "ids.edit.req_attribute": "требует параметр",
  "ids.edit.req_classification": "требует классификацию",
  "ids.edit.req_material": "требует материал",
  "ids.edit.req_nothing": "без требования",

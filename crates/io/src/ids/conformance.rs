@@ -101,8 +101,7 @@ fn cases_dir() -> Option<PathBuf> {
     if !git(&["clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", REPO, &root_s], None)
         || !git(&["sparse-checkout", "set", SUB], Some(&root))
     {
-        eprintln!("IDSCASES unavailable: the test cases could not be fetched");
-        return None;
+        panic!("IDSCASES unavailable: the test cases could not be fetched");
     }
     if let Ok(l) = std::fs::read_to_string(root.join("LICENSE")) {
         eprintln!("IDSCASES source {REPO}: {}", l.lines().filter(|x| !x.trim().is_empty()).take(3).collect::<Vec<_>>().join(" "));
@@ -150,5 +149,5 @@ fn buildingsmart_test_cases() {
         }
         let _ = std::fs::write(path, lines);
     }
-    assert!(rate + 1e-9 >= floor(), "conformance {rate:.4} fell below the floor {:.4}", floor());
+    assert!(rate + 1e-9 >= floor(), "conformance {rate:.4} fell below the floor {:.4}\n{report}", floor());
 }
