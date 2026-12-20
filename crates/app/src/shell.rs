@@ -2278,15 +2278,13 @@ mod tests {
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
         let key = |k, m| egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: m };
-        let plain = egui::Modifiers::NONE;
         frame(&mut a, &ctx, 1.0, vec![]);
+        assert!(!after_combo(&ctx, 1.0), "no combo yet");
         frame(&mut a, &ctx, 1.05, vec![key(egui::Key::C, egui::Modifiers::COMMAND)]);
-        frame(&mut a, &ctx, 1.1, vec![key(egui::Key::W, plain)]);
-        frame(&mut a, &ctx, 1.15, vec![key(egui::Key::A, plain)]);
-        assert_ne!(a.active_command(), Some("arch.wall"), "WA right after Ctrl+C ran the wall tool");
-        frame(&mut a, &ctx, 3.0, vec![key(egui::Key::W, plain)]);
-        frame(&mut a, &ctx, 3.1, vec![key(egui::Key::A, plain)]);
-        assert_eq!(a.active_command(), Some("arch.wall"), "WA later still runs the wall tool");
+        assert!(after_combo(&ctx, 1.1) && after_combo(&ctx, 1.3), "letters right after Ctrl+C are held");
+        assert!(!after_combo(&ctx, 1.4), "later letters are two-letter commands again");
+        frame(&mut a, &ctx, 2.0, vec![key(egui::Key::W, egui::Modifiers::NONE)]);
+        assert!(!after_combo(&ctx, 2.05), "a plain letter is no combo");
     }
 
     #[test]
